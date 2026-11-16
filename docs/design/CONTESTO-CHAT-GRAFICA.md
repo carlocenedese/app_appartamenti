@@ -17,7 +17,7 @@ Tutta la veste: identità visiva, palette, tipografia, icone, illustrazioni, mas
 ## Regole del repository (valgono anche per te)
 - Mai dati reali: solo user1/user2, nomi, indirizzi e importi inventati (`pnpm data:check`). Niente civici veri né dati catastali.
 - Interfaccia e testi in italiano; nomi nel codice in inglese. Importi `€ 1.234,56`, negativi `- € 63,00`; date `YYYY-MM-DD` nei dati, ma mostrate all'italiana.
-- Licenze: asset e font solo con licenza che permetta uso e redistribuzione (per i font OFL va bene; mai asset presi da siti senza licenza chiara). Librerie npm: solo MIT, Apache-2.0, BSD, ISC, 0BSD, CC0, Unlicense, BlueOak, Unicode-3.0, Zlib; mai GPL/AGPL/LGPL.
+- Licenze: asset e font solo con licenza che permetta uso e redistribuzione (per i font vanno bene tutti quelli con licenza libera, per esempio OFL, confermato da user1 il 16 novembre 2026; mai asset presi da siti senza licenza chiara). Librerie npm: solo MIT, Apache-2.0, BSD, ISC, 0BSD, CC0, Unlicense, BlueOak, Unicode-3.0, Zlib; mai GPL/AGPL/LGPL.
 - App desktop Tauri 2 con Vite, TypeScript senza framework; la finestra è locale, niente rete, niente font da CDN: gli asset stanno nel pacchetto.
 - Le schermate vere (tabelle, riconciliazione, scadenze, Excel) le costruiamo insieme dopo: ora disegni e fissi il linguaggio visivo.
 
