@@ -3,311 +3,142 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mascotte · giro 1 · 10 candidate</title>
+<title>Mascotte · 10 soggetti in bianco e nero</title>
 <style>
-  :root { --bg:#f7f4ee; --card:#fff; --ink:#1e1b2e; --mut:#5d5a6b; --line:#e6e1d6; --tile:#f1ece1; --dark:#1b1a22; }
+  :root { --bg:#f7f4ee; --card:#fff; --ink:#111; --mut:#5d5a6b; --line:#e6e1d6; }
   * { box-sizing:border-box }
   body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 -apple-system,"Segoe UI",system-ui,sans-serif; padding:32px 16px 64px }
   main { max-width:1180px; margin:0 auto }
   h1 { font-size:28px; margin:0 0 6px }
-  .lead { color:var(--mut); max-width:70ch; margin:0 0 28px }
+  .lead { color:var(--mut); max-width:72ch; margin:0 0 24px }
+  .lineup { display:flex; flex-wrap:wrap; gap:0; margin:0 0 28px; border-radius:14px; overflow:hidden; border:1px solid var(--line) }
+  .lineup div { flex:1 1 50%; display:flex; justify-content:space-around; align-items:center; padding:16px 8px }
+  .lt { background:#fff; color:#111; --cut:#fff }
+  .dk { background:#111; color:#fff; --cut:#111 }
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:18px }
   .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; display:flex; flex-direction:column; gap:12px }
   .card h2 { font-size:18px; margin:0 }
   .card h2 small { font-weight:500; color:var(--mut); font-size:13px; margin-left:6px }
-  .stage { display:flex; gap:12px; align-items:stretch }
-  .big { flex:0 0 132px; height:132px; border-radius:12px; background:var(--tile); display:grid; place-items:center; color:var(--ink) }
+  .stage { display:flex; gap:12px }
+  .big { flex:0 0 132px; height:132px; border-radius:12px; display:grid; place-items:center }
   .sizes { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:8px }
-  .sizes div { border-radius:10px; display:flex; align-items:center; justify-content:center; gap:12px; background:var(--tile); color:var(--ink) }
-  .sizes div.dk { background:var(--dark); color:#f0eefc }
-  svg.m { display:block }
+  .sizes div { border-radius:10px; display:flex; align-items:center; justify-content:center }
+  svg.m { display:block; fill:currentColor }
   p { margin:0; color:var(--mut); font-size:14px }
   p b { color:var(--ink); font-weight:600 }
   .tag { font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--mut) }
-  .foot { margin-top:32px; color:var(--mut); font-size:14px; max-width:75ch }
+  .foot { margin-top:28px; color:var(--mut); font-size:14px; max-width:75ch }
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- Stile unico: sagoma nera piena (currentColor), dettagli ritagliati in bianco (var(--cut)), occhi = due punti r2, nessun contorno, angoli arrotondati -->
   <defs>
-
-    <!-- 1 Pettirosso -->
     <symbol id="m1" viewBox="0 0 48 48">
-      <path d="M34 30 L46 37 L37 41Z" fill="#7C5C44"/>
-      <circle cx="25" cy="25" r="16" fill="#8C6A4F"/>
-      <circle cx="19" cy="28" r="11.5" fill="#E8622C"/>
-      <path d="M8 24 L14 21.5 L14 26.5Z" fill="#3B2F2A"/>
-      <circle cx="19" cy="22" r="2.3" fill="#2B211C"/><circle cx="19.8" cy="21.2" r=".8" fill="#fff"/>
-      <path d="M22 41v5M29 41v5" stroke="#3B2F2A" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M34 30 L46 37 L37 41Z"/>
+      <circle cx="25" cy="25" r="16"/>
+      <path d="M8 22 L14 19.5 L14 24.5Z"/>
+      <circle cx="20" cy="33" r="7" fill="var(--cut)"/>
+      <circle cx="18" cy="20" r="2" fill="var(--cut)"/>      <path d="M22 41v5M29 41v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
     </symbol>
-
-    <!-- 2 Viola -->
     <symbol id="m2" viewBox="0 0 48 48">
-      <g fill="#7B4BB7">
-        <ellipse cx="24" cy="14" rx="7" ry="10"/>
-        <ellipse cx="24" cy="14" rx="7" ry="10" transform="rotate(72 24 25)"/>
-        <ellipse cx="24" cy="14" rx="7" ry="10" transform="rotate(144 24 25)"/>
-        <ellipse cx="24" cy="14" rx="7" ry="10" transform="rotate(216 24 25)"/>
-        <ellipse cx="24" cy="14" rx="7" ry="10" transform="rotate(288 24 25)"/>
-      </g>
-      <circle cx="24" cy="25" r="6" fill="#F5C518"/>
-      <circle cx="21.8" cy="24.5" r="1.4" fill="#3A2A55"/><circle cx="26.2" cy="24.5" r="1.4" fill="#3A2A55"/>
+      <ellipse cx="24" cy="14" rx="7" ry="10"/>
+      <ellipse cx="24" cy="14" rx="7" ry="10" transform="rotate(72 24 25)"/>
+      <ellipse cx="24" cy="14" rx="7" ry="10" transform="rotate(144 24 25)"/>
+      <ellipse cx="24" cy="14" rx="7" ry="10" transform="rotate(216 24 25)"/>
+      <ellipse cx="24" cy="14" rx="7" ry="10" transform="rotate(288 24 25)"/>
+      <circle cx="24" cy="25" r="6.5" fill="var(--cut)"/>
+      <circle cx="21.6" cy="24.5" r="1.4"/><circle cx="26.4" cy="24.5" r="1.4"/>
     </symbol>
-
-    <!-- 3 Goccia del Piave -->
     <symbol id="m3" viewBox="0 0 48 48">
-      <path d="M24 4 C24 4 9 20 9 30 a15 15 0 0 0 30 0 C39 20 24 4 24 4Z" fill="#2F8FBF"/>
-      <circle cx="19" cy="27" r="2.2" fill="#0E3A52"/><circle cx="29" cy="27" r="2.2" fill="#0E3A52"/>
-      <path d="M13 36 q2.8 -3 5.6 0 t5.6 0 t5.6 0 t5.6 0" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M24 4 C24 4 9 20 9 30 a15 15 0 0 0 30 0 C39 20 24 4 24 4Z"/>
+      <circle cx="19" cy="27" r="2" fill="var(--cut)"/><circle cx="29" cy="27" r="2" fill="var(--cut)"/>
+      <path d="M13 36 q2.8 -3 5.6 0 t5.6 0 t5.6 0 t5.6 0" stroke="var(--cut)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
     </symbol>
-
-    <!-- 4 Radicchio -->
     <symbol id="m4" viewBox="0 0 48 48">
-      <path d="M24 4 C35 14 37 31 30 42 Q24 46 18 42 C11 31 13 14 24 4Z" fill="#9E1B3A"/>
-      <path d="M19 42 Q24 35 29 42 L27 46 H21Z" fill="#F3E3E6"/>
-      <path d="M24 9 V19 M24 14 l-4 -3 M24 14 l4 -3" stroke="#F3E3E6" stroke-width="1.8" stroke-linecap="round" fill="none"/>
-      <circle cx="20" cy="26" r="2" fill="#fff"/><circle cx="28" cy="26" r="2" fill="#fff"/>
+      <path d="M24 4 C35 14 37 31 30 42 Q24 46 18 42 C11 31 13 14 24 4Z"/>
+      <path d="M24 9 V19 M24 14 l-4 -3 M24 14 l4 -3" stroke="var(--cut)" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+      <circle cx="20" cy="27" r="2" fill="var(--cut)"/><circle cx="28" cy="27" r="2" fill="var(--cut)"/>
+      <path d="M20 43 Q24 37 28 43 L27 45 H21Z" fill="var(--cut)"/>
     </symbol>
-
-    <!-- 5 Bollicina -->
     <symbol id="m5" viewBox="0 0 48 48">
-      <circle cx="23" cy="26" r="17" fill="#F2D45C" stroke="#C9A227" stroke-width="2"/>
-      <path d="M12 21 A12 12 0 0 1 19 13" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
-      <circle cx="18" cy="28" r="2.1" fill="#4A3A08"/><circle cx="28" cy="28" r="2.1" fill="#4A3A08"/>
-      <circle cx="40" cy="9" r="3" fill="none" stroke="#C9A227" stroke-width="1.8"/>
-      <circle cx="44" cy="17" r="1.8" fill="none" stroke="#C9A227" stroke-width="1.6"/>
+      <circle cx="23" cy="26" r="17"/>
+      <path d="M12 21 A12 12 0 0 1 19 13" stroke="var(--cut)" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="18" cy="28" r="2" fill="var(--cut)"/><circle cx="28" cy="28" r="2" fill="var(--cut)"/>
+      <circle cx="40" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="44" cy="17" r="1.8"/>
     </symbol>
-
-    <!-- 6 Nido -->
     <symbol id="m6" viewBox="0 0 48 48">
-      <g fill="#BFE3DD" stroke="#7DB8AE" stroke-width="1.4">
+      <g fill="var(--cut)" stroke="currentColor" stroke-width="2.2">
         <ellipse cx="15" cy="23" rx="6" ry="7.5"/><ellipse cx="24" cy="19" rx="6" ry="7.5"/><ellipse cx="33" cy="23" rx="6" ry="7.5"/>
       </g>
-      <g fill="#2E5E57">
-        <circle cx="13" cy="22" r="1.1"/><circle cx="17" cy="22" r="1.1"/>
-        <circle cx="22" cy="18" r="1.1"/><circle cx="26" cy="18" r="1.1"/>
-        <circle cx="31" cy="22" r="1.1"/><circle cx="35" cy="22" r="1.1"/>
-      </g>
-      <path d="M4 27 Q4 43 24 43 Q44 43 44 27 Q24 33 4 27Z" fill="#A9743F"/>
-      <path d="M9 33 Q24 39 39 33 M14 38 Q24 41 34 38" stroke="#7A4E24" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <circle cx="13" cy="22" r="1.2"/><circle cx="17" cy="22" r="1.2"/>
+      <circle cx="22" cy="18" r="1.2"/><circle cx="26" cy="18" r="1.2"/>
+      <circle cx="31" cy="22" r="1.2"/><circle cx="35" cy="22" r="1.2"/>
+      <path d="M4 27 Q4 43 24 43 Q44 43 44 27 Q24 33 4 27Z"/>
+      <path d="M10 34 Q24 40 38 34" stroke="var(--cut)" stroke-width="1.8" fill="none" stroke-linecap="round"/>
     </symbol>
-
-    <!-- 7 Casetta -->
     <symbol id="m7" viewBox="0 0 48 48">
-      <rect x="33" y="9" width="5" height="10" rx="1" fill="#A94A28"/>
-      <rect x="9" y="22" width="30" height="21" rx="2.5" fill="#F4E3C8" stroke="#C9A36B" stroke-width="1.6"/>
-      <polygon points="5,25 24,6 43,25" fill="#D9633B"/>
-      <rect x="14" y="27" width="7" height="7" rx="1.5" fill="#3B6EA8"/><rect x="27" y="27" width="7" height="7" rx="1.5" fill="#3B6EA8"/>
-      <rect x="21" y="36" width="6" height="7" rx="1.5" fill="#8A5A33"/>
+      <rect x="33" y="9" width="5" height="10" rx="1"/>
+      <rect x="9" y="22" width="30" height="21" rx="2.5"/>
+      <polygon points="5,25 24,6 43,25" stroke="var(--cut)" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="14" y="27" width="7" height="7" rx="1.5" fill="var(--cut)"/><rect x="27" y="27" width="7" height="7" rx="1.5" fill="var(--cut)"/>
+      <rect x="21" y="36" width="6" height="7" rx="1.5" fill="var(--cut)"/>
     </symbol>
-
-    <!-- 8 Chiave -->
     <symbol id="m8" viewBox="0 0 48 48">
-      <rect x="21.5" y="22" width="5" height="22" rx="2" fill="#D9A21B"/>
-      <rect x="26" y="33" width="7" height="4" rx="1.2" fill="#D9A21B"/><rect x="26" y="39" width="5" height="4" rx="1.2" fill="#D9A21B"/>
-      <circle cx="24" cy="15" r="11.5" fill="#D9A21B"/>
-      <circle cx="19.5" cy="14" r="2.1" fill="#5A3E00"/><circle cx="28.5" cy="14" r="2.1" fill="#5A3E00"/>
+      <rect x="21.5" y="22" width="5" height="22" rx="2"/>
+      <rect x="26" y="33" width="7" height="4" rx="1.2"/><rect x="26" y="39" width="5" height="4" rx="1.2"/>
+      <circle cx="24" cy="15" r="11.5"/>
+      <circle cx="19.5" cy="14" r="2" fill="var(--cut)"/><circle cx="28.5" cy="14" r="2" fill="var(--cut)"/>
     </symbol>
-
-    <!-- 9 Pareggio -->
     <symbol id="m9" viewBox="0 0 48 48">
-      <rect x="5" y="8" width="38" height="13" rx="6.5" fill="#1F9D8B"/>
-      <rect x="5" y="27" width="38" height="13" rx="6.5" fill="#1F9D8B"/>
-      <circle cx="18" cy="24" r="1.9" fill="currentColor"/><circle cx="30" cy="24" r="1.9" fill="currentColor"/>
+      <rect x="5" y="8" width="38" height="13" rx="6.5"/>
+      <rect x="5" y="27" width="38" height="13" rx="6.5"/>
+      <circle cx="18" cy="24" r="2"/><circle cx="30" cy="24" r="2"/>
     </symbol>
-
-    <!-- 10 Civetta -->
     <symbol id="m10" viewBox="0 0 48 48">
-      <polygon points="11,10 18,17 10,20" fill="#8E6A47"/><polygon points="37,10 30,17 38,20" fill="#8E6A47"/>
-      <ellipse cx="24" cy="27" rx="16" ry="18" fill="#A8805A"/>
-      <circle cx="17" cy="22" r="8.5" fill="#F1E6D2"/><circle cx="31" cy="22" r="8.5" fill="#F1E6D2"/>
-      <circle cx="17" cy="22" r="4.2" fill="#E3B02E"/><circle cx="31" cy="22" r="4.2" fill="#E3B02E"/>
-      <circle cx="17" cy="22" r="2.3" fill="#2B2118"/><circle cx="31" cy="22" r="2.3" fill="#2B2118"/>
-      <polygon points="21.5,27 26.5,27 24,32" fill="#C98A1B"/>
-      <g fill="#C9A47E"><ellipse cx="19" cy="38" rx="2" ry="3"/><ellipse cx="24" cy="40" rx="2" ry="3"/><ellipse cx="29" cy="38" rx="2" ry="3"/></g>
+      <polygon points="11,10 18,17 10,20"/><polygon points="37,10 30,17 38,20"/>
+      <ellipse cx="24" cy="27" rx="16" ry="18"/>
+      <circle cx="17" cy="22" r="7" fill="var(--cut)"/><circle cx="31" cy="22" r="7" fill="var(--cut)"/>
+      <circle cx="17" cy="22" r="2.6"/><circle cx="31" cy="22" r="2.6"/>
+      <polygon points="21.5,27 26.5,27 24,32" fill="var(--cut)"/>
+      <g fill="var(--cut)"><ellipse cx="19" cy="38" rx="1.8" ry="2.6"/><ellipse cx="24" cy="40" rx="1.8" ry="2.6"/><ellipse cx="29" cy="38" rx="1.8" ry="2.6"/></g>
     </symbol>
   </defs>
 </svg>
 
 <main>
-<h1>Mascotte · 10 candidate</h1>
-<p class="lead">Ognuna è un solo <code>&lt;symbol&gt;</code> SVG di poche forme, 48 × 48, due puntini per occhi, nessun testo. Per ogni scheda: grande, a 48, 32 e 16 px su chiaro, e a 32 px su scuro. Regole del giro 2: passiva, discreta, mai vicino agli importi, neutra di umore, si spegne dalle Impostazioni e rispetta «riduci movimento».</p>
+<h1>Mascotte · 10 soggetti, un solo stile</h1>
+<p class="lead">Stile unico e neutro: sagoma nera piena, dettagli ritagliati, occhi a due punti, nessun contorno. Solo nero e bianco (il colore si decide dopo). Qui puoi giudicare il <b>soggetto</b>.</p>
 
-<div class="grid">
+<div class="lineup" id="lineup"></div>
+<div class="grid" id="grid"></div>
 
-<article class="card">
-  <div class="tag">Famiglia · casa</div>
-  <h2>1 · Pettirosso<small>«Rosso»</small></h2>
-  <div class="stage">
-    <div class="big"><svg class="m" width="96" height="96"><use href="#m1"/></svg></div>
-    <div class="sizes">
-      <div><svg class="m" width="48" height="48"><use href="#m1"/></svg></div>
-      <div><svg class="m" width="32" height="32"><use href="#m1"/></svg></div>
-      <div><svg class="m" width="16" height="16"><use href="#m1"/></svg></div>
-      <div class="dk"><svg class="m" width="32" height="32"><use href="#m1"/></svg></div>
-    </div>
-  </div>
-  <p><b>Perché:</b> il tuo uccello, resta d'inverno e sta vicino alle case. Il petto arancio è riconoscibile anche a 16 px.</p>
-  <p><b>Movimento:</b> inclina la testa mentre legge; un saltello quando una conferma riesce.</p>
-  <p><b>Attenzione:</b> l'arancio sta vicino al colore di «da fare»; il pulsante principale non può essere arancio.</p>
-</article>
-
-<article class="card">
-  <div class="tag">Famiglia · luogo</div>
-  <h2>2 · Viola<small>«Vicolo»</small></h2>
-  <div class="stage">
-    <div class="big"><svg class="m" width="96" height="96"><use href="#m2"/></svg></div>
-    <div class="sizes">
-      <div><svg class="m" width="48" height="48"><use href="#m2"/></svg></div>
-      <div><svg class="m" width="32" height="32"><use href="#m2"/></svg></div>
-      <div><svg class="m" width="16" height="16"><use href="#m2"/></svg></div>
-      <div class="dk"><svg class="m" width="32" height="32"><use href="#m2"/></svg></div>
-    </div>
-  </div>
-  <p><b>Perché:</b> Vicolo delle Viole; è un viola vero, che non coincide con nessun semaforo. Cinque petali, centro giallo, due puntini.</p>
-  <p><b>Movimento:</b> i petali si aprono di pochi gradi durante l'attesa.</p>
-  <p><b>Attenzione:</b> il centro giallo scompare a 16 px: lì basta il fiore pieno.</p>
-</article>
-
-<article class="card">
-  <div class="tag">Veneto · San Polo</div>
-  <h2>3 · Goccia del Piave<small>«Piavin»</small></h2>
-  <div class="stage">
-    <div class="big"><svg class="m" width="96" height="96"><use href="#m3"/></svg></div>
-    <div class="sizes">
-      <div><svg class="m" width="48" height="48"><use href="#m3"/></svg></div>
-      <div><svg class="m" width="32" height="32"><use href="#m3"/></svg></div>
-      <div><svg class="m" width="16" height="16"><use href="#m3"/></svg></div>
-      <div class="dk"><svg class="m" width="32" height="32"><use href="#m3"/></svg></div>
-    </div>
-  </div>
-  <p><b>Perché:</b> il fiume di San Polo. Una goccia con l'onda dentro: leggibile anche a chi non è di qui, e dice «acqua» (bollette).</p>
-  <p><b>Movimento:</b> l'onda scorre da sinistra a destra mentre l'app legge.</p>
-  <p><b>Attenzione:</b> blu = acqua nelle utenze; non usarla vicino alla voce «Acqua».</p>
-</article>
-
-<article class="card">
-  <div class="tag">Veneto · cucina</div>
-  <h2>4 · Radicchio<small>«Treviso»</small></h2>
-  <div class="stage">
-    <div class="big"><svg class="m" width="96" height="96"><use href="#m4"/></svg></div>
-    <div class="sizes">
-      <div><svg class="m" width="48" height="48"><use href="#m4"/></svg></div>
-      <div><svg class="m" width="32" height="32"><use href="#m4"/></svg></div>
-      <div><svg class="m" width="16" height="16"><use href="#m4"/></svg></div>
-      <div class="dk"><svg class="m" width="32" height="32"><use href="#m4"/></svg></div>
-    </div>
-  </div>
-  <p><b>Perché:</b> il radicchio tardivo di Treviso, forma allungata inconfondibile. Sa di casa e di inverno.</p>
-  <p><b>Movimento:</b> le foglie si dischiudono appena, una volta.</p>
-  <p><b>Attenzione:</b> il rosso scuro si avvicina a «scaduto»: usare un bordeaux che non sia il rosso dei semafori.</p>
-</article>
-
-<article class="card">
-  <div class="tag">Veneto · gioco di parole</div>
-  <h2>5 · Bollicina<small>«Bolla»</small></h2>
-  <div class="stage">
-    <div class="big"><svg class="m" width="96" height="96"><use href="#m5"/></svg></div>
-    <div class="sizes">
-      <div><svg class="m" width="48" height="48"><use href="#m5"/></svg></div>
-      <div><svg class="m" width="32" height="32"><use href="#m5"/></svg></div>
-      <div><svg class="m" width="16" height="16"><use href="#m5"/></svg></div>
-      <div class="dk"><svg class="m" width="32" height="32"><use href="#m5"/></svg></div>
-    </div>
-  </div>
-  <p><b>Perché:</b> bolla/bolletta, e il Prosecco delle nostre colline. Un cerchio: il logo più semplice di tutti.</p>
-  <p><b>Movimento:</b> due bollicine salgono in attesa; scoppietta una volta alla conferma.</p>
-  <p><b>Attenzione:</b> l'oro è vicino al giallo di «2 cose da fare».</p>
-</article>
-
-<article class="card">
-  <div class="tag">Famiglia</div>
-  <h2>6 · Nido<small>«Nido»</small></h2>
-  <div class="stage">
-    <div class="big"><svg class="m" width="96" height="96"><use href="#m6"/></svg></div>
-    <div class="sizes">
-      <div><svg class="m" width="48" height="48"><use href="#m6"/></svg></div>
-      <div><svg class="m" width="32" height="32"><use href="#m6"/></svg></div>
-      <div><svg class="m" width="16" height="16"><use href="#m6"/></svg></div>
-      <div class="dk"><svg class="m" width="32" height="32"><use href="#m6"/></svg></div>
-    </div>
-  </div>
-  <p><b>Perché:</b> la famiglia che usa l'app. Tre uova, ma il numero è un parametro: si possono fare quattro o cinque, una per persona. Fa coppia con il pettirosso.</p>
-  <p><b>Movimento:</b> un uovo dondola a turno in attesa.</p>
-  <p><b>Attenzione:</b> a 16 px diventa una ciotola con tre bianchi: meglio un'icona ridotta.</p>
-</article>
-
-<article class="card">
-  <div class="tag">Quello che fa l'app</div>
-  <h2>7 · Casetta<small>«Tetto»</small></h2>
-  <div class="stage">
-    <div class="big"><svg class="m" width="96" height="96"><use href="#m7"/></svg></div>
-    <div class="sizes">
-      <div><svg class="m" width="48" height="48"><use href="#m7"/></svg></div>
-      <div><svg class="m" width="32" height="32"><use href="#m7"/></svg></div>
-      <div><svg class="m" width="16" height="16"><use href="#m7"/></svg></div>
-      <div class="dk"><svg class="m" width="32" height="32"><use href="#m7"/></svg></div>
-    </div>
-  </div>
-  <p><b>Perché:</b> gli appartamenti. Le due finestre sono gli occhi, la porta la bocca. Il più immediato da capire.</p>
-  <p><b>Movimento:</b> le finestre si «accendono» una dopo l'altra in attesa.</p>
-  <p><b>Attenzione:</b> è un'icona di «casa» come tante: è la meno personale.</p>
-</article>
-
-<article class="card">
-  <div class="tag">Quello che fa l'app</div>
-  <h2>8 · Chiave<small>«Chiavi»</small></h2>
-  <div class="stage">
-    <div class="big"><svg class="m" width="96" height="96"><use href="#m8"/></svg></div>
-    <div class="sizes">
-      <div><svg class="m" width="48" height="48"><use href="#m8"/></svg></div>
-      <div><svg class="m" width="32" height="32"><use href="#m8"/></svg></div>
-      <div><svg class="m" width="16" height="16"><use href="#m8"/></svg></div>
-      <div class="dk"><svg class="m" width="32" height="32"><use href="#m8"/></svg></div>
-    </div>
-  </div>
-  <p><b>Perché:</b> contratti, subentri, consegna delle chiavi, caparra. La testa è il cerchio, gli occhi sono dentro.</p>
-  <p><b>Movimento:</b> ruota di pochi gradi, come se girasse nella serratura.</p>
-  <p><b>Attenzione:</b> forma allungata, su icone quadrate resta stretta.</p>
-</article>
-
-<article class="card">
-  <div class="tag">Astratta · concetto</div>
-  <h2>9 · Pareggio<small>«Uguale»</small></h2>
-  <div class="stage">
-    <div class="big"><svg class="m" width="96" height="96"><use href="#m9"/></svg></div>
-    <div class="sizes">
-      <div><svg class="m" width="48" height="48"><use href="#m9"/></svg></div>
-      <div><svg class="m" width="32" height="32"><use href="#m9"/></svg></div>
-      <div><svg class="m" width="16" height="16"><use href="#m9"/></svg></div>
-      <div class="dk"><svg class="m" width="32" height="32"><use href="#m9"/></svg></div>
-    </div>
-  </div>
-  <p><b>Perché:</b> il segno «=»: quadrare, conguaglio, riconciliazione. Gli occhi stanno nello spazio tra le due barre. Lo scopo dell'app in due forme.</p>
-  <p><b>Movimento:</b> le barre si sfiorano e si staccano, come una bilancia che si assesta.</p>
-  <p><b>Attenzione:</b> il verde acqua è vicino al verde di «in regola».</p>
-</article>
-
-<article class="card">
-  <div class="tag">Veneto · campagna</div>
-  <h2>10 · Civetta<small>«Sentinella»</small></h2>
-  <div class="stage">
-    <div class="big"><svg class="m" width="96" height="96"><use href="#m10"/></svg></div>
-    <div class="sizes">
-      <div><svg class="m" width="48" height="48"><use href="#m10"/></svg></div>
-      <div><svg class="m" width="32" height="32"><use href="#m10"/></svg></div>
-      <div><svg class="m" width="16" height="16"><use href="#m10"/></svg></div>
-      <div class="dk"><svg class="m" width="32" height="32"><use href="#m10"/></svg></div>
-    </div>
-  </div>
-  <p><b>Perché:</b> la civetta dei nostri campi: attenta, notturna, vede i dettagli. È l'unica con gli occhi grandi, adatta alle scadenze.</p>
-  <p><b>Movimento:</b> un battito di ciglia ogni tanto, la testa ruota quando legge.</p>
-  <p><b>Attenzione:</b> in certe culture porta male: da verificare con la famiglia.</p>
-</article>
-
-</div>
-
-<p class="foot">Colori provvisori: nessuno coincide col pulsante principale, ma 1, 4, 5 e 9 sono vicini a colori di stato e vanno ritoccati sulla palette scelta. Tutte stanno in un solo file SVG con <code>&lt;symbol&gt;</code>: cambiare mascotte dopo la scelta costa poco.</p>
+<p class="foot">Ogni mascotte è un solo <code>&lt;symbol&gt;</code> SVG in <code>currentColor</code>, con i dettagli in <code>var(--cut)</code>: basta cambiare queste due variabili per ogni tema. Le animazioni descritte sono proposte e non ci sono ancora.</p>
 </main>
+
+<script>
+const items = [
+ ["Famiglia · casa","Pettirosso","Rosso","Il tuo uccello: resta d'inverno e sta vicino alle case. Il petto ritagliato lo rende riconoscibile.","Inclina la testa mentre legge; un saltello a conferma riuscita.","Gambe sottili: a 16 px sparisce, resta la sagoma tonda."],
+ ["Famiglia · luogo","Viola","Vicolo","Vicolo delle Viole: cinque petali e un centro chiaro con due punti.","I petali si aprono di pochi gradi durante l'attesa.","A 16 px resta un fiore pieno, senza occhi."],
+ ["Veneto · San Polo","Goccia del Piave","Piavin","Il fiume di San Polo: una goccia con l'onda dentro, dice anche «acqua».","L'onda scorre da sinistra a destra mentre l'app legge.","Si confonde con l'icona generica dell'acqua."],
+ ["Veneto · cucina","Radicchio","Treviso","Il radicchio tardivo di Treviso, forma allungata inconfondibile.","Le foglie si dischiudono appena, una volta.","Stretto e alto: su icone quadrate occupa poco."],
+ ["Veneto · gioco di parole","Bollicina","Bolla","Bolla e bolletta, più il Prosecco delle nostre colline. È un cerchio.","Una bollicina sale in attesa; scoppietta alla conferma.","Il più generico: senza il suo colore somiglia a un pallino."],
+ ["Famiglia","Nido","Nido","La famiglia che usa l'app. Tre uova, ma il numero è un parametro. Fa coppia con il pettirosso.","Un uovo dondola a turno in attesa.","Più elementi: a 16 px diventa una ciotola."],
+ ["Quello che fa l'app","Casetta","Tetto","Gli appartamenti: le finestre sono gli occhi.","Le finestre si «accendono» una dopo l'altra.","Icona di casa comune: la meno personale."],
+ ["Quello che fa l'app","Chiave","Chiavi","Contratti, subentri, consegna delle chiavi, caparra.","Ruota di pochi gradi, come nella serratura.","Allungata: su icone quadrate resta stretta."],
+ ["Astratta · concetto","Pareggio","Uguale","Il segno «=»: quadrare, conguaglio, riconciliazione. Gli occhi stanno tra le due barre.","Le barre si sfiorano e si staccano, come una bilancia che si assesta.","Senza colore somiglia al segno matematico: poco «animale»."],
+ ["Veneto · campagna","Civetta","Sentinella","La civetta dei nostri campi: attenta, vede i dettagli, adatta alle scadenze.","Un battito di ciglia ogni tanto; la testa ruota quando legge.","In certe culture porta male: da verificare con la famiglia."]
+];
+const sz = (id,s)=>`<svg class="m" width="${s}" height="${s}"><use href="#${id}"/></svg>`;
+const row = (cls)=>`<div class="${cls}">${items.map((_,i)=>sz('m'+(i+1),40)).join('')}</div>`;
+document.getElementById('lineup').innerHTML = row('lt')+row('dk');
+document.getElementById('grid').innerHTML = items.map((t,i)=>{const id='m'+(i+1);return `
+<article class="card"><div class="tag">${t[0]}</div>
+<h2>${i+1} · ${t[1]}<small>«${t[2]}»</small></h2>
+<div class="stage"><div class="big lt">${sz(id,96)}</div>
+<div class="sizes"><div class="lt">${sz(id,48)}</div><div class="lt">${sz(id,32)}</div><div class="lt">${sz(id,16)}</div><div class="dk">${sz(id,32)}</div></div></div>
+<p><b>Perché:</b> ${t[3]}</p><p><b>Movimento:</b> ${t[4]}</p><p><b>Attenzione:</b> ${t[5]}</p></article>`}).join('');
+</script>
 </body>
 </html>
