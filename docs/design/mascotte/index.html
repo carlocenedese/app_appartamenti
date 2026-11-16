@@ -20,10 +20,12 @@
   .card h2 { font-size:18px; margin:0 }
   .card h2 small { font-weight:500; color:var(--mut); font-size:13px; margin-left:6px }
   .stage { display:flex; gap:12px }
-  .big { flex:0 0 132px; height:132px; border-radius:12px; display:grid; place-items:center }
+  .big { flex:0 0 170px; height:170px; border-radius:12px; display:grid; place-items:center }
   .sizes { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:8px }
   .sizes div { border-radius:10px; display:flex; align-items:center; justify-content:center }
-  svg.m { display:block; fill:currentColor }
+  svg.m { display:block; fill:var(--cut); stroke:currentColor; stroke-width:4; stroke-linecap:round; stroke-linejoin:round }
+  .k { fill:currentColor } .k0 { fill:currentColor; stroke:none } .n { fill:none } .e { fill:currentColor; stroke:none }
+  .w { fill:var(--cut); stroke:none } .ws { fill:none; stroke:var(--cut); stroke-width:3 } .sep { fill:currentColor; stroke:var(--cut); stroke-width:3 }
   p { margin:0; color:var(--mut); font-size:14px }
   p b { color:var(--ink); font-weight:600 }
   .tag { font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--mut) }
@@ -32,84 +34,121 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <!-- Stile unico: sagoma nera piena (currentColor), dettagli ritagliati in bianco (var(--cut)), occhi = due punti r2, nessun contorno, angoli arrotondati -->
+  <!-- Stile unico: linea a spessore costante, riempimento chiaro, una macchia nera per soggetto, occhi piccoli e bassi -->
   <defs>
-    <symbol id="m1" viewBox="0 0 48 48">
-      <path d="M34 30 L46 37 L37 41Z"/>
-      <circle cx="25" cy="25" r="16"/>
-      <path d="M8 22 L14 19.5 L14 24.5Z"/>
-      <circle cx="20" cy="33" r="7" fill="var(--cut)"/>
-      <circle cx="18" cy="20" r="2" fill="var(--cut)"/>      <path d="M22 41v5M29 41v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    <clipPath id="c1"><path d="M38 40 C50 22 84 24 92 50 C98 68 88 90 62 92 C40 93 26 80 27 60 C27 52 31 45 38 40Z"/></clipPath>
+    <clipPath id="c3"><path d="M72 10 C66 28 30 46 28 72 C27 92 44 104 62 104 C80 104 95 91 94 72 C93 54 74 44 72 10Z"/></clipPath>
+    <clipPath id="c5"><circle cx="54" cy="66" r="38"/></clipPath>
+    <clipPath id="c10"><path d="M60 16 C86 16 98 40 96 66 C94 92 80 104 60 104 C40 104 26 92 24 66 C22 40 34 16 60 16Z"/></clipPath>
+
+    <symbol id="m1" viewBox="0 0 120 120">
+      <path d="M86 58 L112 42 L108 66 Q98 72 90 70Z"/>
+      <path d="M38 40 C50 22 84 24 92 50 C98 68 88 90 62 92 C40 93 26 80 27 60 C27 52 31 45 38 40Z"/>
+      <path class="k0" clip-path="url(#c1)" d="M30 44 C46 38 58 44 60 58 C62 74 56 86 44 94 L20 94 L20 44Z"/>
+      <path class="n" d="M38 40 C50 22 84 24 92 50 C98 68 88 90 62 92 C40 93 26 80 27 60 C27 52 31 45 38 40Z"/>
+      <circle class="w" cx="42" cy="55" r="3.6"/>
+      <path class="k" d="M28 54 L14 59 L28 64Z"/>
+      <path class="n" d="M66 58 C80 54 90 64 86 78 C76 80 67 73 66 58Z"/>
+      <path class="n" d="M54 91 L52 106 M46 106 H58 M68 91 L70 106 M64 106 H76"/>
     </symbol>
-    <symbol id="m2" viewBox="0 0 48 48">
-      <ellipse cx="24" cy="14" rx="7" ry="10"/>
-      <ellipse cx="24" cy="14" rx="7" ry="10" transform="rotate(72 24 25)"/>
-      <ellipse cx="24" cy="14" rx="7" ry="10" transform="rotate(144 24 25)"/>
-      <ellipse cx="24" cy="14" rx="7" ry="10" transform="rotate(216 24 25)"/>
-      <ellipse cx="24" cy="14" rx="7" ry="10" transform="rotate(288 24 25)"/>
-      <circle cx="24" cy="25" r="6.5" fill="var(--cut)"/>
-      <circle cx="21.6" cy="24.5" r="1.4"/><circle cx="26.4" cy="24.5" r="1.4"/>
+
+    <symbol id="m2" viewBox="0 0 120 120"><g transform="rotate(-8 60 60)">
+      <ellipse class="k" cx="42" cy="36" rx="21" ry="23" transform="rotate(-18 42 36)"/>
+      <ellipse class="k" cx="78" cy="36" rx="21" ry="23" transform="rotate(18 78 36)"/>
+      <ellipse cx="27" cy="68" rx="20" ry="17" transform="rotate(20 27 68)"/>
+      <ellipse cx="93" cy="68" rx="20" ry="17" transform="rotate(-20 93 68)"/>
+      <path d="M35 66 C24 114 96 114 85 66 C76 54 44 54 35 66Z"/>
+      <circle class="e" cx="60" cy="63" r="4"/>
+      <path class="n" d="M60 71 V78 M54 70 L51 76 M66 70 L69 76"/>
+      <ellipse class="e" cx="47" cy="84" rx="3" ry="4"/><ellipse class="e" cx="73" cy="84" rx="3" ry="4"/>
+      <path class="n" d="M56 91 q4 4 8 0"/>
+    </g></symbol>
+
+    <symbol id="m3" viewBox="0 0 120 120">
+      <path d="M72 10 C66 28 30 46 28 72 C27 92 44 104 62 104 C80 104 95 91 94 72 C93 54 74 44 72 10Z"/>
+      <path class="k0" clip-path="url(#c3)" d="M10 92 q9 -9 18 0 t18 0 t18 0 t18 0 t18 0 V112 H10Z"/>
+      <path class="n" d="M72 10 C66 28 30 46 28 72 C27 92 44 104 62 104 C80 104 95 91 94 72 C93 54 74 44 72 10Z"/>
+      <path class="n" d="M41 66 C42 56 47 49 53 44"/>
+      <ellipse class="e" cx="50" cy="71" rx="3" ry="4"/><ellipse class="e" cx="72" cy="71" rx="3" ry="4"/>
+      <path class="n" d="M57 78 q4 4 8 0"/>
     </symbol>
-    <symbol id="m3" viewBox="0 0 48 48">
-      <path d="M24 4 C24 4 9 20 9 30 a15 15 0 0 0 30 0 C39 20 24 4 24 4Z"/>
-      <circle cx="19" cy="27" r="2" fill="var(--cut)"/><circle cx="29" cy="27" r="2" fill="var(--cut)"/>
-      <path d="M13 36 q2.8 -3 5.6 0 t5.6 0 t5.6 0 t5.6 0" stroke="var(--cut)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="m4" viewBox="0 0 48 48">
-      <path d="M24 4 C35 14 37 31 30 42 Q24 46 18 42 C11 31 13 14 24 4Z"/>
-      <path d="M24 9 V19 M24 14 l-4 -3 M24 14 l4 -3" stroke="var(--cut)" stroke-width="1.8" stroke-linecap="round" fill="none"/>
-      <circle cx="20" cy="27" r="2" fill="var(--cut)"/><circle cx="28" cy="27" r="2" fill="var(--cut)"/>
-      <path d="M20 43 Q24 37 28 43 L27 45 H21Z" fill="var(--cut)"/>
-    </symbol>
-    <symbol id="m5" viewBox="0 0 48 48">
-      <circle cx="23" cy="26" r="17"/>
-      <path d="M12 21 A12 12 0 0 1 19 13" stroke="var(--cut)" stroke-width="3" fill="none" stroke-linecap="round"/>
-      <circle cx="18" cy="28" r="2" fill="var(--cut)"/><circle cx="28" cy="28" r="2" fill="var(--cut)"/>
-      <circle cx="40" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="2"/>
-      <circle cx="44" cy="17" r="1.8"/>
-    </symbol>
-    <symbol id="m6" viewBox="0 0 48 48">
-      <g fill="var(--cut)" stroke="currentColor" stroke-width="2.2">
-        <ellipse cx="15" cy="23" rx="6" ry="7.5"/><ellipse cx="24" cy="19" rx="6" ry="7.5"/><ellipse cx="33" cy="23" rx="6" ry="7.5"/>
+
+    <symbol id="m4" viewBox="0 0 120 120">
+      <g class="sep">
+        <path d="M30 32 C6 50 22 84 48 94 L58 88 C40 74 30 54 30 32Z"/>
+        <path d="M90 32 C114 50 98 84 72 94 L62 88 C80 74 90 54 90 32Z"/>
+        <path d="M44 14 C24 40 36 72 52 90 L62 86 C52 64 48 40 44 14Z"/>
+        <path d="M76 14 C96 40 84 72 68 90 L58 86 C68 64 72 40 76 14Z"/>
+        <path d="M60 6 C74 34 72 62 66 88 H54 C48 62 46 34 60 6Z"/>
       </g>
-      <circle cx="13" cy="22" r="1.2"/><circle cx="17" cy="22" r="1.2"/>
-      <circle cx="22" cy="18" r="1.2"/><circle cx="26" cy="18" r="1.2"/>
-      <circle cx="31" cy="22" r="1.2"/><circle cx="35" cy="22" r="1.2"/>
-      <path d="M4 27 Q4 43 24 43 Q44 43 44 27 Q24 33 4 27Z"/>
-      <path d="M10 34 Q24 40 38 34" stroke="var(--cut)" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <ellipse cx="60" cy="95" rx="22" ry="15"/>
+      <ellipse class="e" cx="52" cy="93" rx="3" ry="4"/><ellipse class="e" cx="68" cy="93" rx="3" ry="4"/>
+      <path class="n" d="M57 100 q3 3 6 0"/>
     </symbol>
-    <symbol id="m7" viewBox="0 0 48 48">
-      <rect x="33" y="9" width="5" height="10" rx="1"/>
-      <rect x="9" y="22" width="30" height="21" rx="2.5"/>
-      <polygon points="5,25 24,6 43,25" stroke="var(--cut)" stroke-width="2" stroke-linejoin="round"/>
-      <rect x="14" y="27" width="7" height="7" rx="1.5" fill="var(--cut)"/><rect x="27" y="27" width="7" height="7" rx="1.5" fill="var(--cut)"/>
-      <rect x="21" y="36" width="6" height="7" rx="1.5" fill="var(--cut)"/>
+
+    <symbol id="m5" viewBox="0 0 120 120">
+      <circle class="k0" cx="54" cy="66" r="38"/>
+      <circle class="w" clip-path="url(#c5)" cx="47" cy="59" r="38"/>
+      <circle class="n" cx="54" cy="66" r="38"/>
+      <path class="n" d="M29 54 C32 44 39 37 47 34"/>
+      <ellipse class="e" cx="41" cy="70" rx="3" ry="4"/><ellipse class="e" cx="61" cy="70" rx="3" ry="4"/>
+      <circle class="n" cx="51" cy="81" r="3.5"/>
+      <circle cx="98" cy="26" r="9"/><circle cx="109" cy="48" r="4.5"/>
     </symbol>
-    <symbol id="m8" viewBox="0 0 48 48">
-      <rect x="21.5" y="22" width="5" height="22" rx="2"/>
-      <rect x="26" y="33" width="7" height="4" rx="1.2"/><rect x="26" y="39" width="5" height="4" rx="1.2"/>
-      <circle cx="24" cy="15" r="11.5"/>
-      <circle cx="19.5" cy="14" r="2" fill="var(--cut)"/><circle cx="28.5" cy="14" r="2" fill="var(--cut)"/>
+
+    <symbol id="m6" viewBox="0 0 120 120">
+      <path class="n" d="M14 62 L4 54 M106 62 L116 56 M16 68 L5 70"/>
+      <circle cx="38" cy="50" r="14"/><circle cx="82" cy="50" r="14"/><circle cx="60" cy="42" r="15"/>
+      <path class="n" d="M60 27 v-7 M55 28 l-4 -5"/>
+      <path class="k" d="M35 53 L38 58 L41 53Z M57 45 L60 50 L63 45Z M79 53 L82 58 L85 53Z"/>
+      <g class="e"><circle cx="32" cy="48" r="2.4"/><circle cx="44" cy="48" r="2.4"/><circle cx="53" cy="40" r="2.4"/><circle cx="67" cy="40" r="2.4"/><circle cx="76" cy="48" r="2.4"/><circle cx="88" cy="48" r="2.4"/></g>
+      <path class="k" d="M12 62 C16 100 104 100 108 62 C86 72 34 72 12 62Z"/>
+      <path class="ws" d="M24 77 C46 87 74 87 96 77 M38 89 C52 94 68 94 82 89 M46 76 L53 85 M72 77 L66 86"/>
     </symbol>
-    <symbol id="m9" viewBox="0 0 48 48">
-      <rect x="5" y="8" width="38" height="13" rx="6.5"/>
-      <rect x="5" y="27" width="38" height="13" rx="6.5"/>
-      <circle cx="18" cy="24" r="2"/><circle cx="30" cy="24" r="2"/>
-    </symbol>
-    <symbol id="m10" viewBox="0 0 48 48">
-      <polygon points="11,10 18,17 10,20"/><polygon points="37,10 30,17 38,20"/>
-      <ellipse cx="24" cy="27" rx="16" ry="18"/>
-      <circle cx="17" cy="22" r="7" fill="var(--cut)"/><circle cx="31" cy="22" r="7" fill="var(--cut)"/>
-      <circle cx="17" cy="22" r="2.6"/><circle cx="31" cy="22" r="2.6"/>
-      <polygon points="21.5,27 26.5,27 24,32" fill="var(--cut)"/>
-      <g fill="var(--cut)"><ellipse cx="19" cy="38" rx="1.8" ry="2.6"/><ellipse cx="24" cy="40" rx="1.8" ry="2.6"/><ellipse cx="29" cy="38" rx="1.8" ry="2.6"/></g>
+
+    <symbol id="m7" viewBox="0 0 120 120"><g transform="rotate(-3 60 60)">
+      <path class="n" d="M85 20 C79 14 91 10 85 3"/>
+      <rect x="78" y="24" width="12" height="24"/>
+      <path d="M30 54 L32 100 Q60 105 88 100 L90 54Z"/>
+      <path class="k" d="M14 62 Q54 12 60 12 Q66 12 106 62 Q60 48 14 62Z"/>
+      <ellipse class="e" cx="48" cy="74" rx="3" ry="4"/><ellipse class="e" cx="72" cy="74" rx="3" ry="4"/>
+      <path class="n" d="M53 102 V91 a7 7 0 0 1 14 0 V102"/>
+    </g></symbol>
+
+    <symbol id="m8" viewBox="0 0 120 120"><g transform="rotate(24 60 60)">
+      <circle class="n" cx="60" cy="13" r="6"/>
+      <rect class="k" x="54" y="60" width="12" height="50" rx="4"/>
+      <path class="k" d="M66 82 h13 v9 h-13Z M66 97 h9 v8 h-9Z"/>
+      <circle cx="60" cy="42" r="24"/>
+      <ellipse class="e" cx="52" cy="41" rx="3" ry="4"/><ellipse class="e" cx="68" cy="41" rx="3" ry="4"/>
+      <path class="n" d="M56 50 q4 4 8 0"/>
+    </g></symbol>
+
+    <symbol id="m9" viewBox="0 0 120 120"><g transform="rotate(-6 60 60)">
+      <path class="n" d="M44 90 v14 M76 90 v14 M40 104 h9 M72 104 h9"/>
+      <rect class="k" x="18" y="64" width="84" height="28" rx="14"/>
+      <rect x="18" y="26" width="84" height="28" rx="14"/>
+      <ellipse class="e" cx="64" cy="38" rx="3" ry="4"/><ellipse class="e" cx="86" cy="38" rx="3" ry="4"/>
+      <path class="n" d="M72 45 q3 3 6 0"/>
+    </g></symbol>
+
+    <symbol id="m10" viewBox="0 0 120 120">
+      <path d="M60 16 C86 16 98 40 96 66 C94 92 80 104 60 104 C40 104 26 92 24 66 C22 40 34 16 60 16Z"/>
+      <path class="k0" clip-path="url(#c10)" d="M18 56 C22 28 42 10 60 10 C78 10 98 28 102 56 C90 42 70 42 60 54 C50 42 30 42 18 56Z"/>
+      <path class="n" d="M31 70 C31 86 37 95 45 100 M89 70 C89 86 83 95 75 100"/>
+      <path class="n" d="M60 16 C86 16 98 40 96 66 C94 92 80 104 60 104 C40 104 26 92 24 66 C22 40 34 16 60 16Z"/>
+      <circle cx="45" cy="58" r="10"/><circle cx="75" cy="58" r="10"/>
+      <circle class="e" cx="46" cy="58" r="4.2"/><circle class="e" cx="74" cy="58" r="4.2"/>
+      <path class="k" d="M60 63 L64 70 L60 76 L56 70Z"/>
+      <path class="n" d="M49 85 l3 4 l3 -4 M65 85 l3 4 l3 -4 M57 94 l3 4 l3 -4"/>
+      <path class="n" d="M49 104 v6 M56 105 v6 M64 105 v6 M71 104 v6"/>
     </symbol>
   </defs>
 </svg>
 
 <main>
 <h1>Mascotte · 10 soggetti, un solo stile</h1>
-<p class="lead">Stile unico e neutro: sagoma nera piena, dettagli ritagliati, occhi a due punti, nessun contorno. Solo nero e bianco (il colore si decide dopo). Qui puoi giudicare il <b>soggetto</b>.</p>
+<p class="lead">Stile unico: linea morbida a spessore costante, una sola macchia nera per soggetto, occhi piccoli e bassi, una posa leggermente inclinata. Solo nero e bianco (il colore si decide dopo). Qui puoi giudicare il <b>soggetto</b>.</p>
 
 <div class="lineup" id="lineup"></div>
 <div class="grid" id="grid"></div>
@@ -119,25 +158,25 @@
 
 <script>
 const items = [
- ["Famiglia · casa","Pettirosso","Rosso","Il tuo uccello: resta d'inverno e sta vicino alle case. Il petto ritagliato lo rende riconoscibile.","Inclina la testa mentre legge; un saltello a conferma riuscita.","Gambe sottili: a 16 px sparisce, resta la sagoma tonda."],
- ["Famiglia · luogo","Viola","Vicolo","Vicolo delle Viole: cinque petali e un centro chiaro con due punti.","I petali si aprono di pochi gradi durante l'attesa.","A 16 px resta un fiore pieno, senza occhi."],
+ ["Famiglia · casa","Pettirosso","Rosso","Il tuo uccello: resta d'inverno e sta vicino alle case. Il petto scuro lo rende riconoscibile.","Inclina la testa mentre legge; un saltello a conferma riuscita.","Gambe sottili: a 16 px sparisce, resta la sagoma tonda."],
+ ["Famiglia · luogo","Viola","Vicolo","Vicolo delle Viole: due petali scuri in alto, tre chiari in basso, il muso sul petalo centrale.","I petali si aprono di pochi gradi durante l'attesa.","I due petali scuri possono sembrare orecchie: da ridisegnare se la scegli."],
  ["Veneto · San Polo","Goccia del Piave","Piavin","Il fiume di San Polo: una goccia con l'onda dentro, dice anche «acqua».","L'onda scorre da sinistra a destra mentre l'app legge.","Si confonde con l'icona generica dell'acqua."],
  ["Veneto · cucina","Radicchio","Treviso","Il radicchio tardivo di Treviso, forma allungata inconfondibile.","Le foglie si dischiudono appena, una volta.","Stretto e alto: su icone quadrate occupa poco."],
  ["Veneto · gioco di parole","Bollicina","Bolla","Bolla e bolletta, più il Prosecco delle nostre colline. È un cerchio.","Una bollicina sale in attesa; scoppietta alla conferma.","Il più generico: senza il suo colore somiglia a un pallino."],
- ["Famiglia","Nido","Nido","La famiglia che usa l'app. Tre uova, ma il numero è un parametro. Fa coppia con il pettirosso.","Un uovo dondola a turno in attesa.","Più elementi: a 16 px diventa una ciotola."],
+ ["Famiglia","Nido","Nido","La famiglia che usa l'app. Tre pulcini, ma il numero è un parametro. Fa coppia con il pettirosso.","Un pulcino si affaccia a turno in attesa.","Più elementi: a 16 px diventa una ciotola."],
  ["Quello che fa l'app","Casetta","Tetto","Gli appartamenti: le finestre sono gli occhi.","Le finestre si «accendono» una dopo l'altra.","Icona di casa comune: la meno personale."],
  ["Quello che fa l'app","Chiave","Chiavi","Contratti, subentri, consegna delle chiavi, caparra.","Ruota di pochi gradi, come nella serratura.","Allungata: su icone quadrate resta stretta."],
  ["Astratta · concetto","Pareggio","Uguale","Il segno «=»: quadrare, conguaglio, riconciliazione. Gli occhi stanno tra le due barre.","Le barre si sfiorano e si staccano, come una bilancia che si assesta.","Senza colore somiglia al segno matematico: poco «animale»."],
  ["Veneto · campagna","Civetta","Sentinella","La civetta dei nostri campi: attenta, vede i dettagli, adatta alle scadenze.","Un battito di ciglia ogni tanto; la testa ruota quando legge.","In certe culture porta male: da verificare con la famiglia."]
 ];
 const sz = (id,s)=>`<svg class="m" width="${s}" height="${s}"><use href="#${id}"/></svg>`;
-const row = (cls)=>`<div class="${cls}">${items.map((_,i)=>sz('m'+(i+1),40)).join('')}</div>`;
+const row = (cls)=>`<div class="${cls}">${items.map((_,i)=>sz('m'+(i+1),48)).join('')}</div>`;
 document.getElementById('lineup').innerHTML = row('lt')+row('dk');
 document.getElementById('grid').innerHTML = items.map((t,i)=>{const id='m'+(i+1);return `
 <article class="card"><div class="tag">${t[0]}</div>
 <h2>${i+1} · ${t[1]}<small>«${t[2]}»</small></h2>
-<div class="stage"><div class="big lt">${sz(id,96)}</div>
-<div class="sizes"><div class="lt">${sz(id,48)}</div><div class="lt">${sz(id,32)}</div><div class="lt">${sz(id,16)}</div><div class="dk">${sz(id,32)}</div></div></div>
+<div class="stage"><div class="big lt">${sz(id,150)}</div>
+<div class="sizes"><div class="lt">${sz(id,64)}</div><div class="lt">${sz(id,40)}</div><div class="lt">${sz(id,24)}</div><div class="dk">${sz(id,40)}</div></div></div>
 <p><b>Perché:</b> ${t[3]}</p><p><b>Movimento:</b> ${t[4]}</p><p><b>Attenzione:</b> ${t[5]}</p></article>`}).join('');
 </script>
 </body>
