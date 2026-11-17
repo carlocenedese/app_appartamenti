@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passero · quattro sagome in movimento</title>
+<style>
+  :root { --bg:#f4f0e8; --ink:#17161c; --mut:#57535f; --line:#e3ddd0 }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 -apple-system,"Segoe UI",system-ui,sans-serif; padding:32px 16px 56px }
+  main { max-width:1180px; margin:0 auto }
+  h1 { font-size:30px; line-height:1.1; margin:0 0 10px; letter-spacing:-.01em }
+  .lead { color:var(--mut); max-width:76ch; margin:0 0 24px }
+  .sys { background:#fff; border:1px solid var(--line); border-radius:18px; padding:20px; margin:0 0 18px }
+  .head { display:flex; gap:20px; align-items:center; flex-wrap:wrap; margin-bottom:16px }
+  .head > div:first-child { flex:1 1 320px }
+  h2 { font-size:20px; margin:0 0 4px }
+  .idea { margin:0; color:var(--mut); max-width:60ch }
+  .sizes { display:flex; gap:8px; align-items:center }
+  .sizes .lt { background:var(--bg); border-radius:12px; padding:6px; display:flex }
+  .anims { display:grid; grid-template-columns:repeat(4,1fr); gap:12px }
+  @media (max-width:820px){ .anims{ grid-template-columns:repeat(2,1fr) } }
+  .cell { background:#FBF8F2; border-radius:12px; padding:10px; display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center }
+  .cell b { font-size:13px }
+  .cell .when { font-size:12px; color:var(--mut); min-height:2.9em }
+  .frames { display:flex; gap:4px; border-top:1px dashed var(--line); padding-top:6px }
+  .foot { color:var(--mut); font-size:13px; max-width:80ch; margin-top:22px }
+
+  /* rig: origins are inline, in viewBox units */
+  .mx .eye, .mx .z { transform-box:fill-box; transform-origin:center }
+  .mx .fill, .mx .z { opacity:0 }
+  .a-respiro .all { animation:breathe 3.2s ease-in-out infinite }
+  .a-coda .eye { animation:blink 3s infinite }
+  .a-coda .tail { animation:flick 3s ease-in-out infinite }
+  .a-coda.notail .all { animation:rock 3s ease-in-out infinite }
+  .a-testa .hd { animation:tilt 3s ease-in-out infinite }
+  .a-testa.flip .hd { animation:turn 3s ease-in-out infinite }
+  .a-testa.nohd .all { animation:lean 3s ease-in-out infinite }
+  .a-becca .trk, .a-salto .trk { opacity:.3 }
+  .a-becca .fill { opacity:1; animation:prog 2.4s linear infinite }
+  .a-becca .all { animation:peck .6s ease-in infinite }
+  .a-salto .fill { opacity:1 }
+  .a-salto .all { animation:hop 1.2s cubic-bezier(.3,.7,.4,1) infinite }
+  .a-salto .tail { animation:flick 1.2s ease-out infinite }
+  .a-salto .cut { animation:wing .3s ease-in-out infinite }
+  .a-scrolla .all { animation:shake 1.8s ease-in-out infinite }
+  .a-sonno .eye { transform:scaleY(.14) }
+  .a-sonno .all { animation:doze 4.5s ease-in-out infinite }
+  .a-sonno .z { animation:zz 3s ease-out infinite }
+  .a-arrivo .all { animation:land 2.4s cubic-bezier(.3,.7,.4,1) infinite }
+
+  @keyframes breathe { 50% { transform:scale(1.015,1.04) } }
+  @keyframes blink { 0%,40%,48%,100% { transform:scaleY(1) } 44% { transform:scaleY(.1) } }
+  @keyframes flick { 0%,60%,100% { transform:rotate(0) } 70% { transform:rotate(-16deg) } 82% { transform:rotate(5deg) } }
+  @keyframes rock { 0%,55%,100% { transform:rotate(0) } 68% { transform:rotate(-5deg) } 82% { transform:rotate(3deg) } }
+  @keyframes tilt { 0%,20%,85%,100% { transform:rotate(0) } 35%,70% { transform:rotate(-13deg) } }
+  @keyframes turn { 0%,25%,90%,100% { transform:scaleX(1) } 35%,80% { transform:scaleX(-1) } }
+  @keyframes lean { 0%,20%,85%,100% { transform:rotate(0) } 35%,70% { transform:rotate(-9deg) } }
+  @keyframes prog { from { transform:scaleX(0) } to { transform:scaleX(1) } }
+  @keyframes peck { 0%,100% { transform:rotate(0) } 40%,55% { transform:rotate(10deg) } }
+  @keyframes hop { 0%,100% { transform:translateY(0) } 30% { transform:translateY(-12px) } 55% { transform:translateY(0) } 63% { transform:scale(1.05,.93) } 72% { transform:scale(1) } }
+  @keyframes wing { 50% { transform:rotate(-14deg) } }
+  @keyframes shake { 0%,55%,100% { transform:rotate(0) } 8% { transform:rotate(-7deg) } 16% { transform:rotate(7deg) } 24% { transform:rotate(-6deg) } 32% { transform:rotate(5deg) } 40% { transform:rotate(-3deg) } }
+  @keyframes doze { 0%,100% { transform:translateY(1.5px) rotate(-3deg) } 50% { transform:translateY(1.5px) rotate(-3deg) scale(1.01,1.035) } }
+  @keyframes zz { 0% { opacity:0; transform:translate(0,0) } 30% { opacity:1 } 100% { opacity:0; transform:translate(6px,-12px) } }
+  @keyframes land { 0% { transform:translateY(-44px); opacity:0 } 12% { opacity:1 } 28% { transform:translateY(0) scale(1.07,.88) } 40%,100% { transform:translateY(0) scale(1) } }
+
+  .fr * { animation-play-state:paused!important; animation-delay:var(--d)!important }
+  @media (prefers-reduced-motion: reduce) { .mx * { animation:none!important } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Quattro sagome, in movimento</h1>
+  <p class="lead">Le quattro sagome scelte (Passero sul trattino, Sguardo indietro, Tondo tagliato, Goccia), ripulite e divise in parti che si muovono: coda, testa, occhio, corpo, trattino. Per ognuna otto microanimazioni, ciascuna con il momento dell'app in cui servirebbe. Restano sagome a un colore: lo stile viene dopo. Sotto ogni animazione tre fotogrammi fermi.</p>
+  <div id="list"></div>
+  <p class="foot">Tutte le animazioni sono brevi, CSS dentro l'SVG, e si fermano con «riduci movimento». Mai più di una mascotte per schermata, mai accanto agli importi.</p>
+</main>
+<script>
+// Shapes: string = polygon points, {d} = path, {c:[cx,cy,r]} = circle.
+const S = [
+  { name:'Passero sul trattino', idea:'Becco più affilato, coda con la punta tagliata dritta, testa staccata dal corpo così può inclinarsi senza rompere la sagoma.',
+    tail:['50,45 13,59 17,67 50,58'], to:'48 52',
+    body:['64,31 52,40 46,54 56,68 70,67 79,54 82,43 74,33'],
+    hd:['90,38 77,27 66,29 60,38 72,47 82,44'], ho:'70 42',
+    eye:[75,34,2.4], legs:[[60,67,60,75],[67,66,68,75]], perch:[44,88,77], ao:'64 77' },
+  { name:'Sguardo indietro', cls:'flip', idea:'Testa tonda con becco corto, corpo a uovo, coda separata. La testa si gira davvero: guarda indietro, poi avanti.',
+    tail:['46,47 15,61 18,68 48,58'], to:'46 53',
+    body:[{d:'M54 36 C48 40 44 46 44 52 C44 62 52 69 62 69 C72 69 80 62 80 52 C80 42 76 32 71 26 L56 30 Z'}],
+    hd:[{c:[62,30,10.5]},'54,24 39,31 54,36'], ho:'62 30',
+    eye:[58,29,2.3], legs:[[58,68,58,77],[66,68,67,77]], perch:[42,88,78], ao:'62 78' },
+  { name:'Tondo tagliato', cls:'nohd', idea:'Cerchio pieno, becco un po\' più corto, coda sottile che parte dal centro. L\'arco dell\'ala si muove nei salti.',
+    tail:['46,44 11,54 13,60 46,56'], to:'46 50',
+    body:[{c:[60,50,20]},'77,40 92,45 78,51'],
+    cut:[{d:'M49 47 A17 17 0 0 0 71 61', w:3.2}], co:'60 50',
+    eye:[70,42,2.4], legs:[[56,69,56,77],[64,69,64,77]], perch:[40,84,78], ao:'60 78' },
+  { name:'Goccia', cls:'nohd notail', idea:'Una forma sola, senza parti: si muove tutta insieme, dondola, si schiaccia, si piega. È la più semplice da animare e da ridurre.',
+    body:[{d:'M13 66 C36 40 54 28 68 30 C80 32 84 44 80 56 C76 66 64 70 52 68 C38 66 24 66 13 66 Z'},'80,36 95,42 81,47'],
+    eye:[72,40,2.4], legs:[[56,68,56,77],[64,68,65,77]], perch:[44,88,78], ao:'60 78' },
+];
+const A = [
+  ['respiro', 'Respiro', 'A riposo, sempre: nell\'angolo della schermata.', [-0.2, -1.6, -2.4]],
+  ['coda', 'Scatto di coda', 'Ogni tanto a riposo, con un battito di ciglia.', [-0.5, -1.32, -2.1]],
+  ['testa', 'Testa', 'Quando serve una tua scelta: una riga da rivedere.', [-0.3, -1.2, -2.0]],
+  ['becca', 'Becchetta', 'Mentre legge un PDF: il trattino è l\'avanzamento.', [-0.24, -0.9, -1.74]],
+  ['salto', 'Saltello', 'Bolletta confermata: il trattino si riempie.', [-0.05, -0.36, -0.75]],
+  ['scrolla', 'Scrollata', 'Hai premuto «Annulla»: si scuote e torna com\'era.', [-0.15, -0.29, -1.0]],
+  ['sonno', 'Sonno', 'Niente da rivedere.', [-0.4, -1.4, -2.4]],
+  ['arrivo', 'Arrivo', 'Compare un avviso: atterra sul trattino.', [-0.1, -0.67, -1.4]],
+];
+
+function shp(s, fill) {
+  if (typeof s === 'string') return `<polygon points="${s}" fill="${fill}"/>`;
+  if (s.d) return `<path d="${s.d}" fill="${fill}"/>`;
+  return `<circle cx="${s.c[0]}" cy="${s.c[1]}" r="${s.c[2]}" fill="${fill}"/>`;
+}
+const org = (o) => `style="transform-origin:${o.split(' ').map(n => n + 'px').join(' ')}"`;
+
+function bird(d, size, dark, anim, delay) {
+  const fg = dark ? '#fff' : '#17161c', bg = dark ? '#17161c' : '#f4f0e8';
+  const [x1, x2, y] = d.perch, [ex, ey, er] = d.eye;
+  const cls = ['mx', anim ? 'a-' + anim : '', d.cls || '', delay != null ? 'fr' : ''].join(' ');
+  const eye = `<g class="eye"><circle cx="${ex}" cy="${ey}" r="${er}" fill="${bg}"/></g>`;
+  let s = `<svg class="${cls}"${delay != null ? ` style="--d:${delay}s"` : ''} viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="${d.name}">`;
+  if (dark) s += `<rect width="100" height="100" rx="14" fill="${bg}"/>`;
+  s += `<rect class="trk" x="${x1}" y="${y - 2}" width="${x2 - x1}" height="4" rx="2" fill="${fg}"/>`;
+  s += `<rect class="fill" x="${x1}" y="${y - 2}" width="${x2 - x1}" height="4" rx="2" fill="${fg}" style="transform-origin:${x1}px ${y}px"/>`;
+  s += `<g class="all" ${org(d.ao)}>`;
+  s += d.legs.map(l => `<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="${fg}" stroke-width="2.6" stroke-linecap="round"/>`).join('');
+  if (d.tail) s += `<g class="tail" ${org(d.to)}>${d.tail.map(t => shp(t, fg)).join('')}</g>`;
+  s += d.body.map(b => shp(b, fg)).join('');
+  if (d.cut) s += `<g class="cut" ${org(d.co)}>${d.cut.map(c => `<path d="${c.d}" fill="none" stroke="${bg}" stroke-width="${c.w}" stroke-linecap="round"/>`).join('')}</g>`;
+  s += d.hd ? `<g class="hd" ${org(d.ho)}>${d.hd.map(h => shp(h, fg)).join('')}${eye}</g>` : eye;
+  s += `</g><g class="z"><text x="84" y="22" font-size="13" font-weight="700" fill="${fg}" font-family="system-ui">z</text></g>`;
+  return s + `</svg>`;
+}
+
+document.getElementById('list').innerHTML = S.map(d => `<section class="sys">
+  <div class="head">
+    <div><h2>${d.name}</h2><p class="idea">${d.idea}</p></div>
+    <div class="sizes">${bird(d, 120, true)}${[32, 24, 16].map(n => bird(d, n, true)).join('')}<span class="lt">${bird(d, 64, false)}</span></div>
+  </div>
+  <div class="anims">${A.map(([a, name, when, fr]) => `<div class="cell">${bird(d, 128, true, a)}
+    <b>${a === 'testa' ? (d.cls === 'flip' ? 'Si volta' : d.hd ? 'Testa inclinata' : 'Si piega indietro') : a === 'coda' && !d.tail ? 'Dondolio' : name}</b>
+    <div class="when">${when}</div><div class="frames">${fr.map(t => bird(d, 40, true, a, t)).join('')}</div></div>`).join('')}</div>
+</section>`).join('');
+</script>
+</body>
+</html>
