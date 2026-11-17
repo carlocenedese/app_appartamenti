@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mascotte · cinque sistemi</title>
+<style>
+  :root { --bg:#f4f0e8; --card:#fff; --ink:#17161c; --mut:#57535f; --line:#e3ddd0; --tile:#FBF8F2; }
+  * { box-sizing:border-box }
+  ::selection { background:#17161c; color:#f4f0e8 }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 -apple-system,"Segoe UI",system-ui,sans-serif; padding:32px 16px 56px }
+  main { max-width:1180px; margin:0 auto }
+  h1 { font-size:30px; line-height:1.1; margin:0 0 10px; letter-spacing:-.01em }
+  .lead { color:var(--mut); max-width:76ch; margin:0 0 8px }
+  .rules { color:var(--mut); max-width:76ch; margin:0 0 28px; font-size:13px }
+  .sys { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px; margin:0 0 18px; break-inside:avoid }
+  .head { display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap; margin-bottom:16px }
+  .head > div:first-child { flex:1 1 360px }
+  h2 { font-size:20px; margin:0 0 4px }
+  .idea { margin:0; color:var(--mut); max-width:62ch }
+  .sig { margin:6px 0 0; font-size:13px }
+  .syms { display:flex; gap:8px; align-items:center }
+  .syms .t { border-radius:10px; padding:8px 10px; display:flex; gap:10px; align-items:center }
+  .syms .lt { background:#fff; border:1px solid var(--line); color:#17161c; --sbg:#fff }
+  .syms .dk { background:#17161c; color:#fff; --sbg:#17161c }
+  .syms .co { background:#F6E7DA; padding:6px; border-radius:14px }
+  .states { display:grid; grid-template-columns:repeat(4,1fr); gap:12px }
+  @media (max-width:760px){ .states{ grid-template-columns:repeat(2,1fr) } }
+  .cell { background:var(--tile); border-radius:12px; padding:10px; display:flex; flex-direction:column; align-items:center; gap:6px }
+  .cell .cap { font-size:12.5px; text-align:center; min-height:2.6em; color:var(--ink) }
+  .frames { display:flex; gap:4px; border-top:1px dashed var(--line); padding-top:6px }
+  .frames svg { background:#fff; border-radius:6px }
+  .toast { margin-top:14px; display:inline-flex; align-items:center; gap:10px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:8px 14px 8px 10px; box-shadow:0 4px 14px rgba(23,22,28,.08) }
+  .toast b { font-weight:600 }
+  .toast span.u { color:#2c4fa3; font-weight:600; margin-left:6px }
+  .foot { color:var(--mut); font-size:13px; max-width:80ch; margin-top:22px }
+
+  /* rig animation */
+  .mx .all, .mx .e, .mx .hd, .mx .tail, .mx .ws, .mx .wl, .mx .wr, .mx .sheet, .mx .z { transform-box:fill-box }
+  .mx .all { transform-origin:50% 100% }
+  .st-idle .e { transform-origin:center; animation:blink 4s infinite }
+  .st-idle .all { animation:breathe 3s ease-in-out infinite }
+  .st-idle .tail { transform-origin:0% 50%; animation:flickIdle 4s ease-in-out infinite }
+  .st-read .hd { transform-origin:50% 90%; animation:tilt 2.4s ease-in-out infinite }
+  .st-read .e { animation:scan 1.2s ease-in-out infinite }
+  .st-read .line { stroke-dasharray:100; animation:draw 2.4s ease-in-out infinite }
+  .st-read .sheet { transform-origin:50% 100%; animation:nudge 2.4s ease-in-out infinite }
+  .st-ok .all { animation:hop 1.4s cubic-bezier(.3,.7,.4,1) infinite }
+  .st-ok .ws { transform-origin:0% 0%; animation:flapS 1.4s ease-out infinite }
+  .st-ok .wl { transform-origin:85% 15%; animation:flapL 1.4s ease-out infinite }
+  .st-ok .wr { transform-origin:15% 15%; animation:flapR 1.4s ease-out infinite }
+  .st-ok .tail { transform-origin:0% 50%; animation:flick 1.4s ease-out infinite }
+  .st-empty .all { animation:breathe 4.5s ease-in-out infinite }
+  .st-empty .z { animation:zz 3s ease-out infinite }
+  .sys-s4 .tail { transform-origin:40% 85% }
+  .sys-s4.st-read .tail { animation:rock 2.4s ease-in-out infinite }
+  @keyframes blink { 0%,91%,100% { transform:scaleY(1) } 95% { transform:scaleY(.1) } }
+  @keyframes breathe { 50% { transform:scale(1.015,1.035) } }
+  @keyframes flickIdle { 0%,78%,100% { transform:rotate(0) } 84% { transform:rotate(-16deg) } 90% { transform:rotate(4deg) } }
+  @keyframes tilt { 0%,100% { transform:rotate(0) } 50% { transform:rotate(-7deg) } }
+  @keyframes scan { 0%,100% { transform:translateX(-1.6px) } 50% { transform:translateX(1.6px) } }
+  @keyframes draw { 0% { stroke-dashoffset:100 } 65%,100% { stroke-dashoffset:0 } }
+  @keyframes nudge { 0%,100% { transform:rotate(0) } 50% { transform:rotate(-4deg) } }
+  @keyframes hop { 0% { transform:translateY(0) scale(1,1) } 12% { transform:translateY(0) scale(1.08,.9) } 35% { transform:translateY(-11px) scale(.95,1.06) } 55% { transform:translateY(0) scale(1.06,.94) } 70%,100% { transform:translateY(0) scale(1) } }
+  @keyframes flapS { 0%,12%,60%,100% { transform:rotate(0) } 28% { transform:rotate(-28deg) } 44% { transform:rotate(-8deg) } }
+  @keyframes flapL { 0%,12%,60%,100% { transform:rotate(0) } 30% { transform:rotate(35deg) } }
+  @keyframes flapR { 0%,12%,60%,100% { transform:rotate(0) } 30% { transform:rotate(-35deg) } }
+  @keyframes flick { 0%,20%,70%,100% { transform:rotate(0) } 38% { transform:rotate(-20deg) } }
+  @keyframes rock { 0%,100% { transform:rotate(0) } 50% { transform:rotate(-8deg) } }
+  @keyframes zz { 0% { opacity:0; transform:translate(0,0) scale(.6) } 25% { opacity:1 } 100% { opacity:0; transform:translate(6px,-14px) scale(1) } }
+  .fr * { animation-play-state:paused !important; animation-delay:var(--d) !important }
+  .static * { animation:none !important }
+  @media (prefers-reduced-motion: reduce) { .mx * { animation:none !important } }
+  @media print { body{ background:#fff; padding:0 } .sys{ border-color:#ccc } .toast{ box-shadow:none } }
+</style>
+</head>
+<body>
+<main>
+<h1>Mascotte · cinque sistemi animabili</h1>
+<p class="lead">Non più illustrazioni: personaggi costruiti a pezzi (corpo, occhi, becco, ala, coda, zampe), ognuno animabile in CSS, con un simbolo a un colore che regge a 16 px. Interpreto «in modo attivo» così: la mascotte <b>reagisce a quello che fa l'app</b> (legge, conferma, riposa). Ogni sistema è mostrato negli stessi quattro stati, animati dal vivo, con sotto quattro fotogrammi fermi (per la stampa).</p>
+<p class="rules">Restano le regole sui soldi: mai vicino agli importi, al massimo una per schermata, niente facce tristi o preoccupate, si spegne dalle Impostazioni, con «riduci movimento» resta ferma.</p>
+<div id="out"></div>
+<p class="foot">Colori provvisori, tutti dal pettirosso. Quando ne scegli uno o due, li estendo a quercia, casa e documenti con le stesse regole di costruzione.</p>
+</main>
+
+<script>
+const C = { body:"#6B4A33", wing:"#4E3626", dark:"#241A14", orange:"#E35D27", face:"#E35D27", cream:"#F4E9D8", blush:"#F29B9B", hl:"#fff", paper:"#fff", gap:"none" };
+const M = { body:"currentColor", wing:"currentColor", dark:"currentColor", orange:"currentColor", face:"var(--sbg)", cream:"var(--sbg)", blush:"none", hl:"var(--sbg)", paper:"var(--sbg)", gap:"var(--sbg)" };
+
+// eyes: list of [cx,cy,rx,ry]; drawn as one group so blink/scan act on both
+function eyes(list, st, P, hl = true) {
+  const look = st === "read" ? [-1.2, 1] : [0, 0];
+  return `<g class="e">${list.map(([x, y, rx, ry]) => {
+    x += look[0]; y += look[1];
+    if (st === "ok") return `<path d="M${x - rx} ${y + 1} Q${x} ${y - ry * 1.1} ${x + rx} ${y + 1}" fill="none" stroke="${P.dark}" stroke-width="${Math.max(1.8, rx * .55)}" stroke-linecap="round"/>`;
+    if (st === "empty") return `<path d="M${x - rx} ${y} Q${x} ${y + ry * .7} ${x + rx} ${y}" fill="none" stroke="${P.dark}" stroke-width="${Math.max(1.8, rx * .55)}" stroke-linecap="round"/>`;
+    return `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${P.dark}"/>` + (hl ? `<circle cx="${x + rx * .32}" cy="${y - ry * .36}" r="${Math.max(.9, rx * .32)}" fill="${P.hl}"/>` : "");
+  }).join("")}</g>`;
+}
+const legs = (d, P, w = 3) => `<path d="${d}" fill="none" stroke="${P.dark}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+const SYS = [
+ { id:"s1", n:"Tondo, di fronte", idea:"Una pallina vista di fronte: la faccia arancio è il centro di tutto, le ali sono due palette ai lati che sbattono. La costruzione delle mascotte giapponesi e di quelle dei fast food: un corpo, una faccia, due appendici.",
+   sig:"Firma: la «pettorina» arancio che fa da faccia.",
+   draw:(P, st) => `<g class="all">
+     ${legs("M42 84v8M58 84v8M38 92h8M54 92h8", P)}
+     <g class="wl"><ellipse cx="17" cy="62" rx="7" ry="13" transform="rotate(25 17 62)" fill="${P.wing}"/></g>
+     <g class="wr"><ellipse cx="83" cy="62" rx="7" ry="13" transform="rotate(-25 83 62)" fill="${P.wing}"/></g>
+     <ellipse cx="50" cy="55" rx="30" ry="32" fill="${P.body}"/>
+     <path d="M50 34 C64 34 74 44 74 57 C74 72 63 83 50 85 C37 83 26 72 26 57 C26 44 36 34 50 34Z" fill="${P.face}"/>
+     <ellipse cx="50" cy="80" rx="12" ry="5.5" fill="${P.cream}"/>
+     <g class="hd">
+       <path d="M48 24 C46 16 53 13 55 19" fill="none" stroke="${P.body}" stroke-width="3" stroke-linecap="round"/>
+       ${eyes([[41, 50, 3.6, 4.8], [59, 50, 3.6, 4.8]], st, P)}
+       <polygon points="46,57 54,57 50,63" fill="${P.dark}"/>
+     </g></g>` },
+ { id:"s2", n:"Profilo geometrico", idea:"Di profilo, fatto di pezzi netti: goccia per il corpo, triangoli per becco, ala e coda, un grande occhio cerchiato. Ogni pezzo ruota attorno al suo perno, come una marionetta di carta.",
+   sig:"Firma: l'occhio cerchiato e il colpo di coda.",
+   draw:(P, st) => `<g class="all">
+     <g class="tail"><polygon points="78,52 98,40 94,62" fill="${P.wing}"/></g>
+     ${legs("M46 78l-2 12M58 76l2 14M38 90h8M56 90h8", P)}
+     <path d="M20 54 C20 36 38 28 54 32 L84 50 L56 78 C34 82 20 72 20 54Z" fill="${P.body}"/>
+     <path d="M21 58 C23 70 33 79 47 80 L56 78 C52 64 44 54 31 50 C26 50 22 53 21 58Z" fill="${P.face}"/>
+     <path d="M47 80 L56 78 L64 70 C58 76 52 79 47 80Z" fill="${P.cream}"/>
+     <g class="ws"><polygon points="50,46 82,52 56,68" fill="${P.wing}"/><path d="M58 52L76 53M60 58L71 58" stroke="${P.body}" stroke-width="1.6"/></g>
+     <g class="hd"><polygon points="21,45 7,49 21,52" fill="${P.dark}"/>
+       <circle cx="34" cy="43" r="6.6" fill="${P.cream}"/>
+       ${eyes([[33.4, 43, 3.6, 3.6]], st, P)}</g></g>` },
+ { id:"s3", n:"Linea viva", idea:"Un solo tratto continuo, una sola macchia di colore: il petto. Quando l'app lavora il tratto si ridisegna da solo. Il genere delle illustrazioni a linea di Notion, portato in movimento.",
+   sig:"Firma: la linea che si disegna mentre l'app legge.",
+   draw:(P, st) => `<g class="all">
+     <path d="M26 56 C30 70 40 78 52 78 C54 66 48 56 38 52 C32 51 28 52 26 56Z" fill="${P.orange}"/>
+     <g class="tail"><path d="M79 52 L96 42 L92 62 L80 60" fill="none" stroke="${P.dark}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></g>
+     <path class="line" pathLength="100" d="M24 50 C24 34 40 26 54 28 C72 31 82 44 80 58 C78 74 64 82 50 80 C36 78 24 68 24 50Z" fill="none" stroke="${P.dark}" stroke-width="3" stroke-linecap="round"/>
+     <g class="ws"><path d="M52 54 C62 50 72 55 74 65" fill="none" stroke="${P.dark}" stroke-width="3" stroke-linecap="round"/></g>
+     ${legs("M46 80L44 92M58 79L60 92M40 92h8M56 92h8", P)}
+     <g class="hd"><path d="M25 44 L12 47.5 L25 51" fill="${P.paper}" stroke="${P.dark}" stroke-width="3" stroke-linejoin="round"/>
+       ${eyes([[37, 43, 2.7, 2.9]], st, P, false)}</g></g>` },
+ { id:"s4", n:"Segno", idea:"Prima simbolo, poi personaggio: un disco arancio e una mezzaluna scura che fa testa, dorso e coda. Due forme sole, come un logo; si muove ruotando la mezzaluna e facendo respirare il disco.",
+   sig:"Firma: disco e mezzaluna, leggibili anche a 16 px.",
+   draw:(P, st) => `<g class="all">
+     ${legs("M44 84v9M56 84v9", P)}
+     <g class="tail"><path d="M20 46 A32 32 0 0 1 80 40 L98 30 L92 56 L74 58 A26 26 0 0 0 24 54Z" fill="${P.body}"/></g>
+     <circle cx="48" cy="62" r="23" fill="${P.orange}" stroke="${P.gap}" stroke-width="3"/>
+     <g class="hd"><polygon points="26,58 14,61 26,64" fill="${P.dark}"/>
+       ${eyes([[37, 55, 3.2, 3.4]], st, Object.assign({}, P, { dark: P === M ? "var(--sbg)" : P.dark }))}</g></g>` },
+ { id:"s5", n:"Chibi", idea:"Testa grande, corpo piccolo, occhi lucidi con due riflessi, guance rosa. Le proporzioni dei personaggi giapponesi: tenero, espressivo con pochissimo, molto elastico quando salta.",
+   sig:"Firma: la testa enorme e gli occhi a due riflessi.",
+   draw:(P, st) => `<g class="all">
+     <g class="tail"><polygon points="64,82 82,74 76,90" fill="${P.wing}"/></g>
+     <ellipse cx="42" cy="94" rx="5" ry="2.4" fill="${P.dark}"/><ellipse cx="58" cy="94" rx="5" ry="2.4" fill="${P.dark}"/>
+     <g class="wl"><ellipse cx="32" cy="79" rx="5" ry="8" transform="rotate(25 32 79)" fill="${P.body}"/></g>
+     <g class="wr"><ellipse cx="68" cy="79" rx="5" ry="8" transform="rotate(-25 68 79)" fill="${P.body}"/></g>
+     <ellipse cx="50" cy="80" rx="18" ry="13" fill="${P.orange}"/>
+     <ellipse cx="50" cy="85" rx="10" ry="6.5" fill="${P.cream}"/>
+     <g class="hd">
+       <circle cx="50" cy="40" r="27" fill="${P.body}"/>
+       <ellipse cx="50" cy="47" rx="20" ry="17" fill="${P.face}"/>
+       <path d="M49 13 C47 6 54 4 56 10" fill="none" stroke="${P.body}" stroke-width="3" stroke-linecap="round"/>
+       <ellipse cx="35" cy="54" rx="4" ry="2.4" fill="${P.blush}"/><ellipse cx="65" cy="54" rx="4" ry="2.4" fill="${P.blush}"/>
+       ${eyes([[42, 46, 4.6, 6], [58, 46, 4.6, 6]], st, P)}
+       ${st === "idle" || st === "read" ? `<circle cx="40.6" cy="48.5" r="1" fill="${P.hl}"/><circle cx="56.6" cy="48.5" r="1" fill="${P.hl}"/>`.replace(/cx="(\d+\.?\d*)"/g, (m, v) => st === "read" ? `cx="${(+v - 1.2).toFixed(1)}"` : m) : ""}
+       <polygon points="47,53 53,53 50,57" fill="${P.dark}"/>
+     </g></g>` }
+];
+
+const STATES = [
+  ["idle", "Riposo", [0.5, 1.5, 3.72, 3.8]],
+  ["read", "Sto leggendo l'estratto conto…", [0.2, 0.7, 1.2, 1.8]],
+  ["ok", "Bolletta confermata · Annulla", [0.1, 0.25, 0.5, 0.8]],
+  ["empty", "Niente da rivedere.", [0.3, 1, 1.8, 2.6]]
+];
+function prop(st, P) {
+  if (st === "read") return `<g class="sheet"><rect x="4" y="66" width="20" height="26" rx="2" fill="${P.paper}" stroke="${P.dark}" stroke-width="1.6"/><path d="M8 73h12M8 78h12M8 83h8" stroke="${P.dark}" stroke-width="1.4" stroke-linecap="round"/></g>`;
+  if (st === "empty") return `<path class="z" d="M80 14h7l-7 8h7" fill="none" stroke="${P.dark}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return "";
+}
+function mascot(s, st, size, opt = {}) {
+  const P = opt.mono ? M : C, cls = ["mx", "sys-" + s.id, "st-" + st, opt.cls || ""].join(" ");
+  const style = opt.d != null ? `style="--d:-${opt.d}s"` : "";
+  return `<svg class="${cls}" ${style} width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">${s.draw(P, st)}${opt.noProp ? "" : prop(st, P)}</svg>`;
+}
+
+document.getElementById("out").innerHTML = SYS.map(s => `
+<section class="sys">
+  <div class="head">
+    <div><h2>${s.n}</h2><p class="idea">${s.idea}</p><p class="sig"><b>${s.sig}</b></p></div>
+    <div class="syms">
+      <div class="t lt">${[16, 24, 32].map(z => mascot(s, "idle", z, { mono:true, cls:"static", noProp:true })).join("")}</div>
+      <div class="t dk">${[16, 24, 32].map(z => mascot(s, "idle", z, { mono:true, cls:"static", noProp:true })).join("")}</div>
+      <div class="co">${mascot(s, "idle", 48, { cls:"static", noProp:true })}</div>
+    </div>
+  </div>
+  <div class="states">${STATES.map(([st, cap, fr]) => `
+    <div class="cell">
+      ${mascot(s, st, 104)}
+      <div class="cap">${cap}</div>
+      <div class="frames">${fr.map(d => mascot(s, st, 40, { cls:"fr", d })).join("")}</div>
+    </div>`).join("")}
+  </div>
+  <div class="toast">${mascot(s, "ok", 28, { noProp:true })}<span><b>Bolletta confermata</b><span class="u">Annulla</span></span></div>
+</section>`).join("");
+</script>
+</body>
+</html>
