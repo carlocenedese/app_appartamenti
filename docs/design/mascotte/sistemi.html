@@ -81,6 +81,14 @@
   @keyframes boil2 { 0% { opacity:0 } 50% { opacity:1 } }
   .badge { display:inline-block; font-size:11px; font-weight:600; padding:2px 7px; border-radius:20px; background:#E35D27; color:#fff; margin-left:8px; vertical-align:3px }
   .group { font-size:15px; font-weight:600; margin:26px 0 10px; color:var(--mut) }
+  .mx .ring, .mx .wave { transform-box:fill-box }
+  .mx .ring { transform-origin:center }
+  .st-read .ring { animation:spin 5s linear infinite }
+  @keyframes spin { to { transform:rotate(360deg) } }
+  .mx .wave { transform-origin:0% 100% }
+  .st-idle .wave { animation:wave 3s ease-in-out infinite }
+  .st-ok .wave { animation:wave 1.4s ease-in-out infinite }
+  @keyframes wave { 0%,100% { transform:rotate(0) } 25% { transform:rotate(-18deg) } 50% { transform:rotate(8deg) } 75% { transform:rotate(-12deg) } }
   .fr * { animation-play-state:paused !important; animation-delay:var(--d) !important }
   .static * { animation:none !important }
   @media (prefers-reduced-motion: reduce) { .mx * { animation:none !important } }
@@ -100,7 +108,7 @@
   <filter id="fb2" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".06" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="2.6" xChannelSelector="R" yChannelSelector="G"/></filter>
 </defs></svg>
 <main>
-<h1>Mascotte · dodici sistemi animabili</h1>
+<h1>Mascotte · sistemi animabili</h1>
 <p class="lead">Non più illustrazioni: personaggi costruiti a pezzi (corpo, occhi, becco, ala, coda, zampe), ognuno animabile in CSS, con un simbolo a un colore che regge a 16 px. Interpreto «in modo attivo» così: la mascotte <b>reagisce a quello che fa l'app</b> (legge, conferma, riposa). Ogni sistema è mostrato negli stessi quattro stati, animati dal vivo, con sotto quattro fotogrammi fermi (per la stampa).</p>
 <p class="rules">Restano le regole sui soldi: mai vicino agli importi, al massimo una per schermata, niente facce tristi o preoccupate, si spegne dalle Impostazioni, con «riduci movimento» resta ferma.</p>
 <div id="out"></div>
@@ -159,33 +167,7 @@ const SYS = [
      <g class="ws"><path d="M52 54 C62 50 72 55 74 65" fill="none" stroke="${P.dark}" stroke-width="3" stroke-linecap="round"/></g>
      ${legs("M46 80L44 92M58 79L60 92M40 92h8M56 92h8", P)}
      <g class="hd"><path d="M25 44 L12 47.5 L25 51" fill="${P.paper}" stroke="${P.dark}" stroke-width="3" stroke-linejoin="round"/>
-       ${eyes([[37, 43, 2.7, 2.9]], st, P, false)}</g></g>` },
- { id:"s4", n:"Segno", idea:"Prima simbolo, poi personaggio: un disco arancio e una mezzaluna scura che fa testa, dorso e coda. Due forme sole, come un logo; si muove ruotando la mezzaluna e facendo respirare il disco.",
-   sig:"Firma: disco e mezzaluna, leggibili anche a 16 px.",
-   draw:(P, st) => `<g class="all">
-     ${legs("M44 84v9M56 84v9", P)}
-     <g class="tail"><path d="M20 46 A32 32 0 0 1 80 40 L98 30 L92 56 L74 58 A26 26 0 0 0 24 54Z" fill="${P.body}"/></g>
-     <circle cx="48" cy="62" r="23" fill="${P.orange}" stroke="${P.gap}" stroke-width="3"/>
-     <g class="hd"><polygon points="26,58 14,61 26,64" fill="${P.dark}"/>
-       ${eyes([[37, 55, 3.2, 3.4]], st, Object.assign({}, P, { dark: P === M ? "var(--sbg)" : P.dark }))}</g></g>` },
- { id:"s5", n:"Chibi", idea:"Testa grande, corpo piccolo, occhi lucidi con due riflessi, guance rosa. Le proporzioni dei personaggi giapponesi: tenero, espressivo con pochissimo, molto elastico quando salta.",
-   sig:"Firma: la testa enorme e gli occhi a due riflessi.",
-   draw:(P, st) => `<g class="all">
-     <g class="tail"><polygon points="64,82 82,74 76,90" fill="${P.wing}"/></g>
-     <ellipse cx="42" cy="94" rx="5" ry="2.4" fill="${P.dark}"/><ellipse cx="58" cy="94" rx="5" ry="2.4" fill="${P.dark}"/>
-     <g class="wl"><ellipse cx="32" cy="79" rx="5" ry="8" transform="rotate(25 32 79)" fill="${P.body}"/></g>
-     <g class="wr"><ellipse cx="68" cy="79" rx="5" ry="8" transform="rotate(-25 68 79)" fill="${P.body}"/></g>
-     <ellipse cx="50" cy="80" rx="18" ry="13" fill="${P.orange}"/>
-     <ellipse cx="50" cy="85" rx="10" ry="6.5" fill="${P.cream}"/>
-     <g class="hd">
-       <circle cx="50" cy="40" r="27" fill="${P.body}"/>
-       <ellipse cx="50" cy="47" rx="20" ry="17" fill="${P.face}"/>
-       <path d="M49 13 C47 6 54 4 56 10" fill="none" stroke="${P.body}" stroke-width="3" stroke-linecap="round"/>
-       <ellipse cx="35" cy="54" rx="4" ry="2.4" fill="${P.blush}"/><ellipse cx="65" cy="54" rx="4" ry="2.4" fill="${P.blush}"/>
-       ${eyes([[42, 46, 4.6, 6], [58, 46, 4.6, 6]], st, P)}
-       ${st === "idle" || st === "read" ? `<circle cx="40.6" cy="48.5" r="1" fill="${P.hl}"/><circle cx="56.6" cy="48.5" r="1" fill="${P.hl}"/>`.replace(/cx="(\d+\.?\d*)"/g, (m, v) => st === "read" ? `cx="${(+v - 1.2).toFixed(1)}"` : m) : ""}
-       <polygon points="47,53 53,53 50,57" fill="${P.dark}"/>
-     </g></g>` }
+       ${eyes([[37, 43, 2.7, 2.9]], st, P, false)}</g></g>` }
 ];
 
 // ---------- pixel systems ----------
@@ -302,6 +284,109 @@ const NEW = [
          ${eyes([[39, 47, 4, 4.6]], st, P)}</g></g></g>`; } }
 ];
 
+// ---------- refined from the moodboard ----------
+const pick = (P, color, mono) => P === M ? mono : color;
+const REF = [
+ { id:"sm", n:"Geometria italiana", idea:"Solo cerchio, quadrato e triangolo, nero e tre colori primari, come nei libri di Munari. Il corpo è un cerchio nero, il petto un quarto rosso, l'ala un quarto blu che si apre, la coda un quadrato che ruota.",
+   sig:"Firma: il quarto di cerchio blu che si apre come un ventaglio.",
+   draw:(P, st) => { const ink = pick(P, "#111", "currentColor"), red = pick(P, "#D2322D", "var(--sbg)"), blu = pick(P, "#2E5DA8", "var(--sbg)"), yel = pick(P, "#F2B90F", "currentColor"), wh = pick(P, "#fff", "var(--sbg)");
+     return `<g class="all">
+       <rect x="44" y="84" width="3" height="12" fill="${ink}"/><rect x="58" y="84" width="3" height="12" fill="${ink}"/>
+       <g class="tail"><rect x="74" y="24" width="18" height="18" transform="rotate(45 83 33)" fill="${ink}"/></g>
+       <circle cx="54" cy="58" r="28" fill="${ink}"/>
+       <path d="M26 58 A28 28 0 0 0 54 86 L54 58Z" fill="${red}"/>
+       <g class="ws"><path d="M54 58 L82 58 A28 28 0 0 1 74 78Z" fill="${blu}"/></g>
+       <g class="hd"><polygon points="28,41 6,48 28,55" fill="${yel}"/>
+         <circle cx="40" cy="44" r="7" fill="${wh}"/>${eyes([[39.4, 44, 3.4, 3.4]], st, Object.assign({}, P, { dark:ink, hl:wh }), false)}</g></g>`; } },
+ { id:"sk", n:"Stemma di famiglia", idea:"Il pettirosso dentro un cerchio, come un kamon giapponese: una sola tinta, i dettagli fatti di vuoti. È un sigillo di famiglia; quando l'app lavora l'anello gira come un timbro che si posa.",
+   sig:"Firma: l'anello con un'apertura che gira mentre legge.",
+   draw:(P, st) => { const ink = pick(P, "#1F2A44", "currentColor"), cut = pick(P, "#F4EEE2", "var(--sbg)"), ver = pick(P, "#C8402A", "var(--sbg)");
+     return `<g class="ring"><circle cx="50" cy="50" r="45" fill="none" stroke="${ink}" stroke-width="4.5" stroke-dasharray="262 21" transform="rotate(-100 50 50)"/></g>
+     <g class="all">
+       <path d="M46 80v9M57 80v9" stroke="${ink}" stroke-width="3.4" stroke-linecap="round"/>
+       <g class="tail"><polygon points="74,46 90,36 88,58 76,60" fill="${ink}"/></g>
+       <path d="M24 50 C28 36 40 28 54 30 C68 32 78 42 78 54 C78 70 66 80 52 80 C38 80 28 70 26 58Z" fill="${ink}"/>
+       <path d="M28 58 C30 70 40 77 52 78 C54 68 50 58 42 54 C36 52 31 53 28 58Z" fill="${ver}"/>
+       <g class="ws"><path d="M52 52 C62 46 72 50 76 60 C66 64 56 62 52 52Z" fill="${cut}"/></g>
+       <g class="hd"><polygon points="25,46 13,50 25,54" fill="${ink}"/>
+         ${eyes([[37, 44, 3, 3.2]], st, Object.assign({}, P, { dark:cut }), false)}</g></g>`; } },
+ { id:"sr", n:"Cartone anni '30", idea:"Nero pieno, occhi a spicchio, gambe a tubo di gomma, guanto bianco che saluta. I cartoni delle origini: tutto rimbalza, niente sta mai fermo del tutto.",
+   sig:"Firma: il guanto bianco che saluta e gli occhi a spicchio.",
+   draw:(P, st) => { const ink = pick(P, "#111", "currentColor"), wh = pick(P, "#fff", "var(--sbg)"), cr = pick(P, "#F3E6C8", "var(--sbg)"), yel = pick(P, "#E5A22A", "currentColor");
+     const eye = (x, y, rx, ry) => st === "ok" ? `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${wh}"/><path d="M${x - rx + 1.5} ${y + 2} Q${x} ${y - 5} ${x + rx - 1.5} ${y + 2}" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>`
+       : st === "empty" ? `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${wh}"/><path d="M${x - rx} ${y + 1} H${x + rx}" stroke="${ink}" stroke-width="2.4"/>`
+       : `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${wh}"/><ellipse cx="${x + (st === "read" ? -1.4 : .6)}" cy="${y + 2.5}" rx="${rx * .5}" ry="${ry * .62}" fill="${ink}"/><path d="M${x + .6} ${y + 2.5} l${rx * .55} -${ry * .6} v${ry * .45}Z" fill="${wh}"/>`;
+     return `<g class="all">
+       <g class="legs"><path d="M44 80 C38 88 48 92 42 98 M58 80 C64 88 54 92 60 98" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+         <ellipse cx="38" cy="98" rx="7" ry="3.4" fill="${ink}"/><ellipse cx="64" cy="98" rx="7" ry="3.4" fill="${ink}"/></g>
+       <g class="tail"><polygon points="76,44 94,32 90,56" fill="${ink}"/></g>
+       <circle cx="52" cy="56" r="27" fill="${ink}"/>
+       <path d="M26 58 C28 72 38 81 52 83 C55 70 50 58 40 52 C33 50 28 52 26 58Z" fill="${cr}"/>
+       <g class="wave"><path d="M74 64 C84 60 88 52 86 44" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+         <circle cx="86" cy="39" r="6.5" fill="${wh}" stroke="${ink}" stroke-width="2"/><path d="M83 37v4M86 36v5M89 37v4" stroke="${ink}" stroke-width="1.2"/>
+         <rect x="81.5" y="44.5" width="9" height="3.6" rx="1.4" fill="${wh}" stroke="${ink}" stroke-width="1.8"/></g>
+       <g class="hd"><g class="e">${eye(39, 42, 6, 8.5)}${eye(51, 42, 5.4, 8)}</g>
+         <polygon points="30,52 12,56 30,60" fill="${yel}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/></g></g>`; } }
+];
+// ---------- tattoo family ----------
+const TAT = [
+ { id:"t1", n:"Tatuaggio · tradizionale", idea:"Old school americano: contorno nero grosso, pochi colori pieni, ombre nere solide, nastro con la scritta. Il pettirosso dei marinai, che porta a casa.",
+   sig:"Firma: il nastro «CASA» e il contorno che non trema.",
+   draw:(P, st) => { const ink = pick(P, "#141414", "currentColor"), c = (a, b) => pick(P, a, b);
+     return `<path d="M8 84 H92 L86 92 L92 100 H8 L14 92Z" fill="${c("#F2E3C2", "var(--sbg)")}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+     <text x="50" y="95.6" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="9" letter-spacing="1.5" fill="${ink}">CASA</text>
+     <g class="all">
+       <path d="M46 77 l-2 8 M57 77 l2 8" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+       <g class="tail"><polygon points="72,46 94,34 88,50 96,58 74,58" fill="${c("#6B3E1F", "currentColor")}" stroke="${ink}" stroke-width="3.2" stroke-linejoin="round"/></g>
+       <path d="M24 50 C26 36 40 28 54 30 C70 32 80 44 78 58 C76 72 64 80 50 79 C36 78 26 68 24 54Z" fill="${c("#8A5A2E", "var(--sbg)")}" stroke="${ink}" stroke-width="3.4"/>
+       <path d="M54 31.5 C68 33 77 42 77.5 54 C72 44 64 38 54 31.5Z" fill="${ink}"/>
+       <path d="M25.5 56 C28 69 38 77 50 77.5 C53 66 48 56 39 52 C33 51 28 52 25.5 56Z" fill="${c("#D8431E", "currentColor")}" stroke="${ink}" stroke-width="2.4"/>
+       <g class="ws"><path d="M50 52 C60 46 72 50 76 62 C66 66 56 62 50 52Z" fill="${c("#5B3A1E", "currentColor")}" stroke="${ink}" stroke-width="2.8"/></g>
+       <path d="M36 34 l4 -1 M44 31 l4 0" stroke="${c("#FFF6DC", "var(--sbg)")}" stroke-width="1.8" stroke-linecap="round"/>
+       <g class="hd"><path d="M25 46 L12 50 L25 53Z" fill="${c("#F2B33D", "currentColor")}" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
+         ${eyes([[36, 43, 3.4, 3.6]], st, Object.assign({}, P, { dark:ink }))}</g></g>`; } },
+ { id:"t2", n:"Tatuaggio · fine line", idea:"Un solo ago sottile: linea finissima, petto fatto di puntini, due stelline. Il tatuaggio piccolo e delicato sul polso; quando legge, la linea si ritraccia.",
+   sig:"Firma: la linea sottilissima e il petto a puntini.",
+   draw:(P, st) => { const ink = pick(P, "#1A1A1A", "currentColor"); let dots = "";
+     for (let y = 54; y <= 76; y += 3) for (let x = 27; x <= 50; x += 3) { const inside = ((x - 40) ** 2) / 170 + ((y - 64) ** 2) / 150 < 1 && x + (y - 54) * .35 < 52; if (inside) dots += `<circle cx="${x + (y % 2) * 1.5}" cy="${y}" r="${(.45 + (52 - x) / 60).toFixed(2)}" fill="${ink}"/>`; }
+     const star = (x, y, r) => `<path d="M${x} ${y - r}V${y + r}M${x - r} ${y}H${x + r}" stroke="${ink}" stroke-width=".8" stroke-linecap="round"/>`;
+     return `${star(84, 22, 4)}${star(16, 30, 2.6)}<g class="all">
+       ${dots}
+       <g class="tail"><path d="M77 52 L95 42 L91 62 L79 60 M80 53 L92 46 M80 57 L91 55" fill="none" stroke="${ink}" stroke-width="1.1" stroke-linejoin="round"/></g>
+       <path class="line" pathLength="100" d="M24 50 C24 34 40 26 54 28 C72 31 82 44 80 58 C78 74 64 82 50 80 C36 78 24 68 24 50Z" fill="none" stroke="${ink}" stroke-width="1.2"/>
+       <g class="ws"><path d="M52 54 C62 50 72 55 74 65 M56 58 C63 56 68 59 70 64 M58 62 C63 61 66 63 67 66" fill="none" stroke="${ink}" stroke-width="1" stroke-linecap="round"/></g>
+       <path d="M46 80 L44 92 M58 79 L60 92 M41 92 H47 M57 92 H63" stroke="${ink}" stroke-width="1.1" stroke-linecap="round"/>
+       <g class="hd"><path d="M25 45 L13 48 L25 51" fill="none" stroke="${ink}" stroke-width="1.1" stroke-linejoin="round"/>
+         ${eyes([[36, 43, 1.8, 1.9]], st, Object.assign({}, P, { dark:ink }), false)}</g></g>`; } },
+ { id:"t3", n:"Tatuaggio · blackwork", idea:"Nero pieno e puntinato: sagoma nera solida, petto in dotwork che sfuma, dettagli ricavati a vuoto, una cornice geometrica sottile dietro che gira quando lavora.",
+   sig:"Firma: il nero pieno e la sfumatura a punti.",
+   draw:(P, st) => { const ink = pick(P, "#0E0E0E", "currentColor"), cut = pick(P, "#FBF8F2", "var(--sbg)"); let dots = "";
+     for (let y = 55; y <= 77; y += 2.6) for (let x = 27; x <= 52; x += 2.6) { const inside = ((x - 40) ** 2) / 175 + ((y - 65) ** 2) / 150 < 1 && x + (y - 54) * .35 < 52; if (inside) dots += `<circle cx="${x}" cy="${y}" r="${Math.max(.3, 1.35 - (x - 27) / 22).toFixed(2)}" fill="${ink}"/>`; }
+     return `<g class="ring"><circle cx="50" cy="52" r="42" fill="none" stroke="${ink}" stroke-width=".8"/>
+       <path d="M50 10 L54 16 L50 22 L46 16Z M50 82 L54 88 L50 94 L46 88Z M8 52 L14 48 L20 52 L14 56Z M80 52 L86 48 L92 52 L86 56Z" fill="${ink}"/></g>
+     <g class="all">
+       <path d="M46 80v10M57 79v10" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+       <g class="tail"><polygon points="76,48 94,38 90,60 78,60" fill="${ink}"/></g>
+       <path d="M24 50 C24 34 40 26 54 28 C72 31 82 44 80 58 C78 74 64 82 50 80 C44 79 38 77 34 73 C42 74 50 70 52 62 C50 56 44 53 36 52 C31 52 27 53 24.5 56Z" fill="${ink}"/>
+       ${dots}
+       <path d="M24.5 56 C27 69 37 78 50 80" fill="none" stroke="${ink}" stroke-width="1.4"/>
+       <g class="ws"><path d="M54 54 C63 50 72 55 74 64 M57 59 C63 57 68 60 69 64" fill="none" stroke="${cut}" stroke-width="1.8" stroke-linecap="round"/></g>
+       <g class="hd"><polygon points="25,45 12,48.5 25,52" fill="${ink}"/>
+         <circle cx="37" cy="43" r="3.8" fill="${cut}"/>${eyes([[37, 43, 2, 2.1]], st, Object.assign({}, P, { dark:ink }), false)}</g></g>`; } },
+ { id:"t4", n:"Tatuaggio · ignorant style", idea:"Il tatuaggio volutamente ingenuo: tratto grosso e storto, colore pieno fuori registro, una crocetta e una stellina come sul foglio dei disegni del tatuatore. Ironico, per niente serioso.",
+   sig:"Firma: il colore che scappa dal contorno.",
+   draw:(P, st) => { const ink = pick(P, "#111", "currentColor"), org = pick(P, "#F26A2E", "none");
+     return `<path d="M82 18 l6 6 M88 18 l-6 6 M14 22 l2 5 l5 1 l-5 1 l-2 5 l-2 -5 l-5 -1 l5 -1Z" fill="${ink}" stroke="${ink}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+     <g class="all">
+       <path d="M47 78 L45 92 L40 93 M59 77 L61 91 L66 92" fill="none" stroke="${ink}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+       <path d="M33 60 C34 72 44 79 54 78 C57 66 52 57 43 54 C37 53 34 55 33 60Z" fill="${org}"/>
+       <g class="tail"><path d="M77 50 L93 40 L90 61 L78 58" fill="none" stroke="${ink}" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/></g>
+       <path d="M27 51 C24 33 48 25 61 32 C78 40 81 62 67 75 C54 85 31 79 28 61Z" fill="none" stroke="${ink}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+       <g class="ws"><path d="M55 55 C64 52 71 57 71 66" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/></g>
+       <g class="hd"><path d="M28 44 L14 48 L28 52" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+         ${eyes([[38, 43, 2.8, 3]], st, Object.assign({}, P, { dark:ink }), false)}</g></g>`; } }
+];
+
 const STATES = [
   ["idle", "Riposo", [0.5, 1.5, 3.72, 3.8]],
   ["read", "Sto leggendo l'estratto conto…", [0.2, 0.7, 1.2, 1.8]],
@@ -339,11 +424,11 @@ const card = s => `
   </div>
   <div class="toast">${mascot(s, "ok", 28, { noProp:true })}<span><b>Bolletta confermata</b><span class="u">Annulla</span></span></div>
 </section>`;
-const ORDER = [...SYS.slice(0, 3), ...NEW, ...SYS.slice(3)];
 document.getElementById("out").innerHTML =
-  '<div class="group">I tuoi preferiti</div>' + ORDER.slice(0, 3).map(card).join("") +
-  '<div class="group">Nuovi stili</div>' + NEW.map(card).join("") +
-  '<div class="group">Primo giro, meno votati</div>' + SYS.slice(3).map(card).join("");
+  '<div class="group">I tuoi preferiti</div>' + SYS.map(card).join("") +
+  '<div class="group">Dal moodboard, resi animabili</div>' + REF.map(card).join("") +
+  '<div class="group">Tatuaggio, in quattro scuole</div>' + TAT.map(card).join("") +
+  '<div class="group">Altri stili</div>' + NEW.map(card).join("");
 </script>
 </body>
 </html>
