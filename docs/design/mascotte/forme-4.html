@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passero · sagome</title>
+<style>
+  :root { --bg:#f4f0e8; --ink:#17161c; --mut:#57535f; --line:#e3ddd0 }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 -apple-system,"Segoe UI",system-ui,sans-serif; padding:32px 16px 56px }
+  main { max-width:1180px; margin:0 auto }
+  h1 { font-size:30px; line-height:1.1; margin:0 0 10px; letter-spacing:-.01em }
+  .lead { color:var(--mut); max-width:76ch; margin:0 0 24px }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:16px }
+  .card { background:#fff; border:1px solid var(--line); border-radius:18px; padding:14px; break-inside:avoid }
+  .card > svg { width:100%; height:auto; display:block }
+  .n { font-size:12px; letter-spacing:.06em; color:var(--mut); margin-top:12px }
+  h2 { font-size:17px; margin:0 0 2px }
+  .idea { margin:0 0 10px; color:var(--mut); font-size:13px; min-height:3.9em }
+  .sizes { display:flex; gap:8px; align-items:center }
+  .sizes .lt { background:var(--bg); border-radius:10px; padding:6px; display:flex }
+  .ref { outline:2px solid #E35D27; outline-offset:-2px }
+  .foot { color:var(--mut); font-size:13px; max-width:80ch; margin-top:22px }
+</style>
+</head>
+<body>
+<main>
+  <h1>Passero sul trattino · altre sagome</h1>
+  <p class="lead">Dodici sagome nella famiglia di quella scelta (la prima, bordata d'arancio): una sola forma piena, un occhio ritagliato, un trattino sotto. Qui conta solo la forma: niente colore, niente stile, niente animazione. Quelle si decidono dopo, sulla sagoma che resta. Sotto ogni riquadro: 32, 24 e 16 px, e la versione scura su chiaro.</p>
+  <div class="grid" id="grid"></div>
+  <p class="foot">Tutte stanno in un quadrato 100×100 con lo stesso trattino, così si confrontano alla pari.</p>
+</main>
+<script>
+// Shapes: string = polygon points, {d} = path, {c:[cx,cy,r]} = circle, {r:[x,y,w,h,rx]} = rect.
+// cut = strokes drawn in the background colour (negative space).
+const S = [
+  { name:'Passero sul trattino', idea:'La sagoma scelta, di riferimento: testa a cuneo, spigoli, coda bassa.', ref:true,
+    fg:['50,46 14,60 18,67 50,58','88,37 77,27 66,29 52,40 46,54 56,68 70,67 79,54 82,43'],
+    eye:[75,34,2.4], legs:[[60,67,60,75],[67,66,68,75]], perch:[44,88,77] },
+  { name:'Curva unica', idea:'Dal becco alla punta della coda una sola curva tesa. Più elegante, meno spigoli.',
+    fg:[{d:'M90 38 L78 33 C74 26 64 25 58 31 C48 40 34 52 12 62 L16 68 C30 64 40 62 46 60 C50 68 60 71 68 68 C78 64 82 52 80 42 Z'}],
+    eye:[73,34,2.3], legs:[[58,68,58,76],[65,69,66,76]], perch:[42,86,78] },
+  { name:'Coda alta', idea:'Corpo raccolto e coda dritta in su, come lo scricciolo. Si riconosce dalla sola coda.',
+    fg:[{d:'M88 44 L78 40 C76 32 66 30 60 34 C56 37 53 41 51 46 L40 20 L34 23 L42 52 C42 62 50 70 60 70 C72 70 80 60 79 48 Z'}],
+    eye:[72,40,2.3], legs:[[56,69,55,77],[64,70,65,77]], perch:[38,84,78] },
+  { name:'Sguardo indietro', idea:'Petto in avanti, testa girata sopra la spalla: controlla quello che ha appena fatto.',
+    fg:[{d:'M40 31 L52 27 C56 21 66 20 71 26 C76 32 80 42 80 52 C80 62 72 69 62 69 C54 69 48 64 46 58 L18 68 L15 62 L44 48 C46 44 50 40 54 38 L52 35 Z'}],
+    eye:[59,29,2.3], legs:[[58,68,58,77],[66,68,67,77]], perch:[42,88,78] },
+  { name:'Canto', idea:'Testa in su e becco aperto. La sagoma più viva: è la voce dell\'app quando ha finito.',
+    fg:[{d:'M80 12 L68 22 C62 22 56 26 54 32 C50 42 44 50 20 66 L24 72 C36 68 44 66 48 64 C52 70 60 72 68 68 C78 62 80 46 76 34 L86 22 L74 27 Z'}],
+    eye:[66,29,2.3], legs:[[58,69,58,77],[65,69,66,77]], perch:[42,86,78] },
+  { name:'Tondo tagliato', idea:'Un cerchio, un becco, una coda. L\'ala è un arco tolto, non aggiunto.',
+    fg:[{c:[60,50,20]},'77,39 93,45 78,51','45,43 10,53 12,59 45,57'],
+    cut:[{d:'M49 47 A17 17 0 0 0 71 61', w:3.2}],
+    eye:[70,42,2.4], legs:[[56,69,56,77],[64,69,64,77]], perch:[40,84,78] },
+  { name:'Goccia', idea:'Una goccia coricata: la punta è la coda, il tondo è il petto. La più ridotta.',
+    fg:[{d:'M14 66 C36 40 54 28 68 30 C80 32 84 44 80 56 C76 66 64 70 52 68 C38 66 24 66 14 66 Z'},'80,36 94,42 81,47'],
+    eye:[72,40,2.4], legs:[[56,68,56,77],[64,68,65,77]], perch:[44,88,78] },
+  { name:'Taglio', idea:'Il passero di riferimento diviso in due da un taglio netto, come carta ritagliata.',
+    fg:['88,37 77,27 66,29 57,37 72,48 64,68 70,67 79,54 82,43','54,40 69,50 60,68 56,68 47,57 16,66 13,60 49,45'],
+    eye:[75,34,2.4], legs:[[60,67,60,75],[67,66,68,75]], perch:[44,88,77] },
+  { name:'Slanciato', idea:'In piedi, dritto, coda che scende oltre il trattino. Sta sull\'attenti.',
+    fg:[{d:'M78 22 L67 18 C63 12 54 13 51 19 C46 30 44 44 46 56 L40 84 L46 85 L52 64 C58 64 64 58 66 48 C68 40 68 32 67 27 Z'}],
+    eye:[60,20,2.3], legs:[[56,62,56,70],[61,60,62,70]], perch:[44,82,71] },
+  { name:'Accovacciato', idea:'Piume gonfie, niente collo, largo e basso. Fermo ma a spigoli, non tenero.',
+    fg:['86,48 76,38 60,34 44,38 34,50 38,64 54,70 70,70 80,62','38,52 14,50 14,58 38,62','80,44 93,49 80,54'],
+    eye:[72,45,2.4], legs:[[54,70,54,76],[64,70,64,76]], perch:[34,90,77] },
+  { name:'Stacco', idea:'Un attimo prima del volo: corpo in avanti, ala alzata dietro. La sagoma del «fatto».',
+    fg:[{d:'M92 40 L80 37 C76 31 68 31 63 36 C56 43 50 52 46 60 C54 66 64 64 72 58 C78 53 82 47 82 43 Z'},'50,54 22,70 26,76 52,62',{d:'M62 40 C56 26 44 14 28 8 C34 20 36 30 40 36 C44 42 50 46 56 48 Z'}],
+    cut:[{d:'M62 40 C58 44 56 46 54 49', w:2.4}],
+    eye:[76,38,2.2], legs:[[58,63,54,74],[64,62,62,74]], perch:[40,84,76] },
+  { name:'Due trattini', idea:'La coda è un trattino uguale a quello sotto. Il più tipografico: sta bene accanto al testo.',
+    fg:['86,42 76,32 64,32 54,40 52,54 60,64 72,64 80,54',{r:[14,48,44,6,3]}],
+    eye:[73,38,2.4], legs:[[62,63,62,74],[69,63,70,74]], perch:[44,88,76] },
+];
+
+function shp(s, fill) {
+  if (typeof s === 'string') return `<polygon points="${s}" fill="${fill}"/>`;
+  if (s.d) return `<path d="${s.d}" fill="${fill}"/>`;
+  if (s.c) return `<circle cx="${s.c[0]}" cy="${s.c[1]}" r="${s.c[2]}" fill="${fill}"/>`;
+  return `<rect x="${s.r[0]}" y="${s.r[1]}" width="${s.r[2]}" height="${s.r[3]}" rx="${s.r[4]}" fill="${fill}"/>`;
+}
+function bird(d, size, dark) {
+  const fg = dark ? '#fff' : '#17161c', bg = dark ? '#17161c' : '#f4f0e8';
+  const [x1, x2, y] = d.perch, [ex, ey, er] = d.eye;
+  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="${d.name}">`
+    + (dark ? `<rect width="100" height="100" rx="14" fill="${bg}"/>` : '')
+    + `<rect x="${x1}" y="${y - 2}" width="${x2 - x1}" height="4" rx="2" fill="${fg}"/>`
+    + d.legs.map(l => `<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="${fg}" stroke-width="2.6" stroke-linecap="round"/>`).join('')
+    + d.fg.map(s => shp(s, fg)).join('')
+    + (d.cut || []).map(c => `<path d="${c.d}" fill="none" stroke="${bg}" stroke-width="${c.w}" stroke-linecap="round"/>`).join('')
+    + `<circle cx="${ex}" cy="${ey}" r="${er}" fill="${bg}"/></svg>`;
+}
+document.getElementById('grid').innerHTML = S.map((d, i) => `<section class="card${d.ref ? ' ref' : ''}">
+  ${bird(d, 220, true)}
+  <div class="n">${String(i + 1).padStart(2, '0')}</div><h2>${d.name}</h2><p class="idea">${d.idea}</p>
+  <div class="sizes">${[32, 24, 16].map(n => bird(d, n, true)).join('')}<span class="lt">${bird(d, 56, false)}</span></div>
+</section>`).join('');
+</script>
+</body>
+</html>
