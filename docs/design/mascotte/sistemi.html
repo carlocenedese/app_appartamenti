@@ -89,6 +89,10 @@
   .st-idle .wave { animation:wave 3s ease-in-out infinite }
   .st-ok .wave { animation:wave 1.4s ease-in-out infinite }
   @keyframes wave { 0%,100% { transform:rotate(0) } 25% { transform:rotate(-18deg) } 50% { transform:rotate(8deg) } 75% { transform:rotate(-12deg) } }
+  .mx .wu { transform-box:fill-box; transform-origin:30% 100% }
+  .st-idle .wu { animation:flapU 3s ease-in-out infinite }
+  .st-ok .wu { animation:flapU 1.4s ease-out infinite }
+  @keyframes flapU { 0%,60%,100% { transform:rotate(0) } 25% { transform:rotate(-16deg) } 42% { transform:rotate(6deg) } }
   .fr * { animation-play-state:paused !important; animation-delay:var(--d) !important }
   .static * { animation:none !important }
   @media (prefers-reduced-motion: reduce) { .mx * { animation:none !important } }
@@ -330,21 +334,30 @@ const REF = [
 ];
 // ---------- tattoo family ----------
 const TAT = [
- { id:"t1", n:"Tatuaggio · tradizionale", idea:"Old school americano: contorno nero grosso, pochi colori pieni, ombre nere solide, nastro con la scritta. Il pettirosso dei marinai, che porta a casa.",
-   sig:"Firma: il nastro «CASA» e il contorno che non trema.",
-   draw:(P, st) => { const ink = pick(P, "#141414", "currentColor"), c = (a, b) => pick(P, a, b);
-     return `<path d="M8 84 H92 L86 92 L92 100 H8 L14 92Z" fill="${c("#F2E3C2", "var(--sbg)")}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
-     <text x="50" y="95.6" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="9" letter-spacing="1.5" fill="${ink}">CASA</text>
+ { id:"t1", n:"Tatuaggio · old school", idea:"Il flash da marinaio degli anni '40: uccello in volo come le rondini, contorno nero pesantissimo, ombre nere piene, solo nero, rosso, giallo e bruno, nastro a coda di rondine con la scritta, stelle e puntini intorno. Il pettirosso che porta a casa.",
+   sig:"Firma: il volo da rondine, il nero pieno e il nastro «CASA».",
+   draw:(P, st) => { const ink = pick(P, "#111", "currentColor"), c = (a, b) => pick(P, a, b), red = c("#C8102E", "var(--sbg)"), yel = c("#F4C20D", "var(--sbg)"), brn = c("#7A4A22", "var(--sbg)"), skin = c("#F2E3C2", "var(--sbg)");
+     const sw = `stroke="${ink}" stroke-width="3.6" stroke-linejoin="round"`;
+     const star = (x, y, r) => `<path d="M${x} ${y - r} L${x + r * .3} ${y - r * .3} L${x + r} ${y} L${x + r * .3} ${y + r * .3} L${x} ${y + r} L${x - r * .3} ${y + r * .3} L${x - r} ${y} L${x - r * .3} ${y - r * .3}Z" fill="${yel}" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>`;
+     return `${star(14, 20, 6)}${star(88, 74, 4.5)}<g fill="${ink}"><circle cx="24" cy="30" r="1.4"/><circle cx="8" cy="34" r="1.2"/><circle cx="80" cy="84" r="1.2"/><circle cx="94" cy="64" r="1.4"/></g>
+     <path d="M4 82 L16 80 L16 94 L4 96 L10 89Z" fill="${red}" ${sw}/><path d="M96 82 L84 80 L84 94 L96 96 L90 89Z" fill="${red}" ${sw}/>
+     <path d="M16 80 L22 84 V94 L16 94Z M84 80 L78 84 V94 L84 94Z" fill="${ink}"/>
+     <path d="M22 78 C40 82 60 82 78 78 V92 C60 96 40 96 22 92Z" fill="${skin}" ${sw}/>
+     <text x="50" y="91" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="10" letter-spacing="1.2" fill="${ink}">CASA</text>
      <g class="all">
-       <path d="M46 77 l-2 8 M57 77 l2 8" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
-       <g class="tail"><polygon points="72,46 94,34 88,50 96,58 74,58" fill="${c("#6B3E1F", "currentColor")}" stroke="${ink}" stroke-width="3.2" stroke-linejoin="round"/></g>
-       <path d="M24 50 C26 36 40 28 54 30 C70 32 80 44 78 58 C76 72 64 80 50 79 C36 78 26 68 24 54Z" fill="${c("#8A5A2E", "var(--sbg)")}" stroke="${ink}" stroke-width="3.4"/>
-       <path d="M54 31.5 C68 33 77 42 77.5 54 C72 44 64 38 54 31.5Z" fill="${ink}"/>
-       <path d="M25.5 56 C28 69 38 77 50 77.5 C53 66 48 56 39 52 C33 51 28 52 25.5 56Z" fill="${c("#D8431E", "currentColor")}" stroke="${ink}" stroke-width="2.4"/>
-       <g class="ws"><path d="M50 52 C60 46 72 50 76 62 C66 66 56 62 50 52Z" fill="${c("#5B3A1E", "currentColor")}" stroke="${ink}" stroke-width="2.8"/></g>
-       <path d="M36 34 l4 -1 M44 31 l4 0" stroke="${c("#FFF6DC", "var(--sbg)")}" stroke-width="1.8" stroke-linecap="round"/>
-       <g class="hd"><path d="M25 46 L12 50 L25 53Z" fill="${c("#F2B33D", "currentColor")}" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
-         ${eyes([[36, 43, 3.4, 3.6]], st, Object.assign({}, P, { dark:ink }))}</g></g>`; } },
+       <path d="M48 42 L60 12 L68 16 L60 44Z" fill="${ink}"/>
+       <g class="tail"><path d="M70 52 L96 42 L84 54 L98 64 L70 60Z" fill="${brn}" ${sw}/><path d="M72 56 L90 46 M74 58 L92 62" stroke="${ink}" stroke-width="2"/></g>
+       <path d="M18 50 C22 40 34 36 48 38 C60 40 70 46 74 55 C66 63 52 67 38 65 C28 64 20 58 18 50Z" fill="${brn}" ${sw}/>
+       <path d="M48 39 C60 41 69 47 73 55 C64 53 56 47 48 39Z" fill="${ink}"/>
+       <path d="M19 52 C22 60 30 65 40 65 C42 57 38 49 30 46 C25 45 21 48 19 52Z" fill="${red}" stroke="${ink}" stroke-width="2.6"/>
+       <path d="M24 56 l3 3 M30 60 l3 2" stroke="${c("#fff", "var(--sbg)")}" stroke-width="1.8" stroke-linecap="round"/>
+       <g class="wu"><path d="M40 50 C38 34 44 18 56 6 C60 16 62 26 60 34 C62 40 60 46 56 52Z" fill="${brn}" ${sw}/>
+         <path d="M44 44 C46 46 50 46 54 44 M44 36 C46 38 52 38 56 36 M46 28 C48 30 54 30 57 28" fill="none" stroke="${ink}" stroke-width="2"/>
+         <path d="M56 6 C60 16 62 26 60 34 C62 40 60 46 56 52 C58 40 58 22 56 6Z" fill="${ink}"/></g>
+       <path d="M28 40 l5 -1" stroke="${c("#fff", "var(--sbg)")}" stroke-width="1.8" stroke-linecap="round"/>
+       <g class="hd"><path d="M19 47 L5 50 L19 53Z" fill="${yel}" ${sw}/>
+         <circle cx="28" cy="47" r="4.6" fill="${c("#fff", "var(--sbg)")}" stroke="${ink}" stroke-width="1.8"/>
+         ${eyes([[27.6, 47, 2.6, 2.6]], st, Object.assign({}, P, { dark:ink, hl:c("#fff", "var(--sbg)") }))}</g></g>`; } },
  { id:"t2", n:"Tatuaggio · fine line", idea:"Un solo ago sottile: linea finissima, petto fatto di puntini, due stelline. Il tatuaggio piccolo e delicato sul polso; quando legge, la linea si ritraccia.",
    sig:"Firma: la linea sottilissima e il petto a puntini.",
    draw:(P, st) => { const ink = pick(P, "#1A1A1A", "currentColor"); let dots = "";
