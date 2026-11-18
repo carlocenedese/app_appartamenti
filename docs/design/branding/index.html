@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bollette · linee guida</title>
 <style>
-  /* Newsreader (SIL OFL 1.1, fonts/OFL-Newsreader.txt), embedded locally: never from a CDN. */
+  /* Newsreader and Inter (SIL OFL 1.1, fonts/OFL-*.txt), embedded locally: never from a CDN. */
+  @font-face { font-family:"Inter"; src:url("fonts/Inter-VF.ttf") format("truetype"); font-weight:100 900; font-style:normal; font-display:swap }
   @font-face { font-family:"Newsreader"; src:url("fonts/Newsreader-VF.ttf") format("truetype"); font-weight:200 800; font-style:normal; font-display:swap }
 
   /* ---- tokens: 01 private banking ---- */
@@ -410,9 +411,9 @@ function render() {
   // A font is really installed if text set in it measures differently from the generic fallback.
   const has = f => ['monospace', 'serif'].some(g => { const c = document.createElement('canvas').getContext('2d'); c.font = `40px ${g}`; const w = c.measureText('Bollette € 1.234,56').width; c.font = `40px "${f}", ${g}`; return c.measureText('Bollette € 1.234,56').width !== w; });
   const fi = has('Inter'), fs = has('Newsreader');
-  document.getElementById('ftag').textContent = `Inter: ${fi ? 'carattere vero' : 'carattere di riserva'} · Newsreader: ${v === '02' ? 'non usato' : fs ? 'carattere vero, incorporato' : 'di riserva (Iowan/Georgia)'}`;
+  document.getElementById('ftag').textContent = `Inter: ${fi ? 'carattere vero, incorporato' : 'carattere di riserva'} · Newsreader: ${v === '02' ? 'non usato' : fs ? 'carattere vero, incorporato' : 'di riserva (Iowan/Georgia)'}`;
 }
-document.fonts.load('28px Newsreader').catch(() => {}).then(render);
+Promise.all([document.fonts.load('28px Newsreader'), document.fonts.load('16px Inter')]).catch(() => {}).then(render);
 document.addEventListener('click', e => {
   const b = e.target.closest('.bar button'); if (!b) return;
   if (b.dataset.v) st.v = b.dataset.v; if (b.dataset.t) st.t = b.dataset.t;
