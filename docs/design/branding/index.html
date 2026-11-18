@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bollette · linee guida</title>
+<title>Robin · linee guida</title>
 <style>
   /* Newsreader and Inter (SIL OFL 1.1, fonts/OFL-*.txt), embedded locally: never from a CDN. */
   @font-face { font-family:"Inter"; src:url("fonts/Inter-VF.ttf") format("truetype"); font-weight:100 900; font-style:normal; font-display:swap }
@@ -216,7 +216,7 @@ function mark(v, size, { pose = 'b', mode = 'brand', bg = 'var(--surface)' } = {
     const fg = mono ? bg : 'var(--mk-acc)';
     s = `<circle cx="50" cy="50" r="47" fill="${ink}"/><g transform="translate(50 51) scale(.76) translate(-50 -52)">${feet(p, fg, 3.2)}${shapes(p, `fill="${fg}"`)}${L(p.wing, ink, 2.8)}<circle cx="${p.eye[0]}" cy="${p.eye[1]}" r="2.7" fill="${ink}"/></g>`;
   }
-  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="Il passero di Bollette">${s}</svg>`;
+  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="Robin, il pettirosso">${s}</svg>`;
 }
 
 // ---------- status shapes (shape first, colour second) ----------
@@ -267,7 +267,7 @@ function render() {
   document.getElementById('main').innerHTML = `
 <header class="top">
   <div class="eyebrow">Linee guida del marchio · veste ${v} ${VESTI[v]} · tema ${st.t === 'dark' ? 'scuro' : 'chiaro'}</div>
-  <h1>Bollette: il kit grafico</h1>
+  <h1>Robin: il kit grafico</h1>
   <p class="lead">Un solo kit di asset, regolato da variabili: cambiando veste cambiano solo i valori, non le regole. Le tre vesti sono quelle che ti erano piaciute (01, 02, 10); dalla 03 viene il passero, passivo e spegnibile. In alto si sceglie veste e tema: ogni valore sulla pagina è quello della combinazione scelta.</p>
 </header>
 
@@ -288,7 +288,7 @@ function render() {
   <h2>Marchio</h2>
   <p class="why">Il simbolo è il Tondo tagliato, la posa che regge meglio a 16 px. In questa veste è disegnato in <b>${MASCOT[v]}</b>, con i colori del marchio e non con quelli degli stati: niente rosso né ocra nel passero.</p>
   <div class="grid g3">
-    <div class="tile"><div class="stage" style="background:var(--bg)"><span class="wm clear" style="font-size:40px;padding:18px">${mark(v, 64)}Bollette</span></div><div class="lbl">Logotipo orizzontale. Area di rispetto (tratteggio) = altezza della testa del passero su ogni lato.</div></div>
+    <div class="tile"><div class="stage" style="background:var(--bg)"><span class="wm clear" style="font-size:40px;padding:18px">${mark(v, 64)}Robin</span></div><div class="lbl">Logotipo orizzontale. Area di rispetto (tratteggio) = altezza della testa del passero su ogni lato.</div></div>
     <div class="tile"><div class="stage" style="background:var(--bg)">${mark(v, 128)}</div><div class="lbl">Simbolo da solo: icona, favicon, intestazione dei PDF.</div></div>
     <div class="tile"><div class="stage" style="background:var(--bg);gap:22px;flex-wrap:wrap">${[64, 32, 24, 16].map(n => `<div style="text-align:center">${mark(v, n)}<div class="tok">${n}</div></div>`).join('')}</div><div class="lbl">Dimensione minima 16 px. Sotto i 24 px niente logotipo, solo simbolo.</div></div>
   </div>
