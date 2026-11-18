@@ -13,3 +13,15 @@ Formato di ogni voce:
 - Perché: decisione di user1 del 18 novembre 2026; il marchio è il pettirosso (robin). Le linee guida sono in `docs/design/branding/index.html`, tag `design-vesti-robin-v1`.
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G2 Entrate e uscite per mese, per appartamento
+- Vorrei: per ogni appartamento, il totale delle entrate e delle uscite riconciliate di ciascuno degli ultimi sei mesi, più il saldo di cassa a fine mese.
+- Perché: la veste «Banca moderna» mostra un grafico del flusso di cassa e una linea di andamento per appartamento. In `docs/design/vesti/` sono disegnati come esempio, non come dato.
+- Priorità: bassa
+- Risposta del coordinatore:
+
+## R-G3 Livelli del cruscotto
+- Vorrei: sapere quando un appartamento è «a posto», «da fare» o «scaduto» (soglie e ordine dei codici del cruscotto).
+- Perché: tutte le vesti mostrano tre livelli con forma e colore; `STATO-BACKEND.md` dice che non sono decisi. La variante «Sorbetto» di Bollino discreto funziona anche senza livelli.
+- Priorità: media
+- Risposta del coordinatore:
