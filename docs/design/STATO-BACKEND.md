@@ -1,6 +1,6 @@
 # Stato del back-end per la chat grafica (aggiornato dal coordinatore)
 
-Aggiornato il 19 novembre 2026, dopo le PR #74–#84.
+Aggiornato il 20 novembre 2026, dopo le PR #74–#87.
 
 ## In main
 
@@ -13,7 +13,9 @@ Tutto il back-end deciso da user1 fino al 19 novembre:
 - posti vuoti divisi tra gli inquilini presenti (#78): un mese senza inquilini resta alla proprietà, riga «Mesi senza inquilini»; i periodi chiusi prima restano divisi per posti;
 - canone non incassato, «valido dal» per posti letto e pesi TARI, forfait verificato (#81);
 - regole B5, F7, F9, F12, H5 e conferma in blocco di un anno passato (#83);
-- formato dei dati 6.
+- formato dei dati 6;
+- aggiornamenti firmati con password e chiave pubblica nell'app (#85, #86);
+- Excel leggibili (#87): larghezza delle colonne, intestazione e totali in grassetto, intestazione e colonne dei nomi bloccate, «Generato il gg/mm/aaaa» in fondo a ogni foglio. Nessun colore: lo stile dell'Excel segue la veste scelta.
 
 ## Le schermate ora si possono collegare
 
@@ -21,7 +23,7 @@ I tre lavori di back-end per le schermate (decisione C1 di user1) sono fatti:
 
 1. **Leggere una bolletta PDF dall'app** (#80): `readBillPdf` in `apps/desktop/src/pdf-reader-tauri.ts`, comando Tauri `read_bill_pdf`. Errori con codice (`python-missing`, `timeout`, `exit-code`, `invalid-json`, `path-forbidden`, …) e messaggio italiano senza percorsi.
 2. **Tutti i comandi della riga di comando dal core** (#82): funzioni pure in `packages/core/src/commands/` (bollette, riconciliazione, contratti, condominio, tasse, periodi, documenti) che ricevono uno `Store`, l'orologio e il generatore di id.
-3. **Scrivere Excel e moduli dall'app** (#84): `writeConguaglioExcel`, `writeTaxExcel`, `writeModulo` in `apps/desktop/src/documents.ts`. Mai sovrascrivere; rifiuti con codice (`file-exists`, `write-interrupted` con il file da cancellare, `file-access`, `template-too-large`, …).
+3. **Scrivere Excel e moduli dall'app** (#84): `writeConguaglioExcel`, `writeTaxExcel`, `writeModulo` in `apps/desktop/src/documents.ts`; dalla #87 tutte e tre ricevono `today` (la data di oggi) dal chiamante. Mai sovrascrivere; rifiuti con codice (`file-exists`, `write-interrupted` con il file da cancellare, `file-access`, `template-too-large`, …).
 
 **Regola per i testi (R387):** il campo `message` dei risultati è il testo della riga di comando (cita opzioni come `--supplementare`). Le schermate **non lo mostrano**: costruiscono il loro testo dal codice del rifiuto e dagli importi. Gli importi arrivano in centesimi; le schermate passano valori già tipizzati (centesimi, mesi `YYYY-MM`), non testo da interpretare (R386).
 
@@ -55,4 +57,4 @@ L'app installata oggi mostra ancora solo versione e aggiornamenti: il collegamen
 
 ## Ancora aperto
 
-Colori del cruscotto; PDF dei moduli; scrittura sicura con file temporaneo (oggi un'interruzione dà `write-interrupted`). Registro completo delle decisioni: `git show main:docs/progress.md` (fino a R407) e `docs/spec.md` §42.
+Colori del cruscotto e dell'Excel (dopo la scelta della veste); PDF dei moduli; scrittura sicura con file temporaneo (oggi un'interruzione dà `write-interrupted`). Registro completo delle decisioni: `git show main:docs/progress.md` (fino a R408) e `docs/spec.md` §42.
