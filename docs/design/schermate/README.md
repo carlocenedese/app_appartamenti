@@ -1,0 +1,48 @@
+# Robin · schermate in Banca moderna Indaco, tema chiaro (24 novembre 2026)
+
+Figma: file «Robin · stile master», pagina **«Schermate · Banca Indaco chiaro»** (https://www.figma.com/design/opA0ze2GoaeMdNWvWKNuvI).
+Ogni schermata è una cornice di 1440 px di larghezza, alta quanto serve, con i modi «Banca · Indaco» e «Chiaro» impostati sulla cornice. Colori, misure e caratteri vengono dalle variabili dello stile master; i pezzi ripetuti sono componenti della pagina «Componenti».
+
+Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo del Pozzo 7), due persone del gruppo (Elena, Paolo), inquilini con iniziale del cognome. Le somme tornano da una schermata all'altra (saldo di cassa, conguaglio, scadenze).
+
+## Schermate
+
+| N. | Schermata | Cosa mostra | Spec |
+|---|---|---|---|
+| 01 | Primo avvio · Crea gruppo | nome del gruppo, il tuo nome, cartella condivisa; «Unisciti a un gruppo» | 36, codice `first-run.ts` |
+| 02 | Home | saldo di cassa dei tre conti, flusso di cassa, card degli appartamenti, al massimo quattro cose da fare, operazioni recenti | 4, 10, 29 |
+| 03 | Da rivedere · Documenti | «Documento 1 di 3», PDF a sinistra con il campo evidenziato, campi da controllare in cima, allarme consumi, barra «Confermo» | 22, 30 |
+| 04 | Da rivedere · Movimenti | movimenti non riconosciuti, proposta di Robin, scelta dei mesi per un bonifico di due mesi, azioni su più righe | 30, 42 R4 |
+| 05 | Appartamenti | elenco con periodo in corso, locatore, saldo e stato; «Aggiungi appartamento» | 27, 29 |
+| 06 | Appartamento · Affitti e pagamenti | «Gli inquilini sono in regola?»: matrice inquilino × mese, caparre | 27 |
+| 07 | Appartamento · Bollette | bollette dell'annualità per tipologia, quota di una bolletta a cavallo, voci in attesa di pagamento | 29, 42 R1-R2 |
+| 08 | Appartamento · Conguaglio | chiuso → inviato → saldato per inquilino, dovuto, versato, residuo, messaggio al gruppo | 27, 42 R5 |
+| 09 | Appartamento · Inquilini | situazione (normale, cessionario, in uscita), presenza, documenti mancanti, note | 31 |
+| 10 | Scheda inquilino | documenti richiesti, pagamenti, pagante abituale, note fissate | 31 |
+| 11 | Appartamento · Condominio | tre totali, rate con quota della proprietà e conguaglio dell'anno prima, dettagli voce per voce | 32, 42 R3 |
+| 12 | Appartamento · Storico | grafico per anno o bimestre, annualità con stato di chiusura | 25 |
+| 13 | Appartamento · Excel | i due file, cella modificata a mano da tenere o scartare, versioni | 29 |
+| 14 | Subentro · passo 3 | passi della procedura, prospetto della caparra da restituire | 17, 26 |
+| 15 | Scadenze e pagamenti | filtri di stato, voci con intestatario, pagamento cercato nell'estratto | 23, 30 |
+| 16 | Saldo tra conti | quanto un conto deve all'altro, voce per voce | 24 |
+| 17 | Tasse e stime | stima, pagato, ancora previsto, differenza per contribuente | 34 |
+| 18 | Impostazioni | cartella del gruppo, persone, aggiornamenti | 36, 37 |
+| 19 | Ricerca globale (Ctrl K) | risultati raggruppati per tipo | 29 |
+| 20 | Aggiungi appartamento | finestra a passi, passo 1 | 27 |
+| 21 | Stati e avvisi | sola lettura, cartella da riparare, versione da tenere, riapertura con motivo, stato vuoto, documento illeggibile, allarme consumi, conferma con Annulla | STATO-BACKEND |
+
+## Cose nuove nello stile master
+
+- Componenti: Icona (33 icone a tratto), Categoria (tondi di luce, gas, acqua, internet, TARI, condominio, affitto, banca, imposte; colori nella raccolta «Categorie»), Barra laterale (una variante per voce attiva), Barra in alto (selettori e ricerca), Scheda, Passo.
+- Voce di navigazione e Riga elenco ora usano Icona e Categoria (si cambiano con lo scambio di istanza); Riga elenco ha i margini laterali.
+- Banca · Indaco: barra laterale larga 240 px (prima 224) perché «Scadenze e pagamenti» non ci stava.
+
+## Scelte mie, da confermare
+
+- La Home tiene le card degli appartamenti (sezioni 10 e 27) e le cose da fare (sezione 29), senza «Aggiungi appartamento».
+- Colori del cruscotto: uso i tre stati già definiti (in regola, da fare, in ritardo) più «presto» per le scadenze; STATO-BACKEND dice che non sono decisi.
+- I colori di categoria vengono dalla proposta 15 e non sono mai riempimento di pulsanti né stati.
+
+## Non disegnato
+
+Schede Moduli dell'appartamento, registro delle modifiche, «Unisciti a un gruppo», gli altri passi del subentro e del nuovo appartamento, layout stretto, telefono, tema scuro.

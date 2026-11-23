@@ -22,6 +22,8 @@ Contrasti nuovi: barra 14,9:1, testo secondario della barra 5,3:1, voce attiva 7
 
 **Simbolo che rimpicciolisce.** Dal 23 novembre i tratti del simbolo sono forme piene, quindi si riducono in proporzione.
 
+**Schermate (24 novembre 2026).** Nuovi componenti e la barra laterale di Indaco a 240 px: vedi `docs/design/schermate/README.md`.
+
 ## Prima versione (22 novembre 2026)
 
 Vesti portate avanti: **Casa chiara** e **Banca moderna**, con tutte e quattro le varianti, in chiaro e scuro.

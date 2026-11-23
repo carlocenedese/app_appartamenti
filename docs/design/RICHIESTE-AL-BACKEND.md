@@ -25,3 +25,21 @@ Formato di ogni voce:
 - Perché: tutte le vesti mostrano tre livelli con forma e colore; `STATO-BACKEND.md` dice che non sono decisi. La variante «Sorbetto» di Bollino discreto funziona anche senza livelli.
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G4 Ricerca globale (Ctrl K)
+- Vorrei: una ricerca unica su appartamenti, inquilini, bollette, scadenze, movimenti, saldi tra conti e file, con risultati raggruppati per tipo e un testo breve per riga (importo, data, stato).
+- Perché: la spec (sezione 29) la prevede in alto in ogni schermata; è disegnata in Figma, schermata 19 di «Schermate · Banca Indaco chiaro».
+- Priorità: media
+- Risposta del coordinatore:
+
+## R-G5 Operazioni recenti con autore e Annulla
+- Vorrei: le ultime 3-5 operazioni del registro con chi l'ha fatta, quando, una frase leggibile e, se si può ancora, il comando Annulla.
+- Perché: la Home le mostra (sezioni 4 e 29); disegnata nella schermata 02.
+- Priorità: media
+- Risposta del coordinatore:
+
+## R-G6 Bolletta attesa e non ancora arrivata
+- Vorrei: per appartamento e fornitore, la bolletta che di solito arriva in quel periodo e non c'è ancora (per esempio «acqua di ottobre–dicembre, di solito a gennaio»).
+- Perché: la spec (sezione 10) la elenca tra le segnalazioni; nella schermata 07 è una nota sotto le bollette. Se non c'è il dato, la nota sparisce.
+- Priorità: bassa
+- Risposta del coordinatore:
