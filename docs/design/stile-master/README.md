@@ -1,5 +1,29 @@
 # Robin · stile master (22 novembre 2026)
 
+## Scelta del 23 novembre 2026
+
+user1 tiene due varianti, entrambe in chiaro e scuro:
+
+- **Casa chiara · Sistema** (`casa-a`)
+- **Banca moderna · Indaco** (`banca-a`)
+
+In `token.json` le due varianti hanno `"scelta": true`.
+
+**Simbolo.** Resta solo Geometria italiana. In Casa Sistema la Linea viva è stata sostituita.
+
+**Barra di Indaco chiaro.** Ora è tono su tono: fondo indaco chiaro `#E9EAF7`, testo scuro, voce attiva `#D9DBF3` con testo indaco `#3730A3`. Nel tema scuro resta blu notte.
+
+- Il 30% diventa la barra indaco chiara. Il pulsante secondario usa una tinta appena più piena, `#E3E4F6`.
+- L'accento del simbolo passa a `#E05A38`, perché `#E86140` sulla barra chiara arrivava solo a 2,8:1.
+
+Contrasti nuovi: barra 14,9:1, testo secondario della barra 5,3:1, voce attiva 7,3:1, secondario 14,1:1, accento del simbolo 3,7:1 sul bianco e 3,1:1 sulla barra.
+
+**Archivio.** Le altre sei varianti stanno nella pagina Figma «Archivio · varianti non scelte». Non sono aggiornate. I loro modi restano nella raccolta «Variante», e anche le forme Linea viva restano nel componente Simbolo per non rompere le tavole d'archivio.
+
+**Simbolo che rimpicciolisce.** Dal 23 novembre i tratti del simbolo sono forme piene, quindi si riducono in proporzione.
+
+## Prima versione (22 novembre 2026)
+
 Vesti portate avanti: **Casa chiara** e **Banca moderna**, con tutte e quattro le varianti, in chiaro e scuro.
 
 - Figma: https://www.figma.com/design/opA0ze2GoaeMdNWvWKNuvI (team edu).
