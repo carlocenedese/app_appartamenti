@@ -49,3 +49,36 @@ Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo de
 ## Non disegnato
 
 Schede Moduli dell'appartamento, registro delle modifiche, «Unisciti a un gruppo», utenze e collegamento di un'utenza (già presenti nell'app come schermate provvisorie), gli altri passi del subentro e del nuovo appartamento, layout stretto, telefono, tema scuro.
+
+## Audit e scelte A/B (24 novembre 2026)
+
+Audit con la lista di controllo di ui-ux-pro-max sulle 21 schermate.
+
+Esito dei controlli automatici:
+- Contrasto dei testi: nessuna coppia sotto 4,5:1 (3:1 per i testi grandi).
+- Un solo pulsante Primario per schermata (due nella 20, dove uno è sotto il velo della finestra).
+- Nessun testo fuori dalla sua cornice.
+
+Corretto dopo l'audit:
+- Grafici: la seconda serie (uscite, forfait) era sotto 3:1 sul bianco; ora ha il contorno indaco, quindi le due serie si distinguono anche senza colore. Nello Storico ogni barra ha il suo importo.
+- Righe dei sottotitoli: da 104 a circa 85 caratteri (larghezza 640 px).
+- Sovratitolo di Banca · Indaco: da 11,5 a 12 px (`tipo/sovratitolo`).
+- Velo dietro le finestre: dal 32% al 45%.
+- Icone senza testo («Altro», «Chiudi»): area di 36 px.
+- Scadenze e pagamenti: il selettore del tipo sta nell'intestazione, i filtri di stato su una riga.
+- Componenti nuovi: Casella, Interruttore, Filtro (prima erano disegnati a mano nelle schermate).
+
+Non risolto:
+- Pulsanti piccoli alti 36 px e schede alte 42 px: sotto i 44 px, da allargare in codice con l'area cliccabile.
+- Cifre tabellari: restano una nota per il codice, in Figma non sono in variabili.
+- Stati di caricamento e schermate a meno di 900 px: non disegnati.
+
+Scelte A/B per user1, pagina Figma «Scelte A-B» (A = com'è ora):
+
+| N. | Scelta | A | B | Proposta |
+|---|---|---|---|---|
+| 1 | Home | saldo in testa | cose da fare in testa | B |
+| 2 | Appartamenti | tabella | card | A |
+| 3 | Affitti | 12 mesi | mesi dovuti e prossimo | B |
+| 4 | Stati nelle tabelle | segno e parola | pillola ovunque | A |
+| 5 | Categorie di spesa | un colore per categoria | tondi neutri | A |
