@@ -43,6 +43,9 @@ Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo de
 - Colori del cruscotto: uso i tre stati già definiti (in regola, da fare, in ritardo) più «presto» per le scadenze; STATO-BACKEND dice che non sono decisi.
 - I colori di categoria vengono dalla proposta 15 e non sono mai riempimento di pulsanti né stati.
 
+- Il grafico «Flusso di cassa» della Home dipende dalla richiesta R-G2 (entrate e uscite per mese), ancora senza risposta: i valori sono un esempio.
+- Raccolta «Categorie»: modo Chiaro e modo Scuro; il modo Scuro è impostato sulle due tavole scure dello stile master.
+
 ## Non disegnato
 
-Schede Moduli dell'appartamento, registro delle modifiche, «Unisciti a un gruppo», gli altri passi del subentro e del nuovo appartamento, layout stretto, telefono, tema scuro.
+Schede Moduli dell'appartamento, registro delle modifiche, «Unisciti a un gruppo», utenze e collegamento di un'utenza (già presenti nell'app come schermate provvisorie), gli altri passi del subentro e del nuovo appartamento, layout stretto, telefono, tema scuro.
