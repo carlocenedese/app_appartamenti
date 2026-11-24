@@ -18,7 +18,7 @@ Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo de
 | 07 | Appartamento · Bollette | elenco unico dalla più recente, menu «Tipologia» e «Stato», voci in attesa di pagamento; 07b con il menu Tipologia aperto | 29, 42 R1-R2 |
 | 08 | Appartamento · Conguaglio | chiuso → inviato → saldato; una riga per inquilino (dovuto, versato, residuo, stato) che si apre su mesi, quota costi e forfait; messaggio agli inquilini | 27, 42 R5 |
 | 09 | Appartamento · Inquilini | situazione (normale, cessionario, in uscita), presenza, documenti mancanti, note | 31 |
-| 10 | Scheda inquilino | riepilogo (affitto, conguaglio, saldo di uscita, documenti), nota fissata; schede Pagamenti, Documenti, Note, Dati; in Pagamenti i mesi delle due annualità e i conguagli; 10b: un mese aperto per correggere il bonifico | 31 |
+| 10 | Scheda inquilino | saldo di uscita con «Vedi il prospetto», nota fissata; schede Pagamenti, Documenti, Note, Dati; in Pagamenti i mesi delle due annualità e i conguagli; 10b: un mese aperto per correggere il bonifico | 31 |
 | 11 | Appartamento · Condominio | tre totali, rate con quota della proprietà e conguaglio dell'anno prima, dettagli voce per voce | 32, 42 R3 |
 | 12 | Appartamento · Storico | grafico per anno o bimestre, annualità con stato di chiusura | 25 |
 | 13 | Appartamento · Excel | i due file, cella modificata a mano da tenere o scartare, versioni | 29 |
@@ -91,7 +91,7 @@ Scelte di user1 (24 novembre 2026), pagina Figma «Scelte A-B»:
 Come è applicata la scelta 6:
 - Nelle tabelle con una colonna Stato (05b, 07, 08, 11, 12, 15, 17) la parola di stato è sparita e resta il segno.
 - Accanto al segno restano i fatti che la legenda non può dire: date (11: «10/07»), conteggi (12: «2 su 5 saldati»), giorni (15: «tra 22 giorni»), il motivo (05b: «conguaglio da saldare», «affitto in ritardo»; 15: «non nell'estratto», «manca l'importo», «programmata»).
-- La «i» apre un suggerimento con la legenda di quella tabella. Nella 12 è disegnato aperto.
+- La «i» apre un suggerimento con la legenda di quella tabella. È disegnato aperto in una schermata a parte, la 12b, perché nella 12 copriva la tabella.
 - Per il codice:
   - il suggerimento si apre col mouse, con Tab e col tocco, non solo al passaggio del mouse;
   - ogni segno ha un nome leggibile dallo screen reader (es. «Stato: pagata»).
@@ -111,7 +111,10 @@ Scelta 10 (scheda inquilino): B, a schede, con le correzioni di user1:
 - niente tabella Versamenti: i bonifici sono già nei mesi di Anna; al suo posto i Conguagli;
 - sotto ogni annualità l'importo mensile versato (€ 480,00 al mese), non il totale: i mesi pagati si contano dai riquadri;
 - «Registra pagamento a mano» è un pulsante al posto della legenda;
-- la scheda Conguagli non c'è più, perché i conguagli sono nei Pagamenti.
+- la scheda Conguagli non c'è più, perché i conguagli sono nei Pagamenti;
+- in alto resta solo il saldo di uscita (€ 325,45): mesi pagati, conguaglio e documenti si leggono già sotto e nelle schede.
+
+Regola di user1 (24 novembre 2026): scorrere in verticale va bene. Niente blocchi affiancati solo per risparmiare altezza, e niente cifre ripetute tra un riepilogo e il dettaglio.
 
 Correggere un pagamento (schermata 10b):
 - Si clicca un mese e si apre un pannello. Data e importo vengono dall'estratto conto e non si cambiano.
