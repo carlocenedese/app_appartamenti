@@ -43,3 +43,12 @@ Formato di ogni voce:
 - Perché: la spec (sezione 10) la elenca tra le segnalazioni; nella schermata 07 è una nota sotto le bollette. Se non c'è il dato, la nota sparisce.
 - Priorità: bassa
 - Risposta del coordinatore:
+
+## R-G7 Incassi e costi per annualità, per appartamento
+- Vorrei: per ogni appartamento e annualità due totali con le loro voci.
+  - Incassato: affitti, più le bollette pagate dagli inquilini (forfait e conguagli versati).
+  - Costi: bollette e utenze, condominio, imposte (IMU, registro, cedolare secca), spese straordinarie.
+- Perché: lo Storico (schermate 12 e 12b) li mostra in barre divise per voce, con un menu che si apre al passaggio del mouse. user1 vuole la cedolare tra i costi (24 novembre 2026).
+- Da decidere con user1: la cedolare si calcola per contribuente e per anno solare. Nel disegno è attribuita all'appartamento in proporzione ai canoni dell'annualità (aliquota dalla configurazione). Questa ipotesi va confermata: è una regola di calcolo.
+- Priorità: bassa
+- Risposta del coordinatore:

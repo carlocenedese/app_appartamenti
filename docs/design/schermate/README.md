@@ -125,6 +125,6 @@ Storico (12), richiesta di user1 del 24 novembre 2026:
 - Incassato = affitti più bollette pagate dagli inquilini (forfait e conguagli versati). Per un'annualità chiusa e saldata la parte bollette è uguale ai costi delle bollette.
 - I costi sono divisi per voce. Al passaggio del mouse una barra mostra le sue voci, e cliccando una voce si apre il suo dettaglio. Al posto della legenda lunga ci sono due sole voci, Incassato e Costi.
 - Colori nuovi nella raccolta «Categorie»: `grafico/incassi/*` sono indaco, `grafico/costi/*` sono grigio ardesia, separati da un filo bianco. Non usano i colori di stato.
-- Da decidere (user1): se la cedolare secca entra nei costi dell'appartamento. Oggi è calcolata per contribuente su più appartamenti, quindi andrebbe ripartita. Nel disegno le imposte sono solo IMU e registro.
+- La cedolare secca entra nei costi (user1, 24 novembre 2026): nelle imposte ci sono IMU, registro e cedolare. Come dividerla tra gli appartamenti non è deciso. Nel disegno la quota è in proporzione ai canoni dell'annualità (€ 2.700,00 nel 2025-26 per Via dei Tigli 4). Richiesta R-G7.
 
 Da decidere più avanti: anche Scadenze e pagamenti (15) ha i filtri di stato a pillola. Con la scelta 7 si possono portare a un menu come nelle Bollette.
