@@ -20,7 +20,7 @@ Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo de
 | 09 | Appartamento · Inquilini | situazione (normale, cessionario, in uscita), presenza, documenti mancanti, note | 31 |
 | 10 | Scheda inquilino | saldo di uscita con «Vedi il prospetto», nota fissata; schede Pagamenti, Documenti, Note, Dati; in Pagamenti i mesi delle due annualità e i conguagli; 10b: un mese aperto per correggere il bonifico | 31 |
 | 11 | Appartamento · Condominio | tre totali, rate con quota della proprietà e conguaglio dell'anno prima, dettagli voce per voce | 32, 42 R3 |
-| 12 | Appartamento · Storico | grafico per anno o bimestre, annualità con stato di chiusura | 25 |
+| 12 | Appartamento · Storico | barre Incassato (affitto; bollette = forfait più conguagli versati) e Costi (bollette e utenze, condominio, imposte, straordinarie) per annualità; tabella con incassato, costi, conguaglio e stato; 12b: voci di una barra al passaggio del mouse; 12c: legenda degli stati | 25 |
 | 13 | Appartamento · Excel | i due file, cella modificata a mano da tenere o scartare, versioni | 29 |
 | 14 | Subentro · passo 3 | passi della procedura, prospetto della caparra da restituire | 17, 26 |
 | 15 | Scadenze e pagamenti | filtri di stato, voci con intestatario, pagamento cercato nell'estratto | 23, 30 |
@@ -91,7 +91,7 @@ Scelte di user1 (24 novembre 2026), pagina Figma «Scelte A-B»:
 Come è applicata la scelta 6:
 - Nelle tabelle con una colonna Stato (05b, 07, 08, 11, 12, 15, 17) la parola di stato è sparita e resta il segno.
 - Accanto al segno restano i fatti che la legenda non può dire: date (11: «10/07»), conteggi (12: «2 su 5 saldati»), giorni (15: «tra 22 giorni»), il motivo (05b: «conguaglio da saldare», «affitto in ritardo»; 15: «non nell'estratto», «manca l'importo», «programmata»).
-- La «i» apre un suggerimento con la legenda di quella tabella. È disegnato aperto in una schermata a parte, la 12b, perché nella 12 copriva la tabella.
+- La «i» apre un suggerimento con la legenda di quella tabella. È disegnato aperto in una schermata a parte, la 12c, perché nella 12 copriva la tabella.
 - Per il codice:
   - il suggerimento si apre col mouse, con Tab e col tocco, non solo al passaggio del mouse;
   - ogni segno ha un nome leggibile dallo screen reader (es. «Stato: pagata»).
@@ -103,7 +103,7 @@ Come è applicata la scelta 6:
 | 07 | in regola: pagata · presto: in attesa di pagamento · da fare: importo diverso dalla stima |
 | 08 | da pagare · parziale · in regola: saldato · rimborso: da rimborsare |
 | 11 | in regola: pagata (data accanto) · presto: in programma |
-| 12 | presto: aperta · da fare: chiusa e inviata, non tutti hanno saldato · in regola: chiusa e saldata |
+| 12, 12c | presto: aperta · da fare: chiusa e inviata, non tutti hanno saldato · in regola: chiusa e saldata |
 | 15 | in ritardo · presto: in scadenza o programmata · da fare: manca qualcosa |
 | 17 | in regola: in linea · da fare: discrepanza · presto: da verificare |
 
@@ -120,5 +120,11 @@ Correggere un pagamento (schermata 10b):
 - Si clicca un mese e si apre un pannello. Data e importo vengono dall'estratto conto e non si cambiano.
 - Si cambiano inquilino e mese (anche due mesi, come in 42 R4), oppure si sgancia il bonifico.
 - Il motivo è obbligatorio, va nel registro e da lì la correzione si annulla (sezioni 27 e 35 della spec).
+
+Storico (12), richiesta di user1 del 24 novembre 2026:
+- Incassato = affitti più bollette pagate dagli inquilini (forfait e conguagli versati). Per un'annualità chiusa e saldata la parte bollette è uguale ai costi delle bollette.
+- I costi sono divisi per voce. Al passaggio del mouse una barra mostra le sue voci, e cliccando una voce si apre il suo dettaglio. Al posto della legenda lunga ci sono due sole voci, Incassato e Costi.
+- Colori nuovi nella raccolta «Categorie»: `grafico/incassi/*` sono indaco, `grafico/costi/*` sono grigio ardesia, separati da un filo bianco. Non usano i colori di stato.
+- Da decidere (user1): se la cedolare secca entra nei costi dell'appartamento. Oggi è calcolata per contribuente su più appartamenti, quindi andrebbe ripartita. Nel disegno le imposte sono solo IMU e registro.
 
 Da decidere più avanti: anche Scadenze e pagamenti (15) ha i filtri di stato a pillola. Con la scelta 7 si possono portare a un menu come nelle Bollette.
