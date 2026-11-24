@@ -41,6 +41,7 @@ Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo de
 - Il pettirosso è un'istanza del componente «Mascotte» (pagina Componenti), posato sopra l'oggetto della scena. Prende i colori dalle variabili del simbolo.
 - «Mascotte» ha sette pose, senza la barra di appoggio: In piedi, Becca (legge, controlla), Guarda in su (aspetta), Accovacciato (dentro o sopra un oggetto), In volo (arriva), Ala alzata (indica), Di fronte (due occhi, in equilibrio). La tavola «00 · Mascotte» le mostra tutte.
 - Il marchio resta il componente Simbolo, con la barra. Le pose servono solo per illustrazioni e stati vuoti.
+- Accessori, solo dove dicono cosa sta facendo: occhiali mentre legge la bolletta (1), una moneta nel becco (2), un foglio nel becco (5). Sono parte dell'illustrazione, non del componente. Bilancia e calendario restano senza.
 - Pose usate: 1 Becca sulla bolletta, 2 In volo verso le monete, 3 Di fronte sulla bilancia, 4 Ala alzata sul calendario, 5 In volo e Accovacciato sulla cartella.
 - Colori della scena: indaco `#3730A3` e `#4F46E5`, indaco chiaro `#C7CAF0` e `#D9DBF3`, accento `#E05A38` e `#F2A48C`, verde dello stato «in regola», bianco. Sono colori fissi, come un'immagine: per il tema scuro servirà una seconda versione.
 - Le scene sono: fogli di bolletta con la spunta, una griglia di mesi pagati con le monete, una bilancia, un calendario con l'orologio, una cartella con due pettirossi.
