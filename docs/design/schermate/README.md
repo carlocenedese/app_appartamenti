@@ -18,7 +18,7 @@ Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo de
 | 07 | Appartamento · Bollette | elenco unico dalla più recente, menu «Tipologia» e «Stato», voci in attesa di pagamento; 07b con il menu Tipologia aperto | 29, 42 R1-R2 |
 | 08 | Appartamento · Conguaglio | chiuso → inviato → saldato; una riga per inquilino (dovuto, versato, residuo, stato) che si apre su mesi, quota costi e forfait; messaggio agli inquilini | 27, 42 R5 |
 | 09 | Appartamento · Inquilini | situazione (normale, cessionario, in uscita), presenza, documenti mancanti, note | 31 |
-| 10 | Scheda inquilino | documenti richiesti, pagamenti, pagante abituale, note fissate | 31 |
+| 10 | Scheda inquilino | riepilogo (affitto, conguaglio, saldo di uscita, documenti), nota fissata; schede Pagamenti, Documenti, Note, Dati; in Pagamenti i mesi delle due annualità e i conguagli; 10b: un mese aperto per correggere il bonifico | 31 |
 | 11 | Appartamento · Condominio | tre totali, rate con quota della proprietà e conguaglio dell'anno prima, dettagli voce per voce | 32, 42 R3 |
 | 12 | Appartamento · Storico | grafico per anno o bimestre, annualità con stato di chiusura | 25 |
 | 13 | Appartamento · Excel | i due file, cella modificata a mano da tenere o scartare, versioni | 29 |
@@ -84,7 +84,8 @@ Scelte di user1 (24 novembre 2026), pagina Figma «Scelte A-B»:
 | 5 | Categorie di spesa | A, un colore per categoria |
 | 6 | Stato nelle tabelle | B, solo il segno con una «i» accanto a «Stato», senza legenda sopra |
 | 7 | Bollette | elenco unico; tipologia e stato si filtrano con due menu, non con i bottoni a pillola |
-| 8 | Scheda inquilino | A, pagina intera, ma con una gerarchia nuova e un modo per correggere le voci: vedi scelta 10 |
+| 8 | Scheda inquilino | A, pagina intera, con una gerarchia nuova e un modo per correggere le voci |
+| 10 | Scheda inquilino | B, a schede, senza tabella Versamenti (schermate 10 e 10b) |
 | 9 | Conguaglio | B, righe apribili (schermata 08) |
 
 Come è applicata la scelta 6:
@@ -106,18 +107,15 @@ Come è applicata la scelta 6:
 | 15 | in ritardo · presto: in scadenza o programmata · da fare: manca qualcosa |
 | 17 | in regola: in linea · da fare: discrepanza · presto: da verificare |
 
-Scelta aperta (pagina Figma «Scelte A-B», PDF a parte):
+Scelta 10 (scheda inquilino): B, a schede, con le correzioni di user1:
+- niente tabella Versamenti: i bonifici sono già nei mesi di Anna; al suo posto i Conguagli;
+- sotto ogni annualità l'importo mensile versato (€ 480,00 al mese), non il totale: i mesi pagati si contano dai riquadri;
+- «Registra pagamento a mano» è un pulsante al posto della legenda;
+- la scheda Conguagli non c'è più, perché i conguagli sono nei Pagamenti.
 
-| N. | Scelta | A | B | Proposta |
-|---|---|---|---|---|
-| 10 | Scheda inquilino | una pagina: in alto una fascia con affitto mese per mese, conguaglio e saldo di uscita; sotto versamenti, conguagli e documenti; a destra note e dati | riepilogo con quattro cifre, nota fissata, poi schede Pagamenti, Conguagli, Documenti, Note, Dati; nei Pagamenti il calendario delle due annualità | A |
-
-In tutte e due:
-- il pagante abituale scende tra i «Dati di Anna»;
-- ogni versamento ha «Correggi», che apre un pannello (10C);
-- data e importo vengono dall'estratto conto e non si cambiano. Si cambiano inquilino e mese (anche due mesi, come in 42 R4), oppure si sgancia il bonifico;
-- il motivo è obbligatorio, va nel registro e da lì la correzione si annulla (sezioni 27 e 35 della spec).
-
-La schermata 10 resta quella di prima finché user1 non sceglie.
+Correggere un pagamento (schermata 10b):
+- Si clicca un mese e si apre un pannello. Data e importo vengono dall'estratto conto e non si cambiano.
+- Si cambiano inquilino e mese (anche due mesi, come in 42 R4), oppure si sgancia il bonifico.
+- Il motivo è obbligatorio, va nel registro e da lì la correzione si annulla (sezioni 27 e 35 della spec).
 
 Da decidere più avanti: anche Scadenze e pagamenti (15) ha i filtri di stato a pillola. Con la scelta 7 si possono portare a un menu come nelle Bollette.
