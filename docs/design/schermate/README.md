@@ -73,12 +73,21 @@ Non risolto:
 - Cifre tabellari: restano una nota per il codice, in Figma non sono in variabili.
 - Stati di caricamento e schermate a meno di 900 px: non disegnati.
 
-Scelte A/B per user1, pagina Figma «Scelte A-B» (A = com'è ora):
+Scelte di user1 (24 novembre 2026), pagina Figma «Scelte A-B»:
+
+| N. | Scelta | Deciso |
+|---|---|---|
+| 1 | Home | A, saldo in testa |
+| 2 | Appartamenti | B, card; in alto si passa alla vista a tabella (schermate 05 e 05b) |
+| 3 | Affitti | A, 12 mesi |
+| 4 | Stati nelle tabelle | A, segno e parola; riaperta come scelta 6 |
+| 5 | Categorie di spesa | A, un colore per categoria |
+
+Nuove scelte aperte (A = com'è ora):
 
 | N. | Scelta | A | B | Proposta |
 |---|---|---|---|---|
-| 1 | Home | saldo in testa | cose da fare in testa | B |
-| 2 | Appartamenti | tabella | card | A |
-| 3 | Affitti | 12 mesi | mesi dovuti e prossimo | B |
-| 4 | Stati nelle tabelle | segno e parola | pillola ovunque | A |
-| 5 | Categorie di spesa | un colore per categoria | tondi neutri | A |
+| 6 | Stato nelle tabelle | segno e parola | solo segno, legenda sopra e «i» su «Stato» | A, B solo nella matrice degli affitti |
+| 7 | Bollette | blocchi per tipologia | elenco unico con filtri | B |
+| 8 | Scheda inquilino | pagina intera | pannello laterale | B |
+| 9 | Conguaglio | tutte le colonne | righe apribili | A |
