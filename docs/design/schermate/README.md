@@ -15,8 +15,8 @@ Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo de
 | 04 | Da rivedere · Movimenti | movimenti non riconosciuti, proposta di Robin, scelta dei mesi per un bonifico di due mesi, azioni su più righe | 30, 42 R4 |
 | 05 | Appartamenti | elenco con periodo in corso, locatore, saldo e stato; «Aggiungi appartamento» | 27, 29 |
 | 06 | Appartamento · Affitti e pagamenti | «Gli inquilini sono in regola?»: matrice inquilino × mese, caparre | 27 |
-| 07 | Appartamento · Bollette | bollette dell'annualità per tipologia, quota di una bolletta a cavallo, voci in attesa di pagamento | 29, 42 R1-R2 |
-| 08 | Appartamento · Conguaglio | chiuso → inviato → saldato per inquilino, dovuto, versato, residuo, messaggio al gruppo | 27, 42 R5 |
+| 07 | Appartamento · Bollette | elenco unico dalla più recente, menu «Tipologia» e «Stato», voci in attesa di pagamento; 07b con il menu Tipologia aperto | 29, 42 R1-R2 |
+| 08 | Appartamento · Conguaglio | chiuso → inviato → saldato; una riga per inquilino (dovuto, versato, residuo, stato) che si apre su mesi, quota costi e forfait; messaggio agli inquilini | 27, 42 R5 |
 | 09 | Appartamento · Inquilini | situazione (normale, cessionario, in uscita), presenza, documenti mancanti, note | 31 |
 | 10 | Scheda inquilino | documenti richiesti, pagamenti, pagante abituale, note fissate | 31 |
 | 11 | Appartamento · Condominio | tre totali, rate con quota della proprietà e conguaglio dell'anno prima, dettagli voce per voce | 32, 42 R3 |
@@ -82,12 +82,42 @@ Scelte di user1 (24 novembre 2026), pagina Figma «Scelte A-B»:
 | 3 | Affitti | A, 12 mesi |
 | 4 | Stati nelle tabelle | A, segno e parola; riaperta come scelta 6 |
 | 5 | Categorie di spesa | A, un colore per categoria |
+| 6 | Stato nelle tabelle | B, solo il segno con una «i» accanto a «Stato», senza legenda sopra |
+| 7 | Bollette | elenco unico; tipologia e stato si filtrano con due menu, non con i bottoni a pillola |
+| 8 | Scheda inquilino | A, pagina intera, ma con una gerarchia nuova e un modo per correggere le voci: vedi scelta 10 |
+| 9 | Conguaglio | B, righe apribili (schermata 08) |
 
-Nuove scelte aperte (A = com'è ora):
+Come è applicata la scelta 6:
+- Nelle tabelle con una colonna Stato (05b, 07, 08, 11, 12, 15, 17) la parola di stato è sparita e resta il segno.
+- Accanto al segno restano i fatti che la legenda non può dire: date (11: «10/07»), conteggi (12: «2 su 5 saldati»), giorni (15: «tra 22 giorni»), il motivo (05b: «conguaglio da saldare», «affitto in ritardo»; 15: «non nell'estratto», «manca l'importo», «programmata»).
+- La «i» apre un suggerimento con la legenda di quella tabella. Nella 12 è disegnato aperto.
+- Per il codice:
+  - il suggerimento si apre col mouse, con Tab e col tocco, non solo al passaggio del mouse;
+  - ogni segno ha un nome leggibile dallo screen reader (es. «Stato: pagata»).
+- Legende delle altre tabelle:
+
+| Schermata | Segni e significato |
+|---|---|
+| 05b | in regola: tutto a posto · da fare: qualcosa da fare (motivo accanto) · in ritardo: affitto in ritardo |
+| 07 | in regola: pagata · presto: in attesa di pagamento · da fare: importo diverso dalla stima |
+| 08 | da pagare · parziale · in regola: saldato · rimborso: da rimborsare |
+| 11 | in regola: pagata (data accanto) · presto: in programma |
+| 12 | presto: aperta · da fare: chiusa e inviata, non tutti hanno saldato · in regola: chiusa e saldata |
+| 15 | in ritardo · presto: in scadenza o programmata · da fare: manca qualcosa |
+| 17 | in regola: in linea · da fare: discrepanza · presto: da verificare |
+
+Scelta aperta (pagina Figma «Scelte A-B», PDF a parte):
 
 | N. | Scelta | A | B | Proposta |
 |---|---|---|---|---|
-| 6 | Stato nelle tabelle | segno e parola | solo segno, legenda sopra e «i» su «Stato» | A, B solo nella matrice degli affitti |
-| 7 | Bollette | blocchi per tipologia | elenco unico con filtri | B |
-| 8 | Scheda inquilino | pagina intera | pannello laterale | B |
-| 9 | Conguaglio | tutte le colonne | righe apribili | A |
+| 10 | Scheda inquilino | una pagina: in alto una fascia con affitto mese per mese, conguaglio e saldo di uscita; sotto versamenti, conguagli e documenti; a destra note e dati | riepilogo con quattro cifre, nota fissata, poi schede Pagamenti, Conguagli, Documenti, Note, Dati; nei Pagamenti il calendario delle due annualità | A |
+
+In tutte e due:
+- il pagante abituale scende tra i «Dati di Anna»;
+- ogni versamento ha «Correggi», che apre un pannello (10C);
+- data e importo vengono dall'estratto conto e non si cambiano. Si cambiano inquilino e mese (anche due mesi, come in 42 R4), oppure si sgancia il bonifico;
+- il motivo è obbligatorio, va nel registro e da lì la correzione si annulla (sezioni 27 e 35 della spec).
+
+La schermata 10 resta quella di prima finché user1 non sceglie.
+
+Da decidere più avanti: anche Scadenze e pagamenti (15) ha i filtri di stato a pillola. Con la scelta 7 si possono portare a un menu come nelle Bollette.

@@ -58,6 +58,8 @@ Per cambiare veste a una schermata si scelgono i due modi sulla cornice.
 
 Stati e pericolo stanno fuori dalla regola e compaiono sempre con segno e parola.
 
+Eccezione dal 24 novembre 2026 (scelta 6): nelle colonne Stato delle tabelle resta solo il segno, con una «i» su «Stato» che apre la legenda. Le date, i conteggi e i motivi restano scritti accanto al segno. Fuori dalle tabelle vale ancora segno e parola.
+
 ## Decisioni mie, da confermare
 
 - **Colore secondario «tenue».** È nuovo.
