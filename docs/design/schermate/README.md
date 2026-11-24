@@ -9,7 +9,11 @@ Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo de
 
 | N. | Schermata | Cosa mostra | Spec |
 |---|---|---|---|
-| 01 | Primo avvio · Crea gruppo | nome del gruppo, il tuo nome, cartella condivisa; «Unisciti a un gruppo» | 36, codice `first-run.ts` |
+| 01 | Benvenuto | cosa fa Robin in quattro card (legge le bollette, dice chi ha pagato, prepara il conguaglio, ricorda le scadenze); «Inizia da zero» e «Apri una cartella di Robin» | 2, 36, codice `first-run.ts` |
+| 01a | Da zero · passo 1 di 5 | gruppo e cartella; poi appartamento, inquilini, estratto conto, bollette (ogni passo tranne il primo si salta con «Lo faccio dopo») | 36 |
+| 01b | Apri una cartella · passo 1 di 2 | la cartella viene riconosciuta da `_app/workspace.json`; controlli: file solo online, versione più nuova (sola lettura), versione più vecchia (copia di sicurezza e aggiornamento) | 36 |
+| 01c | Apri una cartella · passo 2 di 2 | chi sei, tra le persone del gruppo, o «Sono un'altra persona» | 36 |
+| 01d | Robin è pronto | riepilogo di quello che c'è nella cartella e di cosa fare, con i collegamenti | 36 |
 | 02 | Home | saldo di cassa dei tre conti, flusso di cassa, card degli appartamenti, al massimo quattro cose da fare, operazioni recenti | 4, 10, 29 |
 | 03 | Da rivedere · Documenti | «Documento 1 di 3», PDF a sinistra con il campo evidenziato, campi da controllare in cima, allarme consumi, barra «Confermo» | 22, 30 |
 | 04 | Da rivedere · Movimenti | movimenti non riconosciuti, proposta di Robin, scelta dei mesi per un bonifico di due mesi, azioni su più righe | 30, 42 R4 |
@@ -48,7 +52,7 @@ Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo de
 
 ## Non disegnato
 
-Schede Moduli dell'appartamento, registro delle modifiche, «Unisciti a un gruppo», utenze e collegamento di un'utenza (già presenti nell'app come schermate provvisorie), gli altri passi del subentro e del nuovo appartamento, layout stretto, telefono, tema scuro.
+Schede Moduli dell'appartamento, registro delle modifiche, i passi 2-5 di «Inizia da zero», la fine del percorso da zero, utenze e collegamento di un'utenza (già presenti nell'app come schermate provvisorie), gli altri passi del subentro e del nuovo appartamento, layout stretto, telefono, tema scuro.
 
 ## Audit e scelte A/B (24 novembre 2026)
 
