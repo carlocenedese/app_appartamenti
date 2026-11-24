@@ -40,6 +40,7 @@ Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo de
 - Stile Geometria italiana: cerchi, mezzi cerchi, rettangoli arrotondati e triangoli, senza contorni. Sotto ogni scena un cerchio indaco chiaro e una linea di appoggio.
 - Il pettirosso è un'istanza del componente «Mascotte» (pagina Componenti), posato sopra l'oggetto della scena. Prende i colori dalle variabili del simbolo.
 - «Mascotte» ha sette pose, senza la barra di appoggio: In piedi, Becca (legge, controlla), Guarda in su (aspetta), Accovacciato (dentro o sopra un oggetto), In volo (arriva), Ala alzata (indica), Di fronte (due occhi, in equilibrio). La tavola «00 · Mascotte» le mostra tutte.
+- Dalla posa Sguardo indietro del simbolo vengono altre quattro pose: Indietro, Indietro accovacciato, Indietro guarda su, Indietro guarda giù (cambia solo l'inclinazione della testa). Usate nelle scene 2 (sulla pila di monete, voltato verso la griglia) e 5 (a terra, guarda la cartella).
 - Il marchio resta il componente Simbolo, con la barra. Le pose servono solo per illustrazioni e stati vuoti.
 - Accessori, solo dove dicono cosa sta facendo: occhiali mentre legge la bolletta (1), una moneta nel becco (2), un foglio nel becco (5). Sono parte dell'illustrazione, non del componente. Bilancia e calendario restano senza.
 - Più pettirossi per scena (idea presa dai video di Kurzgesagt, non i loro personaggi): un protagonista grande e una o due comparse piccole, ognuna con una sua azione. Le comparse possono essere specchiate. «In volo» ha una sola ala a quarto di cerchio.
