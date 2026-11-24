@@ -114,7 +114,7 @@ Scelta 10 (scheda inquilino): B, a schede, con le correzioni di user1:
 - la scheda Conguagli non c'è più, perché i conguagli sono nei Pagamenti;
 - in alto resta solo il saldo di uscita (€ 325,45): mesi pagati, conguaglio e documenti si leggono già sotto e nelle schede.
 
-Regola di user1 (24 novembre 2026): scorrere in verticale va bene. Niente blocchi affiancati solo per risparmiare altezza, e niente cifre ripetute tra un riepilogo e il dettaglio.
+Regola di user1 (24 novembre 2026): scorrere in verticale va bene. Niente blocchi affiancati solo per risparmiare altezza, e niente cifre ripetute tra un riepilogo e il dettaglio. I blocchi affiancati che hanno spazio restano (08: bollette incluse e messaggio; 11: amministratore e consuntivo); quando la finestra è troppo stretta vanno uno sotto l'altro.
 
 Correggere un pagamento (schermata 10b):
 - Si clicca un mese e si apre un pannello. Data e importo vengono dall'estratto conto e non si cambiano.
