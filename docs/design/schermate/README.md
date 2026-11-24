@@ -9,7 +9,7 @@ Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo de
 
 | N. | Schermata | Cosa mostra | Spec |
 |---|---|---|---|
-| 01 | Benvenuto | cosa fa Robin in quattro card (legge le bollette, dice chi ha pagato, prepara il conguaglio, ricorda le scadenze); «Inizia da zero» e «Apri una cartella di Robin» | 2, 36, codice `first-run.ts` |
+| 01-1…01-5 | Benvenuto, cinque schermate da scorrere | una funzione per schermata con un'illustrazione: legge le bollette, dice chi ha pagato, prepara il conguaglio, ricorda le scadenze, lavorate insieme sulla stessa cartella. L'ultima ha «Inizia da zero» e «Apri una cartella di Robin». Pallini, «Salta», «Indietro», «Avanti» | 2, 36, codice `first-run.ts` |
 | 01a | Da zero · passo 1 di 5 | gruppo e cartella; poi appartamento, inquilini, estratto conto, bollette (ogni passo tranne il primo si salta con «Lo faccio dopo») | 36 |
 | 01b | Apri una cartella · passo 1 di 2 | la cartella viene riconosciuta da `_app/workspace.json`; controlli: file solo online, versione più nuova (sola lettura), versione più vecchia (copia di sicurezza e aggiornamento) | 36 |
 | 01c | Apri una cartella · passo 2 di 2 | chi sei, tra le persone del gruppo, o «Sono un'altra persona» | 36 |
@@ -34,6 +34,14 @@ Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo de
 | 19 | Ricerca globale (Ctrl K) | risultati raggruppati per tipo | 29 |
 | 20 | Aggiungi appartamento | finestra a passi, passo 1 | 27 |
 | 21 | Stati e avvisi | sola lettura, cartella da riparare, versione da tenere, riapertura con motivo, stato vuoto, documento illeggibile, allarme consumi, conferma con Annulla | STATO-BACKEND |
+
+## Illustrazioni del benvenuto
+
+- Stile Geometria italiana: cerchi, mezzi cerchi, rettangoli arrotondati e triangoli, senza contorni. Sotto ogni scena un cerchio indaco chiaro e una linea di appoggio.
+- Il pettirosso è un'istanza del componente Simbolo (Tondo tagliato o Sguardo indietro), posato sopra l'oggetto della scena, e prende i colori della variante.
+- Colori della scena: indaco `#3730A3` e `#4F46E5`, indaco chiaro `#C7CAF0` e `#D9DBF3`, accento `#E05A38` e `#F2A48C`, verde dello stato «in regola», bianco. Sono colori fissi, come un'immagine: per il tema scuro servirà una seconda versione.
+- Le scene sono: fogli di bolletta con la spunta, una griglia di mesi pagati con le monete, una bilancia, un calendario con l'orologio, una cartella con due pettirossi.
+- Il pettirosso sta fermo, come user1 vuole la mascotte (discreta). Un'animazione leggera, per esempio la testa che si gira come negli «Intermezzi» del file del simbolo, è possibile ma non è disegnata.
 
 ## Cose nuove nello stile master
 
