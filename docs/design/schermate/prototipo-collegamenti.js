@@ -1,0 +1,145 @@
+// Robin · collegamenti del prototipo (pagina «Schermate · Banca Indaco chiaro», file opA0ze2GoaeMdNWvWKNuvI).
+// Script per use_figma: si può rilanciare quando si vuole, rimette tutti i collegamenti
+// (setReactionsAsync sostituisce quelli del nodo). Non crea né cancella nodi.
+// Ogni riga: [schermata, cosa cliccare, azione, destinazione, opzioni].
+//   cosa cliccare: testo esatto (spazi normali), "#id" per un nodo, "@frame" per tutta la schermata.
+//   azione: go (vai a), ov (apri sopra), sw (sostituisci il pannello), close (chiudi il pannello), back, none (togli).
+//   opzioni: n = quale occorrenza del testo (da 0), tr = transizione (avanti, indietro), hover = al passaggio.
+
+const S = {
+  b1: '62:3502', b2: '62:3547', b3: '62:3612', b4: '62:3656', b5: '62:3708',
+  s01a: '59:3435', s01b: '60:3451', s01c: '60:3503', s01d: '60:3550',
+  home: '26:1105', s03: '27:276', s04: '27:556', s05: '43:2989', s05b: '27:754',
+  s06: '28:814', s07: '44:3324', s07b: '50:2990', s08: '45:3587', s09: '31:1163',
+  s10: '52:3657', s11: '31:1696', s12: '31:1954', s12b: '56:3466', s12c: '56:3793',
+  s13: '32:2128', s14: '32:2394', s15: '33:1915', s16: '33:2251', s17: '33:2464',
+  s18: '33:2746', s19: '34:2605', s20: '34:2774',
+  p2: '82:4238', p3a: '83:4894', p3b: '83:4926', p4a: '83:4947', p4b: '83:4493', p5: '83:4880',
+};
+
+// Barra laterale, ricerca, briciole e schede: uguali in tutte le schermate dell'app.
+const NAV = { 'Home': S.home, 'Da rivedere': S.s03, 'Appartamenti': S.s05, 'Scadenze e pagamenti': S.s15,
+  'Saldo tra conti': S.s16, 'Tasse e stime': S.s17, 'Impostazioni': S.s18 };
+const TABS = { 'Affitti e pagamenti': S.s06, 'Bollette': S.s07, 'Conguaglio': S.s08, 'Inquilini': S.s09,
+  'Condominio': S.s11, 'Excel': S.s13, 'Storico': S.s12 };
+
+const L = [
+  // 1 · Primo avvio: benvenuto, poi «Apri una cartella di Robin»
+  [S.b1, 'Avanti', 'go', S.b2, { tr: 'avanti' }], [S.b1, 'Salta', 'go', S.b5, { tr: 'avanti' }],
+  [S.b2, 'Avanti', 'go', S.b3, { tr: 'avanti' }], [S.b2, 'Indietro', 'go', S.b1, { tr: 'indietro' }],
+  [S.b3, 'Avanti', 'go', S.b4, { tr: 'avanti' }], [S.b3, 'Indietro', 'go', S.b2, { tr: 'indietro' }],
+  [S.b4, 'Avanti', 'go', S.b5, { tr: 'avanti' }], [S.b4, 'Indietro', 'go', S.b3, { tr: 'indietro' }],
+  [S.b5, 'Apri una cartella di Robin', 'go', S.s01b, { tr: 'avanti' }],
+  [S.b5, 'Inizia da zero', 'go', S.s01a, { tr: 'avanti' }], [S.b5, 'Indietro', 'go', S.b4, { tr: 'indietro' }],
+  [S.s01b, 'Avanti', 'go', S.s01c, { tr: 'avanti' }], [S.s01b, 'Indietro', 'go', S.b5, { tr: 'indietro' }],
+  [S.s01c, 'Apri Robin', 'go', S.s01d, { tr: 'avanti' }], [S.s01c, 'Indietro', 'go', S.s01b, { tr: 'indietro' }],
+  [S.s01d, 'Vai alla Home', 'go', S.home],
+
+  // 2 · Confermare una bolletta arrivata
+  [S.home, 'Rivedi (5)', 'go', S.s03], [S.home, 'Rivedi', 'go', S.s03],
+  [S.s03, 'Confermo', 'go', S.p2], [S.s03, 'Salta per ora', 'go', S.home],
+  [S.s03, 'Movimenti (2)', 'go', S.s04], [S.s04, 'Documenti (3)', 'go', S.s03],
+  // P2: «Annulla» 0 = la conferma appena fatta, 1 = quella di Paolo (nessun collegamento), 2 = l'avviso in basso
+  [S.p2, 'Annulla', 'go', S.home, { n: 0 }], [S.p2, 'Annulla', 'none', null, { n: 1 }], [S.p2, 'Annulla', 'go', S.home, { n: 2 }],
+  [S.p2, 'Prepara sollecito', 'ov', S.p3a], [S.p2, 'Apri', 'go', S.s08, { n: 1 }],
+  [S.p2, 'Via dei Tigli 4', 'go', S.s08, { n: 1 }], [S.p2, 'Vicolo del Pozzo 7', 'go', S.s06, { n: 1 }],
+
+  // 3 · Sollecitare l'affitto di Giulia
+  [S.home, 'Prepara sollecito', 'ov', S.p3a], [S.s06, 'Prepara sollecito', 'ov', S.p3a],
+  [S.p3a, 'Copia il testo', 'sw', S.p3b], [S.p3a, 'Chiudi', 'close'], [S.p3b, 'Chiudi', 'close'],
+  [S.p3b, 'Testo copiato', 'close'],
+  [S.p3a, 'Prima controlla: un bonifico del 05/11 potrebbe essere suo', 'go', S.s04],
+  [S.p3b, 'Prima controlla: un bonifico del 05/11 potrebbe essere suo', 'go', S.s04],
+  [S.s06, 'Apri', 'go', S.s04],
+  [S.home, 'Vicolo del Pozzo 7', 'go', S.s06, { n: 1 }],
+
+  // 4 · Segnare un saldo del conguaglio
+  [S.home, 'Apri', 'go', S.s08, { n: 1 }], [S.home, 'Via dei Tigli 4', 'go', S.s08, { n: 1 }],
+  [S.s08, 'Segna un saldo', 'ov', S.p4a], [S.p4a, 'Annulla', 'close'],
+  [S.p4a, 'Segna saldato', 'go', S.p4b], [S.p4b, 'Annulla', 'go', S.s08],
+  [S.s08, 'Anna V.', 'go', S.s10], [S.p4b, 'Anna V.', 'go', S.s10],
+
+  // 5 · Correggere un mese di Anna
+  [S.s10, 'nov', 'ov', S.p5, { n: 1, up: 1 }], [S.p5, 'Annulla', 'close'], [S.p5, 'Salva la correzione', 'close'],
+  [S.s10, 'Inquilini', 'go', S.s09, { n: 0, crumb: true }], [S.s10, 'Via dei Tigli 4', 'go', S.s08, { crumb: true }], [S.s09, 'Anna V.', 'go', S.s10],
+
+  // 6 · Girare in un appartamento
+  [S.s05, 'Apri', 'go', S.s07, { n: 0 }], [S.s05, 'Apri', 'go', S.s06, { n: 2 }],
+  [S.s05, 'Tabella', 'go', S.s05b, { up: 1 }], [S.s05b, 'Card', 'go', S.s05, { up: 1 }],
+  [S.s07, 'Tipologia: tutte', 'go', S.s07b], [S.s07b, '@frame', 'go', S.s07],
+  [S.s12, '#56:3428', 'go', S.s12b, { hover: true }], [S.s12b, '@frame', 'go', S.s12],
+  [S.s12, '#47:3045', 'go', S.s12c], [S.s12c, '@frame', 'go', S.s12],
+];
+
+const FLOWS = [
+  ['1 · Primo avvio', S.b1], ['2 · Una mattina dalla Home', S.home],
+  ['3 · Conguaglio: segnare un saldo', S.s08], ['4 · Girare in un appartamento', S.s05],
+];
+
+// ---------------------------------------------------------------------------------------------
+const pg = await figma.getNodeByIdAsync('22:679');
+await figma.setCurrentPageAsync(pg);
+const norm = s => s.replace(/\s/g, ' ');
+const ease = { type: 'EASE_OUT' };
+const TR = {
+  avanti: { type: 'PUSH', direction: 'LEFT', matchLayers: false, easing: ease, duration: 0.3 },
+  indietro: { type: 'PUSH', direction: 'RIGHT', matchLayers: false, easing: ease, duration: 0.3 },
+  ov: { type: 'DISSOLVE', easing: ease, duration: 0.15 },
+};
+const act = (a, dest, o = {}) => {
+  if (a === 'close') return { type: 'CLOSE' };
+  if (a === 'back') return { type: 'BACK' };
+  const navigation = { go: 'NAVIGATE', ov: 'OVERLAY', sw: 'SWAP' }[a];
+  const transition = o.tr ? TR[o.tr] : a === 'go' ? null : TR.ov;
+  return { type: 'NODE', destinationId: dest, navigation, transition, resetScrollPosition: true };
+};
+const reaction = (a, dest, o = {}) => ({ trigger: { type: o.hover ? 'ON_HOVER' : 'ON_CLICK' }, actions: [act(a, dest, o)] });
+const sideOf = f => f.children.find(c => c.name === 'Barra laterale');
+const inSide = (f, n) => { const s = sideOf(f); for (let p = n; p; p = p.parent) if (p === s) return true; return false; };
+const target = (t, o) => {
+  let n = t;
+  if (o.up) for (let i = 0; i < o.up; i++) n = n.parent;
+  else if (t.parent.type === 'INSTANCE') n = t.parent;
+  return n;
+};
+const done = [], miss = [];
+const apply = async (node, r, tag) => { await node.setReactionsAsync(r ? [r] : []); done.push(tag); };
+
+// collegamenti comuni
+const app = [];
+for (const id of Object.values(S)) {
+  const f = await figma.getNodeByIdAsync(id);
+  if (!f) { miss.push('schermata ' + id); continue; }
+  if (sideOf(f)) app.push(f);
+}
+for (const f of app) {
+  const side = sideOf(f);
+  for (const t of side.findAll(n => n.type === 'TEXT' && NAV[norm(n.characters)]))
+    if (NAV[t.characters] !== f.id) await apply(t.parent.type === 'INSTANCE' ? t.parent : t, reaction('go', NAV[t.characters]), f.name + ' › ' + t.characters);
+  const search = f.findOne(n => n.type === 'TEXT' && norm(n.characters).startsWith('Cerca bollette'));
+  if (search && f.id !== S.s19) await apply(search.parent, reaction('go', S.s19), f.name + ' › ricerca');
+  for (const t of f.findAll(n => n.type === 'TEXT' && n.parent.name === 'Scheda' && TABS[norm(n.characters)]))
+    if (TABS[norm(t.characters)] !== f.id) await apply(t.parent, reaction('go', TABS[norm(t.characters)]), f.name + ' › scheda ' + t.characters);
+  // briciole: «Appartamenti» fuori dalla barra laterale, nella fascia alta
+  const crumb = f.findOne(n => n.type === 'TEXT' && n.characters === 'Appartamenti' && !inSide(f, n) && n.absoluteBoundingBox.y - f.absoluteBoundingBox.y < 130 && n.absoluteBoundingBox.height < 20);
+  if (crumb && f.id !== S.s05) await apply(crumb, reaction('go', S.s05), f.name + ' › briciola');
+}
+
+// collegamenti dei flussi
+for (const [src, what, a, dest, o = {}] of L) {
+  const f = await figma.getNodeByIdAsync(src);
+  const tag = f.name + ' › ' + what;
+  let node = null;
+  if (what === '@frame') node = f;
+  else if (what.startsWith('#')) node = await figma.getNodeByIdAsync(what.slice(1));
+  else {
+    const all = f.findAll(n => n.type === 'TEXT' && norm(n.characters) === what && !inSide(f, n) && (!o.crumb || (n.absoluteBoundingBox.y - f.absoluteBoundingBox.y > 64 && n.absoluteBoundingBox.y - f.absoluteBoundingBox.y < 130)));
+    const t = all[o.n || 0];
+    if (t) node = target(t, o);
+  }
+  if (!node) { miss.push(tag); continue; }
+  await apply(node, a === 'none' ? null : reaction(a, dest, o), tag);
+}
+
+pg.flowStartingPoints = FLOWS.map(([name, nodeId]) => ({ name, nodeId }));
+return { collegamenti: done.length, schermateApp: app.length, mancanti: miss, flussi: pg.flowStartingPoints.length };

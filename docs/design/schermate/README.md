@@ -51,6 +51,33 @@ Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo de
 - Le scene sono: fogli di bolletta con la spunta, una griglia di mesi pagati con le monete, una bilancia, un calendario con l'orologio, una cartella con due pettirossi.
 - Il pettirosso sta fermo, come user1 vuole la mascotte (discreta). Un'animazione leggera, per esempio la testa che si gira come negli «Intermezzi» del file del simbolo, è possibile ma non è disegnata.
 
+## Prototipo (25 novembre 2026)
+
+Le schermate di questa pagina sono collegate tra loro: in Figma, «Presenta» (o il link del prototipo) e si clicca come nell'app. I collegamenti li rimette lo script `prototipo-collegamenti.js` (si può rilanciare dopo aver cambiato una schermata: cerca i pulsanti per testo, non per posizione).
+
+Quattro punti di partenza, nel menu dei flussi:
+
+| Flusso | Parte da | Cosa cliccare |
+|---|---|---|
+| 1 · Primo avvio | 01-1 | Avanti fino alla 5, poi «Apri una cartella di Robin», Avanti, «Apri Robin», «Vai alla Home». «Salta» va all'ultima carta. |
+| 2 · Una mattina dalla Home | 02 | Bolletta gas: riga o «Rivedi», poi «Confermo» e la Home torna con 4 cose e l'avviso con Annulla (P2). Affitto di Giulia: «Prepara sollecito» apre il pannello, «Copia il testo» lo cambia in «Testo copiato», «Chiudi» lo toglie; il link «Prima controlla» porta al bonifico in Da rivedere · Movimenti. Conguaglio: riga «Apri». |
+| 3 · Conguaglio: segnare un saldo | 08 | «Segna un saldo» apre il pannello con Marco T.; «Segna saldato» porta al conguaglio aggiornato (P4b). «Anna V.» apre la sua scheda; nella scheda, il mese «nov» 2026-27 apre il pannello di correzione (P5). |
+| 4 · Girare in un appartamento | 05 | «Apri» di Via dei Tigli 4 va a Bollette, quello di Vicolo del Pozzo 7 ad Affitti; «Tabella» e «Card» cambiano vista. In Bollette «Tipologia: tutte» apre il menu (07b). In Storico, passando sopra la barra Costi 2025-26 si apre il menu delle voci (12b), l'«i» di Stato apre la legenda (12c); un clic qualsiasi chiude. |
+
+In tutte le schermate dell'app funzionano barra laterale, ricerca (va alla 19), briciola «Appartamenti» e schede dell'appartamento.
+
+Schermate nuove, solo per il prototipo (riga sotto la 01d, nome che inizia con «P»):
+
+| Nome | Cos'è |
+|---|---|
+| P2 | Home dopo la conferma: badge e «Rivedi» a 4, riga della bolletta sparita, «Elena ha confermato…» in Operazioni recenti, avviso con Annulla |
+| P3a, P3b | Pannello «Sollecito · affitto di novembre» per Giulia R., prima e dopo «Copia il testo». Robin prepara solo il testo, come per il conguaglio |
+| P4a | Pannello «Segna un saldo» con importo, data e Annulla |
+| P4b | Conguaglio dopo il saldo di Marco: versato € 58,60, residuo € 0,00, saldato 3 su 5, totali e messaggio ricalcolati per sottrazione (ancora da saldare - € 32,45: € 22,15 da ricevere, € 54,60 da rimborsare) |
+| P5 | Il pannello di correzione del mese, preso dalla 10b, da solo |
+
+Limiti: lo stato non si porta dietro da un flusso all'altro (dopo P2 le altre schermate mostrano ancora 5 da rivedere); le schede dell'appartamento mescolano Via dei Tigli 4 e Vicolo del Pozzo 7 come le schermate; i pannelli si aprono al centro senza sfondo scurito (il plugin non può impostarlo: in Figma, Prototipo › impostazioni overlay di P3a, P3b, P4a, P5); restano senza collegamento Moduli, Esporta Excel, i passi dopo il primo di «Inizia da zero», Ctrl K.
+
 ## Cose nuove nello stile master
 
 - Componenti: Icona (33 icone a tratto), Categoria (tondi di luce, gas, acqua, internet, TARI, condominio, affitto, banca, imposte; colori nella raccolta «Categorie»), Barra laterale (una variante per voce attiva), Barra in alto (selettori e ricerca), Scheda, Passo.
