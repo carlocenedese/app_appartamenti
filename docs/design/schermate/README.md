@@ -76,7 +76,7 @@ Schermate nuove, solo per il prototipo (riga sotto la 01d, nome che inizia con �
 | P4b | Conguaglio dopo il saldo di Marco: versato € 58,60, residuo € 0,00, saldato 3 su 5, totali e messaggio ricalcolati per sottrazione (ancora da saldare - € 32,45: € 22,15 da ricevere, € 54,60 da rimborsare) |
 | P5 | Il pannello di correzione del mese, preso dalla 10b, da solo |
 
-Limiti: lo stato non si porta dietro da un flusso all'altro (dopo P2 le altre schermate mostrano ancora 5 da rivedere); le schede dell'appartamento mescolano Via dei Tigli 4 e Vicolo del Pozzo 7 come le schermate; i pannelli si aprono al centro senza sfondo scurito (il plugin non può impostarlo: in Figma, Prototipo › impostazioni overlay di P3a, P3b, P4a, P5); restano senza collegamento Moduli, Esporta Excel, i passi dopo il primo di «Inizia da zero», Ctrl K.
+Limiti: lo stato non si porta dietro da un flusso all'altro (dopo P2 le altre schermate mostrano ancora 5 da rivedere); le schede dell'appartamento mescolano Via dei Tigli 4 e Vicolo del Pozzo 7 come le schermate; i pannelli si aprono al centro senza sfondo scurito (il plugin non può impostarlo: in Figma, Prototipo › impostazioni overlay di P3a, P3b, P4a, P5); restano senza collegamento Moduli, Esporta Excel, «Conferma la proposta» in Da rivedere · Movimenti, i passi dopo il primo di «Inizia da zero» (un clic su 01a o sulla 19 torna indietro), Ctrl K. Lo script si rilancia così com'è: 342 elementi cliccabili.
 
 ## Cose nuove nello stile master
 
@@ -92,6 +92,9 @@ Limiti: lo stato non si porta dietro da un flusso all'altro (dopo P2 le altre sc
 
 - Il grafico «Flusso di cassa» della Home dipende dalla richiesta R-G2 (entrate e uscite per mese), ancora senza risposta: i valori sono un esempio.
 - Raccolta «Categorie»: modo Chiaro e modo Scuro; il modo Scuro è impostato sulle due tavole scure dello stile master.
+- Prototipo, P4b: dopo il saldo di Marco «Ancora da saldare» diventa - € 32,45 (€ 22,15 da ricevere meno € 54,60 da rimborsare). È solo una sottrazione dei numeri della tabella, ma un totale negativo lì non era mai stato disegnato: forse è meglio mostrare le due cifre separate.
+- Prototipo, pannelli nuovi P3a (sollecito) e P4a (segna un saldo): testi e comportamento sono miei, compresa la riga «Se è meno del residuo, la differenza resta da saldare».
+- Da controllare: la Home dice «2 inquilini su 5 da saldare» per il conguaglio di Via dei Tigli 4, la 08 dice «Saldato: 2 su 5» con tre righe ancora aperte.
 
 ## Non disegnato
 

@@ -34,6 +34,7 @@ const L = [
   [S.s01b, 'Avanti', 'go', S.s01c, { tr: 'avanti' }], [S.s01b, 'Indietro', 'go', S.b5, { tr: 'indietro' }],
   [S.s01c, 'Apri Robin', 'go', S.s01d, { tr: 'avanti' }], [S.s01c, 'Indietro', 'go', S.s01b, { tr: 'indietro' }],
   [S.s01d, 'Vai alla Home', 'go', S.home],
+  [S.s01a, '@frame', 'back'], [S.s19, '@frame', 'back'], // schermate senza seguito: un clic torna indietro
 
   // 2 · Confermare una bolletta arrivata
   [S.home, 'Rivedi (5)', 'go', S.s03], [S.home, 'Rivedi', 'go', S.s03],
@@ -41,6 +42,7 @@ const L = [
   [S.s03, 'Movimenti (2)', 'go', S.s04], [S.s04, 'Documenti (3)', 'go', S.s03],
   // P2: «Annulla» 0 = la conferma appena fatta, 1 = quella di Paolo (nessun collegamento), 2 = l'avviso in basso
   [S.p2, 'Annulla', 'go', S.home, { n: 0 }], [S.p2, 'Annulla', 'none', null, { n: 1 }], [S.p2, 'Annulla', 'go', S.home, { n: 2 }],
+  [S.p2, 'Rivedi (4)', 'none', null], // la bolletta in 03 è quella appena confermata
   [S.p2, 'Prepara sollecito', 'ov', S.p3a], [S.p2, 'Apri', 'go', S.s08, { n: 1 }],
   [S.p2, 'Via dei Tigli 4', 'go', S.s08, { n: 1 }], [S.p2, 'Vicolo del Pozzo 7', 'go', S.s06, { n: 1 }],
 
@@ -48,6 +50,8 @@ const L = [
   [S.home, 'Prepara sollecito', 'ov', S.p3a], [S.s06, 'Prepara sollecito', 'ov', S.p3a],
   [S.p3a, 'Copia il testo', 'sw', S.p3b], [S.p3a, 'Chiudi', 'close'], [S.p3b, 'Chiudi', 'close'],
   [S.p3b, 'Testo copiato', 'close'],
+  ['83:4894', '#83:4897', 'close'], ['83:4926', '#83:4929', 'close'], ['83:4947', '#83:4950', 'close'], ['83:4880', '#83:4883', 'close'], // le ✕
+
   [S.p3a, 'Prima controlla: un bonifico del 05/11 potrebbe essere suo', 'go', S.s04],
   [S.p3b, 'Prima controlla: un bonifico del 05/11 potrebbe essere suo', 'go', S.s04],
   [S.s06, 'Apri', 'go', S.s04],
@@ -142,4 +146,5 @@ for (const [src, what, a, dest, o = {}] of L) {
 }
 
 pg.flowStartingPoints = FLOWS.map(([name, nodeId]) => ({ name, nodeId }));
-return { collegamenti: done.length, schermateApp: app.length, mancanti: miss, flussi: pg.flowStartingPoints.length };
+const nodiCliccabili = pg.findAll(n => 'reactions' in n && n.reactions.length > 0).length;
+return { collegamenti: done.length, nodiCliccabili, schermateApp: app.length, mancanti: miss, flussi: pg.flowStartingPoints.length };
