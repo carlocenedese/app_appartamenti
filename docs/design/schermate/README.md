@@ -102,16 +102,19 @@ Non fatti: un componente unico per i passi (benvenuto, 01a, 01b, 14, 20); le cif
 
 ## Finestra stretta (26 novembre 2026)
 
-Tutte le schermate si adattano quando la cornice si stringe da 1440 a 1024 px (barra laterale intera). Provato su copie temporanee a 1280 e 1024, poi cancellate: nessun elemento esce dal suo contenitore e nessun importo va a capo. A 1440 le schermate restano com'erano (stesse altezze); l'unico cambio visibile è nello Storico, dove le cifre delle barre stanno in una colonna a destra.
+Tutte le schermate si adattano quando la cornice si stringe da 1440 a 1024 px (barra laterale intera). Provato su copie temporanee a 1280 e 1024, poi cancellate: fuori dalle tabelle che scorrono nessun elemento esce dal suo contenitore e nessun importo va a capo. A 1440 le schermate restano com'erano (stesse altezze); l'unico cambio visibile è nello Storico, dove le cifre delle barre stanno in una colonna a destra.
 
 - **Barra in alto:** la ricerca si restringe da 420 a 280 px; il testo segnaposto si taglia con «…».
 - **Blocchi affiancati:** vanno uno sotto l'altro quando non c'è spazio (regola del 24 novembre). Home: Cose da fare e Operazioni recenti; 08 e P4b: Bollette incluse e Messaggio, i cinque riquadri (3 + 2); 03: PDF e campi; 11, 13, 14, 16, 18 e i riquadri di 06, 07, 07b. Le card degli appartamenti restano tre fino a 220 px ciascuna.
-- **Tabelle:** la prima colonna (o la più larga) si stringe fino a 140 px e va a capo; le colonne con importi e stati si stringono fino al loro contenuto, mai di più. Sotto la somma delle colonne la tabella scorre in orizzontale dentro il suo riquadro (nel prototipo si trascina). Le intestazioni vanno a capo solo tra parole.
+- **Tabelle:** la prima colonna (o la più larga) si stringe fino a 140 px e va a capo, anche con l'icona accanto; le colonne con importi e stati si stringono fino al loro contenuto, mai di più. Le intestazioni vanno a capo solo tra parole. Sotto la somma delle colonne la tabella scorre in orizzontale dentro il suo riquadro (nel prototipo si trascina).
+  - A 1280 px scorre solo l'anteprima dell'Excel nella 13.
+  - A 1024 px scorrere è la regola per le tabelle larghe: 04, 05b, 06, 09, 11, 12, 12b, 12c, 13 e 15. Nello Storico, per esempio, la colonna «Differenza» resta fuori finché non si scorre. Ci stanno intere 07, 07b, 08, P4b, 10 e 17 (nella 07 la colonna Addebito va a capo).
 - **Storico (12, 12b, 12c):** le barre sono in scala sulla larghezza disponibile; le cifre in una colonna fissa a destra.
 - **Testi lunghi:** sottotitoli e note vanno a capo invece di uscire; i sottotitoli tengono la larghezza massima di prima.
 - **10:** i dodici mesi sono due semestri (ott–mar, apr–set) che vanno uno sotto l'altro quando non stanno in una riga.
-- **Altezze:** ogni schermata ha come altezza minima quella di prima e cresce se il contenuto va a capo. Gli avvisi in basso (P2, P4b) restano in fondo; il velo di 19 e 20 copre tutta la schermata e la finestra resta al centro.
-- **Esempi a 1024 px:** cartella `larghezza-1024/` (Home, 03, 05, 08, 10, 12, 14).
+- **Altezze:** ogni schermata ha come altezza minima quella di prima e cresce se il contenuto va a capo. Gli avvisi in basso (P2, P4b) restano in fondo; il velo di 19 e 20 copre tutta la schermata e la finestra resta al centro (visti a 1024).
+- **Limiti:** il menu aperto della 07b e il riquadro delle voci della 12b sono fermi dove stavano a 1440: a 1024 il menu copre il selettore «Tipologia», che è sceso di qualche riga. Nelle barre in alto con due selettori la ricerca è larga 415 px invece di 420 anche a 1440. Le schermate 01 (benvenuto e primo avvio), 10b e i pannelli P3–P5 non sono stati provati stretti: hanno larghezza propria e contenuto al centro.
+- **Esempi a 1024 px:** cartella `larghezza-1024/` (Home, 03, 05, 07, 08, 10, 12, 14).
 - **Sotto 1024 px** non è disegnato: la barra laterale da 240 px lascia meno di 500 px al contenuto. Va deciso se la finestra ha un minimo di 1024 o se sotto quella soglia la barra diventa a sole icone (richiesta R-G8).
 - I collegamenti del prototipo sono stati rimessi: 347 elementi cliccabili, nessuno mancante.
 
