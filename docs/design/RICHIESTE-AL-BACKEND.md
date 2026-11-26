@@ -52,3 +52,10 @@ Formato di ogni voce:
 - Da decidere con user1: la cedolare si calcola per contribuente e per anno solare. Nel disegno è attribuita all'appartamento in proporzione ai canoni dell'annualità (aliquota dalla configurazione). Questa ipotesi va confermata: è una regola di calcolo.
 - Priorità: bassa
 - Risposta del coordinatore:
+
+## R-G8 Larghezza minima della finestra
+- Vorrei: una larghezza minima della finestra di Robin (`minWidth` in `apps/desktop/src-tauri/tauri.conf.json`), oggi assente; la finestra si apre a 800 × 600.
+- Perché: le schermate sono flessibili da 1440 a 1024 px con la barra laterale intera (README delle schermate, «Finestra stretta»). Sotto 1024 lo spazio per il contenuto scende a meno di 500 px: serve o un minimo di 1024, o una barra laterale a sole icone sotto quella soglia, ancora da disegnare.
+- Da decidere con user1: minimo 1024, oppure barra a icone sotto 1024.
+- Priorità: media
+- Risposta del coordinatore:
