@@ -6,7 +6,7 @@ Questa è una revisione da esperto del prototipo Figma («Robin · stile master�
 - **Comprensione:** il prossimo clic si capisce senza leggere la nota in fondo?
 - **Coerenza:** parole e numeri tornano con la schermata di prima?
 
-**Aggiornamento, stesso giorno:** le correzioni senza regole di calcolo sono applicate in Figma. L'elenco di cosa è cambiato e cosa resta è nel README delle schermate, sezione «Correzioni dopo la revisione dei flussi».
+**Aggiornamento, stesso giorno:** le correzioni senza regole di calcolo sono applicate in Figma. L'elenco di cosa è cambiato e cosa resta è nel README delle schermate, sezione «Correzioni dopo la revisione dei flussi». Le cinque domande per user1 hanno avuto risposta lo stesso giorno e sono applicate (stessa sezione).
 
 Gravità:
 

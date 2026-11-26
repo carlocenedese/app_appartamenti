@@ -90,7 +90,15 @@ Applicate le correzioni di [revisione-flussi.md](revisione-flussi.md) che non to
 - Parole: «Conferma la bolletta» al posto di «Confermo»; numero fattura «Facoltativo» invece dell'errore rosso; 11 colonne «Importo rata» e «di cui proprietà» senza segno meno; 09 note «1 nota», «2 note»; 10 dicembre «scade 05/12»; 05 e 05b la nota rimanda a Impostazioni › Appartamenti e regole; 01b dice che si può continuare con i file solo online; 14 «Salva ed esci» al posto di Chiudi e «Salva e riprendi dopo»; 15 filtri ridotti a Da fare, Pagate di recente, Tutte; 16 tolto il riquadro che ripeteva € 472,96.
 - Dati di prova: 04 «camera 1»; P4a data 24/11/2026.
 
-Non toccati, in attesa delle tue risposte: «Ancora da saldare» della 08 e P4b, i € 54,60 di Anna, «Costi» nello Storico, il totale della 17, «2 su 5 da saldare». Non fatti: un componente unico per i passi (benvenuto, 01a, 01b, 14, 20); le cifre ripetute tra grafico e tabella nello Storico e tra riquadro e tabella nella 06; «Altro» nelle righe della 07; «Nessuno» nel selettore dello Storico (non so cosa debba voler dire); il glossario in `docs/glossary.md`, che sta fuori da `docs/design`.
+Risposte di user1 (26 novembre 2026), applicate:
+
+- 08 e P4b: al posto di «Ancora da saldare» due riquadri, «Da ricevere» (€ 80,75 da Marco e Sofia; € 22,15 da Sofia dopo il saldo di Marco) e «Da restituire» (€ 54,60 ad Anna, con la caparra). Nella riga Totale della tabella il residuo netto è «—».
+- I € 54,60 di Anna si restituiscono con la caparra nel subentro: lo dicono la riga di Anna nella 08 e P4b («Si restituisce con la caparra · subentro in corso») e il messaggio agli inquilini; 14 e 10 lo dicevano già.
+- Storico (12, 12b, 12c): «Costi» diventa due colonne, «Spese proprietà» e «Nel conguaglio», la cui somma fa tutte le spese; la colonna Conguaglio si chiama «Differenza», come nella 08. Grafico e legenda dicono «Spese»; nel riquadro delle voci «Bollette e utenze · nel conguaglio». Dati di prova: 2025-26 € 5.051,00 + € 1.873,00; 2024-25 € 4.741,00 + € 1.696,20; 2023-24 € 5.251,00 + € 1.630,50 (stesso forfait di € 1.740,00, così la Differenza torna); 2026-27 finora € 295,00 + € 568,22, barra a € 863,22.
+- 17: con la TARI «da inserire» i totali «Ancora previsto» e «Differenza» sono «—», con «Manca la TARI».
+- Home e P2: «3 inquilini su 5 da saldare» (contano anche quelli a cui si restituisce).
+
+Non fatti: un componente unico per i passi (benvenuto, 01a, 01b, 14, 20); le cifre ripetute tra grafico e tabella nello Storico e tra riquadro e tabella nella 06; «Altro» nelle righe della 07; «Nessuno» nel selettore dello Storico (non so cosa debba voler dire); il glossario in `docs/glossary.md`, che sta fuori da `docs/design`.
 
 ## Cose nuove nello stile master
 
