@@ -115,7 +115,7 @@ Tutte le schermate si adattano quando la cornice si stringe da 1440 a 1024 px (b
 - **Altezze:** ogni schermata ha come altezza minima quella di prima e cresce se il contenuto va a capo. Gli avvisi in basso (P2, P4b) restano in fondo; il velo di 19 e 20 copre tutta la schermata e la finestra resta al centro (visti a 1024).
 - **Limiti:** il menu aperto della 07b e il riquadro delle voci della 12b sono fermi dove stavano a 1440: a 1024 il menu copre il selettore «Tipologia», che è sceso di qualche riga. Nelle barre in alto con due selettori la ricerca è larga 415 px invece di 420 anche a 1440. Le schermate 01 (benvenuto e primo avvio), 10b e i pannelli P3–P5 non sono stati provati stretti: hanno larghezza propria e contenuto al centro.
 - **Esempi a 1024 px:** cartella `larghezza-1024/` (Home, 03, 05, 07, 08, 10, 12, 14).
-- **Sotto 1024 px** non è disegnato: la barra laterale da 240 px lascia meno di 500 px al contenuto. Va deciso se la finestra ha un minimo di 1024 o se sotto quella soglia la barra diventa a sole icone (richiesta R-G8).
+- **Sotto 1024 px** la finestra non scende: user1 ha deciso il 26 novembre 2026 una larghezza minima di 1024 px (richiesta R-G8). Nessuna barra a sole icone.
 - I collegamenti del prototipo sono stati rimessi: 347 elementi cliccabili, nessuno mancante.
 
 ## Cose nuove nello stile master

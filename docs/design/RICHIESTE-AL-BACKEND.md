@@ -55,7 +55,7 @@ Formato di ogni voce:
 
 ## R-G8 Larghezza minima della finestra
 - Vorrei: una larghezza minima della finestra di Robin (`minWidth` in `apps/desktop/src-tauri/tauri.conf.json`), oggi assente; la finestra si apre a 800 × 600.
-- Perché: le schermate sono flessibili da 1440 a 1024 px con la barra laterale intera (README delle schermate, «Finestra stretta»). Sotto 1024 lo spazio per il contenuto scende a meno di 500 px: serve o un minimo di 1024, o una barra laterale a sole icone sotto quella soglia, ancora da disegnare.
-- Da decidere con user1: minimo 1024, oppure barra a icone sotto 1024.
+- Perché: le schermate sono flessibili da 1440 a 1024 px con la barra laterale intera (README delle schermate, «Finestra stretta»). Sotto 1024 lo spazio per il contenuto scende a meno di 500 px.
+- Deciso da user1 (26 novembre 2026): larghezza minima 1024 px. Nessuna barra a sole icone. Proposta: `"minWidth": 1024` (e `"width": 1280` all'apertura, così la finestra parte già larga).
 - Priorità: media
 - Risposta del coordinatore:
