@@ -4,7 +4,8 @@
 // Ogni riga: [schermata, cosa cliccare, azione, destinazione, opzioni].
 //   cosa cliccare: testo esatto (spazi normali), "#id" per un nodo, "@frame" per tutta la schermata.
 //   azione: go (vai a), ov (apri sopra), sw (sostituisci il pannello), close (chiudi il pannello), back, none (togli).
-//   opzioni: n = quale occorrenza del testo (da 0), tr = transizione (avanti, indietro), hover = al passaggio.
+//   opzioni: n = quale occorrenza del testo (da 0), tr = transizione (avanti, indietro), hover = al passaggio,
+//   click = anche al clic (con hover), up = livelli da risalire, crumb = solo nella fascia delle briciole.
 
 const S = {
   b1: '62:3502', b2: '62:3547', b3: '62:3612', b4: '62:3656', b5: '62:3708',
@@ -38,27 +39,28 @@ const L = [
 
   // 2 · Confermare una bolletta arrivata
   [S.home, 'Rivedi (5)', 'go', S.s03], [S.home, 'Rivedi', 'go', S.s03],
-  [S.s03, 'Confermo', 'go', S.p2], [S.s03, 'Salta per ora', 'go', S.home],
+  [S.s03, 'Conferma la bolletta', 'go', S.p2], [S.s03, 'Salta per ora', 'go', S.home],
   [S.s03, 'Movimenti (2)', 'go', S.s04], [S.s04, 'Documenti (3)', 'go', S.s03],
   // P2: «Annulla» 0 = la conferma appena fatta, 1 = quella di Paolo (nessun collegamento), 2 = l'avviso in basso
   [S.p2, 'Annulla', 'go', S.home, { n: 0 }], [S.p2, 'Annulla', 'none', null, { n: 1 }], [S.p2, 'Annulla', 'go', S.home, { n: 2 }],
   [S.p2, 'Rivedi (4)', 'none', null], // la bolletta in 03 è quella appena confermata
-  [S.p2, 'Prepara sollecito', 'ov', S.p3a], [S.p2, 'Apri', 'go', S.s08, { n: 1 }],
+  [S.p2, 'Rivedi', 'none', null], // riga «4 voci da rivedere»: la prima è la bolletta appena confermata
+  [S.p2, 'Controlla il bonifico', 'go', S.s04], [S.p2, 'Apri la scadenza', 'go', S.s15], [S.p2, 'Apri il conguaglio', 'go', S.s08],
   [S.p2, 'Via dei Tigli 4', 'go', S.s08, { n: 1 }], [S.p2, 'Vicolo del Pozzo 7', 'go', S.s06, { n: 1 }],
 
-  // 3 · Sollecitare l'affitto di Giulia
-  [S.home, 'Prepara sollecito', 'ov', S.p3a], [S.s06, 'Prepara sollecito', 'ov', S.p3a],
+  // 3 · Affitto di Giulia: prima il bonifico da verificare, il sollecito solo dalla 06
+  [S.home, 'Controlla il bonifico', 'go', S.s04], [S.s06, 'Controlla il bonifico', 'go', S.s04],
+  [S.s06, 'Prepara sollecito', 'ov', S.p3a],
   [S.p3a, 'Copia il testo', 'sw', S.p3b], [S.p3a, 'Chiudi', 'close'], [S.p3b, 'Chiudi', 'close'],
   [S.p3b, 'Testo copiato', 'close'],
   ['83:4894', '#83:4897', 'close'], ['83:4926', '#83:4929', 'close'], ['83:4947', '#83:4950', 'close'], ['83:4880', '#83:4883', 'close'], // le ✕
 
   [S.p3a, 'Prima controlla: un bonifico del 05/11 potrebbe essere suo', 'go', S.s04],
   [S.p3b, 'Prima controlla: un bonifico del 05/11 potrebbe essere suo', 'go', S.s04],
-  [S.s06, 'Apri', 'go', S.s04],
   [S.home, 'Vicolo del Pozzo 7', 'go', S.s06, { n: 1 }],
 
   // 4 · Segnare un saldo del conguaglio
-  [S.home, 'Apri', 'go', S.s08, { n: 1 }], [S.home, 'Via dei Tigli 4', 'go', S.s08, { n: 1 }],
+  [S.home, 'Apri il conguaglio', 'go', S.s08], [S.home, 'Apri la scadenza', 'go', S.s15], [S.home, 'Via dei Tigli 4', 'go', S.s08, { n: 1 }],
   [S.s08, 'Segna un saldo', 'ov', S.p4a], [S.p4a, 'Annulla', 'close'],
   [S.p4a, 'Segna saldato', 'go', S.p4b], [S.p4b, 'Annulla', 'go', S.s08],
   [S.s08, 'Anna V.', 'go', S.s10], [S.p4b, 'Anna V.', 'go', S.s10],
@@ -66,12 +68,13 @@ const L = [
   // 5 · Correggere un mese di Anna
   [S.s10, 'nov', 'ov', S.p5, { n: 1, up: 1 }], [S.p5, 'Annulla', 'close'], [S.p5, 'Salva la correzione', 'close'],
   [S.s10, 'Inquilini', 'go', S.s09, { n: 0, crumb: true }], [S.s10, 'Via dei Tigli 4', 'go', S.s08, { crumb: true }], [S.s09, 'Anna V.', 'go', S.s10],
+  [S.s09, 'Continua il subentro', 'go', S.s14], [S.s10, 'Continua il subentro', 'go', S.s14], [S.s14, 'Salva ed esci', 'go', S.s09],
 
   // 6 · Girare in un appartamento
   [S.s05, 'Apri', 'go', S.s07, { n: 0 }], [S.s05, 'Apri', 'go', S.s06, { n: 2 }],
   [S.s05, 'Tabella', 'go', S.s05b, { up: 1 }], [S.s05b, 'Card', 'go', S.s05, { up: 1 }],
   [S.s07, 'Tipologia: tutte', 'go', S.s07b], [S.s07b, '@frame', 'go', S.s07],
-  [S.s12, '#56:3428', 'go', S.s12b, { hover: true }], [S.s12b, '@frame', 'go', S.s12],
+  [S.s12, '#56:3428', 'go', S.s12b, { hover: true, click: true }], [S.s12b, '@frame', 'go', S.s12],
   [S.s12, '#47:3045', 'go', S.s12c], [S.s12c, '@frame', 'go', S.s12],
 ];
 
@@ -107,7 +110,7 @@ const target = (t, o) => {
   return n;
 };
 const done = [], miss = [];
-const apply = async (node, r, tag) => { await node.setReactionsAsync(r ? [r] : []); done.push(tag); };
+const apply = async (node, r, tag) => { await node.setReactionsAsync(r ? [].concat(r) : []); done.push(tag); };
 
 // collegamenti comuni
 const app = [];
@@ -142,7 +145,8 @@ for (const [src, what, a, dest, o = {}] of L) {
     if (t) node = target(t, o);
   }
   if (!node) { miss.push(tag); continue; }
-  await apply(node, a === 'none' ? null : reaction(a, dest, o), tag);
+  const r = a === 'none' ? null : o.click ? [reaction(a, dest, o), reaction(a, dest, { ...o, hover: false })] : reaction(a, dest, o);
+  await apply(node, r, tag);
 }
 
 pg.flowStartingPoints = FLOWS.map(([name, nodeId]) => ({ name, nodeId }));

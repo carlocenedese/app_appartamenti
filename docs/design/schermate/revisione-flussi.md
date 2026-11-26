@@ -6,6 +6,8 @@ Questa è una revisione da esperto del prototipo Figma («Robin · stile master�
 - **Comprensione:** il prossimo clic si capisce senza leggere la nota in fondo?
 - **Coerenza:** parole e numeri tornano con la schermata di prima?
 
+**Aggiornamento, stesso giorno:** le correzioni senza regole di calcolo sono applicate in Figma. L'elenco di cosa è cambiato e cosa resta è nel README delle schermate, sezione «Correzioni dopo la revisione dei flussi».
+
 Gravità:
 
 - **Alta:** può portare a un'azione sbagliata, come un sollecito a chi ha pagato o un rimborso doppio.

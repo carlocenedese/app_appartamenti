@@ -60,9 +60,9 @@ Quattro punti di partenza, nel menu dei flussi:
 | Flusso | Parte da | Cosa cliccare |
 |---|---|---|
 | 1 · Primo avvio | 01-1 | Avanti fino alla 5, poi «Apri una cartella di Robin», Avanti, «Apri Robin», «Vai alla Home». «Salta» va all'ultima carta. |
-| 2 · Una mattina dalla Home | 02 | Bolletta gas: riga o «Rivedi», poi «Confermo» e la Home torna con 4 cose e l'avviso con Annulla (P2). Affitto di Giulia: «Prepara sollecito» apre il pannello, «Copia il testo» lo cambia in «Testo copiato», «Chiudi» lo toglie; il link «Prima controlla» porta al bonifico in Da rivedere · Movimenti. Conguaglio: riga «Apri». |
-| 3 · Conguaglio: segnare un saldo | 08 | «Segna un saldo» apre il pannello con Marco T.; «Segna saldato» porta al conguaglio aggiornato (P4b). «Anna V.» apre la sua scheda; nella scheda, il mese «nov» 2026-27 apre il pannello di correzione (P5). |
-| 4 · Girare in un appartamento | 05 | «Apri» di Via dei Tigli 4 va a Bollette, quello di Vicolo del Pozzo 7 ad Affitti; «Tabella» e «Card» cambiano vista. In Bollette «Tipologia: tutte» apre il menu (07b). In Storico, passando sopra la barra Costi 2025-26 si apre il menu delle voci (12b), l'«i» di Stato apre la legenda (12c); un clic qualsiasi chiude. |
+| 2 · Una mattina dalla Home | 02 | Prima riga «5 voci da rivedere»: «Rivedi», poi «Conferma la bolletta» e la Home torna con 4 voci e l'avviso con Annulla (P2). Affitto di Giulia: «Controlla il bonifico» porta al bonifico in Da rivedere · Movimenti. Registrazione: «Apri la scadenza» (15). Conguaglio: «Apri il conguaglio» (08). Il sollecito si prepara dalla 06: «Prepara sollecito» apre il pannello, «Copia il testo» lo cambia in «Testo copiato», «Chiudi» lo toglie. |
+| 3 · Conguaglio: segnare un saldo | 08 | «Segna un saldo» apre il pannello con Marco T.; «Segna saldato» porta al conguaglio aggiornato (P4b). «Anna V.» apre la sua scheda; nella scheda, il mese «nov» 2026-27 apre il pannello di correzione (P5). «Continua il subentro» (09 e 10) apre il passo 3 del subentro (14); «Salva ed esci» torna agli inquilini. |
+| 4 · Girare in un appartamento | 05 | «Apri» di Via dei Tigli 4 va a Bollette, quello di Vicolo del Pozzo 7 ad Affitti; «Tabella» e «Card» cambiano vista. In Bollette «Tipologia: tutte» apre il menu (07b). In Storico, passando sopra la barra Costi 2025-26 o cliccandola si apre il menu delle voci (12b), l'«i» di Stato apre la legenda (12c); un clic qualsiasi chiude. |
 
 In tutte le schermate dell'app funzionano barra laterale, ricerca (va alla 19), briciola «Appartamenti» e schede dell'appartamento.
 
@@ -70,13 +70,27 @@ Schermate nuove, solo per il prototipo (riga sotto la 01d, nome che inizia con �
 
 | Nome | Cos'è |
 |---|---|
-| P2 | Home dopo la conferma: badge e «Rivedi» a 4, riga della bolletta sparita, «Elena ha confermato…» in Operazioni recenti, avviso con Annulla |
+| P2 | Home dopo la conferma: badge, «Rivedi» e prima riga a 4 voci, «Elena ha confermato…» in Operazioni recenti, avviso con Annulla |
 | P3a, P3b | Pannello «Sollecito · affitto di novembre» per Giulia R., prima e dopo «Copia il testo». Robin prepara solo il testo, come per il conguaglio |
 | P4a | Pannello «Segna un saldo» con importo, data e Annulla |
 | P4b | Conguaglio dopo il saldo di Marco: versato € 58,60, residuo € 0,00, saldato 3 su 5, totali e messaggio ricalcolati per sottrazione (ancora da saldare - € 32,45: € 22,15 da ricevere, € 54,60 da rimborsare) |
 | P5 | Il pannello di correzione del mese, preso dalla 10b, da solo |
 
-Limiti: lo stato non si porta dietro da un flusso all'altro (dopo P2 le altre schermate mostrano ancora 5 da rivedere); le schede dell'appartamento mescolano Via dei Tigli 4 e Vicolo del Pozzo 7 come le schermate; i pannelli si aprono al centro senza sfondo scurito (il plugin non può impostarlo: in Figma, Prototipo › impostazioni overlay di P3a, P3b, P4a, P5); restano senza collegamento Moduli, Esporta Excel, «Conferma la proposta» in Da rivedere · Movimenti, i passi dopo il primo di «Inizia da zero» (un clic su 01a o sulla 19 torna indietro), Ctrl K. Lo script si rilancia così com'è: 342 elementi cliccabili.
+Limiti: lo stato non si porta dietro da un flusso all'altro (dopo P2 le altre schermate mostrano ancora 5 da rivedere); le schede dell'appartamento mescolano Via dei Tigli 4 e Vicolo del Pozzo 7 come le schermate; i pannelli si aprono al centro senza sfondo scurito (il plugin non può impostarlo: in Figma, Prototipo › impostazioni overlay di P3a, P3b, P4a, P5); restano senza collegamento Moduli, Esporta Excel, «Conferma la proposta» in Da rivedere · Movimenti, i passi dopo il primo di «Inizia da zero» (un clic su 01a o sulla 19 torna indietro), Ctrl K. Lo script si rilancia così com'è: 347 elementi cliccabili.
+
+## Correzioni dopo la revisione dei flussi (26 novembre 2026)
+
+Applicate le correzioni di [revisione-flussi.md](revisione-flussi.md) che non toccano regole di calcolo:
+
+- Home e P2: «Cose da fare» subito sotto il saluto; prima riga «5 voci da rivedere» (così il numero torna con «Rivedi (5)»); frase in testa «Quattro cose da fare…»; tolta la riga dei saldi sotto il totale (restano nelle card); azioni con l'oggetto («Apri la scadenza», «Apri il conguaglio»).
+- Giulia: sulla Home «forse è arrivato · Da verificare · Controlla il bonifico»; sulla 06 l'avviso del bonifico sta in cima e «Prepara sollecito» non è più il pulsante principale. Card di Vicolo del Pozzo 7 (Home, 05, 05b): «Registrazione in ritardo». 01d e 19 allineate.
+- Periodo: tolto dai titoli e dalla barra in alto nelle schede dell'appartamento, nella 10 e nella 14; ora è un selettore sotto le schede («Annualità 2026-27», «Annualità 2025-26», «Esercizio 2026-27»; lo Storico non ne ha). Nelle viste generali la barra dice «In corso».
+- Stati: nelle tabelle di 07, 07b, 08, P4b, 10, 11, 12, 12b, 12c, 15, 17 le icone sole sono diventate etichette con parola (Pagata, Da pagare, Saldato, Parziale, Da restituire, Chiusa, In corso, In ritardo, Tra 22 giorni, In linea, Sopra la stima, Da inserire, Addebitata…). La griglia dei mesi della 06 tiene le icone con la legenda visibile.
+- Pulsante principale: 07 «Apri la cartella Da_smistare»; 09 «Continua il subentro» (tolti «Avvia subentro» e il doppione nell'avviso); 12 nessuno; 13 «Genera di nuovo» disattivato finché non decidi la cella, «Tieni» e «Scarta» uguali; 10 «Prepara messaggio» a bordo come gli altri secondari.
+- Parole: «Conferma la bolletta» al posto di «Confermo»; numero fattura «Facoltativo» invece dell'errore rosso; 11 colonne «Importo rata» e «di cui proprietà» senza segno meno; 09 note «1 nota», «2 note»; 10 dicembre «scade 05/12»; 05 e 05b la nota rimanda a Impostazioni › Appartamenti e regole; 01b dice che si può continuare con i file solo online; 14 «Salva ed esci» al posto di Chiudi e «Salva e riprendi dopo»; 15 filtri ridotti a Da fare, Pagate di recente, Tutte; 16 tolto il riquadro che ripeteva € 472,96.
+- Dati di prova: 04 «camera 1»; P4a data 24/11/2026.
+
+Non toccati, in attesa delle tue risposte: «Ancora da saldare» della 08 e P4b, i € 54,60 di Anna, «Costi» nello Storico, il totale della 17, «2 su 5 da saldare». Non fatti: un componente unico per i passi (benvenuto, 01a, 01b, 14, 20); le cifre ripetute tra grafico e tabella nello Storico e tra riquadro e tabella nella 06; «Altro» nelle righe della 07; «Nessuno» nel selettore dello Storico (non so cosa debba voler dire); il glossario in `docs/glossary.md`, che sta fuori da `docs/design`.
 
 ## Cose nuove nello stile master
 
