@@ -100,6 +100,19 @@ Risposte di user1 (26 novembre 2026), applicate:
 
 Non fatti: un componente unico per i passi (benvenuto, 01a, 01b, 14, 20); le cifre ripetute tra grafico e tabella nello Storico e tra riquadro e tabella nella 06; «Altro» nelle righe della 07; «Nessuno» nel selettore dello Storico (non so cosa debba voler dire); il glossario in `docs/glossary.md`, che sta fuori da `docs/design`.
 
+## Note di user1 in Figma (27 novembre 2026), applicate
+
+Nove note lasciate come annotazioni sulle schermate. Tutte applicate; le annotazioni sono state tolte.
+
+- **Impostazioni nella riga dell'account (02, tutte le schermate):** la voce «Impostazioni» non c'è più nella barra laterale. La riga in fondo con Elena e «Sincronizzato» ha l'icona delle regolazioni a destra e porta alle Impostazioni (18), come in Claude. Nella 18 la riga è evidenziata come voce attiva.
+- **Una sola azione per riga (02, P2):** nelle «Cose da fare» il bollino di stato è tolto, resta solo l'azione («Rivedi», «Controlla il bonifico»…). Il cambio è nel componente «Riga elenco».
+- **Campi della 03:** accanto ai campi resta solo l'icona (spunta verde, triangolo), senza testo. «Facoltativo» è tolto: i campi obbligatori hanno un «*» dopo il nome e in fondo al blocco c'è «* Campo obbligatorio». Le icone sono centrate sulla casella.
+- **Stati a sola icona con legenda al passaggio del mouse (08, 09 e tutte le tabelle con la «i»):** nelle colonne di stato resta solo l'icona. La «i» accanto al titolo della colonna apre la legenda quando ci passi sopra (componente «Info legenda», con le varianti Chiusa e Aperta e il verso destra o sinistra, e «Suggerimento legenda» con titolo e fino a 4 voci). Vale per 05b, 07, 07b, 08, P4b, 09 (Situazione e Documenti, «i» nuove), 11, 12, 12b, 12c, 15 e 17. Nella 08 «Parziale» ha ora la sua icona (mezzo cerchio), prima era uguale a «Da saldare». Il clic sulla «i» dello Storico che portava alla 12c è tolto: la 12c resta come immagine della legenda aperta.
+- **Card della 05:** il link «Apri» è tolto, tutta la card si clicca. Al passaggio del mouse il bordo diventa indaco e compare l'ombra (componente «Card appartamento cliccabile», varianti Normale e Sopra). Le tre card hanno la stessa altezza, anche a 1024 px. Lo stesso passaggio del mouse vale per le card della Home (componente «Card appartamento», ora con le stesse due varianti).
+- **Importi negativi in rosso:** tutti gli importi che iniziano con «- €» sono rossi, in tutte le schermate (08, P4b, 10, 12, 12b, 12c, 14, 04 e Home; 05 e 05b lo erano già).
+
+Prototipo ricollegato (`prototipo-collegamenti.js`): 349 collegamenti, nessuno mancante. Le Impostazioni si aprono dalla riga dell'account, le card della 05 dal clic su tutta la card.
+
 ## Finestra stretta (26 novembre 2026)
 
 Tutte le schermate si adattano quando la cornice si stringe da 1440 a 1024 px (barra laterale intera). Provato su copie temporanee a 1280 e 1024, poi cancellate: fuori dalle tabelle che scorrono nessun elemento esce dal suo contenitore e nessun importo va a capo. A 1440 le schermate restano com'erano (stesse altezze); l'unico cambio visibile è nello Storico, dove le cifre delle barre stanno in una colonna a destra.

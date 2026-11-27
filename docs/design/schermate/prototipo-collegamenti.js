@@ -4,7 +4,7 @@
 // Ogni riga: [schermata, cosa cliccare, azione, destinazione, opzioni].
 //   cosa cliccare: testo esatto (spazi normali), "#id" per un nodo, "@frame" per tutta la schermata.
 //   azione: go (vai a), ov (apri sopra), sw (sostituisci il pannello), close (chiudi il pannello), back, none (togli).
-//   opzioni: n = quale occorrenza del testo (da 0), tr = transizione (avanti, indietro), hover = al passaggio,
+//   opzioni: n = quale occorrenza del testo (da 0), tr = transizione (avanti, indietro), hover = al passaggio, card = card con passaggio del mouse,
 //   click = anche al clic (con hover), up = livelli da risalire, crumb = solo nella fascia delle briciole.
 
 const S = {
@@ -20,7 +20,8 @@ const S = {
 
 // Barra laterale, ricerca, briciole e schede: uguali in tutte le schermate dell'app.
 const NAV = { 'Home': S.home, 'Da rivedere': S.s03, 'Appartamenti': S.s05, 'Scadenze e pagamenti': S.s15,
-  'Saldo tra conti': S.s16, 'Tasse e stime': S.s17, 'Impostazioni': S.s18 };
+  'Saldo tra conti': S.s16, 'Tasse e stime': S.s17 };
+// Impostazioni: la riga dell'account in fondo alla barra laterale (come in Claude)
 const TABS = { 'Affitti e pagamenti': S.s06, 'Bollette': S.s07, 'Conguaglio': S.s08, 'Inquilini': S.s09,
   'Condominio': S.s11, 'Excel': S.s13, 'Storico': S.s12 };
 
@@ -71,11 +72,12 @@ const L = [
   [S.s09, 'Continua il subentro', 'go', S.s14], [S.s10, 'Continua il subentro', 'go', S.s14], [S.s14, 'Salva ed esci', 'go', S.s09],
 
   // 6 · Girare in un appartamento
-  [S.s05, 'Apri', 'go', S.s07, { n: 0 }], [S.s05, 'Apri', 'go', S.s06, { n: 2 }],
+  // card cliccabili intere: il passaggio del mouse (bordo indaco) resta del componente
+  [S.s05, '#150:5958', 'go', S.s07, { card: true }], [S.s05, '#150:6016', 'go', S.s06, { card: true }],
   [S.s05, 'Tabella', 'go', S.s05b, { up: 1 }], [S.s05b, 'Card', 'go', S.s05, { up: 1 }],
   [S.s07, 'Tipologia: tutte', 'go', S.s07b], [S.s07b, '@frame', 'go', S.s07],
   [S.s12, '#56:3428', 'go', S.s12b, { hover: true, click: true }], [S.s12b, '@frame', 'go', S.s12],
-  [S.s12, '#47:3045', 'go', S.s12c], [S.s12c, '@frame', 'go', S.s12],
+  [S.s12c, '@frame', 'go', S.s12], // la legenda degli stati si apre al passaggio sulla «i» (componente Info legenda)
 ];
 
 const FLOWS = [
@@ -123,6 +125,8 @@ for (const f of app) {
   const side = sideOf(f);
   for (const t of side.findAll(n => n.type === 'TEXT' && NAV[norm(n.characters)]))
     if (NAV[t.characters] !== f.id) await apply(t.parent.type === 'INSTANCE' ? t.parent : t, reaction('go', NAV[t.characters]), f.name + ' › ' + t.characters);
+  const acc = side.findOne(n => n.name === 'Account e impostazioni');
+  if (acc && f.id !== S.s18) await apply(acc, reaction('go', S.s18), f.name + ' › account e impostazioni');
   const search = f.findOne(n => n.type === 'TEXT' && norm(n.characters).startsWith('Cerca bollette'));
   if (search && f.id !== S.s19) await apply(search.parent, reaction('go', S.s19), f.name + ' › ricerca');
   for (const t of f.findAll(n => n.type === 'TEXT' && n.parent.name === 'Scheda' && TABS[norm(n.characters)]))
@@ -145,7 +149,8 @@ for (const [src, what, a, dest, o = {}] of L) {
     if (t) node = target(t, o);
   }
   if (!node) { miss.push(tag); continue; }
-  const r = a === 'none' ? null : o.click ? [reaction(a, dest, o), reaction(a, dest, { ...o, hover: false })] : reaction(a, dest, o);
+  let r = a === 'none' ? null : o.click ? [reaction(a, dest, o), reaction(a, dest, { ...o, hover: false })] : reaction(a, dest, o);
+  if (o.card) r = [{ trigger: { type: 'ON_HOVER' }, actions: [{ type: 'NODE', destinationId: node.mainComponent.parent.children.find(c => c.name === 'Stato=Sopra').id, navigation: 'CHANGE_TO', transition: null }] }, r];
   await apply(node, r, tag);
 }
 
