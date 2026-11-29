@@ -114,13 +114,16 @@ Due versioni a un colore del pettirosso da mettere al posto dell'icona negli avv
 
 ## Commenti di user1 in Figma (29 novembre 2026), applicati
 
-Quindici commenti sulle schermate, applicati e allargati alle schermate simili. I commenti restano aperti in Figma: li chiude user1.
+Ventuno commenti sulle schermate in due giri, applicati e allargati alle schermate simili. Tutti segnati come risolti in Figma.
 
 - **Icone di stato centrate nella colonna:** in tutte le colonne di stato a sola icona l'icona e il titolo con la «i» sono centrati. Vale per 05b, 07, 07b, 08, P4b, 09 (Situazione e Documenti), 11, 12, 12b, 12c, 15 e 17. Nello Storico (12, 12b, 12c) è centrata anche la colonna Inquilini; nella 13 le colonne «Nell'Excel» e «Calcolato da Robin».
 - **«finora» tolto dalla tabella dello Storico** (12, 12b, 12c). Resta sotto «2026-27» nel grafico.
 - **Tre puntini al posto di «Altro»** nelle righe della 07 e della 07b: icona «altro» in un riquadro da 28 px, colore `testo/secondario`.
 - **«Passo 3 di 6» tolto nella 14**, perché c'è già la barra dei passi. Per lo stesso motivo nella 20 il sottotitolo è ora «Puoi cambiare tutto anche dopo.». Nelle 01a, 01b e 01c il «Passo x di y» resta: lì non ci sono barre dei passi.
-- **Saldo tra conti (16) senza scritta di stato:** «In pari» e «Da restituire» sono ora solo icona (Segno di stato pieno), centrata dove stava l'etichetta.
+- **Saldo tra conti (16) senza stato:** niente etichetta né icona. L'importo è verde (`stato/in-regola/testo`) se è € 0,00, giallo (`stato/da-fare/testo`) se è maggiore di zero. Gli importi delle singole voci restano neri.
+- **Tre puntini più spessi:** nel componente Icona «altro» il tratto passa da 1,5 a 2,5. Vale ovunque (15, 07, 07b…).
+- **Excel (13):** «Mostra nella cartella» è ora un'icona cartella in alto a destra di ogni card, in linea con il titolo. Le versioni vecchie stanno in «Archivio · 2 versioni precedenti», chiuso; la tabella delle versioni compare solo aprendo l'archivio (in Figma è il livello nascosto sotto la riga). La versione corrente resta scritta nella card.
+- **Subentro (14):** tolto il pannello «Dopo questo passo». Cosa succede in ogni passo si legge passando il mouse sul passo; nella schermata è disegnato il suggerimento aperto sul passo 4 «Prospetto». La barra in fondo ha solo due frecce rotonde: ‹ (indietro, contorno) a sinistra e › (avanti, primario) a destra. «Salva ed esci» resta in alto. La 20 tiene «Annulla» e «Avanti» a testo: lì il primo passo non ha un indietro.
 - **Pulsante secondario tono su tono:** nel componente, Secondario con Tono=Neutro ha il testo in `testo/collegamento` (indaco) sul fondo `secondario/tenue`, in tutti gli stati tranne Disabilitato. Vale per tutti i secondari del file, per esempio «Apri» nella 13.
 
 ## Note di user1 in Figma (27 novembre 2026), applicate
