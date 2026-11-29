@@ -100,6 +100,16 @@ Risposte di user1 (26 novembre 2026), applicate:
 
 Non fatti: un componente unico per i passi (benvenuto, 01a, 01b, 14, 20); le cifre ripetute tra grafico e tabella nello Storico e tra riquadro e tabella nella 06; «Altro» nelle righe della 07; «Nessuno» nel selettore dello Storico (non so cosa debba voler dire); il glossario in `docs/glossary.md`, che sta fuori da `docs/design`.
 
+## Robin negli avvisi (29 novembre 2026)
+
+Due versioni a un colore del pettirosso da mettere al posto dell'icona negli avvisi (componente «Robin · avviso», pagina Componenti; anteprima `robin-avvisi.png`).
+
+- **Attenzione**, giallo (`stato/da-fare/pieno`): all'erta, con cresta alzata, occhio spalancato e becco aperto (dal muso «Sorpreso»).
+- **Problema**, rosso (`stato/in-ritardo/pieno`): preoccupato, con palpebra calata verso la nuca, sguardo in basso e goccia sopra la testa (dal muso «Preoccupato», palpebra girata: com'era sembrava arrabbiato).
+- Rispetto alla mascotte la coda è più corta e le zampe più spesse, così il pettirosso sta in un quadrato e si legge a 20–24 px. A 16 px non si legge: sotto i 20 px resta il Segno di stato.
+- Bianco solo per occhio e pancia, come nel simbolo «Un colore».
+- Provati negli avvisi della 09 (giallo) e in un avviso rosso d'esempio, a 24 px. Nelle schermate non li ho ancora messi.
+
 ## Note di user1 in Figma (27 novembre 2026), applicate
 
 Nove note lasciate come annotazioni sulle schermate. Tutte applicate; le annotazioni sono state tolte.
