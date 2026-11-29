@@ -98,7 +98,7 @@ Risposte di user1 (26 novembre 2026), applicate:
 - 17: con la TARI «da inserire» i totali «Ancora previsto» e «Differenza» sono «—», con «Manca la TARI».
 - Home e P2: «3 inquilini su 5 da saldare» (contano anche quelli a cui si restituisce).
 
-Non fatti: un componente unico per i passi (benvenuto, 01a, 01b, 14, 20); le cifre ripetute tra grafico e tabella nello Storico e tra riquadro e tabella nella 06; «Altro» nelle righe della 07; «Nessuno» nel selettore dello Storico (non so cosa debba voler dire); il glossario in `docs/glossary.md`, che sta fuori da `docs/design`.
+Non fatti: un componente unico per i passi (benvenuto, 01a, 01b, 14, 20); le cifre ripetute tra grafico e tabella nello Storico e tra riquadro e tabella nella 06; «Nessuno» nel selettore dello Storico (non so cosa debba voler dire); il glossario in `docs/glossary.md`, che sta fuori da `docs/design`.
 
 ## Robin negli avvisi (29 novembre 2026)
 
@@ -111,6 +111,17 @@ Due versioni a un colore del pettirosso da mettere al posto dell'icona negli avv
 - **Tutto bene**, verde (`stato/in-regola/pieno`), aggiunto il 29 novembre 2026 su richiesta di user1: contento, con l'occhio chiuso a mezzaluna bianca e il becco chiuso (dal muso «Contento»). Usato nell'avviso verde della 01b («Trovato il gruppo…»); lì il testo sotto è diventato «aggiornato da Paolo 2 giorni fa» per restare su una riga.
 - **Pulsanti degli avvisi a fascia tono su tono** (richiesta di user1, 29 novembre 2026): testo in `stato/da-fare/testo` o `stato/in-ritardo/testo`; i pulsanti secondari hanno fondo `stato/…/pieno` al 16%, quelli a solo testo niente fondo. Nel componente «Pulsante» c'è la proprietà **Tono** (Neutro, Attenzione, Problema, Tutto bene): per Secondario e Testo in taglia Piccola, in tutti e cinque gli stati. Fondo dei secondari al 16% (Sopra 26%, Premuto 32%); i Testo hanno fondo solo in Sopra (14%) e Premuto (20%). Tutti i pulsanti esistenti sono Tono=Neutro; quelli degli avvisi usano il tono dell'avviso, senza sostituzioni di colore.
 - **Dove (scelta di user1, 29 novembre 2026): solo negli avvisi a fascia**, quelli con il fondo colorato, al posto del Segno di stato. Misura 40 px, alto quanto titolo e prima riga di testo (ingrandito da 24 px su richiesta di user1). Giallo in 01b (file solo online), 03 (importo più alto), 09 (subentro), 13 (Excel modificato a mano), 17 (imposta di registro) e 21 (TARI arrivata dopo la chiusura); rosso in 21 (file che non si leggono, consumo d'acqua tre volte la media). Restano col Segno di stato le righe della 01d, la riga di stato della 18, l'avviso senza fondo della 21 e le tabelle.
+
+## Commenti di user1 in Figma (29 novembre 2026), applicati
+
+Quindici commenti sulle schermate, applicati e allargati alle schermate simili. I commenti restano aperti in Figma: li chiude user1.
+
+- **Icone di stato centrate nella colonna:** in tutte le colonne di stato a sola icona l'icona e il titolo con la «i» sono centrati. Vale per 05b, 07, 07b, 08, P4b, 09 (Situazione e Documenti), 11, 12, 12b, 12c, 15 e 17. Nello Storico (12, 12b, 12c) è centrata anche la colonna Inquilini; nella 13 le colonne «Nell'Excel» e «Calcolato da Robin».
+- **«finora» tolto dalla tabella dello Storico** (12, 12b, 12c). Resta sotto «2026-27» nel grafico.
+- **Tre puntini al posto di «Altro»** nelle righe della 07 e della 07b: icona «altro» in un riquadro da 28 px, colore `testo/secondario`.
+- **«Passo 3 di 6» tolto nella 14**, perché c'è già la barra dei passi. Per lo stesso motivo nella 20 il sottotitolo è ora «Puoi cambiare tutto anche dopo.». Nelle 01a, 01b e 01c il «Passo x di y» resta: lì non ci sono barre dei passi.
+- **Saldo tra conti (16) senza scritta di stato:** «In pari» e «Da restituire» sono ora solo icona (Segno di stato pieno), centrata dove stava l'etichetta.
+- **Pulsante secondario tono su tono:** nel componente, Secondario con Tono=Neutro ha il testo in `testo/collegamento` (indaco) sul fondo `secondario/tenue`, in tutti gli stati tranne Disabilitato. Vale per tutti i secondari del file, per esempio «Apri» nella 13.
 
 ## Note di user1 in Figma (27 novembre 2026), applicate
 
