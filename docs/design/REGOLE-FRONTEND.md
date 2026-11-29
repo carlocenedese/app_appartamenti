@@ -155,7 +155,7 @@ Le cose vecchie stanno chiuse: nell'Excel (13) le versioni precedenti sono nella
 - Importi sempre con i centesimi: `€ 1.234,56`, `€ 0,00`. Negativi `- € 63,00`, sempre in `stato/in-ritardo/testo`.
 - Un totale a cui manca un importo ancora da inserire si scrive «—».
 - Card del Saldo tra conti (16): l'importo è in `stato/in-regola/testo` se è zero, in `stato/da-fare/testo` se è maggiore di zero; nessuna icona.
-- Frazioni a parole: «4 su 4» (per la riga dei totali della 06 vedi «Da decidere»).
+- Frazioni con la barra, ovunque: «4/4», «2/5 saldati», «3/5 inquilini da saldare» (scelta di user1 del 30 novembre 2026).
 - Date `gg/mm/aaaa`; mesi a parole nei testi («ottobre 2026»).
 - Il front end non calcola: mostra i valori che arrivano dal core, in centesimi interi, e li formatta soltanto.
 
@@ -180,7 +180,6 @@ Queste regole non vengono da una schermata né da una scelta di user1: sono prop
 ## 8. Da decidere
 
 - **Licenza di Inter:** Inter è distribuito con licenza SIL OFL 1.1, che non è nell'elenco delle licenze ammesse dal progetto (`pnpm licenses:check`). Serve una decisione prima di includere il carattere nel pacchetto.
-- **«4/4» nella riga dei totali per mese della 06:** user1 ha scelto «4 su 4» ovunque, ma lì le colonne sono larghe 34 px e la scritta a parole non ci sta. Nelle schermate è rimasto «4/4»; l'alternativa è allargare le colonne o togliere quei totali.
 - **Testi dei suggerimenti sui passi 1, 2 e 3 del subentro:** sono una proposta.
 
 ## 9. Cosa non è ancora disegnato

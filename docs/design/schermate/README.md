@@ -73,7 +73,7 @@ Schermate nuove, solo per il prototipo (riga sotto la 01d, nome che inizia con �
 | P2 | Home dopo la conferma: badge, «Rivedi» e prima riga a 4 voci, «Elena ha confermato…» in Operazioni recenti, avviso con Annulla |
 | P3a, P3b | Pannello «Sollecito · affitto di novembre» per Giulia R., prima e dopo «Copia il testo». Robin prepara solo il testo, come per il conguaglio |
 | P4a | Pannello «Segna un saldo» con importo, data e Annulla |
-| P4b | Conguaglio dopo il saldo di Marco: versato € 58,60, residuo € 0,00, saldato 3 su 5, totali e messaggio ricalcolati per sottrazione (ancora da saldare - € 32,45: € 22,15 da ricevere, € 54,60 da rimborsare) |
+| P4b | Conguaglio dopo il saldo di Marco: versato € 58,60, residuo € 0,00, saldato 3/5, totali e messaggio ricalcolati per sottrazione (ancora da saldare - € 32,45: € 22,15 da ricevere, € 54,60 da rimborsare) |
 | P5 | Il pannello di correzione del mese, preso dalla 10b, da solo |
 
 Limiti: lo stato non si porta dietro da un flusso all'altro (dopo P2 le altre schermate mostrano ancora 5 da rivedere); le schede dell'appartamento mescolano Via dei Tigli 4 e Vicolo del Pozzo 7 come le schermate; i pannelli si aprono al centro senza sfondo scurito (il plugin non può impostarlo: in Figma, Prototipo › impostazioni overlay di P3a, P3b, P4a, P5); restano senza collegamento Moduli, Esporta Excel, «Conferma la proposta» in Da rivedere · Movimenti, i passi dopo il primo di «Inizia da zero» (un clic su 01a o sulla 19 torna indietro), Ctrl K. Lo script si rilancia così com'è: 347 elementi cliccabili.
@@ -121,7 +121,7 @@ Ventotto commenti sulle schermate in tre giri, applicati e allargati alle scherm
 - **Tre puntini al posto di «Altro»** nelle righe della 07 e della 07b: ora con il componente «Pulsante icona» Semplice piccolo (32 px), colore `testo/secondario`.
 - **«Passo 3 di 6» tolto nella 14**, perché c'è già la barra dei passi. Per lo stesso motivo nella 20 il sottotitolo è ora «Puoi cambiare tutto anche dopo.». Nelle 01a, 01b e 01c il «Passo x di y» resta: lì non ci sono barre dei passi.
 - **Saldo tra conti (16) senza stato:** niente etichetta né icona. L'importo è verde (`stato/in-regola/testo`) se è € 0,00, giallo (`stato/da-fare/testo`) se è maggiore di zero. Gli importi delle singole voci restano neri.
-- **Affitti e pagamenti (06):** le caparre nel riquadro in alto si leggono «4 su 4» (prima «4/4», cambiato con l'armonizzazione), senza sottotitolo. Tolto anche «affitto e forfait, trovati negli estratti conto» sotto l'incassato. Gli importi restano con i centesimi (vedi sotto).
+- **Affitti e pagamenti (06):** le caparre nel riquadro in alto si leggono «4/4», senza sottotitolo. Tolto anche «affitto e forfait, trovati negli estratti conto» sotto l'incassato. Gli importi restano con i centesimi (vedi sotto).
 - **Importi sempre con i centesimi** (scelta di user1, 29 novembre 2026, dopo una prova senza «,00» nei riquadri): anche gli importi tondi si scrivono € 1.240,00, in riquadri, card e tabelle, come la regola `€ 1.234,56`. Nella 06 i centesimi sono tornati anche dove i commenti «togli decimali» li avevano tolti.
 - **Pettirosso contento nel messaggio a comparsa:** nel componente «Avviso» (il messaggio scuro in basso, per esempio «Bolletta salvata in Via dei Tigli 4.») il Simbolo è sostituito da «Robin · avviso» Tono=Tutto bene, 28 px. Vale per 21, P2 e P4b.
 - **Guida Banca moderna · Indaco (chiaro e scuro):** tolto il segno «Da pagare», che nessuna schermata e nessun componente usa. Aggiornate due regole superate: nelle tabelle lo stato è solo l'icona con la legenda sulla «i»; negli avvisi c'è «Robin · avviso» invece del Simbolo. Restano gli stati dei pulsanti, il tipo Pericolo e i campi in errore e disabilitati, anche se le schermate non li mostrano: sono parte delle regole.
@@ -135,7 +135,7 @@ Ventotto commenti sulle schermate in tre giri, applicati e allargati alle scherm
 Scelte di user1 dopo l'analisi delle schermate (la prima opzione di ogni punto).
 
 - **Pulsante icona** (componente nuovo, pagina Componenti): Semplice, Contorno e Primario, taglia Piccolo (32 px) e Grande (44 px). Sostituisce i 23 pulsanti a sola icona disegnati a mano (tre puntini di 07, 07b e 15, cartella della 13, chiudi della 20) e le frecce della 14.
-- **Frazioni a parole:** «4 su 4» nel riquadro della 06. Restano «4/4» e «3/4» solo nella riga dei totali per mese della matrice, dove le colonne sono larghe 34 px.
+- **Frazioni con la barra, ovunque (30 novembre 2026):** user1 ha scelto «4/4» invece di «4 su 4» in tutte le schermate, chiare e scure, e nei componenti: «2/5 saldati», «Saldato: 3/5», «Affitti: 4/4 in regola», «3/5 inquilini da saldare», «Link alle cartelle condivise: 6/6». Resta «2O/12/2026» nella 03, che è l'esempio voluto di lettura sbagliata.
 - **Frecce nei percorsi con la barra dei passi:** anche nella 20 «Avanti» è la freccia primaria; «Annulla» resta a parole. Il benvenuto resta con i pulsanti scritti.
 - **Importi a destra anche nella 13.**
 - **Importo colorato solo nelle card riassuntive** (16); nelle tabelle resta l'icona. Nessuna modifica: era già così.
