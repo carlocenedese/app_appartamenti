@@ -1,0 +1,176 @@
+# Robin · regole per costruire il front end (29 novembre 2026)
+
+Queste regole valgono per chi scrive l'interfaccia in `apps/desktop`. La fonte è il file Figma «Robin · stile master» (https://www.figma.com/design/opA0ze2GoaeMdNWvWKNuvI):
+
+- pagina **Schermate · Banca Indaco chiaro**: 41 schermate, tema chiaro;
+- pagina **Schermate · Banca Indaco scuro**: le stesse 41, tema scuro;
+- pagina **Componenti**: i pezzi riusati;
+- pagina **Banca moderna · Indaco**: la guida di stile, chiara e scura.
+
+Cosa mostra ogni schermata e a quale sezione della specifica risponde è in `schermate/README.md`. Quello che il front end chiede al core è in `RICHIESTE-AL-BACKEND.md`. Se una schermata e questo documento non coincidono, vale la schermata e questo documento va corretto.
+
+## 1. Token
+
+Nel codice non si scrive mai un colore, una distanza o un raggio a mano: si usa il token. I nomi sono quelli delle variabili Figma; in CSS diventano proprietà personalizzate (`testo/primario` → `--testo-primario`).
+
+### Colori (chiaro | scuro)
+
+| Token | Chiaro | Scuro | Uso |
+|---|---|---|---|
+| `neutri/fondo` | `#F5F6F8` | `#0B1220` | fondo della pagina |
+| `neutri/superficie` | `#FFFFFF` | `#141C2E` | card, tabelle, campi, finestre |
+| `neutri/incavo` | `#F0F2F5` | `#1A2438` | intestazione di tabella, riga del totale, avviso neutro |
+| `neutri/filo` | `#E4E7EC` | `#243049` | bordi e separatori |
+| `neutri/filo-forte` | `#C9CED8` | `#3A4868` | bordo dei campi e dei pulsanti a contorno |
+| `testo/primario` | `#101828` | `#E6E9F0` | testo |
+| `testo/secondario` | `#556070` | `#9BA5B8` | testo di aiuto, intestazioni di colonna, icone delle azioni |
+| `testo/collegamento` | `#4338CA` | `#A5ABFF` | collegamenti, pulsanti Testo e Secondario |
+| `accento/base` · `sopra` · `premuto` | `#4338CA` · `#3B31B2` · `#3730A3` | `#8E95FF` · `#9CA2FF` · `#A9AEFF` | pulsante Primario |
+| `accento/su` | `#FFFFFF` | `#0B1220` | testo e icona sul Primario |
+| `secondario/tenue` · `tenue-sopra` | `#E3E4F6` · `#E6E7F7` | `#1A2440` · `#172038` | fondo del pulsante Secondario |
+| `barra/fondo` | `#E9EAF7` | `#070C16` | barra laterale |
+| `barra/attiva` · `attiva-testo` | `#D9DBF3` · `#3730A3` | `#1A2440` · `#FFFFFF` | voce attiva |
+| `barra/contatore` · `su-contatore` | `#4338CA` · `#FFFFFF` | `#8E95FF` · `#0B1220` | pallino col numero |
+| `avviso/fondo` · `testo` | `#101828` · `#FFFFFF` | `#E6E9F0` · `#0B1220` | messaggio a comparsa |
+| `pericolo/base` · `sopra` · `su` | `#C4271F` · `#AC221B` · `#FFFFFF` | `#F0635A` · `#F2766E` · `#0B1220` | pulsante Pericolo |
+| `stato/in-regola/testo` · `pieno` · `fondo` | `#16653F` · `#1F8A54` · `#E7F4EC` | `#7BD3A2` · `#4CC38A` · `#12301F` | verde |
+| `stato/da-fare/testo` · `pieno` · `fondo` | `#7A4B00` · `#C98500` · `#FBF0D9` | `#F2C66D` · `#E6B24A` · `#332811` | giallo |
+| `stato/in-ritardo/testo` · `pieno` · `fondo` | `#A3201A` · `#C4271F` · `#FBE7E5` | `#FF8A80` · `#F0635A` · `#3A1917` | rosso |
+| `stato/rimborso/testo` · `pieno` · `fondo` | `#3F4A5C` · `#56627A` · `#ECEEF2` | `#B7C2D6` · `#8E9BB5` · `#1F283A` | grigio-blu |
+| `fuoco` | `#4338CA` | `#A5ABFF` | anello del fuoco da tastiera |
+| `simbolo/inchiostro` · `accento` | `#4338CA` · `#E05A38` | `#8E95FF` · `#C43917` | pettirosso |
+
+Categorie (tondo con icona: fondo | segno):
+
+| Categoria | Chiaro | Scuro |
+|---|---|---|
+| luce | `#EDE9FE` · `#6D28D9` | `#2A2346` · `#C4B5FD` |
+| gas | `#DDF3F1` · `#0F766E` | `#12302D` · `#5EEAD4` |
+| acqua | `#E0ECFF` · `#1D4ED8` | `#16254A` · `#93C5FD` |
+| internet | `#FCE7F3` · `#BE185D` | `#3A1830` · `#F9A8D4` |
+| TARI | `#F1ECE2` · `#6B5B3E` | `#2E2A22` · `#D6C7A8` |
+| condominio | `#EEF0F3` · `#475467` | `#262B33` · `#CBD5E1` |
+| affitto | `#E8EAFD` · `#3730A3` | `#23264A` · `#A5B4FC` |
+| banca | `#E6F1F7` · `#0B5C8A` | `#11293A` · `#7DD3FC` |
+| imposte | `#F3EEE7` · `#7A4B12` | `#33281A` · `#E8C08A` |
+
+Grafico dello Storico: incassi affitto `#3730A3` | `#A5B4FC`, incassi bollette `#A5B4FC` | `#4F46E5`; costi bollette `#1E293B` | `#E2E8F0`, condominio `#475569` | `#94A3B8`, imposte `#94A3B8` | `#475569`, straordinarie `#CBD5E1` | `#334155`.
+
+### Misure
+
+- Distanze: solo 0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64.
+- Raggi: piccolo 8, medio 10, grande e card 14, pulsante 24 (a pillola), categoria tondo.
+- Pagina: margine laterale 32, sopra e sotto 20, tra le sezioni 22. Card: margine interno 16. Righe di elenco: 12 sopra e sotto.
+- Barra laterale larga 240, voce alta 36. Campo alto 44. Pulsante alto 44 (grande) o 36 (piccolo), margine laterale 20 o 14.
+- Ombre: nessuna sulle card ferme (bordo `neutri/filo` da 1 px). L'ombra compare solo sulle card cliccabili al passaggio del mouse, sui menu, sui suggerimenti e sulle finestre.
+
+### Caratteri
+
+Un solo carattere, Inter, incluso nel pacchetto (licenza OFL, mai da rete). Cifre tabellari negli importi e nelle date.
+
+| Stile | px | Peso |
+|---|---|---|
+| Titolo 1 | 28 | 600 |
+| Titolo 3 (nome dell'appartamento) | 20 | 600 |
+| Titolo 2 (titolo di sezione) | 18 | 600 |
+| Cifra grande | 52 | 600 |
+| Cifra | 24 | 600 |
+| Corpo | 15 | 400 (forte 600) |
+| Voce | 14,5 | 500 |
+| Piccolo | 12,5 | 400 |
+| Sovratitolo, intestazione di colonna | 12, maiuscolo, spaziato | 600 |
+| Pulsante | 15 | 600 |
+
+## 2. Tema chiaro e scuro
+
+- I due temi cambiano solo i valori dei token: nessun componente ha regole sue per lo scuro.
+- La scelta sta in **Impostazioni · Lingua e aspetto**, card «Aspetto», controllo a due voci **Chiaro | Scuro** (schermata 18). Vale per questo computer, non per il gruppo: si salva nelle impostazioni locali della macchina, non nella cartella condivisa.
+- Il cambio è immediato, senza riavvio. Al primo avvio il tema è Chiaro.
+- Contrasto da rispettare in entrambi i temi: testo almeno 4,5:1 sul suo fondo; icone, fili dei campi e anello del fuoco almeno 3:1.
+- Le illustrazioni del benvenuto (01-1…01-5) hanno colori fissi e restano uguali nei due temi.
+
+## 3. Struttura della finestra
+
+- Larghezza minima 1024 px (richiesta R-G8). Le schermate sono disegnate a 1440 e si stringono fino a 1024; a 1024 la barra laterale resta com'è, non diventa a sole icone. Esempi in `schermate/larghezza-1024`.
+- Barra laterale a sinistra: Home, Da rivedere (con contatore), Appartamenti; sotto «Banca e fisco»: Scadenze e pagamenti, Saldo tra conti, Tasse e stime. In fondo la riga dell'account (nome, «Sincronizzato · …») con l'icona delle regolazioni: apre le Impostazioni.
+- Barra in alto: selettore dell'appartamento (e dell'anno dove serve), ricerca con Ctrl K.
+- Dentro un appartamento: briciole, nome, schede (Affitti e pagamenti, Bollette, Conguaglio, Inquilini, Condominio, Moduli, Excel, Storico), selettore dell'annualità.
+- Scorrere in verticale va bene: niente colonne laterali messe solo per evitare lo scorrimento, niente cifre ripetute.
+
+## 4. Componenti
+
+### Pulsanti
+
+- **Primario** (pieno indaco): uno solo per schermata. Una finestra aperta sopra la pagina conta per sé.
+- **Secondario** (fondo `secondario/tenue`, testo `testo/collegamento`): azioni di pari peso accanto al Primario o dentro le card.
+- **Contorno**: azioni neutre nell'intestazione della pagina. **Testo**: azioni minori nelle righe. **Pericolo**: solo per cancellare.
+- **Tono** (Attenzione, Problema, Tutto bene): solo per Secondario e Testo piccoli dentro un avviso a fascia dello stesso colore. Testo `stato/…/testo`; fondo del Secondario `stato/…/pieno` al 16% (26% col mouse sopra, 32% premuto); il Testo ha fondo solo col mouse sopra (14%) e premuto (20%).
+- Stati di ogni pulsante: normale, mouse sopra, premuto (scala 0,98), fuoco da tastiera (anello 2 px `fuoco` a 2 px di distanza), disattivato (opacità 42%).
+- **Pulsante icona** (componente): Semplice piccolo (32 px, icona 18 px, `testo/secondario`) per tre puntini, cartella, chiudi; Contorno e Primario grandi (44 px, tondi) per indietro e avanti. Ogni pulsante a sola icona ha un nome per i lettori di schermo e un suggerimento al passaggio del mouse.
+
+### Tabelle
+
+- Intestazione su `neutri/incavo`, in stile Sovratitolo. Righe separate da `neutri/filo`. Riga del totale su `neutri/incavo`.
+- Testo a sinistra, importi a destra, colonne di stato e conteggi brevi al centro.
+- **Stato: solo icona**, centrata nella colonna. Il titolo della colonna ha una «i» che apre la legenda al passaggio del mouse e al fuoco da tastiera (componenti «Info legenda» e «Suggerimento legenda»). L'icona ha sempre il nome dello stato per i lettori di schermo.
+- Una sola azione per riga; le altre nei tre puntini. Niente bollino di stato che ripete quello che dice l'azione.
+- Una riga che si apre ha la freccia a destra in fondo alla riga.
+
+### Stati
+
+Una forma per significato, mai il colore da solo: spunta nel tondo (in regola), triangolo (da fare), quadrato con punto esclamativo (in ritardo), mezzo tondo (parziale), freccia indietro (rimborso), tondo vuoto (presto o non ancora dovuto). Fuori dalle tabelle il segno ha accanto la parola.
+
+### Avvisi
+
+- **A fascia** (fondo `stato/…/fondo`, larghi quanto il contenuto): a sinistra il pettirosso «Robin · avviso» da 40 px nel tono dell'avviso (giallo all'erta, rosso preoccupato, verde contento), poi titolo e una riga di testo, a destra al massimo un pulsante tono su tono.
+- **Neutro** (fondo `neutri/incavo`, icona «i»): informazioni che non chiedono un'azione urgente.
+- **Messaggio a comparsa** (in basso, fondo `avviso/fondo`): conferma di un'azione fatta, col pettirosso contento da 28 px e, quando si può, «Annulla». Sparisce da solo dopo 5 secondi e non prende il fuoco; va annunciato ai lettori di schermo.
+- Sotto i 20 px il pettirosso non si legge: lì si usa il Segno di stato.
+
+### Card
+
+- Bordo `neutri/filo`, raggio 14, niente ombra.
+- Card cliccabile: nessun collegamento «Apri»; tutta la card è il bersaglio. Col mouse sopra e col fuoco: bordo indaco e ombra. Le card di una riga hanno la stessa altezza.
+- Riquadro riassuntivo: etichetta piccola, cifra da 24 px, sotto al massimo una riga di spiegazione.
+- «Riquadro saldo» (Home): componente con saldo di cassa, data dell'ultimo aggiornamento e flusso di cassa degli ultimi 6 mesi.
+
+### Campi
+
+- Etichetta sempre visibile sopra il campo, aiuto sotto. Mai il solo testo segnaposto.
+- Obbligatori: «*» dopo l'etichetta e «* Campo obbligatorio» in fondo al blocco.
+- Errore: bordo `pericolo/base` e messaggio sotto il campo che dice cosa correggere. La verifica parte quando si esce dal campo.
+
+### Percorsi a passi
+
+- Con la barra dei passi (subentro 14, nuovo appartamento 20): niente «Passo x di y» scritto. Passando il mouse su un passo compare cosa succede lì (componente «Suggerimento passo · subentro»). Si va avanti e indietro con due pulsanti icona grandi: ‹ a contorno a sinistra, › primario a destra, senza barra dietro. Al primo passo la freccia indietro non c'è.
+- Senza barra dei passi (primo avvio 01a–01c): «Passo x di y» scritto e pulsanti «Indietro» e «Avanti» a parole. Il benvenuto (01-1…01-5) ha i pallini, «Salta», «Indietro» e «Avanti».
+- «Salva ed esci» sta in alto a destra: un percorso interrotto si riprende dallo stesso passo.
+
+### Sezioni che si aprono
+
+Le cose vecchie stanno chiuse: nell'Excel (13) le versioni precedenti sono nella riga «Archivio · N versioni precedenti» e la tabella compare solo aprendola.
+
+## 5. Importi, date, numeri
+
+- Importi sempre con i centesimi: `€ 1.234,56`, `€ 0,00`. Negativi `- € 63,00`, sempre in `stato/in-ritardo/testo`.
+- Un totale a cui manca un importo ancora da inserire si scrive «—».
+- Card del Saldo tra conti (16): l'importo è in `stato/in-regola/testo` se è zero, in `stato/da-fare/testo` se è maggiore di zero; nessuna icona.
+- Frazioni a parole: «4 su 4». Fa eccezione la riga dei totali per mese nella matrice degli affitti (06), dove le colonne sono larghe 34 px e si scrive «4/4».
+- Date `gg/mm/aaaa`; mesi a parole nei testi («ottobre 2026»).
+- Il front end non calcola: mostra i valori che arrivano dal core, in centesimi interi, e li formatta soltanto.
+
+## 6. Accessibilità e tastiera
+
+- Tutto si raggiunge e si usa da tastiera, nell'ordine in cui si legge. L'anello del fuoco non si toglie mai.
+- Bersagli di almeno 32 px nelle righe e 44 px per le azioni principali.
+- Suggerimenti e legende compaiono anche col fuoco da tastiera, non solo col mouse, e si chiudono con Esc.
+- Finestre e pannelli: il fuoco entra all'apertura, resta dentro e torna al punto di partenza alla chiusura; Esc chiude.
+- Animazioni tra 150 e 300 ms, solo su opacità e posizione; con «riduci movimento» attivo nel sistema si spengono.
+- Interfaccia e messaggi in italiano; nomi nel codice in inglese. Nessun dato personale nei log.
+
+## 7. Cosa non è ancora disegnato
+
+- Gli stati di caricamento e di errore di ogni schermata (ci sono solo gli esempi della 21).
+- I passi 1, 2, 4, 5 e 6 del subentro e i passi 2–5 del nuovo appartamento.
+- La voce «Come il computer» per il tema: oggi la scelta è solo Chiaro o Scuro.
+- Il prototipo cliccabile esiste solo per le schermate chiare.

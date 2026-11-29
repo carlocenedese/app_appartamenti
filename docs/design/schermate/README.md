@@ -130,6 +130,23 @@ Ventotto commenti sulle schermate in tre giri, applicati e allargati alle scherm
 - **Subentro (14):** tolto il pannello «Dopo questo passo». Cosa succede in ogni passo si legge passando il mouse sul passo; nella schermata è disegnato il suggerimento aperto sul passo 4 «Prospetto». In fondo restano solo due frecce rotonde, senza la barra bianca dietro: ‹ (indietro, contorno) a sinistra e › (avanti, primario) a destra, allineate ai bordi del contenuto. «Salva ed esci» resta in alto. La 20 tiene «Annulla» e «Avanti» a testo: lì il primo passo non ha un indietro.
 - **Pulsante secondario tono su tono:** nel componente, Secondario con Tono=Neutro ha il testo in `testo/collegamento` (indaco) sul fondo `secondario/tenue`, in tutti gli stati tranne Disabilitato. Vale per tutti i secondari del file, per esempio «Apri» nella 13.
 
+## Armonizzazione, tema scuro e regole del front end (29 novembre 2026)
+
+Scelte di user1 dopo l'analisi delle schermate (la prima opzione di ogni punto).
+
+- **Pulsante icona** (componente nuovo, pagina Componenti): Semplice, Contorno e Primario, taglia Piccolo (32 px) e Grande (44 px). Sostituisce i 23 pulsanti a sola icona disegnati a mano (tre puntini di 07, 07b e 15, cartella della 13, chiudi della 20) e le frecce della 14.
+- **Frazioni a parole:** «4 su 4» nel riquadro della 06. Restano «4/4» e «3/4» solo nella riga dei totali per mese della matrice, dove le colonne sono larghe 34 px.
+- **Frecce nei percorsi con la barra dei passi:** anche nella 20 «Avanti» è la freccia primaria; «Annulla» resta a parole. Il benvenuto resta con i pulsanti scritti.
+- **Importi a destra anche nella 13.**
+- **Importo colorato solo nelle card riassuntive** (16); nelle tabelle resta l'icona. Nessuna modifica: era già così.
+- **06 senza sottotitoli nei riquadri.**
+- **Un solo Primario nella 20:** nella finestra c'è solo la freccia; l'altro Primario che si vede è quello della pagina Appartamenti sotto il velo, e resta.
+- **Riquadro saldo:** il componente è stato rifatto uguale al riquadro della Home (saldo, data, flusso di cassa) e ora Home e P2 lo usano. Nella guida è in una riga tutta sua.
+- **Suggerimento passo · subentro** (componente nuovo): un testo per ognuno dei sei passi. I testi dei passi 4, 5 e 6 vengono dal vecchio pannello «Dopo questo passo»; quelli dei passi 1, 2 e 3 sono una proposta da confermare.
+- **Tema scuro:** pagina nuova **«Schermate · Banca Indaco scuro»** con le stesse 41 schermate, modo «Scuro» sulle cornici. Nessun colore cambiato a mano. Le illustrazioni del benvenuto hanno colori fissi e restano uguali. Il prototipo cliccabile c'è solo sulle schermate chiare.
+- **Scelta del tema (18):** card «Aspetto» con il controllo «Chiaro | Scuro»; la voce del menu è «Lingua e aspetto». Vale per il computer, non per il gruppo.
+- **Regole per il front end:** `docs/design/REGOLE-FRONTEND.md` (token chiari e scuri, struttura, componenti, importi, tastiera).
+
 ## Note di user1 in Figma (27 novembre 2026), applicate
 
 Nove note lasciate come annotazioni sulle schermate. Tutte applicate; le annotazioni sono state tolte.
