@@ -108,7 +108,7 @@ Due versioni a un colore del pettirosso da mettere al posto dell'icona negli avv
 - **Problema**, rosso (`stato/in-ritardo/pieno`): preoccupato, con palpebra calata verso la nuca, sguardo in basso e goccia sopra la testa (dal muso «Preoccupato», palpebra girata: com'era sembrava arrabbiato).
 - Rispetto alla mascotte la coda è più corta e le zampe più spesse, così il pettirosso sta in un quadrato e si legge a 20–24 px. A 16 px non si legge: sotto i 20 px resta il Segno di stato.
 - Bianco solo per occhio e pancia, come nel simbolo «Un colore».
-- Provati negli avvisi della 09 (giallo) e in un avviso rosso d'esempio, a 24 px. Nelle schermate non li ho ancora messi.
+- **Dove (scelta di user1, 29 novembre 2026): solo negli avvisi a fascia**, quelli con il fondo colorato, a 24 px al posto del Segno di stato. Giallo in 01b (file solo online), 03 (importo più alto), 09 (subentro), 13 (Excel modificato a mano), 17 (imposta di registro) e 21 (TARI arrivata dopo la chiusura); rosso in 21 (file che non si leggono, consumo d'acqua tre volte la media). Restano col Segno di stato le righe della 01d, la riga di stato della 18, l'avviso senza fondo della 21 e le tabelle.
 
 ## Note di user1 in Figma (27 novembre 2026), applicate
 
