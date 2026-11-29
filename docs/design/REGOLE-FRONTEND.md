@@ -66,7 +66,7 @@ Grafico dello Storico: incassi affitto `#3730A3` | `#A5B4FC`, incassi bollette `
 
 ### Caratteri
 
-Un solo carattere, Inter, incluso nel pacchetto (licenza OFL, mai da rete). Cifre tabellari negli importi e nelle date.
+Un solo carattere, Inter, incluso nel pacchetto e mai caricato da rete (licenza: vedi «Da decidere»). Cifre tabellari negli importi e nelle date.
 
 | Stile | px | Peso |
 |---|---|---|
@@ -84,8 +84,8 @@ Un solo carattere, Inter, incluso nel pacchetto (licenza OFL, mai da rete). Cifr
 ## 2. Tema chiaro e scuro
 
 - I due temi cambiano solo i valori dei token: nessun componente ha regole sue per lo scuro.
-- La scelta sta in **Impostazioni · Lingua e aspetto**, card «Aspetto», controllo a due voci **Chiaro | Scuro** (schermata 18). Vale per questo computer, non per il gruppo: si salva nelle impostazioni locali della macchina, non nella cartella condivisa.
-- Il cambio è immediato, senza riavvio. Al primo avvio il tema è Chiaro.
+- La scelta sta in **Impostazioni · Lingua e aspetto**, card «Aspetto», controllo a due voci **Chiaro | Scuro** (schermata 18). Vale per questo computer, non per il gruppo.
+- Il cambio è immediato, senza riavvio (così dice il testo della card).
 - Contrasto da rispettare in entrambi i temi: testo almeno 4,5:1 sul suo fondo; icone, fili dei campi e anello del fuoco almeno 3:1.
 - Le illustrazioni del benvenuto (01-1…01-5) hanno colori fissi e restano uguali nei due temi.
 
@@ -124,7 +124,7 @@ Una forma per significato, mai il colore da solo: spunta nel tondo (in regola), 
 
 - **A fascia** (fondo `stato/…/fondo`, larghi quanto il contenuto): a sinistra il pettirosso «Robin · avviso» da 40 px nel tono dell'avviso (giallo all'erta, rosso preoccupato, verde contento), poi titolo e una riga di testo, a destra al massimo un pulsante tono su tono.
 - **Neutro** (fondo `neutri/incavo`, icona «i»): informazioni che non chiedono un'azione urgente.
-- **Messaggio a comparsa** (in basso, fondo `avviso/fondo`): conferma di un'azione fatta, col pettirosso contento da 28 px e, quando si può, «Annulla». Sparisce da solo dopo 5 secondi e non prende il fuoco; va annunciato ai lettori di schermo.
+- **Messaggio a comparsa** (in basso, fondo `avviso/fondo`): conferma di un'azione fatta, col pettirosso contento da 28 px e, quando si può, «Annulla». Non prende il fuoco e va annunciato ai lettori di schermo.
 - Sotto i 20 px il pettirosso non si legge: lì si usa il Segno di stato.
 
 ### Card
@@ -138,7 +138,7 @@ Una forma per significato, mai il colore da solo: spunta nel tondo (in regola), 
 
 - Etichetta sempre visibile sopra il campo, aiuto sotto. Mai il solo testo segnaposto.
 - Obbligatori: «*» dopo l'etichetta e «* Campo obbligatorio» in fondo al blocco.
-- Errore: bordo `pericolo/base` e messaggio sotto il campo che dice cosa correggere. La verifica parte quando si esce dal campo.
+- Errore: bordo `pericolo/base` e messaggio sotto il campo che dice cosa correggere.
 
 ### Percorsi a passi
 
@@ -155,7 +155,7 @@ Le cose vecchie stanno chiuse: nell'Excel (13) le versioni precedenti sono nella
 - Importi sempre con i centesimi: `€ 1.234,56`, `€ 0,00`. Negativi `- € 63,00`, sempre in `stato/in-ritardo/testo`.
 - Un totale a cui manca un importo ancora da inserire si scrive «—».
 - Card del Saldo tra conti (16): l'importo è in `stato/in-regola/testo` se è zero, in `stato/da-fare/testo` se è maggiore di zero; nessuna icona.
-- Frazioni a parole: «4 su 4». Fa eccezione la riga dei totali per mese nella matrice degli affitti (06), dove le colonne sono larghe 34 px e si scrive «4/4».
+- Frazioni a parole: «4 su 4» (per la riga dei totali della 06 vedi «Da decidere»).
 - Date `gg/mm/aaaa`; mesi a parole nei testi («ottobre 2026»).
 - Il front end non calcola: mostra i valori che arrivano dal core, in centesimi interi, e li formatta soltanto.
 
@@ -165,12 +165,28 @@ Le cose vecchie stanno chiuse: nell'Excel (13) le versioni precedenti sono nella
 - Bersagli di almeno 32 px nelle righe e 44 px per le azioni principali.
 - Suggerimenti e legende compaiono anche col fuoco da tastiera, non solo col mouse, e si chiudono con Esc.
 - Finestre e pannelli: il fuoco entra all'apertura, resta dentro e torna al punto di partenza alla chiusura; Esc chiude.
-- Animazioni tra 150 e 300 ms, solo su opacità e posizione; con «riduci movimento» attivo nel sistema si spengono.
 - Interfaccia e messaggi in italiano; nomi nel codice in inglese. Nessun dato personale nei log.
 
-## 7. Cosa non è ancora disegnato
+## 7. Proposte mie, da confermare
+
+Queste regole non vengono da una schermata né da una scelta di user1: sono proposte.
+
+- Il messaggio a comparsa sparisce da solo dopo 5 secondi.
+- La verifica di un campo parte quando si esce dal campo, non a ogni tasto.
+- Animazioni tra 150 e 300 ms, solo su opacità e posizione; con «riduci movimento» attivo nel sistema si spengono.
+- Al primo avvio il tema è Chiaro. La scelta si salva nelle impostazioni locali del computer, non nella cartella condivisa.
+- Bersagli di almeno 32 px nelle righe e 44 px per le azioni principali (le misure del componente «Pulsante icona»).
+
+## 8. Da decidere
+
+- **Licenza di Inter:** Inter è distribuito con licenza SIL OFL 1.1, che non è nell'elenco delle licenze ammesse dal progetto (`pnpm licenses:check`). Serve una decisione prima di includere il carattere nel pacchetto.
+- **«4/4» nella riga dei totali per mese della 06:** user1 ha scelto «4 su 4» ovunque, ma lì le colonne sono larghe 34 px e la scritta a parole non ci sta. Nelle schermate è rimasto «4/4»; l'alternativa è allargare le colonne o togliere quei totali.
+- **Testi dei suggerimenti sui passi 1, 2 e 3 del subentro:** sono una proposta.
+
+## 9. Cosa non è ancora disegnato
 
 - Gli stati di caricamento e di errore di ogni schermata (ci sono solo gli esempi della 21).
 - I passi 1, 2, 4, 5 e 6 del subentro e i passi 2–5 del nuovo appartamento.
 - La voce «Come il computer» per il tema: oggi la scelta è solo Chiaro o Scuro.
 - Il prototipo cliccabile esiste solo per le schermate chiare.
+- La pagina scura è una copia di quella chiara: dopo ogni giro di modifiche alle schermate chiare va rigenerata.

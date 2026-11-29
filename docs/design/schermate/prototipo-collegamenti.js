@@ -47,7 +47,7 @@ const L = [
   [S.p2, 'Rivedi (4)', 'none', null], // la bolletta in 03 è quella appena confermata
   [S.p2, 'Rivedi', 'none', null], // riga «4 voci da rivedere»: la prima è la bolletta appena confermata
   [S.p2, 'Controlla il bonifico', 'go', S.s04], [S.p2, 'Apri la scadenza', 'go', S.s15], [S.p2, 'Apri il conguaglio', 'go', S.s08],
-  [S.p2, 'Via dei Tigli 4', 'go', S.s08, { n: 1 }], [S.p2, 'Vicolo del Pozzo 7', 'go', S.s06, { n: 1 }],
+  [S.p2, 'Via dei Tigli 4', 'go', S.s08], [S.p2, 'Vicolo del Pozzo 7', 'go', S.s06],
 
   // 3 · Affitto di Giulia: prima il bonifico da verificare, il sollecito solo dalla 06
   [S.home, 'Controlla il bonifico', 'go', S.s04], [S.s06, 'Controlla il bonifico', 'go', S.s04],
@@ -58,10 +58,10 @@ const L = [
 
   [S.p3a, 'Prima controlla: un bonifico del 05/11 potrebbe essere suo', 'go', S.s04],
   [S.p3b, 'Prima controlla: un bonifico del 05/11 potrebbe essere suo', 'go', S.s04],
-  [S.home, 'Vicolo del Pozzo 7', 'go', S.s06, { n: 1 }],
+  [S.home, 'Vicolo del Pozzo 7', 'go', S.s06],
 
   // 4 · Segnare un saldo del conguaglio
-  [S.home, 'Apri il conguaglio', 'go', S.s08], [S.home, 'Apri la scadenza', 'go', S.s15], [S.home, 'Via dei Tigli 4', 'go', S.s08, { n: 1 }],
+  [S.home, 'Apri il conguaglio', 'go', S.s08], [S.home, 'Apri la scadenza', 'go', S.s15], [S.home, 'Via dei Tigli 4', 'go', S.s08],
   [S.s08, 'Segna un saldo', 'ov', S.p4a], [S.p4a, 'Annulla', 'close'],
   [S.p4a, 'Segna saldato', 'go', S.p4b], [S.p4b, 'Annulla', 'go', S.s08],
   [S.s08, 'Anna V.', 'go', S.s10], [S.p4b, 'Anna V.', 'go', S.s10],
