@@ -1,0 +1,1261 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mascotte · sistemi animabili</title>
+    <style>
+      :root {
+        --bg: #f4f0e8;
+        --card: #fff;
+        --ink: #17161c;
+        --mut: #57535f;
+        --line: #e3ddd0;
+        --tile: #fbf8f2;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      ::selection {
+        background: #17161c;
+        color: #f4f0e8;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.45 -apple-system,
+          'Segoe UI',
+          system-ui,
+          sans-serif;
+        padding: 32px 16px 56px;
+      }
+      main {
+        max-width: 1180px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.1;
+        margin: 0 0 10px;
+        letter-spacing: -0.01em;
+      }
+      .lead {
+        color: var(--mut);
+        max-width: 76ch;
+        margin: 0 0 8px;
+      }
+      .rules {
+        color: var(--mut);
+        max-width: 76ch;
+        margin: 0 0 28px;
+        font-size: 13px;
+      }
+      .sys {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 20px;
+        margin: 0 0 18px;
+        break-inside: avoid;
+      }
+      .head {
+        display: flex;
+        gap: 24px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+      .head > div:first-child {
+        flex: 1 1 360px;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+      .idea {
+        margin: 0;
+        color: var(--mut);
+        max-width: 62ch;
+      }
+      .sig {
+        margin: 6px 0 0;
+        font-size: 13px;
+      }
+      .syms {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .syms .t {
+        border-radius: 10px;
+        padding: 8px 10px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .syms .lt {
+        background: #fff;
+        border: 1px solid var(--line);
+        color: #17161c;
+        --sbg: #fff;
+      }
+      .syms .dk {
+        background: #17161c;
+        color: #fff;
+        --sbg: #17161c;
+      }
+      .syms .co {
+        background: #f6e7da;
+        padding: 6px;
+        border-radius: 14px;
+      }
+      .states {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+      }
+      @media (max-width: 760px) {
+        .states {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      .cell {
+        background: var(--tile);
+        border-radius: 12px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+      .cell .cap {
+        font-size: 12.5px;
+        text-align: center;
+        min-height: 2.6em;
+        color: var(--ink);
+      }
+      .frames {
+        display: flex;
+        gap: 4px;
+        border-top: 1px dashed var(--line);
+        padding-top: 6px;
+      }
+      .frames svg {
+        background: #fff;
+        border-radius: 6px;
+      }
+      .toast {
+        margin-top: 14px;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 8px 14px 8px 10px;
+        box-shadow: 0 4px 14px rgba(23, 22, 28, 0.08);
+      }
+      .toast b {
+        font-weight: 600;
+      }
+      .toast span.u {
+        color: #2c4fa3;
+        font-weight: 600;
+        margin-left: 6px;
+      }
+      .foot {
+        color: var(--mut);
+        font-size: 13px;
+        max-width: 80ch;
+        margin-top: 22px;
+      }
+
+      /* rig animation */
+      .mx .all,
+      .mx .e,
+      .mx .hd,
+      .mx .tail,
+      .mx .ws,
+      .mx .wl,
+      .mx .wr,
+      .mx .sheet,
+      .mx .z {
+        transform-box: fill-box;
+      }
+      .mx .all {
+        transform-origin: 50% 100%;
+      }
+      .st-idle .e {
+        transform-origin: center;
+        animation: blink 4s infinite;
+      }
+      .st-idle .all {
+        animation: breathe 3s ease-in-out infinite;
+      }
+      .st-idle .tail {
+        transform-origin: 0% 50%;
+        animation: flickIdle 4s ease-in-out infinite;
+      }
+      .st-read .hd {
+        transform-origin: 50% 90%;
+        animation: tilt 2.4s ease-in-out infinite;
+      }
+      .st-read .e {
+        animation: scan 1.2s ease-in-out infinite;
+      }
+      .st-read .line {
+        stroke-dasharray: 100;
+        animation: draw 2.4s ease-in-out infinite;
+      }
+      .st-read .sheet {
+        transform-origin: 50% 100%;
+        animation: nudge 2.4s ease-in-out infinite;
+      }
+      .st-ok .all {
+        animation: hop 1.4s cubic-bezier(0.3, 0.7, 0.4, 1) infinite;
+      }
+      .st-ok .ws {
+        transform-origin: 0% 0%;
+        animation: flapS 1.4s ease-out infinite;
+      }
+      .st-ok .wl {
+        transform-origin: 85% 15%;
+        animation: flapL 1.4s ease-out infinite;
+      }
+      .st-ok .wr {
+        transform-origin: 15% 15%;
+        animation: flapR 1.4s ease-out infinite;
+      }
+      .st-ok .tail {
+        transform-origin: 0% 50%;
+        animation: flick 1.4s ease-out infinite;
+      }
+      .st-empty .all {
+        animation: breathe 4.5s ease-in-out infinite;
+      }
+      .st-empty .z {
+        animation: zz 3s ease-out infinite;
+      }
+      .sys-s4 .tail {
+        transform-origin: 40% 85%;
+      }
+      .sys-s4.st-read .tail {
+        animation: rock 2.4s ease-in-out infinite;
+      }
+      @keyframes blink {
+        0%,
+        91%,
+        100% {
+          transform: scaleY(1);
+        }
+        95% {
+          transform: scaleY(0.1);
+        }
+      }
+      @keyframes breathe {
+        50% {
+          transform: scale(1.015, 1.035);
+        }
+      }
+      @keyframes flickIdle {
+        0%,
+        78%,
+        100% {
+          transform: rotate(0);
+        }
+        84% {
+          transform: rotate(-16deg);
+        }
+        90% {
+          transform: rotate(4deg);
+        }
+      }
+      @keyframes tilt {
+        0%,
+        100% {
+          transform: rotate(0);
+        }
+        50% {
+          transform: rotate(-7deg);
+        }
+      }
+      @keyframes scan {
+        0%,
+        100% {
+          transform: translateX(-1.6px);
+        }
+        50% {
+          transform: translateX(1.6px);
+        }
+      }
+      @keyframes draw {
+        0% {
+          stroke-dashoffset: 100;
+        }
+        65%,
+        100% {
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes nudge {
+        0%,
+        100% {
+          transform: rotate(0);
+        }
+        50% {
+          transform: rotate(-4deg);
+        }
+      }
+      @keyframes hop {
+        0% {
+          transform: translateY(0) scale(1, 1);
+        }
+        12% {
+          transform: translateY(0) scale(1.08, 0.9);
+        }
+        35% {
+          transform: translateY(-11px) scale(0.95, 1.06);
+        }
+        55% {
+          transform: translateY(0) scale(1.06, 0.94);
+        }
+        70%,
+        100% {
+          transform: translateY(0) scale(1);
+        }
+      }
+      @keyframes flapS {
+        0%,
+        12%,
+        60%,
+        100% {
+          transform: rotate(0);
+        }
+        28% {
+          transform: rotate(-28deg);
+        }
+        44% {
+          transform: rotate(-8deg);
+        }
+      }
+      @keyframes flapL {
+        0%,
+        12%,
+        60%,
+        100% {
+          transform: rotate(0);
+        }
+        30% {
+          transform: rotate(35deg);
+        }
+      }
+      @keyframes flapR {
+        0%,
+        12%,
+        60%,
+        100% {
+          transform: rotate(0);
+        }
+        30% {
+          transform: rotate(-35deg);
+        }
+      }
+      @keyframes flick {
+        0%,
+        20%,
+        70%,
+        100% {
+          transform: rotate(0);
+        }
+        38% {
+          transform: rotate(-20deg);
+        }
+      }
+      @keyframes rock {
+        0%,
+        100% {
+          transform: rotate(0);
+        }
+        50% {
+          transform: rotate(-8deg);
+        }
+      }
+      @keyframes zz {
+        0% {
+          opacity: 0;
+          transform: translate(0, 0) scale(0.6);
+        }
+        25% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+          transform: translate(6px, -14px) scale(1);
+        }
+      }
+      .mx .shd {
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      .st-ok .shd {
+        animation: shrink 1.4s cubic-bezier(0.3, 0.7, 0.4, 1) infinite;
+      }
+      @keyframes shrink {
+        35% {
+          transform: scale(0.6);
+          opacity: 0.08;
+        }
+        70%,
+        100% {
+          transform: scale(1);
+        }
+      }
+      .mx .fl {
+        transform-box: fill-box;
+      }
+      .sys-s10.st-idle .fl {
+        animation: float 3s ease-in-out infinite;
+      }
+      @keyframes float {
+        50% {
+          transform: translateY(-3px);
+        }
+      }
+      .px .all,
+      .px .e,
+      .px .hd,
+      .px .tail,
+      .px .ws,
+      .px .wl,
+      .px .wr {
+        animation-timing-function: steps(3, jump-none) !important;
+      }
+      .b2 {
+        opacity: 0;
+      }
+      .mx .b1 {
+        animation: boil1 0.5s steps(1) infinite;
+      }
+      .mx .b2 {
+        animation: boil2 0.5s steps(1) infinite;
+      }
+      @keyframes boil1 {
+        0% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0;
+        }
+      }
+      @keyframes boil2 {
+        0% {
+          opacity: 0;
+        }
+        50% {
+          opacity: 1;
+        }
+      }
+      .badge {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 7px;
+        border-radius: 20px;
+        background: #e35d27;
+        color: #fff;
+        margin-left: 8px;
+        vertical-align: 3px;
+      }
+      .group {
+        font-size: 15px;
+        font-weight: 600;
+        margin: 26px 0 10px;
+        color: var(--mut);
+      }
+      .mx .ring,
+      .mx .wave {
+        transform-box: fill-box;
+      }
+      .mx .ring {
+        transform-origin: center;
+      }
+      .st-read .ring {
+        animation: spin 5s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .mx .wave {
+        transform-origin: 0% 100%;
+      }
+      .st-idle .wave {
+        animation: wave 3s ease-in-out infinite;
+      }
+      .st-ok .wave {
+        animation: wave 1.4s ease-in-out infinite;
+      }
+      @keyframes wave {
+        0%,
+        100% {
+          transform: rotate(0);
+        }
+        25% {
+          transform: rotate(-18deg);
+        }
+        50% {
+          transform: rotate(8deg);
+        }
+        75% {
+          transform: rotate(-12deg);
+        }
+      }
+      .mx .wu {
+        transform-box: fill-box;
+        transform-origin: 30% 100%;
+      }
+      .st-idle .wu {
+        animation: flapU 3s ease-in-out infinite;
+      }
+      .st-ok .wu {
+        animation: flapU 1.4s ease-out infinite;
+      }
+      @keyframes flapU {
+        0%,
+        60%,
+        100% {
+          transform: rotate(0);
+        }
+        25% {
+          transform: rotate(-16deg);
+        }
+        42% {
+          transform: rotate(6deg);
+        }
+      }
+      .fr * {
+        animation-play-state: paused !important;
+        animation-delay: var(--d) !important;
+      }
+      .static * {
+        animation: none !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .mx * {
+          animation: none !important;
+        }
+      }
+      @media print {
+        body {
+          background: #fff;
+          padding: 0;
+        }
+        .sys {
+          border-color: #ccc;
+        }
+        .toast {
+          box-shadow: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <pattern id="d25" width="2" height="2" patternUnits="userSpaceOnUse">
+          <rect width="2" height="2" fill="#fff" />
+          <rect width="1" height="1" fill="#111" />
+        </pattern>
+        <pattern id="d50" width="2" height="2" patternUnits="userSpaceOnUse">
+          <rect width="2" height="2" fill="#fff" />
+          <rect width="1" height="1" fill="#111" />
+          <rect x="1" y="1" width="1" height="1" fill="#111" />
+        </pattern>
+        <radialGradient id="g3body" cx="35%" cy="28%" r="80%">
+          <stop offset="0" stop-color="#A47A58" />
+          <stop offset=".6" stop-color="#6B4A33" />
+          <stop offset="1" stop-color="#4A3020" />
+        </radialGradient>
+        <radialGradient id="g3face" cx="38%" cy="32%" r="75%">
+          <stop offset="0" stop-color="#FFA068" />
+          <stop offset=".65" stop-color="#E35D27" />
+          <stop offset="1" stop-color="#B8441A" />
+        </radialGradient>
+        <radialGradient id="g3wing" cx="40%" cy="30%" r="80%">
+          <stop offset="0" stop-color="#7A5840" />
+          <stop offset="1" stop-color="#3E2A1C" />
+        </radialGradient>
+        <radialGradient id="g3beak" cx="40%" cy="30%" r="80%">
+          <stop offset="0" stop-color="#5A4434" />
+          <stop offset="1" stop-color="#1E1510" />
+        </radialGradient>
+        <filter id="fsoft" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="2.5" />
+        </filter>
+        <filter id="fb1" x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency=".06" numOctaves="2" seed="1" />
+          <feDisplacementMap
+            in="SourceGraphic"
+            scale="2.6"
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
+        <filter id="fb2" x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency=".06" numOctaves="2" seed="9" />
+          <feDisplacementMap
+            in="SourceGraphic"
+            scale="2.6"
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
+      </defs>
+    </svg>
+    <main>
+      <h1>Mascotte · sistemi animabili</h1>
+      <p class="lead">
+        Non più illustrazioni: personaggi costruiti a pezzi (corpo, occhi, becco, ala, coda, zampe),
+        ognuno animabile in CSS, con un simbolo a un colore che regge a 16 px. Interpreto «in modo
+        attivo» così: la mascotte <b>reagisce a quello che fa l'app</b> (legge, conferma, riposa).
+        Ogni sistema è mostrato negli stessi quattro stati, animati dal vivo, con sotto quattro
+        fotogrammi fermi (per la stampa).
+      </p>
+      <p class="rules">
+        Restano le regole sui soldi: mai vicino agli importi, al massimo una per schermata, niente
+        facce tristi o preoccupate, si spegne dalle Impostazioni, con «riduci movimento» resta
+        ferma.
+      </p>
+      <div id="out"></div>
+      <p class="foot">
+        Colori provvisori, tutti dal pettirosso. Quando ne scegli uno o due, li estendo a quercia,
+        casa e documenti con le stesse regole di costruzione.
+      </p>
+    </main>
+
+    <script>
+      const C = {
+        body: '#6B4A33',
+        wing: '#4E3626',
+        dark: '#241A14',
+        orange: '#E35D27',
+        face: '#E35D27',
+        cream: '#F4E9D8',
+        blush: '#F29B9B',
+        hl: '#fff',
+        paper: '#fff',
+        gap: 'none',
+      };
+      const M = {
+        body: 'currentColor',
+        wing: 'currentColor',
+        dark: 'currentColor',
+        orange: 'currentColor',
+        face: 'var(--sbg)',
+        cream: 'var(--sbg)',
+        blush: 'none',
+        hl: 'var(--sbg)',
+        paper: 'var(--sbg)',
+        gap: 'var(--sbg)',
+      };
+
+      // eyes: list of [cx,cy,rx,ry]; drawn as one group so blink/scan act on both
+      function eyes(list, st, P, hl = true) {
+        const look = st === 'read' ? [-1.2, 1] : [0, 0];
+        return `<g class="e">${list
+          .map(([x, y, rx, ry]) => {
+            x += look[0];
+            y += look[1];
+            if (st === 'ok')
+              return `<path d="M${x - rx} ${y + 1} Q${x} ${y - ry * 1.1} ${x + rx} ${y + 1}" fill="none" stroke="${P.dark}" stroke-width="${Math.max(1.8, rx * 0.55)}" stroke-linecap="round"/>`;
+            if (st === 'empty')
+              return `<path d="M${x - rx} ${y} Q${x} ${y + ry * 0.7} ${x + rx} ${y}" fill="none" stroke="${P.dark}" stroke-width="${Math.max(1.8, rx * 0.55)}" stroke-linecap="round"/>`;
+            return (
+              `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${P.dark}"/>` +
+              (hl
+                ? `<circle cx="${x + rx * 0.32}" cy="${y - ry * 0.36}" r="${Math.max(0.9, rx * 0.32)}" fill="${P.hl}"/>`
+                : '')
+            );
+          })
+          .join('')}</g>`;
+      }
+      const legs = (d, P, w = 3) =>
+        `<path d="${d}" fill="none" stroke="${P.dark}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+      const SYS = [
+        {
+          id: 's1',
+          n: 'Tondo, di fronte',
+          idea: 'Una pallina vista di fronte: la faccia arancio è il centro di tutto, le ali sono due palette ai lati che sbattono. La costruzione delle mascotte giapponesi e di quelle dei fast food: un corpo, una faccia, due appendici.',
+          sig: 'Firma: la «pettorina» arancio che fa da faccia.',
+          draw: (P, st) => `<g class="all">
+     ${legs('M42 84v8M58 84v8M38 92h8M54 92h8', P)}
+     <g class="wl"><ellipse cx="17" cy="62" rx="7" ry="13" transform="rotate(25 17 62)" fill="${P.wing}"/></g>
+     <g class="wr"><ellipse cx="83" cy="62" rx="7" ry="13" transform="rotate(-25 83 62)" fill="${P.wing}"/></g>
+     <ellipse cx="50" cy="55" rx="30" ry="32" fill="${P.body}"/>
+     <path d="M50 34 C64 34 74 44 74 57 C74 72 63 83 50 85 C37 83 26 72 26 57 C26 44 36 34 50 34Z" fill="${P.face}"/>
+     <ellipse cx="50" cy="80" rx="12" ry="5.5" fill="${P.cream}"/>
+     <g class="hd">
+       <path d="M48 24 C46 16 53 13 55 19" fill="none" stroke="${P.body}" stroke-width="3" stroke-linecap="round"/>
+       ${eyes(
+         [
+           [41, 50, 3.6, 4.8],
+           [59, 50, 3.6, 4.8],
+         ],
+         st,
+         P,
+       )}
+       <polygon points="46,57 54,57 50,63" fill="${P.dark}"/>
+     </g></g>`,
+        },
+        {
+          id: 's2',
+          n: 'Profilo geometrico',
+          idea: 'Di profilo, fatto di pezzi netti: goccia per il corpo, triangoli per becco, ala e coda, un grande occhio cerchiato. Ogni pezzo ruota attorno al suo perno, come una marionetta di carta.',
+          sig: "Firma: l'occhio cerchiato e il colpo di coda.",
+          draw: (P, st) => `<g class="all">
+     <g class="tail"><polygon points="78,52 98,40 94,62" fill="${P.wing}"/></g>
+     ${legs('M46 78l-2 12M58 76l2 14M38 90h8M56 90h8', P)}
+     <path d="M20 54 C20 36 38 28 54 32 L84 50 L56 78 C34 82 20 72 20 54Z" fill="${P.body}"/>
+     <path d="M21 58 C23 70 33 79 47 80 L56 78 C52 64 44 54 31 50 C26 50 22 53 21 58Z" fill="${P.face}"/>
+     <path d="M47 80 L56 78 L64 70 C58 76 52 79 47 80Z" fill="${P.cream}"/>
+     <g class="ws"><polygon points="50,46 82,52 56,68" fill="${P.wing}"/><path d="M58 52L76 53M60 58L71 58" stroke="${P.body}" stroke-width="1.6"/></g>
+     <g class="hd"><polygon points="21,45 7,49 21,52" fill="${P.dark}"/>
+       <circle cx="34" cy="43" r="6.6" fill="${P.cream}"/>
+       ${eyes([[33.4, 43, 3.6, 3.6]], st, P)}</g></g>`,
+        },
+        {
+          id: 's3',
+          n: 'Linea viva',
+          idea: "Un solo tratto continuo, una sola macchia di colore: il petto. Quando l'app lavora il tratto si ridisegna da solo. Il genere delle illustrazioni a linea di Notion, portato in movimento.",
+          sig: "Firma: la linea che si disegna mentre l'app legge.",
+          draw: (P, st) => `<g class="all">
+     <path d="M26 56 C30 70 40 78 52 78 C54 66 48 56 38 52 C32 51 28 52 26 56Z" fill="${P.orange}"/>
+     <g class="tail"><path d="M79 52 L96 42 L92 62 L80 60" fill="none" stroke="${P.dark}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></g>
+     <path class="line" pathLength="100" d="M24 50 C24 34 40 26 54 28 C72 31 82 44 80 58 C78 74 64 82 50 80 C36 78 24 68 24 50Z" fill="none" stroke="${P.dark}" stroke-width="3" stroke-linecap="round"/>
+     <g class="ws"><path d="M52 54 C62 50 72 55 74 65" fill="none" stroke="${P.dark}" stroke-width="3" stroke-linecap="round"/></g>
+     ${legs('M46 80L44 92M58 79L60 92M40 92h8M56 92h8', P)}
+     <g class="hd"><path d="M25 44 L12 47.5 L25 51" fill="${P.paper}" stroke="${P.dark}" stroke-width="3" stroke-linejoin="round"/>
+       ${eyes([[37, 43, 2.7, 2.9]], st, P, false)}</g></g>`,
+        },
+      ];
+
+      // ---------- pixel systems ----------
+      const pad = (rows) => {
+        const w = rows[0].length + 2;
+        return ['.'.repeat(w), ...rows.map((r) => '.' + r + '.'), '.'.repeat(w)];
+      };
+      const mirror = (half) => half.map((h) => h + h.split('').reverse().join(''));
+      const BIT = pad([
+        '................',
+        '......bbbb......',
+        '....bbbbbbbb....',
+        '...bbebbbbbbb...',
+        '.kkbffbbbbbbb...',
+        '...ffffbbwwbbtt.',
+        '..fffffbwwwwbttt',
+        '..ffffffbwwwbbt.',
+        '..fffffffbbbbb..',
+        '...ffffffbbbbb..',
+        '...cffffcbbbb...',
+        '....cccccbbb....',
+        '.....cccc.......',
+        '......l..l......',
+        '......l..l......',
+        '.....ll.ll......',
+      ]);
+      const GAME = pad(
+        mirror([
+          '........',
+          '.......t',
+          '.....bbb',
+          '...bbbbb',
+          '..bbffff',
+          '.bbffeff',
+          '.bfffeff',
+          'wbfffffk',
+          'wbffffff',
+          'wbbfffcc',
+          '.wbbfccc',
+          '..bbbccc',
+          '...bbbbb',
+          '....bbbb',
+          '....l...',
+          '...ll...',
+        ]),
+      );
+      function pixelSys(map, kind, P, st) {
+        const n = map.length,
+          s = 100 / n,
+          mono = P === M,
+          G = { legs: [], tail: [], wl: [], wr: [], ws: [], body: [], hd: [], e: [] };
+        const at = (x, y) => (map[y] && map[y][x]) || '.';
+        const grp = (c, x) =>
+          c === 'l'
+            ? 'legs'
+            : c === 't'
+              ? kind === 'bit'
+                ? 'tail'
+                : 'hd'
+              : c === 'w'
+                ? kind === 'bit'
+                  ? 'ws'
+                  : x < n / 2
+                    ? 'wl'
+                    : 'wr'
+                : c === 'k'
+                  ? 'hd'
+                  : c === 'e'
+                    ? 'e'
+                    : 'body';
+        const ink = mono ? 'currentColor' : kind === 'bit' ? '#111' : '#1B1310',
+          paper = mono ? 'var(--sbg)' : '#fff';
+        const col = (c, x, y) => {
+          if (kind === 'bit')
+            return {
+              b: ink,
+              t: ink,
+              k: ink,
+              l: ink,
+              w: mono ? ink : 'url(#d50)',
+              f: mono ? paper : 'url(#d25)',
+              c: paper,
+              e: paper,
+            }[c];
+          if (mono)
+            return { f: 'var(--sbg)', c: 'var(--sbg)', e: 'currentColor' }[c] || 'currentColor';
+          return {
+            b: y < 7 && x < 8 ? '#8A6448' : '#6B4A33',
+            f: y >= 5 && y <= 7 && (x === 5 || x === 6 || x === 13) ? '#F28A4E' : '#E35D27',
+            c: '#F4E9D8',
+            k: '#3A2A20',
+            w: '#4E3626',
+            l: '#3A2A20',
+            e: '#1B1310',
+            t: '#6B4A33',
+          }[c];
+        };
+        const r = (x, y, f, w = 1, h = 1) =>
+          `<rect x="${(x * s).toFixed(2)}" y="${(y * s).toFixed(2)}" width="${(w * s + 0.05).toFixed(2)}" height="${(h * s + 0.05).toFixed(2)}" fill="${f}"/>`;
+        const eyesAlt = st === 'ok' || st === 'empty';
+        for (let y = 0; y < n; y++)
+          for (let x = 0; x < n; x++) {
+            let c = at(x, y);
+            if (c === '.') {
+              const nb = [
+                [1, 0],
+                [-1, 0],
+                [0, 1],
+                [0, -1],
+              ]
+                .map(([dx, dy]) => at(x + dx, y + dy))
+                .find((v) => v !== '.');
+              if (nb) G[grp(nb, x)].push(r(x, y, ink));
+              continue;
+            }
+            if (c === 'e' && eyesAlt) {
+              G.body.push(r(x, y, col(kind === 'bit' ? 'b' : 'f', x, y)));
+              continue;
+            }
+            G[grp(c, x)].push(r(x, y, col(c, x, y)));
+          }
+        const eyeCells = [];
+        map.forEach((row, y) =>
+          row.split('').forEach((c, x) => {
+            if (c === 'e') eyeCells.push([x, y]);
+          }),
+        );
+        const tops = eyeCells.filter(([x, y]) => at(x, y - 1) !== 'e');
+        const dark = kind === 'bit' ? paper : ink;
+        if (st === 'ok')
+          tops.forEach(([x, y]) =>
+            G.e.push(
+              r(x - 0.5, y + 0.5, dark, 0.5, 0.5),
+              r(x, y, dark, 1, 0.5),
+              r(x + 1, y + 0.5, dark, 0.5, 0.5),
+            ),
+          );
+        else if (st === 'empty')
+          tops.forEach(([x, y]) =>
+            G.e.push(r(x - 0.5, y + (kind === 'bit' ? 0.35 : 1), dark, 2, 0.4)),
+          );
+        else if (kind === 'game' && !mono)
+          tops.forEach(([x, y]) => G.e.push(r(x + 0.5, y, '#fff', 0.5, 0.5)));
+        const g = (k) =>
+          G[k].length ? `<g class="${k === 'body' ? 'bd' : k}">${G[k].join('')}</g>` : '';
+        return `<g class="all" shape-rendering="crispEdges">${g('legs')}${g('tail')}${g('wl')}${g('wr')}${g('body')}${g('ws')}<g class="hd">${G.hd.join('')}${g('e')}</g></g>`;
+      }
+      const NEW = [
+        {
+          id: 's6',
+          n: 'Bitmap a un bit',
+          idea: 'Sedici per sedici quadretti, solo bianco e nero, il petto fatto di retino. Si muove a scatti, un fotogramma alla volta, come le prime icone dei computer. Nasce già perfetto a 16 px.',
+          sig: 'Firma: il retino del petto e il movimento a scatti.',
+          px: true,
+          draw: (P, st) => pixelSys(BIT, 'bit', P, st),
+        },
+        {
+          id: 's7',
+          n: 'Sprite da videogioco',
+          idea: "Pixel a colori con il contorno scuro, due toni di luce e l'occhio lucido: un personaggio da gioco a 16 bit, visto di fronte. Salta come in un platform.",
+          sig: "Firma: il contorno scuro e il riflesso nell'occhio.",
+          px: true,
+          draw: (P, st) => pixelSys(GAME, 'game', P, st),
+        },
+        {
+          id: 's8',
+          n: 'Brutalista',
+          idea: 'Blocchi squadrati, contorno nero spesso, ombra piena spostata, un solo colore che urla. Nessuna curva morbida: il pettirosso come un cartello.',
+          sig: "Firma: il blocco con l'ombra nera e l'arancio di sicurezza.",
+          draw: (P, st) => {
+            const ink = P.dark,
+              mono = P === M,
+              conc = mono ? 'var(--sbg)' : '#E9E5DC',
+              org = mono ? 'currentColor' : '#FF4F00';
+            const sw = `stroke="${ink}" stroke-width="4" stroke-linejoin="miter"`;
+            const eye =
+              st === 'ok'
+                ? `<path d="M33 46 l5 -6 l5 6" fill="none" stroke="${ink}" stroke-width="4"/>`
+                : st === 'empty'
+                  ? `<path d="M32 44 h11" stroke="${ink}" stroke-width="4"/>`
+                  : `<rect x="${st === 'read' ? 32 : 33}" y="${st === 'read' ? 40 : 38}" width="9" height="9" fill="${ink}"/><rect x="${st === 'read' ? 37 : 38}" y="${st === 'read' ? 41 : 39}" width="3" height="3" fill="${conc}"/>`;
+            return `<g class="all">
+       <rect x="38" y="82" width="5" height="12" fill="${ink}"/><rect x="56" y="82" width="5" height="12" fill="${ink}"/>
+       <g class="tail"><polygon points="80,36 98,26 98,46 80,50" fill="${conc}" ${sw}/></g>
+       <rect x="29" y="31" width="56" height="52" fill="${ink}"/>
+       <rect x="24" y="26" width="56" height="52" fill="${conc}" ${sw}/>
+       <rect x="24" y="50" width="30" height="28" fill="${org}" ${sw}/>
+       <g class="ws"><rect x="52" y="50" width="24" height="12" fill="${ink}"/></g>
+       <rect x="44" y="18" width="5" height="9" fill="${ink}"/>
+       <g class="hd"><polygon points="24,38 8,43 24,48" fill="${ink}"/>${`<g class="e">${eye}</g>`}</g></g>`;
+          },
+        },
+        {
+          id: 's9',
+          n: '3D morbido',
+          idea: "Volumi gonfi con luce morbida, riflessi e ombra a terra: un pupazzo di plastilina in tasca. Quando salta l'ombra si stringe. È lo stile delle mascotte delle app di oggi.",
+          sig: "Firma: i riflessi lucidi e l'ombra che si stringe nel salto.",
+          draw: (P, st) => {
+            const m = P === M,
+              f = (g, flat) => (m ? flat : `url(#${g})`);
+            return `<ellipse class="shd" cx="50" cy="93" rx="24" ry="4" fill="${m ? 'none' : '#000'}" opacity=".18" filter="${m ? '' : 'url(#fsoft)'}"/>
+     <g class="all">
+       <ellipse cx="41" cy="90" rx="6" ry="3.4" fill="${f('g3beak', P.dark)}"/><ellipse cx="59" cy="90" rx="6" ry="3.4" fill="${f('g3beak', P.dark)}"/>
+       <g class="wl"><ellipse cx="18" cy="62" rx="8" ry="13" transform="rotate(25 18 62)" fill="${f('g3wing', P.wing)}"/></g>
+       <g class="wr"><ellipse cx="82" cy="62" rx="8" ry="13" transform="rotate(-25 82 62)" fill="${f('g3wing', P.wing)}"/></g>
+       <ellipse cx="50" cy="56" rx="32" ry="33" fill="${f('g3body', P.body)}"/>
+       <ellipse cx="50" cy="60" rx="24" ry="24" fill="${f('g3face', P.face)}"/>
+       <ellipse cx="50" cy="81" rx="12" ry="5" fill="${m ? P.cream : '#F7EEE2'}"/>
+       ${m ? '' : `<ellipse cx="38" cy="34" rx="10" ry="5" fill="#fff" opacity=".35" transform="rotate(-25 38 34)"/>`}
+       <g class="hd">${eyes(
+         [
+           [41, 54, 4.4, 5.4],
+           [59, 54, 4.4, 5.4],
+         ],
+         st,
+         P,
+       )}
+         <path d="M45 61 Q50 59 55 61 L50 67Z" fill="${f('g3beak', P.dark)}"/></g></g>`;
+          },
+        },
+        {
+          id: 's10',
+          n: 'Astratto, a pezzi',
+          idea: "Mezzo cerchio, cerchio, triangolo, barra: i pezzi non si toccano, stanno sospesi con un po' d'aria tra loro. A riposo galleggiano, quando conferma si ricompongono e saltano.",
+          sig: 'Firma: i pezzi staccati che respirano.',
+          draw: (P, st) => `<g class="all">
+     <rect x="42" y="88" width="4" height="8" fill="${P.dark}"/><rect x="54" y="88" width="4" height="8" fill="${P.dark}"/>
+     <g class="tail"><rect x="72" y="34" width="28" height="9" fill="${P.wing}" transform="rotate(-28 72 38)"/></g>
+     <circle cx="50" cy="68" r="19" fill="${P.orange}"/>
+     <g class="ws"><path d="M58 64 A15 15 0 0 1 73 79 L58 79Z" fill="${P.wing}"/></g>
+     <g class="hd fl"><path d="M26 46 A24 24 0 0 1 74 46Z" fill="${P.body}"/>
+       <polygon points="22,41 8,45 22,49" fill="${P.dark}"/>
+       <circle cx="40" cy="37" r="5" fill="${P.cream}"/>${eyes([[40, 37, 2.4, 2.4]], st, P, false)}</g></g>`,
+        },
+        {
+          id: 's11',
+          n: 'Disegnato a mano',
+          idea: "Pennarello su carta: linea un po' doppia, petto riempito a scarabocchio. La linea «vibra» sempre, come nei cartoni disegnati a mano fotogramma per fotogramma.",
+          sig: 'Firma: la linea che trema anche da ferma.',
+          draw: (P, st) => {
+            const k = P.dark,
+              o = P === M ? 'currentColor' : '#E85A24';
+            const art = `<path d="M30 58 L37 52 L33 66 L44 55 L39 72 L50 60 L47 76 L55 66 L53 78" fill="none" stroke="${o}" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+       <g class="tail"><path d="M79 51 L97 41 M80 55 L95 50 M79 59 L93 61" fill="none" stroke="${k}" stroke-width="2.6" stroke-linecap="round"/></g>
+       <path d="M24 50 C22 34 40 25 55 28 C73 31 83 45 80 59 C77 75 63 83 49 80 C35 77 25 67 24 50" fill="none" stroke="${k}" stroke-width="2.6" stroke-linecap="round"/>
+       <path d="M27 44 C31 32 45 27 57 30 M78 64 C73 76 61 81 50 79" fill="none" stroke="${k}" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>
+       <g class="ws"><path d="M54 53 C63 49 72 54 73 64 M57 58 C63 56 68 59 69 63" fill="none" stroke="${k}" stroke-width="2.2" stroke-linecap="round"/></g>
+       <path d="M46 81 L44 93 M58 80 L60 93 M40 93 L48 92 M56 93 L64 92" fill="none" stroke="${k}" stroke-width="2.4" stroke-linecap="round"/>
+       <g class="hd"><path d="M26 44 L12 47 L26 51" fill="none" stroke="${k}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+         ${eyes([[37, 43, 2.8, 3.2]], st, P, false)}</g>`;
+            return `<g class="all"><g class="boil b1" filter="url(#fb1)">${art}</g><g class="boil b2" filter="url(#fb2)">${art}</g></g>`;
+          },
+        },
+        {
+          id: 's12',
+          n: 'Adesivo',
+          idea: 'Il personaggio come sticker da chat: bordo bianco spesso tutto intorno, ombra morbida, appena storto. Funziona sopra qualsiasi sfondo, chiaro, scuro o colorato.',
+          sig: 'Firma: il bordo bianco che lo stacca da tutto.',
+          draw: (P, st) => {
+            const m = P === M,
+              sil = `<circle cx="52" cy="56" r="28"/><polygon points="72,46 96,34 92,62"/><polygon points="26,50 10,54 26,58"/><path d="M46 84v8M58 84v8" stroke-width="5"/>`;
+            return `<g class="all"><g transform="rotate(-6 50 56)">
+       ${m ? '' : `<g fill="#000" stroke="#000" stroke-width="10" stroke-linejoin="round" opacity=".2" transform="translate(2 3)" filter="url(#fsoft)">${sil}</g>`}
+       <g fill="${m ? 'var(--sbg)' : '#fff'}" stroke="${m ? 'var(--sbg)' : '#fff'}" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">${sil}</g>
+       ${legs('M46 84v8M58 84v8', P, 3.4)}
+       <g class="tail"><polygon points="72,46 96,34 92,62" fill="${P.wing}" stroke="${P.dark}" stroke-width="2" stroke-linejoin="round"/></g>
+       <circle cx="52" cy="56" r="28" fill="${P.body}" stroke="${P.dark}" stroke-width="2"/>
+       <path d="M25 58 C27 73 38 83 52 84 C56 70 52 56 40 50 C33 48 27 51 25 58Z" fill="${P.face}"/>
+       <g class="ws"><ellipse cx="62" cy="62" rx="12" ry="8" transform="rotate(20 62 62)" fill="${P.wing}"/></g>
+       <g class="hd"><polygon points="26,50 10,54 26,58" fill="${P.dark}" stroke="${P.dark}" stroke-width="2" stroke-linejoin="round"/>
+         ${eyes([[39, 47, 4, 4.6]], st, P)}</g></g></g>`;
+          },
+        },
+      ];
+
+      // ---------- refined from the moodboard ----------
+      const pick = (P, color, mono) => (P === M ? mono : color);
+      const REF = [
+        {
+          id: 'sm',
+          n: 'Geometria italiana',
+          idea: "Solo cerchio, quadrato e triangolo, nero e tre colori primari, come nei libri di Munari. Il corpo è un cerchio nero, il petto un quarto rosso, l'ala un quarto blu che si apre, la coda un quadrato che ruota.",
+          sig: 'Firma: il quarto di cerchio blu che si apre come un ventaglio.',
+          draw: (P, st) => {
+            const ink = pick(P, '#111', 'currentColor'),
+              red = pick(P, '#D2322D', 'var(--sbg)'),
+              blu = pick(P, '#2E5DA8', 'var(--sbg)'),
+              yel = pick(P, '#F2B90F', 'currentColor'),
+              wh = pick(P, '#fff', 'var(--sbg)');
+            return `<g class="all">
+       <rect x="44" y="84" width="3" height="12" fill="${ink}"/><rect x="58" y="84" width="3" height="12" fill="${ink}"/>
+       <g class="tail"><rect x="74" y="24" width="18" height="18" transform="rotate(45 83 33)" fill="${ink}"/></g>
+       <circle cx="54" cy="58" r="28" fill="${ink}"/>
+       <path d="M26 58 A28 28 0 0 0 54 86 L54 58Z" fill="${red}"/>
+       <g class="ws"><path d="M54 58 L82 58 A28 28 0 0 1 74 78Z" fill="${blu}"/></g>
+       <g class="hd"><polygon points="28,41 6,48 28,55" fill="${yel}"/>
+         <circle cx="40" cy="44" r="7" fill="${wh}"/>${eyes([[39.4, 44, 3.4, 3.4]], st, Object.assign({}, P, { dark: ink, hl: wh }), false)}</g></g>`;
+          },
+        },
+        {
+          id: 'sk',
+          n: 'Stemma di famiglia',
+          idea: "Il pettirosso dentro un cerchio, come un kamon giapponese: una sola tinta, i dettagli fatti di vuoti. È un sigillo di famiglia; quando l'app lavora l'anello gira come un timbro che si posa.",
+          sig: "Firma: l'anello con un'apertura che gira mentre legge.",
+          draw: (P, st) => {
+            const ink = pick(P, '#1F2A44', 'currentColor'),
+              cut = pick(P, '#F4EEE2', 'var(--sbg)'),
+              ver = pick(P, '#C8402A', 'var(--sbg)');
+            return `<g class="ring"><circle cx="50" cy="50" r="45" fill="none" stroke="${ink}" stroke-width="4.5" stroke-dasharray="262 21" transform="rotate(-100 50 50)"/></g>
+     <g class="all">
+       <path d="M46 80v9M57 80v9" stroke="${ink}" stroke-width="3.4" stroke-linecap="round"/>
+       <g class="tail"><polygon points="74,46 90,36 88,58 76,60" fill="${ink}"/></g>
+       <path d="M24 50 C28 36 40 28 54 30 C68 32 78 42 78 54 C78 70 66 80 52 80 C38 80 28 70 26 58Z" fill="${ink}"/>
+       <path d="M28 58 C30 70 40 77 52 78 C54 68 50 58 42 54 C36 52 31 53 28 58Z" fill="${ver}"/>
+       <g class="ws"><path d="M52 52 C62 46 72 50 76 60 C66 64 56 62 52 52Z" fill="${cut}"/></g>
+       <g class="hd"><polygon points="25,46 13,50 25,54" fill="${ink}"/>
+         ${eyes([[37, 44, 3, 3.2]], st, Object.assign({}, P, { dark: cut }), false)}</g></g>`;
+          },
+        },
+        {
+          id: 'sr',
+          n: "Cartone anni '30",
+          idea: 'Nero pieno, occhi a spicchio, gambe a tubo di gomma, guanto bianco che saluta. I cartoni delle origini: tutto rimbalza, niente sta mai fermo del tutto.',
+          sig: 'Firma: il guanto bianco che saluta e gli occhi a spicchio.',
+          draw: (P, st) => {
+            const ink = pick(P, '#111', 'currentColor'),
+              wh = pick(P, '#fff', 'var(--sbg)'),
+              cr = pick(P, '#F3E6C8', 'var(--sbg)'),
+              yel = pick(P, '#E5A22A', 'currentColor');
+            const eye = (x, y, rx, ry) =>
+              st === 'ok'
+                ? `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${wh}"/><path d="M${x - rx + 1.5} ${y + 2} Q${x} ${y - 5} ${x + rx - 1.5} ${y + 2}" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>`
+                : st === 'empty'
+                  ? `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${wh}"/><path d="M${x - rx} ${y + 1} H${x + rx}" stroke="${ink}" stroke-width="2.4"/>`
+                  : `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${wh}"/><ellipse cx="${x + (st === 'read' ? -1.4 : 0.6)}" cy="${y + 2.5}" rx="${rx * 0.5}" ry="${ry * 0.62}" fill="${ink}"/><path d="M${x + 0.6} ${y + 2.5} l${rx * 0.55} -${ry * 0.6} v${ry * 0.45}Z" fill="${wh}"/>`;
+            return `<g class="all">
+       <g class="legs"><path d="M44 80 C38 88 48 92 42 98 M58 80 C64 88 54 92 60 98" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+         <ellipse cx="38" cy="98" rx="7" ry="3.4" fill="${ink}"/><ellipse cx="64" cy="98" rx="7" ry="3.4" fill="${ink}"/></g>
+       <g class="tail"><polygon points="76,44 94,32 90,56" fill="${ink}"/></g>
+       <circle cx="52" cy="56" r="27" fill="${ink}"/>
+       <path d="M26 58 C28 72 38 81 52 83 C55 70 50 58 40 52 C33 50 28 52 26 58Z" fill="${cr}"/>
+       <g class="wave"><path d="M74 64 C84 60 88 52 86 44" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+         <circle cx="86" cy="39" r="6.5" fill="${wh}" stroke="${ink}" stroke-width="2"/><path d="M83 37v4M86 36v5M89 37v4" stroke="${ink}" stroke-width="1.2"/>
+         <rect x="81.5" y="44.5" width="9" height="3.6" rx="1.4" fill="${wh}" stroke="${ink}" stroke-width="1.8"/></g>
+       <g class="hd"><g class="e">${eye(39, 42, 6, 8.5)}${eye(51, 42, 5.4, 8)}</g>
+         <polygon points="30,52 12,56 30,60" fill="${yel}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/></g></g>`;
+          },
+        },
+      ];
+      // ---------- tattoo family ----------
+      const TAT = [
+        {
+          id: 't1',
+          n: 'Tatuaggio · old school',
+          idea: "Il flash da marinaio degli anni '40: uccello in volo come le rondini, contorno nero pesantissimo, ombre nere piene, solo nero, rosso, giallo e bruno, nastro a coda di rondine con la scritta, stelle e puntini intorno. Il pettirosso che porta a casa.",
+          sig: 'Firma: il volo da rondine, il nero pieno e il nastro «CASA».',
+          draw: (P, st) => {
+            const ink = pick(P, '#111', 'currentColor'),
+              c = (a, b) => pick(P, a, b),
+              red = c('#C8102E', 'var(--sbg)'),
+              yel = c('#F4C20D', 'var(--sbg)'),
+              brn = c('#7A4A22', 'var(--sbg)'),
+              skin = c('#F2E3C2', 'var(--sbg)');
+            const sw = `stroke="${ink}" stroke-width="3.6" stroke-linejoin="round"`;
+            const star = (x, y, r) =>
+              `<path d="M${x} ${y - r} L${x + r * 0.3} ${y - r * 0.3} L${x + r} ${y} L${x + r * 0.3} ${y + r * 0.3} L${x} ${y + r} L${x - r * 0.3} ${y + r * 0.3} L${x - r} ${y} L${x - r * 0.3} ${y - r * 0.3}Z" fill="${yel}" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>`;
+            return `${star(14, 20, 6)}${star(88, 74, 4.5)}<g fill="${ink}"><circle cx="24" cy="30" r="1.4"/><circle cx="8" cy="34" r="1.2"/><circle cx="80" cy="84" r="1.2"/><circle cx="94" cy="64" r="1.4"/></g>
+     <path d="M4 82 L16 80 L16 94 L4 96 L10 89Z" fill="${red}" ${sw}/><path d="M96 82 L84 80 L84 94 L96 96 L90 89Z" fill="${red}" ${sw}/>
+     <path d="M16 80 L22 84 V94 L16 94Z M84 80 L78 84 V94 L84 94Z" fill="${ink}"/>
+     <path d="M22 78 C40 82 60 82 78 78 V92 C60 96 40 96 22 92Z" fill="${skin}" ${sw}/>
+     <text x="50" y="91" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="10" letter-spacing="1.2" fill="${ink}">CASA</text>
+     <g class="all">
+       <path d="M48 42 L60 12 L68 16 L60 44Z" fill="${ink}"/>
+       <g class="tail"><path d="M70 52 L96 42 L84 54 L98 64 L70 60Z" fill="${brn}" ${sw}/><path d="M72 56 L90 46 M74 58 L92 62" stroke="${ink}" stroke-width="2"/></g>
+       <path d="M18 50 C22 40 34 36 48 38 C60 40 70 46 74 55 C66 63 52 67 38 65 C28 64 20 58 18 50Z" fill="${brn}" ${sw}/>
+       <path d="M48 39 C60 41 69 47 73 55 C64 53 56 47 48 39Z" fill="${ink}"/>
+       <path d="M19 52 C22 60 30 65 40 65 C42 57 38 49 30 46 C25 45 21 48 19 52Z" fill="${red}" stroke="${ink}" stroke-width="2.6"/>
+       <path d="M24 56 l3 3 M30 60 l3 2" stroke="${c('#fff', 'var(--sbg)')}" stroke-width="1.8" stroke-linecap="round"/>
+       <g class="wu"><path d="M40 50 C38 34 44 18 56 6 C60 16 62 26 60 34 C62 40 60 46 56 52Z" fill="${brn}" ${sw}/>
+         <path d="M44 44 C46 46 50 46 54 44 M44 36 C46 38 52 38 56 36 M46 28 C48 30 54 30 57 28" fill="none" stroke="${ink}" stroke-width="2"/>
+         <path d="M56 6 C60 16 62 26 60 34 C62 40 60 46 56 52 C58 40 58 22 56 6Z" fill="${ink}"/></g>
+       <path d="M28 40 l5 -1" stroke="${c('#fff', 'var(--sbg)')}" stroke-width="1.8" stroke-linecap="round"/>
+       <g class="hd"><path d="M19 47 L5 50 L19 53Z" fill="${yel}" ${sw}/>
+         <circle cx="28" cy="47" r="4.6" fill="${c('#fff', 'var(--sbg)')}" stroke="${ink}" stroke-width="1.8"/>
+         ${eyes([[27.6, 47, 2.6, 2.6]], st, Object.assign({}, P, { dark: ink, hl: c('#fff', 'var(--sbg)') }))}</g></g>`;
+          },
+        },
+        {
+          id: 't2',
+          n: 'Tatuaggio · fine line',
+          idea: 'Un solo ago sottile: linea finissima, petto fatto di puntini, due stelline. Il tatuaggio piccolo e delicato sul polso; quando legge, la linea si ritraccia.',
+          sig: 'Firma: la linea sottilissima e il petto a puntini.',
+          draw: (P, st) => {
+            const ink = pick(P, '#1A1A1A', 'currentColor');
+            let dots = '';
+            for (let y = 54; y <= 76; y += 3)
+              for (let x = 27; x <= 50; x += 3) {
+                const inside =
+                  (x - 40) ** 2 / 170 + (y - 64) ** 2 / 150 < 1 && x + (y - 54) * 0.35 < 52;
+                if (inside)
+                  dots += `<circle cx="${x + (y % 2) * 1.5}" cy="${y}" r="${(0.45 + (52 - x) / 60).toFixed(2)}" fill="${ink}"/>`;
+              }
+            const star = (x, y, r) =>
+              `<path d="M${x} ${y - r}V${y + r}M${x - r} ${y}H${x + r}" stroke="${ink}" stroke-width=".8" stroke-linecap="round"/>`;
+            return `${star(84, 22, 4)}${star(16, 30, 2.6)}<g class="all">
+       ${dots}
+       <g class="tail"><path d="M77 52 L95 42 L91 62 L79 60 M80 53 L92 46 M80 57 L91 55" fill="none" stroke="${ink}" stroke-width="1.1" stroke-linejoin="round"/></g>
+       <path class="line" pathLength="100" d="M24 50 C24 34 40 26 54 28 C72 31 82 44 80 58 C78 74 64 82 50 80 C36 78 24 68 24 50Z" fill="none" stroke="${ink}" stroke-width="1.2"/>
+       <g class="ws"><path d="M52 54 C62 50 72 55 74 65 M56 58 C63 56 68 59 70 64 M58 62 C63 61 66 63 67 66" fill="none" stroke="${ink}" stroke-width="1" stroke-linecap="round"/></g>
+       <path d="M46 80 L44 92 M58 79 L60 92 M41 92 H47 M57 92 H63" stroke="${ink}" stroke-width="1.1" stroke-linecap="round"/>
+       <g class="hd"><path d="M25 45 L13 48 L25 51" fill="none" stroke="${ink}" stroke-width="1.1" stroke-linejoin="round"/>
+         ${eyes([[36, 43, 1.8, 1.9]], st, Object.assign({}, P, { dark: ink }), false)}</g></g>`;
+          },
+        },
+        {
+          id: 't3',
+          n: 'Tatuaggio · blackwork',
+          idea: 'Nero pieno e puntinato: sagoma nera solida, petto in dotwork che sfuma, dettagli ricavati a vuoto, una cornice geometrica sottile dietro che gira quando lavora.',
+          sig: 'Firma: il nero pieno e la sfumatura a punti.',
+          draw: (P, st) => {
+            const ink = pick(P, '#0E0E0E', 'currentColor'),
+              cut = pick(P, '#FBF8F2', 'var(--sbg)');
+            let dots = '';
+            for (let y = 55; y <= 77; y += 2.6)
+              for (let x = 27; x <= 52; x += 2.6) {
+                const inside =
+                  (x - 40) ** 2 / 175 + (y - 65) ** 2 / 150 < 1 && x + (y - 54) * 0.35 < 52;
+                if (inside)
+                  dots += `<circle cx="${x}" cy="${y}" r="${Math.max(0.3, 1.35 - (x - 27) / 22).toFixed(2)}" fill="${ink}"/>`;
+              }
+            return `<g class="ring"><circle cx="50" cy="52" r="42" fill="none" stroke="${ink}" stroke-width=".8"/>
+       <path d="M50 10 L54 16 L50 22 L46 16Z M50 82 L54 88 L50 94 L46 88Z M8 52 L14 48 L20 52 L14 56Z M80 52 L86 48 L92 52 L86 56Z" fill="${ink}"/></g>
+     <g class="all">
+       <path d="M46 80v10M57 79v10" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+       <g class="tail"><polygon points="76,48 94,38 90,60 78,60" fill="${ink}"/></g>
+       <path d="M24 50 C24 34 40 26 54 28 C72 31 82 44 80 58 C78 74 64 82 50 80 C44 79 38 77 34 73 C42 74 50 70 52 62 C50 56 44 53 36 52 C31 52 27 53 24.5 56Z" fill="${ink}"/>
+       ${dots}
+       <path d="M24.5 56 C27 69 37 78 50 80" fill="none" stroke="${ink}" stroke-width="1.4"/>
+       <g class="ws"><path d="M54 54 C63 50 72 55 74 64 M57 59 C63 57 68 60 69 64" fill="none" stroke="${cut}" stroke-width="1.8" stroke-linecap="round"/></g>
+       <g class="hd"><polygon points="25,45 12,48.5 25,52" fill="${ink}"/>
+         <circle cx="37" cy="43" r="3.8" fill="${cut}"/>${eyes([[37, 43, 2, 2.1]], st, Object.assign({}, P, { dark: ink }), false)}</g></g>`;
+          },
+        },
+        {
+          id: 't4',
+          n: 'Tatuaggio · ignorant style',
+          idea: 'Il tatuaggio volutamente ingenuo: tratto grosso e storto, colore pieno fuori registro, una crocetta e una stellina come sul foglio dei disegni del tatuatore. Ironico, per niente serioso.',
+          sig: 'Firma: il colore che scappa dal contorno.',
+          draw: (P, st) => {
+            const ink = pick(P, '#111', 'currentColor'),
+              org = pick(P, '#F26A2E', 'none');
+            return `<path d="M82 18 l6 6 M88 18 l-6 6 M14 22 l2 5 l5 1 l-5 1 l-2 5 l-2 -5 l-5 -1 l5 -1Z" fill="${ink}" stroke="${ink}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+     <g class="all">
+       <path d="M47 78 L45 92 L40 93 M59 77 L61 91 L66 92" fill="none" stroke="${ink}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+       <path d="M33 60 C34 72 44 79 54 78 C57 66 52 57 43 54 C37 53 34 55 33 60Z" fill="${org}"/>
+       <g class="tail"><path d="M77 50 L93 40 L90 61 L78 58" fill="none" stroke="${ink}" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/></g>
+       <path d="M27 51 C24 33 48 25 61 32 C78 40 81 62 67 75 C54 85 31 79 28 61Z" fill="none" stroke="${ink}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+       <g class="ws"><path d="M55 55 C64 52 71 57 71 66" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/></g>
+       <g class="hd"><path d="M28 44 L14 48 L28 52" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+         ${eyes([[38, 43, 2.8, 3]], st, Object.assign({}, P, { dark: ink }), false)}</g></g>`;
+          },
+        },
+      ];
+
+      const STATES = [
+        ['idle', 'Riposo', [0.5, 1.5, 3.72, 3.8]],
+        ['read', "Sto leggendo l'estratto conto…", [0.2, 0.7, 1.2, 1.8]],
+        ['ok', 'Bolletta confermata · Annulla', [0.1, 0.25, 0.5, 0.8]],
+        ['empty', 'Niente da rivedere.', [0.3, 1, 1.8, 2.6]],
+      ];
+      function prop(st, P) {
+        if (st === 'read')
+          return `<g class="sheet"><rect x="4" y="66" width="20" height="26" rx="2" fill="${P.paper}" stroke="${P.dark}" stroke-width="1.6"/><path d="M8 73h12M8 78h12M8 83h8" stroke="${P.dark}" stroke-width="1.4" stroke-linecap="round"/></g>`;
+        if (st === 'empty')
+          return `<path class="z" d="M80 14h7l-7 8h7" fill="none" stroke="${P.dark}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+        return '';
+      }
+      function mascot(s, st, size, opt = {}) {
+        const P = opt.mono ? M : C,
+          cls = ['mx', 'sys-' + s.id, 'st-' + st, s.px ? 'px' : '', opt.cls || ''].join(' ');
+        const style = opt.d != null ? `style="--d:-${opt.d}s"` : '';
+        return `<svg class="${cls}" ${style} width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">${s.draw(P, st)}${opt.noProp ? '' : prop(st, P)}</svg>`;
+      }
+
+      const FAV = ['s1', 's2', 's3'];
+      const card = (s) => `
+<section class="sys">
+  <div class="head">
+    <div><h2>${s.n}${FAV.includes(s.id) ? '<span class="badge">preferito</span>' : ''}</h2><p class="idea">${s.idea}</p><p class="sig"><b>${s.sig}</b></p></div>
+    <div class="syms">
+      <div class="t lt">${[16, 24, 32].map((z) => mascot(s, 'idle', z, { mono: true, cls: 'static', noProp: true })).join('')}</div>
+      <div class="t dk">${[16, 24, 32].map((z) => mascot(s, 'idle', z, { mono: true, cls: 'static', noProp: true })).join('')}</div>
+      <div class="co">${mascot(s, 'idle', 48, { cls: 'static', noProp: true })}</div>
+    </div>
+  </div>
+  <div class="states">${STATES.map(
+    ([st, cap, fr]) => `
+    <div class="cell">
+      ${mascot(s, st, 104)}
+      <div class="cap">${cap}</div>
+      <div class="frames">${fr.map((d) => mascot(s, st, 40, { cls: 'fr', d })).join('')}</div>
+    </div>`,
+  ).join('')}
+  </div>
+  <div class="toast">${mascot(s, 'ok', 28, { noProp: true })}<span><b>Bolletta confermata</b><span class="u">Annulla</span></span></div>
+</section>`;
+      document.getElementById('out').innerHTML =
+        '<div class="group">I tuoi preferiti</div>' +
+        SYS.map(card).join('') +
+        '<div class="group">Dal moodboard, resi animabili</div>' +
+        REF.map(card).join('') +
+        '<div class="group">Tatuaggio, in quattro scuole</div>' +
+        TAT.map(card).join('') +
+        '<div class="group">Altri stili</div>' +
+        NEW.map(card).join('');
+    </script>
+  </body>
+</html>
