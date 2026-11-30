@@ -172,11 +172,12 @@ async function registeredFrom(store: Store, fileHash: string) {
  * - `refused` while `checkConsistency` reports a problem, or for an apartment that is not live;
  * - `rejected` for bytes that are not the file read, or with `manual` for a proposal with nothing
  *   to register; nothing is written;
- * - with `auto`, when `decideRegistration` calls it `auto-register` and `knownCodes` is not empty
- *   (R261), the registration of `registerProposal` (`registrata-automaticamente`); otherwise the
- *   duplicate `registerProposal` would report (`findProposalDuplicate`: `duplicate` or
- *   `possible-duplicate`, nothing written), else `da-rivedere` with the codes of
- *   `decideRegistration` (plus `apartment-codes-unknown`): a `pendingDocument` is created with one
+ * - with `auto`, when `decideRegistration` calls it `auto-register`, `knownCodes` is not empty
+ *   (R261) and `holdForReview` is not set, the registration of `registerProposal`
+ *   (`registrata-automaticamente`); otherwise the duplicate `registerProposal` would report
+ *   (`findProposalDuplicate`: `duplicate` or `possible-duplicate`, nothing written), else
+ *   `da-rivedere` with the codes of `decideRegistration` (plus `apartment-codes-unknown` and, with
+ *   `holdForReview`, `undone-registration`): a `pendingDocument` is created with one
  *   operation `document.review`, or, when a live one of the same file, pages and apartment is
  *   there, nothing is written (idempotent);
  * - with `manual`, `registerProposal` in mode `manual` (`confermata`).
