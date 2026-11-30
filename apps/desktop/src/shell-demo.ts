@@ -303,11 +303,15 @@ export async function showShellDemo(): Promise<void> {
   let reviewIndex = 0;
   // A new list after an action of the person: the keyboard goes to the document shown.
   let afterAction = false;
+  // Only the latest reading of the documents draws, and only it may drop `afterAction`.
+  let reviewTurn = 0;
   const showReview = (outlet: HTMLElement): void => {
+    const mine = (reviewTurn += 1);
     outlet.replaceChildren(el('h1', '', 'Da rivedere'), el('p', 'muted', 'Carico i documenti…'));
     reviewDocs().then(
       (docs) => {
-        // The person may have left the page while the documents were read.
+        // A newer reading is on its way, or the person left the page meanwhile.
+        if (mine !== reviewTurn) return;
         if (parseRoute(location.hash).page !== 'da-rivedere' || !outlet.isConnected) return;
         const draw = (index: number, focusOnDraw = true): void => {
           reviewIndex = index;
@@ -333,7 +337,7 @@ export async function showShellDemo(): Promise<void> {
         if (!loading) afterAction = false;
       },
       () => {
-        afterAction = false;
+        if (mine === reviewTurn && !loading) afterAction = false;
         outlet.replaceChildren(
           el('h1', '', 'Da rivedere'),
           el('p', 'banner-error', 'Non è stato possibile leggere i documenti da rivedere.'),
@@ -405,12 +409,13 @@ export async function showShellDemo(): Promise<void> {
   let loading = false;
   const load = (retry = false): void => {
     const turn = (loads += 1);
-    loading = true;
     const failed = (reason: Extract<HomeState, { kind: 'error' }>['reason']): void => {
       home = { kind: 'error', reason, onRetry: () => load(true) };
     };
     home = { kind: 'loading' };
     redraw(retry);
+    // After the drawing: a drawing that throws must not leave the flag up for ever.
+    loading = true;
     // Whatever the folder threw counts as unreachable; no detail is shown or logged, it may hold
     // paths.
     // A folder that cannot be assessed gets a banner that says so; the Home says what it read.
