@@ -16,7 +16,7 @@ segue R4 (piano 33, PR #103). Ramo `feat/frontend-movimenti-04`, sopra il piano 
    scegliere e il pagante da ricordare.
 3. Ossatura: pagina `#/movimenti` con le schede «Documenti» e «Movimenti» di Da rivedere; la
    riconciliazione automatica dopo la lettura di Da_smistare, con un messaggio; in «Notifiche» le
-   riconciliazioni automatiche; «Annulla» per incassi e uscite (cancellazione voce per voce, R121).
+   riconciliazioni automatiche; «Annulla» per gli incassi (cancellazione voce per voce, R121).
 
 ## Che cosa resta fuori
 

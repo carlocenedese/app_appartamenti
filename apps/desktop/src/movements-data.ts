@@ -72,8 +72,13 @@ export function reconcileMessage(report: AutoReport | 'refused'): string | undef
   const parts = [
     ...count(report.matched, 'abbinato un addebito', 'abbinato # addebiti'),
     ...count(report.paid, 'registrato un affitto', 'registrato # affitti'),
-    ...count(report.other, 'riconosciuto un altro movimento', 'riconosciuto # altri movimenti'),
   ];
+  // «altri» only after the others.
+  parts.push(
+    ...(parts.length === 0
+      ? count(report.other, 'riconosciuto un movimento', 'riconosciuto # movimenti')
+      : count(report.other, 'riconosciuto un altro movimento', 'riconosciuto # altri movimenti')),
+  );
   if (parts.length === 0) return undefined;
   const total = report.matched + report.paid + report.other;
   const last = parts.pop() ?? '';
@@ -158,8 +163,8 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
         id,
         name: tenants.find((t) => t.id === id)?.name ?? '',
       })),
-      // The core remembers a payer for one tenant only (a payer of several stays a question).
-      newPayer: p.step === 'chi' && p.key !== undefined && p.tenantIds.length === 1,
+      // The core never remembers a payer who pays for several tenants (`multi-tenant`).
+      newPayer: p.step === 'chi' && p.key !== undefined && p.reason !== 'multi-tenant',
     });
   }
   for (const p of dry.match.proposals) {

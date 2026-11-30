@@ -18,7 +18,7 @@ import type { HomeData } from './home-data';
 import { homeModel } from './home-model';
 import { inboxMessage } from './inbox';
 import type { InboxResult } from './inbox';
-import { renderNotifications } from './notifications';
+import { renderNotifications, undoWrote } from './notifications';
 import type { PdfRenderer } from './pdf-view';
 import { renderMovements } from './movements';
 import type { MovementRow, MovementsIo } from './movements-data';
@@ -411,7 +411,8 @@ export async function showShellDemo(): Promise<void> {
     void import('./movements-data').then(async (m) => {
       const rows = await m.loadMovements(io).catch((): 'failed' => 'failed');
       if (mine !== movementsTurn || !content.isConnected) return;
-      if (movementsFocus) {
+      // Only the last drawing of a reload takes the focus (as `afterAction`).
+      if (movementsFocus && !loading) {
         movementsFocus = false;
         heading.focus();
       }
@@ -515,7 +516,7 @@ export async function showShellDemo(): Promise<void> {
             operations: list,
             onUndo: (id) =>
               undo(id).then((result) => {
-                if (result !== 'refused') load();
+                if (undoWrote(result)) load();
                 return result;
               }),
             toast,
@@ -613,11 +614,14 @@ export async function showShellDemo(): Promise<void> {
   // the automatic reconciliation (after the bills, so their debits can be matched).
   // One message for both, so a toast does not cover the other.
   let scanned: string | undefined;
+  // A folder that stops the reading stops the reconciliation too: said once.
+  let blocked = false;
   scan()
     .then(
       (result) => {
         if (result === undefined) return;
         scanned = inboxMessage(result);
+        blocked = result.status === 'refused';
         const n = result.registered.length;
         if (n > 0 || result.waiting > 0 || result.status === 'refused') load();
       },
@@ -630,7 +634,9 @@ export async function showShellDemo(): Promise<void> {
       reconcile().catch(() => 'Qualcosa non ha funzionato nella riconciliazione automatica.'),
     )
     .then((reconciled) => {
-      const message = [scanned, reconciled].filter((m) => m !== undefined).join(' ');
+      const message = [scanned, blocked ? undefined : reconciled]
+        .filter((m) => m !== undefined)
+        .join(' ');
       if (message !== '') toast(message);
     })
     .catch(() => {

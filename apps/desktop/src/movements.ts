@@ -5,7 +5,14 @@
  * it pays (R4) and the payer remembered. The view formats; movements-data.ts reads and writes.
  */
 import { formatEuro } from '@bollette/core';
-import type { Cents, ExcludeReason, RentMonth, YearMonth } from '@bollette/core';
+import type {
+  Cents,
+  ExcludeReason,
+  IncomeProposal,
+  MatchProposal,
+  RentMonth,
+  YearMonth,
+} from '@bollette/core';
 import type { ConfirmResult, MovementRow } from './movements-data';
 import { monthName } from './movements-data';
 import { el } from './view-util';
@@ -37,7 +44,7 @@ export interface MovementsInput {
   onDone: () => void;
 }
 
-const INCOME_REASONS: Record<string, string> = {
+const INCOME_REASONS: Record<IncomeProposal['reason'], string> = {
   'new-payer': 'pagante mai visto',
   'multi-tenant': 'il pagante paga per più inquilini',
   'name-only-payer': 'pagante riconosciuto solo dal nome',
@@ -50,7 +57,7 @@ const INCOME_REASONS: Record<string, string> = {
   'not-covered': 'il mese non è coperto per intero dagli estratti',
   undone: 'un pagamento di questo bonifico è stato annullato',
 };
-const MATCH_REASONS: Record<string, string> = {
+const MATCH_REASONS: Record<MatchProposal['reason'], string> = {
   'no-supplier': 'il fornitore non è nella causale',
   'amount-differs': 'importo diverso',
   classified: 'il movimento era già classificato',
@@ -61,7 +68,7 @@ export const EXCLUDE_REASONS: Record<ExcludeReason, string> = {
   'non-contabilizzato': 'Non contabilizzato',
   'non-reale': 'Non reale',
   privato: 'Privato',
-} as Record<ExcludeReason, string>;
+};
 
 const REFUSALS: Record<string, string> = {
   leftover: 'I mesi scelti non bastano per tutto il bonifico: scegline un altro.',
@@ -145,8 +152,8 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
             ? []
             : [
                 left.length === 1
-                  ? 'Un movimento non si può escludere: è già usato altrove.'
-                  : `${String(left.length)} movimenti non si possono escludere: sono già usati altrove.`,
+                  ? 'Un movimento non si può escludere: forse è già usato altrove, o la cartella va controllata.'
+                  : `${String(left.length)} movimenti non si possono escludere: forse sono già usati altrove, o la cartella va controllata.`,
               ]),
         ];
         input.toast(parts.join(' '));
@@ -214,7 +221,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         el(
           'span',
           'list-detail',
-          `${who === '' ? 'Inquilino da scegliere' : who} · ${INCOME_REASONS[p.reason] ?? p.reason}`,
+          `${who === '' ? 'Inquilino da scegliere' : who} · ${INCOME_REASONS[p.reason]}`,
         ),
       );
       if (row.amount > 0 && p.tenants.length > 0) {
@@ -234,7 +241,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         el(
           'span',
           'list-detail',
-          `${p.what} · ${formatEuro(p.expected)}${diff === 0 ? '' : ` (${diff > 0 ? '+' : '-'} ${formatEuro(Math.abs(diff) as Cents)})`} · ${MATCH_REASONS[p.reason] ?? p.reason}`,
+          `${p.what} · ${formatEuro(p.expected)}${diff === 0 ? '' : ` (${diff > 0 ? '+' : '-'} ${formatEuro(Math.abs(diff) as Cents)})`} · ${MATCH_REASONS[p.reason]}`,
         ),
       );
       // An instalment of another amount is never confirmed (the core refuses): no action.
@@ -424,9 +431,13 @@ async function openMonths(
               input.toast(sentence(`Bonifico registrato per ${tenantName}`) + warning);
               input.onDone();
             } else {
-              confirm.disabled = false;
-              confirm.focus();
               problem.textContent = refusal(result.reason);
+              // A month paid since the panel was drawn: the months are read again.
+              if (result.reason === 'leftover') void draw();
+              else {
+                confirm.disabled = false;
+                confirm.focus();
+              }
             }
           },
           () => {

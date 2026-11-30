@@ -69,6 +69,24 @@ describe('renderNotifications', () => {
     outlet.remove();
   });
 
+  it('cancels the payments of an automatic run, and says when only some or none could be', async () => {
+    document.body.append(outlet);
+    render([op({ automatic: true, undoable: true })], Promise.resolve('partial-run'));
+    undoButton()?.click();
+    await flush();
+    expect(toast).toHaveBeenCalledWith(
+      'Annullato in parte: i pagamenti cambiati dopo restano come sono.',
+    );
+    render([op({ automatic: true, undoable: true })], Promise.resolve('refused-run'));
+    undoButton()?.click();
+    await flush();
+    expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
+      'Non si può annullare: i pagamenti sono cambiati dopo, o la cartella va controllata.',
+    );
+    expect(document.activeElement).toBe(undoButton());
+    outlet.remove();
+  });
+
   it('shows a fixed message when the undo fails', async () => {
     render([op({ automatic: true, undoable: true })], Promise.reject(new Error('/percorso/x')));
     undoButton()?.click();

@@ -8,10 +8,8 @@ import {
   ApartmentSchema,
   BillSchema,
   InstalmentSchema,
-  MovementClassSchema,
   PaymentSchema,
   billFileMove,
-  cancelAutomaticClass,
   cancelAutomaticPayment,
   liveUsers,
   loadAll,
@@ -35,21 +33,19 @@ const RECONCILE_RUNS = new Set([
   'outgoing.reconcile',
 ]);
 /**
- * The runs «Annulla» is offered for: their payments and outgoings are cancelled one by one (R121),
- * so their movements go back to «Da rivedere» and are never automatic again (R118). Undoing the
- * whole run would not do: the next opening would write it again. The matching and the transfers
- * have no such cancel in the core yet (R422).
+ * The runs «Annulla» is offered for: their payments are cancelled one by one (R121), so their
+ * transfers go back to «Da rivedere» and are never automatic again (R118). Undoing the whole run
+ * would not do: the next opening would write it again. The outgoings wait for their screen (16):
+ * cancelled, they would leave the app; the matching and the transfers have no such cancel in the
+ * core yet (R422).
  */
-const RECONCILE_AUTO = new Set(['income.reconcile', 'outgoing.reconcile']);
+const RECONCILE_AUTO = new Set(['income.reconcile']);
 
-/** The payments and outgoing classes an automatic run wrote, as `[kind, id]`. */
-function runRecords(operation: Operation): ['payment' | 'movementClass', string][] {
-  return operation.changes.flatMap((c): ['payment' | 'movementClass', string][] => {
+/** The ids of the payments an automatic run wrote. */
+function runPayments(operation: Operation): string[] {
+  return operation.changes.flatMap((c) => {
     const id = (c.after as { id?: string } | undefined)?.id;
-    if (id === undefined) return [];
-    if (c.path === recordPath('payment', id)) return [['payment', id]];
-    if (c.path === recordPath('movementClass', id)) return [['movementClass', id]];
-    return [];
+    return id !== undefined && c.path === recordPath('payment', id) ? [id] : [];
   });
 }
 
@@ -75,7 +71,6 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
       ...(await loadAll(store, 'bill', BillSchema)).records,
       ...(await loadAll(store, 'instalment', InstalmentSchema)).records,
       ...(await loadAll(store, 'payment', PaymentSchema)).records,
-      ...(await loadAll(store, 'movementClass', MovementClassSchema)).records,
     ].map((r) => r.id),
   );
   const { operations } = await readJournal(store);
@@ -95,13 +90,17 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
         })(),
         summary: operation.summary,
         automatic,
-        // Something it wrote is still there (a run: a payment or an outgoing of its own).
+        // Something it wrote is still there (a run: a payment of its own).
         undoable: RECONCILE_AUTO.has(operation.kind)
-          ? runRecords(operation).some(([, id]) => live.has(id))
+          ? runPayments(operation).some((id) => live.has(id))
           : AUTO.has(operation.kind) && ids.some((id) => id !== undefined && live.has(id)),
       };
     });
 }
+
+/** Nothing was written: the page stays as it is, with the reason under the button. */
+export const undoWrote = (result: UndoAutomaticResult): boolean =>
+  result !== 'refused' && result !== 'refused-run';
 
 export type UndoAutomaticResult =
   | 'undone'
@@ -111,7 +110,7 @@ export type UndoAutomaticResult =
   | 'undone-empty-left'
   /** The core refused: a payment found for it, a folder not consistent, a file of several bills. */
   | 'refused'
-  /** The payments and outgoings of an automatic run cancelled: back in «Da rivedere». */
+  /** The payments of an automatic run cancelled: their transfers back in «Da rivedere». */
   | 'undone-run'
   /** Some of them only: the others were changed since, or something depends on them. */
   | 'partial-run'
@@ -129,23 +128,11 @@ export async function undoAutomatic(
     // One by one, as `annulla-pagamento-auto`: each refused alone when changed since.
     let cancelled = 0;
     let refused = 0;
-    for (const [kind, id] of runRecords(operation)) {
-      const result =
-        kind === 'payment'
-          ? await cancelAutomaticPayment(store, id, who.profileId, who.clock, who.newId)
-          : await cancelAutomaticClass(
-              store,
-              // The class of a movement is `mc-<transactionId>` (MovementClassSchema).
-              id.replace(/^mc-/, ''),
-              who.profileId,
-              who.clock,
-              who.newId,
-            );
+    for (const id of runPayments(operation)) {
+      const result = await cancelAutomaticPayment(store, id, who.profileId, who.clock, who.newId);
       // Already gone (cancelled before, or by hand): nothing to do for it.
       if (result.status === 'cancelled') cancelled += 1;
-      else if (result.reason !== 'unknown-payment' && result.reason !== 'unknown-class') {
-        refused += 1;
-      }
+      else if (result.reason !== 'unknown-payment') refused += 1;
     }
     if (cancelled === 0) return 'refused-run';
     return refused === 0 ? 'undone-run' : 'partial-run';
@@ -202,10 +189,9 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-not-moved':
     'Registrazione annullata. Il PDF non è tornato in Da_smistare da solo: spostalo tu.',
   'undone-run': 'Annullato: i movimenti tornano in Da rivedere.',
-  'partial-run':
-    'Annullato in parte: i movimenti cambiati dopo, o da cui dipende altro, restano come sono.',
+  'partial-run': 'Annullato in parte: i pagamenti cambiati dopo restano come sono.',
   'refused-run':
-    'Non si può annullare: i movimenti sono cambiati dopo, o qualcosa dipende da loro.',
+    'Non si può annullare: i pagamenti sono cambiati dopo, o la cartella va controllata.',
   'undone-empty-left':
     'Registrazione annullata. Il PDF è rimasto nella cartella della bolletta e in Da_smistare ' +
     "c'è un file vuoto con il suo nome: togli il file vuoto e sposta il PDF in Da_smistare.",
@@ -264,7 +250,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
           problem.textContent = '';
           input.onUndo(op.id).then(
             (result) => {
-              if (result === 'refused' || result === 'refused-run') {
+              if (!undoWrote(result)) {
                 undo.disabled = false;
                 undo.focus();
                 problem.textContent = UNDO_TEXT[result];

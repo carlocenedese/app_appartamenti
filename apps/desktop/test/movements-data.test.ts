@@ -139,6 +139,47 @@ describe('movements data', () => {
     });
   });
 
+  it('reads the months again: one paid since is not paid twice', async () => {
+    const rows = await loadMovements(io());
+    if (rows === 'refused') throw new Error('refused');
+    const row = rows.find((r) => r.transactionId === 'tx-in');
+    if (row === undefined) throw new Error('no row');
+    const { proposed } = await monthsFor(io(), row, 't-1');
+    await put('payment', {
+      id: 'pay-cash',
+      apartmentId: 'apt-1',
+      tenantId: 't-1',
+      date: '2026-09-03',
+      amount: 48000,
+      confirmed: true,
+      kind: 'canone',
+      forMonth: '2026-09',
+      source: 'manual',
+    });
+    expect(
+      await confirmMonths(io(), row, { tenantId: 't-1', chosen: proposed, rememberPayer: false }),
+    ).toEqual({ status: 'refused', reason: 'leftover' });
+  });
+
+  it('offers to remember a new payer in a shared apartment too', async () => {
+    await put('tenant', { id: 't-2', name: 'Inquilino Due' });
+    await put('tenancy', {
+      id: 'ten-2',
+      apartmentId: 'apt-1',
+      tenantId: 't-2',
+      from: '2026-09',
+      monthlyRent: 40000,
+      monthlyForfait: 8000,
+    });
+    const rows = await loadMovements(io());
+    if (rows === 'refused') throw new Error('refused');
+    expect(rows.find((r) => r.transactionId === 'tx-in')?.proposal).toMatchObject({
+      kind: 'income',
+      tenants: [{ id: 't-1' }, { id: 't-2' }],
+      newPayer: true,
+    });
+  });
+
   it('excludes a movement with its reason, and reports one that cannot be', async () => {
     expect(await excludeAll(io(), ['tx-out', 'tx-nessuno'], 'privato')).toEqual(['tx-nessuno']);
     const dry = await runReconciliation(store, 'u-1', io().clock, io().newId, { dryRun: true });
@@ -176,8 +217,12 @@ describe('movements data', () => {
     expect(await undoAutomatic(store, run.id, who)).toBe('undone-run');
     expect((await recentOperations(store)).find((o) => o.id === run.id)?.undoable).toBe(false);
     expect(await undoAutomatic(store, run.id, who)).toBe('refused-run');
-    // The core remembers the undo: the next opening does not write it again.
+    // The core remembers the undo: the next opening does not write it again, and asks.
     expect(await autoReconcile(io())).toMatchObject({ paid: 0 });
+    const asked = await loadMovements(io());
+    expect(
+      asked !== 'refused' && asked.find((r) => r.transactionId === 'tx-in-2')?.proposal,
+    ).toMatchObject({ kind: 'income', reason: 'undone' });
   });
 
   it('says in one sentence what the reconciliation wrote alone', () => {
@@ -187,6 +232,9 @@ describe('movements data', () => {
     );
     expect(reconcileMessage({ matched: 2, paid: 1, other: 3 })).toBe(
       'Robin ha abbinato 2 addebiti, registrato un affitto e riconosciuto 3 altri movimenti da solo: li trovi in Notifiche.',
+    );
+    expect(reconcileMessage({ matched: 0, paid: 0, other: 2 })).toBe(
+      'Robin ha riconosciuto 2 movimenti da solo: li trovi in Notifiche.',
     );
     expect(reconcileMessage('refused')).toBe(
       'Robin non ha potuto riconciliare i movimenti: guarda lo stato della cartella.',

@@ -167,4 +167,20 @@ describe('renderMovements', () => {
     expect(document.activeElement).toBe(button('Abbina'));
     expect(input.onDone).not.toHaveBeenCalled();
   });
+
+  it('reads the months again when they no longer take the whole transfer', async () => {
+    input.onConfirmMonths.mockResolvedValueOnce({ status: 'refused', reason: 'leftover' });
+    const monthsFor = vi.fn(input.monthsFor);
+    input.monthsFor = monthsFor;
+    draw();
+    button('Scegli i mesi').click();
+    await flush();
+    button('Conferma la proposta').click();
+    await flush();
+    expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
+      'I mesi scelti non bastano per tutto il bonifico: scegline un altro.',
+    );
+    expect(monthsFor).toHaveBeenCalledTimes(2);
+    expect(input.onDone).not.toHaveBeenCalled();
+  });
 });
