@@ -30,7 +30,7 @@ describe('codeLevel (spec §10, R415)', () => {
     expect(codeLevel('nuovo:codice')).toBe('todo');
   });
 
-  it('is nothing for the counts that ask for no action now (R415, to confirm)', () => {
+  it('is nothing for the counts that ask for no action now (R415)', () => {
     expect(codeLevel('conguaglio:voci-in-attesa')).toBeUndefined();
     expect(codeLevel('conguaglio:mesi-senza-inquilini')).toBeUndefined();
     expect(codeLevel('scadenza:da-pagare')).toBeUndefined();
