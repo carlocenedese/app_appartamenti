@@ -24,7 +24,7 @@ const MachineSettingsSchema = z.looseObject({
   checkUpdates: z.boolean().optional(),
   /** Ids fixed by «Crea gruppo» before writing, reused by a retry on the same folder. */
   pendingWorkspace: z
-    .object({
+    .looseObject({
       folder: z.string().min(1),
       workspaceId: z.string().min(1),
       userId: z.string().min(1),
