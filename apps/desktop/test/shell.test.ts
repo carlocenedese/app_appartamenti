@@ -27,6 +27,7 @@ describe('routes', () => {
       { page: 'saldo-tra-conti' },
       { page: 'tasse' },
       { page: 'impostazioni' },
+      { page: 'notifiche' },
       { page: 'appartamento', apartmentId: 'a 2', tab: 'conguaglio' },
     ];
     for (const route of routes) expect(parseRoute(routeHash(route))).toEqual(route);
@@ -59,6 +60,7 @@ describe('renderShell', () => {
       '#/home',
       '#/da-rivedere',
       '#/appartamenti',
+      '#/notifiche',
       '#/scadenze',
       '#/saldo-tra-conti',
       '#/tasse',

@@ -1,0 +1,273 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ExtractionResultSchema,
+  apartmentFolder,
+  SupplierProfileSchema,
+  hashBytes,
+  pendingDocuments,
+  readJournal,
+  recordPath,
+  undoBillImport,
+} from '@bollette/core';
+import type { ExtractionResult } from '@bollette/core';
+import { readInbox } from '../src/inbox';
+import { recentOperations, undoAutomatic } from '../src/notifications';
+import { TauriStore } from '../src/tauri-store';
+import { MemoryFs } from './helpers/memory-fs';
+
+// Invented data only (the POD is the fictitious one of fixtures/README.md).
+const ROOT = '/Dropbox/Gruppo';
+const POD = 'IT001E12345678';
+const FOLDER = apartmentFolder('Appartamento Uno');
+const INBOX = `${ROOT}/${FOLDER}/Da_smistare`;
+const source = { page: 1, box: [1, 2, 3, 4] as [number, number, number, number], text: 't' };
+const field = (value: unknown) => ({ value, confidence: 'high', source });
+
+function reading(
+  fileHash: string,
+  fileName: string,
+  status: ExtractionResult['status'] = 'riconosciuta',
+): ExtractionResult {
+  return ExtractionResultSchema.parse({
+    v: 1,
+    engineVersion: '0.1.0',
+    fileHash,
+    fileName,
+    pages: 1,
+    pageRange: [1, 1],
+    status,
+    profileId: 'prof-luce',
+    profileRev: 1,
+    kind: 'bill',
+    documentKind: 'bill',
+    category: 'elettricita',
+    fields: {
+      supplier: field('Fornitore Luce'),
+      number: field(fileName),
+      issueDate: field('2026-11-05'),
+      dueDate: field('2026-11-25'),
+      periodStart: field('2026-10-01'),
+      periodEnd: field('2026-10-31'),
+      amount: field(4620),
+    },
+    parts: [],
+    identifiers: [{ kind: 'pod', value: POD }],
+    checks: [],
+    warnings: [],
+    textSource: 'pdf',
+    ocrPages: [],
+  });
+}
+
+let fs: MemoryFs;
+let store: TauriStore;
+let readings: Map<string, ExtractionResult>;
+let tick: number;
+const clock = () => new Date(Date.UTC(2026, 10, 30, 8, 0, 0, tick++)).toISOString();
+let ids: number;
+const newId = () => `id-${String(ids++)}`;
+
+async function putPdf(name: string, text: string, status?: ExtractionResult['status']) {
+  const bytes = new TextEncoder().encode(text);
+  fs.put(`${INBOX}/${name}`, bytes);
+  readings.set(`${INBOX}/${name}`, reading(await hashBytes(bytes), name, status));
+}
+const readPdf = vi.fn((input: { pdf: string }) => {
+  const result = readings.get(input.pdf);
+  return result === undefined ? Promise.reject(new Error('x')) : Promise.resolve(result);
+});
+const run = () => readInbox({ store, readPdf, profileId: 'u-1', clock, newId });
+
+beforeEach(async () => {
+  fs = new MemoryFs();
+  fs.dirs.add('/Dropbox');
+  fs.dirs.add(ROOT);
+  store = new TauriStore(ROOT, fs);
+  readings = new Map();
+  tick = 0;
+  ids = 0;
+  readPdf.mockClear();
+  await store.writeJsonAtomic(recordPath('apartment', 'apt-1'), {
+    id: 'apt-1',
+    v: 1,
+    rev: 1,
+    name: 'Appartamento Uno',
+    locatore: 'Locatore',
+    posti: 2,
+    annualitaStart: { month: 10, day: 1 },
+    supplyCodes: [POD],
+  });
+  await store.writeJsonAtomic(recordPath('tenancy', 'ten-1'), {
+    id: 'ten-1',
+    v: 1,
+    rev: 1,
+    apartmentId: 'apt-1',
+    tenantId: 't-1',
+    from: '2025-01',
+    monthlyRent: 40000,
+    monthlyForfait: 5000,
+  });
+  await store.writeJsonAtomic(
+    recordPath('supplierProfile', 'prof-luce'),
+    SupplierProfileSchema.parse({
+      id: 'prof-luce',
+      v: 1,
+      rev: 1,
+      supplier: 'Fornitore Luce',
+      kind: 'bill',
+      category: 'elettricita',
+      status: 'confermato',
+      autoRegister: true,
+      validFrom: '2025-01-01',
+      recognise: { allOf: ['Fornitore Luce'], noneOf: [] },
+      fields: {},
+      identifiers: [],
+    }),
+  );
+});
+
+describe('readInbox', () => {
+  it('registers what the core registers by itself, moves its PDF and says where', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const result = await run();
+    if (result.status !== 'read') throw new Error(result.status);
+    expect(result.registered).toHaveLength(1);
+    const [entry] = result.registered;
+    expect(entry).toMatchObject({
+      apartmentName: 'Appartamento Uno',
+      supplier: 'Fornitore Luce',
+      periodStart: '2026-10-01',
+      periodEnd: '2026-10-31',
+    });
+    expect(entry?.filedTo?.startsWith(`${FOLDER}/`)).toBe(true);
+    expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(false);
+    expect(fs.files.has(`${ROOT}/${entry?.filedTo ?? ''}`)).toBe(true);
+    // The reader gets absolute paths inside the folder.
+    expect(readPdf.mock.calls[0]?.[0]).toMatchObject({
+      pdf: `${INBOX}/bolletta.pdf`,
+      profiles: `${ROOT}/_app/dati/supplierProfile`,
+    });
+  });
+
+  it('reads each PDF once: a second reading does nothing', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    await run();
+    readPdf.mockClear();
+    const again = await run();
+    expect(again).toEqual({ status: 'read', registered: [], waiting: 0, skipped: [] });
+    expect(readPdf).not.toHaveBeenCalled();
+  });
+
+  it('leaves for a person what the core does not register by itself, and skips the rest', async () => {
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    fs.put(`${INBOX}/rotto.pdf`, new TextEncoder().encode('%PDF illeggibile'));
+    fs.put(`${INBOX}/note.txt`, 'non un pdf');
+    const result = await run();
+    expect(result).toMatchObject({
+      status: 'read',
+      registered: [],
+      waiting: 1,
+      skipped: [{ file: 'rotto.pdf', why: 'unreadable' }],
+    });
+    expect(await pendingDocuments(store)).toHaveLength(1);
+    expect(fs.files.has(`${INBOX}/dubbio.pdf`)).toBe(true);
+    expect(readPdf).toHaveBeenCalledTimes(2);
+  });
+
+  it('never registers again by itself a PDF whose registration was undone', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const first = await run();
+    if (first.status !== 'read') throw new Error(first.status);
+    const filed = first.registered[0]?.filedTo ?? '';
+    const bytes = fs.files.get(`${ROOT}/${filed}`) ?? new Uint8Array();
+    await undoBillImport(store, await hashBytes(bytes), 'u-1', clock, newId);
+    // The undo brings the PDF back to Da_smistare (here by hand, as the screen will).
+    await store.moveFile(filed, `${FOLDER}/Da_smistare/bolletta.pdf`);
+    const second = await run();
+    expect(second).toMatchObject({ status: 'read', registered: [], waiting: 1 });
+    const kinds = (await readJournal(store)).operations.map((o) => o.kind);
+    expect(kinds.filter((k) => k === 'bill.register-auto')).toHaveLength(1);
+  });
+
+  it('keeps the PDF where it is when something is already where it should go', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    // Register once to know the destination, then put a file there and read a copy.
+    const first = await run();
+    if (first.status !== 'read') throw new Error(first.status);
+    const filed = first.registered[0]?.filedTo ?? '';
+    await undoBillImport(
+      store,
+      await hashBytes(fs.files.get(`${ROOT}/${filed}`) ?? new Uint8Array()),
+      'u-1',
+      clock,
+      newId,
+    );
+    fs.put(`${INBOX}/altra.pdf`, new TextEncoder().encode('%PDF luce ottobre, altra copia'));
+    readings.set(
+      `${INBOX}/altra.pdf`,
+      reading(
+        await hashBytes(new TextEncoder().encode('%PDF luce ottobre, altra copia')),
+        'bolletta.pdf',
+      ),
+    );
+    const second = await run();
+    expect(second).toMatchObject({
+      status: 'read',
+      skipped: [{ file: 'altra.pdf', why: 'not-moved' }],
+    });
+    expect(fs.files.has(`${INBOX}/altra.pdf`)).toBe(true);
+  });
+
+  it('stops when the data of the group do not read, writing nothing', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    fs.put(`${ROOT}/_app/dati/apartment/apt-1.json`, '{}');
+    expect(await run()).toEqual({ status: 'refused' });
+    expect((await readJournal(store)).operations).toEqual([]);
+    expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
+  });
+});
+
+describe('recentOperations and undoAutomatic', () => {
+  const who = { profileId: 'u-1', clock, newId };
+
+  it('lists the latest changes, newest first, and offers «Annulla» on a bill registered by itself', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    const operations = await recentOperations(store);
+    expect(operations.map((o) => [o.automatic, o.undoable])).toEqual([
+      [false, false],
+      [true, true],
+    ]);
+    expect(operations[1]?.summary).toMatch(/^Registrata bolletta Fornitore Luce/);
+    expect(operations[0]?.who).toBe("Un'altra persona");
+    expect(await recentOperations(store, 1)).toHaveLength(1);
+  });
+
+  it('undoes it and brings its PDF back to Da_smistare, once', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const read = await run();
+    if (read.status !== 'read') throw new Error(read.status);
+    const opId = read.registered[0]?.operationId ?? '';
+    expect(await undoAutomatic(store, opId, who)).toBe('undone');
+    expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
+    expect((await recentOperations(store)).every((o) => !o.undoable)).toBe(true);
+    expect(await undoAutomatic(store, opId, who)).toBe('refused');
+    // Read again: held for a person, not registered by itself (R418).
+    expect(await run()).toMatchObject({ registered: [], waiting: 1 });
+  });
+
+  it('undoes it but says so when the PDF cannot go back', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const read = await run();
+    if (read.status !== 'read') throw new Error(read.status);
+    fs.put(`${INBOX}/bolletta.pdf`, 'un altro file con lo stesso nome');
+    expect(await undoAutomatic(store, read.registered[0]?.operationId ?? '', who)).toBe(
+      'undone-not-moved',
+    );
+  });
+
+  it('refuses an operation that is not a registration made by itself', async () => {
+    expect(await undoAutomatic(store, 'op-nessuna', who)).toBe('refused');
+  });
+});

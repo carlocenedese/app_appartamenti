@@ -12,6 +12,9 @@ import type { HomeState } from './home';
 import { loadHomeData } from './home-data';
 import type { HomeData } from './home-data';
 import { homeModel } from './home-model';
+import type { InboxResult } from './inbox';
+import { renderNotifications } from './notifications';
+import type { RecentOperation, UndoAutomaticResult } from './notifications';
 import { loadMachineSettings, tauriSettingsBackend } from './machine-settings';
 import { pageTitle, parseRoute, renderShell, routeHash } from './shell';
 import { renderAppearanceCard, watchTheme } from './theme';
@@ -114,9 +117,36 @@ export async function showShellDemo(): Promise<void> {
       ]),
     keep: () => Promise.resolve(),
   };
+  let scan = (): Promise<InboxResult | undefined> => Promise.resolve(undefined);
+  let operations = (): Promise<RecentOperation[]> =>
+    Promise.resolve([
+      {
+        id: 'demo-op',
+        at: '2026-11-30T08:00:00Z',
+        who: 'Elena',
+        summary: 'Registrata bolletta Elettra Energia 2026-10-01–2026-10-31',
+        automatic: true,
+        undoable: true,
+      },
+    ]);
+  let undo: (id: string) => Promise<UndoAutomaticResult> = () => Promise.resolve('refused');
   if (isTauri() && folder !== undefined) {
     const { TauriStore, tauriFsBackend } = await import('./tauri-store');
     const store = new TauriStore(folder, tauriFsBackend);
+    const clock = (): string => new Date().toISOString();
+    const newId = (): string => crypto.randomUUID();
+    const notes = await import('./notifications');
+    operations = () => notes.recentOperations(store);
+    if (userId !== undefined) {
+      const who = { profileId: userId, clock, newId };
+      undo = (id) => notes.undoAutomatic(store, id, who);
+      const [{ readInbox }, { readBillPdf }] = await Promise.all([
+        import('./inbox'),
+        import('./pdf-reader-tauri'),
+      ]);
+      // When Robin opens (choice of user1): read the new PDFs of every Da_smistare.
+      scan = () => readInbox({ store, readPdf: (input) => readBillPdf(input), ...who });
+    }
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
     assess = () => assessFolder(store);
@@ -157,7 +187,9 @@ export async function showShellDemo(): Promise<void> {
     const status = el('div');
     main.prepend(status);
     renderFolderStatus(status, { reasons, assessFailed, actions, toast });
-    if (route.page === 'home') {
+    if (route.page === 'notifiche') {
+      showNotifications(outlet);
+    } else if (route.page === 'home') {
       renderHome(outlet, {
         ...now(),
         ...(data?.userName === undefined ? {} : { userName: data.userName }),
@@ -187,6 +219,43 @@ export async function showShellDemo(): Promise<void> {
     else if (focus === 'main') main.focus();
     focus = 'main';
     return main;
+  };
+
+  // «Notifiche»: the journal, read each time the page is shown; the updates inside the app only.
+  const showNotifications = (outlet: HTMLElement): void => {
+    outlet.replaceChildren(el('h1', '', 'Notifiche'), el('p', 'muted', 'Carico il registro…'));
+    const updates = isTauri() ? el('div', 'updates') : undefined;
+    if (updates !== undefined) {
+      void Promise.all([import('./updates'), import('./updates-tauri')]).then(([u, t]) =>
+        u.renderUpdatesPanel(updates, {
+          settings: tauriSettingsBackend,
+          updater: t.tauriUpdateBackend,
+          checkAtStart: false,
+        }),
+      );
+    }
+    const show = (): void => {
+      operations().then(
+        (list) =>
+          renderNotifications(outlet, {
+            operations: list,
+            onUndo: (id) =>
+              undo(id).then((result) => {
+                if (result !== 'refused') load();
+                return result;
+              }),
+            toast,
+            ...(updates === undefined ? {} : { updates }),
+          }),
+        () => {
+          outlet.replaceChildren(
+            el('h1', '', 'Notifiche'),
+            el('p', 'banner-error', 'Non è stato possibile leggere il registro delle modifiche.'),
+          );
+        },
+      );
+    };
+    show();
   };
 
   // A redraw replaces the whole frame. The keyboard stays where it was when that was a link of
@@ -250,4 +319,22 @@ export async function showShellDemo(): Promise<void> {
   };
   window.addEventListener('hashchange', () => void draw());
   load();
+  // The PDFs of Da_smistare are read once, after the first drawing; then the data again.
+  scan().then(
+    (result) => {
+      if (result === undefined || result.status !== 'read') return;
+      const n = result.registered.length;
+      if (n > 0) {
+        toast(
+          n === 1
+            ? 'Robin ha registrato da solo una bolletta e spostato il PDF: la trovi in Notifiche.'
+            : `Robin ha registrato da solo ${String(n)} bollette e spostato i PDF: le trovi in Notifiche.`,
+        );
+      }
+      if (n > 0 || result.waiting > 0) load();
+    },
+    () => {
+      toast('Non è stato possibile leggere le cartelle Da_smistare.');
+    },
+  );
 }

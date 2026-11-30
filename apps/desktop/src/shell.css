@@ -110,6 +110,11 @@ body:has(.shell) {
   height: 20px;
   color: var(--testo-secondario);
 }
+.nav-item .icon-info {
+  width: 18px;
+  height: 18px;
+  color: inherit;
+}
 .icon-chevron-down,
 .icon-chevron-right {
   width: 12px;
