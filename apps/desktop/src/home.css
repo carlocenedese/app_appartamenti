@@ -261,7 +261,9 @@
   text-align: center;
 }
 .page-error-text {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
 }
 .page-error p {
   color: var(--testo-secondario);

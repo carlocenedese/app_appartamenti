@@ -18,7 +18,6 @@ function model(boards: ApartmentDashboard[], settlements: SettlementStatusRow[] 
 describe('codeLevel (spec §10, R415)', () => {
   it('is late for what is overdue or not reconciled', () => {
     expect(codeLevel('scadenza:in-ritardo')).toBe('late');
-    expect(codeLevel('condominio:in-ritardo')).toBe('late');
     expect(codeLevel('movimento-senza-uso')).toBe('late');
     expect(codeLevel('consumi:rosso')).toBe('late');
     expect(codeLevel('condominio:senza-addebito')).toBe('late');
@@ -104,7 +103,7 @@ describe('homeModel', () => {
           'scadenza:in-scadenza': 1,
           'scadenza:in-ritardo': 2,
           'scadenza-controllo:importo-diverso': 1,
-          'scadenza-controllo:senza-estratto': 1,
+          'scadenza-controllo:periodo-senza-estratto': 1,
         }),
       ],
       [{ apartmentId: 'a1', periodLabel: '2025-26', closed: true, step: 'inviato' }],

@@ -94,7 +94,7 @@ const PHRASES: Record<string, (n: number) => string> = {
     count(n, 'rata di importo diverso', 'rate di importo diverso'),
   'condominio:duplicato': (n) => count(n, 'rata addebitata due volte', 'rate addebitate due volte'),
   'tasse:discrepanza': (n) => count(n, 'discrepanza', 'discrepanze'),
-  'tasse:stima-mancante': () => 'stima mancante',
+  'tasse:stima-mancante': (n) => (n === 1 ? 'stima mancante' : `${String(n)} stime mancanti`),
   'consumi:giallo': (n) => count(n, 'consumo sopra la media', 'consumi sopra la media'),
   'consumi:rosso': (n) => count(n, 'consumo molto sopra la media', 'consumi molto sopra la media'),
 };

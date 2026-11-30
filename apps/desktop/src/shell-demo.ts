@@ -85,7 +85,7 @@ export async function showShellDemo(): Promise<void> {
   // Where the keyboard continues after a redraw: nowhere (first draw), the new content (change
   // of page), or the selector that caused it (the old one is gone with the frame).
   let focus: 'none' | 'main' | 'selector' = 'none';
-  const draw = (): void => {
+  const draw = (): HTMLElement => {
     const route = parseRoute(location.hash);
     const { outlet, main } = renderShell(root, {
       route,
@@ -120,28 +120,45 @@ export async function showShellDemo(): Promise<void> {
     if (focus === 'selector') root.querySelector<HTMLElement>('.topbar select')?.focus();
     else if (focus === 'main') main.focus();
     focus = 'main';
+    return main;
   };
 
-  // A redraw replaces the whole frame: if the keyboard was inside it, it continues from the content.
+  // A redraw replaces the whole frame. The keyboard stays where it was: on the same link or on
+  // the selector when they are still there, else (a button that is gone) on the content.
   const redraw = (): void => {
-    focus = root.contains(document.activeElement) ? 'main' : 'none';
-    draw();
+    const active = document.activeElement;
+    const inside = active !== null && root.contains(active);
+    const href = active?.getAttribute('href');
+    const same =
+      active?.tagName === 'SELECT'
+        ? '.topbar select'
+        : href == null
+          ? undefined
+          : `a[href="${CSS.escape(href)}"]`;
+    focus = 'none';
+    const main = draw();
+    if (inside) ((same && root.querySelector<HTMLElement>(same)) || main).focus();
   };
   const load = (): void => {
     home = { kind: 'loading' };
     redraw();
     // Whatever the folder threw counts as unreachable; no detail is shown or logged, it may hold
-    // paths. A mistake in the model or in the drawing below is not caught here.
+    // paths.
     void source()
       .catch((): HomeData => ({ status: 'unreachable' }))
       .then((result) => {
-        if (result.status === 'loaded') {
-          data = result;
-          home = { kind: 'ready', model: homeModel(result) };
-        } else home = { kind: 'error', reason: result.status, onRetry: load };
+        try {
+          if (result.status === 'loaded') {
+            home = { kind: 'ready', model: homeModel(result) };
+            data = result;
+          } else home = { kind: 'error', reason: result.status, onRetry: load };
+        } catch {
+          // A mistake of the app: said as such, never as a problem of the folder.
+          home = { kind: 'error', reason: 'failed', onRetry: load };
+        }
         redraw();
       });
   };
-  window.addEventListener('hashchange', draw);
+  window.addEventListener('hashchange', () => void draw());
   load();
 }

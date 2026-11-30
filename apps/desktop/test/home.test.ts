@@ -99,11 +99,11 @@ describe('renderHome', () => {
     render({ kind: 'ready', model: model({ rows: [1, 2, 3, 4, 5].map((n) => row(n)) }) });
     expect(outlet.querySelectorAll('.list-row')).toHaveLength(4);
     expect(text('.home-todo > .muted')).toBe(
-      "C'è un'altra cosa da fare: guarda le card qui sotto e «Da rivedere».",
+      "C'è un'altra cosa da fare: le trovi in «Da rivedere», in «Scadenze e pagamenti» e nelle schede degli appartamenti.",
     );
     render({ kind: 'ready', model: model({ rows: [1, 2, 3, 4, 5, 6].map((n) => row(n)) }) });
     expect(text('.home-todo > .muted')).toBe(
-      'Ci sono altre 2 cose da fare: guarda le card qui sotto e «Da rivedere».',
+      'Ci sono altre 2 cose da fare: le trovi in «Da rivedere», in «Scadenze e pagamenti» e nelle schede degli appartamenti.',
     );
     expect(text('.page-head .muted')).toBe('Sei cose da fare.');
   });
@@ -146,6 +146,7 @@ describe('renderHome', () => {
     const alert = box.querySelector('[role="alert"]') as HTMLElement;
     expect(alert.querySelector('h2')?.textContent).toBe('Non trovo la cartella di Robin');
     expect(alert.querySelector('button')).toBeNull();
+    expect(box.hasAttribute('role')).toBe(false);
     expect(box.querySelector('p')?.textContent).toContain('Dropbox');
     (box.querySelector('button.btn-primary') as HTMLButtonElement).click();
     expect(onRetry).toHaveBeenCalledOnce();
@@ -157,5 +158,7 @@ describe('renderHome', () => {
     expect(text('.page-error h2')).toBe('La cartella va riparata');
     render({ kind: 'error', reason: 'unreadable', onRetry: () => undefined });
     expect(text('.page-error h2')).toBe('Alcuni dati non si leggono');
+    render({ kind: 'error', reason: 'failed', onRetry: () => undefined });
+    expect(text('.page-error h2')).toBe('Qualcosa non ha funzionato');
   });
 });

@@ -9,10 +9,13 @@ import { el } from './view-util';
 
 export type HomeState =
   | { kind: 'loading' }
-  /** The reasons of `loadHomeData`; a folder that fails in any other way is `unreachable`. */
+  /**
+   * The reasons of `loadHomeData` (a folder that fails in any other way is `unreachable`), and
+   * `failed` for a mistake of the app itself.
+   */
   | {
       kind: 'error';
-      reason: 'unreachable' | 'inconsistent' | 'unreadable';
+      reason: 'unreachable' | 'inconsistent' | 'unreadable' | 'failed';
       onRetry: () => void;
     }
   | { kind: 'ready'; model: HomeModel };
@@ -99,6 +102,10 @@ const ERRORS = {
     'Aspetta che Dropbox finisca di sincronizzare, poi riprova. Se i dati vengono da una versione ' +
       'più nuova di Robin, aggiorna Robin.',
   ],
+  failed: [
+    'Qualcosa non ha funzionato',
+    'Robin non è riuscito a preparare la Home. Riprova; se succede ancora, aggiorna Robin.',
+  ],
 } as const;
 
 function failure(state: Extract<HomeState, { kind: 'error' }>): HTMLElement {
@@ -152,7 +159,7 @@ function ready(model: HomeModel): HTMLElement[] {
           (more === 1
             ? "C'è un'altra cosa da fare"
             : `Ci sono altre ${String(more)} cose da fare`) +
-            ': guarda le card qui sotto e «Da rivedere».',
+            ': le trovi in «Da rivedere», in «Scadenze e pagamenti» e nelle schede degli appartamenti.',
         ),
       );
     }
