@@ -8,12 +8,17 @@ import {
   ApartmentSchema,
   BillSchema,
   InstalmentSchema,
+  PaymentSchema,
   billFileMove,
+  cancelAutomaticPayment,
+  latestOperationByPath,
   liveUsers,
   loadAll,
   readJournal,
+  recordPath,
   undoBillImport,
 } from '@bollette/core';
+import type { Operation } from '@bollette/core';
 import type { Store } from '@bollette/core';
 import { localTime } from './folder-status';
 import type { TauriStore } from './tauri-store';
@@ -21,6 +26,29 @@ import { el } from './view-util';
 
 /** The kinds of the operations of what the core registered by itself. */
 const AUTO = new Set(['bill.register-auto', 'instalment.register-auto']);
+/** The automatic runs of the reconciliation (plan 34), shown as done by Robin. */
+const RECONCILE_RUNS = new Set([
+  'match.reconcile',
+  'income.reconcile',
+  'transfer.reconcile',
+  'outgoing.reconcile',
+]);
+/**
+ * The runs «Annulla» is offered for: their payments are cancelled one by one (R121), so their
+ * transfers go back to «Da rivedere» and are never automatic again (R118). Undoing the whole run
+ * would not do: the next opening would write it again. The outgoings wait for their screen (16):
+ * cancelled, they would leave the app; the matching and the transfers have no such cancel in the
+ * core yet (R422).
+ */
+const RECONCILE_AUTO = new Set(['income.reconcile']);
+
+/** The ids of the payments an automatic run wrote. */
+function runPayments(operation: Operation): string[] {
+  return operation.changes.flatMap((c) => {
+    const id = (c.after as { id?: string } | undefined)?.id;
+    return id !== undefined && c.path === recordPath('payment', id) ? [id] : [];
+  });
+}
 
 export interface RecentOperation {
   id: string;
@@ -31,7 +59,10 @@ export interface RecentOperation {
   summary: string;
   /** Done by Robin when the folder was read, not by a person. */
   automatic: boolean;
-  /** «Annulla» is offered: a bill registered by itself that is still there. */
+  /**
+   * «Annulla» is offered: a bill registered by itself that is still there, or a run of the
+   * incomes with a payment still as it wrote it.
+   */
   undoable: boolean;
 }
 
@@ -43,14 +74,16 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
     [
       ...(await loadAll(store, 'bill', BillSchema)).records,
       ...(await loadAll(store, 'instalment', InstalmentSchema)).records,
+      ...(await loadAll(store, 'payment', PaymentSchema)).records,
     ].map((r) => r.id),
   );
   const { operations } = await readJournal(store);
+  const latest = latestOperationByPath(operations);
   return [...operations]
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : -1))
     .slice(0, limit)
     .map((operation) => {
-      const automatic = AUTO.has(operation.kind);
+      const automatic = AUTO.has(operation.kind) || RECONCILE_RUNS.has(operation.kind);
       const ids = operation.changes.map((c) => (c.after as { id?: string } | undefined)?.id);
       return {
         id: operation.id,
@@ -62,10 +95,19 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
         })(),
         summary: operation.summary,
         automatic,
-        undoable: automatic && ids.some((id) => id !== undefined && live.has(id)),
+        // Something it wrote is still there (a run: a payment of its own).
+        undoable: RECONCILE_AUTO.has(operation.kind)
+          ? runPayments(operation).some(
+              (id) => live.has(id) && latest.get(recordPath('payment', id))?.id === operation.id,
+            )
+          : AUTO.has(operation.kind) && ids.some((id) => id !== undefined && live.has(id)),
       };
     });
 }
+
+/** Nothing was written: the page stays as it is, with the reason under the button. */
+export const undoWrote = (result: UndoAutomaticResult): boolean =>
+  result !== 'refused' && result !== 'refused-run';
 
 export type UndoAutomaticResult =
   | 'undone'
@@ -74,7 +116,13 @@ export type UndoAutomaticResult =
   /** Undone; the PDF stayed in its folder and an empty file of its name is left in Da_smistare. */
   | 'undone-empty-left'
   /** The core refused: a payment found for it, a folder not consistent, a file of several bills. */
-  | 'refused';
+  | 'refused'
+  /** The payments of an automatic run cancelled: their transfers back in «Da rivedere». */
+  | 'undone-run'
+  /** Some of them only: the others were changed since, or something depends on them. */
+  | 'partial-run'
+  /** None of them: changed since, something depends on them, or the folder to repair. */
+  | 'refused-run';
 
 /** Undoes the registration made by itself in `operationId`, and brings its PDF back. */
 export async function undoAutomatic(
@@ -83,6 +131,19 @@ export async function undoAutomatic(
   who: { profileId: string; clock: () => string; newId: () => string },
 ): Promise<UndoAutomaticResult> {
   const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
+  if (operation !== undefined && RECONCILE_AUTO.has(operation.kind)) {
+    // One by one, as `annulla-pagamento-auto`: each refused alone when changed since.
+    let cancelled = 0;
+    let refused = 0;
+    for (const id of runPayments(operation)) {
+      const result = await cancelAutomaticPayment(store, id, who.profileId, who.clock, who.newId);
+      // Already gone (cancelled before, or by hand): nothing to do for it.
+      if (result.status === 'cancelled') cancelled += 1;
+      else if (result.reason !== 'unknown-payment') refused += 1;
+    }
+    if (cancelled === 0) return 'refused-run';
+    return refused === 0 ? 'undone-run' : 'partial-run';
+  }
   if (operation === undefined || !AUTO.has(operation.kind)) return 'refused';
   type After = { id?: string; fileHash?: string; fileDocument?: { pages: [number, number] } };
   const liveIds = new Set(
@@ -134,6 +195,10 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   undone: 'Registrazione annullata: il PDF è tornato in Da_smistare.',
   'undone-not-moved':
     'Registrazione annullata. Il PDF non è tornato in Da_smistare da solo: spostalo tu.',
+  'undone-run': 'Annullato: i movimenti tornano in Da rivedere.',
+  'partial-run': 'Annullato in parte: i pagamenti cambiati dopo restano come sono.',
+  'refused-run':
+    'Non si può annullare: i pagamenti sono cambiati dopo, o la cartella va controllata.',
   'undone-empty-left':
     'Registrazione annullata. Il PDF è rimasto nella cartella della bolletta e in Da_smistare ' +
     "c'è un file vuoto con il suo nome: togli il file vuoto e sposta il PDF in Da_smistare.",
@@ -192,7 +257,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
           problem.textContent = '';
           input.onUndo(op.id).then(
             (result) => {
-              if (result === 'refused') {
+              if (!undoWrote(result)) {
                 undo.disabled = false;
                 undo.focus();
                 problem.textContent = UNDO_TEXT[result];

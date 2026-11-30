@@ -3,7 +3,9 @@ import './shell.css';
 import './home.css';
 import './folder-status.css';
 import './review.css';
-import { ExtractionResultSchema } from '@bollette/core';
+import './movements.css';
+import { ExtractionResultSchema, rentParts } from '@bollette/core';
+import type { YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
 import { assessFolder, folderActions } from './folder-data';
@@ -16,8 +18,10 @@ import type { HomeData } from './home-data';
 import { homeModel } from './home-model';
 import { inboxMessage } from './inbox';
 import type { InboxResult } from './inbox';
-import { renderNotifications } from './notifications';
+import { renderNotifications, undoWrote } from './notifications';
 import type { PdfRenderer } from './pdf-view';
+import { renderMovements } from './movements';
+import type { MovementRow, MovementsIo } from './movements-data';
 import { renderReview } from './review';
 import type { ReviewInput } from './review';
 import type { ConfirmResult, ReviewDoc } from './review-data';
@@ -116,6 +120,65 @@ const DEMO_REVIEW: ReviewDoc[] = [
   },
 ];
 
+// Two invented movements, the cases of the Figma screen 04 (development only).
+function demoMovements(): Parameters<typeof renderMovements>[1] {
+  const rows: MovementRow[] = [
+    {
+      transactionId: 'tx-demo-1',
+      apartmentId: 'demo-3',
+      apartmentName: 'Vicolo del Pozzo 7',
+      date: '2026-11-05' as MovementRow['date'],
+      amount: 96000 as MovementRow['amount'],
+      description: 'Bonifico «affitto camera 1»',
+      counterparty: 'M. Rossi',
+      proposal: {
+        kind: 'income',
+        id: 'p-demo',
+        reason: 'new-payer',
+        tenants: [{ id: 't-demo', name: 'Giulia R.' }],
+        newPayer: true,
+      },
+    },
+    {
+      transactionId: 'tx-demo-2',
+      apartmentId: 'demo-1',
+      apartmentName: 'Via dei Tigli 4',
+      date: '2026-11-12' as MovementRow['date'],
+      amount: -2990 as MovementRow['amount'],
+      description: 'Addebito diretto Rete Fibra Uno',
+      proposal: {
+        kind: 'match',
+        itemType: 'bill',
+        itemId: 'b-demo',
+        reason: 'amount-differs',
+        what: 'Bolletta Rete Fibra Uno · ottobre 2026',
+        expected: 2790 as MovementRow['amount'],
+      },
+    },
+  ];
+  const months = ['2026-10', '2026-11', '2026-12', '2027-01'].map((month, i) => ({
+    month: month as YearMonth,
+    due: 48000 as MovementRow['amount'],
+    paid: (i === 0 ? 48000 : 0) as MovementRow['amount'],
+  }));
+  return {
+    rows,
+    monthsFor: () =>
+      Promise.resolve({
+        months,
+        proposed: [months[1]?.month, months[2]?.month].filter(
+          (x): x is YearMonth => x !== undefined,
+        ),
+      }),
+    partsOf: (all, chosen, amount) => rentParts(all, chosen, amount),
+    onConfirmMonths: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
+    onConfirmBill: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
+    onExclude: (ids) => Promise.resolve([...ids]),
+    toast: () => undefined,
+    onDone: () => undefined,
+  };
+}
+
 /** Today and the hour on the clock of this computer. */
 function now(): { today: string; hour: number } {
   const d = new Date();
@@ -189,6 +252,10 @@ export async function showShellDemo(): Promise<void> {
   let confirm: ReviewInput['onConfirm'] = () =>
     Promise.resolve<ConfirmResult>({ status: 'refused' });
   let dismiss: ReviewInput['onDismiss'] = () => Promise.resolve(false);
+  // «Da rivedere · Movimenti» and the automatic reconciliation (inside the app with a user).
+  let movementsIo: MovementsIo | undefined;
+  let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
+    Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
     render: (container) => {
       container.textContent = "L'anteprima si vede nell'app.";
@@ -222,6 +289,16 @@ export async function showShellDemo(): Promise<void> {
         review.confirmDoc(io, doc, choice);
       dismiss = (doc: ReviewDoc) => review.dismissDoc(io, doc);
       pdf = (await import('./pdf-view')).pdfJsRenderer;
+      movementsIo = { store, ...who };
+      const movementsData = await import('./movements-data');
+      // When Robin opens (choice of user1): what the core recognises alone is written and said.
+      reconcile = async () => {
+        if (movementsIo === undefined) return { refused: false };
+        const report = await movementsData.autoReconcile(movementsIo);
+        if (report !== 'refused' && report.matched + report.paid + report.other > 0) load();
+        const text = movementsData.reconcileMessage(report);
+        return { ...(text === undefined ? {} : { text }), refused: report === 'refused' };
+      };
     }
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
@@ -267,6 +344,8 @@ export async function showShellDemo(): Promise<void> {
       showNotifications(outlet);
     } else if (route.page === 'da-rivedere') {
       showReview(outlet);
+    } else if (route.page === 'movimenti') {
+      showMovements(outlet);
     } else if (route.page === 'home') {
       renderHome(outlet, {
         ...now(),
@@ -297,6 +376,75 @@ export async function showShellDemo(): Promise<void> {
     else if (focus === 'main') main.focus();
     focus = 'main';
     return main;
+  };
+
+  // The two tabs of «Da rivedere» (Figma 03, 04), with the counts of the dashboard.
+  const reviewTabs = (current: 'documenti' | 'movimenti'): HTMLElement => {
+    const nav = el('nav', 'tabs');
+    nav.setAttribute('aria-label', 'Da rivedere');
+    for (const [id, label, hash] of [
+      ['documenti', 'Documenti', '#/da-rivedere'],
+      ['movimenti', 'Movimenti', '#/movimenti'],
+    ] as const) {
+      const a = el('a', '', label);
+      a.href = hash;
+      if (id === current) a.setAttribute('aria-current', 'page');
+      nav.append(a);
+    }
+    return nav;
+  };
+
+  // «Da rivedere · Movimenti»: read again each time the page is shown.
+  let movementsTurn = 0;
+  // After a confirmation the page is drawn again: the keyboard goes back to its title.
+  let movementsFocus = false;
+  const showMovements = (outlet: HTMLElement): void => {
+    const mine = (movementsTurn += 1);
+    const content = el('div', 'page');
+    const heading = el('h1', '', 'Da rivedere');
+    heading.tabIndex = -1;
+    outlet.replaceChildren(heading, reviewTabs('movimenti'), content);
+    content.append(el('p', 'muted', 'Carico i movimenti…'));
+    const io = movementsIo;
+    if (io === undefined) {
+      renderMovements(content, demoMovements());
+      return;
+    }
+    void import('./movements-data').then(async (m) => {
+      const rows = await m.loadMovements(io).catch((): 'failed' => 'failed');
+      if (mine !== movementsTurn || !content.isConnected) return;
+      // Only the last drawing of a reload takes the focus (as `afterAction`).
+      if (movementsFocus && !loading) {
+        movementsFocus = false;
+        heading.focus();
+      }
+      if (rows === 'refused' || rows === 'failed') {
+        content.replaceChildren(
+          el(
+            'p',
+            'banner-error',
+            rows === 'refused'
+              ? 'I movimenti si rivedono quando la cartella è a posto: guarda il suo stato.'
+              : 'Non è stato possibile leggere i movimenti.',
+          ),
+        );
+        return;
+      }
+      const core = await import('@bollette/core');
+      renderMovements(content, {
+        rows,
+        monthsFor: (row, tenantId) => m.monthsFor(io, row, tenantId),
+        partsOf: (months, chosen, amount) => core.rentParts(months, chosen, amount),
+        onConfirmMonths: (row, choice) => m.confirmMonths(io, row, choice),
+        onConfirmBill: (row) => m.confirmBill(io, row),
+        onExclude: (ids, reason) => m.excludeAll(io, ids, reason),
+        toast,
+        onDone: () => {
+          movementsFocus = true;
+          load();
+        },
+      });
+    });
   };
 
   // «Da rivedere»: the documents are read again each time the page is shown.
@@ -332,6 +480,8 @@ export async function showShellDemo(): Promise<void> {
               load();
             },
           });
+          // The tabs under the heading of the page (Figma 03).
+          outlet.querySelector('.page-head')?.after(reviewTabs('documenti'));
         };
         draw(Math.min(reviewIndex, Math.max(docs.length - 1, 0)), afterAction);
         if (!loading) afterAction = false;
@@ -368,7 +518,7 @@ export async function showShellDemo(): Promise<void> {
             operations: list,
             onUndo: (id) =>
               undo(id).then((result) => {
-                if (result !== 'refused') load();
+                if (undoWrote(result)) load();
                 return result;
               }),
             toast,
@@ -458,21 +608,45 @@ export async function showShellDemo(): Promise<void> {
   window.addEventListener('hashchange', () => {
     // Another page: the next opening of «Da rivedere» is a first opening.
     afterAction = false;
+    movementsFocus = false;
     void draw();
   });
   load();
-  // The PDFs of Da_smistare are read once, after the first drawing; then the data again.
-  scan().then(
-    (result) => {
-      if (result === undefined) return;
-      const message = inboxMessage(result);
-      if (message !== undefined) toast(message);
-      const n = result.registered.length;
-      if (n > 0 || result.waiting > 0 || result.status === 'refused') load();
-    },
-    () => {
-      // A mistake of the app, not of the folder (no detail: it may hold paths).
-      toast('Qualcosa non ha funzionato nella lettura delle cartelle Da_smistare.');
-    },
-  );
+  // The PDFs of Da_smistare are read once, after the first drawing; then the data again; then
+  // the automatic reconciliation (after the bills, so their debits can be matched).
+  // One message for both, so a toast does not cover the other.
+  let scanned: string | undefined;
+  // A folder that stops the reading often stops the reconciliation too: its refusal said once.
+  let blocked = false;
+  scan()
+    .then(
+      (result) => {
+        if (result === undefined) return;
+        scanned = inboxMessage(result);
+        blocked = result.status === 'refused';
+        const n = result.registered.length;
+        if (n > 0 || result.waiting > 0 || result.status === 'refused') load();
+      },
+      () => {
+        // A mistake of the app, not of the folder (no detail: it may hold paths).
+        scanned = 'Qualcosa non ha funzionato nella lettura delle cartelle Da_smistare.';
+      },
+    )
+    .then(() =>
+      reconcile().catch(() => ({
+        // A mistake of the app is always said, even with the folder blocked.
+        text: 'Qualcosa non ha funzionato nella riconciliazione automatica.',
+        refused: false,
+      })),
+    )
+    .then((reconciled) => {
+      // What Robin wrote alone is always said (R422).
+      const message = [scanned, blocked && reconciled.refused ? undefined : reconciled.text]
+        .filter((m) => m !== undefined)
+        .join(' ');
+      if (message !== '') toast(message);
+    })
+    .catch(() => {
+      // Nothing to add: each step says its own mistake.
+    });
 }

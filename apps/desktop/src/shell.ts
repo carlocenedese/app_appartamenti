@@ -26,6 +26,7 @@ const PAGES = {
   tasse: 'Tasse e stime',
   impostazioni: 'Impostazioni',
   notifiche: 'Notifiche',
+  movimenti: 'Da rivedere',
 } as const;
 
 export type ApartmentTab = (typeof APARTMENT_TABS)[number][0];
@@ -107,7 +108,12 @@ function avatar(name: string): HTMLElement {
 function sidebar(input: ShellInput): HTMLElement {
   const { route } = input;
   // Inside an apartment the side bar still says «Appartamenti».
-  const currentPage = route.page === 'appartamento' ? 'appartamenti' : route.page;
+  const currentPage =
+    route.page === 'appartamento'
+      ? 'appartamenti'
+      : route.page === 'movimenti'
+        ? 'da-rivedere'
+        : route.page;
   const nav = el('nav', 'sidebar');
   nav.setAttribute('aria-label', 'Navigazione principale');
 
