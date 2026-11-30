@@ -23,6 +23,7 @@ describe('machine settings', () => {
       folder: '/Dropbox/Gruppo',
       userId: 'u-1',
       language: 'it',
+      theme: 'system' as const,
       pendingWorkspace: { folder: '/Dropbox/Altro', workspaceId: 'ws-1', userId: 'u-2' },
     };
     await saveMachineSettings(backend, settings);
@@ -34,6 +35,11 @@ describe('machine settings', () => {
     expect(await loadMachineSettings(memoryBackend('{"folder": '))).toEqual({});
     expect(await loadMachineSettings(memoryBackend('{"folder": 7}'))).toEqual({});
     expect(await loadMachineSettings(memoryBackend('[]'))).toEqual({});
+  });
+
+  it('reads an unknown theme as no choice, keeping the rest', async () => {
+    const backend = memoryBackend('{"folder":"/Dropbox/Gruppo","theme":"seppia"}');
+    expect(await loadMachineSettings(backend)).toEqual({ folder: '/Dropbox/Gruppo' });
   });
 
   it('refuses to save settings of the wrong shape', async () => {

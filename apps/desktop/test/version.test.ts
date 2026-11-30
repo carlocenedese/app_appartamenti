@@ -4,7 +4,7 @@ import { renderVersion, showVersion } from '../src/main';
 
 describe('renderVersion', () => {
   it('names the app and the engine version', () => {
-    expect(renderVersion()).toBe(`App Bollette, motore ${CORE_VERSION}`);
+    expect(renderVersion()).toBe(`Robin, motore ${CORE_VERSION}`);
   });
 
   it('contains the version exported by the core', () => {

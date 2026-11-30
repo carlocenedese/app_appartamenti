@@ -1,0 +1,193 @@
+/*
+ * Design tokens of «Banca moderna · Indaco» (docs/design/REGOLE-FRONTEND.md §1): the names are the
+ * Figma variables (`testo/primario` → `--testo-primario`). The dark theme changes values only, and
+ * only of the colours: test/tokens.test.ts checks that the two lists match.
+ */
+:root {
+  --neutri-fondo: #f5f6f8;
+  --neutri-superficie: #ffffff;
+  --neutri-incavo: #f0f2f5;
+  --neutri-filo: #e4e7ec;
+  --neutri-filo-forte: #c9ced8;
+  --testo-primario: #101828;
+  --testo-secondario: #556070;
+  --testo-collegamento: #4338ca;
+  --accento-base: #4338ca;
+  --accento-sopra: #3b31b2;
+  --accento-premuto: #3730a3;
+  --accento-su: #ffffff;
+  --secondario-tenue: #e3e4f6;
+  --secondario-tenue-sopra: #e6e7f7;
+  --barra-fondo: #e9eaf7;
+  --barra-attiva: #d9dbf3;
+  --barra-attiva-testo: #3730a3;
+  --barra-contatore: #4338ca;
+  --barra-su-contatore: #ffffff;
+  --avviso-fondo: #101828;
+  --avviso-testo: #ffffff;
+  --pericolo-base: #c4271f;
+  --pericolo-sopra: #ac221b;
+  --pericolo-su: #ffffff;
+  --stato-in-regola-testo: #16653f;
+  --stato-in-regola-pieno: #1f8a54;
+  --stato-in-regola-fondo: #e7f4ec;
+  --stato-da-fare-testo: #7a4b00;
+  --stato-da-fare-pieno: #c98500;
+  --stato-da-fare-fondo: #fbf0d9;
+  --stato-in-ritardo-testo: #a3201a;
+  --stato-in-ritardo-pieno: #c4271f;
+  --stato-in-ritardo-fondo: #fbe7e5;
+  --stato-rimborso-testo: #3f4a5c;
+  --stato-rimborso-pieno: #56627a;
+  --stato-rimborso-fondo: #eceef2;
+  --fuoco: #4338ca;
+  --simbolo-inchiostro: #4338ca;
+  --simbolo-accento: #e05a38;
+  /* The mark as drawn in Figma for each theme (its white parts take the colour of the bar). */
+  --simbolo-immagine: url('./assets/symbol-light.svg');
+
+  --categoria-luce-fondo: #ede9fe;
+  --categoria-luce-segno: #6d28d9;
+  --categoria-gas-fondo: #ddf3f1;
+  --categoria-gas-segno: #0f766e;
+  --categoria-acqua-fondo: #e0ecff;
+  --categoria-acqua-segno: #1d4ed8;
+  --categoria-internet-fondo: #fce7f3;
+  --categoria-internet-segno: #be185d;
+  --categoria-tari-fondo: #f1ece2;
+  --categoria-tari-segno: #6b5b3e;
+  --categoria-condominio-fondo: #eef0f3;
+  --categoria-condominio-segno: #475467;
+  --categoria-affitto-fondo: #e8eafd;
+  --categoria-affitto-segno: #3730a3;
+  --categoria-banca-fondo: #e6f1f7;
+  --categoria-banca-segno: #0b5c8a;
+  --categoria-imposte-fondo: #f3eee7;
+  --categoria-imposte-segno: #7a4b12;
+
+  --grafico-incassi-affitto: #3730a3;
+  --grafico-incassi-bollette: #a5b4fc;
+  --grafico-costi-bollette: #1e293b;
+  --grafico-condominio: #475569;
+  --grafico-imposte: #94a3b8;
+  --grafico-straordinarie: #cbd5e1;
+
+  --spazio-2: 2px;
+  --spazio-4: 4px;
+  --spazio-6: 6px;
+  --spazio-8: 8px;
+  --spazio-12: 12px;
+  --spazio-16: 16px;
+  --spazio-20: 20px;
+  --spazio-24: 24px;
+  --spazio-32: 32px;
+  --spazio-40: 40px;
+  --spazio-48: 48px;
+  --spazio-64: 64px;
+
+  --raggio-piccolo: 8px;
+  --raggio-medio: 10px;
+  --raggio-grande: 14px;
+  --raggio-pulsante: 24px;
+  --raggio-tondo: 999px;
+
+  --barra-larghezza: 240px;
+  --barra-voce: 36px;
+  --campo-altezza: 44px;
+  --pulsante-altezza: 44px;
+  --pulsante-altezza-piccolo: 36px;
+  --bersaglio-riga: 32px;
+  --ombra-piccola: 0 1px 2px rgb(0 0 0 / 10%);
+
+  --carattere: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --tipo-titolo-1: 28px;
+  --tipo-titolo-2: 18px;
+  --tipo-titolo-3: 20px;
+  --tipo-cifra-grande: 52px;
+  --tipo-cifra: 24px;
+  --tipo-corpo: 15px;
+  --tipo-voce: 14.5px;
+  --tipo-etichetta: 13.5px;
+  --tipo-piccolo: 12.5px;
+  --tipo-sovratitolo: 12px;
+  --tipo-pulsante: 15px;
+  --peso-normale: 400;
+  --peso-medio: 500;
+  --peso-forte: 600;
+}
+
+:root[data-theme='dark'] {
+  --neutri-fondo: #0b1220;
+  --neutri-superficie: #141c2e;
+  --neutri-incavo: #1a2438;
+  --neutri-filo: #243049;
+  --neutri-filo-forte: #3a4868;
+  --testo-primario: #e6e9f0;
+  --testo-secondario: #9ba5b8;
+  --testo-collegamento: #a5abff;
+  --accento-base: #8e95ff;
+  --accento-sopra: #9ca2ff;
+  --accento-premuto: #a9aeff;
+  --accento-su: #0b1220;
+  --secondario-tenue: #1a2440;
+  --secondario-tenue-sopra: #172038;
+  --barra-fondo: #070c16;
+  --barra-attiva: #1a2440;
+  --barra-attiva-testo: #ffffff;
+  --barra-contatore: #8e95ff;
+  --barra-su-contatore: #0b1220;
+  --avviso-fondo: #e6e9f0;
+  --avviso-testo: #0b1220;
+  --pericolo-base: #f0635a;
+  --pericolo-sopra: #f2766e;
+  --pericolo-su: #0b1220;
+  --stato-in-regola-testo: #7bd3a2;
+  --stato-in-regola-pieno: #4cc38a;
+  --stato-in-regola-fondo: #12301f;
+  --stato-da-fare-testo: #f2c66d;
+  --stato-da-fare-pieno: #e6b24a;
+  --stato-da-fare-fondo: #332811;
+  --stato-in-ritardo-testo: #ff8a80;
+  --stato-in-ritardo-pieno: #f0635a;
+  --stato-in-ritardo-fondo: #3a1917;
+  --stato-rimborso-testo: #b7c2d6;
+  --stato-rimborso-pieno: #8e9bb5;
+  --stato-rimborso-fondo: #1f283a;
+  --fuoco: #a5abff;
+  --simbolo-inchiostro: #8e95ff;
+  --simbolo-accento: #c43917;
+  --simbolo-immagine: url('./assets/symbol-dark.svg');
+
+  --categoria-luce-fondo: #2a2346;
+  --categoria-luce-segno: #c4b5fd;
+  --categoria-gas-fondo: #12302d;
+  --categoria-gas-segno: #5eead4;
+  --categoria-acqua-fondo: #16254a;
+  --categoria-acqua-segno: #93c5fd;
+  --categoria-internet-fondo: #3a1830;
+  --categoria-internet-segno: #f9a8d4;
+  --categoria-tari-fondo: #2e2a22;
+  --categoria-tari-segno: #d6c7a8;
+  --categoria-condominio-fondo: #262b33;
+  --categoria-condominio-segno: #cbd5e1;
+  --categoria-affitto-fondo: #23264a;
+  --categoria-affitto-segno: #a5b4fc;
+  --categoria-banca-fondo: #11293a;
+  --categoria-banca-segno: #7dd3fc;
+  --categoria-imposte-fondo: #33281a;
+  --categoria-imposte-segno: #e8c08a;
+
+  --grafico-incassi-affitto: #a5b4fc;
+  --grafico-incassi-bollette: #4f46e5;
+  --grafico-costi-bollette: #e2e8f0;
+  --grafico-condominio: #94a3b8;
+  --grafico-imposte: #475569;
+  --grafico-straordinarie: #334155;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
