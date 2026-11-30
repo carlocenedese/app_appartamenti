@@ -115,6 +115,11 @@ export interface ImportBillInput {
    * them). The proposal is made from `correctedReading`; the bytes are checked against `result`.
    */
   corrections?: BillCorrections;
+  /**
+   * Plan 30: with `auto`, never registered by itself, whatever the policy says: the file of an
+   * undone registration (`inboxFileState` `undone`) goes to a person.
+   */
+  holdForReview?: true;
 }
 
 const METRIC_LABELS: Record<ConsumptionMetric, string> = {
@@ -194,12 +199,23 @@ export async function importBill(
       'Corrections are written by a person: only a manual confirmation has them',
     );
   }
+  if (input.corrections !== undefined && input.result.kind === 'tari') {
+    throw new RangeError('Corrections are for bills: a TARI notice is confirmed as read');
+  }
   const corrections =
     input.corrections === undefined ? undefined : BillCorrectionsSchema.parse(input.corrections);
   const asRead = input.result;
   // The reading the proposal is made from; `asRead` stays the one the bytes are checked with.
   const result = corrections === undefined ? asRead : correctedReading(asRead, corrections);
   const corrected = corrections === undefined ? [] : correctedFieldNames(corrections);
+  // A document read as nothing stays nothing without a type: say so, not «va compilato a mano».
+  if (corrections !== undefined && result.kind === null) {
+    return {
+      status: 'rejected',
+      reason: 'Per un documento non riconosciuto serve anche il tipo di bolletta.',
+      checks: [],
+    };
+  }
   const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
     (a) => a.id === apartmentId,
   );
@@ -305,7 +321,9 @@ export async function importBill(
   const profile = await readSupplierProfile(store, result);
   const decision = decideRegistration({ proposal, result, profile });
   const noCodes = knownCodes.length === 0;
-  if (decision.action === 'auto-register' && !noCodes) return register('auto');
+  if (decision.action === 'auto-register' && !noCodes && input.holdForReview !== true) {
+    return register('auto');
+  }
 
   const known = await findProposalDuplicate(store, proposal, result);
   if (known !== undefined) return known;

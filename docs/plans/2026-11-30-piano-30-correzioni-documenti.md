@@ -19,9 +19,9 @@ rivedere» per sempre.
    originale. Il registro dice quali campi sono stati scritti a mano (`reason` dell'operazione).
 3. **`dismissPendingDocument`**: «Non è una bolletta». Il documento in attesa diventa `deleted`
    con un'operazione `document.dismiss` che si può annullare; il PDF resta dov'è.
-4. **`inboxFileState(store, fileHash)`**: per la lettura di Da_smistare, che cosa sa già il gruppo
-   di un PDF: `registered` (bolletta o rata viva dello stesso file), `waiting` (documento in
-   attesa vivo), `dismissed` (documento scartato e niente di vivo), `new`.
+4. **`inboxFileState(store, fileHash, pages?)`**: per la lettura di Da_smistare, che cosa sa già
+   il gruppo di un PDF: `registered`, `partial`, `waiting`, `dismissed`, `undone`, `new` (R418).
+5. **`holdForReview`** in `importBill`: il file di una registrazione annullata va a una persona.
 
 ## Che cosa resta fuori
 

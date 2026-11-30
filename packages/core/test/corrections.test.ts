@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { ZodError } from 'zod';
 import {
   BillSchema,
+  cents,
+  isoDate,
+  undoBillImport,
   ExtractionResultSchema,
   SupplierProfileSchema,
   correctedReading,
@@ -14,7 +18,7 @@ import {
   recordPath,
   undoOperation,
 } from '../src/index';
-import type { ExtractionResult, ImportBillInput } from '../src/index';
+import type { BillCorrections, ExtractionResult, ImportBillInput } from '../src/index';
 import { MemoryStore } from './helpers/memory-store';
 
 // Synthetic data only (the POD is the fictitious one of fixtures/README.md).
@@ -108,8 +112,8 @@ describe('correctedReading', () => {
   it('puts the written values in place of the read ones, sure and from no page', async () => {
     const result = reading(await hashBytes(PDF));
     const corrected = correctedReading(result, {
-      dueDate: '2026-12-20' as never,
-      amount: 4700 as never,
+      dueDate: isoDate('2026-12-20'),
+      amount: cents(4700),
     });
     expect(corrected.fields.dueDate).toEqual({
       value: '2026-12-20',
@@ -134,7 +138,7 @@ describe('correctedReading', () => {
     });
     const corrected = correctedReading(unknown, { category: 'acqua' });
     expect(corrected).toMatchObject({ kind: 'bill', category: 'acqua', status: 'da-confermare' });
-    expect(correctedReading(unknown, { amount: 100 as never }).status).toBe('non-riconosciuta');
+    expect(correctedReading(unknown, { amount: cents(100) }).status).toBe('non-riconosciuta');
   });
 });
 
@@ -146,7 +150,11 @@ describe('importBill with corrections', () => {
 
     const confirmed = await importBill(
       store,
-      { ...input, mode: 'manual', corrections: { dueDate: '2026-12-20', amount: 4700 } as never },
+      {
+        ...input,
+        mode: 'manual',
+        corrections: { dueDate: isoDate('2026-12-20'), amount: cents(4700) },
+      },
       'user1',
       clock,
       ids('b'),
@@ -184,26 +192,34 @@ describe('importBill with corrections', () => {
   it('refuses corrections without a person, and values of the wrong form, writing nothing', async () => {
     const { store, input, clock } = await setup();
     await expect(
-      importBill(store, { ...input, corrections: { amount: 1 as never } }, 'u', clock, ids('a')),
+      importBill(store, { ...input, corrections: { amount: cents(1) } }, 'u', clock, ids('a')),
     ).rejects.toThrow(RangeError);
     await expect(
       importBill(
         store,
-        { ...input, mode: 'manual', corrections: { amount: 46.2, extra: 1 } as never },
+        {
+          ...input,
+          mode: 'manual',
+          corrections: { amount: 46.2, extra: 1 } as unknown as BillCorrections,
+        },
         'u',
         clock,
         ids('a'),
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow(ZodError);
     await expect(
       importBill(
         store,
-        { ...input, mode: 'manual', corrections: { dueDate: '20/12/2026' } as never },
+        {
+          ...input,
+          mode: 'manual',
+          corrections: { dueDate: '20/12/2026' } as unknown as BillCorrections,
+        },
         'u',
         clock,
         ids('a'),
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow(ZodError);
     expect((await readJournal(store)).operations).toEqual([]);
   });
 
@@ -212,7 +228,7 @@ describe('importBill with corrections', () => {
     const other = new TextEncoder().encode('%PDF-1.7 un altro file');
     const result = await importBill(
       store,
-      { ...input, bytes: other, mode: 'manual', corrections: { amount: 4700 as never } },
+      { ...input, bytes: other, mode: 'manual', corrections: { amount: cents(4700) } },
       'u',
       clock,
       ids('a'),
@@ -255,5 +271,132 @@ describe('dismissPendingDocument and inboxFileState', () => {
       status: 'refused',
       reason: 'unknown-document',
     });
+  });
+
+  it('refuses while the folder is not consistent, writing nothing', async () => {
+    const { store, input, clock } = await setup();
+    const waiting = await importBill(store, input, 'user1', clock, ids('a'));
+    if (waiting.status !== 'da-rivedere') throw new Error(waiting.status);
+    // A record that is not as the journal says (a save cut short) blocks every write.
+    store.putRaw(recordPath('pendingDocument', waiting.pendingId), '{"id":"x"}');
+    const before = (await readJournal(store)).operations.length;
+    expect(await dismissPendingDocument(store, waiting.pendingId, 'u', clock, ids('d'))).toEqual({
+      status: 'refused',
+      reason: 'inconsistent-store',
+    });
+    expect((await readJournal(store)).operations).toHaveLength(before);
+  });
+
+  it('refuses a second «Non è una bolletta» of the same document', async () => {
+    const { store, input, clock } = await setup();
+    const waiting = await importBill(store, input, 'user1', clock, ids('a'));
+    if (waiting.status !== 'da-rivedere') throw new Error(waiting.status);
+    await dismissPendingDocument(store, waiting.pendingId, 'u', clock, ids('d'));
+    expect(await dismissPendingDocument(store, waiting.pendingId, 'u', clock, ids('e'))).toEqual({
+      status: 'refused',
+      reason: 'unknown-document',
+    });
+  });
+
+  it('calls a document taken back by an undo new again, not dismissed', async () => {
+    const { store, input, fileHash, clock } = await setup();
+    const waiting = await importBill(store, input, 'user1', clock, ids('a'));
+    if (waiting.status !== 'da-rivedere' || waiting.operationId === undefined) throw new Error();
+    await undoOperation(store, waiting.operationId, 'user1', clock, ids('u'));
+    expect(await inboxFileState(store, fileHash)).toBe('new');
+  });
+
+  it('never registers again by itself a file whose registration was undone', async () => {
+    const { store, input, fileHash, clock } = await setup();
+    await importBill(store, { ...input, mode: 'manual' }, 'user1', clock, ids('a'));
+    expect(await inboxFileState(store, fileHash)).toBe('registered');
+    await undoBillImport(store, fileHash, 'user1', clock, ids('u'));
+    expect(await inboxFileState(store, fileHash)).toBe('undone');
+    // Even when the policy would register it, the file of an undone registration goes to a person.
+    const held = await importBill(
+      store,
+      { ...input, holdForReview: true },
+      'user1',
+      clock,
+      ids('b'),
+    );
+    expect(held).toMatchObject({ status: 'da-rivedere' });
+  });
+
+  it('tells the pages of a file registered by parts', async () => {
+    const { store, input, fileHash, clock } = await setup();
+    const part = reading(fileHash, { pages: 4, pageRange: [1, 2] });
+    await importBill(store, { ...input, result: part, mode: 'manual' }, 'user1', clock, ids('a'));
+    expect(await inboxFileState(store, fileHash, [1, 2])).toBe('registered');
+    expect(await inboxFileState(store, fileHash, [3, 4])).toBe('partial');
+    expect(await inboxFileState(store, fileHash)).toBe('partial');
+  });
+});
+
+describe('corrections and the checks of the proposal', () => {
+  it('still runs the checks on the corrected values', async () => {
+    const { store, input, clock } = await setup();
+    const reversed = await importBill(
+      store,
+      {
+        ...input,
+        mode: 'manual',
+        corrections: { periodStart: isoDate('2026-11-30'), periodEnd: isoDate('2026-11-01') },
+      },
+      'u',
+      clock,
+      ids('a'),
+    );
+    expect(reversed).toMatchObject({ status: 'rejected' });
+    expect((await readJournal(store)).operations).toEqual([]);
+  });
+
+  it('refuses corrections of a TARI notice and an unknown document without a type', async () => {
+    const { store, input, fileHash, clock } = await setup();
+    const tari = reading(fileHash, { kind: 'tari', documentKind: 'tari', category: null });
+    await expect(
+      importBill(
+        store,
+        { ...input, result: tari, mode: 'manual', corrections: { amount: cents(1) } },
+        'u',
+        clock,
+        ids('a'),
+      ),
+    ).rejects.toThrow(RangeError);
+    const unknown = reading(fileHash, {
+      status: 'senza-testo',
+      profileId: null,
+      profileRev: null,
+      kind: null,
+      documentKind: 'unknown',
+      category: null,
+      fields: {},
+    });
+    expect(
+      await importBill(
+        store,
+        { ...input, result: unknown, mode: 'manual', corrections: { amount: cents(4620) } },
+        'u',
+        clock,
+        ids('b'),
+      ),
+    ).toEqual({
+      status: 'rejected',
+      reason: 'Per un documento non riconosciuto serve anche il tipo di bolletta.',
+      checks: [],
+    });
+  });
+
+  it('refuses an empty number', async () => {
+    const { store, input, clock } = await setup();
+    await expect(
+      importBill(
+        store,
+        { ...input, mode: 'manual', corrections: { number: ' ' } },
+        'u',
+        clock,
+        ids('a'),
+      ),
+    ).rejects.toThrow(ZodError);
   });
 });

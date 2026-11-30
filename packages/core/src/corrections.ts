@@ -4,8 +4,10 @@
  * PDF found in a Da_smistare folder.
  */
 import { z } from 'zod';
-import { commitChange } from './journal';
+import { samePages } from './dedupe';
+import { commitChange, latestOperationByPath, readJournal, writesBlocked } from './journal';
 import type { ExtractionResult } from './extraction';
+import type { FileDocument } from './model';
 import {
   BillCategorySchema,
   BillSchema,
@@ -26,7 +28,7 @@ export const BillCorrectionsSchema = z
   .object({
     category: BillCategorySchema,
     supplier: NonEmptyString.regex(/\S/),
-    number: z.string(),
+    number: NonEmptyString.regex(/\S/),
     issueDate: ISODateSchema,
     dueDate: ISODateSchema,
     periodStart: ISODateSchema,
@@ -86,12 +88,17 @@ export function correctedReading(
 }
 
 export type DismissResult =
-  { status: 'dismissed'; operationId: string } | { status: 'refused'; reason: 'unknown-document' };
+  | { status: 'dismissed'; operationId: string }
+  | { status: 'refused'; reason: 'unknown-document' | 'inconsistent-store' };
+
+/** The kind of the operation of «Non è una bolletta». */
+export const DISMISS_KIND = 'document.dismiss';
 
 /**
  * «Non è una bolletta»: the live document `pendingId` is marked `deleted` with one operation
  * `document.dismiss`, which can be undone. The PDF stays where it is; `inboxFileState` then says
- * `dismissed`, so it is not read again.
+ * `dismissed`, so it is not read again. Refused while `checkConsistency` reports a problem, as
+ * every write of a document.
  */
 export async function dismissPendingDocument(
   store: Store,
@@ -100,6 +107,7 @@ export async function dismissPendingDocument(
   clock: () => string,
   newId: () => string,
 ): Promise<DismissResult> {
+  if (await writesBlocked(store)) return { status: 'refused', reason: 'inconsistent-store' };
   const doc = (await loadAll(store, 'pendingDocument', PendingDocumentSchema)).records.find(
     (d) => d.id === pendingId,
   );
@@ -109,7 +117,7 @@ export async function dismissPendingDocument(
     store,
     {
       profileId,
-      kind: 'document.dismiss',
+      kind: DISMISS_KIND,
       apartmentId: doc.apartmentId,
       summary: 'Documento segnato come «non è una bolletta»',
       changes: [{ path: recordPath('pendingDocument', doc.id), before: doc, after }],
@@ -120,23 +128,48 @@ export async function dismissPendingDocument(
   return { status: 'dismissed', operationId: operation.id };
 }
 
-export type InboxFileState = 'registered' | 'waiting' | 'dismissed' | 'new';
+/**
+ * - `registered`: a live bill or instalment comes from these pages of the file;
+ * - `partial`: live records come from other pages of it only (a file registered by parts, R260):
+ *   a person looks at it;
+ * - `waiting`: a live document of these pages waits for a person;
+ * - `dismissed`: the last word on its documents was «Non è una bolletta»;
+ * - `undone`: a registration of it was undone, and nothing of it is live: it is not registered by
+ *   itself again (the person who undid it decides);
+ * - `new`: none of these.
+ */
+export type InboxFileState = 'registered' | 'partial' | 'waiting' | 'dismissed' | 'undone' | 'new';
 
 /**
- * What the group already knows of a PDF of hash `fileHash`: `registered` when a live bill or
- * instalment comes from it, `waiting` when a live document of it waits for a person, `dismissed`
- * when its only documents were set aside as «non è una bolletta», `new` otherwise. The reading
- * of Da_smistare reads only the `new` ones.
+ * What the group already knows of a PDF of hash `fileHash`, for the pages `pages` (absent: the
+ * whole file), compared as `pendingDocuments` does (`samePages`).
  */
-export async function inboxFileState(store: Store, fileHash: string): Promise<InboxFileState> {
-  const live = [
-    ...(await loadAll(store, 'bill', BillSchema)).records,
-    ...(await loadAll(store, 'instalment', InstalmentSchema)).records,
-  ];
-  if (live.some((r) => r.fileHash === fileHash)) return 'registered';
-  const docs = (
-    await loadAll(store, 'pendingDocument', PendingDocumentSchema, { includeDeleted: true })
-  ).records.filter((d) => d.fileHash === fileHash);
+export async function inboxFileState(
+  store: Store,
+  fileHash: string,
+  pages?: [number, number],
+): Promise<InboxFileState> {
+  const part = pages === undefined ? undefined : { pages, documentKind: 'unknown' as const };
+  const same = (doc?: FileDocument): boolean => samePages(doc, part) === 'same';
+  const all = { includeDeleted: true };
+  const records = [
+    ...(await loadAll(store, 'bill', BillSchema, all)).records,
+    ...(await loadAll(store, 'instalment', InstalmentSchema, all)).records,
+  ].filter((r) => r.fileHash === fileHash);
+  const live = records.filter((r) => r.deleted !== true);
+  if (live.some((r) => same(r.fileDocument))) return 'registered';
+  if (live.length > 0) return 'partial';
+  const docs = (await loadAll(store, 'pendingDocument', PendingDocumentSchema, all)).records.filter(
+    (d) =>
+      d.fileHash === fileHash &&
+      same(d.pages === undefined ? undefined : { pages: d.pages, documentKind: d.documentKind }),
+  );
   if (docs.some((d) => d.deleted !== true)) return 'waiting';
-  return docs.length > 0 ? 'dismissed' : 'new';
+  if (records.some((r) => same(r.fileDocument))) return 'undone';
+  if (docs.length === 0) return 'new';
+  // Dismissed only when the latest change of a document was «Non è una bolletta», not an undo.
+  const latest = latestOperationByPath((await readJournal(store)).operations);
+  return docs.some((d) => latest.get(recordPath('pendingDocument', d.id))?.kind === DISMISS_KIND)
+    ? 'dismissed'
+    : 'new';
 }
