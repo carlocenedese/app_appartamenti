@@ -1,0 +1,215 @@
+/**
+ * The reading of the Da_smistare folders when Robin opens (plan 31, choice of user1 of 30
+ * November 2026): every PDF the group does not know yet is read and imported as the command line
+ * does; a bill the core registers by itself is moved to its folder (R315) and said so, the others
+ * wait in «Da rivedere». A file whose registration was undone is never registered by itself again
+ * (R418). Reads and moves only inside the folder of the group.
+ */
+import {
+  ApartmentSchema,
+  BillSchema,
+  apartmentFolder,
+  billFileMove,
+  hashBytes,
+  UnreadableRecordsError,
+  importBill,
+  inboxIndex,
+  isFileAccessError,
+  loadAll,
+} from '@bollette/core';
+import type { ExtractionResult } from '@bollette/core';
+import type { TauriStore } from './tauri-store';
+
+/** The store of the app, with the two file operations of the reading. */
+export type InboxStore = Pick<TauriStore, 'list' | 'readBytes' | 'moveFile' | 'absolutePath'> &
+  Parameters<typeof importBill>[0];
+
+export interface InboxInput {
+  store: InboxStore;
+  /** The PDF reader (`readBillPdf`): absolute paths inside the folder, the time of the reading. */
+  readPdf: (input: { pdf: string; profiles: string; at: string }) => Promise<ExtractionResult>;
+  profileId: string;
+  clock: () => string;
+  newId: () => string;
+}
+
+/** What the core registered by itself, and where its PDF went. */
+export interface RegisteredByItself {
+  apartmentName: string;
+  /** «bolletta <fornitore> gg/mm/aaaa–gg/mm/aaaa», or «avviso TARI». */
+  what: string;
+  operationId: string;
+  /** Relative to the folder of the group; absent when the PDF stays in Da_smistare. */
+  filedTo?: string;
+  /**
+   * The move failed after the name was taken: an empty file is left here (relative path, on
+   * screen only) and must be removed by hand.
+   */
+  emptyFileAt?: string;
+}
+
+export interface InboxReport {
+  registered: RegisteredByItself[];
+  /** Documents now waiting in «Da rivedere» (each counted once). */
+  waiting: number;
+  /** PDFs left where they are, by why: never a path in a message. */
+  skipped: { file: string; why: 'unreadable' | 'duplicate' | 'rejected' | 'not-moved' }[];
+}
+
+/**
+ * `refused`: the core stopped writing (an operation left half done, data that do not read) part
+ * way; what was done before is still in the report.
+ */
+export type InboxResult = { status: 'read' | 'refused' } & InboxReport;
+
+const day = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+const PROFILES = '_app/dati/supplierProfile';
+
+/**
+ * Reads every Da_smistare folder. `refused` when the core refuses to write (an operation left
+ * half done), the data of the group do not read or the folder stops answering: nothing more is
+ * read then, and the report says what was done before.
+ */
+export async function readInbox(input: InboxInput): Promise<InboxResult> {
+  const report: InboxReport = { registered: [], waiting: 0, skipped: [] };
+  try {
+    return { status: (await readAll(input, report)) ? 'read' : 'refused', ...report };
+  } catch (error) {
+    // Data that do not read, a folder that stops answering: the reading stops, what was done is
+    // still reported. Anything else is a mistake of the app and goes up.
+    if (error instanceof UnreadableRecordsError || isFileAccessError(error)) {
+      return { status: 'refused', ...report };
+    }
+    throw error;
+  }
+}
+
+/** Fills `report`; false when the core refused to write and the reading stopped. */
+async function readAll(input: InboxInput, report: InboxReport): Promise<boolean> {
+  const { store } = input;
+  const waiting = new Set<string>();
+  const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
+  const stateOf = await inboxIndex(store);
+  const profiles = await store.absolutePath(PROFILES);
+
+  for (const apartment of apartments) {
+    const inbox = `${apartmentFolder(apartment.name)}/Da_smistare`;
+    const pdfs = (await store.list(inbox)).filter((name) => name.toLowerCase().endsWith('.pdf'));
+    for (const name of pdfs) {
+      const path = `${inbox}/${name}`;
+      let bytes: Uint8Array;
+      let result: ExtractionResult;
+      let state;
+      try {
+        bytes = await store.readBytes(path);
+        state = stateOf(await hashBytes(bytes));
+        if (state !== 'new' && state !== 'undone') continue;
+        result = await input.readPdf({
+          pdf: await store.absolutePath(path),
+          profiles,
+          at: input.clock(),
+        });
+      } catch {
+        // Gone, held open, or not read: it stays and is read again next time. No detail: the
+        // reader's message never holds a path, but nothing of it is needed here.
+        report.skipped.push({ file: name, why: 'unreadable' });
+        continue;
+      }
+      const imported = await importBill(
+        store,
+        {
+          result,
+          bytes,
+          apartmentId: apartment.id,
+          mode: 'auto',
+          ...(state === 'undone' ? { holdForReview: true as const } : {}),
+        },
+        input.profileId,
+        input.clock,
+        input.newId,
+      );
+      if (imported.status === 'refused') return false;
+      if (imported.status === 'da-rivedere') {
+        waiting.add(imported.pendingId);
+        report.waiting = waiting.size;
+        continue;
+      }
+      if (imported.status === 'rejected') {
+        report.skipped.push({ file: name, why: 'rejected' });
+        continue;
+      }
+      if (!('ids' in imported)) {
+        report.skipped.push({ file: name, why: 'duplicate' });
+        continue;
+      }
+      const bill = (await loadAll(store, 'bill', BillSchema)).records.find((b) =>
+        imported.ids.includes(b.id),
+      );
+      const entry: RegisteredByItself = {
+        apartmentName: apartment.name,
+        what:
+          bill === undefined
+            ? 'avviso TARI'
+            : `bolletta ${bill.supplier} ${day(bill.periodStart)}–${day(bill.periodEnd)}`,
+        operationId: imported.operationId,
+      };
+      report.registered.push(entry);
+      // Only the whole file of a bill moves (as the command line); a TARI notice stays (R332).
+      if (bill === undefined || bill.fileDocument !== undefined) continue;
+      const { filed } = billFileMove(apartment, bill.filePath, bill.originalName);
+      let moved;
+      try {
+        moved = await store.moveFile(path, filed);
+      } catch {
+        moved = 'failed';
+      }
+      if (moved === 'moved') entry.filedTo = filed;
+      else {
+        if (moved === 'reserved-left') entry.emptyFileAt = filed;
+        report.skipped.push({ file: name, why: 'not-moved' });
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * The message after the reading, or nothing to say: how many were registered by Robin itself,
+ * where their PDFs are, the empty files to remove (relative paths, on screen only), and whether
+ * the reading stopped.
+ */
+export function inboxMessage(result: InboxResult): string | undefined {
+  const sentences: string[] = [];
+  const n = result.registered.length;
+  if (n > 0) {
+    const moved = result.registered.filter((r) => r.filedTo !== undefined).length;
+    const stayed = n - moved;
+    const what = n === 1 ? 'una bolletta' : `${String(n)} bollette`;
+    const where =
+      stayed === 0
+        ? n === 1
+          ? ' e spostato il PDF'
+          : ' e spostato i PDF'
+        : stayed === n
+          ? n === 1
+            ? '; il PDF è rimasto in Da_smistare'
+            : '; i PDF sono rimasti in Da_smistare'
+          : `; ${String(stayed)} PDF ${stayed === 1 ? 'è rimasto' : 'sono rimasti'} in Da_smistare`;
+    sentences.push(`Robin ha registrato da solo ${what}${where}: le trovi in Notifiche.`);
+    const empty = result.registered.flatMap((r) =>
+      r.emptyFileAt === undefined ? [] : [r.emptyFileAt],
+    );
+    if (empty.length > 0) {
+      sentences.push(
+        `${empty.length === 1 ? 'Togli a mano il file vuoto' : 'Togli a mano i file vuoti'} in ${empty.join(', ')}.`,
+      );
+    }
+  }
+  if (result.status === 'refused') {
+    sentences.push(
+      'La lettura delle cartelle Da_smistare si è fermata: la cartella del gruppo va controllata.',
+    );
+  }
+  return sentences.length === 0 ? undefined : sentences.join(' ');
+}

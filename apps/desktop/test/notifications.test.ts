@@ -1,0 +1,91 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderNotifications } from '../src/notifications';
+import type { RecentOperation, UndoAutomaticResult } from '../src/notifications';
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const op = (over: Partial<RecentOperation> = {}): RecentOperation => ({
+  id: 'op-1',
+  at: '2026-11-30T10:00:00.000Z',
+  who: 'Elena',
+  summary: 'Registrata bolletta Fornitore Luce 2026-10-01–2026-10-31',
+  automatic: false,
+  undoable: false,
+  ...over,
+});
+
+let outlet: HTMLElement;
+let toast: ReturnType<typeof vi.fn<(text: string) => void>>;
+beforeEach(() => {
+  outlet = document.createElement('div');
+  toast = vi.fn();
+});
+function render(
+  operations: RecentOperation[],
+  result: Promise<UndoAutomaticResult> = Promise.resolve('undone'),
+) {
+  const onUndo = vi.fn(() => result);
+  renderNotifications(outlet, { operations, onUndo, toast });
+  return onUndo;
+}
+const undoButton = () => outlet.querySelector('button') as HTMLButtonElement | null;
+
+describe('renderNotifications', () => {
+  it('lists the changes with who and when, and Robin for what it did by itself', () => {
+    render([op(), op({ id: 'op-2', automatic: true, who: 'Elena', apartmentName: 'Via Uno' })]);
+    expect(outlet.querySelector('h1')?.textContent).toBe('Notifiche');
+    const details = [...outlet.querySelectorAll('.list-detail')].map((d) => d.textContent);
+    expect(details[0]).toMatch(/^Elena · 30\/11\/2026 /);
+    expect(details[1]).toMatch(/^Robin, da solo · .+ · Via Uno$/);
+    expect(undoButton()).toBeNull();
+    expect(outlet.querySelector('.list-title')?.textContent).toBe(
+      'Registrata bolletta Fornitore Luce 01/10/2026–31/10/2026',
+    );
+  });
+
+  it('says when there is nothing yet', () => {
+    render([]);
+    expect(outlet.textContent).toContain('Ancora nessuna modifica.');
+  });
+
+  it('undoes a bill registered by itself and confirms with a message', async () => {
+    const onUndo = render([op({ automatic: true, undoable: true })]);
+    expect(undoButton()?.getAttribute('aria-label')).toMatch(/^Annulla: Registrata bolletta/);
+    undoButton()?.click();
+    expect(undoButton()?.disabled).toBe(true);
+    await flush();
+    expect(onUndo).toHaveBeenCalledWith('op-1');
+    expect(toast).toHaveBeenCalledWith('Registrazione annullata: il PDF è tornato in Da_smistare.');
+  });
+
+  it('says why an undo was refused and lets the person try again', async () => {
+    document.body.append(outlet);
+    render([op({ automatic: true, undoable: true })], Promise.resolve('refused'));
+    undoButton()?.click();
+    await flush();
+    expect(toast).not.toHaveBeenCalled();
+    expect(outlet.querySelector('[role="alert"]')?.textContent).toMatch(/^Non si può annullare/);
+    expect(undoButton()?.disabled).toBe(false);
+    expect(document.activeElement).toBe(undoButton());
+    outlet.remove();
+  });
+
+  it('shows a fixed message when the undo fails', async () => {
+    render([op({ automatic: true, undoable: true })], Promise.reject(new Error('/percorso/x')));
+    undoButton()?.click();
+    await flush();
+    expect(outlet.textContent).not.toContain('percorso');
+    expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
+      'Non è stato possibile annullare. Riprova tra poco.',
+    );
+  });
+
+  it('puts the updates of the app on the page when given', () => {
+    const updates = document.createElement('div');
+    updates.textContent = 'pannello';
+    renderNotifications(outlet, { operations: [], onUndo: vi.fn(), toast, updates });
+    expect([...outlet.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
+      'Aggiornamenti',
+      'Registro delle modifiche',
+    ]);
+  });
+});

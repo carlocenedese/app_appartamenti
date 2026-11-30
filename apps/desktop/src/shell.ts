@@ -25,6 +25,7 @@ const PAGES = {
   'saldo-tra-conti': 'Saldo tra conti',
   tasse: 'Tasse e stime',
   impostazioni: 'Impostazioni',
+  notifiche: 'Notifiche',
 } as const;
 
 export type ApartmentTab = (typeof APARTMENT_TABS)[number][0];
@@ -143,6 +144,8 @@ function sidebar(input: ShellInput): HTMLElement {
     item('home', 'home'),
     review,
     item('appartamenti', 'apartments'),
+    // Plan 31: not drawn in Figma yet (R419), asked by user1.
+    item('notifiche', 'info'),
     el('p', 'nav-group', 'Banca e fisco'),
     item('scadenze', 'deadlines'),
     item('saldo-tra-conti', 'transfers'),

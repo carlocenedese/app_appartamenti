@@ -261,6 +261,40 @@ export class TauriStore implements Store {
     return 'written';
   }
 
+  /**
+   * Plan 31: moves the file `from` to `to` (paths relative to the root), creating the folders of
+   * `to`; never over anything already there (`file-exists`), never from a missing file
+   * (`missing`). R315: the PDF of a registered bill goes to its folder, an undo brings it back.
+   * The name `to` is first taken with an empty file created only if nothing is there (the
+   * plugin's `createNew`), then the rename replaces that empty file: what another program puts
+   * at `to` before is never overwritten. `reserved-left`: the rename failed after the name was
+   * taken, and the empty file stays (the app cannot delete).
+   * shortcut: something written into the empty file between the two steps would be replaced; a
+   * rename without replace needs a Rust command.
+   */
+  async moveFile(
+    from: string,
+    to: string,
+  ): Promise<'moved' | 'missing' | 'file-exists' | 'bad-default-folder' | 'reserved-left'> {
+    const source = await this.locate(from);
+    if (!(await this.fs.exists(source.file))) return 'missing';
+    const reserved = await this.writeNewFile(to, new Uint8Array());
+    if (reserved === 'write-interrupted') return 'reserved-left';
+    if (reserved !== 'written') return reserved;
+    const { file } = await this.locate(to);
+    try {
+      await this.fs.rename(source.file, file);
+    } catch {
+      return 'reserved-left';
+    }
+    return 'moved';
+  }
+
+  /** The absolute path of `path`, for the PDF reader (it accepts only paths inside the folder). */
+  async absolutePath(path: string): Promise<string> {
+    return (await this.locate(path)).file;
+  }
+
   /** As `FsStore.locate`: existing names in whatever spelling, then the rest as requested. */
   private async locate(path: string): Promise<{ rel: string; file: string }> {
     const rel = path.normalize('NFC');
