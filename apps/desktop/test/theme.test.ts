@@ -17,6 +17,7 @@ function fakeMedia(matches: boolean) {
 function memorySettings(initial = '{}'): SettingsBackend & { text: string } {
   return {
     text: initial,
+    exists: () => Promise.resolve(true),
     readText() {
       return Promise.resolve(this.text);
     },
@@ -112,8 +113,35 @@ describe('renderAppearanceCard', () => {
     expect(card.querySelector('[role="alert"]')?.textContent).not.toBe('');
   });
 
+  it('leaves alone a settings file that is there but cannot be read', async () => {
+    const settings = memorySettings('{"folder":"/cartella"}');
+    settings.readText = () => Promise.reject(new Error('no access'));
+    const card = document.createElement('section');
+    renderAppearanceCard(card, { settings, theme: watchTheme(root, fakeMedia(false)) });
+    radio(card, 'dark').checked = true;
+    radio(card, 'dark').dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(settings.text).toBe('{"folder":"/cartella"}');
+    expect(card.querySelector('[role="alert"]')?.textContent).not.toBe('');
+  });
+
+  it('keeps a setting written by a newer version', async () => {
+    const settings = memorySettings('{"folder":"/cartella","nuovo":{"a":1}}');
+    const card = document.createElement('section');
+    renderAppearanceCard(card, { settings, theme: watchTheme(root, fakeMedia(false)) });
+    radio(card, 'dark').checked = true;
+    radio(card, 'dark').dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(JSON.parse(settings.text)).toEqual({
+      folder: '/cartella',
+      nuovo: { a: 1 },
+      theme: 'dark',
+    });
+  });
+
   it('saves the first choice when there is no settings file yet', async () => {
     const settings = memorySettings();
+    settings.exists = () => Promise.resolve(false);
     settings.readText = () => Promise.reject(new Error('not found'));
     const card = document.createElement('section');
     renderAppearanceCard(card, { settings, theme: watchTheme(root, fakeMedia(false)) });

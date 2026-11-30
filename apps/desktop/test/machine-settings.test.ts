@@ -5,6 +5,7 @@ import type { SettingsBackend } from '../src/machine-settings';
 /** One text file in memory; reading a missing file fails like the file plugin does. */
 function memoryBackend(text?: string): SettingsBackend & { text?: string } {
   const b: SettingsBackend & { text?: string } = {
+    exists: () => Promise.resolve(b.text !== undefined),
     readText: () =>
       b.text === undefined ? Promise.reject(new Error('not found')) : Promise.resolve(b.text),
     writeText: (t) => {

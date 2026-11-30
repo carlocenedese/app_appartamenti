@@ -36,12 +36,14 @@ export async function showShellDemo(): Promise<void> {
       reviewCount: 5,
       userName: 'Elena',
       onApartment: (id) => {
-        focus = 'selector';
-        location.hash = routeHash(
+        const target = routeHash(
           id === null
             ? { page: 'appartamenti' }
             : { page: 'appartamento', apartmentId: id, tab: 'affitti' },
         );
+        if (location.hash === target) return;
+        focus = 'selector';
+        location.hash = target;
       },
     });
     if (route.page !== 'appartamento') outlet.append(el('h1', '', pageTitle(route.page)));

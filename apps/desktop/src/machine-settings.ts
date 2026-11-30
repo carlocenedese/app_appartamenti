@@ -4,10 +4,11 @@
  * choices 3 and 4).
  */
 import { appConfigDir, join } from '@tauri-apps/api/path';
-import { mkdir, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
+import { exists, mkdir, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { z } from 'zod';
 
-const MachineSettingsSchema = z.object({
+// Loose: a field written by a newer version is kept by every writer, not dropped.
+const MachineSettingsSchema = z.looseObject({
   folder: z.string().min(1).optional(),
   userId: z.string().min(1).optional(),
   language: z.string().min(1).optional(),
@@ -35,6 +36,8 @@ export type MachineSettings = z.infer<typeof MachineSettingsSchema>;
 
 /** The one settings file, read and written whole. */
 export interface SettingsBackend {
+  /** Whether the file is there: tells «nothing saved yet» from a file that does not read. */
+  exists(): Promise<boolean>;
   readText(): Promise<string>;
   writeText(text: string): Promise<void>;
 }
@@ -49,6 +52,7 @@ const FILE = 'machine-settings.json';
  * (the folder is asked again). Write a temp file and rename if that turns out to matter.
  */
 export const tauriSettingsBackend: SettingsBackend = {
+  exists: async () => exists(await join(await appConfigDir(), FILE)),
   readText: async () => readTextFile(await join(await appConfigDir(), FILE)),
   writeText: async (text) => {
     const dir = await appConfigDir();
@@ -77,19 +81,16 @@ export async function saveMachineSettings(
 }
 
 /**
- * Changes some settings and keeps the others. A file that is there but does not read is left
- * alone and the call throws: writing over it would forget the folder and «who am I».
+ * Changes some settings and keeps the others. A file that is there but does not read (no access,
+ * not JSON, another shape) is left alone and the call throws: writing over it would forget the
+ * folder and «who am I».
  */
 export async function updateMachineSettings(
   backend: SettingsBackend,
   patch: MachineSettings,
 ): Promise<void> {
-  let text: string | undefined;
-  try {
-    text = await backend.readText();
-  } catch {
-    // No file yet: the patch is the first thing saved.
-  }
-  const saved = text === undefined ? {} : MachineSettingsSchema.parse(JSON.parse(text));
+  const saved = (await backend.exists())
+    ? MachineSettingsSchema.parse(JSON.parse(await backend.readText()))
+    : {};
   await saveMachineSettings(backend, { ...saved, ...patch });
 }
