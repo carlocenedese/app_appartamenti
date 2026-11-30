@@ -254,7 +254,8 @@ export async function showShellDemo(): Promise<void> {
   let dismiss: ReviewInput['onDismiss'] = () => Promise.resolve(false);
   // «Da rivedere · Movimenti» and the automatic reconciliation (inside the app with a user).
   let movementsIo: MovementsIo | undefined;
-  let reconcile = (): Promise<string | undefined> => Promise.resolve(undefined);
+  let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
+    Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
     render: (container) => {
       container.textContent = "L'anteprima si vede nell'app.";
@@ -292,10 +293,11 @@ export async function showShellDemo(): Promise<void> {
       const movementsData = await import('./movements-data');
       // When Robin opens (choice of user1): what the core recognises alone is written and said.
       reconcile = async () => {
-        if (movementsIo === undefined) return undefined;
+        if (movementsIo === undefined) return { refused: false };
         const report = await movementsData.autoReconcile(movementsIo);
         if (report !== 'refused' && report.matched + report.paid + report.other > 0) load();
-        return movementsData.reconcileMessage(report);
+        const text = movementsData.reconcileMessage(report);
+        return { ...(text === undefined ? {} : { text }), refused: report === 'refused' };
       };
     }
     source = () =>
@@ -614,7 +616,7 @@ export async function showShellDemo(): Promise<void> {
   // the automatic reconciliation (after the bills, so their debits can be matched).
   // One message for both, so a toast does not cover the other.
   let scanned: string | undefined;
-  // A folder that stops the reading stops the reconciliation too: said once.
+  // A folder that stops the reading often stops the reconciliation too: its refusal said once.
   let blocked = false;
   scan()
     .then(
@@ -631,10 +633,14 @@ export async function showShellDemo(): Promise<void> {
       },
     )
     .then(() =>
-      reconcile().catch(() => 'Qualcosa non ha funzionato nella riconciliazione automatica.'),
+      reconcile().catch(() => ({
+        text: 'Qualcosa non ha funzionato nella riconciliazione automatica.',
+        refused: true,
+      })),
     )
     .then((reconciled) => {
-      const message = [scanned, blocked ? undefined : reconciled]
+      // What Robin wrote alone is always said (R422).
+      const message = [scanned, blocked && reconciled.refused ? undefined : reconciled.text]
         .filter((m) => m !== undefined)
         .join(' ');
       if (message !== '') toast(message);

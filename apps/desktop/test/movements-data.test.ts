@@ -178,6 +178,15 @@ describe('movements data', () => {
       tenants: [{ id: 't-1' }, { id: 't-2' }],
       newPayer: true,
     });
+    const row = rows.find((r) => r.transactionId === 'tx-in');
+    if (row === undefined) throw new Error('no row');
+    await confirmMonths(io(), row, {
+      tenantId: 't-2',
+      chosen: ['2026-09', '2026-10'] as never,
+      rememberPayer: true,
+    });
+    const payers = (await loadAll(store, 'payer', PayerSchema)).records;
+    expect(payers.map((p) => p.tenantId)).toEqual(['t-2']);
   });
 
   it('excludes a movement with its reason, and reports one that cannot be', async () => {

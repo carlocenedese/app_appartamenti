@@ -11,6 +11,7 @@ import {
   PaymentSchema,
   billFileMove,
   cancelAutomaticPayment,
+  latestOperationByPath,
   liveUsers,
   loadAll,
   readJournal,
@@ -58,7 +59,10 @@ export interface RecentOperation {
   summary: string;
   /** Done by Robin when the folder was read, not by a person. */
   automatic: boolean;
-  /** «Annulla» is offered: a bill registered by itself that is still there. */
+  /**
+   * «Annulla» is offered: a bill registered by itself that is still there, or a run of the
+   * incomes with a payment still as it wrote it.
+   */
   undoable: boolean;
 }
 
@@ -74,6 +78,7 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
     ].map((r) => r.id),
   );
   const { operations } = await readJournal(store);
+  const latest = latestOperationByPath(operations);
   return [...operations]
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : -1))
     .slice(0, limit)
@@ -92,7 +97,9 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
         automatic,
         // Something it wrote is still there (a run: a payment of its own).
         undoable: RECONCILE_AUTO.has(operation.kind)
-          ? runPayments(operation).some((id) => live.has(id))
+          ? runPayments(operation).some(
+              (id) => live.has(id) && latest.get(recordPath('payment', id))?.id === operation.id,
+            )
           : AUTO.has(operation.kind) && ids.some((id) => id !== undefined && live.has(id)),
       };
     });

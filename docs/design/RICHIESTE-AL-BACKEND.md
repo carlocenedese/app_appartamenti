@@ -71,7 +71,7 @@ Formato di ogni voce:
 
 ## R-G9 Annullare un abbinamento o un giroconto automatico
 
-- Vorrei: per gli abbinamenti (`match.reconcile`) e i giroconti (`transfer.reconcile`) scritti da soli, una cancellazione voce per voce come `cancelAutomaticPayment` e `cancelAutomaticClass` (R121): il movimento torna da rivedere e non diventa più automatico.
-- Perché: in «Notifiche» Robin offre «Annulla» sulle riconciliazioni automatiche dell'apertura (piano 34, R422). Annullare l'operazione intera non basta: all'apertura dopo si riscriverebbe uguale (R118). Oggi «Annulla» c'è solo per incassi e uscite.
+- Vorrei: per gli abbinamenti (`match.reconcile`) e i giroconti (`transfer.reconcile`) scritti da soli, una cancellazione voce per voce come `cancelAutomaticPayment` (R121): il movimento torna da rivedere e non diventa più automatico.
+- Perché: in «Notifiche» Robin offre «Annulla» sulle riconciliazioni automatiche dell'apertura (piano 34, R422). Annullare l'operazione intera non basta: all'apertura dopo si riscriverebbe uguale (R118). Oggi «Annulla» c'è solo per gli incassi; le uscite aspettano la schermata 16.
 - Priorità: media
 - Risposta del coordinatore:

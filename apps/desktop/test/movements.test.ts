@@ -175,12 +175,17 @@ describe('renderMovements', () => {
     draw();
     button('Scegli i mesi').click();
     await flush();
+    const remember = () => outlet.querySelector('#ricorda-pagante') as HTMLInputElement;
+    remember().checked = false;
+    remember().dispatchEvent(new Event('change'));
     button('Conferma la proposta').click();
     await flush();
     expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
-      'I mesi scelti non bastano per tutto il bonifico: scegline un altro.',
+      'Un mese è stato pagato nel frattempo: Robin ha riletto i mesi, controlla la proposta.',
     );
     expect(monthsFor).toHaveBeenCalledTimes(2);
+    // The payer the person declined stays declined.
+    expect(remember().checked).toBe(false);
     expect(input.onDone).not.toHaveBeenCalled();
   });
 });

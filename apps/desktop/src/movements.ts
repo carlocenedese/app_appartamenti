@@ -71,7 +71,7 @@ export const EXCLUDE_REASONS: Record<ExcludeReason, string> = {
 };
 
 const REFUSALS: Record<string, string> = {
-  leftover: 'I mesi scelti non bastano per tutto il bonifico: scegline un altro.',
+  leftover: 'Un mese è stato pagato nel frattempo: Robin ha riletto i mesi, controlla la proposta.',
   'stale-proposal': 'La proposta è cambiata: ricarica la pagina.',
   'unknown-proposal': 'La proposta non c’è più: ricarica la pagina.',
   'no-presence': "L'inquilino non è presente in quell'appartamento.",
@@ -326,6 +326,8 @@ async function openMonths(
   effect.replaceChildren(title, el('p', 'muted', 'Carico i mesi…'));
   title.focus();
 
+  // The choice of the person survives a redraw (another tenant, months read again).
+  let rememberPayer = true;
   const draw = async (): Promise<void> => {
     // A redraw after a change of tenant keeps the focus on the tenant list.
     const hadSelect = document.activeElement?.closest('.effect select') != null;
@@ -398,7 +400,10 @@ async function openMonths(
     }
     const remember = el('input');
     remember.type = 'checkbox';
-    remember.checked = true;
+    remember.checked = rememberPayer;
+    remember.addEventListener('change', () => {
+      rememberPayer = remember.checked;
+    });
     remember.id = 'ricorda-pagante';
     const rememberLabel = el(
       'label',
