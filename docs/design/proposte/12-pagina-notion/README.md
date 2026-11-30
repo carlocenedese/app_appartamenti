@@ -6,12 +6,12 @@ titolo grande in testa, proprietà in due righe, un callout grigio che dice cosa
 pillole tenui. Un piccolo personaggio a tratto, **Casetta**, fa da icona della Home e compare solo
 negli stati vuoti e in attesa.
 
-| Schermata                                  | File                |
-| ------------------------------------------ | ------------------- |
-| Home desktop 1440 × 900                    | `01-home.svg`       |
-| Berchet, scheda Conguaglio 1440 × 900      | `02-conguaglio.svg` |
-| Telefono, sola lettura 390 × 844           | `03-mobile.svg`     |
-| Stati, mascotte e tema scuro 1440 × 900    | `04-stati.svg`      |
+| Schermata                               | File                |
+| --------------------------------------- | ------------------- |
+| Home desktop 1440 × 900                 | `01-home.svg`       |
+| Berchet, scheda Conguaglio 1440 × 900   | `02-conguaglio.svg` |
+| Telefono, sola lettura 390 × 844        | `03-mobile.svg`     |
+| Stati, mascotte e tema scuro 1440 × 900 | `04-stati.svg`      |
 
 ---
 
@@ -73,22 +73,22 @@ Bianco e nero caldo: il nero è un bruno molto scuro, il grigio della barra late
 Il **pulsante principale è nero caldo**, che non è un colore di stato. Gli stati sono pillole con
 fondo tenue e testo scuro, sempre con un'icona di forma propria.
 
-| Token                     | Chiaro (fondo / testo) | Scuro (fondo / testo) | Ruolo                            | Contrasto chiaro · scuro |
-| ------------------------- | ---------------------- | --------------------- | -------------------------------- | ------------------------ |
-| `page`                    | `#FFFFFF`              | `#1D1C1A`             | sfondo pagina                    | —                        |
-| `side`                    | `#F7F6F3`              | `#232220`             | barra laterale                   | —                        |
-| `callout`                 | `#F3F2EF`              | `#262522`             | callout, campi, ricerca          | —                        |
-| `sel`                     | `#EBEAE6`              | `#33312E`             | voce selezionata                 | —                        |
-| `rule`                    | `#E9E7E2`              | `#34322F`             | righe e bordi                    | decorativo               |
-| `text`                    | `#2F2C28`              | `#ECEAE5`             | testo principale                 | **13,9** · **14,2**      |
-| `muted`                   | `#6E6A63`              | `#A29E96`             | etichette, ore, note             | 5,4 (4,8 sul callout) · 6,4 |
-| `primary` / `on-primary`  | `#2F2C28` / `#FFFFFF`  | `#ECEAE5` / `#1D1C1A` | pulsante principale              | **13,9** · **14,2**      |
-| `green` (in regola, saldato)    | `#E3EFE5` / `#1E5631` | `#22372A` / `#A6DCB4` | pillola                     | **7,3** · **8,2**        |
-| `yellow` (da fare)        | `#F7ECCF` / `#5E4200`  | `#3A3017` / `#EDCB7C` | pillola                          | **7,9** · **8,3**        |
-| `red` (scaduto, da pagare) | `#F9DDD8` / `#821F15` | `#46231F` / `#F4AEA4` | pillola; saldo negativo su bianco 9,7 | **7,6** · **7,5**   |
-| `purple` (parziale)       | `#ECE5F5` / `#5A3A86`  | `#2F2640` / `#CDB6EE` | pillola                          | **7,2** · **7,8**        |
-| `blue` (da rimborsare)    | `#E0EBF6` / `#174A78`  | `#1E3247` / `#A5CBF0` | pillola                          | **7,6** · **7,7**        |
-| `gray` (neutro, tag)      | `#EDECE9` / `#46433D`  | `#2E2C29` / `#CFCBC3` | tag neutri, avatar               | **8,3** · **8,6**        |
+| Token                        | Chiaro (fondo / testo) | Scuro (fondo / testo) | Ruolo                                 | Contrasto chiaro · scuro    |
+| ---------------------------- | ---------------------- | --------------------- | ------------------------------------- | --------------------------- |
+| `page`                       | `#FFFFFF`              | `#1D1C1A`             | sfondo pagina                         | —                           |
+| `side`                       | `#F7F6F3`              | `#232220`             | barra laterale                        | —                           |
+| `callout`                    | `#F3F2EF`              | `#262522`             | callout, campi, ricerca               | —                           |
+| `sel`                        | `#EBEAE6`              | `#33312E`             | voce selezionata                      | —                           |
+| `rule`                       | `#E9E7E2`              | `#34322F`             | righe e bordi                         | decorativo                  |
+| `text`                       | `#2F2C28`              | `#ECEAE5`             | testo principale                      | **13,9** · **14,2**         |
+| `muted`                      | `#6E6A63`              | `#A29E96`             | etichette, ore, note                  | 5,4 (4,8 sul callout) · 6,4 |
+| `primary` / `on-primary`     | `#2F2C28` / `#FFFFFF`  | `#ECEAE5` / `#1D1C1A` | pulsante principale                   | **13,9** · **14,2**         |
+| `green` (in regola, saldato) | `#E3EFE5` / `#1E5631`  | `#22372A` / `#A6DCB4` | pillola                               | **7,3** · **8,2**           |
+| `yellow` (da fare)           | `#F7ECCF` / `#5E4200`  | `#3A3017` / `#EDCB7C` | pillola                               | **7,9** · **8,3**           |
+| `red` (scaduto, da pagare)   | `#F9DDD8` / `#821F15`  | `#46231F` / `#F4AEA4` | pillola; saldo negativo su bianco 9,7 | **7,6** · **7,5**           |
+| `purple` (parziale)          | `#ECE5F5` / `#5A3A86`  | `#2F2640` / `#CDB6EE` | pillola                               | **7,2** · **7,8**           |
+| `blue` (da rimborsare)       | `#E0EBF6` / `#174A78`  | `#1E3247` / `#A5CBF0` | pillola                               | **7,6** · **7,7**           |
+| `gray` (neutro, tag)         | `#EDECE9` / `#46433D`  | `#2E2C29` / `#CFCBC3` | tag neutri, avatar                    | **8,3** · **8,6**           |
 
 Rapporti calcolati con la formula WCAG 2.x. Tutto il testo di stato piccolo (pillole a 13 px) è
 **≥ 7:1** in entrambi i temi. Il testo `muted` (≥ 4,5:1) non si usa mai per stati, solo per
@@ -96,14 +96,14 @@ etichette e ore; sul callout scende a 4,8:1, quindi lì il testo del callout è 
 
 ## Tipografia
 
-- **Titoli di pagina (≥ 24 px):** *Newsreader* (SIL OFL 1.1, Google Fonts), 600. 40 px per il
+- **Titoli di pagina (≥ 24 px):** _Newsreader_ (SIL OFL 1.1, Google Fonts), 600. 40 px per il
   saluto della Home, 36 per il titolo di pagina, 32 per le tavole, 28-30 sul telefono. Il serif non
   scende mai sotto i 24 px (regola ClearType).
-- **Tutto il resto:** *Inter* (SIL OFL 1.1), 400/500/600, con cifre tabellari (`tnum`) negli
+- **Tutto il resto:** _Inter_ (SIL OFL 1.1), 400/500/600, con cifre tabellari (`tnum`) negli
   importi. Scala: 13 (pillole, etichette di colonna, note), 14 (proprietà, righe secondarie), 15
   (righe di elenco, celle), 16 (nomi nelle card), 18 (titoli di sezione), 20 (titoli di pannello).
   Corpo base 15 px su desktop.
-- *Nota sulle anteprime:* Newsreader non è installato sulla macchina di prova, quindi i PNG mostrano
+- _Nota sulle anteprime:_ Newsreader non è installato sulla macchina di prova, quindi i PNG mostrano
   il fallback **Charter**; Inter è reso con il font vero. Negli SVG `font-family` è
   `Newsreader, Charter, Georgia, serif` e `Inter, 'Segoe UI', system-ui, sans-serif`.
 
@@ -111,14 +111,14 @@ etichette e ore; sul callout scende a 4,8:1, quindi lì il testo del callout è 
 
 Ogni stato ha una forma propria; la parola è sempre dentro la pillola.
 
-| Stato                       | Forma                               | Colore  |
-| --------------------------- | ----------------------------------- | ------- |
-| In regola, saldato          | cerchio pieno con spunta            | verde   |
-| Da fare, in scadenza        | cerchio vuoto pieno a metà          | giallo  |
-| Scaduto                     | triangolo pieno con «!»             | rosso   |
-| Parziale                    | rombo pieno a metà                  | viola   |
-| Da pagare                   | quadrato vuoto (casella da riempire) | rosso  |
-| Da rimborsare               | freccia di ritorno                  | blu     |
+| Stato                | Forma                                | Colore |
+| -------------------- | ------------------------------------ | ------ |
+| In regola, saldato   | cerchio pieno con spunta             | verde  |
+| Da fare, in scadenza | cerchio vuoto pieno a metà           | giallo |
+| Scaduto              | triangolo pieno con «!»              | rosso  |
+| Parziale             | rombo pieno a metà                   | viola  |
+| Da pagare            | quadrato vuoto (casella da riempire) | rosso  |
+| Da rimborsare        | freccia di ritorno                   | blu    |
 
 «In regola» e «saldato» condividono forma perché hanno lo stesso significato (niente da fare).
 «Scaduto» e «da pagare» condividono il rosso ma non la forma (triangolo contro quadrato).
@@ -141,15 +141,15 @@ Ogni stato ha una forma propria; la parola è sempre dentro la pillola.
 
 ## Scheda della mascotte: Casetta
 
-| Voce              | Dettaglio |
-| ----------------- | --------- |
-| **Forma**         | Una casetta a tratto: tetto a capanna, comignolo, muri appena irregolari, due occhi a punto, bocca neutra a filo, due gambette, un braccio con una matita. Disegnata in un riquadro 100 × 100 con linea 3,2 (≈ 1,6 px a 48 px), riempimento del colore della pagina, inchiostro `text`. Nel tema scuro le linee diventano chiare e il riempimento scuro: si inverte, non si ridisegna. |
-| **Carattere**     | Neutra o attenta. Non sorride ai soldi e non si preoccupa: scrive, legge, riposa. Mai lacrime, sudore o festa. |
-| **Dove compare**  | (1) icona di pagina della Home, 48-52 px, lontana dalle card; (2) intestazione dell'app sul telefono, 40 px; (3) stato vuoto, 120 px, occhi chiusi e matita giù; (4) attesa («Sto leggendo l'estratto conto…»), 48 px nella riga di avanzamento. **Mai** in tabelle, righe di elenco, card con importi, toast o errori. Al massimo una per schermata. |
-| **Taglie**        | 48 px versione completa; 24 px senza bocca e linea più spessa; 16 px senza matita (solo casa con occhi). Sotto i 16 px non si usa. |
-| **Fotogrammi**    | Attesa in 4 fotogrammi da 600 ms in ciclo (`steps(4)` in CSS, o 4 `<g>` alternati): 1 matita all'inizio del foglio; 2 prima riga a metà; 3 prima riga piena, seconda a metà; 4 due righe piene, terza in corso. Gli occhi guardano il foglio. Nessun movimento del corpo. Stato vuoto: statico (al massimo un battito di palpebre ogni 6 s, 2 fotogrammi). |
-| **Come si spegne** | Impostazioni › Aspetto: «Mostra Casetta» (spenta: al suo posto l'icona a tratto della pagina, per esempio il vassoio o la casa), «Animazioni» (spente: solo il fotogramma 1), «Segui riduci movimento» (attivo di default: con `prefers-reduced-motion` si mostra il fotogramma 1 e il testo di avanzamento). |
-| **Realizzazione** | Un solo SVG con tracciati semplici e varianti per prop (`eyes`, `pencil`, `frame`), senza illustratore. |
+| Voce               | Dettaglio                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Forma**          | Una casetta a tratto: tetto a capanna, comignolo, muri appena irregolari, due occhi a punto, bocca neutra a filo, due gambette, un braccio con una matita. Disegnata in un riquadro 100 × 100 con linea 3,2 (≈ 1,6 px a 48 px), riempimento del colore della pagina, inchiostro `text`. Nel tema scuro le linee diventano chiare e il riempimento scuro: si inverte, non si ridisegna. |
+| **Carattere**      | Neutra o attenta. Non sorride ai soldi e non si preoccupa: scrive, legge, riposa. Mai lacrime, sudore o festa.                                                                                                                                                                                                                                                                         |
+| **Dove compare**   | (1) icona di pagina della Home, 48-52 px, lontana dalle card; (2) intestazione dell'app sul telefono, 40 px; (3) stato vuoto, 120 px, occhi chiusi e matita giù; (4) attesa («Sto leggendo l'estratto conto…»), 48 px nella riga di avanzamento. **Mai** in tabelle, righe di elenco, card con importi, toast o errori. Al massimo una per schermata.                                  |
+| **Taglie**         | 48 px versione completa; 24 px senza bocca e linea più spessa; 16 px senza matita (solo casa con occhi). Sotto i 16 px non si usa.                                                                                                                                                                                                                                                     |
+| **Fotogrammi**     | Attesa in 4 fotogrammi da 600 ms in ciclo (`steps(4)` in CSS, o 4 `<g>` alternati): 1 matita all'inizio del foglio; 2 prima riga a metà; 3 prima riga piena, seconda a metà; 4 due righe piene, terza in corso. Gli occhi guardano il foglio. Nessun movimento del corpo. Stato vuoto: statico (al massimo un battito di palpebre ogni 6 s, 2 fotogrammi).                             |
+| **Come si spegne** | Impostazioni › Aspetto: «Mostra Casetta» (spenta: al suo posto l'icona a tratto della pagina, per esempio il vassoio o la casa), «Animazioni» (spente: solo il fotogramma 1), «Segui riduci movimento» (attivo di default: con `prefers-reduced-motion` si mostra il fotogramma 1 e il testo di avanzamento).                                                                          |
+| **Realizzazione**  | Un solo SVG con tracciati semplici e varianti per prop (`eyes`, `pencil`, `frame`), senza illustratore.                                                                                                                                                                                                                                                                                |
 
 ## Come rispetta i principi di usabilità
 
@@ -169,6 +169,7 @@ Ogni stato ha una forma propria; la parola è sempre dentro la pillola.
 ## Pro, contro e rischi
 
 **Pro**
+
 - Molto calma e leggibile: il bianco fa da sfondo ai pochi colori, che sono tutti stati.
 - Familiare: chi ha usato un editor a blocchi riconosce subito toggle, callout e database.
 - Economica da costruire: niente ombre, gradienti, texture; pochi componenti ripetuti. Regge uguale su
@@ -176,6 +177,7 @@ Ogni stato ha una forma propria; la parola è sempre dentro la pillola.
 - La mascotte è un tracciato SVG di poche righe e si spegne senza perdere informazioni.
 
 **Contro e rischi**
+
 - **Rischio «sembra Notion».** Chi la vede può pensare a un modello di Notion, non a un'app. Lo
   mitigano il nome, i blocchi fissi (niente «/» né trascinamento) e la mascotte propria.
 - **Piatta fino alla monotonia.** Tutto bianco, tutto riga sottile: dopo un anno può sembrare un
@@ -192,39 +194,91 @@ Ogni stato ha una forma propria; la parola è sempre dentro la pillola.
 ```css
 :root {
   /* primitivi */
-  --ink-900: #2f2c28; --ink-500: #6e6a63; --paper-0: #ffffff; --paper-50: #f7f6f3;
-  --paper-100: #f3f2ef; --paper-150: #ebeae6; --paper-200: #e9e7e2;
-  --green-bg: #e3efe5; --green-fg: #1e5631; --yellow-bg: #f7eccf; --yellow-fg: #5e4200;
-  --red-bg: #f9ddd8; --red-fg: #821f15; --purple-bg: #ece5f5; --purple-fg: #5a3a86;
-  --blue-bg: #e0ebf6; --blue-fg: #174a78; --gray-bg: #edece9; --gray-fg: #46433d;
+  --ink-900: #2f2c28;
+  --ink-500: #6e6a63;
+  --paper-0: #ffffff;
+  --paper-50: #f7f6f3;
+  --paper-100: #f3f2ef;
+  --paper-150: #ebeae6;
+  --paper-200: #e9e7e2;
+  --green-bg: #e3efe5;
+  --green-fg: #1e5631;
+  --yellow-bg: #f7eccf;
+  --yellow-fg: #5e4200;
+  --red-bg: #f9ddd8;
+  --red-fg: #821f15;
+  --purple-bg: #ece5f5;
+  --purple-fg: #5a3a86;
+  --blue-bg: #e0ebf6;
+  --blue-fg: #174a78;
+  --gray-bg: #edece9;
+  --gray-fg: #46433d;
 
   /* semantici */
-  --color-bg: var(--paper-0); --color-sidebar: var(--paper-50); --color-callout: var(--paper-100);
-  --color-selected: var(--paper-150); --color-rule: var(--paper-200);
-  --color-text: var(--ink-900); --color-text-muted: var(--ink-500);
-  --color-primary: var(--ink-900); --color-on-primary: var(--paper-0);
-  --status-ok-bg: var(--green-bg);   --status-ok-fg: var(--green-fg);
-  --status-todo-bg: var(--yellow-bg); --status-todo-fg: var(--yellow-fg);
-  --status-late-bg: var(--red-bg);   --status-late-fg: var(--red-fg);
-  --status-partial-bg: var(--purple-bg); --status-partial-fg: var(--purple-fg);
-  --status-refund-bg: var(--blue-bg); --status-refund-fg: var(--blue-fg);
+  --color-bg: var(--paper-0);
+  --color-sidebar: var(--paper-50);
+  --color-callout: var(--paper-100);
+  --color-selected: var(--paper-150);
+  --color-rule: var(--paper-200);
+  --color-text: var(--ink-900);
+  --color-text-muted: var(--ink-500);
+  --color-primary: var(--ink-900);
+  --color-on-primary: var(--paper-0);
+  --status-ok-bg: var(--green-bg);
+  --status-ok-fg: var(--green-fg);
+  --status-todo-bg: var(--yellow-bg);
+  --status-todo-fg: var(--yellow-fg);
+  --status-late-bg: var(--red-bg);
+  --status-late-fg: var(--red-fg);
+  --status-partial-bg: var(--purple-bg);
+  --status-partial-fg: var(--purple-fg);
+  --status-refund-bg: var(--blue-bg);
+  --status-refund-fg: var(--blue-fg);
   --amount-negative: var(--red-fg);
 
-  --font-display: 'Newsreader', Charter, Georgia, serif;   /* solo ≥ 24 px */
-  --font-ui: 'Inter', 'Segoe UI', system-ui, sans-serif;   /* font-feature-settings: "tnum" sugli importi */
-  --text-xs: 13px; --text-sm: 14px; --text-md: 15px; --text-lg: 18px; --text-xl: 20px;
-  --text-title: 36px; --text-hero: 40px;
-  --space: 8px; --radius-pill: 4px; --radius-control: 6px; --radius-card: 8px;
-  --row-list: 44px; --row-table: 40px; --row-toggle: 36px;
-  --dur-fast: 120ms; --dur-toggle: 160ms; --mascot-frame: 600ms; --toast-undo: 8s;
+  --font-display: 'Newsreader', Charter, Georgia, serif; /* solo ≥ 24 px */
+  --font-ui:
+    'Inter', 'Segoe UI', system-ui, sans-serif; /* font-feature-settings: "tnum" sugli importi */
+  --text-xs: 13px;
+  --text-sm: 14px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-title: 36px;
+  --text-hero: 40px;
+  --space: 8px;
+  --radius-pill: 4px;
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --row-list: 44px;
+  --row-table: 40px;
+  --row-toggle: 36px;
+  --dur-fast: 120ms;
+  --dur-toggle: 160ms;
+  --mascot-frame: 600ms;
+  --toast-undo: 8s;
 }
-:root[data-theme="dark"] {
-  --color-bg: #1d1c1a; --color-sidebar: #232220; --color-callout: #262522; --color-selected: #33312e;
-  --color-rule: #34322f; --color-text: #eceae5; --color-text-muted: #a29e96;
-  --color-primary: #eceae5; --color-on-primary: #1d1c1a;
-  --status-ok-bg: #22372a; --status-ok-fg: #a6dcb4; --status-todo-bg: #3a3017; --status-todo-fg: #edcb7c;
-  --status-late-bg: #46231f; --status-late-fg: #f4aea4; --status-partial-bg: #2f2640; --status-partial-fg: #cdb6ee;
-  --status-refund-bg: #1e3247; --status-refund-fg: #a5cbf0; --amount-negative: #f4aea4;
+:root[data-theme='dark'] {
+  --color-bg: #1d1c1a;
+  --color-sidebar: #232220;
+  --color-callout: #262522;
+  --color-selected: #33312e;
+  --color-rule: #34322f;
+  --color-text: #eceae5;
+  --color-text-muted: #a29e96;
+  --color-primary: #eceae5;
+  --color-on-primary: #1d1c1a;
+  --status-ok-bg: #22372a;
+  --status-ok-fg: #a6dcb4;
+  --status-todo-bg: #3a3017;
+  --status-todo-fg: #edcb7c;
+  --status-late-bg: #46231f;
+  --status-late-fg: #f4aea4;
+  --status-partial-bg: #2f2640;
+  --status-partial-fg: #cdb6ee;
+  --status-refund-bg: #1e3247;
+  --status-refund-fg: #a5cbf0;
+  --amount-negative: #f4aea4;
 }
 ```
 

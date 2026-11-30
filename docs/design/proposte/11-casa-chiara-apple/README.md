@@ -19,16 +19,16 @@ Schermate: `01-home.svg`, `02-conguaglio.svg`, `03-mobile.svg`, `04-stati.svg`.
 
 ## Reference reali
 
-| Reference | Cosa prendo |
-| --- | --- |
-| [Apple HIG, Materials (Liquid Glass e materiali standard)](https://developer.apple.com/design/human-interface-guidelines/materials) | Il vetro per lo strato di comandi e navigazione, mai per il contenuto; più spesso e opaco dove c'è testo fine. Da qui la regola «vetro solo su barre e controlli flottanti». |
-| [Liquid Glass (Wikipedia)](https://en.wikipedia.org/wiki/Liquid_Glass) e [WWDC25, «Meet Liquid Glass»](https://developer.apple.com/videos/play/wwdc2025/219/) | La gerarchia: i controlli galleggiano sopra il contenuto in capsule; bordo chiaro in alto, ombra morbida. |
-| [Nielsen Norman Group sul vetro di iOS 26, riassunto da anderegg.ca](https://anderegg.ca/2025/10/12/nielsen-norman-group-on-ios-26-usability) e [la critica su uxdesign.cc](https://uxdesign.cc/did-apple-abandoned-its-own-design-heuristics-accessibility-principles-2d616ed7ace5) | Cosa evitare: vetro sotto il testo, controlli che cambiano forma, contrasto basso. Il nostro vetro è all'86 % di opacità e non sta mai sopra tabelle o importi. |
-| [SwiftUI `InsetGroupedListStyle` (documentazione Apple)](https://developer.apple.com/documentation/swiftui/insetgroupedliststyle) e [Sarun W., «Inset grouped List»](https://sarunw.com/tips/inset-grouped-in-swiftui/) | Lo schema delle liste: sfondo grigio chiaro, gruppi bianchi con raggio 16, separatori che partono dopo l'icona, chevron grigia a destra. |
-| [SF Symbols, Apple](https://developer.apple.com/sf-symbols/) | Il metodo, non i disegni: tratto uniforme, simboli allineati all'altezza delle maiuscole, stesso peso del testo vicino. |
-| [MacStories, l'app Casa in iOS 16 e Ventura](https://www.macstories.net/stories/everything-new-coming-to-the-home-app-in-ios-16-and-macos-ventura/) | Le card come tessere rettangolari arrotondate, con stato e cifra chiave, una per stanza: qui una per appartamento. |
-| [MacRumors, Siri a forma di orb in iOS 27](https://www.macrumors.com/2026/06/16/iphone-18-could-make-siri-a-circle/) e [9to5Mac sul bagliore di Apple Intelligence](https://9to5mac.com/2024/11/03/new-apple-intelligence-siri-looks-different-works-the-same/) | L'idea di una luce sfumata (blu, viola, rosa, arancio) che dice «sto lavorando». La riduco a un anello di 20-80 px. |
-| [Inter, rsms.me](https://rsms.me/inter/) e [repository con licenza OFL](https://github.com/rsms/inter) | Il font da sistema libero, con cifre tabellari e asse ottico. |
+| Reference                                                                                                                                                                                                                                                                            | Cosa prendo                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Apple HIG, Materials (Liquid Glass e materiali standard)](https://developer.apple.com/design/human-interface-guidelines/materials)                                                                                                                                                  | Il vetro per lo strato di comandi e navigazione, mai per il contenuto; più spesso e opaco dove c'è testo fine. Da qui la regola «vetro solo su barre e controlli flottanti». |
+| [Liquid Glass (Wikipedia)](https://en.wikipedia.org/wiki/Liquid_Glass) e [WWDC25, «Meet Liquid Glass»](https://developer.apple.com/videos/play/wwdc2025/219/)                                                                                                                        | La gerarchia: i controlli galleggiano sopra il contenuto in capsule; bordo chiaro in alto, ombra morbida.                                                                    |
+| [Nielsen Norman Group sul vetro di iOS 26, riassunto da anderegg.ca](https://anderegg.ca/2025/10/12/nielsen-norman-group-on-ios-26-usability) e [la critica su uxdesign.cc](https://uxdesign.cc/did-apple-abandoned-its-own-design-heuristics-accessibility-principles-2d616ed7ace5) | Cosa evitare: vetro sotto il testo, controlli che cambiano forma, contrasto basso. Il nostro vetro è all'86 % di opacità e non sta mai sopra tabelle o importi.              |
+| [SwiftUI `InsetGroupedListStyle` (documentazione Apple)](https://developer.apple.com/documentation/swiftui/insetgroupedliststyle) e [Sarun W., «Inset grouped List»](https://sarunw.com/tips/inset-grouped-in-swiftui/)                                                              | Lo schema delle liste: sfondo grigio chiaro, gruppi bianchi con raggio 16, separatori che partono dopo l'icona, chevron grigia a destra.                                     |
+| [SF Symbols, Apple](https://developer.apple.com/sf-symbols/)                                                                                                                                                                                                                         | Il metodo, non i disegni: tratto uniforme, simboli allineati all'altezza delle maiuscole, stesso peso del testo vicino.                                                      |
+| [MacStories, l'app Casa in iOS 16 e Ventura](https://www.macstories.net/stories/everything-new-coming-to-the-home-app-in-ios-16-and-macos-ventura/)                                                                                                                                  | Le card come tessere rettangolari arrotondate, con stato e cifra chiave, una per stanza: qui una per appartamento.                                                           |
+| [MacRumors, Siri a forma di orb in iOS 27](https://www.macrumors.com/2026/06/16/iphone-18-could-make-siri-a-circle/) e [9to5Mac sul bagliore di Apple Intelligence](https://9to5mac.com/2024/11/03/new-apple-intelligence-siri-looks-different-works-the-same/)                      | L'idea di una luce sfumata (blu, viola, rosa, arancio) che dice «sto lavorando». La riduco a un anello di 20-80 px.                                                          |
+| [Inter, rsms.me](https://rsms.me/inter/) e [repository con licenza OFL](https://github.com/rsms/inter)                                                                                                                                                                               | Il font da sistema libero, con cifre tabellari e asse ottico.                                                                                                                |
 
 ## Palette
 
@@ -36,20 +36,20 @@ Il blu è solo azione e link. I colori di stato non compaiono mai sul pulsante p
 stato ha **due** valori: uno più acceso per riempire la forma (oggetto grafico, almeno 3:1) e uno
 scuro per il testo (almeno 7:1 su bianco).
 
-| Token | Esadecimale | Ruolo | Contrasto |
-| --- | --- | --- | --- |
-| `color.bg` | `#F5F5F7` | Sfondo della finestra (grigio raggruppato) | — |
-| `color.surface` | `#FFFFFF` | Gruppi, card, dialoghi | — |
-| `color.ink` | `#1D1D1F` | Testo principale | 16,8:1 su bianco, 15,5:1 su sfondo |
-| `color.ink-2` | `#636366` | Etichette, metadati | 6,0:1 su bianco, 5,5:1 su sfondo |
-| `color.separator` | `#E5E5EA` | Separatori | decorativo |
-| `color.fill` | `#EEF0F5` | Tile delle icone, segmented, badge | — |
-| `color.primary` | `#0066CC` | Pulsante principale, link, selezione | bianco su blu 5,6:1; blu su bianco 5,6:1 |
-| `status.ok.text` / `.fill` | `#11602A` / `#248A3D` | In regola, saldato | testo 7,7:1 |
-| `status.todo.text` / `.fill` | `#7A4200` / `#C76A00` | Da fare, da pagare, parziale | testo 8,1:1; forma 3,8:1 |
-| `status.late.text` / `.fill` | `#A3201A` / `#D70015` | Scaduto, errore | testo 7,6:1; forma 5,4:1 |
-| `status.refund.text` / `.fill` | `#5B33A8` / `#7D4FD6` | Da rimborsare | testo 8,5:1; forma 5,3:1 |
-| `orb.gradient` | `#3D7BFF → #8B5CF6 → #F25CA2 → #FF9F43` | Solo l'anello | decorativo |
+| Token                          | Esadecimale                             | Ruolo                                      | Contrasto                                |
+| ------------------------------ | --------------------------------------- | ------------------------------------------ | ---------------------------------------- |
+| `color.bg`                     | `#F5F5F7`                               | Sfondo della finestra (grigio raggruppato) | —                                        |
+| `color.surface`                | `#FFFFFF`                               | Gruppi, card, dialoghi                     | —                                        |
+| `color.ink`                    | `#1D1D1F`                               | Testo principale                           | 16,8:1 su bianco, 15,5:1 su sfondo       |
+| `color.ink-2`                  | `#636366`                               | Etichette, metadati                        | 6,0:1 su bianco, 5,5:1 su sfondo         |
+| `color.separator`              | `#E5E5EA`                               | Separatori                                 | decorativo                               |
+| `color.fill`                   | `#EEF0F5`                               | Tile delle icone, segmented, badge         | —                                        |
+| `color.primary`                | `#0066CC`                               | Pulsante principale, link, selezione       | bianco su blu 5,6:1; blu su bianco 5,6:1 |
+| `status.ok.text` / `.fill`     | `#11602A` / `#248A3D`                   | In regola, saldato                         | testo 7,7:1                              |
+| `status.todo.text` / `.fill`   | `#7A4200` / `#C76A00`                   | Da fare, da pagare, parziale               | testo 8,1:1; forma 3,8:1                 |
+| `status.late.text` / `.fill`   | `#A3201A` / `#D70015`                   | Scaduto, errore                            | testo 7,6:1; forma 5,4:1                 |
+| `status.refund.text` / `.fill` | `#5B33A8` / `#7D4FD6`                   | Da rimborsare                              | testo 8,5:1; forma 5,3:1                 |
+| `orb.gradient`                 | `#3D7BFF → #8B5CF6 → #F25CA2 → #FF9F43` | Solo l'anello                              | decorativo                               |
 
 **Tema scuro (progettato):** sfondo `#000000`, superfici `#1C1C1E` con filetto bianco all'8 %,
 testo `#F5F5F7` (15,6:1), secondario `#AEAEB2` (7,7:1), primario `#0A6CDB` con testo bianco
@@ -123,12 +123,14 @@ diventa una dissolvenza di 100 ms.
 ## Pro, contro e rischi
 
 **Pro**
+
 - Familiare per chi usa Mac e iPhone: nessun manuale, le liste si leggono come Impostazioni.
 - Molto bianco e poche ombre: regge anni senza stancare; tabelle e importi restano protagonisti.
 - Economica in token: un solo font, un blu, quattro stati, due ombre.
 - L'anello dà calore senza mascotte e si spegne in un colpo.
 
 **Contro**
+
 - Su Windows può sembrare «un'app Mac portata male»; i semafori di sistema (pallini grigi in alto
   a sinistra) vanno sostituiti con i controlli finestra di Windows.
 - Il vetro su Windows non ha lo stesso sfondo da sfocare: si riduce a bianco quasi pieno, quindi
@@ -136,6 +138,7 @@ diventa una dissolvenza di 100 ms.
 - Rischio «già visto»: è vicina allo stile di sistema, meno riconoscibile delle 01 o 10.
 
 **Rischi**
+
 - Il gradiente dell'anello sotto i 16 px diventa un cerchio grigiastro: nell'icona della barra
   laterale tenerlo a 18 px con tratto 3.
 - Esagono (parziale) e rombo (da pagare) vanno provati a 16 px sul PC di user2 a 125 %.
@@ -147,31 +150,69 @@ diventa una dissolvenza di 100 ms.
 ```json
 {
   "color": {
-    "bg": "#F5F5F7", "surface": "#FFFFFF", "ink": "#1D1D1F", "ink-2": "#636366",
-    "separator": "#E5E5EA", "fill": "#EEF0F5", "primary": "#0066CC", "on-primary": "#FFFFFF",
+    "bg": "#F5F5F7",
+    "surface": "#FFFFFF",
+    "ink": "#1D1D1F",
+    "ink-2": "#636366",
+    "separator": "#E5E5EA",
+    "fill": "#EEF0F5",
+    "primary": "#0066CC",
+    "on-primary": "#FFFFFF",
     "status": {
-      "ok":     { "text": "#11602A", "fill": "#248A3D", "shape": "circle-check" },
-      "todo":   { "text": "#7A4200", "fill": "#C76A00", "shape": "rounded-square-bang" },
-      "late":   { "text": "#A3201A", "fill": "#D70015", "shape": "triangle-bang" },
-      "pay":    { "text": "#7A4200", "fill": "#C76A00", "shape": "diamond-euro" },
-      "part":   { "text": "#7A4200", "fill": "#C76A00", "shape": "hexagon-half" },
+      "ok": { "text": "#11602A", "fill": "#248A3D", "shape": "circle-check" },
+      "todo": { "text": "#7A4200", "fill": "#C76A00", "shape": "rounded-square-bang" },
+      "late": { "text": "#A3201A", "fill": "#D70015", "shape": "triangle-bang" },
+      "pay": { "text": "#7A4200", "fill": "#C76A00", "shape": "diamond-euro" },
+      "part": { "text": "#7A4200", "fill": "#C76A00", "shape": "hexagon-half" },
       "refund": { "text": "#5B33A8", "fill": "#7D4FD6", "shape": "capsule-arrow" }
     },
-    "dark": { "bg": "#000000", "surface": "#1C1C1E", "ink": "#F5F5F7", "ink-2": "#AEAEB2",
-              "primary": "#0A6CDB", "ok": "#30D158", "todo": "#FFB340", "late": "#FF8A84", "refund": "#C5A3FF" },
+    "dark": {
+      "bg": "#000000",
+      "surface": "#1C1C1E",
+      "ink": "#F5F5F7",
+      "ink-2": "#AEAEB2",
+      "primary": "#0A6CDB",
+      "ok": "#30D158",
+      "todo": "#FFB340",
+      "late": "#FF8A84",
+      "refund": "#C5A3FF"
+    },
     "orb": ["#3D7BFF", "#8B5CF6", "#F25CA2", "#FF9F43"]
   },
-  "glass": { "fill": "rgba(255,255,255,0.86)", "blur": "24px", "edge": "1px rgba(255,255,255,1)",
-             "shadow": "0 6px 20px rgba(0,0,0,0.10)", "reduced-transparency": "#FFFFFF",
-             "allowed-on": ["sidebar", "toolbar", "toast", "tabbar"] },
-  "font": { "family": "Inter, 'Helvetica Neue', Arial, sans-serif", "numeric": "tabular-nums",
-            "size": { "xs": 12, "sm": 13, "row": 14, "body": 15, "lead": 16, "group": 17, "h3": 20, "figure": 24, "title": 34 },
-            "weight": { "regular": 400, "medium": 500, "semibold": 600, "bold": 700 } },
+  "glass": {
+    "fill": "rgba(255,255,255,0.86)",
+    "blur": "24px",
+    "edge": "1px rgba(255,255,255,1)",
+    "shadow": "0 6px 20px rgba(0,0,0,0.10)",
+    "reduced-transparency": "#FFFFFF",
+    "allowed-on": ["sidebar", "toolbar", "toast", "tabbar"]
+  },
+  "font": {
+    "family": "Inter, 'Helvetica Neue', Arial, sans-serif",
+    "numeric": "tabular-nums",
+    "size": {
+      "xs": 12,
+      "sm": 13,
+      "row": 14,
+      "body": 15,
+      "lead": 16,
+      "group": 17,
+      "h3": 20,
+      "figure": 24,
+      "title": 34
+    },
+    "weight": { "regular": 400, "medium": 500, "semibold": 600, "bold": 700 }
+  },
   "radius": { "widget": 22, "group": 16, "row": 10, "tile": 8, "capsule": 999 },
   "shadow": { "card": "0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06)" },
   "space": { "unit": 8, "gutter": 24, "sidebar": 244, "row": 64, "row-dense": 52 },
   "icon": { "size": 20, "stroke": 1.6, "grid": 24 },
-  "motion": { "base": "200ms spring(1, 100, 15)", "toast": "6s", "orb-cycle": "2400ms ease-in-out", "reduced": "100ms fade" }
+  "motion": {
+    "base": "200ms spring(1, 100, 15)",
+    "toast": "6s",
+    "orb-cycle": "2400ms ease-in-out",
+    "reduced": "100ms fade"
+  }
 }
 ```
 

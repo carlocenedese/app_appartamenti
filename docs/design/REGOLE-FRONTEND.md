@@ -15,44 +15,44 @@ Nel codice non si scrive mai un colore, una distanza o un raggio a mano: si usa 
 
 ### Colori (chiaro | scuro)
 
-| Token | Chiaro | Scuro | Uso |
-|---|---|---|---|
-| `neutri/fondo` | `#F5F6F8` | `#0B1220` | fondo della pagina |
-| `neutri/superficie` | `#FFFFFF` | `#141C2E` | card, tabelle, campi, finestre |
-| `neutri/incavo` | `#F0F2F5` | `#1A2438` | intestazione di tabella, riga del totale, avviso neutro |
-| `neutri/filo` | `#E4E7EC` | `#243049` | bordi e separatori |
-| `neutri/filo-forte` | `#C9CED8` | `#3A4868` | bordo dei campi e dei pulsanti a contorno |
-| `testo/primario` | `#101828` | `#E6E9F0` | testo |
-| `testo/secondario` | `#556070` | `#9BA5B8` | testo di aiuto, intestazioni di colonna, icone delle azioni |
-| `testo/collegamento` | `#4338CA` | `#A5ABFF` | collegamenti, pulsanti Testo e Secondario |
-| `accento/base` · `sopra` · `premuto` | `#4338CA` · `#3B31B2` · `#3730A3` | `#8E95FF` · `#9CA2FF` · `#A9AEFF` | pulsante Primario |
-| `accento/su` | `#FFFFFF` | `#0B1220` | testo e icona sul Primario |
-| `secondario/tenue` · `tenue-sopra` | `#E3E4F6` · `#E6E7F7` | `#1A2440` · `#172038` | fondo del pulsante Secondario |
-| `barra/fondo` | `#E9EAF7` | `#070C16` | barra laterale |
-| `barra/attiva` · `attiva-testo` | `#D9DBF3` · `#3730A3` | `#1A2440` · `#FFFFFF` | voce attiva |
-| `barra/contatore` · `su-contatore` | `#4338CA` · `#FFFFFF` | `#8E95FF` · `#0B1220` | pallino col numero |
-| `avviso/fondo` · `testo` | `#101828` · `#FFFFFF` | `#E6E9F0` · `#0B1220` | messaggio a comparsa |
-| `pericolo/base` · `sopra` · `su` | `#C4271F` · `#AC221B` · `#FFFFFF` | `#F0635A` · `#F2766E` · `#0B1220` | pulsante Pericolo |
-| `stato/in-regola/testo` · `pieno` · `fondo` | `#16653F` · `#1F8A54` · `#E7F4EC` | `#7BD3A2` · `#4CC38A` · `#12301F` | verde |
-| `stato/da-fare/testo` · `pieno` · `fondo` | `#7A4B00` · `#C98500` · `#FBF0D9` | `#F2C66D` · `#E6B24A` · `#332811` | giallo |
-| `stato/in-ritardo/testo` · `pieno` · `fondo` | `#A3201A` · `#C4271F` · `#FBE7E5` | `#FF8A80` · `#F0635A` · `#3A1917` | rosso |
-| `stato/rimborso/testo` · `pieno` · `fondo` | `#3F4A5C` · `#56627A` · `#ECEEF2` | `#B7C2D6` · `#8E9BB5` · `#1F283A` | grigio-blu |
-| `fuoco` | `#4338CA` | `#A5ABFF` | anello del fuoco da tastiera |
-| `simbolo/inchiostro` · `accento` | `#4338CA` · `#E05A38` | `#8E95FF` · `#C43917` | pettirosso |
+| Token                                        | Chiaro                            | Scuro                             | Uso                                                         |
+| -------------------------------------------- | --------------------------------- | --------------------------------- | ----------------------------------------------------------- |
+| `neutri/fondo`                               | `#F5F6F8`                         | `#0B1220`                         | fondo della pagina                                          |
+| `neutri/superficie`                          | `#FFFFFF`                         | `#141C2E`                         | card, tabelle, campi, finestre                              |
+| `neutri/incavo`                              | `#F0F2F5`                         | `#1A2438`                         | intestazione di tabella, riga del totale, avviso neutro     |
+| `neutri/filo`                                | `#E4E7EC`                         | `#243049`                         | bordi e separatori                                          |
+| `neutri/filo-forte`                          | `#C9CED8`                         | `#3A4868`                         | bordo dei campi e dei pulsanti a contorno                   |
+| `testo/primario`                             | `#101828`                         | `#E6E9F0`                         | testo                                                       |
+| `testo/secondario`                           | `#556070`                         | `#9BA5B8`                         | testo di aiuto, intestazioni di colonna, icone delle azioni |
+| `testo/collegamento`                         | `#4338CA`                         | `#A5ABFF`                         | collegamenti, pulsanti Testo e Secondario                   |
+| `accento/base` · `sopra` · `premuto`         | `#4338CA` · `#3B31B2` · `#3730A3` | `#8E95FF` · `#9CA2FF` · `#A9AEFF` | pulsante Primario                                           |
+| `accento/su`                                 | `#FFFFFF`                         | `#0B1220`                         | testo e icona sul Primario                                  |
+| `secondario/tenue` · `tenue-sopra`           | `#E3E4F6` · `#E6E7F7`             | `#1A2440` · `#172038`             | fondo del pulsante Secondario                               |
+| `barra/fondo`                                | `#E9EAF7`                         | `#070C16`                         | barra laterale                                              |
+| `barra/attiva` · `attiva-testo`              | `#D9DBF3` · `#3730A3`             | `#1A2440` · `#FFFFFF`             | voce attiva                                                 |
+| `barra/contatore` · `su-contatore`           | `#4338CA` · `#FFFFFF`             | `#8E95FF` · `#0B1220`             | pallino col numero                                          |
+| `avviso/fondo` · `testo`                     | `#101828` · `#FFFFFF`             | `#E6E9F0` · `#0B1220`             | messaggio a comparsa                                        |
+| `pericolo/base` · `sopra` · `su`             | `#C4271F` · `#AC221B` · `#FFFFFF` | `#F0635A` · `#F2766E` · `#0B1220` | pulsante Pericolo                                           |
+| `stato/in-regola/testo` · `pieno` · `fondo`  | `#16653F` · `#1F8A54` · `#E7F4EC` | `#7BD3A2` · `#4CC38A` · `#12301F` | verde                                                       |
+| `stato/da-fare/testo` · `pieno` · `fondo`    | `#7A4B00` · `#C98500` · `#FBF0D9` | `#F2C66D` · `#E6B24A` · `#332811` | giallo                                                      |
+| `stato/in-ritardo/testo` · `pieno` · `fondo` | `#A3201A` · `#C4271F` · `#FBE7E5` | `#FF8A80` · `#F0635A` · `#3A1917` | rosso                                                       |
+| `stato/rimborso/testo` · `pieno` · `fondo`   | `#3F4A5C` · `#56627A` · `#ECEEF2` | `#B7C2D6` · `#8E9BB5` · `#1F283A` | grigio-blu                                                  |
+| `fuoco`                                      | `#4338CA`                         | `#A5ABFF`                         | anello del fuoco da tastiera                                |
+| `simbolo/inchiostro` · `accento`             | `#4338CA` · `#E05A38`             | `#8E95FF` · `#C43917`             | pettirosso                                                  |
 
 Categorie (tondo con icona: fondo | segno):
 
-| Categoria | Chiaro | Scuro |
-|---|---|---|
-| luce | `#EDE9FE` · `#6D28D9` | `#2A2346` · `#C4B5FD` |
-| gas | `#DDF3F1` · `#0F766E` | `#12302D` · `#5EEAD4` |
-| acqua | `#E0ECFF` · `#1D4ED8` | `#16254A` · `#93C5FD` |
-| internet | `#FCE7F3` · `#BE185D` | `#3A1830` · `#F9A8D4` |
-| TARI | `#F1ECE2` · `#6B5B3E` | `#2E2A22` · `#D6C7A8` |
+| Categoria  | Chiaro                | Scuro                 |
+| ---------- | --------------------- | --------------------- |
+| luce       | `#EDE9FE` · `#6D28D9` | `#2A2346` · `#C4B5FD` |
+| gas        | `#DDF3F1` · `#0F766E` | `#12302D` · `#5EEAD4` |
+| acqua      | `#E0ECFF` · `#1D4ED8` | `#16254A` · `#93C5FD` |
+| internet   | `#FCE7F3` · `#BE185D` | `#3A1830` · `#F9A8D4` |
+| TARI       | `#F1ECE2` · `#6B5B3E` | `#2E2A22` · `#D6C7A8` |
 | condominio | `#EEF0F3` · `#475467` | `#262B33` · `#CBD5E1` |
-| affitto | `#E8EAFD` · `#3730A3` | `#23264A` · `#A5B4FC` |
-| banca | `#E6F1F7` · `#0B5C8A` | `#11293A` · `#7DD3FC` |
-| imposte | `#F3EEE7` · `#7A4B12` | `#33281A` · `#E8C08A` |
+| affitto    | `#E8EAFD` · `#3730A3` | `#23264A` · `#A5B4FC` |
+| banca      | `#E6F1F7` · `#0B5C8A` | `#11293A` · `#7DD3FC` |
+| imposte    | `#F3EEE7` · `#7A4B12` | `#33281A` · `#E8C08A` |
 
 Grafico dello Storico: incassi affitto `#3730A3` | `#A5B4FC`, incassi bollette `#A5B4FC` | `#4F46E5`; costi bollette `#1E293B` | `#E2E8F0`, condominio `#475569` | `#94A3B8`, imposte `#94A3B8` | `#475569`, straordinarie `#CBD5E1` | `#334155`.
 
@@ -69,24 +69,28 @@ Grafico dello Storico: incassi affitto `#3730A3` | `#A5B4FC`, incassi bollette `
 Il carattere di sistema, nessun file di caratteri nel pacchetto e niente caricato da rete (scelta di user1 del 30 novembre 2026: così non serve nessuna licenza). In Figma le schermate restano in Inter, che fa da segnaposto: SF Pro è un carattere locale del Mac e gli strumenti che modificano il file non lo sanno impaginare. Inter e SF Pro hanno misure vicine; le larghezze vanno comunque ricontrollate nell'app vera.
 
 ```css
-font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+font-family:
+  system-ui,
+  -apple-system,
+  'Segoe UI',
+  sans-serif;
 font-variant-numeric: tabular-nums; /* importi, date, colonne di cifre */
 ```
 
 Su macOS esce SF Pro, su Windows Segoe UI: l'app si vede un po' diversa sui due sistemi, ed è voluto. Cifre tabellari negli importi e nelle date.
 
-| Stile | px | Peso |
-|---|---|---|
-| Titolo 1 | 28 | 600 |
-| Titolo 3 (nome dell'appartamento) | 20 | 600 |
-| Titolo 2 (titolo di sezione) | 18 | 600 |
-| Cifra grande | 52 | 600 |
-| Cifra | 24 | 600 |
-| Corpo | 15 | 400 (forte 600) |
-| Voce | 14,5 | 500 |
-| Piccolo | 12,5 | 400 |
-| Sovratitolo, intestazione di colonna | 12, maiuscolo, spaziato | 600 |
-| Pulsante | 15 | 600 |
+| Stile                                | px                      | Peso            |
+| ------------------------------------ | ----------------------- | --------------- |
+| Titolo 1                             | 28                      | 600             |
+| Titolo 3 (nome dell'appartamento)    | 20                      | 600             |
+| Titolo 2 (titolo di sezione)         | 18                      | 600             |
+| Cifra grande                         | 52                      | 600             |
+| Cifra                                | 24                      | 600             |
+| Corpo                                | 15                      | 400 (forte 600) |
+| Voce                                 | 14,5                    | 500             |
+| Piccolo                              | 12,5                    | 400             |
+| Sovratitolo, intestazione di colonna | 12, maiuscolo, spaziato | 600             |
+| Pulsante                             | 15                      | 600             |
 
 ## 2. Tema chiaro e scuro
 
@@ -144,7 +148,7 @@ Una forma per significato, mai il colore da solo: spunta nel tondo (in regola), 
 ### Campi
 
 - Etichetta sempre visibile sopra il campo, aiuto sotto. Mai il solo testo segnaposto.
-- Obbligatori: «*» dopo l'etichetta e «* Campo obbligatorio» in fondo al blocco.
+- Obbligatori: «_» dopo l'etichetta e «_ Campo obbligatorio» in fondo al blocco.
 - Errore: bordo `pericolo/base` e messaggio sotto il campo che dice cosa correggere.
 
 ### Percorsi a passi

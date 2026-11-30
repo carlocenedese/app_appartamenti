@@ -6,47 +6,47 @@ Schermate: `01-home.svg` (Home, 1440 × 900), `02-conguaglio.svg` (Berchet, sche
 
 ## Marchi che mi ispirano e cosa NON copio
 
-| Marchio | Cosa prendo | Cosa NON copio |
-| --- | --- | --- |
-| Mercury | Saldo totale in testa con il flusso di cassa subito sotto; sobrietà, nessun accento aggressivo. | Il nome, il marchio, il suo font proprietario, il tema scuro di default. |
-| Stripe Dashboard | Numeri in colonna allineati a destra, grafici piccoli e monocromi, colore riservato agli stati. | La palette viola/ciano, i gradienti animati del sito, il font Söhne. |
-| Revolut | Conti e saldi visibili dalla Home, si passa da uno all'altro con un clic; i conti secondari come «tasche». | Lo sfondo a tutto colore, le schede delle carte, i widget promozionali. |
-| Monzo | Le categorie con un'icona e un colore propri, riconoscibili a colpo d'occhio. | Il corallo del marchio, il tono scherzoso, l'icona della carta. |
-| N26 | Il saldo totale sopra l'elenco dei sotto-conti, sfondi tenui al posto delle immagini. | Il verde acqua del marchio, i nomi «Spaces». |
-| Wise | Le cifre trattate come protagoniste, l'accessibilità come regola (focus, lettori di schermo). | Il verde lime, il font Wise Sans e i titoli ultra-neri. |
+| Marchio          | Cosa prendo                                                                                                | Cosa NON copio                                                           |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Mercury          | Saldo totale in testa con il flusso di cassa subito sotto; sobrietà, nessun accento aggressivo.            | Il nome, il marchio, il suo font proprietario, il tema scuro di default. |
+| Stripe Dashboard | Numeri in colonna allineati a destra, grafici piccoli e monocromi, colore riservato agli stati.            | La palette viola/ciano, i gradienti animati del sito, il font Söhne.     |
+| Revolut          | Conti e saldi visibili dalla Home, si passa da uno all'altro con un clic; i conti secondari come «tasche». | Lo sfondo a tutto colore, le schede delle carte, i widget promozionali.  |
+| Monzo            | Le categorie con un'icona e un colore propri, riconoscibili a colpo d'occhio.                              | Il corallo del marchio, il tono scherzoso, l'icona della carta.          |
+| N26              | Il saldo totale sopra l'elenco dei sotto-conti, sfondi tenui al posto delle immagini.                      | Il verde acqua del marchio, i nomi «Spaces».                             |
+| Wise             | Le cifre trattate come protagoniste, l'accessibilità come regola (focus, lettori di schermo).              | Il verde lime, il font Wise Sans e i titoli ultra-neri.                  |
 
 Nell'interfaccia non compaiono loghi, nomi di marchio o font proprietari. Il marchio dell'app è disegnato da zero: un quadrato arrotondato con tre barre, cioè i tre conti.
 
 ## Reference trovate online
 
-| Riferimento | Cosa prendo |
-| --- | --- |
-| [925 Studios, _Mercury design breakdown_](https://www.925studios.co/blog/mercury-design-breakdown) e [SaaSFrame, _Mercury checking dashboard_](https://www.saasframe.io/examples/mercury-checking-dashboard) | Gerarchia «saldo → andamento → movimenti»: da qui la testata della Home con il saldo dei tre conti e il grafico «Flusso di cassa». |
+| Riferimento                                                                                                                                                                                                                                                                               | Cosa prendo                                                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| [925 Studios, _Mercury design breakdown_](https://www.925studios.co/blog/mercury-design-breakdown) e [SaaSFrame, _Mercury checking dashboard_](https://www.saasframe.io/examples/mercury-checking-dashboard)                                                                              | Gerarchia «saldo → andamento → movimenti»: da qui la testata della Home con il saldo dei tre conti e il grafico «Flusso di cassa».         |
 | [925 Studios, _Stripe dashboard design breakdown_](https://www.925studios.co/blog/stripe-dashboard-design-breakdown) e [Stripe Apps, _Chart layout_](https://docs.stripe.com/stripe-apps/patterns/chart-layout) / [_Sparkline_](https://docs.stripe.com/stripe-apps/components/sparkline) | Sparkline senza assi per il «quick trend» (le mini-linee nelle card), non più di tre grafici per riga, cifre tabellari allineate a destra. |
-| [Revolut, _Revolut 10_](https://www.revolut.com/news/revolut_launches_revolut_10_as_it_targets_primary_accounts_and_passes_35m_customers_worldwide) | I conti come oggetti di primo livello in Home: le tre card degli appartamenti sono «conti» con saldo, andamento e stato. |
-| [Monzo, _categorie personalizzate_](https://monzo.com/help/budgeting-overdrafts-savings/advanced-budgeting-custom-categories) e [Creative Bloq, _Monzo's brilliant UI_](https://www.creativebloq.com/web-design/ux-ui/monzos-brilliant-ui-design-is-a-delight-to-use) | Categoria = nome + icona + colore. Da qui i tondi colorati di Elettricità, Gas, Acqua, Internet, TARI e Condominio. |
-| [N26, _Shaping visual experiences of Spaces_](https://medium.com/insiden26/shaping-visual-experiences-of-spaces-4193249e9b3d) | Sfondi tenui e oggetti semplici al posto di immagini; il saldo totale sopra i sotto-conti (mobile). |
-| [Wise Design, _Wise Sans refined_](https://medium.com/transferwise-design/wise-sans-refined-expressive-by-default-51b019b700af) e [_Accessible but never boring_](https://medium.com/@therealstephsmith/accessible-but-never-boring-part-2-e188db299bd0) | Le cifre come elemento grafico principale, l'accessibilità come vincolo di progetto. |
-| [Merge, _Fintech UX anti-trends 2026_](https://merge.rocks/blog/fintech-ux-anti-trends-of-2026) e [Veza Digital, _Fintech design trends 2026_](https://vezadigital.com/post/fintech-web-design-trends) | Niente coriandoli né «gamification» sui soldi; un movimento prevedibile che spiega cosa succede. Da qui una sola micro-animazione, breve. |
-| [Mind the Product, _UX that builds trust_](https://www.mindtheproduct.com/ux-that-builds-trust-what-top-fintechs-get-right/) | Piccole conferme visive che chiudono l'azione (la spunta del toast «Bolletta confermata · Annulla»). |
+| [Revolut, _Revolut 10_](https://www.revolut.com/news/revolut_launches_revolut_10_as_it_targets_primary_accounts_and_passes_35m_customers_worldwide)                                                                                                                                       | I conti come oggetti di primo livello in Home: le tre card degli appartamenti sono «conti» con saldo, andamento e stato.                   |
+| [Monzo, _categorie personalizzate_](https://monzo.com/help/budgeting-overdrafts-savings/advanced-budgeting-custom-categories) e [Creative Bloq, _Monzo's brilliant UI_](https://www.creativebloq.com/web-design/ux-ui/monzos-brilliant-ui-design-is-a-delight-to-use)                     | Categoria = nome + icona + colore. Da qui i tondi colorati di Elettricità, Gas, Acqua, Internet, TARI e Condominio.                        |
+| [N26, _Shaping visual experiences of Spaces_](https://medium.com/insiden26/shaping-visual-experiences-of-spaces-4193249e9b3d)                                                                                                                                                             | Sfondi tenui e oggetti semplici al posto di immagini; il saldo totale sopra i sotto-conti (mobile).                                        |
+| [Wise Design, _Wise Sans refined_](https://medium.com/transferwise-design/wise-sans-refined-expressive-by-default-51b019b700af) e [_Accessible but never boring_](https://medium.com/@therealstephsmith/accessible-but-never-boring-part-2-e188db299bd0)                                  | Le cifre come elemento grafico principale, l'accessibilità come vincolo di progetto.                                                       |
+| [Merge, _Fintech UX anti-trends 2026_](https://merge.rocks/blog/fintech-ux-anti-trends-of-2026) e [Veza Digital, _Fintech design trends 2026_](https://vezadigital.com/post/fintech-web-design-trends)                                                                                    | Niente coriandoli né «gamification» sui soldi; un movimento prevedibile che spiega cosa succede. Da qui una sola micro-animazione, breve.  |
+| [Mind the Product, _UX that builds trust_](https://www.mindtheproduct.com/ux-that-builds-trust-what-top-fintechs-get-right/)                                                                                                                                                              | Piccole conferme visive che chiudono l'azione (la spunta del toast «Bolletta confermata · Annulla»).                                       |
 
 ## Palette (tema chiaro)
 
-| Token | Esadecimale | Ruolo |
-| --- | --- | --- |
-| `color.bg` | `#F5F6F8` | Sfondo pagina, grigio freddo |
-| `color.surface` | `#FFFFFF` | Card, tabelle, elenchi |
-| `color.surface.sunken` | `#F0F2F5` | Intestazioni di tabella, blocco aperto, segmentato |
-| `color.rule` / `rule.soft` | `#E4E7EC` / `#EEF0F3` | Bordi da 1 px / separatori di riga |
-| `color.text` | `#101828` | Testo e cifre |
-| `color.text.muted` | `#556070` | Etichette, meta |
-| `color.nav` / `nav.active` | `#0E1A2E` / `#1B2944` | Barra laterale blu notte (eredità della 01) |
-| `color.primary` | `#4338CA` | **Indaco**: pulsante principale, link, scheda attiva, barra di lettura |
-| `color.hero` | `#FFFFFF → #ECEDFC` | Unico gradiente, solo nella testata (Home, Conguaglio, telefono) |
-| `color.ok` / icona / fondo | `#16653F` / `#1F8A54` / `#E7F4EC` | In regola, Saldato |
-| `color.warn` / icona / fondo | `#7A4B00` / `#C98500` / `#FBF0D9` | Da fare, Parziale |
-| `color.bad` / icona / fondo | `#A3201A` / `#C4271F` / `#FBE7E5` | Scaduto, Da pagare, importi negativi |
-| `color.refund` / icona / fondo | `#3F4A5C` / `#56627A` / `#ECEEF2` | Da rimborsare (neutro: non è un errore) |
+| Token                          | Esadecimale                       | Ruolo                                                                  |
+| ------------------------------ | --------------------------------- | ---------------------------------------------------------------------- |
+| `color.bg`                     | `#F5F6F8`                         | Sfondo pagina, grigio freddo                                           |
+| `color.surface`                | `#FFFFFF`                         | Card, tabelle, elenchi                                                 |
+| `color.surface.sunken`         | `#F0F2F5`                         | Intestazioni di tabella, blocco aperto, segmentato                     |
+| `color.rule` / `rule.soft`     | `#E4E7EC` / `#EEF0F3`             | Bordi da 1 px / separatori di riga                                     |
+| `color.text`                   | `#101828`                         | Testo e cifre                                                          |
+| `color.text.muted`             | `#556070`                         | Etichette, meta                                                        |
+| `color.nav` / `nav.active`     | `#0E1A2E` / `#1B2944`             | Barra laterale blu notte (eredità della 01)                            |
+| `color.primary`                | `#4338CA`                         | **Indaco**: pulsante principale, link, scheda attiva, barra di lettura |
+| `color.hero`                   | `#FFFFFF → #ECEDFC`               | Unico gradiente, solo nella testata (Home, Conguaglio, telefono)       |
+| `color.ok` / icona / fondo     | `#16653F` / `#1F8A54` / `#E7F4EC` | In regola, Saldato                                                     |
+| `color.warn` / icona / fondo   | `#7A4B00` / `#C98500` / `#FBF0D9` | Da fare, Parziale                                                      |
+| `color.bad` / icona / fondo    | `#A3201A` / `#C4271F` / `#FBE7E5` | Scaduto, Da pagare, importi negativi                                   |
+| `color.refund` / icona / fondo | `#3F4A5C` / `#56627A` / `#ECEEF2` | Da rimborsare (neutro: non è un errore)                                |
 
 **Colori di categoria** (fondo del tondo / glifo): Elettricità `#EDE9FE`/`#6D28D9` (fulmine) · Gas `#DDF3F1`/`#0F766E` (fiamma) · Acqua `#E0ECFF`/`#1D4ED8` (goccia) · Internet `#FCE7F3`/`#BE185D` (onde) · TARI `#F1ECE2`/`#6B5B3E` (cestino) · Condominio `#EEF0F3`/`#475467` (palazzo) · Affitto `#E8EAFD`/`#3730A3` (casa) · Estratto conto e conguaglio `#E6F1F7`/`#0B5C8A`. Sono scelti lontano da verde, giallo e rosso di stato e non diventano mai il riempimento di un pulsante.
 
@@ -64,13 +64,13 @@ Nell'interfaccia non compaiono loghi, nomi di marchio o font proprietari. Il mar
 
 ## Tema scuro (progettato, in `04-stati.svg`)
 
-| Token | Esadecimale | Note |
-| --- | --- | --- |
-| `bg` / `surface` / `rule` | `#0B1220` / `#141C2E` / `#243049` | blu notte, non nero puro |
-| testata | `#141C2E → #1C2348` | stesso gradiente discreto, verso l'indaco |
-| testo / secondario | `#E6E9F0` / `#9BA5B8` | 15,4 : 1 / 7,6 : 1 sullo sfondo |
-| primario | `#8E95FF` con testo `#0B1220` | 7,0 : 1; l'indaco si schiarisce, il pulsante ha testo scuro |
-| stati | ok `#7BD3A2` · da fare `#F2C66D` · scaduto `#FF8A80` | 9,5 · 10,6 · 7,5 : 1 su `#141C2E` |
+| Token                     | Esadecimale                                          | Note                                                        |
+| ------------------------- | ---------------------------------------------------- | ----------------------------------------------------------- |
+| `bg` / `surface` / `rule` | `#0B1220` / `#141C2E` / `#243049`                    | blu notte, non nero puro                                    |
+| testata                   | `#141C2E → #1C2348`                                  | stesso gradiente discreto, verso l'indaco                   |
+| testo / secondario        | `#E6E9F0` / `#9BA5B8`                                | 15,4 : 1 / 7,6 : 1 sullo sfondo                             |
+| primario                  | `#8E95FF` con testo `#0B1220`                        | 7,0 : 1; l'indaco si schiarisce, il pulsante ha testo scuro |
+| stati                     | ok `#7BD3A2` · da fare `#F2C66D` · scaduto `#FF8A80` | 9,5 · 10,6 · 7,5 : 1 su `#141C2E`                           |
 
 ## Tipografia
 
@@ -127,10 +127,20 @@ Nell'interfaccia non compaiono loghi, nomi di marchio o font proprietari. Il mar
 ```css
 :root {
   /* primitivi */
-  --gray-50: #f5f6f8; --gray-100: #f0f2f5; --gray-200: #e4e7ec; --gray-600: #556070; --gray-900: #101828;
-  --navy-900: #0e1a2e; --navy-800: #1b2944;
-  --indigo-50: #eeedfc; --indigo-600: #4338ca; --indigo-300: #8e95ff;
-  --green-700: #16653f; --ochre-700: #7a4b00; --red-700: #a3201a; --slate-600: #3f4a5c;
+  --gray-50: #f5f6f8;
+  --gray-100: #f0f2f5;
+  --gray-200: #e4e7ec;
+  --gray-600: #556070;
+  --gray-900: #101828;
+  --navy-900: #0e1a2e;
+  --navy-800: #1b2944;
+  --indigo-50: #eeedfc;
+  --indigo-600: #4338ca;
+  --indigo-300: #8e95ff;
+  --green-700: #16653f;
+  --ochre-700: #7a4b00;
+  --red-700: #a3201a;
+  --slate-600: #3f4a5c;
 
   /* semantici */
   --color-bg: var(--gray-50);
@@ -149,24 +159,40 @@ Nell'interfaccia non compaiono loghi, nomi di marchio o font proprietari. Il mar
   --gradient-hero: linear-gradient(110deg, #ffffff 0%, #f8f8fe 55%, #ecedfc 100%);
 
   /* categorie: fondo / glifo */
-  --cat-luce-bg: #ede9fe; --cat-luce-fg: #6d28d9;
-  --cat-gas-bg: #ddf3f1; --cat-gas-fg: #0f766e;
-  --cat-acqua-bg: #e0ecff; --cat-acqua-fg: #1d4ed8;
-  --cat-internet-bg: #fce7f3; --cat-internet-fg: #be185d;
-  --cat-tari-bg: #f1ece2; --cat-tari-fg: #6b5b3e;
-  --cat-condominio-bg: #eef0f3; --cat-condominio-fg: #475467;
+  --cat-luce-bg: #ede9fe;
+  --cat-luce-fg: #6d28d9;
+  --cat-gas-bg: #ddf3f1;
+  --cat-gas-fg: #0f766e;
+  --cat-acqua-bg: #e0ecff;
+  --cat-acqua-fg: #1d4ed8;
+  --cat-internet-bg: #fce7f3;
+  --cat-internet-fg: #be185d;
+  --cat-tari-bg: #f1ece2;
+  --cat-tari-fg: #6b5b3e;
+  --cat-condominio-bg: #eef0f3;
+  --cat-condominio-fg: #475467;
 
   --font-ui: 'Inter', system-ui, sans-serif;
   --num: tabular-nums;
-  --radius-card: 14px; --radius-hero: 16px; --radius-pill: 999px;
+  --radius-card: 14px;
+  --radius-hero: 16px;
+  --radius-pill: 999px;
   --space: 8px; /* 8, 16, 24, 32, 48 */
-  --motion-count: 1200ms; --motion-fast: 160ms; --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --motion-count: 1200ms;
+  --motion-fast: 160ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 [data-theme='dark'] {
-  --color-bg: #0b1220; --color-surface: #141c2e; --color-rule: #243049;
-  --color-text: #e6e9f0; --color-text-muted: #9ba5b8;
-  --color-primary: var(--indigo-300); --color-on-primary: #0b1220;
-  --color-ok: #7bd3a2; --color-warn: #f2c66d; --color-bad: #ff8a80;
+  --color-bg: #0b1220;
+  --color-surface: #141c2e;
+  --color-rule: #243049;
+  --color-text: #e6e9f0;
+  --color-text-muted: #9ba5b8;
+  --color-primary: var(--indigo-300);
+  --color-on-primary: #0b1220;
+  --color-ok: #7bd3a2;
+  --color-warn: #f2c66d;
+  --color-bad: #ff8a80;
   --gradient-hero: linear-gradient(110deg, #141c2e, #1c2348);
 }
 ```

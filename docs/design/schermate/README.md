@@ -7,36 +7,36 @@ Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo de
 
 ## Schermate
 
-| N. | Schermata | Cosa mostra | Spec |
-|---|---|---|---|
-| 01-1…01-5 | Benvenuto, cinque schermate da scorrere | una funzione per schermata con un'illustrazione: legge le bollette, dice chi ha pagato, prepara il conguaglio, ricorda le scadenze, lavorate insieme sulla stessa cartella. L'ultima ha «Inizia da zero» e «Apri una cartella di Robin». Pallini, «Salta», «Indietro», «Avanti» | 2, 36, codice `first-run.ts` |
-| 01a | Da zero · passo 1 di 5 | gruppo e cartella; poi appartamento, inquilini, estratto conto, bollette (ogni passo tranne il primo si salta con «Lo faccio dopo») | 36 |
-| 01b | Apri una cartella · passo 1 di 2 | la cartella viene riconosciuta da `_app/workspace.json`; controlli: file solo online, versione più nuova (sola lettura), versione più vecchia (copia di sicurezza e aggiornamento) | 36 |
-| 01c | Apri una cartella · passo 2 di 2 | chi sei, tra le persone del gruppo, o «Sono un'altra persona» | 36 |
-| 01d | Robin è pronto | riepilogo di quello che c'è nella cartella e di cosa fare, con i collegamenti | 36 |
-| 02 | Home | saldo di cassa dei tre conti, flusso di cassa, card degli appartamenti, al massimo quattro cose da fare, operazioni recenti | 4, 10, 29 |
-| 03 | Da rivedere · Documenti | «Documento 1 di 3», PDF a sinistra con il campo evidenziato, campi da controllare in cima, allarme consumi, barra «Confermo» | 22, 30 |
-| 04 | Da rivedere · Movimenti | movimenti non riconosciuti, proposta di Robin, scelta dei mesi per un bonifico di due mesi, azioni su più righe | 30, 42 R4 |
-| 05 | Appartamenti | elenco con periodo in corso, locatore, saldo e stato; «Aggiungi appartamento» | 27, 29 |
-| 06 | Appartamento · Affitti e pagamenti | «Gli inquilini sono in regola?»: matrice inquilino × mese, caparre | 27 |
-| 07 | Appartamento · Bollette | elenco unico dalla più recente, menu «Tipologia» e «Stato», voci in attesa di pagamento; 07b con il menu Tipologia aperto | 29, 42 R1-R2 |
-| 08 | Appartamento · Conguaglio | chiuso → inviato → saldato; una riga per inquilino (dovuto, versato, residuo, stato) che si apre su mesi, quota costi e forfait; messaggio agli inquilini | 27, 42 R5 |
-| 09 | Appartamento · Inquilini | situazione (normale, cessionario, in uscita), presenza, documenti mancanti, note | 31 |
-| 10 | Scheda inquilino | saldo di uscita con «Vedi il prospetto», nota fissata; schede Pagamenti, Documenti, Note, Dati; in Pagamenti i mesi delle due annualità e i conguagli; 10b: un mese aperto per correggere il bonifico | 31 |
-| 11 | Appartamento · Condominio | tre totali, rate con quota della proprietà e conguaglio dell'anno prima, dettagli voce per voce | 32, 42 R3 |
-| 12 | Appartamento · Storico | barre Incassato (affitto; bollette = forfait più conguagli versati) e Costi (bollette e utenze, condominio, imposte, straordinarie) per annualità; tabella con incassato, costi, conguaglio e stato; 12b: voci di una barra al passaggio del mouse; 12c: legenda degli stati | 25 |
-| 13 | Appartamento · Excel | i due file, cella modificata a mano da tenere o scartare, versioni | 29 |
-| 14 | Subentro · passo 3 | passi della procedura, prospetto della caparra da restituire | 17, 26 |
-| 14.1–14.6 | Subentro · passi 1, 2, 4, 5, 6 | date (mesi interi, camera, consegna chiavi), bollette di chi esce per tipologia (€ 168,40), modulo di restituzione, invio e bonifico da fare, nuova inquilina | 17, 26, 42 |
-| 15 | Scadenze e pagamenti | filtri di stato, voci con intestatario, pagamento cercato nell'estratto | 23, 30 |
-| 16 | Saldo tra conti | quanto un conto deve all'altro, voce per voce | 24 |
-| 17 | Tasse e stime | stima, pagato, ancora previsto, differenza per contribuente | 34 |
-| 18 | Impostazioni | cartella del gruppo, persone, aggiornamenti | 36, 37 |
-| 19 | Ricerca globale (Ctrl K) | risultati raggruppati per tipo | 29 |
-| 20 | Aggiungi appartamento | finestra a passi, passo 1 | 27 |
-| 20.2–20.5 | Aggiungi appartamento · passi 2–5 | locatore, IBAN finto e dati catastali; periodo di conguaglio ed esercizio condominiale; canone per camera; cartelle e link condivisi | 27, 42 |
-| 02c, 02d | Home · caricamento, cartella non raggiungibile | blocchi grigi al posto dei dati; errore con «Riprova» e «Scegli un'altra cartella» | STATO-BACKEND |
-| 21 | Stati e avvisi | sola lettura, cartella da riparare, versione da tenere, riapertura con motivo, stato vuoto, documento illeggibile, allarme consumi, conferma con Annulla | STATO-BACKEND |
+| N.        | Schermata                                      | Cosa mostra                                                                                                                                                                                                                                                                     | Spec                         |
+| --------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 01-1…01-5 | Benvenuto, cinque schermate da scorrere        | una funzione per schermata con un'illustrazione: legge le bollette, dice chi ha pagato, prepara il conguaglio, ricorda le scadenze, lavorate insieme sulla stessa cartella. L'ultima ha «Inizia da zero» e «Apri una cartella di Robin». Pallini, «Salta», «Indietro», «Avanti» | 2, 36, codice `first-run.ts` |
+| 01a       | Da zero · passo 1 di 5                         | gruppo e cartella; poi appartamento, inquilini, estratto conto, bollette (ogni passo tranne il primo si salta con «Lo faccio dopo»)                                                                                                                                             | 36                           |
+| 01b       | Apri una cartella · passo 1 di 2               | la cartella viene riconosciuta da `_app/workspace.json`; controlli: file solo online, versione più nuova (sola lettura), versione più vecchia (copia di sicurezza e aggiornamento)                                                                                              | 36                           |
+| 01c       | Apri una cartella · passo 2 di 2               | chi sei, tra le persone del gruppo, o «Sono un'altra persona»                                                                                                                                                                                                                   | 36                           |
+| 01d       | Robin è pronto                                 | riepilogo di quello che c'è nella cartella e di cosa fare, con i collegamenti                                                                                                                                                                                                   | 36                           |
+| 02        | Home                                           | saldo di cassa dei tre conti, flusso di cassa, card degli appartamenti, al massimo quattro cose da fare, operazioni recenti                                                                                                                                                     | 4, 10, 29                    |
+| 03        | Da rivedere · Documenti                        | «Documento 1 di 3», PDF a sinistra con il campo evidenziato, campi da controllare in cima, allarme consumi, barra «Confermo»                                                                                                                                                    | 22, 30                       |
+| 04        | Da rivedere · Movimenti                        | movimenti non riconosciuti, proposta di Robin, scelta dei mesi per un bonifico di due mesi, azioni su più righe                                                                                                                                                                 | 30, 42 R4                    |
+| 05        | Appartamenti                                   | elenco con periodo in corso, locatore, saldo e stato; «Aggiungi appartamento»                                                                                                                                                                                                   | 27, 29                       |
+| 06        | Appartamento · Affitti e pagamenti             | «Gli inquilini sono in regola?»: matrice inquilino × mese, caparre                                                                                                                                                                                                              | 27                           |
+| 07        | Appartamento · Bollette                        | elenco unico dalla più recente, menu «Tipologia» e «Stato», voci in attesa di pagamento; 07b con il menu Tipologia aperto                                                                                                                                                       | 29, 42 R1-R2                 |
+| 08        | Appartamento · Conguaglio                      | chiuso → inviato → saldato; una riga per inquilino (dovuto, versato, residuo, stato) che si apre su mesi, quota costi e forfait; messaggio agli inquilini                                                                                                                       | 27, 42 R5                    |
+| 09        | Appartamento · Inquilini                       | situazione (normale, cessionario, in uscita), presenza, documenti mancanti, note                                                                                                                                                                                                | 31                           |
+| 10        | Scheda inquilino                               | saldo di uscita con «Vedi il prospetto», nota fissata; schede Pagamenti, Documenti, Note, Dati; in Pagamenti i mesi delle due annualità e i conguagli; 10b: un mese aperto per correggere il bonifico                                                                           | 31                           |
+| 11        | Appartamento · Condominio                      | tre totali, rate con quota della proprietà e conguaglio dell'anno prima, dettagli voce per voce                                                                                                                                                                                 | 32, 42 R3                    |
+| 12        | Appartamento · Storico                         | barre Incassato (affitto; bollette = forfait più conguagli versati) e Costi (bollette e utenze, condominio, imposte, straordinarie) per annualità; tabella con incassato, costi, conguaglio e stato; 12b: voci di una barra al passaggio del mouse; 12c: legenda degli stati    | 25                           |
+| 13        | Appartamento · Excel                           | i due file, cella modificata a mano da tenere o scartare, versioni                                                                                                                                                                                                              | 29                           |
+| 14        | Subentro · passo 3                             | passi della procedura, prospetto della caparra da restituire                                                                                                                                                                                                                    | 17, 26                       |
+| 14.1–14.6 | Subentro · passi 1, 2, 4, 5, 6                 | date (mesi interi, camera, consegna chiavi), bollette di chi esce per tipologia (€ 168,40), modulo di restituzione, invio e bonifico da fare, nuova inquilina                                                                                                                   | 17, 26, 42                   |
+| 15        | Scadenze e pagamenti                           | filtri di stato, voci con intestatario, pagamento cercato nell'estratto                                                                                                                                                                                                         | 23, 30                       |
+| 16        | Saldo tra conti                                | quanto un conto deve all'altro, voce per voce                                                                                                                                                                                                                                   | 24                           |
+| 17        | Tasse e stime                                  | stima, pagato, ancora previsto, differenza per contribuente                                                                                                                                                                                                                     | 34                           |
+| 18        | Impostazioni                                   | cartella del gruppo, persone, aggiornamenti                                                                                                                                                                                                                                     | 36, 37                       |
+| 19        | Ricerca globale (Ctrl K)                       | risultati raggruppati per tipo                                                                                                                                                                                                                                                  | 29                           |
+| 20        | Aggiungi appartamento                          | finestra a passi, passo 1                                                                                                                                                                                                                                                       | 27                           |
+| 20.2–20.5 | Aggiungi appartamento · passi 2–5              | locatore, IBAN finto e dati catastali; periodo di conguaglio ed esercizio condominiale; canone per camera; cartelle e link condivisi                                                                                                                                            | 27, 42                       |
+| 02c, 02d  | Home · caricamento, cartella non raggiungibile | blocchi grigi al posto dei dati; errore con «Riprova» e «Scegli un'altra cartella»                                                                                                                                                                                              | STATO-BACKEND                |
+| 21        | Stati e avvisi                                 | sola lettura, cartella da riparare, versione da tenere, riapertura con motivo, stato vuoto, documento illeggibile, allarme consumi, conferma con Annulla                                                                                                                        | STATO-BACKEND                |
 
 ## Illustrazioni del benvenuto
 
@@ -60,24 +60,24 @@ Le schermate di questa pagina sono collegate tra loro: in Figma, «Presenta» (o
 
 Quattro punti di partenza, nel menu dei flussi:
 
-| Flusso | Parte da | Cosa cliccare |
-|---|---|---|
-| 1 · Primo avvio | 01-1 | Avanti fino alla 5, poi «Apri una cartella di Robin», Avanti, «Apri Robin», «Vai alla Home». «Salta» va all'ultima carta. |
-| 2 · Una mattina dalla Home | 02 | Prima riga «5 voci da rivedere»: «Rivedi», poi «Conferma la bolletta» e la Home torna con 4 voci e l'avviso con Annulla (P2). Affitto di Giulia: «Controlla il bonifico» porta al bonifico in Da rivedere · Movimenti. Registrazione: «Apri la scadenza» (15). Conguaglio: «Apri il conguaglio» (08). Il sollecito si prepara dalla 06: «Prepara sollecito» apre il pannello, «Copia il testo» lo cambia in «Testo copiato», «Chiudi» lo toglie. |
-| 3 · Conguaglio: segnare un saldo | 08 | «Segna un saldo» apre il pannello con Marco T.; «Segna saldato» porta al conguaglio aggiornato (P4b). «Anna V.» apre la sua scheda; nella scheda, il mese «nov» 2026-27 apre il pannello di correzione (P5). «Continua il subentro» (09 e 10) apre il passo 3 del subentro (14); «Salva ed esci» torna agli inquilini. |
-| 4 · Girare in un appartamento | 05 | «Apri» di Via dei Tigli 4 va a Bollette, quello di Vicolo del Pozzo 7 ad Affitti; «Tabella» e «Card» cambiano vista. In Bollette «Tipologia: tutte» apre il menu (07b). In Storico, passando sopra la barra Costi 2025-26 o cliccandola si apre il menu delle voci (12b), l'«i» di Stato apre la legenda (12c); un clic qualsiasi chiude. |
+| Flusso                           | Parte da | Cosa cliccare                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1 · Primo avvio                  | 01-1     | Avanti fino alla 5, poi «Apri una cartella di Robin», Avanti, «Apri Robin», «Vai alla Home». «Salta» va all'ultima carta.                                                                                                                                                                                                                                                                                                                        |
+| 2 · Una mattina dalla Home       | 02       | Prima riga «5 voci da rivedere»: «Rivedi», poi «Conferma la bolletta» e la Home torna con 4 voci e l'avviso con Annulla (P2). Affitto di Giulia: «Controlla il bonifico» porta al bonifico in Da rivedere · Movimenti. Registrazione: «Apri la scadenza» (15). Conguaglio: «Apri il conguaglio» (08). Il sollecito si prepara dalla 06: «Prepara sollecito» apre il pannello, «Copia il testo» lo cambia in «Testo copiato», «Chiudi» lo toglie. |
+| 3 · Conguaglio: segnare un saldo | 08       | «Segna un saldo» apre il pannello con Marco T.; «Segna saldato» porta al conguaglio aggiornato (P4b). «Anna V.» apre la sua scheda; nella scheda, il mese «nov» 2026-27 apre il pannello di correzione (P5). «Continua il subentro» (09 e 10) apre il passo 3 del subentro (14); «Salva ed esci» torna agli inquilini.                                                                                                                           |
+| 4 · Girare in un appartamento    | 05       | «Apri» di Via dei Tigli 4 va a Bollette, quello di Vicolo del Pozzo 7 ad Affitti; «Tabella» e «Card» cambiano vista. In Bollette «Tipologia: tutte» apre il menu (07b). In Storico, passando sopra la barra Costi 2025-26 o cliccandola si apre il menu delle voci (12b), l'«i» di Stato apre la legenda (12c); un clic qualsiasi chiude.                                                                                                        |
 
 In tutte le schermate dell'app funzionano barra laterale, ricerca (va alla 19), briciola «Appartamenti» e schede dell'appartamento.
 
 Schermate nuove, solo per il prototipo (riga sotto la 01d, nome che inizia con «P»):
 
-| Nome | Cos'è |
-|---|---|
-| P2 | Home dopo la conferma: badge, «Rivedi» e prima riga a 4 voci, «Elena ha confermato…» in Operazioni recenti, avviso con Annulla |
-| P3a, P3b | Pannello «Sollecito · affitto di novembre» per Giulia R., prima e dopo «Copia il testo». Robin prepara solo il testo, come per il conguaglio |
-| P4a | Pannello «Segna un saldo» con importo, data e Annulla |
-| P4b | Conguaglio dopo il saldo di Marco: versato € 58,60, residuo € 0,00, saldato 3/5, totali e messaggio ricalcolati per sottrazione (ancora da saldare - € 32,45: € 22,15 da ricevere, € 54,60 da rimborsare) |
-| P5 | Il pannello di correzione del mese, preso dalla 10b, da solo |
+| Nome     | Cos'è                                                                                                                                                                                                     |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P2       | Home dopo la conferma: badge, «Rivedi» e prima riga a 4 voci, «Elena ha confermato…» in Operazioni recenti, avviso con Annulla                                                                            |
+| P3a, P3b | Pannello «Sollecito · affitto di novembre» per Giulia R., prima e dopo «Copia il testo». Robin prepara solo il testo, come per il conguaglio                                                              |
+| P4a      | Pannello «Segna un saldo» con importo, data e Annulla                                                                                                                                                     |
+| P4b      | Conguaglio dopo il saldo di Marco: versato € 58,60, residuo € 0,00, saldato 3/5, totali e messaggio ricalcolati per sottrazione (ancora da saldare - € 32,45: € 22,15 da ricevere, € 54,60 da rimborsare) |
+| P5       | Il pannello di correzione del mese, preso dalla 10b, da solo                                                                                                                                              |
 
 Limiti: lo stato non si porta dietro da un flusso all'altro (dopo P2 le altre schermate mostrano ancora 5 da rivedere); le schede dell'appartamento mescolano Via dei Tigli 4 e Vicolo del Pozzo 7 come le schermate; i pannelli si aprono al centro senza sfondo scurito (il plugin non può impostarlo: in Figma, Prototipo › impostazioni overlay di P3a, P3b, P4a, P5); restano senza collegamento Moduli, Esporta Excel, «Conferma la proposta» in Da rivedere · Movimenti, i passi dopo il primo di «Inizia da zero» (un clic su 01a o sulla 19 torna indietro), Ctrl K. Lo script si rilancia così com'è: 347 elementi cliccabili.
 
@@ -159,7 +159,7 @@ Nove note lasciate come annotazioni sulle schermate. Tutte applicate; le annotaz
 
 - **Impostazioni nella riga dell'account (02, tutte le schermate):** la voce «Impostazioni» non c'è più nella barra laterale. La riga in fondo con Elena e «Sincronizzato» ha l'icona delle regolazioni a destra e porta alle Impostazioni (18), come in Claude. Nella 18 la riga è evidenziata come voce attiva.
 - **Una sola azione per riga (02, P2):** nelle «Cose da fare» il bollino di stato è tolto, resta solo l'azione («Rivedi», «Controlla il bonifico»…). Il cambio è nel componente «Riga elenco».
-- **Campi della 03:** accanto ai campi resta solo l'icona (spunta verde, triangolo), senza testo. «Facoltativo» è tolto: i campi obbligatori hanno un «*» dopo il nome e in fondo al blocco c'è «* Campo obbligatorio». Le icone sono centrate sulla casella.
+- **Campi della 03:** accanto ai campi resta solo l'icona (spunta verde, triangolo), senza testo. «Facoltativo» è tolto: i campi obbligatori hanno un «_» dopo il nome e in fondo al blocco c'è «_ Campo obbligatorio». Le icone sono centrate sulla casella.
 - **Stati a sola icona con legenda al passaggio del mouse (08, 09 e tutte le tabelle con la «i»):** nelle colonne di stato resta solo l'icona. La «i» accanto al titolo della colonna apre la legenda quando ci passi sopra (componente «Info legenda», con le varianti Chiusa e Aperta e il verso destra o sinistra, e «Suggerimento legenda» con titolo e fino a 4 voci). Vale per 05b, 07, 07b, 08, P4b, 09 (Situazione e Documenti, «i» nuove), 11, 12, 12b, 12c, 15 e 17. Nella 08 «Parziale» ha ora la sua icona (mezzo cerchio), prima era uguale a «Da saldare». Il clic sulla «i» dello Storico che portava alla 12c è tolto: la 12c resta come immagine della legenda aperta.
 - **Card della 05:** il link «Apri» è tolto, tutta la card si clicca. Al passaggio del mouse il bordo diventa indaco e compare l'ombra (componente «Card appartamento cliccabile», varianti Normale e Sopra). Le tre card hanno la stessa altezza, anche a 1024 px. Lo stesso passaggio del mouse vale per le card della Home (componente «Card appartamento», ora con le stesse due varianti).
 - **Importi negativi in rosso:** tutti gli importi che iniziano con «- €» sono rossi, in tutte le schermate (08, P4b, 10, 12, 12b, 12c, 14, 04 e Home; 05 e 05b lo erano già).
@@ -211,11 +211,13 @@ Schede Moduli dell'appartamento, registro delle modifiche, i passi 2-5 di «Iniz
 Audit con la lista di controllo di ui-ux-pro-max sulle 21 schermate.
 
 Esito dei controlli automatici:
+
 - Contrasto dei testi: nessuna coppia sotto 4,5:1 (3:1 per i testi grandi).
 - Un solo pulsante Primario per schermata (due nella 20, dove uno è sotto il velo della finestra).
 - Nessun testo fuori dalla sua cornice.
 
 Corretto dopo l'audit:
+
 - Grafici: la seconda serie (uscite, forfait) era sotto 3:1 sul bianco; ora ha il contorno indaco, quindi le due serie si distinguono anche senza colore. Nello Storico ogni barra ha il suo importo.
 - Righe dei sottotitoli: da 104 a circa 85 caratteri (larghezza 640 px).
 - Sovratitolo di Banca · Indaco: da 11,5 a 12 px (`tipo/sovratitolo`).
@@ -225,26 +227,28 @@ Corretto dopo l'audit:
 - Componenti nuovi: Casella, Interruttore, Filtro (prima erano disegnati a mano nelle schermate).
 
 Non risolto:
+
 - Pulsanti piccoli alti 36 px e schede alte 42 px: sotto i 44 px, da allargare in codice con l'area cliccabile.
 - Cifre tabellari: restano una nota per il codice, in Figma non sono in variabili.
 - Stati di caricamento e schermate a meno di 900 px: non disegnati.
 
 Scelte di user1 (24 novembre 2026), pagina Figma «Scelte A-B»:
 
-| N. | Scelta | Deciso |
-|---|---|---|
-| 1 | Home | A, saldo in testa |
-| 2 | Appartamenti | B, card; in alto si passa alla vista a tabella (schermate 05 e 05b) |
-| 3 | Affitti | A, 12 mesi |
-| 4 | Stati nelle tabelle | A, segno e parola; riaperta come scelta 6 |
-| 5 | Categorie di spesa | A, un colore per categoria |
-| 6 | Stato nelle tabelle | B, solo il segno con una «i» accanto a «Stato», senza legenda sopra |
-| 7 | Bollette | elenco unico; tipologia e stato si filtrano con due menu, non con i bottoni a pillola |
-| 8 | Scheda inquilino | A, pagina intera, con una gerarchia nuova e un modo per correggere le voci |
-| 10 | Scheda inquilino | B, a schede, senza tabella Versamenti (schermate 10 e 10b) |
-| 9 | Conguaglio | B, righe apribili (schermata 08) |
+| N.  | Scelta              | Deciso                                                                                |
+| --- | ------------------- | ------------------------------------------------------------------------------------- |
+| 1   | Home                | A, saldo in testa                                                                     |
+| 2   | Appartamenti        | B, card; in alto si passa alla vista a tabella (schermate 05 e 05b)                   |
+| 3   | Affitti             | A, 12 mesi                                                                            |
+| 4   | Stati nelle tabelle | A, segno e parola; riaperta come scelta 6                                             |
+| 5   | Categorie di spesa  | A, un colore per categoria                                                            |
+| 6   | Stato nelle tabelle | B, solo il segno con una «i» accanto a «Stato», senza legenda sopra                   |
+| 7   | Bollette            | elenco unico; tipologia e stato si filtrano con due menu, non con i bottoni a pillola |
+| 8   | Scheda inquilino    | A, pagina intera, con una gerarchia nuova e un modo per correggere le voci            |
+| 10  | Scheda inquilino    | B, a schede, senza tabella Versamenti (schermate 10 e 10b)                            |
+| 9   | Conguaglio          | B, righe apribili (schermata 08)                                                      |
 
 Come è applicata la scelta 6:
+
 - Nelle tabelle con una colonna Stato (05b, 07, 08, 11, 12, 15, 17) la parola di stato è sparita e resta il segno.
 - Accanto al segno restano i fatti che la legenda non può dire: date (11: «10/07»), conteggi (12: «2 su 5 saldati»), giorni (15: «tra 22 giorni»), il motivo (05b: «conguaglio da saldare», «affitto in ritardo»; 15: «non nell'estratto», «manca l'importo», «programmata»).
 - La «i» apre un suggerimento con la legenda di quella tabella. È disegnato aperto in una schermata a parte, la 12c, perché nella 12 copriva la tabella.
@@ -253,17 +257,18 @@ Come è applicata la scelta 6:
   - ogni segno ha un nome leggibile dallo screen reader (es. «Stato: pagata»).
 - Legende delle altre tabelle:
 
-| Schermata | Segni e significato |
-|---|---|
-| 05b | in regola: tutto a posto · da fare: qualcosa da fare (motivo accanto) · in ritardo: affitto in ritardo |
-| 07 | in regola: pagata · presto: in attesa di pagamento · da fare: importo diverso dalla stima |
-| 08 | da pagare · parziale · in regola: saldato · rimborso: da rimborsare |
-| 11 | in regola: pagata (data accanto) · presto: in programma |
-| 12, 12c | presto: aperta · da fare: chiusa e inviata, non tutti hanno saldato · in regola: chiusa e saldata |
-| 15 | in ritardo · presto: in scadenza o programmata · da fare: manca qualcosa |
-| 17 | in regola: in linea · da fare: discrepanza · presto: da verificare |
+| Schermata | Segni e significato                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------------ |
+| 05b       | in regola: tutto a posto · da fare: qualcosa da fare (motivo accanto) · in ritardo: affitto in ritardo |
+| 07        | in regola: pagata · presto: in attesa di pagamento · da fare: importo diverso dalla stima              |
+| 08        | da pagare · parziale · in regola: saldato · rimborso: da rimborsare                                    |
+| 11        | in regola: pagata (data accanto) · presto: in programma                                                |
+| 12, 12c   | presto: aperta · da fare: chiusa e inviata, non tutti hanno saldato · in regola: chiusa e saldata      |
+| 15        | in ritardo · presto: in scadenza o programmata · da fare: manca qualcosa                               |
+| 17        | in regola: in linea · da fare: discrepanza · presto: da verificare                                     |
 
 Scelta 10 (scheda inquilino): B, a schede, con le correzioni di user1:
+
 - niente tabella Versamenti: i bonifici sono già nei mesi di Anna; al suo posto i Conguagli;
 - sotto ogni annualità l'importo mensile versato (€ 480,00 al mese), non il totale: i mesi pagati si contano dai riquadri;
 - «Registra pagamento a mano» è un pulsante al posto della legenda;
@@ -273,11 +278,13 @@ Scelta 10 (scheda inquilino): B, a schede, con le correzioni di user1:
 Regola di user1 (24 novembre 2026): scorrere in verticale va bene. Niente blocchi affiancati solo per risparmiare altezza, e niente cifre ripetute tra un riepilogo e il dettaglio. I blocchi affiancati che hanno spazio restano (08: bollette incluse e messaggio; 11: amministratore e consuntivo); quando la finestra è troppo stretta vanno uno sotto l'altro.
 
 Correggere un pagamento (schermata 10b):
+
 - Si clicca un mese e si apre un pannello. Data e importo vengono dall'estratto conto e non si cambiano.
 - Si cambiano inquilino e mese (anche due mesi, come in 42 R4), oppure si sgancia il bonifico.
 - Il motivo è obbligatorio, va nel registro e da lì la correzione si annulla (sezioni 27 e 35 della spec).
 
 Storico (12), richiesta di user1 del 24 novembre 2026:
+
 - Incassato = affitti più bollette pagate dagli inquilini (forfait e conguagli versati). Per un'annualità chiusa e saldata la parte bollette è uguale ai costi delle bollette.
 - I costi sono divisi per voce. Al passaggio del mouse una barra mostra le sue voci, e cliccando una voce si apre il suo dettaglio. Al posto della legenda lunga ci sono due sole voci, Incassato e Costi.
 - Colori nuovi nella raccolta «Categorie»: `grafico/incassi/*` sono indaco, `grafico/costi/*` sono grigio ardesia, separati da un filo bianco. Non usano i colori di stato.

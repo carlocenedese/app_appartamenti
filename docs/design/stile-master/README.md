@@ -50,11 +50,11 @@ Per cambiare veste a una schermata si scelgono i due modi sulla cornice.
 
 ## Regola 60 · 30 · 10
 
-| Quota | Ruolo | Dove |
-|---|---|---|
-| 60 | neutri: fondo, superficie, incavo, fili | pagine, card, elenchi |
-| 30 | secondario: barra laterale o sua tinta (`secondario/base`), pulsante secondario (`secondario/tenue`) | struttura |
-| 10 | accento (`accento/base`) | pulsante primario, voce attiva, collegamenti, fuoco |
+| Quota | Ruolo                                                                                                | Dove                                                |
+| ----- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| 60    | neutri: fondo, superficie, incavo, fili                                                              | pagine, card, elenchi                               |
+| 30    | secondario: barra laterale o sua tinta (`secondario/base`), pulsante secondario (`secondario/tenue`) | struttura                                           |
+| 10    | accento (`accento/base`)                                                                             | pulsante primario, voce attiva, collegamenti, fuoco |
 
 Stati e pericolo stanno fuori dalla regola e compaiono sempre con segno e parola.
 

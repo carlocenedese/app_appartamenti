@@ -23,12 +23,12 @@ Ogni punto ha anche un'etichetta:
 
 ## In breve
 
-| Flusso | Si capisce da soli? | Problema principale |
-|---|---|---|
-| 1 · Primo avvio | Sì | Tre modi diversi di indicare i passi |
-| 2 · Una mattina dalla Home | In parte | Robin spinge a sollecitare Giulia mentre un suo bonifico aspetta in Da rivedere |
-| 3 · Conguaglio | In parte | «Ancora da saldare» è un netto che nessuno paga; i € 54,60 di Anna compaiono in due posti |
-| 4 · Girare in un appartamento | In parte | Cambiando scheda cambia da solo il periodo nel titolo e nella barra in alto |
+| Flusso                        | Si capisce da soli? | Problema principale                                                                       |
+| ----------------------------- | ------------------- | ----------------------------------------------------------------------------------------- |
+| 1 · Primo avvio               | Sì                  | Tre modi diversi di indicare i passi                                                      |
+| 2 · Una mattina dalla Home    | In parte            | Robin spinge a sollecitare Giulia mentre un suo bonifico aspetta in Da rivedere           |
+| 3 · Conguaglio                | In parte            | «Ancora da saldare» è un netto che nessuno paga; i € 54,60 di Anna compaiono in due posti |
+| 4 · Girare in un appartamento | In parte            | Cambiando scheda cambia da solo il periodo nel titolo e nella barra in alto               |
 
 Le schermate singole sono chiare: titoli parlanti, un solo pulsante primario, note «L'invio lo fai tu», Annulla dopo ogni conferma. I problemi stanno soprattutto **tra** le schermate:
 
@@ -41,6 +41,7 @@ Le schermate singole sono chiare: titoli parlanti, un solo pulsante primario, no
 **Benvenuto 1–5.** Si capisce bene: un titolo, una frase, Avanti, Indietro e Salta, i puntini. La carta 5 spiega le due scelte con una riga sotto ciascun pulsante. Funziona.
 
 **01a, 01b, 01c, 01d**
+
 - **Media [Design]: i passi si indicano in tre modi diversi.**
   - Benvenuto: puntini.
   - 01a e 20: «Passo 1 di 5 · …» in alto.
@@ -49,12 +50,14 @@ Le schermate singole sono chiare: titoli parlanti, un solo pulsante primario, no
   - Anche i titoli cambiano: 28 pt su 01a, 18 pt su 01b–01d.
 
   Proposta: un solo componente «passi» (numeri e nomi) per tutte le procedure a più passi, con titolo della stessa misura.
+
 - **Media [Design]: 01b non dice se si può andare avanti.** Nella stessa schermata ci sono «Trovato il gruppo» (verde) e «Alcuni file sono solo online · Riprova» (avviso), e il pulsante Avanti sembra disattivato. Bisogna dire in chiaro se l'avviso blocca («Per continuare rendi i file disponibili») oppure no («Puoi continuare; i file mancanti arrivano dopo»), e mostrare Avanti di conseguenza.
 - **Bassa [Prototipo]:** su 01d i link «Apri Da rivedere» e «Apri» non sono collegati; porta solo «Vai alla Home».
 
 ## Flusso 2 · Una mattina dalla Home
 
 **Home (02)**
+
 - **Alta [Design]: il sollecito a Giulia arriva prima del controllo.** La Home mostra «Affitto di novembre non ricevuto · Giulia R.» in rosso con «Prepara sollecito». Intanto in Da rivedere c'è un bonifico di € 960,00 del 05/11, cioè del giorno di scadenza, che Robin stesso propone come due mesi di Giulia. Il legame compare solo in due posti:
   - nel pannello del sollecito (P3a, «Prima controlla»);
   - in una nota grigia in fondo alla 06, sotto la piega a 900 px.
@@ -63,6 +66,7 @@ Le schermate singole sono chiare: titoli parlanti, un solo pulsante primario, no
   - finché c'è un movimento candidato, la riga dice «Forse pagato: bonifico da confermare», con azione «Controlla il bonifico» (porta alla 04);
   - «In ritardo» e «Prepara sollecito» compaiono solo quando non c'è nessun candidato;
   - sulla 06 lo stesso: l'avviso del bonifico va in cima, sopra la tabella.
+
 - **Media [Design]: due contatori che non si incontrano.** In testa «Cinque cose da rivedere» e «Rivedi (5)»; sotto, «Cose da fare» ha 4 righe e solo una è una delle 5. Chi conta non trova le altre quattro. Proposta: in Cose da fare una riga sola «5 voci da rivedere: 3 bollette, 2 movimenti» con «Rivedi», e in testa una frase che conta le cose da fare, non le voci da rivedere.
 - **Media [Design]: la cosa più grande della Home è il saldo, non il da fare.**
   - Il saldo è € 2.038,05 a 52 pt, con il grafico accanto.
@@ -70,25 +74,30 @@ Le schermate singole sono chiare: titoli parlanti, un solo pulsante primario, no
   - La domanda del mattino è «che cosa devo fare?».
 
   Proposta: saluto, Cose da fare, poi saldo e appartamenti, sempre in colonna come piace a te.
+
 - **Media [Design]: cifre ripetute.** Il saldo di ogni appartamento compare due volte: nella riga sotto il totale e nella card, con l'etichetta «Saldo di cassa» quattro volte. Va contro la regola «niente cifre ripetute». Proposta: tenere i saldi solo nelle card, oppure solo nella riga e togliere il saldo dalle card.
 - **Media [Design]:** la card di Vicolo del Pozzo 7 mostra un solo stato («Affitto in ritardo»), ma è in ritardo anche la registrazione. Proposta: «2 cose in ritardo», oppure gli stati in elenco.
 - **Alta [Decide user1]: due conti diversi degli stessi saldi.** La Home dice «2 inquilini su 5 da saldare»; la 08 dice «Saldato: 2 su 5», con 3 righe ancora aperte. Uno dei due va corretto: io penso «3 su 5 da saldare».
 - **Bassa [Design]:** azioni delle righe: Rivedi, Prepara sollecito, Apri, Apri. «Apri» non dice dove porta. Proposta: «Apri la scadenza», «Apri il conguaglio».
 
 **Da rivedere · Documenti (03).** È la schermata più riuscita: il PDF a sinistra, «Da controllare» sopra «Letti con sicurezza», la frase «Dopo la conferma: rinominata, spostata…» accanto a Confermo.
+
 - **Media [Design]: il numero di fattura sembra un errore che blocca.** È in rosso, con bordo rosso e «Mancante», ma il testo sotto dice che si può lasciare vuoto. Proposta: grigio con «facoltativo», oppure il giallo «Da controllare».
 - **Media [Design]: non si capisce se Confermo accetta i dubbi aperti.** Resta attivo mentre la Scadenza è «Da controllare» (2O/12/2026) e c'è l'avviso «+38%». Accetta così com'è? Proposta: Confermo disattivato con il motivo («Correggi la scadenza»), oppure una riga che dice cosa succede ai campi gialli.
 - **Bassa [Design]:** «Confermo» è l'unico pulsante in prima persona; altrove si scrive «Conferma la proposta», «Segna saldato», «Salva la correzione». Proposta: «Conferma la bolletta».
 
 **Da rivedere · Movimenti (04).** È chiara: «Effetto della conferma» spiega cosa cambia prima di cliccare.
+
 - **Bassa [Dati di prova]:** il bonifico dice «affitto camera 3», ma Giulia è in camera 1 (06, P3a). Se è voluto, cioè un pagante che sbaglia la camera, va bene; altrimenti va corretto.
 
 **Dopo Confermo (P2) e sollecito (P3a, P3b).** L'avviso in basso con Annulla, il contatore che scende a 4 e «L'invio lo fai tu» funzionano. Il pannello sollecito ha «Chiudi», gli altri «Annulla»: va bene, perché non cambia dati.
+
 - **[Prototipo]:** le altre schermate mostrano ancora 5 voci, e i pannelli non hanno lo sfondo scurito.
 
 ## Flusso 3 · Conguaglio: segnare un saldo
 
 **Conguaglio (08)**
+
 - **Alta [Decide user1]: «Ancora da saldare € 26,15» è un netto che nessuno paga.** Somma € 80,75 da ricevere (Marco, Sofia) e − € 54,60 da restituire (Anna). La riga sotto lo spiega, ma il numero grande inganna. Dopo il saldo di Marco (P4b) diventa − € 32,45. Proposta: due riquadri, «Da ricevere € 80,75 (2 inquilini)» e «Da restituire € 54,60 (Anna)».
 - **Alta [Decide user1]: gli stessi € 54,60 di Anna compaiono in due posti.**
   - La 08 e il messaggio agli inquilini dicono «da restituire ad Anna: € 54,60».
@@ -96,18 +105,22 @@ Le schermate singole sono chiare: titoli parlanti, un solo pulsante primario, no
   - Nessuna delle due schermate cita l'altra, quindi c'è il rischio di pagare due volte.
 
   Proposta: sulla riga di Anna nella 08, «si restituisce con la caparra (subentro in corso)», e lo stesso nel messaggio.
+
 - **Media [Design]: cifre e date ripetute.**
   - Le date due volte, nel sottotitolo («Chiusa il… inviata il…») e nella barra («Chiuso il… Inviato il…»), con genere diverso.
   - «Differenza € 133,00» uguale al Totale Dovuto.
   - «Ancora da saldare» uguale al Totale Residuo.
 
   Proposta: la barra a tre stati basta, si toglie il sottotitolo. Riquadri e totali non devono dire la stessa cosa.
+
 - **Media [Design]: la colonna Stato è fatta solo di icone** (rombo rosso, mezzo cerchio, spunta, freccia), con il significato nascosto dietro ⓘ. Altrove gli stati hanno parola e icona (vedi la sezione Coerenza).
 
 **Segna un saldo (P4a, P4b).** È chiaro: campo precompilato con il residuo, la riga «Se è meno del residuo…», Annulla nell'avviso.
+
 - **Bassa [Dati di prova]:** la data del saldo è 25/11/2026, mentre l'«oggi» dell'app è martedì 24 novembre.
 
 **Scheda di Anna (10) e correzione del mese (P5)**
+
 - **Media [Design]: nella stessa casella possono esserci due date diverse.** Nei mesi pagati la data è quella del bonifico (05/10, 04/11); a dicembre la stessa casella mostra 05/12, che è la scadenza, con un cerchio vuoto. Proposta: per i mesi non ancora pagati «scade 05/12», oppure niente data.
 - **Bassa [Design]:** «Clicca un mese per vedere il bonifico» è in fondo alla pagina, circa 400 px sotto i mesi. Le caselle sembrano già cliccabili; la frase va sotto la griglia o diventa un suggerimento al passaggio del mouse.
 - **Bassa [Design]:** nelle schede i contatori sono scritti in due modi: «Documenti 4/5» e «Note 3».
@@ -115,6 +128,7 @@ Le schermate singole sono chiare: titoli parlanti, un solo pulsante primario, no
 ## Flusso 4 · Girare in un appartamento
 
 **Appartamenti (05, 05b)**
+
 - **Media [Design]: la nota rimanda a «Regole», ma la scheda non esiste.** La nota in fondo dice «apri l'appartamento e poi «Regole»», ma le schede sono Affitti e pagamenti, Bollette, Conguaglio, Inquilini, Condominio, Moduli, Excel, Storico. Proposta: aggiungere «Regole», oppure dire dove sono.
 - **Bassa [Design]: le card e la tabella non si allineano.**
   - Le card hanno righe in ordine diverso: Corte degli Olmi 2 è più bassa e «Apri» sta più in alto.
@@ -122,24 +136,27 @@ Le schermate singole sono chiare: titoli parlanti, un solo pulsante primario, no
   - Lo stato ha due grafie: chip con maiuscola nelle card, testo minuscolo nella tabella.
 
 **Le schede dell'appartamento (06–13)**
+
 - **Alta [Design]: cambiando scheda cambia da solo il periodo.**
 
-  | Scheda | Titolo | Barra in alto |
-  |---|---|---|
-  | Affitti e pagamenti, Bollette, Inquilini | «Annualità 2026-27» | 2026-27 |
-  | Conguaglio, Excel | «Annualità 2025-26» | 2025-26 |
-  | Condominio | «Esercizio 2026-27» | Esercizio 2026-27 |
-  | Storico | «Storico» | Tutte |
+  | Scheda                                   | Titolo              | Barra in alto     |
+  | ---------------------------------------- | ------------------- | ----------------- |
+  | Affitti e pagamenti, Bollette, Inquilini | «Annualità 2026-27» | 2026-27           |
+  | Conguaglio, Excel                        | «Annualità 2025-26» | 2025-26           |
+  | Condominio                               | «Esercizio 2026-27» | Esercizio 2026-27 |
+  | Storico                                  | «Storico»           | Tutte             |
 
   Chi clicca una scheda vede cambiare un filtro che crede generale. Proposta: il titolo resta «Via dei Tigli 4»; il periodo diventa un piccolo selettore dentro la scheda, accanto al suo titolo; la barra in alto tiene solo appartamento e ricerca.
+
 - **Media [Design]: il pulsante primario spesso non è l'azione che lo stato chiede.**
 
-  | Schermata | Primario oggi | Proposta |
-  |---|---|---|
-  | 07 Bollette | «Aggiungi bolletta» | la promessa è che Robin legge i PDF da Da_smistare: primario «Apri Da_smistare» o nessuno |
-  | 09 Inquilini | «Aggiungi inquilino», mentre un subentro è a metà | «Continua il subentro» |
-  | 12 Storico | «Confronta due annualità», azione rara | nessun primario |
-  | 13 Excel | «Genera di nuovo», mentre l'avviso dice di decidere prima sulla cella | primario disattivato con il motivo finché la cella non è decisa |
+  | Schermata    | Primario oggi                                                         | Proposta                                                                                  |
+  | ------------ | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+  | 07 Bollette  | «Aggiungi bolletta»                                                   | la promessa è che Robin legge i PDF da Da_smistare: primario «Apri Da_smistare» o nessuno |
+  | 09 Inquilini | «Aggiungi inquilino», mentre un subentro è a metà                     | «Continua il subentro»                                                                    |
+  | 12 Storico   | «Confronta due annualità», azione rara                                | nessun primario                                                                           |
+  | 13 Excel     | «Genera di nuovo», mentre l'avviso dice di decidere prima sulla cella | primario disattivato con il motivo finché la cella non è decisa                           |
+
 - **Media [Design]: sulla 09 il subentro compare due volte.** «Avvia subentro» è in testa anche se un subentro è già in corso, e «Continua il subentro» è nell'avviso. Inoltre:
   - la colonna Note mostra solo numeri (0, 1, 2, 3);
   - «Cessionario» è gergo;
@@ -151,6 +168,7 @@ Le schermate singole sono chiare: titoli parlanti, un solo pulsante primario, no
   - La colonna Stato contiene date.
 
   Proposta: «Rata intera» e «Quota proprietà» senza segno meno, oppure «di cui proprietà».
+
 - **Media [Decide user1]: «Costi» vuol dire due cose.** Nello Storico «Costi» del 2025-26 è € 6.924,00; nel Conguaglio dello stesso anno «Costi dell'annualità» è € 1.873,00. Per il 2026-27 invece lo Storico (€ 568,22) coincide con «Contano nel conguaglio» della 07. O è un errore nei dati di prova, o la colonna mescola due definizioni.
 - **Media [Design]: Storico (12).**
   - Le voci di una barra si vedono solo passando con il mouse (12b): serve anche il clic e la tastiera.
@@ -160,12 +178,14 @@ Le schermate singole sono chiare: titoli parlanti, un solo pulsante primario, no
 - **Bassa [Design]: 13 Excel.** Tra «Tieni la modifica» (bordo) e «Scarta» (pieno) non si capisce quale sia il consigliato.
 
 **Subentro (14)**
+
 - **Media [Design]: due uscite e una spiegazione ripetuta.**
   - «Chiudi» in alto e «Salva e riprendi dopo» in basso: Chiudi perde i dati?
   - La colonna «Dopo questo passo» ripete i passi 4–6 della barra.
   - Sopra il titolo «Via dei Tigli 4 · camera 4» è un'etichetta e non la briciola cliccabile delle altre schermate.
 
 **Banca e fisco (15, 16, 17)**
+
 - **Media [Design]: la registrazione ha due stati diversi.** La Home dice «In ritardo»; la 15 dice «non nell'estratto».
 - **Media [Design]: troppi filtri sulla 15.** Otto bottoni che si sovrappongono (Da fare contiene In ritardo ed Entro 30 giorni), più «Tutti i tipi». Proposta: Da fare · Pagate · Tutte, con il motivo nella colonna Stato.
 - **Media [Decide user1]: il totale «Differenza» della 17 non torna.** Il totale è + € 67,00 e ignora la TARI, che ha «da inserire». Con la formula scritta sotto la tabella verrebbe − € 167,00. Proposta: totale vuoto («—») finché manca un importo, oppure «Totale senza TARI».

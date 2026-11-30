@@ -14,44 +14,44 @@ Schermate: `01-home.svg`, `02-conguaglio.svg`, `03-mobile.svg`, `04-stati.svg`.
 
 ## Marchi che mi ispirano e cosa NON copio
 
-| Marchio / oggetto | Cosa prendo | Cosa NON copio |
-| --- | --- | --- |
-| Braun (Dieter Rams, Dietrich Lubs), calcolatrice ET66 | Un solo tasto colorato per il gesto che conta (l'«uguale» giallo); tutto il resto neutro; «meno, ma meglio». | Niente marchio, niente forma dei tasti tondi ET66, niente giallo (qui il colore d'azione è arancione). |
-| Teenage Engineering (OP-1, siti e manuali) | Grigio chiaro, etichette in maiuscoletto minuscolo, numerazione dei moduli («Modulo 01»), arancione come colore d'azione, manuale con un capitolo per ogni tasto. | Nessun logo, nessun font proprietario, niente icone o grafiche dei loro display, niente nomi di prodotto. |
-| Leica (M11) | Pochissimi comandi, menu corti, il rosso come segnale raro. | Niente punto rosso come logo, niente lettering. |
-| Pannelli di elettrodomestici e strumenti di misura | Il LED di stato con forma propria, la finestrella del display incassata, le viti agli angoli, le barre a segmenti come livelli. | Niente finto metallo, niente texture fotografiche: solo forme piatte con un'ombra di 2 px. |
+| Marchio / oggetto                                     | Cosa prendo                                                                                                                                                       | Cosa NON copio                                                                                            |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Braun (Dieter Rams, Dietrich Lubs), calcolatrice ET66 | Un solo tasto colorato per il gesto che conta (l'«uguale» giallo); tutto il resto neutro; «meno, ma meglio».                                                      | Niente marchio, niente forma dei tasti tondi ET66, niente giallo (qui il colore d'azione è arancione).    |
+| Teenage Engineering (OP-1, siti e manuali)            | Grigio chiaro, etichette in maiuscoletto minuscolo, numerazione dei moduli («Modulo 01»), arancione come colore d'azione, manuale con un capitolo per ogni tasto. | Nessun logo, nessun font proprietario, niente icone o grafiche dei loro display, niente nomi di prodotto. |
+| Leica (M11)                                           | Pochissimi comandi, menu corti, il rosso come segnale raro.                                                                                                       | Niente punto rosso come logo, niente lettering.                                                           |
+| Pannelli di elettrodomestici e strumenti di misura    | Il LED di stato con forma propria, la finestrella del display incassata, le viti agli angoli, le barre a segmenti come livelli.                                   | Niente finto metallo, niente texture fotografiche: solo forme piatte con un'ombra di 2 px.                |
 
 ## Reference reali
 
-| Reference | Cosa prendo |
-| --- | --- |
-| [Teenage Engineering, pagina dell'OP-1](https://teenage.engineering/products/op-1) | Grigio opaco, arancione come unico richiamo, etichette piccole in maiuscolo, display come cuore dell'oggetto. |
-| [Manuale OP-1 (PDF ufficiale)](https://teenage.engineering/_img/676030a8ef599a28c8bc97cf_original.pdf) | Un capitolo per ogni comando: ogni modulo dell'app ha un nome e un numero, come una legenda. |
-| [V&A, calcolatrice Braun ET66](https://collections.vam.ac.uk/item/O1360553) | Tasti neutri con un solo colore funzionale: da qui il tasto arancione unico e i tasti secondari chiari. |
-| [Braun, «Colour choices – placing function above beauty»](https://www.braun-audio.com/en-ES/stories/design/braun-colour-choices/) | Il colore usato solo per una funzione (acceso/spento, risultato), mai per decorare: regola dei colori di stato. |
-| [Cooper Hewitt, calcolatrice Braun ET55](https://collection.cooperhewitt.org/objects/35520977) | Tasti articolati e codificati con il colore per un uso intuitivo: tasti con spessore e bordo inferiore. |
-| [Red Dot Forum, recensione Leica M11](https://www.reddotforum.com/content/2022/01/leica-m11-review-the-ultimate-digital-m/) e [PetaPixel](https://petapixel.com/2022/01/13/leica-m11-first-impressions-review/) | Menu ridotti all'osso, accesso rapido: barra laterale corta, un solo livello di schede. |
-| [Automattic Design, «From flat to feel» (2025)](https://automattic.design/2025/07/01/from-flat-to-feel/) e [Lux, «Physicality: the new age of UI»](https://lux.camera/physicality-the-new-age-of-ui) | Il trend 2025-26 della fisicità dosata: un dettaglio tattile sui tasti chiave, il resto piatto. |
-| [daisyUI, tendenze UI 2026: interfacce materiche e dimensionali](https://trends.daisyui.com/material-dimensional-ui/) | Superfici opache, una sola fonte di luce coerente (dall'alto), comandi che sembrano progettati e non decorati. |
+| Reference                                                                                                                                                                                                       | Cosa prendo                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| [Teenage Engineering, pagina dell'OP-1](https://teenage.engineering/products/op-1)                                                                                                                              | Grigio opaco, arancione come unico richiamo, etichette piccole in maiuscolo, display come cuore dell'oggetto.   |
+| [Manuale OP-1 (PDF ufficiale)](https://teenage.engineering/_img/676030a8ef599a28c8bc97cf_original.pdf)                                                                                                          | Un capitolo per ogni comando: ogni modulo dell'app ha un nome e un numero, come una legenda.                    |
+| [V&A, calcolatrice Braun ET66](https://collections.vam.ac.uk/item/O1360553)                                                                                                                                     | Tasti neutri con un solo colore funzionale: da qui il tasto arancione unico e i tasti secondari chiari.         |
+| [Braun, «Colour choices – placing function above beauty»](https://www.braun-audio.com/en-ES/stories/design/braun-colour-choices/)                                                                               | Il colore usato solo per una funzione (acceso/spento, risultato), mai per decorare: regola dei colori di stato. |
+| [Cooper Hewitt, calcolatrice Braun ET55](https://collection.cooperhewitt.org/objects/35520977)                                                                                                                  | Tasti articolati e codificati con il colore per un uso intuitivo: tasti con spessore e bordo inferiore.         |
+| [Red Dot Forum, recensione Leica M11](https://www.reddotforum.com/content/2022/01/leica-m11-review-the-ultimate-digital-m/) e [PetaPixel](https://petapixel.com/2022/01/13/leica-m11-first-impressions-review/) | Menu ridotti all'osso, accesso rapido: barra laterale corta, un solo livello di schede.                         |
+| [Automattic Design, «From flat to feel» (2025)](https://automattic.design/2025/07/01/from-flat-to-feel/) e [Lux, «Physicality: the new age of UI»](https://lux.camera/physicality-the-new-age-of-ui)            | Il trend 2025-26 della fisicità dosata: un dettaglio tattile sui tasti chiave, il resto piatto.                 |
+| [daisyUI, tendenze UI 2026: interfacce materiche e dimensionali](https://trends.daisyui.com/material-dimensional-ui/)                                                                                           | Superfici opache, una sola fonte di luce coerente (dall'alto), comandi che sembrano progettati e non decorati.  |
 
 ## Palette (tema chiaro)
 
 Contrasti calcolati con la formula WCAG 2.x.
 
-| Token | Esadecimale | Ruolo | Contrasto |
-| --- | --- | --- | --- |
-| `color.housing` | `#E2DED6` | Sfondo, la «scocca» | — |
-| `color.sidebar` | `#D8D3CA` | Barra laterale, barra in basso del telefono | ink 11,7:1 |
-| `color.module` | `#F4F2ED` | Moduli (card) e pannelli | ink 15,6:1 |
-| `color.display` | `#E6E8DF` | Finestrelle dei display (incassate) | ink 14,1:1 |
-| `color.edge` / `color.deep` | `#C7C1B6` / `#B3AC9F` | Bordo dei moduli, ombra di 2 px sotto | decorativo |
-| `color.ink` | `#1B1A17` | Testo principale, cifre | 15,6:1 su modulo |
-| `color.ink-muted` | `#4A463F` | Etichette maiuscolette, metadati | 8,4:1 su modulo, 7,6:1 su display |
-| `color.action` | `#FF6A1F` (bordo `#C2470E`) | **Solo** il tasto principale; etichetta in `ink` | ink su arancione 6,1:1 |
-| `color.ok` | `#165C36` | In regola, saldato (cerchio con spunta) | 7,2:1 su modulo |
-| `color.todo` | `#174A8F` | Da fare, da pagare, parziale (rombo, mezzo cerchio) | 7,8:1 |
-| `color.late` | `#9A1D16` | Scaduto, errore (quadrato con ×) | 7,3:1 |
-| `color.refund` | `#5B3A8C` | Da rimborsare (triangolo verso sinistra) | 7,7:1 |
+| Token                       | Esadecimale                 | Ruolo                                               | Contrasto                         |
+| --------------------------- | --------------------------- | --------------------------------------------------- | --------------------------------- |
+| `color.housing`             | `#E2DED6`                   | Sfondo, la «scocca»                                 | —                                 |
+| `color.sidebar`             | `#D8D3CA`                   | Barra laterale, barra in basso del telefono         | ink 11,7:1                        |
+| `color.module`              | `#F4F2ED`                   | Moduli (card) e pannelli                            | ink 15,6:1                        |
+| `color.display`             | `#E6E8DF`                   | Finestrelle dei display (incassate)                 | ink 14,1:1                        |
+| `color.edge` / `color.deep` | `#C7C1B6` / `#B3AC9F`       | Bordo dei moduli, ombra di 2 px sotto               | decorativo                        |
+| `color.ink`                 | `#1B1A17`                   | Testo principale, cifre                             | 15,6:1 su modulo                  |
+| `color.ink-muted`           | `#4A463F`                   | Etichette maiuscolette, metadati                    | 8,4:1 su modulo, 7,6:1 su display |
+| `color.action`              | `#FF6A1F` (bordo `#C2470E`) | **Solo** il tasto principale; etichetta in `ink`    | ink su arancione 6,1:1            |
+| `color.ok`                  | `#165C36`                   | In regola, saldato (cerchio con spunta)             | 7,2:1 su modulo                   |
+| `color.todo`                | `#174A8F`                   | Da fare, da pagare, parziale (rombo, mezzo cerchio) | 7,8:1                             |
+| `color.late`                | `#9A1D16`                   | Scaduto, errore (quadrato con ×)                    | 7,3:1                             |
+| `color.refund`              | `#5B3A8C`                   | Da rimborsare (triangolo verso sinistra)            | 7,7:1                             |
 
 **L'attenzione non è gialla.** Il giallo/arancio è del tasto d'azione, quindi «da fare» è un
 **rombo blu cobalto** (il colore dei LED blu «in attesa» degli strumenti). Rosso solo per lo
@@ -130,6 +130,7 @@ con etichetta scura (6,7:1), ok `#5BCB8F` (7,6:1), da fare `#8DB8FF` (7,6:1), sc
 ## Pro, contro e rischi
 
 **Pro**
+
 - Carattere forte ma calmo: sembra un oggetto ben fatto, non una dashboard; regge l'uso
   settimanale perché i colori sono pochissimi.
 - I display rendono gli importi la cosa più leggibile della pagina; le cifre monospaziate si
@@ -138,6 +139,7 @@ con etichetta scura (6,7:1), ok `#5BCB8F` (7,6:1), da fare `#8DB8FF` (7,6:1), sc
 - La mascotte è piccola e meccanica: non può «piangere» per un inquilino che non paga.
 
 **Contro**
+
 - Le viti e i tasti con spessore, se moltiplicati, diventano decorazione: servono regole (viti
   solo sui moduli grandi, mai nelle righe; spessore solo sui tasti).
 - Il maiuscoletto 11-12 px è affascinante ma meno leggibile: non deve mai portare da solo
@@ -145,6 +147,7 @@ con etichetta scura (6,7:1), ok `#5BCB8F` (7,6:1), da fare `#8DB8FF` (7,6:1), sc
 - Il blu per «da fare» è insolito: chi si aspetta il giallo dei semafori deve impararlo una volta.
 
 **Rischi**
+
 - Su Windows a 125 % l'ombra di 2 px e il bordo `#C7C1B6` potrebbero risultare deboli: provare
   con `#BDB6A9`.
 - Il monospaziato allarga gli importi: nel caso peggiore (€ 12.345,67) il display di una card
@@ -157,15 +160,28 @@ con etichetta scura (6,7:1), ok `#5BCB8F` (7,6:1), da fare `#8DB8FF` (7,6:1), sc
 ```json
 {
   "color": {
-    "housing": "#E2DED6", "sidebar": "#D8D3CA", "module": "#F4F2ED", "display": "#E6E8DF",
-    "edge": "#C7C1B6", "deep": "#B3AC9F", "line": "#D3CEC4",
-    "ink": "#1B1A17", "ink-muted": "#4A463F",
-    "action": "#FF6A1F", "action-edge": "#C2470E", "on-action": "#1B1A17",
+    "housing": "#E2DED6",
+    "sidebar": "#D8D3CA",
+    "module": "#F4F2ED",
+    "display": "#E6E8DF",
+    "edge": "#C7C1B6",
+    "deep": "#B3AC9F",
+    "line": "#D3CEC4",
+    "ink": "#1B1A17",
+    "ink-muted": "#4A463F",
+    "action": "#FF6A1F",
+    "action-edge": "#C2470E",
+    "on-action": "#1B1A17",
     "key": "#FBFAF7",
     "status": { "ok": "#165C36", "todo": "#174A8F", "late": "#9A1D16", "refund": "#5B3A8C" },
     "dark": {
-      "housing": "#1A1A18", "module": "#262522", "display": "#1C1D1A", "edge": "#3A3833",
-      "ink": "#ECE9E2", "ink-muted": "#B8B3A9", "action": "#FF7A33",
+      "housing": "#1A1A18",
+      "module": "#262522",
+      "display": "#1C1D1A",
+      "edge": "#3A3833",
+      "ink": "#ECE9E2",
+      "ink-muted": "#B8B3A9",
+      "action": "#FF7A33",
       "status": { "ok": "#5BCB8F", "todo": "#8DB8FF", "late": "#FF968A", "refund": "#C3A6F2" }
     }
   },
@@ -173,16 +189,35 @@ con etichetta scura (6,7:1), ok `#5BCB8F` (7,6:1), da fare `#8DB8FF` (7,6:1), sc
     "ui": "Inter, 'Helvetica Neue', Arial, sans-serif",
     "display": "'IBM Plex Mono', Menlo, Consolas, monospace",
     "label": { "size": 12, "weight": 600, "tracking": 1.2, "transform": "uppercase" },
-    "size": { "xs": 11, "sm": 13, "body": 15, "body-lg": 16, "key": 17, "h3": 24, "figure": 30, "h2": 32, "h1": 40 }
+    "size": {
+      "xs": 11,
+      "sm": 13,
+      "body": 15,
+      "body-lg": 16,
+      "key": 17,
+      "h3": 24,
+      "figure": 30,
+      "h2": 32,
+      "h1": 40
+    }
   },
   "space": { "unit": 8, "gutter": 28, "sidebar": 240, "content-x": 272 },
   "radius": { "module": 10, "display": 6, "key": 7, "pill": 14 },
   "elevation": { "module": "0 2px 0 deep", "key": "0 3px 0 edge", "key-pressed": "0 1px 0 edge" },
   "status-marker": {
-    "ok": "circle+check", "todo": "diamond+!", "partial": "half-circle",
-    "refund": "triangle-left", "late": "square+x"
+    "ok": "circle+check",
+    "todo": "diamond+!",
+    "partial": "half-circle",
+    "refund": "triangle-left",
+    "late": "square+x"
   },
-  "mascot": { "size": [16, 24, 48, 96], "frames": 4, "frame-ms": 200, "default": "on", "reduced-motion": "frame-4" },
+  "mascot": {
+    "size": [16, 24, 48, 96],
+    "frames": 4,
+    "frame-ms": 200,
+    "default": "on",
+    "reduced-motion": "frame-4"
+  },
   "motion": { "press": "120ms ease-out", "open": "160ms ease-out", "reduced": "0ms" }
 }
 ```

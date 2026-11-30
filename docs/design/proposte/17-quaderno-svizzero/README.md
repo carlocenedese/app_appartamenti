@@ -20,12 +20,12 @@ oggetti di carta e d'ufficio: Muji, Aesop, Kinfolk, Braun/Vitsœ, Monocle, Field
 
 ## Cosa prendo da 01, 02 e 10, e cosa lascio
 
-| Da    | Prendo                                                                                                                                                                                              | Lascio                                                                                                                                                                                       |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 02    | Griglia a 12 colonne (70 + 24 px), card sostituite da filetti (2 px inchiostro per aprire una sezione, 1 px per le righe), saldi a 44-46 px in grottesco grassetto, quadratini dei posti in regola. | Il rosso come pulsante principale (errore segnalato dal concilio), il bianco puro `#FFFFFF`, la totale assenza di calore e di personaggio.                                                     |
-| 10    | Carta calda `#F4F0E6`, barra laterale color dorso, inchiostro bruno-nero invece del nero puro, la frase «Il resto è in ordine», il timbro come piccolo premio, movimento lento e gentile.             | Righe irregolari, grana, nastri _washi_, ombre, font giapponesi, timbro rosso (ora verde muschio), stati al limite AA (ora tutti ≥ 7 : 1).                                                     |
-| 01    | Serif nei titoli (solo da 24 px in su) per dare fiducia, frasi cortesi da lettera di banca, sovrattitoli in maiuscoletto spaziato, cifre in colonna allineate a destra.                              | La barra laterale blu notte, l'oro, il verde bottiglia del pulsante (troppo vicino al «saldato»), i chip di stato a pillola colorata.                                                          |
-| 03    | Solo l'idea che un personaggio renda l'app più umana.                                                                                                                                               | Tutto il resto: la mascotte non è più sugli appartamenti né esprime emozioni sui soldi. È un cerchio con due puntini, passiva, che si spegne.                                                  |
+| Da  | Prendo                                                                                                                                                                                              | Lascio                                                                                                                                        |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 02  | Griglia a 12 colonne (70 + 24 px), card sostituite da filetti (2 px inchiostro per aprire una sezione, 1 px per le righe), saldi a 44-46 px in grottesco grassetto, quadratini dei posti in regola. | Il rosso come pulsante principale (errore segnalato dal concilio), il bianco puro `#FFFFFF`, la totale assenza di calore e di personaggio.    |
+| 10  | Carta calda `#F4F0E6`, barra laterale color dorso, inchiostro bruno-nero invece del nero puro, la frase «Il resto è in ordine», il timbro come piccolo premio, movimento lento e gentile.           | Righe irregolari, grana, nastri _washi_, ombre, font giapponesi, timbro rosso (ora verde muschio), stati al limite AA (ora tutti ≥ 7 : 1).    |
+| 01  | Serif nei titoli (solo da 24 px in su) per dare fiducia, frasi cortesi da lettera di banca, sovrattitoli in maiuscoletto spaziato, cifre in colonna allineate a destra.                             | La barra laterale blu notte, l'oro, il verde bottiglia del pulsante (troppo vicino al «saldato»), i chip di stato a pillola colorata.         |
+| 03  | Solo l'idea che un personaggio renda l'app più umana.                                                                                                                                               | Tutto il resto: la mascotte non è più sugli appartamenti né esprime emozioni sui soldi. È un cerchio con due puntini, passiva, che si spegne. |
 
 ---
 
@@ -51,19 +51,19 @@ un'invenzione geometrica, non un _hanko_ né un sigillo esistente.
 Carta calda, inchiostro bruno-nero, tre colori di stato scuri e smorzati. Il pulsante principale è
 **inchiostro pieno**: non coincide con nessun colore di stato.
 
-| Token            | Hex       | Ruolo                                         | Contrasto su `carta` / `foglio` / `dorso` |
-| ---------------- | --------- | --------------------------------------------- | ----------------------------------------- |
-| `carta`          | `#F4F0E6` | sfondo pagina                                 | —                                         |
-| `foglio`         | `#FBF9F3` | campi, conferme, pannelli                     | —                                         |
-| `dorso`          | `#ECE6D8` | barra laterale, filtro segmentato             | —                                         |
-| `riga`           | `#D6CEBE` | filetti 1 px                                  | decorativo                                |
-| `inchiostro`     | `#1E1C19` | testo, filetti di sezione 2 px, **pulsante**  | **14,9** / 16,1 / 13,7                    |
-| `inchiostro-2`   | `#5A544A` | testo secondario, metadati                    | 6,6 / 7,1 / 6,0                           |
-| `muschio` (ok)   | `#2F5130` | in regola, saldato, timbro «SALDATO»          | **7,9** / 8,5 / 7,2                       |
-| `ocra` (da fare) | `#604608` | da fare, parziale                             | **7,8** / 8,4 / 7,1                       |
-| `mattone`        | `#8E2F1E` | scaduto, da pagare                            | **7,2** / 7,7 / 6,6                       |
-| `ardesia`        | `#2E4560` | da rimborsare (neutro: non è un errore)       | **8,6** / 9,3 / 7,9                       |
-| testo pulsante   | `#F4F0E6` | su `inchiostro`                               | **14,9**                                  |
+| Token            | Hex       | Ruolo                                        | Contrasto su `carta` / `foglio` / `dorso` |
+| ---------------- | --------- | -------------------------------------------- | ----------------------------------------- |
+| `carta`          | `#F4F0E6` | sfondo pagina                                | —                                         |
+| `foglio`         | `#FBF9F3` | campi, conferme, pannelli                    | —                                         |
+| `dorso`          | `#ECE6D8` | barra laterale, filtro segmentato            | —                                         |
+| `riga`           | `#D6CEBE` | filetti 1 px                                 | decorativo                                |
+| `inchiostro`     | `#1E1C19` | testo, filetti di sezione 2 px, **pulsante** | **14,9** / 16,1 / 13,7                    |
+| `inchiostro-2`   | `#5A544A` | testo secondario, metadati                   | 6,6 / 7,1 / 6,0                           |
+| `muschio` (ok)   | `#2F5130` | in regola, saldato, timbro «SALDATO»         | **7,9** / 8,5 / 7,2                       |
+| `ocra` (da fare) | `#604608` | da fare, parziale                            | **7,8** / 8,4 / 7,1                       |
+| `mattone`        | `#8E2F1E` | scaduto, da pagare                           | **7,2** / 7,7 / 6,6                       |
+| `ardesia`        | `#2E4560` | da rimborsare (neutro: non è un errore)      | **8,6** / 9,3 / 7,9                       |
+| testo pulsante   | `#F4F0E6` | su `inchiostro`                              | **14,9**                                  |
 
 **Tema scuro «carta di notte»** (progettato, non invertito; in `04-stati.svg`): fondo `#1A1916`,
 superficie `#24221E`, filetti `#3A3631`, testo `#ECE6DA` (14,1 : 1), secondario `#A9A194` (6,9),
@@ -108,17 +108,17 @@ Tutti i testi di stato superano 7 : 1 su `carta` e `foglio` (rapporti calcolati 
 
 ## Scheda della mascotte: il Timbro
 
-| Voce                | Descrizione                                                                                                                                                                                                                       |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Forma               | Un cerchio a tratto (spessore = diametro/18, minimo 1,5 px) con due puntini per occhi, leggermente sopra il centro. Niente bocca, niente sopracciglia: non può esprimere emozioni, al massimo è «attento». Due elementi SVG. |
-| Colori              | Inchiostro nell'attesa e nello stato vuoto; **verde muschio** quando timbra «SALDATO». Mai rosso.                                                                                                                                 |
-| Taglie              | 16, 24, 32 px nell'interfaccia; 48 nell'attesa; 64 solo nello stato vuoto.                                                                                                                                                        |
-| Dove compare        | (1) stato vuoto (es. «Niente da rivedere.»); (2) attesa o elaborazione («Sto leggendo l'estratto conto…»); (3) conferma breve quando un conguaglio diventa saldato. Al massimo una per schermata.                               |
-| Dove non compare mai | Tabelle, righe di elenco, card degli appartamenti, vicino agli importi, errori, conferme normali («Bolletta confermata»), barra laterale. Home e telefono, nello stato mostrato, non la contengono.                           |
-| Attesa: si inchiostra | 4 fotogrammi in 1,6 s, in ciclo: cerchio vuoto → inchiostro al 34 % → 67 % → pieno (un `clipPath` che sale). Gli occhi restano fermi.                                                                                         |
-| Saldato: si timbra  | 3 fotogrammi in 360 ms, una volta sola: (1) si alza, opaco al 55 %, ombra piccola; (2) preme, schiacciato 1,22 × 0,78; (3) resta il segno: cornice doppia muschio con il Timbro e la parola «SALDATO», ruotata di −4°.         |
-| Come si spegne      | Impostazioni › Aspetto › «Mostra il timbro» (acceso di default, spegnibile). Spento: al suo posto resta solo il segno di stato (doppio anello) o niente nello stato vuoto. Con «riduci movimento» l'attesa resta sul fotogramma 4 e conta solo la barra; il saldato mostra direttamente il fotogramma 3. |
-| Costo               | Nessun illustratore: un cerchio, due puntini, un rettangolo con doppio bordo. Animabile in CSS (`transform`, `clip-path`).                                                                                                          |
+| Voce                  | Descrizione                                                                                                                                                                                                                                                                                              |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Forma                 | Un cerchio a tratto (spessore = diametro/18, minimo 1,5 px) con due puntini per occhi, leggermente sopra il centro. Niente bocca, niente sopracciglia: non può esprimere emozioni, al massimo è «attento». Due elementi SVG.                                                                             |
+| Colori                | Inchiostro nell'attesa e nello stato vuoto; **verde muschio** quando timbra «SALDATO». Mai rosso.                                                                                                                                                                                                        |
+| Taglie                | 16, 24, 32 px nell'interfaccia; 48 nell'attesa; 64 solo nello stato vuoto.                                                                                                                                                                                                                               |
+| Dove compare          | (1) stato vuoto (es. «Niente da rivedere.»); (2) attesa o elaborazione («Sto leggendo l'estratto conto…»); (3) conferma breve quando un conguaglio diventa saldato. Al massimo una per schermata.                                                                                                        |
+| Dove non compare mai  | Tabelle, righe di elenco, card degli appartamenti, vicino agli importi, errori, conferme normali («Bolletta confermata»), barra laterale. Home e telefono, nello stato mostrato, non la contengono.                                                                                                      |
+| Attesa: si inchiostra | 4 fotogrammi in 1,6 s, in ciclo: cerchio vuoto → inchiostro al 34 % → 67 % → pieno (un `clipPath` che sale). Gli occhi restano fermi.                                                                                                                                                                    |
+| Saldato: si timbra    | 3 fotogrammi in 360 ms, una volta sola: (1) si alza, opaco al 55 %, ombra piccola; (2) preme, schiacciato 1,22 × 0,78; (3) resta il segno: cornice doppia muschio con il Timbro e la parola «SALDATO», ruotata di −4°.                                                                                   |
+| Come si spegne        | Impostazioni › Aspetto › «Mostra il timbro» (acceso di default, spegnibile). Spento: al suo posto resta solo il segno di stato (doppio anello) o niente nello stato vuoto. Con «riduci movimento» l'attesa resta sul fotogramma 4 e conta solo la barra; il saldato mostra direttamente il fotogramma 3. |
+| Costo                 | Nessun illustratore: un cerchio, due puntini, un rettangolo con doppio bordo. Animabile in CSS (`transform`, `clip-path`).                                                                                                                                                                               |
 
 Nel `02-conguaglio.svg` il Timbro compare solo nella conferma in basso a destra («Conguaglio
 saldato · Elena C. · versamento trovato in ottobre · Annulla»), senza importi accanto. Nella
@@ -198,27 +198,52 @@ tabella Elena C. ha solo il segno di stato «Saldato».
 
   --font-display: 'Source Serif 4', Charter, Georgia, serif; /* solo >= 24px */
   --font-ui: 'Inter', system-ui, sans-serif;
-  --text-xs: 11px; --text-sm: 12px; --text-meta: 13px; --text-md: 14px;
-  --text-body: 15px; --text-row: 16px; --text-lead: 17px;
-  --title-sm: 24px; --title-md: 26px; --title-lg: 30px; --title-xl: 40px; --title-2xl: 48px;
-  --figure: 44px; --figure-lg: 46px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-meta: 13px;
+  --text-md: 14px;
+  --text-body: 15px;
+  --text-row: 16px;
+  --text-lead: 17px;
+  --title-sm: 24px;
+  --title-md: 26px;
+  --title-lg: 30px;
+  --title-xl: 40px;
+  --title-2xl: 48px;
+  --figure: 44px;
+  --figure-lg: 46px;
 
-  --space: 8px; --gutter: 24px; --column: 70px; --sidebar: 240px; --margin: 48px;
-  --row: 56px; --button-h: 52px;
-  --rule-section: 2px; --rule-row: 1px; --radius: 4px; --shadow: none;
+  --space: 8px;
+  --gutter: 24px;
+  --column: 70px;
+  --sidebar: 240px;
+  --margin: 48px;
+  --row: 56px;
+  --button-h: 52px;
+  --rule-section: 2px;
+  --rule-row: 1px;
+  --radius: 4px;
+  --shadow: none;
 
   --motion-base: 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
-  --motion-stamp: 360ms;   /* 3 fotogrammi, una volta */
-  --motion-ink: 1600ms;    /* 4 fotogrammi, in ciclo */
+  --motion-stamp: 360ms; /* 3 fotogrammi, una volta */
+  --motion-ink: 1600ms; /* 4 fotogrammi, in ciclo */
 }
 
 :root[data-theme='dark'] {
-  --color-bg: #1a1916; --color-surface: #24221e; --color-sidebar: #201e1b;
-  --color-rule: #3a3631; --color-rule-strong: #ece6da;
-  --color-text: #ece6da; --color-text-muted: #a9a194;
-  --color-primary: #ece6da; --color-on-primary: #1a1916;
-  --color-status-ok: #a3bc8e; --color-status-todo: #ddb65e;
-  --color-status-late: #f19e85; --color-status-refund: #a9bdd6;
+  --color-bg: #1a1916;
+  --color-surface: #24221e;
+  --color-sidebar: #201e1b;
+  --color-rule: #3a3631;
+  --color-rule-strong: #ece6da;
+  --color-text: #ece6da;
+  --color-text-muted: #a9a194;
+  --color-primary: #ece6da;
+  --color-on-primary: #1a1916;
+  --color-status-ok: #a3bc8e;
+  --color-status-todo: #ddb65e;
+  --color-status-late: #f19e85;
+  --color-status-refund: #a9bdd6;
 }
 ```
 

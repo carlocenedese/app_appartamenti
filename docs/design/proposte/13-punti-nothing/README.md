@@ -9,43 +9,43 @@ la mascotte in 4 fotogrammi, conferma con annulla, errore, Home nel tema scuro).
 
 ## Marchi che ispirano e cosa NON copio
 
-| Ispirazione | Cosa prendo | Cosa NON copio |
-| --- | --- | --- |
-| Nothing (Phone, Nothing OS, widget) | Il bianco e nero, la matrice di punti usata solo per pochi accenti, i widget arrotondati come «oggetti», la griglia di punti come texture, un solo colore di segnale | Nessun logo, nessun nome, niente font Ndot o NType (sono proprietari). Il loro rosso fa da accento decorativo, qui invece il rosso vuol dire solo «scaduto». Niente tema scuro come tema principale. |
-| Teenage Engineering (OP-1 field, OP-XY) | Il tono da strumento industriale: etichette maiuscole piccole, interruttori netti, il «perché» di ogni elemento | Nessuna forma di prodotto, nessun nome, nessuna icona loro |
-| Braun / Dieter Rams | Pochi elementi, gerarchia data dal peso e non dal colore | Niente citazioni di prodotto |
+| Ispirazione                             | Cosa prendo                                                                                                                                                          | Cosa NON copio                                                                                                                                                                                       |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nothing (Phone, Nothing OS, widget)     | Il bianco e nero, la matrice di punti usata solo per pochi accenti, i widget arrotondati come «oggetti», la griglia di punti come texture, un solo colore di segnale | Nessun logo, nessun nome, niente font Ndot o NType (sono proprietari). Il loro rosso fa da accento decorativo, qui invece il rosso vuol dire solo «scaduto». Niente tema scuro come tema principale. |
+| Teenage Engineering (OP-1 field, OP-XY) | Il tono da strumento industriale: etichette maiuscole piccole, interruttori netti, il «perché» di ogni elemento                                                      | Nessuna forma di prodotto, nessun nome, nessuna icona loro                                                                                                                                           |
+| Braun / Dieter Rams                     | Pochi elementi, gerarchia data dal peso e non dal colore                                                                                                             | Niente citazioni di prodotto                                                                                                                                                                         |
 
 ## Reference reali
 
-| Reference | Cosa prendo |
-| --- | --- |
-| [Nothing OS 5.0: punti ridotti agli accenti, carattere Geist, base monocroma (Android Authority)](https://www.androidauthority.com/nothing-os-5-0-3702682/) | La regola principale della proposta: la matrice di punti si usa solo dove dà carattere (saluto, cifre chiave, date, mascotte) e mai dove toglie leggibilità (testo corrente, tabelle). |
-| [Nothing OS, prime versioni: widget e matrice di punti (9to5Google)](https://9to5google.com/2022/07/15/nothing-os/) | I widget-card con un solo dato grande e un'etichetta piccola: le card degli appartamenti e i quattro riquadri di riepilogo del Conguaglio. |
-| [Glyph Matrix del Phone (3): le notifiche come pixel art (Design Milk)](https://design-milk.com/the-nothing-phone-3s-glyph-matrix-turns-notifications-into-pixel-art/) | L'idea di una piccola griglia di LED che «vive»: è l'origine della mascotte 9 × 9 che si anima soltanto durante l'attesa. |
-| [Doto su Google Fonts (OFL, Óliver Lalan)](https://fonts.google.com/specimen/Doto/about) e [Fontsource](https://fontsource.org/fonts/doto/about) | Il carattere a punti libero, variabile, con l'asse di arrotondamento ROND, che prende il posto di Ndot. |
-| [OP-1 field (Wallpaper*)](https://www.wallpaper.com/technology/teenage-engineering-op-1-field-review) e [Teenage Engineering: i limiti come estetica (Blake Crosley)](https://blakecrosley.com/de/guides/design/teenage-engineering) | Etichette maiuscole spaziate, interruttore della mascotte netto, interfaccia ridotta al necessario. |
-| [Tubik, trend UI: layout «grezzi e schematici», struttura visibile](https://blog.tubikstudio.com/?p=17271) | La griglia di punti a vista sullo sfondo e i filetti punteggiati al posto delle linee piene. |
-| [Bubble, Web Design Trends 2026](https://bubble.io/blog/web-design-trends/) | Il trend «barely-there»: niente ombre, le superfici sono distinte solo da un filetto. |
-| [Matrix Sans (OFL, 5 × 7)](https://friedorange.github.io/MatrixSans) | Una seconda opzione libera, più rigida, se Doto risultasse troppo morbido. |
+| Reference                                                                                                                                                                                                                            | Cosa prendo                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Nothing OS 5.0: punti ridotti agli accenti, carattere Geist, base monocroma (Android Authority)](https://www.androidauthority.com/nothing-os-5-0-3702682/)                                                                          | La regola principale della proposta: la matrice di punti si usa solo dove dà carattere (saluto, cifre chiave, date, mascotte) e mai dove toglie leggibilità (testo corrente, tabelle). |
+| [Nothing OS, prime versioni: widget e matrice di punti (9to5Google)](https://9to5google.com/2022/07/15/nothing-os/)                                                                                                                  | I widget-card con un solo dato grande e un'etichetta piccola: le card degli appartamenti e i quattro riquadri di riepilogo del Conguaglio.                                             |
+| [Glyph Matrix del Phone (3): le notifiche come pixel art (Design Milk)](https://design-milk.com/the-nothing-phone-3s-glyph-matrix-turns-notifications-into-pixel-art/)                                                               | L'idea di una piccola griglia di LED che «vive»: è l'origine della mascotte 9 × 9 che si anima soltanto durante l'attesa.                                                              |
+| [Doto su Google Fonts (OFL, Óliver Lalan)](https://fonts.google.com/specimen/Doto/about) e [Fontsource](https://fontsource.org/fonts/doto/about)                                                                                     | Il carattere a punti libero, variabile, con l'asse di arrotondamento ROND, che prende il posto di Ndot.                                                                                |
+| [OP-1 field (Wallpaper*)](https://www.wallpaper.com/technology/teenage-engineering-op-1-field-review) e [Teenage Engineering: i limiti come estetica (Blake Crosley)](https://blakecrosley.com/de/guides/design/teenage-engineering) | Etichette maiuscole spaziate, interruttore della mascotte netto, interfaccia ridotta al necessario.                                                                                    |
+| [Tubik, trend UI: layout «grezzi e schematici», struttura visibile](https://blog.tubikstudio.com/?p=17271)                                                                                                                           | La griglia di punti a vista sullo sfondo e i filetti punteggiati al posto delle linee piene.                                                                                           |
+| [Bubble, Web Design Trends 2026](https://bubble.io/blog/web-design-trends/)                                                                                                                                                          | Il trend «barely-there»: niente ombre, le superfici sono distinte solo da un filetto.                                                                                                  |
+| [Matrix Sans (OFL, 5 × 7)](https://friedorange.github.io/MatrixSans)                                                                                                                                                                 | Una seconda opzione libera, più rigida, se Doto risultasse troppo morbido.                                                                                                             |
 
 ## Palette
 
 Una base in bianco e nero. Verde e ambra compaiono solo dentro i simboli di stato, mai come testo
 o come riempimento grande. Il rosso è l'unico colore «forte» ed è riservato allo scaduto.
 
-| Token | Chiaro | Scuro | Ruolo | Contrasto (chiaro / scuro) |
-| --- | --- | --- | --- | --- |
-| `bg` | `#F3F3F1` | `#0B0B0B` | Sfondo con griglia di punti | — |
-| `surface` | `#FFFFFF` | `#161616` | Card e widget | — |
-| `line` | `#DCDCD8` | `#2C2C2A` | Filetti, bordi | decorativo |
-| `dot-off` | `#E6E6E2` | `#262624` | Punti «spenti» del display | decorativo |
-| `ink` | `#111111` | `#F3F3F1` | Testo, cifre, simboli dei conguagli | 18,9:1 su surface · 17,0:1 su bg / 16,3:1 |
-| `ink-muted` | `#5C5C58` | `#A3A39E` | Etichette, metadati | 6,7:1 su surface · 6,0:1 su bg / 7,1:1 |
-| `primary` | `#111111` (testo bianco) | `#F3F3F1` (testo nero) | Pulsante principale, pillola piena | 18,9:1 / 17,7:1 |
-| `success` | `#1E7A46` | `#4FC47F` | Solo il simbolo «in regola» | 5,4:1 / 8,2:1 (grafico) |
-| `warning` | `#9A6400` | `#E8A93A` | Solo il simbolo «da fare» | 5,0:1 / 8,8:1 (grafico) |
-| `late` | `#D71921` | `#FF5A5F` | Simbolo e posto «scaduto» | 5,2:1 / 5,9:1 (grafico) |
-| `late-text` | `#A50F1A` | `#FF8A8D` | Testo piccolo «scaduto» | **7,8:1** / **8,0:1** |
+| Token       | Chiaro                   | Scuro                  | Ruolo                               | Contrasto (chiaro / scuro)                |
+| ----------- | ------------------------ | ---------------------- | ----------------------------------- | ----------------------------------------- |
+| `bg`        | `#F3F3F1`                | `#0B0B0B`              | Sfondo con griglia di punti         | —                                         |
+| `surface`   | `#FFFFFF`                | `#161616`              | Card e widget                       | —                                         |
+| `line`      | `#DCDCD8`                | `#2C2C2A`              | Filetti, bordi                      | decorativo                                |
+| `dot-off`   | `#E6E6E2`                | `#262624`              | Punti «spenti» del display          | decorativo                                |
+| `ink`       | `#111111`                | `#F3F3F1`              | Testo, cifre, simboli dei conguagli | 18,9:1 su surface · 17,0:1 su bg / 16,3:1 |
+| `ink-muted` | `#5C5C58`                | `#A3A39E`              | Etichette, metadati                 | 6,7:1 su surface · 6,0:1 su bg / 7,1:1    |
+| `primary`   | `#111111` (testo bianco) | `#F3F3F1` (testo nero) | Pulsante principale, pillola piena  | 18,9:1 / 17,7:1                           |
+| `success`   | `#1E7A46`                | `#4FC47F`              | Solo il simbolo «in regola»         | 5,4:1 / 8,2:1 (grafico)                   |
+| `warning`   | `#9A6400`                | `#E8A93A`              | Solo il simbolo «da fare»           | 5,0:1 / 8,8:1 (grafico)                   |
+| `late`      | `#D71921`                | `#FF5A5F`              | Simbolo e posto «scaduto»           | 5,2:1 / 5,9:1 (grafico)                   |
+| `late-text` | `#A50F1A`                | `#FF8A8D`              | Testo piccolo «scaduto»             | **7,8:1** / **8,0:1**                     |
 
 Le frasi di stato («Tutto a posto», «1 scadenza passata») sono in `ink`, quindi superano 7:1 anche a
 13-15 px. Il pulsante principale è **nero pieno** nel tema chiaro e **bianco pieno** nel tema scuro:
@@ -56,7 +56,7 @@ non è mai un colore di stato.
 - **Doto** (OFL 1.1, Google Fonts), peso 700, ROND alto: per il saluto, i nomi di appartamento
   nelle intestazioni, le cifre chiave (saldi, totali del conguaglio) e le date grandi sul
   telefono. Corpi: 20, 28, 35 px. Mai sotto i 20 px e mai nelle tabelle.
-  *Nota sulle anteprime:* negli SVG la matrice è disegnata come cerchi su una griglia 5 × 7 (così si
+  _Nota sulle anteprime:_ negli SVG la matrice è disegnata come cerchi su una griglia 5 × 7 (così si
   vede anche senza il font installato). Nell'app è testo vero in Doto, selezionabile e leggibile
   dagli screen reader.
 - **Inter** (OFL 1.1), con cifre tabellari (`tnum`), per tutto il resto. Scala: 11 (etichette
@@ -128,18 +128,21 @@ non è mai un colore di stato.
 ## Pro, contro e rischi
 
 **Pro**
+
 - È riconoscibile al primo sguardo, ma il 90 % della schermata è un'interfaccia monocroma sobria,
   vicina alla 02 che piace a user1.
 - Il rosso ha un solo significato: si nota subito che Pulci ha un problema.
 - Pochi token, nessuna immagine; la mascotte è geometria pura.
 
 **Contro**
+
 - Le cifre a punti si leggono più lentamente di quelle piene: per questo sono solo nelle cifre
   chiave, e le tabelle restano in Inter.
 - Il riferimento a Nothing è evidente: tra qualche anno può sembrare «di moda» più che senza tempo.
 - Verde e ambra piccoli dentro un mondo monocromo possono sembrare un compromesso.
 
 **Rischi**
+
 - Doto a 125 % su Windows: i punti possono impastarsi sotto i 20 px. Va provato sul PC di user2.
 - La griglia di punti dello sfondo su monitor economici può sfarfallare (moiré): da tenere
   disattivabile o al 50 %.
@@ -151,26 +154,63 @@ non è mai un colore di stato.
 ```json
 {
   "color": {
-    "light": { "bg": "#F3F3F1", "surface": "#FFFFFF", "line": "#DCDCD8", "dot-off": "#E6E6E2",
-               "ink": "#111111", "ink-muted": "#5C5C58", "primary": "#111111", "on-primary": "#FFFFFF",
-               "status": { "ok": "#1E7A46", "todo": "#9A6400", "late": "#D71921", "late-text": "#A50F1A" } },
-    "dark":  { "bg": "#0B0B0B", "surface": "#161616", "line": "#2C2C2A", "dot-off": "#262624",
-               "ink": "#F3F3F1", "ink-muted": "#A3A39E", "primary": "#F3F3F1", "on-primary": "#0B0B0B",
-               "status": { "ok": "#4FC47F", "todo": "#E8A93A", "late": "#FF5A5F", "late-text": "#FF8A8D" } }
+    "light": {
+      "bg": "#F3F3F1",
+      "surface": "#FFFFFF",
+      "line": "#DCDCD8",
+      "dot-off": "#E6E6E2",
+      "ink": "#111111",
+      "ink-muted": "#5C5C58",
+      "primary": "#111111",
+      "on-primary": "#FFFFFF",
+      "status": { "ok": "#1E7A46", "todo": "#9A6400", "late": "#D71921", "late-text": "#A50F1A" }
+    },
+    "dark": {
+      "bg": "#0B0B0B",
+      "surface": "#161616",
+      "line": "#2C2C2A",
+      "dot-off": "#262624",
+      "ink": "#F3F3F1",
+      "ink-muted": "#A3A39E",
+      "primary": "#F3F3F1",
+      "on-primary": "#0B0B0B",
+      "status": { "ok": "#4FC47F", "todo": "#E8A93A", "late": "#FF5A5F", "late-text": "#FF8A8D" }
+    }
   },
   "font": {
-    "dot": "Doto, monospace", "dot-weight": 700, "dot-sizes": [20, 28, 35],
-    "body": "Inter, 'Helvetica Neue', Arial, sans-serif", "numeric": "tabular-nums",
+    "dot": "Doto, monospace",
+    "dot-weight": 700,
+    "dot-sizes": [20, 28, 35],
+    "body": "Inter, 'Helvetica Neue', Arial, sans-serif",
+    "numeric": "tabular-nums",
     "size": { "label": 11, "meta": 13, "body": 15, "lead": 16, "card-title": 18, "apt": 22 }
   },
   "space": { "unit": 8, "gutter": 24, "sidebar": 248, "content-x": 288 },
   "radius": { "card": 24, "tile": 20, "pill": 999 },
   "border": { "card": "1px solid line", "row": "2px dotted line (dasharray 0 6)" },
   "shadow": "none",
-  "status-mark": { "ok": "circle+check", "todo": "triangle+!", "late": "square+!",
-                   "saldato": "disc+check", "parziale": "half-disc", "da-pagare": "ring", "da-rimborsare": "diamond+arrow" },
-  "mascot": { "grid": 9, "frames": 4, "frame-ms": 280, "sizes": [29, 32, 72], "setting": "appearance.mascot" },
-  "motion": { "fast": "120ms ease-out", "base": "180ms ease-out", "digits": "240ms steps(7)", "reduced": "0ms" }
+  "status-mark": {
+    "ok": "circle+check",
+    "todo": "triangle+!",
+    "late": "square+!",
+    "saldato": "disc+check",
+    "parziale": "half-disc",
+    "da-pagare": "ring",
+    "da-rimborsare": "diamond+arrow"
+  },
+  "mascot": {
+    "grid": 9,
+    "frames": 4,
+    "frame-ms": 280,
+    "sizes": [29, 32, 72],
+    "setting": "appearance.mascot"
+  },
+  "motion": {
+    "fast": "120ms ease-out",
+    "base": "180ms ease-out",
+    "digits": "240ms steps(7)",
+    "reduced": "0ms"
+  }
 }
 ```
 
