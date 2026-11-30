@@ -12,6 +12,7 @@ import {
   hashBytes,
   importBill,
   inboxFileState,
+  inboxIndex,
   loadAll,
   pendingDocuments,
   readJournal,
@@ -24,7 +25,11 @@ import { MemoryStore } from './helpers/memory-store';
 // Synthetic data only (the POD is the fictitious one of fixtures/README.md).
 const POD = 'IT001E12345678';
 const PDF = new TextEncoder().encode('%PDF-1.7 bolletta sintetica da correggere');
-const source = { page: 1, box: [10, 20, 110, 40], text: 'testo' };
+const source = {
+  page: 1,
+  box: [10, 20, 110, 40] as [number, number, number, number],
+  text: 'testo',
+};
 const field = (value: unknown, confidence = 'high') => ({ value, confidence, source });
 
 function tickingClock(): () => string {
@@ -36,7 +41,7 @@ function ids(prefix: string): () => string {
   return () => `${prefix}-${String(++count)}`;
 }
 
-function reading(fileHash: string, overrides: Record<string, unknown> = {}): ExtractionResult {
+function reading(fileHash: string, overrides: Partial<ExtractionResult> = {}): ExtractionResult {
   return ExtractionResultSchema.parse({
     v: 1,
     engineVersion: '0.1.0',
@@ -193,7 +198,7 @@ describe('importBill with corrections', () => {
     const { store, input, clock } = await setup();
     await expect(
       importBill(store, { ...input, corrections: { amount: cents(1) } }, 'u', clock, ids('a')),
-    ).rejects.toThrow(RangeError);
+    ).rejects.toThrow(/only a manual confirmation/);
     await expect(
       importBill(
         store,
@@ -320,7 +325,13 @@ describe('dismissPendingDocument and inboxFileState', () => {
       clock,
       ids('b'),
     );
-    expect(held).toMatchObject({ status: 'da-rivedere' });
+    if (held.status !== 'da-rivedere') throw new Error(held.status);
+    expect(held.codes).toContain('undone-registration');
+    expect(held.reasons).toContain(
+      'Una registrazione di questo file è stata annullata: decide una persona.',
+    );
+    const kinds = (await readJournal(store)).operations.map((o) => o.kind);
+    expect(kinds.filter((k) => k.startsWith('bill.register'))).toHaveLength(1);
   });
 
   it('tells the pages of a file registered by parts', async () => {
@@ -330,6 +341,37 @@ describe('dismissPendingDocument and inboxFileState', () => {
     expect(await inboxFileState(store, fileHash, [1, 2])).toBe('registered');
     expect(await inboxFileState(store, fileHash, [3, 4])).toBe('partial');
     expect(await inboxFileState(store, fileHash)).toBe('partial');
+    // Another part waiting for a person is waiting, whatever the registered parts.
+    const onPage3 = { ...source, page: 3 };
+    const other = reading(fileHash, {
+      pages: 4,
+      pageRange: [3, 4],
+      fields: {
+        supplier: { value: 'Fornitore Gas', confidence: 'high', source: onPage3 },
+        amount: { value: cents(1200), confidence: 'medium', source: onPage3 },
+      },
+    });
+    await importBill(store, { ...input, result: other }, 'user1', clock, ids('b'));
+    expect(await inboxFileState(store, fileHash, [3, 4])).toBe('waiting');
+  });
+
+  it('keeps the word of a person after an undone registration', async () => {
+    const { store, input, fileHash, clock } = await setup();
+    await importBill(store, { ...input, mode: 'manual' }, 'user1', clock, ids('a'));
+    await undoBillImport(store, fileHash, 'user1', clock, ids('u'));
+    const held = await importBill(store, { ...input, holdForReview: true }, 'u', clock, ids('b'));
+    if (held.status !== 'da-rivedere') throw new Error(held.status);
+    expect(await inboxFileState(store, fileHash)).toBe('waiting');
+    await dismissPendingDocument(store, held.pendingId, 'u', clock, ids('d'));
+    expect(await inboxFileState(store, fileHash)).toBe('dismissed');
+  });
+
+  it('answers for many files from one reading of the folder', async () => {
+    const { store, input, fileHash, clock } = await setup();
+    await importBill(store, input, 'user1', clock, ids('a'));
+    const index = await inboxIndex(store);
+    expect(index(fileHash)).toBe('waiting');
+    expect(index('0'.repeat(64))).toBe('new');
   });
 });
 
@@ -362,7 +404,7 @@ describe('corrections and the checks of the proposal', () => {
         clock,
         ids('a'),
       ),
-    ).rejects.toThrow(RangeError);
+    ).rejects.toThrow(/Corrections are for bills/);
     const unknown = reading(fileHash, {
       status: 'senza-testo',
       profileId: null,

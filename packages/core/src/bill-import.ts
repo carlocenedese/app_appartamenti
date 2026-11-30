@@ -327,10 +327,17 @@ export async function importBill(
 
   const known = await findProposalDuplicate(store, proposal, result);
   if (known !== undefined) return known;
-  const codes = noCodes ? [...decision.codes, 'apartment-codes-unknown'].sort() : decision.codes;
-  const reasons = noCodes
-    ? [...decision.reasons, "Nessun codice dell'appartamento noto: la lettura va controllata."]
-    : decision.reasons;
+  const held = input.holdForReview === true;
+  const codes = [
+    ...decision.codes,
+    ...(noCodes ? ['apartment-codes-unknown'] : []),
+    ...(held ? ['undone-registration'] : []),
+  ].sort();
+  const reasons = [
+    ...decision.reasons,
+    ...(noCodes ? ["Nessun codice dell'appartamento noto: la lettura va controllata."] : []),
+    ...(held ? ['Una registrazione di questo file è stata annullata: decide una persona.'] : []),
+  ];
   const pages = fileDocumentOf(result)?.pages;
   const waiting = (await loadAll(store, 'pendingDocument', PendingDocumentSchema)).records.find(
     (d) =>

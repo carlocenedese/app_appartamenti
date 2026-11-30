@@ -129,47 +129,61 @@ export async function dismissPendingDocument(
 }
 
 /**
- * - `registered`: a live bill or instalment comes from these pages of the file;
- * - `partial`: live records come from other pages of it only (a file registered by parts, R260):
- *   a person looks at it;
- * - `waiting`: a live document of these pages waits for a person;
- * - `dismissed`: the last word on its documents was «Non è una bolletta»;
- * - `undone`: a registration of it was undone, and nothing of it is live: it is not registered by
- *   itself again (the person who undid it decides);
+ * For the pages read (absent: the whole file), in this order:
+ * - `registered`: a live bill or instalment comes from these same pages;
+ * - `waiting`: a live document of these same pages waits for a person;
+ * - `dismissed`: the latest change of a document of these pages was «Non è una bolletta» (an undo
+ *   does not count as one); it comes before `undone`, being the explicit word of a person;
+ * - `undone`: a registration of these pages was undone: it is not registered by itself again
+ *   (the person who undid it decides);
+ * - `partial`: live records come from other pages of the file only (a file registered by parts,
+ *   R260): a person looks at it, also when the pages do not overlap;
  * - `new`: none of these.
  */
-export type InboxFileState = 'registered' | 'partial' | 'waiting' | 'dismissed' | 'undone' | 'new';
+export type InboxFileState = 'registered' | 'waiting' | 'dismissed' | 'undone' | 'partial' | 'new';
 
 /**
- * What the group already knows of a PDF of hash `fileHash`, for the pages `pages` (absent: the
- * whole file), compared as `pendingDocuments` does (`samePages`).
+ * What the group knows of the PDFs of a folder, read once for a whole scan: the returned function
+ * gives the state of a file of hash `fileHash`, for the pages `pages`. Two page ranges are the
+ * same part only when they are equal; the whole file (no range) is the same only as the whole file.
  */
+export async function inboxIndex(
+  store: Store,
+): Promise<(fileHash: string, pages?: [number, number]) => InboxFileState> {
+  const all = { includeDeleted: true };
+  const records = [
+    ...(await loadAll(store, 'bill', BillSchema, all)).records,
+    ...(await loadAll(store, 'instalment', InstalmentSchema, all)).records,
+  ];
+  const docs = (await loadAll(store, 'pendingDocument', PendingDocumentSchema, all)).records;
+  const latest = latestOperationByPath((await readJournal(store)).operations);
+  return (fileHash, pages) => {
+    const part = pages === undefined ? undefined : { pages, documentKind: 'unknown' as const };
+    const same = (doc?: FileDocument): boolean => samePages(doc, part) === 'same';
+    const mine = records.filter((r) => r.fileHash === fileHash);
+    const live = mine.filter((r) => r.deleted !== true);
+    if (live.some((r) => same(r.fileDocument))) return 'registered';
+    const ownDocs = docs.filter(
+      (d) =>
+        d.fileHash === fileHash &&
+        same(d.pages === undefined ? undefined : { pages: d.pages, documentKind: d.documentKind }),
+    );
+    if (ownDocs.some((d) => d.deleted !== true)) return 'waiting';
+    const dismissed = ownDocs.some(
+      (d) =>
+        latest.get(recordPath('pendingDocument', d.id).normalize('NFC'))?.kind === DISMISS_KIND,
+    );
+    if (dismissed) return 'dismissed';
+    if (mine.some((r) => same(r.fileDocument))) return 'undone';
+    return live.length > 0 ? 'partial' : 'new';
+  };
+}
+
+/** `inboxIndex` for one file; for a folder, build the index once. */
 export async function inboxFileState(
   store: Store,
   fileHash: string,
   pages?: [number, number],
 ): Promise<InboxFileState> {
-  const part = pages === undefined ? undefined : { pages, documentKind: 'unknown' as const };
-  const same = (doc?: FileDocument): boolean => samePages(doc, part) === 'same';
-  const all = { includeDeleted: true };
-  const records = [
-    ...(await loadAll(store, 'bill', BillSchema, all)).records,
-    ...(await loadAll(store, 'instalment', InstalmentSchema, all)).records,
-  ].filter((r) => r.fileHash === fileHash);
-  const live = records.filter((r) => r.deleted !== true);
-  if (live.some((r) => same(r.fileDocument))) return 'registered';
-  if (live.length > 0) return 'partial';
-  const docs = (await loadAll(store, 'pendingDocument', PendingDocumentSchema, all)).records.filter(
-    (d) =>
-      d.fileHash === fileHash &&
-      same(d.pages === undefined ? undefined : { pages: d.pages, documentKind: d.documentKind }),
-  );
-  if (docs.some((d) => d.deleted !== true)) return 'waiting';
-  if (records.some((r) => same(r.fileDocument))) return 'undone';
-  if (docs.length === 0) return 'new';
-  // Dismissed only when the latest change of a document was «Non è una bolletta», not an undo.
-  const latest = latestOperationByPath((await readJournal(store)).operations);
-  return docs.some((d) => latest.get(recordPath('pendingDocument', d.id))?.kind === DISMISS_KIND)
-    ? 'dismissed'
-    : 'new';
+  return (await inboxIndex(store))(fileHash, pages);
 }
