@@ -1,7 +1,12 @@
 import './tokens.css';
 import './shell.css';
 import './home.css';
+import './folder-status.css';
+import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
+import { assessFolder, folderActions } from './folder-data';
+import { renderFolderStatus } from './folder-status';
+import type { FolderActions } from './folder-status';
 import { renderHome } from './home';
 import type { HomeState } from './home';
 import { loadHomeData } from './home-data';
@@ -10,6 +15,7 @@ import { homeModel } from './home-model';
 import { loadMachineSettings, tauriSettingsBackend } from './machine-settings';
 import { pageTitle, parseRoute, renderShell, routeHash } from './shell';
 import { renderAppearanceCard, watchTheme } from './theme';
+import { createToaster } from './toast';
 import { el } from './view-util';
 
 type Loaded = Extract<HomeData, { status: 'loaded' }>;
@@ -45,6 +51,14 @@ const DEMO: Loaded = {
   },
 };
 
+// Invented reasons for the banners of screen 21, with `?stati` in the address (development only).
+const DEMO_REASONS: ReadOnlyReason[] = [
+  { code: 'newer-data', paths: ['_app/dati/bill/b1.json'] },
+  { code: 'conflict-copies', paths: ['_app/dati/bill/b1 (copia in conflitto).json'] },
+  { code: 'forked', paths: ['_app/dati/contract/c1.json'] },
+  { code: 'diverged', paths: ['_app/dati/bill/b2.json'] },
+];
+
 /** Today and the hour on the clock of this computer. */
 function now(): { today: string; hour: number } {
   const d = new Date();
@@ -69,16 +83,51 @@ export async function showShellDemo(): Promise<void> {
   theme.set(settings.theme ?? 'light');
 
   const { folder, userId } = settings;
+  let reasons: ReadOnlyReason[] = [];
+  const toastHost = el('div');
+  const toast = createToaster(toastHost);
+  // Assesses the folder and the data again, then redraws (after a repair or a choice).
+  const recheck = (): void => load(true);
   let source = (): Promise<HomeData> => Promise.resolve(DEMO);
+  let assess = (): Promise<ReadOnlyReason[]> =>
+    Promise.resolve(location.search.includes('stati') ? DEMO_REASONS : []);
+  let actions: FolderActions = {
+    recheck,
+    raise: () => Promise.resolve(),
+    repair: () => Promise.resolve(true),
+    versions: () =>
+      Promise.resolve([
+        {
+          opId: 'a',
+          who: 'Elena',
+          at: '2026-11-23T17:02:00Z',
+          summary: 'Canone di Tommaso F.: € 450,00 al mese.',
+        },
+        {
+          opId: 'b',
+          who: 'Paolo',
+          at: '2026-11-23T17:05:00Z',
+          summary: 'Canone di Tommaso F.: € 460,00 al mese.',
+        },
+      ]),
+    keep: () => Promise.resolve(),
+  };
   if (isTauri() && folder !== undefined) {
     const { TauriStore, tauriFsBackend } = await import('./tauri-store');
     const store = new TauriStore(folder, tauriFsBackend);
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
+    assess = () => assessFolder(store);
+    actions = folderActions(store, {
+      ...(userId === undefined ? {} : { userId }),
+      clock: () => new Date().toISOString(),
+      newId: () => crypto.randomUUID(),
+      recheck,
+    });
   }
 
   const root = el('div');
-  document.body.replaceChildren(root);
+  document.body.replaceChildren(root, toastHost);
   let data: Loaded | undefined;
   let home: HomeState = { kind: 'loading' };
 
@@ -103,6 +152,9 @@ export async function showShellDemo(): Promise<void> {
         location.hash = target;
       },
     });
+    const status = el('div');
+    main.prepend(status);
+    renderFolderStatus(status, { reasons, actions, toast });
     if (route.page === 'home') {
       renderHome(outlet, {
         ...now(),
@@ -116,6 +168,18 @@ export async function showShellDemo(): Promise<void> {
       const card = el('section');
       renderAppearanceCard(card, { settings: tauriSettingsBackend, theme });
       outlet.append(card);
+      // «Aggiorna» of the banners leads here: the updates panel, inside the app only.
+      if (isTauri()) {
+        const updates = el('section', 'card updates');
+        outlet.append(updates);
+        void Promise.all([import('./updates'), import('./updates-tauri')]).then(([u, t]) =>
+          u.renderUpdatesPanel(updates, {
+            settings: tauriSettingsBackend,
+            updater: t.tauriUpdateBackend,
+            checkAtStart: false,
+          }),
+        );
+      }
     }
     if (focus === 'selector') root.querySelector<HTMLElement>('.topbar select')?.focus();
     else if (focus === 'main') main.focus();
@@ -153,27 +217,31 @@ export async function showShellDemo(): Promise<void> {
     redraw(retry);
     // Whatever the folder threw counts as unreachable; no detail is shown or logged, it may hold
     // paths.
-    void source()
-      .catch((): HomeData => ({ status: 'unreachable' }))
-      .then((result) => {
-        if (turn !== loads) return; // a newer load is on its way
+    // The reasons of the folder are not a reason to show nothing: a folder that cannot be
+    // assessed shows no banner, and the Home says what it could read.
+    void Promise.all([
+      source().catch((): HomeData => ({ status: 'unreachable' })),
+      assess().catch((): ReadOnlyReason[] => []),
+    ]).then(([result, found]) => {
+      if (turn !== loads) return; // a newer load is on its way
+      reasons = found;
+      try {
+        if (result.status === 'loaded') {
+          home = { kind: 'ready', model: homeModel(result) };
+          data = result;
+        } else failed(result.status);
+        redraw();
+      } catch {
+        // A mistake of the app: said as such, never as a problem of the folder. If even the
+        // error screen cannot be drawn there is nothing left to show.
+        failed('failed');
         try {
-          if (result.status === 'loaded') {
-            home = { kind: 'ready', model: homeModel(result) };
-            data = result;
-          } else failed(result.status);
           redraw();
         } catch {
-          // A mistake of the app: said as such, never as a problem of the folder. If even the
-          // error screen cannot be drawn there is nothing left to show.
-          failed('failed');
-          try {
-            redraw();
-          } catch {
-            // Nothing to add.
-          }
+          // Nothing to add.
         }
-      });
+      }
+    });
   };
   window.addEventListener('hashchange', () => void draw());
   load();

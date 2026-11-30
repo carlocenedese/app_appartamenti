@@ -50,6 +50,8 @@
   --segno-da-fare: url('./assets/status-todo-light.svg');
   --segno-in-ritardo: url('./assets/status-late-light.svg');
   --robin-problema: url('./assets/robin-problem-light.svg');
+  --robin-attenzione: url('./assets/robin-attention-light.svg');
+  --robin-contento: url('./assets/robin-ok-light.svg');
 
   --categoria-luce-fondo: #ede9fe;
   --categoria-luce-segno: #6d28d9;
@@ -166,6 +168,8 @@
   --segno-da-fare: url('./assets/status-todo-dark.svg');
   --segno-in-ritardo: url('./assets/status-late-dark.svg');
   --robin-problema: url('./assets/robin-problem-dark.svg');
+  --robin-attenzione: url('./assets/robin-attention-dark.svg');
+  --robin-contento: url('./assets/robin-ok-dark.svg');
 
   --categoria-luce-fondo: #2a2346;
   --categoria-luce-segno: #c4b5fd;

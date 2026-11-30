@@ -104,6 +104,12 @@ body:has(.shell) {
 .icon-settings {
   --icon: url('./assets/settings.svg');
 }
+.icon-info {
+  --icon: url('./assets/info.svg');
+  width: 20px;
+  height: 20px;
+  color: var(--testo-secondario);
+}
 .icon-chevron-down,
 .icon-chevron-right {
   width: 12px;
