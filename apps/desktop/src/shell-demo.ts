@@ -123,40 +123,56 @@ export async function showShellDemo(): Promise<void> {
     return main;
   };
 
-  // A redraw replaces the whole frame. The keyboard stays where it was: on the same link or on
-  // the selector when they are still there, else (a button that is gone) on the content.
-  const redraw = (): void => {
+  // A redraw replaces the whole frame. The keyboard stays where it was when that was a link of
+  // the side bar or the selector; from anything else inside the frame (a button that is gone, the
+  // skip button) it continues from the content. `toContent` forces that: WebKit does not focus a
+  // button on a click, so after «Riprova» the focus may still be on the body.
+  const redraw = (toContent = false): void => {
     const active = document.activeElement;
+    const href = active?.closest('.sidebar') ? active.getAttribute('href') : null;
+    const same = active?.closest('.topbar select')
+      ? '.topbar select'
+      : href === null
+        ? undefined
+        : `.sidebar a[href="${CSS.escape(href)}"]`;
     const inside = active !== null && root.contains(active);
-    const href = active?.getAttribute('href');
-    const same =
-      active?.tagName === 'SELECT'
-        ? '.topbar select'
-        : href == null
-          ? undefined
-          : `a[href="${CSS.escape(href)}"]`;
+    // A change of apartment still waiting for its `hashchange` keeps its turn.
+    const pending = focus;
     focus = 'none';
     const main = draw();
-    if (inside) ((same && root.querySelector<HTMLElement>(same)) || main).focus();
+    if (pending === 'selector') focus = pending;
+    if (inside || toContent) ((same && root.querySelector<HTMLElement>(same)) || main).focus();
   };
-  const load = (): void => {
+  let loads = 0;
+  const load = (retry = false): void => {
+    const turn = (loads += 1);
+    const failed = (reason: Extract<HomeState, { kind: 'error' }>['reason']): void => {
+      home = { kind: 'error', reason, onRetry: () => load(true) };
+    };
     home = { kind: 'loading' };
-    redraw();
+    redraw(retry);
     // Whatever the folder threw counts as unreachable; no detail is shown or logged, it may hold
     // paths.
     void source()
       .catch((): HomeData => ({ status: 'unreachable' }))
       .then((result) => {
+        if (turn !== loads) return; // a newer load is on its way
         try {
           if (result.status === 'loaded') {
             home = { kind: 'ready', model: homeModel(result) };
             data = result;
-          } else home = { kind: 'error', reason: result.status, onRetry: load };
+          } else failed(result.status);
+          redraw();
         } catch {
-          // A mistake of the app: said as such, never as a problem of the folder.
-          home = { kind: 'error', reason: 'failed', onRetry: load };
+          // A mistake of the app: said as such, never as a problem of the folder. If even the
+          // error screen cannot be drawn there is nothing left to show.
+          failed('failed');
+          try {
+            redraw();
+          } catch {
+            // Nothing to add.
+          }
         }
-        redraw();
       });
   };
   window.addEventListener('hashchange', () => void draw());
