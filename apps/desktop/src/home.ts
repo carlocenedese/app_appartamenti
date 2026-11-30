@@ -109,8 +109,11 @@ function failure(state: Extract<HomeState, { kind: 'error' }>): HTMLElement {
   const retry = el('button', 'btn btn-primary', 'Riprova');
   retry.type = 'button';
   retry.addEventListener('click', state.onRetry);
-  box.setAttribute('role', 'alert');
-  box.append(robin, el('h2', '', title), el('p', '', text), retry);
+  // Announced when it appears; the button stays out of the announcement.
+  const message = el('div', 'page-error-text');
+  message.setAttribute('role', 'alert');
+  message.append(el('h2', '', title), el('p', '', text));
+  box.append(robin, message, retry);
   return box;
 }
 
@@ -141,13 +144,15 @@ function ready(model: HomeModel): HTMLElement[] {
     todo.append(list);
     const more = model.rows.length - MAX_ROWS;
     if (more > 0) {
+      // The rows left out are in the cards of their apartments, or in «Da rivedere».
       todo.append(
         el(
           'p',
           'muted',
-          more === 1
-            ? "Ce n'è un'altra: la trovi nella card del suo appartamento."
-            : `Ce ne sono altre ${String(more)}: le trovi nelle card degli appartamenti.`,
+          (more === 1
+            ? "C'è un'altra cosa da fare"
+            : `Ci sono altre ${String(more)} cose da fare`) +
+            ': guarda le card qui sotto e «Da rivedere».',
         ),
       );
     }

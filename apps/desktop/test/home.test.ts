@@ -99,11 +99,11 @@ describe('renderHome', () => {
     render({ kind: 'ready', model: model({ rows: [1, 2, 3, 4, 5].map((n) => row(n)) }) });
     expect(outlet.querySelectorAll('.list-row')).toHaveLength(4);
     expect(text('.home-todo > .muted')).toBe(
-      "Ce n'è un'altra: la trovi nella card del suo appartamento.",
+      "C'è un'altra cosa da fare: guarda le card qui sotto e «Da rivedere».",
     );
     render({ kind: 'ready', model: model({ rows: [1, 2, 3, 4, 5, 6].map((n) => row(n)) }) });
     expect(text('.home-todo > .muted')).toBe(
-      'Ce ne sono altre 2: le trovi nelle card degli appartamenti.',
+      'Ci sono altre 2 cose da fare: guarda le card qui sotto e «Da rivedere».',
     );
     expect(text('.page-head .muted')).toBe('Sei cose da fare.');
   });
@@ -143,8 +143,9 @@ describe('renderHome', () => {
     const onRetry = vi.fn();
     render({ kind: 'error', reason: 'unreachable', onRetry });
     const box = outlet.querySelector('.page-error') as HTMLElement;
-    expect(box.getAttribute('role')).toBe('alert');
-    expect(box.querySelector('h2')?.textContent).toBe('Non trovo la cartella di Robin');
+    const alert = box.querySelector('[role="alert"]') as HTMLElement;
+    expect(alert.querySelector('h2')?.textContent).toBe('Non trovo la cartella di Robin');
+    expect(alert.querySelector('button')).toBeNull();
     expect(box.querySelector('p')?.textContent).toContain('Dropbox');
     (box.querySelector('button.btn-primary') as HTMLButtonElement).click();
     expect(onRetry).toHaveBeenCalledOnce();

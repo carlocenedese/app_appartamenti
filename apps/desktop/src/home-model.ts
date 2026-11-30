@@ -38,15 +38,22 @@ export interface HomeModel {
 
 const DOCUMENT = 'documento-da-rivedere';
 const MOVEMENT = 'movimento-senza-uso';
-// Counts that describe the period and ask for nothing: no row, no level.
-const NO_ACTION = new Set(['conguaglio:voci-in-attesa', 'conguaglio:mesi-senza-inquilini']);
+// Counts that ask for nothing now: what describes the period, and what is not due yet (the core
+// counts every state that is not done). No row, no level.
+const NO_ACTION = new Set([
+  'conguaglio:voci-in-attesa',
+  'conguaglio:mesi-senza-inquilini',
+  'scadenza:da-pagare',
+  'condominio:in-programma',
+  'condominio:in-attesa',
+]);
+// Overdue or not reconciled. `senza-addebito` is an instalment past its due date with no debit.
+const LATE = new Set([MOVEMENT, 'consumi:rosso', 'condominio:senza-addebito']);
 
 /** The level a count above zero of `code` gives; `undefined` when it asks for no action. */
 export function codeLevel(code: string): Exclude<Level, 'ok'> | undefined {
   if (NO_ACTION.has(code)) return undefined;
-  return code.endsWith(':in-ritardo') || code === MOVEMENT || code === 'consumi:rosso'
-    ? 'late'
-    : 'todo';
+  return code.endsWith(':in-ritardo') || LATE.has(code) ? 'late' : 'todo';
 }
 
 const count = (n: number, one: string, many: string): string =>
@@ -55,13 +62,21 @@ const count = (n: number, one: string, many: string): string =>
 // What a count means in words. Keys are codes, or the prefix for the codes told as one.
 const PHRASES: Record<string, (n: number) => string> = {
   'scadenza-controllo': (n) => `${String(n)} da controllare`,
-  'conguaglio:da-inviare': () => 'da inviare',
+  'conguaglio:da-inviare': (n) => (n === 1 ? 'da inviare' : `${String(n)} da inviare`),
   'conguaglio:da-saldare': (n) => count(n, 'inquilino da saldare', 'inquilini da saldare'),
   'conguaglio:differenza-da-saldare': (n) =>
     count(n, 'differenza da saldare', 'differenze da saldare'),
-  'conguaglio:supplementare': () => 'conguaglio supplementare da fare',
-  'conguaglio:dati-cambiati': () => 'dati cambiati dopo la chiusura',
-  'conguaglio:non-calcolabile': () => 'non calcolabile',
+  'conguaglio:supplementare': (n) =>
+    count(n, 'conguaglio supplementare da fare', 'conguagli supplementari da fare').replace(
+      /^1 /,
+      '',
+    ),
+  'conguaglio:dati-cambiati': (n) =>
+    n === 1
+      ? 'dati cambiati dopo la chiusura'
+      : `dati cambiati dopo la chiusura in ${String(n)} periodi`,
+  'conguaglio:non-calcolabile': (n) =>
+    n === 1 ? 'non calcolabile' : `${String(n)} periodi non calcolabili`,
   'conguaglio:forfait-da-verificare': (n) => `${String(n)} forfait da verificare`,
   'conguaglio:canone-non-incassato': (n) =>
     count(n, 'canone non incassato', 'canoni non incassati'),
@@ -71,20 +86,23 @@ const PHRASES: Record<string, (n: number) => string> = {
   'caparra:non-impostata': (n) => count(n, 'caparra da impostare', 'caparre da impostare'),
   'presenza:oltre-il-contratto': (n) =>
     count(n, 'presenza oltre il contratto', 'presenze oltre il contratto'),
-  'condominio:recupero-oltre-spesa': () => 'recupero oltre la spesa',
+  'condominio:recupero-oltre-spesa': (n) =>
+    count(n, 'rata con recupero oltre la spesa', 'rate con recupero oltre la spesa'),
+  'condominio:senza-addebito': (n) =>
+    count(n, 'rata scaduta senza addebito', 'rate scadute senza addebito'),
+  'condominio:importo-diverso': (n) =>
+    count(n, 'rata di importo diverso', 'rate di importo diverso'),
+  'condominio:duplicato': (n) => count(n, 'rata addebitata due volte', 'rate addebitate due volte'),
   'tasse:discrepanza': (n) => count(n, 'discrepanza', 'discrepanze'),
   'tasse:stima-mancante': () => 'stima mancante',
-  'consumi:giallo': () => 'consumo sopra la media',
-  'consumi:rosso': () => 'consumo molto sopra la media',
+  'consumi:giallo': (n) => count(n, 'consumo sopra la media', 'consumi sopra la media'),
+  'consumi:rosso': (n) => count(n, 'consumo molto sopra la media', 'consumi molto sopra la media'),
 };
 // For the states shared by deadlines, condominium and taxes.
 const STATE_PHRASES: Record<string, (n: number) => string> = {
   'in-ritardo': (n) => `${String(n)} in ritardo`,
   'in-scadenza': (n) => `${String(n)} in scadenza`,
-  'da-pagare': (n) => `${String(n)} da pagare`,
   'da-verificare': (n) => `${String(n)} da verificare`,
-  'importo-diverso': (n) => `${String(n)} di importo diverso`,
-  duplicato: (n) => count(n, 'duplicato', 'duplicati'),
 };
 const MERGED = ['scadenza-controllo', 'contratto'];
 

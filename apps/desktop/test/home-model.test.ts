@@ -21,6 +21,7 @@ describe('codeLevel (spec §10, R415)', () => {
     expect(codeLevel('condominio:in-ritardo')).toBe('late');
     expect(codeLevel('movimento-senza-uso')).toBe('late');
     expect(codeLevel('consumi:rosso')).toBe('late');
+    expect(codeLevel('condominio:senza-addebito')).toBe('late');
   });
 
   it('is to do for the rest, also for a code it does not know', () => {
@@ -30,9 +31,12 @@ describe('codeLevel (spec §10, R415)', () => {
     expect(codeLevel('nuovo:codice')).toBe('todo');
   });
 
-  it('is nothing for the counts that ask for no action', () => {
+  it('is nothing for the counts that ask for no action now (R415, to confirm)', () => {
     expect(codeLevel('conguaglio:voci-in-attesa')).toBeUndefined();
     expect(codeLevel('conguaglio:mesi-senza-inquilini')).toBeUndefined();
+    expect(codeLevel('scadenza:da-pagare')).toBeUndefined();
+    expect(codeLevel('condominio:in-programma')).toBeUndefined();
+    expect(codeLevel('condominio:in-attesa')).toBeUndefined();
   });
 });
 
@@ -97,6 +101,7 @@ describe('homeModel', () => {
         }),
         board('a2', {
           'scadenza:da-pagare': 1,
+          'scadenza:in-scadenza': 1,
           'scadenza:in-ritardo': 2,
           'scadenza-controllo:importo-diverso': 1,
           'scadenza-controllo:senza-estratto': 1,
@@ -109,7 +114,7 @@ describe('homeModel', () => {
         level: 'late',
         icon: 'deadlines',
         title: 'Scadenze di Appartamento Due',
-        detail: '2 in ritardo · 1 da pagare · 2 da controllare',
+        detail: '2 in ritardo · 1 in scadenza · 2 da controllare',
         action: 'Apri le scadenze',
         href: '#/scadenze',
       },
@@ -133,6 +138,10 @@ describe('homeModel', () => {
         'presenza:oltre-il-contratto': 2,
         'condominio:da-verificare': 1,
         'condominio:recupero-oltre-spesa': 1,
+        'condominio:senza-addebito': 2,
+        'condominio:importo-diverso': 1,
+        'condominio:duplicato': 1,
+        'condominio:in-programma': 7,
         'tasse:discrepanza': 2,
         'tasse:stima-mancante': 1,
         'consumi:rosso': 1,
@@ -142,8 +151,16 @@ describe('homeModel', () => {
     expect(home.rows.map((r) => [r.level, r.title, r.detail, r.action, r.href])).toEqual([
       [
         'late',
+        'Condominio di Appartamento Uno',
+        '2 rate scadute senza addebito · 1 da verificare · 1 rata con recupero oltre la spesa · ' +
+          '1 rata di importo diverso · 1 rata addebitata due volte',
+        'Apri il condominio',
+        '#/appartamenti/a1/condominio',
+      ],
+      [
+        'late',
         'Consumi di Appartamento Uno',
-        'consumo molto sopra la media',
+        '1 consumo molto sopra la media',
         'Apri le bollette',
         '#/appartamenti/a1/bollette',
       ],
@@ -153,13 +170,6 @@ describe('homeModel', () => {
         '1 caparra mancante · 2 contratti da controllare · 2 presenze oltre il contratto',
         'Apri gli inquilini',
         '#/appartamenti/a1/inquilini',
-      ],
-      [
-        'todo',
-        'Condominio di Appartamento Uno',
-        '1 da verificare · recupero oltre la spesa',
-        'Apri il condominio',
-        '#/appartamenti/a1/condominio',
       ],
       [
         'todo',
@@ -191,9 +201,35 @@ describe('homeModel', () => {
     expect(home.rows[0]?.detail).toBe('da inviare');
   });
 
+  it('counts what a phrase would otherwise say once', () => {
+    const home = model([
+      board('a1', {
+        'conguaglio:da-inviare': 2,
+        'conguaglio:supplementare': 2,
+        'conguaglio:non-calcolabile': 2,
+        'conguaglio:dati-cambiati': 2,
+        'consumi:giallo': 2,
+      }),
+    ]);
+    expect(home.rows.map((r) => r.detail)).toEqual([
+      '2 da inviare · 2 conguagli supplementari da fare · ' +
+        '2 periodi non calcolabili · dati cambiati dopo la chiusura in 2 periodi',
+      '2 consumi sopra la media',
+    ]);
+    const one = model([
+      board('a1', { 'conguaglio:supplementare': 1, 'conguaglio:non-calcolabile': 1 }),
+    ]);
+    expect(one.rows[0]?.detail).toBe('conguaglio supplementare da fare · non calcolabile');
+  });
+
   it('makes no row for counts that ask for no action, and ignores unknown apartments', () => {
     const home = model([
-      board('a1', { 'conguaglio:voci-in-attesa': 2, 'conguaglio:mesi-senza-inquilini': 1 }),
+      board('a1', {
+        'conguaglio:voci-in-attesa': 2,
+        'conguaglio:mesi-senza-inquilini': 1,
+        'scadenza:da-pagare': 3,
+        'condominio:in-programma': 4,
+      }),
       board('gone', { 'scadenza:in-ritardo': 1 }),
     ]);
     expect(home.rows).toEqual([]);

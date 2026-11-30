@@ -1,7 +1,8 @@
 /*
  * The Home (home.ts) and the pieces other screens will reuse: page heading, buttons, grouped list,
  * status label, placeholders, page error. Figma components «Pulsante», «Riga elenco», «Card
- * appartamento», «Etichetta di stato». Loaded with the frame, so every selector sits under .shell.
+ * appartamento», «Etichetta di stato». Loaded only with the frame (shell-demo.ts); the selectors
+ * that must win over the frame's link and heading rules are written under .shell.
  */
 .shell .muted {
   color: var(--testo-secondario);
@@ -258,6 +259,9 @@
   max-width: 520px;
   padding-top: var(--spazio-24);
   text-align: center;
+}
+.page-error-text {
+  display: contents;
 }
 .page-error p {
   color: var(--testo-secondario);

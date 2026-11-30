@@ -82,8 +82,8 @@ export async function showShellDemo(): Promise<void> {
   let data: Loaded | undefined;
   let home: HomeState = { kind: 'loading' };
 
-  // Where the keyboard continues after a redraw: nowhere (first draw, data arriving), the new
-  // content (change of page), or the selector that caused it (the old one is gone with the frame).
+  // Where the keyboard continues after a redraw: nowhere (first draw), the new content (change
+  // of page), or the selector that caused it (the old one is gone with the frame).
   let focus: 'none' | 'main' | 'selector' = 'none';
   const draw = (): void => {
     const route = parseRoute(location.hash);
@@ -122,24 +122,24 @@ export async function showShellDemo(): Promise<void> {
     focus = 'main';
   };
 
+  // A redraw replaces the whole frame: if the keyboard was inside it, it continues from the content.
+  const redraw = (): void => {
+    focus = root.contains(document.activeElement) ? 'main' : 'none';
+    draw();
+  };
   const load = (): void => {
     home = { kind: 'loading' };
-    draw();
-    const failed = (reason: Extract<HomeState, { kind: 'error' }>['reason']): void => {
-      home = { kind: 'error', reason, onRetry: load };
-    };
-    source()
+    redraw();
+    // Whatever the folder threw counts as unreachable; no detail is shown or logged, it may hold
+    // paths. A mistake in the model or in the drawing below is not caught here.
+    void source()
+      .catch((): HomeData => ({ status: 'unreachable' }))
       .then((result) => {
         if (result.status === 'loaded') {
           data = result;
           home = { kind: 'ready', model: homeModel(result) };
-        } else failed(result.status);
-      })
-      // Whatever the folder threw: no detail is shown or logged, it may hold paths.
-      .catch(() => failed('unreachable'))
-      .finally(() => {
-        focus = 'none';
-        draw();
+        } else home = { kind: 'error', reason: result.status, onRetry: load };
+        redraw();
       });
   };
   window.addEventListener('hashchange', draw);
