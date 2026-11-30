@@ -11,7 +11,6 @@ import {
   apartmentFolder,
   billFileMove,
   hashBytes,
-  UnreadableRecordsError,
   importBill,
   inboxIndex,
   loadAll,
@@ -40,6 +39,11 @@ export interface RegisteredByItself {
   operationId: string;
   /** Relative to the folder of the group; absent when the PDF stays in Da_smistare. */
   filedTo?: string;
+  /**
+   * The move failed after the name was taken: an empty file is left here (relative path, on
+   * screen only) and must be removed by hand.
+   */
+  emptyFileAt?: string;
 }
 
 export interface InboxReport {
@@ -62,15 +66,17 @@ const PROFILES = '_app/dati/supplierProfile';
 
 /**
  * Reads every Da_smistare folder. `refused` when the core refuses to write (an operation left
- * half done) or the data of the group do not read: nothing more is read then.
+ * half done), the data of the group do not read or the folder stops answering: nothing more is
+ * read then, and the report says what was done before.
  */
 export async function readInbox(input: InboxInput): Promise<InboxResult> {
   const report: InboxReport = { registered: [], waiting: 0, skipped: [] };
   try {
     return { status: (await readAll(input, report)) ? 'read' : 'refused', ...report };
-  } catch (error) {
-    if (error instanceof UnreadableRecordsError) return { status: 'refused', ...report };
-    throw error;
+  } catch {
+    // Data that do not read (`UnreadableRecordsError`), a folder that stops answering: the
+    // reading stops, what was done is still reported. No detail: it may hold paths.
+    return { status: 'refused', ...report };
   }
 }
 
@@ -154,7 +160,10 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
         moved = 'failed';
       }
       if (moved === 'moved') entry.filedTo = filed;
-      else report.skipped.push({ file: name, why: 'not-moved' });
+      else {
+        if (moved === 'reserved-left') entry.emptyFileAt = filed;
+        report.skipped.push({ file: name, why: 'not-moved' });
+      }
     }
   }
   return true;

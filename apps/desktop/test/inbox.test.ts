@@ -255,6 +255,29 @@ describe('readInbox, the hard cases', () => {
     expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
   });
 
+  it('says where an empty file was left when the move failed half way', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const half = Object.assign(Object.create(store) as TauriStore, {
+      moveFile: () => Promise.resolve('reserved-left' as const),
+    });
+    const result = await readInbox({ store: half, readPdf, profileId: 'u-1', clock, newId });
+    expect(result.registered[0]?.emptyFileAt?.startsWith(`${FOLDER}/`)).toBe(true);
+    expect(result.registered[0]?.filedTo).toBeUndefined();
+  });
+
+  it('stops, keeping the report, when the folder stops answering', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const silent = Object.assign(Object.create(store) as TauriStore, {
+      list: () => Promise.reject(new Error('EIO /percorso')),
+    });
+    expect(await readInbox({ store: silent, readPdf, profileId: 'u-1', clock, newId })).toEqual({
+      status: 'refused',
+      registered: [],
+      waiting: 0,
+      skipped: [],
+    });
+  });
+
   it('reports what it did before the core stopped it', async () => {
     await putPdf('a.pdf', '%PDF luce ottobre');
     await putPdf('b.pdf', '%PDF luce novembre');
@@ -301,6 +324,17 @@ describe('recentOperations and undoAutomatic', () => {
     expect(await undoAutomatic(store, opId, who)).toBe('refused');
     // Read again: held for a person, not registered by itself (R418).
     expect(await run()).toMatchObject({ registered: [], waiting: 1 });
+  });
+
+  it('says where the empty file is when the PDF went back only half way', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const read = await run();
+    const half = Object.assign(Object.create(store) as TauriStore, {
+      moveFile: () => Promise.resolve('reserved-left' as const),
+    });
+    expect(await undoAutomatic(half, read.registered[0]?.operationId ?? '', who)).toBe(
+      'undone-empty-left',
+    );
   });
 
   it('undoes it but says so when the PDF cannot go back', async () => {

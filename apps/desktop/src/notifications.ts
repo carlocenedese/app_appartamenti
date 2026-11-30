@@ -64,6 +64,8 @@ export type UndoAutomaticResult =
   | 'undone'
   /** Undone, but the PDF could not go back to Da_smistare (moved by hand, or a file is there). */
   | 'undone-not-moved'
+  /** Undone; the PDF stayed in its folder and an empty file of its name is left in Da_smistare. */
+  | 'undone-empty-left'
   /** The core refused: a payment found for it, a folder not consistent, a file of several bills. */
   | 'refused';
 
@@ -75,13 +77,18 @@ export async function undoAutomatic(
 ): Promise<UndoAutomaticResult> {
   const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
   if (operation === undefined || !AUTO.has(operation.kind)) return 'refused';
-  const after = operation.changes[0]?.after as
-    { id?: string; fileHash?: string; fileDocument?: { pages: [number, number] } } | undefined;
-  const live = [
-    ...(await loadAll(store, 'bill', BillSchema)).records,
-    ...(await loadAll(store, 'instalment', InstalmentSchema)).records,
-  ].find((r) => r.id === after?.id);
-  if (live === undefined || after?.fileHash === undefined) return 'refused';
+  type After = { id?: string; fileHash?: string; fileDocument?: { pages: [number, number] } };
+  const liveIds = new Set(
+    [
+      ...(await loadAll(store, 'bill', BillSchema)).records,
+      ...(await loadAll(store, 'instalment', InstalmentSchema)).records,
+    ].map((r) => r.id),
+  );
+  // The same rule as `recentOperations`: the first record of the operation that is still live.
+  const after = operation.changes
+    .map((c) => c.after as After | undefined)
+    .find((a) => a?.id !== undefined && liveIds.has(a.id));
+  if (after?.fileHash === undefined) return 'refused';
   const pages = after.fileDocument?.pages ?? null;
   const undone = await undoBillImport(store, after.fileHash, who.profileId, who.clock, who.newId, {
     pages,
@@ -98,7 +105,9 @@ export async function undoAutomatic(
   if (apartment === undefined) return 'undone-not-moved';
   const { filed, inbox } = billFileMove(apartment, bill.filePath, bill.originalName);
   try {
-    return (await store.moveFile(filed, inbox)) === 'moved' ? 'undone' : 'undone-not-moved';
+    const moved = await store.moveFile(filed, inbox);
+    if (moved === 'moved') return 'undone';
+    return moved === 'reserved-left' ? 'undone-empty-left' : 'undone-not-moved';
   } catch {
     // The registration is undone already: say where the PDF is, not «riprova».
     return 'undone-not-moved';
@@ -118,6 +127,9 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   undone: 'Registrazione annullata: il PDF è tornato in Da_smistare.',
   'undone-not-moved':
     'Registrazione annullata. Il PDF non è tornato in Da_smistare da solo: spostalo tu.',
+  'undone-empty-left':
+    'Registrazione annullata. Il PDF è rimasto nella cartella della bolletta e in Da_smistare ' +
+    "c'è un file vuoto con il suo nome: togli il file vuoto e sposta il PDF in Da_smistare.",
   refused:
     'Non si può annullare: forse un pagamento è già collegato a questa bolletta, o la cartella va riparata.',
 };

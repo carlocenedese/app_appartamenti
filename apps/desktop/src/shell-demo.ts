@@ -329,12 +329,22 @@ export async function showShellDemo(): Promise<void> {
         );
       }
       const n = result.registered.length;
+      const moved = result.registered.filter((r) => r.filedTo !== undefined).length;
+      const empty = result.registered.flatMap((r) =>
+        r.emptyFileAt === undefined ? [] : [r.emptyFileAt],
+      );
       if (n > 0) {
-        toast(
-          n === 1
-            ? 'Robin ha registrato da solo una bolletta e spostato il PDF: la trovi in Notifiche.'
-            : `Robin ha registrato da solo ${String(n)} bollette e spostato i PDF: le trovi in Notifiche.`,
-        );
+        const what = n === 1 ? 'una bolletta' : `${String(n)} bollette`;
+        const stayed = n - moved;
+        const where =
+          moved === n
+            ? ' e spostato i PDF'
+            : stayed === n
+              ? '; i PDF sono rimasti in Da_smistare'
+              : `; ${String(stayed)} PDF ${stayed === 1 ? 'è rimasto' : 'sono rimasti'} in Da_smistare`;
+        const leftover =
+          empty.length === 0 ? '' : `. Togli a mano il file vuoto in ${empty.join(', ')}`;
+        toast(`Robin ha registrato da solo ${what}${where}${leftover}: le trovi in Notifiche.`);
       }
       if (n > 0 || result.waiting > 0 || result.status === 'refused') load();
     },

@@ -169,6 +169,8 @@ describe('TauriStore: moveFile', () => {
     );
     expect(await broken.moveFile('In/a.pdf', 'Dest/a.pdf')).toBe('reserved-left');
     expect(fs.files.has('/r/In/a.pdf')).toBe(true);
+    // The name was taken with an empty file, which stays (the app cannot delete).
+    expect(fs.files.get('/r/Dest/a.pdf')).toHaveLength(0);
   });
 });
 
