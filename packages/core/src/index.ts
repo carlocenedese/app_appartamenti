@@ -105,6 +105,7 @@ export type {
 } from './consumption';
 export * from './bill-import';
 export * from './corrections';
+export * from './income-months';
 export * from './dashboard';
 export * from './valid-from';
 export * from './commands';
