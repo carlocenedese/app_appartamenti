@@ -35,7 +35,7 @@ Schermate: [`01-home.svg`](01-home.svg) · [`02-conguaglio.svg`](02-conguaglio.s
 | `color.success`      | `#5EE0A0` | Menta: semaforo verde, «saldato», «nel CSV»                     |
 | `color.warning`      | `#FFD23F` | Giallo: semaforo giallo, «parziale», etichette di annualità     |
 | `color.danger`       | `#FF6B5B` | Corallo: semaforo rosso, «da pagare», contatore Da rivedere     |
-| `color.info`         | `#7CC8FF` | Azzurro: promemoria futuri, «da rimborsare», avatar di user2   |
+| `color.info`         | `#7CC8FF` | Azzurro: promemoria futuri, «da rimborsare», avatar di user2    |
 | `color.accent.peach` | `#FFB38A` | Avatar di user1, blocco Gas                                     |
 
 **Contrasto WCAG (calcolato):** tutti i colori pieni portano testo nero, mai bianco.

@@ -35,7 +35,7 @@ Schermate: `01-home.svg` (1440 × 900), `02-conguaglio.svg` (1440 × 900), `03-m
 | `success`                | sfera `#3DB45A`, testo `#1E6B33`, chip `#E1F5E6` | Verde: tutto a posto, saldato                   |
 | `warning`                | sfera `#FFC233`, testo `#7A4F00`, chip `#FFF3D1` | Giallo: cose da fare, parziale                  |
 | `danger`                 | sfera `#F0524F`, testo `#A3201F`, chip `#FDE4E2` | Rosso: scaduto, da pagare                       |
-| `accent.user2`          | `#7C66E0`                                        | Avatar di user2 (user1 è azzurro)              |
+| `accent.user2`           | `#7C66E0`                                        | Avatar di user2 (user1 è azzurro)               |
 
 ### Contrasto WCAG AA (calcolato)
 

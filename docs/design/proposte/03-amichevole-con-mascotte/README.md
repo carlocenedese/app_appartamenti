@@ -58,7 +58,7 @@ Un foglietto di bolletta con il bordo seghettato, l'angolo piegato color lavanda
 | `color.success` / `-soft` / `-text` | `#1FA463` / `#DDF7E8` / `#0F7A45` | Verde: tutto a posto, saldato             |
 | `color.warning` / `-soft` / `-text` | `#FFC23D` / `#FFF1CC` / `#8A5300` | Giallo: da fare, parziale                 |
 | `color.danger` / `-soft` / `-text`  | `#FF5A5F` / `#FFE3E3` / `#B4232A` | Rosso: scaduto, da pagare, saldo negativo |
-| Accenti illustrazione               | `#FF9DB4`, `#7CC8FF`, `#FF8A5B`   | Guance, goccia, avatar di user2          |
+| Accenti illustrazione               | `#FF9DB4`, `#7CC8FF`, `#FF8A5B`   | Guance, goccia, avatar di user2           |
 
 **Contrasto WCAG (calcolato):** testo `#2A2140` su sfondo `#FFF8EE` 14,3 : 1 e su bianco 15,1 : 1; testo secondario `#6B6380` su bianco 5,6 : 1 e su sfondo 5,4 : 1; bianco su primario 6,0 : 1; testi delle chip: verde 4,8 : 1, giallo 5,6 : 1, rosso 5,4 : 1, viola 6,4 : 1. Tutto supera AA (4,5 : 1). Il verde pieno `#1FA463` con testo bianco arriva a 3,2 : 1, quindi si usa solo come fondo di icone, mai come fondo di testo. Il giallo pieno porta icone scure (9,4 : 1).
 
