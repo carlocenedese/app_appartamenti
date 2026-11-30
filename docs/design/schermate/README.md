@@ -27,12 +27,15 @@ Dati inventati: tre appartamenti (Via dei Tigli 4, Corte degli Olmi 2, Vicolo de
 | 12 | Appartamento · Storico | barre Incassato (affitto; bollette = forfait più conguagli versati) e Costi (bollette e utenze, condominio, imposte, straordinarie) per annualità; tabella con incassato, costi, conguaglio e stato; 12b: voci di una barra al passaggio del mouse; 12c: legenda degli stati | 25 |
 | 13 | Appartamento · Excel | i due file, cella modificata a mano da tenere o scartare, versioni | 29 |
 | 14 | Subentro · passo 3 | passi della procedura, prospetto della caparra da restituire | 17, 26 |
+| 14.1–14.6 | Subentro · passi 1, 2, 4, 5, 6 | date (mesi interi, camera, consegna chiavi), bollette di chi esce per tipologia (€ 168,40), modulo di restituzione, invio e bonifico da fare, nuova inquilina | 17, 26, 42 |
 | 15 | Scadenze e pagamenti | filtri di stato, voci con intestatario, pagamento cercato nell'estratto | 23, 30 |
 | 16 | Saldo tra conti | quanto un conto deve all'altro, voce per voce | 24 |
 | 17 | Tasse e stime | stima, pagato, ancora previsto, differenza per contribuente | 34 |
 | 18 | Impostazioni | cartella del gruppo, persone, aggiornamenti | 36, 37 |
 | 19 | Ricerca globale (Ctrl K) | risultati raggruppati per tipo | 29 |
 | 20 | Aggiungi appartamento | finestra a passi, passo 1 | 27 |
+| 20.2–20.5 | Aggiungi appartamento · passi 2–5 | locatore, IBAN finto e dati catastali; periodo di conguaglio ed esercizio condominiale; canone per camera; cartelle e link condivisi | 27, 42 |
+| 02c, 02d | Home · caricamento, cartella non raggiungibile | blocchi grigi al posto dei dati; errore con «Riprova» e «Scegli un'altra cartella» | STATO-BACKEND |
 | 21 | Stati e avvisi | sola lettura, cartella da riparare, versione da tenere, riapertura con motivo, stato vuoto, documento illeggibile, allarme consumi, conferma con Annulla | STATO-BACKEND |
 
 ## Illustrazioni del benvenuto
@@ -136,7 +139,7 @@ Scelte di user1 dopo l'analisi delle schermate (la prima opzione di ogni punto).
 
 - **Pulsante icona** (componente nuovo, pagina Componenti): Semplice, Contorno e Primario, taglia Piccolo (32 px) e Grande (44 px). Sostituisce i 23 pulsanti a sola icona disegnati a mano (tre puntini di 07, 07b e 15, cartella della 13, chiudi della 20) e le frecce della 14.
 - **Frazioni con la barra, ovunque (30 novembre 2026):** user1 ha scelto «4/4» invece di «4 su 4» in tutte le schermate, chiare e scure, e nei componenti: «2/5 saldati», «Saldato: 3/5», «Affitti: 4/4 in regola», «3/5 inquilini da saldare», «Link alle cartelle condivise: 6/6». Resta «2O/12/2026» nella 03, che è l'esempio voluto di lettura sbagliata.
-- **Carattere di sistema (30 novembre 2026):** user1 ha scelto il carattere di sistema al posto di Inter, che ha licenza OFL, non ammessa. In Figma il modo «Banca · Indaco» delle variabili `carattere/*` ora vale SF Pro, e i pesi «Semi Bold» si chiamano «Semibold». Legati alle variabili anche i 17 testi dei componenti e i 2 testi per pagina che avevano Inter scritto a mano. Le altre vesti e la pagina Componenti, che si vede nel modo Casa · Sistema, restano in Inter.
+- **Carattere di sistema (30 novembre 2026):** user1 ha scelto il carattere di sistema al posto di Inter, che ha licenza OFL, non ammessa. In Figma resta Inter come segnaposto (vedi la sezione del 30 novembre più sotto). Legati alle variabili anche i 17 testi dei componenti e i 2 testi per pagina che avevano il carattere scritto a mano.
 - **Frecce nei percorsi con la barra dei passi:** anche nella 20 «Avanti» è la freccia primaria; «Annulla» resta a parole. Il benvenuto resta con i pulsanti scritti.
 - **Importi a destra anche nella 13.**
 - **Importo colorato solo nelle card riassuntive** (16); nelle tabelle resta l'icona. Nessuna modifica: era già così.
@@ -145,9 +148,9 @@ Scelte di user1 dopo l'analisi delle schermate (la prima opzione di ogni punto).
 - **Riquadro saldo:** il componente è stato rifatto uguale al riquadro della Home (saldo, data, flusso di cassa) e ora Home e P2 lo usano. Nella guida è in una riga tutta sua.
 - **Suggerimento passo · subentro** (componente nuovo): un testo per ognuno dei sei passi. I testi dei passi 4, 5 e 6 vengono dal vecchio pannello «Dopo questo passo»; quelli dei passi 1, 2 e 3 sono una proposta da confermare.
 - **Tema scuro:** pagina nuova **«Schermate · Banca Indaco scuro»** con le stesse 41 schermate, modo «Scuro» sulle cornici. Nessun colore cambiato a mano. Le illustrazioni del benvenuto hanno colori fissi e restano uguali. Il prototipo cliccabile c'è solo sulle schermate chiare. La pagina scura è una copia: dopo ogni giro di modifiche alle schermate chiare va rigenerata.
-- **Scelta del tema (18):** card «Aspetto» con il controllo «Chiaro | Scuro»; la voce del menu è «Lingua e aspetto». Vale per il computer, non per il gruppo.
+- **Scelta del tema (18):** card «Aspetto» con il controllo «Chiaro | Scuro | Come il computer» (terza voce aggiunta il 30 novembre 2026); la voce del menu è «Lingua e aspetto». Vale per il computer, non per il gruppo.
 - **Prototipo:** i collegamenti esistenti sono rimasti (366 nodi cliccabili sulla pagina chiara); i pezzi sostituiti oggi non ne avevano. In `prototipo-collegamenti.js` le righe delle card della Home e della P2 non hanno più `n: 1`, perché nel Riquadro saldo i nomi nascosti non si contano più. Lo script non è stato rilanciato per intero.
-- **Non rifatti:** le immagini a 1024 px e `robin-avvisi.png`.
+- **Immagini:** rifatte il 30 novembre 2026 (vedi sotto).
 - **Regole per il front end:** `docs/design/REGOLE-FRONTEND.md` (token chiari e scuri, struttura, componenti, importi, tastiera).
 
 ## Note di user1 in Figma (27 novembre 2026), applicate
@@ -201,7 +204,7 @@ Tutte le schermate si adattano quando la cornice si stringe da 1440 a 1024 px (b
 
 ## Non disegnato
 
-Schede Moduli dell'appartamento, registro delle modifiche, i passi 2-5 di «Inizia da zero», la fine del percorso da zero, utenze e collegamento di un'utenza (già presenti nell'app come schermate provvisorie), gli altri passi del subentro e del nuovo appartamento, layout stretto, telefono, tema scuro.
+Schede Moduli dell'appartamento, registro delle modifiche, i passi 2-5 di «Inizia da zero», la fine del percorso da zero, utenze e collegamento di un'utenza (già presenti nell'app come schermate provvisorie), telefono. (Disegnati il 30 novembre 2026: gli altri passi del subentro e del nuovo appartamento, il tema scuro.)
 
 ## Audit e scelte A/B (24 novembre 2026)
 
@@ -281,3 +284,17 @@ Storico (12), richiesta di user1 del 24 novembre 2026:
 - La cedolare secca entra nei costi (user1, 24 novembre 2026): nelle imposte ci sono IMU, registro e cedolare. Come dividerla tra gli appartamenti non è deciso. Nel disegno la quota è in proporzione ai canoni dell'annualità (€ 2.700,00 nel 2025-26 per Via dei Tigli 4). Richiesta R-G7.
 
 Da decidere più avanti: anche Scadenze e pagamenti (15) ha i filtri di stato a pillola. Con la scelta 7 si possono portare a un menu come nelle Bollette.
+
+## Passi mancanti, stati, prototipo e immagini (30 novembre 2026)
+
+user1 ha confermato le mie proposte di comportamento (ora sezione 7 di `REGOLE-FRONTEND.md`) e tiene «per ora» i testi dei suggerimenti sui passi 1–3 del subentro.
+
+- **Subentro, passi 1, 2, 4, 5, 6 (14.1–14.6):** stessa pagina della 14, stessa scheda con le righe. Le cifre sono quelle della 14: le bollette del passo 2 (€ 52,30 + € 61,80 + € 14,60 + € 27,90 + € 11,80) fanno € 168,40; il bonifico del passo 5 è € 325,45. Il passo 1 chiede mesi, non giorni (sezione 17: si registrano uscita ed entrata con il mese), più il giorno di consegna delle chiavi che serve al modulo. Il suggerimento del passo 2 ora dice «fino al mese di uscita compreso». Il passo 1 non ha la freccia indietro; il passo 6 chiude con «Concludi il subentro».
+- **Aggiungi appartamento, passi 2–5 (20.2–20.5):** locatore, IBAN e dati catastali finti e ben riconoscibili (IT00 X000…, foglio 00); periodo di conguaglio ed esercizio condominiale come impostazioni dell'appartamento, nessun tasso o regola fiscale; un canone per camera, con il forfait dentro; la cartella dell'appartamento e il link condiviso, che si può incollare anche dopo. Dal passo 2 «Annulla» lascia il posto alla freccia indietro; la ✕ in alto chiude. L'ultimo passo chiude con «Crea appartamento».
+- **Stati:** 02c Home in caricamento (blocchi grigi del colore `secondario/tenue`, la riga account dice «Lettura della cartella…») e 02d cartella non raggiungibile (Robin · avviso rosso, ultimo aggiornamento riuscito, «Scegli un'altra cartella» e «Riprova»). È il modello per tutte le schermate, non uno stato disegnato per ognuna.
+- **Tema:** terza voce «Come il computer» nella 18.
+- **Carattere in Figma:** il modo Banca · Indaco era passato a SF Pro, ma SF Pro è un carattere locale del Mac e gli strumenti che modificano il file non riescono a impaginarlo (i testi nuovi uscivano larghi zero). Il file è tornato a Inter come segnaposto; nell'app resta il carattere di sistema.
+- **Prototipo:** `prototipo-collegamenti.js` ha i nuovi passi e due flussi in più («5 · Subentro, dal primo passo», «6 · Aggiungi appartamento»). Rilanciato per intero: 471 collegamenti, 506 nodi cliccabili (erano 366: in più le 11 schermate nuove con barra laterale, ricerca e briciole), nessun collegamento mancante.
+- **Pagina scura:** rigenerata da zero, 52 schermate. Confronto nodo per nodo con le chiare (10.896 nodi): nessuna differenza di testo, visibilità o struttura; 4 pitture con l'opacità persa nella copia, rimesse a posto. «Scuro» selezionato nella 18, etichetta della 21 aggiornata.
+- **Immagini a 1024 px:** rifatte le otto di `larghezza-1024/`. Controllo a 1024 sulle 11 schermate nuove: due testi uscivano dal campo («In ordine, nessun danno» nella 14.4, «Inizio dell'esercizio condominiale» nella 20.3), accorciati in «In ordine» ed «Esercizio da». Le altre schermate non sono state ricontrollate a 1024 questa volta: il carattere in Figma è sempre Inter, come quando sono state provate il 26 novembre. Nella 14 a 1024 i passi vanno su due righe e il suggerimento del passo 4 è stato spostato sotto il passo solo per l'immagine.
+- **`robin-avvisi.png`:** riesportata dal riquadro «Robin · avviso · prova» della pagina Componenti, che non è cambiato: l'immagine è uguale a prima e non mostra la variante «Tutto bene» né la misura di 40 px usata negli avvisi.

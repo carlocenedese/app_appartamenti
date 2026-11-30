@@ -15,6 +15,9 @@ const S = {
   s10: '52:3657', s11: '31:1696', s12: '31:1954', s12b: '56:3466', s12c: '56:3793',
   s13: '32:2128', s14: '32:2394', s15: '33:1915', s16: '33:2251', s17: '33:2464',
   s18: '33:2746', s19: '34:2605', s20: '34:2774',
+  s14_1: '179:7646', s14_2: '179:7895', s14_4: '179:8121', s14_5: '179:8352', s14_6: '179:8579',
+  s20_2: '180:5190', s20_3: '180:5405', s20_4: '180:5614', s20_5: '180:5853',
+  home_car: '180:6064', home_err: '180:6378',
   p2: '82:4238', p3a: '83:4894', p3b: '83:4926', p4a: '83:4947', p4b: '83:4493', p5: '83:4880',
 };
 
@@ -78,11 +81,33 @@ const L = [
   [S.s07, 'Tipologia: tutte', 'go', S.s07b], [S.s07b, '@frame', 'go', S.s07],
   [S.s12, '#56:3428', 'go', S.s12b, { hover: true, click: true }], [S.s12b, '@frame', 'go', S.s12],
   [S.s12c, '@frame', 'go', S.s12], // la legenda degli stati si apre al passaggio sulla «i» (componente Info legenda)
+
+  // 7 · Subentro, i sei passi: frecce ‹ e › in fondo (per id: sono Pulsante icona senza testo)
+  [S.s14_1, '#179:7715', 'go', S.s14_2, { tr: 'avanti' }],
+  [S.s14_2, '#179:7961', 'go', S.s14_1, { tr: 'indietro' }], [S.s14_2, '#179:7964', 'go', S.s14, { tr: 'avanti' }],
+  [S.s14, '#172:4818', 'go', S.s14_2, { tr: 'indietro' }], [S.s14, '#172:4822', 'go', S.s14_4, { tr: 'avanti' }],
+  [S.s14_4, '#179:8187', 'go', S.s14, { tr: 'indietro' }], [S.s14_4, '#179:8190', 'go', S.s14_5, { tr: 'avanti' }],
+  [S.s14_5, '#179:8418', 'go', S.s14_4, { tr: 'indietro' }], [S.s14_5, '#179:8421', 'go', S.s14_6, { tr: 'avanti' }],
+  [S.s14_6, '#179:8645', 'go', S.s14_5, { tr: 'indietro' }], [S.s14_6, '#179:8826', 'go', S.s09],
+  [S.s14_1, 'Salva ed esci', 'go', S.s09], [S.s14_2, 'Salva ed esci', 'go', S.s09], [S.s14_4, 'Salva ed esci', 'go', S.s09],
+  [S.s14_5, 'Salva ed esci', 'go', S.s09], [S.s14_6, 'Salva ed esci', 'go', S.s09],
+
+  // 8 · Aggiungi appartamento, cinque passi nella finestra
+  [S.s05, '#43:2999', 'go', S.s20],
+  [S.s20, '#172:4826', 'go', S.s20_2, { tr: 'avanti' }], [S.s20, 'Annulla', 'go', S.s05], [S.s20, '#172:4772', 'go', S.s05],
+  [S.s20_2, '#180:5402', 'go', S.s20, { tr: 'indietro' }], [S.s20_2, '#180:5234', 'go', S.s20_3, { tr: 'avanti' }], [S.s20_2, '#180:5210', 'go', S.s05],
+  [S.s20_3, '#180:5611', 'go', S.s20_2, { tr: 'indietro' }], [S.s20_3, '#180:5449', 'go', S.s20_4, { tr: 'avanti' }], [S.s20_3, '#180:5425', 'go', S.s05],
+  [S.s20_4, '#180:5850', 'go', S.s20_3, { tr: 'indietro' }], [S.s20_4, '#180:5658', 'go', S.s20_5, { tr: 'avanti' }], [S.s20_4, '#180:5634', 'go', S.s05],
+  [S.s20_5, '#180:6055', 'go', S.s20_4, { tr: 'indietro' }], [S.s20_5, '#180:6058', 'go', S.s05], [S.s20_5, '#180:5873', 'go', S.s05],
+
+  // 9 · Stati della Home: un clic torna alla Home normale
+  [S.home_car, '@frame', 'go', S.home], [S.home_err, 'Riprova', 'go', S.home],
 ];
 
 const FLOWS = [
   ['1 · Primo avvio', S.b1], ['2 · Una mattina dalla Home', S.home],
   ['3 · Conguaglio: segnare un saldo', S.s08], ['4 · Girare in un appartamento', S.s05],
+  ['5 · Subentro, dal primo passo', S.s14_1], ['6 · Aggiungi appartamento', S.s20],
 ];
 
 // ---------------------------------------------------------------------------------------------

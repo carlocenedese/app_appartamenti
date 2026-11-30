@@ -2,8 +2,8 @@
 
 Queste regole valgono per chi scrive l'interfaccia in `apps/desktop`. La fonte è il file Figma «Robin · stile master» (https://www.figma.com/design/opA0ze2GoaeMdNWvWKNuvI):
 
-- pagina **Schermate · Banca Indaco chiaro**: 41 schermate, tema chiaro;
-- pagina **Schermate · Banca Indaco scuro**: le stesse 41, tema scuro;
+- pagina **Schermate · Banca Indaco chiaro**: 52 schermate, tema chiaro;
+- pagina **Schermate · Banca Indaco scuro**: le stesse 52, tema scuro;
 - pagina **Componenti**: i pezzi riusati;
 - pagina **Banca moderna · Indaco**: la guida di stile, chiara e scura.
 
@@ -66,7 +66,7 @@ Grafico dello Storico: incassi affitto `#3730A3` | `#A5B4FC`, incassi bollette `
 
 ### Caratteri
 
-Il carattere di sistema, nessun file di caratteri nel pacchetto e niente caricato da rete (scelta di user1 del 30 novembre 2026: così non serve nessuna licenza). In Figma le schermate usano SF Pro.
+Il carattere di sistema, nessun file di caratteri nel pacchetto e niente caricato da rete (scelta di user1 del 30 novembre 2026: così non serve nessuna licenza). In Figma le schermate restano in Inter, che fa da segnaposto: SF Pro è un carattere locale del Mac e gli strumenti che modificano il file non lo sanno impaginare. Inter e SF Pro hanno misure vicine; le larghezze vanno comunque ricontrollate nell'app vera.
 
 ```css
 font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -91,7 +91,7 @@ Su macOS esce SF Pro, su Windows Segoe UI: l'app si vede un po' diversa sui due 
 ## 2. Tema chiaro e scuro
 
 - I due temi cambiano solo i valori dei token: nessun componente ha regole sue per lo scuro.
-- La scelta sta in **Impostazioni · Lingua e aspetto**, card «Aspetto», controllo a due voci **Chiaro | Scuro** (schermata 18). Vale per questo computer, non per il gruppo.
+- La scelta sta in **Impostazioni · Lingua e aspetto**, card «Aspetto», controllo a tre voci **Chiaro | Scuro | Come il computer** (schermata 18); «Come il computer» segue il tema di macOS o Windows (`prefers-color-scheme`). Vale per questo computer, non per il gruppo.
 - Il cambio è immediato, senza riavvio (così dice il testo della card).
 - Contrasto da rispettare in entrambi i temi: testo almeno 4,5:1 sul suo fondo; icone, fili dei campi e anello del fuoco almeno 3:1.
 - Le illustrazioni del benvenuto (01-1…01-5) hanno colori fissi e restano uguali nei due temi.
@@ -174,24 +174,24 @@ Le cose vecchie stanno chiuse: nell'Excel (13) le versioni precedenti sono nella
 - Finestre e pannelli: il fuoco entra all'apertura, resta dentro e torna al punto di partenza alla chiusura; Esc chiude.
 - Interfaccia e messaggi in italiano; nomi nel codice in inglese. Nessun dato personale nei log.
 
-## 7. Proposte mie, da confermare
+## 7. Comportamenti confermati da user1 (30 novembre 2026)
 
-Queste regole non vengono da una schermata né da una scelta di user1: sono proposte.
+Non vengono da una schermata: le ho proposte io e user1 le ha confermate.
 
 - Il messaggio a comparsa sparisce da solo dopo 5 secondi.
 - La verifica di un campo parte quando si esce dal campo, non a ogni tasto.
 - Animazioni tra 150 e 300 ms, solo su opacità e posizione; con «riduci movimento» attivo nel sistema si spengono.
-- Al primo avvio il tema è Chiaro. La scelta si salva nelle impostazioni locali del computer, non nella cartella condivisa.
+- Al primo avvio il tema è Chiaro (anche ora che c'è «Come il computer»). La scelta si salva nelle impostazioni locali del computer, non nella cartella condivisa.
 - Bersagli di almeno 32 px nelle righe e 44 px per le azioni principali (le misure del componente «Pulsante icona»).
 
 ## 8. Da decidere
 
-- **Testi dei suggerimenti sui passi 1, 2 e 3 del subentro:** sono una proposta.
+- **Testi dei suggerimenti sui passi 1, 2 e 3 del subentro:** user1 li tiene «per ora» (30 novembre 2026): provvisori, non definitivi. Il passo 2 ora dice «fino al mese di uscita compreso», come la sezione 17 della specifica.
+- **Conguaglio provvisorio di chi esce:** per i mesi di cui la bolletta non è ancora arrivata, Robin stima o lascia fuori? Nella 14.2 ci sono solo le bollette, con la nota che una bolletta tardiva si chiede a parte. È una regola di calcolo: decide user1.
 
 ## 9. Cosa non è ancora disegnato
 
-- Gli stati di caricamento e di errore di ogni schermata (ci sono solo gli esempi della 21).
-- I passi 1, 2, 4, 5 e 6 del subentro e i passi 2–5 del nuovo appartamento.
-- La voce «Come il computer» per il tema: oggi la scelta è solo Chiaro o Scuro.
+- Gli stati di caricamento e di errore di ogni singola schermata. Ci sono il modello e due esempi sulla Home: 02c (caricamento, blocchi grigi al posto di testi e cifre) e 02d (cartella non raggiungibile), più gli stati della 21. Le altre schermate seguono lo stesso modello.
+- I passi 2–5 di «Inizia da zero» e la fine di quel percorso.
 - Il prototipo cliccabile esiste solo per le schermate chiare.
-- La pagina scura è una copia di quella chiara: dopo ogni giro di modifiche alle schermate chiare va rigenerata.
+- La pagina scura è una copia di quella chiara: dopo ogni giro di modifiche alle schermate chiare va rigenerata (ultima volta il 30 novembre 2026, 52 schermate, confronto nodo per nodo senza differenze).
