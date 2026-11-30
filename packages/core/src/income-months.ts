@@ -12,6 +12,7 @@ import { cents } from './money';
 import type { Cents } from './money';
 import { addMonths, monthsInPeriod } from './period';
 import type { ISODate, YearMonth } from './period';
+import { ADVANCE_MONTHS } from './income';
 import { compareText } from './text';
 
 /** A month a payment could be for. */
@@ -19,17 +20,19 @@ export interface RentMonth {
   month: YearMonth;
   /** Rent plus flat charge of the stay present that month. */
   due: Cents;
-  /** Confirmed `canone` payments for the month (`forMonth`, else the month of their date). */
+  /**
+   * Confirmed `canone` payments for the month (`forMonth`, else the month of their date), net,
+   * and never below zero (a refund does not make a month owe more, as `paidKeys`).
+   */
   paid: Cents;
 }
 
-/** How far after the payment a month can be chosen (an advance, as B5: up to 12 months). */
-const AHEAD = 12;
-
 /**
  * The months of the stays of `tenantId` in `apartmentId` from the first one up to 12 months after
- * the month of `date`, oldest first, each with what is due and paid. A month with no stay present
- * is left out (nothing is due then).
+ * the month of `date` (`ADVANCE_MONTHS`, as B5), oldest first, each with what is due and paid. A
+ * month with no stay present is left out (nothing is due then). A month before the one of `date`
+ * is there only when the statements cover it in full (`covered`, R112) or something was paid for
+ * it, as B5 takes the earlier months; the month of `date` and the later ones (an advance) always.
  */
 export function rentMonths(input: {
   tenancies: readonly Tenancy[];
@@ -37,6 +40,8 @@ export function rentMonths(input: {
   apartmentId: string;
   tenantId: string;
   date: ISODate;
+  /** `coveredMonths` of the apartment. */
+  covered: ReadonlySet<YearMonth>;
 }): RentMonth[] {
   const stays = input.tenancies
     .filter(
@@ -45,8 +50,10 @@ export function rentMonths(input: {
     )
     .sort((a, b) => compareText(a.from, b.from));
   const [first] = stays;
-  if (first === undefined) return [];
-  const last = addMonths(input.date.slice(0, 7) as YearMonth, AHEAD);
+  const dateMonth = input.date.slice(0, 7) as YearMonth;
+  const last = addMonths(dateMonth, ADVANCE_MONTHS);
+  // No stay, or one that starts after the months a payment can be for: nothing to choose.
+  if (first === undefined || first.from > last) return [];
   const paid = new Map<YearMonth, number>();
   for (const p of input.payments) {
     if (
@@ -63,13 +70,12 @@ export function rentMonths(input: {
   }
   const months: RentMonth[] = [];
   for (const month of monthsInPeriod(`${first.from}-01` as ISODate, `${last}-01` as ISODate)) {
+    // The oldest stay present that month, as the stays are sorted (overlaps are refused elsewhere).
     const stay = stays.find((t) => isPresent(t, month));
     if (stay === undefined) continue;
-    months.push({
-      month,
-      due: cents(stay.monthlyRent + stay.monthlyForfait),
-      paid: cents(paid.get(month) ?? 0),
-    });
+    const net = Math.max(paid.get(month) ?? 0, 0);
+    if (month < dateMonth && net === 0 && !input.covered.has(month)) continue;
+    months.push({ month, due: cents(stay.monthlyRent + stay.monthlyForfait), paid: cents(net) });
   }
   return months;
 }
@@ -79,13 +85,17 @@ export interface RentParts {
   parts: { kind: 'canone'; forMonth: YearMonth; amount: Cents }[];
   /** What the chosen months cannot take: more months are needed (or it is an excess, B5). */
   leftover: Cents;
-  /** Chosen months with nothing left to pay, or with no stay: they take nothing. */
+  /**
+   * Chosen months that take nothing: nothing left to pay, not among `months`, or after the amount
+   * was all taken by older ones.
+   */
   ignored: YearMonth[];
 }
 
 /**
  * The parts of `amount` (a positive transfer) over the chosen months: from the oldest, each month
- * takes what it still has to pay (`due − paid`), up to what is left; the last one in part.
+ * takes what it still has to pay (`due − paid`), up to what is left; the last one in part. Throws
+ * for an amount that is not positive: the screen offers it only for incoming transfers.
  */
 export function rentParts(
   months: readonly RentMonth[],

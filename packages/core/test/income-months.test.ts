@@ -46,6 +46,7 @@ describe('rentMonths', () => {
       apartmentId: 'apt-1',
       tenantId: 't-1',
       date: isoDate('2026-11-05'),
+      covered: new Set<YearMonth>(['2026-09' as YearMonth, '2026-10' as YearMonth]),
     });
     expect(months[0]).toEqual({ month: '2026-09', due: 48000, paid: 48000 });
     expect(months[1]).toEqual({ month: '2026-10', due: 48000, paid: 20000 });
@@ -56,21 +57,61 @@ describe('rentMonths', () => {
   it('follows a change of rent and leaves out the months with no stay', () => {
     const months = rentMonths({
       tenancies: [
-        stay({ to: '2026-10' as never }),
-        stay({ id: 'ten-2', from: '2026-12' as never, monthlyRent: cents(42000) }),
+        stay({ to: m('2026-10') }),
+        stay({ id: 'ten-2', from: m('2026-12'), monthlyRent: cents(42000) }),
       ],
       payments: [],
       apartmentId: 'apt-1',
       tenantId: 't-1',
       date: isoDate('2026-11-05'),
+      covered: new Set<YearMonth>(['2026-09' as YearMonth, '2026-10' as YearMonth]),
     });
-    expect(months.map((x) => [x.month, x.due])).toEqual(
-      expect.arrayContaining([
-        ['2026-10', 48000],
-        ['2026-12', 50000],
-      ]),
-    );
-    expect(months.some((x) => x.month === '2026-11')).toBe(false);
+    expect(months.slice(0, 3).map((x) => [x.month, x.due])).toEqual([
+      ['2026-09', 48000],
+      ['2026-10', 48000],
+      ['2026-12', 50000],
+    ]);
+  });
+
+  it('takes an earlier month only when covered or paid, and never counts a refund as owing more', () => {
+    const months = rentMonths({
+      tenancies: [stay({ from: m('2026-06') })],
+      payments: [pay('2026-07', 20000), pay('2026-08', -5000, { id: 'refund' })],
+      apartmentId: 'apt-1',
+      tenantId: 't-1',
+      date: isoDate('2026-11-05'),
+      covered: new Set([m('2026-09')]),
+    });
+    expect(months.slice(0, 3)).toEqual([
+      { month: '2026-07', due: 48000, paid: 20000 },
+      { month: '2026-09', due: 48000, paid: 0 },
+      { month: '2026-11', due: 48000, paid: 0 },
+    ]);
+  });
+
+  it('is empty for a stay that starts after the months a payment can be for', () => {
+    expect(
+      rentMonths({
+        tenancies: [stay({ from: m('2028-01') })],
+        payments: [],
+        apartmentId: 'apt-1',
+        tenantId: 't-1',
+        date: isoDate('2026-11-05'),
+        covered: new Set(),
+      }),
+    ).toEqual([]);
+  });
+
+  it('leaves out deleted stays and payments', () => {
+    const months = rentMonths({
+      tenancies: [stay(), stay({ id: 'old', from: m('2026-01'), deleted: true })],
+      payments: [pay('2026-11', 48000, { deleted: true })],
+      apartmentId: 'apt-1',
+      tenantId: 't-1',
+      date: isoDate('2026-11-05'),
+      covered: new Set(),
+    });
+    expect(months[0]).toEqual({ month: '2026-11', due: 48000, paid: 0 });
   });
 
   it('is empty for a tenant with no stay there', () => {
@@ -81,6 +122,7 @@ describe('rentMonths', () => {
         apartmentId: 'apt-2',
         tenantId: 't-1',
         date: isoDate('2026-11-05'),
+        covered: new Set(),
       }),
     ).toEqual([]);
   });
@@ -122,6 +164,10 @@ describe('rentParts and proposedRentMonths', () => {
       leftover: 0,
       ignored: ['2026-10', '2030-01'],
     });
+    // A month chosen after the amount is all taken takes nothing.
+    expect(rentParts(months, [m('2026-11'), m('2027-01')], cents(1000)).ignored).toEqual([
+      '2027-01',
+    ]);
     expect(() => rentParts(months, [m('2026-11')], cents(0))).toThrow(RangeError);
     expect(() => rentParts(months, [m('2026-11')], cents(-5))).toThrow(RangeError);
   });

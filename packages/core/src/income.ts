@@ -475,7 +475,7 @@ export interface RentExcess {
 }
 
 /** shortcut: an advance looks 12 months ahead at most; a longer advance is a credit until then. */
-const ADVANCE_MONTHS = 12;
+export const ADVANCE_MONTHS = 12;
 
 export function rentExcesses(input: {
   tenancies: Tenancy[];
