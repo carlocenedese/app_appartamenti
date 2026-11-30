@@ -440,6 +440,8 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     });
     expect(docs[0]?.reading?.fileName).toBe('dubbio.pdf');
     expect(docs[0]?.reasons.length).toBeGreaterThan(0);
+    // Read held, but never undone: the reason of an undone registration does not show.
+    expect(docs[0]?.reasons.some((r) => r.includes('annullata'))).toBe(false);
     expect((await readJournal(store)).operations).toHaveLength(before);
   });
 

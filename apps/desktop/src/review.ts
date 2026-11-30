@@ -20,8 +20,9 @@ export interface ReviewInput {
   /** Shows another document (the caller draws again). */
   onShow: (index: number) => void;
   /**
-   * After an action of the person (a confirmation, a «Salta», a «Non è una bolletta»): the
-   * keyboard continues from the document now shown. Not on the first opening of the page.
+   * After an action of the person (a confirmation, «Salta», «Non è una bolletta», «Precedente»,
+   * «Successivo»: the button pressed is gone): the keyboard continues from the document now
+   * shown. Not on the first opening of the page.
    */
   focusOnDraw?: boolean;
   onConfirm: (
@@ -321,12 +322,14 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
             input.onDone();
           } else {
             busy(false);
+            dismiss.focus();
             problem.textContent =
               'Non è stato possibile metterlo da parte: la cartella va controllata.';
           }
         },
         () => {
           busy(false);
+          dismiss.focus();
           problem.textContent = 'Non è stato possibile metterlo da parte. Riprova tra poco.';
         },
       );
@@ -396,12 +399,14 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
           if (done) input.onDone();
           else {
             dismiss.disabled = false;
+            dismiss.focus();
             problem.textContent =
               'Non è stato possibile metterlo da parte: la cartella va controllata.';
           }
         },
         () => {
           dismiss.disabled = false;
+          dismiss.focus();
           problem.textContent = 'Non è stato possibile metterlo da parte. Riprova tra poco.';
         },
       );

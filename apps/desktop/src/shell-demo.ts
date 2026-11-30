@@ -322,16 +322,18 @@ export async function showShellDemo(): Promise<void> {
             onDismiss: dismiss,
             toast,
             onDone: () => {
+              // The data again (counter, Home), and with them this page: its drawings move the
+              // keyboard to the document shown until the data have arrived.
               afterAction = true;
-              showReview(outlet);
               load();
             },
           });
         };
         draw(Math.min(reviewIndex, Math.max(docs.length - 1, 0)), afterAction);
-        afterAction = false;
+        if (!loading) afterAction = false;
       },
       () => {
+        afterAction = false;
         outlet.replaceChildren(
           el('h1', '', 'Da rivedere'),
           el('p', 'banner-error', 'Non è stato possibile leggere i documenti da rivedere.'),
@@ -398,8 +400,12 @@ export async function showShellDemo(): Promise<void> {
     if (inside || toContent) ((same && root.querySelector<HTMLElement>(same)) || main).focus();
   };
   let loads = 0;
+  // True while the data are being read again: the drawings of «Da rivedere» in between keep
+  // the intent of the last action (see `afterAction`).
+  let loading = false;
   const load = (retry = false): void => {
     const turn = (loads += 1);
+    loading = true;
     const failed = (reason: Extract<HomeState, { kind: 'error' }>['reason']): void => {
       home = { kind: 'error', reason, onRetry: () => load(true) };
     };
@@ -416,6 +422,7 @@ export async function showShellDemo(): Promise<void> {
       ),
     ]).then(([result, found]) => {
       if (turn !== loads) return; // a newer load is on its way
+      loading = false;
       reasons = found ?? [];
       assessFailed = found === undefined;
       try {
@@ -436,7 +443,11 @@ export async function showShellDemo(): Promise<void> {
       }
     });
   };
-  window.addEventListener('hashchange', () => void draw());
+  window.addEventListener('hashchange', () => {
+    // Another page: the next opening of «Da rivedere» is a first opening.
+    afterAction = false;
+    void draw();
+  });
   load();
   // The PDFs of Da_smistare are read once, after the first drawing; then the data again.
   scan().then(
