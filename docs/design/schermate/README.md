@@ -136,6 +136,7 @@ Scelte di user1 dopo l'analisi delle schermate (la prima opzione di ogni punto).
 
 - **Pulsante icona** (componente nuovo, pagina Componenti): Semplice, Contorno e Primario, taglia Piccolo (32 px) e Grande (44 px). Sostituisce i 23 pulsanti a sola icona disegnati a mano (tre puntini di 07, 07b e 15, cartella della 13, chiudi della 20) e le frecce della 14.
 - **Frazioni con la barra, ovunque (30 novembre 2026):** user1 ha scelto «4/4» invece di «4 su 4» in tutte le schermate, chiare e scure, e nei componenti: «2/5 saldati», «Saldato: 3/5», «Affitti: 4/4 in regola», «3/5 inquilini da saldare», «Link alle cartelle condivise: 6/6». Resta «2O/12/2026» nella 03, che è l'esempio voluto di lettura sbagliata.
+- **Carattere di sistema (30 novembre 2026):** user1 ha scelto il carattere di sistema al posto di Inter, che ha licenza OFL, non ammessa. In Figma il modo «Banca · Indaco» delle variabili `carattere/*` ora vale SF Pro, e i pesi «Semi Bold» si chiamano «Semibold». Legati alle variabili anche i 17 testi dei componenti e i 2 testi per pagina che avevano Inter scritto a mano. Le altre vesti e la pagina Componenti, che si vede nel modo Casa · Sistema, restano in Inter.
 - **Frecce nei percorsi con la barra dei passi:** anche nella 20 «Avanti» è la freccia primaria; «Annulla» resta a parole. Il benvenuto resta con i pulsanti scritti.
 - **Importi a destra anche nella 13.**
 - **Importo colorato solo nelle card riassuntive** (16); nelle tabelle resta l'icona. Nessuna modifica: era già così.

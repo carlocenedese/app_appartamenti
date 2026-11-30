@@ -66,7 +66,14 @@ Grafico dello Storico: incassi affitto `#3730A3` | `#A5B4FC`, incassi bollette `
 
 ### Caratteri
 
-Un solo carattere, Inter, incluso nel pacchetto e mai caricato da rete (licenza: vedi «Da decidere»). Cifre tabellari negli importi e nelle date.
+Il carattere di sistema, nessun file di caratteri nel pacchetto e niente caricato da rete (scelta di user1 del 30 novembre 2026: così non serve nessuna licenza). In Figma le schermate usano SF Pro.
+
+```css
+font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+font-variant-numeric: tabular-nums; /* importi, date, colonne di cifre */
+```
+
+Su macOS esce SF Pro, su Windows Segoe UI: l'app si vede un po' diversa sui due sistemi, ed è voluto. Cifre tabellari negli importi e nelle date.
 
 | Stile | px | Peso |
 |---|---|---|
@@ -179,7 +186,6 @@ Queste regole non vengono da una schermata né da una scelta di user1: sono prop
 
 ## 8. Da decidere
 
-- **Licenza di Inter:** Inter è distribuito con licenza SIL OFL 1.1, che non è nell'elenco delle licenze ammesse dal progetto (`pnpm licenses:check`). Serve una decisione prima di includere il carattere nel pacchetto.
 - **Testi dei suggerimenti sui passi 1, 2 e 3 del subentro:** sono una proposta.
 
 ## 9. Cosa non è ancora disegnato
