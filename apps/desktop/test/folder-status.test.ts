@@ -16,8 +16,8 @@ const versions: ForkVersion[] = [
 const makeActions = () => ({
   recheck: vi.fn<() => void>(),
   raise: vi.fn<() => Promise<void>>(() => Promise.resolve()),
-  repair: vi.fn<(paths: readonly string[]) => Promise<'repaired' | 'refused' | 'failed'>>(() =>
-    Promise.resolve('repaired'),
+  repair: vi.fn<(paths: readonly string[]) => Promise<'repaired' | 'refused' | 'failed' | 'both'>>(
+    () => Promise.resolve('repaired'),
   ),
   canKeep: true,
   versions: vi.fn<(path: string) => Promise<ForkVersion[]>>(() => Promise.resolve(versions)),
@@ -168,11 +168,32 @@ describe('renderFolderStatus', () => {
     expect(root.querySelector('[role="alert"]')?.textContent).toMatch(/^Robin non è riuscito/);
   });
 
+  it('says both things when some data were refused and some could not be written', async () => {
+    actions.repair.mockResolvedValueOnce('both');
+    render(reason('diverged'));
+    button('Ripara').click();
+    await flush();
+    const text = root.querySelector('[role="alert"]')?.textContent ?? '';
+    expect(text).toMatch(/^Robin non è riuscito a completare/);
+    expect(text).toContain('serve sistemarli a mano');
+  });
+
+  it('ignores the versions that arrive after «Ricontrolla»', async () => {
+    let answer: (v: ForkVersion[]) => void = () => undefined;
+    actions.versions.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    render(reason('forked'));
+    button('Scegli la versione').click();
+    button('Ricontrolla').click();
+    answer([]);
+    await flush();
+    expect(actions.recheck).toHaveBeenCalledOnce();
+  });
+
   it('writes the singular for one file or one copy', () => {
     render(reason('conflict-copies'), reason('unreadable-files'));
     const details = [...root.querySelectorAll('.banner-detail')].map((d) => d.textContent);
     expect(details[0]).toMatch(/^1 copia in _app: Robin non la usa\. Confrontala/);
-    expect(details[1]).toMatch(/^1 file\. Chiudi/);
+    expect(details[1]).toMatch(/^1 file\. Chiudi i programmi che possono tenere aperti i file /);
   });
 
   it('keeps the choice open when it could not be saved', async () => {

@@ -76,6 +76,11 @@ describe('assessFolder and folderActions', () => {
       recheck: () => undefined,
     });
     expect(await broken.repair(['_app/dati/user/u-1.json'])).toBe('failed');
+    // A path no operation touched is a refusal of the core; with the failure, both are said.
+    expect(await broken.repair(['_app/dati/user/nessuno.json', '_app/dati/user/u-1.json'])).toBe(
+      'both',
+    );
+    expect(await broken.repair(['_app/dati/user/nessuno.json'])).toBe('refused');
   });
 
   it('has no versions to choose for a record that is not forked, and passes recheck on', async () => {

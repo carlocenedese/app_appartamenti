@@ -28,9 +28,10 @@ export interface FolderActions {
   raise(): Promise<void>;
   /**
    * Repairs the given diverged records, each one it can: `refused` when the core would not repair
-   * some of them by itself, `failed` when the folder could not be read or written for some.
+   * some of them by itself, `failed` when the folder could not be read or written for some,
+   * `both` when there were both.
    */
-  repair(paths: readonly string[]): Promise<'repaired' | 'refused' | 'failed'>;
+  repair(paths: readonly string[]): Promise<'repaired' | 'refused' | 'failed' | 'both'>;
   versions(path: string): Promise<ForkVersion[]>;
   /** False when nobody is chosen on this computer: a version cannot be kept without an author. */
   readonly canKeep: boolean;
@@ -87,9 +88,9 @@ const TEXTS: Record<
     tone: 'problem',
     title: 'Alcuni file della cartella non si possono usare.',
     detail: (n) =>
-      `${files(n)}. Chiudi i programmi che possono tenerli aperti (Excel, l'antivirus) e aspetta ` +
-      'che Dropbox finisca, poi ricontrolla. Un file rovinato si ripristina dalla cronologia delle ' +
-      'versioni di Dropbox; una copia fatta a mano va spostata fuori da _app.',
+      `${files(n)}. Chiudi i programmi che possono tenere aperti i file (Excel, l'antivirus) e ` +
+      'aspetta che Dropbox finisca, poi ricontrolla. Un file rovinato si ripristina dalla ' +
+      'cronologia delle versioni di Dropbox; una copia fatta a mano va spostata fuori da _app.',
     action: 'recheck',
   },
   'conflict-copies': {
@@ -164,14 +165,25 @@ function forkPanel(path: string, input: FolderStatusInput, panel: HTMLElement): 
   problem.setAttribute('role', 'alert');
   const recheck = el('button', 'btn btn-small btn-secondary', 'Ricontrolla');
   recheck.type = 'button';
-  recheck.addEventListener('click', () => actions.recheck());
+  // Once «Ricontrolla» is used this panel is replaced: a late answer must not touch it.
+  let gone = false;
+  recheck.addEventListener('click', () => {
+    gone = true;
+    actions.recheck();
+  });
   const title = el('h2', '', 'Scegli la versione da tenere');
   // The button that opened the panel is gone: the keyboard continues from its title.
   title.tabIndex = -1;
   panel.replaceChildren(title, el('p', 'muted', 'Carico le versioni…'), recheck);
   title.focus();
+  // The title keeps the focus it had; it does not take it back from another control.
+  const refocus = (): void => {
+    const active = document.activeElement;
+    if (active === null || active === document.body || active === title) title.focus();
+  };
   actions.versions(path).then(
     (versions) => {
+      if (gone) return;
       // Chosen meanwhile on another computer: nothing left to choose.
       if (versions.length === 0) {
         actions.recheck();
@@ -239,12 +251,13 @@ function forkPanel(path: string, input: FolderStatusInput, panel: HTMLElement): 
         recheck,
       );
       // Moving a node takes the focus away from it: give it back.
-      title.focus();
+      refocus();
     },
     () => {
+      if (gone) return;
       problem.textContent = 'Non è stato possibile leggere le versioni. Usa «Ricontrolla».';
       panel.replaceChildren(title, problem, recheck);
-      title.focus();
+      refocus();
     },
   );
 }
@@ -311,15 +324,19 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
             if (result === 'repaired') {
               input.toast('Cartella riparata.');
               actions.recheck();
-            } else if (result === 'refused') {
-              failed(
-                'Alcuni dati non si possono riparare da soli: aspetta che Dropbox finisca e ' +
-                  'riprova; se resta, serve sistemarli a mano.',
-              );
             } else {
+              const refused =
+                'Alcuni dati non si possono riparare da soli: aspetta che Dropbox finisca e ' +
+                'riprova; se resta, serve sistemarli a mano.';
+              const failedText =
+                'Robin non è riuscito a completare alcune riparazioni: controlla che Dropbox sia ' +
+                'acceso e che ci sia spazio sul disco, poi riprova.';
               failed(
-                'Robin non è riuscito a leggere o scrivere alcuni file della cartella. Controlla ' +
-                  'che Dropbox sia acceso e che ci sia spazio sul disco, poi riprova.',
+                result === 'refused'
+                  ? refused
+                  : result === 'failed'
+                    ? failedText
+                    : `${failedText} ${refused}`,
               );
             }
           },

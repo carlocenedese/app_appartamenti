@@ -60,7 +60,7 @@ export function folderActions(
           else failed = true;
         }
       }
-      return failed ? 'failed' : refused ? 'refused' : 'repaired';
+      return failed && refused ? 'both' : failed ? 'failed' : refused ? 'refused' : 'repaired';
     },
     versions: async (path) => {
       const users = await liveUsers(store);
