@@ -27,10 +27,10 @@ export interface FolderActions {
   /** Raises the data format (only offered when it is the one reason). */
   raise(): Promise<void>;
   /**
-   * Repairs the given diverged records: `refused` when the core would not repair some of them by
-   * itself (the rest is repaired); rejects when the folder could not be read or written.
+   * Repairs the given diverged records, each one it can: `refused` when the core would not repair
+   * some of them by itself, `failed` when the folder could not be read or written for some.
    */
-  repair(paths: readonly string[]): Promise<'repaired' | 'refused'>;
+  repair(paths: readonly string[]): Promise<'repaired' | 'refused' | 'failed'>;
   versions(path: string): Promise<ForkVersion[]>;
   /** False when nobody is chosen on this computer: a version cannot be kept without an author. */
   readonly canKeep: boolean;
@@ -87,17 +87,20 @@ const TEXTS: Record<
     tone: 'problem',
     title: 'Alcuni file della cartella non si possono usare.',
     detail: (n) =>
-      `${files(n)}: chiudi i programmi che li tengono aperti e aspetta che Dropbox finisca, poi ` +
-      'ricontrolla. Un file rovinato si ripristina dalla cronologia delle versioni di Dropbox; una ' +
-      'copia fatta a mano va spostata fuori da _app.',
+      `${files(n)}. Chiudi i programmi che possono tenerli aperti (Excel, l'antivirus) e aspetta ` +
+      'che Dropbox finisca, poi ricontrolla. Un file rovinato si ripristina dalla cronologia delle ' +
+      'versioni di Dropbox; una copia fatta a mano va spostata fuori da _app.',
     action: 'recheck',
   },
   'conflict-copies': {
     tone: 'problem',
     title: 'Dropbox ha creato delle copie in conflitto.',
     detail: (n) =>
-      `${n === 1 ? '1 copia' : `${String(n)} copie`} in _app: Robin non le usa. Confrontale con il file ` +
-      'originale e sposta fuori da _app quelle che non servono; Robin non sceglie da solo.',
+      n === 1
+        ? '1 copia in _app: Robin non la usa. Confrontala con il file originale e, se non serve, ' +
+          'spostala fuori da _app; Robin non sceglie da solo.'
+        : `${String(n)} copie in _app: Robin non le usa. Confrontale con i file originali e sposta ` +
+          'fuori da _app quelle che non servono; Robin non sceglie da solo.',
     action: 'recheck',
   },
   forked: {
@@ -165,7 +168,7 @@ function forkPanel(path: string, input: FolderStatusInput, panel: HTMLElement): 
   const title = el('h2', '', 'Scegli la versione da tenere');
   // The button that opened the panel is gone: the keyboard continues from its title.
   title.tabIndex = -1;
-  panel.replaceChildren(title, el('p', 'muted', 'Carico le versioni…'));
+  panel.replaceChildren(title, el('p', 'muted', 'Carico le versioni…'), recheck);
   title.focus();
   actions.versions(path).then(
     (versions) => {
@@ -235,10 +238,13 @@ function forkPanel(path: string, input: FolderStatusInput, panel: HTMLElement): 
         problem,
         recheck,
       );
+      // Moving a node takes the focus away from it: give it back.
+      title.focus();
     },
     () => {
       problem.textContent = 'Non è stato possibile leggere le versioni. Usa «Ricontrolla».';
       panel.replaceChildren(title, problem, recheck);
+      title.focus();
     },
   );
 }
@@ -305,10 +311,15 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
             if (result === 'repaired') {
               input.toast('Cartella riparata.');
               actions.recheck();
-            } else {
+            } else if (result === 'refused') {
               failed(
                 'Alcuni dati non si possono riparare da soli: aspetta che Dropbox finisca e ' +
-                  'ricontrolla; se resta, serve sistemarli a mano.',
+                  'riprova; se resta, serve sistemarli a mano.',
+              );
+            } else {
+              failed(
+                'Robin non è riuscito a leggere o scrivere alcuni file della cartella. Controlla ' +
+                  'che Dropbox sia acceso e che ci sia spazio sul disco, poi riprova.',
               );
             }
           },

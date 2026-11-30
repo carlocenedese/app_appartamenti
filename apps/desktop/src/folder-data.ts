@@ -18,6 +18,16 @@ import type { FolderActions } from './folder-status';
 
 const APP = { version: CORE_VERSION, schemaVersion: DATA_FORMAT };
 
+/**
+ * Whether `repairDiverged` refused (it throws a plain `Error` for each case it will not repair).
+ * shortcut: told by the start of its English message (journal.ts); give the core a refusal class
+ * when a second caller needs it.
+ */
+const isRefusal = (error: unknown): boolean =>
+  error instanceof Error &&
+  !isFileAccessError(error) &&
+  /^(Refusing to repair|No operation in the journal touches)/.test(error.message);
+
 /** Why the folder is not writable, in the order to fix them; empty when it is writable. */
 export async function assessFolder(store: Store): Promise<ReadOnlyReason[]> {
   return (await assessWorkspace(store, APP)).reasons;
@@ -39,18 +49,18 @@ export function folderActions(
       await raiseDataFormat(store);
     },
     repair: async (paths) => {
-      let result: 'repaired' | 'refused' = 'repaired';
+      let refused = false;
+      let failed = false;
       for (const path of paths) {
         try {
           await repairDiverged(store, path);
         } catch (error) {
-          // A folder that does not answer is not a refusal: waiting would not help.
-          if (isFileAccessError(error)) throw error;
-          // The core refuses what it cannot repair safely; the rest is still repaired.
-          result = 'refused';
+          // The core refuses what it cannot repair safely; anything else is the folder or the disk.
+          if (isRefusal(error)) refused = true;
+          else failed = true;
         }
       }
-      return result;
+      return failed ? 'failed' : refused ? 'refused' : 'repaired';
     },
     versions: async (path) => {
       const users = await liveUsers(store);

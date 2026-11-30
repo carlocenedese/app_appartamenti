@@ -16,7 +16,7 @@ const versions: ForkVersion[] = [
 const makeActions = () => ({
   recheck: vi.fn<() => void>(),
   raise: vi.fn<() => Promise<void>>(() => Promise.resolve()),
-  repair: vi.fn<(paths: readonly string[]) => Promise<'repaired' | 'refused'>>(() =>
+  repair: vi.fn<(paths: readonly string[]) => Promise<'repaired' | 'refused' | 'failed'>>(() =>
     Promise.resolve('repaired'),
   ),
   canKeep: true,
@@ -132,6 +132,7 @@ describe('renderFolderStatus', () => {
   });
 
   it('lets the person choose the version to keep of a record changed in two places', async () => {
+    document.body.append(root);
     render(reason('forked', ['_app/dati/contract/c1.json', '_app/dati/bill/b2.json']));
     expect(root.querySelector('.banner-detail')?.textContent).toMatch(/^2 dati: scegli/);
     button('Scegli la versione').click();
@@ -140,6 +141,7 @@ describe('renderFolderStatus', () => {
     expect(button('Scegli la versione')).toBeUndefined();
     expect(root.querySelector('.fork-panel h2')?.textContent).toBe('Scegli la versione da tenere');
     expect(root.querySelector<HTMLElement>('.fork-panel h2')?.tabIndex).toBe(-1);
+    expect(document.activeElement).toBe(root.querySelector('.fork-panel h2'));
     const cards = [...root.querySelectorAll('.fork-version')];
     expect(cards.map((c) => c.querySelector('.fork-who')?.textContent)).toEqual([
       'EElena',
@@ -155,6 +157,22 @@ describe('renderFolderStatus', () => {
     expect(actions.keep).toHaveBeenCalledWith('_app/dati/contract/c1.json', 'op-b');
     expect(toast).toHaveBeenCalledWith('Versione tenuta.');
     expect(actions.recheck).toHaveBeenCalledOnce();
+    root.remove();
+  });
+
+  it('tells a folder that does not answer from a refusal of the core', async () => {
+    actions.repair.mockResolvedValueOnce('failed');
+    render(reason('diverged'));
+    button('Ripara').click();
+    await flush();
+    expect(root.querySelector('[role="alert"]')?.textContent).toMatch(/^Robin non è riuscito/);
+  });
+
+  it('writes the singular for one file or one copy', () => {
+    render(reason('conflict-copies'), reason('unreadable-files'));
+    const details = [...root.querySelectorAll('.banner-detail')].map((d) => d.textContent);
+    expect(details[0]).toMatch(/^1 copia in _app: Robin non la usa\. Confrontala/);
+    expect(details[1]).toMatch(/^1 file\. Chiudi/);
   });
 
   it('keeps the choice open when it could not be saved', async () => {

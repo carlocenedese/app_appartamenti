@@ -65,6 +65,19 @@ describe('assessFolder and folderActions', () => {
     expect(new TextDecoder().decode(fs.files.get(USER))).toContain('"Mario"');
   });
 
+  it('says the folder failed, not that the core refused, when a write fails', async () => {
+    fs.put(USER, '{"id":"u-1"}');
+    const full = Object.assign(Object.create(store) as TauriStore, {
+      writeJsonAtomic: () => Promise.reject(new Error('No space left on device')),
+    });
+    const broken = folderActions(full, {
+      clock: () => NOW,
+      newId: () => 'x',
+      recheck: () => undefined,
+    });
+    expect(await broken.repair(['_app/dati/user/u-1.json'])).toBe('failed');
+  });
+
   it('has no versions to choose for a record that is not forked, and passes recheck on', async () => {
     expect(actions().canKeep).toBe(true);
     expect(await actions().versions('_app/dati/user/u-1.json')).toEqual([]);
