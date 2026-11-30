@@ -48,8 +48,10 @@ export async function loadReviewDocs(io: ReviewIo): Promise<ReviewDoc[]> {
   const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
   const waiting = await pendingDocuments(store);
   if (waiting.length === 0) return [];
-  // The PDFs of every Da_smistare, by hash: read once.
-  const byHash = new Map<string, { path: string; name: string; bytes: Uint8Array }>();
+  // The PDFs of every Da_smistare, by hash: read once. A copy in the document's own apartment
+  // wins; copies only in other apartments are used when there is one.
+  type Copy = { path: string; name: string; bytes: Uint8Array; apartmentId: string };
+  const byHash = new Map<string, Copy[]>();
   for (const apartment of apartments) {
     const inbox = `${apartmentFolder(apartment.name)}/Da_smistare`;
     for (const name of await store.list(inbox)) {
@@ -57,7 +59,11 @@ export async function loadReviewDocs(io: ReviewIo): Promise<ReviewDoc[]> {
       const path = `${inbox}/${name}`;
       try {
         const bytes = await store.readBytes(path);
-        byHash.set(await hashBytes(bytes), { path, name, bytes });
+        const hash = await hashBytes(bytes);
+        byHash.set(hash, [
+          ...(byHash.get(hash) ?? []),
+          { path, name, bytes, apartmentId: apartment.id },
+        ]);
       } catch {
         // Held open or gone: its document says «not found» until it can be read.
       }
@@ -74,7 +80,10 @@ export async function loadReviewDocs(io: ReviewIo): Promise<ReviewDoc[]> {
       reasons: [],
       checks: [],
     };
-    const file = byHash.get(doc.fileHash);
+    const copies = byHash.get(doc.fileHash) ?? [];
+    const file =
+      copies.find((c) => c.apartmentId === doc.apartmentId) ??
+      (copies.length === 1 ? copies[0] : undefined);
     if (file === undefined) {
       docs.push({ ...base, problem: 'not-found' });
       continue;
@@ -92,7 +101,21 @@ export async function loadReviewDocs(io: ReviewIo): Promise<ReviewDoc[]> {
       continue;
     }
     // The same call as the reading of Da_smistare, held: it writes nothing for a document that
-    // waits already, and gives why it waits.
+    // waits already (same file, apartment and pages), and gives why it waits. When the new reading
+    // covers other pages it would write a second document: then no call, and no reasons.
+    const whole =
+      reading.pageRange === null ||
+      (reading.pageRange[0] === 1 && reading.pageRange[1] === reading.pages);
+    const samePart =
+      doc.pages === undefined
+        ? whole
+        : reading.pageRange !== null &&
+          reading.pageRange[0] === doc.pages[0] &&
+          reading.pageRange[1] === doc.pages[1];
+    if (!samePart) {
+      docs.push({ ...found, reading });
+      continue;
+    }
     const why = await importBill(
       store,
       {
@@ -109,10 +132,7 @@ export async function loadReviewDocs(io: ReviewIo): Promise<ReviewDoc[]> {
     docs.push({
       ...found,
       reading,
-      reasons:
-        why.status === 'da-rivedere'
-          ? why.reasons.filter((r) => !r.startsWith('Una registrazione di questo file'))
-          : [],
+      reasons: why.status === 'da-rivedere' ? why.reasons : [],
       checks: 'checks' in why ? why.checks : [],
     });
   }
@@ -123,7 +143,7 @@ export type ConfirmResult =
   | { status: 'saved'; apartmentName: string; moved: boolean }
   /** The core's Italian reason (no path, no command line). */
   | { status: 'rejected'; reason: string }
-  | { status: 'duplicate' }
+  | { status: 'duplicate' | 'possible-duplicate' }
   | { status: 'refused' };
 
 /** «Conferma la bolletta»: registers it with the corrections, then moves its PDF (R315). */
@@ -143,7 +163,10 @@ export async function confirmDoc(
       bytes: doc.bytes,
       apartmentId: input.apartmentId,
       mode: 'manual',
-      ...(Object.keys(input.corrections).length === 0 ? {} : { corrections: input.corrections }),
+      // A TARI notice is confirmed as read (R418): the screen sends no corrections for it.
+      ...(Object.keys(input.corrections).length === 0 || doc.reading.kind === 'tari'
+        ? {}
+        : { corrections: input.corrections }),
     },
     io.profileId,
     io.clock,
@@ -151,7 +174,9 @@ export async function confirmDoc(
   );
   if (result.status === 'refused') return { status: 'refused' };
   if (result.status === 'rejected') return { status: 'rejected', reason: result.reason };
-  if (!('ids' in result)) return { status: 'duplicate' };
+  if (!('ids' in result)) {
+    return { status: result.status === 'possible-duplicate' ? 'possible-duplicate' : 'duplicate' };
+  }
   const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
     (a) => a.id === input.apartmentId,
   );

@@ -471,6 +471,36 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     expect(readPdf).not.toHaveBeenCalled();
   });
 
+  it('writes nothing when the new reading covers other pages than the waiting document', async () => {
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    const path = `${INBOX}/dubbio.pdf`;
+    const before = readings.get(path) as ExtractionResult;
+    readings.set(path, { ...before, pages: 3, pageRange: [1, 2] });
+    const ops = (await readJournal(store)).operations.length;
+    const [doc] = await loadReviewDocs(io());
+    expect(doc?.reasons).toEqual([]);
+    expect((await readJournal(store)).operations).toHaveLength(ops);
+  });
+
+  it('prefers the copy of the PDF in the apartment of the document', async () => {
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    await store.writeJsonAtomic(recordPath('apartment', 'apt-2'), {
+      id: 'apt-2',
+      v: 1,
+      rev: 1,
+      name: 'Appartamento Zeta',
+      locatore: 'Locatore',
+      posti: 2,
+      annualitaStart: { month: 10, day: 1 },
+    });
+    const other = `${ROOT}/${apartmentFolder('Appartamento Zeta')}/Da_smistare/copia.pdf`;
+    fs.put(other, fs.files.get(`${INBOX}/dubbio.pdf`) ?? new Uint8Array());
+    const [doc] = await loadReviewDocs(io());
+    expect(doc?.path).toBe(`${FOLDER}/Da_smistare/dubbio.pdf`);
+  });
+
   it('says when the PDF of a waiting document is gone', async () => {
     await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
     await run();

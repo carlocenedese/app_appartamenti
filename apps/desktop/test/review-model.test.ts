@@ -115,4 +115,20 @@ describe('correctionsFrom', () => {
       { name: 'periodEnd', message: 'Il periodo finisce prima di cominciare.' },
     ]);
   });
+
+  it('does not count as a correction a value written another way', () => {
+    expect(
+      correctionsFrom(fields, { amount: '46,2', dueDate: '20/12/2026', periodStart: '1/10/2026' }),
+    ).toEqual({ corrections: {}, errors: [] });
+    expect(correctionsFrom(fields, { amount: '€46,20' }).corrections).toEqual({});
+  });
+
+  it('takes a credit note and thousands', () => {
+    expect(correctionsFrom(fields, { amount: '- € 1.234,50' }).corrections).toEqual({
+      amount: -123450,
+    });
+    expect(correctionsFrom(fields, { amount: '1,234' }).errors).toEqual([
+      { name: 'amount', message: 'Scrivi un importo come 46,20.' },
+    ]);
+  });
 });

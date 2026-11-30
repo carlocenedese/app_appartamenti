@@ -305,6 +305,8 @@ export async function showShellDemo(): Promise<void> {
     outlet.replaceChildren(el('h1', '', 'Da rivedere'), el('p', 'muted', 'Carico i documenti…'));
     reviewDocs().then(
       (docs) => {
+        // The person may have left the page while the documents were read.
+        if (parseRoute(location.hash).page !== 'da-rivedere' || !outlet.isConnected) return;
         const draw = (index: number): void => {
           reviewIndex = index;
           renderReview(outlet, {

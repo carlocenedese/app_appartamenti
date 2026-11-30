@@ -144,7 +144,13 @@ describe('renderReview', () => {
     expect(outlet.querySelector('#campo-dueDate-errore')?.textContent).toBe(
       'Scrivi una data come 20/12/2026.',
     );
-    expect(field('dueDate').hasAttribute('aria-invalid')).toBe(true);
+    expect(field('dueDate').getAttribute('aria-invalid')).toBe('true');
+    expect(field('dueDate').getAttribute('aria-describedby')).toBe(
+      'campo-dueDate-segno campo-dueDate-errore',
+    );
+    field('dueDate').value = '20/12/2026';
+    field('dueDate').dispatchEvent(new Event('blur'));
+    expect(field('dueDate').hasAttribute('aria-invalid')).toBe(false);
   });
 
   it('confirms with the corrections and the apartment chosen, then moves on', async () => {
@@ -213,5 +219,52 @@ describe('renderReview', () => {
       /^L'anteprima non si può mostrare/,
     );
     expect(field('amount')).not.toBeNull();
+  });
+
+  it('puts the keyboard on the document shown after a confirmation', async () => {
+    draw();
+    button('Conferma la bolletta').focus();
+    input.onDone.mockImplementation(() => draw());
+    button('Conferma la bolletta').click();
+    await flush();
+    expect(document.activeElement).toBe(outlet.querySelector('.review-position'));
+  });
+
+  it('tells a possible duplicate from a sure one', async () => {
+    input.onConfirm.mockResolvedValueOnce({ status: 'possible-duplicate' });
+    draw();
+    button('Conferma la bolletta').click();
+    await flush();
+    expect(outlet.querySelector('.review-fields [role="alert"]')?.textContent).toMatch(/^Forse/);
+  });
+
+  it('shows a TARI notice as read, without changing its fields', () => {
+    const tari = reading();
+    input.docs = [doc({ reading: { ...tari, kind: 'tari', documentKind: 'tari' } })];
+    draw();
+    expect(field('amount').disabled).toBe(true);
+  });
+
+  it('keeps the preview of the field in focus when an older one arrives late', async () => {
+    let late: () => void = () => undefined;
+    pdf.render.mockImplementationOnce(
+      (container: HTMLElement) =>
+        new Promise((resolve) => {
+          late = () => {
+            container.textContent = 'vecchia';
+            resolve({ pages: 2 });
+          };
+        }),
+    );
+    pdf.render.mockImplementationOnce((container: HTMLElement) => {
+      container.textContent = 'nuova';
+      return Promise.resolve({ pages: 2 });
+    });
+    draw();
+    field('supplier').dispatchEvent(new Event('focus'));
+    await flush();
+    late();
+    await flush();
+    expect(outlet.querySelector('.pdf-page')?.textContent).toBe('nuova');
   });
 });

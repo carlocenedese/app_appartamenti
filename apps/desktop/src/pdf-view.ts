@@ -27,11 +27,13 @@ export const pdfJsRenderer: PdfRenderer = {
   async render(container, bytes, page, highlight) {
     // A copy: pdf.js takes the buffer over, and the caller keeps its bytes for the import.
     const task = getDocument({ data: bytes.slice() });
-    const pdf = await task.promise;
     try {
-      const target = Math.min(Math.max(page, 1), pdf.numPages);
-      const pdfPage = await pdf.getPage(target);
-      const viewport = pdfPage.getViewport({ scale: SCALE });
+      const pdf = await task.promise;
+      const inside = page >= 1 && page <= pdf.numPages;
+      const pdfPage = await pdf.getPage(inside ? page : 1);
+      // Unrotated, as the reader measured the boxes (top-left points of the page as stored): a
+      // page turned by its /Rotate shows sideways, but the box lands on its field.
+      const viewport = pdfPage.getViewport({ scale: SCALE, rotation: 0 });
       const ratio = window.devicePixelRatio || 1;
       const canvas = el('canvas', 'pdf-canvas');
       canvas.width = Math.floor(viewport.width * ratio);
@@ -46,7 +48,7 @@ export const pdfJsRenderer: PdfRenderer = {
         viewport,
         transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
       }).promise;
-      if (highlight !== undefined) {
+      if (highlight !== undefined && inside) {
         const [x0, top, x1, bottom] = highlight;
         const mark = el('div', 'pdf-highlight');
         mark.setAttribute('aria-hidden', 'true');

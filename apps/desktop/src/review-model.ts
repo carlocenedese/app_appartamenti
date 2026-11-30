@@ -145,7 +145,7 @@ export function correctionsFrom(
   const errors: FieldError[] = [];
   for (const field of fields) {
     const text = (typed[field.name] ?? field.text).trim();
-    if (text === field.text.trim()) {
+    if (sameValue(field, text)) {
       if (field.required && text === '') {
         errors.push({ name: field.name, message: `Scrivi ${field.label.toLowerCase()}.` });
       }
@@ -177,6 +177,18 @@ export function correctionsFrom(
   }
   if (errors.length > 0) return { corrections: {}, errors };
   return { corrections: BillCorrectionsSchema.parse(out), errors };
+}
+
+/** Whether `text` says what was read, however it is written (`46,2` is `€ 46,20`). */
+function sameValue(field: ReviewField, text: string): boolean {
+  const read = field.text.trim();
+  if (text === read) return true;
+  if (read === '' || text === '') return false;
+  if (field.name === 'amount')
+    return parseAmount(text) !== undefined && parseAmount(text) === parseAmount(read);
+  if (DATES.has(field.name))
+    return parseDate(text) !== undefined && parseDate(text) === parseDate(read);
+  return false;
 }
 
 function isoOf(fields: readonly ReviewField[], name: FieldName): string | undefined {

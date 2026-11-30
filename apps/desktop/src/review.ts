@@ -85,9 +85,10 @@ function categoryInput(field: ReviewField): HTMLSelectElement {
   return select;
 }
 
-function sign(field: ReviewField): HTMLElement {
+function sign(field: ReviewField, id: string): HTMLElement {
   const sure = field.confidence === 'high';
   const node = el('span', `sign ${sure ? 'sign-ok' : 'sign-todo'}`);
+  node.id = id;
   node.setAttribute('role', 'img');
   node.setAttribute('aria-label', sure ? 'letto con sicurezza' : 'da controllare');
   return node;
@@ -165,6 +166,8 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     page.textContent = 'Carico il documento…';
     left.append(file, page);
     let shown = '';
+    // A slower render of a field left behind must not cover the one in focus.
+    let renders = 0;
     const showPdf = (field?: ReviewField): void => {
       const key =
         field?.source === undefined
@@ -172,17 +175,26 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
           : `${String(field.source.page)}:${field.source.box.join(',')}`;
       if (key === shown || doc.bytes === undefined) return;
       shown = key;
+      const turn = (renders += 1);
+      const target = el('div');
       input.pdf
         .render(
-          page,
+          target,
           doc.bytes,
           field?.source?.page ?? reading.pageRange?.[0] ?? 1,
           field?.source?.box,
         )
-        .catch(() => {
-          page.textContent =
-            "L'anteprima non si può mostrare: i campi qui accanto restano da controllare.";
-        });
+        .then(
+          () => {
+            if (turn === renders) page.replaceChildren(...target.childNodes);
+          },
+          () => {
+            if (turn === renders) {
+              page.textContent =
+                "L'anteprima non si può mostrare: i campi qui accanto restano da controllare.";
+            }
+          },
+        );
     };
     showPdf(fields.find((f) => f.confidence !== 'high') ?? fields[0]);
 
@@ -217,6 +229,8 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         label.htmlFor = id;
         const control =
           field.name === 'category' ? categoryInput(field) : el('input', 'field-input');
+        // A TARI notice is confirmed as read (R418): its fields are shown, not changed.
+        if (reading.kind === 'tari') control.setAttribute('disabled', '');
         if (control instanceof HTMLInputElement) {
           control.type = 'text';
           control.value = field.text;
@@ -226,16 +240,18 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         if (field.required) control.setAttribute('aria-required', 'true');
         const error = el('p', 'field-error');
         error.id = `${id}-errore`;
-        control.setAttribute('aria-describedby', error.id);
+        // The field is read with how sure Robin is and with its error.
+        control.setAttribute('aria-describedby', `${id}-segno ${error.id}`);
         control.addEventListener('focus', () => showPdf(field));
         // The check of a field starts when the person leaves it (REGOLE §7).
         control.addEventListener('blur', () => {
           const { errors: found } = correctionsFrom([field], { [field.name]: control.value });
           error.textContent = found[0]?.message ?? '';
-          control.toggleAttribute('aria-invalid', found.length > 0);
+          if (found.length > 0) control.setAttribute('aria-invalid', 'true');
+          else control.removeAttribute('aria-invalid');
         });
         const row = el('div', 'field-row');
-        row.append(control, sign(field));
+        row.append(control, sign(field, `${id}-segno`));
         wrap.append(label, row);
         if (field.help !== undefined) wrap.append(el('p', 'field-help', field.help));
         wrap.append(error);
@@ -312,10 +328,8 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       for (const [name, node] of errors)
         node.textContent = found.find((e) => e.name === name)?.message ?? '';
       for (const [name, control] of inputs) {
-        control.toggleAttribute(
-          'aria-invalid',
-          found.some((e) => e.name === name),
-        );
+        if (found.some((e) => e.name === name)) control.setAttribute('aria-invalid', 'true');
+        else control.removeAttribute('aria-invalid');
       }
       if (found.length > 0) {
         inputs.get(found[0]?.name as FieldName)?.focus();
@@ -341,7 +355,9 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
               ? result.reason
               : result.status === 'duplicate'
                 ? 'Questa bolletta è già registrata.'
-                : 'Non è stato possibile salvare: la cartella va controllata.';
+                : result.status === 'possible-duplicate'
+                  ? 'Forse questa bolletta è già registrata: controlla le bollette di questo appartamento.'
+                  : 'Non è stato possibile salvare: la cartella va controllata.';
         },
         () => {
           busy(false);
@@ -383,5 +399,11 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     right.append(problem, actions);
   }
   body.append(left, right);
+  // After a confirmation, a «Salta» or a «Non è una bolletta» the old buttons are gone: the
+  // keyboard continues from the position of the document now shown.
+  const active = document.activeElement;
+  const hadFocus = active === null || active === document.body || outlet.contains(active);
   outlet.replaceChildren(heading(docs.length), nav, body);
+  position.tabIndex = -1;
+  if (hadFocus && outlet.isConnected) position.focus();
 }
