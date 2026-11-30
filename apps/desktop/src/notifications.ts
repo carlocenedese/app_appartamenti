@@ -13,6 +13,8 @@ import {
   loadAll,
   readJournal,
   undoBillImport,
+  undoBlockedBy,
+  undoOperation,
 } from '@bollette/core';
 import type { Store } from '@bollette/core';
 import { localTime } from './folder-status';
@@ -21,6 +23,13 @@ import { el } from './view-util';
 
 /** The kinds of the operations of what the core registered by itself. */
 const AUTO = new Set(['bill.register-auto', 'instalment.register-auto']);
+/** The automatic runs of the reconciliation (plan 34): undone as an operation of the journal. */
+const RECONCILE_AUTO = new Set([
+  'match.reconcile',
+  'income.reconcile',
+  'transfer.reconcile',
+  'outgoing.reconcile',
+]);
 
 export interface RecentOperation {
   id: string;
@@ -46,11 +55,12 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
     ].map((r) => r.id),
   );
   const { operations } = await readJournal(store);
+  const undone = new Set(operations.flatMap((o) => (o.undoes === undefined ? [] : [o.undoes])));
   return [...operations]
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : -1))
     .slice(0, limit)
     .map((operation) => {
-      const automatic = AUTO.has(operation.kind);
+      const automatic = AUTO.has(operation.kind) || RECONCILE_AUTO.has(operation.kind);
       const ids = operation.changes.map((c) => (c.after as { id?: string } | undefined)?.id);
       return {
         id: operation.id,
@@ -62,7 +72,9 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
         })(),
         summary: operation.summary,
         automatic,
-        undoable: automatic && ids.some((id) => id !== undefined && live.has(id)),
+        undoable:
+          (RECONCILE_AUTO.has(operation.kind) && !undone.has(operation.id)) ||
+          (automatic && ids.some((id) => id !== undefined && live.has(id))),
       };
     });
 }
@@ -74,7 +86,9 @@ export type UndoAutomaticResult =
   /** Undone; the PDF stayed in its folder and an empty file of its name is left in Da_smistare. */
   | 'undone-empty-left'
   /** The core refused: a payment found for it, a folder not consistent, a file of several bills. */
-  | 'refused';
+  | 'refused'
+  /** An automatic reconciliation run undone (its matches or payments). */
+  | 'undone-run';
 
 /** Undoes the registration made by itself in `operationId`, and brings its PDF back. */
 export async function undoAutomatic(
@@ -83,6 +97,17 @@ export async function undoAutomatic(
   who: { profileId: string; clock: () => string; newId: () => string },
 ): Promise<UndoAutomaticResult> {
   const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
+  if (operation !== undefined && RECONCILE_AUTO.has(operation.kind)) {
+    // As `annulla-riconciliazione`: never when something written since depends on it.
+    if ((await undoBlockedBy(store, operation.id)).length > 0) return 'refused';
+    try {
+      await undoOperation(store, operation.id, who.profileId, who.clock, who.newId);
+      return 'undone-run';
+    } catch {
+      // Already undone, or the journal is not aligned: the core refuses.
+      return 'refused';
+    }
+  }
   if (operation === undefined || !AUTO.has(operation.kind)) return 'refused';
   type After = { id?: string; fileHash?: string; fileDocument?: { pages: [number, number] } };
   const liveIds = new Set(
@@ -134,6 +159,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   undone: 'Registrazione annullata: il PDF è tornato in Da_smistare.',
   'undone-not-moved':
     'Registrazione annullata. Il PDF non è tornato in Da_smistare da solo: spostalo tu.',
+  'undone-run': 'Annullato quello che Robin aveva riconosciuto da solo.',
   'undone-empty-left':
     'Registrazione annullata. Il PDF è rimasto nella cartella della bolletta e in Da_smistare ' +
     "c'è un file vuoto con il suo nome: togli il file vuoto e sposta il PDF in Da_smistare.",

@@ -1,0 +1,110 @@
+/*
+ * «Da rivedere · Movimenti» (movements.ts) and the table of REGOLE §4: header on the sunken
+ * colour in the overline style, rows split by a rule, text left, amounts right. Loaded only with
+ * the frame.
+ */
+.selection-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+.shell .select-small {
+  flex: 0 0 auto;
+  width: auto;
+  height: var(--pulsante-altezza-piccolo);
+}
+.table-wrap {
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-grande);
+  background: var(--neutri-superficie);
+  overflow-x: auto;
+}
+.shell .table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.shell .table th {
+  padding: var(--spazio-12) var(--spazio-16);
+  background: var(--neutri-incavo);
+  color: var(--testo-secondario);
+  font-size: var(--tipo-sovratitolo);
+  font-weight: var(--peso-forte);
+  letter-spacing: 0.84px;
+  text-align: left;
+  text-transform: uppercase;
+}
+.shell .table td {
+  padding: var(--spazio-12) var(--spazio-16);
+  border-top: 1px solid var(--neutri-filo);
+  vertical-align: middle;
+}
+.shell .table td .list-title,
+.shell .table td .list-detail {
+  display: block;
+}
+.shell .table td .status {
+  margin-bottom: var(--spazio-4);
+}
+.shell .table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.shell .table .date {
+  white-space: nowrap;
+}
+.shell .table .action {
+  text-align: right;
+  white-space: nowrap;
+}
+.shell .amount.negative {
+  color: var(--stato-in-ritardo-testo);
+}
+.effect:empty {
+  display: none;
+}
+.effect {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spazio-12);
+  padding: var(--spazio-20);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-grande);
+  background: var(--neutri-superficie);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-8);
+}
+.shell .chip-toggle {
+  min-height: var(--bersaglio-riga);
+  padding: 0 14px;
+  border: 1px solid var(--neutri-filo-forte);
+  border-radius: var(--raggio-pulsante);
+  background: var(--neutri-superficie);
+  color: var(--testo-primario);
+  font: inherit;
+  font-size: var(--tipo-etichetta);
+  cursor: pointer;
+}
+.shell .chip-toggle[aria-pressed='true'] {
+  border-color: var(--accento-base);
+  background: var(--secondario-tenue);
+  color: var(--testo-collegamento);
+  font-weight: var(--peso-forte);
+}
+.shell .chip-toggle:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spazio-8);
+}
+.check-row input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}

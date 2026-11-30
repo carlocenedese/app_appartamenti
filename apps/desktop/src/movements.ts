@@ -1,0 +1,430 @@
+/**
+ * «Da rivedere · Movimenti» (Figma 04): the movements Robin did not take by itself, one row each
+ * with Robin's proposal and one action («Scegli i mesi», «Abbina»), a selection for «Escludi con
+ * motivo», and under the table the effect of the confirmation of the transfer chosen: the months
+ * it pays (R4) and the payer remembered. The view formats; movements-data.ts reads and writes.
+ */
+import { formatEuro } from '@bollette/core';
+import type { Cents, ExcludeReason, RentMonth, YearMonth } from '@bollette/core';
+import type { ConfirmResult, MovementRow } from './movements-data';
+import { monthName } from './movements-data';
+import { el } from './view-util';
+
+export interface MovementsInput {
+  rows: readonly MovementRow[];
+  /** The months of a transfer for a tenant (R4, plan 33). */
+  monthsFor: (
+    row: MovementRow,
+    tenantId: string,
+  ) => Promise<{ months: RentMonth[]; proposed: YearMonth[] }>;
+  /** Parts of the chosen months, from the core: the effect shown before confirming. */
+  partsOf: (
+    months: readonly RentMonth[],
+    chosen: readonly YearMonth[],
+    amount: Cents,
+  ) => {
+    parts: { forMonth: YearMonth; amount: Cents }[];
+    leftover: Cents;
+  };
+  onConfirmMonths: (
+    row: MovementRow,
+    input: {
+      tenantId: string;
+      months: readonly RentMonth[];
+      chosen: readonly YearMonth[];
+      rememberPayer: boolean;
+    },
+  ) => Promise<ConfirmResult>;
+  onConfirmBill: (row: MovementRow) => Promise<ConfirmResult>;
+  onExclude: (ids: readonly string[], reason: ExcludeReason) => Promise<string[]>;
+  toast: (text: string) => void;
+  /** Something was written: the list is read again. */
+  onDone: () => void;
+}
+
+const INCOME_REASONS: Record<string, string> = {
+  'new-payer': 'pagante mai visto',
+  'multi-tenant': 'il pagante paga per più inquilini',
+  'name-only-payer': 'pagante riconosciuto solo dal nome',
+  'invalid-iban': 'IBAN del pagante non valido',
+  'amount-differs': "l'importo non è affitto più forfait di un mese",
+  late: 'arrivato dopo il mese dovuto',
+  'month-paid': 'il mese è già pagato',
+  'not-present': "l'inquilino non era presente quel mese",
+  'earlier-open': 'prima c’è un altro bonifico da rivedere',
+  'not-covered': 'il mese non è coperto per intero dagli estratti',
+  undone: 'un pagamento di questo bonifico è stato annullato',
+};
+const MATCH_REASONS: Record<string, string> = {
+  'no-supplier': 'il fornitore non è nella causale',
+  'amount-differs': 'importo diverso',
+  classified: 'il movimento era già classificato',
+  'has-dependents': 'il movimento è già collegato ad altri dati',
+};
+export const EXCLUDE_REASONS: Record<ExcludeReason, string> = {
+  doppione: 'Doppione',
+  'non-contabilizzato': 'Non contabilizzato',
+  'non-reale': 'Non reale',
+  privato: 'Privato',
+} as Record<ExcludeReason, string>;
+
+const REFUSALS: Record<string, string> = {
+  leftover: 'I mesi scelti non bastano per tutto il bonifico: scegline un altro.',
+  'stale-proposal': 'La proposta è cambiata: ricarica la pagina.',
+  'unknown-proposal': 'La proposta non c’è più: ricarica la pagina.',
+  'no-presence': "L'inquilino non è presente in quell'appartamento.",
+  'tenant-not-allowed': 'Questo inquilino non può aver fatto questo bonifico.',
+  'transaction-used': 'Il movimento è già usato altrove.',
+  'invalid-matches': 'Le somme non tornano con gli altri abbinamenti di questa bolletta.',
+  'inconsistent-store': 'La cartella va controllata: per ora non si scrive.',
+};
+const refusal = (reason: string): string => REFUSALS[reason] ?? 'Non è stato possibile confermare.';
+
+/** A full stop at the end, not a second one after a name like «Giulia R.». */
+const sentence = (text: string): string => (text.endsWith('.') ? text : `${text}.`);
+
+const day = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+function amountCell(amount: Cents): HTMLElement {
+  return el('span', amount < 0 ? 'amount negative' : 'amount', formatEuro(amount));
+}
+
+function status(label: string): HTMLElement {
+  const node = el('span', 'status status-todo');
+  const mark = el('span', 'sign sign-todo');
+  mark.setAttribute('aria-hidden', 'true');
+  node.append(mark, label);
+  return node;
+}
+
+export function renderMovements(outlet: HTMLElement, input: MovementsInput): void {
+  const { rows } = input;
+  const selected = new Set<string>();
+  const problem = el('p', 'banner-error');
+  problem.setAttribute('role', 'alert');
+
+  if (rows.length === 0) {
+    outlet.replaceChildren(
+      el(
+        'p',
+        'muted',
+        'Nessun movimento da rivedere: Robin ha riconosciuto tutti quelli degli estratti.',
+      ),
+    );
+    return;
+  }
+
+  // The bar of the selection: «Escludi con motivo».
+  const bar = el('div', 'selection-bar');
+  const count = el('span', 'selection-count', 'Nessun movimento selezionato');
+  const reason = el('select', 'field-input select-small');
+  reason.setAttribute('aria-label', 'Motivo');
+  for (const [value, label] of Object.entries(EXCLUDE_REASONS)) {
+    const option = el('option', '', label);
+    option.value = value;
+    reason.append(option);
+  }
+  const exclude = el('button', 'btn btn-small btn-outline', 'Escludi con motivo');
+  exclude.type = 'button';
+  exclude.disabled = true;
+  const refreshBar = (): void => {
+    count.textContent =
+      selected.size === 0
+        ? 'Nessun movimento selezionato'
+        : selected.size === 1
+          ? '1 movimento selezionato'
+          : `${String(selected.size)} movimenti selezionati`;
+    exclude.disabled = selected.size === 0;
+  };
+  exclude.addEventListener('click', () => {
+    exclude.disabled = true;
+    problem.textContent = '';
+    input.onExclude([...selected], reason.value as ExcludeReason).then(
+      (left) => {
+        const done = selected.size - left.length;
+        if (done > 0)
+          input.toast(done === 1 ? 'Movimento escluso.' : `${String(done)} movimenti esclusi.`);
+        if (left.length > 0) {
+          problem.textContent =
+            left.length === 1
+              ? 'Un movimento non si può escludere: è già usato altrove.'
+              : `${String(left.length)} movimenti non si possono escludere: sono già usati altrove.`;
+        }
+        input.onDone();
+      },
+      () => {
+        refreshBar();
+        exclude.focus();
+        problem.textContent = 'Non è stato possibile escludere. Riprova tra poco.';
+      },
+    );
+  });
+  bar.append(count, el('span', 'spacer'), reason, exclude);
+
+  const effect = el('section', 'effect');
+  effect.setAttribute('aria-live', 'polite');
+
+  const table = el('table', 'table');
+  const head = el('thead');
+  const headRow = el('tr');
+  for (const [label, cls] of [
+    ['Seleziona', 'visually-hidden-th'],
+    ['Data', ''],
+    ['Movimento', ''],
+    ['Importo', 'num'],
+    ['Proposta di Robin', ''],
+    ['Azione', 'visually-hidden-th'],
+  ] as const) {
+    const th = el('th', cls);
+    th.scope = 'col';
+    th.append(cls === 'visually-hidden-th' ? el('span', 'visually-hidden', label) : label);
+    headRow.append(th);
+  }
+  head.append(headRow);
+  const body = el('tbody');
+
+  for (const row of rows) {
+    const tr = el('tr');
+    const check = el('input');
+    check.type = 'checkbox';
+    check.setAttribute(
+      'aria-label',
+      `Seleziona il movimento del ${day(row.date)} di ${formatEuro(row.amount)}`,
+    );
+    check.addEventListener('change', () => {
+      if (check.checked) selected.add(row.transactionId);
+      else selected.delete(row.transactionId);
+      refreshBar();
+    });
+    const what = el('td');
+    what.append(
+      el(
+        'span',
+        'list-title',
+        [row.description, row.counterparty].filter((x) => x !== undefined && x !== '').join(' · '),
+      ),
+      el('span', 'list-detail', `Conto ${row.apartmentName}`),
+    );
+    const proposal = el('td');
+    const action = el('td', 'action');
+    const p = row.proposal;
+    if (p.kind === 'income') {
+      const who = p.tenants.map((t) => t.name).join(' o ');
+      proposal.append(
+        status('Da confermare'),
+        el(
+          'span',
+          'list-detail',
+          `${who === '' ? 'Inquilino da scegliere' : who} · ${INCOME_REASONS[p.reason] ?? p.reason}`,
+        ),
+      );
+      if (row.amount > 0 && p.tenants.length > 0) {
+        const choose = el('button', 'btn btn-small btn-secondary', 'Scegli i mesi');
+        choose.type = 'button';
+        choose.addEventListener('click', () => void openMonths(row, effect, input, problem));
+        action.append(choose);
+      }
+    } else if (p.kind === 'match') {
+      const diff = Math.abs(row.amount) - p.expected;
+      proposal.append(
+        status(p.reason === 'amount-differs' ? 'Importo diverso' : 'Da confermare'),
+        el(
+          'span',
+          'list-detail',
+          `${p.what} · ${formatEuro(p.expected)}${diff === 0 ? '' : ` (${diff > 0 ? '+' : '-'} ${formatEuro(Math.abs(diff) as Cents)})`} · ${MATCH_REASONS[p.reason] ?? p.reason}`,
+        ),
+      );
+      const match = el('button', 'btn btn-small btn-secondary', 'Abbina');
+      match.type = 'button';
+      match.setAttribute('aria-label', `Abbina a ${p.what}`);
+      match.addEventListener('click', () => {
+        match.disabled = true;
+        problem.textContent = '';
+        input.onConfirmBill(row).then(
+          (result) => {
+            if (result.status === 'done') {
+              input.toast(`Abbinato a ${p.what}.`);
+              input.onDone();
+            } else {
+              match.disabled = false;
+              match.focus();
+              problem.textContent = refusal(result.reason);
+            }
+          },
+          () => {
+            match.disabled = false;
+            match.focus();
+            problem.textContent = 'Non è stato possibile abbinare. Riprova tra poco.';
+          },
+        );
+      });
+      action.append(match);
+    } else if (p.kind === 'exclude') {
+      proposal.append(
+        status('Da escludere'),
+        el(
+          'span',
+          'list-detail',
+          `Un estratto più recente non lo riporta: motivo proposto «${EXCLUDE_REASONS[p.suggested]}».`,
+        ),
+      );
+    }
+    const cells = [
+      el('td'),
+      el('td', 'date', day(row.date)),
+      what,
+      el('td', 'num'),
+      proposal,
+      action,
+    ];
+    cells[0]?.append(check);
+    cells[3]?.append(amountCell(row.amount));
+    tr.append(...cells);
+    body.append(tr);
+  }
+  table.append(head, body);
+  const wrap = el('div', 'table-wrap');
+  wrap.append(table);
+
+  outlet.replaceChildren(
+    bar,
+    problem,
+    wrap,
+    effect,
+    el(
+      'p',
+      'small muted',
+      'Robin ignora le categorie della banca («Affitti incassati», «Bonifici ricevuti») e usa solo la classificazione che confermi.',
+    ),
+  );
+}
+
+/** The effect of confirming a transfer: tenant, months to choose, payer, «Conferma la proposta». */
+async function openMonths(
+  row: MovementRow,
+  effect: HTMLElement,
+  input: MovementsInput,
+  problem: HTMLElement,
+): Promise<void> {
+  if (row.proposal.kind !== 'income') return;
+  const proposal = row.proposal;
+  let tenantId = proposal.tenants[0]?.id ?? '';
+  const title = el('h2', '', 'Effetto della conferma');
+  title.tabIndex = -1;
+  effect.replaceChildren(title, el('p', 'muted', 'Carico i mesi…'));
+  title.focus();
+
+  const draw = async (): Promise<void> => {
+    let data;
+    try {
+      data = await input.monthsFor(row, tenantId);
+    } catch {
+      effect.replaceChildren(
+        title,
+        el('p', 'banner-error', 'Non è stato possibile leggere i mesi.'),
+      );
+      return;
+    }
+    const chosen = new Set<YearMonth>(data.proposed);
+    const tenantName = proposal.tenants.find((t) => t.id === tenantId)?.name ?? '';
+    const summary = el('p', 'list-title');
+    const note = el(
+      'p',
+      'list-detail',
+      'Robin propone i mesi scoperti, dal più vecchio. Puoi cambiarli prima di confermare.',
+    );
+    const confirm = el('button', 'btn btn-primary', 'Conferma la proposta');
+    confirm.type = 'button';
+    const update = (): void => {
+      const { parts, leftover } = input.partsOf(data.months, [...chosen], row.amount);
+      const months = parts.length === 1 ? '1 mese' : `${String(parts.length)} mesi`;
+      summary.textContent =
+        `${formatEuro(row.amount)} = ${months} di affitto e forfait di ${tenantName}` +
+        (leftover === 0 ? '' : `; restano ${formatEuro(leftover)}: scegli un altro mese.`);
+      confirm.disabled = leftover !== 0 || parts.length === 0;
+    };
+    const chips = el('div', 'chips');
+    chips.setAttribute('role', 'group');
+    chips.setAttribute('aria-label', 'Mesi pagati da questo bonifico');
+    for (const m of data.months) {
+      const open = m.due - m.paid > 0;
+      const chip = el(
+        'button',
+        'chip-toggle',
+        open ? monthName(m.month) : `${monthName(m.month)} · già pagato`,
+      );
+      chip.type = 'button';
+      chip.disabled = !open;
+      chip.setAttribute('aria-pressed', String(chosen.has(m.month)));
+      chip.addEventListener('click', () => {
+        if (chosen.has(m.month)) chosen.delete(m.month);
+        else chosen.add(m.month);
+        chip.setAttribute('aria-pressed', String(chosen.has(m.month)));
+        update();
+      });
+      chips.append(chip);
+    }
+    const parts: HTMLElement[] = [title];
+    if (proposal.tenants.length > 1) {
+      const select = el('select', 'field-input');
+      select.setAttribute('aria-label', 'Inquilino');
+      for (const t of proposal.tenants) {
+        const option = el('option', '', t.name);
+        option.value = t.id;
+        select.append(option);
+      }
+      select.value = tenantId;
+      select.addEventListener('change', () => {
+        tenantId = select.value;
+        void draw();
+      });
+      parts.push(select);
+    }
+    const remember = el('input');
+    remember.type = 'checkbox';
+    remember.checked = true;
+    remember.id = 'ricorda-pagante';
+    const rememberLabel = el(
+      'label',
+      '',
+      `Ricorda questo pagante per ${tenantName}: i prossimi bonifici uguali si registrano da soli, con Annulla.`,
+    );
+    rememberLabel.htmlFor = remember.id;
+    const rememberRow = el('div', 'check-row');
+    rememberRow.append(remember, rememberLabel);
+    confirm.addEventListener('click', () => {
+      confirm.disabled = true;
+      problem.textContent = '';
+      input
+        .onConfirmMonths(row, {
+          tenantId,
+          months: data.months,
+          chosen: [...chosen],
+          rememberPayer: proposal.newPayer && remember.checked,
+        })
+        .then(
+          (result) => {
+            if (result.status === 'done') {
+              input.toast(sentence(`Bonifico registrato per ${tenantName}`));
+              input.onDone();
+            } else {
+              confirm.disabled = false;
+              confirm.focus();
+              problem.textContent = refusal(result.reason);
+            }
+          },
+          () => {
+            confirm.disabled = false;
+            confirm.focus();
+            problem.textContent = 'Non è stato possibile confermare. Riprova tra poco.';
+          },
+        );
+    });
+    parts.push(summary, note, chips);
+    if (proposal.newPayer) parts.push(rememberRow);
+    parts.push(confirm);
+    effect.replaceChildren(...parts);
+    update();
+  };
+  await draw();
+}

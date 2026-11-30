@@ -3,7 +3,9 @@ import './shell.css';
 import './home.css';
 import './folder-status.css';
 import './review.css';
-import { ExtractionResultSchema } from '@bollette/core';
+import './movements.css';
+import { ExtractionResultSchema, rentParts } from '@bollette/core';
+import type { YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
 import { assessFolder, folderActions } from './folder-data';
@@ -18,6 +20,8 @@ import { inboxMessage } from './inbox';
 import type { InboxResult } from './inbox';
 import { renderNotifications } from './notifications';
 import type { PdfRenderer } from './pdf-view';
+import { renderMovements } from './movements';
+import type { MovementRow, MovementsIo } from './movements-data';
 import { renderReview } from './review';
 import type { ReviewInput } from './review';
 import type { ConfirmResult, ReviewDoc } from './review-data';
@@ -116,6 +120,65 @@ const DEMO_REVIEW: ReviewDoc[] = [
   },
 ];
 
+// Two invented movements, the cases of the Figma screen 04 (development only).
+function demoMovements(): Parameters<typeof renderMovements>[1] {
+  const rows: MovementRow[] = [
+    {
+      transactionId: 'tx-demo-1',
+      apartmentId: 'demo-3',
+      apartmentName: 'Vicolo del Pozzo 7',
+      date: '2026-11-05' as MovementRow['date'],
+      amount: 96000 as MovementRow['amount'],
+      description: 'Bonifico «affitto camera 1»',
+      counterparty: 'M. Rossi',
+      proposal: {
+        kind: 'income',
+        id: 'p-demo',
+        reason: 'new-payer',
+        tenants: [{ id: 't-demo', name: 'Giulia R.' }],
+        newPayer: true,
+      },
+    },
+    {
+      transactionId: 'tx-demo-2',
+      apartmentId: 'demo-1',
+      apartmentName: 'Via dei Tigli 4',
+      date: '2026-11-12' as MovementRow['date'],
+      amount: -2990 as MovementRow['amount'],
+      description: 'Addebito diretto Rete Fibra Uno',
+      proposal: {
+        kind: 'match',
+        itemType: 'bill',
+        itemId: 'b-demo',
+        reason: 'amount-differs',
+        what: 'Bolletta Rete Fibra Uno · ottobre 2026',
+        expected: 2790 as MovementRow['amount'],
+      },
+    },
+  ];
+  const months = ['2026-10', '2026-11', '2026-12', '2027-01'].map((month, i) => ({
+    month: month as YearMonth,
+    due: 48000 as MovementRow['amount'],
+    paid: (i === 0 ? 48000 : 0) as MovementRow['amount'],
+  }));
+  return {
+    rows,
+    monthsFor: () =>
+      Promise.resolve({
+        months,
+        proposed: [months[1]?.month, months[2]?.month].filter(
+          (x): x is YearMonth => x !== undefined,
+        ),
+      }),
+    partsOf: (all, chosen, amount) => rentParts(all, chosen, amount),
+    onConfirmMonths: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
+    onConfirmBill: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
+    onExclude: (ids) => Promise.resolve([...ids]),
+    toast: () => undefined,
+    onDone: () => undefined,
+  };
+}
+
 /** Today and the hour on the clock of this computer. */
 function now(): { today: string; hour: number } {
   const d = new Date();
@@ -189,6 +252,9 @@ export async function showShellDemo(): Promise<void> {
   let confirm: ReviewInput['onConfirm'] = () =>
     Promise.resolve<ConfirmResult>({ status: 'refused' });
   let dismiss: ReviewInput['onDismiss'] = () => Promise.resolve(false);
+  // «Da rivedere · Movimenti» and the automatic reconciliation (inside the app with a user).
+  let movementsIo: MovementsIo | undefined;
+  let reconcile = (): Promise<void> => Promise.resolve();
   let pdf: PdfRenderer = {
     render: (container) => {
       container.textContent = "L'anteprima si vede nell'app.";
@@ -222,6 +288,34 @@ export async function showShellDemo(): Promise<void> {
         review.confirmDoc(io, doc, choice);
       dismiss = (doc: ReviewDoc) => review.dismissDoc(io, doc);
       pdf = (await import('./pdf-view')).pdfJsRenderer;
+      movementsIo = { store, ...who };
+      const movementsData = await import('./movements-data');
+      // When Robin opens (choice of user1): what the core recognises alone is written and said.
+      reconcile = async () => {
+        if (movementsIo === undefined) return;
+        const report = await movementsData.autoReconcile(movementsIo);
+        if (report === 'refused') return;
+        const parts = [
+          ...(report.matched > 0
+            ? [
+                report.matched === 1
+                  ? 'abbinato un addebito'
+                  : `abbinato ${String(report.matched)} addebiti`,
+              ]
+            : []),
+          ...(report.paid > 0
+            ? [
+                report.paid === 1
+                  ? 'registrato un affitto'
+                  : `registrato ${String(report.paid)} affitti`,
+              ]
+            : []),
+        ];
+        if (parts.length > 0) {
+          toast(`Robin ha ${parts.join(' e ')} da solo: li trovi in Notifiche, con Annulla.`);
+          load();
+        }
+      };
     }
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
@@ -267,6 +361,8 @@ export async function showShellDemo(): Promise<void> {
       showNotifications(outlet);
     } else if (route.page === 'da-rivedere') {
       showReview(outlet);
+    } else if (route.page === 'movimenti') {
+      showMovements(outlet);
     } else if (route.page === 'home') {
       renderHome(outlet, {
         ...now(),
@@ -297,6 +393,57 @@ export async function showShellDemo(): Promise<void> {
     else if (focus === 'main') main.focus();
     focus = 'main';
     return main;
+  };
+
+  // The two tabs of «Da rivedere» (Figma 03, 04), with the counts of the dashboard.
+  const reviewTabs = (current: 'documenti' | 'movimenti'): HTMLElement => {
+    const nav = el('nav', 'tabs');
+    nav.setAttribute('aria-label', 'Da rivedere');
+    for (const [id, label, hash] of [
+      ['documenti', 'Documenti', '#/da-rivedere'],
+      ['movimenti', 'Movimenti', '#/movimenti'],
+    ] as const) {
+      const a = el('a', '', label);
+      a.href = hash;
+      if (id === current) a.setAttribute('aria-current', 'page');
+      nav.append(a);
+    }
+    return nav;
+  };
+
+  // «Da rivedere · Movimenti»: read again each time the page is shown.
+  let movementsTurn = 0;
+  const showMovements = (outlet: HTMLElement): void => {
+    const mine = (movementsTurn += 1);
+    const content = el('div', 'page');
+    outlet.replaceChildren(el('h1', '', 'Da rivedere'), reviewTabs('movimenti'), content);
+    content.append(el('p', 'muted', 'Carico i movimenti…'));
+    const io = movementsIo;
+    if (io === undefined) {
+      renderMovements(content, demoMovements());
+      return;
+    }
+    void import('./movements-data').then(async (m) => {
+      const rows = await m.loadMovements(io).catch((): 'refused' => 'refused');
+      if (mine !== movementsTurn || !content.isConnected) return;
+      if (rows === 'refused') {
+        content.replaceChildren(
+          el('p', 'banner-error', 'Non è stato possibile leggere i movimenti.'),
+        );
+        return;
+      }
+      const core = await import('@bollette/core');
+      renderMovements(content, {
+        rows,
+        monthsFor: (row, tenantId) => m.monthsFor(io, row, tenantId),
+        partsOf: (months, chosen, amount) => core.rentParts(months, chosen, amount),
+        onConfirmMonths: (row, choice) => m.confirmMonths(io, row, choice),
+        onConfirmBill: (row) => m.confirmBill(io, row),
+        onExclude: (ids, reason) => m.excludeAll(io, ids, reason),
+        toast,
+        onDone: () => load(),
+      });
+    });
   };
 
   // «Da rivedere»: the documents are read again each time the page is shown.
@@ -332,6 +479,8 @@ export async function showShellDemo(): Promise<void> {
               load();
             },
           });
+          // The tabs under the heading of the page (Figma 03).
+          outlet.querySelector('.page-head')?.after(reviewTabs('documenti'));
         };
         draw(Math.min(reviewIndex, Math.max(docs.length - 1, 0)), afterAction);
         if (!loading) afterAction = false;
@@ -461,18 +610,25 @@ export async function showShellDemo(): Promise<void> {
     void draw();
   });
   load();
-  // The PDFs of Da_smistare are read once, after the first drawing; then the data again.
-  scan().then(
-    (result) => {
-      if (result === undefined) return;
-      const message = inboxMessage(result);
-      if (message !== undefined) toast(message);
-      const n = result.registered.length;
-      if (n > 0 || result.waiting > 0 || result.status === 'refused') load();
-    },
-    () => {
-      // A mistake of the app, not of the folder (no detail: it may hold paths).
-      toast('Qualcosa non ha funzionato nella lettura delle cartelle Da_smistare.');
-    },
-  );
+  // The PDFs of Da_smistare are read once, after the first drawing; then the data again; then
+  // the automatic reconciliation (after the bills, so their debits can be matched).
+  scan()
+    .then(
+      (result) => {
+        if (result === undefined) return;
+        const message = inboxMessage(result);
+        if (message !== undefined) toast(message);
+        const n = result.registered.length;
+        if (n > 0 || result.waiting > 0 || result.status === 'refused') load();
+      },
+      () => {
+        // A mistake of the app, not of the folder (no detail: it may hold paths).
+        toast('Qualcosa non ha funzionato nella lettura delle cartelle Da_smistare.');
+      },
+    )
+    .finally(() => {
+      reconcile().catch(() => {
+        toast('Qualcosa non ha funzionato nella riconciliazione automatica.');
+      });
+    });
 }
