@@ -68,3 +68,10 @@ Formato di ogni voce:
 - Deciso da user1 (26 novembre 2026): larghezza minima 1024 px. Nessuna barra a sole icone. Proposta: `"minWidth": 1024` (e `"width": 1280` all'apertura, così la finestra parte già larga).
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G9 Annullare un abbinamento o un giroconto automatico
+
+- Vorrei: per gli abbinamenti (`match.reconcile`) e i giroconti (`transfer.reconcile`) scritti da soli, una cancellazione voce per voce come `cancelAutomaticPayment` e `cancelAutomaticClass` (R121): il movimento torna da rivedere e non diventa più automatico.
+- Perché: in «Notifiche» Robin offre «Annulla» sulle riconciliazioni automatiche dell'apertura (piano 34, R422). Annullare l'operazione intera non basta: all'apertura dopo si riscriverebbe uguale (R118). Oggi «Annulla» c'è solo per incassi e uscite.
+- Priorità: media
+- Risposta del coordinatore:

@@ -254,7 +254,7 @@ export async function showShellDemo(): Promise<void> {
   let dismiss: ReviewInput['onDismiss'] = () => Promise.resolve(false);
   // «Da rivedere · Movimenti» and the automatic reconciliation (inside the app with a user).
   let movementsIo: MovementsIo | undefined;
-  let reconcile = (): Promise<void> => Promise.resolve();
+  let reconcile = (): Promise<string | undefined> => Promise.resolve(undefined);
   let pdf: PdfRenderer = {
     render: (container) => {
       container.textContent = "L'anteprima si vede nell'app.";
@@ -292,29 +292,10 @@ export async function showShellDemo(): Promise<void> {
       const movementsData = await import('./movements-data');
       // When Robin opens (choice of user1): what the core recognises alone is written and said.
       reconcile = async () => {
-        if (movementsIo === undefined) return;
+        if (movementsIo === undefined) return undefined;
         const report = await movementsData.autoReconcile(movementsIo);
-        if (report === 'refused') return;
-        const parts = [
-          ...(report.matched > 0
-            ? [
-                report.matched === 1
-                  ? 'abbinato un addebito'
-                  : `abbinato ${String(report.matched)} addebiti`,
-              ]
-            : []),
-          ...(report.paid > 0
-            ? [
-                report.paid === 1
-                  ? 'registrato un affitto'
-                  : `registrato ${String(report.paid)} affitti`,
-              ]
-            : []),
-        ];
-        if (parts.length > 0) {
-          toast(`Robin ha ${parts.join(' e ')} da solo: li trovi in Notifiche, con Annulla.`);
-          load();
-        }
+        if (report !== 'refused' && report.matched + report.paid + report.other > 0) load();
+        return movementsData.reconcileMessage(report);
       };
     }
     source = () =>
@@ -413,10 +394,14 @@ export async function showShellDemo(): Promise<void> {
 
   // «Da rivedere · Movimenti»: read again each time the page is shown.
   let movementsTurn = 0;
+  // After a confirmation the page is drawn again: the keyboard goes back to its title.
+  let movementsFocus = false;
   const showMovements = (outlet: HTMLElement): void => {
     const mine = (movementsTurn += 1);
     const content = el('div', 'page');
-    outlet.replaceChildren(el('h1', '', 'Da rivedere'), reviewTabs('movimenti'), content);
+    const heading = el('h1', '', 'Da rivedere');
+    heading.tabIndex = -1;
+    outlet.replaceChildren(heading, reviewTabs('movimenti'), content);
     content.append(el('p', 'muted', 'Carico i movimenti…'));
     const io = movementsIo;
     if (io === undefined) {
@@ -424,11 +409,21 @@ export async function showShellDemo(): Promise<void> {
       return;
     }
     void import('./movements-data').then(async (m) => {
-      const rows = await m.loadMovements(io).catch((): 'refused' => 'refused');
+      const rows = await m.loadMovements(io).catch((): 'failed' => 'failed');
       if (mine !== movementsTurn || !content.isConnected) return;
-      if (rows === 'refused') {
+      if (movementsFocus) {
+        movementsFocus = false;
+        heading.focus();
+      }
+      if (rows === 'refused' || rows === 'failed') {
         content.replaceChildren(
-          el('p', 'banner-error', 'Non è stato possibile leggere i movimenti.'),
+          el(
+            'p',
+            'banner-error',
+            rows === 'refused'
+              ? 'I movimenti si rivedono quando la cartella è a posto: guarda il suo stato.'
+              : 'Non è stato possibile leggere i movimenti.',
+          ),
         );
         return;
       }
@@ -441,7 +436,10 @@ export async function showShellDemo(): Promise<void> {
         onConfirmBill: (row) => m.confirmBill(io, row),
         onExclude: (ids, reason) => m.excludeAll(io, ids, reason),
         toast,
-        onDone: () => load(),
+        onDone: () => {
+          movementsFocus = true;
+          load();
+        },
       });
     });
   };
@@ -607,28 +605,35 @@ export async function showShellDemo(): Promise<void> {
   window.addEventListener('hashchange', () => {
     // Another page: the next opening of «Da rivedere» is a first opening.
     afterAction = false;
+    movementsFocus = false;
     void draw();
   });
   load();
   // The PDFs of Da_smistare are read once, after the first drawing; then the data again; then
   // the automatic reconciliation (after the bills, so their debits can be matched).
+  // One message for both, so a toast does not cover the other.
+  let scanned: string | undefined;
   scan()
     .then(
       (result) => {
         if (result === undefined) return;
-        const message = inboxMessage(result);
-        if (message !== undefined) toast(message);
+        scanned = inboxMessage(result);
         const n = result.registered.length;
         if (n > 0 || result.waiting > 0 || result.status === 'refused') load();
       },
       () => {
         // A mistake of the app, not of the folder (no detail: it may hold paths).
-        toast('Qualcosa non ha funzionato nella lettura delle cartelle Da_smistare.');
+        scanned = 'Qualcosa non ha funzionato nella lettura delle cartelle Da_smistare.';
       },
     )
-    .finally(() => {
-      reconcile().catch(() => {
-        toast('Qualcosa non ha funzionato nella riconciliazione automatica.');
-      });
+    .then(() =>
+      reconcile().catch(() => 'Qualcosa non ha funzionato nella riconciliazione automatica.'),
+    )
+    .then((reconciled) => {
+      const message = [scanned, reconciled].filter((m) => m !== undefined).join(' ');
+      if (message !== '') toast(message);
+    })
+    .catch(() => {
+      // Nothing to add: each step says its own mistake.
     });
 }

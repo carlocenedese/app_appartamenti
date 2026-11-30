@@ -28,12 +28,7 @@ export interface MovementsInput {
   };
   onConfirmMonths: (
     row: MovementRow,
-    input: {
-      tenantId: string;
-      months: readonly RentMonth[];
-      chosen: readonly YearMonth[];
-      rememberPayer: boolean;
-    },
+    input: { tenantId: string; chosen: readonly YearMonth[]; rememberPayer: boolean },
   ) => Promise<ConfirmResult>;
   onConfirmBill: (row: MovementRow) => Promise<ConfirmResult>;
   onExclude: (ids: readonly string[], reason: ExcludeReason) => Promise<string[]>;
@@ -104,13 +99,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
   problem.setAttribute('role', 'alert');
 
   if (rows.length === 0) {
-    outlet.replaceChildren(
-      el(
-        'p',
-        'muted',
-        'Nessun movimento da rivedere: Robin ha riconosciuto tutti quelli degli estratti.',
-      ),
-    );
+    outlet.replaceChildren(el('p', 'muted', 'Nessun movimento da rivedere qui.'));
     return;
   }
 
@@ -128,6 +117,11 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
   exclude.type = 'button';
   exclude.disabled = true;
   const refreshBar = (): void => {
+    // One movement with an exclusion proposed: its reason, as the row says.
+    const [only] = selected;
+    const proposal =
+      selected.size === 1 ? rows.find((r) => r.transactionId === only)?.proposal : undefined;
+    if (proposal?.kind === 'exclude') reason.value = proposal.suggested;
     count.textContent =
       selected.size === 0
         ? 'Nessun movimento selezionato'
@@ -142,14 +136,20 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
     input.onExclude([...selected], reason.value as ExcludeReason).then(
       (left) => {
         const done = selected.size - left.length;
-        if (done > 0)
-          input.toast(done === 1 ? 'Movimento escluso.' : `${String(done)} movimenti esclusi.`);
-        if (left.length > 0) {
-          problem.textContent =
-            left.length === 1
-              ? 'Un movimento non si può escludere: è già usato altrove.'
-              : `${String(left.length)} movimenti non si possono escludere: sono già usati altrove.`;
-        }
+        // One message, as the page is drawn again: it says both what was done and what was not.
+        const parts = [
+          ...(done > 0
+            ? [done === 1 ? 'Movimento escluso.' : `${String(done)} movimenti esclusi.`]
+            : []),
+          ...(left.length === 0
+            ? []
+            : [
+                left.length === 1
+                  ? 'Un movimento non si può escludere: è già usato altrove.'
+                  : `${String(left.length)} movimenti non si possono escludere: sono già usati altrove.`,
+              ]),
+        ];
+        input.toast(parts.join(' '));
         input.onDone();
       },
       () => {
@@ -162,7 +162,6 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
   bar.append(count, el('span', 'spacer'), reason, exclude);
 
   const effect = el('section', 'effect');
-  effect.setAttribute('aria-live', 'polite');
 
   const table = el('table', 'table');
   const head = el('thead');
@@ -221,6 +220,10 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
       if (row.amount > 0 && p.tenants.length > 0) {
         const choose = el('button', 'btn btn-small btn-secondary', 'Scegli i mesi');
         choose.type = 'button';
+        choose.setAttribute(
+          'aria-label',
+          `Scegli i mesi del bonifico del ${day(row.date)} di ${formatEuro(row.amount)}`,
+        );
         choose.addEventListener('click', () => void openMonths(row, effect, input, problem));
         action.append(choose);
       }
@@ -234,6 +237,8 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
           `${p.what} · ${formatEuro(p.expected)}${diff === 0 ? '' : ` (${diff > 0 ? '+' : '-'} ${formatEuro(Math.abs(diff) as Cents)})`} · ${MATCH_REASONS[p.reason] ?? p.reason}`,
         ),
       );
+      // An instalment of another amount is never confirmed (the core refuses): no action.
+      const canMatch = !(p.itemType === 'instalment' && p.reason === 'amount-differs');
       const match = el('button', 'btn btn-small btn-secondary', 'Abbina');
       match.type = 'button';
       match.setAttribute('aria-label', `Abbina a ${p.what}`);
@@ -258,7 +263,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
           },
         );
       });
-      action.append(match);
+      if (canMatch) action.append(match);
     } else if (p.kind === 'exclude') {
       proposal.append(
         status('Da escludere'),
@@ -315,6 +320,8 @@ async function openMonths(
   title.focus();
 
   const draw = async (): Promise<void> => {
+    // A redraw after a change of tenant keeps the focus on the tenant list.
+    const hadSelect = document.activeElement?.closest('.effect select') != null;
     let data;
     try {
       data = await input.monthsFor(row, tenantId);
@@ -328,6 +335,8 @@ async function openMonths(
     const chosen = new Set<YearMonth>(data.proposed);
     const tenantName = proposal.tenants.find((t) => t.id === tenantId)?.name ?? '';
     const summary = el('p', 'list-title');
+    // Only the effect is announced when the months change, not the whole panel.
+    summary.setAttribute('aria-live', 'polite');
     const note = el(
       'p',
       'list-detail',
@@ -398,14 +407,21 @@ async function openMonths(
       input
         .onConfirmMonths(row, {
           tenantId,
-          months: data.months,
           chosen: [...chosen],
           rememberPayer: proposal.newPayer && remember.checked,
         })
         .then(
           (result) => {
             if (result.status === 'done') {
-              input.toast(sentence(`Bonifico registrato per ${tenantName}`));
+              const warning =
+                result.warnings === undefined || result.warnings.length === 0
+                  ? ''
+                  : ` Controlla ${result.warnings.map((w) => monthName(w.month)).join(', ')}: ${
+                      result.warnings.some((w) => w.code === 'month-already-paid')
+                        ? 'risulta già pagato'
+                        : "l'inquilino non era presente"
+                    }.`;
+              input.toast(sentence(`Bonifico registrato per ${tenantName}`) + warning);
               input.onDone();
             } else {
               confirm.disabled = false;
@@ -425,6 +441,9 @@ async function openMonths(
     parts.push(confirm);
     effect.replaceChildren(...parts);
     update();
+    const select = effect.querySelector('select');
+    if (hadSelect && select !== null) select.focus();
+    else title.focus();
   };
   await draw();
 }

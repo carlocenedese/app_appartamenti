@@ -119,7 +119,6 @@ describe('renderMovements', () => {
     await flush();
     expect(input.onConfirmMonths).toHaveBeenCalledWith(income, {
       tenantId: 't-1',
-      months,
       chosen: ['2026-11', '2026-12'],
       rememberPayer: true,
     });

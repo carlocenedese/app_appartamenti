@@ -47,13 +47,38 @@ export interface MovementsIo {
 export interface AutoReport {
   matched: number;
   paid: number;
+  /** Transfers between accounts and outgoings recognised by themselves. */
+  other: number;
 }
 
 /** Runs every phase of the reconciliation (writes what the core decides alone). */
 export async function autoReconcile(io: MovementsIo): Promise<AutoReport | 'refused'> {
   const result = await runReconciliation(io.store, io.profileId, io.clock, io.newId);
   if (result.status === 'refused') return 'refused';
-  return { matched: result.match.written, paid: result.income.written };
+  return {
+    matched: result.match.written,
+    paid: result.income.written,
+    other: result.transfers.written + result.outgoing.written,
+  };
+}
+
+/** The words at opening for what the reconciliation wrote alone, or nothing when it wrote nothing. */
+export function reconcileMessage(report: AutoReport | 'refused'): string | undefined {
+  if (report === 'refused') {
+    return 'Robin non ha potuto riconciliare i movimenti: guarda lo stato della cartella.';
+  }
+  const count = (n: number, one: string, many: string): string[] =>
+    n === 0 ? [] : [n === 1 ? one : many.replace('#', String(n))];
+  const parts = [
+    ...count(report.matched, 'abbinato un addebito', 'abbinato # addebiti'),
+    ...count(report.paid, 'registrato un affitto', 'registrato # affitti'),
+    ...count(report.other, 'riconosciuto un altro movimento', 'riconosciuto # altri movimenti'),
+  ];
+  if (parts.length === 0) return undefined;
+  const total = report.matched + report.paid + report.other;
+  const last = parts.pop() ?? '';
+  const list = parts.length === 0 ? last : `${parts.join(', ')} e ${last}`;
+  return `Robin ha ${list} da solo: ${total === 1 ? 'lo trovi' : 'li trovi'} in Notifiche.`;
 }
 
 export type Proposal =
@@ -133,7 +158,8 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
         id,
         name: tenants.find((t) => t.id === id)?.name ?? '',
       })),
-      newPayer: p.step === 'chi' && p.key !== undefined,
+      // The core remembers a payer for one tenant only (a payer of several stays a question).
+      newPayer: p.step === 'chi' && p.key !== undefined && p.tenantIds.length === 1,
     });
   }
   for (const p of dry.match.proposals) {
@@ -145,7 +171,9 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
     const what =
       'supplier' in item
         ? `Bolletta ${item.supplier} · ${monthName(item.periodStart.slice(0, 7))}`
-        : 'Rata TARI';
+        : item.kind === 'tari'
+          ? 'Rata TARI'
+          : 'Rata del condominio';
     byTx.set(p.transactionId, {
       kind: 'match',
       itemType: p.itemType,
@@ -204,21 +232,26 @@ export async function monthsFor(
   return { months, proposed: proposedRentMonths(months, row.amount) };
 }
 
-export type ConfirmResult = { status: 'done' } | { status: 'refused'; reason: string };
+export type ConfirmResult =
+  | {
+      status: 'done';
+      /** Months to look at (B17): outside the presence, or paid twice. */
+      warnings?: { code: 'month-outside-presence' | 'month-already-paid'; month: YearMonth }[];
+    }
+  | { status: 'refused'; reason: string };
 
-/** A transfer shared over the chosen months; the payer remembered when asked. */
+/**
+ * A transfer shared over the chosen months; the payer remembered when asked. The months are read
+ * again here: a month paid since the screen was drawn is not paid twice by this confirmation.
+ */
 export async function confirmMonths(
   io: MovementsIo,
   row: MovementRow,
-  input: {
-    tenantId: string;
-    months: readonly RentMonth[];
-    chosen: readonly YearMonth[];
-    rememberPayer: boolean;
-  },
+  input: { tenantId: string; chosen: readonly YearMonth[]; rememberPayer: boolean },
 ): Promise<ConfirmResult> {
   if (row.proposal.kind !== 'income') return { status: 'refused', reason: 'not-income' };
-  const { parts, leftover } = rentParts(input.months, input.chosen, row.amount);
+  const { months } = await monthsFor(io, row, input.tenantId);
+  const { parts, leftover } = rentParts(months, input.chosen, row.amount);
   if (leftover !== 0 || parts.length === 0) return { status: 'refused', reason: 'leftover' };
   const result = await confirmIncome(
     io.store,
@@ -232,9 +265,10 @@ export async function confirmMonths(
     io.clock,
     io.newId,
   );
-  return result.status === 'confirmed'
+  if (result.status !== 'confirmed') return { status: 'refused', reason: result.reason };
+  return result.warnings === undefined || result.warnings.length === 0
     ? { status: 'done' }
-    : { status: 'refused', reason: result.reason };
+    : { status: 'done', warnings: result.warnings };
 }
 
 /** A debit matched to its bill, for the amount debited (R2: «importo diverso»). */

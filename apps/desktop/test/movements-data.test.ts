@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PaymentSchema, loadAll, recordPath, runReconciliation } from '@bollette/core';
+import { PayerSchema, PaymentSchema, loadAll, recordPath, runReconciliation } from '@bollette/core';
 import {
   autoReconcile,
   confirmMonths,
   excludeAll,
   loadMovements,
   monthsFor,
+  reconcileMessage,
 } from '../src/movements-data';
+import { recentOperations, undoAutomatic } from '../src/notifications';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -89,6 +91,7 @@ describe('movements data', () => {
     expect(row?.proposal).toMatchObject({
       kind: 'income',
       tenants: [{ id: 't-1', name: 'Inquilina Uno' }],
+      newPayer: true,
     });
     expect(fs.files.size).toBe(before);
   });
@@ -98,12 +101,11 @@ describe('movements data', () => {
     if (rows === 'refused') throw new Error('refused');
     const row = rows.find((r) => r.transactionId === 'tx-in');
     if (row === undefined) throw new Error('no row');
-    const { months, proposed } = await monthsFor(io(), row, 't-1');
+    const { proposed } = await monthsFor(io(), row, 't-1');
     expect(proposed).toEqual(['2026-09', '2026-10']);
     expect(
       await confirmMonths(io(), row, {
         tenantId: 't-1',
-        months,
         chosen: proposed,
         rememberPayer: true,
       }),
@@ -113,6 +115,8 @@ describe('movements data', () => {
       ['2026-09', 48000, 'canone'],
       ['2026-10', 48000, 'canone'],
     ]);
+    const payers = (await loadAll(store, 'payer', PayerSchema)).records;
+    expect(payers.map((p) => p.tenantId)).toEqual(['t-1']);
     // Gone from the list once confirmed.
     const after = await loadMovements(io());
     expect(after !== 'refused' && after.some((r) => r.transactionId === 'tx-in')).toBe(false);
@@ -123,11 +127,9 @@ describe('movements data', () => {
     if (rows === 'refused') throw new Error('refused');
     const row = rows.find((r) => r.transactionId === 'tx-in');
     if (row === undefined) throw new Error('no row');
-    const { months } = await monthsFor(io(), row, 't-1');
     expect(
       await confirmMonths(io(), row, {
         tenantId: 't-1',
-        months,
         chosen: ['2026-09' as never],
         rememberPayer: false,
       }),
@@ -144,6 +146,50 @@ describe('movements data', () => {
   });
 
   it('runs the automatic reconciliation and says what it wrote', async () => {
-    expect(await autoReconcile(io())).toEqual({ matched: 0, paid: 0 });
+    expect(await autoReconcile(io())).toEqual({ matched: 0, paid: 0, other: 0 });
+  });
+
+  it('registers alone a transfer of a remembered payer, and undoes that run once', async () => {
+    const rows = await loadMovements(io());
+    if (rows === 'refused') throw new Error('refused');
+    const row = rows.find((r) => r.transactionId === 'tx-in');
+    if (row === undefined) throw new Error('no row');
+    await confirmMonths(io(), row, {
+      tenantId: 't-1',
+      chosen: ['2026-09', '2026-10'] as never,
+      rememberPayer: true,
+    });
+    await put('transaction', {
+      id: 'tx-in-2',
+      apartmentId: 'apt-1',
+      accountId: 'acc-1',
+      date: '2026-11-20',
+      amount: 48000,
+      description: 'BONIFICO',
+      statementHash: 'h',
+      counterparty: { name: 'Pagante Nuovo' },
+    });
+    expect(await autoReconcile(io())).toMatchObject({ paid: 1 });
+    const run = (await recentOperations(store)).find((o) => o.automatic && o.undoable);
+    if (run === undefined) throw new Error('no run');
+    const who = { profileId: 'u-1', clock: io().clock, newId: io().newId };
+    expect(await undoAutomatic(store, run.id, who)).toBe('undone-run');
+    expect((await recentOperations(store)).find((o) => o.id === run.id)?.undoable).toBe(false);
+    expect(await undoAutomatic(store, run.id, who)).toBe('refused-run');
+    // The core remembers the undo: the next opening does not write it again.
+    expect(await autoReconcile(io())).toMatchObject({ paid: 0 });
+  });
+
+  it('says in one sentence what the reconciliation wrote alone', () => {
+    expect(reconcileMessage({ matched: 0, paid: 0, other: 0 })).toBeUndefined();
+    expect(reconcileMessage({ matched: 0, paid: 1, other: 0 })).toBe(
+      'Robin ha registrato un affitto da solo: lo trovi in Notifiche.',
+    );
+    expect(reconcileMessage({ matched: 2, paid: 1, other: 3 })).toBe(
+      'Robin ha abbinato 2 addebiti, registrato un affitto e riconosciuto 3 altri movimenti da solo: li trovi in Notifiche.',
+    );
+    expect(reconcileMessage('refused')).toBe(
+      'Robin non ha potuto riconciliare i movimenti: guarda lo stato della cartella.',
+    );
   });
 });
