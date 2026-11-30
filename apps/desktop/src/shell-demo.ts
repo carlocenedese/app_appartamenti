@@ -337,7 +337,9 @@ export async function showShellDemo(): Promise<void> {
         if (!loading) afterAction = false;
       },
       () => {
-        if (mine === reviewTurn && !loading) afterAction = false;
+        // A newer reading is on its way: it draws, not this one.
+        if (mine !== reviewTurn) return;
+        if (!loading) afterAction = false;
         outlet.replaceChildren(
           el('h1', '', 'Da rivedere'),
           el('p', 'banner-error', 'Non è stato possibile leggere i documenti da rivedere.'),
@@ -413,8 +415,13 @@ export async function showShellDemo(): Promise<void> {
       home = { kind: 'error', reason, onRetry: () => load(true) };
     };
     home = { kind: 'loading' };
-    redraw(retry);
-    // After the drawing: a drawing that throws must not leave the flag up for ever.
+    try {
+      redraw(retry);
+    } catch (error) {
+      // A drawing that throws stops this load: no flag of an older load is left up.
+      loading = false;
+      throw error;
+    }
     loading = true;
     // Whatever the folder threw counts as unreachable; no detail is shown or logged, it may hold
     // paths.
