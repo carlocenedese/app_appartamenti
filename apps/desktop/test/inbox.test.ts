@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ExtractionResultSchema,
   FileAccessError,
+  cents,
   apartmentFolder,
   SupplierProfileSchema,
   hashBytes,
@@ -14,6 +15,7 @@ import type { ExtractionResult } from '@bollette/core';
 import { inboxMessage, readInbox } from '../src/inbox';
 import type { InboxResult } from '../src/inbox';
 import { recentOperations, undoAutomatic } from '../src/notifications';
+import { confirmDoc, dismissDoc, loadReviewDocs } from '../src/review-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -419,5 +421,98 @@ describe('recentOperations and undoAutomatic', () => {
 
   it('refuses an operation that is not a registration made by itself', async () => {
     expect(await undoAutomatic(store, 'op-nessuna', who)).toBe('refused');
+  });
+});
+
+describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
+  const io = () => ({ store, readPdf, profileId: 'u-1', clock, newId });
+
+  it('finds the PDF of each waiting document again and says why it waits, writing nothing', async () => {
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    const before = (await readJournal(store)).operations.length;
+    const docs = await loadReviewDocs(io());
+    expect(docs).toHaveLength(1);
+    expect(docs[0]).toMatchObject({
+      apartmentName: 'Appartamento Uno',
+      fileName: 'dubbio.pdf',
+      path: `${FOLDER}/Da_smistare/dubbio.pdf`,
+    });
+    expect(docs[0]?.reading?.fileName).toBe('dubbio.pdf');
+    expect(docs[0]?.reasons.length).toBeGreaterThan(0);
+    // Read held, but never undone: the reason of an undone registration does not show.
+    expect(docs[0]?.reasons.some((r) => r.includes('annullata'))).toBe(false);
+    expect((await readJournal(store)).operations).toHaveLength(before);
+  });
+
+  it('confirms with the corrections and moves the PDF', async () => {
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    const [doc] = await loadReviewDocs(io());
+    if (doc === undefined) throw new Error('no doc');
+    const result = await confirmDoc(io(), doc, {
+      apartmentId: 'apt-1',
+      corrections: { amount: cents(4700) },
+    });
+    expect(result).toEqual({ status: 'saved', apartmentName: 'Appartamento Uno', moved: true });
+    expect(fs.files.has(`${INBOX}/dubbio.pdf`)).toBe(false);
+    expect(await pendingDocuments(store)).toEqual([]);
+    const op = (await readJournal(store)).operations.find((o) => o.kind === 'bill.register');
+    expect(op?.reason).toBe('Scritti a mano: importo.');
+  });
+
+  it('sets a document aside, and it is not read again', async () => {
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    const [doc] = await loadReviewDocs(io());
+    if (doc === undefined) throw new Error('no doc');
+    expect(await dismissDoc(io(), doc)).toBe(true);
+    expect(await loadReviewDocs(io())).toEqual([]);
+    readPdf.mockClear();
+    expect(await run()).toMatchObject({ waiting: 0, registered: [] });
+    expect(readPdf).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when the new reading covers other pages than the waiting document', async () => {
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    const path = `${INBOX}/dubbio.pdf`;
+    const before = readings.get(path) as ExtractionResult;
+    readings.set(path, { ...before, pages: 3, pageRange: [1, 2] });
+    const ops = (await readJournal(store)).operations.length;
+    const [doc] = await loadReviewDocs(io());
+    expect(doc?.reasons).toEqual([]);
+    expect((await readJournal(store)).operations).toHaveLength(ops);
+  });
+
+  it('prefers the copy of the PDF in the apartment of the document', async () => {
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    await store.writeJsonAtomic(recordPath('apartment', 'apt-2'), {
+      id: 'apt-2',
+      v: 1,
+      rev: 1,
+      name: 'Appartamento Zeta',
+      locatore: 'Locatore',
+      posti: 2,
+      annualitaStart: { month: 10, day: 1 },
+    });
+    const other = `${ROOT}/${apartmentFolder('Appartamento Zeta')}/Da_smistare/copia.pdf`;
+    fs.put(other, fs.files.get(`${INBOX}/dubbio.pdf`) ?? new Uint8Array());
+    const [doc] = await loadReviewDocs(io());
+    expect(doc?.path).toBe(`${FOLDER}/Da_smistare/dubbio.pdf`);
+  });
+
+  it('says when the PDF of a waiting document is gone', async () => {
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    fs.files.delete(`${INBOX}/dubbio.pdf`);
+    const [doc] = await loadReviewDocs(io());
+    expect(doc?.problem).toBe('not-found');
+    expect(await confirmDoc(io(), doc as never, { apartmentId: 'apt-1', corrections: {} })).toEqual(
+      {
+        status: 'refused',
+      },
+    );
   });
 });

@@ -1,0 +1,426 @@
+/**
+ * «Da rivedere · Documenti» (Figma 03): one document at a time, the PDF on the left with the field
+ * in focus highlighted, on the right what was read (to check first, then what was read with
+ * certainty), why it waits, and «Non è una bolletta», «Salta per ora», «Conferma la bolletta».
+ * The view formats and collects; reading, saving and moving are in review-data.ts.
+ */
+import type { BillCorrections } from '@bollette/core';
+import type { PdfRenderer } from './pdf-view';
+import type { ConfirmResult, ReviewDoc } from './review-data';
+import { CATEGORY_LABELS, correctionsFrom, isTari, reviewFields } from './review-model';
+import type { FieldName, ReviewField } from './review-model';
+import { el } from './view-util';
+
+export interface ReviewInput {
+  docs: readonly ReviewDoc[];
+  /** Which document is shown, from 0. */
+  index: number;
+  apartments: readonly { id: string; name: string }[];
+  pdf: PdfRenderer;
+  /** Shows another document (the caller draws again). */
+  onShow: (index: number) => void;
+  /**
+   * After an action of the person (a confirmation, «Salta», «Non è una bolletta», «Precedente»,
+   * «Successivo»: the button pressed is gone): the keyboard continues from the document now
+   * shown. Not on the first opening of the page.
+   */
+  focusOnDraw?: boolean;
+  onConfirm: (
+    doc: ReviewDoc,
+    input: { apartmentId: string; corrections: BillCorrections },
+  ) => Promise<ConfirmResult>;
+  onDismiss: (doc: ReviewDoc) => Promise<boolean>;
+  toast: (text: string) => void;
+  /** Called after a document was confirmed or set aside: the list changes. */
+  onDone: () => void;
+}
+
+const COUNT = [
+  'Una voce aspetta',
+  'Due voci aspettano',
+  'Tre voci aspettano',
+  'Quattro voci aspettano',
+  'Cinque voci aspettano',
+];
+
+function heading(count: number): HTMLElement {
+  const head = el('header', 'page-head');
+  const text = el('div', 'page-head-text');
+  text.append(el('h1', '', 'Da rivedere'));
+  text.append(
+    el(
+      'p',
+      'muted',
+      count === 0
+        ? 'Niente da rivedere.'
+        : `${COUNT[count - 1] ?? `${String(count)} voci aspettano`} la tua conferma: finché non confermi, non entrano nei dati.`,
+    ),
+  );
+  head.append(text);
+  return head;
+}
+
+function empty(): HTMLElement {
+  const box = el('section', 'card empty-state');
+  const robin = el('span', 'symbol symbol-large');
+  robin.setAttribute('aria-hidden', 'true');
+  box.append(
+    robin,
+    el('h2', '', 'Niente da rivedere'),
+    el(
+      'p',
+      'muted',
+      'Le bollette nuove arrivano dalla cartella Da_smistare di ogni appartamento: Robin le legge quando si apre.',
+    ),
+  );
+  return box;
+}
+
+/** An option of a select (happy-dom, the test DOM, has no `Option` constructor). */
+function addOption(select: HTMLSelectElement, label: string, value: string): void {
+  const option = el('option', '', label);
+  option.value = value;
+  select.append(option);
+}
+
+function categoryInput(field: ReviewField): HTMLSelectElement {
+  const select = el('select', 'field-input');
+  addOption(select, '', '');
+  for (const [value, label] of Object.entries(CATEGORY_LABELS)) addOption(select, label, value);
+  select.value = field.text;
+  return select;
+}
+
+function sign(field: ReviewField, id: string): HTMLElement {
+  const sure = field.confidence === 'high';
+  const node = el('span', `sign ${sure ? 'sign-ok' : 'sign-todo'}`);
+  node.id = id;
+  node.setAttribute('role', 'img');
+  node.setAttribute('aria-label', sure ? 'letto con sicurezza' : 'da controllare');
+  return node;
+}
+
+export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
+  const { docs } = input;
+  outlet.classList.add('review');
+  if (docs.length === 0) {
+    const head = heading(0);
+    outlet.replaceChildren(head, empty());
+    const title = head.querySelector('h1');
+    if (input.focusOnDraw === true && title !== null) {
+      title.tabIndex = -1;
+      title.focus();
+    }
+    return;
+  }
+  const index = Math.min(Math.max(input.index, 0), docs.length - 1);
+  const doc = docs[index] as ReviewDoc;
+
+  // «Documento 1 di 3» with «Precedente» and «Successivo».
+  const nav = el('div', 'review-nav');
+  const position = el(
+    'p',
+    'review-position',
+    `Documento ${String(index + 1)} di ${String(docs.length)}`,
+  );
+  const what = el(
+    'p',
+    'muted',
+    [
+      doc.reading?.category === null || doc.reading === undefined
+        ? 'Documento'
+        : `Bolletta ${(CATEGORY_LABELS[doc.reading.category] ?? '').toLowerCase()}`,
+      doc.apartmentName,
+    ]
+      .filter((p) => p !== '')
+      .join(' · '),
+  );
+  const step = (label: string, to: number): HTMLButtonElement => {
+    const b = el('button', 'btn btn-small btn-outline', label);
+    b.type = 'button';
+    b.disabled = to < 0 || to >= docs.length;
+    b.addEventListener('click', () => input.onShow(to));
+    return b;
+  };
+  nav.append(
+    position,
+    what,
+    el('span', 'spacer'),
+    step('Precedente', index - 1),
+    step('Successivo', index + 1),
+  );
+
+  const body = el('div', 'review-body');
+  const left = el('section', 'review-pdf');
+  left.setAttribute('aria-label', 'Il documento');
+  const right = el('section', 'review-fields');
+
+  if (doc.problem !== undefined || doc.reading === undefined) {
+    left.append(el('p', 'muted', doc.fileName ?? ''));
+    right.append(
+      el(
+        'p',
+        'banner-error',
+        doc.problem === 'not-found'
+          ? 'Non trovo il PDF di questo documento in Da_smistare: forse è stato spostato o rinominato a mano.'
+          : 'Robin non riesce a leggere questo PDF. Riprova più tardi, oppure segnalo come «non è una bolletta».',
+      ),
+    );
+  } else {
+    const reading = doc.reading;
+    const fields = reviewFields(reading);
+    const file = el(
+      'p',
+      'small muted',
+      `${doc.fileName ?? ''} · ${reading.pages === 1 ? '1 pagina' : `${String(reading.pages)} pagine`}`,
+    );
+    const page = el('div', 'pdf-page');
+    page.textContent = 'Carico il documento…';
+    left.append(file, page);
+    let shown = '';
+    // A slower render of a field left behind must not cover the one in focus.
+    let renders = 0;
+    const showPdf = (field?: ReviewField): void => {
+      const key =
+        field?.source === undefined
+          ? 'page-1'
+          : `${String(field.source.page)}:${field.source.box.join(',')}`;
+      if (key === shown || doc.bytes === undefined) return;
+      shown = key;
+      const turn = (renders += 1);
+      const target = el('div');
+      input.pdf
+        .render(
+          target,
+          doc.bytes,
+          field?.source?.page ?? reading.pageRange?.[0] ?? 1,
+          field?.source?.box,
+        )
+        .then(
+          () => {
+            if (turn === renders) page.replaceChildren(...target.childNodes);
+          },
+          () => {
+            if (turn === renders) {
+              page.textContent =
+                "L'anteprima non si può mostrare: i campi qui accanto restano da controllare.";
+            }
+          },
+        );
+    };
+    showPdf(fields.find((f) => f.confidence !== 'high') ?? fields[0]);
+
+    // Why it waits: the reasons of the core, at most two lines, then the checks that warn.
+    const warnings = [
+      ...doc.reasons,
+      ...doc.checks.filter((c) => c.severity !== 'ok').map((c) => c.message),
+    ];
+    const unique = [...new Set(warnings)];
+    if (unique.length > 0) {
+      const box = el('section', 'banner banner-attention');
+      const robin = el('span', 'robin-attention');
+      robin.setAttribute('aria-hidden', 'true');
+      const text = el('div', 'banner-text');
+      text.append(el('p', 'banner-title', 'Da controllare prima di confermare'));
+      for (const line of unique) text.append(el('p', 'banner-detail', line));
+      box.append(robin, text);
+      right.append(box);
+    }
+
+    const form = el('form', 'review-form');
+    form.noValidate = true;
+    const inputs = new Map<FieldName, HTMLInputElement | HTMLSelectElement>();
+    const errors = new Map<FieldName, HTMLElement>();
+    const group = (title: string, list: ReviewField[]): void => {
+      if (list.length === 0) return;
+      form.append(el('p', 'overline', title));
+      for (const field of list) {
+        const id = `campo-${field.name}`;
+        const wrap = el('div', 'field');
+        const label = el('label', 'field-label', field.label + (field.required ? ' *' : ''));
+        label.htmlFor = id;
+        const control =
+          field.name === 'category' ? categoryInput(field) : el('input', 'field-input');
+        // A TARI notice is confirmed as read (R418): its fields are shown, not changed.
+        if (isTari(reading)) control.setAttribute('disabled', '');
+        if (control instanceof HTMLInputElement) {
+          control.type = 'text';
+          control.value = field.text;
+          if (field.name === 'amount') control.inputMode = 'decimal';
+        }
+        control.id = id;
+        if (field.required) control.setAttribute('aria-required', 'true');
+        const error = el('p', 'field-error');
+        error.id = `${id}-errore`;
+        // The field is read with how sure Robin is and with its error.
+        control.setAttribute('aria-describedby', `${id}-segno ${error.id}`);
+        control.addEventListener('focus', () => showPdf(field));
+        // The check of a field starts when the person leaves it (REGOLE §7).
+        control.addEventListener('blur', () => {
+          const { errors: found } = correctionsFrom([field], { [field.name]: control.value });
+          error.textContent = found[0]?.message ?? '';
+          if (found.length > 0) control.setAttribute('aria-invalid', 'true');
+          else control.removeAttribute('aria-invalid');
+        });
+        const row = el('div', 'field-row');
+        row.append(control, sign(field, `${id}-segno`));
+        wrap.append(label, row);
+        if (field.help !== undefined) wrap.append(el('p', 'field-help', field.help));
+        wrap.append(error);
+        form.append(wrap);
+        inputs.set(field.name, control);
+        errors.set(field.name, error);
+      }
+    };
+    group(
+      'Da controllare',
+      fields.filter((f) => f.confidence !== 'high'),
+    );
+    group(
+      'Letti con sicurezza',
+      fields.filter((f) => f.confidence === 'high'),
+    );
+
+    // The apartment: the one of the Da_smistare it came from, which the person can change.
+    const apartment = el('div', 'field');
+    const apartmentLabel = el('label', 'field-label', 'Appartamento *');
+    apartmentLabel.htmlFor = 'campo-appartamento';
+    const apartmentSelect = el('select', 'field-input');
+    apartmentSelect.id = 'campo-appartamento';
+    for (const a of input.apartments) addOption(apartmentSelect, a.name, a.id);
+    apartmentSelect.value = doc.apartmentId;
+    apartment.append(
+      apartmentLabel,
+      apartmentSelect,
+      el('p', 'field-help', 'Quello della cartella Da_smistare in cui era il PDF.'),
+    );
+    form.append(apartment, el('p', 'field-help', '* Campo obbligatorio'));
+    right.append(form);
+
+    const problem = el('p', 'banner-error');
+    problem.setAttribute('role', 'alert');
+    const actions = el('div', 'review-actions');
+    const dismiss = el('button', 'btn btn-outline', 'Non è una bolletta');
+    dismiss.type = 'button';
+    const skip = el('button', 'btn btn-outline', 'Salta per ora');
+    skip.type = 'button';
+    const confirm = el('button', 'btn btn-primary', 'Conferma la bolletta');
+    confirm.type = 'submit';
+    confirm.setAttribute('form', 'review-form');
+    form.id = 'review-form';
+    const busy = (on: boolean): void => {
+      for (const b of [dismiss, skip, confirm]) b.disabled = on;
+    };
+    skip.addEventListener('click', () => input.onShow((index + 1) % docs.length));
+    dismiss.addEventListener('click', () => {
+      busy(true);
+      problem.textContent = '';
+      input.onDismiss(doc).then(
+        (done) => {
+          if (done) {
+            input.toast('Documento messo da parte: non è una bolletta.');
+            input.onDone();
+          } else {
+            busy(false);
+            dismiss.focus();
+            problem.textContent =
+              'Non è stato possibile metterlo da parte: la cartella va controllata.';
+          }
+        },
+        () => {
+          busy(false);
+          dismiss.focus();
+          problem.textContent = 'Non è stato possibile metterlo da parte. Riprova tra poco.';
+        },
+      );
+    });
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const typed: Partial<Record<FieldName, string>> = {};
+      for (const [name, control] of inputs) typed[name] = control.value;
+      // A TARI notice is confirmed as read: nothing to check or correct here.
+      const { corrections, errors: found } = isTari(reading)
+        ? { corrections: {}, errors: [] }
+        : correctionsFrom(fields, typed);
+      for (const [name, node] of errors)
+        node.textContent = found.find((e) => e.name === name)?.message ?? '';
+      for (const [name, control] of inputs) {
+        if (found.some((e) => e.name === name)) control.setAttribute('aria-invalid', 'true');
+        else control.removeAttribute('aria-invalid');
+      }
+      if (found.length > 0) {
+        inputs.get(found[0]?.name as FieldName)?.focus();
+        return;
+      }
+      busy(true);
+      problem.textContent = '';
+      input.onConfirm(doc, { apartmentId: apartmentSelect.value, corrections }).then(
+        (result) => {
+          if (result.status === 'saved') {
+            input.toast(
+              result.moved
+                ? `Bolletta salvata in ${result.apartmentName}.`
+                : `Bolletta salvata in ${result.apartmentName}; il PDF è rimasto in Da_smistare.`,
+            );
+            input.onDone();
+            return;
+          }
+          busy(false);
+          confirm.focus();
+          problem.textContent =
+            result.status === 'rejected'
+              ? result.reason
+              : result.status === 'duplicate'
+                ? 'Questa bolletta è già registrata.'
+                : result.status === 'possible-duplicate'
+                  ? 'Forse questa bolletta è già registrata: controlla le bollette di questo appartamento.'
+                  : 'Non è stato possibile salvare: la cartella va controllata.';
+        },
+        () => {
+          busy(false);
+          confirm.focus();
+          problem.textContent = 'Non è stato possibile salvare. Riprova tra poco.';
+        },
+      );
+    });
+    actions.append(dismiss, skip, el('span', 'spacer'), confirm);
+    right.append(problem, actions);
+  }
+  if (doc.problem !== undefined || doc.reading === undefined) {
+    const problem = el('p', 'banner-error');
+    problem.setAttribute('role', 'alert');
+    const actions = el('div', 'review-actions');
+    const dismiss = el('button', 'btn btn-outline', 'Non è una bolletta');
+    dismiss.type = 'button';
+    dismiss.addEventListener('click', () => {
+      dismiss.disabled = true;
+      input.onDismiss(doc).then(
+        (done) => {
+          if (done) input.onDone();
+          else {
+            dismiss.disabled = false;
+            dismiss.focus();
+            problem.textContent =
+              'Non è stato possibile metterlo da parte: la cartella va controllata.';
+          }
+        },
+        () => {
+          dismiss.disabled = false;
+          dismiss.focus();
+          problem.textContent = 'Non è stato possibile metterlo da parte. Riprova tra poco.';
+        },
+      );
+    });
+    const skip = el('button', 'btn btn-outline', 'Salta per ora');
+    skip.type = 'button';
+    skip.addEventListener('click', () => input.onShow((index + 1) % docs.length));
+    actions.append(dismiss, skip);
+    right.append(problem, actions);
+  }
+  body.append(left, right);
+  // After a confirmation, a «Salta» or a «Non è una bolletta» the old buttons are gone: the
+  // keyboard continues from the position of the document now shown.
+  outlet.replaceChildren(heading(docs.length), nav, body);
+  position.tabIndex = -1;
+  if (input.focusOnDraw === true && outlet.isConnected) position.focus();
+}
