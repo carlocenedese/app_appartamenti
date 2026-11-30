@@ -1,0 +1,240 @@
+/**
+ * The frame every screen sits in (REGOLE-FRONTEND §3; Figma components «Barra laterale», «Barra in
+ * alto», «Scheda»): side bar, top bar and, inside an apartment, breadcrumbs, name and tabs. Pages
+ * are `#/…` addresses, so every entry is a plain link. The shell shows only what it is given:
+ * a count, a name or a search the caller does not have are left out, never invented.
+ */
+import { button, el } from './view-util';
+
+export const APARTMENT_TABS = [
+  ['affitti', 'Affitti e pagamenti'],
+  ['bollette', 'Bollette'],
+  ['conguaglio', 'Conguaglio'],
+  ['inquilini', 'Inquilini'],
+  ['condominio', 'Condominio'],
+  ['moduli', 'Moduli'],
+  ['excel', 'Excel'],
+  ['storico', 'Storico'],
+] as const;
+
+const PAGES = {
+  home: 'Home',
+  'da-rivedere': 'Da rivedere',
+  appartamenti: 'Appartamenti',
+  scadenze: 'Scadenze e pagamenti',
+  'saldo-tra-conti': 'Saldo tra conti',
+  tasse: 'Tasse e stime',
+  impostazioni: 'Impostazioni',
+} as const;
+
+export type ApartmentTab = (typeof APARTMENT_TABS)[number][0];
+export type Page = keyof typeof PAGES;
+export type Route =
+  { page: Page } | { page: 'appartamento'; apartmentId: string; tab: ApartmentTab };
+
+/** The route of a `location.hash`; anything that is not a known address is the Home. */
+export function parseRoute(hash: string): Route {
+  const home: Route = { page: 'home' };
+  if (!hash.startsWith('#/')) return home;
+  const [first, id, tab = 'affitti', ...rest] = hash.slice(2).replace(/\/$/, '').split('/');
+  if (id === undefined)
+    return first !== undefined && Object.hasOwn(PAGES, first) ? { page: first as Page } : home;
+  if (first !== 'appartamenti' || id === '' || rest.length > 0) return home;
+  if (!APARTMENT_TABS.some(([known]) => known === tab)) return home;
+  try {
+    return { page: 'appartamento', apartmentId: decodeURIComponent(id), tab: tab as ApartmentTab };
+  } catch {
+    return home;
+  }
+}
+
+export function routeHash(route: Route): string {
+  return route.page === 'appartamento'
+    ? `#/appartamenti/${encodeURIComponent(route.apartmentId)}/${route.tab}`
+    : `#/${route.page}`;
+}
+
+/** The title of a page of the side bar, for the screens that show it as their heading. */
+export function pageTitle(page: Page): string {
+  return PAGES[page];
+}
+
+export interface ShellInput {
+  route: Route;
+  /** The apartments of the group, in the order to show them. */
+  apartments: readonly { id: string; name: string }[];
+  /** Documents and movements waiting in «Da rivedere»; no counter when missing or zero. */
+  reviewCount?: number;
+  /** Who is using the app on this computer. */
+  userName?: string;
+  /** The top-bar selector: an apartment, or `null` for «Tutti gli appartamenti». */
+  onApartment: (apartmentId: string | null) => void;
+}
+
+const COUNT_WORDS = [
+  'Un',
+  'Due',
+  'Tre',
+  'Quattro',
+  'Cinque',
+  'Sei',
+  'Sette',
+  'Otto',
+  'Nove',
+  'Dieci',
+];
+
+function icon(name: string): HTMLElement {
+  const node = el('span', `icon icon-${name}`);
+  node.setAttribute('aria-hidden', 'true');
+  return node;
+}
+
+function link(className: string, route: Route, current: boolean): HTMLAnchorElement {
+  const a = el('a', className);
+  a.href = routeHash(route);
+  if (current) a.setAttribute('aria-current', 'page');
+  return a;
+}
+
+function avatar(name: string): HTMLElement {
+  const node = el('span', 'avatar', ([...name.trim()][0] ?? '').toLocaleUpperCase('it'));
+  node.setAttribute('aria-hidden', 'true');
+  return node;
+}
+
+function sidebar(input: ShellInput): HTMLElement {
+  const { route } = input;
+  // Inside an apartment the side bar still says «Appartamenti».
+  const currentPage = route.page === 'appartamento' ? 'appartamenti' : route.page;
+  const nav = el('nav', 'sidebar');
+  nav.setAttribute('aria-label', 'Navigazione principale');
+
+  const brand = el('div', 'brand');
+  const brandText = el('div', 'brand-text');
+  brandText.append(el('span', 'brand-name', 'Robin'));
+  const count = input.apartments.length;
+  if (count > 0) {
+    const word = COUNT_WORDS[count - 1] ?? String(count);
+    brandText.append(
+      el('span', 'brand-note', `${word} ${count === 1 ? 'appartamento' : 'appartamenti'}`),
+    );
+  }
+  const symbol = el('span', 'symbol');
+  symbol.setAttribute('aria-hidden', 'true');
+  brand.append(symbol, brandText);
+
+  const item = (page: Page, iconName: string): HTMLAnchorElement => {
+    const a = link('nav-item', { page }, currentPage === page);
+    a.append(icon(iconName), el('span', 'nav-label', pageTitle(page)));
+    return a;
+  };
+  const review = item('da-rivedere', 'review');
+  const reviewCount = input.reviewCount ?? 0;
+  if (reviewCount > 0) {
+    review.append(el('span', 'counter', String(reviewCount)));
+    review.setAttribute(
+      'aria-label',
+      `Da rivedere, ${reviewCount} ${reviewCount === 1 ? 'voce' : 'voci'}`,
+    );
+  }
+  const list = el('div', 'nav-list');
+  list.append(
+    item('home', 'home'),
+    review,
+    item('appartamenti', 'apartments'),
+    el('p', 'nav-group', 'Banca e fisco'),
+    item('scadenze', 'deadlines'),
+    item('saldo-tra-conti', 'transfers'),
+    item('tasse', 'taxes'),
+  );
+
+  // The account row is the way into the settings (decision of 26 November 2026).
+  const account = link('account', { page: 'impostazioni' }, currentPage === 'impostazioni');
+  const userName = input.userName?.trim() ?? '';
+  if (userName === '') {
+    account.append(el('span', 'account-name', 'Impostazioni'));
+  } else {
+    account.append(avatar(userName), el('span', 'account-name', userName));
+    account.setAttribute('aria-label', `Impostazioni, ${userName}`);
+    account.title = 'Impostazioni';
+  }
+  account.append(icon('settings'));
+
+  nav.append(brand, list, account);
+  return nav;
+}
+
+function topbar(input: ShellInput): HTMLElement {
+  const bar = el('header', 'topbar');
+  const pill = el('span', 'select-pill');
+  const select = el('select');
+  select.setAttribute('aria-label', 'Appartamento');
+  const option = (label: string, value: string): void => {
+    const node = el('option', '', label);
+    node.value = value;
+    select.append(node);
+  };
+  option('Tutti gli appartamenti', '');
+  for (const apartment of input.apartments) option(apartment.name, apartment.id);
+  select.value = input.route.page === 'appartamento' ? input.route.apartmentId : '';
+  select.addEventListener('change', () =>
+    input.onApartment(select.value === '' ? null : select.value),
+  );
+  pill.append(select, icon('chevron-down'));
+  bar.append(pill);
+  return bar;
+}
+
+function apartmentHead(apartment: { id: string; name: string }, tab: ApartmentTab): HTMLElement[] {
+  const crumbs = el('nav', 'breadcrumbs');
+  crumbs.setAttribute('aria-label', 'Percorso');
+  const up = link('', { page: 'appartamenti' }, false);
+  up.textContent = 'Appartamenti';
+  const here = el('span', '', apartment.name);
+  here.setAttribute('aria-current', 'page');
+  crumbs.append(up, icon('chevron-right'), here);
+
+  const head = el('div', 'apartment-head');
+  head.append(avatar(apartment.name), el('h1', '', apartment.name));
+
+  const tabs = el('nav', 'tabs');
+  tabs.setAttribute('aria-label', `Sezioni di ${apartment.name}`);
+  for (const [id, label] of APARTMENT_TABS) {
+    const a = link('', { page: 'appartamento', apartmentId: apartment.id, tab: id }, id === tab);
+    a.textContent = label;
+    tabs.append(a);
+  }
+  return [crumbs, head, tabs];
+}
+
+/**
+ * Draws the frame into `root`, replacing what was there. `outlet` is where the screen of the
+ * route goes; `main` takes the focus after a change of page.
+ */
+export function renderShell(
+  root: HTMLElement,
+  input: ShellInput,
+): { outlet: HTMLElement; main: HTMLElement } {
+  const { route } = input;
+  root.classList.add('shell');
+
+  const main = el('main');
+  main.tabIndex = -1;
+  const apartment =
+    route.page === 'appartamento'
+      ? input.apartments.find((known) => known.id === route.apartmentId)
+      : undefined;
+  if (apartment !== undefined && route.page === 'appartamento') {
+    main.append(...apartmentHead(apartment, route.tab));
+  }
+  const outlet = el('div', 'page');
+  main.append(outlet);
+
+  const skip = button('Vai al contenuto', () => main.focus());
+  skip.classList.add('skip');
+  const content = el('div', 'shell-content');
+  content.append(topbar(input), main);
+  root.replaceChildren(skip, sidebar(input), content);
+  return { outlet, main };
+}
