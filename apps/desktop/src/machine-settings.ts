@@ -75,3 +75,21 @@ export async function saveMachineSettings(
   const valid = MachineSettingsSchema.parse(settings);
   await backend.writeText(`${JSON.stringify(valid, null, 2)}\n`);
 }
+
+/**
+ * Changes some settings and keeps the others. A file that is there but does not read is left
+ * alone and the call throws: writing over it would forget the folder and «who am I».
+ */
+export async function updateMachineSettings(
+  backend: SettingsBackend,
+  patch: MachineSettings,
+): Promise<void> {
+  let text: string | undefined;
+  try {
+    text = await backend.readText();
+  } catch {
+    // No file yet: the patch is the first thing saved.
+  }
+  const saved = text === undefined ? {} : MachineSettingsSchema.parse(JSON.parse(text));
+  await saveMachineSettings(backend, { ...saved, ...patch });
+}

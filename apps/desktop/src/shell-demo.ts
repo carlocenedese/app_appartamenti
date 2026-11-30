@@ -1,3 +1,5 @@
+import './tokens.css';
+import './shell.css';
 import { tauriSettingsBackend } from './machine-settings';
 import { pageTitle, parseRoute, renderShell, routeHash } from './shell';
 import { loadTheme, renderAppearanceCard, watchTheme } from './theme';
@@ -23,7 +25,9 @@ export async function showShellDemo(): Promise<void> {
   const root = el('div');
   document.body.replaceChildren(root);
 
-  let first = true;
+  // Where the keyboard continues after a change of page: the new content, or the selector that
+  // caused it (the frame is redrawn, so the old selector is gone).
+  let focus: 'none' | 'main' | 'selector' = 'none';
   const draw = (): void => {
     const route = parseRoute(location.hash);
     const { outlet, main } = renderShell(root, {
@@ -32,6 +36,7 @@ export async function showShellDemo(): Promise<void> {
       reviewCount: 5,
       userName: 'Elena',
       onApartment: (id) => {
+        focus = 'selector';
         location.hash = routeHash(
           id === null
             ? { page: 'appartamenti' }
@@ -45,9 +50,9 @@ export async function showShellDemo(): Promise<void> {
       renderAppearanceCard(card, { settings: tauriSettingsBackend, theme });
       outlet.append(card);
     }
-    // After a change of page the keyboard continues from the new content, not from the top.
-    if (!first) main.focus();
-    first = false;
+    if (focus === 'selector') root.querySelector<HTMLElement>('.topbar select')?.focus();
+    else if (focus === 'main') main.focus();
+    focus = 'main';
   };
   window.addEventListener('hashchange', draw);
   draw();

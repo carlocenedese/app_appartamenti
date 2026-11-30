@@ -1,7 +1,8 @@
 /*
  * The frame of the app (shell.ts) and the «Aspetto» card (theme.ts). Colours, radii and type come
- * from tokens.css. The few distances off the scale (10, 14, 18, 3, 5) are the ones of the Figma
- * components «Voce di navigazione», «Barra laterale» and «Segmentato» (R413).
+ * from tokens.css. The few measures off the scale (10, 14, 18, 3, 5, the 64 of the top bar, the
+ * 28 and 44 of the round initials, the 13 of the segmented control) are the ones of the Figma
+ * components (R413). Loaded by shell-demo.ts only, so the installed app does not carry it yet.
  */
 body:has(.shell) {
   display: block;
@@ -235,6 +236,10 @@ body:has(.shell) {
   font-weight: var(--peso-medio);
   line-height: 1.3;
 }
+.shell .account[aria-current='page'] {
+  color: var(--barra-attiva-testo);
+  font-weight: var(--peso-forte);
+}
 .account .avatar {
   width: 28px;
   height: 28px;
@@ -304,7 +309,6 @@ body:has(.shell) {
   flex-direction: column;
   gap: var(--spazio-24);
   padding: var(--spazio-24) var(--spazio-32) var(--spazio-40);
-  outline: none;
 }
 
 /* Inside an apartment */

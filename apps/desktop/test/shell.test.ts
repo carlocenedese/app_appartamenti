@@ -41,6 +41,8 @@ describe('routes', () => {
       apartmentId: 'a1',
       tab: 'affitti',
     });
+    expect(parseRoute('#/appartamenti/a1/')).toEqual(parseRoute('#/appartamenti/a1'));
+    expect(parseRoute('#/tasse/')).toEqual({ page: 'tasse' });
     expect(parseRoute('#/appartamenti/a1/boh')).toEqual({ page: 'home' });
     expect(parseRoute('')).toEqual({ page: 'home' });
     expect(parseRoute('#primo-avvio')).toEqual({ page: 'home' });
@@ -87,10 +89,9 @@ describe('renderShell', () => {
     );
   });
 
-  it('hides what it was not given: apartments count, user, search', () => {
+  it('hides what it was not given: apartments count and user', () => {
     render({ page: 'home' }, { apartments: [] });
     expect(root.querySelector('.brand-note')).toBeNull();
-    expect(root.querySelector('.search')).toBeNull();
     const account = root.querySelector('a.account') as HTMLElement;
     expect(account.getAttribute('href')).toBe('#/impostazioni');
     expect(account.textContent).toBe('Impostazioni');

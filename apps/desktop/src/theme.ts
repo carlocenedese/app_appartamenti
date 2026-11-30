@@ -3,7 +3,7 @@
  * missing choice is «Chiaro», «Come il computer» follows `prefers-color-scheme`. The themes differ
  * only in the values of the tokens, selected by `data-theme` on the root element.
  */
-import { loadMachineSettings, saveMachineSettings } from './machine-settings';
+import { loadMachineSettings, updateMachineSettings } from './machine-settings';
 import type { MachineSettings, SettingsBackend } from './machine-settings';
 import { el } from './view-util';
 
@@ -80,13 +80,11 @@ export function renderAppearanceCard(
     radio.addEventListener('change', () => {
       input.theme.set(value);
       problem.textContent = '';
-      loadMachineSettings(input.settings)
-        .then((saved) => saveMachineSettings(input.settings, { ...saved, theme: value }))
-        .catch(() => {
-          // A fixed message: the error may hold paths.
-          problem.textContent =
-            'Non è stato possibile salvare la scelta: vale fino alla chiusura di Robin.';
-        });
+      updateMachineSettings(input.settings, { theme: value }).catch(() => {
+        // A fixed message: the error may hold paths.
+        problem.textContent =
+          'Non è stato possibile salvare la scelta: vale fino alla chiusura di Robin.';
+      });
     });
     option.append(radio, el('span', '', label));
     group.append(option);

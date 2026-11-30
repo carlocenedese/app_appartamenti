@@ -99,6 +99,30 @@ describe('renderAppearanceCard', () => {
     });
   });
 
+  it('leaves alone settings that do not read, instead of writing over them', async () => {
+    const broken = '{"folder":"/cartella","checkUpdates":"no"}';
+    const settings = memorySettings(broken);
+    const card = document.createElement('section');
+    renderAppearanceCard(card, { settings, theme: watchTheme(root, fakeMedia(false)) });
+    radio(card, 'dark').checked = true;
+    radio(card, 'dark').dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(settings.text).toBe(broken);
+    expect(root.dataset.theme).toBe('dark');
+    expect(card.querySelector('[role="alert"]')?.textContent).not.toBe('');
+  });
+
+  it('saves the first choice when there is no settings file yet', async () => {
+    const settings = memorySettings();
+    settings.readText = () => Promise.reject(new Error('not found'));
+    const card = document.createElement('section');
+    renderAppearanceCard(card, { settings, theme: watchTheme(root, fakeMedia(false)) });
+    radio(card, 'system').checked = true;
+    radio(card, 'system').dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(JSON.parse(settings.text)).toEqual({ theme: 'system' });
+  });
+
   it('keeps the theme and says so when the choice cannot be saved', async () => {
     const settings = memorySettings();
     settings.writeText = () => Promise.reject(new Error('/percorso/segreto'));

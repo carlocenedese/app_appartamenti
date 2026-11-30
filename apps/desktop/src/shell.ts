@@ -36,7 +36,7 @@ export type Route =
 export function parseRoute(hash: string): Route {
   const home: Route = { page: 'home' };
   if (!hash.startsWith('#/')) return home;
-  const [first, id, tab = 'affitti', ...rest] = hash.slice(2).split('/');
+  const [first, id, tab = 'affitti', ...rest] = hash.slice(2).replace(/\/$/, '').split('/');
   if (id === undefined)
     return first !== undefined && Object.hasOwn(PAGES, first) ? { page: first as Page } : home;
   if (first !== 'appartamenti' || id === '' || rest.length > 0) return home;
