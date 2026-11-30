@@ -1,0 +1,269 @@
+/*
+ * The Home (home.ts) and the pieces other screens will reuse: page heading, buttons, grouped list,
+ * status label, placeholders, page error. Figma components «Pulsante», «Riga elenco», «Card
+ * appartamento», «Etichetta di stato». Loaded with the frame, so every selector sits under .shell.
+ */
+.shell .muted {
+  color: var(--testo-secondario);
+}
+.shell .overline {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-sovratitolo);
+  font-weight: var(--peso-forte);
+  line-height: 1.2;
+  letter-spacing: 0.84px;
+  text-transform: uppercase;
+}
+.shell .page h2 {
+  font-size: var(--tipo-titolo-2);
+  line-height: 1.2;
+  letter-spacing: -0.18px;
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-16);
+}
+.page-head-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-4);
+}
+
+/* Buttons (REGOLE §4): pill, 44 high; pressed scales to 0.98, disabled at 42%. */
+.shell .btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--pulsante-altezza);
+  padding: 0 var(--spazio-20);
+  border: 0;
+  border-radius: var(--raggio-pulsante);
+  font: inherit;
+  font-size: var(--tipo-pulsante);
+  font-weight: var(--peso-forte);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.shell .btn:active {
+  transform: scale(0.98);
+}
+.shell .btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.shell .btn-primary {
+  background: var(--accento-base);
+  color: var(--accento-su);
+}
+.shell .btn-primary:hover {
+  background: var(--accento-sopra);
+}
+.shell .btn-primary:active {
+  background: var(--accento-premuto);
+}
+
+/* Status sign and label: always a shape with its word. */
+.sign {
+  flex: none;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  background: center / contain no-repeat;
+}
+.sign-ok {
+  background-image: var(--segno-in-regola);
+}
+.sign-todo {
+  background-image: var(--segno-da-fare);
+}
+.sign-late {
+  background-image: var(--segno-in-ritardo);
+}
+.status {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spazio-6);
+  padding: var(--spazio-4) 10px var(--spazio-4) var(--spazio-8);
+  border-radius: var(--raggio-tondo);
+  font-size: var(--tipo-etichetta);
+  font-weight: var(--peso-forte);
+  line-height: 1.2;
+}
+.status-ok {
+  background: var(--stato-in-regola-fondo);
+  color: var(--stato-in-regola-testo);
+}
+.status-todo {
+  background: var(--stato-da-fare-fondo);
+  color: var(--stato-da-fare-testo);
+}
+.status-late {
+  background: var(--stato-in-ritardo-fondo);
+  color: var(--stato-in-ritardo-testo);
+}
+
+/* Grouped list: one surface, a rule between the rows, each row one link. */
+.home-todo,
+.home-apartments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+}
+.shell .list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-grande);
+  background: var(--neutri-superficie);
+  overflow: hidden;
+}
+.list > li + li,
+.list > .placeholder + .placeholder {
+  border-top: 1px solid var(--neutri-filo);
+}
+.shell .list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+  padding: var(--spazio-12) var(--spazio-16);
+  color: var(--testo-primario);
+}
+.shell .list-row:hover {
+  background: var(--neutri-incavo);
+}
+.shell .list-row:focus-visible {
+  outline-offset: -2px;
+}
+.round {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--raggio-tondo);
+  background: var(--secondario-tenue);
+  color: var(--testo-collegamento);
+}
+.list-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+.list-title {
+  font-size: var(--tipo-voce);
+  font-weight: var(--peso-forte);
+}
+.list-detail {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+.list-action {
+  flex: none;
+  color: var(--testo-collegamento);
+  font-size: var(--tipo-etichetta);
+  font-weight: var(--peso-forte);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Apartment cards: the whole card is the link; same height in a row. */
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-16);
+}
+.shell .card-link {
+  flex: 1 0 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+  padding: var(--spazio-16);
+  border: 1px solid transparent;
+  border-radius: var(--raggio-grande);
+  background: var(--neutri-superficie);
+  color: var(--testo-primario);
+}
+.shell .card-link:hover,
+.shell .card-link:focus-visible {
+  border-color: var(--accento-base);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--raggio-piccolo);
+  background: var(--neutri-incavo);
+  font-size: 14px;
+  font-weight: var(--peso-forte);
+}
+.card-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--tipo-titolo-3);
+  font-weight: var(--peso-forte);
+  line-height: 1.15;
+  letter-spacing: -0.3px;
+  overflow-wrap: anywhere;
+}
+
+/* Loading (02c): grey blocks where text and figures will be. */
+.placeholder {
+  border-radius: var(--raggio-piccolo);
+  background: var(--neutri-incavo);
+}
+.placeholder-title {
+  width: 108px;
+  height: 13px;
+}
+.list > .placeholder-row {
+  height: 65px;
+  border-radius: 0;
+  background: var(--neutri-superficie);
+}
+.placeholder-card {
+  flex: 1 0 220px;
+  box-sizing: border-box;
+  height: 104px;
+  border-radius: var(--raggio-grande);
+}
+
+/* Page error (02d) */
+.page-error {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spazio-12);
+  max-width: 520px;
+  padding-top: var(--spazio-24);
+  text-align: center;
+}
+.page-error p {
+  color: var(--testo-secondario);
+}
+.robin-problem {
+  width: 71px;
+  height: 71px;
+  background: var(--robin-problema) center / contain no-repeat;
+}

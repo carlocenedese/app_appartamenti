@@ -45,6 +45,11 @@
   --simbolo-accento: #e05a38;
   /* The mark as drawn in Figma for each theme (its white parts take the colour of the bar). */
   --simbolo-immagine: url('./assets/symbol-light.svg');
+  /* Status signs (one shape per meaning) and the worried robin of the error screens. */
+  --segno-in-regola: url('./assets/status-ok-light.svg');
+  --segno-da-fare: url('./assets/status-todo-light.svg');
+  --segno-in-ritardo: url('./assets/status-late-light.svg');
+  --robin-problema: url('./assets/robin-problem-light.svg');
 
   --categoria-luce-fondo: #ede9fe;
   --categoria-luce-segno: #6d28d9;
@@ -157,6 +162,10 @@
   --simbolo-inchiostro: #8e95ff;
   --simbolo-accento: #c43917;
   --simbolo-immagine: url('./assets/symbol-dark.svg');
+  --segno-in-regola: url('./assets/status-ok-dark.svg');
+  --segno-da-fare: url('./assets/status-todo-dark.svg');
+  --segno-in-ritardo: url('./assets/status-late-dark.svg');
+  --robin-problema: url('./assets/robin-problem-dark.svg');
 
   --categoria-luce-fondo: #2a2346;
   --categoria-luce-segno: #c4b5fd;
