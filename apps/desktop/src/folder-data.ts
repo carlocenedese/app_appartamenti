@@ -7,6 +7,7 @@ import {
   DATA_FORMAT,
   assessWorkspace,
   forkVersions,
+  isFileAccessError,
   liveUsers,
   raiseDataFormat,
   repairDiverged,
@@ -38,16 +39,18 @@ export function folderActions(
       await raiseDataFormat(store);
     },
     repair: async (paths) => {
-      let all = true;
+      let result: 'repaired' | 'refused' = 'repaired';
       for (const path of paths) {
         try {
           await repairDiverged(store, path);
-        } catch {
+        } catch (error) {
+          // A folder that does not answer is not a refusal: waiting would not help.
+          if (isFileAccessError(error)) throw error;
           // The core refuses what it cannot repair safely; the rest is still repaired.
-          all = false;
+          result = 'refused';
         }
       }
-      return all;
+      return result;
     },
     versions: async (path) => {
       const users = await liveUsers(store);
@@ -58,6 +61,7 @@ export function folderActions(
         summary: operation.summary,
       }));
     },
+    canKeep: input.userId !== undefined,
     keep: async (path, opId) => {
       if (input.userId === undefined) throw new Error('No user to sign the choice');
       await resolveFork(store, path, opId, input.userId, input.clock, input.newId);

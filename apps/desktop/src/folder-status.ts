@@ -26,14 +26,21 @@ export interface FolderActions {
   recheck(): void;
   /** Raises the data format (only offered when it is the one reason). */
   raise(): Promise<void>;
-  /** Repairs the given diverged records; false when some could not be repaired by themselves. */
-  repair(paths: readonly string[]): Promise<boolean>;
+  /**
+   * Repairs the given diverged records: `refused` when the core would not repair some of them by
+   * itself (the rest is repaired); rejects when the folder could not be read or written.
+   */
+  repair(paths: readonly string[]): Promise<'repaired' | 'refused'>;
   versions(path: string): Promise<ForkVersion[]>;
+  /** False when nobody is chosen on this computer: a version cannot be kept without an author. */
+  readonly canKeep: boolean;
   keep(path: string, opId: string): Promise<void>;
 }
 
 export interface FolderStatusInput {
   reasons: readonly ReadOnlyReason[];
+  /** The folder could not be assessed: a banner says so instead of saying nothing. */
+  assessFailed?: boolean;
   actions: FolderActions;
   /** Shows the message that confirms an action. */
   toast: (text: string) => void;
@@ -46,7 +53,7 @@ const files = (n: number): string => (n === 1 ? '1 file' : `${String(n)} file`);
 
 const TEXTS: Record<
   ReadOnlyCode,
-  { tone: Tone; title: string; detail: (n: number) => string; action: Action }
+  { tone: Tone; title: string; detail: (n: number, alone: boolean) => string; action: Action }
 > = {
   'invalid-workspace': {
     tone: 'problem',
@@ -64,8 +71,10 @@ const TEXTS: Record<
   'older-format': {
     tone: 'neutral',
     title: 'I dati della cartella sono di una versione precedente: per ora sono in sola lettura.',
-    detail: () =>
-      'Aggiornali per modificarli; dopo, le versioni più vecchie di Robin li apriranno in sola lettura.',
+    detail: (_n, alone) =>
+      alone
+        ? 'Aggiornali per modificarli; dopo, le versioni più vecchie di Robin li apriranno in sola lettura.'
+        : 'Potrai aggiornarli dopo aver sistemato gli altri avvisi.',
     action: 'raise',
   },
   'newer-data': {
@@ -76,10 +85,11 @@ const TEXTS: Record<
   },
   'unreadable-files': {
     tone: 'problem',
-    title: 'Alcuni file della cartella non si leggono.',
+    title: 'Alcuni file della cartella non si possono usare.',
     detail: (n) =>
-      `${files(n)}: chiudi i programmi che li tengono aperti e aspetta che Dropbox finisca, poi ricontrolla. ` +
-      'Un file rovinato si ripristina dalla cronologia delle versioni di Dropbox.',
+      `${files(n)}: chiudi i programmi che li tengono aperti e aspetta che Dropbox finisca, poi ` +
+      'ricontrolla. Un file rovinato si ripristina dalla cronologia delle versioni di Dropbox; una ' +
+      'copia fatta a mano va spostata fuori da _app.',
     action: 'recheck',
   },
   'conflict-copies': {
@@ -94,8 +104,8 @@ const TEXTS: Record<
     tone: 'attention',
     title: 'Alcuni dati sono stati cambiati su due computer quasi insieme.',
     detail: (n) =>
-      `${n === 1 ? '1 dato' : `${String(n)} dati`}: scegli la versione da tenere. Fino ad allora la ` +
-      'cartella è in sola lettura.',
+      `${n === 1 ? '1 dato: scegli la versione da tenere' : `${String(n)} dati: scegli la versione da tenere, uno alla volta`}. ` +
+      'Fino ad allora la cartella è in sola lettura.',
     action: 'choose',
   },
   'damaged-journal': {
@@ -144,13 +154,26 @@ function toneButton(label: string, tone: Tone, onClick: () => void): HTMLButtonE
   return b;
 }
 
-/** The panel to choose one of the versions of `path`. */
+/** The panel to choose one of the versions of `path`, with «Ricontrolla» as the way out. */
 function forkPanel(path: string, input: FolderStatusInput, panel: HTMLElement): void {
+  const { actions } = input;
   const problem = el('p', 'banner-error');
   problem.setAttribute('role', 'alert');
-  panel.replaceChildren(el('p', 'muted', 'Carico le versioni…'));
-  input.actions.versions(path).then(
+  const recheck = el('button', 'btn btn-small btn-secondary', 'Ricontrolla');
+  recheck.type = 'button';
+  recheck.addEventListener('click', () => actions.recheck());
+  const title = el('h2', '', 'Scegli la versione da tenere');
+  // The button that opened the panel is gone: the keyboard continues from its title.
+  title.tabIndex = -1;
+  panel.replaceChildren(title, el('p', 'muted', 'Carico le versioni…'));
+  title.focus();
+  actions.versions(path).then(
     (versions) => {
+      // Chosen meanwhile on another computer: nothing left to choose.
+      if (versions.length === 0) {
+        actions.recheck();
+        return;
+      }
       const cards = el('div', 'fork-versions');
       for (const version of versions) {
         const card = el('section', 'fork-version');
@@ -158,39 +181,39 @@ function forkPanel(path: string, input: FolderStatusInput, panel: HTMLElement): 
         const initial = el('span', 'avatar', ([...version.who][0] ?? '').toLocaleUpperCase('it'));
         initial.setAttribute('aria-hidden', 'true');
         head.append(initial, version.who);
-        const keep = el('button', 'btn btn-small btn-secondary', 'Tieni questa');
-        keep.type = 'button';
-        keep.setAttribute(
-          'aria-label',
-          `Tieni la versione di ${version.who} del ${localTime(version.at)}`,
-        );
-        keep.addEventListener('click', () => {
-          for (const b of cards.querySelectorAll('button')) b.disabled = true;
-          problem.textContent = '';
-          input.actions.keep(path, version.opId).then(
-            () => {
-              input.toast(`Tenuta la versione di ${version.who}.`);
-              input.actions.recheck();
-            },
-            () => {
-              for (const b of cards.querySelectorAll('button')) b.disabled = false;
-              problem.textContent =
-                'Non è stato possibile tenere questa versione: forse un altro computer sta ancora ' +
-                'sincronizzando. Aspetta qualche minuto e riprova.';
-            },
-          );
-        });
         card.append(
           head,
           el('p', 'muted small', localTime(version.at)),
           el('p', 'fork-summary', version.summary),
-          keep,
         );
+        if (actions.canKeep) {
+          const keep = el('button', 'btn btn-small btn-secondary', 'Tieni questa');
+          keep.type = 'button';
+          keep.setAttribute(
+            'aria-label',
+            `Tieni questa: la versione di ${version.who} del ${localTime(version.at)}`,
+          );
+          keep.addEventListener('click', () => {
+            for (const b of cards.querySelectorAll('button')) b.disabled = true;
+            problem.textContent = '';
+            actions.keep(path, version.opId).then(
+              () => {
+                input.toast('Versione tenuta.');
+                actions.recheck();
+              },
+              () => {
+                for (const b of cards.querySelectorAll('button')) b.disabled = false;
+                keep.focus();
+                problem.textContent =
+                  'Non è stato possibile tenere questa versione: forse è stata già scelta su un ' +
+                  'altro computer, o la sincronizzazione non è finita. Usa «Ricontrolla».';
+              },
+            );
+          });
+          card.append(keep);
+        }
         cards.append(card);
       }
-      // The button that opened the panel is gone: the keyboard continues from its title.
-      const title = el('h2', '', 'Scegli la versione da tenere');
-      title.tabIndex = -1;
       panel.replaceChildren(
         title,
         el(
@@ -199,14 +222,23 @@ function forkPanel(path: string, input: FolderStatusInput, panel: HTMLElement): 
           'Questo dato è stato cambiato su due computer quasi insieme. Le altre versioni restano ' +
             'nel registro delle modifiche.',
         ),
+        ...(actions.canKeep
+          ? []
+          : [
+              el(
+                'p',
+                'banner-error',
+                'Per scegliere, Robin deve sapere chi sei: scegli il tuo nome al primo avvio.',
+              ),
+            ]),
         cards,
         problem,
+        recheck,
       );
-      title.focus();
     },
     () => {
-      problem.textContent = 'Non è stato possibile leggere le versioni. Ricontrolla tra poco.';
-      panel.replaceChildren(problem);
+      problem.textContent = 'Non è stato possibile leggere le versioni. Usa «Ricontrolla».';
+      panel.replaceChildren(title, problem, recheck);
     },
   );
 }
@@ -218,7 +250,10 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
   mark.setAttribute('aria-hidden', 'true');
   const body = el('div', 'banner-text');
   const count = reason.paths.length;
-  body.append(el('p', 'banner-title', text.title), el('p', 'banner-detail', text.detail(count)));
+  body.append(
+    el('p', 'banner-title', text.title),
+    el('p', 'banner-detail', text.detail(count, input.reasons.length === 1)),
+  );
   const problem = el('p', 'banner-error');
   problem.setAttribute('role', 'alert');
   // The files are for the person who fixes them by hand (relative paths, on screen only).
@@ -247,6 +282,7 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
       const { actions } = input;
       const failed = (text: string): void => {
         button.disabled = false;
+        button.focus();
         problem.textContent = text;
       };
       if (action === 'recheck') {
@@ -265,8 +301,8 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
         );
       } else {
         actions.repair(reason.paths).then(
-          (all) => {
-            if (all) {
+          (result) => {
+            if (result === 'repaired') {
               input.toast('Cartella riparata.');
               actions.recheck();
             } else {
@@ -294,5 +330,23 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
 /** Draws one banner per reason into `container` (nothing when the folder is writable). */
 export function renderFolderStatus(container: HTMLElement, input: FolderStatusInput): void {
   container.classList.add('folder-status');
-  container.replaceChildren(...input.reasons.map((reason) => banner(reason, input)));
+  const banners = input.reasons.map((reason) => banner(reason, input));
+  if (input.assessFailed === true) {
+    // The core still refuses every write it is not sure of; this says why nothing is shown.
+    const box = el('section', 'banner banner-neutral');
+    const mark = el('span', 'icon icon-info');
+    mark.setAttribute('aria-hidden', 'true');
+    const text = el('div', 'banner-text');
+    text.append(
+      el('p', 'banner-title', 'Non riesco a controllare la cartella.'),
+      el('p', 'banner-detail', 'I dati qui sotto potrebbero non essere aggiornati.'),
+    );
+    box.append(
+      mark,
+      text,
+      toneButton('Ricontrolla', 'neutral', () => input.actions.recheck()),
+    );
+    banners.unshift(box);
+  }
+  container.replaceChildren(...banners);
 }

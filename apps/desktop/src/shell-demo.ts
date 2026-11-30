@@ -84,6 +84,7 @@ export async function showShellDemo(): Promise<void> {
 
   const { folder, userId } = settings;
   let reasons: ReadOnlyReason[] = [];
+  let assessFailed = false;
   const toastHost = el('div');
   const toast = createToaster(toastHost);
   // Assesses the folder and the data again, then redraws (after a repair or a choice).
@@ -94,7 +95,8 @@ export async function showShellDemo(): Promise<void> {
   let actions: FolderActions = {
     recheck,
     raise: () => Promise.resolve(),
-    repair: () => Promise.resolve(true),
+    repair: () => Promise.resolve('repaired'),
+    canKeep: true,
     versions: () =>
       Promise.resolve([
         {
@@ -154,7 +156,7 @@ export async function showShellDemo(): Promise<void> {
     });
     const status = el('div');
     main.prepend(status);
-    renderFolderStatus(status, { reasons, actions, toast });
+    renderFolderStatus(status, { reasons, assessFailed, actions, toast });
     if (route.page === 'home') {
       renderHome(outlet, {
         ...now(),
@@ -217,14 +219,17 @@ export async function showShellDemo(): Promise<void> {
     redraw(retry);
     // Whatever the folder threw counts as unreachable; no detail is shown or logged, it may hold
     // paths.
-    // The reasons of the folder are not a reason to show nothing: a folder that cannot be
-    // assessed shows no banner, and the Home says what it could read.
+    // A folder that cannot be assessed gets a banner that says so; the Home says what it read.
     void Promise.all([
       source().catch((): HomeData => ({ status: 'unreachable' })),
-      assess().catch((): ReadOnlyReason[] => []),
+      assess().then(
+        (found): ReadOnlyReason[] | undefined => found,
+        () => undefined,
+      ),
     ]).then(([result, found]) => {
       if (turn !== loads) return; // a newer load is on its way
-      reasons = found;
+      reasons = found ?? [];
+      assessFailed = found === undefined;
       try {
         if (result.status === 'loaded') {
           home = { kind: 'ready', model: homeModel(result) };

@@ -16,7 +16,10 @@ const versions: ForkVersion[] = [
 const makeActions = () => ({
   recheck: vi.fn<() => void>(),
   raise: vi.fn<() => Promise<void>>(() => Promise.resolve()),
-  repair: vi.fn<(paths: readonly string[]) => Promise<boolean>>(() => Promise.resolve(true)),
+  repair: vi.fn<(paths: readonly string[]) => Promise<'repaired' | 'refused'>>(() =>
+    Promise.resolve('repaired'),
+  ),
+  canKeep: true,
   versions: vi.fn<(path: string) => Promise<ForkVersion[]>>(() => Promise.resolve(versions)),
   keep: vi.fn<(path: string, opId: string) => Promise<void>>(() => Promise.resolve()),
 });
@@ -107,7 +110,7 @@ describe('renderFolderStatus', () => {
     expect(toast).toHaveBeenCalledWith('Cartella riparata.');
     expect(actions.recheck).toHaveBeenCalledOnce();
 
-    actions.repair.mockResolvedValueOnce(false);
+    actions.repair.mockResolvedValueOnce('refused');
     toast.mockClear();
     render(reason('diverged'));
     button('Ripara').click();
@@ -145,12 +148,12 @@ describe('renderFolderStatus', () => {
     expect(cards[1]?.querySelector('.fork-summary')?.textContent).toBe('Canone corretto.');
     const keep = cards[1]?.querySelector('button') as HTMLButtonElement;
     expect(keep.getAttribute('aria-label')).toMatch(
-      /^Tieni la versione di paolo del 23\/11\/2026 /,
+      /^Tieni questa: la versione di paolo del 23\/11\/2026 /,
     );
     keep.click();
     await flush();
     expect(actions.keep).toHaveBeenCalledWith('_app/dati/contract/c1.json', 'op-b');
-    expect(toast).toHaveBeenCalledWith('Tenuta la versione di paolo.');
+    expect(toast).toHaveBeenCalledWith('Versione tenuta.');
     expect(actions.recheck).toHaveBeenCalledOnce();
   });
 
@@ -176,7 +179,52 @@ describe('renderFolderStatus', () => {
     button('Scegli la versione').click();
     await flush();
     expect(root.querySelector('.fork-panel [role="alert"]')?.textContent).toBe(
-      'Non è stato possibile leggere le versioni. Ricontrolla tra poco.',
+      'Non è stato possibile leggere le versioni. Usa «Ricontrolla».',
     );
+    button('Ricontrolla').click();
+    expect(actions.recheck).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the focus on the button when an action fails', async () => {
+    actions.repair.mockRejectedValueOnce(new Error('x'));
+    document.body.append(root);
+    render(reason('diverged'));
+    button('Ripara').focus();
+    button('Ripara').click();
+    await flush();
+    expect(document.activeElement).toBe(button('Ripara'));
+    root.remove();
+  });
+
+  it('never shows the command line, also for a record changed in two places', () => {
+    render(reason('forked'), reason('older-format', ['_app/workspace.json']));
+    expect(root.textContent).not.toContain('pnpm');
+    // With other reasons the data are raised later: no button, and the text says so.
+    expect(button('Aggiorna i dati')).toBeUndefined();
+    expect(root.textContent).toContain('dopo aver sistemato gli altri avvisi');
+  });
+
+  it('offers no choice when nobody is chosen on this computer, and says why', async () => {
+    const blind = { ...actions, canKeep: false };
+    renderFolderStatus(root, { reasons: [reason('forked')], actions: blind, toast });
+    button('Scegli la versione').click();
+    await flush();
+    expect(button('Tieni questa')).toBeUndefined();
+    expect(root.textContent).toContain('Robin deve sapere chi sei');
+  });
+
+  it('rechecks when the record was chosen meanwhile on another computer', async () => {
+    actions.versions.mockResolvedValueOnce([]);
+    render(reason('forked'));
+    button('Scegli la versione').click();
+    await flush();
+    expect(actions.recheck).toHaveBeenCalledOnce();
+  });
+
+  it('says so when the folder could not be checked', () => {
+    renderFolderStatus(root, { reasons: [], assessFailed: true, actions, toast });
+    expect(titles()).toEqual(['Non riesco a controllare la cartella.']);
+    button('Ricontrolla').click();
+    expect(actions.recheck).toHaveBeenCalledOnce();
   });
 });

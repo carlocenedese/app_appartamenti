@@ -52,16 +52,21 @@ describe('assessFolder and folderActions', () => {
       { code: 'diverged', paths: ['_app/dati/user/u-1.json'] },
     ]);
     const diverged = reasons.find((r) => r.code === 'diverged')?.paths ?? [];
-    expect(await actions().repair(diverged)).toBe(true);
+    expect(await actions().repair(diverged)).toBe('repaired');
     expect(await assessFolder(store)).toEqual([]);
     expect(new TextDecoder().decode(fs.files.get(USER))).toContain('"Mario"');
   });
 
-  it('says when a record could not be repaired, and still tries the others', async () => {
-    expect(await actions().repair(['_app/dati/user/nessuno.json'])).toBe(false);
+  it('says when a record could not be repaired, and still repairs the others', async () => {
+    fs.put(USER, '{"id":"u-1"}');
+    expect(await actions().repair(['_app/dati/user/nessuno.json', '_app/dati/user/u-1.json'])).toBe(
+      'refused',
+    );
+    expect(new TextDecoder().decode(fs.files.get(USER))).toContain('"Mario"');
   });
 
   it('has no versions to choose for a record that is not forked, and passes recheck on', async () => {
+    expect(actions().canKeep).toBe(true);
     expect(await actions().versions('_app/dati/user/u-1.json')).toEqual([]);
     await expect(actions().keep('_app/dati/user/u-1.json', 'op-0')).rejects.toThrow(/not forked/);
     actions().recheck();
@@ -74,6 +79,7 @@ describe('assessFolder and folderActions', () => {
       newId: () => 'op-new',
       recheck: () => undefined,
     });
+    expect(anonymous.canKeep).toBe(false);
     await expect(anonymous.keep('_app/dati/user/u-1.json', 'op-0')).rejects.toThrow(/No user/);
   });
 });
