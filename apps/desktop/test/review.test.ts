@@ -148,6 +148,11 @@ describe('renderReview', () => {
     expect(field('dueDate').getAttribute('aria-describedby')).toBe(
       'campo-dueDate-segno campo-dueDate-errore',
     );
+    // A field read with confidence and now in error is described by its error alone.
+    const supplier = field('supplier') as HTMLInputElement;
+    supplier.value = '';
+    supplier.dispatchEvent(new Event('blur'));
+    expect(supplier.getAttribute('aria-describedby')).toBe('campo-supplier-errore');
     field('dueDate').value = '20/12/2026';
     field('dueDate').dispatchEvent(new Event('blur'));
     expect(field('dueDate').hasAttribute('aria-invalid')).toBe(false);

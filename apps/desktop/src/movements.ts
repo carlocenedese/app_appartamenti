@@ -358,7 +358,11 @@ async function openMonths(
     const update = (): void => {
       const { parts, leftover, ignored } = input.partsOf(data.months, [...chosen], row.amount);
       const months = parts.length === 1 ? '1 mese' : `${String(parts.length)} mesi`;
-      const extra = ignored.map(monthName).join(', ');
+      const names = ignored.map(monthName);
+      const extra =
+        names.length < 2
+          ? names.join('')
+          : `${names.slice(0, -1).join(', ')} e ${names.at(-1) ?? ''}`;
       summary.textContent =
         parts.length === 0
           ? `Scegli almeno un mese per ${formatEuro(row.amount)}.`

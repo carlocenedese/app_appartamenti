@@ -151,6 +151,7 @@ describe('inbox pipeline', () => {
     expect(w.fs.files.get(`${INBOX}/bolletta.pdf`)).toEqual(original);
   });
 
+  // Current behaviour, open in R423: no warning for a second bill of the same period.
   it('a second PDF for the same period is registered but left in the inbox, the filed copy untouched', async () => {
     const w = await world();
     await w.putPdf('a.pdf', '%PDF luce ottobre');
@@ -174,8 +175,11 @@ describe('inbox pipeline', () => {
     const bill = must([...w.fs.files.keys()].find((k) => k.includes('/_app/dati/bill/')));
     w.fs.put(bill, '{"id":"x"}');
 
-    expect((await loadHomeData(w.store, { today: '2026-11-30' })).status).not.toBe('loaded');
-    expect((await assessFolder(w.store)).length).toBeGreaterThan(0);
+    expect((await loadHomeData(w.store, { today: '2026-11-30' })).status).toBe('inconsistent');
+    expect((await assessFolder(w.store)).map((r) => r.code)).toEqual([
+      'unreadable-files',
+      'diverged',
+    ]);
 
     await w.putPdf('altra.pdf', '%PDF altra', 'riconosciuta', {
       start: '2026-09-01',
@@ -349,6 +353,7 @@ describe('movements pipeline', () => {
     expect(sum(await payments(w))).toBe(35000);
   });
 
+  // Current behaviour, open in R423: «already paid» also for a month paid in part.
   it('a month partly paid in cash is shared in full with a warning; an unknown tenant is refused', async () => {
     const w = await world();
     await seed(w);
@@ -391,6 +396,7 @@ describe('movements pipeline', () => {
     ).toMatchObject({ status: 'refused' });
   });
 
+  // Current behaviour, open in R423: a refund of a supplier is offered as rent.
   it('a refund credit is offered as income and a debit is not offered; a negative amount is refused and writes nothing', async () => {
     const w = await world();
     await seed(w);
