@@ -634,8 +634,9 @@ export async function showShellDemo(): Promise<void> {
     )
     .then(() =>
       reconcile().catch(() => ({
+        // A mistake of the app is always said, even with the folder blocked.
         text: 'Qualcosa non ha funzionato nella riconciliazione automatica.',
-        refused: true,
+        refused: false,
       })),
     )
     .then((reconciled) => {

@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PayerSchema, PaymentSchema, loadAll, recordPath, runReconciliation } from '@bollette/core';
+import {
+  PayerSchema,
+  PaymentSchema,
+  loadAll,
+  readJournal,
+  recordPath,
+  runReconciliation,
+  undoOperation,
+} from '@bollette/core';
 import {
   autoReconcile,
   confirmMonths,
@@ -232,6 +240,16 @@ describe('movements data', () => {
     expect(
       asked !== 'refused' && asked.find((r) => r.transactionId === 'tx-in-2')?.proposal,
     ).toMatchObject({ kind: 'income', reason: 'undone' });
+    // The cancel taken back: the payment is there again, but changed after the run, no «Annulla».
+    const cancel = (await readJournal(store)).operations.find(
+      (o) => o.kind === 'income.cancel-payment',
+    );
+    if (cancel === undefined) throw new Error('no cancel');
+    await undoOperation(store, cancel.id, 'u-1', io().clock, io().newId);
+    expect(
+      (await loadAll(store, 'payment', PaymentSchema)).records.some((p) => p.id === 'pay-tx-in-2'),
+    ).toBe(true);
+    expect((await recentOperations(store)).find((o) => o.id === run.id)?.undoable).toBe(false);
   });
 
   it('says in one sentence what the reconciliation wrote alone', () => {
