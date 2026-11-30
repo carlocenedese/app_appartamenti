@@ -32,6 +32,8 @@ export interface MovementsInput {
   ) => {
     parts: { forMonth: YearMonth; amount: Cents }[];
     leftover: Cents;
+    /** Chosen months that take nothing. */
+    ignored: YearMonth[];
   };
   onConfirmMonths: (
     row: MovementRow,
@@ -354,12 +356,19 @@ async function openMonths(
     const confirm = el('button', 'btn btn-primary', 'Conferma la proposta');
     confirm.type = 'button';
     const update = (): void => {
-      const { parts, leftover } = input.partsOf(data.months, [...chosen], row.amount);
+      const { parts, leftover, ignored } = input.partsOf(data.months, [...chosen], row.amount);
       const months = parts.length === 1 ? '1 mese' : `${String(parts.length)} mesi`;
+      const extra = ignored.map(monthName).join(', ');
       summary.textContent =
-        `${formatEuro(row.amount)} = ${months} di affitto e forfait di ${tenantName}` +
-        (leftover === 0 ? '' : `; restano ${formatEuro(leftover)}: scegli un altro mese.`);
-      confirm.disabled = leftover !== 0 || parts.length === 0;
+        parts.length === 0
+          ? `Scegli almeno un mese per ${formatEuro(row.amount)}.`
+          : `${formatEuro(row.amount)} = ${months} di affitto e forfait di ${tenantName}` +
+            (leftover === 0 ? '' : `; restano ${formatEuro(leftover)}: scegli un altro mese.`) +
+            // A month after the amount is all taken would be confirmed with nothing in it.
+            (ignored.length === 0
+              ? ''
+              : `; ${extra} ${ignored.length === 1 ? 'resta' : 'restano'} senza importo: ${ignored.length === 1 ? 'toglilo' : 'toglili'}.`);
+      confirm.disabled = leftover !== 0 || parts.length === 0 || ignored.length > 0;
     };
     const chips = el('div', 'chips');
     chips.setAttribute('role', 'group');

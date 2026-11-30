@@ -53,7 +53,9 @@ function heading(count: number): HTMLElement {
       'muted',
       count === 0
         ? 'Niente da rivedere.'
-        : `${COUNT[count - 1] ?? `${String(count)} voci aspettano`} la tua conferma: finché non confermi, non entrano nei dati.`,
+        : count === 1
+          ? 'Una voce aspetta la tua conferma: finché non la confermi, non entra nei dati.'
+          : `${COUNT[count - 1] ?? `${String(count)} voci aspettano`} la tua conferma: finché non confermi, non entrano nei dati.`,
     ),
   );
   head.append(text);
