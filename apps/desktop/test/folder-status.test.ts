@@ -121,7 +121,7 @@ describe('renderFolderStatus', () => {
   });
 
   it('shows a fixed message when an action fails, never the error', async () => {
-    actions.repair.mockRejectedValueOnce(new Error('/Users/qualcuno/segreto'));
+    actions.repair.mockRejectedValueOnce(new Error('/percorso/segreto'));
     render(reason('diverged'));
     button('Ripara').click();
     await flush();
