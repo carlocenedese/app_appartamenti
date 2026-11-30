@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { ExtractionResultSchema } from '@bollette/core';
+import type { ExtractionResult } from '@bollette/core';
+import { correctionsFrom, parseAmount, parseDate, reviewFields } from '../src/review-model';
+
+const source = { page: 1, box: [10, 20, 110, 40] as [number, number, number, number], text: 't' };
+const field = (value: unknown, confidence = 'high') => ({ value, confidence, source });
+
+function reading(over: Partial<ExtractionResult> = {}): ExtractionResult {
+  return ExtractionResultSchema.parse({
+    v: 1,
+    engineVersion: '0.1.0',
+    fileHash: 'a'.repeat(64),
+    fileName: 'gas.pdf',
+    pages: 2,
+    pageRange: [1, 2],
+    status: 'da-confermare',
+    profileId: 'p',
+    profileRev: 1,
+    kind: 'bill',
+    documentKind: 'bill',
+    category: 'gas',
+    fields: {
+      supplier: field('Gasnova'),
+      number: field(null, 'missing'),
+      dueDate: field('2026-12-20', 'medium'),
+      periodStart: field('2026-10-01'),
+      periodEnd: field('2026-10-31'),
+      amount: field(4620),
+    },
+    parts: [],
+    identifiers: [],
+    checks: [],
+    warnings: [],
+    textSource: 'pdf',
+    ocrPages: [],
+    ...over,
+  });
+}
+
+describe('reviewFields', () => {
+  it('writes what was read for the screen, with how sure and where', () => {
+    const fields = reviewFields(reading());
+    expect(fields.map((f) => [f.name, f.text, f.confidence, f.required])).toEqual([
+      ['category', 'gas', 'high', true],
+      ['supplier', 'Gasnova', 'high', true],
+      ['number', '', 'missing', false],
+      ['issueDate', '', 'missing', false],
+      ['dueDate', '20/12/2026', 'medium', false],
+      ['periodStart', '01/10/2026', 'high', true],
+      ['periodEnd', '31/10/2026', 'high', true],
+      ['amount', '€ 46,20', 'high', true],
+    ]);
+    expect(fields.find((f) => f.name === 'dueDate')?.source).toEqual({
+      page: 1,
+      box: [10, 20, 110, 40],
+    });
+    expect(fields.find((f) => f.name === 'number')?.help).toMatch(/^Facoltativo/);
+  });
+});
+
+describe('parseAmount and parseDate', () => {
+  it('reads Italian amounts in cents', () => {
+    expect(parseAmount('€ 1.234,56')).toBe(123456);
+    expect(parseAmount('46,2')).toBe(4620);
+    expect(parseAmount('- € 63,00')).toBe(-6300);
+    expect(parseAmount('46.20')).toBeUndefined();
+    expect(parseAmount('4,621')).toBeUndefined();
+    expect(parseAmount('')).toBeUndefined();
+  });
+
+  it('reads real days only', () => {
+    expect(parseDate('20/12/2026')).toBe('2026-12-20');
+    expect(parseDate('1/2/2027')).toBe('2027-02-01');
+    expect(parseDate('2O/12/2026')).toBeUndefined();
+    expect(parseDate('31/11/2026')).toBeUndefined();
+    expect(parseDate('29/02/2028')).toBe('2028-02-29');
+    expect(parseDate('20/12/26')).toBeUndefined();
+  });
+});
+
+describe('correctionsFrom', () => {
+  const fields = reviewFields(reading());
+
+  it('gives only the fields that changed, in the form of the core', () => {
+    expect(correctionsFrom(fields, {})).toEqual({ corrections: {}, errors: [] });
+    expect(
+      correctionsFrom(fields, { dueDate: '21/12/2026', amount: '€ 47,00', number: 'RF-1' }),
+    ).toEqual({
+      corrections: { dueDate: '2026-12-21', amount: 4700, number: 'RF-1' },
+      errors: [],
+    });
+  });
+
+  it('says what to fix, field by field', () => {
+    const { corrections, errors } = correctionsFrom(fields, {
+      dueDate: '2O/12/2026',
+      amount: 'tanto',
+      supplier: ' ',
+    });
+    expect(corrections).toEqual({});
+    expect(errors).toEqual([
+      { name: 'supplier', message: 'Scrivi fornitore.' },
+      { name: 'dueDate', message: 'Scrivi una data come 20/12/2026.' },
+      { name: 'amount', message: 'Scrivi un importo come 46,20.' },
+    ]);
+  });
+
+  it('asks for the required fields not read, and checks the order of the period', () => {
+    const empty = reviewFields(reading({ category: null, kind: 'bill' }));
+    expect(correctionsFrom(empty, {}).errors).toEqual([
+      { name: 'category', message: 'Scrivi tipo.' },
+    ]);
+    expect(correctionsFrom(fields, { periodEnd: '30/09/2026' }).errors).toEqual([
+      { name: 'periodEnd', message: 'Il periodo finisce prima di cominciare.' },
+    ]);
+  });
+});

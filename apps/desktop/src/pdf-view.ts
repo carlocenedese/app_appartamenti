@@ -1,0 +1,65 @@
+/**
+ * The PDF on the left of «Da rivedere · Documenti» (Figma 03): one page drawn by pdf.js
+ * (pdfjs-dist 6.5.438, Apache-2.0, chosen by user1 on 30 November 2026) with the box of the field
+ * in focus highlighted. Everything stays in the window: the bytes come from the folder, the
+ * worker and the code from the app's own files, no network (pdf.js 6 has no `eval` path).
+ */
+import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { el } from './view-util';
+
+GlobalWorkerOptions.workerSrc = workerUrl;
+
+/** Draws `page` of the PDF `bytes` into `container`; `highlight` is a box in top-left points. */
+export interface PdfRenderer {
+  render(
+    container: HTMLElement,
+    bytes: Uint8Array,
+    page: number,
+    highlight?: [number, number, number, number],
+  ): Promise<{ pages: number }>;
+}
+
+/** Points to CSS pixels: the page is drawn this much larger than its size in points. */
+const SCALE = 1.25;
+
+export const pdfJsRenderer: PdfRenderer = {
+  async render(container, bytes, page, highlight) {
+    // A copy: pdf.js takes the buffer over, and the caller keeps its bytes for the import.
+    const task = getDocument({ data: bytes.slice() });
+    const pdf = await task.promise;
+    try {
+      const target = Math.min(Math.max(page, 1), pdf.numPages);
+      const pdfPage = await pdf.getPage(target);
+      const viewport = pdfPage.getViewport({ scale: SCALE });
+      const ratio = window.devicePixelRatio || 1;
+      const canvas = el('canvas', 'pdf-canvas');
+      canvas.width = Math.floor(viewport.width * ratio);
+      canvas.height = Math.floor(viewport.height * ratio);
+      canvas.style.width = `${String(Math.floor(viewport.width))}px`;
+      canvas.style.height = `${String(Math.floor(viewport.height))}px`;
+      const frame = el('div', 'pdf-frame');
+      frame.style.width = canvas.style.width;
+      frame.append(canvas);
+      await pdfPage.render({
+        canvas,
+        viewport,
+        transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
+      }).promise;
+      if (highlight !== undefined) {
+        const [x0, top, x1, bottom] = highlight;
+        const mark = el('div', 'pdf-highlight');
+        mark.setAttribute('aria-hidden', 'true');
+        mark.style.left = `${String(x0 * SCALE)}px`;
+        mark.style.top = `${String(top * SCALE)}px`;
+        mark.style.width = `${String((x1 - x0) * SCALE)}px`;
+        mark.style.height = `${String((bottom - top) * SCALE)}px`;
+        frame.append(mark);
+      }
+      container.replaceChildren(frame);
+      return { pages: pdf.numPages };
+    } finally {
+      await task.destroy();
+    }
+  },
+};

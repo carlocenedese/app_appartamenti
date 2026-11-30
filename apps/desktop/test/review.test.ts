@@ -1,0 +1,217 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ExtractionResultSchema } from '@bollette/core';
+import type { ExtractionResult } from '@bollette/core';
+import type { PdfRenderer } from '../src/pdf-view';
+import { renderReview } from '../src/review';
+import type { ReviewInput } from '../src/review';
+import type { ConfirmResult, ReviewDoc } from '../src/review-data';
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const source = (page: number) => ({
+  page,
+  box: [10, 20, 110, 40] as [number, number, number, number],
+  text: 't',
+});
+
+function reading(): ExtractionResult {
+  return ExtractionResultSchema.parse({
+    v: 1,
+    engineVersion: '0.1.0',
+    fileHash: 'a'.repeat(64),
+    fileName: 'gas.pdf',
+    pages: 2,
+    pageRange: [1, 2],
+    status: 'da-confermare',
+    profileId: 'p',
+    profileRev: 1,
+    kind: 'bill',
+    documentKind: 'bill',
+    category: 'gas',
+    fields: {
+      supplier: { value: 'Gasnova', confidence: 'high', source: source(1) },
+      dueDate: { value: '2026-12-20', confidence: 'medium', source: source(2) },
+      periodStart: { value: '2026-10-01', confidence: 'high', source: source(1) },
+      periodEnd: { value: '2026-10-31', confidence: 'high', source: source(1) },
+      amount: { value: 4620, confidence: 'high', source: source(1) },
+    },
+    parts: [],
+    identifiers: [],
+    checks: [],
+    warnings: [],
+    textSource: 'pdf',
+    ocrPages: [],
+  });
+}
+const doc = (over: Partial<ReviewDoc> = {}): ReviewDoc => ({
+  pendingId: 'doc-1',
+  apartmentId: 'a1',
+  apartmentName: 'Appartamento Uno',
+  path: 'AppartamentoUno/Da_smistare/gas.pdf',
+  fileName: 'gas.pdf',
+  bytes: new Uint8Array([1]),
+  reading: reading(),
+  reasons: ['Fornitore da confermare.'],
+  checks: [
+    { code: 'consumption-alarm', severity: 'warn', message: 'Allarme consumi: importo +38,00 %.' },
+  ],
+  ...over,
+});
+
+let outlet: HTMLElement;
+let pdf: { render: ReturnType<typeof vi.fn> } & PdfRenderer;
+let input: ReviewInput & {
+  onShow: ReturnType<typeof vi.fn>;
+  onConfirm: ReturnType<typeof vi.fn>;
+  onDismiss: ReturnType<typeof vi.fn>;
+  onDone: ReturnType<typeof vi.fn>;
+  toast: ReturnType<typeof vi.fn>;
+};
+beforeEach(() => {
+  outlet = document.createElement('div');
+  document.body.replaceChildren(outlet);
+  pdf = { render: vi.fn(() => Promise.resolve({ pages: 2 })) };
+  input = {
+    docs: [doc(), doc({ pendingId: 'doc-2' })],
+    index: 0,
+    apartments: [
+      { id: 'a1', name: 'Appartamento Uno' },
+      { id: 'a2', name: 'Appartamento Due' },
+    ],
+    pdf,
+    onShow: vi.fn<(index: number) => void>(),
+    onConfirm: vi.fn(() =>
+      Promise.resolve<ConfirmResult>({
+        status: 'saved',
+        apartmentName: 'Appartamento Uno',
+        moved: true,
+      }),
+    ),
+    onDismiss: vi.fn(() => Promise.resolve(true)),
+    onDone: vi.fn<() => void>(),
+    toast: vi.fn<(text: string) => void>(),
+  };
+});
+const draw = () => renderReview(outlet, input);
+const button = (name: string) =>
+  [...outlet.querySelectorAll('button')].find((b) => b.textContent === name) as HTMLButtonElement;
+const field = (name: string) =>
+  outlet.querySelector<HTMLInputElement>(`#campo-${name}`) as HTMLInputElement;
+
+describe('renderReview', () => {
+  it('says there is nothing to review', () => {
+    input.docs = [];
+    draw();
+    expect(outlet.querySelector('h1')?.textContent).toBe('Da rivedere');
+    expect(outlet.querySelector('.empty-state h2')?.textContent).toBe('Niente da rivedere');
+  });
+
+  it('shows one document at a time, with where it is in the list', () => {
+    draw();
+    expect(outlet.querySelector('.page-head .muted')?.textContent).toMatch(
+      /^Due voci aspettano la tua conferma/,
+    );
+    expect(outlet.querySelector('.review-position')?.textContent).toBe('Documento 1 di 2');
+    expect(button('Precedente').disabled).toBe(true);
+    button('Successivo').click();
+    expect(input.onShow).toHaveBeenCalledWith(1);
+  });
+
+  it('puts the fields to check first, with labels, required marks and their sign', () => {
+    draw();
+    const groups = [...outlet.querySelectorAll('.review-form .overline')].map((p) => p.textContent);
+    expect(groups).toEqual(['Da controllare', 'Letti con sicurezza']);
+    const labels = [...outlet.querySelectorAll('.field-label')].map((l) => l.textContent);
+    expect(labels.slice(0, 3)).toEqual(['Numero fattura', 'Data di emissione', 'Scadenza']);
+    expect(labels).toContain('Importo *');
+    expect(field('dueDate').value).toBe('20/12/2026');
+    expect(field('amount').value).toBe('€ 46,20');
+    expect(outlet.textContent).toContain('* Campo obbligatorio');
+    expect(outlet.querySelector('.banner-attention')?.textContent).toContain('Allarme consumi');
+  });
+
+  it('shows the page of the field in focus, with its box', async () => {
+    draw();
+    await flush();
+    pdf.render.mockClear();
+    field('dueDate').dispatchEvent(new Event('focus'));
+    expect(pdf.render.mock.calls[0]?.slice(2)).toEqual([2, [10, 20, 110, 40]]);
+  });
+
+  it('checks a field when the person leaves it', () => {
+    draw();
+    field('dueDate').value = '2O/12/2026';
+    field('dueDate').dispatchEvent(new Event('blur'));
+    expect(outlet.querySelector('#campo-dueDate-errore')?.textContent).toBe(
+      'Scrivi una data come 20/12/2026.',
+    );
+    expect(field('dueDate').hasAttribute('aria-invalid')).toBe(true);
+  });
+
+  it('confirms with the corrections and the apartment chosen, then moves on', async () => {
+    draw();
+    field('dueDate').value = '21/12/2026';
+    (outlet.querySelector('#campo-appartamento') as HTMLSelectElement).value = 'a2';
+    button('Conferma la bolletta').click();
+    await flush();
+    expect(input.onConfirm).toHaveBeenCalledWith(input.docs[0], {
+      apartmentId: 'a2',
+      corrections: { dueDate: '2026-12-21' },
+    });
+    expect(input.toast).toHaveBeenCalledWith('Bolletta salvata in Appartamento Uno.');
+    expect(input.onDone).toHaveBeenCalledOnce();
+  });
+
+  it('does not confirm with a field to fix, and goes to it', () => {
+    draw();
+    field('amount').value = 'tanto';
+    button('Conferma la bolletta').click();
+    expect(input.onConfirm).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field('amount'));
+  });
+
+  it('says why the core refused, and keeps the document', async () => {
+    input.onConfirm.mockResolvedValueOnce({
+      status: 'rejected',
+      reason: 'Il periodo finisce prima di cominciare.',
+    });
+    draw();
+    button('Conferma la bolletta').click();
+    await flush();
+    expect(outlet.querySelector('.review-fields [role="alert"]')?.textContent).toBe(
+      'Il periodo finisce prima di cominciare.',
+    );
+    expect(input.onDone).not.toHaveBeenCalled();
+    expect(button('Conferma la bolletta').disabled).toBe(false);
+  });
+
+  it('sets a document aside, or skips to the next', async () => {
+    draw();
+    button('Salta per ora').click();
+    expect(input.onShow).toHaveBeenCalledWith(1);
+    button('Non è una bolletta').click();
+    await flush();
+    expect(input.onDismiss).toHaveBeenCalledWith(input.docs[0]);
+    expect(input.toast).toHaveBeenCalledWith('Documento messo da parte: non è una bolletta.');
+    expect(input.onDone).toHaveBeenCalledOnce();
+  });
+
+  it('says when the PDF of a document is not found, and still lets it be set aside', async () => {
+    input.docs = [doc({ problem: 'not-found', reading: undefined, bytes: undefined })];
+    draw();
+    expect(outlet.textContent).toContain('Non trovo il PDF di questo documento');
+    expect(button('Conferma la bolletta')).toBeUndefined();
+    button('Non è una bolletta').click();
+    await flush();
+    expect(input.onDone).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the fields when the preview cannot be drawn', async () => {
+    pdf.render.mockRejectedValueOnce(new Error('canvas'));
+    draw();
+    await flush();
+    expect(outlet.querySelector('.pdf-page')?.textContent).toMatch(
+      /^L'anteprima non si può mostrare/,
+    );
+    expect(field('amount')).not.toBeNull();
+  });
+});

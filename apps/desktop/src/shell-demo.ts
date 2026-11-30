@@ -2,6 +2,8 @@ import './tokens.css';
 import './shell.css';
 import './home.css';
 import './folder-status.css';
+import './review.css';
+import { ExtractionResultSchema } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
 import { assessFolder, folderActions } from './folder-data';
@@ -15,6 +17,10 @@ import { homeModel } from './home-model';
 import { inboxMessage } from './inbox';
 import type { InboxResult } from './inbox';
 import { renderNotifications } from './notifications';
+import type { PdfRenderer } from './pdf-view';
+import { renderReview } from './review';
+import type { ReviewInput } from './review';
+import type { ConfirmResult, ReviewDoc } from './review-data';
 import type { RecentOperation, UndoAutomaticResult } from './notifications';
 import { loadMachineSettings, tauriSettingsBackend } from './machine-settings';
 import { pageTitle, parseRoute, renderShell, routeHash } from './shell';
@@ -61,6 +67,53 @@ const DEMO_REASONS: ReadOnlyReason[] = [
   { code: 'conflict-copies', paths: ['_app/dati/bill/b1 (copia in conflitto).json'] },
   { code: 'forked', paths: ['_app/dati/contract/c1.json'] },
   { code: 'diverged', paths: ['_app/dati/bill/b2.json'] },
+];
+
+// One invented document to review, the case of the Figma screen 03 (development only).
+const at = (page: number) => ({
+  page,
+  box: [60, 300, 160, 316] as [number, number, number, number],
+  text: '',
+});
+const DEMO_REVIEW: ReviewDoc[] = [
+  {
+    pendingId: 'doc-demo',
+    apartmentId: 'demo-2',
+    apartmentName: 'Corte degli Olmi 2',
+    path: 'Corte_degli_Olmi_2/Da_smistare/2026-11-23_Gas_Gasnova_2026-10.pdf',
+    fileName: '2026-11-23_Gas_Gasnova_2026-10.pdf',
+    bytes: new Uint8Array(),
+    reading: ExtractionResultSchema.parse({
+      v: 1,
+      engineVersion: 'demo',
+      fileHash: '0'.repeat(64),
+      fileName: '2026-11-23_Gas_Gasnova_2026-10.pdf',
+      pages: 2,
+      pageRange: [1, 2],
+      status: 'da-confermare',
+      profileId: 'demo',
+      profileRev: 1,
+      kind: 'bill',
+      documentKind: 'bill',
+      category: 'gas',
+      fields: {
+        supplier: { value: 'Gasnova', confidence: 'high', source: at(1) },
+        dueDate: { value: null, confidence: 'missing', source: at(1) },
+        number: { value: null, confidence: 'missing', source: null },
+        periodStart: { value: '2026-10-01', confidence: 'high', source: at(1) },
+        periodEnd: { value: '2026-10-31', confidence: 'high', source: at(1) },
+        amount: { value: 4620, confidence: 'high', source: at(1) },
+      },
+      parts: [],
+      identifiers: [],
+      checks: [],
+      warnings: [],
+      textSource: 'pdf',
+      ocrPages: [],
+    }),
+    reasons: ['La scadenza non si legge con sicurezza.'],
+    checks: [],
+  },
 ];
 
 /** Today and the hour on the clock of this computer. */
@@ -131,6 +184,17 @@ export async function showShellDemo(): Promise<void> {
       },
     ]);
   let undo: (id: string) => Promise<UndoAutomaticResult> = () => Promise.resolve('refused');
+  // «Da rivedere · Documenti»: invented in the browser (no PDF), the folder inside the app.
+  let reviewDocs = (): Promise<ReviewDoc[]> => Promise.resolve(DEMO_REVIEW);
+  let confirm: ReviewInput['onConfirm'] = () =>
+    Promise.resolve<ConfirmResult>({ status: 'refused' });
+  let dismiss: ReviewInput['onDismiss'] = () => Promise.resolve(false);
+  let pdf: PdfRenderer = {
+    render: (container) => {
+      container.textContent = "L'anteprima si vede nell'app.";
+      return Promise.resolve({ pages: 1 });
+    },
+  };
   if (isTauri() && folder !== undefined) {
     const { TauriStore, tauriFsBackend } = await import('./tauri-store');
     const store = new TauriStore(folder, tauriFsBackend);
@@ -147,6 +211,17 @@ export async function showShellDemo(): Promise<void> {
       ]);
       // When Robin opens (choice of user1): read the new PDFs of every Da_smistare.
       scan = () => readInbox({ store, readPdf: (input) => readBillPdf(input), ...who });
+      const review = await import('./review-data');
+      const io = {
+        store,
+        readPdf: (input: Parameters<typeof readBillPdf>[0]) => readBillPdf(input),
+        ...who,
+      };
+      reviewDocs = () => review.loadReviewDocs(io);
+      confirm = (doc: ReviewDoc, choice: Parameters<typeof review.confirmDoc>[2]) =>
+        review.confirmDoc(io, doc, choice);
+      dismiss = (doc: ReviewDoc) => review.dismissDoc(io, doc);
+      pdf = (await import('./pdf-view')).pdfJsRenderer;
     }
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
@@ -190,6 +265,8 @@ export async function showShellDemo(): Promise<void> {
     renderFolderStatus(status, { reasons, assessFailed, actions, toast });
     if (route.page === 'notifiche') {
       showNotifications(outlet);
+    } else if (route.page === 'da-rivedere') {
+      showReview(outlet);
     } else if (route.page === 'home') {
       renderHome(outlet, {
         ...now(),
@@ -220,6 +297,40 @@ export async function showShellDemo(): Promise<void> {
     else if (focus === 'main') main.focus();
     focus = 'main';
     return main;
+  };
+
+  // «Da rivedere»: the documents are read again each time the page is shown.
+  let reviewIndex = 0;
+  const showReview = (outlet: HTMLElement): void => {
+    outlet.replaceChildren(el('h1', '', 'Da rivedere'), el('p', 'muted', 'Carico i documenti…'));
+    reviewDocs().then(
+      (docs) => {
+        const draw = (index: number): void => {
+          reviewIndex = index;
+          renderReview(outlet, {
+            docs,
+            index,
+            apartments: data?.apartments ?? [],
+            pdf,
+            onShow: draw,
+            onConfirm: confirm,
+            onDismiss: dismiss,
+            toast,
+            onDone: () => {
+              showReview(outlet);
+              load();
+            },
+          });
+        };
+        draw(Math.min(reviewIndex, Math.max(docs.length - 1, 0)));
+      },
+      () => {
+        outlet.replaceChildren(
+          el('h1', '', 'Da rivedere'),
+          el('p', 'banner-error', 'Non è stato possibile leggere i documenti da rivedere.'),
+        );
+      },
+    );
   };
 
   // «Notifiche»: the journal, read each time the page is shown; the updates inside the app only.
