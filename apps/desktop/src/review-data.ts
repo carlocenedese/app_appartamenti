@@ -17,6 +17,7 @@ import {
 } from '@bollette/core';
 import type { BillCorrections, ExtractionResult, ProposalCheck } from '@bollette/core';
 import type { InboxStore } from './inbox';
+import { isTari } from './review-model';
 
 export interface ReviewDoc {
   pendingId: string;
@@ -132,7 +133,12 @@ export async function loadReviewDocs(io: ReviewIo): Promise<ReviewDoc[]> {
     docs.push({
       ...found,
       reading,
-      reasons: why.status === 'da-rivedere' ? why.reasons : [],
+      // Every document here is read held (`holdForReview`): its «registrazione annullata» reason
+      // says only that, and is not repeated (R420).
+      reasons:
+        why.status === 'da-rivedere'
+          ? why.reasons.filter((r) => !r.startsWith('Una registrazione di questo file'))
+          : [],
       checks: 'checks' in why ? why.checks : [],
     });
   }
@@ -164,7 +170,7 @@ export async function confirmDoc(
       apartmentId: input.apartmentId,
       mode: 'manual',
       // A TARI notice is confirmed as read (R418): the screen sends no corrections for it.
-      ...(Object.keys(input.corrections).length === 0 || doc.reading.kind === 'tari'
+      ...(Object.keys(input.corrections).length === 0 || isTari(doc.reading)
         ? {}
         : { corrections: input.corrections }),
     },

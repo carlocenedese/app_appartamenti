@@ -221,10 +221,11 @@ describe('renderReview', () => {
     expect(field('amount')).not.toBeNull();
   });
 
-  it('puts the keyboard on the document shown after a confirmation', async () => {
+  it('puts the keyboard on the document shown after an action, not on the first opening', async () => {
     draw();
+    expect(document.activeElement).not.toBe(outlet.querySelector('.review-position'));
     button('Conferma la bolletta').focus();
-    input.onDone.mockImplementation(() => draw());
+    input.onDone.mockImplementation(() => renderReview(outlet, { ...input, focusOnDraw: true }));
     button('Conferma la bolletta').click();
     await flush();
     expect(document.activeElement).toBe(outlet.querySelector('.review-position'));
@@ -238,11 +239,19 @@ describe('renderReview', () => {
     expect(outlet.querySelector('.review-fields [role="alert"]')?.textContent).toMatch(/^Forse/);
   });
 
-  it('shows a TARI notice as read, without changing its fields', () => {
+  it('shows a TARI notice as read and confirms it as it is', async () => {
     const tari = reading();
-    input.docs = [doc({ reading: { ...tari, kind: 'tari', documentKind: 'tari' } })];
+    input.docs = [
+      doc({ reading: { ...tari, kind: 'tari', documentKind: 'tari', category: null } }),
+    ];
     draw();
     expect(field('amount').disabled).toBe(true);
+    button('Conferma la bolletta').click();
+    await flush();
+    expect(input.onConfirm).toHaveBeenCalledWith(input.docs[0], {
+      apartmentId: 'a1',
+      corrections: {},
+    });
   });
 
   it('keeps the preview of the field in focus when an older one arrives late', async () => {

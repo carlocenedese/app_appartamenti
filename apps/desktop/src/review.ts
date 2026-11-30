@@ -7,7 +7,7 @@
 import type { BillCorrections } from '@bollette/core';
 import type { PdfRenderer } from './pdf-view';
 import type { ConfirmResult, ReviewDoc } from './review-data';
-import { CATEGORY_LABELS, correctionsFrom, reviewFields } from './review-model';
+import { CATEGORY_LABELS, correctionsFrom, isTari, reviewFields } from './review-model';
 import type { FieldName, ReviewField } from './review-model';
 import { el } from './view-util';
 
@@ -19,6 +19,11 @@ export interface ReviewInput {
   pdf: PdfRenderer;
   /** Shows another document (the caller draws again). */
   onShow: (index: number) => void;
+  /**
+   * After an action of the person (a confirmation, a «Salta», a «Non è una bolletta»): the
+   * keyboard continues from the document now shown. Not on the first opening of the page.
+   */
+  focusOnDraw?: boolean;
   onConfirm: (
     doc: ReviewDoc,
     input: { apartmentId: string; corrections: BillCorrections },
@@ -98,7 +103,13 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   const { docs } = input;
   outlet.classList.add('review');
   if (docs.length === 0) {
-    outlet.replaceChildren(heading(0), empty());
+    const head = heading(0);
+    outlet.replaceChildren(head, empty());
+    const title = head.querySelector('h1');
+    if (input.focusOnDraw === true && title !== null) {
+      title.tabIndex = -1;
+      title.focus();
+    }
     return;
   }
   const index = Math.min(Math.max(input.index, 0), docs.length - 1);
@@ -230,7 +241,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         const control =
           field.name === 'category' ? categoryInput(field) : el('input', 'field-input');
         // A TARI notice is confirmed as read (R418): its fields are shown, not changed.
-        if (reading.kind === 'tari') control.setAttribute('disabled', '');
+        if (isTari(reading)) control.setAttribute('disabled', '');
         if (control instanceof HTMLInputElement) {
           control.type = 'text';
           control.value = field.text;
@@ -324,7 +335,10 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       event.preventDefault();
       const typed: Partial<Record<FieldName, string>> = {};
       for (const [name, control] of inputs) typed[name] = control.value;
-      const { corrections, errors: found } = correctionsFrom(fields, typed);
+      // A TARI notice is confirmed as read: nothing to check or correct here.
+      const { corrections, errors: found } = isTari(reading)
+        ? { corrections: {}, errors: [] }
+        : correctionsFrom(fields, typed);
       for (const [name, node] of errors)
         node.textContent = found.find((e) => e.name === name)?.message ?? '';
       for (const [name, control] of inputs) {
@@ -401,9 +415,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   body.append(left, right);
   // After a confirmation, a «Salta» or a «Non è una bolletta» the old buttons are gone: the
   // keyboard continues from the position of the document now shown.
-  const active = document.activeElement;
-  const hadFocus = active === null || active === document.body || outlet.contains(active);
   outlet.replaceChildren(heading(docs.length), nav, body);
   position.tabIndex = -1;
-  if (hadFocus && outlet.isConnected) position.focus();
+  if (input.focusOnDraw === true && outlet.isConnected) position.focus();
 }

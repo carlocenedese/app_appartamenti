@@ -301,30 +301,35 @@ export async function showShellDemo(): Promise<void> {
 
   // «Da rivedere»: the documents are read again each time the page is shown.
   let reviewIndex = 0;
+  // A new list after an action of the person: the keyboard goes to the document shown.
+  let afterAction = false;
   const showReview = (outlet: HTMLElement): void => {
     outlet.replaceChildren(el('h1', '', 'Da rivedere'), el('p', 'muted', 'Carico i documenti…'));
     reviewDocs().then(
       (docs) => {
         // The person may have left the page while the documents were read.
         if (parseRoute(location.hash).page !== 'da-rivedere' || !outlet.isConnected) return;
-        const draw = (index: number): void => {
+        const draw = (index: number, focusOnDraw = true): void => {
           reviewIndex = index;
           renderReview(outlet, {
             docs,
             index,
+            focusOnDraw,
             apartments: data?.apartments ?? [],
             pdf,
-            onShow: draw,
+            onShow: (index) => draw(index),
             onConfirm: confirm,
             onDismiss: dismiss,
             toast,
             onDone: () => {
+              afterAction = true;
               showReview(outlet);
               load();
             },
           });
         };
-        draw(Math.min(reviewIndex, Math.max(docs.length - 1, 0)));
+        draw(Math.min(reviewIndex, Math.max(docs.length - 1, 0)), afterAction);
+        afterAction = false;
       },
       () => {
         outlet.replaceChildren(

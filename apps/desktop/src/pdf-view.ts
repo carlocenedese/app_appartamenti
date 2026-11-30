@@ -29,8 +29,9 @@ export const pdfJsRenderer: PdfRenderer = {
     const task = getDocument({ data: bytes.slice() });
     try {
       const pdf = await task.promise;
-      const inside = page >= 1 && page <= pdf.numPages;
-      const pdfPage = await pdf.getPage(inside ? page : 1);
+      // A page the file does not have: no preview rather than another page without its box.
+      if (page < 1 || page > pdf.numPages) throw new RangeError('No such page');
+      const pdfPage = await pdf.getPage(page);
       // Unrotated, as the reader measured the boxes (top-left points of the page as stored): a
       // page turned by its /Rotate shows sideways, but the box lands on its field.
       const viewport = pdfPage.getViewport({ scale: SCALE, rotation: 0 });
@@ -48,7 +49,7 @@ export const pdfJsRenderer: PdfRenderer = {
         viewport,
         transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
       }).promise;
-      if (highlight !== undefined && inside) {
+      if (highlight !== undefined) {
         const [x0, top, x1, bottom] = highlight;
         const mark = el('div', 'pdf-highlight');
         mark.setAttribute('aria-hidden', 'true');

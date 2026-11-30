@@ -61,6 +61,10 @@ const ORDER: readonly FieldName[] = [
   'amount',
 ];
 
+/** A TARI notice: confirmed as read (R418), its fields are shown and not changed. */
+export const isTari = (result: ExtractionResult): boolean =>
+  result.kind === 'tari' || result.documentKind === 'tari';
+
 /** `2026-12-20` → `20/12/2026`. */
 export const screenDate = (iso: string): string =>
   `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
