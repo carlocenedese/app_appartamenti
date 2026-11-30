@@ -44,6 +44,8 @@ import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
 import { undoFile } from './undo-file';
+import { BillCorrectionsSchema, correctedFieldNames, correctedReading } from './corrections';
+import type { BillCorrections } from './corrections';
 
 /**
  * The consumption alarm of a bill proposal (plan 19, R330): `compareConsumption` with the
@@ -108,6 +110,11 @@ export interface ImportBillInput {
   thresholds?: { consumptionAnomalyPercent: number };
   /** `auto`: the policy decides; `manual`: a person confirmed the proposal. */
   mode: 'auto' | 'manual';
+  /**
+   * Plan 30: the fields of a bill a person wrote by hand, only with `manual` (a person confirms
+   * them). The proposal is made from `correctedReading`; the bytes are checked against `result`.
+   */
+  corrections?: BillCorrections;
 }
 
 const METRIC_LABELS: Record<ConsumptionMetric, string> = {
@@ -181,7 +188,18 @@ export async function importBill(
   if (await writesBlocked(store)) {
     return { status: 'refused', reason: 'inconsistent-store' };
   }
-  const { result, bytes, apartmentId, mode } = input;
+  const { bytes, apartmentId, mode } = input;
+  if (input.corrections !== undefined && mode !== 'manual') {
+    throw new RangeError(
+      'Corrections are written by a person: only a manual confirmation has them',
+    );
+  }
+  const corrections =
+    input.corrections === undefined ? undefined : BillCorrectionsSchema.parse(input.corrections);
+  const asRead = input.result;
+  // The reading the proposal is made from; `asRead` stays the one the bytes are checked with.
+  const result = corrections === undefined ? asRead : correctedReading(asRead, corrections);
+  const corrected = corrections === undefined ? [] : correctedFieldNames(corrections);
   const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
     (a) => a.id === apartmentId,
   );
@@ -262,7 +280,14 @@ export async function importBill(
   const register = async (how: 'auto' | 'manual'): Promise<ImportBillResult> => {
     const written = await registerProposal(
       store,
-      { proposal: filed, result, bytes, profileId, mode: how },
+      {
+        proposal: filed,
+        result: asRead,
+        bytes,
+        profileId,
+        mode: how,
+        ...(corrected.length === 0 ? {} : { reason: `Scritti a mano: ${corrected.join(', ')}.` }),
+      },
       clock,
     );
     if (written.status === 'rejected') return { ...written, checks };
