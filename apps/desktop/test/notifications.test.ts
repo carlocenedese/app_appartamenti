@@ -31,11 +31,11 @@ const undoButton = () => outlet.querySelector('button') as HTMLButtonElement | n
 
 describe('renderNotifications', () => {
   it('lists the changes with who and when, and Robin for what it did by itself', () => {
-    render([op(), op({ id: 'op-2', automatic: true, who: 'Elena' })]);
+    render([op(), op({ id: 'op-2', automatic: true, who: 'Elena', apartmentName: 'Via Uno' })]);
     expect(outlet.querySelector('h1')?.textContent).toBe('Notifiche');
     const details = [...outlet.querySelectorAll('.list-detail')].map((d) => d.textContent);
     expect(details[0]).toMatch(/^Elena · 30\/11\/2026 /);
-    expect(details[1]).toMatch(/^Robin, da solo · /);
+    expect(details[1]).toMatch(/^Robin, da solo · .+ · Via Uno$/);
     expect(undoButton()).toBeNull();
     expect(outlet.querySelector('.list-title')?.textContent).toBe(
       'Registrata bolletta Fornitore Luce 01/10/2026–31/10/2026',

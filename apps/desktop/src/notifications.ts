@@ -26,6 +26,8 @@ export interface RecentOperation {
   id: string;
   at: string;
   who: string;
+  /** The apartment of the operation, when it has one. */
+  apartmentName?: string;
   summary: string;
   /** Done by Robin when the folder was read, not by a person. */
   automatic: boolean;
@@ -36,6 +38,7 @@ export interface RecentOperation {
 /** The latest `limit` operations, newest first, with who made them. */
 export async function recentOperations(store: Store, limit = 30): Promise<RecentOperation[]> {
   const users = await liveUsers(store);
+  const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
   const live = new Set(
     [
       ...(await loadAll(store, 'bill', BillSchema)).records,
@@ -53,6 +56,10 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
         id: operation.id,
         at: operation.at,
         who: users.find((user) => user.id === operation.profileId)?.name ?? "Un'altra persona",
+        ...(() => {
+          const name = apartments.find((a) => a.id === operation.apartmentId)?.name;
+          return name === undefined ? {} : { apartmentName: name };
+        })(),
         summary: operation.summary,
         automatic,
         undoable: automatic && ids.some((id) => id !== undefined && live.has(id)),
@@ -170,7 +177,9 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         el(
           'span',
           'list-detail',
-          `${op.automatic ? 'Robin, da solo' : op.who} · ${localTime(op.at)}`,
+          [op.automatic ? 'Robin, da solo' : op.who, localTime(op.at), op.apartmentName]
+            .filter((part) => part !== undefined)
+            .join(' · '),
         ),
       );
       row.append(body);

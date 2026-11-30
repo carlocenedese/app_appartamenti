@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ExtractionResultSchema,
+  FileAccessError,
   apartmentFolder,
   SupplierProfileSchema,
   hashBytes,
@@ -10,7 +11,8 @@ import {
   undoBillImport,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
-import { readInbox } from '../src/inbox';
+import { inboxMessage, readInbox } from '../src/inbox';
+import type { InboxResult } from '../src/inbox';
 import { recentOperations, undoAutomatic } from '../src/notifications';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
@@ -267,15 +269,35 @@ describe('readInbox, the hard cases', () => {
 
   it('stops, keeping the report, when the folder stops answering', async () => {
     await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    // A second apartment, read after the first: its folder no longer answers.
+    await store.writeJsonAtomic(recordPath('apartment', 'apt-2'), {
+      id: 'apt-2',
+      v: 1,
+      rev: 1,
+      name: 'Appartamento Zeta',
+      locatore: 'Locatore',
+      posti: 2,
+      annualitaStart: { month: 10, day: 1 },
+    });
     const silent = Object.assign(Object.create(store) as TauriStore, {
-      list: () => Promise.reject(new Error('EIO /percorso')),
+      list: (dir: string) =>
+        dir.endsWith('/Da_smistare') && !dir.startsWith(`${FOLDER}/`)
+          ? Promise.reject(new FileAccessError(dir, 'EIO'))
+          : store.list(dir),
     });
-    expect(await readInbox({ store: silent, readPdf, profileId: 'u-1', clock, newId })).toEqual({
-      status: 'refused',
-      registered: [],
-      waiting: 0,
-      skipped: [],
+    const result = await readInbox({ store: silent, readPdf, profileId: 'u-1', clock, newId });
+    expect(result.status).toBe('refused');
+    expect(result.registered).toHaveLength(1);
+  });
+
+  it('lets a mistake of the app go up, not dressed as a problem of the folder', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const buggy = Object.assign(Object.create(store) as TauriStore, {
+      list: () => Promise.reject(new TypeError('bug')),
     });
+    await expect(
+      readInbox({ store: buggy, readPdf, profileId: 'u-1', clock, newId }),
+    ).rejects.toThrow(TypeError);
   });
 
   it('reports what it did before the core stopped it', async () => {
@@ -293,6 +315,54 @@ describe('readInbox, the hard cases', () => {
     expect(result.status).toBe('refused');
     expect(result.registered).toHaveLength(1);
     expect(fs.files.has(`${INBOX}/b.pdf`)).toBe(true);
+  });
+});
+
+describe('inboxMessage', () => {
+  const entry = (over: Partial<InboxResult['registered'][number]> = {}) => ({
+    apartmentName: 'A',
+    what: 'bolletta X',
+    operationId: 'op',
+    ...over,
+  });
+  const result = (registered: InboxResult['registered'], status: 'read' | 'refused' = 'read') =>
+    ({ status, registered, waiting: 0, skipped: [] }) as InboxResult;
+
+  it('has nothing to say when nothing happened', () => {
+    expect(inboxMessage(result([]))).toBeUndefined();
+  });
+
+  it('says how many and where the PDFs are, in the singular and the plural', () => {
+    expect(inboxMessage(result([entry({ filedTo: 'A/x.pdf' })]))).toBe(
+      'Robin ha registrato da solo una bolletta e spostato il PDF: le trovi in Notifiche.',
+    );
+    expect(inboxMessage(result([entry()]))).toBe(
+      'Robin ha registrato da solo una bolletta; il PDF è rimasto in Da_smistare: le trovi in Notifiche.',
+    );
+    expect(inboxMessage(result([entry({ filedTo: 'a' }), entry({ filedTo: 'b' })]))).toBe(
+      'Robin ha registrato da solo 2 bollette e spostato i PDF: le trovi in Notifiche.',
+    );
+    expect(inboxMessage(result([entry(), entry()]))).toBe(
+      'Robin ha registrato da solo 2 bollette; i PDF sono rimasti in Da_smistare: le trovi in Notifiche.',
+    );
+    expect(inboxMessage(result([entry({ filedTo: 'a' }), entry(), entry()]))).toBe(
+      'Robin ha registrato da solo 3 bollette; 2 PDF sono rimasti in Da_smistare: le trovi in Notifiche.',
+    );
+  });
+
+  it('names the empty files to remove, and says when the reading stopped', () => {
+    expect(
+      inboxMessage(
+        result([entry({ emptyFileAt: 'A/x.pdf' }), entry({ emptyFileAt: 'A/y.pdf' })], 'refused'),
+      ),
+    ).toBe(
+      'Robin ha registrato da solo 2 bollette; i PDF sono rimasti in Da_smistare: le trovi in Notifiche. ' +
+        'Togli a mano i file vuoti in A/x.pdf, A/y.pdf. ' +
+        'La lettura delle cartelle Da_smistare si è fermata: la cartella del gruppo va controllata.',
+    );
+    expect(inboxMessage(result([entry({ emptyFileAt: 'A/x.pdf' })]))).toContain(
+      'Togli a mano il file vuoto in A/x.pdf.',
+    );
   });
 });
 

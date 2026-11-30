@@ -12,6 +12,7 @@ import type { HomeState } from './home';
 import { loadHomeData } from './home-data';
 import type { HomeData } from './home-data';
 import { homeModel } from './home-model';
+import { inboxMessage } from './inbox';
 import type { InboxResult } from './inbox';
 import { renderNotifications } from './notifications';
 import type { RecentOperation, UndoAutomaticResult } from './notifications';
@@ -323,33 +324,14 @@ export async function showShellDemo(): Promise<void> {
   scan().then(
     (result) => {
       if (result === undefined) return;
-      if (result.status === 'refused') {
-        toast(
-          'Robin ha smesso di leggere le cartelle Da_smistare: la cartella del gruppo va controllata.',
-        );
-      }
+      const message = inboxMessage(result);
+      if (message !== undefined) toast(message);
       const n = result.registered.length;
-      const moved = result.registered.filter((r) => r.filedTo !== undefined).length;
-      const empty = result.registered.flatMap((r) =>
-        r.emptyFileAt === undefined ? [] : [r.emptyFileAt],
-      );
-      if (n > 0) {
-        const what = n === 1 ? 'una bolletta' : `${String(n)} bollette`;
-        const stayed = n - moved;
-        const where =
-          moved === n
-            ? ' e spostato i PDF'
-            : stayed === n
-              ? '; i PDF sono rimasti in Da_smistare'
-              : `; ${String(stayed)} PDF ${stayed === 1 ? 'è rimasto' : 'sono rimasti'} in Da_smistare`;
-        const leftover =
-          empty.length === 0 ? '' : `. Togli a mano il file vuoto in ${empty.join(', ')}`;
-        toast(`Robin ha registrato da solo ${what}${where}${leftover}: le trovi in Notifiche.`);
-      }
       if (n > 0 || result.waiting > 0 || result.status === 'refused') load();
     },
     () => {
-      toast('Non è stato possibile leggere le cartelle Da_smistare.');
+      // A mistake of the app, not of the folder (no detail: it may hold paths).
+      toast('Qualcosa non ha funzionato nella lettura delle cartelle Da_smistare.');
     },
   );
 }

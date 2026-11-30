@@ -11,8 +11,10 @@ import {
   apartmentFolder,
   billFileMove,
   hashBytes,
+  UnreadableRecordsError,
   importBill,
   inboxIndex,
+  isFileAccessError,
   loadAll,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
@@ -73,10 +75,13 @@ export async function readInbox(input: InboxInput): Promise<InboxResult> {
   const report: InboxReport = { registered: [], waiting: 0, skipped: [] };
   try {
     return { status: (await readAll(input, report)) ? 'read' : 'refused', ...report };
-  } catch {
-    // Data that do not read (`UnreadableRecordsError`), a folder that stops answering: the
-    // reading stops, what was done is still reported. No detail: it may hold paths.
-    return { status: 'refused', ...report };
+  } catch (error) {
+    // Data that do not read, a folder that stops answering: the reading stops, what was done is
+    // still reported. Anything else is a mistake of the app and goes up.
+    if (error instanceof UnreadableRecordsError || isFileAccessError(error)) {
+      return { status: 'refused', ...report };
+    }
+    throw error;
   }
 }
 
@@ -167,4 +172,44 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
     }
   }
   return true;
+}
+
+/**
+ * The message after the reading, or nothing to say: how many were registered by Robin itself,
+ * where their PDFs are, the empty files to remove (relative paths, on screen only), and whether
+ * the reading stopped.
+ */
+export function inboxMessage(result: InboxResult): string | undefined {
+  const sentences: string[] = [];
+  const n = result.registered.length;
+  if (n > 0) {
+    const moved = result.registered.filter((r) => r.filedTo !== undefined).length;
+    const stayed = n - moved;
+    const what = n === 1 ? 'una bolletta' : `${String(n)} bollette`;
+    const where =
+      stayed === 0
+        ? n === 1
+          ? ' e spostato il PDF'
+          : ' e spostato i PDF'
+        : stayed === n
+          ? n === 1
+            ? '; il PDF è rimasto in Da_smistare'
+            : '; i PDF sono rimasti in Da_smistare'
+          : `; ${String(stayed)} PDF ${stayed === 1 ? 'è rimasto' : 'sono rimasti'} in Da_smistare`;
+    sentences.push(`Robin ha registrato da solo ${what}${where}: le trovi in Notifiche.`);
+    const empty = result.registered.flatMap((r) =>
+      r.emptyFileAt === undefined ? [] : [r.emptyFileAt],
+    );
+    if (empty.length > 0) {
+      sentences.push(
+        `${empty.length === 1 ? 'Togli a mano il file vuoto' : 'Togli a mano i file vuoti'} in ${empty.join(', ')}.`,
+      );
+    }
+  }
+  if (result.status === 'refused') {
+    sentences.push(
+      'La lettura delle cartelle Da_smistare si è fermata: la cartella del gruppo va controllata.',
+    );
+  }
+  return sentences.length === 0 ? undefined : sentences.join(' ');
 }
