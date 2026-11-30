@@ -32,26 +32,31 @@ export interface InboxInput {
   newId: () => string;
 }
 
-/** A bill registered by itself, and where its PDF went. */
+/** What the core registered by itself, and where its PDF went. */
 export interface RegisteredByItself {
   apartmentName: string;
-  supplier: string;
-  periodStart: string;
-  periodEnd: string;
+  /** «bolletta <fornitore> gg/mm/aaaa–gg/mm/aaaa», or «avviso TARI». */
+  what: string;
   operationId: string;
-  /** Relative to the folder of the group; absent when the PDF could not be moved. */
+  /** Relative to the folder of the group; absent when the PDF stays in Da_smistare. */
   filedTo?: string;
 }
 
 export interface InboxReport {
   registered: RegisteredByItself[];
-  /** Documents now waiting in «Da rivedere». */
+  /** Documents now waiting in «Da rivedere» (each counted once). */
   waiting: number;
   /** PDFs left where they are, by why: never a path in a message. */
   skipped: { file: string; why: 'unreadable' | 'duplicate' | 'rejected' | 'not-moved' }[];
 }
 
-export type InboxResult = ({ status: 'read' } & InboxReport) | { status: 'refused' };
+/**
+ * `refused`: the core stopped writing (an operation left half done, data that do not read) part
+ * way; what was done before is still in the report.
+ */
+export type InboxResult = { status: 'read' | 'refused' } & InboxReport;
+
+const day = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
 const PROFILES = '_app/dati/supplierProfile';
 
@@ -60,17 +65,19 @@ const PROFILES = '_app/dati/supplierProfile';
  * half done) or the data of the group do not read: nothing more is read then.
  */
 export async function readInbox(input: InboxInput): Promise<InboxResult> {
+  const report: InboxReport = { registered: [], waiting: 0, skipped: [] };
   try {
-    return await readAll(input);
+    return { status: (await readAll(input, report)) ? 'read' : 'refused', ...report };
   } catch (error) {
-    if (error instanceof UnreadableRecordsError) return { status: 'refused' };
+    if (error instanceof UnreadableRecordsError) return { status: 'refused', ...report };
     throw error;
   }
 }
 
-async function readAll(input: InboxInput): Promise<InboxResult> {
+/** Fills `report`; false when the core refused to write and the reading stopped. */
+async function readAll(input: InboxInput, report: InboxReport): Promise<boolean> {
   const { store } = input;
-  const report: InboxReport = { registered: [], waiting: 0, skipped: [] };
+  const waiting = new Set<string>();
   const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
   const stateOf = await inboxIndex(store);
   const profiles = await store.absolutePath(PROFILES);
@@ -80,19 +87,21 @@ async function readAll(input: InboxInput): Promise<InboxResult> {
     const pdfs = (await store.list(inbox)).filter((name) => name.toLowerCase().endsWith('.pdf'));
     for (const name of pdfs) {
       const path = `${inbox}/${name}`;
-      const bytes = await store.readBytes(path);
-      const state = stateOf(await hashBytes(bytes));
-      if (state !== 'new' && state !== 'undone') continue;
-
+      let bytes: Uint8Array;
       let result: ExtractionResult;
+      let state;
       try {
+        bytes = await store.readBytes(path);
+        state = stateOf(await hashBytes(bytes));
+        if (state !== 'new' && state !== 'undone') continue;
         result = await input.readPdf({
           pdf: await store.absolutePath(path),
           profiles,
           at: input.clock(),
         });
       } catch {
-        // The reader's message never holds a path, but nothing of it is needed here.
+        // Gone, held open, or not read: it stays and is read again next time. No detail: the
+        // reader's message never holds a path, but nothing of it is needed here.
         report.skipped.push({ file: name, why: 'unreadable' });
         continue;
       }
@@ -109,9 +118,10 @@ async function readAll(input: InboxInput): Promise<InboxResult> {
         input.clock,
         input.newId,
       );
-      if (imported.status === 'refused') return { status: 'refused' };
+      if (imported.status === 'refused') return false;
       if (imported.status === 'da-rivedere') {
-        report.waiting += 1;
+        waiting.add(imported.pendingId);
+        report.waiting = waiting.size;
         continue;
       }
       if (imported.status === 'rejected') {
@@ -122,27 +132,30 @@ async function readAll(input: InboxInput): Promise<InboxResult> {
         report.skipped.push({ file: name, why: 'duplicate' });
         continue;
       }
-      {
-        const bill = (await loadAll(store, 'bill', BillSchema)).records.find((b) =>
-          imported.ids.includes(b.id),
-        );
-        if (bill === undefined) continue; // a TARI notice: its PDF is copied by hand (R332)
-        const entry: RegisteredByItself = {
-          apartmentName: apartment.name,
-          supplier: bill.supplier,
-          periodStart: bill.periodStart,
-          periodEnd: bill.periodEnd,
-          operationId: imported.operationId,
-        };
-        // Only a whole file moves (as the command line): a part of a file stays where it is.
-        const whole = bill.fileDocument === undefined;
-        const { filed } = billFileMove(apartment, bill.filePath, bill.originalName);
-        const moved = whole ? await store.moveFile(path, filed) : 'not-whole';
-        if (moved === 'moved') entry.filedTo = filed;
-        else report.skipped.push({ file: name, why: 'not-moved' });
-        report.registered.push(entry);
+      const bill = (await loadAll(store, 'bill', BillSchema)).records.find((b) =>
+        imported.ids.includes(b.id),
+      );
+      const entry: RegisteredByItself = {
+        apartmentName: apartment.name,
+        what:
+          bill === undefined
+            ? 'avviso TARI'
+            : `bolletta ${bill.supplier} ${day(bill.periodStart)}–${day(bill.periodEnd)}`,
+        operationId: imported.operationId,
+      };
+      report.registered.push(entry);
+      // Only the whole file of a bill moves (as the command line); a TARI notice stays (R332).
+      if (bill === undefined || bill.fileDocument !== undefined) continue;
+      const { filed } = billFileMove(apartment, bill.filePath, bill.originalName);
+      let moved;
+      try {
+        moved = await store.moveFile(path, filed);
+      } catch {
+        moved = 'failed';
       }
+      if (moved === 'moved') entry.filedTo = filed;
+      else report.skipped.push({ file: name, why: 'not-moved' });
     }
   }
-  return { status: 'read', ...report };
+  return true;
 }

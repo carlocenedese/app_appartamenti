@@ -135,9 +135,7 @@ describe('readInbox', () => {
     const [entry] = result.registered;
     expect(entry).toMatchObject({
       apartmentName: 'Appartamento Uno',
-      supplier: 'Fornitore Luce',
-      periodStart: '2026-10-01',
-      periodEnd: '2026-10-31',
+      what: 'bolletta Fornitore Luce 01/10/2026–31/10/2026',
     });
     expect(entry?.filedTo?.startsWith(`${FOLDER}/`)).toBe(true);
     expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(false);
@@ -151,10 +149,13 @@ describe('readInbox', () => {
 
   it('reads each PDF once: a second reading does nothing', async () => {
     await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    // This one stays in Da_smistare, waiting: it must not be read again either.
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
     await run();
     readPdf.mockClear();
     const again = await run();
     expect(again).toEqual({ status: 'read', registered: [], waiting: 0, skipped: [] });
+    expect(fs.files.has(`${INBOX}/dubbio.pdf`)).toBe(true);
     expect(readPdf).not.toHaveBeenCalled();
   });
 
@@ -221,9 +222,54 @@ describe('readInbox', () => {
   it('stops when the data of the group do not read, writing nothing', async () => {
     await putPdf('bolletta.pdf', '%PDF luce ottobre');
     fs.put(`${ROOT}/_app/dati/apartment/apt-1.json`, '{}');
-    expect(await run()).toEqual({ status: 'refused' });
+    expect(await run()).toEqual({ status: 'refused', registered: [], waiting: 0, skipped: [] });
     expect((await readJournal(store)).operations).toEqual([]);
     expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
+  });
+});
+
+describe('readInbox, the hard cases', () => {
+  it('registers once two copies of the same PDF, and counts a waiting document once', async () => {
+    await putPdf('a.pdf', '%PDF luce ottobre');
+    await putPdf('b.pdf', '%PDF luce ottobre');
+    const result = await run();
+    expect(result.registered).toHaveLength(1);
+    expect(result.skipped).toEqual([{ file: 'b.pdf', why: 'duplicate' }]);
+
+    await putPdf('c.pdf', '%PDF dubbio', 'da-confermare');
+    await putPdf('d.pdf', '%PDF dubbio', 'da-confermare');
+    expect(await run()).toMatchObject({ waiting: 1 });
+  });
+
+  it('keeps the registration and says so when the PDF cannot be moved', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const failing = Object.assign(Object.create(store) as TauriStore, {
+      moveFile: () => Promise.reject(new Error('EBUSY')),
+    });
+    const result = await readInbox({ store: failing, readPdf, profileId: 'u-1', clock, newId });
+    expect(result).toMatchObject({
+      status: 'read',
+      skipped: [{ file: 'bolletta.pdf', why: 'not-moved' }],
+    });
+    expect(result.registered[0]?.filedTo).toBeUndefined();
+    expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
+  });
+
+  it('reports what it did before the core stopped it', async () => {
+    await putPdf('a.pdf', '%PDF luce ottobre');
+    await putPdf('b.pdf', '%PDF luce novembre');
+    // While b.pdf is read, the record written for a.pdf is found cut short: writes stop.
+    const breaking = (input: { pdf: string }) => {
+      if (input.pdf.endsWith('/b.pdf')) {
+        const bill = [...fs.files.keys()].find((k) => k.includes('/_app/dati/bill/'));
+        if (bill !== undefined) fs.put(bill, '{"id":"x"}');
+      }
+      return readPdf(input);
+    };
+    const result = await readInbox({ store, readPdf: breaking, profileId: 'u-1', clock, newId });
+    expect(result.status).toBe('refused');
+    expect(result.registered).toHaveLength(1);
+    expect(fs.files.has(`${INBOX}/b.pdf`)).toBe(true);
   });
 });
 

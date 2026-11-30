@@ -322,7 +322,12 @@ export async function showShellDemo(): Promise<void> {
   // The PDFs of Da_smistare are read once, after the first drawing; then the data again.
   scan().then(
     (result) => {
-      if (result === undefined || result.status !== 'read') return;
+      if (result === undefined) return;
+      if (result.status === 'refused') {
+        toast(
+          'Robin ha smesso di leggere le cartelle Da_smistare: la cartella del gruppo va controllata.',
+        );
+      }
       const n = result.registered.length;
       if (n > 0) {
         toast(
@@ -331,7 +336,7 @@ export async function showShellDemo(): Promise<void> {
             : `Robin ha registrato da solo ${String(n)} bollette e spostato i PDF: le trovi in Notifiche.`,
         );
       }
-      if (n > 0 || result.waiting > 0) load();
+      if (n > 0 || result.waiting > 0 || result.status === 'refused') load();
     },
     () => {
       toast('Non è stato possibile leggere le cartelle Da_smistare.');

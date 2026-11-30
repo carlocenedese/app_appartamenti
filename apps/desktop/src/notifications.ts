@@ -7,6 +7,7 @@
 import {
   ApartmentSchema,
   BillSchema,
+  InstalmentSchema,
   billFileMove,
   liveUsers,
   loadAll,
@@ -18,8 +19,8 @@ import { localTime } from './folder-status';
 import type { TauriStore } from './tauri-store';
 import { el } from './view-util';
 
-/** The kind of the operation of a bill the core registered by itself. */
-const AUTO = 'bill.register-auto';
+/** The kinds of the operations of what the core registered by itself. */
+const AUTO = new Set(['bill.register-auto', 'instalment.register-auto']);
 
 export interface RecentOperation {
   id: string;
@@ -35,21 +36,26 @@ export interface RecentOperation {
 /** The latest `limit` operations, newest first, with who made them. */
 export async function recentOperations(store: Store, limit = 30): Promise<RecentOperation[]> {
   const users = await liveUsers(store);
-  const bills = (await loadAll(store, 'bill', BillSchema)).records;
+  const live = new Set(
+    [
+      ...(await loadAll(store, 'bill', BillSchema)).records,
+      ...(await loadAll(store, 'instalment', InstalmentSchema)).records,
+    ].map((r) => r.id),
+  );
   const { operations } = await readJournal(store);
   return [...operations]
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : -1))
     .slice(0, limit)
     .map((operation) => {
-      const automatic = operation.kind === AUTO;
-      const billId = (operation.changes[0]?.after as { id?: string } | undefined)?.id;
+      const automatic = AUTO.has(operation.kind);
+      const ids = operation.changes.map((c) => (c.after as { id?: string } | undefined)?.id);
       return {
         id: operation.id,
         at: operation.at,
         who: users.find((user) => user.id === operation.profileId)?.name ?? "Un'altra persona",
         summary: operation.summary,
         automatic,
-        undoable: automatic && bills.some((bill) => bill.id === billId),
+        undoable: automatic && ids.some((id) => id !== undefined && live.has(id)),
       };
     });
 }
@@ -68,17 +74,35 @@ export async function undoAutomatic(
   who: { profileId: string; clock: () => string; newId: () => string },
 ): Promise<UndoAutomaticResult> {
   const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
-  const after = operation?.changes[0]?.after as { id?: string } | undefined;
-  const bill = (await loadAll(store, 'bill', BillSchema)).records.find((b) => b.id === after?.id);
-  if (operation?.kind !== AUTO || bill === undefined) return 'refused';
+  if (operation === undefined || !AUTO.has(operation.kind)) return 'refused';
+  const after = operation.changes[0]?.after as
+    { id?: string; fileHash?: string; fileDocument?: { pages: [number, number] } } | undefined;
+  const live = [
+    ...(await loadAll(store, 'bill', BillSchema)).records,
+    ...(await loadAll(store, 'instalment', InstalmentSchema)).records,
+  ].find((r) => r.id === after?.id);
+  if (live === undefined || after?.fileHash === undefined) return 'refused';
+  const pages = after.fileDocument?.pages ?? null;
+  const undone = await undoBillImport(store, after.fileHash, who.profileId, who.clock, who.newId, {
+    pages,
+  });
+  if (undone.status !== 'undone') return 'refused';
+  // Only the whole file of a bill was moved when it was read (inbox.ts): nothing else goes back.
+  const bill = (await loadAll(store, 'bill', BillSchema, { includeDeleted: true })).records.find(
+    (b) => b.id === after.id,
+  );
+  if (bill === undefined || bill.fileDocument !== undefined) return 'undone';
   const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
     (a) => a.id === bill.apartmentId,
   );
-  const undone = await undoBillImport(store, bill.fileHash, who.profileId, who.clock, who.newId);
-  if (undone.status !== 'undone') return 'refused';
-  if (apartment === undefined || bill.fileDocument !== undefined) return 'undone-not-moved';
+  if (apartment === undefined) return 'undone-not-moved';
   const { filed, inbox } = billFileMove(apartment, bill.filePath, bill.originalName);
-  return (await store.moveFile(filed, inbox)) === 'moved' ? 'undone' : 'undone-not-moved';
+  try {
+    return (await store.moveFile(filed, inbox)) === 'moved' ? 'undone' : 'undone-not-moved';
+  } catch {
+    // The registration is undone already: say where the PDF is, not «riprova».
+    return 'undone-not-moved';
+  }
 }
 
 export interface NotificationsInput {
