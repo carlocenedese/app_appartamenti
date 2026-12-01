@@ -138,6 +138,11 @@ describe('renderApartments', () => {
     expect(legend?.textContent).toContain('In regola');
     expect(legend?.textContent).toContain('Da fare');
     expect(legend?.textContent).toContain('In ritardo');
+    // Escape closes it until the focus leaves.
+    info?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(info?.parentElement?.classList.contains('legend-closed')).toBe(true);
+    info?.dispatchEvent(new Event('blur'));
+    expect(info?.parentElement?.classList.contains('legend-closed')).toBe(false);
   });
 
   it('changes view from the choice, keeping the focus on it', () => {

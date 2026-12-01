@@ -138,8 +138,10 @@
 .shell .info-button {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--bersaglio-riga);
+  height: var(--bersaglio-riga);
+  /* The target of a row, without making the header taller. */
+  margin: calc((24px - var(--bersaglio-riga)) / 2);
   padding: 0;
   border: 0;
   border-radius: var(--raggio-tondo);
@@ -151,9 +153,10 @@
   height: 14px;
 }
 .legend {
+  /* Beside the «i», not below it: the table box scrolls, and one row leaves little room under. */
   position: absolute;
-  top: calc(100% + var(--spazio-4));
-  right: 0;
+  top: 0;
+  right: calc(100% + var(--spazio-4));
   z-index: 2;
   display: none;
   flex-direction: column;
@@ -174,6 +177,9 @@
 .legend-host:hover .legend,
 .legend-host:focus-within .legend {
   display: flex;
+}
+.legend-host.legend-closed .legend {
+  display: none;
 }
 .legend-item {
   display: flex;

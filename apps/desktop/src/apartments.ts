@@ -138,6 +138,13 @@ function stateHeader(): HTMLElement {
     legend.append(item);
   }
   info.setAttribute('aria-describedby', legend.id);
+  // Escape closes it until the pointer or the focus leave (WCAG 1.4.13).
+  info.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') host.classList.add('legend-closed');
+  });
+  const reopen = (): void => host.classList.remove('legend-closed');
+  info.addEventListener('blur', reopen);
+  host.addEventListener('mouseleave', reopen);
   host.append(info, legend);
   th.append('Stato', host);
   return th;
@@ -183,7 +190,6 @@ function tableOf(cards: readonly HomeCard[], facts: readonly ApartmentFacts[]): 
     const state = el('td', 'state');
     const mark = sign(card.level);
     mark.setAttribute('aria-label', card.label);
-    mark.title = card.label;
     state.append(mark);
     const chevron = el('td', 'action');
     const glyph = el('span', 'icon icon-chevron-right');

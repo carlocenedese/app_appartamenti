@@ -117,14 +117,20 @@ async function apartmentFacts(
               .filter((p) => p.label === periodLabel)
               .map((p) => ({ ...p, settlement: contract.settlement }));
           } catch {
-            return []; // a contract the settlement cannot read: the dashboard says it already
+            // A contract the settlement cannot read: the dashboard says it already. Not reached
+            // today: `loadDashboard` throws first on such a contract (`loadExcelInput`).
+            return [];
           }
         });
         const [first] = found;
+        // Not reached today (the dashboard takes its labels from the same contracts): kept so a
+        // label is never dropped.
         if (first === undefined) return { label: periodLabel };
+        // The way of settling of a contract that holds the month, when two contracts differ.
+        const inMonth = found.find((p) => p.from <= month && month <= p.to) ?? first;
         return {
           label: periodLabel,
-          settlement: first.settlement,
+          settlement: inMonth.settlement,
           from: found.reduce((min, p) => (p.from < min ? p.from : min), first.from),
           to: found.reduce((max, p) => (p.to > max ? p.to : max), first.to),
         };
