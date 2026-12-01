@@ -40,6 +40,12 @@ const VIEW: TenantsView = {
       notes: 1,
     }),
     line({ tenantId: 't4', name: 'Irene C.', deposit: { state: 'non-impostata' } }),
+    line({
+      tenantId: 't5',
+      name: 'Sofia B.',
+      situation: 'uscito',
+      deposit: { state: 'diversa', amount: c(20000), expected: c(50000) },
+    }),
   ],
   handovers: [{ out: 'Anna V.', lastDay: '2026-12-31', in: 'Chiara M.', month: '2027-01' }],
 } as TenantsView;
@@ -84,12 +90,14 @@ describe('renderTenants', () => {
       'LLuca P.camera 1',
       'AAnna V.',
       'IIrene C.camera 1',
+      'SSofia B.camera 1',
     ]);
     expect(rows.map((r) => r.querySelector('[role=img]')?.getAttribute('aria-label'))).toEqual([
       'Normale',
       'Cessionario',
       'In uscita',
       'Normale',
+      'Uscito',
     ]);
     const cells = (r: Element) =>
       [...r.querySelectorAll('td')].map((td) => td.textContent?.replace(/\u00a0/g, ' '));
@@ -98,6 +106,7 @@ describe('renderTenants', () => {
       ['', 'da dic 2025', '€ 450,00 + € 30,00', '€ 500,00attesa, non versata', '2 note'],
       ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 500,00da restituire', '1 nota'],
       ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '—', '—'],
+      ['—', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 200,00attesa € 500,00', '—'],
     ]);
     expect(texts('.page-note')[0]).toMatch(/^Dati personali/);
   });

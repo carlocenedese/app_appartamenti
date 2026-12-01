@@ -70,7 +70,8 @@ const STATES: Record<TenantState, [string, string]> = {
 const money = (amount: Cents, className = 'amount'): HTMLElement =>
   el('span', amount < 0 ? `${className} negative` : className, formatEuro(amount));
 
-const periodName = (p: PeriodChoice): string =>
+/** «Annualità 2025-26» or «Contratto 2025-27», for the period selectors. */
+export const periodName = (p: PeriodChoice): string =>
   `${p.settlement === 'annuale' ? 'Annualità' : 'Contratto'} ${p.label}`;
 
 const count = (n: number, one: string, many: string): string =>

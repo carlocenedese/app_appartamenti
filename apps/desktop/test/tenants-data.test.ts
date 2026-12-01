@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createWorkspace, isoDate } from '@bollette/core';
-import { loadTenantsData } from '../src/tenants-data';
+import type { Contract, Note, Payment, Tenancy, Tenant, YearMonth } from '@bollette/core';
+import { loadTenantsData, tenantsView } from '../src/tenants-data';
 import type { TenantsData, TenantsView } from '../src/tenants-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
@@ -107,7 +108,6 @@ describe('loadTenantsData', () => {
     const data = await loadTenantsData(store, { apartmentId: 'a1', today: TODAY });
     if (data.status !== 'loaded') throw new Error(data.status);
     expect(data.periods.map((p) => p.label)).toEqual(['2025-26', '2026-27']);
-    expect(data.apartmentName).toBe('Appartamento Uno');
     const { label, rows, handovers } = data.view;
     expect(label).toBe('2026-27');
     expect(rows.map((r) => [r.name, r.room, r.situation])).toEqual([
@@ -138,7 +138,8 @@ describe('loadTenantsData', () => {
     expect(rows.map((r) => [r.name, r.situation])).toEqual([
       ['Anna Due', 'normale'],
       ['Marco Uno', 'normale'],
-      ['Irene Cinque', 'uscita'],
+      // Left in November 2025: «Uscito» (choice of user1).
+      ['Irene Cinque', 'uscito'],
       ['Luca Tre', 'normale'],
     ]);
     expect(rows[2]?.deposit).toEqual({ state: 'restituita', amount: 40000 });
@@ -152,6 +153,13 @@ describe('loadTenantsData', () => {
     );
     expect(handovers).toEqual([]);
     expect(rows.find((r) => r.name === 'Chiara Quattro')?.situation).toBe('cessionario');
+  });
+
+  it('shows the period of today for a label it does not know', async () => {
+    const { label } = view(
+      await loadTenantsData(store, { apartmentId: 'a1', periodLabel: '1999-00', today: TODAY }),
+    );
+    expect(label).toBe('2026-27');
   });
 
   it('says what is missing instead of a list', async () => {
@@ -176,5 +184,124 @@ describe('loadTenantsData', () => {
     expect(await loadTenantsData(empty, { apartmentId: 'a1', today: TODAY })).toEqual({
       status: 'unreachable',
     });
+  });
+});
+
+describe('tenantsView', () => {
+  const base = { v: 1 as const, rev: 1 };
+  const stay = (id: string, tenantId: string, from: string, more: Record<string, unknown> = {}) =>
+    ({
+      ...base,
+      id,
+      apartmentId: 'a1',
+      tenantId,
+      room: 'camera 1',
+      from,
+      monthlyRent: 40000,
+      monthlyForfait: 2000,
+      ...more,
+    }) as Tenancy;
+  const pay = (id: string, tenantId: string, amount: number, more: Record<string, unknown> = {}) =>
+    ({
+      ...base,
+      id,
+      apartmentId: 'a1',
+      tenantId,
+      date: '2025-09-15',
+      amount,
+      confirmed: true,
+      kind: 'caparra',
+      source: 'manual',
+      ...more,
+    }) as Payment;
+  const contract = (more: Record<string, unknown> = {}) =>
+    ({
+      ...base,
+      id: 'c1',
+      apartmentId: 'a1',
+      type: '1+1',
+      start: '2025-10',
+      end: '2027-09',
+      settlement: 'annuale',
+      tenancyIds: ['n1', 'n2', 'n3', 'n4'],
+      ...more,
+    }) as Contract;
+  const people = ['t1', 't2', 't3', 't4'].map((id) => ({ ...base, id, name: `Nome ${id}` }));
+  const make = (input: {
+    tenancies: Tenancy[];
+    payments?: Payment[];
+    contracts?: Contract[];
+    tenants?: Tenant[];
+    notes?: Note[];
+    today?: string;
+  }) =>
+    tenantsView({
+      apartmentId: 'a1',
+      period: { label: '2026-27', from: '2026-10' as YearMonth, to: '2027-09' as YearMonth },
+      month: (input.today ?? '2026-12-01').slice(0, 7) as YearMonth,
+      today: isoDate(input.today ?? '2026-12-01'),
+      tenancies: input.tenancies,
+      tenants: input.tenants ?? (people as Tenant[]),
+      contracts: input.contracts ?? [contract()],
+      payments: input.payments ?? [],
+      notes: input.notes ?? [],
+    });
+
+  it('reads only this apartment and live records', () => {
+    const { rows } = make({
+      tenancies: [
+        stay('n1', 't1', '2025-10'),
+        stay('n2', 't2', '2025-10', { apartmentId: 'a2' }),
+        stay('n3', 't3', '2025-10', { deleted: true }),
+        stay('n4', 't4', '2025-10'),
+      ],
+      tenants: [people[0], { ...people[3], deleted: true }] as Tenant[],
+      payments: [pay('p1', 't1', 50000, { apartmentId: 'a2' })],
+    });
+    expect(rows.map((r) => [r.name, r.deposit.state])).toEqual([
+      ['Inquilino senza scheda', 'non-impostata'],
+      ['Nome t1', 'non-impostata'],
+    ]);
+  });
+
+  it('says a deposit paid in part, and how much was given back', () => {
+    const { rows } = make({
+      tenancies: [
+        stay('n1', 't1', '2025-10', { expectedDeposit: 50000 }),
+        stay('n2', 't2', '2025-10', { room: 'camera 2' }),
+      ],
+      payments: [
+        pay('p1', 't1', 20000),
+        pay('p2', 't2', 50000),
+        pay('p3', 't2', -43000, { date: '2026-11-10' }),
+      ],
+    });
+    expect(rows.map((r) => r.deposit)).toEqual([
+      { state: 'diversa', amount: 20000, expected: 50000 },
+      { state: 'restituita', amount: 43000 },
+    ]);
+  });
+
+  it('keeps the last stay of the period and drops a takeover without its stays', () => {
+    const { rows, handovers } = make({
+      tenancies: [
+        stay('n1', 't1', '2025-10', { to: '2026-10' }),
+        stay('n2', 't1', '2027-03', { room: 'camera 2' }),
+      ],
+      contracts: [
+        contract({ takeovers: [{ month: '2027-01', outTenancyId: 'n1', inTenancyId: 'gone' }] }),
+      ],
+    });
+    // shortcut of R429: the stay of October is not shown beside the one of March.
+    expect(rows.map((r) => [r.room, r.stay])).toEqual([
+      ['camera 2', { from: '2027-03', to: '2027-09' }],
+    ]);
+    expect(handovers).toEqual([]);
+  });
+
+  it('shows everyone of a contract that has ended as gone, once its last month is over', () => {
+    const tenancies = [stay('n1', 't1', '2025-10')];
+    expect(make({ tenancies, today: '2027-09-15' }).rows[0]?.situation).toBe('normale');
+    expect(make({ tenancies, today: '2027-10-01' }).rows[0]?.situation).toBe('uscito');
   });
 });

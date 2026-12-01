@@ -1,6 +1,7 @@
 /*
  * «Inquilini» (tenants.ts; Figma 09). The table from movements.css, the period bar from
- * settlement.css, the banner from folder-status.css, the «i» of «Situazione» from apartments.css.
+ * settlement.css, the banner from folder-status.css, the «i» of «Situazione» from apartments.css,
+ * the ring of «Cessionario» (.sign-soon) from bills.css.
  * Loaded only with the frame.
  */
 .shell .tenants-table th[scope='row'] {

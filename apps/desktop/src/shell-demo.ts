@@ -178,7 +178,6 @@ function demoTenants(periodLabel?: string): TenantsData {
   });
   return {
     status: 'loaded',
-    apartmentName: 'Via dei Tigli 4',
     periods: [
       { label: '2025-26', from: '2025-10', to: '2026-09', settlement: 'annuale' },
       { label: '2026-27', from: '2026-10', to: '2027-09', settlement: 'annuale' },
@@ -202,6 +201,15 @@ function demoTenants(periodLabel?: string): TenantsData {
             : {}),
         }),
         line('t5', 'Irene C.', 'camera 5', '2025-10', 47000, '2025-09-18'),
+        ...(open
+          ? [
+              line('t6', 'Chiara M.', 'camera 4', '2027-01', 45000, '2026-12-20', {
+                situation: 'cessionario',
+                stay: { from: '2027-01' as YearMonth, to: '2027-09' as YearMonth },
+                deposit: { state: 'mancante', amount: c(50000) },
+              }),
+            ]
+          : []),
       ],
       handovers: open
         ? [

@@ -1,6 +1,6 @@
 # Piano 40 · Appartamento, Inquilini (Figma 09)
 
-La scheda Inquilini di un appartamento: per il periodo scelto, una riga per inquilino con situazione, presenza, affitto e forfait, caparra e note; sopra, l'avviso di un subentro in arrivo. Spec §31, registro R429.
+La scheda Inquilini di un appartamento: per il periodo scelto, una riga per inquilino con situazione, presenza, affitto e forfait, caparra e note; sopra, l'avviso di un subentro in arrivo. Spec §31, registro R429. Scelta di user1 del 1° dicembre 2026: chi è già uscito si mostra «Uscito», con il segno «—».
 
 ## Che cosa entra
 
@@ -8,12 +8,12 @@ La scheda Inquilini di un appartamento: per il periodo scelto, una riga per inqu
   - `tenantsView(input)`, pura, dai record del core (presenze, inquilini, contratti, pagamenti, note) e dal periodo:
     - una riga per inquilino con una presenza viva nell'appartamento che tocca il periodo, ordinate per posto e nome;
     - posto, affitto e forfait dell'ultima presenza che tocca il periodo;
-    - presenza: il soggiorno continuo (`continuousStays`, con la fine letta come il prospetto della caparra, `depositTenancies`) che tocca il periodo, «ott 2025 – set 2027» o «da ott 2025»;
-    - situazione: «in uscita» se il soggiorno finisce dentro il periodo, «cessionario» se comincia con un subentro (`Contract.takeovers`, `inTenancyId`), altrimenti «normale»;
-    - caparra (`depositChecks` e le date dei pagamenti `caparra`): versata con la data dell'ultimo versamento; «restituita» se c'è una restituzione; «da restituire» per chi è in uscita; «attesa, non versata» se manca; «—» se non impostata;
+    - presenza: l'ultimo soggiorno continuo (`continuousStays`) che tocca il periodo, chiuso dal contratto quando non ha fine (`withContractEnds`), «ott 2025 – set 2027» o «da ott 2025»;
+    - situazione: «in uscita» se il soggiorno finisce dentro il periodo (fine letta come il prospetto della caparra, `depositTenancies`), «uscito» quando quel mese è passato (scelta di user1), «cessionario» se comincia con un subentro (`Contract.takeovers`, `inTenancyId`), altrimenti «normale»;
+    - caparra (`depositChecks` e le date dei pagamenti `caparra`): versata con la data dell'ultimo versamento; versata in parte con l'importo atteso; «restituita» con quanto restituito; «da restituire» per chi esce; «attesa, non versata» se manca; «—» se non impostata;
     - note: quante note vive hanno per oggetto una presenza dell'inquilino in questo appartamento (`targetType: 'tenancy'`).
   - avviso dei subentri del periodo non ancora avvenuti (mese del subentro dopo il mese di oggi): «Anna V. esce il 31 dicembre: Chiara M. subentra dal 1° gennaio.»
-  - `loadTenantsData(store, { apartmentId, periodLabel?, today })`: periodi come il Conguaglio (`periodsOf`, ora esportata); si apre sul periodo che contiene oggi, altrimenti sull'ultimo; stati `unreachable`, `inconsistent`, `unreadable`, `missing`, `no-period`.
+  - `loadTenantsData(store, { apartmentId, periodLabel?, today })`: periodi come il Conguaglio (`periodsOf`, ora esportata); si apre sul periodo che contiene oggi, altrimenti sull'ultimo; stati `unreachable`, `unreadable`, `missing`, `no-period`.
 - `apps/desktop/src/tenants.ts` e `tenants.css`: selettore del periodo, avviso con il pettirosso, tabella con le legende di Situazione, la nota sui dati personali in fondo; caricamento, errore con «Riprova», stati vuoti.
 - `shell-demo.ts`: la scheda nel browser con i dati inventati della Figma, nell'app con la cartella.
 

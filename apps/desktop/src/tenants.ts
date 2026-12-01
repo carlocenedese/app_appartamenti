@@ -6,8 +6,9 @@ import { formatEuro } from '@bollette/core';
 import type { YearMonth } from '@bollette/core';
 import { legendHeader } from './apartments';
 import { select } from './bills';
-import { failure, mark, placeholder } from './home';
+import { dash, failure, mark, placeholder } from './home';
 import type { HomeState } from './home';
+import { periodName } from './settlement';
 import type { PeriodChoice } from './settlement-data';
 import type { DepositLine, Situation, TenantLine, TenantsView } from './tenants-data';
 import { day, el, monthOnly } from './view-util';
@@ -28,7 +29,12 @@ const SITUATIONS: Record<Situation, [string, string]> = {
   normale: ['ok', 'Normale'],
   cessionario: ['soon', 'Cessionario'],
   uscita: ['todo', 'In uscita'],
+  uscito: ['dash', 'Uscito'],
 };
+
+/** The sign of a situation: «—» for who has left (choice of user1, R429). */
+const sign = (kind: string, word: string): HTMLElement =>
+  kind === 'dash' ? dash(word) : mark(kind, word);
 
 const nbsp = (text: string): string => text.replace(/ /g, '\u00a0');
 /** «ott 2025» for `2025-10`. */
@@ -39,7 +45,10 @@ const dayName = (iso: string): string => {
   return `${n === 1 ? '1°' : String(n)} ${monthOnly(iso.slice(0, 7))}`;
 };
 
-const DEPOSIT_DETAIL: Record<Exclude<DepositLine['state'], 'non-impostata' | 'versata'>, string> = {
+const DEPOSIT_DETAIL: Record<
+  Exclude<DepositLine['state'], 'non-impostata' | 'versata' | 'diversa'>,
+  string
+> = {
   restituita: 'restituita',
   'da-restituire': 'da restituire',
   mancante: 'attesa, non versata',
@@ -59,9 +68,9 @@ function row(line: TenantLine): HTMLElement {
   who.append(cell);
   const situation = el('td', 'state');
   const [kind, word] = SITUATIONS[line.situation];
-  const sign = mark(kind, word);
-  sign.title = word;
-  situation.append(sign);
+  const glyph = sign(kind, word);
+  glyph.title = word;
+  situation.append(glyph);
   const stay = el(
     'td',
     'date',
@@ -76,22 +85,25 @@ function row(line: TenantLine): HTMLElement {
   );
   const deposit = el('td');
   const d = line.deposit;
-  if (d.state === 'non-impostata') deposit.textContent = '—';
+  if (d.state === 'non-impostata') deposit.append(dash('Caparra non impostata'));
   else {
     deposit.append(
       el('span', 'list-title-plain', nbsp(formatEuro(d.amount))),
       el(
         'span',
         'list-detail',
-        d.state === 'versata' ? `versata ${day(d.on)}` : DEPOSIT_DETAIL[d.state],
+        d.state === 'versata'
+          ? `versata ${day(d.on)}`
+          : d.state === 'diversa'
+            ? `attesa ${nbsp(formatEuro(d.expected))}`
+            : DEPOSIT_DETAIL[d.state],
       ),
     );
   }
-  const notes = el(
-    'td',
-    'num',
-    line.notes === 0 ? '—' : `${String(line.notes)} ${line.notes === 1 ? 'nota' : 'note'}`,
-  );
+  // A short count goes in the middle (REGOLE §4).
+  const notes = el('td', 'state');
+  if (line.notes === 0) notes.append(dash('Nessuna nota'));
+  else notes.textContent = `${String(line.notes)} ${line.notes === 1 ? 'nota' : 'note'}`;
   tr.append(who, situation, stay, rent, deposit, notes);
   return tr;
 }
@@ -108,12 +120,12 @@ function table(view: TenantsView): HTMLElement {
     legendHeader(
       'Situazione',
       'tenants-legend',
-      Object.values(SITUATIONS).map(([kind, word]) => ({ sign: mark(kind, word), word })),
+      Object.values(SITUATIONS).map(([kind, word]) => ({ sign: sign(kind, word), word })),
     ),
     th('Presenza'),
     th('Affitto + forfait', 'num'),
     th('Caparra'),
-    th('Note', 'num'),
+    th('Note', 'state'),
   );
   const thead = el('thead');
   thead.append(head);
@@ -159,10 +171,7 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
   const { view, periods, onPeriod } = state;
   const choice = select(
     'Periodo',
-    periods.map((p): [string, string] => [
-      p.label,
-      `${p.settlement === 'annuale' ? 'Annualità' : 'Contratto'} ${p.label}`,
-    ]),
+    periods.map((p): [string, string] => [p.label, periodName(p)]),
     onPeriod,
   );
   const chosen = choice.querySelector('select');

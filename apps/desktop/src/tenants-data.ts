@@ -32,11 +32,17 @@ import type {
 import { depositTenancies, periodsOf } from './settlement-data';
 import type { PeriodChoice } from './settlement-data';
 
-/** `uscita`: the stay ends in the period; `cessionario`: it began with a takeover (spec §31). */
-export type Situation = 'normale' | 'cessionario' | 'uscita';
+/**
+ * `uscita`: the stay ends in the period, `uscito` once that month is over (choice of user1, R429);
+ * `cessionario`: it began with a takeover (spec §31).
+ */
+export type Situation = 'normale' | 'cessionario' | 'uscita' | 'uscito';
 
 export type DepositLine =
   | { state: 'versata'; amount: Cents; on: ISODate }
+  /** Paid, but not what was expected (the core's `diversa`, a warning of the Home). */
+  | { state: 'diversa'; amount: Cents; expected: Cents }
+  /** `restituita`: the amount given back; the others: paid or expected. */
   | { state: 'restituita' | 'da-restituire' | 'mancante'; amount: Cents }
   | { state: 'non-impostata' };
 
@@ -133,23 +139,31 @@ export function tenantsView(input: {
       .map((p) => p.date)
       .sort()
       .at(-1);
+    // shortcut: the deposit is the tenant's in the apartment, over every stay (as `depositChecks`
+    // counts it); a tenant back after a returned deposit reads «restituita». Upgrade with the core.
+    const expected = check?.expected;
     const deposit: DepositLine =
-      check === undefined || (check.paid === 0 && check.expected === undefined)
-        ? { state: 'non-impostata' }
-        : check.paid === 0
-          ? { state: 'mancante', amount: check.expected ?? check.paid }
-          : check.returned > 0
-            ? { state: 'restituita', amount: check.paid }
-            : leaves
-              ? { state: 'da-restituire', amount: check.paid }
-              : { state: 'versata', amount: check.paid, on: paid as ISODate };
+      check === undefined || check.paid === 0
+        ? expected === undefined
+          ? { state: 'non-impostata' }
+          : { state: 'mancante', amount: expected }
+        : check.returned > 0
+          ? { state: 'restituita', amount: check.returned }
+          : leaves
+            ? { state: 'da-restituire', amount: check.paid }
+            : expected !== undefined && expected !== check.paid
+              ? { state: 'diversa', amount: check.paid, expected }
+              : // A positive confirmed `caparra` payment has a date: `paid` > 0 means one exists.
+                { state: 'versata', amount: check.paid, on: paid as ISODate };
     const ids = new Set(mine(live).map((t) => t.id));
     rows.push({
       tenantId,
       name: nameOf(tenantId),
       ...(latest.room === undefined ? {} : { room: latest.room }),
       situation: leaves
-        ? 'uscita'
+        ? (exit?.to ?? '') < input.month
+          ? 'uscito'
+          : 'uscita'
         : first !== undefined && entering.has(first.id)
           ? 'cessionario'
           : 'normale',
@@ -189,7 +203,7 @@ export function tenantsView(input: {
 }
 
 export type TenantsData =
-  | { status: 'loaded'; view: TenantsView; periods: PeriodChoice[]; apartmentName: string }
+  | { status: 'loaded'; view: TenantsView; periods: PeriodChoice[] }
   | { status: 'unreachable' | 'unreadable' | 'missing' | 'no-period' };
 
 /** Reads the periods of the apartment and shows `periodLabel`, else the one of today, else the latest. */
@@ -234,7 +248,6 @@ export async function loadTenantsData(
         notes: notes.records,
       }),
       periods,
-      apartmentName: apartment.name,
     };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
