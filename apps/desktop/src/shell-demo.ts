@@ -5,8 +5,18 @@ import './folder-status.css';
 import './review.css';
 import './movements.css';
 import './apartments.css';
+import './rent.css';
 import { ExtractionResultSchema, rentParts } from '@bollette/core';
-import type { YearMonth } from '@bollette/core';
+import type {
+  Account,
+  Apartment,
+  ISODate,
+  Payment,
+  Statement,
+  Tenancy,
+  Tenant,
+  YearMonth,
+} from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
 import { assessFolder, folderActions } from './folder-data';
@@ -25,6 +35,10 @@ import { renderNotifications, undoWrote } from './notifications';
 import type { PdfRenderer } from './pdf-view';
 import { renderMovements } from './movements';
 import type { MovementRow, MovementsIo } from './movements-data';
+import { renderRent } from './rent';
+import type { RentState } from './rent';
+import { loadRentData, rentGrid } from './rent-data';
+import type { RentData } from './rent-data';
 import { renderReview } from './review';
 import type { ReviewInput } from './review';
 import type { ConfirmResult, ReviewDoc } from './review-data';
@@ -114,6 +128,73 @@ const DEMO: Loaded = {
     },
   ],
 };
+
+// Invented rents of screen 06 (the same for every apartment in the browser): November in course,
+// October covered by a statement.
+function demoRent(apartmentId: string): RentData {
+  const record = { v: 1 as const, rev: 1 };
+  const people = ['Giulia R.', 'Tommaso F.', 'Chiara L.', 'Davide M.'];
+  const tenants = people.map((who, i) => ({ ...record, id: `t${String(i)}`, name: who }) as Tenant);
+  const tenancies = people.map(
+    (_, i) =>
+      ({
+        ...record,
+        id: `n${String(i)}`,
+        apartmentId,
+        tenantId: `t${String(i)}`,
+        room: `camera ${String(i + 1)}`,
+        from: '2026-10',
+        monthlyRent: i === 0 ? 40000 : 37000,
+        monthlyForfait: 8000,
+        expectedDeposit: 50000,
+      }) as Tenancy,
+  );
+  const payment = (
+    id: string,
+    tenantId: string,
+    amount: number,
+    forMonth: string,
+    kind = 'canone',
+  ) =>
+    ({
+      ...record,
+      id,
+      apartmentId,
+      tenantId,
+      date: `${forMonth}-03`,
+      amount,
+      confirmed: true,
+      kind,
+      forMonth,
+      source: 'csv',
+    }) as Payment;
+  const payments = [
+    payment('p0', 't0', 48000, '2026-10'),
+    ...[1, 2, 3].flatMap((i) => [
+      payment(`p${String(i)}a`, `t${String(i)}`, 45000, '2026-10'),
+      payment(`p${String(i)}b`, `t${String(i)}`, 45000, '2026-11'),
+    ]),
+    ...[0, 1, 2, 3].map((i) =>
+      payment(`c${String(i)}`, `t${String(i)}`, 50000, '2026-10', 'caparra'),
+    ),
+  ];
+  const grid = rentGrid({
+    apartment: {
+      ...record,
+      id: apartmentId,
+      annualitaStart: { month: 10, day: 1 },
+    } as Apartment,
+    today: '2026-11-24' as ISODate,
+    tenants,
+    tenancies,
+    payments,
+    accounts: [{ ...record, id: 'acc', apartmentId } as Account],
+    statements: [
+      { ...record, id: 's', accountId: 'acc', from: '2026-10-01', to: '2026-11-20' } as Statement,
+    ],
+  });
+  return { status: 'loaded', grid };
+}
 
 // Invented reasons for the banners of screen 21, with `?stati` in the address (development only).
 const DEMO_REASONS: ReadOnlyReason[] = [
@@ -304,6 +385,8 @@ export async function showShellDemo(): Promise<void> {
   let dismiss: ReviewInput['onDismiss'] = () => Promise.resolve(false);
   // «Da rivedere · Movimenti» and the automatic reconciliation (inside the app with a user).
   let movementsIo: MovementsIo | undefined;
+  // «Affitti e pagamenti» (06): invented in the browser, the folder inside the app.
+  let rent = (apartmentId: string): Promise<RentData> => Promise.resolve(demoRent(apartmentId));
   let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
@@ -350,6 +433,7 @@ export async function showShellDemo(): Promise<void> {
         return { ...(text === undefined ? {} : { text }), refused: report === 'refused' };
       };
     }
+    rent = (apartmentId) => loadRentData(store, { apartmentId, today: now().today });
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
     assess = () => assessFolder(store);
@@ -413,6 +497,13 @@ export async function showShellDemo(): Promise<void> {
           apartmentsView = view;
         },
       });
+    } else if (route.page === 'appartamento' && route.tab === 'affitti') {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showRent(outlet, known);
+      // Before the first data: their loading or their error, not an empty tab.
+      else if (data === undefined) {
+        renderRent(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
     } else if (route.page !== 'appartamento') {
       outlet.append(el('h1', '', pageTitle(route.page)));
     }
@@ -453,6 +544,28 @@ export async function showShellDemo(): Promise<void> {
       nav.append(a);
     }
     return nav;
+  };
+
+  // «Affitti e pagamenti»: read again each time the tab is shown; only the latest reading draws.
+  let rentTurn = 0;
+  const showRent = (outlet: HTMLElement, apartment: { id: string; name: string }): void => {
+    const mine = (rentTurn += 1);
+    const draw = (state: RentState): void => {
+      if (mine === rentTurn && outlet.isConnected) renderRent(outlet, state);
+    };
+    renderRent(outlet, { kind: 'loading' });
+    const retry = (): void => showRent(outlet, apartment);
+    rent(apartment.id).then(
+      (result) =>
+        draw(
+          result.status === 'loaded'
+            ? { kind: 'ready', grid: result.grid }
+            : result.status === 'missing'
+              ? { kind: 'missing' }
+              : { kind: 'error', reason: result.status, onRetry: retry },
+        ),
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
   };
 
   // «Da rivedere · Movimenti»: read again each time the page is shown.

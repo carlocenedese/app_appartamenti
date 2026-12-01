@@ -76,3 +76,14 @@ Formato di ogni voce:
 - Perché: in «Notifiche» Robin offre «Annulla» sulle riconciliazioni automatiche dell'apertura (piano 34, R422). Annullare l'operazione intera non basta: all'apertura dopo si riscriverebbe uguale (R118). Oggi «Annulla» c'è solo per gli incassi; le uscite aspettano la schermata 16.
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G10 Affitti e pagamenti (06): pagamento a mano, sollecito, in regola
+
+- Vorrei:
+  - un comando che registra un `canone` a mano (inquilino, data, importo, mese, nota; annullabile), come descritto in spec §27;
+  - il testo del sollecito per un inquilino e i mesi non incassati;
+  - per un inquilino, le proposte aperte di Da rivedere · Movimenti che potrebbero essere sue («Un bonifico di € 960,00 del 05/11 potrebbe essere di …»);
+  - la regola di «in regola» per il conto «3/4 in regola» sopra la griglia: un mese parziale o da verificare conta?
+- Perché: la schermata 06 (piano 36) li mostra; senza, i pulsanti, l'avviso e il conto non si vedono.
+- Priorità: media
+- Risposta del coordinatore:
