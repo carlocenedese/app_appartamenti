@@ -47,19 +47,38 @@ export function renderSupplies(root: HTMLElement, input: SuppliesInput): void {
       const field = el('textarea');
       field.setAttribute('aria-label', 'Nota');
       field.maxLength = 2000;
-      noteBox.replaceChildren(
-        field,
-        button('Salva nota', () => void run(() => input.onAddNote(supply, field.value)), true),
-      );
+      const save = (): void => {
+        const text = field.value.trim();
+        if (text === '') {
+          error.textContent = 'Scrivi la nota prima di salvarla.';
+          field.focus();
+          return;
+        }
+        void run(() => input.onAddNote(supply, text));
+      };
+      noteBox.replaceChildren(field, button('Salva nota', save, true));
+      field.focus();
+    });
+
+    // «Rimuovi» asks first: removing a supply is not undone from here.
+    const confirmBox = el('div', 'confirm-box');
+    const remove = button('Rimuovi', () => {
+      const yes = button('Sì, rimuovi', () => void run(() => input.onRemove(supply)), true);
+      const no = button('Annulla', () => {
+        confirmBox.replaceChildren();
+        remove.focus();
+      });
+      confirmBox.replaceChildren(el('p', '', `Rimuovere l'utenza ${supply.label}?`), yes, no);
+      yes.focus();
     });
 
     const actions = el('div', 'actions');
     actions.append(
       button('Modifica', () => void run(() => input.onUpdate(supply))),
-      button('Rimuovi', () => void run(() => input.onRemove(supply))),
+      remove,
       addNote,
     );
-    card.append(el('h3', '', supply.label), apartments, notes, noteBox, actions, error);
+    card.append(el('h3', '', supply.label), apartments, notes, noteBox, actions, confirmBox, error);
     root.append(card);
   }
 }

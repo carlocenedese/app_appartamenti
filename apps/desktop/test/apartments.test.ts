@@ -143,6 +143,12 @@ describe('renderApartments', () => {
     expect(info?.parentElement?.classList.contains('legend-closed')).toBe(true);
     info?.dispatchEvent(new Event('blur'));
     expect(info?.parentElement?.classList.contains('legend-closed')).toBe(false);
+    // It opens beside the «i», out of the scrolling box of the table.
+    if (info === null || !(legend instanceof HTMLElement)) throw new Error('no legend');
+    vi.spyOn(info, 'getBoundingClientRect').mockReturnValue(new DOMRect(500, 120, 24, 24));
+    info.dispatchEvent(new Event('focus'));
+    expect(legend.style.top).toBe('120px');
+    expect(legend.style.right).toBe(`${String(document.documentElement.clientWidth - 500 + 4)}px`);
   });
 
   it('changes view from the choice, keeping the focus on it', () => {

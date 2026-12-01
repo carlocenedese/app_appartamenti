@@ -639,7 +639,8 @@ export async function showShellDemo(): Promise<void> {
       }
     }
     if (focus === 'selector') root.querySelector<HTMLElement>('.topbar select')?.focus();
-    else if (focus === 'main') main.focus();
+    // Without scrolling: the browser would line `main` up under the sticky top bar.
+    else if (focus === 'main') main.focus({ preventScroll: true });
     focus = 'main';
     return main;
   };
@@ -871,7 +872,8 @@ export async function showShellDemo(): Promise<void> {
     focus = 'none';
     const main = draw();
     if (pending === 'selector') focus = pending;
-    if (inside || toContent) ((same && root.querySelector<HTMLElement>(same)) || main).focus();
+    if (inside || toContent)
+      ((same && root.querySelector<HTMLElement>(same)) || main).focus({ preventScroll: true });
   };
   let loads = 0;
   // True while the data are being read again: the drawings of «Da rivedere» in between keep

@@ -251,12 +251,16 @@ describe('renderReview', () => {
     ];
     draw();
     expect(field('amount').disabled).toBe(true);
-    button('Conferma la bolletta').click();
+    // It says what it is and why its fields do not change.
+    expect(outlet.querySelector('.review-nav .muted')?.textContent).toMatch(/^Avviso TARI/);
+    expect(outlet.textContent).toContain("Un avviso TARI si conferma così com'è stato letto");
+    button("Conferma l'avviso").click();
     await flush();
     expect(input.onConfirm).toHaveBeenCalledWith(input.docs[0], {
       apartmentId: 'a1',
       corrections: {},
     });
+    expect(input.toast).toHaveBeenCalledWith(expect.stringMatching(/^Avviso TARI salvato in /));
   });
 
   it('keeps the preview of the field in focus when an older one arrives late', async () => {

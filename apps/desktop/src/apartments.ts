@@ -150,6 +150,14 @@ export function legendHeader(
   const reopen = (): void => host.classList.remove('legend-closed');
   info.addEventListener('blur', reopen);
   host.addEventListener('mouseleave', reopen);
+  // Beside the «i», on its left, wherever the table has scrolled to.
+  const place = (): void => {
+    const at = info.getBoundingClientRect();
+    legend.style.top = `${String(at.top)}px`;
+    legend.style.right = `${String(document.documentElement.clientWidth - at.left + 4)}px`;
+  };
+  host.addEventListener('mouseenter', place);
+  info.addEventListener('focus', place);
   host.append(info, legend);
   th.append(label, host);
   return th;

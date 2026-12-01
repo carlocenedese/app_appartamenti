@@ -81,6 +81,11 @@ describe('renderRent', () => {
 
   it('draws a column for each month with a sign named for each state', () => {
     renderRent(outlet, { kind: 'ready', grid: grid() });
+    // Its scrolling box is a named stop of the keyboard.
+    const wrap = outlet.querySelector<HTMLElement>('.table-wrap');
+    expect(wrap?.tabIndex).toBe(0);
+    expect(wrap?.getAttribute('role')).toBe('region');
+    expect(wrap?.getAttribute('aria-label')).toBe('Mesi degli affitti');
     const heads = [...outlet.querySelectorAll('thead th')].map((th) => th.textContent);
     expect(heads).toEqual([
       'Inquilino',

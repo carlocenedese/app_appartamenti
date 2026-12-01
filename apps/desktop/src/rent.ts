@@ -127,7 +127,12 @@ function table(grid: RentGrid): HTMLElement {
   tfoot.append(total);
   const t = el('table', 'table rent-table');
   t.append(thead, body, tfoot);
-  const wrap = el('div', 'table-wrap');
+  const wrap = el('div', 'table-wrap rent-wrap');
+  // At 1024 the grid scrolls in its box: reachable by keyboard also where the browser does not
+  // make a scrolling box focusable by itself (WebKit).
+  wrap.tabIndex = 0;
+  wrap.setAttribute('role', 'region');
+  wrap.setAttribute('aria-label', 'Mesi degli affitti');
   wrap.append(t);
   return wrap;
 }

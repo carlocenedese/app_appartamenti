@@ -61,6 +61,18 @@
 .shell .rent-table {
   min-width: 974px;
 }
+/* The names stay while the months scroll; the box keeps them under the sticky top bar. */
+.rent-wrap {
+  isolation: isolate;
+}
+.shell .rent-table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.shell .rent-table tbody th[scope='row'] {
+  background: var(--neutri-superficie);
+}
 .shell .rent-table th[scope='row'] {
   min-width: 140px;
   padding: var(--spazio-12) var(--spazio-16);

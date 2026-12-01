@@ -32,6 +32,8 @@ const note = (id: string, at: string, text: string, targetId = 's1'): Note =>
 let root: HTMLElement;
 beforeEach(() => {
   root = document.createElement('div');
+  // Attached, so that the focus can move inside it.
+  document.body.replaceChildren(root);
 });
 const btn = (name: string) =>
   [...root.querySelectorAll('button')].find((b) => b.textContent === name) as HTMLButtonElement;
@@ -64,11 +66,19 @@ describe('renderSupplies', () => {
     expect(notes).toEqual(['nuova', 'vecchia']);
   });
 
-  it('calls the callbacks for change and remove', () => {
+  it('calls the callbacks for change and, once confirmed, remove', () => {
     const input = render();
     btn('Modifica').click();
-    btn('Rimuovi').click();
     expect(input.onUpdate).toHaveBeenCalledWith(supply);
+    // «Rimuovi» asks first; «Annulla» goes back to it.
+    btn('Rimuovi').click();
+    expect(input.onRemove).not.toHaveBeenCalled();
+    expect(root.textContent).toContain("Rimuovere l'utenza IT001?");
+    expect(document.activeElement).toBe(btn('Sì, rimuovi'));
+    btn('Annulla').click();
+    expect(root.querySelector('.confirm-box')?.childElementCount).toBe(0);
+    btn('Rimuovi').click();
+    btn('Sì, rimuovi').click();
     expect(input.onRemove).toHaveBeenCalledWith(supply);
   });
 
@@ -81,6 +91,18 @@ describe('renderSupplies', () => {
     await vi.waitFor(() => expect(input.onAddNote).toHaveBeenCalledWith(supply, 'Da verificare'));
   });
 
+  it('puts the focus in the note and refuses an empty one', () => {
+    const input = render();
+    btn('Aggiungi nota').click();
+    const field = root.querySelector('textarea') as HTMLTextAreaElement;
+    expect(document.activeElement).toBe(field);
+    field.value = '   ';
+    btn('Salva nota').click();
+    expect(input.onAddNote).not.toHaveBeenCalled();
+    expect(root.querySelector('.error')?.textContent).toBe('Scrivi la nota prima di salvarla.');
+    expect(document.activeElement).toBe(field);
+  });
+
   it('shows the stale write message and a generic one for other errors', async () => {
     const stale = Object.assign(new Error('x'), { name: 'StaleWriteError' });
     const onRemove = vi
@@ -89,12 +111,14 @@ describe('renderSupplies', () => {
       .mockRejectedValueOnce(new Error('dettaglio'));
     render({ onRemove });
     btn('Rimuovi').click();
+    btn('Sì, rimuovi').click();
     await vi.waitFor(() =>
       expect(root.querySelector('.error')?.textContent).toBe(
         "Un'altra persona ha cambiato questa utenza. Ricarica e riprova.",
       ),
     );
     btn('Rimuovi').click();
+    btn('Sì, rimuovi').click();
     await vi.waitFor(() =>
       expect(root.querySelector('.error')?.textContent).toBe('Non è stato possibile salvare.'),
     );
