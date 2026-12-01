@@ -1,0 +1,195 @@
+/*
+ * «Appartamenti» (apartments.ts; Figma 05 and 05b, component «Card appartamento cliccabile»).
+ * Signs, status labels, the table and the placeholders come from home.css and movements.css.
+ * Loaded only with the frame.
+ */
+.apartments .page-head {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+/* Cards: the whole card is the link; three across down to 220 px each. */
+.shell .apartment-card {
+  flex: 1 0 220px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-16);
+  box-sizing: border-box;
+  padding: var(--spazio-20);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-grande);
+  background: var(--neutri-superficie);
+  color: var(--testo-primario);
+}
+.shell .apartment-card:hover,
+.shell .apartment-card:focus-visible {
+  border-color: var(--accento-base);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+}
+.apartment-initial {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--raggio-tondo);
+  background: var(--secondario-tenue);
+  color: var(--testo-primario);
+  font-size: var(--tipo-etichetta);
+  font-weight: var(--peso-forte);
+}
+.apartment-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+.card-note {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+.card-rule {
+  height: 1px;
+  background: var(--neutri-filo);
+}
+.shell .apartment-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-16);
+  margin: 0;
+}
+.apartment-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-2) var(--spazio-12);
+}
+.apartment-facts dt {
+  width: 110px;
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+.shell .apartment-facts dd {
+  flex: 1 0 140px;
+  margin: 0;
+}
+
+/* Table: one link for each row, stretched over the whole row. */
+.apartments-table tbody tr {
+  position: relative;
+}
+.apartments-table tbody tr:hover {
+  background: var(--neutri-incavo);
+}
+.apartment-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+  min-width: 140px;
+}
+.apartment-cell .apartment-initial {
+  width: 36px;
+  height: 36px;
+}
+.shell .row-link {
+  color: var(--testo-primario);
+  font-weight: var(--peso-forte);
+}
+.shell .row-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.shell .row-link:focus-visible {
+  outline: none;
+}
+.apartments-table tbody tr:has(.row-link:focus-visible) {
+  outline: 2px solid var(--fuoco);
+  outline-offset: -2px;
+}
+.apartments-table .action .icon {
+  display: inline-block;
+  vertical-align: middle;
+  color: var(--testo-secondario);
+}
+.list-title-plain {
+  display: block;
+}
+/* Only the name wraps (down to 140 px); the rest keeps its line and the table scrolls (05b). */
+.apartments-table .card-note,
+.apartments-table .list-detail,
+.apartments-table .list-title-plain {
+  white-space: nowrap;
+}
+.shell .apartments-table .state {
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* The «i» of «Stato»: the legend on hover and on focus. */
+.legend-host {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: var(--spazio-4);
+}
+.shell .info-button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raggio-tondo);
+  background: transparent;
+  cursor: help;
+}
+.info-button .icon-info {
+  width: 14px;
+  height: 14px;
+}
+.legend {
+  position: absolute;
+  top: calc(100% + var(--spazio-4));
+  right: 0;
+  z-index: 2;
+  display: none;
+  flex-direction: column;
+  gap: var(--spazio-6);
+  padding: var(--spazio-12);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-medio);
+  background: var(--neutri-superficie);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+  color: var(--testo-primario);
+  font-size: var(--tipo-piccolo);
+  font-weight: var(--peso-normale);
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  white-space: nowrap;
+}
+.legend-host:hover .legend,
+.legend-host:focus-within .legend {
+  display: flex;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-6);
+}
+
+.page-note {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+.page-note .icon-info {
+  width: 16px;
+  height: 16px;
+}

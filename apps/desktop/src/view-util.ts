@@ -45,3 +45,22 @@ export function button(label: string, onClick: () => void, primary = false): HTM
   b.addEventListener('click', onClick);
   return b;
 }
+
+const MONTHS = [
+  'gennaio',
+  'febbraio',
+  'marzo',
+  'aprile',
+  'maggio',
+  'giugno',
+  'luglio',
+  'agosto',
+  'settembre',
+  'ottobre',
+  'novembre',
+  'dicembre',
+];
+/** «novembre» for `2026-11`. */
+export const monthOnly = (m: string): string => MONTHS[Number(m.slice(5, 7)) - 1] ?? m;
+/** «novembre 2026» for `2026-11`. */
+export const monthName = (m: string): string => `${monthOnly(m)} ${m.slice(0, 4)}`;

@@ -5,13 +5,46 @@
  */
 import {
   ApartmentSchema,
+  ContractSchema,
+  TenancySchema,
   UnreadableRecordsError,
+  bedsAt,
   isoDate,
   liveUsers,
   loadAll,
   loadDashboard,
+  settlementPeriods,
 } from '@bollette/core';
-import type { ApartmentDashboard, SettlementStatusRow, Store } from '@bollette/core';
+import type {
+  Apartment,
+  ApartmentDashboard,
+  Contract,
+  SettlementStatusRow,
+  Store,
+  YearMonth,
+} from '@bollette/core';
+
+/** What the card and the row of an apartment say about it, for the month of today (plan 35). */
+export interface ApartmentFacts {
+  id: string;
+  locatore: string;
+  /** The beds of the month (`bedsAt`: a change «valido dal» counts from its month). */
+  posti: number;
+  /** The tenancies that hold the month. */
+  tenants: number;
+  /** The type of each contract that holds the month. */
+  contractTypes: Contract['type'][];
+  /**
+   * The settlement periods in course, as the dashboard has them (R316), with their months over
+   * the contracts that give them; only the label when no contract can be read.
+   */
+  periods: {
+    label: string;
+    settlement?: Contract['settlement'];
+    from?: YearMonth;
+    to?: YearMonth;
+  }[];
+}
 
 export type HomeData =
   | {
@@ -20,6 +53,8 @@ export type HomeData =
       apartments: { id: string; name: string }[];
       userName?: string;
       dashboard: { apartments: ApartmentDashboard[]; settlements: SettlementStatusRow[] };
+      /** In the order of `apartments`. */
+      facts: ApartmentFacts[];
     }
   /**
    * `unreachable`: no group in the folder (not synchronised, moved); `inconsistent`: an operation
@@ -37,18 +72,71 @@ export async function loadHomeData(
     // the day it is created), so the Home would never be in order. They stay on «Tasse e stime» (R416).
     const dashboard = await loadDashboard(store, { today: isoDate(input.today) });
     if (dashboard.status === 'refused') return { status: 'inconsistent' };
-    const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records
-      .map(({ id, name }) => ({ id, name }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1));
+    const records = (await loadAll(store, 'apartment', ApartmentSchema)).records.sort(
+      (a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1),
+    );
+    const apartments = records.map(({ id, name }) => ({ id, name }));
+    const facts = await apartmentFacts(
+      store,
+      records,
+      dashboard.settlements,
+      input.today.slice(0, 7) as YearMonth,
+    );
     const userName = (await liveUsers(store)).find((user) => user.id === input.userId)?.name;
     return {
       status: 'loaded',
       apartments,
       ...(userName === undefined ? {} : { userName }),
       dashboard: { apartments: dashboard.apartments, settlements: dashboard.settlements },
+      facts,
     };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
     throw error;
   }
+}
+
+async function apartmentFacts(
+  store: Store,
+  apartments: readonly Apartment[],
+  settlements: readonly SettlementStatusRow[],
+  month: YearMonth,
+): Promise<ApartmentFacts[]> {
+  const contracts = (await loadAll(store, 'contract', ContractSchema)).records;
+  const tenancies = (await loadAll(store, 'tenancy', TenancySchema)).records;
+  const holds = (from: string, to: string | undefined): boolean =>
+    from <= month && (to === undefined || month <= to);
+  return apartments.map((apartment) => {
+    const own = contracts.filter((c) => c.apartmentId === apartment.id);
+    const periods = settlements
+      .filter((s) => s.apartmentId === apartment.id)
+      .map(({ periodLabel }): ApartmentFacts['periods'][number] => {
+        const found = own.flatMap((contract) => {
+          try {
+            return settlementPeriods(contract, apartment.annualitaStart)
+              .filter((p) => p.label === periodLabel)
+              .map((p) => ({ ...p, settlement: contract.settlement }));
+          } catch {
+            return []; // a contract the settlement cannot read: the dashboard says it already
+          }
+        });
+        const [first] = found;
+        if (first === undefined) return { label: periodLabel };
+        return {
+          label: periodLabel,
+          settlement: first.settlement,
+          from: found.reduce((min, p) => (p.from < min ? p.from : min), first.from),
+          to: found.reduce((max, p) => (p.to > max ? p.to : max), first.to),
+        };
+      });
+    return {
+      id: apartment.id,
+      locatore: apartment.locatore,
+      posti: bedsAt(apartment, month).posti,
+      tenants: tenancies.filter((t) => t.apartmentId === apartment.id && holds(t.from, t.to))
+        .length,
+      contractTypes: own.filter((c) => holds(c.start, c.end)).map((c) => c.type),
+      periods,
+    };
+  });
 }

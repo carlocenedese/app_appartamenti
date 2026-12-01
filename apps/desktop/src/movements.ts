@@ -14,8 +14,7 @@ import type {
   YearMonth,
 } from '@bollette/core';
 import type { ConfirmResult, MovementRow } from './movements-data';
-import { monthName } from './movements-data';
-import { el } from './view-util';
+import { el, monthName } from './view-util';
 
 export interface MovementsInput {
   rows: readonly MovementRow[];

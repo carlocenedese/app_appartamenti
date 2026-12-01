@@ -61,17 +61,21 @@ function summary(model: HomeModel): string {
   return `${things} ${late === 1 ? 'Una è' : `${countWord(late)} sono`} in ritardo.`;
 }
 
-const LEVEL_WORDS: Record<Level, string> = { ok: 'in regola', todo: 'da fare', late: 'in ritardo' };
+export const LEVEL_WORDS: Record<Level, string> = {
+  ok: 'in regola',
+  todo: 'da fare',
+  late: 'in ritardo',
+};
 
 /** The sign of a level: a shape for each meaning, named for screen readers. */
-function sign(level: Level): HTMLElement {
+export function sign(level: Level): HTMLElement {
   const node = el('span', `sign sign-${level}`);
   node.setAttribute('role', 'img');
   node.setAttribute('aria-label', LEVEL_WORDS[level]);
   return node;
 }
 
-function placeholder(className: string): HTMLElement {
+export function placeholder(className: string): HTMLElement {
   const node = el('div', `placeholder ${className}`);
   node.setAttribute('aria-hidden', 'true');
   return node;
@@ -104,11 +108,11 @@ const ERRORS = {
   ],
   failed: [
     'Qualcosa non ha funzionato',
-    'Robin non è riuscito a preparare la Home. Riprova; se succede ancora, aggiorna Robin.',
+    'Robin non è riuscito a preparare la pagina. Riprova; se succede ancora, aggiorna Robin.',
   ],
 } as const;
 
-function failure(state: Extract<HomeState, { kind: 'error' }>): HTMLElement {
+export function failure(state: Extract<HomeState, { kind: 'error' }>): HTMLElement {
   const box = el('section', 'page-error');
   const robin = el('span', 'robin-problem');
   robin.setAttribute('aria-hidden', 'true');
@@ -200,7 +204,9 @@ function ready(model: HomeModel): HTMLElement[] {
 export function renderHome(outlet: HTMLElement, input: HomeInput): void {
   const { state } = input;
   outlet.classList.add('home');
-  outlet.toggleAttribute('aria-busy', state.kind === 'loading');
+  // «true» in words: an empty `aria-busy` reads as false.
+  if (state.kind === 'loading') outlet.setAttribute('aria-busy', 'true');
+  else outlet.removeAttribute('aria-busy');
 
   const head = el('header', 'page-head');
   const text = el('div', 'page-head-text');
