@@ -10,7 +10,7 @@ Otto risposte in due giri, il 1° dicembre 2026; le risposte del secondo giro ca
 2. **Saldi:** solo il saldo intero. «Segna saldato» chiude quello che resta dell'inquilino (`markTenantSettled`), senza importo. La richiesta dei saldi segnati in parte va al core (R-G12). Superato dalla 5: la colonna Versato e lo stato «Parziale» ci sono, perché vengono dai pagamenti come nell'Excel.
 3. **Periodo non chiuso:** si vede il calcolo provvisorio con la sua nota; «Chiudi il conguaglio» e i suoi rifiuti vengono in un piano successivo.
 4. **Messaggio agli inquilini:** un testo unico composto dall'app con gli importi del core, con «Copia il testo» e «Salva come .txt». Restano fuori il messaggio per ogni inquilino e l'IBAN.
-5. **Versato, Residuo e Stato come nell'Excel** (R172, R177, R178): pagamenti di conguaglio registrati, dovuto meno versato, `settlementStatus`. «Saldato: n/m» nei passi resta dai saldi segnati.
+5. **Versato, Residuo e Stato come nell'Excel** (R172, R177, R178): pagamenti di conguaglio registrati, dovuto meno versato, `settlementStatus`. «Saldato: n/m» nei passi resta dai saldi segnati. Confermato da user1: chi è segnato saldato senza un pagamento di conguaglio registrato resta «Da pagare» nella tabella.
 6. **Chi esce e riceve soldi** («con la caparra») non compare in «Segna un saldo»: si chiude nel prospetto della caparra. «Esce» con la stessa regola del prospetto della caparra.
 7. **Periodo riaperto:** nota «riaperto il …»; chi aveva già saldato non torna da saldare.
 8. **Messaggio anche a periodo provvisorio**, e il testo lo dice.
