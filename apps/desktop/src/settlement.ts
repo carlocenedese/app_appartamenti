@@ -402,7 +402,13 @@ function settlePanel(
   who.id = 'saldo-inquilino';
   for (const r of open) {
     const left = (r.settle?.main ?? 0) + (r.settle?.supplementary ?? 0);
-    const option = el('option', '', `${r.name} · da saldare ${formatEuro(left as Cents)}`);
+    const option = el(
+      'option',
+      '',
+      left < 0
+        ? `${r.name} · da restituire ${formatEuro(-left as Cents)}`
+        : `${r.name} · da saldare ${formatEuro(left as Cents)}`,
+    );
     option.value = r.tenantId;
     who.append(option);
   }

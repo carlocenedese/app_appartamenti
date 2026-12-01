@@ -160,11 +160,14 @@ export function settlementView(
       exits.filter((x) => x.apartmentId === input.apartment.id && x.tenantId === t.tenantId),
     ).at(-1);
     const leaves = stay?.to !== undefined && period.from <= stay.to && stay.to <= period.to;
-    const state: TenantState = status === 'da restituire' && leaves ? 'deposit' : STATE_OF[status];
+    // Choice 6: leaving and getting money back, whatever the status says (part paid, paid more).
+    const state: TenantState = leaves && t.due - paid < 0 ? 'deposit' : STATE_OF[status];
     // What a mark would declare: the main and the supplementary still left in the closing.
     const ledger = live?.tenants.find((r) => r.tenantId === t.tenantId);
     const main = ledger?.mainRemaining ?? (0 as Cents);
-    const supplementary = ((ledger?.remaining ?? 0) - main) as Cents;
+    // shortcut: `markTenantSettled` leaves out the rent excess moved after the closing, which
+    // `closingOf` counts (R-G13); offered as the mark would write it until the core agrees.
+    const supplementary = ((ledger?.remaining ?? 0) - main + (ledger?.excessMoved ?? 0)) as Cents;
     return {
       tenantId: t.tenantId,
       name: input.tenants.find((n) => n.id === t.tenantId)?.name ?? 'Inquilino senza scheda',
@@ -239,7 +242,7 @@ export const toWhom = (names: string): string => `${/^[aA]/.test(names) ? 'ad' :
 
 /** The message to the tenants (choice 4): the amounts of the core in one text, no IBAN. */
 export function tenantMessage(view: SettlementView, apartmentName: string): string {
-  const first = (name: string) => name.split(' ')[0] ?? name;
+  const first = firstName;
   const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   const lines = [
     `Ciao a tutti, ecco il conguaglio${view.step.state === 'provisional' ? ' provvisorio' : ''} ${view.label} di ${apartmentName}: costi ${formatEuro(view.costs)}, forfait versati ${formatEuro(view.forfait)}.`,
@@ -404,7 +407,15 @@ export async function loadSettlementData(
       throw error;
     }
     // Live or reopened (choice 3 of user1): the core's closing, whatever its state.
-    const closing = seen.get(label) ?? (await closingOfPeriod(label));
+    let closing;
+    try {
+      closing = seen.get(label) ?? (await closingOfPeriod(label));
+    } catch (error) {
+      if (error instanceof RangeError || error instanceof SettlementInputError) {
+        return refused('not-computable');
+      }
+      throw error;
+    }
     const closed =
       closing.status === 'closed' || closing.status === 'reopened' ? closing : undefined;
     const written = (await loadAll(store, 'tenancy', TenancySchema)).records;
@@ -483,6 +494,8 @@ export async function markSettled(
   }
   if (settle.supplementary !== 0) {
     const sup = await mark(true);
+    // Nothing written: what the screen offered is not what the core would mark.
+    if (sup.status === 'unchanged' && settle.main === 0) return { ok: false, text: STALE };
     if (sup.status === 'refused') {
       return settle.main === 0
         ? { ok: false, text: MARK_REFUSALS[sup.reason] }

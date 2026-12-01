@@ -292,6 +292,70 @@ describe('loadSettlementData', () => {
     expect(view.step).toMatchObject({ settled: 1 });
   });
 
+  it('offers only the supplementary once the main is marked, and a part refund as deposit', async () => {
+    await closePeriod(
+      store,
+      { apartmentId: 'a1', periodLabel: '2025-26' },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    await markTenantSettled(
+      store,
+      { apartmentId: 'a1', periodLabel: '2025-26', tenantId: 't1', on: TODAY },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    put('bill', {
+      id: 'b3',
+      apartmentId: 'a1',
+      category: 'gas',
+      supplier: 'Fornitore Gas',
+      periodStart: '2026-05-01',
+      periodEnd: '2026-05-31',
+      dueDate: '2026-06-10',
+      amount: 4000,
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+      fileHash: 'hash-b3',
+      filePath: 'Appartamento Uno/Bollette/b3.pdf',
+    });
+    put('match', {
+      id: 'm3',
+      itemType: 'bill',
+      itemId: 'b3',
+      transactionId: 'tx-3',
+      transactionDate: '2026-06-12',
+      amount: 4000,
+      part: 'amount',
+      confirmed: true,
+      by: 'manual',
+    });
+    // Anna got part of her credit back: still leaving with money to get, so «con la caparra».
+    put('payment', {
+      id: 'pc2',
+      apartmentId: 'a1',
+      tenantId: 't2',
+      date: '2026-10-05',
+      amount: -1000,
+      confirmed: true,
+      kind: 'conguaglio',
+      forMonth: '2026-09',
+      source: 'csv',
+    });
+    let { view } = await load('2025-26');
+    const uno = rowOf(view, 't1');
+    expect(uno.settle).toEqual({ main: 0, supplementary: 4000 });
+    expect(rowOf(view, 't2')).toMatchObject({ state: 'deposit', paid: -1000 });
+    expect(rowOf(view, 't2').settle).toBeUndefined();
+    expect(
+      await markSettled(io, { apartmentId: 'a1', periodLabel: '2025-26', row: uno, on: TODAY }),
+    ).toEqual({ ok: true, text: 'Saldo di Marco Uno segnato.' });
+    ({ view } = await load('2025-26'));
+    expect(rowOf(view, 't1').settle).toBeUndefined();
+  });
+
   it('shows a reopened period as provisional, with the day, and nothing to mark', async () => {
     await closePeriod(
       store,

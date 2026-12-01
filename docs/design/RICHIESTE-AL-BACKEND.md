@@ -106,3 +106,10 @@ Formato di ogni voce:
 - Perché: la schermata 08 (piano 39) e le scelte di user1 del 1° dicembre 2026 (R428).
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G13 Conguaglio supplementare: l'eccedenza d'affitto spostata nel saldo
+
+- Vorrei: che `markTenantSettled({ supplementary: true })` conti l'eccedenza d'affitto spostata nei mesi chiusi dopo la chiusura (`excessMoved`, B5 a), come fanno `closingOf` e `tenantBalance` quando la ricevono. Oggi il segno la lascia fuori: un credito che è solo eccedenza spostata viene rifiutato con `no-supplementary`, e uno insieme ad altro supplementare non si chiude mai.
+- Perché: la schermata 08 (piano 39) offre in «Segna un saldo» quello che il segno scrive davvero, togliendo l'eccedenza a mano (scorciatoia segnata nel codice); va tolta quando il core è d'accordo con sé stesso.
+- Priorità: media
+- Risposta del coordinatore:
