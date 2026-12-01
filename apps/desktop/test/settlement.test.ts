@@ -1,0 +1,284 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Cents, ISODate } from '@bollette/core';
+import { renderSettlement } from '../src/settlement';
+import type { SettlementActions, SettlementState } from '../src/settlement';
+import type { PeriodChoice, SettlementView, TenantRow } from '../src/settlement-data';
+
+const c = (n: number) => n as Cents;
+const row = (over: Partial<TenantRow>): TenantRow => ({
+  tenantId: 't',
+  name: 'Marco T.',
+  months: 12,
+  costs: c(41860),
+  forfait: c(36000),
+  due: c(5860),
+  remaining: c(5860),
+  state: 'da-pagare',
+  settle: { main: c(5860), supplementary: c(0) },
+  ...over,
+});
+const view = (over: Partial<SettlementView> = {}): SettlementView => ({
+  label: '2025-26',
+  from: '2025-10' as SettlementView['from'],
+  to: '2026-09' as SettlementView['to'],
+  step: { state: 'sent', closedOn: '2026-10-12', sentOn: '2026-10-15', settled: 1 },
+  costs: c(187300),
+  forfait: c(174000),
+  difference: c(13300),
+  items: 31,
+  pending: 0,
+  unassigned: c(0),
+  toReceive: { amount: c(5860), names: ['Marco T.'] },
+  toReturn: { amount: c(5460), names: ['Anna V.'], deposit: ['Anna V.'] },
+  rows: [
+    row({ tenantId: 't1' }),
+    row({
+      tenantId: 't2',
+      name: 'Anna V.',
+      due: c(-5460),
+      remaining: c(-5460),
+      state: 'deposit',
+      settle: undefined,
+    }),
+    row({
+      tenantId: 't3',
+      name: 'Irene C.',
+      due: c(8685),
+      paid: c(8685),
+      remaining: c(0),
+      state: 'saldato',
+      settle: undefined,
+    }),
+  ],
+  categories: [
+    { category: 'elettricita', amount: c(61240), count: 6 },
+    { category: 'tari', amount: c(21300), count: 3 },
+  ],
+  ...over,
+});
+const PERIODS: PeriodChoice[] = [
+  { label: '2025-26', from: '2025-10', to: '2026-09', settlement: 'annuale' },
+  { label: '2026-27', from: '2026-10', to: '2027-09', settlement: 'annuale' },
+] as PeriodChoice[];
+
+let outlet: HTMLElement;
+let actions: { [K in keyof SettlementActions]: ReturnType<typeof vi.fn> };
+const ok = (text: string) => Promise.resolve({ ok: true as const, text });
+beforeEach(() => {
+  outlet = document.createElement('div');
+  document.body.replaceChildren(outlet);
+  actions = {
+    period: vi.fn(),
+    exportExcel: vi.fn(() => ok("L'Excel salvato in X.")),
+    markSent: vi.fn(() => ok('Conguaglio segnato come inviato.')),
+    markSettled: vi.fn(() => ok('Saldo di Marco T. segnato.')),
+    copy: vi.fn(() => ok('Testo copiato.')),
+    saveMessage: vi.fn(() => ok('Messaggio salvato in Y.')),
+    toast: vi.fn(),
+    reload: vi.fn(),
+  };
+});
+const draw = (over: Partial<SettlementView> = {}) =>
+  renderSettlement(outlet, {
+    kind: 'ready',
+    view: view(over),
+    periods: PERIODS,
+    apartmentId: 'a1',
+    apartmentName: 'Via dei Tigli',
+    today: '2026-11-24' as ISODate,
+    actions: actions as unknown as SettlementActions,
+  });
+const texts = (selector: string) =>
+  [...outlet.querySelectorAll(selector)].map((n) => n.textContent?.trim() ?? '');
+const button = (name: string) => {
+  const found = [...outlet.querySelectorAll('button')].find((b) => b.textContent === name);
+  if (found === undefined) throw new Error(name);
+  return found;
+};
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe('renderSettlement', () => {
+  it('shows the period, the steps and the two boxes of what is left', () => {
+    draw();
+    const period = outlet.querySelector<HTMLSelectElement>('.settlement-bar select');
+    expect(period?.value).toBe('2025-26');
+    expect([...(period?.options ?? [])].map((o) => o.text)).toEqual([
+      'Annualità 2025-26',
+      'Annualità 2026-27',
+    ]);
+    expect(texts('.steps .step-text')).toEqual([
+      'Chiuso il 12/10/2026',
+      'Inviato il 15/10/2026',
+      'Saldato: 1/3',
+    ]);
+    expect(texts('.settlement-box .figure-value')).toEqual([
+      '€ 1.873,00',
+      '€ 1.740,00',
+      '€ 133,00',
+      '€ 58,60',
+      '€ 54,60',
+    ]);
+    expect(texts('.settlement-box .figure-label')).toContain('da Marco');
+    expect(texts('.settlement-box .figure-label')).toContain('ad Anna, con la caparra');
+    expect(texts('.section-head .muted')).toEqual(['3 inquilini · 36 mesi di presenza']);
+    // Only the one leaving goes with the deposit.
+    draw({
+      toReturn: { amount: c(5560), names: ['Anna V.', 'Irene C.'], deposit: ['Anna V.'] },
+    });
+    expect(texts('.settlement-box .figure-label')).toContain(
+      'ad Anna\u00a0(con\u00a0la\u00a0caparra) e Irene',
+    );
+  });
+
+  it('draws a row for each tenant with its sign, the total and the details on demand', () => {
+    draw();
+    const rows = [
+      ...outlet.querySelectorAll<HTMLTableRowElement>('tbody tr:not(.settlement-detail)'),
+    ];
+    expect(rows.map((r) => r.querySelector('[role=img]')?.getAttribute('aria-label'))).toEqual([
+      'Da pagare',
+      'Si restituisce con la caparra',
+      'Saldato',
+    ]);
+    expect(rows[1]?.querySelector('.amount.negative')?.textContent).toBe('- € 54,60');
+    expect(rows[1]?.textContent).toContain('Si restituisce con la caparra');
+    expect(rows[0]?.textContent).toContain('—');
+    expect(texts('tfoot td')).toEqual(['€ 133,00', '€ 86,85', '—', '', '']);
+    const more = rows[0]?.querySelector('button');
+    const detail = rows[0]?.nextElementSibling as HTMLElement;
+    expect(detail.hidden).toBe(true);
+    more?.click();
+    expect(more?.getAttribute('aria-expanded')).toBe('true');
+    expect(detail.hidden).toBe(false);
+    expect(detail.textContent).toContain('Quota costi € 418,60');
+    expect(detail.querySelector('a')?.getAttribute('href')).toBe('#/appartamenti/a1/bollette');
+  });
+
+  it('lists the bills by kind and writes the message, with copy and save', async () => {
+    draw();
+    expect(texts('.category-row .list-detail')).toEqual(['6 bollette', '3 avvisi']);
+    expect(texts('.message-text')[0]).toMatch(/^Ciao a tutti, ecco il conguaglio 2025-26/);
+    button('Copia il testo').click();
+    await flush();
+    expect(actions.copy).toHaveBeenCalledWith(expect.stringContaining('Da pagare: Marco'));
+    expect(actions.toast).toHaveBeenCalledWith('Testo copiato.');
+    button('Salva come .txt').click();
+    await flush();
+    expect(actions.saveMessage).toHaveBeenCalled();
+  });
+
+  it('exports the Excel and marks sent, saying the outcome and reading again', async () => {
+    draw({ step: { state: 'closed', closedOn: '2026-10-12', settled: 0 } });
+    expect(texts('.steps .step-text')[1]).toBe('Da inviare');
+    button('Segna inviato').click();
+    await flush();
+    expect(actions.markSent).toHaveBeenCalledOnce();
+    expect(actions.reload).toHaveBeenCalledOnce();
+    actions.exportExcel.mockResolvedValueOnce({ ok: false, text: "L'Excel c'è già." });
+    button('Esporta Excel').click();
+    await flush();
+    expect(actions.toast).toHaveBeenLastCalledWith("L'Excel c'è già.");
+    expect(actions.reload).toHaveBeenCalledOnce();
+  });
+
+  it('marks a settlement from the panel, with a checked date', async () => {
+    draw();
+    button('Segna un saldo').click();
+    const panel = outlet.querySelector('.settle-panel');
+    expect(document.activeElement).toBe(panel?.querySelector('h2'));
+    const who = outlet.querySelector<HTMLSelectElement>('#saldo-inquilino');
+    // Anna leaves with the deposit and Irene is settled: only Marco.
+    expect([...(who?.options ?? [])].map((o) => o.text)).toEqual(['Marco T. · da saldare € 58,60']);
+    const date = outlet.querySelector<HTMLInputElement>('#saldo-data');
+    expect(date?.value).toBe('24/11/2026');
+    if (date === null) throw new Error('no date');
+    date.value = '31/02/2026';
+    button('Segna saldato').click();
+    expect(actions.markSettled).not.toHaveBeenCalled();
+    expect(outlet.querySelector('#saldo-data-errore')?.textContent).toBe(
+      'Scrivi una data come 24/11/2026.',
+    );
+    date.value = '25/11/2026';
+    button('Segna saldato').click();
+    await flush();
+    expect(actions.markSettled).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: 't1' }),
+      '2026-11-25',
+    );
+    expect(actions.toast).toHaveBeenCalledWith('Saldo di Marco T. segnato.');
+    expect(actions.reload).toHaveBeenCalledOnce();
+    // Off until the data are read again.
+    expect(button('Segna saldato').disabled).toBe(true);
+    draw();
+    button('Segna un saldo').click();
+    button('Annulla').click();
+    expect(outlet.querySelector('.settle-panel')).toBeNull();
+    expect(document.activeElement).toBe(button('Segna un saldo'));
+  });
+
+  it('keeps the panel and its buttons after a refusal, and closes it with Escape', async () => {
+    draw();
+    actions.markSettled.mockResolvedValueOnce({ ok: false, text: 'I dati sono cambiati.' });
+    button('Segna un saldo').click();
+    button('Segna saldato').click();
+    await flush();
+    expect(actions.toast).toHaveBeenCalledWith('I dati sono cambiati.');
+    expect(actions.reload).not.toHaveBeenCalled();
+    expect(button('Segna saldato').disabled).toBe(false);
+    outlet
+      .querySelector('.settle-panel')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(outlet.querySelector('.settle-panel')).toBeNull();
+  });
+
+  it('keeps the choice of period when one cannot be shown', () => {
+    const onPeriod = vi.fn();
+    renderSettlement(outlet, {
+      kind: 'period-refused',
+      reason: 'ambiguous',
+      label: '2025-26',
+      periods: PERIODS,
+      onPeriod,
+    });
+    expect(texts('p.muted')).toEqual([
+      'Due contratti danno al periodo 2025-26 date diverse: controlla i contratti.',
+    ]);
+    const period = outlet.querySelector<HTMLSelectElement>('select');
+    if (period === null) throw new Error('no period');
+    expect(period.value).toBe('2025-26');
+    period.value = '2026-27';
+    period.dispatchEvent(new Event('change'));
+    expect(onPeriod).toHaveBeenCalledWith('2026-27');
+  });
+
+  it('shows a provisional period without marks, and changes period', () => {
+    draw({
+      step: { state: 'provisional' },
+      pending: 2,
+      rows: view().rows.map((r) => ({ ...r, settle: undefined })),
+    });
+    expect(texts('.settlement-provisional')).toEqual([
+      'Conguaglio provvisorio: il periodo non è ancora chiuso. 2 voci in attesa.',
+    ]);
+    expect(texts('button')).not.toContain('Segna un saldo');
+    const period = outlet.querySelector<HTMLSelectElement>('.settlement-bar select');
+    if (period === null) throw new Error('no period');
+    period.value = '2026-27';
+    period.dispatchEvent(new Event('change'));
+    expect(actions.period).toHaveBeenCalledWith('2026-27');
+  });
+
+  it('shows loading, the error with Riprova and each state without data', () => {
+    renderSettlement(outlet, { kind: 'loading' });
+    expect(outlet.getAttribute('aria-busy')).toBe('true');
+    const onRetry = vi.fn();
+    renderSettlement(outlet, { kind: 'error', reason: 'inconsistent', onRetry });
+    outlet.querySelector<HTMLButtonElement>('.page-error button')?.click();
+    expect(onRetry).toHaveBeenCalledOnce();
+    const states: SettlementState['kind'][] = ['missing', 'no-period', 'not-computable'];
+    for (const kind of states) {
+      renderSettlement(outlet, { kind } as SettlementState);
+      expect(texts('p.muted')).toHaveLength(1);
+    }
+  });
+});

@@ -1,0 +1,583 @@
+/**
+ * «Conguaglio» of an apartment (Figma 08 and P4a, plan 39): the period with its steps, the box,
+ * a row for each tenant that opens on its months and shares, the bills by kind, the message to
+ * the tenants and the panel «Segna un saldo». A view over `settlementView`: it formats and calls
+ * back, it computes nothing.
+ */
+import { formatEuro } from '@bollette/core';
+import type { Cents, ISODate } from '@bollette/core';
+import { legendHeader } from './apartments';
+import { CATEGORIES, categoryIcon, figure, select } from './bills';
+import { failure, mark, placeholder } from './home';
+import type { HomeState } from './home';
+import { parseDate, screenDate } from './review-model';
+import { firstName, namesList, tenantMessage, toWhom } from './settlement-data';
+import type {
+  ActionOutcome,
+  PeriodChoice,
+  SettlementView,
+  TenantRow,
+  TenantState,
+} from './settlement-data';
+import { day, el } from './view-util';
+
+export interface SettlementActions {
+  /** Shows another period of the apartment. */
+  period: (label: string) => void;
+  exportExcel: () => Promise<ActionOutcome>;
+  markSent: () => Promise<ActionOutcome>;
+  markSettled: (row: TenantRow, on: ISODate) => Promise<ActionOutcome>;
+  copy: (text: string) => Promise<ActionOutcome>;
+  saveMessage: (text: string) => Promise<ActionOutcome>;
+  /** The words of an outcome, in the toast. */
+  toast: (text: string) => void;
+  /** After an action that changed the data: read them again. */
+  reload: () => void;
+}
+
+export type SettlementState =
+  | { kind: 'loading' }
+  | Extract<HomeState, { kind: 'error' }>
+  | { kind: 'missing' | 'no-period' | 'not-computable' }
+  /** A period that cannot be shown, with the others still to choose from. */
+  | {
+      kind: 'period-refused';
+      reason: 'ambiguous' | 'not-computable';
+      label: string;
+      periods: PeriodChoice[];
+      onPeriod: (label: string) => void;
+    }
+  | {
+      kind: 'ready';
+      view: SettlementView;
+      periods: PeriodChoice[];
+      apartmentId: string;
+      apartmentName: string;
+      today: ISODate;
+      actions: SettlementActions;
+    };
+
+/** The sign and the word of each state, in the order of the legend. */
+const STATES: Record<TenantState, [string, string]> = {
+  saldato: ['ok', 'Saldato'],
+  parziale: ['partial', 'Parziale'],
+  'da-pagare': ['todo', 'Da pagare'],
+  'versato-in-piu': ['todo', 'Versato in più'],
+  'da-restituire': ['refund', 'Da restituire'],
+  deposit: ['refund', 'Si restituisce con la caparra'],
+};
+
+const money = (amount: Cents, className = 'amount'): HTMLElement =>
+  el('span', amount < 0 ? `${className} negative` : className, formatEuro(amount));
+
+const periodName = (p: PeriodChoice): string =>
+  `${p.settlement === 'annuale' ? 'Annualità' : 'Contratto'} ${p.label}`;
+
+const count = (n: number, one: string, many: string): string =>
+  `${String(n)} ${n === 1 ? one : many}`;
+
+/**
+ * Runs an action once: its button stays off until the outcome, which goes to the toast; an
+ * action that `changes` the data reads them again when it succeeds.
+ */
+function act(
+  node: HTMLButtonElement,
+  actions: SettlementActions,
+  run: () => Promise<ActionOutcome>,
+  changes = false,
+): void {
+  node.addEventListener('click', () => {
+    node.disabled = true;
+    void run().then(
+      (outcome) => {
+        actions.toast(outcome.text);
+        // Off until the data are read again: no second click in between.
+        if (outcome.ok && changes) actions.reload();
+        else node.disabled = false;
+      },
+      () => {
+        node.disabled = false;
+        actions.toast('Non è stato possibile completare. Riprova tra poco.');
+      },
+    );
+  });
+}
+
+function btn(label: string, className: string): HTMLButtonElement {
+  const node = el('button', `btn ${className}`, label);
+  node.type = 'button';
+  return node;
+}
+
+function steps(view: SettlementView, actions: SettlementActions): HTMLElement {
+  const { step } = view;
+  if (step.state === 'provisional') {
+    const note = el('p', 'page-note settlement-provisional');
+    const glyph = el('span', 'icon icon-info');
+    glyph.setAttribute('aria-hidden', 'true');
+    const waiting = view.pending === 0 ? '' : ` ${count(view.pending, 'voce', 'voci')} in attesa.`;
+    note.append(
+      glyph,
+      step.reopenedOn === undefined
+        ? `Conguaglio provvisorio: il periodo non è ancora chiuso.${waiting}`
+        : `Conguaglio riaperto il ${day(step.reopenedOn)}: il calcolo è di nuovo provvisorio.${waiting}`,
+    );
+    return note;
+  }
+  const list = el('ol', 'steps');
+  list.setAttribute('aria-label', 'Stato del conguaglio');
+  const item = (done: boolean, n: number, text: string): HTMLElement => {
+    const li = el('li', done ? 'step step-done' : 'step');
+    const dot = el('span', 'step-dot', done ? '' : String(n));
+    dot.setAttribute('aria-hidden', 'true');
+    li.append(dot, el('span', 'step-text', text));
+    if (done) li.append(el('span', 'visually-hidden', ' (fatto)'));
+    return li;
+  };
+  const sent = item(
+    step.sentOn !== undefined,
+    2,
+    step.sentOn === undefined ? 'Da inviare' : `Inviato il ${day(step.sentOn)}`,
+  );
+  if (step.sentOn === undefined) {
+    const send = btn('Segna inviato', 'btn-small btn-outline');
+    act(send, actions, actions.markSent, true);
+    sent.append(send);
+  }
+  list.append(
+    item(true, 1, `Chiuso il ${day(step.closedOn)}`),
+    sent,
+    item(
+      step.state === 'settled',
+      3,
+      `Saldato: ${String(step.settled)}/${String(view.rows.length)}`,
+    ),
+  );
+  return list;
+}
+
+function box(view: SettlementView, annual: boolean): HTMLElement {
+  const section = el('section', 'rent-box settlement-box');
+  section.setAttribute('aria-label', 'Riepilogo');
+  const first = el('div', 'settlement-figures');
+  first.append(
+    figure(
+      annual ? "Costi dell'annualità" : 'Costi del periodo',
+      formatEuro(view.costs),
+      `${count(view.items, 'voce trovata', 'voci trovate')} nell'estratto conto`,
+    ),
+    figure('Forfait incassato', formatEuro(view.forfait), 'rate mensili degli inquilini'),
+    figure('Differenza', formatEuro(view.difference), 'costi meno forfait incassato'),
+  );
+  const second = el('div', 'settlement-figures');
+  const { toReceive, toReturn } = view;
+  second.append(
+    figure(
+      'Da ricevere',
+      formatEuro(toReceive.amount),
+      toReceive.names.length === 0 ? 'nessuno' : `da ${namesList(toReceive.names)}`,
+    ),
+    figure(
+      'Da restituire',
+      formatEuro(toReturn.amount),
+      toReturn.names.length === 0
+        ? 'nessuno'
+        : toReturn.deposit.length === toReturn.names.length
+          ? `${toWhom(namesList(toReturn.names))}, con la caparra`
+          : toWhom(
+              namesList(
+                toReturn.names.map((n) =>
+                  toReturn.deposit.includes(n)
+                    ? `${firstName(n)}\u00a0(con\u00a0la\u00a0caparra)`
+                    : n,
+                ),
+              ),
+            ),
+    ),
+  );
+  section.append(first, second);
+  return section;
+}
+
+function tenantsTable(view: SettlementView, apartmentId: string): HTMLElement[] {
+  const months = view.rows.reduce((t, r) => t + r.months, 0);
+  const head = el('div', 'section-head');
+  head.append(
+    el('h2', '', 'Inquilini'),
+    el(
+      'span',
+      'muted',
+      `${count(view.rows.length, 'inquilino', 'inquilini')} · ${count(months, 'mese', 'mesi')} di presenza`,
+    ),
+  );
+  const th = (label: string, className = ''): HTMLElement => {
+    const cell = el('th', className, label);
+    cell.scope = 'col';
+    return cell;
+  };
+  const headRow = el('tr');
+  const open = el('th');
+  open.scope = 'col';
+  open.append(el('span', 'visually-hidden', 'Dettaglio'));
+  headRow.append(
+    th('Inquilino'),
+    th('Dovuto', 'num'),
+    th('Versato', 'num'),
+    th('Residuo', 'num'),
+    legendHeader(
+      'Stato',
+      'settlement-legend',
+      Object.values(STATES).map(([kind, word]) => ({ sign: mark(kind, word), word })),
+    ),
+    open,
+  );
+  const thead = el('thead');
+  thead.append(headRow);
+  const body = el('tbody');
+  for (const row of view.rows) {
+    const tr = el('tr');
+    const who = el('th');
+    who.scope = 'row';
+    who.append(el('span', 'list-title-plain', row.name));
+    if (row.state === 'deposit') {
+      who.append(el('span', 'list-detail', 'Si restituisce con la caparra'));
+    }
+    const cell = (node: HTMLElement | string): HTMLElement => {
+      const td = el('td', 'num');
+      td.append(node);
+      return td;
+    };
+    const state = el('td', 'state');
+    const [kind, word] = STATES[row.state];
+    const sign = mark(kind, word);
+    sign.title = word;
+    state.append(sign);
+    const toggle = el('td', 'action');
+    const more = el('button', 'icon-button');
+    more.type = 'button';
+    more.setAttribute('aria-expanded', 'false');
+    more.setAttribute('aria-label', `Dettaglio di ${row.name}`);
+    const chevron = el('span', 'icon icon-chevron-down');
+    chevron.setAttribute('aria-hidden', 'true');
+    more.append(chevron);
+    toggle.append(more);
+    tr.append(
+      who,
+      cell(money(row.due)),
+      cell(row.paid === undefined ? '—' : money(row.paid)),
+      cell(money(row.remaining, 'amount strong')),
+      state,
+      toggle,
+    );
+    const detail = el('tr', 'settlement-detail');
+    detail.id = `dettaglio-${row.tenantId}`;
+    more.setAttribute('aria-controls', detail.id);
+    detail.hidden = true;
+    const td = el('td');
+    td.colSpan = 6;
+    const facts = el('p', 'settlement-facts');
+    facts.append(
+      el('span', '', count(row.months, 'mese', 'mesi')),
+      el('span', '', `Quota costi ${formatEuro(row.costs)}`),
+      el('span', '', `Forfait incassato ${formatEuro(row.forfait)}`),
+    );
+    const link = el('a', 'link', `Vedi le bollette di ${row.name.split(' ')[0] ?? row.name}`);
+    link.href = `#/appartamenti/${encodeURIComponent(apartmentId)}/bollette`;
+    td.append(facts, link);
+    detail.append(td);
+    more.addEventListener('click', () => {
+      detail.hidden = !detail.hidden;
+      more.setAttribute('aria-expanded', String(!detail.hidden));
+      tr.classList.toggle('open', !detail.hidden);
+    });
+    body.append(tr, detail);
+  }
+  const total = el('tr');
+  const label = el('th', '', 'Totale');
+  label.scope = 'row';
+  const paid = view.rows.reduce((t, r) => t + (r.paid ?? 0), 0) as Cents;
+  const sumCell = (node: HTMLElement | string, className = 'num strong'): HTMLElement => {
+    const td = el('td', className);
+    td.append(node);
+    return td;
+  };
+  total.append(
+    label,
+    sumCell(money(view.difference)),
+    sumCell(view.rows.some((r) => r.paid !== undefined) ? money(paid) : '—'),
+    // The rule of 26 November: the total of what is left nets nothing out.
+    sumCell('—'),
+    el('td'),
+    el('td'),
+  );
+  const tfoot = el('tfoot');
+  tfoot.append(total);
+  const table = el('table', 'table settlement-table');
+  table.append(thead, body, tfoot);
+  const wrap = el('div', 'table-wrap');
+  wrap.append(table);
+  return [head, wrap];
+}
+
+function categories(view: SettlementView, apartmentId: string): HTMLElement[] {
+  if (view.categories.length === 0) return [];
+  const list = el('ul', 'category-list');
+  for (const c of view.categories) {
+    const li = el('li');
+    const a = el('a', 'category-row');
+    a.href = `#/appartamenti/${encodeURIComponent(apartmentId)}/bollette`;
+    const text = el('span', 'bill-text');
+    const unit =
+      c.category === 'tari'
+        ? count(c.count, 'avviso', 'avvisi')
+        : c.category === 'condominio'
+          ? count(c.count, 'rata', 'rate')
+          : count(c.count, 'bolletta', 'bollette');
+    text.append(
+      el('span', 'list-title-plain', CATEGORIES[c.category][0]),
+      el('span', 'list-detail', unit),
+    );
+    const chevron = el('span', 'icon icon-chevron-right');
+    chevron.setAttribute('aria-hidden', 'true');
+    a.append(categoryIcon(c.category), text, money(c.amount, 'amount strong'), chevron);
+    li.append(a);
+    list.append(li);
+  }
+  return [el('h2', '', 'Bollette incluse, per tipologia'), list];
+}
+
+function message(
+  view: SettlementView,
+  apartmentName: string,
+  actions: SettlementActions,
+): HTMLElement[] {
+  const text = tenantMessage(view, apartmentName);
+  const card = el('section', 'card message-card');
+  card.setAttribute('aria-label', 'Messaggio agli inquilini');
+  const copy = btn('Copia il testo', 'btn-small btn-secondary');
+  act(copy, actions, () => actions.copy(text));
+  const save = btn('Salva come .txt', 'btn-small btn-link');
+  act(save, actions, () => actions.saveMessage(text));
+  const row = el('div', 'message-actions');
+  row.append(copy, save);
+  card.append(el('p', 'message-text', text), row);
+  const note = el('p', 'page-note');
+  const glyph = el('span', 'icon icon-info');
+  glyph.setAttribute('aria-hidden', 'true');
+  note.append(glyph, "L'invio lo fai tu: Robin prepara solo il testo.");
+  return [el('h2', '', 'Messaggio agli inquilini'), card, note];
+}
+
+/** The panel «Segna un saldo» (P4a): whom, which day, and the word of the owner. */
+function settlePanel(
+  state: Extract<SettlementState, { kind: 'ready' }>,
+  onClose: () => void,
+): HTMLElement {
+  const { view, actions, apartmentName, today } = state;
+  const open = view.rows.filter((r) => r.settle !== undefined);
+  const panel = el('section', 'card settle-panel');
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-labelledby', 'saldo-titolo');
+  const title = el('h2', '', `Segna un saldo · conguaglio ${view.label}`);
+  title.id = 'saldo-titolo';
+  title.tabIndex = -1;
+  const close = el('button', 'icon-button');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Chiudi');
+  close.textContent = '×';
+  close.addEventListener('click', onClose);
+  const top = el('div', 'settle-head');
+  top.append(title, close);
+  const form = el('form', 'review-form');
+  form.noValidate = true;
+  const field = (label: string, control: HTMLElement, help?: string): HTMLElement => {
+    const wrap = el('div', 'field');
+    const l = el('label', 'field-label', label);
+    l.htmlFor = control.id;
+    wrap.append(l, control);
+    if (help !== undefined) wrap.append(el('p', 'field-help', help));
+    return wrap;
+  };
+  const who = el('select', 'field-input');
+  who.id = 'saldo-inquilino';
+  for (const r of open) {
+    const left = (r.settle?.main ?? 0) + (r.settle?.supplementary ?? 0);
+    const option = el(
+      'option',
+      '',
+      left < 0
+        ? `${r.name} · da restituire ${formatEuro(-left as Cents)}`
+        : `${r.name} · da saldare ${formatEuro(left as Cents)}`,
+    );
+    option.value = r.tenantId;
+    who.append(option);
+  }
+  const date = el('input', 'field-input');
+  date.id = 'saldo-data';
+  date.type = 'text';
+  date.value = screenDate(today);
+  const error = el('p', 'field-error');
+  error.id = 'saldo-data-errore';
+  error.setAttribute('role', 'alert');
+  date.setAttribute('aria-describedby', error.id);
+  const check = (): ISODate | undefined => {
+    const iso = parseDate(date.value);
+    error.textContent = iso === undefined ? 'Scrivi una data come 24/11/2026.' : '';
+    if (iso === undefined) date.setAttribute('aria-invalid', 'true');
+    else date.removeAttribute('aria-invalid');
+    return iso as ISODate | undefined;
+  };
+  date.addEventListener('blur', () => void check());
+  const dateField = field('Data', date, 'Va nel registro delle modifiche: si può annullare.');
+  dateField.append(error);
+  const cancel = btn('Annulla', 'btn-secondary');
+  cancel.addEventListener('click', onClose);
+  const confirm = el('button', 'btn btn-primary', 'Segna saldato');
+  confirm.type = 'submit';
+  const buttons = el('div', 'review-actions');
+  buttons.append(cancel, confirm);
+  form.append(field('Inquilino', who), dateField, buttons);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const on = check();
+    if (on === undefined) {
+      date.focus();
+      return;
+    }
+    const row = open.find((r) => r.tenantId === who.value);
+    if (row === undefined) return;
+    confirm.disabled = cancel.disabled = true;
+    void actions.markSettled(row, on).then(
+      (outcome) => {
+        actions.toast(outcome.text);
+        if (outcome.ok) actions.reload();
+        else confirm.disabled = cancel.disabled = false;
+      },
+      () => {
+        confirm.disabled = cancel.disabled = false;
+        actions.toast('Non è stato possibile salvare. Riprova tra poco.');
+      },
+    );
+  });
+  panel.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') onClose();
+  });
+  panel.append(
+    top,
+    el(
+      'p',
+      'field-help',
+      `${apartmentName}. Robin non segna saldato da solo: lo fai tu quando ricevi o restituisci i soldi.`,
+    ),
+    form,
+  );
+  return panel;
+}
+
+/** Draws the tab into `outlet`, replacing what was there. */
+export function renderSettlement(outlet: HTMLElement, state: SettlementState): void {
+  outlet.classList.add('settlement');
+  if (state.kind === 'loading') outlet.setAttribute('aria-busy', 'true');
+  else outlet.removeAttribute('aria-busy');
+  if (state.kind === 'loading') {
+    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    status.setAttribute('role', 'status');
+    outlet.replaceChildren(
+      status,
+      placeholder('placeholder-card'),
+      placeholder('placeholder-table'),
+    );
+    return;
+  }
+  if (state.kind === 'error') {
+    outlet.replaceChildren(failure(state));
+    return;
+  }
+  const notes = {
+    missing: 'Questo appartamento non è nel gruppo.',
+    'no-period': 'Questo appartamento non ha ancora un periodo di conguaglio: serve un contratto.',
+    'not-computable':
+      'Il conguaglio di questo periodo non si può calcolare: controlla contratti e inquilini.',
+  } as const;
+  if (state.kind === 'period-refused') {
+    const bar = el('div', 'settlement-bar');
+    const choice = select(
+      'Periodo',
+      state.periods.map((p): [string, string] => [p.label, periodName(p)]),
+      state.onPeriod,
+    );
+    const chosen = choice.querySelector('select');
+    if (chosen !== null) chosen.value = state.label;
+    bar.append(choice);
+    outlet.replaceChildren(
+      bar,
+      el(
+        'p',
+        'muted',
+        state.reason === 'ambiguous'
+          ? `Due contratti danno al periodo ${state.label} date diverse: controlla i contratti.`
+          : `Il conguaglio del periodo ${state.label} non si può calcolare: controlla contratti, inquilini e rate.`,
+      ),
+    );
+    return;
+  }
+  if (state.kind !== 'ready') {
+    outlet.replaceChildren(el('p', 'muted', notes[state.kind]));
+    return;
+  }
+  const { view, periods, actions, apartmentId, apartmentName } = state;
+  const current = periods.find((p) => p.label === view.label);
+  const annual = current?.settlement !== 'intero-contratto';
+
+  const bar = el('div', 'settlement-bar');
+  const choice = select(
+    'Periodo',
+    periods.map((p): [string, string] => [p.label, periodName(p)]),
+    (label) => actions.period(label),
+  );
+  const chosen = choice.querySelector('select');
+  if (chosen !== null) chosen.value = view.label;
+  const excel = btn('Esporta Excel', 'btn-outline');
+  act(excel, actions, actions.exportExcel);
+  bar.append(choice, el('span', 'spacer'), excel);
+  const slot = el('div');
+  if (view.rows.some((r) => r.settle !== undefined)) {
+    const settle = btn('Segna un saldo', 'btn-primary');
+    settle.addEventListener('click', () => {
+      const panel = settlePanel(state, () => {
+        slot.replaceChildren();
+        settle.focus();
+      });
+      slot.replaceChildren(panel);
+      panel.querySelector<HTMLElement>('h2')?.focus();
+    });
+    bar.append(settle);
+  }
+
+  const parts: HTMLElement[] = [bar, slot, steps(view, actions), box(view, annual)];
+  if (view.unassigned !== 0) {
+    parts.push(
+      el(
+        'p',
+        'page-note',
+        `${formatEuro(view.unassigned)} dei mesi senza inquilini restano alla proprietà.`,
+      ),
+    );
+  }
+  if (view.rows.length === 0) {
+    parts.push(el('p', 'muted', `Nessun inquilino nel periodo ${view.label}.`));
+  } else {
+    parts.push(...tenantsTable(view, apartmentId));
+  }
+  parts.push(...categories(view, apartmentId));
+  if (view.rows.length > 0) parts.push(...message(view, apartmentName, actions));
+  const foot = el('p', 'page-note');
+  const glyph = el('span', 'icon icon-info');
+  glyph.setAttribute('aria-hidden', 'true');
+  foot.append(
+    glyph,
+    "Nel conguaglio entrano solo le voci trovate nell'estratto conto. «Saldato» lo segni tu: Robin non lo segna da solo.",
+  );
+  parts.push(foot);
+  outlet.replaceChildren(...parts);
+}

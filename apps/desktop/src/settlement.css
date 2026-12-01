@@ -1,0 +1,235 @@
+/*
+ * «Conguaglio» (settlement.ts; Figma 08 and P4a). The box comes from rent.css, the table from
+ * movements.css, the kinds of bill and the select pill from bills.css, the fields from
+ * review.css, the «i» of «Stato» from apartments.css. Loaded only with the frame.
+ */
+.sign-refund {
+  background-image: var(--segno-rimborso);
+}
+
+.settlement-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+
+/* Closed, sent, settled: three steps on a line (Figma «Passo»). */
+.shell .steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-12) var(--spazio-24);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
+  font-size: var(--tipo-voce);
+}
+.step-done .step-text {
+  font-weight: var(--peso-normale);
+}
+.step:not(.step-done) .step-text {
+  font-weight: var(--peso-forte);
+}
+.step-dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--accento-base);
+  border-radius: var(--raggio-tondo);
+  color: var(--accento-base);
+  font-size: var(--tipo-piccolo);
+  font-weight: var(--peso-forte);
+}
+.step-done .step-dot {
+  background: var(--accento-base);
+}
+.step-done .step-dot::after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: var(--accento-su);
+  mask: url('./assets/check.svg') center / contain no-repeat;
+}
+
+/* Two lines of figures: the costs, then what is left either way. */
+.shell .settlement-box {
+  flex-direction: column;
+  gap: var(--spazio-20);
+}
+.settlement-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-32);
+}
+.settlement-figures .figure {
+  flex: 1 0 160px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-4);
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spazio-8);
+}
+.section-head h2 {
+  margin: 0;
+}
+
+.shell .settlement-table th[scope='row'] {
+  padding: var(--spazio-12) var(--spazio-16);
+  border-top: 1px solid var(--neutri-filo);
+  background: none;
+  color: var(--testo-primario);
+  font-size: var(--tipo-corpo);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.settlement-table th[scope='row'] .list-title-plain {
+  display: block;
+  font-weight: var(--peso-forte);
+}
+.settlement-table th[scope='row'] .list-detail {
+  display: block;
+  max-width: 180px;
+  color: var(--testo-secondario);
+  font-weight: var(--peso-normale);
+}
+.shell .settlement-table .state {
+  text-align: center;
+}
+.shell .settlement-table .strong {
+  font-weight: var(--peso-forte);
+}
+.shell .settlement-table tfoot td,
+.shell .settlement-table tfoot th[scope='row'] {
+  background: var(--neutri-incavo);
+}
+.shell .settlement-table tr.open td,
+.shell .settlement-table tr.open th,
+.shell .settlement-table .settlement-detail td {
+  background: var(--neutri-incavo);
+}
+.settlement-table tr.open .icon-chevron-down {
+  transform: rotate(180deg);
+}
+.settlement-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-4) var(--spazio-24);
+  margin: 0 0 var(--spazio-4);
+  color: var(--testo-secondario);
+}
+
+.shell .icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--bersaglio-riga);
+  height: var(--bersaglio-riga);
+  padding: 0;
+  border: 0;
+  border-radius: var(--raggio-tondo);
+  background: transparent;
+  color: var(--testo-secondario);
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+.shell .icon-button:hover {
+  background: var(--neutri-incavo);
+}
+.shell .link,
+.shell .btn-link {
+  background: none;
+  color: var(--testo-collegamento);
+  font-weight: var(--peso-forte);
+  text-decoration: none;
+}
+.shell .link:hover,
+.shell .btn-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+/* The kinds of bill: one row each, the whole row a link (REGOLE: card cliccabili). */
+.shell .category-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-grande);
+  background: var(--neutri-superficie);
+  overflow: hidden;
+}
+.category-list li + li {
+  border-top: 1px solid var(--neutri-filo);
+}
+.shell .category-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+  padding: var(--spazio-12) var(--spazio-20);
+  color: var(--testo-primario);
+  text-decoration: none;
+}
+.shell .category-row:hover {
+  background: var(--neutri-incavo);
+}
+.category-row .bill-text {
+  flex: 1;
+}
+.category-row .strong {
+  font-weight: var(--peso-forte);
+}
+.category-row .icon-chevron-right {
+  color: var(--testo-secondario);
+}
+
+.message-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-16);
+  max-width: 420px;
+}
+.message-text {
+  margin: 0;
+  padding: var(--spazio-16);
+  border-radius: var(--raggio-medio);
+  background: var(--neutri-incavo);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.5;
+}
+.message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-16);
+}
+
+/* «Segna un saldo» (P4a): a panel above the steps. */
+.settle-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+  max-width: 440px;
+}
+.settle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spazio-12);
+}
+.settle-head h2 {
+  margin: 0;
+}

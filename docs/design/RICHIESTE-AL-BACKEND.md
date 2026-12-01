@@ -96,3 +96,20 @@ Formato di ogni voce:
 - Perché: la schermata 07 (piano 37) ha i due pulsanti; senza, non si vedono.
 - Priorità: bassa
 - Risposta del coordinatore:
+
+## R-G12 Conguaglio (08): saldi parziali, chiusura dalla scheda, saldo di chi esce
+
+- Vorrei:
+  - un saldo segnato in parte: «Segna un saldo» con l'importo ricevuto, che lascia da segnare la differenza (oggi `markTenantSettled` segna solo tutto quello che resta);
+  - per la chiusura dalla scheda («Chiudi il conguaglio»), i rifiuti di `closePeriod` con i dati che servono a spiegarli: affitti non incassati e voci in attesa, mese per mese;
+  - che la restituzione della caparra (prospetto e subentro) segni anche il saldo del conguaglio di chi esce e riceve soldi: dalla 08 non si segna (scelta di user1), e finché non è segnato il periodo non arriva a «saldato».
+- Perché: la schermata 08 (piano 39) e le scelte di user1 del 1° dicembre 2026 (R428).
+- Priorità: media
+- Risposta del coordinatore:
+
+## R-G13 Conguaglio supplementare: l'eccedenza d'affitto spostata nel saldo
+
+- Vorrei: che `markTenantSettled({ supplementary: true })` conti l'eccedenza d'affitto spostata nei mesi chiusi dopo la chiusura (`excessMoved`, B5 a), come fanno `closingOf` e `tenantBalance` quando la ricevono. Oggi il segno la lascia fuori: un credito che è solo eccedenza spostata viene rifiutato con `no-supplementary`, e uno insieme ad altro supplementare non si chiude mai.
+- Perché: la schermata 08 (piano 39) offre in «Segna un saldo» quello che il segno scrive davvero, togliendo l'eccedenza a mano (scorciatoia segnata nel codice); va tolta quando il core è d'accordo con sé stesso.
+- Priorità: media
+- Risposta del coordinatore:
