@@ -1,0 +1,124 @@
+/*
+ * «Affitti e pagamenti» (rent.ts; Figma 06). The table and the placeholders come from
+ * movements.css and home.css. Loaded only with the frame.
+ */
+.sign-partial {
+  background-image: var(--segno-parziale);
+}
+.sign-ok-soft {
+  background-image: var(--segno-in-regola-tenue);
+}
+
+.shell .period-chip {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 var(--spazio-12);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-pulsante);
+  background: var(--neutri-superficie);
+  font-size: var(--tipo-voce);
+  font-weight: var(--peso-medio);
+}
+
+/* Four figures side by side, one under the other when there is no room. */
+.rent-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-32);
+  padding: var(--spazio-20);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-grande);
+  background: var(--neutri-superficie);
+}
+.rent-box .figure {
+  /* 140 px, not the 160 of Figma: at 1024 px the four stay on one line, not three and one. */
+  flex: 1 0 140px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-4);
+}
+.figure-label {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+.figure-value {
+  font-size: var(--tipo-cifra);
+  font-weight: var(--peso-forte);
+  line-height: 1.15;
+  letter-spacing: -0.48px;
+  white-space: nowrap;
+}
+.figure-value.late {
+  color: var(--stato-in-ritardo-testo);
+}
+
+/* The grid: at 1024 px it scrolls inside its box (README, 24 November). */
+.shell .rent-table {
+  min-width: 974px;
+}
+.shell .rent-table th[scope='row'] {
+  min-width: 140px;
+  padding: var(--spazio-12) var(--spazio-16);
+  border-top: 1px solid var(--neutri-filo);
+  background: none;
+  color: var(--testo-primario);
+  font-size: var(--tipo-corpo);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.rent-table .list-title-plain {
+  display: block;
+  font-weight: var(--peso-forte);
+}
+.rent-table th .list-detail,
+.rent-table .deposit .list-detail {
+  display: block;
+  font-weight: var(--peso-normale);
+  white-space: nowrap;
+}
+.shell .rent-table .month {
+  width: 34px;
+  padding-inline: var(--spazio-4);
+  text-align: center;
+}
+.rent-table abbr {
+  text-decoration: none;
+}
+.rent-table .dash {
+  color: var(--testo-secondario);
+}
+.rent-table .strong {
+  font-weight: var(--peso-forte);
+  white-space: nowrap;
+}
+.shell .rent-table tfoot td,
+.shell .rent-table tfoot th[scope='row'] {
+  background: var(--neutri-incavo);
+}
+
+.rent-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-8) var(--spazio-24);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+.rent-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-6);
+}
+
+.placeholder-table {
+  height: 280px;
+  border-radius: var(--raggio-grande);
+}
