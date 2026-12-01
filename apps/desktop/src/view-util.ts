@@ -64,3 +64,7 @@ const MONTHS = [
 export const monthOnly = (m: string): string => MONTHS[Number(m.slice(5, 7)) - 1] ?? m;
 /** «novembre 2026» for `2026-11`. */
 export const monthName = (m: string): string => `${monthOnly(m)} ${m.slice(0, 4)}`;
+
+/** `2026-11-12` as `12/11/2026`. */
+export const day = (iso: string): string =>
+  `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
