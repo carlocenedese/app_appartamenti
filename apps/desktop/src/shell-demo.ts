@@ -7,6 +7,7 @@ import './movements.css';
 import './apartments.css';
 import './rent.css';
 import './bills.css';
+import './settlement.css';
 import { ExtractionResultSchema, rentParts } from '@bollette/core';
 import type {
   Account,
@@ -40,6 +41,16 @@ import type { MovementRow, MovementsIo } from './movements-data';
 import { renderBills } from './bills';
 import type { BillsState } from './bills';
 import { loadBillsData } from './bills-data';
+import { renderSettlement } from './settlement';
+import type { SettlementState } from './settlement';
+import {
+  exportExcel,
+  loadSettlementData,
+  markSent,
+  markSettled,
+  saveMessage,
+} from './settlement-data';
+import type { ActionOutcome, SettlementData, SettlementIo } from './settlement-data';
 import type { BillsData, BillsList } from './bills-data';
 import { renderRent } from './rent';
 import type { RentState } from './rent';
@@ -200,6 +211,84 @@ function demoRent(apartmentId: string): RentData {
     ],
   });
   return { status: 'loaded', grid };
+}
+
+// Invented settlement of screen 08 (the same for every apartment in the browser): a period
+// closed and sent, two tenants still to settle, one to be given back with the deposit.
+function demoSettlement(periodLabel?: string): SettlementData {
+  const c = (n: number) => n as Cents;
+  const open = periodLabel === '2026-27';
+  const row = (
+    tenantId: string,
+    name: string,
+    months: number,
+    costs: number,
+    forfait: number,
+    remaining: number,
+    paid?: number,
+  ) => ({
+    tenantId,
+    name,
+    months,
+    costs: c(costs),
+    forfait: c(forfait),
+    due: c(costs - forfait),
+    ...(paid === undefined || open ? {} : { paid: c(paid) }),
+    remaining: c(open ? costs - forfait : remaining),
+    mainRemaining: c(open ? costs - forfait : remaining),
+    state: (open
+      ? costs - forfait === 0
+        ? 'even'
+        : costs - forfait > 0
+          ? 'due'
+          : 'refund'
+      : remaining > 0
+        ? 'due'
+        : remaining === 0
+          ? 'settled'
+          : 'deposit') as 'due' | 'even' | 'refund' | 'settled' | 'deposit',
+  });
+  const rows = [
+    row('t1', 'Marco T.', 12, 41860, 36000, 5860),
+    row('t2', 'Sofia B.', 12, 40215, 36000, 4215),
+    row('t3', 'Luca P.', 10, 30000, 30000, 0),
+    row('t4', 'Anna V.', 12, 30540, 36000, -5460),
+    row('t5', 'Irene C.', 12, 44685, 36000, 0, 8685),
+  ];
+  return {
+    status: 'loaded',
+    apartmentName: 'Via dei Tigli 4',
+    periods: [
+      { label: '2025-26', from: '2025-10', to: '2026-09', settlement: 'annuale' },
+      { label: '2026-27', from: '2026-10', to: '2027-09', settlement: 'annuale' },
+    ] as SettlementData extends { periods: infer P } ? P : never,
+    view: {
+      label: open ? '2026-27' : '2025-26',
+      from: (open ? '2026-10' : '2025-10') as YearMonth,
+      to: (open ? '2027-09' : '2026-09') as YearMonth,
+      step: open
+        ? { state: 'provisional' }
+        : { state: 'sent', closedOn: '2026-10-12', sentOn: '2026-10-15', settled: 2 },
+      costs: c(187300),
+      forfait: c(174000),
+      difference: c(13300),
+      items: 31,
+      pending: open ? 3 : 0,
+      unassigned: c(0),
+      toReceive: open
+        ? { amount: c(18760), names: ['Marco T.', 'Sofia B.', 'Irene C.'] }
+        : { amount: c(10075), names: ['Marco T.', 'Sofia B.'] },
+      toReturn: { amount: c(5460), names: ['Anna V.'], withDeposit: !open },
+      rows,
+      categories: [
+        { category: 'elettricita', amount: c(61240), count: 6 },
+        { category: 'gas', amount: c(49820), count: 6 },
+        { category: 'acqua', amount: c(21460), count: 4 },
+        { category: 'internet', amount: c(33480), count: 12 },
+        { category: 'tari', amount: c(21300), count: 3 },
+      ],
+    },
+  };
 }
 
 // Invented bills of screen 07 (the same for every apartment in the browser).
@@ -494,6 +583,10 @@ export async function showShellDemo(): Promise<void> {
   // «Bollette» (07): invented in the browser, the folder inside the app.
   let bills: (apartmentId: string, periodLabel: string) => Promise<BillsData> = () =>
     Promise.resolve(demoBills());
+  // «Conguaglio» (08): invented in the browser, the folder inside the app.
+  let settlement = (_apartmentId: string, periodLabel?: string): Promise<SettlementData> =>
+    Promise.resolve(demoSettlement(periodLabel));
+  let settlementIo: SettlementIo | undefined;
   let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
@@ -530,6 +623,7 @@ export async function showShellDemo(): Promise<void> {
       dismiss = (doc: ReviewDoc) => review.dismissDoc(io, doc);
       pdf = (await import('./pdf-view')).pdfJsRenderer;
       movementsIo = { store, ...who };
+      settlementIo = { store, ...who };
       const movementsData = await import('./movements-data');
       // When Robin opens (choice of user1): what the core recognises alone is written and said.
       reconcile = async () => {
@@ -542,6 +636,12 @@ export async function showShellDemo(): Promise<void> {
     }
     rent = (apartmentId) => loadRentData(store, { apartmentId, today: now().today });
     bills = (apartmentId, periodLabel) => loadBillsData(store, { apartmentId, periodLabel });
+    settlement = (apartmentId, periodLabel) =>
+      loadSettlementData(store, {
+        apartmentId,
+        today: now().today as ISODate,
+        ...(periodLabel === undefined ? {} : { periodLabel }),
+      });
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
     assess = () => assessFolder(store);
@@ -617,6 +717,12 @@ export async function showShellDemo(): Promise<void> {
       if (known !== undefined) showBills(outlet, known.id);
       else if (data === undefined) {
         renderBills(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
+    } else if (route.page === 'appartamento' && route.tab === 'conguaglio') {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showSettlement(outlet, known.id);
+      else if (data === undefined) {
+        renderSettlement(outlet, home.kind === 'error' ? home : { kind: 'loading' });
       }
     } else if (route.page !== 'appartamento') {
       outlet.append(el('h1', '', pageTitle(route.page)));
@@ -708,6 +814,80 @@ export async function showShellDemo(): Promise<void> {
               ? { kind: result.status }
               : { kind: 'error', reason: result.status, onRetry: retry },
         ),
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  // «Conguaglio»: the period chosen for each apartment while Robin is open (choice 1 of R428
+  // otherwise), read each time.
+  const settlementPeriod = new Map<string, string>();
+  let settlementTurn = 0;
+  const showSettlement = (outlet: HTMLElement, apartmentId: string): void => {
+    const mine = (settlementTurn += 1);
+    const draw = (state: SettlementState): void => {
+      if (mine === settlementTurn && outlet.isConnected) renderSettlement(outlet, state);
+    };
+    renderSettlement(outlet, { kind: 'loading' });
+    const retry = (): void => showSettlement(outlet, apartmentId);
+    const today = now().today as ISODate;
+    settlement(apartmentId, settlementPeriod.get(apartmentId)).then(
+      (result) => {
+        if (result.status !== 'loaded') {
+          draw(
+            result.status === 'missing' ||
+              result.status === 'no-period' ||
+              result.status === 'not-computable'
+              ? { kind: result.status }
+              : { kind: 'error', reason: result.status, onRetry: retry },
+          );
+          return;
+        }
+        const io = settlementIo;
+        const q = { apartmentId, periodLabel: result.view.label };
+        // In the browser nothing is written: the actions say so.
+        const none = (): Promise<ActionOutcome> =>
+          Promise.resolve({
+            ok: false,
+            text: "Nella versione di sviluppo non si salva: prova nell'app.",
+          });
+        draw({
+          kind: 'ready',
+          view: result.view,
+          periods: result.periods,
+          apartmentId,
+          apartmentName: result.apartmentName,
+          today,
+          actions: {
+            period: (label) => {
+              settlementPeriod.set(apartmentId, label);
+              showSettlement(outlet, apartmentId);
+            },
+            exportExcel: io === undefined ? none : () => exportExcel(io, { ...q, today }),
+            markSent: io === undefined ? none : () => markSent(io, { ...q, on: today }),
+            markSettled: io === undefined ? none : (row, on) => markSettled(io, { ...q, row, on }),
+            copy: (text) =>
+              navigator.clipboard.writeText(text).then(
+                (): ActionOutcome => ({ ok: true, text: 'Testo copiato.' }),
+                (): ActionOutcome => ({
+                  ok: false,
+                  text: 'Non è stato possibile copiare il testo.',
+                }),
+              ),
+            saveMessage:
+              io === undefined
+                ? none
+                : (text) =>
+                    saveMessage(io, {
+                      apartmentName: result.apartmentName,
+                      periodLabel: q.periodLabel,
+                      today,
+                      text,
+                    }),
+            toast,
+            reload: () => load(),
+          },
+        });
+      },
       () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
     );
   };

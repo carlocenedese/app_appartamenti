@@ -52,6 +52,7 @@
   --segno-parziale: url('./assets/status-partial-light.svg');
   --segno-in-regola-tenue: url('./assets/status-ok-soft-light.svg');
   --segno-presto: url('./assets/status-soon-light.svg');
+  --segno-rimborso: url('./assets/status-refund-light.svg');
   --robin-problema: url('./assets/robin-problem-light.svg');
   --robin-attenzione: url('./assets/robin-attention-light.svg');
   --robin-contento: url('./assets/robin-ok-light.svg');
@@ -173,6 +174,7 @@
   --segno-parziale: url('./assets/status-partial-dark.svg');
   --segno-in-regola-tenue: url('./assets/status-ok-soft-dark.svg');
   --segno-presto: url('./assets/status-soon-dark.svg');
+  --segno-rimborso: url('./assets/status-refund-dark.svg');
   --robin-problema: url('./assets/robin-problem-dark.svg');
   --robin-attenzione: url('./assets/robin-attention-dark.svg');
   --robin-contento: url('./assets/robin-ok-dark.svg');

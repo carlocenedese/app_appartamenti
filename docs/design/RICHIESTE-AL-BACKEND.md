@@ -96,3 +96,12 @@ Formato di ogni voce:
 - Perché: la schermata 07 (piano 37) ha i due pulsanti; senza, non si vedono.
 - Priorità: bassa
 - Risposta del coordinatore:
+
+## R-G12 Conguaglio (08): saldi parziali e chiusura dalla scheda
+
+- Vorrei:
+  - un saldo parziale di un inquilino: «Segna un saldo» con l'importo ricevuto, che lascia da saldare la differenza (oggi `markTenantSettled` segna solo il residuo intero), così la colonna Versato e lo stato «Parziale» della 08 si possono mostrare;
+  - per la chiusura dalla scheda («Chiudi il conguaglio»), i rifiuti di `closePeriod` con i dati che servono a spiegarli: affitti non incassati e voci in attesa, mese per mese.
+- Perché: la schermata 08 (piano 39) li mostra; per scelta di user1 del 1° dicembre 2026 oggi si segna solo il saldo intero e la chiusura viene in un piano successivo.
+- Priorità: media
+- Risposta del coordinatore:

@@ -20,7 +20,7 @@ export type BillsState =
   /** `annual`: the period is a lease year («Annualità»), else the whole contract. */
   | { kind: 'ready'; list: BillsList; annual: boolean };
 
-const CATEGORIES: Record<CostCategory, [string, string]> = {
+export const CATEGORIES: Record<CostCategory, [string, string]> = {
   elettricita: ['Luce', 'electricity'],
   gas: ['Gas', 'gas'],
   acqua: ['Acqua', 'water'],
@@ -75,7 +75,7 @@ export function debitText(row: BillRow): string {
 
 const voci = (n: number): string => `${String(n)} ${n === 1 ? 'voce' : 'voci'}`;
 
-function figure(label: string, value: string, note: string): HTMLElement {
+export function figure(label: string, value: string, note: string): HTMLElement {
   const box = el('div', 'figure');
   box.append(
     el('span', 'figure-label', label),
@@ -108,7 +108,7 @@ function box(list: BillsList, annual: boolean): HTMLElement {
   return section;
 }
 
-function categoryIcon(category: CostCategory): HTMLElement {
+export function categoryIcon(category: CostCategory): HTMLElement {
   const [word, name] = CATEGORIES[category];
   const tile = el('span', `bill-category bill-${name}`);
   tile.setAttribute('role', 'img');
@@ -138,7 +138,7 @@ function rowOf(row: BillRow): HTMLElement {
   return tr;
 }
 
-function select(
+export function select(
   label: string,
   options: readonly [string, string][],
   onChange: (value: string) => void,
