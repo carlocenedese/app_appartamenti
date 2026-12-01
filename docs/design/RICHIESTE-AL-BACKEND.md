@@ -87,3 +87,12 @@ Formato di ogni voce:
 - Perché: la schermata 06 (piano 36) li mostra; senza, i pulsanti, l'avviso e il conto non si vedono.
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G11 Bollette (07): aggiungere una bolletta e aprire Da_smistare
+
+- Vorrei:
+  - la procedura per aggiungere una bolletta a mano dalla scheda (oggi entra solo dai PDF in Da_smistare);
+  - un comando dell'app che apre la cartella Da_smistare dell'appartamento nel Finder o in Esplora risorse (serve un plugin Tauri con licenza ammessa).
+- Perché: la schermata 07 (piano 37) ha i due pulsanti; senza, non si vedono.
+- Priorità: bassa
+- Risposta del coordinatore:

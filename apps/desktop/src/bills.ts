@@ -1,0 +1,293 @@
+/**
+ * «Bollette» of an apartment (Figma 07 and 07b, plan 37): the box with the amounts of the
+ * documents, the filters «Tipologia» and «Stato», and one row for each bill or instalment of the
+ * settlement period, most recent first. A view over `billsList`: it formats, it computes nothing.
+ * Left out until there is somewhere to go: «Aggiungi bolletta», «Apri la cartella Da_smistare»
+ * and the menu of each row (plan 37).
+ */
+import { formatEuro, monthRangeLabel } from '@bollette/core';
+import type { CostCategory } from '@bollette/core';
+import { legendHeader } from './apartments';
+import { dash, failure, mark, placeholder } from './home';
+import type { HomeState } from './home';
+import type { BillRow, BillState, BillsList } from './bills-data';
+import { day, el, monthName, monthOnly } from './view-util';
+
+export type BillsState =
+  | { kind: 'loading' }
+  | Extract<HomeState, { kind: 'error' }>
+  | { kind: 'missing' | 'no-period' | 'not-computable' }
+  /** `annual`: the period is a lease year («Annualità»), else the whole contract. */
+  | { kind: 'ready'; list: BillsList; annual: boolean };
+
+const CATEGORIES: Record<CostCategory, [string, string]> = {
+  elettricita: ['Luce', 'electricity'],
+  gas: ['Gas', 'gas'],
+  acqua: ['Acqua', 'water'],
+  internet: ['Internet', 'internet'],
+  altro: ['Altro', 'other'],
+  tari: ['TARI', 'tari'],
+  condominio: ['Condominio', 'condominium'],
+};
+
+/** The sign and the word of each state, in the order of the legend; out of it, a dash. */
+const STATES: Record<BillState, [string, string] | undefined> = {
+  paid: ['ok', 'Pagata'],
+  waiting: ['soon', 'In attesa di pagamento'],
+  different: ['todo', 'Importo diverso'],
+  unchecked: ['todo', 'Da verificare'],
+  check: ['todo', 'Da controllare'],
+  excluded: undefined,
+};
+const EXCLUDED = 'Fuori conguaglio';
+
+function stateMark(state: BillState): HTMLElement {
+  const known = STATES[state];
+  const node = known === undefined ? dash(EXCLUDED) : mark(...known);
+  // Three states share the triangle: the word also on hover.
+  node.title = known?.[1] ?? EXCLUDED;
+  return node;
+}
+
+/** «Fornitore · N. 123», «Condominio · rata 1/3 2026-27», «TARI · avviso 3/3 2026». */
+export function billTitle(row: BillRow): string {
+  if (row.instalment !== undefined) {
+    const { index, count, esercizio } = row.instalment;
+    const what = row.category === 'tari' ? 'TARI · avviso' : 'Condominio · rata';
+    return `${what} ${String(index)}/${String(count)} ${esercizio}`;
+  }
+  const supplier = row.supplier ?? CATEGORIES[row.category][0];
+  return row.number === undefined ? supplier : `${supplier} · N. ${row.number}`;
+}
+
+/** The debit column: when it was debited (and how much, when different), else when it is due. */
+export function debitText(row: BillRow): string {
+  if (row.debitDates.length > 0) {
+    const dates = row.debitDates.map(day).join(' e ');
+    return row.debited === undefined
+      ? `Addebito ${dates}`
+      : `Addebito ${dates} di ${formatEuro(row.debited)}`;
+  }
+  return row.dueDate === undefined || row.state === 'excluded'
+    ? ''
+    : `Scade il ${day(row.dueDate)}`;
+}
+
+const voci = (n: number): string => `${String(n)} ${n === 1 ? 'voce' : 'voci'}`;
+
+function figure(label: string, value: string, note: string): HTMLElement {
+  const box = el('div', 'figure');
+  box.append(
+    el('span', 'figure-label', label),
+    el('span', 'figure-value', value),
+    el('span', 'figure-label', note),
+  );
+  return box;
+}
+
+function box(list: BillsList, annual: boolean): HTMLElement {
+  const section = el('section', 'rent-box');
+  section.setAttribute('aria-label', 'Riepilogo');
+  section.append(
+    figure(
+      annual ? "Bollette dell'annualità" : 'Bollette del periodo',
+      formatEuro(list.total.amount),
+      `${voci(list.total.count)} da ${annual ? monthOnly(list.from) : monthName(list.from)}`,
+    ),
+    figure(
+      'Contano nel conguaglio',
+      formatEuro(list.counted.amount),
+      "pagate e trovate nell'estratto conto",
+    ),
+    figure(
+      'In attesa di pagamento',
+      formatEuro(list.waiting.amount),
+      `${voci(list.waiting.count)}: fuori dal conguaglio finché non c'è l'addebito`,
+    ),
+  );
+  return section;
+}
+
+function categoryIcon(category: CostCategory): HTMLElement {
+  const [word, name] = CATEGORIES[category];
+  const tile = el('span', `bill-category bill-${name}`);
+  tile.setAttribute('role', 'img');
+  tile.setAttribute('aria-label', word);
+  tile.append(el('span', 'icon'));
+  return tile;
+}
+
+function rowOf(row: BillRow): HTMLElement {
+  const tr = el('tr');
+  const what = el('td');
+  const cell = el('span', 'bill-cell');
+  const text = el('span', 'bill-text');
+  text.append(
+    el('span', 'list-title-plain', billTitle(row)),
+    el('span', 'list-detail', monthRangeLabel(row.from, row.to)),
+  );
+  cell.append(categoryIcon(row.category), text);
+  what.append(cell);
+  const amount = el('td', 'num');
+  amount.append(el('span', row.amount < 0 ? 'amount negative' : 'amount', formatEuro(row.amount)));
+  const state = el('td', 'state');
+  state.append(stateMark(row.state));
+  // An amount never breaks across lines.
+  const debit = el('td', 'debit', debitText(row).replace(/([-€]) /g, '$1\u00a0'));
+  tr.append(what, amount, debit, state);
+  return tr;
+}
+
+function select(
+  label: string,
+  options: readonly [string, string][],
+  onChange: (value: string) => void,
+): HTMLElement {
+  const pill = el('span', 'select-pill');
+  const node = el('select');
+  node.setAttribute('aria-label', label);
+  for (const [value, text] of options) {
+    const option = el('option', '', text);
+    option.value = value;
+    node.append(option);
+  }
+  node.addEventListener('change', () => onChange(node.value));
+  const chevron = el('span', 'icon icon-chevron-down');
+  chevron.setAttribute('aria-hidden', 'true');
+  pill.append(node, chevron);
+  return pill;
+}
+
+const count = (n: number): string => `${String(n)} ${n === 1 ? 'bolletta' : 'bollette'}`;
+
+function listOf(list: BillsList): HTMLElement[] {
+  let category = '';
+  let state = '';
+  const body = el('tbody');
+  const shown = el('span', 'muted', '');
+  shown.setAttribute('aria-live', 'polite');
+  const empty = el('p', 'muted', 'Nessuna bolletta con questi filtri.');
+  const table = el('table', 'table bills-table');
+  const wrap = el('div', 'table-wrap');
+  const draw = (): void => {
+    const rows = list.rows.filter(
+      (r) => (category === '' || r.category === category) && (state === '' || r.state === state),
+    );
+    body.replaceChildren(...rows.map(rowOf));
+    shown.textContent = count(rows.length);
+    wrap.hidden = rows.length === 0;
+    empty.hidden = rows.length > 0;
+  };
+
+  const present = <T extends string>(of: (r: BillRow) => T): T[] => [...new Set(list.rows.map(of))];
+  const tally = (pick: (r: BillRow) => boolean): string => String(list.rows.filter(pick).length);
+  const categories = (Object.keys(CATEGORIES) as CostCategory[]).filter((c) =>
+    present((r) => r.category).includes(c),
+  );
+  const states = (Object.keys(STATES) as BillState[]).filter((s) =>
+    present((r) => r.state).includes(s),
+  );
+  const filters = el('div', 'bills-filters');
+  filters.append(
+    select(
+      'Tipologia',
+      [
+        ['', `Tipologia: tutte (${String(list.rows.length)})`],
+        ...categories.map((c): [string, string] => [
+          c,
+          `${CATEGORIES[c][0]} (${tally((r) => r.category === c)})`,
+        ]),
+      ],
+      (value) => {
+        category = value;
+        draw();
+      },
+    ),
+    select(
+      'Stato',
+      [
+        ['', 'Stato: tutti'],
+        ...states.map((s): [string, string] => [s, STATES[s]?.[1] ?? EXCLUDED]),
+      ],
+      (value) => {
+        state = value;
+        draw();
+      },
+    ),
+    shown,
+  );
+
+  const head = el('tr');
+  const th = (label: string, className = ''): HTMLElement => {
+    const cell = el('th', className, label);
+    cell.scope = 'col';
+    return cell;
+  };
+  const legend = [
+    ...Object.values(STATES)
+      .filter((s) => s !== undefined)
+      .map(([kind, word]) => ({ sign: mark(kind, word), word })),
+    { sign: dash(EXCLUDED), word: EXCLUDED },
+  ];
+  head.append(
+    th('Bolletta'),
+    th('Importo', 'num'),
+    th('Addebito'),
+    legendHeader('Stato', 'bills-legend', legend),
+  );
+  const thead = el('thead');
+  thead.append(head);
+  table.append(thead, body);
+  wrap.append(table);
+  draw();
+  return [filters, wrap, empty];
+}
+
+/** Draws the tab into `outlet`, replacing what was there. */
+export function renderBills(outlet: HTMLElement, state: BillsState): void {
+  outlet.classList.add('bills');
+  if (state.kind === 'loading') outlet.setAttribute('aria-busy', 'true');
+  else outlet.removeAttribute('aria-busy');
+
+  if (state.kind === 'loading') {
+    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    status.setAttribute('role', 'status');
+    outlet.replaceChildren(
+      status,
+      placeholder('placeholder-card'),
+      placeholder('placeholder-table'),
+    );
+    return;
+  }
+  if (state.kind === 'error') {
+    outlet.replaceChildren(failure(state));
+    return;
+  }
+  const notes = {
+    missing: 'Questo appartamento non è nel gruppo.',
+    'no-period':
+      'Nessun periodo di conguaglio in corso: le bollette si vedono quando un contratto copre oggi.',
+    'not-computable':
+      'Il conguaglio di questo periodo non si può calcolare: controlla contratti e inquilini.',
+  } as const;
+  if (state.kind !== 'ready') {
+    outlet.replaceChildren(el('p', 'muted', notes[state.kind]));
+    return;
+  }
+  const { list, annual } = state;
+  const chip = el('p', 'period-chip', `${annual ? 'Annualità' : 'Contratto'} ${list.label}`);
+  if (list.rows.length === 0) {
+    outlet.replaceChildren(chip, el('p', 'muted', `Nessuna bolletta nel periodo ${list.label}.`));
+    return;
+  }
+  const note = el('p', 'page-note');
+  const glyph = el('span', 'icon icon-info');
+  glyph.setAttribute('aria-hidden', 'true');
+  note.append(
+    glyph,
+    annual
+      ? 'Ordinate dalla più recente. Le annualità precedenti sono nello Storico.'
+      : 'Ordinate dalla più recente.',
+  );
+  outlet.replaceChildren(chip, box(list, annual), ...listOf(list), note);
+}

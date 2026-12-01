@@ -14,7 +14,7 @@ import type {
   YearMonth,
 } from '@bollette/core';
 import type { ConfirmResult, MovementRow } from './movements-data';
-import { el, monthName } from './view-util';
+import { day, el, monthName } from './view-util';
 
 export interface MovementsInput {
   rows: readonly MovementRow[];
@@ -85,8 +85,6 @@ const refusal = (reason: string): string => REFUSALS[reason] ?? 'Non è stato po
 
 /** A full stop at the end, not a second one after a name like «Giulia R.». */
 const sentence = (text: string): string => (text.endsWith('.') ? text : `${text}.`);
-
-const day = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
 function amountCell(amount: Cents): HTMLElement {
   return el('span', amount < 0 ? 'amount negative' : 'amount', formatEuro(amount));

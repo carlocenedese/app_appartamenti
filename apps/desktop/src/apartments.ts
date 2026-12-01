@@ -115,8 +115,15 @@ function cardOf(card: HomeCard, facts: ApartmentFacts | undefined): HTMLElement 
 
 const LEGEND: readonly Level[] = ['ok', 'todo', 'late'];
 
-/** «Stato» with its «i»: the legend shows on hover and on focus (decision of 27 November 2026). */
-function stateHeader(): HTMLElement {
+/**
+ * A column header `label` with its «i»: the legend of `entries` (a sign and its word) shows on
+ * hover and on focus (decision of 27 November 2026). `id` names the legend for `aria-describedby`.
+ */
+export function legendHeader(
+  label: string,
+  id: string,
+  entries: readonly { sign: HTMLElement; word: string }[],
+): HTMLElement {
   const th = el('th', 'state');
   th.scope = 'col';
   const host = el('span', 'legend-host');
@@ -127,14 +134,12 @@ function stateHeader(): HTMLElement {
   glyph.setAttribute('aria-hidden', 'true');
   info.append(glyph);
   const legend = el('span', 'legend');
-  legend.id = 'apartments-legend';
+  legend.id = id;
   legend.setAttribute('role', 'tooltip');
-  for (const level of LEGEND) {
+  for (const { sign: mark, word } of entries) {
     const item = el('span', 'legend-item');
-    const mark = sign(level);
     mark.setAttribute('aria-hidden', 'true');
-    const word = LEVEL_WORDS[level];
-    item.append(mark, word.charAt(0).toLocaleUpperCase('it') + word.slice(1));
+    item.append(mark, word);
     legend.append(item);
   }
   info.setAttribute('aria-describedby', legend.id);
@@ -146,9 +151,19 @@ function stateHeader(): HTMLElement {
   info.addEventListener('blur', reopen);
   host.addEventListener('mouseleave', reopen);
   host.append(info, legend);
-  th.append('Stato', host);
+  th.append(label, host);
   return th;
 }
+
+const stateHeader = (): HTMLElement =>
+  legendHeader(
+    'Stato',
+    'apartments-legend',
+    LEGEND.map((level) => {
+      const word = LEVEL_WORDS[level];
+      return { sign: sign(level), word: word.charAt(0).toLocaleUpperCase('it') + word.slice(1) };
+    }),
+  );
 
 function tableOf(cards: readonly HomeCard[], facts: readonly ApartmentFacts[]): HTMLElement {
   const table = el('table', 'table apartments-table');

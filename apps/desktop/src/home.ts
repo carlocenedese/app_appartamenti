@@ -67,13 +67,24 @@ export const LEVEL_WORDS: Record<Level, string> = {
   late: 'in ritardo',
 };
 
-/** The sign of a level: a shape for each meaning, named for screen readers. */
-export function sign(level: Level): HTMLElement {
-  const node = el('span', `sign sign-${level}`);
+/** A status sign of `kind` (`sign-<kind>` in the style), named `word` for screen readers. */
+export function mark(kind: string, word: string): HTMLElement {
+  const node = el('span', `sign sign-${kind}`);
   node.setAttribute('role', 'img');
-  node.setAttribute('aria-label', LEVEL_WORDS[level]);
+  node.setAttribute('aria-label', word);
   return node;
 }
+
+/** A dash in place of a sign, named `word` for screen readers. */
+export function dash(word: string): HTMLElement {
+  const node = el('span', 'dash', '—');
+  node.setAttribute('role', 'img');
+  node.setAttribute('aria-label', word);
+  return node;
+}
+
+/** The sign of a level: a shape for each meaning, named for screen readers. */
+export const sign = (level: Level): HTMLElement => mark(level, LEVEL_WORDS[level]);
 
 export function placeholder(className: string): HTMLElement {
   const node = el('div', `placeholder ${className}`);

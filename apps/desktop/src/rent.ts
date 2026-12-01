@@ -7,7 +7,7 @@
  */
 import { formatEuro } from '@bollette/core';
 import type { DepositStatus, YearMonth } from '@bollette/core';
-import { failure, placeholder } from './home';
+import { dash, failure, mark, placeholder } from './home';
 import type { HomeState } from './home';
 import type { MonthState, RentGrid } from './rent-data';
 import { el, monthName, monthOnly } from './view-util';
@@ -33,20 +33,6 @@ const DEPOSIT_SIGNS: Record<DepositStatus, [string, string] | undefined> = {
   mancante: ['late', 'Caparra non versata'],
   'non-impostata': undefined,
 };
-
-function mark(kind: string, word: string): HTMLElement {
-  const node = el('span', `sign sign-${kind}`);
-  node.setAttribute('role', 'img');
-  node.setAttribute('aria-label', word);
-  return node;
-}
-
-function dash(word: string): HTMLElement {
-  const node = el('span', 'dash', '—');
-  node.setAttribute('role', 'img');
-  node.setAttribute('aria-label', word);
-  return node;
-}
 
 function figure(label: string, value: string, late = false): HTMLElement {
   const box = el('div', 'figure');

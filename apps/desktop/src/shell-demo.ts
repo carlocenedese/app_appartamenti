@@ -6,10 +6,12 @@ import './review.css';
 import './movements.css';
 import './apartments.css';
 import './rent.css';
+import './bills.css';
 import { ExtractionResultSchema, rentParts } from '@bollette/core';
 import type {
   Account,
   Apartment,
+  Cents,
   ISODate,
   Payment,
   Statement,
@@ -35,6 +37,10 @@ import { renderNotifications, undoWrote } from './notifications';
 import type { PdfRenderer } from './pdf-view';
 import { renderMovements } from './movements';
 import type { MovementRow, MovementsIo } from './movements-data';
+import { renderBills } from './bills';
+import type { BillsState } from './bills';
+import { loadBillsData } from './bills-data';
+import type { BillsData, BillsList } from './bills-data';
 import { renderRent } from './rent';
 import type { RentState } from './rent';
 import { loadRentData, rentGrid } from './rent-data';
@@ -194,6 +200,104 @@ function demoRent(apartmentId: string): RentData {
     ],
   });
   return { status: 'loaded', grid };
+}
+
+// Invented bills of screen 07 (the same for every apartment in the browser).
+function demoBills(): BillsData {
+  const row = (r: Partial<BillsList['rows'][number]> & Pick<BillsList['rows'][number], 'id'>) =>
+    ({
+      itemType: 'bill',
+      category: 'elettricita',
+      from: '2026-10',
+      to: '2026-10',
+      amount: 0,
+      debitDates: [],
+      state: 'paid',
+      ...r,
+    }) as BillsList['rows'][number];
+  const rows = [
+    row({
+      id: '1',
+      category: 'internet',
+      supplier: 'Rete Fibra Uno',
+      number: 'RF-11-2611',
+      from: '2026-11' as YearMonth,
+      to: '2026-11' as YearMonth,
+      amount: 2790 as Cents,
+      dueDate: '2026-12-12' as ISODate,
+      state: 'waiting',
+    }),
+    row({
+      id: '2',
+      supplier: 'Elettra Energia',
+      number: '2026/97120',
+      to: '2026-11' as YearMonth,
+      amount: 14280 as Cents,
+      dueDate: '2026-12-10' as ISODate,
+      state: 'waiting',
+    }),
+    row({
+      id: '3',
+      itemType: 'instalment',
+      category: 'tari',
+      instalment: { index: 3, count: 3, esercizio: '2026' },
+      from: '2026-09' as YearMonth,
+      to: '2026-12' as YearMonth,
+      amount: 10104 as Cents,
+      debitDates: ['2026-11-16' as ISODate],
+    }),
+    row({
+      id: '4',
+      category: 'gas',
+      supplier: 'Gasnova',
+      number: '2026-10-4471',
+      amount: 3840 as Cents,
+      debitDates: ['2026-11-18' as ISODate],
+    }),
+    row({
+      id: '5',
+      category: 'internet',
+      supplier: 'Rete Fibra Uno',
+      number: 'RF-10-2611',
+      amount: 2790 as Cents,
+      debited: 2990 as Cents,
+      debitDates: ['2026-11-12' as ISODate],
+      state: 'different',
+    }),
+    row({
+      id: '6',
+      supplier: 'Elettra Energia',
+      number: '2026/88120',
+      from: '2026-09' as YearMonth,
+      amount: 6678 as Cents,
+      debitDates: ['2026-10-28' as ISODate],
+    }),
+    row({
+      id: '7',
+      itemType: 'instalment',
+      category: 'condominio',
+      instalment: { index: 1, count: 3, esercizio: '2026-27' },
+      to: '2027-01' as YearMonth,
+      amount: 36200 as Cents,
+      debitDates: ['2026-10-10' as ISODate],
+    }),
+  ];
+  const sum = (pick: (r: BillsList['rows'][number]) => boolean) => {
+    const chosen = rows.filter(pick);
+    return { amount: chosen.reduce((t, r) => t + r.amount, 0) as Cents, count: chosen.length };
+  };
+  return {
+    status: 'loaded',
+    list: {
+      label: '2026-27',
+      from: '2026-10' as YearMonth,
+      to: '2027-09' as YearMonth,
+      rows,
+      total: sum(() => true),
+      counted: sum((r) => r.state === 'paid' || r.state === 'different'),
+      waiting: sum((r) => r.state === 'waiting'),
+    },
+  };
 }
 
 // Invented reasons for the banners of screen 21, with `?stati` in the address (development only).
@@ -387,6 +491,9 @@ export async function showShellDemo(): Promise<void> {
   let movementsIo: MovementsIo | undefined;
   // «Affitti e pagamenti» (06): invented in the browser, the folder inside the app.
   let rent = (apartmentId: string): Promise<RentData> => Promise.resolve(demoRent(apartmentId));
+  // «Bollette» (07): invented in the browser, the folder inside the app.
+  let bills: (apartmentId: string, periodLabel: string) => Promise<BillsData> = () =>
+    Promise.resolve(demoBills());
   let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
@@ -434,6 +541,7 @@ export async function showShellDemo(): Promise<void> {
       };
     }
     rent = (apartmentId) => loadRentData(store, { apartmentId, today: now().today });
+    bills = (apartmentId, periodLabel) => loadBillsData(store, { apartmentId, periodLabel });
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
     assess = () => assessFolder(store);
@@ -504,6 +612,12 @@ export async function showShellDemo(): Promise<void> {
       else if (data === undefined) {
         renderRent(outlet, home.kind === 'error' ? home : { kind: 'loading' });
       }
+    } else if (route.page === 'appartamento' && route.tab === 'bollette') {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showBills(outlet, known.id);
+      else if (data === undefined) {
+        renderBills(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
     } else if (route.page !== 'appartamento') {
       outlet.append(el('h1', '', pageTitle(route.page)));
     }
@@ -562,6 +676,35 @@ export async function showShellDemo(): Promise<void> {
             ? { kind: 'ready', grid: result.grid }
             : result.status === 'missing'
               ? { kind: 'missing' }
+              : { kind: 'error', reason: result.status, onRetry: retry },
+        ),
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  // «Bollette»: the settlement period in course of the dashboard (R316), read each time.
+  let billsTurn = 0;
+  const showBills = (outlet: HTMLElement, apartmentId: string): void => {
+    const mine = (billsTurn += 1);
+    const draw = (state: BillsState): void => {
+      if (mine === billsTurn && outlet.isConnected) renderBills(outlet, state);
+    };
+    const period = data?.facts.find((f) => f.id === apartmentId)?.periods[0];
+    if (period === undefined) {
+      draw({ kind: 'no-period' });
+      return;
+    }
+    renderBills(outlet, { kind: 'loading' });
+    const retry = (): void => showBills(outlet, apartmentId);
+    bills(apartmentId, period.label).then(
+      (result) =>
+        draw(
+          result.status === 'loaded'
+            ? { kind: 'ready', list: result.list, annual: period.settlement === 'annuale' }
+            : result.status === 'missing' ||
+                result.status === 'no-period' ||
+                result.status === 'not-computable'
+              ? { kind: result.status }
               : { kind: 'error', reason: result.status, onRetry: retry },
         ),
       () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
