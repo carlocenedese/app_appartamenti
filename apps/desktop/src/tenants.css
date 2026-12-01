@@ -43,3 +43,6 @@
 .shell .tenants-table .state {
   text-align: center;
 }
+.tenants-table .dash {
+  color: var(--testo-secondario);
+}

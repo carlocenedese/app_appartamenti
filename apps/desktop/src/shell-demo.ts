@@ -200,7 +200,6 @@ function demoTenants(periodLabel?: string): TenantsData {
             ? { situation: 'uscita', deposit: { state: 'da-restituire', amount: c(50000) } }
             : {}),
         }),
-        line('t5', 'Irene C.', 'camera 5', '2025-10', 47000, '2025-09-18'),
         ...(open
           ? [
               line('t6', 'Chiara M.', 'camera 4', '2027-01', 45000, '2026-12-20', {
@@ -210,6 +209,7 @@ function demoTenants(periodLabel?: string): TenantsData {
               }),
             ]
           : []),
+        line('t5', 'Irene C.', 'camera 5', '2025-10', 47000, '2025-09-18'),
       ],
       handovers: open
         ? [

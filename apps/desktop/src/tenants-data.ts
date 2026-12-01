@@ -151,7 +151,7 @@ export function tenantsView(input: {
           ? { state: 'restituita', amount: check.returned }
           : leaves
             ? { state: 'da-restituire', amount: check.paid }
-            : expected !== undefined && expected !== check.paid
+            : check.status === 'diversa' && expected !== undefined
               ? { state: 'diversa', amount: check.paid, expected }
               : // A positive confirmed `caparra` payment has a date: `paid` > 0 means one exists.
                 { state: 'versata', amount: check.paid, on: paid as ISODate };
