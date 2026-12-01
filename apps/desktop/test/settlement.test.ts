@@ -29,7 +29,7 @@ const view = (over: Partial<SettlementView> = {}): SettlementView => ({
   pending: 0,
   unassigned: c(0),
   toReceive: { amount: c(5860), names: ['Marco T.'] },
-  toReturn: { amount: c(5460), names: ['Anna V.'], withDeposit: true },
+  toReturn: { amount: c(5460), names: ['Anna V.'], deposit: ['Anna V.'] },
   rows: [
     row({ tenantId: 't1' }),
     row({
@@ -121,6 +121,13 @@ describe('renderSettlement', () => {
     expect(texts('.settlement-box .figure-label')).toContain('da Marco');
     expect(texts('.settlement-box .figure-label')).toContain('ad Anna, con la caparra');
     expect(texts('.section-head .muted')).toEqual(['3 inquilini · 36 mesi di presenza']);
+    // Only the one leaving goes with the deposit.
+    draw({
+      toReturn: { amount: c(5560), names: ['Anna V.', 'Irene C.'], deposit: ['Anna V.'] },
+    });
+    expect(texts('.settlement-box .figure-label')).toContain(
+      'ad Anna\u00a0(con\u00a0la\u00a0caparra) e Irene',
+    );
   });
 
   it('draws a row for each tenant with its sign, the total and the details on demand', () => {

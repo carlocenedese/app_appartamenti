@@ -268,7 +268,7 @@ function demoSettlement(periodLabel?: string): SettlementData {
       pending: open ? 3 : 0,
       unassigned: c(0),
       toReceive: { amount: c(8075), names: ['Marco T.', 'Sofia B.'] },
-      toReturn: { amount: c(5460), names: ['Anna V.'], withDeposit: !open },
+      toReturn: { amount: c(5460), names: ['Anna V.'], deposit: open ? [] : ['Anna V.'] },
       rows,
       categories: [
         { category: 'elettricita', amount: c(61240), count: 6 },

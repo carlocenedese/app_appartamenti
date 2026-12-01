@@ -10,6 +10,7 @@ import {
   ApartmentSchema,
   CATEGORY_ORDER,
   ContractSchema,
+  TenancySchema,
   SettlementInputError,
   UnreadableRecordsError,
   calcConguaglio,
@@ -27,10 +28,13 @@ import {
   monthsInPeriod,
   settlementPeriods,
   settlementStatus,
+  refuseNewerData,
+  withContractEnds,
 } from '@bollette/core';
 import type {
   Cents,
   ConguaglioResult,
+  Contract,
   CostCategory,
   ExcelInput,
   ISODate,
@@ -39,10 +43,11 @@ import type {
   SettlementMode,
   SettlementStatus,
   Store,
+  Tenancy,
   YearMonth,
 } from '@bollette/core';
 import { writeConguaglioExcel } from './documents';
-import type { DocumentResult } from './documents';
+import type { DocumentRefusalReason, DocumentResult } from './documents';
 import type { TauriStore } from './tauri-store';
 
 /**
@@ -96,7 +101,8 @@ export interface SettlementView {
   /** Months with no tenant, left to the owners. */
   unassigned: Cents;
   toReceive: { amount: Cents; names: string[] };
-  toReturn: { amount: Cents; names: string[]; withDeposit: boolean };
+  /** `deposit`: of `names`, those given back with the deposit. */
+  toReturn: { amount: Cents; names: string[]; deposit: string[] };
   rows: TenantRow[];
   categories: { category: CostCategory; amount: Cents; count: number }[];
 }
@@ -121,6 +127,11 @@ export function settlementView(
   input: ExcelInput,
   result: ConguaglioResult,
   closed?: PeriodClosed,
+  /**
+   * The stays as the deposit statement reads them (`depositTenancies`): an end taken from a
+   * contract still running is no exit yet. Without them, the tenancies of the input.
+   */
+  exits: readonly Tenancy[] = input.tenancies,
 ): SettlementView {
   const { period } = input;
   const months = monthsInPeriod(isoDate(`${period.from}-01`), isoDate(`${period.to}-01`));
@@ -145,11 +156,15 @@ export function settlementView(
     const paid = sum(mine.map((p) => p.amount));
     const status = settlementStatus(t.due, mine);
     // The stay ends in the period: what is given back goes with the deposit (as deposit.ts).
-    const stay = continuousStays(own).at(-1);
+    const stay = continuousStays(
+      exits.filter((x) => x.apartmentId === input.apartment.id && x.tenantId === t.tenantId),
+    ).at(-1);
     const leaves = stay?.to !== undefined && period.from <= stay.to && stay.to <= period.to;
-    const ledger = live?.unsettled.includes(t.tenantId)
-      ? live.tenants.find((r) => r.tenantId === t.tenantId)
-      : undefined;
+    const state: TenantState = status === 'da restituire' && leaves ? 'deposit' : STATE_OF[status];
+    // What a mark would declare: the main and the supplementary still left in the closing.
+    const ledger = live?.tenants.find((r) => r.tenantId === t.tenantId);
+    const main = ledger?.mainRemaining ?? (0 as Cents);
+    const supplementary = ((ledger?.remaining ?? 0) - main) as Cents;
     return {
       tenantId: t.tenantId,
       name: input.tenants.find((n) => n.id === t.tenantId)?.name ?? 'Inquilino senza scheda',
@@ -159,15 +174,11 @@ export function settlementView(
       due: t.due,
       ...(mine.length === 0 ? {} : { paid }),
       remaining: (t.due - paid) as Cents,
-      state: status === 'da restituire' && leaves ? 'deposit' : STATE_OF[status],
-      ...(ledger === undefined || leaves
+      state,
+      // Choice 6 of user1: who gets money back with the deposit is not marked from here.
+      ...(ledger === undefined || state === 'deposit' || (main === 0 && supplementary === 0)
         ? {}
-        : {
-            settle: {
-              main: ledger.mainRemaining,
-              supplementary: (ledger.remaining - ledger.mainRemaining) as Cents,
-            },
-          }),
+        : { settle: { main, supplementary } }),
     };
   });
   const owe = rows.filter((r) => r.remaining > 0);
@@ -205,16 +216,19 @@ export function settlementView(
     toReturn: {
       amount: sum(back.map((r) => -r.remaining)),
       names: back.map((r) => r.name),
-      withDeposit: back.some((r) => r.state === 'deposit'),
+      deposit: back.filter((r) => r.state === 'deposit').map((r) => r.name),
     },
     rows,
     categories,
   };
 }
 
+/** The first word of a name: «Marco T.» is «Marco». */
+export const firstName = (name: string): string => name.split(' ')[0] ?? name;
+
 /** «Marco e Sofia», «Marco, Sofia e Luca»: the first names of the tenants. */
 export function namesList(names: readonly string[]): string {
-  const first = names.map((n) => n.split(' ')[0] ?? n);
+  const first = names.map(firstName);
   return first.length <= 1
     ? (first[0] ?? '')
     : `${first.slice(0, -1).join(', ')} e ${first.at(-1) ?? ''}`;
@@ -277,6 +291,21 @@ export type SettlementData =
       periods: PeriodChoice[];
     };
 
+/**
+ * The tenancies as the deposit statement reads them (`loadDepositReturn`, F9 a): a stay without
+ * a written end ends with its contract, but only once that month is over.
+ */
+export function depositTenancies(
+  written: Tenancy[],
+  contracts: readonly Contract[],
+  today: ISODate,
+): Tenancy[] {
+  const now = today.slice(0, 7);
+  return withContractEnds(written, contracts).map((t, i) =>
+    written[i]?.to === undefined && t.to !== undefined && t.to >= now ? (written[i] as Tenancy) : t,
+  );
+}
+
 /** Every settlement period of the live contracts of the apartment, oldest first, once each. */
 function periodsOf(
   contracts: readonly { start: YearMonth; end: YearMonth; settlement: SettlementMode }[],
@@ -318,7 +347,8 @@ export async function loadSettlementData(
       (a) => a.id === query.apartmentId && a.deleted !== true,
     );
     if (apartment === undefined) return { status: 'missing' };
-    const contracts = (await loadAll(store, 'contract', ContractSchema)).records.filter(
+    const allContracts = (await loadAll(store, 'contract', ContractSchema)).records;
+    const contracts = allContracts.filter(
       (c) => c.apartmentId === apartment.id && c.deleted !== true,
     );
     const periods = periodsOf(contracts, apartment.annualitaStart);
@@ -330,7 +360,14 @@ export async function loadSettlementData(
     let chosen = periods.find((p) => p.label === query.periodLabel);
     if (chosen === undefined) {
       for (const p of [...periods].reverse().filter((x) => x.to < month)) {
-        const closing = await closingOfPeriod(p.label);
+        let closing;
+        try {
+          closing = await closingOfPeriod(p.label);
+        } catch (error) {
+          // A contract the settlement cannot read: this period is skipped.
+          if (error instanceof RangeError || error instanceof SettlementInputError) continue;
+          throw error;
+        }
         seen.set(p.label, closing);
         if (closing.status === 'refused') continue;
         if (closing.status === 'open' || closing.state !== 'saldato') {
@@ -348,7 +385,13 @@ export async function loadSettlementData(
       label,
       periods,
     });
-    const loaded = await loadExcelInput(store, { apartmentId: apartment.id, periodLabel: label });
+    let loaded;
+    try {
+      loaded = await loadExcelInput(store, { apartmentId: apartment.id, periodLabel: label });
+    } catch (error) {
+      if (error instanceof RangeError) return refused('not-computable');
+      throw error;
+    }
     if (loaded.status === 'refused') {
       if (loaded.reason === 'inconsistent-store') return { status: 'inconsistent' };
       return refused(loaded.reason === 'ambiguous-period' ? 'ambiguous' : 'not-computable');
@@ -364,9 +407,15 @@ export async function loadSettlementData(
     const closing = seen.get(label) ?? (await closingOfPeriod(label));
     const closed =
       closing.status === 'closed' || closing.status === 'reopened' ? closing : undefined;
+    const written = (await loadAll(store, 'tenancy', TenancySchema)).records;
     return {
       status: 'loaded',
-      view: settlementView(loaded.input, result, closed),
+      view: settlementView(
+        loaded.input,
+        result,
+        closed,
+        depositTenancies(written, allContracts, query.today),
+      ),
       periods,
       apartmentName: apartment.name,
     };
@@ -461,17 +510,21 @@ export function excelText(result: DocumentResult): ActionOutcome {
   if (result.status === 'written') {
     return { ok: true, text: `Excel salvato in ${result.path}.` };
   }
-  const reason = result.status === 'failed' ? 'failed' : result.reason;
-  const texts: Partial<Record<string, string>> = {
+  const reason = result.status === 'failed' ? undefined : result.reason;
+  const texts: Partial<Record<DocumentRefusalReason, string>> = {
     'file-exists': "L'Excel di questo periodo c'è già: spostalo o rinominalo per farne uno nuovo.",
     'newer-data': 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.',
     'missing-tenant': 'Manca la scheda di un inquilino del periodo: aggiungila e riprova.',
     'settlement-input': 'Il conguaglio di questo periodo non si può calcolare: controlla le rate.',
     'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
+    'ambiguous-period': 'Due contratti danno a questo periodo date diverse: controlla i contratti.',
+    'bad-default-folder':
+      "La cartella dell'Excel non si può usare: controlla che non ci sia un file con lo stesso nome.",
     'write-interrupted':
       "La scrittura dell'Excel si è interrotta: cancella il file a metà nella cartella Excel e riprova.",
   };
-  return { ok: false, text: texts[reason] ?? "Non è stato possibile creare l'Excel." };
+  const text = reason === undefined ? undefined : texts[reason];
+  return { ok: false, text: text ?? "Non è stato possibile creare l'Excel." };
 }
 
 /** «Esporta Excel»: the tenants' file of the period, never over an existing one. */
@@ -487,6 +540,14 @@ export async function saveMessage(
   io: SettlementIo,
   input: { apartmentName: string; periodLabel: string; today: ISODate; text: string },
 ): Promise<ActionOutcome> {
+  try {
+    await refuseNewerData(io.store);
+  } catch {
+    return {
+      ok: false,
+      text: 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.',
+    };
+  }
   const excel = excelFilePath({ name: input.apartmentName }, { label: input.periodLabel });
   const name = /^(.+)\/Excel\/Conguaglio_([^/]+)\.xlsx$/.exec(excel);
   // Never the text over the Excel path, should its name ever change.

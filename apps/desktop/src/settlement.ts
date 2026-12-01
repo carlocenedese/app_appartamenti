@@ -11,7 +11,7 @@ import { CATEGORIES, categoryIcon, figure, select } from './bills';
 import { failure, mark, placeholder } from './home';
 import type { HomeState } from './home';
 import { parseDate, screenDate } from './review-model';
-import { namesList, tenantMessage, toWhom } from './settlement-data';
+import { firstName, namesList, tenantMessage, toWhom } from './settlement-data';
 import type {
   ActionOutcome,
   PeriodChoice,
@@ -182,7 +182,17 @@ function box(view: SettlementView, annual: boolean): HTMLElement {
       formatEuro(toReturn.amount),
       toReturn.names.length === 0
         ? 'nessuno'
-        : `${toWhom(namesList(toReturn.names))}${toReturn.withDeposit ? ', con la caparra' : ''}`,
+        : toReturn.deposit.length === toReturn.names.length
+          ? `${toWhom(namesList(toReturn.names))}, con la caparra`
+          : toWhom(
+              namesList(
+                toReturn.names.map((n) =>
+                  toReturn.deposit.includes(n)
+                    ? `${firstName(n)}\u00a0(con\u00a0la\u00a0caparra)`
+                    : n,
+                ),
+              ),
+            ),
     ),
   );
   section.append(first, second);

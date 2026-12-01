@@ -8,6 +8,7 @@ import {
 } from '@bollette/core';
 import type { Cents } from '@bollette/core';
 import {
+  depositTenancies,
   excelText,
   loadSettlementData,
   markSent,
@@ -184,7 +185,7 @@ describe('loadSettlementData', () => {
       forfait: 30000,
       difference: 0,
       toReceive: { amount: uno.due, names: ['Marco Uno'] },
-      toReturn: { amount: -due.due, names: ['Anna Due'], withDeposit: true },
+      toReturn: { amount: -due.due, names: ['Anna Due'], deposit: ['Anna Due'] },
       categories: [{ category: 'elettricita', amount: 30000, count: 1 }],
     });
   });
@@ -312,6 +313,30 @@ describe('loadSettlementData', () => {
     expect(view.rows.every((r) => r.settle === undefined)).toBe(true);
   });
 
+  it('offers a tenant who leaves and owes, and reads the exit as the deposit statement', async () => {
+    // Anna pays less flat charge: she leaves owing money, so she can be marked here.
+    put('tenancy', {
+      id: 'n2',
+      apartmentId: 'a1',
+      tenantId: 't2',
+      from: '2025-10',
+      to: '2026-03',
+      monthlyRent: 40000,
+      monthlyForfait: 0,
+    });
+    paid('t2', 0, 6, 40000);
+    await closePeriod(
+      store,
+      { apartmentId: 'a1', periodLabel: '2025-26' },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    const anna = rowOf((await load('2025-26')).view, 't2');
+    expect(anna.state).toBe('da-pagare');
+    expect(anna.settle).toEqual({ main: anna.due, supplementary: 0 });
+  });
+
   it('keeps the other periods to choose from when one cannot be shown', async () => {
     // A second contract gives «2025-26» other dates: the core refuses the period.
     put('contract', {
@@ -404,7 +429,7 @@ describe('words of the tab', () => {
     pending: 0,
     unassigned: 0 as Cents,
     toReceive: { amount: 0 as Cents, names: [] },
-    toReturn: { amount: 0 as Cents, names: [], withDeposit: false },
+    toReturn: { amount: 0 as Cents, names: [], deposit: [] },
     rows,
     categories: [],
   });
@@ -451,5 +476,37 @@ describe('words of the tab', () => {
       "Non è stato possibile creare l'Excel.",
     );
     vi.restoreAllMocks();
+  });
+});
+
+describe('depositTenancies', () => {
+  it('ends a stay with its contract only once that month is over', () => {
+    const written = [
+      {
+        id: 'n1',
+        v: 1,
+        rev: 1,
+        apartmentId: 'a1',
+        tenantId: 't1',
+        from: '2025-10',
+        monthlyRent: 40000,
+        monthlyForfait: 1000,
+      },
+    ] as unknown as Parameters<typeof depositTenancies>[0];
+    const contracts = [
+      {
+        id: 'c1',
+        v: 1,
+        rev: 1,
+        apartmentId: 'a1',
+        type: '1+1',
+        start: '2025-10',
+        end: '2026-12',
+        settlement: 'annuale',
+        tenancyIds: ['n1'],
+      },
+    ] as unknown as Parameters<typeof depositTenancies>[1];
+    expect(depositTenancies(written, contracts, isoDate('2026-12-01'))[0]?.to).toBeUndefined();
+    expect(depositTenancies(written, contracts, isoDate('2027-01-05'))[0]?.to).toBe('2026-12');
   });
 });

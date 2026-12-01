@@ -97,11 +97,12 @@ Formato di ogni voce:
 - Priorità: bassa
 - Risposta del coordinatore:
 
-## R-G12 Conguaglio (08): saldi parziali e chiusura dalla scheda
+## R-G12 Conguaglio (08): saldi parziali, chiusura dalla scheda, saldo di chi esce
 
 - Vorrei:
-  - un saldo parziale di un inquilino: «Segna un saldo» con l'importo ricevuto, che lascia da saldare la differenza (oggi `markTenantSettled` segna solo il residuo intero), così la colonna Versato e lo stato «Parziale» della 08 si possono mostrare;
-  - per la chiusura dalla scheda («Chiudi il conguaglio»), i rifiuti di `closePeriod` con i dati che servono a spiegarli: affitti non incassati e voci in attesa, mese per mese.
-- Perché: la schermata 08 (piano 39) li mostra; per scelta di user1 del 1° dicembre 2026 oggi si segna solo il saldo intero e la chiusura viene in un piano successivo.
+  - un saldo segnato in parte: «Segna un saldo» con l'importo ricevuto, che lascia da segnare la differenza (oggi `markTenantSettled` segna solo tutto quello che resta);
+  - per la chiusura dalla scheda («Chiudi il conguaglio»), i rifiuti di `closePeriod` con i dati che servono a spiegarli: affitti non incassati e voci in attesa, mese per mese;
+  - che la restituzione della caparra (prospetto e subentro) segni anche il saldo del conguaglio di chi esce e riceve soldi: dalla 08 non si segna (scelta di user1), e finché non è segnato il periodo non arriva a «saldato».
+- Perché: la schermata 08 (piano 39) e le scelte di user1 del 1° dicembre 2026 (R428).
 - Priorità: media
 - Risposta del coordinatore:
