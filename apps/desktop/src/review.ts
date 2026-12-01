@@ -144,9 +144,11 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     'p',
     'muted',
     [
-      doc.reading?.category === null || doc.reading === undefined
-        ? 'Documento'
-        : `Bolletta ${(CATEGORY_LABELS[doc.reading.category] ?? '').toLowerCase()}`,
+      doc.reading !== undefined && isTari(doc.reading)
+        ? 'Avviso TARI'
+        : doc.reading?.category === null || doc.reading === undefined
+          ? 'Documento'
+          : `Bolletta ${(CATEGORY_LABELS[doc.reading.category] ?? '').toLowerCase()}`,
       doc.apartmentName,
     ]
       .filter((p) => p !== '')
@@ -246,6 +248,16 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
 
     const form = el('form', 'review-form');
     form.noValidate = true;
+    const tari = isTari(reading);
+    if (tari) {
+      form.append(
+        el(
+          'p',
+          'field-help',
+          "I dati letti di un avviso TARI non si cambiano: scegli solo l'appartamento.",
+        ),
+      );
+    }
     const inputs = new Map<FieldName, HTMLInputElement | HTMLSelectElement>();
     const errors = new Map<FieldName, HTMLElement>();
     const group = (title: string, list: ReviewField[]): void => {
@@ -254,12 +266,17 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       for (const field of list) {
         const id = `campo-${field.name}`;
         const wrap = el('div', 'field');
-        const label = el('label', 'field-label', field.label + (field.required ? ' *' : ''));
+        // Shown, not filled in: no mark of a required field on a TARI notice.
+        const label = el(
+          'label',
+          'field-label',
+          field.label + (field.required && !tari ? ' *' : ''),
+        );
         label.htmlFor = id;
         const control =
           field.name === 'category' ? categoryInput(field) : el('input', 'field-input');
         // A TARI notice is confirmed as read (R418): its fields are shown, not changed.
-        if (isTari(reading)) control.setAttribute('disabled', '');
+        if (tari) control.setAttribute('disabled', '');
         if (control instanceof HTMLInputElement) {
           control.type = 'text';
           control.value = field.text;
@@ -320,7 +337,11 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     dismiss.type = 'button';
     const skip = el('button', 'btn btn-outline', 'Salta per ora');
     skip.type = 'button';
-    const confirm = el('button', 'btn btn-primary', 'Conferma la bolletta');
+    const confirm = el(
+      'button',
+      'btn btn-primary',
+      tari ? "Conferma l'avviso" : 'Conferma la bolletta',
+    );
     confirm.type = 'submit';
     confirm.setAttribute('form', 'review-form');
     form.id = 'review-form';
@@ -355,7 +376,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       const typed: Partial<Record<FieldName, string>> = {};
       for (const [name, control] of inputs) typed[name] = control.value;
       // A TARI notice is confirmed as read: nothing to check or correct here.
-      const { corrections, errors: found } = isTari(reading)
+      const { corrections, errors: found } = tari
         ? { corrections: {}, errors: [] }
         : correctionsFrom(fields, typed);
       for (const [name, node] of errors)
@@ -375,10 +396,12 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       input.onConfirm(doc, { apartmentId: apartmentSelect.value, corrections }).then(
         (result) => {
           if (result.status === 'saved') {
+            const saved = tari ? 'Avviso TARI salvato' : 'Bolletta salvata';
+            // A TARI notice makes no bill, so its PDF is never moved (review-data): nothing to say.
             input.toast(
-              result.moved
-                ? `Bolletta salvata in ${result.apartmentName}.`
-                : `Bolletta salvata in ${result.apartmentName}; il PDF è rimasto in Da_smistare.`,
+              result.moved || tari
+                ? `${saved} in ${result.apartmentName}.`
+                : `${saved} in ${result.apartmentName}; il PDF è rimasto in Da_smistare.`,
             );
             input.onDone();
             return;
@@ -389,7 +412,9 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
             result.status === 'rejected'
               ? result.reason
               : result.status === 'duplicate'
-                ? 'Questa bolletta è già registrata.'
+                ? tari
+                  ? 'Questo avviso TARI è già registrato.'
+                  : 'Questa bolletta è già registrata.'
                 : result.status === 'possible-duplicate'
                   ? 'Forse questa bolletta è già registrata: controlla le bollette di questo appartamento.'
                   : 'Non è stato possibile salvare: la cartella va controllata.';

@@ -67,6 +67,11 @@ describe('parseAmount and parseDate', () => {
     expect(parseAmount('46.20')).toBeUndefined();
     expect(parseAmount('4,621')).toBeUndefined();
     expect(parseAmount('')).toBeUndefined();
+    // Past the exact integers: not an amount, instead of an exception further on.
+    expect(parseAmount('90071992547409,92')).toBeUndefined();
+    expect(parseAmount('99999999999999')).toBeUndefined();
+    expect(parseAmount('-90071992547409,92')).toBeUndefined();
+    expect(parseAmount('90071992547409,91')).toBe(Number.MAX_SAFE_INTEGER);
   });
 
   it('reads real days only', () => {
@@ -130,5 +135,15 @@ describe('correctionsFrom', () => {
     expect(correctionsFrom(fields, { amount: '1,234' }).errors).toEqual([
       { name: 'amount', message: 'Scrivi un importo come 46,20.' },
     ]);
+  });
+
+  it('puts under its field, without throwing, what the schema of the core refuses', () => {
+    expect(correctionsFrom(fields, { amount: '99999999999999' }).errors).toEqual([
+      { name: 'amount', message: 'Scrivi un importo come 46,20.' },
+    ]);
+    expect(correctionsFrom(fields, { category: 'boh' })).toEqual({
+      corrections: {},
+      errors: [{ name: 'category', message: 'Valore non accettato.' }],
+    });
   });
 });

@@ -123,6 +123,8 @@ export function parseAmount(text: string): number | undefined {
   if (match === null) return undefined;
   const units = Number((match[2] ?? '').replace(/\./g, ''));
   const cents = units * 100 + Number((match[3] ?? '').padEnd(2, '0'));
+  // Past the exact integers of JavaScript it is no longer an amount in cents.
+  if (!Number.isSafeInteger(cents)) return undefined;
   return match[1] === '-' ? -cents : cents;
 }
 
@@ -188,7 +190,18 @@ export function correctionsFrom(
     errors.push({ name: 'periodEnd', message: 'Il periodo finisce prima di cominciare.' });
   }
   if (errors.length > 0) return { corrections: {}, errors };
-  return { corrections: BillCorrectionsSchema.parse(out), errors };
+  // Whatever the core's schema still refuses goes under its field, never as an exception.
+  const parsed = BillCorrectionsSchema.safeParse(out);
+  if (parsed.success) return { corrections: parsed.data, errors };
+  const refused = fields
+    .map((f) => f.name)
+    .filter((name) => parsed.error.issues.some((issue) => issue.path[0] === name));
+  // Never an empty list: no errors would let the form go on unchecked.
+  const names: FieldName[] = refused.length > 0 ? refused : ['amount'];
+  return {
+    corrections: {},
+    errors: names.map((name) => ({ name, message: 'Valore non accettato.' })),
+  };
 }
 
 /** Whether `text` says what was read, however it is written (`46,2` is `€ 46,20`). */

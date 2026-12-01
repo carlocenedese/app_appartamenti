@@ -251,12 +251,27 @@ describe('renderReview', () => {
     ];
     draw();
     expect(field('amount').disabled).toBe(true);
-    button('Conferma la bolletta').click();
+    // It says what it is and why its fields do not change.
+    expect(outlet.querySelector('.review-nav .muted')?.textContent).toMatch(/^Avviso TARI/);
+    expect(outlet.textContent).toContain(
+      "I dati letti di un avviso TARI non si cambiano: scegli solo l'appartamento.",
+    );
+    // Only the apartment is chosen; the read fields carry no mark of required.
+    expect(outlet.querySelector<HTMLSelectElement>('#campo-appartamento')?.disabled).toBe(false);
+    expect(outlet.querySelector('label[for="campo-amount"]')?.textContent).toBe('Importo');
+    input.onConfirm.mockResolvedValueOnce({
+      status: 'saved',
+      apartmentName: 'Appartamento Uno',
+      moved: false,
+    });
+    button("Conferma l'avviso").click();
     await flush();
     expect(input.onConfirm).toHaveBeenCalledWith(input.docs[0], {
       apartmentId: 'a1',
       corrections: {},
     });
+    // Its PDF is never moved: no word of Da_smistare.
+    expect(input.toast).toHaveBeenCalledWith('Avviso TARI salvato in Appartamento Uno.');
   });
 
   it('keeps the preview of the field in focus when an older one arrives late', async () => {

@@ -6,6 +6,8 @@
  */
 body:has(.shell) {
   display: block;
+  /* Chromium also aligns blocks with `place-items`: the frame would shrink and centre. */
+  place-items: normal;
   min-height: 0;
 }
 

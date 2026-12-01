@@ -109,6 +109,11 @@
   outline: 2px solid var(--fuoco);
   outline-offset: -2px;
 }
+/* A masked icon paints over the stretched link: icons and signs let the click through to the row. */
+.apartments-table tbody .icon,
+.apartments-table tbody .sign {
+  pointer-events: none;
+}
 .apartments-table .action .icon {
   display: inline-block;
   vertical-align: middle;
@@ -153,10 +158,9 @@
   height: 14px;
 }
 .legend {
-  /* Beside the «i», not below it: the table box scrolls, and one row leaves little room under. */
-  position: absolute;
-  top: 0;
-  right: calc(100% + var(--spazio-4));
+  /* Beside the «i», placed by `legendHeader` when it opens: fixed, so the scrolling box of a
+     short table does not cut it. */
+  position: fixed;
   z-index: 2;
   display: none;
   flex-direction: column;
