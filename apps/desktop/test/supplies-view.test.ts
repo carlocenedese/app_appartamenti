@@ -82,6 +82,27 @@ describe('renderSupplies', () => {
     expect(input.onRemove).toHaveBeenCalledWith(supply);
   });
 
+  it('removes once while it runs, and Escape cancels the question', async () => {
+    let finish: () => void = () => undefined;
+    const onRemove = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    render({ onRemove });
+    btn('Rimuovi').click();
+    expect(root.querySelector('[role=group]')?.getAttribute('aria-labelledby')).toBe(
+      root.querySelector('.confirm-box p')?.id,
+    );
+    btn('Sì, rimuovi').click();
+    btn('Sì, rimuovi').click();
+    expect(onRemove).toHaveBeenCalledOnce();
+    expect(btn('Annulla').disabled).toBe(true);
+    finish();
+    await vi.waitFor(() => expect(btn('Sì, rimuovi').disabled).toBe(false));
+    btn('Sì, rimuovi').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    expect(root.querySelector('.confirm-box')?.childElementCount).toBe(0);
+    expect(document.activeElement).toBe(btn('Rimuovi'));
+  });
+
   it('adds a note through the inline field', async () => {
     const input = render();
     btn('Aggiungi nota').click();
@@ -100,6 +121,8 @@ describe('renderSupplies', () => {
     btn('Salva nota').click();
     expect(input.onAddNote).not.toHaveBeenCalled();
     expect(root.querySelector('.error')?.textContent).toBe('Scrivi la nota prima di salvarla.');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.getAttribute('aria-describedby')).toBe(root.querySelector('.error')?.id);
     expect(document.activeElement).toBe(field);
   });
 

@@ -872,8 +872,12 @@ export async function showShellDemo(): Promise<void> {
     focus = 'none';
     const main = draw();
     if (pending === 'selector') focus = pending;
-    if (inside || toContent)
-      ((same && root.querySelector<HTMLElement>(same)) || main).focus({ preventScroll: true });
+    if (inside || toContent) {
+      const back = same === undefined ? null : root.querySelector<HTMLElement>(same);
+      // `main` without scrolling (it would go under the top bar); a side bar link into view.
+      if (back !== null) back.focus();
+      else main.focus({ preventScroll: true });
+    }
   };
   let loads = 0;
   // True while the data are being read again: the drawings of «Da rivedere» in between keep

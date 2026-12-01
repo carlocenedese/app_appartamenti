@@ -21,6 +21,7 @@ export function renderSupplies(root: HTMLElement, input: SuppliesInput): void {
   for (const supply of input.supplies) {
     const card = el('article', 'supply');
     const error = el('p', 'error');
+    error.id = `utenza-${supply.id}-errore`;
     error.setAttribute('role', 'alert');
     const run = async (action: () => Promise<void>): Promise<void> => {
       error.textContent = '';
@@ -47,13 +48,16 @@ export function renderSupplies(root: HTMLElement, input: SuppliesInput): void {
       const field = el('textarea');
       field.setAttribute('aria-label', 'Nota');
       field.maxLength = 2000;
+      field.setAttribute('aria-describedby', error.id);
       const save = (): void => {
         const text = field.value.trim();
         if (text === '') {
           error.textContent = 'Scrivi la nota prima di salvarla.';
+          field.setAttribute('aria-invalid', 'true');
           field.focus();
           return;
         }
+        field.removeAttribute('aria-invalid');
         void run(() => input.onAddNote(supply, text));
       };
       noteBox.replaceChildren(field, button('Salva nota', save, true));
@@ -62,13 +66,31 @@ export function renderSupplies(root: HTMLElement, input: SuppliesInput): void {
 
     // «Rimuovi» asks first: removing a supply is not undone from here.
     const confirmBox = el('div', 'confirm-box');
+    confirmBox.setAttribute('role', 'group');
+    confirmBox.setAttribute('aria-labelledby', `utenza-${supply.id}-domanda`);
+    const cancel = (): void => {
+      confirmBox.replaceChildren();
+      remove.focus();
+    };
+    confirmBox.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') cancel();
+    });
     const remove = button('Rimuovi', () => {
-      const yes = button('Sì, rimuovi', () => void run(() => input.onRemove(supply)), true);
-      const no = button('Annulla', () => {
-        confirmBox.replaceChildren();
-        remove.focus();
-      });
-      confirmBox.replaceChildren(el('p', '', `Rimuovere l'utenza ${supply.label}?`), yes, no);
+      const question = el('p', '', `Rimuovere l'utenza ${supply.label}?`);
+      question.id = `utenza-${supply.id}-domanda`;
+      const no = button('Annulla', cancel);
+      // One removal at a time: a second click while it runs would write twice.
+      const yes = button(
+        'Sì, rimuovi',
+        () => {
+          yes.disabled = no.disabled = true;
+          void run(() => input.onRemove(supply)).finally(() => {
+            yes.disabled = no.disabled = false;
+          });
+        },
+        true,
+      );
+      confirmBox.replaceChildren(question, yes, no);
       yes.focus();
     });
 

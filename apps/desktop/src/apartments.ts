@@ -150,14 +150,44 @@ export function legendHeader(
   const reopen = (): void => host.classList.remove('legend-closed');
   info.addEventListener('blur', reopen);
   host.addEventListener('mouseleave', reopen);
-  // Beside the «i», on its left, wherever the table has scrolled to.
+  // Beside the «i», on its left (touching its target), wherever the page or the table scrolls
+  // while it is open; again after the browser has scrolled a focused «i» into view.
   const place = (): void => {
-    const at = info.getBoundingClientRect();
+    const at = host.getBoundingClientRect();
     legend.style.top = `${String(at.top)}px`;
     legend.style.right = `${String(document.documentElement.clientWidth - at.left + 4)}px`;
   };
-  host.addEventListener('mouseenter', place);
-  info.addEventListener('focus', place);
+  let hovered = false;
+  let focused = false;
+  const follow = (on: boolean): void => {
+    const method = on ? 'addEventListener' : 'removeEventListener';
+    window[method]('scroll', place, true);
+    window[method]('resize', place);
+  };
+  const open = (): void => {
+    if (!hovered && !focused) follow(true);
+    place();
+    requestAnimationFrame(place);
+  };
+  const close = (): void => {
+    if (!hovered && !focused) follow(false);
+  };
+  host.addEventListener('mouseenter', () => {
+    open();
+    hovered = true;
+  });
+  host.addEventListener('mouseleave', () => {
+    hovered = false;
+    close();
+  });
+  info.addEventListener('focus', () => {
+    open();
+    focused = true;
+  });
+  info.addEventListener('blur', () => {
+    focused = false;
+    close();
+  });
   host.append(info, legend);
   th.append(label, host);
   return th;

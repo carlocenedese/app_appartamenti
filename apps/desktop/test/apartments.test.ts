@@ -143,12 +143,24 @@ describe('renderApartments', () => {
     expect(info?.parentElement?.classList.contains('legend-closed')).toBe(true);
     info?.dispatchEvent(new Event('blur'));
     expect(info?.parentElement?.classList.contains('legend-closed')).toBe(false);
-    // It opens beside the «i», out of the scrolling box of the table.
-    if (info === null || !(legend instanceof HTMLElement)) throw new Error('no legend');
-    vi.spyOn(info, 'getBoundingClientRect').mockReturnValue(new DOMRect(500, 120, 24, 24));
-    info.dispatchEvent(new Event('focus'));
-    expect(legend.style.top).toBe('120px');
-    expect(legend.style.right).toBe(`${String(document.documentElement.clientWidth - 500 + 4)}px`);
+    // It opens beside the «i», out of the scrolling box of the table, and follows a scroll
+    // while it is open.
+    const host = info?.parentElement;
+    if (!host || !(legend instanceof HTMLElement)) throw new Error('no legend');
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024);
+    const rect = vi.spyOn(host, 'getBoundingClientRect');
+    rect.mockReturnValue(new DOMRect(500, 120, 24, 24));
+    host.dispatchEvent(new MouseEvent('mouseenter'));
+    expect([legend.style.top, legend.style.right]).toEqual(['120px', '528px']);
+    rect.mockReturnValue(new DOMRect(400, 80, 24, 24));
+    document.dispatchEvent(new Event('scroll'));
+    expect([legend.style.top, legend.style.right]).toEqual(['80px', '628px']);
+    // Closed, it stops following.
+    host.dispatchEvent(new MouseEvent('mouseleave'));
+    rect.mockReturnValue(new DOMRect(300, 40, 24, 24));
+    document.dispatchEvent(new Event('scroll'));
+    expect(legend.style.top).toBe('80px');
+    vi.restoreAllMocks();
   });
 
   it('changes view from the choice, keeping the focus on it', () => {

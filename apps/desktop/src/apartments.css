@@ -109,7 +109,7 @@
   outline: 2px solid var(--fuoco);
   outline-offset: -2px;
 }
-/* A masked sign paints over the stretched link: the click goes through it to the row. */
+/* A masked icon paints over the stretched link: icons and signs let the click through to the row. */
 .apartments-table tbody .icon,
 .apartments-table tbody .sign {
   pointer-events: none;

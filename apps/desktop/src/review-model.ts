@@ -196,7 +196,8 @@ export function correctionsFrom(
   const refused = fields
     .map((f) => f.name)
     .filter((name) => parsed.error.issues.some((issue) => issue.path[0] === name));
-  const names = refused.length > 0 ? refused : fields.slice(0, 1).map((f) => f.name);
+  // Never an empty list: no errors would let the form go on unchecked.
+  const names: FieldName[] = refused.length > 0 ? refused : ['amount'];
   return {
     corrections: {},
     errors: names.map((name) => ({ name, message: 'Valore non accettato.' })),

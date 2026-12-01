@@ -69,6 +69,8 @@
   position: sticky;
   left: 0;
   z-index: 1;
+  /* The edge the months slide under. */
+  box-shadow: inset -1px 0 var(--neutri-filo);
 }
 .shell .rent-table tbody th[scope='row'] {
   background: var(--neutri-superficie);

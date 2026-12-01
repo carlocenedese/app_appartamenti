@@ -70,6 +70,7 @@ describe('parseAmount and parseDate', () => {
     // Past the exact integers: not an amount, instead of an exception further on.
     expect(parseAmount('90071992547409,92')).toBeUndefined();
     expect(parseAmount('99999999999999')).toBeUndefined();
+    expect(parseAmount('-90071992547409,92')).toBeUndefined();
     expect(parseAmount('90071992547409,91')).toBe(Number.MAX_SAFE_INTEGER);
   });
 

@@ -254,7 +254,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         el(
           'p',
           'field-help',
-          "Un avviso TARI si conferma così com'è stato letto: qui i campi non si cambiano.",
+          "I dati letti di un avviso TARI non si cambiano: scegli solo l'appartamento.",
         ),
       );
     }
@@ -266,7 +266,12 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       for (const field of list) {
         const id = `campo-${field.name}`;
         const wrap = el('div', 'field');
-        const label = el('label', 'field-label', field.label + (field.required ? ' *' : ''));
+        // Shown, not filled in: no mark of a required field on a TARI notice.
+        const label = el(
+          'label',
+          'field-label',
+          field.label + (field.required && !tari ? ' *' : ''),
+        );
         label.htmlFor = id;
         const control =
           field.name === 'category' ? categoryInput(field) : el('input', 'field-input');
@@ -392,8 +397,9 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         (result) => {
           if (result.status === 'saved') {
             const saved = tari ? 'Avviso TARI salvato' : 'Bolletta salvata';
+            // A TARI notice makes no bill, so its PDF is never moved (review-data): nothing to say.
             input.toast(
-              result.moved
+              result.moved || tari
                 ? `${saved} in ${result.apartmentName}.`
                 : `${saved} in ${result.apartmentName}; il PDF è rimasto in Da_smistare.`,
             );
@@ -406,7 +412,9 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
             result.status === 'rejected'
               ? result.reason
               : result.status === 'duplicate'
-                ? 'Questa bolletta è già registrata.'
+                ? tari
+                  ? 'Questo avviso TARI è già registrato.'
+                  : 'Questa bolletta è già registrata.'
                 : result.status === 'possible-duplicate'
                   ? 'Forse questa bolletta è già registrata: controlla le bollette di questo appartamento.'
                   : 'Non è stato possibile salvare: la cartella va controllata.';
