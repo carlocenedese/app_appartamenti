@@ -50,7 +50,7 @@ import {
   markSettled,
   saveMessage,
 } from './settlement-data';
-import type { ActionOutcome, SettlementData, SettlementIo } from './settlement-data';
+import type { ActionOutcome, SettlementData, SettlementIo, TenantRow } from './settlement-data';
 import type { BillsData, BillsList } from './bills-data';
 import { renderRent } from './rent';
 import type { RentState } from './rent';
@@ -224,36 +224,28 @@ function demoSettlement(periodLabel?: string): SettlementData {
     months: number,
     costs: number,
     forfait: number,
-    remaining: number,
-    paid?: number,
-  ) => ({
+    paid: number | undefined,
+    state: TenantRow['state'],
+  ): TenantRow => ({
     tenantId,
     name,
     months,
     costs: c(costs),
     forfait: c(forfait),
     due: c(costs - forfait),
-    ...(paid === undefined || open ? {} : { paid: c(paid) }),
-    remaining: c(open ? costs - forfait : remaining),
-    mainRemaining: c(open ? costs - forfait : remaining),
-    state: (open
-      ? costs - forfait === 0
-        ? 'even'
-        : costs - forfait > 0
-          ? 'due'
-          : 'refund'
-      : remaining > 0
-        ? 'due'
-        : remaining === 0
-          ? 'settled'
-          : 'deposit') as 'due' | 'even' | 'refund' | 'settled' | 'deposit',
+    ...(paid === undefined ? {} : { paid: c(paid) }),
+    remaining: c(costs - forfait - (paid ?? 0)),
+    state,
+    ...(open || state === 'saldato' || state === 'deposit'
+      ? {}
+      : { settle: { main: c(costs - forfait), supplementary: c(0) } }),
   });
   const rows = [
-    row('t1', 'Marco T.', 12, 41860, 36000, 5860),
-    row('t2', 'Sofia B.', 12, 40215, 36000, 4215),
-    row('t3', 'Luca P.', 10, 30000, 30000, 0),
-    row('t4', 'Anna V.', 12, 30540, 36000, -5460),
-    row('t5', 'Irene C.', 12, 44685, 36000, 0, 8685),
+    row('t1', 'Marco T.', 12, 41860, 36000, undefined, 'da-pagare'),
+    row('t2', 'Sofia B.', 12, 40215, 36000, 2000, 'parziale'),
+    row('t3', 'Luca P.', 10, 30000, 30000, undefined, 'saldato'),
+    row('t4', 'Anna V.', 12, 30540, 36000, undefined, open ? 'da-restituire' : 'deposit'),
+    row('t5', 'Irene C.', 12, 44685, 36000, 8685, 'saldato'),
   ];
   return {
     status: 'loaded',
@@ -275,9 +267,7 @@ function demoSettlement(periodLabel?: string): SettlementData {
       items: 31,
       pending: open ? 3 : 0,
       unassigned: c(0),
-      toReceive: open
-        ? { amount: c(18760), names: ['Marco T.', 'Sofia B.', 'Irene C.'] }
-        : { amount: c(10075), names: ['Marco T.', 'Sofia B.'] },
+      toReceive: { amount: c(8075), names: ['Marco T.', 'Sofia B.'] },
       toReturn: { amount: c(5460), names: ['Anna V.'], withDeposit: !open },
       rows,
       categories: [
@@ -832,6 +822,19 @@ export async function showShellDemo(): Promise<void> {
     const today = now().today as ISODate;
     settlement(apartmentId, settlementPeriod.get(apartmentId)).then(
       (result) => {
+        if (result.status === 'period-refused') {
+          draw({
+            kind: 'period-refused',
+            reason: result.reason,
+            label: result.label,
+            periods: result.periods,
+            onPeriod: (label) => {
+              settlementPeriod.set(apartmentId, label);
+              showSettlement(outlet, apartmentId);
+            },
+          });
+          return;
+        }
         if (result.status !== 'loaded') {
           draw(
             result.status === 'missing' ||
@@ -842,6 +845,8 @@ export async function showShellDemo(): Promise<void> {
           );
           return;
         }
+        // The period stays while Robin is open, also when chosen by Robin (choice 1).
+        settlementPeriod.set(apartmentId, result.view.label);
         const io = settlementIo;
         const q = { apartmentId, periodLabel: result.view.label };
         // In the browser nothing is written: the actions say so.

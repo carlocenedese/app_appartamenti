@@ -13,8 +13,8 @@ const row = (over: Partial<TenantRow>): TenantRow => ({
   forfait: c(36000),
   due: c(5860),
   remaining: c(5860),
-  mainRemaining: c(5860),
-  state: 'due',
+  state: 'da-pagare',
+  settle: { main: c(5860), supplementary: c(0) },
   ...over,
 });
 const view = (over: Partial<SettlementView> = {}): SettlementView => ({
@@ -37,8 +37,8 @@ const view = (over: Partial<SettlementView> = {}): SettlementView => ({
       name: 'Anna V.',
       due: c(-5460),
       remaining: c(-5460),
-      mainRemaining: c(-5460),
       state: 'deposit',
+      settle: undefined,
     }),
     row({
       tenantId: 't3',
@@ -46,8 +46,8 @@ const view = (over: Partial<SettlementView> = {}): SettlementView => ({
       due: c(8685),
       paid: c(8685),
       remaining: c(0),
-      mainRemaining: c(0),
-      state: 'settled',
+      state: 'saldato',
+      settle: undefined,
     }),
   ],
   categories: [
@@ -129,7 +129,7 @@ describe('renderSettlement', () => {
       ...outlet.querySelectorAll<HTMLTableRowElement>('tbody tr:not(.settlement-detail)'),
     ];
     expect(rows.map((r) => r.querySelector('[role=img]')?.getAttribute('aria-label'))).toEqual([
-      'Da saldare',
+      'Da pagare',
       'Si restituisce con la caparra',
       'Saldato',
     ]);
@@ -180,10 +180,8 @@ describe('renderSettlement', () => {
     const panel = outlet.querySelector('.settle-panel');
     expect(document.activeElement).toBe(panel?.querySelector('h2'));
     const who = outlet.querySelector<HTMLSelectElement>('#saldo-inquilino');
-    expect([...(who?.options ?? [])].map((o) => o.text)).toEqual([
-      'Marco T. · residuo € 58,60',
-      'Anna V. · residuo - € 54,60',
-    ]);
+    // Anna leaves with the deposit and Irene is settled: only Marco.
+    expect([...(who?.options ?? [])].map((o) => o.text)).toEqual(['Marco T. · da saldare € 58,60']);
     const date = outlet.querySelector<HTMLInputElement>('#saldo-data');
     expect(date?.value).toBe('24/11/2026');
     if (date === null) throw new Error('no date');
@@ -202,13 +200,56 @@ describe('renderSettlement', () => {
     );
     expect(actions.toast).toHaveBeenCalledWith('Saldo di Marco T. segnato.');
     expect(actions.reload).toHaveBeenCalledOnce();
+    // Off until the data are read again.
+    expect(button('Segna saldato').disabled).toBe(true);
+    draw();
+    button('Segna un saldo').click();
     button('Annulla').click();
     expect(outlet.querySelector('.settle-panel')).toBeNull();
     expect(document.activeElement).toBe(button('Segna un saldo'));
   });
 
+  it('keeps the panel and its buttons after a refusal, and closes it with Escape', async () => {
+    draw();
+    actions.markSettled.mockResolvedValueOnce({ ok: false, text: 'I dati sono cambiati.' });
+    button('Segna un saldo').click();
+    button('Segna saldato').click();
+    await flush();
+    expect(actions.toast).toHaveBeenCalledWith('I dati sono cambiati.');
+    expect(actions.reload).not.toHaveBeenCalled();
+    expect(button('Segna saldato').disabled).toBe(false);
+    outlet
+      .querySelector('.settle-panel')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(outlet.querySelector('.settle-panel')).toBeNull();
+  });
+
+  it('keeps the choice of period when one cannot be shown', () => {
+    const onPeriod = vi.fn();
+    renderSettlement(outlet, {
+      kind: 'period-refused',
+      reason: 'ambiguous',
+      label: '2025-26',
+      periods: PERIODS,
+      onPeriod,
+    });
+    expect(texts('p.muted')).toEqual([
+      'Due contratti danno al periodo 2025-26 date diverse: controlla i contratti.',
+    ]);
+    const period = outlet.querySelector<HTMLSelectElement>('select');
+    if (period === null) throw new Error('no period');
+    expect(period.value).toBe('2025-26');
+    period.value = '2026-27';
+    period.dispatchEvent(new Event('change'));
+    expect(onPeriod).toHaveBeenCalledWith('2026-27');
+  });
+
   it('shows a provisional period without marks, and changes period', () => {
-    draw({ step: { state: 'provisional' }, pending: 2 });
+    draw({
+      step: { state: 'provisional' },
+      pending: 2,
+      rows: view().rows.map((r) => ({ ...r, settle: undefined })),
+    });
     expect(texts('.settlement-provisional')).toEqual([
       'Conguaglio provvisorio: il periodo non è ancora chiuso. 2 voci in attesa.',
     ]);

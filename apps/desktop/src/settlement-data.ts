@@ -13,9 +13,11 @@ import {
   SettlementInputError,
   UnreadableRecordsError,
   calcConguaglio,
+  continuousStays,
   excelFilePath,
   excelItems,
   formatEuro,
+  inSettlement,
   isoDate,
   loadAll,
   loadExcelInput,
@@ -24,6 +26,7 @@ import {
   markTenantSettled,
   monthsInPeriod,
   settlementPeriods,
+  settlementStatus,
 } from '@bollette/core';
 import type {
   Cents,
@@ -31,8 +34,10 @@ import type {
   CostCategory,
   ExcelInput,
   ISODate,
+  MarkCloseResult,
   PeriodClosed,
   SettlementMode,
+  SettlementStatus,
   Store,
   YearMonth,
 } from '@bollette/core';
@@ -41,11 +46,12 @@ import type { DocumentResult } from './documents';
 import type { TauriStore } from './tauri-store';
 
 /**
- * `due`: something left to receive; `settled`: nothing left, marked (closed period); `even`:
- * nothing to pay either way (open period); `refund`: to give back; `deposit`: to give back with
- * the deposit, to a tenant who left by the end of the period (decision of 26 November 2026).
+ * The state of the settlement of a tenant, as the Excel writes it (`settlementStatus`, R178,
+ * choice of user1 of 1 December 2026): `deposit` is `da-restituire` for a tenant whose stay in
+ * the apartment ends in the period, given back with the deposit (decision of 26 November 2026).
  */
-export type TenantState = 'due' | 'settled' | 'even' | 'refund' | 'deposit';
+export type TenantState =
+  'saldato' | 'parziale' | 'da-pagare' | 'da-restituire' | 'deposit' | 'versato-in-piu';
 
 export interface TenantRow {
   tenantId: string;
@@ -57,13 +63,17 @@ export interface TenantRow {
   forfait: Cents;
   /** `due` of the core: costs less the flat charge collected. */
   due: Cents;
-  /** What was marked settled (main and supplementary); undefined when nothing was marked. */
+  /** The settlement payments counted in the period (R172, as the Excel); undefined when none. */
   paid?: Cents;
-  /** What is left: the core's `remaining` when closed, else the due. */
+  /** Due less paid, as the Excel. */
   remaining: Cents;
-  /** What a main mark would settle now; 0 once marked: the next mark is the supplementary. */
-  mainRemaining: Cents;
   state: TenantState;
+  /**
+   * What «Segna un saldo» would mark, from the closing of the period (`closingOf`): the main and
+   * the supplementary left. Absent when the period is not closed, nothing is left, or the tenant
+   * leaves in the period (settled with the deposit, choice of user1).
+   */
+  settle?: { main: Cents; supplementary: Cents };
 }
 
 export type SettlementStep =
@@ -94,7 +104,19 @@ export interface SettlementView {
 const sum = (values: readonly number[]): Cents =>
   values.reduce((total, value) => total + value, 0) as Cents;
 
-/** The view of one period: pure, from the input and result of the core and its closing. */
+const STATE_OF: Record<SettlementStatus, TenantState> = {
+  saldato: 'saldato',
+  parziale: 'parziale',
+  'da pagare': 'da-pagare',
+  'da restituire': 'da-restituire',
+  'versato in più': 'versato-in-piu',
+};
+
+/**
+ * The view of one period: pure, from the input and result of the core and its closing (live or
+ * reopened). Paid, remaining and state as the Excel (choice of user1); what can be marked and the
+ * steps from the closing.
+ */
 export function settlementView(
   input: ExcelInput,
   result: ConguaglioResult,
@@ -105,42 +127,47 @@ export function settlementView(
   const tenancies = input.tenancies.filter(
     (t) => t.deleted !== true && t.apartmentId === input.apartment.id,
   );
-  const live = closed !== undefined && closed.status === 'closed' ? closed : undefined;
-  const marks = (tenantId: string): number | undefined => {
-    const close = input.closing;
-    if (live === undefined || close === undefined) return undefined;
-    const all = [...(close.settled ?? []), ...(close.supplementarySettled ?? [])].filter(
-      (s) => s.tenantId === tenantId,
-    );
-    return all.length === 0 ? undefined : all.reduce((t, s) => t + (s.amount ?? 0), 0);
-  };
+  const live = closed?.status === 'closed' ? closed : undefined;
+  // R172, as `buildConguaglioWorkbook`: the live confirmed settlement payments of the period.
+  const spans = input.periods ?? [period];
+  const payments = input.payments.filter(
+    (p) =>
+      p.deleted !== true &&
+      p.confirmed &&
+      p.apartmentId === input.apartment.id &&
+      p.kind === 'conguaglio' &&
+      inSettlement(p, period, spans),
+  );
   const rows = result.tenants.map((t): TenantRow => {
     const own = tenancies.filter((x) => x.tenantId === t.tenantId);
     const present = months.filter((m) => own.some((x) => x.from <= m && (x.to ?? m) >= m));
-    const ledger = live?.tenants.find((r) => r.tenantId === t.tenantId);
-    const remaining = ledger?.remaining ?? t.due;
-    const left = own.every((x) => x.to !== undefined && x.to <= period.to);
-    const paid = marks(t.tenantId);
+    const mine = payments.filter((p) => p.tenantId === t.tenantId);
+    const paid = sum(mine.map((p) => p.amount));
+    const status = settlementStatus(t.due, mine);
+    // The stay ends in the period: what is given back goes with the deposit (as deposit.ts).
+    const stay = continuousStays(own).at(-1);
+    const leaves = stay?.to !== undefined && period.from <= stay.to && stay.to <= period.to;
+    const ledger = live?.unsettled.includes(t.tenantId)
+      ? live.tenants.find((r) => r.tenantId === t.tenantId)
+      : undefined;
     return {
       tenantId: t.tenantId,
-      name: input.tenants.find((n) => n.id === t.tenantId)?.name ?? '',
+      name: input.tenants.find((n) => n.id === t.tenantId)?.name ?? 'Inquilino senza scheda',
       months: present.length,
       costs: (t.due + t.forfaitIncassato) as Cents,
       forfait: t.forfaitIncassato,
       due: t.due,
-      ...(paid === undefined ? {} : { paid: paid as Cents }),
-      remaining,
-      mainRemaining: ledger?.mainRemaining ?? t.due,
-      state:
-        remaining > 0
-          ? 'due'
-          : remaining < 0
-            ? left
-              ? 'deposit'
-              : 'refund'
-            : live === undefined
-              ? 'even'
-              : 'settled',
+      ...(mine.length === 0 ? {} : { paid }),
+      remaining: (t.due - paid) as Cents,
+      state: status === 'da restituire' && leaves ? 'deposit' : STATE_OF[status],
+      ...(ledger === undefined || leaves
+        ? {}
+        : {
+            settle: {
+              main: ledger.mainRemaining,
+              supplementary: (ledger.remaining - ledger.mainRemaining) as Cents,
+            },
+          }),
     };
   });
   const owe = rows.filter((r) => r.remaining > 0);
@@ -161,7 +188,7 @@ export function settlementView(
           // The day of the closing, as the core writes it (UTC).
           closedOn: live.closedAt.slice(0, 10),
           ...(live.sentOn === undefined ? {} : { sentOn: live.sentOn }),
-          settled: rows.length - live.unsettled.length,
+          settled: rows.filter((r) => !live.unsettled.includes(r.tenantId)).length,
         };
   return {
     label: period.label,
@@ -178,7 +205,7 @@ export function settlementView(
     toReturn: {
       amount: sum(back.map((r) => -r.remaining)),
       names: back.map((r) => r.name),
-      withDeposit: back.length > 0 && back.every((r) => r.state === 'deposit'),
+      withDeposit: back.some((r) => r.state === 'deposit'),
     },
     rows,
     categories,
@@ -201,7 +228,7 @@ export function tenantMessage(view: SettlementView, apartmentName: string): stri
   const first = (name: string) => name.split(' ')[0] ?? name;
   const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   const lines = [
-    `Ciao a tutti, ecco il conguaglio ${view.label} di ${apartmentName}: costi ${formatEuro(view.costs)}, forfait versati ${formatEuro(view.forfait)}.`,
+    `Ciao a tutti, ecco il conguaglio${view.step.state === 'provisional' ? ' provvisorio' : ''} ${view.label} di ${apartmentName}: costi ${formatEuro(view.costs)}, forfait versati ${formatEuro(view.forfait)}.`,
   ];
   const owe = view.rows.filter((r) => r.remaining > 0);
   if (owe.length > 0) {
@@ -238,6 +265,16 @@ export type SettlementData =
   | {
       status:
         'unreachable' | 'inconsistent' | 'unreadable' | 'missing' | 'no-period' | 'not-computable';
+    }
+  /**
+   * The chosen period cannot be shown: two contracts give it different dates (`ambiguous`), or
+   * the core cannot compute it; the other periods stay to choose from.
+   */
+  | {
+      status: 'period-refused';
+      reason: 'ambiguous' | 'not-computable';
+      label: string;
+      periods: PeriodChoice[];
     };
 
 /** Every settlement period of the live contracts of the apartment, oldest first, once each. */
@@ -286,15 +323,17 @@ export async function loadSettlementData(
     );
     const periods = periodsOf(contracts, apartment.annualitaStart);
     const month = query.today.slice(0, 7) as YearMonth;
+    const closingOfPeriod = (label: string) =>
+      loadPeriodClosing(store, { apartmentId: apartment.id, periodLabel: label }, query.today);
+    // Choice 1: the latest period over and not settled; a period the core refuses is skipped.
+    const seen = new Map<string, Awaited<ReturnType<typeof closingOfPeriod>>>();
     let chosen = periods.find((p) => p.label === query.periodLabel);
     if (chosen === undefined) {
       for (const p of [...periods].reverse().filter((x) => x.to < month)) {
-        const closing = await loadPeriodClosing(
-          store,
-          { apartmentId: apartment.id, periodLabel: p.label },
-          query.today,
-        );
-        if (!('state' in closing) || closing.state !== 'saldato') {
+        const closing = await closingOfPeriod(p.label);
+        seen.set(p.label, closing);
+        if (closing.status === 'refused') continue;
+        if (closing.status === 'open' || closing.state !== 'saldato') {
           chosen = p;
           break;
         }
@@ -302,17 +341,29 @@ export async function loadSettlementData(
     }
     chosen ??= periods.find((p) => p.from <= month && month <= p.to) ?? periods.at(-1);
     if (chosen === undefined) return { status: 'no-period' };
-    const q = { apartmentId: apartment.id, periodLabel: chosen.label };
-    const loaded = await loadExcelInput(store, q);
+    const { label } = chosen;
+    const refused = (reason: 'ambiguous' | 'not-computable'): SettlementData => ({
+      status: 'period-refused',
+      reason,
+      label,
+      periods,
+    });
+    const loaded = await loadExcelInput(store, { apartmentId: apartment.id, periodLabel: label });
     if (loaded.status === 'refused') {
-      return { status: loaded.reason === 'inconsistent-store' ? 'inconsistent' : 'no-period' };
+      if (loaded.reason === 'inconsistent-store') return { status: 'inconsistent' };
+      return refused(loaded.reason === 'ambiguous-period' ? 'ambiguous' : 'not-computable');
     }
-    const result = calcConguaglio(loaded.input);
-    const closing =
-      loaded.input.closing === undefined
-        ? undefined
-        : await loadPeriodClosing(store, q, query.today);
-    const closed = closing !== undefined && 'state' in closing ? closing : undefined;
+    let result;
+    try {
+      result = calcConguaglio(loaded.input);
+    } catch (error) {
+      if (error instanceof SettlementInputError) return refused('not-computable');
+      throw error;
+    }
+    // Live or reopened (choice 3 of user1): the core's closing, whatever its state.
+    const closing = seen.get(label) ?? (await closingOfPeriod(label));
+    const closed =
+      closing.status === 'closed' || closing.status === 'reopened' ? closing : undefined;
     return {
       status: 'loaded',
       view: settlementView(loaded.input, result, closed),
@@ -336,35 +387,63 @@ export interface SettlementIo {
 /** What an action did, in words for the screen (never the core's text, R386). */
 export type ActionOutcome = { ok: true; text: string } | { ok: false; text: string };
 
-const MARK_REFUSALS: Partial<Record<string, string>> = {
+type MarkRefusal = Extract<MarkCloseResult, { status: 'refused' }>['reason'];
+const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';
+const STALE = 'I dati sono cambiati: apri di nuovo il conguaglio e riprova.';
+const MARK_REFUSALS: Record<MarkRefusal, string> = {
   'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
   'not-closed': 'Il conguaglio non è chiuso: il saldo si segna dopo la chiusura.',
   'unknown-tenant': 'Questo inquilino non è nel conguaglio chiuso.',
+  'unknown-movement': STALE,
+  'missing-reason': AGAIN,
   'no-supplementary': 'Per questo inquilino non resta niente da segnare.',
+  'nothing-to-check': STALE,
+  'nothing-to-mark': STALE,
+  'invalid-input': STALE,
+  'use-supplementary': STALE,
 };
-const markText = (reason: string): string =>
-  MARK_REFUSALS[reason] ?? 'Non è stato possibile salvare. Riprova tra poco.';
 
-/** «Segna saldato» (P4a): the whole remaining of the tenant, main or else supplementary. */
+/**
+ * «Segna saldato» (P4a, choice 2): the whole of what is left, so the main settlement and then,
+ * if one is left too, the supplementary.
+ */
 export async function markSettled(
   io: SettlementIo,
   input: { apartmentId: string; periodLabel: string; row: TenantRow; on: ISODate },
 ): Promise<ActionOutcome> {
-  const result = await markTenantSettled(
-    io.store,
-    {
-      apartmentId: input.apartmentId,
-      periodLabel: input.periodLabel,
-      tenantId: input.row.tenantId,
-      on: input.on,
-      ...(input.row.mainRemaining === 0 ? { supplementary: true } : {}),
-    },
-    io.profileId,
-    io.clock,
-    io.newId,
-  );
-  if (result.status === 'refused') return { ok: false, text: markText(result.reason) };
-  return { ok: true, text: `Saldo di ${input.row.name} segnato.` };
+  const { row } = input;
+  const mark = (supplementary: boolean) =>
+    markTenantSettled(
+      io.store,
+      {
+        apartmentId: input.apartmentId,
+        periodLabel: input.periodLabel,
+        tenantId: row.tenantId,
+        on: input.on,
+        ...(supplementary ? { supplementary: true } : {}),
+      },
+      io.profileId,
+      io.clock,
+      io.newId,
+    );
+  const settle = row.settle;
+  if (settle === undefined) return { ok: false, text: MARK_REFUSALS['no-supplementary'] };
+  if (settle.main !== 0) {
+    const main = await mark(false);
+    if (main.status === 'refused') return { ok: false, text: MARK_REFUSALS[main.reason] };
+  }
+  if (settle.supplementary !== 0) {
+    const sup = await mark(true);
+    if (sup.status === 'refused') {
+      return settle.main === 0
+        ? { ok: false, text: MARK_REFUSALS[sup.reason] }
+        : {
+            ok: true,
+            text: `Saldo di ${row.name} segnato; il conguaglio supplementare non si è potuto segnare: riprova.`,
+          };
+    }
+  }
+  return { ok: true, text: `Saldo di ${row.name} segnato.` };
 }
 
 /** «Segna inviato»: the settlement was sent to the tenants today (F1). */
@@ -373,20 +452,26 @@ export async function markSent(
   input: { apartmentId: string; periodLabel: string; on: ISODate },
 ): Promise<ActionOutcome> {
   const result = await markPeriodSent(io.store, input, io.profileId, io.clock, io.newId);
-  if (result.status === 'refused') return { ok: false, text: markText(result.reason) };
+  if (result.status === 'refused') return { ok: false, text: MARK_REFUSALS[result.reason] };
   return { ok: true, text: 'Conguaglio segnato come inviato.' };
 }
 
-/** The words of a document written or refused (Excel and message). */
-export function documentText(result: DocumentResult, what: string): ActionOutcome {
-  if (result.status === 'written') return { ok: true, text: `${what} salvato in ${result.path}.` };
-  if (result.status !== 'failed' && result.reason === 'file-exists') {
-    return { ok: false, text: `${what} c'è già: spostalo o rinominalo per farne uno nuovo.` };
+/** The words of an Excel written or refused (never the core's text). */
+export function excelText(result: DocumentResult): ActionOutcome {
+  if (result.status === 'written') {
+    return { ok: true, text: `Excel salvato in ${result.path}.` };
   }
-  if (result.status !== 'failed' && result.reason === 'newer-data') {
-    return { ok: false, text: 'Alcuni dati sono di una versione più nuova di Robin: aggiorna.' };
-  }
-  return { ok: false, text: `Non è stato possibile creare ${what.toLowerCase()}.` };
+  const reason = result.status === 'failed' ? 'failed' : result.reason;
+  const texts: Partial<Record<string, string>> = {
+    'file-exists': "L'Excel di questo periodo c'è già: spostalo o rinominalo per farne uno nuovo.",
+    'newer-data': 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.',
+    'missing-tenant': 'Manca la scheda di un inquilino del periodo: aggiungila e riprova.',
+    'settlement-input': 'Il conguaglio di questo periodo non si può calcolare: controlla le rate.',
+    'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
+    'write-interrupted':
+      "La scrittura dell'Excel si è interrotta: cancella il file a metà nella cartella Excel e riprova.",
+  };
+  return { ok: false, text: texts[reason] ?? "Non è stato possibile creare l'Excel." };
 }
 
 /** «Esporta Excel»: the tenants' file of the period, never over an existing one. */
@@ -394,7 +479,7 @@ export async function exportExcel(
   io: SettlementIo,
   input: { apartmentId: string; periodLabel: string; today: ISODate },
 ): Promise<ActionOutcome> {
-  return documentText(await writeConguaglioExcel(io.store, input), "L'Excel");
+  return excelText(await writeConguaglioExcel(io.store, input));
 }
 
 /** «Salva come .txt»: beside the period's Excel folder, dated, never over an existing file. */
@@ -402,10 +487,11 @@ export async function saveMessage(
   io: SettlementIo,
   input: { apartmentName: string; periodLabel: string; today: ISODate; text: string },
 ): Promise<ActionOutcome> {
-  const path = excelFilePath({ name: input.apartmentName }, { label: input.periodLabel }).replace(
-    /\/Excel\/Conguaglio_([^/]+)\.xlsx$/,
-    `/Messaggio_conguaglio_$1_${input.today}.txt`,
-  );
+  const excel = excelFilePath({ name: input.apartmentName }, { label: input.periodLabel });
+  const name = /^(.+)\/Excel\/Conguaglio_([^/]+)\.xlsx$/.exec(excel);
+  // Never the text over the Excel path, should its name ever change.
+  if (name === null) return { ok: false, text: 'Non è stato possibile salvare il messaggio.' };
+  const path = `${name[1] ?? ''}/Messaggio_conguaglio_${name[2] ?? ''}_${input.today}.txt`;
   const outcome = await io.store.writeNewFile(path, new TextEncoder().encode(input.text));
   if (outcome === 'written') {
     return { ok: true, text: `Messaggio salvato in ${path.normalize('NFC')}.` };
@@ -415,5 +501,10 @@ export async function saveMessage(
         ok: false,
         text: "Il messaggio di oggi c'è già: spostalo o rinominalo per farne uno nuovo.",
       }
-    : { ok: false, text: 'Non è stato possibile salvare il messaggio.' };
+    : outcome === 'write-interrupted'
+      ? {
+          ok: false,
+          text: 'La scrittura si è interrotta: cancella il file a metà e riprova.',
+        }
+      : { ok: false, text: 'Non è stato possibile salvare il messaggio.' };
 }

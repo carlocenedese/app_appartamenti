@@ -9,12 +9,14 @@ La scheda Conguaglio di un appartamento: lo stato del periodo, i due riquadri «
 3. **Periodo non chiuso:** si vede il calcolo provvisorio con la sua nota; «Chiudi il conguaglio» e i suoi rifiuti vengono in un piano successivo.
 4. **Messaggio agli inquilini:** un testo unico composto dall'app con gli importi del core, con «Copia il testo» e «Salva come .txt». Restano fuori il messaggio per ogni inquilino e l'IBAN.
 
+5. **Dopo la revisione (secondo giro):** Versato, Residuo e Stato come nell'Excel (R172, R178); chi esce con la caparra resta fuori da «Segna un saldo»; il periodo riaperto mostra quanto resta secondo il core; il messaggio c'è anche a periodo provvisorio, e lo dice.
+
 ## Che cosa entra
 
 - `apps/desktop/src/settlement-data.ts`
   - `settlementView(input, result, closed?)`, pura:
-    - una riga per inquilino con mesi di presenza, quota costi, forfait incassato, dovuto (`due`), versato (somma dei saldi segnati), residuo (`remaining` del core se chiuso, altrimenti il dovuto) e stato;
-    - stato: residuo sopra zero «Da saldare»; zero «Saldato» (chiuso) o «In pari» (provvisorio); sotto zero «Da restituire», oppure «Si restituisce con la caparra» per chi è uscito entro la fine del periodo (decisione del 26 novembre);
+    - una riga per inquilino con mesi di presenza, quota costi, forfait incassato, dovuto (`due`), versato e residuo come nell'Excel (pagamenti di conguaglio, R172) e stato (`settlementStatus`, R178);
+    - «Si restituisce con la caparra» per chi lascia l'appartamento nel periodo (`continuousStays`); quello che resta da segnare viene dalla chiusura (`closingOf`), senza chi esce con la caparra;
     - riquadro: costi degli inquilini, forfait incassato, differenza (somma dei dovuti), voci trovate nell'estratto (`excelItems`), «Da ricevere» (somma dei residui positivi, con i nomi) e «Da restituire» (somma dei residui negativi, con i nomi);
     - bollette per tipologia: somma di `byCategory` degli inquilini e numero di voci di `excelItems`;
     - passi: provvisorio; oppure chiuso il, inviato il, saldati n/m (`closingOf`).

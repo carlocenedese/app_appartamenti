@@ -39,6 +39,14 @@ export type SettlementState =
   | { kind: 'loading' }
   | Extract<HomeState, { kind: 'error' }>
   | { kind: 'missing' | 'no-period' | 'not-computable' }
+  /** A period that cannot be shown, with the others still to choose from. */
+  | {
+      kind: 'period-refused';
+      reason: 'ambiguous' | 'not-computable';
+      label: string;
+      periods: PeriodChoice[];
+      onPeriod: (label: string) => void;
+    }
   | {
       kind: 'ready';
       view: SettlementView;
@@ -51,10 +59,11 @@ export type SettlementState =
 
 /** The sign and the word of each state, in the order of the legend. */
 const STATES: Record<TenantState, [string, string]> = {
-  due: ['todo', 'Da saldare'],
-  settled: ['ok', 'Saldato'],
-  even: ['ok', 'In pari'],
-  refund: ['refund', 'Da restituire'],
+  saldato: ['ok', 'Saldato'],
+  parziale: ['partial', 'Parziale'],
+  'da-pagare': ['todo', 'Da pagare'],
+  'versato-in-piu': ['todo', 'Versato in più'],
+  'da-restituire': ['refund', 'Da restituire'],
   deposit: ['refund', 'Si restituisce con la caparra'],
 };
 
@@ -81,9 +90,10 @@ function act(
     node.disabled = true;
     void run().then(
       (outcome) => {
-        node.disabled = false;
         actions.toast(outcome.text);
+        // Off until the data are read again: no second click in between.
         if (outcome.ok && changes) actions.reload();
+        else node.disabled = false;
       },
       () => {
         node.disabled = false;
@@ -207,9 +217,7 @@ function tenantsTable(view: SettlementView, apartmentId: string): HTMLElement[] 
     legendHeader(
       'Stato',
       'settlement-legend',
-      Object.values(STATES)
-        .filter(([, word], i, all) => all.findIndex(([, w]) => w === word) === i)
-        .map(([kind, word]) => ({ sign: mark(kind, word), word })),
+      Object.values(STATES).map(([kind, word]) => ({ sign: mark(kind, word), word })),
     ),
     open,
   );
@@ -252,6 +260,8 @@ function tenantsTable(view: SettlementView, apartmentId: string): HTMLElement[] 
       toggle,
     );
     const detail = el('tr', 'settlement-detail');
+    detail.id = `dettaglio-${row.tenantId}`;
+    more.setAttribute('aria-controls', detail.id);
     detail.hidden = true;
     const td = el('td');
     td.colSpan = 6;
@@ -354,7 +364,7 @@ function settlePanel(
   onClose: () => void,
 ): HTMLElement {
   const { view, actions, apartmentName, today } = state;
-  const open = view.rows.filter((r) => r.remaining !== 0);
+  const open = view.rows.filter((r) => r.settle !== undefined);
   const panel = el('section', 'card settle-panel');
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-labelledby', 'saldo-titolo');
@@ -381,7 +391,8 @@ function settlePanel(
   const who = el('select', 'field-input');
   who.id = 'saldo-inquilino';
   for (const r of open) {
-    const option = el('option', '', `${r.name} · residuo ${formatEuro(r.remaining)}`);
+    const left = (r.settle?.main ?? 0) + (r.settle?.supplementary ?? 0);
+    const option = el('option', '', `${r.name} · da saldare ${formatEuro(left as Cents)}`);
     option.value = r.tenantId;
     who.append(option);
   }
@@ -391,6 +402,7 @@ function settlePanel(
   date.value = screenDate(today);
   const error = el('p', 'field-error');
   error.id = 'saldo-data-errore';
+  error.setAttribute('role', 'alert');
   date.setAttribute('aria-describedby', error.id);
   const check = (): ISODate | undefined => {
     const iso = parseDate(date.value);
@@ -421,9 +433,9 @@ function settlePanel(
     confirm.disabled = cancel.disabled = true;
     void actions.markSettled(row, on).then(
       (outcome) => {
-        confirm.disabled = cancel.disabled = false;
         actions.toast(outcome.text);
         if (outcome.ok) actions.reload();
+        else confirm.disabled = cancel.disabled = false;
       },
       () => {
         confirm.disabled = cancel.disabled = false;
@@ -439,7 +451,7 @@ function settlePanel(
     el(
       'p',
       'field-help',
-      `${apartmentName}. Robin non segna saldato da solo: lo fai tu quando ricevi i soldi.`,
+      `${apartmentName}. Robin non segna saldato da solo: lo fai tu quando ricevi o restituisci i soldi.`,
     ),
     form,
   );
@@ -471,6 +483,28 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
     'not-computable':
       'Il conguaglio di questo periodo non si può calcolare: controlla contratti e inquilini.',
   } as const;
+  if (state.kind === 'period-refused') {
+    const bar = el('div', 'settlement-bar');
+    const choice = select(
+      'Periodo',
+      state.periods.map((p): [string, string] => [p.label, periodName(p)]),
+      state.onPeriod,
+    );
+    const chosen = choice.querySelector('select');
+    if (chosen !== null) chosen.value = state.label;
+    bar.append(choice);
+    outlet.replaceChildren(
+      bar,
+      el(
+        'p',
+        'muted',
+        state.reason === 'ambiguous'
+          ? `Due contratti danno al periodo ${state.label} date diverse: controlla i contratti.`
+          : `Il conguaglio del periodo ${state.label} non si può calcolare: controlla contratti, inquilini e rate.`,
+      ),
+    );
+    return;
+  }
   if (state.kind !== 'ready') {
     outlet.replaceChildren(el('p', 'muted', notes[state.kind]));
     return;
@@ -491,7 +525,7 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
   act(excel, actions, actions.exportExcel);
   bar.append(choice, el('span', 'spacer'), excel);
   const slot = el('div');
-  if (view.step.state !== 'provisional' && view.rows.some((r) => r.remaining !== 0)) {
+  if (view.rows.some((r) => r.settle !== undefined)) {
     const settle = btn('Segna un saldo', 'btn-primary');
     settle.addEventListener('click', () => {
       const panel = settlePanel(state, () => {
