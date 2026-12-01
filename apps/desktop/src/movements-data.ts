@@ -35,6 +35,7 @@ import type {
   Store,
   YearMonth,
 } from '@bollette/core';
+import { monthName } from './view-util';
 
 export interface MovementsIo {
   store: Store;
@@ -119,23 +120,6 @@ export interface MovementRow {
   counterparty?: string;
   proposal: Proposal;
 }
-
-const MONTHS = [
-  'gennaio',
-  'febbraio',
-  'marzo',
-  'aprile',
-  'maggio',
-  'giugno',
-  'luglio',
-  'agosto',
-  'settembre',
-  'ottobre',
-  'novembre',
-  'dicembre',
-];
-export const monthName = (m: string): string =>
-  `${MONTHS[Number(m.slice(5, 7)) - 1] ?? m} ${m.slice(0, 4)}`;
 
 /**
  * The movements to look at, from a dry run of the reconciliation (nothing written): the incoming

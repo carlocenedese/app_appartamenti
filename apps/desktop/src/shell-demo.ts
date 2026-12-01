@@ -4,6 +4,7 @@ import './home.css';
 import './folder-status.css';
 import './review.css';
 import './movements.css';
+import './apartments.css';
 import { ExtractionResultSchema, rentParts } from '@bollette/core';
 import type { YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
@@ -11,6 +12,8 @@ import { isTauri } from '@tauri-apps/api/core';
 import { assessFolder, folderActions } from './folder-data';
 import { renderFolderStatus } from './folder-status';
 import type { FolderActions } from './folder-status';
+import { renderApartments } from './apartments';
+import type { ApartmentsView } from './apartments';
 import { renderHome } from './home';
 import type { HomeState } from './home';
 import { loadHomeData } from './home-data';
@@ -63,6 +66,53 @@ const DEMO: Loaded = {
     ],
     settlements: [{ apartmentId: 'demo-1', periodLabel: '2025-26', closed: true, step: 'inviato' }],
   },
+  facts: [
+    {
+      id: 'demo-1',
+      locatore: 'Elena',
+      posti: 5,
+      tenants: 5,
+      contractTypes: ['1+1', '1+1', '1+1', '1+1', '1+1'],
+      periods: [
+        {
+          label: '2026-27',
+          settlement: 'annuale',
+          from: '2026-10' as YearMonth,
+          to: '2027-09' as YearMonth,
+        },
+      ],
+    },
+    {
+      id: 'demo-2',
+      locatore: 'Elena',
+      posti: 4,
+      tenants: 4,
+      contractTypes: ['3+2'],
+      periods: [
+        {
+          label: '2024-29',
+          settlement: 'intero-contratto',
+          from: '2024-04' as YearMonth,
+          to: '2029-03' as YearMonth,
+        },
+      ],
+    },
+    {
+      id: 'demo-3',
+      locatore: 'Paolo',
+      posti: 4,
+      tenants: 4,
+      contractTypes: ['1+1', '1+1', '1+1', '1+1'],
+      periods: [
+        {
+          label: '2026-27',
+          settlement: 'annuale',
+          from: '2026-10' as YearMonth,
+          to: '2027-09' as YearMonth,
+        },
+      ],
+    },
+  ],
 };
 
 // Invented reasons for the banners of screen 21, with `?stati` in the address (development only).
@@ -315,6 +365,8 @@ export async function showShellDemo(): Promise<void> {
   document.body.replaceChildren(root, toastHost);
   let data: Loaded | undefined;
   let home: HomeState = { kind: 'loading' };
+  // «Card | Tabella» of «Appartamenti»: kept while Robin is open, over every redraw.
+  let apartmentsView: ApartmentsView = 'card';
 
   // Where the keyboard continues after a redraw: nowhere (first draw), the new content (change
   // of page), or the selector that caused it (the old one is gone with the frame).
@@ -351,6 +403,15 @@ export async function showShellDemo(): Promise<void> {
         ...now(),
         ...(data?.userName === undefined ? {} : { userName: data.userName }),
         state: home,
+      });
+    } else if (route.page === 'appartamenti') {
+      renderApartments(outlet, {
+        state: home,
+        facts: data?.facts ?? [],
+        view: apartmentsView,
+        onView: (view) => {
+          apartmentsView = view;
+        },
       });
     } else if (route.page !== 'appartamento') {
       outlet.append(el('h1', '', pageTitle(route.page)));

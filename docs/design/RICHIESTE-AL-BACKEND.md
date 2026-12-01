@@ -20,6 +20,7 @@ Formato di ogni voce:
 
 - Vorrei: per ogni appartamento, il totale delle entrate e delle uscite riconciliate di ciascuno degli ultimi sei mesi, più il saldo di cassa a fine mese.
 - Perché: la veste «Banca moderna» mostra un grafico del flusso di cassa e una linea di andamento per appartamento. In `docs/design/vesti/` sono disegnati come esempio, non come dato.
+- Anche la schermata 05 (Appartamenti, piano 35) mostra il saldo di cassa di oggi in ogni card e nella tabella: finché il core non lo dà, non si vede.
 - Priorità: bassa
 - Risposta del coordinatore:
 

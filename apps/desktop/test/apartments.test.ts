@@ -1,0 +1,180 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { periodCell, periodText, renderApartments, subtitle } from '../src/apartments';
+import type { ApartmentsInput } from '../src/apartments';
+import type { ApartmentFacts } from '../src/home-data';
+import type { HomeModel } from '../src/home-model';
+import type { YearMonth } from '@bollette/core';
+
+const ym = (month: string) => month as YearMonth;
+
+const facts = (over: Partial<ApartmentFacts> = {}): ApartmentFacts => ({
+  id: 'a1',
+  locatore: 'Utente Uno',
+  posti: 5,
+  tenants: 4,
+  contractTypes: ['1+1', '1+1'],
+  periods: [{ label: '2026-27', settlement: 'annuale', from: ym('2026-10'), to: ym('2027-09') }],
+  ...over,
+});
+const model = (): HomeModel => ({
+  rows: [],
+  reviewCount: 0,
+  cards: [
+    {
+      apartmentId: 'a1',
+      name: 'Appartamento Uno',
+      level: 'todo',
+      label: '2 cose da fare',
+      href: '#/appartamenti/a1/affitti',
+    },
+    {
+      apartmentId: 'a2',
+      name: 'Appartamento Due',
+      level: 'ok',
+      label: 'Tutto a posto',
+      href: '#/appartamenti/a2/affitti',
+    },
+  ],
+});
+
+let outlet: HTMLElement;
+beforeEach(() => {
+  outlet = document.createElement('div');
+  document.body.replaceChildren(outlet);
+});
+function render(over: Partial<ApartmentsInput> = {}) {
+  renderApartments(outlet, {
+    state: { kind: 'ready', model: model() },
+    facts: [facts()],
+    view: 'card',
+    onView: () => undefined,
+    ...over,
+  });
+}
+const texts = (selector: string) =>
+  [...outlet.querySelectorAll(selector)].map((node) => node.textContent);
+
+describe('the words of an apartment', () => {
+  it('says the beds and the contracts in course', () => {
+    expect(subtitle(facts())).toBe('5 posti · contratti 1+1');
+    expect(subtitle(facts({ posti: 1, contractTypes: ['3+2'] }))).toBe('1 posto · contratto 3+2');
+    expect(subtitle(facts({ contractTypes: ['1+1', '4+4', 'altro'] }))).toBe(
+      '5 posti · contratti 1+1, 4+4 e di altro tipo',
+    );
+    expect(subtitle(facts({ contractTypes: [] }))).toBe('5 posti');
+  });
+
+  it('says the period in course, by lease year or for the whole contract', () => {
+    expect(periodText(facts().periods)).toBe('2026-27 · ottobre – settembre');
+    const whole: ApartmentFacts['periods'] = [
+      { label: '2024-29', settlement: 'intero-contratto', from: ym('2024-04'), to: ym('2029-03') },
+    ];
+    expect(periodText(whole)).toBe('2024-29 · aprile 2024 – marzo 2029');
+    expect(periodCell(facts().periods)).toEqual([
+      ['Annualità 2026-27', '1 ottobre – 30 settembre'],
+    ]);
+    // A short period: the last day of its own month, the same in every time zone.
+    expect(
+      periodCell([
+        { label: '2027-28', settlement: 'annuale', from: ym('2027-10'), to: ym('2028-02') },
+      ]),
+    ).toEqual([['Annualità 2027-28', '1 ottobre – 29 febbraio']]);
+    expect(periodCell(whole)).toEqual([['Contratto 2024-29', 'aprile 2024 – marzo 2029']]);
+    expect(periodText([{ label: '2026-27' }])).toBe('2026-27');
+    expect(periodText([])).toBe('Nessun periodo in corso');
+    expect(periodCell([])).toEqual([['Nessun periodo in corso', '']]);
+  });
+});
+
+describe('renderApartments', () => {
+  it('shows one card for each apartment, the whole card a link', () => {
+    render();
+    expect(texts('h1')).toEqual(['Appartamenti']);
+    const cards = [...outlet.querySelectorAll<HTMLAnchorElement>('a.apartment-card')];
+    expect(cards.map((a) => a.getAttribute('href'))).toEqual([
+      '#/appartamenti/a1/affitti',
+      '#/appartamenti/a2/affitti',
+    ]);
+    const [first, second] = cards;
+    expect(first?.querySelector('.card-name')?.textContent).toBe('Appartamento Uno');
+    expect(first?.querySelector('.card-note')?.textContent).toBe('5 posti · contratti 1+1');
+    expect(first?.querySelector('.status')?.textContent).toBe('2 cose da fare');
+    expect([...(first?.querySelectorAll('dt') ?? [])].map((n) => n.textContent)).toEqual([
+      'Periodo in corso',
+      'Inquilini',
+      'Locatore',
+    ]);
+    expect([...(first?.querySelectorAll('dd') ?? [])].map((n) => n.textContent)).toEqual([
+      '2026-27 · ottobre – settembre',
+      '4/5',
+      'Utente Uno',
+    ]);
+    // No facts for it: the name and the state only, nothing invented.
+    expect(second?.querySelector('dl')).toBeNull();
+    // The cash balance is not computed by the core yet: not drawn.
+    expect(outlet.textContent).not.toContain('Saldo di cassa');
+  });
+
+  it('shows the table, one link for each row and the state as a sign with its legend', () => {
+    render({ view: 'tabella' });
+    expect(outlet.querySelector('a.apartment-card')).toBeNull();
+    // The «Stato» header holds its legend too: only its own words here.
+    expect(
+      [...outlet.querySelectorAll('thead th')].map((th) => th.firstChild?.textContent),
+    ).toEqual(['Appartamento', 'Periodo in corso', 'Inquilini', 'Locatore', 'Stato', 'Apri']);
+    const rows = [...outlet.querySelectorAll('tbody tr')];
+    expect(rows).toHaveLength(2);
+    const first = rows[0];
+    const links = [...(first?.querySelectorAll('a') ?? [])];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['#/appartamenti/a1/affitti']);
+    expect(links[0]?.textContent).toBe('Appartamento Uno');
+    expect(first?.textContent).toContain('Annualità 2026-27');
+    expect(first?.textContent).toContain('1 ottobre – 30 settembre');
+    expect(first?.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('2 cose da fare');
+    // The legend of the signs opens from a button, on hover and on focus.
+    const info = outlet.querySelector<HTMLButtonElement>('thead button');
+    const legend = document.getElementById(info?.getAttribute('aria-describedby') ?? '');
+    expect(legend?.getAttribute('role')).toBe('tooltip');
+    expect(legend?.textContent).toContain('In regola');
+    expect(legend?.textContent).toContain('Da fare');
+    expect(legend?.textContent).toContain('In ritardo');
+    // Escape closes it until the focus leaves.
+    info?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(info?.parentElement?.classList.contains('legend-closed')).toBe(true);
+    info?.dispatchEvent(new Event('blur'));
+    expect(info?.parentElement?.classList.contains('legend-closed')).toBe(false);
+  });
+
+  it('changes view from the choice, keeping the focus on it', () => {
+    const onView = vi.fn();
+    render({ onView });
+    const table = outlet.querySelector<HTMLInputElement>('input[value="tabella"]');
+    if (table === null) throw new Error('no choice');
+    table.focus();
+    table.checked = true;
+    table.dispatchEvent(new Event('change'));
+    expect(onView).toHaveBeenCalledWith('tabella');
+    expect(outlet.querySelector('table')).not.toBeNull();
+    expect(document.activeElement).toBe(table);
+  });
+
+  it('says so when the group has no apartments', () => {
+    render({ state: { kind: 'ready', model: { ...model(), cards: [] } }, facts: [] });
+    expect(outlet.textContent).toContain('Non ci sono ancora appartamenti nel gruppo.');
+    expect(outlet.querySelector('fieldset')).toBeNull();
+  });
+
+  it('shows the loading blocks and the error of the folder, as the Home', () => {
+    render({ state: { kind: 'loading' } });
+    expect(outlet.getAttribute('aria-busy')).toBe('true');
+    expect(outlet.querySelectorAll('.placeholder-card')).toHaveLength(3);
+    const onRetry = vi.fn();
+    render({ state: { kind: 'error', reason: 'failed', onRetry } });
+    expect(outlet.hasAttribute('aria-busy')).toBe(false);
+    expect(outlet.querySelector('[role="alert"]')?.textContent).toContain(
+      'Robin non è riuscito a preparare la pagina.',
+    );
+    outlet.querySelector<HTMLButtonElement>('.page-error button')?.click();
+    expect(onRetry).toHaveBeenCalled();
+  });
+});
