@@ -158,6 +158,12 @@ describe('renderShell', () => {
     render({ page: 'appartamento', apartmentId: 'gone', tab: 'bollette' });
     expect(root.querySelector('.apartment-head')).toBeNull();
     expect(root.querySelector('nav.tabs')).toBeNull();
+    // Said, with the way back to the list.
+    expect(root.querySelector('main h1')?.textContent).toBe('Appartamento non trovato');
+    expect(root.querySelector('main p a')?.getAttribute('href')).toBe('#/appartamenti');
+    // Not before the apartments are known.
+    render({ page: 'appartamento', apartmentId: 'gone', tab: 'bollette' }, { apartments: [] });
+    expect(root.querySelector('main h1')).toBeNull();
   });
 
   it('gives the page a main area that can take the focus, and a way to jump to it', () => {

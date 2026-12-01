@@ -100,7 +100,7 @@ describe('correctionsFrom', () => {
     });
     expect(corrections).toEqual({});
     expect(errors).toEqual([
-      { name: 'supplier', message: 'Scrivi fornitore.' },
+      { name: 'supplier', message: 'Scrivi il fornitore.' },
       { name: 'dueDate', message: 'Scrivi una data come 20/12/2026.' },
       { name: 'amount', message: 'Scrivi un importo come 46,20.' },
     ]);
@@ -109,7 +109,7 @@ describe('correctionsFrom', () => {
   it('asks for the required fields not read, and checks the order of the period', () => {
     const empty = reviewFields(reading({ category: null, kind: 'bill' }));
     expect(correctionsFrom(empty, {}).errors).toEqual([
-      { name: 'category', message: 'Scrivi tipo.' },
+      { name: 'category', message: 'Scegli il tipo.' },
     ]);
     expect(correctionsFrom(fields, { periodEnd: '30/09/2026' }).errors).toEqual([
       { name: 'periodEnd', message: 'Il periodo finisce prima di cominciare.' },

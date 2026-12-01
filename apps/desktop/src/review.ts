@@ -35,8 +35,8 @@ export interface ReviewInput {
   onDone: () => void;
 }
 
+/** From two items on (one has its own sentence). */
 const COUNT = [
-  'Una voce aspetta',
   'Due voci aspettano',
   'Tre voci aspettano',
   'Quattro voci aspettano',
@@ -53,7 +53,9 @@ function heading(count: number): HTMLElement {
       'muted',
       count === 0
         ? 'Niente da rivedere.'
-        : `${COUNT[count - 1] ?? `${String(count)} voci aspettano`} la tua conferma: finché non confermi, non entrano nei dati.`,
+        : count === 1
+          ? 'Una voce aspetta la tua conferma: finché non la confermi, non entra nei dati.'
+          : `${COUNT[count - 2] ?? `${String(count)} voci aspettano`} la tua conferma: finché non confermi, non entrano nei dati.`,
     ),
   );
   head.append(text);
@@ -98,6 +100,21 @@ function sign(field: ReviewField, id: string): HTMLElement {
   node.setAttribute('role', 'img');
   node.setAttribute('aria-label', sure ? 'letto con sicurezza' : 'da controllare');
   return node;
+}
+
+/**
+ * A field in error, or no longer: its check «letto con sicurezza» is hidden then (review.css), and
+ * not read out either, so only the error describes it.
+ */
+function markInvalid(control: HTMLElement, invalid: boolean): void {
+  if (invalid) control.setAttribute('aria-invalid', 'true');
+  else control.removeAttribute('aria-invalid');
+  // Only the green check gives way; «da controllare» still says something true.
+  const hidden = invalid && control.nextElementSibling?.classList.contains('sign-ok') === true;
+  control.setAttribute(
+    'aria-describedby',
+    hidden ? `${control.id}-errore` : `${control.id}-segno ${control.id}-errore`,
+  );
 }
 
 export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
@@ -259,8 +276,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         control.addEventListener('blur', () => {
           const { errors: found } = correctionsFrom([field], { [field.name]: control.value });
           error.textContent = found[0]?.message ?? '';
-          if (found.length > 0) control.setAttribute('aria-invalid', 'true');
-          else control.removeAttribute('aria-invalid');
+          markInvalid(control, found.length > 0);
         });
         const row = el('div', 'field-row');
         row.append(control, sign(field, `${id}-segno`));
@@ -345,8 +361,10 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       for (const [name, node] of errors)
         node.textContent = found.find((e) => e.name === name)?.message ?? '';
       for (const [name, control] of inputs) {
-        if (found.some((e) => e.name === name)) control.setAttribute('aria-invalid', 'true');
-        else control.removeAttribute('aria-invalid');
+        markInvalid(
+          control,
+          found.some((e) => e.name === name),
+        );
       }
       if (found.length > 0) {
         inputs.get(found[0]?.name as FieldName)?.focus();

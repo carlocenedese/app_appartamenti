@@ -118,6 +118,8 @@
 }
 .review-actions {
   display: flex;
+  /* The column of the fields is narrow: three buttons go on two lines rather than out of it. */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--spazio-12);
 }
@@ -129,4 +131,9 @@
 .symbol-large {
   width: 96px;
   height: 96px;
+}
+
+/* A field in error is not «letto con sicurezza» any more: the check gives way to the error. */
+[aria-invalid='true'] + .sign-ok {
+  visibility: hidden;
 }

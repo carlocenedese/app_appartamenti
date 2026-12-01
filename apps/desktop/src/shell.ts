@@ -236,6 +236,13 @@ export function renderShell(
       : undefined;
   if (apartment !== undefined && route.page === 'appartamento') {
     main.append(...apartmentHead(apartment, route.tab));
+  } else if (route.page === 'appartamento' && input.apartments.length > 0) {
+    // An address of an apartment the group does not have (removed, or typed by hand).
+    const back = link('', { page: 'appartamenti' }, false);
+    back.textContent = 'Vai agli appartamenti';
+    const text = el('p', '', 'Questo appartamento non è nel gruppo. ');
+    text.append(back);
+    main.append(el('h1', '', 'Appartamento non trovato'), text);
   }
   const outlet = el('div', 'page');
   main.append(outlet);

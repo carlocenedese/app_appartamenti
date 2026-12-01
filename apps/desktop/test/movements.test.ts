@@ -139,6 +139,23 @@ describe('renderMovements', () => {
     expect(button('Conferma la proposta').disabled).toBe(true);
   });
 
+  it('says when a chosen month takes nothing, and when no month is chosen', async () => {
+    draw();
+    button('Scegli i mesi').click();
+    await flush();
+    const chips = () => [...outlet.querySelectorAll<HTMLButtonElement>('.chip-toggle')];
+    chips()[3]?.click();
+    expect(outlet.querySelector('.effect .list-title')?.textContent).toBe(
+      '€ 960,00 = 2 mesi di affitto e forfait di Giulia R.; gennaio 2027 resta senza importo: toglilo.',
+    );
+    expect(button('Conferma la proposta').disabled).toBe(true);
+    for (const i of [1, 2, 3]) chips()[i]?.click();
+    expect(outlet.querySelector('.effect .list-title')?.textContent).toBe(
+      'Scegli almeno un mese per € 960,00.',
+    );
+    expect(button('Conferma la proposta').disabled).toBe(true);
+  });
+
   it('excludes the selected movements with the reason chosen', async () => {
     draw();
     expect(button('Escludi con motivo').disabled).toBe(true);

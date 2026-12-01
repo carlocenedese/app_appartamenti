@@ -407,7 +407,8 @@ export async function showShellDemo(): Promise<void> {
     content.append(el('p', 'muted', 'Carico i movimenti…'));
     const io = movementsIo;
     if (io === undefined) {
-      renderMovements(content, demoMovements());
+      // The answers of the page are said in the browser too, as inside the app.
+      renderMovements(content, { ...demoMovements(), toast, onDone: () => load() });
       return;
     }
     void import('./movements-data').then(async (m) => {

@@ -49,6 +49,14 @@ const LABELS: Record<FieldName, string> = {
   amount: 'Importo',
 };
 const REQUIRED = new Set<FieldName>(['category', 'supplier', 'periodStart', 'periodEnd', 'amount']);
+/** What a required field left empty says. */
+const MISSING: Partial<Record<FieldName, string>> = {
+  category: 'Scegli il tipo.',
+  supplier: 'Scrivi il fornitore.',
+  periodStart: "Scrivi l'inizio del periodo.",
+  periodEnd: 'Scrivi la fine del periodo.',
+  amount: "Scrivi l'importo.",
+};
 const DATES = new Set<FieldName>(['issueDate', 'dueDate', 'periodStart', 'periodEnd']);
 const ORDER: readonly FieldName[] = [
   'category',
@@ -151,13 +159,13 @@ export function correctionsFrom(
     const text = (typed[field.name] ?? field.text).trim();
     if (sameValue(field, text)) {
       if (field.required && text === '') {
-        errors.push({ name: field.name, message: `Scrivi ${field.label.toLowerCase()}.` });
+        errors.push({ name: field.name, message: MISSING[field.name] ?? 'Campo obbligatorio.' });
       }
       continue;
     }
     if (text === '') {
       if (field.required)
-        errors.push({ name: field.name, message: `Scrivi ${field.label.toLowerCase()}.` });
+        errors.push({ name: field.name, message: MISSING[field.name] ?? 'Campo obbligatorio.' });
       continue;
     }
     if (field.name === 'amount') {

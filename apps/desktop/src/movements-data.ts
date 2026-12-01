@@ -254,7 +254,10 @@ export async function confirmMonths(
   row: MovementRow,
   input: { tenantId: string; chosen: readonly YearMonth[]; rememberPayer: boolean },
 ): Promise<ConfirmResult> {
-  if (row.proposal.kind !== 'income') return { status: 'refused', reason: 'not-income' };
+  // Only a credit is shared over months (`rentParts` throws for anything else).
+  if (row.proposal.kind !== 'income' || row.amount <= 0) {
+    return { status: 'refused', reason: 'not-income' };
+  }
   const { months } = await monthsFor(io, row, input.tenantId);
   const { parts, leftover } = rentParts(months, input.chosen, row.amount);
   if (leftover !== 0 || parts.length === 0) return { status: 'refused', reason: 'leftover' };
