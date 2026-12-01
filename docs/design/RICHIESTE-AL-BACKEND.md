@@ -113,3 +113,10 @@ Formato di ogni voce:
 - Perché: la schermata 08 (piano 39) offre in «Segna un saldo» quello che il segno scrive davvero, togliendo l'eccedenza a mano (scorciatoia segnata nel codice); va tolta quando il core è d'accordo con sé stesso.
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G14 Inquilini (09): documenti richiesti e passi del subentro
+
+- Vorrei: (1) per ogni inquilino e annualità i documenti richiesti dalla sezione 31 (modulo caparra, modulo caparra firmato, contratto di pertinenza, registrazione all'Agenzia delle Entrate; per un cessionario la traccia dell'inquilino sostituito; per chi esce il modulo firmato di restituzione) con quali ci sono e quali mancano, e il codice del cruscotto quando ne manca uno; (2) lo stato di un subentro in corso (a che passo è, su quanti), per «Subentro al passo n di 6» e «Continua il subentro».
+- Perché: la schermata 09 (piano 40) mostra la colonna Documenti con la sua legenda e l'avviso del subentro con il passo. Oggi il core non registra né i documenti per inquilino né i passi del subentro: la colonna è nascosta e l'avviso dice solo chi esce e chi entra.
+- Priorità: media
+- Risposta del coordinatore:

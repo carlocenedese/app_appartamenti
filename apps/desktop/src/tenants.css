@@ -1,0 +1,48 @@
+/*
+ * «Inquilini» (tenants.ts; Figma 09). The table from movements.css, the period bar from
+ * settlement.css, the banner from folder-status.css, the «i» of «Situazione» from apartments.css,
+ * the ring of «Cessionario» (.sign-soon) from bills.css.
+ * Loaded only with the frame.
+ */
+.shell .tenants-table th[scope='row'] {
+  padding: var(--spazio-12) var(--spazio-16);
+  border-top: 1px solid var(--neutri-filo);
+  background: none;
+  color: var(--testo-primario);
+  font-size: var(--tipo-corpo);
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* Nothing in a row breaks across lines: the table scrolls instead (Figma, minimum 970). */
+.shell .tenants-table th,
+.shell .tenants-table td {
+  white-space: nowrap;
+}
+.tenant-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
+}
+.tenants-table .avatar {
+  width: 32px;
+  height: 32px;
+  background: var(--secondario-tenue);
+}
+.tenants-table .list-title-plain {
+  display: block;
+}
+.tenants-table th[scope='row'] .list-title-plain {
+  font-weight: var(--peso-forte);
+}
+.tenants-table .list-detail {
+  display: block;
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  font-weight: var(--peso-normale);
+}
+.shell .tenants-table .state {
+  text-align: center;
+}
+.tenants-table .dash {
+  color: var(--testo-secondario);
+}

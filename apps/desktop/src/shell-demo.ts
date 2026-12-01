@@ -8,6 +8,7 @@ import './apartments.css';
 import './rent.css';
 import './bills.css';
 import './settlement.css';
+import './tenants.css';
 import { ExtractionResultSchema, rentParts } from '@bollette/core';
 import type {
   Account,
@@ -53,6 +54,10 @@ import {
 import type { ActionOutcome, SettlementData, SettlementIo, TenantRow } from './settlement-data';
 import type { BillsData, BillsList } from './bills-data';
 import { renderRent } from './rent';
+import { renderTenants } from './tenants';
+import type { TenantsState } from './tenants';
+import { loadTenantsData } from './tenants-data';
+import type { TenantLine, TenantsData } from './tenants-data';
 import type { RentState } from './rent';
 import { loadRentData, rentGrid } from './rent-data';
 import type { RentData } from './rent-data';
@@ -145,6 +150,80 @@ const DEMO: Loaded = {
     },
   ],
 };
+
+// Invented tenants of screen 09 (the same for every apartment in the browser): Anna leaves at the
+// end of December and Chiara takes her place.
+function demoTenants(periodLabel?: string): TenantsData {
+  const c = (n: number) => n as Cents;
+  const open = periodLabel !== '2025-26';
+  const line = (
+    tenantId: string,
+    name: string,
+    room: string,
+    from: string,
+    rent: number,
+    on: string,
+    more: Partial<TenantLine> = {},
+  ): TenantLine => ({
+    tenantId,
+    name,
+    room,
+    situation: 'normale',
+    stay: { from: from as YearMonth, to: '2027-09' as YearMonth },
+    rent: c(rent),
+    forfait: c(3000),
+    deposit: { state: 'versata', amount: c(50000), on: on as ISODate },
+    notes: 0,
+    ...more,
+  });
+  return {
+    status: 'loaded',
+    periods: [
+      { label: '2025-26', from: '2025-10', to: '2026-09', settlement: 'annuale' },
+      { label: '2026-27', from: '2026-10', to: '2027-09', settlement: 'annuale' },
+    ] as TenantsData extends { periods: infer P } ? P : never,
+    view: {
+      label: open ? '2026-27' : '2025-26',
+      from: (open ? '2026-10' : '2025-10') as YearMonth,
+      to: (open ? '2027-09' : '2026-09') as YearMonth,
+      rows: [
+        line('t1', 'Marco T.', 'camera 1', '2025-10', 45000, '2025-09-22'),
+        line('t2', 'Sofia B.', 'camera 2', '2025-10', 45000, '2025-09-20', { notes: 1 }),
+        line('t3', 'Luca P.', 'camera 3', '2025-12', 43000, '2025-11-25', {
+          situation: 'cessionario',
+          notes: 2,
+        }),
+        line('t4', 'Anna V.', 'camera 4', '2025-10', 45000, '2025-09-21', {
+          stay: { from: '2025-10' as YearMonth, to: '2026-12' as YearMonth },
+          notes: 3,
+          ...(open
+            ? { situation: 'uscita', deposit: { state: 'da-restituire', amount: c(50000) } }
+            : {}),
+        }),
+        ...(open
+          ? [
+              line('t6', 'Chiara M.', 'camera 4', '2027-01', 45000, '2026-12-20', {
+                situation: 'cessionario',
+                stay: { from: '2027-01' as YearMonth, to: '2027-09' as YearMonth },
+                deposit: { state: 'mancante', amount: c(50000) },
+              }),
+            ]
+          : []),
+        line('t5', 'Irene C.', 'camera 5', '2025-10', 47000, '2025-09-18'),
+      ],
+      handovers: open
+        ? [
+            {
+              out: 'Anna V.',
+              lastDay: '2026-12-31' as ISODate,
+              in: 'Chiara M.',
+              month: '2027-01' as YearMonth,
+            },
+          ]
+        : [],
+    },
+  };
+}
 
 // Invented rents of screen 06 (the same for every apartment in the browser): November in course,
 // October covered by a statement.
@@ -577,6 +656,9 @@ export async function showShellDemo(): Promise<void> {
   let settlement = (_apartmentId: string, periodLabel?: string): Promise<SettlementData> =>
     Promise.resolve(demoSettlement(periodLabel));
   let settlementIo: SettlementIo | undefined;
+  // «Inquilini» (09): invented in the browser, the folder inside the app.
+  let tenants = (_apartmentId: string, periodLabel?: string): Promise<TenantsData> =>
+    Promise.resolve(demoTenants(periodLabel));
   let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
@@ -628,6 +710,12 @@ export async function showShellDemo(): Promise<void> {
     bills = (apartmentId, periodLabel) => loadBillsData(store, { apartmentId, periodLabel });
     settlement = (apartmentId, periodLabel) =>
       loadSettlementData(store, {
+        apartmentId,
+        today: now().today as ISODate,
+        ...(periodLabel === undefined ? {} : { periodLabel }),
+      });
+    tenants = (apartmentId, periodLabel) =>
+      loadTenantsData(store, {
         apartmentId,
         today: now().today as ISODate,
         ...(periodLabel === undefined ? {} : { periodLabel }),
@@ -713,6 +801,12 @@ export async function showShellDemo(): Promise<void> {
       if (known !== undefined) showSettlement(outlet, known.id);
       else if (data === undefined) {
         renderSettlement(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
+    } else if (route.page === 'appartamento' && route.tab === 'inquilini') {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showTenants(outlet, known.id);
+      else if (data === undefined) {
+        renderTenants(outlet, home.kind === 'error' ? home : { kind: 'loading' });
       }
     } else if (route.page !== 'appartamento') {
       outlet.append(el('h1', '', pageTitle(route.page)));
@@ -890,6 +984,41 @@ export async function showShellDemo(): Promise<void> {
                     }),
             toast,
             reload: () => load(),
+          },
+        });
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  // «Inquilini»: the period chosen stays while Robin is open.
+  const tenantsPeriod = new Map<string, string>();
+  let tenantsTurn = 0;
+  const showTenants = (outlet: HTMLElement, apartmentId: string): void => {
+    const mine = (tenantsTurn += 1);
+    const draw = (state: TenantsState): void => {
+      if (mine === tenantsTurn && outlet.isConnected) renderTenants(outlet, state);
+    };
+    renderTenants(outlet, { kind: 'loading' });
+    const retry = (): void => showTenants(outlet, apartmentId);
+    tenants(apartmentId, tenantsPeriod.get(apartmentId)).then(
+      (result) => {
+        if (result.status !== 'loaded') {
+          draw(
+            result.status === 'missing' || result.status === 'no-period'
+              ? { kind: result.status }
+              : { kind: 'error', reason: result.status, onRetry: retry },
+          );
+          return;
+        }
+        tenantsPeriod.set(apartmentId, result.view.label);
+        draw({
+          kind: 'ready',
+          view: result.view,
+          periods: result.periods,
+          onPeriod: (label) => {
+            tenantsPeriod.set(apartmentId, label);
+            showTenants(outlet, apartmentId);
           },
         });
       },
