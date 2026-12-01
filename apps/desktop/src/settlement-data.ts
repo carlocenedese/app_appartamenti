@@ -310,7 +310,7 @@ export function depositTenancies(
 }
 
 /** Every settlement period of the live contracts of the apartment, oldest first, once each. */
-function periodsOf(
+export function periodsOf(
   contracts: readonly { start: YearMonth; end: YearMonth; settlement: SettlementMode }[],
   annualitaStart: Parameters<typeof settlementPeriods>[1],
 ): PeriodChoice[] {

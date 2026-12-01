@@ -1,0 +1,243 @@
+/**
+ * «Inquilini» of an apartment (Figma 09, plan 40): for one period, a row for each tenant with
+ * situation, stay, rent and flat charge, deposit and notes, and the takeovers still to come.
+ * Read only: everything comes from the records the core writes, nothing is computed anew.
+ */
+import {
+  ApartmentSchema,
+  ContractSchema,
+  NoteSchema,
+  PaymentSchema,
+  TenancySchema,
+  TenantSchema,
+  UnreadableRecordsError,
+  addMonths,
+  continuousStays,
+  depositChecks,
+  lastDayOfMonth,
+  loadAll,
+  withContractEnds,
+} from '@bollette/core';
+import type {
+  Cents,
+  Contract,
+  ISODate,
+  Note,
+  Payment,
+  Store,
+  Tenancy,
+  Tenant,
+  YearMonth,
+} from '@bollette/core';
+import { depositTenancies, periodsOf } from './settlement-data';
+import type { PeriodChoice } from './settlement-data';
+
+/** `uscita`: the stay ends in the period; `cessionario`: it began with a takeover (spec §31). */
+export type Situation = 'normale' | 'cessionario' | 'uscita';
+
+export type DepositLine =
+  | { state: 'versata'; amount: Cents; on: ISODate }
+  | { state: 'restituita' | 'da-restituire' | 'mancante'; amount: Cents }
+  | { state: 'non-impostata' };
+
+export interface TenantLine {
+  tenantId: string;
+  name: string;
+  room?: string;
+  situation: Situation;
+  /** The continuous stay that touches the period, ended by its contract when it has no end. */
+  stay: { from: YearMonth; to?: YearMonth };
+  rent: Cents;
+  forfait: Cents;
+  deposit: DepositLine;
+  /** Live notes written on the tenant's stays in this apartment. */
+  notes: number;
+}
+
+/** A takeover of the period not yet happened: `out` leaves on `lastDay`, `in` comes in `month`. */
+export interface Handover {
+  out: string;
+  lastDay: ISODate;
+  in: string;
+  month: YearMonth;
+}
+
+export interface TenantsView {
+  label: string;
+  from: YearMonth;
+  to: YearMonth;
+  rows: TenantLine[];
+  handovers: Handover[];
+}
+
+const touches = (s: { from: YearMonth; to?: YearMonth }, p: { from: YearMonth; to: YearMonth }) =>
+  s.from <= p.to && (s.to === undefined || s.to >= p.from);
+
+const byRoom = (a: TenantLine, b: TenantLine): number =>
+  (a.room === undefined ? 1 : 0) - (b.room === undefined ? 1 : 0) ||
+  (a.room ?? '').localeCompare(b.room ?? '', 'it', { numeric: true }) ||
+  a.name.localeCompare(b.name, 'it');
+
+/** The rows and the takeovers of `period`; `month` is the month of today. */
+export function tenantsView(input: {
+  apartmentId: string;
+  period: { label: string; from: YearMonth; to: YearMonth };
+  month: YearMonth;
+  today: ISODate;
+  tenancies: Tenancy[];
+  tenants: readonly Tenant[];
+  contracts: readonly Contract[];
+  payments: readonly Payment[];
+  notes: readonly Note[];
+}): TenantsView {
+  const { apartmentId, period } = input;
+  const live = input.tenancies.filter((t) => t.apartmentId === apartmentId && t.deleted !== true);
+  const contracts = input.contracts.filter(
+    (c) => c.apartmentId === apartmentId && c.deleted !== true,
+  );
+  const shown = withContractEnds(live, contracts);
+  const exits = depositTenancies(live, contracts, input.today);
+  const takeovers = contracts.flatMap((c) => c.takeovers ?? []);
+  const entering = new Set(takeovers.map((t) => t.inTenancyId));
+  const nameOf = (tenantId: string): string =>
+    input.tenants.find((t) => t.id === tenantId && t.deleted !== true)?.name ??
+    'Inquilino senza scheda';
+  const deposits = depositChecks({ tenancies: live, payments: input.payments });
+
+  const rows: TenantLine[] = [];
+  for (const tenantId of new Set(live.map((t) => t.tenantId))) {
+    const mine = (list: Tenancy[]) => list.filter((t) => t.tenantId === tenantId);
+    const stay = continuousStays(mine(shown))
+      .filter((s) => touches(s, period))
+      .at(-1);
+    if (stay === undefined) continue;
+    const exit = continuousStays(mine(exits)).find((s) => s.from === stay.from);
+    const leaves = exit?.to !== undefined && exit.to >= period.from && exit.to <= period.to;
+    const first = mine(live).find((t) => t.from === stay.from);
+    const latest = mine(shown)
+      .filter((t) => touches(t, period))
+      .sort((a, b) => (a.from < b.from ? -1 : 1))
+      .at(-1);
+    if (latest === undefined) continue;
+    const check = deposits.find((d) => d.tenantId === tenantId);
+    const paid = input.payments
+      .filter(
+        (p) =>
+          p.deleted !== true &&
+          p.confirmed &&
+          p.kind === 'caparra' &&
+          p.apartmentId === apartmentId &&
+          p.tenantId === tenantId &&
+          p.amount > 0,
+      )
+      .map((p) => p.date)
+      .sort()
+      .at(-1);
+    const deposit: DepositLine =
+      check === undefined || (check.paid === 0 && check.expected === undefined)
+        ? { state: 'non-impostata' }
+        : check.paid === 0
+          ? { state: 'mancante', amount: check.expected ?? check.paid }
+          : check.returned > 0
+            ? { state: 'restituita', amount: check.paid }
+            : leaves
+              ? { state: 'da-restituire', amount: check.paid }
+              : { state: 'versata', amount: check.paid, on: paid as ISODate };
+    const ids = new Set(mine(live).map((t) => t.id));
+    rows.push({
+      tenantId,
+      name: nameOf(tenantId),
+      ...(latest.room === undefined ? {} : { room: latest.room }),
+      situation: leaves
+        ? 'uscita'
+        : first !== undefined && entering.has(first.id)
+          ? 'cessionario'
+          : 'normale',
+      stay,
+      rent: latest.monthlyRent,
+      forfait: latest.monthlyForfait,
+      deposit,
+      notes: input.notes.filter(
+        (n) => n.deleted !== true && n.targetType === 'tenancy' && ids.has(n.targetId),
+      ).length,
+    });
+  }
+
+  const tenantOf = (id: string) => live.find((t) => t.id === id)?.tenantId;
+  const handovers = takeovers
+    .filter((t) => t.month >= period.from && t.month <= period.to && t.month > input.month)
+    .flatMap((t): Handover[] => {
+      const out = tenantOf(t.outTenancyId);
+      const into = tenantOf(t.inTenancyId);
+      if (out === undefined || into === undefined) return [];
+      return [
+        {
+          out: nameOf(out),
+          lastDay: lastDayOfMonth(addMonths(t.month, -1)),
+          in: nameOf(into),
+          month: t.month,
+        },
+      ];
+    });
+  return {
+    label: period.label,
+    from: period.from,
+    to: period.to,
+    rows: rows.sort(byRoom),
+    handovers,
+  };
+}
+
+export type TenantsData =
+  | { status: 'loaded'; view: TenantsView; periods: PeriodChoice[]; apartmentName: string }
+  | { status: 'unreachable' | 'unreadable' | 'missing' | 'no-period' };
+
+/** Reads the periods of the apartment and shows `periodLabel`, else the one of today, else the latest. */
+export async function loadTenantsData(
+  store: Store,
+  query: { apartmentId: string; periodLabel?: string; today: ISODate },
+): Promise<TenantsData> {
+  if (!(await store.list('_app')).includes('workspace.json')) return { status: 'unreachable' };
+  try {
+    const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.id === query.apartmentId && a.deleted !== true,
+    );
+    if (apartment === undefined) return { status: 'missing' };
+    const contracts = (await loadAll(store, 'contract', ContractSchema)).records;
+    const periods = periodsOf(
+      contracts.filter((c) => c.apartmentId === apartment.id && c.deleted !== true),
+      apartment.annualitaStart,
+    );
+    const month = query.today.slice(0, 7) as YearMonth;
+    const period =
+      periods.find((p) => p.label === query.periodLabel) ??
+      periods.find((p) => p.from <= month && month <= p.to) ??
+      periods.at(-1);
+    if (period === undefined) return { status: 'no-period' };
+    const [tenancies, tenants, payments, notes] = await Promise.all([
+      loadAll(store, 'tenancy', TenancySchema),
+      loadAll(store, 'tenant', TenantSchema),
+      loadAll(store, 'payment', PaymentSchema),
+      loadAll(store, 'note', NoteSchema),
+    ]);
+    return {
+      status: 'loaded',
+      view: tenantsView({
+        apartmentId: apartment.id,
+        period,
+        month,
+        today: query.today,
+        tenancies: tenancies.records,
+        tenants: tenants.records,
+        contracts,
+        payments: payments.records,
+        notes: notes.records,
+      }),
+      periods,
+      apartmentName: apartment.name,
+    };
+  } catch (error) {
+    if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
+    throw error;
+  }
+}
