@@ -179,6 +179,13 @@ describe('renderReview', () => {
       'Il periodo finisce prima di cominciare.',
     );
     expect(outlet.querySelector('#campo-periodStart-errore')?.textContent).toBe('');
+    // An end that does not read keeps its own error, whatever the start.
+    field('periodEnd').value = '31/11/2026';
+    field('periodEnd').dispatchEvent(new Event('blur'));
+    field('periodStart').dispatchEvent(new Event('blur'));
+    expect(outlet.querySelector('#campo-periodEnd-errore')?.textContent).toMatch(
+      /^Scrivi una data/,
+    );
   });
 
   it('keeps what was typed when the document comes back, and has nothing to skip to alone', () => {
@@ -188,9 +195,17 @@ describe('renderReview', () => {
     draw();
     expect(field('supplier').value).toBe('Luce Nuova');
     expect(button('Salta per ora').disabled).toBe(false);
+    // The list read again gives new objects: what was typed follows the document, not the object.
     input.docs = [doc()];
     draw();
+    expect(field('supplier').value).toBe('Luce Nuova');
     expect(button('Salta per ora').disabled).toBe(true);
+    // Gone from the list, it takes what was typed with it.
+    input.docs = [doc({ pendingId: 'doc-2' })];
+    draw();
+    input.docs = [doc()];
+    draw();
+    expect(field('supplier').value).not.toBe('Luce Nuova');
   });
 
   it('confirms with the corrections and the apartment chosen, then moves on', async () => {

@@ -189,7 +189,9 @@ export function correctionsFrom(
   }
   const start = (out.periodStart as string | undefined) ?? isoOf(fields, 'periodStart');
   const end = (out.periodEnd as string | undefined) ?? isoOf(fields, 'periodEnd');
-  if (start !== undefined && end !== undefined && end < start) {
+  // Only between two dates that read: a date with its own error keeps that one.
+  const unread = errors.some((e) => e.name === 'periodStart' || e.name === 'periodEnd');
+  if (!unread && start !== undefined && end !== undefined && end < start) {
     errors.push({ name: 'periodEnd', message: PERIOD_ORDER });
   }
   if (errors.length > 0) return { corrections: {}, errors };

@@ -251,8 +251,10 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         );
         choose.addEventListener('click', () => {
           // Open already on this transfer: what was chosen stays.
+          // (After a failed reading of the months the click reads them again.)
           const shown = effect.querySelector<HTMLElement>('h2');
-          if (tr.classList.contains('current') && shown !== null) {
+          const failed = effect.querySelector('.months-failed') !== null;
+          if (tr.classList.contains('current') && shown !== null && !failed) {
             shown.focus();
             return;
           }
@@ -387,7 +389,7 @@ async function openMonths(
       const back = el('button', 'btn btn-secondary', 'Annulla');
       back.type = 'button';
       back.addEventListener('click', close);
-      const failed = el('p', 'banner-error', 'Non è stato possibile leggere i mesi.');
+      const failed = el('p', 'banner-error months-failed', 'Non è stato possibile leggere i mesi.');
       failed.setAttribute('role', 'alert');
       effect.replaceChildren(title, about, failed, back);
       back.focus();
