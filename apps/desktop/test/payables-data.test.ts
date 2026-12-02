@@ -213,6 +213,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     if (data.status !== 'loaded') throw new Error(data.status);
     return data;
   };
+  const STALE = 'I dati sono cambiati: riapri «Scadenze e pagamenti» e riprova.';
   const FIELDS: PayableFields = {
     apartmentId: 'a1',
     kind: 'bollo',
@@ -302,7 +303,10 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
       repeatYearly: true,
       dueDate: '2027-03-01',
     });
-    expect(await setPayableAmount(io, 'scad-altro', 1 as Cents)).toMatchObject({ ok: false });
+    expect(await setPayableAmount(io, 'scad-altro', 1 as Cents)).toEqual({
+      ok: false,
+      text: STALE,
+    });
     expect(await setPayableAmount(io, row.id, 0 as Cents)).toEqual({
       ok: false,
       text: 'L’importo deve essere maggiore di zero.',
@@ -325,7 +329,11 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     expect(after).toMatchObject({ kind: 'cedolare', expected: 9000 });
     expect(after?.taxVoice).toBeUndefined();
     // An id that is not there is not created by a change.
-    expect(await editPayable(io, 'scad-altro', FIELDS)).toMatchObject({ ok: false });
+    expect(await editPayable(io, 'scad-altro', FIELDS)).toEqual({ ok: false, text: STALE });
+    expect(await editPayable(io, row.id, { ...FIELDS, taxYear: 0 })).toEqual({
+      ok: false,
+      text: 'L’anno non è valido.',
+    });
     expect((await rowsOf()).rows).toHaveLength(1);
     expect(await editPayable(io, row.id, { ...FIELDS, apartmentId: 'a9' })).toEqual({
       ok: false,
@@ -359,7 +367,8 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     if (first === undefined || plain === undefined) throw new Error('no rows');
     expect([first.edit?.repeatable, plain.edit?.repeatable]).toEqual([true, false]);
     const next = { dueDate: isoDate('2028-03-01') };
-    expect(await repeatPayableItem(io, plain.id, next)).toMatchObject({ ok: false });
+    // The mark was taken off elsewhere since the page was read.
+    expect(await repeatPayableItem(io, plain.id, next)).toEqual({ ok: false, text: STALE });
     expect(await repeatPayableItem(io, first.id, next)).toEqual({
       ok: true,
       text: 'Voce ripetuta: la nuova è nell’elenco.',
@@ -403,9 +412,37 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     // An undo is not offered twice, nor is the undo itself.
     expect((await offered()).map(([id]) => id)).toEqual([added[0]]);
     expect(await undoAutomatic(store, paid[0], io)).toBe('refused-change');
-    expect(await undoAutomatic(store, added[0], io)).toBe('undone-change');
+    // The operation had made the item: it is gone, and said so.
+    expect(await undoAutomatic(store, added[0], io)).toBe('undone-new');
     expect((await rowsOf()).rows).toEqual([]);
     expect(await offered()).toEqual([]);
+  });
+
+  it('an item is not taken back while the one repeated from it is there', async () => {
+    await addPayable(io, { ...FIELDS, repeatYearly: true });
+    const [first] = (await rowsOf()).rows;
+    if (first === undefined) throw new Error('no row');
+    await repeatPayableItem(io, first.id, { dueDate: isoDate('2028-03-01') });
+    const [repeated, added] = (await recentOperations(store)).filter((o) => o.undoable);
+    if (repeated === undefined || added === undefined) throw new Error('no operations');
+    expect([repeated.summary, added.summary]).toEqual([
+      'Ripetuta una scadenza.',
+      'Salvata una scadenza.',
+    ]);
+    // Another record, so nothing «later» on the same one: only the guard of the core stops it.
+    expect(await undoAutomatic(store, added.id, io)).toBe('refused-change');
+    expect((await rowsOf()).rows).toHaveLength(2);
+    expect(await undoAutomatic(store, repeated.id, io)).toBe('undone-new');
+    expect(await undoAutomatic(store, added.id, io)).toBe('undone-new');
+    expect((await rowsOf()).rows).toEqual([]);
+  });
+
+  it('a failure of the folder while taking back is not told as a refusal', async () => {
+    await addPayable(io, FIELDS);
+    const [added] = (await recentOperations(store)).filter((o) => o.undoable);
+    if (added === undefined) throw new Error('no operation');
+    fs.writeText = () => Promise.reject(new Error('disk'));
+    await expect(undoAutomatic(store, added.id, io)).rejects.toThrow('disk');
   });
 
   it('writes nothing while the folder must be checked, and says so', async () => {

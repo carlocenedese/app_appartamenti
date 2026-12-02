@@ -19,10 +19,11 @@ Secondo giro della schermata «15 · Scadenze e pagamenti» (il primo è il pian
   - senza importo: «Inserisci importo»;
   - con l'importo, in ritardo o in scadenza: «Segna pagata».
 - **Menu «⋯»** in fondo alla riga, solo sulle voci a mano:
-  - «Segna pagata» (se non è pagata);
+  - «Segna pagata» (se non è pagata e non è già l'azione della cella: nessuna azione due volte);
   - «Modifica»;
   - «Ripeti» (se la voce si ripete e l'anno dopo non c'è ancora; anche su una voce pagata).
 - Le altre righe (IMU, condominio, TARI) non hanno azioni né menu.
+- Una voce il cui appartamento non è più nel gruppo si può ancora segnare pagata e ripetere, non cambiare: il core salva una voce solo in un appartamento del gruppo.
 
 ### I pannelli
 
@@ -38,21 +39,23 @@ Un pannello alla volta, in linea sopra la tabella, come «Segna un saldo» del C
 ### Dopo una scrittura
 
 - Un messaggio breve, senza importi né nomi; la pagina e la Home si rileggono.
-- I filtri (stato e tipo) restano quelli scelti.
+- I filtri (stato e tipo) restano quelli scelti. Dopo «Aggiungi voce» e «Ripeti» l'elenco torna su «Da fare», tutti i tipi: la voce nuova non è pagata, e lì si vede.
 - Il fuoco va al titolo della pagina.
 
 ### Annulla
 
 - Il core non cancella una voce, e una voce pagata non si segna di nuovo senza annullare prima.
 - Notifiche offriva «Annulla» solo per ciò che Robin fa da solo. Ora lo offre anche per le tre operazioni di questa schermata (voce salvata, ripetuta, segnata pagata), finché sono in vigore.
-- Stesse guardie del comando del core (`undoBlockedBy`, poi `undoOperation`). Se la voce è cambiata dopo, il rifiuto si dice nella riga: prima si annulla la modifica più recente.
+- Stesse guardie del comando del core (`undoBlockedBy`, poi `undoOperation`). Se la voce è cambiata dopo, il rifiuto si dice nella riga: prima si annulla la modifica più recente. Un errore della cartella non è un rifiuto: «Non è stato possibile annullare. Riprova tra poco.»
+- Limite: Notifiche elenca le ultime trenta operazioni. Più indietro, dall'app non si annulla (R-G17).
 
 ### Frasi
 
 - Aggiunta: «Voce aggiunta.»; la stessa voce due volte: «Questa voce c'è già.»
-- Cambiata: «Voce salvata.»; niente di diverso: «Niente da salvare: la voce è già così.»
+- Cambiata: «Voce salvata.»; importo inserito: «Importo salvato.»; niente di diverso: «Niente da salvare: la voce è già così.»
 - Pagata: «Voce segnata pagata. Si annulla da Notifiche.»
 - Ripetuta: «Voce ripetuta: la nuova è nell'elenco.»
+- Annullata: «Annullato: la voce è tornata com'era prima.»; se l'operazione l'aveva creata: «Annullato: la voce non c'è più.»
 - Rifiuti: mai il testo del core. Cartella da controllare, dati cambiati («riapri la pagina e riprova»), importo o anno non validi.
 
 ## Dati che servono alla schermata

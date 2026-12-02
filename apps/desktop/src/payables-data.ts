@@ -80,7 +80,6 @@ export function payableRows(input: {
   const nameOf = new Map(input.apartments.map((a) => [a.id, a.name]));
   const instalmentOf = new Map(input.instalments.map((i) => [i.id, i]));
   const payableOf = new Map(input.payables.map((p) => [p.id, p]));
-  const repeated = new Set(input.payables.flatMap((p) => p.previousId ?? []));
   // `<f24Group>/<year>/<rateIndex>`: the group may hold a slash, year and rate never do.
   const imu = (id: string): { group: string; year: string; index: number } => {
     const parts = id.split('/');
@@ -133,7 +132,8 @@ export function payableRows(input: {
               kind: typed.kind,
               repeatYearly: typed.repeatYearly === true,
               ...(typed.taxVoice === undefined ? {} : { taxVoice: typed.taxVoice }),
-              repeatable: typed.repeatYearly === true && !repeated.has(typed.id),
+              // Both from the core: marked, and no live item repeated from it.
+              repeatable: item.repeatYearly === true && item.repeated !== true,
             },
           }),
     };
@@ -187,7 +187,7 @@ export interface PayableFields {
   repeatYearly: boolean;
 }
 
-const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';
+export const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';
 const STALE = 'I dati sono cambiati: riapri «Scadenze e pagamenti» e riprova.';
 type Refusal = Extract<
   SavePayableResult | RepeatPayableResult | SetPayablePaidResult,
@@ -211,6 +211,8 @@ const REFUSALS: Record<Refusal, string> = {
   'date-and-transaction': AGAIN,
 };
 const refused = (reason: Refusal): ActionOutcome => ({ ok: false, text: REFUSALS[reason] });
+/** A cedolare or a registro is its own voce of the tax table (R303): none is chosen for it. */
+export const ownVoice = (kind: string): boolean => kind === 'cedolare' || kind === 'registro';
 const who = (io: PayablesIo) => [io.profileId, io.clock, io.newId] as const;
 
 /** `savePayable` drops what is absent: every field goes, and a kind that is its own voce has none. */
@@ -220,9 +222,7 @@ const toInput = (fields: PayableFields) => ({
   dueDate: fields.dueDate,
   ...(fields.expected === undefined ? {} : { expected: fields.expected }),
   ...(fields.taxYear === undefined ? {} : { taxYear: fields.taxYear }),
-  ...(fields.taxVoice === undefined || fields.kind === 'cedolare' || fields.kind === 'registro'
-    ? {}
-    : { taxVoice: fields.taxVoice }),
+  ...(fields.taxVoice === undefined || ownVoice(fields.kind) ? {} : { taxVoice: fields.taxVoice }),
   ...(fields.repeatYearly ? { repeatYearly: true as const } : {}),
 });
 

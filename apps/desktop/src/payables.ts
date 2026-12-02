@@ -10,6 +10,7 @@ import { legendHeader } from './apartments';
 import { categoryTile, select, voci } from './bills';
 import { dash, failure, placeholder } from './home';
 import type { HomeState } from './home';
+import { AGAIN, ownVoice } from './payables-data';
 import type { PayableFields, PayableRow } from './payables-data';
 import { parseAmount, parseDate, screenDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
@@ -66,8 +67,6 @@ const KINDS: Record<PayableItemKind, [string, string, string]> = {
 };
 /** The kinds typed by hand, in the order of the panel. */
 const HAND_KINDS: readonly PayableKind[] = ['registro', 'bollo', 'cedolare', 'f24', 'altro'];
-/** A cedolare or a registro is its own voce of the tax table (R303). */
-const ownVoice = (kind: string): boolean => kind === 'cedolare' || kind === 'registro';
 
 /** The signs of the legend, in its order. One shape, one meaning (signs.ts). */
 const SIGNS = {
@@ -126,8 +125,6 @@ const list = (words: readonly string[]): string =>
 
 // --- The panels (plan 44) --------------------------------------------------------------------
 
-const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';
-
 /** A field of a panel: its box, and what was typed (`null`: not valid, said under the field). */
 interface Field<T> {
   wrap: HTMLElement;
@@ -177,9 +174,10 @@ function textInput(value: string, read: () => unknown): HTMLInputElement {
   const input = el('input');
   input.type = 'text';
   input.value = value;
-  // Checked when left, once something was typed: an empty field is said at the save.
+  // Checked when left, once something was typed (or to take back what was said of it): an
+  // empty field is said at the save.
   input.addEventListener('blur', () => {
-    if (input.value.trim() !== '') read();
+    if (input.value.trim() !== '' || input.hasAttribute('aria-invalid')) read();
   });
   return input;
 }
@@ -323,6 +321,13 @@ function formPanel(input: {
 type PanelOf = (state: Ready, row: PayableRow | undefined, onClose: () => void) => HTMLElement;
 type Open = (panelOf: PanelOf, row: PayableRow | undefined, opener: HTMLElement) => void;
 
+/** A new item is not paid: the list goes where it shows, whatever was filtered before. */
+const showNew = (state: Ready, write: Promise<ActionOutcome>): Promise<ActionOutcome> =>
+  write.then((outcome) => {
+    if (outcome.ok) state.onView?.({ filter: 'todo', kind: '' });
+    return outcome;
+  });
+
 /** Whose the item is, for the first line of its panel. */
 const where = (row: PayableRow): string =>
   row.apartments.length === 0 ? 'Appartamento non più nel gruppo' : list(row.apartments);
@@ -406,7 +411,7 @@ const itemPanel: PanelOf = (state, row, onClose) => {
           : { taxVoice: voice.node.value as 'cedolare' | 'registro' }),
         repeatYearly: repeat.checked,
       };
-      return row === undefined ? actions.add(fields) : actions.edit(row.id, fields);
+      return row === undefined ? showNew(state, actions.add(fields)) : actions.edit(row.id, fields);
     },
     actions,
     onClose,
@@ -463,11 +468,14 @@ const repeatPanel: PanelOf = (state, row, onClose) => {
     run: () => {
       const [dueDate, expected, taxYear] = [due.read(), amount.read(), year.read()];
       if (dueDate === null || expected === null || taxYear === null) return undefined;
-      return state.actions.repeat(row.id, {
-        dueDate,
-        ...(expected === undefined ? {} : { expected }),
-        ...(taxYear === undefined ? {} : { taxYear }),
-      });
+      return showNew(
+        state,
+        state.actions.repeat(row.id, {
+          dueDate,
+          ...(expected === undefined ? {} : { expected }),
+          ...(taxYear === undefined ? {} : { taxYear }),
+        }),
+      );
     },
     actions: state.actions,
     onClose,
@@ -493,6 +501,7 @@ function rowMenu(
   button.setAttribute('aria-expanded', 'false');
   const menu = el('div', 'row-menu-list');
   menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', `Azioni: ${name}`);
   menu.hidden = true;
   const close = (): void => {
     if (menu.hidden) return;
@@ -501,48 +510,59 @@ function rowMenu(
     window.removeEventListener('scroll', close, true);
     window.removeEventListener('resize', close);
   };
-  const open = (): void => {
+  const open = (last = false): void => {
     const at = button.getBoundingClientRect();
-    menu.style.top = `${String(at.bottom + 4)}px`;
-    menu.style.right = `${String(document.documentElement.clientWidth - at.right)}px`;
     menu.hidden = false;
+    // Under the button; above it when the window ends first.
+    const below = at.bottom + 4 + menu.offsetHeight <= window.innerHeight;
+    menu.style.top = below ? `${String(at.bottom + 4)}px` : '';
+    menu.style.bottom = below ? '' : `${String(window.innerHeight - at.top + 4)}px`;
+    menu.style.right = `${String(document.documentElement.clientWidth - at.right)}px`;
     button.setAttribute('aria-expanded', 'true');
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
-    menu.querySelector('button')?.focus();
+    [...menu.querySelectorAll('button')].at(last ? -1 : 0)?.focus();
   };
   button.addEventListener('click', () => {
     if (menu.hidden) open();
-    else close();
+    else {
+      close();
+      // Not left on an item that is no longer shown.
+      button.focus();
+    }
   });
   for (const [label, run] of items) {
     const item = el('button', 'row-menu-item', label);
     item.type = 'button';
     item.setAttribute('role', 'menuitem');
+    // Reached with the arrows, as a menu is: Tab leaves it.
+    item.tabIndex = -1;
     item.addEventListener('click', () => {
       close();
       run(button);
     });
     menu.append(item);
   }
-  // WebKit does not focus a button on a click: without this the press on an item would take
-  // the focus out of the menu, which closes it before the click arrives.
-  menu.addEventListener('mousedown', (event) => event.preventDefault());
+  // WebKit does not focus a button on a click: without this a press on an item or on «⋯» would
+  // take the focus out of the menu, which closes it before the click arrives (and «⋯» would
+  // open it again).
+  host.addEventListener('mousedown', (event) => event.preventDefault());
   host.addEventListener('keydown', (event) => {
+    const down = event.key === 'ArrowDown';
     if (event.key === 'Escape' && !menu.hidden) {
-      // Only the menu: a panel open above the table stays.
-      event.stopPropagation();
       close();
       button.focus();
-    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    } else if (down || event.key === 'ArrowUp') {
       event.preventDefault();
       if (menu.hidden) {
-        open();
+        open(!down);
         return;
       }
       const all = [...menu.querySelectorAll('button')];
       const at = all.indexOf(document.activeElement as HTMLButtonElement);
-      all[(at + (event.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]?.focus();
+      // From «⋯» itself: the first going down, the last going up.
+      const next = at === -1 ? (down ? 0 : -1) : (at + (down ? 1 : all.length - 1)) % all.length;
+      all.at(next)?.focus();
     }
   });
   host.addEventListener('focusout', (event) => {
@@ -593,36 +613,48 @@ function rowOf(row: PayableRow, open: Open): HTMLElement {
 
   // Only an item typed by hand is written (plan 44): the others come from their own records.
   const unpaid = row.edit !== undefined && row.state !== 'pagata';
+  // The core saves an item only in an apartment of the group: one left without is still paid
+  // and repeated, not changed.
+  const here = row.apartments.length > 0;
+  // Two items of the same kind and year differ by their apartment.
+  const name = `${title}, ${where(row)}`;
   const ask = (label: string, panelOf: PanelOf): HTMLElement => {
     const button = el('button', 'btn-link row-action', label);
     button.type = 'button';
-    button.setAttribute('aria-label', `${label}: ${title}`);
+    button.setAttribute('aria-label', `${label}: ${name}`);
     button.addEventListener('click', () => open(panelOf, row, button));
     return button;
   };
   const payment = el('td', 'payment');
   const said = paymentText(row);
-  // In the cell only what the sign asks for; the rest is in the menu.
-  if (unpaid && row.expected === undefined) payment.append(ask('Inserisci importo', amountPanel));
-  else if (unpaid && (row.state === 'in-ritardo' || row.state === 'in-scadenza')) {
-    payment.append(ask('Segna pagata', paidPanel));
-  } else payment.append(said === '' ? dash('Nessun pagamento') : said);
+  // In the cell the one action the sign asks for; the others in the menu, none twice (REGOLE
+  // «Tabelle»).
+  const inCell: [string, PanelOf] | undefined = !unpaid
+    ? undefined
+    : row.expected === undefined && here
+      ? ['Inserisci importo', amountPanel]
+      : row.state === 'in-ritardo' || row.state === 'in-scadenza'
+        ? ['Segna pagata', paidPanel]
+        : undefined;
+  if (inCell !== undefined) payment.append(ask(...inCell));
+  else payment.append(said === '' ? dash('Nessun pagamento') : said);
 
   const more = el('td', 'more');
   if (row.edit !== undefined) {
     const items: [string, PanelOf][] = [];
-    if (unpaid) items.push(['Segna pagata', paidPanel]);
-    items.push(['Modifica', itemPanel]);
+    if (unpaid && inCell?.[1] !== paidPanel) items.push(['Segna pagata', paidPanel]);
+    if (here) items.push(['Modifica', itemPanel]);
     if (row.edit.repeatable) items.push(['Ripeti', repeatPanel]);
-    more.append(
-      rowMenu(
-        title,
-        items.map(
-          ([label, panelOf]) =>
-            [label, (opener: HTMLElement) => open(panelOf, row, opener)] as const,
+    if (items.length > 0)
+      more.append(
+        rowMenu(
+          name,
+          items.map(
+            ([label, panelOf]) =>
+              [label, (opener: HTMLElement) => open(panelOf, row, opener)] as const,
+          ),
         ),
-      ),
-    );
+      );
   }
   tr.append(what, due, amount, state, payment, more);
   return tr;
@@ -640,8 +672,11 @@ function listOf(
 ) {
   const all = state.rows;
   let { filter, kind } = state.view ?? { filter: 'todo', kind: '' };
-  // A kind kept from before that a write took away.
-  if (!all.some((r) => r.kind === kind)) kind = '';
+  // A kind kept from before that a write took away: forgotten, not waiting to come back.
+  if (kind !== '' && !all.some((r) => r.kind === kind)) {
+    kind = '';
+    state.onView?.({ filter, kind });
+  }
   const body = el('tbody');
   const shown = el('span', 'muted', '');
   shown.setAttribute('aria-live', 'polite');

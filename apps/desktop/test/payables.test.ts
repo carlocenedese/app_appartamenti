@@ -214,7 +214,7 @@ describe('renderPayables', () => {
         '',
         // What the sign asks for is in the cell; the rest in the menu (plan 44).
         'Segna pagata',
-        '⋯Segna pagataModifica',
+        '⋯Modifica',
       ],
       [
         'IMU · rata 2/2 2026Via dei Tigli 4 e Corte degli Olmi 2 · a nome di Elena',
@@ -393,18 +393,14 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       [...outlet.querySelectorAll('tbody tr')].map((tr) =>
         [...tr.querySelectorAll('[role=menuitem]')].map((b) => b.textContent),
       ),
-    ).toEqual([
-      ['Segna pagata', 'Modifica'],
-      [],
-      [],
-      ['Segna pagata', 'Modifica', 'Ripeti'],
-      [],
-      [],
-    ]);
+    ).toEqual([['Modifica'], [], [], ['Segna pagata', 'Modifica', 'Ripeti'], [], []]);
     // The action in the cell names its item for who does not see the row.
     expect(
       [...outlet.querySelectorAll('.row-action')].map((b) => b.getAttribute('aria-label')),
-    ).toEqual(['Segna pagata: Imposta di registro', 'Inserisci importo: F24']);
+    ).toEqual([
+      'Segna pagata: Imposta di registro, Vicolo del Pozzo 7',
+      'Inserisci importo: F24, Vicolo del Pozzo 7',
+    ]);
     // A paid item is still changed and repeated, not paid again; one that only waits has the
     // payment in its menu, not in its cell.
     renderPayables(
@@ -435,6 +431,20 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       ['pagata il 02/11/2026', 'Modifica Ripeti'],
       ['—', 'Segna pagata Modifica'],
     ]);
+    // An item whose apartment left the group is still paid, not changed: the core would refuse.
+    renderPayables(
+      outlet,
+      ready([
+        row({
+          apartments: [],
+          dueDate: '2027-06-30',
+          edit: { apartmentId: 'a9', kind: 'registro', repeatYearly: false, repeatable: false },
+        }),
+      ]),
+    );
+    expect(
+      [...outlet.querySelectorAll('.row-action, [role=menuitem]')].map((b) => b.textContent),
+    ).toEqual(['Segna pagata']);
     // Without an apartment there is nothing an item could belong to.
     renderPayables(outlet, ready([], { apartments: [] }));
     expect(add()).toBeUndefined();
@@ -447,10 +457,11 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     const button = rowOf('F24').querySelector<HTMLButtonElement>('.row-menu-button');
     const menu = rowOf('F24').querySelector<HTMLElement>('[role=menu]');
     if (button === null || menu === null) throw new Error('no menu');
-    expect([button.getAttribute('aria-label'), button.getAttribute('aria-expanded')]).toEqual([
-      'Azioni: F24',
-      'false',
-    ]);
+    expect([
+      button.getAttribute('aria-label'),
+      menu.getAttribute('aria-label'),
+      button.getAttribute('aria-expanded'),
+    ]).toEqual(['Azioni: F24, Vicolo del Pozzo 7', 'Azioni: F24, Vicolo del Pozzo 7', 'false']);
     expect(menu.hidden).toBe(true);
     button.click();
     expect([menu.hidden, button.getAttribute('aria-expanded')]).toEqual([false, 'true']);
@@ -462,6 +473,16 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(document.activeElement?.textContent).toBe('Ripeti');
     menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect([menu.hidden, document.activeElement]).toEqual([true, button]);
+    // From «⋯»: the last going up; a second press on «⋯» closes; the focus that leaves closes.
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect([menu.hidden, document.activeElement?.textContent]).toEqual([false, 'Ripeti']);
+    button.click();
+    expect([menu.hidden, document.activeElement]).toEqual([true, button]);
+    button.click();
+    outlet.querySelector<HTMLElement>('.chip-toggle')?.focus();
+    expect(menu.hidden).toBe(true);
+    // An item of a menu is reached with the arrows, not with Tab.
+    expect([...menu.querySelectorAll('button')].map((b) => b.tabIndex)).toEqual([-1, -1, -1]);
     choose('F24', 'Ripeti');
     expect(menu.hidden).toBe(true);
     expect(panelTitle()).toBe('Ripeti · F24');
@@ -586,6 +607,13 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       expect(errorOf('voce-importo')).toBe('Scrivi un importo maggiore di zero, come 67,00.');
     }
     expect(actions.amount).not.toHaveBeenCalled();
+    // Leaving the field with something good in it takes back what was said.
+    type('voce-importo', '3');
+    input('voce-importo').dispatchEvent(new Event('blur'));
+    expect([errorOf('voce-importo'), input('voce-importo').hasAttribute('aria-invalid')]).toEqual([
+      '',
+      false,
+    ]);
     type('voce-importo', '€ 1.250,50');
     await submit();
     expect(errorOf('voce-importo')).toBe('');
@@ -639,7 +667,7 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     actions.paid.mockResolvedValueOnce({ ok: false, text: 'Questa voce è già segnata pagata.' });
     actions.paid.mockRejectedValueOnce(new Error('disk'));
     renderPayables(outlet, ready(ROWS, { actions }));
-    choose('Imposta di registro', 'Segna pagata');
+    rowOf('Imposta di registro').querySelector<HTMLButtonElement>('.row-action')?.click();
     const save = outlet.querySelector<HTMLButtonElement>('.payable-panel [type=submit]');
     await submit();
     expect(actions.toast).toHaveBeenLastCalledWith('Questa voce è già segnata pagata.');
@@ -692,8 +720,35 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(outlet.querySelector<HTMLSelectElement>('select[aria-label="Tipo"]')?.value).toBe('f24');
     expect(outlet.querySelector('[aria-pressed=true]')?.textContent).toBe('Tutte');
     expect(document.activeElement).toBe(outlet.querySelector('h1'));
-    // A kind that a write took away: all the kinds again.
-    renderPayables(outlet, ready(ROWS, { view: { filter: 'paid', kind: 'bollo' } }));
+    // A kind that a write took away: all the kinds again, and the frame is told.
+    onView.mockClear();
+    renderPayables(outlet, ready(ROWS, { view: { filter: 'paid', kind: 'bollo' }, onView }));
     expect(titles()).toHaveLength(2);
+    expect(onView.mock.calls).toEqual([[{ filter: 'paid', kind: '' }]]);
+  });
+
+  it('a new item is shown: after «Aggiungi voce» and «Ripeti» the list is on what is to do', async () => {
+    const onView = vi.fn();
+    const actions = actionsOf();
+    actions.add.mockResolvedValueOnce({ ok: false, text: 'Questa voce c’è già.' });
+    renderPayables(outlet, ready(ROWS, { actions, onView, view: { filter: 'paid', kind: '' } }));
+    add()?.click();
+    type('voce-scadenza', '30/06/2027');
+    await submit();
+    // Nothing was added: the filters stay.
+    expect(onView).not.toHaveBeenCalled();
+    await submit();
+    expect(onView.mock.calls).toEqual([[{ filter: 'todo', kind: '' }]]);
+    press('Tutte');
+    onView.mockClear();
+    choose('F24', 'Ripeti');
+    type('voce-scadenza', '31/01/2028');
+    await submit();
+    expect(onView.mock.calls).toEqual([[{ filter: 'todo', kind: '' }]]);
+    // A change of an item that is there moves nothing.
+    onView.mockClear();
+    choose('F24', 'Modifica');
+    await submit();
+    expect([actions.edit.mock.calls.length, onView.mock.calls.length]).toEqual([1, 0]);
   });
 });

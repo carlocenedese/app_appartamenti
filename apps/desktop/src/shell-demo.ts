@@ -854,6 +854,8 @@ export async function showShellDemo(): Promise<void> {
     const none = (): Promise<ActionOutcome> => Promise.resolve({ ok: false, text: DEV_ONLY });
     payables().then(
       (result) => {
+        // A newer drawing is on its way: this one must not take the focus meant for it.
+        if (mine !== payablesTurn) return;
         if (result.status !== 'loaded') {
           draw({ kind: 'error', reason: result.status, onRetry: retry });
           return;

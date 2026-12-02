@@ -8,6 +8,7 @@
 import {
   ApartmentSchema,
   BillSchema,
+  ClosingUndoError,
   InstalmentSchema,
   PaymentSchema,
   billFileMove,
@@ -138,10 +139,15 @@ export type UndoAutomaticResult =
   | 'refused-run'
   /** A write of «Scadenze e pagamenti» taken back: the item is as it was before. */
   | 'undone-change'
+  /** The same, of an item that the operation had made: it is no longer there. */
+  | 'undone-new'
   /** Not taken back: the item was changed since, or the folder is to repair. */
   | 'refused-change';
 
-/** Undoes the registration made by itself in `operationId`, and brings its PDF back. */
+/**
+ * Undoes `operationId`: a registration made by itself (its PDF goes back), the payments of an
+ * automatic run, or a write of «Scadenze e pagamenti».
+ */
 export async function undoAutomatic(
   store: Store & Pick<TauriStore, 'moveFile'>,
   operationId: string,
@@ -162,15 +168,25 @@ export async function undoAutomatic(
     return refused === 0 ? 'undone-run' : 'partial-run';
   }
   if (operation !== undefined && BY_HAND.has(operation.kind)) {
+    // The guards of the core's own command (`annulla-riconciliazione`): nothing live may point
+    // at what the operation wrote.
+    if ((await undoBlockedBy(store, operation.id)).length > 0) return 'refused-change';
     try {
-      // The guards of the core's own command: nothing live may point at what it wrote.
-      if ((await undoBlockedBy(store, operation.id)).length > 0) return 'refused-change';
       await undoOperation(store, operation.id, who.profileId, who.clock, who.newId);
-      return 'undone-change';
-    } catch {
-      // Undone already, changed since, or a folder to repair: the core wrote nothing.
-      return 'refused-change';
+    } catch (error) {
+      // What the core refuses without writing, told apart as its command does: undone already,
+      // changed since, a record not as the journal left it. Anything else is a failure, said
+      // as such by the page.
+      const text = error instanceof Error ? error.message : '';
+      if (
+        error instanceof ClosingUndoError ||
+        /was already undone|depend on it|^Cannot undo:/.test(text)
+      ) {
+        return 'refused-change';
+      }
+      throw error;
     }
+    return operation.changes.every((c) => c.before === undefined) ? 'undone-new' : 'undone-change';
   }
   if (operation === undefined || !AUTO.has(operation.kind)) return 'refused';
   type After = { id?: string; fileHash?: string; fileDocument?: { pages: [number, number] } };
@@ -228,6 +244,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'refused-run':
     'Non si può annullare: i pagamenti sono cambiati dopo, o la cartella va controllata.',
   'undone-change': 'Annullato: la voce è tornata com’era prima.',
+  'undone-new': 'Annullato: la voce non c’è più.',
   'refused-change':
     'Non si può annullare: prima vanno annullate le modifiche fatte dopo su questa voce, o la cartella va controllata.',
   'undone-empty-left':
