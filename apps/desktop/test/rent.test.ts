@@ -128,16 +128,20 @@ describe('renderRent', () => {
     expect(cells.slice(0, 5)).toEqual(['Totale', '€ 500,00', '1/2', '0/2', '']);
     expect(cells.at(-1)).toBe('€ 680,00');
     const legend = [...outlet.querySelectorAll('.rent-legend li')].map(text);
+    // One entry for each shape: the deposit shares two with the months (signs.ts).
     expect(legend).toEqual([
       'Incassato',
-      'Parziale',
-      'Non incassato',
+      'Parziale · Caparra diversa da quella attesa',
+      'Non incassato · Caparra non versata',
       'Da verificare',
-      '— non ancora dovuto',
+      '— Non ancora dovuto',
       'Caparra versata',
-      'Caparra diversa da quella attesa',
-      'Caparra non versata',
     ]);
+    // One shape, one entry (signs.ts).
+    const shapes = [...outlet.querySelectorAll('.rent-legend li > *:first-child')].map(
+      (s) => s.className,
+    );
+    expect(new Set(shapes).size).toBe(shapes.length);
   });
 
   it('says so when the year has no tenant', () => {

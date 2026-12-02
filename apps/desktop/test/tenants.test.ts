@@ -109,6 +109,13 @@ describe('renderTenants', () => {
       ['—', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 200,00attesa € 500,00', '—'],
     ]);
     expect(texts('.page-note')[0]).toMatch(/^Dati personali/);
+    // «Cessionario» is in order with something of its own: the soft tick, not the ring.
+    expect(rows[1]?.querySelector('[role=img]')?.className).toBe('sign sign-ok-soft');
+    // One shape, one entry (signs.ts).
+    const shapes = [...outlet.querySelectorAll('.legend .legend-item > *:first-child')].map(
+      (s) => s.className,
+    );
+    expect(new Set(shapes).size).toBe(shapes.length);
   });
 
   it('says when nobody is in the period and has no banner without takeovers', () => {

@@ -87,6 +87,19 @@
 .sign-late {
   background-image: var(--segno-in-ritardo);
 }
+/* The other shapes of the vocabulary (signs.ts): one meaning each, in every screen. */
+.sign-ok-soft {
+  background-image: var(--segno-in-regola-tenue);
+}
+.sign-partial {
+  background-image: var(--segno-parziale);
+}
+.sign-soon {
+  background-image: var(--segno-presto);
+}
+.sign-refund {
+  background-image: var(--segno-rimborso);
+}
 .status {
   align-self: flex-start;
   display: inline-flex;

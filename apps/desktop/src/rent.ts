@@ -9,6 +9,8 @@ import { formatEuro } from '@bollette/core';
 import type { DepositStatus, YearMonth } from '@bollette/core';
 import { dash, failure, mark, placeholder } from './home';
 import type { HomeState } from './home';
+import { legendOf } from './signs';
+import type { Signed } from './signs';
 import type { MonthState, RentGrid } from './rent-data';
 import { el, monthName, monthOnly } from './view-util';
 
@@ -19,7 +21,7 @@ export type RentState =
   | { kind: 'ready'; grid: RentGrid };
 
 /** The sign and the word of each state; `not-due` is a dash, `absent` nothing. */
-const MONTH_SIGNS: Partial<Record<MonthState, [string, string]>> = {
+const MONTH_SIGNS: Partial<Record<MonthState, Signed>> = {
   paid: ['ok', 'Incassato'],
   partial: ['partial', 'Parziale'],
   unpaid: ['late', 'Non incassato'],
@@ -27,7 +29,7 @@ const MONTH_SIGNS: Partial<Record<MonthState, [string, string]>> = {
 };
 const NOT_DUE = 'Non ancora dovuto';
 
-const DEPOSIT_SIGNS: Record<DepositStatus, [string, string] | undefined> = {
+const DEPOSIT_SIGNS: Record<DepositStatus, Signed | undefined> = {
   versata: ['ok-soft', 'Caparra versata'],
   diversa: ['partial', 'Caparra diversa da quella attesa'],
   mancante: ['late', 'Caparra non versata'],
@@ -140,24 +142,17 @@ function table(grid: RentGrid): HTMLElement {
 function legend(): HTMLElement {
   const list = el('ul', 'rent-legend');
   list.setAttribute('aria-label', 'Legenda');
-  for (const [kind, word] of Object.values(MONTH_SIGNS)) {
+  // One entry for each shape: the column «Caparra» shares two with the months.
+  const entries = legendOf([
+    ...Object.values(MONTH_SIGNS),
+    ['dash', NOT_DUE],
+    ...Object.values(DEPOSIT_SIGNS).filter((s) => s !== undefined),
+  ]);
+  for (const { sign, word } of entries) {
     const item = el('li');
-    const sign = mark(kind, word);
     sign.setAttribute('aria-hidden', 'true');
     item.append(sign, word);
     list.append(item);
-  }
-  const item = el('li');
-  item.append(`— ${NOT_DUE.toLocaleLowerCase('it')}`);
-  list.append(item);
-  // The column «Caparra» has signs of its own.
-  for (const sign of Object.values(DEPOSIT_SIGNS)) {
-    if (sign === undefined) continue;
-    const entry = el('li');
-    const shown = mark(...sign);
-    shown.setAttribute('aria-hidden', 'true');
-    entry.append(shown, sign[1]);
-    list.append(entry);
   }
   return list;
 }
