@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEMO_APARTMENTS,
   demoBills,
+  demoPayables,
   demoPeriods,
   demoRent,
   demoSettlement,
@@ -81,5 +82,30 @@ describe('the invented data of the browser', () => {
       { out: 'Anna V.', lastDay: '2026-12-31', in: 'Chiara M.', month: '2027-01' },
     ]);
     expect(now.rows.find((r) => r.name === 'Chiara M.')?.deposit.state).toBe('mancante');
+  });
+
+  it('lists the payables the Home and «Bollette» already tell (15)', () => {
+    const rows = loaded(demoPayables()).rows;
+    // One late item, of the apartment the Home marks late; nothing due within the window.
+    expect(rows.filter((r) => r.state === 'in-ritardo').map((r) => [r.kind, r.apartments])).toEqual(
+      [['registro', ['Vicolo del Pozzo 7']]],
+    );
+    expect(rows.some((r) => r.state === 'in-scadenza')).toBe(false);
+    for (const { id, name } of DEMO_APARTMENTS) {
+      // The instalments «Bollette» shows as debited are paid here, same day and amount.
+      const debited = loaded(demoBills(id))
+        .list.rows.filter((r) => r.itemType === 'instalment')
+        .map((r) => [r.category, r.amount, r.debitDates[0]]);
+      const paid = rows
+        .filter((r) => r.source === 'instalment' && r.state === 'pagata')
+        .filter((r) => r.apartments.includes(name))
+        .map((r) => [r.kind, r.expected, r.paidOn]);
+      expect(paid.sort()).toEqual(debited.sort());
+      // The saldo of the IMU is still to come, the acconto is paid.
+      expect(
+        rows.filter((r) => r.kind === 'imu' && r.apartments.includes(name)).map((r) => r.state),
+      ).toEqual(['pagata', 'da-pagare']);
+    }
+    expect(new Set(rows.flatMap((r) => r.taxpayers))).toEqual(new Set(['Elena', 'Paolo']));
   });
 });

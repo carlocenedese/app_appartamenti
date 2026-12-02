@@ -1,0 +1,49 @@
+/*
+ * «Scadenze e pagamenti» (payables.ts; Figma 15). The table comes from movements.css, the tile of
+ * the kind from bills.css, the «i» of «Stato» from apartments.css. Loaded only with the frame.
+ */
+.payables .page-head {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.payables-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+.payables-filters > .muted {
+  margin-left: auto;
+  font-size: var(--tipo-piccolo);
+}
+.payables-states {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-8);
+}
+.payables-states > .muted {
+  font-size: var(--tipo-piccolo);
+}
+.shell .payables-table .state {
+  width: 1%;
+  text-align: center;
+  white-space: nowrap;
+}
+.shell .payables-table .due {
+  white-space: nowrap;
+}
+.shell .payables-table .payment {
+  color: var(--testo-secondario);
+}
+/* The name of an item stays on one line; what is under it wraps. */
+.payables-table .list-title-plain {
+  white-space: nowrap;
+}
+/* At the smallest window the table fits: tighter cells, no sideways scroll. */
+@media (max-width: 1200px) {
+  .shell .payables-table th,
+  .shell .payables-table td {
+    padding-inline: var(--spazio-8);
+  }
+}

@@ -130,3 +130,16 @@ Chiesto il 2 dicembre 2026 (piano 42, R434).
 - **Note fissate** e note sull'inquilino (già in R-G14): la scheda mostra in alto la nota fissata con chi l'ha scritta e quando.
 - **Prospetto dell'uscita**: `loadDepositReturn` vuole le altre trattenute (`extraCharges`) scritte da user1. La scheda oggi lo chiama senza trattenute e lo dice. Serve sapere dove si salvano le trattenute già scritte (imposta di subentro e simili), per mostrare la stessa cifra del prospetto.
 - **Giorno di scadenza dell'affitto**: la schermata scrive «scade 05/12» sul mese in corso. Non è una regola scritta (R425): se user1 la vuole, serve un'impostazione dell'appartamento o del contratto.
+
+## R-G16 Scadenze e pagamenti (15): ricevuta, descrizione, voci previste, estratto mancante
+
+Chiesto il 2 dicembre 2026 (piano 43, R436).
+
+- **Ricevuta**: la schermata scrive «Segna pagata con ricevuta» (specifica §23). `setPayablePaid` prende una data o un movimento, senza allegato. Serve dire dove va il file della ricevuta e come si collega alla voce.
+- **Descrizione di una voce a mano**: una voce `altro` o `f24` non ha un testo, e la riga può dire solo «Altra voce» o «F24». Serve un campo di descrizione breve.
+- **Rate senza addebito e senza estratto**: `periodo-senza-estratto` vale anche per una rata con la scadenza futura, e la Home la conta fra le voci «da controllare». La schermata lo dice solo quando la voce è in ritardo. Va deciso con user1 se il controllo deve valere solo dopo la scadenza.
+- **Voci previste senza data né importo**: la schermata mostra «TARI · 1° avviso 2027, gennaio 2027, —». Una rata ha sempre data e importo: serve una voce «attesa» o si toglie dalla schermata.
+- **Nome dell'amministratore** sotto la rata di condominio: non è nella voce (`PayableItem`).
+- **Rate dell'IMU**: la voce non dice quante rate ha l'anno; la schermata le conta dall'elenco. I nomi «acconto» e «saldo» sono fiscali: se si vogliono, li dia il core o la configurazione.
+- Priorità: media
+- Risposta del coordinatore:
