@@ -206,7 +206,7 @@ const FLATS: Flat[] = [
       },
       {
         id: 'v4',
-        name: 'Nicola D.',
+        name: 'Dario P.',
         room: 'camera 4',
         from: '2026-10',
         rent: 40000,
@@ -217,15 +217,17 @@ const FLATS: Flat[] = [
   },
 ];
 
+const flat = (apartmentId: string): Flat | undefined => FLATS.find((f) => f.id === apartmentId);
+const currentPeriod = (f: Flat): PeriodChoice => f.periods.at(-1) as PeriodChoice;
+/** In `m` and with its rent paid: everyone, but the first of the list has not paid the last yet. */
+const hasPaid = (f: Flat, p: Person, m: YearMonth): boolean =>
+  p.from <= m && (p.to ?? m) >= m && !(p === f.people[0] && m === MONTH);
+
 /** The apartments of the invented data, for the frame. */
 export const DEMO_APARTMENTS = FLATS.map(({ id, name }) => ({ id, name }));
 /** The settlement periods of an invented apartment, oldest first. */
-export const demoPeriods = (apartmentId: string): PeriodChoice[] => flat(apartmentId).periods;
-
-const flat = (apartmentId: string): Flat =>
-  FLATS.find((f) => f.id === apartmentId) ?? (FLATS[0] as Flat);
-const currentPeriod = (apartmentId: string): PeriodChoice =>
-  flat(apartmentId).periods.at(-1) as PeriodChoice;
+export const demoPeriods = (apartmentId: string): PeriodChoice[] =>
+  flat(apartmentId)?.periods ?? [];
 const c = (n: number): Cents => n as Cents;
 const record = { v: 1 as const, rev: 1 };
 
@@ -275,7 +277,7 @@ function records(f: Flat): {
         type: '1+1',
         start: f.contract.start,
         end: f.contract.end,
-        settlement: currentPeriod(f.id).settlement,
+        settlement: currentPeriod(f).settlement,
         tenancyIds: f.people.map((p) => tenancyOf(p.id)),
         takeovers: f.takeovers.map(([out, into]) => ({
           month: f.people.find((p) => p.id === into)?.from,
@@ -293,14 +295,13 @@ function records(f: Flat): {
           ? []
           : [pay(`r-${p.id}`, p.id, p.returned, -DEPOSIT, { kind: 'caparra' })]),
       ]),
-      // The rents of the months billed: everyone has paid, but the first has not paid the last yet.
-      ...f.people.flatMap((p, i) =>
-        BILLED.filter((m) => p.from <= m && (p.to ?? m) >= m && !(i === 0 && m === MONTH)).map(
-          (m) =>
-            pay(`a-${p.id}-${m}`, p.id, `${m}-03`, p.rent + FORFAIT, {
-              kind: 'canone',
-              forMonth: m,
-            }),
+      // The rents of the months billed.
+      ...f.people.flatMap((p) =>
+        BILLED.filter((m) => hasPaid(f, p, m)).map((m) =>
+          pay(`a-${p.id}-${m}`, p.id, `${m}-03`, p.rent + FORFAIT, {
+            kind: 'canone',
+            forMonth: m,
+          }),
         ),
       ),
     ],
@@ -325,6 +326,7 @@ function records(f: Flat): {
 /** Invented rents of screen 06: November in course, October covered by a statement. */
 export function demoRent(apartmentId: string): RentData {
   const f = flat(apartmentId);
+  if (f === undefined) return { status: 'missing' };
   const { tenants, tenancies, payments } = records(f);
   const grid = rentGrid({
     apartment: { ...record, id: f.id, annualitaStart: { month: 10, day: 1 } } as Apartment,
@@ -343,7 +345,8 @@ export function demoRent(apartmentId: string): RentData {
 /** Invented tenants of screen 09, through `tenantsView` as inside the app. */
 export function demoTenants(apartmentId: string, periodLabel?: string): TenantsData {
   const f = flat(apartmentId);
-  const period = f.periods.find((p) => p.label === periodLabel) ?? currentPeriod(apartmentId);
+  if (f === undefined) return { status: 'missing' };
+  const period = f.periods.find((p) => p.label === periodLabel) ?? currentPeriod(f);
   return {
     status: 'loaded',
     periods: f.periods,
@@ -359,7 +362,7 @@ export function demoTenants(apartmentId: string, periodLabel?: string): TenantsD
 
 /** A period still open, from the invented bills: each tenant its share of what counts so far. */
 function provisional(f: Flat, period: PeriodChoice): SettlementView {
-  const bills = (demoBills(f.id) as Extract<BillsData, { status: 'loaded' }>).list;
+  const bills = billsOf(f);
   const counted = bills.rows.filter((r) => r.state === 'paid' || r.state === 'different');
   const present = f.people
     .map((p) => ({ p, months: BILLED.filter((m) => p.from <= m && (p.to ?? m) >= m).length }))
@@ -371,13 +374,15 @@ function provisional(f: Flat, period: PeriodChoice): SettlementView {
     const costs =
       i === present.length - 1 ? left : Math.round((bills.counted.amount * months) / all);
     left -= costs;
-    const due = costs - months * FORFAIT;
+    // The flat charge is the one collected with the rents (as the core counts it).
+    const forfait = BILLED.filter((m) => hasPaid(f, p, m)).length * FORFAIT;
+    const due = costs - forfait;
     return {
       tenantId: p.id,
       name: p.name,
       months,
       costs: c(costs),
-      forfait: c(months * FORFAIT),
+      forfait: c(forfait),
       due: c(due),
       remaining: c(due),
       state: due > 0 ? 'da-pagare' : due < 0 ? 'da-restituire' : 'saldato',
@@ -417,10 +422,12 @@ function provisional(f: Flat, period: PeriodChoice): SettlementView {
  */
 export function demoSettlement(apartmentId: string, periodLabel?: string): SettlementData {
   const f = flat(apartmentId);
+  if (f === undefined) return { status: 'missing' };
   const period = f.periods.find((p) => p.label === periodLabel) ?? (f.periods[0] as PeriodChoice);
   const loaded = (view: SettlementView): SettlementData =>
     ({ status: 'loaded', apartmentName: f.name, periods: f.periods, view }) as SettlementData;
-  if (period !== f.periods[0] || f.periods.length === 1) return loaded(provisional(f, period));
+  // Only that year of that apartment is closed: its rows are written for its tenants.
+  if (f.id !== 'demo-1' || period.label !== '2025-26') return loaded(provisional(f, period));
   const row = (
     tenantId: string,
     months: number,
@@ -478,7 +485,12 @@ export function demoSettlement(apartmentId: string, periodLabel?: string): Settl
 
 /** Invented bills of screen 07: the same documents in every apartment, in its period in course. */
 export function demoBills(apartmentId: string): BillsData {
-  const period = currentPeriod(apartmentId);
+  const f = flat(apartmentId);
+  return f === undefined ? { status: 'missing' } : { status: 'loaded', list: billsOf(f) };
+}
+
+function billsOf(f: Flat): BillsList {
+  const period = currentPeriod(f);
   const row = (r: Partial<BillsList['rows'][number]> & Pick<BillsList['rows'][number], 'id'>) =>
     ({
       itemType: 'bill',
@@ -562,15 +574,12 @@ export function demoBills(apartmentId: string): BillsData {
     return { amount: chosen.reduce((t, r) => t + r.amount, 0) as Cents, count: chosen.length };
   };
   return {
-    status: 'loaded',
-    list: {
-      label: period.label,
-      from: period.from,
-      to: period.to,
-      rows,
-      total: sum(() => true),
-      counted: sum((r) => r.state === 'paid' || r.state === 'different'),
-      waiting: sum((r) => r.state === 'waiting'),
-    },
+    label: period.label,
+    from: period.from,
+    to: period.to,
+    rows,
+    total: sum(() => true),
+    counted: sum((r) => r.state === 'paid' || r.state === 'different'),
+    waiting: sum((r) => r.state === 'waiting'),
   };
 }

@@ -33,6 +33,7 @@ import {
   DEMO_APARTMENTS,
   DEMO_TODAY,
   demoBills,
+  demoPeriods,
   demoRent,
   demoSettlement,
   demoTenants,
@@ -103,14 +104,7 @@ const DEMO: Loaded = {
       posti: 5,
       tenants: 5,
       contractTypes: ['1+1', '1+1', '1+1', '1+1', '1+1'],
-      periods: [
-        {
-          label: '2026-27',
-          settlement: 'annuale',
-          from: '2026-10' as YearMonth,
-          to: '2027-09' as YearMonth,
-        },
-      ],
+      periods: demoPeriods('demo-1').slice(-1),
     },
     {
       id: 'demo-2',
@@ -118,14 +112,7 @@ const DEMO: Loaded = {
       posti: 4,
       tenants: 4,
       contractTypes: ['3+2'],
-      periods: [
-        {
-          label: '2024-29',
-          settlement: 'intero-contratto',
-          from: '2024-04' as YearMonth,
-          to: '2029-03' as YearMonth,
-        },
-      ],
+      periods: demoPeriods('demo-2').slice(-1),
     },
     {
       id: 'demo-3',
@@ -133,14 +120,7 @@ const DEMO: Loaded = {
       posti: 4,
       tenants: 4,
       contractTypes: ['1+1', '1+1', '1+1', '1+1'],
-      periods: [
-        {
-          label: '2026-27',
-          settlement: 'annuale',
-          from: '2026-10' as YearMonth,
-          to: '2027-09' as YearMonth,
-        },
-      ],
+      periods: demoPeriods('demo-3').slice(-1),
     },
   ],
 };
@@ -205,17 +185,17 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
   const rows: MovementRow[] = [
     {
       transactionId: 'tx-demo-1',
-      apartmentId: 'demo-3',
-      apartmentName: 'Vicolo del Pozzo 7',
+      apartmentId: 'demo-2',
+      apartmentName: 'Corte degli Olmi 2',
       date: '2026-11-05' as MovementRow['date'],
-      amount: 96000 as MovementRow['amount'],
+      amount: 86000 as MovementRow['amount'],
       description: 'Bonifico «affitto camera 1»',
       counterparty: 'M. Rossi',
       proposal: {
         kind: 'income',
         id: 'p-demo',
         reason: 'new-payer',
-        tenants: [{ id: 't-demo', name: 'Giulia R.' }],
+        tenants: [{ id: 'u1', name: 'Giulia R.' }],
         newPayer: true,
       },
     },
@@ -238,8 +218,8 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
   ];
   const months = ['2026-10', '2026-11', '2026-12', '2027-01'].map((month, i) => ({
     month: month as YearMonth,
-    due: 48000 as MovementRow['amount'],
-    paid: (i === 0 ? 48000 : 0) as MovementRow['amount'],
+    due: 43000 as MovementRow['amount'],
+    paid: (i === 0 ? 43000 : 0) as MovementRow['amount'],
   }));
   return {
     rows,
@@ -304,13 +284,13 @@ export async function showShellDemo(): Promise<void> {
           opId: 'a',
           who: 'Elena',
           at: '2026-11-23T17:02:00Z',
-          summary: 'Canone di Tommaso F.: € 450,00 al mese.',
+          summary: 'Canone di Tommaso F.: € 370,00 al mese.',
         },
         {
           opId: 'b',
           who: 'Paolo',
           at: '2026-11-23T17:05:00Z',
-          summary: 'Canone di Tommaso F.: € 460,00 al mese.',
+          summary: 'Canone di Tommaso F.: € 380,00 al mese.',
         },
       ]),
     keep: () => Promise.resolve(),
@@ -320,7 +300,7 @@ export async function showShellDemo(): Promise<void> {
     Promise.resolve([
       {
         id: 'demo-op',
-        at: '2026-11-30T08:00:00Z',
+        at: '2026-11-20T08:00:00Z',
         who: 'Elena',
         summary: 'Registrata bolletta Elettra Energia 2026-10-01–2026-10-31',
         automatic: true,

@@ -27,17 +27,33 @@ describe('the invented data of the browser', () => {
     expect(settlement.apartmentName).toBe(name);
     const names = (list: readonly { name: string }[]) => list.map((r) => r.name).sort();
     expect(names(rent.rows)).toEqual(names(tenants.rows));
-    for (const row of settlement.view.rows) {
-      expect(names(tenants.rows)).toContain(row.name);
-      expect(row.forfait).toBe(
-        row.months * (tenants.rows.find((t) => t.name === row.name)?.forfait ?? -1),
-      );
+    for (const row of rent.rows) {
+      const line = tenants.rows.find((t) => t.name === row.name);
+      expect(row.monthly).toBe((line?.rent ?? 0) + (line?.forfait ?? 0));
     }
+    // The flat charge of the settlement is the one collected with the rents of «Affitti».
+    const paid = (name: string) =>
+      rent.rows.find((r) => r.name === name)?.months.filter((m) => m === 'paid').length ?? -1;
+    for (const row of settlement.view.rows) {
+      const line = tenants.rows.find((t) => t.name === row.name);
+      expect(row.forfait).toBe(paid(row.name) * (line?.forfait ?? -1));
+    }
+    expect(settlement.view.difference).toBe(settlement.view.rows.reduce((t, r) => t + r.due, 0));
+    expect(settlement.view.toReceive.amount - settlement.view.toReturn.amount).toBe(
+      settlement.view.difference,
+    );
     // The settlement still open counts what «Bollette» counts.
     expect(settlement.view.costs).toBe(bills.counted.amount);
     expect(settlement.view.rows.reduce((t, r) => t + r.costs, 0)).toBe(bills.counted.amount);
     expect(settlement.view.categories.reduce((t, k) => t + k.amount, 0)).toBe(bills.counted.amount);
     expect(settlement.view.pending).toBe(bills.waiting.count);
+  });
+
+  it('says so for an apartment that is not there', () => {
+    for (const data of [demoRent('x'), demoBills('x'), demoTenants('x'), demoSettlement('x')]) {
+      expect(data.status).toBe('missing');
+    }
+    expect(demoPeriods('x')).toEqual([]);
   });
 
   it('keeps the closed year of the Figma, with who left and who took over', () => {
@@ -46,6 +62,13 @@ describe('the invented data of the browser', () => {
     expect(closed.rows.reduce((t, r) => t + r.costs, 0)).toBe(closed.costs);
     expect(closed.rows.reduce((t, r) => t + r.forfait, 0)).toBe(closed.forfait);
     expect(closed.categories.reduce((t, k) => t + k.amount, 0)).toBe(closed.costs);
+    expect(closed.difference).toBe(closed.costs - closed.forfait);
+    expect(closed.toReceive.amount).toBe(
+      closed.rows.filter((r) => r.remaining > 0).reduce((t, r) => t + r.remaining, 0),
+    );
+    expect(closed.toReturn.amount).toBe(
+      -closed.rows.filter((r) => r.remaining < 0).reduce((t, r) => t + r.remaining, 0),
+    );
     const year = loaded(demoTenants('demo-1', '2025-26')).view;
     expect(year.rows.map((r) => [r.name, r.situation, r.deposit.state])).toContainEqual([
       'Paolo R.',
