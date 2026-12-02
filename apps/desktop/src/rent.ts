@@ -21,13 +21,13 @@ export type RentState =
   | { kind: 'ready'; grid: RentGrid };
 
 /** The sign and the word of each state; `not-due` is a dash, `absent` nothing. */
-const MONTH_SIGNS: Partial<Record<MonthState, Signed>> = {
+export const MONTH_SIGNS: Partial<Record<MonthState, Signed>> = {
   paid: ['ok', 'Incassato'],
   partial: ['partial', 'Parziale'],
   unpaid: ['late', 'Non incassato'],
   unchecked: ['todo', 'Da verificare'],
 };
-const NOT_DUE = 'Non ancora dovuto';
+export const NOT_DUE = 'Non ancora dovuto';
 
 const DEPOSIT_SIGNS: Record<DepositStatus, Signed> = {
   versata: ['ok-soft', 'Caparra versata'],

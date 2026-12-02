@@ -9,6 +9,7 @@ import './rent.css';
 import './bills.css';
 import './settlement.css';
 import './tenants.css';
+import './tenant.css';
 import { ExtractionResultSchema, rentParts } from '@bollette/core';
 import type { ISODate, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
@@ -36,6 +37,7 @@ import {
   demoPeriods,
   demoRent,
   demoSettlement,
+  demoTenant,
   demoTenants,
 } from './demo-data';
 import { renderBills } from './bills';
@@ -56,6 +58,10 @@ import { renderRent } from './rent';
 import { renderTenants } from './tenants';
 import type { TenantsState } from './tenants';
 import { loadTenantsData } from './tenants-data';
+import { renderTenant } from './tenant';
+import type { TenantState } from './tenant';
+import { loadTenantPage } from './tenant-data';
+import type { TenantPageData } from './tenant-data';
 import type { TenantsData } from './tenants-data';
 import type { RentState } from './rent';
 import { loadRentData } from './rent-data';
@@ -327,6 +333,9 @@ export async function showShellDemo(): Promise<void> {
   // «Inquilini» (09): invented in the browser, the folder inside the app.
   let tenants = (apartmentId: string, periodLabel?: string): Promise<TenantsData> =>
     Promise.resolve(demoTenants(apartmentId, periodLabel));
+  // «Scheda inquilino» (10): invented in the browser, the folder inside the app.
+  let tenantOf = (apartmentId: string, tenantId: string): Promise<TenantPageData> =>
+    Promise.resolve(demoTenant(apartmentId, tenantId));
   let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
@@ -388,6 +397,8 @@ export async function showShellDemo(): Promise<void> {
         today: now().today as ISODate,
         ...(periodLabel === undefined ? {} : { periodLabel }),
       });
+    tenantOf = (apartmentId, tenantId) =>
+      loadTenantPage(store, { apartmentId, tenantId, today: now().today as ISODate });
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
     assess = () => assessFolder(store);
@@ -479,6 +490,12 @@ export async function showShellDemo(): Promise<void> {
       if (known !== undefined) showSettlement(outlet, known.id);
       else if (data === undefined) {
         renderSettlement(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
+    } else if (route.page === 'appartamento' && route.tenant !== undefined) {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showTenant(outlet, known.id, route.tenant);
+      else if (data === undefined) {
+        renderTenant(outlet, home.kind === 'error' ? home : { kind: 'loading' });
       }
     } else if (route.page === 'appartamento' && route.tab === 'inquilini') {
       const known = data?.apartments.find((a) => a.id === route.apartmentId);
@@ -680,6 +697,28 @@ export async function showShellDemo(): Promise<void> {
     );
   };
 
+  // «Scheda inquilino»: read each time.
+  let tenantTurn = 0;
+  const showTenant = (outlet: HTMLElement, apartmentId: string, tenantId: string): void => {
+    const mine = (tenantTurn += 1);
+    const draw = (state: TenantState): void => {
+      if (mine === tenantTurn && outlet.isConnected) renderTenant(outlet, state);
+    };
+    renderTenant(outlet, { kind: 'loading' });
+    const retry = (): void => showTenant(outlet, apartmentId, tenantId);
+    tenantOf(apartmentId, tenantId).then(
+      (result) =>
+        draw(
+          result.status === 'loaded'
+            ? { kind: 'ready', page: result.page }
+            : result.status === 'missing'
+              ? { kind: 'missing', apartmentId }
+              : { kind: 'error', reason: result.status, onRetry: retry },
+        ),
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
   // «Inquilini»: the period chosen stays while Robin is open.
   const tenantsPeriod = new Map<string, string>();
   let tenantsTurn = 0;
@@ -705,6 +744,7 @@ export async function showShellDemo(): Promise<void> {
           kind: 'ready',
           view: result.view,
           periods: result.periods,
+          apartmentId,
           focusPeriod,
           onPeriod: (label) => {
             tenantsPeriod.set(apartmentId, label);

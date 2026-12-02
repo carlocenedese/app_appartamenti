@@ -71,6 +71,8 @@ export interface RentGrid {
 export interface RentInput {
   apartment: Apartment;
   today: ISODate;
+  /** Another year than the one of today (the page of a tenant, plan 42). */
+  label?: string;
   tenants: readonly Tenant[];
   tenancies: readonly Tenancy[];
   payments: readonly Payment[];
@@ -82,7 +84,7 @@ const due = (t: Tenancy): number => t.monthlyRent + t.monthlyForfait;
 
 export function rentGrid(input: RentInput): RentGrid {
   const { apartment, today } = input;
-  const label = annualitaOf(today, apartment.annualitaStart);
+  const label = input.label ?? annualitaOf(today, apartment.annualitaStart);
   const first = annualitaRange(label, apartment.annualitaStart).from.slice(0, 7) as YearMonth;
   const months = Array.from({ length: 12 }, (_, i) => addMonths(first, i));
   const current = today.slice(0, 7) as YearMonth;

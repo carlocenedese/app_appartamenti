@@ -11,6 +11,7 @@ import type { HomeState } from './home';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import { periodName } from './settlement';
+import { routeHash } from './shell';
 import type { PeriodChoice } from './settlement-data';
 import type { DepositLine, Situation, TenantLine, TenantsView } from './tenants-data';
 import { day, el, monthOnly } from './view-util';
@@ -23,6 +24,8 @@ export type TenantsState =
       kind: 'ready';
       view: TenantsView;
       periods: PeriodChoice[];
+      /** For the link of each row to the page of its tenant (plan 42). */
+      apartmentId: string;
       onPeriod: (label: string) => void;
       /** Drawn after a change of period: the focus goes back to the period. */
       focusPeriod?: boolean;
@@ -55,14 +58,29 @@ const DEPOSIT_DETAIL: Record<
   mancante: 'attesa, non versata',
 };
 
-function row(line: TenantLine): HTMLElement {
+function row(line: TenantLine, apartmentId: string): HTMLElement {
   const tr = el('tr');
   const who = el('th');
   who.scope = 'row';
   const face = el('span', 'avatar', ([...line.name.trim()][0] ?? '').toLocaleUpperCase('it'));
   face.setAttribute('aria-hidden', 'true');
   const text = el('span', 'tenant-name');
-  text.append(el('span', 'list-title-plain', line.name));
+  // The whole row opens the page of the tenant (REGOLE: card cliccabili); the name is the link
+  // for the keyboard. Not a link stretched over the row: the name column is sticky.
+  const open = el('a', 'list-title-plain row-open', line.name);
+  open.href = routeHash({
+    page: 'appartamento',
+    apartmentId,
+    tab: 'inquilini',
+    tenant: line.tenantId,
+  });
+  text.append(open);
+  tr.classList.add('clickable');
+  tr.addEventListener('click', (event) => {
+    // The link itself, or a text being selected, is not a click on the row.
+    if (event.target === open || getSelection()?.toString()) return;
+    open.click();
+  });
   if (line.room !== undefined) text.append(el('span', 'list-detail', line.room));
   const cell = el('span', 'tenant-cell');
   cell.append(face, text);
@@ -113,7 +131,7 @@ function row(line: TenantLine): HTMLElement {
   return tr;
 }
 
-function table(view: TenantsView, period: string): HTMLElement {
+function table(view: TenantsView, period: string, apartmentId: string): HTMLElement {
   const th = (label: string, className = ''): HTMLElement => {
     const cell = el('th', className, label);
     cell.scope = 'col';
@@ -131,7 +149,7 @@ function table(view: TenantsView, period: string): HTMLElement {
   const thead = el('thead');
   thead.append(head);
   const body = el('tbody');
-  body.append(...view.rows.map(row));
+  body.append(...view.rows.map((line) => row(line, apartmentId)));
   const node = el('table', 'table tenants-table');
   node.append(thead, body);
   // At 1024 the table scrolls sideways, as in Figma: the keyboard reaches it too.
@@ -200,7 +218,7 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
   parts.push(
     view.rows.length === 0
       ? el('p', 'muted', `Nessun inquilino nel periodo ${period}.`)
-      : table(view, period),
+      : table(view, period, state.apartmentId),
   );
   const foot = el('p', 'page-note');
   const glyph = el('span', 'icon icon-info');

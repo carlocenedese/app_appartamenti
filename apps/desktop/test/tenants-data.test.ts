@@ -3,6 +3,7 @@ import { createWorkspace, isoDate } from '@bollette/core';
 import type { Contract, Note, Payment, Tenancy, Tenant, YearMonth } from '@bollette/core';
 import { loadTenantsData, tenantsView } from '../src/tenants-data';
 import type { TenantsData, TenantsView } from '../src/tenants-data';
+import { loadTenantPage } from '../src/tenant-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -182,6 +183,56 @@ describe('loadTenantsData', () => {
     });
     const empty = new TauriStore('/Dropbox/Vuota', new MemoryFs());
     expect(await loadTenantsData(empty, { apartmentId: 'a1', today: TODAY })).toEqual({
+      status: 'unreachable',
+    });
+  });
+});
+
+describe('loadTenantPage', () => {
+  it('reads the page of a tenant from the folder: head, years, who takes over', async () => {
+    put('payment', {
+      id: 'r1',
+      apartmentId: 'a1',
+      tenantId: 't2',
+      date: '2026-11-04',
+      amount: 48000,
+      confirmed: true,
+      kind: 'canone',
+      forMonth: '2026-11',
+      source: 'manual',
+    });
+    const data = await loadTenantPage(store, { apartmentId: 'a1', tenantId: 't2', today: TODAY });
+    if (data.status !== 'loaded') throw new Error(data.status);
+    expect(data.page).toMatchObject({
+      name: 'Anna Due',
+      apartmentName: 'Appartamento Uno',
+      room: 'camera 1',
+      situation: 'uscita',
+      since: '2025-10',
+      exit: '2026-12-31',
+    });
+    expect(data.page.years.map((y) => y.label)).toEqual(['2025-26', '2026-27']);
+    const months = data.page.years[1]?.months ?? [];
+    expect(months[1]).toEqual({ month: '2026-11', state: 'paid', paidOn: '2026-11-04' });
+    expect(months[3]).toEqual({ month: '2027-01', state: 'after', successor: 'Chiara Quattro' });
+    // No statement of the deposit yet (the core refuses or has no rate): no figure, no failure.
+    expect(data.page.exitTotal).toBeUndefined();
+  });
+
+  it('says missing, unreadable and unreachable', async () => {
+    const q = { tenantId: 't2', today: TODAY };
+    expect(await loadTenantPage(store, { ...q, apartmentId: 'boh' })).toEqual({
+      status: 'missing',
+    });
+    expect(await loadTenantPage(store, { ...q, apartmentId: 'a1', tenantId: 'boh' })).toEqual({
+      status: 'missing',
+    });
+    fs.put(`${ROOT}/_app/dati/tenant/t9.json`, '{');
+    expect(await loadTenantPage(store, { ...q, apartmentId: 'a1' })).toEqual({
+      status: 'unreadable',
+    });
+    const empty = new TauriStore('/Dropbox/Vuota', new MemoryFs());
+    expect(await loadTenantPage(empty, { ...q, apartmentId: 'a1' })).toEqual({
       status: 'unreachable',
     });
   });

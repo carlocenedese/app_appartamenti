@@ -65,7 +65,13 @@ const texts = (selector: string) =>
 describe('renderTenants', () => {
   it('shows the period, the takeover to come and a row for each tenant', () => {
     const onPeriod = vi.fn();
-    renderTenants(outlet, { kind: 'ready', view: VIEW, periods: PERIODS, onPeriod });
+    renderTenants(outlet, {
+      kind: 'ready',
+      view: VIEW,
+      periods: PERIODS,
+      apartmentId: 'a1',
+      onPeriod,
+    });
     const period = outlet.querySelector('select');
     expect(period?.value).toBe('2026-27');
     if (period === null) throw new Error('no period');
@@ -110,6 +116,15 @@ describe('renderTenants', () => {
       ['—', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 200,00attesa € 500,00', '—'],
     ]);
     expect(texts('.page-note')[0]).toMatch(/^Dati personali/);
+    // The row opens the page of its tenant, by the link of the name.
+    const open = rows[0]?.querySelector<HTMLAnchorElement>('a.row-open');
+    expect(open?.getAttribute('href')).toMatch(/^#\/appartamenti\/a1\/inquilini\/.+/);
+    // From anywhere on the row, once.
+    const clicked = vi.fn((event: Event) => event.preventDefault());
+    open?.addEventListener('click', clicked);
+    rows[0]?.querySelector('td')?.click();
+    open?.click();
+    expect(clicked).toHaveBeenCalledTimes(2);
     const unset = rows[3]?.querySelectorAll('td')[3]?.querySelector<HTMLElement>('.sign');
     expect(unset?.className).toBe('sign sign-todo');
     expect(unset?.title).toBe('Caparra non impostata');
@@ -128,6 +143,7 @@ describe('renderTenants', () => {
       kind: 'ready',
       view: { ...VIEW, rows: [], handovers: [] },
       periods: PERIODS,
+      apartmentId: 'a1',
       onPeriod: vi.fn(),
     });
     expect(outlet.querySelector('.banner')).toBeNull();
@@ -135,7 +151,13 @@ describe('renderTenants', () => {
   });
 
   it('names the region by its period and says each dash on hover (testing of 2 December)', () => {
-    renderTenants(outlet, { kind: 'ready', view: VIEW, periods: PERIODS, onPeriod: vi.fn() });
+    renderTenants(outlet, {
+      kind: 'ready',
+      view: VIEW,
+      periods: PERIODS,
+      apartmentId: 'a1',
+      onPeriod: vi.fn(),
+    });
     expect(outlet.querySelector('.table-wrap')?.getAttribute('aria-label')).toBe(
       'Inquilini, Annualità 2026-27',
     );
@@ -149,6 +171,7 @@ describe('renderTenants', () => {
       kind: 'ready',
       view: VIEW,
       periods: PERIODS,
+      apartmentId: 'a1',
       onPeriod: vi.fn(),
       focusPeriod: true,
     });

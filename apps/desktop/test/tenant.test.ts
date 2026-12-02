@@ -1,0 +1,116 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { demoTenant } from '../src/demo-data';
+import { renderTenant } from '../src/tenant';
+import type { TenantPage } from '../src/tenant-data';
+
+let outlet: HTMLElement;
+beforeEach(() => {
+  outlet = document.createElement('div');
+  document.body.replaceChildren(outlet);
+});
+const page = (tenantId: string): TenantPage => {
+  const data = demoTenant('demo-1', tenantId);
+  if (data.status !== 'loaded') throw new Error(data.status);
+  return data.page;
+};
+const texts = (selector: string) =>
+  [...outlet.querySelectorAll(selector)].map((n) => n.textContent?.trim() ?? '');
+
+describe('renderTenant', () => {
+  it('shows the way back, who the tenant is and what goes back at the exit', () => {
+    renderTenant(outlet, { kind: 'ready', page: page('t4') });
+    const crumbs = outlet.querySelector('nav.breadcrumbs');
+    expect(crumbs?.getAttribute('aria-label')).toBe('Percorso');
+    expect([...(crumbs?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'))).toEqual([
+      '#/appartamenti',
+      '#/appartamenti/demo-1/affitti',
+      '#/appartamenti/demo-1/inquilini',
+    ]);
+    expect(crumbs?.querySelector('[aria-current="page"]')?.textContent).toBe('Anna V.');
+    expect(outlet.querySelector('h1')?.textContent).toBe('Anna V.');
+    expect(texts('.tenant-title .status')).toEqual(['In uscita il 31/12/2026']);
+    expect(texts('.tenant-head-text .muted')).toEqual([
+      'Camera 4 · Via dei Tigli 4 · da ottobre 2025 · affitto € 450,00 + forfait € 30,00',
+    ]);
+    const exit = outlet.querySelector('.tenant-exit');
+    expect(exit?.querySelector('.figure-label')?.textContent).toBe("All'uscita, il 31/12/2026");
+    expect(exit?.querySelector('.figure-value')?.textContent).toBe('€ 325,45');
+    expect(exit?.textContent).toContain('da bonificare a Anna');
+  });
+
+  it('draws a row of twelve months for each year, each with its sign and its day', () => {
+    renderTenant(outlet, { kind: 'ready', page: page('t4') });
+    expect(outlet.querySelector('.tenant-months h2')?.textContent).toBe('Mesi di Anna');
+    expect(texts('.tenant-year-label .list-title-plain')).toEqual(['2025-26', '2026-27']);
+    expect(texts('.tenant-year-label .list-detail')).toEqual([
+      '€ 480,00 al mese',
+      '€ 480,00 al mese',
+    ]);
+    const second = [...outlet.querySelectorAll('.month-tiles')][1];
+    expect(second?.getAttribute('aria-label')).toBe("Mesi dell'annualità 2026-27");
+    const tiles = [...(second?.querySelectorAll('li') ?? [])];
+    expect(tiles).toHaveLength(12);
+    const tell = (li: Element | undefined) => [
+      li?.querySelector('.month-name')?.textContent,
+      li?.querySelector('[role=img]')?.getAttribute('aria-label'),
+      li?.querySelector('.month-detail')?.textContent,
+    ];
+    expect(tell(tiles[0])).toEqual(['ott', 'Incassato', '03/10']);
+    expect(tell(tiles[2])).toEqual(['dic', 'Non ancora dovuto', '']);
+    expect(tiles[2]?.querySelector('[role=img]')?.className).toBe('sign sign-soon');
+    expect(tell(tiles[3])).toEqual(['gen', 'Dopo l’uscita', 'Chiara M.']);
+  });
+
+  it('lists the settlements with the legend of their states and a link to each', () => {
+    renderTenant(outlet, { kind: 'ready', page: page('t2') });
+    expect(outlet.querySelector('.tenant-exit')).toBeNull();
+    expect(outlet.querySelector('.tenant-title .status')).toBeNull();
+    const rows = [...outlet.querySelectorAll('.tenant-settlements tbody tr')];
+    expect(rows.map((r) => r.querySelector('th')?.textContent)).toEqual([
+      '2025-26inviato il 15/10/2026',
+      '2026-27 · provvisoriocalcolo provvisorio',
+    ]);
+    expect(rows[0]?.querySelector('a')?.getAttribute('href')).toBe(
+      '#/appartamenti/demo-1/conguaglio/2025-26',
+    );
+    expect([...(rows[0]?.querySelectorAll('td') ?? [])].map((td) => td.textContent)).toEqual([
+      '€ 42,15',
+      '€ 20,00',
+      '€ 22,15',
+      '',
+    ]);
+    expect(rows.map((r) => r.querySelector('[role=img]')?.getAttribute('aria-label'))).toEqual([
+      'Parziale',
+      'Provvisorio',
+    ]);
+    const shapes = [...outlet.querySelectorAll('#tenant-legend .legend-item > *:first-child')].map(
+      (s) => s.className,
+    );
+    expect(new Set(shapes).size).toBe(shapes.length);
+    expect(outlet.querySelector('#tenant-legend')?.textContent).toContain('Provvisorio');
+    expect(outlet.querySelector('.tenant-settlements')?.getAttribute('aria-labelledby')).toBe(
+      'conguagli-inquilino',
+    );
+  });
+
+  it('says who has left and who came with a takeover', () => {
+    renderTenant(outlet, { kind: 'ready', page: page('t7') });
+    expect(texts('.tenant-title .status')).toEqual(['Uscito il 30/11/2025']);
+    renderTenant(outlet, { kind: 'ready', page: page('t3') });
+    expect(texts('.tenant-title .status')).toEqual(['Cessionario']);
+  });
+
+  it('shows loading, the error with Riprova and who is not there', () => {
+    renderTenant(outlet, { kind: 'loading' });
+    expect(outlet.getAttribute('aria-busy')).toBe('true');
+    expect(outlet.querySelector('[role=status]')?.textContent).toBe('Caricamento dei dati…');
+    const onRetry = vi.fn();
+    renderTenant(outlet, { kind: 'error', reason: 'failed', onRetry });
+    expect(outlet.hasAttribute('aria-busy')).toBe(false);
+    [...outlet.querySelectorAll('button')].find((b) => b.textContent === 'Riprova')?.click();
+    expect(onRetry).toHaveBeenCalledOnce();
+    renderTenant(outlet, { kind: 'missing', apartmentId: 'a 1' });
+    expect(outlet.querySelector('h1')?.textContent).toBe('Inquilino non trovato');
+    expect(outlet.querySelector('a')?.getAttribute('href')).toBe('#/appartamenti/a%201/inquilini');
+  });
+});
