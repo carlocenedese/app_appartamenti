@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+import type { ISODate } from '@bollette/core';
+import { loadBillsData } from '../src/bills-data';
+import { DEMO_APARTMENTS, DEMO_TODAY } from '../src/demo-data';
+import { assessFolder } from '../src/folder-data';
+import { loadHomeData } from '../src/home-data';
+import { readInbox } from '../src/inbox';
+import { autoReconcile, confirmMonths, loadMovements, monthsFor } from '../src/movements-data';
+import { loadPayables } from '../src/payables-data';
+import { loadRentData } from '../src/rent-data';
+import { confirmDoc, loadReviewDocs } from '../src/review-data';
+import { loadSettlementData } from '../src/settlement-data';
+import { loadTenantsData } from '../src/tenants-data';
+import { openTrialFolder } from '../src/trial-folder';
+import type { TrialFolder } from '../src/trial-folder';
+
+const today = DEMO_TODAY as ISODate;
+const io = (t: TrialFolder) => ({
+  store: t.store,
+  readPdf: t.readPdf,
+  profileId: t.userId,
+  clock: t.clock,
+  newId: t.newId,
+});
+/** What Robin does when it opens: reads the inboxes, then reconciles. */
+async function opened(): Promise<TrialFolder> {
+  const t = await openTrialFolder();
+  await readInbox(io(t));
+  await autoReconcile(io(t));
+  return t;
+}
+const loaded = <T extends { status: string }>(data: T): Extract<T, { status: 'loaded' }> => {
+  if (data.status !== 'loaded') throw new Error(data.status);
+  return data as Extract<T, { status: 'loaded' }>;
+};
+
+describe('the trial folder of the browser (plan 45)', () => {
+  it('is a consistent folder that every screen reads', async () => {
+    const t = await openTrialFolder();
+    expect(await assessFolder(t.store)).toEqual([]);
+    const home = loaded(await loadHomeData(t.store, { today, userId: t.userId }));
+    // The apartments and the person of the fixed invented data.
+    expect(home.apartments).toEqual(
+      [...DEMO_APARTMENTS].sort((a, b) => a.name.localeCompare(b.name, 'it')),
+    );
+    expect(home.userName).toBe('Elena');
+    for (const facts of home.facts) {
+      const apartmentId = facts.id;
+      const periodLabel = facts.periods[0]?.label;
+      if (periodLabel === undefined) throw new Error(`no period for ${apartmentId}`);
+      // Who has a stay in the year: at least the ones who hold this month.
+      expect(
+        loaded(await loadRentData(t.store, { apartmentId, today })).grid.rows.length,
+      ).toBeGreaterThanOrEqual(facts.tenants);
+      expect(facts.tenants).toBeGreaterThan(0);
+      expect(loaded(await loadTenantsData(t.store, { apartmentId, today })).view.label).toBe(
+        periodLabel,
+      );
+      loaded(await loadBillsData(t.store, { apartmentId, periodLabel }));
+      loaded(await loadSettlementData(t.store, { apartmentId, today }));
+    }
+    expect(loaded(await loadPayables(t.store, { today })).rows.length).toBeGreaterThan(0);
+  });
+
+  it('at the opening registers one bill and matches one debit by itself', async () => {
+    const t = await openTrialFolder();
+    const inbox = await readInbox(io(t));
+    expect([inbox.status, inbox.registered.length, inbox.waiting, inbox.skipped]).toEqual([
+      'read',
+      1,
+      1,
+      [],
+    ]);
+    expect(await autoReconcile(io(t))).toEqual({ matched: 1, paid: 0, other: 0 });
+    // Left for the person: one document and one transfer.
+    expect(await loadReviewDocs(io(t))).toHaveLength(1);
+    const rows = await loadMovements(io(t));
+    if (rows === 'refused') throw new Error('refused');
+    expect(rows.map((r) => [r.transactionId, r.proposal.kind])).toEqual([['tx-affitto', 'income']]);
+    expect(await assessFolder(t.store)).toEqual([]);
+    // Opening again writes nothing more.
+    expect((await readInbox(io(t))).registered).toEqual([]);
+  });
+
+  it('confirms the waiting document without a due date and shows it among the bills', async () => {
+    const t = await opened();
+    const [doc] = await loadReviewDocs(io(t));
+    if (doc?.reading === undefined) throw new Error('no document');
+    // The case user1 reported: the due date was not read, and it is not required.
+    expect(doc.reading.fields.dueDate?.value ?? null).toBeNull();
+    const apartmentId = doc.apartmentId;
+    if (apartmentId === undefined) throw new Error('no apartment');
+    const home = loaded(await loadHomeData(t.store, { today, userId: t.userId }));
+    const periodLabel = home.facts.find((f) => f.id === apartmentId)?.periods[0]?.label ?? '';
+    const before = loaded(await loadBillsData(t.store, { apartmentId, periodLabel })).list.rows;
+    expect(await confirmDoc(io(t), doc, { apartmentId, corrections: {} })).toMatchObject({
+      status: 'saved',
+    });
+    const after = loaded(await loadBillsData(t.store, { apartmentId, periodLabel })).list.rows;
+    expect(after.length).toBe(before.length + 1);
+    expect(await loadReviewDocs(io(t))).toEqual([]);
+    expect(await assessFolder(t.store)).toEqual([]);
+  });
+
+  it('a transfer confirmed on a month makes that month paid in «Affitti»', async () => {
+    const t = await opened();
+    const rows = await loadMovements(io(t));
+    if (rows === 'refused') throw new Error('refused');
+    const row = rows.find((r) => r.proposal.kind === 'income');
+    if (row?.proposal.kind !== 'income') throw new Error('no income');
+    const tenant = row.proposal.tenants.find((t) => t.name === 'Marco T.');
+    if (tenant === undefined) throw new Error('no tenant');
+    const month = DEMO_TODAY.slice(0, 7);
+    const stateOf = async () => {
+      const grid = loaded(
+        await loadRentData(t.store, { apartmentId: row.apartmentId, today }),
+      ).grid;
+      return grid.rows.find((r) => r.tenantId === tenant.id)?.months[
+        grid.months.indexOf(month as never)
+      ];
+    };
+    expect(await stateOf()).not.toBe('paid');
+    const months = await monthsFor(io(t), row, tenant.id);
+    expect(months.proposed).toEqual([month]);
+    expect(
+      await confirmMonths(io(t), row, {
+        tenantId: tenant.id,
+        chosen: months.proposed,
+        rememberPayer: false,
+      }),
+    ).toEqual({ status: 'done' });
+    expect(await stateOf()).toBe('paid');
+  });
+});

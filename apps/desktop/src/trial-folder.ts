@@ -1,0 +1,265 @@
+/**
+ * The «cartella di prova» of the browser (plan 45): a folder kept in memory, made by the core
+ * (`createWorkspace`) and filled with the invented records of the fixed data, each checked with
+ * its schema. The frame reads and writes it with the same code as a folder on disk, so a save is
+ * a real one, until the page is loaded again. Development builds only (shell-demo.ts).
+ */
+import {
+  ExtractionResultSchema,
+  apartmentFolder,
+  createWorkspace,
+  hashBytes,
+  recordPath,
+  recordSchemas,
+} from '@bollette/core';
+import type { ExtractionResult, RecordKind } from '@bollette/core';
+import { DEMO_TODAY, demoRecords } from './demo-data';
+import { MemoryFs } from './memory-fs';
+import { TauriStore } from './tauri-store';
+
+export interface TrialFolder {
+  store: TauriStore;
+  /** «Chi sono» on this computer: the person the group was made by. */
+  userId: string;
+  /** In place of the Python reader: what it would read of the invented PDFs. */
+  readPdf: (input: { pdf: string }) => Promise<ExtractionResult>;
+  /** The day of the invented data, a millisecond later at each call. */
+  clock: () => string;
+  newId: () => string;
+}
+
+const ROOT = '/Cartella di prova';
+const USER = 'u-1';
+/** The apartment with the invented PDFs and movements, and the code its supplier writes. */
+const FLAT = 'demo-1';
+// The fictitious POD of the fixtures (fixtures/README.md).
+const POD = 'IT001E12345678';
+const BEDS: Record<string, number> = { 'demo-1': 5, 'demo-2': 4, 'demo-3': 4 };
+
+type Loose = Record<string, unknown> & { id: string };
+
+/** What the fixed data leave out because their views never read it. */
+function completed(kind: string, r: Loose): Loose {
+  if (kind === 'apartment') {
+    return {
+      ...r,
+      posti: BEDS[r.id] ?? 1,
+      annualitaStart: { month: 10, day: 1 },
+      ...(r.id === FLAT ? { supplyCodes: [POD] } : {}),
+    };
+  }
+  // Typed by hand: a payment read from a statement would need its movement.
+  if (kind === 'payment') return { ...r, source: 'manual' };
+  // The class of the F24 of an IMU rate: of its apartment (the group of the invented F24).
+  if (kind === 'movementClass') {
+    return { ...r, f24: true, apartmentId: (r.imu as { f24Group: string }).f24Group };
+  }
+  if (kind === 'instalment') {
+    // Four months for each of the three instalments, from the start of the year they are of.
+    const start = r.kind === 'tari' ? 1 : 10;
+    const first = start + (Number(r.rateIndex) - 1) * 4;
+    const year = Number(String(r.esercizio).slice(0, 4));
+    const month = (n: number): string =>
+      `${String(year + Math.floor((n - 1) / 12))}-${String(((n - 1) % 12) + 1).padStart(2, '0')}`;
+    return { ...r, coversFrom: month(first), coversTo: month(first + 3) };
+  }
+  return r;
+}
+
+const field = (value: unknown) => ({
+  value,
+  confidence: 'high',
+  source: { page: 1, box: [60, 300, 160, 316], text: '' },
+});
+const missing = { value: null, confidence: 'missing', source: null };
+
+/** A reading of the Python reader, for an invented PDF. */
+function reading(
+  fileHash: string,
+  fileName: string,
+  over: Record<string, unknown>,
+  fields: Record<string, unknown>,
+): ExtractionResult {
+  return ExtractionResultSchema.parse({
+    v: 1,
+    engineVersion: 'prova',
+    fileHash,
+    fileName,
+    pages: 1,
+    pageRange: [1, 1],
+    kind: 'bill',
+    documentKind: 'bill',
+    parts: [],
+    identifiers: [{ kind: 'pod', value: POD }],
+    checks: [],
+    warnings: [],
+    textSource: 'pdf',
+    ocrPages: [],
+    ...over,
+    fields,
+  });
+}
+
+/** A new folder in memory, with the invented data in it. Nothing is read or matched yet. */
+export async function openTrialFolder(): Promise<TrialFolder> {
+  const fs = new MemoryFs();
+  fs.dirs.add(ROOT);
+  const store = new TauriStore(ROOT, fs);
+  const [year = 0, month = 1, day = 1] = DEMO_TODAY.split('-').map(Number);
+  let tick = 0;
+  let ids = 0;
+  const clock = (): string =>
+    new Date(Date.UTC(year, month - 1, day, 8, 0, 0, tick++)).toISOString();
+  const newId = (): string => `prova-${String(ids++)}`;
+  await createWorkspace(
+    store,
+    { workspaceId: 'ws-prova', name: 'Gruppo di prova', user: { id: USER, name: 'Elena' } },
+    [],
+    clock,
+    newId,
+  );
+  // Each record as the core would accept it from a folder: a mistake here stops the page.
+  const put = async (kind: string, value: Loose): Promise<void> => {
+    const parsed = recordSchemas[kind as RecordKind].parse({ v: 1, rev: 1, ...value }) as Loose;
+    await store.writeJsonAtomic(recordPath(kind, parsed.id), parsed);
+  };
+
+  const records = demoRecords();
+  const flats = (records.apartment ?? []).map((a) => a.id);
+  const account = (apartmentId: string): string => `acc-${apartmentId}`;
+  const instalments = (records.instalment ?? []) as Loose[];
+  const transactions: Loose[] = [
+    // The F24 of the first IMU rate, already assigned (their classes are in the records).
+    ...((records.transaction ?? []) as Loose[]).map((t) => {
+      const apartmentId = String(t.id).replace('tx-imu-', '');
+      return { ...t, apartmentId, description: 'PAGAMENTO F24' };
+    }),
+    // The debits of the instalments the records give as paid.
+    ...((records.match ?? []) as Loose[]).map((m) => {
+      const item = instalments.find((i) => i.id === m.itemId);
+      return {
+        id: String(m.transactionId),
+        apartmentId: String(item?.apartmentId),
+        date: m.transactionDate,
+        amount: -Number(m.amount),
+        description: item?.kind === 'tari' ? 'ADDEBITO TARI' : 'ADDEBITO CONDOMINIO',
+      };
+    }),
+    // For the person to try: the debit of the bill that registers itself, and a rent to confirm.
+    {
+      id: 'tx-luce',
+      apartmentId: FLAT,
+      date: '2026-11-20',
+      amount: -6140,
+      description: 'ADDEBITO DIRETTO ELETTRA ENERGIA',
+    },
+    {
+      id: 'tx-affitto',
+      apartmentId: FLAT,
+      date: '2026-11-20',
+      amount: 48000,
+      description: 'BONIFICO A VOSTRO FAVORE AFFITTO NOVEMBRE',
+      counterparty: { name: 'M. T.' },
+    },
+  ].map((t) => ({ ...t, accountId: account(String(t.apartmentId)), statementHash: 'prova' }));
+
+  for (const [kind, list] of Object.entries(records)) {
+    if (kind === 'transaction') continue;
+    for (const r of list) await put(kind, completed(kind, r as Loose));
+  }
+  for (const id of flats) {
+    await put('account', {
+      id: account(id),
+      apartmentId: id,
+      label: 'Conto',
+      bankProfileId: 'bp-prova',
+    });
+    const own = transactions.filter((t) => t.apartmentId === id);
+    await put('statement', {
+      id: `st-${id}`,
+      accountId: account(id),
+      bankProfileId: 'bp-prova',
+      fileName: 'estratto-2026.xlsx',
+      suggestedPath: 'estratto-2026.xlsx',
+      from: '2026-01-01',
+      to: DEMO_TODAY,
+      periodSource: 'file',
+      rowCount: own.length,
+      transactionIds: own.map((t) => t.id),
+      held: [],
+    });
+  }
+  for (const t of transactions) await put('transaction', t);
+
+  // A supplier Robin already knows: its bills register themselves.
+  await put('supplierProfile', {
+    id: 'prof-luce',
+    supplier: 'Elettra Energia',
+    kind: 'bill',
+    category: 'elettricita',
+    status: 'confermato',
+    autoRegister: true,
+    validFrom: '2025-01-01',
+    recognise: { allOf: ['Elettra Energia'], noneOf: [] },
+    fields: {},
+    identifiers: [],
+  });
+
+  // Two invented PDFs in «Da_smistare», with what the reader would say of each.
+  const inbox = `${ROOT}/${apartmentFolder(nameOf(records, FLAT))}/Da_smistare`;
+  const readings = new Map<string, ExtractionResult>();
+  const pdf = async (
+    name: string,
+    over: Record<string, unknown>,
+    fields: Record<string, unknown>,
+  ): Promise<void> => {
+    const bytes = new TextEncoder().encode(`%PDF di prova ${name}`);
+    fs.put(`${inbox}/${name}`, bytes);
+    readings.set(`${inbox}/${name}`, reading(await hashBytes(bytes), name, over, fields));
+  };
+  await pdf(
+    '2026-11-18_Luce_Elettra_2026-10.pdf',
+    { status: 'riconosciuta', profileId: 'prof-luce', profileRev: 1, category: 'elettricita' },
+    {
+      supplier: field('Elettra Energia'),
+      number: field('2026/99310'),
+      issueDate: field('2026-11-05'),
+      dueDate: field('2026-11-25'),
+      periodStart: field('2026-10-01'),
+      periodEnd: field('2026-10-31'),
+      amount: field(6140),
+    },
+  );
+  // The case of the Figma screen 03: the due date and the number were not read.
+  await pdf(
+    '2026-11-23_Gas_Gasnova_2026-10.pdf',
+    { status: 'da-confermare', profileId: 'prof-luce', profileRev: 1, category: 'gas' },
+    {
+      supplier: field('Gasnova'),
+      number: missing,
+      dueDate: missing,
+      periodStart: field('2026-10-01'),
+      periodEnd: field('2026-10-31'),
+      amount: field(4620),
+    },
+  );
+
+  return {
+    store,
+    userId: USER,
+    readPdf: (input) => {
+      const read = readings.get(input.pdf);
+      return read === undefined
+        ? Promise.reject(new Error('No reading for this file'))
+        : Promise.resolve(read);
+    },
+    clock,
+    newId,
+  };
+}
+
+const nameOf = (records: Record<string, { id: string }[]>, apartmentId: string): string =>
+  String(
+    ((records.apartment ?? []) as (Loose & { name?: string })[]).find((a) => a.id === apartmentId)
+      ?.name,
+  );

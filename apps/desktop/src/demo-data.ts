@@ -655,6 +655,25 @@ export const demoOwner = (apartmentId: string): string => OWNERS[apartmentId]?.[
  * already debited, same day and amount).
  */
 export function demoPayables(): PayablesData {
+  const r = payableRecords();
+  const { items } = scadenzario({
+    today: DEMO_TODAY,
+    ...r,
+    contracts: [],
+    statementPeriods: FLATS.map((f) => ({
+      apartmentId: f.id,
+      from: '2026-01-01' as ISODate,
+      to: DEMO_TODAY,
+    })),
+  });
+  return {
+    status: 'loaded',
+    rows: payableRows({ items, apartments: r.apartments, instalments: r.instalments }),
+  };
+}
+
+/** The records behind the payables: of the fixed data, and of the trial folder (plan 45). */
+function payableRecords() {
   const ids = FLATS.map((f) => f.id);
   const apartments = FLATS.map((f) => ({
     ...record,
@@ -741,21 +760,28 @@ export function demoPayables(): PayablesData {
     // An amount still to type.
     { id: 'scad-2', apartmentId: 'demo-2', kind: 'f24', dueDate: '2027-01-31' },
   ].map((p) => ({ ...record, ...p })) as Payable[];
-  const { items } = scadenzario({
-    today: DEMO_TODAY,
-    apartments,
-    imuYears,
-    classes,
-    transactions,
-    instalments,
-    matches,
-    payables,
-    contracts: [],
-    statementPeriods: ids.map((id) => ({
-      apartmentId: id,
-      from: '2026-01-01' as ISODate,
-      to: DEMO_TODAY,
-    })),
-  });
-  return { status: 'loaded', rows: payableRows({ items, apartments, instalments }) };
+  return { apartments, imuYears, classes, transactions, instalments, matches, payables };
+}
+
+/**
+ * Every invented record by kind, as the fixed data use them (casts, not checked): the trial folder
+ * completes them and checks each with its schema (trial-folder.ts).
+ */
+export function demoRecords(): Record<string, { id: string }[]> {
+  const p = payableRecords();
+  const flats = FLATS.map(records);
+  return {
+    apartment: p.apartments,
+    tenant: flats.flatMap((r) => r.tenants),
+    tenancy: flats.flatMap((r) => r.tenancies),
+    contract: flats.flatMap((r) => r.contracts),
+    payment: flats.flatMap((r) => r.payments),
+    note: flats.flatMap((r) => r.notes),
+    imuYear: p.imuYears,
+    transaction: p.transactions,
+    movementClass: p.classes,
+    instalment: p.instalments,
+    match: p.matches,
+    payable: p.payables,
+  };
 }

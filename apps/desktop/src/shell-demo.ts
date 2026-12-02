@@ -75,7 +75,7 @@ import { loadRentData } from './rent-data';
 import type { RentData } from './rent-data';
 import { renderReview } from './review';
 import type { ReviewInput } from './review';
-import type { ConfirmResult, ReviewDoc } from './review-data';
+import type { ConfirmResult, ReviewDoc, ReviewIo } from './review-data';
 import type { RecentOperation, UndoAutomaticResult } from './notifications';
 import { loadMachineSettings, tauriSettingsBackend } from './machine-settings';
 import { pageTitle, parseRoute, plainHash, renderShell, routeHash } from './shell';
@@ -139,7 +139,9 @@ const DEMO: Loaded = {
 };
 
 // In the browser nothing is written: what an action says, and the banner over every page.
-const DEV_ONLY = "Nella versione di sviluppo non si salva: prova nell'app.";
+const DEV_ONLY = "Con i dati fissi non si salva: apri la cartella di prova dall'avviso in alto.";
+// Excel and saved messages would land in memory, where nobody can open them (plan 45).
+const NO_FILES = 'Nella cartella di prova i file non si possono aprire: questo si prova nell’app.';
 
 // Invented reasons for the banners of screen 21, with `?stati` in the address (development only).
 const DEMO_REASONS: ReadOnlyReason[] = [
@@ -255,7 +257,10 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
   };
 }
 
-/** Today and the hour on the clock of this computer; in the browser, the day of the invented data. */
+/**
+ * Today and the hour on the clock of this computer; in the browser, the day of the invented data
+ * (fixed or of the trial folder).
+ */
 function now(): { today: string; hour: number } {
   const d = new Date();
   if (!isTauri()) return { today: DEMO_TODAY, hour: d.getHours() };
@@ -268,8 +273,9 @@ function now(): { today: string; hour: number } {
 
 /**
  * The frame and the Home for development builds only (R410). Inside the app, with a folder
- * already chosen at the first start, the data are the ones of that folder; anywhere else
- * (the browser, no folder yet) they are invented. The theme is the real one.
+ * already chosen at the first start, the data are the ones of that folder. Anywhere else (the
+ * browser, no folder yet) they are invented: fixed views, or with `?prova` in the address a
+ * folder in memory that the same code reads and writes (plan 45). The theme is the real one.
  */
 export async function showShellDemo(): Promise<void> {
   const settings = await loadMachineSettings(tauriSettingsBackend);
@@ -279,7 +285,14 @@ export async function showShellDemo(): Promise<void> {
   );
   theme.set(settings.theme ?? 'light');
 
-  const { folder, userId } = settings;
+  const { folder } = settings;
+  const onDisk = isTauri() && folder !== undefined;
+  // The «cartella di prova»: invented records in a folder in memory, real reads and writes.
+  const trial =
+    !onDisk && new URLSearchParams(location.search).has('prova')
+      ? await (await import('./trial-folder')).openTrialFolder()
+      : undefined;
+  const userId = trial?.userId ?? settings.userId;
   let reasons: ReadOnlyReason[] = [];
   let assessFailed = false;
   const toastHost = el('div');
@@ -356,33 +369,31 @@ export async function showShellDemo(): Promise<void> {
       return Promise.resolve({ pages: 1 });
     },
   };
-  if (isTauri() && folder !== undefined) {
+  if (onDisk || trial !== undefined) {
     const { TauriStore, tauriFsBackend } = await import('./tauri-store');
-    const store = new TauriStore(folder, tauriFsBackend);
-    const clock = (): string => new Date().toISOString();
-    const newId = (): string => crypto.randomUUID();
+    const store = trial?.store ?? new TauriStore(folder as string, tauriFsBackend);
+    // In the trial folder one clock: the day of the invented data, also for what is written.
+    const clock = trial?.clock ?? ((): string => new Date().toISOString());
+    const newId = trial?.newId ?? ((): string => crypto.randomUUID());
     const notes = await import('./notifications');
     operations = () => notes.recentOperations(store);
     if (userId !== undefined) {
       const who = { profileId: userId, clock, newId };
       undo = (id) => notes.undoAutomatic(store, id, who);
-      const [{ readInbox }, { readBillPdf }] = await Promise.all([
-        import('./inbox'),
-        import('./pdf-reader-tauri'),
-      ]);
-      // When Robin opens (choice of user1): read the new PDFs of every Da_smistare.
-      scan = () => readInbox({ store, readPdf: (input) => readBillPdf(input), ...who });
+      const { readInbox } = await import('./inbox');
       const review = await import('./review-data');
-      const io = {
-        store,
-        readPdf: (input: Parameters<typeof readBillPdf>[0]) => readBillPdf(input),
-        ...who,
-      };
+      // The Python reader inside the app; in the trial folder, what it would read.
+      const readPdf: ReviewIo['readPdf'] =
+        trial?.readPdf ?? (await import('./pdf-reader-tauri')).readBillPdf;
+      // When Robin opens (choice of user1): read the new PDFs of every Da_smistare.
+      scan = () => readInbox({ store, readPdf, ...who });
+      const io = { store, readPdf, ...who };
       reviewDocs = () => review.loadReviewDocs(io);
       confirm = (doc: ReviewDoc, choice: Parameters<typeof review.confirmDoc>[2]) =>
         review.confirmDoc(io, doc, choice);
       dismiss = (doc: ReviewDoc) => review.dismissDoc(io, doc);
-      pdf = (await import('./pdf-view')).pdfJsRenderer;
+      // The invented PDFs are not PDFs: no preview of them.
+      if (trial === undefined) pdf = (await import('./pdf-view')).pdfJsRenderer;
       movementsIo = { store, ...who };
       settlementIo = { store, ...who };
       const movementsData = await import('./movements-data');
@@ -417,8 +428,8 @@ export async function showShellDemo(): Promise<void> {
     assess = () => assessFolder(store);
     actions = folderActions(store, {
       ...(userId === undefined ? {} : { userId }),
-      clock: () => new Date().toISOString(),
-      newId: () => crypto.randomUUID(),
+      clock,
+      newId,
       recheck,
     });
   }
@@ -464,22 +475,37 @@ export async function showShellDemo(): Promise<void> {
     const status = el('div');
     main.prepend(status);
     renderFolderStatus(status, { reasons, assessFailed, actions, toast });
-    if (!(isTauri() && folder !== undefined)) {
-      // Invented data (the browser, or no folder yet), said once over every page: a refused
-      // action alone reads as a field left to fill in.
+    if (!onDisk) {
+      // Invented data, said once over every page, with the way to the other kind: a refused
+      // action alone reads as a field left to fill in (R435).
       const box = el('section', 'banner banner-neutral');
       const mark = el('span', 'icon icon-info');
       mark.setAttribute('aria-hidden', 'true');
       const text = el('div', 'banner-text');
+      const other = el(
+        'a',
+        'btn btn-outline',
+        trial === undefined ? 'Apri la cartella di prova' : 'Torna ai dati fissi',
+      );
+      // Another address: the page is loaded again, with the other data.
+      other.href = `${location.pathname}${trial === undefined ? '?prova' : ''}${plainHash(route)}`;
       text.append(
-        el('p', 'banner-title', 'Versione di sviluppo: i dati sono inventati.'),
+        el(
+          'p',
+          'banner-title',
+          trial === undefined
+            ? 'Versione di sviluppo: dati fissi, inventati.'
+            : 'Cartella di prova: dati inventati, salvataggi veri.',
+        ),
         el(
           'p',
           'banner-detail',
-          'Qui non si salva niente: conferme e modifiche si provano nell’app, con una cartella.',
+          trial === undefined
+            ? 'Qui non si salva niente. Nella cartella di prova conferme e modifiche funzionano come nell’app.'
+            : 'Quello che salvi resta finché non ricarichi la pagina: la cartella è in memoria, niente va sul disco.',
         ),
       );
-      box.append(mark, text);
+      box.append(mark, text, other);
       status.append(box);
     }
     if (route.page === 'notifiche') {
@@ -685,6 +711,8 @@ export async function showShellDemo(): Promise<void> {
             ok: false,
             text: DEV_ONLY,
           });
+        const noFiles = (): Promise<ActionOutcome> =>
+          Promise.resolve({ ok: false, text: NO_FILES });
         draw({
           kind: 'ready',
           view: result.view,
@@ -700,7 +728,12 @@ export async function showShellDemo(): Promise<void> {
               settlementPeriod.set(apartmentId, label);
               showSettlement(outlet, apartmentId, true);
             },
-            exportExcel: io === undefined ? none : () => exportExcel(io, { ...q, today }),
+            exportExcel:
+              io === undefined
+                ? none
+                : trial !== undefined
+                  ? noFiles
+                  : () => exportExcel(io, { ...q, today }),
             markSent: io === undefined ? none : () => markSent(io, { ...q, on: today }),
             markSettled: io === undefined ? none : (row, on) => markSettled(io, { ...q, row, on }),
             copy: (text) =>
@@ -714,13 +747,15 @@ export async function showShellDemo(): Promise<void> {
             saveMessage:
               io === undefined
                 ? none
-                : (text) =>
-                    saveMessage(io, {
-                      apartmentName: result.apartmentName,
-                      periodLabel: q.periodLabel,
-                      today,
-                      text,
-                    }),
+                : trial !== undefined
+                  ? noFiles
+                  : (text) =>
+                      saveMessage(io, {
+                        apartmentName: result.apartmentName,
+                        periodLabel: q.periodLabel,
+                        today,
+                        text,
+                      }),
             toast,
             reload: () => load(),
           },
