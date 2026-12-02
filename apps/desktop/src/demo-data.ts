@@ -1,0 +1,576 @@
+/**
+ * Invented data of the browser, where there is no folder (plan 41 C, R433): one list of tenants for
+ * each apartment and one day, so that «Affitti», «Bollette», «Conguaglio» and «Inquilini» tell the
+ * same story. The names and the cases are those of the Figma screens.
+ */
+import type {
+  Account,
+  Apartment,
+  Cents,
+  Contract,
+  ISODate,
+  Note,
+  Payment,
+  Statement,
+  Tenancy,
+  Tenant,
+  YearMonth,
+} from '@bollette/core';
+import type { BillsData, BillsList } from './bills-data';
+import { rentGrid } from './rent-data';
+import type { RentData } from './rent-data';
+import type { PeriodChoice, SettlementData, SettlementView, TenantRow } from './settlement-data';
+import { tenantsView } from './tenants-data';
+import type { TenantsData } from './tenants-data';
+
+/** The day of the invented data: the bills and the rents are written for it. */
+export const DEMO_TODAY = '2026-11-24' as ISODate;
+const MONTH = DEMO_TODAY.slice(0, 7) as YearMonth;
+/** The months the invented bills and rents cover. */
+const BILLED: YearMonth[] = ['2026-10' as YearMonth, MONTH];
+const FORFAIT = 3000;
+const DEPOSIT = 50000;
+
+interface Person {
+  id: string;
+  name: string;
+  room: string;
+  from: string;
+  to?: string;
+  rent: number;
+  /** The day the deposit was paid, and the day it was given back. */
+  deposit?: string;
+  returned?: string;
+  notes?: number;
+}
+
+interface Flat {
+  id: string;
+  name: string;
+  /** The settlement periods, oldest first; the last is the one in course. */
+  periods: PeriodChoice[];
+  contract: { start: string; end: string };
+  people: Person[];
+  /** A takeover: who leaves, who comes in. */
+  takeovers: [out: string, into: string][];
+}
+
+const annual = (label: string, from: string, to: string): PeriodChoice =>
+  ({ label, from, to, settlement: 'annuale' }) as PeriodChoice;
+
+const FLATS: Flat[] = [
+  {
+    id: 'demo-1',
+    name: 'Via dei Tigli 4',
+    periods: [annual('2025-26', '2025-10', '2026-09'), annual('2026-27', '2026-10', '2027-09')],
+    contract: { start: '2025-10', end: '2027-09' },
+    people: [
+      {
+        id: 't1',
+        name: 'Marco T.',
+        room: 'camera 1',
+        from: '2025-10',
+        rent: 45000,
+        deposit: '2025-09-22',
+      },
+      {
+        id: 't2',
+        name: 'Sofia B.',
+        room: 'camera 2',
+        from: '2025-10',
+        rent: 45000,
+        deposit: '2025-09-20',
+        notes: 1,
+      },
+      {
+        id: 't7',
+        name: 'Paolo R.',
+        room: 'camera 3',
+        from: '2025-10',
+        to: '2025-11',
+        rent: 43000,
+        deposit: '2025-09-15',
+        returned: '2025-12-10',
+      },
+      {
+        id: 't3',
+        name: 'Luca P.',
+        room: 'camera 3',
+        from: '2025-12',
+        rent: 43000,
+        deposit: '2025-11-25',
+        notes: 2,
+      },
+      {
+        id: 't4',
+        name: 'Anna V.',
+        room: 'camera 4',
+        from: '2025-10',
+        to: '2026-12',
+        rent: 45000,
+        deposit: '2025-09-21',
+        notes: 3,
+      },
+      { id: 't6', name: 'Chiara M.', room: 'camera 4', from: '2027-01', rent: 45000 },
+      {
+        id: 't5',
+        name: 'Irene C.',
+        room: 'camera 5',
+        from: '2025-10',
+        rent: 47000,
+        deposit: '2025-09-18',
+      },
+    ],
+    takeovers: [
+      ['t7', 't3'],
+      ['t4', 't6'],
+    ],
+  },
+  {
+    id: 'demo-2',
+    name: 'Corte degli Olmi 2',
+    periods: [
+      {
+        label: '2024-29',
+        from: '2024-04',
+        to: '2029-03',
+        settlement: 'intero-contratto',
+      } as PeriodChoice,
+    ],
+    contract: { start: '2024-04', end: '2029-03' },
+    people: [
+      {
+        id: 'u1',
+        name: 'Giulia R.',
+        room: 'camera 1',
+        from: '2024-04',
+        rent: 40000,
+        deposit: '2024-03-20',
+      },
+      {
+        id: 'u2',
+        name: 'Tommaso F.',
+        room: 'camera 2',
+        from: '2024-04',
+        rent: 37000,
+        deposit: '2024-03-21',
+      },
+      {
+        id: 'u3',
+        name: 'Chiara L.',
+        room: 'camera 3',
+        from: '2024-04',
+        rent: 37000,
+        deposit: '2024-03-22',
+      },
+      {
+        id: 'u4',
+        name: 'Davide M.',
+        room: 'camera 4',
+        from: '2024-04',
+        rent: 37000,
+        deposit: '2024-03-25',
+      },
+    ],
+    takeovers: [],
+  },
+  {
+    id: 'demo-3',
+    name: 'Vicolo del Pozzo 7',
+    periods: [annual('2026-27', '2026-10', '2027-09')],
+    contract: { start: '2026-10', end: '2027-09' },
+    people: [
+      {
+        id: 'v1',
+        name: 'Elisa N.',
+        room: 'camera 1',
+        from: '2026-10',
+        rent: 42000,
+        deposit: '2026-09-18',
+      },
+      {
+        id: 'v2',
+        name: 'Pietro S.',
+        room: 'camera 2',
+        from: '2026-10',
+        rent: 42000,
+        deposit: '2026-09-19',
+      },
+      {
+        id: 'v3',
+        name: 'Marta G.',
+        room: 'camera 3',
+        from: '2026-10',
+        rent: 40000,
+        deposit: '2026-09-22',
+      },
+      {
+        id: 'v4',
+        name: 'Nicola D.',
+        room: 'camera 4',
+        from: '2026-10',
+        rent: 40000,
+        deposit: '2026-09-24',
+      },
+    ],
+    takeovers: [],
+  },
+];
+
+/** The apartments of the invented data, for the frame. */
+export const DEMO_APARTMENTS = FLATS.map(({ id, name }) => ({ id, name }));
+/** The settlement periods of an invented apartment, oldest first. */
+export const demoPeriods = (apartmentId: string): PeriodChoice[] => flat(apartmentId).periods;
+
+const flat = (apartmentId: string): Flat =>
+  FLATS.find((f) => f.id === apartmentId) ?? (FLATS[0] as Flat);
+const currentPeriod = (apartmentId: string): PeriodChoice =>
+  flat(apartmentId).periods.at(-1) as PeriodChoice;
+const c = (n: number): Cents => n as Cents;
+const record = { v: 1 as const, rev: 1 };
+
+/** The records of an apartment, as the folder would hold them. */
+function records(f: Flat): {
+  tenants: Tenant[];
+  tenancies: Tenancy[];
+  contracts: Contract[];
+  payments: Payment[];
+  notes: Note[];
+} {
+  const tenancyOf = (id: string): string => `n-${id}`;
+  const pay = (id: string, tenantId: string, date: string, amount: number, more: object): Payment =>
+    ({
+      ...record,
+      id,
+      apartmentId: f.id,
+      tenantId,
+      date,
+      amount,
+      confirmed: true,
+      source: 'csv',
+      ...more,
+    }) as Payment;
+  return {
+    tenants: f.people.map((p) => ({ ...record, id: p.id, name: p.name }) as Tenant),
+    tenancies: f.people.map(
+      (p) =>
+        ({
+          ...record,
+          id: tenancyOf(p.id),
+          apartmentId: f.id,
+          tenantId: p.id,
+          room: p.room,
+          from: p.from,
+          ...(p.to === undefined ? {} : { to: p.to }),
+          monthlyRent: p.rent,
+          monthlyForfait: FORFAIT,
+          expectedDeposit: DEPOSIT,
+        }) as Tenancy,
+    ),
+    contracts: [
+      {
+        ...record,
+        id: `c-${f.id}`,
+        apartmentId: f.id,
+        type: '1+1',
+        start: f.contract.start,
+        end: f.contract.end,
+        settlement: currentPeriod(f.id).settlement,
+        tenancyIds: f.people.map((p) => tenancyOf(p.id)),
+        takeovers: f.takeovers.map(([out, into]) => ({
+          month: f.people.find((p) => p.id === into)?.from,
+          outTenancyId: tenancyOf(out),
+          inTenancyId: tenancyOf(into),
+        })),
+      } as Contract,
+    ],
+    payments: [
+      ...f.people.flatMap((p) => [
+        ...(p.deposit === undefined
+          ? []
+          : [pay(`d-${p.id}`, p.id, p.deposit, DEPOSIT, { kind: 'caparra' })]),
+        ...(p.returned === undefined
+          ? []
+          : [pay(`r-${p.id}`, p.id, p.returned, -DEPOSIT, { kind: 'caparra' })]),
+      ]),
+      // The rents of the months billed: everyone has paid, but the first has not paid the last yet.
+      ...f.people.flatMap((p, i) =>
+        BILLED.filter((m) => p.from <= m && (p.to ?? m) >= m && !(i === 0 && m === MONTH)).map(
+          (m) =>
+            pay(`a-${p.id}-${m}`, p.id, `${m}-03`, p.rent + FORFAIT, {
+              kind: 'canone',
+              forMonth: m,
+            }),
+        ),
+      ),
+    ],
+    notes: f.people.flatMap((p) =>
+      Array.from(
+        { length: p.notes ?? 0 },
+        (_, n) =>
+          ({
+            ...record,
+            id: `note-${p.id}-${String(n)}`,
+            targetType: 'tenancy',
+            targetId: tenancyOf(p.id),
+            text: 'Nota',
+            profileId: 'u-1',
+            at: '2026-11-01T10:00:00.000Z',
+          }) as Note,
+      ),
+    ),
+  };
+}
+
+/** Invented rents of screen 06: November in course, October covered by a statement. */
+export function demoRent(apartmentId: string): RentData {
+  const f = flat(apartmentId);
+  const { tenants, tenancies, payments } = records(f);
+  const grid = rentGrid({
+    apartment: { ...record, id: f.id, annualitaStart: { month: 10, day: 1 } } as Apartment,
+    today: DEMO_TODAY,
+    tenants,
+    tenancies,
+    payments,
+    accounts: [{ ...record, id: 'acc', apartmentId: f.id } as Account],
+    statements: [
+      { ...record, id: 's', accountId: 'acc', from: '2026-10-01', to: '2026-11-20' } as Statement,
+    ],
+  });
+  return { status: 'loaded', grid };
+}
+
+/** Invented tenants of screen 09, through `tenantsView` as inside the app. */
+export function demoTenants(apartmentId: string, periodLabel?: string): TenantsData {
+  const f = flat(apartmentId);
+  const period = f.periods.find((p) => p.label === periodLabel) ?? currentPeriod(apartmentId);
+  return {
+    status: 'loaded',
+    periods: f.periods,
+    view: tenantsView({
+      apartmentId: f.id,
+      period,
+      month: MONTH,
+      today: DEMO_TODAY,
+      ...records(f),
+    }),
+  };
+}
+
+/** A period still open, from the invented bills: each tenant its share of what counts so far. */
+function provisional(f: Flat, period: PeriodChoice): SettlementView {
+  const bills = (demoBills(f.id) as Extract<BillsData, { status: 'loaded' }>).list;
+  const counted = bills.rows.filter((r) => r.state === 'paid' || r.state === 'different');
+  const present = f.people
+    .map((p) => ({ p, months: BILLED.filter((m) => p.from <= m && (p.to ?? m) >= m).length }))
+    .filter((x) => x.months > 0);
+  const all = present.reduce((t, x) => t + x.months, 0);
+  let left = bills.counted.amount as number;
+  const rows = present.map(({ p, months }, i): TenantRow => {
+    // The last one takes what the rounding leaves.
+    const costs =
+      i === present.length - 1 ? left : Math.round((bills.counted.amount * months) / all);
+    left -= costs;
+    const due = costs - months * FORFAIT;
+    return {
+      tenantId: p.id,
+      name: p.name,
+      months,
+      costs: c(costs),
+      forfait: c(months * FORFAIT),
+      due: c(due),
+      remaining: c(due),
+      state: due > 0 ? 'da-pagare' : due < 0 ? 'da-restituire' : 'saldato',
+    };
+  });
+  const side = (list: TenantRow[]): { amount: Cents; names: string[] } => ({
+    amount: c(Math.abs(list.reduce((t, r) => t + r.remaining, 0))),
+    names: list.map((r) => r.name),
+  });
+  const forfait = rows.reduce((t, r) => t + r.forfait, 0);
+  const kinds = [...new Set(counted.map((r) => r.category))];
+  return {
+    label: period.label,
+    from: period.from,
+    to: period.to,
+    step: { state: 'provisional' },
+    costs: bills.counted.amount,
+    forfait: c(forfait),
+    difference: c(bills.counted.amount - forfait),
+    items: counted.length,
+    pending: bills.waiting.count,
+    unassigned: c(0),
+    toReceive: side(rows.filter((r) => r.remaining > 0)),
+    toReturn: { ...side(rows.filter((r) => r.remaining < 0)), deposit: [] },
+    rows,
+    categories: kinds.map((category) => {
+      const own = counted.filter((r) => r.category === category);
+      return { category, amount: c(own.reduce((t, r) => t + r.amount, 0)), count: own.length };
+    }),
+  } as SettlementView;
+}
+
+/**
+ * Invented settlement of screen 08. The year closed of the first apartment is the one of the Figma
+ * (sent, two tenants still to settle, one to be given back with the deposit); a period still open
+ * comes from the invented bills.
+ */
+export function demoSettlement(apartmentId: string, periodLabel?: string): SettlementData {
+  const f = flat(apartmentId);
+  const period = f.periods.find((p) => p.label === periodLabel) ?? (f.periods[0] as PeriodChoice);
+  const loaded = (view: SettlementView): SettlementData =>
+    ({ status: 'loaded', apartmentName: f.name, periods: f.periods, view }) as SettlementData;
+  if (period !== f.periods[0] || f.periods.length === 1) return loaded(provisional(f, period));
+  const row = (
+    tenantId: string,
+    months: number,
+    costs: number,
+    paid: number | undefined,
+    state: TenantRow['state'],
+  ): TenantRow => {
+    const forfait = months * FORFAIT;
+    return {
+      tenantId,
+      name: f.people.find((p) => p.id === tenantId)?.name ?? '',
+      months,
+      costs: c(costs),
+      forfait: c(forfait),
+      due: c(costs - forfait),
+      ...(paid === undefined ? {} : { paid: c(paid) }),
+      remaining: c(costs - forfait - (paid ?? 0)),
+      state,
+      ...(state === 'saldato' || state === 'deposit'
+        ? {}
+        : { settle: { main: c(costs - forfait), supplementary: c(0) } }),
+    };
+  };
+  const rows = [
+    row('t1', 12, 41860, undefined, 'da-pagare'),
+    row('t2', 12, 40215, 2000, 'parziale'),
+    row('t7', 2, 6200, 200, 'saldato'),
+    row('t3', 10, 30000, undefined, 'saldato'),
+    row('t4', 12, 30540, undefined, 'deposit'),
+    row('t5', 12, 44685, 8685, 'saldato'),
+  ];
+  return loaded({
+    label: period.label,
+    from: period.from,
+    to: period.to,
+    step: { state: 'sent', closedOn: '2026-10-12', sentOn: '2026-10-15', settled: 3 },
+    costs: c(193500),
+    forfait: c(180000),
+    difference: c(13500),
+    items: 31,
+    pending: 0,
+    unassigned: c(0),
+    toReceive: { amount: c(8075), names: ['Marco T.', 'Sofia B.'] },
+    toReturn: { amount: c(5460), names: ['Anna V.'], deposit: ['Anna V.'] },
+    rows,
+    categories: [
+      { category: 'elettricita', amount: c(61240), count: 6 },
+      { category: 'gas', amount: c(56020), count: 6 },
+      { category: 'acqua', amount: c(21460), count: 4 },
+      { category: 'internet', amount: c(33480), count: 12 },
+      { category: 'tari', amount: c(21300), count: 3 },
+    ],
+  } as SettlementView);
+}
+
+/** Invented bills of screen 07: the same documents in every apartment, in its period in course. */
+export function demoBills(apartmentId: string): BillsData {
+  const period = currentPeriod(apartmentId);
+  const row = (r: Partial<BillsList['rows'][number]> & Pick<BillsList['rows'][number], 'id'>) =>
+    ({
+      itemType: 'bill',
+      category: 'elettricita',
+      from: '2026-10',
+      to: '2026-10',
+      amount: 0,
+      debitDates: [],
+      state: 'paid',
+      ...r,
+    }) as BillsList['rows'][number];
+  const rows = [
+    row({
+      id: '1',
+      category: 'internet',
+      supplier: 'Rete Fibra Uno',
+      number: 'RF-11-2611',
+      from: '2026-11' as YearMonth,
+      to: '2026-11' as YearMonth,
+      amount: 2790 as Cents,
+      dueDate: '2026-12-12' as ISODate,
+      state: 'waiting',
+    }),
+    row({
+      id: '2',
+      supplier: 'Elettra Energia',
+      number: '2026/97120',
+      to: '2026-11' as YearMonth,
+      amount: 14280 as Cents,
+      dueDate: '2026-12-10' as ISODate,
+      state: 'waiting',
+    }),
+    row({
+      id: '3',
+      itemType: 'instalment',
+      category: 'tari',
+      instalment: { index: 3, count: 3, esercizio: '2026' },
+      from: '2026-09' as YearMonth,
+      to: '2026-12' as YearMonth,
+      amount: 10104 as Cents,
+      debitDates: ['2026-11-16' as ISODate],
+    }),
+    row({
+      id: '4',
+      category: 'gas',
+      supplier: 'Gasnova',
+      number: '2026-10-4471',
+      amount: 3840 as Cents,
+      debitDates: ['2026-11-18' as ISODate],
+    }),
+    row({
+      id: '5',
+      category: 'internet',
+      supplier: 'Rete Fibra Uno',
+      number: 'RF-10-2611',
+      amount: 2790 as Cents,
+      debited: 2990 as Cents,
+      debitDates: ['2026-11-12' as ISODate],
+      state: 'different',
+    }),
+    row({
+      id: '6',
+      supplier: 'Elettra Energia',
+      number: '2026/88120',
+      from: '2026-09' as YearMonth,
+      amount: 6678 as Cents,
+      debitDates: ['2026-10-28' as ISODate],
+    }),
+    row({
+      id: '7',
+      itemType: 'instalment',
+      category: 'condominio',
+      instalment: { index: 1, count: 3, esercizio: '2026-27' },
+      to: '2027-01' as YearMonth,
+      amount: 36200 as Cents,
+      debitDates: ['2026-10-10' as ISODate],
+    }),
+  ];
+  const sum = (pick: (r: BillsList['rows'][number]) => boolean) => {
+    const chosen = rows.filter(pick);
+    return { amount: chosen.reduce((t, r) => t + r.amount, 0) as Cents, count: chosen.length };
+  };
+  return {
+    status: 'loaded',
+    list: {
+      label: period.label,
+      from: period.from,
+      to: period.to,
+      rows,
+      total: sum(() => true),
+      counted: sum((r) => r.state === 'paid' || r.state === 'different'),
+      waiting: sum((r) => r.state === 'waiting'),
+    },
+  };
+}

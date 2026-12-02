@@ -10,17 +10,7 @@ import './bills.css';
 import './settlement.css';
 import './tenants.css';
 import { ExtractionResultSchema, rentParts } from '@bollette/core';
-import type {
-  Account,
-  Apartment,
-  Cents,
-  ISODate,
-  Payment,
-  Statement,
-  Tenancy,
-  Tenant,
-  YearMonth,
-} from '@bollette/core';
+import type { ISODate, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
 import { assessFolder, folderActions } from './folder-data';
@@ -39,6 +29,14 @@ import { renderNotifications, undoWrote } from './notifications';
 import type { PdfRenderer } from './pdf-view';
 import { renderMovements } from './movements';
 import type { MovementRow, MovementsIo } from './movements-data';
+import {
+  DEMO_APARTMENTS,
+  DEMO_TODAY,
+  demoBills,
+  demoRent,
+  demoSettlement,
+  demoTenants,
+} from './demo-data';
 import { renderBills } from './bills';
 import type { BillsState } from './bills';
 import { loadBillsData } from './bills-data';
@@ -51,15 +49,15 @@ import {
   markSettled,
   saveMessage,
 } from './settlement-data';
-import type { ActionOutcome, SettlementData, SettlementIo, TenantRow } from './settlement-data';
-import type { BillsData, BillsList } from './bills-data';
+import type { ActionOutcome, SettlementData, SettlementIo } from './settlement-data';
+import type { BillsData } from './bills-data';
 import { renderRent } from './rent';
 import { renderTenants } from './tenants';
 import type { TenantsState } from './tenants';
 import { loadTenantsData } from './tenants-data';
-import type { TenantLine, TenantsData } from './tenants-data';
+import type { TenantsData } from './tenants-data';
 import type { RentState } from './rent';
-import { loadRentData, rentGrid } from './rent-data';
+import { loadRentData } from './rent-data';
 import type { RentData } from './rent-data';
 import { renderReview } from './review';
 import type { ReviewInput } from './review';
@@ -76,11 +74,7 @@ type Loaded = Extract<HomeData, { status: 'loaded' }>;
 // Invented data, the names and the cases of the Figma screens.
 const DEMO: Loaded = {
   status: 'loaded',
-  apartments: [
-    { id: 'demo-1', name: 'Via dei Tigli 4' },
-    { id: 'demo-2', name: 'Corte degli Olmi 2' },
-    { id: 'demo-3', name: 'Vicolo del Pozzo 7' },
-  ],
+  apartments: DEMO_APARTMENTS,
   userName: 'Elena',
   dashboard: {
     apartments: [
@@ -150,323 +144,6 @@ const DEMO: Loaded = {
     },
   ],
 };
-
-// Invented tenants of screen 09 (the same for every apartment in the browser): Anna leaves at the
-// end of December and Chiara takes her place.
-function demoTenants(periodLabel?: string): TenantsData {
-  const c = (n: number) => n as Cents;
-  const open = periodLabel !== '2025-26';
-  const line = (
-    tenantId: string,
-    name: string,
-    room: string,
-    from: string,
-    rent: number,
-    on: string,
-    more: Partial<TenantLine> = {},
-  ): TenantLine => ({
-    tenantId,
-    name,
-    room,
-    situation: 'normale',
-    stay: { from: from as YearMonth, to: '2027-09' as YearMonth },
-    rent: c(rent),
-    forfait: c(3000),
-    deposit: { state: 'versata', amount: c(50000), on: on as ISODate },
-    notes: 0,
-    ...more,
-  });
-  return {
-    status: 'loaded',
-    periods: [
-      { label: '2025-26', from: '2025-10', to: '2026-09', settlement: 'annuale' },
-      { label: '2026-27', from: '2026-10', to: '2027-09', settlement: 'annuale' },
-    ] as TenantsData extends { periods: infer P } ? P : never,
-    view: {
-      label: open ? '2026-27' : '2025-26',
-      from: (open ? '2026-10' : '2025-10') as YearMonth,
-      to: (open ? '2027-09' : '2026-09') as YearMonth,
-      rows: [
-        line('t1', 'Marco T.', 'camera 1', '2025-10', 45000, '2025-09-22'),
-        line('t2', 'Sofia B.', 'camera 2', '2025-10', 45000, '2025-09-20', { notes: 1 }),
-        line('t3', 'Luca P.', 'camera 3', '2025-12', 43000, '2025-11-25', {
-          situation: 'cessionario',
-          notes: 2,
-        }),
-        // Who left camera 3 to Luca: «Uscito», the deposit given back (2025-26 only).
-        ...(open
-          ? []
-          : [
-              line('t7', 'Paolo R.', 'camera 3', '2025-10', 43000, '2025-09-15', {
-                situation: 'uscito',
-                stay: { from: '2025-10' as YearMonth, to: '2025-11' as YearMonth },
-                deposit: { state: 'restituita', amount: c(50000) },
-              }),
-            ]),
-        line('t4', 'Anna V.', 'camera 4', '2025-10', 45000, '2025-09-21', {
-          stay: { from: '2025-10' as YearMonth, to: '2026-12' as YearMonth },
-          notes: 3,
-          ...(open
-            ? { situation: 'uscita', deposit: { state: 'da-restituire', amount: c(50000) } }
-            : {}),
-        }),
-        ...(open
-          ? [
-              line('t6', 'Chiara M.', 'camera 4', '2027-01', 45000, '2026-12-20', {
-                situation: 'cessionario',
-                stay: { from: '2027-01' as YearMonth, to: '2027-09' as YearMonth },
-                deposit: { state: 'mancante', amount: c(50000) },
-              }),
-            ]
-          : []),
-        line('t5', 'Irene C.', 'camera 5', '2025-10', 47000, '2025-09-18'),
-      ],
-      handovers: open
-        ? [
-            {
-              out: 'Anna V.',
-              lastDay: '2026-12-31' as ISODate,
-              in: 'Chiara M.',
-              month: '2027-01' as YearMonth,
-            },
-          ]
-        : [],
-    },
-  };
-}
-
-// Invented rents of screen 06 (the same for every apartment in the browser): November in course,
-// October covered by a statement.
-function demoRent(apartmentId: string): RentData {
-  const record = { v: 1 as const, rev: 1 };
-  const people = ['Giulia R.', 'Tommaso F.', 'Chiara L.', 'Davide M.'];
-  const tenants = people.map((who, i) => ({ ...record, id: `t${String(i)}`, name: who }) as Tenant);
-  const tenancies = people.map(
-    (_, i) =>
-      ({
-        ...record,
-        id: `n${String(i)}`,
-        apartmentId,
-        tenantId: `t${String(i)}`,
-        room: `camera ${String(i + 1)}`,
-        from: '2026-10',
-        monthlyRent: i === 0 ? 40000 : 37000,
-        monthlyForfait: 8000,
-        expectedDeposit: 50000,
-      }) as Tenancy,
-  );
-  const payment = (
-    id: string,
-    tenantId: string,
-    amount: number,
-    forMonth: string,
-    kind = 'canone',
-  ) =>
-    ({
-      ...record,
-      id,
-      apartmentId,
-      tenantId,
-      date: `${forMonth}-03`,
-      amount,
-      confirmed: true,
-      kind,
-      forMonth,
-      source: 'csv',
-    }) as Payment;
-  const payments = [
-    payment('p0', 't0', 48000, '2026-10'),
-    ...[1, 2, 3].flatMap((i) => [
-      payment(`p${String(i)}a`, `t${String(i)}`, 45000, '2026-10'),
-      payment(`p${String(i)}b`, `t${String(i)}`, 45000, '2026-11'),
-    ]),
-    ...[0, 1, 2, 3].map((i) =>
-      payment(`c${String(i)}`, `t${String(i)}`, 50000, '2026-10', 'caparra'),
-    ),
-  ];
-  const grid = rentGrid({
-    apartment: {
-      ...record,
-      id: apartmentId,
-      annualitaStart: { month: 10, day: 1 },
-    } as Apartment,
-    today: '2026-11-24' as ISODate,
-    tenants,
-    tenancies,
-    payments,
-    accounts: [{ ...record, id: 'acc', apartmentId } as Account],
-    statements: [
-      { ...record, id: 's', accountId: 'acc', from: '2026-10-01', to: '2026-11-20' } as Statement,
-    ],
-  });
-  return { status: 'loaded', grid };
-}
-
-// Invented settlement of screen 08 (the same for every apartment in the browser, but its name): a period
-// closed and sent, two tenants still to settle, one to be given back with the deposit.
-function demoSettlement(apartmentId: string, periodLabel?: string): SettlementData {
-  const c = (n: number) => n as Cents;
-  const open = periodLabel === '2026-27';
-  const row = (
-    tenantId: string,
-    name: string,
-    months: number,
-    costs: number,
-    forfait: number,
-    paid: number | undefined,
-    state: TenantRow['state'],
-  ): TenantRow => ({
-    tenantId,
-    name,
-    months,
-    costs: c(costs),
-    forfait: c(forfait),
-    due: c(costs - forfait),
-    ...(paid === undefined ? {} : { paid: c(paid) }),
-    remaining: c(costs - forfait - (paid ?? 0)),
-    state,
-    ...(open || state === 'saldato' || state === 'deposit'
-      ? {}
-      : { settle: { main: c(costs - forfait), supplementary: c(0) } }),
-  });
-  const rows = [
-    row('t1', 'Marco T.', 12, 41860, 36000, undefined, 'da-pagare'),
-    row('t2', 'Sofia B.', 12, 40215, 36000, 2000, 'parziale'),
-    row('t3', 'Luca P.', 10, 30000, 30000, undefined, 'saldato'),
-    row('t4', 'Anna V.', 12, 30540, 36000, undefined, open ? 'da-restituire' : 'deposit'),
-    row('t5', 'Irene C.', 12, 44685, 36000, 8685, 'saldato'),
-  ];
-  return {
-    status: 'loaded',
-    apartmentName: DEMO.apartments.find((a) => a.id === apartmentId)?.name ?? '',
-    periods: [
-      { label: '2025-26', from: '2025-10', to: '2026-09', settlement: 'annuale' },
-      { label: '2026-27', from: '2026-10', to: '2027-09', settlement: 'annuale' },
-    ] as SettlementData extends { periods: infer P } ? P : never,
-    view: {
-      label: open ? '2026-27' : '2025-26',
-      from: (open ? '2026-10' : '2025-10') as YearMonth,
-      to: (open ? '2027-09' : '2026-09') as YearMonth,
-      step: open
-        ? { state: 'provisional' }
-        : { state: 'sent', closedOn: '2026-10-12', sentOn: '2026-10-15', settled: 2 },
-      costs: c(187300),
-      forfait: c(174000),
-      difference: c(13300),
-      items: 31,
-      pending: open ? 3 : 0,
-      unassigned: c(0),
-      toReceive: { amount: c(8075), names: ['Marco T.', 'Sofia B.'] },
-      toReturn: { amount: c(5460), names: ['Anna V.'], deposit: open ? [] : ['Anna V.'] },
-      rows,
-      categories: [
-        { category: 'elettricita', amount: c(61240), count: 6 },
-        { category: 'gas', amount: c(49820), count: 6 },
-        { category: 'acqua', amount: c(21460), count: 4 },
-        { category: 'internet', amount: c(33480), count: 12 },
-        { category: 'tari', amount: c(21300), count: 3 },
-      ],
-    },
-  };
-}
-
-// Invented bills of screen 07 (the same for every apartment in the browser).
-function demoBills(): BillsData {
-  const row = (r: Partial<BillsList['rows'][number]> & Pick<BillsList['rows'][number], 'id'>) =>
-    ({
-      itemType: 'bill',
-      category: 'elettricita',
-      from: '2026-10',
-      to: '2026-10',
-      amount: 0,
-      debitDates: [],
-      state: 'paid',
-      ...r,
-    }) as BillsList['rows'][number];
-  const rows = [
-    row({
-      id: '1',
-      category: 'internet',
-      supplier: 'Rete Fibra Uno',
-      number: 'RF-11-2611',
-      from: '2026-11' as YearMonth,
-      to: '2026-11' as YearMonth,
-      amount: 2790 as Cents,
-      dueDate: '2026-12-12' as ISODate,
-      state: 'waiting',
-    }),
-    row({
-      id: '2',
-      supplier: 'Elettra Energia',
-      number: '2026/97120',
-      to: '2026-11' as YearMonth,
-      amount: 14280 as Cents,
-      dueDate: '2026-12-10' as ISODate,
-      state: 'waiting',
-    }),
-    row({
-      id: '3',
-      itemType: 'instalment',
-      category: 'tari',
-      instalment: { index: 3, count: 3, esercizio: '2026' },
-      from: '2026-09' as YearMonth,
-      to: '2026-12' as YearMonth,
-      amount: 10104 as Cents,
-      debitDates: ['2026-11-16' as ISODate],
-    }),
-    row({
-      id: '4',
-      category: 'gas',
-      supplier: 'Gasnova',
-      number: '2026-10-4471',
-      amount: 3840 as Cents,
-      debitDates: ['2026-11-18' as ISODate],
-    }),
-    row({
-      id: '5',
-      category: 'internet',
-      supplier: 'Rete Fibra Uno',
-      number: 'RF-10-2611',
-      amount: 2790 as Cents,
-      debited: 2990 as Cents,
-      debitDates: ['2026-11-12' as ISODate],
-      state: 'different',
-    }),
-    row({
-      id: '6',
-      supplier: 'Elettra Energia',
-      number: '2026/88120',
-      from: '2026-09' as YearMonth,
-      amount: 6678 as Cents,
-      debitDates: ['2026-10-28' as ISODate],
-    }),
-    row({
-      id: '7',
-      itemType: 'instalment',
-      category: 'condominio',
-      instalment: { index: 1, count: 3, esercizio: '2026-27' },
-      to: '2027-01' as YearMonth,
-      amount: 36200 as Cents,
-      debitDates: ['2026-10-10' as ISODate],
-    }),
-  ];
-  const sum = (pick: (r: BillsList['rows'][number]) => boolean) => {
-    const chosen = rows.filter(pick);
-    return { amount: chosen.reduce((t, r) => t + r.amount, 0) as Cents, count: chosen.length };
-  };
-  return {
-    status: 'loaded',
-    list: {
-      label: '2026-27',
-      from: '2026-10' as YearMonth,
-      to: '2027-09' as YearMonth,
-      rows,
-      total: sum(() => true),
-      counted: sum((r) => r.state === 'paid' || r.state === 'different'),
-      waiting: sum((r) => r.state === 'waiting'),
-    },
-  };
-}
 
 // Invented reasons for the banners of screen 21, with `?stati` in the address (development only).
 const DEMO_REASONS: ReadOnlyReason[] = [
@@ -582,9 +259,10 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
   };
 }
 
-/** Today and the hour on the clock of this computer. */
+/** Today and the hour on the clock of this computer; in the browser, the day of the invented data. */
 function now(): { today: string; hour: number } {
   const d = new Date();
+  if (!isTauri()) return { today: DEMO_TODAY, hour: d.getHours() };
   const two = (n: number): string => String(n).padStart(2, '0');
   return {
     today: `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}`,
@@ -660,15 +338,15 @@ export async function showShellDemo(): Promise<void> {
   // «Affitti e pagamenti» (06): invented in the browser, the folder inside the app.
   let rent = (apartmentId: string): Promise<RentData> => Promise.resolve(demoRent(apartmentId));
   // «Bollette» (07): invented in the browser, the folder inside the app.
-  let bills: (apartmentId: string, periodLabel: string) => Promise<BillsData> = () =>
-    Promise.resolve(demoBills());
+  let bills: (apartmentId: string, periodLabel: string) => Promise<BillsData> = (apartmentId) =>
+    Promise.resolve(demoBills(apartmentId));
   // «Conguaglio» (08): invented in the browser, the folder inside the app.
   let settlement = (apartmentId: string, periodLabel?: string): Promise<SettlementData> =>
     Promise.resolve(demoSettlement(apartmentId, periodLabel));
   let settlementIo: SettlementIo | undefined;
   // «Inquilini» (09): invented in the browser, the folder inside the app.
-  let tenants = (_apartmentId: string, periodLabel?: string): Promise<TenantsData> =>
-    Promise.resolve(demoTenants(periodLabel));
+  let tenants = (apartmentId: string, periodLabel?: string): Promise<TenantsData> =>
+    Promise.resolve(demoTenants(apartmentId, periodLabel));
   let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
