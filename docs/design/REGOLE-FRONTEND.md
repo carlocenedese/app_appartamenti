@@ -172,7 +172,7 @@ Le cose vecchie stanno chiuse: nell'Excel (13) le versioni precedenti sono nella
 
 ## 6. Accessibilità e tastiera
 
-- Tutto si raggiunge e si usa da tastiera, nell'ordine in cui si legge. L'anello del fuoco non si toglie mai.
+- Tutto si raggiunge e si usa da tastiera, nell'ordine in cui si legge. L'anello del fuoco non si toglie mai dai comandi. Sola eccezione: `main`, che prende il fuoco dopo un cambio di pagina perché la tastiera continui da lì, non lo mostra (non è un comando; R431).
 - Bersagli di almeno 32 px nelle righe e 44 px per le azioni principali.
 - Suggerimenti e legende compaiono anche col fuoco da tastiera, non solo col mouse, e si chiudono con Esc.
 - Finestre e pannelli: il fuoco entra all'apertura, resta dentro e torna al punto di partenza alla chiusura; Esc chiude.

@@ -199,15 +199,48 @@ describe('renderMovements', () => {
     await flush();
     const effect = outlet.querySelector('.effect') as HTMLElement;
     expect(effect.textContent).toMatch(/Bonifico del \d\d\/\d\d\/\d{4} di € /);
-    expect(opener.closest('tr')?.classList.contains('selected')).toBe(true);
+    expect(opener.closest('tr')?.getAttribute('aria-current')).toBe('true');
     button('Annulla').click();
     expect(effect.childElementCount).toBe(0);
-    expect(opener.closest('tr')?.classList.contains('selected')).toBe(false);
+    expect(opener.closest('tr')?.hasAttribute('aria-current')).toBe(false);
     expect(document.activeElement).toBe(opener);
     opener.click();
     await flush();
     effect.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(effect.childElementCount).toBe(0);
+    // Closed while the months are read: it does not come back.
+    opener.click();
+    effect.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flush();
+    expect(effect.childElementCount).toBe(0);
+    // A second click on the same transfer keeps what was chosen.
+    opener.click();
+    await flush();
+    const chip = effect.querySelector<HTMLButtonElement>('.chip-toggle:not([disabled])');
+    const pressed = chip?.getAttribute('aria-pressed');
+    chip?.click();
+    opener.click();
+    await flush();
+    expect(
+      effect.querySelector('.chip-toggle:not([disabled])')?.getAttribute('aria-pressed'),
+    ).not.toBe(pressed);
+  });
+
+  it('reads an exclusion against what was sent, whatever is unticked meanwhile', async () => {
+    draw();
+    const box = outlet.querySelector<HTMLInputElement>(
+      'tbody input[type="checkbox"]',
+    ) as HTMLInputElement;
+    expect(box.closest('label')?.className).toBe('check-target');
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    button('Escludi con motivo').click();
+    box.checked = false;
+    box.dispatchEvent(new Event('change'));
+    expect(button('Escludi con motivo').disabled).toBe(true);
+    await flush();
+    expect(input.toast).toHaveBeenCalledWith('Movimento escluso.');
+    expect(input.onDone).toHaveBeenCalledOnce();
   });
 
   it('says why a confirmation was refused, and keeps the focus', async () => {

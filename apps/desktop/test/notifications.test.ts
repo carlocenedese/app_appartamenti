@@ -64,6 +64,10 @@ describe('renderNotifications', () => {
     await flush();
     expect(toast).not.toHaveBeenCalled();
     expect(outlet.querySelector('[role="alert"]')?.textContent).toMatch(/^Non si può annullare/);
+    // In its row, beside the button.
+    expect(undoButton()?.closest('li')?.querySelector('[role="alert"]')?.textContent).toMatch(
+      /^Non si può annullare/,
+    );
     expect(undoButton()?.disabled).toBe(false);
     expect(document.activeElement).toBe(undoButton());
     outlet.remove();

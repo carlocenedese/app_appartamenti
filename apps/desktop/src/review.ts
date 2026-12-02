@@ -7,7 +7,13 @@
 import type { BillCorrections } from '@bollette/core';
 import type { PdfRenderer } from './pdf-view';
 import type { ConfirmResult, ReviewDoc } from './review-data';
-import { CATEGORY_LABELS, correctionsFrom, isTari, reviewFields } from './review-model';
+import {
+  CATEGORY_LABELS,
+  correctionsFrom,
+  isTari,
+  PERIOD_ORDER,
+  reviewFields,
+} from './review-model';
 import type { FieldName, ReviewField } from './review-model';
 import { el } from './view-util';
 
@@ -118,10 +124,14 @@ function markInvalid(control: HTMLElement, invalid: boolean): void {
 }
 
 /** What was typed in a document not yet confirmed: it is there again when the document comes back. */
-const drafts = new WeakMap<ReviewDoc, Map<string, string>>();
+const drafts = new Map<string, Map<string, string>>();
 
 export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   const { docs } = input;
+  // What was typed in a document that is gone goes with it.
+  for (const id of drafts.keys()) {
+    if (!docs.some((d) => d.pendingId === id)) drafts.delete(id);
+  }
   outlet.classList.add('review');
   if (docs.length === 0) {
     const head = heading(0);
@@ -263,8 +273,8 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     }
     const inputs = new Map<FieldName, HTMLInputElement | HTMLSelectElement>();
     const errors = new Map<FieldName, HTMLElement>();
-    const draft = drafts.get(doc) ?? new Map<string, string>();
-    drafts.set(doc, draft);
+    const draft = drafts.get(doc.pendingId) ?? new Map<string, string>();
+    drafts.set(doc.pendingId, draft);
     const keep = (name: string, control: HTMLInputElement | HTMLSelectElement): void => {
       const typed = draft.get(name);
       if (typed !== undefined) control.value = typed;
@@ -305,9 +315,23 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         control.addEventListener('blur', () => {
           const typed: Partial<Record<FieldName, string>> = {};
           for (const [name, other] of inputs) typed[name] = other.value;
-          const found = correctionsFrom(fields, typed).errors.find((e) => e.name === field.name);
+          const all = correctionsFrom(fields, typed).errors;
+          // Its own check first: the whole one stops at the simple errors of the other fields.
+          const found =
+            correctionsFrom([field], { [field.name]: control.value }).errors[0] ??
+            all.find((e) => e.name === field.name);
           error.textContent = found?.message ?? '';
           markInvalid(control, found !== undefined);
+          // The order of the two dates is said under the end, whichever of the two was left.
+          const end = inputs.get('periodEnd');
+          const endError = errors.get('periodEnd');
+          if (field.name === 'periodStart' && end !== undefined && endError !== undefined) {
+            const order = all.some((e) => e.message === PERIOD_ORDER);
+            if (order || endError.textContent === PERIOD_ORDER) {
+              endError.textContent = order ? PERIOD_ORDER : '';
+              markInvalid(end, order);
+            }
+          }
         });
         const row = el('div', 'field-row');
         row.append(control, sign(field, `${id}-segno`));
@@ -415,6 +439,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       input.onConfirm(doc, { apartmentId: apartmentSelect.value, corrections }).then(
         (result) => {
           if (result.status === 'saved') {
+            drafts.delete(doc.pendingId);
             const saved = tari ? 'Avviso TARI salvato' : 'Bolletta salvata';
             // A TARI notice makes no bill, so its PDF is never moved (review-data): nothing to say.
             input.toast(

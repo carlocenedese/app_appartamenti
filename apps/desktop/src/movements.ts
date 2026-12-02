@@ -134,14 +134,20 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         : selected.size === 1
           ? '1 movimento selezionato'
           : `${String(selected.size)} movimenti selezionati`;
-    exclude.disabled = selected.size === 0;
+    exclude.disabled = excluding || selected.size === 0;
   };
+  // While an exclusion is on its way the boxes still answer: the button does not, and what comes
+  // back is read against what was sent.
+  let excluding = false;
   exclude.addEventListener('click', () => {
+    const ids = [...selected];
+    excluding = true;
     exclude.disabled = true;
     problem.textContent = '';
-    input.onExclude([...selected], reason.value as ExcludeReason).then(
+    input.onExclude(ids, reason.value as ExcludeReason).then(
       (left) => {
-        const done = selected.size - left.length;
+        const done = ids.length - left.length;
+        excluding = false;
         const failed =
           left.length === 0
             ? []
@@ -153,7 +159,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         // Nothing was excluded: an error in the page, not a message of something done, and the
         // selection stays.
         if (done === 0) {
-          refreshBar();
+          exclude.disabled = selected.size === 0;
           exclude.focus();
           problem.textContent = failed.join('');
           return;
@@ -168,7 +174,8 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         input.onDone();
       },
       () => {
-        refreshBar();
+        excluding = false;
+        exclude.disabled = selected.size === 0;
         exclude.focus();
         problem.textContent = 'Non è stato possibile escludere. Riprova tra poco.';
       },
@@ -201,6 +208,9 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
     const tr = el('tr');
     const check = el('input');
     check.type = 'checkbox';
+    // The box inside a target of 32 px (REGOLE §6).
+    const target = el('label', 'check-target');
+    target.append(check);
     check.setAttribute(
       'aria-label',
       `Seleziona il movimento del ${day(row.date)} di ${formatEuro(row.amount)}`,
@@ -239,7 +249,16 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
           'aria-label',
           `Scegli i mesi del bonifico del ${day(row.date)} di ${formatEuro(row.amount)}`,
         );
-        choose.addEventListener('click', () => void openMonths(row, effect, input, tr, choose));
+        choose.addEventListener('click', () => {
+          // Open already on this transfer: what was chosen stays.
+          const shown = effect.querySelector<HTMLElement>('h2');
+          if (tr.classList.contains('current') && shown !== null) {
+            shown.focus();
+            return;
+          }
+          problem.textContent = '';
+          void openMonths(row, effect, input, tr, choose);
+        });
         action.append(choose);
       }
     } else if (p.kind === 'match') {
@@ -297,7 +316,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
       proposal,
       action,
     ];
-    cells[0]?.append(check);
+    cells[0]?.append(target);
     cells[3]?.append(amountCell(row.amount));
     tr.append(...cells);
     body.append(tr);
@@ -334,13 +353,17 @@ async function openMonths(
   title.tabIndex = -1;
   // Which transfer the panel is about: named here and shown on its row.
   const about = el('p', 'muted', `Bonifico del ${day(row.date)} di ${formatEuro(row.amount)}.`);
-  for (const other of tr.parentElement?.querySelectorAll('tr.selected') ?? [])
-    other.classList.remove('selected');
-  tr.classList.add('selected');
+  const unmark = (line: Element): void => {
+    line.classList.remove('current');
+    line.removeAttribute('aria-current');
+  };
+  for (const other of tr.parentElement?.querySelectorAll('tr.current') ?? []) unmark(other);
+  tr.classList.add('current');
+  tr.setAttribute('aria-current', 'true');
   const close = (): void => {
     effect.replaceChildren();
     effect.onkeydown = null;
-    tr.classList.remove('selected');
+    unmark(tr);
     opener.focus();
   };
   effect.onkeydown = (event) => {
@@ -357,19 +380,17 @@ async function openMonths(
   const draw = async (): Promise<void> => {
     // A redraw after a change of tenant keeps the focus on the tenant list.
     const hadSelect = document.activeElement?.closest('.effect select') != null;
-    let data;
-    try {
-      data = await input.monthsFor(row, tenantId);
-    } catch {
+    const data = await input.monthsFor(row, tenantId).catch(() => undefined);
+    // Closed, or open on another transfer, while the months were read: this one is not shown.
+    if (title.parentElement !== effect) return;
+    if (data === undefined) {
       const back = el('button', 'btn btn-secondary', 'Annulla');
       back.type = 'button';
       back.addEventListener('click', close);
-      effect.replaceChildren(
-        title,
-        about,
-        el('p', 'banner-error', 'Non è stato possibile leggere i mesi.'),
-        back,
-      );
+      const failed = el('p', 'banner-error', 'Non è stato possibile leggere i mesi.');
+      failed.setAttribute('role', 'alert');
+      effect.replaceChildren(title, about, failed, back);
+      back.focus();
       return;
     }
     const chosen = new Set<YearMonth>(data.proposed);

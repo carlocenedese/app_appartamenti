@@ -163,7 +163,8 @@
   text-decoration: underline;
 }
 
-/* The kinds of bill: one row each, the whole row a link (REGOLE: card cliccabili). */
+/* The kinds of bill: one row each, the whole row a link when «Bollette» shows this period
+   (REGOLE: card cliccabili). */
 .shell .category-list {
   margin: 0;
   padding: 0;

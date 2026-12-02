@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { parseRoute, renderShell, routeHash } from '../src/shell';
+import { parseRoute, plainHash, renderShell, routeHash } from '../src/shell';
 import type { Route, ShellInput } from '../src/shell';
 
 const apartments = [
@@ -56,6 +56,12 @@ describe('routes', () => {
     expect(parseRoute(routeHash(named))).toEqual(named);
     expect(parseRoute('#/appartamenti/a1/bollette/2025-26')).toEqual({ page: 'home' });
     expect(parseRoute('#/appartamenti/a1/conguaglio/2025-26/x')).toEqual({ page: 'home' });
+    expect(parseRoute('#/appartamenti/a1/conguaglio//')).toEqual({ page: 'home' });
+    expect(parseRoute('#/appartamenti/a1/conguaglio/%E0%A4%A')).toEqual({ page: 'home' });
+    // The frame keeps the address without the period; a period on another tab is not written.
+    expect(plainHash(named)).toBe('#/appartamenti/a1/conguaglio');
+    expect(plainHash({ page: 'tasse' })).toBe('#/tasse');
+    expect(routeHash({ ...named, tab: 'bollette' })).toBe('#/appartamenti/a1/bollette');
     expect(parseRoute('')).toEqual({ page: 'home' });
     expect(parseRoute('#primo-avvio')).toEqual({ page: 'home' });
     expect(parseRoute('#/appartamenti/%E0%A4%A')).toEqual({ page: 'home' });

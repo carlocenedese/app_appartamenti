@@ -66,7 +66,7 @@ import type { ReviewInput } from './review';
 import type { ConfirmResult, ReviewDoc } from './review-data';
 import type { RecentOperation, UndoAutomaticResult } from './notifications';
 import { loadMachineSettings, tauriSettingsBackend } from './machine-settings';
-import { pageTitle, parseRoute, renderShell, routeHash } from './shell';
+import { pageTitle, parseRoute, plainHash, renderShell, routeHash } from './shell';
 import { renderAppearanceCard, watchTheme } from './theme';
 import { createToaster } from './toast';
 import { el } from './view-util';
@@ -758,12 +758,11 @@ export async function showShellDemo(): Promise<void> {
     if (route.page === 'appartamento' && route.period !== undefined) {
       settlementPeriod.set(route.apartmentId, route.period);
     }
-    const address = routeHash(
-      route.page === 'appartamento'
-        ? { page: route.page, apartmentId: route.apartmentId, tab: route.tab }
-        : route,
-    );
-    if (location.hash !== address) history.replaceState(null, '', address);
+    // Only the addresses of the frame: `#primo-avvio` and the like are of the development page.
+    const address = plainHash(route);
+    if (location.hash.startsWith('#/') && location.hash !== address) {
+      history.replaceState(null, '', address);
+    }
     const { outlet, main } = renderShell(root, {
       route,
       apartments: data?.apartments ?? [],

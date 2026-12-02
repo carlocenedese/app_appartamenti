@@ -146,6 +146,9 @@ export function parseDate(text: string): string | undefined {
 
 export type FieldError = { name: FieldName; message: string };
 
+/** The error of a period that ends before it starts: it is of the two dates together. */
+export const PERIOD_ORDER = 'Il periodo finisce prima di cominciare.';
+
 /**
  * What the person typed, compared with what was read: the corrections for the core (only the
  * fields that changed), or the errors to show under the fields. An empty optional field keeps
@@ -187,7 +190,7 @@ export function correctionsFrom(
   const start = (out.periodStart as string | undefined) ?? isoOf(fields, 'periodStart');
   const end = (out.periodEnd as string | undefined) ?? isoOf(fields, 'periodEnd');
   if (start !== undefined && end !== undefined && end < start) {
-    errors.push({ name: 'periodEnd', message: 'Il periodo finisce prima di cominciare.' });
+    errors.push({ name: 'periodEnd', message: PERIOD_ORDER });
   }
   if (errors.length > 0) return { corrections: {}, errors };
   // Whatever the core's schema still refuses goes under its field, never as an exception.

@@ -61,10 +61,23 @@ export function parseRoute(hash: string): Route {
 export function routeHash(route: Route): string {
   return route.page === 'appartamento'
     ? `#/appartamenti/${encodeURIComponent(route.apartmentId)}/${route.tab}${
-        route.period === undefined ? '' : `/${encodeURIComponent(route.period)}`
+        route.tab !== 'conguaglio' || route.period === undefined
+          ? ''
+          : `/${encodeURIComponent(route.period)}`
       }`
     : `#/${route.page}`;
 }
+
+/**
+ * The address the frame keeps for a route: the period a link names is taken once, then the choice
+ * made in the tab stays (R428, R431).
+ */
+export const plainHash = (route: Route): string =>
+  routeHash(
+    route.page === 'appartamento'
+      ? { page: route.page, apartmentId: route.apartmentId, tab: route.tab }
+      : route,
+  );
 
 /** The title of a page of the side bar, for the screens that show it as their heading. */
 export function pageTitle(page: Page): string {

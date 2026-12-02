@@ -357,10 +357,12 @@ function categories(view: SettlementView, bills: string | undefined): HTMLElemen
       el('span', 'list-title-plain', CATEGORIES[c.category][0]),
       el('span', 'list-detail', unit),
     );
-    const chevron = el('span', 'icon icon-chevron-right');
-    chevron.setAttribute('aria-hidden', 'true');
     a.append(categoryIcon(c.category), text, money(c.amount, 'amount strong'));
-    if (bills !== undefined) a.append(chevron);
+    if (bills !== undefined) {
+      const chevron = el('span', 'icon icon-chevron-right');
+      chevron.setAttribute('aria-hidden', 'true');
+      a.append(chevron);
+    }
     li.append(a);
     list.append(li);
   }

@@ -69,6 +69,8 @@ let input: ReviewInput & {
 beforeEach(() => {
   outlet = document.createElement('div');
   document.body.replaceChildren(outlet);
+  // No document: what was typed in the test before goes.
+  renderReview(document.createElement('div'), { docs: [] } as unknown as ReviewInput);
   pdf = { render: vi.fn(() => Promise.resolve({ pages: 2 })) };
   input = {
     docs: [doc(), doc({ pendingId: 'doc-2' })],
@@ -166,6 +168,17 @@ describe('renderReview', () => {
     expect(outlet.querySelector('#campo-periodEnd-errore')?.textContent).toBe(
       'Il periodo finisce prima di cominciare.',
     );
+    // Said under the end also when the start is the one left, and gone when the start is fixed.
+    field('periodStart').value = '01/10/2026';
+    field('periodStart').dispatchEvent(new Event('blur'));
+    expect(outlet.querySelector('#campo-periodEnd-errore')?.textContent).toBe('');
+    expect(field('periodEnd').hasAttribute('aria-invalid')).toBe(false);
+    field('periodStart').value = '01/12/2026';
+    field('periodStart').dispatchEvent(new Event('blur'));
+    expect(outlet.querySelector('#campo-periodEnd-errore')?.textContent).toBe(
+      'Il periodo finisce prima di cominciare.',
+    );
+    expect(outlet.querySelector('#campo-periodStart-errore')?.textContent).toBe('');
   });
 
   it('keeps what was typed when the document comes back, and has nothing to skip to alone', () => {
@@ -233,6 +246,7 @@ describe('renderReview', () => {
     draw();
     expect(outlet.textContent).toContain('Non trovo il PDF di questo documento');
     expect(button('Conferma la bolletta')).toBeUndefined();
+    expect(button('Salta per ora').disabled).toBe(true);
     button('Non è una bolletta').click();
     await flush();
     expect(input.toast).toHaveBeenCalledWith('Documento messo da parte: non è una bolletta.');
