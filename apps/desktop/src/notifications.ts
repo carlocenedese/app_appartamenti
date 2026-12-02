@@ -11,6 +11,7 @@ import {
   ClosingUndoError,
   InstalmentSchema,
   PaymentSchema,
+  UnreadableRecordsError,
   billFileMove,
   cancelAutomaticPayment,
   latestOperationByPath,
@@ -168,18 +169,20 @@ export async function undoAutomatic(
     return refused === 0 ? 'undone-run' : 'partial-run';
   }
   if (operation !== undefined && BY_HAND.has(operation.kind)) {
-    // The guards of the core's own command (`annulla-riconciliazione`): nothing live may point
-    // at what the operation wrote.
-    if ((await undoBlockedBy(store, operation.id)).length > 0) return 'refused-change';
     try {
+      // The guards of the core's own command (`annulla-riconciliazione`): nothing live may
+      // point at what the operation wrote.
+      if ((await undoBlockedBy(store, operation.id)).length > 0) return 'refused-change';
       await undoOperation(store, operation.id, who.profileId, who.clock, who.newId);
     } catch (error) {
       // What the core refuses without writing, told apart as its command does: undone already,
-      // changed since, a record not as the journal left it. Anything else is a failure, said
-      // as such by the page.
+      // changed since, a record not as the journal left it; and a folder with a record that
+      // cannot be read, where trying again never helps. Anything else is a failure, said as
+      // such by the page.
       const text = error instanceof Error ? error.message : '';
       if (
         error instanceof ClosingUndoError ||
+        error instanceof UnreadableRecordsError ||
         /was already undone|depend on it|^Cannot undo:/.test(text)
       ) {
         return 'refused-change';

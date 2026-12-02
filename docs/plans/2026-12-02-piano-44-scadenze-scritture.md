@@ -46,7 +46,7 @@ Un pannello alla volta, in linea sopra la tabella, come «Segna un saldo» del C
 
 - Il core non cancella una voce, e una voce pagata non si segna di nuovo senza annullare prima.
 - Notifiche offriva «Annulla» solo per ciò che Robin fa da solo. Ora lo offre anche per le tre operazioni di questa schermata (voce salvata, ripetuta, segnata pagata), finché sono in vigore.
-- Stesse guardie del comando del core (`undoBlockedBy`, poi `undoOperation`). Se la voce è cambiata dopo, il rifiuto si dice nella riga: prima si annulla la modifica più recente. Un errore della cartella non è un rifiuto: «Non è stato possibile annullare. Riprova tra poco.»
+- Stesse guardie del comando del core (`undoBlockedBy`, poi `undoOperation`). Se la voce è cambiata dopo, il rifiuto si dice nella riga: prima si annulla la modifica più recente. Anche un record che non si legge è un rifiuto («…o la cartella va controllata»): riprovare non serve. Un errore di scrittura no: «Non è stato possibile annullare. Riprova tra poco.»
 - Limite: Notifiche elenca le ultime trenta operazioni. Più indietro, dall'app non si annulla (R-G17).
 
 ### Frasi
@@ -56,7 +56,7 @@ Un pannello alla volta, in linea sopra la tabella, come «Segna un saldo» del C
 - Pagata: «Voce segnata pagata. Si annulla da Notifiche.»
 - Ripetuta: «Voce ripetuta: la nuova è nell'elenco.»
 - Annullata: «Annullato: la voce è tornata com'era prima.»; se l'operazione l'aveva creata: «Annullato: la voce non c'è più.»
-- Rifiuti: mai il testo del core. Cartella da controllare, dati cambiati («riapri la pagina e riprova»), importo o anno non validi.
+- Rifiuti: mai il testo del core. Cartella da controllare, dati cambiati («riapri «Scadenze e pagamenti» e riprova»), importo o anno non validi.
 
 ## Dati che servono alla schermata
 

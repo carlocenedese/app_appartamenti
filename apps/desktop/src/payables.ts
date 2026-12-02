@@ -101,7 +101,9 @@ export function payableSign(row: PayableRow): Signed {
   if (row.check === 'da-riconciliare') return SIGNS.reconcile;
   if (row.state === 'in-scadenza') return SIGNS.due;
   // Only where an amount is typed: an IMU year known by its total has no amount for each rate.
-  const toType = row.source === 'payable' && row.expected === undefined;
+  // (Nor one of an apartment out of the group: the core would not save it.)
+  const toType =
+    row.source === 'payable' && row.expected === undefined && row.apartments.length > 0;
   return row.check === 'importo-mancante' || toType ? SIGNS.amount : SIGNS.planned;
 }
 
@@ -509,14 +511,17 @@ function rowMenu(
     button.setAttribute('aria-expanded', 'false');
     window.removeEventListener('scroll', close, true);
     window.removeEventListener('resize', close);
+    // Never left on an item that is no longer shown.
+    if (menu.contains(document.activeElement)) button.focus();
   };
   const open = (last = false): void => {
     const at = button.getBoundingClientRect();
     menu.hidden = false;
     // Under the button; above it when the window ends first.
-    const below = at.bottom + 4 + menu.offsetHeight <= window.innerHeight;
+    const height = document.documentElement.clientHeight;
+    const below = at.bottom + 4 + menu.offsetHeight <= height;
     menu.style.top = below ? `${String(at.bottom + 4)}px` : '';
-    menu.style.bottom = below ? '' : `${String(window.innerHeight - at.top + 4)}px`;
+    menu.style.bottom = below ? '' : `${String(height - at.top + 4)}px`;
     menu.style.right = `${String(document.documentElement.clientWidth - at.right)}px`;
     button.setAttribute('aria-expanded', 'true');
     window.addEventListener('scroll', close, true);
@@ -525,11 +530,7 @@ function rowMenu(
   };
   button.addEventListener('click', () => {
     if (menu.hidden) open();
-    else {
-      close();
-      // Not left on an item that is no longer shown.
-      button.focus();
-    }
+    else close();
   });
   for (const [label, run] of items) {
     const item = el('button', 'row-menu-item', label);
@@ -549,10 +550,8 @@ function rowMenu(
   host.addEventListener('mousedown', (event) => event.preventDefault());
   host.addEventListener('keydown', (event) => {
     const down = event.key === 'ArrowDown';
-    if (event.key === 'Escape' && !menu.hidden) {
-      close();
-      button.focus();
-    } else if (down || event.key === 'ArrowUp') {
+    if (event.key === 'Escape') close();
+    else if (down || event.key === 'ArrowUp') {
       event.preventDefault();
       if (menu.hidden) {
         open(!down);
@@ -616,8 +615,10 @@ function rowOf(row: PayableRow, open: Open): HTMLElement {
   // The core saves an item only in an apartment of the group: one left without is still paid
   // and repeated, not changed.
   const here = row.apartments.length > 0;
-  // Two items of the same kind and year differ by their apartment.
-  const name = `${title}, ${where(row)}`;
+  // Two items of the same kind and year differ by their apartment, or by their day.
+  const name = [title, where(row), row.dueDate === undefined ? '' : `scadenza ${day(row.dueDate)}`]
+    .filter((part) => part !== '')
+    .join(', ');
   const ask = (label: string, panelOf: PanelOf): HTMLElement => {
     const button = el('button', 'btn-link row-action', label);
     button.type = 'button';

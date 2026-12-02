@@ -437,6 +437,14 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     expect((await rowsOf()).rows).toEqual([]);
   });
 
+  it('a record that cannot be read refuses the undo: trying again would not help', async () => {
+    await addPayable(io, FIELDS);
+    const [added] = (await recentOperations(store)).filter((o) => o.undoable);
+    if (added === undefined) throw new Error('no operation');
+    fs.put(`${ROOT}/_app/dati/payable/scad-9.json`, '{ not json');
+    expect(await undoAutomatic(store, added.id, io)).toBe('refused-change');
+  });
+
   it('a failure of the folder while taking back is not told as a refusal', async () => {
     await addPayable(io, FIELDS);
     const [added] = (await recentOperations(store)).filter((o) => o.undoable);

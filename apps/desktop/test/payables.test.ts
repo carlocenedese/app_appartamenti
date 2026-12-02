@@ -398,8 +398,8 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(
       [...outlet.querySelectorAll('.row-action')].map((b) => b.getAttribute('aria-label')),
     ).toEqual([
-      'Segna pagata: Imposta di registro, Vicolo del Pozzo 7',
-      'Inserisci importo: F24, Vicolo del Pozzo 7',
+      'Segna pagata: Imposta di registro, Vicolo del Pozzo 7, scadenza 30/10/2026',
+      'Inserisci importo: F24, Vicolo del Pozzo 7, scadenza 31/01/2027',
     ]);
     // A paid item is still changed and repeated, not paid again; one that only waits has the
     // payment in its menu, not in its cell.
@@ -445,6 +445,10 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(
       [...outlet.querySelectorAll('.row-action, [role=menuitem]')].map((b) => b.textContent),
     ).toEqual(['Segna pagata']);
+    // Its amount cannot be typed: the sign does not ask for it.
+    expect(outlet.querySelector('tbody .state [role=img]')?.getAttribute('aria-label')).toBe(
+      'Programmata',
+    );
     // Without an apartment there is nothing an item could belong to.
     renderPayables(outlet, ready([], { apartments: [] }));
     expect(add()).toBeUndefined();
@@ -461,7 +465,11 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       button.getAttribute('aria-label'),
       menu.getAttribute('aria-label'),
       button.getAttribute('aria-expanded'),
-    ]).toEqual(['Azioni: F24, Vicolo del Pozzo 7', 'Azioni: F24, Vicolo del Pozzo 7', 'false']);
+    ]).toEqual([
+      'Azioni: F24, Vicolo del Pozzo 7, scadenza 31/01/2027',
+      'Azioni: F24, Vicolo del Pozzo 7, scadenza 31/01/2027',
+      'false',
+    ]);
     expect(menu.hidden).toBe(true);
     button.click();
     expect([menu.hidden, button.getAttribute('aria-expanded')]).toEqual([false, 'true']);
@@ -481,6 +489,24 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     button.click();
     outlet.querySelector<HTMLElement>('.chip-toggle')?.focus();
     expect(menu.hidden).toBe(true);
+    // With the menu open and the focus on «⋯»: the first going down.
+    button.click();
+    button.focus();
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(document.activeElement?.textContent).toBe('Segna pagata');
+    // Something scrolls: the menu closes and the focus is not left on a hidden item.
+    window.dispatchEvent(new Event('scroll'));
+    expect([menu.hidden, document.activeElement]).toEqual([true, button]);
+    // A press does not move the focus by itself (WebKit would take it out of the menu, which
+    // closes it before the click arrives).
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    button.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    // Near the end of the window the list opens above the button.
+    Object.defineProperty(menu, 'offsetHeight', { value: 2000, configurable: true });
+    button.click();
+    expect([menu.style.top, menu.style.bottom === '']).toEqual(['', false]);
+    button.click();
     // An item of a menu is reached with the arrows, not with Tab.
     expect([...menu.querySelectorAll('button')].map((b) => b.tabIndex)).toEqual([-1, -1, -1]);
     choose('F24', 'Ripeti');
@@ -518,6 +544,13 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(document.activeElement).toBe(input('voce-scadenza'));
     expect(input('voce-scadenza').getAttribute('aria-invalid')).toBe('true');
 
+    // An optional field emptied and left takes back what was said of it.
+    type('voce-importo', '');
+    input('voce-importo').dispatchEvent(new Event('blur'));
+    expect([errorOf('voce-importo'), input('voce-importo').hasAttribute('aria-invalid')]).toEqual([
+      '',
+      false,
+    ]);
     type('voce-appartamento', 'a3');
     type('voce-tipo', 'bollo');
     expect(input('voce-tasse').closest('.field')?.hasAttribute('hidden')).toBe(false);
@@ -607,13 +640,6 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       expect(errorOf('voce-importo')).toBe('Scrivi un importo maggiore di zero, come 67,00.');
     }
     expect(actions.amount).not.toHaveBeenCalled();
-    // Leaving the field with something good in it takes back what was said.
-    type('voce-importo', '3');
-    input('voce-importo').dispatchEvent(new Event('blur'));
-    expect([errorOf('voce-importo'), input('voce-importo').hasAttribute('aria-invalid')]).toEqual([
-      '',
-      false,
-    ]);
     type('voce-importo', '€ 1.250,50');
     await submit();
     expect(errorOf('voce-importo')).toBe('');
