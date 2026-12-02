@@ -120,3 +120,13 @@ Formato di ogni voce:
 - Perché: la schermata 09 (piano 40) mostra la colonna Documenti con la sua legenda e l'avviso del subentro con il passo. Oggi il core non registra né i documenti per inquilino né i passi del subentro: la colonna è nascosta e l'avviso dice solo chi esce e chi entra.
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G15 Scheda inquilino (10): correggere un pagamento, note fissate, prospetto dell'uscita
+
+Chiesto il 2 dicembre 2026 (piano 42, R434).
+
+- **Correggere un pagamento** (schermata 10b): cambiare l'inquilino o il mese di un canone già registrato (anche due mesi, come in 42 R4), oppure sganciarlo dal bonifico, con un **motivo obbligatorio** che va nel registro e da cui la correzione si annulla. Oggi il core ha solo l'annullo di un pagamento automatico (`cancelAutomaticPayment`) e la conferma dei mesi di un movimento. Serve un comando solo, perché annullare e riconfermare sono due voci di registro senza motivo. Finché manca, i mesi della scheda non sono cliccabili.
+- **Il bonifico di un mese**: per il pannello serve leggere di un canone la data, l'importo, il pagante e se viene dall'estratto conto (oggi si ricava dai record `payment`; va detto se è la via giusta).
+- **Note fissate** e note sull'inquilino (già in R-G14): la scheda mostra in alto la nota fissata con chi l'ha scritta e quando.
+- **Prospetto dell'uscita**: `loadDepositReturn` vuole le altre trattenute (`extraCharges`) scritte da user1. La scheda oggi lo chiama senza trattenute e lo dice. Serve sapere dove si salvano le trattenute già scritte (imposta di subentro e simili), per mostrare la stessa cifra del prospetto.
+- **Giorno di scadenza dell'affitto**: la schermata scrive «scade 05/12» sul mese in corso. Non è una regola scritta (R425): se user1 la vuole, serve un'impostazione dell'appartamento o del contratto.

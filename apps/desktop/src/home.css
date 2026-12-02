@@ -124,6 +124,11 @@
   background: var(--stato-da-fare-fondo);
   color: var(--stato-da-fare-testo);
 }
+/* Said, without a colour of its own (who has left). */
+.status-none {
+  background: var(--neutri-incavo);
+  color: var(--testo-secondario);
+}
 .status-late {
   background: var(--stato-in-ritardo-fondo);
   color: var(--stato-in-ritardo-testo);

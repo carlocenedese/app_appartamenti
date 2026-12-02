@@ -1,0 +1,146 @@
+/*
+ * The page of a tenant (tenant.ts; Figma 10). The breadcrumbs and the avatar from shell.css, the
+ * card and the table from shell.css and movements.css, the figure of the box from rent.css, the
+ * bollini and the signs from home.css, the «i» of «Stato» from apartments.css. Loaded only with
+ * the frame.
+ */
+.tenant-head {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-16);
+}
+.tenant-head .avatar {
+  width: 56px;
+  height: 56px;
+  background: var(--secondario-tenue);
+  font-size: var(--tipo-titolo-3);
+}
+.tenant-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-8) var(--spazio-12);
+}
+.shell .tenant-title h1,
+.shell .tenant-head-text .muted {
+  margin: 0;
+}
+.tenant-title .status {
+  align-self: center;
+}
+.tenant-exit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-4);
+}
+
+.tenant-months {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-16);
+}
+.shell .tenant-months h2 {
+  margin: 0;
+}
+/* A year: its label, then its twelve months. Under 1200 px the label goes above them. */
+.tenant-year {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spazio-12);
+}
+.tenant-year-label .list-title-plain,
+.tenant-year-label .list-detail {
+  display: block;
+}
+.tenant-year-label .list-title-plain {
+  font-weight: var(--peso-forte);
+}
+.tenant-year-label .list-detail {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}
+.shell .month-tiles {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--spazio-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.month-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spazio-4);
+  min-height: 72px;
+  padding: var(--spazio-8) var(--spazio-2);
+  border-radius: var(--raggio-medio);
+  font-size: var(--tipo-piccolo);
+  text-align: center;
+}
+.month-detail {
+  color: var(--testo-secondario);
+  /* The name of who takes over fits on its line or is cut with its dots. */
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.month-paid {
+  background: var(--stato-in-regola-fondo);
+}
+.month-partial,
+.month-unchecked {
+  background: var(--stato-da-fare-fondo);
+}
+.month-unpaid {
+  background: var(--stato-in-ritardo-fondo);
+}
+.month-not-due .month-name,
+.month-after .month-name,
+.month-absent .month-name {
+  color: var(--testo-secondario);
+}
+
+.tenant-settlements th[scope='row'] a {
+  display: block;
+  color: var(--testo-primario);
+  font-weight: var(--peso-forte);
+  text-decoration: none;
+}
+.tenant-settlements th[scope='row'] a:hover {
+  text-decoration: underline;
+}
+.shell .tenant-settlements th[scope='row'] {
+  padding: var(--spazio-12) var(--spazio-16);
+  border-top: 1px solid var(--neutri-filo);
+  background: none;
+  font-size: var(--tipo-corpo);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.tenant-settlements .list-detail {
+  display: block;
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  font-weight: var(--peso-normale);
+}
+.shell .tenant-settlements .state {
+  text-align: center;
+}
+.tenant-settlements .strong {
+  font-weight: var(--peso-forte);
+}
+
+@media (max-width: 1200px) {
+  .tenant-year {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spazio-6);
+  }
+  .tenant-year-label .list-title-plain,
+  .tenant-year-label .list-detail {
+    display: inline;
+    margin-right: var(--spazio-8);
+  }
+}

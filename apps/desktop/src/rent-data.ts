@@ -71,6 +71,8 @@ export interface RentGrid {
 export interface RentInput {
   apartment: Apartment;
   today: ISODate;
+  /** Another year than the one of today (the page of a tenant, plan 42). */
+  label?: string;
   tenants: readonly Tenant[];
   tenancies: readonly Tenancy[];
   payments: readonly Payment[];
@@ -82,7 +84,7 @@ const due = (t: Tenancy): number => t.monthlyRent + t.monthlyForfait;
 
 export function rentGrid(input: RentInput): RentGrid {
   const { apartment, today } = input;
-  const label = annualitaOf(today, apartment.annualitaStart);
+  const label = input.label ?? annualitaOf(today, apartment.annualitaStart);
   const first = annualitaRange(label, apartment.annualitaStart).from.slice(0, 7) as YearMonth;
   const months = Array.from({ length: 12 }, (_, i) => addMonths(first, i));
   const current = today.slice(0, 7) as YearMonth;
@@ -135,7 +137,10 @@ export function rentGrid(input: RentInput): RentGrid {
       if (arrears.has(`${tenantId}\u0000${month}`)) return 'unpaid';
       return month < current ? 'unchecked' : 'not-due';
     });
-    const latest = at(current) ?? own.filter((t) => months.some((m) => isPresent(t, m))).at(-1);
+    // The stay of today's month only in the year of today: another year has its own latest stay.
+    const latest =
+      (months.includes(current) ? at(current) : undefined) ??
+      own.filter((t) => months.some((m) => isPresent(t, m))).at(-1);
     const deposit = deposits.get(tenantId);
     const amount = deposit === undefined ? 0 : deposit.paid || (deposit.expected ?? 0);
     return {

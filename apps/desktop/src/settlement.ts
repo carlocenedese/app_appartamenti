@@ -66,7 +66,7 @@ export type SettlementState =
     };
 
 /** The sign and the word of each state, in the order of the legend. */
-const STATES: Record<TenantState, Signed> = {
+export const STATES: Record<TenantState, Signed> = {
   saldato: ['ok', 'Saldato'],
   parziale: ['partial', 'Parziale'],
   'da-pagare': ['todo', 'Da pagare'],

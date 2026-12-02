@@ -57,6 +57,17 @@ describe('routes', () => {
     expect(parseRoute('#/appartamenti/a1/bollette/2025-26')).toEqual({ page: 'home' });
     expect(parseRoute('#/appartamenti/a1/conguaglio/2025-26/x')).toEqual({ page: 'home' });
     expect(parseRoute('#/appartamenti/a1/conguaglio//')).toEqual({ page: 'home' });
+    // The page of a tenant, under «Inquilini» (plan 42): it stays in the address.
+    const tenant: Route = {
+      page: 'appartamento',
+      apartmentId: 'a1',
+      tab: 'inquilini',
+      tenant: 't 4',
+    };
+    expect(routeHash(tenant)).toBe('#/appartamenti/a1/inquilini/t%204');
+    expect(parseRoute(routeHash(tenant))).toEqual(tenant);
+    expect(plainHash(tenant)).toBe(routeHash(tenant));
+    expect(parseRoute('#/appartamenti/a1/affitti/t4')).toEqual({ page: 'home' });
     expect(parseRoute('#/appartamenti/a1/conguaglio/%E0%A4%A')).toEqual({ page: 'home' });
     // The frame keeps the address without the period; a period on another tab is not written.
     expect(plainHash(named)).toBe('#/appartamenti/a1/conguaglio');
@@ -149,6 +160,13 @@ describe('renderShell', () => {
     render({ page: 'appartamento', apartmentId: 'boh', tab: 'affitti' });
     const select = root.querySelector('.topbar select') as HTMLSelectElement;
     expect(select.selectedOptions[0]?.textContent).toBe('Tutti gli appartamenti');
+  });
+
+  it('leaves head and tabs of the apartment to the page of a tenant', () => {
+    render({ page: 'appartamento', apartmentId: 'a 2', tab: 'inquilini', tenant: 't1' });
+    expect(root.querySelector('nav.breadcrumbs')).toBeNull();
+    expect(root.querySelector('nav.tabs')).toBeNull();
+    expect((root.querySelector('.topbar select') as HTMLSelectElement).value).toBe('a 2');
   });
 
   it('draws breadcrumbs, name and the eight tabs of an apartment', () => {

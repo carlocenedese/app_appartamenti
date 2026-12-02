@@ -53,3 +53,17 @@
   z-index: 1;
   box-shadow: inset -1px 0 var(--neutri-filo);
 }
+/* The whole row opens the page of its tenant (tenants.ts). */
+.tenants-table tr.clickable {
+  cursor: pointer;
+}
+.shell .tenants-table tr.clickable:hover > * {
+  background: var(--neutri-incavo);
+}
+.shell .tenants-table .row-open {
+  color: var(--testo-primario);
+  text-decoration: none;
+}
+.shell .tenants-table .row-open:hover {
+  text-decoration: underline;
+}

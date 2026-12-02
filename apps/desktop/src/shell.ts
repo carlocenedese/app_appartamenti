@@ -33,25 +33,36 @@ export type ApartmentTab = (typeof APARTMENT_TABS)[number][0];
 export type Page = keyof typeof PAGES;
 export type Route =
   | { page: Page }
-  /** `period`: the settlement period a link to «Conguaglio» names (Home, plan 41). */
-  | { page: 'appartamento'; apartmentId: string; tab: ApartmentTab; period?: string };
+  /**
+   * `period`: the settlement period a link to «Conguaglio» names (Home, plan 41). `tenant`: the
+   * page of a tenant, under «Inquilini» (plan 42).
+   */
+  | {
+      page: 'appartamento';
+      apartmentId: string;
+      tab: ApartmentTab;
+      period?: string;
+      tenant?: string;
+    };
 
 /** The route of a `location.hash`; anything that is not a known address is the Home. */
 export function parseRoute(hash: string): Route {
   const home: Route = { page: 'home' };
   if (!hash.startsWith('#/')) return home;
-  const [first, id, tab = 'affitti', period, ...rest] = hash.slice(2).replace(/\/$/, '').split('/');
+  const [first, id, tab = 'affitti', more, ...rest] = hash.slice(2).replace(/\/$/, '').split('/');
   if (id === undefined)
     return first !== undefined && Object.hasOwn(PAGES, first) ? { page: first as Page } : home;
   if (first !== 'appartamenti' || id === '' || rest.length > 0) return home;
   if (!APARTMENT_TABS.some(([known]) => known === tab)) return home;
-  if (period !== undefined && (tab !== 'conguaglio' || period === '')) return home;
+  // One more piece only where it means something: a period, or a tenant.
+  const key = tab === 'conguaglio' ? 'period' : tab === 'inquilini' ? 'tenant' : undefined;
+  if (more !== undefined && (key === undefined || more === '')) return home;
   try {
     return {
       page: 'appartamento',
       apartmentId: decodeURIComponent(id),
       tab: tab as ApartmentTab,
-      ...(period === undefined ? {} : { period: decodeURIComponent(period) }),
+      ...(more === undefined || key === undefined ? {} : { [key]: decodeURIComponent(more) }),
     };
   } catch {
     return home;
@@ -61,9 +72,11 @@ export function parseRoute(hash: string): Route {
 export function routeHash(route: Route): string {
   return route.page === 'appartamento'
     ? `#/appartamenti/${encodeURIComponent(route.apartmentId)}/${route.tab}${
-        route.tab !== 'conguaglio' || route.period === undefined
-          ? ''
-          : `/${encodeURIComponent(route.period)}`
+        route.tab === 'conguaglio' && route.period !== undefined
+          ? `/${encodeURIComponent(route.period)}`
+          : route.tab === 'inquilini' && route.tenant !== undefined
+            ? `/${encodeURIComponent(route.tenant)}`
+            : ''
       }`
     : `#/${route.page}`;
 }
@@ -75,7 +88,12 @@ export function routeHash(route: Route): string {
 export const plainHash = (route: Route): string =>
   routeHash(
     route.page === 'appartamento'
-      ? { page: route.page, apartmentId: route.apartmentId, tab: route.tab }
+      ? {
+          page: route.page,
+          apartmentId: route.apartmentId,
+          tab: route.tab,
+          ...(route.tenant === undefined ? {} : { tenant: route.tenant }),
+        }
       : route,
   );
 
@@ -263,7 +281,8 @@ export function renderShell(
       ? input.apartments.find((known) => known.id === route.apartmentId)
       : undefined;
   if (apartment !== undefined && route.page === 'appartamento') {
-    main.append(...apartmentHead(apartment, route.tab));
+    // The page of a tenant has its own breadcrumbs and head (Figma 10).
+    if (route.tenant === undefined) main.append(...apartmentHead(apartment, route.tab));
   } else if (route.page === 'appartamento' && input.apartments.length > 0) {
     // An address of an apartment the group does not have (removed, or typed by hand).
     const back = link('', { page: 'appartamenti' }, false);

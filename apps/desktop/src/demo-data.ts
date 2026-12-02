@@ -3,6 +3,7 @@
  * each apartment and one day, so that «Affitti», «Bollette», «Conguaglio» and «Inquilini» tell the
  * same story. The names and the cases are those of the Figma screens.
  */
+import { addMonths } from '@bollette/core';
 import type {
   Account,
   Apartment,
@@ -20,6 +21,8 @@ import type { BillsData, BillsList } from './bills-data';
 import { rentGrid } from './rent-data';
 import type { RentData } from './rent-data';
 import type { PeriodChoice, SettlementData, SettlementView, TenantRow } from './settlement-data';
+import { tenantPage } from './tenant-data';
+import type { TenantPageData } from './tenant-data';
 import { tenantsView } from './tenants-data';
 import type { TenantsData } from './tenants-data';
 
@@ -219,6 +222,12 @@ const FLATS: Flat[] = [
 
 const flat = (apartmentId: string): Flat | undefined => FLATS.find((f) => f.id === apartmentId);
 const currentPeriod = (f: Flat): PeriodChoice => f.periods.at(-1) as PeriodChoice;
+/** Every month from `from` to `to`, both in. */
+const monthsUpTo = (from: string, to: YearMonth): YearMonth[] => {
+  const list: YearMonth[] = [];
+  for (let m = from as YearMonth; m <= to; m = addMonths(m, 1)) list.push(m);
+  return list;
+};
 /** In `m` and with its rent paid: everyone, but the first of the list has not paid the last yet. */
 const hasPaid = (f: Flat, p: Person, m: YearMonth): boolean =>
   p.from <= m && (p.to ?? m) >= m && !(p === f.people[0] && m === MONTH);
@@ -295,14 +304,16 @@ function records(f: Flat): {
           ? []
           : [pay(`r-${p.id}`, p.id, p.returned, -DEPOSIT, { kind: 'caparra' })]),
       ]),
-      // The rents of the months billed.
+      // The rents of every month up to the day of the data.
       ...f.people.flatMap((p) =>
-        BILLED.filter((m) => hasPaid(f, p, m)).map((m) =>
-          pay(`a-${p.id}-${m}`, p.id, `${m}-03`, p.rent + FORFAIT, {
-            kind: 'canone',
-            forMonth: m,
-          }),
-        ),
+        monthsUpTo(p.from, MONTH)
+          .filter((m) => hasPaid(f, p, m))
+          .map((m) =>
+            pay(`a-${p.id}-${m}`, p.id, `${m}-03`, p.rent + FORFAIT, {
+              kind: 'canone',
+              forMonth: m,
+            }),
+          ),
       ),
     ],
     notes: f.people.flatMap((p) =>
@@ -358,6 +369,43 @@ export function demoTenants(apartmentId: string, periodLabel?: string): TenantsD
       ...records(f),
     }),
   };
+}
+
+/** Invented page of a tenant (screen 10), through `tenantPage` as inside the app. */
+export function demoTenant(apartmentId: string, tenantId: string): TenantPageData {
+  const f = flat(apartmentId);
+  if (f === undefined) return { status: 'missing' };
+  const settlements = f.periods.flatMap((p) => {
+    const data = demoSettlement(f.id, p.label);
+    return data.status === 'loaded' ? [data.view] : [];
+  });
+  const leaving = f.people.find((p) => p.id === tenantId);
+  const owed = settlements
+    .flatMap((view) => view.rows.filter((r) => r.tenantId === tenantId))
+    .reduce((sum, r) => sum + r.remaining, 0);
+  const page = tenantPage({
+    apartment: {
+      ...record,
+      id: f.id,
+      name: f.name,
+      annualitaStart: { month: 10, day: 1 },
+    } as Apartment,
+    tenantId,
+    today: DEMO_TODAY,
+    periods: f.periods,
+    ...records(f),
+    accounts: [{ ...record, id: 'acc', apartmentId: f.id } as Account],
+    statements: [
+      { ...record, id: 's', accountId: 'acc', from: '2026-10-01', to: '2026-11-20' } as Statement,
+    ],
+    settlements,
+    // What goes back to who leaves: the folder is not there to compute it, so the deposit less
+    // what the settlements leave, without interest.
+    ...(leaving?.to !== undefined && leaving.deposit !== undefined && leaving.returned === undefined
+      ? { exitTotal: c(DEPOSIT - owed) }
+      : {}),
+  });
+  return page === undefined ? { status: 'missing' } : { status: 'loaded', page };
 }
 
 /** A period still open, from the invented bills: each tenant its share of what counts so far. */
