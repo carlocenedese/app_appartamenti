@@ -38,6 +38,7 @@ import {
   demoPeriods,
   demoRent,
   demoSettlement,
+  demoOwner,
   demoPayables,
   demoTenant,
   demoTenants,
@@ -112,7 +113,7 @@ const DEMO: Loaded = {
   facts: [
     {
       id: 'demo-1',
-      locatore: 'Elena',
+      locatore: demoOwner('demo-1'),
       posti: 5,
       tenants: 5,
       contractTypes: ['1+1', '1+1', '1+1', '1+1', '1+1'],
@@ -120,7 +121,7 @@ const DEMO: Loaded = {
     },
     {
       id: 'demo-2',
-      locatore: 'Elena',
+      locatore: demoOwner('demo-2'),
       posti: 4,
       tenants: 4,
       contractTypes: ['3+2'],
@@ -128,7 +129,7 @@ const DEMO: Loaded = {
     },
     {
       id: 'demo-3',
-      locatore: 'Paolo',
+      locatore: demoOwner('demo-3'),
       posti: 4,
       tenants: 4,
       contractTypes: ['1+1', '1+1', '1+1', '1+1'],

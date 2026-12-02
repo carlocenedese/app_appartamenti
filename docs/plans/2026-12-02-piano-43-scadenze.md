@@ -36,13 +36,16 @@ Schermata «15 · Scadenze e pagamenti» del file «Robin · stile master». Pag
 ### Stato (R432: una forma, un significato)
 
 | Caso, in quest'ordine | Segno | Parola |
-|---|---|---|
+| --- | --- | --- |
 | pagata | spunta | Pagata |
-| addebito di importo diverso (`importo-diverso`) | mezzo tondo | Importo diverso |
 | in ritardo | quadrato «!» | In ritardo |
-| manca l'importo, o F24 da riconciliare | triangolo | Importo da inserire, Da riconciliare |
+| addebito di importo diverso (`importo-diverso`) | mezzo tondo | Importo diverso |
+| F24 fuori tolleranza (`da-riconciliare`) | mezzo tondo | Da riconciliare |
 | in scadenza | triangolo | In scadenza |
+| manca l'importo (`importo-mancante`, o voce a mano senza importo) | triangolo | Importo da inserire |
 | non ancora dovuta | tondo vuoto | Programmata |
+
+Il ritardo vince su tutto, come nei livelli della Home; la differenza resta scritta nella colonna «Pagamento».
 
 «Da pagare» resta la parola del Conguaglio, con il triangolo: qui una voce lontana non chiede niente, e si chiama «Programmata» (§30).
 

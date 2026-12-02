@@ -23,6 +23,7 @@ import type {
 export interface PayableRow {
   /** `<source>:<id>`: one row, whatever its source. */
   key: string;
+  /** With `id`, what the core's writes take (only an item typed by hand is written). */
   source: PayableItem['source'];
   id: string;
   kind: PayableItemKind;

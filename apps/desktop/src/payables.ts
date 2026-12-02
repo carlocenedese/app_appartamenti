@@ -6,7 +6,7 @@
 import { formatEuro } from '@bollette/core';
 import type { PayableItemKind } from '@bollette/core';
 import { legendHeader } from './apartments';
-import { categoryTile, select } from './bills';
+import { categoryTile, select, voci } from './bills';
 import { dash, failure, placeholder } from './home';
 import type { HomeState } from './home';
 import type { PayableRow } from './payables-data';
@@ -34,11 +34,11 @@ const KINDS: Record<PayableItemKind, [string, string, string]> = {
 /** The signs of the legend, in its order. One shape, one meaning (signs.ts). */
 const SIGNS = {
   paid: ['ok', 'Pagata'],
-  different: ['partial', 'Importo diverso'],
   late: ['late', 'In ritardo'],
-  reconcile: ['todo', 'Da riconciliare'],
-  amount: ['todo', 'Importo da inserire'],
+  different: ['partial', 'Importo diverso'],
+  reconcile: ['partial', 'Da riconciliare'],
   due: ['todo', 'In scadenza'],
+  amount: ['todo', 'Importo da inserire'],
   planned: ['soon', 'Programmata'],
 } as const satisfies Record<string, Signed>;
 
@@ -52,14 +52,20 @@ export function payableTitle(row: PayableRow): string {
   return row.taxYear === undefined ? word : `${word} ${String(row.taxYear)}`;
 }
 
-/** The sign of an item: the most specific first, then what is up to the person, then waiting. */
+/**
+ * The sign of an item. Late wins, as on the Home (R415); then a debit that differs from what was
+ * expected (the half circle wins over the triangle, REGOLE «Stati»); then what is up to the
+ * person, with the word of the Home first; then what only waits.
+ */
 export function payableSign(row: PayableRow): Signed {
   if (row.state === 'pagata') return SIGNS.paid;
-  if (row.check === 'importo-diverso') return SIGNS.different;
   if (row.state === 'in-ritardo') return SIGNS.late;
+  if (row.check === 'importo-diverso') return SIGNS.different;
   if (row.check === 'da-riconciliare') return SIGNS.reconcile;
-  if (row.check === 'importo-mancante' || row.expected === undefined) return SIGNS.amount;
-  return row.state === 'in-scadenza' ? SIGNS.due : SIGNS.planned;
+  if (row.state === 'in-scadenza') return SIGNS.due;
+  // Only where an amount is typed: an IMU year known by its total has no amount for each rate.
+  const toType = row.source === 'payable' && row.expected === undefined;
+  return row.check === 'importo-mancante' || toType ? SIGNS.amount : SIGNS.planned;
 }
 
 /** How it was paid, or what does not check; empty when there is nothing to say. */
@@ -92,7 +98,8 @@ function rowOf(row: PayableRow): HTMLElement {
       'span',
       'list-detail',
       [
-        list(row.apartments),
+        // The item of an apartment taken out of the group still says whose it was not.
+        row.apartments.length === 0 ? 'appartamento non più nel gruppo' : list(row.apartments),
         // No gender in the data: «a nome di», not «intestataria».
         row.taxpayers.length === 0 ? '' : `a nome di ${list(row.taxpayers)}`,
         row.shared ? 'avviso comune' : '',
@@ -103,12 +110,13 @@ function rowOf(row: PayableRow): HTMLElement {
   );
   cell.append(categoryTile(category, tile), text);
   what.append(cell);
-  const due = el('td', 'due', row.dueDate === undefined ? '—' : day(row.dueDate));
+  const due = el('td', 'due');
+  due.append(row.dueDate === undefined ? dash('Senza scadenza') : day(row.dueDate));
   const amount = el('td', 'num');
-  // An amount still to type shows «—», never a zero.
+  // An amount that is not there shows «—», never a zero.
   amount.append(
     row.expected === undefined
-      ? '—'
+      ? dash('Senza importo')
       : el('span', 'amount', formatEuro(row.expected).replace(/ /g, '\u00a0')),
   );
   const state = el('td', 'state');
@@ -126,8 +134,6 @@ const FILTERS: readonly [Filter, string][] = [
   ['paid', 'Pagate'],
   ['all', 'Tutte'],
 ];
-const count = (n: number): string => `${String(n)} ${n === 1 ? 'voce' : 'voci'}`;
-
 function listOf(
   all: readonly PayableRow[],
   kindSelect: (onChange: (kind: string) => void) => void,
@@ -151,7 +157,7 @@ function listOf(
       rows.sort((a, b) => (b.paidOn ?? '').localeCompare(a.paidOn ?? ''));
     }
     body.replaceChildren(...rows.map(rowOf));
-    shown.textContent = count(rows.length);
+    shown.textContent = voci(rows.length);
     wrap.hidden = rows.length === 0;
     empty.hidden = rows.length > 0;
     empty.textContent =
@@ -164,8 +170,10 @@ function listOf(
   const filters = el('div', 'payables-filters');
   const group = el('div', 'payables-states');
   group.setAttribute('role', 'group');
-  group.setAttribute('aria-label', 'Stato');
-  group.append(el('span', 'muted', 'Stato'));
+  const groupName = el('span', 'muted', 'Stato');
+  groupName.id = 'payables-stato';
+  group.setAttribute('aria-labelledby', groupName.id);
+  group.append(groupName);
   for (const [value, label] of FILTERS) {
     const chip = el('button', 'chip-toggle', label);
     chip.type = 'button';
@@ -217,7 +225,7 @@ export function renderPayables(outlet: HTMLElement, state: PayablesState): void 
     el(
       'p',
       'muted',
-      'Imposte, rate e altre voci dei proprietari, per tutti gli appartamenti. Una voce risulta pagata quando il suo addebito è abbinato nell’estratto conto.',
+      'Imposte, rate e altre voci dei proprietari, per tutti gli appartamenti. Una voce risulta pagata quando il suo addebito è abbinato nell’estratto conto, o quando è segnata pagata a mano.',
     ),
   );
   head.append(text);

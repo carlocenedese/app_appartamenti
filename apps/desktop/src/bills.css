@@ -85,7 +85,7 @@
   --icon: url('./assets/bill-other.svg');
 }
 
-.shell .bills-table .state {
+.shell :is(.bills-table, .payables-table) .state {
   width: 1%;
   text-align: center;
   white-space: nowrap;

@@ -44,6 +44,9 @@ const NO_ACTION = new Set([
   'conguaglio:voci-in-attesa',
   'conguaglio:mesi-senza-inquilini',
   'scadenza:da-pagare',
+  // No statement covers the due date: true of every instalment still to come. A late one is
+  // counted as late anyway (R436).
+  'scadenza-controllo:periodo-senza-estratto',
   'condominio:in-programma',
   'condominio:in-attesa',
 ]);

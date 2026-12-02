@@ -73,7 +73,7 @@ export function debitText(row: BillRow): string {
     : `Scade il ${day(row.dueDate)}`;
 }
 
-const voci = (n: number): string => `${String(n)} ${n === 1 ? 'voce' : 'voci'}`;
+export const voci = (n: number): string => `${String(n)} ${n === 1 ? 'voce' : 'voci'}`;
 
 export function figure(label: string, value: string, note: string): HTMLElement {
   const box = el('div', 'figure');

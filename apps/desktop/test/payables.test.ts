@@ -96,32 +96,30 @@ describe('payableTitle, payableSign and paymentText', () => {
     expect(payableTitle(row({ source: 'instalment', kind: 'tari' }))).toBe('TARI');
   });
 
-  it('gives one shape to each meaning, the most specific first (R432)', () => {
-    const amount = { expected: 100 as Cents };
-    expect(payableSign(row({ ...amount, state: 'pagata', check: 'importo-diverso' }))).toEqual([
-      'ok',
-      'Pagata',
-    ]);
-    expect(payableSign(row({ ...amount, state: 'in-ritardo', check: 'importo-diverso' }))).toEqual([
+  it('gives one shape to each meaning: late first, then different, then to do (R432)', () => {
+    const amount = { expected: 100 };
+    const sign = (over: Record<string, unknown>) => payableSign(row({ ...amount, ...over }));
+    expect(sign({ state: 'pagata', check: 'importo-diverso' })).toEqual(['ok', 'Pagata']);
+    // Late wins over every check, as on the Home.
+    for (const check of ['importo-diverso', 'da-riconciliare', 'importo-mancante', undefined]) {
+      expect(sign({ state: 'in-ritardo', check })).toEqual(['late', 'In ritardo']);
+    }
+    // A debit that differs from what was expected: the half circle, also when due soon.
+    expect(sign({ check: 'importo-diverso' })).toEqual(['partial', 'Importo diverso']);
+    expect(sign({ state: 'in-scadenza', check: 'da-riconciliare' })).toEqual([
       'partial',
-      'Importo diverso',
-    ]);
-    expect(payableSign(row({ state: 'in-ritardo' }))).toEqual(['late', 'In ritardo']);
-    expect(payableSign(row({ ...amount, check: 'da-riconciliare' }))).toEqual([
-      'todo',
       'Da riconciliare',
     ]);
-    expect(payableSign(row({ ...amount, check: 'importo-mancante' }))).toEqual([
-      'todo',
-      'Importo da inserire',
-    ]);
-    expect(payableSign(row({ state: 'in-scadenza' }))).toEqual(['todo', 'Importo da inserire']);
-    expect(payableSign(row({ ...amount, state: 'in-scadenza' }))).toEqual(['todo', 'In scadenza']);
+    // The word of the Home first.
+    expect(sign({ state: 'in-scadenza' })).toEqual(['todo', 'In scadenza']);
+    expect(payableSign(row({ state: 'in-scadenza' }))).toEqual(['todo', 'In scadenza']);
+    expect(sign({ check: 'importo-mancante' })).toEqual(['todo', 'Importo da inserire']);
+    // An amount to type is of an item typed by hand; an IMU rate of a year known by its total
+    // has none and asks for nothing.
+    expect(payableSign(row({}))).toEqual(['todo', 'Importo da inserire']);
+    expect(payableSign(row({ source: 'imu', kind: 'imu' }))).toEqual(['soon', 'Programmata']);
     // Not due yet: nothing to do now.
-    expect(payableSign(row({ ...amount, check: 'periodo-senza-estratto' }))).toEqual([
-      'soon',
-      'Programmata',
-    ]);
+    expect(sign({ check: 'periodo-senza-estratto' })).toEqual(['soon', 'Programmata']);
   });
 
   it('says how an item was paid, or what does not check', () => {
@@ -196,8 +194,24 @@ describe('renderPayables', () => {
     const shapes = [...outlet.querySelectorAll('.legend .legend-item > *:first-child')].map(
       (s) => s.className,
     );
-    expect(shapes.length).toBeGreaterThan(3);
     expect(new Set(shapes).size).toBe(shapes.length);
+    expect(texts('.legend .legend-item')).toEqual([
+      'Pagata',
+      'In ritardo',
+      'Importo diverso · Da riconciliare',
+      'In scadenza · Importo da inserire',
+      'Programmata',
+    ]);
+    // Read once: the visible word names the group.
+    const group = outlet.querySelector('.payables-states');
+    expect(group?.getAttribute('aria-label')).toBeNull();
+    expect(
+      outlet.querySelector(`#${group?.getAttribute('aria-labelledby') ?? 'x'}`)?.textContent,
+    ).toBe('Stato');
+    // Each dash says what is not there.
+    expect(
+      [...(rows[3]?.querySelectorAll('.dash') ?? [])].map((d) => d.getAttribute('aria-label')),
+    ).toEqual(['Senza importo', 'Nessun pagamento']);
     expect(texts('.page-note')[0]).toMatch(/^Robin non compila l'F24/);
   });
 
@@ -239,6 +253,11 @@ describe('renderPayables', () => {
     expect(titles()).toEqual([]);
     expect(outlet.querySelector('.table-wrap')?.hasAttribute('hidden')).toBe(true);
     expect(texts('p.muted:not([hidden])')).toContain('Nessuna voce con questi filtri.');
+  });
+
+  it('says whose an item was when its apartment is no longer in the group', () => {
+    renderPayables(outlet, { kind: 'ready', rows: [row({ apartments: [], taxpayers: [] })] });
+    expect(texts('tbody .list-detail')).toEqual(['appartamento non più nel gruppo']);
   });
 
   it('says when there is nothing to do, and when there is nothing at all', () => {

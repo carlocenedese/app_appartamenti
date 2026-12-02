@@ -640,12 +640,14 @@ function billsOf(f: Flat): BillsList {
   };
 }
 
-// Who each apartment is in the name of (as the facts of the Home), and its IMU rate.
+// Who each apartment is in the name of, and its IMU rate.
 const OWNERS: Record<string, [string, number]> = {
   'demo-1': ['Elena', 41200],
   'demo-2': ['Elena', 38800],
   'demo-3': ['Paolo', 29800],
 };
+/** The `locatore` of an invented apartment: one source for the Home and the payables. */
+export const demoOwner = (apartmentId: string): string => OWNERS[apartmentId]?.[0] ?? '';
 
 /**
  * «Scadenze e pagamenti» (15): the list of the core on invented records. It tells what the Home
@@ -658,7 +660,7 @@ export function demoPayables(): PayablesData {
     ...record,
     id: f.id,
     name: f.name,
-    locatore: OWNERS[f.id]?.[0],
+    locatore: demoOwner(f.id),
   })) as Apartment[];
   const rate = (id: string): number => OWNERS[id]?.[1] ?? 0;
   // The first rate of the IMU was paid in June, each apartment with its own F24.

@@ -165,7 +165,7 @@ describe('loadPayables', () => {
     ]);
   });
 
-  it('says when the folder is not there, cannot be read or must be checked', async () => {
+  it('says when the folder is not there or cannot be read', async () => {
     fs.put(`${ROOT}/_app/dati/payable/scad-9.json`, '{ not json');
     expect(await loadPayables(store, { today: TODAY })).toEqual({ status: 'unreadable' });
     const empty = new MemoryFs();
@@ -173,5 +173,11 @@ describe('loadPayables', () => {
     expect(await loadPayables(new TauriStore('/Altrove', empty), { today: TODAY })).toEqual({
       status: 'unreachable',
     });
+  });
+
+  it('says when the folder must be checked before anything is read from it', async () => {
+    // A save cut short: a record is not the one its operation in the journal left.
+    fs.put(`${ROOT}/_app/dati/user/u-1.json`, '{"id":"u-1"}');
+    expect(await loadPayables(store, { today: TODAY })).toEqual({ status: 'inconsistent' });
   });
 });

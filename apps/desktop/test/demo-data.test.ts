@@ -91,6 +91,11 @@ describe('the invented data of the browser', () => {
       [['registro', ['Vicolo del Pozzo 7']]],
     );
     expect(rows.some((r) => r.state === 'in-scadenza')).toBe(false);
+    // The only check is the one of the instalments still to come, which asks for nothing.
+    expect([...new Set(rows.flatMap((r) => (r.state === 'pagata' ? [] : [r.check])))]).toEqual([
+      undefined,
+      'periodo-senza-estratto',
+    ]);
     for (const { id, name } of DEMO_APARTMENTS) {
       // The instalments «Bollette» shows as debited are paid here, same day and amount.
       const debited = loaded(demoBills(id))
