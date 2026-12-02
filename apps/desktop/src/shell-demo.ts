@@ -193,6 +193,16 @@ function demoTenants(periodLabel?: string): TenantsData {
           situation: 'cessionario',
           notes: 2,
         }),
+        // Who left camera 3 to Luca: «Uscito», the deposit given back (2025-26 only).
+        ...(open
+          ? []
+          : [
+              line('t7', 'Paolo R.', 'camera 3', '2025-10', 43000, '2025-09-15', {
+                situation: 'uscito',
+                stay: { from: '2025-10' as YearMonth, to: '2025-11' as YearMonth },
+                deposit: { state: 'restituita', amount: c(50000) },
+              }),
+            ]),
         line('t4', 'Anna V.', 'camera 4', '2025-10', 45000, '2025-09-21', {
           stay: { from: '2025-10' as YearMonth, to: '2026-12' as YearMonth },
           notes: 3,
@@ -292,9 +302,9 @@ function demoRent(apartmentId: string): RentData {
   return { status: 'loaded', grid };
 }
 
-// Invented settlement of screen 08 (the same for every apartment in the browser): a period
+// Invented settlement of screen 08 (the same for every apartment in the browser, but its name): a period
 // closed and sent, two tenants still to settle, one to be given back with the deposit.
-function demoSettlement(periodLabel?: string): SettlementData {
+function demoSettlement(apartmentId: string, periodLabel?: string): SettlementData {
   const c = (n: number) => n as Cents;
   const open = periodLabel === '2026-27';
   const row = (
@@ -328,7 +338,7 @@ function demoSettlement(periodLabel?: string): SettlementData {
   ];
   return {
     status: 'loaded',
-    apartmentName: 'Via dei Tigli 4',
+    apartmentName: DEMO.apartments.find((a) => a.id === apartmentId)?.name ?? '',
     periods: [
       { label: '2025-26', from: '2025-10', to: '2026-09', settlement: 'annuale' },
       { label: '2026-27', from: '2026-10', to: '2027-09', settlement: 'annuale' },
@@ -653,8 +663,8 @@ export async function showShellDemo(): Promise<void> {
   let bills: (apartmentId: string, periodLabel: string) => Promise<BillsData> = () =>
     Promise.resolve(demoBills());
   // «Conguaglio» (08): invented in the browser, the folder inside the app.
-  let settlement = (_apartmentId: string, periodLabel?: string): Promise<SettlementData> =>
-    Promise.resolve(demoSettlement(periodLabel));
+  let settlement = (apartmentId: string, periodLabel?: string): Promise<SettlementData> =>
+    Promise.resolve(demoSettlement(apartmentId, periodLabel));
   let settlementIo: SettlementIo | undefined;
   // «Inquilini» (09): invented in the browser, the folder inside the app.
   let tenants = (_apartmentId: string, periodLabel?: string): Promise<TenantsData> =>
@@ -906,7 +916,7 @@ export async function showShellDemo(): Promise<void> {
   // otherwise), read each time.
   const settlementPeriod = new Map<string, string>();
   let settlementTurn = 0;
-  const showSettlement = (outlet: HTMLElement, apartmentId: string): void => {
+  const showSettlement = (outlet: HTMLElement, apartmentId: string, focusPeriod = false): void => {
     const mine = (settlementTurn += 1);
     const draw = (state: SettlementState): void => {
       if (mine === settlementTurn && outlet.isConnected) renderSettlement(outlet, state);
@@ -922,9 +932,10 @@ export async function showShellDemo(): Promise<void> {
             reason: result.reason,
             label: result.label,
             periods: result.periods,
+            focusPeriod,
             onPeriod: (label) => {
               settlementPeriod.set(apartmentId, label);
-              showSettlement(outlet, apartmentId);
+              showSettlement(outlet, apartmentId, true);
             },
           });
           return;
@@ -956,10 +967,11 @@ export async function showShellDemo(): Promise<void> {
           apartmentId,
           apartmentName: result.apartmentName,
           today,
+          focusPeriod,
           actions: {
             period: (label) => {
               settlementPeriod.set(apartmentId, label);
-              showSettlement(outlet, apartmentId);
+              showSettlement(outlet, apartmentId, true);
             },
             exportExcel: io === undefined ? none : () => exportExcel(io, { ...q, today }),
             markSent: io === undefined ? none : () => markSent(io, { ...q, on: today }),
@@ -994,7 +1006,7 @@ export async function showShellDemo(): Promise<void> {
   // «Inquilini»: the period chosen stays while Robin is open.
   const tenantsPeriod = new Map<string, string>();
   let tenantsTurn = 0;
-  const showTenants = (outlet: HTMLElement, apartmentId: string): void => {
+  const showTenants = (outlet: HTMLElement, apartmentId: string, focusPeriod = false): void => {
     const mine = (tenantsTurn += 1);
     const draw = (state: TenantsState): void => {
       if (mine === tenantsTurn && outlet.isConnected) renderTenants(outlet, state);
@@ -1016,9 +1028,10 @@ export async function showShellDemo(): Promise<void> {
           kind: 'ready',
           view: result.view,
           periods: result.periods,
+          focusPeriod,
           onPeriod: (label) => {
             tenantsPeriod.set(apartmentId, label);
-            showTenants(outlet, apartmentId);
+            showTenants(outlet, apartmentId, true);
           },
         });
       },

@@ -198,12 +198,12 @@ describe('renderSettlement', () => {
     expect(outlet.querySelector('#saldo-data-errore')?.textContent).toBe(
       'Scrivi una data come 24/11/2026.',
     );
-    date.value = '25/11/2026';
+    date.value = '23/11/2026';
     button('Segna saldato').click();
     await flush();
     expect(actions.markSettled).toHaveBeenCalledWith(
       expect.objectContaining({ tenantId: 't1' }),
-      '2026-11-25',
+      '2026-11-23',
     );
     expect(actions.toast).toHaveBeenCalledWith('Saldo di Marco T. segnato.');
     expect(actions.reload).toHaveBeenCalledOnce();
@@ -231,6 +231,69 @@ describe('renderSettlement', () => {
     expect(outlet.querySelector('.settle-panel')).toBeNull();
   });
 
+  it('gives each state its own sign and names the table (testing of 2 December)', () => {
+    draw();
+    const signs = [...outlet.querySelectorAll('.legend .sign')].map((s) => s.className);
+    expect(new Set(signs).size).toBe(signs.length);
+    const table = outlet.querySelector('.settlement-table');
+    const name = table?.getAttribute('aria-labelledby');
+    expect(
+      name === null || name === undefined ? '' : outlet.querySelector(`#${name}`)?.textContent,
+    ).toBe('Inquilini');
+  });
+
+  it('opens a row from anywhere on it', () => {
+    draw();
+    const first = outlet.querySelector<HTMLTableRowElement>('tbody tr');
+    expect(first?.classList.contains('clickable')).toBe(true);
+    const detail = first?.nextElementSibling as HTMLElement;
+    first?.querySelector('th')?.click();
+    expect(detail.hidden).toBe(false);
+    expect(first?.querySelector('button')?.getAttribute('aria-expanded')).toBe('true');
+    first?.querySelector('button')?.click();
+    expect(detail.hidden).toBe(true);
+  });
+
+  it('says what was paid beside what a mark closes, refuses a day after today, keeps the panel', () => {
+    draw({ rows: [row({ tenantId: 't1', paid: c(2000), remaining: c(3860), state: 'parziale' })] });
+    button('Segna un saldo').click();
+    const who = outlet.querySelector<HTMLSelectElement>('#saldo-inquilino');
+    expect([...(who?.options ?? [])].map((o) => o.text)).toEqual([
+      'Marco T. · conguaglio € 58,60, già versati € 20,00',
+    ]);
+    const date = outlet.querySelector<HTMLInputElement>('#saldo-data');
+    if (date === null) throw new Error('no date');
+    date.value = '25/11/2026';
+    button('Segna saldato').click();
+    expect(actions.markSettled).not.toHaveBeenCalled();
+    expect(outlet.querySelector('#saldo-data-errore')?.textContent).toBe(
+      'La data non può essere dopo oggi.',
+    );
+    // A second click keeps what was chosen.
+    button('Segna un saldo').click();
+    expect(outlet.querySelector<HTMLInputElement>('#saldo-data')?.value).toBe('25/11/2026');
+    expect(document.activeElement).toBe(outlet.querySelector('.settle-panel h2'));
+  });
+
+  it('gives the focus back to the period after a change of period', () => {
+    renderSettlement(outlet, {
+      kind: 'ready',
+      view: view(),
+      periods: PERIODS,
+      apartmentId: 'a1',
+      apartmentName: 'Via dei Tigli',
+      today: '2026-11-24' as ISODate,
+      actions: actions as unknown as SettlementActions,
+      focusPeriod: true,
+    });
+    expect(document.activeElement).toBe(outlet.querySelector('.settlement-bar select'));
+  });
+
+  it('names the period in words when nobody is in it', () => {
+    draw({ rows: [] });
+    expect(texts('p.muted')).toContain('Nessun inquilino nel periodo Annualità 2025-26.');
+  });
+
   it('keeps the choice of period when one cannot be shown', () => {
     const onPeriod = vi.fn();
     renderSettlement(outlet, {
@@ -249,6 +312,45 @@ describe('renderSettlement', () => {
     period.value = '2026-27';
     period.dispatchEvent(new Event('change'));
     expect(onPeriod).toHaveBeenCalledWith('2026-27');
+    renderSettlement(outlet, {
+      kind: 'period-refused',
+      reason: 'ambiguous',
+      label: '2025-26',
+      periods: PERIODS,
+      onPeriod,
+      focusPeriod: true,
+    });
+    expect(document.activeElement).toBe(outlet.querySelector('select'));
+  });
+
+  it('says what was paid only when something was, and takes a settlement on today', async () => {
+    draw({
+      rows: [
+        row({ tenantId: 't1', paid: c(0) }),
+        row({
+          tenantId: 't2',
+          name: 'Sofia B.',
+          paid: c(2000),
+          remaining: c(-6300),
+          state: 'versato-in-piu',
+          settle: { main: c(-4300), supplementary: c(0) },
+        }),
+      ],
+    });
+    button('Segna un saldo').click();
+    const who = outlet.querySelector<HTMLSelectElement>('#saldo-inquilino');
+    expect([...(who?.options ?? [])].map((o) => o.text)).toEqual([
+      'Marco T. · da saldare € 58,60',
+      'Sofia B. · da restituire € 43,00, già versati € 20,00',
+    ]);
+    const date = outlet.querySelector<HTMLInputElement>('#saldo-data');
+    expect(date?.value).toBe('24/11/2026');
+    button('Segna saldato').click();
+    await flush();
+    expect(actions.markSettled).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: 't1' }),
+      '2026-11-24',
+    );
   });
 
   it('shows a provisional period without marks, and changes period', () => {

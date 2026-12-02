@@ -7,7 +7,7 @@
 .shell .tenants-table th[scope='row'] {
   padding: var(--spazio-12) var(--spazio-16);
   border-top: 1px solid var(--neutri-filo);
-  background: none;
+  background: var(--neutri-superficie);
   color: var(--testo-primario);
   font-size: var(--tipo-corpo);
   letter-spacing: 0;
@@ -45,4 +45,15 @@
 }
 .tenants-table .dash {
   color: var(--testo-secondario);
+}
+/* At 1024 the names stay while the rest scrolls sideways (testing of 2 December); the box keeps
+   them under the sticky top bar, as in rent.css. */
+.tenants .table-wrap {
+  isolation: isolate;
+}
+.shell .tenants-table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  box-shadow: inset -1px 0 var(--neutri-filo);
 }
