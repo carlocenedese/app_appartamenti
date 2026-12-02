@@ -242,9 +242,10 @@ describe('renderSettlement', () => {
     ).toBe('Inquilini');
   });
 
-  it('opens a row from anywhere on it, not from its links', () => {
+  it('opens a row from anywhere on it', () => {
     draw();
     const first = outlet.querySelector<HTMLTableRowElement>('tbody tr');
+    expect(first?.classList.contains('clickable')).toBe(true);
     const detail = first?.nextElementSibling as HTMLElement;
     first?.querySelector('th')?.click();
     expect(detail.hidden).toBe(false);
@@ -311,6 +312,45 @@ describe('renderSettlement', () => {
     period.value = '2026-27';
     period.dispatchEvent(new Event('change'));
     expect(onPeriod).toHaveBeenCalledWith('2026-27');
+    renderSettlement(outlet, {
+      kind: 'period-refused',
+      reason: 'ambiguous',
+      label: '2025-26',
+      periods: PERIODS,
+      onPeriod,
+      focusPeriod: true,
+    });
+    expect(document.activeElement).toBe(outlet.querySelector('select'));
+  });
+
+  it('says what was paid only when something was, and takes a settlement on today', async () => {
+    draw({
+      rows: [
+        row({ tenantId: 't1', paid: c(0) }),
+        row({
+          tenantId: 't2',
+          name: 'Sofia B.',
+          paid: c(2000),
+          remaining: c(-6300),
+          state: 'versato-in-piu',
+          settle: { main: c(-4300), supplementary: c(0) },
+        }),
+      ],
+    });
+    button('Segna un saldo').click();
+    const who = outlet.querySelector<HTMLSelectElement>('#saldo-inquilino');
+    expect([...(who?.options ?? [])].map((o) => o.text)).toEqual([
+      'Marco T. · da saldare € 58,60',
+      'Sofia B. · da restituire € 43,00, già versati € 20,00',
+    ]);
+    const date = outlet.querySelector<HTMLInputElement>('#saldo-data');
+    expect(date?.value).toBe('24/11/2026');
+    button('Segna saldato').click();
+    await flush();
+    expect(actions.markSettled).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: 't1' }),
+      '2026-11-24',
+    );
   });
 
   it('shows a provisional period without marks, and changes period', () => {

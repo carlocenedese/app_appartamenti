@@ -34,7 +34,7 @@ const SITUATIONS: Record<Situation, [string, string]> = {
   uscito: ['dash', 'Uscito'],
 };
 
-/** A dash that says its word on hover too, as the signs do. */
+/** A dash with a hover title. */
 const named = (word: string): HTMLElement => {
   const node = dash(word);
   node.title = word;

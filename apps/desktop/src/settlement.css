@@ -238,3 +238,6 @@
 .settlement-table tr.clickable {
   cursor: pointer;
 }
+.shell .settlement-table tr.clickable:hover > * {
+  background: var(--neutri-incavo);
+}

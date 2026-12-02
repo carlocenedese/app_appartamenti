@@ -302,7 +302,7 @@ function demoRent(apartmentId: string): RentData {
   return { status: 'loaded', grid };
 }
 
-// Invented settlement of screen 08 (the same for every apartment in the browser): a period
+// Invented settlement of screen 08 (the same for every apartment in the browser, but its name): a period
 // closed and sent, two tenants still to settle, one to be given back with the deposit.
 function demoSettlement(apartmentId: string, periodLabel?: string): SettlementData {
   const c = (n: number) => n as Cents;
@@ -338,7 +338,7 @@ function demoSettlement(apartmentId: string, periodLabel?: string): SettlementDa
   ];
   return {
     status: 'loaded',
-    apartmentName: DEMO.apartments.find((a) => a.id === apartmentId)?.name ?? 'Via dei Tigli 4',
+    apartmentName: DEMO.apartments.find((a) => a.id === apartmentId)?.name ?? '',
     periods: [
       { label: '2025-26', from: '2025-10', to: '2026-09', settlement: 'annuale' },
       { label: '2026-27', from: '2026-10', to: '2027-09', settlement: 'annuale' },
@@ -932,6 +932,7 @@ export async function showShellDemo(): Promise<void> {
             reason: result.reason,
             label: result.label,
             periods: result.periods,
+            focusPeriod,
             onPeriod: (label) => {
               settlementPeriod.set(apartmentId, label);
               showSettlement(outlet, apartmentId, true);

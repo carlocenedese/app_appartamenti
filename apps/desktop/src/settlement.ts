@@ -46,6 +46,7 @@ export type SettlementState =
       label: string;
       periods: PeriodChoice[];
       onPeriod: (label: string) => void;
+      focusPeriod?: boolean;
     }
   | {
       kind: 'ready';
@@ -295,6 +296,8 @@ function tenantsTable(view: SettlementView, apartmentId: string): HTMLElement[] 
     // keyboard.
     tr.classList.add('clickable');
     tr.addEventListener('click', () => {
+      // Selecting an amount to copy it is not a click on the row.
+      if (getSelection()?.toString()) return;
       detail.hidden = !detail.hidden;
       more.setAttribute('aria-expanded', String(!detail.hidden));
       tr.classList.toggle('open', !detail.hidden);
@@ -414,14 +417,13 @@ function settlePanel(
     const left = (r.settle?.main ?? 0) + (r.settle?.supplementary ?? 0);
     // The mark closes what the closing holds, which does not count the settlement payments: with
     // a payment, both amounts (testing of 2 December).
+    const paid = (r.paid ?? 0) > 0 ? `, già versati ${formatEuro(r.paid as Cents)}` : '';
     const option = el(
       'option',
       '',
-      r.paid !== undefined
-        ? `${r.name} · conguaglio ${formatEuro(left as Cents)}, già versati ${formatEuro(r.paid)}`
-        : left < 0
-          ? `${r.name} · da restituire ${formatEuro(-left as Cents)}`
-          : `${r.name} · da saldare ${formatEuro(left as Cents)}`,
+      left < 0
+        ? `${r.name} · da restituire ${formatEuro(-left as Cents)}${paid}`
+        : `${r.name} · ${paid === '' ? 'da saldare' : 'conguaglio'} ${formatEuro(left as Cents)}${paid}`,
     );
     option.value = r.tenantId;
     who.append(option);
@@ -539,6 +541,7 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
           : `Il conguaglio del periodo ${state.label} non si può calcolare: controlla contratti, inquilini e rate.`,
       ),
     );
+    if (state.focusPeriod === true) chosen?.focus();
     return;
   }
   if (state.kind !== 'ready') {
