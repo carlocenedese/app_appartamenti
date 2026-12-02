@@ -137,7 +137,7 @@ describe('renderRent', () => {
       'Incassato',
       'Parziale · Caparra diversa da quella attesa',
       'Non incassato · Caparra non versata',
-      'Da verificare',
+      'Da verificare · Caparra non impostata',
       '— Non ancora dovuto',
       'Caparra versata',
     ]);

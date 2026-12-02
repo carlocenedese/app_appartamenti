@@ -139,8 +139,7 @@ describe('renderApartments', () => {
     const shapes = [...(legend?.querySelectorAll('.legend-item > *:first-child') ?? [])].map(
       (s) => s.className,
     );
-    expect(shapes).toHaveLength(3);
-    expect(new Set(shapes).size).toBe(3);
+    expect(shapes).toEqual(['sign sign-ok', 'sign sign-todo', 'sign sign-late']);
     expect(legend?.textContent).toContain('Da fare');
     expect(legend?.textContent).toContain('In ritardo');
     // Escape closes it until the focus leaves.

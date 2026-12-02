@@ -87,10 +87,10 @@ function row(line: TenantLine): HTMLElement {
   const d = line.deposit;
   // To set: up to the person, as the Home counts it (R415).
   if (d.state === 'non-impostata') {
-    deposit.append(
-      signOf(['todo', 'Caparra non impostata']),
-      el('span', 'list-detail', 'non impostata'),
-    );
+    // With its word beside it, the sign is not read twice.
+    const todo = signOf(['todo', 'Caparra non impostata']);
+    todo.setAttribute('aria-hidden', 'true');
+    deposit.append(todo, el('span', 'list-detail', 'non impostata'));
   } else {
     deposit.append(
       el('span', 'list-title-plain', nbsp(formatEuro(d.amount))),

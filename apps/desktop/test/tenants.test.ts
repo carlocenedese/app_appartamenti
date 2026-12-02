@@ -110,6 +110,10 @@ describe('renderTenants', () => {
       ['—', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 200,00attesa € 500,00', '—'],
     ]);
     expect(texts('.page-note')[0]).toMatch(/^Dati personali/);
+    const unset = rows[3]?.querySelectorAll('td')[3]?.querySelector<HTMLElement>('.sign');
+    expect(unset?.className).toBe('sign sign-todo');
+    expect(unset?.title).toBe('Caparra non impostata');
+    expect(unset?.getAttribute('aria-hidden')).toBe('true');
     // «Cessionario» is in order with something of its own: the soft tick, not the ring.
     expect(rows[1]?.querySelector('[role=img]')?.className).toBe('sign sign-ok-soft');
     // One shape, one entry (signs.ts).

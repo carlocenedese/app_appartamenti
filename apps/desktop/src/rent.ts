@@ -29,11 +29,12 @@ const MONTH_SIGNS: Partial<Record<MonthState, Signed>> = {
 };
 const NOT_DUE = 'Non ancora dovuto';
 
-const DEPOSIT_SIGNS: Record<DepositStatus, Signed | undefined> = {
+const DEPOSIT_SIGNS: Record<DepositStatus, Signed> = {
   versata: ['ok-soft', 'Caparra versata'],
   diversa: ['partial', 'Caparra diversa da quella attesa'],
   mancante: ['late', 'Caparra non versata'],
-  'non-impostata': undefined,
+  // To set: up to the person, as the Home counts it (R415).
+  'non-impostata': ['todo', 'Caparra non impostata'],
 };
 
 function figure(label: string, value: string, late = false): HTMLElement {
@@ -91,9 +92,13 @@ function table(grid: RentGrid): HTMLElement {
       el('span', 'list-detail', row.room === undefined ? detail : `${row.room} · ${detail}`),
     );
     const deposit = el('td', 'deposit');
-    const sign = DEPOSIT_SIGNS[row.deposit.status];
-    if (sign !== undefined) deposit.append(signOf(sign));
-    else deposit.append(el('span', 'list-detail', 'Non impostata'));
+    const sign = signOf(DEPOSIT_SIGNS[row.deposit.status]);
+    deposit.append(sign);
+    // With its word beside it, the sign is not read twice.
+    if (row.deposit.status === 'non-impostata') {
+      sign.setAttribute('aria-hidden', 'true');
+      deposit.append(el('span', 'list-detail', 'Non impostata'));
+    }
     if (row.deposit.amount !== undefined) {
       deposit.append(el('span', 'list-detail', formatEuro(row.deposit.amount)));
     }
@@ -146,7 +151,7 @@ function legend(): HTMLElement {
   const entries = legendOf([
     ...Object.values(MONTH_SIGNS),
     ['dash', NOT_DUE],
-    ...Object.values(DEPOSIT_SIGNS).filter((s) => s !== undefined),
+    ...Object.values(DEPOSIT_SIGNS),
   ]);
   for (const { sign, word } of entries) {
     const item = el('li');
