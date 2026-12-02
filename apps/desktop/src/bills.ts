@@ -8,8 +8,10 @@
 import { formatEuro, monthRangeLabel } from '@bollette/core';
 import type { CostCategory } from '@bollette/core';
 import { legendHeader } from './apartments';
-import { dash, failure, mark, placeholder } from './home';
+import { failure, placeholder } from './home';
 import type { HomeState } from './home';
+import { legendOf, signOf } from './signs';
+import type { Signed } from './signs';
 import type { BillRow, BillState, BillsList } from './bills-data';
 import { day, el, monthName, monthOnly } from './view-util';
 
@@ -31,10 +33,10 @@ export const CATEGORIES: Record<CostCategory, [string, string]> = {
 };
 
 /** The sign and the word of each state, in the order of the legend; out of it, a dash. */
-const STATES: Record<BillState, [string, string] | undefined> = {
+const STATES: Record<BillState, Signed | undefined> = {
   paid: ['ok', 'Pagata'],
   waiting: ['soon', 'In attesa di pagamento'],
-  different: ['todo', 'Importo diverso'],
+  different: ['partial', 'Importo diverso'],
   unchecked: ['todo', 'Da verificare'],
   check: ['todo', 'Da controllare'],
   excluded: undefined,
@@ -43,10 +45,8 @@ const EXCLUDED = 'Fuori conguaglio';
 
 function stateMark(state: BillState): HTMLElement {
   const known = STATES[state];
-  const node = known === undefined ? dash(EXCLUDED) : mark(...known);
-  // Three states share the triangle: the word also on hover.
-  node.title = known?.[1] ?? EXCLUDED;
-  return node;
+  // Two states share the triangle (one entry in the legend): the exact word is on the sign.
+  return signOf(known ?? ['dash', EXCLUDED]);
 }
 
 /** «Fornitore · N. 123», «Condominio · rata 1/3 2026-27», «TARI · avviso 3/3 2026». */
@@ -223,12 +223,10 @@ function listOf(list: BillsList): HTMLElement[] {
     cell.scope = 'col';
     return cell;
   };
-  const legend = [
-    ...Object.values(STATES)
-      .filter((s) => s !== undefined)
-      .map(([kind, word]) => ({ sign: mark(kind, word), word })),
-    { sign: dash(EXCLUDED), word: EXCLUDED },
-  ];
+  const legend = legendOf([
+    ...Object.values(STATES).filter((s) => s !== undefined),
+    ['dash', EXCLUDED],
+  ]);
   head.append(
     th('Bolletta'),
     th('Importo', 'num'),

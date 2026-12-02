@@ -234,7 +234,9 @@ describe('renderSettlement', () => {
 
   it('gives each state its own sign and names the table (testing of 2 December)', () => {
     draw();
-    const signs = [...outlet.querySelectorAll('.legend .sign')].map((s) => s.className);
+    const signs = [...outlet.querySelectorAll('.legend-item > *:first-child')].map(
+      (s) => s.className,
+    );
     expect(new Set(signs).size).toBe(signs.length);
     const table = outlet.querySelector('.settlement-table');
     const name = table?.getAttribute('aria-labelledby');

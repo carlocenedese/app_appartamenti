@@ -7,8 +7,10 @@
  */
 import { formatEuro } from '@bollette/core';
 import type { DepositStatus, YearMonth } from '@bollette/core';
-import { dash, failure, mark, placeholder } from './home';
+import { failure, placeholder } from './home';
 import type { HomeState } from './home';
+import { legendOf, signOf } from './signs';
+import type { Signed } from './signs';
 import type { MonthState, RentGrid } from './rent-data';
 import { el, monthName, monthOnly } from './view-util';
 
@@ -19,7 +21,7 @@ export type RentState =
   | { kind: 'ready'; grid: RentGrid };
 
 /** The sign and the word of each state; `not-due` is a dash, `absent` nothing. */
-const MONTH_SIGNS: Partial<Record<MonthState, [string, string]>> = {
+const MONTH_SIGNS: Partial<Record<MonthState, Signed>> = {
   paid: ['ok', 'Incassato'],
   partial: ['partial', 'Parziale'],
   unpaid: ['late', 'Non incassato'],
@@ -27,11 +29,12 @@ const MONTH_SIGNS: Partial<Record<MonthState, [string, string]>> = {
 };
 const NOT_DUE = 'Non ancora dovuto';
 
-const DEPOSIT_SIGNS: Record<DepositStatus, [string, string] | undefined> = {
+const DEPOSIT_SIGNS: Record<DepositStatus, Signed> = {
   versata: ['ok-soft', 'Caparra versata'],
   diversa: ['partial', 'Caparra diversa da quella attesa'],
   mancante: ['late', 'Caparra non versata'],
-  'non-impostata': undefined,
+  // To set: up to the person, as the Home counts it (R415).
+  'non-impostata': ['todo', 'Caparra non impostata'],
 };
 
 function figure(label: string, value: string, late = false): HTMLElement {
@@ -89,9 +92,13 @@ function table(grid: RentGrid): HTMLElement {
       el('span', 'list-detail', row.room === undefined ? detail : `${row.room} · ${detail}`),
     );
     const deposit = el('td', 'deposit');
-    const sign = DEPOSIT_SIGNS[row.deposit.status];
-    if (sign !== undefined) deposit.append(mark(...sign));
-    else deposit.append(el('span', 'list-detail', 'Non impostata'));
+    const sign = signOf(DEPOSIT_SIGNS[row.deposit.status]);
+    deposit.append(sign);
+    // With its word beside it, the sign is not read twice.
+    if (row.deposit.status === 'non-impostata') {
+      sign.setAttribute('aria-hidden', 'true');
+      deposit.append(el('span', 'list-detail', 'Non impostata'));
+    }
     if (row.deposit.amount !== undefined) {
       deposit.append(el('span', 'list-detail', formatEuro(row.deposit.amount)));
     }
@@ -99,8 +106,8 @@ function table(grid: RentGrid): HTMLElement {
     for (const state of row.months) {
       const td = el('td', 'month');
       const known = MONTH_SIGNS[state];
-      if (known !== undefined) td.append(mark(...known));
-      else if (state === 'not-due') td.append(dash(NOT_DUE));
+      if (known !== undefined) td.append(signOf(known));
+      else if (state === 'not-due') td.append(signOf(['dash', NOT_DUE]));
       tr.append(td);
     }
     tr.append(el('td', 'num strong', formatEuro(row.collected)));
@@ -140,24 +147,17 @@ function table(grid: RentGrid): HTMLElement {
 function legend(): HTMLElement {
   const list = el('ul', 'rent-legend');
   list.setAttribute('aria-label', 'Legenda');
-  for (const [kind, word] of Object.values(MONTH_SIGNS)) {
+  // One entry for each shape: the column «Caparra» shares two with the months.
+  const entries = legendOf([
+    ...Object.values(MONTH_SIGNS),
+    ['dash', NOT_DUE],
+    ...Object.values(DEPOSIT_SIGNS),
+  ]);
+  for (const { sign, word } of entries) {
     const item = el('li');
-    const sign = mark(kind, word);
     sign.setAttribute('aria-hidden', 'true');
     item.append(sign, word);
     list.append(item);
-  }
-  const item = el('li');
-  item.append(`— ${NOT_DUE.toLocaleLowerCase('it')}`);
-  list.append(item);
-  // The column «Caparra» has signs of its own.
-  for (const sign of Object.values(DEPOSIT_SIGNS)) {
-    if (sign === undefined) continue;
-    const entry = el('li');
-    const shown = mark(...sign);
-    shown.setAttribute('aria-hidden', 'true');
-    entry.append(shown, sign[1]);
-    list.append(entry);
   }
   return list;
 }

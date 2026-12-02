@@ -88,6 +88,11 @@ describe('renderMovements', () => {
     expect(rows[1]?.querySelector('.amount')?.textContent).toBe('- € 29,90');
     expect(rows[1]?.querySelector('.amount')?.classList.contains('negative')).toBe(true);
     expect(rows[1]?.textContent).toContain('€ 27,90 (+ € 2,00)');
+    // «Importo diverso» has the half disc, the others the triangle (signs.ts).
+    expect(rows.map((r) => r.querySelector('.status .sign')?.className)).toEqual([
+      'sign sign-todo',
+      'sign sign-partial',
+    ]);
     expect(rows.map((r) => r.querySelectorAll('td.action button').length)).toEqual([1, 1]);
   });
 

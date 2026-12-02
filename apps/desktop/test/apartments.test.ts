@@ -136,6 +136,10 @@ describe('renderApartments', () => {
     const legend = document.getElementById(info?.getAttribute('aria-describedby') ?? '');
     expect(legend?.getAttribute('role')).toBe('tooltip');
     expect(legend?.textContent).toContain('In regola');
+    const shapes = [...(legend?.querySelectorAll('.legend-item > *:first-child') ?? [])].map(
+      (s) => s.className,
+    );
+    expect(shapes).toEqual(['sign sign-ok', 'sign sign-todo', 'sign sign-late']);
     expect(legend?.textContent).toContain('Da fare');
     expect(legend?.textContent).toContain('In ritardo');
     // Escape closes it until the focus leaves.

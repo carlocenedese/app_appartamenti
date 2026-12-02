@@ -2,9 +2,6 @@
  * «Bollette» (bills.ts; Figma 07 and 07b). The box comes from rent.css, the table from
  * movements.css, the «i» of «Stato» from apartments.css. Loaded only with the frame.
  */
-.sign-soon {
-  background-image: var(--segno-presto);
-}
 
 .bills-filters {
   display: flex;
@@ -86,9 +83,6 @@
   width: 1%;
   text-align: center;
   white-space: nowrap;
-}
-.bills-table .dash {
-  color: var(--testo-secondario);
 }
 .shell .bills-table .debit {
   min-width: 160px;

@@ -120,9 +120,25 @@ describe('renderBills', () => {
     expect(
       rows.map((r) => r.querySelector('.state [role=img]')?.getAttribute('aria-label')),
     ).toEqual(['In attesa di pagamento', 'Importo diverso', 'Pagata', 'Fuori conguaglio']);
+    // Other than expected: the half disc, as everywhere (signs.ts).
+    expect(rows[1]?.querySelector('.state [role=img]')?.className).toBe('sign sign-partial');
     expect(rows[3]?.querySelector('.amount.negative')?.textContent).toBe('- € 5,00');
     expect(texts('.bills-filters > .muted')).toEqual(['4 bollette']);
     expect(outlet.querySelector('#bills-legend')?.textContent).toContain('Fuori conguaglio');
+    expect(
+      [...outlet.querySelectorAll('#bills-legend .legend-item')].map((i) => i.textContent),
+    ).toEqual([
+      'Pagata',
+      'In attesa di pagamento',
+      'Importo diverso',
+      'Da verificare · Da controllare',
+      '—Fuori conguaglio',
+    ]);
+    // One shape, one entry (signs.ts).
+    const shapes = [...outlet.querySelectorAll('#bills-legend .legend-item > *:first-child')].map(
+      (s) => s.className,
+    );
+    expect(new Set(shapes).size).toBe(shapes.length);
   });
 
   it('filters by kind and by state, and says when nothing is left', () => {

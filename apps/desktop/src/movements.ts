@@ -14,6 +14,7 @@ import type {
   YearMonth,
 } from '@bollette/core';
 import type { ConfirmResult, MovementRow } from './movements-data';
+import type { SignKind } from './signs';
 import { day, el, monthName } from './view-util';
 
 export interface MovementsInput {
@@ -90,9 +91,9 @@ function amountCell(amount: Cents): HTMLElement {
   return el('span', amount < 0 ? 'amount negative' : 'amount', formatEuro(amount));
 }
 
-function status(label: string): HTMLElement {
+function status(label: string, kind: Exclude<SignKind, 'dash'> = 'todo'): HTMLElement {
   const node = el('span', 'status status-todo');
-  const mark = el('span', 'sign sign-todo');
+  const mark = el('span', `sign sign-${kind}`);
   mark.setAttribute('aria-hidden', 'true');
   node.append(mark, label);
   return node;
@@ -266,7 +267,10 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
     } else if (p.kind === 'match') {
       const diff = Math.abs(row.amount) - p.expected;
       proposal.append(
-        status(p.reason === 'amount-differs' ? 'Importo diverso' : 'Da confermare'),
+        // Other than expected: the same shape as in «Bollette» (signs.ts).
+        p.reason === 'amount-differs'
+          ? status('Importo diverso', 'partial')
+          : status('Da confermare'),
         el(
           'span',
           'list-detail',

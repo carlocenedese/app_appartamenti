@@ -1,8 +1,7 @@
 /*
  * «Inquilini» (tenants.ts; Figma 09). The table from movements.css, the period bar from
  * settlement.css, the banner from folder-status.css, the «i» of «Situazione» from apartments.css,
- * the ring of «Cessionario» (.sign-soon) from bills.css.
- * Loaded only with the frame.
+ * the signs from home.css. Loaded only with the frame.
  */
 .shell .tenants-table th[scope='row'] {
   padding: var(--spazio-12) var(--spazio-16);
@@ -42,9 +41,6 @@
 }
 .shell .tenants-table .state {
   text-align: center;
-}
-.tenants-table .dash {
-  color: var(--testo-secondario);
 }
 /* At 1024 the names stay while the rest scrolls sideways (testing of 2 December); the box keeps
    them under the sticky top bar, as in rent.css. */

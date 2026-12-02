@@ -26,7 +26,7 @@ Fuori: i filtri delle Bollette senza «Tipologia:» e «Stato:» dopo la scelta;
 
 ## B · Vocabolario dei segni (ramo `feat/segni-unici`)
 
-Un modulo solo con il significato di ogni segno; REGOLE-FRONTEND «Stati» esteso con la spunta tenue e il «—»; nessuna legenda con due voci dallo stesso segno; un test per tutte le legende. La Figma 06–09 cambia di conseguenza: annotato per la chat della grafica.
+Un modulo solo con il significato di ogni segno; REGOLE-FRONTEND «Stati» esteso con la spunta tenue e il «—»; nessuna legenda con due voci dallo stesso segno; un test per tutte le legende. Le schermate Figma 04, 06, 07 e 09 cambiano di conseguenza: annotato in R432 per la chat della grafica.
 
 ## C · Dati inventati coerenti (ramo `chore/demo-coerente`)
 

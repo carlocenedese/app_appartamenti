@@ -105,10 +105,22 @@ describe('renderTenants', () => {
       ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 500,00versata 22/09/2025', '—'],
       ['', 'da dic 2025', '€ 450,00 + € 30,00', '€ 500,00attesa, non versata', '2 note'],
       ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 500,00da restituire', '1 nota'],
-      ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '—', '—'],
+      // A deposit to set is up to the person: the triangle, with its word under it.
+      ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', 'non impostata', '—'],
       ['—', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 200,00attesa € 500,00', '—'],
     ]);
     expect(texts('.page-note')[0]).toMatch(/^Dati personali/);
+    const unset = rows[3]?.querySelectorAll('td')[3]?.querySelector<HTMLElement>('.sign');
+    expect(unset?.className).toBe('sign sign-todo');
+    expect(unset?.title).toBe('Caparra non impostata');
+    expect(unset?.getAttribute('aria-hidden')).toBe('true');
+    // «Cessionario» is in order with something of its own: the soft tick, not the ring.
+    expect(rows[1]?.querySelector('[role=img]')?.className).toBe('sign sign-ok-soft');
+    // One shape, one entry (signs.ts).
+    const shapes = [...outlet.querySelectorAll('.legend .legend-item > *:first-child')].map(
+      (s) => s.className,
+    );
+    expect(new Set(shapes).size).toBe(shapes.length);
   });
 
   it('says when nobody is in the period and has no banner without takeovers', () => {

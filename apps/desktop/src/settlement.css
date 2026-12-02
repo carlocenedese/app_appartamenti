@@ -1,12 +1,9 @@
 /*
  * «Conguaglio» (settlement.ts; Figma 08 and P4a). The box comes from rent.css, the table from
  * movements.css, the kinds of bill and the select pill from bills.css, the fields from
- * review.css, the «i» of «Stato» from apartments.css, the signs of «Versato in più» and
- * «Si restituisce con la caparra» from rent.css and bills.css. Loaded only with the frame.
+ * review.css, the «i» of «Stato» from apartments.css, the signs from home.css. Loaded only with the
+ * frame.
  */
-.sign-refund {
-  background-image: var(--segno-rimborso);
-}
 
 .settlement-bar {
   display: flex;

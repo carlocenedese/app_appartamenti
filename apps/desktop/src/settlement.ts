@@ -8,8 +8,10 @@ import { formatEuro } from '@bollette/core';
 import type { Cents, ISODate } from '@bollette/core';
 import { legendHeader } from './apartments';
 import { CATEGORIES, categoryIcon, figure, select } from './bills';
-import { failure, mark, placeholder } from './home';
+import { failure, placeholder } from './home';
 import type { HomeState } from './home';
+import { legendOf, signOf } from './signs';
+import type { Signed } from './signs';
 import { parseDate, screenDate } from './review-model';
 import { routeHash } from './shell';
 import { firstName, namesList, tenantMessage, toWhom } from './settlement-data';
@@ -64,11 +66,11 @@ export type SettlementState =
     };
 
 /** The sign and the word of each state, in the order of the legend. */
-const STATES: Record<TenantState, [string, string]> = {
+const STATES: Record<TenantState, Signed> = {
   saldato: ['ok', 'Saldato'],
   parziale: ['partial', 'Parziale'],
   'da-pagare': ['todo', 'Da pagare'],
-  // A sign each (testing of 2 December): paid, and more; settled later, with the deposit.
+  // A sign each (signs.ts): in order with more than due; awaited, with the deposit.
   'versato-in-piu': ['ok-soft', 'Versato in più'],
   'da-restituire': ['refund', 'Da restituire'],
   deposit: ['soon', 'Si restituisce con la caparra'],
@@ -234,11 +236,7 @@ function tenantsTable(view: SettlementView, bills: string | undefined): HTMLElem
     th('Dovuto', 'num'),
     th('Versato', 'num'),
     th('Residuo', 'num'),
-    legendHeader(
-      'Stato',
-      'settlement-legend',
-      Object.values(STATES).map(([kind, word]) => ({ sign: mark(kind, word), word })),
-    ),
+    legendHeader('Stato', 'settlement-legend', legendOf(Object.values(STATES))),
     open,
   );
   const thead = el('thead');
@@ -258,9 +256,7 @@ function tenantsTable(view: SettlementView, bills: string | undefined): HTMLElem
       return td;
     };
     const state = el('td', 'state');
-    const [kind, word] = STATES[row.state];
-    const sign = mark(kind, word);
-    sign.title = word;
+    const sign = signOf(STATES[row.state]);
     state.append(sign);
     const toggle = el('td', 'action');
     const more = el('button', 'icon-button');

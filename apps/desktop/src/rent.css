@@ -2,12 +2,6 @@
  * «Affitti e pagamenti» (rent.ts; Figma 06). The table and the placeholders come from
  * movements.css and home.css. Loaded only with the frame.
  */
-.sign-partial {
-  background-image: var(--segno-parziale);
-}
-.sign-ok-soft {
-  background-image: var(--segno-in-regola-tenue);
-}
 
 .shell .period-chip {
   align-self: flex-start;
@@ -102,9 +96,6 @@
 }
 .rent-table abbr {
   text-decoration: none;
-}
-.rent-table .dash {
-  color: var(--testo-secondario);
 }
 .rent-table .strong {
   font-weight: var(--peso-forte);

@@ -7,6 +7,8 @@
 import { lastDayOfMonth } from '@bollette/core';
 import { LEVEL_WORDS, failure, placeholder, sign } from './home';
 import type { HomeState } from './home';
+import { legendOf, signOf } from './signs';
+import type { Signed } from './signs';
 import type { ApartmentFacts } from './home-data';
 import type { HomeCard, Level } from './home-model';
 import { el, monthName, monthOnly } from './view-util';
@@ -197,10 +199,12 @@ const stateHeader = (): HTMLElement =>
   legendHeader(
     'Stato',
     'apartments-legend',
-    LEGEND.map((level) => {
-      const word = LEVEL_WORDS[level];
-      return { sign: sign(level), word: word.charAt(0).toLocaleUpperCase('it') + word.slice(1) };
-    }),
+    legendOf(
+      LEGEND.map((level): Signed => {
+        const word = LEVEL_WORDS[level];
+        return [level, word.charAt(0).toLocaleUpperCase('it') + word.slice(1)];
+      }),
+    ),
   );
 
 function tableOf(cards: readonly HomeCard[], facts: readonly ApartmentFacts[]): HTMLElement {
@@ -241,9 +245,8 @@ function tableOf(cards: readonly HomeCard[], facts: readonly ApartmentFacts[]): 
       }
     }
     const state = el('td', 'state');
-    const mark = sign(card.level);
-    mark.setAttribute('aria-label', card.label);
-    state.append(mark);
+    // The reason on the sign, on hover too.
+    state.append(signOf([card.level, card.label]));
     const chevron = el('td', 'action');
     const glyph = el('span', 'icon icon-chevron-right');
     glyph.setAttribute('aria-hidden', 'true');

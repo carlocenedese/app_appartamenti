@@ -6,8 +6,10 @@ import { formatEuro } from '@bollette/core';
 import type { YearMonth } from '@bollette/core';
 import { legendHeader } from './apartments';
 import { select } from './bills';
-import { dash, failure, mark, placeholder } from './home';
+import { failure, placeholder } from './home';
 import type { HomeState } from './home';
+import { legendOf, signOf } from './signs';
+import type { Signed } from './signs';
 import { periodName } from './settlement';
 import type { PeriodChoice } from './settlement-data';
 import type { DepositLine, Situation, TenantLine, TenantsView } from './tenants-data';
@@ -27,23 +29,13 @@ export type TenantsState =
     };
 
 /** The sign and the word of each situation, in the order of the legend. */
-const SITUATIONS: Record<Situation, [string, string]> = {
+const SITUATIONS: Record<Situation, Signed> = {
   normale: ['ok', 'Normale'],
-  cessionario: ['soon', 'Cessionario'],
+  // In order, with something of its own (signs.ts): not the ring of what is awaited.
+  cessionario: ['ok-soft', 'Cessionario'],
   uscita: ['todo', 'In uscita'],
   uscito: ['dash', 'Uscito'],
 };
-
-/** A dash with a hover title. */
-const named = (word: string): HTMLElement => {
-  const node = dash(word);
-  node.title = word;
-  return node;
-};
-
-/** The sign of a situation: «—» for who has left (choice of user1, R429). */
-const sign = (kind: string, word: string): HTMLElement =>
-  kind === 'dash' ? dash(word) : mark(kind, word);
 
 const nbsp = (text: string): string => text.replace(/ /g, '\u00a0');
 /** «ott 2025» for `2025-10`. */
@@ -76,9 +68,8 @@ function row(line: TenantLine): HTMLElement {
   cell.append(face, text);
   who.append(cell);
   const situation = el('td', 'state');
-  const [kind, word] = SITUATIONS[line.situation];
-  const glyph = sign(kind, word);
-  glyph.title = word;
+  // «—» for who has left (choice of user1, R429).
+  const glyph = signOf(SITUATIONS[line.situation]);
   situation.append(glyph);
   const stay = el(
     'td',
@@ -94,8 +85,13 @@ function row(line: TenantLine): HTMLElement {
   );
   const deposit = el('td');
   const d = line.deposit;
-  if (d.state === 'non-impostata') deposit.append(named('Caparra non impostata'));
-  else {
+  // To set: up to the person, as the Home counts it (R415).
+  if (d.state === 'non-impostata') {
+    // With its word beside it, the sign is not read twice.
+    const todo = signOf(['todo', 'Caparra non impostata']);
+    todo.setAttribute('aria-hidden', 'true');
+    deposit.append(todo, el('span', 'list-detail', 'non impostata'));
+  } else {
     deposit.append(
       el('span', 'list-title-plain', nbsp(formatEuro(d.amount))),
       el(
@@ -111,7 +107,7 @@ function row(line: TenantLine): HTMLElement {
   }
   // A short count goes in the middle (REGOLE §4).
   const notes = el('td', 'state');
-  if (line.notes === 0) notes.append(named('Nessuna nota'));
+  if (line.notes === 0) notes.append(signOf(['dash', 'Nessuna nota']));
   else notes.textContent = `${String(line.notes)} ${line.notes === 1 ? 'nota' : 'note'}`;
   tr.append(who, situation, stay, rent, deposit, notes);
   return tr;
@@ -126,11 +122,7 @@ function table(view: TenantsView, period: string): HTMLElement {
   const head = el('tr');
   head.append(
     th('Inquilino'),
-    legendHeader(
-      'Situazione',
-      'tenants-legend',
-      Object.values(SITUATIONS).map(([kind, word]) => ({ sign: sign(kind, word), word })),
-    ),
+    legendHeader('Situazione', 'tenants-legend', legendOf(Object.values(SITUATIONS))),
     th('Presenza'),
     th('Affitto + forfait', 'num'),
     th('Caparra'),
