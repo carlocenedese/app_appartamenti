@@ -228,8 +228,6 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
 
   const section = el('section', 'home-todo');
   section.append(el('h2', '', 'Registro delle modifiche'));
-  const problem = el('p', 'banner-error');
-  problem.setAttribute('role', 'alert');
   if (input.operations.length === 0) {
     section.append(el('p', 'muted', 'Ancora nessuna modifica.'));
   } else {
@@ -252,6 +250,10 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         const undo = el('button', 'btn btn-small btn-secondary', 'Annulla');
         undo.type = 'button';
         undo.setAttribute('aria-label', `Annulla: ${screenDates(op.summary)}`);
+        // The refusal is said in its row, beside the button, not above the whole list.
+        const problem = el('span', 'field-error');
+        problem.setAttribute('role', 'alert');
+        body.append(problem);
         undo.addEventListener('click', () => {
           undo.disabled = true;
           problem.textContent = '';
@@ -276,7 +278,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       }
       list.append(row);
     }
-    section.append(problem, list);
+    section.append(list);
   }
 
   const parts: HTMLElement[] = [head];

@@ -134,32 +134,48 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         : selected.size === 1
           ? '1 movimento selezionato'
           : `${String(selected.size)} movimenti selezionati`;
-    exclude.disabled = selected.size === 0;
+    exclude.disabled = excluding || selected.size === 0;
   };
+  // While an exclusion is on its way the boxes still answer: the button does not, and what comes
+  // back is read against what was sent.
+  let excluding = false;
   exclude.addEventListener('click', () => {
+    const ids = [...selected];
+    excluding = true;
     exclude.disabled = true;
     problem.textContent = '';
-    input.onExclude([...selected], reason.value as ExcludeReason).then(
+    input.onExclude(ids, reason.value as ExcludeReason).then(
       (left) => {
-        const done = selected.size - left.length;
-        // One message, as the page is drawn again: it says both what was done and what was not.
-        const parts = [
-          ...(done > 0
-            ? [done === 1 ? 'Movimento escluso.' : `${String(done)} movimenti esclusi.`]
-            : []),
-          ...(left.length === 0
+        const done = ids.length - left.length;
+        excluding = false;
+        const failed =
+          left.length === 0
             ? []
             : [
                 left.length === 1
                   ? 'Un movimento non si può escludere: forse è già usato altrove, o la cartella va controllata.'
                   : `${String(left.length)} movimenti non si possono escludere: forse sono già usati altrove, o la cartella va controllata.`,
-              ]),
-        ];
-        input.toast(parts.join(' '));
+              ];
+        // Nothing was excluded: an error in the page, not a message of something done, and the
+        // selection stays.
+        if (done === 0) {
+          exclude.disabled = selected.size === 0;
+          exclude.focus();
+          problem.textContent = failed.join('');
+          return;
+        }
+        // One message, as the page is drawn again: it says both what was done and what was not.
+        input.toast(
+          [
+            done === 1 ? 'Movimento escluso.' : `${String(done)} movimenti esclusi.`,
+            ...failed,
+          ].join(' '),
+        );
         input.onDone();
       },
       () => {
-        refreshBar();
+        excluding = false;
+        exclude.disabled = selected.size === 0;
         exclude.focus();
         problem.textContent = 'Non è stato possibile escludere. Riprova tra poco.';
       },
@@ -192,6 +208,9 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
     const tr = el('tr');
     const check = el('input');
     check.type = 'checkbox';
+    // The box inside a target of 32 px (REGOLE §6).
+    const target = el('label', 'check-target');
+    target.append(check);
     check.setAttribute(
       'aria-label',
       `Seleziona il movimento del ${day(row.date)} di ${formatEuro(row.amount)}`,
@@ -230,7 +249,18 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
           'aria-label',
           `Scegli i mesi del bonifico del ${day(row.date)} di ${formatEuro(row.amount)}`,
         );
-        choose.addEventListener('click', () => void openMonths(row, effect, input, problem));
+        choose.addEventListener('click', () => {
+          // Open already on this transfer: what was chosen stays.
+          // (After a failed reading of the months the click reads them again.)
+          const shown = effect.querySelector<HTMLElement>('h2');
+          const failed = effect.querySelector('.months-failed') !== null;
+          if (tr.classList.contains('current') && shown !== null && !failed) {
+            shown.focus();
+            return;
+          }
+          problem.textContent = '';
+          void openMonths(row, effect, input, tr, choose);
+        });
         action.append(choose);
       }
     } else if (p.kind === 'match') {
@@ -288,7 +318,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
       proposal,
       action,
     ];
-    cells[0]?.append(check);
+    cells[0]?.append(target);
     cells[3]?.append(amountCell(row.amount));
     tr.append(...cells);
     body.append(tr);
@@ -315,14 +345,36 @@ async function openMonths(
   row: MovementRow,
   effect: HTMLElement,
   input: MovementsInput,
-  problem: HTMLElement,
+  tr: HTMLElement,
+  opener: HTMLElement,
 ): Promise<void> {
   if (row.proposal.kind !== 'income') return;
   const proposal = row.proposal;
   let tenantId = proposal.tenants[0]?.id ?? '';
   const title = el('h2', '', 'Effetto della conferma');
   title.tabIndex = -1;
-  effect.replaceChildren(title, el('p', 'muted', 'Carico i mesi…'));
+  // Which transfer the panel is about: named here and shown on its row.
+  const about = el('p', 'muted', `Bonifico del ${day(row.date)} di ${formatEuro(row.amount)}.`);
+  const unmark = (line: Element): void => {
+    line.classList.remove('current');
+    line.removeAttribute('aria-current');
+  };
+  for (const other of tr.parentElement?.querySelectorAll('tr.current') ?? []) unmark(other);
+  tr.classList.add('current');
+  tr.setAttribute('aria-current', 'true');
+  const close = (): void => {
+    effect.replaceChildren();
+    effect.onkeydown = null;
+    unmark(tr);
+    opener.focus();
+  };
+  effect.onkeydown = (event) => {
+    if (event.key === 'Escape') close();
+  };
+  // The refusals of the confirmation, beside its button.
+  const problem = el('p', 'banner-error');
+  problem.setAttribute('role', 'alert');
+  effect.replaceChildren(title, about, el('p', 'muted', 'Carico i mesi…'));
   title.focus();
 
   // The choice of the person survives a redraw (another tenant, months read again).
@@ -330,14 +382,17 @@ async function openMonths(
   const draw = async (): Promise<void> => {
     // A redraw after a change of tenant keeps the focus on the tenant list.
     const hadSelect = document.activeElement?.closest('.effect select') != null;
-    let data;
-    try {
-      data = await input.monthsFor(row, tenantId);
-    } catch {
-      effect.replaceChildren(
-        title,
-        el('p', 'banner-error', 'Non è stato possibile leggere i mesi.'),
-      );
+    const data = await input.monthsFor(row, tenantId).catch(() => undefined);
+    // Closed, or open on another transfer, while the months were read: this one is not shown.
+    if (title.parentElement !== effect) return;
+    if (data === undefined) {
+      const back = el('button', 'btn btn-secondary', 'Annulla');
+      back.type = 'button';
+      back.addEventListener('click', close);
+      const failed = el('p', 'banner-error months-failed', 'Non è stato possibile leggere i mesi.');
+      failed.setAttribute('role', 'alert');
+      effect.replaceChildren(title, about, failed, back);
+      back.focus();
       return;
     }
     const chosen = new Set<YearMonth>(data.proposed);
@@ -392,7 +447,7 @@ async function openMonths(
       });
       chips.append(chip);
     }
-    const parts: HTMLElement[] = [title];
+    const parts: HTMLElement[] = [title, about];
     if (proposal.tenants.length > 1) {
       const select = el('select', 'field-input');
       select.setAttribute('aria-label', 'Inquilino');
@@ -464,7 +519,12 @@ async function openMonths(
     });
     parts.push(summary, note, chips);
     if (proposal.newPayer) parts.push(rememberRow);
-    parts.push(confirm);
+    const cancel = el('button', 'btn btn-secondary', 'Annulla');
+    cancel.type = 'button';
+    cancel.addEventListener('click', close);
+    const buttons = el('div', 'review-actions');
+    buttons.append(cancel, confirm);
+    parts.push(problem, buttons);
     effect.replaceChildren(...parts);
     update();
     const select = effect.querySelector('select');

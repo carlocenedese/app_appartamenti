@@ -172,6 +172,77 @@ describe('renderMovements', () => {
     expect(input.toast).toHaveBeenCalledWith('Movimento escluso.');
   });
 
+  it('says in the page when nothing could be excluded, and keeps the selection', async () => {
+    input.onExclude.mockResolvedValueOnce(['tx-1']);
+    draw();
+    const box = outlet.querySelector<HTMLInputElement>(
+      'tbody input[type="checkbox"]',
+    ) as HTMLInputElement;
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    button('Escludi con motivo').click();
+    await flush();
+    expect(input.toast).not.toHaveBeenCalled();
+    expect(input.onDone).not.toHaveBeenCalled();
+    expect(outlet.querySelector('[role="alert"]')?.textContent).toMatch(
+      /^Un movimento non si può escludere/,
+    );
+    expect(box.checked).toBe(true);
+    expect(button('Escludi con motivo').disabled).toBe(false);
+    expect(document.activeElement).toBe(button('Escludi con motivo'));
+  });
+
+  it('names the transfer of the panel, marks its row and closes with Annulla or Escape', async () => {
+    draw();
+    const opener = button('Scegli i mesi');
+    opener.click();
+    await flush();
+    const effect = outlet.querySelector('.effect') as HTMLElement;
+    expect(effect.textContent).toMatch(/Bonifico del \d\d\/\d\d\/\d{4} di € /);
+    expect(opener.closest('tr')?.getAttribute('aria-current')).toBe('true');
+    button('Annulla').click();
+    expect(effect.childElementCount).toBe(0);
+    expect(opener.closest('tr')?.hasAttribute('aria-current')).toBe(false);
+    expect(document.activeElement).toBe(opener);
+    opener.click();
+    await flush();
+    effect.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(effect.childElementCount).toBe(0);
+    // Closed while the months are read: it does not come back.
+    opener.click();
+    effect.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flush();
+    expect(effect.childElementCount).toBe(0);
+    // A second click on the same transfer keeps what was chosen.
+    opener.click();
+    await flush();
+    const chip = effect.querySelector<HTMLButtonElement>('.chip-toggle:not([disabled])');
+    const pressed = chip?.getAttribute('aria-pressed');
+    chip?.click();
+    opener.click();
+    await flush();
+    expect(
+      effect.querySelector('.chip-toggle:not([disabled])')?.getAttribute('aria-pressed'),
+    ).not.toBe(pressed);
+  });
+
+  it('reads an exclusion against what was sent, whatever is unticked meanwhile', async () => {
+    draw();
+    const box = outlet.querySelector<HTMLInputElement>(
+      'tbody input[type="checkbox"]',
+    ) as HTMLInputElement;
+    expect(box.closest('label')?.className).toBe('check-target');
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    button('Escludi con motivo').click();
+    box.checked = false;
+    box.dispatchEvent(new Event('change'));
+    expect(button('Escludi con motivo').disabled).toBe(true);
+    await flush();
+    expect(input.toast).toHaveBeenCalledWith('Movimento escluso.');
+    expect(input.onDone).toHaveBeenCalledOnce();
+  });
+
   it('says why a confirmation was refused, and keeps the focus', async () => {
     input.onConfirmBill.mockResolvedValueOnce({ status: 'refused', reason: 'transaction-used' });
     draw();
@@ -197,7 +268,8 @@ describe('renderMovements', () => {
     remember().dispatchEvent(new Event('change'));
     button('Conferma la proposta').click();
     await flush();
-    expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
+    // Beside the button, inside the panel.
+    expect(outlet.querySelector('.effect [role="alert"]')?.textContent).toBe(
       'Un mese è stato pagato nel frattempo: Robin ha riletto i mesi, controlla la proposta.',
     );
     expect(monthsFor).toHaveBeenCalledTimes(2);

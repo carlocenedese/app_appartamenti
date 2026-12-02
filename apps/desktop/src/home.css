@@ -97,6 +97,7 @@
   font-size: var(--tipo-etichetta);
   font-weight: var(--peso-forte);
   line-height: 1.2;
+  white-space: nowrap;
 }
 .status-ok {
   background: var(--stato-in-regola-fondo);

@@ -163,7 +163,8 @@
   text-decoration: underline;
 }
 
-/* The kinds of bill: one row each, the whole row a link (REGOLE: card cliccabili). */
+/* The kinds of bill: one row each, the whole row a link when «Bollette» shows this period
+   (REGOLE: card cliccabili). */
 .shell .category-list {
   margin: 0;
   padding: 0;
@@ -184,7 +185,7 @@
   color: var(--testo-primario);
   text-decoration: none;
 }
-.shell .category-row:hover {
+.shell a.category-row:hover {
   background: var(--neutri-incavo);
 }
 .category-row .bill-text {
@@ -240,4 +241,8 @@
 }
 .shell .settlement-table tr.clickable:hover > * {
   background: var(--neutri-incavo);
+}
+/* Inside the row: the list clips what is outside it. */
+.shell .category-row:focus-visible {
+  outline-offset: -2px;
 }

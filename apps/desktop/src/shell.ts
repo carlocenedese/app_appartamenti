@@ -32,19 +32,27 @@ const PAGES = {
 export type ApartmentTab = (typeof APARTMENT_TABS)[number][0];
 export type Page = keyof typeof PAGES;
 export type Route =
-  { page: Page } | { page: 'appartamento'; apartmentId: string; tab: ApartmentTab };
+  | { page: Page }
+  /** `period`: the settlement period a link to «Conguaglio» names (Home, plan 41). */
+  | { page: 'appartamento'; apartmentId: string; tab: ApartmentTab; period?: string };
 
 /** The route of a `location.hash`; anything that is not a known address is the Home. */
 export function parseRoute(hash: string): Route {
   const home: Route = { page: 'home' };
   if (!hash.startsWith('#/')) return home;
-  const [first, id, tab = 'affitti', ...rest] = hash.slice(2).replace(/\/$/, '').split('/');
+  const [first, id, tab = 'affitti', period, ...rest] = hash.slice(2).replace(/\/$/, '').split('/');
   if (id === undefined)
     return first !== undefined && Object.hasOwn(PAGES, first) ? { page: first as Page } : home;
   if (first !== 'appartamenti' || id === '' || rest.length > 0) return home;
   if (!APARTMENT_TABS.some(([known]) => known === tab)) return home;
+  if (period !== undefined && (tab !== 'conguaglio' || period === '')) return home;
   try {
-    return { page: 'appartamento', apartmentId: decodeURIComponent(id), tab: tab as ApartmentTab };
+    return {
+      page: 'appartamento',
+      apartmentId: decodeURIComponent(id),
+      tab: tab as ApartmentTab,
+      ...(period === undefined ? {} : { period: decodeURIComponent(period) }),
+    };
   } catch {
     return home;
   }
@@ -52,9 +60,24 @@ export function parseRoute(hash: string): Route {
 
 export function routeHash(route: Route): string {
   return route.page === 'appartamento'
-    ? `#/appartamenti/${encodeURIComponent(route.apartmentId)}/${route.tab}`
+    ? `#/appartamenti/${encodeURIComponent(route.apartmentId)}/${route.tab}${
+        route.tab !== 'conguaglio' || route.period === undefined
+          ? ''
+          : `/${encodeURIComponent(route.period)}`
+      }`
     : `#/${route.page}`;
 }
+
+/**
+ * The address the frame keeps for a route: the period a link names is taken once, then the choice
+ * made in the tab stays (R428, R431).
+ */
+export const plainHash = (route: Route): string =>
+  routeHash(
+    route.page === 'appartamento'
+      ? { page: route.page, apartmentId: route.apartmentId, tab: route.tab }
+      : route,
+  );
 
 /** The title of a page of the side bar, for the screens that show it as their heading. */
 export function pageTitle(page: Page): string {
@@ -186,7 +209,12 @@ function topbar(input: ShellInput): HTMLElement {
   };
   option('Tutti gli appartamenti', '');
   for (const apartment of input.apartments) option(apartment.name, apartment.id);
-  select.value = input.route.page === 'appartamento' ? input.route.apartmentId : '';
+  // An apartment that is not there has no option: «Tutti gli appartamenti», not an empty pill.
+  const { route } = input;
+  select.value =
+    route.page === 'appartamento' && input.apartments.some((a) => a.id === route.apartmentId)
+      ? route.apartmentId
+      : '';
   select.addEventListener('change', () =>
     input.onApartment(select.value === '' ? null : select.value),
   );

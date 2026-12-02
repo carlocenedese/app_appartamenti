@@ -123,7 +123,8 @@ describe('homeModel', () => {
         title: 'Conguaglio 2025-26 di Appartamento Uno',
         detail: '3 inquilini da saldare · 1 forfait da verificare',
         action: 'Apri il conguaglio',
-        href: '#/appartamenti/a1/conguaglio',
+        // The row names one period: its link opens that one (plan 41).
+        href: '#/appartamenti/a1/conguaglio/2025-26',
       },
     ]);
   });

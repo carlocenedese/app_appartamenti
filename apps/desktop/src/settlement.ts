@@ -11,6 +11,7 @@ import { CATEGORIES, categoryIcon, figure, select } from './bills';
 import { failure, mark, placeholder } from './home';
 import type { HomeState } from './home';
 import { parseDate, screenDate } from './review-model';
+import { routeHash } from './shell';
 import { firstName, namesList, tenantMessage, toWhom } from './settlement-data';
 import type {
   ActionOutcome,
@@ -58,6 +59,8 @@ export type SettlementState =
       actions: SettlementActions;
       /** Drawn after a change of period: the focus goes back to the period. */
       focusPeriod?: boolean;
+      /** The period «Bollette» shows: the links to it are there only on that one. */
+      billsPeriod?: string;
     };
 
 /** The sign and the word of each state, in the order of the legend. */
@@ -204,7 +207,7 @@ function box(view: SettlementView, annual: boolean): HTMLElement {
   return section;
 }
 
-function tenantsTable(view: SettlementView, apartmentId: string): HTMLElement[] {
+function tenantsTable(view: SettlementView, bills: string | undefined): HTMLElement[] {
   const months = view.rows.reduce((t, r) => t + r.months, 0);
   const head = el('div', 'section-head');
   const title = el('h2', '', 'Inquilini');
@@ -288,9 +291,13 @@ function tenantsTable(view: SettlementView, apartmentId: string): HTMLElement[] 
       el('span', '', `Quota costi ${formatEuro(row.costs)}`),
       el('span', '', `Forfait incassato ${formatEuro(row.forfait)}`),
     );
-    const link = el('a', 'link', `Vedi le bollette di ${row.name.split(' ')[0] ?? row.name}`);
-    link.href = `#/appartamenti/${encodeURIComponent(apartmentId)}/bollette`;
-    td.append(facts, link);
+    td.append(facts);
+    // «Bollette» has no filter by tenant: the link says what it opens.
+    if (bills !== undefined) {
+      const link = el('a', 'link', 'Vedi le bollette');
+      link.href = bills;
+      td.append(link);
+    }
     detail.append(td);
     // The whole row opens it (REGOLE: what can be clicked is the whole row); the button for the
     // keyboard.
@@ -332,13 +339,13 @@ function tenantsTable(view: SettlementView, apartmentId: string): HTMLElement[] 
   return [head, wrap];
 }
 
-function categories(view: SettlementView, apartmentId: string): HTMLElement[] {
+function categories(view: SettlementView, bills: string | undefined): HTMLElement[] {
   if (view.categories.length === 0) return [];
   const list = el('ul', 'category-list');
   for (const c of view.categories) {
     const li = el('li');
-    const a = el('a', 'category-row');
-    a.href = `#/appartamenti/${encodeURIComponent(apartmentId)}/bollette`;
+    const a = el(bills === undefined ? 'div' : 'a', 'category-row');
+    if (a instanceof HTMLAnchorElement && bills !== undefined) a.href = bills;
     const text = el('span', 'bill-text');
     const unit =
       c.category === 'tari'
@@ -350,9 +357,12 @@ function categories(view: SettlementView, apartmentId: string): HTMLElement[] {
       el('span', 'list-title-plain', CATEGORIES[c.category][0]),
       el('span', 'list-detail', unit),
     );
-    const chevron = el('span', 'icon icon-chevron-right');
-    chevron.setAttribute('aria-hidden', 'true');
-    a.append(categoryIcon(c.category), text, money(c.amount, 'amount strong'), chevron);
+    a.append(categoryIcon(c.category), text, money(c.amount, 'amount strong'));
+    if (bills !== undefined) {
+      const chevron = el('span', 'icon icon-chevron-right');
+      chevron.setAttribute('aria-hidden', 'true');
+      a.append(chevron);
+    }
     li.append(a);
     list.append(li);
   }
@@ -387,11 +397,13 @@ function settlePanel(
   onClose: () => void,
 ): HTMLElement {
   const { view, actions, apartmentName, today } = state;
+  const shown = state.periods.find((p) => p.label === view.label);
+  const periodLabel = shown === undefined ? `conguaglio ${view.label}` : periodName(shown);
   const open = view.rows.filter((r) => r.settle !== undefined);
   const panel = el('section', 'card settle-panel');
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-labelledby', 'saldo-titolo');
-  const title = el('h2', '', `Segna un saldo · conguaglio ${view.label}`);
+  const title = el('h2', '', `Segna un saldo · ${periodLabel}`);
   title.id = 'saldo-titolo';
   title.tabIndex = -1;
   const close = el('button', 'icon-button');
@@ -551,6 +563,10 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
   const { view, periods, actions, apartmentId, apartmentName } = state;
   const current = periods.find((p) => p.label === view.label);
   const annual = current?.settlement !== 'intero-contratto';
+  const bills =
+    state.billsPeriod === view.label
+      ? routeHash({ page: 'appartamento', apartmentId, tab: 'bollette' })
+      : undefined;
 
   const bar = el('div', 'settlement-bar');
   const choice = select(
@@ -602,9 +618,9 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
       ),
     );
   } else {
-    parts.push(...tenantsTable(view, apartmentId));
+    parts.push(...tenantsTable(view, bills));
   }
-  parts.push(...categories(view, apartmentId));
+  parts.push(...categories(view, bills));
   if (view.rows.length > 0) parts.push(...message(view, apartmentName, actions));
   const foot = el('p', 'page-note');
   const glyph = el('span', 'icon icon-info');
