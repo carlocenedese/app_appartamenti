@@ -704,7 +704,9 @@ export async function showShellDemo(): Promise<void> {
     const draw = (state: TenantState): void => {
       if (mine === tenantTurn && outlet.isConnected) renderTenant(outlet, state);
     };
-    renderTenant(outlet, { kind: 'loading' });
+    const apartment = data?.apartments.find((a) => a.id === apartmentId);
+    const where = apartment === undefined ? {} : { apartment };
+    renderTenant(outlet, { kind: 'loading', ...where });
     const retry = (): void => showTenant(outlet, apartmentId, tenantId);
     tenantOf(apartmentId, tenantId).then(
       (result) =>
@@ -713,9 +715,9 @@ export async function showShellDemo(): Promise<void> {
             ? { kind: 'ready', page: result.page }
             : result.status === 'missing'
               ? { kind: 'missing', apartmentId }
-              : { kind: 'error', reason: result.status, onRetry: retry },
+              : { kind: 'error', reason: result.status, onRetry: retry, ...where },
         ),
-      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry, ...where }),
     );
   };
 

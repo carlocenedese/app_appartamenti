@@ -22,7 +22,7 @@ La pagina di un inquilino in un appartamento: chi è e com'è messo, i suoi mesi
 - **Schede Documenti, Note, Dati**: Documenti aspetta R-G14; Note e Dati non hanno una schermata Figma. Si vede il solo contenuto di «Pagamenti», senza la riga delle schede.
 - **«Prepara messaggio»** e **«Continua il subentro»**: le procedure non ci sono ancora (14); pulsanti nascosti.
 - **«Vedi il prospetto»**: il prospetto della caparra non ha ancora la sua schermata; il riquadro «All'uscita» c'è, il collegamento no.
-- **«scade 05/12»** sul mese in corso: il giorno di scadenza dell'affitto non è una regola scritta (R425: il rosso è solo l'arretrato del core). Il mese in corso non pagato ha il tondo vuoto, senza data. Domanda per user1.
+- **«scade 05/12»** sul mese in corso: il giorno di scadenza dell'affitto non è una regola scritta (R425: il rosso è solo l'arretrato del core). Il mese in corso non pagato ha «—» come negli Affitti, senza data. Domanda per user1.
 
 ## Prove
 

@@ -127,7 +127,12 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
   const notes = el('td', 'state');
   if (line.notes === 0) notes.append(signOf(['dash', 'Nessuna nota']));
   else notes.textContent = `${String(line.notes)} ${line.notes === 1 ? 'nota' : 'note'}`;
-  tr.append(who, situation, stay, rent, deposit, notes);
+  // A row that opens has its arrow at the end (REGOLE, tables).
+  const go = el('td', 'action');
+  const arrow = el('span', 'icon icon-chevron-right');
+  arrow.setAttribute('aria-hidden', 'true');
+  go.append(arrow);
+  tr.append(who, situation, stay, rent, deposit, notes, go);
   return tr;
 }
 
@@ -138,6 +143,9 @@ function table(view: TenantsView, period: string, apartmentId: string): HTMLElem
     return cell;
   };
   const head = el('tr');
+  const open = el('th');
+  open.scope = 'col';
+  open.append(el('span', 'visually-hidden', 'Apri'));
   head.append(
     th('Inquilino'),
     legendHeader('Situazione', 'tenants-legend', legendOf(Object.values(SITUATIONS))),
@@ -145,6 +153,7 @@ function table(view: TenantsView, period: string, apartmentId: string): HTMLElem
     th('Affitto + forfait', 'num'),
     th('Caparra'),
     th('Note', 'state'),
+    open,
   );
   const thead = el('thead');
   thead.append(head);

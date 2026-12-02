@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatEuro } from '@bollette/core';
+import type { Cents } from '@bollette/core';
 import { demoTenant } from '../src/demo-data';
 import { renderTenant } from '../src/tenant';
 import type { TenantPage } from '../src/tenant-data';
@@ -29,13 +31,21 @@ describe('renderTenant', () => {
     expect(crumbs?.querySelector('[aria-current="page"]')?.textContent).toBe('Anna V.');
     expect(outlet.querySelector('h1')?.textContent).toBe('Anna V.');
     expect(texts('.tenant-title .status')).toEqual(['In uscita il 31/12/2026']);
-    expect(texts('.tenant-head-text .muted')).toEqual([
+    expect(texts('.tenant-head-text .muted').map((t) => t.replace(/\u00a0/g, ' '))).toEqual([
       'Camera 4 · Via dei Tigli 4 · da ottobre 2025 · affitto € 450,00 + forfait € 30,00',
     ]);
     const exit = outlet.querySelector('.tenant-exit');
     expect(exit?.querySelector('.figure-label')?.textContent).toBe("All'uscita, il 31/12/2026");
-    expect(exit?.querySelector('.figure-value')?.textContent).toBe('€ 325,45');
-    expect(exit?.textContent).toContain('da bonificare a Anna');
+    expect(exit?.querySelector('.figure-value')?.textContent).toBe(
+      formatEuro(page('t4').exitTotal ?? (0 as Cents)),
+    );
+    expect(exit?.textContent).toContain(
+      'da bonificare ad Anna, secondo il prospetto della caparra a oggi.',
+    );
+    // Owed by the tenant: said, with the figure without its sign.
+    renderTenant(outlet, { kind: 'ready', page: { ...page('t4'), exitTotal: -1250 as Cents } });
+    expect(outlet.querySelector('.tenant-exit .figure-value')?.textContent).toBe('€ 12,50');
+    expect(outlet.querySelector('.tenant-exit')?.textContent).toContain('da ricevere da Anna');
   });
 
   it('draws a row of twelve months for each year, each with its sign and its day', () => {
@@ -56,9 +66,19 @@ describe('renderTenant', () => {
       li?.querySelector('.month-detail')?.textContent,
     ];
     expect(tell(tiles[0])).toEqual(['ott', 'Incassato', '03/10']);
+    // Not due yet is «—», as in «Affitti» (signs.ts).
     expect(tell(tiles[2])).toEqual(['dic', 'Non ancora dovuto', '']);
-    expect(tiles[2]?.querySelector('[role=img]')?.className).toBe('sign sign-soon');
-    expect(tell(tiles[3])).toEqual(['gen', 'Dopo l’uscita', 'Chiara M.']);
+    expect(tiles[2]?.querySelector('[role=img]')?.className).toBe('dash');
+    expect(tell(tiles[3])).toEqual(['gen', "Dopo l'uscita", 'Chiara M.']);
+    // The signs have no word beside them: their legend under the months, one entry a shape.
+    const legend = [...outlet.querySelectorAll('.tenant-months .rent-legend li')];
+    expect(legend.map((li) => li.textContent)).toEqual([
+      'Incassato',
+      'Parziale',
+      'Non incassato',
+      'Da verificare',
+      '—Non ancora dovuto',
+    ]);
   });
 
   it('lists the settlements with the legend of their states and a link to each', () => {
@@ -68,7 +88,7 @@ describe('renderTenant', () => {
     const rows = [...outlet.querySelectorAll('.tenant-settlements tbody tr')];
     expect(rows.map((r) => r.querySelector('th')?.textContent)).toEqual([
       '2025-26inviato il 15/10/2026',
-      '2026-27 · provvisoriocalcolo provvisorio',
+      '2026-27calcolo provvisorio',
     ]);
     expect(rows[0]?.querySelector('a')?.getAttribute('href')).toBe(
       '#/appartamenti/demo-1/conguaglio/2025-26',
@@ -93,6 +113,18 @@ describe('renderTenant', () => {
     );
   });
 
+  it('says a period that cannot be computed, with the way to it', () => {
+    renderTenant(outlet, {
+      kind: 'ready',
+      page: { ...page('t2'), settlements: [], uncomputed: ['2025-26'] },
+    });
+    const row = outlet.querySelector('.tenant-settlements tbody tr');
+    expect(row?.querySelector('th')?.textContent).toBe('2025-26non si può calcolare ora');
+    expect(row?.querySelector('a')?.getAttribute('href')).toBe(
+      '#/appartamenti/demo-1/conguaglio/2025-26',
+    );
+  });
+
   it('says who has left and who came with a takeover', () => {
     renderTenant(outlet, { kind: 'ready', page: page('t7') });
     expect(texts('.tenant-title .status')).toEqual(['Uscito il 30/11/2025']);
@@ -101,7 +133,13 @@ describe('renderTenant', () => {
   });
 
   it('shows loading, the error with Riprova and who is not there', () => {
-    renderTenant(outlet, { kind: 'loading' });
+    renderTenant(outlet, { kind: 'loading', apartment: { id: 'a 1', name: 'Appartamento Uno' } });
+    // The way back and a heading also while the page is read.
+    expect(
+      [...outlet.querySelectorAll('nav.breadcrumbs a')].map((a) => a.getAttribute('href')),
+    ).toEqual(['#/appartamenti', '#/appartamenti/a%201/affitti', '#/appartamenti/a%201/inquilini']);
+    expect(outlet.querySelector('nav.breadcrumbs')?.lastElementChild?.tagName).toBe('A');
+    expect(outlet.querySelector('h1')?.textContent).toBe('Scheda inquilino');
     expect(outlet.getAttribute('aria-busy')).toBe('true');
     expect(outlet.querySelector('[role=status]')?.textContent).toBe('Caricamento dei dati…');
     const onRetry = vi.fn();

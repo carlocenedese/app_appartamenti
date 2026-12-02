@@ -375,6 +375,14 @@ export function demoTenants(apartmentId: string, periodLabel?: string): TenantsD
 export function demoTenant(apartmentId: string, tenantId: string): TenantPageData {
   const f = flat(apartmentId);
   if (f === undefined) return { status: 'missing' };
+  const settlements = f.periods.flatMap((p) => {
+    const data = demoSettlement(f.id, p.label);
+    return data.status === 'loaded' ? [data.view] : [];
+  });
+  const leaving = f.people.find((p) => p.id === tenantId);
+  const owed = settlements
+    .flatMap((view) => view.rows.filter((r) => r.tenantId === tenantId))
+    .reduce((sum, r) => sum + r.remaining, 0);
   const page = tenantPage({
     apartment: {
       ...record,
@@ -390,12 +398,12 @@ export function demoTenant(apartmentId: string, tenantId: string): TenantPageDat
     statements: [
       { ...record, id: 's', accountId: 'acc', from: '2026-10-01', to: '2026-11-20' } as Statement,
     ],
-    settlements: f.periods.flatMap((p) => {
-      const data = demoSettlement(f.id, p.label);
-      return data.status === 'loaded' ? [data.view] : [];
-    }),
-    // What goes back to who leaves, as the Figma has it: the folder is not there to compute it.
-    ...(tenantId === 't4' ? { exitTotal: c(32545) } : {}),
+    settlements,
+    // What goes back to who leaves: the folder is not there to compute it, so the deposit less
+    // what the settlements leave, without interest.
+    ...(leaving?.to !== undefined && leaving.deposit !== undefined && leaving.returned === undefined
+      ? { exitTotal: c(DEPOSIT - owed) }
+      : {}),
   });
   return page === undefined ? { status: 'missing' } : { status: 'loaded', page };
 }

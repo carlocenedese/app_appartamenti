@@ -137,7 +137,10 @@ export function rentGrid(input: RentInput): RentGrid {
       if (arrears.has(`${tenantId}\u0000${month}`)) return 'unpaid';
       return month < current ? 'unchecked' : 'not-due';
     });
-    const latest = at(current) ?? own.filter((t) => months.some((m) => isPresent(t, m))).at(-1);
+    // The stay of today's month only in the year of today: another year has its own latest stay.
+    const latest =
+      (months.includes(current) ? at(current) : undefined) ??
+      own.filter((t) => months.some((m) => isPresent(t, m))).at(-1);
     const deposit = deposits.get(tenantId);
     const amount = deposit === undefined ? 0 : deposit.paid || (deposit.expected ?? 0);
     return {

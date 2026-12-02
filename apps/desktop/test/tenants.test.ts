@@ -89,6 +89,7 @@ describe('renderTenants', () => {
       'Affitto + forfait',
       'Caparra',
       'Note',
+      'Apri',
     ]);
     const rows = [...outlet.querySelectorAll('tbody tr')];
     expect(rows.map((r) => r.querySelector('th')?.textContent)).toEqual([
@@ -106,7 +107,9 @@ describe('renderTenants', () => {
       'Uscito',
     ]);
     const cells = (r: Element) =>
-      [...r.querySelectorAll('td')].map((td) => td.textContent?.replace(/\u00a0/g, ' '));
+      [...r.querySelectorAll('td:not(.action)')].map((td) =>
+        td.textContent?.replace(/\u00a0/g, ' '),
+      );
     expect(rows.map(cells)).toEqual([
       ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 500,00versata 22/09/2025', '—'],
       ['', 'da dic 2025', '€ 450,00 + € 30,00', '€ 500,00attesa, non versata', '2 note'],

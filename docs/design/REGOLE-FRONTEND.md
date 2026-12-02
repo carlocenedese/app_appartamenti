@@ -138,9 +138,9 @@ Una forma per significato, mai il colore da solo, e lo stesso significato in tut
 | Mezzo tondo                    | in parte, o diverso dall'atteso                                          | Parziale, Caparra diversa da quella attesa, Importo diverso                                                      |
 | Triangolo                      | tocca a te                                                               | Da verificare, Da controllare, Da confermare, Da escludere, Da pagare, In uscita, Caparra non impostata, Da fare |
 | Quadrato con punto esclamativo | in ritardo, o manca                                                      | Non incassato, Caparra non versata, In ritardo                                                                   |
-| Tondo vuoto                    | si aspetta, niente da fare ora                                           | In attesa di pagamento, Si restituisce con la caparra                                                            |
+| Tondo vuoto                    | si aspetta, niente da fare ora                                           | In attesa di pagamento, Si restituisce con la caparra, Provvisorio                                               |
 | Freccia indietro               | soldi da restituire                                                      | Da restituire                                                                                                    |
-| «—»                            | niente da segnare                                                        | Non ancora dovuto, Fuori conguaglio, Uscito, Nessuna nota                                                        |
+| «—»                            | niente da segnare                                                        | Non ancora dovuto, Fuori conguaglio, Uscito, Nessuna nota, Dopo l'uscita, Non presente                           |
 
 - La forma più specifica vince sul triangolo: uno stato che è insieme «diverso dall'atteso» e «tocca a te» (Importo diverso, Parziale, Caparra diversa) prende il mezzo tondo.
 - Una legenda ha una sola voce per forma: gli stati che la condividono stanno insieme («Da verificare · Da controllare») e la parola precisa è sul segno, al passaggio del mouse e per i lettori di schermo.
