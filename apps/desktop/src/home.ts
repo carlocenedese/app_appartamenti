@@ -4,6 +4,7 @@
  * yet (cash balance, recent operations, «Per me») is not drawn (plan 28).
  */
 import type { HomeModel, Level } from './home-model';
+import type { SignKind } from './signs';
 import { routeHash } from './shell';
 import { el } from './view-util';
 
@@ -68,7 +69,7 @@ export const LEVEL_WORDS: Record<Level, string> = {
 };
 
 /** A status sign of `kind` (`sign-<kind>` in the style), named `word` for screen readers. */
-export function mark(kind: string, word: string): HTMLElement {
+export function mark(kind: Exclude<SignKind, 'dash'>, word: string): HTMLElement {
   const node = el('span', `sign sign-${kind}`);
   node.setAttribute('role', 'img');
   node.setAttribute('aria-label', word);

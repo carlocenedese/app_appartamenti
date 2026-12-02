@@ -131,20 +131,21 @@ Su macOS esce SF Pro, su Windows Segoe UI: l'app si vede un po' diversa sui due 
 
 Una forma per significato, mai il colore da solo, e lo stesso significato in tutte le schermate (R432, `apps/desktop/src/signs.ts`):
 
-| Segno                          | Significato                     | Stati che lo usano                                                               |
-| ------------------------------ | ------------------------------- | -------------------------------------------------------------------------------- |
-| Spunta nel tondo               | a posto, niente da fare         | Incassato, Pagata, Saldato, Normale, In regola, Letto con sicurezza              |
-| Spunta tenue                   | a posto, con una particolarità  | Caparra versata, Versato in più, Cessionario                                     |
-| Mezzo tondo                    | in parte, o diverso dall'atteso | Parziale, Caparra diversa da quella attesa, Importo diverso                      |
-| Triangolo                      | tocca a te                      | Da verificare, Da controllare, Da confermare, Da pagare, In uscita, Da fare      |
-| Quadrato con punto esclamativo | in ritardo, o manca             | Non incassato, Caparra non versata, In ritardo                                   |
-| Tondo vuoto                    | si aspetta, niente da fare ora  | In attesa di pagamento, Si restituisce con la caparra                            |
-| Freccia indietro               | soldi da restituire             | Da restituire                                                                    |
-| «—»                            | niente da segnare               | Non ancora dovuto, Fuori conguaglio, Uscito, Nessuna nota, Caparra non impostata |
+| Segno                          | Significato                                                              | Stati che lo usano                                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Spunta nel tondo               | a posto, niente da fare                                                  | Incassato, Pagata, Saldato, Normale, In regola, Letto con sicurezza                                              |
+| Spunta tenue                   | a posto, accanto alla voce principale della riga o con una particolarità | Caparra versata (accanto agli affitti), Versato in più, Cessionario                                              |
+| Mezzo tondo                    | in parte, o diverso dall'atteso                                          | Parziale, Caparra diversa da quella attesa, Importo diverso                                                      |
+| Triangolo                      | tocca a te                                                               | Da verificare, Da controllare, Da confermare, Da escludere, Da pagare, In uscita, Caparra non impostata, Da fare |
+| Quadrato con punto esclamativo | in ritardo, o manca                                                      | Non incassato, Caparra non versata, In ritardo                                                                   |
+| Tondo vuoto                    | si aspetta, niente da fare ora                                           | In attesa di pagamento, Si restituisce con la caparra                                                            |
+| Freccia indietro               | soldi da restituire                                                      | Da restituire                                                                                                    |
+| «—»                            | niente da segnare                                                        | Non ancora dovuto, Fuori conguaglio, Uscito, Nessuna nota                                                        |
 
-Una legenda ha una sola voce per forma: gli stati che la condividono stanno insieme («Da verificare · Da controllare») e la parola precisa è sul segno, al passaggio del mouse e per i lettori di schermo. Un nuovo stato prende la forma del suo significato; non si disegnano forme nuove senza aggiornare questa tabella. Fuori dalle tabelle il segno ha accanto la parola.
-
-Le schermate Figma 06–09 e 04 mostrano ancora i segni di prima per «Cessionario» (tondo vuoto) e «Importo diverso» (triangolo): vanno allineate a questa tabella.
+- La forma più specifica vince sul triangolo: uno stato che è insieme «diverso dall'atteso» e «tocca a te» (Importo diverso, Parziale, Caparra diversa) prende il mezzo tondo.
+- Una legenda ha una sola voce per forma: gli stati che la condividono stanno insieme («Da verificare · Da controllare») e la parola precisa è sul segno, al passaggio del mouse e per i lettori di schermo.
+- Il livello di una card o di una riga della Home e degli Appartamenti (in regola, da fare, in ritardo: R415) dice l'urgenza dell'insieme delle cose da fare, non lo stato di una singola voce: una caparra non versata è un quadrato nella sua riga degli Affitti e conta come «da fare» nella card.
+- Un nuovo stato prende la forma del suo significato; non si disegnano forme nuove senza aggiornare questa tabella. Fuori dalle tabelle il segno ha accanto la parola.
 
 ### Avvisi
 

@@ -6,6 +6,7 @@ describe('signs', () => {
     const ok = signOf(['ok', 'Pagata']);
     expect(ok.className).toBe('sign sign-ok');
     expect(ok.getAttribute('aria-label')).toBe('Pagata');
+    expect(ok.title).toBe('Pagata');
     const none = signOf(['dash', 'Uscito']);
     expect(none.textContent).toBe('—');
     expect(none.getAttribute('aria-label')).toBe('Uscito');
@@ -24,5 +25,14 @@ describe('signs', () => {
       'Fuori conguaglio',
     ]);
     expect(legend.map((e) => e.sign.className)).toEqual(['sign sign-ok', 'sign sign-todo', 'dash']);
+    expect(legend[1]?.sign.getAttribute('aria-label')).toBe('Da verificare · Da controllare');
+    // Shapes that come back later join their first entry, in the order of first appearance.
+    expect(
+      legendOf([
+        ['partial', 'Parziale'],
+        ['late', 'Non incassato'],
+        ['partial', 'Caparra diversa'],
+      ]).map((e) => e.word),
+    ).toEqual(['Parziale · Caparra diversa', 'Non incassato']);
   });
 });

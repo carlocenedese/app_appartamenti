@@ -257,7 +257,6 @@ function tenantsTable(view: SettlementView, bills: string | undefined): HTMLElem
     };
     const state = el('td', 'state');
     const sign = signOf(STATES[row.state]);
-    sign.title = STATES[row.state][1];
     state.append(sign);
     const toggle = el('td', 'action');
     const more = el('button', 'icon-button');

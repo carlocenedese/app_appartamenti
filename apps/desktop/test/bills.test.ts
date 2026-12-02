@@ -120,6 +120,8 @@ describe('renderBills', () => {
     expect(
       rows.map((r) => r.querySelector('.state [role=img]')?.getAttribute('aria-label')),
     ).toEqual(['In attesa di pagamento', 'Importo diverso', 'Pagata', 'Fuori conguaglio']);
+    // Other than expected: the half disc, as everywhere (signs.ts).
+    expect(rows[1]?.querySelector('.state [role=img]')?.className).toBe('sign sign-partial');
     expect(rows[3]?.querySelector('.amount.negative')?.textContent).toBe('- € 5,00');
     expect(texts('.bills-filters > .muted')).toEqual(['4 bollette']);
     expect(outlet.querySelector('#bills-legend')?.textContent).toContain('Fuori conguaglio');

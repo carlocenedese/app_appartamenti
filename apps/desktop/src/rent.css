@@ -97,9 +97,6 @@
 .rent-table abbr {
   text-decoration: none;
 }
-.rent-table .dash {
-  color: var(--testo-secondario);
-}
 .rent-table .strong {
   font-weight: var(--peso-forte);
   white-space: nowrap;

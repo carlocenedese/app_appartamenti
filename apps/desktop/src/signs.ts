@@ -2,8 +2,9 @@
  * The status signs: one shape, one meaning in the whole app (REGOLE-FRONTEND «Stati», R432).
  *
  * - `ok`: in order, nothing to do.
- * - `ok-soft`: in order, with something of its own (a deposit, more than due, a takeover).
- * - `partial`: in part, or other than expected.
+ * - `ok-soft`: in order, beside the main thing of the row or with something of its own (a
+ *   deposit paid beside the rents, more than due, a takeover).
+ * - `partial`: in part, or other than expected (it wins over `todo` when both are true).
  * - `todo`: it is up to the person.
  * - `late`: late, or missing.
  * - `soon`: awaited, nothing to do now.
@@ -16,9 +17,12 @@ export type SignKind = 'ok' | 'ok-soft' | 'partial' | 'todo' | 'late' | 'soon' |
 /** A state of a screen: its sign and its word. */
 export type Signed = readonly [SignKind, string];
 
-/** The sign of a state, named by its word for screen readers. */
-export const signOf = ([kind, word]: Signed): HTMLElement =>
-  kind === 'dash' ? dash(word) : mark(kind, word);
+/** The sign of a state, named by its word for screen readers and on hover. */
+export function signOf([kind, word]: Signed): HTMLElement {
+  const node = kind === 'dash' ? dash(word) : mark(kind, word);
+  node.title = word;
+  return node;
+}
 
 /** The entries of a legend: one for each shape, the states that share it told together. */
 export function legendOf(states: readonly Signed[]): { sign: HTMLElement; word: string }[] {

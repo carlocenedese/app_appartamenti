@@ -100,6 +100,10 @@
 .sign-refund {
   background-image: var(--segno-rimborso);
 }
+/* «—», nothing to mark. */
+.dash {
+  color: var(--testo-secondario);
+}
 .status {
   align-self: flex-start;
   display: inline-flex;

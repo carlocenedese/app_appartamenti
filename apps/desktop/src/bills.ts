@@ -45,10 +45,8 @@ const EXCLUDED = 'Fuori conguaglio';
 
 function stateMark(state: BillState): HTMLElement {
   const known = STATES[state];
-  const node = signOf(known ?? ['dash', EXCLUDED]);
-  // Two states share the triangle (one entry in the legend): the word also on hover.
-  node.title = known?.[1] ?? EXCLUDED;
-  return node;
+  // Two states share the triangle (one entry in the legend): the exact word is on the sign.
+  return signOf(known ?? ['dash', EXCLUDED]);
 }
 
 /** «Fornitore · N. 123», «Condominio · rata 1/3 2026-27», «TARI · avviso 3/3 2026». */

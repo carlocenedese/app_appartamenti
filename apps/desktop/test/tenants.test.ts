@@ -105,7 +105,8 @@ describe('renderTenants', () => {
       ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 500,00versata 22/09/2025', '—'],
       ['', 'da dic 2025', '€ 450,00 + € 30,00', '€ 500,00attesa, non versata', '2 note'],
       ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 500,00da restituire', '1 nota'],
-      ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '—', '—'],
+      // A deposit to set is up to the person: the triangle, with its word under it.
+      ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', 'non impostata', '—'],
       ['—', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 200,00attesa € 500,00', '—'],
     ]);
     expect(texts('.page-note')[0]).toMatch(/^Dati personali/);

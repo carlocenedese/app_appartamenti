@@ -114,6 +114,10 @@ describe('renderRent', () => {
         .map((td) => td.querySelector('[role=img]')?.getAttribute('aria-label') ?? '');
     expect(labels(one)).toEqual(['Incassato', 'Non incassato', 'Non ancora dovuto']);
     expect(labels(two)).toEqual(['Da verificare', 'Parziale', '']);
+    // The exact word on hover too: the legend tells two pairs of states together.
+    expect(one?.querySelector<HTMLElement>('.deposit [role=img]')?.title).toBe(
+      one?.querySelector('.deposit [role=img]')?.getAttribute('aria-label'),
+    );
     expect(one?.querySelector('.deposit [role=img]')?.getAttribute('aria-label')).toBe(
       'Caparra versata',
     );

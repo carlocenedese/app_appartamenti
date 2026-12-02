@@ -7,9 +7,9 @@
  */
 import { formatEuro } from '@bollette/core';
 import type { DepositStatus, YearMonth } from '@bollette/core';
-import { dash, failure, mark, placeholder } from './home';
+import { failure, placeholder } from './home';
 import type { HomeState } from './home';
-import { legendOf } from './signs';
+import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import type { MonthState, RentGrid } from './rent-data';
 import { el, monthName, monthOnly } from './view-util';
@@ -92,7 +92,7 @@ function table(grid: RentGrid): HTMLElement {
     );
     const deposit = el('td', 'deposit');
     const sign = DEPOSIT_SIGNS[row.deposit.status];
-    if (sign !== undefined) deposit.append(mark(...sign));
+    if (sign !== undefined) deposit.append(signOf(sign));
     else deposit.append(el('span', 'list-detail', 'Non impostata'));
     if (row.deposit.amount !== undefined) {
       deposit.append(el('span', 'list-detail', formatEuro(row.deposit.amount)));
@@ -101,8 +101,8 @@ function table(grid: RentGrid): HTMLElement {
     for (const state of row.months) {
       const td = el('td', 'month');
       const known = MONTH_SIGNS[state];
-      if (known !== undefined) td.append(mark(...known));
-      else if (state === 'not-due') td.append(dash(NOT_DUE));
+      if (known !== undefined) td.append(signOf(known));
+      else if (state === 'not-due') td.append(signOf(['dash', NOT_DUE]));
       tr.append(td);
     }
     tr.append(el('td', 'num strong', formatEuro(row.collected)));

@@ -91,7 +91,7 @@ function amountCell(amount: Cents): HTMLElement {
   return el('span', amount < 0 ? 'amount negative' : 'amount', formatEuro(amount));
 }
 
-function status(label: string, kind: SignKind = 'todo'): HTMLElement {
+function status(label: string, kind: Exclude<SignKind, 'dash'> = 'todo'): HTMLElement {
   const node = el('span', 'status status-todo');
   const mark = el('span', `sign sign-${kind}`);
   mark.setAttribute('aria-hidden', 'true');

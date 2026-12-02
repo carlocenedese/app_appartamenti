@@ -6,7 +6,7 @@ import { formatEuro } from '@bollette/core';
 import type { YearMonth } from '@bollette/core';
 import { legendHeader } from './apartments';
 import { select } from './bills';
-import { dash, failure, placeholder } from './home';
+import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
@@ -35,13 +35,6 @@ const SITUATIONS: Record<Situation, Signed> = {
   cessionario: ['ok-soft', 'Cessionario'],
   uscita: ['todo', 'In uscita'],
   uscito: ['dash', 'Uscito'],
-};
-
-/** A dash with a hover title. */
-const named = (word: string): HTMLElement => {
-  const node = dash(word);
-  node.title = word;
-  return node;
 };
 
 const nbsp = (text: string): string => text.replace(/ /g, '\u00a0');
@@ -77,7 +70,6 @@ function row(line: TenantLine): HTMLElement {
   const situation = el('td', 'state');
   // «—» for who has left (choice of user1, R429).
   const glyph = signOf(SITUATIONS[line.situation]);
-  glyph.title = SITUATIONS[line.situation][1];
   situation.append(glyph);
   const stay = el(
     'td',
@@ -93,8 +85,13 @@ function row(line: TenantLine): HTMLElement {
   );
   const deposit = el('td');
   const d = line.deposit;
-  if (d.state === 'non-impostata') deposit.append(named('Caparra non impostata'));
-  else {
+  // To set: up to the person, as the Home counts it (R415).
+  if (d.state === 'non-impostata') {
+    deposit.append(
+      signOf(['todo', 'Caparra non impostata']),
+      el('span', 'list-detail', 'non impostata'),
+    );
+  } else {
     deposit.append(
       el('span', 'list-title-plain', nbsp(formatEuro(d.amount))),
       el(
@@ -110,7 +107,7 @@ function row(line: TenantLine): HTMLElement {
   }
   // A short count goes in the middle (REGOLE §4).
   const notes = el('td', 'state');
-  if (line.notes === 0) notes.append(named('Nessuna nota'));
+  if (line.notes === 0) notes.append(signOf(['dash', 'Nessuna nota']));
   else notes.textContent = `${String(line.notes)} ${line.notes === 1 ? 'nota' : 'note'}`;
   tr.append(who, situation, stay, rent, deposit, notes);
   return tr;

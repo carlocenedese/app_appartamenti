@@ -42,9 +42,6 @@
 .shell .tenants-table .state {
   text-align: center;
 }
-.tenants-table .dash {
-  color: var(--testo-secondario);
-}
 /* At 1024 the names stay while the rest scrolls sideways (testing of 2 December); the box keeps
    them under the sticky top bar, as in rent.css. */
 .tenants .table-wrap {
