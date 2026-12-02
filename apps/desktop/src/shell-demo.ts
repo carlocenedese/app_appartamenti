@@ -58,8 +58,15 @@ import {
 import type { ActionOutcome, SettlementData, SettlementIo } from './settlement-data';
 import type { BillsData } from './bills-data';
 import { renderPayables } from './payables';
-import type { PayablesState } from './payables';
-import { loadPayables } from './payables-data';
+import type { PayablesState, PayablesView } from './payables';
+import {
+  addPayable,
+  editPayable,
+  loadPayables,
+  markPayablePaid,
+  repeatPayableItem,
+  setPayableAmount,
+} from './payables-data';
 import type { PayablesData } from './payables-data';
 import { renderRent } from './rent';
 import { renderTenants } from './tenants';
@@ -831,6 +838,10 @@ export async function showShellDemo(): Promise<void> {
 
   // «Scadenze e pagamenti»: read again each time the page is shown.
   let payablesTurn = 0;
+  // Kept while Robin is open: a write reads the page again, the filters stay (plan 44).
+  let payablesView: PayablesView | undefined;
+  // After a write the page is drawn again: the keyboard goes back to its title.
+  let payablesFocus = false;
   const showPayables = (outlet: HTMLElement): void => {
     const mine = (payablesTurn += 1);
     const draw = (state: PayablesState): void => {
@@ -838,13 +849,42 @@ export async function showShellDemo(): Promise<void> {
     };
     renderPayables(outlet, { kind: 'loading' });
     const retry = (): void => showPayables(outlet);
+    const io = settlementIo;
+    // With the fixed data nothing is written: the panels open, the save says so.
+    const none = (): Promise<ActionOutcome> => Promise.resolve({ ok: false, text: DEV_ONLY });
     payables().then(
-      (result) =>
-        draw(
-          result.status === 'loaded'
-            ? { kind: 'ready', rows: result.rows }
-            : { kind: 'error', reason: result.status, onRetry: retry },
-        ),
+      (result) => {
+        if (result.status !== 'loaded') {
+          draw({ kind: 'error', reason: result.status, onRetry: retry });
+          return;
+        }
+        // Only the last drawing of a reload takes the focus (as the movements).
+        const focusTitle = payablesFocus && !loading;
+        if (focusTitle) payablesFocus = false;
+        draw({
+          kind: 'ready',
+          rows: result.rows,
+          apartments: result.apartments,
+          today: now().today as ISODate,
+          ...(payablesView === undefined ? {} : { view: payablesView }),
+          onView: (view) => {
+            payablesView = view;
+          },
+          focusTitle,
+          actions: {
+            add: io === undefined ? none : (fields) => addPayable(io, fields),
+            edit: io === undefined ? none : (id, fields) => editPayable(io, id, fields),
+            amount: io === undefined ? none : (id, expected) => setPayableAmount(io, id, expected),
+            paid: io === undefined ? none : (id, on) => markPayablePaid(io, id, on),
+            repeat: io === undefined ? none : (id, next) => repeatPayableItem(io, id, next),
+            toast,
+            reload: () => {
+              payablesFocus = true;
+              load();
+            },
+          },
+        });
+      },
       () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
     );
   };
@@ -1082,6 +1122,7 @@ export async function showShellDemo(): Promise<void> {
     // Another page: the next opening of «Da rivedere» is a first opening.
     afterAction = false;
     movementsFocus = false;
+    payablesFocus = false;
     void draw();
   });
   load();

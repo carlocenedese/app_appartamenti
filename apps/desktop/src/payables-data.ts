@@ -2,23 +2,34 @@
  * «Scadenze e pagamenti» (Figma 15, plan 43): the owner's payables as the core lists them
  * (`loadScadenzario`: IMU rates, condominium and TARI instalments, items typed by hand), each with
  * the names the screen writes. The state and the check are the core's; nothing is decided here.
+ * The writes (plan 44) are the core's too, only for the items typed by hand.
  */
 import {
   ApartmentSchema,
   InstalmentSchema,
+  PayableSchema,
   UnreadableRecordsError,
   loadAll,
   loadScadenzario,
+  repeatPayable,
+  savePayable,
+  setPayablePaid,
 } from '@bollette/core';
 import type {
   Cents,
   ISODate,
   Instalment,
+  Payable,
   PayableItem,
   PayableItemKind,
+  PayableKind,
   PayableState,
+  RepeatPayableResult,
+  SavePayableResult,
+  SetPayablePaidResult,
   Store,
 } from '@bollette/core';
+import type { ActionOutcome } from './settlement-data';
 
 export interface PayableRow {
   /** `<source>:<id>`: one row, whatever its source. */
@@ -42,10 +53,20 @@ export interface PayableRow {
   state: PayableState;
   check?: NonNullable<PayableItem['check']>;
   paidOn?: ISODate;
+  /** Only an item typed by hand: what its panels show and send back (plan 44). */
+  edit?: {
+    apartmentId: string;
+    kind: PayableKind;
+    repeatYearly: boolean;
+    taxVoice?: NonNullable<Payable['taxVoice']>;
+    /** Marked «si ripete», and no live item was repeated from it yet. */
+    repeatable: boolean;
+  };
 }
 
 export type PayablesData =
-  | { status: 'loaded'; rows: PayableRow[] }
+  // `apartments`: the ones of the group, by name, for the panel of a new item.
+  | { status: 'loaded'; rows: PayableRow[]; apartments: { id: string; name: string }[] }
   | { status: 'unreachable' | 'unreadable' | 'inconsistent' };
 
 /** The rows of the screen, in the order of the core (by due date). */
@@ -53,9 +74,13 @@ export function payableRows(input: {
   items: readonly PayableItem[];
   apartments: readonly { id: string; name: string }[];
   instalments: readonly Instalment[];
+  /** The live items typed by hand. */
+  payables: readonly Payable[];
 }): PayableRow[] {
   const nameOf = new Map(input.apartments.map((a) => [a.id, a.name]));
   const instalmentOf = new Map(input.instalments.map((i) => [i.id, i]));
+  const payableOf = new Map(input.payables.map((p) => [p.id, p]));
+  const repeated = new Set(input.payables.flatMap((p) => p.previousId ?? []));
   // `<f24Group>/<year>/<rateIndex>`: the group may hold a slash, year and rate never do.
   const imu = (id: string): { group: string; year: string; index: number } => {
     const parts = id.split('/');
@@ -74,6 +99,7 @@ export function payableRows(input: {
   }
   return input.items.map((item): PayableRow => {
     const record = item.source === 'instalment' ? instalmentOf.get(item.id) : undefined;
+    const typed = item.source === 'payable' ? payableOf.get(item.id) : undefined;
     const rate =
       item.source === 'imu'
         ? (({ group, year, index }) => ({
@@ -99,6 +125,17 @@ export function payableRows(input: {
       state: item.state,
       ...(item.check === undefined ? {} : { check: item.check }),
       ...(item.paidOn === undefined ? {} : { paidOn: item.paidOn }),
+      ...(typed === undefined
+        ? {}
+        : {
+            edit: {
+              apartmentId: typed.apartmentId,
+              kind: typed.kind,
+              repeatYearly: typed.repeatYearly === true,
+              ...(typed.taxVoice === undefined ? {} : { taxVoice: typed.taxVoice }),
+              repeatable: typed.repeatYearly === true && !repeated.has(typed.id),
+            },
+          }),
     };
   });
 }
@@ -110,16 +147,154 @@ export async function loadPayables(store: Store, query: { today: ISODate }): Pro
     // The «in scadenza» window is the core's own default: no number of days here.
     const list = await loadScadenzario(store, query);
     if (list.status === 'refused') return { status: 'inconsistent' };
+    const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
     return {
       status: 'loaded',
       rows: payableRows({
         items: list.items,
-        apartments: (await loadAll(store, 'apartment', ApartmentSchema)).records,
+        apartments,
         instalments: (await loadAll(store, 'instalment', InstalmentSchema)).records,
+        payables: (await loadAll(store, 'payable', PayableSchema)).records,
       }),
+      apartments: apartments
+        .map(({ id, name }) => ({ id, name }))
+        // As the Home lists them.
+        .sort((a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1)),
     };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
     throw error;
   }
+}
+
+// --- The writes (plan 44) --------------------------------------------------------------------
+
+export interface PayablesIo {
+  store: Store;
+  profileId: string;
+  clock: () => string;
+  newId: () => string;
+}
+
+/** What the panel of an item holds: every field, because a change sends them all. */
+export interface PayableFields {
+  apartmentId: string;
+  kind: PayableKind;
+  dueDate: ISODate;
+  expected?: Cents;
+  taxYear?: number;
+  taxVoice?: NonNullable<Payable['taxVoice']>;
+  repeatYearly: boolean;
+}
+
+const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';
+const STALE = 'I dati sono cambiati: riapri «Scadenze e pagamenti» e riprova.';
+type Refusal = Extract<
+  SavePayableResult | RepeatPayableResult | SetPayablePaidResult,
+  { status: 'refused' }
+>['reason'];
+/** In words for the screen, never the core's text. `AGAIN`: what these panels cannot cause. */
+const REFUSALS: Record<Refusal, string> = {
+  'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
+  'unknown-apartment': 'Questo appartamento non è più nel gruppo: scegline un altro.',
+  'unknown-payable': STALE,
+  'bad-amount': 'L’importo deve essere maggiore di zero.',
+  'bad-year': 'L’anno non è valido.',
+  'bad-voice': AGAIN,
+  'not-repeating': STALE,
+  'already-repeated': 'La voce dell’anno dopo c’è già.',
+  'already-paid': 'Questa voce è già segnata pagata.',
+  'unknown-transaction': AGAIN,
+  'transaction-not-classified': AGAIN,
+  'transaction-used': AGAIN,
+  'bad-date': AGAIN,
+  'date-and-transaction': AGAIN,
+};
+const refused = (reason: Refusal): ActionOutcome => ({ ok: false, text: REFUSALS[reason] });
+const who = (io: PayablesIo) => [io.profileId, io.clock, io.newId] as const;
+
+/** `savePayable` drops what is absent: every field goes, and a kind that is its own voce has none. */
+const toInput = (fields: PayableFields) => ({
+  apartmentId: fields.apartmentId,
+  kind: fields.kind,
+  dueDate: fields.dueDate,
+  ...(fields.expected === undefined ? {} : { expected: fields.expected }),
+  ...(fields.taxYear === undefined ? {} : { taxYear: fields.taxYear }),
+  ...(fields.taxVoice === undefined || fields.kind === 'cedolare' || fields.kind === 'registro'
+    ? {}
+    : { taxVoice: fields.taxVoice }),
+  ...(fields.repeatYearly ? { repeatYearly: true as const } : {}),
+});
+
+const livePayable = async (io: PayablesIo, id: string): Promise<Payable | undefined> =>
+  (await loadAll(io.store, 'payable', PayableSchema)).records.find((p) => p.id === id);
+
+/** «Aggiungi voce». The same item twice is said, not written (the core answers `unchanged`). */
+export async function addPayable(io: PayablesIo, fields: PayableFields): Promise<ActionOutcome> {
+  const result = await savePayable(io.store, toInput(fields), ...who(io));
+  if (result.status === 'refused') return refused(result.reason);
+  return result.status === 'unchanged'
+    ? { ok: false, text: 'Questa voce c’è già.' }
+    : { ok: true, text: 'Voce aggiunta.' };
+}
+
+/** «Modifica»: the item as the panel holds it. An id that is not live is never created here. */
+export async function editPayable(
+  io: PayablesIo,
+  id: string,
+  fields: PayableFields,
+): Promise<ActionOutcome> {
+  if ((await livePayable(io, id)) === undefined) return { ok: false, text: STALE };
+  const result = await savePayable(io.store, { id, ...toInput(fields) }, ...who(io));
+  if (result.status === 'refused') return refused(result.reason);
+  return result.status === 'unchanged'
+    ? { ok: false, text: 'Niente da salvare: la voce è già così.' }
+    : { ok: true, text: 'Voce salvata.' };
+}
+
+/** «Inserisci importo»: the record as it is now, with the amount typed. */
+export async function setPayableAmount(
+  io: PayablesIo,
+  id: string,
+  expected: Cents,
+): Promise<ActionOutcome> {
+  const now = await livePayable(io, id);
+  if (now === undefined) return { ok: false, text: STALE };
+  const result = await savePayable(
+    io.store,
+    {
+      id,
+      ...toInput({ ...now, repeatYearly: now.repeatYearly === true }),
+      expected,
+    },
+    ...who(io),
+  );
+  if (result.status === 'refused') return refused(result.reason);
+  return result.status === 'unchanged'
+    ? { ok: false, text: 'Niente da salvare: la voce è già così.' }
+    : { ok: true, text: 'Importo salvato.' };
+}
+
+/** «Segna pagata» on a day: no receipt and no movement (plan 44, R-G16). */
+export async function markPayablePaid(
+  io: PayablesIo,
+  id: string,
+  on: ISODate,
+): Promise<ActionOutcome> {
+  const result = await setPayablePaid(io.store, { payableId: id, date: on }, ...who(io));
+  return result.status === 'refused'
+    ? refused(result.reason)
+    : { ok: true, text: 'Voce segnata pagata. Si annulla da Notifiche.' };
+}
+
+/** «Ripeti»: the item of the year after, with the date (and amount, year) the person typed. */
+export async function repeatPayableItem(
+  io: PayablesIo,
+  id: string,
+  next: { dueDate: ISODate; expected?: Cents; taxYear?: number },
+): Promise<ActionOutcome> {
+  const result = await repeatPayable(io.store, { payableId: id, ...next }, ...who(io));
+  return result.status === 'refused'
+    ? refused(result.reason)
+    : { ok: true, text: 'Voce ripetuta: la nuova è nell’elenco.' };
 }

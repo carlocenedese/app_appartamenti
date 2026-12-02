@@ -143,3 +143,13 @@ Chiesto il 2 dicembre 2026 (piano 43, R436).
 - **Rate dell'IMU**: la voce non dice quante rate ha l'anno; la schermata le conta dall'elenco. I nomi «acconto» e «saldo» sono fiscali: se si vogliono, li dia il core o la configurazione.
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G17 Scadenze e pagamenti (15), scritture: cancellare, pagare con un movimento, annullare
+
+Chiesto il 2 dicembre 2026 (piano 44, R438).
+
+- **Cancellare una voce a mano**: non c'è il comando. Oggi una voce sbagliata si toglie solo annullando da Notifiche l'operazione che l'ha creata, finché è fra le ultime trenta e niente la segue. Serve un `deletePayable` (record `deleted`, annullabile).
+- **Pagata con un movimento**: `setPayablePaid` prende un `transactionId`, ma non c'è l'elenco dei movimenti adatti (addebito, classe confermata a mano, non usato). Serve una lettura che li dia, con data, importo e descrizione.
+- **Annullare un'operazione fatta a mano**: Notifiche chiama `undoBlockedBy` e poi `undoOperation` per le tre operazioni delle scadenze, come fa `annulla-riconciliazione`. Serve una funzione sola del core, senza testo da riga di comando, che dica anche perché rifiuta (già annullata, voce cambiata dopo, cartella da controllare), per dare a ogni caso la sua frase.
+- Priorità: media
+- Risposta del coordinatore:

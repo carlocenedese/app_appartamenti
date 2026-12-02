@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Cents } from '@bollette/core';
+import type { Cents, ISODate } from '@bollette/core';
 import { payableSign, payableTitle, paymentText, renderPayables } from '../src/payables';
+import type { PayableActions, PayablesState } from '../src/payables';
 import type { PayableRow } from '../src/payables-data';
 
 // Dates and amounts as plain strings and numbers: the brands are of the core.
@@ -62,7 +63,51 @@ const ROWS: PayableRow[] = [
     expected: 10104 as Cents,
     paidOn: '2026-11-16',
   }),
-].map((r) => ({ ...r, key: `${r.source}:${r.id}` }));
+].map((r) => ({
+  ...r,
+  key: `${r.source}:${r.id}`,
+  // What an item typed by hand holds; the F24 comes back every year.
+  ...(r.source === 'payable'
+    ? {
+        edit: {
+          apartmentId: 'a3',
+          kind: r.kind,
+          repeatYearly: r.id === 'scad-2',
+          repeatable: r.id === 'scad-2',
+        },
+      }
+    : {}),
+})) as PayableRow[];
+
+const APARTMENTS = [
+  { id: 'a1', name: 'Via dei Tigli 4' },
+  { id: 'a3', name: 'Vicolo del Pozzo 7' },
+];
+const TODAY = '2026-11-24' as ISODate;
+/** Writes that answer well, each to be looked at. */
+const actionsOf = (text = 'Fatto.') => {
+  const done = () => Promise.resolve({ ok: true as const, text });
+  return {
+    add: vi.fn<PayableActions['add']>(done),
+    edit: vi.fn<PayableActions['edit']>(done),
+    amount: vi.fn<PayableActions['amount']>(done),
+    paid: vi.fn<PayableActions['paid']>(done),
+    repeat: vi.fn<PayableActions['repeat']>(done),
+    toast: vi.fn<PayableActions['toast']>(),
+    reload: vi.fn<PayableActions['reload']>(),
+  };
+};
+const ready = (
+  rows: readonly PayableRow[],
+  over: Partial<Extract<PayablesState, { kind: 'ready' }>> = {},
+): PayablesState => ({
+  kind: 'ready',
+  rows,
+  apartments: APARTMENTS,
+  today: TODAY,
+  actions: actionsOf(),
+  ...over,
+});
 
 let outlet: HTMLElement;
 beforeEach(() => {
@@ -143,7 +188,7 @@ describe('payableTitle, payableSign and paymentText', () => {
 
 describe('renderPayables', () => {
   it('opens on what is to do, with a row for each item', () => {
-    renderPayables(outlet, { kind: 'ready', rows: ROWS });
+    renderPayables(outlet, ready(ROWS));
     expect(outlet.querySelector('h1')?.textContent).toBe('Scadenze e pagamenti');
     expect(
       [...outlet.querySelectorAll('.chip-toggle')].map((b) => [
@@ -157,18 +202,27 @@ describe('renderPayables', () => {
     ]);
     expect(
       [...outlet.querySelectorAll('thead th')].map((th) => th.firstChild?.textContent),
-    ).toEqual(['Voce', 'Scadenza', 'Importo', 'Stato', 'Pagamento']);
+    ).toEqual(['Voce', 'Scadenza', 'Importo', 'Stato', 'Pagamento', 'Azioni']);
     const rows = [...outlet.querySelectorAll('tbody tr')];
     const cells = (r: Element) =>
       [...r.querySelectorAll('th, td')].map((c) => c.textContent?.replace(/\u00a0/g, ' ') ?? '');
     expect(rows.map(cells)).toEqual([
-      ['Imposta di registroVicolo del Pozzo 7 · a nome di Paolo', '30/10/2026', '€ 67,00', '', '—'],
+      [
+        'Imposta di registroVicolo del Pozzo 7 · a nome di Paolo',
+        '30/10/2026',
+        '€ 67,00',
+        '',
+        // What the sign asks for is in the cell; the rest in the menu (plan 44).
+        'Segna pagata',
+        '⋯Segna pagataModifica',
+      ],
       [
         'IMU · rata 2/2 2026Via dei Tigli 4 e Corte degli Olmi 2 · a nome di Elena',
         '16/12/2026',
         '€ 800,00',
         '',
         '—',
+        '',
       ],
       [
         'Condominio · rata 2/3 2026-27Via dei Tigli 4 · a nome di Elena',
@@ -176,8 +230,16 @@ describe('renderPayables', () => {
         '€ 386,00',
         '',
         '—',
+        '',
       ],
-      ['F24Vicolo del Pozzo 7 · a nome di Paolo', '31/01/2027', '—', '', '—'],
+      [
+        'F24Vicolo del Pozzo 7 · a nome di Paolo',
+        '31/01/2027',
+        '—',
+        '',
+        'Inserisci importo',
+        '⋯Segna pagataModificaRipeti',
+      ],
     ]);
     expect(
       rows.map((r) => r.querySelector('.state [role=img]')?.getAttribute('aria-label')),
@@ -211,12 +273,12 @@ describe('renderPayables', () => {
     // Each dash says what is not there.
     expect(
       [...(rows[3]?.querySelectorAll('.dash') ?? [])].map((d) => d.getAttribute('aria-label')),
-    ).toEqual(['Senza importo', 'Nessun pagamento']);
+    ).toEqual(['Senza importo']);
     expect(texts('.page-note')[0]).toMatch(/^Robin non compila l'F24/);
   });
 
   it('shows what was paid, the latest first, and everything', () => {
-    renderPayables(outlet, { kind: 'ready', rows: ROWS });
+    renderPayables(outlet, ready(ROWS));
     press('Pagate');
     expect(titles()).toEqual(['TARI · avviso 3/3 2026', 'Condominio · rata 1/3 2026-27']);
     expect(texts('tbody td.payment')).toEqual(['pagata il 16/11/2026', 'pagata il 10/10/2026']);
@@ -234,7 +296,7 @@ describe('renderPayables', () => {
   });
 
   it('filters by kind, with only the kinds that are there', () => {
-    renderPayables(outlet, { kind: 'ready', rows: ROWS });
+    renderPayables(outlet, ready(ROWS));
     const kind = outlet.querySelector<HTMLSelectElement>('select[aria-label="Tipo"]');
     if (kind === null) throw new Error('no kind');
     expect([...kind.options].map((o) => [o.value, o.textContent])).toEqual([
@@ -256,14 +318,14 @@ describe('renderPayables', () => {
   });
 
   it('says whose an item was when its apartment is no longer in the group', () => {
-    renderPayables(outlet, { kind: 'ready', rows: [row({ apartments: [], taxpayers: [] })] });
+    renderPayables(outlet, ready([row({ apartments: [], taxpayers: [] })]));
     expect(texts('tbody .list-detail')).toEqual(['appartamento non più nel gruppo']);
   });
 
   it('says when there is nothing to do, and when there is nothing at all', () => {
-    renderPayables(outlet, { kind: 'ready', rows: ROWS.filter((r) => r.state === 'pagata') });
+    renderPayables(outlet, ready(ROWS.filter((r) => r.state === 'pagata')));
     expect(texts('p.muted:not([hidden])')).toContain('Niente da fare: tutte le voci sono pagate.');
-    renderPayables(outlet, { kind: 'ready', rows: [] });
+    renderPayables(outlet, ready([]));
     expect(outlet.querySelector('table')).toBeNull();
     expect(outlet.querySelector('.chip-toggle')).toBeNull();
     expect(texts('p.muted')).toContain(
@@ -280,5 +342,358 @@ describe('renderPayables', () => {
     expect(outlet.getAttribute('aria-busy')).toBeNull();
     outlet.querySelector<HTMLButtonElement>('.page-error button')?.click();
     expect(onRetry).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
+  const input = (id: string) => {
+    const node = outlet.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`);
+    if (node === null) throw new Error(`no ${id}`);
+    return node;
+  };
+  const type = (id: string, value: string) => {
+    input(id).value = value;
+    input(id).dispatchEvent(new Event('change'));
+  };
+  const submit = async () => {
+    outlet
+      .querySelector('.payable-panel form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
+    // The answer of the write, then what the panel does with it.
+    await Promise.resolve();
+    await Promise.resolve();
+  };
+  const errorOf = (id: string) => outlet.querySelector(`#${id}-errore`)?.textContent ?? '';
+  const panelTitle = () => outlet.querySelector('.payable-panel h2')?.textContent;
+  const rowOf = (title: string) => {
+    const tr = [...outlet.querySelectorAll('tbody tr')].find(
+      (r) => r.querySelector('.list-title-plain')?.textContent === title,
+    );
+    if (tr === undefined) throw new Error(`no row ${title}`);
+    return tr;
+  };
+  /** Opens the menu of a row and presses one of its items. */
+  const choose = (title: string, label: string) => {
+    const tr = rowOf(title);
+    tr.querySelector<HTMLButtonElement>('.row-menu-button')?.click();
+    [...tr.querySelectorAll<HTMLButtonElement>('[role=menuitem]')]
+      .find((b) => b.textContent === label)
+      ?.click();
+  };
+  const add = () =>
+    [...outlet.querySelectorAll<HTMLButtonElement>('.page-head button')].find(
+      (b) => b.textContent === 'Aggiungi voce',
+    );
+
+  it('offers «Aggiungi voce», and a menu only on the items typed by hand', () => {
+    renderPayables(outlet, ready(ROWS));
+    press('Tutte');
+    expect(add()).toBeDefined();
+    expect(
+      [...outlet.querySelectorAll('tbody tr')].map((tr) =>
+        [...tr.querySelectorAll('[role=menuitem]')].map((b) => b.textContent),
+      ),
+    ).toEqual([
+      ['Segna pagata', 'Modifica'],
+      [],
+      [],
+      ['Segna pagata', 'Modifica', 'Ripeti'],
+      [],
+      [],
+    ]);
+    // The action in the cell names its item for who does not see the row.
+    expect(
+      [...outlet.querySelectorAll('.row-action')].map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Segna pagata: Imposta di registro', 'Inserisci importo: F24']);
+    // A paid item is still changed and repeated, not paid again; one that only waits has the
+    // payment in its menu, not in its cell.
+    renderPayables(
+      outlet,
+      ready([
+        row({
+          state: 'pagata',
+          paidOn: '2026-11-02',
+          edit: { apartmentId: 'a3', kind: 'registro', repeatYearly: true, repeatable: true },
+        }),
+        row({
+          id: 'scad-3',
+          key: 'payable:scad-3',
+          kind: 'bollo',
+          dueDate: '2027-06-30',
+          expected: 1600,
+          edit: { apartmentId: 'a3', kind: 'bollo', repeatYearly: false, repeatable: false },
+        }),
+      ]),
+    );
+    press('Tutte');
+    expect(
+      [...outlet.querySelectorAll('tbody tr')].map((tr) => [
+        tr.querySelector('.payment')?.textContent,
+        [...tr.querySelectorAll('[role=menuitem]')].map((b) => b.textContent).join(' '),
+      ]),
+    ).toEqual([
+      ['pagata il 02/11/2026', 'Modifica Ripeti'],
+      ['—', 'Segna pagata Modifica'],
+    ]);
+    // Without an apartment there is nothing an item could belong to.
+    renderPayables(outlet, ready([], { apartments: [] }));
+    expect(add()).toBeUndefined();
+    renderPayables(outlet, ready([]));
+    expect(add()).toBeDefined();
+  });
+
+  it('the menu opens and closes by the keyboard, and a choice opens its panel', () => {
+    renderPayables(outlet, ready(ROWS));
+    const button = rowOf('F24').querySelector<HTMLButtonElement>('.row-menu-button');
+    const menu = rowOf('F24').querySelector<HTMLElement>('[role=menu]');
+    if (button === null || menu === null) throw new Error('no menu');
+    expect([button.getAttribute('aria-label'), button.getAttribute('aria-expanded')]).toEqual([
+      'Azioni: F24',
+      'false',
+    ]);
+    expect(menu.hidden).toBe(true);
+    button.click();
+    expect([menu.hidden, button.getAttribute('aria-expanded')]).toEqual([false, 'true']);
+    expect(document.activeElement?.textContent).toBe('Segna pagata');
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(document.activeElement?.textContent).toBe('Modifica');
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(document.activeElement?.textContent).toBe('Ripeti');
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect([menu.hidden, document.activeElement]).toEqual([true, button]);
+    choose('F24', 'Ripeti');
+    expect(menu.hidden).toBe(true);
+    expect(panelTitle()).toBe('Ripeti · F24');
+    expect(document.activeElement?.textContent).toBe('Ripeti · F24');
+  });
+
+  it('«Aggiungi voce» sends what was typed, and says what is missing first', async () => {
+    const actions = actionsOf('Voce aggiunta.');
+    renderPayables(outlet, ready(ROWS, { actions }));
+    add()?.click();
+    expect(panelTitle()).toBe('Aggiungi voce');
+    expect([...outlet.querySelectorAll('.payable-panel label')].map((l) => l.textContent)).toEqual([
+      'Appartamento *',
+      'Tipo *',
+      'Scadenza *',
+      'Importo',
+      'Anno di riferimento',
+      'Voce nella tabella delle tasse',
+      'Si ripete ogni anno',
+    ]);
+    // A registro is its own voce of the tax table: nothing to choose.
+    expect(input('voce-tipo').value).toBe('registro');
+    expect(input('voce-tasse').closest('.field')?.hasAttribute('hidden')).toBe(true);
+    type('voce-importo', 'dieci');
+    type('voce-anno', '26');
+    await submit();
+    expect(actions.add).not.toHaveBeenCalled();
+    expect([errorOf('voce-scadenza'), errorOf('voce-importo'), errorOf('voce-anno')]).toEqual([
+      'Scrivi una data come 24/11/2026.',
+      'Scrivi un importo maggiore di zero, come 67,00.',
+      'Scrivi un anno di quattro cifre, come 2026.',
+    ]);
+    expect(document.activeElement).toBe(input('voce-scadenza'));
+    expect(input('voce-scadenza').getAttribute('aria-invalid')).toBe('true');
+
+    type('voce-appartamento', 'a3');
+    type('voce-tipo', 'bollo');
+    expect(input('voce-tasse').closest('.field')?.hasAttribute('hidden')).toBe(false);
+    type('voce-scadenza', '1/3/2027');
+    type('voce-importo', '16,00');
+    type('voce-anno', '2027');
+    type('voce-tasse', 'registro');
+    (input('voce-ripete') as HTMLInputElement).checked = true;
+    await submit();
+    expect(actions.add).toHaveBeenCalledWith({
+      apartmentId: 'a3',
+      kind: 'bollo',
+      dueDate: '2027-03-01',
+      expected: 1600,
+      taxYear: 2027,
+      taxVoice: 'registro',
+      repeatYearly: true,
+    });
+    expect(actions.toast).toHaveBeenCalledWith('Voce aggiunta.');
+    expect(actions.reload).toHaveBeenCalledOnce();
+  });
+
+  it('what is optional may stay empty, and a kind with its own voce sends none', async () => {
+    const actions = actionsOf();
+    renderPayables(outlet, ready(ROWS, { actions }));
+    add()?.click();
+    type('voce-tipo', 'f24');
+    type('voce-tasse', 'cedolare');
+    type('voce-tipo', 'cedolare');
+    type('voce-scadenza', '30/06/2027');
+    await submit();
+    expect(actions.add).toHaveBeenCalledWith({
+      apartmentId: 'a1',
+      kind: 'cedolare',
+      dueDate: '2027-06-30',
+      repeatYearly: false,
+    });
+  });
+
+  it('«Modifica» opens on the item as it is and sends all of it', async () => {
+    const actions = actionsOf();
+    const item = row({
+      id: 'scad-7',
+      key: 'payable:scad-7',
+      kind: 'bollo',
+      taxYear: 2026,
+      dueDate: '2026-12-31',
+      expected: 123456,
+      edit: {
+        apartmentId: 'a3',
+        kind: 'bollo',
+        repeatYearly: true,
+        taxVoice: 'cedolare',
+        repeatable: false,
+      },
+    });
+    renderPayables(outlet, ready([item], { actions }));
+    choose('Imposta di bollo 2026', 'Modifica');
+    expect(panelTitle()).toBe('Modifica · Imposta di bollo 2026');
+    expect(
+      ['appartamento', 'tipo', 'scadenza', 'importo', 'anno', 'tasse'].map(
+        (id) => input(`voce-${id}`).value,
+      ),
+    ).toEqual(['a3', 'bollo', '31/12/2026', '1.234,56', '2026', 'cedolare']);
+    expect((input('voce-ripete') as HTMLInputElement).checked).toBe(true);
+    type('voce-importo', '');
+    await submit();
+    expect(actions.edit).toHaveBeenCalledWith('scad-7', {
+      apartmentId: 'a3',
+      kind: 'bollo',
+      dueDate: '2026-12-31',
+      taxYear: 2026,
+      taxVoice: 'cedolare',
+      repeatYearly: true,
+    });
+  });
+
+  it('«Inserisci importo» asks for an amount above zero', async () => {
+    const actions = actionsOf();
+    renderPayables(outlet, ready(ROWS, { actions }));
+    rowOf('F24').querySelector<HTMLButtonElement>('.row-action')?.click();
+    expect(panelTitle()).toBe('Inserisci importo · F24');
+    expect(outlet.querySelector('.payable-panel label')?.textContent).toBe('Importo *');
+    for (const wrong of ['', '0', '-5', '12.5']) {
+      type('voce-importo', wrong);
+      await submit();
+      expect(errorOf('voce-importo')).toBe('Scrivi un importo maggiore di zero, come 67,00.');
+    }
+    expect(actions.amount).not.toHaveBeenCalled();
+    type('voce-importo', '€ 1.250,50');
+    await submit();
+    expect(errorOf('voce-importo')).toBe('');
+    expect(actions.amount).toHaveBeenCalledWith('scad-2', 125050);
+  });
+
+  it('«Segna pagata» opens on today and refuses a day still to come', async () => {
+    const actions = actionsOf();
+    renderPayables(outlet, ready(ROWS, { actions }));
+    rowOf('Imposta di registro').querySelector<HTMLButtonElement>('.row-action')?.click();
+    expect(panelTitle()).toBe('Segna pagata · Imposta di registro');
+    expect(outlet.querySelector('.payable-panel .field-help')?.textContent).toMatch(
+      /^Vicolo del Pozzo 7\./,
+    );
+    expect(input('voce-data').value).toBe('24/11/2026');
+    type('voce-data', '25/11/2026');
+    await submit();
+    expect(errorOf('voce-data')).toBe('La data non può essere dopo oggi.');
+    expect(actions.paid).not.toHaveBeenCalled();
+    type('voce-data', '20/11/2026');
+    await submit();
+    expect(actions.paid).toHaveBeenCalledWith('scad-1', '2026-11-20');
+  });
+
+  it('«Ripeti» opens empty and sends only what was typed', async () => {
+    const actions = actionsOf();
+    renderPayables(outlet, ready(ROWS, { actions }));
+    choose('F24', 'Ripeti');
+    expect(['scadenza', 'importo', 'anno'].map((id) => input(`voce-${id}`).value)).toEqual([
+      '',
+      '',
+      '',
+    ]);
+    await submit();
+    expect(actions.repeat).not.toHaveBeenCalled();
+    type('voce-scadenza', '31/01/2028');
+    await submit();
+    expect(actions.repeat).toHaveBeenCalledWith('scad-2', { dueDate: '2028-01-31' });
+    type('voce-importo', '90');
+    type('voce-anno', '2027');
+    await submit();
+    expect(actions.repeat).toHaveBeenLastCalledWith('scad-2', {
+      dueDate: '2028-01-31',
+      expected: 9000,
+      taxYear: 2027,
+    });
+  });
+
+  it('a write that is refused says why and leaves the panel open to try again', async () => {
+    const actions = actionsOf();
+    actions.paid.mockResolvedValueOnce({ ok: false, text: 'Questa voce è già segnata pagata.' });
+    actions.paid.mockRejectedValueOnce(new Error('disk'));
+    renderPayables(outlet, ready(ROWS, { actions }));
+    choose('Imposta di registro', 'Segna pagata');
+    const save = outlet.querySelector<HTMLButtonElement>('.payable-panel [type=submit]');
+    await submit();
+    expect(actions.toast).toHaveBeenLastCalledWith('Questa voce è già segnata pagata.');
+    expect([actions.reload.mock.calls.length, save?.disabled]).toEqual([0, false]);
+    await submit();
+    expect(actions.toast).toHaveBeenLastCalledWith(
+      'Non è stato possibile salvare. Riprova tra poco.',
+    );
+    expect([panelTitle(), save?.disabled]).toEqual(['Segna pagata · Imposta di registro', false]);
+  });
+
+  it('one panel at a time; closing it gives the keyboard back to what opened it', () => {
+    renderPayables(outlet, ready(ROWS));
+    const opener = rowOf('F24').querySelector<HTMLButtonElement>('.row-action');
+    opener?.click();
+    add()?.click();
+    expect(outlet.querySelectorAll('.payable-panel')).toHaveLength(1);
+    expect(panelTitle()).toBe('Aggiungi voce');
+    outlet
+      .querySelector('.payable-panel')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(outlet.querySelector('.payable-panel')).toBeNull();
+    expect(document.activeElement).toBe(add());
+    opener?.click();
+    outlet.querySelector<HTMLButtonElement>('.payable-panel [aria-label=Chiudi]')?.click();
+    expect(document.activeElement).toBe(opener);
+    // The row that opened the panel is gone with the filter: the title of the page takes over.
+    opener?.click();
+    press('Pagate');
+    [...outlet.querySelectorAll<HTMLButtonElement>('.payable-panel button')]
+      .find((b) => b.textContent === 'Annulla')
+      ?.click();
+    expect(document.activeElement).toBe(outlet.querySelector('h1'));
+  });
+
+  it('keeps the filters over a redraw, and gives the title the focus after a write', () => {
+    const onView = vi.fn();
+    renderPayables(outlet, ready(ROWS, { onView }));
+    press('Tutte');
+    const kind = outlet.querySelector<HTMLSelectElement>('select[aria-label="Tipo"]');
+    if (kind === null) throw new Error('no kind');
+    kind.value = 'f24';
+    kind.dispatchEvent(new Event('change'));
+    expect(onView.mock.calls).toEqual([
+      [{ filter: 'all', kind: '' }],
+      [{ filter: 'all', kind: 'f24' }],
+    ]);
+    renderPayables(outlet, ready(ROWS, { view: { filter: 'all', kind: 'f24' }, focusTitle: true }));
+    expect(titles()).toEqual(['F24']);
+    expect(outlet.querySelector<HTMLSelectElement>('select[aria-label="Tipo"]')?.value).toBe('f24');
+    expect(outlet.querySelector('[aria-pressed=true]')?.textContent).toBe('Tutte');
+    expect(document.activeElement).toBe(outlet.querySelector('h1'));
+    // A kind that a write took away: all the kinds again.
+    renderPayables(outlet, ready(ROWS, { view: { filter: 'paid', kind: 'bollo' } }));
+    expect(titles()).toHaveLength(2);
   });
 });
