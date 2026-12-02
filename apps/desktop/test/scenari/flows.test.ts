@@ -131,6 +131,24 @@ describe('inbox pipeline', () => {
     expect(w.fs.files.has(`${INBOX}/d.pdf`)).toBe(false);
   });
 
+  it('a bill without due date, issue date and number is confirmed as it is (R435)', async () => {
+    const w = await world();
+    await w.putPdf('d.pdf', '%PDF dubbio', 'da-confermare');
+    await readInbox(w.io());
+    const doc = must((await loadReviewDocs(w.io()))[0]);
+    const read = must(doc.reading);
+    const none = { value: null, confidence: 'missing' as const, source: null };
+    // The three fields the screen does not mark as required.
+    const reading = {
+      ...read,
+      fields: { ...read.fields, dueDate: none, issueDate: none, number: none },
+    };
+    expect(
+      await confirmDoc(w.io(), { ...doc, reading }, { apartmentId: 'apt-1', corrections: {} }),
+    ).toMatchObject({ status: 'saved' });
+    expect((await bills(w)).map((b) => [b.dueDate, b.issueDate])).toEqual([[undefined, undefined]]);
+  });
+
   it('a name taken in the destination keeps the bill, the PDF in the inbox and the other file', async () => {
     const w = await world();
     await w.putPdf('bolletta.pdf', '%PDF luce ottobre');

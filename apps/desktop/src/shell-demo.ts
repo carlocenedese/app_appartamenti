@@ -10,6 +10,7 @@ import './bills.css';
 import './settlement.css';
 import './tenants.css';
 import './tenant.css';
+import './payables.css';
 import { ExtractionResultSchema, rentParts } from '@bollette/core';
 import type { ISODate, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
@@ -37,6 +38,8 @@ import {
   demoPeriods,
   demoRent,
   demoSettlement,
+  demoOwner,
+  demoPayables,
   demoTenant,
   demoTenants,
 } from './demo-data';
@@ -54,6 +57,10 @@ import {
 } from './settlement-data';
 import type { ActionOutcome, SettlementData, SettlementIo } from './settlement-data';
 import type { BillsData } from './bills-data';
+import { renderPayables } from './payables';
+import type { PayablesState } from './payables';
+import { loadPayables } from './payables-data';
+import type { PayablesData } from './payables-data';
 import { renderRent } from './rent';
 import { renderTenants } from './tenants';
 import type { TenantsState } from './tenants';
@@ -106,7 +113,7 @@ const DEMO: Loaded = {
   facts: [
     {
       id: 'demo-1',
-      locatore: 'Elena',
+      locatore: demoOwner('demo-1'),
       posti: 5,
       tenants: 5,
       contractTypes: ['1+1', '1+1', '1+1', '1+1', '1+1'],
@@ -114,7 +121,7 @@ const DEMO: Loaded = {
     },
     {
       id: 'demo-2',
-      locatore: 'Elena',
+      locatore: demoOwner('demo-2'),
       posti: 4,
       tenants: 4,
       contractTypes: ['3+2'],
@@ -122,7 +129,7 @@ const DEMO: Loaded = {
     },
     {
       id: 'demo-3',
-      locatore: 'Paolo',
+      locatore: demoOwner('demo-3'),
       posti: 4,
       tenants: 4,
       contractTypes: ['1+1', '1+1', '1+1', '1+1'],
@@ -339,6 +346,8 @@ export async function showShellDemo(): Promise<void> {
   // «Scheda inquilino» (10): invented in the browser, the folder inside the app.
   let tenantOf = (apartmentId: string, tenantId: string): Promise<TenantPageData> =>
     Promise.resolve(demoTenant(apartmentId, tenantId));
+  // «Scadenze e pagamenti» (15): invented in the browser, the folder inside the app.
+  let payables = (): Promise<PayablesData> => Promise.resolve(demoPayables());
   let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
@@ -402,6 +411,7 @@ export async function showShellDemo(): Promise<void> {
       });
     tenantOf = (apartmentId, tenantId) =>
       loadTenantPage(store, { apartmentId, tenantId, today: now().today as ISODate });
+    payables = () => loadPayables(store, { today: now().today as ISODate });
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
     assess = () => assessFolder(store);
@@ -478,6 +488,8 @@ export async function showShellDemo(): Promise<void> {
       showReview(outlet);
     } else if (route.page === 'movimenti') {
       showMovements(outlet);
+    } else if (route.page === 'scadenze') {
+      showPayables(outlet);
     } else if (route.page === 'home') {
       renderHome(outlet, {
         ...now(),
@@ -775,6 +787,26 @@ export async function showShellDemo(): Promise<void> {
           },
         });
       },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  // «Scadenze e pagamenti»: read again each time the page is shown.
+  let payablesTurn = 0;
+  const showPayables = (outlet: HTMLElement): void => {
+    const mine = (payablesTurn += 1);
+    const draw = (state: PayablesState): void => {
+      if (mine === payablesTurn && outlet.isConnected) renderPayables(outlet, state);
+    };
+    renderPayables(outlet, { kind: 'loading' });
+    const retry = (): void => showPayables(outlet);
+    payables().then(
+      (result) =>
+        draw(
+          result.status === 'loaded'
+            ? { kind: 'ready', rows: result.rows }
+            : { kind: 'error', reason: result.status, onRetry: retry },
+        ),
       () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
     );
   };

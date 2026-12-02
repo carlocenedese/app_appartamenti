@@ -73,7 +73,7 @@ export function debitText(row: BillRow): string {
     : `Scade il ${day(row.dueDate)}`;
 }
 
-const voci = (n: number): string => `${String(n)} ${n === 1 ? 'voce' : 'voci'}`;
+export const voci = (n: number): string => `${String(n)} ${n === 1 ? 'voce' : 'voci'}`;
 
 export function figure(label: string, value: string, note: string): HTMLElement {
   const box = el('div', 'figure');
@@ -108,14 +108,17 @@ function box(list: BillsList, annual: boolean): HTMLElement {
   return section;
 }
 
-export function categoryIcon(category: CostCategory): HTMLElement {
-  const [word, name] = CATEGORIES[category];
+/** The round tile of a kind of expense: `name` picks tint and icon (bills.css). */
+export function categoryTile(word: string, name: string): HTMLElement {
   const tile = el('span', `bill-category bill-${name}`);
   tile.setAttribute('role', 'img');
   tile.setAttribute('aria-label', word);
   tile.append(el('span', 'icon'));
   return tile;
 }
+
+export const categoryIcon = (category: CostCategory): HTMLElement =>
+  categoryTile(...CATEGORIES[category]);
 
 function rowOf(row: BillRow): HTMLElement {
   const tr = el('tr');

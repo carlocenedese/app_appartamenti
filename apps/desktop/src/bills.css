@@ -73,13 +73,19 @@
   --segno: var(--categoria-condominio-segno);
   --icon: url('./assets/bill-condominium.svg');
 }
+/* Taxes and the other payables of the owner («Scadenze e pagamenti»). */
+.bill-taxes {
+  --fondo: var(--categoria-imposte-fondo);
+  --segno: var(--categoria-imposte-segno);
+  --icon: url('./assets/bill-taxes.svg');
+}
 .bill-other {
   --fondo: var(--neutri-incavo);
   --segno: var(--testo-secondario);
   --icon: url('./assets/bill-other.svg');
 }
 
-.shell .bills-table .state {
+.shell :is(.bills-table, .payables-table) .state {
   width: 1%;
   text-align: center;
   white-space: nowrap;

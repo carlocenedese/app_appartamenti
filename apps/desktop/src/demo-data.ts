@@ -3,14 +3,20 @@
  * each apartment and one day, so that «Affitti», «Bollette», «Conguaglio» and «Inquilini» tell the
  * same story. The names and the cases are those of the Figma screens.
  */
-import { addMonths } from '@bollette/core';
+import { addMonths, scadenzario } from '@bollette/core';
 import type {
   Account,
   Apartment,
+  BankTransaction,
+  BillMatch,
   Cents,
   Contract,
   ISODate,
+  ImuYear,
+  Instalment,
+  MovementClass,
   Note,
+  Payable,
   Payment,
   Statement,
   Tenancy,
@@ -18,6 +24,8 @@ import type {
   YearMonth,
 } from '@bollette/core';
 import type { BillsData, BillsList } from './bills-data';
+import { payableRows } from './payables-data';
+import type { PayablesData } from './payables-data';
 import { rentGrid } from './rent-data';
 import type { RentData } from './rent-data';
 import type { PeriodChoice, SettlementData, SettlementView, TenantRow } from './settlement-data';
@@ -630,4 +638,124 @@ function billsOf(f: Flat): BillsList {
     counted: sum((r) => r.state === 'paid' || r.state === 'different'),
     waiting: sum((r) => r.state === 'waiting'),
   };
+}
+
+// Who each apartment is in the name of, and its IMU rate.
+const OWNERS: Record<string, [string, number]> = {
+  'demo-1': ['Elena', 41200],
+  'demo-2': ['Elena', 38800],
+  'demo-3': ['Paolo', 29800],
+};
+/** The `locatore` of an invented apartment: one source for the Home and the payables. */
+export const demoOwner = (apartmentId: string): string => OWNERS[apartmentId]?.[0] ?? '';
+
+/**
+ * «Scadenze e pagamenti» (15): the list of the core on invented records. It tells what the Home
+ * says (one late item, of «Vicolo del Pozzo 7») and what «Bollette» shows (the instalments
+ * already debited, same day and amount).
+ */
+export function demoPayables(): PayablesData {
+  const ids = FLATS.map((f) => f.id);
+  const apartments = FLATS.map((f) => ({
+    ...record,
+    id: f.id,
+    name: f.name,
+    locatore: demoOwner(f.id),
+  })) as Apartment[];
+  const rate = (id: string): number => OWNERS[id]?.[1] ?? 0;
+  // The first rate of the IMU was paid in June, each apartment with its own F24.
+  const imuYears = ids.map((id) => ({
+    ...record,
+    id: `imu-${id}-2026`,
+    apartmentId: id,
+    year: '2026',
+    f24Group: id,
+    rates: [
+      { index: 1, expected: rate(id), dueDate: '2026-06-16' },
+      { index: 2, expected: rate(id), dueDate: '2026-12-16' },
+    ],
+  })) as ImuYear[];
+  const transactions = ids.map((id) => ({
+    ...record,
+    id: `tx-imu-${id}`,
+    date: '2026-06-16',
+    amount: -rate(id),
+  })) as BankTransaction[];
+  const classes = ids.map((id) => ({
+    ...record,
+    id: `mc-tx-imu-${id}`,
+    transactionId: `tx-imu-${id}`,
+    kind: 'tasse',
+    imu: { f24Group: id, year: '2026', rateIndex: 1 },
+  })) as MovementClass[];
+  // As in `billsOf`: the last TARI notice of 2026 and the first condominium rate are debited.
+  const instalment = (
+    id: string,
+    kind: 'condominio' | 'tari',
+    rateIndex: number,
+    dueDate: string,
+    rata: number,
+  ) =>
+    ({
+      ...record,
+      id: `${kind}-${id}-${String(rateIndex)}`,
+      apartmentId: id,
+      kind,
+      esercizio: kind === 'tari' ? '2026' : '2026-27',
+      rateIndex,
+      rateCount: 3,
+      dueDate,
+      rata,
+      quotaProprieta: 0,
+      conguaglioPrec: 0,
+    }) as Instalment;
+  const instalments = ids.flatMap((id) => [
+    instalment(id, 'tari', 3, '2026-11-16', 10104),
+    instalment(id, 'condominio', 1, '2026-10-10', 36200),
+    instalment(id, 'condominio', 2, '2027-02-10', 36200),
+    instalment(id, 'condominio', 3, '2027-06-10', 36200),
+  ]);
+  const matches = instalments
+    .filter((i) => i.dueDate < DEMO_TODAY)
+    .map((i) => ({
+      ...record,
+      id: `m-${i.id}`,
+      itemType: 'instalment',
+      itemId: i.id,
+      transactionId: `tx-${i.id}`,
+      transactionDate: i.dueDate,
+      amount: i.rata,
+      part: 'amount',
+      confirmed: true,
+      by: 'auto',
+    })) as BillMatch[];
+  const payables = [
+    // The registration of the takeover, not paid: the late item of the Home.
+    {
+      id: 'scad-1',
+      apartmentId: 'demo-3',
+      kind: 'registro',
+      dueDate: '2026-10-30',
+      expected: 6700,
+    },
+    // An amount still to type.
+    { id: 'scad-2', apartmentId: 'demo-2', kind: 'f24', dueDate: '2027-01-31' },
+  ].map((p) => ({ ...record, ...p })) as Payable[];
+  const { items } = scadenzario({
+    today: DEMO_TODAY,
+    apartments,
+    imuYears,
+    classes,
+    transactions,
+    instalments,
+    matches,
+    payables,
+    contracts: [],
+    statementPeriods: ids.map((id) => ({
+      apartmentId: id,
+      from: '2026-01-01' as ISODate,
+      to: DEMO_TODAY,
+    })),
+  });
+  return { status: 'loaded', rows: payableRows({ items, apartments, instalments }) };
 }

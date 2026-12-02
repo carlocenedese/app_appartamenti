@@ -34,6 +34,9 @@ describe('codeLevel (spec §10, R415)', () => {
     expect(codeLevel('conguaglio:voci-in-attesa')).toBeUndefined();
     expect(codeLevel('conguaglio:mesi-senza-inquilini')).toBeUndefined();
     expect(codeLevel('scadenza:da-pagare')).toBeUndefined();
+    // True of every instalment still to come; a late one is `scadenza:in-ritardo` as well.
+    expect(codeLevel('scadenza-controllo:periodo-senza-estratto')).toBeUndefined();
+    expect(codeLevel('scadenza-controllo:importo-diverso')).toBe('todo');
     expect(codeLevel('condominio:in-programma')).toBeUndefined();
     expect(codeLevel('condominio:in-attesa')).toBeUndefined();
   });
@@ -113,7 +116,8 @@ describe('homeModel', () => {
         level: 'late',
         icon: 'deadlines',
         title: 'Scadenze di Appartamento Due',
-        detail: '2 in ritardo · 1 in scadenza · 2 da controllare',
+        // An instalment no statement covers yet asks for nothing by itself (R436).
+        detail: '2 in ritardo · 1 in scadenza · 1 da controllare',
         action: 'Apri le scadenze',
         href: '#/scadenze',
       },
@@ -229,6 +233,8 @@ describe('homeModel', () => {
         'conguaglio:mesi-senza-inquilini': 1,
         'scadenza:da-pagare': 3,
         'condominio:in-programma': 4,
+        // An instalment still to come that no statement covers yet (R436).
+        'scadenza-controllo:periodo-senza-estratto': 2,
       }),
       board('gone', { 'scadenza:in-ritardo': 1 }),
     ]);
