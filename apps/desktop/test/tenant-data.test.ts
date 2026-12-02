@@ -214,7 +214,7 @@ describe('tenantPage, edge cases', () => {
       { month: '2025-11', state: 'partial', paidOn: '2025-11-05' },
       { month: '2025-12', state: 'unchecked' },
     ]);
-    // The year of today in the grid of «Affitti» is the same row.
+    // The grid of «Affitti» asked for that year gives the same row.
     const grid = rentGrid({
       apartment: apartment(),
       today: '2026-11-24' as ISODate,

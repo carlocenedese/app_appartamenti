@@ -139,7 +139,12 @@ function months(page: TenantPage): HTMLElement {
   // The signs have no word beside them here: their legend, as under the grid of «Affitti».
   const legend = el('ul', 'rent-legend');
   legend.setAttribute('aria-label', 'Legenda');
-  for (const { sign, word } of legendOf([...Object.values(MONTH_SIGNS), ['dash', NOT_DUE]])) {
+  for (const { sign, word } of legendOf([
+    ...Object.values(MONTH_SIGNS),
+    ['dash', NOT_DUE],
+    ['dash', AFTER],
+    ['dash', ABSENT],
+  ])) {
     const item = el('li');
     sign.setAttribute('aria-hidden', 'true');
     item.append(sign, word);

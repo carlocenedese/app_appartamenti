@@ -14,6 +14,8 @@
   height: var(--pulsante-altezza-piccolo);
 }
 .table-wrap {
+  /* The hidden words of a header (absolute) stay inside the box that scrolls. */
+  position: relative;
   border: 1px solid var(--neutri-filo);
   border-radius: var(--raggio-grande);
   background: var(--neutri-superficie);
@@ -124,4 +126,9 @@
 /* The row the panel «Effetto della conferma» is about. */
 .shell .table tr.current > td {
   background: var(--neutri-incavo);
+}
+/* The arrow of a row that opens: an empty inline span has no size of its own. */
+.shell .table .action .icon {
+  display: inline-block;
+  vertical-align: middle;
 }

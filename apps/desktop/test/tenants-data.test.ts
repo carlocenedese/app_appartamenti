@@ -217,6 +217,11 @@ describe('loadTenantPage', () => {
     expect(months[3]).toEqual({ month: '2027-01', state: 'after', successor: 'Chiara Quattro' });
     // No statement of the deposit yet (the core refuses or has no rate): no figure, no failure.
     expect(data.page.exitTotal).toBeUndefined();
+    // Every period of the stay is either computed or said as not computable, none lost.
+    expect([...data.page.settlements.map((s) => s.label), ...data.page.uncomputed].sort()).toEqual([
+      '2025-26',
+      '2026-27',
+    ]);
   });
 
   it('says missing, unreadable and unreachable', async () => {

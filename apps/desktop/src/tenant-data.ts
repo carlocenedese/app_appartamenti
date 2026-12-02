@@ -20,6 +20,7 @@ import {
   lastDayOfMonth,
   loadAll,
   loadDepositReturn,
+  withContractEnds,
 } from '@bollette/core';
 import type {
   Account,
@@ -268,7 +269,8 @@ export async function loadTenantPage(
 
     // The settlement of the periods a live stay of the tenant touches. A folder to check stops
     // the page; a period the core cannot compute is said as such.
-    const stays = tenancies.records.filter(
+    // (With the end of the contract for a stay without one, as «Inquilini» reads it.)
+    const stays = withContractEnds(tenancies.records, contracts.records).filter(
       (t) => t.tenantId === query.tenantId && t.apartmentId === apartment.id && t.deleted !== true,
     );
     const settlements: SettlementView[] = [];
@@ -304,6 +306,7 @@ export async function loadTenantPage(
       uncomputed,
       ...(exitTotal === undefined ? {} : { exitTotal }),
     });
+    // The line was found above: the page is there.
     return page === undefined ? { status: 'missing' } : { status: 'loaded', page };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };

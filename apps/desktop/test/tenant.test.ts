@@ -77,7 +77,7 @@ describe('renderTenant', () => {
       'Parziale',
       'Non incassato',
       'Da verificare',
-      '—Non ancora dovuto',
+      "—Non ancora dovuto · Dopo l'uscita · Non presente",
     ]);
   });
 
