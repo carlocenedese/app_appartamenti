@@ -22,6 +22,8 @@ export type TenantsState =
       view: TenantsView;
       periods: PeriodChoice[];
       onPeriod: (label: string) => void;
+      /** Drawn after a change of period: the focus goes back to the period. */
+      focusPeriod?: boolean;
     };
 
 /** The sign and the word of each situation, in the order of the legend. */
@@ -30,6 +32,13 @@ const SITUATIONS: Record<Situation, [string, string]> = {
   cessionario: ['soon', 'Cessionario'],
   uscita: ['todo', 'In uscita'],
   uscito: ['dash', 'Uscito'],
+};
+
+/** A dash that says its word on hover too, as the signs do. */
+const named = (word: string): HTMLElement => {
+  const node = dash(word);
+  node.title = word;
+  return node;
 };
 
 /** The sign of a situation: «—» for who has left (choice of user1, R429). */
@@ -85,7 +94,7 @@ function row(line: TenantLine): HTMLElement {
   );
   const deposit = el('td');
   const d = line.deposit;
-  if (d.state === 'non-impostata') deposit.append(dash('Caparra non impostata'));
+  if (d.state === 'non-impostata') deposit.append(named('Caparra non impostata'));
   else {
     deposit.append(
       el('span', 'list-title-plain', nbsp(formatEuro(d.amount))),
@@ -102,13 +111,13 @@ function row(line: TenantLine): HTMLElement {
   }
   // A short count goes in the middle (REGOLE §4).
   const notes = el('td', 'state');
-  if (line.notes === 0) notes.append(dash('Nessuna nota'));
+  if (line.notes === 0) notes.append(named('Nessuna nota'));
   else notes.textContent = `${String(line.notes)} ${line.notes === 1 ? 'nota' : 'note'}`;
   tr.append(who, situation, stay, rent, deposit, notes);
   return tr;
 }
 
-function table(view: TenantsView): HTMLElement {
+function table(view: TenantsView, period: string): HTMLElement {
   const th = (label: string, className = ''): HTMLElement => {
     const cell = el('th', className, label);
     cell.scope = 'col';
@@ -137,7 +146,7 @@ function table(view: TenantsView): HTMLElement {
   const wrap = el('div', 'table-wrap');
   wrap.tabIndex = 0;
   wrap.setAttribute('role', 'region');
-  wrap.setAttribute('aria-label', 'Inquilini del periodo');
+  wrap.setAttribute('aria-label', `Inquilini, ${period}`);
   wrap.append(node);
   return wrap;
 }
@@ -178,6 +187,8 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
   if (chosen !== null) chosen.value = view.label;
   const bar = el('div', 'settlement-bar');
   bar.append(choice);
+  const current = periods.find((p) => p.label === view.label);
+  const period = current === undefined ? view.label : periodName(current);
   const parts: HTMLElement[] = [bar];
   for (const h of view.handovers) {
     const box = el('section', 'banner banner-attention');
@@ -196,8 +207,8 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
   }
   parts.push(
     view.rows.length === 0
-      ? el('p', 'muted', `Nessun inquilino nel periodo ${view.label}.`)
-      : table(view),
+      ? el('p', 'muted', `Nessun inquilino nel periodo ${period}.`)
+      : table(view, period),
   );
   const foot = el('p', 'page-note');
   const glyph = el('span', 'icon icon-info');
@@ -208,4 +219,5 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
   );
   parts.push(foot);
   outlet.replaceChildren(...parts);
+  if (state.focusPeriod === true) chosen?.focus();
 }

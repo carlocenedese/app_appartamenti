@@ -55,6 +55,8 @@ export type SettlementState =
       apartmentName: string;
       today: ISODate;
       actions: SettlementActions;
+      /** Drawn after a change of period: the focus goes back to the period. */
+      focusPeriod?: boolean;
     };
 
 /** The sign and the word of each state, in the order of the legend. */
@@ -62,9 +64,10 @@ const STATES: Record<TenantState, [string, string]> = {
   saldato: ['ok', 'Saldato'],
   parziale: ['partial', 'Parziale'],
   'da-pagare': ['todo', 'Da pagare'],
-  'versato-in-piu': ['todo', 'Versato in più'],
+  // A sign each (testing of 2 December): paid, and more; settled later, with the deposit.
+  'versato-in-piu': ['ok-soft', 'Versato in più'],
   'da-restituire': ['refund', 'Da restituire'],
-  deposit: ['refund', 'Si restituisce con la caparra'],
+  deposit: ['soon', 'Si restituisce con la caparra'],
 };
 
 const money = (amount: Cents, className = 'amount'): HTMLElement =>
@@ -203,8 +206,10 @@ function box(view: SettlementView, annual: boolean): HTMLElement {
 function tenantsTable(view: SettlementView, apartmentId: string): HTMLElement[] {
   const months = view.rows.reduce((t, r) => t + r.months, 0);
   const head = el('div', 'section-head');
+  const title = el('h2', '', 'Inquilini');
+  title.id = 'conguaglio-inquilini';
   head.append(
-    el('h2', '', 'Inquilini'),
+    title,
     el(
       'span',
       'muted',
@@ -286,7 +291,10 @@ function tenantsTable(view: SettlementView, apartmentId: string): HTMLElement[] 
     link.href = `#/appartamenti/${encodeURIComponent(apartmentId)}/bollette`;
     td.append(facts, link);
     detail.append(td);
-    more.addEventListener('click', () => {
+    // The whole row opens it (REGOLE: what can be clicked is the whole row); the button for the
+    // keyboard.
+    tr.classList.add('clickable');
+    tr.addEventListener('click', () => {
       detail.hidden = !detail.hidden;
       more.setAttribute('aria-expanded', String(!detail.hidden));
       tr.classList.toggle('open', !detail.hidden);
@@ -314,6 +322,7 @@ function tenantsTable(view: SettlementView, apartmentId: string): HTMLElement[] 
   const tfoot = el('tfoot');
   tfoot.append(total);
   const table = el('table', 'table settlement-table');
+  table.setAttribute('aria-labelledby', title.id);
   table.append(thead, body, tfoot);
   const wrap = el('div', 'table-wrap');
   wrap.append(table);
@@ -403,12 +412,16 @@ function settlePanel(
   who.id = 'saldo-inquilino';
   for (const r of open) {
     const left = (r.settle?.main ?? 0) + (r.settle?.supplementary ?? 0);
+    // The mark closes what the closing holds, which does not count the settlement payments: with
+    // a payment, both amounts (testing of 2 December).
     const option = el(
       'option',
       '',
-      left < 0
-        ? `${r.name} · da restituire ${formatEuro(-left as Cents)}`
-        : `${r.name} · da saldare ${formatEuro(left as Cents)}`,
+      r.paid !== undefined
+        ? `${r.name} · conguaglio ${formatEuro(left as Cents)}, già versati ${formatEuro(r.paid)}`
+        : left < 0
+          ? `${r.name} · da restituire ${formatEuro(-left as Cents)}`
+          : `${r.name} · da saldare ${formatEuro(left as Cents)}`,
     );
     option.value = r.tenantId;
     who.append(option);
@@ -422,8 +435,14 @@ function settlePanel(
   error.setAttribute('role', 'alert');
   date.setAttribute('aria-describedby', error.id);
   const check = (): ISODate | undefined => {
-    const iso = parseDate(date.value);
-    error.textContent = iso === undefined ? 'Scrivi una data come 24/11/2026.' : '';
+    const read = parseDate(date.value);
+    const iso = read !== undefined && read <= today ? read : undefined;
+    error.textContent =
+      read === undefined
+        ? 'Scrivi una data come 24/11/2026.'
+        : iso === undefined
+          ? 'La data non può essere dopo oggi.'
+          : '';
     if (iso === undefined) date.setAttribute('aria-invalid', 'true');
     else date.removeAttribute('aria-invalid');
     return iso as ISODate | undefined;
@@ -545,6 +564,12 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
   if (view.rows.some((r) => r.settle !== undefined)) {
     const settle = btn('Segna un saldo', 'btn-primary');
     settle.addEventListener('click', () => {
+      // Open already: keep what was chosen.
+      const shown = slot.querySelector<HTMLElement>('.settle-panel h2');
+      if (shown !== null) {
+        shown.focus();
+        return;
+      }
       const panel = settlePanel(state, () => {
         slot.replaceChildren();
         settle.focus();
@@ -566,7 +591,13 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
     );
   }
   if (view.rows.length === 0) {
-    parts.push(el('p', 'muted', `Nessun inquilino nel periodo ${view.label}.`));
+    parts.push(
+      el(
+        'p',
+        'muted',
+        `Nessun inquilino nel periodo ${current === undefined ? view.label : periodName(current)}.`,
+      ),
+    );
   } else {
     parts.push(...tenantsTable(view, apartmentId));
   }
@@ -581,4 +612,5 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
   );
   parts.push(foot);
   outlet.replaceChildren(...parts);
+  if (state.focusPeriod === true) chosen?.focus();
 }

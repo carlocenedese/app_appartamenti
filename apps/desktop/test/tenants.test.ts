@@ -119,7 +119,28 @@ describe('renderTenants', () => {
       onPeriod: vi.fn(),
     });
     expect(outlet.querySelector('.banner')).toBeNull();
-    expect(texts('p.muted')).toEqual(['Nessun inquilino nel periodo 2026-27.']);
+    expect(texts('p.muted')).toEqual(['Nessun inquilino nel periodo Annualità 2026-27.']);
+  });
+
+  it('names the region by its period and says each dash on hover (testing of 2 December)', () => {
+    renderTenants(outlet, { kind: 'ready', view: VIEW, periods: PERIODS, onPeriod: vi.fn() });
+    expect(outlet.querySelector('.table-wrap')?.getAttribute('aria-label')).toBe(
+      'Inquilini, Annualità 2026-27',
+    );
+    const dashes = [...outlet.querySelectorAll('tbody .dash')];
+    expect(dashes.length).toBeGreaterThan(0);
+    for (const d of dashes) expect(d.getAttribute('title')).toBe(d.getAttribute('aria-label'));
+  });
+
+  it('gives the focus back to the period after a change of period', () => {
+    renderTenants(outlet, {
+      kind: 'ready',
+      view: VIEW,
+      periods: PERIODS,
+      onPeriod: vi.fn(),
+      focusPeriod: true,
+    });
+    expect(document.activeElement).toBe(outlet.querySelector('.settlement-bar select'));
   });
 
   it('shows loading, the error with Riprova and each state without data', () => {
