@@ -199,7 +199,13 @@ function familyRow(
     href:
       target === 'scadenze' || target === 'tasse'
         ? routeHash({ page: target })
-        : routeHash({ page: 'appartamento', apartmentId: apartment.id, tab: target }),
+        : routeHash({
+            page: 'appartamento',
+            apartmentId: apartment.id,
+            tab: target,
+            // The row names one period: its link opens that one.
+            ...(target === 'conguaglio' && period !== '' ? { period: period.trim() } : {}),
+          }),
   };
 }
 

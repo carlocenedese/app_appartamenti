@@ -184,7 +184,7 @@
   color: var(--testo-primario);
   text-decoration: none;
 }
-.shell .category-row:hover {
+.shell a.category-row:hover {
   background: var(--neutri-incavo);
 }
 .category-row .bill-text {
@@ -240,4 +240,8 @@
 }
 .shell .settlement-table tr.clickable:hover > * {
   background: var(--neutri-incavo);
+}
+/* Inside the row: the list clips what is outside it. */
+.shell .category-row:focus-visible {
+  outline-offset: -2px;
 }

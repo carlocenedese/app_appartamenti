@@ -452,3 +452,8 @@ body:has(.shell) {
   outline: 2px solid var(--fuoco);
   outline-offset: 2px;
 }
+/* `main` takes the focus after a change of page, for the keyboard to go on from there: it is not
+   a control, and its ring would show as a line under the content. */
+.shell main:focus-visible {
+  outline: none;
+}

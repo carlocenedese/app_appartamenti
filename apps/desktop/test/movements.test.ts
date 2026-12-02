@@ -172,6 +172,44 @@ describe('renderMovements', () => {
     expect(input.toast).toHaveBeenCalledWith('Movimento escluso.');
   });
 
+  it('says in the page when nothing could be excluded, and keeps the selection', async () => {
+    input.onExclude.mockResolvedValueOnce(['tx-1']);
+    draw();
+    const box = outlet.querySelector<HTMLInputElement>(
+      'tbody input[type="checkbox"]',
+    ) as HTMLInputElement;
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    button('Escludi con motivo').click();
+    await flush();
+    expect(input.toast).not.toHaveBeenCalled();
+    expect(input.onDone).not.toHaveBeenCalled();
+    expect(outlet.querySelector('[role="alert"]')?.textContent).toMatch(
+      /^Un movimento non si può escludere/,
+    );
+    expect(box.checked).toBe(true);
+    expect(button('Escludi con motivo').disabled).toBe(false);
+    expect(document.activeElement).toBe(button('Escludi con motivo'));
+  });
+
+  it('names the transfer of the panel, marks its row and closes with Annulla or Escape', async () => {
+    draw();
+    const opener = button('Scegli i mesi');
+    opener.click();
+    await flush();
+    const effect = outlet.querySelector('.effect') as HTMLElement;
+    expect(effect.textContent).toMatch(/Bonifico del \d\d\/\d\d\/\d{4} di € /);
+    expect(opener.closest('tr')?.classList.contains('selected')).toBe(true);
+    button('Annulla').click();
+    expect(effect.childElementCount).toBe(0);
+    expect(opener.closest('tr')?.classList.contains('selected')).toBe(false);
+    expect(document.activeElement).toBe(opener);
+    opener.click();
+    await flush();
+    effect.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(effect.childElementCount).toBe(0);
+  });
+
   it('says why a confirmation was refused, and keeps the focus', async () => {
     input.onConfirmBill.mockResolvedValueOnce({ status: 'refused', reason: 'transaction-used' });
     draw();
@@ -197,7 +235,8 @@ describe('renderMovements', () => {
     remember().dispatchEvent(new Event('change'));
     button('Conferma la proposta').click();
     await flush();
-    expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
+    // Beside the button, inside the panel.
+    expect(outlet.querySelector('.effect [role="alert"]')?.textContent).toBe(
       'Un mese è stato pagato nel frattempo: Robin ha riletto i mesi, controlla la proposta.',
     );
     expect(monthsFor).toHaveBeenCalledTimes(2);

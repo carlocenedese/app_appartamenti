@@ -78,7 +78,7 @@ beforeEach(() => {
     reload: vi.fn(),
   };
 });
-const draw = (over: Partial<SettlementView> = {}) =>
+const draw = (over: Partial<SettlementView> = {}, billsPeriod = '2025-26') =>
   renderSettlement(outlet, {
     kind: 'ready',
     view: view(over),
@@ -87,6 +87,7 @@ const draw = (over: Partial<SettlementView> = {}) =>
     apartmentName: 'Via dei Tigli',
     today: '2026-11-24' as ISODate,
     actions: actions as unknown as SettlementActions,
+    billsPeriod,
   });
 const texts = (selector: string) =>
   [...outlet.querySelectorAll(selector)].map((n) => n.textContent?.trim() ?? '');
@@ -287,6 +288,20 @@ describe('renderSettlement', () => {
       focusPeriod: true,
     });
     expect(document.activeElement).toBe(outlet.querySelector('.settlement-bar select'));
+  });
+
+  it('links to the bills only when they show this period', () => {
+    draw();
+    expect(new Set(texts('.settlement-detail a'))).toEqual(new Set(['Vedi le bollette']));
+    expect(outlet.querySelectorAll('a.category-row')).toHaveLength(2);
+    draw({}, '2026-27');
+    expect(outlet.querySelector('.settlement-detail a')).toBeNull();
+    expect(outlet.querySelector('a.category-row')).toBeNull();
+    expect(texts('.category-row .list-detail')).toEqual(['6 bollette', '3 avvisi']);
+    button('Segna un saldo').click();
+    expect(outlet.querySelector('.settle-panel h2')?.textContent).toBe(
+      'Segna un saldo · Annualità 2025-26',
+    );
   });
 
   it('names the period in words when nobody is in it', () => {

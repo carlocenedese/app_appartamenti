@@ -117,6 +117,9 @@ function markInvalid(control: HTMLElement, invalid: boolean): void {
   );
 }
 
+/** What was typed in a document not yet confirmed: it is there again when the document comes back. */
+const drafts = new WeakMap<ReviewDoc, Map<string, string>>();
+
 export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   const { docs } = input;
   outlet.classList.add('review');
@@ -260,6 +263,13 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     }
     const inputs = new Map<FieldName, HTMLInputElement | HTMLSelectElement>();
     const errors = new Map<FieldName, HTMLElement>();
+    const draft = drafts.get(doc) ?? new Map<string, string>();
+    drafts.set(doc, draft);
+    const keep = (name: string, control: HTMLInputElement | HTMLSelectElement): void => {
+      const typed = draft.get(name);
+      if (typed !== undefined) control.value = typed;
+      control.addEventListener('input', () => draft.set(name, control.value));
+    };
     const group = (title: string, list: ReviewField[]): void => {
       if (list.length === 0) return;
       form.append(el('p', 'overline', title));
@@ -283,6 +293,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
           if (field.name === 'amount') control.inputMode = 'decimal';
         }
         control.id = id;
+        keep(field.name, control);
         if (field.required) control.setAttribute('aria-required', 'true');
         const error = el('p', 'field-error');
         error.id = `${id}-errore`;
@@ -290,10 +301,13 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         control.setAttribute('aria-describedby', `${id}-segno ${error.id}`);
         control.addEventListener('focus', () => showPdf(field));
         // The check of a field starts when the person leaves it (REGOLE §7).
+        // With the other fields as they are now: the end of a period is read against its start.
         control.addEventListener('blur', () => {
-          const { errors: found } = correctionsFrom([field], { [field.name]: control.value });
-          error.textContent = found[0]?.message ?? '';
-          markInvalid(control, found.length > 0);
+          const typed: Partial<Record<FieldName, string>> = {};
+          for (const [name, other] of inputs) typed[name] = other.value;
+          const found = correctionsFrom(fields, typed).errors.find((e) => e.name === field.name);
+          error.textContent = found?.message ?? '';
+          markInvalid(control, found !== undefined);
         });
         const row = el('div', 'field-row');
         row.append(control, sign(field, `${id}-segno`));
@@ -322,6 +336,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     apartmentSelect.id = 'campo-appartamento';
     for (const a of input.apartments) addOption(apartmentSelect, a.name, a.id);
     apartmentSelect.value = doc.apartmentId;
+    keep('apartment', apartmentSelect);
     apartment.append(
       apartmentLabel,
       apartmentSelect,
@@ -345,9 +360,12 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     confirm.type = 'submit';
     confirm.setAttribute('form', 'review-form');
     form.id = 'review-form';
+    // Alone in the list there is nothing to skip to.
     const busy = (on: boolean): void => {
-      for (const b of [dismiss, skip, confirm]) b.disabled = on;
+      for (const b of [dismiss, confirm]) b.disabled = on;
+      skip.disabled = on || docs.length === 1;
     };
+    busy(false);
     skip.addEventListener('click', () => input.onShow((index + 1) % docs.length));
     dismiss.addEventListener('click', () => {
       busy(true);
@@ -388,7 +406,8 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         );
       }
       if (found.length > 0) {
-        inputs.get(found[0]?.name as FieldName)?.focus();
+        // The first one on the screen, not the first the model checks.
+        [...inputs].find(([name]) => found.some((e) => e.name === name))?.[1].focus();
         return;
       }
       busy(true);
@@ -435,27 +454,34 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     const actions = el('div', 'review-actions');
     const dismiss = el('button', 'btn btn-outline', 'Non è una bolletta');
     dismiss.type = 'button';
+    const skip = el('button', 'btn btn-outline', 'Salta per ora');
+    skip.type = 'button';
+    const busy = (on: boolean): void => {
+      dismiss.disabled = on;
+      skip.disabled = on || docs.length === 1;
+    };
+    busy(false);
     dismiss.addEventListener('click', () => {
-      dismiss.disabled = true;
+      busy(true);
       input.onDismiss(doc).then(
         (done) => {
-          if (done) input.onDone();
-          else {
-            dismiss.disabled = false;
+          if (done) {
+            input.toast('Documento messo da parte: non è una bolletta.');
+            input.onDone();
+          } else {
+            busy(false);
             dismiss.focus();
             problem.textContent =
               'Non è stato possibile metterlo da parte: la cartella va controllata.';
           }
         },
         () => {
-          dismiss.disabled = false;
+          busy(false);
           dismiss.focus();
           problem.textContent = 'Non è stato possibile metterlo da parte. Riprova tra poco.';
         },
       );
     });
-    const skip = el('button', 'btn btn-outline', 'Salta per ora');
-    skip.type = 'button';
     skip.addEventListener('click', () => input.onShow((index + 1) % docs.length));
     actions.append(dismiss, skip);
     right.append(problem, actions);

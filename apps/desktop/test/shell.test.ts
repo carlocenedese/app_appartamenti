@@ -45,6 +45,17 @@ describe('routes', () => {
     expect(parseRoute('#/appartamenti/a1/')).toEqual(parseRoute('#/appartamenti/a1'));
     expect(parseRoute('#/tasse/')).toEqual({ page: 'tasse' });
     expect(parseRoute('#/appartamenti/a1/boh')).toEqual({ page: 'home' });
+    // A settlement period after «conguaglio» only (plan 41).
+    const named: Route = {
+      page: 'appartamento',
+      apartmentId: 'a1',
+      tab: 'conguaglio',
+      period: '2025-26',
+    };
+    expect(routeHash(named)).toBe('#/appartamenti/a1/conguaglio/2025-26');
+    expect(parseRoute(routeHash(named))).toEqual(named);
+    expect(parseRoute('#/appartamenti/a1/bollette/2025-26')).toEqual({ page: 'home' });
+    expect(parseRoute('#/appartamenti/a1/conguaglio/2025-26/x')).toEqual({ page: 'home' });
     expect(parseRoute('')).toEqual({ page: 'home' });
     expect(parseRoute('#primo-avvio')).toEqual({ page: 'home' });
     expect(parseRoute('#/appartamenti/%E0%A4%A')).toEqual({ page: 'home' });
@@ -126,6 +137,12 @@ describe('renderShell', () => {
     select.value = '';
     select.dispatchEvent(new Event('change'));
     expect(chosen).toEqual(['a 2', null]);
+  });
+
+  it('shows «Tutti gli appartamenti» for an apartment that is not there', () => {
+    render({ page: 'appartamento', apartmentId: 'boh', tab: 'affitti' });
+    const select = root.querySelector('.topbar select') as HTMLSelectElement;
+    expect(select.selectedOptions[0]?.textContent).toBe('Tutti gli appartamenti');
   });
 
   it('draws breadcrumbs, name and the eight tabs of an apartment', () => {

@@ -753,6 +753,17 @@ export async function showShellDemo(): Promise<void> {
   let focus: 'none' | 'main' | 'selector' = 'none';
   const draw = (): HTMLElement => {
     const route = parseRoute(location.hash);
+    // A link that names a settlement period opens that one, once: then the choice made in the tab
+    // stays (R428). An address that is not known shows the Home: it says so.
+    if (route.page === 'appartamento' && route.period !== undefined) {
+      settlementPeriod.set(route.apartmentId, route.period);
+    }
+    const address = routeHash(
+      route.page === 'appartamento'
+        ? { page: route.page, apartmentId: route.apartmentId, tab: route.tab }
+        : route,
+    );
+    if (location.hash !== address) history.replaceState(null, '', address);
     const { outlet, main } = renderShell(root, {
       route,
       apartments: data?.apartments ?? [],
@@ -820,6 +831,12 @@ export async function showShellDemo(): Promise<void> {
       }
     } else if (route.page !== 'appartamento') {
       outlet.append(el('h1', '', pageTitle(route.page)));
+      if (route.page !== 'impostazioni') {
+        outlet.append(el('p', 'muted', 'Questa pagina non è ancora pronta.'));
+      }
+    } else if (data?.apartments.some((a) => a.id === route.apartmentId) === true) {
+      // The tabs still to come say so, as the pages of the side bar do.
+      outlet.append(el('p', 'muted', 'Questa scheda non è ancora pronta.'));
     }
     if (route.page === 'impostazioni') {
       const card = el('section');
@@ -954,6 +971,7 @@ export async function showShellDemo(): Promise<void> {
         settlementPeriod.set(apartmentId, result.view.label);
         const io = settlementIo;
         const q = { apartmentId, periodLabel: result.view.label };
+        const billsPeriod = data?.facts.find((f) => f.id === apartmentId)?.periods[0]?.label;
         // In the browser nothing is written: the actions say so.
         const none = (): Promise<ActionOutcome> =>
           Promise.resolve({
@@ -968,6 +986,8 @@ export async function showShellDemo(): Promise<void> {
           apartmentName: result.apartmentName,
           today,
           focusPeriod,
+          // «Bollette» shows the period in course only: the links go there when it is this one.
+          ...(billsPeriod === undefined ? {} : { billsPeriod }),
           actions: {
             period: (label) => {
               settlementPeriod.set(apartmentId, label);
@@ -1048,7 +1068,19 @@ export async function showShellDemo(): Promise<void> {
     const content = el('div', 'page');
     const heading = el('h1', '', 'Da rivedere');
     heading.tabIndex = -1;
-    outlet.replaceChildren(heading, reviewTabs('movimenti'), content);
+    // The same head as «Documenti»: the tabs do not jump from one to the other.
+    const head = el('header', 'page-head');
+    const text = el('div', 'page-head-text');
+    text.append(
+      heading,
+      el(
+        'p',
+        'muted',
+        'I movimenti che aspettano la tua conferma: finché non li confermi, non entrano nei dati.',
+      ),
+    );
+    head.append(text);
+    outlet.replaceChildren(head, reviewTabs('movimenti'), content);
     content.append(el('p', 'muted', 'Carico i movimenti…'));
     const io = movementsIo;
     if (io === undefined) {

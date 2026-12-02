@@ -203,3 +203,10 @@
   width: 16px;
   height: 16px;
 }
+/* At the smallest window the table fits: tighter cells, no sideways scroll. */
+@media (max-width: 1100px) {
+  .shell .apartments-table th,
+  .shell .apartments-table td {
+    padding-inline: var(--spazio-8);
+  }
+}

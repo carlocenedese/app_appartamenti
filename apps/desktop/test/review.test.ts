@@ -158,6 +158,28 @@ describe('renderReview', () => {
     expect(field('dueDate').hasAttribute('aria-invalid')).toBe(false);
   });
 
+  it('reads the end of the period against its start when the person leaves it', () => {
+    draw();
+    field('periodStart').value = '01/12/2026';
+    field('periodEnd').value = '01/11/2026';
+    field('periodEnd').dispatchEvent(new Event('blur'));
+    expect(outlet.querySelector('#campo-periodEnd-errore')?.textContent).toBe(
+      'Il periodo finisce prima di cominciare.',
+    );
+  });
+
+  it('keeps what was typed when the document comes back, and has nothing to skip to alone', () => {
+    draw();
+    field('supplier').value = 'Luce Nuova';
+    field('supplier').dispatchEvent(new Event('input'));
+    draw();
+    expect(field('supplier').value).toBe('Luce Nuova');
+    expect(button('Salta per ora').disabled).toBe(false);
+    input.docs = [doc()];
+    draw();
+    expect(button('Salta per ora').disabled).toBe(true);
+  });
+
   it('confirms with the corrections and the apartment chosen, then moves on', async () => {
     draw();
     field('dueDate').value = '21/12/2026';
@@ -213,6 +235,7 @@ describe('renderReview', () => {
     expect(button('Conferma la bolletta')).toBeUndefined();
     button('Non è una bolletta').click();
     await flush();
+    expect(input.toast).toHaveBeenCalledWith('Documento messo da parte: non è una bolletta.');
     expect(input.onDone).toHaveBeenCalledOnce();
   });
 

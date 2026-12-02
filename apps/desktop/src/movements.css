@@ -108,3 +108,13 @@
   height: 18px;
   margin-top: 2px;
 }
+/* The box of a row: 18 px inside a target of 32 (REGOLE, rows). */
+.shell .table input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin: 7px;
+}
+/* The row the panel «Effetto della conferma» is about. */
+.shell .table tr.selected > td {
+  background: var(--neutri-incavo);
+}

@@ -116,6 +116,11 @@
   border: 2px solid var(--pericolo-base);
   padding: 0 11px;
 }
+/* Both at once: the error and where the keyboard is (REGOLE §6, testing of 2 December). */
+.shell .field-input[aria-invalid]:focus-visible {
+  outline: 2px solid var(--fuoco);
+  outline-offset: 2px;
+}
 .shell .field-help {
   color: var(--testo-secondario);
   font-size: var(--tipo-piccolo);
