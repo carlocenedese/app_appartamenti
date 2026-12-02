@@ -1,7 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createWorkspace, isoDate } from '@bollette/core';
-import type { Instalment, PayableItem } from '@bollette/core';
-import { loadPayables, payableRows } from '../src/payables-data';
+import { PayableSchema, createWorkspace, isoDate, loadAll } from '@bollette/core';
+import type { Cents, Instalment, PayableItem } from '@bollette/core';
+import {
+  addPayable,
+  editPayable,
+  loadPayables,
+  markPayablePaid,
+  payableRows,
+  repeatPayableItem,
+  setPayableAmount,
+} from '../src/payables-data';
+import type { PayableFields, PayablesIo } from '../src/payables-data';
+import { recentOperations, undoAutomatic } from '../src/notifications';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -25,6 +35,7 @@ describe('payableRows', () => {
     const rows = payableRows({
       apartments: APARTMENTS,
       instalments: [],
+      payables: [],
       items: [
         item({ id: 'scad-2', state: 'in-ritardo', dueDate: isoDate('2026-10-30') }),
         item({
@@ -51,6 +62,7 @@ describe('payableRows', () => {
     const rows = payableRows({
       apartments: APARTMENTS,
       instalments: [],
+      payables: [],
       items: [imu('g/1/2026/1'), imu('g/1/2026/2', { check: 'da-riconciliare' }), imu('h/2026/1')],
     });
     // A group may hold a slash: year and rate are the last two parts.
@@ -77,6 +89,7 @@ describe('payableRows', () => {
     const rows = payableRows({
       apartments: APARTMENTS,
       instalments,
+      payables: [],
       items: [
         item({ source: 'instalment', kind: 'condominio', id: 'i1' }),
         item({ source: 'instalment', kind: 'tari', id: 'i2' }),
@@ -179,5 +192,272 @@ describe('loadPayables', () => {
     // A save cut short: a record is not the one its operation in the journal left.
     fs.put(`${ROOT}/_app/dati/user/u-1.json`, '{"id":"u-1"}');
     expect(await loadPayables(store, { today: TODAY })).toEqual({ status: 'inconsistent' });
+  });
+});
+
+describe('the facts and the writes of an item typed by hand (plan 44)', () => {
+  const ROOT = '/Dropbox/Gruppo';
+  const TODAY = isoDate('2026-11-24');
+  let fs: MemoryFs;
+  let store: TauriStore;
+  let io: PayablesIo;
+  const put = (kind: string, value: Record<string, unknown> & { id: string }) =>
+    fs.put(
+      `${ROOT}/_app/dati/${kind}/${value.id}.json`,
+      JSON.stringify({ v: 1, rev: 1, ...value }),
+    );
+  const stored = async (id: string) =>
+    (await loadAll(store, 'payable', PayableSchema)).records.find((p) => p.id === id);
+  const rowsOf = async () => {
+    const data = await loadPayables(store, { today: TODAY });
+    if (data.status !== 'loaded') throw new Error(data.status);
+    return data;
+  };
+  const STALE = 'I dati sono cambiati: riapri «Scadenze e pagamenti» e riprova.';
+  const FIELDS: PayableFields = {
+    apartmentId: 'a1',
+    kind: 'bollo',
+    dueDate: isoDate('2027-03-01'),
+    repeatYearly: false,
+  };
+
+  beforeEach(async () => {
+    fs = new MemoryFs();
+    fs.dirs.add('/Dropbox');
+    fs.dirs.add(ROOT);
+    store = new TauriStore(ROOT, fs);
+    let n = 0;
+    const newId = () => `op-${String(n++)}`;
+    const clock = () => '2026-11-13T10:00:00.000Z';
+    await createWorkspace(
+      store,
+      { workspaceId: 'ws-1', name: 'Gruppo', user: { id: 'u-1', name: 'Utente' } },
+      [],
+      clock,
+      newId,
+    );
+    io = { store, profileId: 'u-1', clock, newId };
+    // Written the other way round: the panel lists them by name.
+    for (const [id, name] of [
+      ['a2', 'Beta'],
+      ['a1', 'Alfa'],
+    ] as const) {
+      put('apartment', {
+        id,
+        name,
+        locatore: 'Elena',
+        posti: 3,
+        annualitaStart: { month: 10, day: 1 },
+      });
+    }
+  });
+
+  it('gives the apartments for the panel, and for each item typed by hand what it holds', async () => {
+    expect(await addPayable(io, { ...FIELDS, repeatYearly: true, taxVoice: 'registro' })).toEqual({
+      ok: true,
+      text: 'Voce aggiunta.',
+    });
+    const data = await rowsOf();
+    expect(data.apartments).toEqual([
+      { id: 'a1', name: 'Alfa' },
+      { id: 'a2', name: 'Beta' },
+    ]);
+    expect(data.rows.map((r) => r.edit)).toEqual([
+      {
+        apartmentId: 'a1',
+        kind: 'bollo',
+        repeatYearly: true,
+        taxVoice: 'registro',
+        repeatable: true,
+      },
+    ]);
+    // An IMU rate or an instalment has nothing to edit here.
+    expect(
+      payableRows({
+        apartments: [],
+        instalments: [],
+        payables: [],
+        items: [item({ source: 'imu', kind: 'imu', id: 'g/2026/1' })],
+      })[0]?.edit,
+    ).toBeUndefined();
+  });
+
+  it('adds an item once: the same again is said, not written', async () => {
+    await addPayable(io, FIELDS);
+    expect(await addPayable(io, FIELDS)).toEqual({ ok: false, text: 'Questa voce c’è già.' });
+    expect((await rowsOf()).rows).toHaveLength(1);
+  });
+
+  it('types the amount without losing the year, the tax voice and the repetition', async () => {
+    await addPayable(io, { ...FIELDS, taxYear: 2027, taxVoice: 'cedolare', repeatYearly: true });
+    const [row] = (await rowsOf()).rows;
+    if (row === undefined) throw new Error('no row');
+    expect(await setPayableAmount(io, row.id, 1600 as Cents)).toEqual({
+      ok: true,
+      text: 'Importo salvato.',
+    });
+    expect(await stored(row.id)).toMatchObject({
+      expected: 1600,
+      taxYear: 2027,
+      taxVoice: 'cedolare',
+      repeatYearly: true,
+      dueDate: '2027-03-01',
+    });
+    expect(await setPayableAmount(io, 'scad-altro', 1 as Cents)).toEqual({
+      ok: false,
+      text: STALE,
+    });
+    expect(await setPayableAmount(io, row.id, 0 as Cents)).toEqual({
+      ok: false,
+      text: 'L’importo deve essere maggiore di zero.',
+    });
+  });
+
+  it('changes an item; a kind that is its own tax voice drops the one chosen', async () => {
+    await addPayable(io, { ...FIELDS, taxVoice: 'registro' });
+    const [row] = (await rowsOf()).rows;
+    if (row === undefined) throw new Error('no row');
+    const same = { ...FIELDS, taxVoice: 'registro' as const };
+    expect(await editPayable(io, row.id, same)).toEqual({
+      ok: false,
+      text: 'Niente da salvare: la voce è già così.',
+    });
+    expect(
+      await editPayable(io, row.id, { ...same, kind: 'cedolare', expected: 9000 as Cents }),
+    ).toEqual({ ok: true, text: 'Voce salvata.' });
+    const after = await stored(row.id);
+    expect(after).toMatchObject({ kind: 'cedolare', expected: 9000 });
+    expect(after?.taxVoice).toBeUndefined();
+    // An id that is not there is not created by a change.
+    expect(await editPayable(io, 'scad-altro', FIELDS)).toEqual({ ok: false, text: STALE });
+    expect(await editPayable(io, row.id, { ...FIELDS, taxYear: 0 })).toEqual({
+      ok: false,
+      text: 'L’anno non è valido.',
+    });
+    expect((await rowsOf()).rows).toHaveLength(1);
+    expect(await editPayable(io, row.id, { ...FIELDS, apartmentId: 'a9' })).toEqual({
+      ok: false,
+      text: 'Questo appartamento non è più nel gruppo: scegline un altro.',
+    });
+  });
+
+  it('marks an item paid on a day, once', async () => {
+    await addPayable(io, { ...FIELDS, dueDate: isoDate('2026-10-30'), expected: 6700 as Cents });
+    const [row] = (await rowsOf()).rows;
+    if (row === undefined) throw new Error('no row');
+    expect(row.state).toBe('in-ritardo');
+    expect(await markPayablePaid(io, row.id, isoDate('2026-11-20'))).toEqual({
+      ok: true,
+      text: 'Voce segnata pagata. Si annulla da Notifiche.',
+    });
+    const [paid] = (await rowsOf()).rows;
+    expect([paid?.state, paid?.paidOn]).toEqual(['pagata', '2026-11-20']);
+    expect(await markPayablePaid(io, row.id, isoDate('2026-11-21'))).toEqual({
+      ok: false,
+      text: 'Questa voce è già segnata pagata.',
+    });
+  });
+
+  it('repeats an item marked for it, once: then «Ripeti» is no longer offered', async () => {
+    await addPayable(io, { ...FIELDS, taxYear: 2027, repeatYearly: true });
+    await addPayable(io, { ...FIELDS, kind: 'altro' });
+    const before = (await rowsOf()).rows;
+    const first = before.find((r) => r.kind === 'bollo');
+    const plain = before.find((r) => r.kind === 'altro');
+    if (first === undefined || plain === undefined) throw new Error('no rows');
+    expect([first.edit?.repeatable, plain.edit?.repeatable]).toEqual([true, false]);
+    const next = { dueDate: isoDate('2028-03-01') };
+    // The mark was taken off elsewhere since the page was read.
+    expect(await repeatPayableItem(io, plain.id, next)).toEqual({ ok: false, text: STALE });
+    expect(await repeatPayableItem(io, first.id, next)).toEqual({
+      ok: true,
+      text: 'Voce ripetuta: la nuova è nell’elenco.',
+    });
+    const after = (await rowsOf()).rows;
+    expect(after).toHaveLength(3);
+    expect(after.find((r) => r.id === first.id)?.edit?.repeatable).toBe(false);
+    // Nothing is copied from the item before but its kind, apartment and mark.
+    const made = after.find((r) => r.dueDate === '2028-03-01');
+    expect([made?.kind, made?.taxYear, made?.expected, made?.edit?.repeatable]).toEqual([
+      'bollo',
+      undefined,
+      undefined,
+      true,
+    ]);
+    expect(await repeatPayableItem(io, first.id, next)).toEqual({
+      ok: false,
+      text: 'La voce dell’anno dopo c’è già.',
+    });
+  });
+
+  it('what was written is taken back from «Notifiche», the latest change first', async () => {
+    await addPayable(io, { ...FIELDS, dueDate: isoDate('2026-10-30'), expected: 6700 as Cents });
+    const [row] = (await rowsOf()).rows;
+    if (row === undefined) throw new Error('no row');
+    await markPayablePaid(io, row.id, isoDate('2026-11-20'));
+    const offered = async () =>
+      (await recentOperations(store))
+        .filter((o) => o.undoable)
+        .map((o) => [o.id, o.summary] as const);
+    const [paid, added] = await offered();
+    expect([paid?.[1], added?.[1]]).toEqual([
+      'Segnata pagata una scadenza.',
+      'Salvata una scadenza.',
+    ]);
+    if (paid === undefined || added === undefined) throw new Error('no operations');
+    // The item was changed since it was added: that change goes first.
+    expect(await undoAutomatic(store, added[0], io)).toBe('refused-change');
+    expect(await undoAutomatic(store, paid[0], io)).toBe('undone-change');
+    expect((await rowsOf()).rows.map((r) => r.state)).toEqual(['in-ritardo']);
+    // An undo is not offered twice, nor is the undo itself.
+    expect((await offered()).map(([id]) => id)).toEqual([added[0]]);
+    expect(await undoAutomatic(store, paid[0], io)).toBe('refused-change');
+    // The operation had made the item: it is gone, and said so.
+    expect(await undoAutomatic(store, added[0], io)).toBe('undone-new');
+    expect((await rowsOf()).rows).toEqual([]);
+    expect(await offered()).toEqual([]);
+  });
+
+  it('an item is not taken back while the one repeated from it is there', async () => {
+    await addPayable(io, { ...FIELDS, repeatYearly: true });
+    const [first] = (await rowsOf()).rows;
+    if (first === undefined) throw new Error('no row');
+    await repeatPayableItem(io, first.id, { dueDate: isoDate('2028-03-01') });
+    const [repeated, added] = (await recentOperations(store)).filter((o) => o.undoable);
+    if (repeated === undefined || added === undefined) throw new Error('no operations');
+    expect([repeated.summary, added.summary]).toEqual([
+      'Ripetuta una scadenza.',
+      'Salvata una scadenza.',
+    ]);
+    // Another record, so nothing «later» on the same one: only the guard of the core stops it.
+    expect(await undoAutomatic(store, added.id, io)).toBe('refused-change');
+    expect((await rowsOf()).rows).toHaveLength(2);
+    expect(await undoAutomatic(store, repeated.id, io)).toBe('undone-new');
+    expect(await undoAutomatic(store, added.id, io)).toBe('undone-new');
+    expect((await rowsOf()).rows).toEqual([]);
+  });
+
+  it('a record that cannot be read refuses the undo: trying again would not help', async () => {
+    await addPayable(io, FIELDS);
+    const [added] = (await recentOperations(store)).filter((o) => o.undoable);
+    if (added === undefined) throw new Error('no operation');
+    fs.put(`${ROOT}/_app/dati/payable/scad-9.json`, '{ not json');
+    expect(await undoAutomatic(store, added.id, io)).toBe('refused-change');
+  });
+
+  it('a failure of the folder while taking back is not told as a refusal', async () => {
+    await addPayable(io, FIELDS);
+    const [added] = (await recentOperations(store)).filter((o) => o.undoable);
+    if (added === undefined) throw new Error('no operation');
+    fs.writeText = () => Promise.reject(new Error('disk'));
+    await expect(undoAutomatic(store, added.id, io)).rejects.toThrow('disk');
+  });
+
+  it('writes nothing while the folder must be checked, and says so', async () => {
+    fs.put(`${ROOT}/_app/dati/user/u-1.json`, '{"id":"u-1"}');
+    expect(await addPayable(io, FIELDS)).toEqual({
+      ok: false,
+      text: 'La cartella va controllata: per ora non si può scrivere.',
+    });
   });
 });

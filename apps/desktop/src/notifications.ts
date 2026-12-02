@@ -1,14 +1,17 @@
 /**
  * «Notifiche» (plan 31, asked by user1 on 30 November 2026; not drawn in Figma yet): what Robin
  * did by itself and the latest changes of the group, from the journal, with «Annulla» on a bill
- * registered by itself (its PDF goes back to Da_smistare), and the updates of the app. A view
- * and its data: the journal lines are the core's Italian summaries, never command-line text.
+ * registered by itself (its PDF goes back to Da_smistare) and on what a person wrote in
+ * «Scadenze e pagamenti» (plan 44), and the updates of the app. A view and its data: the journal
+ * lines are the core's Italian summaries, never command-line text.
  */
 import {
   ApartmentSchema,
   BillSchema,
+  ClosingUndoError,
   InstalmentSchema,
   PaymentSchema,
+  UnreadableRecordsError,
   billFileMove,
   cancelAutomaticPayment,
   latestOperationByPath,
@@ -17,6 +20,9 @@ import {
   readJournal,
   recordPath,
   undoBillImport,
+  undoBlockedBy,
+  undoOperation,
+  undoTargetOf,
 } from '@bollette/core';
 import type { Operation } from '@bollette/core';
 import type { Store } from '@bollette/core';
@@ -41,6 +47,11 @@ const RECONCILE_RUNS = new Set([
  * core yet (R422).
  */
 const RECONCILE_AUTO = new Set(['income.reconcile']);
+/**
+ * What a person wrote in «Scadenze e pagamenti» (plan 44): the core has no other way to take
+ * back an item added or marked paid by mistake than the undo of its operation.
+ */
+const BY_HAND = new Set(['payable.save', 'payable.repeat', 'payable.paid']);
 
 /** The ids of the payments an automatic run wrote. */
 function runPayments(operation: Operation): string[] {
@@ -60,8 +71,8 @@ export interface RecentOperation {
   /** Done by Robin when the folder was read, not by a person. */
   automatic: boolean;
   /**
-   * «Annulla» is offered: a bill registered by itself that is still there, or a run of the
-   * incomes with a payment still as it wrote it.
+   * «Annulla» is offered: a bill registered by itself that is still there, a run of the incomes
+   * with a payment still as it wrote it, or a write of «Scadenze e pagamenti» still in force.
    */
   undoable: boolean;
 }
@@ -96,18 +107,22 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
         summary: operation.summary,
         automatic,
         // Something it wrote is still there (a run: a payment of its own).
-        undoable: RECONCILE_AUTO.has(operation.kind)
-          ? runPayments(operation).some(
-              (id) => live.has(id) && latest.get(recordPath('payment', id))?.id === operation.id,
-            )
-          : AUTO.has(operation.kind) && ids.some((id) => id !== undefined && live.has(id)),
+        undoable: BY_HAND.has(operation.kind)
+          ? // In force and never undone. A later change of the same item is refused by the core
+            // when asked, and said in the row.
+            undoTargetOf(operations, operation)?.id === operation.id
+          : RECONCILE_AUTO.has(operation.kind)
+            ? runPayments(operation).some(
+                (id) => live.has(id) && latest.get(recordPath('payment', id))?.id === operation.id,
+              )
+            : AUTO.has(operation.kind) && ids.some((id) => id !== undefined && live.has(id)),
       };
     });
 }
 
 /** Nothing was written: the page stays as it is, with the reason under the button. */
 export const undoWrote = (result: UndoAutomaticResult): boolean =>
-  result !== 'refused' && result !== 'refused-run';
+  result !== 'refused' && result !== 'refused-run' && result !== 'refused-change';
 
 export type UndoAutomaticResult =
   | 'undone'
@@ -122,9 +137,18 @@ export type UndoAutomaticResult =
   /** Some of them only: the others were changed since, or something depends on them. */
   | 'partial-run'
   /** None of them: changed since, something depends on them, or the folder to repair. */
-  | 'refused-run';
+  | 'refused-run'
+  /** A write of «Scadenze e pagamenti» taken back: the item is as it was before. */
+  | 'undone-change'
+  /** The same, of an item that the operation had made: it is no longer there. */
+  | 'undone-new'
+  /** Not taken back: the item was changed since, or the folder is to repair. */
+  | 'refused-change';
 
-/** Undoes the registration made by itself in `operationId`, and brings its PDF back. */
+/**
+ * Undoes `operationId`: a registration made by itself (its PDF goes back), the payments of an
+ * automatic run, or a write of «Scadenze e pagamenti».
+ */
 export async function undoAutomatic(
   store: Store & Pick<TauriStore, 'moveFile'>,
   operationId: string,
@@ -143,6 +167,29 @@ export async function undoAutomatic(
     }
     if (cancelled === 0) return 'refused-run';
     return refused === 0 ? 'undone-run' : 'partial-run';
+  }
+  if (operation !== undefined && BY_HAND.has(operation.kind)) {
+    try {
+      // The guards of the core's own command (`annulla-riconciliazione`): nothing live may
+      // point at what the operation wrote.
+      if ((await undoBlockedBy(store, operation.id)).length > 0) return 'refused-change';
+      await undoOperation(store, operation.id, who.profileId, who.clock, who.newId);
+    } catch (error) {
+      // What the core refuses without writing, told apart as its command does: undone already,
+      // changed since, a record not as the journal left it; and a folder with a record that
+      // cannot be read, where trying again never helps. Anything else is a failure, said as
+      // such by the page.
+      const text = error instanceof Error ? error.message : '';
+      if (
+        error instanceof ClosingUndoError ||
+        error instanceof UnreadableRecordsError ||
+        /was already undone|depend on it|^Cannot undo:/.test(text)
+      ) {
+        return 'refused-change';
+      }
+      throw error;
+    }
+    return operation.changes.every((c) => c.before === undefined) ? 'undone-new' : 'undone-change';
   }
   if (operation === undefined || !AUTO.has(operation.kind)) return 'refused';
   type After = { id?: string; fileHash?: string; fileDocument?: { pages: [number, number] } };
@@ -199,6 +246,10 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'partial-run': 'Annullato in parte: i pagamenti cambiati dopo restano come sono.',
   'refused-run':
     'Non si può annullare: i pagamenti sono cambiati dopo, o la cartella va controllata.',
+  'undone-change': 'Annullato: la voce è tornata com’era prima.',
+  'undone-new': 'Annullato: la voce non c’è più.',
+  'refused-change':
+    'Non si può annullare: prima vanno annullate le modifiche fatte dopo su questa voce, o la cartella va controllata.',
   'undone-empty-left':
     'Registrazione annullata. Il PDF è rimasto nella cartella della bolletta e in Da_smistare ' +
     "c'è un file vuoto con il suo nome: togli il file vuoto e sposta il PDF in Da_smistare.",

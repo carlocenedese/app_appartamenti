@@ -668,7 +668,13 @@ export function demoPayables(): PayablesData {
   });
   return {
     status: 'loaded',
-    rows: payableRows({ items, apartments: r.apartments, instalments: r.instalments }),
+    rows: payableRows({
+      items,
+      apartments: r.apartments,
+      instalments: r.instalments,
+      payables: r.payables,
+    }),
+    apartments: [...DEMO_APARTMENTS].sort((a, b) => a.name.localeCompare(b.name, 'it')),
   };
 }
 
@@ -757,8 +763,8 @@ function payableRecords() {
       dueDate: '2026-10-30',
       expected: 6700,
     },
-    // An amount still to type.
-    { id: 'scad-2', apartmentId: 'demo-2', kind: 'f24', dueDate: '2027-01-31' },
+    // An amount still to type, of an item that comes back every year.
+    { id: 'scad-2', apartmentId: 'demo-2', kind: 'f24', dueDate: '2027-01-31', repeatYearly: true },
   ].map((p) => ({ ...record, ...p })) as Payable[];
   return { apartments, imuYears, classes, transactions, instalments, matches, payables };
 }

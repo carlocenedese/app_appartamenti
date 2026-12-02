@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import type { ISODate } from '@bollette/core';
+import type { Cents, ISODate } from '@bollette/core';
 import { loadBillsData } from '../src/bills-data';
 import { DEMO_APARTMENTS, DEMO_TODAY, demoPayables } from '../src/demo-data';
 import { assessFolder } from '../src/folder-data';
 import { loadHomeData } from '../src/home-data';
+import { homeModel } from '../src/home-model';
 import { readInbox } from '../src/inbox';
 import { autoReconcile, confirmMonths, loadMovements, monthsFor } from '../src/movements-data';
-import { loadPayables } from '../src/payables-data';
+import {
+  addPayable,
+  loadPayables,
+  markPayablePaid,
+  repeatPayableItem,
+  setPayableAmount,
+} from '../src/payables-data';
 import { loadRentData } from '../src/rent-data';
 import { confirmDoc, loadReviewDocs } from '../src/review-data';
 import { loadSettlementData } from '../src/settlement-data';
@@ -142,5 +149,44 @@ describe('the trial folder of the browser (plan 45)', () => {
       }),
     ).toEqual({ status: 'done' });
     expect(await stateOf()).toBe('paid');
+  });
+
+  it('the writes of «Scadenze»: the late item marked paid leaves the Home (plan 44)', async () => {
+    const t = await opened();
+    const lateOnHome = async () =>
+      homeModel(loaded(await loadHomeData(t.store, { today, userId: t.userId }))).rows.filter(
+        (r) => r.icon === 'deadlines' && r.level === 'late',
+      );
+    const typed = async () =>
+      loaded(await loadPayables(t.store, { today })).rows.filter((r) => r.edit !== undefined);
+    const [late, f24] = await typed();
+    if (late === undefined || f24 === undefined) throw new Error('no items');
+    expect([late.state, f24.expected, f24.edit?.repeatable]).toEqual([
+      'in-ritardo',
+      undefined,
+      true,
+    ]);
+    expect(await lateOnHome()).toHaveLength(1);
+    expect(await markPayablePaid(io(t), late.id, today)).toMatchObject({ ok: true });
+    expect(await lateOnHome()).toEqual([]);
+    expect(await setPayableAmount(io(t), f24.id, 12000 as Cents)).toMatchObject({ ok: true });
+    expect(
+      await repeatPayableItem(io(t), f24.id, { dueDate: '2028-01-31' as ISODate }),
+    ).toMatchObject({ ok: true });
+    expect(
+      await addPayable(io(t), {
+        apartmentId: late.edit?.apartmentId ?? '',
+        kind: 'bollo',
+        dueDate: '2027-03-01' as ISODate,
+        repeatYearly: false,
+      }),
+    ).toMatchObject({ ok: true });
+    expect((await typed()).map((r) => [r.kind, r.state, r.expected, r.edit?.repeatable])).toEqual([
+      ['registro', 'pagata', 6700, false],
+      ['f24', 'da-pagare', 12000, false],
+      ['bollo', 'da-pagare', undefined, false],
+      ['f24', 'da-pagare', undefined, true],
+    ]);
+    expect(await assessFolder(t.store)).toEqual([]);
   });
 });
