@@ -173,7 +173,8 @@ export async function openTrialFolder(): Promise<TrialFolder> {
     for (const r of list) await put(kind, completed(kind, r as Loose));
   }
   for (const id of flats) {
-    // No record of the bank profile: it is only needed to read a statement file, and none is.
+    // No record of the bank profile: without it the core reads no statement file and does not
+    // tell an F24 among the debits. Neither happens here: the F24s are already classified.
     await put('account', {
       id: account(id),
       apartmentId: id,
