@@ -34,6 +34,7 @@ const USER = 'u-1';
 const FLAT = 'demo-1';
 // The fictitious POD of the fixtures (fixtures/README.md).
 const POD = 'IT001E12345678';
+const PDR = '12345678901234';
 const BEDS: Record<string, number> = { 'demo-1': 5, 'demo-2': 4, 'demo-3': 4 };
 
 type Loose = Record<string, unknown> & { id: string };
@@ -45,7 +46,7 @@ function completed(kind: string, r: Loose): Loose {
       ...r,
       posti: BEDS[r.id] ?? 1,
       annualitaStart: { month: 10, day: 1 },
-      ...(r.id === FLAT ? { supplyCodes: [POD] } : {}),
+      ...(r.id === FLAT ? { supplyCodes: [POD, PDR] } : {}),
     };
   }
   // Typed by hand: a payment read from a statement would need its movement.
@@ -90,7 +91,6 @@ function reading(
     kind: 'bill',
     documentKind: 'bill',
     parts: [],
-    identifiers: [{ kind: 'pod', value: POD }],
     checks: [],
     warnings: [],
     textSource: 'pdf',
@@ -161,13 +161,19 @@ export async function openTrialFolder(): Promise<TrialFolder> {
       description: 'BONIFICO A VOSTRO FAVORE AFFITTO NOVEMBRE',
       counterparty: { name: 'M. T.' },
     },
-  ].map((t) => ({ ...t, accountId: account(String(t.apartmentId)), statementHash: 'prova' }));
+  ].map((t) => ({
+    ...t,
+    accountId: account(String(t.apartmentId)),
+    // The statement the movement was read from.
+    statementHash: `st-${String(t.apartmentId)}`,
+  }));
 
   for (const [kind, list] of Object.entries(records)) {
     if (kind === 'transaction') continue;
     for (const r of list) await put(kind, completed(kind, r as Loose));
   }
   for (const id of flats) {
+    // No record of the bank profile: it is only needed to read a statement file, and none is.
     await put('account', {
       id: account(id),
       apartmentId: id,
@@ -191,19 +197,22 @@ export async function openTrialFolder(): Promise<TrialFolder> {
   }
   for (const t of transactions) await put('transaction', t);
 
-  // A supplier Robin already knows: its bills register themselves.
-  await put('supplierProfile', {
-    id: 'prof-luce',
-    supplier: 'Elettra Energia',
-    kind: 'bill',
-    category: 'elettricita',
-    status: 'confermato',
-    autoRegister: true,
-    validFrom: '2025-01-01',
-    recognise: { allOf: ['Elettra Energia'], noneOf: [] },
-    fields: {},
-    identifiers: [],
-  });
+  // A supplier Robin already knows, whose bills register themselves, and one it is still learning.
+  const profile = (id: string, supplier: string, category: string, known: boolean): Promise<void> =>
+    put('supplierProfile', {
+      id,
+      supplier,
+      kind: 'bill',
+      category,
+      status: known ? 'confermato' : 'bozza',
+      autoRegister: known,
+      validFrom: '2025-01-01',
+      recognise: { allOf: [supplier], noneOf: [] },
+      fields: {},
+      identifiers: [],
+    });
+  await profile('prof-luce', 'Elettra Energia', 'elettricita', true);
+  await profile('prof-gas', 'Gasnova', 'gas', false);
 
   // Two invented PDFs in «Da_smistare», with what the reader would say of each.
   const inbox = `${ROOT}/${apartmentFolder(nameOf(records, FLAT))}/Da_smistare`;
@@ -219,7 +228,13 @@ export async function openTrialFolder(): Promise<TrialFolder> {
   };
   await pdf(
     '2026-11-18_Luce_Elettra_2026-10.pdf',
-    { status: 'riconosciuta', profileId: 'prof-luce', profileRev: 1, category: 'elettricita' },
+    {
+      status: 'riconosciuta',
+      profileId: 'prof-luce',
+      profileRev: 1,
+      category: 'elettricita',
+      identifiers: [{ kind: 'pod', value: POD }],
+    },
     {
       supplier: field('Elettra Energia'),
       number: field('2026/99310'),
@@ -233,7 +248,13 @@ export async function openTrialFolder(): Promise<TrialFolder> {
   // The case of the Figma screen 03: the due date and the number were not read.
   await pdf(
     '2026-11-23_Gas_Gasnova_2026-10.pdf',
-    { status: 'da-confermare', profileId: 'prof-luce', profileRev: 1, category: 'gas' },
+    {
+      status: 'da-confermare',
+      profileId: 'prof-gas',
+      profileRev: 1,
+      category: 'gas',
+      identifiers: [{ kind: 'pdr', value: PDR }],
+    },
     {
       supplier: field('Gasnova'),
       number: missing,

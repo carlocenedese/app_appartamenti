@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ISODate } from '@bollette/core';
 import { loadBillsData } from '../src/bills-data';
-import { DEMO_APARTMENTS, DEMO_TODAY } from '../src/demo-data';
+import { DEMO_APARTMENTS, DEMO_TODAY, demoPayables } from '../src/demo-data';
 import { assessFolder } from '../src/folder-data';
 import { loadHomeData } from '../src/home-data';
 import { readInbox } from '../src/inbox';
@@ -10,6 +10,7 @@ import { loadPayables } from '../src/payables-data';
 import { loadRentData } from '../src/rent-data';
 import { confirmDoc, loadReviewDocs } from '../src/review-data';
 import { loadSettlementData } from '../src/settlement-data';
+import { loadTenantPage } from '../src/tenant-data';
 import { loadTenantsData } from '../src/tenants-data';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
@@ -58,8 +59,19 @@ describe('the trial folder of the browser (plan 45)', () => {
       );
       loaded(await loadBillsData(t.store, { apartmentId, periodLabel }));
       loaded(await loadSettlementData(t.store, { apartmentId, today }));
+      // The page of each tenant of the period.
+      const { rows } = loaded(await loadTenantsData(t.store, { apartmentId, today })).view;
+      for (const { tenantId, name } of rows) {
+        const page = loaded(await loadTenantPage(t.store, { apartmentId, tenantId, today })).page;
+        expect(page.name).toBe(name);
+      }
     }
-    expect(loaded(await loadPayables(t.store, { today })).rows.length).toBeGreaterThan(0);
+    // The payables are the ones of the fixed data: nothing was lost on the way to the folder.
+    const key = (r: { key: string; state: string; expected?: number; paidOn?: string }) =>
+      [r.key, r.state, r.expected, r.paidOn].join(' ');
+    expect(loaded(await loadPayables(t.store, { today })).rows.map(key)).toEqual(
+      loaded(demoPayables()).rows.map(key),
+    );
   });
 
   it('at the opening registers one bill and matches one debit by itself', async () => {

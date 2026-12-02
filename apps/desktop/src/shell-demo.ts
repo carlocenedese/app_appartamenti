@@ -139,9 +139,10 @@ const DEMO: Loaded = {
 };
 
 // In the browser nothing is written: what an action says, and the banner over every page.
-const DEV_ONLY = "Con i dati fissi non si salva: apri la cartella di prova dall'avviso in alto.";
+const DEV_ONLY = 'Con i dati fissi non si salva: apri la cartella di prova dall’avviso in alto.';
 // Excel and saved messages would land in memory, where nobody can open them (plan 45).
-const NO_FILES = 'Nella cartella di prova i file non si possono aprire: questo si prova nell’app.';
+const NO_FILES =
+  'Nella cartella di prova l’Excel e il messaggio non si salvano: si provano nell’app.';
 
 // Invented reasons for the banners of screen 21, with `?stati` in the address (development only).
 const DEMO_REASONS: ReadOnlyReason[] = [
@@ -258,12 +259,12 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
 }
 
 /**
- * Today and the hour on the clock of this computer; in the browser, the day of the invented data
- * (fixed or of the trial folder).
+ * Today and the hour on the clock of this computer; without a folder on disk, the day of the
+ * invented data (fixed or of the trial folder), so that reads and writes share one clock.
  */
-function now(): { today: string; hour: number } {
+function clockOf(onDisk: boolean): { today: string; hour: number } {
   const d = new Date();
-  if (!isTauri()) return { today: DEMO_TODAY, hour: d.getHours() };
+  if (!onDisk) return { today: DEMO_TODAY, hour: d.getHours() };
   const two = (n: number): string => String(n).padStart(2, '0');
   return {
     today: `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}`,
@@ -287,6 +288,7 @@ export async function showShellDemo(): Promise<void> {
 
   const { folder } = settings;
   const onDisk = isTauri() && folder !== undefined;
+  const now = (): { today: string; hour: number } => clockOf(onDisk);
   // The «cartella di prova»: invented records in a folder in memory, real reads and writes.
   const trial =
     !onDisk && new URLSearchParams(location.search).has('prova')
@@ -482,9 +484,10 @@ export async function showShellDemo(): Promise<void> {
       const mark = el('span', 'icon icon-info');
       mark.setAttribute('aria-hidden', 'true');
       const text = el('div', 'banner-text');
+      // The classes of the buttons of the other banners (folder-status.ts).
       const other = el(
         'a',
-        'btn btn-outline',
+        'btn btn-small btn-tone btn-tone-neutral',
         trial === undefined ? 'Apri la cartella di prova' : 'Torna ai dati fissi',
       );
       // Another address: the page is loaded again, with the other data.
