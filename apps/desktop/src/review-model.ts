@@ -108,8 +108,14 @@ export function reviewFields(result: ExtractionResult): ReviewField[] {
       ...(field?.source === undefined || field.source === null
         ? {}
         : { source: { page: field.source.page, box: field.source.box } }),
-      ...(name === 'number' && value === null
-        ? { help: 'Facoltativo: se manca, Robin usa un identificativo interno.' }
+      // Empty and not required: said, or «Da controllare» reads as «to fill in».
+      ...(value === null && !REQUIRED.has(name)
+        ? {
+            help:
+              name === 'number'
+                ? 'Facoltativo: se manca, Robin usa un identificativo interno.'
+                : 'Facoltativa: puoi confermare anche senza.',
+          }
         : {}),
     };
   });

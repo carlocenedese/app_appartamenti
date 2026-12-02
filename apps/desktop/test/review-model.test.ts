@@ -56,6 +56,11 @@ describe('reviewFields', () => {
       box: [10, 20, 110, 40],
     });
     expect(fields.find((f) => f.name === 'number')?.help).toMatch(/^Facoltativo/);
+    // An empty field under «Da controllare» without the mark of a required one says it is not.
+    expect(fields.find((f) => f.name === 'issueDate')?.help).toBe(
+      'Facoltativa: puoi confermare anche senza.',
+    );
+    expect(fields.find((f) => f.name === 'dueDate')?.help).toBeUndefined();
   });
 });
 
