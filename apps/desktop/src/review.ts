@@ -336,7 +336,8 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         const row = el('div', 'field-row');
         row.append(control, sign(field, `${id}-segno`));
         wrap.append(label, row);
-        if (field.help !== undefined) wrap.append(el('p', 'field-help', field.help));
+        // Not on a TARI notice: its fields cannot be filled in.
+        if (field.help !== undefined && !tari) wrap.append(el('p', 'field-help', field.help));
         wrap.append(error);
         form.append(wrap);
         inputs.set(field.name, control);

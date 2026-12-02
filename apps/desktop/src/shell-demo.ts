@@ -131,6 +131,9 @@ const DEMO: Loaded = {
   ],
 };
 
+// In the browser nothing is written: what an action says, and the banner over every page.
+const DEV_ONLY = "Nella versione di sviluppo non si salva: prova nell'app.";
+
 // Invented reasons for the banners of screen 21, with `?stati` in the address (development only).
 const DEMO_REASONS: ReadOnlyReason[] = [
   { code: 'newer-data', paths: ['_app/dati/bill/b1.json'] },
@@ -317,7 +320,7 @@ export async function showShellDemo(): Promise<void> {
   // «Da rivedere · Documenti»: invented in the browser (no PDF), the folder inside the app.
   let reviewDocs = (): Promise<ReviewDoc[]> => Promise.resolve(DEMO_REVIEW);
   let confirm: ReviewInput['onConfirm'] = () =>
-    Promise.resolve<ConfirmResult>({ status: 'refused' });
+    Promise.resolve<ConfirmResult>({ status: 'rejected', reason: DEV_ONLY });
   let dismiss: ReviewInput['onDismiss'] = () => Promise.resolve(false);
   // «Da rivedere · Movimenti» and the automatic reconciliation (inside the app with a user).
   let movementsIo: MovementsIo | undefined;
@@ -451,6 +454,24 @@ export async function showShellDemo(): Promise<void> {
     const status = el('div');
     main.prepend(status);
     renderFolderStatus(status, { reasons, assessFailed, actions, toast });
+    if (!(isTauri() && folder !== undefined)) {
+      // Invented data (the browser, or no folder yet), said once over every page: a refused
+      // action alone reads as a field left to fill in.
+      const box = el('section', 'banner banner-neutral');
+      const mark = el('span', 'icon icon-info');
+      mark.setAttribute('aria-hidden', 'true');
+      const text = el('div', 'banner-text');
+      text.append(
+        el('p', 'banner-title', 'Versione di sviluppo: i dati sono inventati.'),
+        el(
+          'p',
+          'banner-detail',
+          'Qui non si salva niente: conferme e modifiche si provano nell’app, con una cartella.',
+        ),
+      );
+      box.append(mark, text);
+      status.append(box);
+    }
     if (route.page === 'notifiche') {
       showNotifications(outlet);
     } else if (route.page === 'da-rivedere') {
@@ -650,7 +671,7 @@ export async function showShellDemo(): Promise<void> {
         const none = (): Promise<ActionOutcome> =>
           Promise.resolve({
             ok: false,
-            text: "Nella versione di sviluppo non si salva: prova nell'app.",
+            text: DEV_ONLY,
           });
         draw({
           kind: 'ready',
