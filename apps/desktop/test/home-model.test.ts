@@ -233,6 +233,8 @@ describe('homeModel', () => {
         'conguaglio:mesi-senza-inquilini': 1,
         'scadenza:da-pagare': 3,
         'condominio:in-programma': 4,
+        // An instalment still to come that no statement covers yet (R436).
+        'scadenza-controllo:periodo-senza-estratto': 2,
       }),
       board('gone', { 'scadenza:in-ritardo': 1 }),
     ]);
