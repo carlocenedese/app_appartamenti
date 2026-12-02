@@ -311,6 +311,10 @@ describe('renderReview', () => {
     // Only the apartment is chosen; the read fields carry no mark of required.
     expect(outlet.querySelector<HTMLSelectElement>('#campo-appartamento')?.disabled).toBe(false);
     expect(outlet.querySelector('label[for="campo-amount"]')?.textContent).toBe('Importo');
+    // Nor a hint to fill in what cannot be changed.
+    const empty = field('issueDate').closest('.field');
+    expect(empty).not.toBeNull();
+    expect(empty?.querySelector('.field-help')).toBeNull();
     input.onConfirm.mockResolvedValueOnce({
       status: 'saved',
       apartmentName: 'Appartamento Uno',

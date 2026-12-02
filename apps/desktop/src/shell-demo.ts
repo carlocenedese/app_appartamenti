@@ -454,18 +454,19 @@ export async function showShellDemo(): Promise<void> {
     const status = el('div');
     main.prepend(status);
     renderFolderStatus(status, { reasons, assessFailed, actions, toast });
-    if (!isTauri()) {
-      // Said once over every page: a refused action alone reads as a field left to fill in.
+    if (!(isTauri() && folder !== undefined)) {
+      // Invented data (the browser, or no folder yet), said once over every page: a refused
+      // action alone reads as a field left to fill in.
       const box = el('section', 'banner banner-neutral');
       const mark = el('span', 'icon icon-info');
       mark.setAttribute('aria-hidden', 'true');
       const text = el('div', 'banner-text');
       text.append(
-        el('p', 'banner-title', 'Versione di sviluppo nel browser: i dati sono inventati.'),
+        el('p', 'banner-title', 'Versione di sviluppo: i dati sono inventati.'),
         el(
           'p',
           'banner-detail',
-          'Qui non si salva niente: conferme e modifiche si provano nell’app.',
+          'Qui non si salva niente: conferme e modifiche si provano nell’app, con una cartella.',
         ),
       );
       box.append(mark, text);
