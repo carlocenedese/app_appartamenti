@@ -112,6 +112,8 @@ export interface ShellInput {
   userName?: string;
   /** The top-bar selector: an apartment, or `null` for «Tutti gli appartamenti». */
   onApartment: (apartmentId: string | null) => void;
+  /** «Cerca» (plan 59); absent: no field. */
+  onSearch?: () => void;
 }
 
 const COUNT_WORDS = [
@@ -238,6 +240,18 @@ function topbar(input: ShellInput): HTMLElement {
   );
   pill.append(select, icon('chevron-down'));
   bar.append(pill);
+  const { onSearch } = input;
+  if (onSearch !== undefined) {
+    const search = el('button', 'search-open');
+    search.type = 'button';
+    search.setAttribute('aria-haspopup', 'dialog');
+    search.setAttribute('aria-keyshortcuts', 'Control+K Meta+K');
+    const keys = el('span', '', navigator.userAgent.includes('Mac') ? '⌘ K' : 'Ctrl K');
+    keys.setAttribute('aria-hidden', 'true');
+    search.append(el('span', '', 'Cerca bollette, inquilini, importi'), keys);
+    search.addEventListener('click', onSearch);
+    bar.append(search);
+  }
   return bar;
 }
 

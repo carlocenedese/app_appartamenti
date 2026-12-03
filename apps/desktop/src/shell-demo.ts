@@ -13,6 +13,7 @@ import './tenant.css';
 import './payables.css';
 import './balances.css';
 import './taxes.css';
+import './search.css';
 import './settings.css';
 import { ExtractionResultSchema, rentParts } from '@bollette/core';
 import type { ISODate, YearMonth } from '@bollette/core';
@@ -115,6 +116,9 @@ import type { ConfirmResult, ReviewDoc, ReviewIo } from './review-data';
 import type { RecentOperation, UndoAutomaticResult } from './notifications';
 import { loadMachineSettings, tauriSettingsBackend } from './machine-settings';
 import { pageTitle, parseRoute, plainHash, renderShell, routeHash } from './shell';
+import { openSearch } from './search';
+import { recordEntries, searchIndex } from './search-data';
+import type { SearchEntry } from './search-data';
 import { renderSettings } from './settings';
 import type { ExtraCard, SettingsState } from './settings';
 import { loadSettingsPage, saveImuTolerance, saveRate, saveThresholds } from './settings-data';
@@ -450,6 +454,8 @@ export async function showShellDemo(): Promise<void> {
   let taxes = (year?: string): Promise<TaxesData> => Promise.resolve(demoTaxes(year));
   // «Impostazioni» (18): invented in the browser, the folder inside the app.
   let settingsPage = (): Promise<SettingsData> => Promise.resolve(demoSettings());
+  // The tenants and the bills of «Cerca»: only from a folder.
+  let records: (() => Promise<SearchEntry[]>) | undefined;
   let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
@@ -519,6 +525,7 @@ export async function showShellDemo(): Promise<void> {
         ...(year === undefined ? {} : { year }),
       });
     settingsPage = () => loadSettingsPage(store, userId);
+    records = () => recordEntries(store, now().today as ISODate);
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
     assess = () => assessFolder(store);
@@ -540,6 +547,26 @@ export async function showShellDemo(): Promise<void> {
   // Where the keyboard continues after a redraw: nowhere (first draw), the new content (change
   // of page), or the selector that caused it (the old one is gone with the frame).
   let focus: 'none' | 'main' | 'selector' = 'none';
+  const search = (): void =>
+    openSearch(
+      document.body,
+      () =>
+        searchIndex({
+          apartments: data?.apartments ?? [],
+          payables,
+          balances,
+          ...(records === undefined ? {} : { records }),
+        }),
+      (href) => {
+        location.hash = href;
+      },
+    );
+  document.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      search();
+    }
+  });
   const draw = (): HTMLElement => {
     const route = parseRoute(location.hash);
     // A link that names a settlement period opens that one, once: then the choice made in the tab
@@ -557,6 +584,7 @@ export async function showShellDemo(): Promise<void> {
       apartments: data?.apartments ?? [],
       ...(home.kind === 'ready' ? { reviewCount: home.model.reviewCount } : {}),
       ...(data?.userName === undefined ? {} : { userName: data.userName }),
+      onSearch: search,
       onApartment: (id) => {
         const target = routeHash(
           id === null

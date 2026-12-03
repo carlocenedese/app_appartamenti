@@ -1,0 +1,179 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ISODate } from '@bollette/core';
+import { DEMO_TODAY, demoBalances, demoPayables } from '../src/demo-data';
+import { readInbox } from '../src/inbox';
+import { openSearch } from '../src/search';
+import { fold, recordEntries, searchEntries, searchIndex } from '../src/search-data';
+import type { SearchEntry } from '../src/search-data';
+import { openTrialFolder } from '../src/trial-folder';
+
+const entry = (over: Partial<SearchEntry>): SearchEntry => ({
+  group: 'Scadenze',
+  title: 'TARI',
+  detail: '',
+  href: '#/scadenze',
+  ...over,
+});
+const sources = {
+  apartments: [{ id: 'demo-1', name: 'Via dei Tigli 4' }],
+  payables: () => Promise.resolve(demoPayables()),
+  balances: () => Promise.resolve(demoBalances()),
+};
+
+describe('searchEntries', () => {
+  const list = [
+    entry({ title: 'Energia è Qui', detail: 'Via dei Tigli · € 1.234,56' }),
+    entry({ title: 'Acqua', detail: 'Corso Olmo · - € 63,00' }),
+  ];
+  const titles = (query: string) => searchEntries(list, query).map((e) => e.title);
+  it('wants every word, whatever the case and the accents', () => {
+    expect(titles('TIGLI energia')).toEqual(['Energia è Qui']);
+    expect(titles('e qui')).toEqual(['Energia è Qui']);
+    expect(titles('tigli acqua')).toEqual([]);
+    expect(fold('  Perché NO ')).toBe('perche no');
+  });
+  it('finds an amount with and without its dots', () => {
+    for (const q of ['1.234,56', '1234,56', '€ 1234']) expect(titles(q)).toEqual(['Energia è Qui']);
+    expect(titles('63,00')).toEqual(['Acqua']);
+  });
+  it('finds nothing for nothing', () => {
+    expect(titles('   ')).toEqual([]);
+  });
+});
+
+describe('searchIndex', () => {
+  it('puts together what the screens show, each with its address', async () => {
+    const all = await searchIndex({ ...sources, records: () => Promise.resolve([entry({})]) });
+    expect(all?.[0]).toEqual({
+      group: 'Appartamenti',
+      title: 'Via dei Tigli 4',
+      detail: 'Affitti e pagamenti',
+      href: '#/appartamenti/demo-1/affitti',
+    });
+    expect(new Set(all?.map((e) => e.group))).toEqual(
+      new Set(['Appartamenti', 'Scadenze', 'Saldo tra conti']),
+    );
+  });
+  it('is not there when the folder cannot be read', async () => {
+    expect(
+      await searchIndex({ ...sources, payables: () => Promise.resolve({ status: 'unreadable' }) }),
+    ).toBeUndefined();
+    expect(
+      await searchIndex({ ...sources, balances: () => Promise.resolve({ status: 'unreachable' }) }),
+    ).toBeUndefined();
+  });
+  it('reads tenants and bills of the trial folder, without a record id in the words', async () => {
+    const trial = await openTrialFolder();
+    const { store, clock, newId, readPdf } = trial;
+    // The bill Robin registers by itself at the opening.
+    await readInbox({ store, readPdf, profileId: trial.userId, clock, newId });
+    const records = await recordEntries(store, DEMO_TODAY as ISODate);
+    const tenants = records.filter((e) => e.group === 'Inquilini');
+    const bills = records.filter((e) => e.group === 'Bollette');
+    expect(tenants.some((e) => e.title === 'Anna V.')).toBe(true);
+    expect(tenants[0]?.href).toMatch(/^#\/appartamenti\/demo-\d\/inquilini\//);
+    expect(bills.length).toBeGreaterThan(0);
+    for (const b of bills) {
+      expect(b.href).toMatch(
+        b.detail.includes('apre il conguaglio') ? /\/conguaglio\/\d{4}/ : /\/bollette$/,
+      );
+      expect(b.detail).toContain('€');
+    }
+    // Two years later the same bills are of a period over: they open its settlement.
+    const later = await recordEntries(store, '2028-01-15' as ISODate);
+    expect(later.some((e) => e.group === 'Bollette' && e.href.includes('/conguaglio/'))).toBe(true);
+    expect(records.map((e) => `${e.title} ${e.detail}`).join(' ')).not.toMatch(/demo-\d|prova-\d/);
+  });
+});
+
+describe('openSearch', () => {
+  beforeEach(() => document.body.replaceChildren());
+  const list = [
+    ...Array.from({ length: 8 }, (_, i) =>
+      entry({ group: 'Bollette', title: `Luce ${String(i)}`, href: `#/b${String(i)}` }),
+    ),
+    entry({ group: 'Inquilini', title: 'Luce Rossi', href: '#/t' }),
+  ];
+  const q = <T extends Element>(selector: string): T => {
+    const node = document.querySelector<T>(selector);
+    if (node === null) throw new Error(selector);
+    return node;
+  };
+  const type = (text: string): void => {
+    const input = q<HTMLInputElement>('.search input');
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+  };
+  const press = (key: string): void => {
+    q('.search input').dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+  };
+  const status = () => q('.search-status').textContent;
+  const settle = () => new Promise((done) => setTimeout(done));
+  const open = async (load: () => Promise<SearchEntry[] | undefined>) => {
+    const go = vi.fn();
+    openSearch(document.body, load, go);
+    await settle();
+    return go;
+  };
+  const read = () => Promise.resolve<SearchEntry[] | undefined>(list);
+
+  it('shows the groups in order, six rows each, and counts the rest', async () => {
+    await open(read);
+    expect(status()).toContain('Scrivi un nome');
+    type('luce');
+    const groups = [...document.querySelectorAll('.search-group')];
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Inquilini', 'Bollette']);
+    expect(document.querySelectorAll('.search-row')).toHaveLength(7);
+    expect(q('.search-more').textContent).toContain('Altri 2');
+    expect(status()).toBe('9 risultati');
+    expect(q('.search input').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('moves with the arrows, around, and opens with Enter', async () => {
+    const go = await open(read);
+    type('luce');
+    press('ArrowUp');
+    expect(q('[aria-selected=true] .list-title-plain').textContent).toBe('Luce 5');
+    press('ArrowDown');
+    press('ArrowDown');
+    const chosen = q('[aria-selected=true]');
+    expect(q('.search input').getAttribute('aria-activedescendant')).toBe(chosen.id);
+    press('Enter');
+    expect(go).toHaveBeenCalledWith('#/b0');
+    expect(document.querySelector('dialog')).toBeNull();
+  });
+
+  it('opens with a click, closes with «Esc», and opens once', async () => {
+    const go = await open(read);
+    openSearch(document.body, read, go);
+    expect(document.querySelectorAll('dialog')).toHaveLength(1);
+    type('rossi');
+    q<HTMLElement>('.search-row').click();
+    expect(go).toHaveBeenCalledWith('#/t');
+    await open(read);
+    q<HTMLButtonElement>('.search-bar button').click();
+    expect(document.querySelector('dialog')).toBeNull();
+  });
+
+  it('says when it reads, when nothing is found and when the folder cannot be read', async () => {
+    let ready: (v: SearchEntry[]) => void = () => undefined;
+    await open(
+      () =>
+        new Promise((done) => {
+          ready = done;
+        }),
+    );
+    expect(status()).toBe('Caricamento dei dati…');
+    type('xyz');
+    press('Enter');
+    ready(list);
+    await settle();
+    expect(status()).toContain('Nessun risultato');
+    q<HTMLButtonElement>('.search-bar button').click();
+    await open(() => Promise.resolve(undefined));
+    expect(status()).toContain('Non è stato possibile');
+    q<HTMLButtonElement>('.search-bar button').click();
+    await open(() => Promise.reject(new Error('x')));
+    expect(status()).toContain('Non è stato possibile');
+  });
+});
