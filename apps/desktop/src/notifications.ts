@@ -380,9 +380,9 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'refused-class':
     'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
   'refused-class-tax':
-    'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima va annullata quell’assegnazione, qui in Notifiche.',
+    'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima vanno annullate, dalla più recente, le assegnazioni di questa uscita.',
   'undone-tax-payment': 'Annullato: l’uscita è assegnata come prima.',
-  'undone-tax-payment-new': 'Annullato: l’uscita è di nuovo da assegnare.',
+  'undone-tax-payment-new': 'Annullato: l’uscita non ha più parti assegnate.',
   'refused-tax-payment':
     'Non si può annullare: è già stato annullato, l’assegnazione è stata cambiata dopo, o la cartella va controllata.',
   'refused-giro':

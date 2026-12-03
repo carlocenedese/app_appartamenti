@@ -536,7 +536,12 @@ describe('«Tasse e stime» (plan 49)', () => {
         description: '',
         parts: [{ voce: 'cedolare', year: '2026', amount: 30000 }],
       }),
-      debit({ transactionId: 'tx-3', gone: true, stale: true, parts: [] }),
+      debit({
+        transactionId: 'tx-3',
+        gone: true,
+        stale: true,
+        parts: [{ voce: 'registro', year: '2026', amount: 30000 }],
+      }),
     ]);
     expect(outlet.querySelector('.taxes-debits h2')?.textContent).toBe('Uscite «Tasse» del 2026');
     expect(debitCells()).toEqual([
@@ -547,12 +552,12 @@ describe('«Tasse e stime» (plan 49)', () => {
         '16/06/2026',
         'DELEGA F24Via dei Tigli 4',
         '€ 300,00',
-        'da assegnare',
-        'non è più un’uscita «Tasse»',
+        'Imposta di registro e proroghe 2026 € 300,00 (non più valida)',
+        'non si può più assegnare',
       ],
     ]);
     expect(button('Assegna')?.getAttribute('aria-label')).toBe(
-      'Assegna: uscita del 16/06/2026, € 300,00',
+      'Assegna: uscita del 16/06/2026, € 300,00, Via dei Tigli 4',
     );
     // The other taxpayer has none.
     outlet.querySelectorAll<HTMLInputElement>('input[name=taxes-taxpayer]')[1]?.click();

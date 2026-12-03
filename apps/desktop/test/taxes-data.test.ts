@@ -3,6 +3,7 @@ import { createWorkspace, isoDate } from '@bollette/core';
 import type { TaxYearWarning, TaxpayerTable } from '@bollette/core';
 import { recentOperations, undoAutomatic } from '../src/notifications';
 import {
+  assignTaxParts,
   confirmDifference,
   copyEstimates,
   exportTaxes,
@@ -61,6 +62,9 @@ describe('taxDebits (plan 53)', () => {
         tx('t-pending', '2026-06-16', -100, { booked: false }),
         tx('t-credit', '2026-06-16', 100),
         tx('t-paid', '2026-06-16', -100),
+        tx('t-paid-elsewhere', '2026-06-15', -100),
+        tx('t-same-day', '2026-06-16', -100),
+        tx('t-deleted', '2026-06-16', -100, { deleted: true }),
         tx('t-not-tax', '2026-06-16', -100),
         tx('t-deleted-class', '2026-06-16', -100),
         tx('t-no-class', '2026-06-16', -100),
@@ -73,6 +77,9 @@ describe('taxDebits (plan 53)', () => {
         cls('t-pending'),
         cls('t-credit'),
         cls('t-paid'),
+        cls('t-paid-elsewhere'),
+        cls('t-same-day'),
+        cls('t-deleted'),
         cls('t-not-tax', { kind: 'spesa' }),
         cls('t-deleted-class', { deleted: true }),
         cls('t-gone-movement'),
@@ -87,9 +94,25 @@ describe('taxDebits (plan 53)', () => {
           taxYear: 2026,
           paid: { date: '2026-06-16', transactionId: 't-paid' },
         },
+        // A payable of another taxpayer says nothing about this one's debit.
+        {
+          id: 'p2',
+          apartmentId: 'a3',
+          kind: 'cedolare',
+          dueDate: '2026-06-30',
+          taxYear: 2026,
+          paid: { date: '2026-06-15', transactionId: 't-paid-elsewhere' },
+        },
       ],
     });
-    expect(list).toEqual([
+    // Newest first; the same day by the id of the movement.
+    expect(list.map((d) => d.transactionId)).toEqual([
+      't-f24',
+      't-ok',
+      't-same-day',
+      't-paid-elsewhere',
+    ]);
+    expect(list.slice(0, 2)).toEqual([
       {
         transactionId: 't-f24',
         date: '2026-06-17',
@@ -119,7 +142,7 @@ describe('taxDebits (plan 53)', () => {
   });
 
   it('carries the parts, by the day of the debit or the year of a part, and says when they are stale', () => {
-    const imu = { imu: { f24Group: 'a1', year: '2026', index: 1 }, f24: true };
+    const imu = { imu: { f24Group: 'a1', year: '2026', rateIndex: 1 }, f24: true };
     const movements = {
       transactions: [
         tx('t-split', '2026-06-16', -30000),
@@ -533,5 +556,14 @@ describe('loadTaxes', () => {
     expect(await loadTaxes(store, { today: TODAY })).toEqual({ status: 'unreadable' });
     fs.put(`${ROOT}/_app/dati/user/u-1.json`, '{"id":"u-1"}');
     expect(await loadTaxes(store, { today: TODAY })).toEqual({ status: 'inconsistent' });
+    // Nothing is written on a folder to check (plan 53).
+    expect(
+      await assignTaxParts(io(), {
+        transactionId: 't-1',
+        parts: [{ voce: 'cedolare', year: '2026', amount: 100 as never }],
+        amount: 100 as never,
+        imu: false,
+      }),
+    ).toEqual({ ok: false, text: 'La cartella va controllata: per ora non si può scrivere.' });
   });
 });

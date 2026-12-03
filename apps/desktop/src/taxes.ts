@@ -308,12 +308,12 @@ function assignPanel(state: Ready, debit: TaxDebit, onClose: () => void): HTMLEl
     told();
   });
   remove.addEventListener('click', () => {
-    const focused = document.activeElement === remove;
     parts = parts.slice(0, -1);
     lines.lastElementChild?.remove();
     told();
-    // The button turns itself off at one part: the focus goes to the one that stays.
-    if (remove.disabled && focused) add.focus();
+    // The focus was in the part taken away, or on the button that has turned itself off (a
+    // click does not focus a button everywhere): it goes to the button that stays.
+    if (remove.disabled || !body.contains(document.activeElement)) add.focus();
   });
   told();
   const buttons = el('div', 'imu-count');
@@ -326,9 +326,11 @@ function assignPanel(state: Ready, debit: TaxDebit, onClose: () => void): HTMLEl
       debit.imu
         ? `Questo F24 paga una rata dell’IMU. Se paga anche cedolare secca o imposta di registro, scrivi qui solo quelle parti: insieme devono fare meno di ${whole}. Il resto è la rata: Robin lo confronta di nuovo con il suo importo atteso, e la rata può cambiare stato in «Scadenze e pagamenti».`
         : `A quale tassa va questa uscita: cedolare secca o imposta di registro, e di quale anno. Se ne paga più di una, una parte per ciascuna: insieme devono fare ${whole}.`,
-      debit.f24
-        ? 'Se questo F24 paga anche l’IMU, assegnalo prima alla sua rata in «Scadenze e pagamenti»: con le parti scritte qui non si può più.'
-        : '',
+      !debit.f24
+        ? ''
+        : debit.parts.length === 0
+          ? 'Se questo F24 paga anche l’IMU, assegnalo prima alla sua rata in «Scadenze e pagamenti»: con le parti scritte qui non si può più.'
+          : 'Se questo F24 paga anche l’IMU, prima va annullata questa assegnazione da Notifiche: poi lo assegni alla sua rata in «Scadenze e pagamenti».',
       debit.parts.length === 0 ? '' : '«Salva» mette queste parti al posto di quelle di prima.',
       'Robin conta ogni parte nel «Pagato finora» della sua voce e del suo anno. Va nel registro delle modifiche: si annulla da Notifiche.',
     ]
@@ -407,8 +409,8 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
     if (debit.parts.length === 0 && !debit.imu) assigned.classList.add('muted');
     const action = el('td', 'action');
     if (debit.gone) {
-      // The core takes no parts for it: it is to classify again as «Tasse» first.
-      action.append(el('span', 'muted', 'non è più un’uscita «Tasse»'));
+      // No longer «Tasse», or no longer a booked debit: the core takes no parts for it.
+      action.append(el('span', 'muted', 'non si può più assegnare'));
     } else {
       // An F24 on its IMU rate is assigned already: a part of it may go to another voce.
       const label = debit.parts.length > 0 ? 'Cambia' : debit.imu ? 'Dividi' : 'Assegna';
@@ -416,7 +418,7 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
       button.type = 'button';
       button.setAttribute(
         'aria-label',
-        `${label}: uscita del ${screenDate(debit.date)}, ${formatEuro(debit.amount)}`,
+        `${label}: uscita del ${screenDate(debit.date)}, ${formatEuro(debit.amount)}, ${debit.apartment}`,
       );
       button.addEventListener('click', () =>
         open((onClose) => assignPanel(state, debit, onClose), button),

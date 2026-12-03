@@ -515,6 +515,18 @@ describe('the trial folder of the browser (plan 45)', () => {
     if (rows === 'refused') throw new Error('refused');
     const outgoing = rows.find((r) => r.proposal.kind === 'outgoing');
     if (outgoing === undefined) throw new Error('no outgoing');
+    // Not classified «Tasse» yet: the core takes no parts for it.
+    expect(
+      await assignTaxParts(io(t), {
+        transactionId: 'tx-idraulico',
+        amount: 12000 as Cents,
+        imu: false,
+        parts: [{ voce: 'cedolare', year: '2026', amount: 12000 as Cents }],
+      }),
+    ).toEqual({
+      ok: true,
+      text: 'Questa uscita non è più un’uscita «Tasse» da assegnare: la pagina è aggiornata.',
+    });
     expect(
       await confirmExpense(io(t), outgoing, {
         kind: 'tasse',

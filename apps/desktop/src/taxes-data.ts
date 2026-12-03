@@ -139,9 +139,10 @@ export function taxDebits(
         parts.length > 0 ? (cls?.apartmentId ?? tx.apartmentId) : cls?.apartmentId;
       if (apartmentId === undefined || !nameOf.has(apartmentId)) return [];
       if (parts.length > 0 ? !inYear && !parts.some((p) => p.year === year) : !inYear) return [];
-      if (parts.length === 0 && (!valid || byPayable.has(id))) return [];
-      const sum = parts.reduce((total, p) => total + p.amount, 0);
       const imu = cls?.imu !== undefined;
+      // A payable marked paid with it says what it is; an F24 on a rate is the rate's anyway.
+      if (parts.length === 0 && (!valid || (!imu && byPayable.has(id)))) return [];
+      const sum = parts.reduce((total, p) => total + p.amount, 0);
       return [
         {
           transactionId: id,
@@ -502,7 +503,8 @@ export async function assignTaxParts(
           ? `Le parti devono fare meno di ${formatEuro(input.amount)}: il resto dell’F24 paga la rata dell’IMU.`
           : `Le parti devono fare insieme ${formatEuro(input.amount)}, l’importo dell’uscita.`,
       };
-    default:
+    case 'unknown-transaction':
+    case 'not-tax-debit':
       // The page showed what is no longer true: it is read again.
       return {
         ok: true,
