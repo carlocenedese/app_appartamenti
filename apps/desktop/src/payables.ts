@@ -149,7 +149,7 @@ export interface Field<T> {
 }
 
 /** Label, control, help and error of a field, tied together for a screen reader. */
-function fieldOf(
+export function fieldOf(
   id: string,
   label: string,
   control: HTMLInputElement | HTMLSelectElement,
@@ -187,7 +187,7 @@ function fieldOf(
   };
 }
 
-function textInput(value: string, read: () => unknown): HTMLInputElement {
+export function textInput(value: string, read: () => unknown): HTMLInputElement {
   const input = el('input');
   input.type = 'text';
   input.value = value;

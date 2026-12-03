@@ -35,6 +35,7 @@ import {
 } from '../src/payables-data';
 import { loadRentData } from '../src/rent-data';
 import { confirmDoc, loadReviewDocs } from '../src/review-data';
+import { loadSettingsPage, saveRate } from '../src/settings-data';
 import { loadSettlementData } from '../src/settlement-data';
 import { assignTaxParts, confirmDifference, loadTaxes, saveEstimates } from '../src/taxes-data';
 import { loadTenantPage } from '../src/tenant-data';
@@ -350,6 +351,18 @@ describe('the trial folder of the browser (plan 45)', () => {
     if (op === undefined) throw new Error('no operation');
     expect(await undoAutomatic(t.store, op.id, io(t))).toBe('undone-tenant-payment');
     expect((await outgoing())?.transactionId).toBe('tx-idraulico');
+  });
+
+  it('«Impostazioni»: a legal rate written, and taken back (plan 55)', async () => {
+    const t = await openTrialFolder();
+    const before = loaded(await loadSettingsPage(t.store, t.userId));
+    expect(before.people.some((p) => p.you)).toBe(true);
+    expect((await saveRate(io(t), { year: '2031', bp: 250 })).ok).toBe(true);
+    expect(loaded(await loadSettingsPage(t.store)).rates[0]).toEqual({ year: '2031', bp: 250 });
+    expect(await assessFolder(t.store)).toEqual([]);
+    const [op] = (await recentOperations(t.store)).filter((o) => o.undoable);
+    expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('undone-settings');
+    expect(loaded(await loadSettingsPage(t.store)).rates).toEqual(before.rates);
   });
 
   it('«Tasse e stime»: the tables of the fixed data, with the states the core gives (plan 49)', async () => {

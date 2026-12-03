@@ -1,0 +1,80 @@
+/*
+ * «Impostazioni» (settings.ts; Figma 18). Cards, rows and the panel come from shell.css,
+ * settlement.css and payables.css. Loaded only with the frame.
+ */
+.settings-body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spazio-24);
+}
+.settings-nav {
+  position: sticky;
+  top: calc(64px + var(--spazio-24));
+  flex: 0 0 200px;
+  gap: var(--spazio-2);
+  padding: var(--spazio-8);
+}
+.shell .settings-link {
+  min-height: 36px;
+  padding: var(--spazio-8) var(--spazio-12);
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--testo-primario);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.shell .settings-link:hover {
+  background: var(--neutri-incavo);
+}
+.shell .settings-link[aria-current] {
+  background: var(--secondario-tenue);
+  color: var(--testo-primario);
+  font-weight: var(--peso-forte);
+}
+.settings-cards {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-16);
+}
+/* Below the sticky top bar when a section is reached. */
+.settings-cards > * {
+  scroll-margin-top: calc(64px + var(--spazio-24));
+}
+.settings-cards .avatar {
+  width: 32px;
+  height: 32px;
+  background: var(--secondario-tenue);
+  color: var(--testo-primario);
+}
+.settings-cards .setting-name {
+  font-weight: var(--peso-forte);
+}
+.settings-cards .setting-help {
+  overflow-wrap: anywhere;
+}
+.settings-status,
+.settings-you {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}
+.settings-you {
+  flex: none;
+}
+.settings-levels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spazio-16);
+}
+.settings-level {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+  min-width: 0;
+}
