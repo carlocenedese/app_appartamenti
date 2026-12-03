@@ -99,6 +99,7 @@ import type { TenantsState } from './tenants';
 import { loadTenantsData } from './tenants-data';
 import { renderTenant } from './tenant';
 import type { TenantState } from './tenant';
+import { depositStatement, loadTakeover, registerTakeover } from './takeover-data';
 import { loadTenantPage } from './tenant-data';
 import type { TenantPageData } from './tenant-data';
 import type { TenantsData } from './tenants-data';
@@ -917,17 +918,42 @@ export async function showShellDemo(): Promise<void> {
     const where = apartment === undefined ? {} : { apartment };
     renderTenant(outlet, { kind: 'loading', ...where });
     const retry = (): void => showTenant(outlet, apartmentId, tenantId);
-    tenantOf(apartmentId, tenantId).then(
-      (result) =>
-        draw(
-          result.status === 'loaded'
-            ? { kind: 'ready', page: result.page }
-            : result.status === 'missing'
-              ? { kind: 'missing', apartmentId }
-              : { kind: 'error', reason: result.status, onRetry: retry, ...where },
-        ),
-      () => draw({ kind: 'error', reason: 'failed', onRetry: retry, ...where }),
-    );
+    const io = settlementIo;
+    const query = { apartmentId, tenantId, today: now().today as ISODate };
+    tenantOf(apartmentId, tenantId)
+      .then(async (result) => {
+        if (io === undefined || result.status !== 'loaded') return [result, undefined] as const;
+        const leaving = result.page.situation === 'uscita' || result.page.situation === 'uscito';
+        return [result, await loadTakeover(io.store, query, leaving)] as const;
+      })
+      .then(
+        ([result, takeover]) =>
+          draw(
+            result.status === 'loaded'
+              ? {
+                  kind: 'ready',
+                  page: result.page,
+                  ...(io === undefined || takeover === undefined
+                    ? {}
+                    : {
+                        takeover: {
+                          data: takeover,
+                          actions: {
+                            register: (form) => registerTakeover(io, form),
+                            statement: (extraCharges) =>
+                              depositStatement(io.store, { ...query, extraCharges }),
+                            toast,
+                            reload: () => load(),
+                          },
+                        },
+                      }),
+                }
+              : result.status === 'missing'
+                ? { kind: 'missing', apartmentId }
+                : { kind: 'error', reason: result.status, onRetry: retry, ...where },
+          ),
+        () => draw({ kind: 'error', reason: 'failed', onRetry: retry, ...where }),
+      );
   };
 
   // «Inquilini»: the period chosen stays while Robin is open.

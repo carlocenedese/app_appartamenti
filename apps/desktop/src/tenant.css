@@ -144,3 +144,43 @@
     margin-right: var(--spazio-8);
   }
 }
+
+/* The statement of the deposit and the takeover (takeover.ts, plan 56). */
+.takeover,
+.deposit,
+.deposit-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+}
+.shell .takeover h2,
+.shell .deposit h2,
+.shell .takeover p,
+.shell .deposit p {
+  margin: 0;
+}
+.statement {
+  margin: 0;
+  max-width: 640px;
+}
+.statement-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spazio-16);
+  padding: var(--spazio-8) 0;
+  border-bottom: 1px solid var(--neutri-filo);
+}
+.statement-line dd {
+  margin: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+.statement-total {
+  border-bottom: 0;
+  font-weight: var(--peso-forte);
+}
+.deposit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-8);
+}

@@ -349,7 +349,9 @@ export function formPanel(input: {
     event.preventDefault();
     const write = input.run();
     if (write === undefined) {
-      form.querySelector<HTMLElement>('[aria-invalid]')?.focus();
+      [...form.querySelectorAll<HTMLElement>('[aria-invalid]')]
+        .find((field) => field.closest('[hidden]') === null)
+        ?.focus();
       return;
     }
     confirm.disabled = cancel.disabled = true;

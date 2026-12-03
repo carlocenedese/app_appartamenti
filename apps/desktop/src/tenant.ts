@@ -14,6 +14,9 @@ import { firstName, toWhom } from './settlement-data';
 import { routeHash } from './shell';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
+import { takeoverCards } from './takeover';
+import type { TakeoverActions } from './takeover';
+import type { TakeoverData } from './takeover-data';
 import type { MonthTile, SettlementLine, TenantPage } from './tenant-data';
 import { day, el, monthName, monthOnly } from './view-util';
 
@@ -22,7 +25,12 @@ export type TenantState =
   | { kind: 'loading'; apartment?: { id: string; name: string } }
   | (Extract<HomeState, { kind: 'error' }> & { apartment?: { id: string; name: string } })
   | { kind: 'missing'; apartmentId: string }
-  | { kind: 'ready'; page: TenantPage };
+  | {
+      kind: 'ready';
+      page: TenantPage;
+      /** The deposit and the takeover to record; absent with the fixed invented data. */
+      takeover?: { data: TakeoverData; actions: TakeoverActions };
+    };
 
 const PROVISIONAL: Signed = ['soon', 'Provvisorio'];
 const AFTER = "Dopo l'uscita";
@@ -296,5 +304,8 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
     parts.push(box);
   }
   parts.push(months(page), ...settlements(page));
+  if (state.takeover !== undefined) {
+    parts.push(...takeoverCards(state.takeover.data, state.takeover.actions));
+  }
   outlet.replaceChildren(...parts);
 }
