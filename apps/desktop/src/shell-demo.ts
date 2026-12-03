@@ -564,8 +564,9 @@ export async function showShellDemo(): Promise<void> {
       (href) => {
         // A paid item is not in «Da fare»: the page opens on all of them.
         if (href === '#/scadenze') payablesView = { filter: 'all', kind: '' };
-        if (location.hash === href) draw();
-        else location.hash = href;
+        if (location.hash !== href) location.hash = href;
+        // The page one is on already stays as it is, with an open panel; only the filter is new.
+        else if (href === '#/scadenze') draw();
       },
       toastHost,
     );
