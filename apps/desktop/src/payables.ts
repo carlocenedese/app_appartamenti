@@ -16,7 +16,7 @@ import { parseAmount, parseDate, screenDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
-import { day, el } from './view-util';
+import { day, el, list } from './view-util';
 
 /** The filters, kept by the frame over a redraw: a write reads the page again. */
 export interface PayablesView {
@@ -120,10 +120,6 @@ export function paymentText(row: PayableRow): string {
     ? 'nessun estratto copre la scadenza'
     : '';
 }
-
-/** «A», «A e B», «A, B e C». */
-const list = (words: readonly string[]): string =>
-  words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} e ${words.at(-1) ?? ''}`;
 
 // --- The panels (plan 44); the fields and the panel are also those of «Saldo tra conti» --------
 
