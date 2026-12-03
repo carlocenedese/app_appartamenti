@@ -73,19 +73,37 @@ describe('renderNotifications', () => {
     outlet.remove();
   });
 
+  it('says what the undo of a classification did, and what holds it when its rule worked since', async () => {
+    document.body.append(outlet);
+    render([op({ undoable: true })], Promise.resolve('undone-class'));
+    undoButton()?.click();
+    await flush();
+    expect(toast).toHaveBeenCalledWith(
+      'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
+    );
+    render([op({ undoable: true })], Promise.resolve('refused-class'));
+    undoButton()?.click();
+    await flush();
+    // The way out, and what it costs.
+    expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
+      'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
+    );
+    outlet.remove();
+  });
+
   it('cancels the payments of an automatic run, and says when only some or none could be', async () => {
     document.body.append(outlet);
     render([op({ automatic: true, undoable: true })], Promise.resolve('partial-run'));
     undoButton()?.click();
     await flush();
     expect(toast).toHaveBeenCalledWith(
-      'Annullato in parte: i pagamenti cambiati dopo restano come sono.',
+      'Annullato in parte: quello che è cambiato dopo, o da cui dipendono altri dati, resta com’è.',
     );
     render([op({ automatic: true, undoable: true })], Promise.resolve('refused-run'));
     undoButton()?.click();
     await flush();
     expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
-      'Non si può annullare: i pagamenti sono cambiati dopo, o la cartella va controllata.',
+      'Non si può annullare: è cambiato dopo, altri dati dipendono da questi movimenti, o la cartella va controllata.',
     );
     expect(document.activeElement).toBe(undoButton());
     outlet.remove();

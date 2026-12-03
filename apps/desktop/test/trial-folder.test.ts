@@ -15,6 +15,7 @@ import { homeModel } from '../src/home-model';
 import { readInbox } from '../src/inbox';
 import {
   autoReconcile,
+  confirmExpense,
   confirmGiro,
   confirmMonths,
   loadMovements,
@@ -110,6 +111,8 @@ describe('the trial folder of the browser (plan 45)', () => {
     const rows = await loadMovements(io(t));
     if (rows === 'refused') throw new Error('refused');
     expect(rows.map((r) => [r.transactionId, r.proposal.kind])).toEqual([
+      // No document explains it: to classify, with the apartment it is of (plan 48).
+      ['tx-idraulico', 'outgoing'],
       ['tx-affitto', 'income'],
       // To another account of the group: to confirm with its purpose (plan 47).
       ['tx-giro', 'transfer'],
@@ -272,5 +275,48 @@ describe('the trial folder of the browser (plan 45)', () => {
     expect(await undoAutomatic(t.store, op.id, io(t))).toBe('undone-giro');
     expect(await owed()).toBe(46304);
     expect((await giro())?.transactionId).toBe('tx-giro');
+  });
+
+  it('an outgoing classified for another apartment opens their pair in «Saldo tra conti» (plan 48)', async () => {
+    const t = await opened();
+    const pair = async () =>
+      loaded(await loadBalances(t.store))
+        .cards.filter((c) => c.amount > 0)
+        .map((c) => [c.debtor, c.creditor, c.amount, c.lines[0]?.title]);
+    const expense = async () => {
+      const rows = await loadMovements(io(t));
+      if (rows === 'refused') throw new Error('refused');
+      return rows.find((r) => r.proposal.kind === 'outgoing');
+    };
+    const row = await expense();
+    if (row?.proposal.kind !== 'outgoing') throw new Error('no outgoing');
+    expect([row.apartmentName, row.amount, row.proposal.reason, row.proposal.canRemember]).toEqual([
+      'Via dei Tigli 4',
+      -12000,
+      'new-counterparty',
+      true,
+    ]);
+    expect(await pair()).toHaveLength(1);
+    expect(
+      await confirmExpense(io(t), row, {
+        kind: 'altro',
+        apartmentId: 'demo-3',
+        rememberRule: false,
+        f24: false,
+      }),
+    ).toEqual({ status: 'done' });
+    expect((await pair())[1]).toEqual([
+      'Vicolo del Pozzo 7',
+      'Via dei Tigli 4',
+      12000,
+      'Spesa pagata dal conto',
+    ]);
+    expect(await expense()).toBeUndefined();
+    expect(await assessFolder(t.store)).toEqual([]);
+    const [op] = (await recentOperations(t.store)).filter((o) => o.undoable);
+    if (op === undefined) throw new Error('no operation');
+    expect(await undoAutomatic(t.store, op.id, io(t))).toBe('undone-class');
+    expect(await pair()).toHaveLength(1);
+    expect((await expense())?.transactionId).toBe('tx-idraulico');
   });
 });

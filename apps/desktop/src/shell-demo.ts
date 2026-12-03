@@ -34,6 +34,7 @@ import { renderMovements } from './movements';
 import type { MovementRow, MovementsIo } from './movements-data';
 import {
   DEMO_APARTMENTS,
+  DEMO_EXPENSE,
   DEMO_GIRO,
   DEMO_TODAY,
   demoBalances,
@@ -213,8 +214,8 @@ const DEMO_REVIEW: ReviewDoc[] = [
   },
 ];
 
-// Three invented movements: the cases of the Figma screen 04 and a transfer between two
-// accounts (plan 47). Development only.
+// Four invented movements: the cases of the Figma screen 04, a transfer between two accounts
+// (plan 47) and an outgoing to classify (plan 48). Development only.
 function demoMovements(): Parameters<typeof renderMovements>[1] {
   const rows: MovementRow[] = [
     {
@@ -267,6 +268,24 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
         manual: [],
       },
     },
+    {
+      transactionId: DEMO_EXPENSE.id,
+      apartmentId: 'demo-1',
+      apartmentName: 'Via dei Tigli 4',
+      date: DEMO_EXPENSE.date,
+      amount: DEMO_EXPENSE.amount,
+      description: DEMO_EXPENSE.description,
+      counterparty: 'Termoidraulica Alfa',
+      proposal: {
+        kind: 'outgoing',
+        id: `p-uscita-${DEMO_EXPENSE.id}`,
+        f24: false,
+        reason: 'new-counterparty',
+        apartments: [...DEMO_APARTMENTS].sort((a, b) => a.name.localeCompare(b.name, 'it')),
+        canRemember: true,
+        toTenant: false,
+      },
+    },
   ];
   const months = ['2026-10', '2026-11', '2026-12', '2027-01'].map((month, i) => ({
     month: month as YearMonth,
@@ -286,6 +305,7 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
     onConfirmMonths: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onConfirmBill: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onConfirmTransfer: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
+    onConfirmExpense: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onExclude: (ids) => Promise.resolve([...ids]),
     toast: () => undefined,
     onDone: () => undefined,
@@ -1027,6 +1047,7 @@ export async function showShellDemo(): Promise<void> {
         onConfirmMonths: (row, choice) => m.confirmMonths(io, row, choice),
         onConfirmBill: (row) => m.confirmBill(io, row),
         onConfirmTransfer: (row, choice) => m.confirmGiro(io, row, choice),
+        onConfirmExpense: (row, choice) => m.confirmExpense(io, row, choice),
         onExclude: (ids, reason) => m.excludeAll(io, ids, reason),
         toast,
         onDone: () => {
