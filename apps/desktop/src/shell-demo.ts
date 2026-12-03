@@ -11,6 +11,7 @@ import './settlement.css';
 import './tenants.css';
 import './tenant.css';
 import './payables.css';
+import './balances.css';
 import { ExtractionResultSchema, rentParts } from '@bollette/core';
 import type { ISODate, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
@@ -34,6 +35,7 @@ import type { MovementRow, MovementsIo } from './movements-data';
 import {
   DEMO_APARTMENTS,
   DEMO_TODAY,
+  demoBalances,
   demoBills,
   demoPeriods,
   demoRent,
@@ -57,6 +59,10 @@ import {
 } from './settlement-data';
 import type { ActionOutcome, SettlementData, SettlementIo } from './settlement-data';
 import type { BillsData } from './bills-data';
+import { renderBalances } from './balances';
+import type { BalancesState } from './balances';
+import { loadBalances, recordRepayment } from './balances-data';
+import type { BalancesData } from './balances-data';
 import { renderPayables } from './payables';
 import type { PayablesState, PayablesView } from './payables';
 import {
@@ -370,6 +376,8 @@ export async function showShellDemo(): Promise<void> {
     Promise.resolve(demoTenant(apartmentId, tenantId));
   // «Scadenze e pagamenti» (15): invented in the browser, the folder inside the app.
   let payables = (): Promise<PayablesData> => Promise.resolve(demoPayables());
+  // «Saldo tra conti» (16): invented in the browser, the folder inside the app.
+  let balances = (): Promise<BalancesData> => Promise.resolve(demoBalances());
   let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
@@ -432,6 +440,7 @@ export async function showShellDemo(): Promise<void> {
     tenantOf = (apartmentId, tenantId) =>
       loadTenantPage(store, { apartmentId, tenantId, today: now().today as ISODate });
     payables = () => loadPayables(store, { today: now().today as ISODate });
+    balances = () => loadBalances(store);
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
     assess = () => assessFolder(store);
@@ -526,6 +535,8 @@ export async function showShellDemo(): Promise<void> {
       showMovements(outlet);
     } else if (route.page === 'scadenze') {
       showPayables(outlet);
+    } else if (route.page === 'saldo-tra-conti') {
+      showBalances(outlet);
     } else if (route.page === 'home') {
       renderHome(outlet, {
         ...now(),
@@ -891,6 +902,53 @@ export async function showShellDemo(): Promise<void> {
     );
   };
 
+  // «Saldo tra conti»: read again each time the page is shown.
+  let balancesTurn = 0;
+  // After a write the page is drawn again: the keyboard goes back to its title.
+  let balancesFocus = false;
+  const showBalances = (outlet: HTMLElement): void => {
+    const mine = (balancesTurn += 1);
+    const draw = (state: BalancesState): void => {
+      if (mine === balancesTurn && outlet.isConnected) renderBalances(outlet, state);
+    };
+    renderBalances(outlet, { kind: 'loading' });
+    const io = settlementIo;
+    balances().then(
+      (result) => {
+        // A newer drawing is on its way: this one must not take the focus meant for it.
+        if (mine !== balancesTurn) return;
+        if (result.status !== 'loaded') {
+          draw({ kind: 'error', reason: result.status, onRetry: () => showBalances(outlet) });
+          return;
+        }
+        // Only the last drawing of a reload takes the focus (as the payables).
+        const focusTitle = balancesFocus && !loading;
+        if (focusTitle) balancesFocus = false;
+        draw({
+          kind: 'ready',
+          cards: result.cards,
+          accounts: result.accounts,
+          pending: result.pending,
+          today: now().today as ISODate,
+          focusTitle,
+          actions: {
+            // With the fixed data nothing is written: the panel opens, the save says so.
+            repay:
+              io === undefined
+                ? () => Promise.resolve({ ok: false, text: DEV_ONLY })
+                : (fields) => recordRepayment(io, fields),
+            toast,
+            reload: () => {
+              balancesFocus = true;
+              load();
+            },
+          },
+        });
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: () => showBalances(outlet) }),
+    );
+  };
+
   // «Da rivedere · Movimenti»: read again each time the page is shown.
   let movementsTurn = 0;
   // After a confirmation the page is drawn again: the keyboard goes back to its title.
@@ -1125,6 +1183,7 @@ export async function showShellDemo(): Promise<void> {
     afterAction = false;
     movementsFocus = false;
     payablesFocus = false;
+    balancesFocus = false;
     void draw();
   });
   load();

@@ -13,7 +13,7 @@ import {
   recordSchemas,
 } from '@bollette/core';
 import type { ExtractionResult, RecordKind } from '@bollette/core';
-import { DEMO_TODAY, demoRecords } from './demo-data';
+import { DEMO_TODAY, demoAccountId, demoDebits, demoRecords } from './demo-data';
 import { MemoryFs } from './memory-fs';
 import { TauriStore } from './tauri-store';
 
@@ -126,25 +126,15 @@ export async function openTrialFolder(): Promise<TrialFolder> {
 
   const records = demoRecords();
   const flats = (records.apartment ?? []).map((a) => a.id);
-  const account = (apartmentId: string): string => `acc-${apartmentId}`;
-  const instalments = (records.instalment ?? []) as Loose[];
+  const account = demoAccountId;
   const transactions: Loose[] = [
     // The F24 of the first IMU rate, already assigned (their classes are in the records).
     ...((records.transaction ?? []) as Loose[]).map((t) => {
       const apartmentId = String(t.id).replace('tx-imu-', '');
       return { ...t, apartmentId, description: 'PAGAMENTO F24' };
     }),
-    // The debits of the instalments the records give as paid.
-    ...((records.match ?? []) as Loose[]).map((m) => {
-      const item = instalments.find((i) => i.id === m.itemId);
-      return {
-        id: String(m.transactionId),
-        apartmentId: String(item?.apartmentId),
-        date: m.transactionDate,
-        amount: -Number(m.amount),
-        description: item?.kind === 'tari' ? 'ADDEBITO TARI' : 'ADDEBITO CONDOMINIO',
-      };
-    }),
+    // The debits of the instalments the records give as paid: some on another apartment's account.
+    ...(demoDebits() as unknown as Loose[]),
     // For the person to try: the debit of the bill that registers itself, and a rent to confirm.
     {
       id: 'tx-luce',

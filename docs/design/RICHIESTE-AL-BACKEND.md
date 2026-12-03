@@ -153,3 +153,17 @@ Chiesto il 2 dicembre 2026 (piano 44, R438).
 - **Annullare un'operazione fatta a mano**: Notifiche chiama `undoBlockedBy` e poi `undoOperation` per le tre operazioni delle scadenze, come fa `annulla-riconciliazione`. Serve una funzione sola del core, senza testo da riga di comando, che dica anche perché rifiuta (già annullata, voce cambiata dopo, cartella da controllare), per dare a ogni caso la sua frase.
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G18 Saldo tra conti (16): voci, documento, giroconti da confermare
+
+Chiesto il 3 dicembre 2026 (piano 46, R439).
+
+- **Titolo e ragione di una voce**: `BalanceItem` dà solo tipo e record. La schermata ricava il titolo dal record e non sa dire come è nata una quota («in proporzione ai totali per utenza»). Serve che la voce porti una descrizione e la ragione della quota.
+- **Documento di una voce**: serve il percorso del PDF della bolletta, della rata o dell'F24, e un modo di aprirlo dall'app (oggi nessuna schermata apre un file).
+- **Voci dall'ultimo pareggio**: il saldo è di sempre e la schermata elenca tutte le voci della coppia, restituzioni comprese. Se si vogliono solo quelle ancora aperte, lo decida il core.
+- **Saldo per anno**: la barra di Figma ha l'annualità e i testi dicono «nel 2026». Va deciso con user1 se un saldo tra conti per anno ha senso; oggi non c'è.
+- **Giroconti e uscite da confermare**: un giroconto letto da un estratto conta solo dopo `confirmTransfer` con scopo `saldo`, e nessuna schermata lo offre; lo stesso per le uscite da confermare e per gli F24 da ripartire (`toSplit`), le rate da verificare (`unverified`) e gli F24 misti (`mixedF24`). Serve una lettura unica di «che cosa aspetta una persona» per Da rivedere.
+- **Restituzione a mano e giroconto dello stesso estratto**: registrati entrambi contano due volte. Serve un avviso del core, o l'abbinamento della restituzione a mano al movimento quando arriva.
+- **Coppie senza voci**: `pairs` non le elenca; la schermata le aggiunge dagli appartamenti del gruppo.
+- Priorità: media
+- Risposta del coordinatore:

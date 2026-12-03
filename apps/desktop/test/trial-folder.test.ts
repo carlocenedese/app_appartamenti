@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { Cents, ISODate } from '@bollette/core';
+import { loadBalances, recordRepayment } from '../src/balances-data';
 import { loadBillsData } from '../src/bills-data';
-import { DEMO_APARTMENTS, DEMO_TODAY, demoPayables } from '../src/demo-data';
+import {
+  DEMO_APARTMENTS,
+  DEMO_TODAY,
+  demoAccountId,
+  demoBalances,
+  demoPayables,
+} from '../src/demo-data';
 import { assessFolder } from '../src/folder-data';
 import { loadHomeData } from '../src/home-data';
 import { homeModel } from '../src/home-model';
 import { readInbox } from '../src/inbox';
 import { autoReconcile, confirmMonths, loadMovements, monthsFor } from '../src/movements-data';
+import { recentOperations, undoAutomatic } from '../src/notifications';
 import {
   addPayable,
   loadPayables,
@@ -188,5 +196,41 @@ describe('the trial folder of the browser (plan 45)', () => {
       ['f24', 'da-pagare', undefined, true],
     ]);
     expect(await assessFolder(t.store)).toEqual([]);
+  });
+
+  it('«Saldo tra conti»: the balance of the fixed data; a repayment clears a pair (plan 46)', async () => {
+    const t = await opened();
+    const cards = async () =>
+      loaded(await loadBalances(t.store)).cards.map((c) => [
+        c.creditor,
+        c.debtor,
+        c.amount,
+        c.lines.length,
+      ]);
+    // Nothing was lost on the way to the folder, and nothing waits to be cleared.
+    expect(await loadBalances(t.store)).toEqual(demoBalances());
+    expect(loaded(await loadBalances(t.store)).pending).toBe(0);
+    expect(await cards()).toEqual([
+      ['Via dei Tigli 4', 'Corte degli Olmi 2', 46304, 2],
+      ['Corte degli Olmi 2', 'Vicolo del Pozzo 7', 0, 0],
+      // Given back already: the instalment and its repayment.
+      ['Via dei Tigli 4', 'Vicolo del Pozzo 7', 0, 2],
+    ]);
+    expect(
+      await recordRepayment(io(t), {
+        fromAccountId: demoAccountId('demo-2'),
+        toAccountId: demoAccountId('demo-1'),
+        amount: 46304 as Cents,
+        date: today,
+      }),
+    ).toMatchObject({ ok: true });
+    // At zero the two are in the order of their names, and the card goes among the settled ones.
+    expect((await cards())[0]).toEqual(['Corte degli Olmi 2', 'Via dei Tigli 4', 0, 3]);
+    expect(await assessFolder(t.store)).toEqual([]);
+    // Taken back from «Notifiche»: the pair is open again.
+    const [op] = (await recentOperations(t.store)).filter((o) => o.undoable);
+    if (op === undefined) throw new Error('no operation');
+    expect(await undoAutomatic(t.store, op.id, io(t))).toBe('undone-transfer');
+    expect((await cards())[0]).toEqual(['Via dei Tigli 4', 'Corte degli Olmi 2', 46304, 2]);
   });
 });

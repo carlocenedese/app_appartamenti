@@ -125,10 +125,10 @@ export function paymentText(row: PayableRow): string {
 const list = (words: readonly string[]): string =>
   words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} e ${words.at(-1) ?? ''}`;
 
-// --- The panels (plan 44) --------------------------------------------------------------------
+// --- The panels (plan 44); the fields and the panel are also those of «Saldo tra conti» --------
 
 /** A field of a panel: its box, and what was typed (`null`: not valid, said under the field). */
-interface Field<T> {
+export interface Field<T> {
   wrap: HTMLElement;
   read: () => T | null;
 }
@@ -185,7 +185,12 @@ function textInput(value: string, read: () => unknown): HTMLInputElement {
 }
 
 /** A day, always required here; `notAfter`: a payment cannot be of a day still to come. */
-function dateField(id: string, label: string, value: string, notAfter?: ISODate): Field<ISODate> {
+export function dateField(
+  id: string,
+  label: string,
+  value: string,
+  notAfter?: ISODate,
+): Field<ISODate> {
   const read = (): ISODate | null => {
     const iso = parseDate(input.value);
     const late = iso !== undefined && notAfter !== undefined && iso > notAfter;
@@ -205,7 +210,11 @@ function dateField(id: string, label: string, value: string, notAfter?: ISODate)
   return { wrap, read };
 }
 
-function amountField(id: string, required: boolean, value?: Cents): Field<Cents | undefined> {
+export function amountField(
+  id: string,
+  required: boolean,
+  value?: Cents,
+): Field<Cents | undefined> {
   const read = (): Cents | undefined | null => {
     const text = input.value.trim();
     if (text === '' && !required) return say('') ? undefined : null;
@@ -241,13 +250,13 @@ function yearField(id: string, value?: number): Field<number | undefined> {
   return { wrap, read };
 }
 
-function selectField(
+export function selectField(
   id: string,
   label: string,
   options: readonly (readonly [string, string])[],
   value: string,
   more: { required?: boolean; help?: string } = {},
-): { wrap: HTMLElement; node: HTMLSelectElement } {
+): { wrap: HTMLElement; node: HTMLSelectElement; say: (error: string) => boolean } {
   const node = el('select');
   for (const [key, text] of options) {
     const option = el('option', '', text);
@@ -255,11 +264,11 @@ function selectField(
     node.append(option);
   }
   node.value = value;
-  return { wrap: fieldOf(id, label, node, more).wrap, node };
+  return { ...fieldOf(id, label, node, more), node };
 }
 
 /** The house panel: a title, «×», the fields, «Annulla» and the write. Esc closes it. */
-function formPanel(input: {
+export function formPanel(input: {
   title: string;
   intro: string;
   fields: readonly HTMLElement[];

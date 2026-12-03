@@ -3,7 +3,7 @@
  * each apartment and one day, so that «Affitti», «Bollette», «Conguaglio» and «Inquilini» tell the
  * same story. The names and the cases are those of the Figma screens.
  */
-import { addMonths, scadenzario } from '@bollette/core';
+import { accountBalances, addMonths, scadenzario } from '@bollette/core';
 import type {
   Account,
   Apartment,
@@ -21,8 +21,11 @@ import type {
   Statement,
   Tenancy,
   Tenant,
+  Transfer,
   YearMonth,
 } from '@bollette/core';
+import { balancesView } from './balances-data';
+import type { BalancesData } from './balances-data';
 import type { BillsData, BillsList } from './bills-data';
 import { payableRows } from './payables-data';
 import type { PayablesData } from './payables-data';
@@ -769,6 +772,86 @@ function payableRecords() {
   return { apartments, imuYears, classes, transactions, instalments, matches, payables };
 }
 
+/** The account of an invented apartment: one each. */
+export const demoAccountId = (apartmentId: string): string => `acc-${apartmentId}`;
+/**
+ * Whose account paid an instalment of another apartment (plan 46): the first paid two of the
+ * second, still to give back, and one of the third, given back since.
+ */
+const PAID_BY: Record<string, string> = {
+  'tari-demo-2-3': 'demo-1',
+  'condominio-demo-2-1': 'demo-1',
+  'condominio-demo-3-1': 'demo-1',
+};
+
+/** The debits of the instalments the records give as paid, each on the account that paid it. */
+export function demoDebits(): BankTransaction[] {
+  const { instalments, matches } = payableRecords();
+  return matches.map((m) => {
+    const item = instalments.find((i) => i.id === m.itemId);
+    const apartmentId = PAID_BY[m.itemId] ?? item?.apartmentId ?? '';
+    return {
+      ...record,
+      id: m.transactionId,
+      apartmentId,
+      accountId: demoAccountId(apartmentId),
+      date: m.transactionDate,
+      amount: -m.amount,
+      description: item?.kind === 'tari' ? 'ADDEBITO TARI' : 'ADDEBITO CONDOMINIO',
+    } as BankTransaction;
+  });
+}
+
+/** What the third apartment gave back to the first, recorded by hand. */
+const demoTransfers = (): Transfer[] =>
+  [
+    {
+      ...record,
+      id: 'tr-demo-1',
+      fromAccountId: demoAccountId('demo-3'),
+      toAccountId: demoAccountId('demo-1'),
+      amount: 36200,
+      date: '2026-10-20',
+      purpose: 'saldo',
+      source: 'manual',
+    },
+  ] as Transfer[];
+
+/**
+ * «Saldo tra conti» of the invented data: the balance the core computes (`accountBalances`) on
+ * the same records the trial folder holds.
+ */
+export function demoBalances(): BalancesData {
+  const r = payableRecords();
+  const records = {
+    accounts: FLATS.map((f) => ({
+      ...record,
+      id: demoAccountId(f.id),
+      apartmentId: f.id,
+      label: 'Conto',
+      bankProfileId: 'bp-prova',
+    })) as Account[],
+    bills: [],
+    instalments: r.instalments,
+    transfers: demoTransfers(),
+    classes: r.classes,
+    imuYears: r.imuYears,
+  };
+  return {
+    status: 'loaded',
+    ...balancesView({
+      ...records,
+      apartments: r.apartments,
+      balances: accountBalances({
+        ...records,
+        matches: r.matches,
+        unverified: [],
+        transactions: [...r.transactions, ...demoDebits()],
+      }),
+    }),
+  };
+}
+
 /**
  * Every invented record by kind, as the fixed data use them (casts, not checked): the trial folder
  * completes them and checks each with its schema (trial-folder.ts).
@@ -789,5 +872,6 @@ export function demoRecords(): Record<string, { id: string }[]> {
     instalment: p.instalments,
     match: p.matches,
     payable: p.payables,
+    transfer: demoTransfers(),
   };
 }
