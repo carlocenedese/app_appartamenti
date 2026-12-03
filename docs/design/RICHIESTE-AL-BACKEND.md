@@ -236,3 +236,13 @@ Chiesto il 3 dicembre 2026 (piano 52, R445).
 - **«Ricorda»**: `rememberRule` e `imuSuggestion` non sono usati. Da decidere con user1 se e come proporli.
 - **F24 confermato per un altro appartamento**: un F24 confermato per un appartamento diverso da quello del conto non è più assegnabile; va annullata la conferma. Il pannello di «Da rivedere» lo dice prima, ma non lo impedisce.
 - **Rata «già pagata» senza F24 in riga**: `assignImuF24` conta una classe viva con quella rata anche se il suo movimento è cancellato; `imuRates` la salta. La riga resterebbe in attesa mentre il comando rifiuta `rate-already-paid`.
+
+## R-G24 Le uscite «Tasse» assegnate a cedolare o registro
+
+Chiesto il 3 dicembre 2026 (piano 53, R446).
+
+- **Le uscite da assegnare**: non c'è una lettura delle uscite che `taxTable` segnala come `unassigned-tax-movement`, né di quelle con parti non più valide (`stale-assignment`); un'assegnazione il cui movimento è cancellato dà il motivo sulla voce ma il front end non ha una riga da mostrare. Il front end la ricostruisce in `taxDebits`, ripetendo le condizioni di `taxTable` (classe «Tasse» senza rata, appartamento del contribuente, addebito contabilizzato dell'anno, non pagato da una voce) e la regola della somma. Servirebbe una lettura del core, per contribuente e anno.
+- **Togliere un'assegnazione**: `assignTaxPayment` scrive e sostituisce, ma non c'è un comando che toglie le parti. Oggi si annulla da Notifiche, finché l'operazione è tra le ultime e nulla è stato scritto dopo.
+- **Un'uscita «Tasse» che paga altro** (bollo, TARI, una voce di «Scadenze e pagamenti»): resta `unassigned-tax-movement` finché una voce non la porta come movimento del pagamento. Da decidere con user1 se serve un modo per dire «non è cedolare né registro».
+- **F24 intero su cedolare o registro**: con le parti scritte `assignImuF24` rifiuta (`tax-assigned`); per dividerlo con una rata IMU va prima annullata l'assegnazione. Il pannello lo dice prima.
+- **Annulla della classificazione**: `undoBlockedBy` risponde con gli id dei record che la tengono, senza dire di che tipo sono. Il front end riconosce le parti di una tassa dal prefisso `taxp-`; per le voci di «Scadenze e pagamenti» e i recuperi dice ancora la frase della regola ricordata, che lì non è vera. Servirebbe il tipo accanto all'id.

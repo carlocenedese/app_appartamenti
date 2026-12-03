@@ -8,6 +8,7 @@ import {
   exportTaxes,
   loadTaxes,
   saveEstimates,
+  taxDebits,
   taxYears,
   taxesView,
 } from '../src/taxes-data';
@@ -21,6 +22,150 @@ const APARTMENTS = [
 ];
 const table = (over: Partial<TaxpayerTable>): TaxpayerTable =>
   ({ taxpayer: 'Elena', apartmentIds: ['a1', 'a2'], rows: [], ...over }) as TaxpayerTable;
+
+describe('taxDebits (plan 53)', () => {
+  const tx = (id: string, date: string, amount: number, over: Record<string, unknown> = {}) => ({
+    id,
+    apartmentId: 'a1',
+    date,
+    amount,
+    description: `BANCA ${id}`,
+    ...over,
+  });
+  const cls = (transactionId: string, over: Record<string, unknown> = {}) => ({
+    id: `c-${transactionId}`,
+    transactionId,
+    kind: 'tasse',
+    apartmentId: 'a1',
+    ...over,
+  });
+  const parts = (transactionId: string, ...list: [string, string, number][]) => ({
+    id: `taxp-${transactionId}`,
+    transactionId,
+    parts: list.map(([voce, year, amount]) => ({ voce, year, amount })),
+  });
+  const debits = (movements: Record<string, unknown[]>, year = '2026') =>
+    taxDebits(
+      { classes: [], transactions: [], taxPayments: [], payables: [], ...movements } as never,
+      APARTMENTS.slice(0, 2),
+      year,
+    );
+
+  it('lists the debits the core calls unassigned, and no other movement', () => {
+    const list = debits({
+      transactions: [
+        tx('t-ok', '2026-06-16', -30000),
+        tx('t-f24', '2026-06-17', -5000),
+        tx('t-other-year', '2025-06-16', -100),
+        tx('t-other-taxpayer', '2026-06-16', -100),
+        tx('t-pending', '2026-06-16', -100, { booked: false }),
+        tx('t-credit', '2026-06-16', 100),
+        tx('t-paid', '2026-06-16', -100),
+        tx('t-not-tax', '2026-06-16', -100),
+        tx('t-deleted-class', '2026-06-16', -100),
+        tx('t-no-class', '2026-06-16', -100),
+      ],
+      classes: [
+        cls('t-ok', { apartmentId: 'a2' }),
+        cls('t-f24', { f24: true }),
+        cls('t-other-year'),
+        cls('t-other-taxpayer', { apartmentId: 'a3' }),
+        cls('t-pending'),
+        cls('t-credit'),
+        cls('t-paid'),
+        cls('t-not-tax', { kind: 'spesa' }),
+        cls('t-deleted-class', { deleted: true }),
+        cls('t-gone-movement'),
+      ],
+      // Marked paid with its movement: the payable says what it is.
+      payables: [
+        {
+          id: 'p1',
+          apartmentId: 'a1',
+          kind: 'cedolare',
+          dueDate: '2026-06-30',
+          taxYear: 2026,
+          paid: { date: '2026-06-16', transactionId: 't-paid' },
+        },
+      ],
+    });
+    expect(list).toEqual([
+      {
+        transactionId: 't-f24',
+        date: '2026-06-17',
+        amount: 5000,
+        apartment: 'Appartamento Uno',
+        description: 'BANCA t-f24',
+        imu: false,
+        f24: true,
+        parts: [],
+        stale: false,
+        gone: false,
+      },
+      {
+        transactionId: 't-ok',
+        date: '2026-06-16',
+        amount: 30000,
+        // The apartment of the class, not of the account.
+        apartment: 'Appartamento Due',
+        description: 'BANCA t-ok',
+        imu: false,
+        f24: false,
+        parts: [],
+        stale: false,
+        gone: false,
+      },
+    ]);
+  });
+
+  it('carries the parts, by the day of the debit or the year of a part, and says when they are stale', () => {
+    const imu = { imu: { f24Group: 'a1', year: '2026', index: 1 }, f24: true };
+    const movements = {
+      transactions: [
+        tx('t-split', '2026-06-16', -30000),
+        tx('t-late', '2027-01-10', -20000),
+        tx('t-wrong', '2026-03-01', -10000),
+        tx('t-imu', '2026-06-18', -80000),
+        tx('t-imu-whole', '2026-06-19', -500),
+        tx('t-unclassed', '2026-02-01', -700),
+      ],
+      classes: [
+        cls('t-split'),
+        cls('t-late'),
+        cls('t-wrong'),
+        cls('t-imu', imu),
+        cls('t-imu-whole', imu),
+        cls('t-unclassed', { kind: 'spesa' }),
+      ],
+      taxPayments: [
+        parts('t-split', ['cedolare', '2026', 20000], ['registro', '2026', 10000]),
+        parts('t-late', ['cedolare', '2026', 20000]),
+        parts('t-wrong', ['registro', '2026', 9000]),
+        parts('t-imu-whole', ['cedolare', '2026', 500]),
+        parts('t-unclassed', ['cedolare', '2026', 700]),
+        { ...parts('t-imu', ['cedolare', '2026', 1]), deleted: true },
+      ],
+    };
+    expect(
+      debits(movements).map((d) => [d.transactionId, d.parts.length, d.imu, d.stale, d.gone]),
+    ).toEqual([
+      // Paid in January 2027 for 2026: a part of the year.
+      ['t-late', 1, false, false, false],
+      // On an IMU rate the parts must leave something to it.
+      ['t-imu-whole', 1, true, true, false],
+      // An F24 on a rate with no live parts: it may be split.
+      ['t-imu', 0, true, false, false],
+      ['t-split', 2, false, false, false],
+      // The parts no longer make the debit.
+      ['t-wrong', 1, false, true, false],
+      // No longer «Tasse»: the parts are stale and nothing can be written.
+      ['t-unclassed', 1, false, true, true],
+    ]);
+    // By its day too, in the year it left the account.
+    expect(debits(movements, '2027').map((d) => d.transactionId)).toEqual(['t-late']);
+    expect(debits(movements, '2025')).toEqual([]);
+  });
+});
 
 describe('taxesView', () => {
   it('keeps the voci, the states and the amounts of the core, and names the apartments', () => {

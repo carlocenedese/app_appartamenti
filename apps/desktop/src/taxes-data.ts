@@ -4,22 +4,34 @@
  * summed or decided here: the state and the difference are the core's, the view only names the
  * apartments. The writes (plan 50): the estimates, the copy of the year before, the confirmation of
  * a discrepancy, the file for the commercialista; each answers in words, never the core's text.
+ * The «Tasse» debits of the year and their parts (plan 53): the list the core has no reader for.
  */
 import {
   ApartmentSchema,
+  BankTransactionSchema,
   ImuYearSchema,
+  MovementClassSchema,
+  PayableSchema,
   TaxEstimateSchema,
+  TaxPaymentSchema,
   UnreadableRecordsError,
+  assignTaxPayment,
   confirmTaxDiscrepancy,
   copyPreviousTaxYear,
+  formatEuro,
   loadAll,
   loadTaxTable,
+  payableExpectedItems,
   setTaxEstimate,
 } from '@bollette/core';
 import type {
+  BankTransaction,
   Cents,
   ISODate,
+  MovementClass,
+  Payable,
   Store,
+  TaxPayment,
   TaxReason,
   TaxRowState,
   TaxVoice,
@@ -49,6 +61,107 @@ export interface TaxLine {
   estimates: Record<string, Cents>;
 }
 
+/** A part of a «Tasse» debit: the voce and the year it pays (`TaxPayment.parts`). */
+export type TaxPart = TaxPayment['parts'][number];
+
+/** A «Tasse» debit of a taxpayer, with the parts written on it (plan 53). */
+export interface TaxDebit {
+  transactionId: string;
+  date: ISODate;
+  /** What left the account, positive. */
+  amount: Cents;
+  /** The apartment it was classified for, by name. */
+  apartment: string;
+  /** The words of the bank. */
+  description: string;
+  /** An F24 on an IMU rate: its parts must leave something to the rate (R307). */
+  imu: boolean;
+  /** An F24 with no rate: once it has parts it cannot go on one. */
+  f24: boolean;
+  parts: TaxPart[];
+  /** The core no longer counts the parts (`stale-assignment`). */
+  stale: boolean;
+  /** No longer a booked «Tasse» debit: the core takes no parts for it. */
+  gone: boolean;
+}
+
+/** The records the debits are read from, deleted ones too (they are skipped here). */
+export interface TaxMovements {
+  classes: readonly MovementClass[];
+  transactions: readonly BankTransaction[];
+  taxPayments: readonly TaxPayment[];
+  payables: readonly Payable[];
+}
+
+const live = <T extends { deleted?: boolean | undefined }>(records: readonly T[]): T[] =>
+  records.filter((r) => r.deleted !== true);
+
+/**
+ * The «Tasse» debits of `year` for the apartments of one taxpayer, newest first. The core has no
+ * reader for them (R-G24), so its conditions are repeated: the ones without parts are those
+ * `taxTable` flags as `unassigned-tax-movement`, plus the F24s on an IMU rate (which may be split);
+ * the ones with parts are those whose parts it counts or calls stale, by the day of the debit or
+ * the year of a part.
+ */
+export function taxDebits(
+  movements: TaxMovements,
+  apartments: readonly { id: string; name: string }[],
+  year: string,
+): TaxDebit[] {
+  const nameOf = new Map(apartments.map((a) => [a.id, a.name]));
+  const transactions = new Map(live(movements.transactions).map((t) => [t.id, t]));
+  const classOf = new Map(live(movements.classes).map((c) => [c.transactionId, c]));
+  const partsOf = new Map(live(movements.taxPayments).map((p) => [p.transactionId, p.parts]));
+  const byPayable = new Set(
+    payableExpectedItems({
+      payables: [...movements.payables],
+      transactions: [...movements.transactions],
+      classes: [...movements.classes],
+    }).flatMap((i) =>
+      i.paid?.transactionId !== undefined && nameOf.has(i.apartmentId)
+        ? [i.paid.transactionId]
+        : [],
+    ),
+  );
+  const ids = new Set([
+    ...partsOf.keys(),
+    ...[...classOf.values()].filter((c) => c.kind === 'tasse').map((c) => c.transactionId),
+  ]);
+  return [...ids]
+    .flatMap((id): TaxDebit[] => {
+      const tx = transactions.get(id);
+      if (tx === undefined) return [];
+      const cls = classOf.get(id);
+      const parts = partsOf.get(id) ?? [];
+      const valid = tx.booked !== false && tx.amount < 0 && cls?.kind === 'tasse';
+      const inYear = tx.date.startsWith(`${year}-`);
+      const apartmentId =
+        parts.length > 0 ? (cls?.apartmentId ?? tx.apartmentId) : cls?.apartmentId;
+      if (apartmentId === undefined || !nameOf.has(apartmentId)) return [];
+      if (parts.length > 0 ? !inYear && !parts.some((p) => p.year === year) : !inYear) return [];
+      if (parts.length === 0 && (!valid || byPayable.has(id))) return [];
+      const sum = parts.reduce((total, p) => total + p.amount, 0);
+      const imu = cls?.imu !== undefined;
+      return [
+        {
+          transactionId: id,
+          date: tx.date as ISODate,
+          amount: Math.abs(tx.amount) as Cents,
+          apartment: nameOf.get(apartmentId) ?? '',
+          description: tx.description,
+          imu,
+          f24: cls?.f24 === true && !imu,
+          parts: [...parts],
+          stale: parts.length > 0 && !(valid && (imu ? sum < -tx.amount : sum === -tx.amount)),
+          gone: !valid,
+        },
+      ];
+    })
+    .sort((a, b) =>
+      a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.transactionId < b.transactionId ? -1 : 1,
+    );
+}
+
 export interface TaxpayerView {
   /** The `locatore` of its apartments (personal data: shown, never logged). */
   taxpayer: string;
@@ -59,6 +172,8 @@ export interface TaxpayerView {
   noEstimates: boolean;
   /** With that warning: the year before has estimates to copy (the core says so). */
   canCopy: boolean;
+  /** Its «Tasse» debits of the year, and the ones with a part of the year (plan 53). */
+  debits: TaxDebit[];
 }
 
 export type TaxesData =
@@ -81,6 +196,8 @@ export function taxesView(input: {
   /** The year of the tables, and the live estimates (of any year). */
   year: string;
   estimates: readonly { apartmentId: string; year: string; voce: TaxVoice; amount: Cents }[];
+  /** Absent: no debit is listed. */
+  movements?: TaxMovements;
 }): TaxpayerView[] {
   const nameOf = new Map(input.apartments.map((a) => [a.id, a.name]));
   const name = (id: string): string => nameOf.get(id) ?? '';
@@ -121,10 +238,21 @@ export function taxesView(input: {
     // The warning names the apartments of one taxpayer: the same ones, the same taxpayer.
     noEstimates: input.warnings.some((w) => same(w.apartmentIds, table.apartmentIds)),
     canCopy: input.warnings.some((w) => w.canCopy && same(w.apartmentIds, table.apartmentIds)),
+    debits:
+      input.movements === undefined
+        ? []
+        : taxDebits(
+            input.movements,
+            table.apartmentIds.map((id) => ({ id, name: name(id) })),
+            input.year,
+          ),
   }));
 }
 
-/** The years to choose from: the one of today and every year with an estimate or an IMU year. */
+/**
+ * The years to choose from: the one of today and every year with an estimate, an IMU year or a
+ * part of a «Tasse» debit.
+ */
 export const taxYears = (thisYear: string, others: readonly string[]): string[] =>
   [...new Set([thisYear, ...others])].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
 
@@ -141,6 +269,12 @@ export async function loadTaxes(
     // A year that is no year is never asked from the screen: the years come from the list.
     if (result.status === 'refused') return { status: 'inconsistent' };
     const estimates = (await loadAll(store, 'taxEstimate', TaxEstimateSchema)).records;
+    const movements: TaxMovements = {
+      classes: (await loadAll(store, 'movementClass', MovementClassSchema)).records,
+      transactions: (await loadAll(store, 'transaction', BankTransactionSchema)).records,
+      taxPayments: (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records,
+      payables: (await loadAll(store, 'payable', PayableSchema)).records,
+    };
     return {
       status: 'loaded',
       year,
@@ -149,6 +283,7 @@ export async function loadTaxes(
         year,
         ...estimates.map((e) => e.year),
         ...(await loadAll(store, 'imuYear', ImuYearSchema)).records.map((y) => y.year),
+        ...movements.taxPayments.flatMap((p) => p.parts.map((part) => part.year)),
       ]),
       tables: taxesView({
         tables: result.tables,
@@ -156,6 +291,7 @@ export async function loadTaxes(
         apartments: (await loadAll(store, 'apartment', ApartmentSchema)).records,
         year,
         estimates,
+        movements,
       }),
     };
   } catch (error) {
@@ -328,6 +464,51 @@ export async function confirmDifference(
           ? 'Scrivi una nota.'
           : 'Non è stato possibile confermare la differenza.',
   };
+}
+
+/**
+ * «Salva» of the panel of a «Tasse» debit: its parts, in place of the ones before. `amount` and
+ * `imu` are the debit's as the page showed it, for the words of a wrong sum.
+ */
+export async function assignTaxParts(
+  io: SettlementIo,
+  input: { transactionId: string; parts: readonly TaxPart[]; amount: Cents; imu: boolean },
+): Promise<ActionOutcome> {
+  const result = await assignTaxPayment(
+    io.store,
+    { transactionId: input.transactionId, parts: [...input.parts] },
+    io.profileId,
+    io.clock,
+    io.newId,
+  );
+  if (result.status === 'assigned') {
+    return { ok: true, text: 'Uscita assegnata. Si annulla da Notifiche.' };
+  }
+  if (result.status === 'unchanged') {
+    return { ok: true, text: 'Questa uscita è già assegnata così.' };
+  }
+  switch (result.reason) {
+    case 'inconsistent-store':
+      return { ok: false, text: BLOCKED };
+    case 'bad-parts':
+      return {
+        ok: false,
+        text: 'Le parti non vanno: ogni voce e anno una volta sola, con un importo maggiore di zero.',
+      };
+    case 'sum-mismatch':
+      return {
+        ok: false,
+        text: input.imu
+          ? `Le parti devono fare meno di ${formatEuro(input.amount)}: il resto dell’F24 paga la rata dell’IMU.`
+          : `Le parti devono fare insieme ${formatEuro(input.amount)}, l’importo dell’uscita.`,
+      };
+    default:
+      // The page showed what is no longer true: it is read again.
+      return {
+        ok: true,
+        text: 'Questa uscita non è più un’uscita «Tasse» da assegnare: la pagina è aggiornata.',
+      };
+  }
 }
 
 /** «Esporta per il commercialista»: the file of `year`, never over an existing one. */

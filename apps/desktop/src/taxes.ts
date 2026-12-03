@@ -3,7 +3,8 @@
  * paid, still expected, difference and state. A view over `taxesView`: it formats, the state and
  * the difference are the core's. No total (the core gives none). The writes (plan 50): the
  * estimate of a voce, the copy of the year before, the confirmation of a discrepancy, the file for
- * the commercialista; each is one action of the frame, said by a toast.
+ * the commercialista; each is one action of the frame, said by a toast. Under the table (plan 53)
+ * the «Tasse» debits of the year, each assigned to cedolare or registro in parts.
  */
 import { formatEuro } from '@bollette/core';
 import type { Cents, TaxReason, TaxRowState, TaxVoice } from '@bollette/core';
@@ -11,11 +12,12 @@ import { legendHeader } from './apartments';
 import { select } from './bills';
 import { dash, failure, placeholder } from './home';
 import type { HomeState } from './home';
-import { amountField, formPanel, textField } from './payables';
+import { amountField, formPanel, selectField, textField, yearField } from './payables';
+import { screenDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
-import type { EstimateChange, TaxLine, TaxpayerView } from './taxes-data';
+import type { EstimateChange, TaxDebit, TaxLine, TaxPart, TaxpayerView } from './taxes-data';
 import { el, list } from './view-util';
 
 /** The writes of the page: the frame knows the year shown and the day. */
@@ -23,6 +25,8 @@ export interface TaxActions {
   estimate: (voce: TaxVoice, changes: readonly EstimateChange[]) => Promise<ActionOutcome>;
   copy: (apartments: TaxpayerView['apartments']) => Promise<ActionOutcome>;
   confirm: (apartmentId: string, voce: TaxVoice, note: string) => Promise<ActionOutcome>;
+  /** The parts of a «Tasse» debit, in place of the ones before. */
+  assign: (debit: TaxDebit, parts: readonly TaxPart[]) => Promise<ActionOutcome>;
   exportFile: () => Promise<ActionOutcome>;
   toast: (text: string) => void;
   /** Reads the page again after a write. */
@@ -243,6 +247,192 @@ function confirmPanel(
   });
 }
 
+/** The voci a «Tasse» debit can be assigned to (the core takes no other). */
+const PART_VOCI = ['cedolare', 'registro'] as const;
+
+/** What a debit is assigned to, as its row says it. */
+export function assignedText(debit: TaxDebit): string {
+  const parts = debit.parts.map((p) => `${VOCI[p.voce]} ${p.year} ${formatEuro(p.amount)}`);
+  const all = [...(debit.imu ? ['rata IMU'] : []), ...parts];
+  if (all.length === 0) return 'da assegnare';
+  return `${all.join(', ')}${debit.stale ? ' (non più valida)' : ''}`;
+}
+
+/** «Assegna»: the parts of a «Tasse» debit, each a voce, a year and an amount. */
+function assignPanel(state: Ready, debit: TaxDebit, onClose: () => void): HTMLElement {
+  const whole = formatEuro(debit.amount);
+  let parts: {
+    voce: ReturnType<typeof selectField>;
+    year: ReturnType<typeof yearField>;
+    amount: ReturnType<typeof amountField>;
+  }[] = [];
+  const lines = el('div', 'tax-parts');
+  const partOf = (now?: TaxPart, amount?: Cents): void => {
+    const n = String(parts.length + 1);
+    const voce = selectField(
+      `parte-${n}-voce`,
+      `Parte ${n}: voce`,
+      [['', 'Scegli la voce'], ...PART_VOCI.map((v) => [v, VOCI[v]] as const)],
+      now?.voce ?? '',
+      { required: true },
+    );
+    const year = yearField(`parte-${n}-anno`, now === undefined ? undefined : Number(now.year), {
+      label: `Parte ${n}: anno di riferimento`,
+      help: 'L’anno della tassa, non del pagamento.',
+      required: true,
+    });
+    const field = amountField(`parte-${n}-importo`, true, now?.amount ?? amount, {
+      label: `Parte ${n}: importo`,
+      help: 'In euro, come 67,00.',
+    });
+    const line = el('div', 'tax-part');
+    line.append(voce.wrap, year.wrap, field.wrap);
+    lines.append(line);
+    parts.push({ voce, year, amount: field });
+  };
+  // One part of a debit with no IMU rate can only be the whole debit: the one amount it starts from.
+  if (debit.parts.length === 0) partOf(undefined, debit.imu ? undefined : debit.amount);
+  else for (const part of debit.parts) partOf(part);
+  const count = el('p', 'field-help');
+  count.setAttribute('aria-live', 'polite');
+  const add = el('button', 'btn btn-small btn-secondary', 'Aggiungi una parte');
+  add.type = 'button';
+  const remove = el('button', 'btn btn-small btn-secondary', 'Togli l’ultima parte');
+  remove.type = 'button';
+  const told = (): void => {
+    remove.disabled = parts.length < 2;
+    count.textContent = `Parti: ${String(parts.length)}.`;
+  };
+  add.addEventListener('click', () => {
+    partOf();
+    told();
+  });
+  remove.addEventListener('click', () => {
+    const focused = document.activeElement === remove;
+    parts = parts.slice(0, -1);
+    lines.lastElementChild?.remove();
+    told();
+    // The button turns itself off at one part: the focus goes to the one that stays.
+    if (remove.disabled && focused) add.focus();
+  });
+  told();
+  const buttons = el('div', 'imu-count');
+  buttons.append(add, remove);
+  const body = el('div', 'tax-parts-body');
+  body.append(lines, count, buttons);
+  return formPanel({
+    title: `${debit.imu ? 'Dividi l’F24' : 'Assegna l’uscita'} del ${screenDate(debit.date)}, ${whole}`,
+    intro: [
+      debit.imu
+        ? `Questo F24 paga una rata dell’IMU. Se paga anche cedolare secca o imposta di registro, scrivi qui solo quelle parti: insieme devono fare meno di ${whole}. Il resto è la rata: Robin lo confronta di nuovo con il suo importo atteso, e la rata può cambiare stato in «Scadenze e pagamenti».`
+        : `A quale tassa va questa uscita: cedolare secca o imposta di registro, e di quale anno. Se ne paga più di una, una parte per ciascuna: insieme devono fare ${whole}.`,
+      debit.f24
+        ? 'Se questo F24 paga anche l’IMU, assegnalo prima alla sua rata in «Scadenze e pagamenti»: con le parti scritte qui non si può più.'
+        : '',
+      debit.parts.length === 0 ? '' : '«Salva» mette queste parti al posto di quelle di prima.',
+      'Robin conta ogni parte nel «Pagato finora» della sua voce e del suo anno. Va nel registro delle modifiche: si annulla da Notifiche.',
+    ]
+      .filter((text) => text !== '')
+      .join(' '),
+    fields: [body],
+    submit: 'Salva',
+    run: () => {
+      // Every field is read: each says what is wrong with it.
+      const read = parts.map((p) => ({
+        voce: p.voce.say(p.voce.node.value === '' ? 'Scegli la voce.' : '')
+          ? (p.voce.node.value as TaxPart['voce'])
+          : null,
+        year: p.year.read(),
+        amount: p.amount.read(),
+      }));
+      const good = read.flatMap((r) =>
+        r.voce === null || r.year === null || r.year === undefined || !r.amount
+          ? []
+          : [{ voce: r.voce, year: String(r.year).padStart(4, '0'), amount: r.amount }],
+      );
+      return good.length < read.length ? undefined : state.actions.assign(debit, good);
+    },
+    actions: state.actions,
+    onClose,
+  });
+}
+
+/** «Uscite «Tasse» dell'anno»: the debits of the taxpayer and what each is assigned to. */
+function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
+  const section = el('section', 'taxes-debits');
+  const title = `Uscite «Tasse» del ${state.year}`;
+  section.append(
+    el('h2', '', title),
+    el(
+      'p',
+      'muted',
+      // Only a debit with no rate and no parts keeps the voci «da verificare».
+      `Le uscite classificate «Tasse» per questi appartamenti.${
+        view.debits.some((d) => d.parts.length === 0 && !d.imu)
+          ? ' Finché una è «da assegnare», Robin non sa a quale voce va: cedolare secca, IMU e imposta di registro restano «da verificare».'
+          : ''
+      }`,
+    ),
+  );
+  const table = el('table', 'table taxes-debits-table');
+  table.append(el('caption', 'visually-hidden', `${title}, ${view.taxpayer}`));
+  const head = el('thead');
+  const headRow = el('tr');
+  for (const [label, cls] of [
+    ['Giorno', ''],
+    ['Movimento', ''],
+    ['Importo', 'num'],
+    ['Assegnata a', ''],
+  ] as const) {
+    const th = el('th', cls, label);
+    th.scope = 'col';
+    headRow.append(th);
+  }
+  const actionHead = el('th');
+  actionHead.append(el('span', 'visually-hidden', 'Azione'));
+  actionHead.scope = 'col';
+  headRow.append(actionHead);
+  head.append(headRow);
+  const body = el('tbody');
+  for (const debit of view.debits) {
+    const tr = el('tr');
+    const what = el('td', 'voce');
+    what.append(
+      el('span', 'list-title-plain', debit.description === '' ? 'Uscita' : debit.description),
+      el('span', 'list-detail', debit.apartment),
+    );
+    const money = el('td', 'num');
+    money.append(amount(debit.amount));
+    const assigned = el('td', '', assignedText(debit));
+    if (debit.parts.length === 0 && !debit.imu) assigned.classList.add('muted');
+    const action = el('td', 'action');
+    if (debit.gone) {
+      // The core takes no parts for it: it is to classify again as «Tasse» first.
+      action.append(el('span', 'muted', 'non è più un’uscita «Tasse»'));
+    } else {
+      // An F24 on its IMU rate is assigned already: a part of it may go to another voce.
+      const label = debit.parts.length > 0 ? 'Cambia' : debit.imu ? 'Dividi' : 'Assegna';
+      const button = el('button', 'btn-link row-action', label);
+      button.type = 'button';
+      button.setAttribute(
+        'aria-label',
+        `${label}: uscita del ${screenDate(debit.date)}, ${formatEuro(debit.amount)}`,
+      );
+      button.addEventListener('click', () =>
+        open((onClose) => assignPanel(state, debit, onClose), button),
+      );
+      action.append(button);
+    }
+    tr.append(el('td', '', screenDate(debit.date)), what, money, assigned, action);
+    body.append(tr);
+  }
+  table.append(head, body);
+  const wrap = el('div', 'table-wrap');
+  wrap.append(table);
+  section.append(wrap);
+  return section;
+}
+
 /** Opens a panel of a row under the table; closing it gives the keyboard back to its button. */
 type Open = (panelOf: (onClose: () => void) => HTMLElement, opener: HTMLElement) => void;
 
@@ -376,7 +566,11 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
     const parts: HTMLElement[] = [];
     // The panel of a row or of a warning, under the table; another taxpayer closes it.
     const slot = el('div', 'payables-slot');
+    // The panel of a debit opens under the list of the debits, where its button is.
+    const debitSlot = el('div', 'payables-slot');
     const open: Open = (panelOf, opener) => {
+      // One panel at a time: they share the id of their title.
+      debitSlot.replaceChildren();
       const panel = panelOf(() => {
         slot.replaceChildren();
         opener.focus();
@@ -422,7 +616,21 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
       );
       parts.push(notice(discrepancyText(row), confirm));
     }
-    body.replaceChildren(...parts, tableOf(state, view, open), slot);
+    const openDebit: Open = (panelOf, opener) => {
+      slot.replaceChildren();
+      const panel = panelOf(() => {
+        debitSlot.replaceChildren();
+        opener.focus();
+      });
+      debitSlot.replaceChildren(panel);
+      panel.querySelector<HTMLElement>('h2')?.focus();
+    };
+    body.replaceChildren(
+      ...parts,
+      tableOf(state, view, open),
+      slot,
+      ...(view.debits.length === 0 ? [] : [debitsOf(state, view, openDebit), debitSlot]),
+    );
   };
   const first =
     state.tables.find((t) => t.taxpayer === state.taxpayer) ?? (state.tables[0] as TaxpayerView);

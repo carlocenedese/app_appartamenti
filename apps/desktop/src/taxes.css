@@ -81,3 +81,33 @@
     white-space: normal;
   }
 }
+
+/* The «Tasse» debits of the year (plan 53), under the table of the voci. */
+.taxes-debits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-8);
+}
+.taxes-debits h2,
+.taxes-debits p {
+  margin: 0;
+}
+.shell .taxes-debits-table .action {
+  width: 1%;
+  white-space: nowrap;
+}
+/* The parts of a debit: the voce, then its year and amount side by side (as an IMU rate). */
+.tax-parts,
+.tax-parts-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+}
+.tax-part {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spazio-12);
+}
+.tax-part > :first-child {
+  grid-column: 1 / -1;
+}
