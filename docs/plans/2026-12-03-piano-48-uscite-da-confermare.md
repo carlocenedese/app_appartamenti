@@ -7,7 +7,7 @@ Chiesto da user1 il 3 dicembre 2026 («Le uscite»), dopo il piano 47. Un solo c
 - Un'uscita che nessuna fase prima ha usato (né bolletta, né rata, né giroconto) è una proposta della prova senza scrivere (`outgoing.proposals`): `p-uscita-` con un motivo (`new-counterparty`, `no-counterparty`, `rule-conflict`, `undone`) e a volte un tipo suggerito; `p-f24-` se il profilo della banca la riconosce come F24.
 - `confirmOutgoing`: tipo (`utenze`, `tasse`, `condominio`, `altro`), appartamento a cui la spesa appartiene (uno qualunque del gruppo), «ricorda» (una regola per quella controparte su quel conto), e «è un F24» (allora il tipo è `tasse` e nessuna regola).
 - Una classificazione è un'informazione: **non crea costi nel conguaglio** e non registra pagamenti.
-- Nel saldo tra conti conta solo se l'appartamento scelto non è quello del conto: allora quell'appartamento deve l'importo all'altro. Un F24 del proprio appartamento resta tra le voci da ripartire finché non è assegnato a una rata dell'IMU.
+- Nel saldo tra conti conta solo se l'appartamento scelto non è quello del conto: allora quell'appartamento deve l'importo all'altro. Un F24 del proprio appartamento resta tra le voci da ripartire: esce da lì solo se paga l'IMU, è assegnato alla sua rata e la rata lo conta.
 - Una regola ricordata classifica da sola le uscite dopo (`outgoing.reconcile`), all'apertura. Mai per un F24, mai verso l'IBAN di un pagante di un inquilino.
 - `cancelAutomaticClass`: toglie una classificazione automatica; il movimento torna da rivedere (`undone`) e non è più automatico.
 
@@ -15,22 +15,22 @@ Chiesto da user1 il 3 dicembre 2026 («Le uscite»), dopo il piano 47. Un solo c
 
 ### La riga
 
-- Una riga per ogni proposta, sul suo movimento: «Da classificare» e il motivo a parole («controparte mai vista», «senza controparte», «regole diverse ricordate per questa controparte», «una classificazione automatica è stata annullata»); per un F24 «F24: sempre da confermare».
+- Una riga per ogni proposta, sul suo movimento: «Da classificare» e il motivo a parole («nessuna regola ricordata per questa controparte su questo conto», «senza controparte», «regole diverse ricordate per questa controparte», «una classificazione automatica è stata annullata»); per un F24 «F24 · sempre da confermare».
 - Azione: «Classifica».
 - Un addebito che ha anche una bolletta proposta tiene la riga «Abbina»: una azione per riga. Classificarlo da lì non si può ancora (R-G19).
 
 ### Il pannello
 
-Sotto la tabella, come per i giroconti. Prima frase: una classificazione dice di che cosa è la spesa e di quale appartamento; non crea costi nel conguaglio e non registra pagamenti agli inquilini.
+Sotto la tabella, come per i giroconti. Prima frase: una classificazione dice di che cosa è la spesa e di quale appartamento; non crea costi nel conguaglio e non registra pagamenti agli inquilini; l'addebito di una bolletta o di una rata che Robin non ha ancora va lasciato in attesa del documento, perché classificato a mano non si abbina più senza annullare la classificazione.
 
 - **Tipo \***: «Utenze», «Tasse», «Condominio», «Altro». Nessuna scelta di partenza; il tipo suggerito dal core sta solo per primo nell'elenco.
-- **«È un F24»**: acceso sulle proposte `p-f24-`, si può accendere a mano sulle altre (un profilo della banca senza il suo testo non li riconosce). Acceso: il tipo è «Tasse», «Ricorda» sparisce.
+- **«È un F24»**, prima del tipo: acceso sulle proposte `p-f24-`, si può accendere a mano sulle altre (un profilo della banca senza il suo testo non li riconosce). Acceso: il tipo è «Tasse», «Ricorda» sparisce; sotto la casella c'è scritto perché.
 - **Appartamento \***: di partenza quello del conto. Sotto, che cosa fa al saldo:
   - quello del conto: «Non tocca il saldo tra conti.»;
   - un altro: «Entra in «Saldo tra conti»: X deve questo importo a Y.»;
-  - F24 del proprio appartamento: resta tra le voci da chiarire del saldo finché non è assegnato alla rata dell'IMU;
+  - F24 del proprio appartamento: resta tra le voci da chiarire del saldo; se paga l'IMU di più appartamenti andrà diviso tra loro dalla rata dell'IMU, cosa che Robin non fa ancora;
   - F24 di un altro appartamento: conta per intero nel saldo e non si potrà più assegnare a una rata.
-- **«Ricorda questa controparte»**: solo quando il core può salvare la regola (c'è una controparte, non è un F24, non è l'IBAN di un inquilino). Acceso di partenza, come la riga di comando. La frase dice che le prossime uscite uguali su questo conto si classificano da sole, con «Annulla» in Notifiche, e che quelle già in elenco si scrivono alla prossima apertura. Con regole in conflitto dice che le regole di prima finiscono il giorno prima di questo movimento.
+- **«Ricorda questa controparte»**: solo quando il core può salvare la regola (c'è una controparte, non è un F24, non è l'IBAN di un inquilino). Acceso di partenza, come la riga di comando. La frase dice che le altre uscite uguali su questo conto si classificano da sole (quelle già in elenco alla prossima apertura), tranne quelle di cui è stata annullata una classificazione automatica, e che da Notifiche si annullano tutte quelle di un'apertura insieme, anche di altre controparti, per poi classificarle a mano. Se una regola può esserci già (in conflitto, o una classificazione automatica annullata) dice che una regola diversa ricordata prima finisce il giorno prima di questo movimento e la nuova vale da lì in poi.
 - **Verso un inquilino**: se la controparte è l'IBAN di un pagante di un inquilino, un avviso dice di non classificare qui una restituzione di caparra o di conguaglio.
 - Mentre la conferma è in corso pulsante e scelte restano spenti.
 
@@ -41,7 +41,7 @@ Sotto la tabella, come per i giroconti. Prima frase: una classificazione dice di
 
 ### Annulla
 
-- Notifiche offre «Annulla» per la classificazione fatta a mano (`outgoing.confirm`): il movimento torna in Da rivedere e la regola salvata con essa sparisce. Le uscite che quella regola ha già classificato restano: si annullano dalla loro riga.
+- Notifiche offre «Annulla» per la classificazione fatta a mano (`outgoing.confirm`): il movimento torna in Da rivedere e le regole tornano com'erano prima. Se la regola salvata con essa ha già classificato altre uscite, il core rifiuta l'annullo finché quelle restano: la frase dice di annullare prima le righe «Classificate le uscite», e che così tornano da classificare a mano tutte le uscite di quell'apertura.
 - E per quelle che Robin ha classificato da solo (`outgoing.reconcile`): una per una con `cancelAutomaticClass`, come per gli incassi. R422 le aveva lasciate senza «Annulla» perché, annullate, non avevano dove ricomparire: ora tornano in questa pagina.
 
 ## Dati inventati

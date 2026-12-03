@@ -96,7 +96,7 @@ const PURPOSES: Record<TransferPurpose, [label: string, effect: string]> = {
   altro: ['Altro', 'Non tocca il saldo tra conti.'],
 };
 const OUTGOING_REASONS: Record<OutgoingProposal['reason'], string> = {
-  'new-counterparty': 'Uscita · controparte mai vista',
+  'new-counterparty': 'Uscita · nessuna regola ricordata per questa controparte su questo conto',
   'no-counterparty': 'Uscita · senza controparte',
   'rule-conflict': 'Uscita · regole diverse ricordate per questa controparte',
   undone: 'Uscita · una classificazione automatica è stata annullata',
@@ -127,7 +127,8 @@ const REFUSALS: Record<string, string> = {
     'Per questa controparte c’è già una regola che comincia da questo giorno o dopo: conferma senza «Ricorda questa controparte».',
   'leg-not-allowed':
     'Quel movimento non può più essere l’altra parte di questo giroconto: ricarica la pagina.',
-  'transaction-used': 'Il movimento è già usato altrove.',
+  'transaction-used':
+    'Il movimento è già usato altrove. Se è stato classificato a mano, annulla prima la classificazione da Notifiche.',
   'invalid-matches': 'Le somme non tornano con gli altri abbinamenti di questa bolletta.',
   'inconsistent-store': 'La cartella va controllata: per ora non si scrive.',
 };
@@ -537,12 +538,12 @@ function openExpense(
     tr,
     opener,
     'Classifica il movimento',
-    `Movimento del ${day(row.date)} di ${formatEuro(row.amount)} sul conto di ${row.apartmentName}.`,
+    `Movimento del ${day(row.date)} di ${formatEuro(row.amount)} sul conto di ${row.apartmentName || 'un appartamento non più nel gruppo'}.`,
   );
   const intro = el(
     'p',
     'list-detail',
-    'Dice di che cosa è la spesa e di quale appartamento. Non crea costi nel conguaglio e non registra pagamenti agli inquilini.',
+    'Dice di che cosa è la spesa e di quale appartamento. Non crea costi nel conguaglio e non registra pagamenti agli inquilini. Se è l’addebito di una bolletta o di una rata che Robin non ha ancora, aspetta il documento: classificato qui, poi non si abbina senza annullare la classificazione.',
   );
   // No kind is Robin's to choose: the one the core suggests only comes first.
   const kinds = (Object.keys(OUTGOING_KINDS) as OutgoingKind[]).sort(
@@ -554,14 +555,28 @@ function openExpense(
     [['', 'Scegli il tipo'], ...kinds.map((k) => [k, OUTGOING_KINDS[k]] as const)],
     '',
   );
-  // Said by the bank profile, or by hand where the profile has no words for it.
+  // Said by the bank profile, or by hand where the profile has no words for it. It comes
+  // first: it takes the kind away, and the reason is said under it.
   const f24 = checkRow('spesa-f24', 'È un F24', p.f24);
+  const why = el(
+    'p',
+    'field-help',
+    'Un F24 è sempre «Tasse» e si conferma ogni volta: non si ricorda.',
+  );
+  why.id = 'spesa-f24-aiuto';
+  f24.node.setAttribute('aria-describedby', why.id);
+  const taxBox = el('div', 'field');
+  taxBox.append(f24.row, why);
+  // The one of the account, when it is still in the group; else the person says which.
+  const inGroup = p.apartments.some((a) => a.id === row.apartmentId);
   const flat = select(
     'spesa-appartamento',
     'Appartamento',
-    p.apartments.map((a) => [a.id, a.name] as const),
-    // The one of the account, when it is still in the group.
-    p.apartments.some((a) => a.id === row.apartmentId) ? row.apartmentId : '',
+    [
+      ...(inGroup ? [] : [['', 'Scegli l’appartamento'] as const]),
+      ...p.apartments.map((a) => [a.id, a.name] as const),
+    ],
+    inGroup ? row.apartmentId : '',
   );
   const does = el('p', 'field-help');
   does.id = 'spesa-appartamento-effetto';
@@ -571,9 +586,11 @@ function openExpense(
   const remember = p.canRemember
     ? checkRow(
         'spesa-ricorda',
-        `Ricorda questa controparte: le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, con «Annulla» in Notifiche.${
-          p.reason === 'rule-conflict'
-            ? ' Le regole diverse ricordate prima finiscono il giorno prima di questo movimento.'
+        `Ricorda questa controparte: le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Si annullano da Notifiche, tutte quelle di un’apertura insieme, anche di altre controparti: poi si classificano a mano.${
+          // A rule may already be there (one cancelled, or several in conflict): a different one
+          // is closed by the new one, which then starts on this movement.
+          p.reason === 'rule-conflict' || p.reason === 'undone'
+            ? ' Se prima era ricordata una regola diversa, finisce il giorno prima di questo movimento e la nuova vale da lì in poi.'
             : ''
         }`,
         true,
@@ -581,13 +598,13 @@ function openExpense(
     : undefined;
   const confirm = el('button', 'btn btn-primary', 'Classifica il movimento');
   confirm.type = 'button';
-  const parts: HTMLElement[] = [title, about, intro, kind.wrap, f24.row, flat.wrap];
+  const parts: HTMLElement[] = [title, about, intro, taxBox, kind.wrap, flat.wrap];
   if (p.toTenant) {
     // Only part of these are told (a payer known by its IBAN): the intro says it for the rest.
     const warning = el(
       'p',
       'giro-warning',
-      'Attenzione: la controparte è il conto di un inquilino. Se è una restituzione di caparra o di conguaglio, non classificarla qui: va registrata come pagamento all’inquilino, che Robin non fa ancora.',
+      'Attenzione: la controparte è un conto da cui paga un inquilino. Se è una restituzione di caparra o di conguaglio, non classificarla qui: va registrata come pagamento all’inquilino, che Robin non fa ancora.',
     );
     warning.id = 'spesa-avviso';
     warning.setAttribute('role', 'note');
@@ -612,16 +629,19 @@ function openExpense(
     }
     const name = p.apartments.find((a) => a.id === flat.node.value)?.name ?? '';
     const own = flat.node.value === row.apartmentId;
+    // Who is owed: the apartment of the account, when the group still has it.
+    const owed =
+      row.apartmentName === '' ? '' : `: ${name} deve questo importo a ${row.apartmentName}`;
     does.textContent =
       flat.node.value === ''
         ? ''
         : tax
           ? own
-            ? 'Resta sul conto che l’ha pagato. In «Saldo tra conti» è tra le voci ancora da chiarire finché non viene assegnato a una rata dell’IMU.'
-            : `Conta per intero in «Saldo tra conti»: ${name} deve questo importo a ${row.apartmentName}. Poi non si potrà più assegnare a una rata dell’IMU.`
+            ? 'Resta sul conto che l’ha pagato, tra le voci ancora da chiarire di «Saldo tra conti». Se paga l’IMU di più appartamenti andrà diviso tra loro dalla rata dell’IMU: Robin non lo fa ancora.'
+            : `Conta per intero in «Saldo tra conti»${owed}. Poi non si potrà più assegnare a una rata dell’IMU.`
           : own
             ? 'Non tocca il saldo tra conti.'
-            : `Entra in «Saldo tra conti»: ${name} deve questo importo a ${row.apartmentName}.`;
+            : `Entra in «Saldo tra conti»${owed}.`;
     confirm.disabled = busy || kind.node.value === '' || flat.node.value === '';
   };
   kind.node.addEventListener('change', () => {

@@ -50,10 +50,10 @@ const RECONCILE_RUNS = new Set([
  * Undoing the whole run would not do: the next opening would write it again. The matching and
  * the transfers have no such cancel in the core yet (R422, R-G9).
  */
-const RECONCILE_AUTO: Readonly<Record<string, 'payment' | 'movementClass'>> = {
-  'income.reconcile': 'payment',
-  'outgoing.reconcile': 'movementClass',
-};
+const RECONCILE_AUTO: ReadonlyMap<string, 'payment' | 'movementClass'> = new Map([
+  ['income.reconcile', 'payment'],
+  ['outgoing.reconcile', 'movementClass'],
+]);
 /** A repayment recorded by hand in «Saldo tra conti» (plan 46). */
 const MANUAL_TRANSFER = 'transfer.manual';
 /** A transfer read from a statement, confirmed in «Da rivedere · Movimenti» (plan 47). */
@@ -93,7 +93,8 @@ export interface RecentOperation {
   automatic: boolean;
   /**
    * «Annulla» is offered: a bill registered by itself that is still there, a run of the incomes
-   * with a payment still as it wrote it, or a write by hand (`BY_HAND`) still in force.
+   * or of the outgoings with something still as it wrote it, or a write by hand (`BY_HAND`) still
+   * in force.
    */
   undoable: boolean;
 }
@@ -117,7 +118,7 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
     .slice(0, limit)
     .map((operation) => {
       const automatic = AUTO.has(operation.kind) || RECONCILE_RUNS.has(operation.kind);
-      const written = RECONCILE_AUTO[operation.kind];
+      const written = RECONCILE_AUTO.get(operation.kind);
       const ids = operation.changes.map((c) => (c.after as { id?: string } | undefined)?.id);
       return {
         id: operation.id,
@@ -129,7 +130,7 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
         })(),
         summary: operation.summary,
         automatic,
-        // Something it wrote is still there (a run: a payment of its own).
+        // Something it wrote is still there (a run: a payment or a class of its own).
         undoable: BY_HAND.has(operation.kind)
           ? // In force and never undone. A later change of the same item is refused by the core
             // when asked, and said in the row.
@@ -148,7 +149,8 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused' &&
   result !== 'refused-run' &&
   result !== 'refused-change' &&
-  result !== 'refused-giro';
+  result !== 'refused-giro' &&
+  result !== 'refused-class';
 
 export type UndoAutomaticResult =
   | 'undone'
@@ -172,6 +174,8 @@ export type UndoAutomaticResult =
   | 'undone-transfer'
   /** An outgoing classified in «Da rivedere» taken back, with its rule: it is to classify again. */
   | 'undone-class'
+  /** Not taken back: something live points at what it wrote (the classes of its rule). */
+  | 'refused-class'
   /** A transfer confirmed in «Da rivedere» taken back: it is to confirm again. */
   | 'undone-giro'
   /** Not taken back: undone already, its other movement tied to it since, or the folder to repair. */
@@ -189,7 +193,7 @@ export async function undoAutomatic(
   who: { profileId: string; clock: () => string; newId: () => string },
 ): Promise<UndoAutomaticResult> {
   const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
-  const written = operation === undefined ? undefined : RECONCILE_AUTO[operation.kind];
+  const written = operation === undefined ? undefined : RECONCILE_AUTO.get(operation.kind);
   if (operation !== undefined && written !== undefined) {
     // One by one, as `annulla-pagamento-auto`: each refused alone when changed since.
     let cancelled = 0;
@@ -222,7 +226,12 @@ export async function undoAutomatic(
     try {
       // The guards of the core's own command (`annulla-riconciliazione`): nothing live may
       // point at what the operation wrote.
-      if ((await undoBlockedBy(store, operation.id)).length > 0) return refused;
+      if ((await undoBlockedBy(store, operation.id)).length > 0) {
+        // A classification with its rule is held by the outgoings the rule classified since:
+        // those go first, each run from its own row. Any other refusal of it (a later
+        // classification that changed its rule, an undo already made) is the ordinary one.
+        return operation.kind === CONFIRMED_CLASS ? 'refused-class' : refused;
+      }
       await undoOperation(store, operation.id, who.profileId, who.clock, who.newId);
     } catch (error) {
       // What the core refuses without writing, told apart as its command does: undone already,
@@ -296,7 +305,8 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-not-moved':
     'Registrazione annullata. Il PDF non è tornato in Da_smistare da solo: spostalo tu.',
   'undone-run': 'Annullato: i movimenti tornano in Da rivedere.',
-  'partial-run': 'Annullato in parte: quello che è cambiato dopo resta com’è.',
+  'partial-run':
+    'Annullato in parte: quello che è cambiato dopo, o da cui dipendono altri dati, resta com’è.',
   'refused-run':
     'Non si può annullare: è cambiato dopo, altri dati dipendono da questi movimenti, o la cartella va controllata.',
   'undone-change': 'Annullato: la voce è tornata com’era prima.',
@@ -304,7 +314,9 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-transfer': 'Annullato: la restituzione non c’è più.',
   'undone-giro': 'Annullato: il giroconto torna in Da rivedere.',
   'undone-class':
-    'Annullato: il movimento torna in Da rivedere, e la controparte non è più ricordata.',
+    'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
+  'refused-class':
+    'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
   'refused-giro':
     'Non si può annullare: è già stato annullato, Robin gli ha collegato l’altro movimento, o la cartella va controllata.',
   'refused-change':

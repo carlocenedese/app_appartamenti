@@ -14,6 +14,7 @@ import {
 import type { Cents, ISODate } from '@bollette/core';
 import {
   autoReconcile,
+  confirmBill,
   confirmExpense,
   confirmGiro,
   confirmMonths,
@@ -721,6 +722,82 @@ describe('an outgoing to classify (plan 48)', () => {
     expect((await expense('tx-firm')).proposal.reason).toBe('new-counterparty');
     expect((await loadAll(store, 'movementRule', MovementRuleSchema)).records).toEqual([]);
     expect((await balances()).pairs).toEqual([]);
+  });
+
+  it('a classification whose rule worked since is taken back only after what the rule wrote', async () => {
+    await debit('tx-firm', '2026-11-13', -12000, FIRM);
+    await confirmExpense(io(), await expense('tx-firm'), {
+      kind: 'altro',
+      apartmentId: 'apt-2',
+      rememberRule: true,
+      f24: false,
+    });
+    const [confirmed] = (await recentOperations(store)).filter((o) => o.undoable);
+    await debit('tx-firm-2', '2026-11-20', -3000, FIRM);
+    await autoReconcile(io());
+    const run = (await recentOperations(store)).find((o) => o.automatic && o.undoable);
+    if (confirmed === undefined || run === undefined) throw new Error('no operations');
+    // The class Robin wrote points at the rule: the core holds the confirmation.
+    expect(await undoAutomatic(store, confirmed.id, who())).toBe('refused-class');
+    expect(undoWrote('refused-class')).toBe(false);
+    expect(await undoAutomatic(store, run.id, who())).toBe('undone-run');
+    expect(await undoAutomatic(store, confirmed.id, who())).toBe('undone-class');
+    expect((await loadAll(store, 'movementRule', MovementRuleSchema)).records).toEqual([]);
+    expect((await balances()).pairs).toEqual([]);
+  });
+
+  it('a later classification that changed the rule holds the first one, in the ordinary words', async () => {
+    await debit('tx-firm', '2026-11-13', -12000, FIRM);
+    const pick = (kind: 'altro' | 'utenze') => ({
+      kind,
+      apartmentId: 'apt-2',
+      rememberRule: true,
+      f24: false,
+    });
+    await confirmExpense(io(), await expense('tx-firm'), pick('altro'));
+    const [first] = (await recentOperations(store)).filter((o) => o.undoable);
+    await debit('tx-firm-2', '2026-11-20', -3000, FIRM);
+    await autoReconcile(io());
+    const run = (await recentOperations(store)).find((o) => o.automatic && o.undoable);
+    if (first === undefined || run === undefined) throw new Error('no operations');
+    await undoAutomatic(store, run.id, who());
+    // The second one, back in the list, classified another way: the rule of the first is closed.
+    expect(await confirmExpense(io(), await expense('tx-firm-2'), pick('utenze'))).toEqual({
+      status: 'done',
+      remembered: true,
+    });
+    // No class of the rule is live: it is the later change that holds it.
+    expect(await undoAutomatic(store, first.id, who())).toBe('refused-change');
+  });
+
+  it('classified by hand, the debit is no longer matched to a bill registered after', async () => {
+    await debit('tx-luce', '2026-11-10', -5000, { description: 'ADDEBITO FORNITORE LUCE' });
+    await confirmExpense(io(), await expense('tx-luce'), {
+      kind: 'utenze',
+      apartmentId: 'apt-1',
+      rememberRule: false,
+      f24: false,
+    });
+    await put('bill', {
+      id: 'b-1',
+      apartmentId: 'apt-1',
+      category: 'elettricita',
+      supplier: 'Fornitore Luce',
+      periodStart: '2026-10-01',
+      periodEnd: '2026-10-31',
+      dueDate: '2026-11-10',
+      amount: 5000,
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+      fileHash: 'hash-b-1',
+      filePath: 'Appartamento Uno/Bollette/b-1.pdf',
+    });
+    // Robin does not match it alone, and «Abbina» is refused: the panel and the refusal say so.
+    expect(await autoReconcile(io())).toMatchObject({ matched: 0 });
+    const row = await rowOf('tx-luce');
+    if (row === undefined) throw new Error('no row');
+    expect(row.proposal).toMatchObject({ kind: 'match', reason: 'classified' });
+    expect(await confirmBill(io(), row)).toEqual({ status: 'refused', reason: 'transaction-used' });
   });
 
   it('a debit with a bill proposed keeps that row: one action for each row', async () => {

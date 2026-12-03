@@ -303,7 +303,7 @@ describe('renderMovements', () => {
     button('Abbina').click();
     await flush();
     expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
-      'Il movimento è già usato altrove.',
+      'Il movimento è già usato altrove. Se è stato classificato a mano, annulla prima la classificazione da Notifiche.',
     );
     expect(document.activeElement).toBe(button('Abbina'));
     expect(input.onDone).not.toHaveBeenCalled();
@@ -567,7 +567,7 @@ describe('an outgoing to classify (plan 48)', () => {
     input.rows = [expense];
     draw();
     expect(outlet.querySelectorAll('tbody tr td')[4]?.textContent).toBe(
-      'Da classificareUscita · controparte mai vista',
+      'Da classificareUscita · nessuna regola ricordata per questa controparte su questo conto',
     );
     expect(button('Classifica').getAttribute('aria-label')).toBe(
       'Classifica il movimento del 13/11/2026 di - € 120,00',
@@ -591,10 +591,10 @@ describe('an outgoing to classify (plan 48)', () => {
       'Movimento del 13/11/2026 di - € 120,00 sul conto di Appartamento Uno.',
     );
     expect(effect().textContent).toContain(
-      'Non crea costi nel conguaglio e non registra pagamenti agli inquilini.',
+      'Non crea costi nel conguaglio e non registra pagamenti agli inquilini. Se è l’addebito di una bolletta o di una rata che Robin non ha ancora, aspetta il documento',
     );
     expect([...effect().querySelectorAll('label')].map((l) => l.textContent?.slice(0, 22))).toEqual(
-      ['Tipo *', 'È un F24', 'Appartamento *', 'Ricorda questa controp'],
+      ['È un F24', 'Tipo *', 'Appartamento *', 'Ricorda questa controp'],
     );
     // No kind is Robin's to choose; the apartment starts on the one of the account.
     expect([
@@ -610,7 +610,7 @@ describe('an outgoing to classify (plan 48)', () => {
     choose('spesa-tipo', 'altro');
     expect((field('spesa-ricorda') as HTMLInputElement).checked).toBe(true);
     expect(effect().querySelector('label[for=spesa-ricorda]')?.textContent).toBe(
-      'Ricorda questa controparte: le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, con «Annulla» in Notifiche.',
+      'Ricorda questa controparte: le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Si annullano da Notifiche, tutte quelle di un’apertura insieme, anche di altre controparti: poi si classificano a mano.',
     );
     button('Classifica il movimento').click();
     await flush();
@@ -659,7 +659,7 @@ describe('an outgoing to classify (plan 48)', () => {
       button('Classifica il movimento').disabled,
     ]).toEqual([true, 'tasse', true, true, false]);
     expect(does()).toBe(
-      'Resta sul conto che l’ha pagato. In «Saldo tra conti» è tra le voci ancora da chiarire finché non viene assegnato a una rata dell’IMU.',
+      'Resta sul conto che l’ha pagato, tra le voci ancora da chiarire di «Saldo tra conti». Se paga l’IMU di più appartamenti andrà diviso tra loro dalla rata dell’IMU: Robin non lo fa ancora.',
     );
     choose('spesa-appartamento', 'a2');
     expect(does()).toBe(
@@ -685,9 +685,18 @@ describe('an outgoing to classify (plan 48)', () => {
 
   it('an F24 the bank profile did not tell is said by hand', async () => {
     open();
+    // Why the kind goes off and nothing is remembered is said under the box.
+    expect(field('spesa-f24').getAttribute('aria-describedby')).toBe('spesa-f24-aiuto');
+    expect(effect().querySelector('#spesa-f24-aiuto')?.textContent).toBe(
+      'Un F24 è sempre «Tasse» e si conferma ogni volta: non si ricorda.',
+    );
     choose('spesa-tipo', 'altro');
     tick('spesa-f24');
     expect([field('spesa-tipo').value, field('spesa-tipo').disabled]).toEqual(['tasse', true]);
+    // Taken away: the kind the person had chosen is back.
+    tick('spesa-f24');
+    expect([field('spesa-tipo').value, field('spesa-tipo').disabled]).toEqual(['altro', false]);
+    tick('spesa-f24');
     button('Classifica il movimento').click();
     await flush();
     expect(sent()).toEqual({ kind: 'tasse', apartmentId: 'a1', rememberRule: false, f24: true });
@@ -696,16 +705,40 @@ describe('an outgoing to classify (plan 48)', () => {
   it('offers to remember only where the core can, and says what a conflict of rules means', () => {
     open(expenseWith({ canRemember: false, reason: 'no-counterparty' }));
     expect(effect().querySelector('#spesa-ricorda')).toBeNull();
-    open(expenseWith({ reason: 'rule-conflict' }));
-    expect(effect().querySelector('label[for=spesa-ricorda]')?.textContent).toContain(
-      'Le regole diverse ricordate prima finiscono il giorno prima di questo movimento.',
+    // A rule is already there (several in conflict, or one cancelled): the new one closes it.
+    for (const reason of ['rule-conflict', 'undone']) {
+      open(expenseWith({ reason }));
+      expect(effect().querySelector('label[for=spesa-ricorda]')?.textContent).toContain(
+        'Se prima era ricordata una regola diversa, finisce il giorno prima di questo movimento e la nuova vale da lì in poi.',
+      );
+    }
+    open();
+    expect(effect().querySelector('label[for=spesa-ricorda]')?.textContent).not.toContain(
+      'regola diversa',
     );
+  });
+
+  it('when the apartment of the account left the group, the person says whose it is', () => {
+    open({ ...expense, apartmentId: 'a9', apartmentName: '' });
+    expect(effect().textContent).toContain('sul conto di un appartamento non più nel gruppo.');
+    expect([
+      field('spesa-appartamento').value,
+      field('spesa-appartamento').querySelector('option')?.textContent,
+    ]).toEqual(['', 'Scegli l’appartamento']);
+    choose('spesa-tipo', 'altro');
+    expect([does(), button('Classifica il movimento').disabled]).toEqual(['', true]);
+    choose('spesa-appartamento', 'a2');
+    // Nobody to name as the one who is owed.
+    expect([does(), button('Classifica il movimento').disabled]).toEqual([
+      'Entra in «Saldo tra conti».',
+      false,
+    ]);
   });
 
   it('warns when the counterparty is the account of a tenant', () => {
     open(expenseWith({ canRemember: false, toTenant: true }));
     expect(effect().querySelector('.giro-warning')?.textContent).toBe(
-      'Attenzione: la controparte è il conto di un inquilino. Se è una restituzione di caparra o di conguaglio, non classificarla qui: va registrata come pagamento all’inquilino, che Robin non fa ancora.',
+      'Attenzione: la controparte è un conto da cui paga un inquilino. Se è una restituzione di caparra o di conguaglio, non classificarla qui: va registrata come pagamento all’inquilino, che Robin non fa ancora.',
     );
     expect(button('Classifica il movimento').getAttribute('aria-describedby')).toBe('spesa-avviso');
     open();
