@@ -25,7 +25,8 @@ export interface TakeoverActions {
   reload: () => void;
 }
 
-const NEW = 'nuova';
+// Never the id of a record.
+const NEW = ':nuova';
 
 function requiredText(id: string, label: string, error: string): Field<string> {
   const read = (): string | null => {
@@ -47,7 +48,10 @@ function takeoverPanel(
     `Ultimo mese di ${options.outName}`,
     [['', 'Scegli il mese'], ...options.months.map((m) => [m, monthName(m)] as const)],
     '',
-    { required: true, help: 'Chi entra comincia dal mese dopo, con la stessa camera.' },
+    {
+      required: true,
+      help: `Chi entra comincia dal mese dopo, con la stessa camera, e resta fino a ${monthName(options.end)}.`,
+    },
   );
   const who = selectField(
     'subentro-chi',
@@ -111,12 +115,18 @@ function takeoverPanel(
   });
 }
 
+/** One panel at a time on the page. */
+function closePanels(): void {
+  for (const slot of document.querySelectorAll('.tenant .payables-slot')) slot.replaceChildren();
+}
+
 /** «Registra un subentro», with its panel below. */
 export function takeoverCard(options: TakeoverOptions, actions: TakeoverActions): HTMLElement {
   const card = el('section', 'card takeover');
   const title = el('h2', '', 'Subentro');
   const slot = el('div', 'payables-slot');
   const open = button('Registra un subentro', () => {
+    closePanels();
     const panel = takeoverPanel(options, actions, () => {
       slot.replaceChildren();
       open.focus();
@@ -152,6 +162,7 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
   const heading = el('h2', '', 'Prospetto della caparra');
   heading.tabIndex = -1;
   const charges: ExtraCharge[] = [];
+  let turn = 0;
   const body = el('div', 'deposit-body');
   const slot = el('div', 'payables-slot');
   const close = (): void => {
@@ -160,14 +171,25 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
   };
   /** The same card with other charges; nothing is written. */
   const recompute = async (next: ExtraCharge[]): Promise<ActionOutcome> => {
-    const statement = await actions.statement(next);
+    const mine = (turn += 1);
+    const before = [...charges];
     charges.splice(0, charges.length, ...next);
+    let statement: DepositStatement;
+    try {
+      statement = await actions.statement(next);
+    } catch (error) {
+      if (mine === turn) charges.splice(0, charges.length, ...before);
+      throw error;
+    }
+    // Asked again meanwhile: only the last answer counts.
+    if (mine !== turn) return { ok: true, text: 'Prospetto aggiornato.' };
     slot.replaceChildren();
     draw(statement);
     heading.focus({ preventScroll: true });
     return { ok: true, text: 'Prospetto aggiornato.' };
   };
   const openCharge = (): void => {
+    closePanels();
     const label = requiredText('trattenuta-voce', 'Voce', 'Scrivi di che cosa si tratta.');
     const amount = amountField('trattenuta-importo', true);
     const panel = formPanel({
@@ -208,7 +230,7 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
       const list = el('dl', 'statement');
       const total = el('div', 'statement-line statement-total');
       total.append(
-        el('dt', '', 'Saldo'),
+        el('dt', '', statement.total < 0 ? 'Saldo, da ricevere' : 'Saldo, da bonificare'),
         el('dd', statement.total < 0 ? 'amount negative' : 'amount', formatEuro(statement.total)),
       );
       list.append(...linesOf(statement.lines), total);
@@ -259,13 +281,9 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
 }
 
 /** The cards under the head of the page: the deposit of who leaves, the takeover to record. */
-export function takeoverCards(
-  data: TakeoverData,
-  leaving: boolean,
-  actions: TakeoverActions,
-): HTMLElement[] {
+export function takeoverCards(data: TakeoverData, actions: TakeoverActions): HTMLElement[] {
   return [
-    ...(leaving ? [depositCard(data.statement, actions)] : []),
+    ...(data.statement === undefined ? [] : [depositCard(data.statement, actions)]),
     ...(data.options === undefined ? [] : [takeoverCard(data.options, actions)]),
   ];
 }

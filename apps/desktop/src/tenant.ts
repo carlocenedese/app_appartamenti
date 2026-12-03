@@ -305,13 +305,7 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
   }
   parts.push(months(page), ...settlements(page));
   if (state.takeover !== undefined) {
-    parts.push(
-      ...takeoverCards(
-        state.takeover.data,
-        page.situation === 'uscita' || page.situation === 'uscito',
-        state.takeover.actions,
-      ),
-    );
+    parts.push(...takeoverCards(state.takeover.data, state.takeover.actions));
   }
   outlet.replaceChildren(...parts);
 }

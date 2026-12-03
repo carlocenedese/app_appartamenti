@@ -920,38 +920,40 @@ export async function showShellDemo(): Promise<void> {
     const retry = (): void => showTenant(outlet, apartmentId, tenantId);
     const io = settlementIo;
     const query = { apartmentId, tenantId, today: now().today as ISODate };
-    Promise.all([
-      tenantOf(apartmentId, tenantId),
-      // Read only when the page is: its errors are those of the page.
-      io === undefined ? undefined : loadTakeover(io.store, query),
-    ]).then(
-      ([result, takeover]) =>
-        draw(
-          result.status === 'loaded'
-            ? {
-                kind: 'ready',
-                page: result.page,
-                ...(io === undefined || takeover === undefined
-                  ? {}
-                  : {
-                      takeover: {
-                        data: takeover,
-                        actions: {
-                          register: (form) => registerTakeover(io, form),
-                          statement: (extraCharges) =>
-                            depositStatement(io.store, { ...query, extraCharges }),
-                          toast,
-                          reload: () => load(),
+    tenantOf(apartmentId, tenantId)
+      .then(async (result) => {
+        if (io === undefined || result.status !== 'loaded') return [result, undefined] as const;
+        const leaving = result.page.situation === 'uscita' || result.page.situation === 'uscito';
+        return [result, await loadTakeover(io.store, query, leaving)] as const;
+      })
+      .then(
+        ([result, takeover]) =>
+          draw(
+            result.status === 'loaded'
+              ? {
+                  kind: 'ready',
+                  page: result.page,
+                  ...(io === undefined || takeover === undefined
+                    ? {}
+                    : {
+                        takeover: {
+                          data: takeover,
+                          actions: {
+                            register: (form) => registerTakeover(io, form),
+                            statement: (extraCharges) =>
+                              depositStatement(io.store, { ...query, extraCharges }),
+                            toast,
+                            reload: () => load(),
+                          },
                         },
-                      },
-                    }),
-              }
-            : result.status === 'missing'
-              ? { kind: 'missing', apartmentId }
-              : { kind: 'error', reason: result.status, onRetry: retry, ...where },
-        ),
-      () => draw({ kind: 'error', reason: 'failed', onRetry: retry, ...where }),
-    );
+                      }),
+                }
+              : result.status === 'missing'
+                ? { kind: 'missing', apartmentId }
+                : { kind: 'error', reason: result.status, onRetry: retry, ...where },
+          ),
+        () => draw({ kind: 'error', reason: 'failed', onRetry: retry, ...where }),
+      );
   };
 
   // «Inquilini»: the period chosen stays while Robin is open.

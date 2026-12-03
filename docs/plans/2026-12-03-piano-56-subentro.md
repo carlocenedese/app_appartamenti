@@ -13,12 +13,14 @@ Chiesto da user1 il 3 dicembre 2026 («Fai tutti quanti in sequenza»): terza de
 
 - **Subentro**: «Registra un subentro» con ultimo mese, chi entra (persona nota o nuova), affitto, forfait, caparra attesa. Nessun valore proposto; accanto c'è quello di chi esce. Solo se la presenza è in un solo contratto, non è già stata sostituita e resta almeno un mese.
 - **Prospetto della caparra**, per chi è in uscita o uscito: le righe del core, il saldo, quello che aspetta o è da verificare, «Aggiungi una trattenuta» (vale per il prospetto, non si salva), o il motivo per cui non si calcola.
-- Se il subentro è rifiutato, la persona nuova appena scritta è tolta: non resta niente.
+- Se il subentro è rifiutato, la persona nuova appena scritta è tolta. Se la scrittura si interrompe a metà Robin non tocca altro e lo dice.
 - Notifiche: «Annulla» per `tenancy.takeover`. La persona nuova resta tra le persone conosciute.
 
 ## Che cosa resta fuori
 
 - Il percorso a sei passi con «Salva ed esci»: il core non registra i passi. Il conguaglio provvisorio: regola aperta. I moduli: i modelli Word stanno nella cartella, e la scelta del modello arriva con la scheda «Moduli». L'invio e il controllo del bonifico: il bonifico si riconosce in «Da rivedere» (piano 54). La consegna delle chiavi: il core non ha il campo.
+- L'imposta di registro del subentro (specifica, trattenute di una cessione): si scrive come trattenuta, nessun importo nel codice.
+- Un'uscita già scritta: il core dà a chi entra la fine di chi esce, quindi il subentro dall'ultimo mese già scritto non si può fare; il pannello dice fino a quando resta chi entra (domanda per user1).
 - Con i dati fissi le due parti non ci sono: servono letture vere.
 
 ## File e test
