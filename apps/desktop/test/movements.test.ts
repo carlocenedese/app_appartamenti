@@ -52,6 +52,7 @@ const giro: MovementRow = {
     from: 'Appartamento Due · Conto',
     to: 'Appartamento Uno · Conto',
     legs: [{ id: 'tx-4', date: '2026-11-19' as MovementRow['date'], description: 'GIROCONTO' }],
+    sameFlat: false,
     manual: [],
   },
 };
@@ -328,7 +329,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     draw();
     const cells = [...outlet.querySelectorAll('tbody tr td')].map((td) => td.textContent);
     expect(cells[4]).toBe(
-      'Da confermareGiroconto da Appartamento Due · Conto a Appartamento Uno · Conto · il primo tra questi due conti',
+      'Da confermareGiroconto da Appartamento Due · Conto a Appartamento Uno · Conto · nessuno scopo ricordato tra questi due conti in questo verso',
     );
     expect(button('Conferma').getAttribute('aria-label')).toBe(
       'Conferma il giroconto del 18/11/2026 di - € 362,00',
@@ -371,8 +372,8 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     );
     // Remembered unless the person says «only this once», as on the command line.
     expect((field('giro-ricorda') as HTMLInputElement).checked).toBe(true);
-    expect(effect().querySelector('label[for=giro-ricorda]')?.textContent).toContain(
-      'senza «Annulla»',
+    expect(effect().querySelector('label[for=giro-ricorda]')?.textContent).toBe(
+      'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello, senza «Annulla».',
     );
     button('Conferma il giroconto').click();
     await flush();
@@ -386,7 +387,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     expect(input.onDone).toHaveBeenCalledOnce();
   });
 
-  it('with several movements on the other account it asks which, or none', async () => {
+  it('with several movements on the other account it asks which', async () => {
     open(
       giroWith({
         reason: 'several-legs',
@@ -406,8 +407,10 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
       'Scegli il movimento',
       '18/11/2026 · GIROCONTO A',
       '19/11/2026 · GIROCONTO B',
-      'Nessuno di questi',
     ]);
+    expect(effect().querySelector('#giro-gamba-aiuto')?.textContent).toBe(
+      'Se nessuno è l’altro movimento, sistema prima quei movimenti nelle loro righe: poi qui non saranno più proposti.',
+    );
     choose('giro-gamba', 'tx-5');
     (field('giro-ricorda') as HTMLInputElement).click();
     button('Conferma il giroconto').click();
@@ -417,32 +420,21 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
       otherLegId: 'tx-5',
       rememberPair: false,
     });
-    open(
-      giroWith({
-        legs: [giro, giro].map((_, i) => ({
-          id: `l${String(i)}`,
-          date: '2026-11-19',
-          description: 'G',
-        })),
-      }),
-    );
-    choose('giro-scopo', 'altro');
-    choose('giro-gamba', 'nessuno');
-    button('Conferma il giroconto').click();
-    await flush();
-    expect(input.onConfirmTransfer.mock.calls[1]?.[1]).toEqual({
-      purpose: 'altro',
-      rememberPair: true,
-    });
   });
 
   it('says when the other movement is not in a statement yet, and warns of a repayment by hand', () => {
     open(giroWith({ legs: [], manual: ['2026-11-17', '2026-11-20'] }));
     expect(effect().textContent).toContain(
-      'L’altro movimento non è ancora in un estratto: si collega da solo quando arriva.',
+      'Robin non trova l’altro movimento negli estratti. Se l’altro estratto lo riporta come giroconto da questo conto, con lo stesso importo e una data entro 5 giorni da questo movimento, si collega da solo.',
     );
     expect(effect().querySelector('.giro-warning')?.textContent).toBe(
-      'Tra questi due conti c’è già una restituzione registrata a mano dello stesso importo (17/11/2026, 20/11/2026). Se è questo stesso giroconto, annullala da Notifiche prima di confermarlo come restituzione: conterebbe due volte.',
+      'Attenzione: tra questi due conti ci sono già 2 restituzioni registrate a mano dello stesso importo (17/11/2026, 20/11/2026). Se una è questo stesso giroconto, annullala da Notifiche prima di confermarlo come restituzione, oppure confermalo come «Altro» senza «Ricorda questi due conti»: altrimenti conterebbe due volte.',
+    );
+    // Heard on the way to the button too.
+    expect(button('Conferma il giroconto').getAttribute('aria-describedby')).toBe('giro-avviso');
+    open(giroWith({ manual: ['2026-11-17'] }));
+    expect(effect().querySelector('.giro-warning')?.textContent).toContain(
+      'c’è già una restituzione registrata a mano dello stesso importo (17/11/2026). Se è questo',
     );
     open();
     expect(effect().querySelector('.giro-warning')).toBeNull();
@@ -473,6 +465,36 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     confirm.click();
     await flush();
     expect(said()).toBe('Non è stato possibile confermare. Riprova tra poco.');
+  });
+
+  it('is not sent twice while it is on its way, nor changed meanwhile', async () => {
+    let answer: (result: { status: 'done' }) => void = () => undefined;
+    input.onConfirmTransfer.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    open();
+    choose('giro-scopo', 'saldo');
+    const confirm = button('Conferma il giroconto');
+    confirm.click();
+    // What is on its way is what the panel shows: nothing can be changed, nor sent again.
+    expect([confirm.disabled, field('giro-scopo').disabled]).toEqual([true, true]);
+    confirm.click();
+    expect(input.onConfirmTransfer).toHaveBeenCalledOnce();
+    answer({ status: 'done' });
+    await flush();
+    expect(input.toast).toHaveBeenCalledExactlyOnceWith(
+      'Giroconto confermato. Si annulla da Notifiche.',
+    );
+  });
+
+  it('between two accounts of one apartment no purpose counts in the balance', () => {
+    open(giroWith({ sameFlat: true }));
+    choose('giro-scopo', 'saldo');
+    expect(effect().querySelector('#giro-scopo-effetto')?.textContent).toBe(
+      'Non tocca il saldo tra conti: i due conti sono dello stesso appartamento.',
+    );
   });
 
   it('closes with Annulla or Escape, and a second click keeps what was chosen', () => {

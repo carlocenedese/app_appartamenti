@@ -162,7 +162,7 @@ export type UndoAutomaticResult =
   | 'undone-transfer'
   /** A transfer confirmed in «Da rivedere» taken back: it is to confirm again. */
   | 'undone-giro'
-  /** Not taken back: its other movement was tied to it since, or the folder is to repair. */
+  /** Not taken back: undone already, its other movement tied to it since, or the folder to repair. */
   | 'refused-giro'
   /** Not taken back: the item was changed since, or the folder is to repair. */
   | 'refused-change';
@@ -278,7 +278,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-transfer': 'Annullato: la restituzione non c’è più.',
   'undone-giro': 'Annullato: il giroconto torna in Da rivedere.',
   'refused-giro':
-    'Non si può annullare: Robin ha già collegato a questo giroconto l’altro movimento, o la cartella va controllata.',
+    'Non si può annullare: è già stato annullato, Robin gli ha collegato l’altro movimento, o la cartella va controllata.',
   'refused-change':
     'Non si può annullare: prima vanno annullate le modifiche fatte dopo su questa voce, o la cartella va controllata.',
   'undone-empty-left':

@@ -130,7 +130,7 @@ describe('«Saldo tra conti» (plan 46)', () => {
     ).toEqual(['true', 'true', 'true']);
     expect(outlet.querySelector('.balance-pending')).toBeNull();
     expect(outlet.querySelector('.page-note')?.textContent).toContain(
-      'i giroconti confermati come restituzione in Da rivedere',
+      'i giroconti registrati come restituzione (confermati in Da rivedere',
     );
   });
 

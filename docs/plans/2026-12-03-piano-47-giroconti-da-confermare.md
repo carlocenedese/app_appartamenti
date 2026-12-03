@@ -5,8 +5,8 @@ Chiesto da user1 il 3 dicembre 2026 («Prima i giroconti»), dopo il piano 46. *
 ## Che cosa dà il core
 
 - Un movimento la cui controparte ha l'IBAN di un altro conto del gruppo è un giroconto. La prova senza scrivere della riconciliazione (`runReconciliation`, `dryRun`) lo dà come proposta (`transfers.proposals`): da quale conto a quale, i movimenti possibili dall'altra parte («gambe»), il motivo (`new-pair`, `several-legs`, `purpose-conflict`).
-- `confirmTransfer`: lo conferma con uno scopo (`saldo`, `mutuo`, `altro`), l'altra gamba e «ricorda la coppia». Solo `saldo` tocca il saldo tra conti. Con «ricorda», i giroconti dopo, stessi conti e stesso verso, si scrivono da soli all'apertura.
-- Un giroconto confermato con una gamba sola si completa da solo quando arriva l'altro estratto.
+- `confirmTransfer`: lo conferma con uno scopo (`saldo`, `mutuo`, `altro`), l'altra gamba e «ricorda la coppia». Solo `saldo` tocca il saldo tra conti. Con «ricorda», finché la coppia ha un solo scopo, gli altri giroconti con gli stessi conti e lo stesso verso (quelli in attesa e quelli dopo) si scrivono da soli alla prossima apertura.
+- Un giroconto confermato con una gamba sola si completa da solo solo se l'altro movimento nomina questo conto con l'IBAN, ha lo stesso importo e una data entro i giorni del core (`TRANSFER_LEG_DAYS`).
 - La conferma è un'operazione del registro (`transfer.confirm`), che il core sa annullare.
 - Figma 04 non disegna questa riga: si usa la forma delle altre righe della tabella.
 
@@ -15,7 +15,7 @@ Chiesto da user1 il 3 dicembre 2026 («Prima i giroconti»), dopo il piano 46. *
 ### La riga
 
 - In «Da rivedere · Movimenti», una riga per ogni proposta di giroconto, sul suo movimento: «Da confermare», «Giroconto da A · Conto a B · Conto», e il motivo:
-  - `new-pair`: «il primo tra questi due conti»;
+  - `new-pair`: «nessuno scopo ricordato tra questi due conti in questo verso»;
   - `several-legs`: «più movimenti possibili sull'altro conto»;
   - `purpose-conflict`: «tra questi conti ci sono giroconti con scopi diversi».
 - Azione: «Conferma» (per i lettori di schermo «Conferma il giroconto del … di …»).
@@ -25,13 +25,13 @@ Chiesto da user1 il 3 dicembre 2026 («Prima i giroconti»), dopo il piano 46. *
 
 Sotto la tabella, come «Scegli i mesi»: titolo, il movimento di cui parla, Esc e «Annulla» chiudono, il fuoco torna al pulsante.
 
-- **Scopo \***: «Restituzione tra conti», «Mutuo», «Altro». Nessuna scelta di partenza, salvo lo scopo che la coppia ha già (lo dà il core). Sotto la scelta: «Riduce il saldo tra i due appartamenti» oppure «Non tocca il saldo tra conti».
+- **Scopo \***: «Restituzione tra conti», «Mutuo», «Altro». Nessuna scelta di partenza, salvo lo scopo che la coppia ha già (lo dà il core). Sotto la scelta: «Conta in «Saldo tra conti» come restituzione dal primo conto al secondo» oppure «Non tocca il saldo tra conti» (sempre così tra due conti dello stesso appartamento).
 - **L'altro movimento**:
-  - nessuna gamba: «L'altro movimento non è ancora in un estratto: si collega da solo quando arriva.»;
+  - nessuna gamba: «Robin non trova l'altro movimento negli estratti. Se l'altro estratto lo riporta come giroconto da questo conto, con lo stesso importo e una data entro 5 giorni da questo movimento, si collega da solo.» (i giorni sono quelli del core);
   - una: «Va insieme al movimento del … sull'altro conto.»;
-  - più d'una: scelta obbligatoria fra le gambe, o «Nessuno di questi».
-- **«Ricorda questi due conti»**, acceso di partenza come nella riga di comando (spento = «solo questa volta»). La frase dice che i prossimi giroconti in questo verso si registrano da soli con lo stesso scopo, e che quelli non hanno «Annulla» (R422, R-G9).
-- **Avviso di doppio conteggio**: se tra gli stessi due conti, nello stesso verso, c'è una restituzione registrata a mano dello stesso importo, il pannello lo dice con la sua data: se è lo stesso giroconto va annullata da Notifiche prima di confermare come restituzione. Solo un avviso: niente si blocca né si collega.
+  - più d'una: scelta obbligatoria fra le gambe. Niente «Nessuno di questi»: una gamba che nomina questo conto con l'IBAN sarebbe collegata dal core all'apertura dopo (R-G18). Se nessuna è quella giusta, l'aiuto dice di sistemare prima quei movimenti nelle loro righe.
+- **«Ricorda questi due conti»**, acceso di partenza come nella riga di comando (spento = «solo questa volta»). La frase dice che, finché in questo verso i due conti hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura, e i prossimi) si registrano da soli con quello, e che non hanno «Annulla» (R422, R-G9).
+- **Avviso di doppio conteggio**: se tra gli stessi due conti, nello stesso verso, c'è una restituzione registrata a mano dello stesso importo, il pannello lo dice con la sua data: se è lo stesso giroconto va annullata da Notifiche prima di confermare come restituzione, oppure il giroconto si conferma come «Altro» senza «Ricorda questi due conti». Solo un avviso: niente si blocca né si collega.
 - «Conferma il giroconto» resta spento finché manca lo scopo (o la gamba, se va scelta).
 - La conferma manda le gambe come mostrate: se la proposta è cambiata il core la rifiuta, e la frase dice di ricaricare.
 
@@ -60,7 +60,8 @@ Due frasi diventano false e si correggono:
 - **Uscite da confermare** e **F24 da ripartire**: piano a parte.
 - **«Annulla» dei giroconti scritti da soli** (`transfer.reconcile`): il core non ha la cancellazione uno per uno (R-G9).
 - **Collegare una restituzione a mano al suo giroconto**: solo l'avviso; lo decida il core (R-G18).
-- **Cambiare lo scopo** di un giroconto già confermato: si annulla da Notifiche e si conferma di nuovo.
+- **Cambiare lo scopo** di un giroconto già confermato: si annulla da Notifiche e si conferma di nuovo, finché Robin non gli ha collegato l'altro movimento; dopo, dall'app non si cambia più (R-G9).
+- **L'altro movimento che arriva dopo i giorni del core**: con la coppia ricordata diventa un secondo giroconto e conta due volte (R-G18).
 
 ## File
 

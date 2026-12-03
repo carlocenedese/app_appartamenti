@@ -63,7 +63,8 @@ export async function autoReconcile(io: MovementsIo): Promise<AutoReport | 'refu
   return {
     matched: result.match.written,
     paid: result.income.written,
-    other: result.transfers.written + result.outgoing.written,
+    // A transfer confirmed with one side that got its other movement is written by Robin too.
+    other: result.transfers.written + result.transfers.completed + result.outgoing.written,
   };
 }
 
@@ -122,6 +123,8 @@ export type Proposal =
       legs: { id: string; date: ISODate; description: string }[];
       /** The purpose the pair already has, when it has one only. */
       purpose?: TransferPurpose;
+      /** Two accounts of one apartment: no purpose makes it count in «Saldo tra conti». */
+      sameFlat: boolean;
       /**
        * The days of the live repayments recorded by hand between the same accounts, the same way
        * and for the same amount: maybe this same money, which would then count twice.
@@ -202,12 +205,12 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
       : (await loadAll(store, 'transfer', TransferSchema)).records.filter(
           (t) => t.source === 'manual' && t.purpose === 'saldo',
         );
+  const flatOf = (id: string): string | undefined => accounts.find((a) => a.id === id)?.apartmentId;
   const accountName = (id: string): string => {
     const account = accounts.find((a) => a.id === id);
-    const flat = apartments.find((a) => a.id === account?.apartmentId)?.name;
-    return account === undefined || flat === undefined
-      ? 'Conto non più nel gruppo'
-      : `${flat} · ${account.label}`;
+    if (account === undefined) return 'Conto non più nel gruppo';
+    const flat = apartments.find((a) => a.id === account.apartmentId)?.name;
+    return `${flat ?? 'Appartamento non più nel gruppo'} · ${account.label}`;
   };
   for (const p of dry.transfers.proposals) {
     const tx = transactions.find((t) => t.id === p.transactionId);
@@ -223,6 +226,8 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
         return { id, date: leg?.date ?? tx.date, description: leg?.description ?? '' };
       }),
       ...(p.purpose === undefined ? {} : { purpose: p.purpose }),
+      sameFlat:
+        flatOf(p.fromAccountId) !== undefined && flatOf(p.fromAccountId) === flatOf(p.toAccountId),
       manual: byHand
         .filter(
           (t) =>
@@ -353,7 +358,8 @@ export async function confirmBill(io: MovementsIo, row: MovementRow): Promise<Co
 /**
  * A transfer between two accounts confirmed with its purpose. The legs go as they were shown: a
  * proposal changed since is refused by the core (`unknown-proposal`). Without `otherLegId` the
- * core takes the only leg, or none when there are several.
+ * core takes the only leg; with several the panel always sends one (a leg that names this account
+ * by its IBAN would be tied by the core at the next run anyway, R-G18).
  */
 export async function confirmGiro(
   io: MovementsIo,
@@ -374,6 +380,8 @@ export async function confirmGiro(
     io.clock,
     io.newId,
   );
+  // Nothing else is written here: with the pair remembered, the other transfers waiting between
+  // the two accounts are written by the reconciliation at the next opening, as every automatic one.
   return result.status === 'confirmed'
     ? { status: 'done' }
     : { status: 'refused', reason: result.reason };

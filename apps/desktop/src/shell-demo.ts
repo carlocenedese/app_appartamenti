@@ -263,6 +263,7 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
         from: 'Corte degli Olmi 2 · Conto',
         to: 'Via dei Tigli 4 · Conto',
         legs: [],
+        sameFlat: false,
         manual: [],
       },
     },

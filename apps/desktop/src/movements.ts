@@ -6,7 +6,7 @@
  * with its purpose in the same place (plan 47). The view formats; movements-data.ts reads and
  * writes.
  */
-import { formatEuro } from '@bollette/core';
+import { TRANSFER_LEG_DAYS, formatEuro } from '@bollette/core';
 import type {
   Cents,
   ExcludeReason,
@@ -75,7 +75,7 @@ const MATCH_REASONS: Record<MatchProposal['reason'], string> = {
   'has-dependents': 'il movimento è già collegato ad altri dati',
 };
 const TRANSFER_REASONS: Record<TransferProposal['reason'], string> = {
-  'new-pair': 'il primo tra questi due conti',
+  'new-pair': 'nessuno scopo ricordato tra questi due conti in questo verso',
   'several-legs': 'più movimenti possibili sull’altro conto',
   'purpose-conflict': 'tra questi conti ci sono giroconti con scopi diversi',
 };
@@ -488,8 +488,8 @@ function openTransfer(
   purpose.wrap.append(does);
 
   const parts: HTMLElement[] = [title, about, purpose.wrap];
-  // Several movements may be its other side: the person says which, or none.
-  const NONE = 'nessuno';
+  // Several movements may be its other side: the person says which. No «none of these»: one that
+  // names this account by its IBAN would be tied by the core at the next run anyway (R-G18).
   const leg =
     p.legs.length < 2
       ? undefined
@@ -499,31 +499,51 @@ function openTransfer(
           [
             ['', 'Scegli il movimento'],
             ...p.legs.map((l) => [l.id, `${day(l.date)} · ${l.description}`] as const),
-            [NONE, 'Nessuno di questi'],
           ],
           '',
         );
   const [only] = p.legs;
-  if (leg !== undefined) parts.push(leg.wrap);
-  else {
+  if (leg !== undefined) {
+    // The way out when none is the one: a movement used elsewhere is no longer proposed here.
+    const help = el(
+      'p',
+      'field-help',
+      'Se nessuno è l’altro movimento, sistema prima quei movimenti nelle loro righe: poi qui non saranno più proposti.',
+    );
+    help.id = 'giro-gamba-aiuto';
+    leg.node.setAttribute('aria-describedby', help.id);
+    leg.wrap.append(help);
+    parts.push(leg.wrap);
+  } else {
     parts.push(
       el(
         'p',
         'list-detail',
         only === undefined
-          ? 'L’altro movimento non è ancora in un estratto: si collega da solo quando arriva.'
+          ? // Only what is known: none was found, and when the core ties one by itself.
+            `Robin non trova l’altro movimento negli estratti. Se l’altro estratto lo riporta come giroconto da questo conto, con lo stesso importo e una data entro ${String(TRANSFER_LEG_DAYS)} giorni da questo movimento, si collega da solo.`
           : `Va insieme al movimento del ${day(only.date)} sull’altro conto.`,
       ),
     );
   }
+  const confirm = el('button', 'btn btn-primary', 'Conferma il giroconto');
+  confirm.type = 'button';
   if (p.manual.length > 0) {
     // The core does not tie a repayment typed by hand to its movement: said, never decided here.
+    const days = p.manual.map(day).join(', ');
+    const [there, which] =
+      p.manual.length === 1
+        ? ['c’è già una restituzione registrata a mano', 'è']
+        : [`ci sono già ${String(p.manual.length)} restituzioni registrate a mano`, 'una è'];
     const warning = el(
       'p',
       'giro-warning',
-      `Tra questi due conti c’è già una restituzione registrata a mano dello stesso importo (${p.manual.map(day).join(', ')}). Se è questo stesso giroconto, annullala da Notifiche prima di confermarlo come restituzione: conterebbe due volte.`,
+      `Attenzione: tra questi due conti ${there} dello stesso importo (${days}). Se ${which} questo stesso giroconto, annullala da Notifiche prima di confermarlo come restituzione, oppure confermalo come «Altro» senza «Ricorda questi due conti»: altrimenti conterebbe due volte.`,
     );
+    warning.id = 'giro-avviso';
     warning.setAttribute('role', 'note');
+    // Heard on the way to the button too, not only read.
+    confirm.setAttribute('aria-describedby', warning.id);
     parts.push(warning);
   }
   const remember = el('input');
@@ -533,27 +553,37 @@ function openTransfer(
   const rememberLabel = el(
     'label',
     '',
-    'Ricorda questi due conti: i prossimi giroconti in questo verso si registrano da soli con lo stesso scopo, senza «Annulla».',
+    'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello, senza «Annulla».',
   );
   rememberLabel.htmlFor = remember.id;
   const rememberRow = el('div', 'check-row');
   rememberRow.append(remember, rememberLabel);
 
-  const confirm = el('button', 'btn btn-primary', 'Conferma il giroconto');
-  confirm.type = 'button';
+  // A confirmation on its way is not sent again, whatever is changed meanwhile.
+  let busy = false;
   const update = (): void => {
     const chosen = purpose.node.value as TransferPurpose | '';
-    does.textContent = chosen === '' ? '' : PURPOSES[chosen][1];
-    confirm.disabled = chosen === '' || leg?.node.value === '';
+    does.textContent =
+      chosen === ''
+        ? ''
+        : p.sameFlat
+          ? 'Non tocca il saldo tra conti: i due conti sono dello stesso appartamento.'
+          : PURPOSES[chosen][1];
+    confirm.disabled = busy || chosen === '' || leg?.node.value === '';
+    // What is on its way is what the panel shows.
+    purpose.node.disabled = busy;
+    if (leg !== undefined) leg.node.disabled = busy;
   };
   purpose.node.addEventListener('change', update);
   leg?.node.addEventListener('change', update);
   confirm.addEventListener('click', () => {
-    confirm.disabled = true;
+    const otherLegId = leg?.node.value;
+    busy = true;
+    update();
     problem.textContent = '';
-    const otherLegId = leg === undefined || leg.node.value === NONE ? undefined : leg.node.value;
     const again = (text: string): void => {
-      confirm.disabled = false;
+      busy = false;
+      update();
       confirm.focus();
       problem.textContent = text;
     };

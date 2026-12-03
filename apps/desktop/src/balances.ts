@@ -213,7 +213,7 @@ export function renderBalances(outlet: HTMLElement, state: BalancesState): void 
     glyph.setAttribute('aria-hidden', 'true');
     note.append(
       glyph,
-      'Il saldo conta le spese abbinate o riconosciute negli estratti conto, i giroconti confermati come restituzione in Da rivedere e le restituzioni registrate qui.',
+      'Il saldo conta le spese abbinate o riconosciute negli estratti conto, i giroconti registrati come restituzione (confermati in Da rivedere, o riconosciuti poi da Robin) e le restituzioni registrate qui.',
     );
     parts.push(note);
   }
