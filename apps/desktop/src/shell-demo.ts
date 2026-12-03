@@ -99,6 +99,7 @@ import type { TenantsState } from './tenants';
 import { loadTenantsData } from './tenants-data';
 import { renderTenant } from './tenant';
 import type { TenantState } from './tenant';
+import { createApartment, newApartmentChoices } from './apartment-new-data';
 import { depositStatement, loadTakeover, registerTakeover } from './takeover-data';
 import { loadTenantPage } from './tenant-data';
 import type { TenantPageData } from './tenant-data';
@@ -623,8 +624,19 @@ export async function showShellDemo(): Promise<void> {
         state: home,
       });
     } else if (route.page === 'appartamenti') {
+      const io = settlementIo;
       renderApartments(outlet, {
         state: home,
+        ...(io === undefined
+          ? {}
+          : {
+              add: {
+                choices: () => newApartmentChoices(io.store),
+                create: (input) => createApartment(io, input),
+                toast,
+                reload: () => load(),
+              },
+            }),
         facts: data?.facts ?? [],
         view: apartmentsView,
         onView: (view) => {
