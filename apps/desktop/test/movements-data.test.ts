@@ -804,6 +804,24 @@ describe('an outgoing to classify (plan 48)', () => {
       expect([tax.proposal.id, tax.proposal.tenants]).toEqual(['p-f24-tx-tax', []]);
     });
 
+    it('offers no month after the end of the contract of a stay left open', async () => {
+      const contract = (id: string, start: string, end: string, tenancyIds: string[]) =>
+        put('contract', {
+          id,
+          apartmentId: 'apt-1',
+          type: '1+1',
+          start,
+          end,
+          settlement: 'annuale',
+          tenancyIds,
+        });
+      await contract('c-1', '2025-10', '2026-09', ['ten-1']);
+      await contract('c-2', '2026-10', '2027-09', []);
+      expect((await expense()).proposal.tenants.map((t) => [t.id, t.months])).toEqual([
+        ['t-1', ['2026-09']],
+      ]);
+    });
+
     it('writes one negative payment, and Notifiche takes it back', async () => {
       await debit('tx-firm', '2026-11-13', -12000, FIRM);
       const row = await expense('tx-firm');

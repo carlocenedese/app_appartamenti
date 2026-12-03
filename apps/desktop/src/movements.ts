@@ -127,7 +127,7 @@ const TENANT_KINDS: Record<TenantPaymentKind, [label: string, effect: string]> =
   ],
   rimborso: [
     'Rimborso di affitto pagato in più',
-    'Riduce il credito dell’inquilino in quel mese, per l’importo del movimento. Se il movimento supera il credito, quel mese risulta non pagato per la differenza.',
+    'Riduce il credito dell’inquilino in quel mese, per l’importo del movimento. Se il movimento supera il credito, la differenza toglie soldi all’affitto: quel mese, o un altro che quel di più coprirebbe, può risultare non pagato.',
   ],
   altro: [
     'Altro',

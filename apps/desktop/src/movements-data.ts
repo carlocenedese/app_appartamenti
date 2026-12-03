@@ -10,6 +10,7 @@ import {
   ApartmentSchema,
   BankTransactionSchema,
   BillSchema,
+  ContractSchema,
   InstalmentSchema,
   PayerSchema,
   PaymentSchema,
@@ -34,6 +35,7 @@ import {
   rentMonths,
   rentParts,
   runReconciliation,
+  withContractEnds,
 } from '@bollette/core';
 import type {
   Cents,
@@ -249,7 +251,11 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
     const flats = apartments
       .map(({ id, name }) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1));
-    const stays = (await loadAll(store, 'tenancy', TenancySchema)).records;
+    // As the settlement reads them: an open stay ends with the contract of its tenant.
+    const stays = withContractEnds(
+      (await loadAll(store, 'tenancy', TenancySchema)).records,
+      (await loadAll(store, 'contract', ContractSchema)).records,
+    );
     const excesses = await loadRentExcesses(store);
     const paidTenants = (apartmentId: string, until: YearMonth): PaidTenant[] =>
       tenants
