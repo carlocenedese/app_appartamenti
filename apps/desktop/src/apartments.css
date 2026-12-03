@@ -248,3 +248,19 @@
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: var(--spazio-12) var(--spazio-16);
 }
+
+/* «Storico» (history.ts, plan 58). */
+.shell .history-table th[scope='row'] {
+  padding-block: var(--spazio-12);
+  border-top: 1px solid var(--neutri-filo);
+  background: none;
+  font-size: var(--tipo-corpo);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.history-table .list-detail {
+  display: block;
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  font-weight: var(--peso-normale);
+}

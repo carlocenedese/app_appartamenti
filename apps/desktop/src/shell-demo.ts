@@ -23,6 +23,8 @@ import { renderFolderStatus } from './folder-status';
 import type { FolderActions } from './folder-status';
 import { renderApartments } from './apartments';
 import type { ApartmentsView } from './apartments';
+import { loadHistory, renderHistory } from './history';
+import type { HistoryState } from './history';
 import { renderHome } from './home';
 import type { HomeState } from './home';
 import { loadHomeData } from './home-data';
@@ -662,6 +664,12 @@ export async function showShellDemo(): Promise<void> {
       else if (data === undefined) {
         renderSettlement(outlet, home.kind === 'error' ? home : { kind: 'loading' });
       }
+    } else if (route.page === 'appartamento' && route.tab === 'storico') {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showHistory(outlet, known.id);
+      else if (data === undefined) {
+        renderHistory(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
     } else if (route.page === 'appartamento' && route.tenant !== undefined) {
       const known = data?.apartments.find((a) => a.id === route.apartmentId);
       if (known !== undefined) showTenant(outlet, known.id, route.tenant);
@@ -970,6 +978,27 @@ export async function showShellDemo(): Promise<void> {
 
   // «Inquilini»: the period chosen stays while Robin is open.
   const tenantsPeriod = new Map<string, string>();
+  let historyTurn = 0;
+  const showHistory = (outlet: HTMLElement, apartmentId: string): void => {
+    const mine = (historyTurn += 1);
+    const draw = (state: HistoryState): void => {
+      if (mine === historyTurn && outlet.isConnected) renderHistory(outlet, state);
+    };
+    renderHistory(outlet, { kind: 'loading' });
+    const retry = (): void => showHistory(outlet, apartmentId);
+    loadHistory((label) => settlement(apartmentId, label), now().today).then(
+      (result) => {
+        if (result.status === 'loaded') draw({ kind: 'ready', apartmentId, rows: result.rows });
+        else if (result.status === 'not-computable' || result.status === 'missing') {
+          draw({ kind: result.status });
+        } else if (result.status === 'no-period') {
+          draw({ kind: 'ready', apartmentId, rows: [] });
+        } else draw({ kind: 'error', reason: result.status, onRetry: retry });
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
   let tenantsTurn = 0;
   const showTenants = (outlet: HTMLElement, apartmentId: string, focusPeriod = false): void => {
     const mine = (tenantsTurn += 1);
