@@ -147,7 +147,7 @@ export function parseDate(text: string): string | undefined {
   ) {
     return undefined;
   }
-  return `${String(year)}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 export type FieldError = { name: FieldName; message: string };

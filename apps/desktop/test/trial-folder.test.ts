@@ -28,6 +28,7 @@ import {
   loadPayables,
   markPayablePaid,
   repeatPayableItem,
+  saveImuYear,
   setPayableAmount,
 } from '../src/payables-data';
 import { loadRentData } from '../src/rent-data';
@@ -398,5 +399,44 @@ describe('the trial folder of the browser (plan 45)', () => {
     ]);
     expect(await undoAutomatic(t.store, confirmation?.id ?? '', io(t))).toBe('undone-confirmation');
     expect((await tari())?.state).toBe('discrepanza');
+  });
+
+  it('«IMU dell’anno»: a new year shows among the payables, and Notifiche takes it back (plan 51)', async () => {
+    const t = await opened();
+    const data = async () => loaded(await loadPayables(t.store, { today }));
+    // The panel reads what the fixed data read.
+    expect((await data()).imuYears).toEqual(loaded(demoPayables()).imuYears);
+    const now = (await data()).imuYears.find((y) => y.apartmentId === 'demo-1');
+    if (now === undefined) throw new Error('no IMU');
+    const fields = { apartmentId: 'demo-1', apartment: 'Via dei Tigli 4', group: now.group };
+    // The first rate of 2026 has its F24: the number of rates stays.
+    expect(
+      await saveImuYear(io(t), { ...fields, year: '2026', rates: [...now.rates, {}] }),
+    ).toEqual({
+      ok: false,
+      text: 'Una rata di quest’anno ha già il suo F24: si cambiano importi e scadenze, non il numero di rate né con chi è pagata.',
+    });
+    const rates = async () =>
+      (await data()).rows
+        .filter((r) => r.imu?.year === '2027')
+        .map((r) => [r.rate?.index, r.state, r.expected]);
+    expect(
+      await saveImuYear(io(t), {
+        ...fields,
+        year: '2027',
+        rates: [{ expected: 82000 as Cents, dueDate: '2027-06-16' as ISODate }, {}],
+      }),
+    ).toEqual({
+      ok: true,
+      text: 'IMU del 2027 salvata per Via dei Tigli 4.',
+    });
+    expect(await rates()).toEqual([
+      [1, 'da-pagare', 82000],
+      [2, 'da-pagare', undefined],
+    ]);
+    expect(await assessFolder(t.store)).toEqual([]);
+    const [made] = (await recentOperations(t.store)).filter((o) => o.undoable);
+    expect(await undoAutomatic(t.store, made?.id ?? '', io(t))).toBe('undone-imu-new');
+    expect(await rates()).toEqual([]);
   });
 });

@@ -6,6 +6,7 @@
  */
 import {
   ApartmentSchema,
+  ImuYearSchema,
   InstalmentSchema,
   PayableSchema,
   UnreadableRecordsError,
@@ -13,11 +14,13 @@ import {
   loadScadenzario,
   repeatPayable,
   savePayable,
+  setImuYear,
   setPayablePaid,
 } from '@bollette/core';
 import type {
   Cents,
   ISODate,
+  ImuYear,
   Instalment,
   Payable,
   PayableItem,
@@ -48,6 +51,8 @@ export interface PayableRow {
   taxpayers: string[];
   /** One notice for several apartments. */
   shared: boolean;
+  /** Only an IMU rate: whose it is and of which year, for the panel of the IMU (plan 51). */
+  imu?: { apartmentIds: string[]; year: string };
   dueDate?: ISODate;
   expected?: Cents;
   state: PayableState;
@@ -64,9 +69,41 @@ export interface PayableRow {
   };
 }
 
+/** The IMU of one apartment and year as typed (plan 51); `group` is an id, never shown. */
+export interface ImuYearView {
+  apartmentId: string;
+  year: string;
+  group: string;
+  annualTotal?: Cents;
+  /** In the order of their index, 1 to n. */
+  rates: { expected?: Cents; dueDate?: ISODate }[];
+}
+
+/** The live IMU years, as the panel reads them. */
+export const imuYearsView = (records: readonly ImuYear[]): ImuYearView[] =>
+  records
+    .filter((y) => y.deleted !== true)
+    .map((y) => ({
+      apartmentId: y.apartmentId,
+      year: y.year,
+      group: y.f24Group,
+      ...(y.annualTotal === undefined ? {} : { annualTotal: y.annualTotal }),
+      rates: [...y.rates]
+        .sort((a, b) => a.index - b.index)
+        .map((r) => ({
+          ...(r.expected === undefined ? {} : { expected: r.expected }),
+          ...(r.dueDate === undefined ? {} : { dueDate: r.dueDate as ISODate }),
+        })),
+    }));
+
 export type PayablesData =
   // `apartments`: the ones of the group, by name, for the panel of a new item.
-  | { status: 'loaded'; rows: PayableRow[]; apartments: { id: string; name: string }[] }
+  | {
+      status: 'loaded';
+      rows: PayableRow[];
+      apartments: { id: string; name: string }[];
+      imuYears: ImuYearView[];
+    }
   | { status: 'unreachable' | 'unreadable' | 'inconsistent' };
 
 /** The rows of the screen, in the order of the core (by due date). */
@@ -119,6 +156,9 @@ export function payableRows(input: {
       apartments: item.apartmentIds.flatMap((id) => nameOf.get(id) ?? []),
       taxpayers: item.taxpayers,
       shared: record?.shared !== undefined,
+      ...(item.source === 'imu'
+        ? { imu: { apartmentIds: [...item.apartmentIds], year: imu(item.id).year } }
+        : {}),
       ...(item.dueDate === undefined ? {} : { dueDate: item.dueDate }),
       ...(item.expected === undefined ? {} : { expected: item.expected }),
       state: item.state,
@@ -160,6 +200,7 @@ export async function loadPayables(store: Store, query: { today: ISODate }): Pro
         .map(({ id, name }) => ({ id, name }))
         // As the Home lists them.
         .sort((a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1)),
+      imuYears: imuYearsView((await loadAll(store, 'imuYear', ImuYearSchema)).records),
     };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
@@ -297,4 +338,56 @@ export async function repeatPayableItem(
   return result.status === 'refused'
     ? refused(result.reason)
     : { ok: true, text: 'Voce ripetuta: la nuova è nell’elenco.' };
+}
+
+// --- The IMU of the year (plan 51) ---------------------------------------------------------------
+
+/** What the panel «IMU dell'anno» holds: one apartment and one year, one operation. */
+export interface ImuYearFields {
+  apartmentId: string;
+  /** For the answer only. */
+  apartment: string;
+  year: string;
+  group: string;
+  annualTotal?: Cents;
+  rates: { expected?: Cents; dueDate?: ISODate }[];
+}
+
+/**
+ * «Salva» of «IMU dell'anno». The fields have checked year, dates and amounts: the core does not
+ * refuse them all by name.
+ */
+export async function saveImuYear(io: PayablesIo, fields: ImuYearFields): Promise<ActionOutcome> {
+  const result = await setImuYear(
+    io.store,
+    {
+      apartmentId: fields.apartmentId,
+      year: fields.year,
+      f24Group: fields.group,
+      ...(fields.annualTotal === undefined ? {} : { annualTotal: fields.annualTotal }),
+      rates: fields.rates.map((r, i) => ({ index: i + 1, ...r })),
+    },
+    ...who(io),
+  );
+  if (result.status === 'saved') {
+    return {
+      ok: true,
+      // Not «si annulla»: with an F24 on a rate the core refuses an undo that changes group or rates.
+      text: `IMU del ${fields.year} salvata per ${fields.apartment}.`,
+    };
+  }
+  if (result.status === 'unchanged') {
+    return { ok: false, text: 'Niente da salvare: l’IMU è già così.' };
+  }
+  const texts: Record<typeof result.reason, string> = {
+    'inconsistent-store': REFUSALS['inconsistent-store'],
+    'unknown-apartment': REFUSALS['unknown-apartment'],
+    'bad-rates': 'Gli importi devono essere maggiori di zero.',
+    // The panel holds the rates to those of the group: only a page read before a change gets here.
+    'rates-mismatch': STALE,
+    // The ids of the records are never shown.
+    'has-dependents':
+      'Una rata di quest’anno ha già il suo F24: si cambiano importi e scadenze, non il numero di rate né con chi è pagata.',
+  };
+  return { ok: false, text: texts[result.reason] };
 }

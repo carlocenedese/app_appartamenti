@@ -60,6 +60,23 @@
 .payables-slot:empty {
   display: none;
 }
+/* «IMU dell'anno» (plan 51): the amount and the due date of a rate side by side. */
+.imu-body,
+.imu-rates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+}
+.imu-rate {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spazio-12);
+}
+.imu-count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-8);
+}
 /* A field hidden by the kind (the tax voice) is not there: `.field` is a flex box. */
 .payable-panel [hidden] {
   display: none;

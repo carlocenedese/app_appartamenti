@@ -214,3 +214,16 @@ Chiesto il 3 dicembre 2026 (piano 50, R443).
 - **Togliere una stima**: non c'è. Una stima inserita per errore si può solo cambiare (o annullare da Notifiche finché è tra le ultime operazioni).
 - **L'esportazione nel registro**: la specifica §34 dice che il file per il commercialista «resta nel registro»; `taxExcelCommand` non scrive un'operazione.
 - **La nota di una conferma**: `TaxRow` porta `confirmationId` ma non la nota; per mostrarla o cambiarla serve nella riga.
+
+## R-G22 L'IMU dell'anno
+
+Chiesto il 3 dicembre 2026 (piano 51, R444).
+
+- **Togliere l'IMU di un anno**: `setImuYear` scrive e cambia, non toglie. Un anno inserito per errore (o per l'appartamento sbagliato) resta, con le sue rate tra le scadenze, se non è più tra le operazioni che Notifiche annulla.
+- **Che cosa è bloccato**: se una rata ha il suo F24, gruppo e numero di rate non si cambiano. Il pannello lo scopre dal rifiuto (`has-dependents`); per dirlo prima serve nella lettura (per esempio su `ImuRate`, o un fatto per anno).
+- **Il gruppo dell'F24**: è un testo libero scelto da chi scrive. Il pannello usa l'`id` dell'appartamento per un F24 suo e il gruppo dell'altro appartamento per uno comune; non ha modo di separare, in un anno nuovo, un appartamento che l'anno prima era su un F24 comune (riparte da quel gruppo). Servirebbe un nome leggibile del gruppo, o una regola del core su come si chiama.
+- **Scrittura su dati vecchi**: `setImuYear` sostituisce il record senza una condizione sulla `rev` letta. Due finestre che inseriscono la stessa coppia appartamento e anno: la seconda vince in silenzio. Servirebbe la `rev` attesa, come per le altre scritture.
+- **Numero di rate di un gruppo**: con più appartamenti nello stesso gruppo il numero di rate non si può più cambiare (`rates-mismatch` per ognuno). Servirebbe un comando per il gruppo.
+- **Entrare in un gruppo con una rata pagata**: `setImuYear` lascia entrare un appartamento nuovo in un gruppo una cui rata ha già il suo F24 (`imuDependents` non guarda il gruppo di arrivo). L'atteso di una rata pagata cambia, e l'annullo di quella scrittura è poi rifiutato. È una regola del core: da decidere lì.
+- **Annullo e numero di rate del gruppo**: l'annullo di `imu.expected` controlla solo gli F24 assegnati, non `rates-mismatch`. Esempio: due appartamenti nello stesso gruppo con due rate; il primo esce e passa a una rata; il secondo, rimasto solo, passa a tre; l'annullo dell'uscita del primo lo riporta nel gruppo con due rate accanto a tre. Servirebbe lo stesso controllo di `setImuYear` nell'annullo.
+- **Un F24 comune tra contribuenti diversi**: `setImuYear` accetta nello stesso gruppo appartamenti di contribuenti diversi, e il pannello li offre tutti («Lo stesso F24 di …»). Un F24 è di un contribuente: da decidere nel core se rifiutarlo, o dare al pannello il contribuente per non offrirlo.

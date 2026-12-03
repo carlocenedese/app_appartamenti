@@ -81,6 +81,8 @@ describe('parseAmount and parseDate', () => {
 
   it('reads real days only', () => {
     expect(parseDate('20/12/2026')).toBe('2026-12-20');
+    // A year before 1000 keeps its four digits: the core takes no other form.
+    expect(parseDate('01/01/0999')).toBe('0999-01-01');
     expect(parseDate('1/2/2027')).toBe('2027-02-01');
     expect(parseDate('2O/12/2026')).toBeUndefined();
     expect(parseDate('31/11/2026')).toBeUndefined();

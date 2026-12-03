@@ -37,7 +37,7 @@ import type {
 import { balancesView } from './balances-data';
 import type { BalancesData } from './balances-data';
 import type { BillsData, BillsList } from './bills-data';
-import { payableRows } from './payables-data';
+import { imuYearsView, payableRows } from './payables-data';
 import type { PayablesData } from './payables-data';
 import { rentGrid } from './rent-data';
 import type { RentData } from './rent-data';
@@ -690,6 +690,7 @@ export function demoPayables(): PayablesData {
       payables: r.payables,
     }),
     apartments: [...DEMO_APARTMENTS].sort((a, b) => a.name.localeCompare(b.name, 'it')),
+    imuYears: imuYearsView(r.imuYears),
   };
 }
 
