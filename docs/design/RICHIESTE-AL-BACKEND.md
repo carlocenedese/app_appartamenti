@@ -227,3 +227,12 @@ Chiesto il 3 dicembre 2026 (piano 51, R444).
 - **Entrare in un gruppo con una rata pagata**: `setImuYear` lascia entrare un appartamento nuovo in un gruppo una cui rata ha già il suo F24 (`imuDependents` non guarda il gruppo di arrivo). L'atteso di una rata pagata cambia, e l'annullo di quella scrittura è poi rifiutato. È una regola del core: da decidere lì.
 - **Annullo e numero di rate del gruppo**: l'annullo di `imu.expected` controlla solo gli F24 assegnati, non `rates-mismatch`. Esempio: due appartamenti nello stesso gruppo con due rate; il primo esce e passa a una rata; il secondo, rimasto solo, passa a tre; l'annullo dell'uscita del primo lo riporta nel gruppo con due rate accanto a tre. Servirebbe lo stesso controllo di `setImuYear` nell'annullo.
 - **Un F24 comune tra contribuenti diversi**: `setImuYear` accetta nello stesso gruppo appartamenti di contribuenti diversi, e il pannello li offre tutti («Lo stesso F24 di …»). Un F24 è di un contribuente: da decidere nel core se rifiutarlo, o dare al pannello il contribuente per non offrirlo.
+
+## R-G23 L'F24 sulla rata dell'IMU
+
+Chiesto il 3 dicembre 2026 (piano 52, R445).
+
+- **Gli F24 da assegnare**: non c'è una lettura dei movimenti che `assignImuF24` accetta. Il front end la ricostruisce (F24 proposti da `planOutgoing`, più le classi `f24` senza `imu` né `ruleId` dell'appartamento del conto) e toglie anche i movimenti che pagano già una voce o una tassa, ripetendo i controlli del comando. Servirebbe una lettura del core, per rata o per gruppo.
+- **«Ricorda»**: `rememberRule` e `imuSuggestion` non sono usati. Da decidere con user1 se e come proporli.
+- **F24 confermato per un altro appartamento**: un F24 confermato per un appartamento diverso da quello del conto non è più assegnabile; va annullata la conferma. Il pannello di «Da rivedere» lo dice prima, ma non lo impedisce.
+- **Rata «già pagata» senza F24 in riga**: `assignImuF24` conta una classe viva con quella rata anche se il suo movimento è cancellato; `imuRates` la salta. La riga resterebbe in attesa mentre il comando rifiuta `rate-already-paid`.

@@ -78,6 +78,7 @@ const BY_HAND = new Set([
   'tax.confirm',
   // «IMU dell'anno» (plan 51).
   'imu.expected',
+  'imu.assign',
 ]);
 
 /** The ids of the records of `kind` an automatic run wrote. */
@@ -158,7 +159,8 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused-giro' &&
   result !== 'refused-class' &&
   result !== 'refused-tax' &&
-  result !== 'refused-imu';
+  result !== 'refused-imu' &&
+  result !== 'refused-imu-f24';
 
 export type UndoAutomaticResult =
   | 'undone'
@@ -199,7 +201,10 @@ export type UndoAutomaticResult =
   | 'undone-imu'
   | 'undone-imu-new'
   /** Not taken back: changed since, or an F24 is on one of its rates. */
-  | 'refused-imu';
+  | 'refused-imu'
+  /** The F24 of an IMU rate (plan 52). */
+  | 'undone-imu-f24'
+  | 'refused-imu-f24';
 
 /**
  * Undoes `operationId`: a registration made by itself (its PDF goes back), the payments of an
@@ -248,7 +253,9 @@ export async function undoAutomatic(
           ? 'refused-tax'
           : operation.kind === 'imu.expected'
             ? 'refused-imu'
-            : 'refused-change';
+            : operation.kind === 'imu.assign'
+              ? 'refused-imu-f24'
+              : 'refused-change';
     try {
       // The guards of the core's own command (`annulla-riconciliazione`): nothing live may
       // point at what the operation wrote.
@@ -284,6 +291,7 @@ export async function undoAutomatic(
       (c) => c.before === undefined || (c.before as { deleted?: boolean }).deleted === true,
     );
     if (operation.kind === 'imu.expected') return made ? 'undone-imu-new' : 'undone-imu';
+    if (operation.kind === 'imu.assign') return 'undone-imu-f24';
     return made ? 'undone-new' : 'undone-change';
   }
   if (operation === undefined || !AUTO.has(operation.kind)) return 'refused';
@@ -359,6 +367,9 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Annullato: la differenza è di nuovo da confermare, o vale la conferma di prima.',
   'undone-imu': 'Annullato: l’IMU di quell’anno è tornata com’era prima.',
   'undone-imu-new': 'Annullato: l’IMU di quell’anno non c’è più.',
+  'undone-imu-f24': 'Annullato: l’F24 non è più assegnato alla rata.',
+  'refused-imu-f24':
+    'Non si può annullare: è già stato annullato, il movimento è stato cambiato dopo o paga ora anche un’altra voce, o la cartella va controllata.',
   'refused-imu':
     'Non si può annullare: è già stato annullato, l’IMU di quell’anno è stata cambiata dopo, una sua rata ha già l’F24, o la cartella va controllata.',
   'refused-tax':

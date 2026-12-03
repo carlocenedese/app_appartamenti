@@ -7,6 +7,7 @@ import {
   loadPayables,
   markPayablePaid,
   payableRows,
+  assignF24,
   repeatPayableItem,
   saveImuYear,
   setPayableAmount,
@@ -458,8 +459,20 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     ).toEqual(SAVED);
     const data = await rowsOf();
     expect(data.rows.map((r) => [r.id, r.imu, r.expected, r.dueDate, r.edit])).toEqual([
-      ['a1/2027/1', { apartmentIds: ['a1'], year: '2027' }, 50000, '2027-06-16', undefined],
-      ['a1/2027/2', { apartmentIds: ['a1'], year: '2027' }, undefined, undefined, undefined],
+      [
+        'a1/2027/1',
+        { apartmentIds: ['a1'], year: '2027', group: 'a1', index: 1 },
+        50000,
+        '2027-06-16',
+        undefined,
+      ],
+      [
+        'a1/2027/2',
+        { apartmentIds: ['a1'], year: '2027', group: 'a1', index: 2 },
+        undefined,
+        undefined,
+        undefined,
+      ],
     ]);
     expect(data.imuYears).toEqual([
       {
@@ -536,6 +549,90 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     await saveImuYear(io, IMU);
     const [again] = (await recentOperations(store)).filter((o) => o.undoable);
     expect(await undoAutomatic(store, again?.id ?? '', io)).toBe('undone-imu-new');
+  });
+
+  it('«Assegna F24»: only the F24s the core takes wait for a rate (plan 52)', async () => {
+    await saveImuYear(io, { ...IMU, rates: [{}, {}] });
+    put('account', { id: 'acc-1', apartmentId: 'a1', label: 'Conto', bankProfileId: 'bp-1' });
+    const debit = (id: string, date: string) =>
+      put('transaction', {
+        id,
+        apartmentId: 'a1',
+        accountId: 'acc-1',
+        date,
+        amount: -50000,
+        description: 'DELEGA F24',
+        statementHash: 'st-1',
+      });
+    const f24 = (tx: string, over: Record<string, unknown> = {}) =>
+      put('movementClass', {
+        id: `mc-${tx}`,
+        transactionId: tx,
+        kind: 'tasse',
+        apartmentId: 'a1',
+        f24: true,
+        ...over,
+      });
+    debit('tx-1', '2027-06-10');
+    debit('tx-2', '2027-06-16');
+    debit('tx-3', '2027-06-12');
+    debit('tx-4', '2027-06-13');
+    debit('tx-5', '2027-06-14');
+    f24('tx-1');
+    f24('tx-2');
+    // Confirmed for another apartment than the one of its account; from a rule; not an F24.
+    f24('tx-3', { apartmentId: 'a2' });
+    f24('tx-4', { ruleId: 'rule-1' });
+    put('movementClass', {
+      id: 'mc-tx-5',
+      transactionId: 'tx-5',
+      kind: 'tasse',
+      apartmentId: 'a1',
+    });
+    const waiting = async () => (await rowsOf()).f24s.map((f) => f.transactionId);
+    // The newest first.
+    expect(await waiting()).toEqual(['tx-2', 'tx-1']);
+    expect((await rowsOf()).f24s[0]).toEqual({
+      transactionId: 'tx-2',
+      date: '2027-06-16',
+      amount: 50000,
+      apartmentId: 'a1',
+      description: 'DELEGA F24',
+    });
+    const rate = { group: 'a1', year: '2027' };
+    expect(await assignF24(io, { ...rate, transactionId: 'tx-3', index: 1 })).toEqual({
+      ok: false,
+      text: STALE,
+    });
+    expect(await assignF24(io, { ...rate, transactionId: 'tx-1', index: 1 })).toEqual({
+      ok: true,
+      text: 'F24 assegnato alla rata. Si annulla da Notifiche.',
+    });
+    expect(await waiting()).toEqual(['tx-2']);
+    expect(await assignF24(io, { ...rate, transactionId: 'tx-2', index: 1 })).toEqual({
+      ok: false,
+      text: 'Questa rata ha già il suo F24: riapri «Scadenze e pagamenti».',
+    });
+    expect(await assignF24(io, { ...rate, transactionId: 'tx-2', index: 3 })).toEqual({
+      ok: false,
+      text: STALE,
+    });
+    // A movement that pays a tax already is not offered, and the command would refuse it.
+    put('taxPayment', {
+      id: 'taxp-tx-2',
+      transactionId: 'tx-2',
+      parts: [{ voce: 'cedolare', year: '2027', amount: 50000 }],
+    });
+    expect(await waiting()).toEqual([]);
+    expect(await assignF24(io, { ...rate, transactionId: 'tx-2', index: 2 })).toEqual({
+      ok: false,
+      text: 'Questo movimento paga già un’altra voce.',
+    });
+    fs.put(`${ROOT}/_app/dati/user/u-1.json`, '{"id":"u-1"}');
+    expect(await assignF24(io, { ...rate, transactionId: 'tx-1', index: 2 })).toEqual({
+      ok: false,
+      text: 'La cartella va controllata: per ora non si può scrivere.',
+    });
   });
 
   it('a record that cannot be read refuses the undo: trying again would not help', async () => {

@@ -561,7 +561,7 @@ function openExpense(
   const why = el(
     'p',
     'field-help',
-    'Un F24 è sempre «Tasse» e si conferma ogni volta: non si ricorda.',
+    'Un F24 è sempre «Tasse» e si conferma ogni volta: non si ricorda. Se paga l’IMU, confermalo per l’appartamento del conto: poi, se l’IMU dell’anno è inserita, lo assegni alla sua rata in «Scadenze e pagamenti».',
   );
   why.id = 'spesa-f24-aiuto';
   f24.node.setAttribute('aria-describedby', why.id);

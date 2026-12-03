@@ -688,7 +688,7 @@ describe('an outgoing to classify (plan 48)', () => {
     // Why the kind goes off and nothing is remembered is said under the box.
     expect(field('spesa-f24').getAttribute('aria-describedby')).toBe('spesa-f24-aiuto');
     expect(effect().querySelector('#spesa-f24-aiuto')?.textContent).toBe(
-      'Un F24 è sempre «Tasse» e si conferma ogni volta: non si ricorda.',
+      'Un F24 è sempre «Tasse» e si conferma ogni volta: non si ricorda. Se paga l’IMU, confermalo per l’appartamento del conto: poi, se l’IMU dell’anno è inserita, lo assegni alla sua rata in «Scadenze e pagamenti».',
     );
     choose('spesa-tipo', 'altro');
     tick('spesa-f24');
