@@ -63,6 +63,7 @@ const CONFIRMED_TRANSFER = 'transfer.confirm';
 const CONFIRMED_CLASS = 'outgoing.confirm';
 /** An outgoing registered as paid to a tenant (plan 54). */
 const TENANT_PAYMENT = 'outgoing.tenant';
+const SETTINGS = ['settings.save', 'consumption.settings', 'legal-rate.save'];
 /**
  * What a person wrote in «Scadenze e pagamenti» (plan 44) and in «Saldo tra conti» (plan 46):
  * the core has no other way to take back an item added or marked paid by mistake, or a
@@ -85,6 +86,8 @@ const BY_HAND = new Set([
   // A «Tasse» debit assigned to cedolare or registro (plan 53).
   'tax.assign',
   TENANT_PAYMENT,
+  // The numbers of «Impostazioni» (plan 55).
+  ...SETTINGS,
 ]);
 
 /** The ids of the records of `kind` an automatic run wrote. */
@@ -168,6 +171,7 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused-tax' &&
   result !== 'refused-tax-payment' &&
   result !== 'refused-tenant-payment' &&
+  result !== 'refused-settings' &&
   result !== 'refused-imu' &&
   result !== 'refused-imu-f24';
 
@@ -221,6 +225,9 @@ export type UndoAutomaticResult =
   /** A payment to a tenant (plan 54). */
   | 'undone-tenant-payment'
   | 'refused-tenant-payment'
+  /** The numbers of «Impostazioni» (plan 55). */
+  | 'undone-settings'
+  | 'refused-settings'
   /** A classification not taken back: its movement is assigned to a tax. */
   | 'refused-class-tax';
 
@@ -270,15 +277,17 @@ export async function undoAutomatic(
         ? 'refused-giro'
         : operation.kind === TENANT_PAYMENT
           ? 'refused-tenant-payment'
-          : operation.kind === 'tax.assign'
-            ? 'refused-tax-payment'
-            : tax
-              ? 'refused-tax'
-              : operation.kind === 'imu.expected'
-                ? 'refused-imu'
-                : operation.kind === 'imu.assign'
-                  ? 'refused-imu-f24'
-                  : 'refused-change';
+          : SETTINGS.includes(operation.kind)
+            ? 'refused-settings'
+            : operation.kind === 'tax.assign'
+              ? 'refused-tax-payment'
+              : tax
+                ? 'refused-tax'
+                : operation.kind === 'imu.expected'
+                  ? 'refused-imu'
+                  : operation.kind === 'imu.assign'
+                    ? 'refused-imu-f24'
+                    : 'refused-change';
     try {
       // The guards of the core's own command (`annulla-riconciliazione`): nothing live may
       // point at what the operation wrote.
@@ -315,6 +324,7 @@ export async function undoAutomatic(
     if (operation.kind === CONFIRMED_TRANSFER) return 'undone-giro';
     if (operation.kind === CONFIRMED_CLASS) return 'undone-class';
     if (operation.kind === TENANT_PAYMENT) return 'undone-tenant-payment';
+    if (SETTINGS.includes(operation.kind)) return 'undone-settings';
     // In «Tasse e stime» the «voce» is the row, which stays: its own words.
     if (tax) return operation.kind === 'tax.confirm' ? 'undone-confirmation' : 'undone-estimate';
     // An undone creation leaves its record deleted: making it again is still making it.
@@ -394,6 +404,9 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
   'refused-class-tax':
     'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima vanno annullate qui in Notifiche, dalla più recente, le assegnazioni di questa uscita.',
+  'undone-settings': 'Annullato: le impostazioni sono come prima.',
+  'refused-settings':
+    'Non si può annullare: è già stato annullato, questa impostazione è cambiata dopo, o la cartella va controllata.',
   'undone-tenant-payment': 'Annullato: il pagamento all’inquilino non c’è più.',
   'refused-tenant-payment':
     'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso (prima va riaperto), o la cartella va controllata.',

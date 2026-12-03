@@ -13,6 +13,7 @@ import './tenant.css';
 import './payables.css';
 import './balances.css';
 import './taxes.css';
+import './settings.css';
 import { ExtractionResultSchema, rentParts } from '@bollette/core';
 import type { ISODate, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
@@ -43,6 +44,7 @@ import {
   demoPeriods,
   demoRent,
   demoSettlement,
+  demoSettings,
   demoTaxes,
   demoOwner,
   demoPayables,
@@ -109,6 +111,10 @@ import type { ConfirmResult, ReviewDoc, ReviewIo } from './review-data';
 import type { RecentOperation, UndoAutomaticResult } from './notifications';
 import { loadMachineSettings, tauriSettingsBackend } from './machine-settings';
 import { pageTitle, parseRoute, plainHash, renderShell, routeHash } from './shell';
+import { renderSettings } from './settings';
+import type { ExtraCard, SettingsState } from './settings';
+import { loadSettingsPage, saveImuTolerance, saveRate, saveThresholds } from './settings-data';
+import type { SettingsData } from './settings-data';
 import { renderAppearanceCard, watchTheme } from './theme';
 import { createToaster } from './toast';
 import { el } from './view-util';
@@ -438,6 +444,8 @@ export async function showShellDemo(): Promise<void> {
   let balances = (): Promise<BalancesData> => Promise.resolve(demoBalances());
   // «Tasse e stime» (17): invented in the browser, the folder inside the app.
   let taxes = (year?: string): Promise<TaxesData> => Promise.resolve(demoTaxes(year));
+  // «Impostazioni» (18): invented in the browser, the folder inside the app.
+  let settingsPage = (): Promise<SettingsData> => Promise.resolve(demoSettings());
   let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
@@ -506,6 +514,7 @@ export async function showShellDemo(): Promise<void> {
         today: now().today as ISODate,
         ...(year === undefined ? {} : { year }),
       });
+    settingsPage = () => loadSettingsPage(store, userId);
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
     assess = () => assessFolder(store);
@@ -594,6 +603,8 @@ export async function showShellDemo(): Promise<void> {
     }
     if (route.page === 'notifiche') {
       showNotifications(outlet);
+    } else if (route.page === 'impostazioni') {
+      showSettings(outlet);
     } else if (route.page === 'da-rivedere') {
       showReview(outlet);
     } else if (route.page === 'movimenti') {
@@ -651,30 +662,13 @@ export async function showShellDemo(): Promise<void> {
         renderTenants(outlet, home.kind === 'error' ? home : { kind: 'loading' });
       }
     } else if (route.page !== 'appartamento') {
-      outlet.append(el('h1', '', pageTitle(route.page)));
-      if (route.page !== 'impostazioni') {
-        outlet.append(el('p', 'muted', 'Questa pagina non è ancora pronta.'));
-      }
+      outlet.append(
+        el('h1', '', pageTitle(route.page)),
+        el('p', 'muted', 'Questa pagina non è ancora pronta.'),
+      );
     } else if (data?.apartments.some((a) => a.id === route.apartmentId) === true) {
       // The tabs still to come say so, as the pages of the side bar do.
       outlet.append(el('p', 'muted', 'Questa scheda non è ancora pronta.'));
-    }
-    if (route.page === 'impostazioni') {
-      const card = el('section');
-      renderAppearanceCard(card, { settings: tauriSettingsBackend, theme });
-      outlet.append(card);
-      // «Aggiorna» of the banners leads here: the updates panel, inside the app only.
-      if (isTauri()) {
-        const updates = el('section', 'card updates');
-        outlet.append(updates);
-        void Promise.all([import('./updates'), import('./updates-tauri')]).then(([u, t]) =>
-          u.renderUpdatesPanel(updates, {
-            settings: tauriSettingsBackend,
-            updater: t.tauriUpdateBackend,
-            checkAtStart: false,
-          }),
-        );
-      }
     }
     if (focus === 'selector') root.querySelector<HTMLElement>('.topbar select')?.focus();
     // Without scrolling: the browser would line `main` up under the sticky top bar.
@@ -697,6 +691,64 @@ export async function showShellDemo(): Promise<void> {
       nav.append(a);
     }
     return nav;
+  };
+
+  // «Impostazioni»: what belongs to this computer does not wait for the folder.
+  let settingsTurn = 0;
+  let settingsFocus: string | undefined;
+  const showSettings = (outlet: HTMLElement): void => {
+    const mine = (settingsTurn += 1);
+    const appearance = el('section');
+    renderAppearanceCard(appearance, { settings: tauriSettingsBackend, theme });
+    const extras: ExtraCard[] = [{ id: 'aspetto', label: 'Aspetto', card: appearance }];
+    // «Aggiorna» of the banners leads here: the updates panel, inside the app only.
+    if (isTauri()) {
+      const updates = el('section', 'card updates');
+      extras.unshift({ id: 'aggiornamenti', label: 'Aggiornamenti', card: updates });
+      void Promise.all([import('./updates'), import('./updates-tauri')]).then(([u, t]) =>
+        u.renderUpdatesPanel(updates, {
+          settings: tauriSettingsBackend,
+          updater: t.tauriUpdateBackend,
+          checkAtStart: false,
+        }),
+      );
+    }
+    const io = settlementIo;
+    const none = (): Promise<ActionOutcome> => Promise.resolve({ ok: false, text: DEV_ONLY });
+    const draw = (state: SettingsState): void => {
+      if (mine === settingsTurn && outlet.isConnected) renderSettings(outlet, state, extras);
+    };
+    renderSettings(outlet, { kind: 'loading' }, extras);
+    const retry = (): void => showSettings(outlet);
+    settingsPage().then(
+      (result) => {
+        if (result.status !== 'loaded') {
+          draw({ kind: 'error', reason: result.status, onRetry: retry });
+          return;
+        }
+        // Only the last drawing of a reload takes the focus (as the taxes).
+        const focusNow = !loading && mine === settingsTurn ? settingsFocus : undefined;
+        if (focusNow !== undefined) settingsFocus = undefined;
+        draw({
+          kind: 'ready',
+          view: result,
+          ...(focusNow === undefined ? {} : { focus: focusNow }),
+          ...(onDisk ? { folder } : {}),
+          writable: reasons.length === 0 && !assessFailed,
+          actions: {
+            tolerance: io === undefined ? none : (bp) => saveImuTolerance(io, bp),
+            thresholds: io === undefined ? none : (input) => saveThresholds(io, input),
+            rate: io === undefined ? none : (input) => saveRate(io, input),
+            toast,
+            reload: (section) => {
+              settingsFocus = section;
+              load();
+            },
+          },
+        });
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
   };
 
   // «Affitti e pagamenti»: read again each time the tab is shown; only the latest reading draws.

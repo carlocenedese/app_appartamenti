@@ -246,3 +246,10 @@ Chiesto il 3 dicembre 2026 (piano 53, R446).
 - **Un'uscita «Tasse» che paga altro** (bollo, TARI, una voce di «Scadenze e pagamenti»): resta `unassigned-tax-movement` finché una voce non la porta come movimento del pagamento. Il front end segna pagato solo con una data (`setPayablePaid` senza `transactionId`): oggi è un vicolo cieco, e cedolare, IMU e registro dell'anno restano «da verificare». Da decidere con user1 se serve un modo per dire «non è cedolare né registro».
 - **F24 intero su cedolare o registro**: con le parti scritte `assignImuF24` rifiuta (`tax-assigned`); per dividerlo con una rata IMU va prima annullata l'assegnazione. Il pannello lo dice prima.
 - **Annulla della classificazione**: `undoBlockedBy` risponde con gli id dei record che la tengono, senza dire di che tipo sono. Il front end riconosce le parti di una tassa dal prefisso `taxp-`; per le voci di «Scadenze e pagamenti» e i recuperi dice ancora la frase della regola ricordata, che lì non è vera. Servirebbe il tipo accanto all'id.
+
+## R-G25 Impostazioni (18)
+
+- Vorrei: (1) cambiare cartella dall'app installata, con i controlli del primo avvio; (2) cartelle condivise e link per appartamento; (3) lo stato del backup e della sincronizzazione; (4) togliere le soglie proprie di un appartamento (oggi un salvataggio vuoto vale «nessuna soglia», non «come gli altri»), un tasso legale e una regola ricordata, con un elenco delle regole; (5) le impostazioni dell'appartamento (periodo di conguaglio, esercizio condominiale) in modifica.
+- Perché: la schermata 18 (piano 55) le disegna o le nomina. Oggi non ci sono: le voci sono nascoste.
+- Priorità: media
+- Risposta del coordinatore:

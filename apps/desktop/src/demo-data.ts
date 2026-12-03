@@ -4,6 +4,8 @@
  * same story. The names and the cases are those of the Figma screens.
  */
 import {
+  DATA_FORMAT,
+  DEFAULT_IMU_TOLERANCE_BP,
   TAX_DISCREPANCY_TOLERANCE,
   accountBalances,
   addMonths,
@@ -42,6 +44,7 @@ import type { PayablesData } from './payables-data';
 import { rentGrid } from './rent-data';
 import type { RentData } from './rent-data';
 import type { PeriodChoice, SettlementData, SettlementView, TenantRow } from './settlement-data';
+import type { SettingsData } from './settings-data';
 import { taxYears, taxesView } from './taxes-data';
 import type { TaxesData } from './taxes-data';
 import { tenantPage } from './tenant-data';
@@ -1019,5 +1022,24 @@ export function demoRecords(): Record<string, { id: string }[]> {
     transfer: demoTransfers(),
     taxEstimate: taxRecords().estimates,
     taxConfirmation: taxRecords().confirmations,
+  };
+}
+
+/** «Impostazioni» (18): the group and the people of the Figma screens; no number typed yet. */
+export function demoSettings(): SettingsData {
+  return {
+    status: 'loaded',
+    groupName: 'Gruppo di prova',
+    dataFormat: DATA_FORMAT,
+    people: [
+      { id: 'u-1', name: 'Elena', you: true, lastAt: '2026-11-24T08:00:00.000Z' },
+      { id: 'u-2', name: 'Paolo', you: false, lastAt: '2026-11-23T17:10:00.000Z' },
+    ],
+    imuTolerance: { bp: DEFAULT_IMU_TOLERANCE_BP, isDefault: true },
+    thresholds: [
+      { name: 'Tutti gli appartamenti' },
+      ...DEMO_APARTMENTS.map(({ id, name }) => ({ apartmentId: id, name })),
+    ],
+    rates: [],
   };
 }
