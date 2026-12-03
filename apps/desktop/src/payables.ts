@@ -210,23 +210,41 @@ export function amountField(
   id: string,
   required: boolean,
   value?: Cents,
+  /** Another label and help; `zero`: nothing is an amount too (an estimate, plan 50). */
+  more: { label?: string; help?: string; zero?: boolean } = {},
 ): Field<Cents | undefined> {
   const read = (): Cents | undefined | null => {
     const text = input.value.trim();
     if (text === '' && !required) return say('') ? undefined : null;
     const cents = parseAmount(text);
+    const bad = cents === undefined || (more.zero === true ? cents < 0 : cents <= 0);
     return say(
-      cents === undefined || cents <= 0 ? 'Scrivi un importo maggiore di zero, come 67,00.' : '',
+      !bad
+        ? ''
+        : more.zero === true
+          ? 'Scrivi un importo, come 67,00; anche 0,00.'
+          : 'Scrivi un importo maggiore di zero, come 67,00.',
     )
       ? (cents as Cents)
       : null;
   };
   const input = textInput(value === undefined ? '' : formatEuro(value).replace(/[€\s]/g, ''), read);
   input.inputMode = 'decimal';
-  const { wrap, say } = fieldOf(id, 'Importo', input, {
+  const { wrap, say } = fieldOf(id, more.label ?? 'Importo', input, {
     required,
-    help: required ? 'In euro, come 67,00.' : 'Facoltativo: puoi inserirlo dopo.',
+    help: more.help ?? (required ? 'In euro, come 67,00.' : 'Facoltativo: puoi inserirlo dopo.'),
   });
+  return { wrap, read };
+}
+
+/** A required line of text (a note). */
+export function textField(id: string, label: string, help: string): Field<string> {
+  const read = (): string | null => {
+    const text = input.value.trim();
+    return say(text === '' ? 'Scrivi una nota.' : '') ? text : null;
+  };
+  const input = textInput('', read);
+  const { wrap, say } = fieldOf(id, label, input, { required: true, help });
   return { wrap, read };
 }
 
@@ -273,6 +291,8 @@ export function formPanel(input: {
   run: () => Promise<ActionOutcome> | undefined;
   actions: Pick<PayableActions, 'toast' | 'reload'>;
   onClose: () => void;
+  /** No field is required: no line about «*». */
+  allOptional?: boolean;
 }): HTMLElement {
   const panel = el('section', 'card settle-panel payable-panel');
   panel.setAttribute('role', 'dialog');
@@ -295,8 +315,10 @@ export function formPanel(input: {
   buttons.append(cancel, confirm);
   const form = el('form', 'review-form');
   form.noValidate = true;
-  // Every panel has a required field (REGOLE «Campi»).
-  form.append(...input.fields, el('p', 'field-help', '* Campo obbligatorio'), buttons);
+  // The line about «*» with a required field only (REGOLE «Campi»).
+  form.append(...input.fields);
+  if (input.allOptional !== true) form.append(el('p', 'field-help', '* Campo obbligatorio'));
+  form.append(buttons);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const write = input.run();

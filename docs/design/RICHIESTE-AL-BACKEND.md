@@ -204,3 +204,13 @@ Chiesto il 3 dicembre 2026 (piano 49, R442).
 - **Dove assegnare un F24 a una rata dell'IMU** (`assignImuF24`): né la 17 né la 15 lo disegnano. Va deciso con user1 e con la grafica.
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G21 Tasse e stime, le scritture
+
+Chiesto il 3 dicembre 2026 (piano 50, R443).
+
+- **Più stime in un'operazione**: `setTaxEstimate` scrive una stima (appartamento, anno, voce). Il pannello di una voce ne scrive una per appartamento, quindi due operazioni e due «Annulla»; un rifiuto a metà lascia la prima scritta. Servirebbe un comando per le stime di una voce (o di un anno) di un contribuente in un'operazione sola.
+- **Copia per contribuente**: `copyPreviousTaxYear` copia un appartamento o tutti. Per un contribuente con due appartamenti sono due chiamate e due operazioni.
+- **Togliere una stima**: non c'è. Una stima inserita per errore si può solo cambiare (o annullare da Notifiche finché è tra le ultime operazioni).
+- **L'esportazione nel registro**: la specifica §34 dice che il file per il commercialista «resta nel registro»; `taxExcelCommand` non scrive un'operazione.
+- **La nota di una conferma**: `TaxRow` porta `confirmationId` ma non la nota; per mostrarla o cambiarla serve nella riga.

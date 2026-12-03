@@ -33,7 +33,7 @@ import {
 import { loadRentData } from '../src/rent-data';
 import { confirmDoc, loadReviewDocs } from '../src/review-data';
 import { loadSettlementData } from '../src/settlement-data';
-import { loadTaxes } from '../src/taxes-data';
+import { confirmDifference, loadTaxes, saveEstimates } from '../src/taxes-data';
 import { loadTenantPage } from '../src/tenant-data';
 import { loadTenantsData } from '../src/tenants-data';
 import { openTrialFolder } from '../src/trial-folder';
@@ -331,7 +331,7 @@ describe('the trial folder of the browser (plan 45)', () => {
     expect(
       data.tables.map((table) => [
         table.taxpayer,
-        table.apartments,
+        table.apartments.map((a) => a.name),
         table.noEstimates,
         table.rows.map((r) => `${r.voce} ${r.state} ${String(r.difference)}`),
       ]),
@@ -364,5 +364,41 @@ describe('the trial folder of the browser (plan 45)', () => {
         ],
       ],
     ]);
+  });
+
+  it('«Tasse e stime»: a difference confirmed, an estimate changed, and Notifiche takes them back (plan 50)', async () => {
+    const t = await opened();
+    const tari = async () =>
+      loaded(await loadTaxes(t.store, { today })).tables[1]?.rows.find((r) => r.voce === 'tari');
+    expect(
+      await confirmDifference(io(t), {
+        apartmentId: 'demo-3',
+        year: '2026',
+        voce: 'tari',
+        note: 'Conguaglio dell’anno prima.',
+      }),
+    ).toEqual({ ok: true, text: 'Differenza confermata. Si annulla da Notifiche.' });
+    expect([(await tari())?.state, (await tari())?.difference]).toEqual(['confermata', 1104]);
+    // Another estimate: another difference, and the confirmation of the old one no longer holds.
+    const before = (await tari())?.estimates['demo-3'];
+    expect(
+      await saveEstimates(io(t), {
+        year: '2026',
+        voce: 'tari',
+        changes: [{ apartmentId: 'demo-3', apartment: 'Vicolo del Pozzo 7', amount: 100 as never }],
+      }),
+    ).toEqual({ ok: true, text: 'Stima salvata. Si annulla da Notifiche.' });
+    expect((await tari())?.state).toBe('discrepanza');
+    expect(await assessFolder(t.store)).toEqual([]);
+    const [estimate, confirmation] = (await recentOperations(t.store)).filter((o) => o.undoable);
+    expect(await undoAutomatic(t.store, estimate?.id ?? '', io(t))).toBe('undone-estimate');
+    expect([(await tari())?.state, (await tari())?.estimates['demo-3']]).toEqual([
+      'confermata',
+      before,
+    ]);
+    expect(await undoAutomatic(t.store, confirmation?.id ?? '', io(t))).toBe(
+      'undone-confirmation',
+    );
+    expect((await tari())?.state).toBe('discrepanza');
   });
 });

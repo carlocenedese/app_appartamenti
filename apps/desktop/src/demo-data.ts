@@ -981,6 +981,8 @@ export function demoTaxes(year = DEMO_TODAY.slice(0, 4)): TaxesData {
         estimates: tax.estimates,
       }),
       apartments: DEMO_APARTMENTS,
+      year,
+      estimates: tax.estimates,
     }),
   };
 }

@@ -80,7 +80,13 @@ import {
 import type { PayablesData } from './payables-data';
 import { renderTaxes } from './taxes';
 import type { TaxesState } from './taxes';
-import { loadTaxes } from './taxes-data';
+import {
+  confirmDifference,
+  copyEstimates,
+  exportTaxes,
+  loadTaxes,
+  saveEstimates,
+} from './taxes-data';
 import type { TaxesData } from './taxes-data';
 import { renderRent } from './rent';
 import { renderTenants } from './tenants';
@@ -963,8 +969,13 @@ export async function showShellDemo(): Promise<void> {
   let taxesTurn = 0;
   let taxesYear: string | undefined;
   let taxesTaxpayer: string | undefined;
+  // After a write the page is drawn again: the keyboard goes back to its title.
+  let taxesFocus = false;
   const showTaxes = (outlet: HTMLElement, focusYear = false): void => {
     const mine = (taxesTurn += 1);
+    const io = settlementIo;
+    // With the fixed data nothing is written: the panels open, the save says so.
+    const none = (): Promise<ActionOutcome> => Promise.resolve({ ok: false, text: DEV_ONLY });
     const draw = (state: TaxesState): void => {
       if (mine === taxesTurn && outlet.isConnected) renderTaxes(outlet, state);
     };
@@ -976,12 +987,32 @@ export async function showShellDemo(): Promise<void> {
           draw({ kind: 'error', reason: result.status, onRetry: retry });
           return;
         }
+        const { year } = result;
+        // Only the last drawing of a reload takes the focus (as the payables).
+        const focusTitle = taxesFocus && !loading && mine === taxesTurn;
+        if (focusTitle) taxesFocus = false;
         draw({
           kind: 'ready',
-          year: result.year,
+          year,
           thisYear: result.thisYear,
           years: result.years,
           tables: result.tables,
+          focusTitle,
+          actions:
+            io === undefined
+              ? { estimate: none, copy: none, confirm: none, exportFile: none, toast, reload: load }
+              : {
+                  estimate: (voce, changes) => saveEstimates(io, { year, voce, changes }),
+                  copy: (apartments) => copyEstimates(io, { year, apartments }),
+                  confirm: (apartmentId, voce, note) =>
+                    confirmDifference(io, { apartmentId, year, voce, note }),
+                  exportFile: () => exportTaxes(io, { year, today: now().today as ISODate }),
+                  toast,
+                  reload: () => {
+                    taxesFocus = true;
+                    load();
+                  },
+                },
           ...(taxesTaxpayer === undefined ? {} : { taxpayer: taxesTaxpayer }),
           onTaxpayer: (taxpayer) => {
             taxesTaxpayer = taxpayer;
