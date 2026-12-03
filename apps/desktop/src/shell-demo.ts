@@ -85,6 +85,7 @@ import type { TaxesState } from './taxes';
 import {
   confirmDifference,
   copyEstimates,
+  assignTaxParts,
   exportTaxes,
   loadTaxes,
   saveEstimates,
@@ -1006,12 +1007,27 @@ export async function showShellDemo(): Promise<void> {
           focusTitle,
           actions:
             io === undefined
-              ? { estimate: none, copy: none, confirm: none, exportFile: none, toast, reload: load }
+              ? {
+                  estimate: none,
+                  copy: none,
+                  confirm: none,
+                  assign: none,
+                  exportFile: none,
+                  toast,
+                  reload: load,
+                }
               : {
                   estimate: (voce, changes) => saveEstimates(io, { year, voce, changes }),
                   copy: (apartments) => copyEstimates(io, { year, apartments }),
                   confirm: (apartmentId, voce, note) =>
                     confirmDifference(io, { apartmentId, year, voce, note }),
+                  assign: (debit, parts) =>
+                    assignTaxParts(io, {
+                      transactionId: debit.transactionId,
+                      parts,
+                      amount: debit.amount,
+                      imu: debit.imu,
+                    }),
                   exportFile: () => exportTaxes(io, { year, today: now().today as ISODate }),
                   toast,
                   reload: () => {

@@ -79,6 +79,8 @@ const BY_HAND = new Set([
   // «IMU dell'anno» (plan 51).
   'imu.expected',
   'imu.assign',
+  // A «Tasse» debit assigned to cedolare or registro (plan 53).
+  'tax.assign',
 ]);
 
 /** The ids of the records of `kind` an automatic run wrote. */
@@ -158,7 +160,9 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused-change' &&
   result !== 'refused-giro' &&
   result !== 'refused-class' &&
+  result !== 'refused-class-tax' &&
   result !== 'refused-tax' &&
+  result !== 'refused-tax-payment' &&
   result !== 'refused-imu' &&
   result !== 'refused-imu-f24';
 
@@ -204,7 +208,13 @@ export type UndoAutomaticResult =
   | 'refused-imu'
   /** The F24 of an IMU rate (plan 52). */
   | 'undone-imu-f24'
-  | 'refused-imu-f24';
+  | 'refused-imu-f24'
+  /** The parts of a «Tasse» debit (plan 53) taken back: as before, or (`-new`) none again. */
+  | 'undone-tax-payment'
+  | 'undone-tax-payment-new'
+  | 'refused-tax-payment'
+  /** A classification not taken back: its movement is assigned to a tax. */
+  | 'refused-class-tax';
 
 /**
  * Undoes `operationId`: a registration made by itself (its PDF goes back), the payments of an
@@ -245,25 +255,33 @@ export async function undoAutomatic(
   if (operation !== undefined && BY_HAND.has(operation.kind)) {
     // A confirmed transfer changes only when Robin ties its other movement to it: a change with
     // no «Annulla» of its own, so the refusal does not send the person to look for one.
-    const tax = operation.kind.startsWith('tax.');
+    // The estimates and the confirmations; the parts of a debit have their own words.
+    const tax = operation.kind.startsWith('tax.') && operation.kind !== 'tax.assign';
     const refused =
       operation.kind === CONFIRMED_TRANSFER
         ? 'refused-giro'
-        : tax
-          ? 'refused-tax'
-          : operation.kind === 'imu.expected'
-            ? 'refused-imu'
-            : operation.kind === 'imu.assign'
-              ? 'refused-imu-f24'
-              : 'refused-change';
+        : operation.kind === 'tax.assign'
+          ? 'refused-tax-payment'
+          : tax
+            ? 'refused-tax'
+            : operation.kind === 'imu.expected'
+              ? 'refused-imu'
+              : operation.kind === 'imu.assign'
+                ? 'refused-imu-f24'
+                : 'refused-change';
     try {
       // The guards of the core's own command (`annulla-riconciliazione`): nothing live may
       // point at what the operation wrote.
-      if ((await undoBlockedBy(store, operation.id)).length > 0) {
+      const blockers = await undoBlockedBy(store, operation.id);
+      if (blockers.length > 0) {
         // A classification with its rule is held by the outgoings the rule classified since:
         // those go first, each run from its own row. Any other refusal of it (a later
         // classification that changed its rule, an undo already made) is the ordinary one.
-        return operation.kind === CONFIRMED_CLASS ? 'refused-class' : refused;
+        // The parts of a tax written on its movement (`taxp-<movement>`) hold it too.
+        if (operation.kind !== CONFIRMED_CLASS) return refused;
+        return blockers.every((id) => id.startsWith('taxp-'))
+          ? 'refused-class-tax'
+          : 'refused-class';
       }
       await undoOperation(store, operation.id, who.profileId, who.clock, who.newId);
     } catch (error) {
@@ -292,6 +310,9 @@ export async function undoAutomatic(
     );
     if (operation.kind === 'imu.expected') return made ? 'undone-imu-new' : 'undone-imu';
     if (operation.kind === 'imu.assign') return 'undone-imu-f24';
+    if (operation.kind === 'tax.assign') {
+      return made ? 'undone-tax-payment-new' : 'undone-tax-payment';
+    }
     return made ? 'undone-new' : 'undone-change';
   }
   if (operation === undefined || !AUTO.has(operation.kind)) return 'refused';
@@ -358,6 +379,12 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
   'refused-class':
     'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
+  'refused-class-tax':
+    'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima vanno annullate qui in Notifiche, dalla più recente, le assegnazioni di questa uscita.',
+  'undone-tax-payment': 'Annullato: l’uscita è assegnata come prima.',
+  'undone-tax-payment-new': 'Annullato: l’uscita non ha più parti assegnate.',
+  'refused-tax-payment':
+    'Non si può annullare: è già stato annullato, l’assegnazione è stata cambiata dopo, o la cartella va controllata.',
   'refused-giro':
     'Non si può annullare: è già stato annullato, Robin gli ha collegato l’altro movimento, o la cartella va controllata.',
   'refused-change':

@@ -267,18 +267,25 @@ export function textField(id: string, label: string, help: string): Field<string
   return { wrap, read };
 }
 
-function yearField(id: string, value?: number): Field<number | undefined> {
+export function yearField(
+  id: string,
+  value?: number,
+  more: { label?: string; help?: string; required?: boolean } = {},
+): Field<number | undefined> {
   const read = (): number | undefined | null => {
     const text = input.value.trim();
-    if (text === '') return say('') ? undefined : null;
+    if (text === '') {
+      return say(more.required === true ? 'Scrivi l’anno, come 2026.' : '') ? undefined : null;
+    }
     return say(/^\d{4}$/.test(text) ? '' : 'Scrivi un anno di quattro cifre, come 2026.')
       ? Number(text)
       : null;
   };
   const input = textInput(value === undefined ? '' : String(value), read);
   input.inputMode = 'numeric';
-  const { wrap, say } = fieldOf(id, 'Anno di riferimento', input, {
-    help: 'Facoltativo: l’anno a cui si riferisce, come 2026.',
+  const { wrap, say } = fieldOf(id, more.label ?? 'Anno di riferimento', input, {
+    help: more.help ?? 'Facoltativo: l’anno a cui si riferisce, come 2026.',
+    ...(more.required === true ? { required: true } : {}),
   });
   return { wrap, read };
 }

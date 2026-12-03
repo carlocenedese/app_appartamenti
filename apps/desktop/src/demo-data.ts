@@ -721,6 +721,9 @@ function payableRecords() {
   const transactions = ids.map((id) => ({
     ...record,
     id: `tx-imu-${id}`,
+    // As the trial folder completes them: «Tasse e stime» lists the debit by them (plan 53).
+    apartmentId: id,
+    description: 'PAGAMENTO F24',
     date: '2026-06-16',
     amount: -rate(id),
   })) as BankTransaction[];
@@ -729,6 +732,8 @@ function payableRecords() {
     id: `mc-tx-imu-${id}`,
     transactionId: `tx-imu-${id}`,
     kind: 'tasse',
+    f24: true,
+    apartmentId: id,
     imu: { f24Group: id, year: '2026', rateIndex: 1 },
   })) as MovementClass[];
   // As in `billsOf`: the last TARI notice of 2026 and the first condominium rate are debited.
@@ -986,6 +991,7 @@ export function demoTaxes(year = DEMO_TODAY.slice(0, 4)): TaxesData {
       apartments: DEMO_APARTMENTS,
       year,
       estimates: tax.estimates,
+      movements: { classes: r.classes, transactions, taxPayments: [], payables: r.payables },
     }),
   };
 }

@@ -35,7 +35,7 @@ import {
 import { loadRentData } from '../src/rent-data';
 import { confirmDoc, loadReviewDocs } from '../src/review-data';
 import { loadSettlementData } from '../src/settlement-data';
-import { confirmDifference, loadTaxes, saveEstimates } from '../src/taxes-data';
+import { assignTaxParts, confirmDifference, loadTaxes, saveEstimates } from '../src/taxes-data';
 import { loadTenantPage } from '../src/tenant-data';
 import { loadTenantsData } from '../src/tenants-data';
 import { openTrialFolder } from '../src/trial-folder';
@@ -497,5 +497,160 @@ describe('the trial folder of the browser (plan 45)', () => {
     expect((await rate())?.check).toBeUndefined();
     expect((await data()).f24s).toHaveLength(1);
     expect(await undoAutomatic(t.store, assigned?.id ?? '', io(t))).toBe('refused-imu-f24');
+  });
+
+  it('a «Tasse» outgoing is assigned to cedolare and registro in parts, and taken back (plan 53)', async () => {
+    const t = await opened();
+    const elena = async (year?: string) =>
+      loaded(await loadTaxes(t.store, { today, ...(year === undefined ? {} : { year }) }))
+        .tables[0];
+    const row = async (voce: string) => (await elena())?.rows.find((r) => r.voce === voce);
+    const waiting = async () =>
+      (await elena())?.debits.filter((d) => !d.imu).map((d) => [d.transactionId, d.parts]);
+    // The F24s of the first IMU rate are there, each on its rate; nothing waits.
+    expect((await elena())?.debits.every((d) => d.imu && d.parts.length === 0)).toBe(true);
+    expect((await elena())?.debits.length).toBeGreaterThan(0);
+    expect((await row('cedolare'))?.reasons).not.toContain('unassigned-tax-movement');
+    const rows = await loadMovements(io(t));
+    if (rows === 'refused') throw new Error('refused');
+    const outgoing = rows.find((r) => r.proposal.kind === 'outgoing');
+    if (outgoing === undefined) throw new Error('no outgoing');
+    // Not classified «Tasse» yet: the core takes no parts for it.
+    expect(
+      await assignTaxParts(io(t), {
+        transactionId: 'tx-idraulico',
+        amount: 12000 as Cents,
+        imu: false,
+        parts: [{ voce: 'cedolare', year: '2026', amount: 12000 as Cents }],
+      }),
+    ).toEqual({
+      ok: true,
+      text: 'Questa uscita non è più un’uscita «Tasse» da assegnare: la pagina è aggiornata.',
+    });
+    expect(
+      await confirmExpense(io(t), outgoing, {
+        kind: 'tasse',
+        apartmentId: 'demo-1',
+        rememberRule: false,
+        f24: false,
+      }),
+    ).toEqual({ status: 'done' });
+    // The core cannot tell what it pays: the three voci it could be are to verify.
+    expect(await waiting()).toEqual([['tx-idraulico', []]]);
+    for (const voce of ['cedolare', 'imu', 'registro']) {
+      expect((await row(voce))?.reasons).toContain('unassigned-tax-movement');
+    }
+    const input = { transactionId: 'tx-idraulico', amount: 12000 as Cents, imu: false };
+    const part = (voce: 'cedolare' | 'registro', year: string, amount: number) => ({
+      voce,
+      year,
+      amount: amount as Cents,
+    });
+    expect(
+      await assignTaxParts(io(t), { ...input, parts: [part('cedolare', '2026', 11000)] }),
+    ).toEqual({
+      ok: false,
+      text: 'Le parti devono fare insieme € 120,00, l’importo dell’uscita.',
+    });
+    expect(
+      await assignTaxParts(io(t), {
+        ...input,
+        parts: [part('cedolare', '2026', 6000), part('cedolare', '2026', 6000)],
+      }),
+    ).toEqual({
+      ok: false,
+      text: 'Le parti non vanno: ogni voce e anno una volta sola, con un importo maggiore di zero.',
+    });
+    expect(
+      await assignTaxParts(io(t), {
+        ...input,
+        transactionId: 'tx-nessuno',
+        parts: [part('cedolare', '2026', 12000)],
+      }),
+    ).toEqual({
+      ok: true,
+      text: 'Questa uscita non è più un’uscita «Tasse» da assegnare: la pagina è aggiornata.',
+    });
+    const paidBefore = (await row('cedolare'))?.paid ?? 0;
+    const parts = [part('cedolare', '2026', 9000), part('registro', '2025', 3000)];
+    expect(await assignTaxParts(io(t), { ...input, parts })).toEqual({
+      ok: true,
+      text: 'Uscita assegnata. Si annulla da Notifiche.',
+    });
+    expect(await assignTaxParts(io(t), { ...input, parts })).toEqual({
+      ok: true,
+      text: 'Questa uscita è già assegnata così.',
+    });
+    expect(await waiting()).toEqual([['tx-idraulico', parts]]);
+    for (const voce of ['cedolare', 'imu', 'registro']) {
+      expect((await row(voce))?.reasons).not.toContain('unassigned-tax-movement');
+    }
+    expect((await row('cedolare'))?.paid).toBe(paidBefore + 9000);
+    // The year of a part is a year to choose, and the debit shows there by its part.
+    const data = loaded(await loadTaxes(t.store, { today }));
+    expect(data.years).toEqual(['2026', '2025']);
+    expect((await elena('2025'))?.debits.map((d) => d.transactionId)).toEqual(['tx-idraulico']);
+    expect(await assessFolder(t.store)).toEqual([]);
+    const [assigned, classified] = (await recentOperations(t.store)).filter((o) => o.undoable);
+    expect(assigned?.summary).toBe('Assegnato un movimento a una tassa.');
+    // The classification is held by the parts: its own words, not the ones of a remembered rule.
+    expect(await undoAutomatic(t.store, classified?.id ?? '', io(t))).toBe('refused-class-tax');
+    // Changed: the first assignment is held by the change, which goes back to the parts before.
+    const whole = [part('registro', '2026', 12000)];
+    expect(await assignTaxParts(io(t), { ...input, parts: whole })).toMatchObject({ ok: true });
+    const [changed] = (await recentOperations(t.store)).filter((o) => o.undoable);
+    expect(await undoAutomatic(t.store, assigned?.id ?? '', io(t))).toBe('refused-tax-payment');
+    expect(await undoAutomatic(t.store, changed?.id ?? '', io(t))).toBe('undone-tax-payment');
+    expect(await waiting()).toEqual([['tx-idraulico', parts]]);
+    expect(await undoAutomatic(t.store, assigned?.id ?? '', io(t))).toBe('undone-tax-payment-new');
+    expect(await waiting()).toEqual([['tx-idraulico', []]]);
+    expect(await undoAutomatic(t.store, assigned?.id ?? '', io(t))).toBe('refused-tax-payment');
+    expect(await undoAutomatic(t.store, classified?.id ?? '', io(t))).toBe('undone-class');
+    expect(await waiting()).toEqual([]);
+  });
+
+  it('an F24 on its IMU rate is split with a part of cedolare, and taken back (plan 53, R307)', async () => {
+    const t = await opened();
+    const f24 = async () =>
+      loaded(await loadTaxes(t.store, { today })).tables[0]?.debits.find(
+        (d) => d.transactionId === 'tx-imu-demo-1',
+      );
+    const rate = async () => {
+      const row = loaded(await loadPayables(t.store, { today })).rows.find(
+        (r) => r.imu?.group === 'demo-1' && r.imu.index === 1,
+      );
+      return [row?.state, row?.check];
+    };
+    const cedolare = async () =>
+      loaded(await loadTaxes(t.store, { today })).tables[0]?.rows.find((r) => r.voce === 'cedolare')
+        ?.paid;
+    const before = { f24: await f24(), rate: await rate(), paid: (await cedolare()) ?? 0 };
+    expect(before.f24).toMatchObject({ amount: 41200, imu: true, f24: false, parts: [] });
+    const input = { transactionId: 'tx-imu-demo-1', amount: 41200 as Cents, imu: true };
+    const part = (amount: number) => [
+      { voce: 'cedolare' as const, year: '2026', amount: amount as Cents },
+    ];
+    // The whole F24 would leave nothing to the rate.
+    expect(await assignTaxParts(io(t), { ...input, parts: part(41200) })).toEqual({
+      ok: false,
+      text: 'Le parti devono fare meno di € 412,00: il resto dell’F24 paga la rata dell’IMU.',
+    });
+    expect(await assignTaxParts(io(t), { ...input, parts: part(1200) })).toEqual({
+      ok: true,
+      text: 'Uscita assegnata. Si annulla da Notifiche.',
+    });
+    expect(await f24()).toMatchObject({ imu: true, parts: part(1200), stale: false, gone: false });
+    expect(await cedolare()).toBe(before.paid + 1200);
+    const after = await rate();
+    expect(await assessFolder(t.store)).toEqual([]);
+    const [split] = (await recentOperations(t.store)).filter((o) => o.undoable);
+    expect(await undoAutomatic(t.store, split?.id ?? '', io(t))).toBe('undone-tax-payment-new');
+    expect([await f24(), await rate()]).toEqual([before.f24, before.rate]);
+    // The rate counts what is left of its F24: here the F24 was the expected amount, so with a
+    // part taken away the rate is to reconcile (the panel says the rate is compared again).
+    expect([before.rate, after]).toEqual([
+      ['pagata', undefined],
+      ['in-ritardo', 'da-riconciliare'],
+    ]);
   });
 });
