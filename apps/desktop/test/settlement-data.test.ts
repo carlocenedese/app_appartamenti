@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   closePeriod,
+  commitChange,
   createWorkspace,
   isoDate,
   markTenantSettled,
+  recordPath,
   reopenPeriod,
 } from '@bollette/core';
 import type { Cents } from '@bollette/core';
+import { undoAutomatic } from '../src/notifications';
 import {
   depositTenancies,
   excelText,
@@ -188,6 +191,38 @@ describe('loadSettlementData', () => {
       toReturn: { amount: -due.due, names: ['Anna Due'], deposit: ['Anna Due'] },
       categories: [{ category: 'elettricita', amount: 30000, count: 1 }],
     });
+  });
+
+  it('a payment to a tenant of a closed period is not taken back from Notifiche (plan 54)', async () => {
+    const payment = {
+      id: 'pay-tx-9-1',
+      v: 1,
+      rev: 1,
+      apartmentId: 'a1',
+      tenantId: 't1',
+      date: '2026-10-05',
+      amount: -1000,
+      confirmed: true,
+      kind: 'conguaglio',
+      forMonth: '2026-09',
+      source: 'manual',
+    };
+    const op = await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'outgoing.tenant',
+        summary: 'Uscita',
+        changes: [{ path: recordPath('payment', payment.id), before: undefined, after: payment }],
+      },
+      io.clock,
+      io.newId,
+    );
+    const query = { apartmentId: 'a1', periodLabel: '2025-26' };
+    const closed = await closePeriod(store, query, 'u-1', io.clock, io.newId);
+    expect(closed.status).toBe('closed');
+    expect(await undoAutomatic(store, op.id, io)).toBe('refused-tenant-payment');
+    expect(await store.readJson(recordPath('payment', payment.id))).toEqual(payment);
   });
 
   it('follows the closing: steps and marks; paid and state as the Excel', async () => {

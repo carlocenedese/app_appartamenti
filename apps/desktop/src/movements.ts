@@ -3,7 +3,8 @@
  * with Robin's proposal and one action («Scegli i mesi», «Abbina»), a selection for «Escludi con
  * motivo», and under the table the effect of the confirmation of the transfer chosen: the months
  * it pays (R4) and the payer remembered. A transfer between two accounts of the group is confirmed
- * with its purpose in the same place (plan 47), and an outgoing is classified there (plan 48). The
+ * with its purpose in the same place (plan 47), and an outgoing is classified there (plan 48) or
+ * registered as paid to a tenant (plan 54). The
  * view formats; movements-data.ts reads and writes.
  */
 import { TRANSFER_LEG_DAYS, formatEuro } from '@bollette/core';
@@ -19,7 +20,7 @@ import type {
   TransferPurpose,
   YearMonth,
 } from '@bollette/core';
-import type { ConfirmResult, MovementRow } from './movements-data';
+import type { ConfirmResult, MovementRow, TenantPaymentKind } from './movements-data';
 import type { SignKind } from './signs';
 import { day, el, monthName } from './view-util';
 
@@ -55,6 +56,11 @@ export interface MovementsInput {
   onConfirmExpense: (
     row: MovementRow,
     input: { kind: OutgoingKind; apartmentId: string; rememberRule: boolean; f24: boolean },
+  ) => Promise<ConfirmResult>;
+  /** An outgoing paid to a tenant (plan 54). */
+  onConfirmTenant: (
+    row: MovementRow,
+    input: { tenantId: string; kind: TenantPaymentKind; month?: YearMonth },
   ) => Promise<ConfirmResult>;
   onExclude: (ids: readonly string[], reason: ExcludeReason) => Promise<string[]>;
   toast: (text: string) => void;
@@ -109,6 +115,25 @@ const OUTGOING_KINDS: Record<OutgoingKind, string> = {
   condominio: 'Condominio',
   altro: 'Altro',
 };
+/** What an outgoing to a tenant is, in the order of the choice, each with what it does. */
+const TENANT_KINDS: Record<TenantPaymentKind, [label: string, effect: string]> = {
+  caparra: [
+    'Caparra restituita',
+    'Se il versamento della caparra è registrato, Robin la conta restituita per l’importo del movimento e non ne ricalcola più il prospetto.',
+  ],
+  conguaglio: [
+    'Conguaglio restituito',
+    'Conta nel conguaglio del periodo che comprende il mese scelto. Se quel periodo è già chiuso, il saldo va segnato anche in «Conguaglio».',
+  ],
+  rimborso: [
+    'Rimborso di affitto pagato in più',
+    'Riduce il credito dell’inquilino in quel mese, per l’importo del movimento. Se il movimento supera il credito, la differenza toglie soldi all’affitto: quel mese, o un altro che quel di più coprirebbe, può risultare non pagato.',
+  ],
+  altro: [
+    'Altro',
+    'Resta tra i pagamenti dell’inquilino: non tocca affitto, conguaglio né caparra.',
+  ],
+};
 export const EXCLUDE_REASONS: Record<ExcludeReason, string> = {
   doppione: 'Doppione',
   'non-contabilizzato': 'Non contabilizzato',
@@ -121,7 +146,9 @@ const REFUSALS: Record<string, string> = {
   'stale-proposal': 'La proposta è cambiata: ricarica la pagina.',
   'unknown-proposal': 'La proposta non c’è più: ricarica la pagina.',
   'no-presence': "L'inquilino non è presente in quell'appartamento.",
-  'tenant-not-allowed': 'Questo inquilino non può aver fatto questo bonifico.',
+  'tenant-not-allowed': 'Questo inquilino non è ammesso per questo movimento: ricarica la pagina.',
+  'no-rent-credit':
+    'In quel mese l’inquilino non ha più un credito di affitto: ricarica la pagina.',
   'unknown-apartment': 'Questo appartamento non è più nel gruppo: scegline un altro.',
   'rule-conflict-dates':
     'Per questa controparte c’è già una regola che comincia da questo giorno o dopo: conferma senza «Ricorda questa controparte».',
@@ -599,12 +626,24 @@ function openExpense(
   const confirm = el('button', 'btn btn-primary', 'Classifica il movimento');
   confirm.type = 'button';
   const parts: HTMLElement[] = [title, about, intro, taxBox, kind.wrap, flat.wrap];
+  const toTenant = el('button', 'btn btn-small btn-secondary', 'È un pagamento a un inquilino');
+  toTenant.type = 'button';
+  toTenant.addEventListener('click', () => openTenantPayment(row, effect, input, tr, opener));
+  if (p.tenants.length > 0) {
+    const way = el('div');
+    way.append(toTenant);
+    parts.splice(3, 0, way);
+  }
   if (p.toTenant) {
     // Only part of these are told (a payer known by its IBAN): the intro says it for the rest.
     const warning = el(
       'p',
       'giro-warning',
-      'Attenzione: la controparte è un conto da cui paga un inquilino. Se è una restituzione di caparra o di conguaglio, non classificarla qui: va registrata come pagamento all’inquilino, che Robin non fa ancora.',
+      `Attenzione: la controparte è un conto da cui paga un inquilino. Se è una restituzione di caparra o di conguaglio, non classificarla qui: ${
+        p.tenants.length > 0
+          ? 'usa «È un pagamento a un inquilino». Ci trovi solo gli inquilini dell’appartamento di questo conto.'
+          : 'Robin non la registra da questo conto.'
+      }`,
     );
     warning.id = 'spesa-avviso';
     warning.setAttribute('role', 'note');
@@ -622,7 +661,7 @@ function openExpense(
     // An F24 is always «Tasse» (the core refuses any other) and never leaves a rule.
     if (tax) kind.node.value = 'tasse';
     kind.node.disabled = busy || tax;
-    f24.node.disabled = flat.node.disabled = busy;
+    f24.node.disabled = flat.node.disabled = toTenant.disabled = busy;
     if (remember !== undefined) {
       remember.row.hidden = tax;
       remember.node.disabled = busy;
@@ -691,6 +730,154 @@ function openExpense(
   buttons.append(cancel, confirm);
   parts.push(el('p', 'field-help', '* Campo obbligatorio'), problem, buttons);
   effect.replaceChildren(...parts);
+  update();
+  title.focus();
+}
+
+/** An outgoing paid to a tenant (plan 54): to whom, what it is, the month where it counts. */
+function openTenantPayment(
+  row: MovementRow,
+  effect: HTMLElement,
+  input: MovementsInput,
+  tr: HTMLElement,
+  opener: HTMLElement,
+): void {
+  if (row.proposal.kind !== 'outgoing') return;
+  const p = row.proposal;
+  const { title, about, problem, close } = openEffect(
+    effect,
+    tr,
+    opener,
+    'Pagamento a un inquilino',
+    `Movimento del ${day(row.date)} di ${formatEuro(row.amount)} sul conto di ${row.apartmentName || 'un appartamento non più nel gruppo'}.`,
+  );
+  const intro = el(
+    'p',
+    'list-detail',
+    'Registra tutto il movimento come un solo pagamento a un inquilino di questo appartamento. Non si ricorda: si conferma ogni volta. Va nel registro delle modifiche: si annulla da Notifiche.',
+  );
+  const back = el('button', 'btn btn-small btn-secondary', 'È una spesa');
+  back.type = 'button';
+  back.addEventListener('click', () => openExpense(row, effect, input, tr, opener));
+  const way = el('div');
+  way.append(back);
+  // Nobody and nothing is chosen for the person, even when there is one tenant only.
+  const who = select(
+    'pagamento-inquilino',
+    'Inquilino',
+    [['', 'Scegli l’inquilino'], ...p.tenants.map((t) => [t.id, t.name] as const)],
+    '',
+  );
+  const kind = select('pagamento-tipo', 'Che cosa', [], '');
+  const does = el('p', 'field-help');
+  does.id = 'pagamento-effetto';
+  does.setAttribute('aria-live', 'polite');
+  kind.node.setAttribute('aria-describedby', does.id);
+  kind.wrap.append(does);
+  const month = select('pagamento-mese', 'Mese', [], '');
+  const confirm = el('button', 'btn btn-primary', 'Registra il pagamento');
+  confirm.type = 'button';
+  let busy = false;
+  const fill = (
+    node: HTMLSelectElement,
+    first: string,
+    options: readonly (readonly [string, string])[],
+  ): void => {
+    const before = node.value;
+    node.replaceChildren(
+      ...[['', first] as const, ...options].map(([key, text]) => {
+        const option = el('option', '', text);
+        option.value = key;
+        return option;
+      }),
+    );
+    // What was chosen stays while it is still a choice.
+    node.value = options.some(([key]) => key === before) ? before : '';
+  };
+  const tenant = () => p.tenants.find((t) => t.id === who.node.value);
+  const chosen = (): TenantPaymentKind | '' => kind.node.value as TenantPaymentKind | '';
+  const update = (): void => {
+    const credits = tenant()?.credits ?? [];
+    const present = tenant()?.months ?? [];
+    fill(
+      kind.node,
+      'Scegli che cosa',
+      (Object.keys(TENANT_KINDS) as TenantPaymentKind[])
+        // A refund of rent is the one of an open credit: without any the core refuses it. A
+        // settlement needs a month of presence, or the payment would count nowhere.
+        .filter((k) => k !== 'rimborso' || credits.length > 0)
+        .filter((k) => k !== 'conguaglio' || who.node.value === '' || present.length > 0)
+        .map((k) => [k, TENANT_KINDS[k][0]] as const),
+    );
+    const now = chosen();
+    const asked = now === 'conguaglio' || now === 'rimborso';
+    fill(
+      month.node,
+      'Scegli il mese',
+      now === 'rimborso'
+        ? credits.map((c) => [c.month, `${monthName(c.month)} · ${formatEuro(c.amount)}`] as const)
+        : present.map((m) => [m, monthName(m)] as const),
+    );
+    month.wrap.hidden = !asked;
+    does.textContent = now === '' ? '' : TENANT_KINDS[now][1];
+    for (const node of [who.node, kind.node, month.node, back]) node.disabled = busy;
+    confirm.disabled =
+      busy || who.node.value === '' || now === '' || (asked && month.node.value === '');
+  };
+  // The month means another thing with another tenant or kind: chosen again.
+  for (const node of [who.node, kind.node]) {
+    node.addEventListener('change', () => {
+      month.node.value = '';
+      update();
+    });
+  }
+  month.node.addEventListener('change', update);
+  confirm.addEventListener('click', () => {
+    const now = chosen();
+    if (now === '') return;
+    const choice = {
+      tenantId: who.node.value,
+      kind: now,
+      ...(now === 'conguaglio' || now === 'rimborso'
+        ? { month: month.node.value as YearMonth }
+        : {}),
+    };
+    busy = true;
+    update();
+    problem.textContent = '';
+    const again = (text: string): void => {
+      busy = false;
+      update();
+      confirm.focus();
+      problem.textContent = text;
+    };
+    input.onConfirmTenant(row, choice).then(
+      (result) => {
+        if (result.status === 'done') {
+          input.toast('Pagamento all’inquilino registrato. Si annulla da Notifiche.');
+          input.onDone();
+        } else again(refusal(result.reason));
+      },
+      () => again('Non è stato possibile confermare. Riprova tra poco.'),
+    );
+  });
+  const cancel = el('button', 'btn btn-secondary', 'Annulla');
+  cancel.type = 'button';
+  cancel.addEventListener('click', close);
+  const buttons = el('div', 'review-actions');
+  buttons.append(cancel, confirm);
+  effect.replaceChildren(
+    title,
+    about,
+    intro,
+    way,
+    who.wrap,
+    kind.wrap,
+    month.wrap,
+    el('p', 'field-help', '* Campo obbligatorio'),
+    problem,
+    buttons,
+  );
   update();
   title.focus();
 }

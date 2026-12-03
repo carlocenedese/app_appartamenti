@@ -75,6 +75,7 @@ const expense: MovementRow = {
     ],
     canRemember: true,
     toTenant: false,
+    tenants: [],
   },
 };
 const expenseWith = (over: Record<string, unknown>): MovementRow =>
@@ -94,6 +95,7 @@ let input: MovementsInput & {
   onConfirmBill: ReturnType<typeof vi.fn>;
   onConfirmTransfer: ReturnType<typeof vi.fn>;
   onConfirmExpense: ReturnType<typeof vi.fn>;
+  onConfirmTenant: ReturnType<typeof vi.fn>;
   onExclude: ReturnType<typeof vi.fn>;
   onDone: ReturnType<typeof vi.fn<() => void>>;
   toast: ReturnType<typeof vi.fn<(text: string) => void>>;
@@ -110,6 +112,7 @@ beforeEach(() => {
     onConfirmBill: vi.fn(() => Promise.resolve({ status: 'done' as const })),
     onConfirmTransfer: vi.fn(() => Promise.resolve({ status: 'done' as const })),
     onConfirmExpense: vi.fn(() => Promise.resolve({ status: 'done' as const })),
+    onConfirmTenant: vi.fn(() => Promise.resolve({ status: 'done' as const })),
     onExclude: vi.fn(() => Promise.resolve([] as string[])),
     toast: vi.fn<(text: string) => void>(),
     onDone: vi.fn<() => void>(),
@@ -738,7 +741,17 @@ describe('an outgoing to classify (plan 48)', () => {
   it('warns when the counterparty is the account of a tenant', () => {
     open(expenseWith({ canRemember: false, toTenant: true }));
     expect(effect().querySelector('.giro-warning')?.textContent).toBe(
-      'Attenzione: la controparte è un conto da cui paga un inquilino. Se è una restituzione di caparra o di conguaglio, non classificarla qui: va registrata come pagamento all’inquilino, che Robin non fa ancora.',
+      'Attenzione: la controparte è un conto da cui paga un inquilino. Se è una restituzione di caparra o di conguaglio, non classificarla qui: Robin non la registra da questo conto.',
+    );
+    open(
+      expenseWith({
+        canRemember: false,
+        toTenant: true,
+        tenants: [{ id: 't1', name: 'Anna V.', months: [], credits: [] }],
+      }),
+    );
+    expect(effect().querySelector('.giro-warning')?.textContent).toContain(
+      'usa «È un pagamento a un inquilino». Ci trovi solo',
     );
     expect(button('Classifica il movimento').getAttribute('aria-describedby')).toBe('spesa-avviso');
     open();
@@ -799,5 +812,139 @@ describe('an outgoing to classify (plan 48)', () => {
     opener.click();
     button('Scegli i mesi').click();
     expect(opener.closest('tr')?.hasAttribute('aria-current')).toBe(false);
+  });
+});
+
+describe('an outgoing paid to a tenant (plan 54)', () => {
+  const effect = () => outlet.querySelector('.effect') as HTMLElement;
+  const field = (id: string) => {
+    const node = outlet.querySelector<HTMLSelectElement>(`#${id}`);
+    if (node === null) throw new Error(`no ${id}`);
+    return node;
+  };
+  const choose = (id: string, value: string) => {
+    field(id).value = value;
+    field(id).dispatchEvent(new Event('change'));
+  };
+  const tenants = [
+    {
+      id: 't1',
+      name: 'Anna V.',
+      months: ['2026-11', '2026-10', '2026-09'],
+      credits: [{ month: '2026-10', amount: 4000 }],
+    },
+    { id: 't2', name: 'Bruno M.', months: ['2026-11'], credits: [] },
+    { id: 't3', name: 'Carla N.', months: [], credits: [] },
+  ];
+  const open = () => {
+    input.rows = [expenseWith({ tenants })];
+    draw();
+    button('Classifica').click();
+    button('È un pagamento a un inquilino').click();
+  };
+  const options = (id: string) => [...field(id).options].map((o) => o.textContent);
+  const confirm = () => button('Registra il pagamento');
+  const monthShown = () => !(field('pagamento-mese').closest('.field') as HTMLElement).hidden;
+
+  it('is offered only when the apartment has tenants to pay, and leads back to the expense', () => {
+    input.rows = [expense];
+    draw();
+    button('Classifica').click();
+    expect(button('È un pagamento a un inquilino')).toBeUndefined();
+    open();
+    expect(effect().querySelector('h2')?.textContent).toBe('Pagamento a un inquilino');
+    expect(document.activeElement).toBe(effect().querySelector('h2'));
+    expect(outlet.querySelectorAll('tr.current')).toHaveLength(1);
+    button('È una spesa').click();
+    expect(effect().querySelector('h2')?.textContent).toBe('Classifica il movimento');
+    // Esc closes the second panel too, and the keyboard goes back to the row.
+    button('È un pagamento a un inquilino').click();
+    effect().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect([effect().textContent, document.activeElement]).toEqual(['', button('Classifica')]);
+  });
+
+  it('chooses nobody and nothing, asks the month only where it counts, and sends the choice', async () => {
+    open();
+    expect([field('pagamento-inquilino').value, field('pagamento-tipo').value]).toEqual(['', '']);
+    expect([confirm().disabled, monthShown()]).toEqual([true, false]);
+    choose('pagamento-inquilino', 't2');
+    // No open credit: no refund of rent to choose.
+    expect(options('pagamento-tipo')).toEqual([
+      'Scegli che cosa',
+      'Caparra restituita',
+      'Conguaglio restituito',
+      'Altro',
+    ]);
+    choose('pagamento-tipo', 'caparra');
+    expect([confirm().disabled, monthShown()]).toEqual([false, false]);
+    expect(effect().querySelector('#pagamento-effetto')?.textContent).toContain(
+      'Robin la conta restituita',
+    );
+    choose('pagamento-tipo', 'conguaglio');
+    expect([confirm().disabled, monthShown()]).toEqual([true, true]);
+    // No month of presence: no settlement to choose.
+    choose('pagamento-inquilino', 't3');
+    expect([options('pagamento-tipo'), monthShown()]).toEqual([
+      ['Scegli che cosa', 'Caparra restituita', 'Altro'],
+      false,
+    ]);
+    choose('pagamento-inquilino', 't2');
+    choose('pagamento-tipo', 'conguaglio');
+    choose('pagamento-mese', '2026-11');
+    choose('pagamento-inquilino', 't1');
+    // The month is chosen again for another tenant, and for another kind.
+    expect([field('pagamento-tipo').value, field('pagamento-mese').value]).toEqual([
+      'conguaglio',
+      '',
+    ]);
+    choose('pagamento-mese', '2026-10');
+    choose('pagamento-tipo', 'rimborso');
+    expect(field('pagamento-mese').value).toBe('');
+    // Only the months with a credit, with how much.
+    expect(options('pagamento-mese')).toEqual(['Scegli il mese', 'ottobre 2026 · € 40,00']);
+    expect(confirm().disabled).toBe(true);
+    choose('pagamento-mese', '2026-10');
+    confirm().click();
+    confirm().click();
+    expect(input.onConfirmTenant).toHaveBeenCalledExactlyOnceWith(input.rows[0], {
+      tenantId: 't1',
+      kind: 'rimborso',
+      month: '2026-10',
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(input.toast).toHaveBeenCalledWith(
+      'Pagamento all’inquilino registrato. Si annulla da Notifiche.',
+    );
+    expect(input.onDone).toHaveBeenCalledOnce();
+  });
+
+  it('drops a refund of rent when the tenant has no credit, sends no month with a deposit', async () => {
+    open();
+    choose('pagamento-inquilino', 't1');
+    choose('pagamento-tipo', 'rimborso');
+    choose('pagamento-inquilino', 't2');
+    expect([field('pagamento-tipo').value, confirm().disabled, monthShown()]).toEqual([
+      '',
+      true,
+      false,
+    ]);
+    input.onConfirmTenant
+      .mockResolvedValueOnce({ status: 'refused', reason: 'tenant-not-allowed' })
+      .mockRejectedValueOnce(new Error('disk'));
+    choose('pagamento-tipo', 'caparra');
+    const problem = () => effect().querySelector('[role=alert]')?.textContent;
+    confirm().click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(input.onConfirmTenant.mock.calls[0]?.[1]).toEqual({ tenantId: 't2', kind: 'caparra' });
+    expect(problem()).toBe(
+      'Questo inquilino non è ammesso per questo movimento: ricarica la pagina.',
+    );
+    // What was chosen is still there.
+    expect([field('pagamento-inquilino').value, confirm().disabled]).toEqual(['t2', false]);
+    confirm().click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(problem()).toBe('Non è stato possibile confermare. Riprova tra poco.');
+    expect(input.onDone).not.toHaveBeenCalled();
   });
 });

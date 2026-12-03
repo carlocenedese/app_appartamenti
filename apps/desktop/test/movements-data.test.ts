@@ -18,6 +18,7 @@ import {
   confirmExpense,
   confirmGiro,
   confirmMonths,
+  confirmTenantPayment,
   excludeAll,
   loadMovements,
   monthsFor,
@@ -602,6 +603,14 @@ describe('an outgoing to classify (plan 48)', () => {
       // No counterparty: the core has nothing to save a rule on.
       canRemember: false,
       toTenant: false,
+      tenants: [
+        {
+          id: 't-1',
+          name: 'Inquilina Uno',
+          months: ['2026-11', '2026-10', '2026-09'],
+          credits: [],
+        },
+      ],
     });
     expect((await expense('tx-firm')).proposal).toMatchObject({
       reason: 'new-counterparty',
@@ -744,6 +753,162 @@ describe('an outgoing to classify (plan 48)', () => {
     expect(await undoAutomatic(store, confirmed.id, who())).toBe('undone-class');
     expect((await loadAll(store, 'movementRule', MovementRuleSchema)).records).toEqual([]);
     expect((await balances()).pairs).toEqual([]);
+  });
+
+  describe('paid to a tenant (plan 54)', () => {
+    const payments = async () =>
+      (await loadAll(store, 'payment', PaymentSchema)).records.filter(
+        (p) => p.transactionId === 'tx-firm',
+      );
+
+    it('offers the tenants of the apartment of the account, never for an F24', async () => {
+      await put('tenant', { id: 't-2', name: 'Altro Appartamento' });
+      await put('tenancy', {
+        id: 'ten-2',
+        apartmentId: 'apt-2',
+        tenantId: 't-2',
+        from: '2026-09',
+        monthlyRent: 40000,
+        monthlyForfait: 8000,
+      });
+      // Came over a year before: every month between, newest first.
+      await put('tenant', { id: 't-3', name: 'Anna Prima' });
+      await put('tenancy', {
+        id: 'ten-3',
+        apartmentId: 'apt-1',
+        tenantId: 't-3',
+        from: '2025-11',
+        to: '2026-01',
+        monthlyRent: 40000,
+        monthlyForfait: 8000,
+      });
+      const { tenants } = (await expense()).proposal;
+      expect(tenants.map((t) => [t.id, t.months.length, t.months.at(-1)])).toEqual([
+        // Left in January: not the months after it, where no settlement has that tenant.
+        ['t-3', 3, '2025-11'],
+        ['t-1', 3, '2026-09'],
+      ]);
+      expect(tenants[0]?.months).toEqual(['2026-01', '2025-12', '2025-11']);
+      await put('bankProfile', {
+        id: 'bp',
+        bank: 'Banca di prova',
+        validFrom: '2020-01-01',
+        container: 'csv',
+        header: { allOf: ['Data'] },
+        columns: { date: 'Data', description: ['Causale'], amount: 'Importo' },
+        dateFormat: 'DD/MM/YYYY',
+        f24Pattern: '^PAGAMENTO F24',
+      });
+      await debit('tx-tax', '2026-06-16', -80000, { description: 'PAGAMENTO F24' });
+      const tax = await expense('tx-tax');
+      expect([tax.proposal.id, tax.proposal.tenants]).toEqual(['p-f24-tx-tax', []]);
+    });
+
+    it('offers no month after the end of the contract of a stay left open', async () => {
+      const contract = (id: string, start: string, end: string, tenancyIds: string[]) =>
+        put('contract', {
+          id,
+          apartmentId: 'apt-1',
+          type: '1+1',
+          start,
+          end,
+          settlement: 'annuale',
+          tenancyIds,
+        });
+      await contract('c-1', '2025-10', '2026-09', ['ten-1']);
+      await contract('c-2', '2026-10', '2027-09', []);
+      expect((await expense()).proposal.tenants.map((t) => [t.id, t.months])).toEqual([
+        ['t-1', ['2026-09']],
+      ]);
+    });
+
+    it('writes one negative payment, and Notifiche takes it back', async () => {
+      await debit('tx-firm', '2026-11-13', -12000, FIRM);
+      const row = await expense('tx-firm');
+      expect(await confirmTenantPayment(io(), row, { tenantId: 't-9', kind: 'caparra' })).toEqual({
+        status: 'refused',
+        reason: 'tenant-not-allowed',
+      });
+      expect(
+        await confirmTenantPayment(io(), row, {
+          tenantId: 't-1',
+          kind: 'rimborso',
+          month: '2026-10' as never,
+        }),
+      ).toEqual({ status: 'refused', reason: 'no-rent-credit' });
+      expect(await payments()).toEqual([]);
+      expect(
+        await confirmTenantPayment(io(), row, {
+          tenantId: 't-1',
+          kind: 'conguaglio',
+          month: '2026-10' as never,
+        }),
+      ).toEqual({ status: 'done' });
+      expect(await payments()).toMatchObject([
+        {
+          tenantId: 't-1',
+          kind: 'conguaglio',
+          forMonth: '2026-10',
+          amount: -12000,
+          confirmed: true,
+        },
+      ]);
+      expect(await rowOf('tx-firm')).toBeUndefined();
+      // Gone since: refused, nothing written twice.
+      expect(await confirmTenantPayment(io(), row, { tenantId: 't-1', kind: 'caparra' })).toEqual({
+        status: 'refused',
+        reason: 'unknown-proposal',
+      });
+      const [op] = (await recentOperations(store)).filter((o) => o.undoable);
+      expect(await undoAutomatic(store, op?.id ?? '', who())).toBe('undone-tenant-payment');
+      expect(await payments()).toEqual([]);
+      expect(await rowOf('tx-firm')).toBeDefined();
+      expect(await undoAutomatic(store, op?.id ?? '', who())).toBe('refused-tenant-payment');
+      expect(undoWrote('refused-tenant-payment')).toBe(false);
+      // A deposit goes with the month of the movement.
+      await confirmTenantPayment(io(), await expense('tx-firm'), {
+        tenantId: 't-1',
+        kind: 'caparra',
+      });
+      expect(await payments()).toMatchObject([{ kind: 'caparra', forMonth: '2026-11' }]);
+    });
+
+    it('refunds rent paid in excess, in the month that has the credit', async () => {
+      // Left in October after paying that month too much.
+      await put('tenancy', {
+        id: 'ten-1',
+        apartmentId: 'apt-1',
+        tenantId: 't-1',
+        from: '2026-09',
+        to: '2026-10',
+        monthlyRent: 40000,
+        monthlyForfait: 8000,
+      });
+      await put('payment', {
+        id: 'pay-extra',
+        apartmentId: 'apt-1',
+        tenantId: 't-1',
+        date: '2026-10-05',
+        amount: 108000,
+        confirmed: true,
+        kind: 'canone',
+        forMonth: '2026-10',
+        source: 'manual',
+      });
+      await debit('tx-firm', '2026-11-13', -12000, FIRM);
+      const row = await expense('tx-firm');
+      expect(row.proposal.tenants[0]?.credits).toEqual([{ month: '2026-10', amount: 12000 }]);
+      expect(
+        await confirmTenantPayment(io(), row, {
+          tenantId: 't-1',
+          kind: 'rimborso',
+          month: '2026-10' as never,
+        }),
+      ).toEqual({ status: 'done' });
+      expect(await payments()).toMatchObject([
+        { kind: 'canone', forMonth: '2026-10', amount: -12000 },
+      ]);
+    });
   });
 
   it('a later classification that changed the rule holds the first one, in the ordinary words', async () => {
