@@ -396,9 +396,7 @@ describe('the trial folder of the browser (plan 45)', () => {
       'confermata',
       before,
     ]);
-    expect(await undoAutomatic(t.store, confirmation?.id ?? '', io(t))).toBe(
-      'undone-confirmation',
-    );
+    expect(await undoAutomatic(t.store, confirmation?.id ?? '', io(t))).toBe('undone-confirmation');
     expect((await tari())?.state).toBe('discrepanza');
   });
 });
