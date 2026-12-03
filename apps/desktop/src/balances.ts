@@ -130,7 +130,7 @@ function repayPanel(state: Ready, onClose: () => void): HTMLElement {
   return formPanel({
     title: 'Registra restituzione',
     intro:
-      'Una restituzione dal conto di chi deve riduce subito il saldo. I giroconti letti dagli estratti non entrano ancora nel saldo: la restituzione si registra qui, una volta sola. Va nel registro delle modifiche: si annulla da Notifiche.',
+      'Per una restituzione che non passa da un estratto conto: dal conto di chi deve riduce subito il saldo. Un giroconto letto da un estratto si conferma in Da rivedere: registrato anche qui conterebbe due volte. Va nel registro delle modifiche: si annulla da Notifiche.',
     fields: [from.wrap, to.wrap, amount.wrap, on.wrap],
     submit: 'Registra restituzione',
     run: () => {
@@ -182,8 +182,7 @@ export function renderBalances(outlet: HTMLElement, state: BalancesState): void 
   // The panel, above the cards; closing it gives the keyboard back to the button.
   const slot = el('div', 'payables-slot');
   // A repayment goes between two apartments: with the accounts of one there is none to record.
-  const canRepay = new Set(state.accounts.map((a) => a.apartmentId)).size > 1;
-  if (canRepay) {
+  if (new Set(state.accounts.map((a) => a.apartmentId)).size > 1) {
     const repay = el('button', 'btn btn-primary', 'Registra restituzione');
     repay.type = 'button';
     repay.addEventListener('click', () => {
@@ -212,12 +211,9 @@ export function renderBalances(outlet: HTMLElement, state: BalancesState): void 
     const note = el('p', 'page-note');
     const glyph = el('span', 'icon icon-info');
     glyph.setAttribute('aria-hidden', 'true');
-    // What to do about it is said only where the page offers it.
     note.append(
       glyph,
-      `Il saldo conta le spese abbinate o riconosciute negli estratti conto e le restituzioni registrate qui. I giroconti letti dagli estratti non entrano ancora nel saldo${
-        canRepay ? ': una restituzione va registrata a mano.' : '.'
-      }`,
+      'Il saldo conta le spese abbinate o riconosciute negli estratti conto, i giroconti confermati come restituzione in Da rivedere e le restituzioni registrate qui.',
     );
     parts.push(note);
   }

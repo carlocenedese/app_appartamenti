@@ -2,7 +2,8 @@
  * «Notifiche» (plan 31, asked by user1 on 30 November 2026; not drawn in Figma yet): what Robin
  * did by itself and the latest changes of the group, from the journal, with «Annulla» on a bill
  * registered by itself (its PDF goes back to Da_smistare) and on what a person wrote in
- * «Scadenze e pagamenti» (plan 44) or «Saldo tra conti» (plan 46), and the updates of the app.
+ * «Scadenze e pagamenti» (plan 44), «Saldo tra conti» (plan 46) or confirmed as a transfer in
+ * «Da rivedere» (plan 47), and the updates of the app.
  * A view and its data: the journal lines are the core's Italian summaries, never command-line
  * text.
  */
@@ -50,12 +51,20 @@ const RECONCILE_RUNS = new Set([
 const RECONCILE_AUTO = new Set(['income.reconcile']);
 /** A repayment recorded by hand in «Saldo tra conti» (plan 46). */
 const MANUAL_TRANSFER = 'transfer.manual';
+/** A transfer read from a statement, confirmed in «Da rivedere · Movimenti» (plan 47). */
+const CONFIRMED_TRANSFER = 'transfer.confirm';
 /**
  * What a person wrote in «Scadenze e pagamenti» (plan 44) and in «Saldo tra conti» (plan 46):
  * the core has no other way to take back an item added or marked paid by mistake, or a
  * repayment, than the undo of its operation.
  */
-const BY_HAND = new Set(['payable.save', 'payable.repeat', 'payable.paid', MANUAL_TRANSFER]);
+const BY_HAND = new Set([
+  'payable.save',
+  'payable.repeat',
+  'payable.paid',
+  MANUAL_TRANSFER,
+  CONFIRMED_TRANSFER,
+]);
 
 /** The ids of the payments an automatic run wrote. */
 function runPayments(operation: Operation): string[] {
@@ -126,7 +135,10 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
 
 /** Nothing was written: the page stays as it is, with the reason under the button. */
 export const undoWrote = (result: UndoAutomaticResult): boolean =>
-  result !== 'refused' && result !== 'refused-run' && result !== 'refused-change';
+  result !== 'refused' &&
+  result !== 'refused-run' &&
+  result !== 'refused-change' &&
+  result !== 'refused-giro';
 
 export type UndoAutomaticResult =
   | 'undone'
@@ -148,6 +160,10 @@ export type UndoAutomaticResult =
   | 'undone-new'
   /** A repayment recorded by hand taken back («Saldo tra conti»). */
   | 'undone-transfer'
+  /** A transfer confirmed in «Da rivedere» taken back: it is to confirm again. */
+  | 'undone-giro'
+  /** Not taken back: its other movement was tied to it since, or the folder is to repair. */
+  | 'refused-giro'
   /** Not taken back: the item was changed since, or the folder is to repair. */
   | 'refused-change';
 
@@ -175,10 +191,13 @@ export async function undoAutomatic(
     return refused === 0 ? 'undone-run' : 'partial-run';
   }
   if (operation !== undefined && BY_HAND.has(operation.kind)) {
+    // A confirmed transfer changes only when Robin ties its other movement to it: a change with
+    // no «Annulla» of its own, so the refusal does not send the person to look for one.
+    const refused = operation.kind === CONFIRMED_TRANSFER ? 'refused-giro' : 'refused-change';
     try {
       // The guards of the core's own command (`annulla-riconciliazione`): nothing live may
       // point at what the operation wrote.
-      if ((await undoBlockedBy(store, operation.id)).length > 0) return 'refused-change';
+      if ((await undoBlockedBy(store, operation.id)).length > 0) return refused;
       await undoOperation(store, operation.id, who.profileId, who.clock, who.newId);
     } catch (error) {
       // What the core refuses without writing, told apart as its command does: undone already,
@@ -191,11 +210,12 @@ export async function undoAutomatic(
         error instanceof UnreadableRecordsError ||
         /was already undone|depend on it|^Cannot undo:/.test(text)
       ) {
-        return 'refused-change';
+        return refused;
       }
       throw error;
     }
     if (operation.kind === MANUAL_TRANSFER) return 'undone-transfer';
+    if (operation.kind === CONFIRMED_TRANSFER) return 'undone-giro';
     return operation.changes.every((c) => c.before === undefined) ? 'undone-new' : 'undone-change';
   }
   if (operation === undefined || !AUTO.has(operation.kind)) return 'refused';
@@ -256,6 +276,9 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-change': 'Annullato: la voce è tornata com’era prima.',
   'undone-new': 'Annullato: la voce non c’è più.',
   'undone-transfer': 'Annullato: la restituzione non c’è più.',
+  'undone-giro': 'Annullato: il giroconto torna in Da rivedere.',
+  'refused-giro':
+    'Non si può annullare: Robin ha già collegato a questo giroconto l’altro movimento, o la cartella va controllata.',
   'refused-change':
     'Non si può annullare: prima vanno annullate le modifiche fatte dopo su questa voce, o la cartella va controllata.',
   'undone-empty-left':

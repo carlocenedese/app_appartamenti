@@ -802,6 +802,36 @@ export function demoDebits(): BankTransaction[] {
   });
 }
 
+/** The accounts of the invented apartments, each with an invented IBAN (fixtures/README.md). */
+export const demoAccounts = (): Account[] =>
+  FLATS.map((f, n) => ({
+    ...record,
+    id: demoAccountId(f.id),
+    apartmentId: f.id,
+    label: 'Conto',
+    bankProfileId: 'bp-prova',
+    iban: [
+      'IT52A9999999999000000000001',
+      'IT29B9999999999000000000002',
+      'IT85X0542811101000000000301',
+    ][n],
+  })) as Account[];
+
+/**
+ * A transfer to confirm (plan 47): the second apartment sends 100 euro to the account of the
+ * first. Only the outgoing side is in a statement, so nothing changes on the account of the first.
+ */
+export const DEMO_GIRO = {
+  ...record,
+  id: 'tx-giro',
+  apartmentId: 'demo-2',
+  accountId: demoAccountId('demo-2'),
+  date: '2026-11-23',
+  amount: -10000,
+  description: 'GIROCONTO',
+  counterparty: { name: 'Conto Via dei Tigli 4', iban: 'IT52A9999999999000000000001' },
+} as BankTransaction;
+
 /** What the third apartment gave back to the first, recorded by hand. */
 const demoTransfers = (): Transfer[] =>
   [
@@ -824,13 +854,7 @@ const demoTransfers = (): Transfer[] =>
 export function demoBalances(): BalancesData {
   const r = payableRecords();
   const records = {
-    accounts: FLATS.map((f) => ({
-      ...record,
-      id: demoAccountId(f.id),
-      apartmentId: f.id,
-      label: 'Conto',
-      bankProfileId: 'bp-prova',
-    })) as Account[],
+    accounts: demoAccounts(),
     bills: [],
     instalments: r.instalments,
     transfers: demoTransfers(),

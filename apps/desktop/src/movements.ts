@@ -2,7 +2,9 @@
  * «Da rivedere · Movimenti» (Figma 04): the movements Robin did not take by itself, one row each
  * with Robin's proposal and one action («Scegli i mesi», «Abbina»), a selection for «Escludi con
  * motivo», and under the table the effect of the confirmation of the transfer chosen: the months
- * it pays (R4) and the payer remembered. The view formats; movements-data.ts reads and writes.
+ * it pays (R4) and the payer remembered. A transfer between two accounts of the group is confirmed
+ * with its purpose in the same place (plan 47). The view formats; movements-data.ts reads and
+ * writes.
  */
 import { formatEuro } from '@bollette/core';
 import type {
@@ -11,6 +13,8 @@ import type {
   IncomeProposal,
   MatchProposal,
   RentMonth,
+  TransferProposal,
+  TransferPurpose,
   YearMonth,
 } from '@bollette/core';
 import type { ConfirmResult, MovementRow } from './movements-data';
@@ -40,6 +44,11 @@ export interface MovementsInput {
     input: { tenantId: string; chosen: readonly YearMonth[]; rememberPayer: boolean },
   ) => Promise<ConfirmResult>;
   onConfirmBill: (row: MovementRow) => Promise<ConfirmResult>;
+  /** A transfer between two accounts, with the purpose the person chose (plan 47). */
+  onConfirmTransfer: (
+    row: MovementRow,
+    input: { purpose: TransferPurpose; otherLegId?: string; rememberPair: boolean },
+  ) => Promise<ConfirmResult>;
   onExclude: (ids: readonly string[], reason: ExcludeReason) => Promise<string[]>;
   toast: (text: string) => void;
   /** Something was written: the list is read again. */
@@ -65,6 +74,20 @@ const MATCH_REASONS: Record<MatchProposal['reason'], string> = {
   classified: 'il movimento era già classificato',
   'has-dependents': 'il movimento è già collegato ad altri dati',
 };
+const TRANSFER_REASONS: Record<TransferProposal['reason'], string> = {
+  'new-pair': 'il primo tra questi due conti',
+  'several-legs': 'più movimenti possibili sull’altro conto',
+  'purpose-conflict': 'tra questi conti ci sono giroconti con scopi diversi',
+};
+/** The purposes of a transfer, in the order of the choice, each with what it does to the balance. */
+const PURPOSES: Record<TransferPurpose, [label: string, effect: string]> = {
+  saldo: [
+    'Restituzione tra conti',
+    'Conta in «Saldo tra conti» come restituzione dal primo conto al secondo.',
+  ],
+  mutuo: ['Mutuo', 'Non tocca il saldo tra conti.'],
+  altro: ['Altro', 'Non tocca il saldo tra conti.'],
+};
 export const EXCLUDE_REASONS: Record<ExcludeReason, string> = {
   doppione: 'Doppione',
   'non-contabilizzato': 'Non contabilizzato',
@@ -78,6 +101,8 @@ const REFUSALS: Record<string, string> = {
   'unknown-proposal': 'La proposta non c’è più: ricarica la pagina.',
   'no-presence': "L'inquilino non è presente in quell'appartamento.",
   'tenant-not-allowed': 'Questo inquilino non può aver fatto questo bonifico.',
+  'leg-not-allowed':
+    'Quel movimento non può più essere l’altra parte di questo giroconto: ricarica la pagina.',
   'transaction-used': 'Il movimento è già usato altrove.',
   'invalid-matches': 'Le somme non tornano con gli altri abbinamenti di questa bolletta.',
   'inconsistent-store': 'La cartella va controllata: per ora non si scrive.',
@@ -186,7 +211,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
 
   const effect = el('section', 'effect');
 
-  const table = el('table', 'table');
+  const table = el('table', 'table movements-table');
   const head = el('thead');
   const headRow = el('tr');
   for (const [label, cls] of [
@@ -304,6 +329,33 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         );
       });
       if (canMatch) action.append(match);
+    } else if (p.kind === 'transfer') {
+      proposal.append(
+        status('Da confermare'),
+        el(
+          'span',
+          'list-detail',
+          `Giroconto da ${p.from} a ${p.to} · ${TRANSFER_REASONS[p.reason]}`,
+        ),
+      );
+      // A short word, as «Abbina»: the row says it is a transfer, the full name is for a screen reader.
+      const confirm = el('button', 'btn btn-small btn-secondary', 'Conferma');
+      confirm.type = 'button';
+      confirm.setAttribute(
+        'aria-label',
+        `Conferma il giroconto del ${day(row.date)} di ${formatEuro(row.amount)}`,
+      );
+      confirm.addEventListener('click', () => {
+        // Open already on this transfer: what was chosen stays.
+        const shown = effect.querySelector<HTMLElement>('h2');
+        if (tr.classList.contains('current') && shown !== null) {
+          shown.focus();
+          return;
+        }
+        problem.textContent = '';
+        openTransfer(row, effect, input, tr, confirm);
+      });
+      action.append(confirm);
     } else if (p.kind === 'exclude') {
       proposal.append(
         status('Da escludere'),
@@ -344,21 +396,21 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
   );
 }
 
-/** The effect of confirming a transfer: tenant, months to choose, payer, «Conferma la proposta». */
-async function openMonths(
-  row: MovementRow,
+/**
+ * The panel under the table for the movement of `tr`: its title, the movement it is about (named
+ * here and marked on its row), where a refusal is said, and how it closes (Esc too), giving the
+ * keyboard back to what opened it. One panel at a time: the mark of another row goes.
+ */
+function openEffect(
   effect: HTMLElement,
-  input: MovementsInput,
   tr: HTMLElement,
   opener: HTMLElement,
-): Promise<void> {
-  if (row.proposal.kind !== 'income') return;
-  const proposal = row.proposal;
-  let tenantId = proposal.tenants[0]?.id ?? '';
-  const title = el('h2', '', 'Effetto della conferma');
+  heading: string,
+  what: string,
+): { title: HTMLElement; about: HTMLElement; problem: HTMLElement; close: () => void } {
+  const title = el('h2', '', heading);
   title.tabIndex = -1;
-  // Which transfer the panel is about: named here and shown on its row.
-  const about = el('p', 'muted', `Bonifico del ${day(row.date)} di ${formatEuro(row.amount)}.`);
+  const about = el('p', 'muted', what);
   const unmark = (line: Element): void => {
     line.classList.remove('current');
     line.removeAttribute('aria-current');
@@ -378,6 +430,178 @@ async function openMonths(
   // The refusals of the confirmation, beside its button.
   const problem = el('p', 'banner-error');
   problem.setAttribute('role', 'alert');
+  return { title, about, problem, close };
+}
+
+/** A transfer between two accounts: its purpose, its other movement, the pair remembered. */
+function openTransfer(
+  row: MovementRow,
+  effect: HTMLElement,
+  input: MovementsInput,
+  tr: HTMLElement,
+  opener: HTMLElement,
+): void {
+  if (row.proposal.kind !== 'transfer') return;
+  const p = row.proposal;
+  const { title, about, problem, close } = openEffect(
+    effect,
+    tr,
+    opener,
+    'Conferma il giroconto',
+    `Movimento del ${day(row.date)} di ${formatEuro(row.amount)}: da ${p.from} a ${p.to}.`,
+  );
+  const select = (
+    id: string,
+    label: string,
+    options: readonly (readonly [string, string])[],
+    value: string,
+  ): { wrap: HTMLElement; node: HTMLSelectElement } => {
+    const node = el('select', 'field-input');
+    node.id = id;
+    node.setAttribute('aria-required', 'true');
+    for (const [key, text] of options) {
+      const option = el('option', '', text);
+      option.value = key;
+      node.append(option);
+    }
+    node.value = value;
+    const name = el('label', 'field-label', `${label} *`);
+    name.htmlFor = id;
+    const wrap = el('div', 'field');
+    wrap.append(name, node);
+    return { wrap, node };
+  };
+  // The purpose is the person's to say: only the one the pair already has is there.
+  const purpose = select(
+    'giro-scopo',
+    'Scopo',
+    [
+      ['', 'Scegli lo scopo'],
+      ...(Object.keys(PURPOSES) as TransferPurpose[]).map((k) => [k, PURPOSES[k][0]] as const),
+    ],
+    p.purpose ?? '',
+  );
+  const does = el('p', 'field-help');
+  does.id = 'giro-scopo-effetto';
+  does.setAttribute('aria-live', 'polite');
+  purpose.node.setAttribute('aria-describedby', does.id);
+  purpose.wrap.append(does);
+
+  const parts: HTMLElement[] = [title, about, purpose.wrap];
+  // Several movements may be its other side: the person says which, or none.
+  const NONE = 'nessuno';
+  const leg =
+    p.legs.length < 2
+      ? undefined
+      : select(
+          'giro-gamba',
+          'Movimento sull’altro conto',
+          [
+            ['', 'Scegli il movimento'],
+            ...p.legs.map((l) => [l.id, `${day(l.date)} · ${l.description}`] as const),
+            [NONE, 'Nessuno di questi'],
+          ],
+          '',
+        );
+  const [only] = p.legs;
+  if (leg !== undefined) parts.push(leg.wrap);
+  else {
+    parts.push(
+      el(
+        'p',
+        'list-detail',
+        only === undefined
+          ? 'L’altro movimento non è ancora in un estratto: si collega da solo quando arriva.'
+          : `Va insieme al movimento del ${day(only.date)} sull’altro conto.`,
+      ),
+    );
+  }
+  if (p.manual.length > 0) {
+    // The core does not tie a repayment typed by hand to its movement: said, never decided here.
+    const warning = el(
+      'p',
+      'giro-warning',
+      `Tra questi due conti c’è già una restituzione registrata a mano dello stesso importo (${p.manual.map(day).join(', ')}). Se è questo stesso giroconto, annullala da Notifiche prima di confermarlo come restituzione: conterebbe due volte.`,
+    );
+    warning.setAttribute('role', 'note');
+    parts.push(warning);
+  }
+  const remember = el('input');
+  remember.type = 'checkbox';
+  remember.id = 'giro-ricorda';
+  remember.checked = true;
+  const rememberLabel = el(
+    'label',
+    '',
+    'Ricorda questi due conti: i prossimi giroconti in questo verso si registrano da soli con lo stesso scopo, senza «Annulla».',
+  );
+  rememberLabel.htmlFor = remember.id;
+  const rememberRow = el('div', 'check-row');
+  rememberRow.append(remember, rememberLabel);
+
+  const confirm = el('button', 'btn btn-primary', 'Conferma il giroconto');
+  confirm.type = 'button';
+  const update = (): void => {
+    const chosen = purpose.node.value as TransferPurpose | '';
+    does.textContent = chosen === '' ? '' : PURPOSES[chosen][1];
+    confirm.disabled = chosen === '' || leg?.node.value === '';
+  };
+  purpose.node.addEventListener('change', update);
+  leg?.node.addEventListener('change', update);
+  confirm.addEventListener('click', () => {
+    confirm.disabled = true;
+    problem.textContent = '';
+    const otherLegId = leg === undefined || leg.node.value === NONE ? undefined : leg.node.value;
+    const again = (text: string): void => {
+      confirm.disabled = false;
+      confirm.focus();
+      problem.textContent = text;
+    };
+    input
+      .onConfirmTransfer(row, {
+        purpose: purpose.node.value as TransferPurpose,
+        ...(otherLegId === undefined ? {} : { otherLegId }),
+        rememberPair: remember.checked,
+      })
+      .then(
+        (result) => {
+          if (result.status === 'done') {
+            input.toast('Giroconto confermato. Si annulla da Notifiche.');
+            input.onDone();
+          } else again(refusal(result.reason));
+        },
+        () => again('Non è stato possibile confermare. Riprova tra poco.'),
+      );
+  });
+  const cancel = el('button', 'btn btn-secondary', 'Annulla');
+  cancel.type = 'button';
+  cancel.addEventListener('click', close);
+  const buttons = el('div', 'review-actions');
+  buttons.append(cancel, confirm);
+  parts.push(rememberRow, el('p', 'field-help', '* Campo obbligatorio'), problem, buttons);
+  effect.replaceChildren(...parts);
+  update();
+  title.focus();
+}
+
+/** The effect of confirming a transfer: tenant, months to choose, payer, «Conferma la proposta». */
+async function openMonths(
+  row: MovementRow,
+  effect: HTMLElement,
+  input: MovementsInput,
+  tr: HTMLElement,
+  opener: HTMLElement,
+): Promise<void> {
+  if (row.proposal.kind !== 'income') return;
+  const proposal = row.proposal;
+  let tenantId = proposal.tenants[0]?.id ?? '';
+  const { title, about, problem, close } = openEffect(
+    effect,
+    tr,
+    opener,
+    'Effetto della conferma',
+    `Bonifico del ${day(row.date)} di ${formatEuro(row.amount)}.`,
+  );
   effect.replaceChildren(title, about, el('p', 'muted', 'Carico i mesi…'));
   title.focus();
 

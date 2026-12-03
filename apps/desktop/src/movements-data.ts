@@ -14,8 +14,10 @@ import {
   StatementSchema,
   TenancySchema,
   TenantSchema,
+  TransferSchema,
   confirmIncome,
   confirmMatch,
+  confirmTransfer,
   coveredMonths,
   excludeMovement,
   expectedDebit,
@@ -33,6 +35,8 @@ import type {
   MatchProposal,
   RentMonth,
   Store,
+  TransferProposal,
+  TransferPurpose,
   YearMonth,
 } from '@bollette/core';
 import { monthName } from './view-util';
@@ -106,6 +110,24 @@ export type Proposal =
       what: string;
       expected: Cents;
     }
+  | {
+      /** A transfer between two accounts of the group, to confirm with its purpose (plan 47). */
+      kind: 'transfer';
+      id: string;
+      reason: TransferProposal['reason'];
+      /** «Appartamento · conto», never the IBAN. */
+      from: string;
+      to: string;
+      /** The movements of the other account that may be its other side. */
+      legs: { id: string; date: ISODate; description: string }[];
+      /** The purpose the pair already has, when it has one only. */
+      purpose?: TransferPurpose;
+      /**
+       * The days of the live repayments recorded by hand between the same accounts, the same way
+       * and for the same amount: maybe this same money, which would then count twice.
+       */
+      manual: ISODate[];
+    }
   | { kind: 'exclude'; suggested: ExcludeReason }
   | { kind: 'none' };
 
@@ -170,6 +192,46 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
       reason: p.reason,
       what,
       expected: expectedDebit(item),
+    });
+  }
+  // The income never asks about a movement from an account of the group; should a debit to one
+  // also be proposed for a bill, the transfer is the one shown. Its legs keep their own rows.
+  const byHand =
+    dry.transfers.proposals.length === 0
+      ? []
+      : (await loadAll(store, 'transfer', TransferSchema)).records.filter(
+          (t) => t.source === 'manual' && t.purpose === 'saldo',
+        );
+  const accountName = (id: string): string => {
+    const account = accounts.find((a) => a.id === id);
+    const flat = apartments.find((a) => a.id === account?.apartmentId)?.name;
+    return account === undefined || flat === undefined
+      ? 'Conto non più nel gruppo'
+      : `${flat} · ${account.label}`;
+  };
+  for (const p of dry.transfers.proposals) {
+    const tx = transactions.find((t) => t.id === p.transactionId);
+    if (tx === undefined) continue;
+    byTx.set(p.transactionId, {
+      kind: 'transfer',
+      id: p.id,
+      reason: p.reason,
+      from: accountName(p.fromAccountId),
+      to: accountName(p.toAccountId),
+      legs: p.legIds.map((id) => {
+        const leg = transactions.find((t) => t.id === id);
+        return { id, date: leg?.date ?? tx.date, description: leg?.description ?? '' };
+      }),
+      ...(p.purpose === undefined ? {} : { purpose: p.purpose }),
+      manual: byHand
+        .filter(
+          (t) =>
+            t.fromAccountId === p.fromAccountId &&
+            t.toAccountId === p.toAccountId &&
+            t.amount === Math.abs(tx.amount),
+        )
+        .map((t) => t.date)
+        .sort(),
     });
   }
   for (const e of dry.exclusions)
@@ -278,6 +340,35 @@ export async function confirmBill(io: MovementsIo, row: MovementRow): Promise<Co
           part: 'amount',
         },
       ],
+    },
+    io.profileId,
+    io.clock,
+    io.newId,
+  );
+  return result.status === 'confirmed'
+    ? { status: 'done' }
+    : { status: 'refused', reason: result.reason };
+}
+
+/**
+ * A transfer between two accounts confirmed with its purpose. The legs go as they were shown: a
+ * proposal changed since is refused by the core (`unknown-proposal`). Without `otherLegId` the
+ * core takes the only leg, or none when there are several.
+ */
+export async function confirmGiro(
+  io: MovementsIo,
+  row: MovementRow,
+  input: { purpose: TransferPurpose; otherLegId?: string; rememberPair: boolean },
+): Promise<ConfirmResult> {
+  if (row.proposal.kind !== 'transfer') return { status: 'refused', reason: 'not-transfer' };
+  const result = await confirmTransfer(
+    io.store,
+    {
+      proposalId: row.proposal.id,
+      purpose: input.purpose,
+      ...(input.otherLegId === undefined ? {} : { otherLegId: input.otherLegId }),
+      rememberPair: input.rememberPair,
+      legIds: row.proposal.legs.map((l) => l.id),
     },
     io.profileId,
     io.clock,

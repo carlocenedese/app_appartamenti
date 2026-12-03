@@ -13,7 +13,13 @@ import { assessFolder } from '../src/folder-data';
 import { loadHomeData } from '../src/home-data';
 import { homeModel } from '../src/home-model';
 import { readInbox } from '../src/inbox';
-import { autoReconcile, confirmMonths, loadMovements, monthsFor } from '../src/movements-data';
+import {
+  autoReconcile,
+  confirmGiro,
+  confirmMonths,
+  loadMovements,
+  monthsFor,
+} from '../src/movements-data';
 import { recentOperations, undoAutomatic } from '../src/notifications';
 import {
   addPayable,
@@ -99,11 +105,15 @@ describe('the trial folder of the browser (plan 45)', () => {
       [],
     ]);
     expect(await autoReconcile(io(t))).toEqual({ matched: 1, paid: 0, other: 0 });
-    // Left for the person: one document and one transfer.
+    // Left for the person: one document, one transfer of a tenant, one between two accounts.
     expect(await loadReviewDocs(io(t))).toHaveLength(1);
     const rows = await loadMovements(io(t));
     if (rows === 'refused') throw new Error('refused');
-    expect(rows.map((r) => [r.transactionId, r.proposal.kind])).toEqual([['tx-affitto', 'income']]);
+    expect(rows.map((r) => [r.transactionId, r.proposal.kind])).toEqual([
+      ['tx-affitto', 'income'],
+      // To another account of the group: to confirm with its purpose (plan 47).
+      ['tx-giro', 'transfer'],
+    ]);
     expect(await assessFolder(t.store)).toEqual([]);
     // Opening again writes nothing more.
     expect((await readInbox(io(t))).registered).toEqual([]);
@@ -232,5 +242,35 @@ describe('the trial folder of the browser (plan 45)', () => {
     if (op === undefined) throw new Error('no operation');
     expect(await undoAutomatic(t.store, op.id, io(t))).toBe('undone-transfer');
     expect((await cards())[0]).toEqual(['Via dei Tigli 4', 'Corte degli Olmi 2', 46304, 2]);
+  });
+
+  it('a transfer confirmed as a repayment lowers «Saldo tra conti», and is undone (plan 47)', async () => {
+    const t = await opened();
+    const owed = async () => loaded(await loadBalances(t.store)).cards[0]?.amount;
+    const giro = async () => {
+      const rows = await loadMovements(io(t));
+      if (rows === 'refused') throw new Error('refused');
+      return rows.find((r) => r.proposal.kind === 'transfer');
+    };
+    const row = await giro();
+    if (row?.proposal.kind !== 'transfer') throw new Error('no transfer');
+    expect([row.proposal.from, row.proposal.to, row.proposal.legs, row.amount]).toEqual([
+      'Corte degli Olmi 2 · Conto',
+      'Via dei Tigli 4 · Conto',
+      [],
+      -10000,
+    ]);
+    expect(await owed()).toBe(46304);
+    expect(await confirmGiro(io(t), row, { purpose: 'saldo', rememberPair: false })).toEqual({
+      status: 'done',
+    });
+    expect(await owed()).toBe(36304);
+    expect(await giro()).toBeUndefined();
+    expect(await assessFolder(t.store)).toEqual([]);
+    const [op] = (await recentOperations(t.store)).filter((o) => o.undoable);
+    if (op === undefined) throw new Error('no operation');
+    expect(await undoAutomatic(t.store, op.id, io(t))).toBe('undone-giro');
+    expect(await owed()).toBe(46304);
+    expect((await giro())?.transactionId).toBe('tx-giro');
   });
 });
