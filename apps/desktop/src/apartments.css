@@ -210,3 +210,41 @@
     padding-inline: var(--spazio-8);
   }
 }
+
+/* «Aggiungi appartamento» (apartment-new.ts, plan 57). */
+.shell .card.new-apartment {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+}
+.new-section {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--spazio-12) var(--spazio-16);
+  margin: 0;
+  padding: var(--spazio-16) 0 0;
+  border: 0;
+  border-top: 1px solid var(--neutri-filo);
+  min-width: 0;
+}
+.new-section legend {
+  float: left;
+  grid-column: 1 / -1;
+  padding: 0;
+  font-weight: var(--peso-forte);
+}
+.new-section > .field-help,
+.new-rooms,
+.new-room-tenant {
+  grid-column: 1 / -1;
+}
+.new-rooms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-16);
+}
+.new-room-tenant:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--spazio-12) var(--spazio-16);
+}

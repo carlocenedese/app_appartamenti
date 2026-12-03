@@ -263,3 +263,13 @@ Chiesto il 3 dicembre 2026 (piano 56, R449).
 - **Conguaglio provvisorio di chi esce** (passo 2): regola di calcolo da decidere con user1.
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G27 Aggiungi appartamento (20)
+
+Chiesto il 3 dicembre 2026 (piano 57, R450).
+
+- **Una operazione sola** per appartamento, conto, contratto, inquilini e presenze (oggi da cinque in su, con il ritiro in caso di rifiuto).
+- **Dati senza un posto**: dati catastali, dati aggiuntivi dell'inquilino nel modulo, collegamento alla cartella condivisa; la creazione delle cartelle dell'appartamento.
+- **Dopo la creazione**: cambiare posti, camere e regole con «valido dal», aggiungere un conto, un contratto o un inquilino.
+- Priorità: media
+- Risposta del coordinatore:

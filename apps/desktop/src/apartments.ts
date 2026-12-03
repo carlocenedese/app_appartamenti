@@ -5,6 +5,8 @@
  * the core does not compute it yet (R-G2).
  */
 import { lastDayOfMonth } from '@bollette/core';
+import { apartmentPanel } from './apartment-new';
+import type { ApartmentNewActions } from './apartment-new';
 import { LEVEL_WORDS, failure, placeholder, sign } from './home';
 import type { HomeState } from './home';
 import { legendOf, signOf } from './signs';
@@ -21,6 +23,8 @@ export interface ApartmentsInput {
   view: ApartmentsView;
   /** The choice of view, kept by the caller while Robin is open. */
   onView: (view: ApartmentsView) => void;
+  /** «Aggiungi appartamento» (plan 57); absent: not offered. */
+  add?: ApartmentNewActions;
 }
 
 type Periods = readonly ApartmentFacts['periods'][number][];
@@ -320,8 +324,39 @@ export function renderApartments(outlet: HTMLElement, input: ApartmentsInput): v
     return;
   }
   const { cards } = state.model;
+  const slot = el('div', 'payables-slot');
+  const { add } = input;
+  if (add !== undefined) {
+    const open = el('button', 'btn btn-primary', 'Aggiungi appartamento');
+    open.type = 'button';
+    open.addEventListener('click', () => {
+      open.disabled = true;
+      add.choices().then(
+        (choices) => {
+          open.disabled = false;
+          // The page was left meanwhile, or the panel is open already.
+          if (!open.isConnected || slot.childElementCount > 0) return;
+          const panel = apartmentPanel(choices, add, () => {
+            slot.replaceChildren();
+            open.focus();
+          });
+          slot.replaceChildren(panel);
+          panel.querySelector<HTMLElement>('h2')?.focus();
+        },
+        () => {
+          open.disabled = false;
+          add.toast('Non è stato possibile leggere la cartella. Riprova tra poco.');
+        },
+      );
+    });
+    head.append(open);
+  }
   if (cards.length === 0) {
-    outlet.replaceChildren(head, el('p', 'muted', 'Non ci sono ancora appartamenti nel gruppo.'));
+    outlet.replaceChildren(
+      head,
+      slot,
+      el('p', 'muted', 'Non ci sono ancora appartamenti nel gruppo.'),
+    );
     return;
   }
 
@@ -356,7 +391,7 @@ export function renderApartments(outlet: HTMLElement, input: ApartmentsInput): v
   glyph.setAttribute('aria-hidden', 'true');
   note.append(
     glyph,
-    'Per cambiare posti, regole o cartelle vai in Impostazioni › Appartamenti e regole: ogni cambio ha un mese «valido dal».',
+    'Cambiare posti, regole o cartelle di un appartamento non si può ancora fare da qui.',
   );
-  outlet.replaceChildren(head, list, note);
+  outlet.replaceChildren(head, slot, list, note);
 }
