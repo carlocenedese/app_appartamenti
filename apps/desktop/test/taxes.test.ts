@@ -557,7 +557,7 @@ describe('«Tasse e stime» (plan 49)', () => {
       ],
     ]);
     expect(button('Assegna')?.getAttribute('aria-label')).toBe(
-      'Assegna: uscita del 16/06/2026, € 300,00, Via dei Tigli 4',
+      'Assegna: uscita del 16/06/2026, € 300,00, DELEGA F24, Via dei Tigli 4',
     );
     // The other taxpayer has none.
     outlet.querySelectorAll<HTMLInputElement>('input[name=taxes-taxpayer]')[1]?.click();
@@ -654,6 +654,30 @@ describe('«Tasse e stime» (plan 49)', () => {
     const intro = () => outlet.querySelector('.taxes-debits p')?.textContent;
     expect(intro()).toContain('restano «da verificare»');
     withDebits([split, debit({ imu: true })]);
-    expect(intro()).toBe('Le uscite classificate «Tasse» per questi appartamenti.');
+    expect(intro()).toBe('Le uscite «Tasse» di questi appartamenti, e quelle con parti assegnate.');
+    // An F24 with parts cannot go on a rate until they are taken back: said so.
+    withDebits([debit({ f24: true, parts: split.parts })]);
+    button('Cambia')?.click();
+    const text = outlet.querySelector('[role=dialog]')?.textContent;
+    expect(text).toContain('prima vanno annullate da Notifiche, dalla più recente');
+    expect(text).not.toContain('assegnalo prima');
+    // «Togli l'ultima parte»: the focus never stays on what is gone or turned off.
+    document.body.append(outlet);
+    const add = button('Aggiungi una parte');
+    const remove = button('Togli l’ultima parte');
+    add?.click();
+    outlet.querySelector<HTMLElement>('#parte-3-importo')?.focus();
+    remove?.click();
+    expect(document.activeElement).toBe(add);
+    // A focus in a part that stays is left there.
+    const first = outlet.querySelector<HTMLElement>('#parte-1-importo');
+    first?.focus();
+    remove?.click();
+    expect(document.activeElement).toBe(first);
+    add?.click();
+    remove?.focus();
+    remove?.click();
+    expect([remove?.disabled, document.activeElement === add]).toEqual([true, true]);
+    outlet.remove();
   });
 });

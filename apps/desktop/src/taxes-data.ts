@@ -140,7 +140,8 @@ export function taxDebits(
       if (apartmentId === undefined || !nameOf.has(apartmentId)) return [];
       if (parts.length > 0 ? !inYear && !parts.some((p) => p.year === year) : !inYear) return [];
       const imu = cls?.imu !== undefined;
-      // A payable marked paid with it says what it is; an F24 on a rate is the rate's anyway.
+      // A payable marked paid with it says what it is. An F24 on a rate is the rate's anyway
+      // (the core refuses a payable paid with one: only data edited by hand could hold both).
       if (parts.length === 0 && (!valid || (!imu && byPayable.has(id)))) return [];
       const sum = parts.reduce((total, p) => total + p.amount, 0);
       return [

@@ -308,12 +308,13 @@ function assignPanel(state: Ready, debit: TaxDebit, onClose: () => void): HTMLEl
     told();
   });
   remove.addEventListener('click', () => {
+    const onButton = document.activeElement === remove;
     parts = parts.slice(0, -1);
     lines.lastElementChild?.remove();
     told();
-    // The focus was in the part taken away, or on the button that has turned itself off (a
-    // click does not focus a button everywhere): it goes to the button that stays.
-    if (remove.disabled || !body.contains(document.activeElement)) add.focus();
+    // The focus was in the part taken away, or on the button that has turned itself off: it
+    // goes to the button that stays. A focus in a part that stays is left there.
+    if ((remove.disabled && onButton) || !body.contains(document.activeElement)) add.focus();
   });
   told();
   const buttons = el('div', 'imu-count');
@@ -330,7 +331,7 @@ function assignPanel(state: Ready, debit: TaxDebit, onClose: () => void): HTMLEl
         ? ''
         : debit.parts.length === 0
           ? 'Se questo F24 paga anche l’IMU, assegnalo prima alla sua rata in «Scadenze e pagamenti»: con le parti scritte qui non si può più.'
-          : 'Se questo F24 paga anche l’IMU, prima va annullata questa assegnazione da Notifiche: poi lo assegni alla sua rata in «Scadenze e pagamenti».',
+          : 'Se questo F24 paga anche l’IMU, prima vanno annullate da Notifiche, dalla più recente, le assegnazioni di questa uscita: poi lo assegni alla sua rata in «Scadenze e pagamenti».',
       debit.parts.length === 0 ? '' : '«Salva» mette queste parti al posto di quelle di prima.',
       'Robin conta ogni parte nel «Pagato finora» della sua voce e del suo anno. Va nel registro delle modifiche: si annulla da Notifiche.',
     ]
@@ -369,7 +370,7 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
       'p',
       'muted',
       // Only a debit with no rate and no parts keeps the voci «da verificare».
-      `Le uscite classificate «Tasse» per questi appartamenti.${
+      `Le uscite «Tasse» di questi appartamenti, e quelle con parti assegnate.${
         view.debits.some((d) => d.parts.length === 0 && !d.imu)
           ? ' Finché una è «da assegnare», Robin non sa a quale voce va: cedolare secca, IMU e imposta di registro restano «da verificare».'
           : ''
@@ -418,7 +419,14 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
       button.type = 'button';
       button.setAttribute(
         'aria-label',
-        `${label}: uscita del ${screenDate(debit.date)}, ${formatEuro(debit.amount)}, ${debit.apartment}`,
+        [
+          `${label}: uscita del ${screenDate(debit.date)}`,
+          formatEuro(debit.amount),
+          debit.description,
+          debit.apartment,
+        ]
+          .filter((text) => text !== '')
+          .join(', '),
       );
       button.addEventListener('click', () =>
         open((onClose) => assignPanel(state, debit, onClose), button),

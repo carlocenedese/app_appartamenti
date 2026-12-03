@@ -91,6 +91,35 @@ describe('renderNotifications', () => {
     outlet.remove();
   });
 
+  it('says what the undo of the parts of a «Tasse» debit did, and what holds a classification (plan 53)', async () => {
+    document.body.append(outlet);
+    for (const [result, text] of [
+      ['undone-tax-payment', 'Annullato: l’uscita è assegnata come prima.'],
+      ['undone-tax-payment-new', 'Annullato: l’uscita non ha più parti assegnate.'],
+    ] as const) {
+      render([op({ undoable: true })], Promise.resolve(result));
+      undoButton()?.click();
+      await flush();
+      expect(toast).toHaveBeenCalledWith(text);
+    }
+    for (const [result, text] of [
+      [
+        'refused-tax-payment',
+        'Non si può annullare: è già stato annullato, l’assegnazione è stata cambiata dopo, o la cartella va controllata.',
+      ],
+      [
+        'refused-class-tax',
+        'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima vanno annullate qui in Notifiche, dalla più recente, le assegnazioni di questa uscita.',
+      ],
+    ] as const) {
+      render([op({ undoable: true })], Promise.resolve(result));
+      undoButton()?.click();
+      await flush();
+      expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(text);
+    }
+    outlet.remove();
+  });
+
   it('cancels the payments of an automatic run, and says when only some or none could be', async () => {
     document.body.append(outlet);
     render([op({ automatic: true, undoable: true })], Promise.resolve('partial-run'));

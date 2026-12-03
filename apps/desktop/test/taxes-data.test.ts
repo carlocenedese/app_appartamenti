@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createWorkspace, isoDate } from '@bollette/core';
-import type { TaxYearWarning, TaxpayerTable } from '@bollette/core';
+import type { Cents, TaxYearWarning, TaxpayerTable } from '@bollette/core';
 import { recentOperations, undoAutomatic } from '../src/notifications';
 import {
   assignTaxParts,
@@ -70,6 +70,7 @@ describe('taxDebits (plan 53)', () => {
         tx('t-no-class', '2026-06-16', -100),
       ],
       classes: [
+        cls('t-same-day'),
         cls('t-ok', { apartmentId: 'a2' }),
         cls('t-f24', { f24: true }),
         cls('t-other-year'),
@@ -78,7 +79,6 @@ describe('taxDebits (plan 53)', () => {
         cls('t-credit'),
         cls('t-paid'),
         cls('t-paid-elsewhere'),
-        cls('t-same-day'),
         cls('t-deleted'),
         cls('t-not-tax', { kind: 'spesa' }),
         cls('t-deleted-class', { deleted: true }),
@@ -560,8 +560,8 @@ describe('loadTaxes', () => {
     expect(
       await assignTaxParts(io(), {
         transactionId: 't-1',
-        parts: [{ voce: 'cedolare', year: '2026', amount: 100 as never }],
-        amount: 100 as never,
+        parts: [{ voce: 'cedolare', year: '2026', amount: 100 as Cents }],
+        amount: 100 as Cents,
         imu: false,
       }),
     ).toEqual({ ok: false, text: 'La cartella va controllata: per ora non si può scrivere.' });
