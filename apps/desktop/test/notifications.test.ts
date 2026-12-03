@@ -110,7 +110,7 @@ describe('renderNotifications', () => {
       ],
       [
         'refused-tenant-payment',
-        'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso, o la cartella va controllata.',
+        'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso (prima va riaperto), o la cartella va controllata.',
       ],
       [
         'refused-class-tax',

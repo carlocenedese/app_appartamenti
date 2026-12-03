@@ -741,7 +741,17 @@ describe('an outgoing to classify (plan 48)', () => {
   it('warns when the counterparty is the account of a tenant', () => {
     open(expenseWith({ canRemember: false, toTenant: true }));
     expect(effect().querySelector('.giro-warning')?.textContent).toBe(
-      'Attenzione: la controparte è un conto da cui paga un inquilino. Se è una restituzione di caparra o di conguaglio, non classificarla qui: usa «È un pagamento a un inquilino».',
+      'Attenzione: la controparte è un conto da cui paga un inquilino. Se è una restituzione di caparra o di conguaglio, non classificarla qui: Robin non la registra da questo conto.',
+    );
+    open(
+      expenseWith({
+        canRemember: false,
+        toTenant: true,
+        tenants: [{ id: 't1', name: 'Anna V.', months: [], credits: [] }],
+      }),
+    );
+    expect(effect().querySelector('.giro-warning')?.textContent).toContain(
+      'usa «È un pagamento a un inquilino». Ci trovi solo',
     );
     expect(button('Classifica il movimento').getAttribute('aria-describedby')).toBe('spesa-avviso');
     open();
@@ -821,9 +831,10 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
       id: 't1',
       name: 'Anna V.',
       months: ['2026-11', '2026-10', '2026-09'],
-      credits: ['2026-10'],
+      credits: [{ month: '2026-10', amount: 4000 }],
     },
     { id: 't2', name: 'Bruno M.', months: ['2026-11'], credits: [] },
+    { id: 't3', name: 'Carla N.', months: [], credits: [] },
   ];
   const open = () => {
     input.rows = [expenseWith({ tenants })];
@@ -867,17 +878,30 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     choose('pagamento-tipo', 'caparra');
     expect([confirm().disabled, monthShown()]).toEqual([false, false]);
     expect(effect().querySelector('#pagamento-effetto')?.textContent).toContain(
-      'Robin conta la caparra come restituita',
+      'Robin la conta restituita',
     );
     choose('pagamento-tipo', 'conguaglio');
     expect([confirm().disabled, monthShown()]).toEqual([true, true]);
+    // No month of presence: no settlement to choose.
+    choose('pagamento-inquilino', 't3');
+    expect([options('pagamento-tipo'), monthShown()]).toEqual([
+      ['Scegli che cosa', 'Caparra restituita', 'Altro'],
+      false,
+    ]);
+    choose('pagamento-inquilino', 't2');
+    choose('pagamento-tipo', 'conguaglio');
     choose('pagamento-mese', '2026-11');
     choose('pagamento-inquilino', 't1');
-    // Still a choice for the other tenant: kept.
-    expect(field('pagamento-mese').value).toBe('2026-11');
+    // The month is chosen again for another tenant, and for another kind.
+    expect([field('pagamento-tipo').value, field('pagamento-mese').value]).toEqual([
+      'conguaglio',
+      '',
+    ]);
+    choose('pagamento-mese', '2026-10');
     choose('pagamento-tipo', 'rimborso');
-    // Only the months with a credit; the one chosen before is not one.
-    expect(options('pagamento-mese')).toEqual(['Scegli il mese', 'ottobre 2026']);
+    expect(field('pagamento-mese').value).toBe('');
+    // Only the months with a credit, with how much.
+    expect(options('pagamento-mese')).toEqual(['Scegli il mese', 'ottobre 2026 · € 40,00']);
     expect(confirm().disabled).toBe(true);
     choose('pagamento-mese', '2026-10');
     confirm().click();

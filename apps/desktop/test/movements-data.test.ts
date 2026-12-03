@@ -784,9 +784,24 @@ describe('an outgoing to classify (plan 48)', () => {
       });
       const { tenants } = (await expense()).proposal;
       expect(tenants.map((t) => [t.id, t.months.length, t.months.at(-1)])).toEqual([
-        ['t-3', 13, '2025-11'],
+        // Left in January: not the months after it, where no settlement has that tenant.
+        ['t-3', 3, '2025-11'],
         ['t-1', 3, '2026-09'],
       ]);
+      expect(tenants[0]?.months).toEqual(['2026-01', '2025-12', '2025-11']);
+      await put('bankProfile', {
+        id: 'bp',
+        bank: 'Banca di prova',
+        validFrom: '2020-01-01',
+        container: 'csv',
+        header: { allOf: ['Data'] },
+        columns: { date: 'Data', description: ['Causale'], amount: 'Importo' },
+        dateFormat: 'DD/MM/YYYY',
+        f24Pattern: '^PAGAMENTO F24',
+      });
+      await debit('tx-tax', '2026-06-16', -80000, { description: 'PAGAMENTO F24' });
+      const tax = await expense('tx-tax');
+      expect([tax.proposal.id, tax.proposal.tenants]).toEqual(['p-f24-tx-tax', []]);
     });
 
     it('writes one negative payment, and Notifiche takes it back', async () => {
@@ -864,7 +879,7 @@ describe('an outgoing to classify (plan 48)', () => {
       });
       await debit('tx-firm', '2026-11-13', -12000, FIRM);
       const row = await expense('tx-firm');
-      expect(row.proposal.tenants[0]?.credits).toEqual(['2026-10']);
+      expect(row.proposal.tenants[0]?.credits).toEqual([{ month: '2026-10', amount: 12000 }]);
       expect(
         await confirmTenantPayment(io(), row, {
           tenantId: 't-1',

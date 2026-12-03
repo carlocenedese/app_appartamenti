@@ -106,10 +106,10 @@ export function reconcileMessage(report: AutoReport | 'refused'): string | undef
 export interface PaidTenant {
   id: string;
   name: string;
-  /** From the first presence in the apartment to the month of the movement, newest first. */
+  /** The months of presence in the apartment, up to the one of the movement, newest first. */
   months: YearMonth[];
-  /** The months with rent paid in excess still to give back, oldest first. */
-  credits: YearMonth[];
+  /** The months with rent paid in excess still to give back, with how much, oldest first. */
+  credits: { month: YearMonth; amount: Cents }[];
 }
 
 /** What an outgoing to a tenant is; `rimborso` is rent paid in excess (B5 c). */
@@ -254,18 +254,22 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
     const paidTenants = (apartmentId: string, until: YearMonth): PaidTenant[] =>
       tenants
         .flatMap((t): PaidTenant[] => {
-          const first = firstPresenceDay(stays, t.id, apartmentId)?.slice(0, 7) as
+          const mine = stays.filter((s) => s.tenantId === t.id && s.apartmentId === apartmentId);
+          const first = firstPresenceDay(mine, t.id, apartmentId)?.slice(0, 7) as
             YearMonth | undefined;
           if (first === undefined) return [];
-          const credits = excesses
-            .filter((e) => e.apartmentId === apartmentId && e.tenantId === t.id && e.credit > 0)
-            .map((e) => e.month);
+          // A settlement counts a payment only in a period the tenant is in.
+          const present = (m: YearMonth): boolean =>
+            mine.some((s) => s.from <= m && (s.to === undefined || m <= s.to));
           return [
             {
               id: t.id,
               name: t.name,
-              months: monthsBack(until, first),
-              credits: [...new Set(credits)].sort(),
+              months: monthsBack(until, first).filter(present),
+              credits: excesses
+                .filter((e) => e.apartmentId === apartmentId && e.tenantId === t.id && e.credit > 0)
+                .map((e) => ({ month: e.month, amount: e.credit }))
+                .sort((a, b) => (a.month < b.month ? -1 : 1)),
             },
           ];
         })

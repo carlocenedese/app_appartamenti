@@ -11,8 +11,8 @@ Chiesto da user1 il 3 dicembre 2026 («Fai tutti quanti in sequenza»): prima de
 
 - Nel pannello «Classifica il movimento», se l'appartamento del conto ha inquilini e la proposta non è un F24: «È un pagamento a un inquilino». Porta al pannello «Pagamento a un inquilino» dello stesso movimento; «È una spesa» torna indietro.
 - Pannello: **Inquilino \*** (nessuno scelto, anche se è uno solo), **Che cosa \*** (Caparra restituita, Conguaglio restituito, Rimborso di affitto pagato in più, Altro), **Mese \*** solo dove conta:
-  - conguaglio: dice a quale periodo va; dai mesi della prima presenza al mese del movimento, nessuno scelto;
-  - rimborso di affitto: solo i mesi con un credito aperto dell'inquilino. Senza crediti la scelta non c'è.
+  - conguaglio: dice a quale periodo va; dai mesi di presenza fino a quello del movimento, nessuno scelto; senza mesi di presenza la scelta non c'è;
+  - rimborso di affitto: solo i mesi con un credito aperto dell'inquilino, con il suo importo. Senza crediti la scelta non c'è.
   - caparra e altro: il mese non entra in nessun conto del core; si manda quello del movimento, senza chiederlo.
 - Una frase per scelta dice che effetto ha.
 - L'avviso «la controparte è un conto da cui paga un inquilino» ora indica il pulsante.

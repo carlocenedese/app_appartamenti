@@ -396,7 +396,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima vanno annullate qui in Notifiche, dalla più recente, le assegnazioni di questa uscita.',
   'undone-tenant-payment': 'Annullato: il pagamento all’inquilino non c’è più.',
   'refused-tenant-payment':
-    'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso, o la cartella va controllata.',
+    'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso (prima va riaperto), o la cartella va controllata.',
   'undone-tax-payment': 'Annullato: l’uscita è assegnata come prima.',
   'undone-tax-payment-new': 'Annullato: l’uscita non ha più parti assegnate.',
   'refused-tax-payment':

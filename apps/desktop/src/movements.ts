@@ -119,15 +119,15 @@ const OUTGOING_KINDS: Record<OutgoingKind, string> = {
 const TENANT_KINDS: Record<TenantPaymentKind, [label: string, effect: string]> = {
   caparra: [
     'Caparra restituita',
-    'Robin conta la caparra come restituita, per l’importo del movimento. Con una restituzione parziale Robin non ricalcola più il prospetto della caparra.',
+    'Se il versamento della caparra è registrato, Robin la conta restituita per l’importo del movimento e non ne ricalcola più il prospetto.',
   ],
   conguaglio: [
     'Conguaglio restituito',
-    'Conta nel conguaglio del periodo che comprende il mese scelto.',
+    'Conta nel conguaglio del periodo che comprende il mese scelto. Se quel periodo è già chiuso, il saldo va segnato anche in «Conguaglio».',
   ],
   rimborso: [
     'Rimborso di affitto pagato in più',
-    'Chiude il credito dell’inquilino in quel mese, per l’importo del movimento.',
+    'Riduce il credito dell’inquilino in quel mese, per l’importo del movimento. Se il movimento supera il credito, quel mese risulta non pagato per la differenza.',
   ],
   altro: [
     'Altro',
@@ -146,8 +146,7 @@ const REFUSALS: Record<string, string> = {
   'stale-proposal': 'La proposta è cambiata: ricarica la pagina.',
   'unknown-proposal': 'La proposta non c’è più: ricarica la pagina.',
   'no-presence': "L'inquilino non è presente in quell'appartamento.",
-  'tenant-not-allowed':
-    'Questo inquilino non è ammesso per questo movimento: ricarica la pagina.',
+  'tenant-not-allowed': 'Questo inquilino non è ammesso per questo movimento: ricarica la pagina.',
   'no-rent-credit':
     'In quel mese l’inquilino non ha più un credito di affitto: ricarica la pagina.',
   'unknown-apartment': 'Questo appartamento non è più nel gruppo: scegline un altro.',
@@ -640,7 +639,11 @@ function openExpense(
     const warning = el(
       'p',
       'giro-warning',
-      'Attenzione: la controparte è un conto da cui paga un inquilino. Se è una restituzione di caparra o di conguaglio, non classificarla qui: usa «È un pagamento a un inquilino».',
+      `Attenzione: la controparte è un conto da cui paga un inquilino. Se è una restituzione di caparra o di conguaglio, non classificarla qui: ${
+        p.tenants.length > 0
+          ? 'usa «È un pagamento a un inquilino». Ci trovi solo gli inquilini dell’appartamento di questo conto.'
+          : 'Robin non la registra da questo conto.'
+      }`,
     );
     warning.id = 'spesa-avviso';
     warning.setAttribute('role', 'note');
@@ -795,21 +798,25 @@ function openTenantPayment(
   const chosen = (): TenantPaymentKind | '' => kind.node.value as TenantPaymentKind | '';
   const update = (): void => {
     const credits = tenant()?.credits ?? [];
+    const present = tenant()?.months ?? [];
     fill(
       kind.node,
       'Scegli che cosa',
       (Object.keys(TENANT_KINDS) as TenantPaymentKind[])
-        // A refund of rent is the one of an open credit: without any the core refuses it.
+        // A refund of rent is the one of an open credit: without any the core refuses it. A
+        // settlement needs a month of presence, or the payment would count nowhere.
         .filter((k) => k !== 'rimborso' || credits.length > 0)
+        .filter((k) => k !== 'conguaglio' || who.node.value === '' || present.length > 0)
         .map((k) => [k, TENANT_KINDS[k][0]] as const),
     );
     const now = chosen();
-    const months = now === 'rimborso' ? credits : (tenant()?.months ?? []);
     const asked = now === 'conguaglio' || now === 'rimborso';
     fill(
       month.node,
       'Scegli il mese',
-      months.map((m) => [m, monthName(m)] as const),
+      now === 'rimborso'
+        ? credits.map((c) => [c.month, `${monthName(c.month)} · ${formatEuro(c.amount)}`] as const)
+        : present.map((m) => [m, monthName(m)] as const),
     );
     month.wrap.hidden = !asked;
     does.textContent = now === '' ? '' : TENANT_KINDS[now][1];
@@ -817,7 +824,14 @@ function openTenantPayment(
     confirm.disabled =
       busy || who.node.value === '' || now === '' || (asked && month.node.value === '');
   };
-  for (const node of [who.node, kind.node, month.node]) node.addEventListener('change', update);
+  // The month means another thing with another tenant or kind: chosen again.
+  for (const node of [who.node, kind.node]) {
+    node.addEventListener('change', () => {
+      month.node.value = '';
+      update();
+    });
+  }
+  month.node.addEventListener('change', update);
   confirm.addEventListener('click', () => {
     const now = chosen();
     if (now === '') return;
