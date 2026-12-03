@@ -1,0 +1,278 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Cents, ISODate, YearMonth } from '@bollette/core';
+import { TenancySchema, TenantSchema, loadAll, saveLegalRate } from '@bollette/core';
+import { assessFolder } from '../src/folder-data';
+import { recentOperations, undoAutomatic, undoWrote } from '../src/notifications';
+import { depositCard, takeoverCard, takeoverCards } from '../src/takeover';
+import type { TakeoverActions } from '../src/takeover';
+import { depositStatement, loadTakeover, registerTakeover } from '../src/takeover-data';
+import type { DepositStatement, TakeoverForm, TakeoverOptions } from '../src/takeover-data';
+import { openTrialFolder } from '../src/trial-folder';
+import type { TrialFolder } from '../src/trial-folder';
+import { DEMO_TODAY } from '../src/demo-data';
+
+const today = DEMO_TODAY as ISODate;
+const FLAT = 'demo-1';
+const io = (t: TrialFolder) => ({
+  store: t.store,
+  readPdf: t.readPdf,
+  profileId: t.userId,
+  clock: t.clock,
+  newId: t.newId,
+});
+const euro = (n: number) => n as Cents;
+const optionsOf = async (t: TrialFolder, tenantId: string) =>
+  (await loadTakeover(t.store, { apartmentId: FLAT, tenantId, today }))?.options;
+const formOf = (o: TakeoverOptions, over: Partial<TakeoverForm> = {}): TakeoverForm => ({
+  outTenancyId: o.outTenancyId,
+  lastMonth: '2027-02' as YearMonth,
+  who: { name: 'Persona nuova' },
+  rent: euro(40000),
+  forfait: euro(0),
+  deposit: euro(80000),
+  ...over,
+});
+const people = async (t: TrialFolder) =>
+  (await loadAll(t.store, 'tenant', TenantSchema)).records.map((r) => r.name);
+
+describe('the takeover on the folder (plan 56)', () => {
+  it('offers the months inside the stay and the contract, and nothing to who was taken over', async () => {
+    const t = await openTrialFolder();
+    const options = await optionsOf(t, 't2');
+    expect(options?.people.some((p) => p.id === 't2')).toBe(false);
+    expect(options?.months.length).toBeGreaterThan(0);
+    const [stay] = (await loadAll(t.store, 'tenancy', TenancySchema)).records.filter(
+      (x) => x.id === options?.outTenancyId,
+    );
+    expect(options?.months[0]).toBe(stay?.from);
+    expect((options?.months.at(-1) ?? '') < (stay?.to ?? '9999-12')).toBe(true);
+    // t4 leaves with a takeover already recorded.
+    expect(await optionsOf(t, 't4')).toBeUndefined();
+    expect(await optionsOf(t, 'nobody')).toBeUndefined();
+  });
+
+  it('records it with a new person, shows it and Notifiche takes it back', async () => {
+    const t = await openTrialFolder();
+    const options = await optionsOf(t, 't2');
+    if (options === undefined) throw new Error('no options');
+    const before = await people(t);
+    expect(await registerTakeover(io(t), formOf(options))).toEqual({
+      ok: true,
+      text: 'Subentro registrato. Si annulla da Notifiche.',
+    });
+    expect(await people(t)).toEqual(expect.arrayContaining([...before, 'Persona nuova']));
+    const stays = async () => (await loadAll(t.store, 'tenancy', TenancySchema)).records;
+    expect((await stays()).find((x) => x.id === options.outTenancyId)?.to).toBe('2027-02');
+    const into = (await stays()).find((x) => x.from === '2027-03');
+    expect(into).toMatchObject({
+      apartmentId: FLAT,
+      ...(options.room === undefined ? {} : { room: options.room }),
+      monthlyRent: 40000,
+      monthlyForfait: 0,
+      expectedDeposit: 80000,
+    });
+    expect(await assessFolder(t.store)).toEqual([]);
+    expect(await optionsOf(t, 't2')).toBeUndefined();
+    const [op] = (await recentOperations(t.store)).filter((o) => o.undoable);
+    expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('undone-takeover');
+    expect((await optionsOf(t, 't2'))?.outTenancyId).toBe(options.outTenancyId);
+    expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('refused-takeover');
+    expect(undoWrote('refused-takeover')).toBe(false);
+    expect(await assessFolder(t.store)).toEqual([]);
+  });
+
+  it('leaves nothing written when it is refused', async () => {
+    const t = await openTrialFolder();
+    const options = await optionsOf(t, 't2');
+    if (options === undefined) throw new Error('no options');
+    const before = await people(t);
+    const [known] = options.people;
+    expect(
+      (await registerTakeover(io(t), formOf(options, { who: { name: ` ${known?.name ?? ''} ` } })))
+        .text,
+    ).toBe('C’è già una persona con questo nome: sceglila dall’elenco.');
+    expect(
+      await registerTakeover(io(t), formOf(options, { lastMonth: '2090-01' as YearMonth })),
+    ).toEqual({ ok: false, text: 'Controlla i mesi e gli importi: Robin non può salvarli.' });
+    expect(
+      (await registerTakeover(io(t), formOf(options, { outTenancyId: 'gone' }))).text,
+    ).toContain('ricarica la pagina');
+    // The new person of the refused writes is gone.
+    expect(await people(t)).toEqual(before);
+    expect(await assessFolder(t.store)).toEqual([]);
+  });
+
+  it('gives the statement of the core with the charges typed, and says what stops it', async () => {
+    const t = await openTrialFolder();
+    const query = { apartmentId: FLAT, tenantId: 't4', today, extraCharges: [] };
+    for (const year of ['2025', '2026']) {
+      await saveLegalRate(t.store, { year, rateBp: 200 }, t.userId, t.clock, t.newId);
+    }
+    const plain = await depositStatement(t.store, query);
+    if (plain.state !== 'computed') throw new Error(plain.text);
+    const charged = await depositStatement(t.store, {
+      ...query,
+      extraCharges: [{ label: 'Pulizia', amount: euro(5000) }],
+    });
+    if (charged.state !== 'computed') throw new Error(charged.text);
+    expect(charged.total).toBe(plain.total - 5000);
+    expect(charged.lines.at(-1)).toEqual({ label: 'Pulizia', amount: -5000 });
+    expect(await depositStatement(t.store, { ...query, tenantId: 'nobody' })).toMatchObject({
+      state: 'refused',
+      text: 'Nessuna caparra versata e confermata: non c’è niente da restituire.',
+    });
+  });
+});
+
+const options: TakeoverOptions = {
+  outTenancyId: 'ten-1',
+  outName: 'user1',
+  room: 'camera 1',
+  rent: euro(45000),
+  forfait: euro(3000),
+  months: ['2027-01', '2027-02'] as YearMonth[],
+  people: [{ id: 'p-2', name: 'user2' }],
+};
+const done = () => Promise.resolve({ ok: true as const, text: 'Fatto.' });
+const computed = (extra = 0): DepositStatement => ({
+  state: 'computed',
+  lines: [
+    { label: 'Caparra', amount: euro(90000) },
+    ...(extra === 0 ? [] : [{ label: 'Pulizia', amount: euro(-extra) }]),
+  ],
+  total: euro(90000 - extra),
+  toCheck: [],
+  waiting: 0,
+});
+const actions = {
+  register: vi.fn<TakeoverActions['register']>(done),
+  statement: vi.fn<TakeoverActions['statement']>((list) =>
+    Promise.resolve(computed(list.reduce((sum, c) => sum + c.amount, 0))),
+  ),
+  toast: vi.fn(),
+  reload: vi.fn(),
+};
+let outlet: HTMLElement;
+const button = (label: string) => {
+  const b = [...outlet.querySelectorAll('button')].find((x) => x.textContent === label);
+  if (b === undefined) throw new Error(`no button ${label}`);
+  return b;
+};
+const field = (id: string): HTMLInputElement => {
+  const input = outlet.querySelector<HTMLInputElement>(`#${id}`);
+  if (input === null) throw new Error(`no ${id}`);
+  return input;
+};
+const type = (id: string, value: string) => {
+  field(id).value = value;
+  field(id).dispatchEvent(new Event('change'));
+};
+const error = (id: string) => outlet.querySelector(`#${id}-errore`)?.textContent;
+
+describe('the takeover on the page (plan 56)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    document.body.replaceChildren((outlet = document.createElement('div')));
+  });
+
+  it('asks every required field, proposes nothing, and sends what was typed', async () => {
+    outlet.append(takeoverCard(options, actions));
+    button('Registra un subentro').click();
+    expect(field('subentro-affitto').value).toBe('');
+    expect(outlet.textContent).toContain('Chi esce: € 450,00 al mese.');
+    button('Registra il subentro').click();
+    expect(actions.register).not.toHaveBeenCalled();
+    expect(error('subentro-mese')).toBe('Scegli il mese.');
+    expect(error('subentro-chi')).toBe('Scegli la persona.');
+    expect(error('subentro-affitto')).not.toBe('');
+    expect(error('subentro-caparra')).toBe('');
+    type('subentro-mese', '2027-02');
+    type('subentro-chi', 'nuova');
+    expect(field('subentro-nome').closest<HTMLElement>('.field')?.hidden).toBe(false);
+    type('subentro-affitto', '400,00');
+    type('subentro-forfait', '0,00');
+    button('Registra il subentro').click();
+    expect(error('subentro-nome')).toBe('Scrivi il nome di chi entra.');
+    type('subentro-nome', 'Persona nuova');
+    button('Registra il subentro').click();
+    expect(actions.register).toHaveBeenCalledWith({
+      outTenancyId: 'ten-1',
+      lastMonth: '2027-02',
+      who: { name: 'Persona nuova' },
+      rent: 40000,
+      forfait: 0,
+    });
+    await vi.waitFor(() => expect(actions.reload).toHaveBeenCalled());
+    button('Registra un subentro').click();
+    type('subentro-mese', '2027-01');
+    type('subentro-chi', 'p-2');
+    type('subentro-affitto', '400,00');
+    type('subentro-forfait', '30,00');
+    type('subentro-caparra', '800,00');
+    button('Registra il subentro').click();
+    expect(actions.register).toHaveBeenLastCalledWith(
+      expect.objectContaining({ who: { tenantId: 'p-2' }, deposit: 80000 }),
+    );
+  });
+
+  it('closes the panel and gives the keyboard back', () => {
+    outlet.append(takeoverCard(options, actions));
+    button('Registra un subentro').click();
+    button('Annulla').click();
+    expect(document.activeElement).toBe(button('Registra un subentro'));
+  });
+
+  it('adds a charge to the statement, and takes it away', async () => {
+    outlet.append(depositCard(computed(), actions));
+    expect(outlet.textContent).toContain('Saldo€ 900,00');
+    button('Aggiungi una trattenuta').click();
+    button('Aggiungi').click();
+    expect(error('trattenuta-voce')).toBe('Scrivi di che cosa si tratta.');
+    type('trattenuta-voce', 'Pulizia');
+    type('trattenuta-importo', '50,00');
+    button('Aggiungi').click();
+    await vi.waitFor(() => expect(outlet.textContent).toContain('Saldo€ 850,00'));
+    expect(actions.statement).toHaveBeenCalledWith([{ label: 'Pulizia', amount: 5000 }]);
+    expect(outlet.querySelector('.statement .negative')?.textContent).toBe('- € 50,00');
+    button('Togli le trattenute aggiunte').click();
+    await vi.waitFor(() => expect(outlet.textContent).toContain('Saldo€ 900,00'));
+    expect(() => button('Togli le trattenute aggiunte')).toThrow();
+  });
+
+  it('says why there is no statement, with the way to the rates', () => {
+    outlet.append(
+      depositCard(
+        {
+          state: 'refused',
+          text: 'Manca il tasso.',
+          rates: true,
+          toRequest: [{ label: 'X', amount: euro(-100) }],
+        },
+        actions,
+      ),
+    );
+    expect(outlet.querySelector('a')?.getAttribute('href')).toBe('#/impostazioni');
+    expect(outlet.textContent).toContain('Da richiedere o da verificare a parte');
+    expect(outlet.querySelector('button')).toBeNull();
+  });
+
+  it('shows what waits and what is to check apart from the balance', () => {
+    const one = computed();
+    if (one.state !== 'computed') return;
+    outlet.append(
+      depositCard(
+        { ...one, waiting: 2, toCheck: [{ label: 'Forfait', amount: euro(10) }] },
+        actions,
+      ),
+    );
+    expect(outlet.textContent).toContain('2 spese da recuperare');
+    expect(outlet.textContent).toContain('Da verificare, non nel saldo');
+  });
+
+  it('shows the statement only to who leaves', () => {
+    const data = { options, statement: computed() };
+    expect(takeoverCards(data, false, actions)).toHaveLength(1);
+    expect(takeoverCards(data, true, actions)).toHaveLength(2);
+    expect(takeoverCards({ statement: computed() }, false, actions)).toHaveLength(0);
+  });
+});

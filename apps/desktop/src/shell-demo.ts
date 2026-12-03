@@ -99,6 +99,7 @@ import type { TenantsState } from './tenants';
 import { loadTenantsData } from './tenants-data';
 import { renderTenant } from './tenant';
 import type { TenantState } from './tenant';
+import { depositStatement, loadTakeover, registerTakeover } from './takeover-data';
 import { loadTenantPage } from './tenant-data';
 import type { TenantPageData } from './tenant-data';
 import type { TenantsData } from './tenants-data';
@@ -917,11 +918,34 @@ export async function showShellDemo(): Promise<void> {
     const where = apartment === undefined ? {} : { apartment };
     renderTenant(outlet, { kind: 'loading', ...where });
     const retry = (): void => showTenant(outlet, apartmentId, tenantId);
-    tenantOf(apartmentId, tenantId).then(
-      (result) =>
+    const io = settlementIo;
+    const query = { apartmentId, tenantId, today: now().today as ISODate };
+    Promise.all([
+      tenantOf(apartmentId, tenantId),
+      // Read only when the page is: its errors are those of the page.
+      io === undefined ? undefined : loadTakeover(io.store, query),
+    ]).then(
+      ([result, takeover]) =>
         draw(
           result.status === 'loaded'
-            ? { kind: 'ready', page: result.page }
+            ? {
+                kind: 'ready',
+                page: result.page,
+                ...(io === undefined || takeover === undefined
+                  ? {}
+                  : {
+                      takeover: {
+                        data: takeover,
+                        actions: {
+                          register: (form) => registerTakeover(io, form),
+                          statement: (extraCharges) =>
+                            depositStatement(io.store, { ...query, extraCharges }),
+                          toast,
+                          reload: () => load(),
+                        },
+                      },
+                    }),
+              }
             : result.status === 'missing'
               ? { kind: 'missing', apartmentId }
               : { kind: 'error', reason: result.status, onRetry: retry, ...where },

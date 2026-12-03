@@ -63,6 +63,8 @@ const CONFIRMED_TRANSFER = 'transfer.confirm';
 const CONFIRMED_CLASS = 'outgoing.confirm';
 /** An outgoing registered as paid to a tenant (plan 54). */
 const TENANT_PAYMENT = 'outgoing.tenant';
+/** A takeover recorded on the page of a tenant (plan 56). */
+const TAKEOVER = 'tenancy.takeover';
 const SETTINGS = ['settings.save', 'consumption.settings', 'legal-rate.save'];
 /**
  * What a person wrote in «Scadenze e pagamenti» (plan 44) and in «Saldo tra conti» (plan 46):
@@ -86,6 +88,7 @@ const BY_HAND = new Set([
   // A «Tasse» debit assigned to cedolare or registro (plan 53).
   'tax.assign',
   TENANT_PAYMENT,
+  TAKEOVER,
   // The numbers of «Impostazioni» (plan 55).
   ...SETTINGS,
 ]);
@@ -172,6 +175,7 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused-tax-payment' &&
   result !== 'refused-tenant-payment' &&
   result !== 'refused-settings' &&
+  result !== 'refused-takeover' &&
   result !== 'refused-imu' &&
   result !== 'refused-imu-f24';
 
@@ -228,6 +232,9 @@ export type UndoAutomaticResult =
   /** The numbers of «Impostazioni» (plan 55). */
   | 'undone-settings'
   | 'refused-settings'
+  /** A takeover (plan 56). */
+  | 'undone-takeover'
+  | 'refused-takeover'
   /** A classification not taken back: its movement is assigned to a tax. */
   | 'refused-class-tax';
 
@@ -277,17 +284,19 @@ export async function undoAutomatic(
         ? 'refused-giro'
         : operation.kind === TENANT_PAYMENT
           ? 'refused-tenant-payment'
-          : SETTINGS.includes(operation.kind)
-            ? 'refused-settings'
-            : operation.kind === 'tax.assign'
-              ? 'refused-tax-payment'
-              : tax
-                ? 'refused-tax'
-                : operation.kind === 'imu.expected'
-                  ? 'refused-imu'
-                  : operation.kind === 'imu.assign'
-                    ? 'refused-imu-f24'
-                    : 'refused-change';
+          : operation.kind === TAKEOVER
+            ? 'refused-takeover'
+            : SETTINGS.includes(operation.kind)
+              ? 'refused-settings'
+              : operation.kind === 'tax.assign'
+                ? 'refused-tax-payment'
+                : tax
+                  ? 'refused-tax'
+                  : operation.kind === 'imu.expected'
+                    ? 'refused-imu'
+                    : operation.kind === 'imu.assign'
+                      ? 'refused-imu-f24'
+                      : 'refused-change';
     try {
       // The guards of the core's own command (`annulla-riconciliazione`): nothing live may
       // point at what the operation wrote.
@@ -312,7 +321,8 @@ export async function undoAutomatic(
       if (
         error instanceof ClosingUndoError ||
         // A payment of a closed period is undone only once the period is open again (F5).
-        (operation.kind === TENANT_PAYMENT && error instanceof ClosedPeriodError) ||
+        ((operation.kind === TENANT_PAYMENT || operation.kind === TAKEOVER) &&
+          error instanceof ClosedPeriodError) ||
         error instanceof UnreadableRecordsError ||
         /was already undone|depend on it|^Cannot undo:/.test(text)
       ) {
@@ -324,6 +334,7 @@ export async function undoAutomatic(
     if (operation.kind === CONFIRMED_TRANSFER) return 'undone-giro';
     if (operation.kind === CONFIRMED_CLASS) return 'undone-class';
     if (operation.kind === TENANT_PAYMENT) return 'undone-tenant-payment';
+    if (operation.kind === TAKEOVER) return 'undone-takeover';
     if (SETTINGS.includes(operation.kind)) return 'undone-settings';
     // In «Tasse e stime» the «voce» is the row, which stays: its own words.
     if (tax) return operation.kind === 'tax.confirm' ? 'undone-confirmation' : 'undone-estimate';
@@ -407,6 +418,10 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-settings': 'Annullato: le impostazioni sono come prima.',
   'refused-settings':
     'Non si può annullare: è già stato annullato, questa impostazione è cambiata dopo, o la cartella va controllata.',
+  'undone-takeover':
+    'Annullato: chi esce è di nuovo presente come prima. Il nome di chi entrava resta fra le persone conosciute.',
+  'refused-takeover':
+    'Non si può annullare: è già stato annullato, chi entra ha già pagamenti o dati suoi, il contratto è cambiato dopo, un periodo è chiuso, o la cartella va controllata.',
   'undone-tenant-payment': 'Annullato: il pagamento all’inquilino non c’è più.',
   'refused-tenant-payment':
     'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso (prima va riaperto), o la cartella va controllata.',

@@ -1,0 +1,271 @@
+/**
+ * «Subentro» (Figma 14, plan 56) on the page of a tenant: the panel that records who takes their
+ * place, and the statement of the deposit of who leaves, with the charges typed by the person.
+ */
+import { formatEuro } from '@bollette/core';
+import type { Cents, YearMonth } from '@bollette/core';
+import { amountField, fieldOf, formPanel, selectField, textInput } from './payables';
+import type { Field } from './payables';
+import type { ActionOutcome } from './settlement-data';
+import { routeHash } from './shell';
+import type {
+  DepositStatement,
+  ExtraCharge,
+  TakeoverData,
+  TakeoverForm,
+  TakeoverOptions,
+} from './takeover-data';
+import { button, el, monthName } from './view-util';
+
+export interface TakeoverActions {
+  register: (form: TakeoverForm) => Promise<ActionOutcome>;
+  /** The statement again, with these charges. */
+  statement: (extraCharges: readonly ExtraCharge[]) => Promise<DepositStatement>;
+  toast: (text: string) => void;
+  reload: () => void;
+}
+
+const NEW = 'nuova';
+
+function requiredText(id: string, label: string, error: string): Field<string> {
+  const read = (): string | null => {
+    const text = input.value.trim();
+    return say(text === '' ? error : '') ? text : null;
+  };
+  const input = textInput('', read);
+  const { wrap, say } = fieldOf(id, label, input, { required: true });
+  return { wrap, read };
+}
+
+function takeoverPanel(
+  options: TakeoverOptions,
+  actions: TakeoverActions,
+  onClose: () => void,
+): HTMLElement {
+  const month = selectField(
+    'subentro-mese',
+    `Ultimo mese di ${options.outName}`,
+    [['', 'Scegli il mese'], ...options.months.map((m) => [m, monthName(m)] as const)],
+    '',
+    { required: true, help: 'Chi entra comincia dal mese dopo, con la stessa camera.' },
+  );
+  const who = selectField(
+    'subentro-chi',
+    'Chi entra',
+    [
+      ['', 'Scegli la persona'],
+      [NEW, 'Una persona nuova…'],
+      ...options.people.map((p) => [p.id, p.name] as const),
+    ],
+    '',
+    { required: true },
+  );
+  const name = requiredText('subentro-nome', 'Nome di chi entra', 'Scrivi il nome di chi entra.');
+  name.wrap.hidden = true;
+  who.node.addEventListener('change', () => {
+    name.wrap.hidden = who.node.value !== NEW;
+  });
+  const now = (amount: Cents): string => `In euro. Chi esce: ${formatEuro(amount)} al mese.`;
+  const rent = amountField('subentro-affitto', true, undefined, {
+    label: 'Affitto al mese',
+    help: now(options.rent),
+    zero: true,
+  });
+  const forfait = amountField('subentro-forfait', true, undefined, {
+    label: 'Forfait spese al mese',
+    help: `${now(options.forfait)} Anche 0,00.`,
+    zero: true,
+  });
+  const deposit = amountField('subentro-caparra', false, undefined, {
+    label: 'Caparra attesa',
+    help: 'Facoltativa, in euro.',
+  });
+  return formPanel({
+    title: 'Registra un subentro',
+    intro: `${options.outName} esce${options.room === undefined ? '' : ` da ${options.room}`} e un’altra persona prende il posto, nello stesso contratto. Robin chiude la presenza di chi esce e apre quella di chi entra.`,
+    fields: [month.wrap, who.wrap, name.wrap, rent.wrap, forfait.wrap, deposit.wrap],
+    submit: 'Registra il subentro',
+    run: () => {
+      const goodMonth = month.say(month.node.value === '' ? 'Scegli il mese.' : '');
+      const goodWho = who.say(who.node.value === '' ? 'Scegli la persona.' : '');
+      const fresh = who.node.value === NEW;
+      const newName = fresh ? name.read() : undefined;
+      const r = rent.read();
+      const f = forfait.read();
+      const d = deposit.read();
+      if (!goodMonth || !goodWho || newName === null) return undefined;
+      if (r === null || r === undefined || f === null || f === undefined || d === null) {
+        return undefined;
+      }
+      return actions.register({
+        outTenancyId: options.outTenancyId,
+        lastMonth: month.node.value as YearMonth,
+        who: newName === undefined ? { tenantId: who.node.value } : { name: newName },
+        rent: r,
+        forfait: f,
+        ...(d === undefined ? {} : { deposit: d }),
+      });
+    },
+    actions,
+    onClose,
+  });
+}
+
+/** «Registra un subentro», with its panel below. */
+export function takeoverCard(options: TakeoverOptions, actions: TakeoverActions): HTMLElement {
+  const card = el('section', 'card takeover');
+  const title = el('h2', '', 'Subentro');
+  const slot = el('div', 'payables-slot');
+  const open = button('Registra un subentro', () => {
+    const panel = takeoverPanel(options, actions, () => {
+      slot.replaceChildren();
+      open.focus();
+    });
+    slot.replaceChildren(panel);
+    panel.querySelector<HTMLElement>('h2')?.focus();
+  });
+  open.className = 'btn btn-outline';
+  const way = el('div');
+  way.append(open);
+  card.append(
+    title,
+    el('p', 'muted', 'Quando un’altra persona prende il posto prima della fine del contratto.'),
+    way,
+    slot,
+  );
+  return card;
+}
+
+const linesOf = (lines: readonly ExtraCharge[]): HTMLElement[] =>
+  lines.map((line) => {
+    const row = el('div', 'statement-line');
+    row.append(
+      el('dt', '', line.label),
+      el('dd', line.amount < 0 ? 'amount negative' : 'amount', formatEuro(line.amount)),
+    );
+    return row;
+  });
+
+/** The statement of the deposit, line by line as the core gives it. */
+export function depositCard(first: DepositStatement, actions: TakeoverActions): HTMLElement {
+  const card = el('section', 'card deposit');
+  const heading = el('h2', '', 'Prospetto della caparra');
+  heading.tabIndex = -1;
+  const charges: ExtraCharge[] = [];
+  const body = el('div', 'deposit-body');
+  const slot = el('div', 'payables-slot');
+  const close = (): void => {
+    slot.replaceChildren();
+    body.querySelector('button')?.focus();
+  };
+  /** The same card with other charges; nothing is written. */
+  const recompute = async (next: ExtraCharge[]): Promise<ActionOutcome> => {
+    const statement = await actions.statement(next);
+    charges.splice(0, charges.length, ...next);
+    slot.replaceChildren();
+    draw(statement);
+    heading.focus({ preventScroll: true });
+    return { ok: true, text: 'Prospetto aggiornato.' };
+  };
+  const openCharge = (): void => {
+    const label = requiredText('trattenuta-voce', 'Voce', 'Scrivi di che cosa si tratta.');
+    const amount = amountField('trattenuta-importo', true);
+    const panel = formPanel({
+      title: 'Aggiungi una trattenuta',
+      intro:
+        'Si toglie da quello che torna a chi esce. Non viene salvata: serve a questo prospetto.',
+      fields: [label.wrap, amount.wrap],
+      submit: 'Aggiungi',
+      run: () => {
+        const text = label.read();
+        const value = amount.read();
+        return text === null || value === null || value === undefined
+          ? undefined
+          : recompute([...charges, { label: text, amount: value }]);
+      },
+      actions: { toast: actions.toast, reload: () => undefined },
+      onClose: close,
+    });
+    slot.replaceChildren(panel);
+    panel.querySelector<HTMLElement>('h2')?.focus();
+  };
+  const draw = (statement: DepositStatement): void => {
+    const parts: HTMLElement[] = [];
+    if (statement.state === 'refused') {
+      const text = el('p', '', statement.text);
+      if (statement.rates === true) {
+        const link = el('a', '', 'Scrivilo in Impostazioni');
+        link.href = routeHash({ page: 'impostazioni' });
+        text.append(' ', link, '.');
+      }
+      parts.push(text);
+      if (statement.toRequest.length > 0) {
+        const list = el('dl', 'statement');
+        list.append(...linesOf(statement.toRequest));
+        parts.push(el('p', 'muted', 'Da richiedere o da verificare a parte:'), list);
+      }
+    } else {
+      const list = el('dl', 'statement');
+      const total = el('div', 'statement-line statement-total');
+      total.append(
+        el('dt', '', 'Saldo'),
+        el('dd', statement.total < 0 ? 'amount negative' : 'amount', formatEuro(statement.total)),
+      );
+      list.append(...linesOf(statement.lines), total);
+      parts.push(list);
+      if (statement.waiting > 0) {
+        parts.push(
+          el(
+            'p',
+            'muted',
+            statement.waiting === 1
+              ? 'Una spesa da recuperare non è ancora pagata: non è nel saldo.'
+              : `${String(statement.waiting)} spese da recuperare non sono ancora pagate: non sono nel saldo.`,
+          ),
+        );
+      }
+      if (statement.toCheck.length > 0) {
+        const check = el('dl', 'statement');
+        check.append(...linesOf(statement.toCheck));
+        parts.push(el('p', 'muted', 'Da verificare, non nel saldo:'), check);
+      }
+    }
+    const buttons = el('div', 'deposit-actions');
+    if (statement.state === 'computed') {
+      const add = button('Aggiungi una trattenuta', openCharge);
+      add.className = 'btn btn-outline';
+      buttons.append(add);
+    }
+    if (charges.length > 0) {
+      const remove = button('Togli le trattenute aggiunte', () => {
+        remove.disabled = true;
+        recompute([]).then(
+          (outcome) => actions.toast(outcome.text),
+          () => {
+            remove.disabled = false;
+            actions.toast('Non è stato possibile ricalcolare. Riprova tra poco.');
+          },
+        );
+      });
+      remove.className = 'btn btn-outline';
+      buttons.append(remove);
+    }
+    if (buttons.childElementCount > 0) parts.push(buttons);
+    body.replaceChildren(...parts);
+  };
+  draw(first);
+  card.append(heading, body, slot);
+  return card;
+}
+
+/** The cards under the head of the page: the deposit of who leaves, the takeover to record. */
+export function takeoverCards(
+  data: TakeoverData,
+  leaving: boolean,
+  actions: TakeoverActions,
+): HTMLElement[] {
+  return [
+    ...(leaving ? [depositCard(data.statement, actions)] : []),
+    ...(data.options === undefined ? [] : [takeoverCard(data.options, actions)]),
+  ];
+}

@@ -253,3 +253,13 @@ Chiesto il 3 dicembre 2026 (piano 53, R446).
 - Perché: la schermata 18 (piano 55) le disegna o le nomina. Oggi non ci sono: le voci sono nascoste.
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G26 Subentro (14)
+
+Chiesto il 3 dicembre 2026 (piano 56, R449).
+
+- **Una operazione sola**: scrivere insieme la persona nuova e il subentro (oggi `saveTenant` e poi `recordTakeover`, con il ritiro della prima se la seconda è rifiutata).
+- **I dati della schermata**: consegna delle chiavi, stato dei locali, pagante abituale di chi entra, imposta di subentro, trattenute salvate e data di invio del prospetto non hanno un posto nei dati.
+- **Conguaglio provvisorio di chi esce** (passo 2): regola di calcolo da decidere con user1.
+- Priorità: media
+- Risposta del coordinatore:
