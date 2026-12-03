@@ -989,8 +989,9 @@ export async function showShellDemo(): Promise<void> {
     loadHistory((label) => settlement(apartmentId, label), now().today).then(
       (result) => {
         if (result.status === 'loaded') draw({ kind: 'ready', apartmentId, rows: result.rows });
-        else if (result.status === 'not-computable') draw({ kind: 'not-computable' });
-        else if (result.status === 'missing' || result.status === 'no-period') {
+        else if (result.status === 'not-computable' || result.status === 'missing') {
+          draw({ kind: result.status });
+        } else if (result.status === 'no-period') {
           draw({ kind: 'ready', apartmentId, rows: [] });
         } else draw({ kind: 'error', reason: result.status, onRetry: retry });
       },

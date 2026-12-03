@@ -109,26 +109,58 @@ describe('renderHistory', () => {
       'Inviato, saldi da ricevere o da rendere',
     );
     expect(texts('.list-detail', last)[0]).toBe('da ottobre 2025 a settembre 2026');
-    expect(texts('.list-detail', last)[1]).toMatch(
+    expect(texts('.list-detail', last)[2]).toMatch(
       /^inviato il \d\d\/\d\d\/\d{4}, saldati \d di 6$/,
     );
     expect(texts('thead th')).toHaveLength(6);
     expect(outlet.textContent).toContain('non ci sono ancora');
   });
 
+  it('tells a period to close, one reopened, one in course and a supplementary left', async () => {
+    const [, year] = await rows();
+    const view = year?.view;
+    if (year === undefined || view === undefined) throw new Error('no view');
+    const strip = (r: (typeof view.rows)[number]) => {
+      const copy = { ...r };
+      delete copy.settle;
+      return copy;
+    };
+    const word = (over: boolean, step: typeof view.step, settle = false): string | undefined => {
+      const list = view.rows.map((r) =>
+        settle ? { ...r, settle: { main: 0 as never, supplementary: 100 as never } } : strip(r),
+      );
+      renderHistory(outlet, {
+        kind: 'ready',
+        apartmentId: 'a',
+        rows: [{ ...year, over, view: { ...view, step, rows: list } }],
+      });
+      return outlet.querySelector('tbody [role=img]')?.getAttribute('aria-label') ?? undefined;
+    };
+    expect(word(false, { state: 'provisional' })).toBe('In corso, calcolo provvisorio');
+    expect(word(true, { state: 'provisional' })).toBe('Finito, da chiudere');
+    expect(word(true, { state: 'provisional', reopenedOn: '2026-11-02' })).toBe(
+      'Riaperto, da chiudere di nuovo',
+    );
+    const settled = { state: 'settled', closedOn: '2026-10-10', settled: 6 } as const;
+    expect(word(true, settled)).toBe('Saldato da tutti');
+    expect(word(true, settled, true)).toBe('Saldato, resta un conguaglio supplementare');
+  });
+
   it('says what cannot be computed with «—» and no figure', () => {
     renderHistory(outlet, {
       kind: 'ready',
       apartmentId: 'a',
-      rows: [{ period: PERIODS[0] as PeriodChoice }],
+      rows: [{ period: PERIODS[0] as PeriodChoice, over: true }],
     });
     expect(texts('tbody td.num')).toEqual(['—', '—', '—', '—']);
-    expect(texts('tbody .list-detail')).toContain('non si può calcolare ora');
+    expect(texts('tbody .list-detail')).toContain('Non si può calcolare ora');
   });
 
   it('says when there is nothing, when it loads and when it fails', () => {
     renderHistory(outlet, { kind: 'ready', apartmentId: 'a', rows: [] });
     expect(outlet.textContent).toContain('Non c’è ancora un periodo');
+    renderHistory(outlet, { kind: 'missing' });
+    expect(outlet.textContent).toContain('non è nel gruppo');
     renderHistory(outlet, { kind: 'not-computable' });
     expect(outlet.textContent).toContain('non si possono calcolare');
     renderHistory(outlet, { kind: 'loading' });

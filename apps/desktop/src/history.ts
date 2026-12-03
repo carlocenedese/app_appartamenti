@@ -8,12 +8,7 @@ import { legendHeader } from './apartments';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { periodName } from './settlement';
-import type {
-  PeriodChoice,
-  SettlementData,
-  SettlementStep,
-  SettlementView,
-} from './settlement-data';
+import type { PeriodChoice, SettlementData, SettlementView } from './settlement-data';
 import { routeHash } from './shell';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
@@ -22,6 +17,8 @@ import { day, el, monthName } from './view-util';
 /** `view` absent: the core cannot compute that period now. */
 export interface HistoryRow {
   period: PeriodChoice;
+  /** Its last month is past. */
+  over: boolean;
   view?: SettlementView;
 }
 
@@ -38,13 +35,15 @@ export async function loadHistory(
   if (first.status !== 'loaded' && first.status !== 'period-refused') {
     return { status: first.status };
   }
+  const month = today.slice(0, 7);
   const rows: HistoryRow[] = [];
   for (const period of [...first.periods].reverse()) {
-    if (period.from > today.slice(0, 7)) continue;
+    if (period.from > month) continue;
+    const over = period.to < month;
     const data = await read(period.label);
-    if (data.status === 'loaded') rows.push({ period, view: data.view });
+    if (data.status === 'loaded') rows.push({ period, over, view: data.view });
     else if (data.status === 'period-refused' || data.status === 'not-computable') {
-      rows.push({ period });
+      rows.push({ period, over });
     } else return { status: data.status };
   }
   return { status: 'loaded', rows };
@@ -55,26 +54,45 @@ export type HistoryState =
   | Extract<HomeState, { kind: 'error' }>
   /** No settlement can be read: the contracts or the tenants are to look at. */
   | { kind: 'not-computable' }
+  | { kind: 'missing' }
   | { kind: 'ready'; apartmentId: string; rows: readonly HistoryRow[] };
 
-const STEPS: Record<SettlementStep['state'], Signed> = {
+const SIGNS = {
   settled: ['ok', 'Saldato da tutti'],
+  supplementary: ['partial', 'Saldato, resta un conguaglio supplementare'],
   sent: ['partial', 'Inviato, saldi da ricevere o da rendere'],
   closed: ['todo', 'Chiuso, da inviare'],
-  provisional: ['soon', 'Provvisorio'],
-};
-const UNKNOWN: Signed = ['dash', 'Non si può calcolare ora'];
+  toClose: ['todo', 'Finito, da chiudere'],
+  toCloseAgain: ['todo', 'Riaperto, da chiudere di nuovo'],
+  provisional: ['soon', 'In corso, calcolo provvisorio'],
+  unknown: ['dash', 'Non si può calcolare ora'],
+} as const satisfies Record<string, Signed>;
 
-const stepText = (view: SettlementView): string => {
+function situation({ view, over }: HistoryRow): Signed {
+  if (view === undefined) return SIGNS.unknown;
   const { step } = view;
   if (step.state === 'provisional') {
-    return step.reopenedOn === undefined ? 'provvisorio' : `riaperto il ${day(step.reopenedOn)}`;
+    if (step.reopenedOn !== undefined) return SIGNS.toCloseAgain;
+    return over ? SIGNS.toClose : SIGNS.provisional;
+  }
+  // Every main settlement is marked, and a late bill left something more.
+  if (step.state === 'settled' && view.rows.some((r) => r.settle !== undefined)) {
+    return SIGNS.supplementary;
+  }
+  return SIGNS[step.state];
+}
+
+/** What the sign does not say: the days and how many have settled. */
+function detail(view: SettlementView): string | undefined {
+  const { step } = view;
+  if (step.state === 'provisional') {
+    return step.reopenedOn === undefined ? undefined : `riaperto il ${day(step.reopenedOn)}`;
   }
   const settled = `saldati ${String(step.settled)} di ${String(view.rows.length)}`;
   return step.sentOn === undefined
     ? `chiuso il ${day(step.closedOn)}, ${settled}`
     : `inviato il ${day(step.sentOn)}, ${settled}`;
-};
+}
 
 const money = (amount: Cents): HTMLElement =>
   el('span', amount < 0 ? 'amount negative' : 'amount', formatEuro(amount));
@@ -88,7 +106,7 @@ function table(apartmentId: string, rows: readonly HistoryRow[]): HTMLElement {
   const headRow = el('tr');
   headRow.append(
     th('Periodo'),
-    legendHeader('Stato', 'history-legend', legendOf([...Object.values(STEPS), UNKNOWN])),
+    legendHeader('Stato', 'history-legend', legendOf(Object.values(SIGNS))),
     th('Inquilini', 'num'),
     th('Costi', 'num'),
     th('Forfait', 'num'),
@@ -97,7 +115,9 @@ function table(apartmentId: string, rows: readonly HistoryRow[]): HTMLElement {
   const thead = el('thead');
   thead.append(headRow);
   const body = el('tbody');
-  for (const { period, view } of rows) {
+  for (const row of rows) {
+    const { period, view } = row;
+    const sign = situation(row);
     const tr = el('tr');
     const which = el('th');
     which.scope = 'row';
@@ -111,10 +131,12 @@ function table(apartmentId: string, rows: readonly HistoryRow[]): HTMLElement {
     which.append(
       link,
       el('span', 'list-detail', `da ${monthName(period.from)} a ${monthName(period.to)}`),
-      el('span', 'list-detail', view === undefined ? 'non si può calcolare ora' : stepText(view)),
+      el('span', 'list-detail', sign[1]),
     );
+    const more = view === undefined ? undefined : detail(view);
+    if (more !== undefined) which.append(el('span', 'list-detail', more));
     const state = el('td', 'state');
-    state.append(signOf(view === undefined ? UNKNOWN : STEPS[view.step.state]));
+    state.append(signOf(sign));
     const num = (node: HTMLElement | string): HTMLElement => {
       const td = el('td', 'num');
       td.append(node);
@@ -150,6 +172,10 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
   outlet.removeAttribute('aria-busy');
   if (state.kind === 'error') {
     outlet.replaceChildren(failure(state));
+    return;
+  }
+  if (state.kind === 'missing') {
+    outlet.replaceChildren(el('p', 'muted', 'Questo appartamento non è nel gruppo.'));
     return;
   }
   if (state.kind === 'not-computable') {
