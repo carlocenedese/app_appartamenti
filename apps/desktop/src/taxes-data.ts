@@ -2,15 +2,19 @@
  * «Tasse e stime» (Figma 17, plan 49; spec §34): for each taxpayer the table the core computes
  * (`loadTaxTable`): estimate, paid, still expected, difference and state of five voci. Nothing is
  * summed or decided here: the state and the difference are the core's, the view only names the
- * apartments. Read only: the writes come with the next plan.
+ * apartments. The writes (plan 50): the estimates, the copy of the year before, the confirmation of
+ * a discrepancy, the file for the commercialista; each answers in words, never the core's text.
  */
 import {
   ApartmentSchema,
   ImuYearSchema,
   TaxEstimateSchema,
   UnreadableRecordsError,
+  confirmTaxDiscrepancy,
+  copyPreviousTaxYear,
   loadAll,
   loadTaxTable,
+  setTaxEstimate,
 } from '@bollette/core';
 import type {
   Cents,
@@ -22,6 +26,9 @@ import type {
   TaxYearWarning,
   TaxpayerTable,
 } from '@bollette/core';
+import { writeTaxExcel } from './documents';
+import type { ActionOutcome, SettlementIo } from './settlement-data';
+import { list } from './view-util';
 
 export interface TaxLine {
   voce: TaxVoice;
@@ -37,17 +44,21 @@ export interface TaxLine {
   /** IMU known by its annual total: its F24s against that total. */
   annualDifference?: Cents;
   /** The cedolare the contracts suggest (R182): to be confirmed, never in the other amounts. */
-  proposals: { apartment: string; amount: Cents }[];
+  proposals: { apartmentId: string; apartment: string; amount: Cents }[];
+  /** The estimate each apartment has for the voce and year, by apartment id. */
+  estimates: Record<string, Cents>;
 }
 
 export interface TaxpayerView {
   /** The `locatore` of its apartments (personal data: shown, never logged). */
   taxpayer: string;
-  /** The names of its apartments, in the order of the Home. */
-  apartments: string[];
+  /** Its apartments, by name as the Home lists them. */
+  apartments: { id: string; name: string }[];
   rows: TaxLine[];
   /** The start-of-year warning of the core: no estimate at all in the year of today. */
   noEstimates: boolean;
+  /** With that warning: the year before has estimates to copy (the core says so). */
+  canCopy: boolean;
 }
 
 export type TaxesData =
@@ -67,12 +78,19 @@ export function taxesView(input: {
   /** Always about the year of today, whatever year the tables are of. */
   warnings: readonly TaxYearWarning[];
   apartments: readonly { id: string; name: string }[];
+  /** The year of the tables, and the live estimates (of any year). */
+  year: string;
+  estimates: readonly { apartmentId: string; year: string; voce: TaxVoice; amount: Cents }[];
 }): TaxpayerView[] {
   const nameOf = new Map(input.apartments.map((a) => [a.id, a.name]));
   const name = (id: string): string => nameOf.get(id) ?? '';
+  const same = (ids: readonly string[], other: readonly string[]): boolean =>
+    ids.join('\u0000') === other.join('\u0000');
   return input.tables.map((table) => ({
     taxpayer: table.taxpayer,
-    apartments: table.apartmentIds.map(name).sort((a, b) => a.localeCompare(b, 'it')),
+    apartments: table.apartmentIds
+      .map((id) => ({ id, name: name(id) }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'it')),
     rows: table.rows.map((row): TaxLine => ({
       voce: row.voce,
       state: row.state,
@@ -83,13 +101,26 @@ export function taxesView(input: {
       ...(row.difference === undefined ? {} : { difference: row.difference }),
       ...(row.annualDifference === undefined ? {} : { annualDifference: row.annualDifference }),
       proposals: (row.cedolareProposals ?? [])
-        .map((p) => ({ apartment: name(p.apartmentId), amount: p.amount }))
+        .map((p) => ({
+          apartmentId: p.apartmentId,
+          apartment: name(p.apartmentId),
+          amount: p.amount,
+        }))
         .sort((a, b) => a.apartment.localeCompare(b.apartment, 'it')),
+      estimates: Object.fromEntries(
+        input.estimates
+          .filter(
+            (e) =>
+              e.year === input.year &&
+              e.voce === row.voce &&
+              table.apartmentIds.includes(e.apartmentId),
+          )
+          .map((e) => [e.apartmentId, e.amount]),
+      ),
     })),
     // The warning names the apartments of one taxpayer: the same ones, the same taxpayer.
-    noEstimates: input.warnings.some(
-      (w) => w.apartmentIds.join('\u0000') === table.apartmentIds.join('\u0000'),
-    ),
+    noEstimates: input.warnings.some((w) => same(w.apartmentIds, table.apartmentIds)),
+    canCopy: input.warnings.some((w) => w.canCopy && same(w.apartmentIds, table.apartmentIds)),
   }));
 }
 
@@ -109,23 +140,219 @@ export async function loadTaxes(
     const result = await loadTaxTable(store, { year, today: query.today });
     // A year that is no year is never asked from the screen: the years come from the list.
     if (result.status === 'refused') return { status: 'inconsistent' };
+    const estimates = (await loadAll(store, 'taxEstimate', TaxEstimateSchema)).records;
     return {
       status: 'loaded',
       year,
       thisYear,
       years: taxYears(thisYear, [
         year,
-        ...(await loadAll(store, 'taxEstimate', TaxEstimateSchema)).records.map((e) => e.year),
+        ...estimates.map((e) => e.year),
         ...(await loadAll(store, 'imuYear', ImuYearSchema)).records.map((y) => y.year),
       ]),
       tables: taxesView({
         tables: result.tables,
         warnings: result.warnings,
         apartments: (await loadAll(store, 'apartment', ApartmentSchema)).records,
+        year,
+        estimates,
       }),
     };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
     throw error;
   }
+}
+
+// --- The writes (plan 50) ------------------------------------------------------------------------
+
+const BLOCKED = 'La cartella va controllata: per ora non si può scrivere.';
+const GONE = 'Un appartamento non c’è più: ricarica la pagina.';
+
+/** One apartment of a write, with the name the answer says. */
+export interface EstimateChange {
+  apartmentId: string;
+  apartment: string;
+  amount: Cents;
+}
+
+/**
+ * «Salva» of the panel of a voce: one `setTaxEstimate` for each apartment given (the panel gives
+ * only the changed ones), in turn. The core has no write for several estimates: at the first
+ * refusal or failure it stops, and what was saved before is said and read again (`ok`).
+ */
+export async function saveEstimates(
+  io: SettlementIo,
+  input: { year: string; voce: TaxVoice; changes: readonly EstimateChange[] },
+): Promise<ActionOutcome> {
+  const saved: string[] = [];
+  for (const [index, change] of input.changes.entries()) {
+    let why = 'Non è stato possibile salvare.';
+    try {
+      const result = await setTaxEstimate(
+        io.store,
+        {
+          apartmentId: change.apartmentId,
+          year: input.year,
+          voce: input.voce,
+          amount: change.amount,
+        },
+        io.profileId,
+        io.clock,
+        io.newId,
+      );
+      if (result.status !== 'refused') {
+        if (result.status === 'saved') saved.push(change.apartment);
+        continue;
+      }
+      if (result.reason === 'inconsistent-store') why = BLOCKED;
+      if (result.reason === 'unknown-apartment') why = GONE;
+    } catch (error) {
+      // Nothing written yet: the panel says to try again. After a write the page must be read.
+      if (saved.length === 0) throw error;
+    }
+    if (saved.length === 0) return { ok: false, text: why };
+    // The ones after the refused one were not tried: said too, the page is read again.
+    const rest = input.changes.slice(index).map((c) => c.apartment);
+    return {
+      ok: true,
+      text: `Salvata la stima di ${list(saved)}; ${rest.length === 1 ? 'quella' : 'quelle'} di ${list(rest)} no. ${why}`,
+    };
+  }
+  if (saved.length === 0) return { ok: false, text: 'Nessuna stima cambiata.' };
+  return {
+    ok: true,
+    text:
+      saved.length === 1
+        ? 'Stima salvata. Si annulla da Notifiche.'
+        : `Stime salvate: ${String(saved.length)}. Si annullano da Notifiche, una per una.`,
+  };
+}
+
+/**
+ * «Copia le stime dell'anno prima» for the apartments of one taxpayer: the core copies one
+ * apartment or all of them, and «all» would touch the other taxpayer, so one call for each.
+ * Nothing is ever overwritten (`year-not-empty`).
+ */
+export async function copyEstimates(
+  io: SettlementIo,
+  input: { year: string; apartments: readonly { id: string; name: string }[] },
+): Promise<ActionOutcome> {
+  const before = String(Number(input.year) - 1);
+  const copied: string[] = [];
+  const none: string[] = [];
+  // An estimate typed since the page was drawn (the button is there only without any).
+  const full: string[] = [];
+  // Copied already, or an estimate in the way: the page showed what is no longer true.
+  let stale = false;
+  const end = (stop?: string): ActionOutcome => {
+    const rest = [
+      none.length === 0 || copied.length === 0
+        ? ''
+        : `Nel ${before} non c’erano stime per ${list(none)}.`,
+      full.length === 0
+        ? ''
+        : `${list(full)}: c’è già una stima nel ${input.year}, non si sovrascrive nulla.`,
+      stop ?? '',
+    ]
+      .filter((text) => text !== '')
+      .join(' ');
+    if (copied.length === 0) {
+      return rest !== ''
+        ? { ok: stale, text: rest }
+        : stale
+          ? { ok: true, text: `Le stime del ${before} erano già copiate: la pagina è aggiornata.` }
+          : { ok: false, text: `Nel ${before} non ci sono stime da copiare.` };
+    }
+    const undo =
+      copied.length === 1
+        ? 'Si annullano da Notifiche.'
+        : 'Si annullano da Notifiche, un appartamento alla volta.';
+    return {
+      ok: true,
+      text: `Copiate le stime del ${before} per ${list(copied)}: controllale. ${undo}${rest === '' ? '' : ` ${rest}`}`,
+    };
+  };
+  for (const [index, flat] of input.apartments.entries()) {
+    // What stops the copy names the apartments not tried, as `saveEstimates`.
+    const left = list(input.apartments.slice(index).map((a) => a.name));
+    let result;
+    try {
+      result = await copyPreviousTaxYear(
+        io.store,
+        { year: input.year, apartmentId: flat.id },
+        io.profileId,
+        io.clock,
+        io.newId,
+      );
+    } catch (error) {
+      if (copied.length === 0) throw error;
+      return end(`Per ${left} non è stato possibile copiarle.`);
+    }
+    if (result.status === 'copied') copied.push(flat.name);
+    else if (result.status === 'unchanged') stale = true;
+    else if (result.reason === 'nothing-to-copy') none.push(flat.name);
+    else if (result.reason === 'year-not-empty') {
+      stale = true;
+      full.push(flat.name);
+    } else {
+      return end(
+        `${copied.length === 0 ? '' : `Per ${left} no. `}${result.reason === 'inconsistent-store' ? BLOCKED : GONE}`,
+      );
+    }
+  }
+  return end();
+}
+
+/**
+ * «Conferma la differenza»: a note on a row in «Discrepanza». A row that is no longer one is said
+ * and read again (`ok`): the page showed what is not true any more.
+ */
+export async function confirmDifference(
+  io: SettlementIo,
+  input: { apartmentId: string; year: string; voce: TaxVoice; note: string },
+): Promise<ActionOutcome> {
+  const result = await confirmTaxDiscrepancy(io.store, input, io.profileId, io.clock, io.newId);
+  if (result.status !== 'refused') {
+    return { ok: true, text: 'Differenza confermata. Si annulla da Notifiche.' };
+  }
+  if (result.reason === 'no-discrepancy') {
+    return { ok: true, text: 'Questa voce non è più una discrepanza: la pagina è aggiornata.' };
+  }
+  return {
+    ok: false,
+    text:
+      result.reason === 'inconsistent-store'
+        ? BLOCKED
+        : result.reason === 'bad-note'
+          ? 'Scrivi una nota.'
+          : 'Non è stato possibile confermare la differenza.',
+  };
+}
+
+/** «Esporta per il commercialista»: the file of `year`, never over an existing one. */
+export async function exportTaxes(
+  io: Pick<SettlementIo, 'store'>,
+  input: { year: string; today: ISODate },
+): Promise<ActionOutcome> {
+  const result = await writeTaxExcel(io.store, input);
+  if (result.status === 'written') {
+    return { ok: true, text: `File per il commercialista salvato in ${result.path}.` };
+  }
+  const reason = result.status === 'failed' ? undefined : result.reason;
+  return {
+    ok: false,
+    text:
+      reason === 'file-exists'
+        ? `Il file del ${input.year} c’è già: spostalo o rinominalo per farne uno nuovo.`
+        : reason === 'newer-data'
+          ? 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.'
+          : reason === 'inconsistent-store'
+            ? BLOCKED
+            : reason === 'bad-default-folder'
+              ? 'La cartella del file non si può usare: controlla che non ci sia un file con lo stesso nome.'
+              : reason === 'write-interrupted'
+                ? 'La scrittura si è interrotta: cancella il file a metà e riprova.'
+                : 'Non è stato possibile creare il file.',
+  };
 }

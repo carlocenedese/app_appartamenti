@@ -23,12 +23,32 @@
   flex-direction: column;
   gap: var(--spazio-12);
 }
+/* The year and the file for the commercialista, at the end of the head. */
+.taxes-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-12);
+}
 /* A warning above the table, in the colours of «da fare»: it blocks nothing. */
 .taxes-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spazio-8) var(--spazio-16);
   padding: var(--spazio-12) var(--spazio-16);
   border-radius: var(--raggio-medio);
   background: var(--stato-da-fare-fondo);
   color: var(--stato-da-fare-testo);
+}
+.taxes-notice p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+.shell .taxes-table .action {
+  width: 1%;
+  white-space: nowrap;
 }
 /* The voce takes the room the amounts leave: what is under its name wraps there. */
 .shell .taxes-table .voce {

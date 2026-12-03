@@ -72,6 +72,10 @@ const BY_HAND = new Set([
   MANUAL_TRANSFER,
   CONFIRMED_TRANSFER,
   CONFIRMED_CLASS,
+  // «Tasse e stime» (plan 50).
+  'tax.estimate',
+  'tax.copy',
+  'tax.confirm',
 ]);
 
 /** The ids of the records of `kind` an automatic run wrote. */
@@ -150,7 +154,8 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused-run' &&
   result !== 'refused-change' &&
   result !== 'refused-giro' &&
-  result !== 'refused-class';
+  result !== 'refused-class' &&
+  result !== 'refused-tax';
 
 export type UndoAutomaticResult =
   | 'undone'
@@ -181,7 +186,12 @@ export type UndoAutomaticResult =
   /** Not taken back: undone already, its other movement tied to it since, or the folder to repair. */
   | 'refused-giro'
   /** Not taken back: the item was changed since, or the folder is to repair. */
-  | 'refused-change';
+  | 'refused-change'
+  /** «Tasse e stime» (plan 50): estimates (typed or copied) or a confirmation taken back. */
+  | 'undone-estimate'
+  | 'undone-confirmation'
+  /** Not taken back: the same estimate or confirmation was written again since. */
+  | 'refused-tax';
 
 /**
  * Undoes `operationId`: a registration made by itself (its PDF goes back), the payments of an
@@ -222,7 +232,13 @@ export async function undoAutomatic(
   if (operation !== undefined && BY_HAND.has(operation.kind)) {
     // A confirmed transfer changes only when Robin ties its other movement to it: a change with
     // no «Annulla» of its own, so the refusal does not send the person to look for one.
-    const refused = operation.kind === CONFIRMED_TRANSFER ? 'refused-giro' : 'refused-change';
+    const tax = operation.kind.startsWith('tax.');
+    const refused =
+      operation.kind === CONFIRMED_TRANSFER
+        ? 'refused-giro'
+        : tax
+          ? 'refused-tax'
+          : 'refused-change';
     try {
       // The guards of the core's own command (`annulla-riconciliazione`): nothing live may
       // point at what the operation wrote.
@@ -251,6 +267,8 @@ export async function undoAutomatic(
     if (operation.kind === MANUAL_TRANSFER) return 'undone-transfer';
     if (operation.kind === CONFIRMED_TRANSFER) return 'undone-giro';
     if (operation.kind === CONFIRMED_CLASS) return 'undone-class';
+    // In «Tasse e stime» the «voce» is the row, which stays: its own words.
+    if (tax) return operation.kind === 'tax.confirm' ? 'undone-confirmation' : 'undone-estimate';
     return operation.changes.every((c) => c.before === undefined) ? 'undone-new' : 'undone-change';
   }
   if (operation === undefined || !AUTO.has(operation.kind)) return 'refused';
@@ -321,6 +339,11 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Non si può annullare: è già stato annullato, Robin gli ha collegato l’altro movimento, o la cartella va controllata.',
   'refused-change':
     'Non si può annullare: prima vanno annullate le modifiche fatte dopo su questa voce, o la cartella va controllata.',
+  'undone-estimate': 'Annullato: le stime sono tornate com’erano prima.',
+  'undone-confirmation':
+    'Annullato: la differenza è di nuovo da confermare, o vale la conferma di prima.',
+  'refused-tax':
+    'Non si può annullare: è già stato annullato, prima va annullato quello che è stato scritto dopo sulle stesse stime o sulla stessa conferma, o la cartella va controllata.',
   'undone-empty-left':
     'Registrazione annullata. Il PDF è rimasto nella cartella della bolletta e in Da_smistare ' +
     "c'è un file vuoto con il suo nome: togli il file vuoto e sposta il PDF in Da_smistare.",

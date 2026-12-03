@@ -1,7 +1,9 @@
 /**
  * «Tasse e stime» (Figma 17, plan 49): for one taxpayer and one year, the five voci with estimate,
  * paid, still expected, difference and state. A view over `taxesView`: it formats, the state and
- * the difference are the core's. No total (the core gives none) and no action yet: read only.
+ * the difference are the core's. No total (the core gives none). The writes (plan 50): the
+ * estimate of a voce, the copy of the year before, the confirmation of a discrepancy, the file for
+ * the commercialista; each is one action of the frame, said by a toast.
  */
 import { formatEuro } from '@bollette/core';
 import type { Cents, TaxReason, TaxRowState, TaxVoice } from '@bollette/core';
@@ -9,13 +11,31 @@ import { legendHeader } from './apartments';
 import { select } from './bills';
 import { dash, failure, placeholder } from './home';
 import type { HomeState } from './home';
+import { amountField, formPanel, textField } from './payables';
+import type { ActionOutcome } from './settlement-data';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
-import type { TaxLine, TaxpayerView } from './taxes-data';
+import type { EstimateChange, TaxLine, TaxpayerView } from './taxes-data';
 import { el, list } from './view-util';
+
+/** The writes of the page: the frame knows the year shown and the day. */
+export interface TaxActions {
+  estimate: (voce: TaxVoice, changes: readonly EstimateChange[]) => Promise<ActionOutcome>;
+  copy: (apartments: TaxpayerView['apartments']) => Promise<ActionOutcome>;
+  confirm: (apartmentId: string, voce: TaxVoice, note: string) => Promise<ActionOutcome>;
+  exportFile: () => Promise<ActionOutcome>;
+  toast: (text: string) => void;
+  /** Reads the page again after a write. */
+  reload: () => void;
+}
+
+const AGAIN = 'Non è stato possibile: riprova.';
 
 type Ready = {
   kind: 'ready';
+  actions: TaxActions;
+  /** After a write: the keyboard goes back to the title of the page. */
+  focusTitle?: boolean;
   year: string;
   thisYear: string;
   years: readonly string[];
@@ -111,7 +131,122 @@ export function discrepancyText(row: TaxLine): string {
 const amount = (value: Cents | undefined): HTMLElement =>
   value === undefined ? dash('Importo non disponibile') : el('span', 'amount', formatEuro(value));
 
-function rowOf(row: TaxLine): HTMLElement {
+/**
+ * A write with no panel: the button waits, the toast says, a write of data reads the page again
+ * (`reload`; the file for the commercialista is no data, and an open panel stays).
+ */
+function act(
+  button: HTMLButtonElement,
+  actions: TaxActions,
+  run: () => Promise<ActionOutcome>,
+  reload = true,
+) {
+  button.addEventListener('click', () => {
+    button.disabled = true;
+    void run().then(
+      (outcome) => {
+        actions.toast(outcome.text);
+        if (outcome.ok && reload) actions.reload();
+        button.disabled = false;
+      },
+      () => {
+        actions.toast(AGAIN);
+        button.disabled = false;
+      },
+    );
+  });
+}
+
+/** «Stima»: one field for each apartment of the taxpayer; only what changes is written. */
+function estimatePanel(
+  state: Ready,
+  view: TaxpayerView,
+  row: TaxLine,
+  onClose: () => void,
+): HTMLElement {
+  const fields = view.apartments.map((flat, index) => {
+    const has = row.estimates[flat.id];
+    const proposal = row.proposals.find((p) => p.apartmentId === flat.id);
+    return {
+      flat,
+      has,
+      field: amountField(`stima-${String(index)}`, has !== undefined, has, {
+        label: flat.name,
+        zero: true,
+        help: [
+          'In euro, come 67,00.',
+          // The core has no write that takes an estimate away.
+          has === undefined
+            ? 'Vuoto: nessuna stima per questo appartamento.'
+            : 'Una stima non si toglie: si cambia, anche in 0,00.',
+          proposal === undefined
+            ? ''
+            : `I contratti propongono ${formatEuro(proposal.amount)}: scrivilo tu, se ti torna.`,
+        ]
+          .filter((text) => text !== '')
+          .join(' '),
+      }),
+    };
+  });
+  return formPanel({
+    allOptional: fields.every((f) => f.has === undefined),
+    title: `Stima di inizio anno: ${VOCI[row.voce]}, ${state.year}`,
+    intro:
+      'Quanto pensi di pagare nell’anno per questa voce, appartamento per appartamento: Robin lo confronta con quanto hai pagato e quanto è ancora previsto. Per confrontare la voce serve la stima di ogni appartamento; zero è una stima. Va nel registro delle modifiche: si annulla da Notifiche.',
+    fields: fields.map((f) => f.field.wrap),
+    submit: 'Salva',
+    run: () => {
+      // Every field is read: each says what is wrong with it.
+      const read = fields.map((f) => f.field.read());
+      if (read.some((value) => value === null)) return undefined;
+      return state.actions.estimate(
+        row.voce,
+        fields.flatMap((f, index) => {
+          const amount = read[index];
+          return amount === undefined || amount === null || amount === f.has
+            ? []
+            : [{ apartmentId: f.flat.id, apartment: f.flat.name, amount }];
+        }),
+      );
+    },
+    actions: state.actions,
+    onClose,
+  });
+}
+
+/** «Conferma la differenza»: a note, required; the core keeps the difference of today with it. */
+function confirmPanel(
+  state: Ready,
+  view: TaxpayerView,
+  row: TaxLine,
+  onClose: () => void,
+): HTMLElement {
+  const note = textField(
+    'conferma-nota',
+    'Nota',
+    'Perché la differenza ti torna: resta nei dati con la conferma.',
+  );
+  return formPanel({
+    title: `Conferma la differenza: ${VOCI[row.voce]}, ${state.year}`,
+    intro:
+      'Dici che questa differenza la conosci: la riga diventa «Differenza confermata» e l’avviso sparisce. Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Notifiche.',
+    fields: [note.wrap],
+    submit: 'Conferma la differenza',
+    run: () => {
+      const text = note.read();
+      const flat = view.apartments[0];
+      if (text === null || flat === undefined) return undefined;
+      return state.actions.confirm(flat.id, row.voce, text);
+    },
+    actions: state.actions,
+    onClose,
+  });
+}
+
+/** Opens a panel of a row under the table; closing it gives the keyboard back to its button. */
+type Open = (panelOf: (onClose: () => void) => HTMLElement, opener: HTMLElement) => void;
+
+function rowOf(row: TaxLine, onEstimate: (opener: HTMLElement) => void): HTMLElement {
   const tr = el('tr');
   const what = el('th', 'voce');
   what.scope = 'row';
@@ -134,11 +269,18 @@ function rowOf(row: TaxLine): HTMLElement {
   );
   const state = el('td', 'state');
   state.append(signOf(STATES[row.state]));
-  tr.append(what, estimate, paid, expected, difference, state);
+  const action = el('td', 'action');
+  const edit = el('button', 'btn-link row-action', 'Stima');
+  edit.type = 'button';
+  edit.setAttribute('aria-label', `Stima di inizio anno: ${VOCI[row.voce]}`);
+  edit.addEventListener('click', () => onEstimate(edit));
+  action.append(edit);
+  tr.append(what, estimate, paid, expected, difference, state, action);
   return tr;
 }
 
-function tableOf(view: TaxpayerView, year: string): HTMLElement {
+function tableOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
+  const year = state.year;
   const table = el('table', 'table taxes-table');
   table.append(el('caption', 'visually-hidden', `Tasse e stime di ${view.taxpayer}, ${year}`));
   const head = el('thead');
@@ -155,9 +297,17 @@ function tableOf(view: TaxpayerView, year: string): HTMLElement {
     headRow.append(th);
   }
   headRow.append(legendHeader('Stato', 'taxes-legend', legendOf(Object.values(STATES))));
+  const actionHead = el('th');
+  actionHead.append(el('span', 'visually-hidden', 'Azione'));
+  actionHead.scope = 'col';
+  headRow.append(actionHead);
   head.append(headRow);
   const body = el('tbody');
-  body.append(...view.rows.map(rowOf));
+  body.append(
+    ...view.rows.map((row) =>
+      rowOf(row, (opener) => open((onClose) => estimatePanel(state, view, row, onClose), opener)),
+    ),
+  );
   table.append(head, body);
   const wrap = el('div', 'table-wrap');
   wrap.append(table);
@@ -172,8 +322,10 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
 
   const head = el('header', 'page-head');
   const text = el('div', 'page-head-text');
+  const heading = el('h1', '', 'Tasse e stime');
+  heading.tabIndex = -1;
   text.append(
-    el('h1', '', 'Tasse e stime'),
+    heading,
     el(
       'p',
       'muted',
@@ -199,7 +351,13 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
   );
   const yearNode = year.querySelector('select');
   if (yearNode !== null) yearNode.value = state.year;
-  head.append(year);
+  // The only primary action of the page (Figma 17): the data of apartments and contracts.
+  const exportFile = el('button', 'btn btn-primary', 'Esporta per il commercialista');
+  exportFile.type = 'button';
+  act(exportFile, state.actions, state.actions.exportFile, false);
+  const tools = el('div', 'taxes-tools');
+  tools.append(year, exportFile);
+  head.append(tools);
 
   if (state.tables.length === 0) {
     outlet.replaceChildren(head, el('p', 'muted', 'Nessun appartamento nel gruppo.'));
@@ -213,22 +371,58 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
   flats.setAttribute('aria-live', 'polite');
   const body = el('div', 'taxes-body');
   const show = (view: TaxpayerView): void => {
-    flats.textContent = list(view.apartments);
+    const names = list(view.apartments.map((a) => a.name));
+    flats.textContent = names;
     const parts: HTMLElement[] = [];
+    // The panel of a row or of a warning, under the table; another taxpayer closes it.
+    const slot = el('div', 'payables-slot');
+    const open: Open = (panelOf, opener) => {
+      const panel = panelOf(() => {
+        slot.replaceChildren();
+        opener.focus();
+      });
+      slot.replaceChildren(panel);
+      panel.querySelector<HTMLElement>('h2')?.focus();
+    };
+    const notice = (text: string, button?: HTMLButtonElement): HTMLElement => {
+      const box = el('div', 'taxes-notice');
+      box.append(el('p', '', text));
+      if (button !== undefined) box.append(button);
+      return box;
+    };
     // The warning of the core is about the year of today only.
     if (view.noEstimates && state.year === state.thisYear) {
+      let copy: HTMLButtonElement | undefined;
+      if (view.canCopy) {
+        copy = el(
+          'button',
+          'btn btn-small btn-tone btn-tone-attention',
+          `Copia le stime del ${String(Number(state.year) - 1)}`,
+        );
+        copy.type = 'button';
+        act(copy, state.actions, () => state.actions.copy(view.apartments));
+      }
       parts.push(
-        el(
-          'p',
-          'taxes-notice',
-          `Per il ${state.thisYear} non c’è ancora nessuna stima di inizio anno per ${list(view.apartments)}: senza stime Robin non può confrontare.`,
+        notice(
+          `Per il ${state.thisYear} non c’è ancora nessuna stima di inizio anno per ${names}: senza stime Robin non può confrontare.`,
+          copy,
         ),
       );
     }
     for (const row of view.rows.filter((r) => r.state === 'discrepanza')) {
-      parts.push(el('p', 'taxes-notice', discrepancyText(row)));
+      const confirm = el(
+        'button',
+        'btn btn-small btn-tone btn-tone-attention',
+        'Conferma la differenza',
+      );
+      confirm.type = 'button';
+      confirm.setAttribute('aria-label', `Conferma la differenza: ${VOCI[row.voce]}`);
+      confirm.addEventListener('click', () =>
+        open((onClose) => confirmPanel(state, view, row, onClose), confirm),
+      );
+      parts.push(notice(discrepancyText(row), confirm));
     }
-    body.replaceChildren(...parts, tableOf(view, state.year));
+    body.replaceChildren(...parts, tableOf(state, view, open), slot);
   };
   const first =
     state.tables.find((t) => t.taxpayer === state.taxpayer) ?? (state.tables[0] as TaxpayerView);
@@ -268,4 +462,5 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
   );
   outlet.replaceChildren(head, who, body, note);
   if (state.focusYear === true) yearNode?.focus();
+  else if (state.focusTitle === true) heading.focus();
 }
