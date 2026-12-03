@@ -74,6 +74,7 @@ import {
   editPayable,
   loadPayables,
   markPayablePaid,
+  assignF24,
   repeatPayableItem,
   saveImuYear,
   setPayableAmount,
@@ -942,6 +943,7 @@ export async function showShellDemo(): Promise<void> {
           rows: result.rows,
           apartments: result.apartments,
           imuYears: result.imuYears,
+          f24s: result.f24s,
           today: now().today as ISODate,
           ...(payablesView === undefined ? {} : { view: payablesView }),
           onView: (view) => {
@@ -955,6 +957,7 @@ export async function showShellDemo(): Promise<void> {
             paid: io === undefined ? none : (id, on) => markPayablePaid(io, id, on),
             repeat: io === undefined ? none : (id, next) => repeatPayableItem(io, id, next),
             imu: io === undefined ? none : (fields) => saveImuYear(io, fields),
+            f24: io === undefined ? none : (input) => assignF24(io, input),
             toast,
             reload: () => {
               payablesFocus = true;

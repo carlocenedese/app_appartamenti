@@ -25,6 +25,7 @@ import {
 import { recentOperations, undoAutomatic } from '../src/notifications';
 import {
   addPayable,
+  assignF24,
   loadPayables,
   markPayablePaid,
   repeatPayableItem,
@@ -438,5 +439,63 @@ describe('the trial folder of the browser (plan 45)', () => {
     const [made] = (await recentOperations(t.store)).filter((o) => o.undoable);
     expect(await undoAutomatic(t.store, made?.id ?? '', io(t))).toBe('undone-imu-new');
     expect(await rates()).toEqual([]);
+  });
+
+  it('an F24 confirmed in «Da rivedere» is assigned to its IMU rate, and taken back (plan 52)', async () => {
+    const t = await opened();
+    const data = async () => loaded(await loadPayables(t.store, { today }));
+    const rate = async () =>
+      (await data()).rows.find((r) => r.imu?.group === 'demo-1' && r.imu.index === 2);
+    // The F24s of the first rate are on it: nothing waits.
+    expect((await data()).f24s).toEqual([]);
+    const rows = await loadMovements(io(t));
+    if (rows === 'refused') throw new Error('refused');
+    const row = rows.find((r) => r.proposal.kind === 'outgoing');
+    if (row === undefined) throw new Error('no outgoing');
+    expect(
+      await confirmExpense(io(t), row, {
+        kind: 'tasse',
+        apartmentId: 'demo-1',
+        rememberRule: false,
+        f24: true,
+      }),
+    ).toEqual({ status: 'done' });
+    expect((await data()).f24s).toEqual([
+      {
+        transactionId: 'tx-idraulico',
+        date: '2026-11-18',
+        amount: 12000,
+        apartmentId: 'demo-1',
+        description: 'BONIFICO TERMOIDRAULICA ALFA',
+      },
+    ]);
+    const input = { transactionId: 'tx-idraulico', group: 'demo-1', year: '2026', index: 2 };
+    // From the account of another apartment: not of the group of that rate.
+    expect(await assignF24(io(t), { ...input, group: 'demo-2' })).toEqual({
+      ok: false,
+      text: 'I dati sono cambiati: riapri «Scadenze e pagamenti» e riprova.',
+    });
+    expect((await rate())?.check).toBeUndefined();
+    expect(await assignF24(io(t), input)).toEqual({
+      ok: true,
+      text: 'F24 assegnato alla rata. Si annulla da Notifiche.',
+    });
+    expect(await assignF24(io(t), input)).toEqual({
+      ok: true,
+      text: 'Questo F24 è già assegnato a questa rata.',
+    });
+    // Another amount than the expected one: the rate has its F24 and is not paid, as the core says.
+    expect([(await rate())?.state, (await rate())?.check]).toEqual([
+      'da-pagare',
+      'da-riconciliare',
+    ]);
+    expect((await data()).f24s).toEqual([]);
+    expect(await assessFolder(t.store)).toEqual([]);
+    const [assigned] = (await recentOperations(t.store)).filter((o) => o.undoable);
+    expect(assigned?.summary).toBe('Assegnato un F24 a una rata IMU.');
+    expect(await undoAutomatic(t.store, assigned?.id ?? '', io(t))).toBe('undone-imu-f24');
+    expect((await rate())?.check).toBeUndefined();
+    expect((await data()).f24s).toHaveLength(1);
+    expect(await undoAutomatic(t.store, assigned?.id ?? '', io(t))).toBe('refused-imu-f24');
   });
 });

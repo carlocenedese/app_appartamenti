@@ -11,7 +11,13 @@ import { categoryTile, select, voci } from './bills';
 import { dash, failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { AGAIN, ownVoice } from './payables-data';
-import type { ImuYearFields, ImuYearView, PayableFields, PayableRow } from './payables-data';
+import type {
+  F24View,
+  ImuYearFields,
+  ImuYearView,
+  PayableFields,
+  PayableRow,
+} from './payables-data';
 import { parseAmount, parseDate, screenDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
 import { legendOf, signOf } from './signs';
@@ -37,6 +43,13 @@ export interface PayableActions {
   ) => Promise<ActionOutcome>;
   /** «IMU dell'anno» (plan 51). */
   imu: (fields: ImuYearFields) => Promise<ActionOutcome>;
+  /** «Assegna F24» on an IMU rate (plan 52). */
+  f24: (input: {
+    transactionId: string;
+    group: string;
+    year: string;
+    index: number;
+  }) => Promise<ActionOutcome>;
   toast: (text: string) => void;
   /** Reads the page again after a write. */
   reload: () => void;
@@ -49,6 +62,8 @@ type Ready = {
   apartments: readonly { id: string; name: string }[];
   /** The IMU typed so far, for its panel. */
   imuYears: readonly ImuYearView[];
+  /** The F24s that wait for an IMU rate. */
+  f24s: readonly F24View[];
   today: ISODate;
   actions: PayableActions;
   view?: PayablesView;
@@ -466,6 +481,64 @@ function dueField(id: string, label: string, value?: ISODate): Field<ISODate | u
   return { wrap, read };
 }
 
+/** The F24s a rate may take: from an account of one of its apartments. */
+const f24sOf = (f24s: readonly F24View[], row: PayableRow): F24View[] =>
+  f24s.filter((f) => row.imu?.apartmentIds.includes(f.apartmentId) === true);
+
+/**
+ * «Assegna F24» (plan 52): the movement that paid an IMU rate, chosen by the person. None is
+ * picked by its amount or its day: the state of the rate afterwards is the core's.
+ */
+const f24Panel: PanelOf = (state, row, onClose) => {
+  const nameOf = new Map(state.apartments.map((a) => [a.id, a.name]));
+  const list_ = row === undefined ? [] : f24sOf(state.f24s, row);
+  const choice = selectField(
+    'f24-movimento',
+    'F24',
+    [
+      // Several: none is picked for the person, not even the newest.
+      ...(list_.length > 1 ? [['', 'Scegli l’F24'] as const] : []),
+      ...list_.map(
+        (f) =>
+          [
+            f.transactionId,
+            [
+              screenDate(f.date),
+              formatEuro(f.amount),
+              f.description.trim(),
+              `dal conto di ${nameOf.get(f.apartmentId) ?? 'un appartamento non più nel gruppo'}`,
+            ]
+              .filter((part) => part !== '')
+              .join(' · '),
+          ] as const,
+      ),
+    ],
+    list_.length === 1 ? (list_[0]?.transactionId ?? '') : '',
+    {
+      required: true,
+      help: 'Gli addebiti riconosciuti come F24, o confermati come F24 in «Da rivedere», dai conti degli appartamenti di questa rata.',
+    },
+  );
+  choice.node.addEventListener('change', () => choice.say(''));
+  return formPanel({
+    title: `Assegna F24 · ${row === undefined ? '' : payableTitle(row)}`,
+    intro: `${row === undefined ? '' : where(row)}. Se l’importo corrisponde all’atteso la rata risulta pagata; altrimenti resta da pagare e la riga dice perché. Va nel registro delle modifiche: si annulla da Notifiche.`,
+    fields: [choice.wrap],
+    submit: 'Assegna',
+    run: () =>
+      row?.imu === undefined || !choice.say(choice.node.value === '' ? 'Scegli un F24.' : '')
+        ? undefined
+        : state.actions.f24({
+            transactionId: choice.node.value,
+            group: row.imu.group,
+            year: row.imu.year,
+            index: row.imu.index,
+          }),
+    actions: state.actions,
+    onClose,
+  });
+};
+
 /**
  * «IMU dell'anno» (plan 51): the rates of one apartment and one year, as the person reads them
  * on the F24. Nothing is computed: no total split into rates, no due date proposed. The group of
@@ -820,7 +893,7 @@ function rowMenu(
 
 // --- The list --------------------------------------------------------------------------------
 
-function rowOf(row: PayableRow, open: Open): HTMLElement {
+function rowOf(row: PayableRow, open: Open, f24s: readonly F24View[]): HTMLElement {
   const tr = el('tr');
   const what = el('td');
   const cell = el('span', 'bill-cell');
@@ -904,11 +977,23 @@ function rowOf(row: PayableRow, open: Open): HTMLElement {
         ),
       );
   } else if (row.imu !== undefined && here) {
+    const items: [string, PanelOf][] = [];
+    // Those two checks are of a rate that has its F24, with an amount that does not prove it paid.
+    const taken =
+      row.state === 'pagata' || row.check === 'da-riconciliare' || row.check === 'importo-mancante';
+    if (!taken && f24sOf(f24s, row).length > 0) {
+      items.push(['Assegna F24', f24Panel]);
+    }
     // Also on a paid rate: a wrong expected amount is corrected here.
+    items.push(['Modifica l’IMU', imuPanel]);
     more.append(
-      rowMenu(name, [
-        ['Modifica l’IMU', (opener: HTMLElement) => open(imuPanel, row, opener)] as const,
-      ]),
+      rowMenu(
+        name,
+        items.map(
+          ([label, panelOf]) =>
+            [label, (opener: HTMLElement) => open(panelOf, row, opener)] as const,
+        ),
+      ),
     );
   }
   tr.append(what, due, amount, state, payment, more);
@@ -948,7 +1033,7 @@ function listOf(
     if (filter === 'paid') {
       rows.sort((a, b) => (b.paidOn ?? '').localeCompare(a.paidOn ?? ''));
     }
-    body.replaceChildren(...rows.map((row) => rowOf(row, open)));
+    body.replaceChildren(...rows.map((row) => rowOf(row, open, state.f24s)));
     shown.textContent = voci(rows.length);
     wrap.hidden = rows.length === 0;
     empty.hidden = rows.length > 0;

@@ -691,6 +691,8 @@ export function demoPayables(): PayablesData {
     }),
     apartments: [...DEMO_APARTMENTS].sort((a, b) => a.name.localeCompare(b.name, 'it')),
     imuYears: imuYearsView(r.imuYears),
+    // The F24s of the fixed data are all on their rate.
+    f24s: [],
   };
 }
 

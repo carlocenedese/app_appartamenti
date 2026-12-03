@@ -5,13 +5,19 @@
  * The writes (plan 44) are the core's too, only for the items typed by hand.
  */
 import {
+  AccountSchema,
   ApartmentSchema,
+  BankTransactionSchema,
   ImuYearSchema,
   InstalmentSchema,
+  MovementClassSchema,
   PayableSchema,
+  TaxPaymentSchema,
   UnreadableRecordsError,
+  assignImuF24,
   loadAll,
   loadScadenzario,
+  planOutgoing,
   repeatPayable,
   savePayable,
   setImuYear,
@@ -52,7 +58,7 @@ export interface PayableRow {
   /** One notice for several apartments. */
   shared: boolean;
   /** Only an IMU rate: whose it is and of which year, for the panel of the IMU (plan 51). */
-  imu?: { apartmentIds: string[]; year: string };
+  imu?: { apartmentIds: string[]; year: string; group: string; index: number };
   dueDate?: ISODate;
   expected?: Cents;
   state: PayableState;
@@ -96,6 +102,65 @@ export const imuYearsView = (records: readonly ImuYear[]): ImuYearView[] =>
         })),
     }));
 
+/** An F24 that waits for its IMU rate (plan 52): a movement, said by day, amount and account. */
+export interface F24View {
+  transactionId: string;
+  date: ISODate;
+  /** What was paid: the debit without its sign. */
+  amount: Cents;
+  /** The apartment of the account it left from: only a rate of its group takes it. */
+  apartmentId: string;
+  /** The words of the bank: two F24s of one day and amount differ by them. */
+  description: string;
+}
+
+/**
+ * The movements `assignImuF24` takes, as the core tells them: an F24 proposed and not confirmed,
+ * or one confirmed for the apartment of its account, by hand and without a rate; not one that
+ * already pays an item typed by hand or a tax (the command refuses those). Newest first.
+ */
+async function f24sToAssign(store: Store): Promise<F24View[]> {
+  // Deleted accounts too, as the core reads them: the money did move.
+  const accounts = (await loadAll(store, 'account', AccountSchema, { includeDeleted: true }))
+    .records;
+  const payerOf = (accountId: string | undefined) =>
+    accounts.find((a) => a.id === accountId)?.apartmentId;
+  const confirmed = new Set(
+    (await loadAll(store, 'movementClass', MovementClassSchema)).records
+      .filter((c) => c.f24 === true && c.imu === undefined && c.ruleId === undefined)
+      .map((c) => `${c.transactionId}\u0000${c.apartmentId ?? ''}`),
+  );
+  const proposed = new Set(
+    (await planOutgoing(store)).proposals
+      .filter((p) => p.step === 'f24')
+      .map((p) => p.transactionId),
+  );
+  const used = new Set([
+    ...(await loadAll(store, 'payable', PayableSchema)).records.flatMap(
+      (p) => p.paid?.transactionId ?? [],
+    ),
+    ...(await loadAll(store, 'taxPayment', TaxPaymentSchema)).records.map((p) => p.transactionId),
+  ]);
+  return (await loadAll(store, 'transaction', BankTransactionSchema)).records
+    .flatMap((t) => {
+      const apartmentId = payerOf(t.accountId);
+      return apartmentId !== undefined &&
+        !used.has(t.id) &&
+        (proposed.has(t.id) || confirmed.has(`${t.id}\u0000${apartmentId}`))
+        ? [
+            {
+              transactionId: t.id,
+              date: t.date as ISODate,
+              amount: -t.amount as Cents,
+              apartmentId,
+              description: t.description,
+            },
+          ]
+        : [];
+    })
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+
 export type PayablesData =
   // `apartments`: the ones of the group, by name, for the panel of a new item.
   | {
@@ -103,6 +168,7 @@ export type PayablesData =
       rows: PayableRow[];
       apartments: { id: string; name: string }[];
       imuYears: ImuYearView[];
+      f24s: F24View[];
     }
   | { status: 'unreachable' | 'unreadable' | 'inconsistent' };
 
@@ -157,7 +223,9 @@ export function payableRows(input: {
       taxpayers: item.taxpayers,
       shared: record?.shared !== undefined,
       ...(item.source === 'imu'
-        ? { imu: { apartmentIds: [...item.apartmentIds], year: imu(item.id).year } }
+        ? (({ group, year, index }) => ({
+            imu: { apartmentIds: [...item.apartmentIds], year, group, index },
+          }))(imu(item.id))
         : {}),
       ...(item.dueDate === undefined ? {} : { dueDate: item.dueDate }),
       ...(item.expected === undefined ? {} : { expected: item.expected }),
@@ -201,6 +269,7 @@ export async function loadPayables(store: Store, query: { today: ISODate }): Pro
         // As the Home lists them.
         .sort((a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1)),
       imuYears: imuYearsView((await loadAll(store, 'imuYear', ImuYearSchema)).records),
+      f24s: await f24sToAssign(store),
     };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
@@ -388,6 +457,46 @@ export async function saveImuYear(io: PayablesIo, fields: ImuYearFields): Promis
     // The ids of the records are never shown.
     'has-dependents':
       'Una rata di quest’anno ha già il suo F24: si cambiano importi e scadenze, non il numero di rate né con chi è pagata.',
+  };
+  return { ok: false, text: texts[result.reason] };
+}
+
+// --- The F24 of an IMU rate (plan 52) -------------------------------------------------------------
+
+/** «Assegna» of «Assegna F24»: one movement to one rate, one operation. */
+export async function assignF24(
+  io: PayablesIo,
+  input: { transactionId: string; group: string; year: string; index: number },
+): Promise<ActionOutcome> {
+  const result = await assignImuF24(
+    io.store,
+    {
+      transactionId: input.transactionId,
+      f24Group: input.group,
+      year: input.year,
+      rateIndex: input.index,
+    },
+    ...who(io),
+  );
+  if (result.status === 'assigned') {
+    return { ok: true, text: 'F24 assegnato alla rata. Si annulla da Notifiche.' };
+  }
+  // True, and the page that offered it is old: it rereads.
+  if (result.status === 'unchanged') {
+    return { ok: true, text: 'Questo F24 è già assegnato a questa rata.' };
+  }
+  const used = 'Questo movimento paga già un’altra voce.';
+  const texts: Record<typeof result.reason, string> = {
+    'inconsistent-store': REFUSALS['inconsistent-store'],
+    // The list is of the page as it was read: someone assigned or classified it since.
+    'not-imu-candidate': STALE,
+    'unknown-rate': STALE,
+    'payer-not-in-group': STALE,
+    'rate-already-paid': 'Questa rata ha già il suo F24: riapri «Scadenze e pagamenti».',
+    'payable-linked': used,
+    'tax-assigned': used,
+    // Only with a rule to remember, which this panel never asks for.
+    'rule-conflict-dates': AGAIN,
   };
   return { ok: false, text: texts[result.reason] };
 }
