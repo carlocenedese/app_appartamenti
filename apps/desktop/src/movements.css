@@ -132,3 +132,19 @@
   display: inline-block;
   vertical-align: middle;
 }
+/* A transfer to confirm (plan 47): a warning in the panel, in the colours of «da fare». */
+.giro-warning {
+  padding: var(--spazio-8) var(--spazio-12);
+  border-radius: var(--raggio-medio);
+  background: var(--stato-da-fare-fondo);
+  color: var(--stato-da-fare-testo);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+/* At the smallest window the table fits: tighter cells, no sideways scroll (as the payables). */
+@media (max-width: 1200px) {
+  .shell .movements-table th,
+  .shell .movements-table td {
+    padding-inline: var(--spazio-8);
+  }
+}

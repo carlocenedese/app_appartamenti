@@ -130,7 +130,7 @@ describe('«Saldo tra conti» (plan 46)', () => {
     ).toEqual(['true', 'true', 'true']);
     expect(outlet.querySelector('.balance-pending')).toBeNull();
     expect(outlet.querySelector('.page-note')?.textContent).toContain(
-      'non entrano ancora nel saldo: una restituzione va registrata a mano.',
+      'i giroconti registrati come restituzione (confermati in Da rivedere',
     );
   });
 
@@ -177,11 +177,6 @@ describe('«Saldo tra conti» (plan 46)', () => {
     expect(outlet.textContent).toContain('Servono almeno due appartamenti');
     // Two accounts of one apartment: no repayment between them.
     expect(outlet.querySelector('.page-head button')).toBeNull();
-    // With pairs but no button, the note does not send to a panel that is not there.
-    renderBalances(outlet, ready({ accounts: [ACCOUNTS[1]] }));
-    expect(outlet.querySelector('.page-note')?.textContent).toMatch(
-      /non entrano ancora nel saldo\.$/,
-    );
   });
 
   it('shows loading and the error with Riprova', () => {
@@ -244,7 +239,9 @@ describe('«Registra restituzione» (plan 46)', () => {
     expect(
       [...input('restituzione-da').querySelectorAll('option')].map((o) => o.textContent),
     ).toEqual(ACCOUNTS.map((a) => a.name));
-    expect(outlet.querySelector('.payable-panel')?.textContent).toContain('una volta sola');
+    expect(outlet.querySelector('.payable-panel')?.textContent).toContain(
+      'si conferma in Da rivedere: registrato anche qui conterebbe due volte',
+    );
   });
 
   it('with every pair at zero it opens on two accounts of different apartments', () => {

@@ -2,21 +2,25 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   PayerSchema,
   PaymentSchema,
+  loadAccountBalances,
   loadAll,
   readJournal,
+  recordManualTransfer,
   recordPath,
   runReconciliation,
   undoOperation,
 } from '@bollette/core';
+import type { Cents, ISODate } from '@bollette/core';
 import {
   autoReconcile,
+  confirmGiro,
   confirmMonths,
   excludeAll,
   loadMovements,
   monthsFor,
   reconcileMessage,
 } from '../src/movements-data';
-import { recentOperations, undoAutomatic } from '../src/notifications';
+import { recentOperations, undoAutomatic, undoWrote } from '../src/notifications';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -266,5 +270,275 @@ describe('movements data', () => {
     expect(reconcileMessage('refused')).toBe(
       'Robin non ha potuto riconciliare i movimenti: guarda lo stato della cartella.',
     );
+  });
+});
+
+describe('a transfer between two accounts of the group (plan 47)', () => {
+  const IBAN_1 = 'IT52A9999999999000000000001';
+  const IBAN_2 = 'IT29B9999999999000000000002';
+  const leg = (id: string, account: 1 | 2, date: string, amount: number) =>
+    put('transaction', {
+      id,
+      apartmentId: `apt-${String(account)}`,
+      accountId: `acc-${String(account)}`,
+      date,
+      amount,
+      description: 'GIROCONTO',
+      statementHash: `h${String(account)}`,
+      counterparty: { name: 'Conto del gruppo', iban: account === 1 ? IBAN_2 : IBAN_1 },
+    });
+  const rowOf = async (transactionId: string) => {
+    const rows = await loadMovements(io());
+    if (rows === 'refused') throw new Error('refused');
+    return rows.find((r) => r.transactionId === transactionId);
+  };
+  const giro = async (transactionId = 'tx-g-out') => {
+    const row = await rowOf(transactionId);
+    if (row?.proposal.kind !== 'transfer') throw new Error('no transfer');
+    return { ...row, proposal: row.proposal };
+  };
+  /** What the second apartment owes the first, or the other way (below zero). */
+  const owedByTwo = async () => {
+    const balances = await loadAccountBalances(store);
+    if (balances.status !== 'computed') throw new Error('refused');
+    const [pair] = balances.pairs;
+    return pair === undefined ? 0 : pair.debtorApartmentId === 'apt-2' ? pair.amount : -pair.amount;
+  };
+  const who = () => ({ profileId: 'u-1', clock: io().clock, newId: io().newId });
+
+  beforeEach(async () => {
+    await put('apartment', {
+      id: 'apt-2',
+      name: 'Appartamento Due',
+      locatore: 'L',
+      posti: 2,
+      annualitaStart: { month: 10, day: 1 },
+    });
+    for (const [n, iban] of [
+      [1, IBAN_1],
+      [2, IBAN_2],
+    ] as const) {
+      await put('account', {
+        id: `acc-${String(n)}`,
+        apartmentId: `apt-${String(n)}`,
+        label: 'Conto',
+        bankProfileId: 'bp',
+        iban,
+      });
+    }
+    await leg('tx-g-out', 2, '2026-11-18', -36200);
+  });
+
+  it('is a row of its own, with the two accounts, the other movement and the reason', async () => {
+    await leg('tx-g-in', 1, '2026-11-19', 36200);
+    const before = fs.files.size;
+    expect((await giro()).proposal).toEqual({
+      kind: 'transfer',
+      id: 'p-giro-tx-g-out',
+      reason: 'new-pair',
+      from: 'Appartamento Due · Conto',
+      to: 'Appartamento Uno · Conto',
+      legs: [{ id: 'tx-g-in', date: '2026-11-19', description: 'GIROCONTO' }],
+      sameFlat: false,
+      manual: [],
+    });
+    expect(fs.files.size).toBe(before);
+  });
+
+  it('the incoming side alone is a row too, never a transfer «da chi?» of the income', async () => {
+    // Only the incoming side is in a statement.
+    await store.writeJsonAtomic(recordPath('transaction', 'tx-g-out'), {
+      v: 1,
+      rev: 2,
+      id: 'tx-g-out',
+      deleted: true,
+      apartmentId: 'apt-2',
+      accountId: 'acc-2',
+      date: '2026-11-18',
+      amount: -36200,
+      description: 'GIROCONTO',
+      statementHash: 'h2',
+    });
+    await leg('tx-g-in', 1, '2026-11-01', 36200);
+    const dry = await runReconciliation(store, 'u-1', io().clock, io().newId, { dryRun: true });
+    if (dry.status !== 'reconciled') throw new Error('refused');
+    expect(dry.income.proposals.map((p) => p.transactionId)).toEqual(['tx-in']);
+    expect((await giro('tx-g-in')).proposal).toMatchObject({
+      from: 'Appartamento Due · Conto',
+      to: 'Appartamento Uno · Conto',
+      legs: [],
+    });
+    // The income of the tenants is asked about as before.
+    expect((await rowOf('tx-in'))?.proposal.kind).toBe('income');
+  });
+
+  it('confirmed as a repayment it moves the balance between the two; as «altro» it does not', async () => {
+    expect(await owedByTwo()).toBe(0);
+    expect(
+      await confirmGiro(io(), await giro(), { purpose: 'altro', rememberPair: false }),
+    ).toEqual({ status: 'done' });
+    expect(await owedByTwo()).toBe(0);
+    expect(await rowOf('tx-g-out')).toBeUndefined();
+    await leg('tx-g-out-2', 2, '2026-11-20', -10000);
+    // «Solo questa volta»: the pair is not automatic, the next one asks again.
+    expect(await autoReconcile(io())).toMatchObject({ other: 0 });
+    expect(
+      await confirmGiro(io(), await giro('tx-g-out-2'), { purpose: 'saldo', rememberPair: true }),
+    ).toEqual({ status: 'done' });
+    // The second gave back 100: the first now owes it that much.
+    expect(await owedByTwo()).toBe(-10000);
+    // Remembered: the next one, same accounts and direction, is written alone.
+    await leg('tx-g-out-3', 2, '2026-11-22', -5000);
+    expect(await autoReconcile(io())).toMatchObject({ other: 1 });
+    expect(await owedByTwo()).toBe(-15000);
+  });
+
+  it('with several movements on the other account the person says which, or none', async () => {
+    await leg('tx-g-in-a', 1, '2026-11-18', 36200);
+    await leg('tx-g-in-b', 1, '2026-11-19', 36200);
+    const row = await giro();
+    expect([row.proposal.reason, row.proposal.legs.map((l) => l.id)]).toEqual([
+      'several-legs',
+      ['tx-g-in-a', 'tx-g-in-b'],
+    ]);
+    expect(
+      await confirmGiro(io(), row, {
+        purpose: 'saldo',
+        otherLegId: 'tx-nessuno',
+        rememberPair: false,
+      }),
+    ).toEqual({ status: 'refused', reason: 'leg-not-allowed' });
+    expect(
+      await confirmGiro(io(), row, {
+        purpose: 'saldo',
+        otherLegId: 'tx-g-in-b',
+        rememberPair: false,
+      }),
+    ).toEqual({ status: 'done' });
+  });
+
+  it('says when a repayment by hand of the same amount is already there', async () => {
+    const manual = (fromAccountId: string, toAccountId: string, amount: number) =>
+      recordManualTransfer(
+        store,
+        {
+          fromAccountId,
+          toAccountId,
+          amount: amount as Cents,
+          date: '2026-11-17' as ISODate,
+          purpose: 'saldo',
+        },
+        'u-1',
+        io().clock,
+        io().newId,
+      );
+    await manual('acc-2', 'acc-1', 36200);
+    // Another amount, or the other way: not this money.
+    await manual('acc-2', 'acc-1', 100);
+    await manual('acc-1', 'acc-2', 36200);
+    // Nor a transfer by hand that is no repayment.
+    await recordManualTransfer(
+      store,
+      {
+        fromAccountId: 'acc-2',
+        toAccountId: 'acc-1',
+        amount: 36200 as Cents,
+        date: '2026-11-16' as ISODate,
+        purpose: 'altro',
+      },
+      'u-1',
+      io().clock,
+      io().newId,
+    );
+    expect((await giro()).proposal.manual).toEqual(['2026-11-17']);
+  });
+
+  it('refuses a proposal that changed since the page was drawn', async () => {
+    await leg('tx-g-in', 1, '2026-11-19', 36200);
+    const row = await giro();
+    expect(await excludeAll(io(), ['tx-g-in'], 'doppione')).toEqual([]);
+    expect(await confirmGiro(io(), row, { purpose: 'saldo', rememberPair: true })).toEqual({
+      status: 'refused',
+      reason: 'unknown-proposal',
+    });
+    const rent = await rowOf('tx-in');
+    if (rent === undefined) throw new Error('no row');
+    expect(await confirmGiro(io(), rent, { purpose: 'saldo', rememberPair: true })).toEqual({
+      status: 'refused',
+      reason: 'not-transfer',
+    });
+  });
+
+  it('a confirmation is taken back from «Notifiche»: the transfer is to confirm again', async () => {
+    await confirmGiro(io(), await giro(), { purpose: 'saldo', rememberPair: true });
+    const [op] = (await recentOperations(store)).filter((o) => o.undoable);
+    expect(op?.summary).toBe('Confermato un giroconto.');
+    if (op === undefined) throw new Error('no operation');
+    expect(await undoAutomatic(store, op.id, who())).toBe('undone-giro');
+    expect((await giro()).proposal.reason).toBe('new-pair');
+    expect(await owedByTwo()).toBe(0);
+  });
+
+  it('once Robin tied the other movement to it, the undo is refused in its own words', async () => {
+    await confirmGiro(io(), await giro(), { purpose: 'saldo', rememberPair: true });
+    const [op] = (await recentOperations(store)).filter((o) => o.undoable);
+    if (op === undefined) throw new Error('no operation');
+    // The statement of the other account comes in: the transfer gets its other side.
+    await leg('tx-g-in', 1, '2026-11-19', 36200);
+    // Written by Robin, and counted in what it says at the opening.
+    expect(await autoReconcile(io())).toMatchObject({ other: 1 });
+    expect(await rowOf('tx-g-in')).toBeUndefined();
+    expect(await undoAutomatic(store, op.id, who())).toBe('refused-giro');
+    expect(undoWrote('refused-giro')).toBe(false);
+    expect(await owedByTwo()).toBe(-36200);
+  });
+
+  it('a pair just remembered: the others waiting are written at the next opening, not at the click', async () => {
+    await leg('tx-g-out-2', 2, '2026-11-20', -10000);
+    expect(await confirmGiro(io(), await giro(), { purpose: 'saldo', rememberPair: true })).toEqual(
+      {
+        status: 'done',
+      },
+    );
+    // Automatic from now on, so no longer asked about; written when Robin opens.
+    expect(await rowOf('tx-g-out-2')).toBeUndefined();
+    expect(await owedByTwo()).toBe(-36200);
+    expect(await autoReconcile(io())).toMatchObject({ other: 1 });
+    expect(await owedByTwo()).toBe(-46200);
+  });
+
+  it('between two accounts of one apartment the row says so', async () => {
+    await put('account', {
+      id: 'acc-1b',
+      apartmentId: 'apt-1',
+      label: 'Deposito',
+      bankProfileId: 'bp',
+      iban: 'IT85X0542811101000000000301',
+    });
+    await put('transaction', {
+      id: 'tx-own',
+      apartmentId: 'apt-1',
+      accountId: 'acc-1',
+      date: '2026-11-21',
+      amount: -5000,
+      description: 'GIROCONTO',
+      statementHash: 'h1',
+      counterparty: { name: 'Deposito', iban: 'IT85X0542811101000000000301' },
+    });
+    expect((await giro('tx-own')).proposal).toMatchObject({
+      from: 'Appartamento Uno · Conto',
+      to: 'Appartamento Uno · Deposito',
+      sameFlat: true,
+    });
+    expect((await giro()).proposal.sameFlat).toBe(false);
+  });
+
+  it('known limit (R-G18): the other movement later than the days of the core counts again', async () => {
+    await confirmGiro(io(), await giro(), { purpose: 'saldo', rememberPair: true });
+    expect(await owedByTwo()).toBe(-36200);
+    // Six days after: no longer the other side of that transfer, and the pair is remembered.
+    await leg('tx-g-in', 1, '2026-11-24', 36200);
+    expect(await autoReconcile(io())).toMatchObject({ other: 1 });
+    expect(await owedByTwo()).toBe(-72400);
   });
 });

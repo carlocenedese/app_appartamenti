@@ -38,6 +38,27 @@ const debit: MovementRow = {
     expected: 2790 as MovementRow['amount'],
   },
 };
+const giro: MovementRow = {
+  transactionId: 'tx-3',
+  apartmentId: 'a2',
+  apartmentName: 'Appartamento Due',
+  date: '2026-11-18' as MovementRow['date'],
+  amount: -36200 as MovementRow['amount'],
+  description: 'GIROCONTO',
+  proposal: {
+    kind: 'transfer',
+    id: 'p-giro-tx-3',
+    reason: 'new-pair',
+    from: 'Appartamento Due · Conto',
+    to: 'Appartamento Uno · Conto',
+    legs: [{ id: 'tx-4', date: '2026-11-19' as MovementRow['date'], description: 'GIROCONTO' }],
+    sameFlat: false,
+    manual: [],
+  },
+};
+/** The same transfer with other facts of its proposal. */
+const giroWith = (over: Record<string, unknown>): MovementRow =>
+  ({ ...giro, proposal: { ...giro.proposal, ...over } }) as MovementRow;
 const months: RentMonth[] = ['2026-10', '2026-11', '2026-12', '2027-01'].map((month, i) => ({
   month: month as YearMonth,
   due: 48000 as RentMonth['due'],
@@ -48,6 +69,7 @@ let outlet: HTMLElement;
 let input: MovementsInput & {
   onConfirmMonths: ReturnType<typeof vi.fn>;
   onConfirmBill: ReturnType<typeof vi.fn>;
+  onConfirmTransfer: ReturnType<typeof vi.fn>;
   onExclude: ReturnType<typeof vi.fn>;
   onDone: ReturnType<typeof vi.fn<() => void>>;
   toast: ReturnType<typeof vi.fn<(text: string) => void>>;
@@ -62,6 +84,7 @@ beforeEach(() => {
     partsOf: (all, chosen, amount) => rentParts(all, chosen, amount),
     onConfirmMonths: vi.fn(() => Promise.resolve({ status: 'done' as const })),
     onConfirmBill: vi.fn(() => Promise.resolve({ status: 'done' as const })),
+    onConfirmTransfer: vi.fn(() => Promise.resolve({ status: 'done' as const })),
     onExclude: vi.fn(() => Promise.resolve([] as string[])),
     toast: vi.fn<(text: string) => void>(),
     onDone: vi.fn<() => void>(),
@@ -281,5 +304,216 @@ describe('renderMovements', () => {
     // The payer the person declined stays declined.
     expect(remember().checked).toBe(false);
     expect(input.onDone).not.toHaveBeenCalled();
+  });
+});
+
+describe('a transfer between two accounts to confirm (plan 47)', () => {
+  const effect = () => outlet.querySelector('.effect') as HTMLElement;
+  const field = (id: string) => {
+    const node = outlet.querySelector<HTMLSelectElement | HTMLInputElement>(`#${id}`);
+    if (node === null) throw new Error(`no ${id}`);
+    return node;
+  };
+  const choose = (id: string, value: string) => {
+    field(id).value = value;
+    field(id).dispatchEvent(new Event('change'));
+  };
+  const open = (row: MovementRow = giro) => {
+    input.rows = [income, row];
+    draw();
+    button('Conferma').click();
+  };
+
+  it('is a row with the two accounts, the reason and one action', () => {
+    input.rows = [giro];
+    draw();
+    const cells = [...outlet.querySelectorAll('tbody tr td')].map((td) => td.textContent);
+    expect(cells[4]).toBe(
+      'Da confermareGiroconto da Appartamento Due · Conto a Appartamento Uno · Conto · nessuno scopo ricordato tra questi due conti in questo verso',
+    );
+    expect(button('Conferma').getAttribute('aria-label')).toBe(
+      'Conferma il giroconto del 18/11/2026 di - € 362,00',
+    );
+    for (const [reason, words] of [
+      ['several-legs', 'più movimenti possibili sull’altro conto'],
+      ['purpose-conflict', 'tra questi conti ci sono giroconti con scopi diversi'],
+    ] as const) {
+      input.rows = [giroWith({ reason })];
+      draw();
+      expect(outlet.querySelectorAll('tbody tr td')[4]?.textContent).toContain(words);
+    }
+  });
+
+  it('asks for the purpose, says what each one does, and sends the choice', async () => {
+    open();
+    expect(effect().querySelector('h2')?.textContent).toBe('Conferma il giroconto');
+    expect(document.activeElement).toBe(effect().querySelector('h2'));
+    expect(effect().textContent).toContain(
+      'Movimento del 18/11/2026 di - € 362,00: da Appartamento Due · Conto a Appartamento Uno · Conto.',
+    );
+    expect(button('Conferma').closest('tr')?.getAttribute('aria-current')).toBe('true');
+    // No purpose is Robin's to choose.
+    expect([field('giro-scopo').value, button('Conferma il giroconto').disabled]).toEqual([
+      '',
+      true,
+    ]);
+    expect(effect().querySelector('label[for=giro-scopo]')?.textContent).toBe('Scopo *');
+    expect(effect().textContent).toContain('* Campo obbligatorio');
+    expect(effect().textContent).toContain(
+      'Va insieme al movimento del 19/11/2026 sull’altro conto.',
+    );
+    choose('giro-scopo', 'altro');
+    expect(effect().querySelector('#giro-scopo-effetto')?.textContent).toBe(
+      'Non tocca il saldo tra conti.',
+    );
+    choose('giro-scopo', 'saldo');
+    expect(effect().querySelector('#giro-scopo-effetto')?.textContent).toBe(
+      'Conta in «Saldo tra conti» come restituzione dal primo conto al secondo.',
+    );
+    // Remembered unless the person says «only this once», as on the command line.
+    expect((field('giro-ricorda') as HTMLInputElement).checked).toBe(true);
+    expect(effect().querySelector('label[for=giro-ricorda]')?.textContent).toBe(
+      'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello, senza «Annulla».',
+    );
+    button('Conferma il giroconto').click();
+    await flush();
+    expect(input.onConfirmTransfer).toHaveBeenCalledExactlyOnceWith(giro, {
+      purpose: 'saldo',
+      rememberPair: true,
+    });
+    expect(input.toast).toHaveBeenCalledExactlyOnceWith(
+      'Giroconto confermato. Si annulla da Notifiche.',
+    );
+    expect(input.onDone).toHaveBeenCalledOnce();
+  });
+
+  it('with several movements on the other account it asks which', async () => {
+    open(
+      giroWith({
+        reason: 'several-legs',
+        purpose: 'mutuo',
+        legs: [
+          { id: 'tx-4', date: '2026-11-18', description: 'GIROCONTO A' },
+          { id: 'tx-5', date: '2026-11-19', description: 'GIROCONTO B' },
+        ],
+      }),
+    );
+    // The purpose the pair already has is there; the movement is the person's to say.
+    expect([field('giro-scopo').value, button('Conferma il giroconto').disabled]).toEqual([
+      'mutuo',
+      true,
+    ]);
+    expect([...field('giro-gamba').querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'Scegli il movimento',
+      '18/11/2026 · GIROCONTO A',
+      '19/11/2026 · GIROCONTO B',
+    ]);
+    expect(effect().querySelector('#giro-gamba-aiuto')?.textContent).toBe(
+      'Se nessuno è l’altro movimento, sistema prima quei movimenti nelle loro righe: poi qui non saranno più proposti.',
+    );
+    choose('giro-gamba', 'tx-5');
+    (field('giro-ricorda') as HTMLInputElement).click();
+    button('Conferma il giroconto').click();
+    await flush();
+    expect(input.onConfirmTransfer.mock.calls[0]?.[1]).toEqual({
+      purpose: 'mutuo',
+      otherLegId: 'tx-5',
+      rememberPair: false,
+    });
+  });
+
+  it('says when the other movement is not in a statement yet, and warns of a repayment by hand', () => {
+    open(giroWith({ legs: [], manual: ['2026-11-17', '2026-11-20'] }));
+    expect(effect().textContent).toContain(
+      'Robin non trova l’altro movimento negli estratti. Se l’altro estratto lo riporta come giroconto da questo conto, con lo stesso importo e una data entro 5 giorni da questo movimento, si collega da solo.',
+    );
+    expect(effect().querySelector('.giro-warning')?.textContent).toBe(
+      'Attenzione: tra questi due conti ci sono già 2 restituzioni registrate a mano dello stesso importo (17/11/2026, 20/11/2026). Se una è questo stesso giroconto, annullala da Notifiche prima di confermarlo come restituzione, oppure confermalo come «Altro» senza «Ricorda questi due conti»: altrimenti conterebbe due volte.',
+    );
+    // Heard on the way to the button too.
+    expect(button('Conferma il giroconto').getAttribute('aria-describedby')).toBe('giro-avviso');
+    open(giroWith({ manual: ['2026-11-17'] }));
+    expect(effect().querySelector('.giro-warning')?.textContent).toContain(
+      'c’è già una restituzione registrata a mano dello stesso importo (17/11/2026). Se è questo',
+    );
+    open();
+    expect(effect().querySelector('.giro-warning')).toBeNull();
+  });
+
+  it('says why a confirmation was refused, and lets the person try again', async () => {
+    input.onConfirmTransfer
+      .mockResolvedValueOnce({ status: 'refused', reason: 'unknown-proposal' })
+      .mockResolvedValueOnce({ status: 'refused', reason: 'leg-not-allowed' })
+      .mockRejectedValueOnce(new Error('disk'));
+    open();
+    choose('giro-scopo', 'saldo');
+    const confirm = button('Conferma il giroconto');
+    const said = () => effect().querySelector('[role=alert]')?.textContent;
+    confirm.click();
+    await flush();
+    expect(said()).toBe('La proposta non c’è più: ricarica la pagina.');
+    expect([confirm.disabled, document.activeElement, input.onDone.mock.calls.length]).toEqual([
+      false,
+      confirm,
+      0,
+    ]);
+    confirm.click();
+    await flush();
+    expect(said()).toBe(
+      'Quel movimento non può più essere l’altra parte di questo giroconto: ricarica la pagina.',
+    );
+    confirm.click();
+    await flush();
+    expect(said()).toBe('Non è stato possibile confermare. Riprova tra poco.');
+  });
+
+  it('is not sent twice while it is on its way, nor changed meanwhile', async () => {
+    let answer: (result: { status: 'done' }) => void = () => undefined;
+    input.onConfirmTransfer.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    open();
+    choose('giro-scopo', 'saldo');
+    const confirm = button('Conferma il giroconto');
+    confirm.click();
+    // What is on its way is what the panel shows: nothing can be changed, nor sent again.
+    expect([confirm.disabled, field('giro-scopo').disabled]).toEqual([true, true]);
+    confirm.click();
+    expect(input.onConfirmTransfer).toHaveBeenCalledOnce();
+    answer({ status: 'done' });
+    await flush();
+    expect(input.toast).toHaveBeenCalledExactlyOnceWith(
+      'Giroconto confermato. Si annulla da Notifiche.',
+    );
+  });
+
+  it('between two accounts of one apartment no purpose counts in the balance', () => {
+    open(giroWith({ sameFlat: true }));
+    choose('giro-scopo', 'saldo');
+    expect(effect().querySelector('#giro-scopo-effetto')?.textContent).toBe(
+      'Non tocca il saldo tra conti: i due conti sono dello stesso appartamento.',
+    );
+  });
+
+  it('closes with Annulla or Escape, and a second click keeps what was chosen', () => {
+    open();
+    const opener = button('Conferma');
+    choose('giro-scopo', 'saldo');
+    opener.click();
+    expect(field('giro-scopo').value).toBe('saldo');
+    button('Annulla').click();
+    expect(effect().childElementCount).toBe(0);
+    expect(opener.closest('tr')?.hasAttribute('aria-current')).toBe(false);
+    expect(document.activeElement).toBe(opener);
+    opener.click();
+    effect().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(effect().childElementCount).toBe(0);
+    // The panel of another movement takes its place, and the mark of the row with it.
+    opener.click();
+    button('Scegli i mesi').click();
+    expect(opener.closest('tr')?.hasAttribute('aria-current')).toBe(false);
+    expect(effect().querySelector('h2')?.textContent).toBe('Effetto della conferma');
   });
 });

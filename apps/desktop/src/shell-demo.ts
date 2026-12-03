@@ -34,6 +34,7 @@ import { renderMovements } from './movements';
 import type { MovementRow, MovementsIo } from './movements-data';
 import {
   DEMO_APARTMENTS,
+  DEMO_GIRO,
   DEMO_TODAY,
   demoBalances,
   demoBills,
@@ -212,7 +213,8 @@ const DEMO_REVIEW: ReviewDoc[] = [
   },
 ];
 
-// Two invented movements, the cases of the Figma screen 04 (development only).
+// Three invented movements: the cases of the Figma screen 04 and a transfer between two
+// accounts (plan 47). Development only.
 function demoMovements(): Parameters<typeof renderMovements>[1] {
   const rows: MovementRow[] = [
     {
@@ -247,6 +249,24 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
         expected: 2790 as MovementRow['amount'],
       },
     },
+    {
+      transactionId: DEMO_GIRO.id,
+      apartmentId: 'demo-2',
+      apartmentName: 'Corte degli Olmi 2',
+      date: DEMO_GIRO.date,
+      amount: DEMO_GIRO.amount,
+      description: DEMO_GIRO.description,
+      proposal: {
+        kind: 'transfer',
+        id: `p-giro-${DEMO_GIRO.id}`,
+        reason: 'new-pair',
+        from: 'Corte degli Olmi 2 · Conto',
+        to: 'Via dei Tigli 4 · Conto',
+        legs: [],
+        sameFlat: false,
+        manual: [],
+      },
+    },
   ];
   const months = ['2026-10', '2026-11', '2026-12', '2027-01'].map((month, i) => ({
     month: month as YearMonth,
@@ -265,6 +285,7 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
     partsOf: (all, chosen, amount) => rentParts(all, chosen, amount),
     onConfirmMonths: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onConfirmBill: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
+    onConfirmTransfer: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onExclude: (ids) => Promise.resolve([...ids]),
     toast: () => undefined,
     onDone: () => undefined,
@@ -1005,6 +1026,7 @@ export async function showShellDemo(): Promise<void> {
         partsOf: (months, chosen, amount) => core.rentParts(months, chosen, amount),
         onConfirmMonths: (row, choice) => m.confirmMonths(io, row, choice),
         onConfirmBill: (row) => m.confirmBill(io, row),
+        onConfirmTransfer: (row, choice) => m.confirmGiro(io, row, choice),
         onExclude: (ids, reason) => m.excludeAll(io, ids, reason),
         toast,
         onDone: () => {

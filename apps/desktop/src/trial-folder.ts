@@ -13,7 +13,14 @@ import {
   recordSchemas,
 } from '@bollette/core';
 import type { ExtractionResult, RecordKind } from '@bollette/core';
-import { DEMO_TODAY, demoAccountId, demoDebits, demoRecords } from './demo-data';
+import {
+  DEMO_GIRO,
+  DEMO_TODAY,
+  demoAccountId,
+  demoAccounts,
+  demoDebits,
+  demoRecords,
+} from './demo-data';
 import { MemoryFs } from './memory-fs';
 import { TauriStore } from './tauri-store';
 
@@ -135,6 +142,8 @@ export async function openTrialFolder(): Promise<TrialFolder> {
     }),
     // The debits of the instalments the records give as paid: some on another apartment's account.
     ...(demoDebits() as unknown as Loose[]),
+    // A transfer to another account of the group, to confirm in «Da rivedere» (plan 47).
+    DEMO_GIRO as unknown as Loose,
     // For the person to try: the debit of the bill that registers itself, and a rent to confirm.
     {
       id: 'tx-luce',
@@ -165,12 +174,8 @@ export async function openTrialFolder(): Promise<TrialFolder> {
   for (const id of flats) {
     // No record of the bank profile: without it the core reads no statement file and does not
     // tell an F24 among the debits. Neither happens here: the F24s are already classified.
-    await put('account', {
-      id: account(id),
-      apartmentId: id,
-      label: 'Conto',
-      bankProfileId: 'bp-prova',
-    });
+    const bank = demoAccounts().find((a) => a.apartmentId === id);
+    if (bank !== undefined) await put('account', bank as unknown as Loose);
     const own = transactions.filter((t) => t.apartmentId === id);
     await put('statement', {
       id: `st-${id}`,
