@@ -98,7 +98,7 @@ function levelText(limits: MetricLimits): string {
 const thresholdText = (row: ThresholdRow): string =>
   row.limits === undefined
     ? row.apartmentId === undefined
-      ? 'Non impostate: nessun allarme.'
+      ? 'Non impostate: nessun allarme per gli appartamenti senza soglie proprie.'
       : 'Come «Tutti gli appartamenti».'
     : `Giallo: ${levelText(row.limits.giallo)}. Rosso: ${levelText(row.limits.rosso)}.`;
 
@@ -115,6 +115,9 @@ export function renderSettings(
   state: SettingsState,
   extras: readonly ExtraCard[],
 ): void {
+  // The cards of this computer stay usable while the folder is read: the focus stays with them.
+  const held = outlet.contains(document.activeElement) ? document.activeElement : null;
+  const heldLink = held?.classList.contains('settings-link') === true ? held.textContent : null;
   outlet.classList.add('settings');
   if (state.kind === 'loading') outlet.setAttribute('aria-busy', 'true');
   else outlet.removeAttribute('aria-busy');
@@ -178,6 +181,11 @@ export function renderSettings(
   const body = el('div', 'settings-body');
   body.append(nav, cards);
   outlet.replaceChildren(head, body);
+  if (heldLink !== null) {
+    for (const link of nav.querySelectorAll('button')) {
+      if (link.textContent === heldLink) link.focus({ preventScroll: true });
+    }
+  } else if (held instanceof HTMLElement && held.isConnected) held.focus({ preventScroll: true });
   focusSection();
 }
 
@@ -299,7 +307,7 @@ function toleranceCard(state: Ready): HTMLElement {
     el('h2', '', 'Regole e controlli'),
     settingRow(
       'Tolleranza dell’F24 dell’IMU',
-      `${formatPercent(imuTolerance.bp)}${imuTolerance.isDefault ? ' (valore di partenza)' : ''} · quanto un F24 può scostarsi dalla rata attesa e pagarla lo stesso.`,
+      `${formatPercent(imuTolerance.bp)}${imuTolerance.isDefault ? ' (valore di partenza)' : ''} · quanto un F24 può scostarsi dalla rata attesa (o dal totale dell’anno, se c’è solo quello) e valere lo stesso.`,
       button,
     ),
     slot,
@@ -314,7 +322,7 @@ function thresholdsCard(state: Ready): HTMLElement {
     el(
       'p',
       'setting-help',
-      'Quanto una bolletta può scostarsi dalle precedenti, in più o in meno, prima di diventare gialla o rossa. Un appartamento con soglie sue non usa quelle comuni.',
+      'Quanto una bolletta può scostarsi dalle precedenti, in più o in meno, prima di diventare gialla o rossa. Una bolletta oltre soglia si conferma a mano. Un appartamento con soglie sue non usa quelle comuni.',
     ),
   );
   const slot = el('div', 'payables-slot');
@@ -404,7 +412,7 @@ function ratesCard(state: Ready): HTMLElement {
         const bp = rate.read();
         return chosen === null || chosen === undefined || bp === null || bp === undefined
           ? undefined
-          : state.actions.rate({ year: String(chosen), bp });
+          : state.actions.rate({ year: String(chosen).padStart(4, '0'), bp });
       },
       actions: panelActions(state, 'tassi'),
       onClose: close,

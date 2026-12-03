@@ -81,6 +81,20 @@ describe('«Impostazioni» (plan 55)', () => {
     expect(outlet.textContent).toContain('Dati inventati: nessuna cartella');
   });
 
+  it('leaves the keyboard where it was when the data of the folder arrive', () => {
+    const card = document.createElement('section');
+    const inside = document.createElement('button');
+    card.append(inside);
+    const extras = [{ id: 'aspetto', label: 'Aspetto', card }];
+    renderSettings(outlet, { kind: 'loading' }, extras);
+    inside.focus();
+    renderSettings(outlet, ready(), extras);
+    expect(document.activeElement).toBe(inside);
+    button('Aspetto').focus();
+    renderSettings(outlet, ready(), extras);
+    expect(document.activeElement).toBe(button('Aspetto'));
+  });
+
   it('keeps the cards of this computer when the folder does not read', () => {
     draw({ kind: 'error', reason: 'unreadable', onRetry: vi.fn() });
     expect([...outlet.querySelectorAll('.settings-link')].map((b) => b.textContent)).toEqual([

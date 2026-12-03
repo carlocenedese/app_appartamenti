@@ -7,8 +7,11 @@ import {
   ApartmentSchema,
   ConsumptionSettingsSchema,
   LegalRateSchema,
+  MalformedJsonError,
+  NewerDataError,
   UnreadableRecordsError,
   WorkspaceSchema,
+  isFileAccessError,
   liveUsers,
   loadAll,
   loadSettings,
@@ -54,9 +57,9 @@ export type SettingsData =
 
 export async function loadSettingsPage(store: Store, userId?: string): Promise<SettingsData> {
   if (!(await store.list('_app')).includes('workspace.json')) return { status: 'unreachable' };
-  const workspace = WorkspaceSchema.safeParse(await store.readJson('_app/workspace.json'));
-  if (!workspace.success) return { status: 'unreadable' };
   try {
+    const workspace = WorkspaceSchema.safeParse(await store.readJson('_app/workspace.json'));
+    if (!workspace.success) return { status: 'unreadable' };
     const { operations } = await readJournal(store);
     const last = new Map<string, string>();
     for (const { profileId, at } of operations) {
@@ -104,22 +107,37 @@ export async function loadSettingsPage(store: Store, userId?: string): Promise<S
         .sort((a, b) => (a.year < b.year ? 1 : -1)),
     };
   } catch (error) {
-    if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
+    if (
+      error instanceof UnreadableRecordsError ||
+      error instanceof MalformedJsonError ||
+      isFileAccessError(error)
+    )
+      return { status: 'unreadable' };
     throw error;
   }
 }
+
+const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
+const NOTHING: ActionOutcome = { ok: true, text: 'Nessun cambiamento da salvare.' };
+
+/** A folder written by a newer Robin refuses every write: trying again would not help. */
+const orNewer = (write: Promise<ActionOutcome>): Promise<ActionOutcome> =>
+  write.catch((error: unknown) => {
+    if (error instanceof NewerDataError) return { ok: false, text: CHECK };
+    throw error;
+  });
 
 const said = (
   result: { status: 'saved' } | { status: 'unchanged' } | { status: 'refused'; reason: string },
   done: string,
 ): ActionOutcome => {
   if (result.status === 'saved') return { ok: true, text: `${done} Si annulla da Notifiche.` };
-  if (result.status === 'unchanged') return { ok: true, text: 'Nessun cambiamento da salvare.' };
+  if (result.status === 'unchanged') return NOTHING;
   return {
     ok: false,
     text:
       result.reason === 'inconsistent-store'
-        ? 'La cartella va controllata: per ora non si può scrivere.'
+        ? CHECK
         : result.reason === 'unknown-apartment'
           ? 'Questo appartamento non è più nel gruppo: ricarica la pagina.'
           : 'Controlla i valori: Robin non può salvarli.',
@@ -131,9 +149,12 @@ export async function saveImuTolerance(
   io: SettlementIo,
   bp: number | null,
 ): Promise<ActionOutcome> {
-  return said(
-    await saveSettings(io.store, { imuToleranceBp: bp }, io.profileId, io.clock, io.newId),
-    'Tolleranza salvata.',
+  // Nothing typed over nothing saved: no record of it.
+  if (bp === null && (await loadSettings(io.store)).imuToleranceBp.isDefault) return NOTHING;
+  return orNewer(
+    saveSettings(io.store, { imuToleranceBp: bp }, io.profileId, io.clock, io.newId).then((r) =>
+      said(r, 'Tolleranza salvata.'),
+    ),
   );
 }
 
@@ -142,8 +163,14 @@ export async function saveThresholds(
   io: SettlementIo,
   input: { apartmentId?: string; giallo: MetricLimits; rosso: MetricLimits },
 ): Promise<ActionOutcome> {
-  return said(
-    await saveConsumptionSettings(
+  const empty = [input.giallo, input.rosso].every((level) => Object.keys(level).length === 0);
+  // An apartment with no threshold is a choice (it leaves the common ones); the common ones are not.
+  if (empty && input.apartmentId === undefined) {
+    const { records } = await loadAll(io.store, 'consumptionSettings', ConsumptionSettingsSchema);
+    if (!records.some((r) => r.apartmentId === undefined)) return NOTHING;
+  }
+  return orNewer(
+    saveConsumptionSettings(
       io.store,
       {
         ...(input.apartmentId === undefined ? {} : { apartmentId: input.apartmentId }),
@@ -153,8 +180,7 @@ export async function saveThresholds(
       io.profileId,
       io.clock,
       io.newId,
-    ),
-    'Soglie salvate.',
+    ).then((r) => said(r, 'Soglie salvate.')),
   );
 }
 
@@ -162,14 +188,13 @@ export async function saveRate(
   io: SettlementIo,
   input: { year: string; bp: number },
 ): Promise<ActionOutcome> {
-  return said(
-    await saveLegalRate(
+  return orNewer(
+    saveLegalRate(
       io.store,
       { year: input.year, rateBp: input.bp },
       io.profileId,
       io.clock,
       io.newId,
-    ),
-    'Tasso legale salvato.',
+    ).then((r) => said(r, 'Tasso legale salvato.')),
   );
 }

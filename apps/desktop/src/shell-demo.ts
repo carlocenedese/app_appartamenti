@@ -726,8 +726,9 @@ export async function showShellDemo(): Promise<void> {
           draw({ kind: 'error', reason: result.status, onRetry: retry });
           return;
         }
-        // Only the last drawing of a reload takes the focus (as the taxes).
-        const focusNow = !loading && mine === settingsTurn ? settingsFocus : undefined;
+        // The folder is being checked: drawn when that is known, at the end of the load.
+        if (loading) return;
+        const focusNow = mine === settingsTurn ? settingsFocus : undefined;
         if (focusNow !== undefined) settingsFocus = undefined;
         draw({
           kind: 'ready',
@@ -1389,6 +1390,7 @@ export async function showShellDemo(): Promise<void> {
     movementsFocus = false;
     payablesFocus = false;
     balancesFocus = false;
+    settingsFocus = undefined;
     void draw();
   });
   load();

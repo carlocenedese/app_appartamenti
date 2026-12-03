@@ -81,6 +81,8 @@ describe('settings data (plan 55)', () => {
     await store.writeJsonAtomic('_app/workspace.json', { name: '' });
     expect(await loadSettingsPage(store)).toEqual({ status: 'unreadable' });
     const fs = new MemoryFs();
+    fs.put('/Rotta/_app/workspace.json', '{"name": ');
+    expect(await loadSettingsPage(new TauriStore('/Rotta', fs))).toEqual({ status: 'unreadable' });
     fs.dirs.add('/Vuota');
     expect(await loadSettingsPage(new TauriStore('/Vuota', fs))).toEqual({ status: 'unreachable' });
   });
@@ -131,9 +133,40 @@ describe('settings data (plan 55)', () => {
       { year: '2026', bp: 160 },
       { year: '2025', bp: 250 },
     ]);
+    const of2025 = async () => (await view()).rates.find((r) => r.year === '2025')?.bp;
+    const ops = (await recentOperations(store)).filter((o) => o.undoable);
+    const [second, , first] = ops;
+    // Changed since: the latest goes first.
+    expect(await undoAutomatic(store, first?.id ?? '', io)).toBe('refused-settings');
+    expect(await undoAutomatic(store, second?.id ?? '', io)).toBe('undone-settings');
+    expect(await of2025()).toBe(200);
+    expect(await undoAutomatic(store, first?.id ?? '', io)).toBe('undone-settings');
+    expect(await of2025()).toBeUndefined();
     expect((await saveRate(io, { year: '26', bp: 160 })).text).toBe(
       'Controlla i valori: Robin non può salvarli.',
     );
+  });
+
+  it('writes nothing for an empty box over nothing saved', async () => {
+    const before = (await recentOperations(store)).length;
+    const text = 'Nessun cambiamento da salvare.';
+    expect((await saveImuTolerance(io, null)).text).toBe(text);
+    expect((await saveThresholds(io, { giallo: {}, rosso: {} })).text).toBe(text);
+    expect(await recentOperations(store)).toHaveLength(before);
+    // An apartment without thresholds of its own leaves the common ones: that is a choice.
+    expect((await saveThresholds(io, { apartmentId: 'a-1', giallo: {}, rosso: {} })).ok).toBe(true);
+    await saveThresholds(io, { giallo: { amount: 1 }, rosso: {} });
+    expect((await saveThresholds(io, { giallo: {}, rosso: {} })).text).toContain('Soglie salvate');
+  });
+
+  it('says that a folder of a newer Robin is not written', async () => {
+    const workspace = (await store.readJson('_app/workspace.json')) as { schemaVersion: number };
+    await store.writeJsonAtomic('_app/workspace.json', { ...workspace, schemaVersion: 999 });
+    const result = await saveRate(io, { year: '2025', bp: 1 });
+    expect(result).toEqual({
+      ok: false,
+      text: 'La cartella va controllata: per ora non si può scrivere.',
+    });
   });
 
   it('writes nothing while the folder needs a look', async () => {
@@ -142,6 +175,6 @@ describe('settings data (plan 55)', () => {
     const blocked = 'La cartella va controllata: per ora non si può scrivere.';
     expect((await saveRate(io, { year: '2025', bp: 1 })).text).toBe(blocked);
     expect((await saveImuTolerance(io, 1)).text).toBe(blocked);
-    expect((await saveThresholds(io, { giallo: {}, rosso: {} })).text).toBe(blocked);
+    expect((await saveThresholds(io, { giallo: { amount: 1 }, rosso: {} })).text).toBe(blocked);
   });
 });
