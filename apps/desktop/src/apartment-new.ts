@@ -2,6 +2,7 @@
  * The panel of «Aggiungi appartamento» (Figma 20, plan 57): the five steps of the drawing as the
  * sections of one form. Nothing is proposed: every figure and rule is typed or chosen.
  */
+import { normaliseIban } from '@bollette/core';
 import type { Contract, YearMonth } from '@bollette/core';
 import type { NewApartment, NewApartmentChoices, NewRoom } from './apartment-new-data';
 import { amountField, fieldOf, formPanel, selectField, textInput } from './payables';
@@ -29,11 +30,11 @@ const NEW = ':nuova';
 function lineField(
   id: string,
   label: string,
-  more: { error?: string; help?: string; value?: string } = {},
+  more: { error?: string; help?: string; value?: string; check?: (text: string) => string } = {},
 ): Field<string | undefined> {
   const read = (): string | undefined | null => {
     const text = input.value.trim();
-    if (text !== '') return say('') ? text : null;
+    if (text !== '') return say(more.check?.(text) ?? '') ? text : null;
     return say(more.error ?? '') ? undefined : null;
   };
   const input = textInput(more.value ?? '', read);
@@ -193,6 +194,12 @@ export function apartmentPanel(
   );
   const iban = lineField('nuovo-iban', 'IBAN', {
     help: 'Facoltativo, del conto della banca scelta.',
+    check: (text) =>
+      normaliseIban(text) === undefined
+        ? 'L’IBAN non è valido: controllalo.'
+        : bank.read() === undefined
+          ? 'Per salvare l’IBAN scegli la banca del conto.'
+          : '',
   });
 
   const type = choiceField<Contract['type']>(
@@ -237,6 +244,8 @@ export function apartmentPanel(
   );
 
   let rooms: RoomFields[] = [];
+  // Every room drawn so far: «12» typed over «3» passes through «1», and nothing typed is lost.
+  const drawn: RoomFields[] = [];
   const list = el('div', 'new-rooms');
   const readBeds = (): number | null => {
     const n = /^\d{1,2}$/.test(beds.value.trim()) ? Number(beds.value) : 0;
@@ -252,8 +261,8 @@ export function apartmentPanel(
   beds.addEventListener('input', () => {
     const n = /^\d{1,2}$/.test(beds.value.trim()) ? Number(beds.value) : 0;
     if (n < 1 || n > MOST_BEDS) return;
-    // What was typed in the rooms that stay is kept.
-    rooms = Array.from({ length: n }, (_, i) => rooms[i] ?? roomFields(i + 1, choices.people));
+    while (drawn.length < n) drawn.push(roomFields(drawn.length + 1, choices.people));
+    rooms = drawn.slice(0, n);
     list.replaceChildren(...rooms.map((r) => r.wrap));
   });
 
@@ -293,12 +302,6 @@ export function apartmentPanel(
       if (v.bank === null || v.iban === null || kind == null || first === null) return;
       if (last === null || period == null || v.startMonth == null || v.condo === null) return;
       if (v.difference == null || all.length !== read.length || v.beds !== read.length) return;
-      if (v.iban !== undefined && v.bank === undefined) {
-        return Promise.resolve({
-          ok: false,
-          text: 'Per salvare l’IBAN scegli la banca del conto.',
-        });
-      }
       return actions.create({
         name: v.name,
         locatore: v.locatore,

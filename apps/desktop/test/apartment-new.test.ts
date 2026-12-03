@@ -106,7 +106,7 @@ describe('a new apartment on the folder (plan 57)', () => {
     expect(refused).toBe('refused-record');
     expect(undoWrote('refused-record')).toBe(false);
     for (const op of ops) {
-      expect(['undone-new', 'undone-change']).toContain(await undoAutomatic(t.store, op.id, io(t)));
+      expect(await undoAutomatic(t.store, op.id, io(t))).toBe('undone-record');
     }
     expect(await counts(t)).toEqual(before);
     expect(await assessFolder(t.store)).toEqual([]);
@@ -304,9 +304,10 @@ describe('the panel of a new apartment (plan 57)', () => {
     type('nuovo-annualita', '10');
     type('nuovo-differenza', 'tenants');
     button('Crea appartamento').click();
-    await vi.waitFor(() =>
-      expect(actions.toast).toHaveBeenCalledWith('Per salvare l’IBAN scegli la banca del conto.'),
-    );
+    expect(error('nuovo-iban')).toBe('L’IBAN non è valido: controllalo.');
+    type('nuovo-iban', 'GB82 WEST 1234 5698 7654 32');
+    button('Crea appartamento').click();
+    expect(error('nuovo-iban')).toBe('Per salvare l’IBAN scegli la banca del conto.');
     expect(actions.create).not.toHaveBeenCalled();
   });
 
@@ -315,6 +316,11 @@ describe('the panel of a new apartment (plan 57)', () => {
     type('nuovo-posti', '1', 'input');
     type('camera-1-nome', 'mansarda');
     type('nuovo-posti', '3', 'input');
+    type('camera-3-nome', 'studio');
+    type('nuovo-posti', '1', 'input');
+    expect(outlet.querySelectorAll('.new-rooms fieldset')).toHaveLength(1);
+    type('nuovo-posti', '12', 'input');
+    expect(outlet.querySelector<HTMLInputElement>('#camera-3-nome')?.value).toBe('studio');
     expect(outlet.querySelector<HTMLInputElement>('#camera-1-nome')?.value).toBe('mansarda');
   });
 });

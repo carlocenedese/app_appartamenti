@@ -244,7 +244,7 @@ export async function createApartment(
     // A write stopped halfway: what it left is for the person to look at.
     return {
       ok: false,
-      text: 'La scrittura si è interrotta: ricarica la pagina e guarda che cosa c’è prima di riprovare.',
+      text: 'La scrittura si è interrotta: ricarica la pagina e, prima di riprovare, annulla da Notifiche quello che è rimasto, dal più recente.',
     };
   }
 }

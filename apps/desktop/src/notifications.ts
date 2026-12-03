@@ -127,8 +127,11 @@ export interface RecentOperation {
   undoable: boolean;
 }
 
-/** The latest `limit` operations, newest first, with who made them. */
-export async function recentOperations(store: Store, limit = 30): Promise<RecentOperation[]> {
+/**
+ * The latest `limit` operations, newest first, with who made them. A hundred: a new apartment of
+ * twenty beds is taken back one row at a time, and each undo is a row too (plan 57).
+ */
+export async function recentOperations(store: Store, limit = 100): Promise<RecentOperation[]> {
   const users = await liveUsers(store);
   const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
   const live = new Set(
@@ -245,7 +248,9 @@ export type UndoAutomaticResult =
   /** A takeover (plan 56). */
   | 'undone-takeover'
   | 'refused-takeover'
-  /** A part of a new apartment (plan 57), which something else leans on. */
+  /** A part of a new apartment (plan 57) taken back. */
+  | 'undone-record'
+  /** Not taken back: something else leans on it, or it was changed since. */
   | 'refused-record'
   /** A classification not taken back: its movement is assigned to a tax. */
   | 'refused-class-tax';
@@ -351,6 +356,7 @@ export async function undoAutomatic(
     if (operation.kind === CONFIRMED_CLASS) return 'undone-class';
     if (operation.kind === TENANT_PAYMENT) return 'undone-tenant-payment';
     if (operation.kind === TAKEOVER) return 'undone-takeover';
+    if (NEW_APARTMENT.includes(operation.kind)) return 'undone-record';
     if (SETTINGS.includes(operation.kind)) return 'undone-settings';
     // In «Tasse e stime» the «voce» is the row, which stays: its own words.
     if (tax) return operation.kind === 'tax.confirm' ? 'undone-confirmation' : 'undone-estimate';
@@ -434,6 +440,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-settings': 'Annullato: le impostazioni sono come prima.',
   'refused-settings':
     'Non si può annullare: è già stato annullato, questa impostazione è cambiata dopo, o la cartella va controllata.',
+  'undone-record': 'Annullato: i dati sono tornati com’erano prima, o non ci sono più.',
   'undone-takeover':
     'Annullato: chi esce è di nuovo presente come prima. Il nome di chi entrava resta fra le persone conosciute.',
   'refused-takeover':
