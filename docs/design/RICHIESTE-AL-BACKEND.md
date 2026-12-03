@@ -190,3 +190,17 @@ Chiesto il 3 dicembre 2026 (piano 48, R441).
 - **Testo dell'operazione**: «Classificato un movimento.» non dice quale, e in Notifiche due classificazioni si distinguono solo dall'ora.
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G20 Tasse e stime (17)
+
+Chiesto il 3 dicembre 2026 (piano 49, R442).
+
+- **Riga «Totale»**: la schermata la disegna (stima e pagato sommati, «—» dove manca un importo, «Manca la TARI»). `TaxpayerTable` ha solo le righe. Serve il totale dal core, con la regola per le voci senza importo.
+- **Fonte della stima**: la schermata scrive «stima tua», «stimata dal 2025 finché non arriva il preventivo». La riga non dice da dove viene la stima; l'estrapolazione del condominio (specifica §34) non c'è.
+- **Causa di una discrepanza**: «due registrazioni (un rinnovo e una cessione)». La riga dà solo la differenza.
+- **Condominio, quota proprietario**: sempre `rule-undecided`, quindi sempre «da verificare». Va decisa la regola con user1.
+- **Avviso di inizio anno**: `warnings` vale solo per l'anno di oggi e non dice per quale contribuente (dà gli appartamenti): la schermata li confronta con quelli della tabella.
+- **Anni con dati**: la schermata li ricava dalle stime e dagli anni IMU. Servirebbe l'elenco dal core.
+- **Dove assegnare un F24 a una rata dell'IMU** (`assignImuF24`): né la 17 né la 15 lo disegnano. Va deciso con user1 e con la grafica.
+- Priorità: media
+- Risposta del coordinatore:

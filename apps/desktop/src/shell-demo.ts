@@ -12,6 +12,7 @@ import './tenants.css';
 import './tenant.css';
 import './payables.css';
 import './balances.css';
+import './taxes.css';
 import { ExtractionResultSchema, rentParts } from '@bollette/core';
 import type { ISODate, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
@@ -42,6 +43,7 @@ import {
   demoPeriods,
   demoRent,
   demoSettlement,
+  demoTaxes,
   demoOwner,
   demoPayables,
   demoTenant,
@@ -76,6 +78,10 @@ import {
   setPayableAmount,
 } from './payables-data';
 import type { PayablesData } from './payables-data';
+import { renderTaxes } from './taxes';
+import type { TaxesState } from './taxes';
+import { loadTaxes } from './taxes-data';
+import type { TaxesData } from './taxes-data';
 import { renderRent } from './rent';
 import { renderTenants } from './tenants';
 import type { TenantsState } from './tenants';
@@ -419,6 +425,8 @@ export async function showShellDemo(): Promise<void> {
   let payables = (): Promise<PayablesData> => Promise.resolve(demoPayables());
   // «Saldo tra conti» (16): invented in the browser, the folder inside the app.
   let balances = (): Promise<BalancesData> => Promise.resolve(demoBalances());
+  // «Tasse e stime» (17): invented in the browser, the folder inside the app.
+  let taxes = (year?: string): Promise<TaxesData> => Promise.resolve(demoTaxes(year));
   let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
@@ -482,6 +490,11 @@ export async function showShellDemo(): Promise<void> {
       loadTenantPage(store, { apartmentId, tenantId, today: now().today as ISODate });
     payables = () => loadPayables(store, { today: now().today as ISODate });
     balances = () => loadBalances(store);
+    taxes = (year) =>
+      loadTaxes(store, {
+        today: now().today as ISODate,
+        ...(year === undefined ? {} : { year }),
+      });
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
     assess = () => assessFolder(store);
@@ -578,6 +591,8 @@ export async function showShellDemo(): Promise<void> {
       showPayables(outlet);
     } else if (route.page === 'saldo-tra-conti') {
       showBalances(outlet);
+    } else if (route.page === 'tasse') {
+      showTaxes(outlet);
     } else if (route.page === 'home') {
       renderHome(outlet, {
         ...now(),
@@ -937,6 +952,45 @@ export async function showShellDemo(): Promise<void> {
               load();
             },
           },
+        });
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  // «Tasse e stime»: read again each time the page is shown. The year and the taxpayer chosen
+  // stay while Robin is open.
+  let taxesTurn = 0;
+  let taxesYear: string | undefined;
+  let taxesTaxpayer: string | undefined;
+  const showTaxes = (outlet: HTMLElement, focusYear = false): void => {
+    const mine = (taxesTurn += 1);
+    const draw = (state: TaxesState): void => {
+      if (mine === taxesTurn && outlet.isConnected) renderTaxes(outlet, state);
+    };
+    renderTaxes(outlet, { kind: 'loading' });
+    const retry = (): void => showTaxes(outlet);
+    taxes(taxesYear).then(
+      (result) => {
+        if (result.status !== 'loaded') {
+          draw({ kind: 'error', reason: result.status, onRetry: retry });
+          return;
+        }
+        draw({
+          kind: 'ready',
+          year: result.year,
+          thisYear: result.thisYear,
+          years: result.years,
+          tables: result.tables,
+          ...(taxesTaxpayer === undefined ? {} : { taxpayer: taxesTaxpayer }),
+          onTaxpayer: (taxpayer) => {
+            taxesTaxpayer = taxpayer;
+          },
+          onYear: (year) => {
+            taxesYear = year;
+            showTaxes(outlet, true);
+          },
+          focusYear,
         });
       },
       () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),

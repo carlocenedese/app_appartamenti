@@ -8,6 +8,7 @@ import {
   demoAccountId,
   demoBalances,
   demoPayables,
+  demoTaxes,
 } from '../src/demo-data';
 import { assessFolder } from '../src/folder-data';
 import { loadHomeData } from '../src/home-data';
@@ -32,6 +33,7 @@ import {
 import { loadRentData } from '../src/rent-data';
 import { confirmDoc, loadReviewDocs } from '../src/review-data';
 import { loadSettlementData } from '../src/settlement-data';
+import { loadTaxes } from '../src/taxes-data';
 import { loadTenantPage } from '../src/tenant-data';
 import { loadTenantsData } from '../src/tenants-data';
 import { openTrialFolder } from '../src/trial-folder';
@@ -318,5 +320,49 @@ describe('the trial folder of the browser (plan 45)', () => {
     expect(await undoAutomatic(t.store, op.id, io(t))).toBe('undone-class');
     expect(await pair()).toHaveLength(1);
     expect((await expense())?.transactionId).toBe('tx-idraulico');
+  });
+
+  it('«Tasse e stime»: the tables of the fixed data, with the states the core gives (plan 49)', async () => {
+    const t = await opened();
+    const data = loaded(await loadTaxes(t.store, { today }));
+    // Nothing was lost on the way to the folder.
+    expect(data).toEqual(demoTaxes());
+    expect([data.year, data.years]).toEqual(['2026', ['2026']]);
+    expect(
+      data.tables.map((table) => [
+        table.taxpayer,
+        table.apartments,
+        table.noEstimates,
+        table.rows.map((r) => `${r.voce} ${r.state} ${String(r.difference)}`),
+      ]),
+    ).toEqual([
+      [
+        'Elena',
+        ['Corte degli Olmi 2', 'Via dei Tigli 4'],
+        false,
+        [
+          // No item of «Scadenze e pagamenti» for the year: the core cannot compare.
+          'cedolare da-verificare undefined',
+          'imu in-linea 0',
+          'registro da-verificare undefined',
+          // A difference confirmed with a note.
+          'tari confermata 208',
+          // The rule of the owner's share is not decided yet: always to verify.
+          'condominio da-verificare undefined',
+        ],
+      ],
+      [
+        'Paolo',
+        ['Vicolo del Pozzo 7'],
+        false,
+        [
+          'cedolare da-verificare undefined',
+          'imu in-linea 0',
+          'registro da-verificare undefined',
+          'tari discrepanza 1104',
+          'condominio da-verificare undefined',
+        ],
+      ],
+    ]);
   });
 });

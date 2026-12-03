@@ -3,7 +3,15 @@
  * each apartment and one day, so that «Affitti», «Bollette», «Conguaglio» and «Inquilini» tell the
  * same story. The names and the cases are those of the Figma screens.
  */
-import { accountBalances, addMonths, scadenzario } from '@bollette/core';
+import {
+  TAX_DISCREPANCY_TOLERANCE,
+  accountBalances,
+  addMonths,
+  payableExpectedItems,
+  scadenzario,
+  taxTable,
+  taxYearWarnings,
+} from '@bollette/core';
 import type {
   Account,
   Apartment,
@@ -19,6 +27,8 @@ import type {
   Payable,
   Payment,
   Statement,
+  TaxConfirmation,
+  TaxEstimate,
   Tenancy,
   Tenant,
   Transfer,
@@ -32,6 +42,8 @@ import type { PayablesData } from './payables-data';
 import { rentGrid } from './rent-data';
 import type { RentData } from './rent-data';
 import type { PeriodChoice, SettlementData, SettlementView, TenantRow } from './settlement-data';
+import { taxYears, taxesView } from './taxes-data';
+import type { TaxesData } from './taxes-data';
 import { tenantPage } from './tenant-data';
 import type { TenantPageData } from './tenant-data';
 import { tenantsView } from './tenants-data';
@@ -892,6 +904,88 @@ export function demoBalances(): BalancesData {
 }
 
 /**
+ * The start-of-year estimates of 2026 (plan 49), in euro for each apartment and voce, chosen so
+ * that the states the core can give show: the IMU in line, the TARI of the first taxpayer a
+ * difference confirmed with a note, the one of the second a discrepancy.
+ */
+const ESTIMATES: Record<string, Record<string, number>> = {
+  'demo-1': { cedolare: 2160, imu: 800, registro: 67, tari: 100, condominio: 280 },
+  'demo-2': { cedolare: 1440, imu: 800, registro: 0, tari: 100, condominio: 280 },
+  'demo-3': { cedolare: 1800, imu: 596, registro: 67, tari: 90, condominio: 280 },
+};
+const taxRecords = (): { estimates: TaxEstimate[]; confirmations: TaxConfirmation[] } => ({
+  estimates: Object.entries(ESTIMATES).flatMap(([apartmentId, voci]) =>
+    Object.entries(voci).map(([voce, euro]) => ({
+      ...record,
+      id: `tax-${apartmentId}-2026-${voce}`,
+      apartmentId,
+      year: '2026',
+      voce,
+      amount: euro * 100,
+    })),
+  ) as TaxEstimate[],
+  confirmations: [
+    {
+      ...record,
+      id: 'taxc-demo-1-2026-tari',
+      apartmentId: 'demo-1',
+      year: '2026',
+      voce: 'tari',
+      difference: 208,
+      note: 'Conguaglio dell’avviso di novembre.',
+    },
+  ] as TaxConfirmation[],
+});
+
+/**
+ * «Tasse e stime» of the invented data: the tables the core computes (`taxTable`) on the same
+ * records the trial folder holds.
+ */
+export function demoTaxes(year = DEMO_TODAY.slice(0, 4)): TaxesData {
+  const r = payableRecords();
+  const tax = taxRecords();
+  const transactions = [...r.transactions, ...demoDebits()];
+  return {
+    status: 'loaded',
+    year,
+    thisYear: DEMO_TODAY.slice(0, 4),
+    years: taxYears(DEMO_TODAY.slice(0, 4), [
+      year,
+      ...tax.estimates.map((e) => e.year),
+      ...r.imuYears.map((y) => y.year),
+    ]),
+    tables: taxesView({
+      tables: taxTable({
+        year,
+        tolerance: TAX_DISCREPANCY_TOLERANCE,
+        apartments: r.apartments,
+        estimates: tax.estimates,
+        imuYears: r.imuYears,
+        classes: r.classes,
+        transactions,
+        instalments: r.instalments,
+        matches: r.matches,
+        taxPayments: [],
+        contracts: FLATS.flatMap((f) => records(f).contracts),
+        rentYears: [],
+        expectedItems: payableExpectedItems({
+          payables: r.payables,
+          transactions,
+          classes: r.classes,
+        }),
+        confirmations: tax.confirmations,
+      }),
+      warnings: taxYearWarnings({
+        today: DEMO_TODAY,
+        apartments: r.apartments,
+        estimates: tax.estimates,
+      }),
+      apartments: DEMO_APARTMENTS,
+    }),
+  };
+}
+
+/**
  * Every invented record by kind, as the fixed data use them (casts, not checked): the trial folder
  * completes them and checks each with its schema (trial-folder.ts).
  */
@@ -912,5 +1006,7 @@ export function demoRecords(): Record<string, { id: string }[]> {
     match: p.matches,
     payable: p.payables,
     transfer: demoTransfers(),
+    taxEstimate: taxRecords().estimates,
+    taxConfirmation: taxRecords().confirmations,
   };
 }
