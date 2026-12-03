@@ -131,7 +131,6 @@ function table(apartmentId: string, rows: readonly HistoryRow[]): HTMLElement {
     which.append(
       link,
       el('span', 'list-detail', `da ${monthName(period.from)} a ${monthName(period.to)}`),
-      el('span', 'list-detail', sign[1]),
     );
     const more = view === undefined ? undefined : detail(view);
     if (more !== undefined) which.append(el('span', 'list-detail', more));

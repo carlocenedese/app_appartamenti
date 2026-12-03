@@ -109,7 +109,7 @@ describe('renderHistory', () => {
       'Inviato, saldi da ricevere o da rendere',
     );
     expect(texts('.list-detail', last)[0]).toBe('da ottobre 2025 a settembre 2026');
-    expect(texts('.list-detail', last)[2]).toMatch(
+    expect(texts('.list-detail', last)[1]).toMatch(
       /^inviato il \d\d\/\d\d\/\d{4}, saldati \d di 6$/,
     );
     expect(texts('thead th')).toHaveLength(6);
@@ -153,7 +153,9 @@ describe('renderHistory', () => {
       rows: [{ period: PERIODS[0] as PeriodChoice, over: true }],
     });
     expect(texts('tbody td.num')).toEqual(['—', '—', '—', '—']);
-    expect(texts('tbody .list-detail')).toContain('Non si può calcolare ora');
+    expect(outlet.querySelector('tbody [role=img]')?.getAttribute('aria-label')).toBe(
+      'Non si può calcolare ora',
+    );
   });
 
   it('says when there is nothing, when it loads and when it fails', () => {
