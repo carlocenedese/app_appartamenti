@@ -95,6 +95,7 @@ describe('renderNotifications', () => {
     document.body.append(outlet);
     for (const [result, text] of [
       ['undone-tax-payment', 'Annullato: l’uscita è assegnata come prima.'],
+      ['undone-tenant-payment', 'Annullato: il pagamento all’inquilino non c’è più.'],
       ['undone-tax-payment-new', 'Annullato: l’uscita non ha più parti assegnate.'],
     ] as const) {
       render([op({ undoable: true })], Promise.resolve(result));
@@ -106,6 +107,10 @@ describe('renderNotifications', () => {
       [
         'refused-tax-payment',
         'Non si può annullare: è già stato annullato, l’assegnazione è stata cambiata dopo, o la cartella va controllata.',
+      ],
+      [
+        'refused-tenant-payment',
+        'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso, o la cartella va controllata.',
       ],
       [
         'refused-class-tax',

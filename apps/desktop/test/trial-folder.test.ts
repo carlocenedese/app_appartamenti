@@ -19,6 +19,7 @@ import {
   confirmExpense,
   confirmGiro,
   confirmMonths,
+  confirmTenantPayment,
   loadMovements,
   monthsFor,
 } from '../src/movements-data';
@@ -322,6 +323,33 @@ describe('the trial folder of the browser (plan 45)', () => {
     expect(await undoAutomatic(t.store, op.id, io(t))).toBe('undone-class');
     expect(await pair()).toHaveLength(1);
     expect((await expense())?.transactionId).toBe('tx-idraulico');
+  });
+
+  it('an outgoing paid to a tenant leaves the movements, and is taken back (plan 54)', async () => {
+    const t = await opened();
+    const outgoing = async () => {
+      const rows = await loadMovements(io(t));
+      if (rows === 'refused') throw new Error('refused');
+      return rows.find((r) => r.proposal.kind === 'outgoing');
+    };
+    const row = await outgoing();
+    if (row?.proposal.kind !== 'outgoing') throw new Error('no outgoing');
+    const [tenant] = row.proposal.tenants;
+    const month = tenant?.months[0];
+    if (tenant === undefined || month === undefined) throw new Error('no tenant');
+    expect(
+      await confirmTenantPayment(io(t), row, {
+        tenantId: tenant.id,
+        kind: 'conguaglio',
+        month,
+      }),
+    ).toEqual({ status: 'done' });
+    expect(await outgoing()).toBeUndefined();
+    expect(await assessFolder(t.store)).toEqual([]);
+    const [op] = (await recentOperations(t.store)).filter((o) => o.undoable);
+    if (op === undefined) throw new Error('no operation');
+    expect(await undoAutomatic(t.store, op.id, io(t))).toBe('undone-tenant-payment');
+    expect((await outgoing())?.transactionId).toBe('tx-idraulico');
   });
 
   it('«Tasse e stime»: the tables of the fixed data, with the states the core gives (plan 49)', async () => {

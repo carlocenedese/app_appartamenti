@@ -299,6 +299,7 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
         apartments: [...DEMO_APARTMENTS].sort((a, b) => a.name.localeCompare(b.name, 'it')),
         canRemember: true,
         toTenant: false,
+        tenants: [],
       },
     },
   ];
@@ -321,6 +322,7 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
     onConfirmBill: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onConfirmTransfer: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onConfirmExpense: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
+    onConfirmTenant: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onExclude: (ids) => Promise.resolve([...ids]),
     toast: () => undefined,
     onDone: () => undefined,
@@ -1155,6 +1157,7 @@ export async function showShellDemo(): Promise<void> {
         onConfirmBill: (row) => m.confirmBill(io, row),
         onConfirmTransfer: (row, choice) => m.confirmGiro(io, row, choice),
         onConfirmExpense: (row, choice) => m.confirmExpense(io, row, choice),
+        onConfirmTenant: (row, choice) => m.confirmTenantPayment(io, row, choice),
         onExclude: (ids, reason) => m.excludeAll(io, ids, reason),
         toast,
         onDone: () => {
