@@ -8,9 +8,10 @@ import {
   markPayablePaid,
   payableRows,
   repeatPayableItem,
+  saveImuYear,
   setPayableAmount,
 } from '../src/payables-data';
-import type { PayableFields, PayablesIo } from '../src/payables-data';
+import type { ImuYearFields, PayableFields, PayablesIo } from '../src/payables-data';
 import { recentOperations, undoAutomatic } from '../src/notifications';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
@@ -437,6 +438,106 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     expect((await rowsOf()).rows).toEqual([]);
   });
 
+  const IMU: ImuYearFields = {
+    apartmentId: 'a1',
+    apartment: 'Alfa',
+    year: '2027',
+    group: 'a1',
+    rates: [{ expected: 50000 as Cents, dueDate: isoDate('2027-06-16') }],
+  };
+  const SAVED = { ok: true, text: 'IMU del 2027 salvata per Alfa.' };
+
+  it('«IMU dell’anno»: the rates show among the payables and in the panel (plan 51)', async () => {
+    expect(await saveImuYear(io, IMU)).toEqual(SAVED);
+    expect(await saveImuYear(io, IMU)).toEqual({
+      ok: false,
+      text: 'Niente da salvare: l’IMU è già così.',
+    });
+    expect(
+      await saveImuYear(io, { ...IMU, annualTotal: 100000 as Cents, rates: [...IMU.rates, {}] }),
+    ).toEqual(SAVED);
+    const data = await rowsOf();
+    expect(data.rows.map((r) => [r.id, r.imu, r.expected, r.dueDate, r.edit])).toEqual([
+      ['a1/2027/1', { apartmentIds: ['a1'], year: '2027' }, 50000, '2027-06-16', undefined],
+      ['a1/2027/2', { apartmentIds: ['a1'], year: '2027' }, undefined, undefined, undefined],
+    ]);
+    expect(data.imuYears).toEqual([
+      {
+        apartmentId: 'a1',
+        year: '2027',
+        group: 'a1',
+        annualTotal: 100000,
+        rates: [{ expected: 50000, dueDate: '2027-06-16' }, {}],
+      },
+    ]);
+  });
+
+  it('«IMU dell’anno»: what the core refuses is said in words (plan 51)', async () => {
+    await saveImuYear(io, IMU);
+    // The other apartment of the same F24 must have as many rates.
+    expect(
+      await saveImuYear(io, { ...IMU, apartmentId: 'a2', apartment: 'Beta', rates: [{}, {}] }),
+    ).toEqual({
+      ok: false,
+      text: STALE,
+    });
+    expect(await saveImuYear(io, { ...IMU, rates: [{ expected: 0 as Cents }] })).toEqual({
+      ok: false,
+      text: 'Gli importi devono essere maggiori di zero.',
+    });
+    expect(await saveImuYear(io, { ...IMU, apartmentId: 'a9' })).toEqual({
+      ok: false,
+      text: 'Questo appartamento non è più nel gruppo: scegline un altro.',
+    });
+    // An F24 on a rate: amounts and due dates still change, the number of rates does not.
+    put('movementClass', {
+      id: 'mc-tx-1',
+      transactionId: 'tx-1',
+      kind: 'tasse',
+      apartmentId: 'a1',
+      f24: true,
+      imu: { f24Group: 'a1', year: '2027', rateIndex: 1 },
+    });
+    expect(await saveImuYear(io, { ...IMU, rates: [{ expected: 51000 as Cents }] })).toEqual(SAVED);
+    expect(await saveImuYear(io, { ...IMU, rates: [{}, {}] })).toEqual({
+      ok: false,
+      text: 'Una rata di quest’anno ha già il suo F24: si cambiano importi e scadenze, non il numero di rate né con chi è pagata.',
+    });
+    expect(await saveImuYear(io, { ...IMU, group: 'altro', rates: [{}] })).toMatchObject({
+      text: 'Una rata di quest’anno ha già il suo F24: si cambiano importi e scadenze, non il numero di rate né con chi è pagata.',
+    });
+  });
+
+  it('«IMU dell’anno» is taken back from «Notifiche», unless an F24 holds its rates (plan 51)', async () => {
+    await saveImuYear(io, IMU);
+    await saveImuYear(io, { ...IMU, rates: [...IMU.rates, {}] });
+    const [changed, made] = (await recentOperations(store)).filter((o) => o.undoable);
+    if (changed === undefined || made === undefined) throw new Error('no operations');
+    // The year was changed since it was made: that change goes first.
+    expect(await undoAutomatic(store, made.id, io)).toBe('refused-imu');
+    const f24 = {
+      id: 'mc-tx-1',
+      transactionId: 'tx-1',
+      kind: 'tasse',
+      apartmentId: 'a1',
+      f24: true,
+      imu: { f24Group: 'a1', year: '2027', rateIndex: 2 },
+    };
+    put('movementClass', f24);
+    // Taking it back would leave the F24 on a rate that is no longer there.
+    expect(await undoAutomatic(store, changed.id, io)).toBe('refused-imu');
+    put('movementClass', { ...f24, deleted: true });
+    expect(await undoAutomatic(store, changed.id, io)).toBe('undone-imu');
+    expect((await rowsOf()).rows.map((r) => r.id)).toEqual(['a1/2027/1']);
+    expect(await undoAutomatic(store, made.id, io)).toBe('undone-imu-new');
+    expect((await rowsOf()).rows).toEqual([]);
+    expect((await rowsOf()).imuYears).toEqual([]);
+    // Made again over the record the undo left deleted: still made, and said so.
+    await saveImuYear(io, IMU);
+    const [again] = (await recentOperations(store)).filter((o) => o.undoable);
+    expect(await undoAutomatic(store, again?.id ?? '', io)).toBe('undone-imu-new');
+  });
+
   it('a record that cannot be read refuses the undo: trying again would not help', async () => {
     await addPayable(io, FIELDS);
     const [added] = (await recentOperations(store)).filter((o) => o.undoable);
@@ -456,6 +557,10 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
   it('writes nothing while the folder must be checked, and says so', async () => {
     fs.put(`${ROOT}/_app/dati/user/u-1.json`, '{"id":"u-1"}');
     expect(await addPayable(io, FIELDS)).toEqual({
+      ok: false,
+      text: 'La cartella va controllata: per ora non si può scrivere.',
+    });
+    expect(await saveImuYear(io, IMU)).toEqual({
       ok: false,
       text: 'La cartella va controllata: per ora non si può scrivere.',
     });

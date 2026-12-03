@@ -76,6 +76,8 @@ const BY_HAND = new Set([
   'tax.estimate',
   'tax.copy',
   'tax.confirm',
+  // «IMU dell'anno» (plan 51).
+  'imu.expected',
 ]);
 
 /** The ids of the records of `kind` an automatic run wrote. */
@@ -155,7 +157,8 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused-change' &&
   result !== 'refused-giro' &&
   result !== 'refused-class' &&
-  result !== 'refused-tax';
+  result !== 'refused-tax' &&
+  result !== 'refused-imu';
 
 export type UndoAutomaticResult =
   | 'undone'
@@ -191,7 +194,12 @@ export type UndoAutomaticResult =
   | 'undone-estimate'
   | 'undone-confirmation'
   /** Not taken back: the same estimate or confirmation was written again since. */
-  | 'refused-tax';
+  | 'refused-tax'
+  /** «IMU dell'anno» (plan 51) taken back: as it was before, or (`-new`) no longer there. */
+  | 'undone-imu'
+  | 'undone-imu-new'
+  /** Not taken back: changed since, or an F24 is on one of its rates. */
+  | 'refused-imu';
 
 /**
  * Undoes `operationId`: a registration made by itself (its PDF goes back), the payments of an
@@ -238,7 +246,9 @@ export async function undoAutomatic(
         ? 'refused-giro'
         : tax
           ? 'refused-tax'
-          : 'refused-change';
+          : operation.kind === 'imu.expected'
+            ? 'refused-imu'
+            : 'refused-change';
     try {
       // The guards of the core's own command (`annulla-riconciliazione`): nothing live may
       // point at what the operation wrote.
@@ -269,7 +279,12 @@ export async function undoAutomatic(
     if (operation.kind === CONFIRMED_CLASS) return 'undone-class';
     // In «Tasse e stime» the «voce» is the row, which stays: its own words.
     if (tax) return operation.kind === 'tax.confirm' ? 'undone-confirmation' : 'undone-estimate';
-    return operation.changes.every((c) => c.before === undefined) ? 'undone-new' : 'undone-change';
+    // An undone creation leaves its record deleted: making it again is still making it.
+    const made = operation.changes.every(
+      (c) => c.before === undefined || (c.before as { deleted?: boolean }).deleted === true,
+    );
+    if (operation.kind === 'imu.expected') return made ? 'undone-imu-new' : 'undone-imu';
+    return made ? 'undone-new' : 'undone-change';
   }
   if (operation === undefined || !AUTO.has(operation.kind)) return 'refused';
   type After = { id?: string; fileHash?: string; fileDocument?: { pages: [number, number] } };
@@ -342,6 +357,10 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-estimate': 'Annullato: le stime sono tornate com’erano prima.',
   'undone-confirmation':
     'Annullato: la differenza è di nuovo da confermare, o vale la conferma di prima.',
+  'undone-imu': 'Annullato: l’IMU di quell’anno è tornata com’era prima.',
+  'undone-imu-new': 'Annullato: l’IMU di quell’anno non c’è più.',
+  'refused-imu':
+    'Non si può annullare: è già stato annullato, l’IMU di quell’anno è stata cambiata dopo, una sua rata ha già l’F24, o la cartella va controllata.',
   'refused-tax':
     'Non si può annullare: è già stato annullato, prima va annullato quello che è stato scritto dopo sulle stesse stime o sulla stessa conferma, o la cartella va controllata.',
   'undone-empty-left':

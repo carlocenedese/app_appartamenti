@@ -11,7 +11,7 @@ import { categoryTile, select, voci } from './bills';
 import { dash, failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { AGAIN, ownVoice } from './payables-data';
-import type { PayableFields, PayableRow } from './payables-data';
+import type { ImuYearFields, ImuYearView, PayableFields, PayableRow } from './payables-data';
 import { parseAmount, parseDate, screenDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
 import { legendOf, signOf } from './signs';
@@ -35,6 +35,8 @@ export interface PayableActions {
     id: string,
     next: { dueDate: ISODate; expected?: Cents; taxYear?: number },
   ) => Promise<ActionOutcome>;
+  /** «IMU dell'anno» (plan 51). */
+  imu: (fields: ImuYearFields) => Promise<ActionOutcome>;
   toast: (text: string) => void;
   /** Reads the page again after a write. */
   reload: () => void;
@@ -45,6 +47,8 @@ type Ready = {
   rows: readonly PayableRow[];
   /** The apartments of the group, for the panel of an item. */
   apartments: readonly { id: string; name: string }[];
+  /** The IMU typed so far, for its panel. */
+  imuYears: readonly ImuYearView[];
   today: ISODate;
   actions: PayableActions;
   view?: PayablesView;
@@ -422,7 +426,7 @@ const itemPanel: PanelOf = (state, row, onClose) => {
   return formPanel({
     title: row === undefined ? 'Aggiungi voce' : `Modifica · ${payableTitle(row)}`,
     intro:
-      'Una voce scritta a mano: registro, bollo, cedolare, F24 o altro. IMU, condominio e TARI arrivano dai loro documenti.',
+      'Una voce scritta a mano: registro, bollo, cedolare, F24 o altro. Condominio e TARI arrivano dai loro documenti; l’IMU si inserisce con «IMU dell’anno».',
     fields: [flat.wrap, kind.wrap, due.wrap, amount.wrap, year.wrap, voice.wrap, repeatWrap],
     submit: row === undefined ? 'Aggiungi voce' : 'Salva',
     run: () => {
@@ -443,6 +447,222 @@ const itemPanel: PanelOf = (state, row, onClose) => {
       return row === undefined ? showNew(state, actions.add(fields)) : actions.edit(row.id, fields);
     },
     actions,
+    onClose,
+  });
+};
+
+/** A day that may be left empty. */
+function dueField(id: string, label: string, value?: ISODate): Field<ISODate | undefined> {
+  const read = (): ISODate | undefined | null => {
+    if (input.value.trim() === '') return say('') ? undefined : null;
+    const iso = parseDate(input.value);
+    return say(iso === undefined ? 'Scrivi una data come 24/11/2026.' : '')
+      ? (iso as ISODate)
+      : null;
+  };
+  const input = textInput(value === undefined ? '' : screenDate(value), read);
+  input.placeholder = 'gg/mm/aaaa';
+  const { wrap, say } = fieldOf(id, label, input, { help: 'Facoltativa.' });
+  return { wrap, read };
+}
+
+/**
+ * «IMU dell'anno» (plan 51): the rates of one apartment and one year, as the person reads them
+ * on the F24. Nothing is computed: no total split into rates, no due date proposed. The group of
+ * the F24 is an id of the records: the screen shows the apartments in it, never its name.
+ */
+const imuPanel: PanelOf = (state, row, onClose) => {
+  const nameOf = new Map(state.apartments.map((a) => [a.id, a.name]));
+  const flat = selectField(
+    'imu-appartamento',
+    'Appartamento',
+    state.apartments.map((a) => [a.id, a.name] as const),
+    row?.imu?.apartmentIds.find((id) => nameOf.has(id)) ?? state.apartments[0]?.id ?? '',
+    { required: true },
+  );
+  const readYear = (): string | null => {
+    const text = yearInput.value.trim();
+    return sayYear(/^\d{4}$/.test(text) ? '' : 'Scrivi un anno di quattro cifre, come 2026.')
+      ? text
+      : null;
+  };
+  const yearInput = textInput(row?.imu?.year ?? state.today.slice(0, 4), readYear);
+  yearInput.inputMode = 'numeric';
+  const { wrap: yearWrap, say: sayYear } = fieldOf('imu-anno', 'Anno', yearInput, {
+    required: true,
+  });
+
+  // Under apartment and year: what the IMU of that pair holds now, or an empty one.
+  const body = el('div', 'imu-body');
+  // One select for every refill: a rebuilt node would lose the focus that is moving to it.
+  const group = selectField('imu-gruppo', 'Pagato con', [], '', {
+    help: 'Un F24 può pagare l’IMU di più appartamenti: allora hanno le stesse rate.',
+  });
+  let total: Field<Cents | undefined>;
+  let rates: { amount: Field<Cents | undefined>; due: Field<ISODate | undefined> }[] = [];
+  const rateList = el('div', 'imu-rates');
+  const rateOf = (index: number, now?: ImuYearView['rates'][number]) => {
+    const n = String(index + 1);
+    const amount = amountField(`imu-rata-${n}-importo`, false, now?.expected, {
+      label: `Rata ${n}: importo atteso`,
+      help: 'Facoltativo: in euro, come 800,00.',
+    });
+    const due = dueField(`imu-rata-${n}-scadenza`, `Rata ${n}: scadenza`, now?.dueDate);
+    const line = el('div', 'imu-rate');
+    line.append(amount.wrap, due.wrap);
+    rateList.append(line);
+    rates.push({ amount, due });
+  };
+  // Built once: the live line stays in the page, so who listens is told when the rates change.
+  const count = el('p', 'field-help');
+  count.setAttribute('aria-live', 'polite');
+  const totalSlot = el('div');
+  const add = el('button', 'btn btn-small btn-secondary', 'Aggiungi una rata');
+  add.type = 'button';
+  const remove = el('button', 'btn btn-small btn-secondary', 'Togli l’ultima rata');
+  remove.type = 'button';
+  const buttons = el('div', 'imu-count');
+  buttons.append(add, remove);
+  body.append(group.wrap, rateList, count, buttons, totalSlot);
+  // The other apartments with the IMU of the year shown, by the group of their F24.
+  let others = new Map<string, ImuYearView[]>();
+  // One F24 pays the same rate of every apartment of its group: as many rates as theirs.
+  const lock = (): void => {
+    const theirs = others.get(group.node.value)?.[0]?.rates.length;
+    if (theirs !== undefined) {
+      while (rates.length > theirs) {
+        rates.pop();
+        rateList.lastElementChild?.remove();
+      }
+      while (rates.length < theirs) rateOf(rates.length);
+    }
+    buttons.hidden = theirs !== undefined;
+    remove.disabled = rates.length < 2;
+    count.textContent =
+      theirs === undefined
+        ? `Rate: ${String(rates.length)}.`
+        : `Rate: ${String(theirs)}, quante ne ha lo stesso F24.`;
+  };
+  group.node.addEventListener('change', lock);
+  add.addEventListener('click', () => {
+    rateOf(rates.length);
+    lock();
+  });
+  remove.addEventListener('click', () => {
+    const focused = document.activeElement === remove;
+    rates.pop();
+    rateList.lastElementChild?.remove();
+    lock();
+    // The button turns itself off at one rate: the focus goes to the one that stays.
+    if (remove.disabled && focused) add.focus();
+  });
+  // The record whose rates and total the fields show; `null` before the first fill.
+  let shown: ImuYearView | undefined | null = null;
+  const fill = (): void => {
+    const year = yearInput.value.trim();
+    // A year half typed shows nothing new: what is in the fields stays («Salva» is stopped).
+    if (shown !== null && !/^\d{4}$/.test(year)) return;
+    const mine = state.imuYears.filter((y) => y.apartmentId === flat.node.value);
+    const record = mine.find((y) => y.year === year);
+    others = new Map();
+    for (const y of state.imuYears) {
+      if (y.year !== year || y.apartmentId === flat.node.value) continue;
+      others.set(y.group, [...(others.get(y.group) ?? []), y]);
+    }
+    // The group the apartment has: of that year, else of its latest year before, else its own.
+    const own =
+      record?.group ??
+      mine.filter((y) => y.year < year).sort((a, b) => (a.year < b.year ? 1 : -1))[0]?.group ??
+      flat.node.value;
+    const label = (key: string): string => {
+      // An apartment that left the list is still in the F24; several of them are said once.
+      const names = (others.get(key) ?? []).map((y) => nameOf.get(y.apartmentId));
+      const known = names.flatMap((name) => name ?? []);
+      const gone = names.length - known.length;
+      const with_ = [
+        ...known,
+        ...(gone === 0
+          ? []
+          : [
+              gone === 1 ? 'un appartamento non più nel gruppo' : 'appartamenti non più nel gruppo',
+            ]),
+      ];
+      return with_.length === 0
+        ? 'Un F24 solo per questo appartamento'
+        : `Lo stesso F24 di ${list(with_)}`;
+    };
+    // The way out of a shared F24: a group of its own, unless another apartment holds that name.
+    const alone = others.has(own) && !others.has(flat.node.value) ? [flat.node.value] : [];
+    const keys = [own, ...alone, ...[...others.keys()].filter((key) => key !== own)];
+    // The choice made stays while the fields show the same IMU and it is still a choice.
+    const chosen =
+      shown !== null && record === shown && keys.includes(group.node.value)
+        ? group.node.value
+        : own;
+    group.node.replaceChildren(
+      ...keys.map((key) => {
+        const option = el('option', '', label(key));
+        option.value = key;
+        return option;
+      }),
+    );
+    group.node.value = chosen;
+    // What was typed for a pair without an IMU stays when the pair changes to another without:
+    // a year corrected before «Salva» must not save empty rates unseen. Only a group with
+    // another number of rates changes them (`lock`), and the line of the rates says so.
+    if (shown === null || record !== shown) {
+      total = amountField('imu-totale', false, record?.annualTotal, {
+        label: 'Totale dell’anno',
+        help: 'Facoltativo: se conosci solo il totale. Robin non lo divide tra le rate: lo confronta con la somma degli F24 solo se nessuna rata ha un importo (con un F24 comune: di nessun appartamento, e ognuno ha il suo totale).',
+      });
+      totalSlot.replaceChildren(total.wrap);
+      rates = [];
+      rateList.replaceChildren();
+      (record?.rates ?? [{}]).forEach((rate, index) => rateOf(index, rate));
+      shown = record;
+    }
+    lock();
+  };
+  flat.node.addEventListener('change', fill);
+  yearInput.addEventListener('change', fill);
+  fill();
+
+  return formPanel({
+    title: 'IMU dell’anno',
+    intro:
+      'Gli importi dell’IMU di un appartamento per un anno, come li leggi sull’F24 o dal commercialista: Robin non li calcola. Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Notifiche; con un F24 già assegnato alle rate, solo se non cambia il numero di rate né con chi è pagata.',
+    fields: [flat.wrap, yearWrap, body],
+    submit: 'Salva',
+    run: () => {
+      // Every field is read: each says what is wrong with it.
+      const year = readYear();
+      const read = rates.map((r) => ({ expected: r.amount.read(), dueDate: r.due.read() }));
+      const annualTotal = total.read();
+      if (
+        year === null ||
+        annualTotal === null ||
+        read.some((r) => r.expected === null || r.dueDate === null)
+      ) {
+        return undefined;
+      }
+      const isNew = !state.imuYears.some(
+        (y) => y.apartmentId === flat.node.value && y.year === year,
+      );
+      const write = state.actions.imu({
+        apartmentId: flat.node.value,
+        apartment: nameOf.get(flat.node.value) ?? '',
+        year,
+        group: group.node.value,
+        ...(annualTotal === undefined ? {} : { annualTotal }),
+        rates: read.map((r) => ({
+          ...(r.expected === undefined || r.expected === null ? {} : { expected: r.expected }),
+          ...(r.dueDate === undefined || r.dueDate === null ? {} : { dueDate: r.dueDate }),
+        })),
+      });
+      // New rates are not paid: the list goes where they show.
+      return isNew ? showNew(state, write) : write;
+    },
+    actions: state.actions,
     onClose,
   });
 };
@@ -683,6 +903,13 @@ function rowOf(row: PayableRow, open: Open): HTMLElement {
           ),
         ),
       );
+  } else if (row.imu !== undefined && here) {
+    // Also on a paid rate: a wrong expected amount is corrected here.
+    more.append(
+      rowMenu(name, [
+        ['Modifica l’IMU', (opener: HTMLElement) => open(imuPanel, row, opener)] as const,
+      ]),
+    );
   }
   tr.append(what, due, amount, state, payment, more);
   return tr;
@@ -834,7 +1061,11 @@ export function renderPayables(outlet: HTMLElement, state: PayablesState): void 
       el(
         'p',
         'muted',
-        'Nessuna voce. Le rate di IMU, condominio e TARI compaiono qui quando sono registrate.',
+        `Nessuna voce. Le rate di condominio e TARI compaiono qui quando sono registrate${
+          state.apartments.length === 0
+            ? '.'
+            : '; quelle dell’IMU quando le inserisci con «IMU dell’anno».'
+        }`,
       ),
     );
   } else {
@@ -865,10 +1096,13 @@ export function renderPayables(outlet: HTMLElement, state: PayablesState): void 
   }
   // An item belongs to an apartment: without one there is nothing to add.
   if (state.apartments.length > 0) {
+    const imu = el('button', 'btn btn-secondary', 'IMU dell’anno');
+    imu.type = 'button';
+    imu.addEventListener('click', () => open(imuPanel, undefined, imu));
     const add = el('button', 'btn btn-primary', 'Aggiungi voce');
     add.type = 'button';
     add.addEventListener('click', () => open(itemPanel, undefined, add));
-    tools.append(add);
+    tools.append(imu, add);
   }
   outlet.replaceChildren(head, slot, ...parts);
   if (state.focusTitle === true) heading.focus();
