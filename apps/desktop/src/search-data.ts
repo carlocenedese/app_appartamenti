@@ -69,10 +69,15 @@ export async function recordEntries(store: Store, today: ISODate): Promise<Searc
     if (apartment === undefined) continue;
     // «Bollette» has the period in course only: a bill of one already over leads to its settlement.
     const end = bill.periodEnd.slice(0, 7);
-    const period = periodsOf(
+    const start = bill.periodStart.slice(0, 7);
+    const periods = periodsOf(
       contracts.filter((c) => c.apartmentId === apartment.id),
       apartment.annualitaStart,
-    ).find((p) => p.from <= end && end <= p.to);
+    );
+    // The one of its last month; else the latest it touches (a contract that ended before it).
+    const period =
+      periods.find((p) => p.from <= end && end <= p.to) ??
+      [...periods].reverse().find((p) => p.from <= end && start <= p.to);
     const over = period !== undefined && period.to < month ? period : undefined;
     const number = bill.number === undefined ? '' : ` · N. ${bill.number}`;
     entries.push({
@@ -83,6 +88,7 @@ export async function recordEntries(store: Store, today: ISODate): Promise<Searc
         `dal ${day(bill.periodStart)} al ${day(bill.periodEnd)}`,
         formatEuro(bill.amount),
         ...(over === undefined ? [] : [`apre il conguaglio ${over.label}`]),
+        ...(period === undefined ? ['fuori dai periodi di conguaglio'] : []),
       ].join(' · '),
       href: routeHash({
         page: 'appartamento',
@@ -95,6 +101,7 @@ export async function recordEntries(store: Store, today: ISODate): Promise<Searc
 }
 
 export interface SearchSources {
+  /** The ones the frame knows, when those of the payables cannot be read. */
   apartments: readonly { id: string; name: string }[];
   payables: () => Promise<PayablesData>;
   balances: () => Promise<BalancesData>;
@@ -102,23 +109,31 @@ export interface SearchSources {
   records?: () => Promise<SearchEntry[]>;
 }
 
-/** Everything to look through, read when the search opens; `undefined`: the folder cannot be read. */
-export async function searchIndex(sources: SearchSources): Promise<SearchEntry[] | undefined> {
+export interface SearchIndex {
+  entries: SearchEntry[];
+  /** A part of the folder could not be read: what is found is not everything. */
+  partial: boolean;
+}
+
+/** Everything to look through, read when the search opens: each part on its own. */
+export async function searchIndex(sources: SearchSources): Promise<SearchIndex> {
+  const none = () => undefined;
   const [payables, balances, records] = await Promise.all([
-    sources.payables(),
-    sources.balances(),
-    sources.records?.() ?? [],
+    sources.payables().catch(none),
+    sources.balances().catch(none),
+    sources.records === undefined ? [] : sources.records().catch(none),
   ]);
-  if (payables.status !== 'loaded' || balances.status !== 'loaded') return undefined;
-  return [
-    ...sources.apartments.map(({ id, name }): SearchEntry => ({
+  const due = payables?.status === 'loaded' ? payables : undefined;
+  const owed = balances?.status === 'loaded' ? balances : undefined;
+  const entries = [
+    ...(due?.apartments ?? sources.apartments).map(({ id, name }): SearchEntry => ({
       group: 'Appartamenti',
       title: name,
       detail: 'Affitti e pagamenti',
       href: routeHash({ page: 'appartamento', apartmentId: id, tab: 'affitti' }),
     })),
-    ...records,
-    ...payables.rows.map((row): SearchEntry => ({
+    ...(records ?? []),
+    ...(due?.rows ?? []).map((row): SearchEntry => ({
       group: 'Scadenze',
       title: payableTitle(row),
       detail: [
@@ -129,7 +144,7 @@ export async function searchIndex(sources: SearchSources): Promise<SearchEntry[]
       ].join(' · '),
       href: routeHash({ page: 'scadenze' }),
     })),
-    ...balances.cards.map((card): SearchEntry => ({
+    ...(owed?.cards ?? []).map((card): SearchEntry => ({
       group: 'Saldo tra conti',
       title:
         card.amount === 0
@@ -139,11 +154,23 @@ export async function searchIndex(sources: SearchSources): Promise<SearchEntry[]
       href: routeHash({ page: 'saldo-tra-conti' }),
     })),
   ];
+  return {
+    entries,
+    partial: due === undefined || owed === undefined || records === undefined,
+  };
 }
 
 /** Lower case, without accents, one kind of space: how words are compared. */
 export const fold = (text: string): string =>
-  text.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('it');
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/’/g, "'")
+    // The sign of the currency is not a word: «€63,00» and «63,00» find the same.
+    .replace(/€/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLocaleLowerCase('it');
 
 /** The entries that hold every word typed; an amount also without its dots («1234,56»). */
 export function searchEntries(entries: readonly SearchEntry[], query: string): SearchEntry[] {

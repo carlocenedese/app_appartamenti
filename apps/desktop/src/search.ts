@@ -3,7 +3,7 @@
  * (⌘ K). The arrows choose, Enter opens, Escape closes (the dialog of the platform does it).
  */
 import { SEARCH_GROUPS, searchEntries } from './search-data';
-import type { SearchEntry } from './search-data';
+import type { SearchIndex } from './search-data';
 import { el } from './view-util';
 
 /** Entries shown of each group: the others are counted, one more word narrows them. */
@@ -11,8 +11,10 @@ const SHOWN = 6;
 
 export function openSearch(
   host: HTMLElement,
-  load: () => Promise<SearchEntry[] | undefined>,
+  load: () => Promise<SearchIndex>,
   go: (href: string) => void,
+  /** Where the messages are shown: over the dialog while it is open. */
+  toasts: HTMLElement,
 ): void {
   // Ctrl K again does nothing.
   if (host.querySelector('dialog[open]') !== null) return;
@@ -43,7 +45,7 @@ export function openSearch(
   foot.setAttribute('aria-hidden', 'true');
   dialog.append(bar, status, results, foot);
 
-  let entries: SearchEntry[] | undefined;
+  let index: SearchIndex | undefined;
   let failed = false;
   let current = 0;
   let rows: { node: HTMLElement; href: string }[] = [];
@@ -61,7 +63,7 @@ export function openSearch(
     go(href);
   };
   const draw = (): void => {
-    const found = searchEntries(entries ?? [], input.value);
+    const found = searchEntries(index?.entries ?? [], input.value);
     rows = [];
     const groups: HTMLElement[] = [];
     for (const group of SEARCH_GROUPS) {
@@ -100,22 +102,31 @@ export function openSearch(
             `${more === 1 ? 'Un altro' : `Altri ${String(more)}`}: aggiungi una parola per restringere.`,
           ),
         );
+        box.lastElementChild?.setAttribute('aria-hidden', 'true');
       }
       groups.push(box);
     }
     results.replaceChildren(...groups);
     results.scrollTop = 0;
     input.setAttribute('aria-expanded', String(rows.length > 0));
-    const tally = found.length === 1 ? '1 risultato' : `${String(found.length)} risultati`;
+    const tally =
+      found.length === 1
+        ? '1 risultato'
+        : rows.length < found.length
+          ? `${String(found.length)} risultati, ${String(rows.length)} mostrati`
+          : `${String(found.length)} risultati`;
     status.textContent = failed
       ? 'Non è stato possibile leggere la cartella. Chiudi e riprova tra poco.'
-      : entries === undefined
+      : index === undefined
         ? 'Caricamento dei dati…'
         : input.value.trim() === ''
           ? 'Scrivi un nome, un fornitore, una data o un importo.'
           : found.length === 0
             ? 'Nessun risultato. File e movimenti non sono ancora nella ricerca.'
             : tally;
+    if (index?.partial === true) {
+      status.textContent += ' Una parte della cartella non si legge: può mancare qualcosa.';
+    }
     choose(0);
   };
   input.addEventListener('input', draw);
@@ -133,18 +144,30 @@ export function openSearch(
     }
   });
   // The backdrop is the dialog itself: its content fills the box.
-  dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) dialog.close();
+  let outside = false;
+  dialog.addEventListener('mousedown', (event) => {
+    outside = event.target === dialog;
   });
-  dialog.addEventListener('close', () => dialog.remove());
+  dialog.addEventListener('click', (event) => {
+    // Not a text selected in the field and left outside.
+    if (outside && event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    host.append(toasts);
+    dialog.remove();
+    // The page was drawn again meanwhile: what had the keyboard is gone.
+    if (document.activeElement === document.body) {
+      host.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
+    }
+  });
+  dialog.append(toasts);
   host.append(dialog);
   dialog.showModal();
   input.focus();
   draw();
   load().then(
     (read) => {
-      entries = read;
-      failed = read === undefined;
+      index = read;
       draw();
     },
     () => {

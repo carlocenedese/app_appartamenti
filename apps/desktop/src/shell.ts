@@ -217,6 +217,9 @@ function sidebar(input: ShellInput): HTMLElement {
   return nav;
 }
 
+/** On a Mac Ctrl K deletes to the end of the line: the search is ⌘ K. */
+export const onMac = (): boolean => navigator.userAgent.includes('Mac');
+
 function topbar(input: ShellInput): HTMLElement {
   const bar = el('header', 'topbar');
   const pill = el('span', 'select-pill');
@@ -245,8 +248,8 @@ function topbar(input: ShellInput): HTMLElement {
     const search = el('button', 'search-open');
     search.type = 'button';
     search.setAttribute('aria-haspopup', 'dialog');
-    search.setAttribute('aria-keyshortcuts', 'Control+K Meta+K');
-    const keys = el('span', '', navigator.userAgent.includes('Mac') ? '⌘ K' : 'Ctrl K');
+    search.setAttribute('aria-keyshortcuts', onMac() ? 'Meta+K' : 'Control+K');
+    const keys = el('span', '', onMac() ? '⌘ K' : 'Ctrl K');
     keys.setAttribute('aria-hidden', 'true');
     search.append(el('span', '', 'Cerca bollette, inquilini, importi'), keys);
     search.addEventListener('click', onSearch);

@@ -4,7 +4,7 @@ import { DEMO_TODAY, demoBalances, demoPayables } from '../src/demo-data';
 import { readInbox } from '../src/inbox';
 import { openSearch } from '../src/search';
 import { fold, recordEntries, searchEntries, searchIndex } from '../src/search-data';
-import type { SearchEntry } from '../src/search-data';
+import type { SearchEntry, SearchIndex } from '../src/search-data';
 import { openTrialFolder } from '../src/trial-folder';
 
 const entry = (over: Partial<SearchEntry>): SearchEntry => ({
@@ -33,7 +33,8 @@ describe('searchEntries', () => {
     expect(fold('  Perché NO ')).toBe('perche no');
   });
   it('finds an amount with and without its dots', () => {
-    for (const q of ['1.234,56', '1234,56', '€ 1234']) expect(titles(q)).toEqual(['Energia è Qui']);
+    for (const q of ['1.234,56', '1234,56', '€ 1234', '€1234,56'])
+      expect(titles(q)).toEqual(['Energia è Qui']);
     expect(titles('63,00')).toEqual(['Acqua']);
   });
   it('finds nothing for nothing', () => {
@@ -44,23 +45,29 @@ describe('searchEntries', () => {
 describe('searchIndex', () => {
   it('puts together what the screens show, each with its address', async () => {
     const all = await searchIndex({ ...sources, records: () => Promise.resolve([entry({})]) });
-    expect(all?.[0]).toEqual({
+    expect(all.partial).toBe(false);
+    expect(all.entries).toContainEqual({
       group: 'Appartamenti',
       title: 'Via dei Tigli 4',
       detail: 'Affitti e pagamenti',
       href: '#/appartamenti/demo-1/affitti',
     });
-    expect(new Set(all?.map((e) => e.group))).toEqual(
+    expect(new Set(all.entries.map((e) => e.group))).toEqual(
       new Set(['Appartamenti', 'Scadenze', 'Saldo tra conti']),
     );
   });
-  it('is not there when the folder cannot be read', async () => {
-    expect(
-      await searchIndex({ ...sources, payables: () => Promise.resolve({ status: 'unreadable' }) }),
-    ).toBeUndefined();
-    expect(
-      await searchIndex({ ...sources, balances: () => Promise.resolve({ status: 'unreachable' }) }),
-    ).toBeUndefined();
+  it('keeps what can be read, and says that something is missing', async () => {
+    const noDue = await searchIndex({
+      ...sources,
+      payables: () => Promise.resolve({ status: 'unreadable' }),
+    });
+    expect(noDue.partial).toBe(true);
+    expect(noDue.entries[0]?.title).toBe('Via dei Tigli 4');
+    expect(noDue.entries.some((e) => e.group === 'Saldo tra conti')).toBe(true);
+    const bad = () => Promise.reject(new Error('x'));
+    const all = await searchIndex({ ...sources, balances: bad, records: bad });
+    expect(all.partial).toBe(true);
+    expect(all.entries.some((e) => e.group === 'Scadenze')).toBe(true);
   });
   it('reads tenants and bills of the trial folder, without a record id in the words', async () => {
     const trial = await openTrialFolder();
@@ -108,14 +115,15 @@ describe('openSearch', () => {
     q('.search input').dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
   };
   const status = () => q('.search-status').textContent;
+  const toasts = document.createElement('div');
   const settle = () => new Promise((done) => setTimeout(done));
-  const open = async (load: () => Promise<SearchEntry[] | undefined>) => {
+  const open = async (load: () => Promise<SearchIndex>) => {
     const go = vi.fn();
-    openSearch(document.body, load, go);
+    openSearch(document.body, load, go, toasts);
     await settle();
     return go;
   };
-  const read = () => Promise.resolve<SearchEntry[] | undefined>(list);
+  const read = () => Promise.resolve<SearchIndex>({ entries: list, partial: false });
 
   it('shows the groups in order, six rows each, and counts the rest', async () => {
     await open(read);
@@ -125,7 +133,7 @@ describe('openSearch', () => {
     expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Inquilini', 'Bollette']);
     expect(document.querySelectorAll('.search-row')).toHaveLength(7);
     expect(q('.search-more').textContent).toContain('Altri 2');
-    expect(status()).toBe('9 risultati');
+    expect(status()).toBe('9 risultati, 7 mostrati');
     expect(q('.search input').getAttribute('aria-expanded')).toBe('true');
   });
 
@@ -145,18 +153,20 @@ describe('openSearch', () => {
 
   it('opens with a click, closes with «Esc», and opens once', async () => {
     const go = await open(read);
-    openSearch(document.body, read, go);
+    openSearch(document.body, read, go, toasts);
     expect(document.querySelectorAll('dialog')).toHaveLength(1);
+    expect(toasts.parentElement?.tagName).toBe('DIALOG');
     type('rossi');
     q<HTMLElement>('.search-row').click();
     expect(go).toHaveBeenCalledWith('#/t');
+    expect(toasts.parentElement).toBe(document.body);
     await open(read);
     q<HTMLButtonElement>('.search-bar button').click();
     expect(document.querySelector('dialog')).toBeNull();
   });
 
   it('says when it reads, when nothing is found and when the folder cannot be read', async () => {
-    let ready: (v: SearchEntry[]) => void = () => undefined;
+    let ready: (v: SearchIndex) => void = () => undefined;
     await open(
       () =>
         new Promise((done) => {
@@ -166,12 +176,10 @@ describe('openSearch', () => {
     expect(status()).toBe('Caricamento dei dati…');
     type('xyz');
     press('Enter');
-    ready(list);
+    ready({ entries: list, partial: true });
     await settle();
     expect(status()).toContain('Nessun risultato');
-    q<HTMLButtonElement>('.search-bar button').click();
-    await open(() => Promise.resolve(undefined));
-    expect(status()).toContain('Non è stato possibile');
+    expect(status()).toContain('può mancare qualcosa');
     q<HTMLButtonElement>('.search-bar button').click();
     await open(() => Promise.reject(new Error('x')));
     expect(status()).toContain('Non è stato possibile');

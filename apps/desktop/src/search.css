@@ -28,6 +28,10 @@
   background: var(--neutri-incavo);
 }
 .search {
+  font-family: var(--carattere);
+  font-size: var(--tipo-corpo);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
   width: min(640px, calc(100vw - 64px));
   max-height: calc(100vh - 128px);
   margin: 64px auto auto;

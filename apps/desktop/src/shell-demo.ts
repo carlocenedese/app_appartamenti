@@ -115,10 +115,10 @@ import type { ReviewInput } from './review';
 import type { ConfirmResult, ReviewDoc, ReviewIo } from './review-data';
 import type { RecentOperation, UndoAutomaticResult } from './notifications';
 import { loadMachineSettings, tauriSettingsBackend } from './machine-settings';
-import { pageTitle, parseRoute, plainHash, renderShell, routeHash } from './shell';
+import { onMac, pageTitle, parseRoute, plainHash, renderShell, routeHash } from './shell';
 import { openSearch } from './search';
 import { recordEntries, searchIndex } from './search-data';
-import type { SearchEntry } from './search-data';
+import type { SearchEntry, SearchIndex } from './search-data';
 import { renderSettings } from './settings';
 import type { ExtraCard, SettingsState } from './settings';
 import { loadSettingsPage, saveImuTolerance, saveRate, saveThresholds } from './settings-data';
@@ -547,22 +547,31 @@ export async function showShellDemo(): Promise<void> {
   // Where the keyboard continues after a redraw: nowhere (first draw), the new content (change
   // of page), or the selector that caused it (the old one is gone with the frame).
   let focus: 'none' | 'main' | 'selector' = 'none';
+  // One reading at a time: closing and opening again waits for the same one.
+  let indexing: Promise<SearchIndex> | undefined;
   const search = (): void =>
     openSearch(
       document.body,
       () =>
-        searchIndex({
+        (indexing ??= searchIndex({
           apartments: data?.apartments ?? [],
           payables,
           balances,
           ...(records === undefined ? {} : { records }),
-        }),
+        }).finally(() => {
+          indexing = undefined;
+        })),
       (href) => {
-        location.hash = href;
+        // A paid item is not in «Da fare»: the page opens on all of them.
+        if (href === '#/scadenze') payablesView = { filter: 'all', kind: '' };
+        if (location.hash === href) draw();
+        else location.hash = href;
       },
+      toastHost,
     );
   document.addEventListener('keydown', (event) => {
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+    const held = onMac() ? event.metaKey : event.ctrlKey;
+    if (held && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       search();
     }
