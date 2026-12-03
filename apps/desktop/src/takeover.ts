@@ -162,6 +162,8 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
   const heading = el('h2', '', 'Prospetto della caparra');
   heading.tabIndex = -1;
   const charges: ExtraCharge[] = [];
+  /** The charges of the statement on screen. */
+  let drawn: ExtraCharge[] = [];
   let turn = 0;
   const body = el('div', 'deposit-body');
   const slot = el('div', 'payables-slot');
@@ -172,17 +174,17 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
   /** The same card with other charges; nothing is written. */
   const recompute = async (next: ExtraCharge[]): Promise<ActionOutcome> => {
     const mine = (turn += 1);
-    const before = [...charges];
     charges.splice(0, charges.length, ...next);
     let statement: DepositStatement;
     try {
       statement = await actions.statement(next);
     } catch (error) {
-      if (mine === turn) charges.splice(0, charges.length, ...before);
+      if (mine === turn) charges.splice(0, charges.length, ...drawn);
       throw error;
     }
     // Asked again meanwhile: only the last answer counts.
     if (mine !== turn) return { ok: true, text: 'Prospetto aggiornato.' };
+    drawn = next;
     slot.replaceChildren();
     draw(statement);
     heading.focus({ preventScroll: true });

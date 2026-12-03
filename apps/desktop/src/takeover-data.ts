@@ -8,7 +8,6 @@ import {
   InconsistentRecordError,
   NewerDataError,
   SettlementInputError,
-  StaleWriteError,
   TenancySchema,
   TenantSchema,
   UnreadableRecordsError,
@@ -150,7 +149,10 @@ export async function depositStatement(
     if (back.status === 'computed') {
       return {
         state: 'computed',
-        lines: back.statement.lines.map(named),
+        // The charges typed by the person come last, with their own words.
+        lines: back.statement.lines.map((line, i, all) =>
+          i < all.length - query.extraCharges.length ? named(line) : line,
+        ),
         total: back.statement.total,
         toCheck: back.toCheck,
         waiting: back.recoveriesWaiting,
@@ -216,6 +218,7 @@ export async function registerTakeover(
 ): Promise<ActionOutcome> {
   const { store, profileId, clock, newId } = io;
   let made: Operation | undefined;
+  let writing = false;
   const no = async (text: string): Promise<ActionOutcome> => {
     if (made === undefined) return { ok: false, text };
     try {
@@ -244,8 +247,10 @@ export async function registerTakeover(
         return await no('C’è già una persona con questo nome: sceglila dall’elenco.');
       }
       tenantId = newId();
+      writing = true;
       made = await saveTenant(store, { id: tenantId, name }, profileId, clock, newId);
     }
+    writing = true;
     const result = await recordTakeover(
       store,
       {
@@ -293,9 +298,6 @@ export async function registerTakeover(
     if (error instanceof ClosedPeriodError) {
       return no('Il subentro cambia un periodo chiuso: va prima riaperto.');
     }
-    if (error instanceof StaleWriteError) {
-      return no('I dati sono cambiati nel frattempo: ricarica la pagina.');
-    }
     if (
       error instanceof NewerDataError ||
       error instanceof UnreadableRecordsError ||
@@ -303,6 +305,7 @@ export async function registerTakeover(
     ) {
       return no(CHECK);
     }
+    if (!writing) throw error;
     return {
       ok: false,
       text: 'La scrittura si è interrotta: ricarica la pagina e guarda che cosa c’è prima di riprovare.',

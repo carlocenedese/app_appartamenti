@@ -132,7 +132,9 @@ describe('the takeover on the folder (plan 56)', () => {
     const t = await openTrialFolder();
     const options = await optionsOf(t, 't2');
     if (options === undefined) throw new Error('no options');
-    await t.store.writeJsonAtomic('_app/dati/tenant/rotto.json', { nope: 1 });
+    // A copy made by the synchronisation, of a record the takeover does not read.
+    const copied = await t.store.readJson('_app/dati/user/u-1.json');
+    await t.store.writeJsonAtomic('_app/dati/user/u-1 (conflicted copy 2026-11-24).json', copied);
     const files = await t.store.list('_app/dati/tenant');
     expect(await registerTakeover(io(t), formOf(options))).toEqual({
       ok: false,
@@ -192,11 +194,11 @@ describe('the takeover on the folder (plan 56)', () => {
     if (plain.state !== 'computed') throw new Error(plain.text);
     const charged = await depositStatement(t.store, {
       ...query,
-      extraCharges: [{ label: 'Pulizia', amount: euro(5000) }],
+      extraCharges: [{ label: 'Recupero chiavi', amount: euro(5000) }],
     });
     if (charged.state !== 'computed') throw new Error(charged.text);
     expect(charged.total).toBe(plain.total - 5000);
-    expect(charged.lines.at(-1)).toEqual({ label: 'Pulizia', amount: -5000 });
+    expect(charged.lines.at(-1)).toEqual({ label: 'Recupero chiavi', amount: -5000 });
     expect(await depositStatement(t.store, { ...query, tenantId: 'nobody' })).toMatchObject({
       state: 'refused',
       text: 'Nessuna caparra versata e confermata: non c’è niente da restituire.',
@@ -318,6 +320,30 @@ describe('the takeover on the page (plan 56)', () => {
     button('Togli le trattenute aggiunte').click();
     await vi.waitFor(() => expect(outlet.textContent).toContain('Saldo, da bonificare€ 900,00'));
     expect(() => button('Togli le trattenute aggiunte')).toThrow();
+  });
+
+  it('keeps only the last answer, and what is on screen when one fails', async () => {
+    outlet.append(depositCard(computed(), actions));
+    const answers: ((s: DepositStatement) => void)[] = [];
+    const slow = () => new Promise<DepositStatement>((resolve) => answers.push(resolve));
+    const add = (label: string) => {
+      button('Aggiungi una trattenuta').click();
+      type('trattenuta-voce', label);
+      type('trattenuta-importo', '10,00');
+      button('Aggiungi').click();
+    };
+    actions.statement.mockImplementationOnce(slow);
+    add('Prima');
+    button('×').click();
+    actions.statement.mockImplementationOnce(() => Promise.reject(new Error('letto male')));
+    add('Seconda');
+    answers[0]?.(computed(1000));
+    await vi.waitFor(() => expect(actions.toast).toHaveBeenCalled());
+    expect(outlet.textContent).toContain('€ 900,00');
+    button('×').click();
+    add('Terza');
+    await vi.waitFor(() => expect(outlet.textContent).toContain('€ 890,00'));
+    expect(actions.statement).toHaveBeenLastCalledWith([{ label: 'Terza', amount: 1000 }]);
   });
 
   it('says why there is no statement, with the way to the rates', () => {
