@@ -2,8 +2,9 @@
  * «Notifiche» (plan 31, asked by user1 on 30 November 2026; not drawn in Figma yet): what Robin
  * did by itself and the latest changes of the group, from the journal, with «Annulla» on a bill
  * registered by itself (its PDF goes back to Da_smistare) and on what a person wrote in
- * «Scadenze e pagamenti» (plan 44), and the updates of the app. A view and its data: the journal
- * lines are the core's Italian summaries, never command-line text.
+ * «Scadenze e pagamenti» (plan 44) or «Saldo tra conti» (plan 46), and the updates of the app.
+ * A view and its data: the journal lines are the core's Italian summaries, never command-line
+ * text.
  */
 import {
   ApartmentSchema,
@@ -42,16 +43,19 @@ const RECONCILE_RUNS = new Set([
 /**
  * The runs «Annulla» is offered for: their payments are cancelled one by one (R121), so their
  * transfers go back to «Da rivedere» and are never automatic again (R118). Undoing the whole run
- * would not do: the next opening would write it again. The outgoings wait for their screen (16):
- * cancelled, they would leave the app; the matching and the transfers have no such cancel in the
- * core yet (R422).
+ * would not do: the next opening would write it again. The outgoings wait for the screen that
+ * lists the ones to confirm (not «Saldo tra conti», plan 46): cancelled, they would leave the
+ * app; the matching and the transfers have no such cancel in the core yet (R422).
  */
 const RECONCILE_AUTO = new Set(['income.reconcile']);
+/** A repayment recorded by hand in «Saldo tra conti» (plan 46). */
+const MANUAL_TRANSFER = 'transfer.manual';
 /**
- * What a person wrote in «Scadenze e pagamenti» (plan 44): the core has no other way to take
- * back an item added or marked paid by mistake than the undo of its operation.
+ * What a person wrote in «Scadenze e pagamenti» (plan 44) and in «Saldo tra conti» (plan 46):
+ * the core has no other way to take back an item added or marked paid by mistake, or a
+ * repayment, than the undo of its operation.
  */
-const BY_HAND = new Set(['payable.save', 'payable.repeat', 'payable.paid']);
+const BY_HAND = new Set(['payable.save', 'payable.repeat', 'payable.paid', MANUAL_TRANSFER]);
 
 /** The ids of the payments an automatic run wrote. */
 function runPayments(operation: Operation): string[] {
@@ -72,7 +76,7 @@ export interface RecentOperation {
   automatic: boolean;
   /**
    * «Annulla» is offered: a bill registered by itself that is still there, a run of the incomes
-   * with a payment still as it wrote it, or a write of «Scadenze e pagamenti» still in force.
+   * with a payment still as it wrote it, or a write by hand (`BY_HAND`) still in force.
    */
   undoable: boolean;
 }
@@ -142,12 +146,14 @@ export type UndoAutomaticResult =
   | 'undone-change'
   /** The same, of an item that the operation had made: it is no longer there. */
   | 'undone-new'
+  /** A repayment recorded by hand taken back («Saldo tra conti»). */
+  | 'undone-transfer'
   /** Not taken back: the item was changed since, or the folder is to repair. */
   | 'refused-change';
 
 /**
  * Undoes `operationId`: a registration made by itself (its PDF goes back), the payments of an
- * automatic run, or a write of «Scadenze e pagamenti».
+ * automatic run, or a write by hand (`BY_HAND`).
  */
 export async function undoAutomatic(
   store: Store & Pick<TauriStore, 'moveFile'>,
@@ -189,6 +195,7 @@ export async function undoAutomatic(
       }
       throw error;
     }
+    if (operation.kind === MANUAL_TRANSFER) return 'undone-transfer';
     return operation.changes.every((c) => c.before === undefined) ? 'undone-new' : 'undone-change';
   }
   if (operation === undefined || !AUTO.has(operation.kind)) return 'refused';
@@ -248,6 +255,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Non si può annullare: i pagamenti sono cambiati dopo, o la cartella va controllata.',
   'undone-change': 'Annullato: la voce è tornata com’era prima.',
   'undone-new': 'Annullato: la voce non c’è più.',
+  'undone-transfer': 'Annullato: la restituzione non c’è più.',
   'refused-change':
     'Non si può annullare: prima vanno annullate le modifiche fatte dopo su questa voce, o la cartella va controllata.',
   'undone-empty-left':
