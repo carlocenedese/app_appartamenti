@@ -13,6 +13,7 @@ import './tenant.css';
 import './payables.css';
 import './balances.css';
 import './taxes.css';
+import './search.css';
 import './settings.css';
 import { ExtractionResultSchema, rentParts } from '@bollette/core';
 import type { ISODate, YearMonth } from '@bollette/core';
@@ -114,7 +115,10 @@ import type { ReviewInput } from './review';
 import type { ConfirmResult, ReviewDoc, ReviewIo } from './review-data';
 import type { RecentOperation, UndoAutomaticResult } from './notifications';
 import { loadMachineSettings, tauriSettingsBackend } from './machine-settings';
-import { pageTitle, parseRoute, plainHash, renderShell, routeHash } from './shell';
+import { onMac, pageTitle, parseRoute, plainHash, renderShell, routeHash } from './shell';
+import { openSearch } from './search';
+import { recordEntries, searchIndex } from './search-data';
+import type { SearchEntry, SearchIndex } from './search-data';
 import { renderSettings } from './settings';
 import type { ExtraCard, SettingsState } from './settings';
 import { loadSettingsPage, saveImuTolerance, saveRate, saveThresholds } from './settings-data';
@@ -450,6 +454,8 @@ export async function showShellDemo(): Promise<void> {
   let taxes = (year?: string): Promise<TaxesData> => Promise.resolve(demoTaxes(year));
   // «Impostazioni» (18): invented in the browser, the folder inside the app.
   let settingsPage = (): Promise<SettingsData> => Promise.resolve(demoSettings());
+  // The tenants and the bills of «Cerca»: only from a folder.
+  let records: (() => Promise<SearchEntry[]>) | undefined;
   let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
@@ -519,6 +525,7 @@ export async function showShellDemo(): Promise<void> {
         ...(year === undefined ? {} : { year }),
       });
     settingsPage = () => loadSettingsPage(store, userId);
+    records = () => recordEntries(store, now().today as ISODate);
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
     assess = () => assessFolder(store);
@@ -540,6 +547,36 @@ export async function showShellDemo(): Promise<void> {
   // Where the keyboard continues after a redraw: nowhere (first draw), the new content (change
   // of page), or the selector that caused it (the old one is gone with the frame).
   let focus: 'none' | 'main' | 'selector' = 'none';
+  // One reading at a time: closing and opening again waits for the same one.
+  let indexing: Promise<SearchIndex> | undefined;
+  const search = (): void =>
+    openSearch(
+      document.body,
+      () =>
+        (indexing ??= searchIndex({
+          apartments: data?.apartments ?? [],
+          payables,
+          balances,
+          ...(records === undefined ? {} : { records }),
+        }).finally(() => {
+          indexing = undefined;
+        })),
+      (href) => {
+        // A paid item is not in «Da fare»: the page opens on all of them.
+        if (href === '#/scadenze') payablesView = { filter: 'all', kind: '' };
+        if (location.hash !== href) location.hash = href;
+        // The page one is on already stays as it is, with an open panel; only the filter is new.
+        else if (href === '#/scadenze') draw();
+      },
+      toastHost,
+    );
+  document.addEventListener('keydown', (event) => {
+    const held = onMac() ? event.metaKey : event.ctrlKey;
+    if (held && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      search();
+    }
+  });
   const draw = (): HTMLElement => {
     const route = parseRoute(location.hash);
     // A link that names a settlement period opens that one, once: then the choice made in the tab
@@ -557,6 +594,7 @@ export async function showShellDemo(): Promise<void> {
       apartments: data?.apartments ?? [],
       ...(home.kind === 'ready' ? { reviewCount: home.model.reviewCount } : {}),
       ...(data?.userName === undefined ? {} : { userName: data.userName }),
+      onSearch: search,
       onApartment: (id) => {
         const target = routeHash(
           id === null

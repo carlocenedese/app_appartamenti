@@ -273,3 +273,13 @@ Chiesto il 3 dicembre 2026 (piano 57, R450).
 - **Dopo la creazione**: cambiare posti, camere e regole con «valido dal», aggiungere un conto, un contratto o un inquilino.
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G28 Ricerca (19)
+
+Chiesto il 3 dicembre 2026 (piano 59, R452).
+
+- **File**: un elenco dei file della cartella con il loro appartamento (vedi R-G4).
+- **Movimenti**: una lettura dei movimenti senza una prova di riconciliazione (oggi `loadMovements` ne fa una ogni volta).
+- **La singola voce**: un indirizzo per una scadenza o per una bolletta, anche di un periodo finito.
+- Priorità: bassa
+- Risposta del coordinatore:
