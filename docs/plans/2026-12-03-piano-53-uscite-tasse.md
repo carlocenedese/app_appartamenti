@@ -40,7 +40,7 @@ Sotto la tabella, per il contribuente scelto. Una riga per uscita: giorno, parol
 ## Che cosa resta fuori
 
 - Togliere un'assegnazione senza Notifiche (manca il comando: R-G24).
-- Un'uscita «Tasse» che paga altro (bollo, TARI): si segna dalla sua voce in «Scadenze e pagamenti»; qui resta «da assegnare» finché non lo è.
+- Un'uscita «Tasse» che paga altro (bollo, TARI): il core la toglie dalla segnalazione solo se una voce di «Scadenze e pagamenti» è segnata pagata con quel movimento, e l'app oggi segna pagato solo con una data. Resta «da assegnare» e tiene le tre voci «da verificare»: vicolo cieco, in R-G24.
 - La somma in diretta mentre si scrive: il front end non calcola.
 
 ## Dati inventati
@@ -55,7 +55,7 @@ Sotto la tabella, per il contribuente scelto. Una riga per uscita: giorno, parol
 - `apps/desktop/src/payables.ts`: `yearField` anche obbligatorio, esportato.
 - `apps/desktop/src/notifications.ts`: «Annulla» per `tax.assign`; frase per la classificazione tenuta da una tassa.
 - `apps/desktop/src/demo-data.ts`, `shell-demo.ts`: vista e collegamento.
-- Test: `taxes-data.test.ts`, `taxes.test.ts`, `trial-folder.test.ts` (anche Notifiche, sul core vero).
+- Test: `taxes-data.test.ts`, `taxes.test.ts`, `notifications.test.ts`, `trial-folder.test.ts` (anche Notifiche, sul core vero).
 
 ## Test
 
