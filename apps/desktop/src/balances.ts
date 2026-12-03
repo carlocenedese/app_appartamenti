@@ -11,7 +11,6 @@ import { categoryTile, voci } from './bills';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { amountField, dateField, formPanel, selectField } from './payables';
-import { screenDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
 import { day, el } from './view-util';
 
@@ -62,8 +61,11 @@ function cardOf(card: BalanceCard): HTMLElement {
     ),
     el('p', 'list-detail', cardDetail(card)),
   );
+  // Decoration here: every card has the same tile, and the title says what the card is.
+  const tile = categoryTile('Conti', 'bank');
+  tile.setAttribute('aria-hidden', 'true');
   head.append(
-    categoryTile('Conti', 'bank'),
+    tile,
     text,
     // The colour says it again: the title already tells whether someone owes (REGOLE §5).
     el('span', `balance-amount ${open ? 'open' : 'settled'}`, formatEuro(card.amount)),
@@ -95,8 +97,11 @@ function repayPanel(state: Ready, onClose: () => void): HTMLElement {
     accounts.find((a) => a.id === accountId)?.apartmentId;
   const first = (apartmentId: string | undefined): string | undefined =>
     accounts.find((a) => a.apartmentId === apartmentId)?.id;
-  // Open on the first pair with a balance; else on two accounts of different apartments.
-  const owed = state.cards.find((c) => c.amount > 0);
+  // Open on the first pair with a balance and an account on each side (an apartment may have
+  // none here); else on two accounts of different apartments.
+  const owed = state.cards.find(
+    (c) => c.amount > 0 && first(c.debtorId) !== undefined && first(c.creditorId) !== undefined,
+  );
   const fromId = first(owed?.debtorId) ?? accounts[0]?.id ?? '';
   const toId =
     first(owed?.creditorId) ?? accounts.find((a) => a.apartmentId !== flatOf(fromId))?.id ?? '';
@@ -121,11 +126,11 @@ function repayPanel(state: Ready, onClose: () => void): HTMLElement {
   from.node.addEventListener('change', pair);
   to.node.addEventListener('change', pair);
   const amount = amountField('restituzione-importo', true);
-  const on = dateField('restituzione-data', 'Data', screenDate(state.today), state.today);
+  const on = dateField('restituzione-data', 'Data', day(state.today), state.today);
   return formPanel({
     title: 'Registra restituzione',
     intro:
-      'Una restituzione che Robin non legge da un estratto conto. Se il giroconto è in un estratto, non registrarla: conterebbe due volte. Va nel registro delle modifiche: si annulla da Notifiche.',
+      'Una restituzione dal conto di chi deve riduce subito il saldo. I giroconti letti dagli estratti non entrano ancora nel saldo: la restituzione si registra qui, una volta sola. Va nel registro delle modifiche: si annulla da Notifiche.',
     fields: [from.wrap, to.wrap, amount.wrap, on.wrap],
     submit: 'Registra restituzione',
     run: () => {
@@ -177,7 +182,8 @@ export function renderBalances(outlet: HTMLElement, state: BalancesState): void 
   // The panel, above the cards; closing it gives the keyboard back to the button.
   const slot = el('div', 'payables-slot');
   // A repayment goes between two apartments: with the accounts of one there is none to record.
-  if (new Set(state.accounts.map((a) => a.apartmentId)).size > 1) {
+  const canRepay = new Set(state.accounts.map((a) => a.apartmentId)).size > 1;
+  if (canRepay) {
     const repay = el('button', 'btn btn-primary', 'Registra restituzione');
     repay.type = 'button';
     repay.addEventListener('click', () => {
@@ -206,9 +212,12 @@ export function renderBalances(outlet: HTMLElement, state: BalancesState): void 
     const note = el('p', 'page-note');
     const glyph = el('span', 'icon icon-info');
     glyph.setAttribute('aria-hidden', 'true');
+    // What to do about it is said only where the page offers it.
     note.append(
       glyph,
-      'Il saldo conta le spese abbinate o riconosciute negli estratti conto e le restituzioni registrate qui. I giroconti letti da un estratto non si confermano ancora da Robin.',
+      `Il saldo conta le spese abbinate o riconosciute negli estratti conto e le restituzioni registrate qui. I giroconti letti dagli estratti non entrano ancora nel saldo${
+        canRepay ? ': una restituzione va registrata a mano.' : '.'
+      }`,
     );
     parts.push(note);
   }

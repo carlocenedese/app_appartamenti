@@ -2,8 +2,9 @@
  * «Notifiche» (plan 31, asked by user1 on 30 November 2026; not drawn in Figma yet): what Robin
  * did by itself and the latest changes of the group, from the journal, with «Annulla» on a bill
  * registered by itself (its PDF goes back to Da_smistare) and on what a person wrote in
- * «Scadenze e pagamenti» (plan 44), and the updates of the app. A view and its data: the journal
- * lines are the core's Italian summaries, never command-line text.
+ * «Scadenze e pagamenti» (plan 44) or «Saldo tra conti» (plan 46), and the updates of the app.
+ * A view and its data: the journal lines are the core's Italian summaries, never command-line
+ * text.
  */
 import {
   ApartmentSchema,
@@ -75,7 +76,7 @@ export interface RecentOperation {
   automatic: boolean;
   /**
    * «Annulla» is offered: a bill registered by itself that is still there, a run of the incomes
-   * with a payment still as it wrote it, or a write of «Scadenze e pagamenti» still in force.
+   * with a payment still as it wrote it, or a write by hand (`BY_HAND`) still in force.
    */
   undoable: boolean;
 }
@@ -152,7 +153,7 @@ export type UndoAutomaticResult =
 
 /**
  * Undoes `operationId`: a registration made by itself (its PDF goes back), the payments of an
- * automatic run, or a write of «Scadenze e pagamenti».
+ * automatic run, or a write by hand (`BY_HAND`).
  */
 export async function undoAutomatic(
   store: Store & Pick<TauriStore, 'moveFile'>,

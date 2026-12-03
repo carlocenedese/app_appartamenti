@@ -20,20 +20,20 @@ Schermata «16 · Saldo tra conti» (specifica §24). Chiesto da user1 il 3 dice
 - **Titolo di una voce**, dal suo record, con le parole delle altre schermate:
   - rata: «Condominio · rata 1/3 2026-27», «TARI · avviso 3/3 2026»; con «quota di B» se l'avviso è comune;
   - bolletta: «Fornitore · N. 123»;
-  - commissione: «Commissione bancaria»; uscita: «Spesa pagata dal conto»; F24: «F24»;
+  - commissione: «Commissione bancaria»; uscita: «Spesa pagata dal conto», o «Rimborso ricevuto sul conto» se è sotto zero; F24: «F24»;
   - IMU: «IMU · rata 1/2 2026», con «quota di B»;
   - giroconto: «Giroconto», o «Restituzione registrata a mano».
 - **Voci da chiarire**: se i tre elenchi a parte del core non sono vuoti, una riga lo dice con il numero: «2 voci ancora da chiarire: il saldo può cambiare.» Un «€ 0,00» verde con un F24 da ripartire dietro sarebbe letto male.
-- **Nota in fondo**: non quella di Figma. Oggi nessuna schermata conferma un giroconto letto da un estratto né mostra i movimenti da chiarire del saldo, quindi «Robin lo abbina» e «sono in Da rivedere» non sarebbero vere. La nota dice che cosa conta nel saldo e che i giroconti degli estratti non si confermano ancora da Robin.
+- **Nota in fondo**: non quella di Figma. Oggi nessuna schermata conferma un giroconto letto da un estratto né mostra i movimenti da chiarire del saldo, quindi «Robin lo abbina» e «sono in Da rivedere» non sarebbero vere. La nota dice che cosa conta nel saldo e che i giroconti degli estratti non ci entrano ancora.
 
 ## Registra restituzione
 
 - Pannello di casa (come «Segna un saldo»): «Dal conto \*» (chi restituisce), «Al conto \*», «Importo \*», «Data \*» (oggi; non dopo oggi).
 - I conti sono quelli vivi, scritti «Appartamento · nome del conto»; mai IBAN né intestatario.
-- Si apre sulla prima coppia con un saldo: dal conto di chi deve al conto di chi aspetta. L'importo resta vuoto.
+- Si apre sulla prima coppia con un saldo e un conto da ogni parte: dal conto di chi deve al conto di chi aspetta. L'importo resta vuoto.
 - Due conti uguali o dello stesso appartamento: detto sotto il campo, niente si salva (il core li registrerebbe senza toccare nessun saldo).
-- Avviso nel pannello: registrarla solo se il giroconto non è in un estratto, altrimenti conterebbe due volte.
-- Senza almeno due conti il pulsante non c'è.
+- Il pannello dice che cosa succede oggi: una restituzione dal conto di chi deve riduce subito il saldo, e i giroconti letti dagli estratti non entrano ancora nel saldo, quindi si registra qui, una volta sola. Quando ci sarà quella conferma dovrà riconoscere una restituzione già scritta a mano (R-G18).
+- Senza conti di almeno due appartamenti il pulsante non c'è, e la nota in fondo non rimanda al pannello.
 - Lo scopo è sempre «saldo»: gli altri scopi non toccano il saldo.
 
 ### Frasi

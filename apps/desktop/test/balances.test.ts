@@ -124,8 +124,14 @@ describe('«Saldo tra conti» (plan 46)', () => {
       ['16/06/2026', 'IMU · rata 1/2 2026', '€ 388,00'],
     ]);
     // Nothing waits: no line about it; the note of the page is there.
+    // Every card has the same tile: it says nothing to a screen reader.
+    expect(
+      [...outlet.querySelectorAll('.bill-bank')].map((t) => t.getAttribute('aria-hidden')),
+    ).toEqual(['true', 'true', 'true']);
     expect(outlet.querySelector('.balance-pending')).toBeNull();
-    expect(outlet.querySelector('.page-note')?.textContent).toContain('non si confermano ancora');
+    expect(outlet.querySelector('.page-note')?.textContent).toContain(
+      'non entrano ancora nel saldo: una restituzione va registrata a mano.',
+    );
   });
 
   it('an item the other way is negative, in the colour of every negative', () => {
@@ -171,6 +177,11 @@ describe('«Saldo tra conti» (plan 46)', () => {
     expect(outlet.textContent).toContain('Servono almeno due appartamenti');
     // Two accounts of one apartment: no repayment between them.
     expect(outlet.querySelector('.page-head button')).toBeNull();
+    // With pairs but no button, the note does not send to a panel that is not there.
+    renderBalances(outlet, ready({ accounts: [ACCOUNTS[1]] }));
+    expect(outlet.querySelector('.page-note')?.textContent).toMatch(
+      /non entrano ancora nel saldo\.$/,
+    );
   });
 
   it('shows loading and the error with Riprova', () => {
@@ -233,7 +244,7 @@ describe('«Registra restituzione» (plan 46)', () => {
     expect(
       [...input('restituzione-da').querySelectorAll('option')].map((o) => o.textContent),
     ).toEqual(ACCOUNTS.map((a) => a.name));
-    expect(outlet.querySelector('.payable-panel')?.textContent).toContain('conterebbe due volte');
+    expect(outlet.querySelector('.payable-panel')?.textContent).toContain('una volta sola');
   });
 
   it('with every pair at zero it opens on two accounts of different apartments', () => {
@@ -243,6 +254,33 @@ describe('«Registra restituzione» (plan 46)', () => {
       'acc-1',
       'acc-3',
     ]);
+  });
+
+  it('never opens on a pair one side of which has no account', () => {
+    const values = () => [input('restituzione-da').value, input('restituzione-a').value];
+    // Who owes has no account here: the panel goes to the next pair with a balance.
+    const orphan = card({
+      amount: 500,
+      creditorId: 'a2',
+      creditor: 'Corte degli Olmi 2',
+      debtorId: 'a9',
+      debtor: 'Appartamento uscito',
+    });
+    const real = card({ amount: 100, debtorId: 'a3', debtor: 'Vicolo del Pozzo 7' });
+    renderBalances(outlet, ready({ cards: [orphan, real] }));
+    opener()?.click();
+    expect(values()).toEqual(['acc-3', 'acc-1']);
+    // No pair with both sides: two accounts of different apartments, never the same one twice.
+    renderBalances(outlet, ready({ cards: [orphan] }));
+    opener()?.click();
+    expect(values()).toEqual(['acc-2', 'acc-1']);
+    // Who waits has no account: not a repayment to someone else.
+    renderBalances(
+      outlet,
+      ready({ cards: [card({ amount: 500, creditorId: 'a9', debtorId: 'a2' }), real] }),
+    );
+    opener()?.click();
+    expect(values()).toEqual(['acc-3', 'acc-1']);
   });
 
   it('says what is wrong under each field and writes nothing', async () => {

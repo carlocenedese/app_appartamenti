@@ -31,6 +31,7 @@ import type {
   Store,
   Transfer,
 } from '@bollette/core';
+import { AGAIN } from './payables-data';
 import type { ActionOutcome } from './settlement-data';
 
 export interface BalanceLine {
@@ -48,9 +49,12 @@ export interface BalanceCard {
   creditor: string;
   debtor: string;
   amount: Cents;
-  /** Every item is an expense the creditor's account paid for the debtor. */
+  /** Every item is an expense the creditor's account paid for the debtor (never so at zero). */
   oneWay: boolean;
-  /** Every item of the pair, newest first: they add up to `amount`. */
+  /**
+   * Every item of the pair, newest first: they add up to `amount`. At zero the sign is the one
+   * of the core's pair, whatever the order of the names: the screen lists none then.
+   */
   lines: BalanceLine[];
   /** The latest transfer between the two («ultimo giroconto»). */
   last?: { amount: Cents; date: ISODate; manual: boolean };
@@ -129,6 +133,8 @@ export function balancesView(input: BalancesInput): BalancesView {
           : 'Giroconto',
       ];
     }
+    // The core gives a refund as an outgoing below zero: it lowers what is owed.
+    if (item.kind === 'uscita' && item.amount < 0) return ['Rimborso ricevuto sul conto'];
     return [
       { commissione: 'Commissione bancaria', uscita: 'Spesa pagata dal conto', f24: 'F24' }[
         item.kind
@@ -177,7 +183,7 @@ export function balancesView(input: BalancesInput): BalancesView {
   const group = input.apartments
     .filter((a) => a.deleted !== true)
     .sort((a, b) => byName(a.name, b.name) || (a.id < b.id ? -1 : 1));
-  const listed = new Set(cards.flatMap((c) => [`${c.creditorId}\u0000${c.debtorId}`]));
+  const listed = new Set(cards.map((c) => `${c.creditorId}\u0000${c.debtorId}`));
   for (const [n, first] of group.entries()) {
     for (const second of group.slice(n + 1)) {
       if (
@@ -265,7 +271,6 @@ export interface RepaymentFields {
   date: ISODate;
 }
 
-export const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';
 export const SAME_ACCOUNT = 'Scegli due conti diversi.';
 type Refusal = Extract<ManualTransferResult, { status: 'refused' }>['reason'];
 /** In words for the screen, never the core's text. `AGAIN`: what the panel cannot cause. */

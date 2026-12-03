@@ -145,6 +145,33 @@ describe('balancesView', () => {
     expect(cards[2]?.last).toBeUndefined();
   });
 
+  it('at zero writes the two in the order of their names, whatever the core put first', () => {
+    // The core puts first the smaller id; here its name comes second.
+    const card = view([
+      pair(0, [item({}), item({ kind: 'giroconto', amount: -10000 as Cents })]),
+    ]).cards.find((c) => c.lines.length > 0);
+    expect([card?.creditorId, card?.creditor, card?.debtorId, card?.debtor]).toEqual([
+      'a2',
+      'Appartamento Due',
+      'a1',
+      'Appartamento Uno',
+    ]);
+    expect(card?.oneWay).toBe(false);
+  });
+
+  it('a refund on the account of who paid is named as one and lowers what is owed', () => {
+    const items = [
+      item({ kind: 'uscita', refId: 'tx-1', amount: 5000 as Cents }),
+      item({ date: isoDate('2026-07-01'), kind: 'uscita', refId: 'tx-2', amount: -2000 as Cents }),
+    ];
+    const [card] = view([pair(3000, items)]).cards;
+    expect(card?.lines.map((l) => [l.title, l.amount])).toEqual([
+      ['Rimborso ricevuto sul conto', -2000],
+      ['Spesa pagata dal conto', 5000],
+    ]);
+    expect(card?.oneWay).toBe(false);
+  });
+
   it('keeps the name of an apartment out of the group, and pairs only the ones in it', () => {
     const { cards } = view([pair(100, [item({ amount: 100 as Cents })])], {
       apartments: [
@@ -322,6 +349,16 @@ describe('the balance of a folder and a repayment by hand (plan 46)', () => {
       text: 'Questa restituzione c’è già.',
     });
     expect((await loaded()).cards[0]?.amount).toBe(0);
+  });
+
+  it('the other way round it would add to what is owed: the panel sends who gives back first', async () => {
+    await recordRepayment(io, {
+      ...REPAY,
+      fromAccountId: REPAY.toAccountId,
+      toAccountId: REPAY.fromAccountId,
+    });
+    const [card] = (await loaded()).cards;
+    expect([card?.debtor, card?.amount]).toEqual(['Appartamento Due', 77200]);
   });
 
   it('every refusal of the core has its sentence', async () => {

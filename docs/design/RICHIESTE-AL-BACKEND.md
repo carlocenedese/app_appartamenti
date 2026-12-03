@@ -165,5 +165,7 @@ Chiesto il 3 dicembre 2026 (piano 46, R439).
 - **Giroconti e uscite da confermare**: un giroconto letto da un estratto conta solo dopo `confirmTransfer` con scopo `saldo`, e nessuna schermata lo offre; lo stesso per le uscite da confermare e per gli F24 da ripartire (`toSplit`), le rate da verificare (`unverified`) e gli F24 misti (`mixedF24`). Serve una lettura unica di «che cosa aspetta una persona» per Da rivedere.
 - **Restituzione a mano e giroconto dello stesso estratto**: registrati entrambi contano due volte. Serve un avviso del core, o l'abbinamento della restituzione a mano al movimento quando arriva.
 - **Coppie senza voci**: `pairs` non le elenca; la schermata le aggiunge dagli appartamenti del gruppo.
+- **Testo dell'operazione**: «Registrata una restituzione a mano.» non porta importo, data né appartamenti, e in Notifiche due restituzioni si distinguono solo dall'ora e dalla persona. Serve un testo con quei dati, scritto dal core.
+- **F24 propri in `toSplit`**: ogni F24 che un appartamento paga per sé e che non è una rata IMU ripartita resta in `toSplit` per sempre, e la riga «voci ancora da chiarire» non se ne va. Serve dire quali aspettano davvero una persona.
 - Priorità: media
 - Risposta del coordinatore:
