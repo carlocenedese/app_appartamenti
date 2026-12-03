@@ -79,13 +79,13 @@ describe('renderNotifications', () => {
     undoButton()?.click();
     await flush();
     expect(toast).toHaveBeenCalledWith(
-      'Annullato in parte: i pagamenti cambiati dopo restano come sono.',
+      'Annullato in parte: quello che è cambiato dopo resta com’è.',
     );
     render([op({ automatic: true, undoable: true })], Promise.resolve('refused-run'));
     undoButton()?.click();
     await flush();
     expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
-      'Non si può annullare: i pagamenti sono cambiati dopo, o la cartella va controllata.',
+      'Non si può annullare: è cambiato dopo, altri dati dipendono da questi movimenti, o la cartella va controllata.',
     );
     expect(document.activeElement).toBe(undoButton());
     outlet.remove();

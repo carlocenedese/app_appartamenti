@@ -132,6 +132,10 @@
   display: inline-block;
   vertical-align: middle;
 }
+/* A row of the panel hidden by a choice (the rule of an F24) is not there: it is a flex box. */
+.effect [hidden] {
+  display: none;
+}
 /* A transfer to confirm (plan 47): a warning in the panel, in the colours of «da fare». */
 .giro-warning {
   padding: var(--spazio-8) var(--spazio-12);

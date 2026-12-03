@@ -3,8 +3,8 @@
  * with Robin's proposal and one action («Scegli i mesi», «Abbina»), a selection for «Escludi con
  * motivo», and under the table the effect of the confirmation of the transfer chosen: the months
  * it pays (R4) and the payer remembered. A transfer between two accounts of the group is confirmed
- * with its purpose in the same place (plan 47). The view formats; movements-data.ts reads and
- * writes.
+ * with its purpose in the same place (plan 47), and an outgoing is classified there (plan 48). The
+ * view formats; movements-data.ts reads and writes.
  */
 import { TRANSFER_LEG_DAYS, formatEuro } from '@bollette/core';
 import type {
@@ -12,6 +12,8 @@ import type {
   ExcludeReason,
   IncomeProposal,
   MatchProposal,
+  OutgoingKind,
+  OutgoingProposal,
   RentMonth,
   TransferProposal,
   TransferPurpose,
@@ -48,6 +50,11 @@ export interface MovementsInput {
   onConfirmTransfer: (
     row: MovementRow,
     input: { purpose: TransferPurpose; otherLegId?: string; rememberPair: boolean },
+  ) => Promise<ConfirmResult>;
+  /** An outgoing classified: what it is and of which apartment (plan 48). */
+  onConfirmExpense: (
+    row: MovementRow,
+    input: { kind: OutgoingKind; apartmentId: string; rememberRule: boolean; f24: boolean },
   ) => Promise<ConfirmResult>;
   onExclude: (ids: readonly string[], reason: ExcludeReason) => Promise<string[]>;
   toast: (text: string) => void;
@@ -88,6 +95,20 @@ const PURPOSES: Record<TransferPurpose, [label: string, effect: string]> = {
   mutuo: ['Mutuo', 'Non tocca il saldo tra conti.'],
   altro: ['Altro', 'Non tocca il saldo tra conti.'],
 };
+const OUTGOING_REASONS: Record<OutgoingProposal['reason'], string> = {
+  'new-counterparty': 'Uscita · controparte mai vista',
+  'no-counterparty': 'Uscita · senza controparte',
+  'rule-conflict': 'Uscita · regole diverse ricordate per questa controparte',
+  undone: 'Uscita · una classificazione automatica è stata annullata',
+  f24: 'F24 · sempre da confermare',
+};
+/** The kinds of an outgoing, in the order of the choice. */
+const OUTGOING_KINDS: Record<OutgoingKind, string> = {
+  utenze: 'Utenze',
+  tasse: 'Tasse',
+  condominio: 'Condominio',
+  altro: 'Altro',
+};
 export const EXCLUDE_REASONS: Record<ExcludeReason, string> = {
   doppione: 'Doppione',
   'non-contabilizzato': 'Non contabilizzato',
@@ -101,6 +122,9 @@ const REFUSALS: Record<string, string> = {
   'unknown-proposal': 'La proposta non c’è più: ricarica la pagina.',
   'no-presence': "L'inquilino non è presente in quell'appartamento.",
   'tenant-not-allowed': 'Questo inquilino non può aver fatto questo bonifico.',
+  'unknown-apartment': 'Questo appartamento non è più nel gruppo: scegline un altro.',
+  'rule-conflict-dates':
+    'Per questa controparte c’è già una regola che comincia da questo giorno o dopo: conferma senza «Ricorda questa controparte».',
   'leg-not-allowed':
     'Quel movimento non può più essere l’altra parte di questo giroconto: ricarica la pagina.',
   'transaction-used': 'Il movimento è già usato altrove.',
@@ -356,6 +380,28 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         openTransfer(row, effect, input, tr, confirm);
       });
       action.append(confirm);
+    } else if (p.kind === 'outgoing') {
+      proposal.append(
+        status('Da classificare'),
+        el('span', 'list-detail', OUTGOING_REASONS[p.reason]),
+      );
+      const classify = el('button', 'btn btn-small btn-secondary', 'Classifica');
+      classify.type = 'button';
+      classify.setAttribute(
+        'aria-label',
+        `Classifica il movimento del ${day(row.date)} di ${formatEuro(row.amount)}`,
+      );
+      classify.addEventListener('click', () => {
+        // Open already on this movement: what was chosen stays.
+        const shown = effect.querySelector<HTMLElement>('h2');
+        if (tr.classList.contains('current') && shown !== null) {
+          shown.focus();
+          return;
+        }
+        problem.textContent = '';
+        openExpense(row, effect, input, tr, classify);
+      });
+      action.append(classify);
     } else if (p.kind === 'exclude') {
       proposal.append(
         status('Da escludere'),
@@ -433,6 +479,202 @@ function openEffect(
   return { title, about, problem, close };
 }
 
+/** A required choice of a panel: its label with «*», tied to its list. */
+function select(
+  id: string,
+  label: string,
+  options: readonly (readonly [string, string])[],
+  value: string,
+): { wrap: HTMLElement; node: HTMLSelectElement } {
+  const node = el('select', 'field-input');
+  node.id = id;
+  node.setAttribute('aria-required', 'true');
+  for (const [key, text] of options) {
+    const option = el('option', '', text);
+    option.value = key;
+    node.append(option);
+  }
+  node.value = value;
+  const name = el('label', 'field-label', `${label} *`);
+  name.htmlFor = id;
+  const wrap = el('div', 'field');
+  wrap.append(name, node);
+  return { wrap, node };
+}
+
+/** A box to tick with its words, in one row. */
+function checkRow(
+  id: string,
+  words: string,
+  checked: boolean,
+): { row: HTMLElement; node: HTMLInputElement } {
+  const node = el('input');
+  node.type = 'checkbox';
+  node.id = id;
+  node.checked = checked;
+  const label = el('label', '', words);
+  label.htmlFor = id;
+  const row = el('div', 'check-row');
+  row.append(node, label);
+  return { row, node };
+}
+
+/**
+ * An outgoing classified (plan 48): what it is, of which apartment, whether it is an F24, the
+ * counterparty remembered. It only says what the expense is: no cost in the settlement, no payment.
+ */
+function openExpense(
+  row: MovementRow,
+  effect: HTMLElement,
+  input: MovementsInput,
+  tr: HTMLElement,
+  opener: HTMLElement,
+): void {
+  if (row.proposal.kind !== 'outgoing') return;
+  const p = row.proposal;
+  const { title, about, problem, close } = openEffect(
+    effect,
+    tr,
+    opener,
+    'Classifica il movimento',
+    `Movimento del ${day(row.date)} di ${formatEuro(row.amount)} sul conto di ${row.apartmentName}.`,
+  );
+  const intro = el(
+    'p',
+    'list-detail',
+    'Dice di che cosa è la spesa e di quale appartamento. Non crea costi nel conguaglio e non registra pagamenti agli inquilini.',
+  );
+  // No kind is Robin's to choose: the one the core suggests only comes first.
+  const kinds = (Object.keys(OUTGOING_KINDS) as OutgoingKind[]).sort(
+    (a, b) => Number(b === p.suggested) - Number(a === p.suggested),
+  );
+  const kind = select(
+    'spesa-tipo',
+    'Tipo',
+    [['', 'Scegli il tipo'], ...kinds.map((k) => [k, OUTGOING_KINDS[k]] as const)],
+    '',
+  );
+  // Said by the bank profile, or by hand where the profile has no words for it.
+  const f24 = checkRow('spesa-f24', 'È un F24', p.f24);
+  const flat = select(
+    'spesa-appartamento',
+    'Appartamento',
+    p.apartments.map((a) => [a.id, a.name] as const),
+    // The one of the account, when it is still in the group.
+    p.apartments.some((a) => a.id === row.apartmentId) ? row.apartmentId : '',
+  );
+  const does = el('p', 'field-help');
+  does.id = 'spesa-appartamento-effetto';
+  does.setAttribute('aria-live', 'polite');
+  flat.node.setAttribute('aria-describedby', does.id);
+  flat.wrap.append(does);
+  const remember = p.canRemember
+    ? checkRow(
+        'spesa-ricorda',
+        `Ricorda questa controparte: le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, con «Annulla» in Notifiche.${
+          p.reason === 'rule-conflict'
+            ? ' Le regole diverse ricordate prima finiscono il giorno prima di questo movimento.'
+            : ''
+        }`,
+        true,
+      )
+    : undefined;
+  const confirm = el('button', 'btn btn-primary', 'Classifica il movimento');
+  confirm.type = 'button';
+  const parts: HTMLElement[] = [title, about, intro, kind.wrap, f24.row, flat.wrap];
+  if (p.toTenant) {
+    // Only part of these are told (a payer known by its IBAN): the intro says it for the rest.
+    const warning = el(
+      'p',
+      'giro-warning',
+      'Attenzione: la controparte è il conto di un inquilino. Se è una restituzione di caparra o di conguaglio, non classificarla qui: va registrata come pagamento all’inquilino, che Robin non fa ancora.',
+    );
+    warning.id = 'spesa-avviso';
+    warning.setAttribute('role', 'note');
+    confirm.setAttribute('aria-describedby', warning.id);
+    parts.push(warning);
+  }
+  if (remember !== undefined) parts.push(remember.row);
+
+  // What the person chose before saying «F24», given back when they take it away.
+  let chosen = '';
+  // A confirmation on its way is not sent again, nor changed.
+  let busy = false;
+  const update = (): void => {
+    const tax = f24.node.checked;
+    // An F24 is always «Tasse» (the core refuses any other) and never leaves a rule.
+    if (tax) kind.node.value = 'tasse';
+    kind.node.disabled = busy || tax;
+    f24.node.disabled = flat.node.disabled = busy;
+    if (remember !== undefined) {
+      remember.row.hidden = tax;
+      remember.node.disabled = busy;
+    }
+    const name = p.apartments.find((a) => a.id === flat.node.value)?.name ?? '';
+    const own = flat.node.value === row.apartmentId;
+    does.textContent =
+      flat.node.value === ''
+        ? ''
+        : tax
+          ? own
+            ? 'Resta sul conto che l’ha pagato. In «Saldo tra conti» è tra le voci ancora da chiarire finché non viene assegnato a una rata dell’IMU.'
+            : `Conta per intero in «Saldo tra conti»: ${name} deve questo importo a ${row.apartmentName}. Poi non si potrà più assegnare a una rata dell’IMU.`
+          : own
+            ? 'Non tocca il saldo tra conti.'
+            : `Entra in «Saldo tra conti»: ${name} deve questo importo a ${row.apartmentName}.`;
+    confirm.disabled = busy || kind.node.value === '' || flat.node.value === '';
+  };
+  kind.node.addEventListener('change', () => {
+    chosen = kind.node.value;
+    update();
+  });
+  f24.node.addEventListener('change', () => {
+    if (!f24.node.checked) kind.node.value = chosen;
+    update();
+  });
+  flat.node.addEventListener('change', update);
+  confirm.addEventListener('click', () => {
+    const tax = f24.node.checked;
+    const choice = {
+      kind: kind.node.value as OutgoingKind,
+      apartmentId: flat.node.value,
+      rememberRule: remember !== undefined && !tax && remember.node.checked,
+      f24: tax,
+    };
+    busy = true;
+    update();
+    problem.textContent = '';
+    const again = (text: string): void => {
+      busy = false;
+      update();
+      confirm.focus();
+      problem.textContent = text;
+    };
+    input.onConfirmExpense(row, choice).then(
+      (result) => {
+        if (result.status === 'done') {
+          input.toast(
+            result.remembered === true
+              ? 'Movimento classificato e controparte ricordata. Si annulla da Notifiche.'
+              : 'Movimento classificato. Si annulla da Notifiche.',
+          );
+          input.onDone();
+        } else again(refusal(result.reason));
+      },
+      () => again('Non è stato possibile confermare. Riprova tra poco.'),
+    );
+  });
+  const cancel = el('button', 'btn btn-secondary', 'Annulla');
+  cancel.type = 'button';
+  cancel.addEventListener('click', close);
+  const buttons = el('div', 'review-actions');
+  buttons.append(cancel, confirm);
+  parts.push(el('p', 'field-help', '* Campo obbligatorio'), problem, buttons);
+  effect.replaceChildren(...parts);
+  update();
+  title.focus();
+}
+
 /** A transfer between two accounts: its purpose, its other movement, the pair remembered. */
 function openTransfer(
   row: MovementRow,
@@ -450,27 +692,6 @@ function openTransfer(
     'Conferma il giroconto',
     `Movimento del ${day(row.date)} di ${formatEuro(row.amount)}: da ${p.from} a ${p.to}.`,
   );
-  const select = (
-    id: string,
-    label: string,
-    options: readonly (readonly [string, string])[],
-    value: string,
-  ): { wrap: HTMLElement; node: HTMLSelectElement } => {
-    const node = el('select', 'field-input');
-    node.id = id;
-    node.setAttribute('aria-required', 'true');
-    for (const [key, text] of options) {
-      const option = el('option', '', text);
-      option.value = key;
-      node.append(option);
-    }
-    node.value = value;
-    const name = el('label', 'field-label', `${label} *`);
-    name.htmlFor = id;
-    const wrap = el('div', 'field');
-    wrap.append(name, node);
-    return { wrap, node };
-  };
   // The purpose is the person's to say: only the one the pair already has is there.
   const purpose = select(
     'giro-scopo',

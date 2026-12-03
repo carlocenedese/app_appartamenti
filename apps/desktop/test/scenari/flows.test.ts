@@ -415,7 +415,7 @@ describe('movements pipeline', () => {
   });
 
   // Current behaviour, open in R423: a refund of a supplier is offered as rent.
-  it('a refund credit is offered as income and a debit is not offered; a negative amount is refused and writes nothing', async () => {
+  it('a refund credit is offered as income, a debit without its bill to classify; a negative amount is refused and writes nothing', async () => {
     const w = await world();
     await seed(w);
     await tx(w, 'tx-ref', '2026-11-06', 5000, { description: 'RIMBORSO FORNITORE' });
@@ -424,6 +424,8 @@ describe('movements pipeline', () => {
     const rows = await rowsOf(w);
     expect(rows.map((r) => [r.transactionId, r.proposal.kind, r.amount])).toEqual([
       ['tx-ref', 'income', 5000],
+      // No bill explains it: an outgoing to classify (plan 48).
+      ['tx-out', 'outgoing', -4620],
     ]);
 
     const ref = must(rows[0]);
@@ -460,10 +462,13 @@ describe('movements pipeline', () => {
       return w;
     }
 
-    it('the reconciliation matches the debit by itself, leaving nothing to confirm', async () => {
+    it('the reconciliation matches the debit by itself; the other one is to classify', async () => {
       const w = await matched();
       expect(await autoReconcile(w.mio())).toEqual({ matched: 1, paid: 0, other: 0 });
-      expect(await rowsOf(w)).toEqual([]);
+      // The matched debit is gone from the list; the expense no document explains stays (plan 48).
+      expect((await rowsOf(w)).map((r) => [r.transactionId, r.proposal.kind])).toEqual([
+        ['tx-priv', 'outgoing'],
+      ]);
     });
 
     it('confirming a bill is refused for a row without a match proposal', async () => {

@@ -2,7 +2,8 @@
  * «Da rivedere · Movimenti» (Figma 04), the folder side (plan 34): the automatic reconciliation
  * when Robin opens (choice of user1 of 30 November 2026), the movements still to look at with
  * Robin's proposal, and what a person confirms: a bill matched, a transfer shared over months
- * (R4, `rentParts`, plan 33), a movement excluded with its reason. Amounts in integer cents.
+ * (R4, `rentParts`, plan 33), a movement excluded with its reason, a transfer between two accounts
+ * (plan 47), an outgoing classified (plan 48). Amounts in integer cents.
  */
 import {
   AccountSchema,
@@ -10,6 +11,7 @@ import {
   BankTransactionSchema,
   BillSchema,
   InstalmentSchema,
+  PayerSchema,
   PaymentSchema,
   StatementSchema,
   TenancySchema,
@@ -17,11 +19,14 @@ import {
   TransferSchema,
   confirmIncome,
   confirmMatch,
+  confirmOutgoing,
   confirmTransfer,
   coveredMonths,
   excludeMovement,
   expectedDebit,
+  isPayerIban,
   loadAll,
+  outgoingCandidate,
   proposedRentMonths,
   rentMonths,
   rentParts,
@@ -33,6 +38,8 @@ import type {
   ISODate,
   IncomeProposal,
   MatchProposal,
+  OutgoingKind,
+  OutgoingProposal,
   RentMonth,
   Store,
   TransferProposal,
@@ -131,6 +138,22 @@ export type Proposal =
        */
       manual: ISODate[];
     }
+  | {
+      /** An outgoing no phase used, to classify (plan 48). */
+      kind: 'outgoing';
+      id: string;
+      /** The profile of the bank says it is an F24: always confirmed, never from a rule. */
+      f24: boolean;
+      reason: OutgoingProposal['reason'];
+      /** Only an order for the choice, never a choice made. */
+      suggested?: OutgoingKind;
+      /** The apartments of the group, by name: the expense may be of any of them. */
+      apartments: { id: string; name: string }[];
+      /** The core can save a rule for its counterparty (never for an F24: the panel knows). */
+      canRemember: boolean;
+      /** Its counterparty is the IBAN of a payer of a tenant: maybe a payment to that tenant. */
+      toTenant: boolean;
+    }
   | { kind: 'exclude'; suggested: ExcludeReason }
   | { kind: 'none' };
 
@@ -196,6 +219,35 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
       what,
       expected: expectedDebit(item),
     });
+  }
+  // An outgoing with a bill proposed keeps that row: one action for each row (R-G19).
+  if (dry.outgoing.proposals.length > 0) {
+    // Deleted ones too, as the core reads them: the payer of a deleted tenant is not valid.
+    const all = { includeDeleted: true };
+    const people = {
+      payers: (await loadAll(store, 'payer', PayerSchema, all)).records,
+      tenants: (await loadAll(store, 'tenant', TenantSchema, all)).records,
+    };
+    const flats = apartments
+      .map(({ id, name }) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1));
+    for (const p of dry.outgoing.proposals) {
+      const tx = transactions.find((t) => t.id === p.transactionId);
+      if (tx === undefined || byTx.has(p.transactionId)) continue;
+      // The key the core would save a rule on; none: nothing to remember.
+      const key = outgoingCandidate(tx, { accounts, ...people, used: new Set() })?.key;
+      const toTenant = isPayerIban(tx, key, people);
+      byTx.set(p.transactionId, {
+        kind: 'outgoing',
+        id: p.id,
+        f24: p.step === 'f24',
+        reason: p.reason,
+        ...(p.suggestedKind === undefined ? {} : { suggested: p.suggestedKind }),
+        apartments: flats,
+        canRemember: key !== undefined && !toTenant,
+        toTenant,
+      });
+    }
   }
   // The income never asks about a movement from an account of the group; should a debit to one
   // also be proposed for a bill, the transfer is the one shown. Its legs keep their own rows.
@@ -293,6 +345,8 @@ export type ConfirmResult =
       status: 'done';
       /** Months to look at (B17): outside the presence, or paid twice. */
       warnings?: { code: 'month-outside-presence' | 'month-already-paid'; month: YearMonth }[];
+      /** A classification whose counterparty the core now remembers (it saved the rule). */
+      remembered?: true;
     }
   | { status: 'refused'; reason: string };
 
@@ -385,6 +439,33 @@ export async function confirmGiro(
   return result.status === 'confirmed'
     ? { status: 'done' }
     : { status: 'refused', reason: result.reason };
+}
+
+/**
+ * An outgoing classified: what it is and whose (plan 48). An F24 is always `tasse` and never
+ * leaves a rule; `remembered` only when the core says it saved one.
+ */
+export async function confirmExpense(
+  io: MovementsIo,
+  row: MovementRow,
+  input: { kind: OutgoingKind; apartmentId: string; rememberRule: boolean; f24: boolean },
+): Promise<ConfirmResult> {
+  if (row.proposal.kind !== 'outgoing') return { status: 'refused', reason: 'not-outgoing' };
+  const result = await confirmOutgoing(
+    io.store,
+    {
+      proposalId: row.proposal.id,
+      kind: input.f24 ? 'tasse' : input.kind,
+      apartmentId: input.apartmentId,
+      rememberRule: input.rememberRule && !input.f24,
+      f24: input.f24,
+    },
+    io.profileId,
+    io.clock,
+    io.newId,
+  );
+  if (result.status !== 'confirmed') return { status: 'refused', reason: result.reason };
+  return result.ruleId === undefined ? { status: 'done' } : { status: 'done', remembered: true };
 }
 
 /** «Escludi con motivo», movement by movement; the ones refused are given back. */

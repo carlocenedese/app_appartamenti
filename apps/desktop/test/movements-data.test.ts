@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  MovementRuleSchema,
   PayerSchema,
   PaymentSchema,
   loadAccountBalances,
@@ -13,6 +14,7 @@ import {
 import type { Cents, ISODate } from '@bollette/core';
 import {
   autoReconcile,
+  confirmExpense,
   confirmGiro,
   confirmMonths,
   excludeAll,
@@ -540,5 +542,263 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
     await leg('tx-g-in', 1, '2026-11-24', 36200);
     expect(await autoReconcile(io())).toMatchObject({ other: 1 });
     expect(await owedByTwo()).toBe(-72400);
+  });
+});
+
+describe('an outgoing to classify (plan 48)', () => {
+  const debit = (id: string, date: string, amount: number, extra: Record<string, unknown> = {}) =>
+    put('transaction', {
+      id,
+      apartmentId: 'apt-1',
+      accountId: 'acc-1',
+      date,
+      amount,
+      description: 'BONIFICO',
+      statementHash: 'h',
+      ...extra,
+    });
+  const rowOf = async (transactionId: string) => {
+    const rows = await loadMovements(io());
+    if (rows === 'refused') throw new Error('refused');
+    return rows.find((r) => r.transactionId === transactionId);
+  };
+  const expense = async (transactionId = 'tx-out') => {
+    const row = await rowOf(transactionId);
+    if (row?.proposal.kind !== 'outgoing')
+      throw new Error(`no outgoing: ${String(row?.proposal.kind)}`);
+    return { ...row, proposal: row.proposal };
+  };
+  const balances = async () => {
+    const result = await loadAccountBalances(store);
+    if (result.status !== 'computed') throw new Error('refused');
+    return result;
+  };
+  const who = () => ({ profileId: 'u-1', clock: io().clock, newId: io().newId });
+  const FIRM = { counterparty: { name: 'Termoidraulica Alfa' } };
+
+  beforeEach(async () => {
+    await put('apartment', {
+      id: 'apt-2',
+      name: 'Appartamento Due',
+      locatore: 'L',
+      posti: 2,
+      annualitaStart: { month: 10, day: 1 },
+    });
+  });
+
+  it('is a row with its reason, the apartments it may be of, and whether it can be remembered', async () => {
+    await debit('tx-firm', '2026-11-13', -12000, FIRM);
+    const before = fs.files.size;
+    expect((await expense()).proposal).toEqual({
+      kind: 'outgoing',
+      id: 'p-uscita-tx-out',
+      f24: false,
+      reason: 'no-counterparty',
+      apartments: [
+        { id: 'apt-2', name: 'Appartamento Due' },
+        { id: 'apt-1', name: 'Appartamento Uno' },
+      ],
+      // No counterparty: the core has nothing to save a rule on.
+      canRemember: false,
+      toTenant: false,
+    });
+    expect((await expense('tx-firm')).proposal).toMatchObject({
+      reason: 'new-counterparty',
+      canRemember: true,
+      toTenant: false,
+    });
+    expect(fs.files.size).toBe(before);
+  });
+
+  it('says when the counterparty is the account of a tenant: no rule, maybe a payment to them', async () => {
+    const iban = 'IT58X0542811101000000000302';
+    await put('payer', {
+      id: 'payer-1',
+      key: `iban:${iban}`,
+      tenantId: 't-1',
+      validFrom: '2026-09-01',
+      source: 'confirmed',
+    });
+    await debit('tx-back', '2026-11-13', -50000, { counterparty: { name: 'Inquilina Uno', iban } });
+    expect((await expense('tx-back')).proposal).toMatchObject({
+      canRemember: false,
+      toTenant: true,
+    });
+  });
+
+  it('classified for another apartment it is owed in the balance between accounts; for its own it is not', async () => {
+    expect(
+      await confirmExpense(io(), await expense(), {
+        kind: 'altro',
+        apartmentId: 'apt-1',
+        rememberRule: true,
+        f24: false,
+      }),
+    ).toEqual({ status: 'done' });
+    expect((await balances()).pairs).toEqual([]);
+    expect(await rowOf('tx-out')).toBeUndefined();
+    await debit('tx-firm', '2026-11-13', -12000, FIRM);
+    expect(
+      await confirmExpense(io(), await expense('tx-firm'), {
+        kind: 'altro',
+        apartmentId: 'apt-2',
+        rememberRule: false,
+        f24: false,
+      }),
+    ).toEqual({ status: 'done' });
+    expect(
+      (await balances()).pairs.map((p) => [p.debtorApartmentId, p.creditorApartmentId, p.amount]),
+    ).toEqual([['apt-2', 'apt-1', 12000]]);
+  });
+
+  it('an F24 of its own apartment waits to be split; of another it counts in full', async () => {
+    await debit('tx-f24', '2026-06-16', -80000, FIRM);
+    // Whatever kind and «ricorda» the panel held: an F24 is `tasse`, and leaves no rule.
+    expect(
+      await confirmExpense(io(), await expense(), {
+        kind: 'altro',
+        apartmentId: 'apt-1',
+        rememberRule: true,
+        f24: true,
+      }),
+    ).toEqual({ status: 'done' });
+    const own = await balances();
+    expect([own.pairs, own.toSplit.map((t) => t.transactionId)]).toEqual([[], ['tx-out']]);
+    expect(
+      await confirmExpense(io(), await expense('tx-f24'), {
+        kind: 'tasse',
+        apartmentId: 'apt-2',
+        rememberRule: true,
+        f24: true,
+      }),
+    ).toEqual({ status: 'done' });
+    const other = await balances();
+    expect(other.pairs.map((p) => [p.debtorApartmentId, p.amount, p.items[0]?.kind])).toEqual([
+      ['apt-2', 80000, 'f24'],
+    ]);
+    expect((await loadAll(store, 'movementRule', MovementRuleSchema)).records).toEqual([]);
+  });
+
+  it('a counterparty remembered: the next one is classified alone, and that is undone from «Notifiche»', async () => {
+    await debit('tx-firm', '2026-11-13', -12000, FIRM);
+    expect(
+      await confirmExpense(io(), await expense('tx-firm'), {
+        kind: 'altro',
+        apartmentId: 'apt-2',
+        rememberRule: true,
+        f24: false,
+      }),
+    ).toEqual({ status: 'done', remembered: true });
+    await debit('tx-firm-2', '2026-11-20', -3000, FIRM);
+    // Covered by the rule: no longer asked about, written when Robin opens.
+    expect(await rowOf('tx-firm-2')).toBeUndefined();
+    expect(await autoReconcile(io())).toMatchObject({ other: 1 });
+    expect((await balances()).pairs[0]?.amount).toBe(15000);
+    const run = (await recentOperations(store)).find((o) => o.automatic && o.undoable);
+    expect(run?.summary).toMatch(/^Classificate le uscite/);
+    if (run === undefined) throw new Error('no run');
+    expect(await undoAutomatic(store, run.id, who())).toBe('undone-run');
+    // Back in the list, never automatic again; the first one stays as the person confirmed it.
+    expect((await expense('tx-firm-2')).proposal.reason).toBe('undone');
+    expect((await balances()).pairs[0]?.amount).toBe(12000);
+    expect(await autoReconcile(io())).toMatchObject({ other: 0 });
+    expect((await recentOperations(store)).find((o) => o.id === run.id)?.undoable).toBe(false);
+    expect(await undoAutomatic(store, run.id, who())).toBe('refused-run');
+  });
+
+  it('a confirmation is taken back from «Notifiche»: the row and no rule, as before', async () => {
+    await debit('tx-firm', '2026-11-13', -12000, FIRM);
+    await confirmExpense(io(), await expense('tx-firm'), {
+      kind: 'utenze',
+      apartmentId: 'apt-2',
+      rememberRule: true,
+      f24: false,
+    });
+    const [op] = (await recentOperations(store)).filter((o) => o.undoable);
+    expect(op?.summary).toBe('Classificato un movimento.');
+    if (op === undefined) throw new Error('no operation');
+    expect(await undoAutomatic(store, op.id, who())).toBe('undone-class');
+    expect((await expense('tx-firm')).proposal.reason).toBe('new-counterparty');
+    expect((await loadAll(store, 'movementRule', MovementRuleSchema)).records).toEqual([]);
+    expect((await balances()).pairs).toEqual([]);
+  });
+
+  it('a debit with a bill proposed keeps that row: one action for each row', async () => {
+    await put('bill', {
+      id: 'b-1',
+      apartmentId: 'apt-1',
+      category: 'elettricita',
+      supplier: 'Fornitore Luce',
+      periodStart: '2026-10-01',
+      periodEnd: '2026-10-31',
+      dueDate: '2026-11-10',
+      amount: 5000,
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+      fileHash: 'hash-b-1',
+      filePath: 'Appartamento Uno/Bollette/b-1.pdf',
+    });
+    await debit('tx-luce', '2026-11-10', -5200, { description: 'ADDEBITO FORNITORE LUCE' });
+    const dry = await runReconciliation(store, 'u-1', io().clock, io().newId, { dryRun: true });
+    if (dry.status !== 'reconciled') throw new Error('refused');
+    // Both phases ask about it.
+    expect([
+      dry.match.proposals.map((p) => p.transactionId),
+      dry.outgoing.proposals.map((p) => p.transactionId),
+    ]).toEqual([['tx-luce'], ['tx-luce', 'tx-out']]);
+    expect((await rowOf('tx-luce'))?.proposal.kind).toBe('match');
+  });
+
+  it('an automatic one something depends on is not taken back', async () => {
+    await debit('tx-firm', '2026-11-13', -12000, FIRM);
+    await confirmExpense(io(), await expense('tx-firm'), {
+      kind: 'tasse',
+      apartmentId: 'apt-1',
+      rememberRule: true,
+      f24: false,
+    });
+    await debit('tx-firm-2', '2026-11-20', -3000, FIRM);
+    await autoReconcile(io());
+    // The movement was then assigned to a tax.
+    await put('taxPayment', {
+      id: 'taxp-tx-firm-2',
+      transactionId: 'tx-firm-2',
+      parts: [{ voce: 'cedolare', year: '2026', amount: 3000 }],
+    });
+    const run = (await recentOperations(store)).find((o) => o.automatic && o.undoable);
+    if (run === undefined) throw new Error('no run');
+    expect(await undoAutomatic(store, run.id, who())).toBe('refused-run');
+    expect(await rowOf('tx-firm-2')).toBeUndefined();
+  });
+
+  it('refuses a proposal gone since the page was drawn, and an apartment out of the group', async () => {
+    const row = await expense();
+    expect(
+      await confirmExpense(io(), row, {
+        kind: 'altro',
+        apartmentId: 'apt-9',
+        rememberRule: false,
+        f24: false,
+      }),
+    ).toEqual({ status: 'refused', reason: 'unknown-apartment' });
+    expect(await excludeAll(io(), ['tx-out'], 'privato')).toEqual([]);
+    expect(
+      await confirmExpense(io(), row, {
+        kind: 'altro',
+        apartmentId: 'apt-1',
+        rememberRule: false,
+        f24: false,
+      }),
+    ).toEqual({ status: 'refused', reason: 'unknown-proposal' });
+    const rent = await rowOf('tx-in');
+    if (rent === undefined) throw new Error('no row');
+    expect(
+      await confirmExpense(io(), rent, {
+        kind: 'altro',
+        apartmentId: 'apt-1',
+        rememberRule: false,
+        f24: false,
+      }),
+    ).toEqual({ status: 'refused', reason: 'not-outgoing' });
   });
 });

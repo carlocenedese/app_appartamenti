@@ -14,6 +14,7 @@ import {
 } from '@bollette/core';
 import type { ExtractionResult, RecordKind } from '@bollette/core';
 import {
+  DEMO_EXPENSE,
   DEMO_GIRO,
   DEMO_TODAY,
   demoAccountId,
@@ -144,6 +145,8 @@ export async function openTrialFolder(): Promise<TrialFolder> {
     ...(demoDebits() as unknown as Loose[]),
     // A transfer to another account of the group, to confirm in «Da rivedere» (plan 47).
     DEMO_GIRO as unknown as Loose,
+    // An outgoing no document explains, to classify there too (plan 48).
+    DEMO_EXPENSE as unknown as Loose,
     // For the person to try: the debit of the bill that registers itself, and a rent to confirm.
     {
       id: 'tx-luce',

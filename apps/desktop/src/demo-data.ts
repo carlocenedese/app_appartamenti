@@ -832,6 +832,21 @@ export const DEMO_GIRO = {
   counterparty: { name: 'Conto Via dei Tigli 4', iban: 'IT52A9999999999000000000001' },
 } as BankTransaction;
 
+/**
+ * An outgoing to classify (plan 48): the account of the first apartment paid an invented firm.
+ * Classified for the third apartment, it opens their pair in «Saldo tra conti».
+ */
+export const DEMO_EXPENSE = {
+  ...record,
+  id: 'tx-idraulico',
+  apartmentId: 'demo-1',
+  accountId: demoAccountId('demo-1'),
+  date: '2026-11-18',
+  amount: -12000,
+  description: 'BONIFICO TERMOIDRAULICA ALFA',
+  counterparty: { name: 'Termoidraulica Alfa' },
+} as BankTransaction;
+
 /** What the third apartment gave back to the first, recorded by hand. */
 const demoTransfers = (): Transfer[] =>
   [
