@@ -698,6 +698,7 @@ async function command(name, values, positionals, store, who, clock, newId) {
         kind: refund ? 'altro' : values.tipo,
         forMonth: values.mese,
         ...(refund ? { rentRefund: true } : {}),
+        ...(refund && values.note !== undefined ? { note: values.note } : {}),
       },
       ctx,
     );
@@ -1937,7 +1938,7 @@ export async function main(argv, io = { now: () => new Date().toISOString(), new
       stato: ['scadenze', 'recupero'],
       nome: ['inquilino', 'appartamento', 'contatto'],
       ruolo: ['contatto', 'contatti'],
-      note: ['contatto', 'tasse-conferma'],
+      note: ['contatto', 'tasse-conferma', 'uscita-inquilino'],
       ...Object.fromEntries(
         ['telefono', 'email', 'appartamenti', 'utenze', 'categorie'].map((option) => [
           option,

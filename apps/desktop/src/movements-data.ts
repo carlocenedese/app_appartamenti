@@ -115,7 +115,17 @@ export interface PaidTenant {
 }
 
 /** What an outgoing to a tenant is; `rimborso` is rent paid in excess (B5 c). */
-export type TenantPaymentKind = 'caparra' | 'conguaglio' | 'rimborso' | 'altro';
+export type TenantPaymentKind = 'caparra' | 'conguaglio' | 'insieme' | 'rimborso' | 'altro';
+
+export interface TenantPaymentChoice {
+  tenantId: string;
+  kind: TenantPaymentKind;
+  month?: YearMonth;
+  /** Of `insieme`: deposit and settlement, adding up to the movement. */
+  split?: { caparra: Cents; conguaglio: Cents };
+  /** Why a refund of rent is above the credit. */
+  note?: string;
+}
 
 export type Proposal =
   | {
@@ -555,7 +565,7 @@ export async function confirmExpense(
 export async function confirmTenantPayment(
   io: MovementsIo,
   row: MovementRow,
-  input: { tenantId: string; kind: TenantPaymentKind; month?: YearMonth },
+  input: TenantPaymentChoice,
 ): Promise<ConfirmResult> {
   if (row.proposal.kind !== 'outgoing') return { status: 'refused', reason: 'not-outgoing' };
   const result = await confirmTenantOutgoing(
@@ -563,10 +573,12 @@ export async function confirmTenantPayment(
     {
       proposalId: row.proposal.id,
       tenantId: input.tenantId,
-      // With `rentRefund` the core does not use the kind.
-      kind: input.kind === 'rimborso' ? 'altro' : input.kind,
+      // With `rentRefund` or `split` the core does not use the kind.
+      kind: input.kind === 'rimborso' || input.kind === 'insieme' ? 'altro' : input.kind,
       forMonth: input.month ?? (row.date.slice(0, 7) as YearMonth),
       ...(input.kind === 'rimborso' ? { rentRefund: true } : {}),
+      ...(input.split === undefined ? {} : { split: input.split }),
+      ...(input.note === undefined ? {} : { note: input.note }),
     },
     io.profileId,
     io.clock,

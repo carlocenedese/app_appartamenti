@@ -20,7 +20,13 @@ import type {
   TransferPurpose,
   YearMonth,
 } from '@bollette/core';
-import type { ConfirmResult, MovementRow, TenantPaymentKind } from './movements-data';
+import type {
+  ConfirmResult,
+  MovementRow,
+  TenantPaymentChoice,
+  TenantPaymentKind,
+} from './movements-data';
+import { amountField, fieldOf, textInput } from './payables';
 import type { SignKind } from './signs';
 import { day, el, monthName } from './view-util';
 
@@ -63,10 +69,7 @@ export interface MovementsInput {
     input: { kind: OutgoingKind; apartmentId: string; rememberRule: boolean; f24: boolean },
   ) => Promise<ConfirmResult>;
   /** An outgoing paid to a tenant (plan 54). */
-  onConfirmTenant: (
-    row: MovementRow,
-    input: { tenantId: string; kind: TenantPaymentKind; month?: YearMonth },
-  ) => Promise<ConfirmResult>;
+  onConfirmTenant: (row: MovementRow, input: TenantPaymentChoice) => Promise<ConfirmResult>;
   onExclude: (ids: readonly string[], reason: ExcludeReason) => Promise<string[]>;
   toast: (text: string) => void;
   /** Something was written: the list is read again. */
@@ -133,9 +136,13 @@ const TENANT_KINDS: Record<TenantPaymentKind, [label: string, effect: string]> =
     'Conguaglio restituito',
     'Conta nel conguaglio del periodo che comprende il mese scelto. Se quel periodo è già chiuso, il saldo va segnato anche in «Conguaglio».',
   ],
+  insieme: [
+    'Caparra e conguaglio insieme',
+    'Due pagamenti: la caparra restituita e il conguaglio restituito, per gli importi scritti qui. Il conguaglio conta nel periodo che comprende il mese scelto; se è già chiuso, il saldo va segnato anche in «Conguaglio».',
+  ],
   rimborso: [
     'Rimborso di affitto pagato in più',
-    'Riduce il credito dell’inquilino in quel mese, per l’importo del movimento. Se il movimento supera il credito, la differenza toglie soldi all’affitto: quel mese, o un altro che quel di più coprirebbe, può risultare non pagato.',
+    'Riduce il credito dell’inquilino in quel mese, per l’importo del movimento.',
   ],
   altro: [
     'Altro',
@@ -155,6 +162,9 @@ const REFUSALS: Record<string, string> = {
   'unknown-proposal': 'La proposta non c’è più: ricarica la pagina.',
   'no-presence': "L'inquilino non è presente in quell'appartamento.",
   'tenant-not-allowed': 'Questo inquilino non è ammesso per questo movimento: ricarica la pagina.',
+  'split-mismatch': 'Caparra e conguaglio devono fare insieme l’importo del movimento.',
+  'refund-over-credit':
+    'Il rimborso supera il credito di quel mese, che nel frattempo è cambiato. Chiudi e riapri la riga.',
   'no-rent-credit':
     'In quel mese l’inquilino non ha più un credito di affitto: ricarica la pagina.',
   'unknown-apartment': 'Questo appartamento non è più nel gruppo: scegline un altro.',
@@ -763,7 +773,7 @@ function openTenantPayment(
   const intro = el(
     'p',
     'list-detail',
-    'Registra tutto il movimento come un solo pagamento a un inquilino di questo appartamento. Non si ricorda: si conferma ogni volta. Va nel registro delle modifiche: si annulla da Notifiche.',
+    'Registra tutto il movimento come pagamento a un inquilino di questo appartamento. Non si ricorda: si conferma ogni volta. Va nel registro delle modifiche: si annulla da Notifiche.',
   );
   const back = el('button', 'btn btn-small btn-secondary', 'È una spesa');
   back.type = 'button';
@@ -803,6 +813,25 @@ function openTenantPayment(
     // What was chosen stays while it is still a choice.
     node.value = options.some(([key]) => key === before) ? before : '';
   };
+  const settles = (k: TenantPaymentKind | ''): boolean => k === 'conguaglio' || k === 'insieme';
+  const deposit = amountField('pagamento-caparra', true, undefined, {
+    label: 'Caparra restituita',
+    help: 'In euro, come 600,00.',
+  });
+  const settlement = amountField('pagamento-conguaglio', true, undefined, {
+    label: 'Conguaglio restituito',
+    help: `In euro. Con la caparra deve fare ${formatEuro(Math.abs(row.amount) as Cents)}.`,
+  });
+  let over = false;
+  const warning = el('p', 'giro-warning');
+  warning.setAttribute('role', 'status');
+  const why = textInput('', () => {
+    if (why.value.trim() !== '') note.say('');
+  });
+  const note = fieldOf('pagamento-nota', 'Nota', why, {
+    required: true,
+    help: 'Perché il rimborso supera il credito.',
+  });
   const tenant = () => p.tenants.find((t) => t.id === who.node.value);
   const chosen = (): TenantPaymentKind | '' => kind.node.value as TenantPaymentKind | '';
   const update = (): void => {
@@ -815,11 +844,11 @@ function openTenantPayment(
         // A refund of rent is the one of an open credit: without any the core refuses it. A
         // settlement needs a month of presence, or the payment would count nowhere.
         .filter((k) => k !== 'rimborso' || credits.length > 0)
-        .filter((k) => k !== 'conguaglio' || who.node.value === '' || present.length > 0)
+        .filter((k) => !settles(k) || who.node.value === '' || present.length > 0)
         .map((k) => [k, TENANT_KINDS[k][0]] as const),
     );
     const now = chosen();
-    const asked = now === 'conguaglio' || now === 'rimborso';
+    const asked = settles(now) || now === 'rimborso';
     fill(
       month.node,
       'Scegli il mese',
@@ -828,8 +857,22 @@ function openTenantPayment(
         : present.map((m) => [m, monthName(m)] as const),
     );
     month.wrap.hidden = !asked;
+    for (const f of [deposit, settlement]) f.wrap.hidden = now !== 'insieme';
+    const credit =
+      now === 'rimborso' ? credits.find((c) => c.month === month.node.value)?.amount : undefined;
+    over = credit !== undefined && Math.abs(row.amount) > credit;
+    warning.textContent =
+      over && credit !== undefined
+        ? `Attenzione: il movimento supera il credito di ${formatEuro(credit)}. La differenza toglie soldi all’affitto: quel mese, o un altro che quel di più coprirebbe, può risultare non pagato. Per confermare scrivi una nota.`
+        : '';
+    warning.hidden = !over;
+    note.wrap.hidden = !over;
     does.textContent = now === '' ? '' : TENANT_KINDS[now][1];
-    for (const node of [who.node, kind.node, month.node, back]) node.disabled = busy;
+    for (const node of [who.node, kind.node, month.node, back, why]) node.disabled = busy;
+    for (const f of [deposit, settlement]) {
+      const field = f.wrap.querySelector('input');
+      if (field !== null) field.disabled = busy;
+    }
     confirm.disabled =
       busy || who.node.value === '' || now === '' || (asked && month.node.value === '');
   };
@@ -844,12 +887,25 @@ function openTenantPayment(
   confirm.addEventListener('click', () => {
     const now = chosen();
     if (now === '') return;
-    const choice = {
+    let split: TenantPaymentChoice['split'];
+    if (now === 'insieme') {
+      const caparra = deposit.read();
+      const conguaglio = settlement.read();
+      if (caparra == null || conguaglio == null) return;
+      if (caparra + conguaglio !== Math.abs(row.amount)) {
+        problem.textContent = `Caparra e conguaglio devono fare insieme ${formatEuro(Math.abs(row.amount) as Cents)}.`;
+        return;
+      }
+      split = { caparra, conguaglio };
+    }
+    const text = why.value.trim();
+    if (over && !note.say(text === '' ? 'Scrivi una nota.' : '')) return;
+    const choice: TenantPaymentChoice = {
       tenantId: who.node.value,
       kind: now,
-      ...(now === 'conguaglio' || now === 'rimborso'
-        ? { month: month.node.value as YearMonth }
-        : {}),
+      ...(split === undefined ? {} : { split }),
+      ...(over ? { note: text } : {}),
+      ...(settles(now) || now === 'rimborso' ? { month: month.node.value as YearMonth } : {}),
     };
     busy = true;
     update();
@@ -882,7 +938,11 @@ function openTenantPayment(
     way,
     who.wrap,
     kind.wrap,
+    deposit.wrap,
+    settlement.wrap,
     month.wrap,
+    warning,
+    note.wrap,
     el('p', 'field-help', '* Campo obbligatorio'),
     problem,
     buttons,
