@@ -10,3 +10,5 @@ overrides:
   # (spec section 40). Vitest accepts Vite 6-8, so we stay on Vite 7 until the
   # allowed list is revisited. `pnpm licenses:check` fails if lightningcss returns.
   vite: 7.3.8
+  # GHSA-m6qr-m48x-3xhh and GHSA-ghv9-86vm-4v8m (critical, high): fixed in 7.1.0. Only eslint uses it.
+  cross-spawn: 7.1.2
