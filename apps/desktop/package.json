@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@bollette/core": "workspace:*",
-    "@tauri-apps/api": "2.12.5",
+    "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",
     "@tauri-apps/plugin-fs": "2.8.0",
     "@tauri-apps/plugin-process": "2.4.0",
