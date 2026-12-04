@@ -30,9 +30,9 @@ export type TenantState =
   | {
       kind: 'ready';
       page: TenantPage;
-      /** The deposit and the takeover to record; absent with the fixed invented data. */
       /** The rents to record and correct; absent with the fixed invented data. */
       payments?: PaymentsInput;
+      /** The deposit and the takeover to record; absent with the fixed invented data. */
       takeover?: { data: TakeoverData; actions: TakeoverActions };
     };
 
@@ -118,6 +118,11 @@ function tile(t: MonthTile, open?: (from: HTMLElement) => void): HTMLElement {
   if (open !== undefined) {
     li.setAttribute('type', 'button');
     li.addEventListener('click', () => open(li));
+    const said = t.state === 'after' || t.state === 'absent' ? undefined : MONTH_SIGNS[t.state];
+    li.setAttribute(
+      'aria-label',
+      `${monthName(t.month)}${said === undefined ? '' : `, ${said[1]}`}: correggi`,
+    );
   }
   li.append(el('span', 'month-name', monthOnly(t.month).slice(0, 3)));
   const known = t.state === 'after' || t.state === 'absent' ? undefined : MONTH_SIGNS[t.state];
@@ -152,6 +157,13 @@ function monthPanel(
     const box = el('section', 'card settle-panel');
     const title = el('h2', '', 'Quale pagamento?');
     title.tabIndex = -1;
+    title.id = 'quale-pagamento';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-labelledby', title.id);
+    const shut = (): void => {
+      slot.replaceChildren();
+      from.focus();
+    };
     box.append(title);
     for (const p of list) {
       const pick = button(`Correggi ${formatEuro(p.amount)} del ${day(p.date)}`, () =>
@@ -160,10 +172,11 @@ function monthPanel(
       pick.className = 'btn btn-outline';
       box.append(pick);
     }
+    const cancel = button('Annulla', shut);
+    cancel.className = 'btn btn-secondary';
+    box.append(cancel);
     box.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape') return;
-      slot.replaceChildren();
-      from.focus();
+      if (event.key === 'Escape') shut();
     });
     return box;
   });

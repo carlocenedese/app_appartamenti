@@ -7,8 +7,8 @@
 import { commitChange, writesBlocked } from './journal';
 import {
   ApartmentSchema,
-  ContractSchema,
   PaymentSchema,
+  PeriodCloseSchema,
   TenancySchema,
   TenantSchema,
 } from './model';
@@ -135,13 +135,39 @@ async function rentPayment(store: Store, id: string): Promise<Payment | undefine
   );
 }
 
-/** The payments a contract names as its deposit. */
-async function depositIds(store: Store): Promise<Set<string>> {
-  return new Set(
-    (await loadAll(store, 'contract', ContractSchema)).records.flatMap(
-      (c) => c.depositPaymentIds ?? [],
-    ),
+const monthOf = (p: Payment): YearMonth => p.forMonth ?? (p.date.slice(0, 7) as YearMonth);
+
+/**
+ * Whether a period closed now holds one of `months`: a rent moved into it, or out of it, would be
+ * a credit or a flat charge collected late, which is not for a correction to choose (R391).
+ */
+async function inClosedPeriod(
+  store: Store,
+  apartmentId: string,
+  months: readonly YearMonth[],
+): Promise<boolean> {
+  return (await loadAll(store, 'periodClose', PeriodCloseSchema)).records.some(
+    (c) =>
+      c.apartmentId === apartmentId &&
+      c.reopened === undefined &&
+      months.some((m) => c.from <= m && m <= c.to),
   );
+}
+
+/** Whether without `gone` a month they are of would hold refunds of rent only (G4-I1). */
+async function leavesRefund(
+  store: Store,
+  gone: readonly Payment[],
+  added: readonly Payment[] = [],
+): Promise<boolean> {
+  const ids = new Set(gone.map((p) => p.id));
+  const key = (p: Payment): string => `${p.apartmentId} ${p.tenantId} ${monthOf(p)}`;
+  const net = new Map<string, number>();
+  const left = (await loadAll(store, 'payment', PaymentSchema)).records.filter(
+    (p) => !ids.has(p.id) && p.confirmed && p.kind === 'canone',
+  );
+  for (const p of [...left, ...added]) net.set(key(p), (net.get(key(p)) ?? 0) + p.amount);
+  return gone.some((p) => (net.get(key(p)) ?? 0) < 0);
 }
 
 export type CorrectPaymentResult =
@@ -156,7 +182,8 @@ export type CorrectPaymentResult =
       | 'empty-parts'
       | 'duplicate-month'
       | 'sum-mismatch'
-      | 'has-deposit'
+      | 'closed-period'
+      | 'has-refund'
       | 'unchanged'
     >;
 
@@ -172,6 +199,8 @@ export async function correctPayment(
     tenantId: string;
     parts: { forMonth: YearMonth; amount: Cents }[];
     reason: string;
+    /** What the person saw: another tenant or month since is `unknown-payment`. */
+    from: { tenantId: string; month: YearMonth };
   },
   profileId: string,
   clock: () => string,
@@ -179,7 +208,13 @@ export async function correctPayment(
 ): Promise<CorrectPaymentResult> {
   if (await writesBlocked(store)) return refuse('inconsistent-store');
   const payment = await rentPayment(store, input.paymentId);
-  if (payment === undefined) return refuse('unknown-payment');
+  if (
+    payment === undefined ||
+    payment.tenantId !== input.from.tenantId ||
+    monthOf(payment) !== input.from.month
+  ) {
+    return refuse('unknown-payment');
+  }
   const reason = input.reason.trim();
   if (reason === '') return refuse('empty-reason');
   const [first, ...rest] = input.parts;
@@ -192,11 +227,15 @@ export async function correctPayment(
   if (input.parts.reduce((sum, p) => sum + p.amount, 0) !== payment.amount) {
     return refuse('sum-mismatch');
   }
-  const month = payment.forMonth ?? payment.date.slice(0, 7);
+  const month = monthOf(payment);
   if (rest.length === 0 && input.tenantId === payment.tenantId && first.forMonth === month) {
     return refuse('unchanged');
   }
-  if ((await depositIds(store)).has(payment.id)) return refuse('has-deposit');
+  if (
+    await inClosedPeriod(store, payment.apartmentId, [month, ...input.parts.map((p) => p.forMonth)])
+  ) {
+    return refuse('closed-period');
+  }
   const problem = await tenantProblem(store, payment.apartmentId, input.tenantId);
   if (problem !== undefined) return refuse(problem);
   const after = input.parts.map((part, i) =>
@@ -212,6 +251,7 @@ export async function correctPayment(
       'payment',
     ),
   );
+  if (await leavesRefund(store, [payment], after)) return refuse('has-refund');
   const operation = await commitChange(
     store,
     {
@@ -234,13 +274,20 @@ export async function correctPayment(
 
 export type DetachPaymentResult =
   | { status: 'detached'; operationId: string; paymentIds: string[] }
-  | Refused<'inconsistent-store' | 'unknown-payment' | 'empty-reason' | 'has-deposit'>;
+  | Refused<
+      | 'inconsistent-store'
+      | 'unknown-payment'
+      | 'empty-reason'
+      | 'closed-period'
+      | 'has-refund'
+      | 'has-other-parts'
+    >;
 
 /**
  * Takes a rent payment off its movement with all the payments of that movement
  * (`payment.detach`), so that it goes back to review and is never automatic again (R118); one
- * without a movement is only taken away. A payment a contract names as its deposit stays:
- * `has-deposit`.
+ * without a movement is only taken away. A movement that also paid a deposit, a settlement or
+ * something else stays: `has-other-parts`.
  */
 export async function detachPayment(
   store: Store,
@@ -261,8 +308,11 @@ export async function detachPayment(
       : (await loadAll(store, 'payment', PaymentSchema)).records.filter(
           (p) => p.transactionId === transactionId,
         );
-  const deposits = await depositIds(store);
-  if (gone.some((p) => deposits.has(p.id))) return refuse('has-deposit');
+  if (gone.some((p) => p.kind !== 'canone')) return refuse('has-other-parts');
+  if (await inClosedPeriod(store, payment.apartmentId, gone.map(monthOf))) {
+    return refuse('closed-period');
+  }
+  if (await leavesRefund(store, gone)) return refuse('has-refund');
   const operation = await commitChange(
     store,
     {

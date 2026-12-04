@@ -81,8 +81,10 @@
   font-size: var(--tipo-piccolo);
   text-align: center;
 }
-button.month-tile {
+/* No more specific than the colours of the states. */
+:where(button).month-tile {
   border: 0;
+  background: none;
   color: inherit;
   font-family: inherit;
   cursor: pointer;

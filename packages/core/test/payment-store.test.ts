@@ -1,9 +1,9 @@
 // Rents by hand (plan 66), on the synthetic year of the rents.
 import { describe, expect, it } from 'vitest';
 import {
-  ClosedPeriodError,
   PaymentSchema,
   addMonths,
+  TenancySchema,
   closePeriod,
   correctPayment,
   detachPayment,
@@ -33,6 +33,7 @@ const matched = async () => {
   if (first === undefined) throw new Error('no payment');
   return { store, first };
 };
+const at = (p: { tenantId: string }) => ({ tenantId: p.tenantId, month: month('2026-01') });
 const manual = {
   apartmentId: 'a1',
   tenantId: 't-anna',
@@ -111,6 +112,7 @@ describe('correctPayment', () => {
           { forMonth: month('2026-02'), amount: euro(500) },
         ],
         reason: ' due mesi ',
+        from: at(first),
       },
       'p1',
       clock,
@@ -144,11 +146,15 @@ describe('correctPayment', () => {
       tenantId: first.tenantId,
       parts: [{ forMonth: month('2026-02'), amount: first.amount }],
       reason: 'x',
+      from: at(first),
     };
     const refused = async (over: Partial<typeof good>) =>
       correctPayment(store, { ...good, ...over }, 'p1', clock, ids('c'));
     const is = (reason: string) => ({ status: 'refused', reason });
     expect(await refused({ paymentId: 'no' })).toEqual(is('unknown-payment'));
+    expect(await refused({ from: { tenantId: first.tenantId, month: month('2025-12') } })).toEqual(
+      is('unknown-payment'),
+    );
     expect(await refused({ reason: ' ' })).toEqual(is('empty-reason'));
     expect(await refused({ parts: [] })).toEqual(is('empty-parts'));
     expect(await refused({ tenantId: 'no' })).toEqual(is('unknown-tenant'));
@@ -177,6 +183,7 @@ describe('correctPayment', () => {
         tenantId: first.tenantId,
         parts: [{ forMonth: month('2026-02'), amount: first.amount }],
         reason: 'x',
+        from: at(first),
       },
       'p1',
       clock,
@@ -215,42 +222,81 @@ describe('detachPayment', () => {
     expect((await payments(store)).some((p) => p.id === PAY)).toBe(true);
   });
 
-  it('takes away one by hand; wants a reason; leaves the deposit of a contract', async () => {
+  it('takes away one by hand, with a reason', async () => {
     const store = await yearStore();
     const made = await recordManualPayment(store, manual, 'p1', clock, ids('m'));
     if (made.status !== 'recorded') throw new Error(made.reason);
     const detach = (reason: string) =>
       detachPayment(store, { paymentId: made.paymentId, reason }, 'p1', clock, ids('d'));
     expect(await detach('')).toEqual({ status: 'refused', reason: 'empty-reason' });
-    const contract = {
-      id: 'ctr-x',
-      v: 1,
-      rev: 1,
-      apartmentId: 'a1',
-      type: '1+1',
-      start: '2025-10',
-      end: '2026-09',
-      settlement: 'annuale',
-      depositPaymentIds: [made.paymentId],
-    };
-    await store.writeJsonAtomic(recordPath('contract', 'ctr-x'), contract);
-    expect(await detach('x')).toEqual({ status: 'refused', reason: 'has-deposit' });
-    expect(
-      await correctPayment(
+    expect(await detach('x')).toMatchObject({ status: 'detached', paymentIds: [made.paymentId] });
+  });
+
+  it('takes off every rent of the movement, not one that also paid a deposit', async () => {
+    const { store, first } = await matched();
+    const split = await correctPayment(
+      store,
+      {
+        paymentId: PAY,
+        tenantId: first.tenantId,
+        parts: [
+          { forMonth: month('2026-01'), amount: euro(first.amount - 500) },
+          { forMonth: month('2026-02'), amount: euro(500) },
+        ],
+        reason: 'x',
+        from: at(first),
+      },
+      'p1',
+      clock,
+      ids('c'),
+    );
+    if (split.status !== 'corrected') throw new Error(split.reason);
+    const extra = { ...first, id: 'pay-cap', rev: 1, kind: 'caparra' };
+    const path = recordPath('payment', 'pay-cap');
+    await store.writeJsonAtomic(path, extra);
+    const detach = () =>
+      detachPayment(store, { paymentId: PAY, reason: 'x' }, 'p1', clock, ids('d'));
+    expect(await detach()).toEqual({ status: 'refused', reason: 'has-other-parts' });
+    await store.writeJsonAtomic(path, { ...extra, deleted: true });
+    expect(await detach()).toMatchObject({ status: 'detached', paymentIds: split.paymentIds });
+    expect((await payments(store)).some((p) => p.transactionId === TX)).toBe(false);
+  });
+
+  it('gives a rent to another tenant; a refund never stays alone in a month', async () => {
+    const { store, first } = await matched();
+    const other = (await loadAll(store, 'tenancy', TenancySchema)).records.find(
+      (t) => t.apartmentId === first.apartmentId && t.tenantId !== first.tenantId,
+    );
+    const give = () =>
+      correctPayment(
         store,
         {
-          paymentId: made.paymentId,
-          tenantId: 't-anna',
-          parts: [{ forMonth: month('2026-04'), amount: euro(1000) }],
+          paymentId: PAY,
+          tenantId: other?.tenantId ?? '',
+          parts: [{ forMonth: month('2026-01'), amount: first.amount }],
           reason: 'x',
+          from: at(first),
         },
         'p1',
         clock,
         ids('c'),
-      ),
-    ).toEqual({ status: 'refused', reason: 'has-deposit' });
-    await store.writeJsonAtomic(recordPath('contract', 'ctr-x'), { ...contract, deleted: true });
-    expect(await detach('x')).toMatchObject({ status: 'detached', paymentIds: [made.paymentId] });
+      );
+    const refund = { ...first, id: 'pay-back', rev: 1, amount: -100, transactionId: 'tx-back' };
+    const path = recordPath('payment', 'pay-back');
+    await store.writeJsonAtomic(path, refund);
+    expect(await give()).toEqual({ status: 'refused', reason: 'has-refund' });
+    expect(
+      await detachPayment(store, { paymentId: PAY, reason: 'x' }, 'p1', clock, ids('d')),
+    ).toMatchObject({ status: 'refused' });
+    await store.writeJsonAtomic(path, { ...refund, deleted: true });
+    expect(await give()).toMatchObject({ status: 'corrected' });
+    expect((await payments(store)).find((p) => p.id === PAY)?.tenantId).toBe(other?.tenantId);
+    // Its undo waits for a stay of who had it.
+    for (const t of (await loadAll(store, 'tenancy', TenancySchema)).records) {
+      if (t.tenantId !== first.tenantId) continue;
+      await store.writeJsonAtomic(recordPath('tenancy', t.id), { ...t, deleted: true });
+    }
+    expect(await undoBlockedBy(store, 'c-1')).toEqual([first.tenantId]);
   });
 
   it('a closed period keeps its rents', async () => {
@@ -282,8 +328,33 @@ describe('detachPayment', () => {
     for (const r of rents) await put('payment', r);
     const query = { apartmentId: 'apt', periodLabel: '2025-26' };
     expect((await closePeriod(store, query, 'p1', clock, ids('c'))).status).toBe('closed');
-    await expect(
-      detachPayment(store, { paymentId: rents[0]?.id ?? '', reason: 'x' }, 'p1', clock, ids('d')),
-    ).rejects.toThrow(ClosedPeriodError);
+    const closedMonth = { status: 'refused', reason: 'closed-period' };
+    // Into it, from a month after it.
+    const after = payment('t-a', month('2026-10'), 48000);
+    await put('payment', after);
+    expect(
+      await correctPayment(
+        store,
+        {
+          paymentId: after.id,
+          tenantId: 't-a',
+          parts: [{ forMonth: month('2026-09'), amount: euro(48000) }],
+          reason: 'x',
+          from: { tenantId: 't-a', month: month('2026-10') },
+        },
+        'p1',
+        clock,
+        ids('k'),
+      ),
+    ).toEqual(closedMonth);
+    expect(
+      await detachPayment(
+        store,
+        { paymentId: rents[0]?.id ?? '', reason: 'x' },
+        'p1',
+        clock,
+        ids('d'),
+      ),
+    ).toEqual(closedMonth);
   });
 });

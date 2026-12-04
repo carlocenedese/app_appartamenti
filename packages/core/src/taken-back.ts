@@ -5,7 +5,9 @@
  */
 import { undoTargetOf } from './journal';
 import type { Operation } from './journal';
-import { BillMatchSchema, TransferSchema } from './model';
+import { BillMatchSchema, PaymentSchema, TransferSchema } from './model';
+
+const KINDS = ['match.cancel-auto', 'transfer.cancel-auto', 'payment.detach'];
 
 export interface TakenBack {
   matchIds: ReadonlySet<string>;
@@ -28,10 +30,14 @@ export function takenBack(operations: readonly Operation[]): TakenBack {
   const matchIds = new Set<string>();
   const movements = new Set<string>();
   for (const o of operations) {
-    if (o.kind !== 'match.cancel-auto' && o.kind !== 'transfer.cancel-auto') continue;
+    if (!KINDS.includes(o.kind)) continue;
     if (undoTargetOf(operations, o) === undefined) continue;
     for (const change of o.changes) {
       for (const id of legsTakenOff(change)) movements.add(id);
+      const payment = PaymentSchema.safeParse(change.before);
+      if (payment.success && payment.data.transactionId !== undefined) {
+        movements.add(payment.data.transactionId);
+      }
       const match = BillMatchSchema.safeParse(change.before);
       if (!match.success) continue;
       matchIds.add(match.data.id);

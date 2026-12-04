@@ -231,20 +231,23 @@ export function amountField(
   id: string,
   required: boolean,
   value?: Cents,
-  /** Another label and help; `zero`: nothing is an amount too (an estimate, plan 50). */
-  more: { label?: string; help?: string; zero?: boolean } = {},
+  /** Another label and help; `zero`: nothing is an amount too (plan 50); `below`: it is less. */
+  more: { label?: string; help?: string; zero?: boolean; below?: Cents } = {},
 ): Field<Cents | undefined> {
   const read = (): Cents | undefined | null => {
     const text = input.value.trim();
     if (text === '' && !required) return say('') ? undefined : null;
     const cents = parseAmount(text);
     const bad = cents === undefined || (more.zero === true ? cents < 0 : cents <= 0);
+    const over = cents !== undefined && more.below !== undefined && cents >= more.below;
     return say(
-      !bad
-        ? ''
-        : more.zero === true
-          ? 'Scrivi un importo, come 67,00; anche 0,00.'
-          : 'Scrivi un importo maggiore di zero, come 67,00.',
+      over && !bad && more.below !== undefined
+        ? `Scrivi meno di ${formatEuro(more.below)}.`
+        : !bad
+          ? ''
+          : more.zero === true
+            ? 'Scrivi un importo, come 67,00; anche 0,00.'
+            : 'Scrivi un importo maggiore di zero, come 67,00.',
     )
       ? (cents as Cents)
       : null;

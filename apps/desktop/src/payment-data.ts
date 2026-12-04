@@ -93,6 +93,7 @@ export interface PaymentCorrection {
   tenantId: string;
   parts: { forMonth: YearMonth; amount: Cents }[];
   reason: string;
+  from: { tenantId: string; month: YearMonth };
 }
 
 const CHANGED = 'I dati sono cambiati: apri di nuovo la pagina e riprova.';
@@ -105,7 +106,13 @@ const REFUSED: Record<string, string> = {
   'future-date': 'La data non può essere dopo oggi.',
   'already-recorded': 'Questo pagamento è già registrato, uguale in tutto.',
   unchanged: 'Non è cambiato niente: scegli un altro inquilino o un altro mese.',
-  'has-deposit': 'Il contratto lo usa come caparra: non si può cambiare da qui.',
+  'sum-mismatch': CHANGED,
+  'closed-period':
+    'Uno dei mesi è in un conguaglio chiuso: riapri il periodo prima di cambiare questo pagamento.',
+  'has-refund':
+    'In quel mese c’è un rimborso di affitto che resterebbe senza il suo pagamento: annulla prima il rimborso.',
+  'has-other-parts':
+    'Lo stesso bonifico paga anche una caparra, un conguaglio o altro: non si può staccare da qui.',
 };
 const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';
 const CLOSED = 'Il periodo di conguaglio è chiuso: riaprilo prima di cambiare i pagamenti.';

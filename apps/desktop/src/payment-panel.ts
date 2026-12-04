@@ -24,8 +24,31 @@ export interface PaymentsInput {
   actions: PaymentActions;
 }
 
+function fillMonths(
+  node: HTMLSelectElement,
+  none: string,
+  months: readonly string[],
+  chosen: string,
+): void {
+  node.replaceChildren(
+    ...[['', none], ...months.map((m) => [m, monthName(m as YearMonth)])].map(
+      ([value = '', text = '']) => {
+        const option = el('option', '', text);
+        option.value = value;
+        return option;
+      },
+    ),
+  );
+  node.value = months.includes(chosen) ? chosen : '';
+}
+
 /** Who and which of their months: the months follow the person. */
-function whoAndMonth(payers: readonly Payer[], tenantId: string, month = '') {
+function whoAndMonth(
+  payers: readonly Payer[],
+  tenantId: string,
+  month = '',
+  onMonths: (months: readonly string[]) => void = () => undefined,
+) {
   const who = selectField(
     'pagamento-chi',
     'Inquilino',
@@ -39,18 +62,13 @@ function whoAndMonth(payers: readonly Payer[], tenantId: string, month = '') {
   const which = selectField('pagamento-mese', 'Mese', [], '', { required: true });
   const fill = (chosen: string): void => {
     const months: string[] = payers.find((p) => p.id === who.node.value)?.months.slice() ?? [];
-    // The month the payment has now can be outside the stays: it stays choosable.
-    if (month !== '' && !months.includes(month)) months.push(month);
-    which.node.replaceChildren(
-      ...[['', 'Scegli il mese'], ...months.map((m) => [m, monthName(m as YearMonth)])].map(
-        ([value = '', text = '']) => {
-          const option = el('option', '', text);
-          option.value = value;
-          return option;
-        },
-      ),
-    );
-    which.node.value = months.includes(chosen) ? chosen : '';
+    // The month the payment has now can be outside the stays of its tenant: it stays choosable.
+    if (month !== '' && who.node.value === tenantId && !months.includes(month)) {
+      months.push(month);
+      months.sort().reverse();
+    }
+    onMonths(months);
+    fillMonths(which.node, 'Scegli il mese', months, chosen);
   };
   fill(month);
   who.node.addEventListener('change', () => fill(which.node.value));
@@ -119,26 +137,19 @@ export function correctionPanel(
   payment: RentPayment,
   onClose: () => void,
 ): HTMLElement {
-  const who = whoAndMonth(input.payers, payment.tenantId, payment.month);
   // shortcut: two months for a payment, more when somebody needs them (the core takes any number).
-  const all = [...new Set([payment.month, ...input.payers.flatMap((p) => p.months)])]
-    .sort()
-    .reverse();
-  const second = selectField(
-    'pagamento-secondo',
-    'Secondo mese',
-    [['', 'Nessuno'], ...all.map((m) => [m, monthName(m)] as const)],
-    '',
-    { help: 'Solo se il pagamento copre due mesi.' },
-  );
+  const second = selectField('pagamento-secondo', 'Secondo mese', [], '', {
+    help: 'Solo se il pagamento copre due mesi.',
+  });
+  const who = whoAndMonth(input.payers, payment.tenantId, payment.month, (months) => {
+    fillMonths(second.node, 'Nessuno', months, second.node.value);
+    second.node.dispatchEvent(new Event('change'));
+  });
   const part = amountField('pagamento-parte', true, undefined, {
     label: 'Importo del secondo mese',
+    below: payment.amount,
     help: `In euro. Il resto di ${formatEuro(payment.amount)} va al primo mese.`,
   });
-  // The error of an amount the field itself cannot know.
-  const tooMuch = el('p', 'field-error');
-  tooMuch.setAttribute('role', 'alert');
-  part.wrap.append(tooMuch);
   const show = (): void => {
     part.wrap.hidden = second.node.value === '';
   };
@@ -147,7 +158,7 @@ export function correctionPanel(
   const reason = reasonField();
   const panel = formPanel({
     title: 'Correggi un pagamento',
-    intro: `${formatEuro(payment.amount)} del ${day(payment.date)}. L’importo non cambia.`,
+    intro: `${formatEuro(payment.amount)} del ${day(payment.date)}. L’importo non cambia. Chi paga, se Robin l’ha imparato da questo bonifico, resta lo stesso: controlla il prossimo.`,
     fields: [...who.wraps, second.wrap, part.wrap, reason.wrap],
     submit: 'Salva la correzione',
     run: () => {
@@ -155,12 +166,10 @@ export function correctionPanel(
       const why = reason.read();
       const two = second.node.value as YearMonth | '';
       const a = two === '' ? (0 as Cents) : part.read();
-      const whole = a !== null && a !== undefined && a >= payment.amount;
-      tooMuch.textContent = whole ? `Scrivi meno di ${formatEuro(payment.amount)}.` : '';
       const same = second.say(
         w !== null && two === w.month ? 'Scegli un mese diverso dal primo.' : '',
       );
-      if (w === null || why === null || a === null || a === undefined || whole || !same) {
+      if (w === null || why === null || a === null || a === undefined || !same) {
         return undefined;
       }
       return input.actions.correct({
@@ -171,6 +180,7 @@ export function correctionPanel(
           ...(two === '' ? [] : [{ forMonth: two, amount: a }]),
         ],
         reason: why,
+        from: { tenantId: payment.tenantId, month: payment.month },
       });
     },
     remove: {

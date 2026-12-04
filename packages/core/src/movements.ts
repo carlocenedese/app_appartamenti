@@ -41,6 +41,7 @@ import { payablesUsing } from './payable-store';
 import { recoveriesUsing } from './condo-store';
 import { legsTakenOff } from './taken-back';
 import { taxPaymentsUsing } from './tax-store';
+import { firstPresenceDay } from './payers';
 import { recordDependents } from './references';
 import type { RecordRef } from './references';
 import { parseOrThrow } from './parse';
@@ -130,7 +131,8 @@ const CANCEL_KINDS = [
  * the live records that give its movements (or, for a match, its items) another use since (sorted ids: undo those first, as `has-dependents`); empty otherwise, and
  * for an unknown operation (`undoOperation` says so). The journal only sees paths, so these
  * records on other paths are no dependents of it: every undo of such an operation asks here.
- * For a `match.confirm` (plan 65), `matchUndoBlockers`.
+ * For a `match.confirm` (plan 65), `matchUndoBlockers`. For a `payment.correct` or a
+ * `payment.detach` (plan 66), `goneOfPayments`, then for the latter the uses of its movement.
  * For an `imu.expected` (plan 3d), the live classes assigned to a rate of its year that the undo
  * would take away or change in group or number of rates (`imuDependents`). For any operation
  * that wrote a live class (plan 9), the live payables paid by its movement, then (plan 10) the live
@@ -291,7 +293,16 @@ async function goneOfPayments(store: Store, operation: Operation): Promise<strin
     const { apartmentId, tenantId, transactionId } = p.data;
     return [apartmentId, tenantId, ...(transactionId === undefined ? [] : [transactionId])];
   });
-  return [...new Set(ids)].filter((id) => !has.has(id)).sort(compareText);
+  // Nor a rent of a tenant whose stays were all taken away since.
+  const tenancies = (await loadAll(store, 'tenancy', TenancySchema)).records;
+  const unstayed = operation.changes.flatMap(({ before }) => {
+    const p = PaymentSchema.safeParse(before);
+    return p.success &&
+      firstPresenceDay(tenancies, p.data.tenantId, p.data.apartmentId) === undefined
+      ? [p.data.tenantId]
+      : [];
+  });
+  return [...new Set([...ids.filter((id) => !has.has(id)), ...unstayed])].sort(compareText);
 }
 
 export async function undoBlockedBy(store: Store, operationId: string): Promise<string[]> {

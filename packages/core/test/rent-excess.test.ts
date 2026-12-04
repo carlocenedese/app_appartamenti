@@ -225,6 +225,27 @@ describe('confirmRentExcess (B5)', () => {
     });
   });
 
+  it('plan 66: a split given to another month by a person is never grown', async () => {
+    const store = await excessStore();
+    await confirmRentExcess(store, 'p-eccedenza-pay-feb', 'p1', clock, ids('x'));
+    const path = recordPath('payment', 'pay-feb-2026-01');
+    const split = (await payments(store)).find((p) => p.id === 'pay-feb-2026-01');
+    await store.writeJsonAtomic(path, { ...split, forMonth: '2026-04' });
+    const feb = (await payments(store)).find((p) => p.id === 'pay-feb');
+    await store.writeJsonAtomic(recordPath('payment', 'pay-feb'), { ...feb, amount: 52000 });
+    const done = await confirmRentExcess(store, 'p-eccedenza-pay-feb', 'p1', clock, ids('y'));
+    expect(done).toMatchObject({ status: 'confirmed', paymentIds: ['pay-feb', 'pay-feb-y-1'] });
+    const after = await payments(store);
+    expect(after.find((p) => p.id === 'pay-feb-2026-01')).toMatchObject({
+      amount: 4000,
+      forMonth: '2026-04',
+    });
+    expect(after.find((p) => p.id === 'pay-feb-y-1')).toMatchObject({
+      amount: 4000,
+      forMonth: '2026-01',
+    });
+  });
+
   it('a chain of advances keeps the total of every movement', async () => {
     const store = await excessStore([february]);
     await confirmRentExcess(store, 'p-eccedenza-pay-feb', 'p1', clock, ids('x'));

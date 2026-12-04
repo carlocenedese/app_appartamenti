@@ -66,6 +66,7 @@ describe('the rents by hand on the folder (plan 66)', () => {
       tenantId: p.tenantId,
       parts: [{ forMonth: other as YearMonth, amount: p.amount }],
       reason: 'mese sbagliato',
+      from: { tenantId: p.tenantId, month: p.month },
     });
     expect(done.ok).toBe(true);
     const [correction] = await recentOperations(t.store);
@@ -158,7 +159,8 @@ describe('the panels (plan 66)', () => {
     expect(q('pagamento-secondo-errore').textContent).toContain('diverso');
     set('pagamento-secondo', '2026-11');
     submit();
-    expect(document.body.textContent).toContain('Scrivi meno di € 480,00.');
+    expect(q('pagamento-parte-errore').textContent).toBe('Scrivi meno di € 480,00.');
+    expect(q('pagamento-parte').getAttribute('aria-invalid')).toBe('true');
     set('pagamento-parte', '80,00');
     submit();
     expect(correct).toHaveBeenCalledWith({
@@ -169,7 +171,20 @@ describe('the panels (plan 66)', () => {
         { forMonth: '2026-11', amount: 8000 },
       ],
       reason: 'due mesi',
+      from: { tenantId: 't1', month: '2026-10' },
     });
+  });
+
+  it('another tenant offers only their own months', () => {
+    document.body.append(correctionPanel(input, payment, vi.fn()));
+    set('pagamento-chi', 't2');
+    const options = (id: string) => [...q<HTMLSelectElement>(id).options].map((o) => o.value);
+    expect(options('pagamento-mese')).toEqual(['', '2026-11']);
+    expect(options('pagamento-secondo')).toEqual(['', '2026-11']);
+    set('pagamento-motivo', 'x');
+    submit();
+    expect(correct).not.toHaveBeenCalled();
+    expect(q('pagamento-mese-errore').textContent).toBe('Scegli il mese.');
   });
 
   it('«Stacca dal movimento» wants the reason too', () => {
