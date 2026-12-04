@@ -16,7 +16,10 @@ Tre plugin ufficiali di Tauri 2, licenza `Apache-2.0 OR MIT` (ammessa):
 `persisted-scope` 2.4.3 (10 novembre 2026) non ha ancora due settimane: si usa 2.4.2.
 
 In `src/lib.rs` i plugin sono solo registrati, nell'ordine fs, dialog, persisted-scope
-(persisted-scope legge l'ambito del plugin fs all'avvio). Nessun comando Rust proprio.
+(persisted-scope legge l'ambito del plugin fs all'avvio). Un solo comando Rust proprio,
+`read_bill_pdf` (piano 23), che avvia il lettore Python incluso solo su un PDF e una cartella dei
+profili consentiti dall'ambito del plugin fs (`FsExt::try_fs_scope()` e `is_allowed`), cioè dentro la
+cartella scelta; senza `AppManifest` in `build.rs` non ha voci nei permessi.
 
 ## Permessi
 
@@ -41,7 +44,8 @@ In `src/lib.rs` i plugin sono solo registrati, nell'ordine fs, dialog, persisted
     {
       "identifier": "fs:allow-write-text-file",
       "allow": [{ "path": "$APPCONFIG/machine-settings.json" }]
-    }
+    },
+    "fs:allow-write-file"
   ]
 }
 ```
@@ -49,6 +53,12 @@ In `src/lib.rs` i plugin sono solo registrati, nell'ordine fs, dialog, persisted
 - Nessun ambito statico (`scope`) e nessun `fs:default`: senza una cartella scelta il plugin dei
   file rifiuta ogni percorso. Nessun permesso di cancellare (`fs:allow-remove`): l'app non cancella
   mai (i record hanno `deleted`).
+- `fs:allow-write-file` (piano 26, R403, approvato da user1 il 19 novembre 2026): abilita anche i
+  comandi `open` e `write` del plugin (`write_file.toml`) e raggiunge la stessa cartella scelta di
+  `write-text-file`, senza portata nuova. `TauriStore` lo usa solo con `createNew` (apertura
+  `create_new`) per creare un Excel o un modulo, mai sopra un file che c'è già; il permesso in sé
+  non impone `createNew`. Nell'elenco sopra restano omessi i permessi dell'aggiornamento
+  (`updater:*`, `process:allow-restart`).
 - Impostazioni della macchina (piano 6, task 6): `mkdir`, lettura e scrittura di testo hanno in più un
   ambito proprio, solo `$APPCONFIG` (mkdir) e `$APPCONFIG/machine-settings.json`; si somma a quello
   della cartella scelta a runtime. Non provato nell'app vera (vedi R84).

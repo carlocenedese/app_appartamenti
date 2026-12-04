@@ -1,0 +1,176 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ISODate } from '@bollette/core';
+import { DEMO_TODAY, demoSettlement } from '../src/demo-data';
+import { loadHistory, renderHistory } from '../src/history';
+import type { HistoryData } from '../src/history';
+import { loadSettlementData } from '../src/settlement-data';
+import type { PeriodChoice, SettlementData } from '../src/settlement-data';
+import { openTrialFolder } from '../src/trial-folder';
+
+let outlet: HTMLElement;
+beforeEach(() => {
+  outlet = document.createElement('div');
+  document.body.replaceChildren(outlet);
+});
+const rowsOf = (data: HistoryData) => {
+  if (data.status !== 'loaded') throw new Error(data.status);
+  return data.rows;
+};
+const texts = (selector: string, root: ParentNode = outlet) =>
+  [...root.querySelectorAll(selector)].map((n) => n.textContent?.trim() ?? '');
+const period = (label: string, from: string, to: string) =>
+  ({ label, from, to, settlement: 'annuale' }) as PeriodChoice;
+const PERIODS = [
+  period('2025-26', '2025-10', '2026-09'),
+  period('2026-27', '2026-10', '2027-09'),
+  period('2027-28', '2027-10', '2028-09'),
+];
+
+describe('loadHistory', () => {
+  it('reads the periods started, newest first, with the figures of «Conguaglio»', async () => {
+    const rows = rowsOf(
+      await loadHistory((label) => Promise.resolve(demoSettlement('demo-1', label)), DEMO_TODAY),
+    );
+    expect(rows.map((r) => r.period.label)).toEqual(['2026-27', '2025-26']);
+    const data = demoSettlement('demo-1', '2025-26');
+    expect(rows[1]?.view).toEqual(data.status === 'loaded' ? data.view : undefined);
+  });
+
+  it('keeps a period the core cannot compute, and leaves out the ones to come', async () => {
+    const refused = (label: string): SettlementData => ({
+      status: 'period-refused',
+      reason: 'not-computable',
+      label,
+      periods: PERIODS,
+    });
+    const read = vi.fn((label?: string) => Promise.resolve(refused(label ?? '2026-27')));
+    const rows = rowsOf(await loadHistory(read, '2026-11-24'));
+    expect(rows.map((r) => [r.period.label, r.view])).toEqual([
+      ['2026-27', undefined],
+      ['2025-26', undefined],
+    ]);
+  });
+
+  it('gives back what stops the whole page', async () => {
+    for (const status of ['no-period', 'unreadable', 'inconsistent', 'unreachable'] as const) {
+      expect(await loadHistory(() => Promise.resolve({ status }), '2026-11-24')).toEqual({
+        status,
+      });
+    }
+    // The folder goes away between one period and the next.
+    let n = 0;
+    expect(
+      await loadHistory(
+        () =>
+          Promise.resolve(
+            (n += 1) === 1
+              ? { status: 'period-refused', reason: 'ambiguous', label: 'x', periods: PERIODS }
+              : { status: 'unreachable' },
+          ),
+        '2026-11-24',
+      ),
+    ).toEqual({ status: 'unreachable' });
+  });
+
+  it('reads the trial folder with the real core', async () => {
+    const { store } = await openTrialFolder();
+    const today = DEMO_TODAY as ISODate;
+    const rows = rowsOf(
+      await loadHistory(
+        (label) =>
+          loadSettlementData(store, {
+            apartmentId: 'demo-1',
+            ...(label === undefined ? {} : { periodLabel: label }),
+            today,
+          }),
+        today,
+      ),
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows[0]?.view).toBeDefined();
+  });
+});
+
+describe('renderHistory', () => {
+  const rows = async () =>
+    rowsOf(
+      await loadHistory((label) => Promise.resolve(demoSettlement('demo-1', label)), DEMO_TODAY),
+    );
+
+  it('draws a row for each period, the whole of it linked to its settlement', async () => {
+    renderHistory(outlet, { kind: 'ready', apartmentId: 'demo-1', rows: await rows() });
+    const links = [...outlet.querySelectorAll('tbody .row-link')];
+    expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Annualità 2026-27', '#/appartamenti/demo-1/conguaglio/2026-27'],
+      ['Annualità 2025-26', '#/appartamenti/demo-1/conguaglio/2025-26'],
+    ]);
+    const [, last] = [...outlet.querySelectorAll('tbody tr')];
+    expect(last?.querySelector('[role=img]')?.getAttribute('aria-label')).toBe(
+      'Inviato, saldi da ricevere o da rendere',
+    );
+    expect(texts('.list-detail', last)[0]).toBe('da ottobre 2025 a settembre 2026');
+    expect(texts('.list-detail', last)[1]).toMatch(
+      /^inviato il \d\d\/\d\d\/\d{4}, saldati \d di 6$/,
+    );
+    expect(texts('thead th')).toHaveLength(6);
+    expect(outlet.textContent).toContain('non ci sono ancora');
+  });
+
+  it('tells a period to close, one reopened, one in course and a supplementary left', async () => {
+    const [, year] = await rows();
+    const view = year?.view;
+    if (year === undefined || view === undefined) throw new Error('no view');
+    const strip = (r: (typeof view.rows)[number]) => {
+      const copy = { ...r };
+      delete copy.settle;
+      return copy;
+    };
+    const word = (over: boolean, step: typeof view.step, settle = false): string | undefined => {
+      const list = view.rows.map((r) =>
+        settle ? { ...r, settle: { main: 0 as never, supplementary: 100 as never } } : strip(r),
+      );
+      renderHistory(outlet, {
+        kind: 'ready',
+        apartmentId: 'a',
+        rows: [{ ...year, over, view: { ...view, step, rows: list } }],
+      });
+      return outlet.querySelector('tbody [role=img]')?.getAttribute('aria-label') ?? undefined;
+    };
+    expect(word(false, { state: 'provisional' })).toBe('In corso, calcolo provvisorio');
+    expect(word(true, { state: 'provisional' })).toBe('Finito, da chiudere');
+    expect(word(true, { state: 'provisional', reopenedOn: '2026-11-02' })).toBe(
+      'Riaperto, da chiudere di nuovo',
+    );
+    const settled = { state: 'settled', closedOn: '2026-10-10', settled: 6 } as const;
+    expect(word(true, settled)).toBe('Saldato da tutti');
+    expect(word(true, settled, true)).toBe('Saldato, resta un conguaglio supplementare');
+  });
+
+  it('says what cannot be computed with «—» and no figure', () => {
+    renderHistory(outlet, {
+      kind: 'ready',
+      apartmentId: 'a',
+      rows: [{ period: PERIODS[0] as PeriodChoice, over: true }],
+    });
+    expect(texts('tbody td.num')).toEqual(['—', '—', '—', '—']);
+    expect(outlet.querySelector('tbody [role=img]')?.getAttribute('aria-label')).toBe(
+      'Non si può calcolare ora',
+    );
+  });
+
+  it('says when there is nothing, when it loads and when it fails', () => {
+    renderHistory(outlet, { kind: 'ready', apartmentId: 'a', rows: [] });
+    expect(outlet.textContent).toContain('Non c’è ancora un periodo');
+    renderHistory(outlet, { kind: 'missing' });
+    expect(outlet.textContent).toContain('non è nel gruppo');
+    renderHistory(outlet, { kind: 'not-computable' });
+    expect(outlet.textContent).toContain('non si possono calcolare');
+    renderHistory(outlet, { kind: 'loading' });
+    expect(outlet.getAttribute('aria-busy')).toBe('true');
+    const onRetry = vi.fn();
+    renderHistory(outlet, { kind: 'error', reason: 'unreadable', onRetry });
+    expect(outlet.hasAttribute('aria-busy')).toBe(false);
+    outlet.querySelector<HTMLButtonElement>('button')?.click();
+    expect(onRetry).toHaveBeenCalled();
+  });
+});

@@ -3,7 +3,7 @@ import { isTauri } from '@tauri-apps/api/core';
 
 /** The line the window shows: the app name and the version of the calculation engine. */
 export function renderVersion(): string {
-  return `App Bollette, motore ${CORE_VERSION}`;
+  return `Robin, motore ${CORE_VERSION}`;
 }
 
 /** Writes the version line into `element`, replacing what it showed before. */
@@ -40,6 +40,12 @@ if (typeof document !== 'undefined' && isTauri()) {
 // Local demo of the two supply screens (invented data), reached only with #utenze-demo in development builds.
 if (import.meta.env.DEV && typeof document !== 'undefined' && location.hash === '#utenze-demo') {
   void import('./demo').then((m) => m.showDemo(document.querySelector('main') as HTMLElement));
+}
+
+// The frame of the app with invented data, still being built (R410): reached only with an address
+// that starts with #/ (for example #/home) in development builds.
+if (import.meta.env.DEV && typeof document !== 'undefined' && location.hash.startsWith('#/')) {
+  void import('./shell-demo').then((m) => m.showShellDemo());
 }
 
 const seedFiles = import.meta.glob<unknown>('../../../python/seed-profiles/*.json', {

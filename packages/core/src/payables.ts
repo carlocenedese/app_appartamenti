@@ -6,13 +6,12 @@
  */
 import { imuRates } from './imu';
 import type { ImuRateStatus } from './imu';
-import { checkConsistency } from './journal';
+import { writesBlocked } from './journal';
 import { expectedDebit, statementPeriodsOf } from './match';
 import {
   AccountSchema,
   ApartmentSchema,
   BankTransactionSchema,
-  BillMatchSchema,
   ContractSchema,
   ImuYearSchema,
   InstalmentSchema,
@@ -37,10 +36,12 @@ import { cents } from './money';
 import type { Cents } from './money';
 import { daysBetween } from './period';
 import type { ISODate, YearMonth } from './period';
+import { loadPaidMatches } from './match-store';
 import { loadAll } from './store/load';
 import type { Store } from './store/store';
 import type { TaxExpectedItem } from './taxes';
 import { compareText } from './text';
+import { loadSettings } from './settings-store';
 
 export type PayableState = 'da-pagare' | 'in-scadenza' | 'pagata' | 'in-ritardo';
 export type PayableItemKind = 'imu' | 'condominio' | 'tari' | PayableKind;
@@ -85,6 +86,8 @@ export interface ScadenzarioInput {
   imuYears: ImuYear[];
   /** The other voci of a mixed F24, for the IMU part (plan 17, R307). */
   taxPayments?: TaxPayment[];
+  /** The IMU tolerance of the workspace settings (I9); the default when absent. */
+  imuToleranceBp?: number;
   classes: MovementClass[];
   transactions: BankTransaction[];
   instalments: Instalment[];
@@ -196,6 +199,7 @@ export function scadenzario(input: ScadenzarioInput): {
     classes: input.classes,
     transactions: input.transactions,
     ...(input.taxPayments === undefined ? {} : { taxPayments: input.taxPayments }),
+    ...(input.imuToleranceBp === undefined ? {} : { toleranceBp: input.imuToleranceBp }),
   }).map((r) => {
     const paidOn =
       r.transactionId === undefined ? undefined : transactions.get(r.transactionId)?.date;
@@ -300,7 +304,7 @@ export async function loadScadenzario(
   store: Store,
   options: { today: ISODate; soonDays?: number },
 ): Promise<LoadScadenzarioResult> {
-  if ((await checkConsistency(store)).length > 0) {
+  if (await writesBlocked(store)) {
     return { status: 'refused', reason: 'inconsistent-store' };
   }
   const all = { includeDeleted: true };
@@ -313,8 +317,10 @@ export async function loadScadenzario(
       classes: (await loadAll(store, 'movementClass', MovementClassSchema, all)).records,
       transactions: (await loadAll(store, 'transaction', BankTransactionSchema, all)).records,
       taxPayments: (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records,
+      imuToleranceBp: (await loadSettings(store)).imuToleranceBp.value,
       instalments: (await loadAll(store, 'instalment', InstalmentSchema)).records,
-      matches: (await loadAll(store, 'match', BillMatchSchema)).records,
+      // Item 6 (G2-I2): the items confirmed by hand are paid.
+      matches: await loadPaidMatches(store),
       payables: (await loadAll(store, 'payable', PayableSchema)).records,
       contracts: (await loadAll(store, 'contract', ContractSchema)).records,
       statementPeriods: statementPeriodsOf(

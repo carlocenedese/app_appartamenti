@@ -12,9 +12,11 @@ import {
   saveLegalRate,
   withheldRecoveries,
   yearMonth,
+  confirmPastYear,
 } from '../src/index';
 import type { DepositReturnInput, RecordKind } from '../src/index';
 import { cents } from '../src/money';
+import { isoDate } from '../src/period';
 import { clock, ids, snapshot } from './helpers/income-year';
 import { MemoryStore } from './helpers/memory-store';
 
@@ -24,7 +26,7 @@ const tenancy = (id: string, extra: Record<string, unknown> = {}) =>
   TenancySchema.parse({
     ...base,
     id,
-    apartmentId: 'pulci',
+    apartmentId: 'app-c',
     tenantId: 'ten-anna',
     room: 'A',
     from: '2025-10',
@@ -38,7 +40,7 @@ const payment = (id: string, extra: Record<string, unknown> = {}) =>
   PaymentSchema.parse({
     ...base,
     id,
-    apartmentId: 'pulci',
+    apartmentId: 'app-c',
     tenantId: 'ten-anna',
     date: '2025-09-25',
     amount: 50000,
@@ -64,11 +66,11 @@ describe('depositChecks (plan 11, task 3)', () => {
       payment('p-carla-unconfirmed', { tenantId: 'ten-carla', confirmed: false }),
       payment('p-carla-rent', { tenantId: 'ten-carla', kind: 'canone' }),
       payment('p-carla-del', { tenantId: 'ten-carla', deleted: true }),
-      payment('p-carla-other', { tenantId: 'ten-carla', apartmentId: 'berchet' }),
+      payment('p-carla-other', { tenantId: 'ten-carla', apartmentId: 'app-a' }),
     ];
     expect(depositChecks({ tenancies, payments })).toEqual([
       {
-        apartmentId: 'pulci',
+        apartmentId: 'app-c',
         tenantId: 'ten-anna',
         expected: 50000,
         paid: 50000,
@@ -76,7 +78,7 @@ describe('depositChecks (plan 11, task 3)', () => {
         status: 'versata',
       },
       {
-        apartmentId: 'pulci',
+        apartmentId: 'app-c',
         tenantId: 'ten-bruno',
         expected: 50000,
         paid: 30000,
@@ -84,7 +86,7 @@ describe('depositChecks (plan 11, task 3)', () => {
         status: 'diversa',
       },
       {
-        apartmentId: 'pulci',
+        apartmentId: 'app-c',
         tenantId: 'ten-carla',
         expected: 50000,
         paid: 0,
@@ -92,7 +94,7 @@ describe('depositChecks (plan 11, task 3)', () => {
         status: 'mancante',
       },
       {
-        apartmentId: 'pulci',
+        apartmentId: 'app-c',
         tenantId: 'ten-dario',
         paid: 0,
         returned: 0,
@@ -108,7 +110,7 @@ describe('depositChecks (plan 11, task 3)', () => {
     ];
     expect(depositChecks({ tenancies, payments: [payment('p')] })).toEqual([
       {
-        apartmentId: 'pulci',
+        apartmentId: 'app-c',
         tenantId: 'ten-anna',
         expected: 60000,
         paid: 50000,
@@ -140,7 +142,7 @@ async function seed(
 }
 
 const returnInput = (extra: Partial<DepositReturnInput> = {}): DepositReturnInput => ({
-  apartmentId: 'pulci',
+  apartmentId: 'app-c',
   tenantId: 'ten-anna',
   extraCharges: [{ label: 'Zanzariera', amount: cents(2500) }],
   ...extra,
@@ -149,8 +151,8 @@ const returnInput = (extra: Partial<DepositReturnInput> = {}): DepositReturnInpu
 // Plan 17 (R301, R302): rates from the store, dates from the stay, conguaglio from the settlement.
 const apartmentRecord = {
   ...base,
-  id: 'pulci',
-  name: 'pulci',
+  id: 'app-c',
+  name: 'app-c',
   locatore: 'user2',
   posti: 2,
   annualitaStart: { month: 10, day: 1 },
@@ -158,7 +160,7 @@ const apartmentRecord = {
 const contractRecord = (id: string, start: string, end: string, tenancyIds: string[]) => ({
   ...base,
   id,
-  apartmentId: 'pulci',
+  apartmentId: 'app-c',
   type: '1+1',
   start,
   end,
@@ -188,7 +190,7 @@ describe('loadDepositReturn (plan 11, task 3; plan 17, R302)', () => {
         {
           ...base,
           id: 'luce',
-          apartmentId: 'pulci',
+          apartmentId: 'app-c',
           supplier: 'Luce',
           category: 'elettricita',
           periodStart: '2025-10-01',
@@ -227,23 +229,25 @@ describe('loadDepositReturn (plan 11, task 3; plan 17, R302)', () => {
     ]);
     const before = await snapshot(store);
     // 500,00 € at 2% for October 2025..February 2026 (5 whole months): 4,1666… → 4,17 €. The bill
-    // goes half to Anna (two beds): 20,00 €; the 5,00 € already paid on a line of its own.
+    // goes all to Anna, alone in two beds (plan 21): 40,00 €; the 5,00 € already paid on a line of
+    // its own.
     expect(await loadDepositReturn(store, returnInput())).toEqual({
       status: 'computed',
       statement: {
-        total: 50000 + 417 - 2000 + 500 - 2500,
+        total: 50000 + 417 - 4000 + 500 - 2500,
         lines: [
           { label: 'Caparra', amount: 50000 },
           { label: 'Interessi legali', amount: 417 },
-          { label: 'Conguaglio bollette', amount: -2000 },
+          { label: 'Conguaglio bollette', amount: -4000 },
           { label: 'Conguaglio già versato', amount: 500 },
           { label: 'Zanzariera', amount: -2500 },
         ],
       },
       recoveriesWaiting: 0,
+      toCheck: [],
     });
-    const typed = await loadDepositReturn(store, returnInput({ conguaglio: cents(4000) }));
-    expect(typed.status === 'computed' && typed.statement.lines[2]?.amount).toBe(-4000);
+    const typed = await loadDepositReturn(store, returnInput({ conguaglio: cents(3000) }));
+    expect(typed.status === 'computed' && typed.statement.lines[2]?.amount).toBe(-3000);
     expect(await snapshot(store)).toEqual(before);
   });
 
@@ -281,7 +285,7 @@ describe('loadDepositReturn (plan 11, task 3; plan 17, R302)', () => {
     const recovery = (id: string, extra: Record<string, unknown>) => ({
       ...base,
       id,
-      apartmentId: 'pulci',
+      apartmentId: 'app-c',
       transactionId: 'tx-x',
       amount: 1500,
       shares: [{ tenantId: 'ten-anna', amount: 1500 }],
@@ -297,7 +301,7 @@ describe('loadDepositReturn (plan 11, task 3; plan 17, R302)', () => {
         {
           ...base,
           id: 'tx-x',
-          apartmentId: 'pulci',
+          apartmentId: 'app-c',
           date: '2026-10-15',
           amount: -1500,
           description: 'Fornitore',
@@ -306,14 +310,14 @@ describe('loadDepositReturn (plan 11, task 3; plan 17, R302)', () => {
       ],
       [
         'movementClass',
-        { ...base, id: 'mc-tx-x', transactionId: 'tx-x', kind: 'altro', apartmentId: 'pulci' },
+        { ...base, id: 'mc-tx-x', transactionId: 'tx-x', kind: 'altro', apartmentId: 'app-c' },
       ],
       [
         'instalment',
         {
           ...base,
           id: 'str-1',
-          apartmentId: 'pulci',
+          apartmentId: 'app-c',
           kind: 'condominio',
           esercizio: '2026-27',
           rateIndex: 1,
@@ -327,7 +331,7 @@ describe('loadDepositReturn (plan 11, task 3; plan 17, R302)', () => {
           straordinaria: true,
         },
       ],
-      // No statement covers its debit: taken as paid (R2), so it is in.
+      // No statement covers its debit: to verify (B1), never taken as paid, so it is not in.
       ['tenantRecovery', recovery('rec-6', { transactionId: undefined, instalmentId: 'str-1' })],
       // A movement that is no expense of the apartment: never counted.
       ['tenantRecovery', recovery('rec-7', { transactionId: 'tx-nessuno' })],
@@ -346,14 +350,20 @@ describe('loadDepositReturn (plan 11, task 3; plan 17, R302)', () => {
       ],
     ]);
     const result = await loadDepositReturn(store, returnInput({ conguaglio: cents(0) }));
-    expect(result.status === 'computed' && result.statement.lines.slice(3, 6)).toEqual([
+    expect(result.status === 'computed' && result.statement.lines.slice(3, 5)).toEqual([
       { label: 'Recupero rec-1', amount: -1500 },
       { label: 'Recupero rec-5', amount: 700 },
-      { label: 'Recupero rec-6', amount: -1500 },
     ]);
-    // rec-7: the movement is no expense of the apartment.
-    expect(result.status === 'computed' && result.statement.lines).toHaveLength(7);
-    expect(result.status === 'computed' && result.recoveriesWaiting).toBe(0);
+    // rec-6: its instalment is to verify (B1); rec-7: the movement is no expense of the apartment.
+    expect(result.status === 'computed' && result.statement.lines).toHaveLength(6);
+    expect(result.status === 'computed' && result.recoveriesWaiting).toBe(1); // rec-6 waits for its debit
+    // Item 6 (G2-I2): the instalment confirmed paid by hand, its recovery is kept as the others.
+    await confirmPastYear(store, { year: '2026', today: '2027-11-20' }, 'p1', clock, ids('h'));
+    const after = await loadDepositReturn(store, returnInput({ conguaglio: cents(0) }));
+    expect(after.status === 'computed' && after.recoveriesWaiting).toBe(0);
+    expect(after.status === 'computed' && after.statement.lines.map((l) => l.label)).toContain(
+      'Recupero rec-6',
+    );
   });
 
   it('refusals', async () => {
@@ -386,6 +396,43 @@ describe('loadDepositReturn (plan 11, task 3; plan 17, R302)', () => {
       returnInput({ tenantId: 'ten-dario', conguaglio: cents(0) }),
     );
     expect(typed.status).toBe('computed');
+  });
+
+  it('F9 a: a stay without end linked to a contract leaves at its end, no «no-exit»', async () => {
+    const store = new MemoryStore();
+    await seed(store, [
+      ['apartment', apartmentRecord],
+      ['contract', contractRecord('ctr-1', '2025-10', '2026-09', ['t-carla'])],
+      [
+        'tenancy',
+        tenancy('t-carla', { tenantId: 'ten-carla', room: 'B', from: '2026-03', to: undefined }),
+      ],
+      ['payment', payment('p-carla', { tenantId: 'ten-carla' })],
+      ['legalRate', rate('2026')],
+    ]);
+    // While the contract runs it is no exit yet; without today neither.
+    for (const today of [undefined, '2026-09-30']) {
+      expect(
+        await loadDepositReturn(
+          store,
+          returnInput({
+            tenantId: 'ten-carla',
+            extraCharges: [],
+            ...(today === undefined ? {} : { today: isoDate(today) }),
+          }),
+        ),
+      ).toEqual({ status: 'refused', reason: 'no-exit' });
+    }
+    const result = await loadDepositReturn(
+      store,
+      returnInput({ tenantId: 'ten-carla', extraCharges: [], today: isoDate('2026-10-01') }),
+    );
+    expect(result.status).toBe('computed');
+    // 500,00 at 2% from March to September 2026 (7 months).
+    expect(result.status === 'computed' && result.statement.lines[1]).toEqual({
+      label: 'Interessi legali',
+      amount: 583,
+    });
   });
 });
 
@@ -428,8 +475,8 @@ describe('loadContractStatus (plan 11, task 3)', () => {
         'apartment',
         {
           ...base,
-          id: 'pulci',
-          name: 'pulci',
+          id: 'app-c',
+          name: 'app-c',
           locatore: 'user2',
           posti: 2,
           annualitaStart: { month: 10, day: 1 },
@@ -446,8 +493,8 @@ describe('loadContractStatus (plan 11, task 3)', () => {
         'contract',
         {
           ...base,
-          id: 'ctr-pulci',
-          apartmentId: 'pulci',
+          id: 'ctr-app-c',
+          apartmentId: 'app-c',
           type: '1+1',
           start: '2025-10',
           end: '2026-09',
@@ -481,7 +528,7 @@ describe('withheldRecoveries (plan 17, R300)', () => {
     const r = recordSchemas.tenantRecovery.parse({
       ...base,
       id: 'rec-w',
-      apartmentId: 'pulci',
+      apartmentId: 'app-c',
       instalmentId: 'str-1',
       amount: 1000,
       shares: [{ tenantId: 'ten-anna', amount: 1000 }],

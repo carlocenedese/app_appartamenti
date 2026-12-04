@@ -1,0 +1,1182 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mascotte · stili di nicchia</title>
+    <style>
+      :root {
+        --bg: #f4f0e8;
+        --card: #fff;
+        --ink: #16151c;
+        --mut: #57535f;
+        --line: #e3ddd0;
+        --acc: #2c4fa3;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      ::selection {
+        background: #16151c;
+        color: #f4f0e8;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.45 -apple-system,
+          'Segoe UI',
+          system-ui,
+          sans-serif;
+        padding: 32px 16px 56px;
+      }
+      main {
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.1;
+        margin: 0 0 8px;
+        letter-spacing: -0.01em;
+        text-wrap: balance;
+      }
+      .lead {
+        color: var(--mut);
+        max-width: 72ch;
+        margin: 0 0 26px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(560px, 1fr));
+        gap: 16px;
+      }
+      @media (max-width: 620px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .board {
+          grid-template-columns: 1fr !important;
+        }
+      }
+      .board {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 16px;
+        display: grid;
+        grid-template-columns: 200px 1fr;
+        gap: 18px;
+        break-inside: avoid;
+      }
+      .vis {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .art {
+        width: 200px;
+        height: 200px;
+        border-radius: 18px;
+        overflow: hidden;
+        display: block;
+      }
+      .icons {
+        display: flex;
+        align-items: flex-end;
+        gap: 12px;
+      }
+      .icons svg {
+        display: block;
+      }
+      .i64 {
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      .i32 {
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .i20 {
+        border-radius: 5px;
+        overflow: hidden;
+      }
+      .sw {
+        display: flex;
+        height: 14px;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      .sw i {
+        flex: 1;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 2px 0 4px;
+        letter-spacing: -0.005em;
+      }
+      .idea {
+        color: var(--mut);
+        margin: 0 0 10px;
+      }
+      ul {
+        margin: 0 0 10px;
+        padding-left: 16px;
+      }
+      li {
+        margin: 0 0 3px;
+      }
+      a {
+        color: var(--acc);
+        text-underline-offset: 2px;
+      }
+      a:focus-visible {
+        outline: 2px solid var(--acc);
+        outline-offset: 2px;
+        border-radius: 2px;
+      }
+      .risk {
+        margin: 0;
+        font-size: 13px;
+        color: var(--mut);
+      }
+      .foot {
+        margin-top: 26px;
+        color: var(--mut);
+        font-size: 13px;
+        max-width: 80ch;
+      }
+      @media print {
+        body {
+          background: #fff;
+          padding: 0;
+        }
+        .board {
+          border-color: #ccc;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs id="defs">
+        <linearGradient id="bokA" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#8FAEB0" />
+          <stop offset="1" stop-color="#8FAEB0" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="bokB" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stop-color="#C9B48E" />
+          <stop offset="1" stop-color="#C9B48E" stop-opacity="0" />
+        </linearGradient>
+        <radialGradient id="glassLight" cx="30%" cy="20%" r="80%">
+          <stop offset="0" stop-color="#fff" stop-opacity=".45" />
+          <stop offset="1" stop-color="#fff" stop-opacity="0" />
+        </radialGradient>
+        <filter id="brush" x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.12"
+            numOctaves="2"
+            seed="5"
+            result="d"
+          />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="d"
+            scale="2.2"
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
+        <filter id="dry" x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.9 0.08"
+            numOctaves="2"
+            seed="8"
+            result="n"
+          />
+          <feColorMatrix
+            in="n"
+            type="matrix"
+            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.4 1.25"
+            result="a"
+          />
+          <feComposite in="SourceGraphic" in2="a" operator="in" result="c" />
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.08"
+            numOctaves="2"
+            seed="2"
+            result="d"
+          />
+          <feDisplacementMap in="c" in2="d" scale="3" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+        <filter id="wash"><feGaussianBlur stdDeviation=".7" /></filter>
+        <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="2.4" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+        <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="3" />
+        </filter>
+        <pattern id="grid10" width="10" height="10" patternUnits="userSpaceOnUse">
+          <path
+            d="M10 0H0V10"
+            fill="none"
+            stroke="#9EC2F0"
+            stroke-opacity=".22"
+            stroke-width=".5"
+          />
+        </pattern>
+        <pattern id="d50" width="2" height="2" patternUnits="userSpaceOnUse">
+          <rect width="2" height="2" fill="#fff" />
+          <rect width="1" height="1" fill="#000" />
+          <rect x="1" y="1" width="1" height="1" fill="#000" />
+        </pattern>
+        <pattern id="d25" width="2" height="2" patternUnits="userSpaceOnUse">
+          <rect width="2" height="2" fill="#fff" />
+          <rect width="1" height="1" fill="#000" />
+        </pattern>
+        <pattern id="stripes" width="4" height="4" patternUnits="userSpaceOnUse">
+          <rect width="4" height="4" fill="#fff" />
+          <rect y="2" width="4" height="1" fill="#000" />
+        </pattern>
+        <pattern id="aida" width="4.4" height="4.4" patternUnits="userSpaceOnUse">
+          <rect width="4.4" height="4.4" fill="#F3EDE0" />
+          <circle cx="0" cy="0" r=".55" fill="#D3C8B2" />
+        </pattern>
+        <pattern
+          id="confetti"
+          width="12"
+          height="12"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(20)"
+        >
+          <rect width="12" height="12" fill="#111" />
+          <path d="M2 3h4M8 8h3M3 9v2" stroke="#fff" stroke-width="1.3" stroke-linecap="round" />
+        </pattern>
+        <clipPath id="hoop"><circle cx="60" cy="62" r="46" /></clipPath>
+
+        <!-- A · Kacho-e -->
+        <symbol id="sA" viewBox="0 0 120 120">
+          <rect width="120" height="120" fill="#EDE3CC" />
+          <rect width="120" height="50" fill="url(#bokA)" />
+          <rect y="80" width="120" height="40" fill="url(#bokB)" />
+          <path
+            d="M-4 96 C28 88 58 92 124 70"
+            fill="none"
+            stroke="#3B2B22"
+            stroke-width="5"
+            stroke-linecap="round"
+          />
+          <path
+            d="M72 87 C82 96 92 100 102 106 M96 77 C100 64 108 58 118 55"
+            fill="none"
+            stroke="#3B2B22"
+            stroke-width="2.4"
+            stroke-linecap="round"
+          />
+          <g fill="#F2CBC3">
+            <circle cx="104" cy="54" r="3" />
+            <circle cx="109" cy="57" r="3" />
+            <circle cx="107" cy="62" r="3" />
+            <circle cx="101" cy="62" r="3" />
+            <circle cx="99" cy="57" r="3" />
+            <circle cx="100" cy="102" r="2.6" />
+            <circle cx="104" cy="105" r="2.6" />
+            <circle cx="102" cy="109" r="2.6" />
+            <circle cx="97" cy="108" r="2.6" />
+            <circle cx="96" cy="104" r="2.6" />
+            <circle cx="16" cy="88" r="2.4" />
+            <circle cx="20" cy="90" r="2.4" />
+            <circle cx="18" cy="94" r="2.4" />
+            <circle cx="13" cy="93" r="2.4" />
+            <circle cx="12" cy="89" r="2.4" />
+          </g>
+          <g fill="#C24A3A">
+            <circle cx="104" cy="58" r="1.3" />
+            <circle cx="100" cy="106" r="1.1" />
+            <circle cx="16" cy="91" r="1" />
+          </g>
+          <path
+            d="M84 64 L105 54 L101 73Z"
+            fill="#5E4C3C"
+            stroke="#2E241D"
+            stroke-width="1.1"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M34 62 C34 46 48 38 62 40 C78 42 88 54 86 68 C84 80 72 88 58 88 C44 88 34 78 34 62Z"
+            fill="#7E6A55"
+            stroke="#2E241D"
+            stroke-width="1.1"
+          />
+          <path
+            d="M34.6 58 C36 75 46 86 58 88 C62 74 58 60 48 54 C42 52 37 54 34.6 58Z"
+            fill="#D9693A"
+          />
+          <path d="M50 85 C58 89 70 87 77 80 C67 80 58 80 50 85Z" fill="#F2EAD8" />
+          <path
+            d="M60 56 C72 50 86 56 89 70 C81 74 68 72 60 56Z"
+            fill="#5E4C3C"
+            stroke="#2E241D"
+            stroke-width="1.1"
+          />
+          <path
+            d="M66 62 C72 61 78 63 82 67 M64 67 C70 67 75 68 79 71"
+            fill="none"
+            stroke="#E9DCC2"
+            stroke-width=".9"
+            stroke-linecap="round"
+          />
+          <path d="M35 52 L26 55 L35 57.5Z" fill="#2E241D" />
+          <circle cx="44" cy="51" r="2.5" fill="#1a1410" />
+          <circle cx="44.8" cy="50.2" r=".8" fill="#fff" />
+          <path
+            d="M54 87 L53 92 M64 87 L65 91"
+            stroke="#2E241D"
+            stroke-width="1.5"
+            stroke-linecap="round"
+          />
+          <rect x="98" y="8" width="13" height="17" rx="1" fill="#B3322A" />
+          <path
+            d="M101 12h7M101 16.5h7M104.5 12v10M101 21.5h7"
+            stroke="#EDE3CC"
+            stroke-width="1.3"
+          />
+        </symbol>
+
+        <!-- B · Maiolica di Nove -->
+        <symbol id="sB" viewBox="0 0 120 120">
+          <rect width="120" height="120" fill="#22386A" />
+          <circle cx="60" cy="60" r="55" fill="#F5EFDF" />
+          <circle cx="60" cy="60" r="51" fill="none" stroke="#2457A6" stroke-width="4.5" />
+          <circle
+            cx="60"
+            cy="60"
+            r="44.5"
+            fill="none"
+            stroke="#E3A62F"
+            stroke-width="3"
+            stroke-dasharray="5 3.4"
+          />
+          <circle cx="60" cy="60" r="40" fill="none" stroke="#2457A6" stroke-width="1.1" />
+          <g filter="url(#brush)" transform="translate(60 61) scale(.64) translate(-62 -64)">
+            <path
+              d="M10 98 C40 90 80 96 116 86"
+              fill="none"
+              stroke="#4B3554"
+              stroke-width="3"
+              stroke-linecap="round"
+            />
+            <g fill="#3E8A5A">
+              <ellipse cx="96" cy="84" rx="9" ry="4.5" transform="rotate(-30 96 84)" />
+              <ellipse cx="108" cy="92" rx="8" ry="4" transform="rotate(20 108 92)" />
+              <ellipse cx="22" cy="92" rx="8" ry="4" transform="rotate(-20 22 92)" />
+            </g>
+            <path
+              d="M86 58 L110 44 L106 72Z"
+              fill="#7C5C30"
+              stroke="#4B3554"
+              stroke-width="2.4"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M28 58 C28 38 48 28 66 32 C88 38 100 56 94 74 C88 92 66 98 50 92 C36 86 28 74 28 58Z"
+              fill="#B88A4A"
+              stroke="#4B3554"
+              stroke-width="2.6"
+            />
+            <path
+              d="M29 58 C31 78 44 92 60 94 C64 76 58 60 46 54 C40 52 33 53 29 58Z"
+              fill="#E0702C"
+            />
+            <path
+              d="M60 56 C74 50 88 58 90 74 C78 76 66 70 60 56Z"
+              fill="#7C5C30"
+              stroke="#4B3554"
+              stroke-width="2"
+            />
+            <path
+              d="M31 45 L13 51 L31 57Z"
+              fill="#E3A62F"
+              stroke="#4B3554"
+              stroke-width="2"
+              stroke-linejoin="round"
+            />
+            <circle cx="43" cy="46" r="3.2" fill="#4B3554" />
+            <path
+              d="M54 93 L52 104 M70 92 L72 103"
+              stroke="#4B3554"
+              stroke-width="2.6"
+              stroke-linecap="round"
+            />
+            <path
+              d="M38 66 l4 2 M42 74 l4 2 M48 81 l4 2"
+              stroke="#B5501C"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+          </g>
+        </symbol>
+
+        <!-- D · Vetrata -->
+        <symbol id="sD" viewBox="0 0 120 120">
+          <g stroke="#17150F" stroke-width="2.6" stroke-linejoin="round">
+            <polygon points="0,0 46,0 38,96 0,96" fill="#BCD7E1" />
+            <polygon points="46,0 120,0 120,42 42,40" fill="#D6E8EE" />
+            <polygon points="42,40 120,42 120,96 38,96" fill="#A9CAD7" />
+            <polygon points="0,96 120,96 120,120 0,120" fill="#86B37E" />
+            <polygon points="0,96 54,96 40,120 0,120" fill="#A2C893" />
+            <path d="M86 58 L108 46 L104 70 L88 66Z" fill="#5C4129" />
+            <path d="M34 52 C36 40 50 34 64 38 L70 56 L44 58Z" fill="#8A6440" />
+            <path d="M64 38 C80 42 90 54 88 66 L76 72 L70 56Z" fill="#6E4F33" />
+            <path d="M44 58 L70 56 L76 72 L52 74Z" fill="#4F3824" />
+            <path d="M34 52 L44 58 L52 74 L38 72 C34 66 33 58 34 52Z" fill="#E2552A" />
+            <path d="M38 72 L52 74 L60 90 C48 90 40 82 38 72Z" fill="#F2913F" />
+            <path d="M52 74 L76 72 C74 84 68 90 60 90Z" fill="#F3E9D2" />
+            <path d="M35 50 L21 54 L35 57Z" fill="#2A2724" />
+            <path d="M56 90 L54 96 M66 89 L68 96" />
+          </g>
+          <circle cx="45" cy="47" r="3.6" fill="#17150F" />
+          <circle cx="46" cy="46" r="1.1" fill="#fff" />
+          <rect width="120" height="120" fill="url(#glassLight)" />
+          <rect
+            x="1.5"
+            y="1.5"
+            width="117"
+            height="117"
+            fill="none"
+            stroke="#17150F"
+            stroke-width="5"
+          />
+        </symbol>
+
+        <!-- G · Neon -->
+        <symbol id="sG" viewBox="0 0 120 120">
+          <rect width="120" height="120" fill="#140F17" />
+          <path
+            d="M0 20H120M0 40H120M0 60H120M0 80H120M0 100H120M20 0V20M60 0V20M100 0V20M40 20V40M80 20V40M20 40V60M60 40V60M100 40V60M40 60V80M80 60V80M20 80V100M60 80V100M100 80V100M40 100V120M80 100V120"
+            stroke="#221A26"
+            stroke-width="1"
+          />
+          <g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)">
+            <path
+              d="M30 56 C30 38 48 29 64 32 C84 36 96 52 92 70 C88 88 70 95 54 92 C40 89 30 75 30 56Z M88 56 L108 44 L104 68 L92 66"
+              stroke="#FF4D6D"
+              stroke-width="2.6"
+            />
+            <path
+              d="M32 60 C35 76 45 88 58 90 C61 77 56 63 45 57 C40 55 35 56 32 60"
+              stroke="#FFA43A"
+              stroke-width="2.6"
+            />
+            <path d="M31 46 L17 51 L31 55" stroke="#FFD166" stroke-width="2.4" />
+            <circle cx="43" cy="46" r="2.4" stroke="#FFD166" stroke-width="2" />
+            <path d="M54 92 L52 102 M70 91 L72 102" stroke="#FF4D6D" stroke-width="2.4" />
+            <path
+              d="M14 108 q8 -6 16 0 t16 0 t16 0 t16 0 t16 0 t16 0"
+              stroke="#3EE6FF"
+              stroke-width="2.4"
+            />
+          </g>
+          <g fill="none" stroke="#FFE8EC" stroke-width=".8" stroke-linecap="round" opacity=".9">
+            <path
+              d="M30 56 C30 38 48 29 64 32 C84 36 96 52 92 70 C88 88 70 95 54 92 C40 89 30 75 30 56Z"
+            />
+            <path
+              d="M32 60 C35 76 45 88 58 90 C61 77 56 63 45 57 C40 55 35 56 32 60"
+              stroke="#FFF1DC"
+            />
+          </g>
+          <path d="M24 8V14M96 8V14" stroke="#4a4150" stroke-width="2" />
+        </symbol>
+
+        <!-- H · Disegno tecnico -->
+        <symbol id="sH" viewBox="0 0 120 120">
+          <rect width="120" height="120" fill="#1D4C8A" />
+          <rect width="120" height="120" fill="url(#grid10)" />
+          <g fill="none" stroke="#CFE3FF" stroke-width=".7">
+            <circle cx="62" cy="64" r="28" stroke-dasharray="3 2" />
+            <circle cx="45" cy="50" r="13" stroke-dasharray="3 2" />
+            <path
+              d="M62 30V98M28 64H98M45 32V68M26 50H64"
+              stroke-dasharray="8 2 1 2"
+              stroke-opacity=".7"
+            />
+            <path d="M90 64 L104 52" stroke-dasharray="2 2" />
+          </g>
+          <g
+            fill="none"
+            stroke="#FFFFFF"
+            stroke-width="1.7"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          >
+            <path
+              d="M33 54 C34 41 48 33 62 36 C80 40 92 54 89 70 C86 86 70 93 56 91 C42 89 33 76 33 62Z"
+            />
+            <path d="M86 58 L106 46 L102 70 L89 68" />
+            <path d="M34 60 C37 75 46 86 58 89 C61 76 56 63 46 57 C41 55 37 56 34 60" />
+            <path d="M33 47 L20 51 L33 55" />
+            <path d="M56 91 L54 101 M68 90 L70 101 M50 101 H58 M66 101 H74" />
+            <path d="M62 58 C72 54 82 60 84 70" />
+          </g>
+          <circle cx="44" cy="47" r="2.2" fill="#fff" />
+          <g stroke="#DCEBFF" stroke-width=".7" fill="none">
+            <path d="M33 110 H89 M33 106 V113 M89 106 V113" />
+            <path d="M33 110 l4 -1.6 v3.2Z M89 110 l-4 -1.6 v3.2Z" fill="#DCEBFF" />
+          </g>
+          <g font-family="ui-monospace, Menlo, Consolas, monospace" font-size="6" fill="#DCEBFF">
+            <text x="56" y="108">56</text>
+            <text x="92" y="50">R28</text>
+            <text x="8" y="16">PETTIROSSO</text>
+            <text x="8" y="23" font-size="4.5" fill-opacity=".75">SCALA 1:1 · TAV. 01</text>
+          </g>
+        </symbol>
+
+        <!-- I · Memphis -->
+        <symbol id="sI" viewBox="0 0 120 120">
+          <rect width="120" height="120" fill="#FFD23F" />
+          <g fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round">
+            <path d="M8 16 q5 -6 10 0 t10 0 t10 0" />
+            <path d="M84 104 q5 -6 10 0 t10 0" />
+            <path d="M96 14 l8 8 M104 14 l-8 8" />
+            <polygon points="14,104 24,104 19,96" stroke-linejoin="round" />
+          </g>
+          <g fill="#111">
+            <circle cx="100" cy="36" r="2" />
+            <circle cx="108" cy="42" r="2" />
+            <circle cx="12" cy="40" r="2" />
+            <circle cx="18" cy="48" r="2" />
+          </g>
+          <rect x="76" y="70" width="34" height="20" fill="#2EC4B6" transform="rotate(-12 93 80)" />
+          <path d="M84 52 L112 34 L106 72Z" fill="#FF9EC7" />
+          <path d="M90 50 L106 46 M92 58 L108 54 M94 66 L106 64" stroke="#111" stroke-width="2" />
+          <circle cx="62" cy="62" r="30" fill="url(#confetti)" />
+          <circle cx="44" cy="74" r="22" fill="#FF5E5B" />
+          <path d="M36 44 L10 50 L36 58Z" fill="#12B5CB" />
+          <circle cx="48" cy="46" r="7" fill="#fff" stroke="#111" stroke-width="2" />
+          <circle cx="46.5" cy="46.5" r="3.4" fill="#111" />
+          <polyline
+            points="54,92 50,98 56,102 52,108"
+            fill="none"
+            stroke="#111"
+            stroke-width="3"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          />
+          <polyline
+            points="70,92 66,98 72,102 68,108"
+            fill="none"
+            stroke="#111"
+            stroke-width="3"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          />
+        </symbol>
+
+        <!-- J · Futurismo -->
+        <symbol id="sJ" viewBox="0 0 120 120">
+          <rect width="120" height="120" fill="#EFE2C6" />
+          <polygon points="0,92 120,60 120,80 0,112" fill="#1A1A1A" />
+          <path
+            d="M6 30h18M2 38h16M8 46h12"
+            stroke="#1A1A1A"
+            stroke-width="3"
+            stroke-linecap="square"
+          />
+          <rect x="38" y="96" width="50" height="12" fill="#D62828" />
+          <rect x="38" y="96" width="50" height="4" fill="#F04B3A" />
+          <rect x="52" y="84" width="6" height="12" fill="#E8D9B5" />
+          <rect x="55" y="84" width="3" height="12" fill="#B9A57C" />
+          <rect x="68" y="84" width="6" height="12" fill="#E8D9B5" />
+          <rect x="71" y="84" width="3" height="12" fill="#B9A57C" />
+          <g transform="rotate(-18 92 54)">
+            <rect x="84" y="44" width="24" height="7" fill="#D62828" />
+            <rect x="84" y="52" width="24" height="7" fill="#1A1A1A" />
+            <rect x="84" y="60" width="24" height="7" fill="#E8D9B5" />
+          </g>
+          <ellipse cx="66" cy="64" rx="28" ry="24" fill="#1A1A1A" />
+          <path d="M66 40 A28 24 0 0 1 94 64 L66 64Z" fill="#3B3B3B" />
+          <path d="M38 64 A28 24 0 0 0 66 88 L66 64Z" fill="#D62828" />
+          <path d="M42 76 A28 24 0 0 0 66 88 L66 70Z" fill="#A61B1B" />
+          <path
+            d="M74 66 a6 6 0 1 1 6 6 a10 10 0 1 1 -10 -10"
+            fill="none"
+            stroke="#EFE2C6"
+            stroke-width="2.4"
+          />
+          <circle cx="42" cy="44" r="15" fill="#1A1A1A" />
+          <path d="M42 29 A15 15 0 0 1 57 44 L42 44Z" fill="#3B3B3B" />
+          <polygon points="28,40 8,46 28,50" fill="#F2B705" />
+          <polygon points="28,45 8,46 28,50" fill="#C99400" />
+          <circle cx="40" cy="42" r="6" fill="#EFE2C6" />
+          <circle cx="40" cy="42" r="3.6" fill="#D62828" />
+          <circle cx="40" cy="42" r="1.6" fill="#1A1A1A" />
+        </symbol>
+
+        <!-- K · Origami -->
+        <symbol id="sK" viewBox="0 0 120 120">
+          <rect width="120" height="120" fill="#E6E2DA" />
+          <ellipse
+            cx="66"
+            cy="106"
+            rx="32"
+            ry="4.5"
+            fill="#000"
+            opacity=".22"
+            filter="url(#shadow)"
+          />
+          <g stroke="#fff" stroke-opacity=".28" stroke-width=".5" stroke-linejoin="round">
+            <polygon points="88,52 112,40 96,60" fill="#5A4230" />
+            <polygon points="96,60 112,40 108,62" fill="#7A5B40" />
+            <polygon points="80,80 88,52 96,60" fill="#4A3829" />
+            <polygon points="18,52 32,48 32,57" fill="#2F2622" />
+            <polygon points="32,48 44,30 40,62 32,57" fill="#EF8A4A" />
+            <polygon points="44,30 60,34 52,52" fill="#8C6A4C" />
+            <polygon points="44,30 52,52 40,62" fill="#A88160" />
+            <polygon points="52,52 60,34 70,44" fill="#7A5B40" />
+            <polygon points="52,52 70,44 88,52" fill="#93704F" />
+            <polygon points="52,52 88,52 56,72" fill="#5E4430" />
+            <polygon points="56,72 88,52 80,80" fill="#6E5038" />
+            <polygon points="56,72 80,80 66,94" fill="#A0805E" />
+            <polygon points="32,57 40,62 38,74" fill="#DA6328" />
+            <polygon points="40,62 56,72 38,74" fill="#F2843D" />
+            <polygon points="40,62 52,52 56,72" fill="#C2511C" />
+            <polygon points="38,74 56,72 66,94" fill="#F3E8D6" />
+            <polygon points="38,74 66,94 50,90" fill="#DCCBB0" />
+          </g>
+          <path
+            d="M60 93 L58 104 M67 94 L69 104"
+            stroke="#2F2622"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+          <polygon points="38,42 43,40 42,45" fill="#1d1714" />
+        </symbol>
+
+        <!-- L · Sumi-e -->
+        <symbol id="sL" viewBox="0 0 120 120">
+          <rect width="120" height="120" fill="#F2ECDF" />
+          <path
+            d="M2 102 C36 92 70 96 118 84 C82 98 46 100 2 108Z"
+            fill="#1C1A18"
+            opacity=".82"
+            filter="url(#dry)"
+          />
+          <path
+            d="M86 92 C92 84 100 78 110 74"
+            fill="none"
+            stroke="#1C1A18"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            opacity=".8"
+          />
+          <path
+            d="M32 54 C34 70 44 82 58 86 C62 76 60 62 50 56 C44 54 38 54 32 54Z"
+            fill="#D2522A"
+            opacity=".88"
+            filter="url(#wash)"
+          />
+          <path
+            d="M50 40 C66 34 86 44 92 58 C84 56 70 56 58 60 C56 52 54 46 50 40Z"
+            fill="#3a3734"
+            opacity=".72"
+            filter="url(#wash)"
+          />
+          <path
+            d="M58 58 C70 53 84 57 95 66 C82 66 70 68 60 71Z"
+            fill="#1C1A18"
+            opacity=".88"
+            filter="url(#dry)"
+          />
+          <path
+            d="M88 56 C98 50 106 44 115 39 C109 50 101 58 92 64Z"
+            fill="#1C1A18"
+            filter="url(#dry)"
+          />
+          <path
+            d="M29 51 C31 38 45 31 58 35 C52 39 48 45 47 52 C40 55 34 55 29 51Z"
+            fill="#1C1A18"
+          />
+          <path d="M30 48 L19 51 L30 53" fill="#1C1A18" />
+          <circle cx="40" cy="44" r="2.7" fill="#F2ECDF" />
+          <circle cx="39.6" cy="44.2" r="1.5" fill="#1C1A18" />
+          <path
+            d="M56 86 L55 96 M64 85 L66 95"
+            stroke="#1C1A18"
+            stroke-width="1.3"
+            stroke-linecap="round"
+          />
+          <rect x="10" y="12" width="10" height="13" rx="1" fill="#B3322A" />
+          <path d="M12.5 15.5h5M15 15.5v7M12.5 22.5h5" stroke="#F2ECDF" stroke-width="1.1" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <main>
+      <h1>Mascotte · dodici stili di nicchia</h1>
+      <p class="lead">
+        Secondo giro di stili, più estremi. Lo sfondo fa parte del disegno: ogni stile qui è già
+        un'icona d'app, mostrata a 200, 64, 32 e 20 px. Molti vengono dalle nostre parti (Nove, San
+        Marco, Depero, Memphis, il geometra), altri da mestieri a mano: vetro, neon, ricamo,
+        pennello. Il soggetto resta il pettirosso.
+      </p>
+      <div class="grid" id="grid"></div>
+      <p class="foot">
+        Disegni miei ispirati allo stile, nessuna immagine presa da internet: dai riferimenti prendo
+        il metodo, mai opere o personaggi. Mosaico, Mac 1984 e punto croce nascono dalla stessa
+        mappa di 20 × 20 quadretti, quindi si possono cambiare insieme.
+      </p>
+    </main>
+
+    <script>
+      // One 20x20 robin map feeds the mosaic, the 1-bit bitmap and the cross-stitch.
+      const MAP = [
+        '....................',
+        '.......bbbbb........',
+        '.....bbbbbbbbb......',
+        '....bbbbbbbbbbb.....',
+        '...bbkbbbbbbbbbb....',
+        '.kkbooobbbbbbbbb....',
+        '...oooooobbbbbbbb...',
+        '..ooooooobbdddbbbtt.',
+        '..oooooooobddddbtttt',
+        '..ooooooooobdddddtt.',
+        '..oooooooobbbdddbt..',
+        '...ooooooobbbbbbb...',
+        '...ooooooobbbbbb....',
+        '....oooooowbbbbb....',
+        '.....wwwwwwwbbb.....',
+        '......wwwwwww.......',
+        '.......k...k........',
+        '.......k...k........',
+        '......kkk.kkk.......',
+        '....................',
+      ].map((r) => r.padEnd(20, '.'));
+      const at = (x, y) => (MAP[y] && MAP[y][x]) || '.';
+      function rng(seed) {
+        return () => {
+          seed |= 0;
+          seed = (seed + 0x6d2b79f5) | 0;
+          let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function mosaic() {
+        const r = rng(7),
+          s = 6,
+          pal = {
+            '.': ['#C9A54C', '#D8B65E', '#B8933F', '#E3C46F', '#CDAA55'],
+            b: ['#7A5A3E', '#86654A', '#6E5036'],
+            o: ['#D8622F', '#E5793B', '#C9552A'],
+            k: ['#231d19', '#2e2622'],
+            w: ['#EFE4CF', '#F6EEDD'],
+            d: ['#4E3826', '#5A4230'],
+            t: ['#5E4430', '#694C36'],
+          };
+        let out = '<rect width="120" height="120" fill="#3B3026"/>';
+        for (let y = 0; y < 20; y++)
+          for (let x = 0; x < 20; x++) {
+            const c = at(x, y),
+              p = pal[c],
+              col = p[Math.floor(r() * p.length)];
+            const j = () => (r() - 0.5) * 1.1,
+              a = (r() - 0.5) * 14,
+              cx = x * s + 3,
+              cy = y * s + 3;
+            out += `<rect x="${(x * s + 0.7 + j()).toFixed(2)}" y="${(y * s + 0.7 + j()).toFixed(2)}" width="4.6" height="4.6" fill="${col}" transform="rotate(${a.toFixed(1)} ${cx} ${cy})"/>`;
+          }
+        return out + '<rect width="120" height="120" fill="url(#glassLight)" opacity=".5"/>';
+      }
+      function bitmap() {
+        const s = 5,
+          ox = 10,
+          oy = 16,
+          fill = { b: 'url(#d50)', o: 'url(#d25)', k: '#000', d: '#000', t: '#000', w: '#fff' };
+        let out =
+          '<rect width="120" height="120" fill="#fff"/><rect x="2" y="2" width="116" height="116" fill="none" stroke="#000" stroke-width="2"/>' +
+          '<rect x="3" y="3" width="114" height="9" fill="url(#stripes)"/><rect x="3" y="12" width="114" height="1.5" fill="#000"/>' +
+          '<rect x="9" y="4" width="7" height="7" fill="#fff" stroke="#000" stroke-width="1"/><rect x="44" y="3" width="32" height="9" fill="#fff"/>' +
+          '<text x="60" y="10.3" text-anchor="middle" font-family="Geneva, Chicago, ui-monospace, monospace" font-size="6.5" font-weight="700">Rosso</text>';
+        for (let y = 0; y < 20; y++)
+          for (let x = 0; x < 20; x++) {
+            const c = at(x, y);
+            let f = fill[c];
+            if (c === '.')
+              f = [
+                [1, 0],
+                [-1, 0],
+                [0, 1],
+                [0, -1],
+              ].some(([dx, dy]) => at(x + dx, y + dy) !== '.')
+                ? '#000'
+                : null;
+            if (f)
+              out += `<rect x="${ox + x * s}" y="${oy + y * s}" width="${s}" height="${s}" fill="${f}"/>`;
+          }
+        return out;
+      }
+      function stitch() {
+        const r = rng(11),
+          s = 4.4,
+          ox = 16,
+          oy = 18,
+          th = {
+            b: '#8A5A36',
+            o: '#E0602A',
+            k: '#2a221e',
+            w: '#FFFFFF',
+            d: '#5A3A22',
+            t: '#6E4A2E',
+          };
+        let out =
+          '<rect width="120" height="120" fill="#5E7F6B"/><g clip-path="url(#hoop)"><rect width="120" height="120" fill="url(#aida)"/>';
+        for (let y = 0; y < 20; y++)
+          for (let x = 0; x < 20; x++) {
+            const c = at(x, y);
+            if (c === '.') continue;
+            const x0 = ox + x * s + 0.6,
+              y0 = oy + y * s + 0.6,
+              x1 = x0 + s - 1.2,
+              y1 = y0 + s - 1.2,
+              w = (r() - 0.5) * 0.3;
+            out += `<path d="M${x0} ${y1 + w}L${x1} ${y0}M${x0 + w} ${y0}L${x1} ${y1}" stroke="${th[c]}" stroke-width="1.5" stroke-linecap="round"/>`;
+          }
+        return (
+          out +
+          '</g><circle cx="60" cy="62" r="47" fill="none" stroke="#C89B62" stroke-width="5"/><circle cx="60" cy="62" r="50.5" fill="none" stroke="#A97C46" stroke-width="2"/>' +
+          '<rect x="54" y="6" width="12" height="9" rx="2" fill="#A97C46"/><circle cx="60" cy="10.5" r="2" fill="#E6D3B0"/>'
+        );
+      }
+      const defs = document.getElementById('defs');
+      const addSym = (id, body) =>
+        defs.insertAdjacentHTML(
+          'beforeend',
+          `<symbol id="${id}" viewBox="0 0 120 120">${body}</symbol>`,
+        );
+      // insertAdjacentHTML on an SVG element parses in the SVG namespace
+      addSym('sC', mosaic());
+      addSym('sE', bitmap());
+      addSym('sF', stitch());
+
+      const S = [
+        {
+          id: 'sA',
+          n: 'Stampa giapponese kachō-e',
+          idea: 'Uccello e fiore: colori piatti a matrice di legno, fondo sfumato (bokashi), ramo in diagonale, sigillo rosso. Il pettirosso diventa una piccola stampa.',
+          sw: ['#EDE3CC', '#8FAEB0', '#7E6A55', '#D9693A', '#B3322A'],
+          l: [
+            [
+              'https://davisart.com/blogs/curators-corner/kacho-e-ohara-koson',
+              'Davis Art, Kacho-e e Ohara Koson',
+              'fondo vuoto, ramo, uccello protagonista',
+            ],
+            [
+              'https://diluo.digital.conncoll.edu/Asianart/exhibition/transmission-and-kacho-e-birds-flowers-and-tradition/',
+              'Connecticut College, mostra sul kachō-e',
+              'il genere uccello e fiore',
+            ],
+            [
+              'https://woodblockprints.org/index.php/Detail/entities/25',
+              'Woodblockprints.org, catalogo di Koson',
+              'sfumature e colori delle stampe',
+            ],
+          ],
+          r: "Raffinato e con un'atmosfera; ramo e fiori spariscono sotto i 32 px, l'icona vive solo dell'uccello.",
+        },
+        {
+          id: 'sB',
+          n: 'Maiolica di Nove',
+          idea: 'Il pettirosso dipinto a pennello su un piatto smaltato, con i colori della maiolica veneta: blu cobalto, giallo ocra, verde ramina, contorno in manganese.',
+          sw: ['#F5EFDF', '#2457A6', '#E3A62F', '#3E8A5A', '#4B3554'],
+          l: [
+            [
+              'https://ceramics.it/storia_en.html',
+              'Ceramics.it, storia della ceramica di Nove',
+              'la tradizione a un passo da casa',
+            ],
+            [
+              'https://www.buongiornoceramica.it/2017/wp-content/uploads/2017/02/Nove_disciplinare.pdf',
+              'Disciplinare della ceramica di Nove (PDF)',
+              'stili e decori riconosciuti',
+            ],
+            [
+              'https://www.pandolfini.it/it/asta-0205/cestina-nove-di-bassano-pasquale-antonibon--2-201705170122800',
+              'Pandolfini, cestina Antonibon del Settecento',
+              'pennellata e bordi decorati',
+            ],
+          ],
+          r: "Molto nostro e insolito; il piatto rotondo è un'icona naturale. Il tratto a pennello va fatto bene o sembra un clipart.",
+        },
+        {
+          id: 'sC',
+          n: 'Mosaico veneziano',
+          idea: "Tessere su fondo d'oro, come nella basilica di San Marco. Il disegno è una griglia: ogni quadretto è una tessera leggermente storta.",
+          sw: ['#C9A54C', '#3B3026', '#7A5A3E', '#D8622F', '#EFE4CF'],
+          l: [
+            [
+              'https://www.unive.it/web/fileadmin/user_upload/ateneo/terza-missione/Itinerari-bestiario/doc/itinerario_5_pavone.pdf',
+              "Ca' Foscari, bestiario di San Marco (PDF)",
+              'gli uccelli nei mosaici della basilica',
+            ],
+            [
+              'https://orsoni.com/?p=707',
+              "Orsoni Venezia, tessere d'oro",
+              "come è fatta una tessera d'oro",
+            ],
+            [
+              'https://www.arte.it/notizie/italia/i-mosaici-più-belli-nella-storia-dell-arte-17107',
+              'Arte.it, i mosaici più belli',
+              "fondi d'oro e figure piatte",
+            ],
+          ],
+          r: "Il più prezioso e veneziano; a 20 px resta una macchia calda su oro. L'oro va scelto bene o sembra giallo.",
+        },
+        {
+          id: 'sD',
+          n: 'Vetrata a piombo',
+          idea: "Pochi pezzi di vetro colorato tenuti da piombi neri spessi, luce che entra dall'alto. Cinque o sei pezzi per l'uccello, come vuole il mestiere.",
+          sw: ['#17150F', '#E2552A', '#F2913F', '#BCD7E1', '#86B37E'],
+          l: [
+            [
+              'https://wikipedia.com/wiki/Leadlight',
+              'Wikipedia, Leadlight',
+              'piombo, pezzi, struttura',
+            ],
+            [
+              'https://courses.lumenlearning.com/suny-ncc-zeliart/chapter/how-stained-glass-is-made/',
+              'Lumen, come si fa una vetrata',
+              'dal cartone al vetro',
+            ],
+            [
+              'https://issue-5.materiajournal.com/essay_chau/',
+              'Materia, il pavone di La Farge',
+              'uccelli in vetro',
+            ],
+          ],
+          r: 'I piombi neri lo rendono leggibile anche a 20 px; somiglia a una chiesa se i colori sono troppo saturi.',
+        },
+        {
+          id: 'sE',
+          n: 'Mac 1984, un bit',
+          idea: "Bianco e nero puri, pixel a vista, retini al posto dei colori, finestra con le righe. La prima interfaccia grafica, quella con l'icona sorridente.",
+          sw: ['#000000', '#FFFFFF', '#888888', '#000000', '#FFFFFF'],
+          l: [
+            [
+              'https://www.wikipedia.org/wiki/Susan_Kare',
+              'Wikipedia, Susan Kare',
+              'icone a un bit, riconoscibili subito',
+            ],
+            [
+              'https://www.moma.org/collection/works/188382',
+              'MoMA, il quaderno delle icone del Mac',
+              'progettare su carta a quadretti',
+            ],
+            [
+              'https://creativebloq.com/apple/mac-os-icons-susan-kare-5132740',
+              'Creative Bloq, Kare sulle icone',
+              'pochi pixel, nessuna ambiguità',
+            ],
+          ],
+          r: 'Nato per le dimensioni piccole e per la stampa; nostalgico, forse troppo «computer» per la famiglia. Non copio icone Apple.',
+        },
+        {
+          id: 'sF',
+          n: 'Punto croce',
+          idea: 'Il pettirosso ricamato su tela aida, con il telaio di legno: la stessa mappa a quadretti, fatta di crocette di filo. Il ricamo della nonna.',
+          sw: ['#F3EDE0', '#8A5A36', '#E0602A', '#C89B62', '#5E7F6B'],
+          l: [
+            [
+              'https://www.superprof.it/blog/che-cose-il-punto-croce/',
+              "Superprof, che cos'è il punto croce",
+              'la crocetta come unità',
+            ],
+            [
+              'https://www.marcovalerio.it/blackwork-il-ricamo-in-nero-del-rinascimento-per-idee-contemporanee/',
+              'Marco Valerio, il blackwork',
+              'ricamo a fili contati in nero',
+            ],
+            [
+              'https://www.1stdibs.com/it/arredi/decorazioni-da-parete/arazzi/antico-quadro-ricamato-di-una-coppia-di-uccelli/id-f_41611372',
+              '1stDibs, uccelli ricamati del Settecento',
+              'uccelli nel ricamo antico',
+            ],
+          ],
+          r: 'Il più familiare e affettuoso; le crocette si leggono solo da 64 px in su.',
+        },
+        {
+          id: 'sG',
+          n: 'Insegna al neon',
+          idea: 'Tubi di vetro piegati a mano che brillano su un muro scuro: una sola linea continua, tre colori di gas. Il pettirosso come insegna di bottega.',
+          sw: ['#140F17', '#FF4D6D', '#FFA43A', '#FFD166', '#3EE6FF'],
+          l: [
+            [
+              'https://americanheritage.com/neon',
+              'American Heritage, storia del neon',
+              "l'età d'oro delle insegne",
+            ],
+            [
+              'https://www.wbez.org/shows/99-invisible/tube-benders/775ee50e-33da-4f4b-95fe-084921205eca',
+              '99% Invisible, Tube benders',
+              'il mestiere di piegare i tubi',
+            ],
+            [
+              'https://www.smithersofstamford.com/blog/?p=14191',
+              'Smithers, il mestiere perduto del neon',
+              'linee semplici viste da lontano',
+            ],
+          ],
+          r: 'Nato per il tema scuro, si accende bene come animazione; sul chiaro perde tutto.',
+        },
+        {
+          id: 'sH',
+          n: 'Tavola del geometra',
+          idea: 'Il pettirosso come disegno tecnico su carta blu: cerchi di costruzione tratteggiati, assi, quote, cartiglio. Case, misure, conti in ordine.',
+          sw: ['#1D4C8A', '#FFFFFF', '#CFE3FF', '#9EC2F0', '#DCEBFF'],
+          l: [
+            [
+              'https://getillustrations.com/blog/how-to-draw-blueprint-style-illustrations-from-sketch-to-vector/',
+              'Getillustrations, disegnare in stile blueprint',
+              'tratto spesso e sottile, quote',
+            ],
+            [
+              'https://www.kittl.com/blogs/blueprint-graphic-design-trend-stl/',
+              'Kittl, la tendenza blueprint',
+              'due colori, griglia',
+            ],
+            [
+              'https://www.masterclass.com/articles/how-to-read-a-blueprint',
+              'MasterClass, leggere un progetto',
+              'convenzioni delle linee',
+            ],
+          ],
+          r: "Perfetto per un'app di appartamenti e di calcoli; a 20 px restano solo blu e sagoma bianca.",
+        },
+        {
+          id: 'sI',
+          n: 'Memphis Milano',
+          idea: "Anni '80 milanesi: forme primarie che si sovrappongono, motivo a coriandoli bianco e nero, giallo, corallo, turchese, scarabocchi.",
+          sw: ['#FFD23F', '#111111', '#FF5E5B', '#12B5CB', '#FF9EC7'],
+          l: [
+            [
+              'https://en.wikipedia.org/wiki/Memphis_Group',
+              'Wikipedia, Memphis Group',
+              'Sottsass e il gruppo',
+            ],
+            [
+              'https://www.dezeen.com/2015/08/03/ettore-sottsass-memphis-group-carlton-storage-unit-tahiti-lamp-postmodernism/amp/',
+              'Dezeen, la libreria Carlton',
+              'il motivo Bacterio',
+            ],
+            [
+              'https://www.wallpaper.com/design-interiors/memphis-design-group-definitive-guide',
+              'Wallpaper, guida al Memphis',
+              'colore e laminato',
+            ],
+          ],
+          r: "Il più allegro e coraggioso; rumoroso, quindi da usare solo nell'icona e mai dentro le schermate.",
+        },
+        {
+          id: 'sJ',
+          n: 'Futurismo alla Depero',
+          idea: 'Un giocattolo meccanico di legno: solidi a due toni di luce, rosso e nero, piedistallo, occhio a bersaglio, linee di velocità. Depero, roveretano, inventò la pubblicità italiana.',
+          sw: ['#EFE2C6', '#D62828', '#1A1A1A', '#F2B705', '#E8D9B5'],
+          l: [
+            [
+              'https://www.meer.com/it/71197-larte-pubblicitaria-secondo-il-futurista',
+              "Meer, l'arte pubblicitaria di Depero",
+              'il manifesto del 1929',
+            ],
+            [
+              'https://www.focus.it/cultura/arte/bottiglietta-campari-soda',
+              'Focus, la bottiglietta del Campari Soda',
+              'un oggetto diventato marchio',
+            ],
+            [
+              'https://dialecticsofmodernity.manchester.ac.uk/essay/923-fortunato-depero-squisito-al-selz-1926-i-fari-dellavvenire-bitter-e-cordial-campari-1931',
+              'Università di Manchester, Depero per Campari',
+              'figure-giocattolo meccaniche',
+            ],
+          ],
+          r: 'Italiano e fortissimo come carattere; i due toni di luce chiedono cura per restare puliti in piccolo.',
+        },
+        {
+          id: 'sK',
+          n: 'Origami',
+          idea: 'Il pettirosso piegato in carta: solo triangoli, ogni faccia con la sua luce, ombra morbida a terra. Geometria che sembra fatta a mano.',
+          sw: ['#E6E2DA', '#EF8A4A', '#C2511C', '#7A5B40', '#F3E8D6'],
+          l: [
+            [
+              'https://mymodernmet.com/estudio-guardabosques-geometric-animals/',
+              'My Modern Met, animali di carta',
+              'pieghe semplici, niente dettagli',
+            ],
+            [
+              'https://www.creativeboom.com/work/polywood-clever-concepts-of-wooden-toy-animals-rendered-in-polygons-/',
+              'Creative Boom, Polywood',
+              'animali a poligoni',
+            ],
+            [
+              'https://webdesignerdepot.com/?p=27456',
+              "Webdesigner Depot, l'effetto low poly",
+              'luce e ombra sulle facce',
+            ],
+          ],
+          r: 'Elegante e diverso dai soliti personaggi; le facce piccole si impastano sotto i 32 px.',
+        },
+        {
+          id: 'sL',
+          n: 'Pennello sumi-e',
+          idea: "Pochi colpi di pennello e inchiostro, una velatura vermiglio per il petto, molto vuoto, sigillo rosso. L'uccello «chiamato» sulla carta in cinque gesti.",
+          sw: ['#F2ECDF', '#1C1A18', '#3A3734', '#D2522A', '#B3322A'],
+          l: [
+            [
+              'https://sakura.co/blog/sumi-e-in-japan-the-development-of-ink-wash-painting',
+              'Sakura, storia del sumi-e',
+              'il vuoto come parte del quadro',
+            ],
+            [
+              'https://www.painters-online.co.uk/tips-techniques/water-mixable/articles/how-to-paint-love-birds-in-a-traditional-japanese-style/',
+              'Painters Online, uccelli alla giapponese',
+              'i colpi di pennello passo passo',
+            ],
+            [
+              'https://dessindigo.com/en/blog/advice/sumi-e-ink-painting',
+              "Dessindigo, che cos'è il sumi-e",
+              'pressione e umidità del pennello',
+            ],
+          ],
+          r: 'Il più poetico; a mano libera è irripetibile, quindi ogni posa nuova va ridipinta.',
+        },
+      ];
+      const use = (id, s, cls) =>
+        `<svg class="${cls || ''}" width="${s}" height="${s}" viewBox="0 0 120 120" aria-hidden="true"><use href="#${id}"/></svg>`;
+      document.getElementById('grid').innerHTML = S.map(
+        (s, k) => `
+<article class="board">
+  <div class="vis">
+    ${use(s.id, 200, 'art')}
+    <div class="icons">${use(s.id, 64, 'i64')}${use(s.id, 32, 'i32')}${use(s.id, 20, 'i20')}</div>
+    <div class="sw">${s.sw.map((c) => `<i style="background:${c}" title="${c}"></i>`).join('')}</div>
+  </div>
+  <div>
+    <h2>${String.fromCharCode(65 + k)} · ${s.n}</h2>
+    <p class="idea">${s.idea}</p>
+    <ul>${s.l.map((l) => `<li><a href="${l[0]}">${l[1]}</a>: ${l[2]}</li>`).join('')}</ul>
+    <p class="risk"><b>Rischio:</b> ${s.r}</p>
+  </div>
+</article>`,
+      ).join('');
+    </script>
+  </body>
+</html>

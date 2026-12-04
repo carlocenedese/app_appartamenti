@@ -16,13 +16,13 @@
  * - `giroconto`: a live «saldo» transfer from an account of F to one of T, for `-amount` owed by F
  *   to T, dated on the record (the first leg), never computed again from the legs.
  *
- * Items taken as paid with no statement (`assumed`) are listed in `unverified`, never in the net
- * (question 11); the income of the tenants never counts. Nothing depends on the input order.
+ * Items with no statement and no debit («da verificare», B1) are listed in `unverified`, never
+ * in the net (question 11); the income of the tenants never counts. Nothing depends on the input order.
  */
 import { imuRateKey, imuRates, imuShares } from './imu';
 import type { ImuRate } from './imu';
 import type { MatchItemRef, MatchItemType } from './match';
-import { checkConsistency } from './journal';
+import { writesBlocked } from './journal';
 import { planMatch } from './match-store';
 import {
   AccountSchema,
@@ -52,6 +52,7 @@ import type { ISODate } from './period';
 import { loadAll } from './store/load';
 import type { Store } from './store/store';
 import { compareText } from './text';
+import { loadSettings } from './settings-store';
 
 export interface BalanceItem {
   date: ISODate;
@@ -77,13 +78,16 @@ export interface BalanceInput {
   bills: Bill[];
   instalments: Instalment[];
   matches: BillMatch[];
-  assumed: MatchItemRef[];
+  /** The items to verify of the matching (B1). */
+  unverified: MatchItemRef[];
   transactions: BankTransaction[];
   classes: MovementClass[];
   transfers: Transfer[];
   imuYears: ImuYear[];
   /** The other voci of a mixed F24 (plan 17, R307); absent: none. */
   taxPayments?: TaxPayment[];
+  /** The IMU tolerance of the workspace settings (I9); the default when absent. */
+  imuToleranceBp?: number;
 }
 
 export type ImuSplitReason = 'imu-da-ripartire' | 'imu-importo-mancante' | 'imu-da-riconciliare';
@@ -140,6 +144,7 @@ export function accountBalances(input: BalanceInput): AccountBalances {
       classes: input.classes,
       transactions: input.transactions,
       ...(input.taxPayments === undefined ? {} : { taxPayments: input.taxPayments }),
+      ...(input.imuToleranceBp === undefined ? {} : { toleranceBp: input.imuToleranceBp }),
     }).map((r) => [imuRateKey(r), r]),
   );
   const otherVoci = new Map(
@@ -282,7 +287,7 @@ export function accountBalances(input: BalanceInput): AccountBalances {
         compareText(a.debtorApartmentId, b.debtorApartmentId),
     );
 
-  const unverified = input.assumed
+  const unverified = input.unverified
     .flatMap(({ itemType, itemId }) => {
       const item = itemType === 'instalment' ? instalments.get(itemId) : undefined;
       const payer = item?.paidFromApartmentId;
@@ -302,12 +307,12 @@ export type LoadAccountBalancesResult =
   ({ status: 'computed' } & AccountBalances) | { status: 'refused'; reason: 'inconsistent-store' };
 
 /**
- * The balance on the records of the store, with the items assumed paid by the matching computed
+ * The balance on the records of the store, with the items to verify of the matching computed
  * as `runMatch` with `dryRun` would (`planMatch`, the same calculation). Writes nothing. Refused
  * while `checkConsistency` reports a problem: a write left half done could count a movement twice.
  */
 export async function loadAccountBalances(store: Store): Promise<LoadAccountBalancesResult> {
-  if ((await checkConsistency(store)).length > 0) {
+  if (await writesBlocked(store)) {
     return { status: 'refused', reason: 'inconsistent-store' };
   }
   const all = { includeDeleted: true };
@@ -316,12 +321,13 @@ export async function loadAccountBalances(store: Store): Promise<LoadAccountBala
     bills: (await loadAll(store, 'bill', BillSchema, all)).records,
     instalments: (await loadAll(store, 'instalment', InstalmentSchema, all)).records,
     matches: (await loadAll(store, 'match', BillMatchSchema, all)).records,
-    assumed: (await planMatch(store)).run.assumed,
+    unverified: (await planMatch(store)).run.unverified,
     transactions: (await loadAll(store, 'transaction', BankTransactionSchema, all)).records,
     classes: (await loadAll(store, 'movementClass', MovementClassSchema, all)).records,
     transfers: (await loadAll(store, 'transfer', TransferSchema, all)).records,
     imuYears: (await loadAll(store, 'imuYear', ImuYearSchema, all)).records,
     taxPayments: (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records,
+    imuToleranceBp: (await loadSettings(store)).imuToleranceBp.value,
   });
   return { status: 'computed', ...balances };
 }

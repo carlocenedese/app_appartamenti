@@ -11,19 +11,22 @@ import {
   loadAll,
   movementUses,
   readJournal,
+  cancelAutomaticTransfer,
+  commitChange,
   recordManualTransfer,
   recordPath,
   recordSchemas,
   runTransfers,
+  undoBlockedBy,
   undoOperation,
 } from '../src/index';
 import type { RecordKind, TransferPurpose } from '../src/index';
 import { clock, ids, snapshot } from './helpers/income-year';
 import { MemoryStore } from './helpers/memory-store';
 
-// Synthetic records only: the own accounts of fixtures/README.md (…0301 Berchet, …0302 Lovarini).
-const BERCHET = 'IT85X0542811101000000000301';
-const LOVARINI = 'IT58X0542811101000000000302';
+// Synthetic records only: the own accounts of fixtures/README.md (…0301 Appartamento A, …0302 Appartamento B).
+const APT_A = 'IT85X0542811101000000000301';
+const APT_B = 'IT58X0542811101000000000302';
 const base = { v: 1, rev: 1 };
 const account = (id: string, iban: string) => ({
   ...base,
@@ -44,14 +47,14 @@ const tx = (id: string, accountId: string, date: string, amount: number, iban?: 
   statementHash: 's',
   ...(iban === undefined ? {} : { counterparty: { name: 'Conto', iban } }),
 });
-/** Lovarini → Berchet: −200,00 € on the account of Lovarini, +200,00 € on Berchet. */
+/** Appartamento B → Appartamento A: −200,00 € on the account of Appartamento B, +200,00 € on Appartamento A. */
 const april = [
-  tx('o', 'acc-lovarini', '2027-04-02', -20000, BERCHET),
-  tx('i', 'acc-berchet', '2027-04-07', 20000),
+  tx('o', 'acc-app-b', '2027-04-02', -20000, APT_A),
+  tx('i', 'acc-app-a', '2027-04-07', 20000),
 ];
 const may = [
-  tx('o2', 'acc-lovarini', '2027-05-03', -15000, BERCHET),
-  tx('i2', 'acc-berchet', '2027-05-05', 15000),
+  tx('o2', 'acc-app-b', '2027-05-03', -15000, APT_A),
+  tx('i2', 'acc-app-a', '2027-05-05', 15000),
 ];
 
 async function put(store: MemoryStore, kind: RecordKind, records: { id: string }[]) {
@@ -61,7 +64,7 @@ async function put(store: MemoryStore, kind: RecordKind, records: { id: string }
 }
 async function storeWith(...transactions: ReturnType<typeof tx>[]) {
   const store = new MemoryStore();
-  await put(store, 'account', [account('acc-berchet', BERCHET), account('acc-lovarini', LOVARINI)]);
+  await put(store, 'account', [account('acc-app-a', APT_A), account('acc-app-b', APT_B)]);
   await put(store, 'transaction', transactions);
   return store;
 }
@@ -97,8 +100,8 @@ async function diverge(store: MemoryStore) {
   await recordManualTransfer(
     store,
     {
-      fromAccountId: 'acc-berchet',
-      toAccountId: 'acc-lovarini',
+      fromAccountId: 'acc-app-a',
+      toAccountId: 'acc-app-b',
       amount: cents(100),
       date: isoDate('2027-01-01'),
       purpose: 'saldo',
@@ -123,8 +126,8 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
         {
           id: 'p-giro-o',
           transactionId: 'o',
-          fromAccountId: 'acc-lovarini',
-          toAccountId: 'acc-berchet',
+          fromAccountId: 'acc-app-b',
+          toAccountId: 'acc-app-a',
           legIds: ['i'],
           reason: 'new-pair',
         },
@@ -145,8 +148,8 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
         id: 'tr-o',
         v: 1,
         rev: 1,
-        fromAccountId: 'acc-lovarini',
-        toAccountId: 'acc-berchet',
+        fromAccountId: 'acc-app-b',
+        toAccountId: 'acc-app-a',
         amount: 20000,
         date: '2027-04-02',
         outTransactionId: 'o',
@@ -164,8 +167,8 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
 
     await put(store, 'transaction', [
       ...may,
-      // Berchet → Lovarini: the other direction is a new pair.
-      tx('b', 'acc-berchet', '2027-05-10', -8000, LOVARINI),
+      // Appartamento A → Appartamento B: the other direction is a new pair.
+      tx('b', 'acc-app-a', '2027-05-10', -8000, APT_B),
     ]);
     const result = await run(store);
     expect(result).toEqual({
@@ -220,8 +223,8 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
     const store = await storeWith(
       ...april,
       ...may,
-      tx('i2b', 'acc-berchet', '2027-05-06', 15000),
-      tx('o3', 'acc-lovarini', '2027-06-01', -5000, BERCHET),
+      tx('i2b', 'acc-app-a', '2027-05-06', 15000),
+      tx('o3', 'acc-app-b', '2027-06-01', -5000, APT_A),
     );
     await confirm(store, 'p-giro-o', 'saldo', {}, 'c');
     expect(await run(store, 'd', true)).toMatchObject({
@@ -238,7 +241,7 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
   });
 
   it('several legs: the person picks one; an id outside the legs is refused', async () => {
-    const store = await storeWith(...april, tx('i-bis', 'acc-berchet', '2027-04-03', 20000));
+    const store = await storeWith(...april, tx('i-bis', 'acc-app-a', '2027-04-03', 20000));
     expect(await run(store)).toMatchObject({
       proposals: [{ id: 'p-giro-o', legIds: ['i', 'i-bis'], reason: 'several-legs' }],
     });
@@ -258,20 +261,20 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
   });
 
   it('several legs without a choice: only the movement of the proposal', async () => {
-    const store = await storeWith(...april, tx('i-bis', 'acc-berchet', '2027-04-03', 20000));
+    const store = await storeWith(...april, tx('i-bis', 'acc-app-a', '2027-04-03', 20000));
     await confirm(store, 'p-giro-o');
     expect((await transfers(store))[0]).not.toHaveProperty('inTransactionId');
   });
 
   it('one leg without a statement of the other account is enough', async () => {
-    const store = await storeWith(tx('i', 'acc-berchet', '2027-04-07', 20000, LOVARINI));
+    const store = await storeWith(tx('i', 'acc-app-a', '2027-04-07', 20000, APT_B));
     expect(await confirm(store, 'p-giro-i', 'saldo')).toMatchObject({ transferId: 'tr-i' });
     expect((await transfers(store))[0]).toEqual({
       id: 'tr-i',
       v: 1,
       rev: 1,
-      fromAccountId: 'acc-lovarini',
-      toAccountId: 'acc-berchet',
+      fromAccountId: 'acc-app-b',
+      toAccountId: 'acc-app-a',
       amount: 20000,
       date: '2027-04-07',
       inTransactionId: 'i',
@@ -281,7 +284,7 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
   });
 
   it('one leg confirmed, then the other statement: the transfer is completed, never doubled', async () => {
-    const store = await storeWith(tx('i', 'acc-berchet', '2027-04-07', 20000, LOVARINI));
+    const store = await storeWith(tx('i', 'acc-app-a', '2027-04-07', 20000, APT_B));
     await confirm(store, 'p-giro-i');
     await put(store, 'transaction', [april[0] as ReturnType<typeof tx>]);
     expect(await run(store, 'd', true)).toEqual({
@@ -297,8 +300,8 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
         id: 'tr-i',
         v: 1,
         rev: 2,
-        fromAccountId: 'acc-lovarini',
-        toAccountId: 'acc-berchet',
+        fromAccountId: 'acc-app-b',
+        toAccountId: 'acc-app-a',
         amount: 20000,
         date: '2027-04-07',
         outTransactionId: 'o',
@@ -324,6 +327,112 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
     expect(Object.fromEntries(await usesOf(store))).toEqual({ i: ['giroconto'] });
   });
 
+  describe('cancelAutomaticTransfer (plan 64, R-G9)', () => {
+    const cancel = (store: MemoryStore, id: string, prefix = 'x') =>
+      cancelAutomaticTransfer(store, id, 'p1', clock, ids(prefix));
+
+    it('an automatic transfer goes and is asked again, never automatic', async () => {
+      const store = await storeWith(...april, ...may);
+      await confirm(store, 'p-giro-o');
+      await run(store);
+      expect(await cancel(store, 'tr-o')).toEqual({ status: 'refused', reason: 'not-automatic' });
+      expect(await cancel(store, 'nope')).toEqual({
+        status: 'refused',
+        reason: 'unknown-transfer',
+      });
+      expect(await cancel(store, 'tr-o2')).toEqual({ status: 'cancelled', operationId: 'x-1' });
+      expect(await run(store, 's')).toMatchObject({
+        written: 0,
+        proposals: [{ id: 'p-giro-o2', legIds: ['i2'], reason: 'undone', purpose: 'saldo' }],
+      });
+      // Confirmed with another purpose, it holds the undo of the cancellation.
+      expect(
+        await confirm(store, 'p-giro-o2', 'altro', { rememberPair: false }, 'k'),
+      ).toMatchObject({ status: 'confirmed', transferId: 'tr-o2' });
+      expect(await undoBlockedBy(store, 'x-1')).toEqual(['tr-o2']);
+      await undoOperation(store, 'k-1', 'p1', clock, ids('u'));
+      expect(await undoBlockedBy(store, 'x-1')).toEqual([]);
+      await undoOperation(store, 'x-1', 'p1', clock, ids('v'));
+      expect((await transfers(store)).find((t) => t.id === 'tr-o2')).toMatchObject({
+        source: 'auto',
+        purpose: 'saldo',
+      });
+      expect(await run(store, 'w')).toMatchObject({ written: 0, proposals: [] });
+    });
+
+    it('a confirmed one loses only the leg tied to it, and gets it back with another purpose', async () => {
+      const store = await storeWith(tx('i', 'acc-app-a', '2027-04-07', 20000, APT_B));
+      await confirm(store, 'p-giro-i', 'saldo', { rememberPair: false });
+      await put(store, 'transaction', [april[0] as ReturnType<typeof tx>]);
+      await run(store);
+      expect(await cancel(store, 'tr-i')).toEqual({ status: 'cancelled', operationId: 'x-1' });
+      const [half] = await transfers(store);
+      expect(half).toMatchObject({ id: 'tr-i', inTransactionId: 'i', source: 'confirmed' });
+      expect(half).not.toHaveProperty('outTransactionId');
+      expect(await run(store, 's')).toMatchObject({
+        completed: 0,
+        proposals: [{ id: 'p-giro-o', legIds: [], reason: 'undone', completes: 'tr-i' }],
+      });
+      expect(await undoBlockedBy(store, 'x-1')).toEqual([]);
+      expect(await confirm(store, 'p-giro-o', 'altro', {}, 'k')).toMatchObject({
+        status: 'confirmed',
+        transferId: 'tr-i',
+      });
+      expect(await undoBlockedBy(store, 'x-1')).toEqual(['tr-i']);
+      const all = await transfers(store);
+      expect(all).toHaveLength(1);
+      expect(all[0]).toMatchObject({
+        outTransactionId: 'o',
+        inTransactionId: 'i',
+        purpose: 'altro',
+        date: '2027-04-07',
+      });
+      expect(all[0]).not.toHaveProperty('oneOff');
+      await undoOperation(store, 'k-1', 'p1', clock, ids('u'));
+      expect((await transfers(store))[0]).toMatchObject({ purpose: 'saldo', oneOff: true });
+    });
+
+    it('a movement whose match was taken back is never a transfer by itself', async () => {
+      const store = await storeWith(...april, ...may);
+      await confirm(store, 'p-giro-o');
+      const match = BillMatchSchema.parse({
+        ...base,
+        id: 'm-bill-b-amount-o2',
+        itemType: 'bill',
+        itemId: 'b',
+        transactionId: 'o2',
+        transactionDate: '2027-05-03',
+        amount: 15000,
+        part: 'amount',
+        confirmed: true,
+        by: 'auto',
+      });
+      const path = recordPath('match', match.id);
+      const write = (kind: string, before: unknown, after: unknown, prefix: string) =>
+        commitChange(
+          store,
+          { profileId: 'p1', kind, summary: kind, changes: [{ path, before, after }] },
+          clock,
+          ids(prefix),
+        );
+      await write('match.reconcile', undefined, match, 'm');
+      await write('match.cancel-auto', match, undefined, 'n');
+      expect(await run(store)).toMatchObject({
+        written: 0,
+        proposals: [{ id: 'p-giro-o2', reason: 'undone' }],
+      });
+    });
+
+    it('writes nothing on a store the journal does not explain', async () => {
+      const store = await storeWith(...april);
+      await diverge(store);
+      expect(await cancel(store, 'tr-m-1')).toEqual({
+        status: 'refused',
+        reason: 'inconsistent-store',
+      });
+    });
+  });
+
   it('the state changed after the proposal: unknown-proposal or leg-not-allowed, nothing written', async () => {
     // The movement of the proposal excluded.
     const excluded = await storeWith(...april);
@@ -344,7 +453,7 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
 
     // The movement of the proposal became a leg of another transfer: the statement of the
     // other account came in later, and its outgoing was confirmed with it.
-    const linked = await storeWith(tx('i', 'acc-berchet', '2027-04-07', 20000, LOVARINI));
+    const linked = await storeWith(tx('i', 'acc-app-a', '2027-04-07', 20000, APT_B));
     expect(await run(linked, 'd', true)).toMatchObject({ proposals: [{ id: 'p-giro-i' }] });
     await put(linked, 'transaction', [april[0] as ReturnType<typeof tx>]);
     expect(await confirm(linked, 'p-giro-o', 'saldo', { otherLegId: 'i' })).toMatchObject({
@@ -416,8 +525,8 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
       await recordManualTransfer(
         store,
         {
-          fromAccountId: 'acc-berchet',
-          toAccountId: 'acc-lovarini',
+          fromAccountId: 'acc-app-a',
+          toAccountId: 'acc-app-b',
           amount: cents(100),
           date: isoDate('2027-01-01'),
           purpose: 'saldo',
@@ -436,8 +545,8 @@ describe('recordManualTransfer (plan 3c, task 5; section 24)', () => {
     recordManualTransfer(
       store,
       {
-        fromAccountId: 'acc-berchet',
-        toAccountId: 'acc-lovarini',
+        fromAccountId: 'acc-app-a',
+        toAccountId: 'acc-app-b',
         amount: cents(6300),
         date: isoDate('2027-04-30'),
         purpose: 'saldo',
@@ -460,8 +569,8 @@ describe('recordManualTransfer (plan 3c, task 5; section 24)', () => {
         id: 'tr-m-1',
         v: 1,
         rev: 1,
-        fromAccountId: 'acc-berchet',
-        toAccountId: 'acc-lovarini',
+        fromAccountId: 'acc-app-a',
+        toAccountId: 'acc-app-b',
         amount: 6300,
         date: '2027-04-30',
         purpose: 'saldo',
@@ -473,9 +582,28 @@ describe('recordManualTransfer (plan 3c, task 5; section 24)', () => {
     ]);
   });
 
+  it('E2: the same transfer again is unchanged; a second identical one needs its own id', async () => {
+    const store = await storeWith();
+    await manual(store);
+    expect(await manual(store)).toEqual({ status: 'unchanged', transferId: 'tr-m-1' });
+    expect(await manual(store, { id: 'tr-contanti-2' })).toMatchObject({
+      status: 'recorded',
+      transferId: 'tr-contanti-2',
+    });
+    expect(await manual(store, { id: 'tr-contanti-2' })).toEqual({
+      status: 'unchanged',
+      transferId: 'tr-contanti-2',
+    });
+    expect(await manual(store, { id: 'tr-contanti-2', amount: cents(100) })).toEqual({
+      status: 'refused',
+      reason: 'id-in-use',
+    });
+    expect(await transfers(store)).toHaveLength(2);
+  });
+
   it.each([
     ['unknown-account', { toAccountId: 'acc-nessuno' }],
-    ['same-account', { toAccountId: 'acc-berchet' }],
+    ['same-account', { toAccountId: 'acc-app-a' }],
     ['invalid-amount', { amount: cents(0) }],
     ['invalid-amount', { amount: cents(-100) }],
   ])('refuses %s and writes nothing', async (reason, extra) => {

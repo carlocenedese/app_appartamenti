@@ -8,10 +8,14 @@ import { pendingDocuments } from './bill-import';
 import { loadCondo } from './condo-store';
 import { compareConsumption, worstLevel } from './consumption';
 import { consumptionThresholdsFor } from './consumption-store';
+import { closingOf } from './closing';
 import { calcConguaglio, SettlementInputError } from './conguaglio';
+import { contractEndOf } from './contract';
 import { loadContractChecks, loadContractStatus } from './contract-store';
+import { rentCredits } from './income';
+import { loadRentExcesses } from './income-store';
 import { loadExcelInput } from './excel-store';
-import { checkConsistency } from './journal';
+import { writesBlocked } from './journal';
 import {
   AccountSchema,
   ApartmentSchema,
@@ -22,6 +26,7 @@ import {
   ContractSchema,
   MovementClassSchema,
   PaymentSchema,
+  TenancySchema,
   TransferSchema,
 } from './model';
 import type { Cents } from './money';
@@ -54,8 +59,12 @@ export interface SettlementStatusRow {
   problem?: string;
   /** Items of the period that do not count yet (conguaglio provvisorio). */
   pending?: number;
-  /** The shares of the empty beds, left to the owner. */
+  /** The months with no tenant present, left to the owner (plan 21). */
   unassigned?: Cents;
+  /** R5: the period is closed («chiuso»); absent, it is provisional. */
+  closed?: true;
+  /** F1: the step of a closed period: `chiuso`, `inviato` (sent) or `saldato` (all settled). */
+  step?: 'chiuso' | 'inviato' | 'saldato';
 }
 
 export interface ApartmentDashboard {
@@ -70,8 +79,8 @@ export type DashboardResult =
   | { status: 'computed'; apartments: ApartmentDashboard[]; settlements: SettlementStatusRow[] }
   | { status: 'refused'; reason: 'inconsistent-store' | 'bad-year' };
 
-// States that mean nothing is left to do, so they are not counted. `assunta` is counted: whether
-// an instalment without a statement is paid is open (R204, question 7).
+// States that mean nothing is left to do, so they are not counted. `da-verificare` is counted: an
+// instalment without a statement is never taken as paid (B1).
 const DONE = new Set(['pagata', 'versata', 'in-linea', 'confermata']);
 
 /** The settlement period in course of each live apartment, by apartment and label (R316). */
@@ -114,7 +123,13 @@ async function currentSettlements(
  * `tasse:stima-mancante` (`loadTaxTable`, only with `taxYear`, for each apartment of the taxpayer),
  * and for each settlement period given (else the one in course of each apartment, R316)
  * `conguaglio:voci-in-attesa` (the pending items),
- * `conguaglio:posti-vuoti` (1 when the empty beds have a share) or `conguaglio:non-calcolabile`,
+ * `conguaglio:mesi-senza-inquilini` (1 when months with no tenant present carry a cost, left to the
+ * owner, plan 21; on a period closed before plan 21, recomputed over the beds, R363, it holds the
+ * empty-bed shares) or `conguaglio:non-calcolabile`,
+ * `conguaglio:supplementare` (a closed period whose costs changed since its snapshot, R5),
+ * `conguaglio:dati-cambiati` (other data of its snapshot changed, such as the flat charge),
+ * `presenza:oltre-il-contratto` (F9 a: a stay without end past the end of the tenant's latest
+ * contract there, or with no contract of the tenant: to add a renewal or the exit),
  * and `consumi:giallo` / `consumi:rosso` (the last live bill of each apartment and kind by its
  * worst level, `compareConsumption` with the thresholds of its apartment; none without
  * thresholds: plan 19, R331).
@@ -125,7 +140,7 @@ export async function loadDashboard(
   options: DashboardOptions,
 ): Promise<DashboardResult> {
   const refused = { status: 'refused', reason: 'inconsistent-store' } as const;
-  if ((await checkConsistency(store)).length > 0) return refused;
+  if (await writesBlocked(store)) return refused;
   const { today } = options;
   const asOf = yearMonth(today.slice(0, 7));
   const counts = new Map<string, Map<string, number>>();
@@ -168,6 +183,16 @@ export async function loadDashboard(
   for (const check of contracts.checks) {
     const contract = contracts.contracts.find((c) => c.id === check.contractId);
     if (contract !== undefined) add(contract.apartmentId, `contratto:${check.code}`);
+  }
+
+  // F9 a (user1, 19 Nov 2026): a stay without end that goes past the end of the tenant's latest
+  // contract in the apartment, or that no contract of the tenant ends: add a renewal or the exit.
+  const allContracts = (await loadAll(store, 'contract', ContractSchema)).records;
+  const stays = (await loadAll(store, 'tenancy', TenancySchema)).records;
+  for (const stay of stays) {
+    if (stay.to !== undefined || stay.from > asOf) continue;
+    const end = contractEndOf(stay, stays, allContracts);
+    if (end === undefined || end < asOf) add(stay.apartmentId, 'presenza:oltre-il-contratto');
   }
 
   const status = await loadContractStatus(store, { asOf });
@@ -220,14 +245,55 @@ export async function loadDashboard(
     }
     try {
       const result = calcConguaglio(loaded.input);
+      const { closing } = loaded.input;
+      // One computation of the settlement for every count (fifth round, `closingOf`).
+      const since =
+        closing === undefined
+          ? undefined
+          : closingOf(
+              closing,
+              result,
+              loaded.input,
+              today,
+              // B5 (c): the rent paid in excess to give back, as `conguaglio-supplementare`.
+              rentCredits(await loadRentExcesses(store), apartmentId, closing.from, closing.to),
+            );
       settlements.push({
         apartmentId,
         periodLabel,
         pending: result.pending.length,
         unassigned: result.unassigned,
+        ...(since === undefined
+          ? {}
+          : { closed: true as const, step: since.state as 'chiuso' | 'inviato' | 'saldato' }),
       });
+      if (since !== undefined && closing !== undefined) {
+        // F1: a closed period still to send, then the tenants still to settle; a tenant with only
+        // a difference left (G) is counted apart (finding 5).
+        if (closing.sentOn === undefined) add(apartmentId, 'conguaglio:da-inviare');
+        else
+          add(
+            apartmentId,
+            'conguaglio:da-saldare',
+            since.unsettled.length - since.differences.length,
+          );
+        add(apartmentId, 'conguaglio:differenza-da-saldare', since.differences.length);
+        // C3: flat charge collected beyond what was due, «da verificare».
+        add(
+          apartmentId,
+          'conguaglio:forfait-da-verificare',
+          since.tenants.filter((t) => t.toCheck > 0).length,
+        );
+        // Plan 22, answer 2: a rent not collected after a reopening, still open.
+        add(apartmentId, 'conguaglio:canone-non-incassato', since.rentMissing);
+      }
       add(apartmentId, 'conguaglio:voci-in-attesa', result.pending.length);
-      if (result.unassigned !== 0) add(apartmentId, 'conguaglio:posti-vuoti');
+      if (result.unassigned !== 0) add(apartmentId, 'conguaglio:mesi-senza-inquilini');
+      // R5: a closed period whose costs changed since the snapshot (a late bill): a supplementary
+      // settlement to make, «Da rivedere».
+      if (since?.changed === true) add(apartmentId, 'conguaglio:supplementare');
+      // The tenants of the period changed since the snapshot: to check.
+      if (since?.dataChanged === true) add(apartmentId, 'conguaglio:dati-cambiati');
     } catch (error) {
       if (!(error instanceof SettlementInputError)) throw error;
       settlements.push({ apartmentId, periodLabel, problem: error.code });

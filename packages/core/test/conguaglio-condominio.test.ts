@@ -118,11 +118,32 @@ describe('Step 3: condominium instalments (R3)', () => {
     expect(after.pending).toEqual([]);
   });
 
-  it('sends the share of an empty bed to unassigned', () => {
+  it('shares an empty bed among the tenants present (plan 21)', () => {
     const withoutD = TENANCIES.filter((t) => t.tenantId !== 'd');
     const result = calc([first, second], [match(first, 19800), match(second, 15000)], withoutD);
-    // Last year: 1,00 € a bed for August-April; second instalment: 12,00 € a bed for 3 months.
-    expect(result.unassigned).toBe(900 + 3600);
+    // August-April: A, B and C only. Last year: 4,00 € a month over 3 (1,34 € to A, the first);
+    // second instalment: 48,00 € a month, 16,00 € each for 3 months.
+    expect(view(result)).toEqual([
+      ['a', 3600 + 4800, 300 + 9 * 134, 8400 + 1506],
+      ['b', 3600 + 4800, 300 + 9 * 133, 8400 + 1497],
+      ['c', 3600 + 4800, 300 + 9 * 133, 8400 + 1497],
+      ['e', 3600, 300, 3900],
+    ]);
+    expect(result.unassigned).toBe(0);
+    expect(shared(result) + 1200).toBe(19800 + 15000);
+  });
+
+  it('sends a month with nobody present to unassigned', () => {
+    const onlyE = TENANCIES.filter((t) => t.tenantId === 'e');
+    const result = calc([first, second], [match(first, 19800), match(second, 15000)], onlyE);
+    // August-April nobody: last year 4,00 € a month for 9 months, the second instalment in full.
+    expect(result.unassigned).toBe(9 * 400 + 14400);
+    expect(result.unassignedByBucket).toEqual({
+      spese: 0,
+      rata: 14400,
+      conguaglioPrec: 3600,
+      commissione: 0,
+    });
     expect(shared(result) + 1200).toBe(19800 + 15000);
   });
 
@@ -196,6 +217,40 @@ describe('Step 3: condominium instalments (R3)', () => {
     // Debited 600,00 € + 48,00 €; the owner keeps exactly 24,00 €.
     expect(4 * 15000 + 4800 - shared(result)).toBe(2400);
     expect(sum(result.tenants.map((t) => t.condominio.conguaglioPrec))).toBe(4800);
+  });
+
+  it('I5: refuses rates of one esercizio with different owner shares or rate counts', () => {
+    for (const other of [
+      rata(2, { quotaProprieta: cents(0) }),
+      rata(2, { rateCount: 3, coversFrom: yearMonth('2026-09'), coversTo: yearMonth('2026-12') }),
+    ]) {
+      const items = [rata(1), other];
+      expect(() =>
+        calc(
+          items,
+          items.map((item) => match(item, item.rata + item.conguaglioPrec)),
+        ),
+      ).toThrow(expect.objectContaining({ code: 'owner-share-inconsistent' }));
+    }
+    // The ids of the rates against most of them, not the first one of the period.
+    const three = [rata(1, { quotaProprieta: cents(3000) }), rata(2), rata(3)];
+    expect(() =>
+      calc(
+        three,
+        three.map((item) => match(item, item.rata + item.conguaglioPrec)),
+      ),
+    ).toThrow(
+      expect.objectContaining({ code: 'owner-share-inconsistent', instalmentIds: ['cond-1'] }),
+    );
+    // A record with rata 0 carries no owner share (R-C8): its value is not compared.
+    const zero = rata(2, { rata: cents(0), quotaProprieta: cents(0), conguaglioPrec: cents(100) });
+    const items = [rata(1), zero];
+    expect(
+      calc(
+        items,
+        items.map((item) => match(item, item.rata + item.conguaglioPrec)),
+      ).pending,
+    ).toEqual([]);
   });
 
   it('keeps pending an instalment smaller than its owner share', () => {
@@ -294,5 +349,36 @@ describe('condoDifferenceTo: who bears last year settlement (plan 8, task 4, R19
     expect(parts.every((p) => p.rata === 4800 && p.conguaglioPrec === 0)).toBe(true);
     expect(() => calcWith('owner', false)).not.toThrow();
     expect(() => calcWith('tenants', false)).toThrow(SettlementInputError);
+  });
+});
+
+describe('F7: the calendar-year form of the fiscal year', () => {
+  it('splits last year’s settlement of «2026» as that of «2026-27» for a year from 1 January', () => {
+    const january = { month: 1, day: 1 };
+    const coverage = rateCoverage(yearMonth('2026-01'), 4, 1);
+    const run = (esercizio: string) => {
+      const rate = instalment('cond-1', {
+        esercizio,
+        rateIndex: 1,
+        rateCount: 4,
+        rata: cents(15000),
+        quotaProprieta: cents(2400),
+        conguaglioPrec: cents(4800),
+        coversFrom: coverage.from,
+        coversTo: coverage.to,
+      });
+      return calcConguaglio({
+        apartment: apartment({ posti: 4, condominioStart: january }),
+        period: period('2026-01', '2026-12', '2026-27'),
+        bills: [],
+        instalments: [rate],
+        matches: [match(rate, 19800)],
+        tenancies: [tenancy('a', '2026-01', undefined)],
+        payments: [],
+      });
+    };
+    const calendar = run('2026');
+    expect(calendar.tenants[0]?.condominio).toEqual(run('2026-27').tenants[0]?.condominio);
+    expect(calendar.tenants[0]?.condominio.conguaglioPrec).toBe(4800);
   });
 });

@@ -11,13 +11,33 @@
  * whose last operation went through the file on disk is equal to that `after`.
  */
 import { z } from 'zod';
-import { TimestampSchema } from './model';
-import { DROPBOX_CONFLICT_RULE, compareText, isSafePath, loadDir } from './store/load';
+import type { ZodType } from 'zod';
+import { refuseClosedPeriodChanges } from './closed-period-guard';
+import { isoDate } from './period';
+import { TimestampSchema, WorkspaceSchema, recordSchemas } from './model';
+import {
+  DEFAULT_CONFLICT_RULES,
+  compareText,
+  conflictProblem,
+  isSafePath,
+  dropsKeys,
+  loadDir,
+  noteForkedPaths,
+} from './store/load';
 import type { ConflictNameRule } from './store/load';
 import { StaleWriteError, currentRev, writeRecord } from './store/records';
-import { MalformedJsonError, assertSafeRelPath, assertSafeSegment } from './store/store';
+import {
+  DATA_DIR,
+  MalformedJsonError,
+  NewerDataError,
+  WORKSPACE_PATH,
+  assertSafeRelPath,
+  assertSafeSegment,
+  isFileAccessError,
+} from './store/store';
 import type { Problem, Store } from './store/store';
 import { compactTimestamp, compareByTime, compareTimestamps } from './time';
+import { DATA_FORMAT } from './version';
 
 /** Folder with the operation files, relative to the workspace root. */
 export const JOURNAL_DIR = '_app/journal';
@@ -40,6 +60,12 @@ const ChangeSchema = z
     path: z.string().refine(isSafePath, { message: 'Not a safe store path' }),
     before: z.unknown().optional(),
     after: z.unknown(),
+    /**
+     * The operations whose `after` at this path this change also replaces, besides `before`: the
+     * versions a choice (`fork.resolve`) merged, or the write that failed under a retry. Absent in
+     * every other change, and in the operations written before it existed (see `replacedBy`).
+     */
+    supersedes: z.array(NonEmptyString).optional(),
   })
   .refine(({ before, after }) => (before === undefined || hasRev(before)) && hasRev(after), {
     message: 'A stored change needs an `after` record, and a `before` that is a record with a rev',
@@ -51,7 +77,9 @@ const ChangeSchema = z
       'operation created the record), and a record is deleted by writing it with `deleted: ' +
       'true`, never by removing the file. `before` is the record as it was, and is absent when ' +
       'the operation created the record. `path` is a safe path below the workspace root: no ' +
-      'absolute path, no `..`, none of the characters Windows forbids in names.',
+      'absolute path, no `..`, none of the characters Windows forbids in names. `supersedes` ' +
+      'lists the operations whose `after` at this path the change also replaces: the versions a ' +
+      '`fork.resolve` merged, or a write that failed under its retry.',
   });
 
 /**
@@ -105,6 +133,36 @@ function journalPath(operation: Pick<Operation, 'at' | 'profileId' | 'id'>): str
 }
 
 // --- Writing ---------------------------------------------------------------------------------
+
+/** Throws `NewerDataError` when `workspace.json` says the folder has a newer data format. */
+async function refuseNewerFormat(store: Store): Promise<void> {
+  let raw: unknown;
+  try {
+    raw = await store.readJson(WORKSPACE_PATH);
+  } catch (error) {
+    if (error instanceof MalformedJsonError) return; // assessWorkspace reports it as invalid
+    throw error;
+  }
+  const workspace = WorkspaceSchema.safeParse(raw);
+  if (workspace.success && workspace.data.schemaVersion > DATA_FORMAT) {
+    throw new NewerDataError(WORKSPACE_PATH);
+  }
+}
+
+/**
+ * Throws `NewerDataError` when the record on disk at `path` was written by a newer app: a `v`
+ * above 1, or keys its schema does not know (writing over it would drop them). Only records of a
+ * kind in `recordSchemas` are checked by schema; the `v` check holds for every record.
+ */
+function refuseNewerRecord(path: string, raw: unknown): void {
+  if (!isRecord(raw)) return;
+  if (typeof raw.v === 'number' && raw.v > 1) throw new NewerDataError(path);
+  const kind = path.startsWith(`${DATA_DIR}/`) ? path.split('/')[2] : undefined;
+  const schemas: Record<string, ZodType> = recordSchemas;
+  const schema = kind !== undefined && Object.hasOwn(schemas, kind) ? schemas[kind] : undefined;
+  const parsed = schema?.safeParse(raw);
+  if (parsed?.success === true && dropsKeys(raw, parsed.data)) throw new NewerDataError(path);
+}
 
 /**
  * Checks one change of an operation about to be written and fills in its `after` as it will be on
@@ -171,10 +229,34 @@ export async function commitChange(
   clock: () => string,
   newId: () => string,
 ): Promise<Operation> {
+  return commitOperation(store, input, clock, newId);
+}
+
+/**
+ * `commitChange`, and with `resolving` the write of `resolveFork`: each change then keeps the
+ * `before` and `supersedes` it is given (the versions merged, whatever is on disk: one of them, a
+ * file cut short or missing), its `after` gets the `rev` given, and the record is written without
+ * the `rev` checks.
+ */
+async function commitOperation(
+  store: Store,
+  input: Omit<Operation, 'id' | 'v' | 'at'>,
+  clock: () => string,
+  newId: () => string,
+  resolving?: { rev: number; supersedes: string[] },
+): Promise<Operation> {
   assertSafeSegment(input.profileId);
   const id = newId();
   assertSafeSegment(id);
-  const changes = input.changes.map(normaliseChange);
+  const changes = input.changes.map(normaliseChange).map((change) =>
+    resolving === undefined
+      ? change
+      : {
+          ...change,
+          after: { ...change.after, rev: resolving.rev },
+          supersedes: resolving.supersedes,
+        },
+  );
   if (new Set(changes.map((change) => change.path)).size !== changes.length) {
     throw new RangeError('An operation cannot change the same path twice');
   }
@@ -186,23 +268,130 @@ export async function commitChange(
       .join('; ');
     throw new Error(`Not a valid operation (${issues})`, { cause: parsed.error });
   }
-  const operation = parsed.data;
+  const parsedOperation = parsed.data;
 
-  const file = journalPath(operation);
+  const file = journalPath(parsedOperation);
   if ((await store.readJson(file)) !== undefined) {
     throw new Error(`The journal already has ${file}: an operation file is never overwritten`);
   }
+  await refuseNewerFormat(store);
+  if (resolving !== undefined) {
+    for (const { path } of changes) refuseNewerRecord(path, await readTolerant(store, path));
+    await store.writeJsonAtomic(file, parsedOperation);
+    for (const { path, after } of changes) await store.writeJsonAtomic(path, after);
+    return parsedOperation;
+  }
+  const { operations } = await readJournal(store);
+  // F5: what a closed period counted does not change until it is reopened.
+  await refuseClosedPeriodChanges(store, operations, changes, forkedPaths(operations));
+  const touches = touchesByPath(operations);
+  /** For each path written on top of the head of the journal rather than on the disk. */
+  const realigned = new Map<string, { rev: number; supersedes: string[] }>();
+  /** What is on disk, which the operation stores as its `before`: the version it builds on. */
+  const found = new Map<string, unknown>();
   for (const { path, before } of changes) {
     const expected = before?.rev ?? null;
     const actual = await currentRev(store, path);
     if (actual !== expected) throw new StaleWriteError(path, expected, actual);
+    const onDisk = await store.readJson(path);
+    found.set(path, onDisk);
+    refuseNewerRecord(path, onDisk);
+    const state = stateOf(touches.get(path) ?? []);
+    if (state.forked) throw new InconsistentRecordError(path, 'forked');
+    if (
+      (touches.get(path) ?? []).length === 0 ||
+      (state.head !== undefined && jsonEqual(onDisk, state.head.after))
+    ) {
+      continue;
+    }
+    // The record is not the one head of the journal. Only when that head is an operation whose
+    // record write failed through this very store, and the record is still as that operation
+    // found it, is it known that the change never landed: this one replaces it (`supersedes`), on
+    // top of its rev. Anything else (the same person on another computer, a record still on its
+    // way through Dropbox) is refused: `repairDiverged` applies what the journal says.
+    const head = state.head;
+    const failed =
+      head !== undefined && failedOperations.get(store)?.has(head.operation.id) === true;
+    if (head === undefined || !failed || !jsonEqual(onDisk, head.before)) {
+      throw new InconsistentRecordError(path, 'diverged');
+    }
+    realigned.set(path, { rev: head.after.rev + 1, supersedes: [head.operation.id] });
   }
+  const operation: Operation = {
+    ...parsedOperation,
+    changes: parsedOperation.changes.map((change) => {
+      const stored =
+        change.before === undefined ? change : { ...change, before: found.get(change.path) };
+      const again = realigned.get(change.path);
+      return again === undefined
+        ? stored
+        : {
+            ...stored,
+            after: { ...(change.after as JsonRecord), rev: again.rev },
+            supersedes: again.supersedes,
+          };
+    }),
+  };
 
   await store.writeJsonAtomic(file, operation);
-  for (const { path, before, after } of changes) {
-    await writeRecord(store, path, after, { expectedRev: before?.rev ?? null });
+  try {
+    for (const { path, before, after } of changes) {
+      const expectedRev = before?.rev ?? null;
+      const again = realigned.get(path);
+      if (again === undefined) {
+        await writeRecord(store, path, after, { expectedRev });
+        continue;
+      }
+      const actual = await currentRev(store, path);
+      if (actual !== expectedRev) throw new StaleWriteError(path, expectedRev, actual);
+      await store.writeJsonAtomic(path, { ...after, rev: again.rev });
+    }
+  } catch (error) {
+    // The operation is in the journal but its records are not (all) written: a retry through this
+    // store may go on top of it (see above).
+    const failed = failedOperations.get(store) ?? new Set<string>();
+    failed.add(operation.id);
+    failedOperations.set(store, failed);
+    throw error;
   }
   return operation;
+}
+
+/**
+ * The operations whose record writes failed through each store, in this session. Only those are
+ * known not to have landed; a journal ahead of the records for any other reason is never written
+ * over (revisione 2026-11-18, second review).
+ */
+const failedOperations = new WeakMap<Store, Set<string>>();
+
+/**
+ * Thrown by `commitChange`, writing nothing, when a record it would change is not as the journal
+ * leaves it: `forked` (two versions to choose from with `resolveFork`) or `diverged` (to repair
+ * with `repairDiverged` first). The message, in Italian, names only the relative path.
+ */
+export class InconsistentRecordError extends Error {
+  readonly path: string;
+  readonly reason: 'forked' | 'diverged';
+
+  constructor(path: string, reason: 'forked' | 'diverged') {
+    super(
+      reason === 'forked'
+        ? `${path}: il dato è stato modificato in due posti; scegli prima la versione da tenere`
+        : `${path}: il dato non è come dice il registro; ripara la cartella prima di modificarlo`,
+    );
+    this.name = 'InconsistentRecordError';
+    this.path = path;
+    this.reason = reason;
+  }
+}
+
+/**
+ * Whether the stores must refuse to write: `checkConsistency` reports a problem other than a
+ * fork. A fork blocks only the writes to its own record (`commitChange` refuses them) and the
+ * reads of its kind (`loadAll`), so the rest of the folder stays usable while the person chooses.
+ */
+export async function writesBlocked(store: Store): Promise<boolean> {
+  return (await checkConsistency(store)).some(({ reason }) => reason !== 'forked');
 }
 
 /**
@@ -215,7 +404,7 @@ export async function commitChange(
  */
 export async function readJournal(
   store: Store,
-  conflictRules: readonly ConflictNameRule[] = [DROPBOX_CONFLICT_RULE],
+  conflictRules: readonly ConflictNameRule[] = DEFAULT_CONFLICT_RULES,
 ): Promise<{ operations: Operation[]; problems: Problem[] }> {
   const naming = { stemOf: journalStem, strict: false };
   const { records, problems } = await loadDir(
@@ -232,7 +421,12 @@ export async function readJournal(
 // --- Order of the operations on a record -----------------------------------------------------
 
 /** What one operation leaves in one record file: the `after` of its change to that path. */
-type Touch = { operation: Operation; after: JsonRecord & { rev: number } };
+type Touch = {
+  operation: Operation;
+  before: unknown;
+  after: JsonRecord & { rev: number };
+  supersedes: string[] | undefined;
+};
 
 /**
  * Orders what two operations did to the same record: by the `rev` they leave in it, then by time,
@@ -254,15 +448,150 @@ function compareTouches(a: Touch, b: Touch): number {
 function touchesByPath(operations: readonly Operation[]): Map<string, Touch[]> {
   const byPath = new Map<string, Touch[]>();
   for (const operation of operations) {
-    for (const { path, after } of operation.changes) {
+    for (const { path, before, after, supersedes } of operation.changes) {
       if (!hasRev(after)) continue; // not in a file that passed the schema
       const touches = byPath.get(path) ?? [];
-      touches.push({ operation, after });
+      touches.push({ operation, before, after, supersedes });
       byPath.set(path, touches);
     }
   }
   for (const touches of byPath.values()) touches.sort(compareTouches);
   return byPath;
+}
+
+// --- Versions and heads of a record --------------------------------------------------------
+
+/** The identity of a version of a record: its whole content, `rev` included, as canonical JSON. */
+function versionKey(value: unknown): string {
+  const canonical = (item: unknown): unknown =>
+    Array.isArray(item)
+      ? item.map(canonical)
+      : isRecord(item)
+        ? Object.fromEntries(
+            Object.keys(item)
+              .sort(compareText)
+              .map((key) => [key, canonical(item[key])]),
+          )
+        : item;
+  return JSON.stringify(canonical(value)) ?? '';
+}
+
+/**
+ * The versions that `touch` replaces besides its `before`: the operations in its `supersedes`.
+ * An operation written before `supersedes` existed says it in its shape, and only two kinds wrote
+ * over more than their `before`: a `fork.resolve`, which merged every version at the rev below
+ * its own, and the retry of a failed write, which jumped the rev over the failed write of the same
+ * profile from the same `before` rev.
+ */
+function replacedBy(touch: Touch, touches: readonly Touch[]): Touch[] {
+  if (touch.supersedes !== undefined) {
+    const ids = new Set(touch.supersedes);
+    return touches.filter(({ operation }) => ids.has(operation.id));
+  }
+  if (touch.operation.kind === 'fork.resolve') {
+    return touches.filter((other) => other.after.rev === touch.after.rev - 1);
+  }
+  const from = hasRev(touch.before) ? touch.before.rev : 0;
+  if (touch.after.rev === from + 1) return [];
+  return touches.filter(
+    (other) =>
+      other.operation.profileId === touch.operation.profileId &&
+      (hasRev(other.before) ? other.before.rev : 0) === from &&
+      other.after.rev > from &&
+      other.after.rev < touch.after.rev,
+  );
+}
+
+/**
+ * The state of one record in the journal. Every change is an edge from the versions it replaces
+ * (its `before` and what it `supersedes`) to its `after`; an undo is one more edge. The heads are
+ * the versions that nothing replaces, one touch each (the earliest that left it).
+ *
+ * - `forked`: two heads or more, so two computers changed the record and neither saw the other;
+ * - `head`: the one head, when there is one: the record must be equal to it;
+ * - `top`: `head`, or, while `incomplete`, the one head at the highest rev: a record equal to it
+ *   is not reported (the folder stays writable), but it cannot be written, repaired or chosen
+ *   until the missing operation file arrives;
+ * - `incomplete`: the changes start from more than one place (nothing, for a creation, or a
+ *   version no operation here left, as a record older than the journal), or one supersedes an
+ *   operation that is not here: an operation file has not arrived yet, and more heads then mean
+ *   waiting, not a fork;
+ * - `builtOn(record)`: whether the head was built on `record`, through `before`s and explicit
+ *   `supersedes`.
+ */
+function stateOf(touches: readonly Touch[]): {
+  heads: Touch[];
+  head: Touch | undefined;
+  top: Touch | undefined;
+  forked: boolean;
+  incomplete: boolean;
+  builtOn: (record: unknown) => boolean;
+} {
+  const keys = new Map(touches.map((touch) => [touch, versionKey(touch.after)]));
+  const left = new Set(keys.values());
+  const parents = new Map<string, string[]>();
+  let incomplete = false;
+  /** Where the changes start: nothing (a creation) or a version that no operation here left. */
+  const starts = new Set<string>();
+  const ids = new Set(touches.map(({ operation }) => operation.id));
+  /** Versions some change was made on: they are not heads. */
+  const builtUpon = new Set<string>();
+  const superseded = new Set<Touch>();
+  for (const touch of touches) {
+    if (touch.supersedes?.some((id) => !ids.has(id)) === true) incomplete = true;
+    const others = replacedBy(touch, touches);
+    for (const other of others) superseded.add(other);
+    // Only `before` and an explicit `supersedes` make a version an ancestor that «Ripara» may write
+    // over. What an old operation is read to replace only stops being a head: a branch it never
+    // saw (a third computer's, arrived later) stays hidden as before, but is never overwritten.
+    const replaced =
+      touch.supersedes === undefined ? [] : others.map((other) => keys.get(other) ?? '');
+    if (touch.before !== undefined) {
+      const before = versionKey(touch.before);
+      replaced.push(before);
+      builtUpon.add(before);
+      if (!left.has(before)) starts.add(before);
+    } else {
+      starts.add('');
+    }
+    const key = keys.get(touch) ?? '';
+    parents.set(key, [...(parents.get(key) ?? []), ...replaced]);
+  }
+  // A superseded version stops being a head only when every change that left it is superseded:
+  // the same content left by another operation (another computer's) was not replaced.
+  const standing = new Map<string, number>();
+  for (const [touch, key] of keys) {
+    if (!superseded.has(touch)) standing.set(key, (standing.get(key) ?? 0) + 1);
+  }
+  const replacedKeys = new Set(builtUpon);
+  for (const key of left) if (!standing.has(key)) replacedKeys.add(key);
+  const heads: Touch[] = [];
+  const seen = new Set<string>();
+  for (const touch of [...touches].sort((a, b) => compareByTime(a.operation, b.operation))) {
+    const key = keys.get(touch) ?? '';
+    if (replacedKeys.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    heads.push(touch);
+  }
+  const head = heads.length === 1 ? heads[0] : undefined;
+  const builtOn = (record: unknown): boolean => {
+    if (head === undefined) return false;
+    const wanted = versionKey(record);
+    const visited = new Set<string>();
+    const pending = [...(parents.get(keys.get(head) ?? '') ?? [])];
+    for (let key = pending.pop(); key !== undefined; key = pending.pop()) {
+      if (key === wanted) return true;
+      if (visited.has(key)) continue;
+      visited.add(key);
+      pending.push(...(parents.get(key) ?? []));
+    }
+    return false;
+  };
+  if (starts.size > 1) incomplete = true;
+  const topRev = Math.max(...heads.map(({ after }) => after.rev));
+  const atTop = heads.filter(({ after }) => after.rev === topRev);
+  const top = incomplete && atTop.length === 1 ? atTop[0] : head;
+  return { heads, head, top, forked: heads.length > 1 && !incomplete, incomplete, builtOn };
 }
 
 /** For every path, the operation of its latest change (see `compareTouches`): what left it so. */
@@ -454,18 +783,41 @@ async function refuseIfDiverged(
   operations: readonly Operation[],
   toUndo: readonly Operation[],
 ): Promise<void> {
-  const latest = latestAfter(operations);
+  const touches = touchesByPath(operations);
   const paths = [...new Set(toUndo.flatMap(({ changes }) => changes.map(({ path }) => path)))];
   for (const path of paths.sort(compareText)) {
-    const after = latest.get(path);
+    const { heads, head } = stateOf(touches.get(path) ?? []);
     const onDisk = await readTolerant(store, path);
-    if (after === undefined || jsonEqual(onDisk, after)) continue;
+    if (head !== undefined && jsonEqual(onDisk, head.after)) continue;
     const diskRev = hasRev(onDisk) ? `rev ${String(onDisk.rev)}` : 'no readable record';
+    const revs = heads.map(({ after }) => `rev ${String(after.rev)}`).join(' and ');
     throw new Error(
       `Cannot undo: ${path} is not as the journal leaves it (on disk ${diskRev}, in the journal ` +
-        `rev ${String(after.rev)}). Wait until the shared folder has finished syncing, or check ` +
-        'it with checkConsistency, then try again',
+        `${revs}). Wait until the shared folder has finished syncing, or check it with ` +
+        'checkConsistency, then try again',
     );
+  }
+}
+
+/**
+ * F5: throws `ClosedPeriodError`, writing nothing, if undoing any of `toUndo` would change what a
+ * closed period counted. For a caller that undoes several operations one by one (`undoFile`).
+ */
+export async function refuseClosedPeriodUndo(
+  store: Store,
+  toUndo: readonly Operation[],
+  journal?: readonly Operation[],
+): Promise<void> {
+  const operations = journal ?? (await readJournal(store)).operations;
+  for (const operation of toUndo) {
+    const back = await Promise.all(
+      operation.changes.map(async (change) => ({
+        path: change.path,
+        before: await readTolerant(store, change.path),
+        after: change.before,
+      })),
+    );
+    await refuseClosedPeriodChanges(store, operations, back, forkedPaths(operations));
   }
 }
 
@@ -510,7 +862,31 @@ export async function undoOperation(
     );
   }
 
+  // A fork, a conflict copy or a file that cannot be read blocks an undo as it blocks every store
+  // (R113); a diverged record blocks it only when the undo would write it (below).
+  // A fork blocks the undo only where it writes: commitChange refuses its paths.
+  const blocking = (await checkConsistency(store)).filter(
+    ({ reason }) => reason !== 'diverged' && reason !== 'forked',
+  );
+  if (blocking.length > 0) {
+    throw new Error(
+      `Cannot undo: the folder has ${String(blocking.length)} problem(s) to resolve first ` +
+        `(${[...new Set(blocking.map(({ reason }) => reason))].join(', ')})`,
+    );
+  }
   await refuseIfDiverged(store, operations, [target, ...dependents]);
+  // F5: refused before the first undo of a cascade, so that none is left half done.
+  await refuseClosedPeriodUndo(store, [target, ...dependents], operations);
+  // Finding 9: no undo closes a period without a new snapshot. Imported here, when needed, because
+  // `period-close.ts` reads the settlement, which imports this module.
+  if (
+    [target, ...dependents].some((o) =>
+      o.changes.some((c) => c.path.startsWith('_app/dati/periodClose/')),
+    )
+  ) {
+    const { refuseClosingUndo } = await import('./period-close');
+    await refuseClosingUndo(store, [target, ...dependents], isoDate(clock().slice(0, 10)));
+  }
 
   // Each round undoes one dependent that nothing else depends on, then looks again with the new
   // undo in the journal, so a dependent that was brought back by a redo is handled like the rest.
@@ -526,24 +902,6 @@ export async function undoOperation(
 }
 
 // --- Consistency -----------------------------------------------------------------------------
-
-/** For every path in `operations`, the `after` of the latest change to it (see `compareTouches`). */
-function latestAfter(operations: readonly Operation[]): Map<string, JsonRecord & { rev: number }> {
-  const latest = new Map<string, JsonRecord & { rev: number }>();
-  for (const [path, touches] of touchesByPath(operations)) {
-    const last = touches.at(-1);
-    if (last !== undefined) latest.set(path, last.after);
-  }
-  return latest;
-}
-
-/** The same for the journal in `store`. */
-async function latestAfterByPath(
-  store: Store,
-  conflictRules?: readonly ConflictNameRule[],
-): Promise<Map<string, JsonRecord & { rev: number }>> {
-  return latestAfter((await readJournal(store, conflictRules)).operations);
-}
 
 /** Structural equality of two JSON values; the order of the keys of an object does not matter. */
 function jsonEqual(a: unknown, b: unknown): boolean {
@@ -576,48 +934,310 @@ async function readTolerant(store: Store, path: string): Promise<unknown> {
   }
 }
 
+/** As `readTolerant`, with `UNREADABLE` for a file that exists but cannot be read now. */
+const UNREADABLE = Symbol('unreadable');
+async function readOrMark(store: Store, path: string): Promise<unknown> {
+  try {
+    return await readTolerant(store, path);
+  } catch (error) {
+    if (isFileAccessError(error)) return UNREADABLE;
+    throw error;
+  }
+}
+
 /**
- * Compares every record in the journal with its latest operation and reports each one that is not
- * as that operation's `after` says as `diverged`, by path. The latest operation on a record is
- * the one that leaves the highest `rev`, not the one with the latest time: the clocks of two
- * machines can disagree, and the `rev`s of a record are in the order of its changes. (Only when
- * two operations leave the same `rev` does the later time decide, then the higher `id`.) A record
- * is also `diverged` when its file is missing or cut short. This is what an interruption
- * between the journal and the record leaves, or an edit by hand. Only these problems are
- * returned: the files of the journal that cannot be read are in `readJournal`'s `problems`.
+ * The paths with two heads or more (see `stateOf`): a fork. Two machines (or two windows) changed
+ * the same record and neither saw the other's change, and both operation files reached the
+ * journal. Which one is right is for the person to decide (`resolveFork`); the clock does not.
  */
-export async function checkConsistency(
+function forkedPaths(operations: readonly Operation[]): Set<string> {
+  const forked = new Set<string>();
+  for (const [path, touches] of touchesByPath(operations)) {
+    if (stateOf(touches).forked) forked.add(path);
+  }
+  return forked;
+}
+
+/**
+ * The conflict copies (see `ConflictNameRule`) next to the records the journal knows and next to
+ * `workspace.json`. A record has a conflict copy only if it exists, and it exists only through
+ * an operation, so the folders of the paths in the journal are the ones to look in.
+ */
+async function conflictCopies(
   store: Store,
-  conflictRules?: readonly ConflictNameRule[],
+  paths: Iterable<string>,
+  conflictRules: readonly ConflictNameRule[],
 ): Promise<Problem[]> {
-  const latest = await latestAfterByPath(store, conflictRules);
+  const dirs = new Set(['_app']);
+  for (const path of paths) dirs.add(path.slice(0, path.lastIndexOf('/')));
   const problems: Problem[] = [];
-  for (const [path, after] of [...latest].sort(([a], [b]) => compareText(a, b))) {
-    if (!jsonEqual(await readTolerant(store, path), after)) {
-      problems.push({ path, reason: 'diverged' });
+  for (const dir of [...dirs].sort(compareText)) {
+    for (const name of await store.list(dir)) {
+      if (!name.endsWith('.json') || !conflictRules.some((rule) => rule.isConflictName(name))) {
+        continue;
+      }
+      if (dir === '_app' && !name.includes('workspace')) continue;
+      problems.push(conflictProblem(dir, name));
     }
   }
   return problems;
 }
 
 /**
- * Writes the record at `path` as its latest operation in the journal says (its `after`),
- * whatever is on disk, without the `rev` check of `writeRecord`: the journal is the authority
- * here. Throws if no operation in the journal touches `path`, and also, writing nothing, if the
- * record on disk has a higher `rev` than that `after`: putting an older state over a newer one
- * would lose a change, so that case is left to the person (the journal is then the one that is
- * behind, for instance because a file of it did not arrive yet).
+ * Checks every record in the journal against the one invariant: its changes leave exactly one
+ * head (see `stateOf`) and the record on disk is that head. A record with one head and something
+ * else on disk is `diverged`, by path: its file is behind (an interruption between the journal and
+ * the record), missing, cut short, edited by hand, or ahead (its operation file has not arrived).
+ * Two heads or more while an operation file is still missing are `diverged` too: synchronisation
+ * is not over. The clocks play no part: two machines can disagree.
+ *
+ * A record with two heads or more is `forked` instead, whatever is on disk: `repairDiverged` refuses it and the person
+ * chooses with `resolveFork`. Every conflict copy of a record, of an operation file or of
+ * `workspace.json` is reported too (`conflicted-copy`): until the person has compared it and set
+ * it aside, nothing is written, since the copy may hold a change that is confirmed nowhere else.
+ * The other files of the journal that cannot be read are in `readJournal`'s `problems`, not here.
+ */
+export async function checkConsistency(
+  store: Store,
+  conflictRules: readonly ConflictNameRule[] = DEFAULT_CONFLICT_RULES,
+): Promise<Problem[]> {
+  const { operations, problems: journalProblems } = await readJournal(store, conflictRules);
+  const touches = touchesByPath(operations);
+  const forked = forkedPaths(operations);
+  noteForkedPaths(store, forked);
+  const problems: Problem[] = await conflictCopies(store, touches.keys(), conflictRules);
+  // A conflict copy of an operation file, or one that cannot be read now, is reported by
+  // readJournal; it blocks as the others do.
+  problems.push(
+    ...journalProblems.filter(
+      ({ reason }) => reason === 'conflicted-copy' || reason === 'unreadable',
+    ),
+  );
+  for (const [path, list] of [...touches].sort(([a], [b]) => compareText(a, b))) {
+    if (forked.has(path)) {
+      problems.push({ path, reason: 'forked' });
+      continue;
+    }
+    const { top } = stateOf(list);
+    const onDisk = await readOrMark(store, path);
+    if (onDisk === UNREADABLE) problems.push({ path, reason: 'unreadable' });
+    else if (top === undefined || !jsonEqual(onDisk, top.after)) {
+      problems.push({ path, reason: 'diverged' });
+    }
+  }
+  return problems.sort((a, b) => compareText(a.path, b.path));
+}
+
+/**
+ * Writes the record at `path` as the one head of its changes in the journal (see `stateOf`),
+ * without the `rev` check of `writeRecord`: the journal is the authority here. It finishes what an
+ * interruption between the journal and the record left, which always leaves the record at a
+ * version the head builds on (or missing, or cut short). Throws, writing nothing:
+ *
+ * - if no operation in the journal touches `path`;
+ * - if the record is `forked`: the person chooses with `resolveFork`, the clock never does;
+ * - if it has two heads while an operation file has not arrived yet: wait for the synchronisation;
+ * - if the record on disk is a version the head does not build on (a `rev` at or above it, or a
+ *   change it knew nothing of): writing over it could lose a change, so it is left to the person.
  */
 export async function repairDiverged(store: Store, path: string): Promise<void> {
   const normalised = path.normalize('NFC');
-  const after = (await latestAfterByPath(store)).get(normalised);
-  if (after === undefined) throw new Error(`No operation in the journal touches ${path}`);
+  const { operations } = await readJournal(store);
+  const touches = touchesByPath(operations).get(normalised);
+  if (touches === undefined) throw new Error(`No operation in the journal touches ${path}`);
+  const { head, forked, builtOn } = stateOf(touches);
+  if (forked) {
+    throw new Error(
+      `Refusing to repair ${path}: it was changed in two places; choose the version to keep ` +
+        'with resolveFork',
+    );
+  }
+  if (head === undefined) {
+    throw new Error(
+      `Refusing to repair ${path}: an operation file has not arrived yet; wait for the ` +
+        'synchronisation',
+    );
+  }
+  const { after } = head;
   const onDisk = await readTolerant(store, normalised);
-  if (hasRev(onDisk) && onDisk.rev > after.rev) {
+  if (jsonEqual(onDisk, after)) return;
+  if (hasRev(onDisk) && onDisk.rev >= after.rev) {
     throw new Error(
       `Refusing to repair ${path}: the record on disk has rev ${String(onDisk.rev)}, ` +
-        `above rev ${String(after.rev)} of its latest operation in the journal`,
+        `not below rev ${String(after.rev)} of its latest operation in the journal`,
+    );
+  }
+  // A record on disk that the head does not build on is a change it knew nothing of.
+  if (hasRev(onDisk) && !builtOn(onDisk)) {
+    throw new Error(
+      `Refusing to repair ${path}: the record on disk is not a state its latest operation builds on`,
     );
   }
   await store.writeJsonAtomic(normalised, after);
+}
+
+/**
+ * The versions of a `forked` record to choose from: for each head (see `stateOf`) the operation
+ * that left it, by time then `id`. Empty when the record at `path` is not forked.
+ */
+export async function forkVersions(store: Store, path: string): Promise<Operation[]> {
+  return (await forkHeads(store, path)).map(({ operation }) => operation);
+}
+
+/** Every operation that left one of `heads` at `path` (the same version can be left by several). */
+async function headOperations(
+  store: Store,
+  path: string,
+  heads: readonly Touch[],
+): Promise<string[]> {
+  const { operations } = await readJournal(store);
+  const wanted = new Set(heads.map(({ after }) => versionKey(after)));
+  return (touchesByPath(operations).get(path) ?? [])
+    .filter(({ after }) => wanted.has(versionKey(after)))
+    .map(({ operation }) => operation.id);
+}
+
+async function forkHeads(store: Store, path: string): Promise<Touch[]> {
+  const { operations } = await readJournal(store);
+  const state = stateOf(touchesByPath(operations).get(path.normalize('NFC')) ?? []);
+  return state.forked ? state.heads : [];
+}
+
+/**
+ * Ends a fork with the version the person chose: one new operation (kind `fork.resolve`) that
+ * writes the `after` of operation `keepOpId` with a `rev` above every head, and lists in
+ * `supersedes` the heads it merged, so the record has one head again. A version that was not
+ * there at the choice (a third computer's, still on its way) stays a head: the record is forked
+ * again when it arrives. Nothing is lost: the other versions stay in the journal, the one on disk
+ * is the `before` of this operation when it was a head, and the operation can be undone. Throws,
+ * writing nothing, when `path` is not forked or `keepOpId` is not one of its versions (see
+ * `forkVersions`).
+ *
+ * It does not pass through the closed-period guard (F5, `refuseClosedPeriodChanges`): it writes one
+ * of the versions already in the journal, each of which passed the guard when it was written, and
+ * refusing it would leave the record forked with no way out. For a `periodClose` the choice can
+ * drop the marks of the other version (sent, settled, reopened): `scegli-versione` lists them for
+ * each version (`closeMarks`) so the person sees what is lost.
+ */
+export async function resolveFork(
+  store: Store,
+  path: string,
+  keepOpId: string,
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<Operation> {
+  const normalised = path.normalize('NFC');
+  const heads = await forkHeads(store, normalised);
+  const keep = heads.find(({ operation }) => operation.id === keepOpId);
+  if (keep === undefined) {
+    throw new Error(`${path} is not forked, or ${keepOpId} is not one of its versions`);
+  }
+  const { after } = keep;
+  const top = Math.max(...heads.map((head) => head.after.rev));
+  const onDisk = await readTolerant(store, normalised);
+  // A rev above the versions is a save whose journal has not arrived: choosing now would hide it.
+  if (hasRev(onDisk) && onDisk.rev > top) {
+    throw new Error(
+      `${path}: on disk there is a newer rev than the versions to choose from (another computer ` +
+        'saved it, its journal has not arrived): wait for the synchronisation and try again',
+    );
+  }
+  // The `before` is the version on disk when it is a head (an undo then brings it back); otherwise
+  // (a file cut short, no file) the chosen one.
+  const before = heads.find((head) => jsonEqual(head.after, onDisk))?.after ?? after;
+  const operation = await commitOperation(
+    store,
+    {
+      profileId,
+      kind: 'fork.resolve',
+      ...(keep.operation.apartmentId === undefined
+        ? {}
+        : { apartmentId: keep.operation.apartmentId }),
+      summary: 'Scelta la versione da tenere di un dato modificato in due posti.',
+      changes: [{ path: normalised, before, after }],
+    },
+    clock,
+    newId,
+    {
+      rev: top + 1,
+      supersedes: await headOperations(store, normalised, heads),
+    },
+  );
+  await checkConsistency(store); // refreshes what loadAll knows of the forks
+  return operation;
+}
+
+// --- Damaged operation files -----------------------------------------------------------------
+
+/** Where a damaged operation file is set aside, relative to the workspace root. */
+export const DAMAGED_JOURNAL_DIR = '_app/journal-danneggiati';
+
+/**
+ * An operation file that cannot be read (empty, cut short, not an operation) and what can be done
+ * with it. `safeToSetAside` is true only when it is shown that the operation left no effect the
+ * rest of the folder does not explain; the platform then moves the file to `setAsideTo` (the core
+ * `Store` cannot move files: `moveFileNoOverwrite` in store-fs, a rename on Tauri), never over an
+ * existing file. Otherwise `blockedBy` says why, and the file must be restored (for instance from
+ * the version history of Dropbox) or the person decides.
+ */
+export type DamagedJournalFile = {
+  path: string;
+  setAsideTo: string;
+  safeToSetAside: boolean;
+  /**
+   * - `records-differ`: a record is not as the readable journal says (diverged or forked): the
+   *   damaged operation may be what changed it;
+   * - `unexplained-record`: a record file that no readable operation wrote;
+   * - `broken-chain`: an operation starts from a `rev` that no readable operation left, or undoes
+   *   an operation that is not in the journal.
+   */
+  blockedBy: ('records-differ' | 'unexplained-record' | 'broken-chain')[];
+};
+
+/**
+ * The operation files of the journal that cannot be read (`malformed-json`, `schema-mismatch`),
+ * each with whether it can be set aside safely (see `DamagedJournalFile`). A file from a newer app
+ * (`future-version`) or a conflict copy is not damaged and is not listed. `recordKinds` are the
+ * folders of `_app/dati` to look in for records no operation explains (default: every kind).
+ */
+export async function damagedJournalFiles(
+  store: Store,
+  recordKinds: readonly string[] = Object.keys(recordSchemas),
+): Promise<DamagedJournalFile[]> {
+  const { operations, problems } = await readJournal(store);
+  const damaged = problems.filter(
+    ({ reason }) => reason === 'malformed-json' || reason === 'schema-mismatch',
+  );
+  if (damaged.length === 0) return [];
+
+  const blockedBy = new Set<DamagedJournalFile['blockedBy'][number]>();
+  if ((await checkConsistency(store)).some(({ reason }) => reason !== 'conflicted-copy')) {
+    blockedBy.add('records-differ');
+  }
+  const touches = touchesByPath(operations);
+  for (const kind of recordKinds) {
+    for (const name of await store.list(`${DATA_DIR}/${kind}`)) {
+      const copy = DEFAULT_CONFLICT_RULES.some((rule) => rule.isConflictName(name));
+      if (name.endsWith('.json') && !copy && !touches.has(`${DATA_DIR}/${kind}/${name}`)) {
+        blockedBy.add('unexplained-record');
+      }
+    }
+  }
+  const ids = new Set(operations.map(({ id }) => id));
+  for (const operation of operations) {
+    if (operation.undoes !== undefined && !ids.has(operation.undoes)) blockedBy.add('broken-chain');
+    for (const { path, before } of operation.changes) {
+      if (!hasRev(before)) continue;
+      const left = touches.get(path) ?? [];
+      if (!left.some(({ after }) => after.rev === before.rev)) blockedBy.add('broken-chain');
+    }
+  }
+  const reasons = [...blockedBy].sort(compareText);
+  return damaged.map(({ path }) => ({
+    path,
+    setAsideTo: `${DAMAGED_JOURNAL_DIR}/${path.slice(JOURNAL_DIR.length + 1)}`,
+    safeToSetAside: reasons.length === 0,
+    blockedBy: reasons,
+  }));
 }

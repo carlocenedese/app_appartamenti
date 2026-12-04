@@ -4,7 +4,7 @@
 
 import { lstatSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
-import { assertSafeRelPath } from '../packages/core/src/index.ts';
+import { CommandStop, assertSafeRelPath, refuseNewerData } from '../packages/core/src/index.ts';
 
 /** Whether something is at `path`, a dangling link included (`existsSync` follows links). */
 export function pathExists(path) {
@@ -16,17 +16,13 @@ export function pathExists(path) {
   }
 }
 
-/** A refusal (`rejected`, exit 1) or arguments not valid (`invalid`, exit 2). */
-export class Stop extends Error {
-  constructor(status, reason, extra = {}) {
-    super(reason);
-    this.status = status;
-    this.reason = reason;
-    this.extra = extra;
-  }
-}
-export const invalid = (reason) => new Stop('invalid', reason);
-export const rejected = (reason, extra) => new Stop('rejected', reason, extra);
+/** A refusal (`rejected`, exit 1) or arguments not valid (`invalid`, exit 2): the core's stop. */
+export { CommandStop as Stop, refuseNewerData };
+export const invalid = (reason) => new CommandStop('invalid', reason);
+export const rejected = (reason, extra) => new CommandStop('rejected', reason, extra);
+
+export const NEWER_DATA_MESSAGE =
+  'Rifiutato: dati scritti da una versione più nuova dell’app: aggiornare l’app.';
 
 /** Checks the output path (a name ending in `extension`); returns it with the name in NFC. */
 export function outputPath(raw, extension) {

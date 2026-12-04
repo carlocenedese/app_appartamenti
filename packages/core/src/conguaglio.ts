@@ -7,17 +7,17 @@
  *   conguaglioPrec`, otherwise it stays pending with the reason `importo diverso`.
  * - Every item is split over its months (a bill over its period, an instalment over the months it
  *   covers, last year's condominium settlement over the 12 months of the current fiscal year),
- *   leftover cents to the first months. Each month's share is then split over the beds of the
- *   apartment, leftover cents to the first beds in the order of `apartment.rooms`; a bed goes to
- *   the tenant in that room that month, an empty bed to the owner (`unassigned`). Without `rooms`
- *   the beds are the tenants present that month sorted by id, then the empty beds.
+ *   leftover cents to the first months. Each month's share is then split over the tenants present
+ *   that month, not over the beds (plan 21, decided by user1 on 19 Nov 2026), leftover cents to
+ *   the first of them in the order of `apartment.rooms` (without `rooms`, sorted by id). A month
+ *   with nobody present goes to the owner (`unassigned`).
  * - Only the months inside the period count: the others belong to another period's settlement.
  * - The owner's yearly condominium share (`quotaProprieta`) comes off the instalments in equal
  *   parts, only from records with a non-zero `rata` (a record that only carries last year's
  *   settlement has no owner share). An instalment whose owner share exceeds its `rata` stays
  *   pending (`parte della proprietà maggiore della rata`) rather than giving the tenants a credit.
  *   An extraordinary instalment is the owner's alone and never reaches the tenants.
- * - A commission row matched to an item follows the item: same months, same beds (R7).
+ * - A commission row matched to an item follows the item: same months, same tenants (R7).
  * - The amount due is the tenant's share of the costs minus the flat charge actually collected
  *   (R4), with each month's rent payments going to the rent first.
  *
@@ -43,10 +43,11 @@ import type {
 } from './model';
 import { cents, splitCents } from './money';
 import type { Cents } from './money';
-import { annualitaRange, isoDate, monthsInPeriod } from './period';
+import { esercizioRange, daysBetween, isoDate, lastDayOfMonth, monthsInPeriod } from './period';
 import type { ISODate, YearMonth } from './period';
 import { compareText } from './text';
-import { CORE_VERSION } from './version';
+import { bedsAt } from './valid-from';
+import { CALC_VERSION, OPEN_STAY_CALC_VERSIONS, PER_BED_CALC_VERSION } from './version';
 
 /** The cost categories of a settlement row: the bill categories, the TARI and the condominium. */
 export type CostCategory = Bill['category'] | Instalment['kind'];
@@ -97,7 +98,39 @@ export interface ConguaglioInput {
    * of the apartment that is not an exclusion (`recoverableMovements`). Absent: none.
    */
   recoverableMovements?: ReadonlySet<string>;
+  /**
+   * The items the matching leaves «da verificare» (B1, `planMatch`): pending with that reason.
+   * An `assumed` match stored before B1 is never paid either and gives the same reason.
+   */
+  unverified?: readonly { itemType: BillMatch['itemType']; itemId: string }[];
+  /**
+   * How a month's costs are split (plan 21, R363): `present` (default) among the tenants present;
+   * `beds` over the beds, empty ones to the owner, only to recompute a period closed before plan
+   * 21 (`splitOfClosing`).
+   */
+  split?: 'present' | 'beds';
 }
+
+/**
+ * The split of a period with this live closing (R363, decided by user1 on 19 Nov 2026): a snapshot
+ * of the calculation before plan 21 keeps the split over the beds; an open or reopened period
+ * (no live closing) and a later snapshot use the split among the tenants present.
+ */
+export const splitOfClosing = (
+  closing: { engineVersion: string } | undefined,
+): 'present' | 'beds' => (closing?.engineVersion === PER_BED_CALC_VERSION ? 'beds' : 'present');
+
+/**
+ * F9 a (decided by user1 on 19 Nov 2026): a period with a live closing computed before F9 a keeps
+ * its stays as written (`raw`); an open or reopened period and a later snapshot end a stay without
+ * end with the tenant's contract (`contract`, `withContractEnds`), as R363 does for empty beds.
+ */
+export const stayEndsOfClosing = (
+  closing: { engineVersion: string } | undefined,
+): 'raw' | 'contract' =>
+  closing !== undefined && OPEN_STAY_CALC_VERSIONS.includes(closing.engineVersion)
+    ? 'raw'
+    : 'contract';
 
 type Span = { from: YearMonth; to: YearMonth };
 
@@ -153,11 +186,11 @@ export interface ConguaglioWarning {
 }
 
 export interface ConguaglioResult {
-  /** `CORE_VERSION`, so that a snapshot taken at closing can be reproduced later. */
+  /** `CALC_VERSION` (`PER_BED_CALC_VERSION` with `split: 'beds'`), so a snapshot can be reproduced. */
   engineVersion: string;
   /** Every tenant present in the period, sorted by id. */
   tenants: TenantSettlement[];
-  /** The shares of empty beds, left to the owner. */
+  /** The months with no tenant present, left to the owner (plan 21: empty beds have no share). */
   unassigned: Cents;
   /** `unassigned` by kind of cost, like the tenant rows (bills and TARI are `spese`). */
   unassignedByBucket: { spese: Cents; rata: Cents; conguaglioPrec: Cents; commissione: Cents };
@@ -168,6 +201,9 @@ export interface ConguaglioResult {
 
 /** The reason of a pending extraordinary expense with a recovery not yet debited (R197). */
 export const RECOVERY_WAITING = 'recupero in attesa del pagamento';
+
+/** The reason of an item no statement covers, with no debit seen (B1). */
+export const UNVERIFIED = 'da verificare';
 
 export const CATEGORY_ORDER: readonly CostCategory[] = [
   'elettricita',
@@ -205,7 +241,8 @@ export type SettlementInputErrorCode =
   | 'unknown-room'
   | 'too-many-tenants'
   | 'missing-condominio-start'
-  | 'recovery-tenant-absent';
+  | 'recovery-tenant-absent'
+  | 'owner-share-inconsistent';
 
 /**
  * Input that cannot be settled: tenancies that do not fit the beds, or a condominium instalment
@@ -220,6 +257,8 @@ export class SettlementInputError extends Error {
   readonly tenancyIds?: string[];
   readonly tenantId?: string;
   readonly instalmentId?: string;
+  /** `owner-share-inconsistent`: the rates whose share differs from most of the esercizio. */
+  readonly instalmentIds?: string[];
 
   constructor(
     code: SettlementInputErrorCode,
@@ -230,6 +269,7 @@ export class SettlementInputError extends Error {
       tenancyIds?: string[];
       tenantId?: string;
       instalmentId?: string;
+      instalmentIds?: string[];
     } = {},
   ) {
     super(message);
@@ -269,11 +309,29 @@ export function checkTenantOverlaps(
   }
 }
 
-/** A bill's amount (or `amount`) split equally over the months of its period. */
+/**
+ * A bill's amount (or `amount`) split over the months of its period in proportion to the days of
+ * the period in each month (B2, decided by user1 on 18 Nov 2026). Each month gets the floor of its
+ * share and the cents left over go one each to the first months (R1), on the absolute value, so
+ * that a credit note is the mirror image. So a shorter month may get one cent more than a longer
+ * one: the owner's example (1,48 / 45,74 / 42,78 €) requires it.
+ */
 export function allocateBillToMonths(bill: Bill, amount: Cents = bill.amount): MonthShare[] {
-  const months = monthsInPeriod(bill.periodStart, bill.periodEnd);
-  const parts = equalSplit(amount, months.length);
-  return months.map((month, index) => ({ month, amount: parts[index] as Cents }));
+  const { periodStart: start, periodEnd: end } = bill;
+  const months = monthsInPeriod(start, end);
+  const days = months.map((month) => {
+    const first = isoDate(`${month}-01`);
+    const last = lastDayOfMonth(month);
+    return daysBetween(last < end ? last : end, first > start ? first : start) + 1;
+  });
+  const totalDays = days.reduce((sum, d) => sum + d, 0);
+  const magnitude = Math.abs(amount);
+  const parts = days.map((d) => Math.floor((magnitude * d) / totalDays));
+  // Fewer cents are left than there are months.
+  let left = magnitude - parts.reduce((sum, p) => sum + p, 0);
+  for (let i = 0; left > 0; i += 1, left -= 1) parts[i] = (parts[i] as number) + 1;
+  const sign = amount < 0 ? -1 : 1;
+  return months.map((month, index) => ({ month, amount: cents(sign * (parts[index] as number)) }));
 }
 
 /** The monthly shares of the bills that fall inside `range` (a lease year), in input order. */
@@ -411,7 +469,8 @@ function bedsIn(
   present: Tenancy[],
   month: YearMonth,
 ): (string | undefined)[] {
-  const { rooms, posti } = apartment;
+  // Plan 22: the beds in force in the month («valido dal»).
+  const { rooms, posti } = bedsAt(apartment, month);
   if (rooms !== undefined) {
     for (const tenancy of present) {
       if (tenancy.room === undefined || !rooms.includes(tenancy.room)) {
@@ -512,6 +571,27 @@ export function calcConguaglio(input: ConguaglioInput): ConguaglioResult {
     .filter((instalment) => instalment.straordinaria !== true)
     .sort((a, b) => compareText(a.id, b.id));
   const toTenants = previousToTenants(apartment);
+  // R3, I5: per esercizio, the ordinary condominium rates whose (owner share, rate count) is not
+  // the one most of them have (all of them on a tie); a record with `rata` 0 carries no owner
+  // share (R-C8) and is left out.
+  const ownerShareOdd = new Map<string, string[]>();
+  {
+    const byEsercizio = new Map<string, Instalment[]>();
+    for (const i of instalments) {
+      if (i.kind !== 'condominio' || i.rata === 0) continue;
+      byEsercizio.set(i.esercizio, [...(byEsercizio.get(i.esercizio) ?? []), i]);
+    }
+    const kindOf = (i: Instalment) => `${String(i.quotaProprieta)}/${String(i.rateCount)}`;
+    for (const [esercizio, rates] of byEsercizio) {
+      const counts = new Map<string, number>();
+      for (const i of rates) counts.set(kindOf(i), (counts.get(kindOf(i)) ?? 0) + 1);
+      if (counts.size === 1) continue;
+      const top = Math.max(...counts.values());
+      const winners = [...counts].filter(([, n]) => n === top);
+      const odd = rates.filter((i) => winners.length > 1 || kindOf(i) !== winners[0]?.[0]);
+      ownerShareOdd.set(esercizio, odd.map((i) => i.id).sort(compareText));
+    }
+  }
   for (const instalment of instalments) {
     if (
       toTenants &&
@@ -552,17 +632,26 @@ export function calcConguaglio(input: ConguaglioInput): ConguaglioResult {
     conguaglioPrec: 0,
     commissione: 0,
   };
-  // A month's amount over the beds; months outside the period belong to another settlement.
+  // A month's amount over the tenants present, in the order of the beds (plan 21); a month with
+  // nobody present stays with the owner. Months outside the period belong to another settlement.
+  const perBed = input.split === 'beds';
   const share = (month: YearMonth, amount: number, bucket: Bucket, category?: CostCategory) => {
     const occupants = beds.get(month);
     if (occupants === undefined || amount === 0) return;
-    equalSplit(cents(amount), occupants.length).forEach((part, bed) => {
-      const tenantId = occupants[bed];
-      const tally = tenantId === undefined ? undefined : tallies.get(tenantId);
-      if (tally === undefined) {
+    // Per bed (before plan 21): every bed has a part, an empty one goes to the owner.
+    const parts = perBed ? occupants : occupants.filter((tenantId) => tenantId !== undefined);
+    if (parts.length === 0) {
+      unassigned[bucket] += amount;
+      return;
+    }
+    equalSplit(cents(amount), parts.length).forEach((part, i) => {
+      const tenantId = parts[i];
+      if (tenantId === undefined) {
         unassigned[bucket] += part;
         return;
       }
+      // Every tenant present has a tally: `tallies` holds all the tenancies of the period.
+      const tally = tallies.get(tenantId) as Tally;
       tally[bucket] += part;
       if (category !== undefined) {
         tally.byCategory.set(category, (tally.byCategory.get(category) ?? 0) + part);
@@ -570,11 +659,18 @@ export function calcConguaglio(input: ConguaglioInput): ConguaglioResult {
     });
   };
 
-  // Confirmed matches by item and part.
+  // Confirmed matches by item and part; an `assumed` one stored before B1 is no debit seen.
+  const toVerify = new Set(
+    (input.unverified ?? []).map((item) => `${item.itemType}\u0000${item.itemId}`),
+  );
   const matched = new Map<string, { amount: number; commission: number; hasAmount: boolean }>();
   for (const match of live(input.matches)) {
     if (!match.confirmed) continue;
     const key = `${match.itemType}\u0000${match.itemId}`;
+    if (match.by === 'assumed') {
+      toVerify.add(key);
+      continue;
+    }
     const entry = matched.get(key) ?? { amount: 0, commission: 0, hasAmount: false };
     if (match.part === 'amount') {
       entry.amount += match.amount;
@@ -585,6 +681,11 @@ export function calcConguaglio(input: ConguaglioInput): ConguaglioResult {
     matched.set(key, entry);
   }
   const pending: PendingItem[] = [];
+  /** An item without a debit: «da verificare» when no statement covers it (B1). */
+  const waitingFor = (itemType: PendingItem['itemType'], itemId: string): PendingItem =>
+    toVerify.has(`${itemType}\u0000${itemId}`)
+      ? { itemType, itemId, reason: UNVERIFIED }
+      : { itemType, itemId };
 
   // Plan 8, R197: the recoveries user1 put in this period, on a live extraordinary expense. Plan
   // 17, R300: without a period, the period of the day of the expense; an expense paid to a
@@ -630,7 +731,7 @@ export function calcConguaglio(input: ConguaglioInput): ConguaglioResult {
     if (!touchesPeriod(monthsInPeriod(bill.periodStart, bill.periodEnd))) continue;
     const paid = matched.get(`bill\u0000${bill.id}`);
     if (paid === undefined || !paid.hasAmount) {
-      pending.push({ itemType: 'bill', itemId: bill.id });
+      pending.push(waitingFor('bill', bill.id));
       continue;
     }
     for (const { month, amount } of allocateBillToMonths(bill, cents(paid.amount))) {
@@ -645,16 +746,29 @@ export function calcConguaglio(input: ConguaglioInput): ConguaglioResult {
     const covered = monthRange(instalment.coversFrom, instalment.coversTo);
     const esercizio =
       instalment.kind === 'condominio' && apartment.condominioStart !== undefined
-        ? annualitaRange(instalment.esercizio, apartment.condominioStart)
+        ? esercizioRange(instalment.esercizio, apartment.condominioStart)
         : undefined;
     const previousYear =
       toTenants && esercizio !== undefined && instalment.conguaglioPrec !== 0
         ? monthsInPeriod(esercizio.from, esercizio.to)
         : [];
     if (!touchesPeriod([...covered, ...previousYear])) continue;
+    const odd =
+      instalment.kind === 'condominio' ? ownerShareOdd.get(instalment.esercizio) : undefined;
+    if (odd !== undefined) {
+      // One yearly owner share per apartment and esercizio, split over `rateCount` rates: records
+      // that disagree cannot be settled without guessing which one is right.
+      throw new SettlementInputError(
+        'owner-share-inconsistent',
+        `Le rate del condominio ${instalment.esercizio} di ${apartment.name} non hanno la stessa ` +
+          `quota della proprietà o lo stesso numero di rate (diverse: ${odd.join(', ')}): ` +
+          `correggi le rate, poi rifai il conguaglio.`,
+        { instalmentIds: odd },
+      );
+    }
     const paid = matched.get(`instalment\u0000${instalment.id}`);
     if (paid === undefined || !paid.hasAmount) {
-      pending.push({ itemType: 'instalment', itemId: instalment.id });
+      pending.push(waitingFor('instalment', instalment.id));
       continue;
     }
     if (instalment.kind === 'condominio' && paid.amount !== expectedDebit(instalment)) {
@@ -682,7 +796,8 @@ export function calcConguaglio(input: ConguaglioInput): ConguaglioResult {
     });
   }
 
-  // R2: a recovery counts once the expense it recovers is debited.
+  // R2: a recovery counts once the expense it recovers is debited, never on an assumed match
+  // (lotto 10: only after it is paid).
   const recovered = new Map<string, number>();
   const waiting = new Set<string>();
   for (const recovery of recoveries) {
@@ -740,7 +855,7 @@ export function calcConguaglio(input: ConguaglioInput): ConguaglioResult {
   });
 
   return {
-    engineVersion: CORE_VERSION,
+    engineVersion: perBed ? PER_BED_CALC_VERSION : CALC_VERSION,
     tenants,
     unassigned: cents(
       unassigned.spese + unassigned.rata + unassigned.conguaglioPrec + unassigned.commissione,
@@ -800,31 +915,51 @@ export interface SupplementaryRow {
   /** The tenant's last tenancy ended before the month of `asOf`. */
   departed: boolean;
   /**
-   * `da-rimborsare` for a credit; for a debt `da-pagare`, or `da-trattenere-o-richiedere` when the
+   * `nessuna` for no difference, `da-rimborsare` for a credit; for a debt `da-pagare`, or `da-trattenere-o-richiedere` when the
    * tenant has left (from the deposit, else asked for, else the owner's loss; never shared out).
    */
-  action: 'da-pagare' | 'da-rimborsare' | 'da-trattenere-o-richiedere';
+  action: 'nessuna' | 'da-pagare' | 'da-rimborsare' | 'da-trattenere-o-richiedere';
+}
+
+/** What the supplementary settlement reads of a calculation (a `ConguaglioResult` is one). */
+export interface SettlementCosts {
+  tenants: readonly {
+    tenantId: string;
+    spese: Cents;
+    condominio: { rata: Cents };
+    commissione: Cents;
+    /** What the tenant owes for an intervention (R197); absent is 0. */
+    recupero?: Cents;
+  }[];
+  unassigned: Cents;
+  unassignedByBucket: { conguaglioPrec: Cents };
 }
 
 /**
  * The supplementary settlement of a closed period (R5): for each tenant of either calculation, the
- * difference in costs (`spese + condominio.rata + commissione`) between `current` and the
+ * difference in costs (`spese + condominio.rata + commissione + recupero`) between `current` and the
  * `snapshot` taken at closing. The flat charge is left out (a period closes only when all of it
  * is collected) and so is last year's condominium settlement (it belongs to the next fiscal year).
- * `unassignedDelta` is the same difference for the empty beds, so the deltas and `unassignedDelta`
+ * `unassignedDelta` is the same difference for the owner (the months with no tenant present, plan
+ * 21), so the deltas and `unassignedDelta`
  * add up to the net cost of the late items. A tenant with no tenancy in `tenancies` counts as
  * departed (R-C10).
  */
 export function calcConguaglioSupplementare(input: {
-  current: ConguaglioResult;
-  snapshot: ConguaglioResult;
+  current: SettlementCosts;
+  snapshot: SettlementCosts;
   tenancies: Tenancy[];
   asOf: ISODate;
 }): { tenants: SupplementaryRow[]; unassignedDelta: Cents } {
-  const emptyBeds = (result: ConguaglioResult): number =>
+  const emptyBeds = (result: SettlementCosts): number =>
     result.unassigned - result.unassignedByBucket.conguaglioPrec;
-  const costs = (result: ConguaglioResult): Map<string, number> =>
-    new Map(result.tenants.map((t) => [t.tenantId, t.spese + t.condominio.rata + t.commissione]));
+  const costs = (result: SettlementCosts): Map<string, number> =>
+    new Map(
+      result.tenants.map((t) => [
+        t.tenantId,
+        t.spese + t.condominio.rata + t.commissione + (t.recupero ?? 0),
+      ]),
+    );
   const now = costs(input.current);
   const before = costs(input.snapshot);
   const asOfMonth = input.asOf.slice(0, 7);
@@ -837,17 +972,38 @@ export function calcConguaglioSupplementare(input: {
       (tenancy) => tenancy.to !== undefined && tenancy.to < asOfMonth,
     );
     const action =
-      delta < 0
-        ? 'da-rimborsare'
-        : departed && delta > 0
-          ? 'da-trattenere-o-richiedere'
-          : 'da-pagare';
+      delta === 0
+        ? 'nessuna'
+        : delta < 0
+          ? 'da-rimborsare'
+          : departed
+            ? 'da-trattenere-o-richiedere'
+            : 'da-pagare';
     return { tenantId, delta, departed, action };
   });
   return {
     tenants,
     unassignedDelta: cents(emptyBeds(input.current) - emptyBeds(input.snapshot)),
   };
+}
+
+/**
+ * Plan 22: the rent not collected per tenant and month over `months` (the `rent` part of `canClosePeriod`):
+ * the row «Canone non incassato» of a period closed again after a reopening. Read from today's
+ * payments, which a closed period keeps still: a new payment for the month takes it away.
+ */
+export function rentNotCollected(input: {
+  tenancies: Tenancy[];
+  payments: Payment[];
+  months: YearMonth[];
+}): Map<string, { month: YearMonth; amount: Cents }[]> {
+  const owed = new Map<string, { month: YearMonth; amount: Cents }[]>();
+  for (const m of canClosePeriod({ ...input, pending: [] }).missing) {
+    if (m.kind === 'rent') {
+      owed.set(m.tenantId, [...(owed.get(m.tenantId) ?? []), { month: m.month, amount: m.amount }]);
+    }
+  }
+  return owed;
 }
 
 export type CloseMissing =
@@ -857,7 +1013,7 @@ export type CloseMissing =
 /**
  * Whether the period can be closed (R5): every rent and flat charge of `months` collected in full
  * with confirmed payments, and no item with months in the period still waiting for its debit
- * (for Berchet, the December TARI notice that covers September). `missing` lists what is not.
+ * (for Appartamento A, the December TARI notice that covers September). `missing` lists what is not.
  */
 export function canClosePeriod(input: {
   tenancies: Tenancy[];

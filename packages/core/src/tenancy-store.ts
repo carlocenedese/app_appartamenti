@@ -7,11 +7,12 @@
  */
 import { SettlementInputError, checkBeds, isPresent } from './conguaglio';
 import type { SettlementInputErrorCode } from './conguaglio';
-import { checkConsistency, commitChange } from './journal';
+import { commitChange, writesBlocked } from './journal';
 import type { Operation } from './journal';
 import {
   ApartmentSchema,
   ContractSchema,
+  NoteSchema,
   PaymentSchema,
   TenancySchema,
   TenantRecoverySchema,
@@ -22,6 +23,7 @@ import type { Cents } from './money';
 import { parseOrThrow } from './parse';
 import { addMonths, monthsInPeriod, isoDate, settlementPeriods } from './period';
 import type { YearMonth } from './period';
+import { recordDependents } from './references';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
@@ -38,7 +40,8 @@ export type TenancyRefusal =
   | 'no-contract'
   | 'tenancy-exists'
   | 'beds-conflict'
-  | 'has-recoveries';
+  | 'has-recoveries'
+  | 'tenancy-in-use';
 
 export type TenancyWriteResult =
   | { status: 'saved'; operationId: string; tenancyId: string }
@@ -49,6 +52,8 @@ export type TenancyWriteResult =
       /** `beds-conflict`: what `calcConguaglio` would throw, and the first month it would. */
       code?: SettlementInputErrorCode;
       month?: YearMonth;
+      /** `tenancy-in-use`: the payments, recoveries and contracts that lean on the stay, sorted. */
+      recordIds?: string[];
     };
 
 export interface SaveTenancyInput {
@@ -107,7 +112,7 @@ function tenancyRecord(fields: Record<string, unknown>): Tenancy | undefined {
 
 /**
  * The first bed conflict the written tenancies would make: only the months in which one of them is
- * present (a start month of some tenancy, where every overlap begins), so an old conflict
+ * present (a start month of some tenancy or of some beds, where every overlap begins), so an old conflict
  * elsewhere does not block a correction.
  */
 function bedsConflict(
@@ -117,8 +122,12 @@ function bedsConflict(
 ): { code: SettlementInputErrorCode; month?: YearMonth; tenancyIds: string[] } | undefined {
   const ids = new Set(written.map((t) => t.id));
   const after = [...stored.filter((t) => !ids.has(t.id)), ...written];
+  // Plan 22: the first month of each change of the beds («valido dal») too.
   const months = [
-    ...new Set(after.filter((t) => t.apartmentId === apartment.id).map((t) => t.from)),
+    ...new Set([
+      ...after.filter((t) => t.apartmentId === apartment.id).map((t) => t.from),
+      ...(apartment.earlierBeds ?? []).map((e) => addMonths(e.to, 1)),
+    ]),
   ]
     .filter((m) => written.some((t) => isPresent(t, m)))
     .sort(compareText);
@@ -243,7 +252,11 @@ const linked = (c: Contract, tenancyId: string): Contract =>
  * operation. Refused without writing, in this order: `inconsistent-store`; `invalid-tenancy` (an
  * id that is not `[A-Za-z0-9_-]{1,64}`, `to` before `from`, a negative rent or flat charge, an
  * expected deposit that is not positive); `unknown-apartment`; `unknown-tenant`; `unknown-contract`
- * (absent, deleted or of another apartment); `beds-conflict` (what `calcConguaglio` would throw).
+ * (absent, deleted or of another apartment); `beds-conflict` (what `calcConguaglio` would throw);
+ * for a live stay given another tenant or apartment, `tenancy-in-use` with the payments and
+ * recoveries its undo would leave without a stay, and for another apartment also the contracts
+ * that list it (make a new stay instead: review of 18 Nov 2026, U4); for a live stay whose months change,
+ * `has-recoveries` as `endTenancy`.
  */
 export async function saveTenancy(
   store: Store,
@@ -252,7 +265,7 @@ export async function saveTenancy(
   clock: () => string,
   newId: () => string,
 ): Promise<TenancyWriteResult> {
-  if ((await checkConsistency(store)).length > 0) return refuse('inconsistent-store');
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
   const { contractId, ...fields } = input;
   const record = ID.test(input.id) ? tenancyRecord({ ...fields, rev: 1 }) : undefined;
   if (record === undefined) return refuse('invalid-tenancy');
@@ -270,6 +283,35 @@ export async function saveTenancy(
   const conflict = bedsConflict(apartment, state.tenancies, [record]);
   if (conflict !== undefined) return refuseBeds(conflict);
   const before = state.tenancies.find((t) => t.id === record.id);
+  if (
+    isLive(before) &&
+    (before.tenantId !== record.tenantId || before.apartmentId !== record.apartmentId)
+  ) {
+    // Review of 18 Nov 2026 (U4): what the undo of the stay would leave behind, so a new stay.
+    const recordIds = [
+      ...(await tenancyUndoBlockers(store, [
+        { path: recordPath('tenancy', before.id), after: before },
+      ])),
+      // A contract lists the stay of its apartment: a correction of the tenant keeps it right.
+      ...(before.apartmentId === record.apartmentId
+        ? []
+        : (await recordDependents(store, [{ type: 'tenancy', id: before.id }])).map((r) => r.id)),
+    ];
+    if (recordIds.length > 0) {
+      return {
+        status: 'refused',
+        reason: 'tenancy-in-use',
+        recordIds: [...new Set(recordIds)].sort(compareText),
+      };
+    }
+  }
+  if (
+    isLive(before) &&
+    (before.from !== record.from || before.to !== record.to) &&
+    leavesRecovery(state, apartment, [record])
+  ) {
+    return refuse('has-recoveries');
+  }
   return write(
     store,
     record.id,
@@ -306,7 +348,7 @@ export async function endTenancy(
   clock: () => string,
   newId: () => string,
 ): Promise<TenancyWriteResult> {
-  if ((await checkConsistency(store)).length > 0) return refuse('inconsistent-store');
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
   const state = await loadState(store);
   const before = state.tenancies.find((t) => t.id === input.tenancyId);
   if (!isLive(before)) return refuse('unknown-tenancy');
@@ -356,7 +398,7 @@ export async function recordTakeover(
   clock: () => string,
   newId: () => string,
 ): Promise<TenancyWriteResult> {
-  if ((await checkConsistency(store)).length > 0) return refuse('inconsistent-store');
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
   const state = await loadState(store);
   const out = state.tenancies.find((t) => t.id === input.outTenancyId);
   if (!isLive(out)) return refuse('unknown-tenancy');
@@ -489,7 +531,8 @@ export type RoomSwapResult =
  * both stays end the month before; each tenant starts a stay (`idA`/`idB`, default
  * `<old id>-<month>`) in the other's room with their own end, flat charge and expected deposit (no
  * new deposit) and the rent given, else their own; both join the contract's `tenancyIds`; the rent
- * history and the takeovers are not touched. Warnings, never a rule: `swap-rent-unchanged` (a rent
+ * history and the takeovers are not touched; a private note on the contract tells the swap (H5,
+ * `note-<new id of A>`, undone with the rest). Warnings, never a rule: `swap-rent-unchanged` (a rent
  * not given and the two rents differ), `swap-forfait-unchanged` (the two flat charges differ: each
  * keeps their own, question 4). The same request is `unchanged`: compared without `to`, so a later
  * exit written on a new stay does not make it another request; a new stay unlinked since by
@@ -510,7 +553,7 @@ export async function recordRoomSwap(
   newId: () => string,
 ): Promise<RoomSwapResult> {
   const no = (reason: RoomSwapRefusal) => ({ status: 'refused', reason }) as const;
-  if ((await checkConsistency(store)).length > 0) return no('inconsistent-store');
+  if (await writesBlocked(store)) return no('inconsistent-store');
   const state = await loadState(store);
   const find = (id: string) =>
     state.tenancies.find((t) => t.id === id && isLive(t) && t.apartmentId === input.apartmentId);
@@ -625,6 +668,29 @@ export async function recordRoomSwap(
       ? undefined
       : bedsConflict(apartment, state.tenancies, [endedA, endedB, newA, newB]);
   if (conflict !== undefined) return refuseBeds(conflict);
+  // H5 (user1, 19 Nov 2026): the swap in the history of the contract, as a private note.
+  const name = (t: Tenancy) => state.tenants.find((x) => x.id === t.tenantId)?.name ?? t.tenantId;
+  const at = clock();
+  const note = parseOrThrow(
+    NoteSchema,
+    {
+      id: `note-${newA.id}`,
+      v: 1,
+      rev: 1,
+      targetType: 'contract',
+      targetId: contractA.id,
+      text:
+        `Scambio di posto dal ${month}: ${name(a)} dal posto ${a.room} al posto ${b.room}, ` +
+        `${name(b)} dal posto ${b.room} al posto ${a.room}.`,
+      profileId,
+      at,
+      visibleToTenants: false,
+    },
+    'note',
+  );
+  const noteBefore = (
+    await loadAll(store, 'note', NoteSchema, { includeDeleted: true })
+  ).records.find((n) => n.id === note.id);
   const result = await write(
     store,
     ids[0],
@@ -638,9 +704,10 @@ export async function recordRoomSwap(
         before: contractA,
         after: linked(linked(contractA, newA.id), newB.id),
       },
+      { path: recordPath('note', note.id), before: noteBefore, after: note },
     ],
     meta,
-    clock,
+    () => at,
     newId,
   );
   return result.status === 'saved'

@@ -73,6 +73,23 @@ describe('buildConguaglioWorkbook on the fixture', () => {
     expect(rowsOf(get('Versamenti conguaglio'))[0]).toEqual(EXCEL_HEADERS['Versamenti conguaglio']);
   });
 
+  it('marks the headers, the totals and the columns of the names (R408)', () => {
+    expect(book.sheets.map((s) => [s.header, s.freezeColumns])).toEqual([
+      [1, 0],
+      [1, 2],
+      [0, 2],
+      [0, 1],
+    ]);
+    for (const name of ['Bollette', 'Conguagli'] as const) {
+      const sheet = get(name);
+      expect(sheet?.totals?.map((r) => rowsOf(sheet)[r]?.[0])).toEqual(['Totale']);
+    }
+    expect(book.generatedOn).toBeUndefined();
+    expect(buildConguaglioWorkbook(fixtureInput(), isoDate('2026-11-20')).generatedOn).toBe(
+      '2026-11-20',
+    );
+  });
+
   it('writes the bills with typed cells', () => {
     const sheet = get('Bollette');
     const internet = sheet?.rows.find((r) => plain(r[0]) === 'Internet');
@@ -91,23 +108,23 @@ describe('buildConguaglioWorkbook on the fixture', () => {
       null,
     ]);
     const rows = rowsOf(sheet);
+    // The gas bill has no statement: to verify (B1), among the pending items, never paid.
     expect(rows.map((r) => r[0])).toEqual([
-      'Conguaglio provvisorio: voci in attesa 1',
+      'Conguaglio provvisorio: voci in attesa 2',
       'Tipo',
       'Elettricità',
       'Internet',
       'TARI',
       'Condominio',
-      'Gas',
       'Totale',
       undefined,
       'Voci in attesa di pagamento',
       'Tipo',
+      'Gas',
       'Acqua',
     ]);
-    expect(rows.find((r) => r[0] === 'Gas')?.[6]).toBe('assunta, non verificata');
     expect(rows.find((r) => r[0] === 'Elettricità')?.[11]).toBe(
-      'Bolletta a cavallo: € 60,00 nei mesi agosto–settembre 2026, fuori da questo periodo.',
+      'Bolletta a cavallo: € 60,01 nei mesi agosto–settembre 2026, fuori da questo periodo.',
     );
     expect(rows.find((r) => r[0] === 'Condominio')?.slice(1, 3)).toEqual([
       null,
@@ -124,7 +141,7 @@ describe('buildConguaglioWorkbook on the fixture', () => {
       ['C', 'Elena Prova', 'ott – feb', 5],
       ['C', 'Carla Prova', 'mar – set', 7],
       ['D', 'Dario Prova', 'gen – set', 9],
-      ['Posti vuoti (proprietà)', null, null, null],
+      ['Mesi senza inquilini', null, null, null],
       ['Totale', null, null, null],
     ]);
     const order = ['ten-a', 'ten-b', 'ten-e', 'ten-c', 'ten-d'];
@@ -240,7 +257,7 @@ describe('buildConguaglioWorkbook on the fixture', () => {
   it('says on top that the settlement is provisional (question 5)', () => {
     for (const name of ['Bollette', 'Conguagli']) {
       expect(get(name)?.rows[0]).toEqual([
-        { kind: 'text', value: 'Conguaglio provvisorio: voci in attesa 1' },
+        { kind: 'text', value: 'Conguaglio provvisorio: voci in attesa 2' },
       ]);
     }
     expect(rowsOf(get('Affitti versati'))[0]?.[0]).toBe('Posto');
@@ -249,10 +266,18 @@ describe('buildConguaglioWorkbook on the fixture', () => {
   it('lists the pending items at the bottom of the bills, with no amount (question 6)', () => {
     const rows = get('Bollette')?.rows ?? [];
     const t = (value: string) => ({ kind: 'text', value });
-    expect(rows.slice(-4)).toEqual([
+    expect(rows.slice(-5)).toEqual([
       [],
       [t('Voci in attesa di pagamento')],
       [t('Tipo'), t('Fornitore'), null, t('Periodo dal'), t('Periodo al'), t('Motivo')],
+      [
+        t('Gas'),
+        t('Gas Esempio'),
+        null,
+        { kind: 'date', value: '2027-01-01' },
+        { kind: 'date', value: '2027-02-28' },
+        t('da verificare'),
+      ],
       [
         t('Acqua'),
         t('Acqua Esempio'),
@@ -316,7 +341,7 @@ describe('buildConguaglioWorkbook variants', () => {
 
   it('has no pending list with nothing pending, and says 0 on top', () => {
     const input = fixtureInput();
-    input.bills = input.bills.filter((b) => b.id !== 'bill-acqua');
+    input.bills = input.bills.filter((b) => b.id !== 'bill-acqua' && b.id !== 'bill-gas');
     const rows = rowsOf(sheets(input).get('Bollette'));
     expect(rows[0]).toEqual(['Conguaglio provvisorio: voci in attesa 0']);
     expect(rows.at(-1)?.[0]).toBe('Totale');
@@ -326,9 +351,10 @@ describe('buildConguaglioWorkbook variants', () => {
     const input = fixtureInput();
     input.matches = input.matches.filter((m) => m.itemId !== 'inst-cond-1');
     const rows = rowsOf(sheets(input).get('Bollette'));
-    expect(rows[0]).toEqual(['Conguaglio provvisorio: voci in attesa 2']);
-    expect(rows.slice(-2)).toEqual([
+    expect(rows[0]).toEqual(['Conguaglio provvisorio: voci in attesa 3']);
+    expect(rows.slice(-3)).toEqual([
       ['Condominio', null, null, '2026-10-01', '2027-01-31', 'in attesa di pagamento'],
+      ['Gas', 'Gas Esempio', null, '2027-01-01', '2027-02-28', 'da verificare'],
       ['Acqua', 'Acqua Esempio', null, '2027-04-01', '2027-06-30', 'in attesa di pagamento'],
     ]);
   });
@@ -588,7 +614,7 @@ describe('paid, residual and status of the settlement (question 3)', () => {
     expect(settlementStatus(cents(10000), [csv(-2000)])).toBe('parziale');
   });
 
-  it('sums paid and residual in the total, and leaves the empty beds blank', () => {
+  it('sums paid and residual in the total, and leaves the months without tenants blank', () => {
     const rows = rowsOf(sheets().get('Conguagli'));
     const tenants = rows.slice(2, -2);
     const totale = rows.at(-1);
@@ -615,7 +641,9 @@ describe('excelFilePath (question 7)', () => {
 });
 
 describe('the bytes of the Excel', () => {
-  const bytes = writeXlsx(buildConguaglioWorkbook(fixtureInput()));
+  // R408: a fixed day for «Generato il».
+  const GENERATED_ON = isoDate('2026-11-20');
+  const bytes = writeXlsx(buildConguaglioWorkbook(fixtureInput(), GENERATED_ON));
 
   it('do not depend on the order of the input', () => {
     const next = mulberry32(11);
@@ -629,13 +657,13 @@ describe('the bytes of the Excel', () => {
       payments: shuffled(input.payments, next),
       tenants: shuffled(input.tenants, next),
     };
-    expect(writeXlsx(buildConguaglioWorkbook(mixed))).toEqual(bytes);
+    expect(writeXlsx(buildConguaglioWorkbook(mixed, GENERATED_ON))).toEqual(bytes);
   });
 
   it('are the same in every time zone', () => {
     // Run under TZ=Pacific/Auckland and TZ=America/Los_Angeles too: the hash must not move.
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(
-      'f1c08035e4aedea488a253b1338e7f729d9cc012f96f88c94aff79939dfc429e',
+      '4e70f789cf3a55d0fed7777c9115c5fd2d663ec7ac0e12286e645b0d6419a8c6',
     );
   });
 });

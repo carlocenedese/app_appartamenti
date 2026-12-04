@@ -4,7 +4,7 @@
  * (R113), and nothing for the same request on the same state. No amount or name in a summary.
  */
 import { imuDependents } from './imu';
-import { checkConsistency, commitChange } from './journal';
+import { commitChange, writesBlocked } from './journal';
 import {
   AccountSchema,
   ApartmentSchema,
@@ -24,6 +24,7 @@ import type { ISODate } from './period';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
+import { compareText } from './text';
 
 export interface SetImuYearInput {
   apartmentId: string;
@@ -62,7 +63,7 @@ export async function setImuYear(
   const refuse = (
     reason: Exclude<Extract<SetImuYearResult, { status: 'refused' }>['reason'], 'has-dependents'>,
   ) => ({ status: 'refused', reason }) as const;
-  if ((await checkConsistency(store)).length > 0) return refuse('inconsistent-store');
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
   const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
   if (!apartments.some((a) => a.id === input.apartmentId)) return refuse('unknown-apartment');
   const { rates, annualTotal } = input;
@@ -188,7 +189,7 @@ export async function assignImuF24(
 ): Promise<AssignImuF24Result> {
   const refuse = (reason: Extract<AssignImuF24Result, { status: 'refused' }>['reason']) =>
     ({ status: 'refused', reason }) as const;
-  if ((await checkConsistency(store)).length > 0) return refuse('inconsistent-store');
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
   const all = { includeDeleted: true };
   const tx = (await loadAll(store, 'transaction', BankTransactionSchema)).records.find(
     (t) => t.id === input.transactionId,
@@ -294,6 +295,26 @@ export async function assignImuF24(
           after: parseOrThrow(ImuRuleSchema, { ...r, validTo: dayBefore }, 'imuRule'),
         });
       }
+      // As in `confirmOutgoing`: a rule that ended before holds its own days, and the new one
+      // ends before the nearest one that starts later.
+      const next = rules
+        .filter(
+          (r): r is typeof r & { validFrom: ISODate } =>
+            r.deleted !== true &&
+            r.accountId === tx.accountId &&
+            r.key === key &&
+            r.validFrom !== undefined &&
+            r.validFrom > tx.date,
+        )
+        .sort((a, b) => compareText(a.validFrom, b.validFrom))[0];
+      const ended = rules.some(
+        (r) =>
+          r.deleted !== true &&
+          r.accountId === tx.accountId &&
+          r.key === key &&
+          r.validTo !== undefined &&
+          r.validTo < tx.date,
+      );
       ruleId = `imur-${tx.id}`;
       // The rule last: an interrupted assignment never leaves a rule without its class.
       changes.push({
@@ -308,7 +329,8 @@ export async function assignImuF24(
             accountId: tx.accountId,
             ...(key === undefined ? {} : { key }),
             f24Group: input.f24Group,
-            ...(closed.length > 0 ? { validFrom: tx.date } : {}),
+            ...(closed.length > 0 || next !== undefined || ended ? { validFrom: tx.date } : {}),
+            ...(next === undefined ? {} : { validTo: addDays(next.validFrom, -1) }),
           },
           'imuRule',
         ),

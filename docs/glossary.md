@@ -30,7 +30,7 @@ termini del dominio: va aggiornata quando ne compare uno nuovo, prima di usarlo 
 | permanenza, presenza                 | tenancy                                      | periodo in cui un inquilino occupa un posto, in mesi interi                  |
 | subentro                             | takeover                                     | un inquilino ne sostituisce un altro a metà periodo                          |
 | scambio di posto, scambio camera     | room swap                                    | due inquilini dello stesso contratto si scambiano i posti dal mese M         |
-| posto                                | bed, place                                   | divisore delle spese: numero di posti dell'appartamento                      |
+| posto                                | bed, place                                   | posto letto; le spese si dividono tra gli inquilini presenti, non per posto  |
 | caparra                              | security deposit                             | restituita con gli interessi legali, meno conguaglio e addebiti extra        |
 | caparra attesa                       | expected deposit                             | caparra chiesta al nuovo inquilino, dato della presenza inserito da user1    |
 | interessi legali                     | statutory interest                           | calcolati sulla caparra per anno                                             |
@@ -51,7 +51,7 @@ termini del dominio: va aggiornata quando ne compare uno nuovo, prima di usarlo 
 | rata                               | instalment                                                       | rata del condominio o del conguaglio                                                 |
 | preventivo                         | budget                                                           | preventivo del condominio                                                            |
 | consuntivo, bilancio               | final accounts                                                   | bilancio del condominio                                                              |
-| esercizio condominiale             | condominium fiscal year                                          | Berchet e Pulci da ottobre, Lovarini da maggio                                       |
+| esercizio condominiale             | condominium fiscal year                                          | Appartamento A e Appartamento C da ottobre, Appartamento B da maggio                 |
 | TARI                               | waste tax (TARI)                                                 | anno solare                                                                          |
 | quota di proprietà                 | owner's share                                                    | parte delle spese condominiali a carico del proprietario                             |
 | straordinaria                      | extraordinary                                                    | spesa condominiale straordinaria                                                     |

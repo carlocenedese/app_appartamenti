@@ -314,6 +314,8 @@ export async function registerProposal(
     bytes: Uint8Array;
     profileId: string;
     mode: 'manual' | 'auto';
+    /** Why, for the journal: the fields a person wrote by hand (plan 30). */
+    reason?: string;
   },
   clock: () => string,
 ): Promise<RegisterProposalResult> {
@@ -366,7 +368,10 @@ export async function registerProposal(
     profileId,
     () => at,
     () => operationId(`op-${proposal.bill.id}`, at),
-    { kind: `bill.register${suffix}` },
+    {
+      kind: `bill.register${suffix}`,
+      ...(input.reason === undefined ? {} : { reason: input.reason }),
+    },
   );
   if (registered.status !== 'registered') return registered; // written by someone in between
   return { status: 'registered', ids: [registered.bill.id], operationId: registered.operationId };

@@ -143,8 +143,7 @@ describe('loadDashboard', () => {
           counts: {
             'caparra:mancante': 1,
             // The same instalment in both lists: the two families are not to be summed (R264).
-            'condominio:assunta': 1,
-            'contratto:tenancy-outside-contract': 1,
+            'condominio:da-verificare': 1,
             'contratto:unknown-tenancy': 1,
             'movimento-senza-uso': 1,
             'scadenza-controllo:periodo-senza-estratto': 1,
@@ -287,12 +286,14 @@ describe('loadDashboard on the Excel fixture', () => {
     });
     if (result.status !== 'computed') throw new Error(result.reason);
     expect(result.settlements).toEqual([
-      { apartmentId: 'apt-nord', periodLabel: '2026-27', pending: 1, unassigned: 8894 },
+      // Plan 21: every month of the period has a tenant, so the owner bears nothing.
+      { apartmentId: 'apt-nord', periodLabel: '2026-27', pending: 2, unassigned: 0 },
     ]);
     expect(result.apartments).toEqual([
       {
         apartmentId: 'apt-nord',
-        counts: { 'conguaglio:posti-vuoti': 1, 'conguaglio:voci-in-attesa': 1 },
+        // F9 a: the fixture's stays have no end and no contract links them (user1, round 3).
+        counts: { 'conguaglio:voci-in-attesa': 2, 'presenza:oltre-il-contratto': 3 },
         consumptionThresholds: false,
       },
       { apartmentId: 'apt-sud', counts: {}, consumptionThresholds: false },
@@ -303,5 +304,87 @@ describe('loadDashboard on the Excel fixture', () => {
     expect(current.settlements.map((r) => [r.apartmentId, r.periodLabel])).toEqual([
       ['apt-nord', '2026-27'],
     ]);
+  });
+
+  it('counts the months with no tenant present, left to the owner (plan 21)', async () => {
+    const s = new MemoryStore();
+    const records = fixtureRecords();
+    // Only C (from March) and D (from January): October–December have nobody.
+    records.tenancy = (records.tenancy ?? []).filter((t) => ['tcy-c', 'tcy-d'].includes(t.id));
+    for (const [kind, list] of Object.entries(records) as [
+      RecordKind,
+      StoreRecords[RecordKind],
+    ][]) {
+      for (const record of list ?? []) {
+        await writeRecord(s, recordPath(kind, record.id), record, { expectedRev: null });
+      }
+    }
+    const result = await loadDashboard(s, {
+      today: isoDate('2027-10-15'),
+      soonDays: 30,
+      settlements: [{ apartmentId: 'apt-nord', periodLabel: '2026-27' }],
+    });
+    if (result.status !== 'computed') throw new Error(result.reason);
+    expect(result.settlements[0]?.unassigned).toBeGreaterThan(0);
+    expect(result.apartments[0]?.counts['conguaglio:mesi-senza-inquilini']).toBe(1);
+  });
+});
+
+describe('F9 a: a stay without end past its contract (user1, 19 Nov 2026)', () => {
+  it('counts presenza:oltre-il-contratto until a renewal or the exit is written', async () => {
+    const store = new MemoryStore();
+    const put = async (kind: RecordKind, record: { id: string } & Record<string, unknown>) =>
+      writeRecord(
+        store,
+        recordPath(kind, record.id),
+        { v: 1, rev: 1, ...record },
+        {
+          expectedRev: null,
+        },
+      );
+    await put('apartment', {
+      id: 'apt-z',
+      name: 'Appartamento Z',
+      locatore: 'L',
+      posti: 1,
+      annualitaStart: { month: 10, day: 1 },
+    });
+    await put('tenancy', {
+      id: 'tcy-z',
+      apartmentId: 'apt-z',
+      tenantId: 't-z',
+      from: '2025-10',
+      monthlyRent: 45000,
+      monthlyForfait: 3000,
+    });
+    await put('contract', {
+      id: 'ctr-z',
+      apartmentId: 'apt-z',
+      type: '1+1',
+      start: '2025-10',
+      end: '2026-09',
+      settlement: 'annuale',
+      tenancyIds: ['tcy-z'],
+    });
+    const count = async (today: string) => {
+      const r = await loadDashboard(store, { today: isoDate(today), settlements: [] });
+      if (r.status !== 'computed') throw new Error(r.status);
+      return r.apartments.find((a) => a.apartmentId === 'apt-z')?.counts[
+        'presenza:oltre-il-contratto'
+      ];
+    };
+    expect(await count('2026-09-15')).toBeUndefined();
+    expect(await count('2026-11-19')).toBe(1);
+    // A stay without end and with no contract of the tenant at all is counted too.
+    await put('tenancy', {
+      id: 'tcy-y',
+      apartmentId: 'apt-z',
+      tenantId: 't-y',
+      room: undefined,
+      from: '2026-03',
+      monthlyRent: 45000,
+      monthlyForfait: 3000,
+    });
+    expect(await count('2026-09-15')).toBe(1);
   });
 });

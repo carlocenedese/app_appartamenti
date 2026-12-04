@@ -128,7 +128,7 @@ export async function registerBill(
   profileId: string,
   clock: () => string,
   newId: () => string,
-  opts: { kind?: string } = {},
+  opts: { kind?: string; reason?: string } = {},
 ): Promise<RegisterBillResult> {
   const fileHash = await hashBytes(bytes);
   const record = parseOrThrow(BillSchema, { ...bill, v: 1, rev: 1, fileHash }, 'bill');
@@ -144,6 +144,7 @@ export async function registerBill(
       kind: opts.kind ?? 'register-bill',
       apartmentId: record.apartmentId,
       summary: `Registrata bolletta ${record.supplier} ${record.periodStart}–${record.periodEnd}`,
+      ...(opts.reason === undefined ? {} : { reason: opts.reason }),
       changes: [{ path, before: undefined, after: record }],
     },
     clock,
