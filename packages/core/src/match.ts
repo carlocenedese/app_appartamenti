@@ -31,14 +31,12 @@
 import { BillMatchSchema } from './model';
 import type { Account, BankTransaction, Bill, BillMatch, Instalment, Statement } from './model';
 import { commissionLinks, commissionParts } from './commission';
-import { pathsInForce } from './journal';
-import type { Operation } from './journal';
 import { cents } from './money';
 import type { Cents } from './money';
 import { daysBetween } from './period';
 import type { ISODate } from './period';
 import { splitSharedDebit } from './split';
-import { recordPath } from './store/records';
+import type { TakenBack } from './taken-back';
 import { compareText as byText, foldText } from './text';
 
 export type MatchItemType = BillMatch['itemType'];
@@ -66,10 +64,10 @@ export interface MatchInput {
    */
   existing: BillMatch[];
   /**
-   * Automatic matches cancelled by themselves (plan 64): never made again, and their movements
-   * are matched to another item only as a proposal.
+   * What a person took back (plan 64): those matches are never made again, and those movements
+   * are matched to another item only as a proposal (a commission, or a shared notice, not at all).
    */
-  cancelled?: readonly BillMatch[];
+  takenBack?: TakenBack;
 }
 
 export interface MatchResult {
@@ -304,17 +302,6 @@ export const matchId = (
   transactionId: string,
 ): string => `m-${item.itemType}-${item.itemId}-${part}-${transactionId}`;
 
-/** The deleted `matches` an operation in force cancelled by itself (`cancelAutomaticMatch`). */
-export function cancelledMatches(
-  matches: readonly BillMatch[],
-  operations: readonly Operation[],
-): BillMatch[] {
-  const deleted = matches.filter((m) => m.deleted === true);
-  if (deleted.length === 0) return [];
-  const paths = pathsInForce(operations, 'match.cancel-auto');
-  return deleted.filter((m) => paths.has(recordPath('match', m.id)));
-}
-
 /** Days a debit may come before and after the due date (R30). */
 export const MATCH_WINDOW = { daysBefore: 5, daysAfter: 10 } as const;
 
@@ -412,11 +399,14 @@ export function matchToTransactions(input: MatchInput): MatchResult {
     const days = daysBetween(t.date, node.ref);
     return t.apartmentId === node.account && -daysBefore <= days && days <= daysAfter;
   };
-  const cancelled = input.cancelled ?? [];
-  const cancelledPairs = new Set(cancelled.map((m) => matchId(m, 'amount', m.transactionId)));
-  const reviewed = new Set(cancelled.map((m) => m.transactionId));
+  const reviewed = (id: string): boolean => input.takenBack?.movements.has(id) === true;
+  // shortcut: the app confirms one item at a time, so a shared notice is never proposed on a
+  // movement taken back; upgrade when it confirms all its parts (R-G19).
   const isCancelled = (node: ItemNode, t: BankTransaction): boolean =>
-    node.members.some((member) => cancelledPairs.has(matchId(member, 'amount', t.id)));
+    (reviewed(t.id) && node.members.length > 1) ||
+    node.members.some(
+      (member) => input.takenBack?.matchIds.has(matchId(member, 'amount', t.id)) === true,
+    );
   const isExact = (node: ItemNode, t: BankTransaction): boolean =>
     node.expected !== 0 &&
     t.amount === -node.expected &&
@@ -439,7 +429,7 @@ export function matchToTransactions(input: MatchInput): MatchResult {
       // R2: the supplier must be in the description. Without it (a bill only) the pair is a
       // proposal for a person to confirm, not an automatic match.
       const confirmed =
-        !reviewed.has(t.id) && (node.supplier === undefined || namesSupplier(node.supplier, t));
+        !reviewed(t.id) && (node.supplier === undefined || namesSupplier(node.supplier, t));
       for (const member of node.members) {
         created.push(makeMatch(member, 'amount', t, member.amount, confirmed, 'auto'));
       }
@@ -482,6 +472,7 @@ export function matchToTransactions(input: MatchInput): MatchResult {
     transactions,
     sharedOf,
   )) {
+    if (reviewed(row.id)) continue;
     created.push(makeMatch(item, 'commission', row, amount, true, 'auto'));
   }
   const matches = [...kept, ...created].sort((a, b) => byText(a.id, b.id));

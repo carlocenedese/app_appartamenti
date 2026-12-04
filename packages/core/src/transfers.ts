@@ -45,7 +45,7 @@ export function reconcileTransfers(input: {
   transactions: BankTransaction[];
   transfers: Transfer[];
   used: ReadonlySet<string>;
-  /** Legs of an automatic transfer cancelled by itself: never automatic again (plan 64). */
+  /** The movements of what a person took back: never automatic again (plan 64). */
   undone?: ReadonlySet<string>;
 }): { transfers: TransferDraft[]; completed: Transfer[]; proposals: TransferProposal[] } {
   const accounts = input.accounts.filter((a) => a.deleted !== true);

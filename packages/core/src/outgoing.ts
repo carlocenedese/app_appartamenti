@@ -5,7 +5,7 @@
  */
 import { normaliseIban } from './iban';
 import { imuRates } from './imu';
-import { latestOperationByPath, pathsInForce } from './journal';
+import { latestOperationByPath, undoTargetOf } from './journal';
 import type { Operation } from './journal';
 import type {
   Account,
@@ -23,11 +23,11 @@ import type {
   SupplierProfile,
   Tenant,
 } from './model';
-import { cancelledMatches } from './match';
 import { payerKeyOf, validPayers } from './payers';
 import type { ISODate } from './period';
 import { MAX_PATTERN_INPUT } from './safe-pattern';
 import { recordPath } from './store/records';
+import { takenBack } from './taken-back';
 import { compareText, foldText } from './text';
 
 export type OutgoingReason =
@@ -200,7 +200,6 @@ export function reconcileOutgoing(input: OutgoingInput): {
 } {
   const latest = latestOperationByPath(input.operations);
   const operationById = new Map(input.operations.map((o) => [o.id, o]));
-  const cancelled = pathsInForce(input.operations, 'outgoing.cancel-auto');
   // As R118 for the payments (I5 of the final review): only the undo of a whole reconciliation
   // puts a deleted class back to normal; a cancel-auto in force in its history makes it `undone`.
   const isUndone = (c: MovementClass): boolean => {
@@ -209,13 +208,18 @@ export function reconcileOutgoing(input: OutgoingInput): {
     if (by?.kind === 'undo' && operationById.get(by.undoes ?? '')?.kind === 'outgoing.reconcile') {
       return false;
     }
-    return cancelled.has(path);
+    return input.operations.some(
+      (o) =>
+        o.kind === 'outgoing.cancel-auto' &&
+        o.changes.some((change) => change.path === path) &&
+        undoTargetOf(input.operations, o) !== undefined,
+    );
   };
   const undone = new Set(
     input.classes.filter((c) => c.deleted === true && isUndone(c)).map((c) => c.transactionId),
   );
-  // Plan 64: so is the movement of an automatic match cancelled by itself.
-  for (const m of cancelledMatches(input.matches, input.operations)) undone.add(m.transactionId);
+  // Plan 64: so is the movement of an automatic match or transfer taken back.
+  for (const id of takenBack(input.operations).movements) undone.add(id);
   const suppliers = [...input.bills, ...input.supplierProfiles]
     .filter((r) => r.deleted !== true)
     .map((r) => foldText(r.supplier))

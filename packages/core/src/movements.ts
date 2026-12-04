@@ -14,7 +14,9 @@ import {
   SupplySchema,
   BankTransactionSchema,
   BillMatchSchema,
+  BillSchema,
   HandConfirmationSchema,
+  InstalmentSchema,
   ImuYearSchema,
   MovementClassSchema,
   PaymentSchema,
@@ -36,7 +38,7 @@ import type {
 } from './model';
 import { payablesUsing } from './payable-store';
 import { recoveriesUsing } from './condo-store';
-import { legsTakenOff } from './transfer-store';
+import { legsTakenOff } from './taken-back';
 import { taxPaymentsUsing } from './tax-store';
 import { recordDependents } from './references';
 import type { RecordRef } from './references';
@@ -290,8 +292,26 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
       : legsTakenOff(change);
   });
   const uses = await liveUsesOf(store, movements);
-  if (operation.kind !== 'match.cancel-auto') return uses;
-  // Plan 64: nor if an item it brings back was matched, or confirmed by hand, otherwise since.
+  const auto = ['match.cancel-auto', 'transfer.cancel-auto'].includes(operation.kind);
+  if (!auto) return uses;
+  // Plan 64: nor if what it brings back would point at a record no longer there,
+  const has = new Set(
+    [
+      ...(await loadAll(store, 'transaction', BankTransactionSchema)).records,
+      ...(await loadAll(store, 'account', AccountSchema)).records,
+      ...(await loadAll(store, 'bill', BillSchema)).records,
+      ...(await loadAll(store, 'instalment', InstalmentSchema)).records,
+    ].map((r) => r.id),
+  );
+  const gone = operation.changes
+    .flatMap(({ before }) => {
+      const t = TransferSchema.safeParse(before);
+      const m = BillMatchSchema.safeParse(before);
+      if (m.success) return [m.data.itemId, m.data.transactionId];
+      return t.success ? [t.data.fromAccountId, t.data.toAccountId, ...legsOf(t.data)] : [];
+    })
+    .filter((id) => !has.has(id));
+  // nor if its item was matched, or confirmed by hand, otherwise since.
   const items = operation.changes.flatMap(({ before }) => {
     const m = BillMatchSchema.safeParse(before);
     return m.success && m.data.part === 'amount' ? [`${m.data.itemType} ${m.data.itemId}`] : [];
@@ -302,7 +322,7 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
     ),
     ...(await loadAll(store, 'handConfirmation', HandConfirmationSchema)).records,
   ].filter((r) => items.includes(`${r.itemType} ${r.itemId}`));
-  return [...new Set([...uses, ...paid.map((r) => r.id)])].sort(compareText);
+  return [...new Set([...uses, ...gone, ...paid.map((r) => r.id)])].sort(compareText);
 }
 
 export type ExcludeMovementResult =

@@ -10,7 +10,6 @@ import { commissionLinks } from './commission';
 import { commitChange, latestOperationByPath, readJournal, writesBlocked } from './journal';
 import {
   MATCH_WINDOW,
-  cancelledMatches,
   expectedDebit,
   matchToTransactions,
   sharedGroupProblem,
@@ -54,6 +53,7 @@ import { splitSharedDebit } from './split';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
+import { takenBack } from './taken-back';
 import { compareText } from './text';
 
 export interface MatchProposal {
@@ -128,8 +128,8 @@ async function loadMatchState(store: Store) {
     ),
     transactions: (await loadAll(store, 'transaction', BankTransactionSchema, all)).records,
     matches,
-    /** The automatic matches cancelled by themselves (plan 64). */
-    cancelled: cancelledMatches(matches, (await readJournal(store)).operations),
+    /** What a person took back (plan 64). */
+    takenBack: takenBack((await readJournal(store)).operations),
     classes,
     /** The live class of each movement. */
     classOf: new Map(live(classes).map((c) => [c.transactionId, c])),
@@ -225,9 +225,8 @@ export async function planMatch(store: Store) {
     window: MATCH_WINDOW,
     statementPeriods: statementPeriodsOf(state.accounts, state.statements),
     existing: state.matches,
-    cancelled: state.cancelled,
+    takenBack: state.takenBack,
   });
-  const cancelledTx = new Set(state.cancelled.map((m) => m.transactionId));
   const saved = new Set(live(state.matches).map((m) => m.id));
   const fresh = result.matches.filter((m) => !saved.has(m.id));
   const automatic = fresh.filter((m) => m.confirmed && m.by === 'auto');
@@ -255,7 +254,7 @@ export async function planMatch(store: Store) {
       .map((m) =>
         proposal(
           m,
-          cancelledTx.has(m.transactionId)
+          state.takenBack.movements.has(m.transactionId)
             ? 'undone'
             : m.amount === billAmount.get(m.itemId)
               ? 'no-supplier'
@@ -481,15 +480,17 @@ export async function cancelAutomaticMatch(
   const refuse = (reason: 'inconsistent-store' | 'unknown-match' | 'not-automatic') =>
     ({ status: 'refused', reason }) as const;
   if (await writesBlocked(store)) return refuse('inconsistent-store');
-  const matches = (await loadAll(store, 'match', BillMatchSchema)).records;
+  const state = await loadMatchState(store);
+  const matches = live(state.matches);
   const target = matches.find((m) => m.id === id);
   if (target === undefined) return refuse('unknown-match');
   const latest = latestOperationByPath((await readJournal(store)).operations);
   const automatic = (m: BillMatch): boolean =>
     latest.get(recordPath('match', m.id))?.kind === 'match.reconcile';
   if (!automatic(target)) return refuse('not-automatic');
-  const transactions = (await loadAll(store, 'transaction', BankTransactionSchema)).records;
-  const links = commissionLinks(transactions);
+  const transactions = live(state.transactions);
+  // As the matching linked them.
+  const links = commissionLinks(transactions.filter((t) => !state.used.has(t.id)));
   const debitOf = (m: BillMatch): string =>
     m.part === 'commission' ? (links.get(m.transactionId)?.id ?? m.transactionId) : m.transactionId;
   const debit = debitOf(target);

@@ -339,8 +339,8 @@ export async function undoAutomatic(
   }
   if (operation !== undefined && correctsInstalment(operation)) return 'refused-record';
   if (operation !== undefined && BY_HAND.has(operation.kind)) {
-    // A confirmed transfer changes only when Robin ties its other movement to it: a change with
-    // no «Annulla» of its own, so the refusal does not send the person to look for one.
+    // A confirmed transfer changes only when Robin ties its other movement to it, and stays held once
+    // that movement is taken off: its purpose changes by confirming the movement again (plan 64).
     // The estimates and the confirmations; the parts of a debit have their own words.
     const tax = operation.kind.startsWith('tax.') && operation.kind !== 'tax.assign';
     const refused = REMOVED.includes(operation.kind)
@@ -476,9 +476,9 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Registrazione annullata. Il PDF non è tornato in Da_smistare da solo: spostalo tu.',
   'undone-run': 'Annullato: i movimenti tornano in Da rivedere.',
   'partial-run':
-    'Annullato in parte: quello che è cambiato dopo, o da cui dipendono altri dati, resta com’è.',
+    'Annullato in parte: quello che è cambiato dopo, da cui dipendono altri dati o che è in un periodo chiuso resta com’è.',
   'refused-run':
-    'Non si può annullare: è cambiato dopo, altri dati dipendono da questi movimenti, o la cartella va controllata.',
+    'Non si può annullare: è cambiato dopo, altri dati dipendono da questi movimenti, il periodo è chiuso, o la cartella va controllata.',
   'undone-change': 'Annullato: la voce è tornata com’era prima.',
   'undone-new': 'Annullato: la voce non c’è più.',
   'undone-transfer': 'Annullato: la restituzione non c’è più.',
@@ -512,7 +512,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'refused-tax-payment':
     'Non si può annullare: è già stato annullato, l’assegnazione è stata cambiata dopo, o la cartella va controllata.',
   'refused-giro':
-    'Non si può annullare: è già stato annullato, Robin gli ha collegato l’altro movimento, o la cartella va controllata.',
+    'Non si può annullare: è già stato annullato, è cambiato dopo che Robin gli ha collegato l’altro movimento (lo scopo si cambia scollegandolo dalla riga «Riconciliati i giroconti» e confermandolo di nuovo), o la cartella va controllata.',
   'refused-change':
     'Non si può annullare: prima vanno annullate le modifiche fatte dopo su questa voce, o la cartella va controllata.',
   'undone-estimate': 'Annullato: le stime sono tornate com’erano prima.',

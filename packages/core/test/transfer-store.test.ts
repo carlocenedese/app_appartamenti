@@ -12,6 +12,7 @@ import {
   movementUses,
   readJournal,
   cancelAutomaticTransfer,
+  commitChange,
   recordManualTransfer,
   recordPath,
   recordSchemas,
@@ -389,6 +390,37 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
       expect(all[0]).not.toHaveProperty('oneOff');
       await undoOperation(store, 'k-1', 'p1', clock, ids('u'));
       expect((await transfers(store))[0]).toMatchObject({ purpose: 'saldo', oneOff: true });
+    });
+
+    it('a movement whose match was taken back is never a transfer by itself', async () => {
+      const store = await storeWith(...april, ...may);
+      await confirm(store, 'p-giro-o');
+      const match = BillMatchSchema.parse({
+        ...base,
+        id: 'm-bill-b-amount-o2',
+        itemType: 'bill',
+        itemId: 'b',
+        transactionId: 'o2',
+        transactionDate: '2027-05-03',
+        amount: 15000,
+        part: 'amount',
+        confirmed: true,
+        by: 'auto',
+      });
+      const path = recordPath('match', match.id);
+      const write = (kind: string, before: unknown, after: unknown, prefix: string) =>
+        commitChange(
+          store,
+          { profileId: 'p1', kind, summary: kind, changes: [{ path, before, after }] },
+          clock,
+          ids(prefix),
+        );
+      await write('match.reconcile', undefined, match, 'm');
+      await write('match.cancel-auto', match, undefined, 'n');
+      expect(await run(store)).toMatchObject({
+        written: 0,
+        proposals: [{ id: 'p-giro-o2', reason: 'undone' }],
+      });
     });
 
     it('writes nothing on a store the journal does not explain', async () => {

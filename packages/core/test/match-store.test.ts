@@ -723,6 +723,54 @@ describe('cancelAutomaticMatch (plan 64, R-G9)', () => {
     expect(await run(store, 's')).toMatchObject({ written: 0 });
   });
 
+  it('a commission taken back is not written again, whatever is confirmed on its debit', async () => {
+    const store = await build({
+      instalment: [instalment('i-a', '2027-01-20')],
+      transaction: [
+        { ...tx('tx-jan', '2027-01-22', -15000), dispCode: 'D1' },
+        { ...tx('tx-fee', '2027-01-22', -100), dispCode: 'D1' },
+      ],
+    });
+    expect(await run(store)).toMatchObject({ written: 2 });
+    await cancel(store, 'm-instalment-i-a-amount-tx-jan');
+    const part = {
+      itemType: 'instalment' as const,
+      itemId: 'i-a',
+      transactionId: 'tx-jan',
+      amount: cents(15000),
+      part: 'amount' as const,
+    };
+    // The same pair confirmed by hand: the match is back, the commission stays to review.
+    expect(await confirmMatch(store, { parts: [part] }, 'p1', clock, ids('k'))).toMatchObject({
+      status: 'confirmed',
+    });
+    expect(await run(store, 's')).toMatchObject({ written: 0 });
+  });
+
+  it('a shared notice is never proposed on a movement taken back', async () => {
+    const store = await matched({
+      instalment: [instalment('i-jan', '2027-01-20', 15000)],
+    });
+    await cancel(store, first);
+    const shared = { shared: { groupId: 'g', groupTotal: 15000, weight: 1 } };
+    for (const id of ['i-a', 'i-b']) {
+      await store.writeJsonAtomic(
+        recordPath('instalment', id),
+        recordSchemas.instalment.parse(instalment(id, '2027-01-20', 7500, shared)),
+      );
+    }
+    expect(await run(store, 's')).toMatchObject({ written: 0, proposals: [], ambiguous: [] });
+  });
+
+  it('is not brought back on an item no longer there', async () => {
+    const store = await matched();
+    await cancel(store, first);
+    const path = recordPath('instalment', 'i-jan');
+    const record = recordSchemas.instalment.parse(instalment('i-jan', '2027-01-20'));
+    await store.writeJsonAtomic(path, { ...record, deleted: true });
+    expect(await undoBlockedBy(store, 'x-1')).toEqual(['i-jan']);
+  });
+
   it('a payable paid by its movement holds it', async () => {
     const store = await matched();
     await store.writeJsonAtomic(

@@ -578,7 +578,7 @@ describe('an outgoing to classify (plan 48)', () => {
     for (const [over, words] of [
       [{ reason: 'no-counterparty' }, 'Uscita · senza controparte'],
       [{ reason: 'rule-conflict' }, 'Uscita · regole diverse ricordate per questa controparte'],
-      [{ reason: 'undone' }, 'Uscita · una classificazione automatica è stata annullata'],
+      [{ reason: 'undone' }, 'Uscita · un collegamento automatico è stato annullato'],
       [{ reason: 'f24', f24: true }, 'F24 · sempre da confermare'],
     ] as const) {
       input.rows = [expenseWith(over)];

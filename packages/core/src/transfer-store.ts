@@ -3,14 +3,7 @@
  * repayment recorded by hand, each one operation of the journal. Proposals are computed again at
  * every run. Nothing is written while `checkConsistency` reports a problem (R113).
  */
-import {
-  commitChange,
-  latestOperationByPath,
-  readJournal,
-  undoTargetOf,
-  writesBlocked,
-} from './journal';
-import type { Operation } from './journal';
+import { commitChange, latestOperationByPath, readJournal, writesBlocked } from './journal';
 import {
   AccountSchema,
   BankTransactionSchema,
@@ -21,26 +14,19 @@ import {
 } from './model';
 import type { BankTransaction, Transfer, TransferPurpose } from './model';
 import type { Cents } from './money';
-import { legsOf, movementUses } from './movements';
+import { movementUses } from './movements';
 import { parseOrThrow } from './parse';
 import type { ISODate } from './period';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
+import { takenBack } from './taken-back';
 import { compareText } from './text';
 import { draftOf, reconcileTransfers } from './transfers';
 import type { TransferDraft, TransferProposal } from './transfers';
 
 const plural = (n: number, one: string, many: string): string =>
   `${String(n)} ${n === 1 ? one : many}`;
-
-/** The legs the change of a `transfer.cancel-auto` took off. */
-export function legsTakenOff(change: Operation['changes'][number]): string[] {
-  const before = TransferSchema.safeParse(change.before);
-  const after = TransferSchema.safeParse(change.after);
-  const kept = after.success && after.data.deleted !== true ? legsOf(after.data) : [];
-  return before.success ? legsOf(before.data).filter((id) => !kept.includes(id)) : [];
-}
 
 /**
  * Every record the transfers read, deleted ones included; `used` are the movements with a use
@@ -55,17 +41,12 @@ async function loadTransferState(store: Store, alsoUsed: ReadonlySet<string> = n
     matches: (await loadAll(store, 'match', BillMatchSchema, all)).records,
     transfers,
   });
-  const { operations } = await readJournal(store);
   const state = {
     accounts: (await loadAll(store, 'account', AccountSchema, all)).records,
     transactions: (await loadAll(store, 'transaction', BankTransactionSchema, all)).records,
     transfers,
     used: new Set([...alsoUsed, ...uses.keys()]),
-    undone: new Set(
-      operations
-        .filter((o) => o.kind === 'transfer.cancel-auto' && undoTargetOf(operations, o))
-        .flatMap((o) => o.changes.flatMap(legsTakenOff)),
-    ),
+    undone: takenBack((await readJournal(store)).operations).movements,
   };
   return { ...state, result: reconcileTransfers(state) };
 }
