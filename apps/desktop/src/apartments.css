@@ -259,10 +259,12 @@
   text-transform: none;
 }
 /* Seven columns at 1024 px without scrolling. */
-.history-table :is(th, td) {
-  padding-inline: var(--spazio-4);
+@media (max-width: 1200px) {
+  .shell .history-table :is(th, td) {
+    padding-inline: var(--spazio-4);
+  }
 }
-.history-table thead th:last-child {
+.shell .history-table thead th:last-child {
   white-space: normal;
 }
 .history-table .list-detail {
