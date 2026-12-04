@@ -764,6 +764,13 @@ export async function tenancyUndoBlockers(
     return others.length > 0 ? others : (conflict?.tenancyIds ?? []);
   });
   if (clashes.length > 0) return [...new Set(clashes)].sort(compareText);
+  const sameEnd = new Set(
+    changes.flatMap(({ before, after }) => {
+      const was = TenancySchema.safeParse(before);
+      const is = TenancySchema.safeParse(after);
+      return was.success && is.success && was.data.to === is.data.to ? [was.data.id] : [];
+    }),
+  );
   // Rule 6 of 4 Dec 2026: an exit already written may be of a takeover that did not write it.
   const taken = (await loadAll(store, 'contract', ContractSchema)).records.flatMap((c) =>
     (c.takeovers ?? []).filter((o) => {
@@ -771,6 +778,7 @@ export async function tenancyUndoBlockers(
       return (
         was !== undefined &&
         !gone.has(o.inTenancyId) &&
+        !sameEnd.has(o.outTenancyId) &&
         (was.to === undefined || addMonths(was.to, 1) !== o.month)
       );
     }),
