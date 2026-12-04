@@ -272,6 +272,7 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
               );
             },
             () => {
+              if (mine !== turn) return;
               actions.toast('Non è stato possibile leggere la cartella. Riprova tra poco.');
               open.disabled = false;
               open.focus();

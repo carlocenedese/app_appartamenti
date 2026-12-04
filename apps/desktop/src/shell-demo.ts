@@ -1144,7 +1144,10 @@ export async function showShellDemo(): Promise<void> {
                 showExcel(outlet, apartmentId, true);
               },
               toast,
-              reload: () => showExcel(outlet, apartmentId, true),
+              // Never over the tab the person went to meanwhile.
+              reload: () => {
+                if (outlet.isConnected) showExcel(outlet, apartmentId, true);
+              },
             },
           });
         } else if (
