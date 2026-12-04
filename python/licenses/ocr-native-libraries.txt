@@ -252,7 +252,7 @@ Copyright (C) 2001 Leptonica.  All rights reserved.
 ==============================================================================
 ## libpng 1.6.59 (arm64) e 1.6.58 (x86_64)
 Licenza: libpng License v2
-Origine del testo: pnggroup/libpng 1.6.58, file LICENSE
+Origine del testo: pnggroup/libpng 1.6.58, file LICENSE (identico a quello della 1.6.59)
 ==============================================================================
 
 COPYRIGHT NOTICE, DISCLAIMER, and LICENSE
@@ -393,7 +393,7 @@ be appreciated.
 ==============================================================================
 ## libjpeg-turbo 3.2.1 (arm64) e 3.2.0 (x86_64)
 Licenza: IJG + BSD-3-Clause + Zlib
-Origine del testo: libjpeg-turbo 3.2.0, file LICENSE.md e README.ijg
+Origine del testo: libjpeg-turbo 3.2.0, file LICENSE.md e README.ijg (identici a quelli della 3.2.1)
 ==============================================================================
 
 libjpeg-turbo Licenses
@@ -902,7 +902,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ==============================================================================
 ## liblzma 5.8.4 (arm64) e 5.8.3 (x86_64)
 Licenza: 0BSD
-Origine del testo: xz 5.8.3, file COPYING.0BSD
+Origine del testo: xz 5.8.3, file COPYING.0BSD (identico a quello della 5.8.4)
 ==============================================================================
 
 Permission to use, copy, modify, and/or distribute this

@@ -1,6 +1,9 @@
 # OCR: librerie native e licenze delle ruote
 
-Stato: **inventario del 13 novembre 2026** (Task 1 del piano 2b-1, `docs/plans/2026-11-13-piano-2b-ocr.md`).
+Stato: **inventario del 13 novembre 2026, aggiornato il 4 dicembre 2026** per tesserocr 2.13.0 e
+pypdfium2 5.15.2: dove l'aggiornamento in fondo dice altro (versioni, minimo macOS 15.8), vale
+quello; il resto descrive le ruote di allora.
+Inventario del 13 novembre 2026 (Task 1 del piano 2b-1, `docs/plans/2026-11-13-piano-2b-ocr.md`).
 Esito: **macOS accettato; Windows rimandato per decisione di user1 del 13 novembre 2026**
 (vedi «Conclusione»); `python/THIRD_PARTY.md` e `CLAUDE.md` aggiornati di conseguenza.
 
@@ -30,7 +33,7 @@ nome del file. Tutto è stato cancellato a fine lavoro.
 - **Minimo macOS:** l'etichetta di tesserocr dice 15.0, ma il modulo `tesserocr.cpython-313-darwin.so`
   è compilato con `minos 15.7` (comando `LC_BUILD_VERSION`, entrambe le architetture); le librerie in
   `.dylibs` hanno `minos` tra 12.0 e 15.0. Che il modulo si carichi su macOS 15.0-15.6 è **non
-  verificato**: il minimo sicuro è 15.7. pypdfium2 (`libpdfium.dylib`) ha `minos 13.0`.
+  verificato**: il minimo sicuro è 15.7 (15.8 da tesserocr 2.13.0, vedi l'aggiornamento). pypdfium2 (`libpdfium.dylib`) ha `minos 13.0`.
 - `ita.traineddata`: repository `tesseract-ocr/tessdata_fast`, tag `4.1.0` (16 febbraio 2021);
   il file è lo stesso (blob git `edbffbe0e51892b240630b5eeabededa7e7c9c4f`) dal commit
   `923915d4ced2a7235221788285785a29c4a42d4a` (14 settembre 2017, «Initial import to github») fino
@@ -178,7 +181,7 @@ libiconv, libcharset, libxml2, ICU, libcurl, libssh2, libpsl, OpenSSL e ca-certi
 fonte delle librerie per Windows.
 
 **Verifica aperta (macOS):** l'etichetta della ruota dice 15.0 ma il modulo di tesserocr dichiara
-`minos 15.7`; se si carichi su macOS 15.0-15.6 è da provare. Fino ad allora il minimo sicuro è 15.7.
+`minos 15.7`; se si carichi su macOS 15.0-15.6 è da provare. Fino ad allora il minimo sicuro è 15.7; con tesserocr 2.13.0 è 15.8.
 
 ## Aggiornamento del 4 dicembre 2026: tesserocr 2.13.0, pypdfium2 5.15.2
 

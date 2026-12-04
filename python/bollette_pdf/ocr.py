@@ -116,7 +116,7 @@ def _load_engine(data_dir: str) -> Engine | None:
     except (OSError, ValueError):
         return None
     # One thread for a repeatable result; read by OpenMP when the library starts (the macOS wheel
-    # of tesserocr 2.12.0 is not linked to OpenMP, so this is only a guard).
+    # of tesserocr 2.13.0 is not linked to OpenMP, so this is only a guard).
     os.environ["OMP_THREAD_LIMIT"] = "1"
     try:
         import pypdfium2
