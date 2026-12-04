@@ -7,6 +7,7 @@ import {
   CATEGORY_ORDER,
   allocateBillToMonths,
   allocateInstalment,
+  SettlementInputError,
   calcConguaglio,
   isPresent,
   previousToTenants,
@@ -17,10 +18,20 @@ import type { ConguaglioInput, ConguaglioResult, CostCategory } from './conguagl
 import { apartmentFolder } from './accounts';
 import type { FreeDebit } from './condominio';
 import { safeWord } from './proposal';
-import type { Apartment, Bill, BillMatch, Instalment, Payment, Tenancy, Tenant } from './model';
+import { closingOf } from './closing';
+import type {
+  Apartment,
+  Bill,
+  BillMatch,
+  Instalment,
+  Payment,
+  PeriodClose,
+  Tenancy,
+  Tenant,
+} from './model';
 import { cents, formatEuro, splitCents } from './money';
 import type { Cents } from './money';
-import { annualitaRange, isoDate, lastDayOfMonth, monthsInPeriod } from './period';
+import { esercizioRange, isoDate, lastDayOfMonth, monthsInPeriod } from './period';
 import type { ISODate, YearMonth } from './period';
 import { MONTH_NAMES, monthRangeLabel } from './tari-note';
 import { compareText } from './text';
@@ -36,10 +47,8 @@ export interface ExcelItem {
   from: ISODate;
   to: ISODate;
   dueDate?: ISODate;
-  /** The dates of the debits matched to the amount, distinct and sorted; assumed ones excluded. */
+  /** The dates of the debits matched to the amount, distinct and sorted. */
   debitDates: ISODate[];
-  /** Every amount match is assumed (no statement covers it, R2). */
-  assumed: boolean;
   /** The amount debited; for a condominium instalment, the tenants' part (R8). */
   amount: Cents;
   commission: Cents;
@@ -78,7 +87,8 @@ export function excelItems(input: ConguaglioInput, result: ConguaglioResult): Ex
   const pending = new Set(result.pending.map((p) => `${p.itemType}\u0000${p.itemId}`));
   const matches = new Map<string, BillMatch[]>();
   for (const match of live(input.matches)) {
-    if (!match.confirmed) continue;
+    // An `assumed` match stored before B1 is no debit: the item is pending, «da verificare».
+    if (!match.confirmed || match.by === 'assumed') continue;
     const key = `${match.itemType}\u0000${match.itemId}`;
     matches.set(key, [...(matches.get(key) ?? []), match]);
   }
@@ -91,15 +101,12 @@ export function excelItems(input: ConguaglioInput, result: ConguaglioResult): Ex
     return {
       amount: total(amounts.map((m) => m.amount)),
       commission: total(all.filter((m) => m.part === 'commission').map((m) => m.amount)),
-      debitDates: [
-        ...new Set(amounts.filter((m) => m.by !== 'assumed').map((m) => m.transactionDate)),
-      ].sort(compareText),
-      assumed: amounts.length > 0 && amounts.every((m) => m.by === 'assumed'),
+      debitDates: [...new Set(amounts.map((m) => m.transactionDate))].sort(compareText),
     };
   };
 
   const billItem = (bill: Bill): ExcelItem => {
-    const { amount, commission, debitDates, assumed } = debits('bill', bill.id);
+    const { amount, commission, debitDates } = debits('bill', bill.id);
     const amounts = allocateBillToMonths(bill, amount);
     const commissions = allocateBillToMonths(bill, commission);
     const shares = amounts.map((share, i) => ({
@@ -119,7 +126,6 @@ export function excelItems(input: ConguaglioInput, result: ConguaglioResult): Ex
       to: bill.periodEnd,
       ...(bill.dueDate === undefined ? {} : { dueDate: bill.dueDate }),
       debitDates,
-      assumed,
       amount,
       commission,
       inPeriod: inside,
@@ -138,7 +144,7 @@ export function excelItems(input: ConguaglioInput, result: ConguaglioResult): Ex
   };
 
   const instalmentItem = (instalment: Instalment): ExcelItem => {
-    const { amount: paid, commission, debitDates, assumed } = debits('instalment', instalment.id);
+    const { amount: paid, commission, debitDates } = debits('instalment', instalment.id);
     const covered = monthRange(instalment.coversFrom, instalment.coversTo);
     const parts = allocateInstalment(
       instalment,
@@ -162,7 +168,6 @@ export function excelItems(input: ConguaglioInput, result: ConguaglioResult): Ex
       to: lastDayOfMonth(instalment.coversTo),
       dueDate: instalment.dueDate,
       debitDates,
-      assumed,
       amount: total(parts.map((p) => p.rata + p.conguaglioPrec)),
       commission,
       inPeriod: cents(inside),
@@ -171,7 +176,7 @@ export function excelItems(input: ConguaglioInput, result: ConguaglioResult): Ex
 
   const esercizioOf = (instalment: Instalment) =>
     instalment.kind === 'condominio' && apartment.condominioStart !== undefined
-      ? annualitaRange(instalment.esercizio, apartment.condominioStart)
+      ? esercizioRange(instalment.esercizio, apartment.condominioStart)
       : undefined;
 
   const bills = own(input.bills).filter(
@@ -208,6 +213,125 @@ export interface ExcelInput extends ConguaglioInput {
   tenants: Tenant[];
   /** The free outgoing movements, for the «duplicato» of the owners' file (R198). */
   freeDebits?: FreeDebit[];
+  /** The live closing of the period (R5), when it is closed. */
+  closing?: PeriodClose;
+  /**
+   * B5 (a), decided by user1 on 19 Nov 2026: rent paid in excess moved (`income.excess`) into a
+   * month of this closed period after its closing. Taken out of `payments`, it is a line of the
+   * supplementary settlement of the tenant (a credit), never the flat charge of the month.
+   */
+  excessMoved?: { paymentId: string; tenantId: string; amount: Cents }[];
+}
+
+/**
+ * The first row of the sheets (R171, answer 5 of user1): «Conguaglio provvisorio: voci in attesa
+ * N» when the period is not closed or has items waiting; otherwise «Conguaglio chiuso il
+ * GG/MM/AAAA», with «, inviato il GG/MM/AAAA» and «, da saldare N» or «, saldato» (F1), saying when
+ * the costs changed since the snapshot (a supplementary settlement, R5). The calculation shown is
+ * always today's (F2).
+ */
+export function settlementStateText(
+  closing: PeriodClose | undefined,
+  waiting: number,
+  flags: {
+    changed: boolean;
+    dataChanged: boolean;
+    toCheck?: boolean;
+    unsettled?: number;
+    differences?: number;
+    /** Plan 22: the tenants with a rent not collected still open. */
+    rentMissing?: number;
+  } = {
+    changed: false,
+    dataChanged: false,
+  },
+): string {
+  if (closing === undefined || waiting > 0) {
+    return `Conguaglio provvisorio: voci in attesa ${String(waiting)}`;
+  }
+  const date = (iso: string) => {
+    const [y, m, d] = iso.slice(0, 10).split('-');
+    return `${d ?? ''}/${m ?? ''}/${y ?? ''}`;
+  };
+  // F1: the steps after the closing, when user1 marked them. A tenant with only a difference left
+  // (G) is counted there, not also in «da saldare» (finding 5 of the third review).
+  const differences = flags.differences ?? 0;
+  const whole = (flags.unsettled ?? 0) - differences;
+  const steps = [
+    ...(closing.sentOn === undefined ? [] : [`inviato il ${date(closing.sentOn)}`]),
+    ...(closing.sentOn !== undefined && whole + differences === 0
+      ? ['saldato']
+      : closing.sentOn === undefined || whole === 0
+        ? []
+        : [`da saldare ${String(whole)}`]),
+    ...(differences > 0
+      ? [`saldato fino alla chiusura precedente, differenza da saldare ${String(differences)}`]
+      : []),
+  ];
+  const notes = [
+    ...(flags.changed ? ["dopo la chiusura c'è un conguaglio supplementare"] : []),
+    ...(flags.dataChanged ? ['dati cambiati dopo la chiusura, da controllare'] : []),
+    // Answer F, fourth round A: more flat charge than was due, never a credit.
+    ...(flags.toCheck === true ? ['forfait incassato in più, da verificare'] : []),
+    // Plan 22, answer 2: the rent not collected after a reopening, still open.
+    ...((flags.rentMissing ?? 0) > 0 ? [`canone non incassato ${String(flags.rentMissing)}`] : []),
+  ];
+  return `Conguaglio chiuso il ${date(closing.closedAt)}${steps.map((x) => `, ${x}`).join('')}${notes.length > 0 ? `: ${notes.join('; ')}` : ''}`;
+}
+
+/**
+ * What changed since the closing of the period (R5), for the first row of the files: the costs
+ * (`changed`, a supplementary settlement) and the other data of the snapshot (`dataChanged`).
+ * When the settlement cannot be computed both are true: the file says to check.
+ */
+export function closingFlags(
+  input: ConguaglioInput & { closing?: PeriodClose },
+  result?: ConguaglioResult,
+): {
+  changed: boolean;
+  dataChanged: boolean;
+  toCheck: boolean;
+  unsettled: number;
+  differences: number;
+  rentMissing: number;
+} {
+  const { closing } = input;
+  if (closing === undefined) {
+    return {
+      changed: false,
+      dataChanged: false,
+      toCheck: false,
+      unsettled: 0,
+      differences: 0,
+      rentMissing: 0,
+    };
+  }
+  let current = result;
+  if (current === undefined) {
+    try {
+      current = calcConguaglio(input);
+    } catch (error) {
+      if (!(error instanceof SettlementInputError)) throw error;
+      return {
+        changed: true,
+        dataChanged: true,
+        toCheck: false,
+        unsettled: 0,
+        differences: 0,
+        rentMissing: 0,
+      };
+    }
+  }
+  // The one computation of the settlement (fifth round): the counts of the first row too.
+  const since = closingOf(closing, current, input, isoDate(closing.closedAt.slice(0, 10)));
+  return {
+    changed: since.changed,
+    dataChanged: since.dataChanged,
+    toCheck: since.toCheck,
+    unsettled: since.unsettled.length,
+    differences: since.differences.length,
+    rentMissing: since.rentMissing,
+  };
 }
 
 type Span = { from: YearMonth; to: YearMonth };
@@ -301,6 +425,7 @@ const CATEGORY_LABELS: Record<CostCategory, string> = {
 const PENDING_REASONS: Record<string, string> = {
   '': 'in attesa di pagamento',
   'importo diverso': 'importo diverso',
+  'da verificare': 'da verificare',
   'parte della proprietà maggiore della rata': 'quota maggiore della rata',
 };
 
@@ -357,7 +482,7 @@ const dayMonthYear = (day: ISODate): string =>
  * is; a tenant of the period without a live `Tenant` throws `ExcelInputError`. No formula, no
  * deposit; the pending items only listed, with no amount (questions 1, 3, 6).
  */
-export function buildConguaglioWorkbook(input: ExcelInput): XlsxWorkbook {
+export function buildConguaglioWorkbook(input: ExcelInput, generatedOn?: ISODate): XlsxWorkbook {
   const result = calcConguaglio(input);
   const { apartment, period } = input;
   const names = new Map(live(input.tenants).map((t) => [t.id, t.name]));
@@ -398,13 +523,14 @@ export function buildConguaglioWorkbook(input: ExcelInput): XlsxWorkbook {
     date(item.from),
     date(item.to),
     date(item.dueDate),
-    text(item.assumed ? 'assunta, non verificata' : item.debitDates.map(dayMonthYear).join(', ')),
+    text(item.debitDates.map(dayMonthYear).join(', ')),
     euro(item.amount),
     euro(item.commission),
     euro(item.inPeriod),
     text(item.fileName),
     text(item.note),
   ]);
+  const billTotal = bollette.length;
   bollette.push([
     text('Totale'),
     ...Array<null>(6).fill(null),
@@ -528,16 +654,19 @@ export function buildConguaglioWorkbook(input: ExcelInput): XlsxWorkbook {
       text(settlementStatus(t.due, paidBy(t.tenantId))),
     ];
   });
-  // The empty beds (question 4): with them Spese + Condominio of the total is the bills' total.
+  // The months with no tenant present, left to the owner (question 4, plan 21): with them Spese +
+  // Condominio of the total is the bills' total.
   const empty = result.unassignedByBucket;
   const emptyBeds = [empty.spese + empty.commissione, empty.rata + empty.conguaglioPrec];
   conguagli.push([
-    text('Posti vuoti (proprietà)'),
+    // A period closed before plan 21 still splits over the beds (R363): its row is the empty beds.
+    text(input.split === 'beds' ? 'Posti vuoti (proprietà)' : 'Mesi senza inquilini'),
     null,
     null,
     null,
     ...emptyBeds.map((v) => euro(cents(v))),
   ]);
+  const settlementTotal = conguagli.length;
   conguagli.push([
     text('Totale'),
     null,
@@ -580,25 +709,49 @@ export function buildConguaglioWorkbook(input: ExcelInput): XlsxWorkbook {
 
   const header = (name: ExcelSheetName, extra: string[] = []): XlsxCell[] =>
     [...EXCEL_HEADERS[name], ...extra].map((value) => ({ kind: 'text', value }));
-  // Question 5: with no closing (R5) in the model yet, no period is closed (R171).
+  // Question 5, R171: provisional unless closed (R5) with nothing waiting.
+  const closing = input.closing;
   const provisional: XlsxCell[] = [
     {
       kind: 'text',
-      value: `Conguaglio provvisorio: voci in attesa ${String(result.pending.length)}`,
+      value: settlementStateText(closing, result.pending.length, closingFlags(input, result)),
     },
   ];
+  // R408: the header bold and frozen with the rows above it, the columns of the names frozen, the
+  // totals (indexes in `rows`) bold.
   const sheet = (
     name: ExcelSheetName,
     rows: (XlsxCell | null)[][],
-    extra?: string[],
-    top: XlsxCell[][] = [],
-  ) => ({ name, rows: [...top, header(name, extra), ...rows] }) satisfies XlsxSheet;
+    {
+      extra,
+      top = [],
+      totals = [],
+      freezeColumns = 0,
+    }: {
+      extra?: string[];
+      top?: XlsxCell[][];
+      totals?: number[];
+      freezeColumns?: number;
+    } = {},
+  ) =>
+    ({
+      name,
+      rows: [...top, header(name, extra), ...rows],
+      header: top.length,
+      totals: totals.map((t) => top.length + 1 + t),
+      freezeColumns,
+    }) satisfies XlsxSheet;
   return {
+    ...(generatedOn === undefined ? {} : { generatedOn }),
     sheets: [
-      sheet('Bollette', bollette, [], [provisional]),
-      sheet('Conguagli', conguagli, [], [provisional]),
-      sheet('Affitti versati', affitti, months.map(monthWithYear)),
-      sheet('Versamenti conguaglio', versamenti),
+      sheet('Bollette', bollette, { top: [provisional], totals: [billTotal] }),
+      sheet('Conguagli', conguagli, {
+        top: [provisional],
+        totals: [settlementTotal],
+        freezeColumns: 2,
+      }),
+      sheet('Affitti versati', affitti, { extra: months.map(monthWithYear), freezeColumns: 2 }),
+      sheet('Versamenti conguaglio', versamenti, { freezeColumns: 1 }),
     ],
   };
 }

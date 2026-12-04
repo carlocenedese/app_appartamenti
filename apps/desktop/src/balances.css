@@ -1,0 +1,82 @@
+/*
+ * «Saldo tra conti» (balances.ts; Figma 16). The tile comes from bills.css, the panel and its
+ * slot from payables.css and settlement.css. Loaded only with the frame.
+ */
+.balances .page-head {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.bill-bank {
+  --fondo: var(--categoria-banca-fondo);
+  --segno: var(--categoria-banca-segno);
+  --icon: url('./assets/bill-bank.svg');
+}
+/* The head and each item have their own padding: the rules between them reach the border. */
+.shell .balance-card {
+  gap: 0;
+  padding: 0;
+}
+.balance-head {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+  padding: var(--spazio-16) var(--spazio-20);
+}
+.balance-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+.shell .balance-title {
+  font-size: var(--tipo-corpo);
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+.balance-amount {
+  flex: none;
+  font-size: var(--tipo-cifra);
+  font-weight: var(--peso-forte);
+  line-height: 1.15;
+  letter-spacing: -0.48px;
+  white-space: nowrap;
+}
+/* REGOLE §5: zero in «in regola», above zero in «da fare»; no icon. */
+.balance-amount.open {
+  color: var(--stato-da-fare-testo);
+}
+.balance-amount.settled {
+  color: var(--stato-in-regola-testo);
+}
+.balance-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Under the names of the pair: past the tile and its gap. */
+.balance-line {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-16);
+  padding: var(--spazio-12) var(--spazio-20) var(--spazio-12)
+    calc(var(--spazio-20) + 28px + var(--spazio-12));
+  border-top: 1px solid var(--neutri-filo);
+}
+.balance-date {
+  flex: none;
+  width: 92px;
+  color: var(--testo-secondario);
+}
+.balance-what {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+.balance-line .amount {
+  flex: none;
+  font-weight: var(--peso-forte);
+  white-space: nowrap;
+}

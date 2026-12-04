@@ -1,0 +1,689 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TaxReason } from '@bollette/core';
+import { assignedText, discrepancyText, lineDetail, renderTaxes, signed } from '../src/taxes';
+import type { TaxActions, TaxesState } from '../src/taxes';
+import type { TaxDebit, TaxLine, TaxpayerView } from '../src/taxes-data';
+
+// Amounts as plain numbers: the brand is of the core.
+const line = (over: Record<string, unknown>): TaxLine =>
+  ({
+    voce: 'tari',
+    state: 'in-linea',
+    reasons: [],
+    proposals: [],
+    estimates: {},
+    ...over,
+  }) as unknown as TaxLine;
+const ELENA: TaxpayerView = {
+  taxpayer: 'Elena',
+  apartments: [
+    { id: 'demo-2', name: 'Corte degli Olmi 2' },
+    { id: 'demo-1', name: 'Via dei Tigli 4' },
+  ],
+  noEstimates: false,
+  canCopy: false,
+  debits: [],
+  rows: [
+    line({
+      voce: 'cedolare',
+      state: 'da-verificare',
+      reasons: ['missing-estimate', 'no-expected-source'],
+      paid: 0,
+      proposals: [
+        { apartmentId: 'demo-1', apartment: 'Via dei Tigli 4', amount: 216000 },
+        { apartmentId: 'demo-2', apartment: 'Corte degli Olmi 2', amount: 144000 },
+      ],
+    }),
+    line({
+      voce: 'imu',
+      estimate: 160000,
+      paid: 80000,
+      expected: 80000,
+      difference: 0,
+      estimates: { 'demo-1': 100000, 'demo-2': 60000 },
+    }),
+    line({
+      voce: 'registro',
+      state: 'discrepanza',
+      estimate: 6700,
+      paid: 13400,
+      expected: 0,
+      difference: 6700,
+    }),
+    line({
+      voce: 'tari',
+      state: 'confermata',
+      estimate: 20000,
+      paid: 20208,
+      expected: 0,
+      difference: 208,
+    }),
+    line({
+      voce: 'condominio',
+      state: 'da-verificare',
+      reasons: ['rule-undecided'],
+      estimate: 56000,
+      paid: 0,
+      expected: 0,
+    }),
+  ],
+};
+const PAOLO: TaxpayerView = {
+  taxpayer: 'Paolo',
+  apartments: [{ id: 'demo-3', name: 'Vicolo del Pozzo 7' }],
+  noEstimates: true,
+  canCopy: true,
+  debits: [],
+  rows: [
+    line({
+      voce: 'imu',
+      state: 'discrepanza',
+      estimate: 60000,
+      paid: 29800,
+      expected: 23900,
+      difference: -6300,
+      annualDifference: -300,
+    }),
+  ],
+};
+const done = { ok: true, text: 'Fatto.' };
+const actions = (over: Partial<TaxActions> = {}): TaxActions => ({
+  estimate: vi.fn(() => Promise.resolve(done)),
+  copy: vi.fn(() => Promise.resolve(done)),
+  confirm: vi.fn(() => Promise.resolve(done)),
+  assign: vi.fn(() => Promise.resolve(done)),
+  unassign: vi.fn(() => Promise.resolve(done)),
+  exportFile: vi.fn(() => Promise.resolve(done)),
+  toast: vi.fn(),
+  reload: vi.fn(),
+  ...over,
+});
+const ready = (over: Record<string, unknown> = {}): TaxesState =>
+  ({
+    actions: actions(),
+    kind: 'ready',
+    year: '2026',
+    thisYear: '2026',
+    years: ['2026', '2025'],
+    tables: [ELENA, PAOLO],
+    onYear: vi.fn(),
+    onTaxpayer: vi.fn(),
+    ...over,
+  }) as TaxesState;
+
+let outlet: HTMLElement;
+beforeEach(() => {
+  document.body.replaceChildren();
+  outlet = document.createElement('main');
+  document.body.append(outlet);
+});
+const cells = () =>
+  [...outlet.querySelectorAll('tbody tr')].map((tr) =>
+    [...tr.children].map((td) =>
+      td.classList.contains('state')
+        ? (td.querySelector('[role=img]')?.getAttribute('aria-label') ?? '')
+        : td.classList.contains('voce')
+          ? (td.querySelector('.list-title-plain')?.textContent ?? '')
+          : td.textContent,
+    ),
+  );
+const notices = () => [...outlet.querySelectorAll('.taxes-notice p')].map((n) => n.textContent);
+const button = (text: string) =>
+  [...outlet.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === text);
+const type = (id: string, value: string) => {
+  const input = outlet.querySelector<HTMLInputElement>(`#${id}`);
+  if (input === null) throw new Error(`no ${id}`);
+  input.value = value;
+};
+const submit = () =>
+  outlet.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe('«Tasse e stime» (plan 49)', () => {
+  it('writes a difference with its sign', () => {
+    expect([signed(6700 as never), signed(-6300 as never), signed(0 as never)]).toEqual([
+      '+ € 67,00',
+      '- € 63,00',
+      '€ 0,00',
+    ]);
+  });
+
+  it('has a sentence for each reason of the core', () => {
+    const reasons: TaxReason[] = [
+      'missing-estimate',
+      'imu-mixed-taxpayers',
+      'imu-expected-missing',
+      'imu-to-check',
+      'imu-year-open',
+      'assumed-payment',
+      'stale-assignment',
+      'unassigned-tax-movement',
+      'no-expected-source',
+      'expected-amount-missing',
+      'payable-paid-outside',
+      'payable-and-payment',
+      'rule-undecided',
+    ];
+    const said = reasons.map((r) => lineDetail(line({ reasons: [r] }))[0] ?? '');
+    expect(new Set(said).size).toBe(reasons.length);
+    expect(said.every((text) => text.length > 10 && !text.includes('undefined'))).toBe(true);
+    // Several reasons on a row: all of them, in the order of the core.
+    expect(lineDetail(ELENA.rows[0] as TaxLine)).toEqual([
+      'manca la stima di inizio anno di almeno un appartamento; in Scadenze e pagamenti non c’è una voce per l’anno scelto, o ce n’è una senza anno',
+      // What the contracts suggest: beside, never in the column of the estimate.
+      'stima proposta dai contratti, da confermare: Via dei Tigli 4 € 2.160,00, Corte degli Olmi 2 € 1.440,00',
+    ]);
+    expect(lineDetail(PAOLO.rows[0] as TaxLine)).toEqual([
+      'F24 dell’anno rispetto al totale annuo atteso: - € 3,00',
+    ]);
+    // What each of these says must be true in every case the core raises it for.
+    expect(said[3]).toBe(
+      'un F24 dell’IMU è da controllare: non ancora contabilizzato, diverso dall’atteso, o senza l’importo atteso della sua rata',
+    );
+    expect(said[11]).toBe(
+      'una scadenza e un pagamento assegnato alla stessa voce potrebbero essere lo stesso denaro',
+    );
+  });
+
+  it('says what a discrepancy is, above or under the estimate', () => {
+    expect(discrepancyText(ELENA.rows[2] as TaxLine)).toBe(
+      'Imposta di registro e proroghe: € 67,00 più della stima, tra pagato e ancora previsto. È solo un avviso: non blocca nulla.',
+    );
+    expect(discrepancyText(PAOLO.rows[0] as TaxLine)).toBe(
+      'IMU: € 63,00 meno della stima, tra pagato e ancora previsto; gli F24 dell’anno sono € 3,00 meno del totale annuo atteso. È solo un avviso: non blocca nulla.',
+    );
+    // The state can come from the IMU annual check alone: a zero difference is not «meno».
+    expect(
+      discrepancyText(
+        line({ voce: 'imu', state: 'discrepanza', difference: 0, annualDifference: 3000 }),
+      ),
+    ).toBe(
+      'IMU: gli F24 dell’anno sono € 30,00 più del totale annuo atteso. È solo un avviso: non blocca nulla.',
+    );
+  });
+
+  it('draws the five voci of the first taxpayer with the state of the core', () => {
+    renderTaxes(outlet, ready());
+    expect(outlet.querySelector('h1')?.textContent).toBe('Tasse e stime');
+    expect(outlet.querySelector('caption')?.textContent).toBe('Tasse e stime di Elena, 2026');
+    expect(
+      [...outlet.querySelectorAll('thead th')].map((th) => th.firstChild?.textContent),
+    ).toEqual([
+      'Voce',
+      'Stima di inizio anno',
+      'Pagato finora',
+      'Ancora previsto',
+      'Differenza',
+      'Stato',
+      'Azione',
+    ]);
+    expect(cells()).toEqual([
+      // No estimate: to type; nothing expected is known, nor a difference.
+      ['Cedolare secca', 'da inserire', '€ 0,00', '—', '—', 'Da verificare', 'Stima'],
+      ['IMU', '€ 1.600,00', '€ 800,00', '€ 800,00', '€ 0,00', 'In linea', 'Stima'],
+      [
+        'Imposta di registro e proroghe',
+        '€ 67,00',
+        '€ 134,00',
+        '€ 0,00',
+        '+ € 67,00',
+        'Discrepanza',
+        'Stima',
+      ],
+      ['TARI', '€ 200,00', '€ 202,08', '€ 0,00', '+ € 2,08', 'Differenza confermata', 'Stima'],
+      [
+        'Condominio, quota proprietario',
+        '€ 560,00',
+        '€ 0,00',
+        '€ 0,00',
+        '—',
+        'Da verificare',
+        'Stima',
+      ],
+    ]);
+    // One shape for each meaning: other than expected is the half circle, not the triangle.
+    expect([...outlet.querySelectorAll('tbody .state [role=img]')].map((s) => s.className)).toEqual(
+      [
+        'sign sign-todo',
+        'sign sign-ok',
+        'sign sign-partial',
+        'sign sign-ok-soft',
+        'sign sign-todo',
+      ],
+    );
+    expect(outlet.querySelector('.taxes-who .muted')?.textContent).toBe(
+      'Corte degli Olmi 2 e Via dei Tigli 4',
+    );
+    // Only the discrepancy still open is a warning: the confirmed one is not.
+    expect(notices()).toEqual([discrepancyText(ELENA.rows[2] as TaxLine)]);
+    // Nothing the core does not give.
+    expect(outlet.querySelector('tfoot')).toBeNull();
+    // The voce is the header of its row.
+    expect([...outlet.querySelectorAll('tbody th')].map((th) => th.getAttribute('scope'))).toEqual([
+      'row',
+      'row',
+      'row',
+      'row',
+      'row',
+    ]);
+    expect(outlet.querySelector('.page-note')?.textContent).toBe(
+      'Differenza = pagato + ancora previsto − stima. Il pagato viene dall’estratto conto e da quello che hai segnato come pagato a mano, l’ancora previsto da Scadenze e pagamenti.',
+    );
+  });
+
+  it('changes taxpayer without reading again, and says a negative difference in red', () => {
+    const onTaxpayer = vi.fn();
+    renderTaxes(outlet, ready({ onTaxpayer }));
+    const radios = [...outlet.querySelectorAll<HTMLInputElement>('input[name=taxes-taxpayer]')];
+    expect(radios.map((r) => [r.value, r.checked])).toEqual([
+      ['Elena', true],
+      ['Paolo', false],
+    ]);
+    radios[1]?.click();
+    expect(onTaxpayer).toHaveBeenCalledWith('Paolo');
+    expect(outlet.querySelector('caption')?.textContent).toBe('Tasse e stime di Paolo, 2026');
+    expect(cells()).toEqual([
+      ['IMU', '€ 600,00', '€ 298,00', '€ 239,00', '- € 63,00', 'Discrepanza', 'Stima'],
+    ]);
+    expect(outlet.querySelector('tbody .amount.negative')?.textContent).toBe('- € 63,00');
+    expect(notices()).toEqual([
+      'Per il 2026 non c’è ancora nessuna stima di inizio anno per Vicolo del Pozzo 7: senza stime Robin non può confrontare.',
+      discrepancyText(PAOLO.rows[0] as TaxLine),
+    ]);
+  });
+
+  it('opens on the taxpayer kept by the frame, and on the first when it is gone', () => {
+    renderTaxes(outlet, ready({ taxpayer: 'Paolo' }));
+    expect(outlet.querySelector('caption')?.textContent).toBe('Tasse e stime di Paolo, 2026');
+    renderTaxes(outlet, ready({ taxpayer: 'Nessuno' }));
+    expect(outlet.querySelector('caption')?.textContent).toBe('Tasse e stime di Elena, 2026');
+  });
+
+  it('the start-of-year warning is about the year of today only', () => {
+    renderTaxes(outlet, ready({ year: '2025', taxpayer: 'Paolo' }));
+    expect(notices()).toEqual([discrepancyText(PAOLO.rows[0] as TaxLine)]);
+  });
+
+  it('with one taxpayer there is nothing to choose', () => {
+    renderTaxes(outlet, ready({ tables: [ELENA] }));
+    expect(outlet.querySelector('.segmented')).toBeNull();
+    expect(outlet.querySelector('.taxes-who strong')?.textContent).toBe('Elena');
+  });
+
+  it('asks the frame for another year, and takes the focus back on the choice', () => {
+    const onYear = vi.fn();
+    renderTaxes(outlet, ready({ focusYear: true, onYear }));
+    const year = outlet.querySelector<HTMLSelectElement>('.page-head select');
+    expect([year?.getAttribute('aria-label'), year?.value, document.activeElement]).toEqual([
+      'Anno',
+      '2026',
+      year,
+    ]);
+    expect([...(year?.options ?? [])].map((o) => o.value)).toEqual(['2026', '2025']);
+    if (year === null) throw new Error('no year');
+    year.value = '2025';
+    year.dispatchEvent(new Event('change'));
+    expect(onYear).toHaveBeenCalledExactlyOnceWith('2025');
+  });
+
+  // --- The writes (plan 50) -----------------------------------------------------------------------
+  it('«Stima»: a field for each apartment, and only what changes is written', async () => {
+    const act = actions();
+    renderTaxes(outlet, ready({ actions: act }));
+    const imu = outlet.querySelector<HTMLButtonElement>(
+      'button[aria-label="Stima di inizio anno: IMU"]',
+    );
+    imu?.click();
+    expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(
+      'Stima di inizio anno: IMU, 2026',
+    );
+    expect(document.activeElement).toBe(outlet.querySelector('[role=dialog] h2'));
+    // The estimate each apartment has.
+    expect(
+      [...outlet.querySelectorAll<HTMLInputElement>('[role=dialog] input')].map((i) => [
+        outlet.querySelector(`label[for=${i.id}]`)?.textContent,
+        i.value,
+      ]),
+    ).toEqual([
+      ['Corte degli Olmi 2', '600,00'],
+      ['Via dei Tigli 4', '1.000,00'],
+    ]);
+    // Emptied: taken away (plan 63).
+    type('stima-0', '');
+    submit();
+    expect(act.estimate).toHaveBeenCalledExactlyOnceWith('imu', [
+      { apartmentId: 'demo-2', apartment: 'Corte degli Olmi 2' },
+    ]);
+    await settled();
+    vi.mocked(act.estimate).mockClear();
+    vi.mocked(act.reload).mockClear();
+    // Zero is an estimate; the other field is as it was: not written.
+    type('stima-0', '0');
+    submit();
+    expect(act.estimate).toHaveBeenCalledExactlyOnceWith('imu', [
+      { apartmentId: 'demo-2', apartment: 'Corte degli Olmi 2', amount: 0 },
+    ]);
+    await settled();
+    expect(act.toast).toHaveBeenCalledWith('Fatto.');
+    expect(act.reload).toHaveBeenCalledOnce();
+  });
+
+  it('«Stima» without estimates: empty stays without, and the contracts only suggest', () => {
+    const act = actions();
+    renderTaxes(outlet, ready({ actions: act }));
+    outlet
+      .querySelector<HTMLButtonElement>('button[aria-label="Stima di inizio anno: Cedolare secca"]')
+      ?.click();
+    expect(
+      [...outlet.querySelectorAll<HTMLInputElement>('[role=dialog] input')].map((i) => i.value),
+    ).toEqual(['', '']);
+    expect(outlet.querySelector('#stima-1-aiuto')?.textContent).toBe(
+      'In euro, come 67,00. Vuoto: nessuna stima per questo appartamento. I contratti propongono € 2.160,00: scrivilo tu, se ti torna.',
+    );
+    // No required field: no line about «*».
+    expect(outlet.querySelector('[role=dialog]')?.textContent).not.toContain('obbligatorio');
+    type('stima-1', '2.160,00');
+    submit();
+    expect(act.estimate).toHaveBeenCalledExactlyOnceWith('cedolare', [
+      { apartmentId: 'demo-1', apartment: 'Via dei Tigli 4', amount: 216000 },
+    ]);
+    // Esc closes, and the keyboard goes back to the button of the row.
+    outlet
+      .querySelector('[role=dialog]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(outlet.querySelector('[role=dialog]')).toBeNull();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      'Stima di inizio anno: Cedolare secca',
+    );
+  });
+
+  it('«Conferma la differenza» asks for a note, on the open discrepancy only', () => {
+    const act = actions();
+    renderTaxes(outlet, ready({ actions: act }));
+    // One discrepancy for Elena: one button; the confirmed row has none.
+    expect(
+      [...outlet.querySelectorAll('.taxes-notice button')].map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Conferma la differenza: Imposta di registro e proroghe']);
+    button('Conferma la differenza')?.click();
+    expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(
+      'Conferma la differenza: Imposta di registro e proroghe, 2026',
+    );
+    submit();
+    expect(act.confirm).not.toHaveBeenCalled();
+    expect(outlet.querySelector('#conferma-nota-errore')?.textContent).toBe('Scrivi una nota.');
+    type('conferma-nota', '  Due registrazioni nell’anno.  ');
+    submit();
+    expect(act.confirm).toHaveBeenCalledExactlyOnceWith(
+      'demo-2',
+      'registro',
+      'Due registrazioni nell’anno.',
+    );
+    // Another taxpayer: the panel of the first one is gone.
+    outlet.querySelectorAll<HTMLInputElement>('input[name=taxes-taxpayer]')[1]?.click();
+    expect(outlet.querySelector('[role=dialog]')).toBeNull();
+  });
+
+  it('«Copia le stime» only when the core says the year before has some', async () => {
+    const act = actions({ copy: vi.fn(() => Promise.resolve({ ok: false, text: 'No.' })) });
+    renderTaxes(outlet, ready({ actions: act, taxpayer: 'Paolo' }));
+    const copy = button('Copia le stime del 2025');
+    copy?.click();
+    expect(copy?.disabled).toBe(true);
+    expect(act.copy).toHaveBeenCalledExactlyOnceWith(PAOLO.apartments);
+    await settled();
+    // Refused: said, nothing read again, the button is back.
+    expect(copy?.disabled).toBe(false);
+    expect(act.toast).toHaveBeenCalledWith('No.');
+    expect(act.reload).not.toHaveBeenCalled();
+    // Copied: said, and the page is read again.
+    const fine = actions();
+    renderTaxes(outlet, ready({ actions: fine, taxpayer: 'Paolo' }));
+    button('Copia le stime del 2025')?.click();
+    await settled();
+    expect(fine.reload).toHaveBeenCalledOnce();
+    renderTaxes(
+      outlet,
+      ready({ taxpayer: 'Paolo', tables: [ELENA, { ...PAOLO, canCopy: false }] }),
+    );
+    expect(button('Copia le stime del 2025')).toBeUndefined();
+    expect(notices()[0]).toContain('nessuna stima di inizio anno');
+  });
+
+  it('«Esporta per il commercialista» says where the file went, or that it failed', async () => {
+    const act = actions({ exportFile: vi.fn(() => Promise.reject(new Error('disk'))) });
+    renderTaxes(outlet, ready({ actions: act }));
+    const go = button('Esporta per il commercialista');
+    expect(go?.className).toBe('btn btn-primary');
+    go?.click();
+    await settled();
+    expect(act.toast).toHaveBeenCalledWith('Non è stato possibile: riprova.');
+    expect(go?.disabled).toBe(false);
+    // A file is no data: written, the page is not read again and an open panel stays.
+    const fine = actions();
+    renderTaxes(outlet, ready({ actions: fine }));
+    outlet
+      .querySelector<HTMLButtonElement>('button[aria-label="Stima di inizio anno: IMU"]')
+      ?.click();
+    button('Esporta per il commercialista')?.click();
+    await settled();
+    expect(fine.toast).toHaveBeenCalledWith('Fatto.');
+    expect(fine.reload).not.toHaveBeenCalled();
+    expect(outlet.querySelector('[role=dialog]')).not.toBeNull();
+  });
+
+  it('after a write the keyboard goes back to the title', () => {
+    renderTaxes(outlet, ready({ focusTitle: true }));
+    expect(document.activeElement).toBe(outlet.querySelector('h1'));
+  });
+
+  it('says when the group has no apartment, and shows loading and the error with Riprova', () => {
+    renderTaxes(outlet, ready({ tables: [] }));
+    expect(outlet.textContent).toContain('Nessun appartamento nel gruppo.');
+    expect(outlet.querySelector('table')).toBeNull();
+    renderTaxes(outlet, { kind: 'loading' });
+    expect(outlet.getAttribute('aria-busy')).toBe('true');
+    const onRetry = vi.fn();
+    renderTaxes(outlet, { kind: 'error', reason: 'unreadable', onRetry });
+    expect(outlet.getAttribute('aria-busy')).toBeNull();
+    outlet.querySelector<HTMLButtonElement>('.page-error button')?.click();
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  // --- The «Tasse» debits (plan 53) ---------------------------------------------------------------
+  const debit = (over: Record<string, unknown> = {}): TaxDebit =>
+    ({
+      transactionId: 'tx-1',
+      date: '2026-06-16',
+      amount: 30000,
+      apartment: 'Via dei Tigli 4',
+      description: 'DELEGA F24',
+      imu: false,
+      f24: false,
+      parts: [],
+      stale: false,
+      gone: false,
+      ...over,
+    }) as unknown as TaxDebit;
+  const withDebits = (debits: TaxDebit[], act = actions()) =>
+    renderTaxes(outlet, ready({ actions: act, tables: [{ ...ELENA, debits }, PAOLO] }));
+  const debitCells = () =>
+    [...outlet.querySelectorAll('.taxes-debits-table tbody tr')].map((tr) =>
+      [...tr.querySelectorAll('td')].map((td) => td.textContent),
+    );
+
+  it('says what a debit is assigned to', () => {
+    const part = { voce: 'cedolare', year: '2025', amount: 20000 };
+    expect(
+      [
+        debit(),
+        debit({ imu: true }),
+        debit({ parts: [part, { voce: 'registro', year: '2026', amount: 10000 }] }),
+        debit({ imu: true, parts: [part] }),
+        debit({ parts: [part], stale: true }),
+      ].map(assignedText),
+    ).toEqual([
+      'da assegnare',
+      'rata IMU',
+      'Cedolare secca 2025 € 200,00, Imposta di registro e proroghe 2026 € 100,00',
+      'rata IMU, Cedolare secca 2025 € 200,00',
+      'Cedolare secca 2025 € 200,00 (non più valida)',
+    ]);
+  });
+
+  it('lists the «Tasse» debits of the taxpayer under the table, and nothing without any', () => {
+    renderTaxes(outlet, ready());
+    expect(outlet.querySelector('.taxes-debits')).toBeNull();
+    withDebits([
+      debit(),
+      debit({
+        transactionId: 'tx-2',
+        description: '',
+        parts: [{ voce: 'cedolare', year: '2026', amount: 30000 }],
+      }),
+      debit({
+        transactionId: 'tx-3',
+        gone: true,
+        stale: true,
+        parts: [{ voce: 'registro', year: '2026', amount: 30000 }],
+      }),
+    ]);
+    expect(outlet.querySelector('.taxes-debits h2')?.textContent).toBe('Uscite «Tasse» del 2026');
+    expect(debitCells()).toEqual([
+      ['16/06/2026', 'DELEGA F24Via dei Tigli 4', '€ 300,00', 'da assegnare', 'Assegna'],
+      ['16/06/2026', 'UscitaVia dei Tigli 4', '€ 300,00', 'Cedolare secca 2026 € 300,00', 'Cambia'],
+      // Nothing can be written on it.
+      [
+        '16/06/2026',
+        'DELEGA F24Via dei Tigli 4',
+        '€ 300,00',
+        'Imposta di registro e proroghe 2026 € 300,00 (non più valida)',
+        'non si può più assegnare',
+      ],
+    ]);
+    expect(button('Assegna')?.getAttribute('aria-label')).toBe(
+      'Assegna: uscita del 16/06/2026, € 300,00, DELEGA F24, Via dei Tigli 4',
+    );
+    // The other taxpayer has none.
+    outlet.querySelectorAll<HTMLInputElement>('input[name=taxes-taxpayer]')[1]?.click();
+    expect(outlet.querySelector('.taxes-debits')).toBeNull();
+  });
+
+  it('«Assegna» asks voce and year, proposes nothing, and sends the parts', () => {
+    const act = actions();
+    const one = debit();
+    withDebits([one], act);
+    button('Assegna')?.click();
+    const dialog = outlet.querySelector('[role=dialog]');
+    expect(dialog?.querySelector('h2')?.textContent).toBe(
+      'Assegna l’uscita del 16/06/2026, € 300,00',
+    );
+    expect(dialog?.textContent).toContain('insieme devono fare € 300,00');
+    expect(dialog?.textContent).not.toContain('Se questo F24 paga anche l’IMU');
+    const value = (id: string) => outlet.querySelector<HTMLInputElement>(`#${id}`)?.value;
+    // Nothing chosen for the person (R453, 19).
+    expect([value('parte-1-voce'), value('parte-1-anno'), value('parte-1-importo')]).toEqual([
+      '',
+      '',
+      '',
+    ]);
+    submit();
+    expect(act.assign).not.toHaveBeenCalled();
+    expect(outlet.querySelector('#parte-1-voce-errore')?.textContent).toBe('Scegli la voce.');
+    expect(outlet.querySelector('#parte-1-anno-errore')?.textContent).toBe(
+      'Scrivi l’anno, come 2026.',
+    );
+    type('parte-1-voce', 'cedolare');
+    type('parte-1-anno', '2025');
+    type('parte-1-importo', '200,00');
+    // A second part, empty amount: nothing is split for the person.
+    button('Aggiungi una parte')?.click();
+    expect(value('parte-2-importo')).toBe('');
+    expect(button('Togli l’ultima parte')?.disabled).toBe(false);
+    submit();
+    expect(act.assign).not.toHaveBeenCalled();
+    type('parte-2-voce', 'registro');
+    type('parte-2-anno', '2026');
+    type('parte-2-importo', '100,00');
+    // A third one added and taken away is not sent.
+    button('Aggiungi una parte')?.click();
+    button('Togli l’ultima parte')?.click();
+    expect(outlet.querySelector('#parte-3-voce')).toBeNull();
+    submit();
+    expect(act.assign).toHaveBeenCalledExactlyOnceWith(one, [
+      { voce: 'cedolare', year: '2025', amount: 20000 },
+      { voce: 'registro', year: '2026', amount: 10000 },
+    ]);
+  });
+
+  it('«Cambia» shows the parts written; an F24 on a rate starts from no amount', () => {
+    const split = debit({
+      parts: [
+        { voce: 'cedolare', year: '2025', amount: 20000 },
+        { voce: 'registro', year: '2026', amount: 10000 },
+      ],
+    });
+    withDebits([split, debit({ transactionId: 'tx-2', imu: true }), debit({ f24: true })]);
+    const value = (id: string) => outlet.querySelector<HTMLInputElement>(`#${id}`)?.value;
+    button('Cambia')?.click();
+    expect(
+      ['parte-1-voce', 'parte-1-anno', 'parte-1-importo', 'parte-2-voce', 'parte-2-anno'].map(
+        value,
+      ),
+    ).toEqual(['cedolare', '2025', '200,00', 'registro', '2026']);
+    expect(outlet.querySelector('[role=dialog]')?.textContent).toContain(
+      '«Salva» mette queste parti al posto di quelle di prima.',
+    );
+    button('Dividi')?.click();
+    expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(
+      'Dividi l’F24 del 16/06/2026, € 300,00',
+    );
+    expect(value('parte-1-importo')).toBe('');
+    expect(outlet.querySelector('[role=dialog]')?.textContent).toContain(
+      'insieme devono fare meno di € 300,00. Il resto è la rata: Robin lo confronta di nuovo con il suo importo atteso',
+    );
+    button('Assegna')?.click();
+    expect(outlet.querySelector('[role=dialog]')?.textContent).toContain(
+      'Se questo F24 paga anche l’IMU, assegnalo prima alla sua rata in «Scadenze e pagamenti»',
+    );
+    // One panel at a time: the one of a voce closes the one of a debit, and the other way.
+    button('Stima')?.click();
+    expect(
+      [...outlet.querySelectorAll('[role=dialog] h2')].map((h) => h.textContent?.slice(0, 5)),
+    ).toEqual(['Stima']);
+    button('Assegna')?.click();
+    expect(
+      [...outlet.querySelectorAll('[role=dialog] h2')].map((h) => h.textContent?.slice(0, 7)),
+    ).toEqual(['Assegna']);
+    // Only a debit to assign keeps the voci to verify: said then, not for a rate or parts.
+    const intro = () => outlet.querySelector('.taxes-debits p')?.textContent;
+    expect(intro()).toContain('restano «da verificare»');
+    withDebits([split, debit({ imu: true })]);
+    expect(intro()).toBe('Le uscite «Tasse» di questi appartamenti, e quelle con parti assegnate.');
+    // An F24 with parts cannot go on a rate until they are taken back: said so.
+    withDebits([debit({ f24: true, parts: split.parts })]);
+    button('Cambia')?.click();
+    const text = outlet.querySelector('[role=dialog]')?.textContent;
+    expect(text).toContain('prima togli l’assegnazione');
+    const take = button('Togli l’assegnazione');
+    expect(take).toBeDefined();
+    expect(text).not.toContain('assegnalo prima');
+    // «Togli l'ultima parte»: the focus never stays on what is gone or turned off.
+    document.body.append(outlet);
+    const add = button('Aggiungi una parte');
+    const remove = button('Togli l’ultima parte');
+    add?.click();
+    outlet.querySelector<HTMLElement>('#parte-3-importo')?.focus();
+    remove?.click();
+    expect(document.activeElement).toBe(add);
+    // A focus in a part that stays is left there.
+    const first = outlet.querySelector<HTMLElement>('#parte-1-importo');
+    first?.focus();
+    remove?.click();
+    expect(document.activeElement).toBe(first);
+    add?.click();
+    remove?.focus();
+    remove?.click();
+    expect([remove?.disabled, document.activeElement === add]).toEqual([true, true]);
+    outlet.remove();
+  });
+});

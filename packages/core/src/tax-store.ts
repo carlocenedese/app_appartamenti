@@ -5,14 +5,13 @@
  * journal, nothing written while `checkConsistency` reports a problem (R113), nothing for the
  * same request on the same state, no amount or name in a summary.
  */
-import { checkConsistency, commitChange } from './journal';
+import { commitChange, writesBlocked } from './journal';
 import { payableExpectedItems } from './payables';
 import { TAX_DISCREPANCY_TOLERANCE, taxTable, taxYearWarnings } from './taxes';
 import type { TaxYearWarning, TaxpayerTable } from './taxes';
 import {
   ApartmentSchema,
   BankTransactionSchema,
-  BillMatchSchema,
   ContractSchema,
   ImuYearSchema,
   InstalmentSchema,
@@ -30,9 +29,11 @@ import type { Apartment, Contract, TaxPayment, TaxVoice } from './model';
 import type { Cents } from './money';
 import { parseOrThrow } from './parse';
 import type { ISODate } from './period';
+import { loadPaidMatches } from './match-store';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
+import { loadSettings } from './settings-store';
 
 /** The live `taxPayment`s on these movements, sorted ids (as `payablesUsing`, plan 9). */
 export async function taxPaymentsUsing(
@@ -80,7 +81,7 @@ export async function setTaxEstimate(
 ): Promise<SetTaxEstimateResult> {
   const refuse = (reason: Extract<SetTaxEstimateResult, { status: 'refused' }>['reason']) =>
     ({ status: 'refused', reason }) as const;
-  if ((await checkConsistency(store)).length > 0) return refuse('inconsistent-store');
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
   if (!(await liveApartment(store, input.apartmentId))) return refuse('unknown-apartment');
   if (!YearSchema.safeParse(input.year).success) return refuse('bad-year');
   if (!TaxVoiceSchema.safeParse(input.voce).success) return refuse('bad-voce');
@@ -150,7 +151,7 @@ export async function copyPreviousTaxYear(
 ): Promise<CopyPreviousTaxYearResult> {
   const refuse = (reason: Extract<CopyPreviousTaxYearResult, { status: 'refused' }>['reason']) =>
     ({ status: 'refused', reason }) as const;
-  if ((await checkConsistency(store)).length > 0) return refuse('inconsistent-store');
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
   if (!YearSchema.safeParse(input.year).success || input.year === '0000') {
     return refuse('bad-year');
   }
@@ -241,7 +242,7 @@ export async function assignTaxPayment(
 ): Promise<AssignTaxPaymentResult> {
   const refuse = (reason: Extract<AssignTaxPaymentResult, { status: 'refused' }>['reason']) =>
     ({ status: 'refused', reason }) as const;
-  if ((await checkConsistency(store)).length > 0) return refuse('inconsistent-store');
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
   const id = `taxp-${input.transactionId}`;
   // By voce and year: the same parts in another order are the same assignment.
   const parts = [...input.parts].sort((a, b) =>
@@ -382,7 +383,7 @@ export async function loadTaxTable(
   store: Store,
   options: { year: string; today: ISODate },
 ): Promise<LoadTaxTableResult> {
-  if ((await checkConsistency(store)).length > 0) {
+  if (await writesBlocked(store)) {
     return { status: 'refused', reason: 'inconsistent-store' };
   }
   if (!YearSchema.safeParse(options.year).success) return { status: 'refused', reason: 'bad-year' };
@@ -396,10 +397,12 @@ export async function loadTaxTable(
     apartments,
     estimates,
     imuYears: (await loadAll(store, 'imuYear', ImuYearSchema)).records,
+    imuToleranceBp: (await loadSettings(store)).imuToleranceBp.value,
     classes,
     transactions,
     instalments: (await loadAll(store, 'instalment', InstalmentSchema)).records,
-    matches: (await loadAll(store, 'match', BillMatchSchema)).records,
+    // Item 6 (G2-I2): the items confirmed by hand are paid.
+    matches: await loadPaidMatches(store),
     taxPayments: (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records,
     contracts: (await loadAll(store, 'contract', ContractSchema)).records,
     rentYears: (await loadAll(store, 'rentYear', RentYearSchema)).records,
@@ -421,7 +424,7 @@ export type LoadTaxExportResult =
 
 /** The live apartments and contracts of `buildTaxWorkbook` (R215). Read only. */
 export async function loadTaxExport(store: Store): Promise<LoadTaxExportResult> {
-  if ((await checkConsistency(store)).length > 0) {
+  if (await writesBlocked(store)) {
     return { status: 'refused', reason: 'inconsistent-store' };
   }
   return {

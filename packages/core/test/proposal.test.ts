@@ -6,8 +6,12 @@ import {
   TenancySchema,
   cents,
   proposalFromExtraction,
+  sharedGroupProblem,
   splitSharedDebit,
   suggestedFilePath,
+  tariNoticePath,
+  isoDate,
+  yearMonth,
 } from '../src/index';
 import type {
   Bill,
@@ -448,17 +452,21 @@ describe('proposalFromExtraction: TARI', () => {
         consumption: undefined,
       },
       parts: [
-        { label: 'Berchet', amount: 10075, source },
-        { label: 'Lovarini', amount: 8471, source },
+        { label: 'Appartamento A', amount: 10075, source },
+        { label: 'Appartamento B', amount: 8471, source },
       ],
       identifiers: [],
       ...overrides,
     });
   const supplies = [
-    { id: 'sup-berchet', label: 'Berchet', apartments: [{ apartmentId: 'apt-b', weight: 10000 }] },
     {
-      id: 'sup-lovarini',
-      label: 'Lovarini',
+      id: 'sup-app-a',
+      label: 'Appartamento A',
+      apartments: [{ apartmentId: 'apt-b', weight: 10000 }],
+    },
+    {
+      id: 'sup-app-b',
+      label: 'Appartamento B',
       apartments: [{ apartmentId: 'apt-l', weight: 10000 }],
     },
   ];
@@ -473,8 +481,8 @@ describe('proposalFromExtraction: TARI', () => {
   it('proposes one instalment per supply, sharing the group, and they split a debit', () => {
     const proposal = asTari(proposalFromExtraction(tariResult(), tariContext(), ids('i')));
     expect(proposal.instalments).toHaveLength(2);
-    const [berchet, lovarini] = proposal.instalments;
-    expect(berchet).toMatchObject({
+    const [aptA, aptB] = proposal.instalments;
+    expect(aptA).toMatchObject({
       apartmentId: 'apt-b',
       kind: 'tari',
       esercizio: '2026',
@@ -487,11 +495,19 @@ describe('proposalFromExtraction: TARI', () => {
       conguaglioPrec: 0,
       coversFrom: '2026-01',
       coversTo: '2026-04',
-      supplyId: 'sup-berchet',
+      supplyId: 'sup-app-a',
       shared: { groupTotal: 18546, weight: 10075 },
     });
-    expect(lovarini).toMatchObject({ apartmentId: 'apt-l', shared: { weight: 8471 } });
-    expect(berchet?.shared?.groupId).toBe(lovarini?.shared?.groupId);
+    expect(aptB).toMatchObject({ apartmentId: 'apt-l', shared: { weight: 8471 } });
+    // E1: one debit from the account of the notice's apartment, so the group is consistent.
+    expect(aptA?.paidFromApartmentId).toBeUndefined();
+    expect(aptB?.paidFromApartmentId).toBe('apt-b');
+    expect(
+      sharedGroupProblem(
+        proposal.instalments.map((i) => ({ ...i, v: 1, rev: 1, fileHash: 'a'.repeat(64) })),
+      ),
+    ).toBeUndefined();
+    expect(aptA?.shared?.groupId).toBe(aptB?.shared?.groupId);
     expect(new Set(proposal.instalments.map((i) => i.id)).size).toBe(2);
     expect(severities(proposal)).not.toContain('fail');
     expect(severities(proposal)).not.toContain('warn');
@@ -514,8 +530,8 @@ describe('proposalFromExtraction: TARI', () => {
         tariContext({
           supplies: [
             {
-              id: 'sup-berchet',
-              label: 'Berchet',
+              id: 'sup-app-a',
+              label: 'Appartamento A',
               apartments: [{ apartmentId: 'apt-b', weight: 10000 }],
             },
           ],
@@ -525,7 +541,7 @@ describe('proposalFromExtraction: TARI', () => {
     );
     expect(proposal.instalments).toHaveLength(1);
     expect(check(proposal, 'unknown-part')?.severity).toBe('fail');
-    expect(check(proposal, 'unknown-part')?.message).toContain('Lovarini');
+    expect(check(proposal, 'unknown-part')?.message).toContain('Appartamento B');
     expect(check(proposal, 'unknown-part')?.message).toContain('Collegala qui sotto');
   });
 
@@ -536,16 +552,16 @@ describe('proposalFromExtraction: TARI', () => {
         tariContext({
           supplies: [
             {
-              id: 'sup-berchet',
-              label: 'Berchet',
+              id: 'sup-app-a',
+              label: 'Appartamento A',
               apartments: [
                 { apartmentId: 'apt-b', weight: 3333 },
                 { apartmentId: 'apt-c', weight: 6667 },
               ],
             },
             {
-              id: 'sup-lovarini',
-              label: 'Lovarini',
+              id: 'sup-app-b',
+              label: 'Appartamento B',
               apartments: [{ apartmentId: 'apt-l', weight: 10000 }],
             },
           ],
@@ -568,28 +584,144 @@ describe('proposalFromExtraction: TARI', () => {
     expect(check(proposal, 'duplicate-apartment')).toBeUndefined();
   });
 
+  it('plan 22: the weights of each month of the notice (answer 3 of user1), A-B-A included', () => {
+    const supplies = (to: string) => [
+      {
+        id: 'sup-app-a',
+        label: 'Appartamento A',
+        apartments: [{ apartmentId: 'apt-b', weight: 10000 }],
+        earlierApartments: [
+          {
+            to: yearMonth(to),
+            apartments: [
+              { apartmentId: 'apt-b', weight: 3333 },
+              { apartmentId: 'apt-c', weight: 6667 },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'sup-app-b',
+        label: 'Appartamento B',
+        apartments: [{ apartmentId: 'apt-l', weight: 10000 }],
+      },
+    ];
+    const tenancies = [
+      storedTenancy('b', 'apt-b', '2025-01'),
+      storedTenancy('c', 'apt-c', '2025-01'),
+      storedTenancy('l', 'apt-l', '2025-01'),
+    ];
+    // The notice covers January–April 2026: the new weights hold from January.
+    const after = asTari(
+      proposalFromExtraction(
+        tariResult(),
+        tariContext({ supplies: supplies('2025-12'), tenancies }),
+        ids(),
+      ),
+    );
+    expect(after.instalments.map((i) => [i.apartmentId, i.rata])).toEqual([
+      ['apt-b', 10075],
+      ['apt-l', 8471],
+    ]);
+    // Still the old ones in April: the old split.
+    const before = asTari(
+      proposalFromExtraction(
+        tariResult(),
+        tariContext({ supplies: supplies('2026-04'), tenancies }),
+        ids(),
+      ),
+    );
+    expect(before.instalments.map((i) => [i.apartmentId, i.rata])).toEqual([
+      ['apt-b', 3358],
+      ['apt-c', 6717],
+      ['apt-l', 8471],
+    ]);
+    // Answer 3 of user1: changed from March, inside the notice: month by month. 100,75 over 4
+    // months is 25,19 25,19 25,19 25,18; January–February 50,38 split 3333:6667, March–April
+    // 50,37 all to apt-b.
+    const inside = asTari(
+      proposalFromExtraction(
+        tariResult(),
+        tariContext({ supplies: supplies('2026-02'), tenancies }),
+        ids(),
+      ),
+    );
+    expect(severities(inside)).not.toContain('fail');
+    const rows = inside.instalments.map((i) => [i.apartmentId, i.coversFrom, i.coversTo, i.rata]);
+    expect(rows).toEqual([
+      ['apt-b', '2026-01', '2026-02', 1679],
+      ['apt-c', '2026-01', '2026-02', 3359],
+      ['apt-b', '2026-03', '2026-04', 5037],
+      ['apt-l', '2026-01', '2026-04', 8471],
+    ]);
+    expect(
+      sharedGroupProblem(
+        inside.instalments.map((i) => ({ ...i, v: 1, rev: 1, fileHash: 'a'.repeat(64) })),
+      ),
+    ).toBeUndefined();
+    // A-B-A inside one notice: three stretches, the first and last with the same weights.
+    const aba = asTari(
+      proposalFromExtraction(
+        tariResult(),
+        tariContext({
+          supplies: [
+            {
+              id: 'sup-app-a',
+              label: 'Appartamento A',
+              apartments: [{ apartmentId: 'apt-b', weight: 10000 }],
+              earlierApartments: [
+                { to: yearMonth('2026-01'), apartments: [{ apartmentId: 'apt-b', weight: 10000 }] },
+                {
+                  to: yearMonth('2026-02'),
+                  apartments: [
+                    { apartmentId: 'apt-b', weight: 5000 },
+                    { apartmentId: 'apt-c', weight: 5000 },
+                  ],
+                },
+              ],
+            },
+            {
+              id: 'sup-app-b',
+              label: 'Appartamento B',
+              apartments: [{ apartmentId: 'apt-l', weight: 10000 }],
+            },
+          ],
+          tenancies,
+        }),
+        ids(),
+      ),
+    );
+    expect(aba.instalments.map((i) => [i.apartmentId, i.coversFrom, i.coversTo, i.rata])).toEqual([
+      ['apt-b', '2026-01', '2026-01', 2519],
+      ['apt-b', '2026-02', '2026-02', 1260],
+      ['apt-c', '2026-02', '2026-02', 1259],
+      ['apt-b', '2026-03', '2026-04', 5037],
+      ['apt-l', '2026-01', '2026-04', 8471],
+    ]);
+  });
+
   it('fails part-share and proposes nothing for a supply whose share rounds to zero', () => {
     const proposal = asTari(
       proposalFromExtraction(
         tariResult({
           parts: [
-            { label: 'Berchet', amount: 4000, source },
-            { label: 'Lovarini', amount: 8471, source },
+            { label: 'Appartamento A', amount: 4000, source },
+            { label: 'Appartamento B', amount: 8471, source },
           ],
         }),
         tariContext({
           supplies: [
             {
-              id: 'sup-berchet',
-              label: 'Berchet',
+              id: 'sup-app-a',
+              label: 'Appartamento A',
               apartments: [
                 { apartmentId: 'apt-b', weight: 1 },
                 { apartmentId: 'apt-c', weight: 9999 },
               ],
             },
             {
-              id: 'sup-lovarini',
-              label: 'Lovarini',
+              id: 'sup-app-b',
+              label: 'Appartamento B',
               apartments: [{ apartmentId: 'apt-l', weight: 10000 }],
             },
           ],
@@ -599,15 +731,15 @@ describe('proposalFromExtraction: TARI', () => {
     );
     expect(check(proposal, 'part-share')?.severity).toBe('fail');
     expect(check(proposal, 'part-share')?.message).toContain(
-      'La quota di un appartamento su questa utenza «Berchet» è zero: la percentuale è troppo piccola per questo importo. Controlla le percentuali.',
+      'La quota di un appartamento su questa utenza «Appartamento A» è zero: la percentuale è troppo piccola per questo importo. Controlla le percentuali.',
     );
     expect(proposal.instalments.map((i) => i.apartmentId)).toEqual(['apt-l']);
   });
 
   it('fails duplicate-supply for two supplies with the same label, proposing neither', () => {
-    const berchet = {
-      id: 'sup-berchet',
-      label: 'Berchet',
+    const aptA = {
+      id: 'sup-app-a',
+      label: 'Appartamento A',
       apartments: [{ apartmentId: 'apt-b', weight: 10000 }],
     };
     const proposal = asTari(
@@ -615,16 +747,16 @@ describe('proposalFromExtraction: TARI', () => {
         tariResult(),
         tariContext({
           supplies: [
-            berchet,
+            aptA,
             {
-              ...berchet,
-              id: 'sup-berchet-2',
-              label: 'berchet',
+              ...aptA,
+              id: 'sup-app-a-2',
+              label: 'appartamento a',
               apartments: [{ apartmentId: 'apt-c', weight: 10000 }],
             },
             {
-              id: 'sup-lovarini',
-              label: 'Lovarini',
+              id: 'sup-app-b',
+              label: 'Appartamento B',
               apartments: [{ apartmentId: 'apt-l', weight: 10000 }],
             },
           ],
@@ -647,12 +779,12 @@ describe('proposalFromExtraction: TARI', () => {
         tariContext({
           supplies: [
             {
-              id: 'sup-berchet',
-              label: 'Berchet',
+              id: 'sup-app-a',
+              label: 'Appartamento A',
               apartments: [{ apartmentId: 'apt-b', weight: 10000 }],
               deleted: true,
             },
-            { id: 'sup-lovarini', label: 'Lovarini', apartments: [] },
+            { id: 'sup-app-b', label: 'Appartamento B', apartments: [] },
           ],
         }),
         ids(),
@@ -669,13 +801,13 @@ describe('proposalFromExtraction: TARI', () => {
         tariContext({
           supplies: [
             {
-              id: 'sup-berchet',
-              label: 'Berchet',
+              id: 'sup-app-a',
+              label: 'Appartamento A',
               apartments: [{ apartmentId: 'apt-b', weight: 10000 }],
             },
             {
-              id: 'sup-lovarini',
-              label: 'Lovarini',
+              id: 'sup-app-b',
+              label: 'Appartamento B',
               apartments: [{ apartmentId: 'apt-b', weight: 10000 }],
             },
           ],
@@ -693,13 +825,13 @@ describe('proposalFromExtraction: TARI', () => {
         tariContext({
           supplies: [
             {
-              id: 'sup-berchet',
-              label: ' BERCHET ',
+              id: 'sup-app-a',
+              label: ' APPARTAMENTO A ',
               apartments: [{ apartmentId: 'apt-b', weight: 10000 }],
             },
             {
-              id: 'sup-lovarini',
-              label: 'lovarini',
+              id: 'sup-app-b',
+              label: 'appartamento b',
               apartments: [{ apartmentId: 'apt-l', weight: 10000 }],
             },
           ],
@@ -732,8 +864,8 @@ describe('proposalFromExtraction: TARI', () => {
     const proposal = proposalFromExtraction(
       tariResult({
         parts: [
-          { label: 'Berchet', amount: 18546, source },
-          { label: 'Lovarini', amount: 0, source },
+          { label: 'Appartamento A', amount: 18546, source },
+          { label: 'Appartamento B', amount: 0, source },
         ],
       }),
       tariContext(),
@@ -828,8 +960,8 @@ describe('proposalFromExtraction: TARI', () => {
     const sameLabel = proposalFromExtraction(
       tariResult({
         parts: [
-          { label: 'Berchet', amount: 10075, source },
-          { label: 'BERCHET ', amount: 8471, source },
+          { label: 'Appartamento A', amount: 10075, source },
+          { label: 'APPARTAMENTO A ', amount: 8471, source },
         ],
       }),
       tariContext(),
@@ -841,13 +973,13 @@ describe('proposalFromExtraction: TARI', () => {
       tariContext({
         supplies: [
           {
-            id: 'sup-berchet',
-            label: 'Berchet',
+            id: 'sup-app-a',
+            label: 'Appartamento A',
             apartments: [{ apartmentId: 'apt-b', weight: 10000 }],
           },
           {
-            id: 'sup-lovarini',
-            label: 'Lovarini',
+            id: 'sup-app-b',
+            label: 'Appartamento B',
             apartments: [{ apartmentId: 'apt-b', weight: 10000 }],
           },
         ],
@@ -960,5 +1092,20 @@ describe('suggestedFilePath', () => {
     expect(suggestedFilePath({ ...input, issueDate: '2026-01-01' as ISODate })).toBe(
       'Bollette/Gas/2026/2026-01-01_Gas_L-Energia-Piu-Servizi_20260301-20260331.pdf',
     );
+  });
+});
+
+describe('tariNoticePath (F9 c, round 3)', () => {
+  it('gives a notice in stretches one path, from all its months', () => {
+    const rate = (coversFrom: string, coversTo: string) => ({
+      issueDate: isoDate('2026-02-15'),
+      dueDate: isoDate('2026-03-16'),
+      coversFrom: yearMonth(coversFrom),
+      coversTo: yearMonth(coversTo),
+    });
+    const whole = tariNoticePath([rate('2026-01', '2026-04')]);
+    expect(whole).toBe('Bollette/Rifiuti/2026/2026-02-15_Rifiuti_TARI_20260101-20260430.pdf');
+    expect(tariNoticePath([rate('2026-03', '2026-04'), rate('2026-01', '2026-02')])).toBe(whole);
+    expect(tariNoticePath([])).toBeUndefined();
   });
 });

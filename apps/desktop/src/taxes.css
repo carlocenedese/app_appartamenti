@@ -1,0 +1,113 @@
+/*
+ * «Tasse e stime» (taxes.ts; Figma 17). The table comes from movements.css, the column of the
+ * state and its «i» from bills.css and apartments.css, the segments from shell.css. Loaded only
+ * with the frame.
+ */
+.taxes .page-head {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+/* «Contribuente», the choice, and whose apartments they are. */
+.taxes-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+.taxes-who-label {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}
+.taxes-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+}
+/* The year and the file for the commercialista, at the end of the head. */
+.taxes-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+/* A warning above the table, in the colours of «da fare»: it blocks nothing. */
+.taxes-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spazio-8) var(--spazio-16);
+  padding: var(--spazio-12) var(--spazio-16);
+  border-radius: var(--raggio-medio);
+  background: var(--stato-da-fare-fondo);
+  color: var(--stato-da-fare-testo);
+}
+.taxes-notice p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+.shell .taxes-table .action {
+  width: 1%;
+  white-space: nowrap;
+}
+/* The voce takes the room the amounts leave: what is under its name wraps there. */
+.shell .taxes-table .voce {
+  width: 40%;
+}
+/* A row header that reads like a cell (as settlement.css). */
+.shell .taxes-table tbody th {
+  background: none;
+  color: var(--testo-primario);
+  font-size: var(--tipo-corpo);
+  font-weight: var(--peso-normale);
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+}
+.shell .taxes-table .voce .list-title-plain {
+  font-weight: var(--peso-forte);
+}
+.shell .taxes-table .voce .list-detail {
+  display: block;
+}
+/* At the smallest window the table fits: tighter cells, no sideways scroll. */
+@media (max-width: 1200px) {
+  .shell .taxes-table th,
+  .shell .taxes-table td {
+    padding-inline: var(--spazio-8);
+  }
+  /* The long names of the columns go on two lines, and leave their room to the voce. */
+  .shell .taxes-table thead .num {
+    white-space: normal;
+  }
+}
+
+/* The «Tasse» debits of the year (plan 53), under the table of the voci. */
+.taxes-debits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-8);
+}
+.taxes-debits h2,
+.taxes-debits p {
+  margin: 0;
+}
+.shell .taxes-debits-table .action {
+  width: 1%;
+  white-space: nowrap;
+}
+/* The parts of a debit: the voce, then its year and amount side by side (as an IMU rate). */
+.tax-parts,
+.tax-parts-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+}
+.tax-part {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spazio-12);
+}
+.tax-part > :first-child {
+  grid-column: 1 / -1;
+}

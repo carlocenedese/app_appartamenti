@@ -3,15 +3,18 @@
  * confirmation of a proposal, each one operation of the journal. Nothing is written while
  * `checkConsistency` reports a problem (R106, R107). Summaries carry counts only.
  */
-import { reconcileIncome, rentArrears } from './income';
-import type { IncomeProposal, RentArrear } from './income';
-import { checkConsistency, commitChange, latestOperationByPath, readJournal } from './journal';
+import { isPresent } from './conguaglio';
+import { withContractEnds } from './contract';
+import { coveredMonths, reconcileIncome, rentArrears, rentExcesses } from './income';
+import type { IncomeProposal, RentArrear, RentExcess } from './income';
+import { commitChange, latestOperationByPath, readJournal, writesBlocked } from './journal';
 import type { Operation } from './journal';
 import {
   AccountSchema,
   ApartmentSchema,
   BankTransactionSchema,
   BillMatchSchema,
+  ContractSchema,
   MovementClassSchema,
   PayerSchema,
   PaymentSchema,
@@ -31,18 +34,29 @@ import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
 
-/** Creates the tenant `draft.id`, or writes a new `rev` of it (a deleted one comes back). */
+/**
+ * Creates the tenant `draft.id`, or writes a new `rev` of it (a deleted one comes back). The same
+ * name and language on a live tenant write nothing: `undefined` (E8, a rerun is unchanged).
+ */
 export async function saveTenant(
   store: Store,
   draft: { id: string; name: string; language?: 'it' | 'en' },
   profileId: string,
   clock: () => string,
   newId: () => string,
-): Promise<Operation> {
+): Promise<Operation | undefined> {
   const before = (
     await loadAll(store, 'tenant', TenantSchema, { includeDeleted: true })
   ).records.find((t) => t.id === draft.id);
   const after = parseOrThrow(TenantSchema, { ...draft, v: 1, rev: 1 }, 'tenant');
+  if (
+    before !== undefined &&
+    before.deleted !== true &&
+    before.name === after.name &&
+    before.language === after.language
+  ) {
+    return undefined;
+  }
   return commitChange(
     store,
     {
@@ -73,7 +87,7 @@ export async function saveTenantCard(
   clock: () => string,
   newId: () => string,
 ): Promise<SaveTenantCardResult> {
-  if ((await checkConsistency(store)).length > 0) {
+  if (await writesBlocked(store)) {
     return { status: 'refused', reason: 'inconsistent-store' };
   }
   if (
@@ -128,7 +142,11 @@ async function loadIncomeState(store: Store, alsoUsed: ReadonlySet<string> = new
   return {
     accounts: (await loadAll(store, 'account', AccountSchema, all)).records,
     apartments: (await loadAll(store, 'apartment', ApartmentSchema, all)).records,
-    tenancies: (await loadAll(store, 'tenancy', TenancySchema, all)).records,
+    // F9 a: a stay without end lasts until the end of its contract (arrears, months to pay).
+    tenancies: withContractEnds(
+      (await loadAll(store, 'tenancy', TenancySchema, all)).records,
+      (await loadAll(store, 'contract', ContractSchema)).records,
+    ),
     tenants: (await loadAll(store, 'tenant', TenantSchema, all)).records,
     payers: (await loadAll(store, 'payer', PayerSchema, all)).records,
     payments,
@@ -156,6 +174,8 @@ export type ReconcileRunResult =
       skipped: number;
       /** The arrears (`rentArrears`) with the automatic payments of the run counted as paid. */
       arrears: RentArrear[];
+      /** B5: rent paid in excess, with the month it would cover (`rentExcesses`). */
+      excesses: RentExcess[];
       operationId?: string;
     }
   | { status: 'refused'; reason: 'inconsistent-store' };
@@ -172,7 +192,7 @@ export async function runReconcile(
   newId: () => string,
   options: { dryRun?: boolean; alsoUsed?: ReadonlySet<string> } = {},
 ): Promise<ReconcileRunResult> {
-  if ((await checkConsistency(store)).length > 0) {
+  if (await writesBlocked(store)) {
     return { status: 'refused', reason: 'inconsistent-store' };
   }
   const { state, payments, result } = await planIncome(store, options.alsoUsed);
@@ -207,17 +227,122 @@ export async function runReconcile(
 export async function planIncome(store: Store, alsoUsed?: ReadonlySet<string>) {
   const state = await loadIncomeState(store, alsoUsed);
   const { payments, proposals, skipped } = reconcileIncome(state);
+  const withRun = [...state.payments, ...payments.map((p) => ({ ...p, v: 1 as const, rev: 1 }))];
   const result = {
     status: 'reconciled' as const,
     written: payments.length,
     proposals,
     skipped: skipped.length,
-    arrears: rentArrears({
-      ...state,
-      payments: [...state.payments, ...payments.map((p) => ({ ...p, v: 1 as const, rev: 1 }))],
-    }),
+    arrears: rentArrears({ ...state, payments: withRun }),
+    excesses: excessesOf({ ...state, payments: withRun }),
   };
   return { state, payments, result };
+}
+
+/**
+ * `rentExcesses` on the state. B5 (c), decided by user1 on 19 Nov 2026: only a refund registered
+ * as such closes a credit (`uscita-inquilino --rimborso-canone`, a negative `canone` of the month),
+ * and it does so by lowering what the month was paid; another outgoing to the tenant never does.
+ */
+const excessesOf = (state: Awaited<ReturnType<typeof loadIncomeState>>) =>
+  rentExcesses({
+    tenancies: state.tenancies,
+    payments: state.payments,
+    covered: (apartmentId) => coveredMonths(state, apartmentId),
+  });
+
+export type ConfirmRentExcessResult =
+  | { status: 'confirmed'; operationId: string; paymentIds: string[] }
+  | {
+      status: 'refused';
+      reason: 'inconsistent-store' | 'unknown-proposal' | 'no-month-to-cover';
+    };
+
+/**
+ * B5 (decided by user1 on 18 and 19 Nov 2026): the excesses of the live records (`rentExcesses`),
+ * with the stays ending with the tenant's contract and the months the statements cover.
+ */
+export async function loadRentExcesses(store: Store): Promise<RentExcess[]> {
+  return excessesOf(await loadIncomeState(store));
+}
+
+/**
+ * B5: confirms the excess `proposalId` (`p-eccedenza-<paymentId>`) as recomputed now, in one
+ * `income.excess` operation that `annulla-riconciliazione` undoes. The payment gives each target
+ * month its amount: a payment `<paymentId>-<month>` of the same tenant, date, source and movement
+ * per month, or, when one is already live (a second confirmation, C1 of the review), that payment
+ * grows by the amount. The payment keeps what is left; when the targets take all of it, the
+ * payment itself goes to the first month. The movement's total never changes. Refused, writing
+ * nothing: `inconsistent-store`, `unknown-proposal` (no such excess now), `no-month-to-cover` (no
+ * month to cover: the excess is a credit to give back). A target month of a closed period is
+ * accepted (F5: a new payment after the closing); a change to a payment of a closed period is not.
+ */
+export async function confirmRentExcess(
+  store: Store,
+  proposalId: string,
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<ConfirmRentExcessResult> {
+  const refuse = (reason: Extract<ConfirmRentExcessResult, { status: 'refused' }>['reason']) =>
+    ({ status: 'refused', reason }) as const;
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
+  const state = await loadIncomeState(store);
+  const excess = excessesOf(state).find((e) => e.id === proposalId);
+  const payment = state.payments.find((p) => p.id === excess?.paymentId);
+  if (excess === undefined || payment === undefined) return refuse('unknown-proposal');
+  const [first, ...rest] = excess.targets;
+  if (first === undefined) return refuse('no-month-to-cover');
+  const moved = excess.targets.reduce((sum, t) => sum + t.amount, 0);
+  const whole = moved === payment.amount;
+  const kept = parseOrThrow(
+    PaymentSchema,
+    whole
+      ? { ...payment, forMonth: first.month, amount: first.amount }
+      : { ...payment, amount: payment.amount - moved },
+    'payment',
+  );
+  const splits = (whole ? rest : excess.targets).map((t) => {
+    const usual = `${payment.id}-${t.month}`;
+    const there = state.payments.find((p) => p.id === usual);
+    // A person may have given it to another month or tenant since (plan 66): not the one to grow.
+    const other =
+      there !== undefined &&
+      there.deleted !== true &&
+      (there.forMonth !== t.month ||
+        there.tenantId !== payment.tenantId ||
+        there.apartmentId !== payment.apartmentId);
+    const id = other ? `${payment.id}-${newId()}` : usual;
+    const before = other ? undefined : there;
+    const after = parseOrThrow(
+      PaymentSchema,
+      before !== undefined && before.deleted !== true
+        ? { ...before, amount: before.amount + t.amount }
+        : { ...payment, id, rev: 1, amount: t.amount, forMonth: t.month },
+      'payment',
+    );
+    return { path: recordPath('payment', id), before, after };
+  });
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'income.excess',
+      apartmentId: payment.apartmentId,
+      summary: 'Assegnato un canone versato in più ai mesi che mancavano.',
+      changes: [
+        { path: recordPath('payment', payment.id), before: payment, after: kept },
+        ...splits,
+      ],
+    },
+    clock,
+    newId,
+  );
+  return {
+    status: 'confirmed',
+    operationId: operation.id,
+    paymentIds: [payment.id, ...splits.map((c) => c.after.id)],
+  };
 }
 
 export interface ConfirmIncomeInput {
@@ -228,13 +353,30 @@ export interface ConfirmIncomeInput {
   rememberPayer: boolean;
 }
 
+/**
+ * A rent month to look at, never a refusal (B17, lotto 11 «solo avviso»): `month-outside-presence`
+ * when the tenant has no live presence in the apartment that month, `month-already-paid` when
+ * another confirmed rent payment of the tenant is for the same month.
+ */
+export interface IncomeMonthWarning {
+  code: 'month-outside-presence' | 'month-already-paid';
+  month: YearMonth;
+}
+
 export type ConfirmIncomeResult =
-  | { status: 'confirmed'; operationId: string; paymentIds: string[]; payerId?: string }
+  | {
+      status: 'confirmed';
+      operationId: string;
+      paymentIds: string[];
+      payerId?: string;
+      warnings?: IncomeMonthWarning[];
+    }
   | {
       status: 'refused';
       reason:
         | 'inconsistent-store'
         | 'unknown-proposal'
+        | 'stale-proposal'
         | 'tenant-not-allowed'
         | 'empty-parts'
         | 'sum-mismatch'
@@ -259,13 +401,18 @@ export async function confirmIncome(
 ): Promise<ConfirmIncomeResult> {
   const refuse = (reason: Extract<ConfirmIncomeResult, { status: 'refused' }>['reason']) =>
     ({ status: 'refused', reason }) as const;
-  if ((await checkConsistency(store)).length > 0) return refuse('inconsistent-store');
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
   const state = await loadIncomeState(store);
-  const proposal = reconcileIncome(state).proposals.find((p) => p.id === input.proposalId);
+  const income = reconcileIncome(state);
+  const proposal = income.proposals.find((p) => p.id === input.proposalId);
   const tx = state.transactions.find((t) => t.id === proposal?.transactionId);
   const account = state.accounts.find((a) => a.id === tx?.accountId);
   if (proposal === undefined || tx === undefined || account === undefined) {
-    return refuse('unknown-proposal');
+    // E7: the movement of the proposal has become automatic after another confirmation: run
+    // riconcilia again (it writes the payment), the listing in hand is out of date.
+    const txId = /^p-(?:chi|cosa)-(.+)$/.exec(input.proposalId)?.[1];
+    const stale = proposal === undefined && income.payments.some((p) => p.transactionId === txId);
+    return refuse(stale ? 'stale-proposal' : 'unknown-proposal');
   }
   const { apartmentId } = account;
   const open = proposal.step === 'cosa' || proposal.reason === 'multi-tenant';
@@ -324,6 +471,30 @@ export async function confirmIncome(
       : undefined;
   const oldPayer = state.payers.find((p) => p.id === payer?.id);
 
+  const warnings: IncomeMonthWarning[] = [];
+  for (const p of payments) {
+    if (p.kind !== 'canone' || p.forMonth === undefined) continue;
+    const month = p.forMonth;
+    const present = state.tenancies.some(
+      (t) =>
+        t.deleted !== true &&
+        t.tenantId === input.tenantId &&
+        t.apartmentId === apartmentId &&
+        isPresent(t, month),
+    );
+    if (!present) warnings.push({ code: 'month-outside-presence', month });
+    const paid = state.payments.some(
+      (other) =>
+        other.deleted !== true &&
+        other.confirmed &&
+        other.kind === 'canone' &&
+        other.tenantId === input.tenantId &&
+        other.forMonth === month &&
+        other.transactionId !== tx.id,
+    );
+    if (paid) warnings.push({ code: 'month-already-paid', month });
+  }
+
   const operation = await commitChange(
     store,
     {
@@ -351,6 +522,7 @@ export async function confirmIncome(
     operationId: operation.id,
     paymentIds: payments.map((p) => p.id),
     ...(payer === undefined ? {} : { payerId: payer.id }),
+    ...(warnings.length > 0 ? { warnings } : {}),
   };
 }
 
@@ -374,7 +546,7 @@ export async function cancelAutomaticPayment(
 ): Promise<CancelPaymentResult> {
   const refuse = (reason: Extract<CancelPaymentResult, { status: 'refused' }>['reason']) =>
     ({ status: 'refused', reason }) as const;
-  if ((await checkConsistency(store)).length > 0) return refuse('inconsistent-store');
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
   const payment = (await loadAll(store, 'payment', PaymentSchema)).records.find(
     (p) => p.id === paymentId,
   );

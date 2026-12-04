@@ -20,23 +20,24 @@ import {
   DOCX_LIMITS,
   ISODateSchema,
   MODULE_KINDS,
-  generateModule,
-  loadModuleData,
-  moduleFilePath,
+  moduleCommand,
   starterDocx,
+  suppliedValues,
 } from '../packages/core/src/index.ts';
 import {
   Stop,
   checkDefaultFolders,
+  NEWER_DATA_MESSAGE,
   invalid,
   outputPath,
   pathExists,
+  refuseNewerData,
   rejected,
   writeNew,
 } from './output-file.mjs';
 
 const MESSAGES = {
-  'bad-arguments': `Argomenti non validi: servono --cartella, --tipo, --presenza e --modello (--valori, --oggi e --uscita facoltativi), oppure --vuoto, --tipo e --uscita. Tipi: ${MODULE_KINDS.join(', ')}.`,
+  'bad-arguments': `Argomenti non validi: servono --cartella, --tipo, --presenza e --modello (--valori, --oggi e --uscita facoltativi), oppure --vuoto, --tipo e --uscita. Tipi: ${MODULE_KINDS.join(', ')}. Vedere «pnpm moduli --help».`,
   'bad-folder': 'La cartella dei dati non esiste o non è una cartella.',
   'bad-output':
     'Il file di uscita non è valido: serve un nome .docx ammesso, in una cartella che esiste.',
@@ -44,6 +45,7 @@ const MESSAGES = {
   'bad-values':
     'Il file dei valori non è valido: serve un oggetto JSON con un testo per ogni campo (nomi in minuscole, cifre e _).',
   'file-exists': 'Rifiutato: il file di uscita esiste già e non si sovrascrive.',
+  'newer-data': NEWER_DATA_MESSAGE,
   'bad-default-folder':
     'Rifiutato: nel percorso predefinito c’è un collegamento o un file al posto di una cartella: usare --uscita.',
   'link-unsupported':
@@ -85,14 +87,7 @@ function readValues(path) {
   } catch {
     throw invalid('bad-values');
   }
-  const ok =
-    typeof values === 'object' &&
-    values !== null &&
-    !Array.isArray(values) &&
-    // A key that is not a field name could be a value put in its place: never echoed back.
-    Object.entries(values).every(([k, v]) => /^[a-z0-9_]+$/.test(k) && typeof v === 'string');
-  if (!ok) throw invalid('bad-values');
-  return values;
+  return suppliedValues(values);
 }
 
 function readTemplate(path) {
@@ -111,6 +106,33 @@ function readTemplate(path) {
   }
 }
 
+/** The options of the command line; each one has a line in OPTION_HELP (Q9). */
+export const OPTIONS = {
+  cartella: { type: 'string' },
+  tipo: { type: 'string' },
+  presenza: { type: 'string' },
+  modello: { type: 'string' },
+  valori: { type: 'string' },
+  oggi: { type: 'string' },
+  uscita: { type: 'string' },
+  vuoto: { type: 'boolean' },
+};
+
+/** One line of help in Italian for each option (review of 18 Nov 2026, Q9). */
+export const OPTION_HELP = {
+  cartella: 'La cartella dei dati condivisa.',
+  tipo: `Il tipo di modulo: ${MODULE_KINDS.join(', ')}.`,
+  presenza: 'L’identificativo della presenza dell’inquilino.',
+  modello: 'Il modello Word (.docx) con i segnaposto {{nome}}.',
+  valori: 'Un file JSON con i valori dei campi che l’app non conosce (facoltativo).',
+  oggi: 'La data del documento, AAAA-MM-GG (facoltativa: senza, oggi).',
+  uscita: 'Il file .docx da scrivere (facoltativo: senza, il percorso predefinito).',
+  vuoto: 'Scrive il modello vuoto del tipo indicato, con --uscita.',
+};
+
+export const USAGE =
+  'Uso: pnpm moduli --cartella <dir> --tipo <tipo> --presenza <id> --modello <file.docx> [--valori <file.json>] [--oggi <data>] [--uscita <file.docx>], oppure pnpm moduli --vuoto --tipo <tipo> --uscita <file.docx>. Uscita: 0 scritto, 1 rifiutato, 2 argomenti non validi, 3 errore inatteso.';
+
 /**
  * Runs one command line; returns the exit code and the JSON line. `io.newId` names the temporary
  * file, `io.link` is `linkSync`, `io.today` gives today's date when `--oggi` is absent.
@@ -121,20 +143,22 @@ export async function main(
 ) {
   const done = (code, body) => ({ code, output: `${JSON.stringify(body)}\n` });
   try {
+    // Q9: the options with one line each; nothing is read or written.
+    if (argv.includes('--help') || argv.includes('-h') || argv[0] === 'aiuto') {
+      return done(0, {
+        status: 'help',
+        message: USAGE,
+        options: Object.keys(OPTIONS).map((option) => ({
+          option: `--${option}`,
+          description: OPTION_HELP[option],
+        })),
+      });
+    }
     let values;
     try {
       ({ values } = parseArgs({
         args: argv,
-        options: {
-          cartella: { type: 'string' },
-          tipo: { type: 'string' },
-          presenza: { type: 'string' },
-          modello: { type: 'string' },
-          valori: { type: 'string' },
-          oggi: { type: 'string' },
-          uscita: { type: 'string' },
-          vuoto: { type: 'boolean' },
-        },
+        options: OPTIONS,
         allowPositionals: false,
         strict: true,
       }));
@@ -166,36 +190,23 @@ export async function main(
     } catch {
       throw invalid('bad-folder');
     }
+    await refuseNewerData(new FsStore(values.cartella));
     let target = values.uscita === undefined ? undefined : outputPath(values.uscita, '.docx');
     if (target !== undefined && pathExists(target.file)) throw rejected('file-exists');
     const template = readTemplate(values.modello);
     const supplied = readValues(values.valori);
 
-    const loaded = await loadModuleData(new FsStore(values.cartella), {
-      tenancyId: values.presenza,
-    });
-    if (loaded.status !== 'ok') throw rejected(loaded.reason);
-    const result = generateModule({
+    const result = await moduleCommand(new FsStore(values.cartella), {
       kind,
+      tenancyId: values.presenza,
       template,
-      data: loaded.data,
       supplied,
       today,
       inflateRaw,
     });
-    if (result.status !== 'ok') {
-      throw rejected(
-        result.reason,
-        result.reason === 'unknown-values'
-          ? { count: result.count }
-          : 'fields' in result
-            ? { fields: result.fields }
-            : {},
-      );
-    }
 
     if (target === undefined) {
-      const path = moduleFilePath(loaded.data.apartment, loaded.data.tenant, kind, today);
+      const { path } = result;
       if (path === undefined) throw rejected('no-tenant-folder');
       const file = join(values.cartella, ...path.split('/'));
       target = { file, folder: dirname(file) };
@@ -204,14 +215,7 @@ export async function main(
       mkdirSync(target.folder, { recursive: true });
     }
     writeNew(target.file, target.folder, result.bytes, io);
-    return done(0, {
-      status: 'written',
-      kind,
-      tenancyId: loaded.data.tenancy.id,
-      fields: result.fields,
-      appFields: result.appFields,
-      askedFields: result.askedFields,
-    });
+    return done(0, result.body);
   } catch (error) {
     if (error instanceof Stop) {
       return done(error.status === 'invalid' ? 2 : 1, {

@@ -145,7 +145,7 @@ describe('buildOwnersWorkbook', () => {
       'pagata',
     ]);
     expect(wait?.slice(8, 14)).toEqual([4000, 30000, null, 0, null, 'in attesa di pagamento']);
-    expect(ass?.slice(10, 14)).toEqual([null, 0, null, 'assunta, non verificata']);
+    expect(ass?.slice(10, 14)).toEqual([null, 0, null, 'da verificare']);
     expect(rows.at(-1)?.slice(6)).toEqual([140000, 4000, 62000, 144000, 86000, 80]);
   });
 
@@ -301,7 +301,9 @@ describe('buildOwnersWorkbook', () => {
 });
 
 describe('the bytes of the owners file', () => {
-  const bytes = writeXlsx(buildOwnersWorkbook(fixtureInput()));
+  // R408: a fixed day for «Generato il».
+  const GENERATED_ON = isoDate('2026-11-20');
+  const bytes = writeXlsx(buildOwnersWorkbook(fixtureInput(), GENERATED_ON));
 
   it('do not depend on the order of the input', () => {
     const next = mulberry32(5);
@@ -311,12 +313,18 @@ describe('the bytes of the owners file', () => {
       instalments: shuffled(input.instalments, next),
       matches: shuffled(input.matches, next),
     };
-    expect(writeXlsx(buildOwnersWorkbook(mixed))).toEqual(bytes);
+    expect(writeXlsx(buildOwnersWorkbook(mixed, GENERATED_ON))).toEqual(bytes);
+  });
+
+  it('mark the header and the total (R408)', () => {
+    const sheet = buildOwnersWorkbook(fixtureInput()).sheets[0];
+    expect(sheet?.header).toBe(1);
+    expect(sheet?.totals?.map((r) => plain(sheet.rows[r]?.[0] ?? null))).toEqual(['Totale']);
   });
 
   it('are the same in every time zone', () => {
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(
-      '4d6a3defadead27fbd27d2f6692644ed1f997e6c5607e44d21bb84da107ba555',
+      '4cd33686a76ed4031f41422101ab07dab52282cb0deb75be24a44f913ab564cf',
     );
   });
 });

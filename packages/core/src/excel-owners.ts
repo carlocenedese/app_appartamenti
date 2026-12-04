@@ -10,17 +10,19 @@ import { instalmentOwnerShare, previousToTenants } from './conguaglio';
 import type { ConguaglioInput } from './conguaglio';
 import { expectedDebit } from './match';
 import { apartmentFolder } from './accounts';
-import type { Apartment, Instalment, TenantRecovery } from './model';
+import type { Apartment, Instalment, PeriodClose, TenantRecovery } from './model';
+import { closingFlags, settlementStateText } from './excel';
 import { safeWord } from './proposal';
 import { cents } from './money';
 import type { Cents } from './money';
-import { annualitaRange, isoDate, lastDayOfMonth, monthsInPeriod } from './period';
+import { esercizioRange, isoDate, lastDayOfMonth, monthsInPeriod } from './period';
 import type { ISODate, YearMonth } from './period';
 import { compareText } from './text';
 import type { XlsxCell, XlsxWorkbook } from './xlsx-write';
 
 /** `instalmentStatus` without a date (plan 8, R195): the file has no clock. */
-export type OwnersStatus = 'pagata' | 'importo-diverso' | 'duplicato' | 'assunta' | 'in-attesa';
+export type OwnersStatus =
+  'pagata' | 'importo-diverso' | 'duplicato' | 'da-verificare' | 'in-attesa';
 
 export interface OwnersItem {
   instalmentId: string;
@@ -72,7 +74,7 @@ const STATUS_LABELS: Record<OwnersStatus, string> = {
   pagata: 'pagata',
   'importo-diverso': 'importo diverso',
   duplicato: 'duplicato',
-  assunta: 'assunta, non verificata',
+  'da-verificare': 'da verificare',
   'in-attesa': 'in attesa di pagamento',
 };
 
@@ -121,9 +123,13 @@ export function ownersItems(input: ConguaglioInput & { freeDebits?: FreeDebit[] 
   const matches = input.matches.filter(
     (m) => m.deleted !== true && m.confirmed && m.itemType === 'instalment',
   );
+  // The instalments the matching leaves «da verificare» (B1).
+  const unverifiedIds = new Set(
+    (input.unverified ?? []).filter((r) => r.itemType === 'instalment').map((r) => r.itemId),
+  );
   const esercizioMonths = (instalment: Instalment): YearMonth[] => {
     if (instalment.conguaglioPrec === 0 || apartment.condominioStart === undefined) return [];
-    const range = annualitaRange(instalment.esercizio, apartment.condominioStart);
+    const range = esercizioRange(instalment.esercizio, apartment.condominioStart);
     return monthsInPeriod(range.from, range.to);
   };
 
@@ -163,7 +169,13 @@ export function ownersItems(input: ConguaglioInput & { freeDebits?: FreeDebit[] 
         commission: total(own.filter((m) => m.part === 'commission').map((m) => m.amount)),
         debitDates: [...new Set(real.map((m) => m.transactionDate))].sort(compareText),
         // 5b D1 (R184) and plan 8 (R195): the check of section 12, without a date.
-        status: instalmentStatus(i, own, undefined, input.freeDebits) as OwnersStatus,
+        status: instalmentStatus(
+          i,
+          own,
+          undefined,
+          input.freeDebits,
+          unverifiedIds,
+        ) as OwnersStatus,
       };
     });
 }
@@ -177,7 +189,8 @@ const dayMonthYear = (day: ISODate): string =>
 
 /** The owners' file (plan 5b): the sheet `OWNERS_SHEET`, then the row «Totale» (section 19). */
 export function buildOwnersWorkbook(
-  input: ConguaglioInput & { freeDebits?: FreeDebit[] },
+  input: ConguaglioInput & { freeDebits?: FreeDebit[]; closing?: PeriodClose },
+  generatedOn?: ISODate,
 ): XlsxWorkbook {
   const items = ownersItems(input);
   const rows: (XlsxCell | null)[][] = items.map((item) => [
@@ -198,6 +211,7 @@ export function buildOwnersWorkbook(
   ]);
   const sum = (pick: (item: OwnersItem) => Cents | undefined) =>
     euro(total(items.map((item) => pick(item) ?? 0)));
+  const totalRow = rows.length;
   rows.push([
     text('Totale'),
     null,
@@ -242,14 +256,28 @@ export function buildOwnersWorkbook(
     }
   }
   const header = OWNERS_HEADERS.map((value): XlsxCell => ({ kind: 'text', value }));
-  // 5b D5, R184: as the tenants' file (R171), every period is open; N = instalments not paid.
+  // 5b D5, R184: as the tenants' file (R171); N = instalments not paid.
   const waiting = items.filter((i) =>
     ['in-attesa', 'importo-diverso', 'duplicato'].includes(i.status),
   );
   const provisional: XlsxCell[] = [
-    { kind: 'text', value: `Conguaglio provvisorio: voci in attesa ${String(waiting.length)}` },
+    {
+      kind: 'text',
+      value: settlementStateText(input.closing, waiting.length, closingFlags(input)),
+    },
   ];
-  return { sheets: [{ name: OWNERS_SHEET, rows: [provisional, header, ...rows] }] };
+  return {
+    ...(generatedOn === undefined ? {} : { generatedOn }),
+    // R408: header (row 1) bold and frozen, the total bold.
+    sheets: [
+      {
+        name: OWNERS_SHEET,
+        rows: [provisional, header, ...rows],
+        header: 1,
+        totals: [totalRow + 2],
+      },
+    ],
+  };
 }
 
 /**

@@ -3,10 +3,25 @@ export * from './iban';
 export * from './money';
 export * from './period';
 export * from './version';
-export { MalformedJsonError, assertSafeRelPath } from './store/store';
-export type { Problem, Store } from './store/store';
+export {
+  FILE_ACCESS_CODES,
+  FileAccessError,
+  MalformedJsonError,
+  NewerDataError,
+  WORKSPACE_PATH,
+  assertSafeRelPath,
+  isFileAccessError,
+} from './store/store';
+export type { FileAccessCode, Problem, Store } from './store/store';
 export { StaleWriteError, recordPath, writeRecord } from './store/records';
-export { DROPBOX_CONFLICT_RULE, findWorkspace, loadAll } from './store/load';
+export {
+  DEFAULT_CONFLICT_RULES,
+  DROPBOX_CONFLICT_RULE,
+  ICLOUD_CONFLICT_RULE,
+  UnreadableRecordsError,
+  findWorkspace,
+  loadAll,
+} from './store/load';
 export type { ConflictNameRule } from './store/load';
 export * from './journal';
 export * from './notes';
@@ -38,8 +53,11 @@ export * from './payers';
 export * from './rent-month';
 export * from './income';
 export * from './income-store';
+export * from './payment-store';
 export * from './movements';
+export * from './references';
 export * from './match-store';
+export * from './taken-back';
 export * from './reconcile';
 export * from './transfers';
 export * from './transfer-store';
@@ -68,6 +86,8 @@ export * from './condo-store';
 export * from './contact-store';
 export * from './taxes';
 export * from './tax-store';
+export { removeRecord } from './removals';
+export type { RemovableKind, RemoveRecordResult } from './removals';
 export {
   CONSUMPTION_AVERAGE_MONTHS,
   compareConsumption,
@@ -75,6 +95,10 @@ export {
   yearBeforeBill,
 } from './consumption';
 export * from './consumption-store';
+export * from './settings-store';
+export * from './closing';
+export * from './closed-period-guard';
+export * from './period-close';
 export type {
   Comparable,
   ConsumptionComparison,
@@ -84,4 +108,8 @@ export type {
   MetricDifference,
 } from './consumption';
 export * from './bill-import';
+export * from './corrections';
+export * from './income-months';
 export * from './dashboard';
+export * from './valid-from';
+export * from './commands';

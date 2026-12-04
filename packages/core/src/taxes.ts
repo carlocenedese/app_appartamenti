@@ -102,6 +102,8 @@ export interface TaxTableInput {
   apartments: Apartment[];
   estimates: TaxEstimate[];
   imuYears: ImuYear[];
+  /** The IMU tolerance of the workspace settings (I9); the default when absent. */
+  imuToleranceBp?: number;
   classes: MovementClass[];
   transactions: BankTransaction[];
   instalments: Instalment[];
@@ -148,6 +150,7 @@ export function taxTable(input: TaxTableInput): TaxpayerTable[] {
     classes: input.classes,
     transactions: input.transactions,
     taxPayments,
+    ...(input.imuToleranceBp === undefined ? {} : { toleranceBp: input.imuToleranceBp }),
   }).filter((r) => r.year === year);
   const taxpayers = [...new Set(apartments.map(taxpayerOf))].sort(compareText);
 
@@ -454,19 +457,22 @@ const percent = (bp: number | undefined): XlsxCell | null =>
  * computed. The registration code and the cadastre are personal data: the file goes only to
  * `Riservato_proprietari`.
  */
-export function buildTaxWorkbook(input: {
-  apartments: Apartment[];
-  contracts: Contract[];
-}): XlsxWorkbook {
+export function buildTaxWorkbook(
+  input: { apartments: Apartment[]; contracts: Contract[] },
+  generatedOn?: ISODate,
+): XlsxWorkbook {
   const header = (names: readonly string[]) => names.map((n) => text(n));
   const apartments = live(input.apartments).sort((a, b) => compareText(a.id, b.id));
   const contracts = live(input.contracts).sort(
     (a, b) => compareText(a.apartmentId, b.apartmentId) || compareText(a.id, b.id),
   );
   return {
+    ...(generatedOn === undefined ? {} : { generatedOn }),
+    // R408: the header of each sheet (row 0) bold and frozen.
     sheets: [
       {
         name: 'Immobili',
+        header: 0,
         rows: [
           header(TAX_EXPORT_HEADERS.Immobili),
           ...apartments.map((a) => [
@@ -484,6 +490,7 @@ export function buildTaxWorkbook(input: {
       },
       {
         name: 'Contratti',
+        header: 0,
         rows: [
           header(TAX_EXPORT_HEADERS.Contratti),
           ...contracts.map((c) => [
@@ -507,6 +514,7 @@ export function buildTaxWorkbook(input: {
       },
       {
         name: 'Canoni',
+        header: 0,
         rows: [
           header(TAX_EXPORT_HEADERS.Canoni),
           ...contracts.flatMap((c) =>

@@ -1,0 +1,230 @@
+/**
+ * «Affitti e pagamenti» of an apartment (Figma 06, plan 36): the months of the lease year of
+ * today for each tenant, the deposits and the amounts of the box, all from one function so the
+ * box and the table always agree. The rules are those of user1 of 1 December 2026 (R425): red is
+ * an arrear of the core (`rentArrears`, R117); the amounts count the months up to today's.
+ */
+import {
+  AccountSchema,
+  ApartmentSchema,
+  PaymentSchema,
+  StatementSchema,
+  TenancySchema,
+  TenantSchema,
+  UnreadableRecordsError,
+  addMonths,
+  annualitaOf,
+  annualitaRange,
+  cents,
+  depositChecks,
+  isPresent,
+  isoDate,
+  loadAll,
+  rentArrears,
+} from '@bollette/core';
+import type {
+  Account,
+  Apartment,
+  Cents,
+  DepositStatus,
+  ISODate,
+  Payment,
+  Statement,
+  Store,
+  Tenancy,
+  Tenant,
+  YearMonth,
+} from '@bollette/core';
+
+/** The state of a month of a tenant, in the order it is decided (plan 36). */
+export type MonthState = 'absent' | 'paid' | 'partial' | 'not-due' | 'unpaid' | 'unchecked';
+
+export interface RentRow {
+  tenantId: string;
+  name: string;
+  room?: string;
+  /** Rent plus flat charge of the stay of today's month, else of the latest stay of the year. */
+  monthly: Cents;
+  /** `amount`: what was paid, else what is expected; absent when neither. */
+  deposit: { status: DepositStatus; amount?: Cents };
+  months: MonthState[];
+  /** Confirmed rent of the months up to today's. */
+  collected: Cents;
+}
+
+export interface RentGrid {
+  label: string;
+  months: YearMonth[];
+  current: YearMonth;
+  /** By name. */
+  rows: RentRow[];
+  /** Rent plus flat charge of the months with a stay, up to today's month. */
+  expected: Cents;
+  collected: Cents;
+  /** `expected − collected`, never below zero. */
+  toReceive: Cents;
+  deposits: { versate: number; of: number; paid: Cents };
+  /** For each month up to today's: the tenants who paid it over those present; `null` after. */
+  monthCounts: ({ paid: number; present: number } | null)[];
+}
+
+export interface RentInput {
+  apartment: Apartment;
+  today: ISODate;
+  /** Another year than the one of today (the page of a tenant, plan 42). */
+  label?: string;
+  tenants: readonly Tenant[];
+  tenancies: readonly Tenancy[];
+  payments: readonly Payment[];
+  accounts: readonly Account[];
+  statements: readonly Statement[];
+}
+
+const due = (t: Tenancy): number => t.monthlyRent + t.monthlyForfait;
+
+export function rentGrid(input: RentInput): RentGrid {
+  const { apartment, today } = input;
+  const label = input.label ?? annualitaOf(today, apartment.annualitaStart);
+  const first = annualitaRange(label, apartment.annualitaStart).from.slice(0, 7) as YearMonth;
+  const months = Array.from({ length: 12 }, (_, i) => addMonths(first, i));
+  const current = today.slice(0, 7) as YearMonth;
+
+  const tenants = new Map(input.tenants.filter((t) => t.deleted !== true).map((t) => [t.id, t]));
+  // Oldest first: the stay of a month is the first present, the latest the last (as `rentMonths`).
+  const stays = input.tenancies
+    .filter((t) => t.deleted !== true && t.apartmentId === apartment.id && tenants.has(t.tenantId))
+    .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+  const payments = input.payments.filter(
+    (p) => p.deleted !== true && p.apartmentId === apartment.id,
+  );
+  // Confirmed rent by tenant and month, net and never below zero (as `rentMonths`).
+  const net = new Map<string, number>();
+  for (const p of payments) {
+    if (!p.confirmed || p.kind !== 'canone') continue;
+    const key = `${p.tenantId}\u0000${p.forMonth ?? p.date.slice(0, 7)}`;
+    net.set(key, (net.get(key) ?? 0) + p.amount);
+  }
+  const paidFor = (tenantId: string, month: YearMonth): number =>
+    Math.max(net.get(`${tenantId}\u0000${month}`) ?? 0, 0);
+  const arrears = new Set(
+    rentArrears({
+      accounts: input.accounts.filter((a) => a.apartmentId === apartment.id),
+      statements: [...input.statements],
+      tenancies: stays,
+      tenants: [...tenants.values()],
+      payments,
+    }).map((a) => `${a.tenantId}\u0000${a.month}`),
+  );
+  const deposits = new Map(
+    depositChecks({ tenancies: stays, payments }).map((d) => [d.tenantId, d]),
+  );
+
+  const ids = [
+    ...new Set(stays.filter((t) => months.some((m) => isPresent(t, m))).map((t) => t.tenantId)),
+  ];
+  const rows = ids.map((tenantId): RentRow => {
+    const own = stays.filter((t) => t.tenantId === tenantId);
+    const at = (month: YearMonth) => own.find((t) => isPresent(t, month));
+    let collected = 0;
+    const states = months.map((month): MonthState => {
+      const stay = at(month);
+      if (stay === undefined) return 'absent';
+      const paid = paidFor(tenantId, month);
+      if (month <= current) collected += paid;
+      if (paid >= due(stay)) return 'paid';
+      if (paid > 0) return 'partial';
+      if (month > current) return 'not-due';
+      if (arrears.has(`${tenantId}\u0000${month}`)) return 'unpaid';
+      return month < current ? 'unchecked' : 'not-due';
+    });
+    // The stay of today's month only in the year of today: another year has its own latest stay.
+    const latest =
+      (months.includes(current) ? at(current) : undefined) ??
+      own.filter((t) => months.some((m) => isPresent(t, m))).at(-1);
+    const deposit = deposits.get(tenantId);
+    const amount = deposit === undefined ? 0 : deposit.paid || (deposit.expected ?? 0);
+    return {
+      tenantId,
+      name: tenants.get(tenantId)?.name ?? tenantId,
+      ...(latest?.room === undefined ? {} : { room: latest.room }),
+      monthly: cents(latest === undefined ? 0 : due(latest)),
+      deposit: {
+        status: deposit?.status ?? 'non-impostata',
+        ...(amount === 0 ? {} : { amount: cents(amount) }),
+      },
+      months: states,
+      collected: cents(collected),
+    };
+  });
+  rows.sort((a, b) => a.name.localeCompare(b.name, 'it') || (a.tenantId < b.tenantId ? -1 : 1));
+
+  let expected = 0;
+  const monthCounts = months.map((month, i) => {
+    if (month > current) return null;
+    let present = 0;
+    let paid = 0;
+    for (const row of rows) {
+      const stay = stays.find((t) => t.tenantId === row.tenantId && isPresent(t, month));
+      if (stay === undefined) continue;
+      present += 1;
+      expected += due(stay);
+      if (row.months[i] === 'paid') paid += 1;
+    }
+    return { paid, present };
+  });
+  const collected = rows.reduce((sum, r) => sum + r.collected, 0);
+  return {
+    label,
+    months,
+    current,
+    rows,
+    expected: cents(expected),
+    collected: cents(collected),
+    toReceive: cents(Math.max(expected - collected, 0)),
+    deposits: {
+      versate: rows.filter((r) => r.deposit.status === 'versata').length,
+      of: rows.length,
+      paid: cents(rows.reduce((sum, r) => sum + (deposits.get(r.tenantId)?.paid ?? 0), 0)),
+    },
+    monthCounts,
+  };
+}
+
+export type RentData =
+  | { status: 'loaded'; grid: RentGrid }
+  /** As the Home (`HomeData`), plus `missing`: no live apartment with that id. */
+  | { status: 'unreachable' | 'unreadable' | 'missing' };
+
+/** Reads the records of the group for `rentGrid`. Any other failure throws. */
+export async function loadRentData(
+  store: Store,
+  input: { apartmentId: string; today: string },
+): Promise<RentData> {
+  if (!(await store.list('_app')).includes('workspace.json')) return { status: 'unreachable' };
+  try {
+    const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.id === input.apartmentId,
+    );
+    if (apartment === undefined) return { status: 'missing' };
+    const [tenants, tenancies, payments, accounts, statements] = await Promise.all([
+      loadAll(store, 'tenant', TenantSchema),
+      loadAll(store, 'tenancy', TenancySchema),
+      loadAll(store, 'payment', PaymentSchema),
+      loadAll(store, 'account', AccountSchema),
+      loadAll(store, 'statement', StatementSchema),
+    ]);
+    const grid = rentGrid({
+      apartment,
+      today: isoDate(input.today),
+      tenants: tenants.records,
+      tenancies: tenancies.records,
+      payments: payments.records,
+      accounts: accounts.records,
+      statements: statements.records,
+    });
+    return { status: 'loaded', grid };
+  } catch (error) {
+    if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
+    throw error;
+  }
+}

@@ -10,8 +10,9 @@
  *
  * Unknown keys: the schemas are not strict. A parsed record drops keys it does not know instead of
  * failing, because a later app version may add a field to `v: 1` records and an older app must
- * still read them. Rewriting a record that has such keys would lose them: that is why a change that
- * older apps must not write over raises `minAppVersion`, which makes them read-only (`checkCompat`).
+ * still read them. Rewriting a record that has such keys would lose them: `loadAll` reports such a
+ * record as `unknown-fields` and `commitChange` refuses to write over it, and a change of the
+ * schemas raises `DATA_FORMAT` (see `version.ts`), which makes older apps read-only.
  * `v` stays literal 1: a record with another `v` is a future shape, and the store decides what to
  * do with it before it ever reaches these schemas.
  *
@@ -106,6 +107,24 @@ export const TimestampSchema = checkedString(
 
 const NonEmptyString = z.string().min(1);
 
+/**
+ * F9 c (plan 25): the name a PDF had before the app filed it, given back by an undo: a bare file
+ * name (no folder, no `:` or other character Windows refuses, not a reserved name), NFC.
+ */
+export const OriginalFileNameSchema = z
+  .string()
+  .min(1)
+  .max(200)
+  .regex(/^(?!(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\.|$))[^\\/:*?"<>|]+$/i)
+  .refine(
+    (name) =>
+      name === name.normalize('NFC') &&
+      !/[. ]$/.test(name) &&
+      [...name].every((c) => c.charCodeAt(0) >= 32),
+    { message: 'Not a bare safe file name' },
+  )
+  .meta({ description: 'A bare file name: no folder, no character Windows refuses, NFC.' });
+
 /** A year as four digits, `AAAA` (text, as in the ids). */
 export const YearSchema = z.string().regex(/^[0-9]{4}$/);
 
@@ -155,6 +174,20 @@ export const ApartmentSchema = RecordBaseSchema.extend({
    * share does not divide evenly, the leftover cents go to the first beds in this order (R30).
    */
   rooms: z.array(NonEmptyString).optional(),
+  /**
+   * Plan 22 (decision 2 of user1, 19 Nov 2026): the beds before a change «valido dal». Each entry
+   * holds up to its month `to` included, in increasing order; `posti` and `rooms` hold after the
+   * last one. Without entries they hold from always (`bedsAt`).
+   */
+  earlierBeds: z
+    .array(
+      z.object({
+        to: YearMonthSchema,
+        posti: z.int().min(1),
+        rooms: z.array(NonEmptyString).optional(),
+      }),
+    )
+    .optional(),
   /** Monthly rent plus flat charges as written in the contract. Only used for a check. */
   contrattoMensile: CentsSchema.optional(),
   /** Start of the lease year (annualità). */
@@ -192,7 +225,20 @@ export const ApartmentSchema = RecordBaseSchema.extend({
       apartment.rooms === undefined || new Set(apartment.rooms).size === apartment.rooms.length,
     { message: 'Room names must be unique', path: ['rooms'] },
   )
-  .meta({ description: 'When rooms is present: one unique name per bed (posti).' });
+  .refine(
+    (apartment) =>
+      (apartment.earlierBeds ?? []).every(
+        (e, i, all) =>
+          (i === 0 || (all[i - 1]?.to ?? '') < e.to) &&
+          (e.rooms === undefined ||
+            (e.rooms.length === e.posti && new Set(e.rooms).size === e.rooms.length)),
+      ),
+    { message: 'Earlier beds: months in order, one unique name per bed', path: ['earlierBeds'] },
+  )
+  .meta({
+    description:
+      'When rooms is present: one unique name per bed (posti). earlierBeds: increasing months, the same rule for each entry.',
+  });
 export type Apartment = z.infer<typeof ApartmentSchema>;
 
 /**
@@ -200,25 +246,53 @@ export type Apartment = z.infer<typeof ApartmentSchema>;
  * `weight` is the part of the supply each apartment pays, in basis points (1..10000, whole): the
  * weights of a supply add up to exactly 10000; no share is written in the code.
  */
+const SupplyApartmentsSchema = z
+  .array(z.object({ apartmentId: NonEmptyString, weight: z.int().min(1).max(10000) }))
+  .min(1);
+type SupplyApartments = z.infer<typeof SupplyApartmentsSchema>;
+const onceEach = (rows: SupplyApartments) =>
+  new Set(rows.map((a) => a.apartmentId)).size === rows.length;
+const whole = (rows: SupplyApartments) => rows.reduce((sum, a) => sum + a.weight, 0) === 10000;
+
 export const SupplySchema = RecordBaseSchema.extend({
   /** The supply code as written on the notice (the label of an extracted part). */
   label: NonEmptyString,
-  apartments: z
-    .array(z.object({ apartmentId: NonEmptyString, weight: z.int().min(1).max(10000) }))
-    .min(1),
+  apartments: SupplyApartmentsSchema,
+  /**
+   * Plan 22 (decision 2 of user1, 19 Nov 2026): the apartments and weights before a change «valido
+   * dal», each up to its month `to` included, in increasing order; `apartments` holds after the
+   * last one. Without entries it holds from always (`weightsAt`).
+   */
+  earlierApartments: z
+    .array(z.object({ to: YearMonthSchema, apartments: SupplyApartmentsSchema }))
+    .optional(),
+  /**
+   * F12 (plan 25): POD (electricity), PDR (gas) and customer codes of the supply, each also among
+   * the `supplyCodes` of every apartment of the supply (kept consistent by `utenza`).
+   */
+  supplyCodes: z.array(NonEmptyString).optional(),
 })
-  .refine(
-    (supply) =>
-      new Set(supply.apartments.map((a) => a.apartmentId)).size === supply.apartments.length,
-    { message: 'An apartment appears once in a supply', path: ['apartments'] },
-  )
-  .refine((supply) => supply.apartments.reduce((sum, a) => sum + a.weight, 0) === 10000, {
+  .refine((supply) => onceEach(supply.apartments), {
+    message: 'An apartment appears once in a supply',
+    path: ['apartments'],
+  })
+  .refine((supply) => whole(supply.apartments), {
     message: 'The weights of a supply add up to exactly 10000',
     path: ['apartments'],
   })
+  .refine(
+    (supply) =>
+      (supply.earlierApartments ?? []).every(
+        (e, i, all) =>
+          (i === 0 || (all[i - 1]?.to ?? '') < e.to) &&
+          onceEach(e.apartments) &&
+          whole(e.apartments),
+      ),
+    { message: 'Earlier weights: months in order, the same rules', path: ['earlierApartments'] },
+  )
   .meta({
     description:
-      'apartments: at least one, each apartment once, weight in basis points (1..10000), sum exactly 10000.',
+      'apartments: at least one, each apartment once, weight in basis points (1..10000), sum exactly 10000. earlierApartments: increasing months, the same rules for each entry.',
   });
 export type Supply = z.infer<typeof SupplySchema>;
 
@@ -467,6 +541,8 @@ export const BillSchema = RecordBaseSchema.extend({
   sharedWithTenants: z.boolean(),
   fileHash: NonEmptyString,
   filePath: NonEmptyString,
+  /** F9 c: the PDF's name before the app filed it, for the undo. */
+  originalName: OriginalFileNameSchema.optional(),
   fileDocument: FileDocumentSchema.optional(),
 })
   .refine((bill) => notAfter(bill.periodStart, bill.periodEnd), {
@@ -561,6 +637,10 @@ export const InstalmentSchema = RecordBaseSchema.extend({
   coversFrom: YearMonthSchema,
   coversTo: YearMonthSchema,
   fileHash: NonEmptyString.optional(),
+  /** F9 c (plan 25): where the PDF of a TARI notice is filed, as `Bill.filePath`. */
+  filePath: NonEmptyString.optional(),
+  /** F9 c: the PDF's name before the app filed it, for the undo. */
+  originalName: OriginalFileNameSchema.optional(),
   fileDocument: FileDocumentSchema.optional(),
 })
   .refine((instalment) => instalment.rateIndex <= instalment.rateCount, {
@@ -596,7 +676,12 @@ export const MovementKindSchema = z.enum(['escluso', 'utenze', 'tasse', 'condomi
 export type MovementKind = z.infer<typeof MovementKindSchema>;
 export const OutgoingKindSchema = MovementKindSchema.exclude(['escluso']);
 export type OutgoingKind = z.infer<typeof OutgoingKindSchema>;
-export const ExcludeReasonSchema = z.enum(['doppione', 'non-contabilizzato', 'non-reale']);
+export const ExcludeReasonSchema = z.enum([
+  'doppione',
+  'non-contabilizzato',
+  'non-reale',
+  'privato',
+]);
 export type ExcludeReason = z.infer<typeof ExcludeReasonSchema>;
 
 /** The one class of a movement (`mc-<transactionId>`): no description, no name. */
@@ -1402,6 +1487,187 @@ export const ConsumptionSettingsSchema = RecordBaseSchema.extend({
   });
 export type ConsumptionSettings = z.infer<typeof ConsumptionSettingsSchema>;
 
+// --- Workspace settings (review of 18 Nov 2026, I9) --------------------------------------------
+
+/** The id of the one settings record of the workspace. */
+export const WORKSPACE_SETTINGS_ID = 'impostazioni';
+
+/**
+ * The control thresholds of the workspace typed by user1 (review of 18 Nov 2026, I9): a field
+ * absent means the default of the code (`DEFAULT_IMU_TOLERANCE_BP`). One record,
+ * `impostazioni`.
+ */
+export const WorkspaceSettingsSchema = RecordBaseSchema.extend({
+  /**
+   * IMU: how far an F24 may be from the expected rate and still be paid, in basis points of the
+   * expected (100 is 1%, decision of user1 of 14 Nov 2026: «= configurazione»).
+   */
+  imuToleranceBp: z.int().min(0).max(10000).optional(),
+})
+  .refine((s) => s.id === WORKSPACE_SETTINGS_ID, {
+    message: 'The id must be impostazioni',
+    path: ['id'],
+  })
+  .meta({ description: 'id is impostazioni; imuToleranceBp in basis points (100 = 1%).' });
+export type WorkspaceSettings = z.infer<typeof WorkspaceSettingsSchema>;
+
+// --- Closing of a settlement period (review of 18 Nov 2026, I2, R5) ----------------------------
+
+/**
+ * The costs of each tenant and of the owner at a closing (R5): the months with no tenant present
+ * (plan 21), or the empty beds for a snapshot of `engineVersion` 0.1.0 (R363).
+ */
+const PeriodSnapshotSchema = z.object({
+  /** Bills and TARI, condominium rata and commission of each tenant (`spese`, `rata`, ...). */
+  tenants: z.array(
+    z.object({
+      tenantId: NonEmptyString,
+      spese: CentsSchema,
+      rata: CentsSchema,
+      commissione: CentsSchema,
+      /** What the tenant owes for an intervention (R197), 0 if none: part of the costs. */
+      recupero: CentsSchema,
+      /** Not a cost: asked in the supplementary settlement when it falls (F11). */
+      forfaitIncassato: CentsSchema,
+      /** Last year's condominium settlement (R3): a change after closing is supplementary (K). */
+      conguaglioPrec: CentsSchema,
+      /**
+       * H: the flat charge counted at the previous closing and no longer collected when the
+       * reopened period was closed again (part of the due, shown on a line of its own).
+       */
+      forfaitNonIncassato: CentsSchema.optional(),
+    }),
+  ),
+  /** The months with no tenant present (plan 21; before, the empty beds), last year's condominium settlement excluded. */
+  emptyBeds: CentsSchema,
+});
+
+/**
+ * Settlement of one tenant marked by user1 (F1): the date, and the movement that paid it if any.
+ * Fifth round: `amount`, what was due and declared settled then, and `flatCollected`, the flat
+ * charge collected at that moment (what comes after it is extra, «da verificare»). A mark written
+ * without them by an earlier commit of this branch is read as the snapshot's due and flat charge.
+ */
+const PeriodSettledSchema = z.array(
+  z.object({
+    tenantId: NonEmptyString,
+    on: ISODateSchema,
+    transactionId: NonEmptyString.optional(),
+    amount: CentsSchema.optional(),
+    flatCollected: CentsSchema.optional(),
+  }),
+);
+
+/**
+ * D: supplementary settlements marked settled by user1: the tenant, the date, the movement if any
+ * and the amount of the supplementary settled then (a later difference is still due).
+ */
+const SupplementarySettledSchema = z.array(
+  z.object({
+    tenantId: NonEmptyString,
+    on: ISODateSchema,
+    transactionId: NonEmptyString.optional(),
+    amount: CentsSchema,
+  }),
+);
+
+/**
+ * Plan 22 (decision 3 of user1, 19 Nov 2026): a flat charge «da verificare» checked by user1, with
+ * its outcome: `rimborso` (refunded to the tenant), `credito` (a credit of the tenant) or
+ * `stessi-soldi` (the same money, not an extra payment). `amount` is what was to check then.
+ */
+const FlatCheckedSchema = z.array(
+  z.object({
+    tenantId: NonEmptyString,
+    on: ISODateSchema,
+    outcome: z.enum(['rimborso', 'credito', 'stessi-soldi']),
+    amount: CentsSchema,
+    transactionId: NonEmptyString.optional(),
+    /**
+     * The tenant's flat-charge payments of the period when checked (answer 7 of user1): the check
+     * holds only while each of them is still there with the same amount.
+     */
+    payments: z.array(z.object({ id: NonEmptyString, amount: CentsSchema })).optional(),
+  }),
+);
+
+/**
+ * Plan 22 (answer 2 of user1, 19 Nov 2026): a rent not collected after a reopening marked by user1:
+ * `richiesto` (asked from the tenant), `saldato` (paid outside the payments recorded) or
+ * `non-recuperabile` (left with the owner, R5). `months` is what was missing then, per month.
+ */
+const RentMarksSchema = z.array(
+  z.object({
+    tenantId: NonEmptyString,
+    on: ISODateSchema,
+    outcome: z.enum(['richiesto', 'saldato', 'non-recuperabile']),
+    months: z.array(z.object({ month: YearMonthSchema, amount: CentsSchema })).min(1),
+    transactionId: NonEmptyString.optional(),
+  }),
+);
+
+/** A reopening (F3): the date and the reason, both given by user1. */
+const PeriodReopenedSchema = z.object({ on: ISODateSchema, reason: NonEmptyString });
+
+/**
+ * The closing of one settlement period of an apartment (R5), `chiusura-<apartmentId>-<periodLabel>`,
+ * with the snapshot of the costs of each tenant and of the owner that the supplementary
+ * settlement compares with (`calcConguaglioSupplementare`). Written only when every rent and flat
+ * charge is collected and no item is waiting. F1: `sentOn` (sent to the tenants) and `settled` (per
+ * tenant) are marked by user1; F3: `reopened` opens the period again, keeping this snapshot, and a
+ * later closing moves it into `history` (never deleted).
+ */
+export const PeriodCloseSchema = RecordBaseSchema.extend({
+  apartmentId: NonEmptyString,
+  periodLabel: NonEmptyString,
+  from: YearMonthSchema,
+  to: YearMonthSchema,
+  closedAt: TimestampSchema,
+  /** `CALC_VERSION` of the calculation of the snapshot; 0.1.0 is the split over the beds (R363). */
+  engineVersion: NonEmptyString,
+  snapshot: PeriodSnapshotSchema,
+  /** The day the settlement was sent to the tenants (F1). */
+  sentOn: ISODateSchema.optional(),
+  /** The tenants whose settlement user1 marked as settled (F1), once each. */
+  settled: PeriodSettledSchema.optional(),
+  /** The supplementary settlements marked settled (D), once per tenant. */
+  supplementarySettled: SupplementarySettledSchema.optional(),
+  /** Flat charges «da verificare» checked by user1 (plan 22), in the order they were checked. */
+  flatChecked: FlatCheckedSchema.optional(),
+  /** Rents not collected marked by user1 (plan 22), in the order they were marked. */
+  rentMarks: RentMarksSchema.optional(),
+  /**
+   * The records the snapshot counted, as `<kind>/<id>`, sorted (F5): what existed at the closing,
+   * read from the folder and not from the clocks, so an operation of another computer synced
+   * after the closing is new.
+   */
+  inputs: z.array(NonEmptyString).optional(),
+  /** Present when the period was reopened after this closing (F3): it is no longer closed. */
+  reopened: PeriodReopenedSchema.optional(),
+  /** The earlier closings of the period, each reopened, oldest first (F3). */
+  history: z
+    .array(
+      z.object({
+        closedAt: TimestampSchema,
+        engineVersion: NonEmptyString,
+        snapshot: PeriodSnapshotSchema,
+        sentOn: ISODateSchema.optional(),
+        settled: PeriodSettledSchema.optional(),
+        supplementarySettled: SupplementarySettledSchema.optional(),
+        flatChecked: FlatCheckedSchema.optional(),
+        rentMarks: RentMarksSchema.optional(),
+        reopened: PeriodReopenedSchema,
+      }),
+    )
+    .optional(),
+})
+  .refine((c) => c.id === `chiusura-${c.apartmentId}-${c.periodLabel}`, {
+    message: 'The id must be chiusura-<apartmentId>-<periodLabel>',
+    path: ['id'],
+  })
+  .meta({ description: 'id is chiusura-<apartmentId>-<periodLabel>; amounts in cents.' });
+export type PeriodClose = z.infer<typeof PeriodCloseSchema>;
+
 // --- Legal interest rates (plan 17) -------------------------------------------------------------
 
 /**
@@ -1528,6 +1794,29 @@ export const TaxConfirmationSchema = RecordBaseSchema.extend({
 export type TaxConfirmation = z.infer<typeof TaxConfirmationSchema>;
 
 /**
+ * Item 6 of plan 25 (decided by user1, 19 Nov 2026): a bill or instalment of a past year that was
+ * «da verificare» (no statement, no debit, B1), confirmed paid by hand, without a movement
+ * (`hc-<itemType>-<itemId>`). It counts as paid for the expected amount; it never enters the
+ * balances between accounts. Written in blocks by `conferma-anno`, undone with the journal.
+ */
+export const HandConfirmationSchema = RecordBaseSchema.extend({
+  itemType: z.enum(['bill', 'instalment']),
+  itemId: NonEmptyString,
+  apartmentId: NonEmptyString,
+  /** The expected debit when confirmed (`expectedDebit`, a shared notice's share). */
+  amount: CentsSchema,
+  /** The day the item counts as paid: its due date, or for a bill without one its period end. */
+  date: ISODateSchema,
+  year: YearSchema,
+})
+  .refine((c) => c.id === `hc-${c.itemType}-${c.itemId}`, {
+    message: 'The id must be hc-<itemType>-<itemId>',
+    path: ['id'],
+  })
+  .meta({ description: 'id is hc-<itemType>-<itemId>.' });
+export type HandConfirmation = z.infer<typeof HandConfirmationSchema>;
+
+/**
  * The record schemas by kind. The keys are the folder names under `_app/dati/` and the names
  * of the files in `docs/schemas/`.
  */
@@ -1566,6 +1855,9 @@ export const recordSchemas = {
   taxConfirmation: TaxConfirmationSchema,
   consumptionSettings: ConsumptionSettingsSchema,
   tenantCard: TenantCardSchema,
+  workspaceSettings: WorkspaceSettingsSchema,
+  periodClose: PeriodCloseSchema,
+  handConfirmation: HandConfirmationSchema,
 } as const;
 export type RecordKind = keyof typeof recordSchemas;
 

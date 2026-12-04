@@ -5,5 +5,7 @@ export default defineProject({
     name: 'desktop',
     include: ['test/**/*.test.ts'],
     environment: 'happy-dom',
+    // tokens.test.ts reads tokens.css as text: without this a CSS import is an empty string.
+    css: true,
   },
 });

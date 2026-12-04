@@ -2,20 +2,28 @@
  * The class of a movement (plan 3c): its exclusion, by hand and with a confirmation only (the
  * call is the confirmation: no exclusion is born anywhere else), undone with `undoOperation`.
  */
+import { removalUndoBlockers } from './removals';
 import { tenancyUndoBlockers } from './tenancy-store';
 import { imuDependents } from './imu';
-import { checkConsistency, commitChange, readJournal } from './journal';
+import { commitChange, readJournal, writesBlocked } from './journal';
+import type { Operation } from './journal';
+import { bedsConflictOf } from './apartment-store';
 import {
   AccountSchema,
   ApartmentSchema,
+  SupplySchema,
   BankTransactionSchema,
   BillMatchSchema,
+  BillSchema,
+  HandConfirmationSchema,
+  InstalmentSchema,
   ImuYearSchema,
   MovementClassSchema,
-  PayableSchema,
   PaymentSchema,
   StatementSchema,
+  TenancySchema,
   TransferSchema,
+  recordSchemas,
 } from './model';
 import type {
   Account,
@@ -24,16 +32,21 @@ import type {
   ExcludeReason,
   MovementClass,
   Payment,
+  RecordKind,
   Statement,
   Transfer,
 } from './model';
-import { payablesRepeatedFrom, payablesUsing } from './payable-store';
+import { payablesUsing } from './payable-store';
 import { recoveriesUsing } from './condo-store';
+import { legsTakenOff } from './taken-back';
 import { taxPaymentsUsing } from './tax-store';
-import { contactsUsing } from './contact-store';
+import { PAYMENT_KINDS, paymentUndoBlockers } from './payment-store';
+import { recordDependents } from './references';
+import type { RecordRef } from './references';
 import { parseOrThrow } from './parse';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
+import { DATA_DIR } from './store/store';
 import type { Store } from './store/store';
 import { compareText } from './text';
 
@@ -103,26 +116,181 @@ async function liveUsesOf(store: Store, transactionIds: readonly string[]): Prom
 }
 
 /** The operations whose undo brings back the use of a movement they took away by itself. */
-const CANCEL_KINDS = ['income.cancel-payment', 'outgoing.cancel-auto'];
+const CANCEL_KINDS = [
+  'income.cancel-payment',
+  'outgoing.cancel-auto',
+  'match.cancel-auto',
+  'transfer.cancel-auto',
+  'payment.detach',
+];
 
 /**
  * What stops the undo of the operation `operationId` (I2 of the final review of plan 3c): for an
- * `income.cancel-payment` or an `outgoing.cancel-auto`, the live records that give its movement
- * another use since (sorted ids: undo those first, as `has-dependents`); empty otherwise, and
+ * `income.cancel-payment`, `outgoing.cancel-auto`, `match.cancel-auto` or `transfer.cancel-auto`,
+ * the live records that give its movements (or, for a match, its items) another use since (sorted ids: undo those first, as `has-dependents`); empty otherwise, and
  * for an unknown operation (`undoOperation` says so). The journal only sees paths, so these
  * records on other paths are no dependents of it: every undo of such an operation asks here.
+ * For a `match.confirm` (plan 65), `matchUndoBlockers`. For a rent
+ * by hand (plan 66), `paymentUndoBlockers`, then for a detached one the uses of its movement.
  * For an `imu.expected` (plan 3d), the live classes assigned to a rate of its year that the undo
  * would take away or change in group or number of rates (`imuDependents`). For any operation
  * that wrote a live class (plan 9), the live payables paid by its movement, then (plan 10) the live
  * tax payments on it; for one that created a payable, the live payables repeated from it. For one
- * that wrote tenancies (plan 11), `tenancyUndoBlockers`. For one that created an apartment (plan
- * 14), the live contacts linked to it.
+ * that wrote tenancies (plan 11), `tenancyUndoBlockers`. For one that created records, the live
+ * records on other paths that point at one of them (`undoDependents`: plan 9 the payables repeated
+ * from a payable, plan 14 the contacts of an apartment, and since the review of 18 Nov 2026 every
+ * record of an apartment, the classes of a rule, the contracts of a stay or a deposit).
  */
+/** The stays that no longer fit an apartment whose `rooms` or `posti` an undo of `changes` puts back. */
+async function bedsUndoBlockers(store: Store, changes: Operation['changes']): Promise<string[]> {
+  const restored = changes.flatMap(({ path, before, after }) => {
+    const was = path.includes('/apartment/') ? ApartmentSchema.safeParse(before) : undefined;
+    const is = ApartmentSchema.safeParse(after);
+    return was?.success === true &&
+      was.data.deleted !== true &&
+      is.success &&
+      (was.data.posti !== is.data.posti ||
+        JSON.stringify(was.data.rooms) !== JSON.stringify(is.data.rooms) ||
+        JSON.stringify(was.data.earlierBeds) !== JSON.stringify(is.data.earlierBeds))
+      ? [was.data]
+      : [];
+  });
+  if (restored.length === 0) return [];
+  const tenancies = (await loadAll(store, 'tenancy', TenancySchema)).records;
+  return restored
+    .flatMap((a) => {
+      const conflict = bedsConflictOf(a, tenancies);
+      return conflict === undefined
+        ? []
+        : conflict.tenancyIds.length > 0
+          ? conflict.tenancyIds
+          : [a.id];
+    })
+    .sort(compareText);
+}
+
+/**
+ * F12 (plan 25, minor of the second review): the live supplies whose code an undo of `changes`
+ * would leave out of the codes of one of their apartments (an apartment's codes put back without
+ * it, or a supply's codes put back with one its apartments lack). Sorted supply ids.
+ */
+async function codesUndoBlockers(store: Store, changes: Operation['changes']): Promise<string[]> {
+  const restored = new Map<string, unknown>();
+  for (const { path, before } of changes) {
+    if (path.includes('/apartment/') || path.includes('/supply/')) restored.set(path, before);
+  }
+  if (restored.size === 0) return [];
+  const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records.map((a) => {
+    const back = restored.get(recordPath('apartment', a.id));
+    const parsed = back === undefined ? undefined : ApartmentSchema.safeParse(back);
+    return parsed?.success === true ? parsed.data : a;
+  });
+  const supplies = (await loadAll(store, 'supply', SupplySchema)).records.map((x) => {
+    const back = restored.get(recordPath('supply', x.id));
+    const parsed = back === undefined ? undefined : SupplySchema.safeParse(back);
+    return parsed?.success === true ? parsed.data : x;
+  });
+  const fold = (c: string) => c.replace(/\s+/g, '').toUpperCase();
+  return supplies
+    .filter((x) => x.deleted !== true)
+    .filter((x) =>
+      x.apartments.some((row) => {
+        const own = apartments.find((a) => a.id === row.apartmentId);
+        const codes = new Set((own?.supplyCodes ?? []).map(fold));
+        return (x.supplyCodes ?? []).some((c) => !codes.has(fold(c)));
+      }),
+    )
+    .map((x) => x.id)
+    .sort(compareText);
+}
+
+/** The records `changes` creates: not live before, live after (a deleted one brought back counts). */
+function createdRecords(changes: Operation['changes']): RecordRef[] {
+  const live = (r: unknown) =>
+    typeof r === 'object' && r !== null && (r as { deleted?: unknown }).deleted !== true;
+  return changes.flatMap(({ path, before, after }) => {
+    const [kind, file] = path.startsWith(`${DATA_DIR}/`)
+      ? path.slice(DATA_DIR.length + 1).split('/')
+      : [];
+    return kind !== undefined &&
+      kind in recordSchemas &&
+      file?.endsWith('.json') === true &&
+      live(after) &&
+      !live(before)
+      ? [{ type: kind as RecordKind, id: file.slice(0, -'.json'.length) }]
+      : [];
+  });
+}
+
+/** The live records on other paths pointing at a record `operation` created (see `undoDependents`). */
+async function createdDependents(store: Store, operation: Operation): Promise<RecordRef[]> {
+  const own = new Set(operation.changes.map((c) => c.path));
+  return (await recordDependents(store, createdRecords(operation.changes))).filter(
+    (r) => !own.has(recordPath(r.type, r.id)),
+  );
+}
+
+/**
+ * The live records that point at a record the operation `operationId` created, outside the
+ * operation itself (review of 18 Nov 2026, U1): its undo would leave them dangling. By kind then
+ * id, for a message with the counts by kind (`countByType`); `undoBlockedBy` refuses on them.
+ * Empty for an unknown operation.
+ */
+export async function undoDependents(store: Store, operationId: string): Promise<RecordRef[]> {
+  const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
+  return operation === undefined ? [] : createdDependents(store, operation);
+}
+
+/**
+ * What stops the undo of a `match.confirm` (plan 65): a commission tied since to an item it
+ * matched (by any debit: on the safe side), another use of a movement whose class it brings back,
+ * or the apartment of that class no longer there; sorted ids.
+ */
+async function matchUndoBlockers(store: Store, operation: Operation): Promise<string[]> {
+  const own = new Set<string>();
+  const items = new Set<string>();
+  const restored: string[] = [];
+  const apartments: string[] = [];
+  for (const { before, after } of operation.changes) {
+    const match = BillMatchSchema.safeParse(after);
+    if (match.success) {
+      own.add(match.data.id);
+      items.add(`${match.data.itemType} ${match.data.itemId}`);
+    }
+    const cls = MovementClassSchema.safeParse(before);
+    if (cls.success && cls.data.deleted !== true) {
+      restored.push(cls.data.transactionId);
+      if (cls.data.apartmentId !== undefined) apartments.push(cls.data.apartmentId);
+    }
+  }
+  const commissions = (await loadAll(store, 'match', BillMatchSchema)).records.filter(
+    (m) => m.part === 'commission' && m.by === 'auto' && items.has(`${m.itemType} ${m.itemId}`),
+  );
+  const has = new Set(
+    (await loadAll(store, 'apartment', ApartmentSchema)).records.map((a) => a.id),
+  );
+  const ids = [
+    ...commissions.map((m) => m.id),
+    ...(await liveUsesOf(store, restored)),
+    ...apartments.filter((id) => !has.has(id)),
+  ];
+  return [...new Set(ids)].filter((id) => !own.has(id)).sort(compareText);
+}
+
 export async function undoBlockedBy(store: Store, operationId: string): Promise<string[]> {
   const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
   // Plan 11: an undo that would take away the only stay of a tenant with payments or recoveries.
   const stays = await tenancyUndoBlockers(store, operation?.changes ?? []);
   if (stays.length > 0) return stays;
+  // F12: an undo that would break the codes of a supply against its apartments.
+  const codes = await codesUndoBlockers(store, operation?.changes ?? []);
+  if (codes.length > 0) return codes;
+  // Review of 18 Nov 2026 (U13): an undo that puts back beds the live stays no longer fit.
+  const beds = await bedsUndoBlockers(store, operation?.changes ?? []);
+  if (beds.length > 0) return beds;
+  // Plan 63: a record taken away comes back only where its place is still free.
+  const replaced = operation === undefined ? [] : await removalUndoBlockers(store, operation);
+  if (replaced.length > 0) return replaced;
   if (operation?.kind === 'imu.expected') {
     // The undo puts `before` back in place of `after` (plan 3d, answer of user1, 16 Nov 2026).
     const classes = (await loadAll(store, 'movementClass', MovementClassSchema)).records;
@@ -148,38 +316,58 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
   // Plan 17: a class whose movement a recovery from tenants recovers.
   const recovered = await recoveriesUsing(store, classed);
   if (recovered.length > 0) return recovered;
-  // Plan 9: an undo that would take away an item a live item was repeated from.
-  const created = (operation?.changes ?? []).flatMap(({ path, before, after }) => {
-    if (!path.includes('/payable/')) return [];
-    const was = PayableSchema.safeParse(before);
-    const is = PayableSchema.safeParse(after);
-    return is.success && is.data.deleted !== true && !(was.success && was.data.deleted !== true)
-      ? [is.data.id]
-      : [];
-  });
-  const successors = await payablesRepeatedFrom(store, created);
-  if (successors.length > 0) return successors;
-  // Plan 14: an undo that would take away an apartment a live contact is linked to.
-  const apartments = (operation?.changes ?? []).flatMap(({ path, before, after }) => {
-    if (!path.includes('/apartment/')) return [];
-    const was = ApartmentSchema.safeParse(before);
-    const is = ApartmentSchema.safeParse(after);
-    return is.success && is.data.deleted !== true && !(was.success && was.data.deleted !== true)
-      ? [is.data.id]
-      : [];
-  });
-  const contacts = await contactsUsing(store, apartments);
-  if (contacts.length > 0) return contacts;
+  // Plan 9, plan 14, review of 18 Nov 2026 (U1, U2, U7): a record the undo would take away that a
+  // live record on another path points at (a payable repeated from it, the contacts, contracts,
+  // stays... of an apartment, the classes of a rule, the contract of a stay or a deposit).
+  const dependents = operation === undefined ? [] : await createdDependents(store, operation);
+  if (dependents.length > 0) return dependents.map((r) => r.id).sort(compareText);
+  if (operation !== undefined && PAYMENT_KINDS.includes(operation.kind)) {
+    const blockers = await paymentUndoBlockers(store, operation);
+    if (blockers.length > 0) return blockers;
+  }
+  if (operation?.kind === 'match.confirm') return matchUndoBlockers(store, operation);
   if (operation === undefined || !CANCEL_KINDS.includes(operation.kind)) return [];
-  const movements = operation.changes.flatMap(({ before }) =>
-    typeof before === 'object' &&
-    before !== null &&
-    'transactionId' in before &&
-    typeof before.transactionId === 'string'
+  const movements = operation.changes.flatMap((change) => {
+    const { before } = change;
+    return typeof before === 'object' &&
+      before !== null &&
+      'transactionId' in before &&
+      typeof before.transactionId === 'string'
       ? [before.transactionId]
-      : [],
+      : legsTakenOff(change);
+  });
+  const uses = await liveUsesOf(store, movements);
+  const auto = ['match.cancel-auto', 'transfer.cancel-auto'].includes(operation.kind);
+  if (!auto) return uses;
+  // Plan 64: nor if what it brings back would point at a record no longer there,
+  const has = new Set(
+    [
+      ...(await loadAll(store, 'transaction', BankTransactionSchema)).records,
+      ...(await loadAll(store, 'account', AccountSchema)).records,
+      ...(await loadAll(store, 'bill', BillSchema)).records,
+      ...(await loadAll(store, 'instalment', InstalmentSchema)).records,
+    ].map((r) => r.id),
   );
-  return liveUsesOf(store, movements);
+  const gone = operation.changes
+    .flatMap(({ before }) => {
+      const t = TransferSchema.safeParse(before);
+      const m = BillMatchSchema.safeParse(before);
+      if (m.success) return [m.data.itemId, m.data.transactionId];
+      return t.success ? [t.data.fromAccountId, t.data.toAccountId, ...legsOf(t.data)] : [];
+    })
+    .filter((id) => !has.has(id));
+  // nor if its item was matched, or confirmed by hand, otherwise since.
+  const items = operation.changes.flatMap(({ before }) => {
+    const m = BillMatchSchema.safeParse(before);
+    return m.success && m.data.part === 'amount' ? [`${m.data.itemType} ${m.data.itemId}`] : [];
+  });
+  const paid = [
+    ...(await loadAll(store, 'match', BillMatchSchema)).records.filter(
+      (m) => m.part === 'amount' && m.confirmed && m.by !== 'assumed',
+    ),
+    ...(await loadAll(store, 'handConfirmation', HandConfirmationSchema)).records,
+  ].filter((r) => items.includes(`${r.itemType} ${r.itemId}`));
+  return [...new Set([...uses, ...gone, ...paid.map((r) => r.id)])].sort(compareText);
 }
 
 export type ExcludeMovementResult =
@@ -204,7 +392,7 @@ export async function excludeMovement(
   clock: () => string,
   newId: () => string,
 ): Promise<ExcludeMovementResult> {
-  if ((await checkConsistency(store)).length > 0) {
+  if (await writesBlocked(store)) {
     return { status: 'refused', reason: 'inconsistent-store' };
   }
   const tx = (await loadAll(store, 'transaction', BankTransactionSchema)).records.find(

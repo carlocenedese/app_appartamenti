@@ -1,0 +1,266 @@
+/*
+ * «Appartamenti» (apartments.ts; Figma 05 and 05b, component «Card appartamento cliccabile»).
+ * Signs, status labels, the table and the placeholders come from home.css and movements.css.
+ * Loaded only with the frame.
+ */
+.apartments .page-head {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+/* Cards: the whole card is the link; three across down to 220 px each. */
+.shell .apartment-card {
+  flex: 1 0 220px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-16);
+  box-sizing: border-box;
+  padding: var(--spazio-20);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-grande);
+  background: var(--neutri-superficie);
+  color: var(--testo-primario);
+}
+.shell .apartment-card:hover,
+.shell .apartment-card:focus-visible {
+  border-color: var(--accento-base);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+}
+.apartment-initial {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--raggio-tondo);
+  background: var(--secondario-tenue);
+  color: var(--testo-primario);
+  font-size: var(--tipo-etichetta);
+  font-weight: var(--peso-forte);
+}
+.apartment-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+.card-note {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+.card-rule {
+  height: 1px;
+  background: var(--neutri-filo);
+}
+.shell .apartment-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-16);
+  margin: 0;
+}
+.apartment-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-2) var(--spazio-12);
+}
+.apartment-facts dt {
+  width: 110px;
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+.shell .apartment-facts dd {
+  flex: 1 0 140px;
+  margin: 0;
+}
+
+/* Table: one link for each row, stretched over the whole row. */
+.apartments-table tbody tr {
+  position: relative;
+}
+.apartments-table tbody tr:hover {
+  background: var(--neutri-incavo);
+}
+.apartment-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+  min-width: 140px;
+}
+.apartment-cell .apartment-initial {
+  width: 36px;
+  height: 36px;
+}
+.shell .row-link {
+  color: var(--testo-primario);
+  font-weight: var(--peso-forte);
+}
+.shell .row-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.shell .row-link:focus-visible {
+  outline: none;
+}
+.apartments-table tbody tr:has(.row-link:focus-visible) {
+  outline: 2px solid var(--fuoco);
+  outline-offset: -2px;
+}
+/* A masked icon paints over the stretched link: icons and signs let the click through to the row. */
+.apartments-table tbody .icon,
+.apartments-table tbody .sign {
+  pointer-events: none;
+}
+.apartments-table .action .icon {
+  display: inline-block;
+  vertical-align: middle;
+  color: var(--testo-secondario);
+}
+.list-title-plain {
+  display: block;
+}
+/* Only the name wraps (down to 140 px); the rest keeps its line and the table scrolls (05b). */
+.apartments-table .card-note,
+.apartments-table .list-detail,
+.apartments-table .list-title-plain {
+  white-space: nowrap;
+}
+.shell .apartments-table .state {
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* The «i» of «Stato»: the legend on hover and on focus. */
+.legend-host {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: var(--spazio-4);
+}
+.shell .info-button {
+  display: grid;
+  place-items: center;
+  width: var(--bersaglio-riga);
+  height: var(--bersaglio-riga);
+  /* The target of a row, without making the header taller. */
+  margin: calc((24px - var(--bersaglio-riga)) / 2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--raggio-tondo);
+  background: transparent;
+  cursor: help;
+}
+.info-button .icon-info {
+  width: 14px;
+  height: 14px;
+}
+.legend {
+  /* Beside the «i», placed by `legendHeader` when it opens: fixed, so the scrolling box of a
+     short table does not cut it. */
+  position: fixed;
+  z-index: 2;
+  display: none;
+  flex-direction: column;
+  gap: var(--spazio-6);
+  padding: var(--spazio-12);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-medio);
+  background: var(--neutri-superficie);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+  color: var(--testo-primario);
+  font-size: var(--tipo-piccolo);
+  font-weight: var(--peso-normale);
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  white-space: nowrap;
+}
+.legend-host:hover .legend,
+.legend-host:focus-within .legend {
+  display: flex;
+}
+.legend-host.legend-closed .legend {
+  display: none;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-6);
+}
+
+.page-note {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+.page-note .icon-info {
+  width: 16px;
+  height: 16px;
+}
+/* At the smallest window the table fits: tighter cells, no sideways scroll. */
+@media (max-width: 1200px) {
+  .shell .apartments-table th,
+  .shell .apartments-table td {
+    padding-inline: var(--spazio-8);
+  }
+}
+
+/* «Aggiungi appartamento» (apartment-new.ts, plan 57). */
+.shell .card.new-apartment {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+}
+.new-section {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--spazio-12) var(--spazio-16);
+  margin: 0;
+  padding: var(--spazio-16) 0 0;
+  border: 0;
+  border-top: 1px solid var(--neutri-filo);
+  min-width: 0;
+}
+.new-section legend {
+  float: left;
+  grid-column: 1 / -1;
+  padding: 0;
+  font-weight: var(--peso-forte);
+}
+.new-section > .field-help,
+.new-rooms,
+.new-room-tenant {
+  grid-column: 1 / -1;
+}
+.new-rooms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-16);
+}
+.new-room-tenant:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--spazio-12) var(--spazio-16);
+}
+
+/* «Storico» (history.ts, plan 58). */
+.shell .history-table th[scope='row'] {
+  padding-block: var(--spazio-12);
+  border-top: 1px solid var(--neutri-filo);
+  background: none;
+  font-size: var(--tipo-corpo);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.history-table .list-detail {
+  display: block;
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  font-weight: var(--peso-normale);
+}

@@ -3,25 +3,29 @@ import {
   BillMatchSchema,
   MovementClassSchema,
   cents,
+  cancelAutomaticMatch,
   confirmMatch,
   excludeMovement,
   loadAll,
+  payerKeyOf,
+  planOutgoing,
   readJournal,
   recordPath,
   recordSchemas,
   runMatch,
+  undoBlockedBy,
   undoOperation,
 } from '../src/index';
 import type { ConfirmMatchInput, RecordKind } from '../src/index';
 import { clock, ids, snapshot } from './helpers/income-year';
 import { MemoryStore } from './helpers/memory-store';
 
-// Synthetic records only: one account of Berchet with the statements of January and March 2027.
+// Synthetic records only: one account of Appartamento A with the statements of January and March 2027.
 const base = { v: 1, rev: 1 };
 const account = {
   ...base,
   id: 'acc-b',
-  apartmentId: 'berchet',
+  apartmentId: 'app-a',
   label: 'Conto',
   bankProfileId: 'bp',
 };
@@ -42,7 +46,7 @@ const statement = (id: string, from: string, to: string) => ({
 const instalment = (id: string, dueDate: string, rata = 15000, extra = {}) => ({
   ...base,
   id,
-  apartmentId: 'berchet',
+  apartmentId: 'app-a',
   kind: 'condominio',
   esercizio: '2026-27',
   rateIndex: 1,
@@ -58,7 +62,7 @@ const instalment = (id: string, dueDate: string, rata = 15000, extra = {}) => ({
 const bill = (id: string, amount: number, dueDate: string, supplier = 'Hera') => ({
   ...base,
   id,
-  apartmentId: 'berchet',
+  apartmentId: 'app-a',
   category: 'gas',
   supplier,
   dueDate,
@@ -73,7 +77,7 @@ const bill = (id: string, amount: number, dueDate: string, supplier = 'Hera') =>
 const tx = (id: string, date: string, amount: number, description = 'ADDEBITO CONDOMINIO') => ({
   ...base,
   id,
-  apartmentId: 'berchet',
+  apartmentId: 'app-a',
   accountId: 'acc-b',
   date,
   amount,
@@ -111,17 +115,25 @@ const matches = async (store: MemoryStore) =>
   (await loadAll(store, 'match', BillMatchSchema, { includeDeleted: true })).records;
 const classes = async (store: MemoryStore) =>
   (await loadAll(store, 'movementClass', MovementClassSchema, { includeDeleted: true })).records;
+const apartment = {
+  ...base,
+  id: 'app-a',
+  name: 'A',
+  locatore: 'P',
+  posti: 1,
+  annualitaStart: { month: 10, day: 1 },
+};
 const hera = (extra = {}) => ({
   ...base,
   id: 'mc-tx-hera',
   transactionId: 'tx-hera',
   kind: 'utenze',
-  apartmentId: 'berchet',
+  apartmentId: 'app-a',
   ...extra,
 });
 
 describe('runMatch (plan 3c, task 3)', () => {
-  it('matches inside a statement, assumes outside, leaves pending without a debit', async () => {
+  it('matches inside a statement, leaves to verify outside (B1), leaves pending without a debit', async () => {
     const store = await build({
       instalment: instalments(),
       transaction: [tx('tx-jan', '2027-01-22', -15000)],
@@ -133,7 +145,7 @@ describe('runMatch (plan 3c, task 3)', () => {
       proposals: [],
       pending: [{ itemType: 'instalment', itemId: 'i-mar' }],
       ambiguous: [],
-      assumed: [{ itemType: 'instalment', itemId: 'i-feb' }],
+      unverified: [{ itemType: 'instalment', itemId: 'i-feb' }],
       invalidGroups: [],
       operationId: 'r-1',
     });
@@ -153,7 +165,7 @@ describe('runMatch (plan 3c, task 3)', () => {
     ]);
     const { operations } = await readJournal(store);
     expect(operations.map((o) => [o.kind, o.summary, o.apartmentId])).toEqual([
-      ['match.reconcile', 'Abbinate le voci: 1 automatica, 0 da rivedere.', 'berchet'],
+      ['match.reconcile', 'Abbinate le voci: 1 automatica, 0 da rivedere.', 'app-a'],
     ]);
   });
 
@@ -235,8 +247,57 @@ describe('runMatch (plan 3c, task 3)', () => {
     ]);
   });
 
+  it.each([
+    ['an automatic class', { ruleId: 'rule-tx-old' }],
+    ['a hand class (plan 65)', {}],
+  ])('U3: %s with a recovery on its movement never yields: proposal, refusal', async (_, extra) => {
+    const store = await build({
+      bill: [bill('b-hera', 6300, '2027-03-10')],
+      transaction: [tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM')],
+      movementClass: [hera(extra)],
+      tenantRecovery: [
+        {
+          ...base,
+          id: 'rec-1',
+          apartmentId: 'app-a',
+          transactionId: 'tx-hera',
+          amount: 6300,
+          shares: [{ tenantId: 't-a', amount: 6300 }],
+          status: 'da-recuperare',
+        },
+      ],
+    });
+    const before = await snapshot(store);
+    expect(await run(store)).toMatchObject({
+      written: 0,
+      yielded: 0,
+      proposals: [{ id: 'p-abb-b-hera', transactionId: 'tx-hera', reason: 'has-dependents' }],
+    });
+    expect(
+      await confirmMatch(
+        store,
+        {
+          parts: [
+            {
+              itemType: 'bill',
+              itemId: 'b-hera',
+              transactionId: 'tx-hera',
+              amount: cents(6300),
+              part: 'amount',
+            },
+          ],
+        },
+        'p1',
+        clock,
+        ids('c'),
+      ),
+    ).toEqual({ status: 'refused', reason: 'class-has-dependents' });
+    expect(await snapshot(store)).toEqual(before);
+  });
+
   it('question 6: a class confirmed by hand stays, the match becomes a proposal', async () => {
     const store = await build({
+      apartment: [apartment],
       bill: [bill('b-hera', 6300, '2027-03-10')],
       transaction: [tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM')],
       movementClass: [hera()],
@@ -252,11 +313,106 @@ describe('runMatch (plan 3c, task 3)', () => {
           itemId: 'b-hera',
           transactionId: 'tx-hera',
           reason: 'classified',
+          replacesClass: true,
         },
       ],
       pending: [],
     });
     expect(await snapshot(store)).toEqual(before);
+
+    // Plan 65: confirmed by a person, the match takes its place, and gives it back when undone.
+    const parts = [
+      {
+        itemType: 'bill' as const,
+        itemId: 'b-hera',
+        transactionId: 'tx-hera',
+        amount: cents(6300),
+        part: 'amount' as const,
+      },
+    ];
+    expect(await confirmMatch(store, { parts }, 'p1', clock, ids('c'))).toMatchObject({
+      status: 'confirmed',
+    });
+    expect((await classes(store))[0]?.deleted).toBe(true);
+    expect(await undoBlockedBy(store, 'c-1')).toEqual([]);
+    await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    expect((await classes(store))[0]?.deleted).not.toBe(true);
+  });
+
+  it('plan 65: says that a weaker proposal too would take the class away', async () => {
+    const store = await build({
+      bill: [
+        bill('b-diff', 5000, '2027-03-10'),
+        bill('b-name', 4000, '2027-03-10', 'Altro fornitore'),
+      ],
+      transaction: [
+        tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM'),
+        tx('tx-no', '2027-03-12', -4000, 'ADDEBITO'),
+      ],
+      movementClass: [hera(), hera({ id: 'mc-tx-no', transactionId: 'tx-no' })],
+    });
+    expect(await run(store)).toMatchObject({
+      written: 0,
+      proposals: [
+        { itemId: 'b-diff', reason: 'amount-differs', replacesClass: true },
+        { itemId: 'b-name', reason: 'no-supplier', replacesClass: true },
+      ],
+    });
+  });
+
+  it('plan 65: a commission tied since, or an apartment no longer there, holds the undo', async () => {
+    const store = await build({
+      apartment: [apartment],
+      bill: [bill('b-hera', 6300, '2027-03-10')],
+      transaction: [
+        { ...tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM'), dispCode: 'D1' },
+        { ...tx('tx-fee', '2027-03-12', -100), dispCode: 'D1' },
+      ],
+      movementClass: [hera()],
+    });
+    const parts = [
+      {
+        itemType: 'bill' as const,
+        itemId: 'b-hera',
+        transactionId: 'tx-hera',
+        amount: cents(6300),
+        part: 'amount' as const,
+      },
+    ];
+    await confirmMatch(store, { parts }, 'p1', clock, ids('c'));
+    expect(await run(store)).toMatchObject({ written: 1 });
+    expect(await undoBlockedBy(store, 'c-1')).toEqual(['m-bill-b-hera-commission-tx-fee']);
+    await cancelAutomaticMatch(store, 'm-bill-b-hera-commission-tx-fee', 'p1', clock, ids('x'));
+    expect(await undoBlockedBy(store, 'c-1')).toEqual([]);
+    const gone = { ...apartment, deleted: true };
+    await store.writeJsonAtomic(recordPath('apartment', 'app-a'), gone);
+    expect(await undoBlockedBy(store, 'c-1')).toEqual(['app-a']);
+  });
+
+  it('plan 65: a class that pays a rate of the IMU never yields to a match', async () => {
+    const store = await build({
+      bill: [bill('b-hera', 6300, '2027-03-10')],
+      transaction: [tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM')],
+      movementClass: [
+        hera({ kind: 'tasse', f24: true, imu: { f24Group: 'g', year: '2027', rateIndex: 1 } }),
+      ],
+    });
+    const parts = [
+      {
+        itemType: 'bill' as const,
+        itemId: 'b-hera',
+        transactionId: 'tx-hera',
+        amount: cents(6300),
+        part: 'amount' as const,
+      },
+    ];
+    const result = await run(store);
+    expect(result).toMatchObject({ proposals: [{ reason: 'has-dependents' }] });
+    expect(JSON.stringify(result)).not.toContain('replacesClass');
+    expect(await confirmMatch(store, { parts }, 'p1', clock, ids('c'))).toEqual({
+      status: 'refused',
+      reason: 'class-has-dependents',
+    });
   });
 
   it('a debit with a live payment is not matched', async () => {
@@ -267,7 +423,7 @@ describe('runMatch (plan 3c, task 3)', () => {
         {
           ...base,
           id: 'pay-tx-jan-1',
-          apartmentId: 'berchet',
+          apartmentId: 'app-a',
           tenantId: 't1',
           date: '2027-01-22',
           amount: -15000,
@@ -356,15 +512,6 @@ describe('confirmMatch (plan 3c, task 3)', () => {
     const store = await build({
       ...records(),
       transaction: [...records().transaction, tx('tx-c', '2027-01-13', -4000, 'BONIFICO')],
-      movementClass: [
-        {
-          ...base,
-          id: 'mc-tx-c',
-          transactionId: 'tx-c',
-          kind: 'altro',
-          apartmentId: 'berchet',
-        },
-      ],
     });
     await excludeMovement(
       store,
@@ -374,10 +521,6 @@ describe('confirmMatch (plan 3c, task 3)', () => {
       ids('x'),
     );
     const before = await snapshot(store);
-    expect(await confirm(store, [part('tx-a', 6000), part('tx-c', 3000)])).toEqual({
-      status: 'refused',
-      reason: 'transaction-used',
-    });
     expect(await confirm(store, [part('tx-a', 6000), part('tx-b', 4000)])).toEqual({
       status: 'refused',
       reason: 'transaction-used',
@@ -412,11 +555,11 @@ describe('confirmMatch (plan 3c, task 3)', () => {
         kind: 'tari',
         esercizio: '2027',
         apartmentId,
-        paidFromApartmentId: 'berchet',
+        paidFromApartmentId: 'app-a',
         shared: { groupId: 'avviso-1', groupTotal: 18600, weight },
       });
     const store = await build({
-      instalment: [shared('tari-b', 'berchet', 10075), shared('tari-l', 'lovarini', 8525)],
+      instalment: [shared('tari-b', 'app-a', 10075), shared('tari-l', 'app-b', 8525)],
       transaction: [tx('tx-t', '2027-01-21', -18600, 'BONIFICO')],
       movementClass: [
         {
@@ -424,7 +567,7 @@ describe('confirmMatch (plan 3c, task 3)', () => {
           id: 'mc-tx-t',
           transactionId: 'tx-t',
           kind: 'utenze',
-          apartmentId: 'berchet',
+          apartmentId: 'app-a',
           ruleId: 'rule-x',
         },
       ],
@@ -457,7 +600,7 @@ describe('confirmMatch (plan 3c, task 3)', () => {
         {
           ...base,
           id: 'pay-tx-p-1',
-          apartmentId: 'berchet',
+          apartmentId: 'app-a',
           tenantId: 't1',
           date: '2027-01-11',
           amount: -10000,
@@ -497,7 +640,7 @@ describe('confirmMatch (plan 3c, task 3)', () => {
         kind: 'tari',
         esercizio: '2027',
         apartmentId,
-        paidFromApartmentId: 'berchet',
+        paidFromApartmentId: 'app-a',
         shared: { groupId: 'avviso-1', groupTotal, weight },
       });
     const tari = (itemId: string, amount: number): ConfirmMatchInput['parts'][number] => ({
@@ -505,9 +648,9 @@ describe('confirmMatch (plan 3c, task 3)', () => {
       itemType: 'instalment',
     });
     const cases = [
-      [notice('tari-b', 'berchet', 10075)],
-      [notice('tari-b', 'berchet', 10075), notice('tari-l', 'lovarini', 8525, 18700)],
-      [notice('tari-b', 'berchet', 10075), notice('tari-l', 'lovarini', 0)],
+      [notice('tari-b', 'app-a', 10075)],
+      [notice('tari-b', 'app-a', 10075), notice('tari-l', 'app-b', 8525, 18700)],
+      [notice('tari-b', 'app-a', 10075), notice('tari-l', 'app-b', 0)],
     ];
     for (const group of cases) {
       const s = await build({
@@ -540,5 +683,230 @@ describe('confirmMatch (plan 3c, task 3)', () => {
       reason: 'inconsistent-store',
     });
     expect(await snapshot(store)).toEqual(diverged);
+  });
+
+  it('I1: a bill confirmed for its whole, different debit (R2), never an instalment', async () => {
+    const store = await build({
+      bill: [bill('b100', 10000, '2027-01-15')],
+      instalment: [instalment('i-x', '2027-01-20')],
+      transaction: [
+        tx('tx-a', '2027-01-16', -10500, 'ADDEBITO HERA'),
+        tx('tx-c', '2027-01-20', -15500),
+      ],
+    });
+    // Part of the debit, or more than it: still refused as before.
+    expect(await confirm(store, [part('tx-a', 10400)])).toMatchObject({
+      reason: 'invalid-matches',
+    });
+    expect(
+      await confirm(store, [
+        {
+          itemType: 'instalment',
+          itemId: 'i-x',
+          transactionId: 'tx-c',
+          amount: cents(15500),
+          part: 'amount',
+        },
+      ]),
+    ).toMatchObject({ reason: 'invalid-matches', errors: [{ code: 'item-over', id: 'i-x' }] });
+    expect(await confirm(store, [part('tx-a', 10500)])).toEqual({
+      status: 'confirmed',
+      operationId: 'c-1',
+      matchIds: ['m-bill-b100-amount-tx-a'],
+      amountDiffers: ['b100'],
+    });
+    expect(await matches(store)).toMatchObject([{ amount: 10500, by: 'manual' }]);
+  });
+});
+
+describe('cancelAutomaticMatch (plan 64, R-G9)', () => {
+  const cancel = (store: MemoryStore, id: string, prefix = 'x') =>
+    cancelAutomaticMatch(store, id, 'p1', clock, ids(prefix));
+  const first = 'm-instalment-i-jan-amount-tx-jan';
+  const matched = async (more: Partial<Record<RecordKind, Rec[]>> = {}) => {
+    const store = await build({
+      instalment: instalments(),
+      transaction: [tx('tx-jan', '2027-01-22', -15000)],
+      ...more,
+    });
+    await run(store);
+    return store;
+  };
+
+  it('the item waits again and the pair is never matched again', async () => {
+    const store = await matched();
+    expect(await cancel(store, 'nope')).toEqual({ status: 'refused', reason: 'unknown-match' });
+    expect(await cancel(store, first)).toEqual({ status: 'cancelled', operationId: 'x-1' });
+    expect(await run(store, 's')).toMatchObject({
+      written: 0,
+      proposals: [],
+      pending: [
+        { itemType: 'instalment', itemId: 'i-jan' },
+        { itemType: 'instalment', itemId: 'i-mar' },
+      ],
+    });
+    // Undone, the match is back and stays.
+    expect(await undoBlockedBy(store, 'x-1')).toEqual([]);
+    await undoOperation(store, 'x-1', 'p1', clock, ids('u'));
+    expect((await matches(store)).filter((m) => m.deleted !== true)).toHaveLength(1);
+  });
+
+  it('the movement is matched to another item only by a person, and that holds the undo', async () => {
+    const store = await matched();
+    await cancel(store, first);
+    await store.writeJsonAtomic(
+      recordPath('bill', 'b-1'),
+      recordSchemas.bill.parse(bill('b-1', 15000, '2027-01-21', 'Condominio')),
+    );
+    expect(await run(store, 's')).toMatchObject({
+      written: 0,
+      proposals: [{ itemId: 'b-1', transactionId: 'tx-jan', reason: 'undone' }],
+    });
+    await confirmMatch(
+      store,
+      {
+        parts: [
+          {
+            itemType: 'bill',
+            itemId: 'b-1',
+            transactionId: 'tx-jan',
+            amount: cents(15000),
+            part: 'amount',
+          },
+        ],
+      },
+      'p1',
+      clock,
+      ids('k'),
+    );
+    expect(await undoBlockedBy(store, 'x-1')).toEqual(['m-bill-b-1-amount-tx-jan']);
+    expect(await cancel(store, 'm-bill-b-1-amount-tx-jan', 'y')).toEqual({
+      status: 'refused',
+      reason: 'not-automatic',
+    });
+  });
+
+  it('its item matched to another movement since holds the undo too', async () => {
+    const store = await matched();
+    await cancel(store, first);
+    await store.writeJsonAtomic(
+      recordPath('transaction', 'tx-2'),
+      recordSchemas.transaction.parse(tx('tx-2', '2027-01-23', -15000)),
+    );
+    expect(await run(store, 's')).toMatchObject({ written: 1 });
+    expect(await undoBlockedBy(store, 'x-1')).toEqual(['m-instalment-i-jan-amount-tx-2']);
+  });
+
+  it('goes with the other items of its debit and with the commission', async () => {
+    const shared = (weight: number) => ({
+      shared: { groupId: 'g', groupTotal: 30000, weight },
+    });
+    const store = await build({
+      instalment: [
+        instalment('i-a', '2027-01-20', 15000, shared(1)),
+        instalment('i-b', '2027-01-20', 15000, shared(1)),
+      ],
+      transaction: [
+        { ...tx('tx-jan', '2027-01-22', -30000), dispCode: 'D1' },
+        { ...tx('tx-fee', '2027-01-22', -100), dispCode: 'D1' },
+      ],
+    });
+    expect(await run(store)).toMatchObject({ written: 4 });
+    await cancel(store, 'm-instalment-i-a-commission-tx-fee');
+    expect((await matches(store)).every((m) => m.deleted === true)).toBe(true);
+    expect(await run(store, 's')).toMatchObject({ written: 0 });
+  });
+
+  it('a commission taken back is not written again, whatever is confirmed on its debit', async () => {
+    const store = await build({
+      instalment: [instalment('i-a', '2027-01-20')],
+      transaction: [
+        { ...tx('tx-jan', '2027-01-22', -15000), dispCode: 'D1' },
+        { ...tx('tx-fee', '2027-01-22', -100), dispCode: 'D1' },
+      ],
+    });
+    expect(await run(store)).toMatchObject({ written: 2 });
+    await cancel(store, 'm-instalment-i-a-amount-tx-jan');
+    const part = {
+      itemType: 'instalment' as const,
+      itemId: 'i-a',
+      transactionId: 'tx-jan',
+      amount: cents(15000),
+      part: 'amount' as const,
+    };
+    // The same pair confirmed by hand: the match is back, the commission stays to review.
+    expect(await confirmMatch(store, { parts: [part] }, 'p1', clock, ids('k'))).toMatchObject({
+      status: 'confirmed',
+    });
+    expect(await run(store, 's')).toMatchObject({ written: 0 });
+  });
+
+  it('a shared notice is never proposed on a movement taken back', async () => {
+    const store = await matched({
+      instalment: [instalment('i-jan', '2027-01-20', 15000)],
+    });
+    await cancel(store, first);
+    const shared = { shared: { groupId: 'g', groupTotal: 15000, weight: 1 } };
+    for (const id of ['i-a', 'i-b']) {
+      await store.writeJsonAtomic(
+        recordPath('instalment', id),
+        recordSchemas.instalment.parse(instalment(id, '2027-01-20', 7500, shared)),
+      );
+    }
+    expect(await run(store, 's')).toMatchObject({ written: 0, proposals: [], ambiguous: [] });
+  });
+
+  it('is not brought back on an item no longer there', async () => {
+    const store = await matched();
+    await cancel(store, first);
+    const path = recordPath('instalment', 'i-jan');
+    const record = recordSchemas.instalment.parse(instalment('i-jan', '2027-01-20'));
+    await store.writeJsonAtomic(path, { ...record, deleted: true });
+    expect(await undoBlockedBy(store, 'x-1')).toEqual(['i-jan']);
+  });
+
+  it('a payable paid by its movement holds it', async () => {
+    const store = await matched();
+    await store.writeJsonAtomic(
+      recordPath('payable', 'scad-1'),
+      recordSchemas.payable.parse({
+        ...base,
+        id: 'scad-1',
+        apartmentId: 'app-a',
+        kind: 'altro',
+        dueDate: '2027-01-20',
+        paid: { date: '2027-01-22', transactionId: 'tx-jan' },
+      }),
+    );
+    expect(await cancel(store, first)).toEqual({
+      status: 'refused',
+      reason: 'has-dependents',
+      recordIds: ['scad-1'],
+    });
+  });
+
+  it('the movement is never classified by a rule again: it is to review', async () => {
+    const store = await matched({
+      instalment: [instalment('i-jan', '2027-01-20')],
+      transaction: [
+        { ...tx('tx-jan', '2027-01-22', -15000), counterparty: { name: 'Amministratore' } },
+      ],
+    });
+    const key = payerKeyOf({ name: 'Amministratore' });
+    await store.writeJsonAtomic(
+      recordPath('movementRule', 'rule-1'),
+      recordSchemas.movementRule.parse({
+        ...base,
+        id: 'rule-1',
+        direction: 'out',
+        accountId: 'acc-b',
+        key,
+        kind: 'condominio',
+        apartmentId: 'app-a',
+      }),
+    );
+    await cancel(store, first);
+    const plan = await planOutgoing(store);
+    expect(plan.proposals).toMatchObject([{ transactionId: 'tx-jan', reason: 'undone' }]);
   });
 });

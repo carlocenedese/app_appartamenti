@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import { planIncome } from './income-store';
-import { checkConsistency, commitChange, latestOperationByPath, readJournal } from './journal';
+import { commitChange, latestOperationByPath, readJournal, writesBlocked } from './journal';
 import {
   AccountSchema,
   ApartmentSchema,
@@ -31,6 +31,7 @@ import { recoveriesUsing } from './condo-store';
 import { taxPaymentsUsing } from './tax-store';
 import { isPayerIban, outgoingCandidate, reconcileOutgoing, validRules } from './outgoing';
 import type { MovementClassDraft, OutgoingProposal } from './outgoing';
+import { loadRentExcesses } from './income-store';
 import { parseOrThrow } from './parse';
 import { firstPresenceDay } from './payers';
 import { addDays } from './period';
@@ -135,7 +136,7 @@ export async function runOutgoing(
   newId: () => string,
   options: { dryRun?: boolean; alsoUsed?: ReadonlySet<string> } = {},
 ): Promise<OutgoingRunResult> {
-  if ((await checkConsistency(store)).length > 0) {
+  if (await writesBlocked(store)) {
     return { status: 'refused', reason: 'inconsistent-store' };
   }
   const state = await loadOutgoingState(store, options.alsoUsed);
@@ -216,7 +217,7 @@ export async function confirmOutgoing(
 ): Promise<ConfirmOutgoingResult> {
   const refuse = (reason: Extract<ConfirmOutgoingResult, { status: 'refused' }>['reason']) =>
     ({ status: 'refused', reason }) as const;
-  if ((await checkConsistency(store)).length > 0) return refuse('inconsistent-store');
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
   const state = await loadOutgoingState(store);
   let transactionId = state.result.proposals.find((p) => p.id === input.proposalId)?.transactionId;
   if (transactionId === undefined && input.proposalId.startsWith('p-chi-')) {
@@ -273,6 +274,19 @@ export async function confirmOutgoing(
         )
         .sort((a, b) => compareText(a.validFrom, b.validFrom))[0]
     : undefined;
+  // A rule that ended before the movement holds its own days (the one after it was removed,
+  // plan 63): the new rule starts on the movement.
+  const ended =
+    remember &&
+    state.rules.some(
+      (r) =>
+        r.deleted !== true &&
+        r.accountId === tx.accountId &&
+        r.direction === candidate.direction &&
+        r.key === key &&
+        r.validTo !== undefined &&
+        r.validTo < tx.date,
+    );
   for (const r of closed) {
     changes.push({
       path: recordPath('movementRule', r.id),
@@ -292,7 +306,7 @@ export async function confirmOutgoing(
           key,
           kind,
           apartmentId: input.apartmentId,
-          ...(closed.length > 0 || next !== undefined ? { validFrom: tx.date } : {}),
+          ...(closed.length > 0 || next !== undefined || ended ? { validFrom: tx.date } : {}),
           ...(next === undefined ? {} : { validTo: addDays(next.validFrom, -1) }),
         },
         'movementRule',
@@ -333,6 +347,12 @@ export interface ConfirmTenantOutgoingInput {
   /** Never `canone`: the rent is an income. */
   kind: 'caparra' | 'conguaglio' | 'altro';
   forMonth: YearMonth;
+  /**
+   * B5 (c), decided by user1 on 19 Nov 2026: the refund of rent paid in excess in `forMonth`
+   * (`uscita-inquilino --rimborso-canone`): written as a negative `canone` of that month, so it
+   * takes the excess, and with it the credit «da rimborsare», away. `kind` is then not used.
+   */
+  rentRefund?: boolean;
 }
 
 export type ConfirmTenantOutgoingResult =
@@ -340,7 +360,12 @@ export type ConfirmTenantOutgoingResult =
   | {
       status: 'refused';
       reason: 'inconsistent-store' | 'invalid-kind' | 'unknown-proposal' | 'tenant-not-allowed';
-    };
+    }
+  /**
+   * G4-I1: a rent refund (`rentRefund`) for a month with no open credit of the tenant there;
+   * `months` are the months that have one (empty when none).
+   */
+  | { status: 'refused'; reason: 'no-rent-credit'; months: YearMonth[] };
 
 /** The kinds of an outgoing to a tenant: never `canone`, the rent is an income (R130). */
 const TenantOutgoingKindSchema = z.enum(['caparra', 'conguaglio', 'altro']);
@@ -351,7 +376,9 @@ const TenantOutgoingKindSchema = z.enum(['caparra', 'conguaglio', 'altro']);
  * the negative amount of the movement, the apartment of its account, `confirmed` and `source`
  * `csv`, in one `outgoing.tenant` operation. Always by hand, never from a rule, and no rule is
  * saved. The tenant must be live with a presence in that apartment (`tenant-not-allowed`); a
- * `kind` outside `caparra`, `conguaglio`, `altro` is `invalid-kind`.
+ * `kind` outside `caparra`, `conguaglio`, `altro` is `invalid-kind`. With `rentRefund` (B5 c) the
+ * payment is a negative `canone` of `forMonth`: the only outgoing that closes a credit of rent paid
+ * in excess.
  */
 export async function confirmTenantOutgoing(
   store: Store,
@@ -360,9 +387,13 @@ export async function confirmTenantOutgoing(
   clock: () => string,
   newId: () => string,
 ): Promise<ConfirmTenantOutgoingResult> {
-  const refuse = (reason: Extract<ConfirmTenantOutgoingResult, { status: 'refused' }>['reason']) =>
-    ({ status: 'refused', reason }) as const;
-  if ((await checkConsistency(store)).length > 0) return refuse('inconsistent-store');
+  const refuse = (
+    reason: Exclude<
+      Extract<ConfirmTenantOutgoingResult, { status: 'refused' }>['reason'],
+      'no-rent-credit'
+    >,
+  ) => ({ status: 'refused', reason }) as const;
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
   // The type says it already; a caller in plain JavaScript could still pass `canone`.
   if (!TenantOutgoingKindSchema.safeParse(input.kind).success) return refuse('invalid-kind');
   const state = await loadOutgoingState(store);
@@ -378,6 +409,17 @@ export async function confirmTenantOutgoing(
   if (!live || firstPresenceDay(tenancies, input.tenantId, apartmentId) === undefined) {
     return refuse('tenant-not-allowed');
   }
+  if (input.rentRefund === true) {
+    // G4-I1: a refund is the one of an open credit, in its month; otherwise it would count nowhere
+    // and the deposit would pay the credit again.
+    const months = (await loadRentExcesses(store))
+      .filter((e) => e.apartmentId === apartmentId && e.tenantId === input.tenantId && e.credit > 0)
+      .map((e) => e.month)
+      .sort();
+    if (!months.includes(input.forMonth)) {
+      return { status: 'refused', reason: 'no-rent-credit', months: [...new Set(months)] };
+    }
+  }
   const payment = parseOrThrow(
     PaymentSchema,
     {
@@ -389,7 +431,7 @@ export async function confirmTenantOutgoing(
       date: tx.date,
       amount: tx.amount,
       confirmed: true,
-      kind: input.kind,
+      kind: input.rentRefund === true ? 'canone' : input.kind,
       forMonth: input.forMonth,
       source: 'csv',
       transactionId: tx.id,
@@ -436,7 +478,7 @@ export async function cancelAutomaticClass(
 ): Promise<CancelClassResult> {
   const refuse = (reason: 'inconsistent-store' | 'unknown-class' | 'not-automatic') =>
     ({ status: 'refused', reason }) as const;
-  if ((await checkConsistency(store)).length > 0) return refuse('inconsistent-store');
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
   const id = `mc-${transactionId}`;
   const cls = (await loadAll(store, 'movementClass', MovementClassSchema)).records.find(
     (c) => c.id === id,

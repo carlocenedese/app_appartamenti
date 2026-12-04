@@ -141,6 +141,39 @@ describe('TauriStore: bytes', () => {
   });
 });
 
+describe('TauriStore: moveFile', () => {
+  it('moves a file, creating its folders, and never over another file', async () => {
+    const fs = new MemoryFs();
+    fs.dirs.add('/r');
+    const store = new TauriStore('/r', fs);
+    fs.put('/r/In/a.pdf', 'uno');
+    fs.put('/r/Dest/b.pdf', 'due');
+    expect(await store.moveFile('In/a.pdf', 'Dest/b.pdf')).toBe('file-exists');
+    expect(new TextDecoder().decode(fs.files.get('/r/Dest/b.pdf'))).toBe('due');
+    expect(await store.moveFile('In/a.pdf', 'Nuova/c.pdf')).toBe('moved');
+    expect(fs.files.has('/r/In/a.pdf')).toBe(false);
+    expect(new TextDecoder().decode(fs.files.get('/r/Nuova/c.pdf'))).toBe('uno');
+    expect(await store.moveFile('In/a.pdf', 'Nuova/d.pdf')).toBe('missing');
+    expect(await store.absolutePath('Nuova/c.pdf')).toBe('/r/Nuova/c.pdf');
+  });
+
+  it('says so when the rename fails after the name was taken', async () => {
+    const fs = new MemoryFs();
+    fs.dirs.add('/r');
+    fs.put('/r/In/a.pdf', 'uno');
+    const broken = new TauriStore(
+      '/r',
+      Object.assign(Object.create(fs) as MemoryFs, {
+        rename: () => Promise.reject(new Error('EBUSY')),
+      }),
+    );
+    expect(await broken.moveFile('In/a.pdf', 'Dest/a.pdf')).toBe('reserved-left');
+    expect(fs.files.has('/r/In/a.pdf')).toBe(true);
+    // The name was taken with an empty file, which stays (the app cannot delete).
+    expect(fs.files.get('/r/Dest/a.pdf')).toHaveLength(0);
+  });
+});
+
 describe('TauriStore: list', () => {
   it('gives the names of the files in a folder, sorted, without folders and temporary files', async () => {
     fs.put(`${ROOT}/dati/b.json`, '{}');
@@ -281,8 +314,14 @@ describe('TauriStore: an interrupted write never leaves a partial .json file', (
   });
 
   it('leaves no .json file when the rename fails on a new file (the temporary file stays hidden)', async () => {
-    vi.spyOn(fs, 'rename').mockRejectedValueOnce(new Error('operation not permitted'));
-    await expect(store.writeJsonAtomic('dati/a.json', bill)).rejects.toThrow('not permitted');
+    const spy = vi.spyOn(fs, 'rename').mockRejectedValue(new Error('operation not permitted'));
+    await expect(store.writeJsonAtomic('dati/a.json', bill)).rejects.toMatchObject({
+      name: 'FileAccessError',
+      path: 'dati/a.json',
+      code: 'unknown',
+    });
+    expect(spy).toHaveBeenCalledTimes(6);
+    spy.mockRestore();
     expect(await store.readJson('dati/a.json')).toBeUndefined();
     expect(await store.list('dati')).toEqual([]);
   });
@@ -290,17 +329,61 @@ describe('TauriStore: an interrupted write never leaves a partial .json file', (
   it('keeps the previous content intact when the rename over an existing file fails', async () => {
     await store.writeJsonAtomic('dati/a.json', { id: 'a', rev: 1 });
     const before = await fs.readText(`${ROOT}/dati/a.json`);
-    vi.spyOn(fs, 'rename').mockRejectedValueOnce(new Error('disk full'));
-    await expect(store.writeJsonAtomic('dati/a.json', { id: 'a', rev: 2 })).rejects.toThrow(
-      'disk full',
-    );
+    const spy = vi.spyOn(fs, 'rename').mockRejectedValue(new Error('disk full'));
+    await expect(store.writeJsonAtomic('dati/a.json', { id: 'a', rev: 2 })).rejects.toMatchObject({
+      name: 'FileAccessError',
+    });
+    spy.mockRestore();
     expect(await fs.readText(`${ROOT}/dati/a.json`)).toBe(before);
     expect(await store.list('dati')).toEqual(['a.json']);
   });
 
+  it('tries a refused rename again: a target held open on Windows (G8)', async () => {
+    const real = fs.rename.bind(fs);
+    const spy = vi
+      .spyOn(fs, 'rename')
+      .mockRejectedValueOnce(new Error('Access is denied. (os error 32)'))
+      .mockImplementation(real);
+    await store.writeJsonAtomic('dati/a.json', { id: 'a' });
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(await store.readJson('dati/a.json')).toEqual({ id: 'a' });
+    spy.mockRestore();
+  });
+
+  it('tells a file that is not UTF-8 (damaged) from one it cannot reach, without absolute paths', async () => {
+    fs.put(`${ROOT}/dati/a.json`, '{}');
+    const spy = vi
+      .spyOn(fs, 'readText')
+      .mockRejectedValueOnce(new Error(`stream did not contain valid UTF-8 (${ROOT}/dati/a.json)`))
+      .mockRejectedValueOnce(new Error(`Permission denied (os error 13): ${ROOT}/dati/a.json`));
+    await expect(store.readJson('dati/a.json')).rejects.toBeInstanceOf(MalformedJsonError);
+    const error: unknown = await store.readJson('dati/a.json').catch((e: unknown) => e);
+    expect(error).toMatchObject({ name: 'FileAccessError', code: 'EACCES', path: 'dati/a.json' });
+    expect(JSON.stringify(error) + String(error) + String((error as Error).cause)).not.toContain(
+      ROOT,
+    );
+    spy.mockRestore();
+  });
+
+  it('reports a file it cannot read with its relative path (G5)', async () => {
+    fs.put(`${ROOT}/dati/a.json`, '{}');
+    const spy = vi
+      .spyOn(fs, 'readText')
+      .mockRejectedValueOnce(new Error('The process cannot access the file (os error 32)'));
+    await expect(store.readJson('dati/a.json')).rejects.toMatchObject({
+      name: 'FileAccessError',
+      code: 'EBUSY',
+      path: 'dati/a.json',
+    });
+    spy.mockRestore();
+  });
+
   it('writes again normally after a failure', async () => {
-    vi.spyOn(fs, 'rename').mockRejectedValueOnce(new Error('boom'));
-    await expect(store.writeJsonAtomic('a.json', { id: 'a' })).rejects.toThrow('boom');
+    const spy = vi.spyOn(fs, 'rename').mockRejectedValue(new Error('boom'));
+    await expect(store.writeJsonAtomic('a.json', { id: 'a' })).rejects.toMatchObject({
+      name: 'FileAccessError',
+    });
+    spy.mockRestore();
     await store.writeJsonAtomic('a.json', { id: 'a' });
     expect(await store.readJson('a.json')).toEqual({ id: 'a' });
     expect(fs.names(ROOT).filter((name) => !name.startsWith('.tmp-'))).toEqual(['a.json']);
@@ -319,7 +402,7 @@ describe('TauriStore with the engine', () => {
     seed('.tmp-0190e5c6-1f2a', '{"partial');
     seed('notes.txt', 'hello');
 
-    const { records, problems } = await loadAll(store, 'bill', BillSchema);
+    const { records, problems } = await loadAll(store, 'bill', BillSchema, { tolerant: true });
 
     expect(records).toEqual([bill]);
     expect(problems).toEqual([
