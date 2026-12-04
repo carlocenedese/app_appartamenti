@@ -1,5 +1,5 @@
 // Writes, for every golden fixture, the report of the differences between the Excel and the app
-// (`pnpm golden:report`): reports/golden/<fixture>-differenze.md, in Italian, for Carlo to check
+// (`pnpm golden:report`): reports/golden/<fixture>-differenze.md, in Italian, for user1 to check
 // and approve. For each tenant and category it gives the Excel amount (the `excel` field of the
 // fixture), the app amount (`calcConguaglio`, condominium excluded as in the golden values) and the
 // difference, then the known deviations with their reasons.
@@ -48,7 +48,7 @@ const euro = (amount) => (amount === undefined ? '—' : formatEuro(amount));
 const signed = (amount) =>
   amount === undefined ? '—' : amount > 0 ? `+ ${formatEuro(amount)}` : formatEuro(amount);
 
-/** The report file name of a fixture: `berchet-2024-25.json` gives `berchet-2024-25-differenze.md`. */
+/** The report file name of a fixture: `app-a-2024-25.json` gives `app-a-2024-25-differenze.md`. */
 export function reportName(fixtureName) {
   return `${fixtureName.replace(/\.json$/, '')}-differenze.md`;
 }
@@ -127,7 +127,7 @@ export function goldenReport(fixtureName, fixture) {
     '',
     '## Totali',
     '',
-    `- App: ${formatEuro(appTotal)}; posti vuoti: ${formatEuro(result.unassigned)}.`,
+    `- App: ${formatEuro(appTotal)}; mesi senza inquilini: ${formatEuro(result.unassigned)}.`,
   );
   if (fixture.excel !== undefined) {
     lines.push(

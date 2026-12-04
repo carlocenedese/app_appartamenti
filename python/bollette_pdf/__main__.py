@@ -1,8 +1,13 @@
 """Command line of bollette_pdf.
 
     python -I -m bollette_pdf extract --pdf <file> --profiles <directory> --at <ISO date(-time)>
+        [--pages a-b]
     python -I -m bollette_pdf build-profile --pdf <file> --spec <file.json> --at <ISO date(-time)>
+    python -I -m bollette_pdf table <file.xlsx>
     python -I -m bollette_pdf --version
+
+Both commands take `--ocr-data <folder>` (folder of ita.traineddata): pages without useful text
+are then read with OCR where the engine is installed (macOS); without it they stay without text.
 
 `extract` prints ONE JSON document (a validated ExtractionResult) and a newline on stdout. Every
 output, stdout and stderr, is UTF-8 with `\\n` line endings on every system. Exit code 0 for
@@ -11,6 +16,9 @@ an unreadable path or a result that does not validate. `build-profile` prints, t
 supplierProfile built from the selections of the spec file (see `_read_spec`); a malformed spec,
 an unreadable PDF or a selection that cannot be turned into a profile give code 2 and a constant
 message.
+`table` prints ONE JSON document, the StatementTable of an XLSX bank statement (see `xlsx.py`:
+values as text, never a float); a file that is not valid or is too large gives code 2, the constant
+message `TABLE_ERROR` and an empty stdout, whatever the reason.
 Messages on stderr are generic Italian sentences: they never contain text read from a PDF, a
 profile or a path.
 
@@ -22,23 +30,26 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NoReturn, TextIO
 
-from . import __version__
+from . import __version__, xlsx
 from .builder import ProfileDataError, Selection, build_profile
 from .extract import extract
 from .parse import valid_iso_at
 from .profiles import load_profiles
-from .reader import PdfReadError, read_pdf
+from .reader import PdfReadError, read_pdf, restrict
 from .schemas import validate
 
 EXIT_OK = 0
 EXIT_ERROR = 2
 INTERNAL_ERROR = "Errore interno: nessun output."
+PAGES_ERROR = "Intervallo di pagine non valido: nessun output."
+_PAGES = re.compile(r"([0-9]+)-([0-9]+)", re.ASCII)
 SPEC_ERROR = "Specifica non valida: nessun profilo costruito."
 SELECTION_ERROR = "Selezione non valida: nessun profilo costruito."
 _SPEC_KEYS = frozenset(
@@ -86,6 +97,8 @@ def _build_parser(stdout: TextIO, stderr: TextIO) -> argparse.ArgumentParser:
     command.add_argument("--pdf", required=True, help="file PDF da leggere")
     command.add_argument("--profiles", required=True, help="cartella dei profili dei fornitori")
     command.add_argument("--at", required=True, help="data o data-ora ISO di riferimento")
+    command.add_argument("--ocr-data", help="cartella dei dati della lingua per l'OCR (facoltativa)")
+    command.add_argument("--pages", help="intervallo di pagine da leggere, per esempio 3-4 (facoltativo)")
     build = sub.add_parser(
         "build-profile", help="costruisce un profilo da selezioni di testo", add_help=False
     )
@@ -93,6 +106,10 @@ def _build_parser(stdout: TextIO, stderr: TextIO) -> argparse.ArgumentParser:
     build.add_argument("--pdf", required=True, help="file PDF da leggere")
     build.add_argument("--spec", required=True, help="file JSON con il profilo e le selezioni")
     build.add_argument("--at", required=True, help="data o data-ora ISO di riferimento")
+    build.add_argument("--ocr-data", help="cartella dei dati della lingua per l'OCR (facoltativa)")
+    table = sub.add_parser("table", help="legge un estratto conto XLSX in una tabella", add_help=False)
+    table.add_argument("-h", "--help", action="help", help="mostra questo aiuto")
+    table.add_argument("file", help="file .xlsx da leggere")
     return parser
 
 
@@ -141,16 +158,20 @@ def _unreadable(file_hash: str, file_name: str, message: str) -> dict[str, Any]:
         "v": 1,
         "fileHash": file_hash,
         "pages": 0,
+        "pageRange": None,
         "status": "illeggibile",
         "profileId": None,
         "profileRev": None,
         "kind": None,
+        "documentKind": "unknown",
         "category": None,
         "fields": {},
         "parts": [],
         "identifiers": [],
         "checks": [],
         "warnings": [message],
+        "textSource": "pdf",
+        "ocrPages": [],
     }
 
 
@@ -209,7 +230,25 @@ def _print_json(document: dict[str, Any], stdout: TextIO) -> None:
     stdout.flush()
 
 
-def _run_extract(pdf: str, profiles: str, at: str, stdout: TextIO) -> None:
+def _parse_pages(value: str | None) -> tuple[int, int] | None:
+    """`a-b` as (a, b), with 1 <= a <= b; None when `--pages` is not given."""
+    if value is None:
+        return None
+    match = _PAGES.fullmatch(value) if len(value) <= 20 else None  # int() refuses 4300+ digits
+    if match is None or not 1 <= int(match[1]) <= int(match[2]):
+        raise _Rejected(PAGES_ERROR)
+    return int(match[1]), int(match[2])
+
+
+def _run_extract(
+    pdf: str,
+    profiles: str,
+    at: str,
+    ocr_data: str | None,
+    stdout: TextIO,
+    pages: str | None = None,
+) -> None:
+    page_range = _parse_pages(pages)
     if not _is_file(pdf):
         raise _Rejected("Il file indicato con --pdf non esiste o non è un file.")
     if not _is_dir(profiles):
@@ -219,16 +258,22 @@ def _run_extract(pdf: str, profiles: str, at: str, stdout: TextIO) -> None:
     path = Path(pdf)
     file_name = _nfc(path.name)
     try:
-        data = path.read_bytes()
+        # Hashed in chunks: a file over the reader's size limit is never held in memory (S7).
+        with path.open("rb") as file:
+            file_hash = hashlib.file_digest(file, "sha256").hexdigest()
     except OSError:
         raise _Rejected("Impossibile leggere il file indicato con --pdf.") from None
     loaded, warnings = load_profiles(Path(profiles))
     try:
-        doc = read_pdf(path)
+        doc = read_pdf(path, ocr_data=ocr_data, page_range=page_range)
     except PdfReadError as error:
-        result = _unreadable(hashlib.sha256(data).hexdigest(), file_name, str(error))
+        result = _unreadable(file_hash, file_name, str(error))
         warnings = []
     else:
+        if page_range is not None:
+            if page_range[1] > doc.pages:
+                raise _Rejected(PAGES_ERROR)
+            doc = restrict(doc, *page_range)
         result = extract(doc, loaded, at)
     final = _complete(result, file_name)
     final["warnings"] = [*warnings, *result["warnings"]]
@@ -236,6 +281,14 @@ def _run_extract(pdf: str, profiles: str, at: str, stdout: TextIO) -> None:
         # The validator messages may quote values of the document: they are not reported.
         raise _Rejected("Il risultato non è valido secondo lo schema: nessun output.")
     _print_json(final, stdout)
+
+
+def _run_table(path: str, stdout: TextIO) -> None:
+    try:
+        table = xlsx.read_table(Path(path))
+    except xlsx.TableError:
+        raise _Rejected(xlsx.TABLE_ERROR) from None
+    _print_json(table, stdout)
 
 
 def _selection(raw: Any) -> Selection:
@@ -281,7 +334,9 @@ def _read_spec(path: Path) -> dict[str, Any]:
     }
 
 
-def _run_build(pdf: str, spec_path: str, at: str, stdout: TextIO) -> None:
+def _run_build(
+    pdf: str, spec_path: str, at: str, ocr_data: str | None, stdout: TextIO
+) -> None:
     if not _is_file(pdf):
         raise _Rejected("Il file indicato con --pdf non esiste o non è un file.")
     if not _is_file(spec_path):
@@ -290,7 +345,7 @@ def _run_build(pdf: str, spec_path: str, at: str, stdout: TextIO) -> None:
         raise _Rejected("Il valore di --at non è una data o data-ora ISO valida.")
     arguments = _read_spec(Path(spec_path))
     try:
-        doc = read_pdf(Path(pdf))
+        doc = read_pdf(Path(pdf), ocr_data=ocr_data)
     except PdfReadError as error:
         raise _Rejected(str(error)) from None
     try:
@@ -315,14 +370,16 @@ def main(argv: list[str], stdout: TextIO | None = None, stderr: TextIO | None = 
         out.write(f"{__version__}\n")
         out.flush()
         return EXIT_OK
-    if args.command not in ("extract", "build-profile"):
-        err.write("Manca il comando: usare «extract», «build-profile» oppure --version.\n")
+    if args.command not in ("extract", "build-profile", "table"):
+        err.write("Manca il comando: usare «extract», «build-profile», «table» oppure --version.\n")
         return EXIT_ERROR
     try:
         if args.command == "extract":
-            _run_extract(args.pdf, args.profiles, args.at, out)
+            _run_extract(args.pdf, args.profiles, args.at, args.ocr_data, out, args.pages)
+        elif args.command == "table":
+            _run_table(args.file, out)
         else:
-            _run_build(args.pdf, args.spec, args.at, out)
+            _run_build(args.pdf, args.spec, args.at, args.ocr_data, out)
     except _Rejected as rejected:
         err.write(f"{rejected}\n")
         return EXIT_ERROR

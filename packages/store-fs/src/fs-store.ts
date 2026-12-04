@@ -3,10 +3,28 @@
  * core itself never touches `node:fs`, and the desktop app will have a Tauri-based store (plan 4).
  */
 import { randomUUID } from 'node:crypto';
-import { lstat, mkdir, open, readFile, readdir, rename, rm } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import {
+  copyFile,
+  link,
+  lstat,
+  mkdir,
+  open,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  unlink,
+} from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { MalformedJsonError, assertSafeRelPath } from '@bollette/core';
+import {
+  FileAccessError,
+  MalformedJsonError,
+  assertSafeRelPath,
+  isFileAccessError,
+} from '@bollette/core';
+import type { FileAccessCode } from '@bollette/core';
 import type { Store } from '@bollette/core';
 
 /** Temporary files of a write in progress. They have no `.json` extension, so a reader of the data
@@ -18,6 +36,35 @@ const BYTE_ORDER_MARK = '\ufeff';
 function isMissing(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code;
   return code === 'ENOENT' || code === 'ENOTDIR';
+}
+
+/** `error` as a `FileAccessError` on `rel` when it is one (see `isFileAccessError`), else as is. */
+function asAccessError(error: unknown, rel: string): unknown {
+  if (!isFileAccessError(error) || error instanceof FileAccessError) return error;
+  // No `cause`: the error of node:fs has the absolute path, which can hold the user's name.
+  return new FileAccessError(rel, (error as { code: FileAccessCode }).code);
+}
+
+/** The waits before each new attempt of a rename that a busy file refused (Windows). */
+const RENAME_RETRY_MS = [20, 50, 100, 200, 400];
+
+/**
+ * `rename`, tried again a few times when Windows refuses it because another program holds the
+ * target open (`EBUSY`, `EPERM`, `EACCES`: Dropbox, an antivirus, Excel), as is common there.
+ */
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await rename(from, to);
+      return;
+    } catch (error) {
+      const wait = RENAME_RETRY_MS[attempt];
+      const code = (error as { code?: unknown } | null)?.code;
+      const busy = code === 'EBUSY' || code === 'EPERM' || code === 'EACCES';
+      if (!busy || wait === undefined) throw error;
+      await new Promise((done) => setTimeout(done, wait));
+    }
+  }
 }
 
 async function exists(path: string): Promise<boolean> {
@@ -46,6 +93,22 @@ async function findByNfcName(dir: string, name: string): Promise<string | undefi
 }
 
 /**
+ * Flushes the folder entry of a rename to disk, so that a power cut does not bring back the old
+ * file. Best effort: Windows cannot open a folder this way, and there NTFS journals the rename.
+ */
+async function syncDir(dir: string): Promise<void> {
+  let handle: FileHandle | undefined;
+  try {
+    handle = await open(dir, 'r');
+    await handle.sync();
+  } catch {
+    // not supported on this platform (EISDIR, EPERM on Windows)
+  } finally {
+    await handle?.close().catch(() => undefined);
+  }
+}
+
+/**
  * A `Store` on a folder: every path is relative to `root`, with `/` separators.
  *
  * - Every incoming path is NFC-normalised and checked with `assertSafeRelPath` (a `RangeError`
@@ -56,8 +119,11 @@ async function findByNfcName(dir: string, name: string): Promise<string | undefi
  *   NFC-normalised names of its folder, so a file saved by a Mac is found by a Windows machine
  *   and the other way round. Writing to a name that exists in the other spelling replaces that
  *   file instead of creating a twin. Names listed come back in NFC.
+ * - A file that exists but cannot be used now (`EACCES`, `EPERM`, `EBUSY`, `EIO`) gives a
+ *   `FileAccessError` with the relative path. A rename that a busy target refuses is tried again
+ *   a few times over about a second first (Windows: Dropbox, an antivirus or Excel holding it).
  * - Writes go to a `.tmp-<uuid>` file in the same folder, are flushed to disk, and then replace
- *   the target with a rename, so a reader never sees a partly written `.json` file and a process
+ *   the target with a rename (the folder is flushed too where the platform allows), so a reader never sees a partly written `.json` file and a process
  *   that stops half way leaves only a `.tmp-*` file, which `list` hides.
  */
 export class FsStore implements Store {
@@ -74,7 +140,7 @@ export class FsStore implements Store {
       text = await readFile(file, 'utf8');
     } catch (error) {
       if (isMissing(error)) return undefined;
-      throw error;
+      throw asAccessError(error, rel);
     }
     try {
       return JSON.parse(text.startsWith(BYTE_ORDER_MARK) ? text.slice(1) : text);
@@ -88,7 +154,7 @@ export class FsStore implements Store {
     const json = JSON.stringify(value, null, 2);
     if (json === undefined) throw new TypeError('Value cannot be written as JSON');
 
-    const { file } = await this.locate(path);
+    const { rel, file } = await this.locate(path);
     const dir = dirname(file);
     await mkdir(dir, { recursive: true });
 
@@ -100,12 +166,13 @@ export class FsStore implements Store {
       await handle.sync();
       await handle.close();
       handle = undefined;
-      await rename(temp, file);
+      await renameWithRetry(temp, file);
+      await syncDir(dir);
     } catch (error) {
       // A failed write leaves the target as it was and no temporary file behind.
       await handle?.close().catch(() => undefined);
       await rm(temp, { force: true }).catch(() => undefined);
-      throw error;
+      throw asAccessError(error, rel);
     }
   }
 
@@ -126,8 +193,10 @@ export class FsStore implements Store {
   }
 
   async readBytes(path: string): Promise<Uint8Array> {
-    const { file } = await this.locate(path);
-    const bytes = await readFile(file);
+    const { rel, file } = await this.locate(path);
+    const bytes = await readFile(file).catch((error: unknown) => {
+      throw asAccessError(error, rel);
+    });
     return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   }
 
@@ -157,4 +226,68 @@ export class FsStore implements Store {
     }
     return { rel, file: current };
   }
+}
+
+/**
+ * The path on disk of `rel` under `root`, each existing segment found in whatever Unicode spelling
+ * (as `FsStore`); `undefined` when an existing segment is a symbolic link (never followed).
+ */
+async function locateNoLinks(root: string, rel: string): Promise<string | undefined> {
+  let current = root;
+  const segments = rel.split('/');
+  for (const [index, segment] of segments.entries()) {
+    const name = (await exists(join(current, segment)))
+      ? segment
+      : await findByNfcName(current, segment);
+    if (name === undefined) return join(current, ...segments.slice(index));
+    current = join(current, name);
+    if ((await lstat(current)).isSymbolicLink()) return undefined;
+  }
+  return current;
+}
+
+/**
+ * Moves the regular file `from` to `to`, both relative to `root` (NFC, checked with
+ * `assertSafeRelPath`, names found in any Unicode spelling, no symbolic link on the way:
+ * `unsafe-path`), creating the folders of `to`; never over an existing file (plan 17, R315):
+ * `target-exists` leaves both where they are; `missing` when `from` is no regular file. A hard
+ * link then the removal of the old name; where links are not allowed, an exclusive copy. If the
+ * old name cannot be removed, or the copy fails, the new name is removed again and the error
+ * goes up: the file is never in two places, nor half copied.
+ */
+export async function moveFileNoOverwrite(
+  root: string,
+  from: string,
+  to: string,
+): Promise<'moved' | 'target-exists' | 'missing' | 'unsafe-path'> {
+  const [fromPath, toPath] = [from.normalize('NFC'), to.normalize('NFC')];
+  assertSafeRelPath(fromPath);
+  assertSafeRelPath(toPath);
+  const source = await locateNoLinks(root, fromPath);
+  const target = await locateNoLinks(root, toPath);
+  if (source === undefined || target === undefined) return 'unsafe-path';
+  if (!(await exists(source)) || !(await lstat(source)).isFile()) return 'missing';
+  if (await exists(target)) return 'target-exists';
+  await mkdir(dirname(target), { recursive: true });
+  try {
+    await link(source, target);
+  } catch (error) {
+    const code = (error as { code?: unknown } | null)?.code;
+    if (code === 'EEXIST') return 'target-exists';
+    if (code !== 'EPERM' && code !== 'ENOTSUP' && code !== 'EXDEV') throw error;
+    try {
+      await copyFile(source, target, constants.COPYFILE_EXCL);
+    } catch (copyError) {
+      if ((copyError as { code?: unknown } | null)?.code === 'EEXIST') return 'target-exists';
+      await rm(target, { force: true });
+      throw copyError;
+    }
+  }
+  try {
+    await unlink(source);
+  } catch (error) {
+    await rm(target, { force: true });
+    throw error;
+  }
+  return 'moved';
 }

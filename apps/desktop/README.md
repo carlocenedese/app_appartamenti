@@ -1,6 +1,6 @@
 # App desktop (Tauri 2)
 
-Scheletro dell'app: una finestra che mostra `App Bollette, motore <versione>`. La versione viene da
+Scheletro dell'app: una finestra che mostra `Robin, motore <versione>`. La versione viene da
 `@bollette/core`. Non ha ancora altre funzioni (arrivano con i piani 4 e seguenti).
 
 - `src/`, `index.html`: la pagina (TypeScript e Vite).
@@ -48,8 +48,9 @@ della build Tauri. Senza la cartella `tauri build` e `tauri dev` si fermano, per
 La costruzione parte solo con un'etichetta di versione o a mano, mai a ogni push (i minuti macOS
 costano dieci volte quelli Linux):
 
-1. Etichetta: `git tag v0.1.0` e `git push origin v0.1.0` (per una prova va bene anche
-   `v0.0.1-prova`, da cancellare dopo), oppure su GitHub: Actions, Build, Run workflow.
+1. Per una prova: su GitHub, Actions, Build, Run workflow. Un'etichetta `vX.Y.Z` invece
+   **pubblica** una release con gli aggiornamenti firmati, dopo l'approvazione di user1, e parte solo quando tutto è pronto
+   (`scripts/release.mjs preflight`; passi in `docs/distribuzione.md`).
 2. La prima volta dura circa 20-30 minuti (poi la cache di Rust accorcia). Le due build, Windows e
    macOS, vanno in parallelo; se una fallisce l'altra continua. Test e controllo delle licenze
    (npm e `cargo deny`) girano solo nel job Windows: `ci.yml` prova già ogni sistema.
@@ -71,16 +72,17 @@ Gli installer non sono firmati:
 ## Punti aperti
 
 - **Cargo.lock**: fissato l'11 novembre 2026 con il file generato dalla prima build verde
-  (esecuzione 42946109167); il workflow usa `--locked`. Per aggiornare le dipendenze Rust serve
-  Rust in locale (`cargo update` in `src-tauri`), oppure si toglie `--locked` per una build, si
-  scarica l'artifact `cargo-lock` e lo si committa.
+  (esecuzione 42946109167); il workflow usa `--locked`. Dopo un cambio di `Cargo.toml`, il
+  workflow `cargo-lock.yml` (parte da solo al push) prepara il lock aggiornato come artifact
+  `cargo-lock` ed è rosso finché non lo si committa (`docs/distribuzione.md`, punto 3).
 - **Licenze di `cargo-deny`** (`deny.toml`): ammette l'elenco del vincolo globale più MPL-2.0 e,
-  per decisione di Carlo dell'11 novembre 2026, `Unicode-3.0` e `Zlib` (richieste dall'albero Rust
-  di Tauri). Con queste la prima build è passata; se una dipendenza nuova porta altre licenze, decide Carlo.
+  per decisione di user1 dell'11 novembre 2026, `Unicode-3.0` e `Zlib` (richieste dall'albero Rust
+  di Tauri). Con queste la prima build è passata; se una dipendenza nuova porta altre licenze, decide user1.
 - **Chiave di firma degli aggiornamenti**: generata l'11 novembre 2026, senza password, nella
-  cartella iCloud di Carlo `Personale/App_appartamenti/chiave-firma-aggiornamenti/` (con un
-  `LEGGIMI.txt`). Non entra mai nel repository; nel piano 6 la privata diventa un secret GitHub e la
-  pubblica va in `tauri.conf.json`. Conservarne una copia anche fuori da iCloud.
+  cartella iCloud di user1 `Personale/App_appartamenti/chiave-firma-aggiornamenti/` (con un
+  `LEGGIMI.txt`). Non entra mai nel repository; `node scripts/setup-updater.mjs <cartella>`, eseguito
+  da user1, ne fa il secret `TAURI_SIGNING_PRIVATE_KEY` dell'environment `release` e scrive la pubblica in `tauri.conf.json`
+  al posto del segnaposto (`docs/distribuzione.md`). Conservarne una copia anche fuori da iCloud.
 - **Firma del codice**: nessun certificato Windows; su Mac, se l'app si rifiuta di partire su
   Apple Silicon serve almeno la firma ad hoc (`bundle.macOS.signingIdentity` impostato a `-`).
 - **Versione**: `version` sta in `tauri.conf.json`, in `Cargo.toml` e in `package.json`, da

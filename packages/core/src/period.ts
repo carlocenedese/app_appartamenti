@@ -179,6 +179,11 @@ export function addMonths(m: YearMonth, n: number): YearMonth {
   return fromMonthNumber(toMonthNumber(m) + n);
 }
 
+/** The last day of a month. */
+export function lastDayOfMonth(month: YearMonth): ISODate {
+  return addDays(`${addMonths(month, 1)}-01` as ISODate, -1);
+}
+
 /** A lease year start must exist every year, so February 29 is not allowed. */
 function assertAnnualitaStart({ month, day }: AnnualitaStart): void {
   if (!Number.isInteger(month) || month < 1 || month > 12) {
@@ -228,6 +233,20 @@ export function annualitaRange(
   const from = formatDate(startYear, start.month, start.day);
   const nextFrom = formatDate(startYear + 1, start.month, start.day);
   return { from, to: addDays(nextFrom, -1) };
+}
+
+/**
+ * The first and last day of a condominium fiscal year (F7, user1, 19 Nov 2026): the cross-year
+ * form `2026-27` as `annualitaRange`, or the calendar-year form `2026`, the fiscal year that starts
+ * in 2026 (with a start on 1 January, the calendar year). Throws a `RangeError` for another form.
+ */
+export function esercizioRange(
+  label: string,
+  start: AnnualitaStart,
+): { from: ISODate; to: ISODate } {
+  if (!/^\d{4}$/.test(label)) return annualitaRange(label, start);
+  const year = Number(label);
+  return annualitaRange(leaseYearLabel(year, year + 1), start);
 }
 
 /**

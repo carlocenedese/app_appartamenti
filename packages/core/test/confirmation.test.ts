@@ -47,10 +47,12 @@ function billResult(fileHash: string, overrides: Record<string, unknown> = {}): 
     fileHash,
     fileName: 'bolletta.pdf',
     pages: 2,
+    pageRange: [1, 2],
     status: 'riconosciuta',
     profileId: 'prof-luce',
     profileRev: 1,
     kind: 'bill',
+    documentKind: 'bill',
     category: 'elettricita',
     fields: {
       supplier: field('Fornitore Luce'),
@@ -67,6 +69,8 @@ function billResult(fileHash: string, overrides: Record<string, unknown> = {}): 
     identifiers: [{ kind: 'pod', value: POD }],
     checks: [{ code: 'total-matches-items', ok: true, message: 'Il totale torna.' }],
     warnings: [],
+    textSource: 'pdf',
+    ocrPages: [],
     ...rest,
   });
 }
@@ -74,6 +78,7 @@ function billResult(fileHash: string, overrides: Record<string, unknown> = {}): 
 function tariResult(fileHash: string): ExtractionResult {
   return billResult(fileHash, {
     kind: 'tari',
+    documentKind: 'tari',
     category: null,
     profileId: 'prof-tari',
     fields: {
@@ -87,8 +92,8 @@ function tariResult(fileHash: string): ExtractionResult {
       consumption: undefined,
     },
     parts: [
-      { label: 'Berchet', amount: 10075, source },
-      { label: 'Lovarini', amount: 8471, source },
+      { label: 'Appartamento A', amount: 10075, source },
+      { label: 'Appartamento B', amount: 8471, source },
     ],
     identifiers: [],
   });
@@ -122,13 +127,13 @@ const tariContext = () =>
     tenancies: [tenancy('b', 'apt-b'), tenancy('l', 'apt-l')] as ProposalContext['tenancies'],
     supplies: [
       {
-        id: 'sup-berchet',
-        label: 'Berchet',
+        id: 'sup-app-a',
+        label: 'Appartamento A',
         apartments: [{ apartmentId: 'apt-b', weight: 10000 }],
       },
       {
-        id: 'sup-lovarini',
-        label: 'Lovarini',
+        id: 'sup-app-b',
+        label: 'Appartamento B',
         apartments: [{ apartmentId: 'apt-l', weight: 10000 }],
       },
     ],
@@ -211,7 +216,80 @@ describe('decideRegistration', () => {
     expect(decideRegistration({ proposal, result, profile: profile() })).toEqual({
       action: 'auto-register',
       reasons: [],
+      codes: [],
     });
+  });
+
+  it('never registers by itself a scan (textSource ocr)', async () => {
+    const { result, proposal } = await billCase();
+    // Forged on purpose: the schema refuses it, the decision must not depend on that.
+    const forged = { ...result, textSource: 'ocr', ocrPages: [1, 2] } as ExtractionResult;
+    const decision = decideRegistration({ proposal, result: forged, profile: profile() });
+    expect(decision.action).toBe('review');
+    expect(decision.reasons.join(' ')).toMatch(/OCR|scansion/i);
+    const parsed = billResult(result.fileHash, {
+      textSource: 'ocr',
+      ocrPages: [1, 2],
+      status: 'da-confermare',
+      fields: Object.fromEntries(
+        Object.entries(result.fields).map(([name, f]) => [name, { ...f, confidence: 'medium' }]),
+      ),
+    });
+    const built = proposalFromExtraction(parsed, context(), ids('ocr'));
+    expect(built.kind).not.toBe('none');
+    expect(decideRegistration({ proposal: built, result: parsed, profile: profile() }).action).toBe(
+      'review',
+    );
+  });
+
+  it('decides a mixed result as a text one when no field was read from an OCR page', async () => {
+    // fields come from page 1; page 2 (a back page, say) was read with OCR
+    const { result, proposal } = await billCase();
+    const mixed = billResult(result.fileHash, { textSource: 'mixed', ocrPages: [2] });
+    expect(mixed.status).toBe('riconosciuta');
+    expect(decideRegistration({ proposal, result: mixed, profile: profile() })).toEqual({
+      action: 'auto-register',
+      reasons: [],
+      codes: [],
+    });
+  });
+
+  it('sends a mixed result to review when a field with a value was read from an OCR page', async () => {
+    const { result, proposal } = await billCase();
+    // Forged on purpose: the schema refuses it, the decision must not depend on that.
+    const forged = { ...result, textSource: 'mixed', ocrPages: [1] } as ExtractionResult;
+    const decision = decideRegistration({ proposal, result: forged, profile: profile() });
+    expect(decision.action).toBe('review');
+    expect(decision.reasons.join(' ')).toMatch(/OCR|scansion/i);
+    const parsed = billResult(result.fileHash, {
+      textSource: 'mixed',
+      ocrPages: [1],
+      status: 'da-confermare',
+      fields: Object.fromEntries(
+        Object.entries(result.fields).map(([name, f]) => [name, { ...f, confidence: 'medium' }]),
+      ),
+    });
+    const built = proposalFromExtraction(parsed, context(), ids('mixed'));
+    expect(built.kind).not.toBe('none');
+    expect(decideRegistration({ proposal: built, result: parsed, profile: profile() }).action).toBe(
+      'review',
+    );
+  });
+
+  it('sends a mixed TARI result to review when the parts were read from an OCR page', async () => {
+    const base = tariResult(await hashBytes(TARI_PDF));
+    // fields from the text page 1; the parts of the notice from the scanned page 2
+    const parts = base.parts.map((part) => ({ ...part, source: { ...part.source, page: 2 } }));
+    const proposal = proposalFromExtraction({ ...base, parts }, tariContext(), ids('parts'));
+    const confirmed = tariProfile({ status: 'confermato', autoRegister: true });
+    const scanned = { ...base, parts, textSource: 'mixed', ocrPages: [2] } as ExtractionResult;
+    const decision = decideRegistration({ proposal, result: scanned, profile: confirmed });
+    expect(decision.action).toBe('review');
+    expect(decision.reasons.join(' ')).toMatch(/OCR|scansion/i);
+    const onText = { ...scanned, ocrPages: [3] } as ExtractionResult;
+    expect(
+      decideRegistration({ proposal, result: onText, profile: confirmed }).reasons.join(' '),
+    ).not.toMatch(/OCR|scansion/i);
   });
 
   it('always asks with a draft profile, or a confirmed one with autoRegister false (RF 7)', async () => {
@@ -256,7 +334,11 @@ describe('decideRegistration', () => {
         result,
         profile: profile(),
       });
-      expect(decision).toEqual({ action: 'review', reasons: [`Controllo ${severity}.`] });
+      expect(decision).toEqual({
+        action: 'review',
+        reasons: [`Controllo ${severity}.`],
+        codes: ['extra'],
+      });
     }
   });
 
@@ -290,7 +372,7 @@ describe('registerProposal: bills', () => {
     const { result, proposal } = await billCase();
     const outcome = await registerProposal(
       store,
-      { proposal, result, bytes: PDF, profileId: 'carlo', mode: 'auto' },
+      { proposal, result, bytes: PDF, profileId: 'user1', mode: 'auto' },
       clock,
     );
     const operationId = 'op-bill-1-20261112T090000000Z';
@@ -302,7 +384,7 @@ describe('registerProposal: bills', () => {
     const { operations } = await readJournal(store);
     expect(operations.map((o) => o.kind)).toEqual(['bill.register-auto']);
 
-    await undoOperation(store, operationId, 'carlo', clock, () => 'undo-1');
+    await undoOperation(store, operationId, 'user1', clock, () => 'undo-1');
     const stored = BillSchema.parse(await store.readJson(recordPath('bill', 'bill-1')));
     expect(stored.deleted).toBe(true);
     expect((await loadAll(store, 'bill', BillSchema)).records).toEqual([]);
@@ -313,7 +395,7 @@ describe('registerProposal: bills', () => {
     const { result, proposal } = await billCase();
     await registerProposal(
       store,
-      { proposal, result, bytes: PDF, profileId: 'carlo', mode: 'manual' },
+      { proposal, result, bytes: PDF, profileId: 'user1', mode: 'manual' },
       tickingClock(),
     );
     const { operations } = await readJournal(store);
@@ -326,14 +408,14 @@ describe('registerProposal: bills', () => {
     const first = await billCase();
     await registerProposal(
       store,
-      { ...first, bytes: PDF, profileId: 'carlo', mode: 'auto' },
+      { ...first, bytes: PDF, profileId: 'user1', mode: 'auto' },
       clock,
     );
     const again = await billCase();
     const second = proposalFromExtraction(again.result, context(), ids('other'));
     const outcome = await registerProposal(
       store,
-      { proposal: second, result: again.result, bytes: PDF, profileId: 'carlo', mode: 'manual' },
+      { proposal: second, result: again.result, bytes: PDF, profileId: 'user1', mode: 'manual' },
       clock,
     );
     expect(outcome).toEqual({ status: 'duplicate', existingId: 'bill-1' });
@@ -347,7 +429,7 @@ describe('registerProposal: bills', () => {
     const first = await billCase();
     await registerProposal(
       store,
-      { ...first, bytes: PDF, profileId: 'carlo', mode: 'auto' },
+      { ...first, bytes: PDF, profileId: 'user1', mode: 'auto' },
       clock,
     );
     const result = billResult(await hashBytes(PDF_AGAIN));
@@ -356,7 +438,7 @@ describe('registerProposal: bills', () => {
     expect(proposal.checks.every((c) => c.severity === 'ok')).toBe(true);
     const outcome = await registerProposal(
       store,
-      { proposal, result, bytes: PDF_AGAIN, profileId: 'carlo', mode: 'auto' },
+      { proposal, result, bytes: PDF_AGAIN, profileId: 'user1', mode: 'auto' },
       clock,
     );
     expect(outcome).toEqual({ status: 'possible-duplicate', existingId: 'bill-1' });
@@ -370,7 +452,7 @@ describe('registerProposal: bills', () => {
     );
     const later = await registerProposal(
       store,
-      { proposal, result, bytes: PDF_AGAIN, profileId: 'carlo', mode: 'auto' },
+      { proposal, result, bytes: PDF_AGAIN, profileId: 'user1', mode: 'auto' },
       clock,
     );
     expect(later).toEqual({ status: 'possible-duplicate', existingId: 'bill-1' });
@@ -391,7 +473,7 @@ describe('registerProposal: bills', () => {
     for (const c of cases) {
       const outcome = await registerProposal(
         store,
-        { ...c, bytes: PDF, profileId: 'carlo', mode: 'auto' },
+        { ...c, bytes: PDF, profileId: 'user1', mode: 'auto' },
         clock,
       );
       expect(outcome.status).toBe('rejected');
@@ -439,7 +521,7 @@ describe('registerProposal: bills', () => {
     for (const [name, store, read, reason] of cases) {
       const outcome = await registerProposal(
         store,
-        { proposal, result: read, bytes: PDF, profileId: 'carlo', mode: 'auto' },
+        { proposal, result: read, bytes: PDF, profileId: 'user1', mode: 'auto' },
         clock,
       );
       expect(outcome.status, name).toBe('rejected');
@@ -454,7 +536,7 @@ describe('registerProposal: bills', () => {
     const { result, proposal } = await billCase();
     const outcome = await registerProposal(
       store,
-      { proposal, result, bytes: PDF, profileId: 'carlo', mode: 'manual' },
+      { proposal, result, bytes: PDF, profileId: 'user1', mode: 'manual' },
       tickingClock(),
     );
     expect(outcome.status).toBe('registered');
@@ -465,7 +547,7 @@ describe('registerProposal: bills', () => {
     const missing = await billCase(PDF, { fields: { amount: field(null, 'missing') } });
     const outcome = await registerProposal(
       store,
-      { ...missing, bytes: PDF, profileId: 'carlo', mode: 'manual' },
+      { ...missing, bytes: PDF, profileId: 'user1', mode: 'manual' },
       tickingClock(),
     );
     expect(outcome.status).toBe('rejected');
@@ -481,7 +563,7 @@ describe('registerProposal: bills', () => {
         proposal: withCheck(proposal, 'fail'),
         result,
         bytes: PDF,
-        profileId: 'carlo',
+        profileId: 'user1',
         mode: 'manual',
       },
       tickingClock(),
@@ -494,7 +576,7 @@ describe('registerProposal: bills', () => {
     const { result, proposal } = await billCase();
     const outcome = await registerProposal(
       store,
-      { proposal, result, bytes: PDF_AGAIN, profileId: 'carlo', mode: 'manual' },
+      { proposal, result, bytes: PDF_AGAIN, profileId: 'user1', mode: 'manual' },
       tickingClock(),
     );
     expect(outcome).toEqual({
@@ -513,7 +595,7 @@ describe('registerProposal: retry after a failed write (R68)', () => {
     store.failNext = true;
     const clock = tickingClock();
     const { result, proposal } = await billCase();
-    const input = { proposal, result, bytes: PDF, profileId: 'carlo', mode: 'auto' as const };
+    const input = { proposal, result, bytes: PDF, profileId: 'user1', mode: 'auto' as const };
     await expect(registerProposal(store, input, clock)).rejects.toThrow(/EIO/);
     expect(await store.list('_app/journal')).toHaveLength(1);
     expect(await store.readJson(recordPath('bill', 'bill-1'))).toBeUndefined();
@@ -525,7 +607,7 @@ describe('registerProposal: retry after a failed write (R68)', () => {
     expect(operations.map((o) => o.id)).toContain(retry.operationId);
     expect(new Set(operations.map((o) => o.id)).size).toBe(operations.length);
 
-    await undoOperation(store, retry.operationId, 'carlo', clock, () => 'undo-1');
+    await undoOperation(store, retry.operationId, 'user1', clock, () => 'undo-1');
     const stored = BillSchema.parse(await store.readJson(recordPath('bill', 'bill-1')));
     expect(stored.deleted).toBe(true);
   });
@@ -537,8 +619,8 @@ describe('registerProposal: retry after a failed write (R68)', () => {
     const draft = profile({ status: 'bozza' });
     await store.writeJsonAtomic(recordPath('supplierProfile', draft.id), draft);
     store.failNext = true;
-    await expect(confirmProfile(store, draft, 'carlo', clock)).rejects.toThrow(/EIO/);
-    const confirmed = await confirmProfile(store, draft, 'carlo', clock);
+    await expect(confirmProfile(store, draft, 'user1', clock)).rejects.toThrow(/EIO/);
+    const confirmed = await confirmProfile(store, draft, 'user1', clock);
     expect(confirmed.status).toBe('confermato');
 
     const { operations, problems } = await readJournal(store);
@@ -546,7 +628,7 @@ describe('registerProposal: retry after a failed write (R68)', () => {
     expect(operations).toHaveLength(2);
     expect(new Set(operations.map((o) => o.id)).size).toBe(2);
     const retryOp = operations.at(-1);
-    await undoOperation(store, retryOp?.id ?? '', 'carlo', clock, () => 'undo-1');
+    await undoOperation(store, retryOp?.id ?? '', 'user1', clock, () => 'undo-1');
     const undone = SupplierProfileSchema.parse(
       await store.readJson(recordPath('supplierProfile', draft.id)),
     );
@@ -568,7 +650,7 @@ describe('registerProposal: TARI', () => {
     const { result, proposal } = await tariCase();
     const outcome = await registerProposal(
       store,
-      { proposal, result, bytes: TARI_PDF, profileId: 'carlo', mode: 'manual' },
+      { proposal, result, bytes: TARI_PDF, profileId: 'user1', mode: 'manual' },
       clock,
     );
     const newIds = proposal.instalments.map((i) => i.id);
@@ -584,7 +666,7 @@ describe('registerProposal: TARI', () => {
     expect(operations[0]?.changes).toHaveLength(2);
     expect(operations[0]?.apartmentId).toBeUndefined();
 
-    await undoOperation(store, operationId, 'carlo', clock, () => 'undo-1');
+    await undoOperation(store, operationId, 'user1', clock, () => 'undo-1');
     expect((await loadAll(store, 'instalment', InstalmentSchema)).records).toEqual([]);
     const all = await loadAll(store, 'instalment', InstalmentSchema, { includeDeleted: true });
     expect(all.records.map((i) => i.deleted)).toEqual([true, true]);
@@ -596,13 +678,13 @@ describe('registerProposal: TARI', () => {
     const first = await tariCase();
     await registerProposal(
       store,
-      { ...first, bytes: TARI_PDF, profileId: 'carlo', mode: 'manual' },
+      { ...first, bytes: TARI_PDF, profileId: 'user1', mode: 'manual' },
       clock,
     );
     const again = await tariCase('j');
     const outcome = await registerProposal(
       store,
-      { ...again, bytes: TARI_PDF, profileId: 'carlo', mode: 'manual' },
+      { ...again, bytes: TARI_PDF, profileId: 'user1', mode: 'manual' },
       clock,
     );
     expect(outcome).toEqual({ status: 'duplicate', existingId: first.proposal.instalments[0]?.id });
@@ -616,7 +698,7 @@ describe('registerProposal: TARI', () => {
     const first = await tariCase();
     const auto = await registerProposal(
       store,
-      { ...first, bytes: TARI_PDF, profileId: 'carlo', mode: 'auto' },
+      { ...first, bytes: TARI_PDF, profileId: 'user1', mode: 'auto' },
       clock,
     );
     expect(auto.status).toBe('registered');
@@ -627,7 +709,7 @@ describe('registerProposal: TARI', () => {
     const proposal = proposalFromExtraction(result, tariContext(), ids('k'));
     const outcome = await registerProposal(
       store,
-      { proposal, result, bytes: other, profileId: 'carlo', mode: 'auto' },
+      { proposal, result, bytes: other, profileId: 'user1', mode: 'auto' },
       clock,
     );
     expect(outcome.status).toBe('possible-duplicate');
@@ -639,7 +721,7 @@ describe('registerProposal: TARI', () => {
     const { result, proposal } = await tariCase();
     const outcome = await registerProposal(
       store,
-      { proposal, result, bytes: TARI_PDF, profileId: 'carlo', mode: 'auto' },
+      { proposal, result, bytes: TARI_PDF, profileId: 'user1', mode: 'auto' },
       tickingClock(),
     );
     expect(outcome.status).toBe('rejected');
@@ -655,7 +737,7 @@ describe('registerProposal: TARI', () => {
         proposal: { ...proposal, instalments: [] },
         result,
         bytes: TARI_PDF,
-        profileId: 'carlo',
+        profileId: 'user1',
         mode: 'manual',
       },
       tickingClock(),
@@ -669,7 +751,7 @@ describe('registerProposal: TARI', () => {
     const single = { ...proposal, instalments: proposal.instalments.slice(0, 1) };
     await registerProposal(
       store,
-      { proposal: single, result, bytes: TARI_PDF, profileId: 'carlo', mode: 'manual' },
+      { proposal: single, result, bytes: TARI_PDF, profileId: 'user1', mode: 'manual' },
       tickingClock(),
     );
     expect((await readJournal(store)).operations[0]?.apartmentId).toBe('apt-b');
@@ -687,12 +769,12 @@ describe('confirmProfile and setProfileAutoRegister', () => {
     const store = new MemoryStore();
     const clock = tickingClock();
     const draft = await storedProfile(store);
-    const confirmed = await confirmProfile(store, draft, 'carlo', clock);
+    const confirmed = await confirmProfile(store, draft, 'user1', clock);
     expect(confirmed).toMatchObject({ status: 'confermato', rev: 2 });
     expect(
       SupplierProfileSchema.parse(await store.readJson(recordPath('supplierProfile', draft.id))),
     ).toEqual(confirmed);
-    const again = await confirmProfile(store, confirmed, 'carlo', clock);
+    const again = await confirmProfile(store, confirmed, 'user1', clock);
     expect(again).toBe(confirmed);
     const { operations } = await readJournal(store);
     expect(operations.map((o) => o.kind)).toEqual(['profile.confirm']);
@@ -702,10 +784,10 @@ describe('confirmProfile and setProfileAutoRegister', () => {
     const store = new MemoryStore();
     const clock = tickingClock();
     const p = await storedProfile(store, { status: 'confermato' });
-    const always = await setProfileAutoRegister(store, p, false, 'carlo', clock);
+    const always = await setProfileAutoRegister(store, p, false, 'user1', clock);
     expect(always).toMatchObject({ autoRegister: false, rev: 2 });
-    expect(await setProfileAutoRegister(store, always, false, 'carlo', clock)).toBe(always);
-    const back = await setProfileAutoRegister(store, always, true, 'carlo', clock);
+    expect(await setProfileAutoRegister(store, always, false, 'user1', clock)).toBe(always);
+    const back = await setProfileAutoRegister(store, always, true, 'user1', clock);
     expect(back).toMatchObject({ autoRegister: true, rev: 3 });
     const { operations, problems } = await readJournal(store);
     expect(problems).toEqual([]);
@@ -720,17 +802,175 @@ describe('confirmProfile and setProfileAutoRegister', () => {
     const store = new MemoryStore();
     const clock = tickingClock();
     const draft = await storedProfile(store);
-    await confirmProfile(store, draft, 'carlo', clock);
+    await confirmProfile(store, draft, 'user1', clock);
     const [op] = (await readJournal(store)).operations;
-    await undoOperation(store, op?.id ?? '', 'carlo', clock, () => 'undo-1');
+    await undoOperation(store, op?.id ?? '', 'user1', clock, () => 'undo-1');
     const undone = SupplierProfileSchema.parse(
       await store.readJson(recordPath('supplierProfile', draft.id)),
     );
     expect(undone.status).toBe('bozza');
-    const again = await confirmProfile(store, undone, 'carlo', clock);
+    const again = await confirmProfile(store, undone, 'user1', clock);
     expect(again.status).toBe('confermato');
     const { operations, problems } = await readJournal(store);
     expect(problems).toEqual([]);
     expect(operations).toHaveLength(3);
+  });
+});
+
+describe('registerProposal: documents of one file by page range', () => {
+  /** The same reading, claimed to come from pages `first`-`last` of a 4-page file. */
+  const at = (result: ExtractionResult, first: number, last: number): ExtractionResult => ({
+    ...result,
+    pages: 4,
+    pageRange: [first, last],
+  });
+  async function register(store: MemoryStore, first: number, last: number, prefix: string) {
+    const result = at((await billCase()).result, first, last);
+    const again = proposalFromExtraction(result, context(), ids(prefix));
+    return registerProposal(
+      store,
+      { proposal: again, result, bytes: PDF, profileId: 'user1', mode: 'manual' },
+      tickingClock(),
+    );
+  }
+
+  it('registers two bills of one file from disjoint ranges, with their fileDocument', async () => {
+    const store = new MemoryStore();
+    expect((await register(store, 1, 2, 'a')).status).toBe('registered');
+    // Different amount: the data rule does not apply, the pages are disjoint.
+    const result = at((await billCase(PDF, { fields: { amount: field(5000) } })).result, 3, 4);
+    const second = await registerProposal(
+      store,
+      {
+        proposal: proposalFromExtraction(result, context(), ids('b')),
+        result,
+        bytes: PDF,
+        profileId: 'user1',
+        mode: 'manual',
+      },
+      tickingClock(),
+    );
+    expect(second.status).toBe('registered');
+    const { records } = await loadAll(store, 'bill', BillSchema);
+    expect(records.map((b) => b.fileDocument)).toEqual([
+      { pages: [1, 2], documentKind: 'bill' },
+      { pages: [3, 4], documentKind: 'bill' },
+    ]);
+  });
+
+  it('reports the same range as duplicate and an overlapping one as possible-duplicate', async () => {
+    const store = new MemoryStore();
+    await register(store, 1, 2, 'a');
+    expect(await register(store, 1, 2, 'b')).toEqual({ status: 'duplicate', existingId: 'a-1' });
+    expect(await register(store, 2, 3, 'c')).toEqual({
+      status: 'possible-duplicate',
+      existingId: 'a-1',
+    });
+    expect((await loadAll(store, 'bill', BillSchema)).records).toHaveLength(1);
+  });
+
+  it('an old record without fileDocument against a partial range is a possible-duplicate', async () => {
+    const store = new MemoryStore();
+    const old = await billCase(PDF, { pages: 4, pageRange: [1, 4] });
+    await registerProposal(
+      store,
+      { ...old, bytes: PDF, profileId: 'user1', mode: 'manual' },
+      tickingClock(),
+    );
+    const [stored] = (await loadAll(store, 'bill', BillSchema)).records;
+    expect(stored?.fileDocument).toBeUndefined(); // the whole file: no fileDocument
+    expect(await register(store, 3, 4, 'n')).toEqual({
+      status: 'possible-duplicate',
+      existingId: 'bill-1',
+    });
+    expect((await loadAll(store, 'bill', BillSchema)).records).toHaveLength(1);
+  });
+
+  it('writes the TARI instalments with fileDocument; disjoint ranges do not clash, overlaps do', async () => {
+    const store = new MemoryStore();
+    const run = async (first: number, last: number, prefix: string, year: string) => {
+      const base = tariResult(await hashBytes(PDF));
+      const result = at(
+        {
+          ...base,
+          fields: {
+            ...base.fields,
+            periodStart: field(`${year}-01-01`) as never,
+            periodEnd: field(`${year}-04-30`) as never,
+            dueDate: field(`${year}-03-16`) as never,
+          },
+        },
+        first,
+        last,
+      );
+      const proposal = proposalFromExtraction(result, tariContext(), ids(prefix));
+      return registerProposal(
+        store,
+        { proposal, result, bytes: PDF, profileId: 'user1', mode: 'manual' },
+        tickingClock(),
+      );
+    };
+    expect((await run(1, 2, 'a', '2026')).status).toBe('registered');
+    expect((await run(3, 4, 'b', '2027')).status).toBe('registered');
+    expect((await run(1, 2, 'c', '2026')).status).toBe('duplicate');
+    expect((await run(2, 3, 'd', '2027')).status).toBe('possible-duplicate');
+    const { records } = await loadAll(store, 'instalment', InstalmentSchema);
+    expect(records).toHaveLength(4);
+    expect(records.map((i) => i.fileDocument?.pages)).toEqual([
+      [1, 2],
+      [1, 2],
+      [3, 4],
+      [3, 4],
+    ]);
+    expect(records[0]?.fileDocument?.documentKind).toBe('tari');
+  });
+
+  /** A TARI notice of `year` read from pages `first`-`last` of a 4-page file (all: no range). */
+  async function runTari(
+    store: MemoryStore,
+    range: [number, number],
+    prefix: string,
+    year: string,
+  ) {
+    const base = tariResult(await hashBytes(PDF));
+    const result = {
+      ...base,
+      pages: 4,
+      pageRange: range,
+      fields: {
+        ...base.fields,
+        periodStart: field(`${year}-01-01`) as never,
+        periodEnd: field(`${year}-04-30`) as never,
+        dueDate: field(`${year}-03-16`) as never,
+      },
+    };
+    return registerProposal(
+      store,
+      {
+        proposal: proposalFromExtraction(result, tariContext(), ids(prefix)),
+        result,
+        bytes: PDF,
+        profileId: 'user1',
+        mode: 'manual',
+      },
+      tickingClock(),
+    );
+  }
+
+  it('an old TARI instalment without fileDocument against a partial range is a possible-duplicate', async () => {
+    const store = new MemoryStore();
+    expect((await runTari(store, [1, 4], 'a', '2026')).status).toBe('registered');
+    const { records } = await loadAll(store, 'instalment', InstalmentSchema);
+    expect(records.every((i) => i.fileDocument === undefined)).toBe(true);
+    // Another year: only the pages tell it may be the same notice.
+    expect((await runTari(store, [3, 4], 'b', '2027')).status).toBe('possible-duplicate');
+    expect((await loadAll(store, 'instalment', InstalmentSchema)).records).toHaveLength(2);
+  });
+
+  it('disjoint ranges of one file with the same esercizio and rateIndex are a possible-duplicate', async () => {
+    const store = new MemoryStore();
+    expect((await runTari(store, [1, 2], 'a', '2026')).status).toBe('registered');
+    expect((await runTari(store, [3, 4], 'b', '2026')).status).toBe('possible-duplicate');
+    expect((await loadAll(store, 'instalment', InstalmentSchema)).records).toHaveLength(2);
   });
 });

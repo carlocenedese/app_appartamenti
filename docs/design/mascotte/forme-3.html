@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pettirosso · sagome</title>
+    <style>
+      :root {
+        --bg: #f4f0e8;
+        --card: #fff;
+        --ink: #17161c;
+        --mut: #57535f;
+        --line: #e3ddd0;
+        --tile: #fbf8f2;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.45 -apple-system,
+          'Segoe UI',
+          system-ui,
+          sans-serif;
+        padding: 32px 16px 56px;
+      }
+      main {
+        max-width: 1180px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.1;
+        margin: 0 0 10px;
+        letter-spacing: -0.01em;
+      }
+      .lead {
+        color: var(--mut);
+        max-width: 76ch;
+        margin: 0 0 24px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin: 0 0 28px;
+      }
+      .row figure {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--mut);
+      }
+      .row .mini {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .sys {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 20px;
+        margin: 0 0 18px;
+        break-inside: avoid;
+      }
+      .head {
+        display: flex;
+        gap: 20px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+      .head > div:first-child {
+        flex: 1 1 340px;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+      .att {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #e35d27;
+        font-weight: 600;
+      }
+      .idea {
+        margin: 6px 0 0;
+        color: var(--mut);
+        max-width: 62ch;
+      }
+      .syms {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .syms .t {
+        border-radius: 10px;
+        padding: 8px 10px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .syms .lt {
+        background: #fff;
+        border: 1px solid var(--line);
+        color: #17161c;
+        --sbg: #fff;
+      }
+      .syms .dk {
+        background: #17161c;
+        color: #fff;
+        --sbg: #17161c;
+      }
+      .states {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+      }
+      @media (max-width: 760px) {
+        .states {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      .cell {
+        background: var(--tile);
+        border-radius: 12px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+      .cell .cap {
+        font-size: 12.5px;
+        text-align: center;
+        min-height: 2.6em;
+      }
+      .frames {
+        display: flex;
+        gap: 4px;
+        border-top: 1px dashed var(--line);
+        padding-top: 6px;
+      }
+      .frames svg {
+        background: #fff;
+        border-radius: 6px;
+      }
+      .toast {
+        margin-top: 14px;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 8px 14px 8px 10px;
+        box-shadow: 0 4px 14px rgba(23, 22, 28, 0.08);
+      }
+      .toast span.u {
+        color: #2c4fa3;
+        font-weight: 600;
+        margin-left: 6px;
+      }
+      .foot {
+        color: var(--mut);
+        font-size: 13px;
+        max-width: 80ch;
+        margin-top: 22px;
+      }
+
+      /* rig: origins come from inline transform-origin in viewBox units */
+      .mx .eye,
+      .mx .z {
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      .mx .fill {
+        opacity: 0;
+      }
+      .st-idle .all {
+        animation: breathe 3s ease-in-out infinite;
+      }
+      .st-idle .tail {
+        animation: flickIdle 4s ease-in-out infinite;
+      }
+      .st-idle .eye {
+        animation: blink 4s infinite;
+      }
+      .st-idle.fly .all {
+        animation: glide 3s ease-in-out infinite;
+      }
+      .st-idle.fly .w1,
+      .st-idle.fly .w2 {
+        animation: flap 3s ease-in-out infinite;
+      }
+
+      .st-read .trk {
+        opacity: 0.28;
+      }
+      .st-read .fill {
+        opacity: 1;
+        animation: prog 2.4s linear infinite;
+      }
+      .st-read .all {
+        animation: nod 1.2s ease-in-out infinite;
+      }
+      .st-read.peck .all {
+        animation: peck 0.6s ease-in infinite;
+      }
+      .st-read.fly .all {
+        animation: along 2.4s linear infinite;
+      }
+      .st-read.fly .w1,
+      .st-read.fly .w2 {
+        animation: flap 0.4s ease-in-out infinite;
+      }
+
+      .st-ok .trk {
+        opacity: 0.28;
+      }
+      .st-ok .fill {
+        opacity: 1;
+      }
+      .st-ok .all {
+        animation: hop 1.4s cubic-bezier(0.3, 0.7, 0.4, 1) infinite;
+      }
+      .st-ok .w1,
+      .st-ok .w2 {
+        animation: flap 0.35s ease-in-out 4;
+      }
+      .st-ok .w2 {
+        animation-iteration-count: infinite;
+      }
+      .st-ok .w1 {
+        animation-iteration-count: infinite;
+      }
+      .st-ok .tail {
+        animation: flick 1.4s ease-out infinite;
+      }
+
+      .st-empty .eye {
+        transform: scaleY(0.14);
+      }
+      .st-empty .all {
+        animation: breathe 4.5s ease-in-out infinite;
+      }
+      .st-empty .z {
+        animation: zz 3s ease-out infinite;
+      }
+
+      @keyframes breathe {
+        50% {
+          transform: scale(1.012, 1.03);
+        }
+      }
+      @keyframes glide {
+        50% {
+          transform: translateY(-3px);
+        }
+      }
+      @keyframes blink {
+        0%,
+        91%,
+        100% {
+          transform: scaleY(1);
+        }
+        95% {
+          transform: scaleY(0.1);
+        }
+      }
+      @keyframes flickIdle {
+        0%,
+        78%,
+        100% {
+          transform: rotate(0);
+        }
+        84% {
+          transform: rotate(-14deg);
+        }
+        90% {
+          transform: rotate(4deg);
+        }
+      }
+      @keyframes flick {
+        0%,
+        100% {
+          transform: rotate(0);
+        }
+        25% {
+          transform: rotate(-16deg);
+        }
+        50% {
+          transform: rotate(5deg);
+        }
+      }
+      @keyframes flap {
+        0%,
+        100% {
+          transform: rotate(0);
+        }
+        50% {
+          transform: rotate(var(--fa));
+        }
+      }
+      @keyframes prog {
+        from {
+          transform: scaleX(0);
+        }
+        to {
+          transform: scaleX(1);
+        }
+      }
+      @keyframes nod {
+        0%,
+        100% {
+          transform: rotate(0);
+        }
+        50% {
+          transform: rotate(7deg);
+        }
+      }
+      @keyframes peck {
+        0%,
+        100% {
+          transform: rotate(0);
+        }
+        40% {
+          transform: rotate(9deg);
+        }
+        55% {
+          transform: rotate(9deg);
+        }
+      }
+      @keyframes along {
+        from {
+          transform: translateX(-14px);
+        }
+        to {
+          transform: translateX(14px);
+        }
+      }
+      @keyframes hop {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        30% {
+          transform: translateY(-11px);
+        }
+        55% {
+          transform: translateY(0);
+        }
+        62% {
+          transform: scale(1.04, 0.95);
+        }
+      }
+      @keyframes zz {
+        0% {
+          opacity: 0;
+          transform: translate(0, 0);
+        }
+        30% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+          transform: translate(6px, -12px);
+        }
+      }
+
+      .fr * {
+        animation-play-state: paused !important;
+        animation-delay: var(--d) !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .mx * {
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Pettirosso · sagome</h1>
+      <p class="lead">
+        Otto sagome piene, sulla linea dell'esempio di user1: un solo colore, spigoli netti, un
+        trattino sotto. Il trattino è un pezzo d'interfaccia: mentre l'app legge diventa la barra di
+        avanzamento, a bolletta confermata si riempie. Due sagome vengono dalla rondine dei tatuaggi
+        old school, con il contorno nero spesso. Ogni scheda: la sagoma come nell'esempio (bianco su
+        nero), a colori, il simbolo a 16, 24 e 32 px, quattro stati animati con fotogrammi fermi.
+      </p>
+      <div class="row" id="row"></div>
+      <div id="list"></div>
+      <p class="foot">
+        Le animazioni sono CSS dentro l'SVG e si fermano con «riduci movimento». Il nero
+        dell'esempio è uno sfondo di prova: la sagoma vale anche in un solo colore su qualsiasi
+        fondo.
+      </p>
+    </main>
+    <script>
+      const C = { body: '#6B4A33', wing: '#4E3626', dark: '#241A14', or: '#E35D27', cr: '#F4E9D8' };
+
+      // Shapes: string = polygon points, {d} = path, {c:[cx,cy,r]} = circle.
+      const D = [
+        {
+          id: 'f1',
+          name: 'Passero sul trattino',
+          att: 'vigile',
+          idea: "L'esempio, rifinito: testa a cuneo, coda bassa all'indietro, trattino più largo del corpo. Occhio ritagliato e petto arancio sono le sole aggiunte.",
+          tail: '50,46 14,60 18,67 50,58',
+          to: '48 52',
+          body: ['88,37 77,27 66,29 52,40 46,54 56,68 70,67 79,54 82,43'],
+          breast: ['82,43 79,54 72,64 70,52 76,41'],
+          w2: '56,40 72,46 64,60 44,58',
+          w2o: '60 44',
+          w2a: '-22deg',
+          eye: [75, 34, 2.4],
+          legs: [
+            [60, 67, 60, 75],
+            [67, 66, 68, 75],
+          ],
+          perch: [44, 88, 77],
+          ao: '64 77',
+        },
+        {
+          id: 'f2',
+          name: 'Petto in fuori',
+          att: 'spavaldo',
+          idea: "Il pettirosso vero: petto gonfio, coda alzata a scatto. Faccia e petto arancio sono una sola macchia, l'occhio ci sta dentro.",
+          tail: '54,52 32,34 27,40 50,62',
+          to: '52 57',
+          body: ['86,40 77,27 64,27 56,36 50,52 54,66 66,72 77,65 83,53'],
+          breast: ['86,40 83,53 77,65 68,68 66,50 70,34 78,30'],
+          w2: '58,40 72,48 64,64 50,58',
+          w2o: '62 44',
+          w2a: '-24deg',
+          eye: [73, 35, 2.4],
+          legs: [
+            [64, 71, 63, 79],
+            [70, 69, 71, 79],
+          ],
+          perch: [40, 90, 80],
+          ao: '67 80',
+        },
+        {
+          id: 'f3',
+          name: 'Rondine old school',
+          att: 'in partenza',
+          fly: true,
+          outline: true,
+          idea: "La rondine dei tatuaggi marinari: un'ala su, una giù, coda a forbice, gola arancio, pancia crema, contorno nero spesso. In volo, il trattino diventa la rotta.",
+          w1: {
+            d: 'M60 34 C52 20 38 10 16 6 C22 12 24 15 22 18 C29 20 31 24 29 27 C35 29 37 33 35 36 C41 38 45 42 50 44 Z',
+          },
+          w1o: '56 40',
+          w1a: '14deg',
+          tail: {
+            d: 'M46 52 C38 62 26 72 10 80 C20 77 28 73 33 71 C29 79 25 86 21 95 C32 85 42 72 53 58 Z',
+          },
+          to: '48 56',
+          body: [
+            { d: 'M67 27 C58 34 50 46 40 60 C52 56 64 48 77 36 Z' },
+            { c: [73, 31, 8] },
+            '88,30 79,25.5 79,35',
+          ],
+          belly: { d: 'M72 39 C64 46 55 52 45 57 C52 50 58 43 66 36 Z' },
+          breast: [{ d: 'M80 33 C79 38 74 41 67 40 L70 33 Z' }],
+          w2: {
+            d: 'M62 40 C70 50 80 60 93 66 C87 66 83 67 83 70 C77 68 73 68 71 71 C66 66 62 62 60 60 C58 54 56 48 56 44 Z',
+          },
+          w2o: '60 46',
+          w2a: '-14deg',
+          eye: [74, 28, 2],
+          perch: [34, 86, 95],
+          ao: '60 50',
+        },
+        {
+          id: 'f4',
+          name: 'Rondine posata',
+          att: 'paziente',
+          outline: true,
+          idea: 'Stessa rondine, ferma sul filo come quelle sui fili della luce in campagna. Le ali lunghe e la forbice scendono oltre il trattino.',
+          tail: '52,58 22,92 36,74 38,94 58,62',
+          to: '54 60',
+          body: ['86,38 77,30 66,30 54,40 48,52 56,62 68,62 76,52 80,44'],
+          belly: '76,52 68,62 58,61 66,50 72,46',
+          breast: ['80,44 76,52 72,46 70,40 76,37'],
+          w2: '58,38 74,44 56,60 28,80 44,58',
+          w2o: '62 42',
+          w2a: '-18deg',
+          eye: [72, 35, 2.2],
+          legs: [
+            [62, 62, 62, 67],
+            [68, 62, 68, 67],
+          ],
+          perch: [44, 92, 68],
+          ao: '65 68',
+        },
+        {
+          id: 'f5',
+          name: 'Pettirosso in volo',
+          att: 'svelto',
+          fly: true,
+          idea: "Ali alzate a V, coda a ventaglio. Funziona da logo e da indicatore: mentre l'app lavora vola lungo il trattino.",
+          w1: '58,46 44,12 38,20 48,48',
+          w1o: '54 47',
+          w1a: '22deg',
+          tail: '42,52 16,46 14,56 18,62 42,60',
+          to: '42 56',
+          body: ['90,46 80,39 68,40 54,46 38,54 44,62 64,60 80,55'],
+          breast: ['80,55 68,59 62,52 72,44 82,42'],
+          w2: '64,46 76,10 64,16 56,48',
+          w2o: '60 47',
+          w2a: '26deg',
+          eye: [79, 44, 2.2],
+          perch: [30, 80, 88],
+          ao: '60 55',
+        },
+        {
+          id: 'f6',
+          name: 'Becco in giù',
+          att: 'concentrato',
+          peck: true,
+          idea: 'Testa bassa sul trattino, coda in alto. È la postura del lavoro: mentre legge becchetta la riga e la riga avanza.',
+          tail: '46,50 24,28 18,34 42,58',
+          to: '44 54',
+          body: ['90,76 84,64 74,56 58,46 44,48 40,58 50,66 68,70 80,72'],
+          breast: ['84,64 80,72 70,70 70,58 76,57'],
+          w2: '56,48 72,56 62,66 46,62',
+          w2o: '58 52',
+          w2a: '-22deg',
+          eye: [79, 63, 2.2],
+          legs: [
+            [52, 66, 52, 78],
+            [58, 68, 59, 78],
+          ],
+          perch: [30, 94, 80],
+          ao: '56 80',
+        },
+        {
+          id: 'f7',
+          name: "Rondine dall'alto",
+          att: 'simmetrica',
+          fly: true,
+          idea: 'La rondine vista da sopra: perfettamente simmetrica, come un marchio. Niente occhio: è il più adatto a fare da simbolo, il meno adatto a esprimere.',
+          w1: '46,28 6,38 18,42 4,50 20,52 46,42',
+          w1o: '46 34',
+          w1a: '-12deg',
+          tail: '45,50 34,86 50,66 66,86 55,50',
+          to: '50 52',
+          body: ['50,12 56,20 57,46 50,56 43,46 44,20'],
+          breast: ['45,22 55,22 54,30 46,30'],
+          w2: '54,28 94,38 82,42 96,50 80,52 54,42',
+          w2o: '54 34',
+          w2a: '12deg',
+          perch: [30, 70, 95],
+          ao: '50 50',
+        },
+        {
+          id: 'f8',
+          name: 'Tre forme',
+          att: 'ordinato',
+          idea: 'Quarto di cerchio, cerchio, triangolo: il passero rifatto con le forme del righello. Il petto è un quarto di cerchio più piccolo dentro il corpo.',
+          tail: '42,68 12,56 14,48 44,60',
+          to: '42 64',
+          body: [
+            { d: 'M40 70 A34 34 0 0 1 74 36 L74 70 Z' },
+            { c: [74, 34, 13] },
+            '85,28 96,34 85,40',
+          ],
+          breast: [{ d: 'M74 70 L74 46 A24 24 0 0 0 50 70 Z' }],
+          eye: [77, 31, 2.6],
+          legs: [
+            [60, 70, 60, 77],
+            [68, 70, 68, 77],
+          ],
+          perch: [36, 90, 78],
+          ao: '64 77',
+        },
+      ];
+
+      function shp(s, fill, extra = '') {
+        if (typeof s === 'string') return `<polygon points="${s}" fill="${fill}"${extra}/>`;
+        if (s.d) return `<path d="${s.d}" fill="${fill}"${extra}/>`;
+        return `<circle cx="${s.c[0]}" cy="${s.c[1]}" r="${s.c[2]}" fill="${fill}"${extra}/>`;
+      }
+      const org = (o) =>
+        `style="transform-origin:${o
+          .split(' ')
+          .map((n) => n + 'px')
+          .join(' ')}"`;
+
+      // mode: 'tile' (white on black, like the reference), 'mono' (currentColor), 'color'
+      function bird(d, st, size, mode, delay) {
+        const col = mode === 'color',
+          fg = mode === 'tile' ? '#fff' : 'currentColor';
+        const bg = mode === 'tile' ? '#17161c' : 'var(--sbg,#fff)';
+        const f = (k) => (col ? k : fg);
+        const ln =
+          col && d.outline ? ` stroke="${C.dark}" stroke-width="2.4" stroke-linejoin="round"` : '';
+        const cls = [
+          'mx',
+          'st-' + st,
+          d.fly ? 'fly' : '',
+          d.peck ? 'peck' : '',
+          delay != null ? 'fr' : '',
+        ].join(' ');
+        const sty = delay != null ? ` style="--d:${delay}s"` : '';
+        let s = `<svg class="${cls}"${sty} viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">`;
+        if (mode === 'tile') s += `<rect width="100" height="100" rx="14" fill="${bg}"/>`;
+        const [x1, x2, y] = d.perch;
+        s += `<rect class="trk" x="${x1}" y="${y - 2}" width="${x2 - x1}" height="4" rx="2" fill="${col ? C.dark : fg}"/>`;
+        s += `<rect class="fill" x="${x1}" y="${y - 2}" width="${x2 - x1}" height="4" rx="2" fill="${col ? C.or : fg}" style="transform-origin:${x1}px ${y}px"/>`;
+        s += `<g class="all" ${org(d.ao)}>`;
+        if (d.legs)
+          s += d.legs
+            .map(
+              (l) =>
+                `<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="${col ? C.dark : fg}" stroke-width="2.6" stroke-linecap="round"/>`,
+            )
+            .join('');
+        if (d.w1)
+          s += `<g class="w1" style="transform-origin:${d.w1o.replace(' ', 'px ')}px;--fa:${d.w1a}">${shp(d.w1, f(C.dark), ln)}</g>`;
+        s += `<g class="tail" ${org(d.to)}>${shp(d.tail, f(d.outline ? C.dark : C.wing), ln)}</g>`;
+        s += d.body.map((b) => shp(b, f(d.outline ? C.wing : C.body), ln)).join('');
+        if (d.belly && col) s += shp(d.belly, C.cr, ln);
+        if (col) s += d.breast.map((b) => shp(b, C.or, ln)).join('');
+        if (d.w2)
+          s += `<g class="w2" style="transform-origin:${d.w2o.replace(' ', 'px ')}px;--fa:${d.w2a}">${shp(d.w2, f(d.outline ? C.dark : C.wing), ln)}</g>`;
+        if (d.eye) {
+          const [ex, ey, er] = d.eye;
+          s += `<g class="eye"><circle cx="${ex}" cy="${ey}" r="${er}" fill="${col ? C.dark : bg}"/>`;
+          if (col)
+            s += `<circle cx="${ex + er * 0.35}" cy="${ey - er * 0.35}" r="${er * 0.32}" fill="#fff"/>`;
+          s += `</g>`;
+        }
+        s += `</g>`;
+        if (st === 'empty')
+          s += `<g class="z"><text x="84" y="22" font-size="13" font-weight="700" fill="${col ? C.dark : fg}" font-family="system-ui">z</text></g>`;
+        return s + `</svg>`;
+      }
+
+      const STATES = [
+        ['idle', 'Riposo', [-0.5, -1.5, -3.4, -3.8]],
+        ['read', "Sto leggendo l'estratto conto…", [-0.3, -0.9, -1.5, -2.1]],
+        ['ok', 'Bolletta confermata · Annulla', [-0.1, -0.4, -0.7, -1.0]],
+        ['empty', 'Niente da rivedere.', [-0.4, -1.2, -1.9, -2.6]],
+      ];
+
+      document.getElementById('row').innerHTML = D.map(
+        (d) => `<figure>${bird(d, 'idle', 96, 'tile')}
+  <div class="mini">${bird(d, 'idle', 32, 'tile')}${bird(d, 'idle', 16, 'tile')}${bird(d, 'idle', 48, 'color')}</div>
+  <figcaption>${d.name}</figcaption></figure>`,
+      ).join('');
+
+      document.getElementById('list').innerHTML = D.map(
+        (d, i) => `<section class="sys">
+  <div class="head">
+    <div><div class="att">${String(i + 1).padStart(2, '0')} · ${d.att}</div><h2>${d.name}</h2><p class="idea">${d.idea}</p></div>
+    <div class="syms">${bird(d, 'idle', 104, 'tile')}${bird(d, 'idle', 104, 'color')}
+      <div class="t lt">${[16, 24, 32].map((n) => bird(d, 'idle', n, 'mono')).join('')}</div>
+      <div class="t dk">${[16, 24, 32].map((n) => bird(d, 'idle', n, 'mono')).join('')}</div></div>
+  </div>
+  <div class="states">${STATES.map(
+    ([st, cap, fr]) => `<div class="cell">${bird(d, st, 120, 'color')}
+    <div class="cap">${cap}</div><div class="frames">${fr.map((t) => bird(d, st, 52, 'color', t)).join('')}</div></div>`,
+  ).join('')}</div>
+  <div class="toast">${bird(d, 'ok', 26, 'color')}<span>Bolletta confermata</span><span class="u">Annulla</span></div>
+</section>`,
+      ).join('');
+    </script>
+  </body>
+</html>

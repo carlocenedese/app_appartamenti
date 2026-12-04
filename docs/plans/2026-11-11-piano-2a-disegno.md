@@ -1,6 +1,6 @@
 # Piano 2a: lettura delle bollette in PDF di testo — disegno
 
-Disegno approvato a voce da Carlo l'11 novembre 2026, da rileggere prima di scrivere il piano con i
+Disegno approvato a voce da user1 l'11 novembre 2026, da rileggere prima di scrivere il piano con i
 task. La specifica (`docs/spec.md`, sezioni 7, 8, 22, 30, 32 e 42) resta l'autorità: qui si
 scelgono solo i dettagli che la specifica lascia aperti.
 
@@ -17,7 +17,7 @@ inventato (sezione 22).
 ## Ambito
 
 - **Piano 2a (questo):** PDF con testo, per i fornitori che oggi hanno i tre appartamenti (luce,
-  gas, internet e avvisi TARI, compresa la TARI condivisa tra Berchet e Lovarini).
+  gas, internet e avvisi TARI, compresa la TARI condivisa tra Appartamento A e Appartamento B).
 - **Piano 2b (dopo):** scansioni con OCR (acqua), condominio (tabella di ripartizione), PDF con più
   documenti.
 - **Un PDF senza testo** non produce campi: risposta `senza-testo`, da compilare a mano. Le
@@ -27,7 +27,7 @@ inventato (sezione 22).
 
 ## Decisioni di architettura
 
-1. **Python come programma a riga di comando, un PDF per volta** (approccio A, scelto da Carlo).
+1. **Python come programma a riga di comando, un PDF per volta** (approccio A, scelto da user1).
    L'app lo lancia, riceve un JSON su stdout e il programma termina. Niente servizio sempre acceso,
    nessuna porta di rete (sezione 28), un PDF guasto non ferma gli altri.
 2. **I profili sono record JSON**, come gli altri, nella cartella dei dati condivisa
@@ -80,7 +80,7 @@ di fornitura) e dove trovare ogni campo: un'etichetta di ancoraggio, la posizion
 all'etichetta (a destra, sotto, sulla stessa riga), un'espressione regolare, il tipo (importo, data,
 periodo, testo) e se il campo è obbligatorio. Ha una data di inizio validità (sezione 22): se il
 layout cambia nasce un profilo nuovo e il vecchio resta per i PDF vecchi. Per la TARI condivisa tra
-Berchet e Lovarini il profilo dichiara le utenze dell'avviso, che alimentano `splitSharedDebit` e
+Appartamento A e Appartamento B il profilo dichiara le utenze dell'avviso, che alimentano `splitSharedDebit` e
 `tariNote` del piano 1.
 
 I profili nel repository non contengono codici cliente, POD, PDR o indirizzi: riconoscono per

@@ -21,18 +21,21 @@
     "python:licenses": "node scripts/python.mjs -I python/tools/check_licenses.py",
     "python:dev-install": "node scripts/python.mjs -I python/tools/dev_install.py",
     "schemas:export": "tsx scripts/export-schemas.mjs",
-    "golden:report": "tsx scripts/golden-report.mjs"
+    "golden:report": "tsx scripts/golden-report.mjs",
+    "estratti": "tsx scripts/estratti.mjs",
+    "excel": "tsx scripts/excel.mjs",
+    "moduli": "tsx scripts/moduli.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "26.6.6",
     "@vitest/coverage-v8": "4.1.12",
-    "eslint": "10.14.0",
+    "eslint": "10.16.0",
     "globals": "17.14.0",
-    "prettier": "3.9.10",
+    "prettier": "3.10.1",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.72.2",
+    "typescript-eslint": "8.74.0",
     "vitest": "4.1.12"
   }
 }

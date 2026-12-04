@@ -9,12 +9,14 @@
  */
 import type { ExtractedField, ExtractionResult } from './extraction';
 import type { Bill, Consumption, Instalment, Supply, Tenancy } from './model';
-import { splitCents } from './money';
+import { exceeds, yearBeforeBill } from './consumption';
+import { cents, splitCents } from './money';
 import type { Cents } from './money';
-import { addDays, addMonths, monthsInPeriod } from './period';
+import { lastDayOfMonth, monthsInPeriod } from './period';
 import type { ISODate, YearMonth } from './period';
 import { MONTH_NAMES } from './tari-note';
 import { foldText } from './text';
+import { weightsOver } from './valid-from';
 
 export type ProposalCheck = { code: string; severity: 'ok' | 'warn' | 'fail'; message: string };
 type Confidence = 'high' | 'medium' | 'missing';
@@ -40,13 +42,16 @@ export type ProposalContext = {
   bills: Bill[];
   instalments: Instalment[];
   tenancies: Tenancy[];
-  /** From the user's configuration, never from the code. */
-  thresholds: { consumptionAnomalyPercent: number };
+  /**
+   * The percentage of the old check `consumption-anomaly` (R262), from the caller, never from the
+   * code; absent, no such check (the alarm of the settings is in `importBill`, plan 19, R330).
+   */
+  thresholds?: { consumptionAnomalyPercent: number };
   /**
    * TARI: the supplies of shared notices (deleted ones are ignored), each with the apartments it is split
    * between by weight (basis points).
    */
-  supplies?: Pick<Supply, 'id' | 'label' | 'apartments' | 'deleted'>[];
+  supplies?: Pick<Supply, 'id' | 'label' | 'apartments' | 'earlierApartments' | 'deleted'>[];
 };
 
 type Fields = ExtractionResult['fields'];
@@ -159,54 +164,22 @@ function missingField(name: FieldName): ProposalCheck {
 
 // --- Consumption ------------------------------------------------------------------------------
 
-/** A decimal quantity `"123.4"` as an integer scaled by 10^scale. */
-function scaled(quantity: string, scale: number): bigint {
-  const [whole = '0', fraction = ''] = quantity.split('.');
-  return BigInt(whole + fraction.padEnd(scale, '0'));
-}
-
-const decimals = (quantity: string): number => quantity.split('.')[1]?.length ?? 0;
-
-/**
- * True when `current` exceeds `previous` by more than `percent` %. Computed on integers, so the
- * threshold itself is never flagged by a rounding error; the percentage keeps 4 decimals.
- */
-function exceeds(current: string, previous: string, percent: number): boolean {
-  const scale = Math.max(decimals(current), decimals(previous));
-  const base = 1_000_000n; // 100 % with 4 decimals
-  const threshold = BigInt(Math.round(percent * 10_000));
-  return scaled(current, scale) * base > scaled(previous, scale) * (base + threshold);
-}
-
 function consumptionCheck(
   bill: { apartmentId: string; category: string; periodStart: ISODate; periodEnd: ISODate },
   consumption: Consumption,
   ctx: ProposalContext,
 ): ProposalCheck[] {
-  const yearBefore = monthsInPeriod(bill.periodStart, bill.periodEnd)
-    .map((month) => `${Number(month.slice(0, 4)) - 1}${month.slice(4)}`)
-    .join(',');
-  const unit = foldText(consumption.unit);
-  const previous = ctx.bills
-    .filter(
-      (b) =>
-        b.deleted !== true &&
-        b.apartmentId === bill.apartmentId &&
-        b.category === bill.category &&
-        b.consumption !== undefined &&
-        foldText(b.consumption.unit) === unit &&
-        b.periodStart <= b.periodEnd &&
-        monthsInPeriod(b.periodStart, b.periodEnd).join(',') === yearBefore,
-    )
-    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0];
+  const percent = ctx.thresholds?.consumptionAnomalyPercent;
+  if (percent === undefined) return [];
+  const previous = yearBeforeBill({ ...bill, id: '', amount: cents(0), consumption }, ctx.bills);
   if (previous?.consumption === undefined) return [];
   const before = previous.consumption.quantity;
-  return exceeds(consumption.quantity, before, ctx.thresholds.consumptionAnomalyPercent)
+  return exceeds(consumption.quantity, before, percent)
     ? [
         warn(
           'consumption-anomaly',
           `Consumo ${consumption.quantity} ${consumption.unit} oltre il ` +
-            `${ctx.thresholds.consumptionAnomalyPercent} % in più dello stesso periodo dell'anno ` +
+            `${percent} % in più dello stesso periodo dell'anno ` +
             `prima (${before} ${previous.consumption.unit}).`,
         ),
       ]
@@ -342,11 +315,6 @@ function tariRate(dueDate: ISODate): {
   };
 }
 
-/** The last day of a month. */
-function lastDay(month: YearMonth): ISODate {
-  return addDays(`${addMonths(month, 1)}-01` as ISODate, -1);
-}
-
 /** The supplies the caller gave that are not deleted. */
 function liveSupplies(ctx: ProposalContext): NonNullable<ProposalContext['supplies']> {
   return (ctx.supplies ?? []).filter((supply) => supply.deleted !== true);
@@ -371,7 +339,7 @@ function tariProposal(
   const declaredStart = valueOf(fields.periodStart);
   const declaredEnd = valueOf(fields.periodEnd);
   const months = `${monthLabel(rate.coversFrom)} – ${monthLabel(rate.coversTo)}`;
-  if (declaredStart !== `${rate.coversFrom}-01` || declaredEnd !== lastDay(rate.coversTo)) {
+  if (declaredStart !== `${rate.coversFrom}-01` || declaredEnd !== lastDayOfMonth(rate.coversTo)) {
     checks.push(
       warn(
         'tari-months',
@@ -418,12 +386,18 @@ function tariProposal(
             `Due utenze hanno la stessa etichetta «${supply.label}». Apri Impostazioni, Utenze e correggi: finché ce ne sono due, nessuna delle due viene usata.`,
           ),
         );
-        byLabel.set(key, { ...supply, apartments: [] });
+        byLabel.set(key, { id: supply.id, label: supply.label, apartments: [] });
       } else {
         byLabel.set(key, supply);
       }
     }
-    const known: { apartmentId: string; amount: Cents; supplyId: string }[] = [];
+    const known: {
+      apartmentId: string;
+      amount: Cents;
+      supplyId: string;
+      coversFrom: YearMonth;
+      coversTo: YearMonth;
+    }[] = [];
     for (const part of result.parts) {
       const target = byLabel.get(foldText(part.label));
       if (target === undefined || target.apartments.length === 0) {
@@ -436,12 +410,38 @@ function tariProposal(
       } else if (part.amount <= 0) {
         checks.push(fail('part-amount', `L'utenza «${part.label}» non ha un importo positivo.`));
       } else {
-        // An apartment's share of the supply by weight; cents that do not divide go as in R3.
-        const shares = splitCents(
-          part.amount,
-          target.apartments.map((a) => a.weight),
+        // Plan 22, answer 3 of user1: the notice month by month, each month with the weights in
+        // force (an A-B-A change too): the part is divided in equal parts over its months (R1, R3:
+        // the cents left to the first months), each stretch of months with the same weights is
+        // split by them, and each apartment gets one instalment per stretch.
+        const stretches = weightsOver(target, rate.coversFrom, rate.coversTo);
+        const counts = stretches.map(
+          (st) =>
+            monthsInPeriod(`${st.from}-01` as ISODate, lastDayOfMonth(st.to as YearMonth)).length,
         );
-        if (shares.some((share) => share <= 0)) {
+        const months = counts.reduce((a, b) => a + b, 0);
+        const perMonth = Math.floor(part.amount / months);
+        let extra = part.amount - perMonth * months;
+        const amounts = counts.map((n) => {
+          const first = Math.min(extra, n);
+          extra -= first;
+          return perMonth * n + first;
+        });
+        const rows = stretches.flatMap((st, k) => {
+          // An apartment's share of the supply by weight; cents that do not divide go as in R3.
+          const shares = splitCents(
+            amounts[k] as Cents,
+            st.value.map((a) => a.weight),
+          );
+          return st.value.map(({ apartmentId }, index) => ({
+            apartmentId,
+            amount: shares[index] as Cents,
+            supplyId: target.id,
+            coversFrom: st.from as YearMonth,
+            coversTo: st.to as YearMonth,
+          }));
+        });
+        if (rows.some((row) => row.amount <= 0)) {
           // A zero share would make the group inconsistent for the matching (weight > 0).
           checks.push(
             fail(
@@ -450,36 +450,41 @@ function tariProposal(
             ),
           );
         } else {
-          target.apartments.forEach(({ apartmentId }, index) => {
-            known.push({ apartmentId, amount: shares[index] as Cents, supplyId: target.id });
-          });
+          known.push(...rows);
         }
       }
     }
     const seen = new Set<string>();
-    for (const { apartmentId } of known) {
-      if (seen.has(apartmentId)) {
+    for (const { apartmentId, coversFrom } of known) {
+      // One instalment per apartment and stretch of months (plan 22).
+      const key = `${apartmentId}\u0000${coversFrom}`;
+      if (seen.has(key)) {
         checks.push(
           fail('duplicate-apartment', "Lo stesso appartamento compare due volte nell'avviso."),
         );
         break;
       }
-      seen.add(apartmentId);
+      seen.add(key);
     }
     const groupId = newId();
-    for (const { apartmentId, amount, supplyId } of known) {
+    for (const { apartmentId, amount, supplyId, coversFrom, coversTo } of known) {
       instalments.push({
         id: newId(),
         apartmentId,
         supplyId,
+        // One notice, one debit (R3): the account of the apartment the notice is filed for pays
+        // every share, so the group agrees on its paying account (E1).
+        ...(apartmentId === ctx.apartment.id ? {} : { paidFromApartmentId: ctx.apartment.id }),
         ...base,
+        coversFrom,
+        coversTo,
         rata: amount,
         shared: { groupId, groupTotal: total, weight: amount },
       });
     }
   }
 
-  const months4 = monthsInPeriod(`${rate.coversFrom}-01` as ISODate, lastDay(rate.coversTo));
+  const months4 = monthsInPeriod(`${rate.coversFrom}-01` as ISODate, lastDayOfMonth(rate.coversTo));
   for (const instalment of instalments) {
     const duplicate = ctx.instalments.some(
       (i) =>
@@ -514,8 +519,8 @@ export function proposalFromExtraction(
   ctx: ProposalContext,
   newId: () => string,
 ): Proposal {
-  const percent = ctx.thresholds.consumptionAnomalyPercent;
-  if (!Number.isFinite(percent) || percent < 0) {
+  const percent = ctx.thresholds?.consumptionAnomalyPercent;
+  if (percent !== undefined && (!Number.isFinite(percent) || percent < 0)) {
     throw new RangeError('The consumption anomaly threshold must be a non-negative percentage');
   }
   const notRead = NOT_READ_STATUS[result.status];
@@ -553,7 +558,7 @@ const MAX_SUPPLIER_LENGTH = 30;
  * `'`, spaces, the `_` that separates the parts of the name) a separator. Such a name is NFC, has
  * none of the characters Windows forbids and never ends in a dot or a space.
  */
-function safeWord(text: string, fallback: string, maxLength: number): string {
+export function safeWord(text: string, fallback: string, maxLength: number): string {
   const word = text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -569,6 +574,39 @@ function safeWord(text: string, fallback: string, maxLength: number): string {
  * the date strings alone, so it is the same in every time zone. No segment is a name Windows
  * reserves (CON, NUL, COM1...): the file name starts with a date, the folders are fixed words.
  */
+/**
+ * F9 c (plan 25): where the PDF of a TARI notice is filed, as a bill of category `tari`
+ * (`Bollette/Rifiuti/<anno>/…`), from its issue date (else the due date) and the months it covers.
+ */
+export function tariFilePath(
+  instalment: Pick<Instalment, 'issueDate' | 'dueDate' | 'coversFrom' | 'coversTo'>,
+): string {
+  return suggestedFilePath({
+    category: 'tari',
+    supplier: 'TARI',
+    issueDate: instalment.issueDate ?? instalment.dueDate,
+    periodStart: `${instalment.coversFrom}-01` as ISODate,
+    periodEnd: lastDayOfMonth(instalment.coversTo),
+  });
+}
+
+/**
+ * F9 c (round 3): one path for the PDF of a notice, from all the months of the given instalments
+ * (a notice split into stretches, R369, has several of one apartment); `undefined` without any.
+ */
+export function tariNoticePath(
+  rates: readonly Pick<Instalment, 'issueDate' | 'dueDate' | 'coversFrom' | 'coversTo'>[],
+): string | undefined {
+  const [first] = rates;
+  if (first === undefined) return undefined;
+  const sorted = (key: 'coversFrom' | 'coversTo') => rates.map((r) => r[key]).sort();
+  return tariFilePath({
+    ...first,
+    coversFrom: sorted('coversFrom')[0] ?? first.coversFrom,
+    coversTo: sorted('coversTo').at(-1) ?? first.coversTo,
+  });
+}
+
 export function suggestedFilePath(input: {
   category: string;
   supplier: string;

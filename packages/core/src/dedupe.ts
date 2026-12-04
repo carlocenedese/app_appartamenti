@@ -6,7 +6,8 @@
  *   metadata block), so `registerBill` also compares what the bill says and reports a
  *   `possible-duplicate` for a person to decide, instead of registering it or refusing it.
  * - A bank debit has no file and no number. Its `id` is a fingerprint of what the statement says
- *   (`transactionKey`), so the same debit read from two statements that overlap gets the same
+ *   (`transactionKey`; with an `accountId` the parts are `['account', accountId, ...]`, without one
+ *   they are those written before accounts existed), so the same debit read from two statements that overlap gets the same
  *   `id` and is written over itself instead of twice. Two identical debits on the same day are
  *   two debits: `keyTransactions` tells them apart by their order of appearance.
  *
@@ -14,7 +15,7 @@
  */
 import { commitChange } from './journal';
 import { BankTransactionSchema, BillSchema } from './model';
-import type { BankTransaction, Bill } from './model';
+import type { BankTransaction, Bill, FileDocument } from './model';
 import type { Cents } from './money';
 import { parseOrThrow } from './parse';
 import type { ISODate } from './period';
@@ -31,6 +32,20 @@ export async function hashBytes(bytes: Uint8Array): Promise<string> {
   // ArrayBuffer, and `bytes` may sit on a SharedArrayBuffer. The copy covers just the viewed bytes.
   const digest = await globalThis.crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+// --- Documents of a file ---------------------------------------------------------------------
+
+/**
+ * How the pages of two records of one file compare. A record without `fileDocument` covers the
+ * whole file: two of them are the `same`, one of them against a range `overlap`s (never silent).
+ */
+export function samePages(a?: FileDocument, b?: FileDocument): 'same' | 'overlap' | 'disjoint' {
+  if (a === undefined || b === undefined) return a === b ? 'same' : 'overlap';
+  const [a0, a1] = a.pages;
+  const [b0, b1] = b.pages;
+  if (a0 === b0 && a1 === b1) return 'same';
+  return a0 <= b1 && b0 <= a1 ? 'overlap' : 'disjoint';
 }
 
 // --- Bills -----------------------------------------------------------------------------------
@@ -67,8 +82,16 @@ export async function findBillDuplicate(
 ): Promise<{ status: 'duplicate' | 'possible-duplicate'; existingId: string } | undefined> {
   // `loadAll` sorts by id, so `find` gives the smallest id among the matches.
   const { records } = await loadAll(store, 'bill', BillSchema);
-  const sameFile = records.find((existing) => existing.fileHash === bill.fileHash);
+  const pages = records
+    .filter((existing) => existing.fileHash === bill.fileHash)
+    .map((existing) => ({
+      id: existing.id,
+      how: samePages(existing.fileDocument, bill.fileDocument),
+    }));
+  const sameFile = pages.find((p) => p.how === 'same');
   if (sameFile !== undefined) return { status: 'duplicate', existingId: sameFile.id };
+  const overlap = pages.find((p) => p.how === 'overlap');
+  if (overlap !== undefined) return { status: 'possible-duplicate', existingId: overlap.id };
   const sameDetails = records.find((existing) => sameBill(existing, bill));
   if (sameDetails !== undefined) {
     return { status: 'possible-duplicate', existingId: sameDetails.id };
@@ -85,7 +108,9 @@ export async function findBillDuplicate(
  *
  * Before it writes, it looks at the bills that are not deleted. In this order:
  *
- * 1. a bill with the same `fileHash` is the same document: `duplicate`;
+ * 1. a bill with the same `fileHash` and the same pages (`samePages`) is the same document:
+ *    `duplicate`; with pages that overlap, `possible-duplicate`; with disjoint pages (another
+ *    document of the file) it goes on to 2;
  * 2. a bill of the same apartment with the same supplier (NFC, spaces and capitals do not count),
  *    number (none equals none), period and amount, in other bytes, is `possible-duplicate`: the
  *    same bill downloaded again, or a bill that only looks like another one. A person decides, so
@@ -103,7 +128,7 @@ export async function registerBill(
   profileId: string,
   clock: () => string,
   newId: () => string,
-  opts: { kind?: string } = {},
+  opts: { kind?: string; reason?: string } = {},
 ): Promise<RegisterBillResult> {
   const fileHash = await hashBytes(bytes);
   const record = parseOrThrow(BillSchema, { ...bill, v: 1, rev: 1, fileHash }, 'bill');
@@ -119,6 +144,7 @@ export async function registerBill(
       kind: opts.kind ?? 'register-bill',
       apartmentId: record.apartmentId,
       summary: `Registrata bolletta ${record.supplier} ${record.periodStart}–${record.periodEnd}`,
+      ...(opts.reason === undefined ? {} : { reason: opts.reason }),
       changes: [{ path, before: undefined, after: record }],
     },
     clock,
@@ -135,18 +161,31 @@ type DebitIdentity = {
   date: ISODate;
   amount: Cents;
   description: string;
+  /** The bank account; when present it is part of the identity (two accounts, two debits). */
+  accountId?: string;
 };
 
 /**
  * The text a debit is told apart by. The parts go through `JSON.stringify` as strings, so a part
  * that contains a separator, a quote or a digit cannot run into the next one.
  */
-function identityParts({ apartmentId, date, amount, description }: DebitIdentity): string[] {
+function identityParts({
+  apartmentId,
+  date,
+  amount,
+  description,
+  accountId,
+}: DebitIdentity): string[] {
+  // Without an account the parts are those written before accounts existed: same fingerprints.
+  if (accountId !== undefined) {
+    return ['account', accountId, date, String(amount), foldText(description)];
+  }
   return [apartmentId, date, String(amount), foldText(description)];
 }
 
 /**
- * The fingerprint of a debit: the SHA-256 (lowercase hexadecimal) of its apartment, date, amount,
+ * The fingerprint of a debit: the SHA-256 (lowercase hexadecimal) of its apartment (or, when the
+ * debit has an `accountId`, of `'account'` and the account, which implies the apartment), date, amount,
  * description (as `foldText` writes it: case, spaces and the way an accent is written do not
  * count) and `occurrence`, which is 0 for the first of the identical debits of a day, 1 for the
  * second, and so on. It is used as the `id` of the `BankTransaction`, so it is made of characters

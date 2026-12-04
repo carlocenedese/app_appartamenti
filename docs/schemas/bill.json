@@ -100,6 +100,49 @@
     "filePath": {
       "type": "string",
       "minLength": 1
+    },
+    "originalName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^(?!(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\\.|$))[^\\\\/:*?\"<>|]+$",
+      "description": "A bare file name: no folder, no character Windows refuses, NFC."
+    },
+    "fileDocument": {
+      "type": "object",
+      "properties": {
+        "pages": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "documentKind": {
+          "type": "string",
+          "enum": [
+            "bill",
+            "tari",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "pages",
+        "documentKind"
+      ],
+      "description": "pages[0] must not be after pages[1]."
     }
   },
   "required": [

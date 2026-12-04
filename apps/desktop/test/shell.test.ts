@@ -1,0 +1,230 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { parseRoute, plainHash, renderShell, routeHash } from '../src/shell';
+import type { Route, ShellInput } from '../src/shell';
+
+const apartments = [
+  { id: 'a1', name: 'Appartamento Uno' },
+  { id: 'a 2', name: 'Appartamento Due' },
+];
+
+let root: HTMLElement;
+beforeEach(() => {
+  root = document.createElement('div');
+});
+function render(route: Route, over: Partial<ShellInput> = {}) {
+  return renderShell(root, { route, apartments, onApartment: () => undefined, ...over });
+}
+const current = (within: string) =>
+  [...root.querySelectorAll(`${within} [aria-current="page"]`)].map((a) => a.textContent);
+
+describe('routes', () => {
+  it('round-trips every page and every apartment tab', () => {
+    const routes: Route[] = [
+      { page: 'home' },
+      { page: 'da-rivedere' },
+      { page: 'appartamenti' },
+      { page: 'scadenze' },
+      { page: 'saldo-tra-conti' },
+      { page: 'tasse' },
+      { page: 'impostazioni' },
+      { page: 'notifiche' },
+      { page: 'appartamento', apartmentId: 'a 2', tab: 'conguaglio' },
+    ];
+    for (const route of routes) expect(parseRoute(routeHash(route))).toEqual(route);
+    expect(routeHash({ page: 'appartamento', apartmentId: 'a 2', tab: 'storico' })).toBe(
+      '#/appartamenti/a%202/storico',
+    );
+  });
+
+  it('opens an apartment on its first tab and anything unknown on the Home', () => {
+    expect(parseRoute('#/appartamenti/a1')).toEqual({
+      page: 'appartamento',
+      apartmentId: 'a1',
+      tab: 'affitti',
+    });
+    expect(parseRoute('#/appartamenti/a1/')).toEqual(parseRoute('#/appartamenti/a1'));
+    expect(parseRoute('#/tasse/')).toEqual({ page: 'tasse' });
+    expect(parseRoute('#/appartamenti/a1/boh')).toEqual({ page: 'home' });
+    // A settlement period after «conguaglio» only (plan 41).
+    const named: Route = {
+      page: 'appartamento',
+      apartmentId: 'a1',
+      tab: 'conguaglio',
+      period: '2025-26',
+    };
+    expect(routeHash(named)).toBe('#/appartamenti/a1/conguaglio/2025-26');
+    expect(parseRoute(routeHash(named))).toEqual(named);
+    expect(parseRoute('#/appartamenti/a1/bollette/2025-26')).toEqual({ page: 'home' });
+    expect(parseRoute('#/appartamenti/a1/conguaglio/2025-26/x')).toEqual({ page: 'home' });
+    expect(parseRoute('#/appartamenti/a1/conguaglio//')).toEqual({ page: 'home' });
+    // The page of a tenant, under «Inquilini» (plan 42): it stays in the address.
+    const tenant: Route = {
+      page: 'appartamento',
+      apartmentId: 'a1',
+      tab: 'inquilini',
+      tenant: 't 4',
+    };
+    expect(routeHash(tenant)).toBe('#/appartamenti/a1/inquilini/t%204');
+    expect(parseRoute(routeHash(tenant))).toEqual(tenant);
+    expect(plainHash(tenant)).toBe(routeHash(tenant));
+    expect(parseRoute('#/appartamenti/a1/affitti/t4')).toEqual({ page: 'home' });
+    expect(parseRoute('#/appartamenti/a1/conguaglio/%E0%A4%A')).toEqual({ page: 'home' });
+    // The frame keeps the address without the period; a period on another tab is not written.
+    expect(plainHash(named)).toBe('#/appartamenti/a1/conguaglio');
+    expect(plainHash({ page: 'tasse' })).toBe('#/tasse');
+    expect(routeHash({ ...named, tab: 'bollette' })).toBe('#/appartamenti/a1/bollette');
+    expect(parseRoute('')).toEqual({ page: 'home' });
+    expect(parseRoute('#primo-avvio')).toEqual({ page: 'home' });
+    expect(parseRoute('#/appartamenti/%E0%A4%A')).toEqual({ page: 'home' });
+  });
+});
+
+describe('renderShell', () => {
+  it('draws the side bar with its two groups and marks the current page', () => {
+    render({ page: 'scadenze' });
+    const nav = root.querySelector('nav.sidebar') as HTMLElement;
+    expect(nav.getAttribute('aria-label')).toBe('Navigazione principale');
+    expect([...nav.querySelectorAll('.nav-item')].map((a) => a.getAttribute('href'))).toEqual([
+      '#/home',
+      '#/da-rivedere',
+      '#/appartamenti',
+      '#/notifiche',
+      '#/scadenze',
+      '#/saldo-tra-conti',
+      '#/tasse',
+    ]);
+    expect(nav.querySelector('.nav-group')?.textContent).toBe('Banca e fisco');
+    expect(current('nav.sidebar')).toEqual(['Scadenze e pagamenti']);
+    expect(nav.querySelector('.brand-name')?.textContent).toBe('Robin');
+    expect(nav.querySelector('.brand-note')?.textContent).toBe('Due appartamenti');
+  });
+
+  it('keeps «Appartamenti» current inside an apartment', () => {
+    render({ page: 'appartamento', apartmentId: 'a1', tab: 'bollette' });
+    expect(current('nav.sidebar')).toEqual(['Appartamenti']);
+  });
+
+  it('shows the counter only when there is something to review, with its meaning', () => {
+    render({ page: 'home' });
+    expect(root.querySelector('.counter')).toBeNull();
+    render({ page: 'home' }, { reviewCount: 0 });
+    expect(root.querySelector('.counter')).toBeNull();
+    render({ page: 'home' }, { reviewCount: 5 });
+    const item = root.querySelector('a[href="#/da-rivedere"]') as HTMLElement;
+    expect(item.querySelector('.counter')?.textContent).toBe('5');
+    expect(item.getAttribute('aria-label')).toBe('Da rivedere, 5 voci');
+    render({ page: 'home' }, { reviewCount: 1 });
+    expect(root.querySelector('a[href="#/da-rivedere"]')?.getAttribute('aria-label')).toBe(
+      'Da rivedere, 1 voce',
+    );
+  });
+
+  it('hides what it was not given: apartments count and user', () => {
+    render({ page: 'home' }, { apartments: [] });
+    expect(root.querySelector('.brand-note')).toBeNull();
+    const account = root.querySelector('a.account') as HTMLElement;
+    expect(account.getAttribute('href')).toBe('#/impostazioni');
+    expect(account.textContent).toBe('Impostazioni');
+    expect(account.querySelector('.avatar')).toBeNull();
+  });
+
+  it('opens the settings from the account row, with the name of who is using the app', () => {
+    render({ page: 'impostazioni' }, { userName: 'elena' });
+    const account = root.querySelector('a.account') as HTMLElement;
+    expect(account.querySelector('.avatar')?.textContent).toBe('E');
+    expect(account.querySelector('.account-name')?.textContent).toBe('elena');
+    expect(account.getAttribute('aria-label')).toBe('Impostazioni, elena');
+    expect(account.getAttribute('aria-current')).toBe('page');
+    expect(current('nav.sidebar .nav-list')).toEqual([]);
+  });
+
+  it('lets the top bar choose an apartment or all of them', () => {
+    const chosen: (string | null)[] = [];
+    render({ page: 'home' }, { onApartment: (id) => chosen.push(id) });
+    const select = root.querySelector('.topbar select') as HTMLSelectElement;
+    expect(select.getAttribute('aria-label')).toBe('Appartamento');
+    expect([...select.options].map((o) => o.textContent)).toEqual([
+      'Tutti gli appartamenti',
+      'Appartamento Uno',
+      'Appartamento Due',
+    ]);
+    expect(select.value).toBe('');
+    select.value = 'a 2';
+    select.dispatchEvent(new Event('change'));
+    select.value = '';
+    select.dispatchEvent(new Event('change'));
+    expect(chosen).toEqual(['a 2', null]);
+  });
+
+  it('shows «Tutti gli appartamenti» for an apartment that is not there', () => {
+    render({ page: 'appartamento', apartmentId: 'boh', tab: 'affitti' });
+    const select = root.querySelector('.topbar select') as HTMLSelectElement;
+    expect(select.selectedOptions[0]?.textContent).toBe('Tutti gli appartamenti');
+  });
+
+  it('leaves head and tabs of the apartment to the page of a tenant', () => {
+    render({ page: 'appartamento', apartmentId: 'a 2', tab: 'inquilini', tenant: 't1' });
+    expect(root.querySelector('nav.breadcrumbs')).toBeNull();
+    expect(root.querySelector('nav.tabs')).toBeNull();
+    expect((root.querySelector('.topbar select') as HTMLSelectElement).value).toBe('a 2');
+  });
+
+  it('draws breadcrumbs, name and the eight tabs of an apartment', () => {
+    render({ page: 'appartamento', apartmentId: 'a 2', tab: 'bollette' });
+    expect((root.querySelector('.topbar select') as HTMLSelectElement).value).toBe('a 2');
+    const crumbs = root.querySelector('nav.breadcrumbs') as HTMLElement;
+    expect(crumbs.getAttribute('aria-label')).toBe('Percorso');
+    expect(crumbs.querySelector('a')?.getAttribute('href')).toBe('#/appartamenti');
+    expect(crumbs.querySelector('[aria-current="page"]')?.textContent).toBe('Appartamento Due');
+    expect(root.querySelector('h1')?.textContent).toBe('Appartamento Due');
+    expect(root.querySelector('.apartment-head .avatar')?.textContent).toBe('A');
+    const tabs = [...root.querySelectorAll('nav.tabs a')];
+    expect(tabs.map((a) => a.textContent)).toEqual([
+      'Affitti e pagamenti',
+      'Bollette',
+      'Conguaglio',
+      'Inquilini',
+      'Condominio',
+      'Moduli',
+      'Excel',
+      'Storico',
+    ]);
+    expect(tabs[2]?.getAttribute('href')).toBe('#/appartamenti/a%202/conguaglio');
+    expect(current('nav.tabs')).toEqual(['Bollette']);
+  });
+
+  it('has no apartment header outside an apartment, or for an apartment that is not there', () => {
+    render({ page: 'appartamenti' });
+    expect(root.querySelector('.apartment-head')).toBeNull();
+    render({ page: 'appartamento', apartmentId: 'gone', tab: 'bollette' });
+    expect(root.querySelector('.apartment-head')).toBeNull();
+    expect(root.querySelector('nav.tabs')).toBeNull();
+    // Said, with the way back to the list.
+    expect(root.querySelector('main h1')?.textContent).toBe('Appartamento non trovato');
+    expect(root.querySelector('main p a')?.getAttribute('href')).toBe('#/appartamenti');
+    // Not before the apartments are known.
+    render({ page: 'appartamento', apartmentId: 'gone', tab: 'bollette' }, { apartments: [] });
+    expect(root.querySelector('main h1')).toBeNull();
+  });
+
+  it('gives the page a main area that can take the focus, and a way to jump to it', () => {
+    const { outlet } = render({ page: 'home' });
+    expect(outlet.tagName).toBe('DIV');
+    const main = root.querySelector('main') as HTMLElement;
+    expect(main.contains(outlet)).toBe(true);
+    expect(main.tabIndex).toBe(-1);
+    const skip = root.querySelector('button.skip') as HTMLButtonElement;
+    expect(skip.textContent).toBe('Vai al contenuto');
+    expect(root.firstElementChild).toBe(skip);
+    document.body.append(root);
+    skip.click();
+    expect(document.activeElement).toBe(main);
+    root.remove();
+  });
+
+  it('replaces what it drew before', () => {
+    render({ page: 'home' });
+    render({ page: 'tasse' });
+    expect(root.querySelectorAll('nav.sidebar')).toHaveLength(1);
+  });
+});

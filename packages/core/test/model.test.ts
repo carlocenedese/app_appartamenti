@@ -1,19 +1,41 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { Cents } from '../src/money';
 import {
+  AccountSchema,
   ApartmentSchema,
+  BankProfileSchema,
+  StatementSchema,
+  TenantSchema,
+  PayerSchema,
   BankTransactionSchema,
   BillMatchSchema,
   BillSchema,
   ContractSchema,
   InstalmentSchema,
+  MovementClassSchema,
+  MovementRuleSchema,
+  ImuRuleSchema,
+  ImuYearSchema,
+  CondoDocumentSchema,
+  TenantRecoverySchema,
+  TaxEstimateSchema,
+  TaxPaymentSchema,
+  ContactSchema,
   NoteSchema,
+  PayableKindSchema,
+  PayableSchema,
+  PendingDocumentSchema,
   PaymentSchema,
   SupplierProfileSchema,
   SupplySchema,
+  UserSchema,
   TenancySchema,
   WorkspaceSchema,
+  DEFAULT_RENT_LATE_DAYS,
   recordSchemas,
+  OriginalFileNameSchema,
 } from '../src/model';
 import type {
   Apartment,
@@ -34,7 +56,51 @@ import type { ISODate, YearMonth } from '../src/period';
 // Plain input as it comes out of a JSON file (dates are strings, amounts are numbers).
 const base = { id: 'rec-1', v: 1, rev: 1 };
 
+const bankProfile: Record<string, unknown> = JSON.parse(
+  readFileSync(
+    fileURLToPath(new URL('../../../fixtures/bank/profilo-sintetico.json', import.meta.url)),
+    'utf8',
+  ),
+);
+
 const validRecords: Record<RecordKind, Record<string, unknown>> = {
+  account: {
+    ...base,
+    apartmentId: 'apt-1',
+    label: 'Conto principale',
+    bankProfileId: 'profilo-sintetico',
+    iban: 'IT60X0542811101000000123456',
+    holder: 'Mario Rossi',
+  },
+  bankProfile,
+  statement: {
+    ...base,
+    id: 'abc123',
+    accountId: 'acc-1',
+    bankProfileId: 'profilo-sintetico',
+    fileName: 'estratto.csv',
+    suggestedPath: 'Estratti/2026/estratto.csv',
+    from: '2026-01-01',
+    to: '2026-01-31',
+    periodSource: 'file',
+    rowCount: 2,
+    transactionIds: ['tx-1'],
+    held: [
+      {
+        row: 2,
+        reason: 'pending',
+        transaction: {
+          ...base,
+          apartmentId: 'apt-1',
+          date: '2026-01-30',
+          amount: -500,
+          description: 'In attesa',
+          statementHash: 'abc123',
+          booked: false,
+        },
+      },
+    ],
+  },
   apartment: {
     ...base,
     name: 'Appartamento A',
@@ -59,6 +125,15 @@ const validRecords: Record<RecordKind, Record<string, unknown>> = {
       { apartmentId: 'apt-1', weight: 2500 },
       { apartmentId: 'apt-2', weight: 7500 },
     ],
+  },
+  user: { ...base, name: 'Utente di prova' },
+  tenant: { ...base, name: 'Mario Rossi', language: 'it' },
+  payer: {
+    ...base,
+    key: 'iban:IT60X0542811101000000123456',
+    tenantId: 'ten-1',
+    validFrom: '2026-01-01',
+    source: 'confirmed',
   },
   tenancy: {
     ...base,
@@ -137,6 +212,167 @@ const validRecords: Record<RecordKind, Record<string, unknown>> = {
     confirmed: true,
     by: 'auto',
   },
+  movementClass: {
+    ...base,
+    id: 'mc-t1',
+    transactionId: 't1',
+    kind: 'escluso',
+    excludeReason: 'doppione',
+  },
+  movementRule: {
+    ...base,
+    id: 'rule-t1',
+    direction: 'out',
+    accountId: 'acc-1',
+    key: 'iban:IT60X0542811101000000123456',
+    kind: 'altro',
+    apartmentId: 'apt-1',
+  },
+  transfer: {
+    ...base,
+    id: 'tr-t1',
+    fromAccountId: 'acc-1',
+    toAccountId: 'acc-2',
+    amount: 20000,
+    date: '2027-04-02',
+    outTransactionId: 't1',
+    purpose: 'saldo',
+    source: 'confirmed',
+  },
+  imuRule: {
+    ...base,
+    id: 'imur-t1',
+    accountId: 'acc-1',
+    f24Group: 'gruppo-1',
+  },
+  imuYear: {
+    ...base,
+    id: 'imu-apt-1-2026',
+    apartmentId: 'apt-1',
+    year: '2026',
+    f24Group: 'gruppo-1',
+    rates: [{ index: 1 }, { index: 2, expected: 60000 }],
+  },
+  pendingDocument: {
+    ...base,
+    id: 'doc-H1',
+    apartmentId: 'apt-1',
+    fileHash: 'H1',
+    documentKind: 'bill',
+  },
+  payable: {
+    ...base,
+    id: 'scad-1',
+    apartmentId: 'apt-1',
+    kind: 'registro',
+    dueDate: '2026-12-01',
+  },
+  rentYear: {
+    ...base,
+    id: 'rent-apt-1-2026',
+    apartmentId: 'apt-1',
+    year: '2026',
+    totalRent: 1935000,
+  },
+  condoDocument: {
+    ...base,
+    id: 'condoc-apt-1-2026-27-preventivo',
+    apartmentId: 'apt-1',
+    esercizio: '2026-27',
+    kind: 'preventivo',
+    total: 120000,
+  },
+  tenantRecovery: {
+    ...base,
+    id: 'rec-1',
+    apartmentId: 'apt-1',
+    instalmentId: 'str-1',
+    amount: 15000,
+    shares: [{ tenantId: 'ten-1', amount: 15000 }],
+    status: 'da-recuperare',
+  },
+  taxEstimate: {
+    ...base,
+    id: 'tax-apt-1-2026-cedolare',
+    apartmentId: 'apt-1',
+    year: '2026',
+    voce: 'cedolare',
+    amount: 180000,
+  },
+  legalRate: { ...base, id: 'tasso-2026', year: '2026', rateBp: 160 },
+  consumptionSettings: { ...base, id: 'soglie-consumi', giallo: { consumption: 3000 } },
+  tenantCard: { ...base, id: 'ten-1', taxCode: 'CODICE-PROVA' },
+  workspaceSettings: { ...base, id: 'impostazioni', imuToleranceBp: 100 },
+  periodClose: {
+    ...base,
+    id: 'chiusura-apt-1-2025-26',
+    apartmentId: 'apt-1',
+    periodLabel: '2025-26',
+    from: '2025-10',
+    to: '2026-09',
+    closedAt: '2026-11-18T09:00:00.000Z',
+    engineVersion: '0.1.0',
+    snapshot: {
+      tenants: [
+        {
+          tenantId: 'ten-1',
+          spese: 9000,
+          rata: 0,
+          commissione: 0,
+          recupero: 0,
+          forfaitIncassato: 36000,
+          conguaglioPrec: 0,
+        },
+      ],
+      emptyBeds: 0,
+    },
+    sentOn: '2026-11-20',
+    settled: [{ tenantId: 'ten-1', on: '2026-12-01', transactionId: 'tx-1' }],
+    history: [
+      {
+        closedAt: '2026-10-18T09:00:00.000Z',
+        engineVersion: '0.1.0',
+        snapshot: { tenants: [], emptyBeds: 0 },
+        reopened: { on: '2026-11-01', reason: 'Bolletta corretta' },
+      },
+    ],
+  },
+  handConfirmation: {
+    ...base,
+    id: 'hc-bill-b-1',
+    itemType: 'bill',
+    itemId: 'b-1',
+    apartmentId: 'apt-1',
+    amount: 9000,
+    date: '2024-03-31',
+    year: '2024',
+  },
+  taxConfirmation: {
+    ...base,
+    id: 'taxc-apt-1-2026-cedolare',
+    apartmentId: 'apt-1',
+    year: '2026',
+    voce: 'cedolare',
+    difference: -1500,
+    note: 'Arrotondamento del commercialista',
+  },
+  contact: {
+    ...base,
+    id: 'ctc-1',
+    role: 'amministratore',
+    name: 'Amministratore Prova',
+    email: 'amministratore@example.test',
+    apartmentIds: ['apt-1'],
+  },
+  taxPayment: {
+    ...base,
+    id: 'taxp-tx-1',
+    transactionId: 'tx-1',
+    parts: [
+      { voce: 'cedolare', year: '2025', amount: 60000 },
+      { voce: 'cedolare', year: '2026', amount: 40000 },
+    ],
+  },
   supplierProfile: {
     ...base,
     supplier: 'Fornitore Luce',
@@ -181,7 +417,7 @@ const validRecords: Record<RecordKind, Record<string, unknown>> = {
     targetType: 'bill',
     targetId: 'bill-1',
     text: 'Bolletta verificata con il fornitore.',
-    profileId: 'carlo',
+    profileId: 'user1',
     at: '2026-11-10T20:15:00.000Z',
     visibleToTenants: false,
   },
@@ -214,17 +450,43 @@ describe('recordSchemas', () => {
   it('has one schema for each record directory under _app/dati', () => {
     expect(Object.keys(recordSchemas).sort()).toEqual(
       [
+        'account',
         'apartment',
+        'bankProfile',
+        'statement',
         'bill',
         'contract',
         'instalment',
         'match',
+        'movementClass',
+        'movementRule',
         'note',
         'payment',
         'supplierProfile',
         'supply',
         'tenancy',
         'transaction',
+        'user',
+        'tenant',
+        'payer',
+        'transfer',
+        'imuYear',
+        'rentYear',
+        'imuRule',
+        'payable',
+        'pendingDocument',
+        'condoDocument',
+        'tenantRecovery',
+        'taxEstimate',
+        'taxPayment',
+        'handConfirmation',
+        'contact',
+        'legalRate',
+        'taxConfirmation',
+        'consumptionSettings',
+        'tenantCard',
+        'workspaceSettings',
+        'periodClose',
       ].sort(),
     );
   });
@@ -234,6 +496,7 @@ describe('recordSchemas', () => {
     expect(recordSchemas.contract).toBe(ContractSchema);
     expect(recordSchemas.tenancy).toBe(TenancySchema);
     expect(recordSchemas.supply).toBe(SupplySchema);
+    expect(recordSchemas.user).toBe(UserSchema);
     expect(recordSchemas.bill).toBe(BillSchema);
     expect(recordSchemas.payment).toBe(PaymentSchema);
     expect(recordSchemas.transaction).toBe(BankTransactionSchema);
@@ -241,6 +504,17 @@ describe('recordSchemas', () => {
     expect(recordSchemas.match).toBe(BillMatchSchema);
     expect(recordSchemas.note).toBe(NoteSchema);
     expect(recordSchemas.supplierProfile).toBe(SupplierProfileSchema);
+    expect(recordSchemas.movementClass).toBe(MovementClassSchema);
+    expect(recordSchemas.movementRule).toBe(MovementRuleSchema);
+    expect(recordSchemas.imuYear).toBe(ImuYearSchema);
+    expect(recordSchemas.imuRule).toBe(ImuRuleSchema);
+    expect(recordSchemas.payable).toBe(PayableSchema);
+    expect(recordSchemas.pendingDocument).toBe(PendingDocumentSchema);
+    expect(recordSchemas.condoDocument).toBe(CondoDocumentSchema);
+    expect(recordSchemas.tenantRecovery).toBe(TenantRecoverySchema);
+    expect(recordSchemas.taxEstimate).toBe(TaxEstimateSchema);
+    expect(recordSchemas.taxPayment).toBe(TaxPaymentSchema);
+    expect(recordSchemas.contact).toBe(ContactSchema);
   });
 });
 
@@ -445,11 +719,114 @@ describe('Contract', () => {
   });
 });
 
+describe('Contract data and rent history (plan 7, task 1)', () => {
+  // Invented figures and codes only (fixtures/README.md).
+  const full = {
+    ...base,
+    id: 'ctr-app-a',
+    apartmentId: 'app-a',
+    type: '1+1',
+    start: '2025-10',
+    end: '2027-09',
+    settlement: 'annuale',
+    agreedRent: true,
+    forStudents: true,
+    durationMonths: 12,
+    signedOn: '2025-09-20',
+    registration: { code: 'CODICE-PROVA-0001', date: '2025-10-10' },
+    taxRegime: 'cedolare',
+    cedolareRateBp: 1000,
+    tenancyIds: ['tcy-a'],
+    depositPaymentIds: ['pay-c1'],
+    rent: [
+      { from: '2025-10', monthlyRent: 160000, monthlyAdvance: 15000 },
+      { from: '2026-10', monthlyRent: 165000, monthlyAdvance: 15000 },
+    ],
+  };
+  const fixture = (path: string): unknown =>
+    JSON.parse(readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8'));
+
+  it('a contract without the new fields stays valid and equal, as do the fixtures', () => {
+    expect(ContractSchema.parse(validRecords.contract)).toEqual(validRecords.contract);
+    const excel = fixture('../../../fixtures/excel/anno-esempio.json') as { contracts: unknown[] };
+    const golden = fixture('../../../fixtures/golden/app-a-2024-25.json') as {
+      contract: unknown;
+    };
+    for (const contract of [...excel.contracts, golden.contract]) {
+      expect(ContractSchema.parse(contract)).toEqual(contract);
+    }
+  });
+
+  it('accepts a complete contract', () => {
+    expect(ContractSchema.parse(full)).toEqual(full);
+  });
+
+  const rent = (entries: Record<string, unknown>[]) => changed(full, { rent: entries });
+  const entry = (from: string, monthlyRent = 160000, monthlyAdvance = 15000) => ({
+    from,
+    monthlyRent,
+    monthlyAdvance,
+  });
+  it.each([
+    ['equal from', rent([entry('2025-10'), entry('2025-10')])],
+    ['decreasing from', rent([entry('2026-10'), entry('2025-10')])],
+    ['from before start', rent([entry('2025-09')])],
+    ['from after end', rent([entry('2027-10')])],
+    ['zero rent', rent([entry('2025-10', 0)])],
+    ['negative advance', rent([entry('2025-10', 160000, -1)])],
+    ['rate with ordinario', changed(full, { taxRegime: 'ordinario' })],
+    ['rate without regime', without(full, 'taxRegime')],
+    ['rate 0', changed(full, { cedolareRateBp: 0 })],
+    ['rate 10001', changed(full, { cedolareRateBp: 10001 })],
+    ['repeated tenancy', changed(full, { tenancyIds: ['a', 'a'] })],
+    ['repeated deposit', changed(full, { depositPaymentIds: ['a', 'a'] })],
+    ['duration 0', changed(full, { durationMonths: 0 })],
+    ['agreedRent false', changed(full, { agreedRent: false })],
+    ['forStudents false', changed(full, { forStudents: false })],
+    ['impossible registration date', changed(full, { registration: { date: '2025-02-30' } })],
+  ])('rejects %s', (_name, contract) => {
+    expect(ContractSchema.safeParse(contract).success).toBe(false);
+  });
+
+  it('takeovers (plan 11): months not decreasing, a tenancy leaves once and enters once', () => {
+    const t = (month: string, outTenancyId: string, inTenancyId: string) => ({
+      month,
+      outTenancyId,
+      inTenancyId,
+    });
+    const ok = changed(full, {
+      takeovers: [t('2026-03', 'a', 'b'), t('2026-03', 'c', 'd'), t('2026-06', 'b', 'e')],
+    });
+    expect(ContractSchema.parse(ok)).toEqual(ok);
+    for (const takeovers of [
+      [t('2026-04', 'a', 'b'), t('2026-03', 'c', 'd')],
+      [t('2026-03', 'a', 'b'), t('2026-05', 'a', 'c')],
+      [t('2026-03', 'a', 'b'), t('2026-05', 'c', 'b')],
+      [t('2026-03', 'a', 'a')],
+    ]) {
+      expect(ContractSchema.safeParse(changed(full, { takeovers })).success).toBe(false);
+    }
+  });
+
+  it('accepts an ordinario contract without a rate and a zero advance', () => {
+    const ordinario = changed(without(full, 'cedolareRateBp'), {
+      taxRegime: 'ordinario',
+      rent: [entry('2025-10', 160000, 0)],
+    });
+    expect(ContractSchema.safeParse(ordinario).success).toBe(true);
+  });
+});
+
 describe('Tenancy', () => {
   it('has an optional room and an optional end month', () => {
     const parsed = TenancySchema.parse(without(validRecords.tenancy, 'room', 'to'));
     expect(parsed).not.toHaveProperty('room');
     expect(parsed).not.toHaveProperty('to');
+  });
+
+  it('accepts a user and rejects a blank name', () => {
+    expect(UserSchema.safeParse(validRecords.user).success).toBe(true);
+    expect(UserSchema.safeParse(changed(validRecords.user, { name: ' ' })).success).toBe(false);
   });
 
   it('accepts a supply of several apartments and rejects a bad one', () => {
@@ -501,6 +878,12 @@ describe('Tenancy', () => {
     expect(NoteSchema.safeParse(changed(validRecords.note, { targetType: 'supply' })).success).toBe(
       true,
     );
+  });
+
+  it('has an optional positive expected deposit (plan 11)', () => {
+    const at = (expectedDeposit: number) =>
+      TenancySchema.safeParse(changed(validRecords.tenancy, { expectedDeposit })).success;
+    expect([at(50000), at(0), at(-1)]).toEqual([true, false, false]);
   });
 
   it('rejects a tenancy that ends before it starts', () => {
@@ -1076,6 +1459,495 @@ describe('SupplierProfile', () => {
     // Group 0 (the whole match): the patterns without capture groups have no group 1.
     for (const pattern of ['(?:a|b)([0-9]+)(?=,)', '(?!x)[0-9]+', '\\(?<x', '[(?<=]']) {
       expect(ok(withRule('amount', { pattern, group: 0 })), pattern).toBe(true);
+    }
+  });
+});
+
+describe('fileDocument', () => {
+  const fileDocument = { pages: [3, 4], documentKind: 'bill' };
+  it('is optional on Bill and Instalment: records without it stay valid', () => {
+    expect(BillSchema.safeParse(validRecords.bill).success).toBe(true);
+    expect(InstalmentSchema.safeParse(validRecords.instalment).success).toBe(true);
+    expect(BillSchema.parse(changed(validRecords.bill, { fileDocument })).fileDocument).toEqual(
+      fileDocument,
+    );
+    expect(
+      InstalmentSchema.safeParse(changed(validRecords.instalment, { fileDocument })).success,
+    ).toBe(true);
+  });
+  it.each([
+    { pages: [4, 3], documentKind: 'bill' },
+    { pages: [0, 3], documentKind: 'bill' },
+    { pages: [1, 2], documentKind: 'other' },
+    { pages: [1, 2] },
+  ])('rejects %j', (bad) => {
+    expect(BillSchema.safeParse(changed(validRecords.bill, { fileDocument: bad })).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('accounts, bank profiles and statements (plan 3a)', () => {
+  const ok = (schema: { safeParse: (v: unknown) => { success: boolean } }, v: unknown) =>
+    schema.safeParse(v).success;
+
+  it('rejects an IBAN that is not normalised or fails mod-97', () => {
+    expect(
+      ok(
+        AccountSchema,
+        changed(validRecords.account, { iban: 'it60 x054 2811 1010 0000 0123 456' }),
+      ),
+    ).toBe(false);
+    expect(
+      ok(
+        AccountSchema,
+        changed(validRecords.account, { iban: `${'IT60X0542811101000000123456'.slice(0, -1)}7` }),
+      ),
+    ).toBe(false);
+    expect(ok(AccountSchema, without(validRecords.account, 'iban', 'holder'))).toBe(true);
+  });
+
+  it('accepts the synthetic profile and rejects inconsistent columns', () => {
+    const columns = bankProfile['columns'] as Record<string, unknown>;
+    const withColumns = (c: Record<string, unknown>) => changed(bankProfile, { columns: c });
+    expect(ok(BankProfileSchema, bankProfile)).toBe(true);
+    expect(ok(BankProfileSchema, withColumns({ ...columns, debit: 'Dare', credit: 'Avere' }))).toBe(
+      false,
+    );
+    const split = { ...columns, amount: undefined, sign: undefined, debit: 'Dare' };
+    expect(ok(BankProfileSchema, withColumns(split))).toBe(false);
+    expect(
+      ok(BankProfileSchema, withColumns({ ...split, credit: 'Avere', pending: undefined })),
+    ).toBe(true);
+    expect(ok(BankProfileSchema, changed(bankProfile, { signValues: undefined }))).toBe(false);
+    expect(ok(BankProfileSchema, changed(bankProfile, { pendingValues: undefined }))).toBe(false);
+    expect(ok(BankProfileSchema, changed(bankProfile, { periodPattern: 'dal ([0-9/]+)' }))).toBe(
+      false,
+    );
+    expect(ok(BankProfileSchema, changed(bankProfile, { accountPattern: 'conto [A-Z]+' }))).toBe(
+      false,
+    );
+    expect(ok(BankProfileSchema, changed(bankProfile, { validTo: '2019-12-31' }))).toBe(false);
+  });
+
+  it('rejects a statement that starts after it ends', () => {
+    expect(ok(StatementSchema, changed(validRecords.statement, { from: '2026-02-01' }))).toBe(
+      false,
+    );
+    expect(ok(StatementSchema, changed(validRecords.statement, { periodSource: 'x' }))).toBe(false);
+  });
+
+  it('rejects empty label lists: they would recognise any file', () => {
+    const empty = (changes: Record<string, unknown>) =>
+      ok(BankProfileSchema, changed(bankProfile, changes));
+    expect(empty({ header: { allOf: [] } })).toBe(false);
+    const columns = bankProfile['columns'] as Record<string, unknown>;
+    expect(empty({ columns: { ...columns, description: [] } })).toBe(false);
+    expect(empty({ signValues: { debit: [], credit: ['A'] } })).toBe(false);
+    expect(empty({ signValues: { debit: ['D'], credit: [] } })).toBe(false);
+    expect(empty({ pendingValues: [] })).toBe(false);
+  });
+
+  it('allows one-day ranges and refuses sign without amount', () => {
+    expect(ok(StatementSchema, changed(validRecords.statement, { from: '2026-01-31' }))).toBe(true);
+    expect(ok(BankProfileSchema, changed(bankProfile, { validTo: '2020-01-01' }))).toBe(true);
+    const columns = bankProfile['columns'] as Record<string, unknown>;
+    const split = {
+      ...columns,
+      amount: undefined,
+      debit: 'Dare',
+      credit: 'Avere',
+      pending: undefined,
+    };
+    expect(ok(BankProfileSchema, changed(bankProfile, { columns: split }))).toBe(false); // sign left
+  });
+
+  it('checks the held rows', () => {
+    const held = validRecords.statement['held'] as Record<string, unknown>[];
+    const withHeld = (changes: Record<string, unknown>) =>
+      ok(StatementSchema, changed(validRecords.statement, { held: [{ ...held[0], ...changes }] }));
+    expect(withHeld({ decision: 'keep' })).toBe(true);
+    expect(withHeld({ decision: 'maybe' })).toBe(false);
+    expect(withHeld({ reason: 'other' })).toBe(false);
+    expect(withHeld({ row: 0 })).toBe(false);
+    expect(withHeld({ transaction: { id: 'x' } })).toBe(false);
+  });
+
+  it('keeps a transaction without the new fields valid', () => {
+    expect(ok(BankTransactionSchema, validRecords.transaction)).toBe(true);
+    expect(
+      ok(
+        BankTransactionSchema,
+        changed(validRecords.transaction, {
+          accountId: 'acc-1',
+          counterparty: { name: 'X' },
+          booked: true,
+        }),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe('tenant, payer and rentLateDays (plan 3b)', () => {
+  it('rejects an empty tenant name and an unknown language', () => {
+    expect(TenantSchema.safeParse(validRecords.tenant).success).toBe(true);
+    expect(TenantSchema.safeParse(changed(validRecords.tenant, { name: '' })).success).toBe(false);
+    expect(TenantSchema.safeParse(changed(validRecords.tenant, { language: 'de' })).success).toBe(
+      false,
+    );
+  });
+
+  it('accepts only normalised payer keys', () => {
+    const ok = (key: string) => PayerSchema.safeParse(changed(validRecords.payer, { key })).success;
+    expect(ok('iban:IT60X0542811101000000123456')).toBe(true);
+    expect(ok('name:mario rossi')).toBe(true);
+    for (const key of [
+      'iban:it60x0542811101000000123456',
+      'iban:IT60 X0542811101000000123456',
+      'name:Mario Rossi',
+      'name:',
+      'tel:1',
+    ]) {
+      expect(ok(key), key).toBe(false);
+    }
+  });
+
+  it('rejects a payer validTo before validFrom', () => {
+    const parse = (validTo: string) =>
+      PayerSchema.safeParse(changed(validRecords.payer, { validTo })).success;
+    expect(parse('2025-12-31')).toBe(false);
+    expect(parse('2026-01-01')).toBe(true);
+  });
+
+  it('bounds rentLateDays to an integer between 0 and 31', () => {
+    const parse = (rentLateDays: number) =>
+      ApartmentSchema.safeParse(changed(validRecords.apartment, { rentLateDays })).success;
+    expect([-1, 32, 2.5].map(parse)).toEqual([false, false, false]);
+    expect([0, 10, 31].map(parse)).toEqual([true, true, true]);
+    expect(ApartmentSchema.safeParse(validRecords.apartment).success).toBe(true);
+    expect(DEFAULT_RENT_LATE_DAYS).toBe(10);
+  });
+});
+
+describe('MovementClassSchema (plan 3c, task 1)', () => {
+  const ok = (changes: Record<string, unknown>) =>
+    MovementClassSchema.safeParse(changed(validRecords.movementClass, changes)).success;
+
+  it('accepts an exclusion with its reason, and a category with its apartment', () => {
+    expect(
+      MovementClassSchema.parse({
+        id: 'mc-t1',
+        v: 1,
+        rev: 1,
+        transactionId: 't1',
+        kind: 'escluso',
+        excludeReason: 'doppione',
+      }),
+    ).toMatchObject({ kind: 'escluso', excludeReason: 'doppione' });
+    expect(ok({ kind: 'utenze', excludeReason: undefined, apartmentId: 'apt-1' })).toBe(true);
+    expect(ok({ kind: 'tasse', excludeReason: undefined, apartmentId: 'apt-1', f24: true })).toBe(
+      true,
+    );
+    expect(ok({ kind: 'altro', excludeReason: undefined, apartmentId: 'a', ruleId: 'r' })).toBe(
+      true,
+    );
+  });
+
+  it('refuses what the refinements forbid', () => {
+    expect(ok({ excludeReason: undefined })).toBe(false);
+    expect(ok({ apartmentId: 'apt-1' })).toBe(false);
+    expect(ok({ kind: 'utenze', excludeReason: undefined })).toBe(false);
+    expect(ok({ kind: 'utenze', apartmentId: 'apt-1' })).toBe(false);
+    expect(ok({ kind: 'altro', excludeReason: undefined, apartmentId: 'a', f24: true })).toBe(
+      false,
+    );
+    expect(ok({ ruleId: 'r' })).toBe(false);
+    expect(ok({ id: 'mc-t2' })).toBe(false);
+    expect(ok({ excludeReason: 'altro' })).toBe(false);
+  });
+
+  it('an IMU rate only on an F24 (plan 3d, task 2)', () => {
+    const imu = { f24Group: 'g', year: '2026', rateIndex: 1 };
+    const tasse = { kind: 'tasse', excludeReason: undefined, apartmentId: 'a' };
+    expect(ok({ ...tasse, f24: true, imu })).toBe(true);
+    expect(ok({ ...tasse, imu })).toBe(false);
+    expect(ok({ ...tasse, f24: true, imu: { ...imu, year: '26' } })).toBe(false);
+    expect(ok({ ...tasse, f24: true, imu: { ...imu, rateIndex: 0 } })).toBe(false);
+    expect(ok({ ...tasse, f24: true, imu: { ...imu, f24Group: '' } })).toBe(false);
+  });
+});
+
+describe('ImuYearSchema (plan 3d, task 1)', () => {
+  const year = {
+    ...base,
+    id: 'imu-app-a-2026',
+    apartmentId: 'app-a',
+    year: '2026',
+    f24Group: 'app-a-app-b',
+    rates: [{ index: 1 }, { index: 2, expected: 60000 }],
+  };
+  const ok = (changes: Record<string, unknown>) =>
+    ImuYearSchema.safeParse(changed(year, changes)).success;
+
+  it('accepts rates without amount, with an amount, a due date and an annual total', () => {
+    expect(ImuYearSchema.parse(year)).toEqual(year);
+    expect(ok({ annualTotal: 130000, rates: [{ index: 1, dueDate: '2026-06-16' }] })).toBe(true);
+  });
+
+  it('refuses another id, a year not AAAA, indices not 1 to n, amounts not positive', () => {
+    expect(ok({ id: 'imu-app-a-2025' })).toBe(false);
+    expect(ok({ year: '26' })).toBe(false);
+    expect(ok({ rates: [{ index: 1 }, { index: 3 }] })).toBe(false);
+    expect(ok({ rates: [{ index: 2 }, { index: 1 }] })).toBe(false);
+    expect(ok({ rates: [{ index: 1, expected: 0 }] })).toBe(false);
+    expect(ok({ annualTotal: -1 })).toBe(false);
+    expect(ok({ rates: [] })).toBe(false);
+    expect(ok({ f24Group: '' })).toBe(false);
+  });
+});
+
+describe('ImuRuleSchema (plan 3d, task 5)', () => {
+  const rule = { ...base, id: 'imur-f', accountId: 'acc-1', f24Group: 'app-a-app-b' };
+  const ok = (changes: Record<string, unknown>) =>
+    ImuRuleSchema.safeParse(changed(rule, changes)).success;
+
+  it('accepts an account and a group, a key and dates; refuses an end before the start', () => {
+    expect(ImuRuleSchema.parse(rule)).toEqual(rule);
+    expect(ok({ key: 'name:ente inventato', validFrom: '2026-06-14', validTo: '2026-06-14' })).toBe(
+      true,
+    );
+    expect(ok({ validFrom: '2026-06-15', validTo: '2026-06-14' })).toBe(false);
+    expect(ok({ f24Group: '' })).toBe(false);
+    expect(ok({ key: 'nessuna' })).toBe(false);
+  });
+});
+
+describe('PayableSchema (plan 9, task 1)', () => {
+  const payable = {
+    ...base,
+    id: 'scad-a1',
+    apartmentId: 'app-c',
+    kind: 'f24',
+    dueDate: '2026-12-16',
+  };
+  const ok = (changes: Record<string, unknown>) =>
+    PayableSchema.safeParse(changed(payable, changes)).success;
+
+  it('accepts a bare item and one with amount, yearly flag, previous item and payment', () => {
+    expect(PayableSchema.parse(payable)).toEqual(payable);
+    expect(
+      ok({
+        expected: 6700,
+        repeatYearly: true,
+        previousId: 'scad-a0',
+        paid: { date: '2026-12-10', transactionId: 't1' },
+      }),
+    ).toBe(true);
+    expect(ok({ paid: { date: '2026-12-10' } })).toBe(true);
+  });
+
+  it('refuses another id, an amount not positive, a bad date or kind, a false flag', () => {
+    expect(ok({ id: 'a1' })).toBe(false);
+    expect(ok({ expected: 0 })).toBe(false);
+    expect(ok({ dueDate: '2026-02-30' })).toBe(false);
+    expect(ok({ kind: 'imu' })).toBe(false);
+    expect(ok({ repeatYearly: false })).toBe(false);
+    expect(ok({ paid: { transactionId: 't1' } })).toBe(false);
+  });
+
+  it('takes the reference year chosen by user1 as a whole number of four digits (plan 13)', () => {
+    expect(ok({ taxYear: 2026 })).toBe(true);
+    expect(ok({ taxYear: 1 })).toBe(true);
+    for (const taxYear of [0, 10000, 2026.5, '2026', -2026]) {
+      expect([taxYear, ok({ taxYear })]).toEqual([taxYear, false]);
+    }
+  });
+
+  it('has the kinds typed by hand only: IMU, condominium and TARI come from their records', () => {
+    expect(PayableKindSchema.options).toEqual(['registro', 'bollo', 'cedolare', 'f24', 'altro']);
+  });
+});
+
+describe('condominium documents and setting (plan 8, task 1)', () => {
+  const doc = {
+    ...base,
+    id: 'condoc-apt-1-2026-27-consuntivo',
+    apartmentId: 'apt-1',
+    esercizio: '2026-27',
+    kind: 'consuntivo',
+    total: 100000,
+    quotaConduttore: 70000,
+    lines: [
+      { label: 'Pulizia scale', amount: 60000, quotaConduttore: 60000 },
+      { label: 'Assicurazione', amount: 40000 },
+    ],
+  };
+  const ok = (changes: Record<string, unknown>) =>
+    CondoDocumentSchema.safeParse(changed(doc, changes)).success;
+
+  it('accepts a document with lines that add up to the total', () => {
+    expect(CondoDocumentSchema.parse(doc)).toEqual(doc);
+    expect(ok({ lines: undefined, quotaConduttore: undefined })).toBe(true);
+  });
+
+  it('refuses another id, another kind, lines that do not add up', () => {
+    expect(ok({ id: 'condoc-apt-1-2026-27-preventivo' })).toBe(false);
+    expect(ok({ kind: 'rendiconto' })).toBe(false);
+    expect(ok({ lines: [{ label: 'Pulizia scale', amount: 1 }] })).toBe(false);
+    expect(ok({ esercizio: '' })).toBe(false);
+  });
+
+  it('takes condoDifferenceTo tenants or owner, optional', () => {
+    const apartment = validRecords.apartment;
+    for (const value of ['tenants', 'owner']) {
+      expect(ApartmentSchema.safeParse({ ...apartment, condoDifferenceTo: value }).success).toBe(
+        true,
+      );
+    }
+    expect(
+      ApartmentSchema.safeParse({ ...apartment, condoDifferenceTo: 'inquilini' }).success,
+    ).toBe(false);
+  });
+});
+
+describe('TenantRecoverySchema (plan 8, task 7)', () => {
+  const rec = validRecords.tenantRecovery;
+  const ok = (changes: Record<string, unknown>) =>
+    TenantRecoverySchema.safeParse(changed(rec, changes)).success;
+
+  it('accepts shares that add up, a period and every status', () => {
+    expect(ok({ periodLabel: '2026-27', status: 'non-recuperabile' })).toBe(true);
+    expect(ok({ status: 'recuperata' })).toBe(true);
+  });
+
+  it('refuses a tenant twice, shares that do not add up, amounts not positive, another status', () => {
+    const half = { tenantId: 'ten-1', amount: 7500 };
+    expect(ok({ shares: [half, half] })).toBe(false);
+    expect(ok({ shares: [half] })).toBe(false);
+    expect(ok({ amount: 0, shares: [{ tenantId: 'ten-1', amount: 0 }] })).toBe(false);
+    expect(ok({ shares: [] })).toBe(false);
+    expect(ok({ status: 'pagata' })).toBe(false);
+  });
+});
+
+describe('TenantRecoverySchema (plan 17, R300)', () => {
+  const ok = (changes: Record<string, unknown>) =>
+    TenantRecoverySchema.safeParse(changed(validRecords.tenantRecovery, changes)).success;
+  const one = (amount: number) => ({ amount, shares: [{ tenantId: 'ten-1', amount }] });
+
+  it('accepts a movement instead of an instalment, a date, a negative amount without expense', () => {
+    expect(ok({ instalmentId: undefined, transactionId: 'tx-1', date: '2026-12-03' })).toBe(true);
+    expect(ok({ ...one(-4000), instalmentId: undefined, date: '2026-12-03' })).toBe(true);
+  });
+
+  it('refuses both expenses, a positive one without expense, shares of the other sign', () => {
+    expect(ok({ transactionId: 'tx-1' })).toBe(false);
+    expect(ok({ ...one(4000), instalmentId: undefined })).toBe(false);
+    expect(ok({ amount: -4000, shares: [{ tenantId: 'ten-1', amount: 4000 }] })).toBe(false);
+    expect(
+      ok({
+        amount: 0,
+        shares: [
+          { tenantId: 'ten-1', amount: 100 },
+          { tenantId: 'ten-2', amount: -100 },
+        ],
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('ContactSchema (plan 14, R251)', () => {
+  const ok = (changes: Record<string, unknown>) =>
+    ContactSchema.safeParse(changed(validRecords.contact, changes)).success;
+
+  it('accepts a supplier with free-text contacts, supplies and no apartment', () => {
+    expect(
+      ok({
+        role: 'fornitore',
+        phone: '+39 000 000 0000',
+        notes: 'Solo al mattino',
+        apartmentIds: [],
+        supplyIds: ['sup-1'],
+        categories: ['gas', 'acqua'],
+      }),
+    ).toBe(true);
+  });
+
+  it('refuses another role, an empty name or field, a link twice', () => {
+    expect(ok({ role: 'idraulico' })).toBe(false);
+    expect(ok({ name: '' })).toBe(false);
+    expect(ok({ phone: '' })).toBe(false);
+    expect(ok({ apartmentIds: ['apt-1', 'apt-1'] })).toBe(false);
+    expect(ok({ supplyIds: ['sup-1', 'sup-1'] })).toBe(false);
+    expect(ok({ categories: ['gas', 'gas'] })).toBe(false);
+    expect(ok({ categories: ['tari'] })).toBe(false);
+  });
+});
+
+describe('TaxEstimateSchema and TaxPaymentSchema (plan 10, task 1)', () => {
+  const okEstimate = (changes: Record<string, unknown>) =>
+    TaxEstimateSchema.safeParse(changed(validRecords.taxEstimate, changes)).success;
+  const okPayment = (changes: Record<string, unknown>) =>
+    TaxPaymentSchema.safeParse(changed(validRecords.taxPayment, changes)).success;
+
+  it('takes every voce and an amount of zero (nothing expected), not a negative one', () => {
+    for (const voce of ['cedolare', 'imu', 'registro', 'tari', 'condominio']) {
+      expect(okEstimate({ voce, id: `tax-apt-1-2026-${voce}` })).toBe(true);
+    }
+    expect(okEstimate({ amount: 0 })).toBe(true);
+    expect(okEstimate({ amount: -1 })).toBe(false);
+    expect(okEstimate({ voce: 'irpef', id: 'tax-apt-1-2026-irpef' })).toBe(false);
+    expect(okEstimate({ id: 'tax-apt-1-2025-cedolare' })).toBe(false);
+    expect(okEstimate({ year: '26' })).toBe(false);
+  });
+
+  it('takes parts of cedolare or registro, each voce and year once, with positive amounts', () => {
+    expect(okPayment({ parts: [{ voce: 'registro', year: '2026', amount: 6700 }] })).toBe(true);
+    expect(okPayment({ parts: [] })).toBe(false);
+    expect(okPayment({ parts: [{ voce: 'imu', year: '2026', amount: 1 }] })).toBe(false);
+    expect(okPayment({ parts: [{ voce: 'registro', year: '2026', amount: 0 }] })).toBe(false);
+    const part = { voce: 'cedolare', year: '2026', amount: 100 };
+    expect(okPayment({ parts: [part, part] })).toBe(false);
+    expect(okPayment({ id: 'taxp-tx-2' })).toBe(false);
+  });
+});
+
+describe('PendingDocumentSchema', () => {
+  const doc = {
+    id: 'doc-H1-p1-2',
+    v: 1,
+    rev: 1,
+    apartmentId: 'apt-1',
+    fileHash: 'H1',
+    pages: [1, 2],
+    documentKind: 'tari',
+  };
+  it('accepts a document to review', () => {
+    expect(PendingDocumentSchema.parse(doc)).toEqual(doc);
+  });
+  it('wants an id starting with doc- and pages in order', () => {
+    expect(PendingDocumentSchema.safeParse({ ...doc, id: 'x' }).success).toBe(false);
+    expect(PendingDocumentSchema.safeParse({ ...doc, pages: [3, 2] }).success).toBe(false);
+  });
+});
+
+describe('OriginalFileNameSchema (F9 c)', () => {
+  it('takes a bare safe file name, refuses a folder, a Windows character or name', () => {
+    for (const ok of ['bolletta luce.pdf', 'tari-2026-1.pdf', 'Fattura n° 12.pdf']) {
+      expect(OriginalFileNameSchema.safeParse(ok).success).toBe(true);
+    }
+    for (const bad of [
+      'a/b.pdf',
+      'a\\b.pdf',
+      'c:x.pdf',
+      'CON.pdf',
+      'nul',
+      'x.pdf.',
+      '..',
+      'a\u0001.pdf',
+      '',
+    ]) {
+      expect(OriginalFileNameSchema.safeParse(bad).success).toBe(false);
     }
   });
 });

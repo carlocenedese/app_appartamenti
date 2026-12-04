@@ -3,7 +3,8 @@
 // (conguaglio-condominio.test.ts) and the golden fixtures theirs (conguaglio-golden.test.ts).
 import { describe, expect, it } from 'vitest';
 import {
-  CORE_VERSION,
+  CALC_VERSION,
+  ContractSchema,
   InstalmentSchema,
   SettlementInputError,
   allocateBillToMonths,
@@ -17,6 +18,8 @@ import {
   cents,
   isoDate,
   rateCoverage,
+  settlementPeriods,
+  splitOfClosing,
   yearMonth,
 } from '../src/index';
 import type { Bill, BillMatch, Instalment, Payment, Tenancy } from '../src/index';
@@ -60,11 +63,25 @@ function row(result: CalcResult, tenantId: string): CalcResult['tenants'][number
 const FOUR_FULL_YEAR = ['a', 'b', 'c', 'd'].map((id) => tenancy(id, '2026-10', undefined));
 
 describe('Step 1: values of the specification', () => {
-  it('splits a bill equally over its months', () => {
+  it('splits a bill over its months in proportion to the days (B2)', () => {
+    // 31 + 30 days: 21460 × 31/61 = 10905,9 and × 30/61 = 10554,1, the odd cent to August.
     const luce = bill('luce', '2026-08-01', '2026-09-30', 21460);
     expect(allocateBillToMonths(luce)).toEqual([
-      { month: '2026-08', amount: 10730 },
-      { month: '2026-09', amount: 10730 },
+      { month: '2026-08', amount: 10906 },
+      { month: '2026-09', amount: 10554 },
+    ]);
+  });
+
+  it('B2: 30 September – 29 November, 90,00 € → 1,48, 45,74 and 42,78 €', () => {
+    // 1, 31 and 29 days of 61; the cents left over go to the first months (R1).
+    const luce = bill('luce', '2026-09-30', '2026-11-29', 9000);
+    expect(allocateBillToMonths(luce)).toEqual([
+      { month: '2026-09', amount: 148 },
+      { month: '2026-10', amount: 4574 },
+      { month: '2026-11', amount: 4278 },
+    ]);
+    expect(allocateBillToMonths(luce, cents(-9000)).map((s) => s.amount)).toEqual([
+      -148, -4574, -4278,
     ]);
   });
 
@@ -77,7 +94,7 @@ describe('Step 1: values of the specification', () => {
     ]);
   });
 
-  it('gives 98,46 € each when 393,84 € go to 4 tenants present all the time', () => {
+  it('splits 393,84 € among 4 tenants present all the time, the odd cents to the first beds', () => {
     const luce = bill('luce', '2026-10-01', '2026-11-30', 39384);
     const result = calc({
       bills: [luce],
@@ -85,14 +102,14 @@ describe('Step 1: values of the specification', () => {
       tenancies: FOUR_FULL_YEAR,
     });
     expect(result.tenants.map((t) => [t.tenantId, t.spese, t.due])).toEqual([
-      ['a', 9846, 9846],
+      ['a', 9847, 9847],
       ['b', 9846, 9846],
       ['c', 9846, 9846],
-      ['d', 9846, 9846],
+      ['d', 9845, 9845],
     ]);
     expect(result.unassigned).toBe(0);
-    expect(result.engineVersion).toBe(CORE_VERSION);
-    expect(row(result, 'a').byCategory).toEqual({ elettricita: 9846 });
+    expect(result.engineVersion).toBe(CALC_VERSION);
+    expect(row(result, 'a').byCategory).toEqual({ elettricita: 9847 });
   });
 
   it('due plus unassigned plus the flat charge collected equals the costs that entered (200 random cases)', () => {
@@ -146,6 +163,8 @@ describe('Step 1: values of the specification', () => {
         if (commission !== 0) matches.push(match(item, commission, { part: 'commission' }));
         if (roll < 0.7) expectedTotal += paid + commission;
       }
+      // One owner share for the esercizio, the same on every rate (R3, I5).
+      const quota = cents(int(0, 3000));
       for (let index = 1; index <= 3; index += 1) {
         if (next() < 0.3) continue;
         const coverage = rateCoverage(yearMonth('2026-10'), 3, index);
@@ -156,7 +175,7 @@ describe('Step 1: values of the specification', () => {
           coversTo: coverage.to,
           // Some records carry only last year's settlement, some a rata below the owner share.
           rata: cents(next() < 0.2 ? 0 : next() < 0.2 ? int(1, 1000) : int(0, 60000)),
-          quotaProprieta: cents(int(0, 3000)),
+          quotaProprieta: quota,
           conguaglioPrec: cents(int(-5000, 5000)),
           straordinaria: next() < 0.1,
         });
@@ -229,13 +248,14 @@ describe('Step 1: values of the specification', () => {
 
 describe('Step 2: review focus', () => {
   const settembreOttobre = bill('luce', '2026-09-01', '2026-10-31', 20000);
-  const BERCHET_START = { month: 10, day: 1 };
+  const APT_A_START = { month: 10, day: 1 };
 
   it('puts September in 2025-26 and October in 2026-27 (Review Focus 1)', () => {
-    const before = billsForAnnualita([settembreOttobre], annualitaRange('2025-26', BERCHET_START));
-    const after = billsForAnnualita([settembreOttobre], annualitaRange('2026-27', BERCHET_START));
-    expect(before).toEqual([{ month: '2026-09', amount: 10000, bill: settembreOttobre }]);
-    expect(after).toEqual([{ month: '2026-10', amount: 10000, bill: settembreOttobre }]);
+    const before = billsForAnnualita([settembreOttobre], annualitaRange('2025-26', APT_A_START));
+    const after = billsForAnnualita([settembreOttobre], annualitaRange('2026-27', APT_A_START));
+    // 30 and 31 days of 61 (B2).
+    expect(before).toEqual([{ month: '2026-09', amount: 9837, bill: settembreOttobre }]);
+    expect(after).toEqual([{ month: '2026-10', amount: 10163, bill: settembreOttobre }]);
   });
 
   it('sends a month without tenants to unassigned, without NaN (Review Focus 2)', () => {
@@ -245,9 +265,11 @@ describe('Step 2: review focus', () => {
       matches: [match(luce, 20000)],
       tenancies: [tenancy('a', '2026-11', undefined)],
     });
-    // October: nobody, 100,00 € to the owner; November: 25,00 € to A, 75,00 € to empty beds.
-    expect(row(result, 'a').spese).toBe(2500);
-    expect(result.unassigned).toBe(17500);
+    // By days (B2): October (31 of 61 days, the odd cent) 101,64 € to the owner, nobody present;
+    // November 98,36 € all to A, the only tenant present (plan 21).
+    expect(row(result, 'a').spese).toBe(9836);
+    expect(result.unassigned).toBe(10164);
+    expect(row(result, 'a').spese + result.unassigned).toBe(20000);
     expect(Number.isNaN(result.unassigned)).toBe(false);
   });
 
@@ -256,6 +278,23 @@ describe('Step 2: review focus', () => {
     const result = calc({ bills: [luce], matches: [match(luce, 20000)] });
     expect(result.tenants).toEqual([]);
     expect(result.unassigned).toBe(20000);
+  });
+
+  it('B1: an assumed match stored before B1 is never paid, the bill is «da verificare»', () => {
+    const luce = bill('luce', '2026-10-01', '2026-11-30', 20000);
+    const gas = bill('gas', '2026-10-01', '2026-11-30', 6000, { category: 'gas' });
+    const result = calc({
+      bills: [luce, gas],
+      matches: [match(luce, 20000, { by: 'assumed', transactionId: 'assumed-luce' })],
+      unverified: [{ itemType: 'bill', itemId: 'gas' }],
+      tenancies: FOUR_FULL_YEAR,
+    });
+    expect(result.tenants.map((t) => t.spese)).toEqual([0, 0, 0, 0]);
+    expect(result.unassigned).toBe(0);
+    expect(result.pending).toEqual([
+      { itemType: 'bill', itemId: 'gas', reason: 'da verificare' },
+      { itemType: 'bill', itemId: 'luce', reason: 'da verificare' },
+    ]);
   });
 
   it('lowers the amount due with a credit note', () => {
@@ -348,7 +387,7 @@ describe('Step 2: review focus', () => {
     ]);
   });
 
-  it('without rooms gives the leftover cents to the tenants sorted by id, then empty beds', () => {
+  it('without rooms gives the leftover cents to the tenants sorted by id, none to empty beds', () => {
     const luce = bill('luce', '2026-10-01', '2026-10-31', 103);
     const result = calc({
       bills: [luce],
@@ -356,10 +395,99 @@ describe('Step 2: review focus', () => {
       tenancies: [tenancy('b', '2026-10', undefined), tenancy('a', '2026-10', undefined)],
     });
     expect(result.tenants.map((t) => [t.tenantId, t.spese])).toEqual([
-      ['a', 26],
-      ['b', 26],
+      ['a', 52],
+      ['b', 51],
     ]);
-    expect(result.unassigned).toBe(51);
+    expect(result.unassigned).toBe(0);
+  });
+
+  describe('plan 21: the costs go to the tenants present, decided by user1 on 19 Nov 2026', () => {
+    it('90,00 € of one month, 3 beds, 2 tenants present: 45,00 € each, nothing to the owner', () => {
+      const luce = bill('luce', '2026-10-01', '2026-10-31', 9000);
+      const result = calc({
+        apartment: apartment({ posti: 3 }),
+        bills: [luce],
+        matches: [match(luce, 9000)],
+        tenancies: [tenancy('a', '2026-10', undefined), tenancy('b', '2026-10', undefined)],
+      });
+      expect(result.tenants.map((t) => [t.tenantId, t.spese])).toEqual([
+        ['a', 4500],
+        ['b', 4500],
+      ]);
+      expect(result.unassigned).toBe(0);
+      expect(result.engineVersion).toBe(CALC_VERSION);
+    });
+
+    it('R363: with split beds (a period closed before plan 21) 30,00 each and 30,00 to the owner', () => {
+      const luce = bill('luce', '2026-10-01', '2026-10-31', 9000);
+      const result = calc({
+        apartment: apartment({ posti: 3 }),
+        bills: [luce],
+        matches: [match(luce, 9000)],
+        tenancies: [tenancy('a', '2026-10', undefined), tenancy('b', '2026-10', undefined)],
+        split: splitOfClosing({ engineVersion: '0.1.0' }),
+      });
+      expect(result.tenants.map((t) => t.spese)).toEqual([3000, 3000]);
+      expect(result.unassigned).toBe(3000);
+      expect(result.engineVersion).toBe('0.1.0');
+      expect(splitOfClosing({ engineVersion: CALC_VERSION })).toBe('present');
+      expect(splitOfClosing(undefined)).toBe('present');
+    });
+
+    it('gives the leftover cents to the first tenants present in the order of the rooms', () => {
+      const luce = bill('luce', '2026-10-01', '2026-10-31', 101);
+      const result = calc({
+        apartment: apartment({ posti: 3, rooms: ['Uno', 'Due', 'Tre'] }),
+        bills: [luce],
+        matches: [match(luce, 101)],
+        tenancies: [
+          tenancy('a', '2026-10', undefined, { room: 'Tre' }),
+          tenancy('b', '2026-10', undefined, { room: 'Uno' }),
+        ],
+      });
+      expect(result.tenants.map((t) => [t.tenantId, t.spese])).toEqual([
+        ['a', 50],
+        ['b', 51],
+      ]);
+      expect(result.unassigned).toBe(0);
+    });
+
+    it('a bill over a month with tenants and a month without: the owner bears only the empty one', () => {
+      // 61 days, 31 in October (6000 × 31/61 = 3049,2 → 3050 with the odd cent) and 30 in
+      // November (2950). October: a and b present, 15,25 € each; November: nobody, to the owner.
+      const gas = bill('gas', '2026-10-01', '2026-11-30', 6000, { category: 'gas' });
+      const result = calc({
+        apartment: apartment({ posti: 3 }),
+        bills: [gas],
+        matches: [match(gas, 6000)],
+        tenancies: [tenancy('a', '2026-10', '2026-10'), tenancy('b', '2026-10', '2026-10')],
+      });
+      expect(result.tenants.map((t) => [t.tenantId, t.spese])).toEqual([
+        ['a', 1525],
+        ['b', 1525],
+      ]);
+      expect(result.unassigned).toBe(2950);
+      expect(result.unassignedByBucket.spese).toBe(2950);
+    });
+
+    it('splits the TARI among the tenants present too', () => {
+      const rate = instalment('tari-1', {
+        kind: 'tari',
+        esercizio: '2026',
+        rateCount: 1,
+        rata: cents(900),
+        coversFrom: yearMonth('2026-10'),
+        coversTo: yearMonth('2026-10'),
+      });
+      const result = calc({
+        apartment: apartment({ posti: 3 }),
+        instalments: [rate],
+        matches: [match(rate, 900)],
+        tenancies: [tenancy('a', '2026-10', undefined), tenancy('b', '2026-10', undefined)],
+      });
+      expect(result.tenants.map((t) => t.byCategory.tari)).toEqual([450, 450]);
+      expect(result.unassigned).toBe(0);
+    });
   });
 
   describe('input that cannot be settled (R-C9)', () => {
@@ -556,7 +684,7 @@ describe('Step 3b: items paid in instalments (R3)', () => {
     expect(result.pending).toEqual([]);
   });
 
-  it('assigns September of the December TARI notice to the earlier Berchet lease year', () => {
+  it('assigns September of the December TARI notice to the earlier Appartamento A lease year', () => {
     const terzo = instalment('tari-2025-3', {
       kind: 'tari',
       esercizio: '2025',
@@ -566,10 +694,10 @@ describe('Step 3b: items paid in instalments (R3)', () => {
       coversFrom: yearMonth('2025-09'),
       coversTo: yearMonth('2025-12'),
     });
-    const berchet = apartment({ posti: 5 });
+    const aptA = apartment({ posti: 5 });
     const tenants = ['a', 'b', 'c', 'd', 'e'].map((id) => tenancy(id, '2024-10', undefined));
     const input = {
-      apartment: berchet,
+      apartment: aptA,
       instalments: [terzo],
       matches: [match(terzo, 12186)],
       tenancies: tenants,
@@ -584,7 +712,7 @@ describe('Step 3b: items paid in instalments (R3)', () => {
   });
 
   it('splits a shared TARI by the amount matched to this apartment', () => {
-    const quota = instalment('tari-berchet', {
+    const quota = instalment('tari-app-a', {
       kind: 'tari',
       esercizio: '2027',
       rateIndex: 1,
@@ -665,7 +793,7 @@ describe('Step 3c: flat charge (R4)', () => {
     expect(collectedForfait({ tenancies: one, payments, months })[0]?.forfaitCollected).toBe(0);
   });
 
-  const berchet = [
+  const aptA = [
     tenancy('a', '2026-10', undefined, { monthlyRent: cents(45000) }),
     ...['b', 'c', 'd', 'e'].map((id) =>
       tenancy(id, '2026-10', undefined, { monthlyRent: cents(35000) }),
@@ -675,7 +803,7 @@ describe('Step 3c: flat charge (R4)', () => {
   it('gives no warning when the rents and flat charges add up to the contract', () => {
     const result = calc({
       apartment: apartment({ posti: 5, contrattoMensile: cents(200000) }),
-      tenancies: berchet,
+      tenancies: aptA,
     });
     expect(result.warnings).toEqual([]);
   });
@@ -684,7 +812,7 @@ describe('Step 3c: flat charge (R4)', () => {
     const luce = bill('luce', '2026-10-01', '2026-10-31', 50000);
     const result = calc({
       apartment: apartment({ posti: 5, contrattoMensile: cents(199000) }),
-      tenancies: berchet,
+      tenancies: aptA,
       bills: [luce],
       matches: [match(luce, 50000)],
     });
@@ -694,8 +822,95 @@ describe('Step 3c: flat charge (R4)', () => {
     expect(row(result, 'a').spese).toBe(10000);
   });
 
-  it('Lovarini: one period for the whole contract with two takeovers', () => {
-    const lovarini = apartment({
+  // R34 on the contract's rent history (user1's answer to question 2 of plan 7, R180).
+  const lease = (overrides: Record<string, unknown> = {}) =>
+    ContractSchema.parse({
+      id: 'c1',
+      v: 1,
+      rev: 1,
+      apartmentId: 'apt',
+      type: '1+1',
+      start: '2026-10',
+      end: '2027-09',
+      settlement: 'annuale',
+      rent: [
+        { from: '2026-10', monthlyRent: 180000, monthlyAdvance: 10000 },
+        { from: '2027-01', monthlyRent: 190000, monthlyAdvance: 10000 },
+      ],
+      ...overrides,
+    });
+  const entry = (from: string, monthlyRent: number) => [
+    { from, monthlyRent, monthlyAdvance: 10000 },
+  ];
+
+  it('checks each month against the rent of the live contract covering it (R34)', () => {
+    // The renewal in 2027-01 adds up to the tenancies: one warning, for the months before it.
+    const result = calc({
+      apartment: apartment({ posti: 5, contrattoMensile: cents(150000) }),
+      tenancies: aptA,
+      contracts: [lease()],
+    });
+    expect(result.warnings).toEqual([
+      { code: 'contratto-mensile', expected: 190000, actual: 200000 },
+    ]);
+  });
+
+  it('falls back to contrattoMensile outside the contracts and their rent (R34)', () => {
+    const result = calc({
+      apartment: apartment({ posti: 5, contrattoMensile: cents(150000) }),
+      tenancies: aptA,
+      contracts: [
+        lease({ start: '2026-11', rent: entry('2026-12', 190000) }),
+        lease({ id: 'gone', deleted: true, rent: entry('2026-10', 1) }),
+        lease({ id: 'other', apartmentId: 'app-b' }),
+      ],
+    });
+    // 2026-10 outside c1 and 2026-11 before its first entry: both contrattoMensile, one warning.
+    expect(result.warnings).toEqual([
+      { code: 'contratto-mensile', expected: 150000, actual: 200000 },
+    ]);
+  });
+
+  it('on the same start the first id wins; an older contract when the latest has no entry', () => {
+    const tie = calc({
+      apartment: apartment({ posti: 5 }),
+      tenancies: aptA,
+      contracts: [
+        lease({ id: 'c2', rent: entry('2026-10', 1) }),
+        lease({ id: 'c1', rent: entry('2026-10', 170000) }),
+      ],
+    });
+    expect(tie.warnings).toEqual([{ code: 'contratto-mensile', expected: 180000, actual: 200000 }]);
+    const older = calc({
+      apartment: apartment({ posti: 5, contrattoMensile: cents(150000) }),
+      tenancies: aptA,
+      contracts: [
+        lease({ id: 'new', start: '2026-10', rent: entry('2027-01', 190000) }),
+        lease({ id: 'old', start: '2026-09', rent: entry('2026-09', 170000) }),
+      ],
+    });
+    // 2026-10..12: `new` has no entry yet, so `old` (180000); from 2027-01 `new` (200000).
+    expect(older.warnings).toEqual([
+      { code: 'contratto-mensile', expected: 180000, actual: 200000 },
+    ]);
+  });
+
+  it('takes the contract with the latest start when two live ones cover a month (R34)', () => {
+    const result = calc({
+      apartment: apartment({ posti: 5 }),
+      tenancies: aptA,
+      contracts: [
+        lease({ rent: entry('2026-10', 170000) }),
+        lease({ id: 'c0', start: '2026-09', rent: entry('2026-09', 1) }),
+      ],
+    });
+    expect(result.warnings).toEqual([
+      { code: 'contratto-mensile', expected: 180000, actual: 200000 },
+    ]);
+  });
+
+  it('Appartamento B: one period for the whole contract with two takeovers', () => {
+    const aptB = apartment({
       posti: 4,
       rooms: ['R1', 'R2', 'R3', 'R4'],
       annualitaStart: { month: 4, day: 1 },
@@ -709,7 +924,7 @@ describe('Step 3c: flat charge (R4)', () => {
       tenancy('y2', '2025-10', '2029-03', { room: 'R3' }),
       tenancy('z', '2024-04', '2029-03', { room: 'R4' }),
     ];
-    // 4.000,00 € a month over 60 months, and last year's condominium settlement of 2025-26.
+    // 2.400,00 € over 60 months, by days (B2), and last year's condominium settlement of 2025-26.
     const acqua = bill('acqua', '2024-04-01', '2029-03-31', 240000, { category: 'acqua' });
     const conguaglio = instalment('cond-2025-26-1', {
       esercizio: '2025-26',
@@ -720,7 +935,7 @@ describe('Step 3c: flat charge (R4)', () => {
       conguaglioPrec: cents(4800),
     });
     const result = calc({
-      apartment: lovarini,
+      apartment: aptB,
       period: period('2024-04', '2029-03', '2024-29'),
       bills: [acqua],
       instalments: [conguaglio],
@@ -733,18 +948,18 @@ describe('Step 3c: flat charge (R4)', () => {
       t.condominio.conguaglioPrec,
     ]);
     expect(view).toEqual([
-      ['w1', 24000, 1100],
-      ['w2', 36000, 100],
-      ['x', 60000, 1200],
-      ['y1', 18000, 500],
-      ['y2', 42000, 700],
-      ['z', 60000, 1200],
+      ['w1', 23995, 1100],
+      ['w2', 36024, 100],
+      ['x', 60018, 1200],
+      ['y1', 18012, 500],
+      ['y2', 41982, 700],
+      ['z', 59969, 1200],
     ]);
   });
 });
 
 describe('Step 3d: supplementary settlement (R5)', () => {
-  const berchet = apartment({ posti: 5 });
+  const aptA = apartment({ posti: 5 });
   const annualita = period('2024-10', '2025-09', '2024-25');
   const tenancies = [
     ...['a', 'b', 'c', 'e'].map((id) => tenancy(id, '2024-10', undefined)),
@@ -752,7 +967,7 @@ describe('Step 3d: supplementary settlement (R5)', () => {
     tenancy('f', '2025-09', undefined),
   ];
   const internet = bill('internet', '2024-10-01', '2024-10-31', 3000, { category: 'internet' });
-  const base = { apartment: berchet, period: annualita, tenancies, instalments: [], payments: [] };
+  const base = { apartment: aptA, period: annualita, tenancies, instalments: [], payments: [] };
   const snapshot = calcConguaglio({ ...base, bills: [internet], matches: [match(internet, 3000)] });
   const frozen = structuredClone(snapshot);
   const asOf = isoDate('2025-11-20');
@@ -779,12 +994,13 @@ describe('Step 3d: supplementary settlement (R5)', () => {
   it('splits a late bill among those present in its months, departed tenants included', () => {
     const result = late(9000);
     expect(result.tenants.map((t) => [t.tenantId, t.delta, t.departed, t.action])).toEqual([
-      ['a', 1800, false, 'da-pagare'],
-      ['b', 1800, false, 'da-pagare'],
-      ['c', 1800, false, 'da-pagare'],
-      ['d', 1200, true, 'da-trattenere-o-richiedere'],
-      ['e', 1800, false, 'da-pagare'],
-      ['f', 600, false, 'da-pagare'],
+      // By days (B2): July 30,33 €, August 30,33 €, September 29,34 €.
+      ['a', 1801, false, 'da-pagare'],
+      ['b', 1801, false, 'da-pagare'],
+      ['c', 1801, false, 'da-pagare'],
+      ['d', 1212, true, 'da-trattenere-o-richiedere'],
+      ['e', 1799, false, 'da-pagare'],
+      ['f', 586, false, 'da-pagare'],
     ]);
     expect(sum(result.tenants.map((t) => t.delta))).toBe(9000);
     expect(result.unassignedDelta).toBe(0);
@@ -794,12 +1010,12 @@ describe('Step 3d: supplementary settlement (R5)', () => {
   it('refunds a late credit note to the same tenants', () => {
     const result = late(-9000);
     expect(result.tenants.map((t) => [t.tenantId, t.delta, t.action])).toEqual([
-      ['a', -1800, 'da-rimborsare'],
-      ['b', -1800, 'da-rimborsare'],
-      ['c', -1800, 'da-rimborsare'],
-      ['d', -1200, 'da-rimborsare'],
-      ['e', -1800, 'da-rimborsare'],
-      ['f', -600, 'da-rimborsare'],
+      ['a', -1801, 'da-rimborsare'],
+      ['b', -1801, 'da-rimborsare'],
+      ['c', -1801, 'da-rimborsare'],
+      ['d', -1212, 'da-rimborsare'],
+      ['e', -1799, 'da-rimborsare'],
+      ['f', -586, 'da-rimborsare'],
     ]);
   });
 
@@ -814,7 +1030,7 @@ describe('Step 3d: supplementary settlement (R5)', () => {
     expect(result.unassignedDelta).toBe(0);
   });
 
-  it('ignores the flat charge and last year condominium settlement, and reports empty beds', () => {
+  it('ignores the flat charge and last year condominium settlement, and reports the share of the owner', () => {
     const empty = calcConguaglio({ ...base, tenancies: [], bills: [], matches: [] });
     const withOnlyCosts = {
       ...empty,
@@ -858,21 +1074,17 @@ describe('Step 3d: supplementary settlement (R5)', () => {
     });
     expect(result.tenants.find((t) => t.tenantId === 'd')).toEqual({
       tenantId: 'd',
-      delta: 1200,
+      delta: 1212,
       departed: true,
       action: 'da-trattenere-o-richiedere',
     });
   });
 
   it('adds up to the net cost of a late condominium instalment, last year settlement left out', () => {
-    // 4 beds, one empty from August; condominium year October-September like the lease year.
+    // 4 beds, all empty from August (plan 21: only a month with nobody present reaches the owner);
+    // condominium year October-September like the lease year.
     const apt = apartment({ posti: 4, condominioStart: { month: 10, day: 1 } });
-    const people = [
-      tenancy('a', '2024-10', undefined),
-      tenancy('b', '2024-10', undefined),
-      tenancy('c', '2024-10', undefined),
-      tenancy('d', '2024-10', '2025-07'),
-    ];
+    const people = ['a', 'b', 'c', 'd'].map((id) => tenancy(id, '2024-10', '2025-07'));
     const rata = instalment('cond-3', {
       esercizio: '2024-25',
       rateIndex: 3,
@@ -983,5 +1195,42 @@ describe('Step 3e: closing the period and commission', () => {
     });
     expect(result.tenants.every((t) => t.commissione === 0)).toBe(true);
     expect(result.pending).toEqual([{ itemType: 'bill', itemId: 'luce' }]);
+  });
+});
+
+describe('the contract data of plan 7 leaves the settlement periods unchanged (Review Focus 4)', () => {
+  // A regression guard of settlementPeriods only: calcConguaglio takes no contract, so the new
+  // fields can reach the settlement only through the periods (question 2 of plan 7 is open).
+  it('same periods, hence the same result, with and without the new contract fields', () => {
+    const plain = ContractSchema.parse({
+      id: 'ctr',
+      v: 1,
+      rev: 1,
+      apartmentId: 'apt',
+      type: '1+1',
+      start: '2026-10',
+      end: '2027-09',
+      settlement: 'annuale',
+    });
+    const full = ContractSchema.parse({
+      ...plain,
+      agreedRent: true,
+      forStudents: true,
+      durationMonths: 12,
+      taxRegime: 'cedolare',
+      cedolareRateBp: 1000,
+      tenancyIds: ['a'],
+      rent: [{ from: '2026-10', monthlyRent: 999000, monthlyAdvance: 1000 }],
+    });
+    const settle = (contract: typeof plain) =>
+      settlementPeriods(contract, apartment().annualitaStart).map((p) =>
+        calc({
+          period: period(p.from, p.to, p.label),
+          bills: [bill('luce', '2026-10-01', '2027-09-30', 40000)],
+          tenancies: FOUR_FULL_YEAR,
+          apartment: apartment({ contrattoMensile: cents(160000) }),
+        }),
+      );
+    expect(settle(full)).toEqual(settle(plain));
   });
 });

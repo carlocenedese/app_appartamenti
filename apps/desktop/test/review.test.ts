@@ -1,0 +1,355 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ExtractionResultSchema } from '@bollette/core';
+import type { ExtractionResult } from '@bollette/core';
+import type { PdfRenderer } from '../src/pdf-view';
+import { renderReview } from '../src/review';
+import type { ReviewInput } from '../src/review';
+import type { ConfirmResult, ReviewDoc } from '../src/review-data';
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const source = (page: number) => ({
+  page,
+  box: [10, 20, 110, 40] as [number, number, number, number],
+  text: 't',
+});
+
+function reading(): ExtractionResult {
+  return ExtractionResultSchema.parse({
+    v: 1,
+    engineVersion: '0.1.0',
+    fileHash: 'a'.repeat(64),
+    fileName: 'gas.pdf',
+    pages: 2,
+    pageRange: [1, 2],
+    status: 'da-confermare',
+    profileId: 'p',
+    profileRev: 1,
+    kind: 'bill',
+    documentKind: 'bill',
+    category: 'gas',
+    fields: {
+      supplier: { value: 'Gasnova', confidence: 'high', source: source(1) },
+      dueDate: { value: '2026-12-20', confidence: 'medium', source: source(2) },
+      periodStart: { value: '2026-10-01', confidence: 'high', source: source(1) },
+      periodEnd: { value: '2026-10-31', confidence: 'high', source: source(1) },
+      amount: { value: 4620, confidence: 'high', source: source(1) },
+    },
+    parts: [],
+    identifiers: [],
+    checks: [],
+    warnings: [],
+    textSource: 'pdf',
+    ocrPages: [],
+  });
+}
+const doc = (over: Partial<ReviewDoc> = {}): ReviewDoc => ({
+  pendingId: 'doc-1',
+  apartmentId: 'a1',
+  apartmentName: 'Appartamento Uno',
+  path: 'AppartamentoUno/Da_smistare/gas.pdf',
+  fileName: 'gas.pdf',
+  bytes: new Uint8Array([1]),
+  reading: reading(),
+  reasons: ['Fornitore da confermare.'],
+  checks: [
+    { code: 'consumption-alarm', severity: 'warn', message: 'Allarme consumi: importo +38,00 %.' },
+  ],
+  ...over,
+});
+
+let outlet: HTMLElement;
+let pdf: { render: ReturnType<typeof vi.fn> } & PdfRenderer;
+let input: ReviewInput & {
+  onShow: ReturnType<typeof vi.fn>;
+  onConfirm: ReturnType<typeof vi.fn>;
+  onDismiss: ReturnType<typeof vi.fn>;
+  onDone: ReturnType<typeof vi.fn>;
+  toast: ReturnType<typeof vi.fn>;
+};
+beforeEach(() => {
+  outlet = document.createElement('div');
+  document.body.replaceChildren(outlet);
+  // No document: what was typed in the test before goes.
+  renderReview(document.createElement('div'), { docs: [] } as unknown as ReviewInput);
+  pdf = { render: vi.fn(() => Promise.resolve({ pages: 2 })) };
+  input = {
+    docs: [doc(), doc({ pendingId: 'doc-2' })],
+    index: 0,
+    apartments: [
+      { id: 'a1', name: 'Appartamento Uno' },
+      { id: 'a2', name: 'Appartamento Due' },
+    ],
+    pdf,
+    onShow: vi.fn<(index: number) => void>(),
+    onConfirm: vi.fn(() =>
+      Promise.resolve<ConfirmResult>({
+        status: 'saved',
+        apartmentName: 'Appartamento Uno',
+        moved: true,
+      }),
+    ),
+    onDismiss: vi.fn(() => Promise.resolve(true)),
+    onDone: vi.fn<() => void>(),
+    toast: vi.fn<(text: string) => void>(),
+  };
+});
+const draw = () => renderReview(outlet, input);
+const button = (name: string) =>
+  [...outlet.querySelectorAll('button')].find((b) => b.textContent === name) as HTMLButtonElement;
+const field = (name: string) =>
+  outlet.querySelector<HTMLInputElement>(`#campo-${name}`) as HTMLInputElement;
+
+describe('renderReview', () => {
+  it('says there is nothing to review', () => {
+    input.docs = [];
+    draw();
+    expect(outlet.querySelector('h1')?.textContent).toBe('Da rivedere');
+    expect(outlet.querySelector('.empty-state h2')?.textContent).toBe('Niente da rivedere');
+  });
+
+  it('shows one document at a time, with where it is in the list', () => {
+    draw();
+    expect(outlet.querySelector('.page-head .muted')?.textContent).toMatch(
+      /^Due voci aspettano la tua conferma/,
+    );
+    expect(outlet.querySelector('.review-position')?.textContent).toBe('Documento 1 di 2');
+    expect(button('Precedente').disabled).toBe(true);
+    button('Successivo').click();
+    expect(input.onShow).toHaveBeenCalledWith(1);
+  });
+
+  it('puts the fields to check first, with labels, required marks and their sign', () => {
+    draw();
+    const groups = [...outlet.querySelectorAll('.review-form .overline')].map((p) => p.textContent);
+    expect(groups).toEqual(['Da controllare', 'Letti con sicurezza']);
+    const labels = [...outlet.querySelectorAll('.field-label')].map((l) => l.textContent);
+    expect(labels.slice(0, 3)).toEqual(['Numero fattura', 'Data di emissione', 'Scadenza']);
+    expect(labels).toContain('Importo *');
+    expect(field('dueDate').value).toBe('20/12/2026');
+    expect(field('amount').value).toBe('€ 46,20');
+    expect(outlet.textContent).toContain('* Campo obbligatorio');
+    expect(outlet.querySelector('.banner-attention')?.textContent).toContain('Allarme consumi');
+  });
+
+  it('shows the page of the field in focus, with its box', async () => {
+    draw();
+    await flush();
+    pdf.render.mockClear();
+    field('dueDate').dispatchEvent(new Event('focus'));
+    expect(pdf.render.mock.calls[0]?.slice(2)).toEqual([2, [10, 20, 110, 40]]);
+  });
+
+  it('checks a field when the person leaves it', () => {
+    draw();
+    field('dueDate').value = '2O/12/2026';
+    field('dueDate').dispatchEvent(new Event('blur'));
+    expect(outlet.querySelector('#campo-dueDate-errore')?.textContent).toBe(
+      'Scrivi una data come 20/12/2026.',
+    );
+    expect(field('dueDate').getAttribute('aria-invalid')).toBe('true');
+    expect(field('dueDate').getAttribute('aria-describedby')).toBe(
+      'campo-dueDate-segno campo-dueDate-errore',
+    );
+    // A field read with confidence and now in error is described by its error alone.
+    const supplier = field('supplier') as HTMLInputElement;
+    supplier.value = '';
+    supplier.dispatchEvent(new Event('blur'));
+    expect(supplier.getAttribute('aria-describedby')).toBe('campo-supplier-errore');
+    field('dueDate').value = '20/12/2026';
+    field('dueDate').dispatchEvent(new Event('blur'));
+    expect(field('dueDate').hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('reads the end of the period against its start when the person leaves it', () => {
+    draw();
+    field('periodStart').value = '01/12/2026';
+    field('periodEnd').value = '01/11/2026';
+    field('periodEnd').dispatchEvent(new Event('blur'));
+    expect(outlet.querySelector('#campo-periodEnd-errore')?.textContent).toBe(
+      'Il periodo finisce prima di cominciare.',
+    );
+    // Said under the end also when the start is the one left, and gone when the start is fixed.
+    field('periodStart').value = '01/10/2026';
+    field('periodStart').dispatchEvent(new Event('blur'));
+    expect(outlet.querySelector('#campo-periodEnd-errore')?.textContent).toBe('');
+    expect(field('periodEnd').hasAttribute('aria-invalid')).toBe(false);
+    field('periodStart').value = '01/12/2026';
+    field('periodStart').dispatchEvent(new Event('blur'));
+    expect(outlet.querySelector('#campo-periodEnd-errore')?.textContent).toBe(
+      'Il periodo finisce prima di cominciare.',
+    );
+    expect(outlet.querySelector('#campo-periodStart-errore')?.textContent).toBe('');
+    // An end that does not read keeps its own error, whatever the start.
+    field('periodEnd').value = '31/11/2026';
+    field('periodEnd').dispatchEvent(new Event('blur'));
+    field('periodStart').dispatchEvent(new Event('blur'));
+    expect(outlet.querySelector('#campo-periodEnd-errore')?.textContent).toMatch(
+      /^Scrivi una data/,
+    );
+  });
+
+  it('keeps what was typed when the document comes back, and has nothing to skip to alone', () => {
+    draw();
+    field('supplier').value = 'Luce Nuova';
+    field('supplier').dispatchEvent(new Event('input'));
+    draw();
+    expect(field('supplier').value).toBe('Luce Nuova');
+    expect(button('Salta per ora').disabled).toBe(false);
+    // The list read again gives new objects: what was typed follows the document, not the object.
+    input.docs = [doc()];
+    draw();
+    expect(field('supplier').value).toBe('Luce Nuova');
+    expect(button('Salta per ora').disabled).toBe(true);
+    // Gone from the list, it takes what was typed with it.
+    input.docs = [doc({ pendingId: 'doc-2' })];
+    draw();
+    input.docs = [doc()];
+    draw();
+    expect(field('supplier').value).not.toBe('Luce Nuova');
+  });
+
+  it('confirms with the corrections and the apartment chosen, then moves on', async () => {
+    draw();
+    field('dueDate').value = '21/12/2026';
+    (outlet.querySelector('#campo-appartamento') as HTMLSelectElement).value = 'a2';
+    button('Conferma la bolletta').click();
+    await flush();
+    expect(input.onConfirm).toHaveBeenCalledWith(input.docs[0], {
+      apartmentId: 'a2',
+      corrections: { dueDate: '2026-12-21' },
+    });
+    expect(input.toast).toHaveBeenCalledWith('Bolletta salvata in Appartamento Uno.');
+    expect(input.onDone).toHaveBeenCalledOnce();
+  });
+
+  it('does not confirm with a field to fix, and goes to it', () => {
+    draw();
+    field('amount').value = 'tanto';
+    button('Conferma la bolletta').click();
+    expect(input.onConfirm).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field('amount'));
+  });
+
+  it('says why the core refused, and keeps the document', async () => {
+    input.onConfirm.mockResolvedValueOnce({
+      status: 'rejected',
+      reason: 'Il periodo finisce prima di cominciare.',
+    });
+    draw();
+    button('Conferma la bolletta').click();
+    await flush();
+    expect(outlet.querySelector('.review-fields [role="alert"]')?.textContent).toBe(
+      'Il periodo finisce prima di cominciare.',
+    );
+    expect(input.onDone).not.toHaveBeenCalled();
+    expect(button('Conferma la bolletta').disabled).toBe(false);
+  });
+
+  it('sets a document aside, or skips to the next', async () => {
+    draw();
+    button('Salta per ora').click();
+    expect(input.onShow).toHaveBeenCalledWith(1);
+    button('Non è una bolletta').click();
+    await flush();
+    expect(input.onDismiss).toHaveBeenCalledWith(input.docs[0]);
+    expect(input.toast).toHaveBeenCalledWith('Documento messo da parte: non è una bolletta.');
+    expect(input.onDone).toHaveBeenCalledOnce();
+  });
+
+  it('says when the PDF of a document is not found, and still lets it be set aside', async () => {
+    input.docs = [doc({ problem: 'not-found', reading: undefined, bytes: undefined })];
+    draw();
+    expect(outlet.textContent).toContain('Non trovo il PDF di questo documento');
+    expect(button('Conferma la bolletta')).toBeUndefined();
+    expect(button('Salta per ora').disabled).toBe(true);
+    button('Non è una bolletta').click();
+    await flush();
+    expect(input.toast).toHaveBeenCalledWith('Documento messo da parte: non è una bolletta.');
+    expect(input.onDone).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the fields when the preview cannot be drawn', async () => {
+    pdf.render.mockRejectedValueOnce(new Error('canvas'));
+    draw();
+    await flush();
+    expect(outlet.querySelector('.pdf-page')?.textContent).toMatch(
+      /^L'anteprima non si può mostrare/,
+    );
+    expect(field('amount')).not.toBeNull();
+  });
+
+  it('puts the keyboard on the document shown after an action, not on the first opening', async () => {
+    draw();
+    expect(document.activeElement).not.toBe(outlet.querySelector('.review-position'));
+    button('Conferma la bolletta').focus();
+    input.onDone.mockImplementation(() => renderReview(outlet, { ...input, focusOnDraw: true }));
+    button('Conferma la bolletta').click();
+    await flush();
+    expect(document.activeElement).toBe(outlet.querySelector('.review-position'));
+  });
+
+  it('tells a possible duplicate from a sure one', async () => {
+    input.onConfirm.mockResolvedValueOnce({ status: 'possible-duplicate' });
+    draw();
+    button('Conferma la bolletta').click();
+    await flush();
+    expect(outlet.querySelector('.review-fields [role="alert"]')?.textContent).toMatch(/^Forse/);
+  });
+
+  it('shows a TARI notice as read and confirms it as it is', async () => {
+    const tari = reading();
+    input.docs = [
+      doc({ reading: { ...tari, kind: 'tari', documentKind: 'tari', category: null } }),
+    ];
+    draw();
+    expect(field('amount').disabled).toBe(true);
+    // It says what it is and why its fields do not change.
+    expect(outlet.querySelector('.review-nav .muted')?.textContent).toMatch(/^Avviso TARI/);
+    expect(outlet.textContent).toContain(
+      "I dati letti di un avviso TARI non si cambiano: scegli solo l'appartamento.",
+    );
+    // Only the apartment is chosen; the read fields carry no mark of required.
+    expect(outlet.querySelector<HTMLSelectElement>('#campo-appartamento')?.disabled).toBe(false);
+    expect(outlet.querySelector('label[for="campo-amount"]')?.textContent).toBe('Importo');
+    // Nor a hint to fill in what cannot be changed.
+    const empty = field('issueDate').closest('.field');
+    expect(empty).not.toBeNull();
+    expect(empty?.querySelector('.field-help')).toBeNull();
+    input.onConfirm.mockResolvedValueOnce({
+      status: 'saved',
+      apartmentName: 'Appartamento Uno',
+      moved: false,
+    });
+    button("Conferma l'avviso").click();
+    await flush();
+    expect(input.onConfirm).toHaveBeenCalledWith(input.docs[0], {
+      apartmentId: 'a1',
+      corrections: {},
+    });
+    // Its PDF is never moved: no word of Da_smistare.
+    expect(input.toast).toHaveBeenCalledWith('Avviso TARI salvato in Appartamento Uno.');
+  });
+
+  it('keeps the preview of the field in focus when an older one arrives late', async () => {
+    let late: () => void = () => undefined;
+    pdf.render.mockImplementationOnce(
+      (container: HTMLElement) =>
+        new Promise((resolve) => {
+          late = () => {
+            container.textContent = 'vecchia';
+            resolve({ pages: 2 });
+          };
+        }),
+    );
+    pdf.render.mockImplementationOnce((container: HTMLElement) => {
+      container.textContent = 'nuova';
+      return Promise.resolve({ pages: 2 });
+    });
+    draw();
+    field('supplier').dispatchEvent(new Event('focus'));
+    await flush();
+    late();
+    await flush();
+    expect(outlet.querySelector('.pdf-page')?.textContent).toBe('nuova');
+  });
+});

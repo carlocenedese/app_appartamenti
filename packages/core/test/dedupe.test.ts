@@ -11,6 +11,7 @@ import {
   readJournal,
   recordPath,
   registerBill,
+  samePages,
   transactionKey,
 } from '../src/index';
 import type { Bill } from '../src/index';
@@ -101,7 +102,7 @@ describe('registerBill', () => {
       store,
       newBill('bill-1'),
       pdf,
-      'carlo',
+      'user1',
       tickingClock(),
       idSequence(),
     );
@@ -127,7 +128,7 @@ describe('registerBill', () => {
     const [operation] = operations;
     expect(operation).toMatchObject({
       id: 'op-001',
-      profileId: 'carlo',
+      profileId: 'user1',
       kind: 'register-bill',
       apartmentId: 'apt-1',
       summary: 'Registrata bolletta Fornitore Luce 2025-12-01–2026-01-31',
@@ -144,7 +145,7 @@ describe('registerBill', () => {
   it('refuses the same file a second time: duplicate, with the id of the first, nothing written', async () => {
     const store = new MemoryStore();
     const pdf = bytes('pdf-1');
-    await registerBill(store, newBill('bill-1'), pdf, 'carlo', tickingClock(), idSequence());
+    await registerBill(store, newBill('bill-1'), pdf, 'user1', tickingClock(), idSequence());
     const newId = idSequence('later');
 
     // Even with other details: the same bytes are the same document.
@@ -152,7 +153,7 @@ describe('registerBill', () => {
       store,
       newBill('bill-2', { supplier: 'Altro', amount: cents(1) }),
       pdf,
-      'carlo',
+      'user1',
       tickingClock(),
       newId,
     );
@@ -169,7 +170,7 @@ describe('registerBill', () => {
       store,
       newBill('bill-1'),
       bytes('pdf-1'),
-      'carlo',
+      'user1',
       tickingClock(),
       idSequence(),
     );
@@ -179,7 +180,7 @@ describe('registerBill', () => {
       store,
       newBill('bill-2'),
       bytes('pdf-1, downloaded again'),
-      'carlo',
+      'user1',
       tickingClock(),
       idSequence('later'),
     );
@@ -197,7 +198,7 @@ describe('registerBill', () => {
         store,
         newBill(id, extra),
         bytes(`pdf-of-${id}`),
-        'carlo',
+        'user1',
         tickingClock(),
         idSequence(`op-${id}`),
       );
@@ -226,7 +227,7 @@ describe('registerBill', () => {
       store,
       newBill('bill-2', { number: undefined }),
       bytes('pdf-2'),
-      'carlo',
+      'user1',
       tickingClock(),
       idSequence(),
     );
@@ -249,7 +250,7 @@ describe('registerBill', () => {
       store,
       newBill('bill-2', extra),
       bytes('pdf-2'),
-      'carlo',
+      'user1',
       tickingClock(),
       idSequence(),
     );
@@ -273,7 +274,7 @@ describe('registerBill', () => {
         issueDate: isoDate('2026-02-05'),
       }),
       bytes('pdf-2'),
-      'carlo',
+      'user1',
       tickingClock(),
       idSequence(),
     );
@@ -294,7 +295,7 @@ describe('registerBill', () => {
       store,
       newBill('bill-new'),
       pdfB,
-      'carlo',
+      'user1',
       tickingClock(),
       idSequence(),
     );
@@ -310,7 +311,7 @@ describe('registerBill', () => {
     await putBill(store, 'bill-a', { fileHash });
     await putBill(store, 'bill-b', { fileHash });
     expect(
-      await registerBill(store, newBill('bill-new'), pdf, 'carlo', tickingClock(), idSequence()),
+      await registerBill(store, newBill('bill-new'), pdf, 'user1', tickingClock(), idSequence()),
     ).toEqual({ status: 'duplicate', existingId: 'bill-a' });
 
     const other = new MemoryStore();
@@ -322,7 +323,7 @@ describe('registerBill', () => {
         other,
         newBill('bill-new'),
         bytes('x'),
-        'carlo',
+        'user1',
         tickingClock(),
         idSequence(),
       ),
@@ -338,7 +339,7 @@ describe('registerBill', () => {
       store,
       newBill('bill-2'),
       pdf,
-      'carlo',
+      'user1',
       tickingClock(),
       idSequence(),
     );
@@ -355,7 +356,7 @@ describe('registerBill', () => {
         store,
         newBill('bill-1', { periodStart: isoDate('2026-02-01'), periodEnd: isoDate('2026-01-01') }),
         bytes('pdf-1'),
-        'carlo',
+        'user1',
         tickingClock(),
         idSequence(),
       ),
@@ -365,7 +366,7 @@ describe('registerBill', () => {
         store,
         newBill('bill-1', { supplier: '' }),
         bytes('pdf-1'),
-        'carlo',
+        'user1',
         tickingClock(),
         idSequence(),
       ),
@@ -385,7 +386,7 @@ describe('registerBill', () => {
         store,
         newBill('bill-1', { supplier: 'Fornitore Gas' }),
         bytes('pdf-2'),
-        'carlo',
+        'user1',
         tickingClock(),
         idSequence(),
       ),
@@ -421,7 +422,7 @@ describe('registerBill: kind of the operation', () => {
       store,
       newBill('bill-1'),
       bytes('%PDF luce'),
-      'carlo',
+      'user1',
       tickingClock(),
       idSequence(),
       { kind: 'bill.register-auto' },
@@ -444,6 +445,22 @@ describe('transactionKey', () => {
     const key = await transactionKey(base, 0);
     expect(key).toMatch(HEX_64);
     expect(await transactionKey({ ...base }, 0)).toBe(key);
+  });
+
+  it('keeps the fingerprint of a debit without an account (value pinned before accounts)', async () => {
+    expect(await transactionKey(base, 0)).toBe(
+      '58cdf85ecbd5c0a78c2ebca21605f124a6d8d150e15d594726e1945c62dbb716',
+    );
+  });
+
+  it('tells two accounts of one apartment apart, and an account from none', async () => {
+    const keys = await Promise.all([
+      transactionKey({ ...base, accountId: 'acc-1' }, 0),
+      transactionKey({ ...base, accountId: 'acc-2' }, 0),
+      transactionKey(base, 0),
+    ]);
+    expect(new Set(keys).size).toBe(3);
+    expect(await transactionKey({ ...base, accountId: 'acc-1' }, 0)).toBe(keys[0]);
   });
 
   it('changes with each part of the debit and with the occurrence', async () => {
@@ -546,6 +563,23 @@ describe('keyTransactions', () => {
     ]);
   });
 
+  it('numbers identical rows of one account 0, 1, 2 and keeps them when a fourth is added', async () => {
+    const same = row('2026-03-05', -6300, 'Addebito SDD Luce', { accountId: 'acc-1' });
+    const three = await idsOf([same, same, same]);
+    const four = await idsOf([same, same, same, same]);
+    const debit = { ...same };
+    expect(three).toEqual([
+      await transactionKey(debit, 0),
+      await transactionKey(debit, 1),
+      await transactionKey(debit, 2),
+    ]);
+    expect(four.slice(0, 3)).toEqual(three);
+    expect(new Set(four).size).toBe(4);
+    // The same row on another account of the apartment starts again from 0, with another id.
+    const other = await idsOf([{ ...same, accountId: 'acc-2' }]);
+    expect(other[0]).not.toBe(three[0]);
+  });
+
   it('counts the occurrences within identical debits only, and in input order', async () => {
     const luce = row('2026-03-05', -6300, 'Addebito SDD Luce');
     const gas = row('2026-03-05', -6300, 'Addebito SDD Gas');
@@ -622,5 +656,24 @@ describe('keyTransactions', () => {
     await expect(
       keyTransactions([row('2026-03-05', -6300, 'Addebito SDD Luce', { statementHash: '' })]),
     ).rejects.toThrow(/statementHash/);
+  });
+});
+
+describe('samePages', () => {
+  const doc = (a: number, b: number) => ({
+    pages: [a, b] as [number, number],
+    documentKind: 'bill' as const,
+  });
+  it('compares page ranges; a record without one covers the whole file', () => {
+    expect(samePages(doc(1, 2), doc(1, 2))).toBe('same');
+    expect(samePages(doc(1, 2), doc(2, 3))).toBe('overlap');
+    expect(samePages(doc(1, 2), doc(3, 4))).toBe('disjoint');
+    expect(samePages(undefined, doc(3, 4))).toBe('overlap');
+    expect(samePages(doc(3, 4), undefined)).toBe('overlap');
+    expect(samePages(undefined, undefined)).toBe('same');
+    // The order of the records does not matter.
+    expect(samePages(doc(3, 4), doc(1, 2))).toBe('disjoint');
+    expect(samePages(doc(1, 4), doc(2, 3))).toBe('overlap');
+    expect(samePages(doc(2, 3), doc(1, 4))).toBe('overlap');
   });
 });

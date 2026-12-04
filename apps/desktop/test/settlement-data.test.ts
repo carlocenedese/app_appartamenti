@@ -1,0 +1,639 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  closePeriod,
+  commitChange,
+  createWorkspace,
+  isoDate,
+  markTenantSettled,
+  recordPath,
+  reopenPeriod,
+} from '@bollette/core';
+import type { Cents } from '@bollette/core';
+import { undoAutomatic } from '../src/notifications';
+import {
+  depositTenancies,
+  excelText,
+  loadSettlementData,
+  markSent,
+  markSettled,
+  namesList,
+  saveMessage,
+  tenantMessage,
+} from '../src/settlement-data';
+import type { SettlementIo, SettlementView, TenantRow } from '../src/settlement-data';
+import { loadExcelPage, writeExcel } from '../src/excel-data';
+import { TauriStore } from '../src/tauri-store';
+import { MemoryFs } from './helpers/memory-fs';
+
+const ROOT = '/Dropbox/Gruppo';
+let fs: MemoryFs;
+let store: TauriStore;
+let io: SettlementIo;
+const put = (kind: string, value: Record<string, unknown> & { id: string }) =>
+  fs.put(`${ROOT}/_app/dati/${kind}/${value.id}.json`, JSON.stringify({ v: 1, rev: 1, ...value }));
+const TODAY = isoDate('2026-12-01');
+
+/** Rent and flat charge of every month of `from..to` for the tenant, confirmed. */
+function paid(tenantId: string, from: number, count: number, amount: number) {
+  for (let i = 0; i < count; i++) {
+    const n = from + i;
+    const month = `${String(2025 + Math.floor((9 + n) / 12))}-${String(((9 + n) % 12) + 1).padStart(2, '0')}`;
+    put('payment', {
+      id: `p-${tenantId}-${month}`,
+      apartmentId: 'a1',
+      tenantId,
+      date: `${month}-03`,
+      amount,
+      confirmed: true,
+      kind: 'canone',
+      forMonth: month,
+      source: 'manual',
+    });
+  }
+}
+
+beforeEach(async () => {
+  fs = new MemoryFs();
+  fs.dirs.add('/Dropbox');
+  fs.dirs.add(ROOT);
+  store = new TauriStore(ROOT, fs);
+  let n = 0;
+  const clock = () => '2026-11-13T10:00:00.000Z';
+  const newId = () => `op-${String(n++)}`;
+  io = { store, profileId: 'u-1', clock, newId };
+  await createWorkspace(
+    store,
+    { workspaceId: 'ws-1', name: 'Gruppo', user: { id: 'u-1', name: 'Utente' } },
+    [],
+    clock,
+    newId,
+  );
+  put('apartment', {
+    id: 'a1',
+    name: 'Appartamento Uno',
+    locatore: 'Locatore',
+    posti: 2,
+    annualitaStart: { month: 10, day: 1 },
+  });
+  put('contract', {
+    id: 'c1',
+    apartmentId: 'a1',
+    type: '1+1',
+    start: '2025-10',
+    end: '2027-09',
+    settlement: 'annuale',
+  });
+  // Uno stays; Due leaves in March: what is given back to Due goes with the deposit.
+  put('tenancy', {
+    id: 'n1',
+    apartmentId: 'a1',
+    tenantId: 't1',
+    from: '2025-10',
+    monthlyRent: 40000,
+    monthlyForfait: 1000,
+  });
+  put('tenancy', {
+    id: 'n2',
+    apartmentId: 'a1',
+    tenantId: 't2',
+    from: '2025-10',
+    to: '2026-03',
+    monthlyRent: 40000,
+    monthlyForfait: 3000,
+  });
+  put('tenant', { id: 't1', name: 'Marco Uno' });
+  put('tenant', { id: 't2', name: 'Anna Due' });
+  paid('t1', 0, 12, 41000);
+  paid('t2', 0, 6, 43000);
+  put('bill', {
+    id: 'b1',
+    apartmentId: 'a1',
+    category: 'elettricita',
+    supplier: 'Fornitore Luce',
+    periodStart: '2025-11-01',
+    periodEnd: '2025-11-30',
+    dueDate: '2025-12-10',
+    amount: 30000,
+    includedInConguaglio: true,
+    sharedWithTenants: true,
+    fileHash: 'hash-b1',
+    filePath: 'Appartamento Uno/Bollette/b1.pdf',
+  });
+  put('match', {
+    id: 'm1',
+    itemType: 'bill',
+    itemId: 'b1',
+    transactionId: 'tx-1',
+    transactionDate: '2025-12-12',
+    amount: 30000,
+    part: 'amount',
+    confirmed: true,
+    by: 'manual',
+  });
+  put('account', { id: 'acc1', apartmentId: 'a1', label: 'Conto', bankProfileId: 'bp1' });
+  put('statement', {
+    id: 's1',
+    accountId: 'acc1',
+    bankProfileId: 'bp1',
+    fileName: 'estratto.csv',
+    suggestedPath: 'Appartamento Uno/Estratti/estratto.csv',
+    from: '2025-10-01',
+    to: '2026-11-30',
+    periodSource: 'manual',
+    rowCount: 0,
+    transactionIds: [],
+    held: [],
+  });
+});
+
+const load = async (periodLabel?: string) => {
+  const data = await loadSettlementData(store, {
+    apartmentId: 'a1',
+    today: TODAY,
+    ...(periodLabel === undefined ? {} : { periodLabel }),
+  });
+  if (data.status !== 'loaded') throw new Error(data.status);
+  return data;
+};
+const rowOf = (view: SettlementView, id: string): TenantRow => {
+  const row = view.rows.find((r) => r.tenantId === id);
+  if (row === undefined) throw new Error(id);
+  return row;
+};
+
+describe('loadSettlementData', () => {
+  it('opens on the latest period over and not settled, provisional while open', async () => {
+    const data = await load();
+    expect(data.periods.map((p) => p.label)).toEqual(['2025-26', '2026-27']);
+    expect(data.apartmentName).toBe('Appartamento Uno');
+    const { view } = data;
+    expect(view).toMatchObject({ label: '2025-26', step: { state: 'provisional' }, items: 1 });
+    // The bill of November is split between the two tenants present then.
+    const uno = rowOf(view, 't1');
+    const due = rowOf(view, 't2');
+    expect(uno).toMatchObject({
+      name: 'Marco Uno',
+      months: 12,
+      forfait: 12000,
+      state: 'da-pagare',
+    });
+    expect(due).toMatchObject({ name: 'Anna Due', months: 6, forfait: 18000, state: 'deposit' });
+    expect(uno.costs + due.costs).toBe(30000);
+    expect(uno.due).toBe(uno.costs - uno.forfait);
+    expect(uno.remaining).toBe(uno.due);
+    expect(uno.paid).toBeUndefined();
+    // Open: nothing to mark.
+    expect(uno.settle).toBeUndefined();
+    expect(view).toMatchObject({
+      costs: 30000,
+      forfait: 30000,
+      difference: 0,
+      toReceive: { amount: uno.due, names: ['Marco Uno'] },
+      toReturn: { amount: -due.due, names: ['Anna Due'], deposit: ['Anna Due'] },
+      categories: [{ category: 'elettricita', amount: 30000, count: 1 }],
+    });
+  });
+
+  it('rule 7: the cedolare on the rents collected, only with the rate of the contract', async () => {
+    expect((await load()).view.cedolare).toBeUndefined();
+    put('contract', {
+      id: 'c1',
+      apartmentId: 'a1',
+      type: '1+1',
+      start: '2025-10',
+      end: '2027-09',
+      settlement: 'annuale',
+      taxRegime: 'cedolare',
+      cedolareRateBp: 1000,
+    });
+    // 18 months of 400,00 collected, without the flat charge.
+    expect((await load()).view.cedolare).toBe(72000);
+  });
+
+  it('a payment to a tenant of a closed period is not taken back from Notifiche (plan 54)', async () => {
+    const payment = {
+      id: 'pay-tx-9-1',
+      v: 1,
+      rev: 1,
+      apartmentId: 'a1',
+      tenantId: 't1',
+      date: '2026-10-05',
+      amount: -1000,
+      confirmed: true,
+      kind: 'conguaglio',
+      forMonth: '2026-09',
+      source: 'manual',
+    };
+    const op = await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'outgoing.tenant',
+        summary: 'Uscita',
+        changes: [{ path: recordPath('payment', payment.id), before: undefined, after: payment }],
+      },
+      io.clock,
+      io.newId,
+    );
+    const query = { apartmentId: 'a1', periodLabel: '2025-26' };
+    const closed = await closePeriod(store, query, 'u-1', io.clock, io.newId);
+    expect(closed.status).toBe('closed');
+    expect(await undoAutomatic(store, op.id, io)).toBe('refused-tenant-payment');
+    expect(await store.readJson(recordPath('payment', payment.id))).toEqual(payment);
+  });
+
+  it('follows the closing: steps and marks; paid and state as the Excel', async () => {
+    const closed = await closePeriod(
+      store,
+      { apartmentId: 'a1', periodLabel: '2025-26' },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    expect(closed.status).toBe('closed');
+    let { view } = await load();
+    expect(view.step).toEqual({ state: 'closed', closedOn: '2026-11-13', settled: 0 });
+    const uno = rowOf(view, 't1');
+    expect(uno.settle).toEqual({ main: uno.due, supplementary: 0 });
+    // Anna leaves in the period: settled with the deposit, not from here.
+    expect(rowOf(view, 't2').settle).toBeUndefined();
+
+    expect(await markSent(io, { apartmentId: 'a1', periodLabel: '2025-26', on: TODAY })).toEqual({
+      ok: true,
+      text: 'Conguaglio segnato come inviato.',
+    });
+    expect(
+      await markSettled(io, { apartmentId: 'a1', periodLabel: '2025-26', row: uno, on: TODAY }),
+    ).toEqual({ ok: true, text: 'Saldo di Marco Uno segnato.' });
+    ({ view } = await load('2025-26'));
+    expect(view.step).toMatchObject({ state: 'sent', sentOn: '2026-12-01', settled: 1 });
+    // Marked, but no settlement payment yet: the columns are the Excel's.
+    expect(rowOf(view, 't1')).toMatchObject({ state: 'da-pagare', remaining: uno.due });
+    expect(rowOf(view, 't1').settle).toBeUndefined();
+
+    // A payment from the statement for the whole due: «Saldato»; a manual one is «Parziale».
+    put('payment', {
+      id: 'pc1',
+      apartmentId: 'a1',
+      tenantId: 't1',
+      date: '2026-11-20',
+      amount: uno.due,
+      confirmed: true,
+      kind: 'conguaglio',
+      forMonth: '2026-09',
+      source: 'csv',
+    });
+    ({ view } = await load('2025-26'));
+    expect(rowOf(view, 't1')).toMatchObject({ paid: uno.due, remaining: 0, state: 'saldato' });
+    expect(view.toReceive).toEqual({ amount: 0, names: [] });
+
+    // Anna's too (as the deposit statement would): settled, so the tab opens on the period in course.
+    await markTenantSettled(
+      store,
+      { apartmentId: 'a1', periodLabel: '2025-26', tenantId: 't2', on: TODAY },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    expect((await load()).view.label).toBe('2026-27');
+  });
+
+  it('marks main and supplementary in one click when both are left', async () => {
+    await closePeriod(
+      store,
+      { apartmentId: 'a1', periodLabel: '2025-26' },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    // A late bill after the closing: a supplementary settlement too.
+    put('bill', {
+      id: 'b2',
+      apartmentId: 'a1',
+      category: 'gas',
+      supplier: 'Fornitore Gas',
+      periodStart: '2026-05-01',
+      periodEnd: '2026-05-31',
+      dueDate: '2026-06-10',
+      amount: 4000,
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+      fileHash: 'hash-b2',
+      filePath: 'Appartamento Uno/Bollette/b2.pdf',
+    });
+    put('match', {
+      id: 'm2',
+      itemType: 'bill',
+      itemId: 'b2',
+      transactionId: 'tx-2',
+      transactionDate: '2026-06-12',
+      amount: 4000,
+      part: 'amount',
+      confirmed: true,
+      by: 'manual',
+    });
+    let { view } = await load();
+    const uno = rowOf(view, 't1');
+    expect(uno.settle?.main).not.toBe(0);
+    expect(uno.settle?.supplementary).toBe(4000);
+    expect(
+      await markSettled(io, { apartmentId: 'a1', periodLabel: '2025-26', row: uno, on: TODAY }),
+    ).toEqual({ ok: true, text: 'Saldo di Marco Uno segnato.' });
+    ({ view } = await load('2025-26'));
+    expect(rowOf(view, 't1').settle).toBeUndefined();
+    expect(view.step).toMatchObject({ settled: 1 });
+  });
+
+  it('offers only the supplementary once the main is marked, and a part refund as deposit', async () => {
+    await closePeriod(
+      store,
+      { apartmentId: 'a1', periodLabel: '2025-26' },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    await markTenantSettled(
+      store,
+      { apartmentId: 'a1', periodLabel: '2025-26', tenantId: 't1', on: TODAY },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    put('bill', {
+      id: 'b3',
+      apartmentId: 'a1',
+      category: 'gas',
+      supplier: 'Fornitore Gas',
+      periodStart: '2026-05-01',
+      periodEnd: '2026-05-31',
+      dueDate: '2026-06-10',
+      amount: 4000,
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+      fileHash: 'hash-b3',
+      filePath: 'Appartamento Uno/Bollette/b3.pdf',
+    });
+    put('match', {
+      id: 'm3',
+      itemType: 'bill',
+      itemId: 'b3',
+      transactionId: 'tx-3',
+      transactionDate: '2026-06-12',
+      amount: 4000,
+      part: 'amount',
+      confirmed: true,
+      by: 'manual',
+    });
+    // Anna got part of her credit back: still leaving with money to get, so «con la caparra».
+    put('payment', {
+      id: 'pc2',
+      apartmentId: 'a1',
+      tenantId: 't2',
+      date: '2026-10-05',
+      amount: -1000,
+      confirmed: true,
+      kind: 'conguaglio',
+      forMonth: '2026-09',
+      source: 'csv',
+    });
+    let { view } = await load('2025-26');
+    const uno = rowOf(view, 't1');
+    expect(uno.settle).toEqual({ main: 0, supplementary: 4000 });
+    expect(rowOf(view, 't2')).toMatchObject({ state: 'deposit', paid: -1000 });
+    expect(rowOf(view, 't2').settle).toBeUndefined();
+    expect(
+      await markSettled(io, { apartmentId: 'a1', periodLabel: '2025-26', row: uno, on: TODAY }),
+    ).toEqual({ ok: true, text: 'Saldo di Marco Uno segnato.' });
+    ({ view } = await load('2025-26'));
+    expect(rowOf(view, 't1').settle).toBeUndefined();
+  });
+
+  it('shows a reopened period as provisional, with the day, and nothing to mark', async () => {
+    await closePeriod(
+      store,
+      { apartmentId: 'a1', periodLabel: '2025-26' },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    const reopened = await reopenPeriod(
+      store,
+      { apartmentId: 'a1', periodLabel: '2025-26', on: '2026-11-20', reason: 'Bolletta tardiva' },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    expect(reopened.status).toBe('saved');
+    const { view } = await load('2025-26');
+    expect(view.step).toEqual({ state: 'provisional', reopenedOn: '2026-11-20' });
+    expect(view.rows.every((r) => r.settle === undefined)).toBe(true);
+  });
+
+  it('offers a tenant who leaves and owes, and reads the exit as the deposit statement', async () => {
+    // Anna pays less flat charge: she leaves owing money, so she can be marked here.
+    put('tenancy', {
+      id: 'n2',
+      apartmentId: 'a1',
+      tenantId: 't2',
+      from: '2025-10',
+      to: '2026-03',
+      monthlyRent: 40000,
+      monthlyForfait: 0,
+    });
+    paid('t2', 0, 6, 40000);
+    await closePeriod(
+      store,
+      { apartmentId: 'a1', periodLabel: '2025-26' },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    const anna = rowOf((await load('2025-26')).view, 't2');
+    expect(anna.state).toBe('da-pagare');
+    expect(anna.settle).toEqual({ main: anna.due, supplementary: 0 });
+  });
+
+  it('keeps the other periods to choose from when one cannot be shown', async () => {
+    // A second contract gives «2025-26» other dates: the core refuses the period.
+    put('contract', {
+      id: 'c2',
+      apartmentId: 'a1',
+      type: 'altro',
+      start: '2025-11',
+      end: '2026-09',
+      settlement: 'intero-contratto',
+    });
+    const data = await loadSettlementData(store, {
+      apartmentId: 'a1',
+      today: TODAY,
+      periodLabel: '2025-26',
+    });
+    expect(data).toMatchObject({ status: 'period-refused', reason: 'ambiguous', label: '2025-26' });
+    expect(data.status === 'period-refused' && data.periods.length).toBeGreaterThan(0);
+    // «Excel» keeps its two files and says why it cannot make them (R456).
+    const input = { apartmentId: 'a1', today: TODAY, periodLabel: '2025-26' };
+    const page = await loadExcelPage(store, input);
+    expect(page.status === 'loaded' && page.view.files.map((f) => f.exists)).toEqual([
+      false,
+      false,
+    ]);
+    expect((await writeExcel({ store }, { ...input, owners: false })).text).toContain(
+      'Due contratti',
+    );
+    // Robin's own choice skips it and opens on the one in course.
+    expect((await load()).view.label).toBe('2026-27');
+  });
+
+  it('says why it cannot show a period, never with the words of the core', async () => {
+    expect((await loadSettlementData(store, { apartmentId: 'nessuno', today: TODAY })).status).toBe(
+      'missing',
+    );
+    fs.files.delete(`${ROOT}/_app/workspace.json`);
+    expect((await loadSettlementData(store, { apartmentId: 'a1', today: TODAY })).status).toBe(
+      'unreachable',
+    );
+  });
+
+  it('refuses a mark on an open period with a sentence of its own', async () => {
+    const { view } = await load();
+    expect(
+      await markSettled(io, {
+        apartmentId: 'a1',
+        periodLabel: '2025-26',
+        // As if the view were stale: the core itself refuses.
+        row: { ...rowOf(view, 't1'), settle: { main: 5860 as Cents, supplementary: 0 as Cents } },
+        on: TODAY,
+      }),
+    ).toEqual({
+      ok: false,
+      text: 'Il conguaglio non è chiuso: il saldo si segna dopo la chiusura.',
+    });
+  });
+
+  it('saves the message beside the Excel folder, dated, never over a file', async () => {
+    const input = {
+      apartmentName: 'Appartamento Uno',
+      periodLabel: '2025-26',
+      today: TODAY,
+      text: 'Ciao',
+    };
+    const path =
+      'Appartamento-Uno/2025-26/Messaggio_conguaglio_Appartamento-Uno_2025-26_2026-12-01.txt';
+    expect(await saveMessage(io, input)).toEqual({
+      ok: true,
+      text: `Messaggio salvato in ${path}.`,
+    });
+    expect(new TextDecoder().decode(fs.files.get(`${ROOT}/${path}`))).toBe('Ciao');
+    expect(await saveMessage(io, input)).toEqual({
+      ok: false,
+      text: "Il messaggio di oggi c'è già: spostalo o rinominalo per farne uno nuovo.",
+    });
+  });
+});
+
+describe('words of the tab', () => {
+  const row = (over: Partial<TenantRow>): TenantRow => ({
+    tenantId: 't',
+    name: 'Marco T.',
+    months: 12,
+    costs: 41860 as Cents,
+    forfait: 36000 as Cents,
+    due: 5860 as Cents,
+    remaining: 5860 as Cents,
+    state: 'da-pagare',
+    ...over,
+  });
+  const view = (rows: TenantRow[]): SettlementView => ({
+    label: '2025-26',
+    from: '2025-10' as SettlementView['from'],
+    to: '2026-09' as SettlementView['to'],
+    step: { state: 'sent', closedOn: '2026-10-12', sentOn: '2026-10-15', settled: 1 },
+    costs: 187300 as Cents,
+    forfait: 174000 as Cents,
+    difference: 13300 as Cents,
+    items: 31,
+    pending: 0,
+    unassigned: 0 as Cents,
+    toReceive: { amount: 0 as Cents, names: [] },
+    toReturn: { amount: 0 as Cents, names: [], deposit: [] },
+    rows,
+    categories: [],
+  });
+
+  it('writes the message with who pays, who gets money back and the deposit', () => {
+    expect(
+      tenantMessage(
+        view([
+          row({}),
+          row({ name: 'Sofia B.', remaining: 2215 as Cents, paid: 2000 as Cents }),
+          row({ name: 'Anna V.', remaining: -5460 as Cents, state: 'deposit' }),
+          row({ name: 'Irene C.', remaining: -100 as Cents, state: 'da-restituire' }),
+        ]),
+        'Via dei Tigli',
+      ),
+    ).toBe(
+      'Ciao a tutti, ecco il conguaglio 2025-26 di Via dei Tigli: costi € 1.873,00, forfait versati € 1.740,00. ' +
+        'Da pagare: Marco € 58,60, Sofia € 22,15 (già versati € 20,00). ' +
+        'Ad Anna restituisco € 54,60 insieme alla caparra. A Irene restituisco € 1,00.',
+    );
+    expect(tenantMessage(view([row({ remaining: 0 as Cents })]), 'X')).toContain(
+      'Nessuno deve niente.',
+    );
+    // Open: the amounts may change, and the text says so.
+    expect(tenantMessage({ ...view([row({})]), step: { state: 'provisional' } }, 'X')).toMatch(
+      /^Ciao a tutti, ecco il conguaglio provvisorio 2025-26 di X/,
+    );
+  });
+
+  it('lists first names, and words a document written or refused', () => {
+    expect(namesList(['Marco T.'])).toBe('Marco');
+    expect(namesList(['Marco T.', 'Sofia B.', 'Luca P.'])).toBe('Marco, Sofia e Luca');
+    expect(excelText({ status: 'written', path: 'A/x.xlsx' })).toEqual({
+      ok: true,
+      text: 'Excel salvato in A/x.xlsx.',
+    });
+    expect(excelText({ status: 'rejected', reason: 'file-exists' }).text).toBe(
+      "L'Excel di questo periodo c'è già: spostalo o rinominalo per farne uno nuovo.",
+    );
+    expect(excelText({ status: 'rejected', reason: 'bad-periods' }).text).toContain('contratti');
+    expect(excelText({ status: 'rejected', reason: 'missing-tenant' }).text).toBe(
+      'Manca la scheda di un inquilino del periodo: aggiungila e riprova.',
+    );
+    expect(excelText({ status: 'failed', reason: 'failed' }).text).toBe(
+      "Non è stato possibile creare l'Excel.",
+    );
+    vi.restoreAllMocks();
+  });
+});
+
+describe('depositTenancies', () => {
+  it('ends a stay with its contract only once that month is over', () => {
+    const written = [
+      {
+        id: 'n1',
+        v: 1,
+        rev: 1,
+        apartmentId: 'a1',
+        tenantId: 't1',
+        from: '2025-10',
+        monthlyRent: 40000,
+        monthlyForfait: 1000,
+      },
+    ] as unknown as Parameters<typeof depositTenancies>[0];
+    const contracts = [
+      {
+        id: 'c1',
+        v: 1,
+        rev: 1,
+        apartmentId: 'a1',
+        type: '1+1',
+        start: '2025-10',
+        end: '2026-12',
+        settlement: 'annuale',
+        tenancyIds: ['n1'],
+      },
+    ] as unknown as Parameters<typeof depositTenancies>[1];
+    expect(depositTenancies(written, contracts, isoDate('2026-12-01'))[0]?.to).toBeUndefined();
+    expect(depositTenancies(written, contracts, isoDate('2027-01-05'))[0]?.to).toBe('2026-12');
+  });
+});

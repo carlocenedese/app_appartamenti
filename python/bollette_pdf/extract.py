@@ -19,6 +19,12 @@
   `euro`, parentheses, colons and spaces (ruling R57); for `same-line`, only when nothing but
   that noise precedes it and no digit (or `.`/`,` and a digit) follows it (ruling R73).
 
+- OCR (ruling R87), per field: a field whose `source.page` is in `ocrPages` is never `high`, and
+  one whose text line or cell averages under `OCR_MIN_WORD_CONFIDENCE` is empty; a scan
+  (`textSource` `ocr`) is never `riconosciuta` and has no `high` field; a `mixed` document is
+  `da-confermare` only when a field with a value was read from an OCR page;
+  the warnings of the reader follow those of the profile.
+
 Warnings and check messages are generic Italian sentences that never quote the document.
 No network, no clock: `at` is an argument.
 """
@@ -26,6 +32,7 @@ No network, no clock: `at` is an argument.
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any
 
 from .checks import parts_checks, run_checks
@@ -37,6 +44,13 @@ from .reader import Document
 WARNING_REPEATED_PART = "Avviso TARI: parte ripetuta su più pagine, contata una volta."
 WARNING_UNREADABLE_PART = "Avviso TARI: parte non leggibile, esclusa."
 WARNING_UNREADABLE_ITEM = "Voce non leggibile, esclusa dalla somma delle voci."
+
+# Words read with OCR (confidence 0-100): a field whose text line or cell averages less is empty.
+OCR_MIN_WORD_CONFIDENCE = 70
+
+# The value of the amount or the number is read with two different values: the file may hold
+# more than one document (the restricted read of `--pages` is the way to choose one).
+WARNING_MANY_DOCUMENTS = "Il file potrebbe contenere più documenti."
 
 MESSAGE_PROFILE_UNIQUE = "Più profili di fornitori diversi riconoscono il documento."
 
@@ -70,6 +84,12 @@ def _parse(value_type: str, text: str) -> Any:
     except ValueError:
         return None
     return None
+
+
+def _too_uncertain(words: list[Any]) -> bool:
+    """Whether the OCR words average under `OCR_MIN_WORD_CONFIDENCE` (text-layer words never do)."""
+    scores = [w.confidence for w in words if w.confidence is not None]
+    return bool(scores) and sum(scores) / len(scores) < OCR_MIN_WORD_CONFIDENCE
 
 
 def _source(page: int, words: list[Any], text: str) -> dict[str, Any]:
@@ -121,6 +141,9 @@ def _read_at(
     words = candidate.words_in(start, end)
     if value is None or not words:
         return None
+    # OCR words only: a text-layer word has no confidence and is never filtered (ruling R87).
+    if _too_uncertain([w for _, _, w in candidate.spans]):
+        return None
     if rule.get("position") == "same-line":
         whole = _starts_the_line(candidate, start, end)
     else:
@@ -157,8 +180,9 @@ def _read_span(layout: Layout, spec: dict[str, Any]) -> tuple[Any, str, list[dic
     return (first[0][0], last[0][1]), confidence, [first[1], last[1]]
 
 
-def _read_field(layout: Layout, spec: dict[str, Any]) -> tuple[Any, str, dict | None]:
-    """(value, confidence, source) of one field of a profile."""
+def _read_field(layout: Layout, spec: dict[str, Any]) -> tuple[Any, str, dict | None, bool]:
+    """(value, confidence, source, agree) of one field of a profile; `agree` is False when the
+    rule that gives the value reads it with different values at different occurrences."""
     for index, rule in enumerate(spec.get("rules", [])):
         readings = []
         for anchor in layout.anchors(rule.get("anchor", "")):
@@ -169,12 +193,15 @@ def _read_field(layout: Layout, spec: dict[str, Any]) -> tuple[Any, str, dict | 
         if readings:
             value, source, whole = readings[0]
             agree = all(other == value for other, _, _ in readings[1:])
-            return value, "high" if index == 0 and agree and whole else "medium", source
-    return None, "missing", None
+            return value, "high" if index == 0 and agree and whole else "medium", source, agree
+    return None, "missing", None, True
 
 
-def _read_fields(layout: Layout, profile: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """The output fields of `profile` (period split in periodStart and periodEnd)."""
+def _read_fields(
+    layout: Layout, profile: dict[str, Any], disagree: set[str] | None = None
+) -> dict[str, dict[str, Any]]:
+    """The output fields of `profile` (period split in periodStart and periodEnd). The names of
+    the fields read with different values at different occurrences are added to `disagree`."""
     fields: dict[str, dict[str, Any]] = {
         "supplier": {"value": profile["supplier"], "confidence": "high", "source": None}
     }
@@ -186,7 +213,9 @@ def _read_fields(layout: Layout, profile: dict[str, Any]) -> dict[str, dict[str,
             value, confidence, sources = _read_span(layout, spec)
             source = None
         else:
-            value, confidence, source = _read_field(layout, spec)
+            value, confidence, source, agree = _read_field(layout, spec)
+            if not agree and disagree is not None:
+                disagree.add(name)
             sources = [source, source]
         if value is None:
             entries = {"periodStart": None, "periodEnd": None} if name == "period" else {name: None}
@@ -263,6 +292,9 @@ def _parts(
             words = page_text.words_in(*match.span()) or [w for _, _, w in page_text.spans]
             if not words:
                 continue
+            if _too_uncertain(words):  # same filter as a field (R87)
+                warnings.append(WARNING_UNREADABLE_PART)
+                continue
             parts.append(
                 {"label": key[0], "amount": amount, "source": _source(page, words, match.group(0))}
             )
@@ -297,18 +329,30 @@ def _parts(
     return parts, repeated
 
 
-def _items_sum(doc: Document, profile: dict[str, Any], warnings: list[str]) -> int | None:
+def _items_sum(doc: Document, profile: dict[str, Any], warnings: list[str]) -> tuple[int | None, bool]:
+    """(sum of the items, whether one was read from an OCR page). An item of an OCR page whose
+    words average under `OCR_MIN_WORD_CONFIDENCE` is unreadable (R87)."""
     compiled = _compile((profile.get("items") or {}).get("pattern"))
     if compiled is None or compiled.groups < 1:
-        return None
+        return None, False
     amounts = []
-    for match in compiled.finditer(doc.text):
-        amount = _parse("euro", match.group(1)) if match.group(1) is not None else None
-        if amount is None:
-            warnings.append(WARNING_UNREADABLE_ITEM)
-        else:
-            amounts.append(amount)
-    return sum(amounts) if amounts else None
+    from_ocr = False
+    layout = Layout(doc)
+    texts = [(False, unicodedata.normalize(
+        "NFC", "\n".join(line.text for line in doc.lines if line.page not in doc.ocr_pages)
+    ), None)]
+    texts += [(True, layout.page_text(page).text, layout.page_text(page)) for page in doc.ocr_pages]
+    for scanned, content, page_text in texts:
+        for match in compiled.finditer(content):
+            amount = _parse("euro", match.group(1)) if match.group(1) is not None else None
+            if scanned and _too_uncertain(page_text.words_in(*match.span())):
+                amount = None
+            if amount is None:
+                warnings.append(WARNING_UNREADABLE_ITEM)
+            else:
+                amounts.append(amount)
+                from_ocr = from_ocr or scanned
+    return (sum(amounts) if amounts else None), from_ocr
 
 
 def _result(doc: Document, status: str) -> dict[str, Any]:
@@ -316,16 +360,20 @@ def _result(doc: Document, status: str) -> dict[str, Any]:
         "v": 1,
         "fileHash": doc.file_hash,
         "pages": doc.pages,
+        "pageRange": list(doc.page_range or (1, doc.pages)) if doc.pages else None,
         "status": status,
         "profileId": None,
         "profileRev": None,
         "kind": None,
+        "documentKind": "unknown",
         "category": None,
         "fields": {},
         "parts": [],
         "identifiers": [],
         "checks": [],
-        "warnings": [],
+        "warnings": list(dict.fromkeys(doc.warnings)),
+        "textSource": doc.text_source,
+        "ocrPages": list(doc.ocr_pages),
     }
 
 
@@ -339,9 +387,10 @@ def extract(doc: Document, profiles: list[dict[str, Any]], at: str) -> dict[str,
     layout = Layout(doc)
     today = at[:10]
     readings: dict[int, dict[str, dict[str, Any]]] = {}
+    disagreeing: dict[int, set[str]] = {}
     complete: list[int] = []
     for index, profile in enumerate(matching):
-        fields = readings[index] = _read_fields(layout, profile)
+        fields = readings[index] = _read_fields(layout, profile, disagreeing.setdefault(index, set()))
         issue = fields.get("issueDate", _MISSING)["value"]
         if not _in_validity(profile, issue if issue is not None else today):
             continue
@@ -356,7 +405,10 @@ def extract(doc: Document, profiles: list[dict[str, Any]], at: str) -> dict[str,
     profile, fields = matching[chosen], readings[chosen]
 
     warnings: list[str] = []
-    checks = run_checks(fields, _items_sum(doc, profile, warnings))
+    if disagreeing[chosen] & {"amount", "number"}:
+        warnings.append(WARNING_MANY_DOCUMENTS)
+    items_sum, items_from_ocr = _items_sum(doc, profile, warnings)
+    checks = run_checks(fields, items_sum)
     parts: list[dict[str, Any]] = []
     if profile["kind"] == "tari" and profile.get("parts") is not None:
         parts, repeated = _parts(layout, profile, warnings)
@@ -370,16 +422,29 @@ def extract(doc: Document, profiles: list[dict[str, Any]], at: str) -> dict[str,
         or _missing_required(profile, fields)
         or not all(c["ok"] for c in checks)
     )
+    # Ruling R87: a field read from a page read with OCR is never `high`; a scan (`ocr`) is
+    # never `riconosciuta` and caps also the supplier of the profile (no source). A `mixed`
+    # document is doubtful only when a field with a value was read from an OCR page.
+    for field in fields.values():
+        from_ocr = field["source"] is not None and field["source"]["page"] in doc.ocr_pages
+        if field["confidence"] == "high" and (from_ocr or doc.text_source == "ocr"):
+            field["confidence"] = "medium"
+        if from_ocr and field["value"] is not None:
+            doubtful = doubtful or doc.text_source == "mixed"
+    doubtful = doubtful or doc.text_source == "ocr" or items_from_ocr
+    # Parts and items read from an OCR page have the same effect as such a field (R87).
+    doubtful = doubtful or any(part["source"]["page"] in doc.ocr_pages for part in parts)
     result = _result(doc, "da-confermare" if doubtful else "riconosciuta")
     result.update(
         profileId=profile["id"],
         profileRev=profile["rev"],
         kind=profile["kind"],
+        documentKind=profile["kind"],
         category=profile.get("category") if profile["kind"] == "bill" else None,
         fields=fields,
         parts=parts,
         identifiers=_identifiers(layout, profile),
         checks=checks,
-        warnings=list(dict.fromkeys(warnings)),
+        warnings=list(dict.fromkeys([*warnings, *doc.warnings])),
     )
     return result

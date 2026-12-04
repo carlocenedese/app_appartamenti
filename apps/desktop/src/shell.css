@@ -1,0 +1,464 @@
+/*
+ * The frame of the app (shell.ts) and the «Aspetto» card (theme.ts). Colours, radii and type come
+ * from tokens.css. The few measures off the scale (10, 14, 18, 3, 5, the 64 of the top bar, the
+ * 28 and 44 of the round initials, the 13 of the segmented control) are the ones of the Figma
+ * components (R413). Loaded by shell-demo.ts only, so the installed app does not carry it yet.
+ */
+body:has(.shell) {
+  display: block;
+  /* Chromium also aligns blocks with `place-items`: the frame would shrink and centre. */
+  place-items: normal;
+  min-height: 0;
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--barra-larghezza) minmax(0, 1fr);
+  height: 100vh;
+  background: var(--neutri-fondo);
+  color: var(--testo-primario);
+  font-family: var(--carattere);
+  font-size: var(--tipo-corpo);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.shell :focus-visible {
+  outline: 2px solid var(--fuoco);
+  outline-offset: 2px;
+}
+.shell a {
+  color: var(--testo-collegamento);
+  text-decoration: none;
+}
+.shell h1,
+.shell h2,
+.shell p {
+  margin: 0;
+}
+.shell h1 {
+  font-size: var(--tipo-titolo-1);
+  font-weight: var(--peso-forte);
+  line-height: 1.08;
+  letter-spacing: -0.56px;
+}
+.shell h2 {
+  font-size: var(--tipo-titolo-3);
+  font-weight: var(--peso-forte);
+  line-height: 1.15;
+  letter-spacing: -0.3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Reachable by keyboard only: shows when it takes the focus. */
+.shell .skip {
+  position: absolute;
+  top: var(--spazio-8);
+  left: var(--spazio-8);
+  z-index: 2;
+  height: var(--pulsante-altezza-piccolo);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--raggio-pulsante);
+  background: var(--accento-base);
+  color: var(--accento-su);
+  font: inherit;
+  font-weight: var(--peso-forte);
+}
+.shell .skip:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Icons are the Figma files used as masks, so they take the colour of the text next to them. */
+.icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: currentcolor;
+  mask: var(--icon) center / contain no-repeat;
+}
+.icon-home {
+  --icon: url('./assets/nav-home.svg');
+}
+.icon-review {
+  --icon: url('./assets/nav-review.svg');
+}
+.icon-apartments {
+  --icon: url('./assets/nav-apartments.svg');
+}
+.icon-deadlines {
+  --icon: url('./assets/nav-deadlines.svg');
+}
+.icon-transfers {
+  --icon: url('./assets/nav-transfers.svg');
+}
+.icon-taxes {
+  --icon: url('./assets/nav-taxes.svg');
+}
+.icon-settings {
+  --icon: url('./assets/settings.svg');
+}
+.icon-info {
+  --icon: url('./assets/info.svg');
+  width: 20px;
+  height: 20px;
+  color: var(--testo-secondario);
+}
+.nav-item .icon-info {
+  width: 18px;
+  height: 18px;
+  color: inherit;
+}
+.icon-chevron-down,
+.icon-chevron-right {
+  width: 12px;
+  height: 12px;
+  color: var(--testo-secondario);
+}
+.icon-chevron-down {
+  --icon: url('./assets/chevron-down.svg');
+}
+.icon-chevron-right {
+  --icon: url('./assets/chevron-right.svg');
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--raggio-tondo);
+  font-size: var(--tipo-etichetta);
+  font-weight: var(--peso-forte);
+  line-height: 1.2;
+}
+
+/* Side bar */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--spazio-20) var(--spazio-12) var(--spazio-16);
+  overflow-y: auto;
+  background: var(--barra-fondo);
+  border-right: 1px solid var(--neutri-filo);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 var(--spazio-20) var(--spazio-8);
+}
+.symbol {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background: var(--simbolo-immagine) center / contain no-repeat;
+}
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.brand-name {
+  font-size: var(--tipo-titolo-3);
+  font-weight: var(--peso-forte);
+  line-height: 1.15;
+  letter-spacing: -0.3px;
+}
+.brand-note {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+.nav-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+.shell .nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--barra-voce);
+  padding: 0 10px;
+  border-radius: var(--raggio-medio);
+  color: var(--testo-primario);
+  font-size: var(--tipo-voce);
+  font-weight: var(--peso-medio);
+  line-height: 1.3;
+}
+.nav-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell .nav-item:hover,
+.shell .account:hover {
+  background: color-mix(in srgb, var(--barra-attiva) 55%, transparent);
+}
+.shell .nav-item[aria-current='page'] {
+  background: var(--barra-attiva);
+  color: var(--barra-attiva-testo);
+  font-weight: var(--peso-forte);
+}
+.counter {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--spazio-6);
+  box-sizing: border-box;
+  border-radius: var(--raggio-medio);
+  background: var(--barra-contatore);
+  color: var(--barra-su-contatore);
+  font-size: var(--tipo-sovratitolo);
+  font-weight: var(--peso-forte);
+  line-height: 1.2;
+}
+.shell .nav-group {
+  padding: 18px 0 var(--spazio-6) var(--spazio-12);
+  color: var(--testo-secondario);
+  font-size: var(--tipo-sovratitolo);
+  font-weight: var(--peso-forte);
+  line-height: 1.2;
+  letter-spacing: 0.84px;
+  text-transform: uppercase;
+}
+.shell .account {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
+  min-height: 44px;
+  padding: var(--spazio-6) var(--spazio-4) var(--spazio-6) var(--spazio-6);
+  box-sizing: border-box;
+  border-top: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-medio);
+  color: var(--testo-primario);
+  font-size: var(--tipo-voce);
+  font-weight: var(--peso-medio);
+  line-height: 1.3;
+}
+.shell .account[aria-current='page'] {
+  color: var(--barra-attiva-testo);
+  font-weight: var(--peso-forte);
+}
+.account .avatar {
+  width: 28px;
+  height: 28px;
+  background: var(--barra-attiva);
+  color: var(--barra-attiva-testo);
+}
+.account-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Content column: the top bar stays, the page scrolls under it. */
+.shell-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+  height: 64px;
+  padding: 0 var(--spazio-32);
+  box-sizing: border-box;
+  background: var(--neutri-fondo);
+  border-bottom: 1px solid var(--neutri-filo);
+}
+.select-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+.select-pill select {
+  appearance: none;
+  height: var(--pulsante-altezza-piccolo);
+  max-width: 100%;
+  padding: 0 var(--spazio-32) 0 var(--spazio-12);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-pulsante);
+  background: var(--neutri-superficie);
+  color: var(--testo-primario);
+  font: inherit;
+  font-size: var(--tipo-voce);
+  font-weight: var(--peso-medio);
+  text-overflow: ellipsis;
+  cursor: pointer;
+  /* As wide as the chosen name, where the browser can; elsewhere as the longest one. */
+  field-sizing: content;
+}
+.select-pill .icon {
+  position: absolute;
+  right: var(--spazio-12);
+  pointer-events: none;
+}
+.shell main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-24);
+  padding: var(--spazio-24) var(--spazio-32) var(--spazio-40);
+}
+
+/* Inside an apartment */
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-6);
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+.breadcrumbs a:hover {
+  text-decoration: underline;
+}
+.apartment-head {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-16);
+}
+.apartment-head .avatar {
+  width: 44px;
+  height: 44px;
+  background: var(--secondario-tenue);
+}
+.apartment-head h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--spazio-24);
+  border-bottom: 1px solid var(--neutri-filo);
+}
+.shell .tabs a {
+  padding: 10px 0 var(--spazio-8);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--testo-secondario);
+  white-space: nowrap;
+}
+.shell .tabs a:hover {
+  color: var(--testo-primario);
+}
+.shell .tabs a[aria-current='page'] {
+  border-bottom-color: var(--accento-base);
+  color: var(--testo-primario);
+  font-weight: var(--peso-forte);
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-24);
+}
+
+/* Card and the «Aspetto» setting (screen 18) */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+  padding: var(--spazio-20);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-grande);
+  background: var(--neutri-superficie);
+}
+.setting {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+.setting-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+.setting-help {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+.setting-problem {
+  color: var(--stato-in-ritardo-testo);
+  font-size: var(--tipo-piccolo);
+}
+.setting-problem:empty {
+  display: none;
+}
+.segmented {
+  flex: none;
+  display: flex;
+  gap: var(--spazio-2);
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--raggio-pulsante);
+  background: var(--neutri-incavo);
+}
+.segmented label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: var(--bersaglio-riga);
+  padding: 0 14px;
+  box-sizing: border-box;
+  border-radius: var(--raggio-pulsante);
+  color: var(--testo-secondario);
+  font-size: 13px;
+  font-weight: var(--peso-medio);
+  line-height: 1.3;
+  cursor: pointer;
+}
+.segmented input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.segmented label:has(:checked) {
+  background: var(--neutri-superficie);
+  box-shadow: var(--ombra-piccola);
+  color: var(--testo-primario);
+  font-weight: var(--peso-forte);
+}
+.segmented label:has(:focus-visible) {
+  outline: 2px solid var(--fuoco);
+  outline-offset: 2px;
+}
+/* `main` takes the focus after a change of page, for the keyboard to go on from there: it is not
+   a control, and its ring would show as a line under the content. */
+.shell main:focus-visible {
+  outline: none;
+}
+
+/* «Mostra altre» of Notifiche. */
+.log-more {
+  align-self: flex-start;
+}

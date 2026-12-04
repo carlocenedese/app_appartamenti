@@ -1,7 +1,7 @@
 /**
  * Matching of bills and instalments (condominium, TARI) with the debits of the bank statements
  * (section 42, R2, R3 and R7). A cost counts only once its debit is in the CSV, so every item
- * ends up matched, proposed for a person to confirm, ambiguous, assumed or pending.
+ * ends up matched, proposed for a person to confirm, ambiguous, pending or to verify.
  *
  * - Exact match: the paying account (`paidFromApartmentId`, else `apartmentId`), the amount to
  *   the cent with the opposite sign, the debit date inside the window around the due date (for a
@@ -13,28 +13,30 @@
  *   as an unconfirmed proposal (`confirmed: false`, `by: 'auto'`) for a person to confirm by
  *   hand. It is not pending, as with every other proposal. Instalments and shared notices have no
  *   supplier and keep being confirmed.
- * - A shared notice (the TARI of Berchet and Lovarini) is one item: its instalments are matched
+ * - A shared notice (the TARI of Appartamento A and Appartamento B) is one item: its instalments are matched
  *   together to one debit of `groupTotal` and the debit is split by their `weight`. A notice with
  *   one instalment only (the others not entered yet) or whose instalments disagree on paying
  *   account, due date or total, or carry a weight that is not positive, is reported in
- *   `invalidGroups`: its instalments stay pending, never matched nor assumed.
+ *   `invalidGroups`: its instalments stay pending, never matched nor to verify.
  * - Proposal: besides the exact pairs without the supplier, a bill whose debit has another amount
  *   but the supplier in the description gets an unconfirmed match, one-to-one only; with several
  *   possible debits it stays pending.
- * - A period no statement covers: its items are taken as paid (`by: 'assumed'`, R2).
+ * - A period no statement covers: its items are never taken as paid; they are `unverified`, «da
+ *   verificare» (B1, decided by user1 on 18 Nov 2026). No `by: 'assumed'` match is made any more.
  * - Commission (R7): the debit row tied to a matched debit by the disposition code follows the
  *   items of that debit with the same split (see `commission.ts`).
  *
  * The result never depends on the order of the input: everything is sorted by id.
  */
 import { BillMatchSchema } from './model';
-import type { BankTransaction, Bill, BillMatch, Instalment } from './model';
+import type { Account, BankTransaction, Bill, BillMatch, Instalment, Statement } from './model';
 import { commissionLinks, commissionParts } from './commission';
 import { cents } from './money';
 import type { Cents } from './money';
 import { daysBetween } from './period';
 import type { ISODate } from './period';
 import { splitSharedDebit } from './split';
+import type { TakenBack } from './taken-back';
 import { compareText as byText, foldText } from './text';
 
 export type MatchItemType = BillMatch['itemType'];
@@ -50,14 +52,22 @@ export interface MatchInput {
   transactions: BankTransaction[];
   /** Days the debit may come before and after the reference date, both ends included. */
   window: { daysBefore: number; daysAfter: number };
-  /** Periods covered by a bank statement; an item due outside all of them is assumed paid. */
-  statementPeriods: { from: ISODate; to: ISODate }[];
+  /**
+   * Periods covered by a bank statement, each of one account (`apartmentId`). An item is covered
+   * only by a period of its paying account; due outside all of them it is to verify (B1).
+   */
+  statementPeriods: { apartmentId: string; from: ISODate; to: ISODate }[];
   /**
    * Matches already recorded. Confirmed ones (manual or automatic) are kept unchanged and their
-   * movements and items are not matched again; unconfirmed and `assumed` ones are dropped and
-   * computed again, so a statement read later can verify an item taken as paid (R2).
+   * movements and items are not matched again; unconfirmed ones and `assumed` ones stored before
+   * B1 are dropped and computed again.
    */
   existing: BillMatch[];
+  /**
+   * What a person took back (plan 64): those matches are never made again, and those movements
+   * are matched to another item only as a proposal (a commission, or a shared notice, not at all).
+   */
+  takenBack?: TakenBack;
 }
 
 export interface MatchResult {
@@ -65,6 +75,12 @@ export interface MatchResult {
   matches: BillMatch[];
   /** Items without any match, ambiguous ones included: they stay out of the settlement. */
   pending: MatchItemRef[];
+  /**
+   * Items whose reference day no statement of their paying account covers, with no candidate
+   * debit: «da verificare» (B1), never taken as paid. Without a match like `pending`, but not in
+   * it; sorted.
+   */
+  unverified: MatchItemRef[];
   /** One entry per item of a component that is not one-to-one; a shared notice by its group id. */
   ambiguous: { itemId: string; transactionIds: string[] }[];
   /** Transactions no match uses. */
@@ -119,19 +135,31 @@ export function expectedDebit(item: Bill | Instalment): Cents {
 const payingAccount = (instalment: Instalment): string =>
   instalment.paidFromApartmentId ?? instalment.apartmentId;
 
-function groupNode(groupId: string, group: Instalment[]): ItemNode | InvalidGroup {
-  const members = [...group].sort((a, b) => byText(a.id, b.id));
-  const first = members[0] as Instalment;
-  if (members.length < 2) return { groupId, reason: 'incomplete' };
-  const shared = (instalment: Instalment) => instalment.shared as NonNullable<Instalment['shared']>;
-  const consistent = members.every(
+const shared = (instalment: Instalment) => instalment.shared as NonNullable<Instalment['shared']>;
+
+/**
+ * Why the instalments of one shared notice (all live, same `groupId`) cannot be matched:
+ * `incomplete` with fewer than two, `inconsistent` when they disagree on paying account, due date
+ * or total, or a weight is not positive; `undefined` when the notice is valid.
+ */
+export function sharedGroupProblem(group: Instalment[]): InvalidGroup['reason'] | undefined {
+  const [first] = group;
+  if (first === undefined || group.length < 2) return 'incomplete';
+  const consistent = group.every(
     (member) =>
       payingAccount(member) === payingAccount(first) &&
       member.dueDate === first.dueDate &&
       shared(member).groupTotal === shared(first).groupTotal &&
       shared(member).weight > 0,
   );
-  if (!consistent) return { groupId, reason: 'inconsistent' };
+  return consistent ? undefined : 'inconsistent';
+}
+
+function groupNode(groupId: string, group: Instalment[]): ItemNode | InvalidGroup {
+  const members = [...group].sort((a, b) => byText(a.id, b.id));
+  const first = members[0] as Instalment;
+  const reason = sharedGroupProblem(members);
+  if (reason !== undefined) return { groupId, reason };
   const total = shared(first).groupTotal;
   const parts = splitSharedDebit(
     cents(-total),
@@ -267,6 +295,40 @@ function solve(
   return solution;
 }
 
+/** The id of a match: one per item, part and movement. */
+export const matchId = (
+  item: MatchItemRef,
+  part: BillMatch['part'],
+  transactionId: string,
+): string => `m-${item.itemType}-${item.itemId}-${part}-${transactionId}`;
+
+/** Days a debit may come before and after the due date (R30). */
+export const MATCH_WINDOW = { daysBefore: 5, daysAfter: 10 } as const;
+
+/**
+ * One period per live statement of a live account, in the apartment of the account (R106),
+ * sorted by apartment, `from` and `to`. Never merged: a gap between two statements stays
+ * uncovered, so its items are to verify (B1).
+ */
+export function statementPeriodsOf(
+  accounts: Account[],
+  statements: Statement[],
+): MatchInput['statementPeriods'] {
+  const apartmentOf = new Map(
+    accounts.filter((a) => a.deleted !== true).map((a) => [a.id, a.apartmentId]),
+  );
+  return statements
+    .filter((s) => s.deleted !== true)
+    .flatMap((s) => {
+      const apartmentId = apartmentOf.get(s.accountId);
+      return apartmentId === undefined ? [] : [{ apartmentId, from: s.from, to: s.to }];
+    })
+    .sort(
+      (a, b) =>
+        byText(a.apartmentId, b.apartmentId) || byText(a.from, b.from) || byText(a.to, b.to),
+    );
+}
+
 function makeMatch(
   item: MatchItemRef,
   part: BillMatch['part'],
@@ -276,7 +338,7 @@ function makeMatch(
   by: BillMatch['by'],
 ): BillMatch {
   return BillMatchSchema.parse({
-    id: `m-${item.itemType}-${item.itemId}-${part}-${transaction.id}`,
+    id: matchId(item, part, transaction.id),
     v: 1,
     rev: 1,
     itemType: item.itemType,
@@ -309,7 +371,7 @@ export function matchToTransactions(input: MatchInput): MatchResult {
   const bills = input.bills.filter((bill) => bill.deleted !== true);
   const instalments = input.instalments.filter((instalment) => instalment.deleted !== true);
   const transactions = uniqueTransactions(input.transactions);
-  // Assumed matches are recomputed too: once a statement covers the period, R2 applies.
+  // Assumed matches stored before B1 are dropped: the item is matched again or to verify.
   const kept = input.existing.filter(
     (match) => match.confirmed && match.by !== 'assumed' && match.deleted !== true,
   );
@@ -320,18 +382,15 @@ export function matchToTransactions(input: MatchInput): MatchResult {
 
   const created: BillMatch[] = [];
   const open: ItemNode[] = [];
+  // Items whose reference day no statement covers: to verify (B1), unless C1 below.
+  const gap: ItemNode[] = [];
   const { nodes, invalidGroups } = buildNodes(bills, instalments);
   for (const node of nodes) {
     if (node.members.some((member) => covered.has(refKey(member)))) continue;
-    const inStatement = input.statementPeriods.some((p) => p.from <= node.ref && node.ref <= p.to);
-    if (inStatement) {
-      open.push(node);
-      continue;
-    }
-    for (const member of node.members) {
-      const assumed = { id: `assumed-${member.itemId}`, date: node.ref };
-      created.push(makeMatch(member, 'amount', assumed, member.amount, true, 'assumed'));
-    }
+    const inStatement = input.statementPeriods.some(
+      (p) => p.apartmentId === node.account && p.from <= node.ref && node.ref <= p.to,
+    );
+    (inStatement ? open : gap).push(node);
   }
 
   const commissions = commissionLinks(transactions);
@@ -340,36 +399,70 @@ export function matchToTransactions(input: MatchInput): MatchResult {
     const days = daysBetween(t.date, node.ref);
     return t.apartmentId === node.account && -daysBefore <= days && days <= daysAfter;
   };
+  const reviewed = (id: string): boolean => input.takenBack?.movements.has(id) === true;
+  // shortcut: the app confirms one item at a time, so a shared notice is never proposed on a
+  // movement taken back; upgrade when it confirms all its parts (R-G19).
+  const isCancelled = (node: ItemNode, t: BankTransaction): boolean =>
+    (reviewed(t.id) && node.members.length > 1) ||
+    node.members.some(
+      (member) => input.takenBack?.matchIds.has(matchId(member, 'amount', t.id)) === true,
+    );
+  const isExact = (node: ItemNode, t: BankTransaction): boolean =>
+    node.expected !== 0 &&
+    t.amount === -node.expected &&
+    inWindow(node, t) &&
+    !isCancelled(node, t);
+  // Another amount: bills only (a supplier to look for).
+  const isOther = (node: ItemNode, t: BankTransaction): boolean =>
+    node.supplier !== undefined &&
+    Math.sign(t.amount) === -Math.sign(node.expected) &&
+    t.amount !== -node.expected &&
+    namesSupplier(node.supplier, t) &&
+    inWindow(node, t) &&
+    !isCancelled(node, t);
 
-  const exact = solve(
-    open,
-    free,
-    (node, t) => node.expected !== 0 && t.amount === -node.expected && inWindow(node, t),
-  );
-  for (const [node, t] of exact.pairs) {
-    // R2: the supplier must be in the description. Without it (a bill only) the pair is a
-    // proposal for a person to confirm, not an automatic match.
-    const confirmed = node.supplier === undefined || namesSupplier(node.supplier, t);
-    for (const member of node.members) {
-      created.push(makeMatch(member, 'amount', t, member.amount, confirmed, 'auto'));
+  const ambiguous: Solution['ambiguous'] = [];
+  /** Exact matches, then proposals of another amount; the movements and items it touched. */
+  const matchPass = (items: ItemNode[], pool: BankTransaction[]) => {
+    const exact = solve(items, pool, isExact);
+    for (const [node, t] of exact.pairs) {
+      // R2: the supplier must be in the description. Without it (a bill only) the pair is a
+      // proposal for a person to confirm, not an automatic match.
+      const confirmed =
+        !reviewed(t.id) && (node.supplier === undefined || namesSupplier(node.supplier, t));
+      for (const member of node.members) {
+        created.push(makeMatch(member, 'amount', t, member.amount, confirmed, 'auto'));
+      }
     }
-  }
+    ambiguous.push(...exact.ambiguous);
+    // Among the items and movements the exact pass did not touch.
+    const proposals = solve(
+      items.filter((node) => !exact.touchedNodes.has(node.key)),
+      pool.filter((t) => !exact.touchedTransactions.has(t.id)),
+      isOther,
+    );
+    for (const [node, t] of proposals.pairs) {
+      const member = node.members[0] as MatchItemRef;
+      created.push(makeMatch(member, 'amount', t, cents(-t.amount), false, 'auto'));
+    }
+    return {
+      transactions: new Set([...exact.touchedTransactions, ...proposals.touchedTransactions]),
+      nodes: new Set([...exact.touchedNodes, ...proposals.touchedNodes]),
+    };
+  };
+  const touched = matchPass(open, free).transactions;
 
-  // Proposals of another amount: bills only, among the items and movements the exact pass did not
-  // touch.
-  const proposals = solve(
-    open.filter((node) => node.supplier !== undefined && !exact.touchedNodes.has(node.key)),
-    free.filter((t) => !exact.touchedTransactions.has(t.id)),
-    (node, t) =>
-      Math.sign(t.amount) === -Math.sign(node.expected) &&
-      t.amount !== -node.expected &&
-      namesSupplier(node.supplier ?? '', t) &&
-      inWindow(node, t),
+  // C1: an item of a gap is to verify (B1), unless a movement of a statement in its window, left
+  // by the items the statements cover, is a candidate for it (same amount, or another amount with
+  // the supplier named): then it is matched or proposed, R2 «conta l'addebitato».
+  const left = free.filter((t) => !touched.has(t.id));
+  const seen = gap.filter((node) => left.some((t) => isExact(node, t) || isOther(node, t)));
+  // An item whose only candidate another gap item took is matched, proposed or ambiguous with
+  // nothing: it is to verify, as without a candidate (B1).
+  const reached = matchPass(seen, left).nodes;
+  const toVerify = new Set(
+    gap.filter((node) => !reached.has(node.key)).flatMap((node) => node.members.map(refKey)),
   );
-  for (const [node, t] of proposals.pairs) {
-    const member = node.members[0] as MatchItemRef;
-    created.push(makeMatch(member, 'amount', t, cents(-t.amount), false, 'auto'));
-  }
 
   const sharedById = new Map(instalments.map((i) => [i.id, i.shared]));
   const sharedOf = (item: MatchItemRef) =>
@@ -379,6 +472,7 @@ export function matchToTransactions(input: MatchInput): MatchResult {
     transactions,
     sharedOf,
   )) {
+    if (reviewed(row.id)) continue;
     created.push(makeMatch(item, 'commission', row, amount, true, 'auto'));
   }
   const matches = [...kept, ...created].sort((a, b) => byText(a.id, b.id));
@@ -391,14 +485,17 @@ export function matchToTransactions(input: MatchInput): MatchResult {
       itemId: instalment.id,
     })),
   ];
-  const pending = items
+  const unmatched = items
     .filter((item) => !withMatch.has(refKey(item)))
     .sort((a, b) => byText(refKey(a), refKey(b)));
+  const pending = unmatched.filter((item) => !toVerify.has(refKey(item)));
+  const unverified = unmatched.filter((item) => toVerify.has(refKey(item)));
   const used = new Set(matches.map((m) => m.transactionId));
   return {
     matches,
     pending,
-    ambiguous: exact.ambiguous.sort((a, b) => byText(a.itemId, b.itemId)),
+    unverified,
+    ambiguous: ambiguous.sort((a, b) => byText(a.itemId, b.itemId)),
     unmatchedTransactions: transactions.filter((t) => !used.has(t.id)).map((t) => t.id),
     invalidGroups,
   };

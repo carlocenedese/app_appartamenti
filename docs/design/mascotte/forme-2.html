@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pettirosso · sei caratteri</title>
+    <style>
+      :root {
+        --bg: #f4f0e8;
+        --card: #fff;
+        --ink: #17161c;
+        --mut: #57535f;
+        --line: #e3ddd0;
+        --tile: #fbf8f2;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      ::selection {
+        background: #17161c;
+        color: #f4f0e8;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.45 -apple-system,
+          'Segoe UI',
+          system-ui,
+          sans-serif;
+        padding: 32px 16px 56px;
+      }
+      main {
+        max-width: 1180px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.1;
+        margin: 0 0 10px;
+        letter-spacing: -0.01em;
+      }
+      .lead {
+        color: var(--mut);
+        max-width: 76ch;
+        margin: 0 0 8px;
+      }
+      .rules {
+        color: var(--mut);
+        max-width: 76ch;
+        margin: 0 0 28px;
+        font-size: 13px;
+      }
+      .sys {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 20px;
+        margin: 0 0 18px;
+        break-inside: avoid;
+      }
+      .head {
+        display: flex;
+        gap: 24px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+      .head > div:first-child {
+        flex: 1 1 360px;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+      .idea {
+        margin: 0;
+        color: var(--mut);
+        max-width: 62ch;
+      }
+      .sig {
+        margin: 6px 0 0;
+        font-size: 13px;
+      }
+      .syms {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .syms .t {
+        border-radius: 10px;
+        padding: 8px 10px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .syms .lt {
+        background: #fff;
+        border: 1px solid var(--line);
+        color: #17161c;
+        --sbg: #fff;
+      }
+      .syms .dk {
+        background: #17161c;
+        color: #fff;
+        --sbg: #17161c;
+      }
+      .syms .co {
+        background: #f6e7da;
+        padding: 6px;
+        border-radius: 14px;
+      }
+      .states {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+      }
+      @media (max-width: 760px) {
+        .states {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      .cell {
+        background: var(--tile);
+        border-radius: 12px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+      .cell .cap {
+        font-size: 12.5px;
+        text-align: center;
+        min-height: 2.6em;
+        color: var(--ink);
+      }
+      .frames {
+        display: flex;
+        gap: 4px;
+        border-top: 1px dashed var(--line);
+        padding-top: 6px;
+      }
+      .frames svg {
+        background: #fff;
+        border-radius: 6px;
+      }
+      .toast {
+        margin-top: 14px;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 8px 14px 8px 10px;
+        box-shadow: 0 4px 14px rgba(23, 22, 28, 0.08);
+      }
+      .toast b {
+        font-weight: 600;
+      }
+      .toast span.u {
+        color: #2c4fa3;
+        font-weight: 600;
+        margin-left: 6px;
+      }
+      .foot {
+        color: var(--mut);
+        font-size: 13px;
+        max-width: 80ch;
+        margin-top: 22px;
+      }
+
+      /* rig animation */
+      .mx .all,
+      .mx .e,
+      .mx .hd,
+      .mx .tail,
+      .mx .ws,
+      .mx .wl,
+      .mx .wr,
+      .mx .sheet,
+      .mx .z {
+        transform-box: fill-box;
+      }
+      .mx .all {
+        transform-origin: 50% 100%;
+      }
+      .st-idle .e {
+        transform-origin: center;
+        animation: blink 4s infinite;
+      }
+      .st-idle .all {
+        animation: breathe 3s ease-in-out infinite;
+      }
+      .st-idle .tail {
+        transform-origin: 0% 50%;
+        animation: flickIdle 4s ease-in-out infinite;
+      }
+      .st-read .hd {
+        transform-origin: 50% 90%;
+        animation: tilt 2.4s ease-in-out infinite;
+      }
+      .st-read .e {
+        animation: scan 1.2s ease-in-out infinite;
+      }
+      .st-read .line {
+        stroke-dasharray: 100;
+        animation: draw 2.4s ease-in-out infinite;
+      }
+      .st-read .sheet {
+        transform-origin: 50% 100%;
+        animation: nudge 2.4s ease-in-out infinite;
+      }
+      .st-ok .all {
+        animation: hop 1.4s cubic-bezier(0.3, 0.7, 0.4, 1) infinite;
+      }
+      .st-ok .ws {
+        transform-origin: 0% 0%;
+        animation: flapS 1.4s ease-out infinite;
+      }
+      .st-ok .wl {
+        transform-origin: 85% 15%;
+        animation: flapL 1.4s ease-out infinite;
+      }
+      .st-ok .wr {
+        transform-origin: 15% 15%;
+        animation: flapR 1.4s ease-out infinite;
+      }
+      .st-ok .tail {
+        transform-origin: 0% 50%;
+        animation: flick 1.4s ease-out infinite;
+      }
+      .st-empty .all {
+        animation: breathe 4.5s ease-in-out infinite;
+      }
+      .st-empty .z {
+        animation: zz 3s ease-out infinite;
+      }
+      .sys-s4 .tail {
+        transform-origin: 40% 85%;
+      }
+      .sys-s4.st-read .tail {
+        animation: rock 2.4s ease-in-out infinite;
+      }
+      @keyframes blink {
+        0%,
+        91%,
+        100% {
+          transform: scaleY(1);
+        }
+        95% {
+          transform: scaleY(0.1);
+        }
+      }
+      @keyframes breathe {
+        50% {
+          transform: scale(1.015, 1.035);
+        }
+      }
+      @keyframes flickIdle {
+        0%,
+        78%,
+        100% {
+          transform: rotate(0);
+        }
+        84% {
+          transform: rotate(-16deg);
+        }
+        90% {
+          transform: rotate(4deg);
+        }
+      }
+      @keyframes tilt {
+        0%,
+        100% {
+          transform: rotate(0);
+        }
+        50% {
+          transform: rotate(-7deg);
+        }
+      }
+      @keyframes scan {
+        0%,
+        100% {
+          transform: translateX(-1.6px);
+        }
+        50% {
+          transform: translateX(1.6px);
+        }
+      }
+      @keyframes draw {
+        0% {
+          stroke-dashoffset: 100;
+        }
+        65%,
+        100% {
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes nudge {
+        0%,
+        100% {
+          transform: rotate(0);
+        }
+        50% {
+          transform: rotate(-4deg);
+        }
+      }
+      @keyframes hop {
+        0% {
+          transform: translateY(0) scale(1, 1);
+        }
+        12% {
+          transform: translateY(0) scale(1.08, 0.9);
+        }
+        35% {
+          transform: translateY(-11px) scale(0.95, 1.06);
+        }
+        55% {
+          transform: translateY(0) scale(1.06, 0.94);
+        }
+        70%,
+        100% {
+          transform: translateY(0) scale(1);
+        }
+      }
+      @keyframes flapS {
+        0%,
+        12%,
+        60%,
+        100% {
+          transform: rotate(0);
+        }
+        28% {
+          transform: rotate(-28deg);
+        }
+        44% {
+          transform: rotate(-8deg);
+        }
+      }
+      @keyframes flapL {
+        0%,
+        12%,
+        60%,
+        100% {
+          transform: rotate(0);
+        }
+        30% {
+          transform: rotate(35deg);
+        }
+      }
+      @keyframes flapR {
+        0%,
+        12%,
+        60%,
+        100% {
+          transform: rotate(0);
+        }
+        30% {
+          transform: rotate(-35deg);
+        }
+      }
+      @keyframes flick {
+        0%,
+        20%,
+        70%,
+        100% {
+          transform: rotate(0);
+        }
+        38% {
+          transform: rotate(-20deg);
+        }
+      }
+      @keyframes rock {
+        0%,
+        100% {
+          transform: rotate(0);
+        }
+        50% {
+          transform: rotate(-8deg);
+        }
+      }
+      @keyframes zz {
+        0% {
+          opacity: 0;
+          transform: translate(0, 0) scale(0.6);
+        }
+        25% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+          transform: translate(6px, -14px) scale(1);
+        }
+      }
+      .mx .shd {
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      .st-ok .shd {
+        animation: shrink 1.4s cubic-bezier(0.3, 0.7, 0.4, 1) infinite;
+      }
+      @keyframes shrink {
+        35% {
+          transform: scale(0.6);
+          opacity: 0.08;
+        }
+        70%,
+        100% {
+          transform: scale(1);
+        }
+      }
+      .mx .fl {
+        transform-box: fill-box;
+      }
+      .sys-s10.st-idle .fl {
+        animation: float 3s ease-in-out infinite;
+      }
+      @keyframes float {
+        50% {
+          transform: translateY(-3px);
+        }
+      }
+      .px .all,
+      .px .e,
+      .px .hd,
+      .px .tail,
+      .px .ws,
+      .px .wl,
+      .px .wr {
+        animation-timing-function: steps(3, jump-none) !important;
+      }
+      .b2 {
+        opacity: 0;
+      }
+      .mx .b1 {
+        animation: boil1 0.5s steps(1) infinite;
+      }
+      .mx .b2 {
+        animation: boil2 0.5s steps(1) infinite;
+      }
+      @keyframes boil1 {
+        0% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0;
+        }
+      }
+      @keyframes boil2 {
+        0% {
+          opacity: 0;
+        }
+        50% {
+          opacity: 1;
+        }
+      }
+      .badge {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 7px;
+        border-radius: 20px;
+        background: #e35d27;
+        color: #fff;
+        margin-left: 8px;
+        vertical-align: 3px;
+      }
+      .group {
+        font-size: 15px;
+        font-weight: 600;
+        margin: 26px 0 10px;
+        color: var(--mut);
+      }
+      .mx .ring,
+      .mx .wave {
+        transform-box: fill-box;
+      }
+      .mx .ring {
+        transform-origin: center;
+      }
+      .st-read .ring {
+        animation: spin 5s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .mx .wave {
+        transform-origin: 0% 100%;
+      }
+      .st-idle .wave {
+        animation: wave 3s ease-in-out infinite;
+      }
+      .st-ok .wave {
+        animation: wave 1.4s ease-in-out infinite;
+      }
+      @keyframes wave {
+        0%,
+        100% {
+          transform: rotate(0);
+        }
+        25% {
+          transform: rotate(-18deg);
+        }
+        50% {
+          transform: rotate(8deg);
+        }
+        75% {
+          transform: rotate(-12deg);
+        }
+      }
+      .mx .wu {
+        transform-box: fill-box;
+        transform-origin: 30% 100%;
+      }
+      .st-idle .wu {
+        animation: flapU 3s ease-in-out infinite;
+      }
+      .st-ok .wu {
+        animation: flapU 1.4s ease-out infinite;
+      }
+      @keyframes flapU {
+        0%,
+        60%,
+        100% {
+          transform: rotate(0);
+        }
+        25% {
+          transform: rotate(-16deg);
+        }
+        42% {
+          transform: rotate(6deg);
+        }
+      }
+      .fr * {
+        animation-play-state: paused !important;
+        animation-delay: var(--d) !important;
+      }
+      .static * {
+        animation: none !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .mx * {
+          animation: none !important;
+        }
+      }
+      @media print {
+        body {
+          background: #fff;
+          padding: 0;
+        }
+        .sys {
+          border-color: #ccc;
+        }
+        .toast {
+          box-shadow: none;
+        }
+      }
+
+      .cmp {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 16px 20px;
+        margin: 0 0 22px;
+        display: grid;
+        grid-template-columns: repeat(9, 1fr);
+        gap: 6px;
+        text-align: center;
+        font-size: 12px;
+        color: var(--mut);
+      }
+      @media (max-width: 760px) {
+        .cmp {
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
+      .cmp div {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+      }
+      .cmp .old {
+        opacity: 0.75;
+      }
+      .chip {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 20px;
+        background: #17161c;
+        color: #fff;
+        margin-left: 8px;
+        vertical-align: 3px;
+      }
+      .states5 {
+        display: grid;
+        grid-template-columns: 1.1fr repeat(4, 1fr);
+        gap: 12px;
+      }
+      @media (max-width: 900px) {
+        .states5 {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      .con {
+        position: relative;
+      }
+      .con svg.g {
+        position: absolute;
+        inset: 10px auto auto 50%;
+        transform: translateX(-50%);
+      }
+      .spec {
+        margin: 6px 0 0;
+        font-size: 13px;
+        max-width: 78ch;
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <pattern id="d25" width="2" height="2" patternUnits="userSpaceOnUse">
+          <rect width="2" height="2" fill="#fff" />
+          <rect width="1" height="1" fill="#111" />
+        </pattern>
+        <pattern id="d50" width="2" height="2" patternUnits="userSpaceOnUse">
+          <rect width="2" height="2" fill="#fff" />
+          <rect width="1" height="1" fill="#111" />
+          <rect x="1" y="1" width="1" height="1" fill="#111" />
+        </pattern>
+        <radialGradient id="g3body" cx="35%" cy="28%" r="80%">
+          <stop offset="0" stop-color="#A47A58" />
+          <stop offset=".6" stop-color="#6B4A33" />
+          <stop offset="1" stop-color="#4A3020" />
+        </radialGradient>
+        <radialGradient id="g3face" cx="38%" cy="32%" r="75%">
+          <stop offset="0" stop-color="#FFA068" />
+          <stop offset=".65" stop-color="#E35D27" />
+          <stop offset="1" stop-color="#B8441A" />
+        </radialGradient>
+        <radialGradient id="g3wing" cx="40%" cy="30%" r="80%">
+          <stop offset="0" stop-color="#7A5840" />
+          <stop offset="1" stop-color="#3E2A1C" />
+        </radialGradient>
+        <radialGradient id="g3beak" cx="40%" cy="30%" r="80%">
+          <stop offset="0" stop-color="#5A4434" />
+          <stop offset="1" stop-color="#1E1510" />
+        </radialGradient>
+        <filter id="fsoft" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="2.5" />
+        </filter>
+        <filter id="fb1" x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency=".06" numOctaves="2" seed="1" />
+          <feDisplacementMap
+            in="SourceGraphic"
+            scale="2.6"
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
+        <filter id="fb2" x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency=".06" numOctaves="2" seed="9" />
+          <feDisplacementMap
+            in="SourceGraphic"
+            scale="2.6"
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
+      </defs>
+    </svg>
+    <main>
+      <h1>Pettirosso · sei caratteri</h1>
+      <p class="lead">
+        Non pose diverse dello stesso uccellino, ma sei personaggi costruiti ognuno da una forma
+        diversa, nessuno tondo e tenero. Per ognuno ho deciso cinque cose prima di disegnare: la
+        forma di base, quanto è grande la testa, com'è fatto l'occhio (palpebra e sopracciglio danno
+        il carattere), dove sta l'arancio, e una parola per l'atteggiamento. Stessi colori dei tuoi
+        preferiti, così cambia solo la forma.
+      </p>
+      <p class="rules">
+        In alto il confronto con Tondo, Profilo geometrico e Linea viva. Nelle schede la prima
+        casella mostra la costruzione (le forme da cui nasce), poi i quattro stati animati con i
+        fotogrammi.
+      </p>
+      <div class="cmp" id="cmp"></div>
+      <div id="out"></div>
+    </main>
+    <script>
+      const C = {
+        body: '#6B4A33',
+        wing: '#4E3626',
+        dark: '#241A14',
+        orange: '#E35D27',
+        face: '#E35D27',
+        cream: '#F4E9D8',
+        blush: '#F29B9B',
+        hl: '#fff',
+        paper: '#fff',
+        gap: 'none',
+      };
+      const M = {
+        body: 'currentColor',
+        wing: 'currentColor',
+        dark: 'currentColor',
+        orange: 'currentColor',
+        face: 'var(--sbg)',
+        cream: 'var(--sbg)',
+        blush: 'none',
+        hl: 'var(--sbg)',
+        paper: 'var(--sbg)',
+        gap: 'var(--sbg)',
+      };
+
+      // eyes: list of [cx,cy,rx,ry]; drawn as one group so blink/scan act on both
+      function eyes(list, st, P, hl = true) {
+        const look = st === 'read' ? [-1.2, 1] : [0, 0];
+        return `<g class="e">${list
+          .map(([x, y, rx, ry]) => {
+            x += look[0];
+            y += look[1];
+            if (st === 'ok')
+              return `<path d="M${x - rx} ${y + 1} Q${x} ${y - ry * 1.1} ${x + rx} ${y + 1}" fill="none" stroke="${P.dark}" stroke-width="${Math.max(1.8, rx * 0.55)}" stroke-linecap="round"/>`;
+            if (st === 'empty')
+              return `<path d="M${x - rx} ${y} Q${x} ${y + ry * 0.7} ${x + rx} ${y}" fill="none" stroke="${P.dark}" stroke-width="${Math.max(1.8, rx * 0.55)}" stroke-linecap="round"/>`;
+            return (
+              `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${P.dark}"/>` +
+              (hl
+                ? `<circle cx="${x + rx * 0.32}" cy="${y - ry * 0.36}" r="${Math.max(0.9, rx * 0.32)}" fill="${P.hl}"/>`
+                : '')
+            );
+          })
+          .join('')}</g>`;
+      }
+      const legs = (d, P, w = 3) =>
+        `<path d="${d}" fill="none" stroke="${P.dark}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+      const SYS = [
+        {
+          id: 's1',
+          n: 'Tondo, di fronte',
+          idea: 'Una pallina vista di fronte: la faccia arancio è il centro di tutto, le ali sono due palette ai lati che sbattono. La costruzione delle mascotte giapponesi e di quelle dei fast food: un corpo, una faccia, due appendici.',
+          sig: 'Firma: la «pettorina» arancio che fa da faccia.',
+          draw: (P, st) => `<g class="all">
+     ${legs('M42 84v8M58 84v8M38 92h8M54 92h8', P)}
+     <g class="wl"><ellipse cx="17" cy="62" rx="7" ry="13" transform="rotate(25 17 62)" fill="${P.wing}"/></g>
+     <g class="wr"><ellipse cx="83" cy="62" rx="7" ry="13" transform="rotate(-25 83 62)" fill="${P.wing}"/></g>
+     <ellipse cx="50" cy="55" rx="30" ry="32" fill="${P.body}"/>
+     <path d="M50 34 C64 34 74 44 74 57 C74 72 63 83 50 85 C37 83 26 72 26 57 C26 44 36 34 50 34Z" fill="${P.face}"/>
+     <ellipse cx="50" cy="80" rx="12" ry="5.5" fill="${P.cream}"/>
+     <g class="hd">
+       <path d="M48 24 C46 16 53 13 55 19" fill="none" stroke="${P.body}" stroke-width="3" stroke-linecap="round"/>
+       ${eyes(
+         [
+           [41, 50, 3.6, 4.8],
+           [59, 50, 3.6, 4.8],
+         ],
+         st,
+         P,
+       )}
+       <polygon points="46,57 54,57 50,63" fill="${P.dark}"/>
+     </g></g>`,
+        },
+        {
+          id: 's2',
+          n: 'Profilo geometrico',
+          idea: 'Di profilo, fatto di pezzi netti: goccia per il corpo, triangoli per becco, ala e coda, un grande occhio cerchiato. Ogni pezzo ruota attorno al suo perno, come una marionetta di carta.',
+          sig: "Firma: l'occhio cerchiato e il colpo di coda.",
+          draw: (P, st) => `<g class="all">
+     <g class="tail"><polygon points="78,52 98,40 94,62" fill="${P.wing}"/></g>
+     ${legs('M46 78l-2 12M58 76l2 14M38 90h8M56 90h8', P)}
+     <path d="M20 54 C20 36 38 28 54 32 L84 50 L56 78 C34 82 20 72 20 54Z" fill="${P.body}"/>
+     <path d="M21 58 C23 70 33 79 47 80 L56 78 C52 64 44 54 31 50 C26 50 22 53 21 58Z" fill="${P.face}"/>
+     <path d="M47 80 L56 78 L64 70 C58 76 52 79 47 80Z" fill="${P.cream}"/>
+     <g class="ws"><polygon points="50,46 82,52 56,68" fill="${P.wing}"/><path d="M58 52L76 53M60 58L71 58" stroke="${P.body}" stroke-width="1.6"/></g>
+     <g class="hd"><polygon points="21,45 7,49 21,52" fill="${P.dark}"/>
+       <circle cx="34" cy="43" r="6.6" fill="${P.cream}"/>
+       ${eyes([[33.4, 43, 3.6, 3.6]], st, P)}</g></g>`,
+        },
+        {
+          id: 's3',
+          n: 'Linea viva',
+          idea: "Un solo tratto continuo, una sola macchia di colore: il petto. Quando l'app lavora il tratto si ridisegna da solo. Il genere delle illustrazioni a linea di Notion, portato in movimento.",
+          sig: "Firma: la linea che si disegna mentre l'app legge.",
+          draw: (P, st) => `<g class="all">
+     <path d="M26 56 C30 70 40 78 52 78 C54 66 48 56 38 52 C32 51 28 52 26 56Z" fill="${P.orange}"/>
+     <g class="tail"><path d="M79 52 L96 42 L92 62 L80 60" fill="none" stroke="${P.dark}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></g>
+     <path class="line" pathLength="100" d="M24 50 C24 34 40 26 54 28 C72 31 82 44 80 58 C78 74 64 82 50 80 C36 78 24 68 24 50Z" fill="none" stroke="${P.dark}" stroke-width="3" stroke-linecap="round"/>
+     <g class="ws"><path d="M52 54 C62 50 72 55 74 65" fill="none" stroke="${P.dark}" stroke-width="3" stroke-linecap="round"/></g>
+     ${legs('M46 80L44 92M58 79L60 92M40 92h8M56 92h8', P)}
+     <g class="hd"><path d="M25 44 L12 47.5 L25 51" fill="${P.paper}" stroke="${P.dark}" stroke-width="3" stroke-linejoin="round"/>
+       ${eyes([[37, 43, 2.7, 2.9]], st, P, false)}</g></g>`,
+        },
+      ];
+      // Eye with sclera, pupil, lid and brow: the lever between cute and cool.
+      function eyeL(x, y, r, o, st, P) {
+        const k = P.dark,
+          mono = P === M,
+          wh = mono ? 'var(--sbg)' : '#fff',
+          face = o.face;
+        const brow = o.brow
+          ? (() => {
+              const [a, b, c, d] = o.brow,
+                up = st === 'ok' ? -2.2 : st === 'empty' ? 1 : 0;
+              return `<path d="M${a} ${b + up} L${c} ${d + up}" stroke="${o.browC || k}" stroke-width="${o.bw || 2.4}" stroke-linecap="round"/>`;
+            })()
+          : '';
+        if (st === 'ok')
+          return (
+            `<path d="M${x - r} ${y + 1} Q${x} ${y - r * 1.15} ${x + r} ${y + 1}" fill="none" stroke="${k}" stroke-width="${Math.max(1.8, r * 0.45)}" stroke-linecap="round"/>` +
+            brow
+          );
+        if (st === 'empty')
+          return (
+            `<path d="M${x - r} ${y} Q${x} ${y + r * 0.55} ${x + r} ${y}" fill="none" stroke="${k}" stroke-width="${Math.max(1.8, r * 0.45)}" stroke-linecap="round"/>` +
+            brow
+          );
+        if (mono)
+          return `<circle cx="${x}" cy="${y}" r="${r * 0.8}" fill="${face === 'var(--sbg)' ? 'currentColor' : 'var(--sbg)'}"/>`;
+        const [px, py] = st === 'read' ? [-r * 0.3, r * 0.28] : o.look || [0, 0];
+        const lid = Math.min(0.9, (o.lid || 0) + (st === 'read' ? 0.12 : 0)),
+          ly = y - r + 2 * r * lid,
+          t = o.tilt || 0;
+        return `<circle cx="${x}" cy="${y}" r="${r}" fill="${wh}" stroke="${k}" stroke-width="1.3"/>
+    <circle cx="${x + px}" cy="${y + py}" r="${r * 0.56}" fill="${k}"/><circle cx="${x + px + r * 0.2}" cy="${y + py - r * 0.22}" r="${r * 0.17}" fill="${wh}"/>
+    ${
+      lid > 0
+        ? `<polygon points="${x - r - 1.6},${y - r - 2} ${x + r + 1.6},${y - r - 2} ${x + r + 1.6},${ly + t} ${x - r - 1.6},${ly - t}" fill="${face}"/>
+    <path d="M${x - r - 0.4} ${ly - t * 0.9} L${x + r + 0.4} ${ly + t * 0.9}" stroke="${k}" stroke-width="1.7" stroke-linecap="round"/>`
+        : ''
+    }${brow}`;
+      }
+      const pk = (P, c, m) => (P === M ? m : c);
+      const FORMS = [
+        {
+          id: 'f1',
+          n: 'Cuneo',
+          w: 'deciso',
+          spec: 'Forma: un triangolo che punta avanti · Testa e corpo sono un pezzo solo · Occhio a mezza palpebra con sopracciglio verso il becco · Gancio: il petto è un triangolo arancio netto.',
+          con: `<path d="M14 50 L82 24 L66 80Z"/><path d="M76 30 L98 12 L94 36Z"/>`,
+          draw: (P, st) => `<g class="all">
+     ${legs('M44 70L42 90M36 90H48M56 74L56 90M52 90H62', P, 2.6)}
+     <g class="tail"><polygon points="76,30 98,12 94,36" fill="${P.wing}"/></g>
+     <path d="M14 50 Q12 46 17 44 L78 24 Q88 21 86 31 L72 74 Q69 82 61 78Z" fill="${P.body}"/>
+     <path d="M16 50.5 L46 44 L62 78Z" fill="${P.orange}"/>
+     <path d="M52 69 L60 63 L62 77Z" fill="${P.cream}"/>
+     <g class="ws"><polygon points="50,40 80,30 66,60" fill="${P.wing}"/></g>
+     <g class="hd"><polygon points="18,45 3,48.5 17,51.5" fill="${P.dark}"/>
+       <g class="e">${eyeL(37, 47, 4.8, { lid: 0.42, tilt: -1.4, face: P.body, brow: [29, 42.5, 44, 38.5], bw: 2.8 }, st, P)}</g></g></g>`,
+        },
+        {
+          id: 'f2',
+          n: 'Blocco',
+          w: 'tranquillo',
+          spec: 'Forma: un quadrato con gli angoli smussati, solido come un mattone · Testa = corpo · Occhi a mezza palpebra, sopracciglia dritte · Gancio: la faccia arancio è un pannello quadrato.',
+          con: `<rect x="21" y="22" width="58" height="68" rx="14"/><rect x="29" y="31" width="42" height="40" rx="9"/>`,
+          draw: (P, st) => `<g class="all">
+     <rect x="35" y="86" width="12" height="6" rx="2" fill="${P.dark}"/><rect x="53" y="86" width="12" height="6" rx="2" fill="${P.dark}"/>
+     <g class="wl"><rect x="12" y="48" width="11" height="24" rx="4" fill="${P.wing}"/></g>
+     <g class="wr"><rect x="77" y="48" width="11" height="24" rx="4" fill="${P.wing}"/></g>
+     <rect x="45" y="12" width="5" height="12" rx="2" fill="${P.body}" transform="rotate(-12 47 18)"/><rect x="51" y="13" width="5" height="11" rx="2" fill="${P.body}" transform="rotate(14 53 18)"/>
+     <rect x="21" y="22" width="58" height="68" rx="14" fill="${P.body}"/>
+     <rect x="29" y="31" width="42" height="40" rx="9" fill="${P.face}"/>
+     <rect x="35" y="75" width="30" height="11" rx="5" fill="${P.cream}"/>
+     <g class="hd"><g class="e">${eyeL(41, 47, 5, { lid: 0.5, face: P.face, brow: [36, 38.5, 45, 38.5] }, st, P)}${eyeL(59, 47, 5, { lid: 0.5, face: P.face, brow: [55, 38.5, 64, 38.5] }, st, P)}</g>
+       <polygon points="46,56 54,56 50,62" fill="${P.dark}"/></g></g>`,
+        },
+        {
+          id: 'f3',
+          n: 'Pera sui trampoli',
+          w: 'elegante',
+          spec: 'Forma: pera alta, testa piccola, zampe lunghe e sottili · Testa piccola e alta · Occhio a mandorla con palpebra pesante · Gancio: la coda lunga e stretta che scende.',
+          con: `<circle cx="48" cy="25" r="11"/><circle cx="52" cy="54" r="20"/><path d="M45 70V95M55 70V95"/>`,
+          draw: (P, st) => `<g class="all">
+     ${legs('M46 70L45 95M41 95H50M54 70L56 95M52 95H61', P, 2)}
+     <g class="tail"><path d="M60 62 L86 86 L78 90 L56 68Z" fill="${P.wing}"/></g>
+     <path d="M46 14 C56 13 61 21 59 30 C70 37 74 52 68 63 C62 73 44 74 36 66 C28 58 31 42 39 33 C35 25 38 15 46 14Z" fill="${P.body}"/>
+     <path d="M38.5 21 C34 32 32 46 36 58 C42 60 48 52 48 42 C48 33 47 26 44 19 C42 17 40 18 38.5 21Z" fill="${P.face}"/>
+     <path d="M40 60 C44 68 54 70 62 66 C58 62 50 60 44 58Z" fill="${P.cream}"/>
+     <g class="ws"><path d="M50 38 C60 40 66 50 64 60 C56 58 50 50 50 38Z" fill="${P.wing}"/></g>
+     <g class="hd"><polygon points="38,24 27,26.5 38,29" fill="${P.dark}"/>
+       <g class="e">${eyeL(43, 24, 3.4, { lid: 0.55, tilt: 0.5, face: P.face }, st, P)}</g></g></g>`,
+        },
+        {
+          id: 'f4',
+          n: 'Maschera',
+          w: 'sornione',
+          spec: "Forma: corpo inclinato in avanti, spalle larghe · Testa nel corpo · Due occhi dentro una fascia, a mezza palpebra · Gancio: l'arancio non è sul petto ma è una mascherina sugli occhi, annodata dietro.",
+          con: `<path d="M14 40 H82 V48 H14Z"/><ellipse cx="52" cy="50" rx="28" ry="34"/>`,
+          draw: (P, st) => `<g class="all">
+     ${legs('M44 81L42 94M38 94H47M56 81L57 94M53 94H62', P, 2.6)}
+     <g class="tail"><polygon points="74,52 96,42 92,66" fill="${P.wing}"/></g>
+     <path d="M30 30 C36 18 60 14 72 22 C84 30 84 52 76 66 C68 80 50 86 38 80 C26 74 22 46 30 30Z" fill="${P.body}"/>
+     <path d="M27 58 C29 70 37 80 50 82 C54 72 50 61 40 55Z" fill="${P.cream}"/>
+     <g class="ws"><path d="M56 54 C66 52 74 58 74 68 C66 70 58 64 56 54Z" fill="${P.wing}"/></g>
+     <g class="hd"><path d="M14 42 C22 31 48 29 70 33 L83 26 L78 38 L85 47 L70 44 C48 50 26 50 16 46Z" fill="${P.orange}"/>
+       <polygon points="17,40 3,43.5 17,47" fill="${P.dark}"/>
+       <g class="e">${eyeL(32, 40, 4.4, { lid: 0.48, tilt: 0.6, face: P.orange }, st, P)}${eyeL(51, 39, 4.8, { lid: 0.48, tilt: 0.6, face: P.orange }, st, P)}</g></g></g>`,
+        },
+        {
+          id: 'f5',
+          n: 'Sopracciglio',
+          w: 'determinato',
+          spec: 'Forma: corpo piccolo e compatto, basso · Testa piccola · Occhio con un sopracciglio grosso e inclinato · Gancio: la fascia grigia che il pettirosso vero ha sul petto diventa il suo sopracciglio.',
+          con: `<circle cx="48" cy="54" r="24"/><path d="M26 40 L47 35"/>`,
+          draw: (P, st) => {
+            const grey = pk(P, '#8D99A3', 'currentColor');
+            return `<g class="all">
+     ${legs('M46 76L45 91M41 91H50M56 75L57 91M53 91H62', P, 2.4)}
+     <g class="tail"><polygon points="70,48 92,40 88,60 72,58" fill="${P.wing}"/></g>
+     <path d="M22 52 C22 36 36 28 50 30 C66 32 76 44 74 58 C72 72 60 78 46 77 C32 76 22 66 22 52Z" fill="${P.body}"/>
+     <path d="M23 55 C25 67 34 76 46 77 C49 65 46 55 38 50 C32 47 26 49 23 55Z" fill="${P.orange}"/>
+     <g class="ws"><path d="M50 47 C60 45 70 51 70 61 C62 63 54 57 50 47Z" fill="${P.wing}"/></g>
+     <g class="hd"><polygon points="23,46 9,49.5 23,53" fill="${P.dark}"/>
+       <g class="e">${eyeL(36, 44, 5, { lid: 0.28, tilt: -1, face: P.body }, st, P)}
+       <path d="M25 ${st === 'ok' ? 36 : 39} L47 ${st === 'ok' ? 31 : 34} L48 ${st === 'ok' ? 35.5 : 38.5} L26 ${st === 'ok' ? 41 : 44}Z" fill="${grey}"/></g></g></g>`;
+          },
+        },
+        {
+          id: 'f6',
+          n: 'Impilato',
+          w: 'curioso',
+          spec: 'Forma: testa squadrata separata, appoggiata su un corpo a campana · Testa grande quanto metà corpo, staccata · Occhi aperti, sopracciglia alzate · Gancio: la testa si inclina da sola, come chi ascolta.',
+          con: `<rect x="30" y="10" width="40" height="40" rx="12"/><path d="M34 52 H66 L74 92 H26Z"/>`,
+          draw: (P, st) => `<g class="all">
+     <rect x="37" y="90" width="10" height="5" rx="2" fill="${P.dark}"/><rect x="53" y="90" width="10" height="5" rx="2" fill="${P.dark}"/>
+     <g class="tail"><polygon points="70,70 90,62 86,78" fill="${P.wing}"/></g>
+     <g class="wl"><polygon points="30,58 16,76 26,82" fill="${P.wing}"/></g>
+     <g class="wr"><polygon points="70,58 84,76 74,82" fill="${P.wing}"/></g>
+     <path d="M34 52 H66 L74 88 Q74 92 70 92 H30 Q26 92 26 88Z" fill="${P.orange}"/>
+     <path d="M29 75 H71 L73 88 Q73 91 70 91 H30 Q27 91 27 88Z" fill="${P.cream}"/>
+     <g class="hd"><rect x="30" y="10" width="40" height="40" rx="12" fill="${P.body}"/>
+       <rect x="33" y="20" width="34" height="26" rx="9" fill="${P.face}"/>
+       <polygon points="47,38 53,38 50,43" fill="${P.dark}"/>
+       <g class="e">${eyeL(42, 30, 4.2, { lid: 0.12, face: P.face, brow: [37.5, 23.5, 45, 22] }, st, P)}${eyeL(58, 30, 4.2, { lid: 0.12, face: P.face, brow: [55, 22, 62.5, 23.5] }, st, P)}</g></g></g>`,
+        },
+      ];
+
+      const STATES = [
+        ['idle', 'Riposo', [0.5, 1.5, 3.72, 3.8]],
+        ['read', "Sto leggendo l'estratto conto…", [0.2, 0.7, 1.2, 1.8]],
+        ['ok', 'Bolletta confermata · Annulla', [0.1, 0.25, 0.5, 0.8]],
+        ['empty', 'Niente da rivedere.', [0.3, 1, 1.8, 2.6]],
+      ];
+      function prop(st, P) {
+        if (st === 'read')
+          return `<g class="sheet"><rect x="4" y="66" width="20" height="26" rx="2" fill="${P.paper}" stroke="${P.dark}" stroke-width="1.6"/><path d="M8 73h12M8 78h12M8 83h8" stroke="${P.dark}" stroke-width="1.4" stroke-linecap="round"/></g>`;
+        if (st === 'empty')
+          return `<path class="z" d="M80 14h7l-7 8h7" fill="none" stroke="${P.dark}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+        return '';
+      }
+      function mascot(s, st, size, opt = {}) {
+        const P = opt.mono ? M : C,
+          cls = ['mx', 'sys-' + s.id, 'st-' + st, s.px ? 'px' : '', opt.cls || ''].join(' ');
+        const style = opt.d != null ? `style="--d:-${opt.d}s"` : '';
+        return `<svg class="${cls}" ${style} width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">${s.draw(P, st)}${opt.noProp ? '' : prop(st, P)}</svg>`;
+      }
+
+      const OLD = SYS.filter((s) => ['s1', 's2', 's3'].includes(s.id));
+      document.getElementById('cmp').innerHTML = [
+        ...OLD.map((s) => [s, true]),
+        ...FORMS.map((s) => [s, false]),
+      ]
+        .map(
+          ([s, old]) =>
+            `<div class="${old ? 'old' : ''}">${mascot(s, 'idle', 48, { cls: 'static', noProp: true })}<span style="color:#17161c;--sbg:#fff">${mascot(s, 'idle', 16, { mono: true, cls: 'static', noProp: true })}</span>${s.n.split(',')[0]}</div>`,
+        )
+        .join('');
+      document.getElementById('out').innerHTML = FORMS.map(
+        (s) => `
+<section class="sys">
+  <div class="head">
+    <div><h2>${s.n}<span class="chip">${s.w}</span></h2><p class="spec">${s.spec}</p></div>
+    <div class="syms">
+      <div class="t lt">${[16, 24, 32].map((z) => mascot(s, 'idle', z, { mono: true, cls: 'static', noProp: true })).join('')}</div>
+      <div class="t dk">${[16, 24, 32].map((z) => mascot(s, 'idle', z, { mono: true, cls: 'static', noProp: true })).join('')}</div>
+      <div class="co">${mascot(s, 'idle', 48, { cls: 'static', noProp: true })}</div>
+    </div>
+  </div>
+  <div class="states5">
+    <div class="cell con"><svg width="104" height="104" viewBox="0 0 100 100" aria-hidden="true"><g opacity=".22">${s.draw(C, 'idle')}</g><g fill="none" stroke="#2c4fa3" stroke-width=".9" stroke-dasharray="3 2">${s.con}</g></svg><div class="cap">Costruzione</div></div>
+    ${STATES.map(
+      ([st, cap, fr]) => `
+    <div class="cell">
+      ${mascot(s, st, 104)}
+      <div class="cap">${cap}</div>
+      <div class="frames">${fr.map((d) => mascot(s, st, 40, { cls: 'fr', d })).join('')}</div>
+    </div>`,
+    ).join('')}
+  </div>
+  <div class="toast">${mascot(s, 'ok', 28, { noProp: true })}<span><b>Bolletta confermata</b><span class="u">Annulla</span></span></div>
+</section>`,
+      ).join('');
+    </script>
+  </body>
+</html>

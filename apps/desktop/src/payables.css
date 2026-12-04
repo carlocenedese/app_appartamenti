@@ -1,0 +1,135 @@
+/*
+ * «Scadenze e pagamenti» (payables.ts; Figma 15). The table comes from movements.css, the tile of
+ * the kind and the column of the state from bills.css, the «i» of «Stato» from apartments.css. Loaded only with the frame.
+ */
+.payables .page-head {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.payables-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+.payables-filters > .muted {
+  margin-left: auto;
+  font-size: var(--tipo-piccolo);
+}
+.payables-states {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-8);
+}
+.payables-states > .muted {
+  font-size: var(--tipo-piccolo);
+}
+.shell .payables-table .due {
+  white-space: nowrap;
+}
+.shell .payables-table td.payment {
+  color: var(--testo-secondario);
+}
+/* The name of an item stays on one line; what is under it wraps. */
+.payables-table .list-title-plain {
+  white-space: nowrap;
+}
+/* At the smallest window the table fits: tighter cells, no sideways scroll. */
+@media (max-width: 1200px) {
+  .shell .payables-table th,
+  .shell .payables-table td {
+    padding-inline: var(--spazio-8);
+  }
+  /* The action and the «⋯» sit together: no space between their two cells. */
+  .shell .payables-table .payment {
+    padding-right: 0;
+  }
+  .shell .payables-table .more {
+    padding-left: 0;
+  }
+}
+
+/* The writes (plan 44): the kind and «Aggiungi voce» side by side, as in Figma. */
+.payables-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+.payables-slot:empty {
+  display: none;
+}
+/* «IMU dell'anno» (plan 51): the amount and the due date of a rate side by side. */
+.imu-body,
+.imu-rates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+}
+.imu-rate {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spazio-12);
+}
+.imu-count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-8);
+}
+/* A field hidden by the kind (the tax voice) is not there: `.field` is a flex box. */
+.payable-panel [hidden] {
+  display: none;
+}
+/* The action a row asks for: a link, on a target as high as the others of a row. */
+.shell .row-action {
+  min-height: var(--bersaglio-riga);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--testo-collegamento);
+  font: inherit;
+  font-weight: var(--peso-forte);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.shell .row-action:hover {
+  text-decoration: underline;
+}
+.shell .payables-table .more {
+  width: var(--bersaglio-riga);
+  text-align: right;
+}
+/* The list of «⋯»: placed by `rowMenu` when it opens; fixed, so the box of the table does not
+   cut it. */
+.row-menu-list {
+  position: fixed;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: var(--spazio-4);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-medio);
+  background: var(--neutri-superficie);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+}
+.row-menu-list[hidden] {
+  display: none;
+}
+.shell .row-menu-item {
+  min-height: var(--bersaglio-riga);
+  padding: 0 var(--spazio-12);
+  border: 0;
+  border-radius: var(--raggio-piccolo, 6px);
+  background: none;
+  color: var(--testo-primario);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.shell .row-menu-item:hover,
+.shell .row-menu-item:focus-visible {
+  background: var(--neutri-incavo);
+}
