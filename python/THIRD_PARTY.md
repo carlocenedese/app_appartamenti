@@ -29,25 +29,31 @@ licenze delle librerie in `tesserocr/.dylibs/`: i testi sono in `python/licenses
 `bollette_pdf/licenses/` e che `build.yml` controlla nell'app costruita (revisione finale, I4).
 
 In `requirements.txt` le due ruote sono fissate con il marcatore `sys_platform == "darwin"`
-(`tesserocr==2.12.0`, `pypdfium2==5.14.0`): pip non le installa su Windows e Linux, e
+(`tesserocr==2.13.0`, `pypdfium2==5.15.2`): pip non le installa su Windows e Linux, e
 `check_licenses.py` le controlla solo su macOS. Il campo `License` di pypdfium2 è testo libero
 («BSD-3-Clause, Apache-2.0, dependency licenses»): `check_licenses.py` lo accetta solo per la
-versione 5.14.0 e solo con quel testo esatto. `ita.traineddata` è scaricato con controllo SHA-256
+versione 5.15.2 e solo con quel testo esatto. `ita.traineddata` è scaricato con controllo SHA-256
 da `scripts/ocr-data.mjs` in `resources/ocr-data/` (su Windows c'è solo una nota).
 
 | Componente                        | Versione | Licenza                          | Origine del testo                              |
 | --------------------------------- | -------- | -------------------------------- | ---------------------------------------------- |
-| tesserocr                         | 2.12.0   | MIT                              | `.dist-info/licenses/LICENSE` nella ruota      |
-| pypdfium2 (con PDFium)            | 5.14.0   | BSD-3-Clause, Apache-2.0         | `LICENSES/` e `BUILD_LICENSES/` nella ruota    |
+| tesserocr                         | 2.13.0   | MIT                              | `.dist-info/licenses/LICENSE` nella ruota      |
+| pypdfium2 (con PDFium)            | 5.15.2   | BSD-3-Clause, Apache-2.0         | `LICENSES/` e `BUILD_LICENSES/` nella ruota    |
 | `ita.traineddata` (tessdata_fast) | 4.1.0    | Apache-2.0                       | https://github.com/tesseract-ocr/tessdata_fast |
-| Tesseract                         | 5.5.3    | Apache-2.0                       | https://github.com/tesseract-ocr/tesseract     |
+| Tesseract                         | 5.5.4    | Apache-2.0                       | https://github.com/tesseract-ocr/tesseract     |
 | Leptonica                         | —        | BSD-2-Clause                     | https://github.com/DanBloomberg/leptonica      |
-| libpng                            | 1.6.58   | libpng License v2                | https://github.com/pnggroup/libpng             |
-| libjpeg-turbo                     | 3.2.0    | IJG + BSD-3-Clause + Zlib        | https://github.com/libjpeg-turbo/libjpeg-turbo |
+| libpng                            | 1.6.59†  | libpng License v2                | https://github.com/pnggroup/libpng             |
+| libjpeg-turbo                     | 3.2.1†   | IJG + BSD-3-Clause + Zlib        | https://github.com/libjpeg-turbo/libjpeg-turbo |
 | libtiff                           | 4.7.2    | libtiff                          | https://gitlab.com/libtiff/libtiff             |
 | libwebp, libwebpmux, libsharpyuv  | —        | BSD-3-Clause                     | https://chromium.googlesource.com/webm/libwebp |
-| liblzma                           | 5.8.3    | 0BSD                             | https://github.com/tukaani-project/xz          |
+| liblzma                           | 5.8.4†   | 0BSD                             | https://github.com/tukaani-project/xz          |
 | Zstandard                         | 1.5.7    | BSD-3-Clause (scelta tra le due) | https://github.com/facebook/zstd               |
+
+† Nella ruota arm64; quella x86_64 porta libpng 1.6.58, libjpeg-turbo 3.2.0 e liblzma 5.8.3, con lo
+stesso testo di licenza. Dentro PDFium (pypdfium2 5.15.2) ci sono anche HarfBuzz («Old MIT»,
+`MIT-Modern-Variant`, accettata da user1 il 4 dicembre 2026), Brotli (MIT), Highway (Apache-2.0),
+libyuv (BSD-3-Clause) e dragonbox (Apache-2.0 con eccezione LLVM, scelta tra le due): elenco in
+`docs/rules/ocr-licenze.md`, testi in `BUILD_LICENSES/` nella ruota.
 
 ## Interprete incorporato nell'installer
 

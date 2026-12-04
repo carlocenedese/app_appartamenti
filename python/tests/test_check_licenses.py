@@ -219,17 +219,17 @@ class MainTests(unittest.TestCase):
         # Free text, not SPDX: accepted only for the reviewed version (docs/rules/ocr-licenze.md).
         field = "BSD-3-Clause, Apache-2.0, dependency licenses"
         reviewed = FakeDistribution("pypdfium2", license=field)
-        reviewed.metadata.replace_header("Version", "5.14.0")
+        reviewed.metadata.replace_header("Version", "5.15.2")
         other_version = FakeDistribution("pypdfium2", license=field)
         other_text = FakeDistribution("pypdfium2", license=field + ", more")
-        other_text.metadata.replace_header("Version", "5.14.0")
+        other_text.metadata.replace_header("Version", "5.15.2")
         results = {(r.version, r.licence): r.allowed for r in cl.check([reviewed, other_version, other_text])}
         self.assertEqual(
             results,
             {
-                ("5.14.0", "BSD-3-Clause AND Apache-2.0"): True,
+                ("5.15.2", "BSD-3-Clause AND Apache-2.0"): True,
                 ("1.0", field): False,
-                ("5.14.0", field + ", more"): False,
+                ("5.15.2", field + ", more"): False,
             },
         )
 

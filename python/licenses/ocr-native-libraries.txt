@@ -1,18 +1,20 @@
 Librerie native distribuite con l'OCR (solo macOS)
 
-Le dieci librerie in tesserocr/.dylibs/ (tesserocr 2.12.0, ruote macOS) sono incluse nell'app:
+Le dieci librerie in tesserocr/.dylibs/ (tesserocr 2.13.0, ruote macOS) sono incluse nell'app:
 le licenze qui sotto chiedono di riportarne la nota nelle distribuzioni binarie. Solo licenze
 permissive (nessuna GPL, AGPL, LGPL). Elenco e verifiche: docs/rules/ocr-licenze.md.
 
 I testi sono quelli dei progetti a monte alla stessa versione della libreria contenuta nella
 ruota, copiati dai pacchetti locali dello stesso numero di versione (la ruota di tesserocr non
-porta testi di licenza); per Tesseract (5.5.3 nella ruota) il testo e' quello della 5.5.2, la
-licenza e' la stessa (Apache-2.0).
+porta testi di licenza); per Tesseract (5.5.4 nella ruota) il testo e' quello della 5.5.2, la
+licenza e' la stessa (Apache-2.0). Con tesserocr 2.13.0 la ruota arm64 porta libpng 1.6.59,
+libjpeg-turbo 3.2.1 e liblzma 5.8.4, quella x86_64 le versioni di prima: i testi a monte delle
+versioni nuove sono identici a quelli qui sotto (confrontati il 4 dicembre 2026).
 
 ==============================================================================
-## Tesseract 5.5.3
+## Tesseract 5.5.4
 Licenza: Apache-2.0
-Origine del testo: tesseract-ocr/tesseract, file LICENSE (identico a quello della 5.5.2 letto qui)
+Origine del testo: tesseract-ocr/tesseract, file LICENSE (identico a quello della 5.5.2 letto qui e a quello della 5.5.4)
 ==============================================================================
 
                                  Apache License
@@ -248,9 +250,9 @@ Copyright (C) 2001 Leptonica.  All rights reserved.
  SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
-## libpng 1.6.58
+## libpng 1.6.59 (arm64) e 1.6.58 (x86_64)
 Licenza: libpng License v2
-Origine del testo: pnggroup/libpng 1.6.58, file LICENSE
+Origine del testo: pnggroup/libpng 1.6.58, file LICENSE (identico a quello della 1.6.59)
 ==============================================================================
 
 COPYRIGHT NOTICE, DISCLAIMER, and LICENSE
@@ -389,9 +391,9 @@ this source code in a product, acknowledgment is not required but would
 be appreciated.
 
 ==============================================================================
-## libjpeg-turbo 3.2.0
+## libjpeg-turbo 3.2.1 (arm64) e 3.2.0 (x86_64)
 Licenza: IJG + BSD-3-Clause + Zlib
-Origine del testo: libjpeg-turbo 3.2.0, file LICENSE.md e README.ijg
+Origine del testo: libjpeg-turbo 3.2.0, file LICENSE.md e README.ijg (identici a quelli della 3.2.1)
 ==============================================================================
 
 libjpeg-turbo Licenses
@@ -898,9 +900,9 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
-## liblzma 5.8.3
+## liblzma 5.8.4 (arm64) e 5.8.3 (x86_64)
 Licenza: 0BSD
-Origine del testo: xz 5.8.3, file COPYING.0BSD
+Origine del testo: xz 5.8.3, file COPYING.0BSD (identico a quello della 5.8.4)
 ==============================================================================
 
 Permission to use, copy, modify, and/or distribute this
