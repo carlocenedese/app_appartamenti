@@ -44,7 +44,7 @@ L'app installata oggi mostra ancora solo versione e aggiornamenti: il collegamen
 
 ### Codici del cruscotto legati al conguaglio e alle presenze
 
-`conguaglio:da-inviare`, `conguaglio:da-saldare`, `conguaglio:supplementare`, `conguaglio:differenza-da-saldare`, `conguaglio:dati-cambiati`, `conguaglio:non-calcolabile`, `conguaglio:voci-in-attesa`, `conguaglio:forfait-da-verificare`, `conguaglio:canone-non-incassato`, `conguaglio:mesi-senza-inquilini`, `presenza:oltre-il-contratto`, `condominio:recupero-oltre-spesa`, `tasse:stima-mancante` (più quelli già elencati prima: documenti da rivedere, movimenti senza uso, scadenze, contratti, caparre, consumi). I colori del cruscotto non sono decisi.
+`conguaglio:da-inviare`, `conguaglio:da-saldare`, `conguaglio:supplementare`, `conguaglio:differenza-da-saldare`, `conguaglio:dati-cambiati`, `conguaglio:non-calcolabile`, `conguaglio:voci-in-attesa`, `conguaglio:forfait-da-verificare`, `conguaglio:canone-non-incassato`, `conguaglio:mesi-senza-inquilini`, `presenza:oltre-il-contratto`, `condominio:recupero-oltre-spesa`, `tasse:stima-mancante` (più quelli già elencati prima: documenti da rivedere, movimenti senza uso, scadenze, contratti, caparre, consumi). I livelli del cruscotto sono decisi (R476, variante A): rosso solo per ciò che ha la data passata; sono in `apps/desktop/src/home-model.ts`.
 
 ## Che cosa l'interfaccia può mostrare (dati già esistenti)
 

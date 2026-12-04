@@ -1,8 +1,9 @@
 /**
  * From the counts of the core's dashboard to what the Home shows: the rows of «Cose da fare», the
  * level of each apartment and its card. The core gives counts by code and no severity (R204); the
- * levels here are the rule of spec §10 as confirmed by user1 (R415): late for what is overdue or
- * not reconciled, to do for the rest, in order when there is nothing.
+ * levels here are the rule of spec §10 as confirmed by user1 (R415) and set on 4 December 2026
+ * (variant A, R476): late only for what is past its date, to do for the rest, in order when there
+ * is nothing.
  */
 import type { ApartmentDashboard, SettlementStatusRow } from '@bollette/core';
 import { routeHash } from './shell';
@@ -50,8 +51,9 @@ const NO_ACTION = new Set([
   'condominio:in-programma',
   'condominio:in-attesa',
 ]);
-// Overdue or not reconciled. `senza-addebito` is an instalment past its due date with no debit.
-const LATE = new Set([MOVEMENT, 'consumi:rosso', 'condominio:senza-addebito']);
+// Past its date, besides `:in-ritardo`: an instalment past its due date with no debit, and a rent
+// not collected. A movement not used and `consumi:rosso` are to do (R476).
+const LATE = new Set(['condominio:senza-addebito', 'conguaglio:canone-non-incassato']);
 
 /** The level a count above zero of `code` gives; `undefined` when it asks for no action. */
 export function codeLevel(code: string): Exclude<Level, 'ok'> | undefined {
@@ -254,7 +256,7 @@ export function homeModel(input: {
     rows.push(...own);
 
     const things = own.length + (ownDocuments + ownMovements > 0 ? 1 : 0);
-    const late = ownMovements > 0 || own.some((row) => row.level === 'late');
+    const late = own.some((row) => row.level === 'late');
     const todo = count(things, 'cosa da fare', 'cose da fare');
     cards.push({
       apartmentId: apartment.id,
@@ -272,7 +274,7 @@ export function homeModel(input: {
       ...(movements > 0 ? [count(movements, 'movimento', 'movimenti')] : []),
     ];
     rows.unshift({
-      level: movements > 0 ? 'late' : 'todo',
+      level: 'todo',
       icon: 'review',
       title: `${count(reviewCount, 'voce', 'voci')} da rivedere: ${parts.join(' e ')}`,
       detail: '',
