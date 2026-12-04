@@ -500,6 +500,7 @@ describe('«Tasse e stime» (plan 49)', () => {
       imu: false,
       f24: false,
       parts: [],
+      shares: [],
       stale: false,
       gone: false,
       ...over,
@@ -520,6 +521,7 @@ describe('«Tasse e stime» (plan 49)', () => {
         debit({ parts: [part, { voce: 'registro', year: '2026', amount: 10000 }] }),
         debit({ imu: true, parts: [part] }),
         debit({ parts: [part], stale: true }),
+        debit({ other: 'bollo' }),
       ].map(assignedText),
     ).toEqual([
       'da assegnare',
@@ -527,6 +529,7 @@ describe('«Tasse e stime» (plan 49)', () => {
       'Cedolare secca 2025 € 200,00, Imposta di registro e proroghe 2026 € 100,00',
       'rata IMU, Cedolare secca 2025 € 200,00',
       'Cedolare secca 2025 € 200,00 (non più valida)',
+      'altro: bollo',
     ]);
   });
 
@@ -609,10 +612,61 @@ describe('«Tasse e stime» (plan 49)', () => {
     button('Togli l’ultima parte')?.click();
     expect(outlet.querySelector('#parte-3-voce')).toBeNull();
     submit();
-    expect(act.assign).toHaveBeenCalledExactlyOnceWith(one, [
-      { voce: 'cedolare', year: '2025', amount: 20000 },
-      { voce: 'registro', year: '2026', amount: 10000 },
-    ]);
+    expect(act.assign).toHaveBeenCalledExactlyOnceWith(
+      one,
+      [
+        { voce: 'cedolare', year: '2025', amount: 20000 },
+        { voce: 'registro', year: '2026', amount: 10000 },
+      ],
+      {},
+    );
+  });
+
+  it('asks whose the non-IMU part of an F24 is, adding up to the parts', () => {
+    const act = actions();
+    const one = debit({ imu: true });
+    withDebits([one], act);
+    button('Dividi')?.click();
+    type('parte-1-voce', 'registro');
+    type('parte-1-anno', '2026');
+    type('parte-1-importo', '100,00');
+    type('quota-1', '60,00');
+    submit();
+    expect(act.assign).not.toHaveBeenCalled();
+    expect(outlet.querySelector('.tax-parts-body > [role=alert]')?.textContent).toContain(
+      '€ 100,00',
+    );
+    type('quota-2', '40,00');
+    submit();
+    expect(act.assign).toHaveBeenCalledExactlyOnceWith(
+      one,
+      [{ voce: 'registro', year: '2026', amount: 10000 }],
+      {
+        shares: ELENA.apartments.map((a, i) => ({ apartmentId: a.id, amount: [6000, 4000][i] })),
+      },
+    );
+  });
+
+  it('«Altro» asks what the debit pays, and sends no part', () => {
+    const act = actions();
+    const one = debit({ other: 'bollo' });
+    withDebits([one, debit({ transactionId: 'tx-2', imu: true })], act);
+    expect(outlet.querySelector('.taxes-debits')?.textContent).not.toContain('da assegnare');
+    button('Cambia')?.click();
+    expect(outlet.querySelector<HTMLElement>('.tax-parts-body')?.hidden).toBe(true);
+    expect(button('Togli l’assegnazione')).toBeDefined();
+    type('uscita-motivo', '  ');
+    submit();
+    expect(act.assign).not.toHaveBeenCalled();
+    expect(outlet.querySelector('#uscita-motivo-errore')?.textContent).toBe(
+      'Scrivi che cosa paga.',
+    );
+    type('uscita-motivo', ' diritti ');
+    submit();
+    expect(act.assign).toHaveBeenCalledExactlyOnceWith(one, [], { other: 'diritti' });
+    // Not for an F24 that pays an IMU rate.
+    button('Dividi')?.click();
+    expect(outlet.querySelector('#uscita-paga')).toBeNull();
   });
 
   it('«Cambia» shows the parts written; an F24 on a rate starts from no amount', () => {
@@ -631,7 +685,7 @@ describe('«Tasse e stime» (plan 49)', () => {
       ),
     ).toEqual(['cedolare', '2025', '200,00', 'registro', '2026']);
     expect(outlet.querySelector('[role=dialog]')?.textContent).toContain(
-      '«Salva» mette queste parti al posto di quelle di prima.',
+      '«Salva» mette la scelta al posto di quella di prima.',
     );
     button('Dividi')?.click();
     expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(

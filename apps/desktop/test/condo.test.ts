@@ -53,9 +53,9 @@ describe('loadCondoPage', () => {
     expect(v.document).toMatchObject({ total: 108600, tenants: 84300, owner: 24300 });
     expect(v.rates.map((r) => [r.index, r.status])).toEqual([
       [1, 'pagata'],
-      // No statement for their months yet (answer 16 of R453 will change it).
-      [2, 'da-verificare'],
-      [3, 'da-verificare'],
+      // No statement for their months yet, and not due yet (answer 16 of R453).
+      [2, 'in-programma'],
+      [3, 'in-programma'],
     ]);
     expect(v.totals.expected).toBe(108600);
     expect(v.administrators.map((a) => a.name)).toEqual(['Studio Ferri']);

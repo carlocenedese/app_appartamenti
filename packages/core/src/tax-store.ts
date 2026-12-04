@@ -7,7 +7,7 @@
  */
 import { commitChange, writesBlocked } from './journal';
 import { payableExpectedItems } from './payables';
-import { TAX_DISCREPANCY_TOLERANCE, taxTable, taxYearWarnings } from './taxes';
+import { TAX_DISCREPANCY_TOLERANCE, taxTable, taxYearWarnings, taxpayerOf } from './taxes';
 import type { TaxYearWarning, TaxpayerTable } from './taxes';
 import {
   ApartmentSchema,
@@ -208,6 +208,10 @@ export async function copyPreviousTaxYear(
 export interface AssignTaxPaymentInput {
   transactionId: string;
   parts: TaxPayment['parts'];
+  /** It is no cedolare and no registro: what it pays. With no parts. */
+  other?: string;
+  /** Of an F24 on an IMU rate: whose its parts are, adding up to them; absent: not said. */
+  shares?: NonNullable<TaxPayment['shares']>;
 }
 
 export type AssignTaxPaymentResult =
@@ -220,7 +224,8 @@ export type AssignTaxPaymentResult =
         | 'bad-parts'
         | 'unknown-transaction'
         | 'not-tax-debit'
-        | 'sum-mismatch';
+        | 'sum-mismatch'
+        | 'bad-apartment-shares';
     };
 
 /**
@@ -231,7 +236,11 @@ export type AssignTaxPaymentResult =
  * `not-tax-debit` (not booked, not a debit, or its live class is not `tasse` for an apartment);
  * `sum-mismatch` (the parts do not add up to the debit, R2; on an F24 that also pays an IMU rate,
  * R134, they must leave a positive IMU part: the F24 is split, answer of user1 of 17 November
- * 2026, R307). The same parts are `unchanged`.
+ * 2026, R307). The same parts are `unchanged`. With `other` and no parts the whole debit pays
+ * something else (user1, 4 December 2026): refused (`not-tax-debit`) on an F24 that pays an IMU rate.
+ * `shares` only on such an F24, of the live apartments of its taxpayer, adding up to the parts:
+ * else `bad-apartment-shares`. Without `shares`, those already typed stay while the parts are the
+ * same; an empty list takes them off.
  */
 export async function assignTaxPayment(
   store: Store,
@@ -248,8 +257,25 @@ export async function assignTaxPayment(
   const parts = [...input.parts].sort((a, b) =>
     a.voce !== b.voce ? (a.voce < b.voce ? -1 : 1) : a.year < b.year ? -1 : a.year > b.year ? 1 : 0,
   );
-  const parsed = TaxPaymentSchema.safeParse({ id, v: 1, rev: 1, ...input, parts });
-  if (!parsed.success) return refuse('bad-parts');
+  const other = input.other?.trim();
+  const parsed = TaxPaymentSchema.safeParse({
+    id,
+    v: 1,
+    rev: 1,
+    transactionId: input.transactionId,
+    parts,
+    ...(other === undefined ? {} : { other }),
+    ...(input.shares === undefined || input.shares.length === 0
+      ? {}
+      : { shares: [...input.shares].sort((a, b) => (a.apartmentId < b.apartmentId ? -1 : 1)) }),
+  });
+  if (!parsed.success) {
+    return refuse(
+      parsed.error.issues.every((i) => i.path[0] === 'shares')
+        ? 'bad-apartment-shares'
+        : 'bad-parts',
+    );
+  }
   const tx = (await loadAll(store, 'transaction', BankTransactionSchema)).records.find(
     (t) => t.id === input.transactionId,
   );
@@ -261,8 +287,25 @@ export async function assignTaxPayment(
     return refuse('not-tax-debit');
   }
   const sum = parsed.data.parts.reduce((total, p) => total + p.amount, 0);
-  if (cls.imu === undefined ? sum !== -tx.amount : sum >= -tx.amount) {
+  if (other !== undefined) {
+    if (cls.imu !== undefined) return refuse('not-tax-debit');
+  } else if (cls.imu === undefined ? sum !== -tx.amount : sum >= -tx.amount) {
     return refuse('sum-mismatch');
+  }
+  if (parsed.data.shares !== undefined) {
+    const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
+    const of = (apartmentId: string | undefined) => {
+      const a = apartments.find((x) => x.id === apartmentId);
+      return a === undefined ? undefined : taxpayerOf(a);
+    };
+    const taxpayer = of(cls.apartmentId);
+    if (
+      cls.imu === undefined ||
+      taxpayer === undefined ||
+      parsed.data.shares.some((s) => of(s.apartmentId) !== taxpayer)
+    ) {
+      return refuse('bad-apartment-shares');
+    }
   }
   const before = (await loadAll(store, 'taxPayment', TaxPaymentSchema, withDeleted)).records.find(
     (p) => p.id === id,
@@ -271,7 +314,13 @@ export async function assignTaxPayment(
   if (
     before !== undefined &&
     before.deleted !== true &&
-    JSON.stringify({ ...after, rev: before.rev }) === JSON.stringify(before)
+    JSON.stringify({
+      ...after,
+      rev: before.rev,
+      ...(input.shares === undefined && before.shares !== undefined
+        ? { shares: before.shares }
+        : {}),
+    }) === JSON.stringify(before)
   ) {
     return { status: 'unchanged', taxPaymentId: id };
   }

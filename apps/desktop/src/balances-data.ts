@@ -135,6 +135,9 @@ export function balancesView(input: BalancesInput): BalancesView {
     }
     // The core gives a refund as an outgoing below zero: it lowers what is owed.
     if (item.kind === 'uscita' && item.amount < 0) return ['Rimborso ricevuto sul conto'];
+    if (item.kind === 'f24' && classOf.get(item.refId)?.imu !== undefined) {
+      return ['F24 · parte non IMU', true];
+    }
     return [
       { commissione: 'Commissione bancaria', uscita: 'Spesa pagata dal conto', f24: 'F24' }[
         item.kind

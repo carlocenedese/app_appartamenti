@@ -2,7 +2,7 @@
  * Lease contracts (plan 7): the rent of a month from the contract's history, and the read-only
  * checks between contracts, tenancies and deposits. Pure: nothing here writes or corrects data.
  */
-import { isPresent } from './conguaglio';
+import { collectedForfait, isPresent } from './conguaglio';
 import type { Contract, ContractRent, Payment, Tenancy } from './model';
 import { cents } from './money';
 import type { Cents } from './money';
@@ -41,6 +41,41 @@ export function cedolareRateForYear(
   );
   const [rate, ...others] = [...rates];
   return others.length === 0 ? rate : undefined;
+}
+
+/**
+ * Rule 7 of 4 Dec 2026: the cedolare of an apartment «ripartita» on the rents collected for
+ * `months` (the rent of each month up to what was due, without the flat charge nor the excess, as
+ * R4), at the rate of the contracts of each calendar year; one rounding a year. None when a year
+ * with rents has no single rate (R182). To show only.
+ */
+export function cedolareOnRents(input: {
+  apartmentId: string;
+  contracts: readonly Contract[];
+  tenancies: readonly Tenancy[];
+  payments: readonly Payment[];
+  months: YearMonth[];
+}): Cents | undefined {
+  const own = <T extends { apartmentId: string }>(list: readonly T[]): T[] =>
+    list.filter((r) => r.apartmentId === input.apartmentId);
+  const rents = new Map<string, number>();
+  for (const row of collectedForfait({
+    tenancies: own(input.tenancies),
+    payments: own(input.payments),
+    months: input.months,
+  })) {
+    const year = row.month.slice(0, 4);
+    const rent = Math.min(Math.max(row.paid, 0), row.rentDue);
+    rents.set(year, (rents.get(year) ?? 0) + rent);
+  }
+  let total = 0;
+  for (const [year, rent] of rents) {
+    if (rent === 0) continue;
+    const rate = cedolareRateForYear(input.contracts, input.apartmentId, year);
+    if (rate === undefined) return undefined;
+    total += cedolareExpected(cents(rent), rate);
+  }
+  return cents(total);
 }
 
 /**

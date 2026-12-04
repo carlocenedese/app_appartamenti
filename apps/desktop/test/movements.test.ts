@@ -463,6 +463,29 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     });
   });
 
+  it('asks whether a late movement completes a transfer or is another one (plan 67)', async () => {
+    open(
+      giroWith({
+        reason: 'late-leg',
+        purpose: 'saldo',
+        legs: [],
+        completes: { id: 'tr-1', date: '2026-10-01' },
+      }),
+    );
+    expect(button('Conferma il giroconto').disabled).toBe(true);
+    expect([...field('giro-tardivo').querySelectorAll('option')].map((o) => o.textContent)).toEqual(
+      ['Scegli', 'È l’altro movimento del giroconto del 01/10/2026', 'È un altro giroconto'],
+    );
+    choose('giro-tardivo', 'nuovo');
+    button('Conferma il giroconto').click();
+    await flush();
+    expect(input.onConfirmTransfer.mock.calls[0]?.[1]).toEqual({
+      purpose: 'saldo',
+      rememberPair: true,
+      asNew: true,
+    });
+  });
+
   it('says when the other movement is not in a statement yet, and warns of a repayment by hand', () => {
     open(giroWith({ legs: [], manual: ['2026-11-17', '2026-11-20'] }));
     expect(effect().textContent).toContain(
@@ -886,6 +909,7 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
       'Scegli che cosa',
       'Caparra restituita',
       'Conguaglio restituito',
+      'Caparra e conguaglio insieme',
       'Altro',
     ]);
     choose('pagamento-tipo', 'caparra');
@@ -917,11 +941,17 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     expect(options('pagamento-mese')).toEqual(['Scegli il mese', 'ottobre 2026 · € 40,00']);
     expect(confirm().disabled).toBe(true);
     choose('pagamento-mese', '2026-10');
+    // Above the credit: said, and a note is asked (plan 67).
+    expect(effect().querySelector('.giro-warning')?.textContent).toContain('€ 40,00');
+    confirm().click();
+    expect(input.onConfirmTenant).not.toHaveBeenCalled();
+    (field('pagamento-nota') as unknown as HTMLInputElement).value = ' accordo ';
     confirm().click();
     confirm().click();
     expect(input.onConfirmTenant).toHaveBeenCalledExactlyOnceWith(input.rows[0], {
       tenantId: 't1',
       kind: 'rimborso',
+      note: 'accordo',
       month: '2026-10',
     });
     await Promise.resolve();
@@ -930,6 +960,33 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
       'Pagamento all’inquilino registrato. Si annulla da Notifiche.',
     );
     expect(input.onDone).toHaveBeenCalledOnce();
+  });
+
+  it('asks a note for a refund above the credit, and two amounts for deposit and settlement', async () => {
+    open();
+    choose('pagamento-inquilino', 't1');
+    choose('pagamento-tipo', 'rimborso');
+    expect(effect().querySelector<HTMLElement>('.giro-warning')?.hidden).toBe(true);
+    choose('pagamento-tipo', 'insieme');
+    choose('pagamento-mese', '2026-10');
+    const write = (id: string, text: string) => {
+      (field(id) as unknown as HTMLInputElement).value = text;
+    };
+    const whole = Math.abs(input.rows[0]?.amount ?? 0);
+    write('pagamento-caparra', '1,00');
+    write('pagamento-conguaglio', '1,00');
+    confirm().click();
+    expect(input.onConfirmTenant).not.toHaveBeenCalled();
+    expect(effect().textContent).toContain('devono fare insieme');
+    write('pagamento-conguaglio', ((whole - 100) / 100).toFixed(2).replace('.', ','));
+    confirm().click();
+    expect(input.onConfirmTenant).toHaveBeenCalledExactlyOnceWith(input.rows[0], {
+      tenantId: 't1',
+      kind: 'insieme',
+      split: { caparra: 100, conguaglio: whole - 100 },
+      month: '2026-10',
+    });
+    await Promise.resolve();
   });
 
   it('drops a refund of rent when the tenant has no credit, sends no month with a deposit', async () => {
@@ -946,7 +1003,7 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
       .mockResolvedValueOnce({ status: 'refused', reason: 'tenant-not-allowed' })
       .mockRejectedValueOnce(new Error('disk'));
     choose('pagamento-tipo', 'caparra');
-    const problem = () => effect().querySelector('[role=alert]')?.textContent;
+    const problem = () => effect().querySelector('.banner-error')?.textContent;
     confirm().click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(input.onConfirmTenant.mock.calls[0]?.[1]).toEqual({ tenantId: 't2', kind: 'caparra' });

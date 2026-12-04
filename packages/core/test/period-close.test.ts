@@ -706,6 +706,7 @@ describe('R363: a period closed before plan 21 keeps the split over the beds', (
       },
       recoveriesWaiting: 0,
       toCheck: [],
+      missing: [],
     });
   });
 

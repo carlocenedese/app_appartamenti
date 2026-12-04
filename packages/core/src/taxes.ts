@@ -126,6 +126,9 @@ const live = <T extends { deleted?: boolean }>(records: readonly T[]): T[] =>
 const isDebit = (tx: BankTransaction | undefined): tx is BankTransaction =>
   tx !== undefined && tx.booked !== false && tx.amount < 0;
 
+/** The same taxpayer typed with other spaces or another Unicode form is one taxpayer. */
+export const taxpayerOf = (a: Apartment): string => a.locatore.trim().normalize('NFC');
+
 /** The tables of `input.year`, by taxpayer (the `locatore`, confirmed by user1: R240); R212. */
 export function taxTable(input: TaxTableInput): TaxpayerTable[] {
   const { year, tolerance } = input;
@@ -133,8 +136,6 @@ export function taxTable(input: TaxTableInput): TaxpayerTable[] {
     throw new RangeError('The threshold must be whole cents, not negative');
   }
   const apartments = live(input.apartments);
-  // The same taxpayer typed with other spaces or another Unicode form is one taxpayer.
-  const taxpayerOf = (a: Apartment) => a.locatore.trim().normalize('NFC');
   const owner = new Map(apartments.map((a) => [a.id, taxpayerOf(a)]));
   const transactions = new Map(live(input.transactions).map((t) => [t.id, t]));
   const classes = live(input.classes);
@@ -402,7 +403,7 @@ export function taxYearWarnings(input: {
     estimates.some((e) => ids.includes(e.apartmentId) && e.year === y);
   const byTaxpayer = new Map<string, string[]>();
   for (const a of live(input.apartments)) {
-    const taxpayer = a.locatore.trim().normalize('NFC');
+    const taxpayer = taxpayerOf(a);
     byTaxpayer.set(taxpayer, [...(byTaxpayer.get(taxpayer) ?? []), a.id]);
   }
   return [...byTaxpayer.values()]

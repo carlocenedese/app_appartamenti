@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
-import { TenancySchema, TenantSchema, loadAll, saveLegalRate } from '@bollette/core';
+import {
+  TenancySchema,
+  TenantSchema,
+  commitChange,
+  loadAll,
+  recordPath,
+  saveLegalRate,
+} from '@bollette/core';
 import { assessFolder } from '../src/folder-data';
 import { recentOperations, undoAutomatic, undoWrote } from '../src/notifications';
 import { depositCard, takeoverCard, takeoverCards } from '../src/takeover';
@@ -30,6 +37,7 @@ const formOf = (o: TakeoverOptions, over: Partial<TakeoverForm> = {}): TakeoverF
   rent: euro(40000),
   forfait: euro(0),
   deposit: euro(80000),
+  end: '2027-09' as YearMonth,
   ...over,
 });
 const people = async (t: TrialFolder) =>
@@ -45,7 +53,9 @@ describe('the takeover on the folder (plan 56)', () => {
       (x) => x.id === options?.outTenancyId,
     );
     expect(options?.months[0]).toBe(stay?.from);
-    expect((options?.months.at(-1) ?? '') < (stay?.to ?? '9999-12')).toBe(true);
+    expect((options?.months.at(-1) ?? '') <= (stay?.to ?? '9999-12')).toBe(true);
+    expect(options?.openEnd).toBe(stay?.to === undefined);
+    expect((options?.ends[0] ?? '') > (options?.months[0] ?? '')).toBe(true);
     // t4 leaves with a takeover already recorded.
     expect(await optionsOf(t, 't4')).toBeUndefined();
     expect(await optionsOf(t, 'nobody')).toBeUndefined();
@@ -197,6 +207,38 @@ describe('the takeover on the folder (plan 56)', () => {
       extraCharges: [{ label: 'Recupero chiavi', amount: euro(5000) }],
     });
     if (charged.state !== 'computed') throw new Error(charged.text);
+    // Rule 5: no bill of any kind is known, then one that is not paid yet.
+    expect(plain.missing).toEqual([]);
+    const bill = {
+      id: 'b-luce',
+      v: 1,
+      rev: 1,
+      apartmentId: FLAT,
+      category: 'elettricita' as const,
+      supplier: 'Fornitore',
+      periodStart: today,
+      periodEnd: today,
+      amount: euro(4000),
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+      fileHash: 'h',
+      filePath: 'x.pdf',
+    };
+    await commitChange(
+      t.store,
+      {
+        profileId: t.userId,
+        kind: 'test.seed',
+        summary: 'Dati di prova.',
+        changes: [{ path: recordPath('bill', bill.id), after: bill }],
+      },
+      t.clock,
+      t.newId,
+    );
+    const late = await depositStatement(t.store, query);
+    expect(late.state === 'computed' && late.missing).toEqual([
+      'Luce: novembre 2026, dicembre 2026',
+    ]);
     expect(charged.total).toBe(plain.total - 5000);
     expect(charged.lines.at(-1)).toEqual({ label: 'Recupero chiavi', amount: -5000 });
     expect(await depositStatement(t.store, { ...query, tenantId: 'nobody' })).toMatchObject({
@@ -212,7 +254,8 @@ const options: TakeoverOptions = {
   room: 'camera 1',
   rent: euro(45000),
   forfait: euro(3000),
-  end: '2027-09' as YearMonth,
+  ends: ['2027-02', '2027-03'] as YearMonth[],
+  openEnd: false,
   months: ['2027-01', '2027-02'] as YearMonth[],
   people: [{ id: 'p-2', name: 'user2' }],
 };
@@ -226,6 +269,7 @@ const computed = (extra = 0): DepositStatement => ({
   total: euro(90000 - extra),
   toCheck: [],
   waiting: 0,
+  missing: [],
 });
 const actions = {
   register: vi.fn<TakeoverActions['register']>(done),
@@ -269,7 +313,12 @@ describe('the takeover on the page (plan 56)', () => {
     expect(error('subentro-chi')).toBe('Scegli la persona.');
     expect(error('subentro-affitto')).not.toBe('');
     expect(error('subentro-caparra')).toBe('');
+    expect(error('subentro-fine')).toBe('Scegli l’ultimo mese di chi entra.');
+    type('subentro-fine', '2027-02');
     type('subentro-mese', '2027-02');
+    // No longer after the last month of who leaves.
+    expect(field('subentro-fine').value).toBe('');
+    type('subentro-fine', '2027-03');
     type('subentro-chi', ':nuova');
     expect(field('subentro-nome').closest<HTMLElement>('.field')?.hidden).toBe(false);
     type('subentro-affitto', '400,00');
@@ -284,10 +333,12 @@ describe('the takeover on the page (plan 56)', () => {
       who: { name: 'Persona nuova' },
       rent: 40000,
       forfait: 0,
+      end: '2027-03',
     });
     await vi.waitFor(() => expect(actions.reload).toHaveBeenCalled());
     button('Registra un subentro').click();
     type('subentro-mese', '2027-01');
+    type('subentro-fine', '2027-03');
     type('subentro-chi', 'p-2');
     type('subentro-affitto', '400,00');
     type('subentro-forfait', '30,00');
@@ -368,11 +419,18 @@ describe('the takeover on the page (plan 56)', () => {
     if (one.state !== 'computed') return;
     outlet.append(
       depositCard(
-        { ...one, waiting: 2, toCheck: [{ label: 'Forfait', amount: euro(10) }] },
+        {
+          ...one,
+          missing: ['Luce: novembre 2025'],
+          waiting: 2,
+          toCheck: [{ label: 'Forfait', amount: euro(10) }],
+        },
         actions,
       ),
     );
     expect(outlet.textContent).toContain('2 spese da recuperare');
+    expect(outlet.textContent).toContain('non stimati');
+    expect(outlet.querySelector('li')?.textContent).toBe('Luce: novembre 2025');
     expect(outlet.textContent).toContain('Da verificare, non nel saldo');
   });
 

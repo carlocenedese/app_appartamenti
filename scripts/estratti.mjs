@@ -221,6 +221,7 @@ const OPTIONS = {
   mese: { type: 'string' },
   scopo: { type: 'string' },
   'altra-gamba': { type: 'string' },
+  nuovo: { type: 'boolean' },
   gambe: { type: 'string' },
   da: { type: 'string' },
   a: { type: 'string' },
@@ -684,7 +685,9 @@ async function command(name, values, positionals, store, who, clock, newId) {
     need(values, 'proposta', 'inquilino', 'mese', ...(refund ? [] : ['tipo']));
     if (
       positionals.length > 0 ||
-      (refund ? values.tipo !== undefined : !TENANT_KINDS.includes(values.tipo)) ||
+      (refund
+        ? values.tipo !== undefined
+        : values.note !== undefined || !TENANT_KINDS.includes(values.tipo)) ||
       !YearMonthSchema.safeParse(values.mese).success
     ) {
       throw invalid('bad-arguments');
@@ -697,6 +700,7 @@ async function command(name, values, positionals, store, who, clock, newId) {
         kind: refund ? 'altro' : values.tipo,
         forMonth: values.mese,
         ...(refund ? { rentRefund: true } : {}),
+        ...(refund && values.note !== undefined ? { note: values.note } : {}),
       },
       ctx,
     );
@@ -724,6 +728,8 @@ async function command(name, values, positionals, store, who, clock, newId) {
         rememberPair: values['solo-questa-volta'] !== true,
         legIds,
         ...(values['altra-gamba'] === undefined ? {} : { otherLegId: values['altra-gamba'] }),
+        // Of a late leg: another transfer, it completes none (plan 67).
+        ...(values.nuovo === true ? { asNew: true } : {}),
       },
       ctx,
     );
@@ -1189,6 +1195,7 @@ async function command(name, values, positionals, store, who, clock, newId) {
           monthlyRent: nonNegative(v.affitto),
           monthlyForfait: nonNegative(v.forfait),
           ...optional('expectedDeposit', deposit),
+          ...optional('to', v.al === undefined ? undefined : month(v.al)),
         },
       },
       ctx,
@@ -1934,7 +1941,7 @@ export async function main(argv, io = { now: () => new Date().toISOString(), new
       stato: ['scadenze', 'recupero'],
       nome: ['inquilino', 'appartamento', 'contatto'],
       ruolo: ['contatto', 'contatti'],
-      note: ['contatto', 'tasse-conferma'],
+      note: ['contatto', 'tasse-conferma', 'uscita-inquilino'],
       ...Object.fromEntries(
         ['telefono', 'email', 'appartamenti', 'utenze', 'categorie'].map((option) => [
           option,
@@ -1966,6 +1973,7 @@ export async function main(argv, io = { now: () => new Date().toISOString(), new
       mese: ['uscita-inquilino', 'fine-presenza', 'subentro', 'scambio-camera'],
       scopo: ['giroconto', 'giroconto-manuale'],
       'altra-gamba': ['giroconto'],
+      nuovo: ['giroconto'],
       gambe: ['giroconto'],
       da: ['giroconto-manuale'],
       a: ['giroconto-manuale'],
@@ -2004,7 +2012,7 @@ export async function main(argv, io = { now: () => new Date().toISOString(), new
       'ogni-anno': ['scadenza-nuova'],
       'anno-riferimento': ['scadenza-nuova', 'scadenza-ripeti'],
       dal: ['importa', 'contratto-canone', 'presenza', 'appartamento', 'utenza'],
-      al: ['importa', 'presenza'],
+      al: ['importa', 'presenza', 'subentro'],
       posto: ['presenza'],
       affitto: ['presenza', 'subentro'],
       forfait: ['presenza', 'subentro'],

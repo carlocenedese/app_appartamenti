@@ -260,6 +260,54 @@ describe('reconcileTransfers: completing a transfer with one leg (fix round 1)',
     expect(result.completed).toHaveLength(1);
   });
 
+  it('an earlier movement is no late leg of a half another completes in time', () => {
+    const far = half({ date: '2027-03-20' });
+    const result = run(
+      [{ ...inn('2027-03-20'), id: 'i' }, { ...out('2027-03-01'), id: 'early' }, out('2027-03-21')],
+      [far],
+      ['i'],
+    );
+    expect(result.completed).toMatchObject([{ id: far.id, outTransactionId: 'o' }]);
+    expect(result.proposals.filter((p) => p.reason === 'late-leg')).toEqual([]);
+    // Two halves and one in time: the other is asked, never a second automatic transfer.
+    const remembered = transfer('tr-old', { date: '2027-01-01', inTransactionId: 'x' });
+    const early = { ...out('2027-03-01'), id: 'early' };
+    const two = run(
+      [early, out('2027-03-21')],
+      [remembered, far, half({ id: 'tr-b', date: '2027-03-19' })],
+    );
+    expect(two.transfers).toEqual([]);
+    expect(two.proposals).toMatchObject([{ transactionId: 'early', reason: 'late-leg' }]);
+    // The one in time was taken off by hand: both are asked.
+    const undone = reconcileTransfers({
+      accounts,
+      transactions: [early, out('2027-03-21')],
+      transfers: [remembered, far],
+      used: new Set<string>(),
+      undone: new Set(['o']),
+    });
+    expect(undone.transfers).toEqual([]);
+    expect(undone.proposals.map((p) => p.reason).sort()).toEqual(['late-leg', 'undone']);
+  });
+
+  it('come later than 5 days: a proposal to complete it, never automatic (plan 67)', () => {
+    const remembered = transfer('tr-old', { date: '2027-01-01', inTransactionId: 'x' });
+    const far = half({ date: '2027-03-20' });
+    const result = run(
+      [{ ...inn('2027-03-20'), id: 'i' }, out('2027-04-02')],
+      [remembered, far, half({ id: 'tr-older', date: '2027-01-02' })],
+      ['i'],
+    );
+    expect(result.transfers).toEqual([]);
+    expect(result.completed).toEqual([]);
+    expect(result.proposals).toMatchObject([
+      { id: 'p-giro-o', reason: 'late-leg', completes: far.id, legIds: [], purpose: far.purpose },
+    ]);
+    // With its own leg it is another transfer: automatic as before.
+    const own = run([out('2027-04-02'), inn('2027-04-03', 'i2')], [remembered, far]);
+    expect(own.transfers).toMatchObject([{ outTransactionId: 'o', inTransactionId: 'i2' }]);
+  });
+
   it('one transfer is completed once: a second outgoing is a candidate as usual', () => {
     const result = later([out('2027-04-02', 'o1'), out('2027-04-03', 'o2')]);
     expect(result.completed.map((t) => t.outTransactionId)).toEqual(['o1']);

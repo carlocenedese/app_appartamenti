@@ -112,7 +112,7 @@ describe('renderHistory', () => {
     expect(texts('.list-detail', last)[1]).toMatch(
       /^inviato il \d\d\/\d\d\/\d{4}, saldati \d di 6$/,
     );
-    expect(texts('thead th')).toHaveLength(6);
+    expect(texts('thead th')).toHaveLength(7);
     expect(outlet.textContent).toContain('non ci sono ancora');
   });
 
@@ -141,6 +141,16 @@ describe('renderHistory', () => {
     expect(word(true, { state: 'provisional', reopenedOn: '2026-11-02' })).toBe(
       'Riaperto, da chiudere di nuovo',
     );
+    const tax = (over: boolean): string | undefined => {
+      const withTax = { ...view, cedolare: 12345 as never };
+      renderHistory(outlet, {
+        kind: 'ready',
+        apartmentId: 'a',
+        rows: [{ ...year, over, view: withTax }],
+      });
+      return texts('tbody td.num').at(-1);
+    };
+    expect([tax(true), tax(false)]).toEqual(['€ 123,45', '—']);
     const settled = { state: 'settled', closedOn: '2026-10-10', settled: 6 } as const;
     expect(word(true, settled)).toBe('Saldato da tutti');
     expect(word(true, settled, true)).toBe('Saldato, resta un conguaglio supplementare');
@@ -152,7 +162,7 @@ describe('renderHistory', () => {
       apartmentId: 'a',
       rows: [{ period: PERIODS[0] as PeriodChoice, over: true }],
     });
-    expect(texts('tbody td.num')).toEqual(['—', '—', '—', '—']);
+    expect(texts('tbody td.num')).toEqual(['—', '—', '—', '—', '—']);
     expect(outlet.querySelector('tbody [role=img]')?.getAttribute('aria-label')).toBe(
       'Non si può calcolare ora',
     );
