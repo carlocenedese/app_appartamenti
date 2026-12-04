@@ -41,6 +41,6 @@ Con `--appartamento apt-a` le soglie valgono solo per quell'appartamento.
 pnpm estratti consumi --cartella "$CARTELLA" --bolletta bill-0003 --dettagli
 ```
 
-**Esempio.** Con giallo a 30% e rosso a 50%, una bolletta del gas con il 60% di consumi in più dell'anno prima è rossa. Il cruscotto la conta tra gli allarmi.
+**Esempio.** Con giallo a 30% e rosso a 50%, una bolletta del gas con il 60% di consumi in più dell'anno prima è rossa. Nella Home il cruscotto la conta tra le cose da fare, in giallo: il rosso è solo per ciò che ha la data passata (R476).
 
 <!-- IMMAGINE: 12-consumi/01-allarme.png | Una bolletta con l'allarme rosso sui consumi -->
