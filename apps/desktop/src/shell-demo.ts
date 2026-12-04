@@ -1600,6 +1600,8 @@ export async function showShellDemo(): Promise<void> {
     );
   };
 
+  // Kept over the redraws of an undo, until another page.
+  let logShown = OPERATIONS_STEP;
   // «Notifiche»: the journal, read each time the page is shown; the updates inside the app only.
   const showNotifications = (outlet: HTMLElement): void => {
     outlet.replaceChildren(el('h1', '', 'Notifiche'), el('p', 'muted', 'Carico il registro…'));
@@ -1613,25 +1615,24 @@ export async function showShellDemo(): Promise<void> {
         }),
       );
     }
-    let shown = OPERATIONS_STEP;
     const show = (from?: number): void => {
       // One more than shown, to know whether there are others.
-      operations(shown + 1).then(
+      operations(logShown + 1).then(
         (list) => {
           renderNotifications(outlet, {
-            operations: list.slice(0, shown),
+            operations: list.slice(0, logShown),
             onUndo: (id) =>
               undo(id).then((result) => {
                 if (undoWrote(result)) load();
                 return result;
               }),
             toast,
-            ...(list.length <= shown
+            ...(list.length <= logShown
               ? {}
               : {
                   onMore: () => {
-                    shown += OPERATIONS_STEP;
-                    show(shown - OPERATIONS_STEP);
+                    logShown += OPERATIONS_STEP;
+                    show(logShown - OPERATIONS_STEP);
                   },
                 }),
             ...(updates === undefined ? {} : { updates }),
@@ -1644,6 +1645,15 @@ export async function showShellDemo(): Promise<void> {
           row.focus();
         },
         () => {
+          const more = outlet.querySelector<HTMLButtonElement>('.log-more');
+          if (from !== undefined && more !== null) {
+            // The list stays as it was.
+            logShown = from;
+            more.disabled = false;
+            more.focus();
+            toast('Non è stato possibile leggere altre modifiche. Riprova tra poco.');
+            return;
+          }
           outlet.replaceChildren(
             el('h1', '', 'Notifiche'),
             el('p', 'banner-error', 'Non è stato possibile leggere il registro delle modifiche.'),
@@ -1736,6 +1746,7 @@ export async function showShellDemo(): Promise<void> {
     payablesFocus = false;
     balancesFocus = false;
     settingsFocus = undefined;
+    logShown = OPERATIONS_STEP;
     void draw();
   });
   load();

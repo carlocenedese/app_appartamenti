@@ -4,7 +4,8 @@
  * workbook, styles, one part per sheet), text as inline strings, values only (no formula:
  * question 1), no `docProps` (author and dates would live there), stored in `zipStored`.
  * Readability (R408): column widths from the displayed text, a bold and frozen header row, bold
- * totals, amounts aligned right, and the line «Generato il …» under every sheet; no colour.
+ * totals, amounts aligned right, and the line «Generato il …» under every sheet; the
+ * header row on the light fill of Banca Indaco (R473).
  */
 import { cents, formatEuro } from './money';
 import type { Cents } from './money';
@@ -21,7 +22,7 @@ export type XlsxCell =
 export interface XlsxSheet {
   name: string;
   rows: readonly (readonly (XlsxCell | null)[])[];
-  /** The header row (0-based): bold, frozen with the rows above it. */
+  /** The header row (0-based): bold on its fill, frozen with the rows above it. */
   header?: number;
   /** Rows of totals (0-based), in bold. */
   totals?: readonly number[];
