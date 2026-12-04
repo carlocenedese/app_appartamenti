@@ -54,6 +54,28 @@
     "other": {
       "type": "string",
       "minLength": 1
+    },
+    "shares": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "apartmentId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "apartmentId",
+          "amount"
+        ]
+      }
     }
   },
   "required": [
@@ -63,5 +85,5 @@
     "transactionId",
     "parts"
   ],
-  "description": "id is taxp-<transactionId>; parts: at least one unless other (a reason, not empty) says the debit pays something else; amounts positive cents, each voce and year once."
+  "description": "id is taxp-<transactionId>; parts: at least one unless other (a reason, not empty) says the debit pays something else; amounts positive cents, each voce and year once; shares: each apartment once, they add up to the parts."
 }

@@ -278,6 +278,8 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
   'bad-year': 'Rifiutato: anno non valido.',
   'bad-parts':
     'Rifiutato: parti non valide (importo non positivo, voce e anno ripetuti, voce non ammessa, parti insieme ad «altro» o «altro» vuoto).',
+  'bad-apartment-shares':
+    'Rifiutato: gli importi per appartamento valgono solo per un F24 che paga anche una rata IMU, di appartamenti dello stesso contribuente, e devono fare insieme le parti.',
   'year-not-empty':
     'Rifiutato: l’anno ha già delle stime per un appartamento indicato: non si sovrascrive nulla.',
   'nothing-to-copy': 'Rifiutato: nessuna stima dell’anno prima da copiare.',

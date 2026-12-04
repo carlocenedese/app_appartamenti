@@ -65,6 +65,9 @@ export interface TaxLine {
 /** A part of a «Tasse» debit: the voce and the year it pays (`TaxPayment.parts`). */
 export type TaxPart = TaxPayment['parts'][number];
 
+/** Whose the non-IMU part of an F24 is (`TaxPayment.shares`). */
+export type TaxShare = NonNullable<TaxPayment['shares']>[number];
+
 /** A «Tasse» debit of a taxpayer, with the parts written on it (plan 53). */
 export interface TaxDebit {
   transactionId: string;
@@ -82,6 +85,8 @@ export interface TaxDebit {
   parts: TaxPart[];
   /** It pays something else: why (no parts). */
   other?: string;
+  /** Of an F24 on an IMU rate: whose its parts are, as typed. */
+  shares: TaxShare[];
   /** The core no longer counts the parts (`stale-assignment`). */
   stale: boolean;
   /** No longer a booked «Tasse» debit: the core takes no parts for it. */
@@ -160,6 +165,7 @@ export function taxDebits(
           f24: cls?.f24 === true && !imu,
           parts: [...parts],
           ...(other === undefined ? {} : { other }),
+          shares: [...(payment?.shares ?? [])],
           stale:
             payment !== undefined &&
             !(valid && (other !== undefined ? !imu : imu ? sum < -tx.amount : sum === -tx.amount)),
@@ -501,6 +507,7 @@ export async function assignTaxParts(
     transactionId: string;
     parts: readonly TaxPart[];
     other?: string;
+    shares?: readonly TaxShare[];
     amount: Cents;
     imu: boolean;
   },
@@ -511,6 +518,7 @@ export async function assignTaxParts(
       transactionId: input.transactionId,
       parts: [...input.parts],
       ...(input.other === undefined ? {} : { other: input.other }),
+      ...(input.shares === undefined ? {} : { shares: [...input.shares] }),
     },
     io.profileId,
     io.clock,
@@ -529,6 +537,11 @@ export async function assignTaxParts(
       return {
         ok: false,
         text: 'Le parti non vanno: ogni voce e anno una volta sola, con un importo maggiore di zero.',
+      };
+    case 'bad-apartment-shares':
+      return {
+        ok: false,
+        text: 'Gli importi per appartamento devono fare insieme le parti, per appartamenti di questo contribuente.',
       };
     case 'sum-mismatch':
       return {

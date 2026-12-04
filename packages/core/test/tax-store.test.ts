@@ -392,6 +392,40 @@ describe('a «tasse» debit that pays something else (plan 67, user1 4 December 
   });
 });
 
+describe('whose the non-IMU part of an F24 is (plan 67, user1 4 December 2026)', () => {
+  it('is typed, on an F24 with an IMU rate, for apartments of its taxpayer', async () => {
+    const store = await fixtureStore();
+    await seed(store, 'apartment', [apartment('est')], 's9');
+    const share = (transactionId: string, amount: number, ...of: [string, number][]) =>
+      assignTaxPayment(
+        store,
+        {
+          transactionId,
+          parts: [{ voce: 'registro', year: '2026', amount }],
+          shares: of.map(([apartmentId, part]) => ({ apartmentId, amount: part })),
+        } as Parameters<typeof assignTaxPayment>[1],
+        'p1',
+        clock,
+        ids('q'),
+      );
+    for (const bad of [
+      share('tx-imu', 10000, ['nord', 9999]),
+      share('tx-imu', 10000, ['nord', 5000], ['nord', 5000]),
+      // Another taxpayer, an apartment that is not there, an F24 without a rate.
+      share('tx-imu', 10000, ['sud', 10000]),
+      share('tx-imu', 10000, ['ovest', 10000]),
+      share('tx-ced', 100000, ['nord', 100000]),
+    ]) {
+      expect(await bad).toEqual(refused('bad-apartment-shares'));
+    }
+    expect(await share('tx-imu', 10000, ['nord', 4000], ['est', 6000])).toMatchObject({
+      status: 'assigned',
+    });
+    const [record] = (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records;
+    expect(record?.shares?.map((s) => s.apartmentId)).toEqual(['est', 'nord']);
+  });
+});
+
 describe('loadTaxTable (plan 10, task 3)', () => {
   it('reads the tables of the year and the January warnings, with the payables source', async () => {
     const store = await fixtureStore();

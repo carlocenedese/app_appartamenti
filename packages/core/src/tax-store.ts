@@ -7,7 +7,7 @@
  */
 import { commitChange, writesBlocked } from './journal';
 import { payableExpectedItems } from './payables';
-import { TAX_DISCREPANCY_TOLERANCE, taxTable, taxYearWarnings } from './taxes';
+import { TAX_DISCREPANCY_TOLERANCE, taxTable, taxYearWarnings, taxpayerOf } from './taxes';
 import type { TaxYearWarning, TaxpayerTable } from './taxes';
 import {
   ApartmentSchema,
@@ -210,6 +210,8 @@ export interface AssignTaxPaymentInput {
   parts: TaxPayment['parts'];
   /** It is no cedolare and no registro: what it pays. With no parts. */
   other?: string;
+  /** Of an F24 on an IMU rate: whose its parts are, adding up to them; absent: not said. */
+  shares?: NonNullable<TaxPayment['shares']>;
 }
 
 export type AssignTaxPaymentResult =
@@ -222,7 +224,8 @@ export type AssignTaxPaymentResult =
         | 'bad-parts'
         | 'unknown-transaction'
         | 'not-tax-debit'
-        | 'sum-mismatch';
+        | 'sum-mismatch'
+        | 'bad-apartment-shares';
     };
 
 /**
@@ -235,6 +238,8 @@ export type AssignTaxPaymentResult =
  * R134, they must leave a positive IMU part: the F24 is split, answer of user1 of 17 November
  * 2026, R307). The same parts are `unchanged`. With `other` and no parts the whole debit pays
  * something else (user1, 4 December 2026): refused (`not-tax-debit`) on an F24 that pays an IMU rate.
+ * `shares` only on such an F24, of the live apartments of its taxpayer, adding up to the parts:
+ * else `bad-apartment-shares`.
  */
 export async function assignTaxPayment(
   store: Store,
@@ -259,8 +264,17 @@ export async function assignTaxPayment(
     transactionId: input.transactionId,
     parts,
     ...(other === undefined ? {} : { other }),
+    ...(input.shares === undefined
+      ? {}
+      : { shares: [...input.shares].sort((a, b) => (a.apartmentId < b.apartmentId ? -1 : 1)) }),
   });
-  if (!parsed.success) return refuse('bad-parts');
+  if (!parsed.success) {
+    return refuse(
+      parsed.error.issues.every((i) => i.path[0] === 'shares')
+        ? 'bad-apartment-shares'
+        : 'bad-parts',
+    );
+  }
   const tx = (await loadAll(store, 'transaction', BankTransactionSchema)).records.find(
     (t) => t.id === input.transactionId,
   );
@@ -276,6 +290,21 @@ export async function assignTaxPayment(
     if (cls.imu !== undefined) return refuse('not-tax-debit');
   } else if (cls.imu === undefined ? sum !== -tx.amount : sum >= -tx.amount) {
     return refuse('sum-mismatch');
+  }
+  if (parsed.data.shares !== undefined) {
+    const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
+    const of = (apartmentId: string | undefined) => {
+      const a = apartments.find((x) => x.id === apartmentId);
+      return a === undefined ? undefined : taxpayerOf(a);
+    };
+    const taxpayer = of(cls.apartmentId);
+    if (
+      cls.imu === undefined ||
+      taxpayer === undefined ||
+      parsed.data.shares.some((s) => of(s.apartmentId) !== taxpayer)
+    ) {
+      return refuse('bad-apartment-shares');
+    }
   }
   const before = (await loadAll(store, 'taxPayment', TaxPaymentSchema, withDeleted)).records.find(
     (p) => p.id === id,

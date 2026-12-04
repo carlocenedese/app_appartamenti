@@ -3,6 +3,7 @@ import {
   AccountSchema,
   BankTransactionSchema,
   BillMatchSchema,
+  TaxPaymentSchema,
   BillSchema,
   ImuYearSchema,
   InstalmentSchema,
@@ -617,6 +618,38 @@ describe('accountBalances with the IMU (plan 3d, task 3, Review Focus 4)', () =>
     expect(mixed.pairs[0]?.items).toContainEqual(
       expect.objectContaining({ kind: 'imu', forApartmentId: 'app-b', amount: 40200 }),
     );
+  });
+
+  it('the rest of a mixed F24 is of the apartments typed (plan 67)', () => {
+    const mixed = (shares: { apartmentId: string; amount: number }[]) =>
+      accountBalances(
+        withExtra({
+          transactions: [tx('t-imu', 'acc-app-a', '2027-06-14', -110500)],
+          classes: [cls('t-imu', imu(1))],
+          imuYears: [imuYear('app-a', 60000), imuYear('app-b', 40000)],
+          taxPayments: [
+            TaxPaymentSchema.parse({
+              id: 'taxp-t-imu',
+              v: 1,
+              rev: 1,
+              transactionId: 't-imu',
+              parts: [{ voce: 'cedolare', year: '2027', amount: 10000 }],
+              shares,
+            }),
+          ],
+        }),
+      );
+    const both = mixed([
+      { apartmentId: 'app-a', amount: 3000 },
+      { apartmentId: 'app-b', amount: 7000 },
+    ]);
+    expect(both.mixedF24).toEqual([]);
+    const items = both.pairs[0]?.items.filter((i) => i.refId === 't-imu') ?? [];
+    expect(items.map((i) => [i.kind, i.payerApartmentId, i.forApartmentId, i.amount])).toEqual([
+      ['f24', 'app-a', 'app-b', 7000],
+      ['imu', 'app-a', 'app-b', 40200],
+    ]);
+    expect(() => mixed([{ apartmentId: 'app-b', amount: 9999 }])).toThrow();
   });
 
   it('a paid rate is split: the share of the other apartment is an imu item (task 4)', () => {

@@ -25,7 +25,14 @@ import { screenDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
-import type { EstimateChange, TaxDebit, TaxLine, TaxPart, TaxpayerView } from './taxes-data';
+import type {
+  EstimateChange,
+  TaxDebit,
+  TaxLine,
+  TaxPart,
+  TaxShare,
+  TaxpayerView,
+} from './taxes-data';
 import { el, list } from './view-util';
 
 /** The writes of the page: the frame knows the year shown and the day. */
@@ -35,7 +42,11 @@ export interface TaxActions {
   confirm: (apartmentId: string, voce: TaxVoice, note: string) => Promise<ActionOutcome>;
   /** The parts of a «Tasse» debit, in place of the ones before. */
   /** `other`: it pays something else, and why; then no parts. */
-  assign: (debit: TaxDebit, parts: readonly TaxPart[], other?: string) => Promise<ActionOutcome>;
+  assign: (
+    debit: TaxDebit,
+    parts: readonly TaxPart[],
+    more: { other?: string; shares?: readonly TaxShare[] },
+  ) => Promise<ActionOutcome>;
   /** «Togli» (plan 63): the debit is to assign again. */
   unassign: (debit: TaxDebit) => Promise<ActionOutcome>;
   exportFile: () => Promise<ActionOutcome>;
@@ -281,7 +292,12 @@ export function assignedText(debit: TaxDebit): string {
 }
 
 /** «Assegna»: the parts of a «Tasse» debit, each a voce, a year and an amount. */
-function assignPanel(state: Ready, debit: TaxDebit, onClose: () => void): HTMLElement {
+function assignPanel(
+  state: Ready,
+  view: TaxpayerView,
+  debit: TaxDebit,
+  onClose: () => void,
+): HTMLElement {
   const whole = formatEuro(debit.amount);
   let parts: {
     voce: ReturnType<typeof selectField>;
@@ -343,6 +359,31 @@ function assignPanel(state: Ready, debit: TaxDebit, onClose: () => void): HTMLEl
   buttons.append(add, remove);
   const body = el('div', 'tax-parts-body');
   body.append(lines, count, buttons);
+  // Whose the non-IMU part of an F24 is: never proposed.
+  const flats = !debit.imu
+    ? []
+    : view.apartments.map((a, i) => ({
+        id: a.id,
+        field: amountField(
+          `quota-${String(i + 1)}`,
+          false,
+          debit.shares.find((s) => s.apartmentId === a.id)?.amount,
+          { label: `Parte non IMU di ${a.name}`, help: 'Facoltativa, in euro.' },
+        ),
+      }));
+  const wrong = el('p', 'field-error');
+  wrong.setAttribute('role', 'alert');
+  if (debit.imu) {
+    body.append(
+      el(
+        'p',
+        'field-help',
+        'Di quale appartamento sono le parti scritte sopra: insieme devono fare il loro totale. Finché non lo scrivi, la parte non IMU resta fuori dal saldo tra conti.',
+      ),
+      ...flats.map((f) => f.field.wrap),
+      wrong,
+    );
+  }
   const what = selectField(
     'uscita-paga',
     'Che cosa paga',
@@ -396,7 +437,7 @@ function assignPanel(state: Ready, debit: TaxDebit, onClose: () => void): HTMLEl
       if (!debit.imu && what.node.value === 'altro') {
         const text = why.value.trim();
         return reason.say(text === '' ? 'Scrivi che cosa paga.' : '')
-          ? state.actions.assign(debit, [], text)
+          ? state.actions.assign(debit, [], { other: text })
           : undefined;
       }
       // Every field is read: each says what is wrong with it.
@@ -412,7 +453,19 @@ function assignPanel(state: Ready, debit: TaxDebit, onClose: () => void): HTMLEl
           ? []
           : [{ voce: r.voce, year: String(r.year).padStart(4, '0'), amount: r.amount }],
       );
-      return good.length < read.length ? undefined : state.actions.assign(debit, good);
+      const typed = flats.map((f) => ({ apartmentId: f.id, amount: f.field.read() }));
+      if (good.length < read.length || typed.some((t) => t.amount === null)) return;
+      const shares = typed.flatMap((t) =>
+        t.amount ? [{ apartmentId: t.apartmentId, amount: t.amount }] : [],
+      );
+      const total = (list: readonly { amount: Cents }[]) =>
+        list.reduce((sum, x) => sum + x.amount, 0);
+      wrong.textContent =
+        shares.length > 0 && total(shares) !== total(good)
+          ? `Gli importi per appartamento devono fare insieme ${formatEuro(total(good) as Cents)}, come le parti.`
+          : '';
+      if (wrong.textContent !== '') return;
+      return state.actions.assign(debit, good, shares.length === 0 ? {} : { shares });
     },
     actions: state.actions,
     onClose,
@@ -493,7 +546,7 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
           .join(', '),
       );
       button.addEventListener('click', () =>
-        open((onClose) => assignPanel(state, debit, onClose), button),
+        open((onClose) => assignPanel(state, view, debit, onClose), button),
       );
       action.append(button);
     }

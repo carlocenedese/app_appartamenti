@@ -184,7 +184,7 @@ export async function removalUndoBlockers(store: Store, operation: Operation): P
       }
       case 'taxPayment': {
         // The same conditions `assignTaxPayment` asks.
-        const { transactionId, parts, other } = TaxPaymentSchema.parse(was);
+        const { transactionId, parts, other, shares } = TaxPaymentSchema.parse(was);
         const tx = (await loadAll(store, 'transaction', BankTransactionSchema)).records.find(
           (t) => t.id === transactionId,
         );
@@ -201,7 +201,13 @@ export async function removalUndoBlockers(store: Store, operation: Operation): P
             : cls.imu === undefined
               ? sum === -tx.amount
               : sum < -tx.amount);
-        return fits ? [] : [transactionId];
+        return [
+          ...(fits && (shares === undefined || cls.imu !== undefined) ? [] : [transactionId]),
+          ...(await gone(
+            'apartment',
+            (shares ?? []).map((s) => s.apartmentId),
+          )),
+        ];
       }
       case 'movementRule': {
         const rule = MovementRuleSchema.parse(was);
