@@ -17,7 +17,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "=2.7.6", features = [] }
 
 [dependencies]
-tauri = { version = "=2.12.5", features = [] }
+tauri = { version = "=2.12.7", features = [] }
 # Official plugins (Apache-2.0 OR MIT): files, the folder dialog, and persisted-scope, which keeps
 # the picked folder in the file scope across restarts (docs/rules/disco-app.md).
 tauri-plugin-fs = "=2.7.1"
