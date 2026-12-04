@@ -543,7 +543,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Non si può annullare: è già stato annullato, il movimento o la sua commissione sono stati usati dopo (annulla prima quelle righe: annullare «Abbinate le voci» toglie tutti gli abbinamenti di quell’apertura), il periodo è chiuso, o la cartella va controllata.',
   'undone-payment': 'Annullato: i pagamenti sono tornati com’erano prima.',
   'refused-payment':
-    'Non si può annullare: è già stato annullato, i pagamenti o il loro movimento sono stati cambiati dopo (annulla prima quelle righe), il periodo è chiuso, o la cartella va controllata.',
+    'Non si può annullare: è già stato annullato, i pagamenti o il loro movimento sono stati cambiati o rimborsati dopo (annulla prima quelle righe), l’inquilino non ha più una presenza, il periodo è chiuso, o la cartella va controllata.',
   'refused-giro':
     'Non si può annullare: è già stato annullato, è cambiato dopo che Robin gli ha collegato l’altro movimento (lo scopo si cambia scollegandolo dalla riga «Riconciliati i giroconti» e confermandolo di nuovo), o la cartella va controllata.',
   'refused-change':
