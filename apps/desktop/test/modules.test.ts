@@ -298,6 +298,23 @@ describe('renderModules', () => {
     await settle();
     expect(document.querySelector('.payable-panel')).toBeNull();
   });
+  it('opens the last form asked for, also when the one before is read after it', async () => {
+    const answers: ((v: string[]) => void)[] = [];
+    ready(
+      { filled: [], asked: [], note: false },
+      { templates: () => new Promise((done) => answers.push(done)) },
+    );
+    const buttons = document.querySelectorAll<HTMLButtonElement>('[aria-label^="Prepara"]');
+    buttons[0]?.click();
+    buttons[1]?.click();
+    answers[1]?.(['M/a.docx']);
+    await settle();
+    const title = q('.payable-panel h2').textContent;
+    answers[0]?.(['M/a.docx']);
+    await settle();
+    expect(q('.payable-panel h2').textContent).toBe(title);
+    expect(title).toContain(view.forms[1]?.title);
+  });
   it('without a tenant offers nothing to prepare', () => {
     const outlet = document.createElement('main');
     const data = demoModules(FLAT);
