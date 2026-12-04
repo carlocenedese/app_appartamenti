@@ -24,6 +24,10 @@ import { renderFolderStatus } from './folder-status';
 import type { FolderActions } from './folder-status';
 import { renderApartments } from './apartments';
 import type { ApartmentsView } from './apartments';
+import { renderCondo } from './condo';
+import type { CondoState } from './condo';
+import { addCondoDocument, addCondoRate, loadCondoPage } from './condo-data';
+import type { CondoData } from './condo-data';
 import { loadHistory, renderHistory } from './history';
 import type { HistoryState } from './history';
 import { renderHome } from './home';
@@ -44,6 +48,7 @@ import {
   DEMO_TODAY,
   demoBalances,
   demoBills,
+  demoCondo,
   demoPeriods,
   demoRent,
   demoSettlement,
@@ -446,6 +451,9 @@ export async function showShellDemo(): Promise<void> {
   // «Scheda inquilino» (10): invented in the browser, the folder inside the app.
   let tenantOf = (apartmentId: string, tenantId: string): Promise<TenantPageData> =>
     Promise.resolve(demoTenant(apartmentId, tenantId));
+  // «Condominio» (11): invented in the browser, the folder inside the app.
+  let condo: (apartmentId: string, esercizio?: string) => Promise<CondoData> = (apartmentId) =>
+    Promise.resolve(demoCondo(apartmentId));
   // «Scadenze e pagamenti» (15): invented in the browser, the folder inside the app.
   let payables = (): Promise<PayablesData> => Promise.resolve(demoPayables());
   // «Saldo tra conti» (16): invented in the browser, the folder inside the app.
@@ -517,6 +525,12 @@ export async function showShellDemo(): Promise<void> {
       });
     tenantOf = (apartmentId, tenantId) =>
       loadTenantPage(store, { apartmentId, tenantId, today: now().today as ISODate });
+    condo = (apartmentId, esercizio) =>
+      loadCondoPage(store, {
+        apartmentId,
+        today: now().today as ISODate,
+        ...(esercizio === undefined ? {} : { esercizio }),
+      });
     payables = () => loadPayables(store, { today: now().today as ISODate });
     balances = () => loadBalances(store);
     taxes = (year) =>
@@ -701,6 +715,12 @@ export async function showShellDemo(): Promise<void> {
       if (known !== undefined) showSettlement(outlet, known.id);
       else if (data === undefined) {
         renderSettlement(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
+    } else if (route.page === 'appartamento' && route.tab === 'condominio') {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showCondo(outlet, known.id);
+      else if (data === undefined) {
+        renderCondo(outlet, home.kind === 'error' ? home : { kind: 'loading' });
       }
     } else if (route.page === 'appartamento' && route.tab === 'storico') {
       const known = data?.apartments.find((a) => a.id === route.apartmentId);
@@ -1016,6 +1036,44 @@ export async function showShellDemo(): Promise<void> {
 
   // «Inquilini»: the period chosen stays while Robin is open.
   const tenantsPeriod = new Map<string, string>();
+  // «Condominio»: the fiscal year chosen stays while Robin is open.
+  const condoYear = new Map<string, string>();
+  let condoTurn = 0;
+  const showCondo = (outlet: HTMLElement, apartmentId: string, focusYear = false): void => {
+    const mine = (condoTurn += 1);
+    const draw = (state: CondoState): void => {
+      if (mine === condoTurn && outlet.isConnected) renderCondo(outlet, state);
+    };
+    renderCondo(outlet, { kind: 'loading' });
+    const retry = (): void => showCondo(outlet, apartmentId);
+    const io = settlementIo;
+    const none = (): Promise<ActionOutcome> => Promise.resolve({ ok: false, text: DEV_ONLY });
+    condo(apartmentId, condoYear.get(apartmentId)).then(
+      (result) => {
+        if (result.status === 'missing') draw({ kind: 'missing' });
+        else if (result.status !== 'loaded') {
+          draw({ kind: 'error', reason: result.status, onRetry: retry });
+        } else {
+          draw({
+            kind: 'ready',
+            view: result.view,
+            focusYear,
+            actions: {
+              addDocument: io === undefined ? none : (input) => addCondoDocument(io, input),
+              addRate: io === undefined ? none : (input) => addCondoRate(io, input),
+              toast,
+              reload: (esercizio) => {
+                if (esercizio !== undefined) condoYear.set(apartmentId, esercizio);
+                showCondo(outlet, apartmentId, true);
+              },
+            },
+          });
+        }
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
   let historyTurn = 0;
   const showHistory = (outlet: HTMLElement, apartmentId: string): void => {
     const mine = (historyTurn += 1);

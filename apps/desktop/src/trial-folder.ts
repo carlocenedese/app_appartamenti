@@ -54,6 +54,7 @@ function completed(kind: string, r: Loose): Loose {
       ...r,
       posti: BEDS[r.id] ?? 1,
       annualitaStart: { month: 10, day: 1 },
+      condominioStart: { month: 10, day: 1 },
       ...(r.id === FLAT ? { supplyCodes: [POD, PDR] } : {}),
     };
   }
@@ -195,6 +196,25 @@ export async function openTrialFolder(): Promise<TrialFolder> {
     });
   }
   for (const t of transactions) await put('transaction', t);
+
+  // The budget of the condominium and its administrator («Condominio», plan 60).
+  await put('condoDocument', {
+    id: `condoc-${FLAT}-2026-27-preventivo`,
+    apartmentId: FLAT,
+    esercizio: '2026-27',
+    kind: 'preventivo',
+    total: 108600,
+    lines: [
+      { label: 'Pulizia scale', amount: 60000, quotaConduttore: 60000 },
+      { label: 'Amministrazione', amount: 48600, quotaConduttore: 24300 },
+    ],
+  });
+  await put('contact', {
+    id: 'amm-1',
+    role: 'amministratore',
+    name: 'Studio Ferri',
+    apartmentIds: [FLAT],
+  });
 
   // A supplier Robin already knows, whose bills register themselves, and one it is still learning.
   const profile = (id: string, supplier: string, category: string, known: boolean): Promise<void> =>
