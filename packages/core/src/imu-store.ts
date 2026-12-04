@@ -24,6 +24,7 @@ import type { ISODate } from './period';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
+import { compareText } from './text';
 
 export interface SetImuYearInput {
   apartmentId: string;
@@ -294,7 +295,18 @@ export async function assignImuF24(
           after: parseOrThrow(ImuRuleSchema, { ...r, validTo: dayBefore }, 'imuRule'),
         });
       }
-      // As in `confirmOutgoing`: a rule that ended before holds its own days.
+      // As in `confirmOutgoing`: a rule that ended before holds its own days, and the new one
+      // ends before the nearest one that starts later.
+      const next = rules
+        .filter(
+          (r): r is typeof r & { validFrom: ISODate } =>
+            r.deleted !== true &&
+            r.accountId === tx.accountId &&
+            r.key === key &&
+            r.validFrom !== undefined &&
+            r.validFrom > tx.date,
+        )
+        .sort((a, b) => compareText(a.validFrom, b.validFrom))[0];
       const ended = rules.some(
         (r) =>
           r.deleted !== true &&
@@ -317,7 +329,8 @@ export async function assignImuF24(
             accountId: tx.accountId,
             ...(key === undefined ? {} : { key }),
             f24Group: input.f24Group,
-            ...(closed.length > 0 || ended ? { validFrom: tx.date } : {}),
+            ...(closed.length > 0 || next !== undefined || ended ? { validFrom: tx.date } : {}),
+            ...(next === undefined ? {} : { validTo: addDays(next.validFrom, -1) }),
           },
           'imuRule',
         ),

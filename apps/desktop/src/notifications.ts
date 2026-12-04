@@ -206,6 +206,7 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused-change' &&
   result !== 'refused-giro' &&
   result !== 'refused-class' &&
+  result !== 'refused-class-change' &&
   result !== 'refused-class-tax' &&
   result !== 'refused-tax' &&
   result !== 'refused-tax-payment' &&
@@ -281,7 +282,9 @@ export type UndoAutomaticResult =
   /** Not taken back: something else leans on it, or it was changed since. */
   | 'refused-record'
   /** A classification not taken back: its movement is assigned to a tax. */
-  | 'refused-class-tax';
+  | 'refused-class-tax'
+  /** Not taken back: undone already, or it or its rule was changed or removed since. */
+  | 'refused-class-change';
 
 /**
  * Undoes `operationId`: a registration made by itself (its PDF goes back), the payments of an
@@ -378,7 +381,7 @@ export async function undoAutomatic(
         error instanceof UnreadableRecordsError ||
         /was already undone|depend on it|^Cannot undo:/.test(text)
       ) {
-        return refused;
+        return operation.kind === CONFIRMED_CLASS ? 'refused-class-change' : refused;
       }
       throw error;
     }
@@ -468,7 +471,9 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-class':
     'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
   'refused-class':
-    'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti. Una regola tolta va prima rimessa da qui.',
+    'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
+  'refused-class-change':
+    'Non si può annullare: è già stato annullato, o l’uscita o la regola ricordata qui sono cambiate dopo. Una regola tolta va prima rimessa da qui.',
   'refused-class-tax':
     'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima va tolta lì l’assegnazione («Cambia», poi «Togli l’assegnazione»).',
   'undone-settings': 'Annullato: le impostazioni sono come prima.',

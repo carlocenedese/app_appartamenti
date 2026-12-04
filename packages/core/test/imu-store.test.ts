@@ -518,7 +518,25 @@ describe('assignImuF24 (plan 3d, task 2)', () => {
         },
       ]);
       await remember(store, {}, 'b');
-      expect((await rules(store)).find((r) => r.id === 'imur-f')?.validFrom).toBeDefined();
+      expect((await rules(store)).find((r) => r.id === 'imur-f')?.validFrom).toBe('2026-06-14');
+    });
+
+    it('a rule that starts later ends the new one the day before', async () => {
+      const store = await f24Store();
+      await put(store, 'imuRule', [
+        {
+          ...base,
+          id: 'imur-later',
+          accountId: 'acc-app-a',
+          f24Group: 'app-c',
+          validFrom: '2026-06-20',
+        },
+      ]);
+      await remember(store, {}, 'b');
+      expect((await rules(store)).find((r) => r.id === 'imur-f')).toMatchObject({
+        validFrom: '2026-06-14',
+        validTo: '2026-06-19',
+      });
     });
 
     it('a rule of another group starting on the movement is rule-conflict-dates, nothing written', async () => {
