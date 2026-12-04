@@ -149,7 +149,7 @@ describe('writeXlsx', () => {
       '<numFmt numFmtId="164" formatCode="&quot;€ &quot;#,##0.00;&quot;- € &quot;#,##0.00"/>',
     );
     expect(styles).toContain('<numFmt numFmtId="165" formatCode="dd/mm/yyyy"/>');
-    expect(styles).toContain('<cellXfs count="8">');
+    expect(styles).toContain('<cellXfs count="12">');
     // No formula, no document properties, no shared strings.
     const all = [...members.values()].join('');
     expect(all).not.toContain('<f>');
@@ -296,8 +296,8 @@ describe('readability (R408)', () => {
       '<sheetViews><sheetView workbookViewId="0"><pane xSplit="1" ySplit="2" topLeftCell="B3" ' +
         'activePane="bottomRight" state="frozen"/></sheetView></sheetViews>',
     );
-    // The header and the total in bold (4 + base), the other rows not.
-    expect(xml).toContain('<c r="B2" s="4" t="inlineStr">');
+    // The header on its fill (8 + base), the total in bold (4 + base), the other rows plain.
+    expect(xml).toContain('<c r="B2" s="8" t="inlineStr">');
     expect(xml).toContain('<c r="B4" s="5"><v>1.00</v></c>');
     expect(xml).toContain('<c r="B3" s="1"><v>1.00</v></c>');
     const rowsOnly = sheetOf({ sheets: [{ name: 'S', rows: [[t('a')]], header: 0 }] });

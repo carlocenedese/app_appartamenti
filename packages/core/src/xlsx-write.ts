@@ -54,7 +54,8 @@ export const MIN_WIDTH = 8;
 export const MAX_WIDTH = 60;
 const WIDTH_PADDING = 2;
 const DATE_WIDTH = 10; // dd/mm/yyyy
-// cellXfs of STYLES: general, euro, date, wrapped text; the same four in bold from BOLD on.
+// cellXfs of STYLES: general, euro, date, wrapped text; the same four in bold from BOLD on, then
+// in bold on the fill of a header row.
 const EURO_STYLE = 1;
 const DATE_STYLE = 2;
 const WRAP_STYLE = 3;
@@ -179,13 +180,16 @@ function colsXml(rows: XlsxSheet['rows'], frozen: number): string {
   return cols === '' ? '' : `<cols>${cols}</cols>`;
 }
 
+/** 0 plain, 1 bold, 2 header. */
+type Look = 0 | 1 | 2;
+
 /** `s="…"`, or nothing for the default style. */
-const styleAttr = (base: number, bold: boolean): string => {
-  const style = base + (bold ? BOLD : 0);
+const styleAttr = (base: number, look: Look): string => {
+  const style = base + BOLD * look;
   return style === 0 ? '' : ` s="${String(style)}"`;
 };
 
-function cellXml(cell: XlsxCell, ref: string, bold: boolean, title: boolean): string {
+function cellXml(cell: XlsxCell, ref: string, look: Look, title: boolean): string {
   switch (cell.kind) {
     case 'text': {
       if (cell.value.length > MAX_TEXT || NOT_XML.test(cell.value)) {
@@ -195,15 +199,15 @@ function cellXml(cell: XlsxCell, ref: string, bold: boolean, title: boolean): st
       // the next cell.
       const wrap =
         !title && (/[\r\n]/.test(cell.value) || displayLength(cell) + WIDTH_PADDING > MAX_WIDTH);
-      return `<c r="${ref}"${styleAttr(wrap ? WRAP_STYLE : 0, bold)} t="inlineStr"><is><t xml:space="preserve">${escapeCellText(cell.value)}</t></is></c>`;
+      return `<c r="${ref}"${styleAttr(wrap ? WRAP_STYLE : 0, look)} t="inlineStr"><is><t xml:space="preserve">${escapeCellText(cell.value)}</t></is></c>`;
     }
     case 'euro':
-      return `<c r="${ref}"${styleAttr(EURO_STYLE, bold)}><v>${centsToDecimal(cell.value)}</v></c>`;
+      return `<c r="${ref}"${styleAttr(EURO_STYLE, look)}><v>${centsToDecimal(cell.value)}</v></c>`;
     case 'int':
       if (!Number.isSafeInteger(cell.value)) throw new RangeError('Invalid integer cell');
-      return `<c r="${ref}"${styleAttr(0, bold)}><v>${String(cell.value)}</v></c>`;
+      return `<c r="${ref}"${styleAttr(0, look)}><v>${String(cell.value)}</v></c>`;
     case 'date':
-      return `<c r="${ref}"${styleAttr(DATE_STYLE, bold)}><v>${String(excelSerial(cell.value))}</v></c>`;
+      return `<c r="${ref}"${styleAttr(DATE_STYLE, look)}><v>${String(excelSerial(cell.value))}</v></c>`;
   }
 }
 
@@ -232,13 +236,14 @@ function sheetXml(sheet: XlsxSheet, generatedOn: ISODate | undefined): string {
       ? sheet.rows
       : [...sheet.rows, [], [{ kind: 'text', value: `Generato il ${dayMonthYear(generatedOn)}` }]];
   if (all.length > MAX_ROWS) throw new RangeError('Too many rows');
-  const bold = new Set([...(sheet.totals ?? []), sheet.header]);
+  const totals = new Set(sheet.totals);
   const rows = all.map((row, r) => {
     if (row.length > MAX_COLUMNS) throw new RangeError('Too many columns');
     const title = isTitle(row);
+    const look = r === sheet.header ? 2 : totals.has(r) ? 1 : 0;
     const cells = row
       .map((cell, c) =>
-        cell === null ? '' : cellXml(cell, `${columnName(c)}${String(r + 1)}`, bold.has(r), title),
+        cell === null ? '' : cellXml(cell, `${columnName(c)}${String(r + 1)}`, look, title),
       )
       .join('');
     return cells === '' ? '' : `<row r="${String(r + 1)}">${cells}</row>`;
@@ -247,9 +252,10 @@ function sheetXml(sheet: XlsxSheet, generatedOn: ISODate | undefined): string {
   return `${XML_HEAD}<worksheet xmlns="${MAIN}">${sheetViewsXml(sheet)}${colsXml(all, sheet.freezeColumns ?? 0)}<sheetData>${rows.join('')}</sheetData></worksheet>`;
 }
 
-/** The four cell formats (general, euro aligned right, date, wrapped text) with font `font`. */
-const xfs = (font: number): string => {
-  const base = `fontId="${String(font)}" fillId="0" borderId="0" xfId="0"${font === 0 ? '' : ' applyFont="1"'}`;
+/** The four cell formats (general, euro aligned right, date, wrapped text) of a look. */
+const xfs = (look: Look): string => {
+  const font = look === 0 ? 0 : 1;
+  const base = `fontId="${String(font)}" fillId="${look === 2 ? '2' : '0'}" borderId="0" xfId="0"${font === 0 ? '' : ' applyFont="1"'}${look === 2 ? ' applyFill="1"' : ''}`;
   return (
     `<xf numFmtId="0" ${base}/>` +
     `<xf numFmtId="164" ${base} applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right"/></xf>` +
@@ -265,11 +271,13 @@ const STYLES =
   '<numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts>' +
   '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font>' +
   '<font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
-  '<fills count="2"><fill><patternFill patternType="none"/></fill>' +
-  '<fill><patternFill patternType="gray125"/></fill></fills>' +
+  '<fills count="3"><fill><patternFill patternType="none"/></fill>' +
+  '<fill><patternFill patternType="gray125"/></fill>' +
+  // Banca Indaco (R453, 18): `--secondario-tenue`.
+  '<fill><patternFill patternType="solid"><fgColor rgb="FFE3E4F6"/><bgColor indexed="64"/></patternFill></fill></fills>' +
   '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  `<cellXfs count="${String(2 * BOLD)}">${[0, 1].map(xfs).join('')}</cellXfs>` +
+  `<cellXfs count="${String(3 * BOLD)}">${([0, 1, 2] as const).map(xfs).join('')}</cellXfs>` +
   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
   '</styleSheet>';
 

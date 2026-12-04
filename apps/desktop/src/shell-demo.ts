@@ -45,7 +45,7 @@ import type { HomeData } from './home-data';
 import { homeModel } from './home-model';
 import { inboxMessage } from './inbox';
 import type { InboxResult } from './inbox';
-import { renderNotifications, undoWrote } from './notifications';
+import { OPERATIONS_STEP, renderNotifications, undoWrote } from './notifications';
 import type { PdfRenderer } from './pdf-view';
 import { renderMovements } from './movements';
 import type { MovementRow, MovementsIo } from './movements-data';
@@ -430,7 +430,7 @@ export async function showShellDemo(): Promise<void> {
     keep: () => Promise.resolve(),
   };
   let scan = (): Promise<InboxResult | undefined> => Promise.resolve(undefined);
-  let operations = (): Promise<RecentOperation[]> =>
+  let operations: (limit: number) => Promise<RecentOperation[]> = () =>
     Promise.resolve([
       {
         id: 'demo-op',
@@ -498,7 +498,7 @@ export async function showShellDemo(): Promise<void> {
     const clock = trial?.clock ?? ((): string => new Date().toISOString());
     const newId = trial?.newId ?? ((): string => crypto.randomUUID());
     const notes = await import('./notifications');
-    operations = () => notes.recentOperations(store);
+    operations = (limit) => notes.recentOperations(store, limit);
     if (userId !== undefined) {
       const who = { profileId: userId, clock, newId };
       undo = (id) => notes.undoAutomatic(store, id, who);
@@ -1613,19 +1613,36 @@ export async function showShellDemo(): Promise<void> {
         }),
       );
     }
-    const show = (): void => {
-      operations().then(
-        (list) =>
+    let shown = OPERATIONS_STEP;
+    const show = (from?: number): void => {
+      // One more than shown, to know whether there are others.
+      operations(shown + 1).then(
+        (list) => {
           renderNotifications(outlet, {
-            operations: list,
+            operations: list.slice(0, shown),
             onUndo: (id) =>
               undo(id).then((result) => {
                 if (undoWrote(result)) load();
                 return result;
               }),
             toast,
+            ...(list.length <= shown
+              ? {}
+              : {
+                  onMore: () => {
+                    shown += OPERATIONS_STEP;
+                    show(shown - OPERATIONS_STEP);
+                  },
+                }),
             ...(updates === undefined ? {} : { updates }),
-          }),
+          });
+          if (from === undefined) return;
+          // The keyboard goes on from the first row added.
+          const row = outlet.querySelectorAll<HTMLElement>('.log-row')[from];
+          if (row === undefined) return;
+          row.tabIndex = -1;
+          row.focus();
+        },
         () => {
           outlet.replaceChildren(
             el('h1', '', 'Notifiche'),

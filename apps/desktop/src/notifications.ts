@@ -165,11 +165,16 @@ export interface RecentOperation {
   undoable: boolean;
 }
 
+/** The operations «Mostra altre» adds each time. */
+export const OPERATIONS_STEP = 100;
+
 /**
- * The latest `limit` operations, newest first, with who made them. A hundred: a new apartment of
- * twenty beds is taken back one row at a time, and each undo is a row too (plan 57).
+ * The latest `limit` operations, newest first, with who made them.
  */
-export async function recentOperations(store: Store, limit = 100): Promise<RecentOperation[]> {
+export async function recentOperations(
+  store: Store,
+  limit = OPERATIONS_STEP,
+): Promise<RecentOperation[]> {
   const users = await liveUsers(store);
   const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
   const live = new Set(
@@ -492,6 +497,8 @@ export interface NotificationsInput {
   /** Resolves when done; the page is drawn again by the caller. */
   onUndo: (operationId: string) => Promise<UndoAutomaticResult>;
   toast: (text: string) => void;
+  /** Draws the page again with more operations; absent: they are all here. */
+  onMore?: () => void;
   /** Where the updates of the app go (inside the app only). */
   updates?: HTMLElement;
 }
@@ -640,6 +647,16 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       list.append(row);
     }
     section.append(list);
+    const { onMore } = input;
+    if (onMore !== undefined) {
+      const more = el('button', 'btn btn-secondary log-more', 'Mostra altre');
+      more.type = 'button';
+      more.addEventListener('click', () => {
+        more.disabled = true;
+        onMore();
+      });
+      section.append(more);
+    }
   }
 
   const parts: HTMLElement[] = [head];
