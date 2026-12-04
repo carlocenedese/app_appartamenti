@@ -111,6 +111,8 @@ import {
   saveEstimates,
 } from './taxes-data';
 import type { TaxesData } from './taxes-data';
+import { correctRent, detachRent, loadPayments, registerPayment } from './payment-data';
+import type { PaymentsInput } from './payment-panel';
 import { renderRent } from './rent';
 import { renderTenants } from './tenants';
 import type { TenantsState } from './tenants';
@@ -869,6 +871,24 @@ export async function showShellDemo(): Promise<void> {
     );
   };
 
+  // The rents by hand, of «Affitti e pagamenti» and of the page of a tenant (plan 66).
+  const paymentsOf = async (apartmentId: string): Promise<PaymentsInput | undefined> => {
+    const io = settlementIo;
+    if (io === undefined) return undefined;
+    const today = now().today as ISODate;
+    return {
+      ...(await loadPayments(io.store, { apartmentId, today })),
+      today,
+      actions: {
+        register: (payment) => registerPayment(io, apartmentId, payment, now().today as ISODate),
+        correct: (input) => correctRent(io, input),
+        detach: (payment, reason) => detachRent(io, payment, reason),
+        toast,
+        reload: () => load(),
+      },
+    };
+  };
+
   // «Affitti e pagamenti»: read again each time the tab is shown; only the latest reading draws.
   let rentTurn = 0;
   const showRent = (outlet: HTMLElement, apartment: { id: string; name: string }): void => {
@@ -878,11 +898,18 @@ export async function showShellDemo(): Promise<void> {
     };
     renderRent(outlet, { kind: 'loading' });
     const retry = (): void => showRent(outlet, apartment);
-    rent(apartment.id).then(
-      (result) =>
+    const read = async () => {
+      const result = await rent(apartment.id);
+      return [
+        result,
+        result.status === 'loaded' ? await paymentsOf(apartment.id) : undefined,
+      ] as const;
+    };
+    read().then(
+      ([result, payments]) =>
         draw(
           result.status === 'loaded'
-            ? { kind: 'ready', grid: result.grid }
+            ? { kind: 'ready', grid: result.grid, ...(payments === undefined ? {} : { payments }) }
             : result.status === 'missing'
               ? { kind: 'missing' }
               : { kind: 'error', reason: result.status, onRetry: retry },
@@ -1038,17 +1065,23 @@ export async function showShellDemo(): Promise<void> {
     const query = { apartmentId, tenantId, today: now().today as ISODate };
     tenantOf(apartmentId, tenantId)
       .then(async (result) => {
-        if (io === undefined || result.status !== 'loaded') return [result, undefined] as const;
+        if (io === undefined || result.status !== 'loaded')
+          return [result, undefined, undefined] as const;
         const leaving = result.page.situation === 'uscita' || result.page.situation === 'uscito';
-        return [result, await loadTakeover(io.store, query, leaving)] as const;
+        return [
+          result,
+          await loadTakeover(io.store, query, leaving),
+          await paymentsOf(apartmentId),
+        ] as const;
       })
       .then(
-        ([result, takeover]) =>
+        ([result, takeover, payments]) =>
           draw(
             result.status === 'loaded'
               ? {
                   kind: 'ready',
                   page: result.page,
+                  ...(payments === undefined ? {} : { payments }),
                   ...(io === undefined || takeover === undefined
                     ? {}
                     : {

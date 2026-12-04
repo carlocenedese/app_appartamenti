@@ -69,6 +69,8 @@ const CONFIRMED_TRANSFER = 'transfer.confirm';
 const CONFIRMED_CLASS = 'outgoing.confirm';
 /** A debit matched by a person (plan 65). */
 const CONFIRMED_MATCH = 'match.confirm';
+/** Rents recorded, corrected or taken off by hand (plan 66). */
+const PAYMENTS = ['payment.manual', 'payment.correct', 'payment.detach'];
 /** An outgoing registered as paid to a tenant (plan 54). */
 const TENANT_PAYMENT = 'outgoing.tenant';
 /** An apartment added, with its account, contract and tenants (plan 57). */
@@ -122,6 +124,7 @@ const BY_HAND = new Set([
   // The numbers of «Impostazioni» (plan 55).
   ...SETTINGS,
   ...REMOVED,
+  ...PAYMENTS,
 ]);
 
 /**
@@ -196,7 +199,11 @@ export async function recentOperations(store: Store, limit = 100): Promise<Recen
           const name = apartments.find((a) => a.id === operation.apartmentId)?.name;
           return name === undefined ? {} : { apartmentName: name };
         })(),
-        summary: operation.summary,
+        // The reason of a correction is for who reads the journal (plan 66).
+        summary:
+          PAYMENTS.includes(operation.kind) && operation.reason !== undefined
+            ? `${operation.summary} Motivo: ${operation.reason}`
+            : operation.summary,
         automatic,
         // Something it wrote is still there (a run: a payment or a class of its own).
         undoable: BY_HAND.has(operation.kind)
@@ -220,6 +227,7 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused-change' &&
   result !== 'refused-giro' &&
   result !== 'refused-match' &&
+  result !== 'refused-payment' &&
   result !== 'refused-class' &&
   result !== 'refused-class-change' &&
   result !== 'refused-class-tax' &&
@@ -260,6 +268,9 @@ export type UndoAutomaticResult =
   /** A match confirmed by a person taken back, or held by what came after. */
   | 'undone-match'
   | 'refused-match'
+  /** A rent written by hand taken back: as before, or not (changed or used since). */
+  | 'undone-payment'
+  | 'refused-payment'
   /** A transfer confirmed in «Da rivedere» taken back: it is to confirm again. */
   | 'undone-giro'
   /** Not taken back: undone already, its other movement tied to it since, or the folder to repair. */
@@ -350,29 +361,31 @@ export async function undoAutomatic(
     // that movement is taken off: its purpose changes by confirming the movement again (plan 64).
     // The estimates and the confirmations; the parts of a debit have their own words.
     const tax = operation.kind.startsWith('tax.') && operation.kind !== 'tax.assign';
-    const refused = REMOVED.includes(operation.kind)
-      ? 'refused-removal'
-      : operation.kind === CONFIRMED_TRANSFER
-        ? 'refused-giro'
-        : operation.kind === CONFIRMED_MATCH
-          ? 'refused-match'
-          : NEW_APARTMENT.includes(operation.kind) || CONDO.includes(operation.kind)
-            ? 'refused-record'
-            : operation.kind === TENANT_PAYMENT
-              ? 'refused-tenant-payment'
-              : operation.kind === TAKEOVER
-                ? 'refused-takeover'
-                : SETTINGS.includes(operation.kind)
-                  ? 'refused-settings'
-                  : operation.kind === 'tax.assign'
-                    ? 'refused-tax-payment'
-                    : tax
-                      ? 'refused-tax'
-                      : operation.kind === 'imu.expected'
-                        ? 'refused-imu'
-                        : operation.kind === 'imu.assign'
-                          ? 'refused-imu-f24'
-                          : 'refused-change';
+    const refused = PAYMENTS.includes(operation.kind)
+      ? 'refused-payment'
+      : REMOVED.includes(operation.kind)
+        ? 'refused-removal'
+        : operation.kind === CONFIRMED_TRANSFER
+          ? 'refused-giro'
+          : operation.kind === CONFIRMED_MATCH
+            ? 'refused-match'
+            : NEW_APARTMENT.includes(operation.kind) || CONDO.includes(operation.kind)
+              ? 'refused-record'
+              : operation.kind === TENANT_PAYMENT
+                ? 'refused-tenant-payment'
+                : operation.kind === TAKEOVER
+                  ? 'refused-takeover'
+                  : SETTINGS.includes(operation.kind)
+                    ? 'refused-settings'
+                    : operation.kind === 'tax.assign'
+                      ? 'refused-tax-payment'
+                      : tax
+                        ? 'refused-tax'
+                        : operation.kind === 'imu.expected'
+                          ? 'refused-imu'
+                          : operation.kind === 'imu.assign'
+                            ? 'refused-imu-f24'
+                            : 'refused-change';
     try {
       // The guards of the core's own command (`annulla-riconciliazione`): nothing live may
       // point at what the operation wrote.
@@ -397,7 +410,8 @@ export async function undoAutomatic(
       if (
         error instanceof ClosingUndoError ||
         // A payment of a closed period is undone only once the period is open again (F5).
-        ((operation.kind === TENANT_PAYMENT ||
+        ((PAYMENTS.includes(operation.kind) ||
+          operation.kind === TENANT_PAYMENT ||
           operation.kind === CONFIRMED_MATCH ||
           operation.kind === TAKEOVER ||
           NEW_APARTMENT.includes(operation.kind) ||
@@ -411,6 +425,7 @@ export async function undoAutomatic(
       throw error;
     }
     if (REMOVED.includes(operation.kind)) return 'undone-removal';
+    if (PAYMENTS.includes(operation.kind)) return 'undone-payment';
     if (operation.kind === MANUAL_TRANSFER) return 'undone-transfer';
     if (operation.kind === CONFIRMED_TRANSFER) return 'undone-giro';
     if (operation.kind === CONFIRMED_CLASS) return 'undone-class';
@@ -526,6 +541,9 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Annullato: il movimento torna in Da rivedere, o con la classificazione che aveva.',
   'refused-match':
     'Non si può annullare: è già stato annullato, il movimento o la sua commissione sono stati usati dopo (annulla prima quelle righe: annullare «Abbinate le voci» toglie tutti gli abbinamenti di quell’apertura), il periodo è chiuso, o la cartella va controllata.',
+  'undone-payment': 'Annullato: i pagamenti sono tornati com’erano prima.',
+  'refused-payment':
+    'Non si può annullare: è già stato annullato, i pagamenti o il loro movimento sono stati cambiati o rimborsati dopo (annulla prima quelle righe), l’inquilino non ha più una presenza, il periodo è chiuso, o la cartella va controllata.',
   'refused-giro':
     'Non si può annullare: è già stato annullato, è cambiato dopo che Robin gli ha collegato l’altro movimento (lo scopo si cambia scollegandolo dalla riga «Riconciliati i giroconti» e confermandolo di nuovo), o la cartella va controllata.',
   'refused-change':

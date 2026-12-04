@@ -53,6 +53,7 @@ export * from './payers';
 export * from './rent-month';
 export * from './income';
 export * from './income-store';
+export * from './payment-store';
 export * from './movements';
 export * from './references';
 export * from './match-store';

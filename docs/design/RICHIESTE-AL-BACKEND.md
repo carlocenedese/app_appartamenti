@@ -81,7 +81,7 @@ Formato di ogni voce:
 ## R-G10 Affitti e pagamenti (06): pagamento a mano, sollecito, in regola
 
 - Vorrei:
-  - un comando che registra un `canone` a mano (inquilino, data, importo, mese, nota; annullabile), come descritto in spec §27;
+  - (fatto, R460) un comando che registra un `canone` a mano (inquilino, data, importo, mese, nota; annullabile), come descritto in spec §27;
   - il testo del sollecito per un inquilino e i mesi non incassati;
   - per un inquilino, le proposte aperte di Da rivedere · Movimenti che potrebbero essere sue («Un bonifico di € 960,00 del 05/11 potrebbe essere di …»);
   - la regola di «in regola» per il conto «3/4 in regola» sopra la griglia: un mese parziale o da verificare conta?
@@ -126,7 +126,7 @@ Formato di ogni voce:
 
 Chiesto il 2 dicembre 2026 (piano 42, R434).
 
-- **Correggere un pagamento** (schermata 10b): cambiare l'inquilino o il mese di un canone già registrato (anche due mesi, come in 42 R4), oppure sganciarlo dal bonifico, con un **motivo obbligatorio** che va nel registro e da cui la correzione si annulla. Oggi il core ha solo l'annullo di un pagamento automatico (`cancelAutomaticPayment`) e la conferma dei mesi di un movimento. Serve un comando solo, perché annullare e riconfermare sono due voci di registro senza motivo. Finché manca, i mesi della scheda non sono cliccabili.
+- **Correggere un pagamento** (fatto, R460; schermata 10b): cambiare l'inquilino o il mese di un canone già registrato (anche due mesi, come in 42 R4), oppure sganciarlo dal bonifico, con un **motivo obbligatorio** che va nel registro e da cui la correzione si annulla. Oggi il core ha solo l'annullo di un pagamento automatico (`cancelAutomaticPayment`) e la conferma dei mesi di un movimento. Serve un comando solo, perché annullare e riconfermare sono due voci di registro senza motivo.
 - **Il bonifico di un mese**: per il pannello serve leggere di un canone la data, l'importo, il pagante e se viene dall'estratto conto (oggi si ricava dai record `payment`; va detto se è la via giusta).
 - **Note fissate** e note sull'inquilino (già in R-G14): la scheda mostra in alto la nota fissata con chi l'ha scritta e quando.
 - **Prospetto dell'uscita**: `loadDepositReturn` vuole le altre trattenute (`extraCharges`) scritte da user1. La scheda oggi lo chiama senza trattenute e lo dice. Serve sapere dove si salvano le trattenute già scritte (imposta di subentro e simili), per mostrare la stessa cifra del prospetto.

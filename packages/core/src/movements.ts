@@ -40,6 +40,7 @@ import { payablesUsing } from './payable-store';
 import { recoveriesUsing } from './condo-store';
 import { legsTakenOff } from './taken-back';
 import { taxPaymentsUsing } from './tax-store';
+import { PAYMENT_KINDS, paymentUndoBlockers } from './payment-store';
 import { recordDependents } from './references';
 import type { RecordRef } from './references';
 import { parseOrThrow } from './parse';
@@ -120,6 +121,7 @@ const CANCEL_KINDS = [
   'outgoing.cancel-auto',
   'match.cancel-auto',
   'transfer.cancel-auto',
+  'payment.detach',
 ];
 
 /**
@@ -128,7 +130,8 @@ const CANCEL_KINDS = [
  * the live records that give its movements (or, for a match, its items) another use since (sorted ids: undo those first, as `has-dependents`); empty otherwise, and
  * for an unknown operation (`undoOperation` says so). The journal only sees paths, so these
  * records on other paths are no dependents of it: every undo of such an operation asks here.
- * For a `match.confirm` (plan 65), `matchUndoBlockers`.
+ * For a `match.confirm` (plan 65), `matchUndoBlockers`. For a rent
+ * by hand (plan 66), `paymentUndoBlockers`, then for a detached one the uses of its movement.
  * For an `imu.expected` (plan 3d), the live classes assigned to a rate of its year that the undo
  * would take away or change in group or number of rates (`imuDependents`). For any operation
  * that wrote a live class (plan 9), the live payables paid by its movement, then (plan 10) the live
@@ -318,6 +321,10 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
   // stays... of an apartment, the classes of a rule, the contract of a stay or a deposit).
   const dependents = operation === undefined ? [] : await createdDependents(store, operation);
   if (dependents.length > 0) return dependents.map((r) => r.id).sort(compareText);
+  if (operation !== undefined && PAYMENT_KINDS.includes(operation.kind)) {
+    const blockers = await paymentUndoBlockers(store, operation);
+    if (blockers.length > 0) return blockers;
+  }
   if (operation?.kind === 'match.confirm') return matchUndoBlockers(store, operation);
   if (operation === undefined || !CANCEL_KINDS.includes(operation.kind)) return [];
   const movements = operation.changes.flatMap((change) => {

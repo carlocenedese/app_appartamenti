@@ -2,7 +2,7 @@
  * «Affitti e pagamenti» of an apartment (Figma 06, plan 36): the box with the amounts up to
  * today, then «Gli inquilini sono in regola?» with a month for each column and the legend in view
  * (README of the screens, line 91). A view over `rentGrid`: it formats, it computes nothing.
- * Left out until the core has them: manual payment, reminder, the transfer to check, «n/m in
+ * Left out until the core has them: reminder, the transfer to check, «n/m in
  * regola» (plan 36).
  */
 import { formatEuro } from '@bollette/core';
@@ -12,13 +12,16 @@ import type { HomeState } from './home';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import type { MonthState, RentGrid } from './rent-data';
+import { registerButton } from './payment-panel';
+import type { PaymentsInput } from './payment-panel';
 import { el, monthName, monthOnly } from './view-util';
 
 export type RentState =
   | { kind: 'loading' }
   | Extract<HomeState, { kind: 'error' }>
   | { kind: 'missing' }
-  | { kind: 'ready'; grid: RentGrid };
+  /** `payments`: absent with the fixed invented data. */
+  | { kind: 'ready'; grid: RentGrid; payments?: PaymentsInput };
 
 /** The sign and the word of each state; `not-due` is a dash, `absent` nothing. */
 export const MONTH_SIGNS: Partial<Record<MonthState, Signed>> = {
@@ -197,5 +200,15 @@ export function renderRent(outlet: HTMLElement, state: RentState): void {
     );
     return;
   }
-  outlet.replaceChildren(period, box(grid), title, table(grid), legend());
+  const way = state.payments === undefined ? undefined : registerButton(state.payments);
+  const actions = el('div');
+  if (way !== undefined) actions.append(way.open);
+  outlet.replaceChildren(
+    period,
+    box(grid),
+    title,
+    table(grid),
+    legend(),
+    ...(way === undefined ? [] : [actions, way.slot]),
+  );
 }
