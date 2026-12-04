@@ -159,6 +159,7 @@ const takeover = (extra: Partial<TakeoverInput> = {}): TakeoverInput => ({
     monthlyRent: cents(36000),
     monthlyForfait: cents(3000),
     expectedDeposit: cents(50000),
+    to: yearMonth('2026-09'),
   },
   ...extra,
 });
@@ -483,6 +484,40 @@ describe('recordTakeover (plan 11, task 2)', () => {
       reason: 'tenancy-exists',
     });
     expect(await snapshot(store)).toEqual(before);
+  });
+
+  it('an exit already written: the end of who comes in is chosen (plan 67)', async () => {
+    const store = await fixtureStore();
+    await endTenancy(
+      store,
+      { tenancyId: 'tcy-anna', lastMonth: yearMonth('2026-02') },
+      'p1',
+      clock,
+      ids('e'),
+    );
+    const take = takeover();
+    const open = { ...take.incoming };
+    delete open.to;
+    expect(await recordTakeover(store, { ...take, incoming: open }, 'p1', clock, ids('t'))).toEqual(
+      { status: 'refused', reason: 'end-required' },
+    );
+    expect(
+      await recordTakeover(
+        store,
+        takeover({ lastMonth: yearMonth('2026-03') }),
+        'p1',
+        clock,
+        ids('t'),
+      ),
+    ).toEqual({ status: 'refused', reason: 'invalid-tenancy' });
+    expect(await recordTakeover(store, take, 'p1', clock, ids('t'))).toMatchObject({
+      status: 'saved',
+    });
+    const [anna, bruno] = await tenancies(store);
+    expect(anna).toMatchObject({ to: '2026-02', rev: 2 });
+    expect(bruno).toMatchObject({ from: '2026-03', to: '2026-09' });
+    await undoOperation(store, 't-1', 'p1', clock, ids('u'));
+    expect((await tenancies(store))[0]).toMatchObject({ to: '2026-02' });
   });
 
   it('refusals write nothing, in order', async () => {
@@ -889,6 +924,7 @@ describe('recordRoomSwap (plan 18)', () => {
           tenantId: 'ten-carla',
           monthlyRent: cents(35000),
           monthlyForfait: cents(3000),
+          to: yearMonth('2026-09'),
         },
       }),
       'p1',

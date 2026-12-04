@@ -236,6 +236,8 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
     'Rifiutato: con questa presenza il conguaglio non si può calcolare (posto occupato, posto sconosciuto, troppi inquilini o inquilino presente due volte).',
   'tenancy-has-dependents':
     'Rifiutato: versamenti, recuperi o presenze nello stesso posto dipendono da questa operazione: annullarli prima.',
+  'end-required':
+    'Rifiutato: chi esce ha già una fine scritta: serve l’ultimo mese di chi entra (--al).',
   'takeover-unlinked':
     'Rifiutato: il contratto ha un subentro: ripetere --presenze con le presenze del subentro.',
   'no-room': 'Rifiutato: una delle due presenze non ha un posto.',

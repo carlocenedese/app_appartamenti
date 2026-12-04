@@ -4455,6 +4455,8 @@ describe('pnpm estratti presenze, subentro e caparre (piano 11, task 4)', () => 
     'tcy-anna',
     '--mese',
     '2026-02',
+    '--al',
+    '2026-09',
     '--id',
     'tcy-bruno',
     '--inquilino',

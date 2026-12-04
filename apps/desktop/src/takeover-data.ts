@@ -27,8 +27,10 @@ export interface TakeoverOptions {
   outTenancyId: string;
   outName: string;
   room?: string;
-  /** The last month of who comes in: the end of the stay, or of the contract without one. */
-  end: YearMonth;
+  /** The months who comes in can end with, oldest first: up to the end of the contract. */
+  ends: YearMonth[];
+  /** Who leaves has no end written: who comes in may have none. */
+  openEnd: boolean;
   /** What who leaves pays now, to say beside the empty fields. */
   rent: Cents;
   forfait: Cents;
@@ -86,18 +88,23 @@ async function takeoverOptions(
   const [contract] = contracts;
   if (contract === undefined || contracts.length > 1) return undefined;
   if (contract.takeovers?.some((t) => t.outTenancyId === out.id) === true) return undefined;
-  // Who comes in has at least a month, inside the contract and before the end of the stay.
-  const end = out.to !== undefined && out.to < contract.end ? out.to : contract.end;
+  // Who comes in has at least a month inside the contract; an exit already written stays.
   const months: YearMonth[] = [];
-  for (let m = out.from; m < end; m = addMonths(m, 1)) months.push(m);
-  if (months.length === 0) return undefined;
+  for (let m = out.from; m < contract.end; m = addMonths(m, 1)) {
+    if (out.to === undefined || m <= out.to) months.push(m);
+  }
+  const [first] = months;
+  if (first === undefined) return undefined;
+  const ends: YearMonth[] = [];
+  for (let m = addMonths(first, 1); m <= contract.end; m = addMonths(m, 1)) ends.push(m);
   return {
     outTenancyId: out.id,
     outName: name,
     ...(out.room === undefined ? {} : { room: out.room }),
     rent: out.monthlyRent,
     forfait: out.monthlyForfait,
-    end: out.to ?? contract.end,
+    ends,
+    openEnd: out.to === undefined,
     months,
     people: tenants
       .filter((t) => t.id !== query.tenantId)
@@ -203,6 +210,8 @@ export interface TakeoverForm {
   rent: Cents;
   forfait: Cents;
   deposit?: Cents;
+  /** The last month of who comes in; none. */
+  end?: YearMonth;
 }
 
 const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
@@ -262,6 +271,7 @@ export async function registerTakeover(
           monthlyRent: form.rent,
           monthlyForfait: form.forfait,
           ...(form.deposit === undefined ? {} : { expectedDeposit: form.deposit }),
+          ...(form.end === undefined ? {} : { to: form.end }),
         },
       },
       profileId,
@@ -275,6 +285,7 @@ export async function registerTakeover(
         'unknown-tenancy': 'Questa presenza non c’è più: ricarica la pagina.',
         'unknown-tenant': 'Questa persona non c’è più: ricarica la pagina.',
         'no-contract': 'La presenza non è in un solo contratto: il subentro non si può registrare.',
+        'end-required': 'Scegli l’ultimo mese di chi entra.',
         'same-tenant': 'Chi entra è la stessa persona che esce.',
         'beds-conflict':
           result.code === 'tenant-overlap'

@@ -30,6 +30,7 @@ const formOf = (o: TakeoverOptions, over: Partial<TakeoverForm> = {}): TakeoverF
   rent: euro(40000),
   forfait: euro(0),
   deposit: euro(80000),
+  end: '2027-09' as YearMonth,
   ...over,
 });
 const people = async (t: TrialFolder) =>
@@ -45,7 +46,9 @@ describe('the takeover on the folder (plan 56)', () => {
       (x) => x.id === options?.outTenancyId,
     );
     expect(options?.months[0]).toBe(stay?.from);
-    expect((options?.months.at(-1) ?? '') < (stay?.to ?? '9999-12')).toBe(true);
+    expect((options?.months.at(-1) ?? '') <= (stay?.to ?? '9999-12')).toBe(true);
+    expect(options?.openEnd).toBe(stay?.to === undefined);
+    expect((options?.ends[0] ?? '') > (options?.months[0] ?? '')).toBe(true);
     // t4 leaves with a takeover already recorded.
     expect(await optionsOf(t, 't4')).toBeUndefined();
     expect(await optionsOf(t, 'nobody')).toBeUndefined();
@@ -212,7 +215,8 @@ const options: TakeoverOptions = {
   room: 'camera 1',
   rent: euro(45000),
   forfait: euro(3000),
-  end: '2027-09' as YearMonth,
+  ends: ['2027-02', '2027-03'] as YearMonth[],
+  openEnd: false,
   months: ['2027-01', '2027-02'] as YearMonth[],
   people: [{ id: 'p-2', name: 'user2' }],
 };
@@ -269,7 +273,12 @@ describe('the takeover on the page (plan 56)', () => {
     expect(error('subentro-chi')).toBe('Scegli la persona.');
     expect(error('subentro-affitto')).not.toBe('');
     expect(error('subentro-caparra')).toBe('');
+    expect(error('subentro-fine')).toBe('Scegli l’ultimo mese di chi entra.');
+    type('subentro-fine', '2027-02');
     type('subentro-mese', '2027-02');
+    // No longer after the last month of who leaves.
+    expect(field('subentro-fine').value).toBe('');
+    type('subentro-fine', '2027-03');
     type('subentro-chi', ':nuova');
     expect(field('subentro-nome').closest<HTMLElement>('.field')?.hidden).toBe(false);
     type('subentro-affitto', '400,00');
@@ -284,10 +293,12 @@ describe('the takeover on the page (plan 56)', () => {
       who: { name: 'Persona nuova' },
       rent: 40000,
       forfait: 0,
+      end: '2027-03',
     });
     await vi.waitFor(() => expect(actions.reload).toHaveBeenCalled());
     button('Registra un subentro').click();
     type('subentro-mese', '2027-01');
+    type('subentro-fine', '2027-03');
     type('subentro-chi', 'p-2');
     type('subentro-affitto', '400,00');
     type('subentro-forfait', '30,00');
