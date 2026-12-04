@@ -7,31 +7,26 @@ import type { ModuleKind } from '@bollette/core';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { fieldLabel } from './modules-data';
-import type {
-  ModuleChoice,
-  ModuleNeeds,
-  ModulesView,
-  ModuleStay,
-  TemplatePick,
-} from './modules-data';
+import type { ModuleChoice, ModuleNeeds, ModulesView, ModuleStay } from './modules-data';
 import { fieldOf, formPanel, selectField, textInput } from './payables';
 import type { Field } from './payables';
 import type { ActionOutcome } from './settlement-data';
 import { day, el, monthName } from './view-util';
 
 export interface ModulesActions {
-  pick: (kind: ModuleKind) => Promise<TemplatePick>;
+  templates: () => Promise<string[]>;
   needs: (choice: ModuleChoice) => Promise<ModuleNeeds>;
   create: (choice: ModuleChoice, values: Record<string, string>) => Promise<ActionOutcome>;
   toast: (text: string) => void;
-  reload: () => void;
+  /** Reads the tab again; the keyboard goes back to the form of `kind`. */
+  reload: (kind: ModuleKind) => void;
 }
 
 export type ModulesState =
   | { kind: 'loading' }
   | Extract<HomeState, { kind: 'error' }>
   | { kind: 'missing' }
-  | { kind: 'ready'; view: ModulesView; actions: ModulesActions };
+  | { kind: 'ready'; view: ModulesView; actions: ModulesActions; focus?: ModuleKind };
 
 type Form = ModulesView['forms'][number];
 type Ready = Extract<ModulesState, { kind: 'ready' }>;
@@ -74,59 +69,6 @@ function textField(
   return { wrap, read };
 }
 
-/** The template: a button that opens the dialog, and the name of the file picked. */
-function templateField(pick: () => Promise<TemplatePick>, toast: (text: string) => void) {
-  let path: string | undefined;
-  const choose = el('button', 'btn btn-secondary', 'Scegli il modello…');
-  choose.type = 'button';
-  const name = el('p', 'list-title-plain module-file', 'Nessun modello scelto');
-  name.setAttribute('aria-live', 'polite');
-  const error = el('p', 'field-error');
-  error.setAttribute('role', 'alert');
-  error.id = 'modulo-modello-errore';
-  choose.setAttribute('aria-describedby', error.id);
-  const say = (text: string): void => {
-    error.textContent = text;
-    if (text === '') choose.removeAttribute('aria-invalid');
-    else choose.setAttribute('aria-invalid', 'true');
-  };
-  choose.addEventListener('click', () => {
-    choose.disabled = true;
-    pick()
-      .then(
-        (picked) => {
-          if (picked.status === 'outside') {
-            say('Il modello deve stare nella cartella del gruppo: copialo lì e sceglilo di nuovo.');
-          } else if (picked.status === 'picked') {
-            path = picked.path;
-            name.textContent = picked.path;
-            say('');
-          }
-        },
-        () => toast('Non è stato possibile scegliere il modello. Riprova.'),
-      )
-      .finally(() => {
-        choose.disabled = false;
-        choose.focus();
-      });
-  });
-  const wrap = el('div', 'field');
-  wrap.append(
-    el('span', 'field-label', 'Modello Word *'),
-    choose,
-    name,
-    el('p', 'field-help', 'Il vostro file .docx, con i segnaposto come {{inquilino}}.'),
-    error,
-  );
-  return {
-    wrap,
-    read: (): string | null => {
-      if (path === undefined) say('Scegli il modello.');
-      return path ?? null;
-    },
-  };
-}
-
 function valuesPanel(
   state: Ready,
   form: Form,
@@ -158,35 +100,40 @@ function valuesPanel(
     () => changes && advance.read() !== '' && 'Cambi l’acconto: scrivi la nota.',
   );
   const extra = needs.note ? [...(changes ? [advance.wrap] : []), note.wrap] : [];
+  // The step before could still be changed while the template was read.
+  const stay = state.view.stays.find((s) => s.tenancyId === choice.tenancyId);
   const filled = needs.filled.filter((f) => f !== ADVANCE_NOTE).map(fieldLabel);
   return formPanel({
     title: form.title,
-    intro:
+    intro: [
+      ...(stay === undefined
+        ? []
+        : [`Per ${stayLabel(stay)}, dal modello ${choice.templatePath}.`]),
       filled.length === 0
         ? 'Nessun dato viene dalle schede.'
-        : `Dalle schede: ${filled.join(', ')}. ${
-            fields.length === 0
-              ? 'Non manca niente.'
-              : 'Il resto si scrive qui e vale solo per questo documento; scrivi «—» se non c’è.'
-          }`,
+        : `Dalle schede: ${filled.join(', ')}.`,
+      fields.length === 0
+        ? 'Non manca niente.'
+        : 'Il resto si scrive qui e vale solo per questo documento; scrivi «—» se non c’è.',
+    ].join(' '),
     fields: [...fields.map((f) => f.wrap), ...extra],
     submit: 'Crea il modulo',
     allOptional: fields.length === 0 && !typed,
     run: () => {
       const read = fields.map((f) => [f.name, f.read()] as const);
-      const nota = needs.note ? note.read() : '';
-      if (nota === null || read.some(([, value]) => value === null)) return;
+      const noteText = needs.note ? note.read() : '';
+      if (noteText === null || read.some(([, value]) => value === null)) return;
       const values: Record<string, string> = Object.fromEntries(
         read.map(([name, value]) => [name, value ?? '']),
       );
       if (needs.note) {
-        values[ADVANCE_NOTE] = nota;
+        values[ADVANCE_NOTE] = noteText;
         const other = changes ? (advance.read() ?? '') : '';
         if (other !== '') values[ADVANCE] = other;
       }
       return state.actions.create(choice, values);
     },
-    actions: state.actions,
+    actions: { toast: state.actions.toast, reload: () => state.actions.reload(form.kind) },
     onClose,
   });
 }
@@ -194,6 +141,7 @@ function valuesPanel(
 function choicePanel(
   state: Ready,
   form: Form,
+  templates: readonly string[],
   next: (panel: HTMLElement) => void,
   onClose: () => void,
 ): HTMLElement {
@@ -205,7 +153,19 @@ function choicePanel(
     '',
     { required: true },
   );
-  const template = templateField(() => actions.pick(form.kind), actions.toast);
+  const template = selectField(
+    'modulo-modello',
+    'Modello Word',
+    [['', 'Scegli'], ...templates.map((path) => [path, path] as const)],
+    '',
+    {
+      required: true,
+      help:
+        templates.length === 0
+          ? 'Nella cartella del gruppo non c’è nessun file .docx: mettilo lì e riapri.'
+          : 'Un vostro file .docx della cartella del gruppo, con i segnaposto come {{inquilino}}.',
+    },
+  );
   let step: HTMLElement | undefined;
   const panel = formPanel({
     title: form.title,
@@ -215,13 +175,14 @@ function choicePanel(
     run: () => {
       const tenancyId = stay.node.value;
       const chosen = stay.say(tenancyId === '' ? 'Scegli l’inquilino.' : '');
-      const templatePath = template.read();
-      if (!chosen || templatePath === null) return;
+      const templatePath = template.node.value;
+      const picked = template.say(templatePath === '' ? 'Scegli il modello.' : '');
+      if (!chosen || !picked) return;
       const choice = { kind: form.kind, tenancyId, templatePath };
       return actions.needs(choice).then((result): ActionOutcome => {
         if (!result.ok) return result;
         step = valuesPanel(state, form, choice, result.needs, onClose);
-        const n = result.needs.asked.length;
+        const n = result.needs.asked.length + (result.needs.asked.includes(ADVANCE) ? 1 : 0);
         return {
           ok: true,
           text:
@@ -264,7 +225,8 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
     outlet.replaceChildren(el('p', 'muted', 'Questo appartamento non è nel gruppo.'));
     return;
   }
-  const { view } = state;
+  const { view, actions } = state;
+  let back: HTMLElement | undefined;
   const slot = el('div', 'payables-slot');
   const show = (panel: HTMLElement): void => {
     slot.replaceChildren(panel);
@@ -279,21 +241,44 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
       el('span', 'list-detail', WHEN[form.kind]),
     );
     if (form.last !== undefined) {
-      text.append(el('span', 'list-detail', `Ultimo: ${day(form.last.on)}, ${form.last.tenant}`));
+      text.append(
+        el(
+          'span',
+          'list-detail',
+          `Ultimo: ${[day(form.last.on), form.last.tenant].filter((t) => t !== undefined).join(', ')}`,
+        ),
+      );
     }
     row.append(text);
     if (view.stays.length > 0) {
       const open = el('button', 'btn btn-secondary', 'Prepara');
       open.type = 'button';
       open.setAttribute('aria-label', `Prepara: ${form.title}`);
-      open.addEventListener('click', () =>
-        show(
-          choicePanel(state, form, show, () => {
-            slot.replaceChildren();
-            open.focus();
-          }),
-        ),
-      );
+      open.addEventListener('click', () => {
+        open.disabled = true;
+        actions
+          .templates()
+          .then(
+            (templates) => {
+              if (!open.isConnected) return;
+              show(
+                choicePanel(state, form, templates, show, () => {
+                  slot.replaceChildren();
+                  open.focus();
+                }),
+              );
+            },
+            () => {
+              actions.toast('Non è stato possibile leggere la cartella. Riprova tra poco.');
+              open.disabled = false;
+              open.focus();
+            },
+          )
+          .finally(() => {
+            open.disabled = false;
+          });
+      });
+      if (state.focus === form.kind) back = open;
       row.append(open);
     }
     list.append(row);
@@ -304,4 +289,5 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
       : 'Il file va nella cartella Contratti dell’appartamento, in quella dell’inquilino. Solo Word: il PDF si fa da lì.',
   ].map((note) => el('p', 'page-note', note));
   outlet.replaceChildren(slot, list, ...notes);
+  back?.focus();
 }

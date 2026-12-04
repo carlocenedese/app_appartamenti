@@ -34,7 +34,8 @@ export interface ModulesView {
   apartmentId: string;
   /** The newest stay first. */
   stays: ModuleStay[];
-  forms: { kind: ModuleKind; title: string; last?: { on: ISODate; tenant: string } }[];
+  /** `tenant` is absent when two tenants share the folder (R235). */
+  forms: { kind: ModuleKind; title: string; last?: { on: ISODate; tenant?: string } }[];
 }
 
 export type ModulesData =
@@ -56,8 +57,8 @@ export async function loadModulesPage(
       (await loadAll(store, 'tenant', TenantSchema)).records.map((t) => [t.id, t] as const),
     );
     const stays: ModuleStay[] = [];
-    const last = new Map<string, { on: ISODate; tenant: string }>();
-    const folders = new Set<string>();
+    const last = new Map<string, { on: ISODate; tenant?: string }>();
+    const folders = new Map<string, Map<string, string>>();
     for (const t of (await loadAll(store, 'tenancy', TenancySchema)).records) {
       const tenant = tenants.get(t.tenantId);
       if (t.apartmentId !== apartment.id || tenant === undefined) continue;
@@ -70,14 +71,16 @@ export async function loadModulesPage(
       });
       const path = moduleFilePath(apartment, tenant, 'promessa', query.today);
       const folder = path?.slice(0, path.lastIndexOf('/'));
-      if (folder === undefined || folders.has(folder)) continue;
-      folders.add(folder);
-      for (const name of await store.list(folder)) {
+      if (folder === undefined) continue;
+      folders.set(folder, (folders.get(folder) ?? new Map()).set(tenant.id, tenant.name));
+    }
+    for (const [folder, owners] of folders) {
+      const [only] = owners.size === 1 ? owners.values() : [];
+      // Only a date to show: a folder that cannot be read now stops nothing.
+      for (const name of await store.list(folder).catch(() => [])) {
         const [, on, kind] = FILE.exec(name) ?? [];
-        if (on === undefined || kind === undefined) continue;
-        if (on > (last.get(kind)?.on ?? '')) {
-          last.set(kind, { on: on as ISODate, tenant: tenant.name });
-        }
+        if (on === undefined || kind === undefined || on <= (last.get(kind)?.on ?? '')) continue;
+        last.set(kind, { on: on as ISODate, ...(only === undefined ? {} : { tenant: only }) });
       }
     }
     stays.sort((a, b) => (a.from < b.from ? 1 : a.from > b.from ? -1 : 0));
@@ -116,6 +119,7 @@ export function fieldLabel(field: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+const CHANGED = 'I dati o il modello sono cambiati: chiudi e prepara di nuovo il modulo.';
 const TEXTS: Partial<Record<DocumentRefusalReason, string>> = {
   'newer-data': 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.',
   'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
@@ -124,7 +128,9 @@ const TEXTS: Partial<Record<DocumentRefusalReason, string>> = {
     'La cartella Contratti non si può usare: controlla che non ci sia un file con lo stesso nome.',
   'write-interrupted':
     'La scrittura si è interrotta: cancella il file a metà nella cartella dell’inquilino e riprova.',
-  'bad-template-file': 'Il modello non si può leggere: scegli un file Word .docx.',
+  'bad-template-file': 'Il modello non si può leggere: scegli un altro file Word .docx o riprova.',
+  'missing-fields': CHANGED,
+  'field-from-app': CHANGED,
   'template-too-large': 'Il modello è troppo grande.',
   'bad-template': 'Il modello non è un file Word che Robin sa leggere.',
   'bad-placeholder': 'Nel modello un segnaposto è scritto male.',
@@ -182,11 +188,10 @@ export async function createModule(
     : { ok: false, text: refusal(result) };
 }
 
-/** The template picked, inside the folder of the group (Robin reads nothing else). */
-export type TemplatePick = { status: 'picked'; path: string } | { status: 'outside' | 'none' };
-
-export function pickedTemplate(store: TauriStore, absolute: string | null): TemplatePick {
-  if (absolute === null) return { status: 'none' };
-  const path = store.relativePath(absolute);
-  return path === undefined ? { status: 'outside' } : { status: 'picked', path };
+/** The owners' templates: every Word file of the folder but the forms already made. */
+export async function moduleTemplates(store: TauriStore): Promise<string[]> {
+  return (await store.findDocx()).filter((path) => {
+    const [, , kind] = FILE.exec(path.slice(path.lastIndexOf('/') + 1)) ?? [];
+    return !(MODULE_KINDS as readonly (string | undefined)[]).includes(kind);
+  });
 }

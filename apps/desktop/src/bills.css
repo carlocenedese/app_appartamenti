@@ -134,8 +134,3 @@
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: var(--spazio-24);
 }
-/* «Moduli» (plan 61). */
-.modules .module-file {
-  margin: var(--spazio-6) 0 0;
-  overflow-wrap: anywhere;
-}

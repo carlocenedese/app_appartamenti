@@ -7,6 +7,7 @@
 import {
   ADVANCE_NOTE,
   ExtractionResultSchema,
+  MODULE_KINDS,
   apartmentFolder,
   createWorkspace,
   hashBytes,
@@ -16,7 +17,7 @@ import {
   starterDocx,
   zipStored,
 } from '@bollette/core';
-import type { ExtractionResult, ModuleKind, RecordKind } from '@bollette/core';
+import type { ExtractionResult, RecordKind } from '@bollette/core';
 import {
   DEMO_EXPENSE,
   DEMO_GIRO,
@@ -27,7 +28,6 @@ import {
   demoRecords,
 } from './demo-data';
 import { MemoryFs } from './memory-fs';
-import type { TemplatePick } from './modules-data';
 import { TauriStore } from './tauri-store';
 
 export interface TrialFolder {
@@ -36,8 +36,6 @@ export interface TrialFolder {
   userId: string;
   /** In place of the Python reader: what it would read of the invented PDFs. */
   readPdf: (input: { pdf: string }) => Promise<ExtractionResult>;
-  /** In place of the file dialog: the starter template, with the note of the advance (R312). */
-  pickTemplate: (kind: ModuleKind) => Promise<TemplatePick>;
   /** The day of the invented data, a millisecond later at each call. */
   clock: () => string;
   newId: () => string;
@@ -204,6 +202,28 @@ export async function openTrialFolder(): Promise<TrialFolder> {
   }
   for (const t of transactions) await put('transaction', t);
 
+  // The starter templates, with the note of the advance (R312).
+  for (const kind of MODULE_KINDS) {
+    const parts = readZip(starterDocx(kind), () => {
+      throw new Error('stored');
+    }).map((part) =>
+      part.path === 'word/document.xml'
+        ? {
+            ...part,
+            data: new TextEncoder().encode(
+              new TextDecoder()
+                .decode(part.data)
+                .replace(
+                  '</w:body>',
+                  `<w:p><w:r><w:t>{{${ADVANCE_NOTE}}}</w:t></w:r></w:p></w:body>`,
+                ),
+            ),
+          }
+        : part,
+    );
+    fs.put(`${ROOT}/Modelli/${kind}.docx`, zipStored(parts));
+  }
+
   // The budget of the condominium and its administrator («Condominio», plan 60).
   await put('condoDocument', {
     id: `condoc-${FLAT}-2026-27-preventivo`,
@@ -294,28 +314,6 @@ export async function openTrialFolder(): Promise<TrialFolder> {
   return {
     store,
     userId: USER,
-    pickTemplate: (kind) => {
-      const path = `Modelli/${kind}.docx`;
-      const parts = readZip(starterDocx(kind), () => {
-        throw new Error('stored');
-      }).map((part) =>
-        part.path === 'word/document.xml'
-          ? {
-              ...part,
-              data: new TextEncoder().encode(
-                new TextDecoder()
-                  .decode(part.data)
-                  .replace(
-                    '</w:body>',
-                    `<w:p><w:r><w:t>{{${ADVANCE_NOTE}}}</w:t></w:r></w:p></w:body>`,
-                  ),
-              ),
-            }
-          : part,
-      );
-      fs.put(`${ROOT}/${path}`, zipStored(parts));
-      return Promise.resolve({ status: 'picked', path });
-    },
     readPdf: (input) => {
       const read = readings.get(input.pdf);
       return read === undefined

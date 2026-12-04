@@ -30,8 +30,8 @@ import { addCondoDocument, addCondoRate, loadCondoPage } from './condo-data';
 import type { CondoData } from './condo-data';
 import { renderModules } from './modules';
 import type { ModulesState } from './modules';
-import { createModule, loadModulesPage, moduleNeeds, pickedTemplate } from './modules-data';
-import type { ModulesData, TemplatePick } from './modules-data';
+import { createModule, loadModulesPage, moduleNeeds, moduleTemplates } from './modules-data';
+import type { ModulesData } from './modules-data';
 import { loadHistory, renderHistory } from './history';
 import type { HistoryState } from './history';
 import { renderHome } from './home';
@@ -462,8 +462,6 @@ export async function showShellDemo(): Promise<void> {
   // «Moduli» (plan 61): invented in the browser, the folder inside the app.
   let modules: (apartmentId: string) => Promise<ModulesData> = (apartmentId) =>
     Promise.resolve(demoModules(apartmentId));
-  let pickTemplate: (kind: ModuleKind) => Promise<TemplatePick> = () =>
-    Promise.resolve({ status: 'none' });
   // «Scadenze e pagamenti» (15): invented in the browser, the folder inside the app.
   let payables = (): Promise<PayablesData> => Promise.resolve(demoPayables());
   // «Saldo tra conti» (16): invented in the browser, the folder inside the app.
@@ -483,7 +481,7 @@ export async function showShellDemo(): Promise<void> {
     },
   };
   if (onDisk || trial !== undefined) {
-    const { TauriStore, pickDocx, tauriFsBackend } = await import('./tauri-store');
+    const { TauriStore, tauriFsBackend } = await import('./tauri-store');
     const store = trial?.store ?? new TauriStore(folder as string, tauriFsBackend);
     // In the trial folder one clock: the day of the invented data, also for what is written.
     const clock = trial?.clock ?? ((): string => new Date().toISOString());
@@ -543,7 +541,6 @@ export async function showShellDemo(): Promise<void> {
       });
     modules = (apartmentId) =>
       loadModulesPage(store, { apartmentId, today: now().today as ISODate });
-    pickTemplate = trial?.pickTemplate ?? (async () => pickedTemplate(store, await pickDocx()));
     payables = () => loadPayables(store, { today: now().today as ISODate });
     balances = () => loadBalances(store);
     taxes = (year) =>
@@ -1094,7 +1091,7 @@ export async function showShellDemo(): Promise<void> {
   };
 
   let modulesTurn = 0;
-  const showModules = (outlet: HTMLElement, apartmentId: string): void => {
+  const showModules = (outlet: HTMLElement, apartmentId: string, focus?: ModuleKind): void => {
     const mine = (modulesTurn += 1);
     const draw = (state: ModulesState): void => {
       if (mine === modulesTurn && outlet.isConnected) renderModules(outlet, state);
@@ -1113,8 +1110,9 @@ export async function showShellDemo(): Promise<void> {
           draw({
             kind: 'ready',
             view: result.view,
+            ...(focus === undefined ? {} : { focus }),
             actions: {
-              pick: pickTemplate,
+              templates: () => (io === undefined ? Promise.resolve([]) : moduleTemplates(io.store)),
               needs: (choice) =>
                 io === undefined ? Promise.resolve(none) : moduleNeeds(io.store, choice, today()),
               create: (choice, values) =>
@@ -1122,7 +1120,7 @@ export async function showShellDemo(): Promise<void> {
                   ? Promise.resolve(none)
                   : createModule(io, choice, values, today()),
               toast,
-              reload: retry,
+              reload: (kind) => showModules(outlet, apartmentId, kind),
             },
           });
         }

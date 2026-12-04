@@ -206,34 +206,36 @@ export async function prepareModulo(
   args: { kind: ModuleKind; tenancyId: string; templatePath: string; today: string },
 ): Promise<PreparedModulo> {
   let fields: string[] = [];
+  let asked: string[] = [];
   const result = await run(async () => {
     await refuseNewerData(store);
     const { template, inflateRaw } = await readTemplate(store, args.templatePath);
     const placeholders = docxPlaceholders(template, inflateRaw);
     if (placeholders.status === 'ok') fields = placeholders.fields;
-    const { path } = await moduleCommand(store, {
-      kind: args.kind,
-      tenancyId: args.tenancyId,
-      template,
-      supplied: {},
-      today: args.today,
-      inflateRaw,
-    });
-    // Before any value is typed.
+    const fill = (supplied: Record<string, string>) =>
+      moduleCommand(store, {
+        kind: args.kind,
+        tenancyId: args.tenancyId,
+        template,
+        supplied,
+        today: args.today,
+        inflateRaw,
+      });
+    let path: string | undefined;
+    try {
+      ({ path } = await fill({}));
+    } catch (error) {
+      if (!(error instanceof CommandStop) || error.reason !== 'missing-fields') throw error;
+      asked = error.extra?.fields as string[];
+      // With every field written: what else would refuse it, before anything is typed.
+      ({ path } = await fill(Object.fromEntries(asked.map((field) => [field, '—']))));
+    }
     if (path === undefined) throw rejected('no-tenant-folder');
+    const problem = await store.newFileProblem(path);
+    if (problem !== undefined) throw rejected(problem);
     return { status: 'written', path };
   });
-  const asked =
-    result.status === 'written'
-      ? []
-      : result.status !== 'failed' && result.reason === 'missing-fields'
-        ? (result.fields as string[])
-        : undefined;
-  if (asked === undefined) return result as Exclude<DocumentResult, { status: 'written' }>;
-  // R312: without the contract's advance, one typed by hand needs a note the template prints.
-  if (asked.includes('acconto_spese_mensile') && !fields.includes(ADVANCE_NOTE)) {
-    return { status: 'rejected', reason: 'advance-without-note' };
-  }
+  if (result.status !== 'written') return result;
   return {
     status: 'ready',
     filled: fields.filter((f) => !asked.includes(f)),
