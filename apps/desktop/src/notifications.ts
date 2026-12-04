@@ -73,6 +73,8 @@ const NEW_APARTMENT = [
 ];
 /** A takeover recorded on the page of a tenant (plan 56). */
 const TAKEOVER = 'tenancy.takeover';
+/** Documents and instalments of the condominium typed in its tab (plan 60). */
+const CONDO = ['condo.document', 'condo.instalment'];
 const SETTINGS = ['settings.save', 'consumption.settings', 'legal-rate.save'];
 /**
  * What a person wrote in «Scadenze e pagamenti» (plan 44) and in «Saldo tra conti» (plan 46):
@@ -98,6 +100,7 @@ const BY_HAND = new Set([
   TENANT_PAYMENT,
   TAKEOVER,
   ...NEW_APARTMENT,
+  ...CONDO,
   // The numbers of «Impostazioni» (plan 55).
   ...SETTINGS,
 ]);
@@ -299,7 +302,7 @@ export async function undoAutomatic(
     const refused =
       operation.kind === CONFIRMED_TRANSFER
         ? 'refused-giro'
-        : NEW_APARTMENT.includes(operation.kind)
+        : NEW_APARTMENT.includes(operation.kind) || CONDO.includes(operation.kind)
           ? 'refused-record'
           : operation.kind === TENANT_PAYMENT
             ? 'refused-tenant-payment'
@@ -342,7 +345,8 @@ export async function undoAutomatic(
         // A payment of a closed period is undone only once the period is open again (F5).
         ((operation.kind === TENANT_PAYMENT ||
           operation.kind === TAKEOVER ||
-          NEW_APARTMENT.includes(operation.kind)) &&
+          NEW_APARTMENT.includes(operation.kind) ||
+          CONDO.includes(operation.kind)) &&
           error instanceof ClosedPeriodError) ||
         error instanceof UnreadableRecordsError ||
         /was already undone|depend on it|^Cannot undo:/.test(text)
@@ -356,7 +360,9 @@ export async function undoAutomatic(
     if (operation.kind === CONFIRMED_CLASS) return 'undone-class';
     if (operation.kind === TENANT_PAYMENT) return 'undone-tenant-payment';
     if (operation.kind === TAKEOVER) return 'undone-takeover';
-    if (NEW_APARTMENT.includes(operation.kind)) return 'undone-record';
+    if (NEW_APARTMENT.includes(operation.kind) || CONDO.includes(operation.kind)) {
+      return 'undone-record';
+    }
     if (SETTINGS.includes(operation.kind)) return 'undone-settings';
     // In «Tasse e stime» the «voce» is the row, which stays: its own words.
     if (tax) return operation.kind === 'tax.confirm' ? 'undone-confirmation' : 'undone-estimate';

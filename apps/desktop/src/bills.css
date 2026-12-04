@@ -93,3 +93,44 @@
 .shell .bills-table .debit {
   min-width: 160px;
 }
+/* «Condominio» (Figma 11, plan 60). */
+.condo-bar,
+.condo-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+.condo-buttons {
+  display: flex;
+  gap: var(--spazio-12);
+  margin-left: auto;
+}
+.condo-heading {
+  justify-content: space-between;
+}
+.shell .condo-table .state {
+  text-align: center;
+}
+.condo-table .list-detail {
+  display: block;
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}
+.condo-total > * {
+  background: var(--neutri-incavo);
+  font-weight: var(--peso-forte);
+}
+.condo-lines summary {
+  cursor: pointer;
+  font-weight: var(--peso-forte);
+}
+.condo-lines summary .muted {
+  margin-left: var(--spazio-12);
+  font-weight: var(--peso-normale);
+}
+.condo-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--spazio-24);
+}

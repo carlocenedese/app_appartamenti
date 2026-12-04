@@ -14,6 +14,7 @@ import {
   taxTable,
   taxYearWarnings,
 } from '@bollette/core';
+import type { CondoData, CondoView } from './condo-data';
 import type {
   Account,
   Apartment,
@@ -1041,5 +1042,50 @@ export function demoSettings(): SettingsData {
       ...DEMO_APARTMENTS.map(({ id, name }) => ({ apartmentId: id, name })),
     ],
     rates: [],
+  };
+}
+
+/** «Condominio» with the fixed data: the figures of the Figma screen 11. */
+export function demoCondo(apartmentId: string): CondoData {
+  const rate = (
+    index: number,
+    from: string,
+    to: string,
+    dueDate: string,
+    amounts: [number, number, number],
+    status: CondoView['rates'][number]['status'],
+  ): CondoView['rates'][number] =>
+    ({
+      index,
+      extraordinary: false,
+      from,
+      to,
+      dueDate,
+      rata: amounts[0],
+      owner: amounts[1],
+      previous: amounts[2],
+      expected: amounts[0] + amounts[2],
+      status,
+    }) as CondoView['rates'][number];
+  return {
+    status: 'loaded',
+    view: {
+      apartmentId,
+      esercizi: ['2026-27'],
+      esercizio: '2026-27',
+      range: { from: '2026-05-01', to: '2027-04-30' },
+      document: { kind: 'preventivo', total: 124000, tenants: 96000, owner: 28000, lines: [] },
+      hasConsuntivo: false,
+      rates: [
+        rate(1, '2026-05', '2026-08', '2026-07-10', [41333, 9333, 4800], 'pagata'),
+        rate(2, '2026-09', '2026-12', '2026-10-10', [41333, 9333, 0], 'pagata'),
+        rate(3, '2027-01', '2027-04', '2027-02-10', [41334, 9334, 0], 'in-programma'),
+      ],
+      totals: { rata: 124000, owner: 28000, previous: 4800, expected: 128800 },
+      administrators: [{ name: 'Studio Ferri' }],
+      recoveryAbove: false,
+      canAddRate: true,
+      differenceTo: 'tenants',
+    } as unknown as CondoView,
   };
 }
