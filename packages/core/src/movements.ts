@@ -2,6 +2,7 @@
  * The class of a movement (plan 3c): its exclusion, by hand and with a confirmation only (the
  * call is the confirmation: no exclusion is born anywhere else), undone with `undoOperation`.
  */
+import { removalUndoBlockers } from './removals';
 import { tenancyUndoBlockers } from './tenancy-store';
 import { imuDependents } from './imu';
 import { commitChange, readJournal, writesBlocked } from './journal';
@@ -238,6 +239,9 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
   // Review of 18 Nov 2026 (U13): an undo that puts back beds the live stays no longer fit.
   const beds = await bedsUndoBlockers(store, operation?.changes ?? []);
   if (beds.length > 0) return beds;
+  // Plan 63: a record taken away comes back only where its place is still free.
+  const replaced = operation === undefined ? [] : await removalUndoBlockers(store, operation);
+  if (replaced.length > 0) return replaced;
   if (operation?.kind === 'imu.expected') {
     // The undo puts `before` back in place of `after` (plan 3d, answer of user1, 16 Nov 2026).
     const classes = (await loadAll(store, 'movementClass', MovementClassSchema)).records;

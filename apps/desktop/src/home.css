@@ -65,6 +65,13 @@
 .shell .btn-primary:hover {
   background: var(--accento-sopra);
 }
+.shell .btn-danger {
+  background: var(--pericolo-base);
+  color: var(--pericolo-su);
+}
+.shell .btn-danger:hover {
+  background: var(--pericolo-sopra);
+}
 .shell .btn-primary:active {
   background: var(--accento-premuto);
 }

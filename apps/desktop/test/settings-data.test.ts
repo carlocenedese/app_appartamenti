@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { removeItem } from '../src/removals-data';
 import { createUser, createWorkspace, recordPath } from '@bollette/core';
 import { recentOperations, undoAutomatic, undoWrote } from '../src/notifications';
 import { loadSettingsPage, saveImuTolerance, saveRate, saveThresholds } from '../src/settings-data';
@@ -75,6 +76,76 @@ describe('settings data (plan 55)', () => {
     const [me, other] = data.people;
     expect((me?.lastAt ?? '') > (other?.lastAt ?? '')).toBe(true);
     expect((await view()).people.some((p) => p.you)).toBe(false);
+  });
+
+  it('reads the remembered rules in words; one taken away comes back with «Annulla»', async () => {
+    const rule = (id: string, more: object = {}) =>
+      put('movementRule', {
+        id,
+        direction: 'out',
+        accountId: 'acc',
+        key: 'name:fornitore',
+        kind: 'utenze',
+        apartmentId: 'a-1',
+        ...more,
+      });
+    await put('bankProfile', {
+      id: 'bp',
+      bank: 'Banca',
+      validFrom: '2020-01-01',
+      container: 'csv',
+      csvSeparator: ';',
+      header: { allOf: ['Data', 'Importo'] },
+      columns: { date: 'Data', description: ['Descrizione'], amount: 'Importo' },
+      dateFormat: 'DD/MM/YYYY',
+    });
+    await put('account', { id: 'acc', apartmentId: 'a-1', label: 'Conto', bankProfileId: 'bp' });
+    await rule('rule-1');
+    await put('imuYear', {
+      id: 'imu-a-2-2026',
+      apartmentId: 'a-2',
+      year: '2026',
+      f24Group: 'g',
+      rates: [{ index: 1 }],
+    });
+    await put('imuRule', { id: 'imur-1', accountId: 'acc', f24Group: 'g' });
+    expect((await view()).rules).toEqual([
+      { kind: 'imuRule', id: 'imur-1', incoming: false, apartments: ['Alfa'], account: 'Conto' },
+      {
+        kind: 'movementRule',
+        id: 'rule-1',
+        counterparty: 'fornitore',
+        incoming: false,
+        as: 'utenze',
+        apartments: ['Beta'],
+        account: 'Conto',
+      },
+    ]);
+    expect(await removeItem(io, 'movementRule', 'rule-1')).toEqual({
+      ok: true,
+      text: 'Regola tolta. Si annulla da Notifiche.',
+    });
+    expect((await view()).rules.map((r) => r.id)).toEqual(['imur-1']);
+    expect((await removeItem(io, 'movementRule', 'rule-1')).text).toContain('ricarica');
+    const [last] = await recentOperations(store);
+    expect(last?.undoable).toBe(true);
+    // Another rule of the same counterparty that says otherwise: the old one does not come back.
+    await rule('rule-2', { kind: 'condominio' });
+    const refused = await undoAutomatic(store, last?.id ?? '', io);
+    expect([refused, undoWrote(refused)]).toEqual(['refused-removal', false]);
+    await rule('rule-2', { kind: 'condominio', deleted: true });
+    expect(await undoAutomatic(store, last?.id ?? '', io)).toBe('undone-removal');
+    expect((await view()).rules.map((r) => r.id)).toEqual(['imur-1', 'rule-1']);
+  });
+
+  it('says when an item cannot be taken away', async () => {
+    const item = { apartmentId: 'a-1', kind: 'bollo', dueDate: '2026-11-16' };
+    await put('payable', { id: 'scad-1', ...item, repeatYearly: true });
+    await put('payable', { id: 'scad-2', ...item, previousId: 'scad-1' });
+    await put('payable', { id: 'scad-3', ...item, paid: { date: '2026-11-16' } });
+    expect((await removeItem(io, 'payable', 'scad-1')).text).toContain('ripetuta');
+    expect((await removeItem(io, 'payable', 'scad-3')).text).toContain('pagata');
+    expect((await removeItem(io, 'payable', 'scad-2')).ok).toBe(true);
   });
 
   it('says when there is no group, or its file does not read', async () => {

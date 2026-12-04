@@ -77,6 +77,8 @@ export interface PayableRow {
 
 /** The IMU of one apartment and year as typed (plan 51); `group` is an id, never shown. */
 export interface ImuYearView {
+  /** Of the record, never shown. */
+  id: string;
   apartmentId: string;
   year: string;
   group: string;
@@ -90,6 +92,7 @@ export const imuYearsView = (records: readonly ImuYear[]): ImuYearView[] =>
   records
     .filter((y) => y.deleted !== true)
     .map((y) => ({
+      id: y.id,
       apartmentId: y.apartmentId,
       year: y.year,
       group: y.f24Group,

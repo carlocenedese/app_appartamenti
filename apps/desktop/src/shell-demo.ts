@@ -134,6 +134,7 @@ import { onMac, pageTitle, parseRoute, plainHash, renderShell, routeHash } from 
 import { openSearch } from './search';
 import { recordEntries, searchIndex } from './search-data';
 import type { SearchEntry, SearchIndex } from './search-data';
+import { removeItem } from './removals-data';
 import { renderSettings } from './settings';
 import type { ExtraCard, SettingsState } from './settings';
 import { loadSettingsPage, saveImuTolerance, saveRate, saveThresholds } from './settings-data';
@@ -855,6 +856,7 @@ export async function showShellDemo(): Promise<void> {
             tolerance: io === undefined ? none : (bp) => saveImuTolerance(io, bp),
             thresholds: io === undefined ? none : (input) => saveThresholds(io, input),
             rate: io === undefined ? none : (input) => saveRate(io, input),
+            removeRule: io === undefined ? none : ({ kind, id }) => removeItem(io, kind, id),
             toast,
             reload: (section) => {
               settingsFocus = section;
@@ -1304,6 +1306,7 @@ export async function showShellDemo(): Promise<void> {
             repeat: io === undefined ? none : (id, next) => repeatPayableItem(io, id, next),
             imu: io === undefined ? none : (fields) => saveImuYear(io, fields),
             f24: io === undefined ? none : (input) => assignF24(io, input),
+            remove: io === undefined ? none : (kind, id) => removeItem(io, kind, id),
             toast,
             reload: () => {
               payablesFocus = true;
@@ -1357,6 +1360,7 @@ export async function showShellDemo(): Promise<void> {
                   copy: none,
                   confirm: none,
                   assign: none,
+                  unassign: none,
                   exportFile: none,
                   toast,
                   reload: load,
@@ -1373,6 +1377,7 @@ export async function showShellDemo(): Promise<void> {
                       amount: debit.amount,
                       imu: debit.imu,
                     }),
+                  unassign: (debit) => removeItem(io, 'taxPayment', `taxp-${debit.transactionId}`),
                   exportFile: () => exportTaxes(io, { year, today: now().today as ISODate }),
                   toast,
                   reload: () => {

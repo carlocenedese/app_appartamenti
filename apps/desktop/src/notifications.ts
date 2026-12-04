@@ -75,6 +75,15 @@ const NEW_APARTMENT = [
 const TAKEOVER = 'tenancy.takeover';
 /** Documents and instalments of the condominium typed in its tab (plan 60). */
 const CONDO = ['condo.document', 'condo.instalment'];
+/** What a person took away (plan 63). */
+const REMOVED = [
+  'payable.remove',
+  'tax.estimate-remove',
+  'tax.assign-remove',
+  'imu.remove',
+  'outgoing.rule-remove',
+  'imu.rule-remove',
+];
 const SETTINGS = ['settings.save', 'consumption.settings', 'legal-rate.save'];
 /**
  * What a person wrote in «Scadenze e pagamenti» (plan 44) and in «Saldo tra conti» (plan 46):
@@ -103,6 +112,7 @@ const BY_HAND = new Set([
   ...CONDO,
   // The numbers of «Impostazioni» (plan 55).
   ...SETTINGS,
+  ...REMOVED,
 ]);
 
 /**
@@ -196,11 +206,13 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused-change' &&
   result !== 'refused-giro' &&
   result !== 'refused-class' &&
+  result !== 'refused-class-change' &&
   result !== 'refused-class-tax' &&
   result !== 'refused-tax' &&
   result !== 'refused-tax-payment' &&
   result !== 'refused-tenant-payment' &&
   result !== 'refused-settings' &&
+  result !== 'refused-removal' &&
   result !== 'refused-takeover' &&
   result !== 'refused-record' &&
   result !== 'refused-imu' &&
@@ -259,6 +271,9 @@ export type UndoAutomaticResult =
   /** The numbers of «Impostazioni» (plan 55). */
   | 'undone-settings'
   | 'refused-settings'
+  /** Something taken away (plan 63) is back. */
+  | 'undone-removal'
+  | 'refused-removal'
   /** A takeover (plan 56). */
   | 'undone-takeover'
   | 'refused-takeover'
@@ -267,7 +282,9 @@ export type UndoAutomaticResult =
   /** Not taken back: something else leans on it, or it was changed since. */
   | 'refused-record'
   /** A classification not taken back: its movement is assigned to a tax. */
-  | 'refused-class-tax';
+  | 'refused-class-tax'
+  /** Not taken back: undone already, or it or its rule was changed or removed since. */
+  | 'refused-class-change';
 
 /**
  * Undoes `operationId`: a registration made by itself (its PDF goes back), the payments of an
@@ -311,8 +328,9 @@ export async function undoAutomatic(
     // no «Annulla» of its own, so the refusal does not send the person to look for one.
     // The estimates and the confirmations; the parts of a debit have their own words.
     const tax = operation.kind.startsWith('tax.') && operation.kind !== 'tax.assign';
-    const refused =
-      operation.kind === CONFIRMED_TRANSFER
+    const refused = REMOVED.includes(operation.kind)
+      ? 'refused-removal'
+      : operation.kind === CONFIRMED_TRANSFER
         ? 'refused-giro'
         : NEW_APARTMENT.includes(operation.kind) || CONDO.includes(operation.kind)
           ? 'refused-record'
@@ -363,10 +381,11 @@ export async function undoAutomatic(
         error instanceof UnreadableRecordsError ||
         /was already undone|depend on it|^Cannot undo:/.test(text)
       ) {
-        return refused;
+        return operation.kind === CONFIRMED_CLASS ? 'refused-class-change' : refused;
       }
       throw error;
     }
+    if (REMOVED.includes(operation.kind)) return 'undone-removal';
     if (operation.kind === MANUAL_TRANSFER) return 'undone-transfer';
     if (operation.kind === CONFIRMED_TRANSFER) return 'undone-giro';
     if (operation.kind === CONFIRMED_CLASS) return 'undone-class';
@@ -453,11 +472,16 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
   'refused-class':
     'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
+  'refused-class-change':
+    'Non si può annullare: è già stato annullato, o l’uscita o la regola ricordata qui sono cambiate dopo. Una regola tolta va prima rimessa da qui.',
   'refused-class-tax':
-    'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima vanno annullate qui in Notifiche, dalla più recente, le assegnazioni di questa uscita.',
+    'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima va tolta lì l’assegnazione («Cambia», poi «Togli l’assegnazione»).',
   'undone-settings': 'Annullato: le impostazioni sono come prima.',
   'refused-settings':
     'Non si può annullare: è già stato annullato, questa impostazione è cambiata dopo, o la cartella va controllata.',
+  'undone-removal': 'Annullato: quello che era stato tolto c’è di nuovo.',
+  'refused-removal':
+    'Non si può annullare: è già stato annullato, al suo posto è stato scritto altro o manca quello a cui si riferiva, o la cartella va controllata.',
   'undone-record': 'Annullato: i dati sono tornati com’erano prima, o non ci sono più.',
   'undone-takeover':
     'Annullato: chi esce è di nuovo presente come prima. Il nome di chi entrava resta fra le persone conosciute.',
@@ -483,7 +507,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-imu-new': 'Annullato: l’IMU di quell’anno non c’è più.',
   'undone-imu-f24': 'Annullato: l’F24 non è più assegnato alla rata.',
   'refused-imu-f24':
-    'Non si può annullare: è già stato annullato, il movimento è stato cambiato dopo o paga ora anche un’altra voce, o la cartella va controllata.',
+    'Non si può annullare: è già stato annullato, il movimento o la regola ricordata sono cambiati dopo (una regola tolta va prima rimessa da qui), paga ora anche un’altra voce, o la cartella va controllata.',
   'refused-imu':
     'Non si può annullare: è già stato annullato, l’IMU di quell’anno è stata cambiata dopo, una sua rata ha già l’F24, o la cartella va controllata.',
   'refused-tax':

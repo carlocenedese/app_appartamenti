@@ -109,7 +109,7 @@ const OUTGOING_REASONS: Record<OutgoingProposal['reason'], string> = {
   f24: 'F24 · sempre da confermare',
 };
 /** The kinds of an outgoing, in the order of the choice. */
-const OUTGOING_KINDS: Record<OutgoingKind, string> = {
+export const OUTGOING_KINDS: Record<OutgoingKind, string> = {
   utenze: 'Utenze',
   tasse: 'Tasse',
   condominio: 'Condominio',

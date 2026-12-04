@@ -27,6 +27,8 @@ export interface TaxActions {
   confirm: (apartmentId: string, voce: TaxVoice, note: string) => Promise<ActionOutcome>;
   /** The parts of a «Tasse» debit, in place of the ones before. */
   assign: (debit: TaxDebit, parts: readonly TaxPart[]) => Promise<ActionOutcome>;
+  /** «Togli» (plan 63): the debit is to assign again. */
+  unassign: (debit: TaxDebit) => Promise<ActionOutcome>;
   exportFile: () => Promise<ActionOutcome>;
   toast: (text: string) => void;
   /** Reads the page again after a write. */
@@ -174,15 +176,14 @@ function estimatePanel(
     return {
       flat,
       has,
-      field: amountField(`stima-${String(index)}`, has !== undefined, has, {
+      field: amountField(`stima-${String(index)}`, false, has, {
         label: flat.name,
         zero: true,
         help: [
           'In euro, come 67,00.',
-          // The core has no write that takes an estimate away.
           has === undefined
             ? 'Vuoto: nessuna stima per questo appartamento.'
-            : 'Una stima non si toglie: si cambia, anche in 0,00.',
+            : 'Vuoto: la stima si toglie. Zero è una stima.',
           proposal === undefined
             ? ''
             : `I contratti propongono ${formatEuro(proposal.amount)}: scrivilo tu, se ti torna.`,
@@ -193,7 +194,7 @@ function estimatePanel(
     };
   });
   return formPanel({
-    allOptional: fields.every((f) => f.has === undefined),
+    allOptional: true,
     title: `Stima di inizio anno: ${VOCI[row.voce]}, ${state.year}`,
     intro:
       'Quanto pensi di pagare nell’anno per questa voce, appartamento per appartamento: Robin lo confronta con quanto hai pagato e quanto è ancora previsto. Per confrontare la voce serve la stima di ogni appartamento; zero è una stima. Va nel registro delle modifiche: si annulla da Notifiche.',
@@ -207,9 +208,15 @@ function estimatePanel(
         row.voce,
         fields.flatMap((f, index) => {
           const amount = read[index];
-          return amount === undefined || amount === null || amount === f.has
+          return amount === null || amount === f.has
             ? []
-            : [{ apartmentId: f.flat.id, apartment: f.flat.name, amount }];
+            : [
+                {
+                  apartmentId: f.flat.id,
+                  apartment: f.flat.name,
+                  ...(amount === undefined ? {} : { amount }),
+                },
+              ];
         }),
       );
     },
@@ -331,13 +338,18 @@ function assignPanel(state: Ready, debit: TaxDebit, onClose: () => void): HTMLEl
         ? ''
         : debit.parts.length === 0
           ? 'Se questo F24 paga anche l’IMU, assegnalo prima alla sua rata in «Scadenze e pagamenti»: con le parti scritte qui non si può più.'
-          : 'Se questo F24 paga anche l’IMU, prima vanno annullate da Notifiche, dalla più recente, le assegnazioni di questa uscita: poi lo assegni alla sua rata in «Scadenze e pagamenti».',
+          : 'Se questo F24 paga anche l’IMU, prima togli l’assegnazione: poi lo assegni alla sua rata in «Scadenze e pagamenti».',
       debit.parts.length === 0 ? '' : '«Salva» mette queste parti al posto di quelle di prima.',
       'Robin conta ogni parte nel «Pagato finora» della sua voce e del suo anno. Va nel registro delle modifiche: si annulla da Notifiche.',
     ]
       .filter((text) => text !== '')
       .join(' '),
     fields: [body],
+    ...(debit.parts.length === 0
+      ? {}
+      : {
+          remove: { label: 'Togli l’assegnazione', run: () => state.actions.unassign(debit) },
+        }),
     submit: 'Salva',
     run: () => {
       // Every field is read: each says what is wrong with it.

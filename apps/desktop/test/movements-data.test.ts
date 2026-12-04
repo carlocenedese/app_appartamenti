@@ -751,6 +751,7 @@ describe('an outgoing to classify (plan 48)', () => {
     expect(undoWrote('refused-class')).toBe(false);
     expect(await undoAutomatic(store, run.id, who())).toBe('undone-run');
     expect(await undoAutomatic(store, confirmed.id, who())).toBe('undone-class');
+    expect(await undoAutomatic(store, confirmed.id, who())).toBe('refused-class-change');
     expect((await loadAll(store, 'movementRule', MovementRuleSchema)).records).toEqual([]);
     expect((await balances()).pairs).toEqual([]);
   });
@@ -932,7 +933,7 @@ describe('an outgoing to classify (plan 48)', () => {
       remembered: true,
     });
     // No class of the rule is live: it is the later change that holds it.
-    expect(await undoAutomatic(store, first.id, who())).toBe('refused-change');
+    expect(await undoAutomatic(store, first.id, who())).toBe('refused-class-change');
   });
 
   it('classified by hand, the debit is no longer matched to a bill registered after', async () => {

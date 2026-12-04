@@ -1048,6 +1048,7 @@ export function demoSettings(): SettingsData {
       ...DEMO_APARTMENTS.map(({ id, name }) => ({ apartmentId: id, name })),
     ],
     rates: [],
+    rules: [],
   };
 }
 

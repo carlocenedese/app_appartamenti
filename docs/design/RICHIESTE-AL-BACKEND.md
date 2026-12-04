@@ -186,7 +186,7 @@ Chiesto il 3 dicembre 2026 (piano 48, R441).
 - **Documento mancante**: `missingDocument` (classi `utenze` e `condominio` senza abbinamento) non si mostra da nessuna parte.
 - **Classificato a mano e poi la bolletta**: `confirmMatch` rifiuta un movimento con una classe scritta a mano (`transaction-used`), mentre `planMatch` continua a proporlo. Se l'estratto arriva prima del PDF e la persona classifica l'addebito, la bolletta registrata dopo non si abbina finché la classificazione non è annullata. Serve che l'abbinamento vinca sulla classe (come per quelle automatiche, domanda 6 del piano 3c), o un comando che lo faccia.
 - **Annullare le uscite di una sola regola**: per annullare una classificazione a mano con la sua regola vanno annullate prima le aperture in cui Robin l'ha usata, e «Annulla» su un'apertura toglie le classi di tutte le controparti, una riga di registro per ciascuna. Va deciso con user1: l'annullo della conferma toglie da solo le classi automatiche della sua regola, oppure le righe `outgoing.cancel-auto` non contano fra le ultime trenta.
-- **Togliere una regola ricordata**: l'annullo di `outgoing.confirm` è rifiutato finché restano classi automatiche di quella regola, e Notifiche elenca solo le ultime trenta operazioni. Oltre, una regola non si toglie né si cambia dall'app. Serve un elenco delle regole con «togli» (schermata Impostazioni).
+- **Togliere una regola ricordata** (fatto, R457): l'annullo di `outgoing.confirm` è rifiutato finché restano classi automatiche di quella regola, e Notifiche elenca solo le ultime trenta operazioni. Oltre, una regola non si toglie né si cambia dall'app. Serve un elenco delle regole con «togli» (schermata Impostazioni).
 - **Testo dell'operazione**: «Classificato un movimento.» non dice quale, e in Notifiche due classificazioni si distinguono solo dall'ora.
 - Priorità: media
 - Risposta del coordinatore:
@@ -211,7 +211,7 @@ Chiesto il 3 dicembre 2026 (piano 50, R443).
 
 - **Più stime in un'operazione**: `setTaxEstimate` scrive una stima (appartamento, anno, voce). Il pannello di una voce ne scrive una per appartamento, quindi due operazioni e due «Annulla»; un rifiuto a metà lascia la prima scritta. Servirebbe un comando per le stime di una voce (o di un anno) di un contribuente in un'operazione sola.
 - **Copia per contribuente**: `copyPreviousTaxYear` copia un appartamento o tutti. Per un contribuente con due appartamenti sono due chiamate e due operazioni.
-- **Togliere una stima**: non c'è. Una stima inserita per errore si può solo cambiare (o annullare da Notifiche finché è tra le ultime operazioni).
+- **Togliere una stima** (fatto, R457): non c'è. Una stima inserita per errore si può solo cambiare (o annullare da Notifiche finché è tra le ultime operazioni).
 - **L'esportazione nel registro**: la specifica §34 dice che il file per il commercialista «resta nel registro»; `taxExcelCommand` non scrive un'operazione.
 - **La nota di una conferma**: `TaxRow` porta `confirmationId` ma non la nota; per mostrarla o cambiarla serve nella riga.
 
@@ -219,7 +219,7 @@ Chiesto il 3 dicembre 2026 (piano 50, R443).
 
 Chiesto il 3 dicembre 2026 (piano 51, R444).
 
-- **Togliere l'IMU di un anno**: `setImuYear` scrive e cambia, non toglie. Un anno inserito per errore (o per l'appartamento sbagliato) resta, con le sue rate tra le scadenze, se non è più tra le operazioni che Notifiche annulla.
+- **Togliere l'IMU di un anno** (fatto, R457): `setImuYear` scrive e cambia, non toglie. Un anno inserito per errore (o per l'appartamento sbagliato) resta, con le sue rate tra le scadenze, se non è più tra le operazioni che Notifiche annulla.
 - **Che cosa è bloccato**: se una rata ha il suo F24, gruppo e numero di rate non si cambiano. Il pannello lo scopre dal rifiuto (`has-dependents`); per dirlo prima serve nella lettura (per esempio su `ImuRate`, o un fatto per anno).
 - **Il gruppo dell'F24**: è un testo libero scelto da chi scrive. Il pannello usa l'`id` dell'appartamento per un F24 suo e il gruppo dell'altro appartamento per uno comune; non ha modo di separare, in un anno nuovo, un appartamento che l'anno prima era su un F24 comune (riparte da quel gruppo). Servirebbe un nome leggibile del gruppo, o una regola del core su come si chiama.
 - **Scrittura su dati vecchi**: `setImuYear` sostituisce il record senza una condizione sulla `rev` letta. Due finestre che inseriscono la stessa coppia appartamento e anno: la seconda vince in silenzio. Servirebbe la `rev` attesa, come per le altre scritture.
@@ -242,7 +242,7 @@ Chiesto il 3 dicembre 2026 (piano 52, R445).
 Chiesto il 3 dicembre 2026 (piano 53, R446).
 
 - **Le uscite da assegnare**: non c'è una lettura delle uscite che `taxTable` segnala come `unassigned-tax-movement`, né di quelle con parti non più valide (`stale-assignment`); un'assegnazione il cui movimento è cancellato dà il motivo sulla voce ma il front end non ha una riga da mostrare. Il front end la ricostruisce in `taxDebits`, ripetendo le condizioni di `taxTable` (classe «Tasse» senza rata, appartamento del contribuente, addebito contabilizzato dell'anno, non pagato da una voce) e la regola della somma. Servirebbe una lettura del core, per contribuente e anno.
-- **Togliere un'assegnazione**: `assignTaxPayment` scrive e sostituisce, ma non c'è un comando che toglie le parti. Oggi si annulla da Notifiche, finché l'operazione è tra le ultime e nulla è stato scritto dopo.
+- **Togliere un'assegnazione** (fatto, R457): `assignTaxPayment` scrive e sostituisce, ma non c'è un comando che toglie le parti. Oggi si annulla da Notifiche, finché l'operazione è tra le ultime e nulla è stato scritto dopo.
 - **Un'uscita «Tasse» che paga altro** (bollo, TARI, una voce di «Scadenze e pagamenti»): resta `unassigned-tax-movement` finché una voce non la porta come movimento del pagamento. Il front end segna pagato solo con una data (`setPayablePaid` senza `transactionId`): oggi è un vicolo cieco, e cedolare, IMU e registro dell'anno restano «da verificare». Da decidere con user1 se serve un modo per dire «non è cedolare né registro».
 - **F24 intero su cedolare o registro**: con le parti scritte `assignImuF24` rifiuta (`tax-assigned`); per dividerlo con una rata IMU va prima annullata l'assegnazione. Il pannello lo dice prima.
 - **Annulla della classificazione**: `undoBlockedBy` risponde con gli id dei record che la tengono, senza dire di che tipo sono. Il front end riconosce le parti di una tassa dal prefisso `taxp-`; per le voci di «Scadenze e pagamenti» e i recuperi dice ancora la frase della regola ricordata, che lì non è vera. Servirebbe il tipo accanto all'id.

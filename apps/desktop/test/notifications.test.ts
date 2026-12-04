@@ -119,7 +119,7 @@ describe('renderNotifications', () => {
       ],
       [
         'refused-class-tax',
-        'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima vanno annullate qui in Notifiche, dalla più recente, le assegnazioni di questa uscita.',
+        'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima va tolta lì l’assegnazione («Cambia», poi «Togli l’assegnazione»).',
       ],
     ] as const) {
       render([op({ undoable: true })], Promise.resolve(result));

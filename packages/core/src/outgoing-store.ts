@@ -274,6 +274,19 @@ export async function confirmOutgoing(
         )
         .sort((a, b) => compareText(a.validFrom, b.validFrom))[0]
     : undefined;
+  // A rule that ended before the movement holds its own days (the one after it was removed,
+  // plan 63): the new rule starts on the movement.
+  const ended =
+    remember &&
+    state.rules.some(
+      (r) =>
+        r.deleted !== true &&
+        r.accountId === tx.accountId &&
+        r.direction === candidate.direction &&
+        r.key === key &&
+        r.validTo !== undefined &&
+        r.validTo < tx.date,
+    );
   for (const r of closed) {
     changes.push({
       path: recordPath('movementRule', r.id),
@@ -293,7 +306,7 @@ export async function confirmOutgoing(
           key,
           kind,
           apartmentId: input.apartmentId,
-          ...(closed.length > 0 || next !== undefined ? { validFrom: tx.date } : {}),
+          ...(closed.length > 0 || next !== undefined || ended ? { validFrom: tx.date } : {}),
           ...(next === undefined ? {} : { validTo: addDays(next.validFrom, -1) }),
         },
         'movementRule',

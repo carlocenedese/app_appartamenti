@@ -439,6 +439,22 @@ describe('loadTaxes', () => {
     expect((await tari(0))?.estimates).toEqual({});
   });
 
+  it('takes an estimate away, once, and Notifiche brings it back (plan 63)', async () => {
+    const write = (amount?: number) =>
+      saveEstimates(io(), {
+        year: '2026',
+        voce: 'tari',
+        changes: [{ ...A1, ...(amount === undefined ? {} : { amount: amount as never }) }],
+      });
+    await write(12000);
+    expect(await write()).toEqual({ ok: true, text: 'Stima tolta. Si annulla da Notifiche.' });
+    expect((await tari(0))?.estimates).toEqual({});
+    expect(await write()).toEqual({ ok: false, text: 'Nessuna stima cambiata.' });
+    const [last] = (await recentOperations(store)).filter((o) => o.undoable);
+    expect(await undoAutomatic(store, last?.id ?? '', io())).toBe('undone-removal');
+    expect((await tari(0))?.estimates).toEqual({ a1: 12000 });
+  });
+
   it('stops at the first estimate the core refuses, and says what was saved before', async () => {
     const ghost = { apartmentId: 'a9', apartment: 'Appartamento Nove', amount: 5000 as never };
     expect(
@@ -451,7 +467,7 @@ describe('loadTaxes', () => {
       // Something was written: the page is read again.
       ok: true,
       // The one after the refused one was not tried: said too.
-      text: 'Salvata la stima di Appartamento Uno; quelle di Appartamento Nove e Appartamento Uno no. Un appartamento non c’è più: ricarica la pagina.',
+      text: 'Cambiata la stima di Appartamento Uno; quelle di Appartamento Nove e Appartamento Uno no. Un appartamento non c’è più: ricarica la pagina.',
     });
     expect((await tari(0))?.estimates).toEqual({ a1: 7000 });
     expect(await saveEstimates(io(), { year: '2026', voce: 'tari', changes: [ghost] })).toEqual({

@@ -8,6 +8,7 @@ const actions = {
   tolerance: vi.fn<SettingsActions['tolerance']>(done),
   thresholds: vi.fn<SettingsActions['thresholds']>(done),
   rate: vi.fn<SettingsActions['rate']>(done),
+  removeRule: vi.fn<SettingsActions['removeRule']>(done),
   toast: vi.fn(),
   reload: vi.fn(),
 };
@@ -26,6 +27,7 @@ const ready = (over: Record<string, unknown> = {}): SettingsState => ({
       { apartmentId: 'a-1', name: 'Alfa' },
     ],
     rates: [{ year: '2026', bp: 160 }],
+    rules: [],
   },
   writable: true,
   actions,
@@ -71,6 +73,7 @@ describe('«Impostazioni» (plan 55)', () => {
       'Regole e controlli',
       'Soglie dei consumi',
       'Tasso legale',
+      'Regole ricordate',
       'Aspetto',
     ]);
     button('Tasso legale').click();
@@ -100,6 +103,44 @@ describe('«Impostazioni» (plan 55)', () => {
     expect([...outlet.querySelectorAll('.settings-link')].map((b) => b.textContent)).toEqual([
       'Aspetto',
     ]);
+  });
+
+  it('lists the remembered rules, and takes one away', async () => {
+    draw();
+    expect(outlet.textContent).toContain('Nessuna: si ricordano in «Da rivedere');
+    const rules = [
+      {
+        kind: 'movementRule' as const,
+        id: 'rule-1',
+        counterparty: 'fornitore',
+        incoming: false,
+        as: 'utenze' as const,
+        apartments: ['Alfa'],
+        account: 'Conto',
+        from: '2026-03-01',
+      },
+      { kind: 'imuRule' as const, id: 'imur-1', incoming: false, apartments: [], account: 'Conto' },
+    ];
+    const base = ready();
+    draw(ready({ view: { ...(base.kind === 'ready' ? base.view : {}), rules } }));
+    expect(outlet.textContent).toContain('Utenze di Alfa · dal conto «Conto» · dal 01/03/2026');
+    expect(outlet.textContent).toContain('F24 dell’IMU · dal conto «Conto»');
+    expect(outlet.textContent).not.toContain('rule-1');
+    actions.reload.mockClear();
+    actions.removeRule.mockResolvedValueOnce({ ok: false, text: 'No.' });
+    const take = button('Togli la regola: fornitore');
+    take.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(actions.toast).toHaveBeenCalledWith('No.');
+    expect([take.disabled, actions.reload.mock.calls.length]).toEqual([false, 0]);
+    take.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(actions.removeRule).toHaveBeenLastCalledWith(rules[0]);
+    expect(actions.reload).toHaveBeenCalledWith('ricordate');
+    actions.removeRule.mockRejectedValueOnce(new Error('x'));
+    button('Togli la regola: F24 senza controparte').click();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(actions.toast).toHaveBeenLastCalledWith('Non è stato possibile: riprova.');
   });
 
   it('an empty tolerance goes back to the start, a typed one is sent, a wrong one stops', async () => {
