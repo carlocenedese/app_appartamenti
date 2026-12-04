@@ -227,6 +227,8 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
   }
   const { view, actions } = state;
   let back: HTMLElement | undefined;
+  // The last «Prepara» wins: the folder of the one before may be read after it.
+  let turn = 0;
   const slot = el('div', 'payables-slot');
   const show = (panel: HTMLElement): void => {
     slot.replaceChildren(panel);
@@ -256,11 +258,12 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
       open.setAttribute('aria-label', `Prepara: ${form.title}`);
       open.addEventListener('click', () => {
         open.disabled = true;
+        const mine = (turn += 1);
         actions
           .templates()
           .then(
             (templates) => {
-              if (!open.isConnected) return;
+              if (mine !== turn || !open.isConnected) return;
               show(
                 choicePanel(state, form, templates, show, () => {
                   slot.replaceChildren();
