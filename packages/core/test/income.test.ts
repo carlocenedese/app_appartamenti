@@ -626,6 +626,28 @@ describe('reconcileIncome, phase «che cosa»', () => {
       expect(result.proposals).toEqual([cosa('x2', 'undone')]);
     });
 
+    it('a movement whose automatic match was taken back (plan 64)', () => {
+      const match = { id: 'm-bill-b-amount-x1', v: 1, rev: 1, itemType: 'bill', itemId: 'b' };
+      const change = {
+        path: '_app/dati/match/m-bill-b-amount-x1.json',
+        before: {
+          ...match,
+          transactionId: 'x1',
+          transactionDate: '2026-01-05',
+          amount: -45000,
+          part: 'amount',
+          confirmed: true,
+          by: 'auto',
+        },
+        after: undefined,
+      };
+      const operations = [{ ...op('c1', 'match.cancel-auto', []), changes: [change] }];
+      const one = [tx('x1', '2026-01-05')];
+      const result = reconcileIncome(input({ transactions: one, operations }));
+      expect(result.payments).toEqual([]);
+      expect(result.proposals).toEqual([cosa('x1', 'undone')]);
+    });
+
     it('a deleted csv payment that no operation explains is undone (the safe side)', () => {
       const result = reconcileIncome(input({ transactions, payments: gone }));
       expect(result.payments).toEqual([]);

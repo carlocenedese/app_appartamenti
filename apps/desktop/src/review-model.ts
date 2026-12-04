@@ -108,8 +108,14 @@ export function reviewFields(result: ExtractionResult): ReviewField[] {
       ...(field?.source === undefined || field.source === null
         ? {}
         : { source: { page: field.source.page, box: field.source.box } }),
-      ...(name === 'number' && value === null
-        ? { help: 'Facoltativo: se manca, Robin usa un identificativo interno.' }
+      // Empty and not required: said, or «Da controllare» reads as «to fill in».
+      ...(value === null && !REQUIRED.has(name)
+        ? {
+            help:
+              name === 'number'
+                ? 'Facoltativo: se manca, Robin usa un identificativo interno.'
+                : 'Facoltativa: puoi confermare anche senza.',
+          }
         : {}),
     };
   });
@@ -123,6 +129,8 @@ export function parseAmount(text: string): number | undefined {
   if (match === null) return undefined;
   const units = Number((match[2] ?? '').replace(/\./g, ''));
   const cents = units * 100 + Number((match[3] ?? '').padEnd(2, '0'));
+  // Past the exact integers of JavaScript it is no longer an amount in cents.
+  if (!Number.isSafeInteger(cents)) return undefined;
   return match[1] === '-' ? -cents : cents;
 }
 
@@ -139,10 +147,13 @@ export function parseDate(text: string): string | undefined {
   ) {
     return undefined;
   }
-  return `${String(year)}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 export type FieldError = { name: FieldName; message: string };
+
+/** The error of a period that ends before it starts: it is of the two dates together. */
+export const PERIOD_ORDER = 'Il periodo finisce prima di cominciare.';
 
 /**
  * What the person typed, compared with what was read: the corrections for the core (only the
@@ -184,11 +195,24 @@ export function correctionsFrom(
   }
   const start = (out.periodStart as string | undefined) ?? isoOf(fields, 'periodStart');
   const end = (out.periodEnd as string | undefined) ?? isoOf(fields, 'periodEnd');
-  if (start !== undefined && end !== undefined && end < start) {
-    errors.push({ name: 'periodEnd', message: 'Il periodo finisce prima di cominciare.' });
+  // Only between two dates that read: a date with its own error keeps that one.
+  const unread = errors.some((e) => e.name === 'periodStart' || e.name === 'periodEnd');
+  if (!unread && start !== undefined && end !== undefined && end < start) {
+    errors.push({ name: 'periodEnd', message: PERIOD_ORDER });
   }
   if (errors.length > 0) return { corrections: {}, errors };
-  return { corrections: BillCorrectionsSchema.parse(out), errors };
+  // Whatever the core's schema still refuses goes under its field, never as an exception.
+  const parsed = BillCorrectionsSchema.safeParse(out);
+  if (parsed.success) return { corrections: parsed.data, errors };
+  const refused = fields
+    .map((f) => f.name)
+    .filter((name) => parsed.error.issues.some((issue) => issue.path[0] === name));
+  // Never an empty list: no errors would let the form go on unchecked.
+  const names: FieldName[] = refused.length > 0 ? refused : ['amount'];
+  return {
+    corrections: {},
+    errors: names.map((name) => ({ name, message: 'Valore non accettato.' })),
+  };
 }
 
 /** Whether `text` says what was read, however it is written (`46,2` is `€ 46,20`). */

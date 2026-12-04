@@ -65,6 +65,13 @@
 .shell .btn-primary:hover {
   background: var(--accento-sopra);
 }
+.shell .btn-danger {
+  background: var(--pericolo-base);
+  color: var(--pericolo-su);
+}
+.shell .btn-danger:hover {
+  background: var(--pericolo-sopra);
+}
 .shell .btn-primary:active {
   background: var(--accento-premuto);
 }
@@ -87,6 +94,23 @@
 .sign-late {
   background-image: var(--segno-in-ritardo);
 }
+/* The other shapes of the vocabulary (signs.ts): one meaning each, in every screen. */
+.sign-ok-soft {
+  background-image: var(--segno-in-regola-tenue);
+}
+.sign-partial {
+  background-image: var(--segno-parziale);
+}
+.sign-soon {
+  background-image: var(--segno-presto);
+}
+.sign-refund {
+  background-image: var(--segno-rimborso);
+}
+/* «—», nothing to mark. */
+.dash {
+  color: var(--testo-secondario);
+}
 .status {
   align-self: flex-start;
   display: inline-flex;
@@ -97,6 +121,7 @@
   font-size: var(--tipo-etichetta);
   font-weight: var(--peso-forte);
   line-height: 1.2;
+  white-space: nowrap;
 }
 .status-ok {
   background: var(--stato-in-regola-fondo);
@@ -105,6 +130,11 @@
 .status-todo {
   background: var(--stato-da-fare-fondo);
   color: var(--stato-da-fare-testo);
+}
+/* Said, without a colour of its own (who has left). */
+.status-none {
+  background: var(--neutri-incavo);
+  color: var(--testo-secondario);
 }
 .status-late {
   background: var(--stato-in-ritardo-fondo);

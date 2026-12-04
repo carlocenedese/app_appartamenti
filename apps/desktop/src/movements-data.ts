@@ -2,28 +2,40 @@
  * «Da rivedere · Movimenti» (Figma 04), the folder side (plan 34): the automatic reconciliation
  * when Robin opens (choice of user1 of 30 November 2026), the movements still to look at with
  * Robin's proposal, and what a person confirms: a bill matched, a transfer shared over months
- * (R4, `rentParts`, plan 33), a movement excluded with its reason. Amounts in integer cents.
+ * (R4, `rentParts`, plan 33), a movement excluded with its reason, a transfer between two accounts
+ * (plan 47), an outgoing classified (plan 48) or paid to a tenant (plan 54). Amounts in integer cents.
  */
 import {
   AccountSchema,
   ApartmentSchema,
   BankTransactionSchema,
   BillSchema,
+  ContractSchema,
   InstalmentSchema,
+  PayerSchema,
   PaymentSchema,
   StatementSchema,
   TenancySchema,
   TenantSchema,
+  TransferSchema,
   confirmIncome,
   confirmMatch,
+  confirmOutgoing,
+  confirmTenantOutgoing,
+  confirmTransfer,
   coveredMonths,
   excludeMovement,
   expectedDebit,
+  firstPresenceDay,
+  isPayerIban,
   loadAll,
+  loadRentExcesses,
+  outgoingCandidate,
   proposedRentMonths,
   rentMonths,
   rentParts,
   runReconciliation,
+  withContractEnds,
 } from '@bollette/core';
 import type {
   Cents,
@@ -31,10 +43,15 @@ import type {
   ISODate,
   IncomeProposal,
   MatchProposal,
+  OutgoingKind,
+  OutgoingProposal,
   RentMonth,
   Store,
+  TransferProposal,
+  TransferPurpose,
   YearMonth,
 } from '@bollette/core';
+import { monthName } from './view-util';
 
 export interface MovementsIo {
   store: Store;
@@ -58,7 +75,8 @@ export async function autoReconcile(io: MovementsIo): Promise<AutoReport | 'refu
   return {
     matched: result.match.written,
     paid: result.income.written,
-    other: result.transfers.written + result.outgoing.written,
+    // A transfer confirmed with one side that got its other movement is written by Robin too.
+    other: result.transfers.written + result.transfers.completed + result.outgoing.written,
   };
 }
 
@@ -86,6 +104,19 @@ export function reconcileMessage(report: AutoReport | 'refused'): string | undef
   return `Robin ha ${list} da solo: ${total === 1 ? 'lo trovi' : 'li trovi'} in Notifiche.`;
 }
 
+/** A tenant an outgoing may have been paid to (plan 54). */
+export interface PaidTenant {
+  id: string;
+  name: string;
+  /** The months of presence in the apartment, up to the one of the movement, newest first. */
+  months: YearMonth[];
+  /** The months with rent paid in excess still to give back, with how much, oldest first. */
+  credits: { month: YearMonth; amount: Cents }[];
+}
+
+/** What an outgoing to a tenant is; `rimborso` is rent paid in excess (B5 c). */
+export type TenantPaymentKind = 'caparra' | 'conguaglio' | 'rimborso' | 'altro';
+
 export type Proposal =
   | {
       kind: 'income';
@@ -98,12 +129,54 @@ export type Proposal =
     }
   | {
       kind: 'match';
+      /** Confirmed, it takes away the class a person gave (plan 65). */
+      replacesClass?: true;
       itemType: MatchProposal['itemType'];
       itemId: string;
       reason: MatchProposal['reason'];
       /** «Bolletta gas di ottobre-novembre 2026», or «Rata TARI». */
       what: string;
       expected: Cents;
+    }
+  | {
+      /** A transfer between two accounts of the group, to confirm with its purpose (plan 47). */
+      kind: 'transfer';
+      id: string;
+      reason: TransferProposal['reason'];
+      /** «Appartamento · conto», never the IBAN. */
+      from: string;
+      to: string;
+      /** The movements of the other account that may be its other side. */
+      legs: { id: string; date: ISODate; description: string }[];
+      /** It gives its other movement back to a transfer already there (plan 64). */
+      completes?: true;
+      /** The purpose the pair already has, when it has one only. */
+      purpose?: TransferPurpose;
+      /** Two accounts of one apartment: no purpose makes it count in «Saldo tra conti». */
+      sameFlat: boolean;
+      /**
+       * The days of the live repayments recorded by hand between the same accounts, the same way
+       * and for the same amount: maybe this same money, which would then count twice.
+       */
+      manual: ISODate[];
+    }
+  | {
+      /** An outgoing no phase used, to classify (plan 48). */
+      kind: 'outgoing';
+      id: string;
+      /** The profile of the bank says it is an F24: always confirmed, never from a rule. */
+      f24: boolean;
+      reason: OutgoingProposal['reason'];
+      /** Only an order for the choice, never a choice made. */
+      suggested?: OutgoingKind;
+      /** The apartments of the group, by name: the expense may be of any of them. */
+      apartments: { id: string; name: string }[];
+      /** The core can save a rule for its counterparty (never for an F24: the panel knows). */
+      canRemember: boolean;
+      /** Its counterparty is the IBAN of a payer of a tenant: maybe a payment to that tenant. */
+      toTenant: boolean;
+      /** Who it may have been paid to, in the apartment of its account (never for an F24). */
+      tenants: PaidTenant[];
     }
   | { kind: 'exclude'; suggested: ExcludeReason }
   | { kind: 'none' };
@@ -119,23 +192,6 @@ export interface MovementRow {
   counterparty?: string;
   proposal: Proposal;
 }
-
-const MONTHS = [
-  'gennaio',
-  'febbraio',
-  'marzo',
-  'aprile',
-  'maggio',
-  'giugno',
-  'luglio',
-  'agosto',
-  'settembre',
-  'ottobre',
-  'novembre',
-  'dicembre',
-];
-export const monthName = (m: string): string =>
-  `${MONTHS[Number(m.slice(5, 7)) - 1] ?? m} ${m.slice(0, 4)}`;
 
 /**
  * The movements to look at, from a dry run of the reconciliation (nothing written): the incoming
@@ -181,11 +237,118 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
           : 'Rata del condominio';
     byTx.set(p.transactionId, {
       kind: 'match',
+      ...(p.replacesClass === undefined ? {} : { replacesClass: p.replacesClass }),
       itemType: p.itemType,
       itemId: p.itemId,
       reason: p.reason,
       what,
       expected: expectedDebit(item),
+    });
+  }
+  // An outgoing with a bill proposed keeps that row: one action for each row (R-G19).
+  if (dry.outgoing.proposals.length > 0) {
+    // Deleted ones too, as the core reads them: the payer of a deleted tenant is not valid.
+    const all = { includeDeleted: true };
+    const people = {
+      payers: (await loadAll(store, 'payer', PayerSchema, all)).records,
+      tenants: (await loadAll(store, 'tenant', TenantSchema, all)).records,
+    };
+    const flats = apartments
+      .map(({ id, name }) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1));
+    // As the settlement reads them: an open stay ends with the contract of its tenant.
+    const stays = withContractEnds(
+      (await loadAll(store, 'tenancy', TenancySchema)).records,
+      (await loadAll(store, 'contract', ContractSchema)).records,
+    );
+    const excesses = await loadRentExcesses(store);
+    const paidTenants = (apartmentId: string, until: YearMonth): PaidTenant[] =>
+      tenants
+        .flatMap((t): PaidTenant[] => {
+          const mine = stays.filter((s) => s.tenantId === t.id && s.apartmentId === apartmentId);
+          const first = firstPresenceDay(mine, t.id, apartmentId)?.slice(0, 7) as
+            YearMonth | undefined;
+          if (first === undefined) return [];
+          // A settlement counts a payment only in a period the tenant is in.
+          const present = (m: YearMonth): boolean =>
+            mine.some((s) => s.from <= m && (s.to === undefined || m <= s.to));
+          return [
+            {
+              id: t.id,
+              name: t.name,
+              months: monthsBack(until, first).filter(present),
+              credits: excesses
+                .filter((e) => e.apartmentId === apartmentId && e.tenantId === t.id && e.credit > 0)
+                .map((e) => ({ month: e.month, amount: e.credit }))
+                .sort((a, b) => (a.month < b.month ? -1 : 1)),
+            },
+          ];
+        })
+        .sort((a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1));
+    for (const p of dry.outgoing.proposals) {
+      const tx = transactions.find((t) => t.id === p.transactionId);
+      if (tx === undefined || byTx.has(p.transactionId)) continue;
+      // The key the core would save a rule on; none: nothing to remember.
+      const key = outgoingCandidate(tx, { accounts, ...people, used: new Set() })?.key;
+      const toTenant = isPayerIban(tx, key, people);
+      const payer = accounts.find((a) => a.id === tx.accountId)?.apartmentId;
+      byTx.set(p.transactionId, {
+        kind: 'outgoing',
+        id: p.id,
+        f24: p.step === 'f24',
+        reason: p.reason,
+        ...(p.suggestedKind === undefined ? {} : { suggested: p.suggestedKind }),
+        apartments: flats,
+        canRemember: key !== undefined && !toTenant,
+        toTenant,
+        tenants:
+          p.step === 'f24' || payer === undefined
+            ? []
+            : paidTenants(payer, tx.date.slice(0, 7) as YearMonth),
+      });
+    }
+  }
+  // The income never asks about a movement from an account of the group; should a debit to one
+  // also be proposed for a bill, the transfer is the one shown. Its legs keep their own rows.
+  const byHand =
+    dry.transfers.proposals.length === 0
+      ? []
+      : (await loadAll(store, 'transfer', TransferSchema)).records.filter(
+          (t) => t.source === 'manual' && t.purpose === 'saldo',
+        );
+  const flatOf = (id: string): string | undefined => accounts.find((a) => a.id === id)?.apartmentId;
+  const accountName = (id: string): string => {
+    const account = accounts.find((a) => a.id === id);
+    if (account === undefined) return 'Conto non più nel gruppo';
+    const flat = apartments.find((a) => a.id === account.apartmentId)?.name;
+    return `${flat ?? 'Appartamento non più nel gruppo'} · ${account.label}`;
+  };
+  for (const p of dry.transfers.proposals) {
+    const tx = transactions.find((t) => t.id === p.transactionId);
+    if (tx === undefined) continue;
+    byTx.set(p.transactionId, {
+      kind: 'transfer',
+      id: p.id,
+      reason: p.reason,
+      from: accountName(p.fromAccountId),
+      to: accountName(p.toAccountId),
+      legs: p.legIds.map((id) => {
+        const leg = transactions.find((t) => t.id === id);
+        return { id, date: leg?.date ?? tx.date, description: leg?.description ?? '' };
+      }),
+      ...(p.completes === undefined ? {} : { completes: true as const }),
+      ...(p.purpose === undefined ? {} : { purpose: p.purpose }),
+      sameFlat:
+        flatOf(p.fromAccountId) !== undefined && flatOf(p.fromAccountId) === flatOf(p.toAccountId),
+      manual: byHand
+        .filter(
+          (t) =>
+            t.fromAccountId === p.fromAccountId &&
+            t.toAccountId === p.toAccountId &&
+            t.amount === Math.abs(tx.amount),
+        )
+        .map((t) => t.date)
+        .sort(),
     });
   }
   for (const e of dry.exclusions)
@@ -211,6 +374,19 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
   return rows.sort((a, b) =>
     a.date < b.date ? -1 : a.date > b.date ? 1 : a.transactionId < b.transactionId ? -1 : 1,
   );
+}
+
+/** From `until` back to `first`, newest first; only `until` when `first` is later. */
+function monthsBack(until: YearMonth, first: YearMonth): YearMonth[] {
+  const out: YearMonth[] = [];
+  let [year = 0, month = 0] = until.split('-').map(Number);
+  for (;;) {
+    const at = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}` as YearMonth;
+    out.push(at);
+    if (at <= first) return out;
+    month -= 1;
+    if (month === 0) [year, month] = [year - 1, 12];
+  }
 }
 
 /** The months a transfer could pay for a tenant, and Robin's proposal (R4, plan 33). */
@@ -242,6 +418,8 @@ export type ConfirmResult =
       status: 'done';
       /** Months to look at (B17): outside the presence, or paid twice. */
       warnings?: { code: 'month-outside-presence' | 'month-already-paid'; month: YearMonth }[];
+      /** A classification whose counterparty the core now remembers (it saved the rule). */
+      remembered?: true;
     }
   | { status: 'refused'; reason: string };
 
@@ -290,10 +468,100 @@ export async function confirmBill(io: MovementsIo, row: MovementRow): Promise<Co
           itemType: row.proposal.itemType,
           itemId: row.proposal.itemId,
           transactionId: row.transactionId,
-          amount: Math.abs(row.amount) as Cents,
+          // Negative for a credit note.
+          amount: -row.amount as Cents,
           part: 'amount',
         },
       ],
+    },
+    io.profileId,
+    io.clock,
+    io.newId,
+  );
+  return result.status === 'confirmed'
+    ? { status: 'done' }
+    : { status: 'refused', reason: result.reason };
+}
+
+/**
+ * A transfer between two accounts confirmed with its purpose. The legs go as they were shown: a
+ * proposal changed since is refused by the core (`unknown-proposal`). Without `otherLegId` the
+ * core takes the only leg; with several the panel always sends one (a leg that names this account
+ * by its IBAN would be tied by the core at the next run anyway, R-G18).
+ */
+export async function confirmGiro(
+  io: MovementsIo,
+  row: MovementRow,
+  input: { purpose: TransferPurpose; otherLegId?: string; rememberPair: boolean },
+): Promise<ConfirmResult> {
+  if (row.proposal.kind !== 'transfer') return { status: 'refused', reason: 'not-transfer' };
+  const result = await confirmTransfer(
+    io.store,
+    {
+      proposalId: row.proposal.id,
+      purpose: input.purpose,
+      ...(input.otherLegId === undefined ? {} : { otherLegId: input.otherLegId }),
+      rememberPair: input.rememberPair,
+      legIds: row.proposal.legs.map((l) => l.id),
+    },
+    io.profileId,
+    io.clock,
+    io.newId,
+  );
+  // Nothing else is written here: with the pair remembered, the other transfers waiting between
+  // the two accounts are written by the reconciliation at the next opening, as every automatic one.
+  return result.status === 'confirmed'
+    ? { status: 'done' }
+    : { status: 'refused', reason: result.reason };
+}
+
+/**
+ * An outgoing classified: what it is and whose (plan 48). An F24 is always `tasse` and never
+ * leaves a rule; `remembered` only when the core says it saved one.
+ */
+export async function confirmExpense(
+  io: MovementsIo,
+  row: MovementRow,
+  input: { kind: OutgoingKind; apartmentId: string; rememberRule: boolean; f24: boolean },
+): Promise<ConfirmResult> {
+  if (row.proposal.kind !== 'outgoing') return { status: 'refused', reason: 'not-outgoing' };
+  const result = await confirmOutgoing(
+    io.store,
+    {
+      proposalId: row.proposal.id,
+      kind: input.f24 ? 'tasse' : input.kind,
+      apartmentId: input.apartmentId,
+      rememberRule: input.rememberRule && !input.f24,
+      f24: input.f24,
+    },
+    io.profileId,
+    io.clock,
+    io.newId,
+  );
+  if (result.status !== 'confirmed') return { status: 'refused', reason: result.reason };
+  return result.ruleId === undefined ? { status: 'done' } : { status: 'done', remembered: true };
+}
+
+/**
+ * An outgoing paid to a tenant (plan 54, R130). `month` only where it counts (a settlement, a rent
+ * refund); a deposit or another payment goes with the month of the movement, that the core counts
+ * nowhere.
+ */
+export async function confirmTenantPayment(
+  io: MovementsIo,
+  row: MovementRow,
+  input: { tenantId: string; kind: TenantPaymentKind; month?: YearMonth },
+): Promise<ConfirmResult> {
+  if (row.proposal.kind !== 'outgoing') return { status: 'refused', reason: 'not-outgoing' };
+  const result = await confirmTenantOutgoing(
+    io.store,
+    {
+      proposalId: row.proposal.id,
+      tenantId: input.tenantId,
+      // With `rentRefund` the core does not use the kind.
+      kind: input.kind === 'rimborso' ? 'altro' : input.kind,
+      forMonth: input.month ?? (row.date.slice(0, 7) as YearMonth),
+      ...(input.kind === 'rimborso' ? { rentRefund: true } : {}),
     },
     io.profileId,
     io.clock,

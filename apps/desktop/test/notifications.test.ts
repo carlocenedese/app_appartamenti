@@ -30,6 +30,23 @@ function render(
 const undoButton = () => outlet.querySelector('button') as HTMLButtonElement | null;
 
 describe('renderNotifications', () => {
+  it('«Mostra altre» asks for more, and is there only when there are (R453, 21)', () => {
+    const onMore = vi.fn();
+    renderNotifications(outlet, {
+      operations: [op()],
+      onUndo: () => Promise.resolve('undone'),
+      toast,
+      onMore,
+    });
+    const more = undoButton();
+    expect(more?.textContent).toBe('Mostra altre');
+    more?.click();
+    more?.click();
+    expect(onMore).toHaveBeenCalledOnce();
+    render([op()]);
+    expect(undoButton()).toBeNull();
+  });
+
   it('lists the changes with who and when, and Robin for what it did by itself', () => {
     render([op(), op({ id: 'op-2', automatic: true, who: 'Elena', apartmentName: 'Via Uno' })]);
     expect(outlet.querySelector('h1')?.textContent).toBe('Notifiche');
@@ -64,8 +81,69 @@ describe('renderNotifications', () => {
     await flush();
     expect(toast).not.toHaveBeenCalled();
     expect(outlet.querySelector('[role="alert"]')?.textContent).toMatch(/^Non si può annullare/);
+    // In its row, beside the button.
+    expect(undoButton()?.closest('li')?.querySelector('[role="alert"]')?.textContent).toMatch(
+      /^Non si può annullare/,
+    );
     expect(undoButton()?.disabled).toBe(false);
     expect(document.activeElement).toBe(undoButton());
+    outlet.remove();
+  });
+
+  it('says what the undo of a classification did, and what holds it when its rule worked since', async () => {
+    document.body.append(outlet);
+    render([op({ undoable: true })], Promise.resolve('undone-class'));
+    undoButton()?.click();
+    await flush();
+    expect(toast).toHaveBeenCalledWith(
+      'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
+    );
+    render([op({ undoable: true })], Promise.resolve('refused-class'));
+    undoButton()?.click();
+    await flush();
+    // The way out, and what it costs.
+    expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
+      'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
+    );
+    outlet.remove();
+  });
+
+  it('says what the undo of the parts of a «Tasse» debit did, and what holds a classification (plan 53)', async () => {
+    document.body.append(outlet);
+    for (const [result, text] of [
+      ['undone-tax-payment', 'Annullato: l’uscita è assegnata come prima.'],
+      ['undone-settings', 'Annullato: le impostazioni sono come prima.'],
+      ['undone-tenant-payment', 'Annullato: il pagamento all’inquilino non c’è più.'],
+      ['undone-tax-payment-new', 'Annullato: l’uscita non ha più parti assegnate.'],
+    ] as const) {
+      render([op({ undoable: true })], Promise.resolve(result));
+      undoButton()?.click();
+      await flush();
+      expect(toast).toHaveBeenCalledWith(text);
+    }
+    for (const [result, text] of [
+      [
+        'refused-tax-payment',
+        'Non si può annullare: è già stato annullato, l’assegnazione è stata cambiata dopo, o la cartella va controllata.',
+      ],
+      [
+        'refused-settings',
+        'Non si può annullare: è già stato annullato, questa impostazione è cambiata dopo, o la cartella va controllata.',
+      ],
+      [
+        'refused-tenant-payment',
+        'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso (prima va riaperto), o la cartella va controllata.',
+      ],
+      [
+        'refused-class-tax',
+        'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima va tolta lì l’assegnazione («Cambia», poi «Togli l’assegnazione»).',
+      ],
+    ] as const) {
+      render([op({ undoable: true })], Promise.resolve(result));
+      undoButton()?.click();
+      await flush();
+      expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(text);
+    }
     outlet.remove();
   });
 
@@ -75,13 +153,13 @@ describe('renderNotifications', () => {
     undoButton()?.click();
     await flush();
     expect(toast).toHaveBeenCalledWith(
-      'Annullato in parte: i pagamenti cambiati dopo restano come sono.',
+      'Annullato in parte: quello che è cambiato dopo, da cui dipendono altri dati o che è in un periodo chiuso resta com’è.',
     );
     render([op({ automatic: true, undoable: true })], Promise.resolve('refused-run'));
     undoButton()?.click();
     await flush();
     expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
-      'Non si può annullare: i pagamenti sono cambiati dopo, o la cartella va controllata.',
+      'Non si può annullare: è cambiato dopo, altri dati dipendono da questi movimenti, il periodo è chiuso, o la cartella va controllata.',
     );
     expect(document.activeElement).toBe(undoButton());
     outlet.remove();

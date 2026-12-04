@@ -27,6 +27,7 @@ import { payerKeyOf, validPayers } from './payers';
 import type { ISODate } from './period';
 import { MAX_PATTERN_INPUT } from './safe-pattern';
 import { recordPath } from './store/records';
+import { takenBack } from './taken-back';
 import { compareText, foldText } from './text';
 
 export type OutgoingReason =
@@ -217,6 +218,8 @@ export function reconcileOutgoing(input: OutgoingInput): {
   const undone = new Set(
     input.classes.filter((c) => c.deleted === true && isUndone(c)).map((c) => c.transactionId),
   );
+  // Plan 64: so is the movement of an automatic match or transfer taken back.
+  for (const id of takenBack(input.operations).movements) undone.add(id);
   const suppliers = [...input.bills, ...input.supplierProfiles]
     .filter((r) => r.deleted !== true)
     .map((r) => foldText(r.supplier))

@@ -128,7 +128,7 @@ describe('renderHome', () => {
 
   it('shows grey blocks while it loads, and tells screen readers', () => {
     render({ kind: 'loading' });
-    expect(outlet.hasAttribute('aria-busy')).toBe(true);
+    expect(outlet.getAttribute('aria-busy')).toBe('true');
     expect(text('[role="status"]')).toBe('Caricamento dei dati…');
     expect(outlet.querySelectorAll('.placeholder-row')).toHaveLength(4);
     expect(outlet.querySelectorAll('.placeholder-card')).toHaveLength(3);

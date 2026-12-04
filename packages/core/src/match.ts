@@ -36,6 +36,7 @@ import type { Cents } from './money';
 import { daysBetween } from './period';
 import type { ISODate } from './period';
 import { splitSharedDebit } from './split';
+import type { TakenBack } from './taken-back';
 import { compareText as byText, foldText } from './text';
 
 export type MatchItemType = BillMatch['itemType'];
@@ -62,6 +63,11 @@ export interface MatchInput {
    * B1 are dropped and computed again.
    */
   existing: BillMatch[];
+  /**
+   * What a person took back (plan 64): those matches are never made again, and those movements
+   * are matched to another item only as a proposal (a commission, or a shared notice, not at all).
+   */
+  takenBack?: TakenBack;
 }
 
 export interface MatchResult {
@@ -393,15 +399,27 @@ export function matchToTransactions(input: MatchInput): MatchResult {
     const days = daysBetween(t.date, node.ref);
     return t.apartmentId === node.account && -daysBefore <= days && days <= daysAfter;
   };
+  const reviewed = (id: string): boolean => input.takenBack?.movements.has(id) === true;
+  // shortcut: the app confirms one item at a time, so a shared notice is never proposed on a
+  // movement taken back; upgrade when it confirms all its parts (R-G19).
+  const isCancelled = (node: ItemNode, t: BankTransaction): boolean =>
+    (reviewed(t.id) && node.members.length > 1) ||
+    node.members.some(
+      (member) => input.takenBack?.matchIds.has(matchId(member, 'amount', t.id)) === true,
+    );
   const isExact = (node: ItemNode, t: BankTransaction): boolean =>
-    node.expected !== 0 && t.amount === -node.expected && inWindow(node, t);
+    node.expected !== 0 &&
+    t.amount === -node.expected &&
+    inWindow(node, t) &&
+    !isCancelled(node, t);
   // Another amount: bills only (a supplier to look for).
   const isOther = (node: ItemNode, t: BankTransaction): boolean =>
     node.supplier !== undefined &&
     Math.sign(t.amount) === -Math.sign(node.expected) &&
     t.amount !== -node.expected &&
     namesSupplier(node.supplier, t) &&
-    inWindow(node, t);
+    inWindow(node, t) &&
+    !isCancelled(node, t);
 
   const ambiguous: Solution['ambiguous'] = [];
   /** Exact matches, then proposals of another amount; the movements and items it touched. */
@@ -410,7 +428,8 @@ export function matchToTransactions(input: MatchInput): MatchResult {
     for (const [node, t] of exact.pairs) {
       // R2: the supplier must be in the description. Without it (a bill only) the pair is a
       // proposal for a person to confirm, not an automatic match.
-      const confirmed = node.supplier === undefined || namesSupplier(node.supplier, t);
+      const confirmed =
+        !reviewed(t.id) && (node.supplier === undefined || namesSupplier(node.supplier, t));
       for (const member of node.members) {
         created.push(makeMatch(member, 'amount', t, member.amount, confirmed, 'auto'));
       }
@@ -453,6 +472,7 @@ export function matchToTransactions(input: MatchInput): MatchResult {
     transactions,
     sharedOf,
   )) {
+    if (reviewed(row.id)) continue;
     created.push(makeMatch(item, 'commission', row, amount, true, 'auto'));
   }
   const matches = [...kept, ...created].sort((a, b) => byText(a.id, b.id));

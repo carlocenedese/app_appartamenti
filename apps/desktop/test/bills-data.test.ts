@@ -1,0 +1,281 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { RECOVERY_WAITING, UNVERIFIED, createWorkspace } from '@bollette/core';
+import type { BillMatch, ConguaglioInput, ConguaglioResult, Instalment } from '@bollette/core';
+import { billsList, loadBillsData } from '../src/bills-data';
+import type { BillsList } from '../src/bills-data';
+import { TauriStore } from '../src/tauri-store';
+import { MemoryFs } from './helpers/memory-fs';
+
+const ROOT = '/Dropbox/Gruppo';
+let fs: MemoryFs;
+let store: TauriStore;
+const put = (kind: string, value: Record<string, unknown> & { id: string }) =>
+  fs.put(`${ROOT}/_app/dati/${kind}/${value.id}.json`, JSON.stringify({ v: 1, rev: 1, ...value }));
+
+const bill = (id: string, extra: Record<string, unknown>) =>
+  put('bill', {
+    id,
+    apartmentId: 'a1',
+    category: 'elettricita',
+    supplier: 'Fornitore Luce',
+    periodStart: '2026-10-01',
+    periodEnd: '2026-11-30',
+    amount: 14280,
+    includedInConguaglio: true,
+    sharedWithTenants: true,
+    fileHash: `hash-${id}`,
+    filePath: `Appartamento Uno/Bollette/${id}.pdf`,
+    ...extra,
+  });
+const match = (id: string, itemId: string, amount: number, date: string) =>
+  put('match', {
+    id,
+    itemType: 'bill',
+    itemId,
+    transactionId: `tx-${id}`,
+    transactionDate: date,
+    amount,
+    part: 'amount',
+    confirmed: true,
+    by: 'manual',
+  });
+
+beforeEach(async () => {
+  fs = new MemoryFs();
+  fs.dirs.add('/Dropbox');
+  fs.dirs.add(ROOT);
+  store = new TauriStore(ROOT, fs);
+  let n = 0;
+  await createWorkspace(
+    store,
+    { workspaceId: 'ws-1', name: 'Gruppo', user: { id: 'u-1', name: 'Utente' } },
+    [],
+    () => '2026-11-13T10:00:00.000Z',
+    () => `op-${String(n++)}`,
+  );
+  put('apartment', {
+    id: 'a1',
+    name: 'Appartamento Uno',
+    locatore: 'Locatore',
+    posti: 2,
+    annualitaStart: { month: 10, day: 1 },
+  });
+  put('contract', {
+    id: 'c1',
+    apartmentId: 'a1',
+    type: '1+1',
+    start: '2026-10',
+    end: '2027-09',
+    settlement: 'annuale',
+  });
+  put('tenancy', {
+    id: 'n1',
+    apartmentId: 'a1',
+    tenantId: 't1',
+    from: '2026-10',
+    monthlyRent: 40000,
+    monthlyForfait: 8000,
+  });
+  put('tenant', { id: 't1', name: 'Inquilino Uno' });
+  // A statement over the due dates: an item with no debit waits, it is not «da verificare» (B1).
+  put('account', { id: 'acc1', apartmentId: 'a1', label: 'Conto', bankProfileId: 'bp1' });
+  put('statement', {
+    id: 's1',
+    accountId: 'acc1',
+    bankProfileId: 'bp1',
+    fileName: 'estratto.csv',
+    suggestedPath: 'Appartamento Uno/Estratti/estratto.csv',
+    from: '2026-10-01',
+    to: '2026-12-31',
+    periodSource: 'manual',
+    rowCount: 0,
+    transactionIds: [],
+    held: [],
+  });
+});
+
+const loaded = async (): Promise<BillsList> => {
+  const data = await loadBillsData(store, { apartmentId: 'a1', periodLabel: '2026-27' });
+  if (data.status !== 'loaded') throw new Error(data.status);
+  return data.list;
+};
+
+describe('loadBillsData', () => {
+  it('gives each bill the state the settlement gives it, most recent first', async () => {
+    bill('b1', { dueDate: '2026-12-10' });
+    bill('b2', {
+      category: 'gas',
+      supplier: 'Fornitore Gas',
+      number: 'G-1',
+      amount: 3840,
+      dueDate: '2026-11-05',
+    });
+    match('m2', 'b2', 3840, '2026-11-18');
+    bill('b3', {
+      category: 'internet',
+      supplier: 'Fornitore Rete',
+      amount: 2790,
+      dueDate: '2026-11-01',
+    });
+    match('m3', 'b3', 2990, '2026-11-12');
+    // Only the owner's: out of the settlement, still listed.
+    bill('b4', {
+      category: 'altro',
+      supplier: 'Fornitore Altro',
+      amount: 5000,
+      dueDate: '2026-10-20',
+      sharedWithTenants: false,
+    });
+    // Another lease year: not listed.
+    bill('b5', { periodStart: '2025-10-01', periodEnd: '2025-11-30', dueDate: '2025-12-10' });
+
+    const list = await loaded();
+    expect(list).toMatchObject({ label: '2026-27', from: '2026-10', to: '2027-09' });
+    expect(list.rows.map((r) => [r.id, r.state])).toEqual([
+      ['b1', 'waiting'],
+      ['b2', 'paid'],
+      ['b3', 'different'],
+      ['b4', 'excluded'],
+    ]);
+    expect(list.rows[1]).toMatchObject({
+      supplier: 'Fornitore Gas',
+      number: 'G-1',
+      debitDates: ['2026-11-18'],
+    });
+    expect(list.rows[2]).toMatchObject({ amount: 2790, debited: 2990, debitDates: ['2026-11-12'] });
+    expect(list.rows[0]).toMatchObject({ from: '2026-10', to: '2026-11', dueDate: '2026-12-10' });
+    // The amounts of the documents: total is always counted plus waiting.
+    expect(list.total).toEqual({ amount: 14280 + 3840 + 2790, count: 3 });
+    expect(list.counted).toEqual({ amount: 3840 + 2790, count: 2 });
+    expect(list.waiting).toEqual({ amount: 14280, count: 1 });
+  });
+
+  it('says an item no statement covers is to check', async () => {
+    bill('b1', { dueDate: '2027-02-10' });
+    expect((await loaded()).rows.map((r) => r.state)).toEqual(['unchecked']);
+  });
+
+  it('lists the instalments with their year and position', async () => {
+    put('instalment', {
+      id: 'i1',
+      apartmentId: 'a1',
+      kind: 'tari',
+      esercizio: '2026',
+      rateIndex: 3,
+      rateCount: 3,
+      dueDate: '2026-11-16',
+      rata: 10104,
+      quotaProprieta: 0,
+      conguaglioPrec: 0,
+      coversFrom: '2026-09',
+      coversTo: '2026-12',
+    });
+    const list = await loaded();
+    expect(list.rows).toEqual([
+      expect.objectContaining({
+        itemType: 'instalment',
+        category: 'tari',
+        instalment: { index: 3, count: 3, esercizio: '2026' },
+        amount: 10104,
+        state: 'waiting',
+      }),
+    ]);
+  });
+
+  it('says so for a folder with no group, an unknown apartment or period, records that do not read', async () => {
+    expect(await loadBillsData(store, { apartmentId: 'a9', periodLabel: '2026-27' })).toEqual({
+      status: 'missing',
+    });
+    expect(await loadBillsData(store, { apartmentId: 'a1', periodLabel: '2030-31' })).toEqual({
+      status: 'no-period',
+    });
+    const gone = new TauriStore('/Dropbox/Altrove', new MemoryFs());
+    expect(await loadBillsData(gone, { apartmentId: 'a1', periodLabel: '2026-27' })).toEqual({
+      status: 'unreachable',
+    });
+    fs.put(`${ROOT}/_app/dati/bill/bx.json`, '{"id":"bx"}');
+    expect(await loadBillsData(store, { apartmentId: 'a1', periodLabel: '2026-27' })).toEqual({
+      status: 'unreadable',
+    });
+  });
+});
+
+describe('billsList', () => {
+  const instalment = (id: string, extra: Record<string, unknown> = {}): Instalment =>
+    ({
+      id,
+      v: 1,
+      rev: 1,
+      apartmentId: 'a1',
+      kind: 'condominio',
+      esercizio: '2026-27',
+      rateIndex: 1,
+      rateCount: 3,
+      dueDate: '2026-10-10',
+      rata: 30000,
+      quotaProprieta: 0,
+      conguaglioPrec: 6200,
+      coversFrom: '2026-10',
+      coversTo: '2027-01',
+      ...extra,
+    }) as Instalment;
+  const input = {
+    apartment: { id: 'a1' },
+    period: { label: '2026-27', from: '2026-10', to: '2027-09' },
+    bills: [],
+    instalments: [
+      instalment('i1'),
+      instalment('i2', { straordinaria: true, rata: 200000, conguaglioPrec: 0 }),
+    ],
+    matches: [
+      {
+        id: 'm1',
+        itemType: 'instalment',
+        itemId: 'i1',
+        transactionId: 'tx1',
+        transactionDate: '2026-10-09',
+        amount: 30000,
+        part: 'amount',
+        confirmed: true,
+        by: 'manual',
+      } as BillMatch,
+    ],
+    tenancies: [],
+    payments: [],
+  } as unknown as ConguaglioInput;
+  const result = (pending: ConguaglioResult['pending']) =>
+    ({ tenants: [], unassigned: 0, pending, warnings: [] }) as unknown as ConguaglioResult;
+
+  it('keeps an extraordinary instalment out of the amounts, even with a recovery waiting', () => {
+    const list = billsList(
+      input,
+      result([
+        { itemType: 'instalment', itemId: 'i1', reason: 'importo diverso' },
+        { itemType: 'instalment', itemId: 'i2', reason: RECOVERY_WAITING },
+      ]),
+    );
+    expect(list.rows.map((r) => [r.id, r.state])).toEqual([
+      ['i1', 'different'],
+      ['i2', 'excluded'],
+    ]);
+    // Debited with another amount: the date of the debit, not «Scade il».
+    expect(list.rows[0]?.debitDates).toEqual(['2026-10-09']);
+    expect(list.total).toEqual({ amount: 36200, count: 1 });
+    expect(list.waiting).toEqual({ amount: 36200, count: 1 });
+  });
+
+  it('says to check a reason of the core it does not know, and to verify an unverified item', () => {
+    const list = billsList(
+      input,
+      result([
+        {
+          itemType: 'instalment',
+          itemId: 'i1',
+          reason: 'parte della proprietà maggiore della rata',
+        },
+        { itemType: 'instalment', itemId: 'i2', reason: UNVERIFIED },
+      ]),
+    );
+    expect(list.rows.map((r) => r.state)).toEqual(['check', 'unchecked']);
+  });
+});

@@ -457,6 +457,15 @@ describe('runOutgoing and confirmOutgoing (plan 3c, task 6, question 1)', () => 
       });
     });
 
+    it('a rule that ended before holds its days: the next one starts on the movement (plan 63)', async () => {
+      const store = await storeWith(tx('n', '2028-03-10', -4200, supplier));
+      await put(store, 'movementRule', [rule('rule-a', 'altro', { validTo: '2028-02-09' })]);
+      await confirm(store, 'p-uscita-n', 'utenze');
+      expect((await rules(store)).find((r) => r.id === 'rule-n')).toMatchObject({
+        validFrom: '2028-03-10',
+      });
+    });
+
     it('older movement imported later: a rule valid from after its date does not count', async () => {
       const store = await storeWith(tx('old', '2028-01-10', -4200, supplier));
       await put(store, 'movementRule', [

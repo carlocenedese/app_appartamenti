@@ -1,22 +1,37 @@
 /**
  * «Notifiche» (plan 31, asked by user1 on 30 November 2026; not drawn in Figma yet): what Robin
  * did by itself and the latest changes of the group, from the journal, with «Annulla» on a bill
- * registered by itself (its PDF goes back to Da_smistare), and the updates of the app. A view
- * and its data: the journal lines are the core's Italian summaries, never command-line text.
+ * registered by itself (its PDF goes back to Da_smistare) and on what a person wrote in
+ * «Scadenze e pagamenti» (plan 44), «Saldo tra conti» (plan 46) or confirmed in «Da rivedere»
+ * (a transfer, plan 47; an outgoing, plan 48), and the updates of the app.
+ * A view and its data: the journal lines are the core's Italian summaries, never command-line
+ * text.
  */
 import {
   ApartmentSchema,
+  BillMatchSchema,
   BillSchema,
+  ClosedPeriodError,
+  ClosingUndoError,
   InstalmentSchema,
+  MovementClassSchema,
   PaymentSchema,
+  TransferSchema,
+  UnreadableRecordsError,
   billFileMove,
+  cancelAutomaticClass,
+  cancelAutomaticMatch,
   cancelAutomaticPayment,
+  cancelAutomaticTransfer,
   latestOperationByPath,
   liveUsers,
   loadAll,
   readJournal,
   recordPath,
   undoBillImport,
+  undoBlockedBy,
+  undoOperation,
+  undoTargetOf,
 } from '@bollette/core';
 import type { Operation } from '@bollette/core';
 import type { Store } from '@bollette/core';
@@ -34,19 +49,102 @@ const RECONCILE_RUNS = new Set([
   'outgoing.reconcile',
 ]);
 /**
- * The runs «Annulla» is offered for: their payments are cancelled one by one (R121), so their
- * transfers go back to «Da rivedere» and are never automatic again (R118). Undoing the whole run
- * would not do: the next opening would write it again. The outgoings wait for their screen (16):
- * cancelled, they would leave the app; the matching and the transfers have no such cancel in the
- * core yet (R422).
+ * The runs «Annulla» is offered for, each with the kind of record it writes: what it wrote is
+ * cancelled one by one (R121 for the payments, plan 48 for the outgoings, plan 64 for the matches
+ * and the transfers), so the movements go back to «Da rivedere» and are never automatic again (R118).
+ * Undoing the whole run would not do: the next opening would write it again.
  */
-const RECONCILE_AUTO = new Set(['income.reconcile']);
+type RunKind = 'payment' | 'movementClass' | 'match' | 'transfer';
+const RECONCILE_AUTO: ReadonlyMap<string, RunKind> = new Map([
+  ['match.reconcile', 'match'],
+  ['transfer.reconcile', 'transfer'],
+  ['income.reconcile', 'payment'],
+  ['outgoing.reconcile', 'movementClass'],
+]);
+/** A repayment recorded by hand in «Saldo tra conti» (plan 46). */
+const MANUAL_TRANSFER = 'transfer.manual';
+/** A transfer read from a statement, confirmed in «Da rivedere · Movimenti» (plan 47). */
+const CONFIRMED_TRANSFER = 'transfer.confirm';
+/** An outgoing classified in «Da rivedere · Movimenti» (plan 48); its rule goes with it. */
+const CONFIRMED_CLASS = 'outgoing.confirm';
+/** A debit matched by a person (plan 65). */
+const CONFIRMED_MATCH = 'match.confirm';
+/** Rents recorded, corrected or taken off by hand (plan 66). */
+const PAYMENTS = ['payment.manual', 'payment.correct', 'payment.detach'];
+/** An outgoing registered as paid to a tenant (plan 54). */
+const TENANT_PAYMENT = 'outgoing.tenant';
+/** An apartment added, with its account, contract and tenants (plan 57). */
+const NEW_APARTMENT = [
+  'apartment.save',
+  'account.save',
+  'contract.save',
+  'tenant.save',
+  'tenancy.save',
+];
+/** A takeover recorded on the page of a tenant (plan 56). */
+const TAKEOVER = 'tenancy.takeover';
+/** Documents and instalments of the condominium typed in its tab (plan 60). */
+const CONDO = ['condo.document', 'condo.instalment'];
+/** What a person took away (plan 63). */
+const REMOVED = [
+  'payable.remove',
+  'tax.estimate-remove',
+  'tax.assign-remove',
+  'imu.remove',
+  'outgoing.rule-remove',
+  'imu.rule-remove',
+];
+const SETTINGS = ['settings.save', 'consumption.settings', 'legal-rate.save'];
+/**
+ * What a person wrote in «Scadenze e pagamenti» (plan 44) and in «Saldo tra conti» (plan 46):
+ * the core has no other way to take back an item added or marked paid by mistake, or a
+ * repayment, than the undo of its operation.
+ */
+const BY_HAND = new Set([
+  'payable.save',
+  'payable.repeat',
+  'payable.paid',
+  MANUAL_TRANSFER,
+  CONFIRMED_TRANSFER,
+  CONFIRMED_CLASS,
+  CONFIRMED_MATCH,
+  // «Tasse e stime» (plan 50).
+  'tax.estimate',
+  'tax.copy',
+  'tax.confirm',
+  // «IMU dell'anno» (plan 51).
+  'imu.expected',
+  'imu.assign',
+  // A «Tasse» debit assigned to cedolare or registro (plan 53).
+  'tax.assign',
+  TENANT_PAYMENT,
+  TAKEOVER,
+  ...NEW_APARTMENT,
+  ...CONDO,
+  // The numbers of «Impostazioni» (plan 55).
+  ...SETTINGS,
+  ...REMOVED,
+  ...PAYMENTS,
+]);
 
-/** The ids of the payments an automatic run wrote. */
-function runPayments(operation: Operation): string[] {
+/**
+ * A correction of a condominium instalment (command line only): its undo would put the old amount
+ * back under the debits matched since, which the core does not check. A new one is refused then.
+ */
+const correctsInstalment = (operation: Operation): boolean =>
+  operation.kind === 'condo.instalment' &&
+  operation.changes.some(
+    (c) => c.before !== undefined && (c.before as { deleted?: boolean }).deleted !== true,
+  );
+
+/** A record of a closed period: it stays. */
+const CLOSED = { status: 'refused', reason: 'closed-period' } as const;
+
+/** The ids of the records of `kind` an automatic run wrote. */
+function runRecords(operation: Operation, kind: RunKind): string[] {
   return operation.changes.flatMap((c) => {
     const id = (c.after as { id?: string } | undefined)?.id;
-    return id !== undefined && c.path === recordPath('payment', id) ? [id] : [];
+    return id !== undefined && c.path === recordPath(kind, id) ? [id] : [];
   });
 }
 
@@ -60,14 +158,23 @@ export interface RecentOperation {
   /** Done by Robin when the folder was read, not by a person. */
   automatic: boolean;
   /**
-   * «Annulla» is offered: a bill registered by itself that is still there, or a run of the
-   * incomes with a payment still as it wrote it.
+   * «Annulla» is offered: a bill registered by itself that is still there, a run of the incomes
+   * or of the outgoings with something still as it wrote it, or a write by hand (`BY_HAND`) still
+   * in force.
    */
   undoable: boolean;
 }
 
-/** The latest `limit` operations, newest first, with who made them. */
-export async function recentOperations(store: Store, limit = 30): Promise<RecentOperation[]> {
+/** The operations «Mostra altre» adds each time. */
+export const OPERATIONS_STEP = 100;
+
+/**
+ * The latest `limit` operations, newest first, with who made them.
+ */
+export async function recentOperations(
+  store: Store,
+  limit = OPERATIONS_STEP,
+): Promise<RecentOperation[]> {
   const users = await liveUsers(store);
   const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
   const live = new Set(
@@ -75,6 +182,9 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
       ...(await loadAll(store, 'bill', BillSchema)).records,
       ...(await loadAll(store, 'instalment', InstalmentSchema)).records,
       ...(await loadAll(store, 'payment', PaymentSchema)).records,
+      ...(await loadAll(store, 'movementClass', MovementClassSchema)).records,
+      ...(await loadAll(store, 'match', BillMatchSchema)).records,
+      ...(await loadAll(store, 'transfer', TransferSchema)).records,
     ].map((r) => r.id),
   );
   const { operations } = await readJournal(store);
@@ -84,6 +194,7 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
     .slice(0, limit)
     .map((operation) => {
       const automatic = AUTO.has(operation.kind) || RECONCILE_RUNS.has(operation.kind);
+      const written = RECONCILE_AUTO.get(operation.kind);
       const ids = operation.changes.map((c) => (c.after as { id?: string } | undefined)?.id);
       return {
         id: operation.id,
@@ -93,21 +204,47 @@ export async function recentOperations(store: Store, limit = 30): Promise<Recent
           const name = apartments.find((a) => a.id === operation.apartmentId)?.name;
           return name === undefined ? {} : { apartmentName: name };
         })(),
-        summary: operation.summary,
+        // The reason of a correction is for who reads the journal (plan 66).
+        summary:
+          PAYMENTS.includes(operation.kind) && operation.reason !== undefined
+            ? `${operation.summary} Motivo: ${operation.reason}`
+            : operation.summary,
         automatic,
-        // Something it wrote is still there (a run: a payment of its own).
-        undoable: RECONCILE_AUTO.has(operation.kind)
-          ? runPayments(operation).some(
-              (id) => live.has(id) && latest.get(recordPath('payment', id))?.id === operation.id,
-            )
-          : AUTO.has(operation.kind) && ids.some((id) => id !== undefined && live.has(id)),
+        // Something it wrote is still there (a run: a payment or a class of its own).
+        undoable: BY_HAND.has(operation.kind)
+          ? // In force and never undone. A later change of the same item is refused by the core
+            // when asked, and said in the row.
+            undoTargetOf(operations, operation)?.id === operation.id &&
+            !correctsInstalment(operation)
+          : written !== undefined
+            ? runRecords(operation, written).some(
+                (id) => live.has(id) && latest.get(recordPath(written, id))?.id === operation.id,
+              )
+            : AUTO.has(operation.kind) && ids.some((id) => id !== undefined && live.has(id)),
       };
     });
 }
 
 /** Nothing was written: the page stays as it is, with the reason under the button. */
 export const undoWrote = (result: UndoAutomaticResult): boolean =>
-  result !== 'refused' && result !== 'refused-run';
+  result !== 'refused' &&
+  result !== 'refused-run' &&
+  result !== 'refused-change' &&
+  result !== 'refused-giro' &&
+  result !== 'refused-match' &&
+  result !== 'refused-payment' &&
+  result !== 'refused-class' &&
+  result !== 'refused-class-change' &&
+  result !== 'refused-class-tax' &&
+  result !== 'refused-tax' &&
+  result !== 'refused-tax-payment' &&
+  result !== 'refused-tenant-payment' &&
+  result !== 'refused-settings' &&
+  result !== 'refused-removal' &&
+  result !== 'refused-takeover' &&
+  result !== 'refused-record' &&
+  result !== 'refused-imu' &&
+  result !== 'refused-imu-f24';
 
 export type UndoAutomaticResult =
   | 'undone'
@@ -117,32 +254,205 @@ export type UndoAutomaticResult =
   | 'undone-empty-left'
   /** The core refused: a payment found for it, a folder not consistent, a file of several bills. */
   | 'refused'
-  /** The payments of an automatic run cancelled: their transfers back in «Da rivedere». */
+  /** What an automatic run wrote, cancelled: its movements back in «Da rivedere». */
   | 'undone-run'
   /** Some of them only: the others were changed since, or something depends on them. */
   | 'partial-run'
   /** None of them: changed since, something depends on them, or the folder to repair. */
-  | 'refused-run';
+  | 'refused-run'
+  /** A write of «Scadenze e pagamenti» taken back: the item is as it was before. */
+  | 'undone-change'
+  /** The same, of an item that the operation had made: it is no longer there. */
+  | 'undone-new'
+  /** A repayment recorded by hand taken back («Saldo tra conti»). */
+  | 'undone-transfer'
+  /** An outgoing classified in «Da rivedere» taken back, with its rule: it is to classify again. */
+  | 'undone-class'
+  /** Not taken back: something live points at what it wrote (the classes of its rule). */
+  | 'refused-class'
+  /** A match confirmed by a person taken back, or held by what came after. */
+  | 'undone-match'
+  | 'refused-match'
+  /** A rent written by hand taken back: as before, or not (changed or used since). */
+  | 'undone-payment'
+  | 'refused-payment'
+  /** A transfer confirmed in «Da rivedere» taken back: it is to confirm again. */
+  | 'undone-giro'
+  /** Not taken back: undone already, its other movement tied to it since, or the folder to repair. */
+  | 'refused-giro'
+  /** Not taken back: the item was changed since, or the folder is to repair. */
+  | 'refused-change'
+  /** «Tasse e stime» (plan 50): estimates (typed or copied) or a confirmation taken back. */
+  | 'undone-estimate'
+  | 'undone-confirmation'
+  /** Not taken back: the same estimate or confirmation was written again since. */
+  | 'refused-tax'
+  /** «IMU dell'anno» (plan 51) taken back: as it was before, or (`-new`) no longer there. */
+  | 'undone-imu'
+  | 'undone-imu-new'
+  /** Not taken back: changed since, or an F24 is on one of its rates. */
+  | 'refused-imu'
+  /** The F24 of an IMU rate (plan 52). */
+  | 'undone-imu-f24'
+  | 'refused-imu-f24'
+  /** The parts of a «Tasse» debit (plan 53) taken back: as before, or (`-new`) none again. */
+  | 'undone-tax-payment'
+  | 'undone-tax-payment-new'
+  | 'refused-tax-payment'
+  /** A payment to a tenant (plan 54). */
+  | 'undone-tenant-payment'
+  | 'refused-tenant-payment'
+  /** The numbers of «Impostazioni» (plan 55). */
+  | 'undone-settings'
+  | 'refused-settings'
+  /** Something taken away (plan 63) is back. */
+  | 'undone-removal'
+  | 'refused-removal'
+  /** A takeover (plan 56). */
+  | 'undone-takeover'
+  | 'refused-takeover'
+  /** A part of a new apartment (plan 57) taken back. */
+  | 'undone-record'
+  /** Not taken back: something else leans on it, or it was changed since. */
+  | 'refused-record'
+  /** A classification not taken back: its movement is assigned to a tax. */
+  | 'refused-class-tax'
+  /** Not taken back: undone already, or it or its rule was changed or removed since. */
+  | 'refused-class-change';
 
-/** Undoes the registration made by itself in `operationId`, and brings its PDF back. */
+/**
+ * Undoes `operationId`: a registration made by itself (its PDF goes back), the payments of an
+ * automatic run, or a write by hand (`BY_HAND`).
+ */
 export async function undoAutomatic(
   store: Store & Pick<TauriStore, 'moveFile'>,
   operationId: string,
   who: { profileId: string; clock: () => string; newId: () => string },
 ): Promise<UndoAutomaticResult> {
   const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
-  if (operation !== undefined && RECONCILE_AUTO.has(operation.kind)) {
+  const written = operation === undefined ? undefined : RECONCILE_AUTO.get(operation.kind);
+  if (operation !== undefined && written !== undefined) {
     // One by one, as `annulla-pagamento-auto`: each refused alone when changed since.
     let cancelled = 0;
     let refused = 0;
-    for (const id of runPayments(operation)) {
-      const result = await cancelAutomaticPayment(store, id, who.profileId, who.clock, who.newId);
+    for (const id of runRecords(operation, written)) {
+      const cancel = {
+        payment: cancelAutomaticPayment,
+        movementClass: cancelAutomaticClass,
+        match: cancelAutomaticMatch,
+        transfer: cancelAutomaticTransfer,
+      }[written];
+      // The class of a movement is `mc-<transactionId>` (the schema says so).
+      const of = written === 'movementClass' ? id.replace(/^mc-/, '') : id;
+      const result = await cancel(store, of, who.profileId, who.clock, who.newId).catch(
+        (error: unknown) => {
+          // The period is closed: that one stays, the others go.
+          if (error instanceof ClosedPeriodError) return CLOSED;
+          throw error;
+        },
+      );
       // Already gone (cancelled before, or by hand): nothing to do for it.
       if (result.status === 'cancelled') cancelled += 1;
-      else if (result.reason !== 'unknown-payment') refused += 1;
+      else if (!result.reason.startsWith('unknown-')) {
+        refused += 1;
+      }
     }
     if (cancelled === 0) return 'refused-run';
     return refused === 0 ? 'undone-run' : 'partial-run';
+  }
+  if (operation !== undefined && correctsInstalment(operation)) return 'refused-record';
+  if (operation !== undefined && BY_HAND.has(operation.kind)) {
+    // A confirmed transfer changes only when Robin ties its other movement to it, and stays held once
+    // that movement is taken off: its purpose changes by confirming the movement again (plan 64).
+    // The estimates and the confirmations; the parts of a debit have their own words.
+    const tax = operation.kind.startsWith('tax.') && operation.kind !== 'tax.assign';
+    const refused = PAYMENTS.includes(operation.kind)
+      ? 'refused-payment'
+      : REMOVED.includes(operation.kind)
+        ? 'refused-removal'
+        : operation.kind === CONFIRMED_TRANSFER
+          ? 'refused-giro'
+          : operation.kind === CONFIRMED_MATCH
+            ? 'refused-match'
+            : NEW_APARTMENT.includes(operation.kind) || CONDO.includes(operation.kind)
+              ? 'refused-record'
+              : operation.kind === TENANT_PAYMENT
+                ? 'refused-tenant-payment'
+                : operation.kind === TAKEOVER
+                  ? 'refused-takeover'
+                  : SETTINGS.includes(operation.kind)
+                    ? 'refused-settings'
+                    : operation.kind === 'tax.assign'
+                      ? 'refused-tax-payment'
+                      : tax
+                        ? 'refused-tax'
+                        : operation.kind === 'imu.expected'
+                          ? 'refused-imu'
+                          : operation.kind === 'imu.assign'
+                            ? 'refused-imu-f24'
+                            : 'refused-change';
+    try {
+      // The guards of the core's own command (`annulla-riconciliazione`): nothing live may
+      // point at what the operation wrote.
+      const blockers = await undoBlockedBy(store, operation.id);
+      if (blockers.length > 0) {
+        // A classification with its rule is held by the outgoings the rule classified since:
+        // those go first, each run from its own row. Any other refusal of it (a later
+        // classification that changed its rule, an undo already made) is the ordinary one.
+        // The parts of a tax written on its movement (`taxp-<movement>`) hold it too.
+        if (operation.kind !== CONFIRMED_CLASS) return refused;
+        return blockers.every((id) => id.startsWith('taxp-'))
+          ? 'refused-class-tax'
+          : 'refused-class';
+      }
+      await undoOperation(store, operation.id, who.profileId, who.clock, who.newId);
+    } catch (error) {
+      // What the core refuses without writing, told apart as its command does: undone already,
+      // changed since, a record not as the journal left it; and a folder with a record that
+      // cannot be read, where trying again never helps. Anything else is a failure, said as
+      // such by the page.
+      const text = error instanceof Error ? error.message : '';
+      if (
+        error instanceof ClosingUndoError ||
+        // A payment of a closed period is undone only once the period is open again (F5).
+        ((PAYMENTS.includes(operation.kind) ||
+          operation.kind === TENANT_PAYMENT ||
+          operation.kind === CONFIRMED_MATCH ||
+          operation.kind === TAKEOVER ||
+          NEW_APARTMENT.includes(operation.kind) ||
+          CONDO.includes(operation.kind)) &&
+          error instanceof ClosedPeriodError) ||
+        error instanceof UnreadableRecordsError ||
+        /was already undone|depend on it|^Cannot undo:/.test(text)
+      ) {
+        return operation.kind === CONFIRMED_CLASS ? 'refused-class-change' : refused;
+      }
+      throw error;
+    }
+    if (REMOVED.includes(operation.kind)) return 'undone-removal';
+    if (PAYMENTS.includes(operation.kind)) return 'undone-payment';
+    if (operation.kind === MANUAL_TRANSFER) return 'undone-transfer';
+    if (operation.kind === CONFIRMED_TRANSFER) return 'undone-giro';
+    if (operation.kind === CONFIRMED_CLASS) return 'undone-class';
+    if (operation.kind === CONFIRMED_MATCH) return 'undone-match';
+    if (operation.kind === TENANT_PAYMENT) return 'undone-tenant-payment';
+    if (operation.kind === TAKEOVER) return 'undone-takeover';
+    if (NEW_APARTMENT.includes(operation.kind) || CONDO.includes(operation.kind)) {
+      return 'undone-record';
+    }
+    if (SETTINGS.includes(operation.kind)) return 'undone-settings';
+    // In «Tasse e stime» the «voce» is the row, which stays: its own words.
+    if (tax) return operation.kind === 'tax.confirm' ? 'undone-confirmation' : 'undone-estimate';
+    // An undone creation leaves its record deleted: making it again is still making it.
+    const made = operation.changes.every(
+      (c) => c.before === undefined || (c.before as { deleted?: boolean }).deleted === true,
+    );
+    if (operation.kind === 'imu.expected') return made ? 'undone-imu-new' : 'undone-imu';
+    if (operation.kind === 'imu.assign') return 'undone-imu-f24';
+    if (operation.kind === 'tax.assign') {
+      return made ? 'undone-tax-payment-new' : 'undone-tax-payment';
+    }
+    return made ? 'undone-new' : 'undone-change';
   }
   if (operation === undefined || !AUTO.has(operation.kind)) return 'refused';
   type After = { id?: string; fileHash?: string; fileDocument?: { pages: [number, number] } };
@@ -187,6 +497,8 @@ export interface NotificationsInput {
   /** Resolves when done; the page is drawn again by the caller. */
   onUndo: (operationId: string) => Promise<UndoAutomaticResult>;
   toast: (text: string) => void;
+  /** Draws the page again with more operations; absent: they are all here. */
+  onMore?: () => void;
   /** Where the updates of the app go (inside the app only). */
   updates?: HTMLElement;
 }
@@ -196,9 +508,65 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-not-moved':
     'Registrazione annullata. Il PDF non è tornato in Da_smistare da solo: spostalo tu.',
   'undone-run': 'Annullato: i movimenti tornano in Da rivedere.',
-  'partial-run': 'Annullato in parte: i pagamenti cambiati dopo restano come sono.',
+  'partial-run':
+    'Annullato in parte: quello che è cambiato dopo, da cui dipendono altri dati o che è in un periodo chiuso resta com’è.',
   'refused-run':
-    'Non si può annullare: i pagamenti sono cambiati dopo, o la cartella va controllata.',
+    'Non si può annullare: è cambiato dopo, altri dati dipendono da questi movimenti, il periodo è chiuso, o la cartella va controllata.',
+  'undone-change': 'Annullato: la voce è tornata com’era prima.',
+  'undone-new': 'Annullato: la voce non c’è più.',
+  'undone-transfer': 'Annullato: la restituzione non c’è più.',
+  'undone-giro': 'Annullato: il giroconto torna in Da rivedere.',
+  'undone-class':
+    'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
+  'refused-class':
+    'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
+  'refused-class-change':
+    'Non si può annullare: è già stato annullato, o l’uscita o la regola ricordata qui sono cambiate dopo. Una regola tolta va prima rimessa da qui.',
+  'refused-class-tax':
+    'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima va tolta lì l’assegnazione («Cambia», poi «Togli l’assegnazione»).',
+  'undone-settings': 'Annullato: le impostazioni sono come prima.',
+  'refused-settings':
+    'Non si può annullare: è già stato annullato, questa impostazione è cambiata dopo, o la cartella va controllata.',
+  'undone-removal': 'Annullato: quello che era stato tolto c’è di nuovo.',
+  'refused-removal':
+    'Non si può annullare: è già stato annullato, al suo posto è stato scritto altro o manca quello a cui si riferiva, o la cartella va controllata.',
+  'undone-record': 'Annullato: i dati sono tornati com’erano prima, o non ci sono più.',
+  'undone-takeover':
+    'Annullato: chi esce è di nuovo presente come prima. Il nome di chi entrava resta fra le persone conosciute.',
+  'refused-takeover':
+    'Non si può annullare: è già stato annullato, chi entra ha già pagamenti o dati suoi, il contratto è cambiato dopo, un periodo è chiuso, o la cartella va controllata.',
+  'refused-record':
+    'Non si può annullare: è già stato annullato, altri dati dipendono da questo (prima vanno annullati quelli, dal più recente), è cambiato dopo, un periodo è chiuso, o la cartella va controllata.',
+  'undone-tenant-payment': 'Annullato: il pagamento all’inquilino non c’è più.',
+  'refused-tenant-payment':
+    'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso (prima va riaperto), o la cartella va controllata.',
+  'undone-tax-payment': 'Annullato: l’uscita è assegnata come prima.',
+  'undone-tax-payment-new': 'Annullato: l’uscita non ha più parti assegnate.',
+  'refused-tax-payment':
+    'Non si può annullare: è già stato annullato, l’assegnazione è stata cambiata dopo, o la cartella va controllata.',
+  'undone-match':
+    'Annullato: il movimento torna in Da rivedere, o con la classificazione che aveva.',
+  'refused-match':
+    'Non si può annullare: è già stato annullato, il movimento o la sua commissione sono stati usati dopo (annulla prima quelle righe: annullare «Abbinate le voci» toglie tutti gli abbinamenti di quell’apertura), il periodo è chiuso, o la cartella va controllata.',
+  'undone-payment': 'Annullato: i pagamenti sono tornati com’erano prima.',
+  'refused-payment':
+    'Non si può annullare: è già stato annullato, i pagamenti o il loro movimento sono stati cambiati o rimborsati dopo (annulla prima quelle righe), l’inquilino non ha più una presenza, il periodo è chiuso, o la cartella va controllata.',
+  'refused-giro':
+    'Non si può annullare: è già stato annullato, è cambiato dopo che Robin gli ha collegato l’altro movimento (lo scopo si cambia scollegandolo dalla riga «Riconciliati i giroconti» e confermandolo di nuovo), o la cartella va controllata.',
+  'refused-change':
+    'Non si può annullare: prima vanno annullate le modifiche fatte dopo su questa voce, o la cartella va controllata.',
+  'undone-estimate': 'Annullato: le stime sono tornate com’erano prima.',
+  'undone-confirmation':
+    'Annullato: la differenza è di nuovo da confermare, o vale la conferma di prima.',
+  'undone-imu': 'Annullato: l’IMU di quell’anno è tornata com’era prima.',
+  'undone-imu-new': 'Annullato: l’IMU di quell’anno non c’è più.',
+  'undone-imu-f24': 'Annullato: l’F24 non è più assegnato alla rata.',
+  'refused-imu-f24':
+    'Non si può annullare: è già stato annullato, il movimento o la regola ricordata sono cambiati dopo (una regola tolta va prima rimessa da qui), paga ora anche un’altra voce, o la cartella va controllata.',
+  'refused-imu':
+    'Non si può annullare: è già stato annullato, l’IMU di quell’anno è stata cambiata dopo, una sua rata ha già l’F24, o la cartella va controllata.',
+  'refused-tax':
+    'Non si può annullare: è già stato annullato, prima va annullato quello che è stato scritto dopo sulle stesse stime o sulla stessa conferma, o la cartella va controllata.',
   'undone-empty-left':
     'Registrazione annullata. Il PDF è rimasto nella cartella della bolletta e in Da_smistare ' +
     "c'è un file vuoto con il suo nome: togli il file vuoto e sposta il PDF in Da_smistare.",
@@ -228,8 +596,6 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
 
   const section = el('section', 'home-todo');
   section.append(el('h2', '', 'Registro delle modifiche'));
-  const problem = el('p', 'banner-error');
-  problem.setAttribute('role', 'alert');
   if (input.operations.length === 0) {
     section.append(el('p', 'muted', 'Ancora nessuna modifica.'));
   } else {
@@ -252,6 +618,10 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         const undo = el('button', 'btn btn-small btn-secondary', 'Annulla');
         undo.type = 'button';
         undo.setAttribute('aria-label', `Annulla: ${screenDates(op.summary)}`);
+        // The refusal is said in its row, beside the button, not above the whole list.
+        const problem = el('span', 'field-error');
+        problem.setAttribute('role', 'alert');
+        body.append(problem);
         undo.addEventListener('click', () => {
           undo.disabled = true;
           problem.textContent = '';
@@ -276,7 +646,17 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       }
       list.append(row);
     }
-    section.append(problem, list);
+    section.append(list);
+    const { onMore } = input;
+    if (onMore !== undefined) {
+      const more = el('button', 'btn btn-secondary log-more', 'Mostra altre');
+      more.type = 'button';
+      more.addEventListener('click', () => {
+        more.disabled = true;
+        onMore();
+      });
+      section.append(more);
+    }
   }
 
   const parts: HTMLElement[] = [head];

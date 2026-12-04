@@ -303,8 +303,17 @@ export async function confirmRentExcess(
     'payment',
   );
   const splits = (whole ? rest : excess.targets).map((t) => {
-    const id = `${payment.id}-${t.month}`;
-    const before = state.payments.find((p) => p.id === id);
+    const usual = `${payment.id}-${t.month}`;
+    const there = state.payments.find((p) => p.id === usual);
+    // A person may have given it to another month or tenant since (plan 66): not the one to grow.
+    const other =
+      there !== undefined &&
+      there.deleted !== true &&
+      (there.forMonth !== t.month ||
+        there.tenantId !== payment.tenantId ||
+        there.apartmentId !== payment.apartmentId);
+    const id = other ? `${payment.id}-${newId()}` : usual;
+    const before = other ? undefined : there;
     const after = parseOrThrow(
       PaymentSchema,
       before !== undefined && before.deleted !== true

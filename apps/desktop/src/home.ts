@@ -4,6 +4,7 @@
  * yet (cash balance, recent operations, «Per me») is not drawn (plan 28).
  */
 import type { HomeModel, Level } from './home-model';
+import type { SignKind } from './signs';
 import { routeHash } from './shell';
 import { el } from './view-util';
 
@@ -61,17 +62,32 @@ function summary(model: HomeModel): string {
   return `${things} ${late === 1 ? 'Una è' : `${countWord(late)} sono`} in ritardo.`;
 }
 
-const LEVEL_WORDS: Record<Level, string> = { ok: 'in regola', todo: 'da fare', late: 'in ritardo' };
+export const LEVEL_WORDS: Record<Level, string> = {
+  ok: 'in regola',
+  todo: 'da fare',
+  late: 'in ritardo',
+};
 
-/** The sign of a level: a shape for each meaning, named for screen readers. */
-function sign(level: Level): HTMLElement {
-  const node = el('span', `sign sign-${level}`);
+/** A status sign of `kind` (`sign-<kind>` in the style), named `word` for screen readers. */
+export function mark(kind: Exclude<SignKind, 'dash'>, word: string): HTMLElement {
+  const node = el('span', `sign sign-${kind}`);
   node.setAttribute('role', 'img');
-  node.setAttribute('aria-label', LEVEL_WORDS[level]);
+  node.setAttribute('aria-label', word);
   return node;
 }
 
-function placeholder(className: string): HTMLElement {
+/** A dash in place of a sign, named `word` for screen readers. */
+export function dash(word: string): HTMLElement {
+  const node = el('span', 'dash', '—');
+  node.setAttribute('role', 'img');
+  node.setAttribute('aria-label', word);
+  return node;
+}
+
+/** The sign of a level: a shape for each meaning, named for screen readers. */
+export const sign = (level: Level): HTMLElement => mark(level, LEVEL_WORDS[level]);
+
+export function placeholder(className: string): HTMLElement {
   const node = el('div', `placeholder ${className}`);
   node.setAttribute('aria-hidden', 'true');
   return node;
@@ -104,11 +120,11 @@ const ERRORS = {
   ],
   failed: [
     'Qualcosa non ha funzionato',
-    'Robin non è riuscito a preparare la Home. Riprova; se succede ancora, aggiorna Robin.',
+    'Robin non è riuscito a preparare la pagina. Riprova; se succede ancora, aggiorna Robin.',
   ],
 } as const;
 
-function failure(state: Extract<HomeState, { kind: 'error' }>): HTMLElement {
+export function failure(state: Extract<HomeState, { kind: 'error' }>): HTMLElement {
   const box = el('section', 'page-error');
   const robin = el('span', 'robin-problem');
   robin.setAttribute('aria-hidden', 'true');
@@ -200,7 +216,9 @@ function ready(model: HomeModel): HTMLElement[] {
 export function renderHome(outlet: HTMLElement, input: HomeInput): void {
   const { state } = input;
   outlet.classList.add('home');
-  outlet.toggleAttribute('aria-busy', state.kind === 'loading');
+  // «true» in words: an empty `aria-busy` reads as false.
+  if (state.kind === 'loading') outlet.setAttribute('aria-busy', 'true');
+  else outlet.removeAttribute('aria-busy');
 
   const head = el('header', 'page-head');
   const text = el('div', 'page-head-text');

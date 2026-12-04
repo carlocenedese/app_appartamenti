@@ -48,7 +48,7 @@ describe('the Excel commands (plan 26)', () => {
     expect(tenants.path).toBe('Nord/2026-27/Excel/Conguaglio_Nord_2026-27.xlsx');
     const built = tenants.build();
     expect(sha(built.bytes)).toBe(
-      '973fddfcad931ea3535da5ed29e5ee25733973aeb05b8788df69f9977ba4f76d',
+      '4e70f789cf3a55d0fed7777c9115c5fd2d663ec7ac0e12286e645b0d6419a8c6',
     );
     expect(built.body).toEqual({
       status: 'written',
@@ -61,12 +61,12 @@ describe('the Excel commands (plan 26)', () => {
     });
     const owners = (await conguaglioExcelCommand(store, { ...query, owners: true })).build();
     expect(sha(owners.bytes)).toBe(
-      '0c65041a20553f1bf87b4b534b8a0c8dd6ab7c20cd7ed59a8fa0ea7b67dac79a',
+      '4cd33686a76ed4031f41422101ab07dab52282cb0deb75be24a44f913ab564cf',
     );
     expect(owners.body).toMatchObject({ sheets: 1, items: 1, pending: 0 });
     const tax = await taxExcelCommand(store, { year: '2026', today: '2026-11-20' });
     expect(sha(tax.build().bytes)).toBe(
-      '5f1acb5ebb248a95d460026fd42ffdcb0faf2fe01e738df98613fdfd0b9c013e',
+      'c089f4afe125419c3a6a7a70e6e536d1137d2014e06aacbcbbc25469e9ca4d3d',
     );
     expect(tax.build().body).toEqual({
       status: 'written',
