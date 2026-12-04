@@ -49,7 +49,9 @@ describe('loadExcelPage', () => {
     const { store } = await trial();
     expect(await loadExcelPage(store, { apartmentId: 'no', today })).toEqual({ status: 'missing' });
     await store.writeJsonAtomic('_app/dati/contract/rotto.json', { id: 'rotto' });
-    expect((await loadExcelPage(store, { apartmentId: FLAT, today })).status).not.toBe('loaded');
+    expect(await loadExcelPage(store, { apartmentId: FLAT, today })).toEqual({
+      status: 'unreadable',
+    });
   });
 });
 
@@ -82,15 +84,26 @@ describe('renderExcel', () => {
     expect(actions.toast).toHaveBeenCalledWith('fatto');
     expect(actions.reload).toHaveBeenCalled();
   });
-  it('a file already there cannot be created again, also after a refusal', async () => {
+  it('a file already there cannot be created again; a refusal reads the page again', async () => {
     const write = vi.fn(() => Promise.resolve({ ok: false as const, text: 'no' }));
     const { actions, buttons, outlet } = draw([true, false], { write });
     expect(buttons.map((b) => b.disabled)).toEqual([true, false]);
     expect(outlet.textContent).toContain('sposta o rinomina');
     buttons[1]?.click();
     await settle();
-    expect(buttons.map((b) => b.disabled)).toEqual([true, false]);
-    expect(actions.reload).not.toHaveBeenCalled();
+    expect(actions.toast).toHaveBeenCalledWith('no');
+    expect(actions.reload).toHaveBeenCalled();
+  });
+  it('changes the period, and keeps the keyboard on it', () => {
+    const { actions, outlet } = draw([false, false]);
+    const node = outlet.querySelector('select');
+    expect(document.activeElement).not.toBe(node);
+    node?.dispatchEvent(new Event('change'));
+    expect(actions.period).toHaveBeenCalledWith(node?.value);
+    const data = demoExcel(FLAT);
+    if (data.status !== 'loaded') throw new Error(data.status);
+    renderExcel(outlet, { kind: 'ready', view: data.view, actions, focusPeriod: true });
+    expect(document.activeElement).toBe(outlet.querySelector('select'));
   });
   it('says when something fails, and tells an apartment with no period', async () => {
     const { actions, buttons } = draw([false, false], { write: () => Promise.reject(new Error()) });

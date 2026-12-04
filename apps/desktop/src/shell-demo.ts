@@ -1132,7 +1132,7 @@ export async function showShellDemo(): Promise<void> {
             actions: {
               write: (owners) =>
                 io === undefined
-                  ? Promise.resolve({ ok: false, text: NO_FILES })
+                  ? Promise.resolve({ ok: false, text: DEV_ONLY })
                   : writeExcel(io, {
                       apartmentId,
                       periodLabel: view.label,
@@ -1144,7 +1144,7 @@ export async function showShellDemo(): Promise<void> {
                 showExcel(outlet, apartmentId, true);
               },
               toast,
-              reload: retry,
+              reload: () => showExcel(outlet, apartmentId, true),
             },
           });
         } else if (

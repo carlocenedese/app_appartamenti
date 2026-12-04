@@ -50,8 +50,8 @@ function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => voi
     actions.write(owners).then(
       (outcome) => {
         actions.toast(outcome.text);
-        if (outcome.ok) actions.reload();
-        else busy(false);
+        // Also after a refusal: the file may be there by now, whole or not.
+        actions.reload();
       },
       () => {
         actions.toast(AGAIN);

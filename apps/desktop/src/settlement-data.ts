@@ -531,6 +531,7 @@ export function excelText(result: DocumentResult): ActionOutcome {
     'settlement-input': 'Il conguaglio di questo periodo non si può calcolare: controlla le rate.',
     'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
     'ambiguous-period': 'Due contratti danno a questo periodo date diverse: controlla i contratti.',
+    'bad-periods': 'Le date del periodo non si possono usare: controlla i contratti.',
     'bad-default-folder':
       "La cartella dell'Excel non si può usare: controlla che non ci sia un file con lo stesso nome.",
     'write-interrupted':
