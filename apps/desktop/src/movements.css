@@ -14,6 +14,8 @@
   height: var(--pulsante-altezza-piccolo);
 }
 .table-wrap {
+  /* The hidden words of a header (absolute) stay inside the box that scrolls. */
+  position: relative;
   border: 1px solid var(--neutri-filo);
   border-radius: var(--raggio-grande);
   background: var(--neutri-superficie);
@@ -107,4 +109,46 @@
   width: 18px;
   height: 18px;
   margin-top: 2px;
+}
+/* The box of a row: 18 px inside a target of 32 (REGOLE §6). */
+.shell .check-target {
+  display: grid;
+  place-items: center;
+  width: var(--bersaglio-riga);
+  height: var(--bersaglio-riga);
+  cursor: pointer;
+}
+.shell .table input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+/* The row the panel «Effetto della conferma» is about. */
+.shell .table tr.current > td {
+  background: var(--neutri-incavo);
+}
+/* The arrow of a row that opens: an empty inline span has no size of its own. */
+.shell .table .action .icon {
+  display: inline-block;
+  vertical-align: middle;
+}
+/* A row of the panel hidden by a choice (the rule of an F24) is not there: it is a flex box. */
+.effect [hidden] {
+  display: none;
+}
+/* A transfer to confirm (plan 47): a warning in the panel, in the colours of «da fare». */
+.giro-warning {
+  padding: var(--spazio-8) var(--spazio-12);
+  border-radius: var(--raggio-medio);
+  background: var(--stato-da-fare-fondo);
+  color: var(--stato-da-fare-testo);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+/* At the smallest window the table fits: tighter cells, no sideways scroll (as the payables). */
+@media (max-width: 1200px) {
+  .shell .movements-table th,
+  .shell .movements-table td {
+    padding-inline: var(--spazio-8);
+  }
 }

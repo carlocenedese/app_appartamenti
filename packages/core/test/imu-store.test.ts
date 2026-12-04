@@ -121,6 +121,25 @@ describe('setImuYear (plan 3d, task 1)', () => {
     expect((await years(store))[0]).toMatchObject({ annualTotal: 130000 });
   });
 
+  it('one F24 is of one taxpayer (answer 12 of 4 Dec 2026); a typing difference is no other', async () => {
+    const store = await apartments();
+    await put(store, 'apartment', [
+      { ...apartment('app-b'), locatore: ' Locatore fittizio ' },
+      { ...apartment('app-c'), locatore: 'Altro locatore' },
+    ]);
+    await save(store, aptA());
+    expect(await save(store, aptA({ apartmentId: 'app-b' }), 'b')).toMatchObject({
+      status: 'saved',
+    });
+    expect(await save(store, aptA({ apartmentId: 'app-c' }), 'c')).toEqual({
+      status: 'refused',
+      reason: 'mixed-taxpayers',
+    });
+    expect(await save(store, aptA({ apartmentId: 'app-c', f24Group: 'app-c' }), 'd')).toMatchObject(
+      { status: 'saved' },
+    );
+  });
+
   it('refusals write nothing', async () => {
     const store = await apartments();
     await save(store, aptA());
@@ -504,6 +523,39 @@ describe('assignImuF24 (plan 3d, task 2)', () => {
       await expect(undoOperation(store, 'b-1', 'p1', clock, ids('u'))).rejects.toThrow(
         /depend on it/,
       );
+    });
+
+    it('a rule that ended before holds its days: the next one starts on the movement (plan 63)', async () => {
+      const store = await f24Store();
+      await put(store, 'imuRule', [
+        {
+          ...base,
+          id: 'imur-old',
+          accountId: 'acc-app-a',
+          f24Group: 'app-c',
+          validTo: '2026-01-31',
+        },
+      ]);
+      await remember(store, {}, 'b');
+      expect((await rules(store)).find((r) => r.id === 'imur-f')?.validFrom).toBe('2026-06-14');
+    });
+
+    it('a rule that starts later ends the new one the day before', async () => {
+      const store = await f24Store();
+      await put(store, 'imuRule', [
+        {
+          ...base,
+          id: 'imur-later',
+          accountId: 'acc-app-a',
+          f24Group: 'app-c',
+          validFrom: '2026-06-20',
+        },
+      ]);
+      await remember(store, {}, 'b');
+      expect((await rules(store)).find((r) => r.id === 'imur-f')).toMatchObject({
+        validFrom: '2026-06-14',
+        validTo: '2026-06-19',
+      });
     });
 
     it('a rule of another group starting on the movement is rule-conflict-dates, nothing written', async () => {

@@ -4,6 +4,7 @@ import {
   PaymentSchema,
   TenancySchema,
   cedolareExpected,
+  cedolareOnRents,
   cedolareRateForYear,
   cents,
   contractChecks,
@@ -466,6 +467,59 @@ describe('cedolare estimate (user1, question 1 of plan 7, R182)', () => {
         '2026',
       ),
     ).toBeUndefined();
+  });
+
+  it('rule 7: the cedolare «ripartita» on the rents collected, year by year', () => {
+    const stay = TenancySchema.parse({
+      id: 't',
+      v: 1,
+      rev: 1,
+      apartmentId: 'app-a',
+      tenantId: 'a',
+      room: 'A',
+      from: '2025-12',
+      to: '2026-02',
+      monthlyRent: 33333,
+      monthlyForfait: 3000,
+    });
+    const paid = (id: string, forMonth: string, amount: number, extra = {}) =>
+      PaymentSchema.parse({
+        id,
+        v: 1,
+        rev: 1,
+        apartmentId: 'app-a',
+        tenantId: 'a',
+        date: `${forMonth}-05`,
+        forMonth,
+        amount,
+        confirmed: true,
+        kind: 'canone',
+        source: 'manual',
+        ...extra,
+      });
+    const share = (over: Record<string, unknown> = {}) =>
+      cedolareOnRents({
+        apartmentId: 'app-a',
+        contracts: [makeContract('a', { taxRegime: 'cedolare', cedolareRateBp: 1050 })],
+        tenancies: [stay],
+        payments: [
+          // Rent, flat charge and an excess: only the rent.
+          paid('1', '2025-12', 40000),
+          paid('2', '2026-01', 33333),
+          // A part, one to verify, the deposit and another apartment: only the part.
+          paid('3', '2026-02', 10000),
+          paid('4', '2026-02', 5000, { confirmed: false }),
+          paid('5', '2026-02', 50000, { kind: 'caparra' }),
+          paid('6', '2026-02', 9000, { apartmentId: 'app-b' }),
+        ],
+        months: ['2025-12', '2026-01', '2026-02'].map(yearMonth),
+        ...over,
+      });
+    // 333,33 × 10,5% = 34,9997 and 433,33 × 10,5% = 45,4997: one rounding a year.
+    expect(share()).toBe(3500 + 4550);
+    expect(share({ contracts: [makeContract('a', { taxRegime: 'ordinario' })] })).toBeUndefined();
+    // Nothing collected: nothing, whatever the rate.
+    expect(share({ contracts: [], payments: [] })).toBe(0);
   });
 
   it('a mixed year gives no estimate: ordinario or no rate on any live contract (R182)', () => {

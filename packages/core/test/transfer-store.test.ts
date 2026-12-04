@@ -11,10 +11,13 @@ import {
   loadAll,
   movementUses,
   readJournal,
+  cancelAutomaticTransfer,
+  commitChange,
   recordManualTransfer,
   recordPath,
   recordSchemas,
   runTransfers,
+  undoBlockedBy,
   undoOperation,
 } from '../src/index';
 import type { RecordKind, TransferPurpose } from '../src/index';
@@ -72,7 +75,7 @@ const confirm = (
   store: MemoryStore,
   proposalId: string,
   purpose: TransferPurpose = 'saldo',
-  extra: { otherLegId?: string; rememberPair?: boolean; legIds?: string[] } = {},
+  extra: Partial<Parameters<typeof confirmTransfer>[1]> = {},
   prefix = 'c',
 ) =>
   confirmTransfer(
@@ -322,6 +325,139 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
     expect(back).toMatchObject({ id: 'tr-i', inTransactionId: 'i' });
     expect(back).not.toHaveProperty('outTransactionId');
     expect(Object.fromEntries(await usesOf(store))).toEqual({ i: ['giroconto'] });
+  });
+
+  it('a late leg: completes the transfer, or is another one, as the person says (plan 67)', async () => {
+    const late = async () => {
+      const store = await storeWith(tx('i', 'acc-app-a', '2027-04-20', 20000, APT_B));
+      await confirm(store, 'p-giro-i');
+      await put(store, 'transaction', [april[0] as ReturnType<typeof tx>]);
+      expect(await run(store)).toMatchObject({
+        written: 0,
+        completed: 0,
+        proposals: [{ id: 'p-giro-o', reason: 'late-leg', completes: 'tr-i' }],
+      });
+      return store;
+    };
+    const one = await late();
+    expect(await confirm(one, 'p-giro-o', 'saldo', { completes: 'tr-x' }, 'k')).toEqual({
+      status: 'refused',
+      reason: 'unknown-proposal',
+    });
+    await confirm(one, 'p-giro-o', 'saldo', { completes: 'tr-i' }, 'k');
+    expect(await transfers(one)).toMatchObject([
+      { id: 'tr-i', inTransactionId: 'i', outTransactionId: 'o' },
+    ]);
+    const two = await late();
+    await confirm(two, 'p-giro-o', 'saldo', { asNew: true }, 'k');
+    expect((await transfers(two)).map((t) => t.id)).toEqual(['tr-i', 'tr-o']);
+    expect(await run(two, 's')).toMatchObject({ written: 0, completed: 0, proposals: [] });
+  });
+
+  describe('cancelAutomaticTransfer (plan 64, R-G9)', () => {
+    const cancel = (store: MemoryStore, id: string, prefix = 'x') =>
+      cancelAutomaticTransfer(store, id, 'p1', clock, ids(prefix));
+
+    it('an automatic transfer goes and is asked again, never automatic', async () => {
+      const store = await storeWith(...april, ...may);
+      await confirm(store, 'p-giro-o');
+      await run(store);
+      expect(await cancel(store, 'tr-o')).toEqual({ status: 'refused', reason: 'not-automatic' });
+      expect(await cancel(store, 'nope')).toEqual({
+        status: 'refused',
+        reason: 'unknown-transfer',
+      });
+      expect(await cancel(store, 'tr-o2')).toEqual({ status: 'cancelled', operationId: 'x-1' });
+      expect(await run(store, 's')).toMatchObject({
+        written: 0,
+        proposals: [{ id: 'p-giro-o2', legIds: ['i2'], reason: 'undone', purpose: 'saldo' }],
+      });
+      // Confirmed with another purpose, it holds the undo of the cancellation.
+      expect(
+        await confirm(store, 'p-giro-o2', 'altro', { rememberPair: false }, 'k'),
+      ).toMatchObject({ status: 'confirmed', transferId: 'tr-o2' });
+      expect(await undoBlockedBy(store, 'x-1')).toEqual(['tr-o2']);
+      await undoOperation(store, 'k-1', 'p1', clock, ids('u'));
+      expect(await undoBlockedBy(store, 'x-1')).toEqual([]);
+      await undoOperation(store, 'x-1', 'p1', clock, ids('v'));
+      expect((await transfers(store)).find((t) => t.id === 'tr-o2')).toMatchObject({
+        source: 'auto',
+        purpose: 'saldo',
+      });
+      expect(await run(store, 'w')).toMatchObject({ written: 0, proposals: [] });
+    });
+
+    it('a confirmed one loses only the leg tied to it, and gets it back with another purpose', async () => {
+      const store = await storeWith(tx('i', 'acc-app-a', '2027-04-07', 20000, APT_B));
+      await confirm(store, 'p-giro-i', 'saldo', { rememberPair: false });
+      await put(store, 'transaction', [april[0] as ReturnType<typeof tx>]);
+      await run(store);
+      expect(await cancel(store, 'tr-i')).toEqual({ status: 'cancelled', operationId: 'x-1' });
+      const [half] = await transfers(store);
+      expect(half).toMatchObject({ id: 'tr-i', inTransactionId: 'i', source: 'confirmed' });
+      expect(half).not.toHaveProperty('outTransactionId');
+      expect(await run(store, 's')).toMatchObject({
+        completed: 0,
+        proposals: [{ id: 'p-giro-o', legIds: [], reason: 'undone', completes: 'tr-i' }],
+      });
+      expect(await undoBlockedBy(store, 'x-1')).toEqual([]);
+      expect(await confirm(store, 'p-giro-o', 'altro', {}, 'k')).toMatchObject({
+        status: 'confirmed',
+        transferId: 'tr-i',
+      });
+      expect(await undoBlockedBy(store, 'x-1')).toEqual(['tr-i']);
+      const all = await transfers(store);
+      expect(all).toHaveLength(1);
+      expect(all[0]).toMatchObject({
+        outTransactionId: 'o',
+        inTransactionId: 'i',
+        purpose: 'altro',
+        date: '2027-04-07',
+      });
+      expect(all[0]).not.toHaveProperty('oneOff');
+      await undoOperation(store, 'k-1', 'p1', clock, ids('u'));
+      expect((await transfers(store))[0]).toMatchObject({ purpose: 'saldo', oneOff: true });
+    });
+
+    it('a movement whose match was taken back is never a transfer by itself', async () => {
+      const store = await storeWith(...april, ...may);
+      await confirm(store, 'p-giro-o');
+      const match = BillMatchSchema.parse({
+        ...base,
+        id: 'm-bill-b-amount-o2',
+        itemType: 'bill',
+        itemId: 'b',
+        transactionId: 'o2',
+        transactionDate: '2027-05-03',
+        amount: 15000,
+        part: 'amount',
+        confirmed: true,
+        by: 'auto',
+      });
+      const path = recordPath('match', match.id);
+      const write = (kind: string, before: unknown, after: unknown, prefix: string) =>
+        commitChange(
+          store,
+          { profileId: 'p1', kind, summary: kind, changes: [{ path, before, after }] },
+          clock,
+          ids(prefix),
+        );
+      await write('match.reconcile', undefined, match, 'm');
+      await write('match.cancel-auto', match, undefined, 'n');
+      expect(await run(store)).toMatchObject({
+        written: 0,
+        proposals: [{ id: 'p-giro-o2', reason: 'undone' }],
+      });
+    });
+
+    it('writes nothing on a store the journal does not explain', async () => {
+      const store = await storeWith(...april);
+      await diverge(store);
+      expect(await cancel(store, 'tr-m-1')).toEqual({
+        status: 'refused',
+        reason: 'inconsistent-store',
+      });
+    });
   });
 
   it('the state changed after the proposal: unknown-proposal or leg-not-allowed, nothing written', async () => {

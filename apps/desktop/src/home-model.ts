@@ -44,6 +44,9 @@ const NO_ACTION = new Set([
   'conguaglio:voci-in-attesa',
   'conguaglio:mesi-senza-inquilini',
   'scadenza:da-pagare',
+  // No statement covers the due date: true of every instalment still to come. A late one is
+  // counted as late anyway (R436).
+  'scadenza-controllo:periodo-senza-estratto',
   'condominio:in-programma',
   'condominio:in-attesa',
 ]);
@@ -199,7 +202,13 @@ function familyRow(
     href:
       target === 'scadenze' || target === 'tasse'
         ? routeHash({ page: target })
-        : routeHash({ page: 'appartamento', apartmentId: apartment.id, tab: target }),
+        : routeHash({
+            page: 'appartamento',
+            apartmentId: apartment.id,
+            tab: target,
+            // The row names one period: its link opens that one.
+            ...(target === 'conguaglio' && period !== '' ? { period: period.trim() } : {}),
+          }),
   };
 }
 

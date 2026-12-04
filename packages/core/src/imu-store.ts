@@ -24,6 +24,8 @@ import type { ISODate } from './period';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
+import { taxpayerOf } from './taxes';
+import { compareText } from './text';
 
 export interface SetImuYearInput {
   apartmentId: string;
@@ -39,7 +41,12 @@ export type SetImuYearResult =
   | { status: 'unchanged'; imuYearId: string }
   | {
       status: 'refused';
-      reason: 'inconsistent-store' | 'unknown-apartment' | 'bad-rates' | 'rates-mismatch';
+      reason:
+        | 'inconsistent-store'
+        | 'unknown-apartment'
+        | 'bad-rates'
+        | 'rates-mismatch'
+        | 'mixed-taxpayers';
     }
   | { status: 'refused'; reason: 'has-dependents'; recordIds: string[] };
 
@@ -48,7 +55,8 @@ export type SetImuYearResult =
  * `imu.expected` operation. Refused without writing: the apartment is not live
  * (`unknown-apartment`); the indices are not 1 to n or an amount is not positive (`bad-rates`);
  * another live year of the same `f24Group` and `year` has another number of rates
- * (`rates-mismatch`: one F24 pays the same rate of all of them). The same content already
+ * (`rates-mismatch`: one F24 pays the same rate of all of them), or one of them is of an apartment
+ * of another taxpayer (`mixed-taxpayers`). The same content already
  * stored is `unchanged`. A live record whose group and year have an assigned F24 changes group or
  * number of rates only after that assignment is undone (`has-dependents`, `imuDependents`).
  */
@@ -64,7 +72,8 @@ export async function setImuYear(
   ) => ({ status: 'refused', reason }) as const;
   if (await writesBlocked(store)) return refuse('inconsistent-store');
   const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
-  if (!apartments.some((a) => a.id === input.apartmentId)) return refuse('unknown-apartment');
+  const apartment = apartments.find((a) => a.id === input.apartmentId);
+  if (apartment === undefined) return refuse('unknown-apartment');
   const { rates, annualTotal } = input;
   if (
     rates.length === 0 ||
@@ -113,6 +122,11 @@ export async function setImuYear(
     JSON.stringify(record(before.rev)) === JSON.stringify(before)
   ) {
     return { status: 'unchanged', imuYearId: id };
+  }
+  // One F24 is of one taxpayer (user1, 4 Dec 2026, answer 12).
+  const taxpayers = others.flatMap((y) => apartments.filter((a) => a.id === y.apartmentId));
+  if (taxpayers.some((a) => taxpayerOf(a) !== taxpayerOf(apartment))) {
+    return refuse('mixed-taxpayers');
   }
   const operation = await commitChange(
     store,
@@ -294,6 +308,26 @@ export async function assignImuF24(
           after: parseOrThrow(ImuRuleSchema, { ...r, validTo: dayBefore }, 'imuRule'),
         });
       }
+      // As in `confirmOutgoing`: a rule that ended before holds its own days, and the new one
+      // ends before the nearest one that starts later.
+      const next = rules
+        .filter(
+          (r): r is typeof r & { validFrom: ISODate } =>
+            r.deleted !== true &&
+            r.accountId === tx.accountId &&
+            r.key === key &&
+            r.validFrom !== undefined &&
+            r.validFrom > tx.date,
+        )
+        .sort((a, b) => compareText(a.validFrom, b.validFrom))[0];
+      const ended = rules.some(
+        (r) =>
+          r.deleted !== true &&
+          r.accountId === tx.accountId &&
+          r.key === key &&
+          r.validTo !== undefined &&
+          r.validTo < tx.date,
+      );
       ruleId = `imur-${tx.id}`;
       // The rule last: an interrupted assignment never leaves a rule without its class.
       changes.push({
@@ -308,7 +342,8 @@ export async function assignImuF24(
             accountId: tx.accountId,
             ...(key === undefined ? {} : { key }),
             f24Group: input.f24Group,
-            ...(closed.length > 0 ? { validFrom: tx.date } : {}),
+            ...(closed.length > 0 || next !== undefined || ended ? { validFrom: tx.date } : {}),
+            ...(next === undefined ? {} : { validTo: addDays(next.validFrom, -1) }),
           },
           'imuRule',
         ),

@@ -255,17 +255,7 @@ Come è applicata la scelta 6:
 - Per il codice:
   - il suggerimento si apre col mouse, con Tab e col tocco, non solo al passaggio del mouse;
   - ogni segno ha un nome leggibile dallo screen reader (es. «Stato: pagata»).
-- Legende delle altre tabelle:
-
-| Schermata | Segni e significato                                                                                    |
-| --------- | ------------------------------------------------------------------------------------------------------ |
-| 05b       | in regola: tutto a posto · da fare: qualcosa da fare (motivo accanto) · in ritardo: affitto in ritardo |
-| 07        | in regola: pagata · presto: in attesa di pagamento · da fare: importo diverso dalla stima              |
-| 08        | da pagare · parziale · in regola: saldato · rimborso: da rimborsare                                    |
-| 11        | in regola: pagata (data accanto) · presto: in programma                                                |
-| 12, 12c   | presto: aperta · da fare: chiusa e inviata, non tutti hanno saldato · in regola: chiusa e saldata      |
-| 15        | in ritardo · presto: in scadenza o programmata · da fare: manca qualcosa                               |
-| 17        | in regola: in linea · da fare: discrepanza · presto: da verificare                                     |
+- Legende delle altre tabelle: i segni e i loro significati sono in `docs/design/REGOLE-FRONTEND.md`, «Stati» (R432), uguali in tutte le schermate.
 
 Scelta 10 (scheda inquilino): B, a schede, con le correzioni di user1:
 

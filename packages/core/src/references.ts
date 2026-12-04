@@ -131,7 +131,14 @@ const POINTERS: { [K in RecordKind]?: (r: Of<K>) => Pointer[] } = {
     ),
   ],
   taxEstimate: (r) => at('apartmentId', 'apartment', [r.apartmentId]),
-  taxPayment: (r) => at('transactionId', 'transaction', [r.transactionId]),
+  taxPayment: (r) => [
+    ...at('transactionId', 'transaction', [r.transactionId]),
+    ...at(
+      'shares.apartmentId',
+      'apartment',
+      (r.shares ?? []).map((s) => s.apartmentId),
+    ),
+  ],
   contact: (r) => [
     ...at('apartmentIds', 'apartment', r.apartmentIds),
     ...at('supplyIds', 'supply', r.supplyIds ?? []),
@@ -176,8 +183,14 @@ const POINTERS: { [K in RecordKind]?: (r: Of<K>) => Pointer[] } = {
  * dangling and blocking every write on them would freeze the folder (see «Arretrato» in
  * docs/revisione-2026-11-18-annullo.md): a note on a deleted record (U11), the supply of an
  * instalment or contact (U10, `removeSupply`). `recordDependents` still lists the supplies.
+ * The rule of an automatic class may be removed since (plan 63): the class stays what it is.
  */
-const NOT_CHECKED = new Set(['note.targetId', 'instalment.supplyId', 'contact.supplyIds']);
+const NOT_CHECKED = new Set([
+  'note.targetId',
+  'instalment.supplyId',
+  'contact.supplyIds',
+  'movementClass.ruleId',
+]);
 
 const KINDS = Object.entries(recordSchemas) as [RecordKind, ZodType<{ id: string }>][];
 

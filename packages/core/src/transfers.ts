@@ -20,7 +20,12 @@ export interface TransferProposal {
   toAccountId: string;
   /** The candidate other legs, sorted. */
   legIds: string[];
-  reason: 'new-pair' | 'several-legs' | 'purpose-conflict';
+  reason: 'new-pair' | 'several-legs' | 'purpose-conflict' | 'undone' | 'late-leg';
+  /**
+   * The live transfer whose other leg the movement is, taken back by hand (plan 64), or may be,
+   * come late (plan 67).
+   */
+  completes?: string;
   /** The purpose of the pair, when it has only one (several legs on a known pair). */
   purpose?: TransferPurpose;
 }
@@ -37,12 +42,16 @@ export type TransferDraft = Omit<Transfer, 'v' | 'rev'>;
  * Before all that, a candidate completes a live transfer of the same pair and direction that
  * lacks exactly its side, with the same amount and its leg within `TRANSFER_LEG_DAYS` (the
  * first by `id`; each one once): the same money never makes a second transfer (`completed`).
+ * Later than that, and without a leg of its own, it is a `late-leg` proposal to complete the
+ * nearest one, never an automatic transfer (user1, 4 December 2026).
  */
 export function reconcileTransfers(input: {
   accounts: Account[];
   transactions: BankTransaction[];
   transfers: Transfer[];
   used: ReadonlySet<string>;
+  /** The movements of what a person took back: never automatic again (plan 64). */
+  undone?: ReadonlySet<string>;
 }): { transfers: TransferDraft[]; completed: Transfer[]; proposals: TransferProposal[] } {
   const accounts = input.accounts.filter((a) => a.deleted !== true);
   const ids = new Set(accounts.map((a) => a.id));
@@ -77,6 +86,7 @@ export function reconcileTransfers(input: {
   const transfers: TransferDraft[] = [];
   const completed: Transfer[] = [];
   const proposals: TransferProposal[] = [];
+  const deferred = new Set<string>();
   for (const tx of candidates) {
     if (!free(tx)) continue;
     const other = otherOf(tx) as Account;
@@ -84,15 +94,31 @@ export function reconcileTransfers(input: {
     const fromAccountId = outgoing ? (tx.accountId as string) : other.id;
     const toAccountId = outgoing ? other.id : (tx.accountId as string);
     const side = outgoing ? 'outTransactionId' : 'inTransactionId';
-    const half = halves.find(
+    const open = halves.filter(
       (t) =>
         !completed.some((c) => c.id === t.id) &&
         t.fromAccountId === fromAccountId &&
         t.toAccountId === toAccountId &&
         t[side] === undefined &&
-        t.amount === Math.abs(tx.amount) &&
-        Math.abs(daysBetween(t.date, tx.date)) <= TRANSFER_LEG_DAYS,
+        t.amount === Math.abs(tx.amount),
     );
+    const daysOff = (t: Transfer) => Math.abs(daysBetween(t.date, tx.date));
+    const half = open.find((t) => daysOff(t) <= TRANSFER_LEG_DAYS);
+    if (half !== undefined && input.undone?.has(tx.id) === true) {
+      // Taken off by hand: to confirm again, never a second transfer.
+      proposals.push({
+        id: `p-giro-${tx.id}`,
+        transactionId: tx.id,
+        fromAccountId,
+        toAccountId,
+        legIds: [],
+        reason: 'undone',
+        purpose: half.purpose,
+        completes: half.id,
+      });
+      taken.add(tx.id);
+      continue;
+    }
     if (half !== undefined) {
       // The stored record with its other leg; the write gives it the next rev.
       completed.push({ ...half, [side]: tx.id });
@@ -109,7 +135,28 @@ export function reconcileTransfers(input: {
       )
       .map((l) => l.id)
       .sort(compareText);
+    // Its own leg is there: it is no other leg.
+    const [late] = legIds.length > 0 ? [] : [...open].sort((a, b) => daysOff(a) - daysOff(b));
+    // Looked at last: a movement in time may complete that half first.
+    if (late !== undefined && !deferred.has(tx.id)) {
+      deferred.add(tx.id);
+      candidates.push(tx);
+      continue;
+    }
     taken.add(tx.id);
+    if (late !== undefined) {
+      proposals.push({
+        id: `p-giro-${tx.id}`,
+        transactionId: tx.id,
+        fromAccountId,
+        toAccountId,
+        legIds,
+        reason: 'late-leg',
+        purpose: late.purpose,
+        completes: late.id,
+      });
+      continue;
+    }
     for (const id of legIds) taken.add(id);
     const purposes = [
       ...new Set(
@@ -119,7 +166,8 @@ export function reconcileTransfers(input: {
       ),
     ];
     const [purpose] = purposes;
-    if (purposes.length === 1 && purpose !== undefined && legIds.length <= 1) {
+    const undone = [tx.id, ...legIds].some((id) => input.undone?.has(id) === true);
+    if (purposes.length === 1 && purpose !== undefined && legIds.length <= 1 && !undone) {
       transfers.push(
         draftOf(
           tx,
@@ -141,7 +189,13 @@ export function reconcileTransfers(input: {
       toAccountId,
       legIds,
       reason:
-        purposes.length > 1 ? 'purpose-conflict' : legIds.length > 1 ? 'several-legs' : 'new-pair',
+        purposes.length > 1
+          ? 'purpose-conflict'
+          : legIds.length > 1
+            ? 'several-legs'
+            : undone
+              ? 'undone'
+              : 'new-pair',
       ...(purposes.length === 1 && purpose !== undefined ? { purpose } : {}),
     });
   }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { parseRoute, renderShell, routeHash } from '../src/shell';
+import { parseRoute, plainHash, renderShell, routeHash } from '../src/shell';
 import type { Route, ShellInput } from '../src/shell';
 
 const apartments = [
@@ -45,6 +45,34 @@ describe('routes', () => {
     expect(parseRoute('#/appartamenti/a1/')).toEqual(parseRoute('#/appartamenti/a1'));
     expect(parseRoute('#/tasse/')).toEqual({ page: 'tasse' });
     expect(parseRoute('#/appartamenti/a1/boh')).toEqual({ page: 'home' });
+    // A settlement period after «conguaglio» only (plan 41).
+    const named: Route = {
+      page: 'appartamento',
+      apartmentId: 'a1',
+      tab: 'conguaglio',
+      period: '2025-26',
+    };
+    expect(routeHash(named)).toBe('#/appartamenti/a1/conguaglio/2025-26');
+    expect(parseRoute(routeHash(named))).toEqual(named);
+    expect(parseRoute('#/appartamenti/a1/bollette/2025-26')).toEqual({ page: 'home' });
+    expect(parseRoute('#/appartamenti/a1/conguaglio/2025-26/x')).toEqual({ page: 'home' });
+    expect(parseRoute('#/appartamenti/a1/conguaglio//')).toEqual({ page: 'home' });
+    // The page of a tenant, under «Inquilini» (plan 42): it stays in the address.
+    const tenant: Route = {
+      page: 'appartamento',
+      apartmentId: 'a1',
+      tab: 'inquilini',
+      tenant: 't 4',
+    };
+    expect(routeHash(tenant)).toBe('#/appartamenti/a1/inquilini/t%204');
+    expect(parseRoute(routeHash(tenant))).toEqual(tenant);
+    expect(plainHash(tenant)).toBe(routeHash(tenant));
+    expect(parseRoute('#/appartamenti/a1/affitti/t4')).toEqual({ page: 'home' });
+    expect(parseRoute('#/appartamenti/a1/conguaglio/%E0%A4%A')).toEqual({ page: 'home' });
+    // The frame keeps the address without the period; a period on another tab is not written.
+    expect(plainHash(named)).toBe('#/appartamenti/a1/conguaglio');
+    expect(plainHash({ page: 'tasse' })).toBe('#/tasse');
+    expect(routeHash({ ...named, tab: 'bollette' })).toBe('#/appartamenti/a1/bollette');
     expect(parseRoute('')).toEqual({ page: 'home' });
     expect(parseRoute('#primo-avvio')).toEqual({ page: 'home' });
     expect(parseRoute('#/appartamenti/%E0%A4%A')).toEqual({ page: 'home' });
@@ -126,6 +154,19 @@ describe('renderShell', () => {
     select.value = '';
     select.dispatchEvent(new Event('change'));
     expect(chosen).toEqual(['a 2', null]);
+  });
+
+  it('shows «Tutti gli appartamenti» for an apartment that is not there', () => {
+    render({ page: 'appartamento', apartmentId: 'boh', tab: 'affitti' });
+    const select = root.querySelector('.topbar select') as HTMLSelectElement;
+    expect(select.selectedOptions[0]?.textContent).toBe('Tutti gli appartamenti');
+  });
+
+  it('leaves head and tabs of the apartment to the page of a tenant', () => {
+    render({ page: 'appartamento', apartmentId: 'a 2', tab: 'inquilini', tenant: 't1' });
+    expect(root.querySelector('nav.breadcrumbs')).toBeNull();
+    expect(root.querySelector('nav.tabs')).toBeNull();
+    expect((root.querySelector('.topbar select') as HTMLSelectElement).value).toBe('a 2');
   });
 
   it('draws breadcrumbs, name and the eight tabs of an apartment', () => {

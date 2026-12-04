@@ -12,6 +12,7 @@ import {
   loadTaxTable,
   savePayable,
   readJournal,
+  removeRecord,
   recordPath,
   recordSchemas,
   setTaxEstimate,
@@ -340,6 +341,105 @@ describe('assignTaxPayment (plan 10, task 2)', () => {
     // An F24 that pays an IMU rate keeps a positive IMU part (R307).
     expect(await assign(store, 'tx-imu', one(60000))).toEqual(refused('sum-mismatch'));
     expect(await snapshot(store)).toEqual(before);
+  });
+});
+
+describe('a «tasse» debit that pays something else (plan 67, user1 4 December 2026)', () => {
+  const other = (store: MemoryStore, transactionId: string, why: string, parts: unknown[] = []) =>
+    assignTaxPayment(
+      store,
+      { transactionId, parts, other: why } as Parameters<typeof assignTaxPayment>[1],
+      'p1',
+      clock,
+      ids('o'),
+    );
+  it('takes the reason, no longer makes the voci to verify, can be changed and undone', async () => {
+    const store = await fixtureStore();
+    const flagged = async () => {
+      const result = await loadTaxTable(store, { year: '2026', today: isoDate('2026-07-01') });
+      if (result.status !== 'computed') throw new Error(result.reason);
+      return result.tables.some((t) =>
+        t.rows.some((r) => r.reasons.includes('unassigned-tax-movement')),
+      );
+    };
+    expect(await flagged()).toBe(true);
+    expect(await other(store, 'tx-ced', ' bollo ')).toMatchObject({ status: 'assigned' });
+    expect(await flagged()).toBe(false);
+    const [record] = (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records;
+    expect(record).toMatchObject({ parts: [], other: 'bollo' });
+    expect(await other(store, 'tx-ced', 'bollo')).toMatchObject({ status: 'unchanged' });
+    expect(await undoBlockedBy(store, 's3-1')).toEqual(['taxp-tx-ced']);
+    const gone = await removeRecord(
+      store,
+      { kind: 'taxPayment', id: 'taxp-tx-ced' },
+      'p1',
+      clock,
+      ids('g'),
+    );
+    expect(gone).toMatchObject({ status: 'removed' });
+    expect(await flagged()).toBe(true);
+    expect(await undoBlockedBy(store, 'g-1')).toEqual([]);
+  });
+  it('refuses without writing', async () => {
+    const store = await fixtureStore();
+    const before = await snapshot(store);
+    expect(await other(store, 'tx-ced', '  ')).toEqual(refused('bad-parts'));
+    const part = { voce: 'registro', year: '2026', amount: 100000 };
+    expect(await other(store, 'tx-ced', 'bollo', [part])).toEqual(refused('bad-parts'));
+    expect(await other(store, 'tx-imu', 'bollo')).toEqual(refused('not-tax-debit'));
+    expect(await other(store, 'tx-in', 'bollo')).toEqual(refused('not-tax-debit'));
+    expect(await snapshot(store)).toEqual(before);
+  });
+});
+
+describe('whose the non-IMU part of an F24 is (plan 67, user1 4 December 2026)', () => {
+  it('is typed, on an F24 with an IMU rate, for apartments of its taxpayer', async () => {
+    const store = await fixtureStore();
+    await seed(store, 'apartment', [apartment('est')], 's9');
+    const share = (transactionId: string, amount: number, ...of: [string, number][]) =>
+      assignTaxPayment(
+        store,
+        {
+          transactionId,
+          parts: [{ voce: 'registro', year: '2026', amount }],
+          shares: of.map(([apartmentId, part]) => ({ apartmentId, amount: part })),
+        } as Parameters<typeof assignTaxPayment>[1],
+        'p1',
+        clock,
+        ids('q'),
+      );
+    for (const bad of [
+      share('tx-imu', 10000, ['nord', 9999]),
+      share('tx-imu', 10000, ['nord', 5000], ['nord', 5000]),
+      // Another taxpayer, an apartment that is not there, an F24 without a rate.
+      share('tx-imu', 10000, ['sud', 10000]),
+      share('tx-imu', 10000, ['ovest', 10000]),
+      share('tx-ced', 100000, ['nord', 100000]),
+    ]) {
+      expect(await bad).toEqual(refused('bad-apartment-shares'));
+    }
+    expect(await share('tx-imu', 10000, ['nord', 4000], ['est', 6000])).toMatchObject({
+      status: 'assigned',
+    });
+    const [record] = (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records;
+    expect(record?.shares?.map((s) => s.apartmentId)).toEqual(['est', 'nord']);
+    // The same parts without shares (the command line) keep those typed; an empty list takes them off.
+    const again = (more: object) =>
+      assignTaxPayment(
+        store,
+        {
+          transactionId: 'tx-imu',
+          parts: [{ voce: 'registro', year: '2026', amount: cents(10000) }],
+          ...more,
+        },
+        'p1',
+        clock,
+        ids(`r${String(Object.keys(more).length)}`),
+      );
+    expect(await again({})).toMatchObject({ status: 'unchanged' });
+    expect(await again({ shares: [] })).toMatchObject({ status: 'assigned' });
+    const [bare] = (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records;
+    expect(bare?.shares).toBeUndefined();
   });
 });
 

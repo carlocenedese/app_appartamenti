@@ -19,6 +19,7 @@ import {
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
 import type { TauriStore } from './tauri-store';
+import { day } from './view-util';
 
 /** The store of the app, with the two file operations of the reading. */
 export type InboxStore = Pick<TauriStore, 'list' | 'readBytes' | 'moveFile' | 'absolutePath'> &
@@ -61,8 +62,6 @@ export interface InboxReport {
  * way; what was done before is still in the report.
  */
 export type InboxResult = { status: 'read' | 'refused' } & InboxReport;
-
-const day = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
 const PROFILES = '_app/dati/supplierProfile';
 

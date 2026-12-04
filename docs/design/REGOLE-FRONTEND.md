@@ -126,10 +126,28 @@ Su macOS esce SF Pro, su Windows Segoe UI: l'app si vede un po' diversa sui due 
 - **Stato: solo icona**, centrata nella colonna. Il titolo della colonna ha una «i» che apre la legenda al passaggio del mouse e al fuoco da tastiera (componenti «Info legenda» e «Suggerimento legenda»). L'icona ha sempre il nome dello stato per i lettori di schermo.
 - Una sola azione per riga; le altre nei tre puntini. Niente bollino di stato che ripete quello che dice l'azione.
 - Una riga che si apre ha la freccia a destra in fondo alla riga.
+- **Azioni di riga** (Scadenze, piano 44): nella cella solo l'azione che il segno chiede, come collegamento; le altre nel menu «⋯» in fondo alla riga (`rowMenu` in `payables.ts`: Esc chiude, frecce su e giù, l'elenco è `fixed` perché il riquadro della tabella scorre). Una riga senza azioni non ha «⋯».
 
 ### Stati
 
-Una forma per significato, mai il colore da solo: spunta nel tondo (in regola), triangolo (da fare), quadrato con punto esclamativo (in ritardo), mezzo tondo (parziale), freccia indietro (rimborso), tondo vuoto (presto o non ancora dovuto). Fuori dalle tabelle il segno ha accanto la parola.
+Una forma per significato, mai il colore da solo, e lo stesso significato in tutte le schermate (R432, `apps/desktop/src/signs.ts`):
+
+| Segno                          | Significato                                                              | Stati che lo usano                                                                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spunta nel tondo               | a posto, niente da fare                                                  | Incassato, Pagata, Saldato, Normale, In regola, Letto con sicurezza, In linea                                                                                       |
+| Spunta tenue                   | a posto, accanto alla voce principale della riga o con una particolarità | Caparra versata (accanto agli affitti), Versato in più, Cessionario, Differenza confermata                                                                          |
+| Mezzo tondo                    | in parte, o diverso dall'atteso                                          | Parziale, Caparra diversa da quella attesa, Importo diverso, Da riconciliare, Discrepanza                                                                           |
+| Triangolo                      | tocca a te                                                               | Da verificare, Da controllare, Da confermare, Da classificare, Da escludere, Da pagare, In uscita, Caparra non impostata, Da fare, In scadenza, Importo da inserire |
+| Quadrato con punto esclamativo | in ritardo, o manca                                                      | Non incassato, Caparra non versata, In ritardo                                                                                                                      |
+| Tondo vuoto                    | si aspetta, niente da fare ora                                           | In attesa di pagamento, Si restituisce con la caparra, Provvisorio, Programmata                                                                                     |
+| Freccia indietro               | soldi da restituire                                                      | Da restituire                                                                                                                                                       |
+| «—»                            | niente da segnare                                                        | Non ancora dovuto, Fuori conguaglio, Uscito, Nessuna nota, Dopo l'uscita, Non presente                                                                              |
+
+- La forma più specifica vince sul triangolo: uno stato che è insieme «diverso dall'atteso» e «tocca a te» (Importo diverso, Parziale, Caparra diversa) prende il mezzo tondo.
+- «In ritardo» vince su ogni altra forma della stessa voce, come nei livelli della Home: una scadenza passata con un addebito di importo diverso prende il quadrato, e la differenza si legge nella colonna accanto (R436).
+- Una legenda ha una sola voce per forma: gli stati che la condividono stanno insieme («Da verificare · Da controllare») e la parola precisa è sul segno, al passaggio del mouse e per i lettori di schermo.
+- Il livello di una card o di una riga della Home e degli Appartamenti (in regola, da fare, in ritardo: R415) dice l'urgenza dell'insieme delle cose da fare, non lo stato di una singola voce: una caparra non versata è un quadrato nella sua riga degli Affitti e conta come «da fare» nella card.
+- Un nuovo stato prende la forma del suo significato; non si disegnano forme nuove senza aggiornare questa tabella. Fuori dalle tabelle il segno ha accanto la parola.
 
 ### Avvisi
 
@@ -172,7 +190,7 @@ Le cose vecchie stanno chiuse: nell'Excel (13) le versioni precedenti sono nella
 
 ## 6. Accessibilità e tastiera
 
-- Tutto si raggiunge e si usa da tastiera, nell'ordine in cui si legge. L'anello del fuoco non si toglie mai.
+- Tutto si raggiunge e si usa da tastiera, nell'ordine in cui si legge. L'anello del fuoco non si toglie mai dai comandi. Sola eccezione: `main`, che prende il fuoco dopo un cambio di pagina perché la tastiera continui da lì, non lo mostra (non è un comando; R431).
 - Bersagli di almeno 32 px nelle righe e 44 px per le azioni principali.
 - Suggerimenti e legende compaiono anche col fuoco da tastiera, non solo col mouse, e si chiudono con Esc.
 - Finestre e pannelli: il fuoco entra all'apertura, resta dentro e torna al punto di partenza alla chiusura; Esc chiude.

@@ -39,6 +39,7 @@ export type TenancyRefusal =
   | 'same-tenant'
   | 'no-contract'
   | 'tenancy-exists'
+  | 'end-required'
   | 'beds-conflict'
   | 'has-recoveries'
   | 'tenancy-in-use';
@@ -81,6 +82,11 @@ export interface TakeoverInput {
     monthlyRent: Cents;
     monthlyForfait: Cents;
     expectedDeposit?: Cents;
+    /**
+     * Its last month; absent, none. Chosen by the person, never the one of who leaves (user1,
+     * 4 December 2026): required when who leaves has an exit already written.
+     */
+    to?: YearMonth;
   };
 }
 
@@ -378,18 +384,17 @@ export async function endTenancy(
 
 /**
  * A takeover in one `tenancy.takeover` operation: the outgoing tenancy ends at `lastMonth`; the
- * incoming one starts the month after in the same apartment and room, until the old end of the
- * outgoing one (none if it had none); the live contract linking the outgoing tenancy adds the
+ * incoming one starts the month after in the same apartment and room, until `incoming.to`; the live contract linking the outgoing tenancy adds the
  * incoming one to `tenancyIds` and `{ month, outTenancyId, inTenancyId }` to `takeovers`. The
  * contract's rent history is not touched. The same takeover already written is `unchanged` (one
  * with other figures for the incoming tenancy is `tenancy-exists`). Refused without writing, in
  * this order: `inconsistent-store`; `unknown-tenancy`; `invalid-tenancy` (`lastMonth` before the
- * start or not before the end of the outgoing tenancy, an incoming id or amount not valid);
+ * start or after the end of the outgoing tenancy, an incoming id, end or amount not valid);
+ * `end-required` (the outgoing tenancy has an end and the incoming one none);
  * `unknown-tenant`; `same-tenant`; `no-contract` (the outgoing tenancy is not in exactly one live
  * contract; or the incoming tenancy would start after the contract's end: `invalid-tenancy`);
  * `tenancy-exists` (the incoming id is a live tenancy); `beds-conflict`; `has-recoveries` (as
- * `endTenancy`). The incoming tenancy gets the room and the old end of the outgoing one (questions
- * 10 and 11 of the design).
+ * `endTenancy`). The incoming tenancy gets the room of the outgoing one (question 10 of the design).
  */
 export async function recordTakeover(
   store: Store,
@@ -417,7 +422,8 @@ export async function recordTakeover(
       stored.tenantId === incoming.tenantId &&
       stored.monthlyRent === incoming.monthlyRent &&
       stored.monthlyForfait === incoming.monthlyForfait &&
-      stored.expectedDeposit === incoming.expectedDeposit;
+      stored.expectedDeposit === incoming.expectedDeposit &&
+      stored.to === incoming.to;
     return sameFigures ? { status: 'unchanged', tenancyId: incoming.id } : refuse('tenancy-exists');
   }
   const record = ID.test(incoming.id)
@@ -428,7 +434,7 @@ export async function recordTakeover(
         tenantId: incoming.tenantId,
         ...(out.room === undefined ? {} : { room: out.room }),
         from: month,
-        ...(out.to === undefined ? {} : { to: out.to }),
+        ...(incoming.to === undefined ? {} : { to: incoming.to }),
         monthlyRent: incoming.monthlyRent,
         monthlyForfait: incoming.monthlyForfait,
         ...(incoming.expectedDeposit === undefined
@@ -438,16 +444,19 @@ export async function recordTakeover(
     : undefined;
   if (
     input.lastMonth < out.from ||
-    (out.to !== undefined && input.lastMonth >= out.to) ||
+    (out.to !== undefined && input.lastMonth > out.to) ||
     record === undefined
   ) {
     return refuse('invalid-tenancy');
   }
+  if (out.to !== undefined && incoming.to === undefined) return refuse('end-required');
   if (!state.tenants.some((t) => t.id === incoming.tenantId)) return refuse('unknown-tenant');
   if (incoming.tenantId === out.tenantId) return refuse('same-tenant');
   if (contract === undefined || contracts.length > 1) return refuse('no-contract');
   // The incoming tenancy must start inside the contract it joins.
-  if (month > contract.end) return refuse('invalid-tenancy');
+  if (month > contract.end || (incoming.to !== undefined && incoming.to > contract.end)) {
+    return refuse('invalid-tenancy');
+  }
   if (isLive(stored)) return refuse('tenancy-exists');
   const ended = parseOrThrow(TenancySchema, { ...out, to: input.lastMonth }, 'tenancy');
   const apartment = state.apartments.find((a) => a.id === out.apartmentId);
@@ -470,7 +479,10 @@ export async function recordTakeover(
     store,
     record.id,
     [
-      { path: recordPath('tenancy', out.id), before: out, after: ended },
+      // An exit already written for that month stays as it is.
+      ...(out.to === input.lastMonth
+        ? []
+        : [{ path: recordPath('tenancy', out.id), before: out, after: ended }]),
       { path: recordPath('tenancy', record.id), before: stored, after: record },
       { path: recordPath('contract', contract.id), before: contract, after },
     ],
@@ -752,6 +764,26 @@ export async function tenancyUndoBlockers(
     return others.length > 0 ? others : (conflict?.tenancyIds ?? []);
   });
   if (clashes.length > 0) return [...new Set(clashes)].sort(compareText);
+  const sameEnd = new Set(
+    changes.flatMap(({ before, after }) => {
+      const was = TenancySchema.safeParse(before);
+      const is = TenancySchema.safeParse(after);
+      return was.success && is.success && was.data.to === is.data.to ? [was.data.id] : [];
+    }),
+  );
+  // Rule 6 of 4 Dec 2026: an exit already written may be of a takeover that did not write it.
+  const taken = (await loadAll(store, 'contract', ContractSchema)).records.flatMap((c) =>
+    (c.takeovers ?? []).filter((o) => {
+      const was = restored.find((t) => t.id === o.outTenancyId);
+      return (
+        was !== undefined &&
+        !gone.has(o.inTenancyId) &&
+        !sameEnd.has(o.outTenancyId) &&
+        (was.to === undefined || addMonths(was.to, 1) !== o.month)
+      );
+    }),
+  );
+  if (taken.length > 0) return [...new Set(taken.map((o) => o.inTenancyId))].sort(compareText);
   const payments = (await loadAll(store, 'payment', PaymentSchema)).records;
   const recoveries = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
   const out = created.flatMap((t) => {

@@ -110,8 +110,8 @@ export interface AccountBalances {
     forApartmentId: string;
   }[];
   /**
-   * The part of a mixed F24 that is no IMU (plan 17, R307): left out of the balance, to be
-   * checked (how it is shared between the apartments is a question for user1).
+   * The part of a mixed F24 that is no IMU (plan 17, R307) without the apartments it is of
+   * (`TaxPayment.shares`, typed by user1): left out of the balance, to be checked.
    */
   mixedF24: { transactionId: string; apartmentId: string; amount: Cents }[];
 }
@@ -153,6 +153,7 @@ export function accountBalances(input: BalanceInput): AccountBalances {
       p.parts.reduce((sum, part) => sum + part.amount, 0),
     ]),
   );
+  const sharesOf = new Map(live(input.taxPayments ?? []).map((p) => [p.transactionId, p.shares]));
   const mixedF24: AccountBalances['mixedF24'] = [];
   /** A rate gone (its year undone) has no expected either. */
   const reasonOf = (rate: ImuRate | undefined): ImuSplitReason =>
@@ -190,13 +191,25 @@ export function accountBalances(input: BalanceInput): AccountBalances {
       // Only the F24 the rate counts (a second one on it is to reconcile, question 9), and not
       // while the payer is outside the group (`assignImuF24` refuses both).
       const own = rate !== undefined && rate.transactionId === tx.id;
-      // Only the IMU part of a mixed F24 is shared (R307, provisional); the rest stays out.
+      // Only the IMU part of a mixed F24 is shared by the rate (R307); the rest is of the
+      // apartments typed by user1, and stays out until they are.
       const other = c.imu === undefined ? 0 : (otherVoci.get(tx.id) ?? 0);
       const shares =
         own && rate.apartmentIds.includes(payer)
           ? imuShares(rate, input.imuYears, cents(tx.amount + other))
           : undefined;
-      if (shares !== undefined && other > 0) {
+      const typed = other > 0 ? sharesOf.get(tx.id) : undefined;
+      for (const share of (typed ?? []).filter((s) => s.apartmentId !== payer)) {
+        items.push({
+          date: tx.date,
+          kind: 'f24',
+          payerApartmentId: payer,
+          forApartmentId: share.apartmentId,
+          amount: share.amount,
+          refId: tx.id,
+        });
+      }
+      if (other > 0 && typed === undefined) {
         mixedF24.push({ transactionId: tx.id, apartmentId: payer, amount: cents(other) });
       }
       if (shares !== undefined) {

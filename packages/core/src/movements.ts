@@ -2,6 +2,7 @@
  * The class of a movement (plan 3c): its exclusion, by hand and with a confirmation only (the
  * call is the confirmation: no exclusion is born anywhere else), undone with `undoOperation`.
  */
+import { removalUndoBlockers } from './removals';
 import { tenancyUndoBlockers } from './tenancy-store';
 import { imuDependents } from './imu';
 import { commitChange, readJournal, writesBlocked } from './journal';
@@ -13,6 +14,9 @@ import {
   SupplySchema,
   BankTransactionSchema,
   BillMatchSchema,
+  BillSchema,
+  HandConfirmationSchema,
+  InstalmentSchema,
   ImuYearSchema,
   MovementClassSchema,
   PaymentSchema,
@@ -34,7 +38,9 @@ import type {
 } from './model';
 import { payablesUsing } from './payable-store';
 import { recoveriesUsing } from './condo-store';
+import { legsTakenOff } from './taken-back';
 import { taxPaymentsUsing } from './tax-store';
+import { PAYMENT_KINDS, paymentUndoBlockers } from './payment-store';
 import { recordDependents } from './references';
 import type { RecordRef } from './references';
 import { parseOrThrow } from './parse';
@@ -110,14 +116,22 @@ async function liveUsesOf(store: Store, transactionIds: readonly string[]): Prom
 }
 
 /** The operations whose undo brings back the use of a movement they took away by itself. */
-const CANCEL_KINDS = ['income.cancel-payment', 'outgoing.cancel-auto'];
+const CANCEL_KINDS = [
+  'income.cancel-payment',
+  'outgoing.cancel-auto',
+  'match.cancel-auto',
+  'transfer.cancel-auto',
+  'payment.detach',
+];
 
 /**
  * What stops the undo of the operation `operationId` (I2 of the final review of plan 3c): for an
- * `income.cancel-payment` or an `outgoing.cancel-auto`, the live records that give its movement
- * another use since (sorted ids: undo those first, as `has-dependents`); empty otherwise, and
+ * `income.cancel-payment`, `outgoing.cancel-auto`, `match.cancel-auto` or `transfer.cancel-auto`,
+ * the live records that give its movements (or, for a match, its items) another use since (sorted ids: undo those first, as `has-dependents`); empty otherwise, and
  * for an unknown operation (`undoOperation` says so). The journal only sees paths, so these
  * records on other paths are no dependents of it: every undo of such an operation asks here.
+ * For a `match.confirm` (plan 65), `matchUndoBlockers`. For a rent
+ * by hand (plan 66), `paymentUndoBlockers`, then for a detached one the uses of its movement.
  * For an `imu.expected` (plan 3d), the live classes assigned to a rate of its year that the undo
  * would take away or change in group or number of rates (`imuDependents`). For any operation
  * that wrote a live class (plan 9), the live payables paid by its movement, then (plan 10) the live
@@ -227,6 +241,42 @@ export async function undoDependents(store: Store, operationId: string): Promise
   return operation === undefined ? [] : createdDependents(store, operation);
 }
 
+/**
+ * What stops the undo of a `match.confirm` (plan 65): a commission tied since to an item it
+ * matched (by any debit: on the safe side), another use of a movement whose class it brings back,
+ * or the apartment of that class no longer there; sorted ids.
+ */
+async function matchUndoBlockers(store: Store, operation: Operation): Promise<string[]> {
+  const own = new Set<string>();
+  const items = new Set<string>();
+  const restored: string[] = [];
+  const apartments: string[] = [];
+  for (const { before, after } of operation.changes) {
+    const match = BillMatchSchema.safeParse(after);
+    if (match.success) {
+      own.add(match.data.id);
+      items.add(`${match.data.itemType} ${match.data.itemId}`);
+    }
+    const cls = MovementClassSchema.safeParse(before);
+    if (cls.success && cls.data.deleted !== true) {
+      restored.push(cls.data.transactionId);
+      if (cls.data.apartmentId !== undefined) apartments.push(cls.data.apartmentId);
+    }
+  }
+  const commissions = (await loadAll(store, 'match', BillMatchSchema)).records.filter(
+    (m) => m.part === 'commission' && m.by === 'auto' && items.has(`${m.itemType} ${m.itemId}`),
+  );
+  const has = new Set(
+    (await loadAll(store, 'apartment', ApartmentSchema)).records.map((a) => a.id),
+  );
+  const ids = [
+    ...commissions.map((m) => m.id),
+    ...(await liveUsesOf(store, restored)),
+    ...apartments.filter((id) => !has.has(id)),
+  ];
+  return [...new Set(ids)].filter((id) => !own.has(id)).sort(compareText);
+}
+
 export async function undoBlockedBy(store: Store, operationId: string): Promise<string[]> {
   const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
   // Plan 11: an undo that would take away the only stay of a tenant with payments or recoveries.
@@ -238,6 +288,9 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
   // Review of 18 Nov 2026 (U13): an undo that puts back beds the live stays no longer fit.
   const beds = await bedsUndoBlockers(store, operation?.changes ?? []);
   if (beds.length > 0) return beds;
+  // Plan 63: a record taken away comes back only where its place is still free.
+  const replaced = operation === undefined ? [] : await removalUndoBlockers(store, operation);
+  if (replaced.length > 0) return replaced;
   if (operation?.kind === 'imu.expected') {
     // The undo puts `before` back in place of `after` (plan 3d, answer of user1, 16 Nov 2026).
     const classes = (await loadAll(store, 'movementClass', MovementClassSchema)).records;
@@ -268,16 +321,53 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
   // stays... of an apartment, the classes of a rule, the contract of a stay or a deposit).
   const dependents = operation === undefined ? [] : await createdDependents(store, operation);
   if (dependents.length > 0) return dependents.map((r) => r.id).sort(compareText);
+  if (operation !== undefined && PAYMENT_KINDS.includes(operation.kind)) {
+    const blockers = await paymentUndoBlockers(store, operation);
+    if (blockers.length > 0) return blockers;
+  }
+  if (operation?.kind === 'match.confirm') return matchUndoBlockers(store, operation);
   if (operation === undefined || !CANCEL_KINDS.includes(operation.kind)) return [];
-  const movements = operation.changes.flatMap(({ before }) =>
-    typeof before === 'object' &&
-    before !== null &&
-    'transactionId' in before &&
-    typeof before.transactionId === 'string'
+  const movements = operation.changes.flatMap((change) => {
+    const { before } = change;
+    return typeof before === 'object' &&
+      before !== null &&
+      'transactionId' in before &&
+      typeof before.transactionId === 'string'
       ? [before.transactionId]
-      : [],
+      : legsTakenOff(change);
+  });
+  const uses = await liveUsesOf(store, movements);
+  const auto = ['match.cancel-auto', 'transfer.cancel-auto'].includes(operation.kind);
+  if (!auto) return uses;
+  // Plan 64: nor if what it brings back would point at a record no longer there,
+  const has = new Set(
+    [
+      ...(await loadAll(store, 'transaction', BankTransactionSchema)).records,
+      ...(await loadAll(store, 'account', AccountSchema)).records,
+      ...(await loadAll(store, 'bill', BillSchema)).records,
+      ...(await loadAll(store, 'instalment', InstalmentSchema)).records,
+    ].map((r) => r.id),
   );
-  return liveUsesOf(store, movements);
+  const gone = operation.changes
+    .flatMap(({ before }) => {
+      const t = TransferSchema.safeParse(before);
+      const m = BillMatchSchema.safeParse(before);
+      if (m.success) return [m.data.itemId, m.data.transactionId];
+      return t.success ? [t.data.fromAccountId, t.data.toAccountId, ...legsOf(t.data)] : [];
+    })
+    .filter((id) => !has.has(id));
+  // nor if its item was matched, or confirmed by hand, otherwise since.
+  const items = operation.changes.flatMap(({ before }) => {
+    const m = BillMatchSchema.safeParse(before);
+    return m.success && m.data.part === 'amount' ? [`${m.data.itemType} ${m.data.itemId}`] : [];
+  });
+  const paid = [
+    ...(await loadAll(store, 'match', BillMatchSchema)).records.filter(
+      (m) => m.part === 'amount' && m.confirmed && m.by !== 'assumed',
+    ),
+    ...(await loadAll(store, 'handConfirmation', HandConfirmationSchema)).records,
+  ].filter((r) => items.includes(`${r.itemType} ${r.itemId}`));
+  return [...new Set([...uses, ...gone, ...paid.map((r) => r.id)])].sort(compareText);
 }
 
 export type ExcludeMovementResult =

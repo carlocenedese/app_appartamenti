@@ -32,19 +32,38 @@ const PAGES = {
 export type ApartmentTab = (typeof APARTMENT_TABS)[number][0];
 export type Page = keyof typeof PAGES;
 export type Route =
-  { page: Page } | { page: 'appartamento'; apartmentId: string; tab: ApartmentTab };
+  | { page: Page }
+  /**
+   * `period`: the settlement period a link to «Conguaglio» names (Home, plan 41). `tenant`: the
+   * page of a tenant, under «Inquilini» (plan 42).
+   */
+  | {
+      page: 'appartamento';
+      apartmentId: string;
+      tab: ApartmentTab;
+      period?: string;
+      tenant?: string;
+    };
 
 /** The route of a `location.hash`; anything that is not a known address is the Home. */
 export function parseRoute(hash: string): Route {
   const home: Route = { page: 'home' };
   if (!hash.startsWith('#/')) return home;
-  const [first, id, tab = 'affitti', ...rest] = hash.slice(2).replace(/\/$/, '').split('/');
+  const [first, id, tab = 'affitti', more, ...rest] = hash.slice(2).replace(/\/$/, '').split('/');
   if (id === undefined)
     return first !== undefined && Object.hasOwn(PAGES, first) ? { page: first as Page } : home;
   if (first !== 'appartamenti' || id === '' || rest.length > 0) return home;
   if (!APARTMENT_TABS.some(([known]) => known === tab)) return home;
+  // One more piece only where it means something: a period, or a tenant.
+  const key = tab === 'conguaglio' ? 'period' : tab === 'inquilini' ? 'tenant' : undefined;
+  if (more !== undefined && (key === undefined || more === '')) return home;
   try {
-    return { page: 'appartamento', apartmentId: decodeURIComponent(id), tab: tab as ApartmentTab };
+    return {
+      page: 'appartamento',
+      apartmentId: decodeURIComponent(id),
+      tab: tab as ApartmentTab,
+      ...(more === undefined || key === undefined ? {} : { [key]: decodeURIComponent(more) }),
+    };
   } catch {
     return home;
   }
@@ -52,9 +71,31 @@ export function parseRoute(hash: string): Route {
 
 export function routeHash(route: Route): string {
   return route.page === 'appartamento'
-    ? `#/appartamenti/${encodeURIComponent(route.apartmentId)}/${route.tab}`
+    ? `#/appartamenti/${encodeURIComponent(route.apartmentId)}/${route.tab}${
+        route.tab === 'conguaglio' && route.period !== undefined
+          ? `/${encodeURIComponent(route.period)}`
+          : route.tab === 'inquilini' && route.tenant !== undefined
+            ? `/${encodeURIComponent(route.tenant)}`
+            : ''
+      }`
     : `#/${route.page}`;
 }
+
+/**
+ * The address the frame keeps for a route: the period a link names is taken once, then the choice
+ * made in the tab stays (R428, R431).
+ */
+export const plainHash = (route: Route): string =>
+  routeHash(
+    route.page === 'appartamento'
+      ? {
+          page: route.page,
+          apartmentId: route.apartmentId,
+          tab: route.tab,
+          ...(route.tenant === undefined ? {} : { tenant: route.tenant }),
+        }
+      : route,
+  );
 
 /** The title of a page of the side bar, for the screens that show it as their heading. */
 export function pageTitle(page: Page): string {
@@ -71,6 +112,8 @@ export interface ShellInput {
   userName?: string;
   /** The top-bar selector: an apartment, or `null` for «Tutti gli appartamenti». */
   onApartment: (apartmentId: string | null) => void;
+  /** «Cerca» (plan 59); absent: no field. */
+  onSearch?: () => void;
 }
 
 const COUNT_WORDS = [
@@ -174,6 +217,9 @@ function sidebar(input: ShellInput): HTMLElement {
   return nav;
 }
 
+/** On a Mac Ctrl K deletes to the end of the line: the search is ⌘ K. */
+export const onMac = (): boolean => navigator.userAgent.includes('Mac');
+
 function topbar(input: ShellInput): HTMLElement {
   const bar = el('header', 'topbar');
   const pill = el('span', 'select-pill');
@@ -186,12 +232,29 @@ function topbar(input: ShellInput): HTMLElement {
   };
   option('Tutti gli appartamenti', '');
   for (const apartment of input.apartments) option(apartment.name, apartment.id);
-  select.value = input.route.page === 'appartamento' ? input.route.apartmentId : '';
+  // An apartment that is not there has no option: «Tutti gli appartamenti», not an empty pill.
+  const { route } = input;
+  select.value =
+    route.page === 'appartamento' && input.apartments.some((a) => a.id === route.apartmentId)
+      ? route.apartmentId
+      : '';
   select.addEventListener('change', () =>
     input.onApartment(select.value === '' ? null : select.value),
   );
   pill.append(select, icon('chevron-down'));
   bar.append(pill);
+  const { onSearch } = input;
+  if (onSearch !== undefined) {
+    const search = el('button', 'search-open');
+    search.type = 'button';
+    search.setAttribute('aria-haspopup', 'dialog');
+    search.setAttribute('aria-keyshortcuts', onMac() ? 'Meta+K' : 'Control+K');
+    const keys = el('span', '', onMac() ? '⌘ K' : 'Ctrl K');
+    keys.setAttribute('aria-hidden', 'true');
+    search.append(el('span', '', 'Cerca bollette, inquilini, importi'), keys);
+    search.addEventListener('click', onSearch);
+    bar.append(search);
+  }
   return bar;
 }
 
@@ -235,7 +298,8 @@ export function renderShell(
       ? input.apartments.find((known) => known.id === route.apartmentId)
       : undefined;
   if (apartment !== undefined && route.page === 'appartamento') {
-    main.append(...apartmentHead(apartment, route.tab));
+    // The page of a tenant has its own breadcrumbs and head (Figma 10).
+    if (route.tenant === undefined) main.append(...apartmentHead(apartment, route.tab));
   } else if (route.page === 'appartamento' && input.apartments.length > 0) {
     // An address of an apartment the group does not have (removed, or typed by hand).
     const back = link('', { page: 'appartamenti' }, false);

@@ -1,0 +1,154 @@
+/*
+ * «Bollette» (bills.ts; Figma 07 and 07b). The box comes from rent.css, the table from
+ * movements.css, the «i» of «Stato» from apartments.css. Loaded only with the frame.
+ */
+
+.bills-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+.bills-filters > .muted {
+  margin-left: auto;
+  font-size: var(--tipo-piccolo);
+}
+
+.bill-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+.bill-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+.bill-text .list-title-plain {
+  font-weight: var(--peso-forte);
+}
+
+/* The kind of a bill: its icon on its tint (REGOLE §1, «categoria»). */
+.bill-category {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--raggio-tondo);
+  background: var(--fondo);
+  color: var(--segno);
+}
+.bill-category .icon {
+  width: 16px;
+  height: 16px;
+}
+.bill-electricity {
+  --fondo: var(--categoria-luce-fondo);
+  --segno: var(--categoria-luce-segno);
+  --icon: url('./assets/bill-electricity.svg');
+}
+.bill-gas {
+  --fondo: var(--categoria-gas-fondo);
+  --segno: var(--categoria-gas-segno);
+  --icon: url('./assets/bill-gas.svg');
+}
+.bill-water {
+  --fondo: var(--categoria-acqua-fondo);
+  --segno: var(--categoria-acqua-segno);
+  --icon: url('./assets/bill-water.svg');
+}
+.bill-internet {
+  --fondo: var(--categoria-internet-fondo);
+  --segno: var(--categoria-internet-segno);
+  --icon: url('./assets/bill-internet.svg');
+}
+.bill-tari {
+  --fondo: var(--categoria-tari-fondo);
+  --segno: var(--categoria-tari-segno);
+  --icon: url('./assets/bill-tari.svg');
+}
+.bill-condominium {
+  --fondo: var(--categoria-condominio-fondo);
+  --segno: var(--categoria-condominio-segno);
+  --icon: url('./assets/bill-condominium.svg');
+}
+/* Taxes and the other payables of the owner («Scadenze e pagamenti»). */
+.bill-taxes {
+  --fondo: var(--categoria-imposte-fondo);
+  --segno: var(--categoria-imposte-segno);
+  --icon: url('./assets/bill-taxes.svg');
+}
+.bill-other {
+  --fondo: var(--neutri-incavo);
+  --segno: var(--testo-secondario);
+  --icon: url('./assets/bill-other.svg');
+}
+
+.shell :is(.bills-table, .payables-table, .taxes-table) .state {
+  width: 1%;
+  text-align: center;
+  white-space: nowrap;
+}
+.shell .bills-table .debit {
+  min-width: 160px;
+}
+/* «Condominio» (Figma 11, plan 60). */
+.condo-bar,
+.condo-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+.condo-buttons {
+  display: flex;
+  gap: var(--spazio-12);
+  margin-left: auto;
+}
+.condo-heading {
+  justify-content: space-between;
+}
+.shell .condo-table .state {
+  text-align: center;
+}
+.condo-table .list-detail {
+  display: block;
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}
+.condo-total > * {
+  background: var(--neutri-incavo);
+  font-weight: var(--peso-forte);
+}
+.condo-lines summary {
+  cursor: pointer;
+  font-weight: var(--peso-forte);
+}
+.condo-lines summary .muted {
+  margin-left: var(--spazio-12);
+  font-weight: var(--peso-normale);
+}
+.condo-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--spazio-24);
+}
+/* «Excel» (Figma 13, plan 62). */
+.excel-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spazio-12);
+}
+.excel-card > * {
+  margin: 0;
+}
+.excel-path {
+  overflow-wrap: anywhere;
+}
+.excel-state {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
+}

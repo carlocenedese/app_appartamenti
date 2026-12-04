@@ -151,13 +151,13 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
   'invalid-supply':
     'Rifiutato: utenza non valida: etichetta vuota, o le quote degli appartamenti non fanno 100%.',
   'class-has-dependents':
-    'Rifiutato: la classificazione automatica del movimento ha un recupero, un pagamento di tasse o una scadenza pagata: decidere prima se vale la bolletta o il recupero.',
+    'Rifiutato: la classificazione del movimento paga una rata dell’IMU o ha un recupero, un pagamento di tasse o una scadenza pagata: decidere prima che cosa vale.',
   'movement-has-dependents':
     'Rifiutato: dei record dipendono da questo movimento: annullarli prima.',
   'unknown-transaction': 'Rifiutato: movimento sconosciuto o cancellato.',
   'already-classified': 'Rifiutato: il movimento è già escluso o classificato: annullarlo prima.',
   'unknown-item': 'Rifiutato: bolletta o rata sconosciuta o cancellata.',
-  'transaction-used': 'Rifiutato: il movimento è escluso, già pagato o classificato a mano.',
+  'transaction-used': 'Rifiutato: il movimento è escluso, già pagato o parte di un giroconto.',
   'duplicate-part': 'Rifiutato: la stessa parte compare due volte.',
   'invalid-group': 'Rifiutato: l’avviso comune della rata non è valido.',
   'invalid-matches': 'Rifiutato: le somme dell’abbinamento non tornano.',
@@ -169,6 +169,8 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
   'same-account': 'Rifiutato: i due conti sono lo stesso conto.',
   'invalid-amount': 'Rifiutato: l’importo deve essere positivo.',
   'bad-rates': 'Rifiutato: le rate vanno numerate da 1 senza buchi, con importi positivi.',
+  'mixed-taxpayers':
+    'Rifiutato: nello stesso F24 ci sono appartamenti di contribuenti (locatori) diversi.',
   'rates-mismatch':
     'Rifiutato: un altro appartamento dello stesso gruppo e anno ha un altro numero di rate.',
   'not-imu-candidate':
@@ -206,7 +208,7 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
     'Rifiutato: per un appartamento nuovo servono nome, locatore, posti, annualità e differenza del condominio.',
   'invalid-document': 'Rifiutato: i dati del documento del condominio non sono validi.',
   'esercizio-format':
-    'Rifiutato: l’esercizio ha una forma diversa da quella degli altri documenti dell’appartamento (2026 o 2026-27).',
+    'Rifiutato: l’esercizio ha una forma diversa da quella degli altri documenti e delle rate dell’appartamento (2026 o 2026-27).',
   'not-extraordinary':
     'Rifiutato: la voce non è una spesa condominiale straordinaria viva di questo appartamento.',
   'amount-too-high': 'Rifiutato: da recuperare più della spesa anticipata.',
@@ -234,6 +236,8 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
     'Rifiutato: con questa presenza il conguaglio non si può calcolare (posto occupato, posto sconosciuto, troppi inquilini o inquilino presente due volte).',
   'tenancy-has-dependents':
     'Rifiutato: versamenti, recuperi o presenze nello stesso posto dipendono da questa operazione: annullarli prima.',
+  'end-required':
+    'Rifiutato: chi esce ha già una fine scritta: serve l’ultimo mese di chi entra (--al).',
   'takeover-unlinked':
     'Rifiutato: il contratto ha un subentro: ripetere --presenze con le presenze del subentro.',
   'no-room': 'Rifiutato: una delle due presenze non ha un posto.',
@@ -273,9 +277,17 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
   'invalid-rate': 'Rifiutato: anno o tasso non validi.',
   'deposit-return-draft':
     'Prospetto con le date, i tassi e il conguaglio indicati: da controllare prima dell’invio.',
+  'bills-missing':
+    'Mesi senza bolletta: non sono nel conguaglio e non si stimano; la bolletta tardiva si chiede a parte.',
   'bad-year': 'Rifiutato: anno non valido.',
   'bad-parts':
     'Rifiutato: parti non valide (importo non positivo, voce e anno ripetuti, voce non ammessa).',
+  'split-mismatch':
+    'Rifiutato: caparra e conguaglio devono essere sopra lo zero e fare insieme il movimento.',
+  'refund-over-credit':
+    'Rifiutato: il rimborso supera il credito del mese; per confermarlo serve una nota (--note).',
+  'bad-apartment-shares':
+    'Rifiutato: gli importi per appartamento valgono solo per un F24 che paga anche una rata IMU, di appartamenti dello stesso contribuente, e devono fare insieme le parti.',
   'year-not-empty':
     'Rifiutato: l’anno ha già delle stime per un appartamento indicato: non si sovrascrive nulla.',
   'nothing-to-copy': 'Rifiutato: nessuna stima dell’anno prima da copiare.',
@@ -330,10 +342,14 @@ export const RECONCILE_KINDS: readonly string[] = [
   'income.confirm',
   'income.cancel-payment',
   'income.excess',
+  'payment.manual',
+  'payment.correct',
+  'payment.detach',
   'movement.exclude',
   'match.reconcile',
   'match.confirm',
   'match.hand-confirm',
+  'match.cancel-auto',
   'outgoing.reconcile',
   'outgoing.confirm',
   'outgoing.cancel-auto',
@@ -341,6 +357,7 @@ export const RECONCILE_KINDS: readonly string[] = [
   'transfer.reconcile',
   'transfer.confirm',
   'transfer.manual',
+  'transfer.cancel-auto',
   'imu.expected',
   'imu.assign',
   'contract.save',

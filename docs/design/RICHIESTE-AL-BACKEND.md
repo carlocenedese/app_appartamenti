@@ -20,6 +20,7 @@ Formato di ogni voce:
 
 - Vorrei: per ogni appartamento, il totale delle entrate e delle uscite riconciliate di ciascuno degli ultimi sei mesi, più il saldo di cassa a fine mese.
 - Perché: la veste «Banca moderna» mostra un grafico del flusso di cassa e una linea di andamento per appartamento. In `docs/design/vesti/` sono disegnati come esempio, non come dato.
+- Anche la schermata 05 (Appartamenti, piano 35) mostra il saldo di cassa di oggi in ogni card e nella tabella: finché il core non lo dà, non si vede.
 - Priorità: bassa
 - Risposta del coordinatore:
 
@@ -57,7 +58,7 @@ Formato di ogni voce:
   - Incassato: affitti, più le bollette pagate dagli inquilini (forfait e conguagli versati).
   - Costi: bollette e utenze, condominio, imposte (IMU, registro, cedolare secca), spese straordinarie.
 - Perché: lo Storico (schermate 12 e 12b) li mostra in barre divise per voce, con un menu che si apre al passaggio del mouse. user1 vuole la cedolare tra i costi (24 novembre 2026).
-- Da decidere con user1: la cedolare si calcola per contribuente e per anno solare. Nel disegno è attribuita all'appartamento in proporzione ai canoni dell'annualità (aliquota dalla configurazione). Questa ipotesi va confermata: è una regola di calcolo.
+- Da decidere con user1: la cedolare si calcola per contribuente e per anno solare. Nel disegno è attribuita all'appartamento in proporzione ai canoni dell'annualità (aliquota dalla configurazione). Questa ipotesi va confermata: è una regola di calcolo. (Fatto per la cedolare, R471: colonna «Cedolare ripartita» nello Storico.)
 - Priorità: bassa
 - Risposta del coordinatore:
 
@@ -69,9 +70,220 @@ Formato di ogni voce:
 - Priorità: media
 - Risposta del coordinatore:
 
-## R-G9 Annullare un abbinamento o un giroconto automatico
+## R-G9 Annullare un abbinamento o un giroconto automatico (fatto, R458)
 
 - Vorrei: per gli abbinamenti (`match.reconcile`) e i giroconti (`transfer.reconcile`) scritti da soli, una cancellazione voce per voce come `cancelAutomaticPayment` (R121): il movimento torna da rivedere e non diventa più automatico.
 - Perché: in «Notifiche» Robin offre «Annulla» sulle riconciliazioni automatiche dell'apertura (piano 34, R422). Annullare l'operazione intera non basta: all'apertura dopo si riscriverebbe uguale (R118). Oggi «Annulla» c'è solo per gli incassi; le uscite aspettano la schermata 16.
+- Dal piano 47 (R440): un giroconto confermato a mano non si annulla più da Notifiche dopo che `transfer.reconcile` gli ha collegato l'altra gamba, quindi il suo scopo (e l'effetto sul saldo tra conti) non si cambia dall'app. Serve poter togliere la gamba collegata, o cambiare lo scopo con un comando.
 - Priorità: media
 - Risposta del coordinatore:
+
+## R-G10 Affitti e pagamenti (06): pagamento a mano, sollecito, in regola
+
+- Vorrei:
+  - (fatto, R460) un comando che registra un `canone` a mano (inquilino, data, importo, mese, nota; annullabile), come descritto in spec §27;
+  - il testo del sollecito per un inquilino e i mesi non incassati;
+  - per un inquilino, le proposte aperte di Da rivedere · Movimenti che potrebbero essere sue («Un bonifico di € 960,00 del 05/11 potrebbe essere di …»);
+  - la regola di «in regola» per il conto «3/4 in regola» sopra la griglia: un mese parziale o da verificare conta?
+- Perché: la schermata 06 (piano 36) li mostra; senza, i pulsanti, l'avviso e il conto non si vedono.
+- Priorità: media
+- Risposta del coordinatore:
+
+## R-G11 Bollette (07): aggiungere una bolletta e aprire Da_smistare
+
+- Vorrei:
+  - la procedura per aggiungere una bolletta a mano dalla scheda (oggi entra solo dai PDF in Da_smistare);
+  - un comando dell'app che apre la cartella Da_smistare dell'appartamento nel Finder o in Esplora risorse (serve un plugin Tauri con licenza ammessa).
+- Perché: la schermata 07 (piano 37) ha i due pulsanti; senza, non si vedono.
+- Priorità: bassa
+- Risposta del coordinatore:
+
+## R-G12 Conguaglio (08): saldi parziali, chiusura dalla scheda, saldo di chi esce
+
+- Vorrei:
+  - un saldo segnato in parte: «Segna un saldo» con l'importo ricevuto, che lascia da segnare la differenza (oggi `markTenantSettled` segna solo tutto quello che resta);
+  - per la chiusura dalla scheda («Chiudi il conguaglio»), i rifiuti di `closePeriod` con i dati che servono a spiegarli: affitti non incassati e voci in attesa, mese per mese;
+  - che la restituzione della caparra (prospetto e subentro) segni anche il saldo del conguaglio di chi esce e riceve soldi: dalla 08 non si segna (scelta di user1), e finché non è segnato il periodo non arriva a «saldato».
+- Perché: la schermata 08 (piano 39) e le scelte di user1 del 1° dicembre 2026 (R428).
+- Priorità: media
+- Risposta del coordinatore:
+
+## R-G13 Conguaglio supplementare: l'eccedenza d'affitto spostata nel saldo
+
+- Vorrei: che `markTenantSettled({ supplementary: true })` conti l'eccedenza d'affitto spostata nei mesi chiusi dopo la chiusura (`excessMoved`, B5 a), come fanno `closingOf` e `tenantBalance` quando la ricevono. Oggi il segno la lascia fuori: un credito che è solo eccedenza spostata viene rifiutato con `no-supplementary`, e uno insieme ad altro supplementare non si chiude mai.
+- Perché: la schermata 08 (piano 39) offre in «Segna un saldo» quello che il segno scrive davvero, togliendo l'eccedenza a mano (scorciatoia segnata nel codice); va tolta quando il core è d'accordo con sé stesso.
+- Priorità: media
+- Risposta del coordinatore:
+
+## R-G14 Inquilini (09): documenti richiesti e passi del subentro
+
+- Vorrei: (1) per ogni inquilino e annualità i documenti richiesti dalla sezione 31 (modulo caparra, modulo caparra firmato, contratto di pertinenza, registrazione all'Agenzia delle Entrate; per un cessionario la traccia dell'inquilino sostituito; per chi esce il modulo firmato di restituzione) con quali ci sono e quali mancano, e il codice del cruscotto quando ne manca uno; (2) lo stato di un subentro in corso (a che passo è, su quanti), per «Subentro al passo n di 6» e «Continua il subentro».
+- Perché: la schermata 09 (piano 40) mostra la colonna Documenti con la sua legenda e l'avviso del subentro con il passo. Oggi il core non registra né i documenti per inquilino né i passi del subentro: la colonna è nascosta e l'avviso dice solo chi esce e chi entra.
+- Priorità: media
+- Risposta del coordinatore:
+
+## R-G15 Scheda inquilino (10): correggere un pagamento, note fissate, prospetto dell'uscita
+
+Chiesto il 2 dicembre 2026 (piano 42, R434).
+
+- **Correggere un pagamento** (fatto, R460; schermata 10b): cambiare l'inquilino o il mese di un canone già registrato (anche due mesi, come in 42 R4), oppure sganciarlo dal bonifico, con un **motivo obbligatorio** che va nel registro e da cui la correzione si annulla. Oggi il core ha solo l'annullo di un pagamento automatico (`cancelAutomaticPayment`) e la conferma dei mesi di un movimento. Serve un comando solo, perché annullare e riconfermare sono due voci di registro senza motivo.
+- **Il bonifico di un mese**: per il pannello serve leggere di un canone la data, l'importo, il pagante e se viene dall'estratto conto (oggi si ricava dai record `payment`; va detto se è la via giusta).
+- **Note fissate** e note sull'inquilino (già in R-G14): la scheda mostra in alto la nota fissata con chi l'ha scritta e quando.
+- **Prospetto dell'uscita**: `loadDepositReturn` vuole le altre trattenute (`extraCharges`) scritte da user1. La scheda oggi lo chiama senza trattenute e lo dice. Serve sapere dove si salvano le trattenute già scritte (imposta di subentro e simili), per mostrare la stessa cifra del prospetto.
+- **Giorno di scadenza dell'affitto**: la schermata scrive «scade 05/12» sul mese in corso. Non è una regola scritta (R425): se user1 la vuole, serve un'impostazione dell'appartamento o del contratto.
+
+## R-G16 Scadenze e pagamenti (15): ricevuta, descrizione, voci previste, estratto mancante
+
+Chiesto il 2 dicembre 2026 (piano 43, R436).
+
+- **Ricevuta**: la schermata scrive «Segna pagata con ricevuta» (specifica §23). `setPayablePaid` prende una data o un movimento, senza allegato. Serve dire dove va il file della ricevuta e come si collega alla voce.
+- **Descrizione di una voce a mano**: una voce `altro` o `f24` non ha un testo, e la riga può dire solo «Altra voce» o «F24». Serve un campo di descrizione breve.
+- **Rate senza addebito e senza estratto**: `periodo-senza-estratto` vale anche per una rata con la scadenza futura, e la Home la conta fra le voci «da controllare». La schermata lo dice solo quando la voce è in ritardo. Va deciso con user1 se il controllo deve valere solo dopo la scadenza.
+- **Voci previste senza data né importo**: la schermata mostra «TARI · 1° avviso 2027, gennaio 2027, —». Una rata ha sempre data e importo: serve una voce «attesa» o si toglie dalla schermata.
+- **Nome dell'amministratore** sotto la rata di condominio: non è nella voce (`PayableItem`).
+- **Rate dell'IMU**: la voce non dice quante rate ha l'anno; la schermata le conta dall'elenco. I nomi «acconto» e «saldo» sono fiscali: se si vogliono, li dia il core o la configurazione.
+- Priorità: media
+- Risposta del coordinatore:
+
+## R-G17 Scadenze e pagamenti (15), scritture: cancellare, pagare con un movimento, annullare
+
+Chiesto il 2 dicembre 2026 (piano 44, R438).
+
+- **Cancellare una voce a mano**: non c'è il comando. Oggi una voce sbagliata si toglie solo annullando da Notifiche l'operazione che l'ha creata, finché è fra le ultime trenta e niente la segue. Serve un `deletePayable` (record `deleted`, annullabile).
+- **Pagata con un movimento**: `setPayablePaid` prende un `transactionId`, ma non c'è l'elenco dei movimenti adatti (addebito, classe confermata a mano, non usato). Serve una lettura che li dia, con data, importo e descrizione.
+- **Annullare un'operazione fatta a mano**: Notifiche chiama `undoBlockedBy` e poi `undoOperation` per le tre operazioni delle scadenze, come fa `annulla-riconciliazione`. Serve una funzione sola del core, senza testo da riga di comando, che dica anche perché rifiuta (già annullata, voce cambiata dopo, cartella da controllare), per dare a ogni caso la sua frase.
+- Priorità: media
+- Risposta del coordinatore:
+
+## R-G18 Saldo tra conti (16): voci, documento, giroconti da confermare
+
+Chiesto il 3 dicembre 2026 (piano 46, R439).
+
+- **Titolo e ragione di una voce**: `BalanceItem` dà solo tipo e record. La schermata ricava il titolo dal record e non sa dire come è nata una quota («in proporzione ai totali per utenza»). Serve che la voce porti una descrizione e la ragione della quota.
+- **Documento di una voce**: serve il percorso del PDF della bolletta, della rata o dell'F24, e un modo di aprirlo dall'app (oggi nessuna schermata apre un file).
+- **Voci dall'ultimo pareggio**: il saldo è di sempre e la schermata elenca tutte le voci della coppia, restituzioni comprese. Se si vogliono solo quelle ancora aperte, lo decida il core.
+- **Saldo per anno**: la barra di Figma ha l'annualità e i testi dicono «nel 2026». Va deciso con user1 se un saldo tra conti per anno ha senso; oggi non c'è.
+- **Voci fuori dal saldo** (i giroconti si confermano dal piano 47, le uscite si classificano dal piano 48): gli F24 da ripartire (`toSplit`), le rate da verificare (`unverified`) e gli F24 misti (`mixedF24`) non hanno ancora una schermata. Serve una lettura unica di «che cosa aspetta una persona» per Da rivedere.
+- **Restituzione a mano e giroconto dello stesso estratto**: registrati entrambi contano due volte. Dal piano 47 il pannello di conferma avvisa se c'è una restituzione a mano tra gli stessi conti, stesso verso e stesso importo; serve che lo dica il core, o che la restituzione a mano si colleghi al movimento quando arriva.
+- **L'altra gamba che arriva tardi** (fatto, R466): un giroconto confermato con una gamba sola si completa solo se l'altra nomina questo conto con l'IBAN e ha una data entro `TRANSFER_LEG_DAYS` (senza IBAN non si collega mai). Oltre quei giorni, con la coppia ricordata, `reconcileTransfers` scrive un secondo giroconto automatico con lo stesso scopo: lo stesso denaro conta due volte nel saldo, senza «Annulla». Va deciso con user1 (una finestra più larga, o una proposta invece dell'automatico quando esiste un giroconto a una gamba dello stesso importo).
+- **«Nessuna di queste gambe»**: confermare senza gamba con più candidate non tiene quando una candidata nomina questo conto con l'IBAN: all'apertura dopo completa il giroconto da sola. Le candidate sono scelte solo per conto, importo e data, quindi possono essere anche movimenti che non c'entrano (due affitti dello stesso importo). La schermata chiede sempre di sceglierne una e dice di sistemare prima gli altri movimenti. Se «nessuna» deve valere, serve che il core lo ricordi.
+- **Scopo «mutuo»** di un giroconto: il modello ha solo la parola. Serve una frase che dica a che cosa serve, per la scelta nel pannello.
+- **Coppie senza voci**: `pairs` non le elenca; la schermata le aggiunge dagli appartamenti del gruppo.
+- **Testo dell'operazione**: «Registrata una restituzione a mano.» non porta importo, data né appartamenti, e in Notifiche due restituzioni si distinguono solo dall'ora e dalla persona. Serve un testo con quei dati, scritto dal core.
+- **F24 propri in `toSplit`**: ogni F24 che un appartamento paga per sé e che non è una rata IMU ripartita resta in `toSplit` per sempre, e la riga «voci ancora da chiarire» non se ne va. Serve dire quali aspettano davvero una persona.
+- Priorità: media
+- Risposta del coordinatore:
+
+## R-G19 Uscite da confermare (Da rivedere · Movimenti)
+
+Chiesto il 3 dicembre 2026 (piano 48, R441).
+
+- **Una proposta che dica tutto**: `OutgoingProposal` non porta la chiave della controparte né se è l'IBAN di un pagante. La schermata li ricalcola con `outgoingCandidate` e `isPayerIban` per sapere se «Ricorda» ha senso. Serve che la proposta dica «si può ricordare» e «verso un inquilino».
+- **Addebito con una bolletta proposta**: è insieme una proposta di abbinamento e un'uscita da classificare. La schermata mostra solo «Abbina». Se la bolletta proposta è sbagliata, l'addebito non si può classificare finché la proposta resta. Serve un modo di dire «non è questa bolletta».
+- **Pagamento a un inquilino** (`confirmTenantOutgoing`): nella schermata dal piano 54. Fatti: dividere un'uscita tra caparra e conguaglio (R467), l'avviso quando il rimborso di affitto supera il credito (R468). Restano: un avviso se la stessa restituzione è già registrata a mano; una lettura del core degli inquilini e dei mesi ammessi.
+- **F24 e rata dell'IMU** (`assignImuF24`): un F24 confermato per il proprio appartamento resta in `toSplit`: ne esce solo se è assegnato a una rata dell'IMU che lo conta ed è pagata; la schermata Tasse non c'è ancora. Confermato per un altro appartamento non è più assegnabile: va detto se deve restare possibile.
+- **Rimborso in entrata** di un fornitore (`p-chi-` `new-payer` classificato con `confirmOutgoing`): la riga oggi offre solo «Scegli i mesi».
+- **Documento mancante**: `missingDocument` (classi `utenze` e `condominio` senza abbinamento) non si mostra da nessuna parte.
+- **Classificato a mano e poi la bolletta** (fatto, R459): `confirmMatch` rifiuta un movimento con una classe scritta a mano (`transaction-used`), mentre `planMatch` continua a proporlo. Se l'estratto arriva prima del PDF e la persona classifica l'addebito, la bolletta registrata dopo non si abbina finché la classificazione non è annullata. Serve che l'abbinamento vinca sulla classe (come per quelle automatiche, domanda 6 del piano 3c), o un comando che lo faccia.
+- **Annullare le uscite di una sola regola**: per annullare una classificazione a mano con la sua regola vanno annullate prima le aperture in cui Robin l'ha usata, e «Annulla» su un'apertura toglie le classi di tutte le controparti, una riga di registro per ciascuna. Va deciso con user1: l'annullo della conferma toglie da solo le classi automatiche della sua regola, oppure le righe `outgoing.cancel-auto` non contano fra le ultime trenta.
+- **Togliere una regola ricordata** (fatto, R457): l'annullo di `outgoing.confirm` è rifiutato finché restano classi automatiche di quella regola, e Notifiche elenca solo le ultime trenta operazioni. Oltre, una regola non si toglie né si cambia dall'app. Serve un elenco delle regole con «togli» (schermata Impostazioni).
+- **Testo dell'operazione**: «Classificato un movimento.» non dice quale, e in Notifiche due classificazioni si distinguono solo dall'ora.
+- Priorità: media
+- Risposta del coordinatore:
+
+## R-G20 Tasse e stime (17)
+
+Chiesto il 3 dicembre 2026 (piano 49, R442).
+
+- **Riga «Totale»**: la schermata la disegna (stima e pagato sommati, «—» dove manca un importo, «Manca la TARI»). `TaxpayerTable` ha solo le righe. Serve il totale dal core, con la regola per le voci senza importo.
+- **Fonte della stima**: la schermata scrive «stima tua», «stimata dal 2025 finché non arriva il preventivo». La riga non dice da dove viene la stima; l'estrapolazione del condominio (specifica §34) non c'è.
+- **Causa di una discrepanza**: «due registrazioni (un rinnovo e una cessione)». La riga dà solo la differenza.
+- **Condominio, quota proprietario**: sempre `rule-undecided`, quindi sempre «da verificare». Va decisa la regola con user1.
+- **Avviso di inizio anno**: `warnings` vale solo per l'anno di oggi e non dice per quale contribuente (dà gli appartamenti): la schermata li confronta con quelli della tabella.
+- **Anni con dati**: la schermata li ricava dalle stime e dagli anni IMU. Servirebbe l'elenco dal core.
+- **Dove assegnare un F24 a una rata dell'IMU** (`assignImuF24`): né la 17 né la 15 lo disegnano. Va deciso con user1 e con la grafica.
+- Priorità: media
+- Risposta del coordinatore:
+
+## R-G21 Tasse e stime, le scritture
+
+Chiesto il 3 dicembre 2026 (piano 50, R443).
+
+- **Più stime in un'operazione**: `setTaxEstimate` scrive una stima (appartamento, anno, voce). Il pannello di una voce ne scrive una per appartamento, quindi due operazioni e due «Annulla»; un rifiuto a metà lascia la prima scritta. Servirebbe un comando per le stime di una voce (o di un anno) di un contribuente in un'operazione sola.
+- **Copia per contribuente**: `copyPreviousTaxYear` copia un appartamento o tutti. Per un contribuente con due appartamenti sono due chiamate e due operazioni.
+- **Togliere una stima** (fatto, R457): non c'è. Una stima inserita per errore si può solo cambiare (o annullare da Notifiche finché è tra le ultime operazioni).
+- **L'esportazione nel registro** (fatto, R473): la specifica §34 dice che il file per il commercialista «resta nel registro»; `taxExcelCommand` non scrive un'operazione.
+- **La nota di una conferma**: `TaxRow` porta `confirmationId` ma non la nota; per mostrarla o cambiarla serve nella riga.
+
+## R-G22 L'IMU dell'anno
+
+Chiesto il 3 dicembre 2026 (piano 51, R444).
+
+- **Togliere l'IMU di un anno** (fatto, R457): `setImuYear` scrive e cambia, non toglie. Un anno inserito per errore (o per l'appartamento sbagliato) resta, con le sue rate tra le scadenze, se non è più tra le operazioni che Notifiche annulla.
+- **Che cosa è bloccato**: se una rata ha il suo F24, gruppo e numero di rate non si cambiano. Il pannello lo scopre dal rifiuto (`has-dependents`); per dirlo prima serve nella lettura (per esempio su `ImuRate`, o un fatto per anno).
+- **Il gruppo dell'F24**: è un testo libero scelto da chi scrive. Il pannello usa l'`id` dell'appartamento per un F24 suo e il gruppo dell'altro appartamento per uno comune; non ha modo di separare, in un anno nuovo, un appartamento che l'anno prima era su un F24 comune (riparte da quel gruppo). Servirebbe un nome leggibile del gruppo, o una regola del core su come si chiama.
+- **Scrittura su dati vecchi**: `setImuYear` sostituisce il record senza una condizione sulla `rev` letta. Due finestre che inseriscono la stessa coppia appartamento e anno: la seconda vince in silenzio. Servirebbe la `rev` attesa, come per le altre scritture.
+- **Numero di rate di un gruppo**: con più appartamenti nello stesso gruppo il numero di rate non si può più cambiare (`rates-mismatch` per ognuno). Servirebbe un comando per il gruppo.
+- **Entrare in un gruppo con una rata pagata**: `setImuYear` lascia entrare un appartamento nuovo in un gruppo una cui rata ha già il suo F24 (`imuDependents` non guarda il gruppo di arrivo). L'atteso di una rata pagata cambia, e l'annullo di quella scrittura è poi rifiutato. È una regola del core: da decidere lì.
+- **Annullo e numero di rate del gruppo**: l'annullo di `imu.expected` controlla solo gli F24 assegnati, non `rates-mismatch`. Esempio: due appartamenti nello stesso gruppo con due rate; il primo esce e passa a una rata; il secondo, rimasto solo, passa a tre; l'annullo dell'uscita del primo lo riporta nel gruppo con due rate accanto a tre. Servirebbe lo stesso controllo di `setImuYear` nell'annullo.
+- **Un F24 comune tra contribuenti diversi** (rifiutato, R463): `setImuYear` accetta nello stesso gruppo appartamenti di contribuenti diversi, e il pannello li offre tutti («Lo stesso F24 di …»). Un F24 è di un contribuente: da decidere nel core se rifiutarlo, o dare al pannello il contribuente per non offrirlo.
+
+## R-G23 L'F24 sulla rata dell'IMU
+
+Chiesto il 3 dicembre 2026 (piano 52, R445).
+
+- **Gli F24 da assegnare**: non c'è una lettura dei movimenti che `assignImuF24` accetta. Il front end la ricostruisce (F24 proposti da `planOutgoing`, più le classi `f24` senza `imu` né `ruleId` dell'appartamento del conto) e toglie anche i movimenti che pagano già una voce o una tassa, ripetendo i controlli del comando. Servirebbe una lettura del core, per rata o per gruppo.
+- **«Ricorda»**: `rememberRule` e `imuSuggestion` non sono usati. Da decidere con user1 se e come proporli.
+- **F24 confermato per un altro appartamento**: un F24 confermato per un appartamento diverso da quello del conto non è più assegnabile; va annullata la conferma. Il pannello di «Da rivedere» lo dice prima, ma non lo impedisce.
+- **Rata «già pagata» senza F24 in riga**: `assignImuF24` conta una classe viva con quella rata anche se il suo movimento è cancellato; `imuRates` la salta. La riga resterebbe in attesa mentre il comando rifiuta `rate-already-paid`.
+
+## R-G24 Le uscite «Tasse» assegnate a cedolare o registro
+
+Chiesto il 3 dicembre 2026 (piano 53, R446).
+
+- **Le uscite da assegnare**: non c'è una lettura delle uscite che `taxTable` segnala come `unassigned-tax-movement`, né di quelle con parti non più valide (`stale-assignment`); un'assegnazione il cui movimento è cancellato dà il motivo sulla voce ma il front end non ha una riga da mostrare. Il front end la ricostruisce in `taxDebits`, ripetendo le condizioni di `taxTable` (classe «Tasse» senza rata, appartamento del contribuente, addebito contabilizzato dell'anno, non pagato da una voce) e la regola della somma. Servirebbe una lettura del core, per contribuente e anno.
+- **Togliere un'assegnazione** (fatto, R457): `assignTaxPayment` scrive e sostituisce, ma non c'è un comando che toglie le parti. Oggi si annulla da Notifiche, finché l'operazione è tra le ultime e nulla è stato scritto dopo.
+- **Un'uscita «Tasse» che paga altro** (fatto, R464) (bollo, TARI, una voce di «Scadenze e pagamenti»): resta `unassigned-tax-movement` finché una voce non la porta come movimento del pagamento. Il front end segna pagato solo con una data (`setPayablePaid` senza `transactionId`): oggi è un vicolo cieco, e cedolare, IMU e registro dell'anno restano «da verificare». Da decidere con user1 se serve un modo per dire «non è cedolare né registro».
+- **F24 intero su cedolare o registro**: con le parti scritte `assignImuF24` rifiuta (`tax-assigned`); per dividerlo con una rata IMU va prima annullata l'assegnazione. Il pannello lo dice prima.
+- **Annulla della classificazione**: `undoBlockedBy` risponde con gli id dei record che la tengono, senza dire di che tipo sono. Il front end riconosce le parti di una tassa dal prefisso `taxp-`; per le voci di «Scadenze e pagamenti» e i recuperi dice ancora la frase della regola ricordata, che lì non è vera. Servirebbe il tipo accanto all'id.
+
+## R-G25 Impostazioni (18)
+
+- Vorrei: (1) cambiare cartella dall'app installata, con i controlli del primo avvio; (2) cartelle condivise e link per appartamento; (3) lo stato del backup e della sincronizzazione; (4) togliere le soglie proprie di un appartamento (oggi un salvataggio vuoto vale «nessuna soglia», non «come gli altri»), un tasso legale e una regola ricordata, con un elenco delle regole; (5) le impostazioni dell'appartamento (periodo di conguaglio, esercizio condominiale) in modifica.
+- Perché: la schermata 18 (piano 55) le disegna o le nomina. Oggi non ci sono: le voci sono nascoste.
+- Priorità: media
+- Risposta del coordinatore:
+
+## R-G26 Subentro (14)
+
+Chiesto il 3 dicembre 2026 (piano 56, R449).
+
+- **Una operazione sola**: scrivere insieme la persona nuova e il subentro (oggi `saveTenant` e poi `recordTakeover`, con il ritiro della prima se la seconda è rifiutata).
+- **I dati della schermata**: consegna delle chiavi, stato dei locali, pagante abituale di chi entra, imposta di subentro, trattenute salvate e data di invio del prospetto non hanno un posto nei dati.
+- **Conguaglio provvisorio di chi esce** (passo 2; fatto, R470): senza stime, con i mesi senza bolletta elencati nel prospetto.
+- Priorità: media
+- Risposta del coordinatore:
+
+## R-G27 Aggiungi appartamento (20)
+
+Chiesto il 3 dicembre 2026 (piano 57, R450).
+
+- **Una operazione sola** per appartamento, conto, contratto, inquilini e presenze (oggi da cinque in su, con il ritiro in caso di rifiuto).
+- **Dati senza un posto**: dati catastali, dati aggiuntivi dell'inquilino nel modulo, collegamento alla cartella condivisa; la creazione delle cartelle dell'appartamento.
+- **Dopo la creazione**: cambiare posti, camere e regole con «valido dal», aggiungere un conto, un contratto o un inquilino.
+- Priorità: media
+- Risposta del coordinatore:
+
+## R-G28 Ricerca (19)
+
+Chiesto il 3 dicembre 2026 (piano 59, R452).
+
+- **File**: un elenco dei file della cartella con il loro appartamento (vedi R-G4).
+- **Movimenti**: una lettura dei movimenti senza una prova di riconciliazione (oggi `loadMovements` ne fa una ogni volta).
+- **La singola voce**: un indirizzo per una scadenza o per una bolletta, anche di un periodo finito.
+- Priorità: bassa
+- Risposta del coordinatore:
+
+## R-G29 Excel (13)
+
+Scheda fatta (piano 62). Disegnati e senza dati: quando e quale versione di un file è stata generata (oggi nessuna operazione nel registro), le celle cambiate a mano rispetto al calcolo, l'archivio delle versioni, i link alle cartelle condivise. «Apri» e «Apri la cartella» chiedono un permesso nuovo dell'app.

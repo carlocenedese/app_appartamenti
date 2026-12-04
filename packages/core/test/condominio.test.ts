@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { instalmentStatus } from '../src/condominio';
 import {
   AccountSchema,
   BankTransactionSchema,
@@ -150,6 +151,16 @@ describe('condoCheck (plan 8, task 5, section 12)', () => {
       unverified: new Set(['r1']),
     });
     expect(check[0]?.status).toBe('da-verificare');
+    // Only once due (answer 16 of 4 Dec 2026); without a date, always.
+    const on = (asOf?: string) =>
+      instalmentStatus(r, [], asOf === undefined ? undefined : isoDate(asOf), [], new Set(['r1']));
+    expect(on('2026-05-10')).toBe('in-programma');
+    expect(on('2026-05-11')).toBe('da-verificare');
+    expect(on()).toBe('da-verificare');
+    // An old assumed match is to verify on any day.
+    expect(statusOf(r, [debit(r, 15000, 'tx-1', { by: 'assumed' })], '2026-01-01')).toBe(
+      'da-verificare',
+    );
   });
 
   it('lists ordinary and extraordinary condominium instalments, not the TARI, sorted', () => {

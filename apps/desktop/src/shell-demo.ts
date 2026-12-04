@@ -4,13 +4,40 @@ import './home.css';
 import './folder-status.css';
 import './review.css';
 import './movements.css';
+import './apartments.css';
+import './rent.css';
+import './bills.css';
+import './settlement.css';
+import './tenants.css';
+import './tenant.css';
+import './payables.css';
+import './balances.css';
+import './taxes.css';
+import './search.css';
+import './settings.css';
 import { ExtractionResultSchema, rentParts } from '@bollette/core';
-import type { YearMonth } from '@bollette/core';
+import type { ISODate, ModuleKind, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
 import { assessFolder, folderActions } from './folder-data';
 import { renderFolderStatus } from './folder-status';
 import type { FolderActions } from './folder-status';
+import { renderApartments } from './apartments';
+import type { ApartmentsView } from './apartments';
+import { renderCondo } from './condo';
+import type { CondoState } from './condo';
+import { addCondoDocument, addCondoRate, loadCondoPage } from './condo-data';
+import type { CondoData } from './condo-data';
+import { renderExcel } from './excel';
+import type { ExcelState } from './excel';
+import { loadExcelPage, writeExcel } from './excel-data';
+import type { ExcelData } from './excel-data';
+import { renderModules } from './modules';
+import type { ModulesState } from './modules';
+import { createModule, loadModulesPage, moduleNeeds, moduleTemplates } from './modules-data';
+import type { ModulesData } from './modules-data';
+import { loadHistory, renderHistory } from './history';
+import type { HistoryState } from './history';
 import { renderHome } from './home';
 import type { HomeState } from './home';
 import { loadHomeData } from './home-data';
@@ -18,16 +45,102 @@ import type { HomeData } from './home-data';
 import { homeModel } from './home-model';
 import { inboxMessage } from './inbox';
 import type { InboxResult } from './inbox';
-import { renderNotifications, undoWrote } from './notifications';
+import { OPERATIONS_STEP, renderNotifications, undoWrote } from './notifications';
 import type { PdfRenderer } from './pdf-view';
 import { renderMovements } from './movements';
 import type { MovementRow, MovementsIo } from './movements-data';
+import {
+  DEMO_APARTMENTS,
+  DEMO_EXPENSE,
+  DEMO_GIRO,
+  DEMO_TODAY,
+  demoBalances,
+  demoBills,
+  demoCondo,
+  demoExcel,
+  demoModules,
+  demoPeriods,
+  demoRent,
+  demoSettlement,
+  demoSettings,
+  demoTaxes,
+  demoOwner,
+  demoPayables,
+  demoTenant,
+  demoTenants,
+} from './demo-data';
+import { renderBills } from './bills';
+import type { BillsState } from './bills';
+import { loadBillsData } from './bills-data';
+import { renderSettlement } from './settlement';
+import type { SettlementState } from './settlement';
+import {
+  exportExcel,
+  loadSettlementData,
+  markSent,
+  markSettled,
+  saveMessage,
+} from './settlement-data';
+import type { ActionOutcome, SettlementData, SettlementIo } from './settlement-data';
+import type { BillsData } from './bills-data';
+import { renderBalances } from './balances';
+import type { BalancesState } from './balances';
+import { loadBalances, recordRepayment } from './balances-data';
+import type { BalancesData } from './balances-data';
+import { renderPayables } from './payables';
+import type { PayablesState, PayablesView } from './payables';
+import {
+  addPayable,
+  editPayable,
+  loadPayables,
+  markPayablePaid,
+  assignF24,
+  repeatPayableItem,
+  saveImuYear,
+  setPayableAmount,
+} from './payables-data';
+import type { PayablesData } from './payables-data';
+import { renderTaxes } from './taxes';
+import type { TaxesState } from './taxes';
+import {
+  confirmDifference,
+  copyEstimates,
+  assignTaxParts,
+  exportTaxes,
+  loadTaxes,
+  saveEstimates,
+} from './taxes-data';
+import type { TaxesData } from './taxes-data';
+import { correctRent, detachRent, loadPayments, registerPayment } from './payment-data';
+import type { PaymentsInput } from './payment-panel';
+import { renderRent } from './rent';
+import { renderTenants } from './tenants';
+import type { TenantsState } from './tenants';
+import { loadTenantsData } from './tenants-data';
+import { renderTenant } from './tenant';
+import type { TenantState } from './tenant';
+import { createApartment, newApartmentChoices } from './apartment-new-data';
+import { depositStatement, loadTakeover, registerTakeover } from './takeover-data';
+import { loadTenantPage } from './tenant-data';
+import type { TenantPageData } from './tenant-data';
+import type { TenantsData } from './tenants-data';
+import type { RentState } from './rent';
+import { loadRentData } from './rent-data';
+import type { RentData } from './rent-data';
 import { renderReview } from './review';
 import type { ReviewInput } from './review';
-import type { ConfirmResult, ReviewDoc } from './review-data';
+import type { ConfirmResult, ReviewDoc, ReviewIo } from './review-data';
 import type { RecentOperation, UndoAutomaticResult } from './notifications';
 import { loadMachineSettings, tauriSettingsBackend } from './machine-settings';
-import { pageTitle, parseRoute, renderShell, routeHash } from './shell';
+import { onMac, pageTitle, parseRoute, plainHash, renderShell, routeHash } from './shell';
+import { openSearch } from './search';
+import { recordEntries, searchIndex } from './search-data';
+import type { SearchEntry, SearchIndex } from './search-data';
+import { removeItem } from './removals-data';
+import { renderSettings } from './settings';
+import type { ExtraCard, SettingsState } from './settings';
+import { loadSettingsPage, saveImuTolerance, saveRate, saveThresholds } from './settings-data';
+import type { SettingsData } from './settings-data';
 import { renderAppearanceCard, watchTheme } from './theme';
 import { createToaster } from './toast';
 import { el } from './view-util';
@@ -37,11 +150,7 @@ type Loaded = Extract<HomeData, { status: 'loaded' }>;
 // Invented data, the names and the cases of the Figma screens.
 const DEMO: Loaded = {
   status: 'loaded',
-  apartments: [
-    { id: 'demo-1', name: 'Via dei Tigli 4' },
-    { id: 'demo-2', name: 'Corte degli Olmi 2' },
-    { id: 'demo-3', name: 'Vicolo del Pozzo 7' },
-  ],
+  apartments: DEMO_APARTMENTS,
   userName: 'Elena',
   dashboard: {
     apartments: [
@@ -63,7 +172,39 @@ const DEMO: Loaded = {
     ],
     settlements: [{ apartmentId: 'demo-1', periodLabel: '2025-26', closed: true, step: 'inviato' }],
   },
+  facts: [
+    {
+      id: 'demo-1',
+      locatore: demoOwner('demo-1'),
+      posti: 5,
+      tenants: 5,
+      contractTypes: ['1+1', '1+1', '1+1', '1+1', '1+1'],
+      periods: demoPeriods('demo-1').slice(-1),
+    },
+    {
+      id: 'demo-2',
+      locatore: demoOwner('demo-2'),
+      posti: 4,
+      tenants: 4,
+      contractTypes: ['3+2'],
+      periods: demoPeriods('demo-2').slice(-1),
+    },
+    {
+      id: 'demo-3',
+      locatore: demoOwner('demo-3'),
+      posti: 4,
+      tenants: 4,
+      contractTypes: ['1+1', '1+1', '1+1', '1+1'],
+      periods: demoPeriods('demo-3').slice(-1),
+    },
+  ],
 };
+
+// In the browser nothing is written: what an action says, and the banner over every page.
+const DEV_ONLY = 'Con i dati fissi non si salva: apri la cartella di prova dall’avviso in alto.';
+// Excel and saved messages would land in memory, where nobody can open them (plan 45).
+const NO_FILES =
+  'Nella cartella di prova l’Excel e il messaggio non si salvano: si provano nell’app.';
 
 // Invented reasons for the banners of screen 21, with `?stati` in the address (development only).
 const DEMO_REASONS: ReadOnlyReason[] = [
@@ -120,22 +261,23 @@ const DEMO_REVIEW: ReviewDoc[] = [
   },
 ];
 
-// Two invented movements, the cases of the Figma screen 04 (development only).
+// Four invented movements: the cases of the Figma screen 04, a transfer between two accounts
+// (plan 47) and an outgoing to classify (plan 48). Development only.
 function demoMovements(): Parameters<typeof renderMovements>[1] {
   const rows: MovementRow[] = [
     {
       transactionId: 'tx-demo-1',
-      apartmentId: 'demo-3',
-      apartmentName: 'Vicolo del Pozzo 7',
+      apartmentId: 'demo-2',
+      apartmentName: 'Corte degli Olmi 2',
       date: '2026-11-05' as MovementRow['date'],
-      amount: 96000 as MovementRow['amount'],
+      amount: 86000 as MovementRow['amount'],
       description: 'Bonifico «affitto camera 1»',
       counterparty: 'M. Rossi',
       proposal: {
         kind: 'income',
         id: 'p-demo',
         reason: 'new-payer',
-        tenants: [{ id: 't-demo', name: 'Giulia R.' }],
+        tenants: [{ id: 'u1', name: 'Giulia R.' }],
         newPayer: true,
       },
     },
@@ -155,11 +297,48 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
         expected: 2790 as MovementRow['amount'],
       },
     },
+    {
+      transactionId: DEMO_GIRO.id,
+      apartmentId: 'demo-2',
+      apartmentName: 'Corte degli Olmi 2',
+      date: DEMO_GIRO.date,
+      amount: DEMO_GIRO.amount,
+      description: DEMO_GIRO.description,
+      proposal: {
+        kind: 'transfer',
+        id: `p-giro-${DEMO_GIRO.id}`,
+        reason: 'new-pair',
+        from: 'Corte degli Olmi 2 · Conto',
+        to: 'Via dei Tigli 4 · Conto',
+        legs: [],
+        sameFlat: false,
+        manual: [],
+      },
+    },
+    {
+      transactionId: DEMO_EXPENSE.id,
+      apartmentId: 'demo-1',
+      apartmentName: 'Via dei Tigli 4',
+      date: DEMO_EXPENSE.date,
+      amount: DEMO_EXPENSE.amount,
+      description: DEMO_EXPENSE.description,
+      counterparty: 'Termoidraulica Alfa',
+      proposal: {
+        kind: 'outgoing',
+        id: `p-uscita-${DEMO_EXPENSE.id}`,
+        f24: false,
+        reason: 'new-counterparty',
+        apartments: [...DEMO_APARTMENTS].sort((a, b) => a.name.localeCompare(b.name, 'it')),
+        canRemember: true,
+        toTenant: false,
+        tenants: [],
+      },
+    },
   ];
   const months = ['2026-10', '2026-11', '2026-12', '2027-01'].map((month, i) => ({
     month: month as YearMonth,
-    due: 48000 as MovementRow['amount'],
-    paid: (i === 0 ? 48000 : 0) as MovementRow['amount'],
+    due: 43000 as MovementRow['amount'],
+    paid: (i === 0 ? 43000 : 0) as MovementRow['amount'],
   }));
   return {
     rows,
@@ -173,15 +352,22 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
     partsOf: (all, chosen, amount) => rentParts(all, chosen, amount),
     onConfirmMonths: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onConfirmBill: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
+    onConfirmTransfer: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
+    onConfirmExpense: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
+    onConfirmTenant: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onExclude: (ids) => Promise.resolve([...ids]),
     toast: () => undefined,
     onDone: () => undefined,
   };
 }
 
-/** Today and the hour on the clock of this computer. */
-function now(): { today: string; hour: number } {
+/**
+ * Today and the hour on the clock of this computer; without a folder on disk, the day of the
+ * invented data (fixed or of the trial folder), so that reads and writes share one clock.
+ */
+function clockOf(onDisk: boolean): { today: string; hour: number } {
   const d = new Date();
+  if (!onDisk) return { today: DEMO_TODAY, hour: d.getHours() };
   const two = (n: number): string => String(n).padStart(2, '0');
   return {
     today: `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}`,
@@ -191,8 +377,9 @@ function now(): { today: string; hour: number } {
 
 /**
  * The frame and the Home for development builds only (R410). Inside the app, with a folder
- * already chosen at the first start, the data are the ones of that folder; anywhere else
- * (the browser, no folder yet) they are invented. The theme is the real one.
+ * already chosen at the first start, the data are the ones of that folder. Anywhere else (the
+ * browser, no folder yet) they are invented: fixed views, or with `?prova` in the address a
+ * folder in memory that the same code reads and writes (plan 45). The theme is the real one.
  */
 export async function showShellDemo(): Promise<void> {
   const settings = await loadMachineSettings(tauriSettingsBackend);
@@ -202,7 +389,15 @@ export async function showShellDemo(): Promise<void> {
   );
   theme.set(settings.theme ?? 'light');
 
-  const { folder, userId } = settings;
+  const { folder } = settings;
+  const onDisk = isTauri() && folder !== undefined;
+  const now = (): { today: string; hour: number } => clockOf(onDisk);
+  // The «cartella di prova»: invented records in a folder in memory, real reads and writes.
+  const trial =
+    !onDisk && new URLSearchParams(location.search).has('prova')
+      ? await (await import('./trial-folder')).openTrialFolder()
+      : undefined;
+  const userId = trial?.userId ?? settings.userId;
   let reasons: ReadOnlyReason[] = [];
   let assessFailed = false;
   const toastHost = el('div');
@@ -223,23 +418,23 @@ export async function showShellDemo(): Promise<void> {
           opId: 'a',
           who: 'Elena',
           at: '2026-11-23T17:02:00Z',
-          summary: 'Canone di Tommaso F.: € 450,00 al mese.',
+          summary: 'Canone di Tommaso F.: € 370,00 al mese.',
         },
         {
           opId: 'b',
           who: 'Paolo',
           at: '2026-11-23T17:05:00Z',
-          summary: 'Canone di Tommaso F.: € 460,00 al mese.',
+          summary: 'Canone di Tommaso F.: € 380,00 al mese.',
         },
       ]),
     keep: () => Promise.resolve(),
   };
   let scan = (): Promise<InboxResult | undefined> => Promise.resolve(undefined);
-  let operations = (): Promise<RecentOperation[]> =>
+  let operations: (limit: number) => Promise<RecentOperation[]> = () =>
     Promise.resolve([
       {
         id: 'demo-op',
-        at: '2026-11-30T08:00:00Z',
+        at: '2026-11-20T08:00:00Z',
         who: 'Elena',
         summary: 'Registrata bolletta Elettra Energia 2026-10-01–2026-10-31',
         automatic: true,
@@ -250,10 +445,44 @@ export async function showShellDemo(): Promise<void> {
   // «Da rivedere · Documenti»: invented in the browser (no PDF), the folder inside the app.
   let reviewDocs = (): Promise<ReviewDoc[]> => Promise.resolve(DEMO_REVIEW);
   let confirm: ReviewInput['onConfirm'] = () =>
-    Promise.resolve<ConfirmResult>({ status: 'refused' });
+    Promise.resolve<ConfirmResult>({ status: 'rejected', reason: DEV_ONLY });
   let dismiss: ReviewInput['onDismiss'] = () => Promise.resolve(false);
   // «Da rivedere · Movimenti» and the automatic reconciliation (inside the app with a user).
   let movementsIo: MovementsIo | undefined;
+  // «Affitti e pagamenti» (06): invented in the browser, the folder inside the app.
+  let rent = (apartmentId: string): Promise<RentData> => Promise.resolve(demoRent(apartmentId));
+  // «Bollette» (07): invented in the browser, the folder inside the app.
+  let bills: (apartmentId: string, periodLabel: string) => Promise<BillsData> = (apartmentId) =>
+    Promise.resolve(demoBills(apartmentId));
+  // «Conguaglio» (08): invented in the browser, the folder inside the app.
+  let settlement = (apartmentId: string, periodLabel?: string): Promise<SettlementData> =>
+    Promise.resolve(demoSettlement(apartmentId, periodLabel));
+  let settlementIo: SettlementIo | undefined;
+  // «Inquilini» (09): invented in the browser, the folder inside the app.
+  let tenants = (apartmentId: string, periodLabel?: string): Promise<TenantsData> =>
+    Promise.resolve(demoTenants(apartmentId, periodLabel));
+  // «Scheda inquilino» (10): invented in the browser, the folder inside the app.
+  let tenantOf = (apartmentId: string, tenantId: string): Promise<TenantPageData> =>
+    Promise.resolve(demoTenant(apartmentId, tenantId));
+  // «Condominio» (11): invented in the browser, the folder inside the app.
+  let condo: (apartmentId: string, esercizio?: string) => Promise<CondoData> = (apartmentId) =>
+    Promise.resolve(demoCondo(apartmentId));
+  // «Excel» (13): invented in the browser, the folder inside the app.
+  let excel = (apartmentId: string, periodLabel?: string): Promise<ExcelData> =>
+    Promise.resolve(demoExcel(apartmentId, periodLabel));
+  // «Moduli» (plan 61): invented in the browser, the folder inside the app.
+  let modules: (apartmentId: string) => Promise<ModulesData> = (apartmentId) =>
+    Promise.resolve(demoModules(apartmentId));
+  // «Scadenze e pagamenti» (15): invented in the browser, the folder inside the app.
+  let payables = (): Promise<PayablesData> => Promise.resolve(demoPayables());
+  // «Saldo tra conti» (16): invented in the browser, the folder inside the app.
+  let balances = (): Promise<BalancesData> => Promise.resolve(demoBalances());
+  // «Tasse e stime» (17): invented in the browser, the folder inside the app.
+  let taxes = (year?: string): Promise<TaxesData> => Promise.resolve(demoTaxes(year));
+  // «Impostazioni» (18): invented in the browser, the folder inside the app.
+  let settingsPage = (): Promise<SettingsData> => Promise.resolve(demoSettings());
+  // The tenants and the bills of «Cerca»: only from a folder.
+  let records: (() => Promise<SearchEntry[]>) | undefined;
   let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
@@ -262,34 +491,33 @@ export async function showShellDemo(): Promise<void> {
       return Promise.resolve({ pages: 1 });
     },
   };
-  if (isTauri() && folder !== undefined) {
+  if (onDisk || trial !== undefined) {
     const { TauriStore, tauriFsBackend } = await import('./tauri-store');
-    const store = new TauriStore(folder, tauriFsBackend);
-    const clock = (): string => new Date().toISOString();
-    const newId = (): string => crypto.randomUUID();
+    const store = trial?.store ?? new TauriStore(folder as string, tauriFsBackend);
+    // In the trial folder one clock: the day of the invented data, also for what is written.
+    const clock = trial?.clock ?? ((): string => new Date().toISOString());
+    const newId = trial?.newId ?? ((): string => crypto.randomUUID());
     const notes = await import('./notifications');
-    operations = () => notes.recentOperations(store);
+    operations = (limit) => notes.recentOperations(store, limit);
     if (userId !== undefined) {
       const who = { profileId: userId, clock, newId };
       undo = (id) => notes.undoAutomatic(store, id, who);
-      const [{ readInbox }, { readBillPdf }] = await Promise.all([
-        import('./inbox'),
-        import('./pdf-reader-tauri'),
-      ]);
-      // When Robin opens (choice of user1): read the new PDFs of every Da_smistare.
-      scan = () => readInbox({ store, readPdf: (input) => readBillPdf(input), ...who });
+      const { readInbox } = await import('./inbox');
       const review = await import('./review-data');
-      const io = {
-        store,
-        readPdf: (input: Parameters<typeof readBillPdf>[0]) => readBillPdf(input),
-        ...who,
-      };
+      // The Python reader inside the app; in the trial folder, what it would read.
+      const readPdf: ReviewIo['readPdf'] =
+        trial?.readPdf ?? (await import('./pdf-reader-tauri')).readBillPdf;
+      // When Robin opens (choice of user1): read the new PDFs of every Da_smistare.
+      scan = () => readInbox({ store, readPdf, ...who });
+      const io = { store, readPdf, ...who };
       reviewDocs = () => review.loadReviewDocs(io);
       confirm = (doc: ReviewDoc, choice: Parameters<typeof review.confirmDoc>[2]) =>
         review.confirmDoc(io, doc, choice);
       dismiss = (doc: ReviewDoc) => review.dismissDoc(io, doc);
-      pdf = (await import('./pdf-view')).pdfJsRenderer;
+      // The invented PDFs are not PDFs: no preview of them.
+      if (trial === undefined) pdf = (await import('./pdf-view')).pdfJsRenderer;
       movementsIo = { store, ...who };
+      settlementIo = { store, ...who };
       const movementsData = await import('./movements-data');
       // When Robin opens (choice of user1): what the core recognises alone is written and said.
       reconcile = async () => {
@@ -300,13 +528,52 @@ export async function showShellDemo(): Promise<void> {
         return { ...(text === undefined ? {} : { text }), refused: report === 'refused' };
       };
     }
+    rent = (apartmentId) => loadRentData(store, { apartmentId, today: now().today });
+    bills = (apartmentId, periodLabel) => loadBillsData(store, { apartmentId, periodLabel });
+    settlement = (apartmentId, periodLabel) =>
+      loadSettlementData(store, {
+        apartmentId,
+        today: now().today as ISODate,
+        ...(periodLabel === undefined ? {} : { periodLabel }),
+      });
+    tenants = (apartmentId, periodLabel) =>
+      loadTenantsData(store, {
+        apartmentId,
+        today: now().today as ISODate,
+        ...(periodLabel === undefined ? {} : { periodLabel }),
+      });
+    tenantOf = (apartmentId, tenantId) =>
+      loadTenantPage(store, { apartmentId, tenantId, today: now().today as ISODate });
+    condo = (apartmentId, esercizio) =>
+      loadCondoPage(store, {
+        apartmentId,
+        today: now().today as ISODate,
+        ...(esercizio === undefined ? {} : { esercizio }),
+      });
+    excel = (apartmentId, periodLabel) =>
+      loadExcelPage(store, {
+        apartmentId,
+        today: now().today as ISODate,
+        ...(periodLabel === undefined ? {} : { periodLabel }),
+      });
+    modules = (apartmentId) =>
+      loadModulesPage(store, { apartmentId, today: now().today as ISODate });
+    payables = () => loadPayables(store, { today: now().today as ISODate });
+    balances = () => loadBalances(store);
+    taxes = (year) =>
+      loadTaxes(store, {
+        today: now().today as ISODate,
+        ...(year === undefined ? {} : { year }),
+      });
+    settingsPage = () => loadSettingsPage(store, userId);
+    records = () => recordEntries(store, now().today as ISODate);
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
     assess = () => assessFolder(store);
     actions = folderActions(store, {
       ...(userId === undefined ? {} : { userId }),
-      clock: () => new Date().toISOString(),
-      newId: () => crypto.randomUUID(),
+      clock,
+      newId,
       recheck,
     });
   }
@@ -315,17 +582,60 @@ export async function showShellDemo(): Promise<void> {
   document.body.replaceChildren(root, toastHost);
   let data: Loaded | undefined;
   let home: HomeState = { kind: 'loading' };
+  // «Card | Tabella» of «Appartamenti»: kept while Robin is open, over every redraw.
+  let apartmentsView: ApartmentsView = 'card';
 
   // Where the keyboard continues after a redraw: nowhere (first draw), the new content (change
   // of page), or the selector that caused it (the old one is gone with the frame).
   let focus: 'none' | 'main' | 'selector' = 'none';
+  // One reading at a time: closing and opening again waits for the same one.
+  let indexing: Promise<SearchIndex> | undefined;
+  const search = (): void =>
+    openSearch(
+      document.body,
+      () =>
+        (indexing ??= searchIndex({
+          apartments: data?.apartments ?? [],
+          payables,
+          balances,
+          ...(records === undefined ? {} : { records }),
+        }).finally(() => {
+          indexing = undefined;
+        })),
+      (href) => {
+        // A paid item is not in «Da fare»: the page opens on all of them.
+        if (href === '#/scadenze') payablesView = { filter: 'all', kind: '' };
+        if (location.hash !== href) location.hash = href;
+        // The page one is on already stays as it is, with an open panel; only the filter is new.
+        else if (href === '#/scadenze') draw();
+      },
+      toastHost,
+    );
+  document.addEventListener('keydown', (event) => {
+    const held = onMac() ? event.metaKey : event.ctrlKey;
+    if (held && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      search();
+    }
+  });
   const draw = (): HTMLElement => {
     const route = parseRoute(location.hash);
+    // A link that names a settlement period opens that one, once: then the choice made in the tab
+    // stays (R428). An address that is not known shows the Home: it says so.
+    if (route.page === 'appartamento' && route.period !== undefined) {
+      settlementPeriod.set(route.apartmentId, route.period);
+    }
+    // Only the addresses of the frame: `#primo-avvio` and the like are of the development page.
+    const address = plainHash(route);
+    if (location.hash.startsWith('#/') && location.hash !== address) {
+      history.replaceState(null, '', address);
+    }
     const { outlet, main } = renderShell(root, {
       route,
       apartments: data?.apartments ?? [],
       ...(home.kind === 'ready' ? { reviewCount: home.model.reviewCount } : {}),
       ...(data?.userName === undefined ? {} : { userName: data.userName }),
+      onSearch: search,
       onApartment: (id) => {
         const target = routeHash(
           id === null
@@ -340,40 +650,147 @@ export async function showShellDemo(): Promise<void> {
     const status = el('div');
     main.prepend(status);
     renderFolderStatus(status, { reasons, assessFailed, actions, toast });
+    if (!onDisk) {
+      // Invented data, said once over every page, with the way to the other kind: a refused
+      // action alone reads as a field left to fill in (R435).
+      const box = el('section', 'banner banner-neutral');
+      const mark = el('span', 'icon icon-info');
+      mark.setAttribute('aria-hidden', 'true');
+      const text = el('div', 'banner-text');
+      // The classes of the buttons of the other banners (folder-status.ts).
+      const other = el(
+        'a',
+        'btn btn-small btn-tone btn-tone-neutral',
+        trial === undefined ? 'Apri la cartella di prova' : 'Torna ai dati fissi',
+      );
+      // Another address: the page is loaded again, with the other data.
+      other.href = `${location.pathname}${trial === undefined ? '?prova' : ''}${plainHash(route)}`;
+      text.append(
+        el(
+          'p',
+          'banner-title',
+          trial === undefined
+            ? 'Versione di sviluppo: dati fissi, inventati.'
+            : 'Cartella di prova: dati inventati, salvataggi veri.',
+        ),
+        el(
+          'p',
+          'banner-detail',
+          trial === undefined
+            ? 'Qui non si salva niente. Nella cartella di prova conferme e modifiche funzionano come nell’app.'
+            : 'Quello che salvi resta finché non ricarichi la pagina: la cartella è in memoria, niente va sul disco.',
+        ),
+      );
+      box.append(mark, text, other);
+      status.append(box);
+    }
     if (route.page === 'notifiche') {
       showNotifications(outlet);
+    } else if (route.page === 'impostazioni') {
+      showSettings(outlet);
     } else if (route.page === 'da-rivedere') {
       showReview(outlet);
     } else if (route.page === 'movimenti') {
       showMovements(outlet);
+    } else if (route.page === 'scadenze') {
+      showPayables(outlet);
+    } else if (route.page === 'saldo-tra-conti') {
+      showBalances(outlet);
+    } else if (route.page === 'tasse') {
+      showTaxes(outlet);
     } else if (route.page === 'home') {
       renderHome(outlet, {
         ...now(),
         ...(data?.userName === undefined ? {} : { userName: data.userName }),
         state: home,
       });
-    } else if (route.page !== 'appartamento') {
-      outlet.append(el('h1', '', pageTitle(route.page)));
-    }
-    if (route.page === 'impostazioni') {
-      const card = el('section');
-      renderAppearanceCard(card, { settings: tauriSettingsBackend, theme });
-      outlet.append(card);
-      // «Aggiorna» of the banners leads here: the updates panel, inside the app only.
-      if (isTauri()) {
-        const updates = el('section', 'card updates');
-        outlet.append(updates);
-        void Promise.all([import('./updates'), import('./updates-tauri')]).then(([u, t]) =>
-          u.renderUpdatesPanel(updates, {
-            settings: tauriSettingsBackend,
-            updater: t.tauriUpdateBackend,
-            checkAtStart: false,
-          }),
-        );
+    } else if (route.page === 'appartamenti') {
+      const io = settlementIo;
+      renderApartments(outlet, {
+        state: home,
+        ...(io === undefined
+          ? {}
+          : {
+              add: {
+                choices: () => newApartmentChoices(io.store),
+                create: (input) => createApartment(io, input),
+                toast,
+                reload: () => load(),
+              },
+            }),
+        facts: data?.facts ?? [],
+        view: apartmentsView,
+        onView: (view) => {
+          apartmentsView = view;
+        },
+      });
+    } else if (route.page === 'appartamento' && route.tab === 'affitti') {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showRent(outlet, known);
+      // Before the first data: their loading or their error, not an empty tab.
+      else if (data === undefined) {
+        renderRent(outlet, home.kind === 'error' ? home : { kind: 'loading' });
       }
+    } else if (route.page === 'appartamento' && route.tab === 'bollette') {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showBills(outlet, known.id);
+      else if (data === undefined) {
+        renderBills(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
+    } else if (route.page === 'appartamento' && route.tab === 'conguaglio') {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showSettlement(outlet, known.id);
+      else if (data === undefined) {
+        renderSettlement(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
+    } else if (route.page === 'appartamento' && route.tab === 'condominio') {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showCondo(outlet, known.id);
+      else if (data === undefined) {
+        renderCondo(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
+    } else if (route.page === 'appartamento' && route.tab === 'moduli') {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showModules(outlet, known.id);
+      else if (data === undefined) {
+        renderModules(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
+    } else if (route.page === 'appartamento' && route.tab === 'excel') {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showExcel(outlet, known.id);
+      else if (data === undefined) {
+        renderExcel(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
+    } else if (route.page === 'appartamento' && route.tab === 'storico') {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showHistory(outlet, known.id);
+      else if (data === undefined) {
+        renderHistory(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
+    } else if (route.page === 'appartamento' && route.tenant !== undefined) {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showTenant(outlet, known.id, route.tenant);
+      else if (data === undefined) {
+        renderTenant(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
+    } else if (route.page === 'appartamento' && route.tab === 'inquilini') {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showTenants(outlet, known.id);
+      else if (data === undefined) {
+        renderTenants(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
+    } else if (route.page !== 'appartamento') {
+      outlet.append(
+        el('h1', '', pageTitle(route.page)),
+        el('p', 'muted', 'Questa pagina non è ancora pronta.'),
+      );
+    } else if (data?.apartments.some((a) => a.id === route.apartmentId) === true) {
+      // The tabs still to come say so, as the pages of the side bar do.
+      outlet.append(el('p', 'muted', 'Questa scheda non è ancora pronta.'));
     }
     if (focus === 'selector') root.querySelector<HTMLElement>('.topbar select')?.focus();
-    else if (focus === 'main') main.focus();
+    // Without scrolling: the browser would line `main` up under the sticky top bar.
+    else if (focus === 'main') main.focus({ preventScroll: true });
     focus = 'main';
     return main;
   };
@@ -394,6 +811,676 @@ export async function showShellDemo(): Promise<void> {
     return nav;
   };
 
+  // «Impostazioni»: what belongs to this computer does not wait for the folder.
+  let settingsTurn = 0;
+  let settingsFocus: string | undefined;
+  const showSettings = (outlet: HTMLElement): void => {
+    const mine = (settingsTurn += 1);
+    const appearance = el('section');
+    renderAppearanceCard(appearance, { settings: tauriSettingsBackend, theme });
+    const extras: ExtraCard[] = [{ id: 'aspetto', label: 'Aspetto', card: appearance }];
+    // «Aggiorna» of the banners leads here: the updates panel, inside the app only.
+    if (isTauri()) {
+      const updates = el('section', 'card updates');
+      extras.unshift({ id: 'aggiornamenti', label: 'Aggiornamenti', card: updates });
+      void Promise.all([import('./updates'), import('./updates-tauri')]).then(([u, t]) =>
+        u.renderUpdatesPanel(updates, {
+          settings: tauriSettingsBackend,
+          updater: t.tauriUpdateBackend,
+          checkAtStart: false,
+        }),
+      );
+    }
+    const io = settlementIo;
+    const none = (): Promise<ActionOutcome> => Promise.resolve({ ok: false, text: DEV_ONLY });
+    const draw = (state: SettingsState): void => {
+      if (mine === settingsTurn && outlet.isConnected) renderSettings(outlet, state, extras);
+    };
+    renderSettings(outlet, { kind: 'loading' }, extras);
+    const retry = (): void => showSettings(outlet);
+    settingsPage().then(
+      (result) => {
+        if (result.status !== 'loaded') {
+          draw({ kind: 'error', reason: result.status, onRetry: retry });
+          return;
+        }
+        // The folder is being checked: drawn when that is known, at the end of the load.
+        if (loading) return;
+        const focusNow = mine === settingsTurn ? settingsFocus : undefined;
+        if (focusNow !== undefined) settingsFocus = undefined;
+        draw({
+          kind: 'ready',
+          view: result,
+          ...(focusNow === undefined ? {} : { focus: focusNow }),
+          ...(onDisk ? { folder } : {}),
+          writable: reasons.length === 0 && !assessFailed,
+          actions: {
+            tolerance: io === undefined ? none : (bp) => saveImuTolerance(io, bp),
+            thresholds: io === undefined ? none : (input) => saveThresholds(io, input),
+            rate: io === undefined ? none : (input) => saveRate(io, input),
+            removeRule: io === undefined ? none : ({ kind, id }) => removeItem(io, kind, id),
+            toast,
+            reload: (section) => {
+              settingsFocus = section;
+              load();
+            },
+          },
+        });
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  // The rents by hand, of «Affitti e pagamenti» and of the page of a tenant (plan 66).
+  const paymentsOf = async (apartmentId: string): Promise<PaymentsInput | undefined> => {
+    const io = settlementIo;
+    if (io === undefined) return undefined;
+    const today = now().today as ISODate;
+    return {
+      ...(await loadPayments(io.store, { apartmentId, today })),
+      today,
+      actions: {
+        register: (payment) => registerPayment(io, apartmentId, payment, now().today as ISODate),
+        correct: (input) => correctRent(io, input),
+        detach: (payment, reason) => detachRent(io, payment, reason),
+        toast,
+        reload: () => load(),
+      },
+    };
+  };
+
+  // «Affitti e pagamenti»: read again each time the tab is shown; only the latest reading draws.
+  let rentTurn = 0;
+  const showRent = (outlet: HTMLElement, apartment: { id: string; name: string }): void => {
+    const mine = (rentTurn += 1);
+    const draw = (state: RentState): void => {
+      if (mine === rentTurn && outlet.isConnected) renderRent(outlet, state);
+    };
+    renderRent(outlet, { kind: 'loading' });
+    const retry = (): void => showRent(outlet, apartment);
+    const read = async () => {
+      const result = await rent(apartment.id);
+      return [
+        result,
+        result.status === 'loaded' ? await paymentsOf(apartment.id) : undefined,
+      ] as const;
+    };
+    read().then(
+      ([result, payments]) =>
+        draw(
+          result.status === 'loaded'
+            ? { kind: 'ready', grid: result.grid, ...(payments === undefined ? {} : { payments }) }
+            : result.status === 'missing'
+              ? { kind: 'missing' }
+              : { kind: 'error', reason: result.status, onRetry: retry },
+        ),
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  // «Bollette»: the settlement period in course of the dashboard (R316), read each time.
+  let billsTurn = 0;
+  const showBills = (outlet: HTMLElement, apartmentId: string): void => {
+    const mine = (billsTurn += 1);
+    const draw = (state: BillsState): void => {
+      if (mine === billsTurn && outlet.isConnected) renderBills(outlet, state);
+    };
+    const period = data?.facts.find((f) => f.id === apartmentId)?.periods[0];
+    if (period === undefined) {
+      draw({ kind: 'no-period' });
+      return;
+    }
+    renderBills(outlet, { kind: 'loading' });
+    const retry = (): void => showBills(outlet, apartmentId);
+    bills(apartmentId, period.label).then(
+      (result) =>
+        draw(
+          result.status === 'loaded'
+            ? { kind: 'ready', list: result.list, annual: period.settlement === 'annuale' }
+            : result.status === 'missing' ||
+                result.status === 'no-period' ||
+                result.status === 'not-computable'
+              ? { kind: result.status }
+              : { kind: 'error', reason: result.status, onRetry: retry },
+        ),
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  // «Conguaglio»: the period chosen for each apartment while Robin is open (choice 1 of R428
+  // otherwise), read each time.
+  const settlementPeriod = new Map<string, string>();
+  let settlementTurn = 0;
+  const showSettlement = (outlet: HTMLElement, apartmentId: string, focusPeriod = false): void => {
+    const mine = (settlementTurn += 1);
+    const draw = (state: SettlementState): void => {
+      if (mine === settlementTurn && outlet.isConnected) renderSettlement(outlet, state);
+    };
+    renderSettlement(outlet, { kind: 'loading' });
+    const retry = (): void => showSettlement(outlet, apartmentId);
+    const today = now().today as ISODate;
+    settlement(apartmentId, settlementPeriod.get(apartmentId)).then(
+      (result) => {
+        if (result.status === 'period-refused') {
+          draw({
+            kind: 'period-refused',
+            reason: result.reason,
+            label: result.label,
+            periods: result.periods,
+            focusPeriod,
+            onPeriod: (label) => {
+              settlementPeriod.set(apartmentId, label);
+              showSettlement(outlet, apartmentId, true);
+            },
+          });
+          return;
+        }
+        if (result.status !== 'loaded') {
+          draw(
+            result.status === 'missing' ||
+              result.status === 'no-period' ||
+              result.status === 'not-computable'
+              ? { kind: result.status }
+              : { kind: 'error', reason: result.status, onRetry: retry },
+          );
+          return;
+        }
+        // The period stays while Robin is open, also when chosen by Robin (choice 1).
+        settlementPeriod.set(apartmentId, result.view.label);
+        const io = settlementIo;
+        const q = { apartmentId, periodLabel: result.view.label };
+        const billsPeriod = data?.facts.find((f) => f.id === apartmentId)?.periods[0]?.label;
+        // In the browser nothing is written: the actions say so.
+        const none = (): Promise<ActionOutcome> =>
+          Promise.resolve({
+            ok: false,
+            text: DEV_ONLY,
+          });
+        const noFiles = (): Promise<ActionOutcome> =>
+          Promise.resolve({ ok: false, text: NO_FILES });
+        draw({
+          kind: 'ready',
+          view: result.view,
+          periods: result.periods,
+          apartmentId,
+          apartmentName: result.apartmentName,
+          today,
+          focusPeriod,
+          // «Bollette» shows the period in course only: the links go there when it is this one.
+          ...(billsPeriod === undefined ? {} : { billsPeriod }),
+          actions: {
+            period: (label) => {
+              settlementPeriod.set(apartmentId, label);
+              showSettlement(outlet, apartmentId, true);
+            },
+            exportExcel:
+              io === undefined
+                ? none
+                : trial !== undefined
+                  ? noFiles
+                  : () => exportExcel(io, { ...q, today }),
+            markSent: io === undefined ? none : () => markSent(io, { ...q, on: today }),
+            markSettled: io === undefined ? none : (row, on) => markSettled(io, { ...q, row, on }),
+            copy: (text) =>
+              navigator.clipboard.writeText(text).then(
+                (): ActionOutcome => ({ ok: true, text: 'Testo copiato.' }),
+                (): ActionOutcome => ({
+                  ok: false,
+                  text: 'Non è stato possibile copiare il testo.',
+                }),
+              ),
+            saveMessage:
+              io === undefined
+                ? none
+                : trial !== undefined
+                  ? noFiles
+                  : (text) =>
+                      saveMessage(io, {
+                        apartmentName: result.apartmentName,
+                        periodLabel: q.periodLabel,
+                        today,
+                        text,
+                      }),
+            toast,
+            reload: () => load(),
+          },
+        });
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  // «Scheda inquilino»: read each time.
+  let tenantTurn = 0;
+  const showTenant = (outlet: HTMLElement, apartmentId: string, tenantId: string): void => {
+    const mine = (tenantTurn += 1);
+    const draw = (state: TenantState): void => {
+      if (mine === tenantTurn && outlet.isConnected) renderTenant(outlet, state);
+    };
+    const apartment = data?.apartments.find((a) => a.id === apartmentId);
+    const where = apartment === undefined ? {} : { apartment };
+    renderTenant(outlet, { kind: 'loading', ...where });
+    const retry = (): void => showTenant(outlet, apartmentId, tenantId);
+    const io = settlementIo;
+    const query = { apartmentId, tenantId, today: now().today as ISODate };
+    tenantOf(apartmentId, tenantId)
+      .then(async (result) => {
+        if (io === undefined || result.status !== 'loaded')
+          return [result, undefined, undefined] as const;
+        const leaving = result.page.situation === 'uscita' || result.page.situation === 'uscito';
+        return [
+          result,
+          await loadTakeover(io.store, query, leaving),
+          await paymentsOf(apartmentId),
+        ] as const;
+      })
+      .then(
+        ([result, takeover, payments]) =>
+          draw(
+            result.status === 'loaded'
+              ? {
+                  kind: 'ready',
+                  page: result.page,
+                  ...(payments === undefined ? {} : { payments }),
+                  ...(io === undefined || takeover === undefined
+                    ? {}
+                    : {
+                        takeover: {
+                          data: takeover,
+                          actions: {
+                            register: (form) => registerTakeover(io, form),
+                            statement: (extraCharges) =>
+                              depositStatement(io.store, { ...query, extraCharges }),
+                            toast,
+                            reload: () => load(),
+                          },
+                        },
+                      }),
+                }
+              : result.status === 'missing'
+                ? { kind: 'missing', apartmentId }
+                : { kind: 'error', reason: result.status, onRetry: retry, ...where },
+          ),
+        () => draw({ kind: 'error', reason: 'failed', onRetry: retry, ...where }),
+      );
+  };
+
+  // «Inquilini»: the period chosen stays while Robin is open.
+  const tenantsPeriod = new Map<string, string>();
+  // «Condominio»: the fiscal year chosen stays while Robin is open.
+  const condoYear = new Map<string, string>();
+  let condoTurn = 0;
+  const showCondo = (outlet: HTMLElement, apartmentId: string, focusYear = false): void => {
+    const mine = (condoTurn += 1);
+    const draw = (state: CondoState): void => {
+      if (mine === condoTurn && outlet.isConnected) renderCondo(outlet, state);
+    };
+    renderCondo(outlet, { kind: 'loading' });
+    const retry = (): void => showCondo(outlet, apartmentId);
+    const io = settlementIo;
+    const none = (): Promise<ActionOutcome> => Promise.resolve({ ok: false, text: DEV_ONLY });
+    condo(apartmentId, condoYear.get(apartmentId)).then(
+      (result) => {
+        if (result.status === 'missing') draw({ kind: 'missing' });
+        else if (result.status !== 'loaded') {
+          draw({ kind: 'error', reason: result.status, onRetry: retry });
+        } else {
+          draw({
+            kind: 'ready',
+            view: result.view,
+            focusYear,
+            actions: {
+              addDocument: io === undefined ? none : (input) => addCondoDocument(io, input),
+              addRate: io === undefined ? none : (input) => addCondoRate(io, input),
+              toast,
+              reload: (esercizio) => {
+                if (esercizio !== undefined) condoYear.set(apartmentId, esercizio);
+                showCondo(outlet, apartmentId, true);
+              },
+            },
+          });
+        }
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  let excelTurn = 0;
+  // The period is the one of «Conguaglio», and the other way round.
+  const showExcel = (outlet: HTMLElement, apartmentId: string, focusPeriod = false): void => {
+    const mine = (excelTurn += 1);
+    const draw = (state: ExcelState): void => {
+      if (mine === excelTurn && outlet.isConnected) renderExcel(outlet, state);
+    };
+    renderExcel(outlet, { kind: 'loading' });
+    const retry = (): void => showExcel(outlet, apartmentId);
+    const io = settlementIo;
+    excel(apartmentId, settlementPeriod.get(apartmentId)).then(
+      (result) => {
+        if (result.status === 'loaded') {
+          const { view } = result;
+          settlementPeriod.set(apartmentId, view.label);
+          draw({
+            kind: 'ready',
+            view,
+            focusPeriod,
+            actions: {
+              write: (owners) =>
+                io === undefined
+                  ? Promise.resolve({ ok: false, text: DEV_ONLY })
+                  : writeExcel(io, {
+                      apartmentId,
+                      periodLabel: view.label,
+                      owners,
+                      today: now().today as ISODate,
+                    }),
+              period: (label) => {
+                settlementPeriod.set(apartmentId, label);
+                showExcel(outlet, apartmentId, true);
+              },
+              toast,
+              // Never over the tab the person went to meanwhile.
+              reload: () => {
+                if (outlet.isConnected) showExcel(outlet, apartmentId, true);
+              },
+            },
+          });
+        } else if (
+          result.status === 'missing' ||
+          result.status === 'no-period' ||
+          result.status === 'not-computable'
+        ) {
+          draw({ kind: result.status });
+        } else draw({ kind: 'error', reason: result.status, onRetry: retry });
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  let modulesTurn = 0;
+  const showModules = (outlet: HTMLElement, apartmentId: string, focus?: ModuleKind): void => {
+    const mine = (modulesTurn += 1);
+    const draw = (state: ModulesState): void => {
+      if (mine === modulesTurn && outlet.isConnected) renderModules(outlet, state);
+    };
+    renderModules(outlet, { kind: 'loading' });
+    const retry = (): void => showModules(outlet, apartmentId);
+    const io = settlementIo;
+    const today = (): ISODate => now().today as ISODate;
+    const none = { ok: false, text: DEV_ONLY } as const;
+    modules(apartmentId).then(
+      (result) => {
+        if (result.status === 'missing') draw({ kind: 'missing' });
+        else if (result.status !== 'loaded') {
+          draw({ kind: 'error', reason: result.status, onRetry: retry });
+        } else {
+          draw({
+            kind: 'ready',
+            view: result.view,
+            ...(focus === undefined ? {} : { focus }),
+            actions: {
+              templates: () => (io === undefined ? Promise.resolve([]) : moduleTemplates(io.store)),
+              needs: (choice) =>
+                io === undefined ? Promise.resolve(none) : moduleNeeds(io.store, choice, today()),
+              create: (choice, values) =>
+                io === undefined
+                  ? Promise.resolve(none)
+                  : createModule(io, choice, values, today()),
+              toast,
+              reload: (kind) => showModules(outlet, apartmentId, kind),
+            },
+          });
+        }
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  let historyTurn = 0;
+  const showHistory = (outlet: HTMLElement, apartmentId: string): void => {
+    const mine = (historyTurn += 1);
+    const draw = (state: HistoryState): void => {
+      if (mine === historyTurn && outlet.isConnected) renderHistory(outlet, state);
+    };
+    renderHistory(outlet, { kind: 'loading' });
+    const retry = (): void => showHistory(outlet, apartmentId);
+    loadHistory((label) => settlement(apartmentId, label), now().today).then(
+      (result) => {
+        if (result.status === 'loaded') draw({ kind: 'ready', apartmentId, rows: result.rows });
+        else if (result.status === 'not-computable' || result.status === 'missing') {
+          draw({ kind: result.status });
+        } else if (result.status === 'no-period') {
+          draw({ kind: 'ready', apartmentId, rows: [] });
+        } else draw({ kind: 'error', reason: result.status, onRetry: retry });
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  let tenantsTurn = 0;
+  const showTenants = (outlet: HTMLElement, apartmentId: string, focusPeriod = false): void => {
+    const mine = (tenantsTurn += 1);
+    const draw = (state: TenantsState): void => {
+      if (mine === tenantsTurn && outlet.isConnected) renderTenants(outlet, state);
+    };
+    renderTenants(outlet, { kind: 'loading' });
+    const retry = (): void => showTenants(outlet, apartmentId);
+    tenants(apartmentId, tenantsPeriod.get(apartmentId)).then(
+      (result) => {
+        if (result.status !== 'loaded') {
+          draw(
+            result.status === 'missing' || result.status === 'no-period'
+              ? { kind: result.status }
+              : { kind: 'error', reason: result.status, onRetry: retry },
+          );
+          return;
+        }
+        tenantsPeriod.set(apartmentId, result.view.label);
+        draw({
+          kind: 'ready',
+          view: result.view,
+          periods: result.periods,
+          apartmentId,
+          focusPeriod,
+          onPeriod: (label) => {
+            tenantsPeriod.set(apartmentId, label);
+            showTenants(outlet, apartmentId, true);
+          },
+        });
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  // «Scadenze e pagamenti»: read again each time the page is shown.
+  let payablesTurn = 0;
+  // Kept while Robin is open: a write reads the page again, the filters stay (plan 44).
+  let payablesView: PayablesView | undefined;
+  // After a write the page is drawn again: the keyboard goes back to its title.
+  let payablesFocus = false;
+  const showPayables = (outlet: HTMLElement): void => {
+    const mine = (payablesTurn += 1);
+    const draw = (state: PayablesState): void => {
+      if (mine === payablesTurn && outlet.isConnected) renderPayables(outlet, state);
+    };
+    renderPayables(outlet, { kind: 'loading' });
+    const retry = (): void => showPayables(outlet);
+    const io = settlementIo;
+    // With the fixed data nothing is written: the panels open, the save says so.
+    const none = (): Promise<ActionOutcome> => Promise.resolve({ ok: false, text: DEV_ONLY });
+    payables().then(
+      (result) => {
+        // A newer drawing is on its way: this one must not take the focus meant for it.
+        if (mine !== payablesTurn) return;
+        if (result.status !== 'loaded') {
+          draw({ kind: 'error', reason: result.status, onRetry: retry });
+          return;
+        }
+        // Only the last drawing of a reload takes the focus (as the movements).
+        const focusTitle = payablesFocus && !loading;
+        if (focusTitle) payablesFocus = false;
+        draw({
+          kind: 'ready',
+          rows: result.rows,
+          apartments: result.apartments,
+          imuYears: result.imuYears,
+          f24s: result.f24s,
+          today: now().today as ISODate,
+          ...(payablesView === undefined ? {} : { view: payablesView }),
+          onView: (view) => {
+            payablesView = view;
+          },
+          focusTitle,
+          actions: {
+            add: io === undefined ? none : (fields) => addPayable(io, fields),
+            edit: io === undefined ? none : (id, fields) => editPayable(io, id, fields),
+            amount: io === undefined ? none : (id, expected) => setPayableAmount(io, id, expected),
+            paid: io === undefined ? none : (id, on) => markPayablePaid(io, id, on),
+            repeat: io === undefined ? none : (id, next) => repeatPayableItem(io, id, next),
+            imu: io === undefined ? none : (fields) => saveImuYear(io, fields),
+            f24: io === undefined ? none : (input) => assignF24(io, input),
+            remove: io === undefined ? none : (kind, id) => removeItem(io, kind, id),
+            toast,
+            reload: () => {
+              payablesFocus = true;
+              load();
+            },
+          },
+        });
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  // «Tasse e stime»: read again each time the page is shown. The year and the taxpayer chosen
+  // stay while Robin is open.
+  let taxesTurn = 0;
+  let taxesYear: string | undefined;
+  let taxesTaxpayer: string | undefined;
+  // After a write the page is drawn again: the keyboard goes back to its title.
+  let taxesFocus = false;
+  const showTaxes = (outlet: HTMLElement, focusYear = false): void => {
+    const mine = (taxesTurn += 1);
+    const io = settlementIo;
+    // With the fixed data nothing is written: the panels open, the save says so.
+    const none = (): Promise<ActionOutcome> => Promise.resolve({ ok: false, text: DEV_ONLY });
+    const draw = (state: TaxesState): void => {
+      if (mine === taxesTurn && outlet.isConnected) renderTaxes(outlet, state);
+    };
+    renderTaxes(outlet, { kind: 'loading' });
+    const retry = (): void => showTaxes(outlet);
+    taxes(taxesYear).then(
+      (result) => {
+        if (result.status !== 'loaded') {
+          draw({ kind: 'error', reason: result.status, onRetry: retry });
+          return;
+        }
+        const { year } = result;
+        // Only the last drawing of a reload takes the focus (as the payables).
+        const focusTitle = taxesFocus && !loading && mine === taxesTurn;
+        if (focusTitle) taxesFocus = false;
+        draw({
+          kind: 'ready',
+          year,
+          thisYear: result.thisYear,
+          years: result.years,
+          tables: result.tables,
+          focusTitle,
+          actions:
+            io === undefined
+              ? {
+                  estimate: none,
+                  copy: none,
+                  confirm: none,
+                  assign: none,
+                  unassign: none,
+                  exportFile: none,
+                  toast,
+                  reload: load,
+                }
+              : {
+                  estimate: (voce, changes) => saveEstimates(io, { year, voce, changes }),
+                  copy: (apartments) => copyEstimates(io, { year, apartments }),
+                  confirm: (apartmentId, voce, note) =>
+                    confirmDifference(io, { apartmentId, year, voce, note }),
+                  assign: (debit, parts, more) =>
+                    assignTaxParts(io, {
+                      transactionId: debit.transactionId,
+                      parts,
+                      ...more,
+                      amount: debit.amount,
+                      imu: debit.imu,
+                    }),
+                  unassign: (debit) => removeItem(io, 'taxPayment', `taxp-${debit.transactionId}`),
+                  exportFile: () => exportTaxes(io, { year, today: now().today as ISODate }),
+                  toast,
+                  reload: () => {
+                    taxesFocus = true;
+                    load();
+                  },
+                },
+          ...(taxesTaxpayer === undefined ? {} : { taxpayer: taxesTaxpayer }),
+          onTaxpayer: (taxpayer) => {
+            taxesTaxpayer = taxpayer;
+          },
+          onYear: (year) => {
+            taxesYear = year;
+            showTaxes(outlet, true);
+          },
+          focusYear,
+        });
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  // «Saldo tra conti»: read again each time the page is shown.
+  let balancesTurn = 0;
+  // After a write the page is drawn again: the keyboard goes back to its title.
+  let balancesFocus = false;
+  const showBalances = (outlet: HTMLElement): void => {
+    const mine = (balancesTurn += 1);
+    const draw = (state: BalancesState): void => {
+      if (mine === balancesTurn && outlet.isConnected) renderBalances(outlet, state);
+    };
+    renderBalances(outlet, { kind: 'loading' });
+    const io = settlementIo;
+    balances().then(
+      (result) => {
+        // A newer drawing is on its way: this one must not take the focus meant for it.
+        if (mine !== balancesTurn) return;
+        if (result.status !== 'loaded') {
+          draw({ kind: 'error', reason: result.status, onRetry: () => showBalances(outlet) });
+          return;
+        }
+        // Only the last drawing of a reload takes the focus (as the payables).
+        const focusTitle = balancesFocus && !loading;
+        if (focusTitle) balancesFocus = false;
+        draw({
+          kind: 'ready',
+          cards: result.cards,
+          accounts: result.accounts,
+          pending: result.pending,
+          today: now().today as ISODate,
+          focusTitle,
+          actions: {
+            // With the fixed data nothing is written: the panel opens, the save says so.
+            repay:
+              io === undefined
+                ? () => Promise.resolve({ ok: false, text: DEV_ONLY })
+                : (fields) => recordRepayment(io, fields),
+            toast,
+            reload: () => {
+              balancesFocus = true;
+              load();
+            },
+          },
+        });
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: () => showBalances(outlet) }),
+    );
+  };
+
   // «Da rivedere · Movimenti»: read again each time the page is shown.
   let movementsTurn = 0;
   // After a confirmation the page is drawn again: the keyboard goes back to its title.
@@ -403,7 +1490,19 @@ export async function showShellDemo(): Promise<void> {
     const content = el('div', 'page');
     const heading = el('h1', '', 'Da rivedere');
     heading.tabIndex = -1;
-    outlet.replaceChildren(heading, reviewTabs('movimenti'), content);
+    // The same head as «Documenti»: the tabs do not jump from one to the other.
+    const head = el('header', 'page-head');
+    const text = el('div', 'page-head-text');
+    text.append(
+      heading,
+      el(
+        'p',
+        'muted',
+        'I movimenti che aspettano la tua conferma: finché non li confermi, non entrano nei dati.',
+      ),
+    );
+    head.append(text);
+    outlet.replaceChildren(head, reviewTabs('movimenti'), content);
     content.append(el('p', 'muted', 'Carico i movimenti…'));
     const io = movementsIo;
     if (io === undefined) {
@@ -438,6 +1537,9 @@ export async function showShellDemo(): Promise<void> {
         partsOf: (months, chosen, amount) => core.rentParts(months, chosen, amount),
         onConfirmMonths: (row, choice) => m.confirmMonths(io, row, choice),
         onConfirmBill: (row) => m.confirmBill(io, row),
+        onConfirmTransfer: (row, choice) => m.confirmGiro(io, row, choice),
+        onConfirmExpense: (row, choice) => m.confirmExpense(io, row, choice),
+        onConfirmTenant: (row, choice) => m.confirmTenantPayment(io, row, choice),
         onExclude: (ids, reason) => m.excludeAll(io, ids, reason),
         toast,
         onDone: () => {
@@ -499,6 +1601,8 @@ export async function showShellDemo(): Promise<void> {
     );
   };
 
+  // Kept over the redraws of an undo, until another page.
+  let logShown = OPERATIONS_STEP;
   // «Notifiche»: the journal, read each time the page is shown; the updates inside the app only.
   const showNotifications = (outlet: HTMLElement): void => {
     outlet.replaceChildren(el('h1', '', 'Notifiche'), el('p', 'muted', 'Carico il registro…'));
@@ -512,20 +1616,45 @@ export async function showShellDemo(): Promise<void> {
         }),
       );
     }
-    const show = (): void => {
-      operations().then(
-        (list) =>
+    const show = (from?: number): void => {
+      // One more than shown, to know whether there are others.
+      operations(logShown + 1).then(
+        (list) => {
           renderNotifications(outlet, {
-            operations: list,
+            operations: list.slice(0, logShown),
             onUndo: (id) =>
               undo(id).then((result) => {
                 if (undoWrote(result)) load();
                 return result;
               }),
             toast,
+            ...(list.length <= logShown
+              ? {}
+              : {
+                  onMore: () => {
+                    logShown += OPERATIONS_STEP;
+                    show(logShown - OPERATIONS_STEP);
+                  },
+                }),
             ...(updates === undefined ? {} : { updates }),
-          }),
+          });
+          if (from === undefined) return;
+          // The keyboard goes on from the first row added.
+          const row = outlet.querySelectorAll<HTMLElement>('.log-row')[from];
+          if (row === undefined) return;
+          row.tabIndex = -1;
+          row.focus();
+        },
         () => {
+          const more = outlet.querySelector<HTMLButtonElement>('.log-more');
+          if (from !== undefined && more !== null) {
+            // The list stays as it was.
+            logShown = from;
+            more.disabled = false;
+            more.focus();
+            toast('Non è stato possibile leggere altre modifiche. Riprova tra poco.');
+            return;
+          }
           outlet.replaceChildren(
             el('h1', '', 'Notifiche'),
             el('p', 'banner-error', 'Non è stato possibile leggere il registro delle modifiche.'),
@@ -554,7 +1683,12 @@ export async function showShellDemo(): Promise<void> {
     focus = 'none';
     const main = draw();
     if (pending === 'selector') focus = pending;
-    if (inside || toContent) ((same && root.querySelector<HTMLElement>(same)) || main).focus();
+    if (inside || toContent) {
+      const back = same === undefined ? null : root.querySelector<HTMLElement>(same);
+      // `main` without scrolling (it would go under the top bar); a side bar link into view.
+      if (back !== null) back.focus();
+      else main.focus({ preventScroll: true });
+    }
   };
   let loads = 0;
   // True while the data are being read again: the drawings of «Da rivedere» in between keep
@@ -610,6 +1744,10 @@ export async function showShellDemo(): Promise<void> {
     // Another page: the next opening of «Da rivedere» is a first opening.
     afterAction = false;
     movementsFocus = false;
+    payablesFocus = false;
+    balancesFocus = false;
+    settingsFocus = undefined;
+    logShown = OPERATIONS_STEP;
     void draw();
   });
   load();

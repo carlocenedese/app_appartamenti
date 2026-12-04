@@ -379,6 +379,10 @@ export async function depositReturnCommand(
             : {}),
         }
       : {}),
+    // Rule 5 of 4 Dec 2026: what the conguaglio does not hold yet, never estimated.
+    ...(result.missing.length > 0
+      ? { missing: result.missing, missingMessage: MESSAGES['bills-missing'] }
+      : {}),
     ...(options.details ? { statement: result.statement } : {}),
   };
 }

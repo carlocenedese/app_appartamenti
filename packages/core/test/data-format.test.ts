@@ -48,6 +48,8 @@ const FINGERPRINTS: Record<number, string> = {
   // Plan 25 (authorised by user1, 19 Nov 2026): excludeReason `privato`, supplyCodes of a supply,
   // filePath and originalName of a TARI instalment, originalName of a bill, handConfirmation.
   6: 'ea88be79c9aa0d591a7af596fbf3603e68b364abcb31e8f96fd6748b9f5a9ebd',
+  // Plan 67 (rules 10 and 11 of user1, 4 Dec 2026): other and shares of a taxPayment.
+  7: '4dd2856106ffb5480da6e88fa620e7715dc1f02c333be28f51072b66839acf72',
 };
 
 const SCHEMAS_DIR = fileURLToPath(new URL('../../../docs/schemas', import.meta.url));

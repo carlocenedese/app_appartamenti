@@ -56,6 +56,11 @@ describe('reviewFields', () => {
       box: [10, 20, 110, 40],
     });
     expect(fields.find((f) => f.name === 'number')?.help).toMatch(/^Facoltativo/);
+    // An empty field under «Da controllare» without the mark of a required one says it is not.
+    expect(fields.find((f) => f.name === 'issueDate')?.help).toBe(
+      'Facoltativa: puoi confermare anche senza.',
+    );
+    expect(fields.find((f) => f.name === 'dueDate')?.help).toBeUndefined();
   });
 });
 
@@ -67,10 +72,17 @@ describe('parseAmount and parseDate', () => {
     expect(parseAmount('46.20')).toBeUndefined();
     expect(parseAmount('4,621')).toBeUndefined();
     expect(parseAmount('')).toBeUndefined();
+    // Past the exact integers: not an amount, instead of an exception further on.
+    expect(parseAmount('90071992547409,92')).toBeUndefined();
+    expect(parseAmount('99999999999999')).toBeUndefined();
+    expect(parseAmount('-90071992547409,92')).toBeUndefined();
+    expect(parseAmount('90071992547409,91')).toBe(Number.MAX_SAFE_INTEGER);
   });
 
   it('reads real days only', () => {
     expect(parseDate('20/12/2026')).toBe('2026-12-20');
+    // A year before 1000 keeps its four digits: the core takes no other form.
+    expect(parseDate('01/01/0999')).toBe('0999-01-01');
     expect(parseDate('1/2/2027')).toBe('2027-02-01');
     expect(parseDate('2O/12/2026')).toBeUndefined();
     expect(parseDate('31/11/2026')).toBeUndefined();
@@ -130,5 +142,15 @@ describe('correctionsFrom', () => {
     expect(correctionsFrom(fields, { amount: '1,234' }).errors).toEqual([
       { name: 'amount', message: 'Scrivi un importo come 46,20.' },
     ]);
+  });
+
+  it('puts under its field, without throwing, what the schema of the core refuses', () => {
+    expect(correctionsFrom(fields, { amount: '99999999999999' }).errors).toEqual([
+      { name: 'amount', message: 'Scrivi un importo come 46,20.' },
+    ]);
+    expect(correctionsFrom(fields, { category: 'boh' })).toEqual({
+      corrections: {},
+      errors: [{ name: 'category', message: 'Valore non accettato.' }],
+    });
   });
 });

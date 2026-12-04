@@ -69,6 +69,8 @@ let input: ReviewInput & {
 beforeEach(() => {
   outlet = document.createElement('div');
   document.body.replaceChildren(outlet);
+  // No document: what was typed in the test before goes.
+  renderReview(document.createElement('div'), { docs: [] } as unknown as ReviewInput);
   pdf = { render: vi.fn(() => Promise.resolve({ pages: 2 })) };
   input = {
     docs: [doc(), doc({ pendingId: 'doc-2' })],
@@ -158,6 +160,54 @@ describe('renderReview', () => {
     expect(field('dueDate').hasAttribute('aria-invalid')).toBe(false);
   });
 
+  it('reads the end of the period against its start when the person leaves it', () => {
+    draw();
+    field('periodStart').value = '01/12/2026';
+    field('periodEnd').value = '01/11/2026';
+    field('periodEnd').dispatchEvent(new Event('blur'));
+    expect(outlet.querySelector('#campo-periodEnd-errore')?.textContent).toBe(
+      'Il periodo finisce prima di cominciare.',
+    );
+    // Said under the end also when the start is the one left, and gone when the start is fixed.
+    field('periodStart').value = '01/10/2026';
+    field('periodStart').dispatchEvent(new Event('blur'));
+    expect(outlet.querySelector('#campo-periodEnd-errore')?.textContent).toBe('');
+    expect(field('periodEnd').hasAttribute('aria-invalid')).toBe(false);
+    field('periodStart').value = '01/12/2026';
+    field('periodStart').dispatchEvent(new Event('blur'));
+    expect(outlet.querySelector('#campo-periodEnd-errore')?.textContent).toBe(
+      'Il periodo finisce prima di cominciare.',
+    );
+    expect(outlet.querySelector('#campo-periodStart-errore')?.textContent).toBe('');
+    // An end that does not read keeps its own error, whatever the start.
+    field('periodEnd').value = '31/11/2026';
+    field('periodEnd').dispatchEvent(new Event('blur'));
+    field('periodStart').dispatchEvent(new Event('blur'));
+    expect(outlet.querySelector('#campo-periodEnd-errore')?.textContent).toMatch(
+      /^Scrivi una data/,
+    );
+  });
+
+  it('keeps what was typed when the document comes back, and has nothing to skip to alone', () => {
+    draw();
+    field('supplier').value = 'Luce Nuova';
+    field('supplier').dispatchEvent(new Event('input'));
+    draw();
+    expect(field('supplier').value).toBe('Luce Nuova');
+    expect(button('Salta per ora').disabled).toBe(false);
+    // The list read again gives new objects: what was typed follows the document, not the object.
+    input.docs = [doc()];
+    draw();
+    expect(field('supplier').value).toBe('Luce Nuova');
+    expect(button('Salta per ora').disabled).toBe(true);
+    // Gone from the list, it takes what was typed with it.
+    input.docs = [doc({ pendingId: 'doc-2' })];
+    draw();
+    input.docs = [doc()];
+    draw();
+    expect(field('supplier').value).not.toBe('Luce Nuova');
+  });
+
   it('confirms with the corrections and the apartment chosen, then moves on', async () => {
     draw();
     field('dueDate').value = '21/12/2026';
@@ -211,8 +261,10 @@ describe('renderReview', () => {
     draw();
     expect(outlet.textContent).toContain('Non trovo il PDF di questo documento');
     expect(button('Conferma la bolletta')).toBeUndefined();
+    expect(button('Salta per ora').disabled).toBe(true);
     button('Non è una bolletta').click();
     await flush();
+    expect(input.toast).toHaveBeenCalledWith('Documento messo da parte: non è una bolletta.');
     expect(input.onDone).toHaveBeenCalledOnce();
   });
 
@@ -251,12 +303,31 @@ describe('renderReview', () => {
     ];
     draw();
     expect(field('amount').disabled).toBe(true);
-    button('Conferma la bolletta').click();
+    // It says what it is and why its fields do not change.
+    expect(outlet.querySelector('.review-nav .muted')?.textContent).toMatch(/^Avviso TARI/);
+    expect(outlet.textContent).toContain(
+      "I dati letti di un avviso TARI non si cambiano: scegli solo l'appartamento.",
+    );
+    // Only the apartment is chosen; the read fields carry no mark of required.
+    expect(outlet.querySelector<HTMLSelectElement>('#campo-appartamento')?.disabled).toBe(false);
+    expect(outlet.querySelector('label[for="campo-amount"]')?.textContent).toBe('Importo');
+    // Nor a hint to fill in what cannot be changed.
+    const empty = field('issueDate').closest('.field');
+    expect(empty).not.toBeNull();
+    expect(empty?.querySelector('.field-help')).toBeNull();
+    input.onConfirm.mockResolvedValueOnce({
+      status: 'saved',
+      apartmentName: 'Appartamento Uno',
+      moved: false,
+    });
+    button("Conferma l'avviso").click();
     await flush();
     expect(input.onConfirm).toHaveBeenCalledWith(input.docs[0], {
       apartmentId: 'a1',
       corrections: {},
     });
+    // Its PDF is never moved: no word of Da_smistare.
+    expect(input.toast).toHaveBeenCalledWith('Avviso TARI salvato in Appartamento Uno.');
   });
 
   it('keeps the preview of the field in focus when an older one arrives late', async () => {

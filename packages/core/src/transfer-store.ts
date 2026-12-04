@@ -3,7 +3,7 @@
  * repayment recorded by hand, each one operation of the journal. Proposals are computed again at
  * every run. Nothing is written while `checkConsistency` reports a problem (R113).
  */
-import { commitChange, writesBlocked } from './journal';
+import { commitChange, latestOperationByPath, readJournal, writesBlocked } from './journal';
 import {
   AccountSchema,
   BankTransactionSchema,
@@ -12,7 +12,7 @@ import {
   PaymentSchema,
   TransferSchema,
 } from './model';
-import type { BankTransaction, TransferPurpose } from './model';
+import type { BankTransaction, Transfer, TransferPurpose } from './model';
 import type { Cents } from './money';
 import { movementUses } from './movements';
 import { parseOrThrow } from './parse';
@@ -20,6 +20,7 @@ import type { ISODate } from './period';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
+import { takenBack } from './taken-back';
 import { compareText } from './text';
 import { draftOf, reconcileTransfers } from './transfers';
 import type { TransferDraft, TransferProposal } from './transfers';
@@ -45,6 +46,7 @@ async function loadTransferState(store: Store, alsoUsed: ReadonlySet<string> = n
     transactions: (await loadAll(store, 'transaction', BankTransactionSchema, all)).records,
     transfers,
     used: new Set([...alsoUsed, ...uses.keys()]),
+    undone: takenBack((await readJournal(store)).operations).movements,
   };
   return { ...state, result: reconcileTransfers(state) };
 }
@@ -125,6 +127,10 @@ export interface ConfirmTransferInput {
   otherLegId?: string;
   /** False for «solo questa volta» («Mie scelte» 8): the transfer is `oneOff`. */
   rememberPair: boolean;
+  /** Of a `late-leg` proposal: it is another transfer, it completes none. */
+  asNew?: true;
+  /** The transfer it was shown to complete: when it differs now, `unknown-proposal`. */
+  completes?: string;
   /** The legs of the proposal as shown: when they differ now, `unknown-proposal`. */
   legIds?: string[];
 }
@@ -138,7 +144,8 @@ export type ConfirmTransferResult =
  * `transfer.confirm` operation. The state changed is `unknown-proposal`: the proposal is gone, its
  * legs differ from `legIds` (when given), or `otherLegId` is a movement that is no leg any more
  * (used since, or deleted). `otherLegId` must be one of its legs (`leg-not-allowed` for any other
- * id); absent, the only leg, or no other leg when there are none or several.
+ * id); absent, the only leg, or no other leg when there are none or several. A proposal that
+ * `completes` a transfer gives it its other leg and this purpose: no new transfer (plan 64), unless `asNew`.
  */
 export async function confirmTransfer(
   store: Store,
@@ -157,6 +164,10 @@ export async function confirmTransfer(
   if (shown !== undefined && shown.join('\u0000') !== proposal.legIds.join('\u0000')) {
     return refuse('unknown-proposal');
   }
+  if (input.completes !== undefined && input.completes !== proposal.completes) {
+    return refuse('unknown-proposal');
+  }
+  if (input.asNew === true && proposal.reason !== 'late-leg') return refuse('unknown-proposal');
   const { otherLegId } = input;
   if (otherLegId !== undefined && !proposal.legIds.includes(otherLegId)) {
     const known = state.transactions.find((t) => t.id === otherLegId);
@@ -166,17 +177,25 @@ export async function confirmTransfer(
   const legId = input.otherLegId ?? (proposal.legIds.length === 1 ? proposal.legIds[0] : undefined);
   const tx = state.transactions.find((t) => t.id === proposal.transactionId) as BankTransaction;
   const { fromAccountId, toAccountId } = proposal;
-  const draft = draftOf(
-    tx,
-    legId,
-    state.transactions,
-    { fromAccountId, toAccountId },
-    {
-      purpose: input.purpose,
-      source: 'confirmed',
-      ...(input.rememberPair ? {} : { oneOff: true as const }),
-    },
-  );
+  const what = {
+    purpose: input.purpose,
+    source: 'confirmed' as const,
+    ...(input.rememberPair ? {} : { oneOff: true as const }),
+  };
+  const half =
+    input.asNew === true ? undefined : state.transfers.find((t) => t.id === proposal.completes);
+  let draft: TransferDraft;
+  if (half === undefined) {
+    draft = draftOf(tx, legId, state.transactions, { fromAccountId, toAccountId }, what);
+  } else {
+    const kept = { ...half };
+    delete kept.oneOff;
+    draft = {
+      ...kept,
+      [tx.amount < 0 ? 'outTransactionId' : 'inTransactionId']: tx.id,
+      ...what,
+    };
+  }
   const operation = await commitChange(
     store,
     {
@@ -189,6 +208,66 @@ export async function confirmTransfer(
     newId,
   );
   return { status: 'confirmed', operationId: operation.id, transferId: draft.id };
+}
+
+export type CancelTransferResult =
+  | { status: 'cancelled'; operationId: string }
+  | { status: 'refused'; reason: 'inconsistent-store' | 'unknown-transfer' | 'not-automatic' };
+
+/**
+ * Cancels what the latest `transfer.reconcile` wrote on a live transfer (plan 64, as R121), in one
+ * `transfer.cancel-auto` operation that `undoOperation` takes back: an automatic transfer is
+ * deleted; a confirmed one keeps its purpose and only loses the leg tied to it. The movements are
+ * then proposals to confirm, never automatic again. Any other latest change is `not-automatic`.
+ */
+export async function cancelAutomaticTransfer(
+  store: Store,
+  id: string,
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<CancelTransferResult> {
+  const refuse = (reason: Extract<CancelTransferResult, { status: 'refused' }>['reason']) =>
+    ({ status: 'refused', reason }) as const;
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
+  const transfer = (await loadAll(store, 'transfer', TransferSchema)).records.find(
+    (t) => t.id === id,
+  );
+  if (transfer === undefined) return refuse('unknown-transfer');
+  const path = recordPath('transfer', id);
+  const by = latestOperationByPath((await readJournal(store)).operations).get(path);
+  if (by?.kind !== 'transfer.reconcile') return refuse('not-automatic');
+  let after: Transfer | undefined;
+  if (transfer.source === 'confirmed') {
+    const was = TransferSchema.parse(by.changes.find((c) => c.path === path)?.before);
+    const rest = { ...transfer };
+    delete rest.outTransactionId;
+    delete rest.inTransactionId;
+    after = parseOrThrow(
+      TransferSchema,
+      {
+        ...rest,
+        ...(was.outTransactionId === undefined ? {} : { outTransactionId: was.outTransactionId }),
+        ...(was.inTransactionId === undefined ? {} : { inTransactionId: was.inTransactionId }),
+      },
+      'transfer',
+    );
+  }
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'transfer.cancel-auto',
+      summary:
+        after === undefined
+          ? 'Annullato un giroconto automatico.'
+          : 'Scollegato il secondo movimento di un giroconto.',
+      changes: [{ path, before: transfer, after }],
+    },
+    clock,
+    newId,
+  );
+  return { status: 'cancelled', operationId: operation.id };
 }
 
 export type ManualTransferResult =

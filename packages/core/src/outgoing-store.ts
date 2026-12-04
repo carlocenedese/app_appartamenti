@@ -25,7 +25,9 @@ import {
   TenantSchema,
   TransferSchema,
 } from './model';
-import type { OutgoingKind } from './model';
+import type { OutgoingKind, Payment } from './model';
+import { cents } from './money';
+import type { Cents } from './money';
 import { movementUses } from './movements';
 import { recoveriesUsing } from './condo-store';
 import { taxPaymentsUsing } from './tax-store';
@@ -274,6 +276,19 @@ export async function confirmOutgoing(
         )
         .sort((a, b) => compareText(a.validFrom, b.validFrom))[0]
     : undefined;
+  // A rule that ended before the movement holds its own days (the one after it was removed,
+  // plan 63): the new rule starts on the movement.
+  const ended =
+    remember &&
+    state.rules.some(
+      (r) =>
+        r.deleted !== true &&
+        r.accountId === tx.accountId &&
+        r.direction === candidate.direction &&
+        r.key === key &&
+        r.validTo !== undefined &&
+        r.validTo < tx.date,
+    );
   for (const r of closed) {
     changes.push({
       path: recordPath('movementRule', r.id),
@@ -293,7 +308,7 @@ export async function confirmOutgoing(
           key,
           kind,
           apartmentId: input.apartmentId,
-          ...(closed.length > 0 || next !== undefined ? { validFrom: tx.date } : {}),
+          ...(closed.length > 0 || next !== undefined || ended ? { validFrom: tx.date } : {}),
           ...(next === undefined ? {} : { validTo: addDays(next.validFrom, -1) }),
         },
         'movementRule',
@@ -340,19 +355,34 @@ export interface ConfirmTenantOutgoingInput {
    * takes the excess, and with it the credit «da rimborsare», away. `kind` is then not used.
    */
   rentRefund?: boolean;
+  /** Why a rent refund above the credit is right (user1, 4 December 2026); else not used. */
+  note?: string;
+  /**
+   * The transfer gives back deposit and settlement together (user1, 4 December 2026): two typed
+   * amounts, both above zero, adding up to it. `kind` is then not used; `forMonth` is of the
+   * settlement.
+   */
+  split?: { caparra: Cents; conguaglio: Cents };
 }
 
 export type ConfirmTenantOutgoingResult =
   | { status: 'confirmed'; operationId: string; paymentId: string }
   | {
       status: 'refused';
-      reason: 'inconsistent-store' | 'invalid-kind' | 'unknown-proposal' | 'tenant-not-allowed';
+      reason:
+        | 'inconsistent-store'
+        | 'invalid-kind'
+        | 'unknown-proposal'
+        | 'tenant-not-allowed'
+        | 'split-mismatch';
     }
   /**
    * G4-I1: a rent refund (`rentRefund`) for a month with no open credit of the tenant there;
    * `months` are the months that have one (empty when none).
    */
-  | { status: 'refused'; reason: 'no-rent-credit'; months: YearMonth[] };
+  | { status: 'refused'; reason: 'no-rent-credit'; months: YearMonth[] }
+  /** A rent refund above the credit of its month, without a note. */
+  | { status: 'refused'; reason: 'refund-over-credit'; credit: Cents };
 
 /** The kinds of an outgoing to a tenant: never `canone`, the rent is an income (R130). */
 const TenantOutgoingKindSchema = z.enum(['caparra', 'conguaglio', 'altro']);
@@ -365,7 +395,8 @@ const TenantOutgoingKindSchema = z.enum(['caparra', 'conguaglio', 'altro']);
  * saved. The tenant must be live with a presence in that apartment (`tenant-not-allowed`); a
  * `kind` outside `caparra`, `conguaglio`, `altro` is `invalid-kind`. With `rentRefund` (B5 c) the
  * payment is a negative `canone` of `forMonth`: the only outgoing that closes a credit of rent paid
- * in excess.
+ * in excess; above that credit it needs a `note` (`refund-over-credit`). With `split` it is two
+ * payments, `-1` the deposit and `-2` the settlement, adding up to the movement (`split-mismatch`).
  */
 export async function confirmTenantOutgoing(
   store: Store,
@@ -377,12 +408,14 @@ export async function confirmTenantOutgoing(
   const refuse = (
     reason: Exclude<
       Extract<ConfirmTenantOutgoingResult, { status: 'refused' }>['reason'],
-      'no-rent-credit'
+      'no-rent-credit' | 'refund-over-credit'
     >,
   ) => ({ status: 'refused', reason }) as const;
   if (await writesBlocked(store)) return refuse('inconsistent-store');
   // The type says it already; a caller in plain JavaScript could still pass `canone`.
   if (!TenantOutgoingKindSchema.safeParse(input.kind).success) return refuse('invalid-kind');
+  const { split } = input;
+  if (split !== undefined && input.rentRefund === true) return refuse('invalid-kind');
   const state = await loadOutgoingState(store);
   const proposal = state.result.proposals.find(
     (p) => p.id === input.proposalId && p.step === 'uscita',
@@ -396,39 +429,66 @@ export async function confirmTenantOutgoing(
   if (!live || firstPresenceDay(tenancies, input.tenantId, apartmentId) === undefined) {
     return refuse('tenant-not-allowed');
   }
+  if (
+    split !== undefined &&
+    !(
+      split.caparra > 0 &&
+      split.conguaglio > 0 &&
+      Number.isSafeInteger(split.caparra) &&
+      split.caparra + split.conguaglio === -tx.amount
+    )
+  ) {
+    return refuse('split-mismatch');
+  }
+  const note = input.note?.trim() === '' ? undefined : input.note?.trim();
+  let kept: string | undefined;
   if (input.rentRefund === true) {
     // G4-I1: a refund is the one of an open credit, in its month; otherwise it would count nowhere
     // and the deposit would pay the credit again.
-    const months = (await loadRentExcesses(store))
-      .filter((e) => e.apartmentId === apartmentId && e.tenantId === input.tenantId && e.credit > 0)
-      .map((e) => e.month)
-      .sort();
+    const credits = (await loadRentExcesses(store)).filter(
+      (e) => e.apartmentId === apartmentId && e.tenantId === input.tenantId && e.credit > 0,
+    );
+    const months = credits.map((e) => e.month).sort();
     if (!months.includes(input.forMonth)) {
       return { status: 'refused', reason: 'no-rent-credit', months: [...new Set(months)] };
     }
+    const credit = cents(
+      credits.filter((e) => e.month === input.forMonth).reduce((sum, e) => sum + e.credit, 0),
+    );
+    if (-tx.amount > credit && note === undefined) {
+      return { status: 'refused', reason: 'refund-over-credit', credit };
+    }
+    if (-tx.amount > credit) kept = note;
   }
-  const payment = parseOrThrow(
-    PaymentSchema,
-    {
-      id: `pay-${tx.id}-1`,
-      v: 1,
-      rev: 1,
-      apartmentId,
-      tenantId: input.tenantId,
-      date: tx.date,
-      amount: tx.amount,
-      confirmed: true,
-      kind: input.rentRefund === true ? 'canone' : input.kind,
-      forMonth: input.forMonth,
-      source: 'csv',
-      transactionId: tx.id,
-    },
-    'payment',
+  const parts: { kind: Payment['kind']; amount: number }[] =
+    split !== undefined
+      ? [
+          { kind: 'caparra', amount: -split.caparra },
+          { kind: 'conguaglio', amount: -split.conguaglio },
+        ]
+      : [{ kind: input.rentRefund === true ? 'canone' : input.kind, amount: tx.amount }];
+  const payments = parts.map(({ kind, amount }, i) =>
+    parseOrThrow(
+      PaymentSchema,
+      {
+        id: `pay-${tx.id}-${String(i + 1)}`,
+        v: 1,
+        rev: 1,
+        apartmentId,
+        tenantId: input.tenantId,
+        date: tx.date,
+        amount,
+        confirmed: true,
+        kind,
+        forMonth: input.forMonth,
+        source: 'csv',
+        transactionId: tx.id,
+        ...(kept === undefined ? {} : { note: kept }),
+      },
+      'payment',
+    ),
   );
-  const path = recordPath('payment', payment.id);
-  const before = (
-    await loadAll(store, 'payment', PaymentSchema, { includeDeleted: true })
-  ).records.find((p) => p.id === payment.id);
+  const stored = (await loadAll(store, 'payment', PaymentSchema, { includeDeleted: true })).records;
   const operation = await commitChange(
     store,
     {
@@ -436,12 +496,16 @@ export async function confirmTenantOutgoing(
       kind: 'outgoing.tenant',
       apartmentId,
       summary: "Registrata un'uscita verso un inquilino.",
-      changes: [{ path, before, after: payment }],
+      changes: payments.map((after) => ({
+        path: recordPath('payment', after.id),
+        before: stored.find((p) => p.id === after.id),
+        after,
+      })),
     },
     clock,
     newId,
   );
-  return { status: 'confirmed', operationId: operation.id, paymentId: payment.id };
+  return { status: 'confirmed', operationId: operation.id, paymentId: `pay-${tx.id}-1` };
 }
 
 export type CancelClassResult =

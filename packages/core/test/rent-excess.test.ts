@@ -24,6 +24,7 @@ import {
   yearMonth,
 } from '../src/index';
 import type { Payment, RecordKind } from '../src/index';
+import { cents } from '../src/money';
 import { apartment, payment, tenancy } from './helpers/conguaglio-builders';
 import { clock, ids, snapshot } from './helpers/income-year';
 import { MemoryStore } from './helpers/memory-store';
@@ -222,6 +223,32 @@ describe('confirmRentExcess (B5)', () => {
     expect((await payments(store)).find((p) => p.id === 'pay-feb-2026-01')).toMatchObject({
       amount: 4000,
       rev: 3,
+    });
+  });
+
+  it('plan 66: a split given to another month by a person is never grown', async () => {
+    const store = await excessStore();
+    await confirmRentExcess(store, 'p-eccedenza-pay-feb', 'p1', clock, ids('x'));
+    const change = async (id: string, over: Partial<Payment>) => {
+      const before = (await payments(store)).find((p) => p.id === id);
+      if (before === undefined) throw new Error(id);
+      const path = recordPath('payment', id);
+      const changes = [{ path, before, after: { ...before, ...over } }];
+      const seed = { profileId: 'p1', kind: 'test.seed', summary: 'x', changes };
+      await commitChange(store, seed, clock, ids(`e-${id}`));
+    };
+    await change('pay-feb-2026-01', { forMonth: yearMonth('2026-04') });
+    await change('pay-feb', { amount: cents(52000) });
+    const done = await confirmRentExcess(store, 'p-eccedenza-pay-feb', 'p1', clock, ids('y'));
+    expect(done).toMatchObject({ status: 'confirmed', paymentIds: ['pay-feb', 'pay-feb-y-1'] });
+    const after = await payments(store);
+    expect(after.find((p) => p.id === 'pay-feb-2026-01')).toMatchObject({
+      amount: 4000,
+      forMonth: '2026-04',
+    });
+    expect(after.find((p) => p.id === 'pay-feb-y-1')).toMatchObject({
+      amount: 4000,
+      forMonth: '2026-01',
     });
   });
 

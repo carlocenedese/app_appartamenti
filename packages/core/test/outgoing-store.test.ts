@@ -21,6 +21,7 @@ import type { OutgoingKind, RecordKind } from '../src/index';
 import type { YearMonth } from '../src/period';
 import { addDays } from '../src/period';
 import type { ISODate } from '../src/period';
+import { cents } from '../src/money';
 import { clock, ids, snapshot } from './helpers/income-year';
 import { MemoryStore } from './helpers/memory-store';
 
@@ -454,6 +455,15 @@ describe('runOutgoing and confirmOutgoing (plan 3c, task 6, question 1)', () => 
       expect((await rules(fresh)).find((r) => r.id === 'rule-old')).toMatchObject({
         validFrom: addDaysText(date, -20),
         validTo: end,
+      });
+    });
+
+    it('a rule that ended before holds its days: the next one starts on the movement (plan 63)', async () => {
+      const store = await storeWith(tx('n', '2028-03-10', -4200, supplier));
+      await put(store, 'movementRule', [rule('rule-a', 'altro', { validTo: '2028-02-09' })]);
+      await confirm(store, 'p-uscita-n', 'utenze');
+      expect((await rules(store)).find((r) => r.id === 'rule-n')).toMatchObject({
+        validFrom: '2028-03-10',
       });
     });
 
@@ -984,20 +994,40 @@ describe('uscite verso gli inquilini (plan 3c, task 8, question 9)', () => {
         source: 'manual',
       })),
     );
-    const refund = (forMonth: string) =>
+    const refund = (forMonth: string, proposalId = 'p-uscita-x', note?: string) =>
       confirmTenantOutgoing(
         store,
         {
-          proposalId: 'p-uscita-x',
+          proposalId,
           tenantId: 't1',
           kind: 'altro',
           forMonth: forMonth as YearMonth,
           rentRefund: true,
+          ...(note === undefined ? {} : { note }),
         },
         'p1',
         clock,
-        ids('t'),
+        ids(`t-${proposalId}`),
       );
+    // Above the credit (user1, 4 December 2026): only with a note.
+    await put(store, 'transaction', [tx('y', '2027-03-26', -4001)]);
+    const clean = await snapshot(store);
+    for (const note of [undefined, ' ']) {
+      expect(await refund('2027-02', 'p-uscita-y', note)).toEqual({
+        status: 'refused',
+        reason: 'refund-over-credit',
+        credit: 4000,
+      });
+    }
+    expect(await snapshot(store)).toEqual(clean);
+    expect(await refund('2027-02', 'p-uscita-y', ' accordo ')).toMatchObject({
+      status: 'confirmed',
+    });
+    expect((await payments(store)).find((p) => p.id === 'pay-y-1')).toMatchObject({
+      amount: -4001,
+      note: 'accordo',
+    });
+    await undoOperation(store, 't-p-uscita-y-1', 'p1', clock, ids('u'));
     // G4-I1: the month of the payment that refunds it is not the month of the credit.
     const before = await snapshot(store);
     expect(await refund('2027-03')).toEqual({
@@ -1013,6 +1043,43 @@ describe('uscite verso gli inquilini (plan 3c, task 8, question 9)', () => {
       forMonth: '2027-02',
     });
     expect(await loadRentExcesses(store)).toEqual([]);
+  });
+
+  it('gives back deposit and settlement with one transfer, two typed amounts (plan 67)', async () => {
+    const store = await withTenants(tx('x', '2027-03-05', -53840));
+    const split = (caparra: number, conguaglio: number) =>
+      confirmTenantOutgoing(
+        store,
+        {
+          proposalId: 'p-uscita-x',
+          tenantId: 't1',
+          kind: 'altro',
+          forMonth: '2027-03' as YearMonth,
+          split: { caparra: cents(caparra), conguaglio: cents(conguaglio) },
+        },
+        'p1',
+        clock,
+        ids('t'),
+      );
+    const before = await snapshot(store);
+    for (const [a, b] of [
+      [50000, 3839],
+      [53840, 0],
+      [60000, -6160],
+    ] as const) {
+      expect(await split(a, b)).toEqual({ status: 'refused', reason: 'split-mismatch' });
+    }
+    expect(await snapshot(store)).toEqual(before);
+    expect(await split(50000, 3840)).toMatchObject({ status: 'confirmed' });
+    expect((await payments(store)).map((p) => [p.id, p.kind, p.amount, p.transactionId])).toEqual([
+      ['pay-x-1', 'caparra', -50000, 'x'],
+      ['pay-x-2', 'conguaglio', -3840, 'x'],
+    ]);
+    expect((await run(store)).proposals).toEqual([]);
+    await undoOperation(store, 't-1', 'p1', clock, ids('u'));
+    expect(
+      (await loadAll(store, 'payment', PaymentSchema)).records.filter((p) => p.kind !== 'canone'),
+    ).toEqual([]);
   });
 
   it('refusals write nothing: tenant without presence or deleted, unknown proposal, F24, income', async () => {

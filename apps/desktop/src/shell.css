@@ -6,6 +6,8 @@
  */
 body:has(.shell) {
   display: block;
+  /* Chromium also aligns blocks with `place-items`: the frame would shrink and centre. */
+  place-items: normal;
   min-height: 0;
 }
 
@@ -449,4 +451,14 @@ body:has(.shell) {
 .segmented label:has(:focus-visible) {
   outline: 2px solid var(--fuoco);
   outline-offset: 2px;
+}
+/* `main` takes the focus after a change of page, for the keyboard to go on from there: it is not
+   a control, and its ring would show as a line under the content. */
+.shell main:focus-visible {
+  outline: none;
+}
+
+/* «Mostra altre» of Notifiche. */
+.log-more {
+  align-self: flex-start;
 }
