@@ -169,6 +169,8 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
   'same-account': 'Rifiutato: i due conti sono lo stesso conto.',
   'invalid-amount': 'Rifiutato: l’importo deve essere positivo.',
   'bad-rates': 'Rifiutato: le rate vanno numerate da 1 senza buchi, con importi positivi.',
+  'mixed-taxpayers':
+    'Rifiutato: nello stesso F24 ci sono appartamenti di contribuenti (locatori) diversi.',
   'rates-mismatch':
     'Rifiutato: un altro appartamento dello stesso gruppo e anno ha un altro numero di rate.',
   'not-imu-candidate':

@@ -226,7 +226,7 @@ Chiesto il 3 dicembre 2026 (piano 51, R444).
 - **Numero di rate di un gruppo**: con più appartamenti nello stesso gruppo il numero di rate non si può più cambiare (`rates-mismatch` per ognuno). Servirebbe un comando per il gruppo.
 - **Entrare in un gruppo con una rata pagata**: `setImuYear` lascia entrare un appartamento nuovo in un gruppo una cui rata ha già il suo F24 (`imuDependents` non guarda il gruppo di arrivo). L'atteso di una rata pagata cambia, e l'annullo di quella scrittura è poi rifiutato. È una regola del core: da decidere lì.
 - **Annullo e numero di rate del gruppo**: l'annullo di `imu.expected` controlla solo gli F24 assegnati, non `rates-mismatch`. Esempio: due appartamenti nello stesso gruppo con due rate; il primo esce e passa a una rata; il secondo, rimasto solo, passa a tre; l'annullo dell'uscita del primo lo riporta nel gruppo con due rate accanto a tre. Servirebbe lo stesso controllo di `setImuYear` nell'annullo.
-- **Un F24 comune tra contribuenti diversi**: `setImuYear` accetta nello stesso gruppo appartamenti di contribuenti diversi, e il pannello li offre tutti («Lo stesso F24 di …»). Un F24 è di un contribuente: da decidere nel core se rifiutarlo, o dare al pannello il contribuente per non offrirlo.
+- **Un F24 comune tra contribuenti diversi** (rifiutato, R463): `setImuYear` accetta nello stesso gruppo appartamenti di contribuenti diversi, e il pannello li offre tutti («Lo stesso F24 di …»). Un F24 è di un contribuente: da decidere nel core se rifiutarlo, o dare al pannello il contribuente per non offrirlo.
 
 ## R-G23 L'F24 sulla rata dell'IMU
 
