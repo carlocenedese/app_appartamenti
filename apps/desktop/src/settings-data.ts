@@ -49,7 +49,7 @@ export interface ThresholdRow {
 export interface RuleRow {
   kind: 'movementRule' | 'imuRule';
   id: string;
-  /** The name or the IBAN of the counterparty; absent: any (an F24). */
+  /** The name or the IBAN of the counterparty; absent: an F24 that has none. */
   counterparty?: string;
   /** Money in (a refund) and not out. */
   incoming: boolean;

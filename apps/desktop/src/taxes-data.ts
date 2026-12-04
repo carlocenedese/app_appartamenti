@@ -370,7 +370,7 @@ export async function saveEstimates(
     const rest = input.changes.slice(index).map((c) => c.apartment);
     return {
       ok: true,
-      text: `Salvata la stima di ${list(saved)}; ${rest.length === 1 ? 'quella' : 'quelle'} di ${list(rest)} no. ${why}`,
+      text: `Cambiata la stima di ${list(saved)}; ${rest.length === 1 ? 'quella' : 'quelle'} di ${list(rest)} no. ${why}`,
     };
   }
   if (saved.length === 0) return { ok: false, text: 'Nessuna stima cambiata.' };

@@ -138,7 +138,7 @@ describe('«Impostazioni» (plan 55)', () => {
     expect(actions.removeRule).toHaveBeenLastCalledWith(rules[0]);
     expect(actions.reload).toHaveBeenCalledWith('ricordate');
     actions.removeRule.mockRejectedValueOnce(new Error('x'));
-    button('Togli la regola: Ogni F24 del conto').click();
+    button('Togli la regola: F24 senza controparte').click();
     await new Promise((resolve) => setTimeout(resolve));
     expect(actions.toast).toHaveBeenLastCalledWith('Non è stato possibile: riprova.');
   });

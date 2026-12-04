@@ -218,6 +218,13 @@ describe('the undo of a removal (plan 63)', () => {
     return undoBlockedBy(store, operationId);
   };
 
+  it('waits for the same item typed again', async () => {
+    const again = (more: object) => (store: MemoryStore) =>
+      put(store, 'payable', payable('scad-2', more));
+    expect(await blocked('payable', 'scad-1', again({}))).toEqual(['scad-2']);
+    expect(await blocked('payable', 'scad-1', again({ expected: 100 }))).toEqual([]);
+  });
+
   it('waits for what took the place of the item', async () => {
     const two = (store: MemoryStore) =>
       put(store, 'payable', payable('scad-2', { previousId: 'scad-1' }));
@@ -291,6 +298,7 @@ describe('the undo of a removal (plan 63)', () => {
         put(store, 'movementClass', cls({ f24: true, imu: rate })),
       ),
     ).toEqual(['t']);
+    // An item its debit pays says what the debit is: it does not take the place of the parts.
     expect(
       await blocked('taxPayment', id, (store) =>
         put(
@@ -299,15 +307,15 @@ describe('the undo of a removal (plan 63)', () => {
           payable('scad-9', { paid: { date: isoDate('2026-11-10'), transactionId: 't' } }),
         ),
       ),
-    ).toEqual(['scad-9']);
+    ).toEqual([]);
   });
 
-  it('waits for a rule that says otherwise on the same days, not for one of other days', async () => {
+  it('waits for a rule of the same days, not for one of other days', async () => {
     const other = { kind: 'condominio' };
     const after = (more: object) => (store: MemoryStore) =>
       put(store, 'movementRule', rule('rule-2', more));
     expect(await blocked('movementRule', 'rule-1', after(other))).toEqual(['rule-2']);
-    expect(await blocked('movementRule', 'rule-1', after({}))).toEqual([]);
+    expect(await blocked('movementRule', 'rule-1', after({}))).toEqual(['rule-2']);
     expect(
       await blocked(
         'movementRule',

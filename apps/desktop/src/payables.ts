@@ -345,7 +345,7 @@ export function formPanel(input: {
   const all = [cancel, confirm];
   const { remove } = input;
   if (remove !== undefined) {
-    const take = el('button', 'btn btn-tone btn-tone-problem form-remove', remove.label);
+    const take = el('button', 'btn btn-danger form-remove', remove.label);
     take.type = 'button';
     take.addEventListener('click', () => {
       carry(remove.run());
@@ -667,6 +667,7 @@ const imuPanel: PanelOf = (state, row, onClose) => {
   let take: HTMLButtonElement | null = null;
   const fill = (): void => {
     const year = yearInput.value.trim();
+    if (take !== null) take.hidden = true;
     // A year half typed shows nothing new: what is in the fields stays («Salva» is stopped).
     if (shown !== null && !/^\d{4}$/.test(year)) return;
     const mine = state.imuYears.filter((y) => y.apartmentId === flat.node.value);
@@ -728,7 +729,7 @@ const imuPanel: PanelOf = (state, row, onClose) => {
       (record?.rates ?? [{}]).forEach((rate, index) => rateOf(index, rate));
       shown = record;
     }
-    // Only an IMU that is there can be taken away.
+    // Only an IMU that is there, and shown, can be taken away.
     if (take !== null) take.hidden = record === undefined;
     lock();
   };
@@ -743,7 +744,9 @@ const imuPanel: PanelOf = (state, row, onClose) => {
     remove: {
       label: 'Togli l’IMU dell’anno',
       run: () =>
-        shown == null
+        shown == null ||
+        shown.apartmentId !== flat.node.value ||
+        shown.year !== yearInput.value.trim()
           ? Promise.resolve({ ok: false, text: 'Non c’è ancora un’IMU di quest’anno.' })
           : state.actions.remove('imuYear', shown.id),
     },

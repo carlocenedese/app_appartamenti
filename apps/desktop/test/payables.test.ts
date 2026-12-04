@@ -657,6 +657,15 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(actions.remove).toHaveBeenCalledExactlyOnceWith('imuYear', 'imu-a1-2026');
     type('imu-anno', '2031');
     expect(take?.hidden).toBe(true);
+    // A year half typed, then another apartment: never the IMU of before.
+    type('imu-anno', '2026');
+    expect(take?.hidden).toBe(false);
+    type('imu-anno', '202');
+    expect(take?.hidden).toBe(true);
+    type('imu-appartamento', 'a3');
+    expect(take?.hidden).toBe(true);
+    take?.click();
+    expect(actions.remove).toHaveBeenCalledOnce();
   });
 
   it('«Modifica» opens on the item as it is and sends all of it', async () => {

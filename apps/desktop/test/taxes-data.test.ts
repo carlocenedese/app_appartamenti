@@ -467,7 +467,7 @@ describe('loadTaxes', () => {
       // Something was written: the page is read again.
       ok: true,
       // The one after the refused one was not tried: said too.
-      text: 'Salvata la stima di Appartamento Uno; quelle di Appartamento Nove e Appartamento Uno no. Un appartamento non c’è più: ricarica la pagina.',
+      text: 'Cambiata la stima di Appartamento Uno; quelle di Appartamento Nove e Appartamento Uno no. Un appartamento non c’è più: ricarica la pagina.',
     });
     expect((await tari(0))?.estimates).toEqual({ a1: 7000 });
     expect(await saveEstimates(io(), { year: '2026', voce: 'tari', changes: [ghost] })).toEqual({

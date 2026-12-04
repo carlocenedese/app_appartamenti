@@ -471,12 +471,12 @@ function rulesCard(state: Ready): HTMLElement {
       'setting-help',
       state.view.rules.length === 0
         ? 'Nessuna: si ricordano in «Da rivedere · Movimenti», quando si classifica un’uscita.'
-        : 'Con «Togli» Robin non classifica più da solo quella controparte: le uscite già classificate restano come sono.',
+        : 'Con «Togli» Robin non usa più quella regola: le uscite già classificate restano come sono. Una regola finita perché un’altra ne ha preso il posto resta finita.',
     ),
   );
   for (const rule of state.view.rules) {
-    const name = rule.counterparty ?? 'Ogni F24 del conto';
-    const button = el('button', 'btn btn-small btn-tone btn-tone-problem', 'Togli');
+    const name = rule.counterparty ?? 'F24 senza controparte';
+    const button = el('button', 'btn btn-small btn-danger', 'Togli');
     button.type = 'button';
     button.setAttribute('aria-label', `Togli la regola: ${name}`);
     const { toast, reload } = panelActions(state, 'ricordate');

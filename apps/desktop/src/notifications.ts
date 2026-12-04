@@ -468,9 +468,9 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-class':
     'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
   'refused-class':
-    'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
+    'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti. Una regola tolta va prima rimessa da qui.',
   'refused-class-tax':
-    'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima vanno annullate qui in Notifiche, dalla più recente, le assegnazioni di questa uscita.',
+    'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima va tolta lì l’assegnazione («Cambia», poi «Togli l’assegnazione»).',
   'undone-settings': 'Annullato: le impostazioni sono come prima.',
   'refused-settings':
     'Non si può annullare: è già stato annullato, questa impostazione è cambiata dopo, o la cartella va controllata.',
@@ -502,7 +502,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-imu-new': 'Annullato: l’IMU di quell’anno non c’è più.',
   'undone-imu-f24': 'Annullato: l’F24 non è più assegnato alla rata.',
   'refused-imu-f24':
-    'Non si può annullare: è già stato annullato, il movimento è stato cambiato dopo o paga ora anche un’altra voce, o la cartella va controllata.',
+    'Non si può annullare: è già stato annullato, il movimento o la regola ricordata sono cambiati dopo (una regola tolta va prima rimessa da qui), paga ora anche un’altra voce, o la cartella va controllata.',
   'refused-imu':
     'Non si può annullare: è già stato annullato, l’IMU di quell’anno è stata cambiata dopo, una sua rata ha già l’F24, o la cartella va controllata.',
   'refused-tax':

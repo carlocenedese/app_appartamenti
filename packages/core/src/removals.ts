@@ -19,7 +19,8 @@ import {
   TaxEstimateSchema,
   TaxPaymentSchema,
 } from './model';
-import { payablesRepeatedFrom, payablesUsing } from './payable-store';
+import type { Payable } from './model';
+import { payablesRepeatedFrom } from './payable-store';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
@@ -116,6 +117,16 @@ export async function removeRecord(
   return { status: 'removed', operationId: operation.id };
 }
 
+const sameItem = (a: Payable, b: Payable): boolean =>
+  a.previousId === undefined &&
+  a.apartmentId === b.apartmentId &&
+  a.kind === b.kind &&
+  a.dueDate === b.dueDate &&
+  a.expected === b.expected &&
+  a.repeatYearly === b.repeatYearly &&
+  a.taxYear === b.taxYear &&
+  a.taxVoice === b.taxVoice;
+
 const overlap = (a: { validFrom?: string; validTo?: string }, b: typeof a): boolean =>
   (a.validTo === undefined || b.validFrom === undefined || b.validFrom <= a.validTo) &&
   (b.validTo === undefined || a.validFrom === undefined || a.validFrom <= b.validTo);
@@ -147,7 +158,8 @@ export async function removalUndoBlockers(store: Store, operation: Operation): P
         return [
           ...(await gone('apartment', [item.apartmentId])),
           ...(item.previousId === undefined
-            ? []
+            ? // The same item typed again (E3): there would be two.
+              others.filter((p) => sameItem(p, item)).map((p) => p.id)
             : [
                 // The item it was repeated from: repeated again, or removed too.
                 ...others.filter((p) => p.previousId === item.previousId).map((p) => p.id),
@@ -185,11 +197,7 @@ export async function removalUndoBlockers(store: Store, operation: Operation): P
           tx.booked !== false &&
           cls?.kind === 'tasse' &&
           (cls.imu === undefined ? sum === -tx.amount : sum < -tx.amount);
-        return [
-          ...(fits ? [] : [transactionId]),
-          // One use per movement: it pays an item since.
-          ...(await payablesUsing(store, [transactionId])),
-        ];
+        return fits ? [] : [transactionId];
       }
       case 'movementRule': {
         const rule = MovementRuleSchema.parse(was);
@@ -202,7 +210,6 @@ export async function removalUndoBlockers(store: Store, operation: Operation): P
                 r.accountId === rule.accountId &&
                 r.direction === rule.direction &&
                 r.key === rule.key &&
-                (r.kind !== rule.kind || r.apartmentId !== rule.apartmentId) &&
                 overlap(r, rule),
             )
             .map((r) => r.id),
@@ -213,13 +220,7 @@ export async function removalUndoBlockers(store: Store, operation: Operation): P
         return [
           ...(await gone('account', [rule.accountId])),
           ...(await loadAll(store, 'imuRule', ImuRuleSchema)).records
-            .filter(
-              (r) =>
-                r.accountId === rule.accountId &&
-                r.key === rule.key &&
-                r.f24Group !== rule.f24Group &&
-                overlap(r, rule),
-            )
+            .filter((r) => r.accountId === rule.accountId && r.key === rule.key && overlap(r, rule))
             .map((r) => r.id),
         ];
       }

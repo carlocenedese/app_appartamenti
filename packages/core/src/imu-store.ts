@@ -294,6 +294,15 @@ export async function assignImuF24(
           after: parseOrThrow(ImuRuleSchema, { ...r, validTo: dayBefore }, 'imuRule'),
         });
       }
+      // As in `confirmOutgoing`: a rule that ended before holds its own days.
+      const ended = rules.some(
+        (r) =>
+          r.deleted !== true &&
+          r.accountId === tx.accountId &&
+          r.key === key &&
+          r.validTo !== undefined &&
+          r.validTo < tx.date,
+      );
       ruleId = `imur-${tx.id}`;
       // The rule last: an interrupted assignment never leaves a rule without its class.
       changes.push({
@@ -308,7 +317,7 @@ export async function assignImuF24(
             accountId: tx.accountId,
             ...(key === undefined ? {} : { key }),
             f24Group: input.f24Group,
-            ...(closed.length > 0 ? { validFrom: tx.date } : {}),
+            ...(closed.length > 0 || ended ? { validFrom: tx.date } : {}),
           },
           'imuRule',
         ),
