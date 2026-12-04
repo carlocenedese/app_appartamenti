@@ -80,6 +80,8 @@ export interface TaxDebit {
   /** An F24 with no rate: once it has parts it cannot go on one. */
   f24: boolean;
   parts: TaxPart[];
+  /** It pays something else: why (no parts). */
+  other?: string;
   /** The core no longer counts the parts (`stale-assignment`). */
   stale: boolean;
   /** No longer a booked «Tasse» debit: the core takes no parts for it. */
@@ -112,7 +114,7 @@ export function taxDebits(
   const nameOf = new Map(apartments.map((a) => [a.id, a.name]));
   const transactions = new Map(live(movements.transactions).map((t) => [t.id, t]));
   const classOf = new Map(live(movements.classes).map((c) => [c.transactionId, c]));
-  const partsOf = new Map(live(movements.taxPayments).map((p) => [p.transactionId, p.parts]));
+  const paymentOf = new Map(live(movements.taxPayments).map((p) => [p.transactionId, p]));
   const byPayable = new Set(
     payableExpectedItems({
       payables: [...movements.payables],
@@ -125,7 +127,7 @@ export function taxDebits(
     ),
   );
   const ids = new Set([
-    ...partsOf.keys(),
+    ...paymentOf.keys(),
     ...[...classOf.values()].filter((c) => c.kind === 'tasse').map((c) => c.transactionId),
   ]);
   return [...ids]
@@ -133,17 +135,19 @@ export function taxDebits(
       const tx = transactions.get(id);
       if (tx === undefined) return [];
       const cls = classOf.get(id);
-      const parts = partsOf.get(id) ?? [];
+      const payment = paymentOf.get(id);
+      const parts = payment?.parts ?? [];
+      const other = payment?.other;
       const valid = tx.booked !== false && tx.amount < 0 && cls?.kind === 'tasse';
       const inYear = tx.date.startsWith(`${year}-`);
       const apartmentId =
-        parts.length > 0 ? (cls?.apartmentId ?? tx.apartmentId) : cls?.apartmentId;
+        payment !== undefined ? (cls?.apartmentId ?? tx.apartmentId) : cls?.apartmentId;
       if (apartmentId === undefined || !nameOf.has(apartmentId)) return [];
-      if (parts.length > 0 ? !inYear && !parts.some((p) => p.year === year) : !inYear) return [];
+      if (!inYear && !parts.some((p) => p.year === year)) return [];
       const imu = cls?.imu !== undefined;
       // A payable marked paid with it says what it is. An F24 on a rate is the rate's anyway
       // (the core refuses a payable paid with one: only data edited by hand could hold both).
-      if (parts.length === 0 && (!valid || (!imu && byPayable.has(id)))) return [];
+      if (payment === undefined && (!valid || (!imu && byPayable.has(id)))) return [];
       const sum = parts.reduce((total, p) => total + p.amount, 0);
       return [
         {
@@ -155,7 +159,10 @@ export function taxDebits(
           imu,
           f24: cls?.f24 === true && !imu,
           parts: [...parts],
-          stale: parts.length > 0 && !(valid && (imu ? sum < -tx.amount : sum === -tx.amount)),
+          ...(other === undefined ? {} : { other }),
+          stale:
+            payment !== undefined &&
+            !(valid && (other !== undefined ? !imu : imu ? sum < -tx.amount : sum === -tx.amount)),
           gone: !valid,
         },
       ];
@@ -490,11 +497,21 @@ export async function confirmDifference(
  */
 export async function assignTaxParts(
   io: SettlementIo,
-  input: { transactionId: string; parts: readonly TaxPart[]; amount: Cents; imu: boolean },
+  input: {
+    transactionId: string;
+    parts: readonly TaxPart[];
+    other?: string;
+    amount: Cents;
+    imu: boolean;
+  },
 ): Promise<ActionOutcome> {
   const result = await assignTaxPayment(
     io.store,
-    { transactionId: input.transactionId, parts: [...input.parts] },
+    {
+      transactionId: input.transactionId,
+      parts: [...input.parts],
+      ...(input.other === undefined ? {} : { other: input.other }),
+    },
     io.profileId,
     io.clock,
     io.newId,

@@ -12,6 +12,7 @@ import {
   loadTaxTable,
   savePayable,
   readJournal,
+  removeRecord,
   recordPath,
   recordSchemas,
   setTaxEstimate,
@@ -339,6 +340,54 @@ describe('assignTaxPayment (plan 10, task 2)', () => {
     expect(await assign(store, 'tx-util', one(3000))).toEqual(refused('not-tax-debit'));
     // An F24 that pays an IMU rate keeps a positive IMU part (R307).
     expect(await assign(store, 'tx-imu', one(60000))).toEqual(refused('sum-mismatch'));
+    expect(await snapshot(store)).toEqual(before);
+  });
+});
+
+describe('a «tasse» debit that pays something else (plan 67, user1 4 December 2026)', () => {
+  const other = (store: MemoryStore, transactionId: string, why: string, parts: unknown[] = []) =>
+    assignTaxPayment(
+      store,
+      { transactionId, parts, other: why } as Parameters<typeof assignTaxPayment>[1],
+      'p1',
+      clock,
+      ids('o'),
+    );
+  it('takes the reason, no longer makes the voci to verify, can be changed and undone', async () => {
+    const store = await fixtureStore();
+    const flagged = async () => {
+      const result = await loadTaxTable(store, { year: '2026', today: isoDate('2026-07-01') });
+      if (result.status !== 'computed') throw new Error(result.reason);
+      return result.tables.some((t) =>
+        t.rows.some((r) => r.reasons.includes('unassigned-tax-movement')),
+      );
+    };
+    expect(await flagged()).toBe(true);
+    expect(await other(store, 'tx-ced', ' bollo ')).toMatchObject({ status: 'assigned' });
+    expect(await flagged()).toBe(false);
+    const [record] = (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records;
+    expect(record).toMatchObject({ parts: [], other: 'bollo' });
+    expect(await other(store, 'tx-ced', 'bollo')).toMatchObject({ status: 'unchanged' });
+    expect(await undoBlockedBy(store, 's3-1')).toEqual(['taxp-tx-ced']);
+    const gone = await removeRecord(
+      store,
+      { kind: 'taxPayment', id: 'taxp-tx-ced' },
+      'p1',
+      clock,
+      ids('g'),
+    );
+    expect(gone).toMatchObject({ status: 'removed' });
+    expect(await flagged()).toBe(true);
+    expect(await undoBlockedBy(store, 'g-1')).toEqual([]);
+  });
+  it('refuses without writing', async () => {
+    const store = await fixtureStore();
+    const before = await snapshot(store);
+    expect(await other(store, 'tx-ced', '  ')).toEqual(refused('bad-parts'));
+    const part = { voce: 'registro', year: '2026', amount: 100000 };
+    expect(await other(store, 'tx-ced', 'bollo', [part])).toEqual(refused('bad-parts'));
+    expect(await other(store, 'tx-imu', 'bollo')).toEqual(refused('not-tax-debit'));
+    expect(await other(store, 'tx-in', 'bollo')).toEqual(refused('not-tax-debit'));
     expect(await snapshot(store)).toEqual(before);
   });
 });

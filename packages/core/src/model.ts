@@ -1746,19 +1746,23 @@ export type TaxEstimate = z.infer<typeof TaxEstimateSchema>;
  */
 export const TaxPaymentSchema = RecordBaseSchema.extend({
   transactionId: NonEmptyString,
-  parts: z
-    .array(
-      z.object({
-        voce: z.enum(['cedolare', 'registro']),
-        year: YearSchema,
-        amount: PositiveCentsSchema,
-      }),
-    )
-    .min(1),
+  parts: z.array(
+    z.object({
+      voce: z.enum(['cedolare', 'registro']),
+      year: YearSchema,
+      amount: PositiveCentsSchema,
+    }),
+  ),
+  /** The debit pays something else, and why (user1, 4 December 2026): no parts. */
+  other: NonEmptyString.optional(),
 })
   .refine((p) => p.id === `taxp-${p.transactionId}`, {
     message: 'The id must be taxp-<transactionId>',
     path: ['id'],
+  })
+  .refine((p) => p.parts.length > 0 !== (p.other !== undefined), {
+    message: 'Either parts or the reason it pays something else',
+    path: ['parts'],
   })
   .refine((p) => unique(p.parts.map((part) => `${part.voce}-${part.year}`)), {
     message: 'A voce and year appear once',
@@ -1766,7 +1770,7 @@ export const TaxPaymentSchema = RecordBaseSchema.extend({
   })
   .meta({
     description:
-      'id is taxp-<transactionId>; parts: at least one, amounts positive cents, each voce and year once.',
+      'id is taxp-<transactionId>; parts: at least one unless other (a reason, not empty) says the debit pays something else; amounts positive cents, each voce and year once.',
   });
 export type TaxPayment = z.infer<typeof TaxPaymentSchema>;
 

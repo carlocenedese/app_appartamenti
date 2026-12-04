@@ -23,7 +23,6 @@
       "minLength": 1
     },
     "parts": {
-      "minItems": 1,
       "type": "array",
       "items": {
         "type": "object",
@@ -51,6 +50,10 @@
           "amount"
         ]
       }
+    },
+    "other": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [
@@ -60,5 +63,5 @@
     "transactionId",
     "parts"
   ],
-  "description": "id is taxp-<transactionId>; parts: at least one, amounts positive cents, each voce and year once."
+  "description": "id is taxp-<transactionId>; parts: at least one unless other (a reason, not empty) says the debit pays something else; amounts positive cents, each voce and year once."
 }

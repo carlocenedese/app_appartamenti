@@ -1403,10 +1403,11 @@ export async function showShellDemo(): Promise<void> {
                   copy: (apartments) => copyEstimates(io, { year, apartments }),
                   confirm: (apartmentId, voce, note) =>
                     confirmDifference(io, { apartmentId, year, voce, note }),
-                  assign: (debit, parts) =>
+                  assign: (debit, parts, other) =>
                     assignTaxParts(io, {
                       transactionId: debit.transactionId,
                       parts,
+                      ...(other === undefined ? {} : { other }),
                       amount: debit.amount,
                       imu: debit.imu,
                     }),

@@ -208,6 +208,8 @@ export async function copyPreviousTaxYear(
 export interface AssignTaxPaymentInput {
   transactionId: string;
   parts: TaxPayment['parts'];
+  /** It is no cedolare and no registro: what it pays. With no parts. */
+  other?: string;
 }
 
 export type AssignTaxPaymentResult =
@@ -231,7 +233,8 @@ export type AssignTaxPaymentResult =
  * `not-tax-debit` (not booked, not a debit, or its live class is not `tasse` for an apartment);
  * `sum-mismatch` (the parts do not add up to the debit, R2; on an F24 that also pays an IMU rate,
  * R134, they must leave a positive IMU part: the F24 is split, answer of user1 of 17 November
- * 2026, R307). The same parts are `unchanged`.
+ * 2026, R307). The same parts are `unchanged`. With `other` and no parts the whole debit pays
+ * something else (user1, 4 December 2026): refused (`not-tax-debit`) on an F24 that pays an IMU rate.
  */
 export async function assignTaxPayment(
   store: Store,
@@ -248,7 +251,15 @@ export async function assignTaxPayment(
   const parts = [...input.parts].sort((a, b) =>
     a.voce !== b.voce ? (a.voce < b.voce ? -1 : 1) : a.year < b.year ? -1 : a.year > b.year ? 1 : 0,
   );
-  const parsed = TaxPaymentSchema.safeParse({ id, v: 1, rev: 1, ...input, parts });
+  const other = input.other?.trim();
+  const parsed = TaxPaymentSchema.safeParse({
+    id,
+    v: 1,
+    rev: 1,
+    transactionId: input.transactionId,
+    parts,
+    ...(other === undefined ? {} : { other }),
+  });
   if (!parsed.success) return refuse('bad-parts');
   const tx = (await loadAll(store, 'transaction', BankTransactionSchema)).records.find(
     (t) => t.id === input.transactionId,
@@ -261,7 +272,9 @@ export async function assignTaxPayment(
     return refuse('not-tax-debit');
   }
   const sum = parsed.data.parts.reduce((total, p) => total + p.amount, 0);
-  if (cls.imu === undefined ? sum !== -tx.amount : sum >= -tx.amount) {
+  if (other !== undefined) {
+    if (cls.imu !== undefined) return refuse('not-tax-debit');
+  } else if (cls.imu === undefined ? sum !== -tx.amount : sum >= -tx.amount) {
     return refuse('sum-mismatch');
   }
   const before = (await loadAll(store, 'taxPayment', TaxPaymentSchema, withDeleted)).records.find(

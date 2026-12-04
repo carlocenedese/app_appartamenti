@@ -520,6 +520,7 @@ describe('«Tasse e stime» (plan 49)', () => {
         debit({ parts: [part, { voce: 'registro', year: '2026', amount: 10000 }] }),
         debit({ imu: true, parts: [part] }),
         debit({ parts: [part], stale: true }),
+        debit({ other: 'bollo' }),
       ].map(assignedText),
     ).toEqual([
       'da assegnare',
@@ -527,6 +528,7 @@ describe('«Tasse e stime» (plan 49)', () => {
       'Cedolare secca 2025 € 200,00, Imposta di registro e proroghe 2026 € 100,00',
       'rata IMU, Cedolare secca 2025 € 200,00',
       'Cedolare secca 2025 € 200,00 (non più valida)',
+      'altro: bollo',
     ]);
   });
 
@@ -615,6 +617,28 @@ describe('«Tasse e stime» (plan 49)', () => {
     ]);
   });
 
+  it('«Altro» asks what the debit pays, and sends no part', () => {
+    const act = actions();
+    const one = debit({ other: 'bollo' });
+    withDebits([one, debit({ transactionId: 'tx-2', imu: true })], act);
+    expect(outlet.querySelector('.taxes-debits')?.textContent).not.toContain('da assegnare');
+    button('Cambia')?.click();
+    expect(outlet.querySelector<HTMLElement>('.tax-parts-body')?.hidden).toBe(true);
+    expect(button('Togli l’assegnazione')).toBeDefined();
+    type('uscita-motivo', '  ');
+    submit();
+    expect(act.assign).not.toHaveBeenCalled();
+    expect(outlet.querySelector('#uscita-motivo-errore')?.textContent).toBe(
+      'Scrivi che cosa paga.',
+    );
+    type('uscita-motivo', ' diritti ');
+    submit();
+    expect(act.assign).toHaveBeenCalledExactlyOnceWith(one, [], 'diritti');
+    // Not for an F24 that pays an IMU rate.
+    button('Dividi')?.click();
+    expect(outlet.querySelector('#uscita-paga')).toBeNull();
+  });
+
   it('«Cambia» shows the parts written; an F24 on a rate starts from no amount', () => {
     const split = debit({
       parts: [
@@ -631,7 +655,7 @@ describe('«Tasse e stime» (plan 49)', () => {
       ),
     ).toEqual(['cedolare', '2025', '200,00', 'registro', '2026']);
     expect(outlet.querySelector('[role=dialog]')?.textContent).toContain(
-      '«Salva» mette queste parti al posto di quelle di prima.',
+      '«Salva» mette la scelta al posto di quella di prima.',
     );
     button('Dividi')?.click();
     expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(

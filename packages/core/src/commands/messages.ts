@@ -277,7 +277,7 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
     'Prospetto con le date, i tassi e il conguaglio indicati: da controllare prima dell’invio.',
   'bad-year': 'Rifiutato: anno non valido.',
   'bad-parts':
-    'Rifiutato: parti non valide (importo non positivo, voce e anno ripetuti, voce non ammessa).',
+    'Rifiutato: parti non valide (importo non positivo, voce e anno ripetuti, voce non ammessa, parti insieme ad «altro» o «altro» vuoto).',
   'year-not-empty':
     'Rifiutato: l’anno ha già delle stime per un appartamento indicato: non si sovrascrive nulla.',
   'nothing-to-copy': 'Rifiutato: nessuna stima dell’anno prima da copiare.',
