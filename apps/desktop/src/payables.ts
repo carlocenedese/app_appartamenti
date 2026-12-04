@@ -322,7 +322,7 @@ export function formPanel(input: {
   /** No field is required: no line about «*». */
   allOptional?: boolean;
   /** «Togli» (plan 63): takes away what the panel shows. */
-  remove?: { label: string; run: () => Promise<ActionOutcome> };
+  remove?: { label: string; run: () => Promise<ActionOutcome> | undefined };
 }): HTMLElement {
   const panel = el('section', 'card settle-panel payable-panel');
   panel.setAttribute('role', 'dialog');
@@ -347,9 +347,7 @@ export function formPanel(input: {
   if (remove !== undefined) {
     const take = el('button', 'btn btn-danger form-remove', remove.label);
     take.type = 'button';
-    take.addEventListener('click', () => {
-      carry(remove.run());
-    });
+    take.addEventListener('click', () => attempt(remove.run()));
     all.unshift(take);
   }
   buttons.append(...all);
@@ -370,6 +368,15 @@ export function formPanel(input: {
       },
     );
   };
+  // A field stops it: the focus goes there.
+  const attempt = (write: Promise<ActionOutcome> | undefined): void => {
+    if (write !== undefined) carry(write);
+    else {
+      [...form.querySelectorAll<HTMLElement>('[aria-invalid]')]
+        .find((field) => field.closest('[hidden]') === null)
+        ?.focus();
+    }
+  };
   const form = el('form', 'review-form');
   form.noValidate = true;
   // The line about «*» with a required field only (REGOLE «Campi»).
@@ -378,14 +385,7 @@ export function formPanel(input: {
   form.append(buttons);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    const write = input.run();
-    if (write === undefined) {
-      [...form.querySelectorAll<HTMLElement>('[aria-invalid]')]
-        .find((field) => field.closest('[hidden]') === null)
-        ?.focus();
-      return;
-    }
-    carry(write);
+    attempt(input.run());
   });
   panel.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') input.onClose();

@@ -22,6 +22,7 @@ import {
   PaymentSchema,
   StatementSchema,
   TenancySchema,
+  TenantSchema,
   TransferSchema,
   recordSchemas,
 } from './model';
@@ -120,6 +121,7 @@ const CANCEL_KINDS = [
   'outgoing.cancel-auto',
   'match.cancel-auto',
   'transfer.cancel-auto',
+  'payment.detach',
 ];
 
 /**
@@ -274,6 +276,24 @@ async function matchUndoBlockers(store: Store, operation: Operation): Promise<st
   return [...new Set(ids)].filter((id) => !own.has(id)).sort(compareText);
 }
 
+/** What the payments `operation` would bring back point at and is no longer there (plan 66). */
+async function goneOfPayments(store: Store, operation: Operation): Promise<string[]> {
+  const has = new Set(
+    [
+      ...(await loadAll(store, 'apartment', ApartmentSchema)).records,
+      ...(await loadAll(store, 'tenant', TenantSchema)).records,
+      ...(await loadAll(store, 'transaction', BankTransactionSchema)).records,
+    ].map((r) => r.id),
+  );
+  const ids = operation.changes.flatMap(({ before }) => {
+    const p = PaymentSchema.safeParse(before);
+    if (!p.success) return [];
+    const { apartmentId, tenantId, transactionId } = p.data;
+    return [apartmentId, tenantId, ...(transactionId === undefined ? [] : [transactionId])];
+  });
+  return [...new Set(ids)].filter((id) => !has.has(id)).sort(compareText);
+}
+
 export async function undoBlockedBy(store: Store, operationId: string): Promise<string[]> {
   const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
   // Plan 11: an undo that would take away the only stay of a tenant with payments or recoveries.
@@ -318,6 +338,10 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
   // stays... of an apartment, the classes of a rule, the contract of a stay or a deposit).
   const dependents = operation === undefined ? [] : await createdDependents(store, operation);
   if (dependents.length > 0) return dependents.map((r) => r.id).sort(compareText);
+  if (operation?.kind === 'payment.correct' || operation?.kind === 'payment.detach') {
+    const gone = await goneOfPayments(store, operation);
+    if (gone.length > 0) return gone;
+  }
   if (operation?.kind === 'match.confirm') return matchUndoBlockers(store, operation);
   if (operation === undefined || !CANCEL_KINDS.includes(operation.kind)) return [];
   const movements = operation.changes.flatMap((change) => {

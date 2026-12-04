@@ -17,8 +17,10 @@ import type { Signed } from './signs';
 import { takeoverCards } from './takeover';
 import type { TakeoverActions } from './takeover';
 import type { TakeoverData } from './takeover-data';
+import { correctionPanel, openIn, registerButton } from './payment-panel';
+import type { PaymentsInput } from './payment-panel';
 import type { MonthTile, SettlementLine, TenantPage } from './tenant-data';
-import { day, el, monthName, monthOnly } from './view-util';
+import { button, day, el, monthName, monthOnly } from './view-util';
 
 /** `apartment`: for the way back while the page is not there yet. */
 export type TenantState =
@@ -29,6 +31,8 @@ export type TenantState =
       kind: 'ready';
       page: TenantPage;
       /** The deposit and the takeover to record; absent with the fixed invented data. */
+      /** The rents to record and correct; absent with the fixed invented data. */
+      payments?: PaymentsInput;
       takeover?: { data: TakeoverData; actions: TakeoverActions };
     };
 
@@ -107,8 +111,14 @@ function head(page: TenantPage): HTMLElement {
   return box;
 }
 
-function tile(t: MonthTile): HTMLElement {
-  const li = el('li', `month-tile month-${t.state}`);
+/** `open`: the month has rents to correct. */
+function tile(t: MonthTile, open?: (from: HTMLElement) => void): HTMLElement {
+  const item = el('li');
+  const li = el(open === undefined ? 'div' : 'button', `month-tile month-${t.state}`);
+  if (open !== undefined) {
+    li.setAttribute('type', 'button');
+    li.addEventListener('click', () => open(li));
+  }
   li.append(el('span', 'month-name', monthOnly(t.month).slice(0, 3)));
   const known = t.state === 'after' || t.state === 'absent' ? undefined : MONTH_SIGNS[t.state];
   // Not due yet, before or after the stay: nothing to mark, as in «Affitti» (signs.ts).
@@ -122,10 +132,45 @@ function tile(t: MonthTile): HTMLElement {
   // A long name is cut in a narrow window: whole on hover.
   if (t.successor !== undefined) under.title = t.successor;
   li.append(under);
-  return li;
+  item.append(li);
+  return item;
 }
 
-function months(page: TenantPage): HTMLElement {
+/** The rents of a month: the one to correct, or which of them. */
+function monthPanel(
+  input: PaymentsInput,
+  list: PaymentsInput['payments'],
+  slot: HTMLElement,
+  from: HTMLElement,
+): void {
+  const [only] = list;
+  if (only !== undefined && list.length === 1) {
+    openIn(slot, from, (close) => correctionPanel(input, only, close));
+    return;
+  }
+  openIn(slot, from, () => {
+    const box = el('section', 'card settle-panel');
+    const title = el('h2', '', 'Quale pagamento?');
+    title.tabIndex = -1;
+    box.append(title);
+    for (const p of list) {
+      const pick = button(`Correggi ${formatEuro(p.amount)} del ${day(p.date)}`, () =>
+        openIn(slot, from, (close) => correctionPanel(input, p, close)),
+      );
+      pick.className = 'btn btn-outline';
+      box.append(pick);
+    }
+    box.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      slot.replaceChildren();
+      from.focus();
+    });
+    return box;
+  });
+}
+
+function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
+  const slot = el('div', 'payables-slot');
   const card = el('section', 'card tenant-months');
   const title = el('h2', '', `Mesi di ${firstName(page.name)}`);
   title.id = 'mesi-inquilino';
@@ -140,7 +185,16 @@ function months(page: TenantPage): HTMLElement {
     );
     const list = el('ul', 'month-tiles');
     list.setAttribute('aria-label', `Mesi dell'annualità ${year.label}`);
-    list.append(...year.months.map(tile));
+    list.append(
+      ...year.months.map((t) => {
+        const own =
+          payments?.payments.filter((p) => p.tenantId === page.tenantId && p.month === t.month) ??
+          [];
+        return payments === undefined || own.length === 0
+          ? tile(t)
+          : tile(t, (from) => monthPanel(payments, own, slot, from));
+      }),
+    );
     row.append(label, list);
     card.append(row);
   }
@@ -159,6 +213,18 @@ function months(page: TenantPage): HTMLElement {
     legend.append(item);
   }
   card.append(legend);
+  if (payments !== undefined) {
+    const mine = payments.payers.some((p) => p.id === page.tenantId) ? page.tenantId : '';
+    const way = registerButton(payments, mine);
+    const actions = el('div');
+    actions.append(way.open);
+    card.append(
+      el('p', 'field-help', 'Clicca un mese con un pagamento per correggerlo.'),
+      actions,
+      way.slot,
+    );
+  }
+  card.append(slot);
   return card;
 }
 
@@ -303,7 +369,7 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
     );
     parts.push(box);
   }
-  parts.push(months(page), ...settlements(page));
+  parts.push(months(page, state.payments), ...settlements(page));
   if (state.takeover !== undefined) {
     parts.push(...takeoverCards(state.takeover.data, state.takeover.actions));
   }

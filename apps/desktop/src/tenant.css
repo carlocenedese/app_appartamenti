@@ -69,6 +69,8 @@
   list-style: none;
 }
 .month-tile {
+  width: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -78,6 +80,15 @@
   border-radius: var(--raggio-medio);
   font-size: var(--tipo-piccolo);
   text-align: center;
+}
+button.month-tile {
+  border: 0;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+button.month-tile:hover {
+  box-shadow: inset 0 0 0 1px var(--neutri-filo);
 }
 .month-detail {
   color: var(--testo-secondario);

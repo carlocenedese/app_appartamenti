@@ -1,0 +1,156 @@
+/**
+ * The rent payments a person writes or corrects (plan 66): what the panels need, read from the
+ * records, and the writes. The core computes and checks; here are the words.
+ */
+import {
+  ClosedPeriodError,
+  PaymentSchema,
+  TenancySchema,
+  TenantSchema,
+  addMonths,
+  correctPayment,
+  detachPayment,
+  loadAll,
+  recordManualPayment,
+} from '@bollette/core';
+import type { Cents, ISODate, Store, YearMonth } from '@bollette/core';
+import type { ActionOutcome, SettlementIo } from './settlement-data';
+
+/** Who a rent can be of, with the months of their stays, latest first. */
+export interface Payer {
+  id: string;
+  name: string;
+  months: YearMonth[];
+}
+
+/** A confirmed rent received. */
+export interface RentPayment {
+  id: string;
+  tenantId: string;
+  month: YearMonth;
+  date: ISODate;
+  amount: Cents;
+  /** On a movement of a statement, which more payments may share. */
+  onMovement: boolean;
+}
+
+export interface PaymentsData {
+  payers: Payer[];
+  payments: RentPayment[];
+}
+
+export async function loadPayments(
+  store: Store,
+  query: { apartmentId: string; today: ISODate },
+): Promise<PaymentsData> {
+  const [tenants, tenancies, payments] = await Promise.all([
+    loadAll(store, 'tenant', TenantSchema),
+    loadAll(store, 'tenancy', TenancySchema),
+    loadAll(store, 'payment', PaymentSchema),
+  ]);
+  // A rent may be paid ahead: a year of months for a stay without an end.
+  const far = addMonths(query.today.slice(0, 7) as YearMonth, 12);
+  const payers = tenants.records.flatMap((t): Payer[] => {
+    const months = new Set<YearMonth>();
+    for (const s of tenancies.records) {
+      if (s.tenantId !== t.id || s.apartmentId !== query.apartmentId) continue;
+      const end = s.to !== undefined && s.to < far ? s.to : far;
+      for (let m = s.from; m <= end; m = addMonths(m, 1)) months.add(m);
+    }
+    return months.size === 0
+      ? []
+      : [{ id: t.id, name: t.name, months: [...months].sort().reverse() }];
+  });
+  return {
+    payers: payers.sort((a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1)),
+    payments: payments.records
+      .filter(
+        (p) =>
+          p.apartmentId === query.apartmentId && p.confirmed && p.kind === 'canone' && p.amount > 0,
+      )
+      .map((p) => ({
+        id: p.id,
+        tenantId: p.tenantId,
+        month: p.forMonth ?? (p.date.slice(0, 7) as YearMonth),
+        date: p.date,
+        amount: p.amount,
+        onMovement: p.transactionId !== undefined,
+      }))
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1)),
+  };
+}
+
+export interface NewPayment {
+  tenantId: string;
+  date: ISODate;
+  amount: Cents;
+  forMonth: YearMonth;
+  note?: string;
+}
+
+export interface PaymentCorrection {
+  paymentId: string;
+  tenantId: string;
+  parts: { forMonth: YearMonth; amount: Cents }[];
+  reason: string;
+}
+
+const CHANGED = 'I dati sono cambiati: apri di nuovo la pagina e riprova.';
+const REFUSED: Record<string, string> = {
+  'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
+  'unknown-apartment': CHANGED,
+  'unknown-tenant': CHANGED,
+  'unknown-payment': CHANGED,
+  'no-presence': 'Questo inquilino non ha una presenza nell’appartamento.',
+  'future-date': 'La data non può essere dopo oggi.',
+  'already-recorded': 'Questo pagamento è già registrato, uguale in tutto.',
+  unchanged: 'Non è cambiato niente: scegli un altro inquilino o un altro mese.',
+  'has-deposit': 'Il contratto lo usa come caparra: non si può cambiare da qui.',
+};
+const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';
+const CLOSED = 'Il periodo di conguaglio è chiuso: riaprilo prima di cambiare i pagamenti.';
+
+async function outcome(
+  write: Promise<{ status: string; reason?: string }>,
+  done: string,
+): Promise<ActionOutcome> {
+  try {
+    const result = await write;
+    return result.status === 'refused'
+      ? { ok: false, text: REFUSED[result.reason ?? ''] ?? AGAIN }
+      : { ok: true, text: `${done} Si annulla da Notifiche.` };
+  } catch (error) {
+    if (error instanceof ClosedPeriodError) return { ok: false, text: CLOSED };
+    throw error;
+  }
+}
+
+export const registerPayment = (
+  io: SettlementIo,
+  apartmentId: string,
+  payment: NewPayment,
+  today: ISODate,
+): Promise<ActionOutcome> =>
+  outcome(
+    recordManualPayment(
+      io.store,
+      { ...payment, apartmentId, today },
+      io.profileId,
+      io.clock,
+      io.newId,
+    ),
+    'Pagamento registrato.',
+  );
+
+export const correctRent = (io: SettlementIo, input: PaymentCorrection): Promise<ActionOutcome> =>
+  outcome(correctPayment(io.store, input, io.profileId, io.clock, io.newId), 'Pagamento corretto.');
+
+export const detachRent = (
+  io: SettlementIo,
+  payment: RentPayment,
+  reason: string,
+): Promise<ActionOutcome> =>
+  outcome(
+    detachPayment(io.store, { paymentId: payment.id, reason }, io.profileId, io.clock, io.newId),
+    payment.onMovement ? 'Il movimento torna in Da rivedere.' : 'Pagamento tolto.',
+  );

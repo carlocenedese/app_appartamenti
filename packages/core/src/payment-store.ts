@@ -1,0 +1,287 @@
+/**
+ * Rent payments by hand (plan 66, spec §27 and R-G15): one the statements do not show, a payment
+ * given to another tenant or month, a payment taken off its movement. Each is one operation that
+ * `undoOperation` takes back; a correction carries its reason in the journal (`Operation.reason`).
+ * Nothing is computed here: the amounts are the typed ones and a correction never changes the sum.
+ */
+import { commitChange, writesBlocked } from './journal';
+import {
+  ApartmentSchema,
+  ContractSchema,
+  PaymentSchema,
+  TenancySchema,
+  TenantSchema,
+} from './model';
+import type { Payment } from './model';
+import type { Cents } from './money';
+import { parseOrThrow } from './parse';
+import { firstPresenceDay } from './payers';
+import type { ISODate, YearMonth } from './period';
+import { loadAll } from './store/load';
+import { recordPath } from './store/records';
+import type { Store } from './store/store';
+
+type Refused<R extends string> = { status: 'refused'; reason: R };
+const refuse = <R extends string>(reason: R): Refused<R> => ({ status: 'refused', reason });
+
+const isAmount = (n: number): boolean => Number.isSafeInteger(n) && n > 0;
+
+/** Why the rent of `tenantId` cannot be written in the apartment, when it cannot. */
+async function tenantProblem(
+  store: Store,
+  apartmentId: string,
+  tenantId: string,
+): Promise<'unknown-apartment' | 'unknown-tenant' | 'no-presence' | undefined> {
+  const has = (list: { id: string }[], id: string): boolean => list.some((r) => r.id === id);
+  if (!has((await loadAll(store, 'apartment', ApartmentSchema)).records, apartmentId)) {
+    return 'unknown-apartment';
+  }
+  if (!has((await loadAll(store, 'tenant', TenantSchema)).records, tenantId)) {
+    return 'unknown-tenant';
+  }
+  const tenancies = (await loadAll(store, 'tenancy', TenancySchema)).records;
+  return firstPresenceDay(tenancies, tenantId, apartmentId) === undefined
+    ? 'no-presence'
+    : undefined;
+}
+
+export type ManualPaymentResult =
+  | { status: 'recorded'; operationId: string; paymentId: string }
+  | Refused<
+      | 'inconsistent-store'
+      | 'unknown-apartment'
+      | 'unknown-tenant'
+      | 'no-presence'
+      | 'invalid-amount'
+      | 'future-date'
+      | 'already-recorded'
+    >;
+
+/**
+ * Records a rent payment that no statement shows (`payment.manual`, `source: 'manual'`): confirmed,
+ * of `forMonth`. The tenant must have a presence in the apartment, in any month. The same one
+ * twice (tenant, day, amount, month) is `already-recorded`; a day after `today` is `future-date`.
+ */
+export async function recordManualPayment(
+  store: Store,
+  input: {
+    apartmentId: string;
+    tenantId: string;
+    date: ISODate;
+    amount: Cents;
+    forMonth: YearMonth;
+    note?: string;
+    today: ISODate;
+  },
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<ManualPaymentResult> {
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
+  if (!isAmount(input.amount)) return refuse('invalid-amount');
+  if (input.date > input.today) return refuse('future-date');
+  const problem = await tenantProblem(store, input.apartmentId, input.tenantId);
+  if (problem !== undefined) return refuse(problem);
+  const same = (await loadAll(store, 'payment', PaymentSchema)).records.some(
+    (p) =>
+      p.source === 'manual' &&
+      p.kind === 'canone' &&
+      p.transactionId === undefined &&
+      p.apartmentId === input.apartmentId &&
+      p.tenantId === input.tenantId &&
+      p.date === input.date &&
+      p.amount === input.amount &&
+      p.forMonth === input.forMonth,
+  );
+  if (same) return refuse('already-recorded');
+  const note = input.note?.trim() ?? '';
+  const payment = parseOrThrow(
+    PaymentSchema,
+    {
+      id: `pay-mano-${newId()}`,
+      v: 1,
+      rev: 1,
+      apartmentId: input.apartmentId,
+      tenantId: input.tenantId,
+      date: input.date,
+      amount: input.amount,
+      confirmed: true,
+      kind: 'canone',
+      forMonth: input.forMonth,
+      source: 'manual',
+      ...(note === '' ? {} : { note }),
+    },
+    'payment',
+  );
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'payment.manual',
+      apartmentId: input.apartmentId,
+      summary: 'Registrato un pagamento a mano.',
+      changes: [{ path: recordPath('payment', payment.id), before: undefined, after: payment }],
+    },
+    clock,
+    newId,
+  );
+  return { status: 'recorded', operationId: operation.id, paymentId: payment.id };
+}
+
+/** The rent a correction may touch: live, confirmed and received (a refund is not one). */
+async function rentPayment(store: Store, id: string): Promise<Payment | undefined> {
+  return (await loadAll(store, 'payment', PaymentSchema)).records.find(
+    (p) => p.id === id && p.confirmed && p.kind === 'canone' && p.amount > 0,
+  );
+}
+
+/** The payments a contract names as its deposit. */
+async function depositIds(store: Store): Promise<Set<string>> {
+  return new Set(
+    (await loadAll(store, 'contract', ContractSchema)).records.flatMap(
+      (c) => c.depositPaymentIds ?? [],
+    ),
+  );
+}
+
+export type CorrectPaymentResult =
+  | { status: 'corrected'; operationId: string; paymentIds: string[] }
+  | Refused<
+      | 'inconsistent-store'
+      | 'unknown-payment'
+      | 'empty-reason'
+      | 'unknown-apartment'
+      | 'unknown-tenant'
+      | 'no-presence'
+      | 'empty-parts'
+      | 'duplicate-month'
+      | 'sum-mismatch'
+      | 'has-deposit'
+      | 'unchanged'
+    >;
+
+/**
+ * Gives a rent payment to another tenant of its apartment, to another month or to several
+ * (`payment.correct`): the parts must sum to its amount. The first part keeps the record, each
+ * other one is a new record of the same day and movement.
+ */
+export async function correctPayment(
+  store: Store,
+  input: {
+    paymentId: string;
+    tenantId: string;
+    parts: { forMonth: YearMonth; amount: Cents }[];
+    reason: string;
+  },
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<CorrectPaymentResult> {
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
+  const payment = await rentPayment(store, input.paymentId);
+  if (payment === undefined) return refuse('unknown-payment');
+  const reason = input.reason.trim();
+  if (reason === '') return refuse('empty-reason');
+  const [first, ...rest] = input.parts;
+  if (first === undefined || input.parts.some((p) => !isAmount(p.amount))) {
+    return refuse('empty-parts');
+  }
+  if (new Set(input.parts.map((p) => p.forMonth)).size !== input.parts.length) {
+    return refuse('duplicate-month');
+  }
+  if (input.parts.reduce((sum, p) => sum + p.amount, 0) !== payment.amount) {
+    return refuse('sum-mismatch');
+  }
+  const month = payment.forMonth ?? payment.date.slice(0, 7);
+  if (rest.length === 0 && input.tenantId === payment.tenantId && first.forMonth === month) {
+    return refuse('unchanged');
+  }
+  if ((await depositIds(store)).has(payment.id)) return refuse('has-deposit');
+  const problem = await tenantProblem(store, payment.apartmentId, input.tenantId);
+  if (problem !== undefined) return refuse(problem);
+  const after = input.parts.map((part, i) =>
+    parseOrThrow(
+      PaymentSchema,
+      {
+        ...payment,
+        ...(i === 0 ? {} : { id: `${payment.id}-${newId()}`, rev: 1 }),
+        tenantId: input.tenantId,
+        amount: part.amount,
+        forMonth: part.forMonth,
+      },
+      'payment',
+    ),
+  );
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'payment.correct',
+      apartmentId: payment.apartmentId,
+      summary: 'Corretto un pagamento.',
+      reason,
+      changes: after.map((p, i) => ({
+        path: recordPath('payment', p.id),
+        before: i === 0 ? payment : undefined,
+        after: p,
+      })),
+    },
+    clock,
+    newId,
+  );
+  return { status: 'corrected', operationId: operation.id, paymentIds: after.map((p) => p.id) };
+}
+
+export type DetachPaymentResult =
+  | { status: 'detached'; operationId: string; paymentIds: string[] }
+  | Refused<'inconsistent-store' | 'unknown-payment' | 'empty-reason' | 'has-deposit'>;
+
+/**
+ * Takes a rent payment off its movement with all the payments of that movement
+ * (`payment.detach`), so that it goes back to review and is never automatic again (R118); one
+ * without a movement is only taken away. A payment a contract names as its deposit stays:
+ * `has-deposit`.
+ */
+export async function detachPayment(
+  store: Store,
+  input: { paymentId: string; reason: string },
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<DetachPaymentResult> {
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
+  const payment = await rentPayment(store, input.paymentId);
+  if (payment === undefined) return refuse('unknown-payment');
+  const reason = input.reason.trim();
+  if (reason === '') return refuse('empty-reason');
+  const { transactionId } = payment;
+  const gone =
+    transactionId === undefined
+      ? [payment]
+      : (await loadAll(store, 'payment', PaymentSchema)).records.filter(
+          (p) => p.transactionId === transactionId,
+        );
+  const deposits = await depositIds(store);
+  if (gone.some((p) => deposits.has(p.id))) return refuse('has-deposit');
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'payment.detach',
+      apartmentId: payment.apartmentId,
+      summary:
+        transactionId === undefined
+          ? 'Tolto un pagamento.'
+          : 'Staccato un pagamento dal suo movimento.',
+      reason,
+      changes: gone.map((p) => ({
+        path: recordPath('payment', p.id),
+        before: p,
+        after: undefined,
+      })),
+    },
+    clock,
+    newId,
+  );
+  return { status: 'detached', operationId: operation.id, paymentIds: gone.map((p) => p.id) };
+}

@@ -1,0 +1,216 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PaymentSchema, loadAll } from '@bollette/core';
+import type { Cents, ISODate, YearMonth } from '@bollette/core';
+import { DEMO_TODAY } from '../src/demo-data';
+import { recentOperations, undoAutomatic, undoWrote } from '../src/notifications';
+import { correctRent, detachRent, loadPayments, registerPayment } from '../src/payment-data';
+import { correctionPanel, newPaymentPanel } from '../src/payment-panel';
+import type { PaymentsInput } from '../src/payment-panel';
+import { renderRent } from '../src/rent';
+import { loadRentData } from '../src/rent-data';
+import { renderTenant } from '../src/tenant';
+import { loadTenantPage } from '../src/tenant-data';
+import { openTrialFolder } from '../src/trial-folder';
+import type { TrialFolder } from '../src/trial-folder';
+
+const today = DEMO_TODAY as ISODate;
+const FLAT = 'demo-1';
+const ioOf = (t: TrialFolder) => ({
+  store: t.store,
+  profileId: t.userId,
+  clock: t.clock,
+  newId: t.newId,
+});
+const read = (t: TrialFolder) => loadPayments(t.store, { apartmentId: FLAT, today });
+const count = async (t: TrialFolder) =>
+  (await loadAll(t.store, 'payment', PaymentSchema)).records.length;
+const undoLatest = async (t: TrialFolder) => {
+  const [latest] = await recentOperations(t.store);
+  const who = { profileId: t.userId, clock: t.clock, newId: t.newId };
+  return { latest, result: await undoAutomatic(t.store, latest?.id ?? '', who) };
+};
+
+describe('the rents by hand on the folder (plan 66)', () => {
+  it('records one, says it, and takes it back from «Notifiche»', async () => {
+    const t = await openTrialFolder();
+    const before = await count(t);
+    const [payer] = (await read(t)).payers;
+    const payment = {
+      tenantId: payer?.id ?? '',
+      date: today,
+      amount: 1000 as Cents,
+      forMonth: payer?.months.at(-1) as YearMonth,
+    };
+    expect(await registerPayment(ioOf(t), FLAT, payment, today)).toEqual({
+      ok: true,
+      text: 'Pagamento registrato. Si annulla da Notifiche.',
+    });
+    expect((await registerPayment(ioOf(t), FLAT, payment, today)).text).toContain('già registrato');
+    expect(await count(t)).toBe(before + 1);
+    expect(await undoLatest(t)).toMatchObject({
+      latest: { undoable: true, summary: 'Registrato un pagamento a mano.' },
+      result: 'undone-payment',
+    });
+    expect(await count(t)).toBe(before);
+    expect(undoWrote('refused-payment')).toBe(false);
+  });
+
+  it('corrects one with its reason in «Notifiche»; an older one waits for what came after', async () => {
+    const t = await openTrialFolder();
+    const { payers, payments } = await read(t);
+    const [p] = payments;
+    if (p === undefined) throw new Error('no payment');
+    const other = payers.find((x) => x.id === p.tenantId)?.months.find((m) => m !== p.month);
+    const done = await correctRent(ioOf(t), {
+      paymentId: p.id,
+      tenantId: p.tenantId,
+      parts: [{ forMonth: other as YearMonth, amount: p.amount }],
+      reason: 'mese sbagliato',
+    });
+    expect(done.ok).toBe(true);
+    const [correction] = await recentOperations(t.store);
+    expect(correction?.summary).toBe('Corretto un pagamento. Motivo: mese sbagliato');
+    expect(await detachRent(ioOf(t), p, 'non suo')).toEqual({
+      ok: true,
+      text: 'Pagamento tolto. Si annulla da Notifiche.',
+    });
+    const who = { profileId: t.userId, clock: t.clock, newId: t.newId };
+    expect(await undoAutomatic(t.store, correction?.id ?? '', who)).toBe('refused-payment');
+    expect((await undoLatest(t)).result).toBe('undone-payment');
+    expect((await read(t)).payments.find((x) => x.id === p.id)?.month).toBe(other);
+  });
+});
+
+describe('the panels (plan 66)', () => {
+  let input: PaymentsInput;
+  const done = () => Promise.resolve({ ok: true as const, text: 'fatto' });
+  const register = vi.fn(done);
+  const correct = vi.fn(done);
+  const detach = vi.fn(done);
+  const payment = {
+    id: 'p1',
+    tenantId: 't1',
+    month: '2026-10' as YearMonth,
+    date: '2026-10-03' as ISODate,
+    amount: 48000 as Cents,
+    onMovement: true,
+  };
+  const q = <T extends HTMLElement>(id: string): T => {
+    const node = document.getElementById(id);
+    if (node === null) throw new Error(id);
+    return node as T;
+  };
+  const set = (id: string, value: string): void => {
+    q<HTMLInputElement>(id).value = value;
+    q(id).dispatchEvent(new Event('change'));
+  };
+  const submit = (): void => {
+    document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+  };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    document.body.replaceChildren();
+    input = {
+      payers: [
+        { id: 't1', name: 'Anna V.', months: ['2026-11', '2026-10'] as YearMonth[] },
+        { id: 't2', name: 'Bruno P.', months: ['2026-11'] as YearMonth[] },
+      ],
+      payments: [payment],
+      today: '2026-11-30' as ISODate,
+      actions: { register, correct, detach, toast: vi.fn(), reload: vi.fn() },
+    };
+  });
+
+  it('a new payment proposes nothing, says what is missing and writes what is typed', () => {
+    document.body.append(newPaymentPanel(input, '', vi.fn()));
+    submit();
+    expect(register).not.toHaveBeenCalled();
+    expect(q('pagamento-chi-errore').textContent).toBe('Scegli l’inquilino.');
+    set('pagamento-chi', 't2');
+    expect([...q<HTMLSelectElement>('pagamento-mese').options].map((o) => o.value)).toEqual([
+      '',
+      '2026-11',
+    ]);
+    set('pagamento-mese', '2026-11');
+    set('pagamento-data', '01/12/2026');
+    set('pagamento-importo', '450,00');
+    submit();
+    expect(q('pagamento-data-errore').textContent).toBe('La data non può essere dopo oggi.');
+    set('pagamento-data', '05/11/2026');
+    submit();
+    expect(register).toHaveBeenCalledWith({
+      tenantId: 't2',
+      forMonth: '2026-11',
+      date: '2026-11-05',
+      amount: 45000,
+    });
+  });
+
+  it('a correction wants a reason, and splits on two months without changing the sum', () => {
+    document.body.append(correctionPanel(input, payment, vi.fn()));
+    submit();
+    expect(correct).not.toHaveBeenCalled();
+    expect(q('pagamento-motivo-errore').textContent).toBe('Scrivi il motivo.');
+    set('pagamento-motivo', 'due mesi');
+    set('pagamento-secondo', '2026-10');
+    set('pagamento-parte', '480,00');
+    submit();
+    expect(q('pagamento-secondo-errore').textContent).toContain('diverso');
+    set('pagamento-secondo', '2026-11');
+    submit();
+    expect(document.body.textContent).toContain('Scrivi meno di € 480,00.');
+    set('pagamento-parte', '80,00');
+    submit();
+    expect(correct).toHaveBeenCalledWith({
+      paymentId: 'p1',
+      tenantId: 't1',
+      parts: [
+        { forMonth: '2026-10', amount: 40000 },
+        { forMonth: '2026-11', amount: 8000 },
+      ],
+      reason: 'due mesi',
+    });
+  });
+
+  it('«Stacca dal movimento» wants the reason too', () => {
+    document.body.append(correctionPanel(input, payment, vi.fn()));
+    const take = document.querySelector<HTMLButtonElement>('.form-remove');
+    expect(take?.textContent).toBe('Stacca dal movimento');
+    take?.click();
+    expect(detach).not.toHaveBeenCalled();
+    set('pagamento-motivo', 'altro');
+    take?.click();
+    expect(detach).toHaveBeenCalledWith(payment, 'altro');
+  });
+
+  it('opens from «Affitti» and from a month of the tenant, one panel at a time', async () => {
+    const t = await openTrialFolder();
+    const all = { ...input, ...(await read(t)) };
+    const outlet = document.createElement('div');
+    document.body.append(outlet);
+    const data = await loadRentData(t.store, { apartmentId: FLAT, today });
+    if (data.status !== 'loaded') throw new Error(data.status);
+    renderRent(outlet, { kind: 'ready', grid: data.grid, payments: all });
+    const open = [...outlet.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Registra un pagamento',
+    );
+    open?.click();
+    expect(outlet.querySelector('#pagamento-chi')).not.toBeNull();
+    const page = await loadTenantPage(t.store, {
+      apartmentId: FLAT,
+      tenantId: all.payments[0]?.tenantId ?? '',
+      today,
+    });
+    if (page.status !== 'loaded') throw new Error(page.status);
+    renderTenant(outlet, { kind: 'ready', page: page.page, payments: all });
+    outlet.querySelector<HTMLButtonElement>('button.month-tile')?.click();
+    expect(outlet.querySelectorAll('#pagamento-motivo')).toHaveLength(1);
+    [...outlet.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Registra un pagamento')
+      ?.click();
+    expect(outlet.querySelectorAll('.settle-panel')).toHaveLength(1);
+    // Without a folder: nothing to open.
+    renderTenant(outlet, { kind: 'ready', page: page.page });
+    expect(outlet.querySelector('button.month-tile')).toBeNull();
+  });
+});
