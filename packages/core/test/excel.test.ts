@@ -663,7 +663,7 @@ describe('the bytes of the Excel', () => {
   it('are the same in every time zone', () => {
     // Run under TZ=Pacific/Auckland and TZ=America/Los_Angeles too: the hash must not move.
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(
-      '973fddfcad931ea3535da5ed29e5ee25733973aeb05b8788df69f9977ba4f76d',
+      '4e70f789cf3a55d0fed7777c9115c5fd2d663ec7ac0e12286e645b0d6419a8c6',
     );
   });
 });

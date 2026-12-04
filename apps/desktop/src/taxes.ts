@@ -305,7 +305,7 @@ function assignPanel(
     amount: ReturnType<typeof amountField>;
   }[] = [];
   const lines = el('div', 'tax-parts');
-  const partOf = (now?: TaxPart, amount?: Cents): void => {
+  const partOf = (now?: TaxPart): void => {
     const n = String(parts.length + 1);
     const voce = selectField(
       `parte-${n}-voce`,
@@ -319,7 +319,7 @@ function assignPanel(
       help: 'L’anno della tassa, non del pagamento.',
       required: true,
     });
-    const field = amountField(`parte-${n}-importo`, true, now?.amount ?? amount, {
+    const field = amountField(`parte-${n}-importo`, true, now?.amount, {
       label: `Parte ${n}: importo`,
       help: 'In euro, come 67,00.',
     });
@@ -328,8 +328,8 @@ function assignPanel(
     lines.append(line);
     parts.push({ voce, year, amount: field });
   };
-  // One part of a debit with no IMU rate can only be the whole debit: the one amount it starts from.
-  if (debit.parts.length === 0) partOf(undefined, debit.imu ? undefined : debit.amount);
+  // No amount is proposed (R453, 19).
+  if (debit.parts.length === 0) partOf();
   else for (const part of debit.parts) partOf(part);
   const count = el('p', 'field-help');
   count.setAttribute('aria-live', 'polite');

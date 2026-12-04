@@ -16,6 +16,7 @@ import {
   TaxPaymentSchema,
   UnreadableRecordsError,
   assignTaxPayment,
+  commitChange,
   confirmTaxDiscrepancy,
   copyPreviousTaxYear,
   formatEuro,
@@ -562,12 +563,29 @@ export async function assignTaxParts(
 
 /** «Esporta per il commercialista»: the file of `year`, never over an existing one. */
 export async function exportTaxes(
-  io: Pick<SettlementIo, 'store'>,
+  io: SettlementIo,
   input: { year: string; today: ISODate },
 ): Promise<ActionOutcome> {
   const result = await writeTaxExcel(io.store, input);
   if (result.status === 'written') {
-    return { ok: true, text: `File per il commercialista salvato in ${result.path}.` };
+    const text = `File per il commercialista salvato in ${result.path}.`;
+    try {
+      // §34: the export stays in the journal; it changes no record.
+      await commitChange(
+        io.store,
+        {
+          profileId: io.profileId,
+          kind: 'tax.export',
+          summary: `Esportato il file per il commercialista del ${input.year}.`,
+          changes: [],
+        },
+        io.clock,
+        io.newId,
+      );
+    } catch {
+      return { ok: true, text: `${text} Non è stato possibile scriverlo nel registro.` };
+    }
+    return { ok: true, text };
   }
   const reason = result.status === 'failed' ? undefined : result.reason;
   return {
