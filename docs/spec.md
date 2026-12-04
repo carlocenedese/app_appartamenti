@@ -572,6 +572,21 @@ La 2ª rata (agosto–ottobre, 144,00 € al netto) compare nel CSV: A, B, C e D
 - Codici POD (luce) e PDR (gas) sia sull'appartamento sia sull'utenza, coerenti tra loro.
 - Nessuna stima parziale della cedolare a metà anno.
 
+### Decisioni del 4 dicembre 2026 (user1; nel codice solo dove il registro dice che sono fatte)
+
+- **Conguaglio provvisorio di chi esce:** i mesi senza bolletta restano fuori e sono elencati come mancanti; nessuna stima. La bolletta tardiva si chiede a parte.
+- **Subentro con un'uscita già scritta:** la fine di chi entra si sceglie nel pannello, non si eredita da chi esce.
+- **Cedolare nello Storico:** per appartamento, in proporzione ai canoni incassati, segnata «ripartita» (aliquota dalla configurazione).
+- **Bonifico che restituisce caparra e conguaglio:** due importi scritti a mano, la cui somma deve essere il bonifico.
+- **Rimborso d'affitto oltre il credito:** avviso, con conferma e nota.
+- **Uscita «Tasse» che non è né cedolare né registro:** «paga altro» con un motivo, annullabile; non blocca più le altre voci.
+- **F24 misto (R307):** il resto va alla rata dell'IMU (confermato). La parte non IMU si divide tra appartamenti con importi scritti a mano; finché mancano resta fuori dal saldo, con l'avviso.
+- **F24 comune tra contribuenti diversi:** rifiutato.
+- **Condominio, quota del proprietario in «Tasse e stime»:** l'importo resta sempre da verificare.
+- **Altra gamba di un giroconto arrivata tardi:** se c'è già un giroconto a una gamba dello stesso importo, proposta da confermare e non giroconto automatico.
+- **«In regola»:** solo i mesi pagati per intero; un mese parziale o da verificare non conta.
+- **Rata senza estratto conto:** da controllare solo dopo la scadenza.
+
 ### Da confermare
 
 - Nessun punto aperto sulle regole di calcolo al 10 novembre 2026.

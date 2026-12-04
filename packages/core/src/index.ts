@@ -53,9 +53,11 @@ export * from './payers';
 export * from './rent-month';
 export * from './income';
 export * from './income-store';
+export * from './payment-store';
 export * from './movements';
 export * from './references';
 export * from './match-store';
+export * from './taken-back';
 export * from './reconcile';
 export * from './transfers';
 export * from './transfer-store';
@@ -84,6 +86,8 @@ export * from './condo-store';
 export * from './contact-store';
 export * from './taxes';
 export * from './tax-store';
+export { removeRecord } from './removals';
+export type { RemovableKind, RemoveRecordResult } from './removals';
 export {
   CONSUMPTION_AVERAGE_MONTHS,
   compareConsumption,
@@ -104,6 +108,8 @@ export type {
   MetricDifference,
 } from './consumption';
 export * from './bill-import';
+export * from './corrections';
+export * from './income-months';
 export * from './dashboard';
 export * from './valid-from';
 export * from './commands';

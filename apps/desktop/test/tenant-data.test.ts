@@ -1,0 +1,270 @@
+import { describe, expect, it } from 'vitest';
+import type {
+  Apartment,
+  Contract,
+  ISODate,
+  Payment,
+  Statement,
+  Tenancy,
+  Tenant,
+} from '@bollette/core';
+import { demoTenant } from '../src/demo-data';
+import { rentGrid } from '../src/rent-data';
+import type { PeriodChoice } from '../src/settlement-data';
+import { tenantPage } from '../src/tenant-data';
+import type { TenantPageData } from '../src/tenant-data';
+
+// The invented apartment goes through `tenantPage` with the records a folder would hold: who
+// leaves in December 2026 with a takeover, who left in 2025, who is to come.
+const page = (tenantId: string, apartmentId = 'demo-1') => {
+  const data: TenantPageData = demoTenant(apartmentId, tenantId);
+  if (data.status !== 'loaded') throw new Error(data.status);
+  return data.page;
+};
+
+describe('tenantPage', () => {
+  it('says who the tenant is, as «Inquilini» does', () => {
+    const anna = page('t4');
+    expect(anna).toMatchObject({
+      name: 'Anna V.',
+      apartmentName: 'Via dei Tigli 4',
+      room: 'camera 4',
+      situation: 'uscita',
+      since: '2025-10',
+      exit: '2026-12-31',
+      rent: 45000,
+      forfait: 3000,
+      uncomputed: [],
+    });
+    // Invented, but of one piece with the page: the deposit less what the settlements leave.
+    expect(anna.exitTotal).toBe(50000 - anna.settlements.reduce((t, s) => t + s.remaining, 0));
+    expect(page('t1')).toMatchObject({ situation: 'normale', since: '2025-10' });
+    expect(page('t1').exit).toBe('2027-09-30');
+    expect(page('t1').exitTotal).toBeUndefined();
+  });
+
+  it('gives a row of months for each year, from the first of the stay to the one of today', () => {
+    const anna = page('t4');
+    expect(anna.years.map((y) => [y.label, y.monthly])).toEqual([
+      ['2025-26', 48000],
+      ['2026-27', 48000],
+    ]);
+    const [first, second] = anna.years;
+    expect(first?.months.map((m) => m.state)).toEqual(Array.from({ length: 12 }, () => 'paid'));
+    expect(first?.months[0]).toEqual({ month: '2025-10', state: 'paid', paidOn: '2025-10-03' });
+    // Paid, paid, the month to come awaited, then the months after the exit with who takes over.
+    expect(second?.months.slice(0, 4)).toEqual([
+      { month: '2026-10', state: 'paid', paidOn: '2026-10-03' },
+      { month: '2026-11', state: 'paid', paidOn: '2026-11-03' },
+      { month: '2026-12', state: 'not-due' },
+      { month: '2027-01', state: 'after', successor: 'Chiara M.' },
+    ]);
+    // Who has left has had the deposit back: no figure at the exit.
+    expect(page('t7').exitTotal).toBeUndefined();
+    expect(second?.months.at(-1)).toEqual({
+      month: '2027-09',
+      state: 'after',
+      successor: 'Chiara M.',
+    });
+  });
+
+  it('stops at the year of the exit for who has left, and starts where who comes starts', () => {
+    const paolo = page('t7');
+    expect(paolo.situation).toBe('uscito');
+    expect(paolo.years.map((y) => y.label)).toEqual(['2025-26']);
+    expect(paolo.years[0]?.months.slice(0, 3).map((m) => [m.state, m.successor])).toEqual([
+      ['paid', undefined],
+      ['paid', undefined],
+      ['after', 'Luca P.'],
+    ]);
+    // Who has not come yet: the year of today, absent until their first month.
+    const chiara = page('t6');
+    expect(chiara.years.map((y) => y.label)).toEqual(['2026-27']);
+    expect(chiara.years[0]?.months.slice(2, 4).map((m) => m.state)).toEqual(['absent', 'not-due']);
+    // The first of the list has not paid the month in course yet.
+    expect(page('t1').years.at(-1)?.months[1]).toEqual({ month: '2026-11', state: 'not-due' });
+  });
+
+  it('lists the settlements of the tenant, closed and provisional', () => {
+    expect(page('t4').settlements).toEqual([
+      {
+        label: '2025-26',
+        step: { state: 'sent', closedOn: '2026-10-12', sentOn: '2026-10-15', settled: 3 },
+        due: -5460,
+        remaining: -5460,
+        state: 'deposit',
+      },
+      expect.objectContaining({ label: '2026-27', step: { state: 'provisional' } }),
+    ]);
+    expect(page('t2').settlements[0]).toMatchObject({ paid: 2000, remaining: 2215 });
+    // Not there in a period: no line for it.
+    expect(page('t7').settlements.map((s) => s.label)).toEqual(['2025-26']);
+  });
+
+  it('says so for who was never in the apartment', () => {
+    expect(demoTenant('demo-1', 'u1').status).toBe('missing');
+    expect(demoTenant('boh', 't1').status).toBe('missing');
+    expect(page('u1', 'demo-2').years.map((y) => y.label)).toEqual([
+      '2023-24',
+      '2024-25',
+      '2025-26',
+      '2026-27',
+    ]);
+  });
+});
+
+// Records written by hand, for the cases the invented apartment does not have.
+describe('tenantPage, edge cases', () => {
+  const base = { v: 1 as const, rev: 1 };
+  const apartment = (day = 1) =>
+    ({
+      ...base,
+      id: 'a1',
+      name: 'Appartamento Uno',
+      annualitaStart: { month: 10, day },
+    }) as Apartment;
+  const stay = (id: string, tenantId: string, from: string, more: Record<string, unknown> = {}) =>
+    ({
+      ...base,
+      id,
+      apartmentId: 'a1',
+      tenantId,
+      room: 'camera 1',
+      from,
+      monthlyRent: 40000,
+      monthlyForfait: 3000,
+      ...more,
+    }) as Tenancy;
+  const rent = (id: string, month: string, amount: number, tenantId = 't1') =>
+    ({
+      ...base,
+      id,
+      apartmentId: 'a1',
+      tenantId,
+      date: `${month}-05`,
+      amount,
+      confirmed: true,
+      kind: 'canone',
+      forMonth: month,
+      source: 'csv',
+    }) as Payment;
+  const periods = [
+    { label: '2025-26', from: '2025-10', to: '2026-09', settlement: 'annuale' },
+    { label: '2026-27', from: '2026-10', to: '2027-09', settlement: 'annuale' },
+  ] as PeriodChoice[];
+  const make = (input: {
+    tenancies: Tenancy[];
+    payments?: Payment[];
+    takeovers?: Contract['takeovers'];
+    today?: string;
+    tenantId?: string;
+    day?: number;
+    statements?: Statement[];
+  }) => {
+    const page = tenantPage({
+      apartment: apartment(input.day),
+      tenantId: input.tenantId ?? 't1',
+      today: (input.today ?? '2026-11-24') as ISODate,
+      periods,
+      tenants: ['t1', 't2', 't3'].map((id) => ({ ...base, id, name: `Nome ${id}` }) as Tenant),
+      tenancies: input.tenancies,
+      contracts: [
+        {
+          ...base,
+          id: 'c1',
+          apartmentId: 'a1',
+          type: '1+1',
+          start: '2025-10',
+          end: '2027-09',
+          settlement: 'annuale',
+          tenancyIds: input.tenancies.map((t) => t.id),
+          ...(input.takeovers === undefined ? {} : { takeovers: input.takeovers }),
+        } as Contract,
+      ],
+      payments: input.payments ?? [],
+      notes: [],
+      accounts: [],
+      statements: input.statements ?? [],
+      settlements: [],
+    });
+    if (page === undefined) throw new Error('missing');
+    return page;
+  };
+
+  it('says for each year the rent of that year, and each kind of month', () => {
+    const page = make({
+      tenancies: [
+        stay('n1', 't1', '2025-10', { to: '2026-09' }),
+        stay('n2', 't1', '2026-10', { monthlyRent: 45000 }),
+      ],
+      payments: [
+        rent('p1', '2025-10', 43000),
+        rent('p2', '2025-11', 20000),
+        // Taken back: the month is not paid and has no day under it.
+        rent('p3', '2025-12', 43000),
+        rent('p4', '2025-12', -43000),
+      ],
+    });
+    expect(page.years.map((y) => [y.label, y.monthly])).toEqual([
+      ['2025-26', 43000],
+      ['2026-27', 48000],
+    ]);
+    expect(page.years[0]?.months.slice(0, 3)).toEqual([
+      { month: '2025-10', state: 'paid', paidOn: '2025-10-05' },
+      { month: '2025-11', state: 'partial', paidOn: '2025-11-05' },
+      { month: '2025-12', state: 'unchecked' },
+    ]);
+    // The grid of «Affitti» asked for that year gives the same row.
+    const grid = rentGrid({
+      apartment: apartment(),
+      today: '2026-11-24' as ISODate,
+      label: '2025-26',
+      tenants: [{ ...base, id: 't1', name: 'Nome t1' } as Tenant],
+      tenancies: [
+        stay('n1', 't1', '2025-10', { to: '2026-09' }),
+        stay('n2', 't1', '2026-10', { monthlyRent: 45000 }),
+      ],
+      payments: [],
+      accounts: [],
+      statements: [],
+    });
+    expect(grid.months[0]).toBe('2025-10');
+    expect(grid.rows[0]?.monthly).toBe(43000);
+  });
+
+  it('names who takes over only for the stay that ends, and only a live one', () => {
+    // t1 left in 2025 to t2, came back, and leaves again with nobody after.
+    const twice = make({
+      tenancies: [
+        stay('n1', 't1', '2025-10', { to: '2025-11' }),
+        stay('n2', 't2', '2025-12', { to: '2026-03' }),
+        stay('n3', 't1', '2026-04', { to: '2026-12' }),
+      ],
+      takeovers: [
+        { month: '2025-12', outTenancyId: 'n1', inTenancyId: 'n2' },
+      ] as Contract['takeovers'],
+    });
+    expect(twice.years.at(-1)?.months.at(-1)).toEqual({ month: '2027-09', state: 'after' });
+    const gone = make({
+      tenancies: [
+        stay('n1', 't1', '2025-10', { to: '2026-12' }),
+        stay('n2', 't2', '2027-01', { deleted: true }),
+      ],
+      takeovers: [
+        { month: '2027-01', outTenancyId: 'n1', inTenancyId: 'n2' },
+      ] as Contract['takeovers'],
+    });
+    expect(gone.years.at(-1)?.months[3]).toEqual({ month: '2027-01', state: 'after' });
+  });
+
+  it('shows the year a tenant still to come comes in, and a year that starts mid month', () => {
+    const later = make({ tenancies: [stay('n1', 't1', '2027-01')], today: '2026-06-10' });
+    expect(later.years.map((y) => y.label)).toEqual(['2026-27']);
+    expect(later.years[0]?.months.slice(2, 4).map((m) => m.state)).toEqual(['absent', 'not-due']);
+    const mid = make({ tenancies: [stay('n1', 't1', '2025-10')], day: 15 });
+    expect(mid.years.map((y) => [y.label, y.months[0]?.month])).toEqual([
+      ['2025-26', '2025-10'],
+      ['2026-27', '2026-10'],
+    ]);
+  });
+});

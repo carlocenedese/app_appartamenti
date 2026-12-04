@@ -44,6 +44,8 @@ import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
 import { undoFile } from './undo-file';
+import { BillCorrectionsSchema, correctedFieldNames, correctedReading } from './corrections';
+import type { BillCorrections } from './corrections';
 
 /**
  * The consumption alarm of a bill proposal (plan 19, R330): `compareConsumption` with the
@@ -108,6 +110,16 @@ export interface ImportBillInput {
   thresholds?: { consumptionAnomalyPercent: number };
   /** `auto`: the policy decides; `manual`: a person confirmed the proposal. */
   mode: 'auto' | 'manual';
+  /**
+   * Plan 30: the fields of a bill a person wrote by hand, only with `manual` (a person confirms
+   * them). The proposal is made from `correctedReading`; the bytes are checked against `result`.
+   */
+  corrections?: BillCorrections;
+  /**
+   * Plan 30: with `auto`, never registered by itself, whatever the policy says: the file of an
+   * undone registration (`inboxFileState` `undone`) goes to a person.
+   */
+  holdForReview?: true;
 }
 
 const METRIC_LABELS: Record<ConsumptionMetric, string> = {
@@ -160,11 +172,12 @@ async function registeredFrom(store: Store, fileHash: string) {
  * - `refused` while `checkConsistency` reports a problem, or for an apartment that is not live;
  * - `rejected` for bytes that are not the file read, or with `manual` for a proposal with nothing
  *   to register; nothing is written;
- * - with `auto`, when `decideRegistration` calls it `auto-register` and `knownCodes` is not empty
- *   (R261), the registration of `registerProposal` (`registrata-automaticamente`); otherwise the
- *   duplicate `registerProposal` would report (`findProposalDuplicate`: `duplicate` or
- *   `possible-duplicate`, nothing written), else `da-rivedere` with the codes of
- *   `decideRegistration` (plus `apartment-codes-unknown`): a `pendingDocument` is created with one
+ * - with `auto`, when `decideRegistration` calls it `auto-register`, `knownCodes` is not empty
+ *   (R261) and `holdForReview` is not set, the registration of `registerProposal`
+ *   (`registrata-automaticamente`); otherwise the duplicate `registerProposal` would report
+ *   (`findProposalDuplicate`: `duplicate` or `possible-duplicate`, nothing written), else
+ *   `da-rivedere` with the codes of `decideRegistration` (plus `apartment-codes-unknown` and, with
+ *   `holdForReview`, `undone-registration`): a `pendingDocument` is created with one
  *   operation `document.review`, or, when a live one of the same file, pages and apartment is
  *   there, nothing is written (idempotent);
  * - with `manual`, `registerProposal` in mode `manual` (`confermata`).
@@ -181,7 +194,29 @@ export async function importBill(
   if (await writesBlocked(store)) {
     return { status: 'refused', reason: 'inconsistent-store' };
   }
-  const { result, bytes, apartmentId, mode } = input;
+  const { bytes, apartmentId, mode } = input;
+  if (input.corrections !== undefined && mode !== 'manual') {
+    throw new RangeError(
+      'Corrections are written by a person: only a manual confirmation has them',
+    );
+  }
+  if (input.corrections !== undefined && input.result.kind === 'tari') {
+    throw new RangeError('Corrections are for bills: a TARI notice is confirmed as read');
+  }
+  const corrections =
+    input.corrections === undefined ? undefined : BillCorrectionsSchema.parse(input.corrections);
+  const asRead = input.result;
+  // The reading the proposal is made from; `asRead` stays the one the bytes are checked with.
+  const result = corrections === undefined ? asRead : correctedReading(asRead, corrections);
+  const corrected = corrections === undefined ? [] : correctedFieldNames(corrections);
+  // A document read as nothing stays nothing without a type: say so, not «va compilato a mano».
+  if (corrections !== undefined && result.kind === null) {
+    return {
+      status: 'rejected',
+      reason: 'Per un documento non riconosciuto serve anche il tipo di bolletta.',
+      checks: [],
+    };
+  }
   const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
     (a) => a.id === apartmentId,
   );
@@ -262,7 +297,14 @@ export async function importBill(
   const register = async (how: 'auto' | 'manual'): Promise<ImportBillResult> => {
     const written = await registerProposal(
       store,
-      { proposal: filed, result, bytes, profileId, mode: how },
+      {
+        proposal: filed,
+        result: asRead,
+        bytes,
+        profileId,
+        mode: how,
+        ...(corrected.length === 0 ? {} : { reason: `Scritti a mano: ${corrected.join(', ')}.` }),
+      },
       clock,
     );
     if (written.status === 'rejected') return { ...written, checks };
@@ -280,14 +322,23 @@ export async function importBill(
   const profile = await readSupplierProfile(store, result);
   const decision = decideRegistration({ proposal, result, profile });
   const noCodes = knownCodes.length === 0;
-  if (decision.action === 'auto-register' && !noCodes) return register('auto');
+  if (decision.action === 'auto-register' && !noCodes && input.holdForReview !== true) {
+    return register('auto');
+  }
 
   const known = await findProposalDuplicate(store, proposal, result);
   if (known !== undefined) return known;
-  const codes = noCodes ? [...decision.codes, 'apartment-codes-unknown'].sort() : decision.codes;
-  const reasons = noCodes
-    ? [...decision.reasons, "Nessun codice dell'appartamento noto: la lettura va controllata."]
-    : decision.reasons;
+  const held = input.holdForReview === true;
+  const codes = [
+    ...decision.codes,
+    ...(noCodes ? ['apartment-codes-unknown'] : []),
+    ...(held ? ['undone-registration'] : []),
+  ].sort();
+  const reasons = [
+    ...decision.reasons,
+    ...(noCodes ? ["Nessun codice dell'appartamento noto: la lettura va controllata."] : []),
+    ...(held ? ['Una registrazione di questo file è stata annullata: decide una persona.'] : []),
+  ];
   const pages = fileDocumentOf(result)?.pages;
   const waiting = (await loadAll(store, 'pendingDocument', PendingDocumentSchema)).records.find(
     (d) =>

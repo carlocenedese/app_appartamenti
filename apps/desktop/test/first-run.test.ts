@@ -35,6 +35,7 @@ const ticks: { ms: number; tick: () => void }[] = [];
 const stop = vi.fn();
 
 const settingsBackend: SettingsBackend = {
+  exists: () => Promise.resolve(saved !== undefined),
   readText: () =>
     saved === undefined ? Promise.reject(new Error('missing')) : Promise.resolve(saved),
   writeText: (text) => {

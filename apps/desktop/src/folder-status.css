@@ -1,0 +1,196 @@
+/*
+ * Screen 21: banners of a folder open read-only, the choice of a version, the message after an
+ * action (folder-status.ts, toast.ts). Loaded only with the frame (shell-demo.ts).
+ */
+.folder-status:empty {
+  display: none;
+}
+.folder-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+}
+
+/* Banner (REGOLE §4 «Avvisi»): tone background, robin of the tone or the «i», at most one button. */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+  padding: var(--spazio-16);
+  border-radius: var(--raggio-grande);
+}
+.banner-neutral {
+  background: var(--neutri-incavo);
+}
+.banner-attention {
+  background: var(--stato-da-fare-fondo);
+}
+.banner-problem {
+  background: var(--stato-in-ritardo-fondo);
+}
+.robin-attention,
+.robin-problem.robin-problem {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  background: center / contain no-repeat;
+}
+.robin-attention {
+  background-image: var(--robin-attenzione);
+}
+.banner .robin-problem {
+  background-image: var(--robin-problema);
+}
+.banner-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+.shell .banner-title {
+  font-weight: var(--peso-forte);
+}
+.shell .banner-detail,
+.shell .small {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+.banner-files {
+  font-size: var(--tipo-piccolo);
+}
+.banner-files summary {
+  cursor: pointer;
+  color: var(--testo-collegamento);
+}
+.banner-files ul {
+  margin: var(--spazio-4) 0 0;
+  padding-left: var(--spazio-20);
+  overflow-wrap: anywhere;
+}
+.shell .banner-error {
+  color: var(--stato-in-ritardo-testo);
+  font-size: var(--tipo-piccolo);
+}
+.banner-error:empty {
+  display: none;
+}
+
+/* Small buttons: secondary and tone on tone (REGOLE §4 «Tono»). */
+.shell .btn-small {
+  height: var(--pulsante-altezza-piccolo);
+  padding: 0 14px;
+}
+.shell .btn-secondary,
+.shell .btn-tone-neutral {
+  background: var(--secondario-tenue);
+  color: var(--testo-collegamento);
+}
+.shell .btn-secondary:hover,
+.shell .btn-tone-neutral:hover {
+  background: var(--secondario-tenue-sopra);
+}
+.shell .btn-tone-attention {
+  background: color-mix(in srgb, var(--stato-da-fare-pieno) 16%, transparent);
+  color: var(--stato-da-fare-testo);
+}
+.shell .btn-tone-attention:hover {
+  background: color-mix(in srgb, var(--stato-da-fare-pieno) 26%, transparent);
+}
+.shell .btn-tone-problem {
+  background: color-mix(in srgb, var(--stato-in-ritardo-pieno) 16%, transparent);
+  color: var(--stato-in-ritardo-testo);
+}
+.shell .btn-tone-problem:hover {
+  background: color-mix(in srgb, var(--stato-in-ritardo-pieno) 26%, transparent);
+}
+
+/* The choice of a version */
+.banner-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+}
+.fork-panel:empty {
+  display: none;
+}
+.fork-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-16);
+  padding: var(--spazio-24);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-grande);
+  background: var(--neutri-superficie);
+}
+.fork-versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-12);
+}
+.fork-version {
+  flex: 1 0 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spazio-8);
+  padding: var(--spazio-16);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-grande);
+}
+.shell .fork-who {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
+  font-weight: var(--peso-forte);
+}
+.fork-who .avatar {
+  width: 24px;
+  height: 24px;
+  background: var(--secondario-tenue);
+}
+.shell .fork-summary {
+  font-size: var(--tipo-voce);
+}
+
+/* The message after an action: bottom centre, never in the way of the focus. */
+.toast-region {
+  position: fixed;
+  bottom: var(--spazio-24);
+  left: calc(var(--barra-larghezza) + (100vw - var(--barra-larghezza)) / 2);
+  transform: translateX(-50%);
+  z-index: 3;
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--spazio-8) 18px var(--spazio-8) 10px;
+  border-radius: var(--raggio-pulsante);
+  background: var(--avviso-fondo);
+  color: var(--avviso-testo);
+  font-family: var(--carattere);
+  font-size: var(--tipo-voce);
+  font-weight: var(--peso-medio);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+  animation: toast-in 200ms ease-out;
+}
+.robin-ok {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  background: var(--robin-contento) center / contain no-repeat;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}

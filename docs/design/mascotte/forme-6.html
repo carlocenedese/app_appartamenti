@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Passero · tre sagome in quattro stili</title>
+    <style>
+      :root {
+        --bg: #f4f0e8;
+        --ink: #17161c;
+        --mut: #57535f;
+        --line: #e3ddd0;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.45 -apple-system,
+          'Segoe UI',
+          system-ui,
+          sans-serif;
+        padding: 32px 16px 56px;
+      }
+      main {
+        max-width: 1180px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.1;
+        margin: 0 0 10px;
+        letter-spacing: -0.01em;
+      }
+      .lead {
+        color: var(--mut);
+        max-width: 76ch;
+        margin: 0 0 24px;
+      }
+      .styles {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        margin: 0 0 20px;
+      }
+      .styles div {
+        font-size: 13px;
+        color: var(--mut);
+      }
+      .styles b {
+        display: block;
+        color: var(--ink);
+        font-size: 15px;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 26px 0 10px;
+      }
+      .rowg {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+      }
+      @media (max-width: 820px) {
+        .rowg,
+        .styles {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      .cell {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 12px;
+      }
+      .cell > svg {
+        width: 100%;
+        height: auto;
+        display: block;
+        border-radius: 12px;
+      }
+      .cap {
+        font-size: 12px;
+        color: var(--mut);
+        margin: 8px 0 6px;
+      }
+      .sizes {
+        display: flex;
+        gap: 8px;
+        align-items: flex-end;
+      }
+      .sizes svg {
+        border-radius: 5px;
+      }
+      .foot {
+        color: var(--mut);
+        font-size: 13px;
+        max-width: 80ch;
+        margin-top: 22px;
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute">
+      <defs>
+        <filter id="fh" x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="4" />
+          <feDisplacementMap
+            in="SourceGraphic"
+            scale="1.3"
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
+      </defs>
+    </svg>
+    <main>
+      <h1>Tre sagome, quattro stili</h1>
+      <p class="lead">
+        Sguardo indietro, Tondo tagliato e Goccia, con la coda affusolata dove richiesto, declinate
+        in Linea viva, Disegnato a mano (linee pulite), Geometria italiana e Stemma giapponese. Ogni
+        riquadro: il disegno grande e le riduzioni a 48, 24 e 16 px. Immagini ferme: le
+        microanimazioni si rimettono sullo stile scelto.
+      </p>
+      <div class="styles">
+        <div>
+          <b>Linea viva</b>Un tratto continuo e una sola macchia arancio, un po' fuori registro.
+        </div>
+        <div>
+          <b>Disegnato a mano</b>Tratti separati che non si chiudono, petto a tratteggio ordinato.
+          Niente tremolio.
+        </div>
+        <div>
+          <b>Geometria italiana</b>Solo cerchi, triangoli e quarti di cerchio. Nero e tre primari.
+        </div>
+        <div>
+          <b>Stemma giapponese</b>Una tinta sola dentro un anello aperto. I dettagli sono vuoti.
+        </div>
+      </div>
+      <div id="list"></div>
+      <p class="foot">
+        Le sagome sono le stesse in tutti gli stili: cambiano solo tratto, riempimento e colore. A
+        16 px Linea viva e Disegnato a mano perdono dettaglio: per l'icona piccola servirà comunque
+        la sagoma piena.
+      </p>
+    </main>
+    <script>
+      const K = '#241A14',
+        O = '#E35D27';
+      const INK = '#111',
+        RED = '#D2322D',
+        BLU = '#2E5DA8',
+        YEL = '#F2B90F';
+      const KA = '#1F2A44',
+        KC = '#F4EEE2';
+
+      const G = {
+        a: {
+          name: 'Sguardo indietro',
+          legs: [
+            [58, 68, 58, 77],
+            [66, 68, 67, 77],
+          ],
+          perch: [42, 88, 78],
+          eye: [58, 29],
+        },
+        b: {
+          name: 'Tondo tagliato',
+          legs: [
+            [56, 69, 56, 77],
+            [64, 69, 64, 77],
+          ],
+          perch: [40, 84, 78],
+          eye: [70, 42],
+        },
+        c: {
+          name: 'Goccia',
+          legs: [
+            [56, 68, 56, 77],
+            [64, 68, 65, 77],
+          ],
+          perch: [44, 88, 78],
+          eye: [72, 40],
+        },
+      };
+      const base = (g, col, w) =>
+        g.legs
+          .map(
+            (l) =>
+              `<path d="M${l[0]} ${l[1]} L${l[2]} ${l[3]}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`,
+          )
+          .join('') +
+        `<path d="M${g.perch[0]} ${g.perch[2]} L${g.perch[1]} ${g.perch[2]}" stroke="${col}" stroke-width="${w + 0.6}" stroke-linecap="round"/>`;
+      const ln = (d, col, w) =>
+        `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      const dot = (g, col, r = 2.3) =>
+        `<circle cx="${g.eye[0]}" cy="${g.eye[1]}" r="${r}" fill="${col}"/>`;
+
+      // Full silhouettes, shared by the styles that need them.
+      const SIL = {
+        a: 'M39 31 L53 25 C56 20 66 18 71 24 C77 31 80 42 80 52 C80 62 72 69 62 69 C54 69 48 64 46 58 L13 66 L44 48 C46 43 50 40 54 38 L53 35 Z',
+        c: 'M13 66 C36 40 54 28 68 30 C80 32 84 44 80 56 C76 66 64 70 52 68 C38 66 24 66 13 66 Z',
+      };
+
+      const STYLES = [
+        {
+          id: 'linea',
+          name: 'Linea viva',
+          bg: '#FBF8F2',
+          draw: {
+            a: (g) =>
+              `<path d="M68 34 C80 40 86 52 80 63 C76 70 67 72 61 68 C67 59 70 46 68 34 Z" fill="${O}"/>` +
+              base(g, K, 3) +
+              ln(SIL.a, K, 3) +
+              ln('M52 46 C54 56 60 60 68 58', K, 3) +
+              dot(g, K),
+            b: (g) =>
+              `<path d="M66 51 C74 49 82 51 84 56 C80 69 69 74 61 71 C65 66 68 58 66 51 Z" fill="${O}"/>` +
+              base(g, K, 3) +
+              `<circle cx="60" cy="50" r="20" fill="none" stroke="${K}" stroke-width="3"/>` +
+              ln('M41.5 43 L10 56 L41.5 57', K, 3) +
+              ln('M77.5 40 L92 45 L80 51', K, 3) +
+              ln('M49 47 A17 17 0 0 0 71 61', K, 3) +
+              dot(g, K),
+            c: (g) =>
+              `<path d="M68 35 C80 36 87 46 82 57 C78 66 67 70 59 67 C65 59 70 46 68 35 Z" fill="${O}"/>` +
+              base(g, K, 3) +
+              ln(SIL.c, K, 3) +
+              ln('M80 36 L95 42 L81 47', K, 3) +
+              ln('M40 56 C50 52 58 54 62 60', K, 3) +
+              dot(g, K),
+          },
+        },
+        {
+          id: 'mano',
+          name: 'Disegnato a mano',
+          bg: '#FBF8F2',
+          filter: true,
+          draw: {
+            a: (g) =>
+              ln('M70 34 L64 42 M75 40 L65 52 M78 48 L66 62 M77 57 L69 66', O, 2.2) +
+              base(g, K, 2.4) +
+              ln(
+                'M53 25 C56 19 67 18 72 25 M54 24 L39 31 L54 36 M71 23 C78 32 81 44 80 53 C79 63 71 70 61 69 M63 69 C54 69 47 64 46 57 M55 37 C49 41 45 45 44 50 M45 47 L13 66 L47 58 M40 55 L22 64',
+                K,
+                2.4,
+              ) +
+              ln('M52 46 C54 56 60 60 68 58 M55 50 C58 55 62 56 66 55', K, 2) +
+              dot(g, K),
+            b: (g) =>
+              ln('M72 50 L63 64 M77 54 L66 69 M80 59 L72 69', O, 2.2) +
+              base(g, K, 2.4) +
+              ln(
+                'M42 44 C46 34 56 29 65 31 C76 34 82 44 80 54 C78 64 68 71 58 70 C48 69 41 60 40 52 M41 44 L10 56 L41 57 M38 51 L20 55 M78 40 L92 45 L80 51',
+                K,
+                2.4,
+              ) +
+              ln('M49 47 A17 17 0 0 0 68 62 M53 46 A12 12 0 0 0 65 57', K, 2) +
+              dot(g, K),
+            c: (g) =>
+              ln('M72 38 L64 46 M77 44 L65 56 M79 52 L68 64', O, 2.2) +
+              base(g, K, 2.4) +
+              ln(
+                'M13 66 C36 40 54 28 68 30 C80 32 84 44 80 56 C76 66 64 70 52 68 M50 68 C38 66 24 66 16 66 M80 36 L95 42 L81 47',
+                K,
+                2.4,
+              ) +
+              ln('M40 56 C50 52 58 54 62 60 M44 60 C50 58 55 59 58 62', K, 2) +
+              dot(g, K),
+          },
+        },
+        {
+          id: 'geo',
+          name: 'Geometria italiana',
+          bg: '#fff',
+          draw: {
+            a: (g) =>
+              base(g, INK, 3) +
+              `<polygon points="46,47 13,66 48,58" fill="${BLU}"/><circle cx="62" cy="51" r="18" fill="${INK}"/>
+      <path d="M62 33 A18 18 0 0 1 62 69 Z" fill="${RED}"/><circle cx="62" cy="28" r="11" fill="${INK}"/>
+      <polygon points="53,22 37,28 53,34" fill="${YEL}"/><circle cx="58" cy="27" r="4" fill="#fff"/><circle cx="57.4" cy="27" r="1.9" fill="${INK}"/>`,
+            b: (g) =>
+              base(g, INK, 3) +
+              `<polygon points="46,43 10,56 46,57" fill="${INK}"/><circle cx="60" cy="50" r="20" fill="${INK}"/>
+      <path d="M60 50 L80 50 A20 20 0 0 1 60 70 Z" fill="${RED}"/><path d="M60 50 L60 67 A17 17 0 0 1 43 50 Z" fill="${BLU}"/>
+      <polygon points="77,39 93,45 78,51" fill="${YEL}"/><circle cx="68" cy="41" r="4.5" fill="#fff"/><circle cx="68.6" cy="41" r="2.1" fill="${INK}"/>`,
+            c: (g) =>
+              base(g, INK, 3) +
+              `<path d="M13 68 L64 28 A20 20 0 0 1 64 68 Z" fill="${INK}"/><path d="M64 28 A20 20 0 0 1 64 68 Z" fill="${RED}"/>
+      <polygon points="36,68 64,68 64,46" fill="${BLU}"/><polygon points="82,38 97,44 82,50" fill="${YEL}"/>
+      <circle cx="71" cy="40" r="4.5" fill="#fff"/><circle cx="71.6" cy="40" r="2.1" fill="${INK}"/>`,
+          },
+        },
+        {
+          id: 'kamon',
+          name: 'Stemma giapponese',
+          bg: KC,
+          ring: true,
+          draw: {
+            a: (g) =>
+              base(g, KA, 3) +
+              `<polygon points="46,47 13,66 48,58" fill="${KA}"/>
+      <path d="M54 36 C48 40 44 46 44 52 C44 62 52 69 62 69 C72 69 80 62 80 52 C80 42 76 32 71 26 L56 30 Z" fill="${KA}"/>
+      <circle cx="62" cy="30" r="10.5" fill="${KA}"/><polygon points="54,24 39,31 54,36" fill="${KA}"/>` +
+              ln(
+                'M52 47 C54 57 60 61 69 59 M57 46 C59 52 63 55 70 53 M53 39 C58 42 66 42 72 38',
+                KC,
+                2.2,
+              ) +
+              ln('M42 52 L24 62', KC, 1.8) +
+              dot(g, KC, 2.5),
+            b: (g) =>
+              base(g, KA, 3) +
+              `<polygon points="46,43 10,56 46,57" fill="${KA}"/><circle cx="60" cy="50" r="20" fill="${KA}"/><polygon points="77,40 92,45 78,51" fill="${KA}"/>` +
+              ln('M49 47 A17 17 0 0 0 71 61', KC, 3) +
+              ln('M54 46 A12 12 0 0 0 68 56', KC, 2.2) +
+              ln('M38 51 L20 55', KC, 1.8) +
+              dot(g, KC, 2.6),
+            c: (g) =>
+              base(g, KA, 3) +
+              `<path d="${SIL.c}" fill="${KA}"/><polygon points="80,36 95,42 81,47" fill="${KA}"/>` +
+              ln('M40 57 C50 51 58 53 63 61 M33 61 C42 57 49 58 55 63', KC, 2.2) +
+              dot(g, KC, 2.6),
+          },
+        },
+      ];
+
+      function art(st, key, size) {
+        const g = G[key];
+        let inner = st.draw[key](g);
+        if (st.filter && size >= 48) inner = `<g filter="url(#fh)">${inner}</g>`;
+        if (st.ring)
+          inner = `<circle cx="50" cy="50" r="44" fill="none" stroke="${KA}" stroke-width="4.5" stroke-dasharray="255 21.5" transform="rotate(-100 50 50)"/><g transform="translate(50 51) scale(.74) translate(-50 -52)">${inner}</g>`;
+        return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="${g.name}, ${st.name}"><rect width="100" height="100" fill="${st.bg}"/>${inner}</svg>`;
+      }
+
+      document.getElementById('list').innerHTML = Object.keys(G)
+        .map(
+          (key) =>
+            `<h2>${G[key].name}</h2><div class="rowg">${STYLES.map(
+              (st) => `<div class="cell">
+  ${art(st, key, 240)}<div class="cap">${st.name}</div><div class="sizes">${[48, 24, 16].map((n) => art(st, key, n)).join('')}</div></div>`,
+            ).join('')}</div>`,
+        )
+        .join('');
+    </script>
+  </body>
+</html>
