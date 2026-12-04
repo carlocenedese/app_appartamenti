@@ -6,6 +6,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Vite 8 brings lightningcss (MPL-2.0): pnpm-workspace.yaml pins vite to 7.3.8 with an override.
+    ignore:
+      - dependency-name: vite
+        update-types: [version-update:semver-major]
     groups:
       dev-tooling:
         dependency-type: development
