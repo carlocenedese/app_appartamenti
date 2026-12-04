@@ -568,7 +568,7 @@ describe('«Tasse e stime» (plan 49)', () => {
     expect(outlet.querySelector('.taxes-debits')).toBeNull();
   });
 
-  it('«Assegna» asks voce and year, starts from the whole debit, and sends the parts', () => {
+  it('«Assegna» asks voce and year, proposes nothing, and sends the parts', () => {
     const act = actions();
     const one = debit();
     withDebits([one], act);
@@ -580,11 +580,11 @@ describe('«Tasse e stime» (plan 49)', () => {
     expect(dialog?.textContent).toContain('insieme devono fare € 300,00');
     expect(dialog?.textContent).not.toContain('Se questo F24 paga anche l’IMU');
     const value = (id: string) => outlet.querySelector<HTMLInputElement>(`#${id}`)?.value;
-    // No voce and no year chosen for the person; the amount is the only one the core takes.
+    // Nothing chosen for the person (R453, 19).
     expect([value('parte-1-voce'), value('parte-1-anno'), value('parte-1-importo')]).toEqual([
       '',
       '',
-      '300,00',
+      '',
     ]);
     submit();
     expect(act.assign).not.toHaveBeenCalled();

@@ -551,15 +551,22 @@ describe('loadTaxes', () => {
   });
 
   it('writes the file for the commercialista once, and says when it is there already', async () => {
-    const first = await exportTaxes({ store }, { year: '2026', today: TODAY });
+    const first = await exportTaxes(io(), { year: '2026', today: TODAY });
     expect(first.ok).toBe(true);
     expect(first.text).toMatch(
       /^File per il commercialista salvato in Riservato_proprietari\/.+2026.*\.xlsx\.$/,
     );
-    expect(await exportTaxes({ store }, { year: '2026', today: TODAY })).toEqual({
+    expect(await exportTaxes(io(), { year: '2026', today: TODAY })).toEqual({
       ok: false,
       text: 'Il file del 2026 c’è già: spostalo o rinominalo per farne uno nuovo.',
     });
+    // In the journal once (the refused one wrote nothing), and not to undo.
+    const exported = (await recentOperations(store)).filter((o) =>
+      o.summary.startsWith('Esportato'),
+    );
+    expect(exported).toMatchObject([
+      { summary: 'Esportato il file per il commercialista del 2026.', undoable: false },
+    ]);
   });
 
   it('says when the folder is not there, cannot be read or must be checked', async () => {

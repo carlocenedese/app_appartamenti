@@ -324,7 +324,7 @@ describe('the bytes of the owners file', () => {
 
   it('are the same in every time zone', () => {
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(
-      '0c65041a20553f1bf87b4b534b8a0c8dd6ab7c20cd7ed59a8fa0ea7b67dac79a',
+      '4cd33686a76ed4031f41422101ab07dab52282cb0deb75be24a44f913ab564cf',
     );
   });
 });

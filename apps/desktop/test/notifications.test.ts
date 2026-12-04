@@ -30,6 +30,23 @@ function render(
 const undoButton = () => outlet.querySelector('button') as HTMLButtonElement | null;
 
 describe('renderNotifications', () => {
+  it('«Mostra altre» asks for more, and is there only when there are (R453, 21)', () => {
+    const onMore = vi.fn();
+    renderNotifications(outlet, {
+      operations: [op()],
+      onUndo: () => Promise.resolve('undone'),
+      toast,
+      onMore,
+    });
+    const more = undoButton();
+    expect(more?.textContent).toBe('Mostra altre');
+    more?.click();
+    more?.click();
+    expect(onMore).toHaveBeenCalledOnce();
+    render([op()]);
+    expect(undoButton()).toBeNull();
+  });
+
   it('lists the changes with who and when, and Robin for what it did by itself', () => {
     render([op(), op({ id: 'op-2', automatic: true, who: 'Elena', apartmentName: 'Via Uno' })]);
     expect(outlet.querySelector('h1')?.textContent).toBe('Notifiche');

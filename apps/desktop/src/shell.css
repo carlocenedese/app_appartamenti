@@ -457,3 +457,8 @@ body:has(.shell) {
 .shell main:focus-visible {
   outline: none;
 }
+
+/* «Mostra altre» of Notifiche. */
+.log-more {
+  align-self: flex-start;
+}
