@@ -221,6 +221,7 @@ const OPTIONS = {
   mese: { type: 'string' },
   scopo: { type: 'string' },
   'altra-gamba': { type: 'string' },
+  nuovo: { type: 'boolean' },
   gambe: { type: 'string' },
   da: { type: 'string' },
   a: { type: 'string' },
@@ -724,6 +725,8 @@ async function command(name, values, positionals, store, who, clock, newId) {
         rememberPair: values['solo-questa-volta'] !== true,
         legIds,
         ...(values['altra-gamba'] === undefined ? {} : { otherLegId: values['altra-gamba'] }),
+        // Of a late leg: another transfer, it completes none (plan 67).
+        ...(values.nuovo === true ? { asNew: true } : {}),
       },
       ctx,
     );
@@ -1966,6 +1969,7 @@ export async function main(argv, io = { now: () => new Date().toISOString(), new
       mese: ['uscita-inquilino', 'fine-presenza', 'subentro', 'scambio-camera'],
       scopo: ['giroconto', 'giroconto-manuale'],
       'altra-gamba': ['giroconto'],
+      nuovo: ['giroconto'],
       gambe: ['giroconto'],
       da: ['giroconto-manuale'],
       a: ['giroconto-manuale'],

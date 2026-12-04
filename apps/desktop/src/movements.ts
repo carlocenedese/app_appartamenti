@@ -50,7 +50,12 @@ export interface MovementsInput {
   /** A transfer between two accounts, with the purpose the person chose (plan 47). */
   onConfirmTransfer: (
     row: MovementRow,
-    input: { purpose: TransferPurpose; otherLegId?: string; rememberPair: boolean },
+    input: {
+      purpose: TransferPurpose;
+      otherLegId?: string;
+      rememberPair: boolean;
+      asNew?: true;
+    },
   ) => Promise<ConfirmResult>;
   /** An outgoing classified: what it is and of which apartment (plan 48). */
   onConfirmExpense: (
@@ -89,6 +94,7 @@ const MATCH_REASONS: Record<MatchProposal['reason'], string> = {
   undone: 'un collegamento automatico di questo movimento è stato annullato',
 };
 const TRANSFER_REASONS: Record<TransferProposal['reason'], string> = {
+  'late-leg': 'può essere l’altro movimento di un giroconto già registrato',
   'new-pair': 'nessuno scopo ricordato tra questi due conti in questo verso',
   'several-legs': 'più movimenti possibili sull’altro conto',
   'purpose-conflict': 'tra questi conti ci sono giroconti con scopi diversi',
@@ -933,6 +939,30 @@ function openTransfer(
           ],
           '',
         );
+  // Come late: the same money as the transfer already there, or another one; the person says.
+  const late =
+    p.reason !== 'late-leg' || p.completes === undefined
+      ? undefined
+      : select(
+          'giro-tardivo',
+          'Questo movimento',
+          [
+            ['', 'Scegli'],
+            ['completa', `È l’altro movimento del giroconto del ${day(p.completes.date)}`],
+            ['nuovo', 'È un altro giroconto'],
+          ],
+          '',
+        );
+  if (late !== undefined) {
+    late.wrap.append(
+      el(
+        'p',
+        'field-help',
+        'Tra questi due conti c’è un giroconto dello stesso importo a cui manca l’altro movimento. Se è quello, lo stesso denaro si conta una volta sola, con lo scopo scelto qui.',
+      ),
+    );
+    parts.push(late.wrap);
+  }
   const [only] = p.legs;
   if (leg !== undefined) {
     // The way out when none is the one: a movement used elsewhere is no longer proposed here.
@@ -945,12 +975,12 @@ function openTransfer(
     leg.node.setAttribute('aria-describedby', help.id);
     leg.wrap.append(help);
     parts.push(leg.wrap);
-  } else {
+  } else if (late === undefined) {
     parts.push(
       el(
         'p',
         'list-detail',
-        p.completes === true
+        p.completes !== undefined
           ? 'Completa un giroconto già registrato con l’altro movimento: il suo scopo diventa quello scelto qui.'
           : only === undefined
             ? // Only what is known: none was found, and when the core ties one by itself.
@@ -1002,13 +1032,15 @@ function openTransfer(
         : p.sameFlat
           ? 'Non tocca il saldo tra conti: i due conti sono dello stesso appartamento.'
           : PURPOSES[chosen][1];
-    confirm.disabled = busy || chosen === '' || leg?.node.value === '';
+    confirm.disabled = busy || chosen === '' || leg?.node.value === '' || late?.node.value === '';
     // What is on its way is what the panel shows.
     purpose.node.disabled = busy;
     if (leg !== undefined) leg.node.disabled = busy;
+    if (late !== undefined) late.node.disabled = busy;
   };
   purpose.node.addEventListener('change', update);
   leg?.node.addEventListener('change', update);
+  late?.node.addEventListener('change', update);
   confirm.addEventListener('click', () => {
     const otherLegId = leg?.node.value;
     busy = true;
@@ -1025,6 +1057,7 @@ function openTransfer(
         purpose: purpose.node.value as TransferPurpose,
         ...(otherLegId === undefined ? {} : { otherLegId }),
         rememberPair: remember.checked,
+        ...(late?.node.value === 'nuovo' ? { asNew: true as const } : {}),
       })
       .then(
         (result) => {

@@ -463,6 +463,29 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     });
   });
 
+  it('asks whether a late movement completes a transfer or is another one (plan 67)', async () => {
+    open(
+      giroWith({
+        reason: 'late-leg',
+        purpose: 'saldo',
+        legs: [],
+        completes: { id: 'tr-1', date: '2026-10-01' },
+      }),
+    );
+    expect(button('Conferma il giroconto').disabled).toBe(true);
+    expect([...field('giro-tardivo').querySelectorAll('option')].map((o) => o.textContent)).toEqual(
+      ['Scegli', 'È l’altro movimento del giroconto del 01/10/2026', 'È un altro giroconto'],
+    );
+    choose('giro-tardivo', 'nuovo');
+    button('Conferma il giroconto').click();
+    await flush();
+    expect(input.onConfirmTransfer.mock.calls[0]?.[1]).toEqual({
+      purpose: 'saldo',
+      rememberPair: true,
+      asNew: true,
+    });
+  });
+
   it('says when the other movement is not in a statement yet, and warns of a repayment by hand', () => {
     open(giroWith({ legs: [], manual: ['2026-11-17', '2026-11-20'] }));
     expect(effect().textContent).toContain(

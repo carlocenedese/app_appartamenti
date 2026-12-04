@@ -148,8 +148,11 @@ export type Proposal =
       to: string;
       /** The movements of the other account that may be its other side. */
       legs: { id: string; date: ISODate; description: string }[];
-      /** It gives its other movement back to a transfer already there (plan 64). */
-      completes?: true;
+      /**
+       * It gives its other movement to a transfer already there (plan 64): its id and day; with
+       * `late-leg` it may be another transfer instead.
+       */
+      completes?: { id: string; date: ISODate };
       /** The purpose the pair already has, when it has one only. */
       purpose?: TransferPurpose;
       /** Two accounts of one apartment: no purpose makes it count in «Saldo tra conti». */
@@ -310,12 +313,11 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
   }
   // The income never asks about a movement from an account of the group; should a debit to one
   // also be proposed for a bill, the transfer is the one shown. Its legs keep their own rows.
-  const byHand =
+  const transfers =
     dry.transfers.proposals.length === 0
       ? []
-      : (await loadAll(store, 'transfer', TransferSchema)).records.filter(
-          (t) => t.source === 'manual' && t.purpose === 'saldo',
-        );
+      : (await loadAll(store, 'transfer', TransferSchema)).records;
+  const byHand = transfers.filter((t) => t.source === 'manual' && t.purpose === 'saldo');
   const flatOf = (id: string): string | undefined => accounts.find((a) => a.id === id)?.apartmentId;
   const accountName = (id: string): string => {
     const account = accounts.find((a) => a.id === id);
@@ -326,6 +328,7 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
   for (const p of dry.transfers.proposals) {
     const tx = transactions.find((t) => t.id === p.transactionId);
     if (tx === undefined) continue;
+    const half = transfers.find((t) => t.id === p.completes);
     byTx.set(p.transactionId, {
       kind: 'transfer',
       id: p.id,
@@ -336,7 +339,7 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
         const leg = transactions.find((t) => t.id === id);
         return { id, date: leg?.date ?? tx.date, description: leg?.description ?? '' };
       }),
-      ...(p.completes === undefined ? {} : { completes: true as const }),
+      ...(half === undefined ? {} : { completes: { id: half.id, date: half.date } }),
       ...(p.purpose === undefined ? {} : { purpose: p.purpose }),
       sameFlat:
         flatOf(p.fromAccountId) !== undefined && flatOf(p.fromAccountId) === flatOf(p.toAccountId),
@@ -492,7 +495,7 @@ export async function confirmBill(io: MovementsIo, row: MovementRow): Promise<Co
 export async function confirmGiro(
   io: MovementsIo,
   row: MovementRow,
-  input: { purpose: TransferPurpose; otherLegId?: string; rememberPair: boolean },
+  input: { purpose: TransferPurpose; otherLegId?: string; rememberPair: boolean; asNew?: true },
 ): Promise<ConfirmResult> {
   if (row.proposal.kind !== 'transfer') return { status: 'refused', reason: 'not-transfer' };
   const result = await confirmTransfer(
@@ -502,6 +505,8 @@ export async function confirmGiro(
       purpose: input.purpose,
       ...(input.otherLegId === undefined ? {} : { otherLegId: input.otherLegId }),
       rememberPair: input.rememberPair,
+      ...(input.asNew === true ? { asNew: true as const } : {}),
+      ...(row.proposal.completes === undefined ? {} : { completes: row.proposal.completes.id }),
       legIds: row.proposal.legs.map((l) => l.id),
     },
     io.profileId,

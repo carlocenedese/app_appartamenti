@@ -543,13 +543,16 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
     expect((await giro()).proposal.sameFlat).toBe(false);
   });
 
-  it('known limit (R-G18): the other movement later than the days of the core counts again', async () => {
+  it('the other movement come late is asked, and completes the transfer (plan 67)', async () => {
     await confirmGiro(io(), await giro(), { purpose: 'saldo', rememberPair: true });
     expect(await owedByTwo()).toBe(-36200);
-    // Six days after: no longer the other side of that transfer, and the pair is remembered.
+    // Six days after, and the pair is remembered: never a second transfer by itself.
     await leg('tx-g-in', 1, '2026-11-24', 36200);
-    expect(await autoReconcile(io())).toMatchObject({ other: 1 });
-    expect(await owedByTwo()).toBe(-72400);
+    expect(await autoReconcile(io())).toMatchObject({ other: 0 });
+    const late = await giro('tx-g-in');
+    expect(late.proposal).toMatchObject({ reason: 'late-leg', completes: { date: '2026-11-18' } });
+    await confirmGiro(io(), late, { purpose: 'saldo', rememberPair: true });
+    expect(await owedByTwo()).toBe(-36200);
   });
 });
 
