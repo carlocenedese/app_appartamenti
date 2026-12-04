@@ -8,6 +8,7 @@ import {
   InstalmentSchema,
   MalformedJsonError,
   NewerDataError,
+  instalmentOwnerShare,
   UnreadableRecordsError,
   cents,
   documentQuotaConduttore,
@@ -24,6 +25,7 @@ import {
 import type {
   Apartment,
   Cents,
+  Instalment,
   CondoCheckRow,
   CondoDifference,
   CondoDocument,
@@ -230,13 +232,16 @@ export const addCondoDocument = (
 ): Promise<ActionOutcome> =>
   orNewer(async () => {
     const { apartmentId, esercizio, kind, total, tenants } = input;
+    if (tenants !== undefined && tenants > total) {
+      return { ok: false, text: 'La quota conduttore non può superare il totale.' };
+    }
     const there = (await loadAll(io.store, 'condoDocument', CondoDocumentSchema)).records.some(
       (d) => d.apartmentId === apartmentId && d.esercizio === esercizio && d.kind === kind,
     );
     if (there) {
       return {
         ok: false,
-        text: `Il ${kind} ${esercizio} c’è già. Per correggerlo annulla il suo inserimento da Notifiche e riscrivilo.`,
+        text: `Il ${kind} ${esercizio} c’è già. Da qui non si riscrive; se è tra le ultime operazioni, in Notifiche si può annullare.`,
       };
     }
     const result = await saveCondoDocument(
@@ -283,6 +288,24 @@ export interface NewCondoRate {
 export const addCondoRate = (io: SettlementIo, input: NewCondoRate): Promise<ActionOutcome> =>
   orNewer(async () => {
     const { extraordinary, ...rest } = input;
+    // No statement ever has a debit of nothing.
+    if (input.rata + input.conguaglioPrec === 0) {
+      return {
+        ok: false,
+        text: 'Importo rata e conguaglio insieme fanno zero: non c’è un addebito.',
+      };
+    }
+    // The settlement keeps such an instalment out, even once paid.
+    if (
+      !extraordinary &&
+      input.rateIndex <= input.rateCount &&
+      instalmentOwnerShare({ ...rest, kind: 'condominio' } as Instalment) > input.rata
+    ) {
+      return {
+        ok: false,
+        text: 'La parte della proprietà di questa rata supera l’importo: controlla la quota dell’anno.',
+      };
+    }
     const there = (await loadAll(io.store, 'instalment', InstalmentSchema)).records.some(
       (i) =>
         i.kind === 'condominio' &&

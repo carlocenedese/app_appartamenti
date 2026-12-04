@@ -201,7 +201,7 @@ function cards(view: CondoView): HTMLElement {
       el(
         'p',
         'muted',
-        `Quando arriva, la differenza col preventivo va ${to}, come nelle regole dell’appartamento.`,
+        `Quando arriva si vede la differenza col preventivo. Regola dell’appartamento: ${to}.`,
       ),
     );
   } else if (view.difference === undefined) {
@@ -216,7 +216,13 @@ function cards(view: CondoView): HTMLElement {
       own.append(money(share.difference));
       final.append(own);
     }
-    final.append(el('p', 'muted', `Va ${to}. Qui non si scrive nulla.`));
+    final.append(
+      el(
+        'p',
+        'muted',
+        `Regola dell’appartamento per la differenza: ${to}. Qui non si scrive nulla.`,
+      ),
+    );
   }
   grid.append(final);
   return grid;

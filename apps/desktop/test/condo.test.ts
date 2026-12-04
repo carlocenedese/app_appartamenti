@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cents } from '@bollette/core';
+import { cents, saveCondoInstalment } from '@bollette/core';
 import type { ISODate } from '@bollette/core';
 import { renderCondo } from '../src/condo';
 import type { CondoActions } from '../src/condo';
@@ -126,6 +126,55 @@ describe('the writes', () => {
       'nello stesso modo',
     );
     expect((await addCondoRate(io, rate({ apartmentId: 'no' }))).text).toContain('non è più');
+  });
+});
+
+describe('what cannot be right is refused', () => {
+  it('a share above the total, a rate of nothing, an owner share above the rate', async () => {
+    const { io } = await trial();
+    const doc = { apartmentId: FLAT, esercizio: '2025-26', kind: 'preventivo' } as const;
+    const over = await addCondoDocument(io, { ...doc, total: cents(100), tenants: cents(101) });
+    expect(over.text).toContain('non può superare');
+    const none = await addCondoRate(io, rate({ rata: cents(0), conguaglioPrec: cents(0) }));
+    expect(none.text).toContain('fanno zero');
+    const owner = await addCondoRate(io, rate({ quotaProprieta: cents(3 * 41333 + 3) }));
+    expect(owner.text).toContain('supera l’importo');
+  });
+
+  it('a document of another form than the instalments', async () => {
+    const { io } = await trial();
+    // This apartment has instalments only.
+    const doc = { apartmentId: 'demo-2', esercizio: '2026', kind: 'preventivo' } as const;
+    expect((await addCondoDocument(io, { ...doc, total: cents(1) })).text).toContain('stesso modo');
+  });
+
+  it('the undo of a correction of an instalment', async () => {
+    const { io } = await trial();
+    await addCondoRate(io, rate());
+    const save = (rata: number) =>
+      saveCondoInstalment(
+        io.store,
+        {
+          id: 'r-fix',
+          apartmentId: FLAT,
+          esercizio: '2027-28',
+          rateIndex: 2,
+          rateCount: 3,
+          dueDate: '2028-02-10' as ISODate,
+          rata: cents(rata),
+          quotaProprieta: cents(28000),
+          conguaglioPrec: cents(0),
+        },
+        io.profileId,
+        io.clock,
+        io.newId,
+      );
+    await save(100000);
+    await save(90000);
+    const [correction, made] = await recentOperations(io.store);
+    // The first one is refused by the core (changed since), the second here.
+    expect([correction?.undoable, made?.summary]).toEqual([false, 'Rata del condominio salvata.']);
+    expect(await undoAutomatic(io.store, correction?.id ?? '', io)).toBe('refused-record');
   });
 });
 

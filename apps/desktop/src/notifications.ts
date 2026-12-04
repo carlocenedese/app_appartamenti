@@ -105,6 +105,16 @@ const BY_HAND = new Set([
   ...SETTINGS,
 ]);
 
+/**
+ * A correction of a condominium instalment (command line only): its undo would put the old amount
+ * back under the debits matched since, which the core does not check. A new one is refused then.
+ */
+const correctsInstalment = (operation: Operation): boolean =>
+  operation.kind === 'condo.instalment' &&
+  operation.changes.some(
+    (c) => c.before !== undefined && (c.before as { deleted?: boolean }).deleted !== true,
+  );
+
 /** The ids of the records of `kind` an automatic run wrote. */
 function runRecords(operation: Operation, kind: 'payment' | 'movementClass'): string[] {
   return operation.changes.flatMap((c) => {
@@ -168,7 +178,8 @@ export async function recentOperations(store: Store, limit = 100): Promise<Recen
         undoable: BY_HAND.has(operation.kind)
           ? // In force and never undone. A later change of the same item is refused by the core
             // when asked, and said in the row.
-            undoTargetOf(operations, operation)?.id === operation.id
+            undoTargetOf(operations, operation)?.id === operation.id &&
+            !correctsInstalment(operation)
           : written !== undefined
             ? runRecords(operation, written).some(
                 (id) => live.has(id) && latest.get(recordPath(written, id))?.id === operation.id,
@@ -294,6 +305,7 @@ export async function undoAutomatic(
     if (cancelled === 0) return 'refused-run';
     return refused === 0 ? 'undone-run' : 'partial-run';
   }
+  if (operation !== undefined && correctsInstalment(operation)) return 'refused-record';
   if (operation !== undefined && BY_HAND.has(operation.kind)) {
     // A confirmed transfer changes only when Robin ties its other movement to it: a change with
     // no «Annulla» of its own, so the refusal does not send the person to look for one.
