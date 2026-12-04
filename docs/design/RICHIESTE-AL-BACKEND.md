@@ -29,7 +29,7 @@ Formato di ogni voce:
 - Vorrei: sapere quando un appartamento è «a posto», «da fare» o «scaduto» (soglie e ordine dei codici del cruscotto).
 - Perché: tutte le vesti mostrano tre livelli con forma e colore; `STATO-BACKEND.md` dice che non sono decisi. La variante «Sorbetto» di Bollino discreto funziona anche senza livelli.
 - Priorità: media
-- Risposta del coordinatore:
+- Risposta del coordinatore: decisa da user1 (R453 risposta 17, variante A il 4 dicembre 2026; R476): rosso solo per ciò che ha la data passata (`:in-ritardo`, `condominio:senza-addebito`, `conguaglio:canone-non-incassato`); `movimento-senza-uso` e `consumi:rosso` sono «da fare». Fatto in `home-model.ts`.
 
 ## R-G4 Ricerca globale (Ctrl K)
 

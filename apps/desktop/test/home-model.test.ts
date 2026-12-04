@@ -15,12 +15,16 @@ function model(boards: ApartmentDashboard[], settlements: SettlementStatusRow[] 
   return homeModel({ apartments, dashboard: { apartments: boards, settlements } });
 }
 
-describe('codeLevel (spec §10, R415)', () => {
-  it('is late for what is overdue or not reconciled', () => {
+describe('codeLevel (spec §10, R415; levels of user1, 4 December 2026: A)', () => {
+  it('is late only for what is past its date', () => {
     expect(codeLevel('scadenza:in-ritardo')).toBe('late');
-    expect(codeLevel('movimento-senza-uso')).toBe('late');
-    expect(codeLevel('consumi:rosso')).toBe('late');
     expect(codeLevel('condominio:senza-addebito')).toBe('late');
+    expect(codeLevel('conguaglio:canone-non-incassato')).toBe('late');
+  });
+
+  it('is to do for a movement not used and a consumption far above the average', () => {
+    expect(codeLevel('movimento-senza-uso')).toBe('todo');
+    expect(codeLevel('consumi:rosso')).toBe('todo');
   });
 
   it('is to do for the rest, also for a code it does not know', () => {
@@ -73,7 +77,7 @@ describe('homeModel', () => {
     expect(home.reviewCount).toBe(5);
     expect(home.rows).toEqual([
       {
-        level: 'late',
+        level: 'todo',
         icon: 'review',
         title: '5 voci da rivedere: 3 documenti e 2 movimenti',
         detail: '',
@@ -83,7 +87,7 @@ describe('homeModel', () => {
     ]);
     expect(home.cards.map((c) => [c.level, c.label])).toEqual([
       ['todo', '1 cosa da fare'],
-      ['late', 'In ritardo · 1 cosa da fare'],
+      ['todo', '1 cosa da fare'],
     ]);
   });
 
@@ -162,13 +166,6 @@ describe('homeModel', () => {
         '#/appartamenti/a1/condominio',
       ],
       [
-        'late',
-        'Consumi di Appartamento Uno',
-        '1 consumo molto sopra la media',
-        'Apri le bollette',
-        '#/appartamenti/a1/bollette',
-      ],
-      [
         'todo',
         'Inquilini e contratti di Appartamento Uno',
         '1 caparra mancante · 2 contratti da controllare · 2 presenze oltre il contratto',
@@ -181,6 +178,13 @@ describe('homeModel', () => {
         '2 discrepanze · stima mancante',
         'Apri le tasse',
         '#/tasse',
+      ],
+      [
+        'todo',
+        'Consumi di Appartamento Uno',
+        '1 consumo molto sopra la media',
+        'Apri le bollette',
+        '#/appartamenti/a1/bollette',
       ],
       [
         'todo',
