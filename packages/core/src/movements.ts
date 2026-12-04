@@ -22,7 +22,6 @@ import {
   PaymentSchema,
   StatementSchema,
   TenancySchema,
-  TenantSchema,
   TransferSchema,
   recordSchemas,
 } from './model';
@@ -41,7 +40,7 @@ import { payablesUsing } from './payable-store';
 import { recoveriesUsing } from './condo-store';
 import { legsTakenOff } from './taken-back';
 import { taxPaymentsUsing } from './tax-store';
-import { firstPresenceDay } from './payers';
+import { PAYMENT_KINDS, paymentUndoBlockers } from './payment-store';
 import { recordDependents } from './references';
 import type { RecordRef } from './references';
 import { parseOrThrow } from './parse';
@@ -131,8 +130,8 @@ const CANCEL_KINDS = [
  * the live records that give its movements (or, for a match, its items) another use since (sorted ids: undo those first, as `has-dependents`); empty otherwise, and
  * for an unknown operation (`undoOperation` says so). The journal only sees paths, so these
  * records on other paths are no dependents of it: every undo of such an operation asks here.
- * For a `match.confirm` (plan 65), `matchUndoBlockers`. For a `payment.correct` or a
- * `payment.detach` (plan 66), `goneOfPayments`, then for the latter the uses of its movement.
+ * For a `match.confirm` (plan 65), `matchUndoBlockers`. For a rent
+ * by hand (plan 66), `paymentUndoBlockers`, then for a detached one the uses of its movement.
  * For an `imu.expected` (plan 3d), the live classes assigned to a rate of its year that the undo
  * would take away or change in group or number of rates (`imuDependents`). For any operation
  * that wrote a live class (plan 9), the live payables paid by its movement, then (plan 10) the live
@@ -278,33 +277,6 @@ async function matchUndoBlockers(store: Store, operation: Operation): Promise<st
   return [...new Set(ids)].filter((id) => !own.has(id)).sort(compareText);
 }
 
-/** What the payments `operation` would bring back point at and is no longer there (plan 66). */
-async function goneOfPayments(store: Store, operation: Operation): Promise<string[]> {
-  const has = new Set(
-    [
-      ...(await loadAll(store, 'apartment', ApartmentSchema)).records,
-      ...(await loadAll(store, 'tenant', TenantSchema)).records,
-      ...(await loadAll(store, 'transaction', BankTransactionSchema)).records,
-    ].map((r) => r.id),
-  );
-  const ids = operation.changes.flatMap(({ before }) => {
-    const p = PaymentSchema.safeParse(before);
-    if (!p.success) return [];
-    const { apartmentId, tenantId, transactionId } = p.data;
-    return [apartmentId, tenantId, ...(transactionId === undefined ? [] : [transactionId])];
-  });
-  // Nor a rent of a tenant whose stays were all taken away since.
-  const tenancies = (await loadAll(store, 'tenancy', TenancySchema)).records;
-  const unstayed = operation.changes.flatMap(({ before }) => {
-    const p = PaymentSchema.safeParse(before);
-    return p.success &&
-      firstPresenceDay(tenancies, p.data.tenantId, p.data.apartmentId) === undefined
-      ? [p.data.tenantId]
-      : [];
-  });
-  return [...new Set([...ids.filter((id) => !has.has(id)), ...unstayed])].sort(compareText);
-}
-
 export async function undoBlockedBy(store: Store, operationId: string): Promise<string[]> {
   const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
   // Plan 11: an undo that would take away the only stay of a tenant with payments or recoveries.
@@ -349,9 +321,9 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
   // stays... of an apartment, the classes of a rule, the contract of a stay or a deposit).
   const dependents = operation === undefined ? [] : await createdDependents(store, operation);
   if (dependents.length > 0) return dependents.map((r) => r.id).sort(compareText);
-  if (operation?.kind === 'payment.correct' || operation?.kind === 'payment.detach') {
-    const gone = await goneOfPayments(store, operation);
-    if (gone.length > 0) return gone;
+  if (operation !== undefined && PAYMENT_KINDS.includes(operation.kind)) {
+    const blockers = await paymentUndoBlockers(store, operation);
+    if (blockers.length > 0) return blockers;
   }
   if (operation?.kind === 'match.confirm') return matchUndoBlockers(store, operation);
   if (operation === undefined || !CANCEL_KINDS.includes(operation.kind)) return [];

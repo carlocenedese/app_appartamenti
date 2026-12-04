@@ -121,7 +121,7 @@ function tile(t: MonthTile, open?: (from: HTMLElement) => void): HTMLElement {
     const said = t.state === 'after' || t.state === 'absent' ? undefined : MONTH_SIGNS[t.state];
     li.setAttribute(
       'aria-label',
-      `${monthName(t.month)}${said === undefined ? '' : `, ${said[1]}`}: correggi`,
+      `${monthName(t.month)}${said === undefined ? '' : `, ${said[1]}`}${t.paidOn === undefined ? '' : `, ${day(t.paidOn)}`}: correggi`,
     );
   }
   li.append(el('span', 'month-name', monthOnly(t.month).slice(0, 3)));

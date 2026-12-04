@@ -158,6 +158,16 @@ export const detachRent = (
   reason: string,
 ): Promise<ActionOutcome> =>
   outcome(
-    detachPayment(io.store, { paymentId: payment.id, reason }, io.profileId, io.clock, io.newId),
+    detachPayment(
+      io.store,
+      {
+        paymentId: payment.id,
+        reason,
+        from: { tenantId: payment.tenantId, month: payment.month },
+      },
+      io.profileId,
+      io.clock,
+      io.newId,
+    ),
     payment.onMovement ? 'Il movimento torna in Da rivedere.' : 'Pagamento tolto.',
   );

@@ -110,7 +110,7 @@ export function newPaymentPanel(
   return formPanel({
     title: 'Registra un pagamento',
     intro:
-      'Un affitto che gli estratti conto non mostrano. Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte.',
+      'Un affitto che gli estratti conto non mostrano. Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte. In un mese di un conguaglio chiuso conta nel supplementare.',
     fields: [...who.wraps, date.wrap, amount.wrap, noteField.wrap],
     submit: 'Registra il pagamento',
     run: () => {
@@ -158,7 +158,7 @@ export function correctionPanel(
   const reason = reasonField();
   const panel = formPanel({
     title: 'Correggi un pagamento',
-    intro: `${formatEuro(payment.amount)} del ${day(payment.date)}. L’importo non cambia. Chi paga, se Robin l’ha imparato da questo bonifico, resta lo stesso: controlla il prossimo.`,
+    intro: `${formatEuro(payment.amount)} del ${day(payment.date)}. L’importo non cambia.${payment.onMovement ? ' Chi paga, se Robin l’ha imparato da questo bonifico, resta lo stesso: controlla il prossimo.' : ''}`,
     fields: [...who.wraps, second.wrap, part.wrap, reason.wrap],
     submit: 'Salva la correzione',
     run: () => {
@@ -198,7 +198,7 @@ export function correctionPanel(
       el(
         'p',
         'field-help',
-        '«Stacca dal movimento» toglie tutti i pagamenti dello stesso bonifico, anche di altri mesi o inquilini: il bonifico torna in Da rivedere.',
+        '«Stacca dal movimento» toglie tutti i pagamenti dello stesso bonifico, anche di altri mesi o inquilini: il bonifico torna in Da rivedere. Non si può se paga anche una caparra o altro.',
       ),
     );
   }

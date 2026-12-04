@@ -5,8 +5,10 @@
  * Nothing is computed here: the amounts are the typed ones and a correction never changes the sum.
  */
 import { commitChange, writesBlocked } from './journal';
+import type { Operation } from './journal';
 import {
   ApartmentSchema,
+  BankTransactionSchema,
   PaymentSchema,
   PeriodCloseSchema,
   TenancySchema,
@@ -20,6 +22,7 @@ import type { ISODate, YearMonth } from './period';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
+import { compareText } from './text';
 
 type Refused<R extends string> = { status: 'refused'; reason: R };
 const refuse = <R extends string>(reason: R): Refused<R> => ({ status: 'refused', reason });
@@ -135,6 +138,14 @@ async function rentPayment(store: Store, id: string): Promise<Payment | undefine
   );
 }
 
+/** The tenant and the month the person saw. */
+export interface SeenAs {
+  tenantId: string;
+  month: YearMonth;
+}
+const asSeen = (p: Payment, from: SeenAs): boolean =>
+  p.tenantId === from.tenantId && monthOf(p) === from.month;
+
 const monthOf = (p: Payment): YearMonth => p.forMonth ?? (p.date.slice(0, 7) as YearMonth);
 
 /**
@@ -154,7 +165,7 @@ async function inClosedPeriod(
   );
 }
 
-/** Whether without `gone` a month they are of would hold refunds of rent only (G4-I1). */
+/** Whether without `gone` the net of a month they are of would go below zero, by a refund (G4-I1). */
 async function leavesRefund(
   store: Store,
   gone: readonly Payment[],
@@ -200,7 +211,7 @@ export async function correctPayment(
     parts: { forMonth: YearMonth; amount: Cents }[];
     reason: string;
     /** What the person saw: another tenant or month since is `unknown-payment`. */
-    from: { tenantId: string; month: YearMonth };
+    from: SeenAs;
   },
   profileId: string,
   clock: () => string,
@@ -208,13 +219,7 @@ export async function correctPayment(
 ): Promise<CorrectPaymentResult> {
   if (await writesBlocked(store)) return refuse('inconsistent-store');
   const payment = await rentPayment(store, input.paymentId);
-  if (
-    payment === undefined ||
-    payment.tenantId !== input.from.tenantId ||
-    monthOf(payment) !== input.from.month
-  ) {
-    return refuse('unknown-payment');
-  }
+  if (payment === undefined || !asSeen(payment, input.from)) return refuse('unknown-payment');
   const reason = input.reason.trim();
   if (reason === '') return refuse('empty-reason');
   const [first, ...rest] = input.parts;
@@ -291,14 +296,14 @@ export type DetachPaymentResult =
  */
 export async function detachPayment(
   store: Store,
-  input: { paymentId: string; reason: string },
+  input: { paymentId: string; reason: string; from: SeenAs },
   profileId: string,
   clock: () => string,
   newId: () => string,
 ): Promise<DetachPaymentResult> {
   if (await writesBlocked(store)) return refuse('inconsistent-store');
   const payment = await rentPayment(store, input.paymentId);
-  if (payment === undefined) return refuse('unknown-payment');
+  if (payment === undefined || !asSeen(payment, input.from)) return refuse('unknown-payment');
   const reason = input.reason.trim();
   if (reason === '') return refuse('empty-reason');
   const { transactionId } = payment;
@@ -334,4 +339,47 @@ export async function detachPayment(
     newId,
   );
   return { status: 'detached', operationId: operation.id, paymentIds: gone.map((p) => p.id) };
+}
+
+export const PAYMENT_KINDS: readonly string[] = [
+  'payment.manual',
+  'payment.correct',
+  'payment.detach',
+];
+
+/**
+ * What stops the undo of a rent by hand: what a payment it brings back points at, no longer there;
+ * its tenant with no stay left; for a correction or a detach, a month in a period closed since (the
+ * payment would be new there); a refund left with no rent. Sorted ids.
+ */
+export async function paymentUndoBlockers(store: Store, operation: Operation): Promise<string[]> {
+  const of = (record: unknown): Payment[] => {
+    const p = PaymentSchema.safeParse(record);
+    return p.success && p.data.deleted !== true ? [p.data] : [];
+  };
+  const back = operation.changes.flatMap((c) => of(c.before));
+  const away = operation.changes.flatMap((c) => of(c.after));
+  const has = new Set(
+    [
+      ...(await loadAll(store, 'apartment', ApartmentSchema)).records,
+      ...(await loadAll(store, 'tenant', TenantSchema)).records,
+      ...(await loadAll(store, 'transaction', BankTransactionSchema)).records,
+    ].map((r) => r.id),
+  );
+  const tenancies = (await loadAll(store, 'tenancy', TenancySchema)).records;
+  const blockers = back.flatMap((p) => [
+    ...[
+      p.apartmentId,
+      p.tenantId,
+      ...(p.transactionId === undefined ? [] : [p.transactionId]),
+    ].filter((id) => !has.has(id)),
+    ...(firstPresenceDay(tenancies, p.tenantId, p.apartmentId) === undefined ? [p.tenantId] : []),
+  ]);
+  if (operation.kind !== 'payment.manual') {
+    for (const p of [...back, ...away]) {
+      if (await inClosedPeriod(store, p.apartmentId, [monthOf(p)])) blockers.push(p.id);
+    }
+  }
+  if (await leavesRefund(store, away, back)) blockers.push(...away.map((p) => p.id));
+  return [...new Set(blockers)].sort(compareText);
 }

@@ -71,7 +71,9 @@ describe('the rents by hand on the folder (plan 66)', () => {
     expect(done.ok).toBe(true);
     const [correction] = await recentOperations(t.store);
     expect(correction?.summary).toBe('Corretto un pagamento. Motivo: mese sbagliato');
-    expect(await detachRent(ioOf(t), p, 'non suo')).toEqual({
+    // As it was seen before the correction: not the one to take off.
+    expect((await detachRent(ioOf(t), p, 'non suo')).text).toContain('cambiati');
+    expect(await detachRent(ioOf(t), { ...p, month: other as YearMonth }, 'non suo')).toEqual({
       ok: true,
       text: 'Pagamento tolto. Si annulla da Notifiche.',
     });

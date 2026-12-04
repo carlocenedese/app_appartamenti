@@ -15,6 +15,7 @@ import {
   undoBlockedBy,
   undoOperation,
 } from '../src/index';
+import { takenBack } from '../src/taken-back';
 import type { Cents, ISODate, RecordKind, YearMonth } from '../src/index';
 import { apartment, bill, match, payment, tenancy } from './helpers/conguaglio-builders';
 import { clock, ids, yearStore } from './helpers/income-year';
@@ -62,6 +63,11 @@ describe('recordManualPayment', () => {
       forMonth: '2026-03',
       note: 'contanti',
     });
+    const made = (await payments(store)).find((p) => p.id === result.paymentId);
+    const refund = { ...made, id: 'pay-back', amount: -999999 };
+    await store.writeJsonAtomic(recordPath('payment', 'pay-back'), refund);
+    expect(await undoBlockedBy(store, result.operationId)).toEqual([result.paymentId]);
+    await store.writeJsonAtomic(recordPath('payment', 'pay-back'), { ...refund, deleted: true });
     expect(await undoBlockedBy(store, result.operationId)).toEqual([]);
     await undoOperation(store, result.operationId, 'p1', clock, ids('u'));
     expect((await payments(store)).some((p) => p.id === result.paymentId)).toBe(false);
@@ -202,7 +208,7 @@ describe('detachPayment', () => {
     const { store, first } = await matched();
     const result = await detachPayment(
       store,
-      { paymentId: PAY, reason: 'altro inquilino' },
+      { paymentId: PAY, reason: 'altro inquilino', from: at(first) },
       'p1',
       clock,
       ids('d'),
@@ -213,6 +219,9 @@ describe('detachPayment', () => {
     expect(dry.status === 'reconciled' ? dry.proposals : []).toContainEqual(
       expect.objectContaining({ transactionId: TX, reason: 'undone' }),
     );
+    // Every phase sees the movement as taken back, until the undo.
+    const back = async () => takenBack((await readJournal(store)).operations).movements.has(TX);
+    expect(await back()).toBe(true);
     expect(await undoBlockedBy(store, 'd-1')).toEqual([]);
     const again = { ...first, id: 'pay-again', rev: 1 };
     await store.writeJsonAtomic(recordPath('payment', again.id), again);
@@ -220,6 +229,7 @@ describe('detachPayment', () => {
     await store.writeJsonAtomic(recordPath('payment', again.id), { ...again, deleted: true });
     await undoOperation(store, 'd-1', 'p1', clock, ids('u'));
     expect((await payments(store)).some((p) => p.id === PAY)).toBe(true);
+    expect(await back()).toBe(false);
   });
 
   it('takes away one by hand, with a reason', async () => {
@@ -227,7 +237,17 @@ describe('detachPayment', () => {
     const made = await recordManualPayment(store, manual, 'p1', clock, ids('m'));
     if (made.status !== 'recorded') throw new Error(made.reason);
     const detach = (reason: string) =>
-      detachPayment(store, { paymentId: made.paymentId, reason }, 'p1', clock, ids('d'));
+      detachPayment(
+        store,
+        {
+          paymentId: made.paymentId,
+          reason,
+          from: { tenantId: 't-anna', month: month('2026-03') },
+        },
+        'p1',
+        clock,
+        ids('d'),
+      );
     expect(await detach('')).toEqual({ status: 'refused', reason: 'empty-reason' });
     expect(await detach('x')).toMatchObject({ status: 'detached', paymentIds: [made.paymentId] });
   });
@@ -255,7 +275,7 @@ describe('detachPayment', () => {
     const path = recordPath('payment', 'pay-cap');
     await store.writeJsonAtomic(path, extra);
     const detach = () =>
-      detachPayment(store, { paymentId: PAY, reason: 'x' }, 'p1', clock, ids('d'));
+      detachPayment(store, { paymentId: PAY, reason: 'x', from: at(first) }, 'p1', clock, ids('d'));
     expect(await detach()).toEqual({ status: 'refused', reason: 'has-other-parts' });
     await store.writeJsonAtomic(path, { ...extra, deleted: true });
     expect(await detach()).toMatchObject({ status: 'detached', paymentIds: split.paymentIds });
@@ -286,8 +306,14 @@ describe('detachPayment', () => {
     await store.writeJsonAtomic(path, refund);
     expect(await give()).toEqual({ status: 'refused', reason: 'has-refund' });
     expect(
-      await detachPayment(store, { paymentId: PAY, reason: 'x' }, 'p1', clock, ids('d')),
-    ).toMatchObject({ status: 'refused' });
+      await detachPayment(
+        store,
+        { paymentId: PAY, reason: 'x', from: at(first) },
+        'p1',
+        clock,
+        ids('d'),
+      ),
+    ).toEqual({ status: 'refused', reason: 'has-refund' });
     await store.writeJsonAtomic(path, { ...refund, deleted: true });
     expect(await give()).toMatchObject({ status: 'corrected' });
     expect((await payments(store)).find((p) => p.id === PAY)?.tenantId).toBe(other?.tenantId);
@@ -327,7 +353,26 @@ describe('detachPayment', () => {
     );
     for (const r of rents) await put('payment', r);
     const query = { apartmentId: 'apt', periodLabel: '2025-26' };
+    // Corrected out of a month of it before the closing: the undo would put it back there.
+    const extra = payment('t-a', month('2026-09'), 1000, { id: 'pay-extra' });
+    await put('payment', extra);
+    const moved = await correctPayment(
+      store,
+      {
+        paymentId: extra.id,
+        tenantId: 't-a',
+        parts: [{ forMonth: month('2026-11'), amount: euro(1000) }],
+        reason: 'x',
+        from: { tenantId: 't-a', month: month('2026-09') },
+      },
+      'p1',
+      clock,
+      ids('mv'),
+    );
+    expect(moved.status).toBe('corrected');
+    expect(await undoBlockedBy(store, 'mv-1')).toEqual([]);
     expect((await closePeriod(store, query, 'p1', clock, ids('c'))).status).toBe('closed');
+    expect(await undoBlockedBy(store, 'mv-1')).toEqual(['pay-extra']);
     const closedMonth = { status: 'refused', reason: 'closed-period' };
     // Into it, from a month after it.
     const after = payment('t-a', month('2026-10'), 48000);
@@ -350,7 +395,11 @@ describe('detachPayment', () => {
     expect(
       await detachPayment(
         store,
-        { paymentId: rents[0]?.id ?? '', reason: 'x' },
+        {
+          paymentId: rents[0]?.id ?? '',
+          reason: 'x',
+          from: { tenantId: 't-a', month: month('2025-10') },
+        },
         'p1',
         clock,
         ids('d'),
