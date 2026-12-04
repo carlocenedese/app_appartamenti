@@ -239,11 +239,14 @@ describe('runMatch (plan 3c, task 3)', () => {
     ]);
   });
 
-  it('U3: an automatic class with a recovery on its movement never yields: proposal, refusal', async () => {
+  it.each([
+    ['an automatic class', { ruleId: 'rule-tx-old' }],
+    ['a hand class (plan 65)', {}],
+  ])('U3: %s with a recovery on its movement never yields: proposal, refusal', async (_, extra) => {
     const store = await build({
       bill: [bill('b-hera', 6300, '2027-03-10')],
       transaction: [tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM')],
-      movementClass: [hera({ ruleId: 'rule-tx-old' })],
+      movementClass: [hera(extra)],
       tenantRecovery: [
         {
           ...base,
