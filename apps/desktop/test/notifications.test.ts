@@ -136,13 +136,13 @@ describe('renderNotifications', () => {
     undoButton()?.click();
     await flush();
     expect(toast).toHaveBeenCalledWith(
-      'Annullato in parte: quello che è cambiato dopo, o da cui dipendono altri dati, resta com’è.',
+      'Annullato in parte: quello che è cambiato dopo, da cui dipendono altri dati o che è in un periodo chiuso resta com’è.',
     );
     render([op({ automatic: true, undoable: true })], Promise.resolve('refused-run'));
     undoButton()?.click();
     await flush();
     expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
-      'Non si può annullare: è cambiato dopo, altri dati dipendono da questi movimenti, o la cartella va controllata.',
+      'Non si può annullare: è cambiato dopo, altri dati dipendono da questi movimenti, il periodo è chiuso, o la cartella va controllata.',
     );
     expect(document.activeElement).toBe(undoButton());
     outlet.remove();

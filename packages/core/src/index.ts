@@ -56,6 +56,7 @@ export * from './income-store';
 export * from './movements';
 export * from './references';
 export * from './match-store';
+export * from './taken-back';
 export * from './reconcile';
 export * from './transfers';
 export * from './transfer-store';

@@ -401,7 +401,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     // Remembered unless the person says «only this once», as on the command line.
     expect((field('giro-ricorda') as HTMLInputElement).checked).toBe(true);
     expect(effect().querySelector('label[for=giro-ricorda]')?.textContent).toBe(
-      'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello, senza «Annulla».',
+      'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello.',
     );
     button('Conferma il giroconto').click();
     await flush();
@@ -578,7 +578,7 @@ describe('an outgoing to classify (plan 48)', () => {
     for (const [over, words] of [
       [{ reason: 'no-counterparty' }, 'Uscita · senza controparte'],
       [{ reason: 'rule-conflict' }, 'Uscita · regole diverse ricordate per questa controparte'],
-      [{ reason: 'undone' }, 'Uscita · una classificazione automatica è stata annullata'],
+      [{ reason: 'undone' }, 'Uscita · un collegamento automatico è stato annullato'],
       [{ reason: 'f24', f24: true }, 'F24 · sempre da confermare'],
     ] as const) {
       input.rows = [expenseWith(over)];

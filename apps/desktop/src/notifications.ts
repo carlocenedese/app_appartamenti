@@ -9,16 +9,20 @@
  */
 import {
   ApartmentSchema,
+  BillMatchSchema,
   BillSchema,
   ClosedPeriodError,
   ClosingUndoError,
   InstalmentSchema,
   MovementClassSchema,
   PaymentSchema,
+  TransferSchema,
   UnreadableRecordsError,
   billFileMove,
   cancelAutomaticClass,
+  cancelAutomaticMatch,
   cancelAutomaticPayment,
+  cancelAutomaticTransfer,
   latestOperationByPath,
   liveUsers,
   loadAll,
@@ -46,12 +50,14 @@ const RECONCILE_RUNS = new Set([
 ]);
 /**
  * The runs «Annulla» is offered for, each with the kind of record it writes: what it wrote is
- * cancelled one by one (R121 for the payments, `cancelAutomaticClass` for the outgoings since
- * plan 48), so the movements go back to «Da rivedere» and are never automatic again (R118).
- * Undoing the whole run would not do: the next opening would write it again. The matching and
- * the transfers have no such cancel in the core yet (R422, R-G9).
+ * cancelled one by one (R121 for the payments, plan 48 for the outgoings, plan 64 for the matches
+ * and the transfers), so the movements go back to «Da rivedere» and are never automatic again (R118).
+ * Undoing the whole run would not do: the next opening would write it again.
  */
-const RECONCILE_AUTO: ReadonlyMap<string, 'payment' | 'movementClass'> = new Map([
+type RunKind = 'payment' | 'movementClass' | 'match' | 'transfer';
+const RECONCILE_AUTO: ReadonlyMap<string, RunKind> = new Map([
+  ['match.reconcile', 'match'],
+  ['transfer.reconcile', 'transfer'],
   ['income.reconcile', 'payment'],
   ['outgoing.reconcile', 'movementClass'],
 ]);
@@ -125,8 +131,11 @@ const correctsInstalment = (operation: Operation): boolean =>
     (c) => c.before !== undefined && (c.before as { deleted?: boolean }).deleted !== true,
   );
 
+/** A record of a closed period: it stays. */
+const CLOSED = { status: 'refused', reason: 'closed-period' } as const;
+
 /** The ids of the records of `kind` an automatic run wrote. */
-function runRecords(operation: Operation, kind: 'payment' | 'movementClass'): string[] {
+function runRecords(operation: Operation, kind: RunKind): string[] {
   return operation.changes.flatMap((c) => {
     const id = (c.after as { id?: string } | undefined)?.id;
     return id !== undefined && c.path === recordPath(kind, id) ? [id] : [];
@@ -163,6 +172,8 @@ export async function recentOperations(store: Store, limit = 100): Promise<Recen
       ...(await loadAll(store, 'instalment', InstalmentSchema)).records,
       ...(await loadAll(store, 'payment', PaymentSchema)).records,
       ...(await loadAll(store, 'movementClass', MovementClassSchema)).records,
+      ...(await loadAll(store, 'match', BillMatchSchema)).records,
+      ...(await loadAll(store, 'transfer', TransferSchema)).records,
     ].map((r) => r.id),
   );
   const { operations } = await readJournal(store);
@@ -302,20 +313,24 @@ export async function undoAutomatic(
     let cancelled = 0;
     let refused = 0;
     for (const id of runRecords(operation, written)) {
-      const result =
-        written === 'payment'
-          ? await cancelAutomaticPayment(store, id, who.profileId, who.clock, who.newId)
-          : // The class of a movement is `mc-<transactionId>` (the schema says so).
-            await cancelAutomaticClass(
-              store,
-              id.replace(/^mc-/, ''),
-              who.profileId,
-              who.clock,
-              who.newId,
-            );
+      const cancel = {
+        payment: cancelAutomaticPayment,
+        movementClass: cancelAutomaticClass,
+        match: cancelAutomaticMatch,
+        transfer: cancelAutomaticTransfer,
+      }[written];
+      // The class of a movement is `mc-<transactionId>` (the schema says so).
+      const of = written === 'movementClass' ? id.replace(/^mc-/, '') : id;
+      const result = await cancel(store, of, who.profileId, who.clock, who.newId).catch(
+        (error: unknown) => {
+          // The period is closed: that one stays, the others go.
+          if (error instanceof ClosedPeriodError) return CLOSED;
+          throw error;
+        },
+      );
       // Already gone (cancelled before, or by hand): nothing to do for it.
       if (result.status === 'cancelled') cancelled += 1;
-      else if (result.reason !== 'unknown-payment' && result.reason !== 'unknown-class') {
+      else if (!result.reason.startsWith('unknown-')) {
         refused += 1;
       }
     }
@@ -324,8 +339,8 @@ export async function undoAutomatic(
   }
   if (operation !== undefined && correctsInstalment(operation)) return 'refused-record';
   if (operation !== undefined && BY_HAND.has(operation.kind)) {
-    // A confirmed transfer changes only when Robin ties its other movement to it: a change with
-    // no «Annulla» of its own, so the refusal does not send the person to look for one.
+    // A confirmed transfer changes only when Robin ties its other movement to it, and stays held once
+    // that movement is taken off: its purpose changes by confirming the movement again (plan 64).
     // The estimates and the confirmations; the parts of a debit have their own words.
     const tax = operation.kind.startsWith('tax.') && operation.kind !== 'tax.assign';
     const refused = REMOVED.includes(operation.kind)
@@ -461,9 +476,9 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Registrazione annullata. Il PDF non è tornato in Da_smistare da solo: spostalo tu.',
   'undone-run': 'Annullato: i movimenti tornano in Da rivedere.',
   'partial-run':
-    'Annullato in parte: quello che è cambiato dopo, o da cui dipendono altri dati, resta com’è.',
+    'Annullato in parte: quello che è cambiato dopo, da cui dipendono altri dati o che è in un periodo chiuso resta com’è.',
   'refused-run':
-    'Non si può annullare: è cambiato dopo, altri dati dipendono da questi movimenti, o la cartella va controllata.',
+    'Non si può annullare: è cambiato dopo, altri dati dipendono da questi movimenti, il periodo è chiuso, o la cartella va controllata.',
   'undone-change': 'Annullato: la voce è tornata com’era prima.',
   'undone-new': 'Annullato: la voce non c’è più.',
   'undone-transfer': 'Annullato: la restituzione non c’è più.',
@@ -497,7 +512,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'refused-tax-payment':
     'Non si può annullare: è già stato annullato, l’assegnazione è stata cambiata dopo, o la cartella va controllata.',
   'refused-giro':
-    'Non si può annullare: è già stato annullato, Robin gli ha collegato l’altro movimento, o la cartella va controllata.',
+    'Non si può annullare: è già stato annullato, è cambiato dopo che Robin gli ha collegato l’altro movimento (lo scopo si cambia scollegandolo dalla riga «Riconciliati i giroconti» e confermandolo di nuovo), o la cartella va controllata.',
   'refused-change':
     'Non si può annullare: prima vanno annullate le modifiche fatte dopo su questa voce, o la cartella va controllata.',
   'undone-estimate': 'Annullato: le stime sono tornate com’erano prima.',

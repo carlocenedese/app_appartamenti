@@ -20,7 +20,9 @@ export interface TransferProposal {
   toAccountId: string;
   /** The candidate other legs, sorted. */
   legIds: string[];
-  reason: 'new-pair' | 'several-legs' | 'purpose-conflict';
+  reason: 'new-pair' | 'several-legs' | 'purpose-conflict' | 'undone';
+  /** The live transfer whose other leg the movement is, taken off by hand (plan 64). */
+  completes?: string;
   /** The purpose of the pair, when it has only one (several legs on a known pair). */
   purpose?: TransferPurpose;
 }
@@ -43,6 +45,8 @@ export function reconcileTransfers(input: {
   transactions: BankTransaction[];
   transfers: Transfer[];
   used: ReadonlySet<string>;
+  /** The movements of what a person took back: never automatic again (plan 64). */
+  undone?: ReadonlySet<string>;
 }): { transfers: TransferDraft[]; completed: Transfer[]; proposals: TransferProposal[] } {
   const accounts = input.accounts.filter((a) => a.deleted !== true);
   const ids = new Set(accounts.map((a) => a.id));
@@ -93,6 +97,21 @@ export function reconcileTransfers(input: {
         t.amount === Math.abs(tx.amount) &&
         Math.abs(daysBetween(t.date, tx.date)) <= TRANSFER_LEG_DAYS,
     );
+    if (half !== undefined && input.undone?.has(tx.id) === true) {
+      // Taken off by hand: to confirm again, never a second transfer.
+      proposals.push({
+        id: `p-giro-${tx.id}`,
+        transactionId: tx.id,
+        fromAccountId,
+        toAccountId,
+        legIds: [],
+        reason: 'undone',
+        purpose: half.purpose,
+        completes: half.id,
+      });
+      taken.add(tx.id);
+      continue;
+    }
     if (half !== undefined) {
       // The stored record with its other leg; the write gives it the next rev.
       completed.push({ ...half, [side]: tx.id });
@@ -119,7 +138,8 @@ export function reconcileTransfers(input: {
       ),
     ];
     const [purpose] = purposes;
-    if (purposes.length === 1 && purpose !== undefined && legIds.length <= 1) {
+    const undone = [tx.id, ...legIds].some((id) => input.undone?.has(id) === true);
+    if (purposes.length === 1 && purpose !== undefined && legIds.length <= 1 && !undone) {
       transfers.push(
         draftOf(
           tx,
@@ -141,7 +161,13 @@ export function reconcileTransfers(input: {
       toAccountId,
       legIds,
       reason:
-        purposes.length > 1 ? 'purpose-conflict' : legIds.length > 1 ? 'several-legs' : 'new-pair',
+        purposes.length > 1
+          ? 'purpose-conflict'
+          : legIds.length > 1
+            ? 'several-legs'
+            : undone
+              ? 'undone'
+              : 'new-pair',
       ...(purposes.length === 1 && purpose !== undefined ? { purpose } : {}),
     });
   }

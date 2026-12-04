@@ -14,6 +14,9 @@ import {
   SupplySchema,
   BankTransactionSchema,
   BillMatchSchema,
+  BillSchema,
+  HandConfirmationSchema,
+  InstalmentSchema,
   ImuYearSchema,
   MovementClassSchema,
   PaymentSchema,
@@ -35,6 +38,7 @@ import type {
 } from './model';
 import { payablesUsing } from './payable-store';
 import { recoveriesUsing } from './condo-store';
+import { legsTakenOff } from './taken-back';
 import { taxPaymentsUsing } from './tax-store';
 import { recordDependents } from './references';
 import type { RecordRef } from './references';
@@ -111,12 +115,17 @@ async function liveUsesOf(store: Store, transactionIds: readonly string[]): Prom
 }
 
 /** The operations whose undo brings back the use of a movement they took away by itself. */
-const CANCEL_KINDS = ['income.cancel-payment', 'outgoing.cancel-auto'];
+const CANCEL_KINDS = [
+  'income.cancel-payment',
+  'outgoing.cancel-auto',
+  'match.cancel-auto',
+  'transfer.cancel-auto',
+];
 
 /**
  * What stops the undo of the operation `operationId` (I2 of the final review of plan 3c): for an
- * `income.cancel-payment` or an `outgoing.cancel-auto`, the live records that give its movement
- * another use since (sorted ids: undo those first, as `has-dependents`); empty otherwise, and
+ * `income.cancel-payment`, `outgoing.cancel-auto`, `match.cancel-auto` or `transfer.cancel-auto`,
+ * the live records that give its movements (or, for a match, its items) another use since (sorted ids: undo those first, as `has-dependents`); empty otherwise, and
  * for an unknown operation (`undoOperation` says so). The journal only sees paths, so these
  * records on other paths are no dependents of it: every undo of such an operation asks here.
  * For an `imu.expected` (plan 3d), the live classes assigned to a rate of its year that the undo
@@ -273,15 +282,47 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
   const dependents = operation === undefined ? [] : await createdDependents(store, operation);
   if (dependents.length > 0) return dependents.map((r) => r.id).sort(compareText);
   if (operation === undefined || !CANCEL_KINDS.includes(operation.kind)) return [];
-  const movements = operation.changes.flatMap(({ before }) =>
-    typeof before === 'object' &&
-    before !== null &&
-    'transactionId' in before &&
-    typeof before.transactionId === 'string'
+  const movements = operation.changes.flatMap((change) => {
+    const { before } = change;
+    return typeof before === 'object' &&
+      before !== null &&
+      'transactionId' in before &&
+      typeof before.transactionId === 'string'
       ? [before.transactionId]
-      : [],
+      : legsTakenOff(change);
+  });
+  const uses = await liveUsesOf(store, movements);
+  const auto = ['match.cancel-auto', 'transfer.cancel-auto'].includes(operation.kind);
+  if (!auto) return uses;
+  // Plan 64: nor if what it brings back would point at a record no longer there,
+  const has = new Set(
+    [
+      ...(await loadAll(store, 'transaction', BankTransactionSchema)).records,
+      ...(await loadAll(store, 'account', AccountSchema)).records,
+      ...(await loadAll(store, 'bill', BillSchema)).records,
+      ...(await loadAll(store, 'instalment', InstalmentSchema)).records,
+    ].map((r) => r.id),
   );
-  return liveUsesOf(store, movements);
+  const gone = operation.changes
+    .flatMap(({ before }) => {
+      const t = TransferSchema.safeParse(before);
+      const m = BillMatchSchema.safeParse(before);
+      if (m.success) return [m.data.itemId, m.data.transactionId];
+      return t.success ? [t.data.fromAccountId, t.data.toAccountId, ...legsOf(t.data)] : [];
+    })
+    .filter((id) => !has.has(id));
+  // nor if its item was matched, or confirmed by hand, otherwise since.
+  const items = operation.changes.flatMap(({ before }) => {
+    const m = BillMatchSchema.safeParse(before);
+    return m.success && m.data.part === 'amount' ? [`${m.data.itemType} ${m.data.itemId}`] : [];
+  });
+  const paid = [
+    ...(await loadAll(store, 'match', BillMatchSchema)).records.filter(
+      (m) => m.part === 'amount' && m.confirmed && m.by !== 'assumed',
+    ),
+    ...(await loadAll(store, 'handConfirmation', HandConfirmationSchema)).records,
+  ].filter((r) => items.includes(`${r.itemType} ${r.itemId}`));
+  return [...new Set([...uses, ...gone, ...paid.map((r) => r.id)])].sort(compareText);
 }
 
 export type ExcludeMovementResult =

@@ -395,6 +395,12 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
     await leg('tx-g-out-3', 2, '2026-11-22', -5000);
     expect(await autoReconcile(io())).toMatchObject({ other: 1 });
     expect(await owedByTwo()).toBe(-15000);
+    // Plan 64: taken back, it is asked again and never written alone.
+    const run = (await recentOperations(store)).find((o) => o.automatic && o.undoable);
+    expect(await undoAutomatic(store, run?.id ?? '', who())).toBe('undone-run');
+    expect(await owedByTwo()).toBe(-10000);
+    expect((await giro('tx-g-out-3')).proposal.reason).toBe('undone');
+    expect(await autoReconcile(io())).toMatchObject({ other: 0 });
   });
 
   it('with several movements on the other account the person says which, or none', async () => {
@@ -934,6 +940,31 @@ describe('an outgoing to classify (plan 48)', () => {
     });
     // No class of the rule is live: it is the later change that holds it.
     expect(await undoAutomatic(store, first.id, who())).toBe('refused-class-change');
+  });
+
+  it('an automatic match is taken back: the debit is to classify, the bill waits (plan 64)', async () => {
+    await put('bill', {
+      id: 'b-1',
+      apartmentId: 'apt-1',
+      category: 'elettricita',
+      supplier: 'Fornitore Luce',
+      periodStart: '2026-10-01',
+      periodEnd: '2026-10-31',
+      dueDate: '2026-11-10',
+      amount: 5000,
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+      fileHash: 'hash-b-1',
+      filePath: 'Appartamento Uno/Bollette/b-1.pdf',
+    });
+    await debit('tx-luce', '2026-11-10', -5000, { description: 'ADDEBITO FORNITORE LUCE' });
+    expect(await autoReconcile(io())).toMatchObject({ matched: 1 });
+    const run = (await recentOperations(store)).find((o) => o.automatic && o.undoable);
+    expect(run?.summary).toMatch(/^Abbinate le voci/);
+    expect(await undoAutomatic(store, run?.id ?? '', who())).toBe('undone-run');
+    expect((await recentOperations(store)).find((o) => o.id === run?.id)?.undoable).toBe(false);
+    expect((await expense('tx-luce')).proposal.reason).toBe('undone');
+    expect(await autoReconcile(io())).toMatchObject({ matched: 0, other: 0 });
   });
 
   it('classified by hand, the debit is no longer matched to a bill registered after', async () => {

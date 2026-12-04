@@ -79,18 +79,20 @@ const INCOME_REASONS: Record<IncomeProposal['reason'], string> = {
   'not-present': "l'inquilino non era presente quel mese",
   'earlier-open': 'prima c’è un altro bonifico da rivedere',
   'not-covered': 'il mese non è coperto per intero dagli estratti',
-  undone: 'un pagamento di questo bonifico è stato annullato',
+  undone: 'un collegamento di questo bonifico è stato annullato',
 };
 const MATCH_REASONS: Record<MatchProposal['reason'], string> = {
   'no-supplier': 'il fornitore non è nella causale',
   'amount-differs': 'importo diverso',
   classified: 'il movimento era già classificato',
   'has-dependents': 'il movimento è già collegato ad altri dati',
+  undone: 'un collegamento automatico di questo movimento è stato annullato',
 };
 const TRANSFER_REASONS: Record<TransferProposal['reason'], string> = {
   'new-pair': 'nessuno scopo ricordato tra questi due conti in questo verso',
   'several-legs': 'più movimenti possibili sull’altro conto',
   'purpose-conflict': 'tra questi conti ci sono giroconti con scopi diversi',
+  undone: 'un collegamento automatico di questo movimento è stato annullato',
 };
 /** The purposes of a transfer, in the order of the choice, each with what it does to the balance. */
 const PURPOSES: Record<TransferPurpose, [label: string, effect: string]> = {
@@ -105,7 +107,7 @@ const OUTGOING_REASONS: Record<OutgoingProposal['reason'], string> = {
   'new-counterparty': 'Uscita · nessuna regola ricordata per questa controparte su questo conto',
   'no-counterparty': 'Uscita · senza controparte',
   'rule-conflict': 'Uscita · regole diverse ricordate per questa controparte',
-  undone: 'Uscita · una classificazione automatica è stata annullata',
+  undone: 'Uscita · un collegamento automatico è stato annullato',
   f24: 'F24 · sempre da confermare',
 };
 /** The kinds of an outgoing, in the order of the choice. */
@@ -345,7 +347,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
       const diff = Math.abs(row.amount) - p.expected;
       proposal.append(
         // Other than expected: the same shape as in «Bollette» (signs.ts).
-        p.reason === 'amount-differs'
+        p.reason === 'amount-differs' || (p.reason === 'undone' && diff !== 0)
           ? status('Importo diverso', 'partial')
           : status('Da confermare'),
         el(
@@ -355,7 +357,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         ),
       );
       // An instalment of another amount is never confirmed (the core refuses): no action.
-      const canMatch = !(p.itemType === 'instalment' && p.reason === 'amount-differs');
+      const canMatch = !(p.itemType === 'instalment' && diff !== 0);
       const match = el('button', 'btn btn-small btn-secondary', 'Abbina');
       match.type = 'button';
       match.setAttribute('aria-label', `Abbina a ${p.what}`);
@@ -947,10 +949,12 @@ function openTransfer(
       el(
         'p',
         'list-detail',
-        only === undefined
-          ? // Only what is known: none was found, and when the core ties one by itself.
-            `Robin non trova l’altro movimento negli estratti. Se l’altro estratto lo riporta come giroconto da questo conto, con lo stesso importo e una data entro ${String(TRANSFER_LEG_DAYS)} giorni da questo movimento, si collega da solo.`
-          : `Va insieme al movimento del ${day(only.date)} sull’altro conto.`,
+        p.completes === true
+          ? 'Completa un giroconto già registrato con l’altro movimento: il suo scopo diventa quello scelto qui.'
+          : only === undefined
+            ? // Only what is known: none was found, and when the core ties one by itself.
+              `Robin non trova l’altro movimento negli estratti. Se l’altro estratto lo riporta come giroconto da questo conto, con lo stesso importo e una data entro ${String(TRANSFER_LEG_DAYS)} giorni da questo movimento, si collega da solo.`
+            : `Va insieme al movimento del ${day(only.date)} sull’altro conto.`,
       ),
     );
   }
@@ -981,7 +985,7 @@ function openTransfer(
   const rememberLabel = el(
     'label',
     '',
-    'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello, senza «Annulla».',
+    'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello.',
   );
   rememberLabel.htmlFor = remember.id;
   const rememberRow = el('div', 'check-row');

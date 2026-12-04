@@ -6,7 +6,8 @@
  * operation (question 6); a class confirmed by hand stays and the match is a proposal.
  * Nothing is written while `checkConsistency` reports a problem (R113).
  */
-import { commitChange, writesBlocked } from './journal';
+import { commissionLinks } from './commission';
+import { commitChange, latestOperationByPath, readJournal, writesBlocked } from './journal';
 import {
   MATCH_WINDOW,
   expectedDebit,
@@ -41,6 +42,9 @@ import type {
   Instalment,
   MovementClass,
 } from './model';
+import { recoveriesUsing } from './condo-store';
+import { payablesUsing } from './payable-store';
+import { taxPaymentsUsing } from './tax-store';
 import { cents } from './money';
 import type { Cents } from './money';
 import { excludedIds, legsOf } from './movements';
@@ -49,6 +53,7 @@ import { splitSharedDebit } from './split';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
+import { takenBack } from './taken-back';
 import { compareText } from './text';
 
 export interface MatchProposal {
@@ -58,7 +63,7 @@ export interface MatchProposal {
   itemId: string;
   transactionId: string;
   /** `has-dependents`: the automatic class carries a recovery, a tax payment or a payable (U3). */
-  reason: 'no-supplier' | 'amount-differs' | 'classified' | 'has-dependents';
+  reason: 'no-supplier' | 'amount-differs' | 'classified' | 'has-dependents' | 'undone';
 }
 
 export type MatchRunResult =
@@ -90,6 +95,7 @@ const plural = (n: number, one: string, many: string): string =>
 async function loadMatchState(store: Store) {
   const all = { includeDeleted: true };
   const classes = (await loadAll(store, 'movementClass', MovementClassSchema, all)).records;
+  const matches = (await loadAll(store, 'match', BillMatchSchema, all)).records;
   const payments = live((await loadAll(store, 'payment', PaymentSchema, all)).records);
   const transfers = live((await loadAll(store, 'transfer', TransferSchema, all)).records);
   // U3: what leans on the class of a movement; replacing that class with a match would drop it
@@ -121,7 +127,9 @@ async function loadMatchState(store: Store) {
       (await loadAll(store, 'instalment', InstalmentSchema, all)).records,
     ),
     transactions: (await loadAll(store, 'transaction', BankTransactionSchema, all)).records,
-    matches: (await loadAll(store, 'match', BillMatchSchema, all)).records,
+    matches,
+    /** What a person took back (plan 64). */
+    takenBack: takenBack((await readJournal(store)).operations),
     classes,
     /** The live class of each movement. */
     classOf: new Map(live(classes).map((c) => [c.transactionId, c])),
@@ -217,6 +225,7 @@ export async function planMatch(store: Store) {
     window: MATCH_WINDOW,
     statementPeriods: statementPeriodsOf(state.accounts, state.statements),
     existing: state.matches,
+    takenBack: state.takenBack,
   });
   const saved = new Set(live(state.matches).map((m) => m.id));
   const fresh = result.matches.filter((m) => !saved.has(m.id));
@@ -243,7 +252,14 @@ export async function planMatch(store: Store) {
     ...fresh
       .filter((m) => !m.confirmed)
       .map((m) =>
-        proposal(m, m.amount === billAmount.get(m.itemId) ? 'no-supplier' : 'amount-differs'),
+        proposal(
+          m,
+          state.takenBack.movements.has(m.transactionId)
+            ? 'undone'
+            : m.amount === billAmount.get(m.itemId)
+              ? 'no-supplier'
+              : 'amount-differs',
+        ),
       ),
     ...automatic
       .filter((m) => m.part === 'amount' && blocked.has(refKey(m)))
@@ -439,6 +455,71 @@ export async function confirmMatch(
     matchIds: matches.map((m) => m.id),
     ...(amountDiffers.length > 0 ? { amountDiffers: amountDiffers.sort(compareText) } : {}),
   };
+}
+
+export type CancelMatchResult =
+  | { status: 'cancelled'; operationId: string }
+  | { status: 'refused'; reason: 'inconsistent-store' | 'unknown-match' | 'not-automatic' }
+  | { status: 'refused'; reason: 'has-dependents'; recordIds: string[] };
+
+/**
+ * Cancels an automatic match by itself (plan 64, as R121): a `match.cancel-auto` operation that
+ * deletes it with the other automatic matches of its debit (the items of a shared notice) and of
+ * the commissions of that debit, which `undoOperation` takes back. The pair is never matched
+ * again and the movement is never automatic again: another match or a class of it is to confirm.
+ * Automatic: a live match whose latest change is a `match.reconcile` (`not-automatic` otherwise).
+ * A recovery, a tax payment or a payable on the debit is `has-dependents`.
+ */
+export async function cancelAutomaticMatch(
+  store: Store,
+  id: string,
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<CancelMatchResult> {
+  const refuse = (reason: 'inconsistent-store' | 'unknown-match' | 'not-automatic') =>
+    ({ status: 'refused', reason }) as const;
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
+  const state = await loadMatchState(store);
+  const matches = live(state.matches);
+  const target = matches.find((m) => m.id === id);
+  if (target === undefined) return refuse('unknown-match');
+  const latest = latestOperationByPath((await readJournal(store)).operations);
+  const automatic = (m: BillMatch): boolean =>
+    latest.get(recordPath('match', m.id))?.kind === 'match.reconcile';
+  if (!automatic(target)) return refuse('not-automatic');
+  const transactions = live(state.transactions);
+  // As the matching linked them.
+  const links = commissionLinks(transactions.filter((t) => !state.used.has(t.id)));
+  const debitOf = (m: BillMatch): string =>
+    m.part === 'commission' ? (links.get(m.transactionId)?.id ?? m.transactionId) : m.transactionId;
+  const debit = debitOf(target);
+  const gone = matches.filter((m) => automatic(m) && debitOf(m) === debit);
+  const ids = [...new Set(gone.map((m) => m.transactionId))];
+  const recordIds = [
+    ...(await taxPaymentsUsing(store, ids)),
+    ...(await recoveriesUsing(store, ids)),
+    ...(await payablesUsing(store, ids)),
+  ].sort(compareText);
+  if (recordIds.length > 0) return { status: 'refused', reason: 'has-dependents', recordIds };
+  const apartmentId = transactions.find((t) => t.id === debit)?.apartmentId;
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'match.cancel-auto',
+      ...(apartmentId === undefined ? {} : { apartmentId }),
+      summary: 'Annullato un abbinamento automatico.',
+      changes: gone.map((m) => ({
+        path: recordPath('match', m.id),
+        before: m,
+        after: undefined,
+      })),
+    },
+    clock,
+    newId,
+  );
+  return { status: 'cancelled', operationId: operation.id };
 }
 
 export type ConfirmPastYearResult =
