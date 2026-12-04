@@ -136,6 +136,38 @@ describe('one form of fiscal year per apartment (plan 17, R310)', () => {
       status: 'saved',
     });
   });
+
+  it('refuses it with the condominium instalments too, never with the TARI (plan 60)', async () => {
+    const store = await withApartment();
+    const put = (id: string, kind: string, esercizio: string) =>
+      store.writeJsonAtomic(
+        recordPath('instalment', id),
+        recordSchemas.instalment.parse({
+          id,
+          v: 1,
+          rev: 1,
+          apartmentId: 'apt-a',
+          kind,
+          esercizio,
+          rateIndex: 1,
+          rateCount: 1,
+          dueDate: '2026-11-30',
+          rata: 20000,
+          quotaProprieta: 0,
+          conguaglioPrec: 0,
+          coversFrom: '2026-11',
+          coversTo: '2026-11',
+        }),
+      );
+    await put('tari-1', 'tari', '2026');
+    await put('ord-1', 'condominio', '2026-27');
+    expect(await save(store, { ...budget, esercizio: '2027' })).toEqual({
+      status: 'refused',
+      reason: 'esercizio-format',
+      documentIds: ['ord-1'],
+    });
+    expect(await save(store, budget, 'f')).toMatchObject({ status: 'saved' });
+  });
 });
 
 describe('documentQuotaConduttore (plan 8, task 3)', () => {
