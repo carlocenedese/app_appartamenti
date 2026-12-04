@@ -157,7 +157,7 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
   'unknown-transaction': 'Rifiutato: movimento sconosciuto o cancellato.',
   'already-classified': 'Rifiutato: il movimento è già escluso o classificato: annullarlo prima.',
   'unknown-item': 'Rifiutato: bolletta o rata sconosciuta o cancellata.',
-  'transaction-used': 'Rifiutato: il movimento è escluso, già pagato o classificato a mano.',
+  'transaction-used': 'Rifiutato: il movimento è escluso, già pagato o parte di un giroconto.',
   'duplicate-part': 'Rifiutato: la stessa parte compare due volte.',
   'invalid-group': 'Rifiutato: l’avviso comune della rata non è valido.',
   'invalid-matches': 'Rifiutato: le somme dell’abbinamento non tornano.',

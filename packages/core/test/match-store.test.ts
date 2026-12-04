@@ -306,6 +306,46 @@ describe('runMatch (plan 3c, task 3)', () => {
       pending: [],
     });
     expect(await snapshot(store)).toEqual(before);
+
+    // Plan 65: confirmed by a person, the match takes its place, and gives it back when undone.
+    const parts = [
+      {
+        itemType: 'bill' as const,
+        itemId: 'b-hera',
+        transactionId: 'tx-hera',
+        amount: cents(6300),
+        part: 'amount' as const,
+      },
+    ];
+    expect(await confirmMatch(store, { parts }, 'p1', clock, ids('c'))).toMatchObject({
+      status: 'confirmed',
+    });
+    expect((await classes(store))[0]?.deleted).toBe(true);
+    await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    expect((await classes(store))[0]?.deleted).not.toBe(true);
+  });
+
+  it('plan 65: a class that pays a rate of the IMU never yields to a match', async () => {
+    const store = await build({
+      bill: [bill('b-hera', 6300, '2027-03-10')],
+      transaction: [tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM')],
+      movementClass: [
+        hera({ kind: 'tasse', f24: true, imu: { f24Group: 'g', year: '2027', rateIndex: 1 } }),
+      ],
+    });
+    const parts = [
+      {
+        itemType: 'bill' as const,
+        itemId: 'b-hera',
+        transactionId: 'tx-hera',
+        amount: cents(6300),
+        part: 'amount' as const,
+      },
+    ];
+    expect(await confirmMatch(store, { parts }, 'p1', clock, ids('c'))).toEqual({
+      status: 'refused',
+      reason: 'class-has-dependents',
+    });
   });
 
   it('a debit with a live payment is not matched', async () => {
@@ -405,15 +445,6 @@ describe('confirmMatch (plan 3c, task 3)', () => {
     const store = await build({
       ...records(),
       transaction: [...records().transaction, tx('tx-c', '2027-01-13', -4000, 'BONIFICO')],
-      movementClass: [
-        {
-          ...base,
-          id: 'mc-tx-c',
-          transactionId: 'tx-c',
-          kind: 'altro',
-          apartmentId: 'app-a',
-        },
-      ],
     });
     await excludeMovement(
       store,
@@ -423,10 +454,6 @@ describe('confirmMatch (plan 3c, task 3)', () => {
       ids('x'),
     );
     const before = await snapshot(store);
-    expect(await confirm(store, [part('tx-a', 6000), part('tx-c', 3000)])).toEqual({
-      status: 'refused',
-      reason: 'transaction-used',
-    });
     expect(await confirm(store, [part('tx-a', 6000), part('tx-b', 4000)])).toEqual({
       status: 'refused',
       reason: 'transaction-used',

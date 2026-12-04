@@ -3,7 +3,8 @@
  * confirmation by hand, each one operation of the journal. Only confirmed matches are saved;
  * proposals, ambiguous items and items to verify are computed again at every run («Mie scelte» 6).
  * A new confirmed match on a movement classified by a rule takes its place in the same
- * operation (question 6); a class confirmed by hand stays and the match is a proposal.
+ * operation (question 6); a class confirmed by hand stays and the match is a proposal, which takes
+ * its place only when a person confirms it (plan 65).
  * Nothing is written while `checkConsistency` reports a problem (R113).
  */
 import { commissionLinks } from './commission';
@@ -146,13 +147,13 @@ type MatchState = Awaited<ReturnType<typeof loadMatchState>>;
 /** A class confirmed by hand (no rule): it stays, a match on its movement is a proposal. */
 const byHand = (c: MovementClass | undefined): boolean => c !== undefined && c.ruleId === undefined;
 
-/** The writes of the new matches, plus the deletion of the automatic classes they replace. */
+/** The writes of the new matches, plus the deletion of the classes they replace. */
 function changesOf(state: MatchState, written: BillMatch[]) {
   const stored = new Map(state.matches.map((m) => [m.id, m]));
   const yielded = [...new Set(written.map((m) => m.transactionId))]
     .flatMap((id) => {
       const c = state.classOf.get(id);
-      return c?.ruleId === undefined ? [] : [c];
+      return c === undefined ? [] : [c];
     })
     .sort((a, b) => compareText(a.id, b.id));
   const apartments = new Set(
@@ -336,10 +337,10 @@ function expectedOf(item: Bill | Instalment, instalments: Instalment[]): Cents |
  * Confirms by hand the matches of `parts` (several items, several movements), `by: 'manual'`, in
  * one `match.confirm` operation. The parts together with the confirmed matches already saved must
  * pass `validateMatches` on their items and movements (R2: the sums must add up). A movement that
- * is excluded, carries a live payment, is a leg of a live transfer or has a class confirmed by
- * hand is `transaction-used`; two
+ * is excluded, carries a live payment or is a leg of a live transfer is `transaction-used`; two
  * parts with the same match id are `duplicate-part`; an instalment of a shared notice that
- * `sharedGroupProblem` rejects is `invalid-group`; an automatic class yields as in `runMatch`.
+ * `sharedGroupProblem` rejects is `invalid-group`; the class of the movement yields, by hand or
+ * automatic (plan 65), but for the IMU rate of an F24 (`class-has-dependents`).
  * Refusals write nothing.
  */
 export async function confirmMatch(
@@ -370,12 +371,13 @@ export async function confirmMatch(
   if (input.parts.some((p) => txOf(p.transactionId) === undefined)) {
     return refuse('unknown-transaction');
   }
-  const used = (id: string) => state.used.has(id) || byHand(state.classOf.get(id));
-  if (input.parts.some((p) => used(p.transactionId))) return refuse('transaction-used');
-  // U3: an automatic class with a recovery, a tax payment or a payable on it never yields.
+  if (input.parts.some((p) => state.used.has(p.transactionId))) return refuse('transaction-used');
+  // U3: a class with a recovery, a tax payment or a payable on it never yields.
   if (
     input.parts.some(
-      (p) => state.classOf.has(p.transactionId) && state.dependents.has(p.transactionId),
+      (p) =>
+        state.classOf.get(p.transactionId)?.imu !== undefined ||
+        (state.classOf.has(p.transactionId) && state.dependents.has(p.transactionId)),
     )
   ) {
     return refuse('class-has-dependents');

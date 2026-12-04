@@ -21,7 +21,7 @@ export interface TransferProposal {
   /** The candidate other legs, sorted. */
   legIds: string[];
   reason: 'new-pair' | 'several-legs' | 'purpose-conflict' | 'undone';
-  /** The live transfer whose other leg the movement is, taken off by hand (plan 64). */
+  /** The live transfer whose other leg the movement, taken back by hand, is (plan 64). */
   completes?: string;
   /** The purpose of the pair, when it has only one (several legs on a known pair). */
   purpose?: TransferPurpose;

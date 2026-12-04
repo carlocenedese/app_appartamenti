@@ -465,7 +465,8 @@ export async function confirmBill(io: MovementsIo, row: MovementRow): Promise<Co
           itemType: row.proposal.itemType,
           itemId: row.proposal.itemId,
           transactionId: row.transactionId,
-          amount: Math.abs(row.amount) as Cents,
+          // Negative for a credit note.
+          amount: -row.amount as Cents,
           part: 'amount',
         },
       ],

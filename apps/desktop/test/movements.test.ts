@@ -306,7 +306,7 @@ describe('renderMovements', () => {
     button('Abbina').click();
     await flush();
     expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
-      'Il movimento è già usato altrove. Se è stato classificato a mano, annulla prima la classificazione da Notifiche.',
+      'Il movimento è già usato altrove: ricarica la pagina.',
     );
     expect(document.activeElement).toBe(button('Abbina'));
     expect(input.onDone).not.toHaveBeenCalled();

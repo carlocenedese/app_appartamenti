@@ -84,7 +84,7 @@ const INCOME_REASONS: Record<IncomeProposal['reason'], string> = {
 const MATCH_REASONS: Record<MatchProposal['reason'], string> = {
   'no-supplier': 'il fornitore non è nella causale',
   'amount-differs': 'importo diverso',
-  classified: 'il movimento era già classificato',
+  classified: 'abbinando, la classificazione data a mano viene tolta',
   'has-dependents': 'il movimento è già collegato ad altri dati',
   undone: 'un collegamento automatico di questo movimento è stato annullato',
 };
@@ -156,8 +156,9 @@ const REFUSALS: Record<string, string> = {
     'Per questa controparte c’è già una regola che comincia da questo giorno o dopo: conferma senza «Ricorda questa controparte».',
   'leg-not-allowed':
     'Quel movimento non può più essere l’altra parte di questo giroconto: ricarica la pagina.',
-  'transaction-used':
-    'Il movimento è già usato altrove. Se è stato classificato a mano, annulla prima la classificazione da Notifiche.',
+  'transaction-used': 'Il movimento è già usato altrove: ricarica la pagina.',
+  'class-has-dependents':
+    'Il movimento è collegato a una tassa, a una scadenza pagata o a un recupero: prima va tolto quel collegamento.',
   'invalid-matches': 'Le somme non tornano con gli altri abbinamenti di questa bolletta.',
   'inconsistent-store': 'La cartella va controllata: per ora non si scrive.',
 };
@@ -344,7 +345,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         action.append(choose);
       }
     } else if (p.kind === 'match') {
-      const diff = Math.abs(row.amount) - p.expected;
+      const diff = -row.amount - p.expected;
       proposal.append(
         // Other than expected: the same shape as in «Bollette» (signs.ts).
         p.reason === 'amount-differs' || (p.reason === 'undone' && diff !== 0)
@@ -572,7 +573,7 @@ function openExpense(
   const intro = el(
     'p',
     'list-detail',
-    'Dice di che cosa è la spesa e di quale appartamento. Non crea costi nel conguaglio e non registra pagamenti agli inquilini. Se è l’addebito di una bolletta o di una rata che Robin non ha ancora, aspetta il documento: classificato qui, poi non si abbina senza annullare la classificazione.',
+    'Dice di che cosa è la spesa e di quale appartamento. Non crea costi nel conguaglio e non registra pagamenti agli inquilini. Se è l’addebito di una bolletta o di una rata che Robin non ha ancora, puoi aspettare il documento: classificato qui, quando il documento arriva Robin propone di abbinarlo al posto della classificazione.',
   );
   // No kind is Robin's to choose: the one the core suggests only comes first.
   const kinds = (Object.keys(OUTGOING_KINDS) as OutgoingKind[]).sort(

@@ -967,7 +967,7 @@ describe('an outgoing to classify (plan 48)', () => {
     expect(await autoReconcile(io())).toMatchObject({ matched: 0, other: 0 });
   });
 
-  it('classified by hand, the debit is no longer matched to a bill registered after', async () => {
+  it('classified by hand, the debit is matched to a bill registered after only by a person (plan 65)', async () => {
     await debit('tx-luce', '2026-11-10', -5000, { description: 'ADDEBITO FORNITORE LUCE' });
     await confirmExpense(io(), await expense('tx-luce'), {
       kind: 'utenze',
@@ -989,12 +989,13 @@ describe('an outgoing to classify (plan 48)', () => {
       fileHash: 'hash-b-1',
       filePath: 'Appartamento Uno/Bollette/b-1.pdf',
     });
-    // Robin does not match it alone, and «Abbina» is refused: the panel and the refusal say so.
+    // Robin does not match it alone; «Abbina» takes the place of the class.
     expect(await autoReconcile(io())).toMatchObject({ matched: 0 });
     const row = await rowOf('tx-luce');
     if (row === undefined) throw new Error('no row');
     expect(row.proposal).toMatchObject({ kind: 'match', reason: 'classified' });
-    expect(await confirmBill(io(), row)).toEqual({ status: 'refused', reason: 'transaction-used' });
+    expect(await confirmBill(io(), row)).toEqual({ status: 'done' });
+    expect(await rowOf('tx-luce')).toBeUndefined();
   });
 
   it('a debit with a bill proposed keeps that row: one action for each row', async () => {
