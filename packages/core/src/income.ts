@@ -25,6 +25,7 @@ import { addDays, addMonths, daysBetween, lastDayOfMonth, monthsInPeriod } from 
 import type { ISODate, YearMonth } from './period';
 import { chooseRentMonth } from './rent-month';
 import { recordPath } from './store/records';
+import { takenBack } from './taken-back';
 import { compareText } from './text';
 
 /** Live and deleted records alike: the functions filter. */
@@ -307,6 +308,8 @@ export function reconcileIncome(
       if (!whole) undone.add(p.transactionId);
     }
   }
+  // Plan 64: so is the movement of an automatic match or transfer taken back.
+  for (const id of takenBack(input.operations).movements) undone.add(id);
   const credits = input.transactions
     .filter(
       (t) =>
@@ -475,7 +478,7 @@ export interface RentExcess {
 }
 
 /** shortcut: an advance looks 12 months ahead at most; a longer advance is a credit until then. */
-const ADVANCE_MONTHS = 12;
+export const ADVANCE_MONTHS = 12;
 
 export function rentExcesses(input: {
   tenancies: Tenancy[];

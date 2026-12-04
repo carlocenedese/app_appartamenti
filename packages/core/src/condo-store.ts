@@ -47,15 +47,15 @@ export type SaveCondoDocumentResult =
       status: 'refused';
       reason: 'inconsistent-store' | 'unknown-apartment' | 'invalid-document' | 'id-collision';
     }
-  /** The documents of the apartment with the other form (R310): the ones to correct, or this. */
+  /** The documents and instalments of the apartment with the other form (R310). */
   | { status: 'refused'; reason: 'esercizio-format'; documentIds: string[] };
 
 /**
  * Creates or replaces `condoc-<apartmentId>-<esercizio>-<kind>` (a new `rev`; a deleted one comes
  * back) in one `condo.document` operation. Refused: the apartment is not live, the schema refuses
  * the document or the fiscal year is not a safe file name part (`invalid-document`); a fiscal year
- * of another form than the other live documents of the apartment (`2026` beside `2025-26`): one
- * form per apartment (answer of user1, 17 November 2026, R310), `esercizio-format`.
+ * of another form than the other live documents and condominium instalments of the apartment
+ * (`2026` beside `2025-26`): one form per apartment (answer of user1, 17 November 2026, R310), `esercizio-format`.
  */
 export async function saveCondoDocument(
   store: Store,
@@ -80,14 +80,17 @@ export async function saveCondoDocument(
     await loadAll(store, 'condoDocument', CondoDocumentSchema, { includeDeleted: true })
   ).records;
   const before = docs.find((d) => d.id === id);
-  const otherForm = docs
+  const instalments = (await loadAll(store, 'instalment', InstalmentSchema)).records;
+  const otherForm = [
+    ...docs.filter((d) => d.deleted !== true),
+    ...instalments.filter((i) => i.kind === 'condominio'),
+  ]
     .filter(
-      (d) =>
-        d.deleted !== true &&
-        d.apartmentId === input.apartmentId &&
-        esercizioForm(d.esercizio) !== esercizioForm(input.esercizio),
+      (r) =>
+        r.apartmentId === input.apartmentId &&
+        esercizioForm(r.esercizio) !== esercizioForm(input.esercizio),
     )
-    .map((d) => d.id)
+    .map((r) => r.id)
     .sort(compareText);
   if (otherForm.length > 0) {
     return { status: 'refused', reason: 'esercizio-format', documentIds: otherForm };

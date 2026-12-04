@@ -1,0 +1,135 @@
+/* «Cerca» (Figma 19, plan 59): the field of the top bar and the dialog over the page. */
+.search-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spazio-12);
+  flex: 0 1 360px;
+  min-width: 0;
+  height: var(--pulsante-altezza-piccolo);
+  margin-left: auto;
+  padding: 0 var(--spazio-12);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-pulsante);
+  background: var(--neutri-superficie);
+  color: var(--testo-secondario);
+  font: inherit;
+  font-size: var(--tipo-voce);
+  cursor: pointer;
+}
+.search-open span {
+  white-space: nowrap;
+}
+.search-open span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-open:hover {
+  background: var(--neutri-incavo);
+}
+.search {
+  font-family: var(--carattere);
+  font-size: var(--tipo-corpo);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  width: min(640px, calc(100vw - 64px));
+  max-height: calc(100vh - 128px);
+  margin: 64px auto auto;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-grande);
+  background: var(--neutri-superficie);
+  color: var(--testo-primario);
+  overflow: hidden;
+}
+.search[open] {
+  display: flex;
+  flex-direction: column;
+}
+.search::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+  padding: var(--spazio-12) var(--spazio-16);
+  border-bottom: 1px solid var(--neutri-filo);
+}
+/* The ring of the field, under its whole bar. */
+.search-bar:has(input:focus-visible) {
+  box-shadow: inset 0 -2px 0 var(--fuoco);
+}
+.search-bar input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--spazio-6) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+.search-bar input::placeholder {
+  color: var(--testo-secondario);
+  opacity: 1;
+}
+.search-status,
+.search-foot {
+  flex: none;
+  margin: 0;
+  padding: var(--spazio-12) var(--spazio-16);
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}
+.search-foot {
+  border-top: 1px solid var(--neutri-filo);
+}
+.search-results {
+  overflow-y: auto;
+}
+.search-group {
+  padding-bottom: var(--spazio-12);
+}
+.search-group-title,
+.search-row {
+  display: block;
+  padding: var(--spazio-6) var(--spazio-16);
+}
+.search-group-title {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  font-weight: var(--peso-forte);
+}
+.search-row {
+  cursor: pointer;
+}
+.search-row[aria-selected='true'] {
+  background: var(--neutri-incavo);
+  box-shadow: inset 3px 0 0 var(--fuoco);
+}
+.search .list-detail {
+  display: block;
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}
+.search-more {
+  padding: var(--spazio-6) var(--spazio-16) 0;
+}
+/* Outside `.shell`, whose redraw would take the dialog away: the button has its own look. */
+.search-close {
+  flex: none;
+  padding: var(--spazio-6) var(--spazio-12);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-piccolo);
+  background: var(--neutri-incavo);
+  color: var(--testo-secondario);
+  font: inherit;
+  font-size: var(--tipo-piccolo);
+  cursor: pointer;
+}
+.search-close:focus-visible {
+  outline: 2px solid var(--fuoco);
+  outline-offset: 2px;
+}

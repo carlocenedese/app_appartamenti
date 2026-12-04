@@ -1,6 +1,6 @@
 # App desktop (Tauri 2)
 
-Scheletro dell'app: una finestra che mostra `App Bollette, motore <versione>`. La versione viene da
+Scheletro dell'app: una finestra che mostra `Robin, motore <versione>`. La versione viene da
 `@bollette/core`. Non ha ancora altre funzioni (arrivano con i piani 4 e seguenti).
 
 - `src/`, `index.html`: la pagina (TypeScript e Vite).

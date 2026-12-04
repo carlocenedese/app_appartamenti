@@ -141,6 +141,39 @@ describe('TauriStore: bytes', () => {
   });
 });
 
+describe('TauriStore: moveFile', () => {
+  it('moves a file, creating its folders, and never over another file', async () => {
+    const fs = new MemoryFs();
+    fs.dirs.add('/r');
+    const store = new TauriStore('/r', fs);
+    fs.put('/r/In/a.pdf', 'uno');
+    fs.put('/r/Dest/b.pdf', 'due');
+    expect(await store.moveFile('In/a.pdf', 'Dest/b.pdf')).toBe('file-exists');
+    expect(new TextDecoder().decode(fs.files.get('/r/Dest/b.pdf'))).toBe('due');
+    expect(await store.moveFile('In/a.pdf', 'Nuova/c.pdf')).toBe('moved');
+    expect(fs.files.has('/r/In/a.pdf')).toBe(false);
+    expect(new TextDecoder().decode(fs.files.get('/r/Nuova/c.pdf'))).toBe('uno');
+    expect(await store.moveFile('In/a.pdf', 'Nuova/d.pdf')).toBe('missing');
+    expect(await store.absolutePath('Nuova/c.pdf')).toBe('/r/Nuova/c.pdf');
+  });
+
+  it('says so when the rename fails after the name was taken', async () => {
+    const fs = new MemoryFs();
+    fs.dirs.add('/r');
+    fs.put('/r/In/a.pdf', 'uno');
+    const broken = new TauriStore(
+      '/r',
+      Object.assign(Object.create(fs) as MemoryFs, {
+        rename: () => Promise.reject(new Error('EBUSY')),
+      }),
+    );
+    expect(await broken.moveFile('In/a.pdf', 'Dest/a.pdf')).toBe('reserved-left');
+    expect(fs.files.has('/r/In/a.pdf')).toBe(true);
+    // The name was taken with an empty file, which stays (the app cannot delete).
+    expect(fs.files.get('/r/Dest/a.pdf')).toHaveLength(0);
+  });
+});
+
 describe('TauriStore: list', () => {
   it('gives the names of the files in a folder, sorted, without folders and temporary files', async () => {
     fs.put(`${ROOT}/dati/b.json`, '{}');

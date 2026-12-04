@@ -261,6 +261,74 @@ export class TauriStore implements Store {
     return 'written';
   }
 
+  /**
+   * Plan 31: moves the file `from` to `to` (paths relative to the root), creating the folders of
+   * `to`; never over anything already there (`file-exists`), never from a missing file
+   * (`missing`). R315: the PDF of a registered bill goes to its folder, an undo brings it back.
+   * The name `to` is first taken with an empty file created only if nothing is there (the
+   * plugin's `createNew`), then the rename replaces that empty file: what another program puts
+   * at `to` before is never overwritten. `reserved-left`: the rename failed after the name was
+   * taken, and the empty file stays (the app cannot delete).
+   * shortcut: something written into the empty file between the two steps would be replaced; a
+   * rename without replace needs a Rust command.
+   */
+  async moveFile(
+    from: string,
+    to: string,
+  ): Promise<'moved' | 'missing' | 'file-exists' | 'bad-default-folder' | 'reserved-left'> {
+    const source = await this.locate(from);
+    if (!(await this.fs.exists(source.file))) return 'missing';
+    const reserved = await this.writeNewFile(to, new Uint8Array());
+    if (reserved === 'write-interrupted') return 'reserved-left';
+    if (reserved !== 'written') return reserved;
+    const { file } = await this.locate(to);
+    try {
+      await this.fs.rename(source.file, file);
+    } catch {
+      return 'reserved-left';
+    }
+    return 'moved';
+  }
+
+  /**
+   * The `.docx` files of the folder, up to four folders deep (plan 61): paths relative to the root
+   * (NFC), sorted. Left out: the data folder, hidden and temporary files, the names the store does
+   * not accept, and the folders that cannot be read; links are not followed.
+   */
+  async findDocx(): Promise<string[]> {
+    const found = new Set<string>();
+    const walk = async (dir: string, rel: string, depth: number): Promise<void> => {
+      let entries;
+      try {
+        entries = await this.fs.readDir(dir);
+      } catch (error) {
+        if (rel === '') throw new FileAccessError('.', accessCode(error));
+        return;
+      }
+      for (const entry of entries) {
+        if (/^(?:[.~]|_app$)/.test(entry.name)) continue;
+        const path = `${rel}${entry.name.normalize('NFC')}`;
+        if (entry.isDirectory && depth < 4) {
+          await walk(`${dir}${this.sep}${entry.name}`, `${path}/`, depth + 1);
+        } else if (entry.isFile && /\.docx$/i.test(path)) {
+          try {
+            assertSafeRelPath(path);
+          } catch {
+            continue;
+          }
+          found.add(path);
+        }
+      }
+    };
+    await walk(this.root, '', 0);
+    return [...found].sort();
+  }
+
+  /** The absolute path of `path`, for the PDF reader (it accepts only paths inside the folder). */
+  async absolutePath(path: string): Promise<string> {
+    return (await this.locate(path)).file;
+  }
+
   /** As `FsStore.locate`: existing names in whatever spelling, then the rest as requested. */
   private async locate(path: string): Promise<{ rel: string; file: string }> {
     const rel = path.normalize('NFC');

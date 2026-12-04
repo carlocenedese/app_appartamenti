@@ -1,16 +1,22 @@
 /**
- * Settings of this machine only: which folder, «who am I», the language, the update switch and an
+ * Settings of this machine only: which folder, «who am I», the language, the theme, the update switch and an
  * unfinished group creation. They live in the app's config folder, never in the shared folder (design of plan 6,
  * choices 3 and 4).
  */
 import { appConfigDir, join } from '@tauri-apps/api/path';
-import { mkdir, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
+import { exists, mkdir, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { z } from 'zod';
 
-const MachineSettingsSchema = z.object({
+// Loose: a field written by a newer version is kept by every writer, not dropped.
+const MachineSettingsSchema = z.looseObject({
   folder: z.string().min(1).optional(),
   userId: z.string().min(1).optional(),
   language: z.string().min(1).optional(),
+  /**
+   * Light, dark or «Come il computer»; missing means light (REGOLE-FRONTEND §7). A value this
+   * version does not know reads as missing, so the folder and the rest are not forgotten with it.
+   */
+  theme: z.enum(['light', 'dark', 'system']).optional().catch(undefined),
   /**
    * The update check, the app's only network call: missing means on (R285); updates.ts reads it
    * raw, and a missing or corrupt file means off (R286).
@@ -18,7 +24,7 @@ const MachineSettingsSchema = z.object({
   checkUpdates: z.boolean().optional(),
   /** Ids fixed by «Crea gruppo» before writing, reused by a retry on the same folder. */
   pendingWorkspace: z
-    .object({
+    .looseObject({
       folder: z.string().min(1),
       workspaceId: z.string().min(1),
       userId: z.string().min(1),
@@ -30,6 +36,8 @@ export type MachineSettings = z.infer<typeof MachineSettingsSchema>;
 
 /** The one settings file, read and written whole. */
 export interface SettingsBackend {
+  /** Whether the file is there: tells «nothing saved yet» from a file that does not read. */
+  exists(): Promise<boolean>;
   readText(): Promise<string>;
   writeText(text: string): Promise<void>;
 }
@@ -44,6 +52,7 @@ const FILE = 'machine-settings.json';
  * (the folder is asked again). Write a temp file and rename if that turns out to matter.
  */
 export const tauriSettingsBackend: SettingsBackend = {
+  exists: async () => exists(await join(await appConfigDir(), FILE)),
   readText: async () => readTextFile(await join(await appConfigDir(), FILE)),
   writeText: async (text) => {
     const dir = await appConfigDir();
@@ -69,4 +78,19 @@ export async function saveMachineSettings(
 ): Promise<void> {
   const valid = MachineSettingsSchema.parse(settings);
   await backend.writeText(`${JSON.stringify(valid, null, 2)}\n`);
+}
+
+/**
+ * Changes some settings and keeps the others. A file that is there but does not read (no access,
+ * not JSON, another shape) is left alone and the call throws: writing over it would forget the
+ * folder and «who am I».
+ */
+export async function updateMachineSettings(
+  backend: SettingsBackend,
+  patch: MachineSettings,
+): Promise<void> {
+  const saved = (await backend.exists())
+    ? MachineSettingsSchema.parse(JSON.parse(await backend.readText()))
+    : {};
+  await saveMachineSettings(backend, { ...saved, ...patch });
 }

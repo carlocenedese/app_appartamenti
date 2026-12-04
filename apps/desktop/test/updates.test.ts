@@ -5,6 +5,7 @@ import type { UpdateBackend } from '../src/updates';
 
 let saved: string | undefined;
 const settings: SettingsBackend = {
+  exists: () => Promise.resolve(saved !== undefined),
   readText: () =>
     saved === undefined ? Promise.reject(new Error('missing')) : Promise.resolve(saved),
   writeText: (text) => {
@@ -214,6 +215,7 @@ describe('renderUpdatesPanel', () => {
 
   it('keeps the switch as it was when saving fails', async () => {
     const failing: SettingsBackend = {
+      exists: settings.exists,
       readText: settings.readText,
       writeText: () => Promise.reject(new Error('disk')),
     };
