@@ -11,12 +11,15 @@ import {
   TAX_DISCREPANCY_TOLERANCE,
   accountBalances,
   addMonths,
+  excelFilePath,
+  ownersFilePath,
   payableExpectedItems,
   scadenzario,
   taxTable,
   taxYearWarnings,
 } from '@bollette/core';
 import type { CondoData, CondoView } from './condo-data';
+import type { ExcelData } from './excel-data';
 import type { ModulesData } from './modules-data';
 import type {
   Account,
@@ -1045,6 +1048,27 @@ export function demoSettings(): SettingsData {
       ...DEMO_APARTMENTS.map(({ id, name }) => ({ apartmentId: id, name })),
     ],
     rates: [],
+  };
+}
+
+/** «Excel» with the fixed data: the files of the period of «Conguaglio», none made. */
+export function demoExcel(apartmentId: string, periodLabel?: string): ExcelData {
+  const data = demoSettlement(apartmentId, periodLabel);
+  if (data.status === 'period-refused') return { status: 'not-computable' };
+  if (data.status !== 'loaded') return { status: data.status };
+  const period = { label: data.view.label };
+  const apartment = { name: data.apartmentName };
+  return {
+    status: 'loaded',
+    view: {
+      apartmentId,
+      label: period.label,
+      periods: data.periods,
+      files: [
+        { owners: false, path: excelFilePath(apartment, period), exists: false },
+        { owners: true, path: ownersFilePath(apartment, period), exists: false },
+      ],
+    },
   };
 }
 

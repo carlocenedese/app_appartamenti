@@ -139,3 +139,21 @@
   margin: var(--spazio-6) 0 0;
   overflow-wrap: anywhere;
 }
+/* «Excel» (Figma 13, plan 62). */
+.excel-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spazio-12);
+}
+.excel-card > * {
+  margin: 0;
+}
+.excel-path {
+  overflow-wrap: anywhere;
+}
+.excel-state {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
+}
