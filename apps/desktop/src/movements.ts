@@ -84,7 +84,7 @@ const INCOME_REASONS: Record<IncomeProposal['reason'], string> = {
 const MATCH_REASONS: Record<MatchProposal['reason'], string> = {
   'no-supplier': 'il fornitore non è nella causale',
   'amount-differs': 'importo diverso',
-  classified: 'abbinando, la classificazione data a mano viene tolta',
+  classified: 'il movimento era già classificato',
   'has-dependents': 'il movimento è già collegato ad altri dati',
   undone: 'un collegamento automatico di questo movimento è stato annullato',
 };
@@ -354,7 +354,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         el(
           'span',
           'list-detail',
-          `${p.what} · ${formatEuro(p.expected)}${diff === 0 ? '' : ` (${diff > 0 ? '+' : '-'} ${formatEuro(Math.abs(diff) as Cents)})`} · ${MATCH_REASONS[p.reason]}`,
+          `${p.what} · ${formatEuro(p.expected)}${diff === 0 ? '' : ` (${diff > 0 ? '+' : '-'} ${formatEuro(Math.abs(diff) as Cents)})`} · ${MATCH_REASONS[p.reason]}${p.replacesClass === true ? '; abbinando, la classificazione data a mano viene tolta' : ''}`,
         ),
       );
       // An instalment of another amount is never confirmed (the core refuses): no action.
@@ -368,7 +368,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         input.onConfirmBill(row).then(
           (result) => {
             if (result.status === 'done') {
-              input.toast(`Abbinato a ${p.what}.`);
+              input.toast(`Abbinato a ${p.what}. Si annulla da Notifiche.`);
               input.onDone();
             } else {
               match.disabled = false;

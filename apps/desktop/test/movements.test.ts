@@ -152,7 +152,9 @@ describe('renderMovements', () => {
     button('Abbina').click();
     await flush();
     expect(input.onConfirmBill).toHaveBeenCalledWith(debit);
-    expect(input.toast).toHaveBeenCalledWith('Abbinato a Bolletta Fibra · ottobre 2026.');
+    expect(input.toast).toHaveBeenCalledWith(
+      'Abbinato a Bolletta Fibra · ottobre 2026. Si annulla da Notifiche.',
+    );
     expect(input.onDone).toHaveBeenCalledOnce();
   });
 

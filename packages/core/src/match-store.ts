@@ -65,6 +65,8 @@ export interface MatchProposal {
   transactionId: string;
   /** `has-dependents`: the automatic class carries a recovery, a tax payment or a payable (U3). */
   reason: 'no-supplier' | 'amount-differs' | 'classified' | 'has-dependents' | 'undone';
+  /** The movement has a class given by hand: confirming the match takes it away (plan 65). */
+  replacesClass?: true;
 }
 
 export type MatchRunResult =
@@ -237,7 +239,11 @@ export async function planMatch(store: Store) {
   );
   const dependentItems = new Set(
     automatic
-      .filter((m) => state.classOf.has(m.transactionId) && state.dependents.has(m.transactionId))
+      .filter(
+        (m) =>
+          state.classOf.get(m.transactionId)?.imu !== undefined ||
+          (state.classOf.has(m.transactionId) && state.dependents.has(m.transactionId)),
+      )
       .map(refKey),
   );
   for (const key of dependentItems) blocked.add(key);
@@ -248,6 +254,7 @@ export async function planMatch(store: Store) {
     ...ref(m),
     transactionId: m.transactionId,
     reason,
+    ...(byHand(state.classOf.get(m.transactionId)) ? { replacesClass: true as const } : {}),
   });
   const proposals = [
     ...fresh

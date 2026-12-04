@@ -237,6 +237,30 @@ export async function undoDependents(store: Store, operationId: string): Promise
   return operation === undefined ? [] : createdDependents(store, operation);
 }
 
+/**
+ * What stops the undo of a `match.confirm` (plan 65): a commission tied since to an item it
+ * matched, or another use of a movement whose class it brings back; sorted ids.
+ */
+async function matchUndoBlockers(store: Store, operation: Operation): Promise<string[]> {
+  const own = new Set<string>();
+  const items = new Set<string>();
+  const restored: string[] = [];
+  for (const { before, after } of operation.changes) {
+    const match = BillMatchSchema.safeParse(after);
+    if (match.success) {
+      own.add(match.data.id);
+      items.add(`${match.data.itemType} ${match.data.itemId}`);
+    }
+    const cls = MovementClassSchema.safeParse(before);
+    if (cls.success && cls.data.deleted !== true) restored.push(cls.data.transactionId);
+  }
+  const commissions = (await loadAll(store, 'match', BillMatchSchema)).records.filter(
+    (m) => m.part === 'commission' && m.by === 'auto' && items.has(`${m.itemType} ${m.itemId}`),
+  );
+  const ids = [...commissions.map((m) => m.id), ...(await liveUsesOf(store, restored))];
+  return [...new Set(ids)].filter((id) => !own.has(id)).sort(compareText);
+}
+
 export async function undoBlockedBy(store: Store, operationId: string): Promise<string[]> {
   const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
   // Plan 11: an undo that would take away the only stay of a tenant with payments or recoveries.
@@ -281,6 +305,7 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
   // stays... of an apartment, the classes of a rule, the contract of a stay or a deposit).
   const dependents = operation === undefined ? [] : await createdDependents(store, operation);
   if (dependents.length > 0) return dependents.map((r) => r.id).sort(compareText);
+  if (operation?.kind === 'match.confirm') return matchUndoBlockers(store, operation);
   if (operation === undefined || !CANCEL_KINDS.includes(operation.kind)) return [];
   const movements = operation.changes.flatMap((change) => {
     const { before } = change;

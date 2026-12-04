@@ -151,7 +151,7 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
   'invalid-supply':
     'Rifiutato: utenza non valida: etichetta vuota, o le quote degli appartamenti non fanno 100%.',
   'class-has-dependents':
-    'Rifiutato: la classificazione automatica del movimento ha un recupero, un pagamento di tasse o una scadenza pagata: decidere prima se vale la bolletta o il recupero.',
+    'Rifiutato: la classificazione del movimento paga una rata dell’IMU o ha un recupero, un pagamento di tasse o una scadenza pagata: decidere prima che cosa vale.',
   'movement-has-dependents':
     'Rifiutato: dei record dipendono da questo movimento: annullarli prima.',
   'unknown-transaction': 'Rifiutato: movimento sconosciuto o cancellato.',

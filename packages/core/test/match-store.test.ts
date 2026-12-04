@@ -301,6 +301,7 @@ describe('runMatch (plan 3c, task 3)', () => {
           itemId: 'b-hera',
           transactionId: 'tx-hera',
           reason: 'classified',
+          replacesClass: true,
         },
       ],
       pending: [],
@@ -321,8 +322,55 @@ describe('runMatch (plan 3c, task 3)', () => {
       status: 'confirmed',
     });
     expect((await classes(store))[0]?.deleted).toBe(true);
+    expect(await undoBlockedBy(store, 'c-1')).toEqual([]);
     await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
     expect((await classes(store))[0]?.deleted).not.toBe(true);
+  });
+
+  it('plan 65: says that a weaker proposal too would take the class away', async () => {
+    const store = await build({
+      bill: [
+        bill('b-diff', 5000, '2027-03-10'),
+        bill('b-name', 4000, '2027-03-10', 'Altro fornitore'),
+      ],
+      transaction: [
+        tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM'),
+        tx('tx-no', '2027-03-12', -4000, 'ADDEBITO'),
+      ],
+      movementClass: [hera(), hera({ id: 'mc-tx-no', transactionId: 'tx-no' })],
+    });
+    expect(await run(store)).toMatchObject({
+      written: 0,
+      proposals: [
+        { itemId: 'b-diff', reason: 'amount-differs', replacesClass: true },
+        { itemId: 'b-name', reason: 'no-supplier', replacesClass: true },
+      ],
+    });
+  });
+
+  it('plan 65: a commission tied since, or another use of the movement, holds the undo', async () => {
+    const store = await build({
+      bill: [bill('b-hera', 6300, '2027-03-10')],
+      transaction: [
+        { ...tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM'), dispCode: 'D1' },
+        { ...tx('tx-fee', '2027-03-12', -100), dispCode: 'D1' },
+      ],
+      movementClass: [hera()],
+    });
+    const parts = [
+      {
+        itemType: 'bill' as const,
+        itemId: 'b-hera',
+        transactionId: 'tx-hera',
+        amount: cents(6300),
+        part: 'amount' as const,
+      },
+    ];
+    await confirmMatch(store, { parts }, 'p1', clock, ids('c'));
+    expect(await run(store)).toMatchObject({ written: 1 });
+    expect(await undoBlockedBy(store, 'c-1')).toEqual(['m-bill-b-hera-commission-tx-fee']);
+    await cancelAutomaticMatch(store, 'm-bill-b-hera-commission-tx-fee', 'p1', clock, ids('x'));
+    expect(await undoBlockedBy(store, 'c-1')).toEqual([]);
   });
 
   it('plan 65: a class that pays a rate of the IMU never yields to a match', async () => {
@@ -342,6 +390,7 @@ describe('runMatch (plan 3c, task 3)', () => {
         part: 'amount' as const,
       },
     ];
+    expect(await run(store)).toMatchObject({ proposals: [{ reason: 'has-dependents' }] });
     expect(await confirmMatch(store, { parts }, 'p1', clock, ids('c'))).toEqual({
       status: 'refused',
       reason: 'class-has-dependents',
