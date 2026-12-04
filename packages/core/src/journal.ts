@@ -661,6 +661,15 @@ export function undoTargetOf(
   }
 }
 
+/** The paths changed by the operations of `kind` in force (never undone, or brought back). */
+export function pathsInForce(operations: readonly Operation[], kind: string): Set<string> {
+  return new Set(
+    operations
+      .filter((o) => o.kind === kind && undoTargetOf(operations, o) !== undefined)
+      .flatMap((o) => o.changes.map((c) => c.path)),
+  );
+}
+
 /** The operation with id `opId`; throws if there is none. */
 function locate(operations: readonly Operation[], opId: string): Operation {
   const operation = operations.find((candidate) => candidate.id === opId);

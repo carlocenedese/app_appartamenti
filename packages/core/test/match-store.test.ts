@@ -3,13 +3,17 @@ import {
   BillMatchSchema,
   MovementClassSchema,
   cents,
+  cancelAutomaticMatch,
   confirmMatch,
   excludeMovement,
   loadAll,
+  payerKeyOf,
+  planOutgoing,
   readJournal,
   recordPath,
   recordSchemas,
   runMatch,
+  undoBlockedBy,
   undoOperation,
 } from '../src/index';
 import type { ConfirmMatchInput, RecordKind } from '../src/index';
@@ -618,5 +622,149 @@ describe('confirmMatch (plan 3c, task 3)', () => {
       amountDiffers: ['b100'],
     });
     expect(await matches(store)).toMatchObject([{ amount: 10500, by: 'manual' }]);
+  });
+});
+
+describe('cancelAutomaticMatch (plan 64, R-G9)', () => {
+  const cancel = (store: MemoryStore, id: string, prefix = 'x') =>
+    cancelAutomaticMatch(store, id, 'p1', clock, ids(prefix));
+  const first = 'm-instalment-i-jan-amount-tx-jan';
+  const matched = async (more: Partial<Record<RecordKind, Rec[]>> = {}) => {
+    const store = await build({
+      instalment: instalments(),
+      transaction: [tx('tx-jan', '2027-01-22', -15000)],
+      ...more,
+    });
+    await run(store);
+    return store;
+  };
+
+  it('the item waits again and the pair is never matched again', async () => {
+    const store = await matched();
+    expect(await cancel(store, 'nope')).toEqual({ status: 'refused', reason: 'unknown-match' });
+    expect(await cancel(store, first)).toEqual({ status: 'cancelled', operationId: 'x-1' });
+    expect(await run(store, 's')).toMatchObject({
+      written: 0,
+      proposals: [],
+      pending: [
+        { itemType: 'instalment', itemId: 'i-jan' },
+        { itemType: 'instalment', itemId: 'i-mar' },
+      ],
+    });
+    // Undone, the match is back and stays.
+    expect(await undoBlockedBy(store, 'x-1')).toEqual([]);
+    await undoOperation(store, 'x-1', 'p1', clock, ids('u'));
+    expect((await matches(store)).filter((m) => m.deleted !== true)).toHaveLength(1);
+  });
+
+  it('the movement is matched to another item only by a person, and that holds the undo', async () => {
+    const store = await matched();
+    await cancel(store, first);
+    await store.writeJsonAtomic(
+      recordPath('bill', 'b-1'),
+      recordSchemas.bill.parse(bill('b-1', 15000, '2027-01-21', 'Condominio')),
+    );
+    expect(await run(store, 's')).toMatchObject({
+      written: 0,
+      proposals: [{ itemId: 'b-1', transactionId: 'tx-jan', reason: 'undone' }],
+    });
+    await confirmMatch(
+      store,
+      {
+        parts: [
+          {
+            itemType: 'bill',
+            itemId: 'b-1',
+            transactionId: 'tx-jan',
+            amount: cents(15000),
+            part: 'amount',
+          },
+        ],
+      },
+      'p1',
+      clock,
+      ids('k'),
+    );
+    expect(await undoBlockedBy(store, 'x-1')).toEqual(['m-bill-b-1-amount-tx-jan']);
+    expect(await cancel(store, 'm-bill-b-1-amount-tx-jan', 'y')).toEqual({
+      status: 'refused',
+      reason: 'not-automatic',
+    });
+  });
+
+  it('its item matched to another movement since holds the undo too', async () => {
+    const store = await matched();
+    await cancel(store, first);
+    await store.writeJsonAtomic(
+      recordPath('transaction', 'tx-2'),
+      recordSchemas.transaction.parse(tx('tx-2', '2027-01-23', -15000)),
+    );
+    expect(await run(store, 's')).toMatchObject({ written: 1 });
+    expect(await undoBlockedBy(store, 'x-1')).toEqual(['m-instalment-i-jan-amount-tx-2']);
+  });
+
+  it('goes with the other items of its debit and with the commission', async () => {
+    const shared = (weight: number) => ({
+      shared: { groupId: 'g', groupTotal: 30000, weight },
+    });
+    const store = await build({
+      instalment: [
+        instalment('i-a', '2027-01-20', 15000, shared(1)),
+        instalment('i-b', '2027-01-20', 15000, shared(1)),
+      ],
+      transaction: [
+        { ...tx('tx-jan', '2027-01-22', -30000), dispCode: 'D1' },
+        { ...tx('tx-fee', '2027-01-22', -100), dispCode: 'D1' },
+      ],
+    });
+    expect(await run(store)).toMatchObject({ written: 4 });
+    await cancel(store, 'm-instalment-i-a-commission-tx-fee');
+    expect((await matches(store)).every((m) => m.deleted === true)).toBe(true);
+    expect(await run(store, 's')).toMatchObject({ written: 0 });
+  });
+
+  it('a payable paid by its movement holds it', async () => {
+    const store = await matched();
+    await store.writeJsonAtomic(
+      recordPath('payable', 'scad-1'),
+      recordSchemas.payable.parse({
+        ...base,
+        id: 'scad-1',
+        apartmentId: 'app-a',
+        kind: 'altro',
+        dueDate: '2027-01-20',
+        paid: { date: '2027-01-22', transactionId: 'tx-jan' },
+      }),
+    );
+    expect(await cancel(store, first)).toEqual({
+      status: 'refused',
+      reason: 'has-dependents',
+      recordIds: ['scad-1'],
+    });
+  });
+
+  it('the movement is never classified by a rule again: it is to review', async () => {
+    const store = await matched({
+      instalment: [instalment('i-jan', '2027-01-20')],
+      transaction: [
+        { ...tx('tx-jan', '2027-01-22', -15000), counterparty: { name: 'Amministratore' } },
+      ],
+    });
+    const key = payerKeyOf({ name: 'Amministratore' });
+    await store.writeJsonAtomic(
+      recordPath('movementRule', 'rule-1'),
+      recordSchemas.movementRule.parse({
+        ...base,
+        id: 'rule-1',
+        direction: 'out',
+        accountId: 'acc-b',
+        key,
+        kind: 'condominio',
+        apartmentId: 'app-a',
+      }),
+    );
+    await cancel(store, first);
+    const plan = await planOutgoing(store);
+    expect(plan.proposals).toMatchObject([{ transactionId: 'tx-jan', reason: 'undone' }]);
   });
 });

@@ -401,7 +401,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     // Remembered unless the person says «only this once», as on the command line.
     expect((field('giro-ricorda') as HTMLInputElement).checked).toBe(true);
     expect(effect().querySelector('label[for=giro-ricorda]')?.textContent).toBe(
-      'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello, senza «Annulla».',
+      'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello.',
     );
     button('Conferma il giroconto').click();
     await flush();

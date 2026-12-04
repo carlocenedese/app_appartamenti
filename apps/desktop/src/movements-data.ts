@@ -146,6 +146,8 @@ export type Proposal =
       to: string;
       /** The movements of the other account that may be its other side. */
       legs: { id: string; date: ISODate; description: string }[];
+      /** It gives its other movement back to a transfer already there (plan 64). */
+      completes?: true;
       /** The purpose the pair already has, when it has one only. */
       purpose?: TransferPurpose;
       /** Two accounts of one apartment: no purpose makes it count in «Saldo tra conti». */
@@ -331,6 +333,7 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
         const leg = transactions.find((t) => t.id === id);
         return { id, date: leg?.date ?? tx.date, description: leg?.description ?? '' };
       }),
+      ...(p.completes === undefined ? {} : { completes: true as const }),
       ...(p.purpose === undefined ? {} : { purpose: p.purpose }),
       sameFlat:
         flatOf(p.fromAccountId) !== undefined && flatOf(p.fromAccountId) === flatOf(p.toAccountId),

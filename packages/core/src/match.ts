@@ -31,11 +31,14 @@
 import { BillMatchSchema } from './model';
 import type { Account, BankTransaction, Bill, BillMatch, Instalment, Statement } from './model';
 import { commissionLinks, commissionParts } from './commission';
+import { pathsInForce } from './journal';
+import type { Operation } from './journal';
 import { cents } from './money';
 import type { Cents } from './money';
 import { daysBetween } from './period';
 import type { ISODate } from './period';
 import { splitSharedDebit } from './split';
+import { recordPath } from './store/records';
 import { compareText as byText, foldText } from './text';
 
 export type MatchItemType = BillMatch['itemType'];
@@ -62,6 +65,11 @@ export interface MatchInput {
    * B1 are dropped and computed again.
    */
   existing: BillMatch[];
+  /**
+   * Automatic matches cancelled by themselves (plan 64): never made again, and their movements
+   * are matched to another item only as a proposal.
+   */
+  cancelled?: readonly BillMatch[];
 }
 
 export interface MatchResult {
@@ -296,6 +304,17 @@ export const matchId = (
   transactionId: string,
 ): string => `m-${item.itemType}-${item.itemId}-${part}-${transactionId}`;
 
+/** The deleted `matches` an operation in force cancelled by itself (`cancelAutomaticMatch`). */
+export function cancelledMatches(
+  matches: readonly BillMatch[],
+  operations: readonly Operation[],
+): BillMatch[] {
+  const deleted = matches.filter((m) => m.deleted === true);
+  if (deleted.length === 0) return [];
+  const paths = pathsInForce(operations, 'match.cancel-auto');
+  return deleted.filter((m) => paths.has(recordPath('match', m.id)));
+}
+
 /** Days a debit may come before and after the due date (R30). */
 export const MATCH_WINDOW = { daysBefore: 5, daysAfter: 10 } as const;
 
@@ -393,15 +412,24 @@ export function matchToTransactions(input: MatchInput): MatchResult {
     const days = daysBetween(t.date, node.ref);
     return t.apartmentId === node.account && -daysBefore <= days && days <= daysAfter;
   };
+  const cancelled = input.cancelled ?? [];
+  const cancelledPairs = new Set(cancelled.map((m) => matchId(m, 'amount', m.transactionId)));
+  const reviewed = new Set(cancelled.map((m) => m.transactionId));
+  const isCancelled = (node: ItemNode, t: BankTransaction): boolean =>
+    node.members.some((member) => cancelledPairs.has(matchId(member, 'amount', t.id)));
   const isExact = (node: ItemNode, t: BankTransaction): boolean =>
-    node.expected !== 0 && t.amount === -node.expected && inWindow(node, t);
+    node.expected !== 0 &&
+    t.amount === -node.expected &&
+    inWindow(node, t) &&
+    !isCancelled(node, t);
   // Another amount: bills only (a supplier to look for).
   const isOther = (node: ItemNode, t: BankTransaction): boolean =>
     node.supplier !== undefined &&
     Math.sign(t.amount) === -Math.sign(node.expected) &&
     t.amount !== -node.expected &&
     namesSupplier(node.supplier, t) &&
-    inWindow(node, t);
+    inWindow(node, t) &&
+    !isCancelled(node, t);
 
   const ambiguous: Solution['ambiguous'] = [];
   /** Exact matches, then proposals of another amount; the movements and items it touched. */
@@ -410,7 +438,8 @@ export function matchToTransactions(input: MatchInput): MatchResult {
     for (const [node, t] of exact.pairs) {
       // R2: the supplier must be in the description. Without it (a bill only) the pair is a
       // proposal for a person to confirm, not an automatic match.
-      const confirmed = node.supplier === undefined || namesSupplier(node.supplier, t);
+      const confirmed =
+        !reviewed.has(t.id) && (node.supplier === undefined || namesSupplier(node.supplier, t));
       for (const member of node.members) {
         created.push(makeMatch(member, 'amount', t, member.amount, confirmed, 'auto'));
       }

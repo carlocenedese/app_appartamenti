@@ -395,6 +395,12 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
     await leg('tx-g-out-3', 2, '2026-11-22', -5000);
     expect(await autoReconcile(io())).toMatchObject({ other: 1 });
     expect(await owedByTwo()).toBe(-15000);
+    // Plan 64: taken back, it is asked again and never written alone.
+    const run = (await recentOperations(store)).find((o) => o.automatic && o.undoable);
+    expect(await undoAutomatic(store, run?.id ?? '', who())).toBe('undone-run');
+    expect(await owedByTwo()).toBe(-10000);
+    expect((await giro('tx-g-out-3')).proposal.reason).toBe('undone');
+    expect(await autoReconcile(io())).toMatchObject({ other: 0 });
   });
 
   it('with several movements on the other account the person says which, or none', async () => {
