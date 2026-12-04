@@ -6,6 +6,8 @@
 import {
   DATA_FORMAT,
   DEFAULT_IMU_TOLERANCE_BP,
+  MODULE_KINDS,
+  MODULE_TITLES,
   TAX_DISCREPANCY_TOLERANCE,
   accountBalances,
   addMonths,
@@ -15,6 +17,7 @@ import {
   taxYearWarnings,
 } from '@bollette/core';
 import type { CondoData, CondoView } from './condo-data';
+import type { ModulesData } from './modules-data';
 import type {
   Account,
   Apartment,
@@ -1042,6 +1045,18 @@ export function demoSettings(): SettingsData {
       ...DEMO_APARTMENTS.map(({ id, name }) => ({ apartmentId: id, name })),
     ],
     rates: [],
+  };
+}
+
+/** «Moduli» with the fixed data: the forms, and no stay to write one for. */
+export function demoModules(apartmentId: string): ModulesData {
+  return {
+    status: 'loaded',
+    view: {
+      apartmentId,
+      stays: [],
+      forms: MODULE_KINDS.map((kind) => ({ kind, title: MODULE_TITLES[kind] })),
+    },
   };
 }
 

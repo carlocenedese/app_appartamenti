@@ -3,15 +3,17 @@
  * file), the file for the commercialista and the forms filled from the owners' Word templates,
  * with the same bytes as `pnpm excel` and `pnpm moduli`. The core builds them
  * (`commands/documents.ts`); they go to their default path inside the picked folder, through
- * `TauriStore`, never over an existing file. No screen calls them yet.
+ * `TauriStore`, never over an existing file.
  *
  * Results carry reason codes and fields, never the command line's `message` (R387, R405).
  */
 import {
   CommandStop,
+  ADVANCE_NOTE,
   DOCX_LIMITS,
   commandRefusal,
   conguaglioExcelCommand,
+  docxPlaceholders,
   inflateAhead,
   moduleCommand,
   refuseNewerData,
@@ -176,6 +178,70 @@ export async function inflateRawStream(
   return out;
 }
 
+/** The template at `path` (relative to the picked folder), checked and ready to be read. */
+async function readTemplate(store: TauriStore, path: string) {
+  if (!path.toLowerCase().endsWith('.docx')) throw invalid('bad-template-file');
+  let template: Uint8Array;
+  try {
+    template = await store.readBytes(path);
+  } catch {
+    throw invalid('bad-template-file');
+  }
+  // R407: after the read; checking before would need the `fs:allow-stat` permission.
+  if (template.length > DOCX_LIMITS.templateBytes) throw invalid('template-too-large');
+  return { template, inflateRaw: await inflateAhead(template, inflateRawStream) };
+}
+
+/** What a template needs: the fields Robin fills, the ones left to write (plan 61). */
+export type PreparedModulo =
+  | { status: 'ready'; filled: string[]; asked: string[]; note: boolean }
+  | Exclude<DocumentResult, { status: 'written' }>;
+
+/**
+ * As `writeModulo` with no value, writing nothing: the fields the records leave out are the ones
+ * to ask. `note`: the template prints the note of an advance typed by hand.
+ */
+export async function prepareModulo(
+  store: TauriStore,
+  args: { kind: ModuleKind; tenancyId: string; templatePath: string; today: string },
+): Promise<PreparedModulo> {
+  let fields: string[] = [];
+  const result = await run(async () => {
+    await refuseNewerData(store);
+    const { template, inflateRaw } = await readTemplate(store, args.templatePath);
+    const placeholders = docxPlaceholders(template, inflateRaw);
+    if (placeholders.status === 'ok') fields = placeholders.fields;
+    const { path } = await moduleCommand(store, {
+      kind: args.kind,
+      tenancyId: args.tenancyId,
+      template,
+      supplied: {},
+      today: args.today,
+      inflateRaw,
+    });
+    // Before any value is typed.
+    if (path === undefined) throw rejected('no-tenant-folder');
+    return { status: 'written', path };
+  });
+  const asked =
+    result.status === 'written'
+      ? []
+      : result.status !== 'failed' && result.reason === 'missing-fields'
+        ? (result.fields as string[])
+        : undefined;
+  if (asked === undefined) return result as Exclude<DocumentResult, { status: 'written' }>;
+  // R312: without the contract's advance, one typed by hand needs a note the template prints.
+  if (asked.includes('acconto_spese_mensile') && !fields.includes(ADVANCE_NOTE)) {
+    return { status: 'rejected', reason: 'advance-without-note' };
+  }
+  return {
+    status: 'ready',
+    filled: fields.filter((f) => !asked.includes(f)),
+    asked: asked.filter((f) => f !== ADVANCE_NOTE),
+    note: fields.includes(ADVANCE_NOTE),
+  };
+}
+
 /**
  * A form of `kind` for the tenancy `tenancyId`, from the Word template at `templatePath` (relative
  * to the picked folder), to `<Appartamento>/Contratti/<Inquilino>/<AAAA-MM-GG>_<modulo>.docx`.
@@ -193,15 +259,7 @@ export function writeModulo(
 ): Promise<DocumentResult> {
   return run(async () => {
     await refuseNewerData(store);
-    if (!args.templatePath.toLowerCase().endsWith('.docx')) throw invalid('bad-template-file');
-    let template: Uint8Array;
-    try {
-      template = await store.readBytes(args.templatePath);
-    } catch {
-      throw invalid('bad-template-file');
-    }
-    // R407: after the read; checking before would need the `fs:allow-stat` permission.
-    if (template.length > DOCX_LIMITS.templateBytes) throw invalid('template-too-large');
+    const { template, inflateRaw } = await readTemplate(store, args.templatePath);
     const supplied = suppliedValues(args.values ?? {});
     const result = await moduleCommand(store, {
       kind: args.kind,
@@ -209,7 +267,7 @@ export function writeModulo(
       template,
       supplied,
       today: args.today,
-      inflateRaw: await inflateAhead(template, inflateRawStream),
+      inflateRaw,
     });
     if (result.path === undefined) throw rejected('no-tenant-folder');
     return write(store, result.path, result);

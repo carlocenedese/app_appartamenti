@@ -62,6 +62,11 @@ export async function pickFolder(): Promise<string | null> {
   return open({ directory: true, recursive: true, multiple: false });
 }
 
+/** Asks for a Word template; `null` when the user cancels. */
+export async function pickDocx(): Promise<string | null> {
+  return open({ multiple: false, filters: [{ name: 'Word', extensions: ['docx'] }] });
+}
+
 /**
  * True for a folder too broad to be the folder of a group: a root (`/`, `C:\`, `~`, a network
  * share `\\server\share`), a home folder (`/Users/<name>`, `/home/<name>`, `C:\Users\<name>`,
@@ -288,6 +293,15 @@ export class TauriStore implements Store {
       return 'reserved-left';
     }
     return 'moved';
+  }
+
+  /** The path inside the folder of an absolute path (NFC), or nothing when it is outside. */
+  relativePath(absolute: string): string | undefined {
+    const inside = `${this.root.normalize('NFC')}${this.sep}`;
+    const path = absolute.normalize('NFC');
+    return path.startsWith(inside)
+      ? path.slice(inside.length).replaceAll(this.sep, '/')
+      : undefined;
   }
 
   /** The absolute path of `path`, for the PDF reader (it accepts only paths inside the folder). */
