@@ -147,6 +147,17 @@ describe('renderMovements', () => {
     expect(rows.map((r) => r.querySelectorAll('td.action button').length)).toEqual([1, 1]);
   });
 
+  it('says before matching that the class given by hand goes away', () => {
+    const at = (over: Record<string, unknown>) => {
+      input.rows = [{ ...debit, proposal: { ...debit.proposal, ...over } } as MovementRow];
+      draw();
+      return outlet.textContent;
+    };
+    const says = 'abbinando, la classificazione data a mano viene tolta';
+    expect(at({ replacesClass: true })).toContain(says);
+    expect(at({})).not.toContain(says);
+  });
+
   it('matches a debit to its bill', async () => {
     draw();
     button('Abbina').click();

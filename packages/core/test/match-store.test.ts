@@ -115,6 +115,14 @@ const matches = async (store: MemoryStore) =>
   (await loadAll(store, 'match', BillMatchSchema, { includeDeleted: true })).records;
 const classes = async (store: MemoryStore) =>
   (await loadAll(store, 'movementClass', MovementClassSchema, { includeDeleted: true })).records;
+const apartment = {
+  ...base,
+  id: 'app-a',
+  name: 'A',
+  locatore: 'P',
+  posti: 1,
+  annualitaStart: { month: 10, day: 1 },
+};
 const hera = (extra = {}) => ({
   ...base,
   id: 'mc-tx-hera',
@@ -289,6 +297,7 @@ describe('runMatch (plan 3c, task 3)', () => {
 
   it('question 6: a class confirmed by hand stays, the match becomes a proposal', async () => {
     const store = await build({
+      apartment: [apartment],
       bill: [bill('b-hera', 6300, '2027-03-10')],
       transaction: [tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM')],
       movementClass: [hera()],
@@ -351,8 +360,9 @@ describe('runMatch (plan 3c, task 3)', () => {
     });
   });
 
-  it('plan 65: a commission tied since, or another use of the movement, holds the undo', async () => {
+  it('plan 65: a commission tied since, or an apartment no longer there, holds the undo', async () => {
     const store = await build({
+      apartment: [apartment],
       bill: [bill('b-hera', 6300, '2027-03-10')],
       transaction: [
         { ...tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM'), dispCode: 'D1' },
@@ -374,6 +384,9 @@ describe('runMatch (plan 3c, task 3)', () => {
     expect(await undoBlockedBy(store, 'c-1')).toEqual(['m-bill-b-hera-commission-tx-fee']);
     await cancelAutomaticMatch(store, 'm-bill-b-hera-commission-tx-fee', 'p1', clock, ids('x'));
     expect(await undoBlockedBy(store, 'c-1')).toEqual([]);
+    const gone = { ...apartment, deleted: true };
+    await store.writeJsonAtomic(recordPath('apartment', 'app-a'), gone);
+    expect(await undoBlockedBy(store, 'c-1')).toEqual(['app-a']);
   });
 
   it('plan 65: a class that pays a rate of the IMU never yields to a match', async () => {
@@ -393,7 +406,9 @@ describe('runMatch (plan 3c, task 3)', () => {
         part: 'amount' as const,
       },
     ];
-    expect(await run(store)).toMatchObject({ proposals: [{ reason: 'has-dependents' }] });
+    const result = await run(store);
+    expect(result).toMatchObject({ proposals: [{ reason: 'has-dependents' }] });
+    expect(JSON.stringify(result)).not.toContain('replacesClass');
     expect(await confirmMatch(store, { parts }, 'p1', clock, ids('c'))).toEqual({
       status: 'refused',
       reason: 'class-has-dependents',

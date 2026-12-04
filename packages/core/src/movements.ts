@@ -128,6 +128,7 @@ const CANCEL_KINDS = [
  * the live records that give its movements (or, for a match, its items) another use since (sorted ids: undo those first, as `has-dependents`); empty otherwise, and
  * for an unknown operation (`undoOperation` says so). The journal only sees paths, so these
  * records on other paths are no dependents of it: every undo of such an operation asks here.
+ * For a `match.confirm` (plan 65), `matchUndoBlockers`.
  * For an `imu.expected` (plan 3d), the live classes assigned to a rate of its year that the undo
  * would take away or change in group or number of rates (`imuDependents`). For any operation
  * that wrote a live class (plan 9), the live payables paid by its movement, then (plan 10) the live
@@ -239,12 +240,14 @@ export async function undoDependents(store: Store, operationId: string): Promise
 
 /**
  * What stops the undo of a `match.confirm` (plan 65): a commission tied since to an item it
- * matched, or another use of a movement whose class it brings back; sorted ids.
+ * matched (by any debit: on the safe side), another use of a movement whose class it brings back,
+ * or the apartment of that class no longer there; sorted ids.
  */
 async function matchUndoBlockers(store: Store, operation: Operation): Promise<string[]> {
   const own = new Set<string>();
   const items = new Set<string>();
   const restored: string[] = [];
+  const apartments: string[] = [];
   for (const { before, after } of operation.changes) {
     const match = BillMatchSchema.safeParse(after);
     if (match.success) {
@@ -252,12 +255,22 @@ async function matchUndoBlockers(store: Store, operation: Operation): Promise<st
       items.add(`${match.data.itemType} ${match.data.itemId}`);
     }
     const cls = MovementClassSchema.safeParse(before);
-    if (cls.success && cls.data.deleted !== true) restored.push(cls.data.transactionId);
+    if (cls.success && cls.data.deleted !== true) {
+      restored.push(cls.data.transactionId);
+      if (cls.data.apartmentId !== undefined) apartments.push(cls.data.apartmentId);
+    }
   }
   const commissions = (await loadAll(store, 'match', BillMatchSchema)).records.filter(
     (m) => m.part === 'commission' && m.by === 'auto' && items.has(`${m.itemType} ${m.itemId}`),
   );
-  const ids = [...commissions.map((m) => m.id), ...(await liveUsesOf(store, restored))];
+  const has = new Set(
+    (await loadAll(store, 'apartment', ApartmentSchema)).records.map((a) => a.id),
+  );
+  const ids = [
+    ...commissions.map((m) => m.id),
+    ...(await liveUsesOf(store, restored)),
+    ...apartments.filter((id) => !has.has(id)),
+  ];
   return [...new Set(ids)].filter((id) => !own.has(id)).sort(compareText);
 }
 

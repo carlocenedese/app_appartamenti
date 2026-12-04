@@ -525,7 +525,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-match':
     'Annullato: il movimento torna in Da rivedere, o con la classificazione che aveva.',
   'refused-match':
-    'Non si può annullare: è già stato annullato, il movimento o la sua commissione sono stati usati dopo (annulla prima quelle righe), il periodo è chiuso, o la cartella va controllata.',
+    'Non si può annullare: è già stato annullato, il movimento o la sua commissione sono stati usati dopo (annulla prima quelle righe: annullare «Abbinate le voci» toglie tutti gli abbinamenti di quell’apertura), il periodo è chiuso, o la cartella va controllata.',
   'refused-giro':
     'Non si può annullare: è già stato annullato, è cambiato dopo che Robin gli ha collegato l’altro movimento (lo scopo si cambia scollegandolo dalla riga «Riconciliati i giroconti» e confermandolo di nuovo), o la cartella va controllata.',
   'refused-change':
