@@ -194,6 +194,22 @@ describe('loadSettlementData', () => {
     });
   });
 
+  it('rule 7: the cedolare on the rents collected, only with the rate of the contract', async () => {
+    expect((await load()).view.cedolare).toBeUndefined();
+    put('contract', {
+      id: 'c1',
+      apartmentId: 'a1',
+      type: '1+1',
+      start: '2025-10',
+      end: '2027-09',
+      settlement: 'annuale',
+      taxRegime: 'cedolare',
+      cedolareRateBp: 1000,
+    });
+    // 18 months of 400,00 collected, without the flat charge.
+    expect((await load()).view.cedolare).toBe(72000);
+  });
+
   it('a payment to a tenant of a closed period is not taken back from Notifiche (plan 54)', async () => {
     const payment = {
       id: 'pay-tx-9-1',

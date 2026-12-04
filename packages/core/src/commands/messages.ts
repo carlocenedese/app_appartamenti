@@ -277,6 +277,8 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
   'invalid-rate': 'Rifiutato: anno o tasso non validi.',
   'deposit-return-draft':
     'Prospetto con le date, i tassi e il conguaglio indicati: da controllare prima dell’invio.',
+  'bills-missing':
+    'Mesi senza bolletta: non sono nel conguaglio e non si stimano; la bolletta tardiva si chiede a parte.',
   'bad-year': 'Rifiutato: anno non valido.',
   'bad-parts':
     'Rifiutato: parti non valide (importo non positivo, voce e anno ripetuti, voce non ammessa).',

@@ -274,6 +274,18 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
           ),
         );
       }
+      if (statement.missing.length > 0) {
+        const months = el('ul', 'muted');
+        months.append(...statement.missing.map((text) => el('li', '', text)));
+        parts.push(
+          el(
+            'p',
+            'muted',
+            'Conguaglio provvisorio. Mesi senza una bolletta nel conto, non stimati: la bolletta che arriva dopo si chiede a parte.',
+          ),
+          months,
+        );
+      }
       if (statement.toCheck.length > 0) {
         const check = el('dl', 'statement');
         check.append(...linesOf(statement.toCheck));

@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
-import { TenancySchema, TenantSchema, loadAll, saveLegalRate } from '@bollette/core';
+import {
+  TenancySchema,
+  TenantSchema,
+  commitChange,
+  loadAll,
+  recordPath,
+  saveLegalRate,
+} from '@bollette/core';
 import { assessFolder } from '../src/folder-data';
 import { recentOperations, undoAutomatic, undoWrote } from '../src/notifications';
 import { depositCard, takeoverCard, takeoverCards } from '../src/takeover';
@@ -200,6 +207,38 @@ describe('the takeover on the folder (plan 56)', () => {
       extraCharges: [{ label: 'Recupero chiavi', amount: euro(5000) }],
     });
     if (charged.state !== 'computed') throw new Error(charged.text);
+    // Rule 5: no bill of any kind is known, then one that is not paid yet.
+    expect(plain.missing).toEqual([]);
+    const bill = {
+      id: 'b-luce',
+      v: 1,
+      rev: 1,
+      apartmentId: FLAT,
+      category: 'elettricita' as const,
+      supplier: 'Fornitore',
+      periodStart: today,
+      periodEnd: today,
+      amount: euro(4000),
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+      fileHash: 'h',
+      filePath: 'x.pdf',
+    };
+    await commitChange(
+      t.store,
+      {
+        profileId: t.userId,
+        kind: 'test.seed',
+        summary: 'Dati di prova.',
+        changes: [{ path: recordPath('bill', bill.id), after: bill }],
+      },
+      t.clock,
+      t.newId,
+    );
+    const late = await depositStatement(t.store, query);
+    expect(late.state === 'computed' && late.missing).toEqual([
+      'Luce: novembre 2026, dicembre 2026',
+    ]);
     expect(charged.total).toBe(plain.total - 5000);
     expect(charged.lines.at(-1)).toEqual({ label: 'Recupero chiavi', amount: -5000 });
     expect(await depositStatement(t.store, { ...query, tenantId: 'nobody' })).toMatchObject({
@@ -230,6 +269,7 @@ const computed = (extra = 0): DepositStatement => ({
   total: euro(90000 - extra),
   toCheck: [],
   waiting: 0,
+  missing: [],
 });
 const actions = {
   register: vi.fn<TakeoverActions['register']>(done),
@@ -379,11 +419,18 @@ describe('the takeover on the page (plan 56)', () => {
     if (one.state !== 'computed') return;
     outlet.append(
       depositCard(
-        { ...one, waiting: 2, toCheck: [{ label: 'Forfait', amount: euro(10) }] },
+        {
+          ...one,
+          missing: ['Luce: novembre 2025'],
+          waiting: 2,
+          toCheck: [{ label: 'Forfait', amount: euro(10) }],
+        },
         actions,
       ),
     );
     expect(outlet.textContent).toContain('2 spese da recuperare');
+    expect(outlet.textContent).toContain('non stimati');
+    expect(outlet.querySelector('li')?.textContent).toBe('Luce: novembre 2025');
     expect(outlet.textContent).toContain('Da verificare, non nel saldo');
   });
 

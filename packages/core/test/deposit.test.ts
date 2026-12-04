@@ -245,10 +245,46 @@ describe('loadDepositReturn (plan 11, task 3; plan 17, R302)', () => {
       },
       recoveriesWaiting: 0,
       toCheck: [],
+      // Rule 5: the months after the only bill, up to the exit, no estimate; water never billed.
+      missing: [{ category: 'elettricita', months: ['2025-11', '2025-12', '2026-01', '2026-02'] }],
     });
     const typed = await loadDepositReturn(store, returnInput({ conguaglio: cents(3000) }));
     expect(typed.status === 'computed' && typed.statement.lines[2]?.amount).toBe(-3000);
+    expect(typed.status === 'computed' && typed.missing).toEqual([]);
     expect(await snapshot(store)).toEqual(before);
+  });
+
+  it('rule 5: a bill not paid yet does not cover its months; one left out is not expected', async () => {
+    const bill = (
+      id: string,
+      extra: Record<string, unknown>,
+    ): [RecordKind, Record<string, unknown> & { id: string }] => [
+      'bill',
+      {
+        ...base,
+        id,
+        apartmentId: 'app-c',
+        supplier: 'Gestore',
+        category: 'gas',
+        periodStart: '2025-12-15',
+        periodEnd: '2026-02-28',
+        amount: 4000,
+        includedInConguaglio: true,
+        sharedWithTenants: true,
+        filePath: `${id}.pdf`,
+        fileHash: `h-${id}`,
+        ...extra,
+      },
+    ];
+    const store = await depositStore([
+      bill('gas', {}),
+      bill('mia', { category: 'internet', sharedWithTenants: false }),
+      bill('fuori', { category: 'acqua', includedInConguaglio: false }),
+    ]);
+    const result = await loadDepositReturn(store, returnInput());
+    expect(result.status === 'computed' && result.missing).toEqual([
+      { category: 'gas', months: ['2025-12', '2026-01', '2026-02'] },
+    ]);
   });
 
   it('a renewal keeps the deposit: interest over the whole continuous stay, more payments too', async () => {

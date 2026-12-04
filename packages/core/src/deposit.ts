@@ -18,6 +18,7 @@ import { legalInterest } from './interest';
 import { commitChange, writesBlocked } from './journal';
 import {
   ApartmentSchema,
+  BillCategorySchema,
   BankTransactionSchema,
   MovementClassSchema,
   ContractSchema,
@@ -27,7 +28,7 @@ import {
   TenancySchema,
   TenantRecoverySchema,
 } from './model';
-import type { Payment, Tenancy, TenantRecovery } from './model';
+import type { Bill, Payment, Tenancy, TenantRecovery } from './model';
 import { cents } from './money';
 import type { Cents } from './money';
 import { addMonths, isoDate, lastDayOfMonth, monthsInPeriod, settlementPeriods } from './period';
@@ -192,6 +193,34 @@ export interface DepositReturnInput {
   today?: ISODate;
 }
 
+export interface MissingBills {
+  category: Bill['category'];
+  months: YearMonth[];
+}
+
+/**
+ * The months among `months` that no bill of a category covers, of those in `counted`. A category is
+ * expected from the first month one of its bills covers.
+ * shortcut: by category, so a second supplier of the same one or a supply that ended is not told
+ * apart; until the app knows which bills to expect (R-G6).
+ */
+function missingBills(
+  bills: readonly Bill[],
+  counted: (bill: Bill) => boolean,
+  months: readonly YearMonth[],
+): MissingBills[] {
+  return BillCategorySchema.options.flatMap((category) => {
+    const spans = bills
+      .filter((b) => b.category === category)
+      .map((b) => ({ counted: counted(b), months: monthsInPeriod(b.periodStart, b.periodEnd) }));
+    const first = spans.flatMap((s) => s.months.slice(0, 1)).sort(compareText)[0];
+    if (first === undefined) return [];
+    const covered = new Set(spans.filter((s) => s.counted).flatMap((s) => s.months));
+    const missing = months.filter((m) => m >= first && !covered.has(m));
+    return missing.length === 0 ? [] : [{ category, months: missing }];
+  });
+}
+
 export type DepositReturnResult =
   | {
       status: 'computed';
@@ -203,6 +232,11 @@ export type DepositReturnResult =
        * shown apart and never in the total.
        */
       toCheck: { label: string; amount: Cents }[];
+      /**
+       * Rule 5 of 4 Dec 2026: the months of the stay without a bill in the computed conguaglio, by
+       * category; nothing is estimated for them. Empty when the exit period is closed or typed.
+       */
+      missing: MissingBills[];
     }
   /**
    * B4, F10, I: the deposit is already returned, so its statement does not change: the lines of
@@ -364,6 +398,7 @@ export async function loadDepositReturn(
   // The conguaglio of the exit period, unless user1 typed it.
   let conguaglio = input.conguaglio;
   const settled: { label: string; amount: Cents }[] = [];
+  let missing: MissingBills[] = [];
   if (conguaglio === undefined && closed.exit !== undefined) {
     // B4, F10: the exit period is closed: what was due at the closing (nothing when user1 marked
     // it settled), what is already paid on it, then the supplementary on lines of their own.
@@ -390,6 +425,21 @@ export async function loadDepositReturn(
       if (error instanceof SettlementInputError) return refuse('settlement-error');
       throw error;
     }
+    const waiting = new Set(
+      settlement.pending.filter((p) => p.itemType === 'bill').map((p) => p.itemId),
+    );
+    const from = [stay.from, period.from].sort(compareText)[1] as YearMonth;
+    missing = missingBills(
+      loaded.input.bills.filter(
+        (b) =>
+          b.deleted !== true &&
+          b.apartmentId === input.apartmentId &&
+          b.includedInConguaglio &&
+          b.sharedWithTenants,
+      ),
+      (b) => !waiting.has(b.id),
+      monthsInPeriod(isoDate(`${from}-01`), isoDate(`${exit}-01`)),
+    );
     const due = settlement.tenants.find((t) => t.tenantId === input.tenantId)?.due ?? 0;
     const paid = loaded.input.payments
       .filter(
@@ -450,6 +500,7 @@ export async function loadDepositReturn(
     }),
     recoveriesWaiting: recoveries.waiting,
     toCheck: closed.toCheck,
+    missing,
   };
 }
 

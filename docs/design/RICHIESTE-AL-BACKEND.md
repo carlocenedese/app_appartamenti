@@ -58,7 +58,7 @@ Formato di ogni voce:
   - Incassato: affitti, più le bollette pagate dagli inquilini (forfait e conguagli versati).
   - Costi: bollette e utenze, condominio, imposte (IMU, registro, cedolare secca), spese straordinarie.
 - Perché: lo Storico (schermate 12 e 12b) li mostra in barre divise per voce, con un menu che si apre al passaggio del mouse. user1 vuole la cedolare tra i costi (24 novembre 2026).
-- Da decidere con user1: la cedolare si calcola per contribuente e per anno solare. Nel disegno è attribuita all'appartamento in proporzione ai canoni dell'annualità (aliquota dalla configurazione). Questa ipotesi va confermata: è una regola di calcolo.
+- Da decidere con user1: la cedolare si calcola per contribuente e per anno solare. Nel disegno è attribuita all'appartamento in proporzione ai canoni dell'annualità (aliquota dalla configurazione). Questa ipotesi va confermata: è una regola di calcolo. (Fatto per la cedolare, R471: colonna «Cedolare ripartita» nello Storico.)
 - Priorità: bassa
 - Risposta del coordinatore:
 
@@ -260,7 +260,7 @@ Chiesto il 3 dicembre 2026 (piano 56, R449).
 
 - **Una operazione sola**: scrivere insieme la persona nuova e il subentro (oggi `saveTenant` e poi `recordTakeover`, con il ritiro della prima se la seconda è rifiutata).
 - **I dati della schermata**: consegna delle chiavi, stato dei locali, pagante abituale di chi entra, imposta di subentro, trattenute salvate e data di invio del prospetto non hanno un posto nei dati.
-- **Conguaglio provvisorio di chi esce** (passo 2): regola di calcolo da decidere con user1.
+- **Conguaglio provvisorio di chi esce** (passo 2; fatto, R470): senza stime, con i mesi senza bolletta elencati nel prospetto.
 - Priorità: media
 - Risposta del coordinatore:
 

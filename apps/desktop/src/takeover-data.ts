@@ -20,6 +20,7 @@ import {
   writesBlocked,
 } from '@bollette/core';
 import type { Cents, ISODate, Operation, Store, YearMonth } from '@bollette/core';
+import { CATEGORIES } from './bills';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { monthName } from './view-util';
 
@@ -54,6 +55,8 @@ export type DepositStatement =
       toCheck: ExtraCharge[];
       /** Recoveries that wait for their expense to be paid: not in the total. */
       waiting: number;
+      /** «Luce: novembre 2025», the months not in the conguaglio. */
+      missing: string[];
     }
   | {
       state: 'refused';
@@ -163,6 +166,9 @@ export async function depositStatement(
         total: back.statement.total,
         toCheck: back.toCheck,
         waiting: back.recoveriesWaiting,
+        missing: back.missing.map(
+          (m) => `${CATEGORIES[m.category][0]}: ${m.months.map(monthName).join(', ')}`,
+        ),
       };
     }
     const base = refused(back.reason);

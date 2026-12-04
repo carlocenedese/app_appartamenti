@@ -14,6 +14,7 @@ import {
   SettlementInputError,
   UnreadableRecordsError,
   calcConguaglio,
+  cedolareOnRents,
   continuousStays,
   excelFilePath,
   excelItems,
@@ -105,6 +106,8 @@ export interface SettlementView {
   toReturn: { amount: Cents; names: string[]; deposit: string[] };
   rows: TenantRow[];
   categories: { category: CostCategory; amount: Cents; count: number }[];
+  /** Cedolare on the rents collected (rule 7), for «Storico»; absent without one rate a year. */
+  cedolare?: Cents;
 }
 
 const sum = (values: readonly number[]): Cents =>
@@ -204,6 +207,13 @@ export function settlementView(
           ...(live.sentOn === undefined ? {} : { sentOn: live.sentOn }),
           settled: rows.filter((r) => !live.unsettled.includes(r.tenantId)).length,
         };
+  const cedolare = cedolareOnRents({
+    apartmentId: input.apartment.id,
+    contracts: input.contracts ?? [],
+    tenancies: input.tenancies,
+    payments: input.payments,
+    months,
+  });
   return {
     label: period.label,
     from: period.from,
@@ -223,6 +233,7 @@ export function settlementView(
     },
     rows,
     categories,
+    ...(cedolare === undefined ? {} : { cedolare }),
   };
 }
 
