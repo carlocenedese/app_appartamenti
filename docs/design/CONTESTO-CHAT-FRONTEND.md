@@ -73,11 +73,7 @@ Lavora in un worktree nuovo creato da `main` e su un ramo per ogni esecuzione, m
 
 ## Che cosa non decidi da solo
 
-- Regole di calcolo e di fiducia: si ferma e si chiede a user1. Sono ancora aperte:
-  - il conguaglio provvisorio di chi esce nei mesi senza bolletta (stima o lascia fuori, REGOLE §8);
-  - la cedolare attribuita all'appartamento (R-G7);
-  - i livelli del cruscotto (R-G3);
-  - i colori del cruscotto e dell'Excel.
+- Regole di calcolo e di fiducia: si ferma e si chiede a user1. Le quattro aperte fino al 4 dicembre 2026 (conguaglio provvisorio, cedolare per appartamento, livelli e colori del cruscotto) sono decise: R453.
 - Se un dato disegnato non c'è nel core (R-G2…R-G7), non va inventato. La schermata lo nasconde o mostra lo stato vuoto, e si apre la richiesta al core, con il piano e la revisione come prevede `CLAUDE.md`.
 - I testi dei suggerimenti sui passi 1–3 del subentro sono provvisori.
 - Il framework dell'interfaccia: oggi l'app è TypeScript senza framework, con Vite e Tauri 2. Per aggiungerne uno serve l'assenso di user1, con licenza ammessa e versione esatta.
