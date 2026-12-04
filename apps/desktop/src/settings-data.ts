@@ -4,10 +4,14 @@
  * Percentages are basis points.
  */
 import {
+  AccountSchema,
   ApartmentSchema,
   ConsumptionSettingsSchema,
+  ImuRuleSchema,
+  ImuYearSchema,
   LegalRateSchema,
   MalformedJsonError,
+  MovementRuleSchema,
   NewerDataError,
   UnreadableRecordsError,
   WorkspaceSchema,
@@ -20,7 +24,7 @@ import {
   saveLegalRate,
   saveSettings,
 } from '@bollette/core';
-import type { ConsumptionSettings, Store } from '@bollette/core';
+import type { ConsumptionSettings, OutgoingKind, Store } from '@bollette/core';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 
 export interface Person {
@@ -41,6 +45,22 @@ export interface ThresholdRow {
   limits?: { giallo: MetricLimits; rosso: MetricLimits };
 }
 
+/** A remembered rule, in the words of its row; the ids are never shown. */
+export interface RuleRow {
+  kind: 'movementRule' | 'imuRule';
+  id: string;
+  /** The name or the IBAN of the counterparty; absent: any (an F24). */
+  counterparty?: string;
+  /** Money in (a refund) and not out. */
+  incoming: boolean;
+  /** What Robin writes; absent: the IMU of `apartments`. */
+  as?: OutgoingKind;
+  apartments: string[];
+  account: string;
+  from?: string;
+  to?: string;
+}
+
 export interface SettingsView {
   groupName: string;
   dataFormat: number;
@@ -50,6 +70,8 @@ export interface SettingsView {
   thresholds: ThresholdRow[];
   /** Newest year first. */
   rates: { year: string; bp: number }[];
+  /** What Robin was told to remember of the outgoings (plan 63), by counterparty. */
+  rules: RuleRow[];
 }
 
 export type SettingsData =
@@ -105,6 +127,7 @@ export async function loadSettingsPage(store: Store, userId?: string): Promise<S
       rates: (await loadAll(store, 'legalRate', LegalRateSchema)).records
         .map((r) => ({ year: r.year, bp: r.rateBp }))
         .sort((a, b) => (a.year < b.year ? 1 : -1)),
+      rules: await rulesOf(store),
     };
   } catch (error) {
     if (
@@ -115,6 +138,51 @@ export async function loadSettingsPage(store: Store, userId?: string): Promise<S
       return { status: 'unreadable' };
     throw error;
   }
+}
+
+async function rulesOf(store: Store): Promise<RuleRow[]> {
+  const all = { includeDeleted: true };
+  const names = new Map(
+    (await loadAll(store, 'apartment', ApartmentSchema, all)).records.map((a) => [a.id, a.name]),
+  );
+  const accounts = new Map(
+    (await loadAll(store, 'account', AccountSchema, all)).records.map((a) => [a.id, a.label]),
+  );
+  const years = (await loadAll(store, 'imuYear', ImuYearSchema)).records;
+  const name = (id: string): string => names.get(id) ?? 'un appartamento non più nel gruppo';
+  const shared = (r: {
+    accountId: string;
+    key?: string;
+    validFrom?: string;
+    validTo?: string;
+  }) => ({
+    ...(r.key === undefined ? {} : { counterparty: r.key.slice(r.key.indexOf(':') + 1) }),
+    account: accounts.get(r.accountId) ?? 'un conto non più nel gruppo',
+    ...(r.validFrom === undefined ? {} : { from: r.validFrom }),
+    ...(r.validTo === undefined ? {} : { to: r.validTo }),
+  });
+  return [
+    ...(await loadAll(store, 'movementRule', MovementRuleSchema)).records.map((r): RuleRow => ({
+      kind: 'movementRule',
+      id: r.id,
+      incoming: r.direction === 'in',
+      as: r.kind,
+      apartments: [name(r.apartmentId)],
+      ...shared(r),
+    })),
+    ...(await loadAll(store, 'imuRule', ImuRuleSchema)).records.map((r): RuleRow => ({
+      kind: 'imuRule',
+      id: r.id,
+      incoming: false,
+      apartments: [
+        ...new Set(years.filter((y) => y.f24Group === r.f24Group).map((y) => name(y.apartmentId))),
+      ],
+      ...shared(r),
+    })),
+  ].sort(
+    (a, b) =>
+      (a.counterparty ?? '').localeCompare(b.counterparty ?? '', 'it') || (a.id < b.id ? -1 : 1),
+  );
 }
 
 const CHECK = 'La cartella va controllata: per ora non si può scrivere.';

@@ -476,6 +476,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     ]);
     expect(data.imuYears).toEqual([
       {
+        id: 'imu-a1-2027',
         apartmentId: 'a1',
         year: '2027',
         group: 'a1',

@@ -88,6 +88,7 @@ const TODAY = '2026-11-24' as ISODate;
 /** The first apartment has the IMU of 2026 in two rates; the other one only that of 2025. */
 const IMU_YEARS = [
   {
+    id: 'imu-a1-2026',
     apartmentId: 'a1',
     year: '2026',
     group: 'g',
@@ -112,6 +113,7 @@ const actionsOf = (text = 'Fatto.') => {
     repeat: vi.fn<PayableActions['repeat']>(done),
     imu: vi.fn<PayableActions['imu']>(done),
     f24: vi.fn<PayableActions['f24']>(done),
+    remove: vi.fn<PayableActions['remove']>(done),
     toast: vi.fn<PayableActions['toast']>(),
     reload: vi.fn<PayableActions['reload']>(),
   };
@@ -616,6 +618,45 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       dueDate: '2027-06-30',
       repeatYearly: false,
     });
+  });
+
+  it('«Togli» takes the item away, and is not there for one that is paid', async () => {
+    const actions = actionsOf('Voce tolta.');
+    const edit = {
+      apartmentId: 'a3',
+      kind: 'bollo' as const,
+      repeatYearly: false,
+      repeatable: false,
+    };
+    const one = row({ id: 'scad-7', key: 'payable:scad-7', kind: 'bollo', edit });
+    const open = (item: PayableRow) => {
+      renderPayables(outlet, ready([item], { actions, view: { filter: 'all', kind: '' } }));
+      [...outlet.querySelectorAll('button')].find((b) => b.textContent === 'Modifica')?.click();
+      return outlet.querySelector<HTMLButtonElement>('.form-remove');
+    };
+    const take = open(one);
+    expect(take?.textContent).toBe('Togli la voce');
+    take?.click();
+    expect(take?.disabled).toBe(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(actions.remove).toHaveBeenCalledExactlyOnceWith('payable', 'scad-7');
+    expect(actions.toast).toHaveBeenCalledWith('Voce tolta.');
+    expect(actions.reload).toHaveBeenCalledOnce();
+    expect(open({ ...one, state: 'pagata', paidOn: TODAY })).toBeNull();
+    expect(panelTitle()).toContain('Modifica');
+  });
+
+  it('«Togli l’IMU dell’anno» is there only for an IMU that is', () => {
+    const actions = actionsOf();
+    renderPayables(outlet, ready(ROWS, { actions }));
+    [...outlet.querySelectorAll('button')].find((b) => b.textContent === 'IMU dell’anno')?.click();
+    const take = outlet.querySelector<HTMLButtonElement>('.form-remove');
+    expect(take?.hidden).toBe(false);
+    take?.click();
+    expect(actions.remove).toHaveBeenCalledExactlyOnceWith('imuYear', 'imu-a1-2026');
+    type('imu-anno', '2031');
+    expect(take?.hidden).toBe(true);
   });
 
   it('«Modifica» opens on the item as it is and sends all of it', async () => {

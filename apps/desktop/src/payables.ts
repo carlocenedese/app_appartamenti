@@ -43,6 +43,8 @@ export interface PayableActions {
   ) => Promise<ActionOutcome>;
   /** «IMU dell'anno» (plan 51). */
   imu: (fields: ImuYearFields) => Promise<ActionOutcome>;
+  /** «Togli» (plan 63): an item typed by hand, or the IMU of an apartment and year. */
+  remove: (kind: 'payable' | 'imuYear', id: string) => Promise<ActionOutcome>;
   /** «Assegna F24» on an IMU rate (plan 52). */
   f24: (input: {
     transactionId: string;
@@ -319,6 +321,8 @@ export function formPanel(input: {
   onClose: () => void;
   /** No field is required: no line about «*». */
   allOptional?: boolean;
+  /** «Togli» (plan 63): takes away what the panel shows. */
+  remove?: { label: string; run: () => Promise<ActionOutcome> };
 }): HTMLElement {
   const panel = el('section', 'card settle-panel payable-panel');
   panel.setAttribute('role', 'dialog');
@@ -338,7 +342,34 @@ export function formPanel(input: {
   const confirm = el('button', 'btn btn-primary', input.submit);
   confirm.type = 'submit';
   const buttons = el('div', 'review-actions');
-  buttons.append(cancel, confirm);
+  const all = [cancel, confirm];
+  const { remove } = input;
+  if (remove !== undefined) {
+    const take = el('button', 'btn btn-tone btn-tone-problem form-remove', remove.label);
+    take.type = 'button';
+    take.addEventListener('click', () => {
+      carry(remove.run());
+    });
+    all.unshift(take);
+  }
+  buttons.append(...all);
+  const busy = (on: boolean): void => {
+    for (const button of all) button.disabled = on;
+  };
+  const carry = (write: Promise<ActionOutcome>): void => {
+    busy(true);
+    void write.then(
+      (outcome) => {
+        input.actions.toast(outcome.text);
+        if (outcome.ok) input.actions.reload();
+        else busy(false);
+      },
+      () => {
+        busy(false);
+        input.actions.toast(AGAIN);
+      },
+    );
+  };
   const form = el('form', 'review-form');
   form.noValidate = true;
   // The line about «*» with a required field only (REGOLE «Campi»).
@@ -354,18 +385,7 @@ export function formPanel(input: {
         ?.focus();
       return;
     }
-    confirm.disabled = cancel.disabled = true;
-    void write.then(
-      (outcome) => {
-        input.actions.toast(outcome.text);
-        if (outcome.ok) input.actions.reload();
-        else confirm.disabled = cancel.disabled = false;
-      },
-      () => {
-        confirm.disabled = cancel.disabled = false;
-        input.actions.toast(AGAIN);
-      },
-    );
+    carry(write);
   });
   panel.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') input.onClose();
@@ -452,6 +472,10 @@ const itemPanel: PanelOf = (state, row, onClose) => {
     intro:
       'Una voce scritta a mano: registro, bollo, cedolare, F24 o altro. Condominio e TARI arrivano dai loro documenti; l’IMU si inserisce con «IMU dell’anno».',
     fields: [flat.wrap, kind.wrap, due.wrap, amount.wrap, year.wrap, voice.wrap, repeatWrap],
+    // The core takes away no item that is paid.
+    ...(row === undefined || row.paidOn !== undefined
+      ? {}
+      : { remove: { label: 'Togli la voce', run: () => actions.remove('payable', row.id) } }),
     submit: row === undefined ? 'Aggiungi voce' : 'Salva',
     run: () => {
       // Every field is read: each says what is wrong with it.
@@ -640,6 +664,7 @@ const imuPanel: PanelOf = (state, row, onClose) => {
   });
   // The record whose rates and total the fields show; `null` before the first fill.
   let shown: ImuYearView | undefined | null = null;
+  let take: HTMLButtonElement | null = null;
   const fill = (): void => {
     const year = yearInput.value.trim();
     // A year half typed shows nothing new: what is in the fields stays («Salva» is stopped).
@@ -703,17 +728,25 @@ const imuPanel: PanelOf = (state, row, onClose) => {
       (record?.rates ?? [{}]).forEach((rate, index) => rateOf(index, rate));
       shown = record;
     }
+    // Only an IMU that is there can be taken away.
+    if (take !== null) take.hidden = record === undefined;
     lock();
   };
   flat.node.addEventListener('change', fill);
   yearInput.addEventListener('change', fill);
-  fill();
 
-  return formPanel({
+  const panel = formPanel({
     title: 'IMU dell’anno',
     intro:
       'Gli importi dell’IMU di un appartamento per un anno, come li leggi sull’F24 o dal commercialista: Robin non li calcola. Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Notifiche; con un F24 già assegnato alle rate, solo se non cambia il numero di rate né con chi è pagata.',
     fields: [flat.wrap, yearWrap, body],
+    remove: {
+      label: 'Togli l’IMU dell’anno',
+      run: () =>
+        shown == null
+          ? Promise.resolve({ ok: false, text: 'Non c’è ancora un’IMU di quest’anno.' })
+          : state.actions.remove('imuYear', shown.id),
+    },
     submit: 'Salva',
     run: () => {
       // Every field is read: each says what is wrong with it.
@@ -747,6 +780,9 @@ const imuPanel: PanelOf = (state, row, onClose) => {
     actions: state.actions,
     onClose,
   });
+  take = panel.querySelector('.form-remove');
+  fill();
+  return panel;
 };
 
 const amountPanel: PanelOf = (state, row, onClose) => {

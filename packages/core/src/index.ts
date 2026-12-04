@@ -84,6 +84,8 @@ export * from './condo-store';
 export * from './contact-store';
 export * from './taxes';
 export * from './tax-store';
+export { removeRecord } from './removals';
+export type { RemovableKind, RemoveRecordResult } from './removals';
 export {
   CONSUMPTION_AVERAGE_MONTHS,
   compareConsumption,

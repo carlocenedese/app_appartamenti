@@ -92,6 +92,7 @@ const actions = (over: Partial<TaxActions> = {}): TaxActions => ({
   copy: vi.fn(() => Promise.resolve(done)),
   confirm: vi.fn(() => Promise.resolve(done)),
   assign: vi.fn(() => Promise.resolve(done)),
+  unassign: vi.fn(() => Promise.resolve(done)),
   exportFile: vi.fn(() => Promise.resolve(done)),
   toast: vi.fn(),
   reload: vi.fn(),
@@ -337,22 +338,25 @@ describe('«Tasse e stime» (plan 49)', () => {
       'Stima di inizio anno: IMU, 2026',
     );
     expect(document.activeElement).toBe(outlet.querySelector('[role=dialog] h2'));
-    // The estimate each apartment has; one that is there cannot be emptied.
+    // The estimate each apartment has.
     expect(
       [...outlet.querySelectorAll<HTMLInputElement>('[role=dialog] input')].map((i) => [
         outlet.querySelector(`label[for=${i.id}]`)?.textContent,
         i.value,
       ]),
     ).toEqual([
-      ['Corte degli Olmi 2 *', '600,00'],
-      ['Via dei Tigli 4 *', '1.000,00'],
+      ['Corte degli Olmi 2', '600,00'],
+      ['Via dei Tigli 4', '1.000,00'],
     ]);
+    // Emptied: taken away (plan 63).
     type('stima-0', '');
     submit();
-    expect(act.estimate).not.toHaveBeenCalled();
-    expect(outlet.querySelector('#stima-0-errore')?.textContent).toBe(
-      'Scrivi un importo, come 67,00; anche 0,00.',
-    );
+    expect(act.estimate).toHaveBeenCalledExactlyOnceWith('imu', [
+      { apartmentId: 'demo-2', apartment: 'Corte degli Olmi 2' },
+    ]);
+    await settled();
+    vi.mocked(act.estimate).mockClear();
+    vi.mocked(act.reload).mockClear();
     // Zero is an estimate; the other field is as it was: not written.
     type('stima-0', '0');
     submit();
@@ -659,7 +663,9 @@ describe('«Tasse e stime» (plan 49)', () => {
     withDebits([debit({ f24: true, parts: split.parts })]);
     button('Cambia')?.click();
     const text = outlet.querySelector('[role=dialog]')?.textContent;
-    expect(text).toContain('prima vanno annullate da Notifiche, dalla più recente');
+    expect(text).toContain('prima togli l’assegnazione');
+    const take = button('Togli l’assegnazione');
+    expect(take).toBeDefined();
     expect(text).not.toContain('assegnalo prima');
     // «Togli l'ultima parte»: the focus never stays on what is gone or turned off.
     document.body.append(outlet);

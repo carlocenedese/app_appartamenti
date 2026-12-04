@@ -22,6 +22,7 @@ import {
   loadAll,
   loadTaxTable,
   payableExpectedItems,
+  removeRecord,
   setTaxEstimate,
 } from '@bollette/core';
 import type {
@@ -311,11 +312,12 @@ const GONE = 'Un appartamento non c’è più: ricarica la pagina.';
 export interface EstimateChange {
   apartmentId: string;
   apartment: string;
-  amount: Cents;
+  /** Absent: the estimate is taken away (plan 63). */
+  amount?: Cents;
 }
 
 /**
- * «Salva» of the panel of a voce: one `setTaxEstimate` for each apartment given (the panel gives
+ * «Salva» of the panel of a voce: one `setTaxEstimate` (or the removal of an emptied one) for each apartment given (the panel gives
  * only the changed ones), in turn. The core has no write for several estimates: at the first
  * refusal or failure it stops, and what was saved before is said and read again (`ok`).
  */
@@ -327,22 +329,36 @@ export async function saveEstimates(
   for (const [index, change] of input.changes.entries()) {
     let why = 'Non è stato possibile salvare.';
     try {
-      const result = await setTaxEstimate(
-        io.store,
-        {
-          apartmentId: change.apartmentId,
-          year: input.year,
-          voce: input.voce,
-          amount: change.amount,
-        },
-        io.profileId,
-        io.clock,
-        io.newId,
-      );
+      const result =
+        change.amount === undefined
+          ? await removeRecord(
+              io.store,
+              {
+                kind: 'taxEstimate',
+                id: `tax-${change.apartmentId}-${input.year}-${input.voce}`,
+              },
+              io.profileId,
+              io.clock,
+              io.newId,
+            )
+          : await setTaxEstimate(
+              io.store,
+              {
+                apartmentId: change.apartmentId,
+                year: input.year,
+                voce: input.voce,
+                amount: change.amount,
+              },
+              io.profileId,
+              io.clock,
+              io.newId,
+            );
       if (result.status !== 'refused') {
-        if (result.status === 'saved') saved.push(change.apartment);
+        if (result.status !== 'unchanged') saved.push(change.apartment);
         continue;
       }
+      // Taken away by someone else meanwhile: what was asked is true.
+      if (result.reason === 'unknown-record') continue;
       if (result.reason === 'inconsistent-store') why = BLOCKED;
       if (result.reason === 'unknown-apartment') why = GONE;
     } catch (error) {
@@ -362,8 +378,8 @@ export async function saveEstimates(
     ok: true,
     text:
       saved.length === 1
-        ? 'Stima salvata. Si annulla da Notifiche.'
-        : `Stime salvate: ${String(saved.length)}. Si annullano da Notifiche, una per una.`,
+        ? `Stima ${input.changes.every((c) => c.amount === undefined) ? 'tolta' : 'salvata'}. Si annulla da Notifiche.`
+        : `Stime cambiate: ${String(saved.length)}. Si annullano da Notifiche, una per una.`,
   };
 }
 

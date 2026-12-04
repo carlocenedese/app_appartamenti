@@ -4,12 +4,14 @@
  */
 import { localTime } from './folder-status';
 import { failure, placeholder } from './home';
+import { OUTGOING_KINDS } from './movements';
 import type { HomeState } from './home';
 import { fieldOf, formPanel, textInput, yearField } from './payables';
 import type { Field } from './payables';
 import type { ActionOutcome } from './settlement-data';
-import type { MetricLimits, SettingsView, ThresholdRow } from './settings-data';
+import type { MetricLimits, RuleRow, SettingsView, ThresholdRow } from './settings-data';
 import { signOf } from './signs';
+import { screenDate } from './review-model';
 import { el, formatPercent } from './view-util';
 
 export interface SettingsActions {
@@ -20,6 +22,8 @@ export interface SettingsActions {
     rosso: MetricLimits;
   }) => Promise<ActionOutcome>;
   rate: (input: { year: string; bp: number }) => Promise<ActionOutcome>;
+  /** «Togli» of a remembered rule (plan 63). */
+  removeRule: (rule: RuleRow) => Promise<ActionOutcome>;
   toast: (text: string) => void;
   /** Something of `section` was written. */
   reload: (section: string) => void;
@@ -151,6 +155,7 @@ export function renderSettings(
       { id: 'regole', label: 'Regole e controlli', cards: [toleranceCard(state)] },
       { id: 'soglie', label: 'Soglie dei consumi', cards: [thresholdsCard(state)] },
       { id: 'tassi', label: 'Tasso legale', cards: [ratesCard(state)] },
+      { id: 'ricordate', label: 'Regole ricordate', cards: [rulesCard(state)] },
     );
   }
   for (const { id, label, card } of extras) sections.push({ id, label, cards: [card] });
@@ -441,5 +446,55 @@ function ratesCard(state: Ready): HTMLElement {
   const way = el('div');
   way.append(add);
   card.append(way, slot);
+  return card;
+}
+
+/** «Utenze di Via dei Tigli 4 · dal conto Conto corrente · dal 01/03/2026». */
+function ruleText(rule: RuleRow): string {
+  const flats = rule.apartments.join(', ');
+  return [
+    rule.as === undefined
+      ? `F24 dell’IMU${flats === '' ? '' : ` di ${flats}`}`
+      : `${OUTGOING_KINDS[rule.as]} di ${flats}`,
+    `${rule.incoming ? 'in entrata sul' : 'dal'} conto «${rule.account}»`,
+    ...(rule.from === undefined ? [] : [`dal ${screenDate(rule.from)}`]),
+    ...(rule.to === undefined ? [] : [`fino al ${screenDate(rule.to)}`]),
+  ].join(' · ');
+}
+
+function rulesCard(state: Ready): HTMLElement {
+  const card = el('section', 'card');
+  card.append(
+    el('h2', '', 'Regole ricordate'),
+    el(
+      'p',
+      'setting-help',
+      state.view.rules.length === 0
+        ? 'Nessuna: si ricordano in «Da rivedere · Movimenti», quando si classifica un’uscita.'
+        : 'Con «Togli» Robin non classifica più da solo quella controparte: le uscite già classificate restano come sono.',
+    ),
+  );
+  for (const rule of state.view.rules) {
+    const name = rule.counterparty ?? 'Ogni F24 del conto';
+    const button = el('button', 'btn btn-small btn-tone btn-tone-problem', 'Togli');
+    button.type = 'button';
+    button.setAttribute('aria-label', `Togli la regola: ${name}`);
+    const { toast, reload } = panelActions(state, 'ricordate');
+    button.addEventListener('click', () => {
+      button.disabled = true;
+      state.actions.removeRule(rule).then(
+        (outcome) => {
+          toast(outcome.text);
+          if (outcome.ok) reload();
+          else button.disabled = false;
+        },
+        () => {
+          toast('Non è stato possibile: riprova.');
+          button.disabled = false;
+        },
+      );
+    });
+    card.append(settingRow(name, ruleText(rule), button));
+  }
   return card;
 }
