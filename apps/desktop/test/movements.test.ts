@@ -594,7 +594,7 @@ describe('an outgoing to classify (plan 48)', () => {
       'Movimento del 13/11/2026 di - € 120,00 sul conto di Appartamento Uno.',
     );
     expect(effect().textContent).toContain(
-      'Non crea costi nel conguaglio e non registra pagamenti agli inquilini. Se è l’addebito di una bolletta o di una rata che Robin non ha ancora, aspetta il documento',
+      'Non crea costi nel conguaglio e non registra pagamenti agli inquilini. Se è l’addebito di una bolletta o di una rata che Robin non ha ancora, puoi aspettare il documento',
     );
     expect([...effect().querySelectorAll('label')].map((l) => l.textContent?.slice(0, 22))).toEqual(
       ['È un F24', 'Tipo *', 'Appartamento *', 'Ricorda questa controp'],
