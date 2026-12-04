@@ -239,7 +239,8 @@ export type AssignTaxPaymentResult =
  * 2026, R307). The same parts are `unchanged`. With `other` and no parts the whole debit pays
  * something else (user1, 4 December 2026): refused (`not-tax-debit`) on an F24 that pays an IMU rate.
  * `shares` only on such an F24, of the live apartments of its taxpayer, adding up to the parts:
- * else `bad-apartment-shares`.
+ * else `bad-apartment-shares`. Without `shares`, those already typed stay while the parts are the
+ * same; an empty list takes them off.
  */
 export async function assignTaxPayment(
   store: Store,
@@ -264,7 +265,7 @@ export async function assignTaxPayment(
     transactionId: input.transactionId,
     parts,
     ...(other === undefined ? {} : { other }),
-    ...(input.shares === undefined
+    ...(input.shares === undefined || input.shares.length === 0
       ? {}
       : { shares: [...input.shares].sort((a, b) => (a.apartmentId < b.apartmentId ? -1 : 1)) }),
   });
@@ -313,7 +314,13 @@ export async function assignTaxPayment(
   if (
     before !== undefined &&
     before.deleted !== true &&
-    JSON.stringify({ ...after, rev: before.rev }) === JSON.stringify(before)
+    JSON.stringify({
+      ...after,
+      rev: before.rev,
+      ...(input.shares === undefined && before.shares !== undefined
+        ? { shares: before.shares }
+        : {}),
+    }) === JSON.stringify(before)
   ) {
     return { status: 'unchanged', taxPaymentId: id };
   }

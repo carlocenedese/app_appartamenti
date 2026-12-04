@@ -454,7 +454,9 @@ export async function recordTakeover(
   if (incoming.tenantId === out.tenantId) return refuse('same-tenant');
   if (contract === undefined || contracts.length > 1) return refuse('no-contract');
   // The incoming tenancy must start inside the contract it joins.
-  if (month > contract.end) return refuse('invalid-tenancy');
+  if (month > contract.end || (incoming.to !== undefined && incoming.to > contract.end)) {
+    return refuse('invalid-tenancy');
+  }
   if (isLive(stored)) return refuse('tenancy-exists');
   const ended = parseOrThrow(TenancySchema, { ...out, to: input.lastMonth }, 'tenancy');
   const apartment = state.apartments.find((a) => a.id === out.apartmentId);
@@ -762,6 +764,18 @@ export async function tenancyUndoBlockers(
     return others.length > 0 ? others : (conflict?.tenancyIds ?? []);
   });
   if (clashes.length > 0) return [...new Set(clashes)].sort(compareText);
+  // Rule 6 of 4 Dec 2026: an exit already written may be of a takeover that did not write it.
+  const taken = (await loadAll(store, 'contract', ContractSchema)).records.flatMap((c) =>
+    (c.takeovers ?? []).filter((o) => {
+      const was = restored.find((t) => t.id === o.outTenancyId);
+      return (
+        was !== undefined &&
+        !gone.has(o.inTenancyId) &&
+        (was.to === undefined || addMonths(was.to, 1) !== o.month)
+      );
+    }),
+  );
+  if (taken.length > 0) return [...new Set(taken.map((o) => o.inTenancyId))].sort(compareText);
   const payments = (await loadAll(store, 'payment', PaymentSchema)).records;
   const recoveries = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
   const out = created.flatMap((t) => {

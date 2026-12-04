@@ -423,6 +423,23 @@ describe('whose the non-IMU part of an F24 is (plan 67, user1 4 December 2026)',
     });
     const [record] = (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records;
     expect(record?.shares?.map((s) => s.apartmentId)).toEqual(['est', 'nord']);
+    // The same parts without shares (the command line) keep those typed; an empty list takes them off.
+    const again = (more: object) =>
+      assignTaxPayment(
+        store,
+        {
+          transactionId: 'tx-imu',
+          parts: [{ voce: 'registro', year: '2026', amount: cents(10000) }],
+          ...more,
+        },
+        'p1',
+        clock,
+        ids(`r${String(Object.keys(more).length)}`),
+      );
+    expect(await again({})).toMatchObject({ status: 'unchanged' });
+    expect(await again({ shares: [] })).toMatchObject({ status: 'assigned' });
+    const [bare] = (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records;
+    expect(bare?.shares).toBeUndefined();
   });
 });
 

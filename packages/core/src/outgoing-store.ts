@@ -441,6 +441,7 @@ export async function confirmTenantOutgoing(
     return refuse('split-mismatch');
   }
   const note = input.note?.trim() === '' ? undefined : input.note?.trim();
+  let kept: string | undefined;
   if (input.rentRefund === true) {
     // G4-I1: a refund is the one of an open credit, in its month; otherwise it would count nowhere
     // and the deposit would pay the credit again.
@@ -457,6 +458,7 @@ export async function confirmTenantOutgoing(
     if (-tx.amount > credit && note === undefined) {
       return { status: 'refused', reason: 'refund-over-credit', credit };
     }
+    if (-tx.amount > credit) kept = note;
   }
   const parts: { kind: Payment['kind']; amount: number }[] =
     split !== undefined
@@ -481,7 +483,7 @@ export async function confirmTenantOutgoing(
         forMonth: input.forMonth,
         source: 'csv',
         transactionId: tx.id,
-        ...(input.rentRefund === true && note !== undefined ? { note } : {}),
+        ...(kept === undefined ? {} : { note: kept }),
       },
       'payment',
     ),

@@ -97,7 +97,7 @@ describe('renderNotifications', () => {
       ['undone-tax-payment', 'Annullato: l’uscita è assegnata come prima.'],
       ['undone-settings', 'Annullato: le impostazioni sono come prima.'],
       ['undone-tenant-payment', 'Annullato: il pagamento all’inquilino non c’è più.'],
-      ['undone-tax-payment-new', 'Annullato: l’uscita è di nuovo da assegnare.'],
+      ['undone-tax-payment-new', 'Annullato: l’uscita è senza assegnazione.'],
     ] as const) {
       render([op({ undoable: true })], Promise.resolve(result));
       undoButton()?.click();

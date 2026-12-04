@@ -280,10 +280,17 @@ describe('loadDepositReturn (plan 11, task 3; plan 17, R302)', () => {
       bill('gas', {}),
       bill('mia', { category: 'internet', sharedWithTenants: false }),
       bill('fuori', { category: 'acqua', includedInConguaglio: false }),
+      // Left out on purpose: its month is not asked for later. An `altro` bill expects nothing.
+      bill('scelta', {
+        includedInConguaglio: false,
+        periodStart: '2026-01-01',
+        periodEnd: '2026-01-31',
+      }),
+      bill('una', { category: 'altro' }),
     ]);
     const result = await loadDepositReturn(store, returnInput());
     expect(result.status === 'computed' && result.missing).toEqual([
-      { category: 'gas', months: ['2025-12', '2026-01', '2026-02'] },
+      { category: 'gas', months: ['2025-12', '2026-02'] },
     ]);
   });
 

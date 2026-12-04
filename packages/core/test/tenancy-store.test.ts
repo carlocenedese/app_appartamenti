@@ -25,6 +25,7 @@ import {
   undoOperation,
   yearMonth,
 } from '../src/index';
+import { tenancyUndoBlockers } from '../src/tenancy-store';
 import type {
   ContractInput,
   RecordKind,
@@ -516,8 +517,14 @@ describe('recordTakeover (plan 11, task 2)', () => {
     const [anna, bruno] = await tenancies(store);
     expect(anna).toMatchObject({ to: '2026-02', rev: 2 });
     expect(bruno).toMatchObject({ from: '2026-03', to: '2026-09' });
+    // An undo that would give the exit another month, with no bed in the way, is blocked.
+    const path = recordPath('tenancy', 'tcy-anna');
+    const earlier = [{ path, before: { ...anna, to: '2025-12' }, after: anna }];
+    expect(await tenancyUndoBlockers(store, earlier)).toEqual(['tcy-bruno']);
+    expect(await tenancyUndoBlockers(store, [{ path, before: anna, after: anna }])).toEqual([]);
     await undoOperation(store, 't-1', 'p1', clock, ids('u'));
     expect((await tenancies(store))[0]).toMatchObject({ to: '2026-02' });
+    expect(await tenancyUndoBlockers(store, earlier)).toEqual([]);
   });
 
   it('refusals write nothing, in order', async () => {

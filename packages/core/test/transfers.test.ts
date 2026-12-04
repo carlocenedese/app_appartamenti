@@ -260,6 +260,17 @@ describe('reconcileTransfers: completing a transfer with one leg (fix round 1)',
     expect(result.completed).toHaveLength(1);
   });
 
+  it('an earlier movement is no late leg of a half another completes in time', () => {
+    const far = half({ date: '2027-03-20' });
+    const result = run(
+      [{ ...inn('2027-03-20'), id: 'i' }, { ...out('2027-03-01'), id: 'early' }, out('2027-03-21')],
+      [far],
+      ['i'],
+    );
+    expect(result.completed).toMatchObject([{ id: far.id, outTransactionId: 'o' }]);
+    expect(result.proposals.filter((p) => p.reason === 'late-leg')).toEqual([]);
+  });
+
   it('come later than 5 days: a proposal to complete it, never automatic (plan 67)', () => {
     const remembered = transfer('tr-old', { date: '2027-01-01', inTransactionId: 'x' });
     const far = half({ date: '2027-03-20' });

@@ -894,6 +894,7 @@ function openTenantPayment(
       if (caparra == null || conguaglio == null) return;
       if (caparra + conguaglio !== Math.abs(row.amount)) {
         problem.textContent = `Caparra e conguaglio devono fare insieme ${formatEuro(Math.abs(row.amount) as Cents)}.`;
+        deposit.wrap.querySelector('input')?.focus();
         return;
       }
       split = { caparra, conguaglio };

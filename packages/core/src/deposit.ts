@@ -199,23 +199,24 @@ export interface MissingBills {
 }
 
 /**
- * The months among `months` that no bill of a category covers, of those in `counted`. A category is
- * expected from the first month one of its bills covers.
+ * The months among `months` that no bill of a category covers: one in the settlement and `paid`,
+ * or one left out of it on purpose. A category is expected from the first month one of its bills
+ * in the settlement covers; `altro` never, its bills do not come each month.
  * shortcut: by category, so a second supplier of the same one or a supply that ended is not told
  * apart; until the app knows which bills to expect (R-G6).
  */
 function missingBills(
   bills: readonly Bill[],
-  counted: (bill: Bill) => boolean,
+  paid: (bill: Bill) => boolean,
   months: readonly YearMonth[],
 ): MissingBills[] {
+  const charged = (b: Bill) => b.includedInConguaglio && b.sharedWithTenants;
+  const monthsOf = (b: Bill) => monthsInPeriod(b.periodStart, b.periodEnd);
   return BillCategorySchema.options.flatMap((category) => {
-    const spans = bills
-      .filter((b) => b.category === category)
-      .map((b) => ({ counted: counted(b), months: monthsInPeriod(b.periodStart, b.periodEnd) }));
-    const first = spans.flatMap((s) => s.months.slice(0, 1)).sort(compareText)[0];
-    if (first === undefined) return [];
-    const covered = new Set(spans.filter((s) => s.counted).flatMap((s) => s.months));
+    const own = bills.filter((b) => b.category === category);
+    const first = own.filter(charged).flatMap(monthsOf).sort(compareText)[0];
+    if (first === undefined || category === 'altro') return [];
+    const covered = new Set(own.filter((b) => !charged(b) || paid(b)).flatMap(monthsOf));
     const missing = months.filter((m) => m >= first && !covered.has(m));
     return missing.length === 0 ? [] : [{ category, months: missing }];
   });
@@ -430,13 +431,7 @@ export async function loadDepositReturn(
     );
     const from = [stay.from, period.from].sort(compareText)[1] as YearMonth;
     missing = missingBills(
-      loaded.input.bills.filter(
-        (b) =>
-          b.deleted !== true &&
-          b.apartmentId === input.apartmentId &&
-          b.includedInConguaglio &&
-          b.sharedWithTenants,
-      ),
+      loaded.input.bills.filter((b) => b.deleted !== true && b.apartmentId === input.apartmentId),
       (b) => !waiting.has(b.id),
       monthsInPeriod(isoDate(`${from}-01`), isoDate(`${exit}-01`)),
     );

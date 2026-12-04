@@ -464,8 +464,11 @@ function assignPanel(
         shares.length > 0 && total(shares) !== total(good)
           ? `Gli importi per appartamento devono fare insieme ${formatEuro(total(good) as Cents)}, come le parti.`
           : '';
-      if (wrong.textContent !== '') return;
-      return state.actions.assign(debit, good, shares.length === 0 ? {} : { shares });
+      if (wrong.textContent !== '') {
+        flats[0]?.field.wrap.querySelector('input')?.focus();
+        return;
+      }
+      return state.actions.assign(debit, good, flats.length === 0 ? {} : { shares });
     },
     actions: state.actions,
     onClose,

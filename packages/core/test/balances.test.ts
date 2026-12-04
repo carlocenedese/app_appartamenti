@@ -615,6 +615,25 @@ describe('accountBalances with the IMU (plan 3d, task 3, Review Focus 4)', () =>
     expect(mixed.mixedF24).toEqual([
       { transactionId: 't-imu', apartmentId: 'app-a', amount: 10000 },
     ]);
+    // The rate still to reconcile: the rest is out all the same, and said (plan 67).
+    const early = accountBalances(
+      withExtra({
+        transactions: [tx('t-imu', 'acc-app-a', '2027-06-14', -110500)],
+        classes: [cls('t-imu', imu(1))],
+        imuYears: [],
+        taxPayments: [
+          {
+            id: 'taxp-t-imu',
+            v: 1,
+            rev: 1,
+            transactionId: 't-imu',
+            parts: [{ voce: 'cedolare', year: '2027', amount: cents(10000) }],
+          },
+        ],
+      }),
+    );
+    expect(early.toSplit).toHaveLength(1);
+    expect(early.mixedF24).toEqual(mixed.mixedF24);
     expect(mixed.pairs[0]?.items).toContainEqual(
       expect.objectContaining({ kind: 'imu', forApartmentId: 'app-b', amount: 40200 }),
     );

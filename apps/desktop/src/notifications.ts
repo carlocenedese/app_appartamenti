@@ -534,7 +534,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'refused-tenant-payment':
     'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso (prima va riaperto), o la cartella va controllata.',
   'undone-tax-payment': 'Annullato: l’uscita è assegnata come prima.',
-  'undone-tax-payment-new': 'Annullato: l’uscita è di nuovo da assegnare.',
+  'undone-tax-payment-new': 'Annullato: l’uscita è senza assegnazione.',
   'refused-tax-payment':
     'Non si può annullare: è già stato annullato, l’assegnazione è stata cambiata dopo, o la cartella va controllata.',
   'undone-match':

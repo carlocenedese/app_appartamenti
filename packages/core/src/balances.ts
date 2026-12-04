@@ -209,7 +209,7 @@ export function accountBalances(input: BalanceInput): AccountBalances {
           refId: tx.id,
         });
       }
-      if (shares !== undefined && other > 0 && typed === undefined) {
+      if (other > 0 && typed === undefined) {
         mixedF24.push({ transactionId: tx.id, apartmentId: payer, amount: cents(other) });
       }
       if (shares !== undefined) {

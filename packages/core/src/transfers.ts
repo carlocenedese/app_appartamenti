@@ -136,7 +136,20 @@ export function reconcileTransfers(input: {
       .sort(compareText);
     taken.add(tx.id);
     // Its own leg is there: it is no other leg.
-    const [late] = legIds.length > 0 ? [] : [...open].sort((a, b) => daysOff(a) - daysOff(b));
+    // Nor when another movement, in time, completes that half.
+    const inTime = (t: Transfer) =>
+      candidates.some(
+        (c) =>
+          free(c) &&
+          c.accountId === tx.accountId &&
+          c.amount === tx.amount &&
+          otherOf(c)?.id === other.id &&
+          Math.abs(daysBetween(t.date, c.date)) <= TRANSFER_LEG_DAYS,
+      );
+    const [late] =
+      legIds.length > 0
+        ? []
+        : open.filter((t) => !inTime(t)).sort((a, b) => daysOff(a) - daysOff(b));
     if (late !== undefined) {
       proposals.push({
         id: `p-giro-${tx.id}`,

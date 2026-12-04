@@ -685,7 +685,9 @@ async function command(name, values, positionals, store, who, clock, newId) {
     need(values, 'proposta', 'inquilino', 'mese', ...(refund ? [] : ['tipo']));
     if (
       positionals.length > 0 ||
-      (refund ? values.tipo !== undefined : !TENANT_KINDS.includes(values.tipo)) ||
+      (refund
+        ? values.tipo !== undefined
+        : values.note !== undefined || !TENANT_KINDS.includes(values.tipo)) ||
       !YearMonthSchema.safeParse(values.mese).success
     ) {
       throw invalid('bad-arguments');
