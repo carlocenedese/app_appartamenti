@@ -179,6 +179,8 @@ describe('rentGrid', () => {
     expect(grid.collected).toBe(48000 + 20000);
     expect(grid.toReceive).toBe(grid.expected - grid.collected);
     expect(grid.rows.reduce((sum, r) => sum + r.collected, 0)).toBe(grid.collected);
+    // Uno paid October; Due is to check, Tre is partial, Cinque did not pay.
+    expect(grid.regular).toEqual({ n: 1, of: 4 });
     expect(grid.monthCounts.slice(0, 3)).toEqual([
       { paid: 1, present: 3 },
       { paid: 0, present: 3 },

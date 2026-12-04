@@ -66,6 +66,11 @@ export interface RentGrid {
   deposits: { versate: number; of: number; paid: Cents };
   /** For each month up to today's: the tenants who paid it over those present; `null` after. */
   monthCounts: ({ paid: number; present: number } | null)[];
+  /**
+   * The tenants «in regola» over those with a month up to today's: every such month paid in full
+   * (answer 15 of user1, 4 Dec 2026); a month not due yet says nothing.
+   */
+  regular: { n: number; of: number };
 }
 
 export interface RentInput {
@@ -172,6 +177,13 @@ export function rentGrid(input: RentInput): RentGrid {
     }
     return { paid, present };
   });
+  const upToNow = rows
+    .map((r) =>
+      r.months.filter(
+        (s, i) => (months[i] ?? current) <= current && s !== 'absent' && s !== 'not-due',
+      ),
+    )
+    .filter((states) => states.length > 0);
   const collected = rows.reduce((sum, r) => sum + r.collected, 0);
   return {
     label,
@@ -187,6 +199,10 @@ export function rentGrid(input: RentInput): RentGrid {
       paid: cents(rows.reduce((sum, r) => sum + (deposits.get(r.tenantId)?.paid ?? 0), 0)),
     },
     monthCounts,
+    regular: {
+      n: upToNow.filter((states) => states.every((s) => s === 'paid')).length,
+      of: upToNow.length,
+    },
   };
 }
 
