@@ -129,6 +129,8 @@ export type Proposal =
     }
   | {
       kind: 'match';
+      /** Confirmed, it takes away the class a person gave (plan 65). */
+      replacesClass?: true;
       itemType: MatchProposal['itemType'];
       itemId: string;
       reason: MatchProposal['reason'];
@@ -235,6 +237,7 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
           : 'Rata del condominio';
     byTx.set(p.transactionId, {
       kind: 'match',
+      ...(p.replacesClass === undefined ? {} : { replacesClass: p.replacesClass }),
       itemType: p.itemType,
       itemId: p.itemId,
       reason: p.reason,
@@ -465,7 +468,8 @@ export async function confirmBill(io: MovementsIo, row: MovementRow): Promise<Co
           itemType: row.proposal.itemType,
           itemId: row.proposal.itemId,
           transactionId: row.transactionId,
-          amount: Math.abs(row.amount) as Cents,
+          // Negative for a credit note.
+          amount: -row.amount as Cents,
           part: 'amount',
         },
       ],

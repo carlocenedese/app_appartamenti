@@ -967,7 +967,7 @@ describe('an outgoing to classify (plan 48)', () => {
     expect(await autoReconcile(io())).toMatchObject({ matched: 0, other: 0 });
   });
 
-  it('classified by hand, the debit is no longer matched to a bill registered after', async () => {
+  it('classified by hand, the debit is matched to a bill registered after only by a person (plan 65)', async () => {
     await debit('tx-luce', '2026-11-10', -5000, { description: 'ADDEBITO FORNITORE LUCE' });
     await confirmExpense(io(), await expense('tx-luce'), {
       kind: 'utenze',
@@ -989,12 +989,44 @@ describe('an outgoing to classify (plan 48)', () => {
       fileHash: 'hash-b-1',
       filePath: 'Appartamento Uno/Bollette/b-1.pdf',
     });
-    // Robin does not match it alone, and «Abbina» is refused: the panel and the refusal say so.
+    // Robin does not match it alone; «Abbina» takes the place of the class.
     expect(await autoReconcile(io())).toMatchObject({ matched: 0 });
     const row = await rowOf('tx-luce');
     if (row === undefined) throw new Error('no row');
-    expect(row.proposal).toMatchObject({ kind: 'match', reason: 'classified' });
-    expect(await confirmBill(io(), row)).toEqual({ status: 'refused', reason: 'transaction-used' });
+    expect(row.proposal).toMatchObject({
+      kind: 'match',
+      reason: 'classified',
+      replacesClass: true,
+    });
+    expect(await confirmBill(io(), row)).toEqual({ status: 'done' });
+    expect(await rowOf('tx-luce')).toBeUndefined();
+    // «Annulla» gives the class back.
+    const [confirmed] = (await recentOperations(store)).filter((o) => o.undoable);
+    expect(await undoAutomatic(store, confirmed?.id ?? '', who())).toBe('undone-match');
+    expect((await rowOf('tx-luce'))?.proposal).toMatchObject({ replacesClass: true });
+    expect(await undoAutomatic(store, confirmed?.id ?? '', who())).toBe('refused-match');
+  });
+
+  it('a credit note is matched with its sign', async () => {
+    await put('bill', {
+      id: 'b-nc',
+      apartmentId: 'apt-1',
+      category: 'elettricita',
+      supplier: 'Fornitore Luce',
+      periodStart: '2026-10-01',
+      periodEnd: '2026-10-31',
+      dueDate: '2026-11-10',
+      amount: -5000,
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+      fileHash: 'hash-b-nc',
+      filePath: 'Appartamento Uno/Bollette/b-nc.pdf',
+    });
+    await debit('tx-nc', '2026-11-10', 5000, { description: 'RIMBORSO' });
+    const row = await rowOf('tx-nc');
+    if (row === undefined) throw new Error('no row');
+    expect(row.proposal).toMatchObject({ kind: 'match', reason: 'no-supplier', expected: -5000 });
+    expect(await confirmBill(io(), row)).toEqual({ status: 'done' });
   });
 
   it('a debit with a bill proposed keeps that row: one action for each row', async () => {

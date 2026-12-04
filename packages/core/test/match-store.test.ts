@@ -115,6 +115,14 @@ const matches = async (store: MemoryStore) =>
   (await loadAll(store, 'match', BillMatchSchema, { includeDeleted: true })).records;
 const classes = async (store: MemoryStore) =>
   (await loadAll(store, 'movementClass', MovementClassSchema, { includeDeleted: true })).records;
+const apartment = {
+  ...base,
+  id: 'app-a',
+  name: 'A',
+  locatore: 'P',
+  posti: 1,
+  annualitaStart: { month: 10, day: 1 },
+};
 const hera = (extra = {}) => ({
   ...base,
   id: 'mc-tx-hera',
@@ -239,11 +247,14 @@ describe('runMatch (plan 3c, task 3)', () => {
     ]);
   });
 
-  it('U3: an automatic class with a recovery on its movement never yields: proposal, refusal', async () => {
+  it.each([
+    ['an automatic class', { ruleId: 'rule-tx-old' }],
+    ['a hand class (plan 65)', {}],
+  ])('U3: %s with a recovery on its movement never yields: proposal, refusal', async (_, extra) => {
     const store = await build({
       bill: [bill('b-hera', 6300, '2027-03-10')],
       transaction: [tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM')],
-      movementClass: [hera({ ruleId: 'rule-tx-old' })],
+      movementClass: [hera(extra)],
       tenantRecovery: [
         {
           ...base,
@@ -286,6 +297,7 @@ describe('runMatch (plan 3c, task 3)', () => {
 
   it('question 6: a class confirmed by hand stays, the match becomes a proposal', async () => {
     const store = await build({
+      apartment: [apartment],
       bill: [bill('b-hera', 6300, '2027-03-10')],
       transaction: [tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM')],
       movementClass: [hera()],
@@ -301,11 +313,106 @@ describe('runMatch (plan 3c, task 3)', () => {
           itemId: 'b-hera',
           transactionId: 'tx-hera',
           reason: 'classified',
+          replacesClass: true,
         },
       ],
       pending: [],
     });
     expect(await snapshot(store)).toEqual(before);
+
+    // Plan 65: confirmed by a person, the match takes its place, and gives it back when undone.
+    const parts = [
+      {
+        itemType: 'bill' as const,
+        itemId: 'b-hera',
+        transactionId: 'tx-hera',
+        amount: cents(6300),
+        part: 'amount' as const,
+      },
+    ];
+    expect(await confirmMatch(store, { parts }, 'p1', clock, ids('c'))).toMatchObject({
+      status: 'confirmed',
+    });
+    expect((await classes(store))[0]?.deleted).toBe(true);
+    expect(await undoBlockedBy(store, 'c-1')).toEqual([]);
+    await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    expect((await classes(store))[0]?.deleted).not.toBe(true);
+  });
+
+  it('plan 65: says that a weaker proposal too would take the class away', async () => {
+    const store = await build({
+      bill: [
+        bill('b-diff', 5000, '2027-03-10'),
+        bill('b-name', 4000, '2027-03-10', 'Altro fornitore'),
+      ],
+      transaction: [
+        tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM'),
+        tx('tx-no', '2027-03-12', -4000, 'ADDEBITO'),
+      ],
+      movementClass: [hera(), hera({ id: 'mc-tx-no', transactionId: 'tx-no' })],
+    });
+    expect(await run(store)).toMatchObject({
+      written: 0,
+      proposals: [
+        { itemId: 'b-diff', reason: 'amount-differs', replacesClass: true },
+        { itemId: 'b-name', reason: 'no-supplier', replacesClass: true },
+      ],
+    });
+  });
+
+  it('plan 65: a commission tied since, or an apartment no longer there, holds the undo', async () => {
+    const store = await build({
+      apartment: [apartment],
+      bill: [bill('b-hera', 6300, '2027-03-10')],
+      transaction: [
+        { ...tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM'), dispCode: 'D1' },
+        { ...tx('tx-fee', '2027-03-12', -100), dispCode: 'D1' },
+      ],
+      movementClass: [hera()],
+    });
+    const parts = [
+      {
+        itemType: 'bill' as const,
+        itemId: 'b-hera',
+        transactionId: 'tx-hera',
+        amount: cents(6300),
+        part: 'amount' as const,
+      },
+    ];
+    await confirmMatch(store, { parts }, 'p1', clock, ids('c'));
+    expect(await run(store)).toMatchObject({ written: 1 });
+    expect(await undoBlockedBy(store, 'c-1')).toEqual(['m-bill-b-hera-commission-tx-fee']);
+    await cancelAutomaticMatch(store, 'm-bill-b-hera-commission-tx-fee', 'p1', clock, ids('x'));
+    expect(await undoBlockedBy(store, 'c-1')).toEqual([]);
+    const gone = { ...apartment, deleted: true };
+    await store.writeJsonAtomic(recordPath('apartment', 'app-a'), gone);
+    expect(await undoBlockedBy(store, 'c-1')).toEqual(['app-a']);
+  });
+
+  it('plan 65: a class that pays a rate of the IMU never yields to a match', async () => {
+    const store = await build({
+      bill: [bill('b-hera', 6300, '2027-03-10')],
+      transaction: [tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM')],
+      movementClass: [
+        hera({ kind: 'tasse', f24: true, imu: { f24Group: 'g', year: '2027', rateIndex: 1 } }),
+      ],
+    });
+    const parts = [
+      {
+        itemType: 'bill' as const,
+        itemId: 'b-hera',
+        transactionId: 'tx-hera',
+        amount: cents(6300),
+        part: 'amount' as const,
+      },
+    ];
+    const result = await run(store);
+    expect(result).toMatchObject({ proposals: [{ reason: 'has-dependents' }] });
+    expect(JSON.stringify(result)).not.toContain('replacesClass');
+    expect(await confirmMatch(store, { parts }, 'p1', clock, ids('c'))).toEqual({
+      status: 'refused',
+      reason: 'class-has-dependents',
+    });
   });
 
   it('a debit with a live payment is not matched', async () => {
@@ -405,15 +512,6 @@ describe('confirmMatch (plan 3c, task 3)', () => {
     const store = await build({
       ...records(),
       transaction: [...records().transaction, tx('tx-c', '2027-01-13', -4000, 'BONIFICO')],
-      movementClass: [
-        {
-          ...base,
-          id: 'mc-tx-c',
-          transactionId: 'tx-c',
-          kind: 'altro',
-          apartmentId: 'app-a',
-        },
-      ],
     });
     await excludeMovement(
       store,
@@ -423,10 +521,6 @@ describe('confirmMatch (plan 3c, task 3)', () => {
       ids('x'),
     );
     const before = await snapshot(store);
-    expect(await confirm(store, [part('tx-a', 6000), part('tx-c', 3000)])).toEqual({
-      status: 'refused',
-      reason: 'transaction-used',
-    });
     expect(await confirm(store, [part('tx-a', 6000), part('tx-b', 4000)])).toEqual({
       status: 'refused',
       reason: 'transaction-used',

@@ -147,12 +147,25 @@ describe('renderMovements', () => {
     expect(rows.map((r) => r.querySelectorAll('td.action button').length)).toEqual([1, 1]);
   });
 
+  it('says before matching that the class given by hand goes away', () => {
+    const at = (over: Record<string, unknown>) => {
+      input.rows = [{ ...debit, proposal: { ...debit.proposal, ...over } } as MovementRow];
+      draw();
+      return outlet.textContent;
+    };
+    const says = 'abbinando, la classificazione data a mano viene tolta';
+    expect(at({ replacesClass: true })).toContain(says);
+    expect(at({})).not.toContain(says);
+  });
+
   it('matches a debit to its bill', async () => {
     draw();
     button('Abbina').click();
     await flush();
     expect(input.onConfirmBill).toHaveBeenCalledWith(debit);
-    expect(input.toast).toHaveBeenCalledWith('Abbinato a Bolletta Fibra · ottobre 2026.');
+    expect(input.toast).toHaveBeenCalledWith(
+      'Abbinato a Bolletta Fibra · ottobre 2026. Si annulla da Notifiche.',
+    );
     expect(input.onDone).toHaveBeenCalledOnce();
   });
 
@@ -306,7 +319,7 @@ describe('renderMovements', () => {
     button('Abbina').click();
     await flush();
     expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
-      'Il movimento è già usato altrove. Se è stato classificato a mano, annulla prima la classificazione da Notifiche.',
+      'Il movimento è già usato altrove: ricarica la pagina.',
     );
     expect(document.activeElement).toBe(button('Abbina'));
     expect(input.onDone).not.toHaveBeenCalled();
@@ -594,7 +607,7 @@ describe('an outgoing to classify (plan 48)', () => {
       'Movimento del 13/11/2026 di - € 120,00 sul conto di Appartamento Uno.',
     );
     expect(effect().textContent).toContain(
-      'Non crea costi nel conguaglio e non registra pagamenti agli inquilini. Se è l’addebito di una bolletta o di una rata che Robin non ha ancora, aspetta il documento',
+      'Non crea costi nel conguaglio e non registra pagamenti agli inquilini. Se è l’addebito di una bolletta o di una rata che Robin non ha ancora, puoi aspettare il documento',
     );
     expect([...effect().querySelectorAll('label')].map((l) => l.textContent?.slice(0, 22))).toEqual(
       ['È un F24', 'Tipo *', 'Appartamento *', 'Ricorda questa controp'],
