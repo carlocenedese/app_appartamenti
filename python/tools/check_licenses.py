@@ -149,8 +149,8 @@ def _classifier_licence(classifier: str) -> str | None:
 # expression. Another version or another text is judged as usual (and fails).
 _REVIEWED = {
     # The licence files of the wheel, including the libraries built into PDFium, are listed in
-    # docs/rules/ocr-licenze.md (accepted for macOS on 13 November 2026).
-    ("pypdfium2", "5.14.0", "BSD-3-Clause, Apache-2.0, dependency licenses"): "BSD-3-Clause AND Apache-2.0",
+    # docs/rules/ocr-licenze.md (accepted for macOS on 13 November 2026; 5.15.2 on 4 December 2026).
+    ("pypdfium2", "5.15.2", "BSD-3-Clause, Apache-2.0, dependency licenses"): "BSD-3-Clause AND Apache-2.0",
 }
 
 

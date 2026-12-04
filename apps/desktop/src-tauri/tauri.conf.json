@@ -27,7 +27,7 @@
     "active": true,
     "targets": ["msi", "nsis", "dmg", "app"],
     "macOS": {
-      "minimumSystemVersion": "15.7"
+      "minimumSystemVersion": "15.8"
     },
     "resources": {
       "resources/python/": "python/",

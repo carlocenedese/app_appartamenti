@@ -179,3 +179,45 @@ fonte delle librerie per Windows.
 
 **Verifica aperta (macOS):** l'etichetta della ruota dice 15.0 ma il modulo di tesserocr dichiara
 `minos 15.7`; se si carichi su macOS 15.0-15.6 è da provare. Fino ad allora il minimo sicuro è 15.7.
+
+## Aggiornamento del 4 dicembre 2026: tesserocr 2.13.0, pypdfium2 5.15.2
+
+Stesso metodo, solo le ruote macOS (arm64 e x86_64); confronto file per file con quelle di prima.
+Accettato da user1 il 4 dicembre 2026, con HarfBuzz e il minimo macOS 15.8.
+
+| File                                                  | SHA-256                                                            | Byte compressi | Byte decompressi | File |
+| ----------------------------------------------------- | ------------------------------------------------------------------ | -------------: | ---------------: | ---: |
+| `tesserocr-2.13.0-cp313-cp313-macosx_15_0_arm64.whl`  | `99ab3cca8197b15a5bea31bd1bcabf60577f7ec5252c20b0a7eb7ffbcd72a1c3` |      3.632.270 |        9.024.900 |   22 |
+| `tesserocr-2.13.0-cp313-cp313-macosx_15_0_x86_64.whl` | `6366443c03acff0d7b63eb4ff6408f2e5c302b1884db769fb8a9f04bed9c3777` |      4.103.593 |        9.696.277 |   22 |
+| `pypdfium2-5.15.2-py3-none-macosx_13_0_arm64.whl`     | `e71fe832e94421ac3c28d6a6ed4a9e61f22417089652d339f391c4ffc2a44c35` |      3.710.813 |        8.228.337 |   90 |
+| `pypdfium2-5.15.2-py3-none-macosx_13_0_x86_64.whl`    | `7f296a298074d76fb7c3d1ecb80d7097a96778bf0ad9c5c48a0170e56e2c6821` |      3.940.099 |        8.670.752 |   90 |
+
+Date di PyPI: tesserocr 2.13.0 del 12 novembre 2026, pypdfium2 5.15.2 del 9 novembre 2026.
+
+**tesserocr 2.13.0.** Stessi file di prima, salvo `libtesseract.5.5.4.dylib` al posto della 5.5.3;
+ancora nessun testo di licenza delle librerie nella ruota. Versioni lette dalle stringhe: nella
+ruota arm64 libpng 1.6.59, libjpeg-turbo 3.2.1 e liblzma 5.8.4; nella x86_64 le versioni di prima
+(1.6.58, 3.2.0, 5.8.3); libtiff 4.7.2 e Zstandard 1.5.7 (stesso file) in tutte e due. I testi a
+monte di Tesseract 5.5.4, libpng 1.6.59, libjpeg-turbo 3.2.1 e xz 5.8.4 sono identici byte per byte
+a quelli delle versioni di prima: `python/licenses/ocr-native-libraries.txt` cambia solo nei titoli.
+**Minimo macOS:** il modulo `tesserocr.cpython-313-darwin.so` arm64 dichiara `minos 15.8` (x86_64
+ancora 15.7): `bundle.macOS.minimumSystemVersion` in `tauri.conf.json` passa a 15.8.
+
+**pypdfium2 5.15.2.** PDFium 159.0.8149, costruito da pypdfium2 stesso (`version.json`:
+`sourcebuild-toolchained`, nessun flag: niente V8 né XFA, verificato nei simboli, dove restano solo
+le funzioni dell'API che leggono i pacchetti XFA). `libpdfium.dylib` usa solo framework di sistema e
+`libSystem`, `minos 13.0`. Le licenze sono ora in `.dist-info/licenses/BUILD_LICENSES/`, le stesse
+per tutte le piattaforme, con sottocartelle per ciò che vale solo altrove (`android/`, `cibw_musl/`,
+`pbin_musl/`, `v8_xfa/`: non per macOS). Rispetto alla 5.14.0, oltre alle componenti già accettate,
+ci sono (presenza verificata nei simboli di entrambe le architetture):
+
+| Libreria  | Licenza (file nella ruota)                                                              | Verdetto                                 |
+| --------- | --------------------------------------------------------------------------------------- | ---------------------------------------- |
+| HarfBuzz  | «Old MIT», SPDX `MIT-Modern-Variant` (`harfbuzz.txt`)                                   | accettata da user1 il 4 dicembre 2026    |
+| Brotli    | MIT (`pbin_and_sbuild/brotli.txt`)                                                      | permissiva accettata                     |
+| Highway   | Apache-2.0 (`highway.txt`)                                                              | permissiva accettata                     |
+| libyuv    | BSD-3-Clause (`pbin_and_sbuild/libyuv.txt`)                                             | permissiva accettata                     |
+| dragonbox | Apache-2.0 con eccezione LLVM o Boost-1.0 (`dragonbox-*.txt`), si sceglie Apache        | permissiva accettata                     |
+| libtiff   | libtiff (`libtiff.txt`); nei simboli solo il predittore TIFF di PDFium, non la libreria | permissiva accettata (forse non inclusa) |
+
+`check_licenses.py` accetta il campo libero `License` di pypdfium2 solo per la 5.15.2.
