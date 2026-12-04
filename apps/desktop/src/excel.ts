@@ -1,0 +1,131 @@
+/** «Excel» of an apartment (Figma 13, plan 62): one card for the tenants' file, one for the owners'. */
+import { EXCEL_SHEETS } from '@bollette/core';
+import { select } from './bills';
+import type { ExcelFile, ExcelView } from './excel-data';
+import { failure, placeholder } from './home';
+import type { HomeState } from './home';
+import { periodName } from './settlement';
+import type { ActionOutcome } from './settlement-data';
+import { signOf } from './signs';
+import { el } from './view-util';
+
+export interface ExcelActions {
+  write: (owners: boolean) => Promise<ActionOutcome>;
+  period: (label: string) => void;
+  toast: (text: string) => void;
+  reload: () => void;
+}
+
+export type ExcelState =
+  | { kind: 'loading' }
+  | Extract<HomeState, { kind: 'error' }>
+  | { kind: 'missing' | 'no-period' | 'not-computable' }
+  | { kind: 'ready'; view: ExcelView; actions: ExcelActions; focusPeriod?: boolean };
+
+const NOTHING = {
+  missing: 'Questo appartamento non è nel gruppo.',
+  'no-period': 'Non c’è ancora un periodo: serve un contratto di questo appartamento.',
+  'not-computable': 'I periodi non si possono leggere: controlla i contratti e gli inquilini.',
+} as const;
+const AGAIN = 'Non è stato possibile creare l’Excel. Riprova.';
+
+function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => void): HTMLElement {
+  const { owners } = file;
+  const box = el('section', 'card excel-card');
+  const title = el('h3', '', owners ? 'File riservato ai proprietari' : 'Excel per gli inquilini');
+  title.id = owners ? 'excel-proprietari' : 'excel-inquilini';
+  box.setAttribute('aria-labelledby', title.id);
+  const state = el('p', 'excel-state');
+  const word = file.exists ? 'Creato' : 'Non ancora creato';
+  const said = el('span', '', word);
+  // The sign says it already.
+  said.setAttribute('aria-hidden', 'true');
+  state.append(signOf([file.exists ? 'ok' : 'dash', word]), said);
+  const create = el('button', 'btn btn-secondary', 'Crea');
+  create.type = 'button';
+  create.setAttribute('aria-describedby', title.id);
+  create.disabled = file.exists;
+  create.addEventListener('click', () => {
+    busy(true);
+    actions.write(owners).then(
+      (outcome) => {
+        actions.toast(outcome.text);
+        // Also after a refusal: the file may be there by now, whole or not.
+        actions.reload();
+      },
+      () => {
+        actions.toast(AGAIN);
+        busy(false);
+      },
+    );
+  });
+  box.append(
+    title,
+    el('p', 'list-detail excel-path', file.path),
+    el(
+      'p',
+      'list-detail',
+      owners
+        ? 'In Riservato_proprietari: mai agli inquilini.'
+        : `Fogli: ${EXCEL_SHEETS.join(', ')}.`,
+    ),
+    state,
+    create,
+  );
+  if (file.exists) {
+    box.append(
+      el('p', 'list-detail', 'Per farne uno nuovo, prima sposta o rinomina quello che c’è.'),
+    );
+  }
+  return box;
+}
+
+/** Draws the tab into `outlet`, replacing what was there. */
+export function renderExcel(outlet: HTMLElement, state: ExcelState): void {
+  outlet.classList.add('excel');
+  if (state.kind === 'loading') {
+    outlet.setAttribute('aria-busy', 'true');
+    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    status.setAttribute('role', 'status');
+    outlet.replaceChildren(status, placeholder('placeholder-card'));
+    return;
+  }
+  outlet.removeAttribute('aria-busy');
+  if (state.kind === 'error') {
+    outlet.replaceChildren(failure(state));
+    return;
+  }
+  if (state.kind !== 'ready') {
+    outlet.replaceChildren(el('p', 'muted', NOTHING[state.kind]));
+    return;
+  }
+  const { view, actions } = state;
+  const bar = el('div', 'condo-bar');
+  const pill = select(
+    'Periodo',
+    view.periods.map((p): [string, string] => [p.label, periodName(p)]),
+    actions.period,
+  );
+  const node = pill.querySelector('select');
+  if (node !== null) node.value = view.label;
+  bar.append(pill);
+  const cards = el('div', 'condo-cards');
+  // One file at a time.
+  const busy = (on: boolean): void => {
+    for (const [i, b] of [...cards.querySelectorAll('button')].entries()) {
+      b.disabled = on || view.files[i]?.exists === true;
+    }
+  };
+  cards.append(...view.files.map((file) => card(file, actions, busy)));
+  outlet.replaceChildren(
+    bar,
+    el('p', 'muted', 'Due file per periodo: uno per gli inquilini, uno riservato ai proprietari.'),
+    cards,
+    el(
+      'p',
+      'page-note',
+      'Le correzioni si fanno in Robin: quello che si cambia a mano nell’Excel Robin non lo legge.',
+    ),
+  );
+  if (state.focusPeriod === true) node?.focus();
+}

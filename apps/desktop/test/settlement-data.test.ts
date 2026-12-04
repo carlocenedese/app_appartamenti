@@ -21,6 +21,7 @@ import {
   tenantMessage,
 } from '../src/settlement-data';
 import type { SettlementIo, SettlementView, TenantRow } from '../src/settlement-data';
+import { loadExcelPage, writeExcel } from '../src/excel-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -453,6 +454,16 @@ describe('loadSettlementData', () => {
     });
     expect(data).toMatchObject({ status: 'period-refused', reason: 'ambiguous', label: '2025-26' });
     expect(data.status === 'period-refused' && data.periods.length).toBeGreaterThan(0);
+    // «Excel» keeps its two files and says why it cannot make them (R456).
+    const input = { apartmentId: 'a1', today: TODAY, periodLabel: '2025-26' };
+    const page = await loadExcelPage(store, input);
+    expect(page.status === 'loaded' && page.view.files.map((f) => f.exists)).toEqual([
+      false,
+      false,
+    ]);
+    expect((await writeExcel({ store }, { ...input, owners: false })).text).toContain(
+      'Due contratti',
+    );
     // Robin's own choice skips it and opens on the one in course.
     expect((await load()).view.label).toBe('2026-27');
   });
@@ -568,6 +579,7 @@ describe('words of the tab', () => {
     expect(excelText({ status: 'rejected', reason: 'file-exists' }).text).toBe(
       "L'Excel di questo periodo c'è già: spostalo o rinominalo per farne uno nuovo.",
     );
+    expect(excelText({ status: 'rejected', reason: 'bad-periods' }).text).toContain('contratti');
     expect(excelText({ status: 'rejected', reason: 'missing-tenant' }).text).toBe(
       'Manca la scheda di un inquilino del periodo: aggiungila e riprova.',
     );

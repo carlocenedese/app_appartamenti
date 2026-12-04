@@ -283,3 +283,7 @@ Chiesto il 3 dicembre 2026 (piano 59, R452).
 - **La singola voce**: un indirizzo per una scadenza o per una bolletta, anche di un periodo finito.
 - Priorità: bassa
 - Risposta del coordinatore:
+
+## R-G29 Excel (13)
+
+Scheda fatta (piano 62). Disegnati e senza dati: quando e quale versione di un file è stata generata (oggi nessuna operazione nel registro), le celle cambiate a mano rispetto al calcolo, l'archivio delle versioni, i link alle cartelle condivise. «Apri» e «Apri la cartella» chiedono un permesso nuovo dell'app.

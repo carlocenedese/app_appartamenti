@@ -28,6 +28,10 @@ import { renderCondo } from './condo';
 import type { CondoState } from './condo';
 import { addCondoDocument, addCondoRate, loadCondoPage } from './condo-data';
 import type { CondoData } from './condo-data';
+import { renderExcel } from './excel';
+import type { ExcelState } from './excel';
+import { loadExcelPage, writeExcel } from './excel-data';
+import type { ExcelData } from './excel-data';
 import { renderModules } from './modules';
 import type { ModulesState } from './modules';
 import { createModule, loadModulesPage, moduleNeeds, moduleTemplates } from './modules-data';
@@ -53,6 +57,7 @@ import {
   demoBalances,
   demoBills,
   demoCondo,
+  demoExcel,
   demoModules,
   demoPeriods,
   demoRent,
@@ -459,6 +464,9 @@ export async function showShellDemo(): Promise<void> {
   // «Condominio» (11): invented in the browser, the folder inside the app.
   let condo: (apartmentId: string, esercizio?: string) => Promise<CondoData> = (apartmentId) =>
     Promise.resolve(demoCondo(apartmentId));
+  // «Excel» (13): invented in the browser, the folder inside the app.
+  let excel = (apartmentId: string, periodLabel?: string): Promise<ExcelData> =>
+    Promise.resolve(demoExcel(apartmentId, periodLabel));
   // «Moduli» (plan 61): invented in the browser, the folder inside the app.
   let modules: (apartmentId: string) => Promise<ModulesData> = (apartmentId) =>
     Promise.resolve(demoModules(apartmentId));
@@ -538,6 +546,12 @@ export async function showShellDemo(): Promise<void> {
         apartmentId,
         today: now().today as ISODate,
         ...(esercizio === undefined ? {} : { esercizio }),
+      });
+    excel = (apartmentId, periodLabel) =>
+      loadExcelPage(store, {
+        apartmentId,
+        today: now().today as ISODate,
+        ...(periodLabel === undefined ? {} : { periodLabel }),
       });
     modules = (apartmentId) =>
       loadModulesPage(store, { apartmentId, today: now().today as ISODate });
@@ -737,6 +751,12 @@ export async function showShellDemo(): Promise<void> {
       if (known !== undefined) showModules(outlet, known.id);
       else if (data === undefined) {
         renderModules(outlet, home.kind === 'error' ? home : { kind: 'loading' });
+      }
+    } else if (route.page === 'appartamento' && route.tab === 'excel') {
+      const known = data?.apartments.find((a) => a.id === route.apartmentId);
+      if (known !== undefined) showExcel(outlet, known.id);
+      else if (data === undefined) {
+        renderExcel(outlet, home.kind === 'error' ? home : { kind: 'loading' });
       }
     } else if (route.page === 'appartamento' && route.tab === 'storico') {
       const known = data?.apartments.find((a) => a.id === route.apartmentId);
@@ -1085,6 +1105,58 @@ export async function showShellDemo(): Promise<void> {
             },
           });
         }
+      },
+      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+    );
+  };
+
+  let excelTurn = 0;
+  // The period is the one of «Conguaglio», and the other way round.
+  const showExcel = (outlet: HTMLElement, apartmentId: string, focusPeriod = false): void => {
+    const mine = (excelTurn += 1);
+    const draw = (state: ExcelState): void => {
+      if (mine === excelTurn && outlet.isConnected) renderExcel(outlet, state);
+    };
+    renderExcel(outlet, { kind: 'loading' });
+    const retry = (): void => showExcel(outlet, apartmentId);
+    const io = settlementIo;
+    excel(apartmentId, settlementPeriod.get(apartmentId)).then(
+      (result) => {
+        if (result.status === 'loaded') {
+          const { view } = result;
+          settlementPeriod.set(apartmentId, view.label);
+          draw({
+            kind: 'ready',
+            view,
+            focusPeriod,
+            actions: {
+              write: (owners) =>
+                io === undefined
+                  ? Promise.resolve({ ok: false, text: DEV_ONLY })
+                  : writeExcel(io, {
+                      apartmentId,
+                      periodLabel: view.label,
+                      owners,
+                      today: now().today as ISODate,
+                    }),
+              period: (label) => {
+                settlementPeriod.set(apartmentId, label);
+                showExcel(outlet, apartmentId, true);
+              },
+              toast,
+              // Never over the tab the person went to meanwhile.
+              reload: () => {
+                if (outlet.isConnected) showExcel(outlet, apartmentId, true);
+              },
+            },
+          });
+        } else if (
+          result.status === 'missing' ||
+          result.status === 'no-period' ||
+          result.status === 'not-computable'
+        ) {
+          draw({ kind: result.status });
+        } else draw({ kind: 'error', reason: result.status, onRetry: retry });
       },
       () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
     );
