@@ -5,12 +5,17 @@
  * a real one, until the page is loaded again. Development builds only (shell-demo.ts).
  */
 import {
+  ADVANCE_NOTE,
   ExtractionResultSchema,
+  MODULE_KINDS,
   apartmentFolder,
   createWorkspace,
   hashBytes,
+  readZip,
   recordPath,
   recordSchemas,
+  starterDocx,
+  zipStored,
 } from '@bollette/core';
 import type { ExtractionResult, RecordKind } from '@bollette/core';
 import {
@@ -196,6 +201,28 @@ export async function openTrialFolder(): Promise<TrialFolder> {
     });
   }
   for (const t of transactions) await put('transaction', t);
+
+  // The starter templates, with the note of the advance (R312).
+  for (const kind of MODULE_KINDS) {
+    const parts = readZip(starterDocx(kind), () => {
+      throw new Error('stored');
+    }).map((part) =>
+      part.path === 'word/document.xml'
+        ? {
+            ...part,
+            data: new TextEncoder().encode(
+              new TextDecoder()
+                .decode(part.data)
+                .replace(
+                  '</w:body>',
+                  `<w:p><w:r><w:t>{{${ADVANCE_NOTE}}}</w:t></w:r></w:p></w:body>`,
+                ),
+            ),
+          }
+        : part,
+    );
+    fs.put(`${ROOT}/Modelli/${kind}.docx`, zipStored(parts));
+  }
 
   // The budget of the condominium and its administrator («Condominio», plan 60).
   await put('condoDocument', {
