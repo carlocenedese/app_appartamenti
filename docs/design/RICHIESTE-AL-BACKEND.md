@@ -58,7 +58,7 @@ Formato di ogni voce:
   - Incassato: affitti, più le bollette pagate dagli inquilini (forfait e conguagli versati).
   - Costi: bollette e utenze, condominio, imposte (IMU, registro, cedolare secca), spese straordinarie.
 - Perché: lo Storico (schermate 12 e 12b) li mostra in barre divise per voce, con un menu che si apre al passaggio del mouse. user1 vuole la cedolare tra i costi (24 novembre 2026).
-- Da decidere con user1: la cedolare si calcola per contribuente e per anno solare. Nel disegno è attribuita all'appartamento in proporzione ai canoni dell'annualità (aliquota dalla configurazione). Questa ipotesi va confermata: è una regola di calcolo.
+- Da decidere con user1: la cedolare si calcola per contribuente e per anno solare. Nel disegno è attribuita all'appartamento in proporzione ai canoni dell'annualità (aliquota dalla configurazione). Questa ipotesi va confermata: è una regola di calcolo. (Fatto per la cedolare, R471: colonna «Cedolare ripartita» nello Storico.)
 - Priorità: bassa
 - Risposta del coordinatore:
 
@@ -165,7 +165,7 @@ Chiesto il 3 dicembre 2026 (piano 46, R439).
 - **Saldo per anno**: la barra di Figma ha l'annualità e i testi dicono «nel 2026». Va deciso con user1 se un saldo tra conti per anno ha senso; oggi non c'è.
 - **Voci fuori dal saldo** (i giroconti si confermano dal piano 47, le uscite si classificano dal piano 48): gli F24 da ripartire (`toSplit`), le rate da verificare (`unverified`) e gli F24 misti (`mixedF24`) non hanno ancora una schermata. Serve una lettura unica di «che cosa aspetta una persona» per Da rivedere.
 - **Restituzione a mano e giroconto dello stesso estratto**: registrati entrambi contano due volte. Dal piano 47 il pannello di conferma avvisa se c'è una restituzione a mano tra gli stessi conti, stesso verso e stesso importo; serve che lo dica il core, o che la restituzione a mano si colleghi al movimento quando arriva.
-- **L'altra gamba che arriva tardi**: un giroconto confermato con una gamba sola si completa solo se l'altra nomina questo conto con l'IBAN e ha una data entro `TRANSFER_LEG_DAYS` (senza IBAN non si collega mai). Oltre quei giorni, con la coppia ricordata, `reconcileTransfers` scrive un secondo giroconto automatico con lo stesso scopo: lo stesso denaro conta due volte nel saldo, senza «Annulla». Va deciso con user1 (una finestra più larga, o una proposta invece dell'automatico quando esiste un giroconto a una gamba dello stesso importo).
+- **L'altra gamba che arriva tardi** (fatto, R466): un giroconto confermato con una gamba sola si completa solo se l'altra nomina questo conto con l'IBAN e ha una data entro `TRANSFER_LEG_DAYS` (senza IBAN non si collega mai). Oltre quei giorni, con la coppia ricordata, `reconcileTransfers` scrive un secondo giroconto automatico con lo stesso scopo: lo stesso denaro conta due volte nel saldo, senza «Annulla». Va deciso con user1 (una finestra più larga, o una proposta invece dell'automatico quando esiste un giroconto a una gamba dello stesso importo).
 - **«Nessuna di queste gambe»**: confermare senza gamba con più candidate non tiene quando una candidata nomina questo conto con l'IBAN: all'apertura dopo completa il giroconto da sola. Le candidate sono scelte solo per conto, importo e data, quindi possono essere anche movimenti che non c'entrano (due affitti dello stesso importo). La schermata chiede sempre di sceglierne una e dice di sistemare prima gli altri movimenti. Se «nessuna» deve valere, serve che il core lo ricordi.
 - **Scopo «mutuo»** di un giroconto: il modello ha solo la parola. Serve una frase che dica a che cosa serve, per la scelta nel pannello.
 - **Coppie senza voci**: `pairs` non le elenca; la schermata le aggiunge dagli appartamenti del gruppo.
@@ -180,7 +180,7 @@ Chiesto il 3 dicembre 2026 (piano 48, R441).
 
 - **Una proposta che dica tutto**: `OutgoingProposal` non porta la chiave della controparte né se è l'IBAN di un pagante. La schermata li ricalcola con `outgoingCandidate` e `isPayerIban` per sapere se «Ricorda» ha senso. Serve che la proposta dica «si può ricordare» e «verso un inquilino».
 - **Addebito con una bolletta proposta**: è insieme una proposta di abbinamento e un'uscita da classificare. La schermata mostra solo «Abbina». Se la bolletta proposta è sbagliata, l'addebito non si può classificare finché la proposta resta. Serve un modo di dire «non è questa bolletta».
-- **Pagamento a un inquilino** (`confirmTenantOutgoing`): nella schermata dal piano 54. Restano: dividere un'uscita tra caparra e conguaglio (il core scrive un solo pagamento); un limite o un avviso quando il rimborso di affitto supera il credito; un avviso se la stessa restituzione è già registrata a mano; una lettura del core degli inquilini e dei mesi ammessi.
+- **Pagamento a un inquilino** (`confirmTenantOutgoing`): nella schermata dal piano 54. Fatti: dividere un'uscita tra caparra e conguaglio (R467), l'avviso quando il rimborso di affitto supera il credito (R468). Restano: un avviso se la stessa restituzione è già registrata a mano; una lettura del core degli inquilini e dei mesi ammessi.
 - **F24 e rata dell'IMU** (`assignImuF24`): un F24 confermato per il proprio appartamento resta in `toSplit`: ne esce solo se è assegnato a una rata dell'IMU che lo conta ed è pagata; la schermata Tasse non c'è ancora. Confermato per un altro appartamento non è più assegnabile: va detto se deve restare possibile.
 - **Rimborso in entrata** di un fornitore (`p-chi-` `new-payer` classificato con `confirmOutgoing`): la riga oggi offre solo «Scegli i mesi».
 - **Documento mancante**: `missingDocument` (classi `utenze` e `condominio` senza abbinamento) non si mostra da nessuna parte.
@@ -226,7 +226,7 @@ Chiesto il 3 dicembre 2026 (piano 51, R444).
 - **Numero di rate di un gruppo**: con più appartamenti nello stesso gruppo il numero di rate non si può più cambiare (`rates-mismatch` per ognuno). Servirebbe un comando per il gruppo.
 - **Entrare in un gruppo con una rata pagata**: `setImuYear` lascia entrare un appartamento nuovo in un gruppo una cui rata ha già il suo F24 (`imuDependents` non guarda il gruppo di arrivo). L'atteso di una rata pagata cambia, e l'annullo di quella scrittura è poi rifiutato. È una regola del core: da decidere lì.
 - **Annullo e numero di rate del gruppo**: l'annullo di `imu.expected` controlla solo gli F24 assegnati, non `rates-mismatch`. Esempio: due appartamenti nello stesso gruppo con due rate; il primo esce e passa a una rata; il secondo, rimasto solo, passa a tre; l'annullo dell'uscita del primo lo riporta nel gruppo con due rate accanto a tre. Servirebbe lo stesso controllo di `setImuYear` nell'annullo.
-- **Un F24 comune tra contribuenti diversi**: `setImuYear` accetta nello stesso gruppo appartamenti di contribuenti diversi, e il pannello li offre tutti («Lo stesso F24 di …»). Un F24 è di un contribuente: da decidere nel core se rifiutarlo, o dare al pannello il contribuente per non offrirlo.
+- **Un F24 comune tra contribuenti diversi** (rifiutato, R463): `setImuYear` accetta nello stesso gruppo appartamenti di contribuenti diversi, e il pannello li offre tutti («Lo stesso F24 di …»). Un F24 è di un contribuente: da decidere nel core se rifiutarlo, o dare al pannello il contribuente per non offrirlo.
 
 ## R-G23 L'F24 sulla rata dell'IMU
 
@@ -243,7 +243,7 @@ Chiesto il 3 dicembre 2026 (piano 53, R446).
 
 - **Le uscite da assegnare**: non c'è una lettura delle uscite che `taxTable` segnala come `unassigned-tax-movement`, né di quelle con parti non più valide (`stale-assignment`); un'assegnazione il cui movimento è cancellato dà il motivo sulla voce ma il front end non ha una riga da mostrare. Il front end la ricostruisce in `taxDebits`, ripetendo le condizioni di `taxTable` (classe «Tasse» senza rata, appartamento del contribuente, addebito contabilizzato dell'anno, non pagato da una voce) e la regola della somma. Servirebbe una lettura del core, per contribuente e anno.
 - **Togliere un'assegnazione** (fatto, R457): `assignTaxPayment` scrive e sostituisce, ma non c'è un comando che toglie le parti. Oggi si annulla da Notifiche, finché l'operazione è tra le ultime e nulla è stato scritto dopo.
-- **Un'uscita «Tasse» che paga altro** (bollo, TARI, una voce di «Scadenze e pagamenti»): resta `unassigned-tax-movement` finché una voce non la porta come movimento del pagamento. Il front end segna pagato solo con una data (`setPayablePaid` senza `transactionId`): oggi è un vicolo cieco, e cedolare, IMU e registro dell'anno restano «da verificare». Da decidere con user1 se serve un modo per dire «non è cedolare né registro».
+- **Un'uscita «Tasse» che paga altro** (fatto, R464) (bollo, TARI, una voce di «Scadenze e pagamenti»): resta `unassigned-tax-movement` finché una voce non la porta come movimento del pagamento. Il front end segna pagato solo con una data (`setPayablePaid` senza `transactionId`): oggi è un vicolo cieco, e cedolare, IMU e registro dell'anno restano «da verificare». Da decidere con user1 se serve un modo per dire «non è cedolare né registro».
 - **F24 intero su cedolare o registro**: con le parti scritte `assignImuF24` rifiuta (`tax-assigned`); per dividerlo con una rata IMU va prima annullata l'assegnazione. Il pannello lo dice prima.
 - **Annulla della classificazione**: `undoBlockedBy` risponde con gli id dei record che la tengono, senza dire di che tipo sono. Il front end riconosce le parti di una tassa dal prefisso `taxp-`; per le voci di «Scadenze e pagamenti» e i recuperi dice ancora la frase della regola ricordata, che lì non è vera. Servirebbe il tipo accanto all'id.
 
@@ -260,7 +260,7 @@ Chiesto il 3 dicembre 2026 (piano 56, R449).
 
 - **Una operazione sola**: scrivere insieme la persona nuova e il subentro (oggi `saveTenant` e poi `recordTakeover`, con il ritiro della prima se la seconda è rifiutata).
 - **I dati della schermata**: consegna delle chiavi, stato dei locali, pagante abituale di chi entra, imposta di subentro, trattenute salvate e data di invio del prospetto non hanno un posto nei dati.
-- **Conguaglio provvisorio di chi esce** (passo 2): regola di calcolo da decidere con user1.
+- **Conguaglio provvisorio di chi esce** (passo 2; fatto, R470): senza stime, con i mesi senza bolletta elencati nel prospetto.
 - Priorità: media
 - Risposta del coordinatore:
 

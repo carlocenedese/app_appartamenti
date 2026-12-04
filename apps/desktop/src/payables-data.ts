@@ -457,6 +457,8 @@ export async function saveImuYear(io: PayablesIo, fields: ImuYearFields): Promis
     'bad-rates': 'Gli importi devono essere maggiori di zero.',
     // The panel holds the rates to those of the group: only a page read before a change gets here.
     'rates-mismatch': STALE,
+    'mixed-taxpayers':
+      'Un F24 è di un solo contribuente: scegli un appartamento dello stesso locatore o un F24 a parte.',
     // The ids of the records are never shown.
     'has-dependents':
       'Una rata di quest’anno ha già il suo F24: si cambiano importi e scadenze, non il numero di rate né con chi è pagata.',

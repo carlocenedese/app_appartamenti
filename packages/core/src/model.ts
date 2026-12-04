@@ -1746,27 +1746,47 @@ export type TaxEstimate = z.infer<typeof TaxEstimateSchema>;
  */
 export const TaxPaymentSchema = RecordBaseSchema.extend({
   transactionId: NonEmptyString,
-  parts: z
-    .array(
-      z.object({
-        voce: z.enum(['cedolare', 'registro']),
-        year: YearSchema,
-        amount: PositiveCentsSchema,
-      }),
-    )
-    .min(1),
+  parts: z.array(
+    z.object({
+      voce: z.enum(['cedolare', 'registro']),
+      year: YearSchema,
+      amount: PositiveCentsSchema,
+    }),
+  ),
+  /** The debit pays something else, and why (user1, 4 December 2026): no parts. */
+  other: NonEmptyString.optional(),
+  /**
+   * Of an F24 that also pays an IMU rate: the apartments its parts are of, typed by user1
+   * (4 December 2026); absent, the parts stay out of the balance between accounts.
+   */
+  shares: z
+    .array(z.object({ apartmentId: NonEmptyString, amount: PositiveCentsSchema }))
+    .min(1)
+    .optional(),
 })
   .refine((p) => p.id === `taxp-${p.transactionId}`, {
     message: 'The id must be taxp-<transactionId>',
     path: ['id'],
   })
+  .refine((p) => p.parts.length > 0 !== (p.other !== undefined), {
+    message: 'Either parts or the reason it pays something else',
+    path: ['parts'],
+  })
+  .refine(
+    (p) =>
+      p.shares === undefined ||
+      (unique(p.shares.map((s) => s.apartmentId)) &&
+        p.shares.reduce((sum, s) => sum + s.amount, 0) ===
+          p.parts.reduce((sum, part) => sum + part.amount, 0)),
+    { message: 'The shares add up to the parts, each apartment once', path: ['shares'] },
+  )
   .refine((p) => unique(p.parts.map((part) => `${part.voce}-${part.year}`)), {
     message: 'A voce and year appear once',
     path: ['parts'],
   })
   .meta({
     description:
-      'id is taxp-<transactionId>; parts: at least one, amounts positive cents, each voce and year once.',
+      'id is taxp-<transactionId>; parts: at least one unless other (a reason, not empty) says the debit pays something else; amounts positive cents, each voce and year once; shares: each apartment once, they add up to the parts.',
   });
 export type TaxPayment = z.infer<typeof TaxPaymentSchema>;
 

@@ -127,6 +127,10 @@ export interface ConfirmTransferInput {
   otherLegId?: string;
   /** False for «solo questa volta» («Mie scelte» 8): the transfer is `oneOff`. */
   rememberPair: boolean;
+  /** Of a `late-leg` proposal: it is another transfer, it completes none. */
+  asNew?: true;
+  /** The transfer it was shown to complete: when it differs now, `unknown-proposal`. */
+  completes?: string;
   /** The legs of the proposal as shown: when they differ now, `unknown-proposal`. */
   legIds?: string[];
 }
@@ -141,7 +145,7 @@ export type ConfirmTransferResult =
  * legs differ from `legIds` (when given), or `otherLegId` is a movement that is no leg any more
  * (used since, or deleted). `otherLegId` must be one of its legs (`leg-not-allowed` for any other
  * id); absent, the only leg, or no other leg when there are none or several. A proposal that
- * `completes` a transfer gives it its other leg and this purpose: no new transfer (plan 64).
+ * `completes` a transfer gives it its other leg and this purpose: no new transfer (plan 64), unless `asNew`.
  */
 export async function confirmTransfer(
   store: Store,
@@ -160,6 +164,10 @@ export async function confirmTransfer(
   if (shown !== undefined && shown.join('\u0000') !== proposal.legIds.join('\u0000')) {
     return refuse('unknown-proposal');
   }
+  if (input.completes !== undefined && input.completes !== proposal.completes) {
+    return refuse('unknown-proposal');
+  }
+  if (input.asNew === true && proposal.reason !== 'late-leg') return refuse('unknown-proposal');
   const { otherLegId } = input;
   if (otherLegId !== undefined && !proposal.legIds.includes(otherLegId)) {
     const known = state.transactions.find((t) => t.id === otherLegId);
@@ -174,7 +182,8 @@ export async function confirmTransfer(
     source: 'confirmed' as const,
     ...(input.rememberPair ? {} : { oneOff: true as const }),
   };
-  const half = state.transfers.find((t) => t.id === proposal.completes);
+  const half =
+    input.asNew === true ? undefined : state.transfers.find((t) => t.id === proposal.completes);
   let draft: TransferDraft;
   if (half === undefined) {
     draft = draftOf(tx, legId, state.transactions, { fromAccountId, toAccountId }, what);

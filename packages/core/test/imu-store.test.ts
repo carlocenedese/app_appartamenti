@@ -121,6 +121,25 @@ describe('setImuYear (plan 3d, task 1)', () => {
     expect((await years(store))[0]).toMatchObject({ annualTotal: 130000 });
   });
 
+  it('one F24 is of one taxpayer (answer 12 of 4 Dec 2026); a typing difference is no other', async () => {
+    const store = await apartments();
+    await put(store, 'apartment', [
+      { ...apartment('app-b'), locatore: ' Locatore fittizio ' },
+      { ...apartment('app-c'), locatore: 'Altro locatore' },
+    ]);
+    await save(store, aptA());
+    expect(await save(store, aptA({ apartmentId: 'app-b' }), 'b')).toMatchObject({
+      status: 'saved',
+    });
+    expect(await save(store, aptA({ apartmentId: 'app-c' }), 'c')).toEqual({
+      status: 'refused',
+      reason: 'mixed-taxpayers',
+    });
+    expect(await save(store, aptA({ apartmentId: 'app-c', f24Group: 'app-c' }), 'd')).toMatchObject(
+      { status: 'saved' },
+    );
+  });
+
   it('refusals write nothing', async () => {
     const store = await apartments();
     await save(store, aptA());

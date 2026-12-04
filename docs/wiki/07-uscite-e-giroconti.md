@@ -37,7 +37,7 @@ pnpm estratti uscita-inquilino --cartella "$CARTELLA" --proposta out-0009 \
   --inquilino t-due --tipo caparra --mese 2026-04
 ```
 
-Per restituire un canone versato in più, al posto di `--tipo` usa `--rimborso-canone` con il mese del canone.
+Per restituire un canone versato in più, al posto di `--tipo` usa `--rimborso-canone` con il mese del canone. Se il rimborso supera il credito di quel mese serve anche `--note` con il motivo.
 
 ## Giroconto tra due conti
 
@@ -47,6 +47,8 @@ Quando un conto manda soldi a un altro, Robin propone di unire le due «gambe» 
 pnpm estratti giroconto --cartella "$CARTELLA" --proposta gir-0001 --scopo saldo \
   --gambe tx-0070,tx-0102
 ```
+
+Se il movimento sembra l'altra gamba, arrivata tardi, di un giroconto già scritto, la proposta completa quello; con `--nuovo` diventa invece un giroconto a sé.
 
 Un passaggio senza movimento in banca (per esempio contanti) si registra a mano.
 

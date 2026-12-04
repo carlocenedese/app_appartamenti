@@ -75,7 +75,7 @@ const confirm = (
   store: MemoryStore,
   proposalId: string,
   purpose: TransferPurpose = 'saldo',
-  extra: { otherLegId?: string; rememberPair?: boolean; legIds?: string[] } = {},
+  extra: Partial<Parameters<typeof confirmTransfer>[1]> = {},
   prefix = 'c',
 ) =>
   confirmTransfer(
@@ -325,6 +325,33 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
     expect(back).toMatchObject({ id: 'tr-i', inTransactionId: 'i' });
     expect(back).not.toHaveProperty('outTransactionId');
     expect(Object.fromEntries(await usesOf(store))).toEqual({ i: ['giroconto'] });
+  });
+
+  it('a late leg: completes the transfer, or is another one, as the person says (plan 67)', async () => {
+    const late = async () => {
+      const store = await storeWith(tx('i', 'acc-app-a', '2027-04-20', 20000, APT_B));
+      await confirm(store, 'p-giro-i');
+      await put(store, 'transaction', [april[0] as ReturnType<typeof tx>]);
+      expect(await run(store)).toMatchObject({
+        written: 0,
+        completed: 0,
+        proposals: [{ id: 'p-giro-o', reason: 'late-leg', completes: 'tr-i' }],
+      });
+      return store;
+    };
+    const one = await late();
+    expect(await confirm(one, 'p-giro-o', 'saldo', { completes: 'tr-x' }, 'k')).toEqual({
+      status: 'refused',
+      reason: 'unknown-proposal',
+    });
+    await confirm(one, 'p-giro-o', 'saldo', { completes: 'tr-i' }, 'k');
+    expect(await transfers(one)).toMatchObject([
+      { id: 'tr-i', inTransactionId: 'i', outTransactionId: 'o' },
+    ]);
+    const two = await late();
+    await confirm(two, 'p-giro-o', 'saldo', { asNew: true }, 'k');
+    expect((await transfers(two)).map((t) => t.id)).toEqual(['tr-i', 'tr-o']);
+    expect(await run(two, 's')).toMatchObject({ written: 0, completed: 0, proposals: [] });
   });
 
   describe('cancelAutomaticTransfer (plan 64, R-G9)', () => {

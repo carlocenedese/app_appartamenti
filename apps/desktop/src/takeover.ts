@@ -27,6 +27,7 @@ export interface TakeoverActions {
 
 // Never the id of a record.
 const NEW = ':nuova';
+const OPEN = ':senza';
 
 function requiredText(id: string, label: string, error: string): Field<string> {
   const read = (): string | null => {
@@ -50,9 +51,32 @@ function takeoverPanel(
     '',
     {
       required: true,
-      help: `Chi entra comincia dal mese dopo, con la stessa camera, e resta fino a ${monthName(options.end)}.`,
+      help: 'Chi entra comincia dal mese dopo, con la stessa camera.',
     },
   );
+  const end = selectField('subentro-fine', 'Ultimo mese di chi entra', [], '', {
+    required: true,
+    help: 'Al massimo la fine del contratto. Non è quella di chi esce.',
+  });
+  // Only the months after the last one of who leaves; a choice still there stays.
+  const fillEnds = (): void => {
+    const before = end.node.value;
+    const after = options.ends.filter((m) => m > month.node.value);
+    end.node.replaceChildren(
+      ...[
+        ['', 'Scegli il mese'],
+        ...(options.openEnd ? [[OPEN, 'Nessuna fine per ora']] : []),
+        ...after.map((m) => [m, monthName(m)]),
+      ].map(([key, text]) => {
+        const option = el('option', '', text);
+        option.value = key ?? '';
+        return option;
+      }),
+    );
+    end.node.value = [...end.node.options].some((o) => o.value === before) ? before : '';
+  };
+  month.node.addEventListener('change', fillEnds);
+  fillEnds();
   const who = selectField(
     'subentro-chi',
     'Chi entra',
@@ -87,17 +111,18 @@ function takeoverPanel(
   return formPanel({
     title: 'Registra un subentro',
     intro: `${options.outName} esce${options.room === undefined ? '' : ` da ${options.room}`} e un’altra persona prende il posto, nello stesso contratto. Robin chiude la presenza di chi esce e apre quella di chi entra.`,
-    fields: [month.wrap, who.wrap, name.wrap, rent.wrap, forfait.wrap, deposit.wrap],
+    fields: [month.wrap, end.wrap, who.wrap, name.wrap, rent.wrap, forfait.wrap, deposit.wrap],
     submit: 'Registra il subentro',
     run: () => {
       const goodMonth = month.say(month.node.value === '' ? 'Scegli il mese.' : '');
+      const goodEnd = end.say(end.node.value === '' ? 'Scegli l’ultimo mese di chi entra.' : '');
       const goodWho = who.say(who.node.value === '' ? 'Scegli la persona.' : '');
       const fresh = who.node.value === NEW;
       const newName = fresh ? name.read() : undefined;
       const r = rent.read();
       const f = forfait.read();
       const d = deposit.read();
-      if (!goodMonth || !goodWho || newName === null) return undefined;
+      if (!goodMonth || !goodEnd || !goodWho || newName === null) return undefined;
       if (r === null || r === undefined || f === null || f === undefined || d === null) {
         return undefined;
       }
@@ -108,6 +133,7 @@ function takeoverPanel(
         rent: r,
         forfait: f,
         ...(d === undefined ? {} : { deposit: d }),
+        ...(end.node.value === OPEN ? {} : { end: end.node.value as YearMonth }),
       });
     },
     actions,
@@ -246,6 +272,18 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
               ? 'Una spesa da recuperare non è ancora pagata: non è nel saldo.'
               : `${String(statement.waiting)} spese da recuperare non sono ancora pagate: non sono nel saldo.`,
           ),
+        );
+      }
+      if (statement.missing.length > 0) {
+        const months = el('ul', 'muted');
+        months.append(...statement.missing.map((text) => el('li', '', text)));
+        parts.push(
+          el(
+            'p',
+            'muted',
+            'Conguaglio provvisorio. Mesi senza una bolletta nel conto, non stimati: la bolletta che arriva dopo si chiede a parte.',
+          ),
+          months,
         );
       }
       if (statement.toCheck.length > 0) {

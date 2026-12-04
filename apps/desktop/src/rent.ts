@@ -2,8 +2,7 @@
  * «Affitti e pagamenti» of an apartment (Figma 06, plan 36): the box with the amounts up to
  * today, then «Gli inquilini sono in regola?» with a month for each column and the legend in view
  * (README of the screens, line 91). A view over `rentGrid`: it formats, it computes nothing.
- * Left out until the core has them: reminder, the transfer to check, «n/m in
- * regola» (plan 36).
+ * Left out until the core has them: reminder, the transfer to check (plan 36).
  */
 import { formatEuro } from '@bollette/core';
 import type { DepositStatus, YearMonth } from '@bollette/core';
@@ -207,6 +206,15 @@ export function renderRent(outlet: HTMLElement, state: RentState): void {
     period,
     box(grid),
     title,
+    ...(grid.regular.of === 0
+      ? []
+      : [
+          el(
+            'p',
+            'muted',
+            `${String(grid.regular.n)} su ${String(grid.regular.of)} in regola: ogni mese fino a oggi pagato per intero.`,
+          ),
+        ]),
     table(grid),
     legend(),
     ...(way === undefined ? [] : [actions, way.slot]),

@@ -91,7 +91,8 @@ export function freeDebits(state: {
  * same amount within `MATCH_WINDOW` of the due date (R198: the parts of a split payment are
  * matched, so never free); real debits of another sum `importo-diverso`; only `assumed` matches
  * stored before B1 `da-verificare`, never paid; none: `senza-addebito` from the day after the due
- * date (no tolerance), `in-programma` up to it, `in-attesa` without a date.
+ * date (no tolerance), `in-programma` up to it, `in-attesa` without a date. One of `unverified` (no
+ * statement covers it) is `da-verificare` instead of `senza-addebito`, or without a date.
  */
 export function instalmentStatus(
   instalment: Instalment,
@@ -114,9 +115,12 @@ export function instalmentStatus(
     );
     return twice ? 'duplicato' : 'pagata';
   }
-  if (amounts.length > 0 || unverified.has(instalment.id)) return 'da-verificare';
+  if (amounts.length > 0) return 'da-verificare';
+  // No statement covers it: to verify only once due (user1, 4 Dec 2026, answer 16).
+  const due = asOf === undefined || asOf > instalment.dueDate;
+  if (due && unverified.has(instalment.id)) return 'da-verificare';
   if (asOf === undefined) return 'in-attesa';
-  return asOf > instalment.dueDate ? 'senza-addebito' : 'in-programma';
+  return due ? 'senza-addebito' : 'in-programma';
 }
 
 const ownDebits = (instalment: Instalment, matches: readonly BillMatch[]): BillMatch[] =>

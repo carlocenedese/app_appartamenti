@@ -48,6 +48,7 @@ const grid = (): RentGrid => ({
   toReceive: c(118000),
   deposits: { versate: 1, of: 2, paid: c(50000) },
   monthCounts: [{ paid: 1, present: 2 }, { paid: 0, present: 2 }, ...Array(10).fill(null)],
+  regular: { n: 0, of: 2 },
 });
 
 let outlet: HTMLElement;
@@ -68,6 +69,7 @@ describe('renderRent', () => {
   it('shows the box with the amounts up to today and the deposits', () => {
     renderRent(outlet, { kind: 'ready', grid: grid() });
     expect(text(outlet.querySelector('.period-chip'))).toBe('Annualità 2026-27');
+    expect(outlet.textContent).toContain('0 su 2 in regola');
     const figures = [...outlet.querySelectorAll('.rent-box .figure')].map(text);
     expect(figures).toEqual([
       'Incassato da ottobre € 680,00',

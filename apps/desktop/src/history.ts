@@ -111,6 +111,7 @@ function table(apartmentId: string, rows: readonly HistoryRow[]): HTMLElement {
     th('Costi', 'num'),
     th('Forfait', 'num'),
     th('Conguaglio', 'num'),
+    th('Cedolare ripartita', 'num'),
   );
   const thead = el('thead');
   thead.append(headRow);
@@ -148,6 +149,8 @@ function table(apartmentId: string, rows: readonly HistoryRow[]): HTMLElement {
       num(view === undefined ? '—' : money(view.costs)),
       num(view === undefined ? '—' : money(view.forfait)),
       num(view === undefined ? '—' : money(view.difference)),
+      // No estimate of a year still running.
+      num(row.over && view?.cedolare !== undefined ? money(view.cedolare) : '—'),
     );
     body.append(tr);
   }
@@ -192,7 +195,7 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
   glyph.setAttribute('aria-hidden', 'true');
   note.append(
     glyph,
-    'Gli importi sono quelli della scheda Conguaglio. Affitti incassati e spese della proprietà per annualità non ci sono ancora.',
+    'Gli importi sono quelli della scheda Conguaglio. La cedolare è ripartita: gli affitti incassati del periodo, senza forfait, per l’aliquota del contratto; solo a periodo finito. Affitti incassati e spese della proprietà per annualità non ci sono ancora.',
   );
   outlet.replaceChildren(table(state.apartmentId, state.rows), note);
 }

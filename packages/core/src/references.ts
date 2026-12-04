@@ -131,7 +131,14 @@ const POINTERS: { [K in RecordKind]?: (r: Of<K>) => Pointer[] } = {
     ),
   ],
   taxEstimate: (r) => at('apartmentId', 'apartment', [r.apartmentId]),
-  taxPayment: (r) => at('transactionId', 'transaction', [r.transactionId]),
+  taxPayment: (r) => [
+    ...at('transactionId', 'transaction', [r.transactionId]),
+    ...at(
+      'shares.apartmentId',
+      'apartment',
+      (r.shares ?? []).map((s) => s.apartmentId),
+    ),
+  ],
   contact: (r) => [
     ...at('apartmentIds', 'apartment', r.apartmentIds),
     ...at('supplyIds', 'supply', r.supplyIds ?? []),

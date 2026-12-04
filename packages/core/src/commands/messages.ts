@@ -169,6 +169,8 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
   'same-account': 'Rifiutato: i due conti sono lo stesso conto.',
   'invalid-amount': 'Rifiutato: l’importo deve essere positivo.',
   'bad-rates': 'Rifiutato: le rate vanno numerate da 1 senza buchi, con importi positivi.',
+  'mixed-taxpayers':
+    'Rifiutato: nello stesso F24 ci sono appartamenti di contribuenti (locatori) diversi.',
   'rates-mismatch':
     'Rifiutato: un altro appartamento dello stesso gruppo e anno ha un altro numero di rate.',
   'not-imu-candidate':
@@ -234,6 +236,8 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
     'Rifiutato: con questa presenza il conguaglio non si può calcolare (posto occupato, posto sconosciuto, troppi inquilini o inquilino presente due volte).',
   'tenancy-has-dependents':
     'Rifiutato: versamenti, recuperi o presenze nello stesso posto dipendono da questa operazione: annullarli prima.',
+  'end-required':
+    'Rifiutato: chi esce ha già una fine scritta: serve l’ultimo mese di chi entra (--al).',
   'takeover-unlinked':
     'Rifiutato: il contratto ha un subentro: ripetere --presenze con le presenze del subentro.',
   'no-room': 'Rifiutato: una delle due presenze non ha un posto.',
@@ -273,9 +277,17 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
   'invalid-rate': 'Rifiutato: anno o tasso non validi.',
   'deposit-return-draft':
     'Prospetto con le date, i tassi e il conguaglio indicati: da controllare prima dell’invio.',
+  'bills-missing':
+    'Mesi senza bolletta: non sono nel conguaglio e non si stimano; la bolletta tardiva si chiede a parte.',
   'bad-year': 'Rifiutato: anno non valido.',
   'bad-parts':
     'Rifiutato: parti non valide (importo non positivo, voce e anno ripetuti, voce non ammessa).',
+  'split-mismatch':
+    'Rifiutato: caparra e conguaglio devono essere sopra lo zero e fare insieme il movimento.',
+  'refund-over-credit':
+    'Rifiutato: il rimborso supera il credito del mese; per confermarlo serve una nota (--note).',
+  'bad-apartment-shares':
+    'Rifiutato: gli importi per appartamento valgono solo per un F24 che paga anche una rata IMU, di appartamenti dello stesso contribuente, e devono fare insieme le parti.',
   'year-not-empty':
     'Rifiutato: l’anno ha già delle stime per un appartamento indicato: non si sovrascrive nulla.',
   'nothing-to-copy': 'Rifiutato: nessuna stima dell’anno prima da copiare.',

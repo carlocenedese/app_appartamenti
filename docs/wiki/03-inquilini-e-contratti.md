@@ -72,7 +72,7 @@ pnpm estratti subentro --cartella "$CARTELLA" --presenza tcy-due --mese 2026-03 
   --id tcy-tre --inquilino t-tre --affitto 360,00 --forfait 50,00 --caparra-attesa 500,00
 ```
 
-`--mese` è l'ultimo mese di chi esce. La presenza nuova parte dal mese dopo.
+`--mese` è l'ultimo mese di chi esce. La presenza nuova parte dal mese dopo. Con `--al 2026-09` finisce quel mese; serve se chi esce ha già un'uscita scritta.
 
 ## Scambio di camera
 

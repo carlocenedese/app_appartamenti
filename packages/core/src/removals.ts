@@ -21,6 +21,7 @@ import {
 } from './model';
 import type { Payable } from './model';
 import { payablesRepeatedFrom } from './payable-store';
+import { taxpayerOf } from './taxes';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
@@ -184,7 +185,7 @@ export async function removalUndoBlockers(store: Store, operation: Operation): P
       }
       case 'taxPayment': {
         // The same conditions `assignTaxPayment` asks.
-        const { transactionId, parts } = TaxPaymentSchema.parse(was);
+        const { transactionId, parts, other, shares } = TaxPaymentSchema.parse(was);
         const tx = (await loadAll(store, 'transaction', BankTransactionSchema)).records.find(
           (t) => t.id === transactionId,
         );
@@ -196,8 +197,27 @@ export async function removalUndoBlockers(store: Store, operation: Operation): P
           tx !== undefined &&
           tx.booked !== false &&
           cls?.kind === 'tasse' &&
-          (cls.imu === undefined ? sum === -tx.amount : sum < -tx.amount);
-        return fits ? [] : [transactionId];
+          (other !== undefined
+            ? cls.imu === undefined && tx.amount < 0
+            : cls.imu === undefined
+              ? sum === -tx.amount
+              : sum < -tx.amount);
+        const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
+        const of = (apartmentId: string | undefined) => {
+          const a = apartments.find((x) => x.id === apartmentId);
+          return a === undefined ? undefined : taxpayerOf(a);
+        };
+        const same =
+          shares === undefined ||
+          (cls?.imu !== undefined &&
+            shares.every((s) => of(s.apartmentId) === of(cls.apartmentId)));
+        return [
+          ...(fits && same ? [] : [transactionId]),
+          ...(await gone(
+            'apartment',
+            (shares ?? []).map((s) => s.apartmentId),
+          )),
+        ];
       }
       case 'movementRule': {
         const rule = MovementRuleSchema.parse(was);
