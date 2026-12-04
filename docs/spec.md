@@ -89,7 +89,7 @@ L'app sarà usata da più persone (user1 e suo fratello) e i dati devono restare
 
 Ogni scheda appartamento nella Home mostra a colpo d'occhio se ci sono azioni da compiere.
 
-- **Semaforo**: verde se tutto è a posto, giallo se c'è qualcosa da fare, rosso se c'è qualcosa di scaduto o non riconciliato.
+- **Semaforo**: verde se tutto è a posto, giallo se c'è qualcosa da fare, rosso se c'è qualcosa con la data passata (decisione di user1 del 4 dicembre 2026, variante A, R476: un movimento non riconciliato e un consumo «rosso» sono gialli; un canone non incassato è rosso).
 - **Segnalazioni concrete**: poche righe con un numero e un clic che porta direttamente al problema. Esempi: bollette nuove da controllare, conguaglio da emettere, inquilino con pagamento in ritardo, bolletta attesa e non ancora arrivata, spesa condominiale senza addebito corrispondente.
 - **Bollette attese**: l'app impara dallo storico la cadenza di ciascun fornitore (ad esempio bimestrale) e segnala quando manca una bolletta del periodo.
 - **Saldo di cassa dell'appartamento**: entrate degli inquilini meno uscite pagate, ricavato dal conto dedicato.
