@@ -10,7 +10,7 @@ import {
   fieldLabel,
   loadModulesPage,
   moduleNeeds,
-  pickedTemplate,
+  moduleTemplates,
 } from '../src/modules-data';
 import type { ModuleNeeds, ModulesView } from '../src/modules-data';
 import { TauriStore } from '../src/tauri-store';
@@ -21,20 +21,18 @@ const FLAT = 'demo-1';
 const today = DEMO_TODAY as ISODate;
 
 async function trial() {
-  const { store, pickTemplate } = await openTrialFolder();
+  const { store } = await openTrialFolder();
   const view = async (): Promise<ModulesView> => {
     const data = await loadModulesPage(store, { apartmentId: FLAT, today });
     if (data.status !== 'loaded') throw new Error(data.status);
     return data.view;
   };
   const choice = async () => {
-    const picked = await pickTemplate('impegno-canone');
-    if (picked.status !== 'picked') throw new Error(picked.status);
     const [stay] = (await view()).stays;
     return {
       kind: 'impegno-canone' as const,
       tenancyId: stay?.tenancyId ?? '',
-      templatePath: picked.path,
+      templatePath: 'Modelli/impegno-canone.docx',
     };
   };
   return { store, view, choice };
@@ -81,6 +79,9 @@ describe('writing a form', () => {
     const done = await createModule({ store }, c, values, today);
     expect(done.text).toMatch(/^Modulo salvato in .+\/Contratti\/.+_impegno-canone\.docx\.$/);
     expect((await createModule({ store }, c, values, today)).text).toContain('c’è già');
+    // Said before anything is typed too.
+    const again = await moduleNeeds(store, c, today);
+    expect(!again.ok && again.text).toContain('c’è già');
     const last = (await view()).forms.find((f) => f.kind === 'impegno-canone')?.last;
     expect(last?.on).toBe(today);
     expect((await view()).stays.map((s) => s.tenant)).toContain(last?.tenant);
@@ -92,7 +93,7 @@ describe('writing a form', () => {
       const r = await moduleNeeds(store, { ...c, templatePath }, today);
       return r.ok ? '' : r.text;
     };
-    expect(await text('Modelli/no.docx')).toContain('scegli un file Word');
+    expect(await text('Modelli/no.docx')).toContain('scegli un altro file Word');
     await store.writeNewFile('Modelli/rotto.docx', new TextEncoder().encode('no'));
     expect(await text('Modelli/rotto.docx')).toContain('non è un file Word');
     await store.writeNewFile('Modelli/altro.docx', starterDocx('restituzione'));
@@ -100,6 +101,30 @@ describe('writing a form', () => {
     expect(await prepareModulo(store, { ...c, tenancyId: 'no', today })).toMatchObject({
       reason: 'unknown-tenancy',
     });
+  });
+  it('names nobody in a folder two tenants share, and refuses a name with no folder at once', async () => {
+    const { store, view, choice } = await trial();
+    const c = await choice();
+    const stays = (await view()).stays;
+    const tenancies = (await loadAll(store, 'tenancy', TenancySchema)).records;
+    const ids = [
+      ...new Set(stays.map((s) => tenancies.find((t) => t.id === s.tenancyId)?.tenantId)),
+    ];
+    const rename = async (id: string | undefined, name: string) => {
+      const path = `_app/dati/tenant/${id ?? ''}.json`;
+      await store.writeJsonAtomic(path, { ...((await store.readJson(path)) as object), name });
+    };
+    const mine = tenancies.find((t) => t.id === c.tenancyId)?.tenantId;
+    await rename(ids[0], 'Anna Prova');
+    await rename(ids[1], 'Anna Prova');
+    const result = await moduleNeeds(store, c, today);
+    if (!result.ok) throw new Error(result.text);
+    const values = Object.fromEntries([...result.needs.asked, ADVANCE_NOTE].map((f) => [f, 'x']));
+    expect((await createModule({ store }, c, values, today)).ok).toBe(true);
+    expect((await view()).forms.find((f) => f.kind === c.kind)?.last).toEqual({ on: today });
+    await rename(mine, '李');
+    const none = await moduleNeeds(store, c, today);
+    expect(!none.ok && none.text).toContain('non si ricava una cartella');
   });
   it('refuses at once a template with an advance nobody gives and no note', async () => {
     const { store, choice } = await trial();
@@ -111,20 +136,32 @@ describe('writing a form', () => {
   });
 });
 
-describe('the template picked', () => {
-  it('is one inside the folder, whatever the spelling and the separator', () => {
-    const mac = new TauriStore('/Dropbox/Casà', new MemoryFs());
-    expect(pickedTemplate(mac, null)).toEqual({ status: 'none' });
-    expect(pickedTemplate(mac, '/Dropbox/Casà/M/a.docx'.normalize('NFD'))).toEqual({
-      status: 'picked',
-      path: 'M/a.docx',
-    });
-    expect(pickedTemplate(mac, '/Dropbox/Casà due/a.docx')).toEqual({ status: 'outside' });
-    const windows = new TauriStore('C:\\Casa', new MemoryFs());
-    expect(pickedTemplate(windows, 'C:\\Casa\\M\\a.docx')).toEqual({
-      status: 'picked',
-      path: 'M/a.docx',
-    });
+describe('moduleTemplates', () => {
+  it('lists the Word files of the folder but the forms made, hidden files and deep folders', async () => {
+    const fs = new MemoryFs();
+    const root = '/Casa';
+    for (const path of [
+      'a.docx',
+      'Modelli/Promessa.DOCX',
+      'Modelli/~$Promessa.docx',
+      'Modelli/nota.txt',
+      'Modelli/.x/b.docx',
+      'Modelli/con:due.docx',
+      'Casa-Nord/Contratti/Anna/2026-11-16_promessa.docx',
+      'Casa-Nord/Contratti/Anna/2026-11-16_altro.docx',
+      '_app/x.docx',
+      '1/2/3/4/ok.docx',
+      '1/2/3/4/5/no.docx',
+    ]) {
+      fs.put(`${root}/${path}`, 'x');
+    }
+    expect(await moduleTemplates(new TauriStore(root, fs))).toEqual([
+      '1/2/3/4/ok.docx',
+      'Casa-Nord/Contratti/Anna/2026-11-16_altro.docx',
+      'Modelli/Promessa.DOCX',
+      'a.docx',
+    ]);
+    await expect(moduleTemplates(new TauriStore('/no', fs))).rejects.toThrow();
   });
 });
 
@@ -141,7 +178,7 @@ describe('renderModules', () => {
     over: Partial<ModulesActions> = {},
   ) => {
     const actions = {
-      pick: vi.fn(() => Promise.resolve({ status: 'picked' as const, path: 'M/a.docx' })),
+      templates: vi.fn(() => Promise.resolve(['M/a.docx'])),
       needs: vi.fn(() => Promise.resolve({ ok: true as const, needs })),
       create: vi.fn(() => Promise.resolve({ ok: true as const, text: 'fatto' })),
       toast: vi.fn(),
@@ -162,9 +199,9 @@ describe('renderModules', () => {
   const submit = () => q('form').dispatchEvent(new Event('submit', { cancelable: true }));
   const open = async () => {
     q<HTMLButtonElement>('[aria-label^="Prepara"]').click();
-    q<HTMLSelectElement>('#modulo-inquilino').value = 'p1';
-    q<HTMLButtonElement>('.review-form .field button').click();
     await settle();
+    q<HTMLSelectElement>('#modulo-inquilino').value = 'p1';
+    q<HTMLSelectElement>('#modulo-modello').value = 'M/a.docx';
     submit();
     await settle();
   };
@@ -175,13 +212,16 @@ describe('renderModules', () => {
     const choice = { kind: 'promessa', tenancyId: 'p1', templatePath: 'M/a.docx' };
     expect(actions.needs).toHaveBeenCalledWith(choice);
     expect(q('.payable-panel').textContent).toContain('Dalle schede: Inquilino');
+    expect(q('.payable-panel').textContent).toContain(
+      'Per Anna V. (da ottobre 2026), dal modello M/a.docx',
+    );
     submit();
     expect(actions.create).not.toHaveBeenCalled();
     q<HTMLInputElement>('#modulo-canone_massimo').value = ' 400 ';
     submit();
     await settle();
     expect(actions.create).toHaveBeenCalledWith(choice, { canone_massimo: '400' });
-    expect(actions.reload).toHaveBeenCalled();
+    expect(actions.reload).toHaveBeenCalledWith('promessa');
   });
   it('gives the advance and its note only when the template prints the note', async () => {
     const actions = ready({
@@ -203,14 +243,43 @@ describe('renderModules', () => {
       acconto_spese_mensile: '50,00',
     });
   });
-  it('stops without a tenant or a template, and says when the template is outside', async () => {
+  it('stops without a tenant or a template, and says when there is none', async () => {
     const actions = ready(
       { filled: [], asked: [], note: false },
-      { pick: () => Promise.resolve({ status: 'outside' }) },
+      { templates: () => Promise.resolve([]) },
     );
     await open();
     expect(actions.needs).not.toHaveBeenCalled();
     expect(q('#modulo-modello-errore').textContent).not.toBe('');
+    expect(q('.payable-panel').textContent).toContain('nessun file .docx');
+  });
+  it('wants the note when the advance is typed, and says when the folder cannot be read', async () => {
+    const actions = ready({ filled: [], asked: ['acconto_spese_mensile'], note: true });
+    await open();
+    expect(actions.toast).toHaveBeenCalledWith('Modello letto: 2 dati da scrivere.');
+    q<HTMLInputElement>('#modulo-acconto_spese_mensile').value = '50,00';
+    submit();
+    expect(actions.create).not.toHaveBeenCalled();
+    document.body.replaceChildren();
+    const other = ready(
+      { filled: [], asked: [], note: false },
+      { templates: () => Promise.reject(new Error()) },
+    );
+    q<HTMLButtonElement>('[aria-label^="Prepara"]').click();
+    await settle();
+    expect(other.toast).toHaveBeenCalledWith(expect.stringContaining('leggere la cartella'));
+    expect(document.activeElement).toBe(q('[aria-label^="Prepara"]'));
+  });
+  it('gives the keyboard back to the form just made', () => {
+    const outlet = document.createElement('main');
+    document.body.append(outlet);
+    renderModules(outlet, {
+      kind: 'ready',
+      view,
+      actions: {} as ModulesActions,
+      focus: 'subentro',
+    });
+    expect(document.activeElement?.getAttribute('aria-label')).toContain('Subentro');
   });
   it('does not open the second step over a panel closed meanwhile', async () => {
     let answer: (v: ModuleNeeds) => void = () => undefined;
