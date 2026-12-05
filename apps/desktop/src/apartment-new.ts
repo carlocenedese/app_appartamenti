@@ -52,8 +52,21 @@ function lineField(
 }
 
 /** A month written `10/2026`. */
-function monthField(id: string, label: string, value?: YearMonth): Field<YearMonth> {
-  const read = (): YearMonth | null => {
+function monthField(id: string, label: string, value?: YearMonth): Field<YearMonth>;
+function monthField(
+  id: string,
+  label: string,
+  value: YearMonth | undefined,
+  optional: { help: string },
+): Field<YearMonth | undefined>;
+function monthField(
+  id: string,
+  label: string,
+  value?: YearMonth,
+  optional?: { help: string },
+): Field<YearMonth | undefined> {
+  const read = (): YearMonth | null | undefined => {
+    if (optional !== undefined && input.value.trim() === '') return say('') ? undefined : null;
     const match = /^(\d{1,2})\/(\d{4})$/.exec(input.value.trim());
     const month = Number(match?.[1]);
     const good = match !== null && month >= 1 && month <= 12 && Number(match[2]) >= 1900;
@@ -66,7 +79,12 @@ function monthField(id: string, label: string, value?: YearMonth): Field<YearMon
     read,
   );
   input.placeholder = 'mm/aaaa';
-  const { wrap, say } = fieldOf(id, label, input, { required: true });
+  const { wrap, say } = fieldOf(
+    id,
+    label,
+    input,
+    optional === undefined ? { required: true } : { help: optional.help },
+  );
   return { wrap, read };
 }
 
@@ -138,6 +156,9 @@ function tenantFields(
     error: 'Scrivi il nome dell’inquilino.',
   });
   const from = monthField(id('da'), 'Primo mese');
+  const to = monthField(id('a'), 'Ultimo mese', undefined, {
+    help: 'Facoltativo: vuoto, resta fino alla fine del contratto.',
+  });
   const rent = amountField(id('affitto'), true, undefined, {
     label: 'Affitto al mese',
     help: 'In euro, come 450,00.',
@@ -153,7 +174,7 @@ function tenantFields(
     help: 'Facoltativa, in euro.',
   });
   const more = el('div', 'new-room-tenant');
-  more.append(fresh.wrap, from.wrap, rent.wrap, forfait.wrap, deposit.wrap);
+  more.append(fresh.wrap, from.wrap, to.wrap, rent.wrap, forfait.wrap, deposit.wrap);
   const show = (): void => {
     more.hidden = who.node.value === '';
     fresh.wrap.hidden = who.node.value !== NEW;
@@ -170,14 +191,16 @@ function tenantFields(
       const isNew = who.node.value === NEW;
       const newName = isNew ? fresh.read() : undefined;
       const start = from.read();
+      const end = to.read();
       const r = rent.read();
       const f = forfait.read();
       const d = deposit.read();
-      if (newName === null || start === null) return null;
+      if (newName === null || start === null || end === null) return null;
       if (r === null || r === undefined || f === null || f === undefined || d === null) return null;
       return {
         who: newName === undefined ? { tenantId: who.node.value } : { name: newName },
         from: start,
+        ...(end === undefined ? {} : { to: end }),
         rent: r,
         forfait: f,
         ...(d === undefined ? {} : { deposit: d }),
@@ -444,7 +467,27 @@ export function apartmentEditPanel(
     el('span', '', 'Confermo: posti letto e inizio dell’annualità cambiano ogni conguaglio'),
   );
   const confirmBox = el('div', 'field');
-  confirmBox.append(confirmLabel, el('p', 'field-help', 'Serve solo se li cambi.'));
+  const confirmError = el('p', 'field-error');
+  confirmError.id = 'modifica-conferma-errore';
+  confirmError.setAttribute('role', 'alert');
+  confirm.setAttribute('aria-describedby', confirmError.id);
+  confirmBox.append(confirmLabel, el('p', 'field-help', 'Serve solo se li cambi.'), confirmError);
+  // Asked here, next to the box, before Robin tries to save (the core would refuse anyway).
+  const confirmed = (beds: number, startMonth: number): boolean => {
+    const needed = beds !== a.rooms.length || startMonth !== a.startMonth;
+    const good = !needed || confirm.checked;
+    confirmError.textContent = good
+      ? ''
+      : 'Posti letto e inizio dell’annualità cambiano ogni conguaglio: spunta per confermare.';
+    if (good) confirm.removeAttribute('aria-invalid');
+    else confirm.setAttribute('aria-invalid', 'true');
+    return good;
+  };
+  confirm.addEventListener('change', () => {
+    if (!confirm.checked) return;
+    confirmError.textContent = '';
+    confirm.removeAttribute('aria-invalid');
+  });
 
   // The rooms: one name per bed; one with a tenant keeps its name.
   const busy = new Set(choices.busyRooms);
@@ -517,6 +560,10 @@ export function apartmentEditPanel(
       if (v.start === null || v.end === null || v.settlement == null) return;
       if (v.startMonth == null || v.condo === null || v.difference == null) return;
       if (all.length !== names.length || all.length !== v.beds) return;
+      if (!confirmed(v.beds, Number(v.startMonth))) {
+        confirm.focus();
+        return;
+      }
       return actions.save({
         ...(v.address === undefined ? {} : { address: v.address }),
         locatore: v.locatore,
@@ -543,14 +590,17 @@ export interface TenantAddActions {
 
 /** «Aggiungi inquilino» (plan 69): a room of the apartment and who goes in, from which month. */
 export function tenantAddPanel(
-  choices: Pick<EditChoices, 'people'> & { rooms: string[]; room?: string },
+  choices: Pick<EditChoices, 'people'> & { rooms: string[]; busyRooms?: string[]; room?: string },
   actions: TenantAddActions,
   onClose: () => void,
 ): HTMLElement {
   const room = choiceField(
     'nuovo-inquilino-camera',
     'Camera',
-    choices.rooms.map((r) => [r, r] as const),
+    choices.rooms.map(
+      (r) =>
+        [r, choices.busyRooms?.includes(r) === true ? `${r} · ha già un inquilino` : r] as const,
+    ),
     { error: 'Scegli la camera.', ...(choices.room === undefined ? {} : { value: choices.room }) },
   );
   const tenant = tenantFields((what) => `nuovo-inquilino-${what}`, choices.people, true);

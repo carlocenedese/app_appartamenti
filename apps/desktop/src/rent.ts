@@ -12,6 +12,7 @@ import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import type { MonthState, RentGrid } from './rent-data';
 import { registerButton } from './payment-panel';
+import { shownLabel } from './period-title';
 import type { PaymentsInput } from './payment-panel';
 import { el, monthName, monthOnly } from './view-util';
 
@@ -189,13 +190,14 @@ export function renderRent(outlet: HTMLElement, state: RentState): void {
     return;
   }
   const { grid } = state;
-  const period = el('p', 'period-chip', `Annualità ${grid.label}`);
+  const label = shownLabel(grid.label, grid.months[0] ?? '', grid.months.at(-1) ?? '');
+  const period = el('p', 'period-chip', `Annualità ${label}`);
   const title = el('h2', '', 'Gli inquilini sono in regola?');
   if (grid.rows.length === 0) {
     outlet.replaceChildren(
       period,
       title,
-      el('p', 'muted', `Nessun inquilino nell'annualità ${grid.label}.`),
+      el('p', 'muted', `Nessun inquilino nell'annualità ${label}.`),
     );
     return;
   }

@@ -16,7 +16,7 @@ import './taxes.css';
 import './search.css';
 import './settings.css';
 import { ExtractionResultSchema, rentParts } from '@bollette/core';
-import type { ISODate, ModuleKind, YearMonth } from '@bollette/core';
+import type { ISODate, ModuleKind, Store, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
 import { assessFolder, folderActions } from './folder-data';
@@ -130,6 +130,7 @@ import { apartmentEditPanel, tenantAddPanel } from './apartment-new';
 import type { EditChoices } from './apartment-new-data';
 import { depositStatement, loadTakeover, registerTakeover } from './takeover-data';
 import { loadTenantPage } from './tenant-data';
+import { readOnce } from './read-cache';
 import type { TenantPageData } from './tenant-data';
 import type { TenantsData } from './tenants-data';
 import type { RentState } from './rent';
@@ -478,8 +479,10 @@ export async function showShellDemo(): Promise<void> {
   let tenants = (apartmentId: string, periodLabel?: string): Promise<TenantsData> =>
     Promise.resolve(demoTenants(apartmentId, periodLabel));
   // «Scheda inquilino» (10): invented in the browser, the folder inside the app.
-  let tenantOf = (apartmentId: string, tenantId: string): Promise<TenantPageData> =>
-    Promise.resolve(demoTenant(apartmentId, tenantId));
+  let tenantOf: (apartmentId: string, tenantId: string, read?: Store) => Promise<TenantPageData> = (
+    apartmentId,
+    tenantId,
+  ) => Promise.resolve(demoTenant(apartmentId, tenantId));
   // «Condominio» (11): invented in the browser, the folder inside the app.
   let condo: (apartmentId: string, esercizio?: string) => Promise<CondoData> = (apartmentId) =>
     Promise.resolve(demoCondo(apartmentId));
@@ -558,8 +561,8 @@ export async function showShellDemo(): Promise<void> {
         today: now().today as ISODate,
         ...(periodLabel === undefined ? {} : { periodLabel }),
       });
-    tenantOf = (apartmentId, tenantId) =>
-      loadTenantPage(store, { apartmentId, tenantId, today: now().today as ISODate });
+    tenantOf = (apartmentId, tenantId, read = store) =>
+      loadTenantPage(read, { apartmentId, tenantId, today: now().today as ISODate });
     condo = (apartmentId, esercizio) =>
       loadCondoPage(store, {
         apartmentId,
@@ -898,12 +901,15 @@ export async function showShellDemo(): Promise<void> {
   };
 
   // The rents by hand, of «Affitti e pagamenti» and of the page of a tenant (plan 66).
-  const paymentsOf = async (apartmentId: string): Promise<PaymentsInput | undefined> => {
+  const paymentsOf = async (
+    apartmentId: string,
+    read?: Store,
+  ): Promise<PaymentsInput | undefined> => {
     const io = settlementIo;
     if (io === undefined) return undefined;
     const today = now().today as ISODate;
     return {
-      ...(await loadPayments(io.store, { apartmentId, today })),
+      ...(await loadPayments(read ?? io.store, { apartmentId, today })),
       today,
       actions: {
         register: (payment) => registerPayment(io, apartmentId, payment, now().today as ISODate),
@@ -1089,15 +1095,17 @@ export async function showShellDemo(): Promise<void> {
     const retry = (): void => showTenant(outlet, apartmentId, tenantId);
     const io = settlementIo;
     const query = { apartmentId, tenantId, today: now().today as ISODate };
-    tenantOf(apartmentId, tenantId)
+    // One page, many kinds of records: each file read once (read-cache.ts).
+    const read = io === undefined ? undefined : readOnce(io.store);
+    tenantOf(apartmentId, tenantId, read)
       .then(async (result) => {
-        if (io === undefined || result.status !== 'loaded')
+        if (io === undefined || read === undefined || result.status !== 'loaded')
           return [result, undefined, undefined] as const;
         const leaving = result.page.situation === 'uscita' || result.page.situation === 'uscito';
         return [
           result,
-          await loadTakeover(io.store, query, leaving),
-          await paymentsOf(apartmentId),
+          await loadTakeover(read, query, leaving),
+          await paymentsOf(apartmentId, read),
         ] as const;
       })
       .then(
@@ -1325,7 +1333,7 @@ export async function showShellDemo(): Promise<void> {
   const addTenantTo = (outlet: HTMLElement, apartmentId: string): void =>
     openOver(outlet, apartmentId, (choices, io, close) =>
       tenantAddPanel(
-        { people: choices.people, rooms: choices.apartment.rooms },
+        { people: choices.people, rooms: choices.apartment.rooms, busyRooms: choices.busyRooms },
         { add: (stay) => addTenant(io, apartmentId, stay), toast, reload: () => load() },
         close,
       ),

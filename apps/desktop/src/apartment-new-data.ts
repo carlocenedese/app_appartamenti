@@ -33,6 +33,8 @@ export interface NewRoom {
   tenant?: {
     who: { tenantId: string } | { name: string };
     from: YearMonth;
+    /** Absent: until the end of the contract. */
+    to?: YearMonth;
     rent: Cents;
     forfait: Cents;
     deposit?: Cents;
@@ -81,6 +83,11 @@ const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
 const key = (text: string): string => text.trim().toLocaleLowerCase('it');
 const no = (text: string): never => {
   throw new Refusal(text);
+};
+// The last month of a stay: not before the first, not after the contract.
+const lastMonth = (room: string, from: YearMonth, to: YearMonth, end: YearMonth): void => {
+  if (to < from) no(`${room}: l’ultimo mese viene prima del primo.`);
+  if (to > end) no(`${room}: l’ultimo mese è dopo la fine del contratto.`);
 };
 // Two rooms with one name would make a tenant's room ambiguous.
 const sameRooms = (names: string[]): void => {
@@ -164,6 +171,7 @@ export async function createApartment(
       ) {
         no(`${name}: l’inquilino entra fuori dai mesi del contratto.`);
       }
+      if (tenant?.to !== undefined) lastMonth(name, tenant.from, tenant.to, input.contract.end);
     }
     const people = (await loadAll(store, 'tenant', TenantSchema)).records;
     const seen = new Set<string>();
@@ -255,6 +263,7 @@ export async function createApartment(
           tenantId,
           room,
           from: tenant.from,
+          ...(tenant.to === undefined ? {} : { to: tenant.to }),
           monthlyRent: tenant.rent,
           monthlyForfait: tenant.forfait,
           ...(tenant.deposit === undefined ? {} : { expectedDeposit: tenant.deposit }),
@@ -460,7 +469,8 @@ export async function addTenant(
     const contract = (await liveContracts(store, apartmentId))
       .filter((c) => c.start <= stay.from && stay.from <= c.end)
       .at(-1);
-    if (contract === undefined) no('Il primo mese è fuori dai contratti dell’appartamento.');
+    if (contract === undefined) return no('Il primo mese è fuori dai contratti dell’appartamento.');
+    if (stay.to !== undefined) lastMonth(stay.room, stay.from, stay.to, contract.end);
     const people = (await loadAll(store, 'tenant', TenantSchema)).records;
     const fresh = 'name' in stay.who ? stay.who.name : undefined;
     if (fresh !== undefined && people.some((p) => key(p.name) === key(fresh))) {
@@ -486,10 +496,11 @@ export async function addTenant(
         tenantId,
         room: stay.room,
         from: stay.from,
+        ...(stay.to === undefined ? {} : { to: stay.to }),
         monthlyRent: stay.rent,
         monthlyForfait: stay.forfait,
         ...(stay.deposit === undefined ? {} : { expectedDeposit: stay.deposit }),
-        contractId: contract?.id ?? '',
+        contractId: contract.id,
       },
       ...who,
     );

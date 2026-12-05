@@ -8,6 +8,7 @@
 import { formatEuro, monthRangeLabel } from '@bollette/core';
 import type { CostCategory } from '@bollette/core';
 import { legendHeader } from './apartments';
+import { shownLabel } from './period-title';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { legendOf, signOf } from './signs';
@@ -276,9 +277,10 @@ export function renderBills(outlet: HTMLElement, state: BillsState): void {
     return;
   }
   const { list, annual } = state;
-  const chip = el('p', 'period-chip', `${annual ? 'Annualità' : 'Contratto'} ${list.label}`);
+  const label = shownLabel(list.label, list.from, list.to);
+  const chip = el('p', 'period-chip', `${annual ? 'Annualità' : 'Contratto'} ${label}`);
   if (list.rows.length === 0) {
-    outlet.replaceChildren(chip, el('p', 'muted', `Nessuna bolletta nel periodo ${list.label}.`));
+    outlet.replaceChildren(chip, el('p', 'muted', `Nessuna bolletta nel periodo ${label}.`));
     return;
   }
   const note = el('p', 'page-note');

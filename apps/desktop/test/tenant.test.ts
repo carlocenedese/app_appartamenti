@@ -69,7 +69,9 @@ describe('renderTenant', () => {
     // Not due yet is «—», as in «Affitti» (signs.ts).
     expect(tell(tiles[2])).toEqual(['dic', 'Non ancora dovuto', '']);
     expect(tiles[2]?.querySelector('[role=img]')?.className).toBe('dash');
-    expect(tell(tiles[3])).toEqual(['gen', "Dopo l'uscita", 'Chiara M.']);
+    // Who takes the room: the first name in the tile, the whole name on hover.
+    expect(tell(tiles[3])).toEqual(['gen', "Dopo l'uscita", 'Chiara']);
+    expect(tiles[3]?.querySelector('.month-detail')?.getAttribute('title')).toBe('Chiara M.');
     // The signs have no word beside them: their legend under the months, one entry a shape.
     const legend = [...outlet.querySelectorAll('.tenant-months .rent-legend li')];
     expect(legend.map((li) => li.textContent)).toEqual([

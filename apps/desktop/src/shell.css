@@ -557,3 +557,11 @@ body:has(.shell) {
 .log-more {
   align-self: flex-start;
 }
+
+/* A field that cannot change (plan 69): looks still, not like one waiting for text. */
+.field-input[readonly] {
+  background: transparent;
+  border-style: dashed;
+  color: var(--testo-secondario);
+  cursor: default;
+}

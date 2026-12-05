@@ -382,6 +382,52 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
     });
   });
 
+  it('asks for the confirmation next to its box when the beds change, before saving', async () => {
+    outlet.append(apartmentEditPanel(choices, edit, vi.fn()));
+    type('modifica-posti', '3', 'input');
+    button('Salva le modifiche').click();
+    expect(edit.save).not.toHaveBeenCalled();
+    expect(error('modifica-conferma')).toContain('spunta per confermare');
+    expect(document.activeElement?.id).toBe('modifica-conferma');
+    outlet.querySelector<HTMLInputElement>('#modifica-conferma')?.click();
+    expect(error('modifica-conferma')).toBe('');
+    button('Salva le modifiche').click();
+    await vi.waitFor(() => expect(edit.save).toHaveBeenCalled());
+    expect(edit.save.mock.calls[0]?.[0]).toMatchObject({
+      rooms: ['camera 1', 'camera 2', 'camera 3'],
+      confirmed: true,
+    });
+  });
+
+  it('marks the rooms with a tenant and takes an optional last month', async () => {
+    const add = vi.fn<TenantAddActions['add']>(() => Promise.resolve({ ok: true, text: 'Fatto.' }));
+    outlet.append(
+      tenantAddPanel(
+        { people: choices.people, rooms: ['camera 1', 'camera 2'], busyRooms: ['camera 1'] },
+        { add, toast: vi.fn(), reload: vi.fn() },
+        vi.fn(),
+      ),
+    );
+    const labels = [...outlet.querySelectorAll('#nuovo-inquilino-camera option')].map(
+      (o) => o.textContent,
+    );
+    expect(labels).toContain('camera 1 · ha già un inquilino');
+    expect(labels).toContain('camera 2');
+    type('nuovo-inquilino-camera', 'camera 2');
+    type('nuovo-inquilino-chi', 'p-1');
+    type('nuovo-inquilino-da', '11/2026');
+    type('nuovo-inquilino-a', '13/2026');
+    type('nuovo-inquilino-affitto', '350');
+    type('nuovo-inquilino-forfait', '20');
+    button('Aggiungi inquilino').click();
+    expect(add).not.toHaveBeenCalled();
+    expect(error('nuovo-inquilino-a')).toBe('Scrivi un mese come 10/2026.');
+    type('nuovo-inquilino-a', '6/2027');
+    button('Aggiungi inquilino').click();
+    await vi.waitFor(() => expect(add).toHaveBeenCalled());
+    expect(add.mock.calls[0]?.[0]).toMatchObject({ from: '2026-11', to: '2027-06' });
+  });
+
   it('adds a known person to a room, from a month, with rent and forfait', async () => {
     const add = vi.fn<TenantAddActions['add']>(() => Promise.resolve({ ok: true, text: 'Fatto.' }));
     outlet.append(
