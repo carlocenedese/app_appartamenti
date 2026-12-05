@@ -1296,9 +1296,17 @@ export async function showShellDemo(): Promise<void> {
     if (io === undefined) return;
     editChoices(io.store, apartmentId).then(
       (choices) => {
-        if (choices === undefined || !outlet.isConnected) return;
+        if (!outlet.isConnected) return;
+        if (choices === undefined) {
+          toast('L’appartamento non c’è più: ricarica la pagina.');
+          return;
+        }
         document.querySelector('.over-panel')?.remove();
-        const panel = make(choices, io, () => panel.remove());
+        const back = document.activeElement;
+        const panel = make(choices, io, () => {
+          panel.remove();
+          if (back instanceof HTMLElement && back.isConnected) back.focus();
+        });
         panel.classList.add('over-panel');
         outlet.before(panel);
         panel.querySelector<HTMLElement>('h2')?.focus();

@@ -143,8 +143,8 @@ describe('a new apartment on the folder (plan 57)', () => {
         ],
       }),
     ).toBe('La stessa persona è in due camere.');
-    expect(await say({ rooms: [{ name: 'a' }, { name: 'a' }] })).toBe(
-      'Controlla i dati dell’appartamento: Robin non può salvarli.',
+    expect(await say({ rooms: [{ name: 'a' }, { name: 'A ' }] })).toBe(
+      'Due camere hanno lo stesso nome: cambiane uno.',
     );
     expect(await say({ account: { bankProfileId: 'gone' } })).toContain('Questa banca non c’è più');
     expect(

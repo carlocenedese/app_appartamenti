@@ -82,6 +82,11 @@ const key = (text: string): string => text.trim().toLocaleLowerCase('it');
 const no = (text: string): never => {
   throw new Refusal(text);
 };
+// Two rooms with one name would make a tenant's room ambiguous.
+const sameRooms = (names: string[]): void => {
+  if (new Set(names.map(key)).size !== names.length)
+    no('Due camere hanno lo stesso nome: cambiane uno.');
+};
 
 /**
  * Runs `body`, which writes one operation at a time and says each with `wrote`. A refusal (`no`)
@@ -151,6 +156,7 @@ export async function createApartment(
       if (!(error instanceof RangeError)) throw error;
       no('Il contratto finisce prima di cominciare: controlla i mesi.');
     }
+    sameRooms(input.rooms.map((r) => r.name));
     for (const { name, tenant } of input.rooms) {
       if (
         tenant !== undefined &&
@@ -346,8 +352,8 @@ export async function editChoices(
 /**
  * Saves «Modifica» (plan 69): the apartment, then its latest contract, from what is stored, so
  * the fields the form does not show stay. A refusal takes back what was written.
- * shortcut: an address or a condominium year left empty is not cleared (the core keeps what a
- * patch leaves out); clear it with a new value, or add a way when someone needs it.
+ * shortcut: a saved address or condominium year cannot be emptied (the core keeps what a patch
+ * leaves out), so an empty field is refused; add a way to clear them when someone needs it.
  */
 export async function saveApartmentEdit(
   io: SettlementIo,
@@ -364,6 +370,16 @@ export async function saveApartmentEdit(
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
       no('Il contratto finisce prima di cominciare: controlla i mesi.');
+    }
+    sameRooms(input.rooms);
+    const saved = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.id === apartmentId,
+    );
+    if (saved?.address !== undefined && input.address === undefined) {
+      no('Per ora l’indirizzo non si toglie: scrivine uno nuovo.');
+    }
+    if (saved?.condominioStart !== undefined && input.condoStartMonth === undefined) {
+      no('Per ora l’esercizio del condominio non si toglie: scegli il mese.');
     }
     started();
     const flat = await saveApartment(
