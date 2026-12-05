@@ -125,6 +125,17 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
       t.newId,
     );
     expect(bare.status).toBe('saved');
+    // An IBAN that is not the file's: refused, and the account is left without IBAN.
+    const wrong = await importStatementFile(io(t), file(statement('000000123456')), {
+      apartmentId: flat.id,
+      iban: ibanEndingWith('777777'),
+    });
+    expect(wrong.ok).toBe(false);
+    const still = (await loadAll(t.store, 'account', AccountSchema)).records.filter(
+      (a) => a.bankProfileId === BANK_PROFILE.id,
+    );
+    expect(still).toHaveLength(1);
+    expect(still[0]?.iban).toBeUndefined();
     const out = await importStatementFile(io(t), file(statement('000000123456')), {
       apartmentId: flat.id,
       iban: ibanEndingWith('123456'),
@@ -134,7 +145,8 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
       (a) => a.bankProfileId === BANK_PROFILE.id,
     );
     expect(accounts).toHaveLength(1);
-    expect(accounts[0]).toMatchObject({ label: 'Conto di casa', rev: 2 });
+    // Given, taken back with the refused import, given again: rev 4.
+    expect(accounts[0]).toMatchObject({ label: 'Conto di casa', rev: 4 });
     expect(accounts[0]?.iban).toBeDefined();
   });
 
