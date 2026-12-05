@@ -490,7 +490,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
 }
 
 /**
- * The panel under the table for the movement of `tr`: its title, the movement it is about (named
+ * The panel right under the row of the movement of `tr` (in a row of its own, hidden while empty): its title, the movement it is about (named
  * here and marked on its row), where a refusal is said, and how it closes (Esc too), giving the
  * keyboard back to what opened it. One panel at a time: the mark of another row goes.
  */
@@ -511,6 +511,16 @@ function openEffect(
   for (const other of tr.parentElement?.querySelectorAll('tr.current') ?? []) unmark(other);
   tr.classList.add('current');
   tr.setAttribute('aria-current', 'true');
+  // Under its row: a panel under the whole table was far from the movement it is about.
+  let holder = effect.closest('tr');
+  if (holder === null) {
+    holder = el('tr', 'effect-row');
+    const cell = el('td');
+    cell.colSpan = tr.children.length;
+    cell.append(effect);
+    holder.append(cell);
+  }
+  if (tr.nextElementSibling !== holder) tr.after(holder);
   const close = (): void => {
     effect.replaceChildren();
     effect.onkeydown = null;

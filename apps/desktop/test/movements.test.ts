@@ -269,6 +269,8 @@ describe('renderMovements', () => {
     const effect = outlet.querySelector('.effect') as HTMLElement;
     expect(effect.textContent).toMatch(/Bonifico del \d\d\/\d\d\/\d{4} di € /);
     expect(opener.closest('tr')?.getAttribute('aria-current')).toBe('true');
+    // Right under its row, not under the whole table.
+    expect(opener.closest('tr')?.nextElementSibling?.querySelector('.effect')).toBe(effect);
     button('Annulla').click();
     expect(effect.childElementCount).toBe(0);
     expect(opener.closest('tr')?.hasAttribute('aria-current')).toBe(false);
