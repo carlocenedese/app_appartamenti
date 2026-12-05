@@ -79,9 +79,9 @@ export async function newApartmentChoices(
 /** A refusal with its words for the person. */
 class Refusal extends Error {}
 
-const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
+export const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
 const key = (text: string): string => text.trim().toLocaleLowerCase('it');
-const no = (text: string): never => {
+export const no = (text: string): never => {
   throw new Refusal(text);
 };
 // The last month of a stay: not before the first, not after the contract.
@@ -99,7 +99,7 @@ const sameRooms = (names: string[]): void => {
  * Runs `body`, which writes one operation at a time and says each with `wrote`. A refusal (`no`)
  * takes back what was written before it, newest first, so nothing is left half done.
  */
-async function undoable(
+export async function undoable(
   io: SettlementIo,
   body: (wrote: (operationId: string) => void, started: () => void) => Promise<string>,
 ): Promise<ActionOutcome> {
