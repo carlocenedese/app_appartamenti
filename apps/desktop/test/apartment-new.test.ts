@@ -8,10 +8,14 @@ import {
   loadAll,
 } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
-import { apartmentPanel } from '../src/apartment-new';
-import type { ApartmentNewActions } from '../src/apartment-new';
+import { apartmentEditPanel, apartmentPanel, tenantAddPanel } from '../src/apartment-new';
+import type {
+  ApartmentEditActions,
+  ApartmentNewActions,
+  TenantAddActions,
+} from '../src/apartment-new';
 import { createApartment, newApartmentChoices } from '../src/apartment-new-data';
-import type { NewApartment } from '../src/apartment-new-data';
+import type { EditChoices, NewApartment } from '../src/apartment-new-data';
 import { renderApartments } from '../src/apartments';
 import { DEMO_TODAY } from '../src/demo-data';
 import { assessFolder } from '../src/folder-data';
@@ -322,5 +326,86 @@ describe('the panel of a new apartment (plan 57)', () => {
     type('nuovo-posti', '12', 'input');
     expect(outlet.querySelector<HTMLInputElement>('#camera-3-nome')?.value).toBe('studio');
     expect(outlet.querySelector<HTMLInputElement>('#camera-1-nome')?.value).toBe('mansarda');
+  });
+});
+
+describe('the panels to change an apartment and add a tenant (plan 69)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    document.body.replaceChildren((outlet = document.createElement('div')));
+  });
+  const edit = {
+    save: vi.fn<ApartmentEditActions['save']>(() => Promise.resolve({ ok: true, text: 'Fatto.' })),
+    toast: vi.fn(),
+    reload: vi.fn(),
+  };
+  const choices: EditChoices = {
+    banks: [],
+    people: [{ id: 'p-1', name: 'user2' }],
+    apartment: {
+      id: 'a-1',
+      name: 'Casa',
+      address: 'Indirizzo',
+      locatore: 'user1',
+      rooms: ['camera 1', 'camera 2'],
+      startMonth: 10,
+      condoDifferenceTo: 'owner',
+    },
+    contract: {
+      id: 'c-1',
+      type: '1+1',
+      start: month('2026-10'),
+      end: month('2027-09'),
+      settlement: 'annuale',
+    },
+    busyRooms: ['camera 1'],
+  };
+
+  it('opens with what is saved, keeps a busy room, and sends the change', async () => {
+    outlet.append(apartmentEditPanel(choices, edit, vi.fn()));
+    const value = (id: string) => outlet.querySelector<HTMLInputElement>(`#${id}`)?.value;
+    expect(value('modifica-indirizzo')).toBe('Indirizzo');
+    expect(value('modifica-inizio')).toBe('10/2026');
+    expect(outlet.querySelector('#modifica-camera-1')?.hasAttribute('readonly')).toBe(true);
+    expect(outlet.querySelector('#modifica-camera-2')?.hasAttribute('readonly')).toBe(false);
+    type('modifica-inizio', '1/2026');
+    button('Salva le modifiche').click();
+    await vi.waitFor(() => expect(edit.save).toHaveBeenCalled());
+    expect(edit.save.mock.calls[0]?.[0]).toEqual({
+      address: 'Indirizzo',
+      locatore: 'user1',
+      rooms: ['camera 1', 'camera 2'],
+      startMonth: 10,
+      condoDifferenceTo: 'owner',
+      contract: { type: '1+1', start: '2026-01', end: '2027-09', settlement: 'annuale' },
+      confirmed: false,
+    });
+  });
+
+  it('adds a known person to a room, from a month, with rent and forfait', async () => {
+    const add = vi.fn<TenantAddActions['add']>(() => Promise.resolve({ ok: true, text: 'Fatto.' }));
+    outlet.append(
+      tenantAddPanel(
+        { people: choices.people, rooms: ['camera 1', 'camera 2'], room: 'camera 2' },
+        { add, toast: vi.fn(), reload: vi.fn() },
+        vi.fn(),
+      ),
+    );
+    button('Aggiungi inquilino').click();
+    expect(add).not.toHaveBeenCalled();
+    expect(error('nuovo-inquilino-chi')).not.toBe('');
+    type('nuovo-inquilino-chi', 'p-1');
+    type('nuovo-inquilino-da', '11/2026');
+    type('nuovo-inquilino-affitto', '350');
+    type('nuovo-inquilino-forfait', '20');
+    button('Aggiungi inquilino').click();
+    await vi.waitFor(() => expect(add).toHaveBeenCalled());
+    expect(add.mock.calls[0]?.[0]).toEqual({
+      room: 'camera 2',
+      who: { tenantId: 'p-1' },
+      from: '2026-11',
+      rent: 35000,
+      forfait: 2000,
+    });
   });
 });

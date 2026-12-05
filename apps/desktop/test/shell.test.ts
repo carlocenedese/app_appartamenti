@@ -228,6 +228,21 @@ describe('renderShell', () => {
     expect(root.querySelectorAll('nav.sidebar')).toHaveLength(1);
   });
 
+  it('puts «Modifica» next to the name of the apartment, when it can be changed (R479)', () => {
+    const edited: string[] = [];
+    render(
+      { page: 'appartamento', apartmentId: 'a1', tab: 'bollette' },
+      { onEdit: (id) => edited.push(id) },
+    );
+    const edit = root.querySelector('.apartment-head button') as HTMLButtonElement;
+    expect(edit.textContent).toBe('Modifica');
+    expect(edit.getAttribute('aria-label')).toBe('Modifica Appartamento Uno');
+    edit.click();
+    expect(edited).toEqual(['a1']);
+    render({ page: 'appartamento', apartmentId: 'a1', tab: 'bollette' });
+    expect(root.querySelector('.apartment-head button')).toBeNull();
+  });
+
   describe('side bar size (R478)', () => {
     const toggle = () => root.querySelector('nav.sidebar .sidebar-toggle') as HTMLButtonElement;
     const show = () => root.querySelector('.topbar .sidebar-show') as HTMLButtonElement;

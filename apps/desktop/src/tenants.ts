@@ -14,7 +14,7 @@ import { periodName } from './settlement';
 import { routeHash } from './shell';
 import type { PeriodChoice } from './settlement-data';
 import type { DepositLine, Situation, TenantLine, TenantsView } from './tenants-data';
-import { day, el, monthOnly } from './view-util';
+import { button, day, el, monthOnly } from './view-util';
 
 export type TenantsState =
   | { kind: 'loading' }
@@ -29,6 +29,8 @@ export type TenantsState =
       onPeriod: (label: string) => void;
       /** Drawn after a change of period: the focus goes back to the period. */
       focusPeriod?: boolean;
+      /** «Aggiungi inquilino» (plan 69); absent: no button. */
+      onAdd?: () => void;
     };
 
 /** The sign and the word of each situation, in the order of the legend. */
@@ -206,6 +208,11 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
   if (chosen !== null) chosen.value = view.label;
   const bar = el('div', 'settlement-bar');
   bar.append(choice);
+  if (state.onAdd !== undefined) {
+    const add = button('Aggiungi inquilino', state.onAdd);
+    add.className = 'btn btn-secondary btn-small';
+    bar.append(add);
+  }
   const current = periods.find((p) => p.label === view.label);
   const period = current === undefined ? view.label : periodName(current);
   const parts: HTMLElement[] = [bar];
