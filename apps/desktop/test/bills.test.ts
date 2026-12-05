@@ -189,7 +189,9 @@ describe('renderBills', () => {
     outlet.querySelector<HTMLButtonElement>('.page-error button')?.click();
     expect(onRetry).toHaveBeenCalledOnce();
     renderBills(outlet, { kind: 'ready', list: { ...list(), rows: [] }, annual: true });
-    expect(texts('p.muted')).toEqual(['Nessuna bolletta nel periodo 2026-27.']);
+    expect(texts('p.muted')).toEqual([
+      'Nessuna bolletta nel periodo 2026-27. Quelle dei periodi passati sono nella scheda «Storico».',
+    ]);
     renderBills(outlet, { kind: 'no-period' });
     expect(texts('p.muted')[0]).toContain('Nessun periodo di conguaglio in corso');
     renderBills(outlet, { kind: 'not-computable' });
