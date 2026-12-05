@@ -1642,6 +1642,20 @@ export async function showShellDemo(): Promise<void> {
     }
     outlet.replaceChildren(head, slot, reviewTabs('movimenti'), content);
     if (!kept) content.append(el('p', 'muted', 'Carico i movimenti…'));
+    // The old list cannot be used while the new one is read: its rows may be confirmed already.
+    content.inert = kept;
+    const scroller = content.closest('.shell-content');
+    if (scroller !== null) {
+      if (kept) scroller.scrollTop = movementsScroll;
+      scroller.addEventListener(
+        'scroll',
+        () => {
+          // While the list is read again the view may shrink for a moment: that is not the person.
+          if (movementsShown === content && !content.inert) movementsScroll = scroller.scrollTop;
+        },
+        { passive: true },
+      );
+    }
     const io = movementsIo;
     if (io === undefined) {
       // The answers of the page are said in the browser too, as inside the app.
@@ -1651,6 +1665,7 @@ export async function showShellDemo(): Promise<void> {
     void import('./movements-data').then(async (m) => {
       const rows = await m.loadMovements(io).catch((): 'failed' => 'failed');
       if (mine !== movementsTurn || !content.isConnected) return;
+      content.inert = false;
       // Only the last drawing of a reload takes the focus (as `afterAction`).
       if (movementsFocus && !loading) {
         movementsFocus = false;
@@ -1685,17 +1700,7 @@ export async function showShellDemo(): Promise<void> {
           load();
         },
       });
-      const scroller = content.closest('.shell-content');
-      if (scroller !== null) {
-        if (kept) scroller.scrollTop = movementsScroll;
-        scroller.addEventListener(
-          'scroll',
-          () => {
-            if (movementsShown === content) movementsScroll = scroller.scrollTop;
-          },
-          { passive: true },
-        );
-      }
+      if (kept && scroller !== null) scroller.scrollTop = movementsScroll;
     });
   };
 
