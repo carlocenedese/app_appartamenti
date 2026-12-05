@@ -234,7 +234,7 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
     slot.replaceChildren(panel);
     panel.querySelector<HTMLElement>('h2')?.focus();
   };
-  const list = el('ul', 'list card');
+  const list = el('ul', 'list');
   for (const form of view.forms) {
     const row = el('li', 'list-row');
     const text = el('span', 'list-text');
