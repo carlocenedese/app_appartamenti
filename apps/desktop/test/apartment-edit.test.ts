@@ -1,0 +1,266 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ApartmentSchema,
+  ContractSchema,
+  TenancySchema,
+  TenantSchema,
+  loadAll,
+  setContractRent,
+} from '@bollette/core';
+import type { Cents, YearMonth } from '@bollette/core';
+import {
+  addTenant,
+  createApartment,
+  editChoices,
+  saveApartmentEdit,
+} from '../src/apartment-new-data';
+import type { ApartmentEdit, NewApartment } from '../src/apartment-new-data';
+import { openTrialFolder } from '../src/trial-folder';
+import type { TrialFolder } from '../src/trial-folder';
+
+const io = (t: TrialFolder) => ({
+  store: t.store,
+  readPdf: t.readPdf,
+  profileId: t.userId,
+  clock: t.clock,
+  newId: t.newId,
+});
+const euro = (n: number) => n as Cents;
+const month = (m: string) => m as YearMonth;
+const flat: NewApartment = {
+  name: 'Casa da correggere',
+  locatore: 'user1',
+  address: 'Indirizzo vecchio',
+  rooms: [
+    {
+      name: 'camera 1',
+      tenant: {
+        who: { name: 'Persona uno' },
+        from: month('2026-10'),
+        rent: euro(40000),
+        forfait: euro(0),
+      },
+    },
+    { name: 'camera 2' },
+  ],
+  startMonth: 10,
+  condoDifferenceTo: 'owner',
+  contract: { type: '1+1', start: month('2026-10'), end: month('2027-09'), settlement: 'annuale' },
+};
+
+async function withFlat() {
+  const t = await openTrialFolder();
+  expect((await createApartment(io(t), flat)).ok).toBe(true);
+  const apartment = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.name === flat.name,
+  );
+  if (apartment === undefined) throw new Error('not created');
+  return { t, id: apartment.id };
+}
+const contractOf = async (t: TrialFolder, apartmentId: string) =>
+  (await loadAll(t.store, 'contract', ContractSchema)).records.filter(
+    (c) => c.apartmentId === apartmentId,
+  );
+const edit = (over: Partial<ApartmentEdit> = {}): ApartmentEdit => ({
+  address: 'Indirizzo vecchio',
+  locatore: 'user1',
+  rooms: ['camera 1', 'camera 2'],
+  startMonth: 10,
+  condoDifferenceTo: 'owner',
+  contract: { type: '1+1', start: month('2026-10'), end: month('2027-09'), settlement: 'annuale' },
+  confirmed: false,
+  ...over,
+});
+
+describe('changing an apartment after it was made (plan 69)', () => {
+  it('gives the form what is saved: the apartment, its latest contract, the rooms in use', async () => {
+    const { t, id } = await withFlat();
+    const choices = await editChoices(t.store, id);
+    expect(choices?.apartment).toMatchObject({
+      name: 'Casa da correggere',
+      address: 'Indirizzo vecchio',
+      locatore: 'user1',
+      rooms: ['camera 1', 'camera 2'],
+      startMonth: 10,
+      condoDifferenceTo: 'owner',
+    });
+    expect(choices?.contract).toMatchObject({ start: '2026-10', end: '2027-09' });
+    expect(choices?.busyRooms).toEqual(['camera 1']);
+    expect(choices?.people.map((p) => p.name)).toContain('Persona uno');
+    expect(await editChoices(t.store, 'nessuno')).toBeUndefined();
+  });
+
+  it('corrects the contract and the address, keeping the rest of the contract', async () => {
+    const { t, id } = await withFlat();
+    const [before] = await contractOf(t, id);
+    const out = await saveApartmentEdit(
+      io(t),
+      id,
+      edit({
+        address: 'Indirizzo nuovo',
+        contract: {
+          type: '3+2',
+          start: month('2025-10'),
+          end: month('2027-09'),
+          settlement: 'annuale',
+        },
+      }),
+    );
+    expect(out).toEqual({ ok: true, text: 'Modifiche salvate. Si annullano da Notifiche.' });
+    const [after] = await contractOf(t, id);
+    expect(after).toMatchObject({ id: before?.id, type: '3+2', start: '2025-10' });
+    const apartment = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.id === id,
+    );
+    expect(apartment?.address).toBe('Indirizzo nuovo');
+  });
+
+  it('says when nothing changed', async () => {
+    const { t, id } = await withFlat();
+    expect(await saveApartmentEdit(io(t), id, edit())).toEqual({
+      ok: true,
+      text: 'Niente da salvare: i dati sono già questi.',
+    });
+  });
+
+  it('asks to confirm new beds, then saves them', async () => {
+    const { t, id } = await withFlat();
+    const three = edit({ rooms: ['camera 1', 'camera 2', 'camera 3'] });
+    expect(await saveApartmentEdit(io(t), id, three)).toEqual({
+      ok: false,
+      text: 'Posti letto e inizio dell’annualità cambiano ogni conguaglio: spunta la conferma e salva di nuovo.',
+    });
+    expect((await saveApartmentEdit(io(t), id, { ...three, confirmed: true })).ok).toBe(true);
+    const apartment = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.id === id,
+    );
+    expect(apartment?.posti).toBe(3);
+  });
+
+  it('keeps a room with a tenant, and writes nothing', async () => {
+    const { t, id } = await withFlat();
+    const out = await saveApartmentEdit(
+      io(t),
+      id,
+      edit({ rooms: ['camera 2'], confirmed: true, contract: { ...edit().contract, type: '4+4' } }),
+    );
+    expect(out).toEqual({
+      ok: false,
+      text: 'camera 1 ha un inquilino: non si toglie e non cambia nome.',
+    });
+    const [contract] = await contractOf(t, id);
+    expect(contract?.type).toBe('1+1');
+  });
+
+  it('refuses a contract that ends before it starts', async () => {
+    const { t, id } = await withFlat();
+    const out = await saveApartmentEdit(
+      io(t),
+      id,
+      edit({ contract: { ...edit().contract, start: month('2027-10') } }),
+    );
+    expect(out).toEqual({
+      ok: false,
+      text: 'Il contratto finisce prima di cominciare: controlla i mesi.',
+    });
+  });
+
+  it('refuses two rooms with one name, and an emptied address or condominium year', async () => {
+    const { t, id } = await withFlat();
+    expect(await saveApartmentEdit(io(t), id, edit({ rooms: ['camera 1', 'Camera 1'] }))).toEqual({
+      ok: false,
+      text: 'Due camere hanno lo stesso nome: cambiane uno.',
+    });
+    const noAddress = edit();
+    delete noAddress.address;
+    expect(await saveApartmentEdit(io(t), id, noAddress)).toEqual({
+      ok: false,
+      text: 'Per ora l’indirizzo non si toglie: scrivine uno nuovo.',
+    });
+  });
+
+  it('takes the apartment back when the contract is refused', async () => {
+    const { t, id } = await withFlat();
+    const [contract] = await contractOf(t, id);
+    if (contract === undefined) throw new Error('no contract');
+    const rent = await setContractRent(
+      t.store,
+      {
+        contractId: contract.id,
+        from: month('2027-06'),
+        monthlyRent: euro(90000),
+        monthlyAdvance: euro(0),
+      },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    expect(rent.status).toBe('saved');
+    const out = await saveApartmentEdit(
+      io(t),
+      id,
+      edit({ address: 'Indirizzo nuovo', contract: { ...edit().contract, end: month('2027-03') } }),
+    );
+    expect(out).toEqual({
+      ok: false,
+      text: 'Ci sono canoni scritti fuori dai nuovi mesi del contratto: correggili prima.',
+    });
+    const apartment = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.id === id,
+    );
+    expect(apartment?.address).toBe('Indirizzo vecchio');
+  });
+});
+
+describe('a tenant added to a room (plan 69)', () => {
+  const stay = {
+    room: 'camera 2',
+    who: { name: 'Persona due' },
+    from: month('2026-11'),
+    rent: euro(35000),
+    forfait: euro(2000),
+    deposit: euro(70000),
+  };
+
+  it('writes the person and the stay, tied to the contract of that month', async () => {
+    const { t, id } = await withFlat();
+    expect(await addTenant(io(t), id, stay)).toEqual({
+      ok: true,
+      text: 'Persona due è in camera 2. Si annulla da Notifiche.',
+    });
+    const person = (await loadAll(t.store, 'tenant', TenantSchema)).records.find(
+      (p) => p.name === 'Persona due',
+    );
+    const [contract] = await contractOf(t, id);
+    const tenancy = (await loadAll(t.store, 'tenancy', TenancySchema)).records.find(
+      (x) => x.tenantId === person?.id,
+    );
+    expect(tenancy).toMatchObject({
+      apartmentId: id,
+      room: 'camera 2',
+      from: '2026-11',
+      monthlyRent: 35000,
+      monthlyForfait: 2000,
+      expectedDeposit: 70000,
+    });
+    expect(contract?.tenancyIds).toContain(tenancy?.id);
+  });
+
+  it('refuses a first month out of every contract, a name already known, a full room', async () => {
+    const { t, id } = await withFlat();
+    expect(await addTenant(io(t), id, { ...stay, from: month('2028-01') })).toEqual({
+      ok: false,
+      text: 'Il primo mese è fuori dai contratti dell’appartamento.',
+    });
+    expect(await addTenant(io(t), id, { ...stay, who: { name: 'persona uno' } })).toEqual({
+      ok: false,
+      text: 'C’è già una persona che si chiama persona uno: sceglila dall’elenco.',
+    });
+    const full = await addTenant(io(t), id, { ...stay, room: 'camera 1' });
+    expect(full.ok).toBe(false);
+    expect(full.text).toMatch(/^camera 1: /);
+    expect(
+      (await loadAll(t.store, 'tenant', TenantSchema)).records.map((p) => p.name),
+    ).not.toContain('Persona due');
+  });
+});

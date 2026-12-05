@@ -118,6 +118,8 @@ export interface ShellInput {
   sidebar?: SidebarMode;
   /** A new size chosen with the buttons, to keep for this computer. */
   onSidebar?: (mode: SidebarMode) => void;
+  /** «Modifica» in the head of an apartment (R479); absent: no button. */
+  onEdit?: (apartmentId: string) => void;
 }
 
 export type SidebarMode = 'full' | 'icons' | 'hidden';
@@ -317,7 +319,11 @@ function topbar(input: ShellInput): HTMLElement {
   return bar;
 }
 
-function apartmentHead(apartment: { id: string; name: string }, tab: ApartmentTab): HTMLElement[] {
+function apartmentHead(
+  apartment: { id: string; name: string },
+  tab: ApartmentTab,
+  onEdit?: (apartmentId: string) => void,
+): HTMLElement[] {
   const crumbs = el('nav', 'breadcrumbs');
   crumbs.setAttribute('aria-label', 'Percorso');
   const up = link('', { page: 'appartamenti' }, false);
@@ -328,6 +334,13 @@ function apartmentHead(apartment: { id: string; name: string }, tab: ApartmentTa
 
   const head = el('div', 'apartment-head');
   head.append(avatar(apartment.name), el('h1', '', apartment.name));
+  if (onEdit !== undefined) {
+    const edit = button('Modifica', () => onEdit(apartment.id));
+    edit.className = 'btn btn-secondary btn-small apartment-edit';
+    edit.setAttribute('aria-label', `Modifica ${apartment.name}`);
+    edit.prepend(icon('pencil'));
+    head.append(edit);
+  }
 
   const tabs = el('nav', 'tabs');
   tabs.setAttribute('aria-label', `Sezioni di ${apartment.name}`);
@@ -358,7 +371,8 @@ export function renderShell(
       : undefined;
   if (apartment !== undefined && route.page === 'appartamento') {
     // The page of a tenant has its own breadcrumbs and head (Figma 10).
-    if (route.tenant === undefined) main.append(...apartmentHead(apartment, route.tab));
+    if (route.tenant === undefined)
+      main.append(...apartmentHead(apartment, route.tab, input.onEdit));
   } else if (route.page === 'appartamento' && input.apartments.length > 0) {
     // An address of an apartment the group does not have (removed, or typed by hand).
     const back = link('', { page: 'appartamenti' }, false);

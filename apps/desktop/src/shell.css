@@ -106,6 +106,9 @@ body:has(.shell) {
 .icon-settings {
   --icon: url('./assets/settings.svg');
 }
+.icon-pencil {
+  --icon: url('./assets/pencil.svg');
+}
 .icon-sidebar {
   --icon: url('./assets/sidebar.svg');
 }
@@ -431,6 +434,16 @@ body:has(.shell) {
 .apartment-head h1 {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* «Modifica» (R479): at the end of the head, the pencil before the word. */
+.shell .apartment-edit {
+  gap: var(--spazio-8);
+  margin-left: auto;
+}
+.field-check {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
 }
 .tabs {
   display: flex;

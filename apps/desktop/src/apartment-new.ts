@@ -4,7 +4,13 @@
  */
 import { normaliseIban } from '@bollette/core';
 import type { Contract, YearMonth } from '@bollette/core';
-import type { NewApartment, NewApartmentChoices, NewRoom } from './apartment-new-data';
+import type {
+  ApartmentEdit,
+  EditChoices,
+  NewApartment,
+  NewApartmentChoices,
+  NewRoom,
+} from './apartment-new-data';
 import { amountField, fieldOf, formPanel, selectField, textInput } from './payables';
 import type { Field } from './payables';
 import type { ActionOutcome } from './settlement-data';
@@ -46,7 +52,7 @@ function lineField(
 }
 
 /** A month written `10/2026`. */
-function monthField(id: string, label: string): Field<YearMonth> {
+function monthField(id: string, label: string, value?: YearMonth): Field<YearMonth> {
   const read = (): YearMonth | null => {
     const match = /^(\d{1,2})\/(\d{4})$/.exec(input.value.trim());
     const month = Number(match?.[1]);
@@ -55,7 +61,10 @@ function monthField(id: string, label: string): Field<YearMonth> {
       ? (`${match?.[2] ?? ''}-${String(month).padStart(2, '0')}` as YearMonth)
       : null;
   };
-  const input = textInput('', read);
+  const input = textInput(
+    value === undefined ? '' : `${value.slice(5, 7)}/${value.slice(0, 4)}`,
+    read,
+  );
   input.placeholder = 'mm/aaaa';
   const { wrap, say } = fieldOf(id, label, input, { required: true });
   return { wrap, read };
@@ -65,13 +74,13 @@ function choiceField<T extends string>(
   id: string,
   label: string,
   options: readonly (readonly [T, string])[],
-  more: { error?: string; help?: string; none?: string } = {},
+  more: { error?: string; help?: string; none?: string; value?: string } = {},
 ): Field<T | undefined> {
   const { wrap, node, say } = selectField(
     id,
     label,
     [['', more.none ?? 'Scegli'], ...options],
-    '',
+    more.value ?? '',
     {
       required: more.error !== undefined,
       ...(more.help === undefined ? {} : { help: more.help }),
@@ -101,17 +110,29 @@ interface RoomFields {
   read: () => NewRoom | null;
 }
 
-function roomFields(at: number, people: NewApartmentChoices['people']): RoomFields {
-  const id = (what: string): string => `camera-${String(at)}-${what}`;
-  const name = lineField(id('nome'), 'Nome della camera', {
-    error: 'Scrivi il nome della camera.',
-    value: `camera ${String(at)}`,
-  });
+interface TenantFields {
+  who: HTMLElement;
+  more: HTMLElement;
+  /** `undefined`: «Nessuno», when it may be chosen. */
+  read: () => NewRoom['tenant'] | null;
+}
+
+/** Who, from when, rent, forfait and deposit: of a new room, or of «Aggiungi inquilino». */
+function tenantFields(
+  id: (what: string) => string,
+  people: NewApartmentChoices['people'],
+  required: boolean,
+): TenantFields {
   const who = selectField(
     id('chi'),
     'Inquilino',
-    [['', 'Nessuno'], [NEW, 'Una persona nuova…'], ...people.map((p) => [p.id, p.name] as const)],
+    [
+      ['', required ? 'Scegli' : 'Nessuno'],
+      [NEW, 'Una persona nuova…'],
+      ...people.map((p) => [p.id, p.name] as const),
+    ],
     '',
+    { required },
   );
   const fresh = lineField(id('persona'), 'Nome dell’inquilino', {
     error: 'Scrivi il nome dell’inquilino.',
@@ -139,30 +160,47 @@ function roomFields(at: number, people: NewApartmentChoices['people']): RoomFiel
   };
   who.node.addEventListener('change', show);
   show();
-  const wrap = section(`Camera ${String(at)}`, name.wrap, who.wrap, more);
   return {
-    wrap,
+    who: who.wrap,
+    more,
     read: () => {
-      const room = name.read();
-      if (who.node.value === '') return room === null || room === undefined ? null : { name: room };
+      if (who.node.value === '')
+        return who.say(required ? 'Scegli l’inquilino.' : '') ? undefined : null;
+      who.say('');
       const isNew = who.node.value === NEW;
       const newName = isNew ? fresh.read() : undefined;
       const start = from.read();
       const r = rent.read();
       const f = forfait.read();
       const d = deposit.read();
-      if (room === null || room === undefined || newName === null || start === null) return null;
+      if (newName === null || start === null) return null;
       if (r === null || r === undefined || f === null || f === undefined || d === null) return null;
       return {
-        name: room,
-        tenant: {
-          who: newName === undefined ? { tenantId: who.node.value } : { name: newName },
-          from: start,
-          rent: r,
-          forfait: f,
-          ...(d === undefined ? {} : { deposit: d }),
-        },
+        who: newName === undefined ? { tenantId: who.node.value } : { name: newName },
+        from: start,
+        rent: r,
+        forfait: f,
+        ...(d === undefined ? {} : { deposit: d }),
       };
+    },
+  };
+}
+
+function roomFields(at: number, people: NewApartmentChoices['people']): RoomFields {
+  const id = (what: string): string => `camera-${String(at)}-${what}`;
+  const name = lineField(id('nome'), 'Nome della camera', {
+    error: 'Scrivi il nome della camera.',
+    value: `camera ${String(at)}`,
+  });
+  const tenant = tenantFields(id, people, false);
+  const wrap = section(`Camera ${String(at)}`, name.wrap, tenant.who, tenant.more);
+  return {
+    wrap,
+    read: () => {
+      const room = name.read();
+      const who = tenant.read();
+      if (room === null || room === undefined || who === null) return null;
+      return who === undefined ? { name: room } : { name: room, tenant: who };
     },
   };
 }
@@ -323,4 +361,211 @@ export function apartmentPanel(
   });
   panel.classList.add('new-apartment');
   return panel;
+}
+
+export interface ApartmentEditActions {
+  save: (input: ApartmentEdit) => Promise<ActionOutcome>;
+  toast: (text: string) => void;
+  reload: () => void;
+}
+
+/**
+ * «Modifica appartamento» (plan 69, R479): the form of «Aggiungi appartamento» with what is saved.
+ * The name stays (it names the folder); a room with a tenant keeps its name; tenants are added
+ * from «Inquilini».
+ */
+export function apartmentEditPanel(
+  choices: EditChoices,
+  actions: ApartmentEditActions,
+  onClose: () => void,
+): HTMLElement {
+  const a = choices.apartment;
+  const c = choices.contract;
+  const address = lineField('modifica-indirizzo', 'Indirizzo', {
+    help: 'Facoltativo, come è scritto sugli avvisi.',
+    ...(a.address === undefined ? {} : { value: a.address }),
+  });
+  const locatore = lineField('modifica-locatore', 'Locatore', {
+    error: 'Scrivi il locatore.',
+    value: a.locatore,
+  });
+  const type = choiceField<Contract['type']>(
+    'modifica-contratto',
+    'Tipo di contratto',
+    [
+      ['1+1', '1+1'],
+      ['3+2', '3+2'],
+      ['4+4', '4+4'],
+      ['altro', 'Altro'],
+    ],
+    { error: 'Scegli il tipo di contratto.', ...(c === undefined ? {} : { value: c.type }) },
+  );
+  const start = monthField('modifica-inizio', 'Primo mese del contratto', c?.start);
+  const end = monthField('modifica-fine', 'Ultimo mese del contratto', c?.end);
+  const settlement = choiceField<Contract['settlement']>(
+    'modifica-conguaglio',
+    'Periodo di conguaglio',
+    [
+      ['annuale', 'Ogni anno'],
+      ['intero-contratto', 'Tutto il contratto'],
+    ],
+    {
+      error: 'Scegli il periodo di conguaglio.',
+      ...(c === undefined ? {} : { value: c.settlement }),
+    },
+  );
+  const startMonth = choiceField('modifica-annualita', 'L’annualità comincia a', MONTHS, {
+    error: 'Scegli il mese.',
+    value: String(a.startMonth),
+  });
+  const condo = choiceField('modifica-esercizio', 'L’esercizio del condominio comincia a', MONTHS, {
+    none: 'Nessun condominio, o non so',
+    ...(a.condoStartMonth === undefined ? {} : { value: String(a.condoStartMonth) }),
+  });
+  const difference = choiceField<ApartmentEdit['condoDifferenceTo']>(
+    'modifica-differenza',
+    'Differenza del condominio a carico di',
+    [
+      ['tenants', 'Inquilini'],
+      ['owner', 'Proprietà'],
+    ],
+    {
+      error: 'Scegli a carico di chi.',
+      help: 'La differenza tra consuntivo e preventivo, quando arriva su una rata.',
+      value: a.condoDifferenceTo,
+    },
+  );
+  const confirm = el('input');
+  confirm.type = 'checkbox';
+  confirm.id = 'modifica-conferma';
+  const confirmLabel = el('label', 'field-check');
+  confirmLabel.append(
+    confirm,
+    el('span', '', 'Confermo: posti letto e inizio dell’annualità cambiano ogni conguaglio'),
+  );
+  const confirmBox = el('div', 'field');
+  confirmBox.append(confirmLabel, el('p', 'field-help', 'Serve solo se li cambi.'));
+
+  // The rooms: one name per bed; one with a tenant keeps its name.
+  const busy = new Set(choices.busyRooms);
+  const drawn: Field<string | undefined>[] = [];
+  const roomName = (at: number): Field<string | undefined> => {
+    const saved = a.rooms[at - 1];
+    const field = lineField(`modifica-camera-${String(at)}`, `Camera ${String(at)}`, {
+      error: 'Scrivi il nome della camera.',
+      value: saved ?? `camera ${String(at)}`,
+      ...(saved !== undefined && busy.has(saved)
+        ? { help: 'Ha un inquilino: il nome resta questo.' }
+        : {}),
+    });
+    if (saved !== undefined && busy.has(saved)) {
+      field.wrap.querySelector('input')?.setAttribute('readonly', '');
+    }
+    return field;
+  };
+  let rooms: Field<string | undefined>[] = [];
+  const list = el('div', 'new-rooms');
+  const draw = (n: number): void => {
+    while (drawn.length < n) drawn.push(roomName(drawn.length + 1));
+    rooms = drawn.slice(0, n);
+    list.replaceChildren(...rooms.map((r) => r.wrap));
+  };
+  const readBeds = (): number | null => {
+    const n = /^\d{1,2}$/.test(beds.value.trim()) ? Number(beds.value) : 0;
+    return bedsField.say(
+      n >= 1 && n <= MOST_BEDS ? '' : `Scrivi un numero da 1 a ${String(MOST_BEDS)}.`,
+    )
+      ? n
+      : null;
+  };
+  const beds = textInput(String(a.rooms.length), readBeds);
+  beds.inputMode = 'numeric';
+  const bedsField = fieldOf('modifica-posti', 'Posti letto', beds, { required: true });
+  beds.addEventListener('input', () => {
+    const n = /^\d{1,2}$/.test(beds.value.trim()) ? Number(beds.value) : 0;
+    if (n >= 1 && n <= MOST_BEDS) draw(n);
+  });
+  draw(a.rooms.length);
+
+  const panel = formPanel({
+    title: 'Modifica appartamento',
+    intro: `I dati di ${a.name}, come sono salvati. Il nome resta: dà il nome alla cartella. Gli inquilini si aggiungono da «Inquilini».`,
+    fields: [
+      section('Appartamento', address.wrap, bedsField.wrap),
+      section('Locatore', locatore.wrap),
+      section('Contratto', type.wrap, start.wrap, end.wrap),
+      section('Regole', settlement.wrap, startMonth.wrap, condo.wrap, difference.wrap, confirmBox),
+      section('Camere', list),
+    ],
+    submit: 'Salva le modifiche',
+    run: () => {
+      const v = {
+        address: address.read(),
+        beds: readBeds(),
+        locatore: locatore.read(),
+        type: type.read(),
+        start: start.read(),
+        end: end.read(),
+        settlement: settlement.read(),
+        startMonth: startMonth.read(),
+        condo: condo.read(),
+        difference: difference.read(),
+      };
+      const names = rooms.map((r) => r.read());
+      const all = names.filter((r): r is string => typeof r === 'string');
+      if (v.address === null || v.beds === null || v.locatore == null || v.type == null) return;
+      if (v.start === null || v.end === null || v.settlement == null) return;
+      if (v.startMonth == null || v.condo === null || v.difference == null) return;
+      if (all.length !== names.length || all.length !== v.beds) return;
+      return actions.save({
+        ...(v.address === undefined ? {} : { address: v.address }),
+        locatore: v.locatore,
+        rooms: all,
+        startMonth: Number(v.startMonth),
+        ...(v.condo === undefined ? {} : { condoStartMonth: Number(v.condo) }),
+        condoDifferenceTo: v.difference,
+        contract: { type: v.type, start: v.start, end: v.end, settlement: v.settlement },
+        confirmed: confirm.checked,
+      });
+    },
+    actions,
+    onClose,
+  });
+  panel.classList.add('new-apartment');
+  return panel;
+}
+
+export interface TenantAddActions {
+  add: (stay: { room: string } & NonNullable<NewRoom['tenant']>) => Promise<ActionOutcome>;
+  toast: (text: string) => void;
+  reload: () => void;
+}
+
+/** «Aggiungi inquilino» (plan 69): a room of the apartment and who goes in, from which month. */
+export function tenantAddPanel(
+  choices: Pick<EditChoices, 'people'> & { rooms: string[]; room?: string },
+  actions: TenantAddActions,
+  onClose: () => void,
+): HTMLElement {
+  const room = choiceField(
+    'nuovo-inquilino-camera',
+    'Camera',
+    choices.rooms.map((r) => [r, r] as const),
+    { error: 'Scegli la camera.', ...(choices.room === undefined ? {} : { value: choices.room }) },
+  );
+  const tenant = tenantFields((what) => `nuovo-inquilino-${what}`, choices.people, true);
+  return formPanel({
+    title: 'Aggiungi inquilino',
+    intro: 'Chi entra, in quale camera e da quale mese: il mese deve stare dentro un contratto.',
+    fields: [room.wrap, tenant.who, tenant.more],
+    submit: 'Aggiungi inquilino',
+    run: () => {
+      const where = room.read();
+      const who = tenant.read();
+      if (where == null || who == null) return;
+      return actions.add({ room: where, ...who });
+    },
+    actions,
+    onClose,
+  });
 }

@@ -119,7 +119,15 @@ import type { TenantsState } from './tenants';
 import { loadTenantsData } from './tenants-data';
 import { renderTenant } from './tenant';
 import type { TenantState } from './tenant';
-import { createApartment, newApartmentChoices } from './apartment-new-data';
+import {
+  addTenant,
+  createApartment,
+  editChoices,
+  newApartmentChoices,
+  saveApartmentEdit,
+} from './apartment-new-data';
+import { apartmentEditPanel, tenantAddPanel } from './apartment-new';
+import type { EditChoices } from './apartment-new-data';
 import { depositStatement, loadTakeover, registerTakeover } from './takeover-data';
 import { loadTenantPage } from './tenant-data';
 import type { TenantPageData } from './tenant-data';
@@ -644,6 +652,7 @@ export async function showShellDemo(): Promise<void> {
       ...(home.kind === 'ready' ? { reviewCount: home.model.reviewCount } : {}),
       ...(data?.userName === undefined ? {} : { userName: data.userName }),
       onSearch: search,
+      ...(settlementIo === undefined ? {} : { onEdit: (id) => editApartment(outlet, id) }),
       sidebar,
       onSidebar: (mode) => {
         sidebar = mode;
@@ -1274,6 +1283,54 @@ export async function showShellDemo(): Promise<void> {
     );
   };
 
+  /**
+   * «Modifica» and «Aggiungi inquilino» (plan 69): one panel at a time, over the screen of the tab,
+   * read from the folder when opened. Nothing without a folder to write to.
+   */
+  const openOver = (
+    outlet: HTMLElement,
+    apartmentId: string,
+    make: (choices: EditChoices, io: SettlementIo, close: () => void) => HTMLElement,
+  ): void => {
+    const io = settlementIo;
+    if (io === undefined) return;
+    editChoices(io.store, apartmentId).then(
+      (choices) => {
+        if (!outlet.isConnected) return;
+        if (choices === undefined) {
+          toast('L’appartamento non c’è più: ricarica la pagina.');
+          return;
+        }
+        document.querySelector('.over-panel')?.remove();
+        const back = document.activeElement;
+        const panel = make(choices, io, () => {
+          panel.remove();
+          if (back instanceof HTMLElement && back.isConnected) back.focus();
+        });
+        panel.classList.add('over-panel');
+        outlet.before(panel);
+        panel.querySelector<HTMLElement>('h2')?.focus();
+      },
+      () => toast('Non è stato possibile leggere l’appartamento: riprova.'),
+    );
+  };
+  const editApartment = (outlet: HTMLElement, apartmentId: string): void =>
+    openOver(outlet, apartmentId, (choices, io, close) =>
+      apartmentEditPanel(
+        choices,
+        { save: (input) => saveApartmentEdit(io, apartmentId, input), toast, reload: () => load() },
+        close,
+      ),
+    );
+  const addTenantTo = (outlet: HTMLElement, apartmentId: string): void =>
+    openOver(outlet, apartmentId, (choices, io, close) =>
+      tenantAddPanel(
+        { people: choices.people, rooms: choices.apartment.rooms },
+        { add: (stay) => addTenant(io, apartmentId, stay), toast, reload: () => load() },
+        close,
+      ),
+    );
+
   let tenantsTurn = 0;
   const showTenants = (outlet: HTMLElement, apartmentId: string, focusPeriod = false): void => {
     const mine = (tenantsTurn += 1);
@@ -1299,6 +1356,7 @@ export async function showShellDemo(): Promise<void> {
           periods: result.periods,
           apartmentId,
           focusPeriod,
+          ...(settlementIo === undefined ? {} : { onAdd: () => addTenantTo(outlet, apartmentId) }),
           onPeriod: (label) => {
             tenantsPeriod.set(apartmentId, label);
             showTenants(outlet, apartmentId, true);
