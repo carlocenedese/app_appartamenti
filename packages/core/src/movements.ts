@@ -19,6 +19,7 @@ import {
   InstalmentSchema,
   ImuYearSchema,
   MovementClassSchema,
+  PayerSchema,
   PaymentSchema,
   StatementSchema,
   TenancySchema,
@@ -37,6 +38,7 @@ import type {
   Transfer,
 } from './model';
 import { payablesUsing } from './payable-store';
+import { payerKeyOf } from './payers';
 import { recoveriesUsing } from './condo-store';
 import { legsTakenOff } from './taken-back';
 import { taxPaymentsUsing } from './tax-store';
@@ -277,6 +279,46 @@ async function matchUndoBlockers(store: Store, operation: Operation): Promise<st
   return [...new Set(ids)].filter((id) => !own.has(id)).sort(compareText);
 }
 
+/**
+ * R487: a confirmed income that remembered a payer is not undone while live payments of other
+ * movements of that payer, written after it, rest on the payer (the automatic run or a later
+ * confirmation): undone, the payer would go and those payments would stay.
+ */
+async function payerUndoBlockers(store: Store, operation: Operation): Promise<string[]> {
+  const payer = operation.changes
+    .map((c) => (c.path.includes('/payer/') ? PayerSchema.safeParse(c.after) : undefined))
+    .find((p) => p?.success === true)?.data;
+  if (payer === undefined) return [];
+  const own = new Set(
+    operation.changes.map(
+      (c) => (c.after as { transactionId?: string } | undefined)?.transactionId,
+    ),
+  );
+  const keys = new Map(
+    (await loadAll(store, 'transaction', BankTransactionSchema)).records.map((t) => [
+      t.id,
+      payerKeyOf(t.counterparty),
+    ]),
+  );
+  const { operations } = await readJournal(store);
+  const later = new Set(
+    operations
+      .filter((o) => o.at > operation.at || (o.at === operation.at && o.id > operation.id))
+      .flatMap((o) => o.changes.map((c) => c.path)),
+  );
+  return (await loadAll(store, 'payment', PaymentSchema)).records
+    .filter(
+      (p) =>
+        p.transactionId !== undefined &&
+        !own.has(p.transactionId) &&
+        p.tenantId === payer.tenantId &&
+        keys.get(p.transactionId) === payer.key &&
+        later.has(recordPath('payment', p.id)),
+    )
+    .map((p) => p.id)
+    .sort(compareText);
+}
+
 export async function undoBlockedBy(store: Store, operationId: string): Promise<string[]> {
   const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
   // Plan 11: an undo that would take away the only stay of a tenant with payments or recoveries.
@@ -326,6 +368,7 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
     if (blockers.length > 0) return blockers;
   }
   if (operation?.kind === 'match.confirm') return matchUndoBlockers(store, operation);
+  if (operation?.kind === 'income.confirm') return payerUndoBlockers(store, operation);
   if (operation === undefined || !CANCEL_KINDS.includes(operation.kind)) return [];
   const movements = operation.changes.flatMap((change) => {
     const { before } = change;

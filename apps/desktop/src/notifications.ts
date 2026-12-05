@@ -242,6 +242,7 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused-giro' &&
   result !== 'refused-match' &&
   result !== 'refused-payment' &&
+  result !== 'refused-income' &&
   result !== 'refused-class' &&
   result !== 'refused-class-change' &&
   result !== 'refused-class-tax' &&
@@ -286,6 +287,7 @@ export type UndoAutomaticResult =
   /** A rent written by hand taken back: as before, or not (changed or used since). */
   | 'undone-payment'
   | 'undone-income'
+  | 'refused-income'
   | 'refused-payment'
   /** A transfer confirmed in «Da rivedere» taken back: it is to confirm again. */
   | 'undone-giro'
@@ -394,9 +396,10 @@ export async function undoAutomatic(
     // that movement is taken off: its purpose changes by confirming the movement again (plan 64).
     // The estimates and the confirmations; the parts of a debit have their own words.
     const tax = operation.kind.startsWith('tax.') && operation.kind !== 'tax.assign';
-    const refused =
-      PAYMENTS.includes(operation.kind) || operation.kind === CONFIRMED_INCOME
-        ? 'refused-payment'
+    const refused = PAYMENTS.includes(operation.kind)
+      ? 'refused-payment'
+      : operation.kind === CONFIRMED_INCOME
+        ? 'refused-income'
         : REMOVED.includes(operation.kind)
           ? 'refused-removal'
           : operation.kind === CONFIRMED_TRANSFER
@@ -585,7 +588,9 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Non si può annullare: è già stato annullato, il movimento o la sua commissione sono stati usati dopo (annulla prima quelle righe: annullare «Abbinate le voci» toglie tutti gli abbinamenti di quell’apertura), il periodo è chiuso, o la cartella va controllata.',
   'undone-payment': 'Annullato: i pagamenti sono tornati com’erano prima.',
   'undone-income':
-    'Annullato: i pagamenti di questo incasso non ci sono più e il movimento torna in Da rivedere. Il pagante, se ricordato qui, torna com’era prima.',
+    'Annullato: i pagamenti di questo incasso non ci sono più e il movimento torna in «Da rivedere · Movimenti». Il pagante ricordato con questa conferma è tolto, o torna com’era prima.',
+  'refused-income':
+    'Non si può annullare: è già stato annullato, Robin ha già registrato altri incassi con il pagante ricordato qui (annulla prima quelle righe), i pagamenti sono cambiati dopo, il periodo è chiuso, o la cartella va controllata.',
   'refused-payment':
     'Non si può annullare: è già stato annullato, i pagamenti o il loro movimento sono stati cambiati o rimborsati dopo (annulla prima quelle righe), l’inquilino non ha più una presenza, il periodo è chiuso, o la cartella va controllata.',
   'refused-giro':

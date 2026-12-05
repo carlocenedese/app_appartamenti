@@ -154,7 +154,7 @@ describe('movements data', () => {
     expect((await loadAll(store, 'payer', PayerSchema)).records).toEqual([]);
     const again = await loadMovements(io());
     expect(again !== 'refused' && again.some((r) => r.transactionId === 'tx-in')).toBe(true);
-    expect(await undoAutomatic(store, op?.id ?? '', who)).toBe('refused-payment');
+    expect(await undoAutomatic(store, op?.id ?? '', who)).toBe('refused-income');
   });
 
   it('refuses months that do not take the whole transfer', async () => {
@@ -258,6 +258,11 @@ describe('movements data', () => {
     const run = (await recentOperations(store)).find((o) => o.automatic && o.undoable);
     if (run === undefined) throw new Error('no run');
     const who = { profileId: 'u-1', clock: io().clock, newId: io().newId };
+    // The confirmation that remembered the payer waits for the payment written with it (R487).
+    const confirmed = (await recentOperations(store)).find((o) =>
+      o.summary.startsWith('Confermato un incasso'),
+    );
+    expect(await undoAutomatic(store, confirmed?.id ?? '', who)).toBe('refused-income');
     expect(await undoAutomatic(store, run.id, who)).toBe('undone-run');
     expect((await recentOperations(store)).find((o) => o.id === run.id)?.undoable).toBe(false);
     expect(await undoAutomatic(store, run.id, who)).toBe('refused-run');
