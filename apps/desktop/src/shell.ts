@@ -114,7 +114,20 @@ export interface ShellInput {
   onApartment: (apartmentId: string | null) => void;
   /** «Cerca» (plan 59); absent: no field. */
   onSearch?: () => void;
+  /** The size of the side bar (R478); missing means full. */
+  sidebar?: SidebarMode;
+  /** A new size chosen with the buttons, to keep for this computer. */
+  onSidebar?: (mode: SidebarMode) => void;
 }
+
+export type SidebarMode = 'full' | 'icons' | 'hidden';
+
+/** What the side bar buttons do next, said on them. */
+const SIDEBAR_NEXT = {
+  full: 'Riduci a icone',
+  icons: 'Nascondi la barra',
+  hidden: 'Mostra la barra',
+} as const;
 
 const COUNT_WORDS = [
   'Un',
@@ -172,7 +185,10 @@ function sidebar(input: ShellInput): HTMLElement {
   }
   const symbol = el('span', 'symbol');
   symbol.setAttribute('aria-hidden', 'true');
-  brand.append(symbol, brandText);
+  const toggle = el('button', 'sidebar-toggle');
+  toggle.type = 'button';
+  toggle.append(icon('sidebar'));
+  brand.append(symbol, brandText, toggle);
 
   const item = (page: Page, iconName: string): HTMLAnchorElement => {
     const a = link('nav-item', { page }, currentPage === page);
@@ -215,6 +231,49 @@ function sidebar(input: ShellInput): HTMLElement {
 
   nav.append(brand, list, account);
   return nav;
+}
+
+/**
+ * The sizes of the side bar (R478): its button goes full, icons, hidden; the top-bar button shows
+ * it again. Changed in place, without drawing the page again; the focus follows the button.
+ */
+function sidebarSize(
+  root: HTMLElement,
+  nav: HTMLElement,
+  show: HTMLButtonElement,
+  input: ShellInput,
+): void {
+  const toggle = nav.querySelector('.sidebar-toggle') as HTMLButtonElement;
+  // The names say the next step (R478); both buttons act on the side bar.
+  nav.id = 'barra-laterale';
+  for (const b of [toggle, show]) b.setAttribute('aria-controls', nav.id);
+  const named = [...nav.querySelectorAll<HTMLElement>('.nav-item, .account')];
+  const apply = (mode: SidebarMode): void => {
+    root.dataset.sidebar = mode;
+    const label = SIDEBAR_NEXT[mode === 'hidden' ? 'icons' : mode];
+    toggle.setAttribute('aria-label', label);
+    toggle.title = label;
+    // With the icons only, their names come on hover.
+    for (const item of named) {
+      const name = item.classList.contains('account')
+        ? 'Impostazioni'
+        : (item.querySelector('.nav-label')?.textContent ?? '');
+      // The account row with a name says «Impostazioni» in every size.
+      if (mode === 'icons' || item.querySelector('.avatar') !== null) item.title = name;
+      else item.removeAttribute('title');
+    }
+  };
+  const choose = (mode: SidebarMode, focus: HTMLElement): void => {
+    apply(mode);
+    focus.focus();
+    input.onSidebar?.(mode);
+  };
+  toggle.addEventListener('click', () => {
+    const mode = root.dataset.sidebar === 'icons' ? 'hidden' : 'icons';
+    choose(mode, mode === 'hidden' ? show : toggle);
+  });
+  show.addEventListener('click', () => choose('full', toggle));
+  apply(input.sidebar ?? 'full');
 }
 
 /** On a Mac Ctrl K deletes to the end of the line: the search is ⌘ K. */
@@ -314,7 +373,16 @@ export function renderShell(
   const skip = button('Vai al contenuto', () => main.focus());
   skip.classList.add('skip');
   const content = el('div', 'shell-content');
-  content.append(topbar(input), main);
-  root.replaceChildren(skip, sidebar(input), content);
+  const bar = topbar(input);
+  const show = el('button', 'sidebar-show');
+  show.type = 'button';
+  show.setAttribute('aria-label', SIDEBAR_NEXT.hidden);
+  show.title = SIDEBAR_NEXT.hidden;
+  show.append(icon('sidebar'));
+  bar.prepend(show);
+  content.append(bar, main);
+  const nav = sidebar(input);
+  root.replaceChildren(skip, nav, content);
+  sidebarSize(root, nav, show, input);
   return { outlet, main };
 }

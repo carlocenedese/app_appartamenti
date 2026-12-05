@@ -106,6 +106,9 @@ body:has(.shell) {
 .icon-settings {
   --icon: url('./assets/settings.svg');
 }
+.icon-sidebar {
+  --icon: url('./assets/sidebar.svg');
+}
 .icon-info {
   --icon: url('./assets/info.svg');
   width: 20px;
@@ -265,6 +268,85 @@ body:has(.shell) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Side bar sizes (R478): full, icons only (64 px), hidden. The buttons are not drawn in Figma. */
+.shell .sidebar-toggle,
+.shell .sidebar-show {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raggio-medio);
+  background: transparent;
+  color: var(--testo-secondario);
+  cursor: pointer;
+}
+.shell .sidebar-toggle:hover,
+.shell .sidebar-show:hover {
+  background: color-mix(in srgb, var(--barra-attiva) 55%, transparent);
+  color: var(--testo-primario);
+}
+.sidebar-toggle {
+  margin-left: auto;
+}
+.shell[data-sidebar='full'] .sidebar-show,
+.shell[data-sidebar='icons'] .sidebar-show {
+  display: none;
+}
+.shell[data-sidebar='icons'] {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+.shell[data-sidebar='icons'] .sidebar {
+  padding-inline: var(--spazio-8);
+}
+.shell[data-sidebar='icons'] .brand {
+  flex-direction: column;
+  gap: var(--spazio-8);
+  padding: 0 0 var(--spazio-16);
+}
+.shell[data-sidebar='icons'] .sidebar-toggle {
+  margin-left: 0;
+}
+.shell[data-sidebar='icons'] :is(.brand-text, .nav-label, .account-name) {
+  display: none;
+}
+/* With a name the initial stays and the gear goes; without one the gear is all that is left. */
+.shell[data-sidebar='icons'] .account:has(.avatar) .icon-settings {
+  display: none;
+}
+.shell[data-sidebar='icons'] :is(.nav-item, .account) {
+  position: relative;
+  justify-content: center;
+  padding-inline: 0;
+}
+/* The group title becomes a thin rule, so the two groups stay apart. */
+.shell[data-sidebar='icons'] .nav-group {
+  height: 0;
+  overflow: hidden;
+  margin: var(--spazio-8) var(--spazio-8);
+  padding: 0;
+  border-top: 1px solid var(--neutri-filo);
+}
+/* The «Da rivedere» number becomes a dot; the name of the link still says it. */
+.shell[data-sidebar='icons'] .counter {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  min-width: 8px;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  font-size: 0;
+}
+.shell[data-sidebar='hidden'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.shell[data-sidebar='hidden'] .sidebar {
+  display: none;
 }
 
 /* Content column: the top bar stays, the page scrolls under it. */

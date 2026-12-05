@@ -43,6 +43,13 @@ describe('machine settings', () => {
     expect(await loadMachineSettings(backend)).toEqual({ folder: '/Dropbox/Gruppo' });
   });
 
+  it('keeps the side bar choice and reads an unknown one as no choice', async () => {
+    expect(await loadMachineSettings(memoryBackend('{"sidebar":"icons"}'))).toEqual({
+      sidebar: 'icons',
+    });
+    expect(await loadMachineSettings(memoryBackend('{"sidebar":"wide"}'))).toEqual({});
+  });
+
   it('refuses to save settings of the wrong shape', async () => {
     const backend = memoryBackend();
     await expect(

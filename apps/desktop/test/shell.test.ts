@@ -227,4 +227,51 @@ describe('renderShell', () => {
     render({ page: 'tasse' });
     expect(root.querySelectorAll('nav.sidebar')).toHaveLength(1);
   });
+
+  describe('side bar size (R478)', () => {
+    const toggle = () => root.querySelector('nav.sidebar .sidebar-toggle') as HTMLButtonElement;
+    const show = () => root.querySelector('.topbar .sidebar-show') as HTMLButtonElement;
+
+    it('starts full, with the way to shrink it and, hidden, the way back', () => {
+      render({ page: 'home' });
+      expect(root.dataset.sidebar).toBe('full');
+      expect(toggle().getAttribute('aria-label')).toBe('Riduci a icone');
+      expect(show().getAttribute('aria-label')).toBe('Mostra la barra');
+      expect(root.querySelector('.nav-item')?.hasAttribute('title')).toBe(false);
+    });
+
+    it('goes full, icons, hidden and back to full, saying each choice', () => {
+      document.body.append(root);
+      const chosen: string[] = [];
+      render({ page: 'home' }, { onSidebar: (mode) => chosen.push(mode) });
+      toggle().click();
+      expect(root.dataset.sidebar).toBe('icons');
+      expect(toggle().getAttribute('aria-label')).toBe('Nascondi la barra');
+      // Only the icons are left: their names come on hover.
+      expect(root.querySelector('.nav-item')?.getAttribute('title')).toBe('Home');
+      expect(root.querySelector('.account')?.getAttribute('title')).toBe('Impostazioni');
+      toggle().click();
+      expect(root.dataset.sidebar).toBe('hidden');
+      expect(document.activeElement).toBe(show());
+      show().click();
+      expect(root.dataset.sidebar).toBe('full');
+      expect(document.activeElement).toBe(toggle());
+      expect(root.querySelector('.nav-item')?.hasAttribute('title')).toBe(false);
+      expect(chosen).toEqual(['icons', 'hidden', 'full']);
+      root.remove();
+    });
+
+    it('names the settings on hover when only the icons are left and there is no user', () => {
+      render({ page: 'home' }, { sidebar: 'icons' });
+      expect(root.querySelector('.account')?.getAttribute('title')).toBe('Impostazioni');
+      expect(toggle().getAttribute('aria-controls')).toBe(root.querySelector('nav.sidebar')?.id);
+      expect(show().getAttribute('aria-controls')).toBe('barra-laterale');
+    });
+
+    it('draws the size it is given', () => {
+      render({ page: 'home' }, { sidebar: 'icons' });
+      expect(root.dataset.sidebar).toBe('icons');
+      expect(toggle().getAttribute('aria-label')).toBe('Nascondi la barra');
+    });
+  });
 });
