@@ -261,6 +261,22 @@ describe('renderMovements', () => {
     expect(document.activeElement).toBe(button('Escludi con motivo'));
   });
 
+  it('moves the panel under the row of the movement opened next', async () => {
+    input.rows = [income, debit, { ...income, transactionId: 'tx-9' }];
+    draw();
+    const [first, second] = [...outlet.querySelectorAll<HTMLButtonElement>('button')].filter(
+      (b) => b.textContent === 'Scegli i mesi',
+    );
+    first?.click();
+    await flush();
+    second?.click();
+    await flush();
+    const panel = outlet.querySelectorAll('.effect-row');
+    expect(panel).toHaveLength(1);
+    expect(second?.closest('tr')?.nextElementSibling).toBe(panel[0]);
+    expect(panel[0]?.querySelector('td')?.colSpan).toBe(6);
+  });
+
   it('names the transfer of the panel, marks its row and closes with Annulla or Escape', async () => {
     draw();
     const opener = button('Scegli i mesi');
@@ -269,6 +285,8 @@ describe('renderMovements', () => {
     const effect = outlet.querySelector('.effect') as HTMLElement;
     expect(effect.textContent).toMatch(/Bonifico del \d\d\/\d\d\/\d{4} di € /);
     expect(opener.closest('tr')?.getAttribute('aria-current')).toBe('true');
+    // Right under its row, not under the whole table.
+    expect(opener.closest('tr')?.nextElementSibling?.querySelector('.effect')).toBe(effect);
     button('Annulla').click();
     expect(effect.childElementCount).toBe(0);
     expect(opener.closest('tr')?.hasAttribute('aria-current')).toBe(false);
