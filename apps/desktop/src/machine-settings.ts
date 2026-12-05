@@ -22,6 +22,8 @@ const MachineSettingsSchema = z.looseObject({
    * raw, and a missing or corrupt file means off (R286).
    */
   checkUpdates: z.boolean().optional(),
+  /** The side bar: full, icons only or hidden (R478); missing or unknown means full. */
+  sidebar: z.enum(['full', 'icons', 'hidden']).optional().catch(undefined),
   /** Ids fixed by «Crea gruppo» before writing, reused by a retry on the same folder. */
   pendingWorkspace: z
     .looseObject({

@@ -131,7 +131,11 @@ import { renderReview } from './review';
 import type { ReviewInput } from './review';
 import type { ConfirmResult, ReviewDoc, ReviewIo } from './review-data';
 import type { RecentOperation, UndoAutomaticResult } from './notifications';
-import { loadMachineSettings, tauriSettingsBackend } from './machine-settings';
+import {
+  loadMachineSettings,
+  tauriSettingsBackend,
+  updateMachineSettings,
+} from './machine-settings';
 import { onMac, pageTitle, parseRoute, plainHash, renderShell, routeHash } from './shell';
 import { openSearch } from './search';
 import { recordEntries, searchIndex } from './search-data';
@@ -388,6 +392,8 @@ export async function showShellDemo(): Promise<void> {
     window.matchMedia('(prefers-color-scheme: dark)'),
   );
   theme.set(settings.theme ?? 'light');
+  // The size of the side bar, kept for this computer (R478); outside the app it lasts the visit.
+  let sidebar = settings.sidebar ?? 'full';
 
   const { folder } = settings;
   const onDisk = isTauri() && folder !== undefined;
@@ -636,6 +642,13 @@ export async function showShellDemo(): Promise<void> {
       ...(home.kind === 'ready' ? { reviewCount: home.model.reviewCount } : {}),
       ...(data?.userName === undefined ? {} : { userName: data.userName }),
       onSearch: search,
+      sidebar,
+      onSidebar: (mode) => {
+        sidebar = mode;
+        updateMachineSettings(tauriSettingsBackend, { sidebar: mode }).catch(() => {
+          // Not saved (outside the app, or the file): the choice lasts until Robin closes.
+        });
+      },
       onApartment: (id) => {
         const target = routeHash(
           id === null
