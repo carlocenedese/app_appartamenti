@@ -136,10 +136,12 @@ export function readStatementTable(table: StatementTable, profile: BankProfile):
     label: string | undefined,
   ): { cell: StatementCell; row: number } | undefined => {
     if (label === undefined) return undefined;
-    const wanted = foldText(label);
+    // The bank writes «Data inizio periodo:»: a colon after the label does not count.
+    const bare = (t: string): string => foldText(t).replace(/\s*:$/, '');
+    const wanted = bare(label);
     for (let r = 0; r < headerAt; r += 1) {
       const cells = rows[r] ?? [];
-      const at = cells.findIndex((cell) => cell?.t === 's' && foldText(cell.v) === wanted);
+      const at = cells.findIndex((cell) => cell?.t === 's' && bare(cell.v) === wanted);
       if (at >= 0) return { cell: cells.slice(at + 1).find((x) => !empty(x)) ?? null, row: r + 1 };
     }
     return undefined;

@@ -30,8 +30,10 @@ import {
   recordPath,
   undoBillImport,
   undoBlockedBy,
+  undoImport,
   undoOperation,
   undoTargetOf,
+  writesBlocked,
 } from '@bollette/core';
 import type { Operation } from '@bollette/core';
 import type { Store } from '@bollette/core';
@@ -81,6 +83,9 @@ const NEW_APARTMENT = [
   'tenant.save',
   'tenancy.save',
 ];
+/** A statement imported from «Da rivedere · Movimenti» (plan 71): undone with its movements. */
+const STATEMENT_IMPORT = 'statement.import';
+const STATEMENT_DIR = recordPath('statement', 'x').slice(0, -'x.json'.length);
 /** A takeover recorded on the page of a tenant (plan 56). */
 const TAKEOVER = 'tenancy.takeover';
 /** Documents and instalments of the condominium typed in its tab (plan 60). */
@@ -211,16 +216,17 @@ export async function recentOperations(
             : operation.summary,
         automatic,
         // Something it wrote is still there (a run: a payment or a class of its own).
-        undoable: BY_HAND.has(operation.kind)
-          ? // In force and never undone. A later change of the same item is refused by the core
-            // when asked, and said in the row.
-            undoTargetOf(operations, operation)?.id === operation.id &&
-            !correctsInstalment(operation)
-          : written !== undefined
-            ? runRecords(operation, written).some(
-                (id) => live.has(id) && latest.get(recordPath(written, id))?.id === operation.id,
-              )
-            : AUTO.has(operation.kind) && ids.some((id) => id !== undefined && live.has(id)),
+        undoable:
+          BY_HAND.has(operation.kind) || operation.kind === STATEMENT_IMPORT
+            ? // In force and never undone. A later change of the same item is refused by the core
+              // when asked, and said in the row.
+              undoTargetOf(operations, operation)?.id === operation.id &&
+              !correctsInstalment(operation)
+            : written !== undefined
+              ? runRecords(operation, written).some(
+                  (id) => live.has(id) && latest.get(recordPath(written, id))?.id === operation.id,
+                )
+              : AUTO.has(operation.kind) && ids.some((id) => id !== undefined && live.has(id)),
       };
     });
 }
@@ -244,7 +250,8 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused-takeover' &&
   result !== 'refused-record' &&
   result !== 'refused-imu' &&
-  result !== 'refused-imu-f24';
+  result !== 'refused-imu-f24' &&
+  result !== 'refused-statement';
 
 export type UndoAutomaticResult =
   | 'undone'
@@ -318,7 +325,10 @@ export type UndoAutomaticResult =
   /** A classification not taken back: its movement is assigned to a tax. */
   | 'refused-class-tax'
   /** Not taken back: undone already, or it or its rule was changed or removed since. */
-  | 'refused-class-change';
+  | 'refused-class-change'
+  /** A statement imported (plan 71): it and its movements are gone, or held by what uses them. */
+  | 'undone-statement'
+  | 'refused-statement';
 
 /**
  * Undoes `operationId`: a registration made by itself (its PDF goes back), the payments of an
@@ -359,6 +369,20 @@ export async function undoAutomatic(
     }
     if (cancelled === 0) return 'refused-run';
     return refused === 0 ? 'undone-run' : 'partial-run';
+  }
+  if (operation?.kind === STATEMENT_IMPORT) {
+    const path = operation.changes.find((c) => c.path.startsWith(STATEMENT_DIR))?.path;
+    if (path === undefined) return 'refused-statement';
+    const id = path.slice(STATEMENT_DIR.length, -'.json'.length);
+    try {
+      // undoImport has no gate of its own: a folder to look at is not written.
+      if (await writesBlocked(store)) return 'refused-statement';
+      const done = await undoImport(store, id, who.profileId, who.clock, who.newId);
+      return done.status === 'undone' ? 'undone-statement' : 'refused-statement';
+    } catch {
+      // Undone already (no import in force), a folder to look at, a file in use: nothing written.
+      return 'refused-statement';
+    }
   }
   if (operation !== undefined && correctsInstalment(operation)) return 'refused-record';
   if (operation !== undefined && BY_HAND.has(operation.kind)) {
@@ -531,6 +555,10 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'refused-removal':
     'Non si può annullare: è già stato annullato, al suo posto è stato scritto altro o manca quello a cui si riferiva, o la cartella va controllata.',
   'undone-record': 'Annullato: i dati sono tornati com’erano prima, o non ci sono più.',
+  'undone-statement':
+    'Annullato: l’estratto e i suoi movimenti non ci sono più. La copia del file in Riservato_proprietari resta: toglila tu se non serve.',
+  'refused-statement':
+    'Non si può annullare: è già stato annullato, dei suoi movimenti sono già confermati (prima vanno annullate quelle conferme), un altro estratto ha gli stessi movimenti, o la cartella va controllata.',
   'undone-takeover':
     'Annullato: chi esce è di nuovo presente come prima. Il nome di chi entrava resta fra le persone conosciute.',
   'refused-takeover':

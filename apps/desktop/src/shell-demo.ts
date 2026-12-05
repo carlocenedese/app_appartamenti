@@ -466,6 +466,8 @@ export async function showShellDemo(): Promise<void> {
   let dismiss: ReviewInput['onDismiss'] = () => Promise.resolve(false);
   // «Da rivedere · Movimenti» and the automatic reconciliation (inside the app with a user).
   let movementsIo: MovementsIo | undefined;
+  // «Importa estratto conto» (plan 71): inside the app only, where the dialog and Python are.
+  let statementIo: SettlementIo | undefined;
   // «Affitti e pagamenti» (06): invented in the browser, the folder inside the app.
   let rent = (apartmentId: string): Promise<RentData> => Promise.resolve(demoRent(apartmentId));
   // «Bollette» (07): invented in the browser, the folder inside the app.
@@ -537,6 +539,7 @@ export async function showShellDemo(): Promise<void> {
       if (trial === undefined) pdf = (await import('./pdf-view')).pdfJsRenderer;
       movementsIo = { store, ...who };
       settlementIo = { store, ...who };
+      if (trial === undefined) statementIo = { store, ...who };
       const movementsData = await import('./movements-data');
       // When Robin opens (choice of user1): what the core recognises alone is written and said.
       reconcile = async () => {
@@ -1585,7 +1588,53 @@ export async function showShellDemo(): Promise<void> {
       ),
     );
     head.append(text);
-    outlet.replaceChildren(head, reviewTabs('movimenti'), content);
+    const slot = el('div', 'payables-slot');
+    const statements = statementIo;
+    if (statements !== undefined) {
+      const open = el('button', 'btn btn-primary', 'Importa estratto conto');
+      open.type = 'button';
+      open.addEventListener('click', () => {
+        if (slot.childElementCount > 0) return;
+        open.disabled = true;
+        void Promise.all([import('./statement-import'), import('./statement-import-data')]).then(
+          async ([view, data]) => {
+            const reader = await import('./statement-reader-tauri');
+            const apartments = await data.importChoices(statements.store);
+            open.disabled = false;
+            if (!open.isConnected || slot.childElementCount > 0) return;
+            const panel = view.statementImportPanel(
+              apartments,
+              {
+                pick: reader.pickStatement,
+                run: async (path, newAccount) => {
+                  const file = await reader.readStatementFile(path);
+                  return file === undefined
+                    ? { ok: false, text: 'Robin non riesce a leggere questo file.' }
+                    : data.importStatementFile(statements, file, newAccount);
+                },
+                toast,
+                reload: () => {
+                  movementsFocus = true;
+                  load();
+                },
+              },
+              () => {
+                slot.replaceChildren();
+                open.focus();
+              },
+            );
+            slot.replaceChildren(panel);
+            panel.querySelector<HTMLElement>('h2')?.focus();
+          },
+          () => {
+            open.disabled = false;
+            toast('Non è stato possibile leggere la cartella. Riprova tra poco.');
+          },
+        );
+      });
+      head.append(open);
+    }
+    outlet.replaceChildren(head, slot, reviewTabs('movimenti'), content);
     content.append(el('p', 'muted', 'Carico i movimenti…'));
     const io = movementsIo;
     if (io === undefined) {

@@ -11,13 +11,14 @@ import {
   StatementReadError,
   commitChange,
   importStatement,
+  isF24,
   isoDate,
   recordPath,
   readStatementTable,
   saveAccount,
   saveBankProfile,
 } from '../src/index';
-import type { BankProfile, StatementCell, StatementTable } from '../src/index';
+import type { BankProfile, BankTransaction, StatementCell, StatementTable } from '../src/index';
 import { apartment } from './helpers/conguaglio-builders';
 import { ibanEndingWith } from './helpers/iban-build';
 import { MemoryStore } from './helpers/memory-store';
@@ -125,6 +126,19 @@ describe('the profile of the bank list of operations', () => {
       rowCount: { label: ' i movimenti  selezionati sono ' },
     });
     expect(code(odd, p)).toEqual(['row-count-mismatch', 8, 'rowCount']);
+  });
+
+  it('reads the labels as the bank writes them, with a colon after each one', () => {
+    // The real file: «Conti e Carte:», «I movimenti selezionati sono:», «Data inizio periodo:».
+    const t = realShape();
+    for (const row of t.sheets[0]?.rows.slice(0, 17) ?? []) {
+      const label = row[1];
+      if (label?.t === 's' && label.v !== 'Lista operazioni') row[1] = s(`${label.v}:`);
+    }
+    const r = readStatementTable(t, real);
+    expect(r.declaredPeriod).toEqual({ from: '2026-10-01', to: '2026-10-31' });
+    expect(r.declaredAccount).toBe(ACCOUNT);
+    expect(r.rows).toHaveLength(16);
   });
 
   it('refuses a row count that differs from the rows read, with the row of the label only', () => {
@@ -243,7 +257,13 @@ describe('the profile of the bank list of operations', () => {
     expect(withPreamble({}).preamble).toEqual({});
   });
 
-  // An invented text: the real description of an F24 at the bank is not verified yet (R129).
+  it('recognises an F24 as the bank writes it: «Pagamento Delega F24» (R483)', () => {
+    const tx = (description: string) => ({ description }) as BankTransaction;
+    expect(isF24(tx('Pagamento Delega F24 - N.D'), real)).toBe(true);
+    expect(isF24(tx('Bonifico - Pagamento Delega F24 rimborsato'), real)).toBe(false);
+    expect(isF24(tx('Pagamento Delega F245 - N.D'), real)).toBe(false);
+  });
+
   it('takes an f24Pattern only in the safe subset (plan 3c, task 7)', () => {
     const f24 = (f24Pattern: string) => BankProfileSchema.safeParse({ ...real, f24Pattern });
     expect(f24('^PAGAMENTO F24\\b').success).toBe(true);
