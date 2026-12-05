@@ -138,6 +138,25 @@ describe('movements data', () => {
     expect(after !== 'refused' && after.some((r) => r.transactionId === 'tx-in')).toBe(false);
   });
 
+  it('a confirmed income is taken back from «Notifiche»: the transfer is to confirm again', async () => {
+    const rows = await loadMovements(io());
+    if (rows === 'refused') throw new Error('refused');
+    const row = rows.find((r) => r.transactionId === 'tx-in');
+    if (row === undefined) throw new Error('no row');
+    const { proposed } = await monthsFor(io(), row, 't-1');
+    await confirmMonths(io(), row, { tenantId: 't-1', chosen: proposed, rememberPayer: true });
+    const ops = await recentOperations(store);
+    const op = ops.find((o) => o.summary.startsWith('Confermato un incasso'));
+    expect(op?.undoable).toBe(true);
+    const who = { profileId: 'u-1', clock: io().clock, newId: io().newId };
+    expect(await undoAutomatic(store, op?.id ?? '', who)).toBe('undone-income');
+    expect((await loadAll(store, 'payment', PaymentSchema)).records).toEqual([]);
+    expect((await loadAll(store, 'payer', PayerSchema)).records).toEqual([]);
+    const again = await loadMovements(io());
+    expect(again !== 'refused' && again.some((r) => r.transactionId === 'tx-in')).toBe(true);
+    expect(await undoAutomatic(store, op?.id ?? '', who)).toBe('refused-payment');
+  });
+
   it('refuses months that do not take the whole transfer', async () => {
     const rows = await loadMovements(io());
     if (rows === 'refused') throw new Error('refused');
