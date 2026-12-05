@@ -1571,9 +1571,15 @@ export async function showShellDemo(): Promise<void> {
   let movementsTurn = 0;
   // After a confirmation the page is drawn again: the keyboard goes back to its title.
   let movementsFocus = false;
+  // While the person stays on the page, a new drawing (after a confirmation, or the folder read
+  // again) keeps the list on screen and the view where it was, until the new list is read.
+  let movementsShown: HTMLElement | undefined;
+  let movementsScroll = 0;
   const showMovements = (outlet: HTMLElement): void => {
     const mine = (movementsTurn += 1);
-    const content = el('div', 'page');
+    const kept = movementsShown !== undefined;
+    const content = movementsShown ?? el('div', 'page');
+    movementsShown = content;
     const heading = el('h1', '', 'Da rivedere');
     heading.tabIndex = -1;
     // The same head as «Documenti»: the tabs do not jump from one to the other.
@@ -1635,7 +1641,21 @@ export async function showShellDemo(): Promise<void> {
       head.append(open);
     }
     outlet.replaceChildren(head, slot, reviewTabs('movimenti'), content);
-    content.append(el('p', 'muted', 'Carico i movimenti…'));
+    if (!kept) content.append(el('p', 'muted', 'Carico i movimenti…'));
+    // The old list cannot be used while the new one is read: its rows may be confirmed already.
+    content.inert = kept;
+    const scroller = content.closest('.shell-content');
+    if (scroller !== null) {
+      if (kept) scroller.scrollTop = movementsScroll;
+      scroller.addEventListener(
+        'scroll',
+        () => {
+          // While the list is read again the view may shrink for a moment: that is not the person.
+          if (movementsShown === content && !content.inert) movementsScroll = scroller.scrollTop;
+        },
+        { passive: true },
+      );
+    }
     const io = movementsIo;
     if (io === undefined) {
       // The answers of the page are said in the browser too, as inside the app.
@@ -1645,10 +1665,11 @@ export async function showShellDemo(): Promise<void> {
     void import('./movements-data').then(async (m) => {
       const rows = await m.loadMovements(io).catch((): 'failed' => 'failed');
       if (mine !== movementsTurn || !content.isConnected) return;
+      content.inert = false;
       // Only the last drawing of a reload takes the focus (as `afterAction`).
       if (movementsFocus && !loading) {
         movementsFocus = false;
-        heading.focus();
+        heading.focus({ preventScroll: kept });
       }
       if (rows === 'refused' || rows === 'failed') {
         content.replaceChildren(
@@ -1679,6 +1700,7 @@ export async function showShellDemo(): Promise<void> {
           load();
         },
       });
+      if (kept && scroller !== null) scroller.scrollTop = movementsScroll;
     });
   };
 
@@ -1876,6 +1898,8 @@ export async function showShellDemo(): Promise<void> {
     // Another page: the next opening of «Da rivedere» is a first opening.
     afterAction = false;
     movementsFocus = false;
+    movementsShown = undefined;
+    movementsScroll = 0;
     payablesFocus = false;
     balancesFocus = false;
     settingsFocus = undefined;
