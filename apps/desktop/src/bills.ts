@@ -280,7 +280,14 @@ export function renderBills(outlet: HTMLElement, state: BillsState): void {
   const label = shownLabel(list.label, list.from, list.to);
   const chip = el('p', 'period-chip', `${annual ? 'Annualità' : 'Contratto'} ${label}`);
   if (list.rows.length === 0) {
-    outlet.replaceChildren(chip, el('p', 'muted', `Nessuna bolletta nel periodo ${label}.`));
+    outlet.replaceChildren(
+      chip,
+      el(
+        'p',
+        'muted',
+        `Nessuna bolletta nel periodo ${label}. Quelle dei periodi passati sono nella scheda «Storico».`,
+      ),
+    );
     return;
   }
   const note = el('p', 'page-note');
