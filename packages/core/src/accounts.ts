@@ -117,6 +117,46 @@ export async function saveAccount(
   };
 }
 
+export type SetAccountIbanResult =
+  | { status: 'saved'; account: Account; operationId: string }
+  | { status: 'unchanged'; account: Account }
+  | { status: 'rejected'; reason: 'unknown-account' | 'has-iban' | 'bad-iban' | 'iban-in-use' };
+
+/**
+ * Gives its IBAN to a live account that has none, one `account.save` (a new rev): the account
+ * made before the IBAN was known stays the one its statements are filed under.
+ */
+export async function setAccountIban(
+  store: Store,
+  accountId: string,
+  typed: string,
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<SetAccountIbanResult> {
+  const accounts = (await loadAll(store, 'account', AccountSchema)).records;
+  const account = accounts.find((a) => a.id === accountId);
+  if (account === undefined) return { status: 'rejected', reason: 'unknown-account' };
+  const iban = normaliseIban(typed);
+  if (iban === undefined) return { status: 'rejected', reason: 'bad-iban' };
+  if (account.iban === iban) return { status: 'unchanged', account };
+  if (account.iban !== undefined) return { status: 'rejected', reason: 'has-iban' };
+  if (accounts.some((a) => a.iban === iban)) return { status: 'rejected', reason: 'iban-in-use' };
+  const after = parseOrThrow(AccountSchema, { ...account, iban, rev: account.rev + 1 }, 'account');
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'account.save',
+      summary: 'Conto salvato',
+      changes: [{ path: recordPath('account', account.id), before: account, after }],
+    },
+    clock,
+    newId,
+  );
+  return { status: 'saved', account: after, operationId: operation.id };
+}
+
 /** Longest apartment folder name (Windows paths stop at 260 characters in all). */
 const MAX_FOLDER = 60;
 const RESERVED = /^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])$/i;
