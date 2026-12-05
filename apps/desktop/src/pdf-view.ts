@@ -36,7 +36,12 @@ export const pdfJsRenderer: PdfRenderer = {
       // Unrotated, as the reader measured the boxes (top-left points of the page as stored): a
       // page turned by its /Rotate shows sideways, but the box lands on its field.
       const viewport = pdfPage.getViewport({ scale: SCALE * zoom, rotation: 0 });
-      const ratio = window.devicePixelRatio || 1;
+      // WebKit leaves a canvas blank above about 16.7 million pixels: a zoomed page on a sharp
+      // screen is drawn a little less sharp instead.
+      const ratio = Math.min(
+        window.devicePixelRatio || 1,
+        Math.sqrt(16e6 / (viewport.width * viewport.height)),
+      );
       const canvas = el('canvas', 'pdf-canvas');
       canvas.width = Math.floor(viewport.width * ratio);
       canvas.height = Math.floor(viewport.height * ratio);

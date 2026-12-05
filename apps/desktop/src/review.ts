@@ -210,6 +210,8 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     page.textContent = 'Carico il documento…';
     // Pages and zoom: the person can look at the whole bill, not only the field in focus.
     const tools = el('div', 'pdf-tools');
+    tools.setAttribute('role', 'toolbar');
+    tools.setAttribute('aria-label', 'Pagine e zoom');
     const tool = (text: string, label: string, onClick: () => void): HTMLButtonElement => {
       const b = el('button', 'btn btn-small btn-outline', text);
       b.type = 'button';
@@ -219,37 +221,53 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     };
     const ZOOMS = [1, 1.5, 2, 3];
     let zoom = 0;
-    let at: { page: number; box?: [number, number, number, number] } = {
+    let view: { page: number; box?: [number, number, number, number] } = {
       page: reading.pageRange?.[0] ?? 1,
     };
     const pageText = el('span', 'small');
     const zoomText = el('span', 'small');
-    const back = tool('‹', 'Pagina precedente', () => draw({ page: at.page - 1 }));
-    const next = tool('›', 'Pagina successiva', () => draw({ page: at.page + 1 }));
-    const less = tool('−', 'Riduci', () => draw(at, zoom - 1));
-    const more = tool('+', 'Ingrandisci', () => draw(at, zoom + 1));
+    pageText.setAttribute('aria-live', 'polite');
+    zoomText.setAttribute('aria-live', 'polite');
+    const pages = Math.max(1, reading.pages);
+    const back = tool('‹', 'Pagina precedente', () => draw({ page: view.page - 1 }));
+    const next = tool('›', 'Pagina successiva', () => draw({ page: view.page + 1 }));
+    const less = tool('−', 'Riduci', () => draw(view, zoom - 1));
+    const more = tool('+', 'Ingrandisci', () => draw(view, zoom + 1));
     tools.append(back, pageText, next, el('span', 'spacer'), less, zoomText, more);
     left.append(file, tools, page);
     let shown = '';
     // A slower render of a field left behind must not cover the one in focus.
     let renders = 0;
-    function draw(to: typeof at, level = zoom): void {
+    function draw(to: typeof view, level = zoom): void {
       const key = `${String(to.page)}:${to.box?.join(',') ?? ''}:${String(level)}`;
       if (key === shown || doc.bytes === undefined) return;
       shown = key;
-      at = to;
+      const turned = to.page !== view.page;
+      view = to;
       zoom = level;
-      pageText.textContent = `Pagina ${String(at.page)} di ${String(reading.pages)}`;
+      pageText.textContent = `Pagina ${String(view.page)} di ${String(pages)}`;
       zoomText.textContent = `${String((ZOOMS[zoom] ?? 1) * 100)}%`;
-      back.disabled = at.page <= 1;
-      next.disabled = at.page >= reading.pages;
-      less.disabled = zoom === 0;
-      more.disabled = zoom === ZOOMS.length - 1;
+      // A button about to be disabled under the keyboard hands the focus to its pair.
+      const set = (b: HTMLButtonElement, off: boolean, pair: HTMLButtonElement): void => {
+        if (off && document.activeElement === b) pair.focus();
+        b.disabled = off;
+      };
+      set(back, view.page <= 1, next);
+      set(next, view.page >= pages, back);
+      set(less, zoom === 0, more);
+      set(more, zoom === ZOOMS.length - 1, less);
       const turn = (renders += 1);
       const target = el('div');
-      input.pdf.render(target, doc.bytes, at.page, at.box, ZOOMS[zoom] ?? 1).then(
+      input.pdf.render(target, doc.bytes, view.page, view.box, ZOOMS[zoom] ?? 1).then(
         () => {
-          if (turn === renders) page.replaceChildren(...target.childNodes);
+          if (turn !== renders) return;
+          page.replaceChildren(...target.childNodes);
+          if (turned) left.scrollTop = 0;
+          // Zoomed in, the box of the field in focus may be out of sight.
+          if (zoom > 0)
+            page
+              .querySelector('.pdf-highlight')
+              ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         },
         () => {
           if (turn === renders) {

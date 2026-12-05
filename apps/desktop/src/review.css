@@ -46,9 +46,6 @@
 .pdf-tools .spacer {
   flex: 1;
 }
-.pdf-page {
-  overflow: auto;
-}
 .pdf-frame {
   position: relative;
 }

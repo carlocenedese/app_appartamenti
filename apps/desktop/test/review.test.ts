@@ -155,7 +155,11 @@ describe('renderReview', () => {
     tool('Ingrandisci')?.click();
     expect(pdf.render.mock.calls[0]?.slice(2)).toEqual([2, undefined, 1.5]);
     expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('150%');
-    tool('Riduci')?.click();
+    tool('Ingrandisci')?.click();
+    tool('Ingrandisci')?.click();
+    expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('300%');
+    expect(tool('Ingrandisci')?.disabled).toBe(true);
+    for (let i = 0; i < 3; i += 1) tool('Riduci')?.click();
     expect(tool('Riduci')?.disabled).toBe(true);
   });
 
