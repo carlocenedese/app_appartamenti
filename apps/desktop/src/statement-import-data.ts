@@ -15,6 +15,7 @@ import {
   loadAll,
   readStatementTable,
   saveAccount,
+  setAccountIban,
   saveBankProfile,
 } from '@bollette/core';
 import type { ImportResult } from '@bollette/core';
@@ -117,25 +118,38 @@ export async function importStatementFile(
 
     let result: ImportResult | undefined;
     if (newAccount !== undefined) {
-      const account = await saveAccount(
-        store,
-        {
-          apartmentId: newAccount.apartmentId,
-          label: 'Conto',
-          bankProfileId: BANK_PROFILE.id,
-          iban: newAccount.iban,
-        },
-        profileId,
-        clock,
-        newId,
+      // An account of this bank already made for the apartment without its IBAN gets the IBAN:
+      // a second account would split the apartment's movements.
+      const bare = (await loadAll(store, 'account', AccountSchema)).records.filter(
+        (a) =>
+          a.apartmentId === newAccount.apartmentId &&
+          a.bankProfileId === BANK_PROFILE.id &&
+          a.iban === undefined,
       );
+      const account =
+        bare.length === 1 && bare[0] !== undefined
+          ? await setAccountIban(store, bare[0].id, newAccount.iban, profileId, clock, newId)
+          : await saveAccount(
+              store,
+              {
+                apartmentId: newAccount.apartmentId,
+                label: 'Conto',
+                bankProfileId: BANK_PROFILE.id,
+                iban: newAccount.iban,
+              },
+              profileId,
+              clock,
+              newId,
+            );
       if (account.status === 'rejected') {
         return no(
           account.reason === 'bad-iban'
             ? 'L’IBAN non è valido: controllalo.'
             : account.reason === 'iban-in-use'
               ? 'Questo IBAN è già di un altro conto, e non è quello dell’estratto: controllalo.'
-              : 'L’appartamento non c’è più: ricarica la pagina.',
+              : account.reason === 'unknown-account' || account.reason === 'has-iban'
+                ? 'Il conto è cambiato nel frattempo: ricarica la pagina.'
+                : 'L’appartamento non c’è più: ricarica la pagina.',
         );
       }
       if (account.status === 'saved') wrote(account.operationId);

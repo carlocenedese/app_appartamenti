@@ -11,6 +11,7 @@ import {
   recordPath,
   saveAccount,
   saveBankProfile,
+  setAccountIban,
   statementFilePath,
   undoOperation,
 } from '../src/index';
@@ -147,6 +148,52 @@ describe('saveAccount', () => {
       reason: 'iban-in-use',
     });
     expect((await store.list('_app/dati/account')).length).toBe(1);
+  });
+
+  it('gives its IBAN to an account that had none, as one undoable new rev', async () => {
+    const store = await seeded();
+    const bare = await saveAccount(store, draft({ iban: undefined }), 'p1', clock, ids('a'));
+    if (bare.status !== 'saved') throw new Error('not saved');
+    const id = bare.account.id;
+    expect(await setAccountIban(store, 'nessuno', SPACED, 'p1', clock, ids('b'))).toEqual({
+      status: 'rejected',
+      reason: 'unknown-account',
+    });
+    expect(await setAccountIban(store, id, 'IT00', 'p1', clock, ids('b'))).toEqual({
+      status: 'rejected',
+      reason: 'bad-iban',
+    });
+    const set = await setAccountIban(store, id, SPACED, 'p1', clock, ids('c'));
+    expect(set).toMatchObject({ status: 'saved', account: { id, iban: NORMAL, rev: 2 } });
+    expect((await store.list('_app/dati/account')).length).toBe(1);
+    expect((await setAccountIban(store, id, NORMAL, 'p1', clock, ids('d'))).status).toBe(
+      'unchanged',
+    );
+    expect(
+      await setAccountIban(
+        store,
+        id,
+        ['GB82 WEST', '1234 5698 7654 32'].join(' '),
+        'p1',
+        clock,
+        ids('e'),
+      ),
+    ).toEqual({ status: 'rejected', reason: 'has-iban' });
+    const other = await saveAccount(
+      store,
+      draft({ iban: undefined, label: 'Altro' }),
+      'p1',
+      clock,
+      ids('f'),
+    );
+    if (other.status !== 'saved') throw new Error('not saved');
+    expect(await setAccountIban(store, other.account.id, NORMAL, 'p1', clock, ids('g'))).toEqual({
+      status: 'rejected',
+      reason: 'iban-in-use',
+    });
+    if (set.status === 'saved') await undoOperation(store, set.operationId, 'p1', clock, ids('h'));
+    const back = (await loadAll(store, 'account', AccountSchema)).records.find((a) => a.id === id);
+    expect(back?.iban).toBeUndefined();
   });
 
   it('rejects a wrong IBAN, an unknown or deleted apartment, an unknown profile', async () => {
