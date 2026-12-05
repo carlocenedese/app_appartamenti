@@ -64,6 +64,14 @@
 .effect:empty {
   display: none;
 }
+.effect-row:has(.effect:empty) {
+  display: none;
+}
+.shell .table .effect-row > td {
+  padding: 0 var(--spazio-12) var(--spazio-16);
+  border-top: 0;
+  background: var(--neutri-incavo);
+}
 .effect {
   display: flex;
   flex-direction: column;
