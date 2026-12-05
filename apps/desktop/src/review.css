@@ -38,14 +38,24 @@
   background: var(--neutri-superficie);
   overflow: auto;
 }
+.pdf-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
+}
+.pdf-tools .spacer {
+  flex: 1;
+}
+.pdf-page {
+  overflow: auto;
+}
 .pdf-frame {
   position: relative;
-  max-width: 100%;
 }
 .pdf-canvas {
   display: block;
-  max-width: 100%;
-  height: auto !important;
+  width: 100%;
+  height: auto;
   box-shadow: var(--ombra-piccola);
 }
 .pdf-highlight {

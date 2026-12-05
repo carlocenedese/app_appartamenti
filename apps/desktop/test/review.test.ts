@@ -136,7 +136,27 @@ describe('renderReview', () => {
     await flush();
     pdf.render.mockClear();
     field('dueDate').dispatchEvent(new Event('focus'));
-    expect(pdf.render.mock.calls[0]?.slice(2)).toEqual([2, [10, 20, 110, 40]]);
+    expect(pdf.render.mock.calls[0]?.slice(2)).toEqual([2, [10, 20, 110, 40], 1]);
+  });
+
+  it('turns the pages and zooms the PDF', async () => {
+    draw();
+    await flush();
+    const tool = (label: string) =>
+      outlet.querySelector<HTMLButtonElement>(`.pdf-tools button[aria-label="${label}"]`);
+    expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('Pagina 1 di 2');
+    expect(tool('Pagina precedente')?.disabled).toBe(true);
+    pdf.render.mockClear();
+    tool('Pagina successiva')?.click();
+    expect(pdf.render.mock.calls[0]?.slice(2)).toEqual([2, undefined, 1]);
+    expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('Pagina 2 di 2');
+    expect(tool('Pagina successiva')?.disabled).toBe(true);
+    pdf.render.mockClear();
+    tool('Ingrandisci')?.click();
+    expect(pdf.render.mock.calls[0]?.slice(2)).toEqual([2, undefined, 1.5]);
+    expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('150%');
+    tool('Riduci')?.click();
+    expect(tool('Riduci')?.disabled).toBe(true);
   });
 
   it('checks a field when the person leaves it', () => {

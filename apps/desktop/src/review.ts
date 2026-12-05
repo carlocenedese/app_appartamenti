@@ -208,38 +208,63 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     );
     const page = el('div', 'pdf-page');
     page.textContent = 'Carico il documento…';
-    left.append(file, page);
+    // Pages and zoom: the person can look at the whole bill, not only the field in focus.
+    const tools = el('div', 'pdf-tools');
+    const tool = (text: string, label: string, onClick: () => void): HTMLButtonElement => {
+      const b = el('button', 'btn btn-small btn-outline', text);
+      b.type = 'button';
+      b.setAttribute('aria-label', label);
+      b.addEventListener('click', onClick);
+      return b;
+    };
+    const ZOOMS = [1, 1.5, 2, 3];
+    let zoom = 0;
+    let at: { page: number; box?: [number, number, number, number] } = {
+      page: reading.pageRange?.[0] ?? 1,
+    };
+    const pageText = el('span', 'small');
+    const zoomText = el('span', 'small');
+    const back = tool('‹', 'Pagina precedente', () => draw({ page: at.page - 1 }));
+    const next = tool('›', 'Pagina successiva', () => draw({ page: at.page + 1 }));
+    const less = tool('−', 'Riduci', () => draw(at, zoom - 1));
+    const more = tool('+', 'Ingrandisci', () => draw(at, zoom + 1));
+    tools.append(back, pageText, next, el('span', 'spacer'), less, zoomText, more);
+    left.append(file, tools, page);
     let shown = '';
     // A slower render of a field left behind must not cover the one in focus.
     let renders = 0;
-    const showPdf = (field?: ReviewField): void => {
-      const key =
-        field?.source === undefined
-          ? 'page-1'
-          : `${String(field.source.page)}:${field.source.box.join(',')}`;
+    function draw(to: typeof at, level = zoom): void {
+      const key = `${String(to.page)}:${to.box?.join(',') ?? ''}:${String(level)}`;
       if (key === shown || doc.bytes === undefined) return;
       shown = key;
+      at = to;
+      zoom = level;
+      pageText.textContent = `Pagina ${String(at.page)} di ${String(reading.pages)}`;
+      zoomText.textContent = `${String((ZOOMS[zoom] ?? 1) * 100)}%`;
+      back.disabled = at.page <= 1;
+      next.disabled = at.page >= reading.pages;
+      less.disabled = zoom === 0;
+      more.disabled = zoom === ZOOMS.length - 1;
       const turn = (renders += 1);
       const target = el('div');
-      input.pdf
-        .render(
-          target,
-          doc.bytes,
-          field?.source?.page ?? reading.pageRange?.[0] ?? 1,
-          field?.source?.box,
-        )
-        .then(
-          () => {
-            if (turn === renders) page.replaceChildren(...target.childNodes);
-          },
-          () => {
-            if (turn === renders) {
-              page.textContent =
-                "L'anteprima non si può mostrare: i campi qui accanto restano da controllare.";
-            }
-          },
-        );
-    };
+      input.pdf.render(target, doc.bytes, at.page, at.box, ZOOMS[zoom] ?? 1).then(
+        () => {
+          if (turn === renders) page.replaceChildren(...target.childNodes);
+        },
+        () => {
+          if (turn === renders) {
+            page.textContent =
+              "L'anteprima non si può mostrare: i campi qui accanto restano da controllare.";
+          }
+        },
+      );
+    }
+    const showPdf = (field?: ReviewField): void =>
+      draw(
+        field?.source === undefined
+          ? { page: reading.pageRange?.[0] ?? 1 }
+          : { page: field.source.page, box: field.source.box },
+      );
     showPdf(fields.find((f) => f.confidence !== 'high') ?? fields[0]);
 
     // Why it waits: the reasons of the core, at most two lines, then the checks that warn.
