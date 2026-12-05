@@ -5,8 +5,8 @@ Scheletro dell'app: una finestra che mostra `Robin, motore <versione>`. La versi
 
 - `src/`, `index.html`: la pagina (TypeScript e Vite).
 - `src-tauri/`: il guscio Tauri (Rust). Versioni di `tauri` e `tauri-build` fissate in `Cargo.toml`.
-- `app-icon.png`: icona di partenza. Per rifarle:
-  `pnpm --filter desktop tauri icon app-icon.png -o src-tauri/icons`, poi si tengono solo i sei
+- `src-tauri/icons/icon-source.svg`: icona di partenza (il pettirosso). Per rifarle:
+  `pnpm --filter desktop tauri icon src-tauri/icons/icon-source.svg -o src-tauri/icons`, poi si tengono solo i sei
   file già presenti in `src-tauri/icons/` (gli altri servono a Android, iOS e Microsoft Store).
 
 ## In locale

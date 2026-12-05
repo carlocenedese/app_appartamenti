@@ -1,5 +1,5 @@
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- Source of every app icon: pnpm -F desktop exec tauri icon src-tauri/icons/icon-source.svg -o <tmp>, then copy only the files of bundle.icon in tauri.conf.json, plus icon.png.
+  <!-- Source of every app icon: see apps/desktop/README.md.
        macOS grid: 824 px rounded square in a 1024 canvas. The robin is symbol-light.svg, scaled. -->
   <defs>
     <linearGradient id="fondo" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
