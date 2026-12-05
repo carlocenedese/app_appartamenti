@@ -27,9 +27,14 @@ const POLL: Duration = Duration::from_millis(20);
 pub enum ReadError {
     PathForbidden,
     PythonMissing,
-    Timeout { seconds: u64 },
+    Timeout {
+        seconds: u64,
+    },
     OutputTooLarge,
-    ExitCode { code: Option<i32>, first_line: String },
+    ExitCode {
+        code: Option<i32>,
+        first_line: String,
+    },
     InvalidJson,
     Internal,
 }
@@ -63,7 +68,9 @@ impl ReadError {
                 code: Some(EXIT_ERROR),
                 first_line,
             } if is_package_sentence(first_line) => first_line.clone(),
-            ReadError::ExitCode { code: Some(code), .. } => {
+            ReadError::ExitCode {
+                code: Some(code), ..
+            } => {
                 format!("Python è uscito con il codice {code}.")
             }
             ReadError::ExitCode { code: None, .. } => {
@@ -147,6 +154,23 @@ pub fn extract_args(
     args
 }
 
+/// The arguments of `python -I -m bollette_pdf table <file>` (plan 71): the sheets of an XLSX
+/// statement as JSON. The path is canonical and absolute, so it never reads as an option.
+pub fn table_args(file: &Path) -> Vec<OsString> {
+    let mut args: Vec<OsString> = ["-B", "-I", "-m", "bollette_pdf", "table"]
+        .into_iter()
+        .map(OsString::from)
+        .collect();
+    args.push(file.as_os_str().to_owned());
+    args
+}
+
+/// Whether `file` ends in `.xlsx`, in any case (plan 71).
+pub fn is_xlsx(file: &Path) -> bool {
+    file.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("xlsx"))
+}
+
 /// An absolute path that exists, of the wanted kind, and that `allowed` accepts (the file scope
 /// of the plugin: the folder the user picked). Gives the canonical path, the one checked, so a
 /// link changed afterwards cannot point Python elsewhere.
@@ -160,7 +184,11 @@ pub fn checked_path(
         return Err(ReadError::PathForbidden);
     }
     let real = std::fs::canonicalize(path).map_err(|_| ReadError::PathForbidden)?;
-    let kind = if want_dir { real.is_dir() } else { real.is_file() };
+    let kind = if want_dir {
+        real.is_dir()
+    } else {
+        real.is_file()
+    };
     if !kind || !allowed(&real) {
         return Err(ReadError::PathForbidden);
     }
@@ -345,6 +373,29 @@ mod tests {
     }
 
     #[test]
+    fn takes_only_an_xlsx() {
+        assert!(is_xlsx(Path::new("/c/lista.xlsx")));
+        assert!(is_xlsx(Path::new("/c/LISTA.XLSX")));
+        assert!(!is_xlsx(Path::new("/c/lista.pdf")));
+        assert!(!is_xlsx(Path::new("/c/xlsx")));
+    }
+
+    #[test]
+    fn builds_the_arguments_of_table() {
+        assert_eq!(
+            strings(&table_args(Path::new("/c/Estratti è/lista.xlsx"))),
+            [
+                "-B",
+                "-I",
+                "-m",
+                "bollette_pdf",
+                "table",
+                "/c/Estratti è/lista.xlsx"
+            ]
+        );
+    }
+
+    #[test]
     fn runs_the_bundled_interpreter_unless_a_dev_override() {
         let resources = Path::new("/r");
         assert_eq!(
@@ -418,9 +469,18 @@ mod tests {
             code,
             first_line: line.into(),
         };
-        assert_eq!(exit(Some(2), "Argomenti non validi.").message(), "Argomenti non validi.");
-        assert_eq!(exit(Some(3), "").message(), "Python è uscito con il codice 3.");
-        assert_eq!(exit(None, "").message(), "Python è stato interrotto dal sistema.");
+        assert_eq!(
+            exit(Some(2), "Argomenti non validi.").message(),
+            "Argomenti non validi."
+        );
+        assert_eq!(
+            exit(Some(3), "").message(),
+            "Python è uscito con il codice 3."
+        );
+        assert_eq!(
+            exit(None, "").message(),
+            "Python è stato interrotto dal sistema."
+        );
         assert_eq!(exit(None, "").code(), "exit-code");
         for error in [
             ReadError::PathForbidden,
@@ -442,12 +502,18 @@ mod tests {
         };
         let interpreter =
             r"C:\Programmi\App Bollette\python\python.exe: No module named bollette_pdf";
-        assert_eq!(exit(Some(1), interpreter).message(), "Python è uscito con il codice 1.");
+        assert_eq!(
+            exit(Some(1), interpreter).message(),
+            "Python è uscito con il codice 1."
+        );
         assert_eq!(
             exit(Some(1), "Traceback (most recent call last):").message(),
             "Python è uscito con il codice 1."
         );
-        assert_eq!(exit(Some(2), interpreter).message(), "Python è uscito con il codice 2.");
+        assert_eq!(
+            exit(Some(2), interpreter).message(),
+            "Python è uscito con il codice 2."
+        );
         assert_eq!(
             exit(Some(2), "/opt/app/python3: errore").message(),
             "Python è uscito con il codice 2."
@@ -468,7 +534,10 @@ mod tests {
             (r"\\?\", r"\\?\"),
         ];
         for (given, expected) in cases {
-            assert_eq!(without_verbatim_drive(PathBuf::from(given)), PathBuf::from(expected));
+            assert_eq!(
+                without_verbatim_drive(PathBuf::from(given)),
+                PathBuf::from(expected)
+            );
         }
     }
 
@@ -519,7 +588,11 @@ mod tests {
                 first_line: "Argomenti non validi.".into(),
             })
         );
-        let other = sh("printf '/opt/app/python3: No module\\n' >&2; exit 1", TIMEOUT, 1000);
+        let other = sh(
+            "printf '/opt/app/python3: No module\\n' >&2; exit 1",
+            TIMEOUT,
+            1000,
+        );
         assert_eq!(
             other.unwrap_err().message(),
             "Python è uscito con il codice 1."
@@ -529,8 +602,14 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn refuses_text_that_is_not_json_or_not_utf8() {
-        assert_eq!(sh("printf 'non json'", TIMEOUT, 1000), Err(ReadError::InvalidJson));
-        assert_eq!(sh("printf '\\377'", TIMEOUT, 1000), Err(ReadError::InvalidJson));
+        assert_eq!(
+            sh("printf 'non json'", TIMEOUT, 1000),
+            Err(ReadError::InvalidJson)
+        );
+        assert_eq!(
+            sh("printf '\\377'", TIMEOUT, 1000),
+            Err(ReadError::InvalidJson)
+        );
     }
 
     #[cfg(unix)]
