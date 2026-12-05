@@ -9,6 +9,7 @@ import {
   recordManualTransfer,
   recordPath,
   runReconciliation,
+  undoBlockedBy,
   undoOperation,
 } from '@bollette/core';
 import type { Cents, ISODate } from '@bollette/core';
@@ -138,6 +139,25 @@ describe('movements data', () => {
     expect(after !== 'refused' && after.some((r) => r.transactionId === 'tx-in')).toBe(false);
   });
 
+  it('a confirmed income is taken back from «Notifiche»: the transfer is to confirm again', async () => {
+    const rows = await loadMovements(io());
+    if (rows === 'refused') throw new Error('refused');
+    const row = rows.find((r) => r.transactionId === 'tx-in');
+    if (row === undefined) throw new Error('no row');
+    const { proposed } = await monthsFor(io(), row, 't-1');
+    await confirmMonths(io(), row, { tenantId: 't-1', chosen: proposed, rememberPayer: true });
+    const ops = await recentOperations(store);
+    const op = ops.find((o) => o.summary.startsWith('Confermato un incasso'));
+    expect(op?.undoable).toBe(true);
+    const who = { profileId: 'u-1', clock: io().clock, newId: io().newId };
+    expect(await undoAutomatic(store, op?.id ?? '', who)).toBe('undone-income');
+    expect((await loadAll(store, 'payment', PaymentSchema)).records).toEqual([]);
+    expect((await loadAll(store, 'payer', PayerSchema)).records).toEqual([]);
+    const again = await loadMovements(io());
+    expect(again !== 'refused' && again.some((r) => r.transactionId === 'tx-in')).toBe(true);
+    expect(await undoAutomatic(store, op?.id ?? '', who)).toBe('refused-income');
+  });
+
   it('refuses months that do not take the whole transfer', async () => {
     const rows = await loadMovements(io());
     if (rows === 'refused') throw new Error('refused');
@@ -239,6 +259,23 @@ describe('movements data', () => {
     const run = (await recentOperations(store)).find((o) => o.automatic && o.undoable);
     if (run === undefined) throw new Error('no run');
     const who = { profileId: 'u-1', clock: io().clock, newId: io().newId };
+    // The confirmation that remembered the payer waits for the payment written with it (R487).
+    const confirmed = (await recentOperations(store)).find((o) =>
+      o.summary.startsWith('Confermato un incasso'),
+    );
+    expect(await undoAutomatic(store, confirmed?.id ?? '', who)).toBe('refused-income');
+    const opId = confirmed?.id ?? '';
+    // Held by the payment of the later movement only, which rests on this payer alone.
+    const [held] = (await loadAll(store, 'payment', PaymentSchema)).records.filter(
+      (p) => p.transactionId === 'tx-in-2',
+    );
+    expect(await undoBlockedBy(store, opId)).toEqual([held?.id]);
+    // Another payer with the same name for the same tenant would keep it: nothing holds the undo.
+    const [remembered] = (await loadAll(store, 'payer', PayerSchema)).records;
+    if (remembered === undefined) throw new Error('no payer');
+    await put('payer', { ...remembered, id: 'payer-a-mano', source: 'manual' });
+    expect(await undoBlockedBy(store, opId)).toEqual([]);
+    await put('payer', { ...remembered, id: 'payer-a-mano', source: 'manual', deleted: true });
     expect(await undoAutomatic(store, run.id, who)).toBe('undone-run');
     expect((await recentOperations(store)).find((o) => o.id === run.id)?.undoable).toBe(false);
     expect(await undoAutomatic(store, run.id, who)).toBe('refused-run');

@@ -19,7 +19,9 @@ import {
   InstalmentSchema,
   ImuYearSchema,
   MovementClassSchema,
+  PayerSchema,
   PaymentSchema,
+  TenantSchema,
   StatementSchema,
   TenancySchema,
   TransferSchema,
@@ -37,6 +39,7 @@ import type {
   Transfer,
 } from './model';
 import { payablesUsing } from './payable-store';
+import { payerKeyOf, validPayers } from './payers';
 import { recoveriesUsing } from './condo-store';
 import { legsTakenOff } from './taken-back';
 import { taxPaymentsUsing } from './tax-store';
@@ -49,6 +52,7 @@ import { recordPath } from './store/records';
 import { DATA_DIR } from './store/store';
 import type { Store } from './store/store';
 import { compareText } from './text';
+import { compareByTime } from './time';
 
 /** The movements of the live exclusions: every phase of the reconciliation skips them. */
 export function excludedIds(classes: MovementClass[]): Set<string> {
@@ -277,6 +281,53 @@ async function matchUndoBlockers(store: Store, operation: Operation): Promise<st
   return [...new Set(ids)].filter((id) => !own.has(id)).sort(compareText);
 }
 
+/**
+ * R487: a confirmed income that remembered a payer is not undone while live payments of other
+ * movements, written after it by the automatic run or a later confirmation, rest on that payer and
+ * would rest on no payer once it is gone (or back as it was before the confirmation).
+ */
+async function payerUndoBlockers(store: Store, operation: Operation): Promise<string[]> {
+  const change = operation.changes.find((c) => c.path.includes('/payer/'));
+  const parsed = PayerSchema.safeParse(change?.after);
+  if (!parsed.success) return [];
+  const payer = parsed.data;
+  const before = PayerSchema.safeParse(change?.before);
+  const own = new Set(
+    operation.changes.map(
+      (c) => (c.after as { transactionId?: string } | undefined)?.transactionId,
+    ),
+  );
+  const tenants = (await loadAll(store, 'tenant', TenantSchema)).records;
+  const payers = (await loadAll(store, 'payer', PayerSchema)).records;
+  const undone = [
+    ...payers.filter((p) => p.id !== payer.id),
+    ...(before.success && before.data.deleted !== true ? [before.data] : []),
+  ];
+  const txs = new Map(
+    (await loadAll(store, 'transaction', BankTransactionSchema)).records.map((t) => [t.id, t]),
+  );
+  const { operations } = await readJournal(store);
+  const later = new Set(
+    operations
+      .filter((o) => compareByTime(o, operation) > 0)
+      .flatMap((o) => o.changes.map((c) => c.path)),
+  );
+  return (await loadAll(store, 'payment', PaymentSchema)).records
+    .filter((p) => {
+      const tx = p.transactionId === undefined ? undefined : txs.get(p.transactionId);
+      if (tx === undefined || own.has(tx.id) || p.tenantId !== payer.tenantId) return false;
+      if (payerKeyOf(tx.counterparty) !== payer.key) return false;
+      if (!later.has(recordPath('payment', p.id))) return false;
+      const rests = validPayers(payers, payer.key, tx.date, tenants).some((v) => v.id === payer.id);
+      const kept = validPayers(undone, payer.key, tx.date, tenants).some(
+        (v) => v.tenantId === payer.tenantId,
+      );
+      return rests && !kept;
+    })
+    .map((p) => p.id)
+    .sort(compareText);
+}
+
 export async function undoBlockedBy(store: Store, operationId: string): Promise<string[]> {
   const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
   // Plan 11: an undo that would take away the only stay of a tenant with payments or recoveries.
@@ -326,6 +377,7 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
     if (blockers.length > 0) return blockers;
   }
   if (operation?.kind === 'match.confirm') return matchUndoBlockers(store, operation);
+  if (operation?.kind === 'income.confirm') return payerUndoBlockers(store, operation);
   if (operation === undefined || !CANCEL_KINDS.includes(operation.kind)) return [];
   const movements = operation.changes.flatMap((change) => {
     const { before } = change;
