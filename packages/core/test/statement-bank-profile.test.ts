@@ -11,13 +11,14 @@ import {
   StatementReadError,
   commitChange,
   importStatement,
+  isF24,
   isoDate,
   recordPath,
   readStatementTable,
   saveAccount,
   saveBankProfile,
 } from '../src/index';
-import type { BankProfile, StatementCell, StatementTable } from '../src/index';
+import type { BankProfile, BankTransaction, StatementCell, StatementTable } from '../src/index';
 import { apartment } from './helpers/conguaglio-builders';
 import { ibanEndingWith } from './helpers/iban-build';
 import { MemoryStore } from './helpers/memory-store';
@@ -256,7 +257,13 @@ describe('the profile of the bank list of operations', () => {
     expect(withPreamble({}).preamble).toEqual({});
   });
 
-  // An invented text: the real description of an F24 at the bank is not verified yet (R129).
+  it('recognises an F24 as the bank writes it: «Pagamento Delega F24» (R483)', () => {
+    const tx = (description: string) => ({ description }) as BankTransaction;
+    expect(isF24(tx('Pagamento Delega F24 - N.D'), real)).toBe(true);
+    expect(isF24(tx('Bonifico - Pagamento Delega F24 rimborsato'), real)).toBe(false);
+    expect(isF24(tx('Pagamento Delega F245 - N.D'), real)).toBe(false);
+  });
+
   it('takes an f24Pattern only in the safe subset (plan 3c, task 7)', () => {
     const f24 = (f24Pattern: string) => BankProfileSchema.safeParse({ ...real, f24Pattern });
     expect(f24('^PAGAMENTO F24\\b').success).toBe(true);
