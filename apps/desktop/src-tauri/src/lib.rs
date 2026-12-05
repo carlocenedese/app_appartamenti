@@ -82,6 +82,10 @@ async fn read_statement_table(
         let scope = app.try_fs_scope().ok_or(ReadError::Internal)?;
         let allowed = |path: &Path| scope.is_allowed(path);
         let file = python_reader::checked_path(&file, false, &allowed)?;
+        // Only an XLSX: the dialog's filter is not a check.
+        if !python_reader::is_xlsx(&file) {
+            return Err(ReadError::PathForbidden);
+        }
         let (interpreter, _) = interpreter(&app)?;
         python_reader::run(
             &interpreter,

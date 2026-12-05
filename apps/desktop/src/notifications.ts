@@ -33,6 +33,7 @@ import {
   undoImport,
   undoOperation,
   undoTargetOf,
+  writesBlocked,
 } from '@bollette/core';
 import type { Operation } from '@bollette/core';
 import type { Store } from '@bollette/core';
@@ -374,14 +375,13 @@ export async function undoAutomatic(
     if (path === undefined) return 'refused-statement';
     const id = path.slice(STATEMENT_DIR.length, -'.json'.length);
     try {
+      // undoImport has no gate of its own: a folder to look at is not written.
+      if (await writesBlocked(store)) return 'refused-statement';
       const done = await undoImport(store, id, who.profileId, who.clock, who.newId);
       return done.status === 'undone' ? 'undone-statement' : 'refused-statement';
-    } catch (error) {
-      // Undone already (no import in force), or a folder to look at.
-      if (error instanceof RangeError || error instanceof UnreadableRecordsError) {
-        return 'refused-statement';
-      }
-      throw error;
+    } catch {
+      // Undone already (no import in force), a folder to look at, a file in use: nothing written.
+      return 'refused-statement';
     }
   }
   if (operation !== undefined && correctsInstalment(operation)) return 'refused-record';

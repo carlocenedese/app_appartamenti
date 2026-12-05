@@ -13,6 +13,7 @@ import {
   StatementTableSchema,
   importStatement,
   loadAll,
+  readStatementTable,
   saveAccount,
   saveBankProfile,
 } from '@bollette/core';
@@ -76,6 +77,20 @@ export async function importStatementFile(
 ): Promise<ImportOutcome> {
   const table = StatementTableSchema.safeParse(file.table);
   if (!table.success) return { ok: false, text: 'Robin non riesce a leggere questo file.' };
+  // The file must name its account: without it the core would take any account (R484).
+  let declared: string | undefined;
+  try {
+    declared = readStatementTable(table.data, BANK_PROFILE).declaredAccount;
+  } catch (error) {
+    if (!(error instanceof StatementReadError)) throw error;
+    return {
+      ok: false,
+      text: 'Il file non è una «Lista operazioni» della banca che Robin sa leggere.',
+    };
+  }
+  if (declared === undefined) {
+    return { ok: false, text: 'L’estratto non dice il suo conto: Robin non può importarlo.' };
+  }
   const { store, profileId, clock, newId } = io;
   let needsAccount = false;
   const outcome = await undoable(io, async (wrote, started) => {
@@ -144,7 +159,11 @@ export async function importStatementFile(
       }
     }
     if (result.status === 'rejected') return no(REFUSED[result.reason]);
-    if (result.status === 'already-imported') return 'Questo estratto era già stato importato.';
+    if (result.status === 'already-imported') {
+      // A new account made for a file already imported is taken back.
+      if (newAccount !== undefined) return no('Questo estratto era già stato importato.');
+      return 'Questo estratto era già stato importato.';
+    }
     wrote(result.operationId);
     const copy = await store.writeNewFile(result.statement.suggestedPath, file.bytes);
     const kept =

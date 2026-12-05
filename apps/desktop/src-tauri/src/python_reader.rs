@@ -165,6 +165,12 @@ pub fn table_args(file: &Path) -> Vec<OsString> {
     args
 }
 
+/// Whether `file` ends in `.xlsx`, in any case (plan 71).
+pub fn is_xlsx(file: &Path) -> bool {
+    file.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("xlsx"))
+}
+
 /// An absolute path that exists, of the wanted kind, and that `allowed` accepts (the file scope
 /// of the plugin: the folder the user picked). Gives the canonical path, the one checked, so a
 /// link changed afterwards cannot point Python elsewhere.
@@ -364,6 +370,14 @@ mod tests {
             strings(&args)[7..],
             ["--at=--help", "--pages=3-4", "--ocr-data=/r/ocr-data"]
         );
+    }
+
+    #[test]
+    fn takes_only_an_xlsx() {
+        assert!(is_xlsx(Path::new("/c/lista.xlsx")));
+        assert!(is_xlsx(Path::new("/c/LISTA.XLSX")));
+        assert!(!is_xlsx(Path::new("/c/lista.pdf")));
+        assert!(!is_xlsx(Path::new("/c/xlsx")));
     }
 
     #[test]

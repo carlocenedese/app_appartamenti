@@ -20,7 +20,7 @@ In `src/lib.rs` i plugin sono solo registrati, nell'ordine fs, dialog, persisted
 (piano 23), che avvia il lettore Python incluso solo su un PDF e una cartella dei profili consentiti
 dall'ambito del plugin fs (`FsExt::try_fs_scope()` e `is_allowed`), cioè dentro la cartella scelta, e
 `read_statement_table` (piano 71), che con gli stessi controlli legge le righe di un estratto XLSX:
-il file scelto con la finestra «Importa estratto conto» entra nell'ambito dal dialog. Senza
+il file scelto con la finestra «Importa estratto conto» entra nell'ambito dal dialog e, con persisted-scope, ci resta anche dopo un riavvio (solo quel file, non la sua cartella; l'app lo legge e basta). Il comando accetta solo un `.xlsx`. Senza
 `AppManifest` in `build.rs` non hanno voci nei permessi.
 
 ## Permessi

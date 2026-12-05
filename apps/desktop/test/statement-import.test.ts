@@ -136,6 +136,31 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
     );
   });
 
+  it('refuses a file that does not name its account, and keeps no account made for an old file', async () => {
+    const t = await openTrialFolder();
+    const flat = await flatOf(t);
+    const pulci = file(statement('000000123456'));
+    const known = { apartmentId: flat.id, iban: ibanEndingWith('123456') };
+    expect((await importStatementFile(io(t), pulci, known)).ok).toBe(true);
+    // Without «Conti e Carte» the core would put it on any account.
+    const nameless = statement('000000123456');
+    const rows = nameless.sheets[0]?.rows ?? [];
+    rows[3] = [];
+    expect(await importStatementFile(io(t), file(nameless))).toEqual({
+      ok: false,
+      text: 'L’estratto non dice il suo conto: Robin non può importarlo.',
+    });
+    // The same file again, with a new account typed: refused, and the account taken back.
+    const before = (await loadAll(t.store, 'account', AccountSchema)).records.length;
+    expect(
+      await importStatementFile(io(t), pulci, {
+        apartmentId: flat.id,
+        iban: ibanEndingWith('777777'),
+      }),
+    ).toEqual({ ok: false, text: 'Questo estratto era già stato importato.' });
+    expect((await loadAll(t.store, 'account', AccountSchema)).records).toHaveLength(before);
+  });
+
   it('takes the new account back when its IBAN is not the one of the file', async () => {
     const t = await openTrialFolder();
     const flat = await flatOf(t);
@@ -233,6 +258,7 @@ describe('the panel «Importa estratto conto» (plan 71)', () => {
     await vi.waitFor(() => expect(actions.toast).toHaveBeenCalledWith('Conto?'));
     expect(run).toHaveBeenLastCalledWith('/Download/Lista_Operazioni.xlsx', undefined);
     expect(account?.hidden).toBe(false);
+    expect(account?.querySelector('[role="status"]')?.textContent).toBe('Conto?');
     expect(actions.reload).not.toHaveBeenCalled();
 
     // Both fields are needed, then the import goes with the new account.

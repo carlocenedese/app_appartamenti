@@ -75,7 +75,9 @@ export function statementImportPanel(
     help: 'Lo chiede una volta sola: dalla prossima volta Robin riconosce il conto da solo.',
   });
   const account = el('div', 'new-section');
-  account.append(where.wrap, ibanWrap);
+  const why = el('p', 'field-help');
+  why.setAttribute('role', 'status');
+  account.append(why, where.wrap, ibanWrap);
   account.hidden = true;
 
   return formPanel({
@@ -96,6 +98,7 @@ export function statementImportPanel(
       return actions.run(path, newAccount).then((outcome) => {
         if (outcome.needsAccount === true && account.hidden) {
           account.hidden = false;
+          why.textContent = outcome.text;
           where.node.focus();
         }
         return outcome;
