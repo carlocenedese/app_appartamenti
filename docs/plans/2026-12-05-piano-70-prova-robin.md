@@ -7,9 +7,9 @@ Decisioni di user1 (5 dicembre 2026): correggere subito; annualità da gennaio c
 
 ## Compiti
 
-1. **Etichetta dell'annualità da gennaio** (`packages/core/src/period.ts`): con inizio al 1°
-   gennaio l'annualità è l'anno solare e si chiama «2026», non «2026-27»; `annualitaRange` legge
-   ancora «2026-27» per quell'inizio (etichette scritte prima). Le altre date d'inizio restano
+1. **Etichetta dell'annualità da gennaio** (`apps/desktop/src/period-title.ts`): con inizio al 1°
+   gennaio l'annualità è l'anno solare e a video si chiama «2026», non «2026-27». Nei file resta
+   «2026-27» (chiusure ed estratti conto si trovano con quella). Le altre date d'inizio restano
    «2026-27».
 2. **Ultimo mese facoltativo** dell'inquilino, in «Aggiungi appartamento» e «Aggiungi inquilino»:
    vuoto, resta fino alla fine del contratto; non prima del primo mese, non dopo la fine del

@@ -390,6 +390,7 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
     expect(error('modifica-conferma')).toContain('spunta per confermare');
     expect(document.activeElement?.id).toBe('modifica-conferma');
     outlet.querySelector<HTMLInputElement>('#modifica-conferma')?.click();
+    expect(error('modifica-conferma')).toBe('');
     button('Salva le modifiche').click();
     await vi.waitFor(() => expect(edit.save).toHaveBeenCalled());
     expect(edit.save.mock.calls[0]?.[0]).toMatchObject({

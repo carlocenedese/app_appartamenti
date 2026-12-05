@@ -255,7 +255,7 @@ describe('annualitaOf', () => {
   });
 
   it('works for a calendar-year start and a start on the last day of the year', () => {
-    expect(annualitaOf(isoDate('2026-03-01'), { month: 1, day: 1 })).toBe('2026');
+    expect(annualitaOf(isoDate('2026-03-01'), { month: 1, day: 1 })).toBe('2026-27');
     expect(annualitaOf(isoDate('2026-12-30'), { month: 12, day: 31 })).toBe('2025-26');
     expect(annualitaOf(isoDate('2026-12-31'), { month: 12, day: 31 })).toBe('2026-27');
   });
@@ -313,11 +313,6 @@ describe('annualitaRange', () => {
   });
 
   it('works for a calendar-year start and across leap days', () => {
-    expect(annualitaRange('2026', { month: 1, day: 1 })).toEqual({
-      from: '2026-01-01',
-      to: '2026-12-31',
-    });
-    // The label written before 5 Dec 2026 still reads.
     expect(annualitaRange('2026-27', { month: 1, day: 1 })).toEqual({
       from: '2026-01-01',
       to: '2026-12-31',
@@ -334,10 +329,7 @@ describe('annualitaRange', () => {
 
   it('is the inverse of annualitaOf', () => {
     for (const start of [OCTOBER, MAY, { month: 1, day: 1 }, { month: 3, day: 1 }]) {
-      const calendar = start.month === 1;
-      for (const label of calendar
-        ? ['2023', '2024', '2025', '2026']
-        : ['2023-24', '2024-25', '2025-26', '2026-27']) {
+      for (const label of ['2023-24', '2024-25', '2025-26', '2026-27']) {
         const { from, to } = annualitaRange(label, start);
         expect(annualitaOf(from, start)).toBe(label);
         expect(annualitaOf(to, start)).toBe(label);
@@ -442,8 +434,8 @@ describe('settlementPeriods', () => {
         { month: 1, day: 1 },
       ),
     ).toEqual([
-      { label: '2025', from: '2025-11', to: '2025-12' },
-      { label: '2026', from: '2026-01', to: '2026-02' },
+      { label: '2025-26', from: '2025-11', to: '2025-12' },
+      { label: '2026-27', from: '2026-01', to: '2026-02' },
     ]);
   });
 

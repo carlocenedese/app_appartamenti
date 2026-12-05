@@ -483,6 +483,11 @@ export function apartmentEditPanel(
     else confirm.setAttribute('aria-invalid', 'true');
     return good;
   };
+  confirm.addEventListener('change', () => {
+    if (!confirm.checked) return;
+    confirmError.textContent = '';
+    confirm.removeAttribute('aria-invalid');
+  });
 
   // The rooms: one name per bed; one with a tenant keeps its name.
   const busy = new Set(choices.busyRooms);
