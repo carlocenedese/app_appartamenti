@@ -311,7 +311,11 @@ body:has(.shell) {
 .shell[data-sidebar='icons'] .sidebar-toggle {
   margin-left: 0;
 }
-.shell[data-sidebar='icons'] :is(.brand-text, .nav-label, .account-name, .account .icon-settings) {
+.shell[data-sidebar='icons'] :is(.brand-text, .nav-label, .account-name) {
+  display: none;
+}
+/* With a name the initial stays and the gear goes; without one the gear is all that is left. */
+.shell[data-sidebar='icons'] .account:has(.avatar) .icon-settings {
   display: none;
 }
 .shell[data-sidebar='icons'] :is(.nav-item, .account) {

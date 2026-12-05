@@ -394,6 +394,8 @@ export async function showShellDemo(): Promise<void> {
   theme.set(settings.theme ?? 'light');
   // The size of the side bar, kept for this computer (R478); outside the app it lasts the visit.
   let sidebar = settings.sidebar ?? 'full';
+  // One save after the other, so a quick second click is not lost under the first.
+  let sidebarSaved = Promise.resolve();
 
   const { folder } = settings;
   const onDisk = isTauri() && folder !== undefined;
@@ -645,9 +647,11 @@ export async function showShellDemo(): Promise<void> {
       sidebar,
       onSidebar: (mode) => {
         sidebar = mode;
-        updateMachineSettings(tauriSettingsBackend, { sidebar: mode }).catch(() => {
-          // Not saved (outside the app, or the file): the choice lasts until Robin closes.
-        });
+        sidebarSaved = sidebarSaved
+          .then(() => updateMachineSettings(tauriSettingsBackend, { sidebar: mode }))
+          .catch(() => {
+            // Not saved (outside the app, or the file): the choice lasts until Robin closes.
+          });
       },
       onApartment: (id) => {
         const target = routeHash(

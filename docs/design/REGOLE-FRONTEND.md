@@ -102,7 +102,7 @@ Su macOS esce SF Pro, su Windows Segoe UI: l'app si vede un po' diversa sui due 
 
 ## 3. Struttura della finestra
 
-- Larghezza minima 1024 px (richiesta R-G8). Le schermate sono disegnate a 1440 e si stringono fino a 1024; a 1024 la barra laterale resta com'è, non diventa a sole icone. Esempi in `schermate/larghezza-1024`.
+- Larghezza minima 1024 px (richiesta R-G8). Le schermate sono disegnate a 1440 e si stringono fino a 1024; a 1024 la barra laterale resta com'è, non diventa a sole icone da sola: solo chi la usa può ridurla a icone o nasconderla (R478). Esempi in `schermate/larghezza-1024`.
 - Barra laterale a sinistra: Home, Da rivedere (con contatore), Appartamenti; sotto «Banca e fisco»: Scadenze e pagamenti, Saldo tra conti, Tasse e stime. In fondo la riga dell'account (nome, «Sincronizzato · …») con l'icona delle regolazioni: apre le Impostazioni.
 - Barra in alto: selettore dell'appartamento (e dell'anno dove serve), ricerca con Ctrl K.
 - Dentro un appartamento: briciole, nome, schede (Affitti e pagamenti, Bollette, Conguaglio, Inquilini, Condominio, Moduli, Excel, Storico), selettore dell'annualità.

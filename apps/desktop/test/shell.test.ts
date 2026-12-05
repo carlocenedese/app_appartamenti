@@ -261,6 +261,13 @@ describe('renderShell', () => {
       root.remove();
     });
 
+    it('names the settings on hover when only the icons are left and there is no user', () => {
+      render({ page: 'home' }, { sidebar: 'icons' });
+      expect(root.querySelector('.account')?.getAttribute('title')).toBe('Impostazioni');
+      expect(toggle().getAttribute('aria-controls')).toBe(root.querySelector('nav.sidebar')?.id);
+      expect(show().getAttribute('aria-controls')).toBe('barra-laterale');
+    });
+
     it('draws the size it is given', () => {
       render({ page: 'home' }, { sidebar: 'icons' });
       expect(root.dataset.sidebar).toBe('icons');

@@ -244,6 +244,9 @@ function sidebarSize(
   input: ShellInput,
 ): void {
   const toggle = nav.querySelector('.sidebar-toggle') as HTMLButtonElement;
+  // The names say the next step (R478); both buttons act on the side bar.
+  nav.id = 'barra-laterale';
+  for (const b of [toggle, show]) b.setAttribute('aria-controls', nav.id);
   const named = [...nav.querySelectorAll<HTMLElement>('.nav-item, .account')];
   const apply = (mode: SidebarMode): void => {
     root.dataset.sidebar = mode;
@@ -252,9 +255,11 @@ function sidebarSize(
     toggle.title = label;
     // With the icons only, their names come on hover.
     for (const item of named) {
-      // The account row keeps its «Impostazioni» in every size.
-      if (item.classList.contains('account')) item.title = 'Impostazioni';
-      else if (mode === 'icons') item.title = item.querySelector('.nav-label')?.textContent ?? '';
+      const name = item.classList.contains('account')
+        ? 'Impostazioni'
+        : (item.querySelector('.nav-label')?.textContent ?? '');
+      // The account row with a name says «Impostazioni» in every size.
+      if (mode === 'icons' || item.querySelector('.avatar') !== null) item.title = name;
       else item.removeAttribute('title');
     }
   };
