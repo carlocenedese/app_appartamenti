@@ -127,6 +127,19 @@ describe('the profile of the bank list of operations', () => {
     expect(code(odd, p)).toEqual(['row-count-mismatch', 8, 'rowCount']);
   });
 
+  it('reads the labels as the bank writes them, with a colon after each one', () => {
+    // The real file: «Conti e Carte:», «I movimenti selezionati sono:», «Data inizio periodo:».
+    const t = realShape();
+    for (const row of t.sheets[0]?.rows.slice(0, 17) ?? []) {
+      const label = row[1];
+      if (label?.t === 's' && label.v !== 'Lista operazioni') row[1] = s(`${label.v}:`);
+    }
+    const r = readStatementTable(t, real);
+    expect(r.declaredPeriod).toEqual({ from: '2026-10-01', to: '2026-10-31' });
+    expect(r.declaredAccount).toBe(ACCOUNT);
+    expect(r.rows).toHaveLength(16);
+  });
+
   it('refuses a row count that differs from the rows read, with the row of the label only', () => {
     for (const rows of [15, 17]) {
       const e = failure(realShape({ count: n('16') }, rows));
