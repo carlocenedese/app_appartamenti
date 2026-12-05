@@ -17,6 +17,7 @@ export interface PdfRenderer {
     bytes: Uint8Array,
     page: number,
     highlight?: [number, number, number, number],
+    zoom?: number,
   ): Promise<{ pages: number }>;
 }
 
@@ -24,7 +25,7 @@ export interface PdfRenderer {
 const SCALE = 1.25;
 
 export const pdfJsRenderer: PdfRenderer = {
-  async render(container, bytes, page, highlight) {
+  async render(container, bytes, page, highlight, zoom = 1) {
     // A copy: pdf.js takes the buffer over, and the caller keeps its bytes for the import.
     const task = getDocument({ data: bytes.slice() });
     try {
@@ -34,15 +35,19 @@ export const pdfJsRenderer: PdfRenderer = {
       const pdfPage = await pdf.getPage(page);
       // Unrotated, as the reader measured the boxes (top-left points of the page as stored): a
       // page turned by its /Rotate shows sideways, but the box lands on its field.
-      const viewport = pdfPage.getViewport({ scale: SCALE, rotation: 0 });
-      const ratio = window.devicePixelRatio || 1;
+      const viewport = pdfPage.getViewport({ scale: SCALE * zoom, rotation: 0 });
+      // WebKit leaves a canvas blank above about 16.7 million pixels: a zoomed page on a sharp
+      // screen is drawn a little less sharp instead.
+      const ratio = Math.min(
+        window.devicePixelRatio || 1,
+        Math.sqrt(16e6 / (viewport.width * viewport.height)),
+      );
       const canvas = el('canvas', 'pdf-canvas');
       canvas.width = Math.floor(viewport.width * ratio);
       canvas.height = Math.floor(viewport.height * ratio);
-      canvas.style.width = `${String(Math.floor(viewport.width))}px`;
-      canvas.style.height = `${String(Math.floor(viewport.height))}px`;
+      // As wide as the column at 100%, wider (scrolled) when zoomed in.
       const frame = el('div', 'pdf-frame');
-      frame.style.width = canvas.style.width;
+      frame.style.width = `${String(zoom * 100)}%`;
       frame.append(canvas);
       await pdfPage.render({
         canvas,
@@ -53,10 +58,13 @@ export const pdfJsRenderer: PdfRenderer = {
         const [x0, top, x1, bottom] = highlight;
         const mark = el('div', 'pdf-highlight');
         mark.setAttribute('aria-hidden', 'true');
-        mark.style.left = `${String(x0 * SCALE)}px`;
-        mark.style.top = `${String(top * SCALE)}px`;
-        mark.style.width = `${String((x1 - x0) * SCALE)}px`;
-        mark.style.height = `${String((bottom - top) * SCALE)}px`;
+        // In percent of the page: the box stays on its field whatever width the page is shown at.
+        const w = viewport.width / (SCALE * zoom);
+        const h = viewport.height / (SCALE * zoom);
+        mark.style.left = `${String((x0 / w) * 100)}%`;
+        mark.style.top = `${String((top / h) * 100)}%`;
+        mark.style.width = `${String(((x1 - x0) / w) * 100)}%`;
+        mark.style.height = `${String(((bottom - top) / h) * 100)}%`;
         frame.append(mark);
       }
       container.replaceChildren(frame);
