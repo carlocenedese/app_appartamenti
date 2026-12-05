@@ -246,6 +246,23 @@ describe('a tenant added to a room (plan 69)', () => {
     expect(contract?.tenancyIds).toContain(tenancy?.id);
   });
 
+  it('writes the last month when given, and refuses one out of order or after the contract', async () => {
+    const { t, id } = await withFlat();
+    expect(await addTenant(io(t), id, { ...stay, to: month('2026-10') })).toEqual({
+      ok: false,
+      text: 'camera 2: l’ultimo mese viene prima del primo.',
+    });
+    expect(await addTenant(io(t), id, { ...stay, to: month('2027-10') })).toEqual({
+      ok: false,
+      text: 'camera 2: l’ultimo mese è dopo la fine del contratto.',
+    });
+    expect((await addTenant(io(t), id, { ...stay, to: month('2027-06') })).ok).toBe(true);
+    const tenancy = (await loadAll(t.store, 'tenancy', TenancySchema)).records.find(
+      (x) => x.apartmentId === id && x.room === 'camera 2',
+    );
+    expect(tenancy).toMatchObject({ from: '2026-11', to: '2027-06' });
+  });
+
   it('refuses a first month out of every contract, a name already known, a full room', async () => {
     const { t, id } = await withFlat();
     expect(await addTenant(io(t), id, { ...stay, from: month('2028-01') })).toEqual({

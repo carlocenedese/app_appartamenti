@@ -132,9 +132,10 @@ function tile(t: MonthTile, open?: (from: HTMLElement) => void): HTMLElement {
       known ?? ['dash', t.state === 'not-due' ? NOT_DUE : t.state === 'after' ? AFTER : ABSENT],
     ),
   );
-  const detail = t.paidOn !== undefined ? dayMonth(t.paidOn) : (t.successor ?? '');
+  // The first name only, as «Mesi di …»: a whole name does not fit a tile.
+  const detail = t.paidOn !== undefined ? dayMonth(t.paidOn) : (t.successor?.split(' ')[0] ?? '');
   const under = el('span', 'month-detail', detail);
-  // A long name is cut in a narrow window: whole on hover.
+  // Whole on hover.
   if (t.successor !== undefined) under.title = t.successor;
   li.append(under);
   item.append(li);

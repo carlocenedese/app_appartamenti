@@ -199,10 +199,20 @@ function leaseYearLabel(startYear: number, endYear: number): string {
 }
 
 /**
+ * The label of the lease year that starts in `startYear`: `2026-27`, or `2026` when it starts on
+ * January 1 and so is a calendar year (user1, 5 Dec 2026).
+ */
+function annualLabel(startYear: number, start: AnnualitaStart): string {
+  return start.month === 1 && start.day === 1
+    ? pad(startYear, 4)
+    : leaseYearLabel(startYear, startYear + 1);
+}
+
+/**
  * The label `YYYY-YY` of the lease year (annualità) that contains `date`: the year in which it
  * starts, then the last two digits of the next. With a start of October 1, `2026-09-30` is in
- * `2025-26` and `2026-10-01` in `2026-27`. The label always names the year of the start, also
- * for a start on January 1.
+ * `2025-26` and `2026-10-01` in `2026-27`. With a start on January 1 the lease year is a calendar
+ * year and its label is that year alone, `2026`.
  */
 export function annualitaOf(date: ISODate, start: AnnualitaStart): string {
   assertAnnualitaStart(start);
@@ -210,7 +220,7 @@ export function annualitaOf(date: ISODate, start: AnnualitaStart): string {
   const started = month > start.month || (month === start.month && day >= start.day);
   const startYear = started ? year : year - 1;
   assertYearInRange(startYear, 'Lease year start');
-  return leaseYearLabel(startYear, startYear + 1);
+  return annualLabel(startYear, start);
 }
 
 /**
@@ -223,11 +233,13 @@ export function annualitaRange(
   start: AnnualitaStart,
 ): { from: ISODate; to: ISODate } {
   assertAnnualitaStart(start);
-  if (!/^\d{4}-\d{2}$/.test(label)) {
+  const calendar = start.month === 1 && start.day === 1 && /^\d{4}$/.test(label);
+  if (!calendar && !/^\d{4}-\d{2}$/.test(label)) {
     throw new RangeError(`Not a lease year label in YYYY-YY format: ${JSON.stringify(label)}`);
   }
   const startYear = Number(label.slice(0, 4));
-  if (label !== leaseYearLabel(startYear, startYear + 1)) {
+  // `2026-27` still reads for a January start: labels written before 5 Dec 2026.
+  if (!calendar && label !== leaseYearLabel(startYear, startYear + 1)) {
     throw new RangeError(`Inconsistent lease year label: ${label}`);
   }
   const from = formatDate(startYear, start.month, start.day);
@@ -253,7 +265,7 @@ export function esercizioRange(
  * The settlement periods (periodi di conguaglio) of a contract, in whole months.
  *
  * - `'annuale'`: one period per lease year, labelled like `annualitaOf` labels its first day
- *   (`2025-26`). Periods are clipped to the contract, so the first one starts at the contract
+ *   (`2025-26`, or `2026` from January 1). Periods are clipped to the contract, so the first one starts at the contract
  *   start and the last one ends at the contract end, and either may be shorter than a year.
  *   Months are whole, so the lease year must start on day 1.
  * - `'intero-contratto'`: a single period from start to end, labelled with the start year and
@@ -296,7 +308,7 @@ export function settlementPeriods(
         const nextLeaseYear = (leaseYear + 1) * 12 + annualitaStart.month - 1;
         const to = Math.min(nextLeaseYear - 1, last);
         periods.push({
-          label: leaseYearLabel(leaseYear, leaseYear + 1),
+          label: annualLabel(leaseYear, annualitaStart),
           from: fromMonthNumber(cursor),
           to: fromMonthNumber(to),
         });

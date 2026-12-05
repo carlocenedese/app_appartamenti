@@ -391,7 +391,7 @@ export function renderApartments(outlet: HTMLElement, input: ApartmentsInput): v
   glyph.setAttribute('aria-hidden', 'true');
   note.append(
     glyph,
-    'Cambiare posti, regole o cartelle di un appartamento non si può ancora fare da qui.',
+    'Per correggere un appartamento aprilo e premi «Modifica»; gli inquilini si aggiungono da «Inquilini».',
   );
   outlet.replaceChildren(head, slot, list, note);
 }
