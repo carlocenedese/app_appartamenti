@@ -420,6 +420,8 @@ describe('reconcileIncome, phase «che cosa»', () => {
           reason: 'new-payer',
           tenantIds: ['t1'],
           key: `iban:${PAYER_IBAN}`,
+          // No tenant record (or a deleted one): no name, so no guess (R490).
+          noGuess: true,
         },
       ],
       skipped: [
@@ -677,6 +679,8 @@ describe('reconcileIncome, phase «che cosa»', () => {
         reason: 'new-payer',
         tenantIds: ['t1'],
         key: `iban:${PAYER_IBAN}`,
+        // No tenant record (or a deleted one): no name, so no guess (R490).
+        noGuess: true,
       },
     ]);
   });
