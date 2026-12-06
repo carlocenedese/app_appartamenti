@@ -40,6 +40,6 @@
   },
   "f24Pattern": "^Pagamento Delega F24\\b",
   "counterparty": {
-    "name": "^(?:Bonifico (?:istantaneo )?disposto da|(?:Bonifico|Addebito diretto) disposto a favore di) (.+?)(?: MANDATO | - )"
+    "name": "^(?:Bonifico (?:istantaneo )?disposto da|(?:Bonifico|Addebito diretto) disposto a favore di) (.+?)(?: MANDATO | - |$)"
   }
 }

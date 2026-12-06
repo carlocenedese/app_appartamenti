@@ -128,8 +128,9 @@ describe('the profile of the bank list of operations', () => {
       row('Addebito diretto disposto a favore di LUCE S.P.A. MANDATO 2C10X', 'Cod. Disp. 4'),
       row('Commissioni E Spese Adue', 'Cod Disp. 5 Nome Luce S.p.a. Mandato 2c10x'),
       row('Pagamento Delega F24', 'Delega inventata'),
+      row('Bonifico disposto da USER2 VERDI', ''),
     ];
-    const t = realShape({ count: n('6') }, 0, rows);
+    const t = realShape({ count: n('7') }, 0, rows);
     const names = readStatementTable(t, real).rows.map((r) => r.counterparty?.name);
     expect(names).toEqual([
       'USER1 ROSSI',
@@ -138,6 +139,7 @@ describe('the profile of the bank list of operations', () => {
       'LUCE S.P.A.',
       undefined,
       undefined,
+      'USER2 VERDI',
     ]);
   });
 
