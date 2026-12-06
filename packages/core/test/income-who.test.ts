@@ -346,6 +346,9 @@ describe('whoPaid: new payer', () => {
     expect(whoPaid(named, c)).not.toHaveProperty('noGuess');
     const paid = tx({ amount: rent.monthlyRent + rent.monthlyForfait });
     expect(whoPaid(paid, c)).not.toHaveProperty('noGuess');
+    // A deleted tenant with the same amount is no guess.
+    const gone = { ...c, tenants: [tenant('t1', 'Anna Bruni', true)] };
+    expect(whoPaid(paid, gone)).toMatchObject({ tenantIds: ['t1'], noGuess: true });
   });
 
   it('asks with no candidates when the apartment has no presence', () => {

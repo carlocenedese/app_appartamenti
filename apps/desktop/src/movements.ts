@@ -1204,17 +1204,15 @@ async function openMonths(
       back.addEventListener('click', close);
       const buttons = el('div', 'review-actions');
       buttons.append(back);
-      effect.replaceChildren(
-        title,
-        about,
-        el(
-          'p',
-          'list-detail',
-          'Robin non sa chi ha pagato: né il nome né l’importo portano a un inquilino. Scegli chi è; se non è nella lista, aggiungilo prima nell’appartamento.',
-        ),
-        tenantSelect(),
-        buttons,
+      const why = el(
+        'p',
+        'list-detail',
+        'Robin non sa chi ha pagato: né il nome né l’importo portano a un inquilino. Scegli chi è; se non è nella lista, aggiungilo prima nell’appartamento.',
       );
+      why.id = 'pagante-da-scegliere';
+      const select = tenantSelect();
+      select.setAttribute('aria-describedby', why.id);
+      effect.replaceChildren(title, about, why, select, buttons);
       title.focus();
       return;
     }

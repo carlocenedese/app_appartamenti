@@ -180,9 +180,10 @@ function candidateOrder(
     return keyed.map((k) => k.id);
   };
   // The name in the text, or the rent and forfait of the month as the amount.
+  // A deleted tenant (no name) is never a guess.
   const leads = (id: string): boolean => {
     const [name, amount] = flags(id);
-    return name === 0 || amount === 0;
+    return names.has(id) && (name === 0 || amount === 0);
   };
   return { order, leads };
 }
