@@ -38,5 +38,8 @@
       "label": "I  movimenti selezionati sono"
     }
   },
-  "f24Pattern": "^Pagamento Delega F24\\b"
+  "f24Pattern": "^Pagamento Delega F24\\b",
+  "counterparty": {
+    "name": "^(?:Bonifico (?:istantaneo )?disposto da|(?:Bonifico|Addebito diretto) disposto a favore di) (.+?)(?: MANDATO | - )"
+  }
 }

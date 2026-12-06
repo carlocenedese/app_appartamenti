@@ -110,6 +110,37 @@ describe('the profile of the bank list of operations', () => {
     expect(r.declaredAccount).toBe(ACCOUNT);
   });
 
+  it('reads the payer or payee from the operation, never from a fee (R491)', () => {
+    const row = (operation: string, details: string): StatementCell[] => [
+      d('2026-10-05'),
+      s(operation),
+      s(details),
+      s('Conto di prova'),
+      s('Contabilizzato'),
+      s('Altro'),
+      s('EUR'),
+      n('-1.00'),
+    ];
+    const rows = [
+      row('Bonifico istantaneo disposto da USER1 ROSSI', 'COD. DISP. 1 CASH Affitto ottobre'),
+      row('Bonifico disposto da USER1 E USER2', 'COD.DISP. 2 CASH Affitto'),
+      row('Bonifico disposto a favore di User2 Bianchi', '3 NOTPROVIDED Rimborso - caparra'),
+      row('Addebito diretto disposto a favore di LUCE S.P.A. MANDATO 2C10X', 'Cod. Disp. 4'),
+      row('Commissioni E Spese Adue', 'Cod Disp. 5 Nome Luce S.p.a. Mandato 2c10x'),
+      row('Pagamento Delega F24', 'Delega inventata'),
+    ];
+    const t = realShape({ count: n('6') }, 0, rows);
+    const names = readStatementTable(t, real).rows.map((r) => r.counterparty?.name);
+    expect(names).toEqual([
+      'USER1 ROSSI',
+      'USER1 E USER2',
+      'User2 Bianchi',
+      'LUCE S.P.A.',
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('has no digits that could be an account, nor a name: only labels and generic patterns', () => {
     const text = JSON.stringify(load('profilo-banca-lista-operazioni.json'));
     expect(text).not.toMatch(/\d{6,}/);
