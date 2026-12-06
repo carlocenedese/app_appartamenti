@@ -292,6 +292,7 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
         reason: 'new-payer',
         tenants: [{ id: 'u1', name: 'Giulia R.' }],
         newPayer: true,
+        noGuess: false,
       },
     },
     {

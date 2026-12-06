@@ -330,7 +330,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
     const action = el('td', 'action');
     const p = row.proposal;
     if (p.kind === 'income') {
-      const who = p.tenants.map((t) => t.name).join(' o ');
+      const who = p.noGuess ? '' : p.tenants.map((t) => t.name).join(' o ');
       proposal.append(
         status('Da confermare'),
         el(
@@ -1161,7 +1161,8 @@ async function openMonths(
 ): Promise<void> {
   if (row.proposal.kind !== 'income') return;
   const proposal = row.proposal;
-  let tenantId = proposal.tenants[0]?.id ?? '';
+  // A payer tied to no one: the person chooses the tenant first (R490).
+  let tenantId = proposal.noGuess ? '' : (proposal.tenants[0]?.id ?? '');
   const { title, about, problem, close } = openEffect(
     effect,
     tr,
@@ -1173,10 +1174,50 @@ async function openMonths(
   title.focus();
 
   // The choice of the person survives a redraw (another tenant, months read again).
-  let rememberPayer = true;
+  let rememberPayer = !proposal.noGuess;
+  const tenantSelect = (): HTMLSelectElement => {
+    const select = el('select', 'field-input');
+    select.setAttribute('aria-label', 'Inquilino');
+    if (tenantId === '') {
+      const none = el('option', '', 'Scegli l’inquilino');
+      none.value = '';
+      select.append(none);
+    }
+    for (const t of proposal.tenants) {
+      const option = el('option', '', t.name);
+      option.value = t.id;
+      select.append(option);
+    }
+    select.value = tenantId;
+    select.addEventListener('change', () => {
+      tenantId = select.value;
+      void draw();
+    });
+    return select;
+  };
   const draw = async (): Promise<void> => {
     // A redraw after a change of tenant keeps the focus on the tenant list.
     const hadSelect = document.activeElement?.closest('.effect select') != null;
+    if (tenantId === '') {
+      const back = el('button', 'btn btn-secondary', 'Annulla');
+      back.type = 'button';
+      back.addEventListener('click', close);
+      const buttons = el('div', 'review-actions');
+      buttons.append(back);
+      effect.replaceChildren(
+        title,
+        about,
+        el(
+          'p',
+          'list-detail',
+          'Robin non sa chi ha pagato: né il nome né l’importo portano a un inquilino. Scegli chi è; se non è nella lista, aggiungilo prima nell’appartamento.',
+        ),
+        tenantSelect(),
+        buttons,
+      );
+      title.focus();
+      return;
+    }
     const data = await input.monthsFor(row, tenantId).catch(() => undefined);
     // Closed, or open on another transfer, while the months were read: this one is not shown.
     if (title.parentElement !== effect) return;
@@ -1243,21 +1284,7 @@ async function openMonths(
       chips.append(chip);
     }
     const parts: HTMLElement[] = [title, about];
-    if (proposal.tenants.length > 1) {
-      const select = el('select', 'field-input');
-      select.setAttribute('aria-label', 'Inquilino');
-      for (const t of proposal.tenants) {
-        const option = el('option', '', t.name);
-        option.value = t.id;
-        select.append(option);
-      }
-      select.value = tenantId;
-      select.addEventListener('change', () => {
-        tenantId = select.value;
-        void draw();
-      });
-      parts.push(select);
-    }
+    if (proposal.tenants.length > 1 || proposal.noGuess) parts.push(tenantSelect());
     const remember = el('input');
     remember.type = 'checkbox';
     remember.checked = rememberPayer;

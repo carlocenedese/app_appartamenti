@@ -109,6 +109,8 @@ describe('movements data', () => {
       kind: 'income',
       tenants: [{ id: 't-1', name: 'Inquilina Uno' }],
       newPayer: true,
+      // Neither the name nor the amount (two months) ties it to a tenant (R490).
+      noGuess: true,
     });
     expect(fs.files.size).toBe(before);
   });
@@ -213,6 +215,8 @@ describe('movements data', () => {
       kind: 'income',
       tenants: [{ id: 't-1' }, { id: 't-2' }],
       newPayer: true,
+      // Neither the name nor the amount (two months) ties it to a tenant (R490).
+      noGuess: true,
     });
     const row = rows.find((r) => r.transactionId === 'tx-in');
     if (row === undefined) throw new Error('no row');

@@ -139,7 +139,13 @@ describe('whoPaid: known payers', () => {
       payers: [payer({ id: 'p1', key, tenantId: 't1' })],
     });
     const row = tx({ counterparty: { iban: PAYER_IBAN } });
-    expect(whoPaid(row, c)).toEqual({ kind: 'ask', reason: 'new-payer', tenantIds: ['t1'], key });
+    expect(whoPaid(row, c)).toEqual({
+      kind: 'ask',
+      reason: 'new-payer',
+      tenantIds: ['t1'],
+      key,
+      noGuess: true,
+    });
     // A payer of a deleted tenant still keeps the key from being automatic: only the live ones
     // are candidates (user1, 15 Nov 2026).
     const two = { ...c, payers: [...c.payers, payer({ id: 'p2', key, tenantId: 't2' })] };
@@ -320,10 +326,26 @@ describe('whoPaid: new payer', () => {
       kind: 'ask',
       reason: 'new-payer',
       tenantIds: ['t-gone', 't-missing', 't1'],
+      noGuess: true,
     });
     const text = JSON.stringify(result);
     for (const word of ['Bruni', 'Aldo', 'Gone']) expect(text).not.toContain(word);
     expect(text).not.toContain('IT');
+  });
+
+  it('proposes no one when neither the name nor the amount ties a new payer (R490)', () => {
+    const c = ctx({
+      tenants: [tenant('t1', 'Anna Bruni')],
+      tenancies: [tenancy({ id: 'n1', tenantId: 't1' })],
+    });
+    const rent = c.tenancies[0];
+    if (rent === undefined) throw new Error('no tenancy');
+    const other = tx({ amount: 100, counterparty: { iban: PAYER_IBAN } });
+    expect(whoPaid(other, c)).toMatchObject({ tenantIds: ['t1'], noGuess: true });
+    const named = tx({ amount: 100, counterparty: { name: 'Anna Bruni' } });
+    expect(whoPaid(named, c)).not.toHaveProperty('noGuess');
+    const paid = tx({ amount: rent.monthlyRent + rent.monthlyForfait });
+    expect(whoPaid(paid, c)).not.toHaveProperty('noGuess');
   });
 
   it('asks with no candidates when the apartment has no presence', () => {

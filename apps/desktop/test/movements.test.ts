@@ -20,6 +20,7 @@ const income: MovementRow = {
     reason: 'new-payer',
     tenants: [{ id: 't-1', name: 'Giulia R.' }],
     newPayer: true,
+    noGuess: false,
   },
 };
 const debit: MovementRow = {
@@ -192,6 +193,43 @@ describe('renderMovements', () => {
       rememberPayer: true,
     });
     expect(input.toast).toHaveBeenCalledWith('Bonifico registrato per Giulia R.');
+  });
+
+  it('proposes no one for a payer tied to no tenant, and does not remember it unasked (R490)', async () => {
+    const blind: MovementRow = {
+      ...income,
+      proposal: { ...income.proposal, noGuess: true } as MovementRow['proposal'],
+    };
+    input.rows = [blind];
+    const monthsFor = vi.fn(input.monthsFor);
+    input.monthsFor = monthsFor;
+    draw();
+    expect(outlet.querySelector('tbody')?.textContent).toContain(
+      'Inquilino da scegliere · pagante mai visto',
+    );
+    button('Scegli i mesi').click();
+    await flush();
+    expect(monthsFor).not.toHaveBeenCalled();
+    expect(button('Conferma la proposta')).toBeUndefined();
+    const select = outlet.querySelector<HTMLSelectElement>('.effect select');
+    expect(select?.value).toBe('');
+    expect([...(select?.options ?? [])].map((o) => o.textContent)).toEqual([
+      'Scegli l’inquilino',
+      'Giulia R.',
+    ]);
+    if (select === null) throw new Error('no select');
+    select.value = 't-1';
+    select.dispatchEvent(new Event('change'));
+    await flush();
+    expect(monthsFor).toHaveBeenCalledWith(blind, 't-1');
+    expect(outlet.querySelector<HTMLInputElement>('#ricorda-pagante')?.checked).toBe(false);
+    button('Conferma la proposta').click();
+    await flush();
+    expect(input.onConfirmMonths).toHaveBeenCalledWith(blind, {
+      tenantId: 't-1',
+      chosen: ['2026-11', '2026-12'],
+      rememberPayer: false,
+    });
   });
 
   it('does not confirm while the months chosen do not take the whole transfer', async () => {

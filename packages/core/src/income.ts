@@ -46,6 +46,8 @@ export type WhoResult =
       reason: 'new-payer' | 'multi-tenant' | 'name-only-payer' | 'invalid-iban';
       tenantIds: string[];
       key?: PayerKey;
+      /** A new payer that neither the name nor the amount ties to a tenant: no one is proposed. */
+      noGuess?: true;
     };
 
 export function whoPaid(tx: BankTransaction, ctx: IncomeContext): WhoResult {
@@ -60,7 +62,7 @@ export function whoPaid(tx: BankTransaction, ctx: IncomeContext): WhoResult {
     return { kind: 'skip', reason: 'own-account' };
   }
 
-  const order = candidateOrder(tx, account.apartmentId, ctx);
+  const { order, leads } = candidateOrder(tx, account.apartmentId, ctx);
   const present = new Set(
     ctx.tenancies
       .filter((t) => t.deleted !== true && t.apartmentId === account.apartmentId)
@@ -105,7 +107,17 @@ export function whoPaid(tx: BankTransaction, ctx: IncomeContext): WhoResult {
       ...keyField,
     };
   }
-  return { kind: 'ask', reason: 'new-payer', tenantIds: order([...present]), ...keyField };
+  const tenantIds = order([...present]);
+  // A new payer is not put on a tenant by elimination (user1, 6 Dec 2026, R490).
+  const [first] = tenantIds;
+  const guess = first !== undefined && leads(first);
+  return {
+    kind: 'ask',
+    reason: 'new-payer',
+    tenantIds,
+    ...keyField,
+    ...(guess || first === undefined ? {} : { noGuess: true as const }),
+  };
 }
 
 /**
@@ -132,7 +144,7 @@ function candidateOrder(
   tx: BankTransaction,
   apartmentId: string,
   ctx: IncomeContext,
-): (ids: string[]) => string[] {
+): { order: (ids: string[]) => string[]; leads: (id: string) => boolean } {
   const month = tx.date.slice(0, 7) as YearMonth;
   const texts = [tx.description, tx.counterparty?.name ?? ''];
   const names = new Map(ctx.tenants.filter((t) => t.deleted !== true).map((t) => [t.id, t.name]));
@@ -156,7 +168,7 @@ function candidateOrder(
       mine.length > 0 && !paid.has(id) ? 0 : 1,
     ];
   };
-  return (ids) => {
+  const order = (ids: string[]): string[] => {
     const keyed = ids.map((id) => ({ id, flags: flags(id), label: names.get(id) ?? id }));
     keyed.sort((a, b) => {
       for (let i = 0; i < a.flags.length; i++) {
@@ -167,6 +179,12 @@ function candidateOrder(
     });
     return keyed.map((k) => k.id);
   };
+  // The name in the text, or the rent and forfait of the month as the amount.
+  const leads = (id: string): boolean => {
+    const [name, amount] = flags(id);
+    return name === 0 || amount === 0;
+  };
+  return { order, leads };
 }
 
 export type IncomeReason =
@@ -191,6 +209,8 @@ export interface IncomeProposal {
   tenantIds: string[];
   key?: PayerKey;
   month?: YearMonth;
+  /** «chi» `new-payer` with no tenant tied by name or amount: the person chooses (R490). */
+  noGuess?: true;
 }
 
 export type PaymentDraft = Omit<Payment, 'v' | 'rev'>;
@@ -351,6 +371,7 @@ export function reconcileIncome(
         reason: who.reason,
         tenantIds: who.tenantIds,
         ...(who.key === undefined ? {} : { key: who.key }),
+        ...(who.noGuess === true ? { noGuess: true as const } : {}),
       });
       continue;
     }

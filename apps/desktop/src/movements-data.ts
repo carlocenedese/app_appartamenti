@@ -136,6 +136,8 @@ export type Proposal =
       tenants: { id: string; name: string }[];
       /** «chi»: the payer is new, and can be remembered for the tenant. */
       newPayer: boolean;
+      /** A new payer tied to no tenant by name or amount: no one is chosen beforehand (R490). */
+      noGuess: boolean;
     }
   | {
       kind: 'match';
@@ -234,6 +236,7 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
       })),
       // The core never remembers a payer who pays for several tenants (`multi-tenant`).
       newPayer: p.step === 'chi' && p.key !== undefined && p.reason !== 'multi-tenant',
+      noGuess: p.noGuess === true,
     });
   }
   for (const p of dry.match.proposals) {
