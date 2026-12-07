@@ -227,4 +227,36 @@ describe('reading again the payer or payee of imported movements (R492)', () => 
       [38000, 'USER2 PROVA'],
     ]);
   });
+
+  it('puts a movement with the import that wrote it, not with a later one that lists it', async () => {
+    const { store, accountId } = await importedBefore();
+    const later = await importStatement(
+      store,
+      {
+        accountId,
+        fileBytes: new TextEncoder().encode('a file that lists a known movement'),
+        fileName: 'c.xlsx',
+        table: table([
+          ROWS[0] ?? [],
+          row(22, 'Bonifico disposto da USER2 PROVA', 'Affitto', '380.00'),
+        ]),
+      },
+      'p1',
+      clock,
+      ids('k'),
+    );
+    if (later.status !== 'imported') throw new Error('import');
+    expect(later.alreadyKnown).toBe(1);
+    const r = await fillCounterparties(store, real, 'p1', clock, ids('f'));
+    expect(r.operations.map((o) => o.changes.length).sort()).toEqual([1, 2]);
+    // The later import goes away alone, with the name of its own movement only.
+    expect((await undoImport(store, later.statement.id, 'p1', clock, ids('v'))).status).toBe(
+      'undone',
+    );
+    expect(await names(store)).toEqual([
+      [-20000, 'User2 Prova'],
+      [-150, undefined],
+      [35000, 'USER1 PROVA'],
+    ]);
+  });
 });

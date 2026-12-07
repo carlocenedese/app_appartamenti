@@ -6,16 +6,15 @@
  * inside its statement stays as it was.
  */
 import { ClosedPeriodError } from './closed-period-guard';
-import { commitChange } from './journal';
+import { commitChange, readJournal } from './journal';
 import type { Operation } from './journal';
-import { AccountSchema, BankTransactionSchema, StatementSchema } from './model';
+import { AccountSchema, BankTransactionSchema } from './model';
 import type { BankProfile, BankTransaction } from './model';
 import { parseOrThrow } from './parse';
 import { counterpartyOf } from './statement-read';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
-import { compareText } from './text';
 
 /** The kind of the operation, for Notifiche and for the undo of an import. */
 export const COUNTERPARTY_FILL = 'transaction.counterparty';
@@ -53,7 +52,7 @@ const summaryOf = (n: number): string =>
 
 /**
  * Gives the movements of `counterpartiesToFill` their counterparty: one operation for the movements
- * of each statement (the first live one that lists them, by `id`; one more for those of none), so
+ * each statement import wrote (one more for those of none), so
  * undoing an import takes along only the names of its own movements. A movement that a closed
  * settlement period guards is left as it is and counted in `skipped`. `onOperation` hears of each
  * operation as soon as it is written.
@@ -66,22 +65,24 @@ export async function fillCounterparties(
   newId: () => string,
   onOperation: (operation: Operation) => void = () => undefined,
 ): Promise<{ operations: Operation[]; filled: number; skipped: number }> {
+  // The writer of a movement: the statement whose import wrote it (the latest, after an undo and
+  // a new import); a statement that only lists it as already known is not.
   const owner = new Map<string, string>();
-  const statements = (await loadAll(store, 'statement', StatementSchema)).records.sort((a, b) =>
-    compareText(a.id, b.id),
-  );
-  for (const s of statements)
-    for (const id of s.transactionIds) if (!owner.has(id)) owner.set(id, s.id);
+  const statementDir = recordPath('statement', 'x').slice(0, -'x.json'.length);
+  for (const o of (await readJournal(store)).operations) {
+    if (o.kind !== 'statement.import') continue;
+    const statement = o.changes.find((c) => c.path.startsWith(statementDir))?.path;
+    if (statement === undefined) continue;
+    for (const c of o.changes) if (c.path !== statement) owner.set(c.path, statement);
+  }
   const groups = new Map<
     string,
     { path: string; before: BankTransaction; after: BankTransaction }[]
   >();
   for (const { before, after } of await counterpartiesToFill(store, profile)) {
-    const key = owner.get(after.id) ?? '';
-    groups.set(key, [
-      ...(groups.get(key) ?? []),
-      { path: recordPath('transaction', after.id), before, after },
-    ]);
+    const path = recordPath('transaction', after.id);
+    const key = owner.get(path) ?? '';
+    groups.set(key, [...(groups.get(key) ?? []), { path, before, after }]);
   }
   const operations: Operation[] = [];
   let filled = 0;

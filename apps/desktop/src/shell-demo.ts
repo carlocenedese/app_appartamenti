@@ -1651,11 +1651,14 @@ export async function showShellDemo(): Promise<void> {
           read.disabled = true;
           // No row is confirmed while the names are written: it would write the same movements.
           content.inert = true;
-          void data.fillNames(statements).then((outcome) => {
-            toast(outcome.text);
-            movementsFocus = true;
-            load();
-          });
+          void data
+            .fillNames(statements)
+            .catch(() => ({ text: 'Robin non ha potuto leggere i nomi: riprova tra poco.' }))
+            .then((outcome) => {
+              toast(outcome.text);
+              movementsFocus = true;
+              load();
+            });
         });
         names.replaceChildren(
           el(
