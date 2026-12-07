@@ -49,6 +49,7 @@ export * from './presence';
 export * from './statement-table';
 export * from './statement-read';
 export * from './statement-import';
+export * from './counterparty-fill';
 export * from './payers';
 export * from './rent-month';
 export * from './income';

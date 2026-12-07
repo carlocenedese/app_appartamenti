@@ -87,6 +87,38 @@ function toDate(value: string, format: BankProfile['dateFormat']): ISODate | und
   }
 }
 
+function counterpartyIn(
+  nameRe: RegExp | undefined,
+  ibanRe: RegExp | undefined,
+  description: string,
+): { name?: string; iban?: string } | undefined {
+  const name = exec(nameRe, description)?.[1]?.trim();
+  // An IBAN that is not valid is kept as read, so `whoPaid` gives `invalid-iban` (user1,
+  // 15 Nov 2026, R102, R120); the identity of the movement never depends on it (R100).
+  const readIban = exec(ibanRe, description)?.[1]?.trim() ?? '';
+  const iban = readIban === '' ? undefined : (normaliseIban(readIban) ?? readIban);
+  const counterparty = {
+    ...(name === undefined || name === '' ? {} : { name }),
+    ...(iban === undefined ? {} : { iban }),
+  };
+  return Object.keys(counterparty).length === 0 ? undefined : counterparty;
+}
+
+/**
+ * The payer or payee that `profile` reads in the description of a movement, as an import reads
+ * it (R491, R492); `undefined` when it reads none.
+ */
+export function counterpartyOf(
+  profile: BankProfile,
+  description: string,
+): { name?: string; iban?: string } | undefined {
+  return counterpartyIn(
+    safePattern(profile.counterparty?.name),
+    safePattern(profile.counterparty?.iban),
+    description,
+  );
+}
+
 /** The rows of the first sheet, read with the bank profile. */
 export function readStatementTable(table: StatementTable, profile: BankProfile): StatementRead {
   const rows = table.sheets[0]?.rows ?? [];
@@ -292,13 +324,8 @@ export function readStatementTable(table: StatementTable, profile: BankProfile):
       entry.dispCode = code;
     }
 
-    const name = exec(nameRe, description)?.[1]?.trim();
-    // An IBAN that is not valid is kept as read, so `whoPaid` gives `invalid-iban` (user1,
-    // 15 Nov 2026, R102, R120); the identity of the movement never depends on it (R100).
-    const readIban = exec(ibanRe, description)?.[1]?.trim() ?? '';
-    const iban = readIban === '' ? undefined : (normaliseIban(readIban) ?? readIban);
-    if (name !== undefined && name !== '') entry.counterparty = { name };
-    if (iban !== undefined) entry.counterparty = { ...entry.counterparty, iban };
+    const counterparty = counterpartyIn(nameRe, ibanRe, description);
+    if (counterparty !== undefined) entry.counterparty = counterparty;
     result.rows.push(entry);
   }
   if (declaredCount !== undefined && declaredCount !== result.rows.length) {

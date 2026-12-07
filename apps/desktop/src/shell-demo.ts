@@ -1596,6 +1596,7 @@ export async function showShellDemo(): Promise<void> {
     );
     head.append(text);
     const slot = el('div', 'payables-slot');
+    const names = el('div', 'names-fill');
     const statements = statementIo;
     if (statements !== undefined) {
       const open = el('button', 'btn btn-primary', 'Importa estratto conto');
@@ -1640,8 +1641,33 @@ export async function showShellDemo(): Promise<void> {
         );
       });
       head.append(open);
+      // R492: the movements imported before Robin read the payer get it, when the person asks.
+      void import('./statement-import-data').then(async (data) => {
+        const count = await data.namesToFill(statements.store).catch(() => 0);
+        if (count === 0 || mine !== movementsTurn || !names.isConnected) return;
+        const read = el('button', 'btn btn-outline', 'Leggi i nomi');
+        read.type = 'button';
+        read.addEventListener('click', () => {
+          read.disabled = true;
+          void data.fillNames(statements).then((outcome) => {
+            toast(outcome.text);
+            movementsFocus = true;
+            load();
+          });
+        });
+        names.replaceChildren(
+          el(
+            'p',
+            'muted',
+            count === 1
+              ? 'Un movimento importato prima non ha il nome di chi ha pagato o ricevuto: Robin può leggerlo dalla descrizione.'
+              : `${String(count)} movimenti importati prima non hanno il nome di chi ha pagato o ricevuto: Robin può leggerlo dalla descrizione.`,
+          ),
+          read,
+        );
+      });
     }
-    outlet.replaceChildren(head, slot, reviewTabs('movimenti'), content);
+    outlet.replaceChildren(head, names, slot, reviewTabs('movimenti'), content);
     if (!kept) content.append(el('p', 'muted', 'Carico i movimenti…'));
     // The old list cannot be used while the new one is read: its rows may be confirmed already.
     content.inert = kept;

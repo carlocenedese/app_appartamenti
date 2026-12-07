@@ -6,6 +6,7 @@
  * excluded without that decision. `undoImport` takes back the statement and only the movements it
  * wrote.
  */
+import { COUNTERPARTY_FILL } from './counterparty-fill';
 import { hashBytes, keyTransactions } from './dedupe';
 import { compareText } from './text';
 import { commitChange, dependentsOf, readJournal, undoOperation, undoTargetOf } from './journal';
@@ -361,6 +362,8 @@ export async function undoImport(
   const decisions = dependents.filter(
     (o) =>
       o.kind === 'statement.resolve' ||
+      // The names read again later (R492) go with the movements, before them.
+      o.kind === COUNTERPARTY_FILL ||
       (o.kind === 'statement.import' && o.changes.some((c) => c.path === path)),
   );
   const going = new Set(

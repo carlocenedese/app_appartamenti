@@ -108,6 +108,8 @@ const SETTINGS = ['settings.save', 'consumption.settings', 'legal-rate.save'];
  * repayment, than the undo of its operation.
  */
 const BY_HAND = new Set([
+  // The names read again in the imported movements (R492).
+  'transaction.counterparty',
   'payable.save',
   'payable.repeat',
   'payable.paid',
