@@ -141,6 +141,23 @@ describe('renderTenants', () => {
     expect(new Set(shapes).size).toBe(shapes.length);
   });
 
+  it('says a signed deposit form is missing beside the deposit (plan 75)', () => {
+    renderTenants(outlet, {
+      kind: 'ready',
+      view: {
+        ...VIEW,
+        rows: [line({ unsigned: true }), line({ tenantId: 't2', name: 'Luca P.' })],
+      },
+      periods: PERIODS,
+      apartmentId: 'a1',
+      onPeriod: vi.fn(),
+    });
+    const cells = [...outlet.querySelectorAll('tbody tr')].map((tr) => tr.textContent ?? '');
+    expect(cells[0]).toContain('modulo firmato mancante');
+    expect(cells[1]).not.toContain('modulo firmato');
+    expect(outlet.querySelector('[title="Modulo firmato mancante"]')).not.toBeNull();
+  });
+
   it('says when nobody is in the period and has no banner without takeovers', () => {
     renderTenants(outlet, {
       kind: 'ready',

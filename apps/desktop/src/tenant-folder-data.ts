@@ -18,7 +18,7 @@ import {
   saveRentFolder,
   saveTenantFolder,
 } from '@bollette/core';
-import type { ISODate, Tenancy, YearMonth } from '@bollette/core';
+import type { ISODate, Store, Tenancy, YearMonth } from '@bollette/core';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 
 const NO_NAME =
@@ -260,6 +260,35 @@ export async function stayFolder(
     ...(signedFile === undefined ? {} : { signedFile }),
     ...(record.signedOn === undefined ? {} : { signedOn: record.signedOn }),
   };
+}
+
+/**
+ * The stays in course in `month` whose signed deposit form is missing (plan 75, R497): Robin made
+ * their folder, nobody ticked «Firmato ricevuto» and no signed PDF is in it. A stay without a
+ * folder is not counted: before the rent folder is chosen, every stay would be.
+ */
+export async function unsignedStays(
+  store: Store,
+  month: YearMonth,
+  apartmentId?: string,
+): Promise<Tenancy[]> {
+  const folders = (await loadAll(store, 'tenantFolder', TenantFolderSchema)).records;
+  const stays = (await loadAll(store, 'tenancy', TenancySchema)).records.filter(
+    (t) =>
+      t.deleted !== true &&
+      (apartmentId === undefined || t.apartmentId === apartmentId) &&
+      t.from <= month &&
+      (t.to === undefined || t.to >= month),
+  );
+  const unsigned: Tenancy[] = [];
+  for (const stay of stays) {
+    const record = folders.find((f) => f.id === stay.id && f.deleted !== true);
+    if (record === undefined || record.signedOn !== undefined) continue;
+    // A folder out of reach shows as empty, as on the tenant page.
+    const names = await store.list(record.path).catch(() => []);
+    if (!names.some((n) => SIGNED.test(n) && !UNSIGNED.test(n))) unsigned.push(stay);
+  }
+  return unsigned;
 }
 
 /** «Firmato ricevuto» ticked on `on`, or taken away with `null` (plan 73b, R495). */

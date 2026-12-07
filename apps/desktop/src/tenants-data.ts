@@ -31,6 +31,7 @@ import type {
 } from '@bollette/core';
 import { depositTenancies, periodsOf } from './settlement-data';
 import type { PeriodChoice } from './settlement-data';
+import { unsignedStays } from './tenant-folder-data';
 
 /**
  * `uscita`: the stay ends in the period, `uscito` once that month is over (choice of user1, R429);
@@ -58,6 +59,8 @@ export interface TenantLine {
   deposit: DepositLine;
   /** Live notes written on the tenant's stays in this apartment. */
   notes: number;
+  /** The signed deposit form of the stay in course is missing (plan 75). */
+  unsigned?: true;
 }
 
 /** A takeover of the period not yet happened: `out` leaves on `lastDay`, `in` comes in `month`. */
@@ -95,6 +98,8 @@ export function tenantsView(input: {
   contracts: readonly Contract[];
   payments: readonly Payment[];
   notes: readonly Note[];
+  /** The stays whose signed deposit form is missing (plan 75), by id. */
+  unsigned?: ReadonlySet<string>;
 }): TenantsView {
   const { apartmentId, period } = input;
   const live = input.tenancies.filter((t) => t.apartmentId === apartmentId && t.deleted !== true);
@@ -174,6 +179,8 @@ export function tenantsView(input: {
       notes: input.notes.filter(
         (n) => n.deleted !== true && n.targetType === 'tenancy' && ids.has(n.targetId),
       ).length,
+      // The row's own stay: an older stay of the same tenant does not mark it.
+      ...(input.unsigned?.has(latest.id) === true ? { unsigned: true as const } : {}),
     });
   }
 
@@ -234,6 +241,7 @@ export async function loadTenantsData(
       loadAll(store, 'payment', PaymentSchema),
       loadAll(store, 'note', NoteSchema),
     ]);
+    const unsigned = new Set((await unsignedStays(store, month, apartment.id)).map((t) => t.id));
     return {
       status: 'loaded',
       view: tenantsView({
@@ -246,6 +254,7 @@ export async function loadTenantsData(
         contracts,
         payments: payments.records,
         notes: notes.records,
+        unsigned,
       }),
       periods,
     };
