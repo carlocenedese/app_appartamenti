@@ -89,6 +89,7 @@ const PHRASES: Record<string, (n: number) => string> = {
   'caparra:mancante': (n) => count(n, 'caparra mancante', 'caparre mancanti'),
   'caparra:diversa': (n) => count(n, 'caparra di importo diverso', 'caparre di importo diverso'),
   'caparra:non-impostata': (n) => count(n, 'caparra da impostare', 'caparre da impostare'),
+  'modulo:firmato-mancante': (n) => count(n, 'modulo firmato mancante', 'moduli firmati mancanti'),
   'presenza:oltre-il-contratto': (n) =>
     count(n, 'presenza oltre il contratto', 'presenze oltre il contratto'),
   'condominio:recupero-oltre-spesa': (n) =>
@@ -136,7 +137,7 @@ const FAMILIES: readonly Family[] = [
     target: 'conguaglio',
   },
   {
-    prefixes: ['caparra', 'contratto', 'presenza'],
+    prefixes: ['caparra', 'contratto', 'presenza', 'modulo'],
     icon: 'apartments',
     title: (a) => `Inquilini e contratti di ${a}`,
     action: 'Apri gli inquilini',

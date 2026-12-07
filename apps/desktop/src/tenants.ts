@@ -125,6 +125,12 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
       ),
     );
   }
+  // Beside the deposit: the form it was confirmed with is not back signed (plan 75).
+  if (line.unsigned === true) {
+    const todo = signOf(['todo', 'Modulo firmato mancante']);
+    todo.setAttribute('aria-hidden', 'true');
+    deposit.append(todo, el('span', 'list-detail', 'modulo firmato mancante'));
+  }
   // A short count goes in the middle (REGOLE §4).
   const notes = el('td', 'state');
   if (line.notes === 0) notes.append(signOf(['dash', 'Nessuna nota']));

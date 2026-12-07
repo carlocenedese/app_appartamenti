@@ -65,6 +65,51 @@ describe('loadHomeData', () => {
     ]);
   });
 
+  it('counts the stays in course whose signed deposit form is missing (plan 75)', async () => {
+    const put = (kind: string, value: Record<string, unknown> & { id: string }) =>
+      fs.put(
+        `${ROOT}/_app/dati/${kind}/${value.id}.json`,
+        JSON.stringify({ v: 1, rev: 1, ...value }),
+      );
+    fs.put(`${ROOT}/_app/dati/apartment/a1.json`, record('a1', 'Appartamento Uno'));
+    const stay = (id: string, from: string, to?: string) => {
+      put('tenant', { id: `t-${id}`, name: `Persona ${id}` });
+      put('tenancy', {
+        id,
+        apartmentId: 'a1',
+        tenantId: `t-${id}`,
+        from,
+        ...(to === undefined ? {} : { to }),
+        monthlyRent: 40000,
+        monthlyForfait: 8000,
+      });
+    };
+    const folder = (id: string, extra: Record<string, unknown> = {}) => {
+      fs.dirs.add(`${ROOT}/Affitti/${id}`);
+      put('tenantFolder', { id, apartmentId: 'a1', path: `Affitti/${id}`, ...extra });
+    };
+    stay('n1', '2026-10');
+    folder('n1');
+    stay('n2', '2026-10');
+    folder('n2', { signedOn: '2026-10-05' });
+    stay('n3', '2026-10');
+    folder('n3');
+    fs.put(`${ROOT}/Affitti/n3/Modulo firmato.pdf`, 'pdf');
+    // Gone, and without a folder: not counted.
+    stay('n4', '2025-10', '2026-09');
+    folder('n4');
+    stay('n5', '2026-10');
+
+    const data = await loadHomeData(store, { today: '2026-11-24' });
+    if (data.status !== 'loaded') throw new Error(data.status);
+    expect(data.dashboard.apartments[0]?.counts['modulo:firmato-mancante']).toBe(1);
+    const row = homeModel(data).rows.find(
+      (r) => r.title === 'Inquilini e contratti di Appartamento Uno',
+    );
+    expect(row?.detail).toContain('1 modulo firmato mancante');
+    expect(row?.level).toBe('todo');
+  });
+
   it('gives the facts of each apartment for the month of today', async () => {
     const put = (kind: string, value: Record<string, unknown> & { id: string }) =>
       fs.put(

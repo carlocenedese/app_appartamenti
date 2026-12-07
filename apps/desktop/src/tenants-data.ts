@@ -31,6 +31,7 @@ import type {
 } from '@bollette/core';
 import { depositTenancies, periodsOf } from './settlement-data';
 import type { PeriodChoice } from './settlement-data';
+import { unsignedStays } from './tenant-folder-data';
 
 /**
  * `uscita`: the stay ends in the period, `uscito` once that month is over (choice of user1, R429);
@@ -58,6 +59,8 @@ export interface TenantLine {
   deposit: DepositLine;
   /** Live notes written on the tenant's stays in this apartment. */
   notes: number;
+  /** The signed deposit form of the stay in course is missing (plan 75). */
+  unsigned?: true;
 }
 
 /** A takeover of the period not yet happened: `out` leaves on `lastDay`, `in` comes in `month`. */
@@ -234,21 +237,24 @@ export async function loadTenantsData(
       loadAll(store, 'payment', PaymentSchema),
       loadAll(store, 'note', NoteSchema),
     ]);
-    return {
-      status: 'loaded',
-      view: tenantsView({
-        apartmentId: apartment.id,
-        period,
-        month,
-        today: query.today,
-        tenancies: tenancies.records,
-        tenants: tenants.records,
-        contracts,
-        payments: payments.records,
-        notes: notes.records,
-      }),
-      periods,
-    };
+    const unsigned = new Set(
+      (await unsignedStays(store, month))
+        .filter((t) => t.apartmentId === apartment.id)
+        .map((t) => t.tenantId),
+    );
+    const view = tenantsView({
+      apartmentId: apartment.id,
+      period,
+      month,
+      today: query.today,
+      tenancies: tenancies.records,
+      tenants: tenants.records,
+      contracts,
+      payments: payments.records,
+      notes: notes.records,
+    });
+    for (const row of view.rows) if (unsigned.has(row.tenantId)) row.unsigned = true;
+    return { status: 'loaded', view, periods };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
     throw error;

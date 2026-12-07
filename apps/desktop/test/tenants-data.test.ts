@@ -132,6 +132,19 @@ describe('loadTenantsData', () => {
     ]);
   });
 
+  it('marks the stays in course whose signed deposit form is missing (plan 75)', async () => {
+    const folder = (id: string, extra: Record<string, unknown> = {}) => {
+      fs.dirs.add(`${ROOT}/Affitti/${id}`);
+      put('tenantFolder', { id, apartmentId: 'a1', path: `Affitti/${id}`, ...extra });
+    };
+    folder('n1');
+    folder('n2', { signedOn: '2025-10-05' });
+    folder('n3');
+    fs.put(`${ROOT}/Affitti/n3/20251201_Luca__cauzione_firmato.pdf`, 'pdf');
+    const rows = view(await loadTenantsData(store, { apartmentId: 'a1', today: TODAY })).rows;
+    expect(rows.filter((r) => r.unsigned === true).map((r) => r.name)).toEqual(['Marco Uno']);
+  });
+
   it('shows another period, with who left and got the deposit back', async () => {
     const { rows, handovers } = view(
       await loadTenantsData(store, { apartmentId: 'a1', periodLabel: '2025-26', today: TODAY }),
