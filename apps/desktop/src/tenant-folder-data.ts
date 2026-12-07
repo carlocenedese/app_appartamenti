@@ -14,7 +14,7 @@ import {
   saveTenantFolder,
   tenantFolderPath,
 } from '@bollette/core';
-import type { Tenancy, YearMonth } from '@bollette/core';
+import type { ISODate, Tenancy, YearMonth } from '@bollette/core';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 
 const NO_NAME =
@@ -116,7 +116,20 @@ export interface StayFolder {
   path?: string;
   /** Part of a takeover: the form is «Subentro e cauzione». */
   takeover: boolean;
+  /** The latest form of the deposit Robin wrote in the folder (plan 73b). */
+  formFile?: string;
+  /** A PDF in the folder with «firmat…» in its name: the signed form is there (R495). */
+  signedFile?: string;
+  /** «Firmato ricevuto» ticked by hand, on this day. */
+  signedOn?: ISODate;
 }
+
+/** The forms of «Moduli» that ask for a signature on the deposit: `<day>_<kind>.docx`. */
+const FORM = /^\d{4}-\d{2}-\d{2}_(conferma-cauzione|subentro)\.docx$/;
+/** «firmato», «firmata», «Firmati» in any case: the name people give the scan they get back. */
+const SIGNED = /firmat.*\.pdf$/i;
+/** «non firmato», «da firmare»: not the signed one. */
+const UNSIGNED = /non[\s_-]*firmat/i;
 
 export async function stayFolder(
   store: SettlementIo['store'],
@@ -128,11 +141,39 @@ export async function stayFolder(
     .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
     .at(-1);
   if (stay === undefined) return undefined;
-  const path = (await loadAll(store, 'tenantFolder', TenantFolderSchema)).records.find(
+  const record = (await loadAll(store, 'tenantFolder', TenantFolderSchema)).records.find(
     (f) => f.id === stay.id,
-  )?.path;
+  );
   const takeover = (await loadAll(store, 'contract', ContractSchema)).records.some((c) =>
     (c.takeovers ?? []).some((t) => t.inTenancyId === stay.id),
   );
-  return { tenancyId: stay.id, ...(path === undefined ? {} : { path }), takeover };
+  if (record === undefined) return { tenancyId: stay.id, takeover };
+  // A folder out of reach shows as empty: the person still has the checkbox.
+  const names = await store.list(record.path).catch(() => []);
+  const formFile = names.filter((n) => FORM.test(n)).at(-1);
+  const signedFile = names.find((n) => SIGNED.test(n) && !UNSIGNED.test(n));
+  return {
+    tenancyId: stay.id,
+    path: record.path,
+    takeover,
+    ...(formFile === undefined ? {} : { formFile }),
+    ...(signedFile === undefined ? {} : { signedFile }),
+    ...(record.signedOn === undefined ? {} : { signedOn: record.signedOn }),
+  };
+}
+
+/** «Firmato ricevuto» ticked on `on`, or taken away with `null` (plan 73b, R495). */
+export async function markSigned(
+  { store, profileId, clock, newId }: SettlementIo,
+  tenancyId: string,
+  on: ISODate | null,
+): Promise<ActionOutcome> {
+  const saved = await saveTenantFolder(store, { tenancyId, signedOn: on }, profileId, clock, newId);
+  if (saved.status === 'refused') {
+    return { ok: false, text: 'La cartella va controllata: per ora non si può scrivere.' };
+  }
+  return {
+    ok: true,
+    text: on === null ? 'Tolto: modulo firmato ricevuto.' : 'Segnato: modulo firmato ricevuto.',
+  };
 }

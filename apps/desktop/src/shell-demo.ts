@@ -137,7 +137,7 @@ import {
 import { apartmentEditPanel, tenantAddPanel, tenantEditPanel } from './apartment-new';
 import { depositStatement, loadTakeover, registerTakeover } from './takeover-data';
 import { loadTenantPage } from './tenant-data';
-import { ensureNewFolders, ensureTenantFolder, stayFolder } from './tenant-folder-data';
+import { ensureNewFolders, ensureTenantFolder, markSigned, stayFolder } from './tenant-folder-data';
 import { readOnce } from './read-cache';
 import type { TenantPageData } from './tenant-data';
 import type { TenantsData } from './tenants-data';
@@ -1158,6 +1158,13 @@ export async function showShellDemo(): Promise<void> {
                     : {
                         folder: {
                           ...(folder.path === undefined ? {} : { path: folder.path }),
+                          ...(folder.formFile === undefined ? {} : { formFile: folder.formFile }),
+                          ...(folder.signedFile === undefined
+                            ? {}
+                            : { signedFile: folder.signedFile }),
+                          ...(folder.signedOn === undefined ? {} : { signedOn: folder.signedOn }),
+                          markSigned: (on) =>
+                            markSigned(io, folder.tenancyId, on ? (now().today as ISODate) : null),
                           make: () => ensureTenantFolder(io, folder.tenancyId),
                           prepare: () => {
                             moduleToOpen = {

@@ -197,3 +197,16 @@ button.month-tile:hover {
   flex-wrap: wrap;
   gap: var(--spazio-8);
 }
+
+/* «Cartella e moduli»: what the stay needs signed (plan 73b). */
+.tenant-docs ul {
+  margin: var(--spazio-8) 0;
+  padding-left: var(--spazio-20);
+}
+.tenant-docs-check {
+  display: inline-flex;
+  gap: var(--spazio-8);
+  align-items: center;
+  margin-bottom: var(--spazio-12);
+  cursor: pointer;
+}
