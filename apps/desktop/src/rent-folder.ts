@@ -56,7 +56,6 @@ export function rentFolderField(actions: RentFolderActions): HTMLElement {
     const select = document.createElement('select');
     select.id = id;
     select.append(option('Cerco le cartelle…', ''));
-    select.disabled = true;
     const use = button('Usa questa cartella', () => {
       if (select.value !== '') save(select.value, controls);
     });
@@ -95,15 +94,25 @@ export function rentFolderField(actions: RentFolderActions): HTMLElement {
       },
     );
   };
-  if (actions.current === undefined) {
-    chooser();
-  } else {
+  const showCurrent = (current: string): void => {
     const line = el('p', 'muted', 'Cartella degli affitti: ');
-    line.append(el('code', '', actions.current), '. ');
-    const change = button('Cambia', chooser);
+    line.append(el('code', '', current), '. ');
+    const change = button('Cambia', () => {
+      chooser();
+      // «Annulla» puts the line back; the keyboard stays in the field.
+      const cancel = button('Annulla', () => {
+        showCurrent(current);
+        box.querySelector<HTMLButtonElement>('button')?.focus();
+      });
+      cancel.className = 'btn btn-secondary';
+      box.querySelector('.rent-folder-row')?.append(cancel);
+      box.querySelector('select')?.focus();
+    });
     change.className = 'btn-link';
     line.append(change);
-    box.append(line);
-  }
+    box.replaceChildren(line);
+  };
+  if (actions.current === undefined) chooser();
+  else showCurrent(actions.current);
   return box;
 }

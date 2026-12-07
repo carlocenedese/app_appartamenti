@@ -75,6 +75,14 @@ export async function chooseRentFolder(
   apartmentId: string,
   path: string,
 ): Promise<ActionOutcome> {
+  const cut = path.lastIndexOf('/');
+  const there = await store
+    .listFolders(cut < 0 ? '' : path.slice(0, cut))
+    .then((names) => names.includes(path.slice(cut + 1).normalize('NFC')))
+    .catch(() => false);
+  if (!there && path !== '') {
+    return { ok: false, text: 'Questa cartella non c’è: scegline una che esiste nel gruppo.' };
+  }
   const saved = await saveRentFolder(store, { apartmentId, path }, profileId, clock, newId);
   if (saved.status === 'refused') {
     return {
@@ -134,7 +142,8 @@ export async function ensureTenantFolder(
     const key = person.toLocaleLowerCase('it');
     const own = await onlyFolder(store, people, (n) => {
       const name = n.toLocaleLowerCase('it');
-      return name.startsWith(key) && !/[\p{L}\p{N}]/u.test(name.charAt(key.length));
+      // «<Nome>», «<Nome>_new», «<Nome> (2025)»: a space and another word is another person.
+      return name.startsWith(key) && /^($|[_\-.(]| \()/.test(name.slice(key.length));
     });
     const base = `${people}/${person}`;
     path = own !== undefined && !taken(`${people}/${own}`) ? `${people}/${own}` : base;

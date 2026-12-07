@@ -211,6 +211,8 @@ export async function saveRentFolder(
   } catch {
     return { status: 'refused', reason: 'bad-path' };
   }
+  // Never inside Robin's own `_app` or a hidden folder.
+  if (/^[_.]/.test(input.path)) return { status: 'refused', reason: 'bad-path' };
   if (
     !(await loadAll(store, 'apartment', ApartmentSchema)).records.some(
       (a) => a.id === input.apartmentId,

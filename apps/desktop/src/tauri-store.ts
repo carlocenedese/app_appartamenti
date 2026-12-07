@@ -194,9 +194,13 @@ export class TauriStore implements Store {
 
   /** `absolute` as a path of the group, or `undefined` outside it (plan 74). */
   relativePath(absolute: string): string | undefined {
-    const prefix = `${this.root}${this.sep}`;
-    if (!absolute.startsWith(prefix)) return undefined;
-    const rel = absolute.slice(prefix.length).split(this.sep).join('/').normalize('NFC');
+    // The dialog may give NFD (macOS) or another case of the drive and folders (Windows).
+    const fold = (p: string): string =>
+      this.sep === '\\' ? p.normalize('NFC').toLowerCase() : p.normalize('NFC');
+    const path = absolute.normalize('NFC');
+    const prefix = `${this.root.normalize('NFC')}${this.sep}`;
+    if (!fold(path).startsWith(fold(prefix))) return undefined;
+    const rel = path.slice(prefix.length).split(this.sep).join('/');
     return rel === '' ? undefined : rel;
   }
 

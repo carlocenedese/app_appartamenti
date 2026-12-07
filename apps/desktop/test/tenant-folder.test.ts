@@ -228,12 +228,19 @@ describe('the rent folder of an apartment (plan 74)', () => {
     expect(await chooseRentFolder(io(t), stay.apartmentId, '../fuori')).toMatchObject({
       ok: false,
     });
+    expect(await chooseRentFolder(io(t), stay.apartmentId, 'Non c’è/04.Affitti')).toEqual({
+      ok: false,
+      text: 'Questa cartella non c’è: scegline una che esiste nel gruppo.',
+    });
+    await t.store.makeFolder('_app/x');
+    expect(await chooseRentFolder(io(t), stay.apartmentId, '_app/x')).toMatchObject({ ok: false });
   });
 
   it("uses the owners' folders already there: 01.Inquilini and «<Nome>_new»", async () => {
     const { t, stay } = await withFlat();
     await t.store.makeFolder(`${R}/2026-2027/01.Inquilini/Persona Uno_new`);
     await t.store.makeFolder(`${R}/2026-2027/01.Inquilini/Personale`);
+    await t.store.makeFolder(`${R}/2026-2027/01.Inquilini/Persona uno Rossi`);
     expect((await ensureTenantFolder(io(t), stay.id)).path).toBe(
       `${R}/2026-2027/01.Inquilini/Persona Uno_new`,
     );
@@ -242,7 +249,8 @@ describe('the rent folder of an apartment (plan 74)', () => {
   it("makes a new folder when two of the owners' could be the tenant", async () => {
     const { t, stay } = await withFlat();
     await t.store.makeFolder(`${R}/2026-2027/Inquilini/Persona uno_new`);
-    await t.store.makeFolder(`${R}/2026-2027/Inquilini/Persona uno bis`);
+    await t.store.makeFolder(`${R}/2026-2027/Inquilini/Persona uno (2025)`);
+    await t.store.makeFolder(`${R}/2026-2027/Inquilini/Persona unoaltro`);
     expect((await ensureTenantFolder(io(t), stay.id)).path).toBe(P);
   });
 });

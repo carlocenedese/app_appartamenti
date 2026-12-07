@@ -10,7 +10,7 @@ import { formatEuro, cents } from './money';
 import { MODULE_KIND_VALUES } from './model';
 import type { Apartment, Contract, Tenancy, Tenant, TenantCard } from './model';
 import { rentForMonth } from './contract';
-import { annualitaOf } from './period';
+import { annualitaOf, isoDate } from './period';
 import { assertSafeRelPath } from './store/store';
 import type { ISODate, YearMonth } from './period';
 import { escapeXml } from './xlsx-write';
@@ -333,16 +333,19 @@ export function personFolder(name: string): string {
     // eslint-disable-next-line no-control-regex
     .replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim()
+    .trim();
+  // Cut by characters, never inside a surrogate pair.
+  const cut = Array.from(word)
     .slice(0, 60)
+    .join('')
     .replace(/[. ]+$/, '');
-  if (!/[\p{L}\p{N}]/u.test(word)) return '';
+  if (!/[\p{L}\p{N}]/u.test(cut)) return '';
   try {
-    assertSafeRelPath(word);
-    return word;
+    assertSafeRelPath(cut);
+    return cut;
   } catch {
     // A name Windows reserves (CON, NUL, …).
-    return `${word}_`;
+    return `${cut}_`;
   }
 }
 
@@ -390,12 +393,20 @@ export function moduleFileOf(name: string): { on: ISODate; kind: ModuleKind } | 
   const old = /^(\d{4}-\d{2}-\d{2})_([a-z-]+)\.docx$/.exec(name);
   if (old !== null) {
     const kind = MODULE_KINDS.find((k) => k === old[2]);
-    return kind === undefined ? undefined : { on: old[1] as ISODate, kind };
+    try {
+      return kind === undefined ? undefined : { on: isoDate(old[1] ?? ''), kind };
+    } catch {
+      return undefined;
+    }
   }
   const now = /^(\d{4})(\d{2})(\d{2})(?:_.*)?__([a-z_]+)\.(?:docx|pdf)$/i.exec(name);
   const kind = now === null ? undefined : KIND_OF_WORD.get((now[4] ?? '').toLowerCase());
   if (now === null || kind === undefined) return undefined;
-  return { on: `${now[1] ?? ''}-${now[2] ?? ''}-${now[3] ?? ''}` as ISODate, kind };
+  try {
+    return { on: isoDate(`${now[1] ?? ''}-${now[2] ?? ''}-${now[3] ?? ''}`), kind };
+  } catch {
+    return undefined;
+  }
 }
 
 /**

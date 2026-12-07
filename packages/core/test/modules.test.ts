@@ -345,6 +345,7 @@ describe('tenantFolderPath and moduleFilePath (R494, plan 74)', () => {
     expect(personFolder('CON')).toBe('CON_');
     expect(personFolder('___')).toBe('');
     expect(personFolder('李 明')).toBe('李 明');
+    expect(personFolder('a'.repeat(59) + '😀b')).toBe('a'.repeat(59) + '😀');
   });
 
   it('writes a form as <AAAAMMGG>_<Nome>__<modulo>.docx, the contract in <anno>/Contratto', () => {
@@ -374,6 +375,8 @@ describe('tenantFolderPath and moduleFilePath (R494, plan 74)', () => {
     });
     expect(moduleFileOf('20260926_Persona Uno__ricevuta.pdf')).toBeUndefined();
     expect(moduleFileOf('contratto.pdf')).toBeUndefined();
+    expect(moduleFileOf('20261399_X__subentro.docx')).toBeUndefined();
+    expect(moduleFileOf('2026-02-30_subentro.docx')).toBeUndefined();
   });
 
   it('gives no path for a tenant name with no letter or digit', () => {

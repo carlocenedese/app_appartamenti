@@ -180,6 +180,14 @@ describe('renderTenant', () => {
         'Casa [user1]/03.Contratti',
       ),
     );
+    expect(document.activeElement).toBe(outlet.querySelector('.rent-folder select'));
+    [...outlet.querySelectorAll<HTMLButtonElement>('.rent-folder button')]
+      .find((b) => b.textContent === 'Annulla')
+      ?.click();
+    expect(outlet.querySelector('.rent-folder code')?.textContent).toBe(
+      'Casa [user1]/03.Contratti',
+    );
+    expect(document.activeElement?.textContent).toBe('Cambia');
   });
 
   it('draws a row of twelve months for each year, each with its sign and its day', () => {

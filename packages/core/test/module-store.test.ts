@@ -262,6 +262,7 @@ describe('the folder of a stay and the templates of an apartment (R494)', () => 
     const loaded = await loadModuleData(store, { tenancyId: 'pres-1' });
     expect(loaded.status === 'ok' && loaded.data.rentFolder).toBe(rent);
     expect(await save('../fuori')).toEqual({ status: 'refused', reason: 'bad-path' });
+    expect(await save('_app/dati')).toEqual({ status: 'refused', reason: 'bad-path' });
     expect(await saveRentFolder(store, { apartmentId: 'nessuno', path: rent }, ...who)).toEqual({
       status: 'refused',
       reason: 'unknown-apartment',
