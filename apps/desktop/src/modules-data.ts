@@ -16,7 +16,9 @@ import {
   loadAll,
   apartmentFolder,
   tenantFolderPath,
+  ModuleTemplateSchema,
   TenantFolderSchema,
+  saveModuleTemplate,
 } from '@bollette/core';
 import type { ISODate, ModuleKind, YearMonth } from '@bollette/core';
 import { prepareModulo, writeModulo } from './documents';
@@ -38,6 +40,8 @@ export interface ModulesView {
   stays: ModuleStay[];
   /** `tenant` is absent when two tenants share the folder (R235). */
   forms: { kind: ModuleKind; title: string; last?: { on: ISODate; tenant?: string } }[];
+  /** The template remembered for each kind of form in this apartment (R494). */
+  templates: Partial<Record<ModuleKind, string>>;
 }
 
 export type ModulesData =
@@ -96,11 +100,16 @@ export async function loadModulesPage(
       }
     }
     stays.sort((a, b) => (a.from < b.from ? 1 : a.from > b.from ? -1 : 0));
+    const templates =
+      (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records.find(
+        (t) => t.id === apartment.id,
+      )?.templates ?? {};
     return {
       status: 'loaded',
       view: {
         apartmentId: apartment.id,
         stays,
+        templates,
         forms: MODULE_KINDS.map((kind) => {
           const made = last.get(kind);
           return {
@@ -137,7 +146,7 @@ const TEXTS: Partial<Record<DocumentRefusalReason, string>> = {
   'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
   'file-exists': 'Questo modulo di oggi c’è già: spostalo o rinominalo per farne uno nuovo.',
   'bad-default-folder':
-    'La cartella Contratti non si può usare: controlla che non ci sia un file con lo stesso nome.',
+    'La cartella dell’inquilino non si può usare: controlla che non ci sia un file con lo stesso nome.',
   'write-interrupted':
     'La scrittura si è interrotta: cancella il file a metà nella cartella dell’inquilino e riprova.',
   'bad-template-file': 'Il modello non si può leggere: scegli un altro file Word .docx o riprova.',
@@ -189,15 +198,27 @@ export async function moduleNeeds(
 }
 
 export async function createModule(
-  io: Pick<SettlementIo, 'store'>,
+  io: Pick<SettlementIo, 'store'> | SettlementIo,
   choice: ModuleChoice,
   values: Record<string, string>,
   today: ISODate,
 ): Promise<ActionOutcome> {
   const result = await writeModulo(io.store, { ...choice, values, today });
-  return result.status === 'written'
-    ? { ok: true, text: `Modulo salvato in ${result.path}.` }
-    : { ok: false, text: refusal(result) };
+  if (result.status !== 'written') return { ok: false, text: refusal(result) };
+  // The template used is the one of this apartment from now on (R494); the form is written anyway.
+  const stay = (await loadAll(io.store, 'tenancy', TenancySchema)).records.find(
+    (t) => t.id === choice.tenancyId,
+  );
+  if (stay !== undefined && 'profileId' in io) {
+    await saveModuleTemplate(
+      io.store,
+      { apartmentId: stay.apartmentId, kind: choice.kind, path: choice.templatePath },
+      io.profileId,
+      io.clock,
+      io.newId,
+    ).catch(() => undefined);
+  }
+  return { ok: true, text: `Modulo salvato in ${result.path}.` };
 }
 
 /** The owners' templates: every Word file of the folder but the forms already made. */

@@ -161,7 +161,7 @@ describe('moduleCommand (plan 26)', () => {
     expect(sha(result.bytes)).toBe(
       '87139f3bb07240ef18d1b88a3eb72aa4f3d50a76f86e1443f5d2ee84e0ce126b',
     );
-    expect(result.path).toBe('Casa-Nord/Contratti/Anna-Prova/2026-11-16_promessa.docx');
+    expect(result.path).toBe('Casa-Nord/2025-26/Inquilini/Anna-Prova/2026-11-16_promessa.docx');
     expect(result.body).toEqual({
       status: 'written',
       kind: 'promessa',

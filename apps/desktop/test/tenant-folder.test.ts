@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { TenancySchema, TenantFolderSchema, loadAll } from '@bollette/core';
+import type { Cents, YearMonth } from '@bollette/core';
+import { addTenant, createApartment } from '../src/apartment-new-data';
+import type { NewApartment } from '../src/apartment-new-data';
+import { ensureNewFolders, ensureTenantFolder, stayFolder } from '../src/tenant-folder-data';
+import { openTrialFolder } from '../src/trial-folder';
+import type { TrialFolder } from '../src/trial-folder';
+
+const io = (t: TrialFolder) => ({
+  store: t.store,
+  profileId: t.userId,
+  clock: t.clock,
+  newId: t.newId,
+});
+const euro = (n: number) => n as Cents;
+const month = (m: string) => m as YearMonth;
+const flat: NewApartment = {
+  name: 'Casa cartelle',
+  locatore: 'user1',
+  rooms: [
+    {
+      name: 'camera 1',
+      tenant: {
+        who: { name: 'Persona uno' },
+        from: month('2026-10'),
+        rent: euro(40000),
+        forfait: euro(0),
+      },
+    },
+    { name: 'camera 2' },
+  ],
+  startMonth: 10,
+  condoDifferenceTo: 'owner',
+  contract: { type: '1+1', start: month('2026-10'), end: month('2027-09'), settlement: 'annuale' },
+};
+
+async function withFlat() {
+  const t = await openTrialFolder();
+  expect((await createApartment(io(t), flat)).ok).toBe(true);
+  const stays = (await loadAll(t.store, 'tenancy', TenancySchema)).records;
+  const stay = stays.find(
+    (s) => s.room === 'camera 1' && s.from === '2026-10' && !s.apartmentId.startsWith('demo'),
+  );
+  if (stay === undefined) throw new Error('no stay');
+  return { t, stay };
+}
+const folders = async (t: TrialFolder) =>
+  (await loadAll(t.store, 'tenantFolder', TenantFolderSchema)).records;
+
+describe('the folder of a stay (plan 73, R494)', () => {
+  it('makes <apartment>/<lease year>/Inquilini/<tenant>, remembers it, and makes it again if gone', async () => {
+    const { t, stay } = await withFlat();
+    const out = await ensureTenantFolder(io(t), stay.id);
+    expect(out).toEqual({
+      ok: true,
+      text: 'Cartella pronta: Casa-cartelle/2026-27/Inquilini/Persona-uno.',
+      path: 'Casa-cartelle/2026-27/Inquilini/Persona-uno',
+    });
+    expect(await t.store.list('Casa-cartelle/2026-27/Inquilini')).toEqual([]);
+    expect((await folders(t)).map((f) => f.id)).toEqual([stay.id]);
+    expect((await ensureTenantFolder(io(t), stay.id)).ok).toBe(true);
+    expect(await folders(t)).toHaveLength(1);
+    expect(await stayFolder(t.store, stay.apartmentId, stay.tenantId)).toEqual({
+      tenancyId: stay.id,
+      path: 'Casa-cartelle/2026-27/Inquilini/Persona-uno',
+      takeover: false,
+    });
+  });
+
+  it('gives another person with the same folder name a number, and refuses a file in the way', async () => {
+    const { t, stay } = await withFlat();
+    await ensureTenantFolder(io(t), stay.id);
+    expect(
+      (
+        await addTenant(io(t), stay.apartmentId, {
+          room: 'camera 2',
+          who: { name: 'Persona-uno' },
+          from: month('2026-11'),
+          rent: euro(35000),
+          forfait: euro(0),
+        })
+      ).ok,
+    ).toBe(true);
+    const other = (await loadAll(t.store, 'tenancy', TenancySchema)).records.find(
+      (s) => s.apartmentId === stay.apartmentId && s.room === 'camera 2',
+    );
+    expect((await ensureTenantFolder(io(t), other?.id ?? '')).path).toBe(
+      'Casa-cartelle/2026-27/Inquilini/Persona-uno-2',
+    );
+    expect(await ensureTenantFolder(io(t), 'nessuna')).toMatchObject({ ok: false });
+  });
+
+  it('after a write, makes the folders of the stays in course or to come that have none', async () => {
+    const { t, stay } = await withFlat();
+    expect(await ensureNewFolders(io(t), stay.apartmentId, month('2026-11'))).toBeUndefined();
+    expect((await folders(t)).map((f) => f.id)).toEqual([stay.id]);
+    // A stay that ended before the month gets none.
+    expect(
+      (
+        await addTenant(io(t), stay.apartmentId, {
+          room: 'camera 2',
+          who: { name: 'Persona due' },
+          from: month('2026-10'),
+          to: month('2026-10'),
+          rent: euro(35000),
+          forfait: euro(0),
+        })
+      ).ok,
+    ).toBe(true);
+    expect(await ensureNewFolders(io(t), stay.apartmentId, month('2026-11'))).toBeUndefined();
+    expect(await folders(t)).toHaveLength(1);
+  });
+
+  it('says what it could not make, without failing', async () => {
+    const { t, stay } = await withFlat();
+    await t.store.writeNewFile('Casa-cartelle/2026-27/Inquilini/Persona-uno', new Uint8Array());
+    expect(await ensureTenantFolder(io(t), stay.id)).toEqual({
+      ok: false,
+      text: 'Al posto della cartella c’è un file: spostalo, poi riprova.',
+    });
+    expect(await ensureNewFolders(io(t), stay.apartmentId, month('2026-11'))).toBe(
+      '1 cartella non è stata creata: creale dalla scheda dell’inquilino.',
+    );
+  });
+});

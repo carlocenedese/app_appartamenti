@@ -11,6 +11,7 @@ import type { HomeState } from './home';
 import { MONTH_SIGNS, NOT_DUE } from './rent';
 import { STATES } from './settlement';
 import { firstName, toWhom } from './settlement-data';
+import type { ActionOutcome } from './settlement-data';
 import { routeHash } from './shell';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
@@ -36,7 +37,54 @@ export type TenantState =
       takeover?: { data: TakeoverData; actions: TakeoverActions };
       /** «Modifica» (plan 72); absent: no button, as without a folder to write to. */
       onEdit?: () => void;
+      /** The folder of the latest stay and its form (plan 73); absent without a folder to write to. */
+      folder?: FolderActions;
     };
+
+export interface FolderActions {
+  /** Absent: Robin has not made it yet. */
+  path?: string;
+  make: () => Promise<ActionOutcome>;
+  /** Opens «Moduli» with the form of the deposit for this stay. */
+  prepare: () => void;
+  toast: (text: string) => void;
+  reload: () => void;
+}
+
+/** «Cartella e moduli»: where the documents of the stay go, and the form of the deposit. */
+function folderCard(folder: FolderActions): HTMLElement {
+  const box = el('section', 'card tenant-folder');
+  const title = el('h2', '', 'Cartella e moduli');
+  title.id = 'cartella-inquilino';
+  box.setAttribute('aria-labelledby', title.id);
+  box.append(title);
+  if (folder.path === undefined) {
+    box.append(el('p', 'muted', 'Robin non ha ancora creato la cartella di questa presenza.'));
+    const make = button('Crea la cartella', () => {
+      make.disabled = true;
+      folder.make().then(
+        (out) => {
+          folder.toast(out.text);
+          if (out.ok) folder.reload();
+          else make.disabled = false;
+        },
+        () => {
+          folder.toast('Non è stato possibile creare la cartella. Riprova tra poco.');
+          make.disabled = false;
+        },
+      );
+    });
+    make.className = 'btn btn-secondary';
+    box.append(make);
+  } else {
+    const where = el('p', 'muted', 'I documenti vanno in ');
+    where.append(el('code', '', folder.path), '.');
+    const prepare = button('Prepara il modulo caparra', folder.prepare);
+    prepare.className = 'btn btn-secondary';
+    box.append(where, prepare);
+  }
+  return box;
+}
 
 const PROVISIONAL: Signed = ['soon', 'Provvisorio'];
 const AFTER = "Dopo l'uscita";
@@ -395,6 +443,7 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
     );
     parts.push(box);
   }
+  if (state.folder !== undefined) parts.push(folderCard(state.folder));
   parts.push(months(page, state.payments), ...settlements(page));
   if (state.takeover !== undefined) {
     parts.push(...takeoverCards(state.takeover.data, state.takeover.actions));

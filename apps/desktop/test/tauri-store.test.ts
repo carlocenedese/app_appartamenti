@@ -174,6 +174,27 @@ describe('TauriStore: moveFile', () => {
   });
 });
 
+describe('TauriStore: makeFolder (R494)', () => {
+  it('makes a folder with its parents, once, and never over a file', async () => {
+    const fs = new MemoryFs();
+    fs.dirs.add('/r');
+    const store = new TauriStore('/r', fs);
+    expect(await store.makeFolder('Casa/2026-27/Inquilini/Persona-uno')).toBe('made');
+    expect(fs.dirs.has('/r/Casa/2026-27/Inquilini/Persona-uno')).toBe(true);
+    expect(await store.makeFolder('Casa/2026-27/Inquilini/Persona-uno')).toBe('exists');
+    fs.put('/r/Casa/file', 'x');
+    expect(await store.makeFolder('Casa/file')).toBe('bad-default-folder');
+    expect(await store.makeFolder('Casa/file/sotto')).toBe('bad-default-folder');
+    const broken = new TauriStore(
+      '/r',
+      Object.assign(Object.create(fs) as MemoryFs, {
+        mkdir: () => Promise.reject(new Error('EACCES')),
+      }),
+    );
+    await expect(broken.makeFolder('Altra')).rejects.toThrow();
+  });
+});
+
 describe('TauriStore: list', () => {
   it('gives the names of the files in a folder, sorted, without folders and temporary files', async () => {
     fs.put(`${ROOT}/dati/b.json`, '{}');
