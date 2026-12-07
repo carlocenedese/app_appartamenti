@@ -11,6 +11,8 @@ import {
   BankProfileSchema,
   StatementReadError,
   StatementTableSchema,
+  counterpartiesToFill,
+  fillCounterparties,
   importStatement,
   loadAll,
   readStatementTable,
@@ -195,4 +197,33 @@ export async function importStatementFile(
     return `Estratto importato: ${count(result.added, 'movimento nuovo', 'movimenti nuovi')}${known}${held}.${kept} Si annulla da Notifiche.`;
   });
   return needsAccount ? { ...outcome, needsAccount } : outcome;
+}
+
+/** How many imported movements would get their payer or payee from the description (R492). */
+export async function namesToFill(store: SettlementIo['store']): Promise<number> {
+  return (await counterpartiesToFill(store, BANK_PROFILE)).length;
+}
+
+/** Reads the payer or payee of those movements, in one operation that Notifiche can undo. */
+export async function fillNames(io: SettlementIo): Promise<ActionOutcome> {
+  return undoable(io, async (wrote, started) => {
+    const { filled, skipped } = await fillCounterparties(
+      io.store,
+      BANK_PROFILE,
+      io.profileId,
+      io.clock,
+      io.newId,
+      (operation) => {
+        started();
+        wrote(operation.id);
+      },
+    );
+    const done =
+      filled === 0
+        ? 'Nessun nome da leggere.'
+        : `Robin ha letto il nome in ${count(filled, 'movimento', 'movimenti')}: Annulla in Notifiche.`;
+    return skipped === 0
+      ? done
+      : `${done} ${count(skipped, 'movimento resta', 'movimenti restano')} senza nome: ${skipped === 1 ? 'è' : 'sono'} in un periodo di conguaglio chiuso.`;
+  });
 }

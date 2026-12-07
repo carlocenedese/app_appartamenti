@@ -4,16 +4,23 @@ import {
   ApartmentSchema,
   BankTransactionSchema,
   StatementSchema,
+  commitChange,
   loadAll,
+  recordPath,
   saveAccount,
   saveBankProfile,
 } from '@bollette/core';
 import type { ISODate, StatementCell, StatementTable } from '@bollette/core';
 import { ibanEndingWith } from '../../../packages/core/test/helpers/iban-build';
-import { recentOperations, undoAutomatic } from '../src/notifications';
+import { recentOperations, undoAutomatic, undoWrote } from '../src/notifications';
 import { statementImportPanel } from '../src/statement-import';
 import type { StatementImportActions } from '../src/statement-import';
-import { BANK_PROFILE, importStatementFile } from '../src/statement-import-data';
+import {
+  BANK_PROFILE,
+  fillNames,
+  importStatementFile,
+  namesToFill,
+} from '../src/statement-import-data';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
 
@@ -254,6 +261,61 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
         })
       ).text,
     ).toBe('L’estratto non dice il suo periodo: Robin non può importarlo.');
+  });
+});
+
+describe('reading the names of movements imported before (R492)', () => {
+  it('reads them once, from Notifiche Annulla takes them back', async () => {
+    const t = await openTrialFolder();
+    const flat = await flatOf(t);
+    const named = statement('000000123456');
+    const body = named.sheets[0]?.rows.slice(-2) ?? [];
+    body.forEach((r, k) => {
+      r[1] = s(`Bonifico disposto da USER${String(k + 1)} PROVA`);
+    });
+    const out = await importStatementFile(io(t), file(named), {
+      apartmentId: flat.id,
+      iban: ibanEndingWith('123456'),
+    });
+    expect(out.ok).toBe(true);
+    // As imported before R491: the movements carry no name.
+    const account = (await loadAll(t.store, 'account', AccountSchema)).records.find(
+      (a) => a.bankProfileId === BANK_PROFILE.id,
+    );
+    const imported = (await loadAll(t.store, 'transaction', BankTransactionSchema)).records.filter(
+      (x) => x.accountId === account?.id && x.counterparty !== undefined,
+    );
+    expect(imported).toHaveLength(2);
+    await commitChange(
+      t.store,
+      {
+        profileId: t.userId,
+        kind: 'test.strip',
+        summary: 'x',
+        changes: imported.map((x) => {
+          const after = { ...x, rev: x.rev + 1 };
+          delete after.counterparty;
+          return { path: recordPath('transaction', x.id), before: x, after };
+        }),
+      },
+      t.clock,
+      t.newId,
+    );
+    expect(await namesToFill(t.store)).toBe(2);
+    expect(await fillNames(io(t))).toEqual({
+      ok: true,
+      text: 'Robin ha letto il nome in 2 movimenti: Annulla in Notifiche.',
+    });
+    expect(await namesToFill(t.store)).toBe(0);
+    expect(await fillNames(io(t))).toEqual({ ok: true, text: 'Nessun nome da leggere.' });
+
+    const row = (await recentOperations(t.store, 30)).find((o) =>
+      o.summary.startsWith('Letto chi ha pagato'),
+    );
+    expect(row?.undoable).toBe(true);
+    const who = { profileId: t.userId, clock: t.clock, newId: t.newId };
+    expect(undoWrote(await undoAutomatic(t.store, row?.id ?? '', who))).toBe(true);
+    expect(await namesToFill(t.store)).toBe(2);
   });
 });
 
