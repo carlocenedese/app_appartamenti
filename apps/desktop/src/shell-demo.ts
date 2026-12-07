@@ -1649,6 +1649,8 @@ export async function showShellDemo(): Promise<void> {
         read.type = 'button';
         read.addEventListener('click', () => {
           read.disabled = true;
+          // No row is confirmed while the names are written: it would write the same movements.
+          content.inert = true;
           void data.fillNames(statements).then((outcome) => {
             toast(outcome.text);
             movementsFocus = true;

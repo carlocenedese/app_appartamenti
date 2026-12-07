@@ -207,15 +207,17 @@ export async function namesToFill(store: SettlementIo['store']): Promise<number>
 /** Reads the payer or payee of those movements, in one operation that Notifiche can undo. */
 export async function fillNames(io: SettlementIo): Promise<ActionOutcome> {
   return undoable(io, async (wrote, started) => {
-    started();
-    const { operation, filled, skipped } = await fillCounterparties(
+    const { filled, skipped } = await fillCounterparties(
       io.store,
       BANK_PROFILE,
       io.profileId,
       io.clock,
       io.newId,
+      (operation) => {
+        started();
+        wrote(operation.id);
+      },
     );
-    if (operation !== undefined) wrote(operation.id);
     const done =
       filled === 0
         ? 'Nessun nome da leggere.'

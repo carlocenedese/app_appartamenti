@@ -55,8 +55,8 @@ const row = (day: number, operation: string, details: string, amount: string): S
   n(amount),
 ];
 const ROWS = [
-  row(5, 'Bonifico istantaneo disposto da USER1 ROSSI', 'COD. DISP. 1 Affitto ottobre', '350.00'),
-  row(6, 'Bonifico disposto a favore di User2 Bianchi', 'Rimborso caparra', '-200.00'),
+  row(5, 'Bonifico istantaneo disposto da USER1 PROVA', 'COD. DISP. 1 Affitto ottobre', '350.00'),
+  row(6, 'Bonifico disposto a favore di User2 Prova', 'Rimborso caparra', '-200.00'),
   row(7, 'Commissioni E Spese Adue', 'Cod Disp. 5', '-1.50'),
 ];
 function table(rows: StatementCell[][]): StatementTable {
@@ -122,7 +122,7 @@ async function importedBefore() {
     ids('i'),
   );
   if (r.status !== 'imported') throw new Error('import');
-  return { store, statementId: r.statement.id };
+  return { store, statementId: r.statement.id, accountId: saved.account.id };
 }
 
 const names = async (store: MemoryStore) =>
@@ -132,11 +132,11 @@ const names = async (store: MemoryStore) =>
 
 describe('reading again the payer or payee of imported movements (R492)', () => {
   it('reads the name as an import reads it, and nothing in a fee', () => {
-    expect(counterpartyOf(real, 'Bonifico disposto da USER2 VERDI - Affitto')).toEqual({
-      name: 'USER2 VERDI',
+    expect(counterpartyOf(real, 'Bonifico disposto da USER2 PROVA - Affitto')).toEqual({
+      name: 'USER2 PROVA',
     });
     expect(counterpartyOf(real, 'Commissioni E Spese Adue - Cod Disp. 5')).toBeUndefined();
-    expect(counterpartyOf(old, 'Bonifico disposto da USER2 VERDI - Affitto')).toBeUndefined();
+    expect(counterpartyOf(old, 'Bonifico disposto da USER2 PROVA - Affitto')).toBeUndefined();
   });
 
   it('gives the old movements their names with the new profile, in one operation', async () => {
@@ -152,17 +152,19 @@ describe('reading again the payer or payee of imported movements (R492)', () => 
 
     const r = await fillCounterparties(store, real, 'p1', clock, ids('f'));
     expect(r).toMatchObject({ filled: 2, skipped: 0 });
-    expect(r.operation).toMatchObject({
+    expect(r.operations).toHaveLength(1);
+    expect(r.operations[0]).toMatchObject({
       kind: COUNTERPARTY_FILL,
       summary: 'Letto chi ha pagato o ricevuto in 2 movimenti già importati.',
     });
     expect(await names(store)).toEqual([
-      [-20000, 'User2 Bianchi'],
+      [-20000, 'User2 Prova'],
       [-150, undefined],
-      [35000, 'USER1 ROSSI'],
+      [35000, 'USER1 PROVA'],
     ]);
     // A second run finds nothing left and writes nothing.
     expect(await fillCounterparties(store, real, 'p1', clock, ids('g'))).toEqual({
+      operations: [],
       filled: 0,
       skipped: 0,
     });
@@ -183,8 +185,9 @@ describe('reading again the payer or payee of imported movements (R492)', () => 
   it('is taken back by Annulla, and does not block the undo of the import', async () => {
     const { store, statementId } = await importedBefore();
     const r = await fillCounterparties(store, real, 'p1', clock, ids('f'));
-    if (r.operation === undefined) throw new Error('fill');
-    await undoOperation(store, r.operation.id, 'p1', clock, ids('u'));
+    const [operation] = r.operations;
+    if (operation === undefined) throw new Error('fill');
+    await undoOperation(store, operation.id, 'p1', clock, ids('u'));
     expect((await names(store)).map(([, name]) => name)).toEqual([undefined, undefined, undefined]);
 
     // Filled again, the import still goes away, the names with it.
@@ -192,5 +195,36 @@ describe('reading again the payer or payee of imported movements (R492)', () => 
     const undone = await undoImport(store, statementId, 'p1', clock, ids('v'));
     expect(undone.status).toBe('undone');
     expect(await names(store)).toEqual([]);
+  });
+
+  it('writes one operation per statement: undoing one import leaves the names of the other', async () => {
+    const { store, statementId, accountId } = await importedBefore();
+    const second = await importStatement(
+      store,
+      {
+        accountId,
+        fileBytes: new TextEncoder().encode('another synthetic file'),
+        fileName: 'b.xlsx',
+        table: table([
+          row(20, 'Bonifico disposto da USER2 PROVA', 'Affitto', '380.00'),
+          row(21, 'Commissioni E Spese Adue', 'Cod Disp. 6', '-1.00'),
+        ]),
+      },
+      'p1',
+      clock,
+      ids('j'),
+    );
+    expect(second.status).toBe('imported');
+    const r = await fillCounterparties(store, real, 'p1', clock, ids('f'));
+    expect(r.filled).toBe(3);
+    expect(r.operations.map((o) => o.summary).sort()).toEqual([
+      'Letto chi ha pagato o ricevuto in 2 movimenti già importati.',
+      'Letto chi ha pagato o ricevuto in un movimento già importato.',
+    ]);
+    expect((await undoImport(store, statementId, 'p1', clock, ids('v'))).status).toBe('undone');
+    expect(await names(store)).toEqual([
+      [-100, undefined],
+      [38000, 'USER2 PROVA'],
+    ]);
   });
 });

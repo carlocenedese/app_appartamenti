@@ -1,6 +1,6 @@
 /**
  * The payer or payee of the movements imported before the bank profile could read it (R492):
- * read again from the description, as an import reads it now (R491), in one operation of the
+ * read again from the description, as an import reads it now (R491), in operations of the
  * journal that Annulla takes back. Only a live movement without any counterparty, of an account
  * of the profile, gets one; nothing already read is ever overwritten. The copy of a held row
  * inside its statement stays as it was.
@@ -8,13 +8,14 @@
 import { ClosedPeriodError } from './closed-period-guard';
 import { commitChange } from './journal';
 import type { Operation } from './journal';
-import { AccountSchema, BankTransactionSchema } from './model';
+import { AccountSchema, BankTransactionSchema, StatementSchema } from './model';
 import type { BankProfile, BankTransaction } from './model';
 import { parseOrThrow } from './parse';
 import { counterpartyOf } from './statement-read';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
+import { compareText } from './text';
 
 /** The kind of the operation, for Notifiche and for the undo of an import. */
 export const COUNTERPARTY_FILL = 'transaction.counterparty';
@@ -51,9 +52,11 @@ const summaryOf = (n: number): string =>
     : `Letto chi ha pagato o ricevuto in ${String(n)} movimenti già importati.`;
 
 /**
- * Gives the movements of `counterpartiesToFill` their counterparty, in one operation. A movement
- * that a closed settlement period guards is left as it is and counted in `skipped`. `operation`
- * is absent when nothing was written.
+ * Gives the movements of `counterpartiesToFill` their counterparty: one operation for the movements
+ * of each statement (the first live one that lists them, by `id`; one more for those of none), so
+ * undoing an import takes along only the names of its own movements. A movement that a closed
+ * settlement period guards is left as it is and counted in `skipped`. `onOperation` hears of each
+ * operation as soon as it is written.
  */
 export async function fillCounterparties(
   store: Store,
@@ -61,30 +64,51 @@ export async function fillCounterparties(
   profileId: string,
   clock: () => string,
   newId: () => string,
-): Promise<{ operation?: Operation; filled: number; skipped: number }> {
-  let changes = (await counterpartiesToFill(store, profile)).map(({ before, after }) => ({
-    path: recordPath('transaction', after.id),
-    before,
-    after,
-  }));
+  onOperation: (operation: Operation) => void = () => undefined,
+): Promise<{ operations: Operation[]; filled: number; skipped: number }> {
+  const owner = new Map<string, string>();
+  const statements = (await loadAll(store, 'statement', StatementSchema)).records.sort((a, b) =>
+    compareText(a.id, b.id),
+  );
+  for (const s of statements)
+    for (const id of s.transactionIds) if (!owner.has(id)) owner.set(id, s.id);
+  const groups = new Map<
+    string,
+    { path: string; before: BankTransaction; after: BankTransaction }[]
+  >();
+  for (const { before, after } of await counterpartiesToFill(store, profile)) {
+    const key = owner.get(after.id) ?? '';
+    groups.set(key, [
+      ...(groups.get(key) ?? []),
+      { path: recordPath('transaction', after.id), before, after },
+    ]);
+  }
+  const operations: Operation[] = [];
+  let filled = 0;
   let skipped = 0;
-  // Each refusal names one guarded movement: it is left out and the rest is tried again.
-  while (changes.length > 0) {
-    try {
-      const operation = await commitChange(
-        store,
-        { profileId, kind: COUNTERPARTY_FILL, summary: summaryOf(changes.length), changes },
-        clock,
-        newId,
-      );
-      return { operation, filled: changes.length, skipped };
-    } catch (error) {
-      if (!(error instanceof ClosedPeriodError)) throw error;
-      const left = changes.filter((c) => c.path !== error.path);
-      if (left.length === changes.length) throw error;
-      skipped += changes.length - left.length;
-      changes = left;
+  for (let changes of groups.values()) {
+    // Each refusal names one guarded movement: it is left out and the rest is tried again.
+    // shortcut: one journal read per guarded movement; fine for a few, check them at once if many.
+    while (changes.length > 0) {
+      try {
+        const operation = await commitChange(
+          store,
+          { profileId, kind: COUNTERPARTY_FILL, summary: summaryOf(changes.length), changes },
+          clock,
+          newId,
+        );
+        operations.push(operation);
+        onOperation(operation);
+        filled += changes.length;
+        break;
+      } catch (error) {
+        if (!(error instanceof ClosedPeriodError)) throw error;
+        const left = changes.filter((c) => c.path !== error.path);
+        if (left.length === changes.length) throw error;
+        skipped += changes.length - left.length;
+        changes = left;
+      }
     }
   }
-  return { filled: 0, skipped };
+  return { operations, filled, skipped };
 }
