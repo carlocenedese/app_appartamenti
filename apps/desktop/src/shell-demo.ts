@@ -1308,6 +1308,7 @@ export async function showShellDemo(): Promise<void> {
     read: (store: SettlementIo['store']) => Promise<T | undefined>,
     make: (choices: T, io: SettlementIo, close: () => void) => HTMLElement,
     gone = 'L’appartamento non c’è più: ricarica la pagina.',
+    what = 'l’appartamento',
   ): void => {
     const io = settlementIo;
     if (io === undefined) return;
@@ -1328,7 +1329,7 @@ export async function showShellDemo(): Promise<void> {
         outlet.before(panel);
         panel.querySelector<HTMLElement>('h2')?.focus();
       },
-      () => toast('Non è stato possibile leggere l’appartamento: riprova.'),
+      () => toast(`Non è stato possibile leggere ${what}: riprova.`),
     );
   };
   const editApartment = (outlet: HTMLElement, apartmentId: string): void =>
@@ -1371,7 +1372,8 @@ export async function showShellDemo(): Promise<void> {
           },
           close,
         ),
-      'Questo inquilino non c’è più: ricarica la pagina.',
+      'Questo inquilino non ha più una presenza in questo appartamento: ricarica la pagina.',
+      'l’inquilino',
     );
 
   let tenantsTurn = 0;

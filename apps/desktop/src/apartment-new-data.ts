@@ -612,7 +612,9 @@ const sameCard = (a: TenantCardFields, b: TenantCardFields): boolean =>
 /**
  * Saves «Modifica» on the page of a tenant (plan 72): the name, the latest stay in the apartment
  * and the personal data, one operation each, from what is stored so nothing else is lost. A
- * refusal takes back what was written. No personal value goes into a message.
+ * refusal takes back what was written. No personal data of the card goes into a message.
+ * shortcut: values are compared with what is stored at save time, not when the panel opened, so a
+ * change made elsewhere meanwhile is replaced; check the opening values if two people edit at once.
  * shortcut: personal data once saved cannot all be emptied (the core refuses an empty card), so
  * that is refused; add a way to remove the card when someone needs it.
  */
@@ -627,7 +629,11 @@ export async function saveTenantEdit(
   let changed = false;
   const out = await undoable(io, async (wrote, started) => {
     const choices = await tenantEditChoices(store, apartmentId, tenantId);
-    if (choices === undefined) return no('Questo inquilino non c’è più: ricarica la pagina.');
+    if (choices === undefined) {
+      return no(
+        'Questo inquilino non ha più una presenza in questo appartamento: ricarica la pagina.',
+      );
+    }
     const before = choices.value;
     const stay = (await loadAll(store, 'tenancy', TenancySchema)).records.find(
       (t) => t.id === choices.tenancyId,
