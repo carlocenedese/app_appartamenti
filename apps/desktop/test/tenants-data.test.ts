@@ -303,6 +303,7 @@ describe('tenantsView', () => {
     tenants?: Tenant[];
     notes?: Note[];
     today?: string;
+    unsigned?: Set<string>;
   }) =>
     tenantsView({
       apartmentId: 'a1',
@@ -314,7 +315,22 @@ describe('tenantsView', () => {
       contracts: input.contracts ?? [contract()],
       payments: input.payments ?? [],
       notes: input.notes ?? [],
+      ...(input.unsigned === undefined ? {} : { unsigned: input.unsigned }),
     });
+
+  it('marks a row by its own stay, not by an older one of the tenant (plan 75)', () => {
+    const tenancies = [
+      stay('n1', 't1', '2025-10', { to: '2026-10' }),
+      stay('n2', 't1', '2026-11'),
+      stay('n3', 't2', '2025-10'),
+    ];
+    const marked = (ids: string[]) =>
+      make({ tenancies, unsigned: new Set(ids) })
+        .rows.filter((r) => r.unsigned === true)
+        .map((r) => r.tenantId);
+    expect(marked(['n1'])).toEqual([]);
+    expect(marked(['n2', 'n3'])).toEqual(['t1', 't2']);
+  });
 
   it('reads only this apartment and live records', () => {
     const { rows } = make({

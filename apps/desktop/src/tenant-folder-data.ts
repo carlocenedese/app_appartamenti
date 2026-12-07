@@ -267,10 +267,18 @@ export async function stayFolder(
  * their folder, nobody ticked «Firmato ricevuto» and no signed PDF is in it. A stay without a
  * folder is not counted: before the rent folder is chosen, every stay would be.
  */
-export async function unsignedStays(store: Store, month: YearMonth): Promise<Tenancy[]> {
+export async function unsignedStays(
+  store: Store,
+  month: YearMonth,
+  apartmentId?: string,
+): Promise<Tenancy[]> {
   const folders = (await loadAll(store, 'tenantFolder', TenantFolderSchema)).records;
   const stays = (await loadAll(store, 'tenancy', TenancySchema)).records.filter(
-    (t) => t.deleted !== true && t.from <= month && (t.to === undefined || t.to >= month),
+    (t) =>
+      t.deleted !== true &&
+      (apartmentId === undefined || t.apartmentId === apartmentId) &&
+      t.from <= month &&
+      (t.to === undefined || t.to >= month),
   );
   const unsigned: Tenancy[] = [];
   for (const stay of stays) {

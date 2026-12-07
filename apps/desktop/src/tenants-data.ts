@@ -98,6 +98,8 @@ export function tenantsView(input: {
   contracts: readonly Contract[];
   payments: readonly Payment[];
   notes: readonly Note[];
+  /** The stays whose signed deposit form is missing (plan 75), by id. */
+  unsigned?: ReadonlySet<string>;
 }): TenantsView {
   const { apartmentId, period } = input;
   const live = input.tenancies.filter((t) => t.apartmentId === apartmentId && t.deleted !== true);
@@ -177,6 +179,8 @@ export function tenantsView(input: {
       notes: input.notes.filter(
         (n) => n.deleted !== true && n.targetType === 'tenancy' && ids.has(n.targetId),
       ).length,
+      // The row's own stay: an older stay of the same tenant does not mark it.
+      ...(input.unsigned?.has(latest.id) === true ? { unsigned: true as const } : {}),
     });
   }
 
@@ -237,24 +241,23 @@ export async function loadTenantsData(
       loadAll(store, 'payment', PaymentSchema),
       loadAll(store, 'note', NoteSchema),
     ]);
-    const unsigned = new Set(
-      (await unsignedStays(store, month))
-        .filter((t) => t.apartmentId === apartment.id)
-        .map((t) => t.tenantId),
-    );
-    const view = tenantsView({
-      apartmentId: apartment.id,
-      period,
-      month,
-      today: query.today,
-      tenancies: tenancies.records,
-      tenants: tenants.records,
-      contracts,
-      payments: payments.records,
-      notes: notes.records,
-    });
-    for (const row of view.rows) if (unsigned.has(row.tenantId)) row.unsigned = true;
-    return { status: 'loaded', view, periods };
+    const unsigned = new Set((await unsignedStays(store, month, apartment.id)).map((t) => t.id));
+    return {
+      status: 'loaded',
+      view: tenantsView({
+        apartmentId: apartment.id,
+        period,
+        month,
+        today: query.today,
+        tenancies: tenancies.records,
+        tenants: tenants.records,
+        contracts,
+        payments: payments.records,
+        notes: notes.records,
+        unsigned,
+      }),
+      periods,
+    };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
     throw error;
