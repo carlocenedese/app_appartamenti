@@ -6,7 +6,7 @@
  * inside its statement stays as it was.
  */
 import { ClosedPeriodError } from './closed-period-guard';
-import { commitChange, readJournal } from './journal';
+import { commitChange, readJournal, undoTargetOf } from './journal';
 import type { Operation } from './journal';
 import { AccountSchema, BankTransactionSchema } from './model';
 import type { BankProfile, BankTransaction } from './model';
@@ -69,8 +69,10 @@ export async function fillCounterparties(
   // a new import); a statement that only lists it as already known is not.
   const owner = new Map<string, string>();
   const statementDir = recordPath('statement', 'x').slice(0, -'x.json'.length);
-  for (const o of (await readJournal(store)).operations) {
-    if (o.kind !== 'statement.import') continue;
+  const { operations: journal } = await readJournal(store);
+  for (const o of journal) {
+    // An import undone since writes nothing any more, whatever the clocks say.
+    if (o.kind !== 'statement.import' || undoTargetOf(journal, o)?.id !== o.id) continue;
     const statement = o.changes.find((c) => c.path.startsWith(statementDir))?.path;
     if (statement === undefined) continue;
     for (const c of o.changes) if (c.path !== statement) owner.set(c.path, statement);
