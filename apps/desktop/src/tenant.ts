@@ -117,18 +117,27 @@ function documentsList(folder: FolderActions): HTMLElement {
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.checked = folder.signedOn !== undefined;
+    // Not disabled while saving, so the focus stays on it for a keyboard user.
+    let busy = false;
     box.addEventListener('change', () => {
-      box.disabled = true;
+      if (busy) {
+        box.checked = !box.checked;
+        return;
+      }
+      busy = true;
+      const back = (): void => {
+        box.checked = !box.checked;
+        busy = false;
+      };
       markSigned(box.checked).then(
         (out) => {
           folder.toast(out.text);
           if (out.ok) folder.reload();
-          else box.disabled = false;
+          else back();
         },
         () => {
           folder.toast('Non è stato possibile salvare. Riprova tra poco.');
-          box.checked = !box.checked;
-          box.disabled = false;
+          back();
         },
       );
     });

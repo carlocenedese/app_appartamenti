@@ -183,6 +183,10 @@ describe('the documents of a stay (plan 73b, R495)', () => {
       ok: true,
       text: 'Tolto: modulo firmato ricevuto.',
     });
+    await t.store.writeNewFile(`${path}/caparra non firmato.pdf`, bytes);
+    expect(
+      (await stayFolder(t.store, stay.apartmentId, stay.tenantId))?.signedFile,
+    ).toBeUndefined();
     await t.store.writeNewFile(`${path}/Caparra FIRMATO.pdf`, bytes);
     const found = await stayFolder(t.store, stay.apartmentId, stay.tenantId);
     expect(found?.signedFile).toBe('Caparra FIRMATO.pdf');

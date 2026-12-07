@@ -129,6 +129,16 @@ describe('renderTenant', () => {
     });
     expect(rows()[1]).toBe('Modulo firmato: Caparra firmato.pdf');
     expect(outlet.querySelector('.tenant-docs input')).toBeNull();
+    const refused = vi.fn(() => Promise.resolve({ ok: false as const, text: 'No.' }));
+    renderTenant(outlet, {
+      kind: 'ready',
+      page: page('t4'),
+      folder: { ...folder, markSigned: refused },
+    });
+    const again = outlet.querySelector<HTMLInputElement>('.tenant-docs input');
+    again?.click();
+    await vi.waitFor(() => expect(folder.toast).toHaveBeenCalledWith('No.'));
+    expect(again?.checked).toBe(false);
   });
 
   it('draws a row of twelve months for each year, each with its sign and its day', () => {

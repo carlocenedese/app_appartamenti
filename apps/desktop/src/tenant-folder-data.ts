@@ -128,6 +128,8 @@ export interface StayFolder {
 const FORM = /^\d{4}-\d{2}-\d{2}_(conferma-cauzione|subentro)\.docx$/;
 /** «firmato», «firmata», «Firmati» in any case: the name people give the scan they get back. */
 const SIGNED = /firmat.*\.pdf$/i;
+/** «non firmato», «da firmare»: not the signed one. */
+const UNSIGNED = /non[\s_-]*firmat/i;
 
 export async function stayFolder(
   store: SettlementIo['store'],
@@ -149,7 +151,7 @@ export async function stayFolder(
   // A folder out of reach shows as empty: the person still has the checkbox.
   const names = await store.list(record.path).catch(() => []);
   const formFile = names.filter((n) => FORM.test(n)).at(-1);
-  const signedFile = names.find((n) => SIGNED.test(n));
+  const signedFile = names.find((n) => SIGNED.test(n) && !UNSIGNED.test(n));
   return {
     tenancyId: stay.id,
     path: record.path,
