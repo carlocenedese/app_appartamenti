@@ -3,18 +3,21 @@
  * sections of one form. Nothing is proposed: every figure and rule is typed or chosen.
  */
 import { normaliseIban } from '@bollette/core';
-import type { Contract, YearMonth } from '@bollette/core';
+import type { Contract, ISODate, YearMonth } from '@bollette/core';
 import type {
   ApartmentEdit,
   EditChoices,
   NewApartment,
   NewApartmentChoices,
   NewRoom,
+  TenantEdit,
+  TenantEditChoices,
 } from './apartment-new-data';
 import { amountField, fieldOf, formPanel, selectField, textInput } from './payables';
 import type { Field } from './payables';
+import { parseDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
-import { el, monthOnly } from './view-util';
+import { day, el, monthName, monthOnly } from './view-util';
 
 export interface ApartmentNewActions {
   choices: () => Promise<NewApartmentChoices>;
@@ -614,6 +617,192 @@ export function tenantAddPanel(
       const who = tenant.read();
       if (where == null || who == null) return;
       return actions.add({ room: where, ...who });
+    },
+    actions,
+    onClose,
+  });
+}
+
+export interface TenantEditActions {
+  save: (input: TenantEdit) => Promise<ActionOutcome>;
+  toast: (text: string) => void;
+  reload: () => void;
+}
+
+/** An optional day written `24/11/2026`. */
+function dayField(id: string, label: string, value?: ISODate): Field<ISODate | undefined> {
+  const field = lineField(id, label, {
+    ...(value === undefined ? {} : { value: day(value) }),
+    check: (text) => (parseDate(text) === undefined ? 'Scrivi una data come 24/11/2026.' : ''),
+  });
+  return {
+    wrap: field.wrap,
+    read: () => {
+      const text = field.read();
+      return text == null ? text : (parseDate(text) as ISODate);
+    },
+  };
+}
+
+/**
+ * «Modifica» on the page of a tenant (plan 72, R493): the name, the latest stay in the apartment
+ * and the personal data that fill the forms, with what is saved.
+ */
+export function tenantEditPanel(
+  choices: TenantEditChoices,
+  actions: TenantEditActions,
+  onClose: () => void,
+): HTMLElement {
+  const id = (what: string): string => `modifica-inquilino-${what}`;
+  const { value } = choices;
+  const name = lineField(id('nome'), 'Nome', {
+    error: 'Scrivi il nome dell’inquilino.',
+    value: value.name,
+  });
+  const room = choiceField(
+    id('camera'),
+    'Camera',
+    choices.rooms.map(
+      (r) => [r, choices.busyRooms.includes(r) ? `${r} · ha già un inquilino` : r] as const,
+    ),
+    {
+      error: 'Scegli la camera.',
+      ...(value.room === undefined ? {} : { value: value.room }),
+      ...(choices.takeover
+        ? { help: 'In un subentro camera, primo e ultimo mese restano quelli del subentro.' }
+        : {}),
+    },
+  );
+  const from = monthField(id('da'), 'Primo mese', value.from);
+  const to = monthField(id('a'), 'Ultimo mese', value.to, {
+    help: 'Facoltativo: vuoto, resta fino alla fine del contratto.',
+  });
+  const rent = amountField(id('affitto'), true, value.rent, {
+    label: 'Affitto al mese',
+    help: 'In euro. Vale per tutta la presenza, anche per i mesi passati.',
+    zero: true,
+  });
+  const forfait = amountField(id('forfait'), true, value.forfait, {
+    label: 'Forfait spese al mese',
+    help: 'In euro. Anche 0,00. Vale per tutta la presenza.',
+    zero: true,
+  });
+  const deposit = amountField(id('caparra'), false, value.deposit, {
+    label: 'Caparra attesa',
+    help: 'Facoltativa, in euro.',
+  });
+  const { card } = value;
+  const doc = card.idDocument;
+  const taxCode = lineField(id('codice-fiscale'), 'Codice fiscale', {
+    ...(card.taxCode === undefined ? {} : { value: card.taxCode }),
+  });
+  const birthPlace = lineField(id('luogo-nascita'), 'Luogo di nascita', {
+    ...(card.birthPlace === undefined ? {} : { value: card.birthPlace }),
+  });
+  const birthDate = dayField(id('data-nascita'), 'Data di nascita', card.birthDate as ISODate);
+  const residence = lineField(id('residenza'), 'Residenza', {
+    ...(card.residence === undefined ? {} : { value: card.residence }),
+  });
+  const docNumber = lineField(id('documento'), 'Numero del documento', {
+    ...(doc === undefined ? {} : { value: doc.number }),
+  });
+  const docIssuer = lineField(id('documento-ente'), 'Rilasciato da', {
+    ...(doc?.issuer === undefined ? {} : { value: doc.issuer }),
+  });
+  const docIssued = dayField(
+    id('documento-rilascio'),
+    'Data di rilascio',
+    doc?.issuedOn as ISODate,
+  );
+  const docExpires = dayField(
+    id('documento-scadenza'),
+    'Data di scadenza',
+    doc?.expiresOn as ISODate,
+  );
+  const personal = section(
+    'Dati personali',
+    taxCode.wrap,
+    birthPlace.wrap,
+    birthDate.wrap,
+    residence.wrap,
+    docNumber.wrap,
+    docIssuer.wrap,
+    docIssued.wrap,
+    docExpires.wrap,
+  );
+  personal.append(
+    el('p', 'list-detail', 'Facoltativi: Robin li usa per compilare i moduli. Restano riservati.'),
+  );
+  return formPanel({
+    title: `Modifica ${value.name}`,
+    intro: `La presenza da ${monthName(value.from)}: quello che cambi vale per tutta la presenza.`,
+    fields: [
+      section('Inquilino', name.wrap, room.wrap, from.wrap, to.wrap),
+      section('Affitto', rent.wrap, forfait.wrap, deposit.wrap),
+      personal,
+    ],
+    submit: 'Salva le modifiche',
+    run: () => {
+      const read = {
+        name: name.read(),
+        room: room.read(),
+        from: from.read(),
+        to: to.read(),
+        rent: rent.read(),
+        forfait: forfait.read(),
+        deposit: deposit.read(),
+        taxCode: taxCode.read(),
+        birthPlace: birthPlace.read(),
+        birthDate: birthDate.read(),
+        residence: residence.read(),
+        docNumber: docNumber.read(),
+        docIssuer: docIssuer.read(),
+        docIssued: docIssued.read(),
+        docExpires: docExpires.read(),
+      };
+      if (Object.values(read).some((v) => v === null)) return;
+      const docMore = [read.docIssuer, read.docIssued, read.docExpires].some(
+        (v) => v !== undefined,
+      );
+      if (read.docNumber === undefined && docMore) {
+        // Next to its field, like every other stop.
+        docNumber.wrap.querySelector('input')?.setAttribute('aria-invalid', 'true');
+        const say = docNumber.wrap.querySelector('.field-error');
+        if (say !== null) {
+          say.textContent = 'Scrivi il numero del documento, o svuota gli altri suoi campi.';
+        }
+        return;
+      }
+      const r = read;
+      if (r.name == null || r.room == null || r.from == null || r.rent == null) return;
+      if (r.forfait == null || r.to === null || r.deposit === null) return;
+      const optional = <K extends string, V>(k: K, v: V | null | undefined) =>
+        (v == null ? {} : { [k]: v }) as Partial<Record<K, V>>;
+      return actions.save({
+        name: r.name,
+        room: r.room,
+        from: r.from,
+        ...optional('to', r.to),
+        rent: r.rent,
+        forfait: r.forfait,
+        ...optional('deposit', r.deposit),
+        card: {
+          ...optional('taxCode', r.taxCode),
+          ...optional('birthPlace', r.birthPlace),
+          ...optional('birthDate', r.birthDate),
+          ...optional('residence', r.residence),
+          ...(r.docNumber == null
+            ? {}
+            : {
+                idDocument: {
+                  number: r.docNumber,
+                  ...optional('issuer', r.docIssuer),
+                  ...optional('issuedOn', r.docIssued),
+                  ...optional('expiresOn', r.docExpires),
+                },
+              }),
+        },
+      });
     },
     actions,
     onClose,

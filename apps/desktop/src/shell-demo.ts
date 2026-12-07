@@ -125,9 +125,10 @@ import {
   editChoices,
   newApartmentChoices,
   saveApartmentEdit,
+  saveTenantEdit,
+  tenantEditChoices,
 } from './apartment-new-data';
-import { apartmentEditPanel, tenantAddPanel } from './apartment-new';
-import type { EditChoices } from './apartment-new-data';
+import { apartmentEditPanel, tenantAddPanel, tenantEditPanel } from './apartment-new';
 import { depositStatement, loadTakeover, registerTakeover } from './takeover-data';
 import { loadTenantPage } from './tenant-data';
 import { readOnce } from './read-cache';
@@ -1120,6 +1121,9 @@ export async function showShellDemo(): Promise<void> {
                   kind: 'ready',
                   page: result.page,
                   ...(payments === undefined ? {} : { payments }),
+                  ...(io === undefined
+                    ? {}
+                    : { onEdit: () => editTenant(outlet, apartmentId, tenantId) }),
                   ...(io === undefined || takeover === undefined
                     ? {}
                     : {
@@ -1299,18 +1303,19 @@ export async function showShellDemo(): Promise<void> {
    * «Modifica» and «Aggiungi inquilino» (plan 69): one panel at a time, over the screen of the tab,
    * read from the folder when opened. Nothing without a folder to write to.
    */
-  const openOver = (
+  const openOver = <T>(
     outlet: HTMLElement,
-    apartmentId: string,
-    make: (choices: EditChoices, io: SettlementIo, close: () => void) => HTMLElement,
+    read: (store: SettlementIo['store']) => Promise<T | undefined>,
+    make: (choices: T, io: SettlementIo, close: () => void) => HTMLElement,
+    gone = 'L’appartamento non c’è più: ricarica la pagina.',
   ): void => {
     const io = settlementIo;
     if (io === undefined) return;
-    editChoices(io.store, apartmentId).then(
+    read(io.store).then(
       (choices) => {
         if (!outlet.isConnected) return;
         if (choices === undefined) {
-          toast('L’appartamento non c’è più: ricarica la pagina.');
+          toast(gone);
           return;
         }
         document.querySelector('.over-panel')?.remove();
@@ -1327,20 +1332,46 @@ export async function showShellDemo(): Promise<void> {
     );
   };
   const editApartment = (outlet: HTMLElement, apartmentId: string): void =>
-    openOver(outlet, apartmentId, (choices, io, close) =>
-      apartmentEditPanel(
-        choices,
-        { save: (input) => saveApartmentEdit(io, apartmentId, input), toast, reload: () => load() },
-        close,
-      ),
+    openOver(
+      outlet,
+      (store) => editChoices(store, apartmentId),
+      (choices, io, close) =>
+        apartmentEditPanel(
+          choices,
+          {
+            save: (input) => saveApartmentEdit(io, apartmentId, input),
+            toast,
+            reload: () => load(),
+          },
+          close,
+        ),
     );
   const addTenantTo = (outlet: HTMLElement, apartmentId: string): void =>
-    openOver(outlet, apartmentId, (choices, io, close) =>
-      tenantAddPanel(
-        { people: choices.people, rooms: choices.apartment.rooms, busyRooms: choices.busyRooms },
-        { add: (stay) => addTenant(io, apartmentId, stay), toast, reload: () => load() },
-        close,
-      ),
+    openOver(
+      outlet,
+      (store) => editChoices(store, apartmentId),
+      (choices, io, close) =>
+        tenantAddPanel(
+          { people: choices.people, rooms: choices.apartment.rooms, busyRooms: choices.busyRooms },
+          { add: (stay) => addTenant(io, apartmentId, stay), toast, reload: () => load() },
+          close,
+        ),
+    );
+  const editTenant = (outlet: HTMLElement, apartmentId: string, tenantId: string): void =>
+    openOver(
+      outlet,
+      (store) => tenantEditChoices(store, apartmentId, tenantId),
+      (choices, io, close) =>
+        tenantEditPanel(
+          choices,
+          {
+            save: (input) => saveTenantEdit(io, apartmentId, tenantId, input),
+            toast,
+            reload: () => load(),
+          },
+          close,
+        ),
+      'Questo inquilino non c’è più: ricarica la pagina.',
     );
 
   let tenantsTurn = 0;

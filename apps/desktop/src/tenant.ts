@@ -34,6 +34,8 @@ export type TenantState =
       payments?: PaymentsInput;
       /** The deposit and the takeover to record; absent with the fixed invented data. */
       takeover?: { data: TakeoverData; actions: TakeoverActions };
+      /** «Modifica» (plan 72); absent: no button, as without a folder to write to. */
+      onEdit?: () => void;
     };
 
 const PROVISIONAL: Signed = ['soon', 'Provvisorio'];
@@ -70,7 +72,7 @@ function crumbs(apartmentId: string, apartmentName: string, name?: string): HTML
   return nav;
 }
 
-function head(page: TenantPage): HTMLElement {
+function head(page: TenantPage, onEdit?: () => void): HTMLElement {
   const box = el('header', 'tenant-head');
   const face = el('span', 'avatar', ([...page.name.trim()][0] ?? '').toLocaleUpperCase('it'));
   face.setAttribute('aria-hidden', 'true');
@@ -108,6 +110,16 @@ function head(page: TenantPage): HTMLElement {
     ),
   );
   box.append(face, text);
+  if (onEdit !== undefined) {
+    // As «Modifica» of an apartment (R479): the pencil before the word, at the end of the head.
+    const edit = button('Modifica', onEdit);
+    edit.className = 'btn btn-secondary btn-small apartment-edit';
+    edit.setAttribute('aria-label', `Modifica ${page.name}`);
+    const pencil = el('span', 'icon icon-pencil');
+    pencil.setAttribute('aria-hidden', 'true');
+    edit.prepend(pencil);
+    box.append(edit);
+  }
   return box;
 }
 
@@ -364,7 +376,7 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
   const { page } = state;
   const parts: HTMLElement[] = [
     crumbs(page.apartmentId, page.apartmentName, page.name),
-    head(page),
+    head(page, state.onEdit),
   ];
   if (page.exitTotal !== undefined && page.exit !== undefined) {
     const box = el('section', 'card tenant-exit');
