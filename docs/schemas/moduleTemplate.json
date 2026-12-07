@@ -37,6 +37,10 @@
         "type": "string",
         "minLength": 1
       }
+    },
+    "rentFolder": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [
@@ -45,5 +49,5 @@
     "rev",
     "templates"
   ],
-  "description": "id is the apartment id; templates maps a form kind to a .docx path."
+  "description": "id is the apartment id; templates maps a form kind to a .docx path; rentFolder is the folder of the rents."
 }

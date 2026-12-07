@@ -161,7 +161,9 @@ describe('moduleCommand (plan 26)', () => {
     expect(sha(result.bytes)).toBe(
       '87139f3bb07240ef18d1b88a3eb72aa4f3d50a76f86e1443f5d2ee84e0ce126b',
     );
-    expect(result.path).toBe('Casa-Nord/2025-26/Inquilini/Anna-Prova/2026-11-16_promessa.docx');
+    expect(result.path).toBe(
+      'Casa-Nord/2025-2026/Inquilini/Anna Prova/20261116_Anna Prova__promessa.docx',
+    );
     expect(result.body).toEqual({
       status: 'written',
       kind: 'promessa',
@@ -207,7 +209,7 @@ describe('moduleCommand (plan 26)', () => {
   it('gives no path when the tenant name gives no folder', async () => {
     const store = await fixtureStore({
       ...MODULE_RECORDS,
-      tenant: [{ id: 'ten-1', v: 1, rev: 1, name: '李 明' }],
+      tenant: [{ id: 'ten-1', v: 1, rev: 1, name: '___' }],
     });
     expect((await moduleCommand(store, input)).path).toBeUndefined();
   });

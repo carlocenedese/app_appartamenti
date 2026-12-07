@@ -360,7 +360,7 @@ describe('writeModulo (plan 26)', () => {
   });
 
   it('fills a deflated template with the bytes of the command line', async () => {
-    const path = 'Casa-Nord/2025-26/Inquilini/Anna-Prova/2026-11-16_promessa.docx';
+    const path = 'Casa-Nord/2025-2026/Inquilini/Anna Prova/20261116_Anna Prova__promessa.docx';
     expect(await writeModulo(store, args)).toEqual({
       status: 'written',
       path,
@@ -425,7 +425,7 @@ describe('writeModulo (plan 26)', () => {
     await writeRecord(
       store,
       recordPath('tenant', 'ten-1'),
-      { id: 'ten-1', v: 1, rev: 2, name: '李 明' },
+      { id: 'ten-1', v: 1, rev: 2, name: '___' },
       { expectedRev: 1 },
     );
     expect(await writeModulo(store, args)).toEqual({

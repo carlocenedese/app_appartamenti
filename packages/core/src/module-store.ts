@@ -17,6 +17,7 @@ import type { ModuleData, ModuleKind } from './modules';
 import { recordPath } from './store/records';
 import type { ISODate } from './period';
 import { loadAll } from './store/load';
+import { assertSafeRelPath } from './store/store';
 import type { Store } from './store/store';
 import { compareText } from './text';
 
@@ -74,13 +75,20 @@ export async function loadModuleData(
   if (contract !== undefined) data.contract = contract;
   const folder = (await live('tenantFolder', TenantFolderSchema)).find((f) => f.id === tenancy.id);
   if (folder !== undefined) data.folder = folder.path;
+  const rent = (await live('moduleTemplate', ModuleTemplateSchema)).find(
+    (t) => t.id === apartment.id,
+  )?.rentFolder;
+  if (rent !== undefined) data.rentFolder = rent;
   return { status: 'ok', data };
 }
 
 export type FolderWriteResult =
   | { status: 'saved'; operationId: string }
   | { status: 'unchanged' }
-  | { status: 'refused'; reason: 'inconsistent-store' | 'unknown-tenancy' | 'unknown-apartment' };
+  | {
+      status: 'refused';
+      reason: 'inconsistent-store' | 'unknown-tenancy' | 'unknown-apartment' | 'bad-path';
+    };
 
 /**
  * Remembers the folder Robin made for the live stay `tenancyId` (plan 73, R494), or the day
@@ -166,6 +174,9 @@ export async function saveModuleTemplate(
     v: 1,
     rev: (before?.rev ?? 0) + 1,
     templates: { ...templates, [input.kind]: input.path },
+    ...(before?.deleted === true || before?.rentFolder === undefined
+      ? {}
+      : { rentFolder: before.rentFolder }),
   });
   const operation = await commitChange(
     store,
@@ -174,6 +185,58 @@ export async function saveModuleTemplate(
       kind: 'module.template',
       apartmentId: input.apartmentId,
       summary: 'Modello del modulo scelto.',
+      changes: [{ path: recordPath('moduleTemplate', after.id), before, after }],
+    },
+    clock,
+    newId,
+  );
+  return { status: 'saved', operationId: operation.id };
+}
+
+/**
+ * Remembers where the owners keep the rents of an apartment (plan 74): a folder of the group,
+ * chosen once and changed by choosing another. One `module.template` operation; the path is never
+ * in the summary.
+ */
+export async function saveRentFolder(
+  store: Store,
+  input: { apartmentId: string; path: string },
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<FolderWriteResult> {
+  if (await writesBlocked(store)) return { status: 'refused', reason: 'inconsistent-store' };
+  try {
+    assertSafeRelPath(input.path);
+  } catch {
+    return { status: 'refused', reason: 'bad-path' };
+  }
+  if (
+    !(await loadAll(store, 'apartment', ApartmentSchema)).records.some(
+      (a) => a.id === input.apartmentId,
+    )
+  ) {
+    return { status: 'refused', reason: 'unknown-apartment' };
+  }
+  const before = (
+    await loadAll(store, 'moduleTemplate', ModuleTemplateSchema, { includeDeleted: true })
+  ).records.find((t) => t.id === input.apartmentId);
+  const live = before?.deleted === true ? undefined : before;
+  if (live?.rentFolder === input.path) return { status: 'unchanged' };
+  const after = ModuleTemplateSchema.parse({
+    id: input.apartmentId,
+    v: 1,
+    rev: (before?.rev ?? 0) + 1,
+    templates: live?.templates ?? {},
+    rentFolder: input.path,
+  });
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'module.template',
+      apartmentId: input.apartmentId,
+      summary: 'Cartella degli affitti scelta.',
       changes: [{ path: recordPath('moduleTemplate', after.id), before, after }],
     },
     clock,

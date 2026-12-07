@@ -12,7 +12,9 @@ import {
   ASKED_FIELDS,
   MODULE_KINDS,
   generateModule,
+  moduleFileOf,
   moduleFilePath,
+  personFolder,
   tenantFolderPath,
   moduleValues,
   starterDocx,
@@ -315,37 +317,68 @@ describe('starterDocx', () => {
   });
 });
 
-describe('tenantFolderPath and moduleFilePath (R494)', () => {
-  it('puts the folder in Inquilini of the lease year of the first month, beside Excel', () => {
-    // From August 2026 with a start in October: the lease year 2025-26.
-    expect(tenantFolderPath(apartment, tenancy, tenant)).toBe(
-      'Casa-Nord/2025-26/Inquilini/Anna-Prova',
+describe('tenantFolderPath and moduleFilePath (R494, plan 74)', () => {
+  const rent = 'Casa uno [user1, user2]/04.Affitti e contratti';
+  it('puts the folder in <rent folder>/<AAAA-AAAA>/Inquilini/<Nome> of the first month', () => {
+    // From August 2026 with a start in October: the lease year 2025-2026.
+    expect(tenantFolderPath(apartment, tenancy, tenant, rent)).toBe(
+      `${rent}/2025-2026/Inquilini/Anna Prova`,
     );
-    expect(tenantFolderPath(apartment, { from: yearMonth('2026-10') }, tenant)).toBe(
-      'Casa-Nord/2026-27/Inquilini/Anna-Prova',
+    expect(tenantFolderPath(apartment, { from: yearMonth('2026-10') }, tenant, rent)).toBe(
+      `${rent}/2026-2027/Inquilini/Anna Prova`,
     );
-    // A start in January: the label still names two years, as the Excel folder (R480).
+    // A start in January: still two years, as the Excel folder (R480).
     const january = { ...apartment, annualitaStart: { month: 1, day: 1 } };
-    expect(tenantFolderPath(january, tenancy, tenant)).toBe(
-      'Casa-Nord/2026-27/Inquilini/Anna-Prova',
+    expect(tenantFolderPath(january, tenancy, tenant, rent)).toBe(
+      `${rent}/2026-2027/Inquilini/Anna Prova`,
     );
+    // Without a rent folder (the command line): Robin's own folder of the apartment.
     expect(tenantFolderPath({ ...apartment, name: 'CON' }, tenancy, { name: 'Zoë: è/ok?' })).toBe(
-      'Appartamento_CON/2025-26/Inquilini/Zoe-e-ok',
+      'Appartamento_CON/2025-2026/Inquilini/Zoë è ok',
     );
   });
 
-  it('writes a form in the folder Robin made, else in the one of the stay', () => {
-    expect(moduleFilePath(data, 'conferma-disdetta', today)).toBe(
-      'Casa-Nord/2025-26/Inquilini/Anna-Prova/2026-11-16_conferma-disdetta.docx',
-    );
-    expect(
-      moduleFilePath({ ...data, folder: 'Casa-Nord/X/Inquilini/Anna' }, 'promessa', today),
-    ).toBe('Casa-Nord/X/Inquilini/Anna/2026-11-16_promessa.docx');
+  it('keeps spaces and accents in a person folder, never what Windows forbids', () => {
+    expect(personFolder('  Zoë  d’Arco ')).toBe('Zoë d’Arco');
+    expect(personFolder('a<b>c:d"e|f?g*h')).toBe('a b c d e f g h');
+    expect(personFolder('Anna.')).toBe('Anna');
+    expect(personFolder('CON')).toBe('CON_');
+    expect(personFolder('___')).toBe('');
+    expect(personFolder('李 明')).toBe('李 明');
   });
 
-  it('gives no path for a tenant name with no ASCII letter or digit', () => {
+  it('writes a form as <AAAAMMGG>_<Nome>__<modulo>.docx, the contract in <anno>/Contratto', () => {
+    expect(moduleFilePath({ ...data, rentFolder: rent }, 'conferma-cauzione', today)).toBe(
+      `${rent}/2025-2026/Inquilini/Anna Prova/20261116_Anna Prova__cauzione_conferma.docx`,
+    );
     expect(
-      moduleFilePath({ ...data, tenant: { ...tenant, name: '李 明' } }, 'promessa', today),
+      moduleFilePath({ ...data, folder: `${rent}/X/Inquilini/Anna` }, 'conferma-disdetta', today),
+    ).toBe(`${rent}/X/Inquilini/Anna/20261116_Anna Prova__conferma_disdetta.docx`);
+    expect(
+      moduleFilePath({ ...data, rentFolder: rent, folder: 'altrove' }, 'contratto', today),
+    ).toBe(`${rent}/2025-2026/Contratto/20261116_Anna Prova__contratto.docx`);
+  });
+
+  it('reads back both styles of file name', () => {
+    expect(moduleFileOf('20260926_Persona Uno__cauzione_conferma.pdf')).toEqual({
+      on: '2026-09-26',
+      kind: 'conferma-cauzione',
+    });
+    expect(moduleFileOf('2026-11-16_subentro.docx')).toEqual({
+      on: '2026-11-16',
+      kind: 'subentro',
+    });
+    expect(moduleFileOf('20261116__contratto.docx')).toEqual({
+      on: '2026-11-16',
+      kind: 'contratto',
+    });
+    expect(moduleFileOf('20260926_Persona Uno__ricevuta.pdf')).toBeUndefined();
+    expect(moduleFileOf('contratto.pdf')).toBeUndefined();
+  });
+
+  it('gives no path for a tenant name with no letter or digit', () => {
+    expect(
+      moduleFilePath({ ...data, tenant: { ...tenant, name: '___' } }, 'promessa', today),
     ).toBeUndefined();
     expect(tenantFolderPath(apartment, tenancy, { name: '___' })).toBeUndefined();
   });

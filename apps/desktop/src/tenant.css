@@ -210,3 +210,15 @@ button.month-tile:hover {
   margin-bottom: var(--spazio-12);
   cursor: pointer;
 }
+
+/* «Cartella degli affitti» (plan 74), on the tenant card and in «Moduli». */
+.rent-folder {
+  margin-top: var(--spazio-12);
+}
+.rent-folder-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-8);
+  align-items: center;
+  margin-top: var(--spazio-4);
+}

@@ -223,6 +223,8 @@ export async function openTrialFolder(): Promise<TrialFolder> {
     );
     fs.put(`${ROOT}/Modelli/${kind}.docx`, zipStored(parts));
   }
+  // The owners' own folder of the rents, to choose in «Cartella e moduli» (plan 74).
+  await store.makeFolder('Esempio [user1]/04.Affitti e contratti/2025-2026/01.Inquilini');
 
   // The budget of the condominium and its administrator («Condominio», plan 60).
   await put('condoDocument', {
