@@ -8,14 +8,20 @@ import {
   loadAll,
 } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
-import { apartmentEditPanel, apartmentPanel, tenantAddPanel } from '../src/apartment-new';
+import {
+  apartmentEditPanel,
+  apartmentPanel,
+  tenantAddPanel,
+  tenantEditPanel,
+} from '../src/apartment-new';
 import type {
   ApartmentEditActions,
   ApartmentNewActions,
   TenantAddActions,
+  TenantEditActions,
 } from '../src/apartment-new';
 import { createApartment, newApartmentChoices } from '../src/apartment-new-data';
-import type { EditChoices, NewApartment } from '../src/apartment-new-data';
+import type { EditChoices, NewApartment, TenantEditChoices } from '../src/apartment-new-data';
 import { renderApartments } from '../src/apartments';
 import { DEMO_TODAY } from '../src/demo-data';
 import { assessFolder } from '../src/folder-data';
@@ -453,5 +459,87 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
       rent: 35000,
       forfait: 2000,
     });
+  });
+});
+
+describe('the panel of «Modifica» on the page of a tenant (plan 72)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    document.body.replaceChildren((outlet = document.createElement('div')));
+  });
+  const save = vi.fn<TenantEditActions['save']>(() =>
+    Promise.resolve({ ok: true, text: 'Fatto.' }),
+  );
+  const choices: TenantEditChoices = {
+    tenantId: 'p-1',
+    tenancyId: 's-1',
+    takeover: false,
+    rooms: ['camera 1', 'camera 2'],
+    busyRooms: ['camera 2'],
+    value: {
+      name: 'user2',
+      room: 'camera 1',
+      from: month('2026-10'),
+      rent: euro(40000),
+      forfait: euro(3000),
+      card: { taxCode: 'CODICE', idDocument: { number: 'N1', expiresOn: '2030-01-31' as ISODate } },
+    },
+  };
+  const id = (what: string) => `modifica-inquilino-${what}`;
+
+  it('opens with what is saved and sends it back unchanged', async () => {
+    outlet.append(tenantEditPanel(choices, { save, toast: vi.fn(), reload: vi.fn() }, vi.fn()));
+    const value = (x: string) => outlet.querySelector<HTMLInputElement>(`#${id(x)}`)?.value;
+    expect(value('nome')).toBe('user2');
+    expect(value('da')).toBe('10/2026');
+    expect(value('a')).toBe('');
+    expect(value('codice-fiscale')).toBe('CODICE');
+    expect(value('documento-scadenza')).toBe('31/01/2030');
+    expect(
+      [...outlet.querySelectorAll(`#${id('camera')} option`)].map((o) => o.textContent),
+    ).toContain('camera 2 · ha già un inquilino');
+    button('Salva le modifiche').click();
+    await vi.waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0]?.[0]).toEqual(choices.value);
+  });
+
+  it('stops on a wrong day and on document fields without the number', async () => {
+    outlet.append(tenantEditPanel(choices, { save, toast: vi.fn(), reload: vi.fn() }, vi.fn()));
+    type(id('data-nascita'), '31/02/2000');
+    button('Salva le modifiche').click();
+    expect(save).not.toHaveBeenCalled();
+    expect(error(id('data-nascita'))).toBe('Scrivi una data come 24/11/2026.');
+    type(id('data-nascita'), '02/03/2000');
+    type(id('documento'), '');
+    button('Salva le modifiche').click();
+    expect(save).not.toHaveBeenCalled();
+    expect(error(id('documento'))).toBe(
+      'Scrivi il numero del documento, o svuota gli altri suoi campi.',
+    );
+    expect(document.activeElement?.id).toBe(id('documento'));
+    type(id('documento-scadenza'), '');
+    type(id('a'), '06/2027');
+    type(id('affitto'), '420');
+    button('Salva le modifiche').click();
+    await vi.waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0]?.[0]).toEqual({
+      ...choices.value,
+      to: '2027-06',
+      rent: 42000,
+      card: { taxCode: 'CODICE', birthDate: '2000-03-02' },
+    });
+  });
+
+  it('says that a takeover keeps room and months', () => {
+    outlet.append(
+      tenantEditPanel(
+        { ...choices, takeover: true },
+        { save, toast: vi.fn(), reload: vi.fn() },
+        vi.fn(),
+      ),
+    );
+    expect(outlet.textContent).toContain(
+      'In un subentro camera, primo e ultimo mese restano quelli del subentro.',
+    );
   });
 });

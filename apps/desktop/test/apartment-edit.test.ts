@@ -7,13 +7,16 @@ import {
   loadAll,
   setContractRent,
 } from '@bollette/core';
-import type { Cents, YearMonth } from '@bollette/core';
+import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import {
   addTenant,
   createApartment,
   editChoices,
   saveApartmentEdit,
+  saveTenantEdit,
+  tenantEditChoices,
 } from '../src/apartment-new-data';
+import { recentOperations, undoAutomatic, undoWrote } from '../src/notifications';
 import type { ApartmentEdit, NewApartment } from '../src/apartment-new-data';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
@@ -279,5 +282,154 @@ describe('a tenant added to a room (plan 69)', () => {
     expect(
       (await loadAll(t.store, 'tenant', TenantSchema)).records.map((p) => p.name),
     ).not.toContain('Persona due');
+  });
+});
+
+describe('«Modifica» on the page of a tenant (plan 72)', () => {
+  async function withTenant() {
+    const { t, id } = await withFlat();
+    const person = (await loadAll(t.store, 'tenant', TenantSchema)).records.find(
+      (p) => p.name === 'Persona uno',
+    );
+    if (person === undefined) throw new Error('no tenant');
+    const choices = await tenantEditChoices(t.store, id, person.id);
+    if (choices === undefined) throw new Error('no choices');
+    return { t, id, tenantId: person.id, choices };
+  }
+  const stayOf = async (t: TrialFolder, tenantId: string) =>
+    (await loadAll(t.store, 'tenancy', TenancySchema)).records.find((x) => x.tenantId === tenantId);
+
+  it('gives the form the saved name, stay and personal data', async () => {
+    const { t, id, tenantId, choices } = await withTenant();
+    expect(choices).toMatchObject({
+      tenantId,
+      takeover: false,
+      rooms: ['camera 1', 'camera 2'],
+      busyRooms: [],
+      value: {
+        name: 'Persona uno',
+        room: 'camera 1',
+        from: '2026-10',
+        rent: 40000,
+        forfait: 0,
+        card: {},
+      },
+    });
+    expect(await tenantEditChoices(t.store, id, 'nessuno')).toBeUndefined();
+  });
+
+  it('saves name, stay and personal data, keeping the rest, and says when nothing changed', async () => {
+    const { t, id, tenantId, choices } = await withTenant();
+    const out = await saveTenantEdit(io(t), id, tenantId, {
+      ...choices.value,
+      name: 'Persona uno bis',
+      room: 'camera 2',
+      to: month('2027-06'),
+      rent: euro(42000),
+      deposit: euro(80000),
+      card: { taxCode: 'CODICE', idDocument: { number: 'N1', expiresOn: '2030-01-31' as ISODate } },
+    });
+    expect(out).toEqual({
+      ok: true,
+      text: 'Persona uno bis: modifiche salvate. Si annullano da Notifiche.',
+    });
+    expect(await stayOf(t, tenantId)).toMatchObject({
+      room: 'camera 2',
+      from: '2026-10',
+      to: '2027-06',
+      monthlyRent: 42000,
+      monthlyForfait: 0,
+      expectedDeposit: 80000,
+    });
+    const again = await tenantEditChoices(t.store, id, tenantId);
+    expect(again?.value.name).toBe('Persona uno bis');
+    expect(again?.value.card).toEqual({
+      taxCode: 'CODICE',
+      idDocument: { number: 'N1', expiresOn: '2030-01-31' },
+    });
+    // The contract still lists the stay.
+    expect((await contractOf(t, id))[0]?.tenancyIds).toContain(choices.tenancyId);
+    if (again === undefined) throw new Error('gone');
+    expect(await saveTenantEdit(io(t), id, tenantId, again.value)).toEqual({
+      ok: true,
+      text: 'Niente da salvare: i dati sono già questi.',
+    });
+  });
+
+  it('is taken back from Notifiche, one operation at a time', async () => {
+    const { t, id, tenantId, choices } = await withTenant();
+    await saveTenantEdit(io(t), id, tenantId, {
+      ...choices.value,
+      rent: euro(41000),
+      card: { residence: 'Residenza' },
+    });
+    const ops = (await recentOperations(t.store, 2)).filter((o) => o.undoable);
+    expect(ops).toHaveLength(2);
+    for (const op of ops) {
+      expect(undoWrote(await undoAutomatic(t.store, op.id, io(t)))).toBe(true);
+    }
+    expect((await stayOf(t, tenantId))?.monthlyRent).toBe(40000);
+    expect((await tenantEditChoices(t.store, id, tenantId))?.value.card).toEqual({});
+  });
+
+  it('refuses a known name, months out of the contract, emptied personal data', async () => {
+    const { t, id, tenantId, choices } = await withTenant();
+    expect(
+      (
+        await addTenant(io(t), id, {
+          room: 'camera 2',
+          who: { name: 'Persona due' },
+          from: month('2026-11'),
+          rent: euro(35000),
+          forfait: euro(0),
+        })
+      ).ok,
+    ).toBe(true);
+    expect(
+      await saveTenantEdit(io(t), id, tenantId, { ...choices.value, name: 'persona due' }),
+    ).toEqual({
+      ok: false,
+      text: 'C’è già una persona che si chiama persona due: scegli un altro nome.',
+    });
+    expect(
+      await saveTenantEdit(io(t), id, tenantId, { ...choices.value, from: month('2026-09') }),
+    ).toEqual({ ok: false, text: 'Il primo mese è fuori dal contratto di questa presenza.' });
+    expect(
+      await saveTenantEdit(io(t), id, tenantId, { ...choices.value, to: month('2027-10') }),
+    ).toEqual({ ok: false, text: 'camera 1: l’ultimo mese è dopo la fine del contratto.' });
+    const busy = await saveTenantEdit(io(t), id, tenantId, { ...choices.value, room: 'camera 2' });
+    expect(busy.ok).toBe(false);
+    expect(
+      (await saveTenantEdit(io(t), id, tenantId, { ...choices.value, card: { residence: 'R' } }))
+        .ok,
+    ).toBe(true);
+    expect(await saveTenantEdit(io(t), id, tenantId, { ...choices.value, card: {} })).toEqual({
+      ok: false,
+      text: 'I dati personali non si possono togliere tutti: lascia almeno un campo.',
+    });
+  });
+
+  it('takes the name back when the stay is refused', async () => {
+    const { t, id, tenantId, choices } = await withTenant();
+    expect(
+      (
+        await addTenant(io(t), id, {
+          room: 'camera 2',
+          who: { name: 'Persona due' },
+          from: month('2026-11'),
+          rent: euro(35000),
+          forfait: euro(0),
+        })
+      ).ok,
+    ).toBe(true);
+    const out = await saveTenantEdit(io(t), id, tenantId, {
+      ...choices.value,
+      name: 'Nome nuovo',
+      room: 'camera 2',
+    });
+    expect(out.ok).toBe(false);
+    expect(
+      (await loadAll(t.store, 'tenant', TenantSchema)).records.find((p) => p.id === tenantId)?.name,
+    ).toBe('Persona uno');
   });
 });

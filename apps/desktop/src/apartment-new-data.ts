@@ -6,10 +6,12 @@
 import {
   ApartmentSchema,
   BankProfileSchema,
+  ClosedPeriodError,
   ContractSchema,
   InconsistentRecordError,
   NewerDataError,
   TenancySchema,
+  TenantCardSchema,
   TenantSchema,
   UnreadableRecordsError,
   apartmentFolder,
@@ -19,11 +21,12 @@ import {
   saveContract,
   saveTenancy,
   saveTenant,
+  saveTenantCard,
   settlementPeriods,
   undoOperation,
   writesBlocked,
 } from '@bollette/core';
-import type { Apartment, Cents, Contract, YearMonth } from '@bollette/core';
+import type { Apartment, Cents, Contract, TenantCard, YearMonth } from '@bollette/core';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { monthName } from './view-util';
 
@@ -127,6 +130,8 @@ export async function undoable(
     };
   } catch (error) {
     if (error instanceof Refusal) return refused(error.message);
+    // The core's own Italian words: which closed period to reopen first.
+    if (error instanceof ClosedPeriodError) return refused(error.message);
     if (
       error instanceof NewerDataError ||
       error instanceof UnreadableRecordsError ||
@@ -518,4 +523,218 @@ export async function addTenant(
     if (saved.status === 'saved') wrote(saved.operationId);
     return `${name} è in ${stay.room}. Si annulla da Notifiche.`;
   });
+}
+
+/** The personal data of a tenant as the form holds them (R311): every field optional. */
+export type TenantCardFields = Omit<TenantCard, 'id' | 'v' | 'rev' | 'deleted'>;
+
+/** What «Modifica» on the page of a tenant may change (plan 72). */
+export interface TenantEdit {
+  name: string;
+  room?: string;
+  from: YearMonth;
+  /** Absent: until the end of the contract. */
+  to?: YearMonth;
+  rent: Cents;
+  forfait: Cents;
+  deposit?: Cents;
+  card: TenantCardFields;
+}
+
+export interface TenantEditChoices {
+  tenantId: string;
+  /** The stay corrected: the latest of the tenant in the apartment, by first month. */
+  tenancyId: string;
+  /** Part of a takeover: its months and room stay as the takeover wrote them. */
+  takeover: boolean;
+  rooms: string[];
+  /** Rooms with another tenant's stay. */
+  busyRooms: string[];
+  value: TenantEdit;
+}
+
+/** The saved values of a tenant in an apartment; `undefined` when there is no live stay. */
+export async function tenantEditChoices(
+  store: SettlementIo['store'],
+  apartmentId: string,
+  tenantId: string,
+): Promise<TenantEditChoices | undefined> {
+  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === apartmentId,
+  );
+  const tenant = (await loadAll(store, 'tenant', TenantSchema)).records.find(
+    (t) => t.id === tenantId,
+  );
+  const tenancies = (await loadAll(store, 'tenancy', TenancySchema)).records.filter(
+    (t) => t.apartmentId === apartmentId,
+  );
+  const stay = tenancies
+    .filter((t) => t.tenantId === tenantId)
+    .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
+    .at(-1);
+  if (apartment === undefined || tenant === undefined || stay === undefined) return undefined;
+  const rooms =
+    apartment.rooms ?? Array.from({ length: apartment.posti }, (_, i) => `camera ${String(i + 1)}`);
+  const others = new Set(tenancies.filter((t) => t.tenantId !== tenantId).map((t) => t.room));
+  const card = (await loadAll(store, 'tenantCard', TenantCardSchema)).records.find(
+    (c) => c.id === tenantId,
+  );
+  const fields: Partial<TenantCard> = { ...card };
+  delete fields.id;
+  delete fields.v;
+  delete fields.rev;
+  delete fields.deleted;
+  return {
+    tenantId,
+    tenancyId: stay.id,
+    takeover: (await liveContracts(store, apartmentId)).some((c) =>
+      (c.takeovers ?? []).some((t) => t.outTenancyId === stay.id || t.inTenancyId === stay.id),
+    ),
+    rooms,
+    busyRooms: rooms.filter((r) => others.has(r)),
+    value: {
+      name: tenant.name,
+      ...(stay.room === undefined ? {} : { room: stay.room }),
+      from: stay.from,
+      ...(stay.to === undefined ? {} : { to: stay.to }),
+      rent: stay.monthlyRent as Cents,
+      forfait: stay.monthlyForfait as Cents,
+      ...(stay.expectedDeposit === undefined ? {} : { deposit: stay.expectedDeposit as Cents }),
+      card: fields,
+    },
+  };
+}
+
+const sameCard = (a: TenantCardFields, b: TenantCardFields): boolean =>
+  JSON.stringify(TenantCardSchema.parse({ ...a, id: 'x', v: 1, rev: 1 })) ===
+  JSON.stringify(TenantCardSchema.parse({ ...b, id: 'x', v: 1, rev: 1 }));
+
+/**
+ * Saves «Modifica» on the page of a tenant (plan 72): the name, the latest stay in the apartment
+ * and the personal data, one operation each, from what is stored so nothing else is lost. A
+ * refusal takes back what was written. No personal data of the card goes into a message.
+ * shortcut: values are compared with what is stored at save time, not when the panel opened, so a
+ * change made elsewhere meanwhile is replaced; check the opening values if two people edit at once.
+ * shortcut: personal data once saved cannot all be emptied (the core refuses an empty card), so
+ * that is refused; add a way to remove the card when someone needs it.
+ */
+export async function saveTenantEdit(
+  io: SettlementIo,
+  apartmentId: string,
+  tenantId: string,
+  input: TenantEdit,
+): Promise<ActionOutcome> {
+  const { store, profileId, clock, newId } = io;
+  const who = [profileId, clock, newId] as const;
+  let changed = false;
+  const out = await undoable(io, async (wrote, started) => {
+    const choices = await tenantEditChoices(store, apartmentId, tenantId);
+    if (choices === undefined) {
+      return no(
+        'Questo inquilino non ha più una presenza in questo appartamento: ricarica la pagina.',
+      );
+    }
+    const before = choices.value;
+    const stay = (await loadAll(store, 'tenancy', TenancySchema)).records.find(
+      (t) => t.id === choices.tenancyId,
+    );
+    const person = (await loadAll(store, 'tenant', TenantSchema)).records.find(
+      (t) => t.id === tenantId,
+    );
+    if (stay === undefined || person === undefined) return no(CHECK);
+    const name = input.name.trim();
+    const people = (await loadAll(store, 'tenant', TenantSchema)).records;
+    if (people.some((p) => p.id !== tenantId && key(p.name) === key(name))) {
+      no(`C’è già una persona che si chiama ${name}: scegli un altro nome.`);
+    }
+    const moved =
+      input.from !== before.from || input.to !== before.to || input.room !== before.room;
+    if (choices.takeover && moved) {
+      no(
+        'Questa presenza è in un subentro: camera, primo e ultimo mese restano quelli del subentro.',
+      );
+    }
+    const contract = (await liveContracts(store, apartmentId)).find((c) =>
+      (c.tenancyIds ?? []).includes(stay.id),
+    );
+    if (contract !== undefined && moved) {
+      if (input.from < contract.start || input.from > contract.end) {
+        no('Il primo mese è fuori dal contratto di questa presenza.');
+      }
+      if (input.to !== undefined)
+        lastMonth(input.room ?? 'La camera', input.from, input.to, contract.end);
+    }
+    if (input.to !== undefined && input.to < input.from) {
+      no('L’ultimo mese viene prima del primo.');
+    }
+    const emptied = Object.values(input.card).every((v) => v === undefined);
+    const hadCard = Object.values(before.card).some((v) => v !== undefined);
+    if (emptied && hadCard) {
+      no('I dati personali non si possono togliere tutti: lascia almeno un campo.');
+    }
+    started();
+    if (name !== person.name) {
+      const made = await saveTenant(
+        store,
+        {
+          id: tenantId,
+          name,
+          ...(person.language === undefined ? {} : { language: person.language }),
+        },
+        ...who,
+      );
+      if (made !== undefined) {
+        changed = true;
+        wrote(made.id);
+      }
+    }
+    const saved = await saveTenancy(
+      store,
+      {
+        id: stay.id,
+        apartmentId,
+        tenantId,
+        ...(input.room === undefined ? {} : { room: input.room }),
+        from: input.from,
+        ...(input.to === undefined ? {} : { to: input.to }),
+        monthlyRent: input.rent,
+        monthlyForfait: input.forfait,
+        ...(input.deposit === undefined ? {} : { expectedDeposit: input.deposit }),
+      },
+      ...who,
+    );
+    if (saved.status === 'refused') {
+      return no(
+        saved.reason === 'beds-conflict'
+          ? `I posti${saved.month === undefined ? '' : ` di ${monthName(saved.month)}`} non bastano per questa camera.`
+          : saved.reason === 'has-recoveries'
+            ? 'Con questi mesi un recupero di spese resterebbe senza questo inquilino: cambia prima il recupero.'
+            : saved.reason === 'inconsistent-store'
+              ? CHECK
+              : 'Robin non può salvare questa presenza: controlla i campi.',
+      );
+    }
+    if (saved.status === 'saved') {
+      changed = true;
+      wrote(saved.operationId);
+    }
+    if (!emptied && !sameCard(input.card, before.card)) {
+      const card = await saveTenantCard(store, { tenantId, card: input.card }, ...who);
+      if (card.status === 'refused') {
+        return no(
+          card.reason === 'invalid-card'
+            ? 'Controlla i dati personali: il documento vuole almeno il numero.'
+            : CHECK,
+        );
+      }
+      if (card.status === 'saved') {
+        changed = true;
+        wrote(card.operationId);
+      }
+    }
+    return `${name}: modifiche salvate. Si annullano da Notifiche.`;
+  });
+  return out.ok && !changed
+    ? { ok: true, text: 'Niente da salvare: i dati sono già questi.' }
+    : out;
 }

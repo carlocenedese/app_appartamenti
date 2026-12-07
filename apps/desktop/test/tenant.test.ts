@@ -48,6 +48,18 @@ describe('renderTenant', () => {
     expect(outlet.querySelector('.tenant-exit')?.textContent).toContain('da ricevere da Anna');
   });
 
+  it('has «Modifica» only with a folder to write to (plan 72)', () => {
+    renderTenant(outlet, { kind: 'ready', page: page('t4') });
+    expect(outlet.querySelector('.apartment-edit')).toBeNull();
+    const onEdit = vi.fn();
+    renderTenant(outlet, { kind: 'ready', page: page('t4'), onEdit });
+    const edit = outlet.querySelector<HTMLButtonElement>('.tenant-head .apartment-edit');
+    expect(edit?.textContent).toBe('Modifica');
+    expect(edit?.getAttribute('aria-label')).toBe('Modifica Anna V.');
+    edit?.click();
+    expect(onEdit).toHaveBeenCalledOnce();
+  });
+
   it('draws a row of twelve months for each year, each with its sign and its day', () => {
     renderTenant(outlet, { kind: 'ready', page: page('t4') });
     expect(outlet.querySelector('.tenant-months h2')?.textContent).toBe('Mesi di Anna');

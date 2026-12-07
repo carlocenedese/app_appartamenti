@@ -84,6 +84,8 @@ const NEW_APARTMENT = [
   'contract.save',
   'tenant.save',
   'tenancy.save',
+  // The personal data typed in «Modifica» of a tenant (plan 72).
+  'tenant.card',
 ];
 /** A statement imported from «Da rivedere · Movimenti» (plan 71): undone with its movements. */
 const STATEMENT_IMPORT = 'statement.import';
