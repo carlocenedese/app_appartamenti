@@ -130,7 +130,14 @@ describe('pnpm moduli', () => {
         askedFields: 1,
       },
     });
-    const file = join(data, 'Casa-Nord', 'Contratti', 'Anna-Prova', '2026-11-16_promessa.docx');
+    const file = join(
+      data,
+      'Casa-Nord',
+      '2025-26',
+      'Inquilini',
+      'Anna-Prova',
+      '2026-11-16_promessa.docx',
+    );
     const body = readZip(new Uint8Array(readFileSync(file)), inflateRaw).find(
       (e) => e.path === 'word/document.xml',
     );

@@ -35,7 +35,9 @@ const at = (field: string, to: RecordKind | readonly RecordKind[], ids: (string 
 
 /**
  * The matrix of the review: for each kind, the ids its records hold. Kinds absent here point at
- * nothing (`user`, `tenant`, `bankProfile`, `supplierProfile`, `legalRate`, `apartment`).
+ * nothing (`user`, `tenant`, `bankProfile`, `supplierProfile`, `legalRate`, `apartment`). Nor
+ * do `tenantFolder` and `moduleTemplate` (R494): only read from a live stay or apartment, they
+ * never stop the undo of what made the stay, and one left without it is not a problem.
  * `payment.tenantId` names a tenant, not a stay: whether a stay covers it is `tenancyUndoBlockers`.
  */
 const POINTERS: { [K in RecordKind]?: (r: Of<K>) => Pointer[] } = {
@@ -97,6 +99,7 @@ const POINTERS: { [K in RecordKind]?: (r: Of<K>) => Pointer[] } = {
   ],
   payer: (r) => at('tenantId', 'tenant', [r.tenantId]),
   tenantCard: (r) => at('id', 'tenant', [r.id]),
+
   movementClass: (r) => [
     ...at('transactionId', 'transaction', [r.transactionId]),
     ...at('apartmentId', 'apartment', [r.apartmentId]),

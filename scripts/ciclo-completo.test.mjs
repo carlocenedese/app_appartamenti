@@ -1449,7 +1449,8 @@ describe.sequential('ciclo completo: verifiche incrociate', () => {
     const file = join(
       dir,
       'Appartamento-A',
-      'Contratti',
+      '2025-26',
+      'Inquilini',
       'Tizio-Fittizio',
       '2026-10-20_promessa.docx',
     );

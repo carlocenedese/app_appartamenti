@@ -360,7 +360,7 @@ describe('writeModulo (plan 26)', () => {
   });
 
   it('fills a deflated template with the bytes of the command line', async () => {
-    const path = 'Casa-Nord/Contratti/Anna-Prova/2026-11-16_promessa.docx';
+    const path = 'Casa-Nord/2025-26/Inquilini/Anna-Prova/2026-11-16_promessa.docx';
     expect(await writeModulo(store, args)).toEqual({
       status: 'written',
       path,

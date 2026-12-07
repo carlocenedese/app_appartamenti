@@ -42,7 +42,8 @@ export const OPEN_STAY_CALC_VERSIONS: readonly string[] = ['0.1.0', '0.2.0'];
 // filePath and originalName of a TARI instalment and originalName of a bill, handConfirmation.
 // 7: plan 67 (rules 10 and 11 of user1, 4 Dec 2026): `other` and `shares` of a taxPayment, whose
 // `parts` may be empty.
-export const DATA_FORMAT = 7;
+// 8: plan 73 (choices of user1, 7 Dec 2026): the tenantFolder and moduleTemplate records.
+export const DATA_FORMAT = 8;
 
 /**
  * A plain `MAJOR.MINOR.PATCH` version: three numbers without leading zeros, digits `0-9` only

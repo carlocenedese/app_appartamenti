@@ -4,6 +4,7 @@ import {
   ContractSchema,
   TenancySchema,
   TenantSchema,
+  closePeriod,
   loadAll,
   setContractRent,
 } from '@bollette/core';
@@ -431,5 +432,39 @@ describe('«Modifica» on the page of a tenant (plan 72)', () => {
     expect(
       (await loadAll(t.store, 'tenant', TenantSchema)).records.find((p) => p.id === tenantId)?.name,
     ).toBe('Persona uno');
+  });
+});
+
+describe('«Modifica» of a tenant in a closed settlement period (R493)', () => {
+  it('says which period to reopen, and leaves the name as it was', async () => {
+    const t = await openTrialFolder();
+    const closed = await closePeriod(
+      t.store,
+      { apartmentId: 'demo-1', periodLabel: '2025-26' },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    expect(closed.status).toBe('closed');
+    const stay = (await loadAll(t.store, 'tenancy', TenancySchema)).records.find(
+      (s) => s.apartmentId === 'demo-1' && s.from <= '2026-09',
+    );
+    if (stay === undefined) throw new Error('no stay in the closed period');
+    const choices = await tenantEditChoices(t.store, 'demo-1', stay.tenantId);
+    if (choices === undefined) throw new Error('no choices');
+    const before = (await loadAll(t.store, 'tenant', TenantSchema)).records.find(
+      (p) => p.id === stay.tenantId,
+    )?.name;
+    const out = await saveTenantEdit(io(t), 'demo-1', stay.tenantId, {
+      ...choices.value,
+      name: 'Nome cambiato',
+      rent: (choices.value.rent + 100) as Cents,
+    });
+    expect(out.ok).toBe(false);
+    expect(out.text).toContain('2025-26');
+    expect(
+      (await loadAll(t.store, 'tenant', TenantSchema)).records.find((p) => p.id === stay.tenantId)
+        ?.name,
+    ).toBe(before);
   });
 });

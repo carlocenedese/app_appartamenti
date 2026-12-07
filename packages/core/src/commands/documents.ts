@@ -224,7 +224,7 @@ export async function moduleCommand(
   }
   return {
     bytes: result.bytes,
-    path: moduleFilePath(loaded.data.apartment, loaded.data.tenant, input.kind, today.data),
+    path: moduleFilePath(loaded.data, input.kind, today.data),
     body: {
       status: 'written',
       kind: input.kind,

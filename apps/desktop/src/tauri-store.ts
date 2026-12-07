@@ -230,6 +230,31 @@ export class TauriStore implements Store {
   }
 
   /**
+   * Plan 73 (R494): makes the folder `path` with its missing parents. `exists` when a folder is
+   * already there (nothing written); `bad-default-folder` for a file or a link in its place.
+   */
+  async makeFolder(path: string): Promise<'made' | 'exists' | 'bad-default-folder'> {
+    const problem = await this.newFileProblem(path);
+    if (problem === 'bad-default-folder') return problem;
+    const { rel, file } = await this.locate(path);
+    if (problem === 'file-exists') {
+      const cut = file.lastIndexOf(this.sep);
+      const name = file.slice(cut + 1).normalize('NFC');
+      const self = (await this.fs.readDir(file.slice(0, cut))).find(
+        (entry) => entry.name.normalize('NFC') === name,
+      );
+      return self?.isDirectory === true ? 'exists' : 'bad-default-folder';
+    }
+    try {
+      await this.fs.mkdir(file);
+    } catch (error) {
+      // No `cause`: the plugin's message has the absolute path.
+      throw new FileAccessError(rel, accessCode(error));
+    }
+    return 'made';
+  }
+
+  /**
    * Plan 26 (R403): writes `bytes` to the new file `path`, creating its folders; never over
    * anything already there. `file-exists` only for the plugin's EEXIST (`os error 17`, or 80 and
    * 183 on Windows); a write that failed after creating the file is `write-interrupted`: the

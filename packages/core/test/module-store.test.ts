@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { commitChange, loadModuleData, recordPath, writeRecord } from '../src/index';
+import {
+  ModuleTemplateSchema,
+  TenantFolderSchema,
+  commitChange,
+  isoDate,
+  loadAll,
+  loadModuleData,
+  recordPath,
+  saveModuleTemplate,
+  saveTenantFolder,
+  writeRecord,
+} from '../src/index';
 import type { RecordKind } from '../src/index';
 import { clock, ids } from './helpers/income-year';
 import { MemoryStore } from './helpers/memory-store';
@@ -158,5 +169,75 @@ describe('loadModuleData', () => {
       status: 'refused',
       reason: 'inconsistent-store',
     });
+  });
+});
+
+describe('the folder of a stay and the templates of an apartment (R494)', () => {
+  const who = ['user1', clock, ids('op')] as const;
+
+  it('remembers the folder, gives it to the forms, ticks and unticks «Firmato ricevuto»', async () => {
+    const store = await storeWith();
+    const path = 'Casa-Nord/2025-26/Inquilini/Anna-Prova';
+    expect((await saveTenantFolder(store, { tenancyId: 'pres-1', path }, ...who)).status).toBe(
+      'saved',
+    );
+    expect(await saveTenantFolder(store, { tenancyId: 'pres-1', path }, ...who)).toEqual({
+      status: 'unchanged',
+    });
+    const loaded = await loadModuleData(store, { tenancyId: 'pres-1' });
+    expect(loaded.status === 'ok' && loaded.data.folder).toBe(path);
+    const tick = await saveTenantFolder(
+      store,
+      { tenancyId: 'pres-1', signedOn: isoDate('2026-11-20') },
+      ...who,
+    );
+    expect(tick.status).toBe('saved');
+    const read = async () =>
+      (await loadAll(store, 'tenantFolder', TenantFolderSchema)).records.find(
+        (f) => f.id === 'pres-1',
+      );
+    expect(await read()).toMatchObject({ path, signedOn: '2026-11-20', apartmentId: 'apt-nord' });
+    expect(
+      (await saveTenantFolder(store, { tenancyId: 'pres-1', signedOn: null }, ...who)).status,
+    ).toBe('saved');
+    expect((await read())?.signedOn).toBeUndefined();
+    expect((await read())?.path).toBe(path);
+  });
+
+  it('refuses a stay that is not there, or a tick before the folder', async () => {
+    const store = await storeWith();
+    expect(await saveTenantFolder(store, { tenancyId: 'nessuna', path: 'x' }, ...who)).toEqual({
+      status: 'refused',
+      reason: 'unknown-tenancy',
+    });
+    expect(
+      await saveTenantFolder(
+        store,
+        { tenancyId: 'pres-1', signedOn: isoDate('2026-11-20') },
+        ...who,
+      ),
+    ).toEqual({ status: 'refused', reason: 'unknown-tenancy' });
+  });
+
+  it('remembers one template for each kind of form, changed by choosing another', async () => {
+    const store = await storeWith();
+    const save = (kind: 'subentro' | 'conferma-cauzione', path: string) =>
+      saveModuleTemplate(store, { apartmentId: 'apt-nord', kind, path }, ...who);
+    expect((await save('conferma-cauzione', 'Modelli/a.docx')).status).toBe('saved');
+    expect((await save('subentro', 'Modelli/b.docx')).status).toBe('saved');
+    expect(await save('subentro', 'Modelli/b.docx')).toEqual({ status: 'unchanged' });
+    expect((await save('conferma-cauzione', 'Modelli/c.docx')).status).toBe('saved');
+    const [record] = (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records;
+    expect(record?.templates).toEqual({
+      'conferma-cauzione': 'Modelli/c.docx',
+      subentro: 'Modelli/b.docx',
+    });
+    expect(
+      await saveModuleTemplate(
+        store,
+        { apartmentId: 'nessuno', kind: 'subentro', path: 'x.docx' },
+        ...who,
+      ),
+    ).toEqual({ status: 'refused', reason: 'unknown-apartment' });
   });
 });

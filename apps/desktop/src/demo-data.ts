@@ -1081,6 +1081,7 @@ export function demoModules(apartmentId: string): ModulesData {
       apartmentId,
       stays: [],
       forms: MODULE_KINDS.map((kind) => ({ kind, title: MODULE_TITLES[kind] })),
+      templates: {},
     },
   };
 }

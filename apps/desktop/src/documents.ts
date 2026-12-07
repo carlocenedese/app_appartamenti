@@ -246,7 +246,7 @@ export async function prepareModulo(
 
 /**
  * A form of `kind` for the tenancy `tenancyId`, from the Word template at `templatePath` (relative
- * to the picked folder), to `<Appartamento>/Contratti/<Inquilino>/<AAAA-MM-GG>_<modulo>.docx`.
+ * to the picked folder), to `<cartella dell’inquilino>/<AAAA-MM-GG>_<modulo>.docx` (R494).
  * `values` are the fields the app does not know; `today` (`AAAA-MM-GG`) is the caller's clock.
  */
 export function writeModulo(

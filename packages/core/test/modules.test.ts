@@ -13,11 +13,12 @@ import {
   MODULE_KINDS,
   generateModule,
   moduleFilePath,
+  tenantFolderPath,
   moduleValues,
   starterDocx,
 } from '../src/modules';
 import type { ModuleData } from '../src/modules';
-import { isoDate } from '../src/period';
+import { isoDate, yearMonth } from '../src/period';
 import { docx, inflateRaw } from './helpers/docx';
 
 // Invented data: names, codes and amounts of no real person or contract.
@@ -314,18 +315,38 @@ describe('starterDocx', () => {
   });
 });
 
-describe('moduleFilePath', () => {
-  it('puts the document in Contratti, in the tenant folder, with safe names', () => {
-    expect(moduleFilePath(apartment, tenant, 'conferma-disdetta', today)).toBe(
-      'Casa-Nord/Contratti/Anna-Prova/2026-11-16_conferma-disdetta.docx',
+describe('tenantFolderPath and moduleFilePath (R494)', () => {
+  it('puts the folder in Inquilini of the lease year of the first month, beside Excel', () => {
+    // From August 2026 with a start in October: the lease year 2025-26.
+    expect(tenantFolderPath(apartment, tenancy, tenant)).toBe(
+      'Casa-Nord/2025-26/Inquilini/Anna-Prova',
     );
-    expect(moduleFilePath({ name: 'CON' }, { name: 'Zoë: è/ok?' }, 'promessa', today)).toBe(
-      'Appartamento_CON/Contratti/Zoe-e-ok/2026-11-16_promessa.docx',
+    expect(tenantFolderPath(apartment, { from: yearMonth('2026-10') }, tenant)).toBe(
+      'Casa-Nord/2026-27/Inquilini/Anna-Prova',
+    );
+    // A start in January: the label still names two years, as the Excel folder (R480).
+    const january = { ...apartment, annualitaStart: { month: 1, day: 1 } };
+    expect(tenantFolderPath(january, tenancy, tenant)).toBe(
+      'Casa-Nord/2026-27/Inquilini/Anna-Prova',
+    );
+    expect(tenantFolderPath({ ...apartment, name: 'CON' }, tenancy, { name: 'Zoë: è/ok?' })).toBe(
+      'Appartamento_CON/2025-26/Inquilini/Zoe-e-ok',
     );
   });
 
+  it('writes a form in the folder Robin made, else in the one of the stay', () => {
+    expect(moduleFilePath(data, 'conferma-disdetta', today)).toBe(
+      'Casa-Nord/2025-26/Inquilini/Anna-Prova/2026-11-16_conferma-disdetta.docx',
+    );
+    expect(
+      moduleFilePath({ ...data, folder: 'Casa-Nord/X/Inquilini/Anna' }, 'promessa', today),
+    ).toBe('Casa-Nord/X/Inquilini/Anna/2026-11-16_promessa.docx');
+  });
+
   it('gives no path for a tenant name with no ASCII letter or digit', () => {
-    expect(moduleFilePath(apartment, { name: '李 明' }, 'promessa', today)).toBeUndefined();
-    expect(moduleFilePath(apartment, { name: '___' }, 'promessa', today)).toBeUndefined();
+    expect(
+      moduleFilePath({ ...data, tenant: { ...tenant, name: '李 明' } }, 'promessa', today),
+    ).toBeUndefined();
+    expect(tenantFolderPath(apartment, tenancy, { name: '___' })).toBeUndefined();
   });
 });

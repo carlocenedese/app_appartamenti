@@ -2,16 +2,20 @@
  * The data of the forms of one tenancy, read from the store (plan 12, R232). Writes nothing.
  */
 import type { ZodType } from 'zod';
-import { writesBlocked } from './journal';
+import { commitChange, writesBlocked } from './journal';
 import {
   AccountSchema,
   ApartmentSchema,
   ContractSchema,
   TenancySchema,
   TenantCardSchema,
+  ModuleTemplateSchema,
+  TenantFolderSchema,
   TenantSchema,
 } from './model';
-import type { ModuleData } from './modules';
+import type { ModuleData, ModuleKind } from './modules';
+import { recordPath } from './store/records';
+import type { ISODate } from './period';
 import { loadAll } from './store/load';
 import type { Store } from './store/store';
 import { compareText } from './text';
@@ -68,5 +72,112 @@ export async function loadModuleData(
   };
   const [contract] = contracts;
   if (contract !== undefined) data.contract = contract;
+  const folder = (await live('tenantFolder', TenantFolderSchema)).find((f) => f.id === tenancy.id);
+  if (folder !== undefined) data.folder = folder.path;
   return { status: 'ok', data };
+}
+
+export type FolderWriteResult =
+  | { status: 'saved'; operationId: string }
+  | { status: 'unchanged' }
+  | { status: 'refused'; reason: 'inconsistent-store' | 'unknown-tenancy' | 'unknown-apartment' };
+
+/**
+ * Remembers the folder Robin made for the live stay `tenancyId` (plan 73, R494), or the day
+ * «Firmato ricevuto» was ticked (`signedOn`; `null` takes it away). One `tenant.folder`
+ * operation; the same values write nothing. The path is never in the summary.
+ */
+export async function saveTenantFolder(
+  store: Store,
+  input: { tenancyId: string; path?: string; signedOn?: ISODate | null },
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<FolderWriteResult> {
+  if (await writesBlocked(store)) return { status: 'refused', reason: 'inconsistent-store' };
+  const tenancy = (await loadAll(store, 'tenancy', TenancySchema)).records.find(
+    (t) => t.id === input.tenancyId,
+  );
+  if (tenancy === undefined) return { status: 'refused', reason: 'unknown-tenancy' };
+  const before = (
+    await loadAll(store, 'tenantFolder', TenantFolderSchema, { includeDeleted: true })
+  ).records.find((f) => f.id === tenancy.id);
+  const live = before?.deleted === true ? undefined : before;
+  const path = input.path ?? live?.path;
+  if (path === undefined) return { status: 'refused', reason: 'unknown-tenancy' };
+  const signedOn = input.signedOn === undefined ? live?.signedOn : (input.signedOn ?? undefined);
+  const after = TenantFolderSchema.parse({
+    id: tenancy.id,
+    v: 1,
+    rev: (before?.rev ?? 0) + 1,
+    apartmentId: tenancy.apartmentId,
+    path,
+    ...(signedOn === undefined ? {} : { signedOn }),
+  });
+  if (live !== undefined && live.path === after.path && live.signedOn === after.signedOn) {
+    return { status: 'unchanged' };
+  }
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'tenant.folder',
+      apartmentId: tenancy.apartmentId,
+      summary:
+        input.signedOn === undefined
+          ? 'Cartella dell’inquilino.'
+          : input.signedOn === null
+            ? 'Tolto «Firmato ricevuto».'
+            : 'Firmato ricevuto.',
+      changes: [{ path: recordPath('tenantFolder', after.id), before, after }],
+    },
+    clock,
+    newId,
+  );
+  return { status: 'saved', operationId: operation.id };
+}
+
+/**
+ * Remembers the owners' Word template of `kind` for the apartment (plan 73, R494): chosen once,
+ * changed by choosing another. One `module.template` operation; the same path writes nothing.
+ */
+export async function saveModuleTemplate(
+  store: Store,
+  input: { apartmentId: string; kind: ModuleKind; path: string },
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<FolderWriteResult> {
+  if (await writesBlocked(store)) return { status: 'refused', reason: 'inconsistent-store' };
+  if (
+    !(await loadAll(store, 'apartment', ApartmentSchema)).records.some(
+      (a) => a.id === input.apartmentId,
+    )
+  ) {
+    return { status: 'refused', reason: 'unknown-apartment' };
+  }
+  const before = (
+    await loadAll(store, 'moduleTemplate', ModuleTemplateSchema, { includeDeleted: true })
+  ).records.find((t) => t.id === input.apartmentId);
+  const templates = before?.deleted === true ? {} : (before?.templates ?? {});
+  if (templates[input.kind] === input.path) return { status: 'unchanged' };
+  const after = ModuleTemplateSchema.parse({
+    id: input.apartmentId,
+    v: 1,
+    rev: (before?.rev ?? 0) + 1,
+    templates: { ...templates, [input.kind]: input.path },
+  });
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'module.template',
+      apartmentId: input.apartmentId,
+      summary: 'Modello del modulo scelto.',
+      changes: [{ path: recordPath('moduleTemplate', after.id), before, after }],
+    },
+    clock,
+    newId,
+  );
+  return { status: 'saved', operationId: operation.id };
 }

@@ -14,6 +14,7 @@ import {
 } from '../src/modules-data';
 import type { ModuleNeeds, ModulesView } from '../src/modules-data';
 import { TauriStore } from '../src/tauri-store';
+import { ensureTenantFolder } from '../src/tenant-folder-data';
 import { openTrialFolder } from '../src/trial-folder';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -77,7 +78,7 @@ describe('writing a form', () => {
     const values = Object.fromEntries([...result.needs.asked, ADVANCE_NOTE].map((f) => [f, 'x']));
     expect((await createModule({ store }, c, { [ADVANCE_NOTE]: 'x' }, today)).ok).toBe(false);
     const done = await createModule({ store }, c, values, today);
-    expect(done.text).toMatch(/^Modulo salvato in .+\/Contratti\/.+_impegno-canone\.docx\.$/);
+    expect(done.text).toMatch(/^Modulo salvato in .+\/Inquilini\/.+_impegno-canone\.docx\.$/);
     expect((await createModule({ store }, c, values, today)).text).toContain('c’è già');
     // Said before anything is typed too.
     const again = await moduleNeeds(store, c, today);
@@ -121,7 +122,8 @@ describe('writing a form', () => {
     if (!result.ok) throw new Error(result.text);
     const values = Object.fromEntries([...result.needs.asked, ADVANCE_NOTE].map((f) => [f, 'x']));
     expect((await createModule({ store }, c, values, today)).ok).toBe(true);
-    expect((await view()).forms.find((f) => f.kind === c.kind)?.last).toEqual({ on: today });
+    // Folders go by lease year (R494): namesakes share one only within the same year.
+    expect((await view()).forms.find((f) => f.kind === c.kind)?.last).toMatchObject({ on: today });
     await rename(mine, '李');
     const none = await moduleNeeds(store, c, today);
     expect(!none.ok && none.text).toContain('non si ricava una cartella');
@@ -133,6 +135,35 @@ describe('writing a form', () => {
     const result = await moduleNeeds(store, c, today);
     expect(result).toMatchObject({ ok: false });
     expect(!result.ok && result.text).toContain('nota_acconto');
+  });
+});
+
+describe('the folder and the template of an apartment (R494)', () => {
+  it('writes in the folder Robin made, and remembers the template used', async () => {
+    const t = await openTrialFolder();
+    const io = { store: t.store, profileId: t.userId, clock: t.clock, newId: t.newId };
+    const view = async () => {
+      const data = await loadModulesPage(t.store, { apartmentId: FLAT, today });
+      if (data.status !== 'loaded') throw new Error(data.status);
+      return data.view;
+    };
+    expect((await view()).templates).toEqual({});
+    const [stay] = (await view()).stays;
+    const made = await ensureTenantFolder(io, stay?.tenancyId ?? '');
+    if (!made.ok || made.path === undefined) throw new Error(made.text);
+    const c = {
+      kind: 'impegno-canone' as const,
+      tenancyId: stay?.tenancyId ?? '',
+      templatePath: 'Modelli/impegno-canone.docx',
+    };
+    const needs = await moduleNeeds(t.store, c, today);
+    if (!needs.ok) throw new Error(needs.text);
+    const values = Object.fromEntries([...needs.needs.asked, ADVANCE_NOTE].map((f) => [f, 'x']));
+    expect((await createModule(io, c, values, today)).text).toBe(
+      `Modulo salvato in ${made.path}/${today}_impegno-canone.docx.`,
+    );
+    expect((await view()).templates).toEqual({ 'impegno-canone': 'Modelli/impegno-canone.docx' });
+    expect((await view()).forms.find((f) => f.kind === 'impegno-canone')?.last?.on).toBe(today);
   });
 });
 
@@ -205,6 +236,37 @@ describe('renderModules', () => {
     submit();
     await settle();
   };
+
+  it('opens the form asked for from a tenant, with the stay and the template of the apartment', async () => {
+    const actions = {
+      templates: vi.fn(() => Promise.resolve(['M/a.docx', 'M/b.docx'])),
+      needs: vi.fn(() =>
+        Promise.resolve({ ok: true as const, needs: { filled: [], asked: [], note: false } }),
+      ),
+      create: vi.fn(() => Promise.resolve({ ok: true as const, text: 'fatto' })),
+      toast: vi.fn(),
+      reload: vi.fn(),
+    };
+    const outlet = document.createElement('main');
+    document.body.append(outlet);
+    renderModules(outlet, {
+      kind: 'ready',
+      view: { ...view, templates: { 'conferma-cauzione': 'M/b.docx', subentro: 'M/via.docx' } },
+      actions,
+      open: { kind: 'conferma-cauzione', tenancyId: 'p1' },
+    });
+    await settle();
+    expect(q<HTMLSelectElement>('#modulo-inquilino').value).toBe('p1');
+    expect(q<HTMLSelectElement>('#modulo-modello').value).toBe('M/b.docx');
+    expect(q('.payable-panel').textContent).toContain('scegline un altro per cambiarlo');
+    submit();
+    await settle();
+    expect(actions.needs).toHaveBeenCalledWith({
+      kind: 'conferma-cauzione',
+      tenancyId: 'p1',
+      templatePath: 'M/b.docx',
+    });
+  });
 
   it('goes from the tenant and the template to what is missing, and writes it', async () => {
     const actions = ready({ filled: ['inquilino'], asked: ['canone_massimo'], note: false });

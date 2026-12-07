@@ -15,7 +15,13 @@ import './balances.css';
 import './taxes.css';
 import './search.css';
 import './settings.css';
-import { ExtractionResultSchema, rentParts } from '@bollette/core';
+import {
+  ApartmentSchema,
+  ExtractionResultSchema,
+  apartmentFolder,
+  loadAll,
+  rentParts,
+} from '@bollette/core';
 import type { ISODate, ModuleKind, Store, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
@@ -131,6 +137,7 @@ import {
 import { apartmentEditPanel, tenantAddPanel, tenantEditPanel } from './apartment-new';
 import { depositStatement, loadTakeover, registerTakeover } from './takeover-data';
 import { loadTenantPage } from './tenant-data';
+import { ensureNewFolders, ensureTenantFolder, stayFolder } from './tenant-folder-data';
 import { readOnce } from './read-cache';
 import type { TenantPageData } from './tenant-data';
 import type { TenantsData } from './tenants-data';
@@ -747,7 +754,10 @@ export async function showShellDemo(): Promise<void> {
           : {
               add: {
                 choices: () => newApartmentChoices(io.store),
-                create: (input) => createApartment(io, input),
+                create: (input) =>
+                  createApartment(io, input).then(async (out) =>
+                    withFolders(io, out, await apartmentNamed(io, input.name)),
+                  ),
                 toast,
                 reload: () => load(),
               },
@@ -1087,6 +1097,24 @@ export async function showShellDemo(): Promise<void> {
     );
   };
 
+  /** After a write that adds stays: their folders (R494), said after what was written. */
+  const withFolders = async (
+    io: SettlementIo,
+    out: ActionOutcome,
+    apartmentId: string | undefined,
+  ): Promise<ActionOutcome> => {
+    if (!out.ok || apartmentId === undefined) return out;
+    const problem = await ensureNewFolders(io, apartmentId, now().today.slice(0, 7) as YearMonth);
+    return problem === undefined ? out : { ok: true, text: `${out.text} ${problem}` };
+  };
+  const apartmentNamed = async (io: SettlementIo, name: string): Promise<string | undefined> =>
+    // The folder name is unique among apartments (createApartment refuses two alike).
+    (await loadAll(io.store, 'apartment', ApartmentSchema)).records.find(
+      (a) =>
+        apartmentFolder(a.name).toLocaleLowerCase('it') ===
+        apartmentFolder(name).toLocaleLowerCase('it'),
+    )?.id;
+
   // «Scheda inquilino»: read each time.
   let tenantTurn = 0;
   const showTenant = (outlet: HTMLElement, apartmentId: string, tenantId: string): void => {
@@ -1105,16 +1133,17 @@ export async function showShellDemo(): Promise<void> {
     tenantOf(apartmentId, tenantId, read)
       .then(async (result) => {
         if (io === undefined || read === undefined || result.status !== 'loaded')
-          return [result, undefined, undefined] as const;
+          return [result, undefined, undefined, undefined] as const;
         const leaving = result.page.situation === 'uscita' || result.page.situation === 'uscito';
         return [
           result,
           await loadTakeover(read, query, leaving),
           await paymentsOf(apartmentId, read),
+          await stayFolder(io.store, apartmentId, tenantId).catch(() => undefined),
         ] as const;
       })
       .then(
-        ([result, takeover, payments]) =>
+        ([result, takeover, payments, folder]) =>
           draw(
             result.status === 'loaded'
               ? {
@@ -1124,13 +1153,38 @@ export async function showShellDemo(): Promise<void> {
                   ...(io === undefined
                     ? {}
                     : { onEdit: () => editTenant(outlet, apartmentId, tenantId) }),
+                  ...(io === undefined || folder === undefined
+                    ? {}
+                    : {
+                        folder: {
+                          ...(folder.path === undefined ? {} : { path: folder.path }),
+                          make: () => ensureTenantFolder(io, folder.tenancyId),
+                          prepare: () => {
+                            moduleToOpen = {
+                              apartmentId,
+                              kind: folder.takeover ? 'subentro' : 'conferma-cauzione',
+                              tenancyId: folder.tenancyId,
+                            };
+                            location.hash = routeHash({
+                              page: 'appartamento',
+                              apartmentId,
+                              tab: 'moduli',
+                            });
+                          },
+                          toast,
+                          reload: () => load(),
+                        },
+                      }),
                   ...(io === undefined || takeover === undefined
                     ? {}
                     : {
                         takeover: {
                           data: takeover,
                           actions: {
-                            register: (form) => registerTakeover(io, form),
+                            register: (form) =>
+                              registerTakeover(io, form).then((out) =>
+                                withFolders(io, out, apartmentId),
+                              ),
                             statement: (extraCharges) =>
                               depositStatement(io.store, { ...query, extraCharges }),
                             toast,
@@ -1239,9 +1293,13 @@ export async function showShellDemo(): Promise<void> {
     );
   };
 
+  // «Prepara il modulo» on the page of a tenant: the form to open when «Moduli» is drawn (R494).
+  let moduleToOpen: { apartmentId: string; kind: ModuleKind; tenancyId: string } | undefined;
   let modulesTurn = 0;
   const showModules = (outlet: HTMLElement, apartmentId: string, focus?: ModuleKind): void => {
     const mine = (modulesTurn += 1);
+    const open = moduleToOpen?.apartmentId === apartmentId ? moduleToOpen : undefined;
+    moduleToOpen = undefined;
     const draw = (state: ModulesState): void => {
       if (mine === modulesTurn && outlet.isConnected) renderModules(outlet, state);
     };
@@ -1260,6 +1318,7 @@ export async function showShellDemo(): Promise<void> {
             kind: 'ready',
             view: result.view,
             ...(focus === undefined ? {} : { focus }),
+            ...(open === undefined ? {} : { open: { kind: open.kind, tenancyId: open.tenancyId } }),
             actions: {
               templates: () => (io === undefined ? Promise.resolve([]) : moduleTemplates(io.store)),
               needs: (choice) =>
@@ -1354,7 +1413,12 @@ export async function showShellDemo(): Promise<void> {
       (choices, io, close) =>
         tenantAddPanel(
           { people: choices.people, rooms: choices.apartment.rooms, busyRooms: choices.busyRooms },
-          { add: (stay) => addTenant(io, apartmentId, stay), toast, reload: () => load() },
+          {
+            add: (stay) =>
+              addTenant(io, apartmentId, stay).then((out) => withFolders(io, out, apartmentId)),
+            toast,
+            reload: () => load(),
+          },
           close,
         ),
     );

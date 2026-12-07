@@ -26,7 +26,14 @@ export type ModulesState =
   | { kind: 'loading' }
   | Extract<HomeState, { kind: 'error' }>
   | { kind: 'missing' }
-  | { kind: 'ready'; view: ModulesView; actions: ModulesActions; focus?: ModuleKind };
+  | {
+      kind: 'ready';
+      view: ModulesView;
+      actions: ModulesActions;
+      focus?: ModuleKind;
+      /** Opens «Prepara» of `kind` for this stay at once (from the page of a tenant, R494). */
+      open?: { kind: ModuleKind; tenancyId: string };
+    };
 
 type Form = ModulesView['forms'][number];
 type Ready = Extract<ModulesState, { kind: 'ready' }>;
@@ -36,7 +43,7 @@ const ADVANCE = 'acconto_spese_mensile';
 const WHEN: Record<ModuleKind, string> = {
   promessa: 'Un nuovo inquilino ferma la camera, prima della firma',
   subentro: 'Un nuovo inquilino prende il posto di chi esce',
-  'conferma-cauzione': 'Rinnovo: la caparra di prima fa da garanzia',
+  'conferma-cauzione': 'Un nuovo inquilino versa la caparra, o in un rinnovo la conferma',
   'impegno-canone': 'Rinnovo: canone massimo della camera per l’anno dopo',
   'aumento-prezzi': 'Rinnovo con canoni nuovi',
   'conferma-disdetta': 'Un inquilino esce prima della scadenza',
@@ -150,20 +157,26 @@ function choicePanel(
     'modulo-inquilino',
     'Inquilino',
     [['', 'Scegli'], ...view.stays.map((s) => [s.tenancyId, stayLabel(s)] as const)],
-    '',
+    state.open?.kind === form.kind ? state.open.tenancyId : '',
     { required: true },
   );
+  // The template of this apartment, chosen once (R494): another one here replaces it.
+  const remembered = view.templates[form.kind];
   const template = selectField(
     'modulo-modello',
     'Modello Word',
     [['', 'Scegli'], ...templates.map((path) => [path, path] as const)],
-    '',
+    remembered !== undefined && templates.includes(remembered) ? remembered : '',
     {
       required: true,
       help:
         templates.length === 0
           ? 'Nella cartella del gruppo non c’è nessun file .docx: mettilo lì e riapri.'
-          : 'Un vostro file .docx della cartella del gruppo, con i segnaposto come {{inquilino}}.',
+          : remembered === undefined
+            ? 'Un vostro file .docx della cartella del gruppo, con i segnaposto come {{inquilino}}. Robin lo ricorda per questo appartamento.'
+            : templates.includes(remembered)
+              ? 'Il modello usato l’ultima volta per questo appartamento: scegline un altro per cambiarlo.'
+              : `Il modello usato l’ultima volta (${remembered}) non c’è più: scegline un altro.`,
     },
   );
   let step: HTMLElement | undefined;
@@ -227,6 +240,7 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
   }
   const { view, actions } = state;
   let back: HTMLElement | undefined;
+  let autoOpen: HTMLButtonElement | undefined;
   // The last «Prepara» wins: the folder of the one before may be read after it.
   let turn = 0;
   const slot = el('div', 'payables-slot');
@@ -283,6 +297,7 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
           });
       });
       if (state.focus === form.kind) back = open;
+      if (state.open?.kind === form.kind) autoOpen = open;
       row.append(open);
     }
     list.append(row);
@@ -290,8 +305,9 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
   const notes = [
     view.stays.length === 0
       ? 'Per preparare un modulo serve almeno un inquilino in questo appartamento.'
-      : 'Il file va nella cartella Contratti dell’appartamento, in quella dell’inquilino. Solo Word: il PDF si fa da lì.',
+      : 'Il file va nella cartella dell’inquilino: <annualità>/Inquilini/<nome>. Solo Word: il PDF si fa da lì.',
   ].map((note) => el('p', 'page-note', note));
   outlet.replaceChildren(slot, list, ...notes);
   back?.focus();
+  autoOpen?.click();
 }

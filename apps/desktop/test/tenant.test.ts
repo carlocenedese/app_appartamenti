@@ -60,6 +60,40 @@ describe('renderTenant', () => {
     expect(onEdit).toHaveBeenCalledOnce();
   });
 
+  it('shows the folder of the stay, or makes it, and opens the form of the deposit (plan 73)', async () => {
+    const folder = {
+      make: vi.fn(() => Promise.resolve({ ok: true as const, text: 'Cartella pronta.' })),
+      prepare: vi.fn(),
+      toast: vi.fn(),
+      reload: vi.fn(),
+    };
+    renderTenant(outlet, { kind: 'ready', page: page('t4'), folder });
+    const card = outlet.querySelector('.tenant-folder');
+    expect(card?.querySelector('h2')?.textContent).toBe('Cartella e moduli');
+    expect(card?.textContent).toContain('Robin non ha ancora creato la cartella');
+    const make = [...(card?.querySelectorAll('button') ?? [])].find(
+      (b) => b.textContent === 'Crea la cartella',
+    );
+    make?.click();
+    expect(make?.disabled).toBe(true);
+    await vi.waitFor(() => expect(folder.reload).toHaveBeenCalled());
+    expect(folder.toast).toHaveBeenCalledWith('Cartella pronta.');
+    renderTenant(outlet, {
+      kind: 'ready',
+      page: page('t4'),
+      folder: { ...folder, path: 'Casa/2026-27/Inquilini/Anna' },
+    });
+    expect(outlet.querySelector('.tenant-folder code')?.textContent).toBe(
+      'Casa/2026-27/Inquilini/Anna',
+    );
+    [...outlet.querySelectorAll<HTMLButtonElement>('.tenant-folder button')]
+      .find((b) => b.textContent === 'Prepara il modulo caparra')
+      ?.click();
+    expect(folder.prepare).toHaveBeenCalledOnce();
+    renderTenant(outlet, { kind: 'ready', page: page('t4') });
+    expect(outlet.querySelector('.tenant-folder')).toBeNull();
+  });
+
   it('draws a row of twelve months for each year, each with its sign and its day', () => {
     renderTenant(outlet, { kind: 'ready', page: page('t4') });
     expect(outlet.querySelector('.tenant-months h2')?.textContent).toBe('Mesi di Anna');
