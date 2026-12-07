@@ -207,8 +207,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/core
       '@tauri-apps/api':
-        specifier: 2.13.0
-        version: 2.13.0
+        specifier: 2.12.5
+        version: 2.12.5
       '@tauri-apps/plugin-dialog':
         specifier: 2.9.0
         version: 2.9.0
