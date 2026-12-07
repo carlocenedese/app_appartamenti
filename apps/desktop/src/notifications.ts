@@ -86,6 +86,9 @@ const NEW_APARTMENT = [
   'tenancy.save',
   // The personal data typed in «Modifica» of a tenant (plan 72).
   'tenant.card',
+  // The folder of a stay, «Firmato ricevuto» and the template of a form (plan 73, R495).
+  'tenant.folder',
+  'module.template',
 ];
 /** A statement imported from «Da rivedere · Movimenti» (plan 71): undone with its movements. */
 const STATEMENT_IMPORT = 'statement.import';

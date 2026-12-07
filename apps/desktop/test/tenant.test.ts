@@ -94,6 +94,43 @@ describe('renderTenant', () => {
     expect(outlet.querySelector('.tenant-folder')).toBeNull();
   });
 
+  it('lists the form of the deposit and the signed one, with «Firmato ricevuto» (plan 73b)', async () => {
+    const markSigned = vi.fn(() => Promise.resolve({ ok: true as const, text: 'Segnato.' }));
+    const folder = {
+      path: 'Casa/2026-27/Inquilini/Anna',
+      make: vi.fn(),
+      prepare: vi.fn(),
+      toast: vi.fn(),
+      reload: vi.fn(),
+      markSigned,
+    };
+    renderTenant(outlet, { kind: 'ready', page: page('t4'), folder });
+    const rows = () => [...outlet.querySelectorAll('.tenant-docs li')].map((li) => li.textContent);
+    expect(rows()).toEqual(['Modulo caparra: da preparare', 'Modulo firmato: manca']);
+    const box = outlet.querySelector<HTMLInputElement>('.tenant-docs input[type=checkbox]');
+    expect(box?.checked).toBe(false);
+    box?.click();
+    await vi.waitFor(() => expect(folder.reload).toHaveBeenCalled());
+    expect(markSigned).toHaveBeenCalledWith(true);
+    renderTenant(outlet, {
+      kind: 'ready',
+      page: page('t4'),
+      folder: { ...folder, formFile: '2026-11-03_conferma-cauzione.docx', signedOn: '2026-11-20' },
+    });
+    expect(rows()).toEqual([
+      'Modulo caparra: 2026-11-03_conferma-cauzione.docx',
+      'Modulo firmato: ricevuto il 20/11/2026',
+    ]);
+    expect(outlet.querySelector<HTMLInputElement>('.tenant-docs input')?.checked).toBe(true);
+    renderTenant(outlet, {
+      kind: 'ready',
+      page: page('t4'),
+      folder: { ...folder, signedFile: 'Caparra firmato.pdf' },
+    });
+    expect(rows()[1]).toBe('Modulo firmato: Caparra firmato.pdf');
+    expect(outlet.querySelector('.tenant-docs input')).toBeNull();
+  });
+
   it('draws a row of twelve months for each year, each with its sign and its day', () => {
     renderTenant(outlet, { kind: 'ready', page: page('t4') });
     expect(outlet.querySelector('.tenant-months h2')?.textContent).toBe('Mesi di Anna');

@@ -49,6 +49,14 @@ export interface FolderActions {
   prepare: () => void;
   toast: (text: string) => void;
   reload: () => void;
+  /** The latest form of the deposit in the folder (plan 73b). */
+  formFile?: string;
+  /** A signed PDF found in the folder: no checkbox then. */
+  signedFile?: string;
+  /** «Firmato ricevuto» ticked by hand. */
+  signedOn?: string;
+  /** Ticks or takes away «Firmato ricevuto»; absent: no checkbox. */
+  markSigned?: (on: boolean) => Promise<ActionOutcome>;
 }
 
 /** «Cartella e moduli»: where the documents of the stay go, and the form of the deposit. */
@@ -81,9 +89,53 @@ function folderCard(folder: FolderActions): HTMLElement {
     where.append(el('code', '', folder.path), '.');
     const prepare = button('Prepara il modulo caparra', folder.prepare);
     prepare.className = 'btn btn-secondary';
-    box.append(where, prepare);
+    box.append(where, documentsList(folder), prepare);
   }
   return box;
+}
+
+/** What the stay needs signed: the form of the deposit, then the same form back signed (R495). */
+function documentsList(folder: FolderActions): HTMLElement {
+  const wrap = el('div', 'tenant-docs');
+  const list = el('ul');
+  const form = el('li', '', 'Modulo caparra: ');
+  form.append(folder.formFile === undefined ? 'da preparare' : el('code', '', folder.formFile));
+  const signed = el('li', '', 'Modulo firmato: ');
+  signed.append(
+    folder.signedFile !== undefined
+      ? el('code', '', folder.signedFile)
+      : folder.signedOn === undefined
+        ? 'manca'
+        : `ricevuto il ${day(folder.signedOn)}`,
+  );
+  list.append(form, signed);
+  wrap.append(list);
+  // A signed PDF in the folder settles it: the checkbox is for a paper or a file named otherwise.
+  const { markSigned } = folder;
+  if (folder.signedFile === undefined && markSigned !== undefined) {
+    const label = el('label', 'tenant-docs-check');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = folder.signedOn !== undefined;
+    box.addEventListener('change', () => {
+      box.disabled = true;
+      markSigned(box.checked).then(
+        (out) => {
+          folder.toast(out.text);
+          if (out.ok) folder.reload();
+          else box.disabled = false;
+        },
+        () => {
+          folder.toast('Non è stato possibile salvare. Riprova tra poco.');
+          box.checked = !box.checked;
+          box.disabled = false;
+        },
+      );
+    });
+    label.append(box, ' Firmato ricevuto');
+    wrap.append(label);
+  }
+  return wrap;
 }
 
 const PROVISIONAL: Signed = ['soon', 'Provvisorio'];
