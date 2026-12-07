@@ -458,6 +458,39 @@ export const TenantCardSchema = RecordBaseSchema.extend({
 }).meta({ description: 'id is the tenant id; personal data, every field optional.' });
 export type TenantCard = z.infer<typeof TenantCardSchema>;
 
+/** The forms of section 26 (plan 12); `MODULE_KINDS` of `modules.ts`. */
+export const MODULE_KIND_VALUES = [
+  'promessa',
+  'subentro',
+  'conferma-cauzione',
+  'impegno-canone',
+  'aumento-prezzi',
+  'conferma-disdetta',
+  'restituzione',
+  'contratto',
+] as const;
+
+/**
+ * The folder of a stay (plan 73, R494): `<Appartamento>/<annualità>/Inquilini/<Inquilino>`,
+ * relative to the shared folder, written once when Robin makes it so a renamed tenant keeps it.
+ * `id` is the tenancy's id. `signedOn`: the day user1 ticked «Firmato ricevuto» (plan 73b).
+ */
+export const TenantFolderSchema = RecordBaseSchema.extend({
+  apartmentId: NonEmptyString,
+  path: NonEmptyString,
+  signedOn: ISODateSchema.optional(),
+}).meta({ description: 'id is the tenancy id; path is relative to the shared folder.' });
+export type TenantFolder = z.infer<typeof TenantFolderSchema>;
+
+/**
+ * The owners' Word templates of an apartment (plan 73, R494): for each kind of form the path of
+ * the `.docx` chosen once, changed by choosing another. `id` is the apartment's id.
+ */
+export const ModuleTemplateSchema = RecordBaseSchema.extend({
+  templates: z.partialRecord(z.enum(MODULE_KIND_VALUES), NonEmptyString),
+}).meta({ description: 'id is the apartment id; templates maps a form kind to a .docx path.' });
+export type ModuleTemplate = z.infer<typeof ModuleTemplateSchema>;
+
 /** `iban:<normalised IBAN>` or `name:<folded name>`: the same form the matcher compares. */
 export const PayerKeySchema = z.string().refine(
   (key) => {
@@ -1875,6 +1908,8 @@ export const recordSchemas = {
   taxConfirmation: TaxConfirmationSchema,
   consumptionSettings: ConsumptionSettingsSchema,
   tenantCard: TenantCardSchema,
+  tenantFolder: TenantFolderSchema,
+  moduleTemplate: ModuleTemplateSchema,
   workspaceSettings: WorkspaceSettingsSchema,
   periodClose: PeriodCloseSchema,
   handConfirmation: HandConfirmationSchema,

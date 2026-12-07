@@ -97,6 +97,11 @@ const POINTERS: { [K in RecordKind]?: (r: Of<K>) => Pointer[] } = {
   ],
   payer: (r) => at('tenantId', 'tenant', [r.tenantId]),
   tenantCard: (r) => at('id', 'tenant', [r.id]),
+  tenantFolder: (r) => [
+    ...at('id', 'tenancy', [r.id]),
+    ...at('apartmentId', 'apartment', [r.apartmentId]),
+  ],
+  moduleTemplate: (r) => at('id', 'apartment', [r.id]),
   movementClass: (r) => [
     ...at('transactionId', 'transaction', [r.transactionId]),
     ...at('apartmentId', 'apartment', [r.apartmentId]),

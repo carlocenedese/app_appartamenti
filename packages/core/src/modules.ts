@@ -8,22 +8,15 @@ import { docxPlaceholders, fillDocx } from './docx';
 import type { DocxRefusal, InflateRaw } from './docx';
 import { formatEuro, cents } from './money';
 import { safeWord } from './proposal';
+import { MODULE_KIND_VALUES } from './model';
 import type { Apartment, Contract, Tenancy, Tenant, TenantCard } from './model';
 import { rentForMonth } from './contract';
+import { annualitaOf } from './period';
 import type { ISODate, YearMonth } from './period';
 import { escapeXml } from './xlsx-write';
 import { zipStored } from './zip';
 
-export const MODULE_KINDS = [
-  'promessa',
-  'subentro',
-  'conferma-cauzione',
-  'impegno-canone',
-  'aumento-prezzi',
-  'conferma-disdetta',
-  'restituzione',
-  'contratto',
-] as const;
+export const MODULE_KINDS = MODULE_KIND_VALUES;
 export type ModuleKind = (typeof MODULE_KINDS)[number];
 
 /** The names of section 26. */
@@ -145,6 +138,8 @@ export interface ModuleData {
   contract?: Contract;
   /** The distinct IBANs of the live accounts of the apartment. */
   ibans: readonly string[];
+  /** The folder Robin made for the stay (R494), if any. */
+  folder?: string;
 }
 
 const day = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
@@ -327,18 +322,36 @@ export function starterDocx(kind: ModuleKind): Uint8Array {
 }
 
 /**
- * Where a generated document goes (sections 20 and 26):
- * `<Appartamento>/Contratti/<Inquilino>/<AAAA-MM-GG>_<modulo>.docx`, with the safe folder names of
- * `apartmentFolder`. `undefined` when the tenant's name has no ASCII letter or digit: no folder
- * name is made up for them (the caller asks for an explicit output). The path holds the tenant's
- * name: never in a log or an output.
+ * The folder of a stay (sections 20 and 31, plan 73, R494):
+ * `<Appartamento>/<annualità>/Inquilini/<Inquilino>`, beside the `Excel` folder of the lease year
+ * of its first month, with the safe names of `apartmentFolder`. `undefined` when the tenant's name
+ * has no ASCII letter or digit: no folder name is made up for them. It holds the tenant's name:
+ * never in a log or an output.
+ */
+export function tenantFolderPath(
+  apartment: Pick<Apartment, 'name' | 'annualitaStart'>,
+  tenancy: Pick<Tenancy, 'from'>,
+  tenant: Pick<Tenant, 'name'>,
+): string | undefined {
+  if (safeWord(tenant.name, '', 60) === '') return undefined;
+  const year = safeWord(
+    annualitaOf(`${tenancy.from}-01` as ISODate, apartment.annualitaStart),
+    'periodo',
+    20,
+  );
+  return `${apartmentFolder(apartment.name)}/${year}/Inquilini/${apartmentFolder(tenant.name)}`;
+}
+
+/**
+ * Where a generated document goes: `<cartella dell'inquilino>/<AAAA-MM-GG>_<modulo>.docx`, in the
+ * folder Robin made for the stay (`folder`, R494) or else in the one `tenantFolderPath` gives.
+ * `undefined` without a folder name.
  */
 export function moduleFilePath(
-  apartment: Pick<Apartment, 'name'>,
-  tenant: Pick<Tenant, 'name'>,
+  data: Pick<ModuleData, 'apartment' | 'tenancy' | 'tenant' | 'folder'>,
   kind: ModuleKind,
   today: ISODate,
 ): string | undefined {
-  if (safeWord(tenant.name, '', 60) === '') return undefined;
-  return `${apartmentFolder(apartment.name)}/Contratti/${apartmentFolder(tenant.name)}/${today}_${kind}.docx`;
+  const folder = data.folder ?? tenantFolderPath(data.apartment, data.tenancy, data.tenant);
+  return folder === undefined ? undefined : `${folder}/${today}_${kind}.docx`;
 }

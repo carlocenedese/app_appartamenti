@@ -14,7 +14,9 @@ import {
   UnreadableRecordsError,
   isFileAccessError,
   loadAll,
-  moduleFilePath,
+  apartmentFolder,
+  tenantFolderPath,
+  TenantFolderSchema,
 } from '@bollette/core';
 import type { ISODate, ModuleKind, YearMonth } from '@bollette/core';
 import { prepareModulo, writeModulo } from './documents';
@@ -56,6 +58,11 @@ export async function loadModulesPage(
     const tenants = new Map(
       (await loadAll(store, 'tenant', TenantSchema)).records.map((t) => [t.id, t] as const),
     );
+    const made = new Map(
+      (await loadAll(store, 'tenantFolder', TenantFolderSchema)).records.map(
+        (f) => [f.id, f.path] as const,
+      ),
+    );
     const stays: ModuleStay[] = [];
     const last = new Map<string, { on: ISODate; tenant?: string }>();
     const folders = new Map<string, Map<string, string>>();
@@ -69,10 +76,15 @@ export async function loadModulesPage(
         from: t.from,
         ...(t.to === undefined ? {} : { to: t.to }),
       });
-      const path = moduleFilePath(apartment, tenant, 'promessa', query.today);
-      const folder = path?.slice(0, path.lastIndexOf('/'));
+      const folder = made.get(t.id) ?? tenantFolderPath(apartment, t, tenant);
       if (folder === undefined) continue;
-      folders.set(folder, (folders.get(folder) ?? new Map()).set(tenant.id, tenant.name));
+      // The forms made before R494 stay in Contratti/<Inquilino>: still counted.
+      for (const where of [
+        folder,
+        `${apartmentFolder(apartment.name)}/Contratti/${apartmentFolder(tenant.name)}`,
+      ]) {
+        folders.set(where, (folders.get(where) ?? new Map()).set(tenant.id, tenant.name));
+      }
     }
     for (const [folder, owners] of folders) {
       const [only] = owners.size === 1 ? owners.values() : [];

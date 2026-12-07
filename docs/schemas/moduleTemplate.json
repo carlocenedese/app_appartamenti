@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "rev": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "deleted": {
+      "type": "boolean"
+    },
+    "templates": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "promessa",
+          "subentro",
+          "conferma-cauzione",
+          "impegno-canone",
+          "aumento-prezzi",
+          "conferma-disdetta",
+          "restituzione",
+          "contratto"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "id",
+    "v",
+    "rev",
+    "templates"
+  ],
+  "description": "id is the apartment id; templates maps a form kind to a .docx path."
+}

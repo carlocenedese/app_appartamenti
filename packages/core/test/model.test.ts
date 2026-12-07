@@ -302,6 +302,13 @@ const validRecords: Record<RecordKind, Record<string, unknown>> = {
   legalRate: { ...base, id: 'tasso-2026', year: '2026', rateBp: 160 },
   consumptionSettings: { ...base, id: 'soglie-consumi', giallo: { consumption: 3000 } },
   tenantCard: { ...base, id: 'ten-1', taxCode: 'CODICE-PROVA' },
+  tenantFolder: {
+    ...base,
+    id: 'ten-1',
+    apartmentId: 'apt-1',
+    path: 'Casa/2026-27/Inquilini/Prova',
+  },
+  moduleTemplate: { ...base, id: 'apt-1', templates: { subentro: 'Modelli/subentro.docx' } },
   workspaceSettings: { ...base, id: 'impostazioni', imuToleranceBp: 100 },
   periodClose: {
     ...base,
@@ -468,6 +475,8 @@ describe('recordSchemas', () => {
         'transaction',
         'user',
         'tenant',
+        'tenantFolder',
+        'moduleTemplate',
         'payer',
         'transfer',
         'imuYear',
