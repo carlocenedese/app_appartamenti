@@ -12,6 +12,8 @@ import { MONTH_SIGNS, NOT_DUE } from './rent';
 import { STATES } from './settlement';
 import { firstName, toWhom } from './settlement-data';
 import type { ActionOutcome } from './settlement-data';
+import { rentFolderField } from './rent-folder';
+import type { RentFolderActions } from './rent-folder';
 import { routeHash } from './shell';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
@@ -57,6 +59,8 @@ export interface FolderActions {
   signedOn?: string;
   /** Ticks or takes away «Firmato ricevuto»; absent: no checkbox. */
   markSigned?: (on: boolean) => Promise<ActionOutcome>;
+  /** Where the owners keep the rents of the apartment (plan 74). */
+  rent?: RentFolderActions;
 }
 
 /** «Cartella e moduli»: where the documents of the stay go, and the form of the deposit. */
@@ -66,6 +70,14 @@ function folderCard(folder: FolderActions): HTMLElement {
   title.id = 'cartella-inquilino';
   box.setAttribute('aria-labelledby', title.id);
   box.append(title);
+  if (folder.path === undefined && folder.rent !== undefined && folder.rent.current === undefined) {
+    // Before any folder: where the owners keep the rents of this apartment (plan 74).
+    box.append(
+      el('p', '', 'Dove tieni gli affitti di questo appartamento?'),
+      rentFolderField(folder.rent),
+    );
+    return box;
+  }
   if (folder.path === undefined) {
     box.append(el('p', 'muted', 'Robin non ha ancora creato la cartella di questa presenza.'));
     const make = button('Crea la cartella', () => {
@@ -91,6 +103,7 @@ function folderCard(folder: FolderActions): HTMLElement {
     prepare.className = 'btn btn-secondary';
     box.append(where, documentsList(folder), prepare);
   }
+  if (folder.rent !== undefined) box.append(rentFolderField(folder.rent));
   return box;
 }
 

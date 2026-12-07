@@ -52,6 +52,8 @@ const FINGERPRINTS: Record<number, string> = {
   7: '4dd2856106ffb5480da6e88fa620e7715dc1f02c333be28f51072b66839acf72',
   // Plan 73 (choices of user1, 7 Dec 2026): tenantFolder and moduleTemplate records.
   8: 'f35be2a57d2389b39793492bb55da8f2589b1b87fc0a2ab893c00909b6eb3a51',
+  // Plan 74 (choice of user1, 7 Dec 2026): the rent folder of an apartment.
+  9: '52573c90c1be93399106d17814d255054aed0033ed129ba40af62cdead5de19c',
 };
 
 const SCHEMAS_DIR = fileURLToPath(new URL('../../../docs/schemas', import.meta.url));

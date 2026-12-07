@@ -526,3 +526,17 @@ describe('pickFolder', () => {
     expect(await pickFolder()).toBeNull();
   });
 });
+
+describe('TauriStore.relativePath (plan 74)', () => {
+  it('gives a path of the group for a folder the dialog picked inside it, NFD or not', () => {
+    const mac = new TauriStore('/Users/u/Gruppo', new MemoryFs());
+    expect(mac.relativePath('/Users/u/Gruppo/Casa [user1]/04.Affitti')).toBe(
+      'Casa [user1]/04.Affitti',
+    );
+    expect(mac.relativePath('/Users/u/Gruppo/Cafe\u0301')).toBe('Café');
+    expect(mac.relativePath('/Users/u/Gruppo')).toBeUndefined();
+    expect(mac.relativePath('/Users/u/Altro/x')).toBeUndefined();
+    const win = new TauriStore('C:\\Users\\u\\Gruppo', new MemoryFs());
+    expect(win.relativePath('c:\\users\\u\\gruppo\\Casa\\Affitti')).toBe('Casa/Affitti');
+  });
+});

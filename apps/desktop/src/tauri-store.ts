@@ -182,16 +182,45 @@ export class TauriStore implements Store {
   }
 
   async list(dir: string): Promise<string[]> {
-    const { file } = await this.locate(dir);
-    if (!(await this.fs.exists(file))) return [];
-    // `file` is below the root, so it has a parent; a file instead of a folder gives [].
-    const cut = file.lastIndexOf(this.sep);
-    const self = (await this.fs.readDir(file.slice(0, cut))).find(
-      (entry) => entry.name === file.slice(cut + 1),
-    );
-    if (!self?.isDirectory) return [];
+    // `''` is refused here as by every other operation: only `listFolders` reads the root.
+    if (dir === '') assertSafeRelPath(dir);
+    return this.names(dir, (entry) => entry.isFile);
+  }
+
+  /** The folders in `dir` (plan 74); `''` is the folder of the group itself. */
+  async listFolders(dir: string): Promise<string[]> {
+    return this.names(dir, (entry) => entry.isDirectory);
+  }
+
+  /** `absolute` as a path of the group, or `undefined` outside it (plan 74). */
+  relativePath(absolute: string): string | undefined {
+    // The dialog may give NFD (macOS) or another case of the drive and folders (Windows).
+    const fold = (p: string): string =>
+      this.sep === '\\' ? p.normalize('NFC').toLowerCase() : p.normalize('NFC');
+    const path = absolute.normalize('NFC');
+    const prefix = `${this.root.normalize('NFC')}${this.sep}`;
+    if (!fold(path).startsWith(fold(prefix))) return undefined;
+    const rel = path.slice(prefix.length).split(this.sep).join('/');
+    return rel === '' ? undefined : rel;
+  }
+
+  private async names(
+    dir: string,
+    keep: (entry: { isFile: boolean; isDirectory: boolean }) => boolean,
+  ): Promise<string[]> {
+    let file = this.root;
+    if (dir !== '') {
+      ({ file } = await this.locate(dir));
+      if (!(await this.fs.exists(file))) return [];
+      // `file` is below the root, so it has a parent; a file instead of a folder gives [].
+      const cut = file.lastIndexOf(this.sep);
+      const self = (await this.fs.readDir(file.slice(0, cut))).find(
+        (entry) => entry.name === file.slice(cut + 1),
+      );
+      if (!self?.isDirectory) return [];
+    }
     const names = (await this.fs.readDir(file))
-      .filter((entry) => entry.isFile)
+      .filter(keep)
       .map((entry) => entry.name.normalize('NFC'))
       .filter((name) => !name.startsWith(TEMP_PREFIX));
     return [...new Set(names)].sort();

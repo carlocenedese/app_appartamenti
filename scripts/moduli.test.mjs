@@ -39,7 +39,7 @@ const RECORDS = [
     },
   ],
   ['tenant', { ...base, id: 'ten-1', name: 'Anna Prova' }],
-  ['tenant', { ...base, id: 'ten-2', name: '李 明' }],
+  ['tenant', { ...base, id: 'ten-2', name: '___' }],
   [
     'tenancy',
     {
@@ -133,10 +133,10 @@ describe('pnpm moduli', () => {
     const file = join(
       data,
       'Casa-Nord',
-      '2025-26',
+      '2025-2026',
       'Inquilini',
-      'Anna-Prova',
-      '2026-11-16_promessa.docx',
+      'Anna Prova',
+      '20261116_Anna Prova__promessa.docx',
     );
     const body = readZip(new Uint8Array(readFileSync(file)), inflateRaw).find(
       (e) => e.path === 'word/document.xml',

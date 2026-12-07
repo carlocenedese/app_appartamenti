@@ -15,6 +15,8 @@ import {
   isFileAccessError,
   loadAll,
   apartmentFolder,
+  leaseYearFolder,
+  moduleFileOf,
   tenantFolderPath,
   ModuleTemplateSchema,
   TenantFolderSchema,
@@ -42,12 +44,12 @@ export interface ModulesView {
   forms: { kind: ModuleKind; title: string; last?: { on: ISODate; tenant?: string } }[];
   /** The template remembered for each kind of form in this apartment (R494). */
   templates: Partial<Record<ModuleKind, string>>;
+  /** Where the owners keep the rents (plan 74); absent: to choose before writing a form. */
+  rentFolder?: string;
 }
 
 export type ModulesData =
   { status: 'loaded'; view: ModulesView } | { status: 'unreachable' | 'unreadable' | 'missing' };
-
-const FILE = /^(\d{4}-\d{2}-\d{2})_([a-z-]+)\.docx$/;
 
 export async function loadModulesPage(
   store: TauriStore,
@@ -67,6 +69,10 @@ export async function loadModulesPage(
         (f) => [f.id, f.path] as const,
       ),
     );
+    const setup = (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records.find(
+      (t) => t.id === apartment.id,
+    );
+    const rent = setup?.rentFolder;
     const stays: ModuleStay[] = [];
     const last = new Map<string, { on: ISODate; tenant?: string }>();
     const folders = new Map<string, Map<string, string>>();
@@ -80,12 +86,14 @@ export async function loadModulesPage(
         from: t.from,
         ...(t.to === undefined ? {} : { to: t.to }),
       });
-      const folder = made.get(t.id) ?? tenantFolderPath(apartment, t, tenant);
+      const folder = made.get(t.id) ?? tenantFolderPath(apartment, t, tenant, rent);
       if (folder === undefined) continue;
-      // The forms made before R494 stay in Contratti/<Inquilino>: still counted.
+      // The forms made before R494 stay in Contratti/<Inquilino>: still counted. The contract of
+      // the lease year is in <anno>/Contratto (plan 74).
       for (const where of [
         folder,
         `${apartmentFolder(apartment.name)}/Contratti/${apartmentFolder(tenant.name)}`,
+        `${rent ?? apartmentFolder(apartment.name)}/${leaseYearFolder(apartment, t.from)}/Contratto`,
       ]) {
         folders.set(where, (folders.get(where) ?? new Map()).set(tenant.id, tenant.name));
       }
@@ -94,22 +102,20 @@ export async function loadModulesPage(
       const [only] = owners.size === 1 ? owners.values() : [];
       // Only a date to show: a folder that cannot be read now stops nothing.
       for (const name of await store.list(folder).catch(() => [])) {
-        const [, on, kind] = FILE.exec(name) ?? [];
-        if (on === undefined || kind === undefined || on <= (last.get(kind)?.on ?? '')) continue;
-        last.set(kind, { on: on as ISODate, ...(only === undefined ? {} : { tenant: only }) });
+        const form = moduleFileOf(name);
+        if (form === undefined || form.on <= (last.get(form.kind)?.on ?? '')) continue;
+        last.set(form.kind, { on: form.on, ...(only === undefined ? {} : { tenant: only }) });
       }
     }
     stays.sort((a, b) => (a.from < b.from ? 1 : a.from > b.from ? -1 : 0));
-    const templates =
-      (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records.find(
-        (t) => t.id === apartment.id,
-      )?.templates ?? {};
+    const templates = setup?.templates ?? {};
     return {
       status: 'loaded',
       view: {
         apartmentId: apartment.id,
         stays,
         templates,
+        ...(rent === undefined ? {} : { rentFolder: rent }),
         forms: MODULE_KINDS.map((kind) => {
           const made = last.get(kind);
           return {
@@ -203,12 +209,19 @@ export async function createModule(
   values: Record<string, string>,
   today: ISODate,
 ): Promise<ActionOutcome> {
+  // Robin's own folder is only for the command line: here the owners choose theirs first (plan 74).
+  const stayOf = (await loadAll(io.store, 'tenancy', TenancySchema)).records.find(
+    (t) => t.id === choice.tenancyId,
+  );
+  const chosen = (await loadAll(io.store, 'moduleTemplate', ModuleTemplateSchema)).records.some(
+    (t) => t.id === stayOf?.apartmentId && t.rentFolder !== undefined,
+  );
+  if (!chosen)
+    return { ok: false, text: 'Scegli prima la cartella degli affitti dell’appartamento.' };
   const result = await writeModulo(io.store, { ...choice, values, today });
   if (result.status !== 'written') return { ok: false, text: refusal(result) };
   // The template used is the one of this apartment from now on (R494); the form is written anyway.
-  const stay = (await loadAll(io.store, 'tenancy', TenancySchema)).records.find(
-    (t) => t.id === choice.tenancyId,
-  );
+  const stay = stayOf;
   if (stay !== undefined && 'profileId' in io) {
     await saveModuleTemplate(
       io.store,
@@ -223,8 +236,7 @@ export async function createModule(
 
 /** The owners' templates: every Word file of the folder but the forms already made. */
 export async function moduleTemplates(store: TauriStore): Promise<string[]> {
-  return (await store.findDocx()).filter((path) => {
-    const [, , kind] = FILE.exec(path.slice(path.lastIndexOf('/') + 1)) ?? [];
-    return !(MODULE_KINDS as readonly (string | undefined)[]).includes(kind);
-  });
+  return (await store.findDocx()).filter(
+    (path) => moduleFileOf(path.slice(path.lastIndexOf('/') + 1)) === undefined,
+  );
 }

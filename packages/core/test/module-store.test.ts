@@ -8,6 +8,7 @@ import {
   loadModuleData,
   recordPath,
   saveModuleTemplate,
+  saveRentFolder,
   saveTenantFolder,
   writeRecord,
 } from '../src/index';
@@ -239,5 +240,32 @@ describe('the folder of a stay and the templates of an apartment (R494)', () => 
         ...who,
       ),
     ).toEqual({ status: 'refused', reason: 'unknown-apartment' });
+  });
+
+  it('remembers the rent folder of an apartment beside its templates (plan 74)', async () => {
+    const store = await storeWith();
+    const rent = 'Casa uno [user1, user2]/04.Affitti e contratti';
+    const save = (path: string) => saveRentFolder(store, { apartmentId: 'apt-nord', path }, ...who);
+    expect((await save(rent)).status).toBe('saved');
+    expect(await save(rent)).toEqual({ status: 'unchanged' });
+    expect(
+      (
+        await saveModuleTemplate(
+          store,
+          { apartmentId: 'apt-nord', kind: 'subentro', path: 'Modelli/b.docx' },
+          ...who,
+        )
+      ).status,
+    ).toBe('saved');
+    const [record] = (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records;
+    expect(record).toMatchObject({ rentFolder: rent, templates: { subentro: 'Modelli/b.docx' } });
+    const loaded = await loadModuleData(store, { tenancyId: 'pres-1' });
+    expect(loaded.status === 'ok' && loaded.data.rentFolder).toBe(rent);
+    expect(await save('../fuori')).toEqual({ status: 'refused', reason: 'bad-path' });
+    expect(await save('_app/dati')).toEqual({ status: 'refused', reason: 'bad-path' });
+    expect(await saveRentFolder(store, { apartmentId: 'nessuno', path: rent }, ...who)).toEqual({
+      status: 'refused',
+      reason: 'unknown-apartment',
+    });
   });
 });

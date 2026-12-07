@@ -1449,10 +1449,10 @@ describe.sequential('ciclo completo: verifiche incrociate', () => {
     const file = join(
       dir,
       'Appartamento-A',
-      '2025-26',
+      '2025-2026',
       'Inquilini',
-      'Tizio-Fittizio',
-      '2026-10-20_promessa.docx',
+      'Tizio Fittizio',
+      '20261020_Tizio Fittizio__promessa.docx',
     );
     const body = readZip(new Uint8Array(readFileSync(file)), inflateRaw).find(
       (e) => e.path === 'word/document.xml',

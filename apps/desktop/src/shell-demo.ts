@@ -137,7 +137,15 @@ import {
 import { apartmentEditPanel, tenantAddPanel, tenantEditPanel } from './apartment-new';
 import { depositStatement, loadTakeover, registerTakeover } from './takeover-data';
 import { loadTenantPage } from './tenant-data';
-import { ensureNewFolders, ensureTenantFolder, markSigned, stayFolder } from './tenant-folder-data';
+import {
+  chooseRentFolder,
+  ensureNewFolders,
+  ensureTenantFolder,
+  markSigned,
+  rentFolderChoices,
+  stayFolder,
+} from './tenant-folder-data';
+import type { RentFolderActions } from './rent-folder';
 import { readOnce } from './read-cache';
 import type { TenantPageData } from './tenant-data';
 import type { TenantsData } from './tenants-data';
@@ -1166,6 +1174,10 @@ export async function showShellDemo(): Promise<void> {
                           markSigned: (on) =>
                             markSigned(io, folder.tenancyId, on ? (now().today as ISODate) : null),
                           make: () => ensureTenantFolder(io, folder.tenancyId),
+                          ...((): { rent?: RentFolderActions } => {
+                            const rent = rentActions(apartmentId, folder.rentFolder, () => load());
+                            return rent === undefined ? {} : { rent };
+                          })(),
                           prepare: () => {
                             moduleToOpen = {
                               apartmentId,
@@ -1300,6 +1312,32 @@ export async function showShellDemo(): Promise<void> {
     );
   };
 
+  // «Cartella degli affitti» of an apartment (plan 74), on the tenant card and in «Moduli».
+  const rentActions = (
+    apartmentId: string,
+    current: string | undefined,
+    reload: () => void,
+  ): RentFolderActions | undefined => {
+    const io = settlementIo;
+    if (io === undefined) return undefined;
+    return {
+      ...(current === undefined ? {} : { current }),
+      choices: () => rentFolderChoices(io.store),
+      choose: (path) => chooseRentFolder(io, apartmentId, path),
+      ...(onDisk
+        ? {
+            pick: async () => {
+              const { pickFolder } = await import('./tauri-store');
+              const picked = await pickFolder();
+              return picked === null ? undefined : (io.store.relativePath(picked) ?? '');
+            },
+          }
+        : {}),
+      toast,
+      reload,
+    };
+  };
+
   // «Prepara il modulo» on the page of a tenant: the form to open when «Moduli» is drawn (R494).
   let moduleToOpen: { apartmentId: string; kind: ModuleKind; tenancyId: string } | undefined;
   let modulesTurn = 0;
@@ -1336,6 +1374,12 @@ export async function showShellDemo(): Promise<void> {
                   : createModule(io, choice, values, today()),
               toast,
               reload: (kind) => showModules(outlet, apartmentId, kind),
+              ...((): { rent?: RentFolderActions } => {
+                const rent = rentActions(apartmentId, result.view.rentFolder, () =>
+                  showModules(outlet, apartmentId),
+                );
+                return rent === undefined ? {} : { rent };
+              })(),
             },
           });
         }

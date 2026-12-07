@@ -141,6 +141,55 @@ describe('renderTenant', () => {
     expect(again?.checked).toBe(false);
   });
 
+  it('asks where the rents are before any folder, then shows it with «Cambia» (plan 74)', async () => {
+    const choose = vi.fn(() => Promise.resolve({ ok: true as const, text: 'Scelta.' }));
+    const rent = {
+      choices: () =>
+        Promise.resolve(['Casa [user1]/04.Affitti e contratti', 'Casa [user1]/03.Contratti']),
+      choose,
+      toast: vi.fn(),
+      reload: vi.fn(),
+    };
+    const folder = { make: vi.fn(), prepare: vi.fn(), toast: vi.fn(), reload: vi.fn(), rent };
+    renderTenant(outlet, { kind: 'ready', page: page('t4'), folder });
+    const card = outlet.querySelector('.tenant-folder');
+    expect(card?.textContent).toContain('Dove tieni gli affitti di questo appartamento?');
+    expect(card?.textContent).not.toContain('Crea la cartella');
+    const select = card?.querySelector('select');
+    await vi.waitFor(() => expect(select?.options).toHaveLength(2));
+    expect(card?.querySelector('label')?.htmlFor).toBe(select?.id);
+    [...(card?.querySelectorAll('button') ?? [])]
+      .find((b) => b.textContent === 'Usa questa cartella')
+      ?.click();
+    expect(choose).toHaveBeenCalledWith('Casa [user1]/04.Affitti e contratti');
+    await vi.waitFor(() => expect(rent.reload).toHaveBeenCalled());
+    renderTenant(outlet, {
+      kind: 'ready',
+      page: page('t4'),
+      folder: { ...folder, rent: { ...rent, current: 'Casa [user1]/03.Contratti' } },
+    });
+    expect(outlet.querySelector('.rent-folder code')?.textContent).toBe(
+      'Casa [user1]/03.Contratti',
+    );
+    expect(outlet.textContent).toContain('Crea la cartella');
+    [...outlet.querySelectorAll<HTMLButtonElement>('.rent-folder button')]
+      .find((b) => b.textContent === 'Cambia')
+      ?.click();
+    await vi.waitFor(() =>
+      expect(outlet.querySelector<HTMLSelectElement>('.rent-folder select')?.value).toBe(
+        'Casa [user1]/03.Contratti',
+      ),
+    );
+    expect(document.activeElement).toBe(outlet.querySelector('.rent-folder select'));
+    [...outlet.querySelectorAll<HTMLButtonElement>('.rent-folder button')]
+      .find((b) => b.textContent === 'Annulla')
+      ?.click();
+    expect(outlet.querySelector('.rent-folder code')?.textContent).toBe(
+      'Casa [user1]/03.Contratti',
+    );
+    expect(document.activeElement?.textContent).toBe('Cambia');
+  });
+
   it('draws a row of twelve months for each year, each with its sign and its day', () => {
     renderTenant(outlet, { kind: 'ready', page: page('t4') });
     expect(outlet.querySelector('.tenant-months h2')?.textContent).toBe('Mesi di Anna');

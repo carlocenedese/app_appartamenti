@@ -488,7 +488,12 @@ export type TenantFolder = z.infer<typeof TenantFolderSchema>;
  */
 export const ModuleTemplateSchema = RecordBaseSchema.extend({
   templates: z.partialRecord(z.enum(MODULE_KIND_VALUES), NonEmptyString),
-}).meta({ description: 'id is the apartment id; templates maps a form kind to a .docx path.' });
+  /** Where the owners keep the rents of the apartment, chosen once (plan 74). */
+  rentFolder: NonEmptyString.optional(),
+}).meta({
+  description:
+    'id is the apartment id; templates maps a form kind to a .docx path; rentFolder is the folder of the rents.',
+});
 export type ModuleTemplate = z.infer<typeof ModuleTemplateSchema>;
 
 /** `iban:<normalised IBAN>` or `name:<folded name>`: the same form the matcher compares. */
