@@ -4,6 +4,8 @@ import type { Cents, YearMonth } from '@bollette/core';
 import { addTenant, createApartment } from '../src/apartment-new-data';
 import type { NewApartment } from '../src/apartment-new-data';
 import { ensureNewFolders, ensureTenantFolder, stayFolder } from '../src/tenant-folder-data';
+import { assessFolder } from '../src/folder-data';
+import { recentOperations, undoAutomatic } from '../src/notifications';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
 
@@ -122,5 +124,27 @@ describe('the folder of a stay (plan 73, R494)', () => {
     expect(await ensureNewFolders(io(t), stay.apartmentId, month('2026-11'))).toBe(
       '1 cartella non è stata creata: creale dalla scheda dell’inquilino.',
     );
+  });
+});
+
+describe('undoing what made a stay with a folder (R494, review)', () => {
+  it('is not stopped by the folder, which stays on the disk', async () => {
+    const { t, stay } = await withFlat();
+    const added = await addTenant(io(t), stay.apartmentId, {
+      room: 'camera 2',
+      who: { name: 'Persona due' },
+      from: month('2026-11'),
+      rent: euro(35000),
+      forfait: euro(0),
+    });
+    expect(added.ok).toBe(true);
+    expect(await ensureNewFolders(io(t), stay.apartmentId, month('2026-11'))).toBeUndefined();
+    // The stay of «Aggiungi inquilino»: written just before the folders.
+    const ops = await recentOperations(t.store, 20);
+    const stayOp = ops.find((o) => o.summary.startsWith('Presenza'));
+    expect(stayOp).toBeDefined();
+    expect(await undoAutomatic(t.store, stayOp?.id ?? '', io(t))).toBe('undone-record');
+    expect(await assessFolder(t.store)).toEqual([]);
+    expect(await t.store.list('Casa-cartelle/2026-27/Inquilini/Persona-due')).toEqual([]);
   });
 });

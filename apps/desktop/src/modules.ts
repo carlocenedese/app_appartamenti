@@ -43,7 +43,7 @@ const ADVANCE = 'acconto_spese_mensile';
 const WHEN: Record<ModuleKind, string> = {
   promessa: 'Un nuovo inquilino ferma la camera, prima della firma',
   subentro: 'Un nuovo inquilino prende il posto di chi esce',
-  'conferma-cauzione': 'Rinnovo: la caparra di prima fa da garanzia',
+  'conferma-cauzione': 'Un nuovo inquilino versa la caparra, o in un rinnovo la conferma',
   'impegno-canone': 'Rinnovo: canone massimo della camera per l’anno dopo',
   'aumento-prezzi': 'Rinnovo con canoni nuovi',
   'conferma-disdetta': 'Un inquilino esce prima della scadenza',

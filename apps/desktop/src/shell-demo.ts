@@ -15,7 +15,13 @@ import './balances.css';
 import './taxes.css';
 import './search.css';
 import './settings.css';
-import { ApartmentSchema, ExtractionResultSchema, loadAll, rentParts } from '@bollette/core';
+import {
+  ApartmentSchema,
+  ExtractionResultSchema,
+  apartmentFolder,
+  loadAll,
+  rentParts,
+} from '@bollette/core';
 import type { ISODate, ModuleKind, Store, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
@@ -1102,8 +1108,12 @@ export async function showShellDemo(): Promise<void> {
     return problem === undefined ? out : { ok: true, text: `${out.text} ${problem}` };
   };
   const apartmentNamed = async (io: SettlementIo, name: string): Promise<string | undefined> =>
-    (await loadAll(io.store, 'apartment', ApartmentSchema)).records.find((a) => a.name === name)
-      ?.id;
+    // The folder name is unique among apartments (createApartment refuses two alike).
+    (await loadAll(io.store, 'apartment', ApartmentSchema)).records.find(
+      (a) =>
+        apartmentFolder(a.name).toLocaleLowerCase('it') ===
+        apartmentFolder(name).toLocaleLowerCase('it'),
+    )?.id;
 
   // «Scheda inquilino»: read each time.
   let tenantTurn = 0;
