@@ -125,11 +125,12 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
       ),
     );
   }
-  // Beside the deposit: the form it was confirmed with is not back signed (plan 75).
+  // Beside the deposit: the form it was confirmed with is not back signed (plan 75). Two words,
+  // no wider than «non impostata»: the column keeps its width (testing of 8 December).
   if (line.unsigned === true) {
     const todo = signOf(['todo', 'Modulo firmato mancante']);
     todo.setAttribute('aria-hidden', 'true');
-    deposit.append(todo, el('span', 'list-detail', 'modulo firmato mancante'));
+    deposit.append(todo, el('span', 'list-detail', 'firma mancante'));
   }
   // A short count goes in the middle (REGOLE §4).
   const notes = el('td', 'state');
