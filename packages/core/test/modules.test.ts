@@ -15,6 +15,7 @@ import {
   MATCH_THRESHOLD,
   freeName,
   formStem,
+  isArchived,
   moduleFileOf,
   signedFileName,
   textScore,
@@ -428,5 +429,19 @@ describe('tenantFolderPath and moduleFilePath (R494, plan 74)', () => {
       moduleFilePath({ ...data, tenant: { ...tenant, name: '___' } }, 'promessa', today),
     ).toBeUndefined();
     expect(tenantFolderPath(apartment, tenancy, { name: '___' })).toBeUndefined();
+  });
+});
+
+describe('_archivio names (plan 77)', () => {
+  it('isArchived', () => {
+    expect(isArchived('Ricevuta proroga_archivio.pdf')).toBe(true);
+    expect(isArchived('X_ARCHIVIO (2).pdf')).toBe(true);
+    expect(isArchived('archivio.pdf')).toBe(false);
+    expect(isArchived('X_archivio_firmato.pdf')).toBe(false);
+  });
+  it('an archived signed form is not a form', () => {
+    expect(
+      moduleFileOf('20260926_Persona uno__cauzione_conferma_firmato_archivio.pdf'),
+    ).toBeUndefined();
   });
 });

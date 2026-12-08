@@ -196,7 +196,7 @@ function signedPart(folder: FolderActions, form: FormLine): HTMLElement {
 }
 
 const NAMING =
-  'Nome giusto: AAAAMMGG_Nome__modulo.pdf, e _firmato alla fine per la copia firmata. Moduli: promessa, subentro, cauzione_conferma, impegno_canone, aumento_prezzi, conferma_disdetta, restituzione.';
+  'Nome giusto: AAAAMMGG_Nome__modulo.pdf, e _firmato alla fine per la copia firmata. Moduli: promessa, subentro, cauzione_conferma, impegno_canone, aumento_prezzi, conferma_disdetta, restituzione. Per conservare un file senza che Robin lo legga: _archivio alla fine del nome.';
 const NOT_A_FORM = 'Non è un modulo';
 
 /** «File da sistemare»: each file with a name out of the schema and the names it could take. */
@@ -221,7 +221,12 @@ function filesToFix(folder: FolderActions, files: FileFixActions): HTMLElement {
       let chosen: string | undefined;
       let picked = false;
       const choices: [string | undefined, string][] = [
-        ...(readable ? suggestions.map((s): [string, string] => [s.name, s.label]) : []),
+        ...(readable
+          ? suggestions.map((s): [string | undefined, string] => [
+              'name' in s ? s.name : undefined,
+              s.label,
+            ])
+          : []),
         [undefined, NOT_A_FORM],
       ];
       choices.forEach(([name, text]) => {

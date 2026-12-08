@@ -438,6 +438,10 @@ export function formStem(form: string): string | undefined {
   return form.replace(/(?:_firmato)?(?: \(\d+\))?\.(?:docx|pdf)$/i, '');
 }
 
+/** A file filed away by the user: the name, without extension, ends in `_archivio` (plan 77). */
+export const isArchived = (name: string): boolean =>
+  /_archivio(?: \(\d+\))?$/i.test(name.replace(/\.[^./]*$/, ''));
+
 /** `<form>.docx|pdf` becomes `<form>_firmato.pdf` (plan 76), from its `formStem`. */
 export function signedFileName(form: string): string {
   return `${formStem(form) ?? form.replace(/\.(?:docx|pdf)$/i, '')}_firmato.pdf`;

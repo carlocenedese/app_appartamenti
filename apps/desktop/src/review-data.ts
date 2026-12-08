@@ -12,6 +12,7 @@ import {
   dismissPendingDocument,
   hashBytes,
   importBill,
+  isArchived,
   loadAll,
   pendingDocuments,
 } from '@bollette/core';
@@ -56,7 +57,7 @@ export async function loadReviewDocs(io: ReviewIo): Promise<ReviewDoc[]> {
   for (const apartment of apartments) {
     const inbox = `${apartmentFolder(apartment.name)}/Da_smistare`;
     for (const name of await store.list(inbox)) {
-      if (!name.toLowerCase().endsWith('.pdf')) continue;
+      if (!name.toLowerCase().endsWith('.pdf') || isArchived(name)) continue;
       const path = `${inbox}/${name}`;
       try {
         const bytes = await store.readBytes(path);

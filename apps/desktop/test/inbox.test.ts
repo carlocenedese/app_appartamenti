@@ -163,6 +163,13 @@ describe('readInbox', () => {
     expect(readPdf).not.toHaveBeenCalled();
   });
 
+  it('never reads a PDF whose name ends in _archivio (plan 77)', async () => {
+    await putPdf('vecchia_archivio.pdf', '%PDF archivio');
+    const result = await run();
+    expect(readPdf).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ registered: [], skipped: [] });
+  });
+
   it('leaves for a person what the core does not register by itself, and skips the rest', async () => {
     await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
     fs.put(`${INBOX}/rotto.pdf`, new TextEncoder().encode('%PDF illeggibile'));
@@ -443,6 +450,19 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     // Read held, but never undone: the reason of an undone registration does not show.
     expect(docs[0]?.reasons.some((r) => r.includes('annullata'))).toBe(false);
     expect((await readJournal(store)).operations).toHaveLength(before);
+  });
+
+  it('never reads a PDF of Da_smistare whose name ends in _archivio (plan 77)', async () => {
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    await store.moveFile(
+      `${FOLDER}/Da_smistare/dubbio.pdf`,
+      `${FOLDER}/Da_smistare/dubbio_archivio.pdf`,
+    );
+    readPdf.mockClear();
+    const [doc] = await loadReviewDocs(io());
+    expect(doc?.problem).toBe('not-found');
+    expect(readPdf).not.toHaveBeenCalled();
   });
 
   it('confirms with the corrections and moves the PDF', async () => {

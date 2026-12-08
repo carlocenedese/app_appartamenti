@@ -12,6 +12,7 @@ import type { Cents, ISODate, ModuleKind, YearMonth } from '@bollette/core';
 import { createApartment } from '../src/apartment-new-data';
 import {
   dismissFile,
+  formLines,
   fileReadable,
   lookAtFolder,
   readSuggestions,
@@ -19,7 +20,7 @@ import {
   suggestionsFor,
   unknownFiles,
 } from '../src/folder-files-data';
-import type { FormLine } from '../src/folder-files-data';
+import type { FormLine, Suggestion } from '../src/folder-files-data';
 import type { FileText, FileTextBackend } from '../src/file-text-tauri';
 import { readJournal } from '@bollette/core';
 import { undoAutomatic, undoWrote } from '../src/notifications';
@@ -214,6 +215,22 @@ describe('the files of a folder (plan 76)', () => {
     expect(unknownFiles(['b.pdf'], {} as never)).toEqual(['b.pdf']);
   });
 
+  it('never flags or reads a name ending in _archivio (plan 77)', () => {
+    const record = { known: [] } as never;
+    expect(unknownFiles(['Ricevuta proroga_archivio.pdf', 'scan.pdf'], record)).toEqual([
+      'scan.pdf',
+    ]);
+    // `…_firmato_archivio.pdf` is not the signed copy
+    const names = [
+      '20260926_Persona uno__cauzione_conferma.docx',
+      '20260926_Persona uno__cauzione_conferma_firmato_archivio.pdf',
+    ];
+    expect(formLines(names, record)[0]?.signedFile).toBeUndefined();
+    expect(
+      formLines(['x_firmato_archivio.pdf', ...names.slice(0, 1)], record)[0]?.signedFile,
+    ).toBeUndefined();
+  });
+
   it('keeps a legacy signed name for the deposit only, and asks for the others', async () => {
     const { t, stay, put } = await setup();
     await put('20261001_Persona uno__cauzione_conferma.docx');
@@ -279,6 +296,7 @@ const line = (kind: ModuleKind, file: string, on = '2026-10-01'): FormLine => ({
   on: on as ISODate,
   needsSignature: true,
 });
+const nameOf = (s: Suggestion): string => ('name' in s ? s.name : '');
 const pdfText = (text: string, source: FileText['source'] = 'pdf'): FileText => ({ text, source });
 
 describe('suggestions (plan 76)', () => {
@@ -293,12 +311,36 @@ describe('suggestions (plan 76)', () => {
     ['restituzione', B],
   ]);
 
+  it('offers the receipt choice first, only for a text layer (plan 77)', () => {
+    const RECEIPT = [
+      'RICEVUTA DI AVVENUTA REGISTRAZIONE CONTRATTI DI LOCAZIONE (mod.RLI12)',
+      'Codice Identificativo del contratto TXX24T123456000AA',
+      "Il contratto e' stato registrato il 29/10/2026 al n. 000001-serie 3T",
+      'Durata dal 01/10/2026 al 30/09/2027  Data di stipula 30/09/2026',
+    ].join('\n');
+    const receipt = { label: 'È la ricevuta di registrazione', dismiss: true };
+    expect(suggestionsFor({ name: 'r.pdf', text: pdfText(RECEIPT) }, forms, texts)[0]).toEqual(
+      receipt,
+    );
+    expect(suggestionsFor({ name: 'r.pdf', text: pdfText(RECEIPT, 'ocr') }, forms, texts)).toEqual(
+      [],
+    );
+    const withForm = suggestionsFor(
+      { name: 'r.pdf', text: pdfText(`${RECEIPT} ${A}`) },
+      forms,
+      texts,
+    );
+    expect(withForm[0]).toEqual(receipt);
+  });
+
   it('orders by score, unsigned first for a full text, signed first for OCR or a shorter file', () => {
     // 30 of the 40 words of B: a score of 0.75, with fewer words than the form.
     const mixed = B.split(' ').slice(0, 30).join(' ');
     const long = `${B} ${A.split(' ').slice(0, 30).join(' ')} ${textOf('yyy', 5)}`;
     const names = (file: FileText) =>
-      suggestionsFor({ name: 'scan.pdf', text: file }, forms, texts).map((s) => s.name);
+      suggestionsFor({ name: 'scan.pdf', text: file }, forms, texts).map((s) =>
+        'name' in s ? s.name : '',
+      );
     expect(names(pdfText(long))).toEqual([
       '20261001_Persona uno__restituzione.pdf',
       '20261001_Persona uno__restituzione_firmato.pdf',
@@ -325,7 +367,7 @@ describe('suggestions (plan 76)', () => {
       line('impegno-canone', '20261105_Persona uno__impegno_canone.docx', '2026-11-05'),
     ];
     expect(
-      suggestionsFor({ name: 'scan 05-11-2026.pdf' }, later, new Map()).map((s) => s.name),
+      suggestionsFor({ name: 'scan 05-11-2026.pdf' }, later, new Map()).map((s) => nameOf(s)),
     ).toEqual([
       '20261105_Persona uno__impegno_canone.pdf',
       '20261105_Persona uno__impegno_canone_firmato.pdf',
@@ -341,8 +383,13 @@ describe('suggestions (plan 76)', () => {
       texts,
       new Set(['20261001_Persona uno__restituzione.pdf']),
     );
-    expect(first?.name).toBe('20261001_Persona uno__restituzione (2).pdf');
-    expect(moduleFileOf(first?.name ?? '')).toMatchObject({ kind: 'restituzione', signed: false });
+    expect(first === undefined ? undefined : nameOf(first)).toBe(
+      '20261001_Persona uno__restituzione (2).pdf',
+    );
+    expect(moduleFileOf(first === undefined ? '' : nameOf(first))).toMatchObject({
+      kind: 'restituzione',
+      signed: false,
+    });
   });
 
   it('keeps the type of a Word file and offers it no signed name (I1)', () => {
@@ -351,7 +398,7 @@ describe('suggestions (plan 76)', () => {
       forms,
       texts,
     );
-    expect(got.map((s) => s.name)).toEqual(['20261001_Persona uno__restituzione.docx']);
+    expect(got.map((s) => nameOf(s))).toEqual(['20261001_Persona uno__restituzione.docx']);
     expect(suggestionsFor({ name: 'vecchio 01-10-2026.doc' }, forms, new Map())).toEqual([]);
   });
 
@@ -390,11 +437,11 @@ describe('suggestions (plan 76)', () => {
       expect(got.length).toBeGreaterThan(0);
       for (const s of got) {
         const kind = c.forms.find((f) => s.label.includes(MODULE_TITLES[f.kind]))?.kind;
-        expect(moduleFileOf(s.name), s.name).toMatchObject({
+        expect(moduleFileOf(nameOf(s)), nameOf(s)).toMatchObject({
           kind,
           signed: s.label.endsWith('firmato'),
         });
-        expect(c.taken ?? []).not.toContain(s.name);
+        expect(c.taken ?? []).not.toContain(nameOf(s));
       }
     }
     expect(
@@ -402,7 +449,7 @@ describe('suggestions (plan 76)', () => {
         { name: 'scan 16-11-2026.pdf' },
         [line('subentro', '2026-11-16_subentro.docx', '2026-11-16')],
         new Map(),
-      ).map((s) => s.name),
+      ).map((s) => nameOf(s)),
     ).toEqual(['20261116__subentro.pdf', '20261116__subentro_firmato.pdf']);
   });
 });
@@ -431,7 +478,7 @@ describe('rename, dismiss and undo (plan 76)', () => {
       stay.id,
       'scan-a1.pdf',
     );
-    expect(suggestions.map((s) => s.name)).toEqual([
+    expect(suggestions.map((s) => nameOf(s))).toEqual([
       '20261001_Persona uno__restituzione.pdf',
       '20261001_Persona uno__restituzione_firmato.pdf',
     ]);

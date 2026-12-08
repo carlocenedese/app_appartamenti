@@ -120,7 +120,9 @@ import type { TaxesData } from './taxes-data';
 import { correctRent, detachRent, loadPayments, registerPayment } from './payment-data';
 import type { PaymentsInput } from './payment-panel';
 import { renderRent } from './rent';
-import { renderTenants } from './tenants';
+import { registrationLines, saveRegistration } from './registration-data';
+import type { RegistrationLine } from './registration-data';
+import { addRegistration, renderTenants } from './tenants';
 import type { TenantsState } from './tenants';
 import { loadTenantsData } from './tenants-data';
 import { renderTenant } from './tenant';
@@ -285,6 +287,20 @@ function demoFolder(
 }
 
 const DEV_ONLY = 'Con i dati fissi non si salva: apri la cartella di prova dall’avviso in alto.';
+
+/** «Registrazione del contratto» with the fixed data: one receipt found, one contract registered. */
+const DEMO_REGISTRATION: RegistrationLine[] = [
+  {
+    contractId: 'demo-contract-old',
+    months: 'ott 2025 – set 2026',
+    registered: { code: 'TXX24T123456000AA', date: '2025-10-20' as ISODate },
+  },
+  {
+    contractId: 'demo-contract',
+    months: 'ott 2026 – set 2027',
+    found: { file: 'ricevuta.pdf', code: 'TXX24T123456000AA', date: '2026-10-29' as ISODate },
+  },
+];
 // Excel and saved messages would land in memory, where nobody can open them (plan 45).
 const NO_FILES =
   'Nella cartella di prova l’Excel e il messaggio non si salvano: si provano nell’app.';
@@ -1599,7 +1615,7 @@ export async function showShellDemo(): Promise<void> {
           return;
         }
         tenantsPeriod.set(apartmentId, result.view.label);
-        draw({
+        const ready: TenantsState = {
           kind: 'ready',
           view: result.view,
           periods: result.periods,
@@ -1610,7 +1626,31 @@ export async function showShellDemo(): Promise<void> {
             tenantsPeriod.set(apartmentId, label);
             showTenants(outlet, apartmentId, true);
           },
-        });
+        };
+        draw(ready);
+        // The receipts are read after the list is drawn: the box comes when they are there.
+        const io = settlementIo;
+        const lines =
+          io === undefined
+            ? Promise.resolve(DEMO_REGISTRATION)
+            : registrationLines(io, fileText, apartmentId, result.view);
+        lines.then(
+          (found) => {
+            // Put into the list as drawn, not drawn again: the focus and the scroll stay.
+            if (mine !== tenantsTurn) return;
+            addRegistration(outlet, {
+              lines: found,
+              save: (id, reg) =>
+                io === undefined
+                  ? Promise.resolve({ ok: false, text: DEV_ONLY })
+                  : saveRegistration(io, id, reg),
+              toast,
+              reload: () => showTenants(outlet, apartmentId),
+            });
+          },
+          // Without the receipts the list stays as it is.
+          () => undefined,
+        );
       },
       () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
     );

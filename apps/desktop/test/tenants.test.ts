@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cents } from '@bollette/core';
-import { renderTenants } from '../src/tenants';
+import { addRegistration, renderTenants } from '../src/tenants';
 import type { PeriodChoice } from '../src/settlement-data';
 import type { TenantLine, TenantsView } from '../src/tenants-data';
 
@@ -212,5 +212,131 @@ describe('renderTenants', () => {
     expect(texts('p.muted')).toEqual([
       'Questo appartamento non ha ancora un periodo: serve un contratto.',
     ]);
+  });
+});
+
+describe('registration box (plan 77)', () => {
+  const CODE = 'TXX24T123456000AA';
+  const ready = (registration: Parameters<typeof renderTenants>[1] & { kind: 'ready' }) =>
+    renderTenants(outlet, registration);
+  const base = {
+    kind: 'ready' as const,
+    view: VIEW,
+    periods: PERIODS,
+    apartmentId: 'a1',
+    onPeriod: vi.fn(),
+  };
+  const box = () => outlet.querySelector<HTMLElement>('.tenants-registration');
+  const rows = () => [...(box()?.querySelectorAll('li') ?? [])].map((li) => li.textContent);
+
+  it('shows a row for each contract: registered, found, not found, no rent folder', () => {
+    ready({
+      ...base,
+      registration: {
+        lines: [
+          {
+            contractId: 'c1',
+            months: 'ott 2025 – set 2026',
+            registered: { code: CODE, date: '2026-10-29' as never },
+          },
+          {
+            contractId: 'c2',
+            months: 'ott 2026 – set 2027',
+            found: { file: 'r.pdf', code: CODE, date: '2026-10-29' as never },
+          },
+          { contractId: 'c3', months: 'ott 2027 – set 2028' },
+          { contractId: 'c4', months: 'ott 2028 – set 2029', noRentFolder: true },
+        ],
+        save: vi.fn(),
+        toast: vi.fn(),
+        reload: vi.fn(),
+      },
+    });
+    expect(box()?.querySelector('h2')?.textContent).toBe('Registrazione del contratto');
+    expect(rows()).toEqual([
+      `ott 2025 – set 2026Registrato il 29/10/2026 · codice ${CODE}`,
+      `ott 2026 – set 2027Trovata la ricevuta r.pdf: codice ${CODE}, registrato il 29/10/2026.Salva nel contratto`,
+      "ott 2027 – set 2028Registrazione: non ancora trovata. Metti la ricevuta dell'Agenzia delle Entrate nella cartella dell'anno.",
+      'ott 2028 – set 2029Scegli la cartella degli affitti per cercare la ricevuta.',
+    ]);
+    // Above the list.
+    const table = outlet.querySelector('.table-wrap');
+    expect(table === null ? 0 : box()?.compareDocumentPosition(table)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it('saves the found receipt with one click: toast and reload, or the button back', async () => {
+    const outcomes = [
+      () => Promise.resolve({ ok: false, text: 'No.' }),
+      () => Promise.reject(new Error('disk')),
+      () => Promise.resolve({ ok: true, text: 'Registrazione salvata.' }),
+    ];
+    const save = vi.fn(() => (outcomes.shift() as () => Promise<{ ok: boolean; text: string }>)());
+    const toast = vi.fn();
+    const reload = vi.fn();
+    ready({
+      ...base,
+      registration: {
+        lines: [
+          {
+            contractId: 'c2',
+            months: 'ott 2026 – set 2027',
+            found: { file: 'r.pdf', code: CODE, date: '2026-10-29' as never },
+          },
+        ],
+        save,
+        toast,
+        reload,
+      },
+    });
+    const go = box()?.querySelector('button');
+    if (go === null || go === undefined) throw new Error('no button');
+    go.click();
+    expect(go.disabled).toBe(true);
+    expect(save).toHaveBeenCalledWith('c2', { code: CODE, date: '2026-10-29' });
+    await vi.waitFor(() => expect(go.disabled).toBe(false));
+    expect(toast).toHaveBeenLastCalledWith('No.');
+    go.click();
+    await vi.waitFor(() => expect(go.disabled).toBe(false));
+    expect(toast).toHaveBeenLastCalledWith('Non è stato possibile salvare. Riprova tra poco.');
+    expect(reload).not.toHaveBeenCalled();
+    go.click();
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(toast).toHaveBeenLastCalledWith('Registrazione salvata.');
+  });
+
+  it('the box arriving late goes above the list and leaves the focus where it was', () => {
+    ready(base);
+    const link = outlet.querySelector<HTMLElement>('.table-wrap a');
+    if (link === null) throw new Error('no link');
+    link.focus();
+    const reg = {
+      lines: [{ contractId: 'c3', months: 'ott 2027 – set 2028' }],
+      save: vi.fn(),
+      toast: vi.fn(),
+      reload: vi.fn(),
+    };
+    addRegistration(outlet, reg);
+    addRegistration(outlet, reg);
+    expect(outlet.querySelectorAll('.tenants-registration')).toHaveLength(1);
+    expect(document.activeElement).toBe(link);
+    expect(outlet.querySelector('.table-wrap a')).toBe(link);
+    expect(box()?.nextElementSibling?.classList.contains('table-wrap')).toBe(true);
+    // A page no longer shown is left alone.
+    outlet.remove();
+    renderTenants(outlet, { kind: 'missing' });
+    addRegistration(outlet, reg);
+    expect(box()).toBeNull();
+  });
+
+  it('has no box without contracts in the period, nor before the lines arrive', () => {
+    ready({
+      ...base,
+      registration: { lines: [], save: vi.fn(), toast: vi.fn(), reload: vi.fn() },
+    });
+    expect(box()).toBeNull();
+    ready(base);
+    expect(box()).toBeNull();
   });
 });

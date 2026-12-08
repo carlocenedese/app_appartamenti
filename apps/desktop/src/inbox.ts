@@ -14,6 +14,7 @@ import {
   UnreadableRecordsError,
   importBill,
   inboxIndex,
+  isArchived,
   isFileAccessError,
   loadAll,
 } from '@bollette/core';
@@ -94,7 +95,9 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
 
   for (const apartment of apartments) {
     const inbox = `${apartmentFolder(apartment.name)}/Da_smistare`;
-    const pdfs = (await store.list(inbox)).filter((name) => name.toLowerCase().endsWith('.pdf'));
+    const pdfs = (await store.list(inbox)).filter(
+      (name) => name.toLowerCase().endsWith('.pdf') && !isArchived(name),
+    );
     for (const name of pdfs) {
       const path = `${inbox}/${name}`;
       let bytes: Uint8Array;

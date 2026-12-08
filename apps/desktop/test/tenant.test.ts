@@ -246,6 +246,32 @@ describe('renderTenant', () => {
     expect(f.rename).not.toHaveBeenCalled();
   });
 
+  it('«È la ricevuta di registrazione» dismisses the file and NAMING ends with _archivio (plan 77)', async () => {
+    const f = files({
+      suggest: vi.fn(() =>
+        Promise.resolve({
+          readable: true,
+          suggestions: [{ label: 'È la ricevuta di registrazione', dismiss: true as const }],
+        }),
+      ),
+    });
+    const folder = renderFiles(f);
+    const radios = await vi.waitFor(() => {
+      const r = outlet.querySelectorAll<HTMLInputElement>('.tenant-files-fix input[type=radio]');
+      expect(r).toHaveLength(2);
+      return r;
+    });
+    expect(outlet.querySelector('.tenant-files-fix')?.textContent).toContain(
+      'Per conservare un file senza che Robin lo legga: _archivio alla fine del nome.',
+    );
+    radios[0]?.click();
+    const go = outlet.querySelector<HTMLButtonElement>('.tenant-files-fix button');
+    expect(go?.textContent).toBe('Conferma');
+    go?.click();
+    await vi.waitFor(() => expect(folder.reload).toHaveBeenCalled());
+    expect(f.dismiss).toHaveBeenCalledWith('scansione 12.pdf');
+  });
+
   it('keeps the card and the file on a refused rename', async () => {
     const f = files({
       rename: vi.fn(() => Promise.resolve({ ok: false as const, text: 'Già c’è.' })),

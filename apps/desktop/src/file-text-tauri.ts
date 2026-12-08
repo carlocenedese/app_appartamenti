@@ -12,9 +12,9 @@ export const FileTextSchema = z.strictObject({
 });
 export type FileText = z.infer<typeof FileTextSchema>;
 
-/** Reads one file by absolute path; rejects with `{ code }`. */
+/** Reads one file by absolute path; rejects with `{ code }`. `ocr: false` reads the text layer only. */
 export interface FileTextBackend {
-  read(absolutePath: string): Promise<FileText>;
+  read(absolutePath: string, options?: { ocr?: boolean }): Promise<FileText>;
 }
 
 /** What a rejection carries: only the code of the Rust command, or `invalid-result`/`internal`. */
@@ -24,13 +24,16 @@ export interface FileTextRefusal {
 
 /** The backend over an `invoke`-like function; tests give a fake one. */
 export function createFileTextBackend(
-  call: (command: string, args: { file: string }) => Promise<string>,
+  call: (command: string, args: { file: string; ocr?: false }) => Promise<string>,
 ): FileTextBackend {
   return {
-    async read(absolutePath) {
+    async read(absolutePath, options) {
       let raw: string;
       try {
-        raw = await call('read_file_text', { file: absolutePath });
+        raw = await call(
+          'read_file_text',
+          options?.ocr === false ? { file: absolutePath, ocr: false } : { file: absolutePath },
+        );
       } catch (error) {
         const code = (error as { code?: unknown } | null)?.code;
         throw { code: typeof code === 'string' ? code : 'internal' } satisfies FileTextRefusal;
