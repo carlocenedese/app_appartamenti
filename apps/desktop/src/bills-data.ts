@@ -250,6 +250,24 @@ export async function loadBillsData(
   }
 }
 
+/**
+ * Reads the period chosen in Bollette, else the one in course (`label`: the one read). A chosen
+ * period no longer there (a contract changed) falls back to the one in course (review A-M2).
+ */
+export async function loadChosenBills(
+  read: (label: string) => Promise<BillsData>,
+  chosen: string | undefined,
+  current: string | undefined,
+): Promise<{ label?: string; data: BillsData }> {
+  if (chosen !== undefined && chosen !== current) {
+    const data = await read(chosen);
+    if (data.status !== 'no-period' || current === undefined) return { label: chosen, data };
+  }
+  return current === undefined
+    ? { data: { status: 'no-period' } }
+    : { label: current, data: await read(current) };
+}
+
 type Months = Pick<Bill, 'periodStart' | 'periodEnd'>;
 const touchesPeriod = (p: Pick<PeriodChoice, 'from' | 'to'>, bill: Months) =>
   p.from <= month(bill.periodEnd) && p.to >= month(bill.periodStart);
@@ -280,15 +298,19 @@ export async function apartmentPeriods(store: Store, apartmentId: string): Promi
   return periodsOf(contracts, apartment.annualitaStart);
 }
 
-/** Whether the settlement period `label` of the apartment is closed now (not reopened). */
-export async function periodClosed(
+/** The settlement periods of the apartment touched by the months of `bill` and closed now. */
+export async function closedPeriodsOf(
   store: Store,
+  periods: readonly Pick<PeriodChoice, 'label' | 'from' | 'to'>[],
   apartmentId: string,
-  label: string,
-): Promise<boolean> {
-  return (await loadAll(store, 'periodClose', PeriodCloseSchema)).records.some(
-    (c) => c.apartmentId === apartmentId && c.periodLabel === label && isLiveClose(c),
+  bill: Months,
+): Promise<string[]> {
+  const closes = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records.filter(
+    (c) => c.apartmentId === apartmentId && isLiveClose(c),
   );
+  return periods
+    .filter((p) => touchesPeriod(p, bill) && closes.some((c) => c.periodLabel === p.label))
+    .map((p) => p.label);
 }
 
 /** A bill outside every settlement period of the apartment, for «Storico». */

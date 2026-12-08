@@ -1,11 +1,12 @@
 // Plan 87, addendum (user1, 8 December 2026, evening): a bill added for a past annualità is shown
 // in that period; in a closed one it goes to the supplementary; outside every period, Storico.
 // Invented data only.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cents, closePeriod, createWorkspace, isoDate, recordPath } from '@bollette/core';
 import { addBill } from '../src/bill-add-data';
 import type { ManualBill } from '../src/bill-add-data';
-import { billPeriod, loadBillsData, outOfPeriods } from '../src/bills-data';
+import { billPeriod, loadBillsData, loadChosenBills, outOfPeriods } from '../src/bills-data';
+import type { BillsData } from '../src/bills-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -134,6 +135,27 @@ describe('addBill and the period of the bill', () => {
       text: 'Bolletta aggiunta. Il conguaglio 2025-26 è chiuso: la bolletta conta nel conguaglio supplementare.',
       period: '2025-26',
     });
+    // Review A-M1: every period the months touch, and nothing for a bill out of the conguaglio.
+    const across = await addBill(
+      io(),
+      'a1',
+      bill('2026-09-01', '2026-10-31'),
+      undefined,
+      '2026-27',
+    );
+    expect(across).toEqual({
+      ok: true,
+      text: 'Bolletta aggiunta. Il conguaglio 2025-26 è chiuso: la bolletta conta nel conguaglio supplementare.',
+      period: '2026-27',
+    });
+    const out = await addBill(
+      io(),
+      'a1',
+      { ...bill('2026-03-01', '2026-03-31'), includedInConguaglio: false },
+      undefined,
+      '2026-27',
+    );
+    expect(out).toEqual({ ok: true, text: 'Bolletta aggiunta.', period: '2025-26' });
   });
 
   it('warns and sends to Storico a bill outside every annualità', async () => {
@@ -159,5 +181,30 @@ describe('addBill and the period of the bill', () => {
     });
     await addBill(io(), 'a1', bill('2026-01-01', '2026-02-28'));
     expect(await outOfPeriods(store, 'a1')).toHaveLength(1);
+  });
+});
+
+describe('loadChosenBills', () => {
+  it('falls back to the period in course when the chosen one is gone (review A-M2)', async () => {
+    const read = vi.fn((label: string): Promise<BillsData> =>
+      Promise.resolve(
+        label === '2026-27'
+          ? { status: 'loaded', list: {} as never, periods: [] }
+          : { status: 'no-period' },
+      ),
+    );
+    expect(await loadChosenBills(read, '2019-20', '2026-27')).toMatchObject({
+      label: '2026-27',
+      data: { status: 'loaded' },
+    });
+    expect(read.mock.calls.map(([l]) => l)).toEqual(['2019-20', '2026-27']);
+    expect(await loadChosenBills(read, undefined, '2026-27')).toMatchObject({ label: '2026-27' });
+    expect(await loadChosenBills(read, '2019-20', undefined)).toEqual({
+      label: '2019-20',
+      data: { status: 'no-period' },
+    });
+    expect(await loadChosenBills(read, undefined, undefined)).toEqual({
+      data: { status: 'no-period' },
+    });
   });
 });

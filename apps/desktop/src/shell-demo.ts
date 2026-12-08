@@ -85,7 +85,7 @@ import {
   inboxToOpen,
 } from './bills-folder-data';
 import type { BillsState } from './bills';
-import { loadBillsData, outOfPeriods } from './bills-data';
+import { loadBillsData, loadChosenBills, outOfPeriods } from './bills-data';
 import { renderSettlement } from './settlement';
 import type { SettlementState } from './settlement';
 import {
@@ -1135,14 +1135,17 @@ export async function showShellDemo(): Promise<void> {
     };
     renderBills(outlet, { kind: 'loading' });
     const period = data?.facts.find((f) => f.id === apartmentId)?.periods[0];
-    // The period chosen while Robin is open, else the one in course.
-    const chosen = billsPeriod.get(apartmentId) ?? period?.label;
-    if (chosen === undefined) {
-      draw({ kind: 'no-period' });
-      return;
-    }
-    bills(apartmentId, chosen).then(
-      (result) =>
+    // The period chosen while Robin is open, else the one in course: the one read.
+    let chosen: string | undefined;
+    loadChosenBills(
+      (label) => bills(apartmentId, label),
+      billsPeriod.get(apartmentId),
+      period?.label,
+    ).then(
+      ({ label, data: result }) => {
+        // A chosen period gone: forgotten, the one in course is shown (review A-M2).
+        if (label !== billsPeriod.get(apartmentId)) billsPeriod.delete(apartmentId);
+        chosen = label;
         draw(
           result.status === 'loaded'
             ? {
@@ -1162,7 +1165,8 @@ export async function showShellDemo(): Promise<void> {
                 result.status === 'not-computable'
               ? { kind: result.status }
               : { kind: 'error', reason: result.status, onRetry: reload },
-        ),
+        );
+      },
       () => draw({ kind: 'error', reason: 'failed', onRetry: reload }),
     );
   };

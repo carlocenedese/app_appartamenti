@@ -24,7 +24,7 @@ import {
 } from '@bollette/core';
 import type { Apartment, Bill, Cents, ISODate, Store, YearMonth } from '@bollette/core';
 import { billPlace } from './bills-folder-data';
-import { apartmentPeriods, billPeriod, periodClosed } from './bills-data';
+import { apartmentPeriods, billPeriod, closedPeriodsOf } from './bills-data';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { saveErrorMessage } from './view-util';
 
@@ -177,13 +177,20 @@ export async function addBill(
     const done = pdf === undefined ? 'Bolletta aggiunta.' : 'Bolletta aggiunta con il suo PDF.';
     // Addendum (user1): shown in the period its months touch; a closed one takes a new bill into
     // its supplementary settlement (R344); outside every period, in «Storico» with a warning.
-    const period = billPeriod(await apartmentPeriods(io.store, apartmentId), result.bill, current);
+    const periods = await apartmentPeriods(io.store, apartmentId);
+    const period = billPeriod(periods, result.bill, current);
+    // Every closed period its months touch; none for a bill out of the conguaglio (review A-M1).
+    const closed = result.bill.includedInConguaglio
+      ? await closedPeriodsOf(io.store, periods, apartmentId, result.bill)
+      : [];
     const where =
       period === undefined
         ? 'Attenzione: è fuori da ogni annualità registrata: la trovi nello Storico.'
-        : (await periodClosed(io.store, apartmentId, period))
-          ? `Il conguaglio ${period} è chiuso: la bolletta conta nel conguaglio supplementare.`
-          : '';
+        : closed.length === 1
+          ? `Il conguaglio ${closed.join('')} è chiuso: la bolletta conta nel conguaglio supplementare.`
+          : closed.length > 1
+            ? `I conguagli ${closed.join(' e ')} sono chiusi: la bolletta conta nei loro conguagli supplementari.`
+            : '';
     const text = [done, where, await samePeriodOf(io.store, result.bill)]
       .filter((t) => t !== '')
       .join(' ');
