@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apartmentFolder, saveBillsFolder } from '@bollette/core';
+import { ApartmentSchema, apartmentFolder, loadAll, saveBillsFolder } from '@bollette/core';
 import {
   billsFolderChoices,
   billsFolderOf,
@@ -32,6 +32,18 @@ describe('the bills folder of an apartment (plan 78)', () => {
       'Esempio/03.Bollette',
       'Esempio [user1]/03.Bollette',
     ]);
+  });
+
+  it('leaves out the own Bollette folder of every apartment', async () => {
+    const t = await openTrialFolder();
+    const names = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.map((a) =>
+      apartmentFolder(a.name),
+    );
+    expect(names.length).toBeGreaterThan(0);
+    for (const n of names) await t.store.makeFolder(`${n}/Bollette`);
+    const choices = await billsFolderChoices(t.store);
+    for (const n of names) expect(choices).not.toContain(`${n}/Bollette`);
+    expect(choices).toContain('Esempio [user1]/03.Bollette');
   });
 
   it('remembers the folder chosen, if it is there, and says when it is gone', async () => {
@@ -84,6 +96,15 @@ describe('the bills folder of an apartment (plan 78)', () => {
       'Esempio/03.Bollette/Da_smistare',
       own,
     ]);
+    // The bills folder being the apartment folder: the same Da_smistare is read once.
+    await saveBillsFolder(
+      t.store,
+      { apartmentId: FLAT, path: apartmentFolder('Esempio') },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    expect(await inboxFolders(t.store, apartment)).toEqual([own]);
     // Writes nothing: the new Da_smistare is made by the reading only.
     expect(await t.store.listFolders('Esempio/03.Bollette')).toEqual([]);
   });

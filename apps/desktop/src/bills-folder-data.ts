@@ -3,6 +3,7 @@
  * once like the folder of the rents (plan 74) and changed later.
  */
 import {
+  ApartmentSchema,
   ModuleTemplateSchema,
   annualitaFolder,
   apartmentFolder,
@@ -32,9 +33,18 @@ import { chooseFolder, folderChoices, folderThere } from './tenant-folder-data';
 /** The store of the app or of the reading of the inbox: both list folders. */
 export type FolderStore = Store & Pick<TauriStore, 'listFolders'>;
 
-/** The folders that may hold the bills: «bollett» in the name. */
-export const billsFolderChoices = (store: FolderStore): Promise<string[]> =>
-  folderChoices(store, /bollett/i);
+/**
+ * The folders that may hold the bills: «bollett» in the name, never Robin's own `Bollette` of an
+ * apartment (nor anything under it).
+ */
+export async function billsFolderChoices(store: FolderStore): Promise<string[]> {
+  const own = (
+    await loadAll(store, 'apartment', ApartmentSchema).catch(() => undefined)
+  )?.records.map((a) => `${apartmentFolder(a.name)}/Bollette`);
+  return (await folderChoices(store, /bollett/i)).filter(
+    (c) => !own?.some((o) => c === o || c.startsWith(`${o}/`)),
+  );
+}
 
 /** Remembers where the owners keep the bills of the apartment. */
 export function chooseBillsFolder(
@@ -78,7 +88,7 @@ export async function inboxFolders(
 ): Promise<string[]> {
   const bills = await billsFolderOf(store, apartment.id);
   const own = `${apartmentFolder(apartment.name)}/Da_smistare`;
-  return bills?.there === true ? [`${bills.path}/Da_smistare`, own] : [own];
+  return [...new Set(bills?.there === true ? [`${bills.path}/Da_smistare`, own] : [own])];
 }
 
 /**

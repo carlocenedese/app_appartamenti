@@ -560,6 +560,26 @@ describe('loadSettlementData', () => {
     expect(fs.files.has(`${ROOT}/Bollette/2025-2026/${name}`)).toBe(true);
   });
 
+  it('does not write at the old place when the bills folder cannot be read (plan 78)', async () => {
+    await saveBillsFolder(
+      store,
+      { apartmentId: 'a1', path: 'Bollette' },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    fs.dirs.add(`${ROOT}/Bollette`);
+    const listFolders = vi.spyOn(store, 'newFileProblem').mockRejectedValue(new Error('denied'));
+    const outcome = await exportExcel(io, {
+      apartmentId: 'a1',
+      period: { label: '2025-26', from: '2025-10' as YearMonth },
+      today: TODAY,
+    });
+    listFolders.mockRestore();
+    expect(outcome).toEqual({ ok: false, text: "Non è stato possibile creare l'Excel." });
+    expect([...fs.files.keys()].some((f) => f.endsWith('.xlsx'))).toBe(false);
+  });
+
   it('saves the message in the year folder of the bills folder, never by an unusable name (plan 78)', async () => {
     await saveBillsFolder(
       store,

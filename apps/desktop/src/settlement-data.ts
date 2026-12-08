@@ -568,7 +568,8 @@ export async function exportExcel(
     );
     path = apartment && (await excelPlace(io.store, apartment, period)).target;
   } catch {
-    // The writing below says why the folder cannot be read.
+    // Never write at Robin's old place when the owners' folder cannot be read.
+    return { ok: false, text: "Non è stato possibile creare l'Excel." };
   }
   return excelText(
     await writeConguaglioExcel(io.store, {

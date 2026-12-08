@@ -526,6 +526,17 @@ describe('importBill with filing (plan 78)', () => {
     await expect(
       importBill(store, { ...input, filing: { ...filing, inbox: '/abs' } }, 'u', clock, ids('a')),
     ).rejects.toThrow(RangeError);
+    for (const part of ['folder', 'dir', 'inbox'] as const) {
+      await expect(
+        importBill(
+          store,
+          { ...input, filing: { ...filing, [part]: 'Elettricita\u0300' } },
+          'u',
+          clock,
+          ids('a'),
+        ),
+      ).rejects.toThrow('NFC');
+    }
     expect((await loadAll(store, 'bill', BillSchema)).records).toEqual([]);
   });
 });

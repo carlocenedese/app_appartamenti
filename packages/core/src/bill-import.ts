@@ -222,6 +222,9 @@ export async function importBill(
     if (input.result.kind === 'tari') {
       throw new RangeError('A TARI notice has no folder of its own: filing is for bills');
     }
+    for (const part of [input.filing.folder, input.filing.dir, input.filing.inbox]) {
+      if (part !== part.normalize('NFC')) throw new RangeError('Filing paths must be in NFC');
+    }
     assertSafeRelPath(`${input.filing.folder}/${input.filing.dir}`);
     assertSafeRelPath(input.filing.inbox);
   }
@@ -303,6 +306,10 @@ export async function importBill(
     proposal.kind === 'tari'
       ? tariNoticePath(proposal.instalments.filter((i) => i.apartmentId === apartmentId))
       : undefined;
+  const fileName = proposal.kind === 'bill' ? proposal.bill.filePath?.split('/').pop() : undefined;
+  if (input.filing !== undefined && proposal.kind === 'bill' && !fileName) {
+    throw new RangeError('A filed bill needs a file name');
+  }
   const filed: Proposal =
     proposal.kind === 'bill'
       ? {
@@ -315,7 +322,7 @@ export async function importBill(
               : {
                   folder: input.filing.folder,
                   inbox: input.filing.inbox,
-                  filePath: `${input.filing.dir}/${proposal.bill.filePath?.split('/').pop() ?? ''}`,
+                  filePath: `${input.filing.dir}/${fileName as string}`,
                 }),
           },
         }

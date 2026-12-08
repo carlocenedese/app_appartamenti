@@ -341,7 +341,12 @@ describe('the folder of a stay and the templates of an apartment (R494)', () => 
     const save = (path: string) =>
       saveBillsFolder(store, { apartmentId: 'apt-nord', path }, ...who);
     expect((await save(bills)).status).toBe('saved');
+    const journal = (await readJournal(store)).operations;
+    expect(journal).toHaveLength(1);
+    expect(journal[0]?.summary).toBe('Cartella delle bollette scelta.');
+    expect(journal[0]?.changes[0]?.after).toMatchObject({ billsFolder: bills });
     expect(await save(bills)).toEqual({ status: 'unchanged' });
+    expect((await readJournal(store)).operations).toHaveLength(1);
     for (const path of ['_app/x', '.nascosta', '../fuori']) {
       expect(await save(path)).toEqual({ status: 'refused', reason: 'bad-path' });
     }
