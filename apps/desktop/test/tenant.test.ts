@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatEuro } from '@bollette/core';
-import type { Cents, ISODate } from '@bollette/core';
+import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import { demoTenant } from '../src/demo-data';
 import { renderTenant } from '../src/tenant';
 import type { FileFixActions } from '../src/tenant';
@@ -480,6 +480,136 @@ describe('renderTenant', () => {
     expect(texts('.tenant-title .status')).toEqual(['Uscito il 30/11/2025']);
     renderTenant(outlet, { kind: 'ready', page: page('t3') });
     expect(texts('.tenant-title .status')).toEqual(['Cessionario']);
+  });
+
+  it('says which movements may be the tenant’s, with the way to them (plan 82, #23)', () => {
+    renderTenant(outlet, {
+      kind: 'ready',
+      page: {
+        ...page('t2'),
+        reminder: {
+          months: [],
+          proposals: [
+            { transactionId: 'tx-1', date: '2026-11-05' as ISODate, amount: 96000 as Cents },
+          ],
+        },
+      },
+    });
+    const notice = outlet.querySelector('.tenant-maybe');
+    expect(notice?.textContent).toContain(
+      'Un bonifico di € 960,00 del 05/11/2026 potrebbe essere di',
+    );
+    expect(notice?.querySelector('a')?.getAttribute('href')).toBe('#/da-rivedere');
+    expect(texts('button').includes('Prepara messaggio')).toBe(false);
+  });
+
+  it('«Prepara messaggio» shows the reminder to copy, nothing is sent (plan 82, #22)', async () => {
+    const copy = vi.fn(() => Promise.resolve({ ok: true as const, text: 'Testo copiato.' }));
+    const toast = vi.fn();
+    renderTenant(outlet, {
+      kind: 'ready',
+      page: {
+        ...page('t2'),
+        reminder: {
+          months: [
+            { month: '2026-10' as YearMonth, amount: 48000 as Cents },
+            { month: '2026-11' as YearMonth, amount: 48000 as Cents },
+          ],
+          proposals: [],
+        },
+      },
+      reminder: { copy, toast },
+    });
+    const open = [...outlet.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Prepara messaggio',
+    );
+    open?.click();
+    const panel = outlet.querySelector('.tenant-reminder');
+    expect(panel?.getAttribute('role')).toBe('dialog');
+    const text = panel?.querySelector('textarea')?.value ?? '';
+    expect(text).toContain('ottobre 2026 (€ 480,00) e novembre 2026 (€ 480,00)');
+    expect(text).toContain('in tutto € 960,00');
+    expect(panel?.textContent).toContain('l’invio lo fai tu');
+    const copyButton = [...(panel?.querySelectorAll('button') ?? [])].find(
+      (b) => b.textContent === 'Copia il testo',
+    );
+    copyButton?.click();
+    expect(copy).toHaveBeenCalledWith(text);
+    await vi.waitFor(() => expect(copyButton?.textContent).toBe('Testo copiato'));
+    [...(panel?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Chiudi')?.click();
+    expect(outlet.querySelector('.tenant-reminder')).toBeNull();
+    expect(document.activeElement).toBe(open);
+  });
+
+  it('has the tabs Pagamenti, Documenti, Note and Dati, and keeps the one chosen (plan 82, #19)', () => {
+    const t = {
+      ...page('t2'),
+      notes: [{ text: 'Chiede la ricevuta.', by: 'user1', at: '2026-11-03T10:00:00.000Z' }],
+      language: 'en' as const,
+      card: { birthPlace: 'Città di prova' },
+    };
+    renderTenant(outlet, { kind: 'ready', page: t });
+    const tabs = [...outlet.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+    expect(tabs.map((b) => b.textContent)).toEqual(['Pagamenti', 'Documenti', 'Note 1', 'Dati']);
+    expect(tabs.map((b) => b.getAttribute('aria-selected'))).toEqual([
+      'true',
+      'false',
+      'false',
+      'false',
+    ]);
+    const shown = () =>
+      [...outlet.querySelectorAll<HTMLElement>('[role=tabpanel]')]
+        .filter((p) => !p.hidden)
+        .map((p) => p.getAttribute('aria-labelledby'));
+    expect(shown()).toEqual(['scheda-pagamenti']);
+    expect(outlet.querySelector('#scheda-pagamenti + *')).toBeDefined();
+    tabs[2]?.click();
+    expect(shown()).toEqual(['scheda-note']);
+    expect(document.activeElement).toBe(tabs[2]);
+    const notes = outlet.querySelector('[aria-labelledby=scheda-note]');
+    expect(notes?.textContent).toContain('Chiede la ricevuta.');
+    expect(notes?.textContent).toContain('user1 · 03/11/2026');
+    // Drawn again (a reload): the tab chosen stays.
+    renderTenant(outlet, { kind: 'ready', page: t });
+    expect(shown()).toEqual(['scheda-note']);
+    [...outlet.querySelectorAll<HTMLButtonElement>('[role=tab]')][3]?.click();
+    const data = outlet.querySelector('[aria-labelledby=scheda-dati]');
+    expect(data?.textContent).toContain('Lingua dei moduliInglese');
+    expect(data?.textContent).toContain('Luogo di nascitaCittà di prova');
+    // Arrow keys move along the tabs.
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+    );
+    expect(shown()).toEqual(['scheda-pagamenti']);
+  });
+
+  it('«Vedi il prospetto» opens Pagamenti and goes to the statement', () => {
+    const statement = {
+      state: 'computed' as const,
+      lines: [{ label: 'Caparra', amount: 90000 as Cents }],
+      total: 90000 as Cents,
+      toCheck: [],
+      waiting: 0,
+      missing: [],
+    };
+    const takeover = {
+      data: { statement },
+      actions: {
+        register: vi.fn(),
+        statement: vi.fn(),
+        toast: vi.fn(),
+        reload: vi.fn(),
+      },
+    };
+    renderTenant(outlet, { kind: 'ready', page: page('t4'), takeover });
+    [...outlet.querySelectorAll<HTMLButtonElement>('[role=tab]')][1]?.click();
+    [...outlet.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Vedi il prospetto')
+      ?.click();
+    expect(
+      [...outlet.querySelectorAll<HTMLElement>('[role=tabpanel]')].find((p) => !p.hidden)?.id,
+    ).toBe('pannello-pagamenti');
+    expect(document.activeElement?.textContent).toBe('Prospetto della caparra');
   });
 
   it('shows loading, the error with Riprova and who is not there', () => {

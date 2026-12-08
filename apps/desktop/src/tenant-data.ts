@@ -12,14 +12,18 @@ import {
   PaymentSchema,
   StatementSchema,
   TenancySchema,
+  TenantCardSchema,
   TenantSchema,
   SettlementInputError,
+  UserSchema,
   UnreadableRecordsError,
   addMonths,
   annualitaOf,
+  formatEuro,
   lastDayOfMonth,
   loadAll,
   loadDepositReturn,
+  tenantReminder,
   withContractEnds,
 } from '@bollette/core';
 import type {
@@ -34,14 +38,18 @@ import type {
   Store,
   Tenancy,
   Tenant,
+  TenantCard,
+  TenantReminder,
+  User,
   YearMonth,
 } from '@bollette/core';
 import { rentGrid } from './rent-data';
 import type { MonthState } from './rent-data';
-import { loadSettlementData, periodsOf } from './settlement-data';
+import { firstName, loadSettlementData, periodsOf } from './settlement-data';
 import type { PeriodChoice, SettlementView, TenantRow } from './settlement-data';
 import { tenantsView } from './tenants-data';
 import type { Situation, TenantLine } from './tenants-data';
+import { list, monthName } from './view-util';
 
 /** A month of a tenant: `after` is a month after they left. */
 export interface MonthTile {
@@ -83,6 +91,31 @@ export interface TenantPage {
   uncomputed: string[];
   /** What the statement of the deposit of the core gives today, without other charges. */
   exitTotal?: Cents;
+  /** Plan 82: the months to remind and the movements that may be theirs; absent when none. */
+  reminder?: TenantReminder;
+  /** Plan 82: the live notes on their stays in the apartment, oldest first (as «Inquilini» counts). */
+  notes: { text: string; by: string; at: string }[];
+  language?: 'it' | 'en';
+  /** The personal data saved for the forms (plan 17), shown in «Dati»; absent when none. */
+  card?: Partial<TenantCard>;
+}
+
+/**
+ * The reminder to copy (plan 82, #22): the months not collected with their amounts, no due date
+ * (not a rule, R425). Robin sends nothing.
+ */
+export function reminderText(name: string, months: TenantReminder['months']): string {
+  const each = months.map((m) => `${monthName(m.month)} (${formatEuro(m.amount)})`);
+  const total = months.reduce((sum, m) => sum + m.amount, 0) as Cents;
+  const one = months.length === 1;
+  return [
+    `Ciao ${firstName(name)},`,
+    one
+      ? `non mi risulta ancora arrivato l’affitto di ${each.join('')}.`
+      : `non mi risultano ancora arrivati gli affitti di ${list(each)}, in tutto ${formatEuro(total)}.`,
+    `Puoi controllare? Se ${one ? 'l’hai già pagato' : 'li hai già pagati'}, mandami la ricevuta del bonifico.`,
+    'Grazie!',
+  ].join('\n');
 }
 
 export type TenantPageData =
@@ -108,6 +141,9 @@ export interface TenantPageInput extends Records {
   settlements: readonly SettlementView[];
   uncomputed?: readonly string[];
   exitTotal?: Cents;
+  /** Who wrote the notes. */
+  users?: readonly User[];
+  cards?: readonly TenantCard[];
 }
 
 /** The line of «Inquilini» of the tenant: in the period of today, else in the latest with them. */
@@ -150,6 +186,7 @@ export function tenantPage(input: TenantPageInput): TenantPage | undefined {
     (t) => t.id === into?.inTenancyId && t.deleted !== true,
   )?.tenantId;
   const successor = input.tenants.find((t) => t.id === successorId && t.deleted !== true)?.name;
+  const stayIds = own;
 
   // The latest confirmed rent of each month.
   const paidOn = new Map<string, ISODate>();
@@ -208,9 +245,27 @@ export function tenantPage(input: TenantPageInput): TenantPage | undefined {
         ];
   });
 
+  const notes = input.notes
+    .filter((n) => n.deleted !== true && n.targetType === 'tenancy' && stayIds.has(n.targetId))
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1))
+    .map((n) => ({
+      text: n.text,
+      by: input.users?.find((u) => u.id === n.profileId)?.name ?? n.profileId,
+      at: n.at,
+    }));
+  const tenant = input.tenants.find((t) => t.id === tenantId);
+  const saved = input.cards?.find((c) => c.id === tenantId && c.deleted !== true);
+  const card: Partial<TenantCard> | undefined = saved === undefined ? undefined : { ...saved };
+  delete card?.id;
+  delete card?.v;
+  delete card?.rev;
+  delete card?.deleted;
   return {
     tenantId,
     name: line.name,
+    notes,
+    ...(tenant?.language === undefined ? {} : { language: tenant.language }),
+    ...(card === undefined ? {} : { card }),
     apartmentId: apartment.id,
     apartmentName: apartment.name,
     ...(line.room === undefined ? {} : { room: line.room }),
@@ -240,7 +295,7 @@ export async function loadTenantPage(
       (a) => a.id === query.apartmentId && a.deleted !== true,
     );
     if (apartment === undefined) return { status: 'missing' };
-    const [contracts, tenancies, tenants, payments, notes, accounts, statements] =
+    const [contracts, tenancies, tenants, payments, notes, accounts, statements, users, cards] =
       await Promise.all([
         loadAll(store, 'contract', ContractSchema),
         loadAll(store, 'tenancy', TenancySchema),
@@ -249,6 +304,8 @@ export async function loadTenantPage(
         loadAll(store, 'note', NoteSchema),
         loadAll(store, 'account', AccountSchema),
         loadAll(store, 'statement', StatementSchema),
+        loadAll(store, 'user', UserSchema),
+        loadAll(store, 'tenantCard', TenantCardSchema),
       ]);
     const records: Records = {
       apartment,
@@ -302,12 +359,20 @@ export async function loadTenantPage(
       ...records,
       accounts: accounts.records,
       statements: statements.records,
+      users: users.records,
+      cards: cards.records,
       settlements,
       uncomputed,
       ...(exitTotal === undefined ? {} : { exitTotal }),
     });
     // The line was found above: the page is there.
-    return page === undefined ? { status: 'missing' } : { status: 'loaded', page };
+    if (page === undefined) return { status: 'missing' };
+    // Read only, from a dry run of the reconciliation (plan 82).
+    const reminder = await tenantReminder(store, query);
+    return reminder === 'refused' ||
+      (reminder.months.length === 0 && reminder.proposals.length === 0)
+      ? { status: 'loaded', page }
+      : { status: 'loaded', page: { ...page, reminder } };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
     throw error;

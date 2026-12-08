@@ -249,3 +249,41 @@ button.month-tile:hover {
   align-items: center;
   margin-top: var(--spazio-4);
 }
+
+/* The tabs of the page (plan 82), as the tabs of an apartment (shell.css). */
+.tenant-tabs button {
+  padding: 10px 0 var(--spazio-8);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--testo-secondario);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tenant-tabs button:hover {
+  color: var(--testo-primario);
+}
+.tenant-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--accento-base);
+  color: var(--testo-primario);
+  font-weight: var(--peso-forte);
+}
+.tenant-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-24);
+}
+.tenant-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tenant-reminder textarea {
+  width: 100%;
+  font: inherit;
+}

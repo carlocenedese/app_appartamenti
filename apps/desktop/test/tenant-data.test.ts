@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type {
   Apartment,
+  Cents,
   Contract,
   ISODate,
   Payment,
   Statement,
   Tenancy,
   Tenant,
+  YearMonth,
 } from '@bollette/core';
 import { demoTenant } from '../src/demo-data';
 import { rentGrid } from '../src/rent-data';
 import type { PeriodChoice } from '../src/settlement-data';
-import { tenantPage } from '../src/tenant-data';
+import { reminderText, tenantPage } from '../src/tenant-data';
 import type { TenantPageData } from '../src/tenant-data';
 
 // The invented apartment goes through `tenantPage` with the records a folder would hold: who
@@ -266,5 +268,24 @@ describe('tenantPage, edge cases', () => {
       ['2025-26', '2025-10'],
       ['2026-27', '2026-10'],
     ]);
+  });
+});
+
+describe('reminderText (plan 82, #22)', () => {
+  it('names one month, or each with the total, and no due date', () => {
+    const one = reminderText('Anna V.', [
+      { month: '2026-10' as YearMonth, amount: 48000 as Cents },
+    ]);
+    expect(one).toBe(
+      'Ciao Anna,\nnon mi risulta ancora arrivato l’affitto di ottobre 2026 (€ 480,00).\nPuoi controllare? Se l’hai già pagato, mandami la ricevuta del bonifico.\nGrazie!',
+    );
+    const two = reminderText('Anna V.', [
+      { month: '2026-10' as YearMonth, amount: 48000 as Cents },
+      { month: '2026-11' as YearMonth, amount: 50000 as Cents },
+    ]);
+    expect(two).toContain(
+      'non mi risultano ancora arrivati gli affitti di ottobre 2026 (€ 480,00) e novembre 2026 (€ 500,00), in tutto € 980,00.',
+    );
+    expect(two).toContain('Se li hai già pagati');
   });
 });

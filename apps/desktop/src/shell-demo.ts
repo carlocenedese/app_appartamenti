@@ -1178,6 +1178,11 @@ export async function showShellDemo(): Promise<void> {
   // otherwise), read each time.
   const settlementPeriod = new Map<string, string>();
   let settlementTurn = 0;
+  const copyText = (text: string): Promise<ActionOutcome> =>
+    navigator.clipboard.writeText(text).then(
+      (): ActionOutcome => ({ ok: true, text: 'Testo copiato.' }),
+      (): ActionOutcome => ({ ok: false, text: 'Non è stato possibile copiare il testo.' }),
+    );
   const showSettlement = (outlet: HTMLElement, apartmentId: string, focusPeriod = false): void => {
     const mine = (settlementTurn += 1);
     const draw = (state: SettlementState): void => {
@@ -1255,14 +1260,7 @@ export async function showShellDemo(): Promise<void> {
                       }),
             markSent: io === undefined ? none : () => markSent(io, { ...q, on: today }),
             markSettled: io === undefined ? none : (row, on) => markSettled(io, { ...q, row, on }),
-            copy: (text) =>
-              navigator.clipboard.writeText(text).then(
-                (): ActionOutcome => ({ ok: true, text: 'Testo copiato.' }),
-                (): ActionOutcome => ({
-                  ok: false,
-                  text: 'Non è stato possibile copiare il testo.',
-                }),
-              ),
+            copy: copyText,
             saveMessage:
               io === undefined
                 ? none
@@ -1367,6 +1365,7 @@ export async function showShellDemo(): Promise<void> {
               ? {
                   kind: 'ready',
                   page: result.page,
+                  reminder: { copy: copyText, toast },
                   ...(payments === undefined ? {} : { payments }),
                   ...(io === undefined
                     ? {}
