@@ -250,7 +250,7 @@ export function suggestionsFor(
 // alone and lives until the app closes; key it on the modification time once the store has one.
 const textCache = new Map<string, FileText>();
 
-async function textOf(
+export async function cachedText(
   io: SettlementIo,
   backend: FileTextBackend,
   path: string,
@@ -276,7 +276,7 @@ export async function fileReadable(
   const record = await folderOf(io, tenancyId);
   // The read is kept: `readSuggestions` right after reads nothing again.
   return (
-    record !== undefined && (await textOf(io, backend, `${record.path}/${file}`)) !== undefined
+    record !== undefined && (await cachedText(io, backend, `${record.path}/${file}`)) !== undefined
   );
 }
 
@@ -294,10 +294,10 @@ export async function readSuggestions(
   const forms = formLines(names, record).filter((f) => isDocx(f.file));
   const texts = new Map<ModuleKind, string>();
   for (const form of forms) {
-    const read = await textOf(io, backend, `${record.path}/${form.file}`);
+    const read = await cachedText(io, backend, `${record.path}/${form.file}`);
     if (read !== undefined) texts.set(form.kind, read.text);
   }
-  const text = await textOf(io, backend, `${record.path}/${file}`);
+  const text = await cachedText(io, backend, `${record.path}/${file}`);
   return suggestionsFor(
     { name: file, ...(text === undefined ? {} : { text }) },
     forms,
