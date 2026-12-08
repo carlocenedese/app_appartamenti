@@ -12,7 +12,7 @@
 
 - `packages/core` non cambia: nessun campo nuovo nei dati, nessuna regola di calcolo.
 - Una dipendenza nuova, solo Rust: `tauri-plugin-opener = "=2.7.3"`. Il pacchetto npm `@tauri-apps/plugin-opener` non serve (nessun codice JavaScript lo chiamerebbe) e non si aggiunge.
-- Il comando rifiuta: percorso relativo, che non esiste, fuori dall'ambito, file che non è `.pdf`/`.xlsx`, cartella `*.app`. Su macOS una cartella si apre con il Finder (`open -a Finder`), così neanche un pacchetto con un altro nome si avvia.
+- Il comando rifiuta: percorso relativo, che non esiste, fuori dall'ambito, file che non è `.pdf`/`.xlsx`, cartella `*.app`. Su macOS una cartella si apre con il Finder (`open -a Finder`), non con l'app predefinita del suo tipo.
 - Errori solo con `{ code, message }`, mai un percorso; a schermo frasi fisse in italiano.
 - Testi dell'interfaccia in italiano, nomi nel codice in inglese. Metodo del progetto: test che falliscono, `pnpm lint`, `pnpm typecheck`, `pnpm test` da solo (con `PYTHON=…`), `cargo test` se cambia Rust, commit per task.
 

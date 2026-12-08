@@ -26,8 +26,10 @@ pub fn openable(raw: &str, allowed: &dyn Fn(&Path) -> bool) -> Result<(PathBuf, 
     }
 }
 
-/// Opens what `openable` let through. On macOS a folder goes to the Finder by name, so that no
-/// bundle under another name is ever launched.
+/// Opens what `openable` let through. On macOS a folder goes to the Finder by name
+/// (`open -a Finder`), not to the default app of its kind.
+/// shortcut: a bundle folder with another extension (`.bundle`, `.workflow`) is not refused; that
+/// the Finder only shows it is not verified. Refuse more extensions if one is ever met.
 pub fn open(path: &Path, dir: bool) -> Result<(), ReadError> {
     let with = if dir && cfg!(target_os = "macos") {
         Some("Finder")
