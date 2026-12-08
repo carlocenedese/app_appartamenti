@@ -67,3 +67,24 @@
 .shell .tenants-table .row-open:hover {
   text-decoration: underline;
 }
+/* «Registrazione del contratto» (plan 77): one contract per row, its button at the end. */
+.tenants-registration .registration-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tenants-registration li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-8) var(--spazio-16);
+  padding: var(--spazio-8) 0;
+  border-top: 1px solid var(--neutri-filo);
+}
+.tenants-registration li:first-child {
+  border-top: 0;
+}
+.tenants-registration .list-detail {
+  flex: 1;
+  color: var(--testo-secondario);
+}

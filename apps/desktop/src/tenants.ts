@@ -3,7 +3,7 @@
  * each tenant. A view over `tenantsView`: it formats and calls back, it computes nothing.
  */
 import { formatEuro } from '@bollette/core';
-import type { YearMonth } from '@bollette/core';
+import type { ISODate, YearMonth } from '@bollette/core';
 import { legendHeader } from './apartments';
 import { select } from './bills';
 import { failure, placeholder } from './home';
@@ -12,7 +12,8 @@ import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import { periodName } from './settlement';
 import { routeHash } from './shell';
-import type { PeriodChoice } from './settlement-data';
+import type { RegistrationLine } from './registration-data';
+import type { ActionOutcome, PeriodChoice } from './settlement-data';
 import type { DepositLine, Situation, TenantLine, TenantsView } from './tenants-data';
 import { button, day, el, monthOnly } from './view-util';
 
@@ -31,7 +32,19 @@ export type TenantsState =
       focusPeriod?: boolean;
       /** «Aggiungi inquilino» (plan 69); absent: no button. */
       onAdd?: () => void;
+      /** The registration of the contracts (plan 77): absent until the receipts are read. */
+      registration?: RegistrationBox;
     };
+
+export interface RegistrationBox {
+  lines: RegistrationLine[];
+  save: (
+    contractId: string,
+    registration: { code: string; date: ISODate },
+  ) => Promise<ActionOutcome>;
+  toast: (text: string) => void;
+  reload: () => void;
+}
 
 /** The sign and the word of each situation, in the order of the legend. */
 const SITUATIONS: Record<Situation, Signed> = {
@@ -145,6 +158,62 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
   return tr;
 }
 
+/** «Registrazione del contratto»: one row per contract of the period (plan 77). */
+function registrationCard(box: RegistrationBox): HTMLElement {
+  const card = el('section', 'card tenants-registration');
+  const title = el('h2', '', 'Registrazione del contratto');
+  title.id = 'registrazione-contratto';
+  card.setAttribute('aria-labelledby', title.id);
+  const list = el('ul', 'registration-list');
+  for (const line of box.lines) {
+    const item = el('li');
+    item.append(el('span', 'list-title-plain', line.months));
+    const { registered, found } = line;
+    if (registered?.code !== undefined) {
+      const on = registered.date === undefined ? '' : ` il ${day(registered.date)}`;
+      item.append(el('span', 'list-detail', `Registrato${on} · codice ${registered.code}`));
+    } else if (found !== undefined) {
+      item.append(
+        el(
+          'span',
+          'list-detail',
+          `Trovata la ricevuta ${found.file}: codice ${found.code}, registrato il ${day(found.date)}.`,
+        ),
+      );
+      const keep = button('Salva nel contratto', () => {
+        keep.disabled = true;
+        const failed = (text: string): void => {
+          box.toast(text);
+          keep.disabled = false;
+        };
+        box.save(line.contractId, { code: found.code, date: found.date }).then(
+          (out) => {
+            if (!out.ok) return failed(out.text);
+            box.toast(out.text);
+            box.reload();
+          },
+          () => failed('Non è stato possibile salvare. Riprova tra poco.'),
+        );
+      });
+      keep.className = 'btn btn-secondary btn-small';
+      item.append(keep);
+    } else {
+      item.append(
+        el(
+          'span',
+          'list-detail',
+          line.noRentFolder === true
+            ? 'Scegli la cartella degli affitti per cercare la ricevuta.'
+            : "Registrazione: non ancora trovata. Metti la ricevuta dell'Agenzia delle Entrate nella cartella dell'anno.",
+        ),
+      );
+    }
+    list.append(item);
+  }
+  card.append(title, list);
+  return card;
+}
+
 function table(view: TenantsView, period: string, apartmentId: string): HTMLElement {
   const th = (label: string, className = ''): HTMLElement => {
     const cell = el('th', className, label);
@@ -237,6 +306,9 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
     );
     box.append(robin, text);
     parts.push(box);
+  }
+  if (state.registration !== undefined && state.registration.lines.length > 0) {
+    parts.push(registrationCard(state.registration));
   }
   parts.push(
     view.rows.length === 0
