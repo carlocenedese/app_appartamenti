@@ -15,7 +15,7 @@
 - `packages/core` puro: niente `node:*`, niente orologio né `id` generati dentro; nessuna regola di calcolo nuova.
 - Nessuna nuova dipendenza.
 - Il codice di registrazione è un dato personale: mai in log, errori, messaggi a comparsa, `summary` del registro o output di comandi. A schermo sì, nel riquadro.
-- Fixture solo inventate: codice `T0000T000001000AA`, ufficio «CITTÀ», nessun codice fiscale, protocollo o importo reale.
+- Fixture solo inventate: codice `TXX24T123456000AA`, ufficio «CITTÀ», nessun codice fiscale, protocollo o importo reale.
 - Testi dell'interfaccia in italiano, nomi nel codice in inglese; percorsi NFC.
 - Metodo del progetto: test che falliscono, `npx eslint .`, `pnpm typecheck`, `pnpm test` da solo (con `PYTHON=…`), `git add` prima di `pnpm data:check`, commit per task.
 
@@ -50,16 +50,16 @@ const RECEIPT = [
   'Registrazione dei contratti di locazione e di affitto',
   'RICEVUTA DI AVVENUTA REGISTRAZIONE CONTRATTI DI LOCAZIONE (mod.RLI12)',
   'Ufficio territoriale di CITTÀ',
-  'Codice Identificativo del contratto T0000T000001000AA',
+  'Codice Identificativo del contratto TXX24T123456000AA',
   "Il contratto e' stato registrato il 29/10/2026 al n. 000001-serie 3T",
-  'e codice identificativo T0000T000001000AA.',
+  'e codice identificativo TXX24T123456000AA.',
   'Durata dal 01/10/2026 al 30/09/2027  Data di stipula 30/09/2026',
 ].join('\n');
-expect(registrationReceipt(RECEIPT)).toEqual({ code: 'T0000T000001000AA', date: '2026-10-29', from: '2026-10-01', signedOn: '2026-09-30' });
+expect(registrationReceipt(RECEIPT)).toEqual({ code: 'TXX24T123456000AA', date: '2026-10-29', from: '2026-10-01', signedOn: '2026-09-30' });
 expect(registrationReceipt(RECEIPT.replace('AVVENUTA REGISTRAZIONE', 'PRESENTAZIONE ADEMPIMENTI SUCCESSIVI'))).toBeUndefined();
-expect(registrationReceipt(RECEIPT.replaceAll('T0000T000001000AA', 'T0000T0001'))).toBeUndefined();
+expect(registrationReceipt(RECEIPT.replaceAll('TXX24T123456000AA', 'T0000T0001'))).toBeUndefined();
 expect(registrationReceipt(RECEIPT.replace('29/10/2026', '31/02/2026'))).toBeUndefined();
-expect(registrationReceipt(RECEIPT.replace(/\n/g, '\n\n').replace(/ /g, '  '))?.code).toBe('T0000T000001000AA');
+expect(registrationReceipt(RECEIPT.replace(/\n/g, '\n\n').replace(/ /g, '  '))?.code).toBe('TXX24T123456000AA');
 const c = (id: string, start: string, signedOn?: string) => ({ id, start, ...(signedOn ? { signedOn } : {}) });
 const r = registrationReceipt(RECEIPT)!;
 expect(receiptContract(r, [c('a', '2026-10'), c('b', '2025-10')])).toBe('a');
@@ -136,7 +136,7 @@ expect(suggestionsFor({ name: 'r.pdf', text: { text: RECEIPT, source: 'text' } }
 // two receipts for the same contract → the first by path order (sorted), the line shows one
 // no rentFolder → `noRentFolder: true`, nothing read
 // rent folder missing on disk → line without `found`, no throw
-expect(await saveRegistration(io, 'c1', { code: 'T0000T000001000AA', date: '2026-10-29' })).toEqual({ ok: true, text: 'Registrazione salvata.' });
+expect(await saveRegistration(io, 'c1', { code: 'TXX24T123456000AA', date: '2026-10-29' })).toEqual({ ok: true, text: 'Registrazione salvata.' });
 // the stored contract keeps every other field (rent, takeovers, tenancyIds) and the journal summary holds no code
 ```
 
@@ -160,8 +160,8 @@ expect(await saveRegistration(io, 'c1', { code: 'T0000T000001000AA', date: '2026
 
 ```ts
 // title «Registrazione del contratto», one row per line, with `months`
-// registered: «Registrato il 29/10/2026 · codice T0000T000001000AA»
-// found: «Trovata la ricevuta r.pdf: codice T0000T000001000AA, registrato il 29/10/2026.» + button «Salva nel contratto»
+// registered: «Registrato il 29/10/2026 · codice TXX24T123456000AA»
+// found: «Trovata la ricevuta r.pdf: codice TXX24T123456000AA, registrato il 29/10/2026.» + button «Salva nel contratto»
 // clicking it disables the button, calls save, on ok → toast «Registrazione salvata.» and reload; on fail → toast text, button back
 // neither: «Registrazione: non ancora trovata. Metti la ricevuta dell'Agenzia delle Entrate nella cartella dell'anno.»
 // noRentFolder: «Scegli la cartella degli affitti per cercare la ricevuta.»
