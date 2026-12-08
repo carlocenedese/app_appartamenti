@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { saveBillsFolder } from '@bollette/core';
+import { billsFolderChoices, billsFolderOf, chooseBillsFolder } from '../src/bills-folder-data';
+import { openTrialFolder } from '../src/trial-folder';
+import type { TrialFolder } from '../src/trial-folder';
+
+const io = (t: TrialFolder) => ({
+  store: t.store,
+  profileId: t.userId,
+  clock: t.clock,
+  newId: t.newId,
+});
+const FLAT = 'demo-1';
+
+describe('the bills folder of an apartment (plan 78)', () => {
+  it('offers the folders with «bollett» at the top or one level down', async () => {
+    const t = await openTrialFolder();
+    for (const dir of ['Esempio/03.Bollette', '03.Bollette', '_app/Bollette', '.x/Bollette']) {
+      await t.store.makeFolder(dir);
+    }
+    await t.store.makeFolder('Esempio/a/Bollette 2020');
+    expect(await billsFolderChoices(t.store)).toEqual(['03.Bollette', 'Esempio/03.Bollette']);
+  });
+
+  it('remembers the folder chosen, if it is there, and says when it is gone', async () => {
+    const t = await openTrialFolder();
+    await t.store.makeFolder('Esempio/03.Bollette');
+    expect(await billsFolderOf(t.store, FLAT)).toBeUndefined();
+    expect(await chooseBillsFolder(io(t), FLAT, 'Esempio/Manca')).toEqual({
+      ok: false,
+      text: 'Questa cartella non c’è: scegline una che esiste nel gruppo.',
+    });
+    expect(await chooseBillsFolder(io(t), FLAT, 'Esempio/03.Bollette')).toEqual({
+      ok: true,
+      text: 'Cartella delle bollette: Esempio/03.Bollette.',
+    });
+    expect(await billsFolderOf(t.store, FLAT)).toEqual({
+      path: 'Esempio/03.Bollette',
+      there: true,
+    });
+    await t.store.makeFolder('_app/x');
+    expect(await chooseBillsFolder(io(t), FLAT, '_app/x')).toEqual({
+      ok: false,
+      text: 'Questa cartella non si può usare: scegline una dentro la cartella del gruppo.',
+    });
+    // Remembered, then gone from the disk (here: never made).
+    await saveBillsFolder(
+      t.store,
+      { apartmentId: FLAT, path: 'Altra/Bollette' },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    expect(await billsFolderOf(t.store, FLAT)).toEqual({ path: 'Altra/Bollette', there: false });
+  });
+});

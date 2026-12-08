@@ -16,7 +16,15 @@ import {
   personFolder,
   saveRentFolder,
 } from '@bollette/core';
-import type { ISODate, ModuleKind, Store, Tenancy, TenantFolder, YearMonth } from '@bollette/core';
+import type {
+  FolderWriteResult,
+  ISODate,
+  ModuleKind,
+  Store,
+  Tenancy,
+  TenantFolder,
+  YearMonth,
+} from '@bollette/core';
 import {
   DEPOSIT_KINDS,
   formLines,
@@ -60,36 +68,51 @@ async function onlyFolder(
 }
 
 /**
- * The folders of the group that may hold the rents (plan 74): at the top or one level down, with
- * «affitt» or «contratt» in the name. Robin's own `_app` is left out.
+ * The folders of the group whose name passes `test` (plans 74 and 78): at the top or one level
+ * down. Robin's own `_app` and hidden folders are left out.
  */
-export async function rentFolderChoices(store: SettlementIo['store']): Promise<string[]> {
+export async function folderChoices(
+  store: Pick<SettlementIo['store'], 'listFolders'>,
+  test: RegExp,
+): Promise<string[]> {
   const out: string[] = [];
   for (const top of await store.listFolders('').catch(() => [])) {
     if (top.startsWith('_') || top.startsWith('.')) continue;
-    if (RENT.test(top)) out.push(top);
+    if (test.test(top)) out.push(top);
     for (const sub of await store.listFolders(top).catch(() => [])) {
-      if (RENT.test(sub)) out.push(`${top}/${sub}`);
+      if (test.test(sub)) out.push(`${top}/${sub}`);
     }
   }
   return out;
 }
 
-/** Remembers where the owners keep the rents of the apartment (plan 74). */
-export async function chooseRentFolder(
-  { store, profileId, clock, newId }: SettlementIo,
-  apartmentId: string,
+/** The folders that may hold the rents (plan 74): «affitt» or «contratt» in the name. */
+export const rentFolderChoices = (store: SettlementIo['store']): Promise<string[]> =>
+  folderChoices(store, RENT);
+
+/** `path` is a folder on the disk; a reading that fails counts as not there. */
+export const folderThere = (
+  store: Pick<SettlementIo['store'], 'listFolders'>,
   path: string,
-): Promise<ActionOutcome> {
+): Promise<boolean> => {
   const cut = path.lastIndexOf('/');
-  const there = await store
+  return store
     .listFolders(cut < 0 ? '' : path.slice(0, cut))
     .then((names) => names.includes(path.slice(cut + 1).normalize('NFC')))
     .catch(() => false);
-  if (!there && path !== '') {
+};
+
+/** Remembers a folder of the group with `save`, if it is there; `label` names it on success. */
+export async function chooseFolder(
+  { store }: SettlementIo,
+  path: string,
+  save: () => Promise<FolderWriteResult>,
+  label: string,
+): Promise<ActionOutcome> {
+  if (path !== '' && !(await folderThere(store, path))) {
     return { ok: false, text: 'Questa cartella non c’è: scegline una che esiste nel gruppo.' };
   }
-  const saved = await saveRentFolder(store, { apartmentId, path }, profileId, clock, newId);
+  const saved = await save();
   if (saved.status === 'refused') {
     return {
       ok: false,
@@ -99,7 +122,22 @@ export async function chooseRentFolder(
           : 'La cartella va controllata: per ora non si può scrivere.',
     };
   }
-  return { ok: true, text: `Cartella degli affitti: ${path}.` };
+  return { ok: true, text: `${label}: ${path}.` };
+}
+
+/** Remembers where the owners keep the rents of the apartment (plan 74). */
+export function chooseRentFolder(
+  io: SettlementIo,
+  apartmentId: string,
+  path: string,
+): Promise<ActionOutcome> {
+  const { store, profileId, clock, newId } = io;
+  return chooseFolder(
+    io,
+    path,
+    () => saveRentFolder(store, { apartmentId, path }, profileId, clock, newId),
+    'Cartella degli affitti',
+  );
 }
 
 /**

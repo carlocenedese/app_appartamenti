@@ -14,6 +14,8 @@ import type { HomeState } from './home';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import type { BillRow, BillState, BillsList } from './bills-data';
+import { billsFolderField } from './rent-folder';
+import type { RentFolderActions } from './rent-folder';
 import { day, el, monthName, monthOnly } from './view-util';
 
 export type BillsState =
@@ -245,8 +247,15 @@ function listOf(list: BillsList): HTMLElement[] {
   return [filters, wrap, empty];
 }
 
-/** Draws the tab into `outlet`, replacing what was there. */
-export function renderBills(outlet: HTMLElement, state: BillsState): void {
+/**
+ * Draws the tab into `outlet`, replacing what was there; `folder`, the «Cartella delle bollette»
+ * (plan 78), comes first once loaded.
+ */
+export function renderBills(
+  outlet: HTMLElement,
+  state: BillsState,
+  folder?: RentFolderActions,
+): void {
   outlet.classList.add('bills');
   if (state.kind === 'loading') outlet.setAttribute('aria-busy', 'true');
   else outlet.removeAttribute('aria-busy');
@@ -261,8 +270,9 @@ export function renderBills(outlet: HTMLElement, state: BillsState): void {
     );
     return;
   }
+  const field = folder === undefined ? [] : [billsFolderField(folder)];
   if (state.kind === 'error') {
-    outlet.replaceChildren(failure(state));
+    outlet.replaceChildren(...field, failure(state));
     return;
   }
   const notes = {
@@ -273,7 +283,7 @@ export function renderBills(outlet: HTMLElement, state: BillsState): void {
       'Il conguaglio di questo periodo non si può calcolare: controlla contratti e inquilini.',
   } as const;
   if (state.kind !== 'ready') {
-    outlet.replaceChildren(el('p', 'muted', notes[state.kind]));
+    outlet.replaceChildren(...field, el('p', 'muted', notes[state.kind]));
     return;
   }
   const { list, annual } = state;
@@ -281,6 +291,7 @@ export function renderBills(outlet: HTMLElement, state: BillsState): void {
   const chip = el('p', 'period-chip', `${annual ? 'Annualità' : 'Contratto'} ${label}`);
   if (list.rows.length === 0) {
     outlet.replaceChildren(
+      ...field,
       chip,
       el(
         'p',
@@ -299,5 +310,5 @@ export function renderBills(outlet: HTMLElement, state: BillsState): void {
       ? 'Ordinate dalla più recente. Le annualità precedenti sono nello Storico.'
       : 'Ordinate dalla più recente.',
   );
-  outlet.replaceChildren(chip, box(list, annual), ...listOf(list), note);
+  outlet.replaceChildren(...field, chip, box(list, annual), ...listOf(list), note);
 }
