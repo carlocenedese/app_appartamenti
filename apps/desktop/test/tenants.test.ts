@@ -153,7 +153,7 @@ describe('renderTenants', () => {
       onPeriod: vi.fn(),
     });
     const cells = [...outlet.querySelectorAll('tbody tr')].map((tr) => tr.textContent ?? '');
-    expect(cells[0]).toContain('modulo firmato mancante');
+    expect(cells[0]).toContain('firma mancante');
     expect(cells[1]).not.toContain('modulo firmato');
     expect(outlet.querySelector('[title="Modulo firmato mancante"]')).not.toBeNull();
   });
