@@ -218,8 +218,8 @@ function missingNotice(missing: readonly MissingDocument[]): HTMLElement[] {
       'p',
       '',
       missing.length === 1
-        ? 'Un’uscita classificata «Utenze» o «Condominio» non ha ancora la sua bolletta o rata: finché Robin non la abbina non conta nel conguaglio.'
-        : `${String(missing.length)} uscite classificate «Utenze» o «Condominio» non hanno ancora la loro bolletta o rata: finché Robin non le abbina non contano nel conguaglio.`,
+        ? 'Un’uscita classificata «Utenze» o «Condominio» non ha ancora la sua bolletta o rata: non conta nel conguaglio finché il documento non arriva ed è abbinato.'
+        : `${String(missing.length)} uscite classificate «Utenze» o «Condominio» non hanno ancora la loro bolletta o rata: non contano nel conguaglio finché il documento non arriva ed è abbinato.`,
     ),
     list,
   );

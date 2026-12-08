@@ -1060,6 +1060,9 @@ describe('an outgoing to classify (plan 48)', () => {
       reason: 'classified',
       replacesClass: true,
     });
+    // With «Abbina» on its row it is not also a missing document (plan 80).
+    const page = await loadMovementsPage(io());
+    expect(page !== 'refused' && page.missing).toEqual([]);
     expect(await confirmBill(io(), row)).toEqual({ status: 'done' });
     expect(await rowOf('tx-luce')).toBeUndefined();
     // «Annulla» gives the class back.

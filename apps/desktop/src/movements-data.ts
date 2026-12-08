@@ -416,7 +416,8 @@ export async function loadMovementsPage(
     a.date < b.date ? -1 : a.date > b.date ? 1 : a.transactionId < b.transactionId ? -1 : 1;
   const missing = dry.outgoing.missingDocument.flatMap((transactionId): MissingDocument[] => {
     const tx = transactions.find((t) => t.id === transactionId);
-    if (tx === undefined) return [];
+    // A movement with a row (a bill proposed: «Abbina») is said there, not twice.
+    if (tx === undefined || byTx.has(transactionId)) return [];
     const apartmentId = accounts.find((a) => a.id === tx.accountId)?.apartmentId ?? tx.apartmentId;
     return [
       {

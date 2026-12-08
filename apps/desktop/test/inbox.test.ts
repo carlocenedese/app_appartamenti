@@ -309,6 +309,10 @@ describe('readInbox, the hard cases', () => {
     });
     expect(result.registered[0]?.filedTo).toBeUndefined();
     expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
+    // Its undo finds the PDF still in Da_smistare: undone, nothing to move (plan 80).
+    const opId = result.registered[0]?.operationId ?? '';
+    expect(await undoAutomatic(store, opId, { profileId: 'u-1', clock, newId })).toBe('undone');
+    expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
   });
 
   it('says where an empty file was left when the move failed half way', async () => {
