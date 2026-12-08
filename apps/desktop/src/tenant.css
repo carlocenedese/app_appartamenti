@@ -213,6 +213,9 @@ button.month-tile:hover {
 
 /* «File da sistemare» (plan 76): one group per file, the choices one under the other. */
 .tenant-docs-signed {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--spazio-16);
   margin-top: var(--spazio-4);
 }
 .tenant-files-fix {
