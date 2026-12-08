@@ -25,11 +25,12 @@ il file scelto con la finestra «Importa estratto conto» entra nell'ambito dal 
 
 Aprire con l'app del sistema (piano 79, R503): il comando proprio `open_path` controlla il percorso
 come `read_bill_pdf` (assoluto, esiste, link risolti, dentro l'ambito del plugin fs) e accetta solo
-un `.pdf`, un `.xlsx` o una cartella che non finisce in `.app`; poi chiama la funzione
+un `.pdf`, un `.xlsx` o una cartella che non è un pacchetto di macOS (ha `Contents/Info.plist`,
+qualunque sia l'estensione); poi chiama la funzione
 `tauri_plugin_opener::open_path` del plugin ufficiale `tauri-plugin-opener` `=2.7.3`
 (Apache-2.0 OR MIT, 10 novembre 2026). Su macOS una cartella si apre con il Finder (`open -a
-Finder`) e non con l'app predefinita del suo tipo; che il Finder mostri soltanto un pacchetto con
-un'altra estensione (`.bundle`, `.workflow`) non è stato verificato. Il plugin non è registrato in `lib.rs`: i suoi comandi
+Finder`) e non con l'app predefinita del suo tipo. Un percorso di rete di Windows
+(`\\?\UNC\server\share\…` da `canonicalize`) passa come `\\server\share\…`. Il plugin non è registrato in `lib.rs`: i suoi comandi
 (`open_url`, `open_path`, `reveal_item_in_dir`) non sono raggiungibili dalla finestra, nessun
 permesso `opener:*` e nessun pacchetto npm.
 

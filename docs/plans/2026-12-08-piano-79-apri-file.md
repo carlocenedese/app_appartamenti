@@ -4,7 +4,7 @@
 
 **Goal:** Robin apre con l'app del sistema (Finder o Esplora risorse, Excel, il lettore dei PDF) la cartella `Da_smistare` e la cartella delle bollette (scheda Bollette), l'Excel creato (scheda Excel) e il PDF di una bolletta nel «Saldo tra conti». Mai fuori dalla cartella scelta, mai un URL, mai un programma. Programma dei lavori dell'8 dicembre 2026, Fase 1 (#34, #2, #13); R-G11, R-G18 («Documento»), R-G29 («Apri»).
 
-**Architecture:** un comando Rust proprio, `open_path`, come `read_file_text`: il percorso deve essere nell'ambito del plugin dei file (`FsExt::try_fs_scope()`, la cartella scelta che persisted-scope ricorda), si risolve con `python_reader::checked_path` (assoluto, esiste, link simbolici risolti), e solo un `.pdf`, un `.xlsx` o una cartella che non è un pacchetto `.app` passano. Poi la funzione libera `tauri_plugin_opener::open_path` del plugin ufficiale, senza registrare il plugin: nessun comando `opener:*` raggiungibile dalla finestra, nessun permesso nuovo nella capability (cambia solo la descrizione). Sul desktop un modulo `open-file.ts` traduce un percorso del gruppo in assoluto (`TauriStore.absolutePath`) e chiama il comando; le schermate ricevono un'azione facoltativa e senza azione non mostrano il pulsante (dati fissi e cartella di prova).
+**Architecture:** un comando Rust proprio, `open_path`, come `read_file_text`: il percorso deve essere nell'ambito del plugin dei file (`FsExt::try_fs_scope()`, la cartella scelta che persisted-scope ricorda), si risolve con `python_reader::checked_path` (assoluto, esiste, link simbolici risolti), e solo un `.pdf`, un `.xlsx` o una cartella che non è un pacchetto di macOS (`Contents/Info.plist`) passano. Poi la funzione libera `tauri_plugin_opener::open_path` del plugin ufficiale, senza registrare il plugin: nessun comando `opener:*` raggiungibile dalla finestra, nessun permesso nuovo nella capability (cambia solo la descrizione). Sul desktop un modulo `open-file.ts` traduce un percorso del gruppo in assoluto (`TauriStore.absolutePath`) e chiama il comando; le schermate ricevono un'azione facoltativa e senza azione non mostrano il pulsante (dati fissi e cartella di prova).
 
 **Tech Stack:** Rust (Tauri 2, `tauri-plugin-opener` `=2.7.3`, Apache-2.0 OR MIT, pubblicato il 10 novembre 2026), TypeScript strict (desktop, vitest, happy-dom). Il core non cambia.
 
@@ -12,13 +12,13 @@
 
 - `packages/core` non cambia: nessun campo nuovo nei dati, nessuna regola di calcolo.
 - Una dipendenza nuova, solo Rust: `tauri-plugin-opener = "=2.7.3"`. Il pacchetto npm `@tauri-apps/plugin-opener` non serve (nessun codice JavaScript lo chiamerebbe) e non si aggiunge.
-- Il comando rifiuta: percorso relativo, che non esiste, fuori dall'ambito, file che non è `.pdf`/`.xlsx`, cartella `*.app`. Su macOS una cartella si apre con il Finder (`open -a Finder`), non con l'app predefinita del suo tipo.
+- Il comando rifiuta: percorso relativo, che non esiste, fuori dall'ambito, file che non è `.pdf`/`.xlsx`, cartella pacchetto (`Contents/Info.plist`). Su macOS una cartella si apre con il Finder (`open -a Finder`), non con l'app predefinita del suo tipo.
 - Errori solo con `{ code, message }`, mai un percorso; a schermo frasi fisse in italiano.
 - Testi dell'interfaccia in italiano, nomi nel codice in inglese. Metodo del progetto: test che falliscono, `pnpm lint`, `pnpm typecheck`, `pnpm test` da solo (con `PYTHON=…`), `cargo test` se cambia Rust, commit per task.
 
 ## Review Focus
 
-- Un percorso fuori dalla cartella scelta, un link simbolico che porta fuori, un `.app`, un `.sh` o un `.exe` dentro la cartella: rifiutati. Test nel Task 1.
+- Un percorso fuori dalla cartella scelta, un link simbolico (a un file o a una cartella) che porta fuori, un pacchetto, un `.sh` o un `.exe` dentro la cartella: rifiutati. Test nel Task 1.
 - Il «Documento» di una bolletta il cui PDF non è stato spostato (R502: al suo nome c'era già un altro file): non si apre l'altro file. Test nel Task 5.
 - Excel: il pulsante «Apri» in più non deve rompere `busy()`, che accendeva e spegneva i pulsanti per posizione. Test nel Task 4.
 
@@ -34,7 +34,7 @@
 - `open_file::openable(raw: &str, allowed: &dyn Fn(&Path) -> bool) -> Result<(PathBuf, bool), ReadError>`: il percorso reale e se è una cartella; `PathForbidden` per tutti i rifiuti.
 - `#[tauri::command] async fn open_path(app, path: String) -> Result<(), serde_json::Value>`: errore `{ code: "path-forbidden" | "open-failed" | "internal", message }`.
 
-- [ ] Test (in `open_file.rs`): PDF e XLSX (anche `.PDF`) dentro passano; cartella `03.Bollette` passa come cartella; `a.sh`, `a.exe`, file senza estensione, `Robin.app/` rifiutati; fuori dall'ambito rifiutato; percorso relativo e mancante rifiutati; link simbolico dentro che porta fuori rifiutato (solo Unix).
+- [ ] Test (in `open_file.rs`): PDF e XLSX (anche `.PDF`) dentro passano; cartella `03.Bollette` passa come cartella; `a.sh`, `a.exe`, file senza estensione, `Azione.workflow/` con `Contents/Info.plist` rifiutati, `Cartella/Contents` senza passa; fuori dall'ambito rifiutato; percorso relativo e mancante rifiutati; link simbolico dentro, a un file o a una cartella, che porta fuori rifiutato (solo Unix); `\\?\UNC\server\share` diventa `\\server\share`.
 - [ ] Codice, `cargo test`, `node scripts/rust-licenses.mjs` sui tre target di `deny.toml` (base efacd00), `pnpm licenses:check`.
 
 ### Task 2: `open-file.ts` (desktop)

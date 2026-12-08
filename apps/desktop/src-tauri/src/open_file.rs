@@ -6,17 +6,18 @@ use std::path::{Path, PathBuf};
 
 /// The real path and whether it is a folder, when it may be opened: absolute, existing, inside
 /// the file scope after links are resolved (`checked_path`), and either a `.pdf` or `.xlsx` file
-/// or a folder that is not a macOS app bundle (`open` would launch one).
+/// or a folder that is not a macOS bundle (`Contents/Info.plist`, whatever its extension: `.app`,
+/// `.workflow`, `.prefPane`…), which the system could run rather than show.
 pub fn openable(raw: &str, allowed: &dyn Fn(&Path) -> bool) -> Result<(PathBuf, bool), ReadError> {
     let dir = Path::new(raw).is_dir();
     let real = checked_path(raw, dir, allowed)?;
-    let extension = real
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(str::to_ascii_lowercase);
     let ok = if dir {
-        extension.as_deref() != Some("app")
+        !real.join("Contents").join("Info.plist").is_file()
     } else {
+        let extension = real
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(str::to_ascii_lowercase);
         matches!(extension.as_deref(), Some("pdf" | "xlsx"))
     };
     if ok {
@@ -28,8 +29,6 @@ pub fn openable(raw: &str, allowed: &dyn Fn(&Path) -> bool) -> Result<(PathBuf, 
 
 /// Opens what `openable` let through. On macOS a folder goes to the Finder by name
 /// (`open -a Finder`), not to the default app of its kind.
-/// shortcut: a bundle folder with another extension (`.bundle`, `.workflow`) is not refused; that
-/// the Finder only shows it is not verified. Refuse more extensions if one is ever met.
 pub fn open(path: &Path, dir: bool) -> Result<(), ReadError> {
     let with = if dir && cfg!(target_os = "macos") {
         Some("Finder")
@@ -51,7 +50,8 @@ mod tests {
         let outside = root.join("fuori");
         for dir in [
             &folder.join("03.Bollette"),
-            &folder.join("Robin.APP"),
+            &folder.join("Azione.workflow/Contents"),
+            &folder.join("Cartella/Contents"),
             &outside,
         ] {
             std::fs::create_dir_all(dir).unwrap();
@@ -60,6 +60,8 @@ mod tests {
             std::fs::write(folder.join(name), b"x").unwrap();
         }
         std::fs::write(outside.join("f.pdf"), b"x").unwrap();
+        // A bundle, whatever its extension, has Contents/Info.plist; a plain Contents folder is not one.
+        std::fs::write(folder.join("Azione.workflow/Contents/Info.plist"), b"x").unwrap();
         let inside = std::fs::canonicalize(&folder).unwrap();
         let allowed = move |p: &Path| p.starts_with(&inside);
         let at = |name: &str| folder.join(name).to_str().unwrap().to_owned();
@@ -70,7 +72,8 @@ mod tests {
             openable(&at("03.Bollette"), &allowed).map(|r| r.1),
             Ok(true)
         );
-        for refused in ["c.sh", "d.exe", "e", "Robin.APP", "manca.pdf"] {
+        assert_eq!(openable(&at("Cartella"), &allowed).map(|r| r.1), Ok(true));
+        for refused in ["c.sh", "d.exe", "e", "Azione.workflow", "manca.pdf"] {
             assert_eq!(
                 openable(&at(refused), &allowed),
                 Err(ReadError::PathForbidden),
@@ -89,10 +92,14 @@ mod tests {
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink(&out, folder.join("link.pdf")).unwrap();
-            assert_eq!(
-                openable(&at("link.pdf"), &allowed),
-                Err(ReadError::PathForbidden)
-            );
+            std::os::unix::fs::symlink(&outside, folder.join("fuori-link")).unwrap();
+            for link in ["link.pdf", "fuori-link"] {
+                assert_eq!(
+                    openable(&at(link), &allowed),
+                    Err(ReadError::PathForbidden),
+                    "{link}"
+                );
+            }
         }
         std::fs::remove_dir_all(&root).unwrap();
     }

@@ -181,8 +181,7 @@ import {
 } from './machine-settings';
 import { onMac, pageTitle, parseRoute, plainHash, renderShell, routeHash } from './shell';
 import { openSearch } from './search';
-import { NOT_OPENED, tauriOpener } from './open-file';
-import type { FiledDocument } from './open-file';
+import type { FiledDocument, Opener } from './open-file';
 import { recordEntries, searchIndex } from './search-data';
 import type { SearchEntry, SearchIndex } from './search-data';
 import { removeItem } from './removals-data';
@@ -563,7 +562,7 @@ export async function showShellDemo(): Promise<void> {
   let movementsIo: MovementsIo | undefined;
   // «Importa estratto conto» (plan 71): inside the app only, where the dialog and Python are.
   let statementIo: SettlementIo | undefined;
-  let opener: typeof tauriOpener | undefined;
+  let opener: Opener | undefined;
   // «Affitti e pagamenti» (06): invented in the browser, the folder inside the app.
   let rent = (apartmentId: string): Promise<RentData> => Promise.resolve(demoRent(apartmentId));
   // «Bollette» (07): invented in the browser, the folder inside the app.
@@ -637,7 +636,7 @@ export async function showShellDemo(): Promise<void> {
       settlementIo = { store, ...who };
       if (trial === undefined) statementIo = { store, ...who };
       // Opening with the system app (plan 79): inside the app only, never in the trial folder.
-      if (trial === undefined) opener = tauriOpener;
+      if (trial === undefined) opener = (await import('./open-file')).tauriOpener;
       const movementsData = await import('./movements-data');
       // When Robin opens (choice of user1): what the core recognises alone is written and said.
       reconcile = async () => {
@@ -1060,7 +1059,8 @@ export async function showShellDemo(): Promise<void> {
       (o) => {
         if (!o.ok) toast(o.text);
       },
-      () => toast(NOT_OPENED),
+      // The opener answers every failure itself: only an unexpected one lands here.
+      () => toast('Robin non ha potuto aprirlo: forse è stato spostato o rinominato.'),
     );
   /** The action that opens `path` of the group; none with the fixed data or the trial folder. */
   const openAt = (path: string): (() => void) | undefined => {
