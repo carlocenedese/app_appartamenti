@@ -101,8 +101,13 @@ async fn read_statement_table(
 
 /// The plain text of one PDF, DOCX or DOC (plan 76): `python -I -m bollette_pdf text`, with the
 /// same checks as a PDF; the file must be in the file scope (the tenant folder the user picked).
+/// `ocr: false` reads the text layer only (plan 77, the receipt search); absent, scans get OCR.
 #[tauri::command]
-async fn read_file_text(app: tauri::AppHandle, file: String) -> Result<String, serde_json::Value> {
+async fn read_file_text(
+    app: tauri::AppHandle,
+    file: String,
+    ocr: Option<bool>,
+) -> Result<String, serde_json::Value> {
     tauri::async_runtime::spawn_blocking(move || {
         let scope = app.try_fs_scope().ok_or(ReadError::Internal)?;
         let allowed = |path: &Path| scope.is_allowed(path);
@@ -111,7 +116,11 @@ async fn read_file_text(app: tauri::AppHandle, file: String) -> Result<String, s
             return Err(ReadError::PathForbidden);
         }
         let (interpreter, resources) = interpreter(&app)?;
-        let ocr_data = python_reader::ocr_data(&resources);
+        let ocr_data = if ocr.unwrap_or(true) {
+            python_reader::ocr_data(&resources)
+        } else {
+            None
+        };
         python_reader::run(
             &interpreter,
             &python_reader::text_args(&file, ocr_data.as_deref()),

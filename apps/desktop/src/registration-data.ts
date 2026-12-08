@@ -16,8 +16,7 @@ import {
   saveContract,
 } from '@bollette/core';
 import type { Contract, ISODate, YearMonth } from '@bollette/core';
-import type { FileTextBackend } from './file-text-tauri';
-import { cachedText } from './folder-files-data';
+import type { FileText, FileTextBackend } from './file-text-tauri';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 
 export interface RegistrationLine {
@@ -32,13 +31,13 @@ export interface RegistrationLine {
 const label = (m: YearMonth): string =>
   `${(MONTH_NAMES[Number(m.slice(5, 7)) - 1] ?? m).slice(0, 3)} ${m.slice(0, 4)}`;
 
-/** Folders below the year folder that are looked into: «<anno>/a/b/file.pdf» is three levels down. */
-const DEPTH = 2;
+/** Folders below the year folder that are looked into: «<anno>/a/b/c/file.pdf» is found, one more is not. */
+const DEPTH = 3;
 
 /** The `.pdf` paths in `dir` and under it, sorted by path; an unreadable folder is skipped. */
 async function pdfsUnder(store: SettlementIo['store'], dir: string, depth = 0): Promise<string[]> {
   const files = (await store.list(dir).catch(() => []))
-    .filter((n) => /\.pdf$/i.test(n) && !isArchived(n))
+    .filter((n) => /\.pdf$/i.test(n) && !n.startsWith('.') && !isArchived(n))
     .map((n) => `${dir}/${n}`);
   const below =
     depth >= DEPTH
@@ -51,8 +50,55 @@ async function pdfsUnder(store: SettlementIo['store'], dir: string, depth = 0): 
   return [...files, ...below.flat()].sort();
 }
 
+// shortcut: keyed on the path alone for the session, as the plan 76 cache; its own maps, because
+// a text-only read of a scan is empty and must not stand for the OCR read of plan 76.
+const textOnly = new Map<string, FileText>();
+// A read that failed (a scan too slow, an encrypted PDF) is not tried again until Robin restarts.
+const failed = new Set<string>();
+// The scan running for an apartment: the same period shares it, another waits for it.
+const running = new Map<string, { key: string; lines: Promise<RegistrationLine[]> }>();
+
+async function textLayer(
+  io: SettlementIo,
+  backend: FileTextBackend,
+  path: string,
+): Promise<FileText | undefined> {
+  const absolute = await io.store.absolutePath(path);
+  if (failed.has(absolute)) return undefined;
+  if (!textOnly.has(absolute)) {
+    const read = await backend.read(absolute, { ocr: false }).catch(() => undefined);
+    if (read === undefined) {
+      failed.add(absolute);
+      return undefined;
+    }
+    textOnly.set(absolute, read);
+  }
+  return textOnly.get(absolute);
+}
+
 /** The live contracts of the apartment that overlap `period`, by start, each with its receipt if any. */
-export async function registrationLines(
+export function registrationLines(
+  io: SettlementIo,
+  backend: FileTextBackend,
+  apartmentId: string,
+  period: { from: YearMonth; to: YearMonth },
+): Promise<RegistrationLine[]> {
+  const key = `${period.from}/${period.to}`;
+  const before = running.get(apartmentId);
+  if (before?.key === key) return before.lines;
+  const lines = (before?.lines ?? Promise.resolve([]))
+    .catch(() => [])
+    .then(() => scan(io, backend, apartmentId, period));
+  const entry = { key, lines };
+  running.set(apartmentId, entry);
+  const done = (): void => {
+    if (running.get(apartmentId) === entry) running.delete(apartmentId);
+  };
+  lines.then(done, done);
+  return lines;
+}
+
+async function scan(
   io: SettlementIo,
   backend: FileTextBackend,
   apartmentId: string,
@@ -102,8 +148,8 @@ async function findReceipt(
   all: readonly Contract[],
 ): Promise<RegistrationLine['found']> {
   for (const path of await pdfsUnder(io.store, folder)) {
-    const text = await cachedText(io, backend, path);
-    // A receipt is told by its own words: only a text layer counts, never OCR.
+    // A receipt is told by its own words: only the text layer is read, never OCR.
+    const text = await textLayer(io, backend, path);
     if (text?.source !== 'pdf') continue;
     const receipt = registrationReceipt(text.text);
     if (receipt === undefined || receiptContract(receipt, all) !== contract.id) continue;

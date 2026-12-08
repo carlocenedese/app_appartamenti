@@ -452,6 +452,19 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     expect((await readJournal(store)).operations).toHaveLength(before);
   });
 
+  it('never reads a PDF of Da_smistare whose name ends in _archivio (plan 77)', async () => {
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    await store.moveFile(
+      `${FOLDER}/Da_smistare/dubbio.pdf`,
+      `${FOLDER}/Da_smistare/dubbio_archivio.pdf`,
+    );
+    readPdf.mockClear();
+    const [doc] = await loadReviewDocs(io());
+    expect(doc?.problem).toBe('not-found');
+    expect(readPdf).not.toHaveBeenCalled();
+  });
+
   it('confirms with the corrections and moves the PDF', async () => {
     await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
     await run();

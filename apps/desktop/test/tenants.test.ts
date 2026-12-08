@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cents } from '@bollette/core';
-import { renderTenants } from '../src/tenants';
+import { addRegistration, renderTenants } from '../src/tenants';
 import type { PeriodChoice } from '../src/settlement-data';
 import type { TenantLine, TenantsView } from '../src/tenants-data';
 
@@ -304,6 +304,30 @@ describe('registration box (plan 77)', () => {
     go.click();
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
     expect(toast).toHaveBeenLastCalledWith('Registrazione salvata.');
+  });
+
+  it('the box arriving late goes above the list and leaves the focus where it was', () => {
+    ready(base);
+    const link = outlet.querySelector<HTMLElement>('.table-wrap a');
+    if (link === null) throw new Error('no link');
+    link.focus();
+    const reg = {
+      lines: [{ contractId: 'c3', months: 'ott 2027 – set 2028' }],
+      save: vi.fn(),
+      toast: vi.fn(),
+      reload: vi.fn(),
+    };
+    addRegistration(outlet, reg);
+    addRegistration(outlet, reg);
+    expect(outlet.querySelectorAll('.tenants-registration')).toHaveLength(1);
+    expect(document.activeElement).toBe(link);
+    expect(outlet.querySelector('.table-wrap a')).toBe(link);
+    expect(box()?.nextElementSibling?.classList.contains('table-wrap')).toBe(true);
+    // A page no longer shown is left alone.
+    outlet.remove();
+    renderTenants(outlet, { kind: 'missing' });
+    addRegistration(outlet, reg);
+    expect(box()).toBeNull();
   });
 
   it('has no box without contracts in the period, nor before the lines arrive', () => {

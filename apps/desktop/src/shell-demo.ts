@@ -122,7 +122,7 @@ import type { PaymentsInput } from './payment-panel';
 import { renderRent } from './rent';
 import { registrationLines, saveRegistration } from './registration-data';
 import type { RegistrationLine } from './registration-data';
-import { renderTenants } from './tenants';
+import { addRegistration, renderTenants } from './tenants';
 import type { TenantsState } from './tenants';
 import { loadTenantsData } from './tenants-data';
 import { renderTenant } from './tenant';
@@ -1636,21 +1636,16 @@ export async function showShellDemo(): Promise<void> {
             : registrationLines(io, fileText, apartmentId, result.view);
         lines.then(
           (found) => {
-            if (found.length === 0) return;
-            const period = outlet.querySelector('.settlement-bar select');
-            draw({
-              ...ready,
-              // Drawn again: the period keeps the focus it had, and only that.
-              focusPeriod: period !== null && document.activeElement === period,
-              registration: {
-                lines: found,
-                save: (id, reg) =>
-                  io === undefined
-                    ? Promise.resolve({ ok: false, text: DEV_ONLY })
-                    : saveRegistration(io, id, reg),
-                toast,
-                reload: () => showTenants(outlet, apartmentId),
-              },
+            // Put into the list as drawn, not drawn again: the focus and the scroll stay.
+            if (mine !== tenantsTurn) return;
+            addRegistration(outlet, {
+              lines: found,
+              save: (id, reg) =>
+                io === undefined
+                  ? Promise.resolve({ ok: false, text: DEV_ONLY })
+                  : saveRegistration(io, id, reg),
+              toast,
+              reload: () => showTenants(outlet, apartmentId),
             });
           },
           // Without the receipts the list stays as it is.

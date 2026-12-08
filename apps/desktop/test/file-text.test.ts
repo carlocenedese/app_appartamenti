@@ -15,6 +15,8 @@ describe('file text backend', () => {
       source: 'ocr',
     });
     expect(seen).toEqual(['read_file_text', { file: '/c/a.pdf' }]);
+    await backend.read('/c/a.pdf', { ocr: false });
+    expect(seen).toEqual(['read_file_text', { file: '/c/a.pdf', ocr: false }]);
   });
 
   it.each([

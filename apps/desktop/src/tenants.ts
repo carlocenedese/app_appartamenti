@@ -248,6 +248,19 @@ function table(view: TenantsView, period: string, apartmentId: string): HTMLElem
   return wrap;
 }
 
+/**
+ * Puts the box above the list already drawn, when the receipts arrive after it: nothing else is
+ * drawn again, so focus and scroll stay. A page no longer shown, or not the list, is left alone.
+ */
+export function addRegistration(outlet: HTMLElement, box: RegistrationBox): void {
+  const list = outlet.querySelector(
+    ':scope > .settlement-bar ~ .table-wrap, :scope > .settlement-bar ~ p.muted',
+  );
+  if (!outlet.isConnected || list === null || box.lines.length === 0) return;
+  outlet.querySelector('.tenants-registration')?.remove();
+  list.before(registrationCard(box));
+}
+
 export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
   outlet.classList.add('tenants');
   if (state.kind === 'loading') {

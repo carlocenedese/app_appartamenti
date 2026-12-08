@@ -4,6 +4,7 @@ import type { Cents, YearMonth } from '@bollette/core';
 import { createApartment } from '../src/apartment-new-data';
 import { chooseRentFolder } from '../src/tenant-folder-data';
 import { registrationLines, saveRegistration } from '../src/registration-data';
+import { cachedText } from '../src/folder-files-data';
 import type { FileText, FileTextBackend } from '../src/file-text-tauri';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
@@ -89,7 +90,7 @@ async function setup(opts: { rentFolder?: boolean; registered?: boolean } = {}) 
 
 /** Gives `text` to every file whose name is in `texts`; counts the reads. */
 const fake = (texts: Record<string, FileText>) => {
-  const read = vi.fn(async (abs: string) => {
+  const read = vi.fn<FileTextBackend['read']>(async (abs) => {
     const hit = Object.entries(texts).find(([name]) => abs.endsWith(`/${name}`));
     if (hit === undefined) throw { code: 'internal' };
     return hit[1];
@@ -99,23 +100,24 @@ const fake = (texts: Record<string, FileText>) => {
 const pdf: FileText = { text: RECEIPT, source: 'pdf' };
 
 describe('registration lines (plan 77)', () => {
-  it('finds a receipt three levels down, not four', async () => {
+  it('finds a receipt three folders down, not four, reading the text layer only', async () => {
     const { t, contract, put } = await setup();
-    await put(`${Y}/02.Moduli e file/Registrato/r1.pdf`);
-    const { backend } = fake({ 'r1.pdf': pdf });
+    await put(`${Y}/02.Moduli e file/Inquilini/Registrato/r1.pdf`);
+    const { backend, read } = fake({ 'r1.pdf': pdf });
     expect(await registrationLines(io(t), backend, contract.apartmentId, period)).toEqual([
       {
         contractId: contract.id,
         months: 'ott 2026 – set 2027',
         found: {
-          file: '02.Moduli e file/Registrato/r1.pdf',
+          file: '02.Moduli e file/Inquilini/Registrato/r1.pdf',
           code: 'TXX24T123456000AA',
           date: '2026-10-29',
         },
       },
     ]);
+    expect(read).toHaveBeenCalledWith(expect.stringMatching(/\/r1\.pdf$/), { ocr: false });
     const deep = await setup();
-    await deep.put(`${Y}/a/b/c/r2.pdf`);
+    await deep.put(`${Y}/a/b/c/d/r2.pdf`);
     const [line] = await registrationLines(
       io(deep.t),
       fake({ 'r2.pdf': pdf }).backend,
@@ -145,6 +147,59 @@ describe('registration lines (plan 77)', () => {
     const [other] = await registrationLines(io(s.t), b.backend, s.contract.apartmentId, period);
     expect(other?.found).toBeUndefined();
     expect(b.read).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips dot-files, and a failed read is not tried again in the session', async () => {
+    const { t, contract, put } = await setup();
+    await put(`${Y}/.r7.pdf`);
+    await put(`${Y}/._r7.pdf`);
+    await put(`${Y}/bad7.pdf`);
+    const { backend, read } = fake({ '.r7.pdf': pdf, '._r7.pdf': pdf });
+    const [line] = await registrationLines(io(t), backend, contract.apartmentId, period);
+    expect(line?.found).toBeUndefined();
+    await registrationLines(io(t), backend, contract.apartmentId, period);
+    expect(read.mock.calls.map(([abs]) => abs.split('/').at(-1))).toEqual(['bad7.pdf']);
+  });
+
+  it('one scan at a time for an apartment and a period', async () => {
+    const { t, contract, put } = await setup();
+    await put(`${Y}/r8.pdf`);
+    const { backend, read } = fake({ 'r8.pdf': pdf });
+    const [a, b] = await Promise.all([
+      registrationLines(io(t), backend, contract.apartmentId, period),
+      registrationLines(io(t), backend, contract.apartmentId, period),
+    ]);
+    expect(a).toEqual(b);
+    expect(a[0]?.found?.file).toBe('r8.pdf');
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('a text-only read does not take the plan 76 read of the same file, nor gives it', async () => {
+    const { t, contract, put } = await setup();
+    await put(`${Y}/r9.pdf`);
+    const { backend, read } = fake({ 'r9.pdf': pdf });
+    await cachedText(io(t), backend, `${Y}/r9.pdf`);
+    await registrationLines(io(t), backend, contract.apartmentId, period);
+    expect(read.mock.calls.map(([, options]) => options)).toEqual([undefined, { ocr: false }]);
+  });
+
+  it('a receipt of another contract (another start month) is not proposed', async () => {
+    const { t, contract, put } = await setup();
+    await put(`${Y}/r10.pdf`);
+    const other: FileText = {
+      text: RECEIPT.replace(
+        'Durata dal 01/10/2026 al 30/09/2027',
+        'Durata dal 01/10/2025 al 30/09/2026',
+      ),
+      source: 'pdf',
+    };
+    const [line] = await registrationLines(
+      io(t),
+      fake({ 'r10.pdf': other }).backend,
+      contract.apartmentId,
+      period,
+    );
+    expect(line?.found).toBeUndefined();
   });
 
   it('two receipts for one contract: the first by path', async () => {
