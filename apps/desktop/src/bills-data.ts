@@ -6,13 +6,19 @@
  * always counted plus waiting; the items out of the settlement are listed with their own state.
  */
 import {
+  ApartmentSchema,
+  BillSchema,
+  ContractSchema,
+  PeriodCloseSchema,
   RECOVERY_WAITING,
   SettlementInputError,
   UNVERIFIED,
   UnreadableRecordsError,
-  billFileMove,
+  billPdf,
   calcConguaglio,
   excelItems,
+  isLiveClose,
+  loadAll,
   expectedDebit,
   loadExcelInput,
   monthsInPeriod,
@@ -29,6 +35,8 @@ import type {
   YearMonth,
 } from '@bollette/core';
 import type { FiledDocument } from './open-file';
+import { periodsOf } from './settlement-data';
+import type { PeriodChoice } from './settlement-data';
 
 /**
  * `paid`: counted, debited as the document; `different`: counted with another amount, or an
@@ -59,6 +67,8 @@ export interface BillRow {
    * document of a file with several.
    */
   document?: FiledDocument;
+  /** Plan 87: a bill without a PDF, which «Collega il PDF» may link one to. */
+  linkable?: true;
 }
 
 export interface BillsList {
@@ -132,27 +142,27 @@ export function billsList(input: ConguaglioInput, result: ConguaglioResult): Bil
 
   const own = <T extends { apartmentId: string; deleted?: boolean }>(records: readonly T[]) =>
     records.filter((r) => r.deleted !== true && r.apartmentId === apartment.id);
-  const billRow = (bill: Bill): BillRow => ({
-    itemType: 'bill',
-    id: bill.id,
-    category: bill.category,
-    supplier: bill.supplier,
-    ...(bill.number === undefined ? {} : { number: bill.number }),
-    from: month(bill.periodStart),
-    to: month(bill.periodEnd),
-    amount: expectedDebit(bill),
-    ...(bill.dueDate === undefined ? {} : { dueDate: bill.dueDate }),
-    ...stateOf('bill', bill.id, expectedDebit(bill)),
-    // One document of a file with several never moves (R315): nothing filed to open.
-    ...(bill.fileDocument === undefined
-      ? {
-          document: {
-            path: billFileMove(apartment, bill.filePath, bill.originalName, bill).filed,
-            fileHash: bill.fileHash,
-          },
-        }
-      : {}),
-  });
+  const billRow = (bill: Bill): BillRow => {
+    const pdf = billPdf(apartment, bill);
+    return {
+      itemType: 'bill',
+      id: bill.id,
+      category: bill.category,
+      supplier: bill.supplier,
+      ...(bill.number === undefined ? {} : { number: bill.number }),
+      from: month(bill.periodStart),
+      to: month(bill.periodEnd),
+      amount: expectedDebit(bill),
+      ...(bill.dueDate === undefined ? {} : { dueDate: bill.dueDate }),
+      ...stateOf('bill', bill.id, expectedDebit(bill)),
+      // One document of a file with several never moves (R315): nothing filed to open.
+      ...(pdf === undefined
+        ? { linkable: true as const }
+        : bill.fileDocument === undefined
+          ? { document: { path: pdf.filed, fileHash: pdf.fileHash } }
+          : {}),
+    };
+  };
   const instalmentRow = (i: Instalment): BillRow => ({
     itemType: 'instalment',
     id: i.id,
@@ -199,7 +209,8 @@ export function billsList(input: ConguaglioInput, result: ConguaglioResult): Bil
 }
 
 export type BillsData =
-  | { status: 'loaded'; list: BillsList }
+  /** `periods`: every settlement period of the apartment, oldest first (plan 87, addendum). */
+  | { status: 'loaded'; list: BillsList; periods: PeriodChoice[] }
   /**
    * As the Home, plus `missing` (no such apartment), `no-period` (no period with that label, or
    * two) and `not-computable` (the core cannot compute the settlement: `SettlementInputError`).
@@ -227,10 +238,100 @@ export async function loadBillsData(
               : 'no-period',
       };
     }
-    return { status: 'loaded', list: billsList(loaded.input, calcConguaglio(loaded.input)) };
+    return {
+      status: 'loaded',
+      list: billsList(loaded.input, calcConguaglio(loaded.input)),
+      periods: await apartmentPeriods(store, query.apartmentId),
+    };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
     if (error instanceof SettlementInputError) return { status: 'not-computable' };
     throw error;
   }
+}
+
+/**
+ * Reads the period chosen in Bollette, else the one in course (`label`: the one read). A chosen
+ * period no longer there (a contract changed) falls back to the one in course (review A-M2).
+ */
+export async function loadChosenBills(
+  read: (label: string) => Promise<BillsData>,
+  chosen: string | undefined,
+  current: string | undefined,
+): Promise<{ label?: string; data: BillsData }> {
+  if (chosen !== undefined && chosen !== current) {
+    const data = await read(chosen);
+    if (data.status !== 'no-period' || current === undefined) return { label: chosen, data };
+  }
+  return current === undefined
+    ? { data: { status: 'no-period' } }
+    : { label: current, data: await read(current) };
+}
+
+type Months = Pick<Bill, 'periodStart' | 'periodEnd'>;
+const touchesPeriod = (p: Pick<PeriodChoice, 'from' | 'to'>, bill: Months) =>
+  p.from <= month(bill.periodEnd) && p.to >= month(bill.periodStart);
+
+/**
+ * Plan 87, addendum (user1, 8 Dec 2026): the settlement period a bill is shown in. Its months
+ * touch it, as `billsList` and the closed-period guard read it: `current` when they touch it,
+ * else the latest period they touch; `undefined` outside every period (then it is in Storico).
+ */
+export function billPeriod(
+  periods: readonly Pick<PeriodChoice, 'label' | 'from' | 'to'>[],
+  bill: Months,
+  current?: string,
+): string | undefined {
+  const touched = periods.filter((p) => touchesPeriod(p, bill));
+  return (touched.find((p) => p.label === current) ?? touched.at(-1))?.label;
+}
+
+/** The settlement periods of the live contracts of the apartment, oldest first. */
+export async function apartmentPeriods(store: Store, apartmentId: string): Promise<PeriodChoice[]> {
+  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === apartmentId,
+  );
+  if (apartment === undefined) return [];
+  const contracts = (await loadAll(store, 'contract', ContractSchema)).records.filter(
+    (c) => c.apartmentId === apartmentId,
+  );
+  return periodsOf(contracts, apartment.annualitaStart);
+}
+
+/** The settlement periods of the apartment touched by the months of `bill` and closed now. */
+export async function closedPeriodsOf(
+  store: Store,
+  periods: readonly Pick<PeriodChoice, 'label' | 'from' | 'to'>[],
+  apartmentId: string,
+  bill: Months,
+): Promise<string[]> {
+  const closes = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records.filter(
+    (c) => c.apartmentId === apartmentId && isLiveClose(c),
+  );
+  return periods
+    .filter((p) => touchesPeriod(p, bill) && closes.some((c) => c.periodLabel === p.label))
+    .map((p) => p.label);
+}
+
+/** A bill outside every settlement period of the apartment, for «Storico». */
+export type OutOfPeriodBill = Pick<
+  BillRow,
+  'id' | 'category' | 'supplier' | 'number' | 'from' | 'to' | 'amount'
+>;
+
+/** The live bills of the apartment outside every settlement period, oldest first. */
+export async function outOfPeriods(store: Store, apartmentId: string): Promise<OutOfPeriodBill[]> {
+  const periods = await apartmentPeriods(store, apartmentId);
+  return (await loadAll(store, 'bill', BillSchema)).records
+    .filter((b) => b.apartmentId === apartmentId && billPeriod(periods, b) === undefined)
+    .sort((a, b) => (a.periodStart < b.periodStart ? -1 : a.periodStart > b.periodStart ? 1 : 0))
+    .map((b) => ({
+      id: b.id,
+      category: b.category,
+      supplier: b.supplier,
+      ...(b.number === undefined ? {} : { number: b.number }),
+      from: month(b.periodStart),
+      to: month(b.periodEnd),
+      amount: b.amount,
+    }));
 }

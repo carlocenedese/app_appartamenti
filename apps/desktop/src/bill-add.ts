@@ -1,0 +1,208 @@
+/**
+ * The panel of «Aggiungi bolletta» and the action «Collega il PDF» in «Bollette» (plan 87, choice
+ * 1 of user1, 8 December 2026), with the house fields of «Scadenze e pagamenti». The PDF is
+ * picked only inside the app; writing is in bill-add-data.ts.
+ */
+import type { BillsAdd } from './bills';
+import type { ManualBill, PickedPdf } from './bill-add-data';
+import type { BillRow } from './bills-data';
+import {
+  amountField,
+  dateField,
+  dueField,
+  fieldOf,
+  formPanel,
+  selectField,
+  textInput,
+} from './payables';
+import { CATEGORY_LABELS } from './review-model';
+import type { ActionOutcome } from './settlement-data';
+import { el } from './view-util';
+
+export interface BillAddActions {
+  add: (fields: ManualBill, pdf?: PickedPdf) => Promise<ActionOutcome>;
+  link: (billId: string, pdf: PickedPdf) => Promise<ActionOutcome>;
+  /** The system dialog: `null` when nothing was picked, `undefined` when it cannot be read. */
+  pick?: () => Promise<PickedPdf | null | undefined>;
+  toast: (text: string) => void;
+  reload: () => void;
+}
+
+const UNREAD = 'Robin non ha potuto leggere il PDF scelto.';
+
+/** A line of text; with `missing`, the error of a line left empty (then it is required). */
+function lineField(id: string, label: string, missing?: string, help?: string) {
+  const required = missing !== undefined;
+  const read = (): string | undefined | null => {
+    const text = input.value.trim();
+    if (text === '') return say(missing ?? '') ? undefined : null;
+    return say('') ? text : null;
+  };
+  const input = textInput('', read);
+  const { wrap, say } = fieldOf(id, label, input, {
+    required,
+    ...(help === undefined ? {} : { help }),
+  });
+  return { wrap, read };
+}
+
+/** A box to tick, with its label beside it. */
+function checkRow(id: string, label: string) {
+  const box = el('input');
+  box.type = 'checkbox';
+  box.id = id;
+  const text = el('label', '', label);
+  text.htmlFor = id;
+  const row = el('div', 'check-row');
+  row.append(box, text);
+  return { row, box };
+}
+
+function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
+  const category = selectField(
+    'bolletta-tipo',
+    'Tipo',
+    Object.entries(CATEGORY_LABELS),
+    'elettricita',
+    { required: true },
+  );
+  const supplier = lineField('bolletta-fornitore', 'Fornitore', 'Scrivi il fornitore.');
+  const number = lineField('bolletta-numero', 'Numero', undefined, 'Facoltativo.');
+  const start = dateField('bolletta-dal', 'Inizio del periodo', '');
+  const end = dateField('bolletta-al', 'Fine del periodo', '');
+  const amount = amountField('bolletta-importo', true);
+  const issue = dueField('bolletta-emissione', 'Data di emissione');
+  const due = dueField('bolletta-scadenza', 'Scadenza');
+  // Plan 87, addendum (user1, 8 Dec 2026): the fields the core already has; a credit note is
+  // the amount below zero.
+  const outOf = checkRow('bolletta-fuori-conguaglio', 'Fuori conguaglio');
+  const notShared = checkRow('bolletta-non-condivisa', 'Non condivisa con gli inquilini');
+  const credit = checkRow('bolletta-nota-credito', 'Nota di credito');
+  const options = el('div', 'field');
+  options.append(
+    el('span', 'field-label', 'Opzioni'),
+    outOf.row,
+    notShared.row,
+    credit.row,
+    el(
+      'p',
+      'field-help',
+      'Una nota di credito si scrive con l’importo positivo: Robin lo conta in meno.',
+    ),
+  );
+  const fields = [
+    category.wrap,
+    supplier.wrap,
+    number.wrap,
+    start.wrap,
+    end.wrap,
+    amount.wrap,
+    issue.wrap,
+    due.wrap,
+    options,
+  ];
+
+  let pdf: PickedPdf | undefined;
+  const { pick } = actions;
+  if (pick !== undefined) {
+    const chosen = el('span', 'muted', 'Nessun PDF scelto.');
+    chosen.setAttribute('aria-live', 'polite');
+    const choose = el('button', 'btn btn-secondary', 'Scegli il PDF…');
+    choose.type = 'button';
+    choose.addEventListener('click', () => {
+      void pick().then(
+        (picked) => {
+          if (picked === null) return;
+          if (picked === undefined) {
+            actions.toast(UNREAD);
+            return;
+          }
+          pdf = picked;
+          chosen.textContent = picked.name;
+        },
+        () => actions.toast(UNREAD),
+      );
+    });
+    const wrap = el('div', 'field');
+    wrap.append(
+      el('span', 'field-label', 'PDF'),
+      choose,
+      chosen,
+      el(
+        'p',
+        'field-help',
+        'Facoltativo: Robin ne mette una copia nella cartella delle bollette; il file scelto resta dov’è.',
+      ),
+    );
+    fields.push(wrap);
+  }
+
+  return formPanel({
+    title: 'Aggiungi bolletta',
+    intro:
+      'Una bolletta scritta a mano, con o senza PDF: conta nel conguaglio come una bolletta letta da Robin.',
+    fields,
+    submit: 'Aggiungi bolletta',
+    run: () => {
+      // Every field is read: each says what is wrong with it.
+      const values = [
+        supplier.read(),
+        number.read(),
+        start.read(),
+        end.read(),
+        amount.read(),
+        issue.read(),
+        due.read(),
+      ] as const;
+      const [who, no, from, to, euro, issued, dueDate] = values;
+      if (values.some((v) => v === null) || who == null || from == null || to == null) {
+        return undefined;
+      }
+      if (euro == null) return undefined;
+      if (to < from) {
+        return Promise.resolve({ ok: false, text: 'Il periodo finisce prima di cominciare.' });
+      }
+      const bill: ManualBill = {
+        category: category.node.value as ManualBill['category'],
+        supplier: who,
+        ...(no == null ? {} : { number: no }),
+        ...(issued == null ? {} : { issueDate: issued }),
+        ...(dueDate == null ? {} : { dueDate }),
+        periodStart: from,
+        periodEnd: to,
+        amount: (credit.box.checked ? -euro : euro) as ManualBill['amount'],
+        ...(outOf.box.checked ? { includedInConguaglio: false } : {}),
+        ...(notShared.box.checked ? { sharedWithTenants: false } : {}),
+      };
+      return actions.add(bill, pdf);
+    },
+    actions,
+    onClose,
+  });
+}
+
+/** What «Bollette» needs: the panel, and «Collega il PDF» when a PDF can be picked. */
+export function billsAdd(actions: BillAddActions): BillsAdd {
+  const { pick } = actions;
+  return {
+    panel: (onClose) => panelOf(actions, onClose),
+    ...(pick === undefined
+      ? {}
+      : {
+          link: (row: BillRow) => {
+            void pick()
+              .then(async (picked) => {
+                if (picked === null) return;
+                if (picked === undefined) {
+                  actions.toast(UNREAD);
+                  return;
+                }
+                const outcome = await actions.link(row.id, picked);
+                actions.toast(outcome.text);
+                if (outcome.ok) actions.reload();
+              })
+              .catch(() => actions.toast('Non è stato possibile salvare. Riprova tra poco.'));
+          },
+        }),
+  };
+}

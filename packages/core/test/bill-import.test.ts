@@ -504,7 +504,7 @@ describe('importBill with filing (plan 78)', () => {
     const undone = await undoBillCommand(store, { bytes: PDF }, undoCtx, { details: false });
     expect(undone.move).toEqual({
       from: `${filing.folder}/${bill?.filePath}`,
-      to: `${filing.inbox}/${bill?.originalName ?? bill?.filePath.split('/').pop()}`,
+      to: `${filing.inbox}/${bill?.originalName ?? bill?.filePath?.split('/').pop()}`,
     });
   });
 
@@ -537,7 +537,7 @@ describe('importBill with filing (plan 78)', () => {
     const { store, input, clock } = await setup();
     await importBill(store, input, 'user1', clock, ids('a'));
     const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
-    expect(bill?.filePath.startsWith('Bollette/')).toBe(true);
+    expect(bill?.filePath?.startsWith('Bollette/')).toBe(true);
     expect(bill?.folder).toBeUndefined();
     expect(bill?.inbox).toBeUndefined();
   });

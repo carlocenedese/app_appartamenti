@@ -129,10 +129,11 @@ describe('balancesView', () => {
       item({ kind: 'bolletta', refId: 'b1', amount: 4000 as Cents }),
       item({ kind: 'bolletta', refId: 'b2', amount: 500 as Cents }),
       item({ kind: 'bolletta', refId: 'b3', amount: 300 as Cents }),
+      item({ kind: 'bolletta', refId: 'b4', amount: 50 as Cents }),
       item({ kind: 'rata', refId: 'i1', amount: 100 as Cents }),
       item({ kind: 'uscita', refId: 'tx-1', amount: 200 as Cents }),
     ];
-    const { cards } = view([pair(5100, items)], {
+    const { cards } = view([pair(5150, items)], {
       apartments: [...APARTMENTS, { id: 'a9', name: 'Uscito', deleted: true }],
       bills: [
         {
@@ -152,6 +153,8 @@ describe('balancesView', () => {
         },
         // An apartment no longer known: no path to give.
         { id: 'b3', apartmentId: 'zz', supplier: 'Gas', filePath: 'x.pdf', fileHash: 'h3' },
+        // Plan 87: a bill without a PDF has nothing to open.
+        { id: 'b4', apartmentId: 'a2', supplier: 'Senza PDF' },
       ] as never,
       instalments: [
         {
@@ -168,6 +171,7 @@ describe('balancesView', () => {
     expect(cards[0]?.lines.map((l) => [l.title, l.document])).toEqual([
       ['Spesa pagata dal conto', undefined],
       ['TARI · avviso 1/3 2026', undefined],
+      ['Senza PDF', undefined],
       ['Gas', undefined],
       [
         'Acque Chiare',

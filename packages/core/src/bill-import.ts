@@ -35,7 +35,7 @@ import {
   TenancySchema,
   TenantRecoverySchema,
 } from './model';
-import type { Apartment, PendingDocument } from './model';
+import type { Apartment, Bill, PendingDocument } from './model';
 import { apartmentFolder } from './accounts';
 import { parseOrThrow } from './parse';
 import { proposalFromExtraction, tariNoticePath } from './proposal';
@@ -101,6 +101,21 @@ export function billFileMove(
 }
 
 /**
+ * Plan 87: `billFileMove` of a bill and the hash of its PDF; `undefined` for a bill without a PDF
+ * (choice 1 of user1, 8 Dec 2026), which has nothing filed, to open, move or bring back.
+ */
+export function billPdf(
+  apartment: Pick<Apartment, 'name'>,
+  bill: Pick<Bill, 'filePath' | 'fileHash' | 'originalName' | 'folder' | 'inbox'>,
+): { filed: string; inbox: string; fileHash: string } | undefined {
+  if (bill.filePath === undefined || bill.fileHash === undefined) return undefined;
+  return {
+    ...billFileMove(apartment, bill.filePath, bill.originalName, bill),
+    fileHash: bill.fileHash,
+  };
+}
+
+/**
  * Whether the file at `path` is the PDF of `fileHash`; `false` when it cannot be read. An undo
  * moves back only the PDF Robin filed, never a file that had taken the name first (the move then
  * found `file-exists` and the bill still names that path).
@@ -123,7 +138,7 @@ export async function holdsFile(
  * A place that cannot be read counts as free: the move then says it was not moved.
  * shortcut: at most 99 tries, then the name proposed; upgrade if a folder ever holds that many.
  */
-async function freeFilePath(
+export async function freeFilePath(
   store: Pick<Store, 'readBytes'>,
   apartment: Pick<Apartment, 'name'>,
   bill: { filePath: string; folder?: string },
@@ -390,7 +405,12 @@ export async function importBill(
           ...filed,
           bill: {
             ...filed.bill,
-            filePath: await freeFilePath(store, apartment, filed.bill, result.fileHash),
+            filePath: await freeFilePath(
+              store,
+              apartment,
+              { ...filed.bill, filePath: filed.bill.filePath },
+              result.fileHash,
+            ),
           },
         }
       : filed;

@@ -45,7 +45,9 @@ export const OPEN_STAY_CALC_VERSIONS: readonly string[] = ['0.1.0', '0.2.0'];
 // 8: plan 73 (choices of user1, 7 Dec 2026): the tenantFolder and moduleTemplate records.
 // 9→10: piano 76 (files to sort out): signed, known and renamed of a tenantFolder.
 // 11: plan 78 (choices of user1, 8 Dec 2026): folder and inbox of a bill, billsFolder of a moduleTemplate.
-export const DATA_FORMAT = 11;
+// 12: plan 87 (choice 1 of user1, 8 Dec 2026): fileHash and filePath of a bill optional (a bill
+// without a PDF). Not additive: an app of format 11 cannot read such a bill.
+export const DATA_FORMAT = 12;
 
 /**
  * A plain `MAJOR.MINOR.PATCH` version: three numbers without leading zeros, digits `0-9` only

@@ -14,7 +14,7 @@
  * SHA-256 comes from Web Crypto, which exists in Node, in the Tauri webview and on the phone.
  */
 import { commitChange } from './journal';
-import { BankTransactionSchema, BillSchema } from './model';
+import { BankTransactionSchema, BillSchema, InstalmentSchema } from './model';
 import type { BankTransaction, Bill, FileDocument } from './model';
 import type { Cents } from './money';
 import { parseOrThrow } from './parse';
@@ -82,8 +82,9 @@ export async function findBillDuplicate(
 ): Promise<{ status: 'duplicate' | 'possible-duplicate'; existingId: string } | undefined> {
   // `loadAll` sorts by id, so `find` gives the smallest id among the matches.
   const { records } = await loadAll(store, 'bill', BillSchema);
+  // Plan 87: two bills without a PDF are not the same file.
   const pages = records
-    .filter((existing) => existing.fileHash === bill.fileHash)
+    .filter((existing) => bill.fileHash !== undefined && existing.fileHash === bill.fileHash)
     .map((existing) => ({
       id: existing.id,
       how: samePages(existing.fileDocument, bill.fileDocument),
@@ -104,6 +105,7 @@ export async function findBillDuplicate(
  * in the journal, written with `commitChange`. The operation's `kind` is `opts.kind`, by default
  * `register-bill` (the kind plan 1 has always written; `registerProposal` passes its own). `bill` is everything but what the
  * function fills in: `fileHash` is the hash of `bytes`, and the record starts at `v` 1 and `rev` 1.
+ * Without `bytes` (plan 87) the bill has no PDF: no `fileHash`, and `bill` has no `filePath`.
  * `bill.id` is the id of the new record; `newId` makes the id of the operation, and `clock` its time.
  *
  * Before it writes, it looks at the bills that are not deleted. In this order:
@@ -124,14 +126,18 @@ export async function findBillDuplicate(
 export async function registerBill(
   store: Store,
   bill: Omit<Bill, 'fileHash' | 'rev' | 'v'>,
-  bytes: Uint8Array,
+  bytes: Uint8Array | undefined,
   profileId: string,
   clock: () => string,
   newId: () => string,
   opts: { kind?: string; reason?: string } = {},
 ): Promise<RegisterBillResult> {
-  const fileHash = await hashBytes(bytes);
-  const record = parseOrThrow(BillSchema, { ...bill, v: 1, rev: 1, fileHash }, 'bill');
+  const fileHash = bytes === undefined ? undefined : await hashBytes(bytes);
+  const record = parseOrThrow(
+    BillSchema,
+    { ...bill, v: 1, rev: 1, ...(fileHash === undefined ? {} : { fileHash }) },
+    'bill',
+  );
   const path = recordPath('bill', record.id);
 
   const known = await findBillDuplicate(store, record);
@@ -151,6 +157,85 @@ export async function registerBill(
     newId,
   );
   return { status: 'registered', bill: record, operationId: operation.id };
+}
+
+export type LinkBillFileResult =
+  | { status: 'linked'; bill: Bill; operationId: string }
+  /** No live bill with that id, or one that has a PDF already. Nothing was written. */
+  | { status: 'unknown' | 'has-file' }
+  /** The PDF is already the file of the live bill or instalment `existingId`. Nothing written. */
+  | { status: 'duplicate'; existingId: string };
+
+/**
+ * Plan 87 (choice 1 of user1, 8 Dec 2026): links the PDF `file.bytes` to the bill `billId` that has
+ * none, as a new revision (`fileHash`, `filePath` and `folder`, as `billFileMove` reads them) with
+ * one operation `bill.link-file`. The caller writes the file. Refused for a bill that has a PDF and
+ * for a PDF that is already the file of a live bill or instalment.
+ */
+export async function linkBillFile(
+  store: Store,
+  billId: string,
+  file: { bytes: Uint8Array; filePath: string; folder?: string },
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<LinkBillFileResult> {
+  const before = (await loadAll(store, 'bill', BillSchema)).records.find((b) => b.id === billId);
+  if (before === undefined) return { status: 'unknown' };
+  if (before.fileHash !== undefined) return { status: 'has-file' };
+  const fileHash = await hashBytes(file.bytes);
+  const taken = [
+    ...(await loadAll(store, 'bill', BillSchema)).records,
+    ...(await loadAll(store, 'instalment', InstalmentSchema)).records,
+  ].find((r) => r.fileHash === fileHash);
+  if (taken !== undefined) return { status: 'duplicate', existingId: taken.id };
+  const after = parseOrThrow(
+    BillSchema,
+    {
+      ...before,
+      rev: before.rev + 1,
+      fileHash,
+      filePath: file.filePath,
+      ...(file.folder === undefined ? {} : { folder: file.folder }),
+    },
+    'bill',
+  );
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'bill.link-file',
+      apartmentId: after.apartmentId,
+      summary: `Collegato il PDF alla bolletta ${after.supplier} ${after.periodStart}–${after.periodEnd}`,
+      changes: [{ path: recordPath('bill', after.id), before, after }],
+    },
+    clock,
+    newId,
+  );
+  return { status: 'linked', bill: after, operationId: operation.id };
+}
+
+/**
+ * Plan 87 (choice 2 of user1, 8 Dec 2026): the live bills of the apartment of `bill` with its type
+ * and the same months of start and end, but itself; a warning, never a block. Compared by months
+ * only (other days in the same months are the same bill typed and read). A reconciling bill over
+ * a strictly longer period («a meno che non sia un conguaglio di un periodo più lungo») always has
+ * another start or end month, so it is never among them.
+ */
+export function samePeriodBills(
+  bills: readonly Bill[],
+  bill: Pick<Bill, 'id' | 'apartmentId' | 'category' | 'periodStart' | 'periodEnd'>,
+): Bill[] {
+  const month = (date: string) => date.slice(0, 7);
+  return bills.filter(
+    (other) =>
+      other.deleted !== true &&
+      other.id !== bill.id &&
+      other.apartmentId === bill.apartmentId &&
+      other.category === bill.category &&
+      month(other.periodStart) === month(bill.periodStart) &&
+      month(other.periodEnd) === month(bill.periodEnd),
+  );
 }
 
 // --- Bank debits -----------------------------------------------------------------------------

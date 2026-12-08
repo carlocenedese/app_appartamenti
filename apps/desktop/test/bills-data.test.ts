@@ -187,6 +187,18 @@ describe('loadBillsData', () => {
     expect(of('i1')).toBeUndefined();
   });
 
+  it('gives a bill without a PDF no «Documento» and lets a PDF be linked (plan 87)', async () => {
+    bill('b1', { dueDate: '2026-11-20', fileHash: undefined, filePath: undefined });
+    bill('b2', { dueDate: '2026-11-10' });
+    const rows = (await loaded()).rows;
+    expect(rows.map((r) => [r.id, r.document === undefined, r.linkable])).toEqual([
+      ['b1', true, true],
+      ['b2', false, undefined],
+    ]);
+    // It counts as one with its PDF: same state, same amounts.
+    expect(rows[0]?.state).toBe(rows[1]?.state);
+  });
+
   it('says an item no statement covers is to check', async () => {
     bill('b1', { dueDate: '2027-02-10' });
     expect((await loaded()).rows.map((r) => r.state)).toEqual(['unchecked']);

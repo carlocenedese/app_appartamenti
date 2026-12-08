@@ -13,7 +13,7 @@ import {
   MovementClassSchema,
   TransferSchema,
   UnreadableRecordsError,
-  billFileMove,
+  billPdf,
   loadAccountBalances,
   loadAll,
   recordManualTransfer,
@@ -111,8 +111,9 @@ export function balancesView(input: BalancesInput): BalancesView {
     const bill = item.kind === 'bolletta' ? billOf.get(item.refId) : undefined;
     const apartment = bill === undefined ? undefined : apartmentOf.get(bill.apartmentId);
     if (bill === undefined || apartment === undefined) return undefined;
-    const { filed } = billFileMove(apartment, bill.filePath, bill.originalName, bill);
-    return { path: filed, fileHash: bill.fileHash };
+    // Plan 87: a bill without a PDF has nothing to open.
+    const pdf = billPdf(apartment, bill);
+    return pdf === undefined ? undefined : { path: pdf.filed, fileHash: pdf.fileHash };
   };
 
   /** The words of the other screens («Bollette», «Scadenze»); a record gone leaves its kind. */

@@ -3,18 +3,20 @@
  * documents, the filters «Tipologia» and «Stato», and one row for each bill or instalment of the
  * settlement period, most recent first. A view over `billsList`: it formats, it computes nothing.
  * «Apri la cartella Da_smistare» opens it with the system app (plan 79, inside the app only), and
- * «Documento» the PDF of a bill (plan 80). Left out: «Aggiungi bolletta» (a question for user1,
- * R504) and the menu of each row (plan 37).
+ * «Documento» the PDF of a bill (plan 80). «Aggiungi bolletta» opens the panel of bill-add.ts
+ * above the list, and a bill without a PDF has «Collega il PDF» (plan 87). Left out: the menu of
+ * each row (plan 37).
  */
 import { formatEuro, monthRangeLabel } from '@bollette/core';
 import type { CostCategory } from '@bollette/core';
 import { legendHeader } from './apartments';
-import { shownLabel } from './period-title';
+import { periodName, shownLabel } from './period-title';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import type { BillRow, BillState, BillsList } from './bills-data';
+import type { PeriodChoice } from './settlement-data';
 import { billsFolderField } from './rent-folder';
 import type { RentFolderActions } from './rent-folder';
 import type { FiledDocument } from './open-file';
@@ -24,8 +26,17 @@ export type BillsState =
   | { kind: 'loading' }
   | Extract<HomeState, { kind: 'error' }>
   | { kind: 'missing' | 'no-period' | 'not-computable' }
-  /** `annual`: the period is a lease year («Annualità»), else the whole contract. */
-  | { kind: 'ready'; list: BillsList; annual: boolean };
+  /**
+   * `annual`: the period is a lease year («Annualità»), else the whole contract. With `periods`
+   * and `onPeriod`, a past period can be chosen (plan 87, addendum).
+   */
+  | {
+      kind: 'ready';
+      list: BillsList;
+      annual: boolean;
+      periods?: PeriodChoice[];
+      onPeriod?: (label: string) => void;
+    };
 
 export const CATEGORIES: Record<CostCategory, [string, string]> = {
   elettricita: ['Luce', 'electricity'],
@@ -127,7 +138,13 @@ export const categoryIcon = (category: CostCategory): HTMLElement =>
 
 type OpenDocument = (document: FiledDocument) => void;
 
-function rowOf(row: BillRow, openDocument?: OpenDocument): HTMLElement {
+/** Plan 87: the panel of «Aggiungi bolletta», and «Collega il PDF» of a bill without one. */
+export interface BillsAdd {
+  panel: (onClose: () => void) => HTMLElement;
+  link?: (row: BillRow) => void;
+}
+
+function rowOf(row: BillRow, openDocument?: OpenDocument, add?: BillsAdd): HTMLElement {
   const tr = el('tr');
   const what = el('td');
   const cell = el('span', 'bill-cell');
@@ -142,6 +159,13 @@ function rowOf(row: BillRow, openDocument?: OpenDocument): HTMLElement {
     show.className = 'btn-link';
     show.setAttribute('aria-label', `Documento: ${billTitle(row)}`);
     text.append(show);
+  }
+  const link = add?.link;
+  if (row.linkable === true && link !== undefined) {
+    const pick = button('Collega il PDF', () => link(row));
+    pick.className = 'btn-link';
+    pick.setAttribute('aria-label', `Collega il PDF: ${billTitle(row)}`);
+    text.append(pick);
   }
   cell.append(categoryIcon(row.category), text);
   what.append(cell);
@@ -177,7 +201,7 @@ export function select(
 
 const count = (n: number): string => `${String(n)} ${n === 1 ? 'bolletta' : 'bollette'}`;
 
-function listOf(list: BillsList, openDocument?: OpenDocument): HTMLElement[] {
+function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): HTMLElement[] {
   let category = '';
   let state = '';
   const body = el('tbody');
@@ -190,7 +214,7 @@ function listOf(list: BillsList, openDocument?: OpenDocument): HTMLElement[] {
     const rows = list.rows.filter(
       (r) => (category === '' || r.category === category) && (state === '' || r.state === state),
     );
-    body.replaceChildren(...rows.map((r) => rowOf(r, openDocument)));
+    body.replaceChildren(...rows.map((r) => rowOf(r, openDocument, add)));
     shown.textContent = count(rows.length);
     wrap.hidden = rows.length === 0;
     empty.hidden = rows.length > 0;
@@ -269,6 +293,8 @@ export function renderBills(
   openInbox?: () => void,
   /** «Documento» on a bill (plan 80); absent with the fixed data and the trial folder. */
   openDocument?: OpenDocument,
+  /** «Aggiungi bolletta» (plan 87); absent with the fixed data. */
+  add?: BillsAdd,
 ): void {
   outlet.classList.add('bills');
   if (state.kind === 'loading') outlet.setAttribute('aria-busy', 'true');
@@ -289,11 +315,27 @@ export function renderBills(
     outlet.replaceChildren(...field, failure(state));
     return;
   }
-  if (openInbox !== undefined) {
+  if (openInbox !== undefined || add !== undefined) {
     const bar = el('div', 'bills-actions');
-    const open = button('Apri la cartella Da_smistare', openInbox);
-    open.className = 'btn btn-secondary';
-    bar.append(open);
+    if (add !== undefined) {
+      const adding = button('Aggiungi bolletta', () => {
+        if (outlet.querySelector('.bill-add-panel') !== null) return;
+        const panel = add.panel(() => {
+          panel.remove();
+          adding.focus();
+        });
+        panel.classList.add('bill-add-panel');
+        bar.after(panel);
+        panel.querySelector<HTMLElement>('h2')?.focus();
+      });
+      adding.className = 'btn btn-primary';
+      bar.append(adding);
+    }
+    if (openInbox !== undefined) {
+      const open = button('Apri la cartella Da_smistare', openInbox);
+      open.className = 'btn btn-secondary';
+      bar.append(open);
+    }
     field.push(bar);
   }
   const notes = {
@@ -309,7 +351,18 @@ export function renderBills(
   }
   const { list, annual } = state;
   const label = shownLabel(list.label, list.from, list.to);
-  const chip = el('p', 'period-chip', `${annual ? 'Annualità' : 'Contratto'} ${label}`);
+  const { periods = [], onPeriod } = state;
+  const choosing = periods.length > 1 && onPeriod !== undefined;
+  let chip: HTMLElement = el('p', 'period-chip', `${annual ? 'Annualità' : 'Contratto'} ${label}`);
+  if (choosing) {
+    chip = select(
+      'Periodo',
+      periods.map((p): [string, string] => [p.label, periodName(p)]),
+      onPeriod,
+    );
+    const chosen = chip.querySelector('select');
+    if (chosen !== null) chosen.value = list.label;
+  }
   if (list.rows.length === 0) {
     outlet.replaceChildren(
       ...field,
@@ -317,7 +370,9 @@ export function renderBills(
       el(
         'p',
         'muted',
-        `Nessuna bolletta nel periodo ${label}. Quelle dei periodi passati sono nella scheda «Storico».`,
+        `Nessuna bolletta nel periodo ${label}. Quelle dei periodi passati ${
+          choosing ? 'si scelgono nel periodo' : 'sono nella scheda «Storico»'
+        }.`,
       ),
     );
     return;
@@ -327,9 +382,17 @@ export function renderBills(
   glyph.setAttribute('aria-hidden', 'true');
   note.append(
     glyph,
-    annual
-      ? 'Ordinate dalla più recente. Le annualità precedenti sono nello Storico.'
-      : 'Ordinate dalla più recente.',
+    !annual
+      ? 'Ordinate dalla più recente.'
+      : choosing
+        ? 'Ordinate dalla più recente. Le annualità precedenti si scelgono nel periodo.'
+        : 'Ordinate dalla più recente. Le annualità precedenti sono nello Storico.',
   );
-  outlet.replaceChildren(...field, chip, box(list, annual), ...listOf(list, openDocument), note);
+  outlet.replaceChildren(
+    ...field,
+    chip,
+    box(list, annual),
+    ...listOf(list, openDocument, add),
+    note,
+  );
 }

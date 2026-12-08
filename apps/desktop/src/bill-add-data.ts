@@ -1,0 +1,249 @@
+/**
+ * «Aggiungi bolletta» and «Collega il PDF» in «Bollette» (plan 87, choice 1 of user1, 8 December
+ * 2026): a bill typed by hand, with or without a PDF picked on the computer, and a PDF linked
+ * later to a bill that has none. Robin writes a copy of the PDF where it files bills (the bills
+ * folder of plan 78, else `<Appartamento>/Bollette/<Tipo>/<anno>`), at the first free name and
+ * never over a file; the file picked stays where it was. Choice 2: after a save, a warning when a
+ * bill of the same type and period is already there (`samePeriodBills`), never a block.
+ */
+import {
+  ApartmentSchema,
+  BillSchema,
+  billFileMove,
+  freeFilePath,
+  hashBytes,
+  holdsFile,
+  linkBillFile,
+  loadAll,
+  monthRangeLabel,
+  registerBill,
+  samePeriodBills,
+  suggestedFilePath,
+  undoOperation,
+  writesBlocked,
+} from '@bollette/core';
+import type { Apartment, Bill, Cents, ISODate, Store, YearMonth } from '@bollette/core';
+import { billPlace } from './bills-folder-data';
+import { apartmentPeriods, billPeriod, closedPeriodsOf } from './bills-data';
+import type { ActionOutcome, SettlementIo } from './settlement-data';
+import { saveErrorMessage } from './view-util';
+
+/** What the panel asks; the bill counts in the settlement and is shared, as one read by Robin. */
+export interface ManualBill {
+  category: Bill['category'];
+  supplier: string;
+  number?: string;
+  issueDate?: ISODate;
+  dueDate?: ISODate;
+  periodStart: ISODate;
+  periodEnd: ISODate;
+  /** Below zero for a credit note (plan 87, addendum). */
+  amount: Cents;
+  /** «Fuori conguaglio» and «Non condivisa con gli inquilini» when false; true when absent. */
+  includedInConguaglio?: boolean;
+  sharedWithTenants?: boolean;
+}
+
+/** A PDF picked on the computer: its name (screen only) and its bytes. */
+export interface PickedPdf {
+  name: string;
+  bytes: Uint8Array;
+}
+
+const BLOCKED = 'La cartella va controllata: per ora non si può scrivere.';
+const TAKEN = 'Questo PDF è già di un’altra bolletta.';
+const NOT_COPIED =
+  'Robin non ha potuto copiare il PDF nella cartella delle bollette: niente è stato salvato.';
+
+const month = (date: ISODate) => date.slice(0, 7) as YearMonth;
+
+/** Choice 2 of user1: the bills of the same type and period, in words; `''` when none. */
+export function samePeriodWarning(same: readonly Bill[]): string {
+  if (same.length === 0) return '';
+  const names = same.map(
+    (b) =>
+      `${b.number === undefined ? b.supplier : `${b.supplier} · N. ${b.number}`} (${monthRangeLabel(month(b.periodStart), month(b.periodEnd))})`,
+  );
+  return same.length === 1
+    ? `Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo: ${names.join('')}.`
+    : `Attenzione: ci sono già ${String(same.length)} bollette dello stesso tipo e dello stesso periodo: ${names.join('; ')}.`;
+}
+
+/** The warning for `bill` among the live bills of the folder. */
+export async function samePeriodOf(store: Store, bill: Bill): Promise<string> {
+  return samePeriodWarning(
+    samePeriodBills((await loadAll(store, 'bill', BillSchema)).records, bill),
+  );
+}
+
+/** Where the PDF of `bill` goes: bills folder (year and type) or Robin's own, at a free name. */
+async function placeOf(
+  io: SettlementIo,
+  apartment: Apartment,
+  bill: ManualBill,
+  fileHash: string,
+): Promise<{ filePath: string; folder?: string }> {
+  const issueDate = bill.issueDate ?? bill.periodEnd;
+  const proposed = suggestedFilePath({ ...bill, issueDate });
+  const name = proposed.split('/').pop() ?? proposed;
+  const place = await billPlace(io.store, apartment, { date: issueDate, category: bill.category });
+  const draft =
+    place === undefined
+      ? { filePath: proposed }
+      : { folder: place.folder, filePath: `${place.dir}/${name}` };
+  return { ...draft, filePath: await freeFilePath(io.store, apartment, draft, fileHash) };
+}
+
+/** Writes the copy; true when the PDF is there now (written, or the same PDF already was). */
+async function copied(
+  io: SettlementIo,
+  apartment: Apartment,
+  file: { filePath: string; folder?: string },
+  pdf: PickedPdf,
+  fileHash: string,
+): Promise<boolean> {
+  const { filed } = billFileMove(apartment, file.filePath, undefined, file);
+  const written = await io.store.writeNewFile(filed, pdf.bytes).catch(() => 'failed' as const);
+  return (
+    written === 'written' ||
+    (written === 'file-exists' && (await holdsFile(io.store, filed, fileHash)))
+  );
+}
+
+/**
+ * Writes the copy of the PDF of a bill just written; when it cannot, the write is undone, so no
+ * bill names a PDF that is not there. False then.
+ */
+async function copiedOrUndone(
+  io: SettlementIo,
+  apartment: Apartment,
+  written: { bill: Bill; operationId: string },
+  pdf: PickedPdf,
+): Promise<boolean> {
+  const { bill } = written;
+  if (bill.filePath === undefined || bill.fileHash === undefined) return true;
+  const file = {
+    filePath: bill.filePath,
+    ...(bill.folder === undefined ? {} : { folder: bill.folder }),
+  };
+  if (await copied(io, apartment, file, pdf, bill.fileHash)) return true;
+  await undoOperation(io.store, written.operationId, io.profileId, io.clock, io.newId);
+  return false;
+}
+
+async function apartmentOf(io: SettlementIo, id: string): Promise<Apartment | undefined> {
+  return (await loadAll(io.store, 'apartment', ApartmentSchema)).records.find((a) => a.id === id);
+}
+
+/** «Aggiungi bolletta»: one operation `bill.manual`, then the copy of the PDF when picked. */
+export async function addBill(
+  io: SettlementIo,
+  apartmentId: string,
+  fields: ManualBill,
+  pdf?: PickedPdf,
+  /** The period Bollette shows: kept when the bill touches it. */
+  current?: string,
+): Promise<ActionOutcome & { period?: string }> {
+  try {
+    if (await writesBlocked(io.store)) return { ok: false, text: BLOCKED };
+    const apartment = await apartmentOf(io, apartmentId);
+    if (apartment === undefined) {
+      return { ok: false, text: 'Questo appartamento non è nel gruppo.' };
+    }
+    const base = {
+      id: io.newId(),
+      apartmentId,
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+      ...fields,
+    };
+    const fileHash = pdf === undefined ? undefined : await hashBytes(pdf.bytes);
+    const file =
+      fileHash === undefined ? undefined : await placeOf(io, apartment, fields, fileHash);
+    // The record first: a refusal (a duplicate, a closed period) leaves no copy on the disk.
+    const result = await registerBill(
+      io.store,
+      { ...base, ...file },
+      pdf?.bytes,
+      io.profileId,
+      io.clock,
+      io.newId,
+      { kind: 'bill.manual' },
+    );
+    if (result.status !== 'registered') return refusal(result.status);
+    if (pdf !== undefined && !(await copiedOrUndone(io, apartment, result, pdf))) {
+      return { ok: false, text: NOT_COPIED };
+    }
+    const done = pdf === undefined ? 'Bolletta aggiunta.' : 'Bolletta aggiunta con il suo PDF.';
+    // Addendum (user1): shown in the period its months touch; a closed one takes a new bill into
+    // its supplementary settlement (R344); outside every period, in «Storico» with a warning.
+    const periods = await apartmentPeriods(io.store, apartmentId);
+    const period = billPeriod(periods, result.bill, current);
+    // Every closed period its months touch; none for a bill out of the conguaglio (review A-M1).
+    const closed = result.bill.includedInConguaglio
+      ? await closedPeriodsOf(io.store, periods, apartmentId, result.bill)
+      : [];
+    const where =
+      period === undefined
+        ? 'Attenzione: è fuori da ogni annualità registrata: la trovi nello Storico.'
+        : closed.length === 1
+          ? `Il conguaglio ${closed.join('')} è chiuso: la bolletta conta nel conguaglio supplementare.`
+          : closed.length > 1
+            ? `I conguagli ${closed.join(' e ')} sono chiusi: la bolletta conta nei loro conguagli supplementari.`
+            : '';
+    const text = [done, where, await samePeriodOf(io.store, result.bill)]
+      .filter((t) => t !== '')
+      .join(' ');
+    return { ok: true, text, ...(period === undefined ? {} : { period }) };
+  } catch (error) {
+    return { ok: false, text: saveErrorMessage(error) };
+  }
+}
+
+function refusal(status: 'duplicate' | 'possible-duplicate'): ActionOutcome {
+  return {
+    ok: false,
+    text:
+      status === 'duplicate'
+        ? TAKEN
+        : 'C’è già una bolletta con lo stesso fornitore, numero, periodo e importo: non l’ho aggiunta. Se è la stessa bolletta senza PDF, usa «Collega il PDF» nella sua riga.',
+  };
+}
+
+/** «Collega il PDF»: one operation `bill.link-file`, then the copy. */
+export async function linkPdf(
+  io: SettlementIo,
+  billId: string,
+  pdf: PickedPdf,
+): Promise<ActionOutcome> {
+  try {
+    if (await writesBlocked(io.store)) return { ok: false, text: BLOCKED };
+    const bills = (await loadAll(io.store, 'bill', BillSchema)).records;
+    const bill = bills.find((b) => b.id === billId);
+    const apartment = bill === undefined ? undefined : await apartmentOf(io, bill.apartmentId);
+    if (bill === undefined || apartment === undefined) {
+      return { ok: false, text: 'Questa bolletta non c’è più.' };
+    }
+    if (bill.fileHash !== undefined)
+      return { ok: false, text: 'Questa bolletta ha già il suo PDF.' };
+    const file = await placeOf(io, apartment, bill, await hashBytes(pdf.bytes));
+    const result = await linkBillFile(
+      io.store,
+      billId,
+      { bytes: pdf.bytes, ...file },
+      io.profileId,
+      io.clock,
+      io.newId,
+    );
+    if (result.status !== 'linked') {
+      return {
+        ok: false,
+        text: result.status === 'duplicate' ? TAKEN : 'I dati sono cambiati: riprova.',
+      };
+    }
+    if (!(await copiedOrUndone(io, apartment, result, pdf))) return { ok: false, text: NOT_COPIED };
+    return { ok: true, text: 'PDF collegato alla bolletta.' };
+  } catch (error) {
+    return { ok: false, text: saveErrorMessage(error) };
+  }
+}

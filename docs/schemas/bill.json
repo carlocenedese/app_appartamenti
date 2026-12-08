@@ -164,9 +164,7 @@
     "periodEnd",
     "amount",
     "includedInConguaglio",
-    "sharedWithTenants",
-    "fileHash",
-    "filePath"
+    "sharedWithTenants"
   ],
-  "description": "periodStart must not be after periodEnd."
+  "description": "periodStart must not be after periodEnd; fileHash and filePath go together (a bill without a PDF has neither)."
 }

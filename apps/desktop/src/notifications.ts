@@ -18,7 +18,7 @@ import {
   PaymentSchema,
   TransferSchema,
   UnreadableRecordsError,
-  billFileMove,
+  billPdf,
   cancelAutomaticClass,
   cancelAutomaticMatch,
   cancelAutomaticPayment,
@@ -108,6 +108,8 @@ const REMOVED = [
   'outgoing.rule-remove',
   'imu.rule-remove',
 ];
+/** A bill typed in «Bollette», or a PDF linked to it (plan 87). */
+const MANUAL_BILL = ['bill.manual', 'bill.link-file'];
 const SETTINGS = ['settings.save', 'consumption.settings', 'legal-rate.save'];
 /**
  * What a person wrote in «Scadenze e pagamenti» (plan 44) and in «Saldo tra conti» (plan 46):
@@ -138,6 +140,7 @@ const BY_HAND = new Set([
   TAKEOVER,
   ...NEW_APARTMENT,
   ...CONDO,
+  ...MANUAL_BILL,
   // The numbers of «Impostazioni» (plan 55).
   ...SETTINGS,
   ...REMOVED,
@@ -287,6 +290,7 @@ export type UndoAutomaticResult =
   | 'undone-change'
   /** The same, of an item that the operation had made: it is no longer there. */
   | 'undone-new'
+  | 'undone-bill'
   /** A repayment recorded by hand taken back («Saldo tra conti»). */
   | 'undone-transfer'
   /** An outgoing classified in «Da rivedere» taken back, with its rule: it is to classify again. */
@@ -520,7 +524,8 @@ export async function undoAutomatic(
           operation.kind === CONFIRMED_MATCH ||
           operation.kind === TAKEOVER ||
           NEW_APARTMENT.includes(operation.kind) ||
-          CONDO.includes(operation.kind)) &&
+          CONDO.includes(operation.kind) ||
+          MANUAL_BILL.includes(operation.kind)) &&
           error instanceof ClosedPeriodError) ||
         error instanceof UnreadableRecordsError ||
         /was already undone|depend on it|^Cannot undo:/.test(text)
@@ -542,6 +547,7 @@ export async function undoAutomatic(
     if (NEW_APARTMENT.includes(operation.kind) || CONDO.includes(operation.kind)) {
       return 'undone-record';
     }
+    if (MANUAL_BILL.includes(operation.kind)) return 'undone-bill';
     if (SETTINGS.includes(operation.kind)) return 'undone-settings';
     // In «Tasse e stime» the «voce» is the row, which stays: its own words.
     if (tax) return operation.kind === 'tax.confirm' ? 'undone-confirmation' : 'undone-estimate';
@@ -583,16 +589,19 @@ export async function undoAutomatic(
     (a) => a.id === bill.apartmentId,
   );
   if (apartment === undefined) return 'undone-not-moved';
-  const { filed, inbox } = billFileMove(apartment, bill.filePath, bill.originalName, bill);
+  // An automatic registration always has its PDF; plan 87 bills without one never come here.
+  const pdf = billPdf(apartment, bill);
+  if (pdf === undefined) return 'undone';
+  const { filed, inbox, fileHash } = pdf;
   try {
     // Only the PDF Robin filed goes back, never a file that had its name first (R502): read and
     // moved in one step (plan 80).
-    const moved = await store.moveFiled(filed, inbox, bill.fileHash);
+    const moved = await store.moveFiled(filed, inbox, fileHash);
     if (moved === 'moved') return 'undone';
     // Not its PDF there, or nothing, or (R502) another file at the place a bill recorded before
     // plan 80 names: the PDF may never have left Da_smistare.
     if (moved === 'not-the-file' || moved === 'missing' || moved === 'file-exists') {
-      return (await holdsFile(store, inbox, bill.fileHash)) ? 'undone' : 'undone-not-moved';
+      return (await holdsFile(store, inbox, fileHash)) ? 'undone' : 'undone-not-moved';
     }
     return moved === 'reserved-left' ? 'undone-empty-left' : 'undone-not-moved';
   } catch {
@@ -623,6 +632,8 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Non si può annullare: è cambiato dopo, altri dati dipendono da questi movimenti, il periodo è chiuso, o la cartella va controllata.',
   'undone-change': 'Annullato: la voce è tornata com’era prima.',
   'undone-new': 'Annullato: la voce non c’è più.',
+  'undone-bill':
+    'Annullato. La copia del PDF fatta da Robin, se c’era, resta nella cartella delle bollette: toglila tu se non serve.',
   'undone-transfer': 'Annullato: la restituzione non c’è più.',
   'undone-giro': 'Annullato: il giroconto torna in Da rivedere.',
   'undone-class':

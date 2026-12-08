@@ -585,8 +585,9 @@ export const BillSchema = RecordBaseSchema.extend({
   consumption: ConsumptionSchema.optional(),
   includedInConguaglio: z.boolean(),
   sharedWithTenants: z.boolean(),
-  fileHash: NonEmptyString,
-  filePath: NonEmptyString,
+  /** Plan 87 (choice 1 of user1, 8 Dec 2026): a bill may have no PDF; then neither field. */
+  fileHash: NonEmptyString.optional(),
+  filePath: NonEmptyString.optional(),
   /** F9 c: the PDF's name before the app filed it, for the undo. */
   originalName: OriginalFileNameSchema.optional(),
   /** Plan 78: the base folder from the group's folder; `filePath` is relative to it. */
@@ -599,7 +600,14 @@ export const BillSchema = RecordBaseSchema.extend({
     message: 'The billing period ends before it starts',
     path: ['periodEnd'],
   })
-  .meta({ description: 'periodStart must not be after periodEnd.' });
+  .refine((bill) => (bill.fileHash === undefined) === (bill.filePath === undefined), {
+    message: 'A bill has both fileHash and filePath, or neither',
+    path: ['filePath'],
+  })
+  .meta({
+    description:
+      'periodStart must not be after periodEnd; fileHash and filePath go together (a bill without a PDF has neither).',
+  });
 export type Bill = z.infer<typeof BillSchema>;
 
 export const PaymentSchema = RecordBaseSchema.extend({
