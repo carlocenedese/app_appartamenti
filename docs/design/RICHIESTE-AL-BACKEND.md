@@ -92,7 +92,7 @@ Formato di ogni voce:
 ## R-G11 Bollette (07): aggiungere una bolletta e aprire Da_smistare
 
 - Vorrei:
-  - la procedura per aggiungere una bolletta a mano dalla scheda (oggi entra solo dai PDF in Da_smistare);
+  - la procedura per aggiungere una bolletta a mano dalla scheda (oggi entra solo dai PDF in Da_smistare); ferma (R504): ogni scrittura di una bolletta nel core vuole il PDF (`fileHash`, `filePath`); domanda a user1 tra bolletta senza PDF, PDF scelto dal computer e copiato in Da_smistare, o solo «Apri la cartella Da_smistare»;
   - (fatto, R503) un comando dell'app che apre la cartella Da_smistare dell'appartamento nel Finder o in Esplora risorse (serve un plugin Tauri con licenza ammessa).
 - Perché: la schermata 07 (piano 37) ha i due pulsanti; senza, non si vedono.
 - Priorità: bassa
@@ -183,7 +183,7 @@ Chiesto il 3 dicembre 2026 (piano 48, R441).
 - **Pagamento a un inquilino** (`confirmTenantOutgoing`): nella schermata dal piano 54. Fatti: dividere un'uscita tra caparra e conguaglio (R467), l'avviso quando il rimborso di affitto supera il credito (R468). Restano: un avviso se la stessa restituzione è già registrata a mano; una lettura del core degli inquilini e dei mesi ammessi.
 - **F24 e rata dell'IMU** (`assignImuF24`): un F24 confermato per il proprio appartamento resta in `toSplit`: ne esce solo se è assegnato a una rata dell'IMU che lo conta ed è pagata; la schermata Tasse non c'è ancora. Confermato per un altro appartamento non è più assegnabile: va detto se deve restare possibile.
 - **Rimborso in entrata** di un fornitore (`p-chi-` `new-payer` classificato con `confirmOutgoing`): la riga oggi offre solo «Scegli i mesi».
-- **Documento mancante**: `missingDocument` (classi `utenze` e `condominio` senza abbinamento) non si mostra da nessuna parte.
+- **Documento mancante** (fatto, R504): `missingDocument` (classi `utenze` e `condominio` senza abbinamento) è un avviso in cima a «Da rivedere · Movimenti», senza azioni.
 - **Classificato a mano e poi la bolletta** (fatto, R459): `confirmMatch` rifiuta un movimento con una classe scritta a mano (`transaction-used`), mentre `planMatch` continua a proporlo. Se l'estratto arriva prima del PDF e la persona classifica l'addebito, la bolletta registrata dopo non si abbina finché la classificazione non è annullata. Serve che l'abbinamento vinca sulla classe (come per quelle automatiche, domanda 6 del piano 3c), o un comando che lo faccia.
 - **Annullare le uscite di una sola regola**: per annullare una classificazione a mano con la sua regola vanno annullate prima le aperture in cui Robin l'ha usata, e «Annulla» su un'apertura toglie le classi di tutte le controparti, una riga di registro per ciascuna. Va deciso con user1: l'annullo della conferma toglie da solo le classi automatiche della sua regola, oppure le righe `outgoing.cancel-auto` non contano fra le ultime trenta.
 - **Togliere una regola ricordata** (fatto, R457): l'annullo di `outgoing.confirm` è rifiutato finché restano classi automatiche di quella regola, e Notifiche elenca solo le ultime trenta operazioni. Oltre, una regola non si toglie né si cambia dall'app. Serve un elenco delle regole con «togli» (schermata Impostazioni).
