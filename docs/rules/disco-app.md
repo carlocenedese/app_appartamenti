@@ -23,6 +23,15 @@ dall'ambito del plugin fs (`FsExt::try_fs_scope()` e `is_allowed`), cioè dentro
 il file scelto con la finestra «Importa estratto conto» entra nell'ambito dal dialog e, con persisted-scope, ci resta anche dopo un riavvio (solo quel file, non la sua cartella; l'app lo legge e basta). Il comando accetta solo un `.xlsx`. Senza
 `AppManifest` in `build.rs` non hanno voci nei permessi.
 
+Aprire con l'app del sistema (piano 79, R503): il comando proprio `open_path` controlla il percorso
+come `read_bill_pdf` (assoluto, esiste, link risolti, dentro l'ambito del plugin fs) e accetta solo
+un `.pdf`, un `.xlsx` o una cartella che non finisce in `.app`; poi chiama la funzione
+`tauri_plugin_opener::open_path` del plugin ufficiale `tauri-plugin-opener` `=2.7.3`
+(Apache-2.0 OR MIT, 10 novembre 2026). Su macOS una cartella si apre con il Finder (`open -a
+Finder`), così nessun pacchetto si avvia. Il plugin non è registrato in `lib.rs`: i suoi comandi
+(`open_url`, `open_path`, `reveal_item_in_dir`) non sono raggiungibili dalla finestra, nessun
+permesso `opener:*` e nessun pacchetto npm.
+
 ## Permessi
 
 `apps/desktop/src-tauri/capabilities/default.json`:

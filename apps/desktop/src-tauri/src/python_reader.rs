@@ -36,6 +36,8 @@ pub enum ReadError {
         first_line: String,
     },
     InvalidJson,
+    /// Plan 79: the system could not open the file or folder.
+    OpenFailed,
     Internal,
 }
 
@@ -48,6 +50,7 @@ impl ReadError {
             ReadError::OutputTooLarge => "output-too-large",
             ReadError::ExitCode { .. } => "exit-code",
             ReadError::InvalidJson => "invalid-json",
+            ReadError::OpenFailed => "open-failed",
             ReadError::Internal => "internal",
         }
     }
@@ -77,6 +80,7 @@ impl ReadError {
                 "Python è stato interrotto dal sistema.".into()
             }
             ReadError::InvalidJson => "La risposta di Python non è JSON.".into(),
+            ReadError::OpenFailed => "Il sistema non ha aperto il file o la cartella.".into(),
             ReadError::Internal => "Errore interno: lettura non completata.".into(),
         }
     }
