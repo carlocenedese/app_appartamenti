@@ -290,6 +290,7 @@ describe('runReconciliation on tre-conti (plan 3c, task 4)', () => {
           transactionId: 'tx-p-fornitore-feb',
           step: 'uscita',
           reason: 'new-counterparty',
+          canRemember: true,
         },
       ],
       missingDocument: [],

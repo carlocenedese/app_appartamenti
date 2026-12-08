@@ -316,6 +316,26 @@ export function accountBalances(input: BalanceInput): AccountBalances {
   return { pairs, toSplit, unverified, mixedF24 };
 }
 
+/** One thing «Saldo tra conti» leaves out until a person settles it (R-G18), with its kind. */
+export type WaitingItem =
+  | ({ kind: 'to-split' } & ToSplit)
+  | ({ kind: 'unverified' } & AccountBalances['unverified'][number])
+  | ({ kind: 'mixed-f24' } & AccountBalances['mixedF24'][number]);
+
+/**
+ * What a person is waiting for, in one list (R-G18): the F24s to split, the instalments to verify
+ * and the mixed F24s, in this order and each in the order of `accountBalances`.
+ */
+export function waitingItems(
+  balances: Pick<AccountBalances, 'toSplit' | 'unverified' | 'mixedF24'>,
+): WaitingItem[] {
+  return [
+    ...balances.toSplit.map((t) => ({ kind: 'to-split' as const, ...t })),
+    ...balances.unverified.map((u) => ({ kind: 'unverified' as const, ...u })),
+    ...balances.mixedF24.map((m) => ({ kind: 'mixed-f24' as const, ...m })),
+  ];
+}
+
 export type LoadAccountBalancesResult =
   ({ status: 'computed' } & AccountBalances) | { status: 'refused'; reason: 'inconsistent-store' };
 

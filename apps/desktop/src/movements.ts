@@ -383,7 +383,9 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
           // (After a failed reading of the months the click reads them again.)
           const shown = effect.querySelector<HTMLElement>('h2');
           const failed = effect.querySelector('.months-failed') !== null;
-          if (tr.classList.contains('current') && shown !== null && !failed) {
+          // (The panel of «Classifica» on this row is another: it gives way.)
+          const months = effect.querySelector('#spesa-tipo') === null;
+          if (tr.classList.contains('current') && shown !== null && !failed && months) {
             shown.focus();
             return;
           }
@@ -391,6 +393,30 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
           void openMonths(row, effect, input, tr, choose);
         });
         action.append(choose);
+      }
+      const { refund } = p;
+      if (refund !== undefined) {
+        // A new IBAN may as well be a supplier giving money back (R-G19): both ways are offered.
+        const classify = el('button', 'btn btn-small btn-secondary', 'Classifica');
+        classify.type = 'button';
+        classify.setAttribute(
+          'aria-label',
+          `Classifica il movimento del ${day(row.date)} di ${formatEuro(row.amount)}`,
+        );
+        classify.addEventListener('click', () => {
+          const shown = effect.querySelector<HTMLElement>('h2');
+          if (
+            tr.classList.contains('current') &&
+            shown !== null &&
+            effect.querySelector('#spesa-tipo') !== null
+          ) {
+            shown.focus();
+            return;
+          }
+          problem.textContent = '';
+          openExpense({ ...row, proposal: refund }, effect, input, tr, classify);
+        });
+        action.append(classify);
       }
     } else if (p.kind === 'match') {
       const diff = -row.amount - p.expected;
@@ -629,10 +655,14 @@ function openExpense(
     'Classifica il movimento',
     `Movimento del ${day(row.date)} di ${formatEuro(row.amount)} sul conto di ${row.apartmentName || 'un appartamento non più nel gruppo'}.`,
   );
+  // A refund coming in (R-G19): no F24, and the balance the other way round.
+  const incoming = row.amount > 0;
   const intro = el(
     'p',
     'list-detail',
-    'Dice di che cosa è la spesa e di quale appartamento. Non crea costi nel conguaglio e non registra pagamenti agli inquilini. Se è l’addebito di una bolletta o di una rata che Robin non ha ancora, puoi aspettare il documento: classificato qui, quando il documento arriva Robin propone di abbinarlo al posto della classificazione.',
+    incoming
+      ? 'Dice di che cosa è l’entrata e di quale appartamento, per esempio un rimborso di un fornitore. Non crea costi nel conguaglio e non registra pagamenti degli inquilini: se è un affitto, usa «Scegli i mesi».'
+      : 'Dice di che cosa è la spesa e di quale appartamento. Non crea costi nel conguaglio e non registra pagamenti agli inquilini. Se è l’addebito di una bolletta o di una rata che Robin non ha ancora, puoi aspettare il documento: classificato qui, quando il documento arriva Robin propone di abbinarlo al posto della classificazione.',
   );
   // No kind is Robin's to choose: the one the core suggests only comes first.
   const kinds = (Object.keys(OUTGOING_KINDS) as OutgoingKind[]).sort(
@@ -675,7 +705,7 @@ function openExpense(
   const remember = p.canRemember
     ? checkRow(
         'spesa-ricorda',
-        `Ricorda questa controparte: le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Si annullano da Notifiche, tutte quelle di un’apertura insieme, anche di altre controparti: poi si classificano a mano.${
+        `Ricorda questa controparte: le altre ${incoming ? 'entrate' : 'uscite'} uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Si annullano da Notifiche, tutte quelle di un’apertura insieme, anche di altre controparti: poi si classificano a mano.${
           // A rule may already be there (one cancelled, or several in conflict): a different one
           // is closed by the new one, which then starts on this movement.
           p.reason === 'rule-conflict' || p.reason === 'undone'
@@ -687,7 +717,14 @@ function openExpense(
     : undefined;
   const confirm = el('button', 'btn btn-primary', 'Classifica il movimento');
   confirm.type = 'button';
-  const parts: HTMLElement[] = [title, about, intro, taxBox, kind.wrap, flat.wrap];
+  const parts: HTMLElement[] = [
+    title,
+    about,
+    intro,
+    ...(incoming ? [] : [taxBox]),
+    kind.wrap,
+    flat.wrap,
+  ];
   const toTenant = el('button', 'btn btn-small btn-secondary', 'È un pagamento a un inquilino');
   toTenant.type = 'button';
   toTenant.addEventListener('click', () => openTenantPayment(row, effect, input, tr, opener));
@@ -732,7 +769,11 @@ function openExpense(
     const own = flat.node.value === row.apartmentId;
     // Who is owed: the apartment of the account, when the group still has it.
     const owed =
-      row.apartmentName === '' ? '' : `: ${name} deve questo importo a ${row.apartmentName}`;
+      row.apartmentName === ''
+        ? ''
+        : incoming
+          ? `: ${row.apartmentName} deve questo importo a ${name}`
+          : `: ${name} deve questo importo a ${row.apartmentName}`;
     does.textContent =
       flat.node.value === ''
         ? ''

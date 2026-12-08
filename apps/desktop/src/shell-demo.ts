@@ -22,7 +22,7 @@ import {
   loadAll,
   rentParts,
 } from '@bollette/core';
-import type { ISODate, ModuleKind, Store, YearMonth } from '@bollette/core';
+import type { ISODate, ModuleKind, Store, TransferPurpose, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
 import { assessFolder, folderActions } from './folder-data';
@@ -175,7 +175,7 @@ import type { RentData } from './rent-data';
 import { renderReview } from './review';
 import type { ReviewInput } from './review';
 import type { ConfirmResult, ReviewDoc, ReviewIo } from './review-data';
-import type { RecentOperation, UndoAutomaticResult } from './notifications';
+import type { NotificationsInput, RecentOperation, UndoAutomaticResult } from './notifications';
 import {
   loadMachineSettings,
   tauriSettingsBackend,
@@ -555,6 +555,8 @@ export async function showShellDemo(): Promise<void> {
       },
     ]);
   let undo: (id: string) => Promise<UndoAutomaticResult> = () => Promise.resolve('refused');
+  // «Cambia lo scopo» of a confirmed transfer (R-G9): a folder and a profile only.
+  let purpose: NotificationsInput['onPurpose'];
   // «Da rivedere · Documenti»: invented in the browser (no PDF), the folder inside the app.
   let reviewDocs = (): Promise<ReviewDoc[]> => Promise.resolve(DEMO_REVIEW);
   let confirm: ReviewInput['onConfirm'] = () =>
@@ -620,6 +622,7 @@ export async function showShellDemo(): Promise<void> {
     if (userId !== undefined) {
       const who = { profileId: userId, clock, newId };
       undo = (id) => notes.undoAutomatic(store, id, who);
+      purpose = (id, to) => notes.changeTransferPurpose(store, id, to, who);
       const { readInbox } = await import('./inbox');
       const review = await import('./review-data');
       // The Python reader inside the app; in the trial folder, what it would read.
@@ -2225,6 +2228,15 @@ export async function showShellDemo(): Promise<void> {
                 return result;
               }),
             toast,
+            ...(purpose === undefined
+              ? {}
+              : {
+                  onPurpose: (id: string, to: TransferPurpose) =>
+                    purpose(id, to).then((result) => {
+                      if (result.ok) load();
+                      return result;
+                    }),
+                }),
             ...(list.length <= logShown
               ? {}
               : {

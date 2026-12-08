@@ -413,7 +413,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     expect((await rowsOf()).rows.map((r) => r.state)).toEqual(['in-ritardo']);
     // An undo is not offered twice, nor is the undo itself.
     expect((await offered()).map(([id]) => id)).toEqual([added[0]]);
-    expect(await undoAutomatic(store, paid[0], io)).toBe('refused-change');
+    expect(await undoAutomatic(store, paid[0], io)).toBe('refused-already');
     // The operation had made the item: it is gone, and said so.
     expect(await undoAutomatic(store, added[0], io)).toBe('undone-new');
     expect((await rowsOf()).rows).toEqual([]);
@@ -641,7 +641,8 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     const [added] = (await recentOperations(store)).filter((o) => o.undoable);
     if (added === undefined) throw new Error('no operation');
     fs.put(`${ROOT}/_app/dati/payable/scad-9.json`, '{ not json');
-    expect(await undoAutomatic(store, added.id, io)).toBe('refused-change');
+    // Its own words (R-G17): the folder is to check.
+    expect(await undoAutomatic(store, added.id, io)).toBe('refused-folder');
   });
 
   it('a failure of the folder while taking back is not told as a refusal', async () => {

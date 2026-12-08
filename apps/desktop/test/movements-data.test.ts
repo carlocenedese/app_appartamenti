@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  MovementClassSchema,
   MovementRuleSchema,
   PayerSchema,
   PaymentSchema,
@@ -26,7 +27,12 @@ import {
   monthsFor,
   reconcileMessage,
 } from '../src/movements-data';
-import { recentOperations, undoAutomatic, undoWrote } from '../src/notifications';
+import {
+  changeTransferPurpose,
+  recentOperations,
+  undoAutomatic,
+  undoWrote,
+} from '../src/notifications';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -114,6 +120,43 @@ describe('movements data', () => {
       noGuess: true,
     });
     expect(fs.files.size).toBe(before);
+  });
+
+  it('a new payer by IBAN may be a supplier giving money back: it is classified too (R-G19)', async () => {
+    const first = await loadMovements(io());
+    const byName = first === 'refused' ? undefined : first.find((r) => r.transactionId === 'tx-in');
+    // Known by its name only: no outgoing proposal for the core, so no «Classifica».
+    expect(byName?.proposal.kind === 'income' && byName.proposal.refund).toBeUndefined();
+    await put('transaction', {
+      id: 'tx-back',
+      apartmentId: 'apt-1',
+      accountId: 'acc-1',
+      date: '2026-11-20',
+      amount: 2500,
+      description: 'RIMBORSO',
+      statementHash: 'h',
+      counterparty: { name: 'Fornitore Inventato', iban: 'IT04X0542811101000000000401' },
+    });
+    const rows = await loadMovements(io());
+    if (rows === 'refused') throw new Error('refused');
+    const row = rows.find((r) => r.transactionId === 'tx-back');
+    if (row?.proposal.kind !== 'income' || row.proposal.refund === undefined) {
+      throw new Error('no refund');
+    }
+    expect(row.proposal.refund).toMatchObject({ kind: 'outgoing', f24: false, canRemember: true });
+    expect(
+      await confirmExpense(
+        io(),
+        { ...row, proposal: row.proposal.refund },
+        { kind: 'utenze', apartmentId: 'apt-1', rememberRule: false, f24: false },
+      ),
+    ).toEqual({ status: 'done' });
+    const cls = (await loadAll(store, 'movementClass', MovementClassSchema)).records;
+    expect(cls.map((c) => [c.transactionId, c.kind])).toEqual([['tx-back', 'utenze']]);
+    const ops = await recentOperations(store);
+    expect(ops[0]?.summary).toBe(
+      "Classificata un'entrata di € 25,00 del 2026-11-20 come Utenze per Appartamento Uno.",
+    );
   });
 
   it('shares the transfer over the months chosen and remembers the payer', async () => {
@@ -543,6 +586,27 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
     expect(await undoAutomatic(store, op.id, who())).toBe('refused-giro');
     expect(undoWrote('refused-giro')).toBe(false);
     expect(await owedByTwo()).toBe(-36200);
+    // Its purpose changes from its row all the same (R-G9), and the change is undone there.
+    const offered = (await recentOperations(store)).find((o) => o.id === op.id)?.transfer;
+    expect(offered).toEqual({ id: expect.any(String), purpose: 'saldo' });
+    if (offered === undefined) throw new Error('not offered');
+    expect(await changeTransferPurpose(store, offered.id, 'saldo', who())).toEqual({
+      ok: false,
+      text: 'Il giroconto ha già questo scopo.',
+    });
+    expect(await changeTransferPurpose(store, offered.id, 'altro', who())).toMatchObject({
+      ok: true,
+    });
+    expect(await owedByTwo()).toBe(0);
+    const list = await recentOperations(store);
+    const changed = list.find((o) => o.summary.startsWith('Cambiato lo scopo'));
+    // The newest row of the transfer offers it, the confirmation no longer.
+    expect(changed?.transfer).toEqual({ id: offered.id, purpose: 'altro' });
+    expect(list.find((o) => o.id === op.id)?.transfer).toBeUndefined();
+    if (changed === undefined) throw new Error('no change');
+    expect(await undoAutomatic(store, changed.id, who())).toBe('undone-purpose');
+    expect(await owedByTwo()).toBe(-36200);
+    expect(await undoAutomatic(store, changed.id, who())).toBe('refused-change');
   });
 
   it('a pair just remembered: the others waiting are written at the next opening, not at the click', async () => {
@@ -776,7 +840,9 @@ describe('an outgoing to classify (plan 48)', () => {
       f24: false,
     });
     const [op] = (await recentOperations(store)).filter((o) => o.undoable);
-    expect(op?.summary).toBe('Classificato un movimento.');
+    expect(op?.summary).toBe(
+      "Classificata un'uscita di € 120,00 del 2026-11-13 come Utenze per Appartamento Due.",
+    );
     if (op === undefined) throw new Error('no operation');
     expect(await undoAutomatic(store, op.id, who())).toBe('undone-class');
     expect((await expense('tx-firm')).proposal.reason).toBe('new-counterparty');

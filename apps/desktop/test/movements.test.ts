@@ -838,6 +838,41 @@ describe('an outgoing to classify (plan 48)', () => {
     expect(sent()).toEqual({ kind: 'tasse', apartmentId: 'a1', rememberRule: false, f24: true });
   });
 
+  it('a new payer by IBAN is classified too, as money coming in (R-G19)', async () => {
+    const refund = {
+      ...expense.proposal,
+      id: 'p-chi-tx-7',
+    } as Extract<MovementRow['proposal'], { kind: 'outgoing' }>;
+    const back: MovementRow = {
+      ...income,
+      transactionId: 'tx-7',
+      amount: 2500 as MovementRow['amount'],
+      proposal: {
+        ...(income.proposal as Extract<MovementRow['proposal'], { kind: 'income' }>),
+        refund,
+      },
+    };
+    input.rows = [back];
+    draw();
+    // Both ways: a rent, or a supplier giving money back.
+    expect(button('Scegli i mesi')).toBeDefined();
+    button('Classifica').click();
+    expect(effect().textContent).toContain('Dice di che cosa è l’entrata');
+    expect(effect().querySelector('#spesa-f24')).toBeNull();
+    choose('spesa-tipo', 'utenze');
+    choose('spesa-appartamento', 'a2');
+    expect(does()).toBe(
+      'Entra in «Saldo tra conti»: Appartamento Uno deve questo importo a Appartamento Due.',
+    );
+    expect(effect().querySelector('label[for=spesa-ricorda]')?.textContent).toContain(
+      'le altre entrate uguali',
+    );
+    button('Classifica il movimento').click();
+    await flush();
+    expect((input.onConfirmExpense.mock.calls[0]?.[0] as MovementRow).proposal).toBe(refund);
+    expect(sent()).toEqual({ kind: 'utenze', apartmentId: 'a2', rememberRule: true, f24: false });
+  });
+
   it('offers to remember only where the core can, and says what a conflict of rules means', () => {
     open(expenseWith({ canRemember: false, reason: 'no-counterparty' }));
     expect(effect().querySelector('#spesa-ricorda')).toBeNull();

@@ -5,7 +5,16 @@
 import { removalUndoBlockers } from './removals';
 import { tenancyUndoBlockers } from './tenancy-store';
 import { imuDependents } from './imu';
-import { commitChange, readJournal, writesBlocked } from './journal';
+import { ClosedPeriodError, ClosingUndoError } from './closed-period-guard';
+import {
+  UndoRefusedError,
+  commitChange,
+  dependentsOf,
+  readJournal,
+  undoOperation,
+  undoTargetOf,
+  writesBlocked,
+} from './journal';
 import type { Operation } from './journal';
 import { bedsConflictOf } from './apartment-store';
 import {
@@ -47,12 +56,45 @@ import { PAYMENT_KINDS, paymentUndoBlockers } from './payment-store';
 import { recordDependents } from './references';
 import type { RecordRef } from './references';
 import { parseOrThrow } from './parse';
-import { loadAll } from './store/load';
+import { UnreadableRecordsError, loadAll } from './store/load';
 import { recordPath } from './store/records';
 import { DATA_DIR } from './store/store';
 import type { Store } from './store/store';
 import { compareText } from './text';
 import { compareByTime } from './time';
+
+/** A movement as the statement gave it, with the apartment of its account (`listMovements`). */
+export interface MovementListItem {
+  transactionId: string;
+  apartmentId: string;
+  date: BankTransaction['date'];
+  amount: BankTransaction['amount'];
+  /** The bank's own words: on screen only, never in a log. */
+  description: string;
+  counterpartyName?: string;
+  /** False for a pending row. */
+  booked: boolean;
+}
+
+/**
+ * The live movements, newest first (R-G28): the apartment of their account (deleted accounts
+ * too: the money did move), else their own. A plain read: no reconciliation, nothing written.
+ */
+export async function listMovements(store: Store): Promise<MovementListItem[]> {
+  const accounts = (await loadAll(store, 'account', AccountSchema, { includeDeleted: true }))
+    .records;
+  return (await loadAll(store, 'transaction', BankTransactionSchema)).records
+    .map((tx) => ({
+      transactionId: tx.id,
+      apartmentId: accounts.find((a) => a.id === tx.accountId)?.apartmentId ?? tx.apartmentId,
+      date: tx.date,
+      amount: tx.amount,
+      description: tx.description,
+      ...(tx.counterparty?.name === undefined ? {} : { counterpartyName: tx.counterparty.name }),
+      booked: tx.booked !== false,
+    }))
+    .sort((a, b) => compareText(b.date, a.date) || compareText(a.transactionId, b.transactionId));
+}
 
 /** The movements of the live exclusions: every phase of the reconciliation skips them. */
 export function excludedIds(classes: MovementClass[]): Set<string> {
@@ -420,6 +462,86 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
     ...(await loadAll(store, 'handConfirmation', HandConfirmationSchema)).records,
   ].filter((r) => items.includes(`${r.itemType} ${r.itemId}`));
   return [...new Set([...uses, ...gone, ...paid.map((r) => r.id)])].sort(compareText);
+}
+
+/** Why an operation done by hand is not undone (R-G17), for a sentence of its own. */
+export interface UndoRefusal {
+  reason:
+    | 'unknown-operation'
+    | 'already-undone'
+    /** Live records point at what it wrote: `blockers`, their ids. */
+    | 'blocked'
+    /** Changed since: later operations depend on it. */
+    | 'changed-since'
+    /** A record that cannot be read, a folder not as the journal leaves it. */
+    | 'folder-to-check'
+    /** It would change what a closed period counted (F5). */
+    | 'closed-period'
+    /** It would close a period without a new snapshot (finding 9). */
+    | 'period-closing';
+  blockers?: string[];
+}
+
+/**
+ * Why `operationId` cannot be undone now, as far as it is known without writing, or `undefined`.
+ * The guards of `annulla-riconciliazione`, in its order: what points at what it wrote
+ * (`undoBlockedBy`), then undone already, then the operations that depend on it.
+ */
+export async function undoRefusal(
+  store: Store,
+  operationId: string,
+): Promise<UndoRefusal | undefined> {
+  try {
+    const { operations } = await readJournal(store);
+    const operation = operations.find((o) => o.id === operationId);
+    if (operation === undefined) return { reason: 'unknown-operation' };
+    const blockers = await undoBlockedBy(store, operationId);
+    if (blockers.length > 0) return { reason: 'blocked', blockers };
+    if (undoTargetOf(operations, operation)?.id !== operationId)
+      return { reason: 'already-undone' };
+    if ((await dependentsOf(store, operationId)).length > 0) return { reason: 'changed-since' };
+    return undefined;
+  } catch (error) {
+    if (error instanceof UnreadableRecordsError) return { reason: 'folder-to-check' };
+    throw error;
+  }
+}
+
+export type UndoByHandResult =
+  { status: 'undone'; operationId: string } | ({ status: 'refused' } & UndoRefusal);
+
+/**
+ * Undoes an operation done by hand (R-G17): `undoRefusal`, then `undoOperation`, whose refusals
+ * come back typed. Nothing is written when it refuses. Any other error is thrown.
+ */
+export async function undoByHand(
+  store: Store,
+  operationId: string,
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<UndoByHandResult> {
+  const refused = await undoRefusal(store, operationId);
+  if (refused !== undefined) return { status: 'refused', ...refused };
+  const refuse = (reason: UndoRefusal['reason']) => ({ status: 'refused', reason }) as const;
+  try {
+    const undo = await undoOperation(store, operationId, profileId, clock, newId);
+    return { status: 'undone', operationId: undo.id };
+  } catch (error) {
+    if (error instanceof UndoRefusedError) {
+      return refuse(
+        error.reason === 'already-undone'
+          ? 'already-undone'
+          : error.reason === 'has-dependents'
+            ? 'changed-since'
+            : 'folder-to-check',
+      );
+    }
+    if (error instanceof ClosedPeriodError) return refuse('closed-period');
+    if (error instanceof ClosingUndoError) return refuse('period-closing');
+    if (error instanceof UnreadableRecordsError) return refuse('folder-to-check');
+    throw error;
+  }
 }
 
 export type ExcludeMovementResult =

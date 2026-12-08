@@ -119,10 +119,42 @@ describe('reconcileOutgoing (plan 3c, task 6)', () => {
         { id: 'mc-b', transactionId: 'b', kind: 'altro', apartmentId: 'app-a', ruleId: 'rule-a' },
       ],
       proposals: [
-        { id: 'p-uscita-p', transactionId: 'p', step: 'uscita', reason: 'new-counterparty' },
+        {
+          id: 'p-uscita-p',
+          transactionId: 'p',
+          step: 'uscita',
+          reason: 'new-counterparty',
+          canRemember: true,
+        },
       ],
       missingDocument: [],
     });
+  });
+
+  it('a proposal says whether a rule can be remembered and whether it may go to a tenant (#40)', () => {
+    const payer = PayerSchema.parse({
+      ...base,
+      id: 'payer-x',
+      key: `iban:${SUPPLIER}`,
+      tenantId: 't-mario',
+      validFrom: '2028-01-01',
+      source: 'confirmed',
+    });
+    const proposals = run({
+      transactions: [
+        tx('n', -100, { name: 'Ditta Inventata' }),
+        tx('z', -100),
+        tx('t', -100, supplier),
+      ],
+      payers: [payer],
+    }).proposals;
+    const flags = (id: string) => {
+      const p = proposals.find((x) => x.transactionId === id);
+      return { canRemember: p?.canRemember, toTenant: p?.toTenant };
+    };
+    expect(flags('n')).toEqual({ canRemember: true, toTenant: undefined });
+    expect(flags('z')).toEqual({ canRemember: undefined, toTenant: undefined });
+    expect(flags('t')).toEqual({ canRemember: undefined, toTenant: true });
   });
 
   it('a rule holds up to its validTo, never when deleted or for the other direction', () => {
@@ -186,13 +218,27 @@ describe('reconcileOutgoing (plan 3c, task 6)', () => {
     expect(run({ transactions: t, rules: [rule('r1'), rule('r2', { kind: 'utenze' })] })).toEqual({
       classes: [],
       proposals: [
-        { id: 'p-uscita-b', transactionId: 'b', step: 'uscita', reason: 'rule-conflict' },
+        {
+          id: 'p-uscita-b',
+          transactionId: 'b',
+          step: 'uscita',
+          reason: 'rule-conflict',
+          canRemember: true,
+        },
       ],
       missingDocument: [],
     });
     expect(
       run({ transactions: t, rules: [rule('r1', { apartmentId: 'app-c' }), rule('r2')] }).proposals,
-    ).toEqual([{ id: 'p-uscita-b', transactionId: 'b', step: 'uscita', reason: 'rule-conflict' }]);
+    ).toEqual([
+      {
+        id: 'p-uscita-b',
+        transactionId: 'b',
+        step: 'uscita',
+        reason: 'rule-conflict',
+        canRemember: true,
+      },
+    ]);
     expect(run({ transactions: t, rules: [rule('r2'), rule('r1')] }).classes).toEqual([
       { id: 'mc-b', transactionId: 'b', kind: 'altro', apartmentId: 'app-a', ruleId: 'r1' },
     ]);
@@ -392,6 +438,7 @@ describe('F24 (plan 3c, task 7, decision 5)', () => {
     step: 'f24',
     reason: 'f24',
     suggestedKind: 'tasse',
+    canRemember: true,
   };
 
   it('isF24 tests the description with the pattern of the profile, none without one', () => {
@@ -445,6 +492,7 @@ describe('F24 (plan 3c, task 7, decision 5)', () => {
       transactionId: 'f',
       step: 'uscita',
       reason: 'new-counterparty',
+      canRemember: true,
     };
     for (const bankProfiles of [
       [{ ...profile, f24Pattern: undefined }],

@@ -10,7 +10,7 @@ import {
   MovementClassSchema,
   PayableSchema,
 } from './model';
-import type { Payable, PayableKind } from './model';
+import type { BankTransaction, MovementClass, Payable, PayableKind } from './model';
 import type { Cents } from './money';
 import { parseOrThrow } from './parse';
 import type { ISODate } from './period';
@@ -275,17 +275,10 @@ export async function setPayablePaid(
     const tx = (await loadAll(store, 'transaction', BankTransactionSchema)).records.find(
       (t) => t.id === input.transactionId,
     );
-    if (tx === undefined || tx.amount >= 0) return refuse('unknown-transaction');
-    const cls = (await loadAll(store, 'movementClass', MovementClassSchema)).records.find(
-      (c) => c.transactionId === tx.id,
-    );
-    if (cls === undefined || cls.kind === 'escluso' || cls.ruleId !== undefined) {
-      return refuse('transaction-not-classified');
-    }
-    if (cls.imu !== undefined || payables.some((p) => p.paid?.transactionId === tx.id)) {
-      return refuse('transaction-used');
-    }
-    date = tx.date;
+    const classes = (await loadAll(store, 'movementClass', MovementClassSchema)).records;
+    const why = payableTransactionRefusal(tx, classes, payables);
+    if (why !== undefined) return refuse(why);
+    date = (tx as BankTransaction).date;
   }
   if (date === undefined) return refuse('bad-date');
   const paid = {
@@ -302,6 +295,46 @@ export async function setPayablePaid(
     clock,
     newId,
   );
+}
+
+/**
+ * Why `tx` cannot pay a payable (`setPayablePaid`): a debit with a live class given by hand that
+ * is no exclusion, no IMU, and pays no other payable. `undefined`: it can.
+ */
+function payableTransactionRefusal(
+  tx: BankTransaction | undefined,
+  classes: readonly MovementClass[],
+  payables: readonly Payable[],
+): 'unknown-transaction' | 'transaction-not-classified' | 'transaction-used' | undefined {
+  if (tx === undefined || tx.amount >= 0) return 'unknown-transaction';
+  const cls = classes.find((c) => c.transactionId === tx.id);
+  if (cls === undefined || cls.kind === 'escluso' || cls.ruleId !== undefined) {
+    return 'transaction-not-classified';
+  }
+  if (cls.imu !== undefined || payables.some((p) => p.paid?.transactionId === tx.id)) {
+    return 'transaction-used';
+  }
+  return undefined;
+}
+
+/**
+ * The movements «pagata con un movimento» may name (R-G17): those `setPayablePaid` takes, newest
+ * first, with what the bank says of them (on screen only, never in a log).
+ */
+export async function payableTransactions(
+  store: Store,
+): Promise<{ transactionId: string; date: ISODate; amount: Cents; description: string }[]> {
+  const classes = (await loadAll(store, 'movementClass', MovementClassSchema)).records;
+  const payables = await livePayables(store);
+  return (await loadAll(store, 'transaction', BankTransactionSchema)).records
+    .filter((tx) => payableTransactionRefusal(tx, classes, payables) === undefined)
+    .map((tx) => ({
+      transactionId: tx.id,
+      date: tx.date,
+      amount: tx.amount,
+      description: tx.description,
+    }))
+    .sort((a, b) => compareText(b.date, a.date) || compareText(a.transactionId, b.transactionId));
 }
 
 /** The live payables repeated from one of `payableIds`, ids sorted (undo of their creation). */

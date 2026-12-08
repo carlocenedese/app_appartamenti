@@ -5,6 +5,7 @@ import {
   commitChange,
   isoDate,
   loadAll,
+  payableTransactions,
   readJournal,
   recordPath,
   recordSchemas,
@@ -482,6 +483,25 @@ describe('setPayablePaid', () => {
       ),
     ).toEqual({ status: 'refused', reason: 'unknown-payable' });
     expect((await readJournal(store)).operations).toHaveLength(before);
+  });
+
+  it('lists the movements it takes, and only those (R-G17)', async () => {
+    const { store } = await setup();
+    await savePayable(store, input, 'user1', clock, ids('n'));
+    const listed = await payableTransactions(store);
+    expect(listed).toEqual([
+      { transactionId: 't-hand', date: '2026-11-10', amount: -6700, description: 'x' },
+    ]);
+    expect(
+      await setPayablePaid(
+        store,
+        { payableId: 'scad-n-1', transactionId: 't-hand' },
+        'user1',
+        clock,
+        ids('p'),
+      ),
+    ).toMatchObject({ status: 'saved' });
+    expect(await payableTransactions(store)).toEqual([]);
   });
 
   it('refuses both a date and a movement, writing nothing', async () => {

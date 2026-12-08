@@ -10,6 +10,7 @@ import {
   MovementClassSchema,
   TransferSchema,
   accountBalances,
+  waitingItems,
   inBalance,
   cents,
   isoDate,
@@ -810,5 +811,26 @@ describe('extraordinary instalments in the balance (plan 8, task 5, decision 5)'
         ],
       },
     ]);
+  });
+});
+
+describe('waitingItems (R-G18)', () => {
+  it('puts the F24s to split, the items to verify and the mixed F24s in one list', () => {
+    const toSplit = { transactionId: 't1', apartmentId: 'a', date: isoDate('2026-01-02') };
+    const unverified = {
+      itemType: 'instalment' as const,
+      itemId: 'i1',
+      payerApartmentId: 'a',
+      forApartmentId: 'b',
+    };
+    const mixed = { transactionId: 't2', apartmentId: 'a', amount: cents(500) };
+    expect(
+      waitingItems({ toSplit: [toSplit], unverified: [unverified], mixedF24: [mixed] }),
+    ).toEqual([
+      { kind: 'to-split', ...toSplit },
+      { kind: 'unverified', ...unverified },
+      { kind: 'mixed-f24', ...mixed },
+    ]);
+    expect(waitingItems({ toSplit: [], unverified: [], mixedF24: [] })).toEqual([]);
   });
 });
