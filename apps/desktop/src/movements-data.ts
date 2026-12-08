@@ -13,7 +13,6 @@ import {
   MovementClassSchema,
   ContractSchema,
   InstalmentSchema,
-  PayerSchema,
   PaymentSchema,
   StatementSchema,
   TenancySchema,
@@ -28,10 +27,8 @@ import {
   excludeMovement,
   expectedDebit,
   firstPresenceDay,
-  isPayerIban,
   loadAll,
   loadRentExcesses,
-  outgoingCandidate,
   proposedRentMonths,
   rentMonths,
   rentParts,
@@ -128,6 +125,25 @@ export interface TenantPaymentChoice {
   note?: string;
 }
 
+/** An outgoing no phase used, to classify (plan 48); or a refund coming in (R-G19). */
+export interface OutgoingRow {
+  kind: 'outgoing';
+  id: string;
+  /** The profile of the bank says it is an F24: always confirmed, never from a rule. */
+  f24: boolean;
+  reason: OutgoingProposal['reason'];
+  /** Only an order for the choice, never a choice made. */
+  suggested?: OutgoingKind;
+  /** The apartments of the group, by name: the expense may be of any of them. */
+  apartments: { id: string; name: string }[];
+  /** The core can save a rule for its counterparty (never for an F24: the panel knows). */
+  canRemember: boolean;
+  /** Its counterparty is the IBAN of a payer of a tenant: maybe a payment to that tenant. */
+  toTenant: boolean;
+  /** Who it may have been paid to, in the apartment of its account (never for an F24). */
+  tenants: PaidTenant[];
+}
+
 export type Proposal =
   | {
       kind: 'income';
@@ -139,6 +155,11 @@ export type Proposal =
       newPayer: boolean;
       /** A new payer tied to no tenant by name or amount: no one is chosen beforehand (R490). */
       noGuess: boolean;
+      /**
+       * A new payer by IBAN: maybe a supplier giving money back, classified as an outgoing is
+       * (`confirmOutgoing` takes this proposal, R-G19).
+       */
+      refund?: OutgoingRow;
     }
   | {
       kind: 'match';
@@ -176,24 +197,7 @@ export type Proposal =
        */
       manual: ISODate[];
     }
-  | {
-      /** An outgoing no phase used, to classify (plan 48). */
-      kind: 'outgoing';
-      id: string;
-      /** The profile of the bank says it is an F24: always confirmed, never from a rule. */
-      f24: boolean;
-      reason: OutgoingProposal['reason'];
-      /** Only an order for the choice, never a choice made. */
-      suggested?: OutgoingKind;
-      /** The apartments of the group, by name: the expense may be of any of them. */
-      apartments: { id: string; name: string }[];
-      /** The core can save a rule for its counterparty (never for an F24: the panel knows). */
-      canRemember: boolean;
-      /** Its counterparty is the IBAN of a payer of a tenant: maybe a payment to that tenant. */
-      toTenant: boolean;
-      /** Who it may have been paid to, in the apartment of its account (never for an F24). */
-      tenants: PaidTenant[];
-    }
+  | OutgoingRow
   | { kind: 'exclude'; suggested: ExcludeReason }
   | { kind: 'none' };
 
@@ -248,6 +252,9 @@ export async function loadMovementsPage(
   const instalments = (await loadAll(store, 'instalment', InstalmentSchema)).records;
 
   const byTx = new Map<string, Proposal>();
+  const flats = apartments
+    .map(({ id, name }) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1));
   for (const p of dry.income.proposals) {
     byTx.set(p.transactionId, {
       kind: 'income',
@@ -260,6 +267,29 @@ export async function loadMovementsPage(
       // The core never remembers a payer who pays for several tenants (`multi-tenant`).
       newPayer: p.step === 'chi' && p.key !== undefined && p.reason !== 'multi-tenant',
       noGuess: p.noGuess === true,
+      // The core's own proposal of a refund on this «chi» (R-G19): `confirmOutgoing` takes it.
+      ...(() => {
+        // `confirmOutgoing` takes the «chi» of a new payer only.
+        const refund =
+          p.step === 'chi' && p.reason === 'new-payer'
+            ? dry.outgoing.refunds?.find((r) => r.id === p.id)
+            : undefined;
+        return refund === undefined
+          ? {}
+          : {
+              refund: {
+                kind: 'outgoing' as const,
+                id: refund.id,
+                f24: false,
+                reason: refund.reason,
+                ...(refund.suggestedKind === undefined ? {} : { suggested: refund.suggestedKind }),
+                apartments: flats,
+                canRemember: refund.canRemember === true,
+                toTenant: refund.toTenant === true,
+                tenants: [],
+              },
+            };
+      })(),
     });
   }
   for (const p of dry.match.proposals) {
@@ -286,15 +316,6 @@ export async function loadMovementsPage(
   }
   // An outgoing with a bill proposed keeps that row: one action for each row (R-G19).
   if (dry.outgoing.proposals.length > 0) {
-    // Deleted ones too, as the core reads them: the payer of a deleted tenant is not valid.
-    const all = { includeDeleted: true };
-    const people = {
-      payers: (await loadAll(store, 'payer', PayerSchema, all)).records,
-      tenants: (await loadAll(store, 'tenant', TenantSchema, all)).records,
-    };
-    const flats = apartments
-      .map(({ id, name }) => ({ id, name }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1));
     // As the settlement reads them: an open stay ends with the contract of its tenant.
     const stays = withContractEnds(
       (await loadAll(store, 'tenancy', TenancySchema)).records,
@@ -327,9 +348,6 @@ export async function loadMovementsPage(
     for (const p of dry.outgoing.proposals) {
       const tx = transactions.find((t) => t.id === p.transactionId);
       if (tx === undefined || byTx.has(p.transactionId)) continue;
-      // The key the core would save a rule on; none: nothing to remember.
-      const key = outgoingCandidate(tx, { accounts, ...people, used: new Set() })?.key;
-      const toTenant = isPayerIban(tx, key, people);
       const payer = accounts.find((a) => a.id === tx.accountId)?.apartmentId;
       byTx.set(p.transactionId, {
         kind: 'outgoing',
@@ -338,8 +356,8 @@ export async function loadMovementsPage(
         reason: p.reason,
         ...(p.suggestedKind === undefined ? {} : { suggested: p.suggestedKind }),
         apartments: flats,
-        canRemember: key !== undefined && !toTenant,
-        toTenant,
+        canRemember: p.canRemember === true,
+        toTenant: p.toTenant === true,
         tenants:
           p.step === 'f24' || payer === undefined
             ? []

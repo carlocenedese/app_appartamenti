@@ -445,7 +445,9 @@ describe('the balance of a folder and a repayment by hand (plan 46)', () => {
   it('a repayment written by mistake is taken back from «Notifiche»', async () => {
     await recordRepayment(io, REPAY);
     const [op] = (await recentOperations(store)).filter((o) => o.undoable);
-    expect(op?.summary).toBe('Registrata una restituzione a mano.');
+    expect(op?.summary).toBe(
+      'Registrata una restituzione a mano di € 386,00 il 2026-11-20 da Appartamento Due · Conto a Appartamento Uno · Conto.',
+    );
     if (op === undefined) throw new Error('no operation');
     expect(await undoAutomatic(store, op.id, io)).toBe('undone-transfer');
     expect((await loaded()).cards[0]?.amount).toBe(38600);

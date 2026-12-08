@@ -133,7 +133,13 @@ describe('runOutgoing and confirmOutgoing (plan 3c, task 6, question 1)', () => 
       written: 0,
       classified: [],
       proposals: [
-        { id: 'p-uscita-x', transactionId: 'x', step: 'uscita', reason: 'new-counterparty' },
+        {
+          id: 'p-uscita-x',
+          transactionId: 'x',
+          step: 'uscita',
+          reason: 'new-counterparty',
+          canRemember: true,
+        },
       ],
       missingDocument: [],
     });
@@ -162,7 +168,10 @@ describe('runOutgoing and confirmOutgoing (plan 3c, task 6, question 1)', () => 
       },
     ]);
     const [op] = (await readJournal(store)).operations;
-    expect(op).toMatchObject({ kind: 'outgoing.confirm', summary: 'Classificato un movimento.' });
+    expect(op).toMatchObject({
+      kind: 'outgoing.confirm',
+      summary: "Classificata un'uscita di € 40,00 del 2027-02-10 come Altro per app-a.",
+    });
     // The rule last: an interrupted confirmation never leaves a rule without its class.
     expect(op?.changes.map((c) => c.path)).toEqual([
       recordPath('movementClass', 'mc-x'),
@@ -179,7 +188,13 @@ describe('runOutgoing and confirmOutgoing (plan 3c, task 6, question 1)', () => 
       written: 1,
       classified: ['y'],
       proposals: [
-        { id: 'p-uscita-z', transactionId: 'z', step: 'uscita', reason: 'new-counterparty' },
+        {
+          id: 'p-uscita-z',
+          transactionId: 'z',
+          step: 'uscita',
+          reason: 'new-counterparty',
+          canRemember: true,
+        },
       ],
       missingDocument: [],
       operationId: 'r-1',
@@ -199,7 +214,11 @@ describe('runOutgoing and confirmOutgoing (plan 3c, task 6, question 1)', () => 
       apartmentId: 'app-a',
       summary: 'Classificate le uscite: 1 automatica, 1 da rivedere.',
     });
-    expectNoPersonalData(ops.map((o) => o.summary));
+    // A classification by hand says its amount and day (R-G19), never a name, IBAN or the bank's words.
+    expectNoPersonalData(ops.filter((o) => o.kind !== 'outgoing.confirm').map((o) => o.summary));
+    const said = JSON.stringify(ops.map((o) => o.summary));
+    for (const word of ['Fornitore', 'FORNITORE', SUPPLIER, '0401'])
+      expect(said).not.toContain(word);
 
     const once = await snapshot(store);
     expect(await run(store, 's')).not.toHaveProperty('operationId');
@@ -329,7 +348,13 @@ describe('runOutgoing and confirmOutgoing (plan 3c, task 6, question 1)', () => 
       // An older movement imported later: the old rules still hold for it (still a conflict).
       await put(store, 'transaction', [tx('old', '2028-01-10', -4200, supplier)]);
       expect((await run(store, 's')).proposals).toEqual([
-        { id: 'p-uscita-old', transactionId: 'old', step: 'uscita', reason: 'rule-conflict' },
+        {
+          id: 'p-uscita-old',
+          transactionId: 'old',
+          step: 'uscita',
+          reason: 'rule-conflict',
+          canRemember: true,
+        },
       ]);
       const once = await snapshot(store);
       await run(store, 't');
@@ -579,7 +604,7 @@ describe('cancelAutomaticClass and the undo chain (plan 3c, task 6, review focus
     });
     const proposals = (await run(store, 's')).proposals;
     expect(proposals).toEqual([
-      { id: 'p-uscita-y', transactionId: 'y', step: 'uscita', reason: 'undone' },
+      { id: 'p-uscita-y', transactionId: 'y', step: 'uscita', reason: 'undone', canRemember: true },
     ]);
     expect(await cancelAutomaticClass(store, 'y', 'p1', clock, ids('k2'))).toEqual({
       status: 'refused',
@@ -790,7 +815,14 @@ describe('F24 (plan 3c, task 7, decision 5, question 5)', () => {
       written: 0,
       classified: [],
       proposals: [
-        { id: 'p-f24-f', transactionId: 'f', step: 'f24', reason: 'f24', suggestedKind: 'tasse' },
+        {
+          id: 'p-f24-f',
+          transactionId: 'f',
+          step: 'f24',
+          reason: 'f24',
+          suggestedKind: 'tasse',
+          canRemember: true,
+        },
       ],
       missingDocument: [],
     });
@@ -868,7 +900,14 @@ describe('F24 (plan 3c, task 7, decision 5, question 5)', () => {
     ]);
     await put(store, 'bankProfile', [profile('^PAGAMENTO F24\\b')]);
     expect((await run(store, 'r3')).proposals).toEqual([
-      { id: 'p-f24-f', transactionId: 'f', step: 'f24', reason: 'f24', suggestedKind: 'tasse' },
+      {
+        id: 'p-f24-f',
+        transactionId: 'f',
+        step: 'f24',
+        reason: 'f24',
+        suggestedKind: 'tasse',
+        canRemember: true,
+      },
     ]);
   });
 });

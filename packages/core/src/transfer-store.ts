@@ -6,13 +6,15 @@
 import { commitChange, latestOperationByPath, readJournal, writesBlocked } from './journal';
 import {
   AccountSchema,
+  ApartmentSchema,
   BankTransactionSchema,
   BillMatchSchema,
   MovementClassSchema,
   PaymentSchema,
   TransferSchema,
 } from './model';
-import type { BankTransaction, Transfer, TransferPurpose } from './model';
+import type { Account, BankTransaction, Transfer, TransferPurpose } from './model';
+import { formatEuro } from './money';
 import type { Cents } from './money';
 import { movementUses } from './movements';
 import { parseOrThrow } from './parse';
@@ -270,6 +272,90 @@ export async function cancelAutomaticTransfer(
   return { status: 'cancelled', operationId: operation.id };
 }
 
+export type SetTransferPurposeResult =
+  | {
+      status: 'changed';
+      operationId: string;
+      /**
+       * What the pair does next (it takes the purposes of its confirmed transfers that are not
+       * one-off): `one-off`, nothing; `follows`, its next transfers this way are written by
+       * themselves with this purpose; `conflict`, another of its confirmed transfers has another
+       * purpose, so they are proposals again.
+       */
+      pair: 'one-off' | 'follows' | 'conflict';
+    }
+  | { status: 'unchanged' }
+  | { status: 'refused'; reason: 'inconsistent-store' | 'unknown-transfer' | 'not-confirmed' };
+
+/**
+ * The purpose of a live transfer confirmed by a person, changed in one `transfer.purpose`
+ * operation (R-G9), also after Robin tied its other movement to it: the same as undoing the
+ * confirmation and confirming again with `purpose`, without losing the leg. When the pair is
+ * remembered (not `oneOff`), its next automatic transfers take this purpose, or stop being
+ * automatic if another confirmed transfer of the pair has another one (`pair`). The automatic
+ * transfers already written keep theirs. An automatic or manual transfer is `not-confirmed`.
+ */
+export async function setTransferPurpose(
+  store: Store,
+  input: { transferId: string; purpose: TransferPurpose },
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<SetTransferPurposeResult> {
+  const refuse = (reason: Extract<SetTransferPurposeResult, { status: 'refused' }>['reason']) =>
+    ({ status: 'refused', reason }) as const;
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
+  const transfers = (await loadAll(store, 'transfer', TransferSchema)).records;
+  const before = transfers.find((t) => t.id === input.transferId);
+  if (before === undefined) return refuse('unknown-transfer');
+  if (before.source !== 'confirmed') return refuse('not-confirmed');
+  if (before.purpose === input.purpose) return { status: 'unchanged' };
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'transfer.purpose',
+      summary: `Cambiato lo scopo di un giroconto di ${formatEuro(before.amount)} del ${before.date}: da ${PURPOSE_WORDS[before.purpose]} a ${PURPOSE_WORDS[input.purpose]}.`,
+      changes: [changeOf(transfers, { ...before, purpose: input.purpose })],
+    },
+    clock,
+    newId,
+  );
+  const others = transfers.filter(
+    (t) =>
+      t.id !== before.id &&
+      t.source === 'confirmed' &&
+      t.oneOff === undefined &&
+      t.fromAccountId === before.fromAccountId &&
+      t.toAccountId === before.toAccountId,
+  );
+  return {
+    status: 'changed',
+    operationId: operation.id,
+    pair:
+      before.oneOff === true
+        ? 'one-off'
+        : others.some((t) => t.purpose !== input.purpose)
+          ? 'conflict'
+          : 'follows',
+  };
+}
+
+/** The purposes as the journal says them. */
+const PURPOSE_WORDS: Record<TransferPurpose, string> = {
+  saldo: 'Restituzione tra conti',
+  mutuo: 'Mutuo',
+  altro: 'Altro',
+};
+
+/** «Appartamento · conto», as «Da rivedere · Movimenti» says an account. */
+async function accountName(store: Store, account: Account): Promise<string> {
+  const flat = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === account.apartmentId,
+  );
+  return `${flat?.name ?? 'Appartamento non più nel gruppo'} · ${account.label}`;
+}
+
 export type ManualTransferResult =
   | { status: 'recorded'; operationId: string; transferId: string }
   | { status: 'unchanged'; transferId: string }
@@ -303,12 +389,10 @@ export async function recordManualTransfer(
   const refuse = (reason: Extract<ManualTransferResult, { status: 'refused' }>['reason']) =>
     ({ status: 'refused', reason }) as const;
   if (await writesBlocked(store)) return refuse('inconsistent-store');
-  const accounts = new Set(
-    (await loadAll(store, 'account', AccountSchema)).records.map((a) => a.id),
-  );
-  if (!accounts.has(input.fromAccountId) || !accounts.has(input.toAccountId)) {
-    return refuse('unknown-account');
-  }
+  const accounts = (await loadAll(store, 'account', AccountSchema)).records;
+  const from = accounts.find((a) => a.id === input.fromAccountId);
+  const to = accounts.find((a) => a.id === input.toAccountId);
+  if (from === undefined || to === undefined) return refuse('unknown-account');
   if (input.fromAccountId === input.toAccountId) return refuse('same-account');
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) return refuse('invalid-amount');
   const transfers = (await loadAll(store, 'transfer', TransferSchema, { includeDeleted: true }))
@@ -341,7 +425,8 @@ export async function recordManualTransfer(
     {
       profileId,
       kind: 'transfer.manual',
-      summary: 'Registrata una restituzione a mano.',
+      // Two repayments of «Notifiche» told apart (R-G18): never an IBAN, only names and labels.
+      summary: `Registrata una restituzione a mano di ${formatEuro(input.amount)} il ${input.date} da ${await accountName(store, from)} a ${await accountName(store, to)}.`,
       changes: [change],
     },
     clock,

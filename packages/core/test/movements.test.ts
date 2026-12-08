@@ -14,10 +14,13 @@ import {
   recordPath,
   StatementSchema,
   listExclusionProposals,
+  listMovements,
   runReconcile,
   supersededPending,
   saveTenant,
+  undoByHand,
   undoOperation,
+  undoRefusal,
   yearMonth,
 } from '../src/index';
 import type { MovementClass } from '../src/index';
@@ -388,5 +391,122 @@ describe('supersededPending (plan 3c, task 2)', () => {
     );
     expect(done.status).toBe('excluded');
     expect(await listExclusionProposals(store)).toEqual([]);
+  });
+});
+
+describe('listMovements (R-G28)', () => {
+  it('reads the live movements, newest first, with the apartment of their account; writes nothing', async () => {
+    const store = new MemoryStore();
+    const base = { v: 1, rev: 1, statementHash: 'h', description: 'Bonifico inventato' };
+    const put = async (record: Record<string, unknown> & { id: string }) =>
+      store.writeJsonAtomic(
+        recordPath('transaction', record.id),
+        BankTransactionSchema.parse(record),
+      );
+    await store.writeJsonAtomic(
+      recordPath('account', 'acc-b'),
+      AccountSchema.parse({
+        v: 1,
+        rev: 1,
+        id: 'acc-b',
+        apartmentId: 'b',
+        label: 'Conto',
+        bankProfileId: 'bp',
+        deleted: true,
+      }),
+    );
+    await put({ ...base, id: 't-old', apartmentId: 'a', date: '2026-01-02', amount: -100 });
+    await put({
+      ...base,
+      id: 't-new',
+      apartmentId: 'a',
+      accountId: 'acc-b',
+      date: '2026-03-04',
+      amount: 250,
+      counterparty: { name: 'User1 Rossi', iban: 'IT85X0542811101000000000301' },
+      booked: false,
+    });
+    await put({
+      ...base,
+      id: 't-gone',
+      apartmentId: 'a',
+      date: '2026-05-06',
+      amount: 1,
+      deleted: true,
+    });
+    expect(await listMovements(store)).toEqual([
+      {
+        transactionId: 't-new',
+        apartmentId: 'b',
+        date: '2026-03-04',
+        amount: 250,
+        description: 'Bonifico inventato',
+        counterpartyName: 'User1 Rossi',
+        booked: false,
+      },
+      {
+        transactionId: 't-old',
+        apartmentId: 'a',
+        date: '2026-01-02',
+        amount: -100,
+        description: 'Bonifico inventato',
+        booked: true,
+      },
+    ]);
+    expect((await readJournal(store)).operations).toEqual([]);
+  });
+});
+
+describe('undoByHand (R-G17)', () => {
+  const account = (rev: number, label: string) =>
+    AccountSchema.parse({ v: 1, rev, id: 'acc-x', apartmentId: 'a', label, bankProfileId: 'bp' });
+  const write = (store: MemoryStore, rev: number, label: string, prefix: string) =>
+    commitChange(
+      store,
+      {
+        profileId: 'p1',
+        kind: 'test.write',
+        summary: 'Scritto.',
+        changes: [
+          {
+            path: recordPath('account', 'acc-x'),
+            ...(rev === 1 ? {} : { before: account(rev - 1, 'Conto') }),
+            after: account(rev, label),
+          },
+        ],
+      },
+      clock,
+      ids(prefix),
+    );
+
+  it('undoes, and says why it refuses without writing', async () => {
+    const store = new MemoryStore();
+    const first = await write(store, 1, 'Conto', 'w');
+    expect(await undoRefusal(store, 'nope')).toEqual({ reason: 'unknown-operation' });
+    const second = await write(store, 2, 'Conto due', 'v');
+    expect(await undoByHand(store, first.id, 'p1', clock, ids('u'))).toEqual({
+      status: 'refused',
+      reason: 'changed-since',
+    });
+    const done = await undoByHand(store, second.id, 'p1', clock, ids('u'));
+    expect(done).toMatchObject({ status: 'undone' });
+    expect(await undoByHand(store, second.id, 'p1', clock, ids('u2'))).toEqual({
+      status: 'refused',
+      reason: 'already-undone',
+    });
+    const count = (await readJournal(store)).operations.length;
+    // A record not as the journal leaves it (a sync not arrived): the folder is to check.
+    const path = recordPath('account', 'acc-x');
+    store.putRaw(path, (store.getRaw(path) ?? '').replace('"Conto"', '"Altro"'));
+    expect(await undoByHand(store, first.id, 'p1', clock, ids('u3'))).toEqual({
+      status: 'refused',
+      reason: 'folder-to-check',
+    });
+    expect((await readJournal(store)).operations).toHaveLength(count);
+    store.putRaw(path, (store.getRaw(path) ?? '').replace('"Altro"', '"Conto"'));
+    // Brought back by undoing its undo: in force, but it is the redo that is undone.
+    if (done.status !== 'undone') throw new Error('not undone');
+    await undoOperation(store, done.operationId, 'p1', clock, ids('r'));
+    expect(await undoRefusal(store, second.id)).toEqual({ reason: 'redone' });
   });
 });

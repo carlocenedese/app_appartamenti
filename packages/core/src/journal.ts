@@ -752,19 +752,38 @@ async function undoOne(
   );
 }
 
+/**
+ * What `undoOperation` refuses without writing, by type (the message is the one the command line
+ * has always matched): undone already (or brought back by a redo), later operations that depend
+ * on it, a folder not as the journal leaves it.
+ */
+export class UndoRefusedError extends Error {
+  constructor(
+    readonly reason: 'already-undone' | 'has-dependents' | 'not-aligned',
+    message: string,
+  ) {
+    super(message);
+    this.name = 'UndoRefusedError';
+  }
+}
+
 /** Throws if `target` was undone and not brought back, or says what to undo if a redo did. */
 function refuseIfUndone(operations: readonly Operation[], target: Operation): void {
   const { undoers, isEffective } = undoState(operations);
   const undoneBy = undoers.get(target.id) ?? [];
   const inForce = undoneBy.find((undoer) => isEffective(undoer.id));
   if (inForce !== undefined) {
-    throw new Error(`Operation ${target.id} was already undone by ${inForce.id}`);
+    throw new UndoRefusedError(
+      'already-undone',
+      `Operation ${target.id} was already undone by ${inForce.id}`,
+    );
   }
   const [first] = undoneBy;
   if (first === undefined) return;
   // Every undo of it was undone in turn, so the operation is in force again through a redo.
   const redo = (undoers.get(first.id) ?? []).find((undoer) => isEffective(undoer.id));
-  throw new Error(
+  throw new UndoRefusedError(
+    'already-undone',
     redo === undefined
       ? `Operation ${target.id} was already undone by ${first.id}`
       : `Operation ${target.id} was undone by ${first.id} and brought back by ${redo.id}: ` +
@@ -791,7 +810,8 @@ async function refuseIfDiverged(
     if (head !== undefined && jsonEqual(onDisk, head.after)) continue;
     const diskRev = hasRev(onDisk) ? `rev ${String(onDisk.rev)}` : 'no readable record';
     const revs = heads.map(({ after }) => `rev ${String(after.rev)}`).join(' and ');
-    throw new Error(
+    throw new UndoRefusedError(
+      'not-aligned',
       `Cannot undo: ${path} is not as the journal leaves it (on disk ${diskRev}, in the journal ` +
         `${revs}). Wait until the shared folder has finished syncing, or check it with ` +
         'checkConsistency, then try again',
@@ -856,7 +876,8 @@ export async function undoOperation(
   const dependents = dependentsAfter(operations, target);
   if (dependents.length > 0 && opts.cascade !== true) {
     const ids = dependents.map((operation) => operation.id).join(', ');
-    throw new Error(
+    throw new UndoRefusedError(
+      'has-dependents',
       `Cannot undo ${opId}: ${String(dependents.length)} later operation(s) depend on it (${ids}); ` +
         'undo them too with cascade',
     );
@@ -869,7 +890,8 @@ export async function undoOperation(
     ({ reason }) => reason !== 'diverged' && reason !== 'forked',
   );
   if (blocking.length > 0) {
-    throw new Error(
+    throw new UndoRefusedError(
+      'not-aligned',
       `Cannot undo: the folder has ${String(blocking.length)} problem(s) to resolve first ` +
         `(${[...new Set(blocking.map(({ reason }) => reason))].join(', ')})`,
     );

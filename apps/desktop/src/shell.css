@@ -553,6 +553,13 @@ body:has(.shell) {
   outline: none;
 }
 
+/* «Cambia lo scopo» of a confirmed transfer in Notifiche: the choice beside its button. */
+.log-purpose {
+  display: flex;
+  gap: var(--spazio-8);
+  align-items: center;
+}
+
 /* «Mostra altre» of Notifiche. */
 .log-more {
   align-self: flex-start;

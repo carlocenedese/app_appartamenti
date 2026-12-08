@@ -12,32 +12,31 @@ import {
   BillMatchSchema,
   BillSchema,
   ClosedPeriodError,
-  ClosingUndoError,
   InstalmentSchema,
   MovementClassSchema,
   PaymentSchema,
   TransferSchema,
-  UnreadableRecordsError,
   billPdf,
   cancelAutomaticClass,
   cancelAutomaticMatch,
   cancelAutomaticPayment,
   cancelAutomaticTransfer,
-  dependentsOf,
   holdsFile,
   latestOperationByPath,
   liveUsers,
   loadAll,
   readJournal,
+  StaleWriteError,
   recordPath,
+  setTransferPurpose,
   undoBillImport,
-  undoBlockedBy,
+  undoByHand,
   undoImport,
-  undoOperation,
+  undoRefusal,
   undoTargetOf,
   writesBlocked,
 } from '@bollette/core';
-import type { Operation } from '@bollette/core';
+import type { Operation, TransferPurpose, UndoRefusal } from '@bollette/core';
 import type { Store } from '@bollette/core';
 import { localTime } from './folder-status';
 import type { TauriStore } from './tauri-store';
@@ -69,6 +68,8 @@ const RECONCILE_AUTO: ReadonlyMap<string, RunKind> = new Map([
 const MANUAL_TRANSFER = 'transfer.manual';
 /** A transfer read from a statement, confirmed in «Da rivedere · Movimenti» (plan 47). */
 const CONFIRMED_TRANSFER = 'transfer.confirm';
+/** The purpose of a confirmed transfer changed from its row here (R-G9). */
+const TRANSFER_PURPOSE = 'transfer.purpose';
 /** An outgoing classified in «Da rivedere · Movimenti» (plan 48); its rule goes with it. */
 const CONFIRMED_CLASS = 'outgoing.confirm';
 /** A debit matched by a person (plan 65). */
@@ -124,6 +125,7 @@ const BY_HAND = new Set([
   'payable.paid',
   MANUAL_TRANSFER,
   CONFIRMED_TRANSFER,
+  TRANSFER_PURPOSE,
   CONFIRMED_CLASS,
   CONFIRMED_MATCH,
   CONFIRMED_INCOME,
@@ -157,6 +159,27 @@ const correctsInstalment = (operation: Operation): boolean =>
     (c) => c.before !== undefined && (c.before as { deleted?: boolean }).deleted !== true,
   );
 
+/** The kinds whose undo says a closed period as a refusal of theirs (F5). */
+const CLOSED_SAID = [
+  ...PAYMENTS,
+  CONFIRMED_INCOME,
+  TENANT_PAYMENT,
+  CONFIRMED_MATCH,
+  TAKEOVER,
+  ...NEW_APARTMENT,
+  ...CONDO,
+  ...MANUAL_BILL,
+];
+
+/** The kinds with a sentence of their own for «undone already» and «folder to check». */
+const OWN_WORDS = new Set([
+  'payable.save',
+  'payable.repeat',
+  'payable.paid',
+  CONFIRMED_TRANSFER,
+  TRANSFER_PURPOSE,
+]);
+
 /** A record of a closed period: it stays. */
 const CLOSED = { status: 'refused', reason: 'closed-period' } as const;
 
@@ -183,6 +206,11 @@ export interface RecentOperation {
    * in force.
    */
   undoable: boolean;
+  /**
+   * A transfer confirmed by a person, still so, on the newest row that confirmed it or changed
+   * its purpose: «Cambia lo scopo» (R-G9), also after Robin tied its other movement to it.
+   */
+  transfer?: { id: string; purpose: TransferPurpose };
 }
 
 /** The operations «Mostra altre» adds each time. */
@@ -197,6 +225,7 @@ export async function recentOperations(
 ): Promise<RecentOperation[]> {
   const users = await liveUsers(store);
   const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
+  const transfers = (await loadAll(store, 'transfer', TransferSchema)).records;
   const live = new Set(
     [
       ...(await loadAll(store, 'bill', BillSchema)).records,
@@ -204,15 +233,28 @@ export async function recentOperations(
       ...(await loadAll(store, 'payment', PaymentSchema)).records,
       ...(await loadAll(store, 'movementClass', MovementClassSchema)).records,
       ...(await loadAll(store, 'match', BillMatchSchema)).records,
-      ...(await loadAll(store, 'transfer', TransferSchema)).records,
+      ...transfers,
     ].map((r) => r.id),
   );
   const { operations } = await readJournal(store);
   const latest = latestOperationByPath(operations);
+  // Newest first: the first row of a transfer is the one that offers its purpose.
+  const purposeShown = new Set<string>();
   return [...operations]
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : -1))
     .slice(0, limit)
     .map((operation) => {
+      const transfer =
+        (operation.kind === CONFIRMED_TRANSFER || operation.kind === TRANSFER_PURPOSE) &&
+        undoTargetOf(operations, operation)?.id === operation.id
+          ? transfers.find(
+              (t) =>
+                t.source === 'confirmed' &&
+                !purposeShown.has(t.id) &&
+                operation.changes.some((c) => c.path === recordPath('transfer', t.id)),
+            )
+          : undefined;
+      if (transfer !== undefined) purposeShown.add(transfer.id);
       const automatic = AUTO.has(operation.kind) || RECONCILE_RUNS.has(operation.kind);
       const written = RECONCILE_AUTO.get(operation.kind);
       const ids = operation.changes.map((c) => (c.after as { id?: string } | undefined)?.id);
@@ -230,6 +272,9 @@ export async function recentOperations(
             ? `${operation.summary} Motivo: ${operation.reason}`
             : operation.summary,
         automatic,
+        ...(transfer === undefined
+          ? {}
+          : { transfer: { id: transfer.id, purpose: transfer.purpose } }),
         // Something it wrote is still there (a run: a payment or a class of its own).
         undoable:
           BY_HAND.has(operation.kind) || operation.kind === STATEMENT_IMPORT
@@ -251,6 +296,9 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused' &&
   result !== 'refused-run' &&
   result !== 'refused-change' &&
+  result !== 'refused-already' &&
+  result !== 'refused-closed' &&
+  result !== 'refused-folder' &&
   result !== 'refused-giro' &&
   result !== 'refused-match' &&
   result !== 'refused-payment' &&
@@ -307,10 +355,18 @@ export type UndoAutomaticResult =
   | 'refused-payment'
   /** A transfer confirmed in «Da rivedere» taken back: it is to confirm again. */
   | 'undone-giro'
+  /** The purpose of a confirmed transfer is the one before (R-G9). */
+  | 'undone-purpose'
   /** Not taken back: undone already, its other movement tied to it since, or the folder to repair. */
   | 'refused-giro'
   /** Not taken back: the item was changed since, or the folder is to repair. */
   | 'refused-change'
+  /** Not taken back: undone already (the items of «Scadenze e pagamenti», a transfer confirmed). */
+  | 'refused-already'
+  /** Not taken back: it would change a closed period, or close one (those with their own words). */
+  | 'refused-closed'
+  /** Not taken back: a record of the folder cannot be read, or is not as the journal leaves it. */
+  | 'refused-folder'
   /** «Tasse e stime» (plan 50): estimates (typed or copied) or a confirmation taken back. */
   | 'undone-estimate'
   | 'undone-confirmation'
@@ -434,8 +490,8 @@ export async function undoAutomatic(
   }
   if (operation !== undefined && correctsInstalment(operation)) return 'refused-record';
   if (operation !== undefined && BY_HAND.has(operation.kind)) {
-    // A confirmed transfer changes only when Robin ties its other movement to it, and stays held once
-    // that movement is taken off: its purpose changes by confirming the movement again (plan 64).
+    // A confirmed transfer changes when Robin ties its other movement to it: then it is no longer
+    // undone, and its purpose changes with «Cambia lo scopo» on its row (R-G9).
     // The estimates and the confirmations; the parts of a debit have their own words.
     const tax = operation.kind.startsWith('tax.') && operation.kind !== 'tax.assign';
     const refused = PAYMENTS.includes(operation.kind)
@@ -466,79 +522,74 @@ export async function undoAutomatic(
                               ? 'refused-imu-f24'
                               : 'refused-change';
     const renamedBack = renameOf(operation);
-    let movedBack = false;
-    try {
-      // The guards of the core's own command (`annulla-riconciliazione`): nothing live may
-      // point at what the operation wrote.
-      const blockers = await undoBlockedBy(store, operation.id);
-      if (blockers.length > 0) {
+    // The refusals of the core, each with the words of this kind of operation.
+    const said = (why: UndoRefusal): UndoAutomaticResult => {
+      if (why.reason === 'blocked') {
         // A classification with its rule is held by the outgoings the rule classified since:
-        // those go first, each run from its own row. Any other refusal of it (a later
-        // classification that changed its rule, an undo already made) is the ordinary one.
-        // The parts of a tax written on its movement (`taxp-<movement>`) hold it too.
+        // those go first, each run from its own row. The parts of a tax written on its movement
+        // (`taxp-<movement>`) hold it too.
         if (operation.kind !== CONFIRMED_CLASS) return refused;
-        return blockers.every((id) => id.startsWith('taxp-'))
+        return (why.blockers ?? []).every((id) => id.startsWith('taxp-'))
           ? 'refused-class-tax'
           : 'refused-class';
       }
-      // A rename of a file (plan 76): the file goes back first; refused, nothing is written.
-      if (renamedBack !== undefined) {
-        // What the core would refuse is checked before the file moves: a later write on the
-        // folder record, or a folder to check.
-        if ((await dependentsOf(store, operation.id)).length > 0 || (await writesBlocked(store))) {
-          return refused;
-        }
-        const back = await store
-          .moveFile(
-            `${renamedBack.dir}/${renamedBack.to}`,
-            `${renamedBack.dir}/${renamedBack.from}`,
-          )
-          .catch(() => 'missing' as const);
-        if (back === 'reserved-left') return 'refused-file-empty';
-        if (back !== 'moved') return 'refused-file';
-        movedBack = true;
-      }
-      await undoOperation(store, operation.id, who.profileId, who.clock, who.newId);
-    } catch (error) {
-      if (movedBack && renamedBack !== undefined) {
-        // The record stays as it is: the file goes where the record says it is.
-        const forward = await store
-          .moveFile(
-            `${renamedBack.dir}/${renamedBack.from}`,
-            `${renamedBack.dir}/${renamedBack.to}`,
-          )
-          .catch(() => 'missing' as const);
-        if (forward !== 'moved') return 'refused-file-stuck';
-      }
-      // What the core refuses without writing, told apart as its command does: undone already,
-      // changed since, a record not as the journal left it; and a folder with a record that
-      // cannot be read, where trying again never helps. Anything else is a failure, said as
-      // such by the page.
-      const text = error instanceof Error ? error.message : '';
+      // A payment of a closed period is undone only once the period is open again (F5); for the
+      // other kinds a closed period is no refusal of theirs, and the page says it failed.
       if (
-        error instanceof ClosingUndoError ||
-        // A payment of a closed period is undone only once the period is open again (F5).
-        ((PAYMENTS.includes(operation.kind) ||
-          operation.kind === CONFIRMED_INCOME ||
-          operation.kind === TENANT_PAYMENT ||
-          operation.kind === CONFIRMED_MATCH ||
-          operation.kind === TAKEOVER ||
-          NEW_APARTMENT.includes(operation.kind) ||
-          CONDO.includes(operation.kind) ||
-          MANUAL_BILL.includes(operation.kind)) &&
-          error instanceof ClosedPeriodError) ||
-        error instanceof UnreadableRecordsError ||
-        /was already undone|depend on it|^Cannot undo:/.test(text)
+        OWN_WORDS.has(operation.kind) &&
+        (why.reason === 'closed-period' || why.reason === 'period-closing')
       ) {
-        return operation.kind === CONFIRMED_CLASS ? 'refused-class-change' : refused;
+        return 'refused-closed';
       }
+      if (why.reason === 'closed-period' && !CLOSED_SAID.includes(operation.kind)) {
+        throw new Error('closed-period');
+      }
+      // Their own sentence for each case (R-G17, R440 point 19).
+      if (OWN_WORDS.has(operation.kind)) {
+        if (why.reason === 'already-undone') return 'refused-already';
+        if (why.reason === 'folder-to-check') return 'refused-folder';
+      }
+      // Any other refusal of a classification (a later one that changed its rule, an undo
+      // already made) is the ordinary one.
+      return operation.kind === CONFIRMED_CLASS ? 'refused-class-change' : refused;
+    };
+    const before = await undoRefusal(store, operation.id);
+    if (before !== undefined) return said(before);
+    let movedBack = false;
+    // A rename of a file (plan 76): the file goes back first; refused, nothing is written.
+    if (renamedBack !== undefined) {
+      // A folder to check is known before the file moves.
+      if (await writesBlocked(store)) return refused;
+      const back = await store
+        .moveFile(`${renamedBack.dir}/${renamedBack.to}`, `${renamedBack.dir}/${renamedBack.from}`)
+        .catch(() => 'missing' as const);
+      if (back === 'reserved-left') return 'refused-file-empty';
+      if (back !== 'moved') return 'refused-file';
+      movedBack = true;
+    }
+    // The record stays as it is: the file goes where the record says it is.
+    const forward = async (): Promise<boolean> =>
+      renamedBack === undefined ||
+      (await store
+        .moveFile(`${renamedBack.dir}/${renamedBack.from}`, `${renamedBack.dir}/${renamedBack.to}`)
+        .catch(() => 'missing' as const)) === 'moved';
+    let done: Awaited<ReturnType<typeof undoByHand>>;
+    try {
+      done = await undoByHand(store, operation.id, who.profileId, who.clock, who.newId);
+    } catch (error) {
+      if (movedBack && !(await forward())) return 'refused-file-stuck';
       throw error;
+    }
+    if (done.status === 'refused') {
+      if (movedBack && !(await forward())) return 'refused-file-stuck';
+      return said(done);
     }
     if (renamedBack !== undefined) return 'undone-file';
     if (REMOVED.includes(operation.kind)) return 'undone-removal';
     if (PAYMENTS.includes(operation.kind)) return 'undone-payment';
     if (operation.kind === MANUAL_TRANSFER) return 'undone-transfer';
     if (operation.kind === CONFIRMED_TRANSFER) return 'undone-giro';
+    if (operation.kind === TRANSFER_PURPOSE) return 'undone-purpose';
     if (operation.kind === CONFIRMED_CLASS) return 'undone-class';
     if (operation.kind === CONFIRMED_MATCH) return 'undone-match';
     if (operation.kind === CONFIRMED_INCOME) return 'undone-income';
@@ -610,10 +661,64 @@ export async function undoAutomatic(
   }
 }
 
+/** The purposes of a transfer, as «Da rivedere · Movimenti» names them. */
+const PURPOSES: [TransferPurpose, string][] = [
+  ['saldo', 'Restituzione tra conti'],
+  ['mutuo', 'Mutuo'],
+  ['altro', 'Altro'],
+];
+
+/** «Cambia lo scopo» of a confirmed transfer (R-G9): one operation, undone from its own row. */
+export async function changeTransferPurpose(
+  store: Store,
+  transferId: string,
+  purpose: TransferPurpose,
+  who: { profileId: string; clock: () => string; newId: () => string },
+): Promise<{ ok: boolean; text: string }> {
+  const result = await setTransferPurpose(
+    store,
+    { transferId, purpose },
+    who.profileId,
+    who.clock,
+    who.newId,
+  ).catch((error: unknown) => {
+    // Written by someone else since the page was read.
+    if (error instanceof StaleWriteError) return 'stale' as const;
+    throw error;
+  });
+  if (result === 'stale') {
+    return { ok: false, text: 'Non si può cambiare: il giroconto è cambiato. Ricarica la pagina.' };
+  }
+  if (result.status === 'changed') {
+    const before = 'Quelli che Robin ha già registrato da solo restano con lo scopo di prima.';
+    const pair: Record<typeof result.pair, string> = {
+      'one-off': '',
+      follows: `Questi due conti sono ricordati: anche i prossimi giroconti tra loro, in questo verso, si registreranno da soli con questo scopo. ${before} `,
+      conflict: `Tra questi due conti, in questo verso, ci sono ora giroconti confermati con scopi diversi: Robin non registra più da solo i prossimi e te li chiede in Da rivedere. ${before} `,
+    };
+    return { ok: true, text: `Scopo cambiato. ${pair[result.pair]}Si annulla da qui.` };
+  }
+  if (result.status === 'unchanged') {
+    return { ok: false, text: 'Il giroconto ha già questo scopo.' };
+  }
+  return {
+    ok: false,
+    text:
+      result.reason === 'inconsistent-store'
+        ? 'Non si può cambiare: la cartella va controllata.'
+        : 'Non si può cambiare: il giroconto non c’è più o non è più confermato a mano. Ricarica la pagina.',
+  };
+}
+
 export interface NotificationsInput {
   operations: readonly RecentOperation[];
   /** Resolves when done; the page is drawn again by the caller. */
   onUndo: (operationId: string) => Promise<UndoAutomaticResult>;
+  /** «Cambia lo scopo» of a confirmed transfer; absent: not offered (no folder, no profile). */
+  onPurpose?: (
+    transferId: string,
+    purpose: TransferPurpose,
+  ) => Promise<{ ok: boolean; text: string }>;
   toast: (text: string) => void;
   /** Draws the page again with more operations; absent: they are all here. */
   onMore?: () => void;
@@ -636,6 +741,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Annullato. La copia del PDF fatta da Robin, se c’era, resta nella cartella delle bollette: toglila tu se non serve.',
   'undone-transfer': 'Annullato: la restituzione non c’è più.',
   'undone-giro': 'Annullato: il giroconto torna in Da rivedere.',
+  'undone-purpose': 'Annullato: il giroconto ha di nuovo lo scopo di prima.',
   'undone-class':
     'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
   'refused-class':
@@ -687,7 +793,12 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'refused-payment':
     'Non si può annullare: è già stato annullato, i pagamenti o il loro movimento sono stati cambiati o rimborsati dopo (annulla prima quelle righe), l’inquilino non ha più una presenza, il periodo è chiuso, o la cartella va controllata.',
   'refused-giro':
-    'Non si può annullare: è già stato annullato, è cambiato dopo che Robin gli ha collegato l’altro movimento (lo scopo si cambia scollegandolo dalla riga «Riconciliati i giroconti» e confermandolo di nuovo), o la cartella va controllata.',
+    'Non si può annullare: Robin gli ha collegato poi l’altro movimento, o è cambiato dopo. Lo scopo si cambia qui con «Cambia lo scopo»; se non hai cambiato lo scopo, l’altro movimento si scollega dalla riga «Riconciliati i giroconti».',
+  'refused-already': 'Non si può annullare: è già stato annullato.',
+  'refused-closed':
+    'Non si può annullare: cambierebbe un periodo di conguaglio chiuso. Prima va riaperto in «Conguaglio».',
+  'refused-folder':
+    'Non si può annullare: la cartella va controllata. Guarda lo stato della cartella, poi riprova.',
   'refused-change':
     'Non si può annullare: prima vanno annullate le modifiche fatte dopo su questa voce, o la cartella va controllata.',
   'undone-estimate': 'Annullato: le stime sono tornate com’erano prima.',
@@ -778,6 +889,47 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
           );
         });
         row.append(undo);
+      }
+      const { onPurpose } = input;
+      if (op.transfer !== undefined && onPurpose !== undefined) {
+        const { id, purpose } = op.transfer;
+        const box = el('span', 'log-purpose');
+        const choice = el('select', 'field-input select-small');
+        choice.setAttribute('aria-label', `Scopo: ${screenDates(op.summary)}`);
+        for (const [value, label] of PURPOSES) {
+          const option = el('option', '', label);
+          option.value = value;
+          choice.append(option);
+        }
+        choice.value = purpose;
+        const change = el('button', 'btn btn-small btn-secondary', 'Cambia lo scopo');
+        change.type = 'button';
+        change.setAttribute('aria-label', `Cambia lo scopo: ${screenDates(op.summary)}`);
+        const problem = el('span', 'field-error');
+        problem.setAttribute('role', 'alert');
+        body.append(problem);
+        change.addEventListener('click', () => {
+          change.disabled = true;
+          problem.textContent = '';
+          onPurpose(id, choice.value as TransferPurpose).then(
+            (result) => {
+              if (result.ok) {
+                input.toast(result.text);
+                return;
+              }
+              change.disabled = false;
+              change.focus();
+              problem.textContent = result.text;
+            },
+            () => {
+              change.disabled = false;
+              change.focus();
+              problem.textContent = 'Non è stato possibile cambiare lo scopo. Riprova tra poco.';
+            },
+          );
+        });
+        box.append(choice, change);
+        row.append(box);
       }
       list.append(row);
     }

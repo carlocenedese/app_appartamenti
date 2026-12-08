@@ -26,7 +26,7 @@ import {
   TransferSchema,
 } from './model';
 import type { OutgoingKind, Payment } from './model';
-import { cents } from './money';
+import { cents, formatEuro } from './money';
 import type { Cents } from './money';
 import { movementUses } from './movements';
 import { recoveriesUsing } from './condo-store';
@@ -122,6 +122,8 @@ export type OutgoingRunResult =
       classified: string[];
       proposals: OutgoingProposal[];
       missingDocument: string[];
+      /** The incoming movements to classify as refunds (`reconcileOutgoing`); absent when none. */
+      refunds?: OutgoingProposal[];
       operationId?: string;
     }
   | { status: 'refused'; reason: 'inconsistent-store' };
@@ -142,7 +144,7 @@ export async function runOutgoing(
     return { status: 'refused', reason: 'inconsistent-store' };
   }
   const state = await loadOutgoingState(store, options.alsoUsed);
-  const { classes, proposals, missingDocument } = state.result;
+  const { classes, proposals, missingDocument, refunds } = state.result;
   const classified = classes.map((c) => c.transactionId);
   const result = {
     status: 'reconciled' as const,
@@ -150,6 +152,7 @@ export async function runOutgoing(
     classified,
     proposals,
     missingDocument,
+    ...(refunds === undefined ? {} : { refunds }),
   };
   if (options.dryRun === true || classes.length === 0) return result;
   const operation = await commitChange(
@@ -166,6 +169,14 @@ export async function runOutgoing(
   );
   return { ...result, operationId: operation.id };
 }
+
+/** The kinds as the journal says them. */
+const KIND_WORDS: Record<OutgoingKind, string> = {
+  utenze: 'Utenze',
+  tasse: 'Tasse',
+  condominio: 'Condominio',
+  altro: 'Altro',
+};
 
 export interface ConfirmOutgoingInput {
   /** A `p-uscita-` or `p-f24-` proposal, or the `p-chi-` `new-payer` of an incoming one by IBAN. */
@@ -328,7 +339,8 @@ export async function confirmOutgoing(
       profileId,
       kind: 'outgoing.confirm',
       ...apartmentOf(state, [tx.id]),
-      summary: 'Classificato un movimento.',
+      // Two classifications of «Notifiche» told apart (R-G19): never the bank's words or a name.
+      summary: `Classificata ${tx.amount < 0 ? "un'uscita" : "un'entrata"} di ${formatEuro(cents(Math.abs(tx.amount)))} del ${tx.date} come ${KIND_WORDS[kind]}${f24 ? ' (F24)' : ''} per ${apartments.find((a) => a.id === input.apartmentId)?.name ?? ''}.`,
       changes,
     },
     clock,

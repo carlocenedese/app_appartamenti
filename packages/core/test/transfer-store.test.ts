@@ -17,6 +17,7 @@ import {
   recordPath,
   recordSchemas,
   runTransfers,
+  setTransferPurpose,
   undoBlockedBy,
   undoOperation,
 } from '../src/index';
@@ -460,6 +461,99 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
     });
   });
 
+  it('setTransferPurpose: the purpose changes also after the other leg is tied (R-G9)', async () => {
+    const store = await storeWith(tx('i', 'acc-app-a', '2027-04-07', 20000, APT_B));
+    await confirm(store, 'p-giro-i', 'saldo', { rememberPair: false });
+    await put(store, 'transaction', [april[0] as ReturnType<typeof tx>]);
+    await run(store);
+    const purpose = (transferId: string, to: TransferPurpose, prefix = 'p') =>
+      setTransferPurpose(store, { transferId, purpose: to }, 'p1', clock, ids(prefix));
+    expect(await purpose('tr-i', 'saldo')).toEqual({ status: 'unchanged' });
+    expect(await purpose('nope', 'altro')).toEqual({
+      status: 'refused',
+      reason: 'unknown-transfer',
+    });
+    expect(await purpose('tr-i', 'altro')).toEqual({
+      status: 'changed',
+      operationId: 'p-1',
+      pair: 'one-off',
+    });
+    const [changed] = await transfers(store);
+    expect(changed).toMatchObject({
+      outTransactionId: 'o',
+      inTransactionId: 'i',
+      purpose: 'altro',
+      source: 'confirmed',
+      oneOff: true,
+      rev: 3,
+    });
+    const op = (await readJournal(store)).operations.find((o) => o.id === 'p-1');
+    expect(op).toMatchObject({
+      kind: 'transfer.purpose',
+      summary:
+        'Cambiato lo scopo di un giroconto di € 200,00 del 2027-04-07: da Restituzione tra conti a Altro.',
+    });
+    // A change after Robin's: the leg no longer comes off by itself.
+    expect(await cancelAutomaticTransfer(store, 'tr-i', 'p1', clock, ids('x'))).toEqual({
+      status: 'refused',
+      reason: 'not-automatic',
+    });
+    await undoOperation(store, 'p-1', 'p1', clock, ids('u'));
+    expect((await transfers(store))[0]).toMatchObject({ purpose: 'saldo', outTransactionId: 'o' });
+    await recordManualTransfer(
+      store,
+      {
+        fromAccountId: 'acc-app-a',
+        toAccountId: 'acc-app-b',
+        amount: cents(100),
+        date: isoDate('2027-01-01'),
+        purpose: 'saldo',
+      },
+      'p1',
+      clock,
+      ids('m'),
+    );
+    expect(await purpose('tr-m-1', 'altro')).toEqual({
+      status: 'refused',
+      reason: 'not-confirmed',
+    });
+    await diverge(store);
+    expect(await purpose('tr-i', 'altro', 'q')).toEqual({
+      status: 'refused',
+      reason: 'inconsistent-store',
+    });
+  });
+
+  it('setTransferPurpose on a remembered pair: the next transfers take it, or are asked (R-G9)', async () => {
+    const store = await storeWith(...april, ...may);
+    await confirm(store, 'p-giro-o');
+    const change = (prefix: string, to: TransferPurpose = 'mutuo') =>
+      setTransferPurpose(store, { transferId: 'tr-o', purpose: to }, 'p1', clock, ids(prefix));
+    // The only transfer of the pair: the pair takes the new purpose.
+    expect(await change('p')).toEqual({ status: 'changed', operationId: 'p-1', pair: 'follows' });
+    expect(await run(store)).toMatchObject({ written: 1, proposals: [] });
+    expect((await transfers(store)).find((t) => t.id === 'tr-o2')).toMatchObject({
+      source: 'auto',
+      purpose: 'mutuo',
+    });
+    // Another confirmed transfer of the pair with its own purpose: the pair is asked again.
+    await put(store, 'transaction', [
+      tx('o3', 'acc-app-b', '2027-06-03', -5000, APT_A),
+      tx('i3', 'acc-app-a', '2027-06-04', 5000),
+    ]);
+    await cancelAutomaticTransfer(store, 'tr-o2', 'p1', clock, ids('x'));
+    await confirm(store, 'p-giro-o2', 'mutuo', {}, 'k');
+    expect(await change('q', 'saldo')).toEqual({
+      status: 'changed',
+      operationId: 'q-1',
+      pair: 'conflict',
+    });
+    expect(await run(store, 's')).toMatchObject({
+      written: 0,
+      proposals: [{ id: 'p-giro-o3', reason: 'purpose-conflict' }],
+    });
+  });
+
   it('the state changed after the proposal: unknown-proposal or leg-not-allowed, nothing written', async () => {
     // The movement of the proposal excluded.
     const excluded = await storeWith(...april);
@@ -605,7 +699,10 @@ describe('recordManualTransfer (plan 3c, task 5; section 24)', () => {
       },
     ]);
     expect((await readJournal(store)).operations.map((o) => [o.kind, o.summary])).toEqual([
-      ['transfer.manual', 'Registrata una restituzione a mano.'],
+      [
+        'transfer.manual',
+        'Registrata una restituzione a mano di € 63,00 il 2027-04-30 da Appartamento non più nel gruppo · Conto a Appartamento non più nel gruppo · Conto.',
+      ],
     ]);
   });
 

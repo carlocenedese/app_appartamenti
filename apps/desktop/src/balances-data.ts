@@ -17,6 +17,7 @@ import {
   loadAccountBalances,
   loadAll,
   recordManualTransfer,
+  waitingItems,
 } from '@bollette/core';
 import type {
   Account,
@@ -241,10 +242,7 @@ export function balancesView(input: BalancesInput): BalancesView {
         name: `${name(a.apartmentId)} · ${a.label}`,
       }))
       .sort((a, b) => byName(a.name, b.name) || (a.id < b.id ? -1 : 1)),
-    pending:
-      input.balances.toSplit.length +
-      input.balances.unverified.length +
-      input.balances.mixedF24.length,
+    pending: waitingItems(input.balances).length,
   };
 }
 

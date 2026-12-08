@@ -47,6 +47,13 @@ export interface OutgoingProposal {
    * confirm with `assignImuF24`, never written.
    */
   imuSuggestion?: { f24Group: string; year?: string; rateIndex?: number };
+  /**
+   * `confirmOutgoing` can save a rule for its counterparty: it has a key that is no IBAN of a
+   * valid payer. Said on a `p-f24-` too, which may be confirmed as an ordinary outgoing.
+   */
+  canRemember?: true;
+  /** Its counterparty is the IBAN of a valid payer (`isPayerIban`): maybe a payment to a tenant. */
+  toTenant?: true;
 }
 
 export type MovementClassDraft = Omit<MovementClass, 'v' | 'rev'>;
@@ -197,6 +204,11 @@ export function reconcileOutgoing(input: OutgoingInput): {
   classes: MovementClassDraft[];
   proposals: OutgoingProposal[];
   missingDocument: string[];
+  /**
+   * The incoming candidates without a class (an IBAN no payer has): the same proposal with the id
+   * of their «chi» of the income, which `confirmOutgoing` takes (R-G19). Absent when none.
+   */
+  refunds?: OutgoingProposal[];
 } {
   const latest = latestOperationByPath(input.operations);
   const operationById = new Map(input.operations.map((o) => [o.id, o]));
@@ -226,10 +238,16 @@ export function reconcileOutgoing(input: OutgoingInput): {
     .filter((s) => s !== '');
   const classes: MovementClassDraft[] = [];
   const proposals: OutgoingProposal[] = [];
+  const refunds: OutgoingProposal[] = [];
   for (const tx of input.transactions) {
     const candidate = outgoingCandidate(tx, input);
     if (candidate === undefined) continue;
     const { direction, key } = candidate;
+    const toTenant = isPayerIban(tx, key, input);
+    const flags = {
+      ...(key !== undefined && !toTenant ? { canRemember: true as const } : {}),
+      ...(toTenant ? { toTenant: true as const } : {}),
+    };
     if (direction === 'out') {
       const account = input.accounts.find((a) => a.id === tx.accountId);
       const profile = input.bankProfiles.find(
@@ -245,14 +263,12 @@ export function reconcileOutgoing(input: OutgoingInput): {
           reason: 'f24',
           suggestedKind: 'tasse',
           ...(imuSuggestion === undefined ? {} : { imuSuggestion }),
+          ...flags,
         });
         continue;
       }
     }
-    const valid =
-      undone.has(tx.id) || isPayerIban(tx, key, input)
-        ? []
-        : validRules(input.rules, tx, direction, key);
+    const valid = undone.has(tx.id) || toTenant ? [] : validRules(input.rules, tx, direction, key);
     const pairs = new Set(valid.map((r) => `${r.kind}\u0000${r.apartmentId}`));
     const [rule] = valid;
     if (pairs.size === 1 && rule !== undefined) {
@@ -265,7 +281,6 @@ export function reconcileOutgoing(input: OutgoingInput): {
       });
       continue;
     }
-    if (direction === 'in') continue;
     const reason: OutgoingReason = undone.has(tx.id)
       ? 'undone'
       : pairs.size > 1
@@ -275,12 +290,14 @@ export function reconcileOutgoing(input: OutgoingInput): {
           : 'new-counterparty';
     const text = foldText(tx.description);
     const known = suppliers.some((s) => text.includes(s));
-    proposals.push({
-      id: `p-uscita-${tx.id}`,
+    // An incoming one is the «chi» of the income (`p-chi-`); classified, it is a refund (R-G19).
+    (direction === 'in' ? refunds : proposals).push({
+      id: `${direction === 'in' ? 'p-chi' : 'p-uscita'}-${tx.id}`,
       transactionId: tx.id,
       step: 'uscita',
       reason,
       ...(known ? { suggestedKind: 'utenze' as const } : {}),
+      ...flags,
     });
   }
 
@@ -296,5 +313,11 @@ export function reconcileOutgoing(input: OutgoingInput): {
     .map((c) => c.transactionId)
     .sort(compareText);
   const byId = (a: { id: string }, b: { id: string }): number => compareText(a.id, b.id);
-  return { classes: classes.sort(byId), proposals: proposals.sort(byId), missingDocument };
+  return {
+    classes: classes.sort(byId),
+    proposals: proposals.sort(byId),
+    missingDocument,
+    // Only when there are: the shape of the run stays as it was otherwise.
+    ...(refunds.length === 0 ? {} : { refunds: refunds.sort(byId) }),
+  };
 }

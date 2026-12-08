@@ -74,7 +74,7 @@ Formato di ogni voce:
 
 - Vorrei: per gli abbinamenti (`match.reconcile`) e i giroconti (`transfer.reconcile`) scritti da soli, una cancellazione voce per voce come `cancelAutomaticPayment` (R121): il movimento torna da rivedere e non diventa più automatico.
 - Perché: in «Notifiche» Robin offre «Annulla» sulle riconciliazioni automatiche dell'apertura (piano 34, R422). Annullare l'operazione intera non basta: all'apertura dopo si riscriverebbe uguale (R118). Oggi «Annulla» c'è solo per gli incassi; le uscite aspettano la schermata 16.
-- Dal piano 47 (R440): un giroconto confermato a mano non si annulla più da Notifiche dopo che `transfer.reconcile` gli ha collegato l'altra gamba, quindi il suo scopo (e l'effetto sul saldo tra conti) non si cambia dall'app. Serve poter togliere la gamba collegata, o cambiare lo scopo con un comando.
+- (fatto, R506: «Cambia lo scopo» in Notifiche, `setTransferPurpose`; la gamba si scollega già dalla riga «Riconciliati i giroconti») Dal piano 47 (R440): un giroconto confermato a mano non si annulla più da Notifiche dopo che `transfer.reconcile` gli ha collegato l'altra gamba, quindi il suo scopo (e l'effetto sul saldo tra conti) non si cambia dall'app. Serve poter togliere la gamba collegata, o cambiare lo scopo con un comando.
 - Priorità: media
 - Risposta del coordinatore:
 
@@ -149,9 +149,9 @@ Chiesto il 2 dicembre 2026 (piano 43, R436).
 
 Chiesto il 2 dicembre 2026 (piano 44, R438).
 
-- **Cancellare una voce a mano**: non c'è il comando. Oggi una voce sbagliata si toglie solo annullando da Notifiche l'operazione che l'ha creata, finché è fra le ultime trenta e niente la segue. Serve un `deletePayable` (record `deleted`, annullabile).
-- **Pagata con un movimento**: `setPayablePaid` prende un `transactionId`, ma non c'è l'elenco dei movimenti adatti (addebito, classe confermata a mano, non usato). Serve una lettura che li dia, con data, importo e descrizione.
-- **Annullare un'operazione fatta a mano**: Notifiche chiama `undoBlockedBy` e poi `undoOperation` per le tre operazioni delle scadenze, come fa `annulla-riconciliazione`. Serve una funzione sola del core, senza testo da riga di comando, che dica anche perché rifiuta (già annullata, voce cambiata dopo, cartella da controllare), per dare a ogni caso la sua frase.
+- **Cancellare una voce a mano** (fatto, R457): non c'è il comando. Oggi una voce sbagliata si toglie solo annullando da Notifiche l'operazione che l'ha creata, finché è fra le ultime trenta e niente la segue. Serve un `deletePayable` (record `deleted`, annullabile).
+- **Pagata con un movimento** (lettura fatta, R506: `payableTransactions`; la scelta nel pannello «Segna pagata» non c'è ancora): `setPayablePaid` prende un `transactionId`, ma non c'è l'elenco dei movimenti adatti (addebito, classe confermata a mano, non usato). Serve una lettura che li dia, con data, importo e descrizione.
+- **Annullare un'operazione fatta a mano** (fatto, R506: `undoByHand`, `undoRefusal`): Notifiche chiama `undoBlockedBy` e poi `undoOperation` per le tre operazioni delle scadenze, come fa `annulla-riconciliazione`. Serve una funzione sola del core, senza testo da riga di comando, che dica anche perché rifiuta (già annullata, voce cambiata dopo, cartella da controllare), per dare a ogni caso la sua frase.
 - Priorità: media
 - Risposta del coordinatore:
 
@@ -163,13 +163,13 @@ Chiesto il 3 dicembre 2026 (piano 46, R439).
 - **Documento di una voce** (fatto per le bollette, R503: le rate, gli F24 e le uscite non hanno un PDF archiviato): serve il percorso del PDF della bolletta, della rata o dell'F24, e un modo di aprirlo dall'app (oggi nessuna schermata apre un file).
 - **Voci dall'ultimo pareggio**: il saldo è di sempre e la schermata elenca tutte le voci della coppia, restituzioni comprese. Se si vogliono solo quelle ancora aperte, lo decida il core.
 - **Saldo per anno**: la barra di Figma ha l'annualità e i testi dicono «nel 2026». Va deciso con user1 se un saldo tra conti per anno ha senso; oggi non c'è.
-- **Voci fuori dal saldo** (i giroconti si confermano dal piano 47, le uscite si classificano dal piano 48): gli F24 da ripartire (`toSplit`), le rate da verificare (`unverified`) e gli F24 misti (`mixedF24`) non hanno ancora una schermata. Serve una lettura unica di «che cosa aspetta una persona» per Da rivedere.
+- **Voci fuori dal saldo** (lettura fatta, R506: `waitingItems`; la schermata in Da rivedere non c'è ancora) (i giroconti si confermano dal piano 47, le uscite si classificano dal piano 48): gli F24 da ripartire (`toSplit`), le rate da verificare (`unverified`) e gli F24 misti (`mixedF24`) non hanno ancora una schermata. Serve una lettura unica di «che cosa aspetta una persona» per Da rivedere.
 - **Restituzione a mano e giroconto dello stesso estratto**: registrati entrambi contano due volte. Dal piano 47 il pannello di conferma avvisa se c'è una restituzione a mano tra gli stessi conti, stesso verso e stesso importo; serve che lo dica il core, o che la restituzione a mano si colleghi al movimento quando arriva.
 - **L'altra gamba che arriva tardi** (fatto, R466): un giroconto confermato con una gamba sola si completa solo se l'altra nomina questo conto con l'IBAN e ha una data entro `TRANSFER_LEG_DAYS` (senza IBAN non si collega mai). Oltre quei giorni, con la coppia ricordata, `reconcileTransfers` scrive un secondo giroconto automatico con lo stesso scopo: lo stesso denaro conta due volte nel saldo, senza «Annulla». Va deciso con user1 (una finestra più larga, o una proposta invece dell'automatico quando esiste un giroconto a una gamba dello stesso importo).
 - **«Nessuna di queste gambe»**: confermare senza gamba con più candidate non tiene quando una candidata nomina questo conto con l'IBAN: all'apertura dopo completa il giroconto da sola. Le candidate sono scelte solo per conto, importo e data, quindi possono essere anche movimenti che non c'entrano (due affitti dello stesso importo). La schermata chiede sempre di sceglierne una e dice di sistemare prima gli altri movimenti. Se «nessuna» deve valere, serve che il core lo ricordi.
 - **Scopo «mutuo»** di un giroconto: il modello ha solo la parola. Serve una frase che dica a che cosa serve, per la scelta nel pannello.
 - **Coppie senza voci**: `pairs` non le elenca; la schermata le aggiunge dagli appartamenti del gruppo.
-- **Testo dell'operazione**: «Registrata una restituzione a mano.» non porta importo, data né appartamenti, e in Notifiche due restituzioni si distinguono solo dall'ora e dalla persona. Serve un testo con quei dati, scritto dal core.
+- **Testo dell'operazione** (fatto, R506): «Registrata una restituzione a mano.» non porta importo, data né appartamenti, e in Notifiche due restituzioni si distinguono solo dall'ora e dalla persona. Serve un testo con quei dati, scritto dal core.
 - **F24 propri in `toSplit`**: ogni F24 che un appartamento paga per sé e che non è una rata IMU ripartita resta in `toSplit` per sempre, e la riga «voci ancora da chiarire» non se ne va. Serve dire quali aspettano davvero una persona.
 - Priorità: media
 - Risposta del coordinatore:
@@ -178,16 +178,16 @@ Chiesto il 3 dicembre 2026 (piano 46, R439).
 
 Chiesto il 3 dicembre 2026 (piano 48, R441).
 
-- **Una proposta che dica tutto**: `OutgoingProposal` non porta la chiave della controparte né se è l'IBAN di un pagante. La schermata li ricalcola con `outgoingCandidate` e `isPayerIban` per sapere se «Ricorda» ha senso. Serve che la proposta dica «si può ricordare» e «verso un inquilino».
+- **Una proposta che dica tutto** (fatto, R506): `OutgoingProposal` non porta la chiave della controparte né se è l'IBAN di un pagante. La schermata li ricalcola con `outgoingCandidate` e `isPayerIban` per sapere se «Ricorda» ha senso. Serve che la proposta dica «si può ricordare» e «verso un inquilino».
 - **Addebito con una bolletta proposta**: è insieme una proposta di abbinamento e un'uscita da classificare. La schermata mostra solo «Abbina». Se la bolletta proposta è sbagliata, l'addebito non si può classificare finché la proposta resta. Serve un modo di dire «non è questa bolletta».
 - **Pagamento a un inquilino** (`confirmTenantOutgoing`): nella schermata dal piano 54. Fatti: dividere un'uscita tra caparra e conguaglio (R467), l'avviso quando il rimborso di affitto supera il credito (R468). Restano: un avviso se la stessa restituzione è già registrata a mano; una lettura del core degli inquilini e dei mesi ammessi.
 - **F24 e rata dell'IMU** (`assignImuF24`): un F24 confermato per il proprio appartamento resta in `toSplit`: ne esce solo se è assegnato a una rata dell'IMU che lo conta ed è pagata; la schermata Tasse non c'è ancora. Confermato per un altro appartamento non è più assegnabile: va detto se deve restare possibile.
-- **Rimborso in entrata** di un fornitore (`p-chi-` `new-payer` classificato con `confirmOutgoing`): la riga oggi offre solo «Scegli i mesi».
+- **Rimborso in entrata** (fatto, R506, solo con l'IBAN della controparte) di un fornitore (`p-chi-` `new-payer` classificato con `confirmOutgoing`): la riga oggi offre solo «Scegli i mesi».
 - **Documento mancante** (fatto, R504): `missingDocument` (classi `utenze` e `condominio` senza abbinamento) è un avviso in cima a «Da rivedere · Movimenti», senza azioni.
 - **Classificato a mano e poi la bolletta** (fatto, R459): `confirmMatch` rifiuta un movimento con una classe scritta a mano (`transaction-used`), mentre `planMatch` continua a proporlo. Se l'estratto arriva prima del PDF e la persona classifica l'addebito, la bolletta registrata dopo non si abbina finché la classificazione non è annullata. Serve che l'abbinamento vinca sulla classe (come per quelle automatiche, domanda 6 del piano 3c), o un comando che lo faccia.
 - **Annullare le uscite di una sola regola**: per annullare una classificazione a mano con la sua regola vanno annullate prima le aperture in cui Robin l'ha usata, e «Annulla» su un'apertura toglie le classi di tutte le controparti, una riga di registro per ciascuna. Va deciso con user1: l'annullo della conferma toglie da solo le classi automatiche della sua regola, oppure le righe `outgoing.cancel-auto` non contano fra le ultime trenta.
 - **Togliere una regola ricordata** (fatto, R457): l'annullo di `outgoing.confirm` è rifiutato finché restano classi automatiche di quella regola, e Notifiche elenca solo le ultime trenta operazioni. Oltre, una regola non si toglie né si cambia dall'app. Serve un elenco delle regole con «togli» (schermata Impostazioni).
-- **Testo dell'operazione**: «Classificato un movimento.» non dice quale, e in Notifiche due classificazioni si distinguono solo dall'ora.
+- **Testo dell'operazione** (fatto, R506): «Classificato un movimento.» non dice quale, e in Notifiche due classificazioni si distinguono solo dall'ora.
 - Priorità: media
 - Risposta del coordinatore:
 
@@ -279,7 +279,7 @@ Chiesto il 3 dicembre 2026 (piano 57, R450).
 Chiesto il 3 dicembre 2026 (piano 59, R452).
 
 - **File**: un elenco dei file della cartella con il loro appartamento (vedi R-G4).
-- **Movimenti**: una lettura dei movimenti senza una prova di riconciliazione (oggi `loadMovements` ne fa una ogni volta).
+- **Movimenti** (lettura pronta, R506: `listMovements`; Cerca non la usa ancora e `loadMovements` fa ancora la prova, che serve alle proposte): una lettura dei movimenti senza una prova di riconciliazione (oggi `loadMovements` ne fa una ogni volta).
 - **La singola voce**: un indirizzo per una scadenza o per una bolletta, anche di un periodo finito.
 - Priorità: bassa
 - Risposta del coordinatore:

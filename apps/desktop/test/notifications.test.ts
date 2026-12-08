@@ -175,6 +175,50 @@ describe('renderNotifications', () => {
     );
   });
 
+  it('changes the purpose of a confirmed transfer from its row (R-G9)', async () => {
+    const onPurpose = vi.fn(() =>
+      Promise.resolve({ ok: false, text: 'Il giroconto ha già questo scopo.' }),
+    );
+    renderNotifications(outlet, {
+      operations: [
+        op({ summary: 'Confermato un giroconto.', transfer: { id: 'tr-1', purpose: 'saldo' } }),
+      ],
+      onUndo: () => Promise.resolve('undone'),
+      onPurpose,
+      toast,
+    });
+    const choice = outlet.querySelector('select') as HTMLSelectElement;
+    expect(choice.value).toBe('saldo');
+    choice.value = 'altro';
+    const change = outlet.querySelector('.log-purpose button') as HTMLButtonElement;
+    expect(change.textContent).toBe('Cambia lo scopo');
+    change.click();
+    expect(change.disabled).toBe(true);
+    await flush();
+    expect(onPurpose).toHaveBeenCalledWith('tr-1', 'altro');
+    expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
+      'Il giroconto ha già questo scopo.',
+    );
+    expect(change.disabled).toBe(false);
+    onPurpose.mockResolvedValueOnce({ ok: true, text: 'Scopo cambiato.' });
+    change.click();
+    await flush();
+    expect(toast).toHaveBeenCalledWith('Scopo cambiato.');
+    // A failure lets the person try again.
+    onPurpose.mockRejectedValueOnce(new Error('disk'));
+    change.disabled = false;
+    change.click();
+    await flush();
+    expect(outlet.querySelector('.log-purpose')?.previousElementSibling?.textContent).toBeDefined();
+    expect([...outlet.querySelectorAll('[role="alert"]')].map((a) => a.textContent)).toContain(
+      'Non è stato possibile cambiare lo scopo. Riprova tra poco.',
+    );
+    expect(change.disabled).toBe(false);
+    // Without a folder and a profile it is not offered.
+    render([op({ transfer: { id: 'tr-1', purpose: 'saldo' } })]);
+    expect(outlet.querySelector('.log-purpose')).toBeNull();
+  });
+
   it('puts the updates of the app on the page when given', () => {
     const updates = document.createElement('div');
     updates.textContent = 'pannello';

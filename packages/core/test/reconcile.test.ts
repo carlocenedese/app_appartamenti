@@ -290,9 +290,20 @@ describe('runReconciliation on tre-conti (plan 3c, task 4)', () => {
           transactionId: 'tx-p-fornitore-feb',
           step: 'uscita',
           reason: 'new-counterparty',
+          canRemember: true,
         },
       ],
       missingDocument: [],
+      // A rent from an IBAN no payer has: also a refund Robin may be told it is (R-G19).
+      refunds: [
+        {
+          id: 'p-chi-tx-l-affitto-gen',
+          transactionId: 'tx-l-affitto-gen',
+          step: 'uscita',
+          reason: 'new-counterparty',
+          canRemember: true,
+        },
+      ],
     });
     expect(result.match).toMatchObject({ status: 'matched', written: 3, yielded: 0 });
     expect(result.match.status === 'matched' && result.match.unverified).toEqual([
