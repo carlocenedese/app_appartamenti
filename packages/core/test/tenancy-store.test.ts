@@ -554,6 +554,90 @@ describe('recordTakeover (plan 11, task 2)', () => {
   });
 });
 
+describe('recordTakeover with a new person (plan 82, #18)', () => {
+  const fresh = (extra: object = {}): TakeoverInput => {
+    const take = takeover();
+    return {
+      ...take,
+      incoming: { ...take.incoming, tenantId: 'ten-dora', newTenant: { name: 'user2' }, ...extra },
+    };
+  };
+  const tenantsOf = async (store: MemoryStore) =>
+    (await loadAll(store, 'tenant', recordSchemas.tenant, { includeDeleted: true })).records;
+
+  it('writes the person, both stays and the contract in one operation, undone in one step', async () => {
+    const store = await fixtureStore();
+    expect(await recordTakeover(store, fresh(), 'p1', clock, ids('t'))).toEqual({
+      status: 'saved',
+      operationId: 't-1',
+      tenancyId: 'tcy-bruno',
+    });
+    const operations = (await store.list('_app/journal')).filter((n) => n.includes('t-1'));
+    expect(operations).toHaveLength(1);
+    expect((await tenantsOf(store)).find((t) => t.id === 'ten-dora')).toMatchObject({
+      name: 'user2',
+      rev: 1,
+    });
+    expect((await tenancies(store))[1]).toMatchObject({ tenantId: 'ten-dora' });
+    // Again: nothing to write.
+    expect(await recordTakeover(store, fresh(), 'p1', clock, ids('u'))).toEqual({
+      status: 'unchanged',
+      tenancyId: 'tcy-bruno',
+    });
+    expect(await undoBlockedBy(store, 't-1')).toEqual([]);
+    await undoOperation(store, 't-1', 'p1', clock, ids('v'));
+    expect((await tenantsOf(store)).find((t) => t.id === 'ten-dora')).toMatchObject({
+      deleted: true,
+    });
+    expect((await tenancies(store))[1]).toMatchObject({ deleted: true });
+  });
+
+  it('a payment of the new person blocks the undo', async () => {
+    const store = await fixtureStore();
+    await recordTakeover(store, fresh(), 'p1', clock, ids('t'));
+    await seed(
+      store,
+      'payment',
+      [
+        {
+          ...base,
+          id: 'pay-d1',
+          apartmentId: 'app-c',
+          tenantId: 'ten-dora',
+          date: '2026-03-05',
+          amount: 39000,
+          confirmed: true,
+          kind: 'canone',
+          source: 'manual',
+        },
+      ],
+      'p',
+    );
+    expect(await undoBlockedBy(store, 't-1')).toEqual(['pay-d1']);
+  });
+
+  it('refuses a known id or name without writing', async () => {
+    const store = await fixtureStore();
+    const before = await snapshot(store);
+    expect(
+      await recordTakeover(store, fresh({ tenantId: 'ten-carla' }), 'p1', clock, ids('x')),
+    ).toEqual({ status: 'refused', reason: 'tenant-exists' });
+    expect(
+      await recordTakeover(
+        store,
+        fresh({ newTenant: { name: ' TEN-Carla ' } }),
+        'p1',
+        clock,
+        ids('x'),
+      ),
+    ).toEqual({ status: 'refused', reason: 'name-taken' });
+    expect(
+      await recordTakeover(store, fresh({ newTenant: { name: '' } }), 'p1', clock, ids('x')),
+    ).toEqual({ status: 'refused', reason: 'invalid-tenancy' });
+    expect(await snapshot(store)).toEqual(before);
+  });
+});
+
 describe('undoing the tenancy operations (plan 11, task 2)', () => {
   it('undo of a takeover puts the outgoing tenancy and the contract back', async () => {
     const store = await fixtureStore();

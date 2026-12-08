@@ -768,8 +768,8 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Annullato: l’estratto e i suoi movimenti non ci sono più. La copia del file in Riservato_proprietari resta: toglila tu se non serve.',
   'refused-statement':
     'Non si può annullare: è già stato annullato, dei suoi movimenti sono già confermati (prima vanno annullate quelle conferme), un altro estratto ha gli stessi movimenti, o la cartella va controllata.',
-  'undone-takeover':
-    'Annullato: chi esce è di nuovo presente come prima. Il nome di chi entrava resta fra le persone conosciute.',
+  // A person written with the takeover goes with it (plan 82); one chosen from the list stays.
+  'undone-takeover': 'Annullato: chi esce è di nuovo presente come prima.',
   'refused-takeover':
     'Non si può annullare: è già stato annullato, chi entra ha già pagamenti o dati suoi, il contratto è cambiato dopo, un periodo è chiuso, o la cartella va controllata.',
   'refused-record':
