@@ -582,7 +582,7 @@ export async function undoAutomatic(
     (a) => a.id === bill.apartmentId,
   );
   if (apartment === undefined) return 'undone-not-moved';
-  const { filed, inbox } = billFileMove(apartment, bill.filePath, bill.originalName);
+  const { filed, inbox } = billFileMove(apartment, bill.filePath, bill.originalName, bill);
   try {
     const moved = await store.moveFile(filed, inbox);
     if (moved === 'moved') return 'undone';

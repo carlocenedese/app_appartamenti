@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { saveBillsFolder } from '@bollette/core';
-import { billsFolderChoices, billsFolderOf, chooseBillsFolder } from '../src/bills-folder-data';
+import { apartmentFolder, saveBillsFolder } from '@bollette/core';
+import {
+  billsFolderChoices,
+  billsFolderOf,
+  chooseBillsFolder,
+  inboxFolders,
+} from '../src/bills-folder-data';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
 
@@ -52,5 +57,27 @@ describe('the bills folder of an apartment (plan 78)', () => {
       t.newId,
     );
     expect(await billsFolderOf(t.store, FLAT)).toEqual({ path: 'Altra/Bollette', there: false });
+  });
+
+  it('reads the new Da_smistare first when the bills folder is on the disk, then the own one', async () => {
+    const t = await openTrialFolder();
+    const apartment = { id: FLAT, name: 'Esempio' };
+    const own = `${apartmentFolder('Esempio')}/Da_smistare`;
+    expect(await inboxFolders(t.store, apartment)).toEqual([own]);
+    await saveBillsFolder(
+      t.store,
+      { apartmentId: FLAT, path: 'Esempio/03.Bollette' },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    expect(await inboxFolders(t.store, apartment)).toEqual([own]);
+    await t.store.makeFolder('Esempio/03.Bollette');
+    expect(await inboxFolders(t.store, apartment)).toEqual([
+      'Esempio/03.Bollette/Da_smistare',
+      own,
+    ]);
+    // Writes nothing: the new Da_smistare is made by the reading only.
+    expect(await t.store.listFolders('Esempio/03.Bollette')).toEqual([]);
   });
 });
