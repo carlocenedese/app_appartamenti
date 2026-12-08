@@ -7,6 +7,7 @@ import {
   PendingDocumentSchema,
   SupplierProfileSchema,
   hashBytes,
+  holdsFile,
   importBill,
   isoDate,
   loadAll,
@@ -520,7 +521,13 @@ describe('importBill with filing (plan 78)', () => {
 
   it('proposes no move when nothing is where the bill was filed', async () => {
     const { store, input, clock } = await setup();
-    await importBill(store, input, 'user1', clock, ids('a'));
+    await importBill(store, { ...input, filing }, 'user1', clock, ids('a'));
+    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+    const at = `${filing.folder}/${bill?.filePath}`;
+    expect(await holdsFile(store, at, input.result.fileHash)).toBe(false);
+    store.putBytes(at, PDF);
+    expect(await holdsFile(store, at, input.result.fileHash)).toBe(true);
+    store.delete(at);
     const undone = await undoBillCommand(store, { bytes: PDF }, undoCtx, { details: false });
     expect(undone.body.status).toBe('undone');
     expect(undone.move).toBeUndefined();
