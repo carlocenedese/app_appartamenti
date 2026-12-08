@@ -12,8 +12,10 @@ export function annualitaFolder(date: ISODate, start: AnnualitaStart): string {
   return `${from}-20${to}`;
 }
 
+// A two-digit pair next to another number is part of a date, not a range.
 // Pairs are looked for at every position (also overlapping, as in `04_2025_2026`).
-const PAIR = /(?<!\d)(?=(\d{4})\s*[-_]\s*(\d{4}|\d{2})(?!\d)|(\d{2})\s*[-_]\s*(\d{2})(?!\d))/g;
+const PAIR =
+  /(?<!\d)(?=(\d{4})\s*[-_]\s*(\d{4}|\d{2})(?!\d)|(?<!\d\s*[-_]\s*)(\d{2})\s*[-_]\s*(\d{2})(?!\d)(?!\s*[-_]\s*\d))/g;
 
 function coversYear(name: string, y1: number, y2: number): boolean {
   for (const m of name.matchAll(PAIR)) {
