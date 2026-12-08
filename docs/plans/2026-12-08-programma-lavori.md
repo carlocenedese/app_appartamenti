@@ -30,6 +30,11 @@ Base: `main` a f132379. Censimento di 81 voci aperte, prese da `docs/design/RICH
 - #12: avviso «documento mancante» (`missingDocument`) mostrato.
 - #10: anteprima del PDF e lettore Python in Bollette.
 
+### Fase 2b, piano 87: bollette, scelte di user1 dell'8 dicembre (M/L)
+- #1: «Aggiungi bolletta» a mano, sia senza PDF sia collegando un PDF scelto. Un PDF si può collegare anche dopo, a una bolletta che non ne ha. I campi del file diventano facoltativi, con un nuovo numero di formato dei dati.
+- #11, in parte: avviso quando c'è già una bolletta con lo stesso tipo e lo stesso periodo. Non avvisa per una bolletta di conguaglio che copre un periodo più lungo.
+- #10: anteprima del PDF dentro Robin, in «Da rivedere», mentre si compilano i dati. Altrove resta l'apertura con l'app di sistema.
+
 ### Fase 3, piano 81: letture del core per banca e movimenti (M)
 - #36: movimenti adatti a «pagata con un movimento» e lettura unica di ciò che aspetta una persona.
 - #37: annullo unico di un'operazione fatta a mano, con il motivo del rifiuto.
