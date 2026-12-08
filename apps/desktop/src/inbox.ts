@@ -18,6 +18,7 @@ import {
   loadAll,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
+import { samePeriodOf } from './bill-add-data';
 import { billFiling, billsFolderOf, inboxFolders } from './bills-folder-data';
 import type { TauriStore } from './tauri-store';
 import { day } from './view-util';
@@ -51,6 +52,8 @@ export interface RegisteredByItself {
    * screen only) and must be removed by hand.
    */
   emptyFileAt?: string;
+  /** Plan 87: a bill of the same type and period was already there. */
+  samePeriod?: true;
 }
 
 export interface InboxReport {
@@ -175,6 +178,7 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
               : `bolletta ${bill.supplier} ${day(bill.periodStart)}–${day(bill.periodEnd)}`,
           operationId: imported.operationId,
         };
+        if (bill !== undefined && (await samePeriodOf(store, bill)) !== '') entry.samePeriod = true;
         report.registered.push(entry);
         // Only the whole file of a bill moves (as the command line); a TARI notice stays (R332).
         const pdf = bill === undefined ? undefined : billPdf(apartment, bill);
@@ -229,6 +233,14 @@ export function inboxMessage(result: InboxResult): string | undefined {
         `${empty.length === 1 ? 'Togli a mano il file vuoto' : 'Togli a mano i file vuoti'} in ${empty.join(', ')}.`,
       );
     }
+  }
+  const same = result.registered.filter((r) => r.samePeriod === true);
+  if (same.length > 0) {
+    sentences.push(
+      `Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo per ${same
+        .map((r) => `${r.what} (${r.apartmentName})`)
+        .join(', ')}: controlla in Bollette.`,
+    );
   }
   if (result.status === 'refused') {
     sentences.push(

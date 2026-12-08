@@ -76,6 +76,8 @@ import {
   demoTenants,
 } from './demo-data';
 import { renderBills } from './bills';
+import { billsAdd } from './bill-add';
+import { addBill, linkPdf } from './bill-add-data';
 import {
   billsFolderChoices,
   billsFolderOf,
@@ -1105,6 +1107,20 @@ export async function showShellDemo(): Promise<void> {
           io === undefined || by === undefined
             ? undefined
             : (document: FiledDocument) => opened(by.openFiled(io.store, document)),
+          // «Aggiungi bolletta» (plan 87): with a folder; the PDF is picked inside the app only.
+          io === undefined
+            ? undefined
+            : billsAdd({
+                add: (fields, pdf) => addBill(io, apartmentId, fields, pdf),
+                link: (billId, pdf) => linkPdf(io, billId, pdf),
+                ...(by === undefined
+                  ? {}
+                  : {
+                      pick: () => import('./pdf-pick-tauri').then((picker) => picker.pickPdf()),
+                    }),
+                toast,
+                reload,
+              }),
         );
       });
     };

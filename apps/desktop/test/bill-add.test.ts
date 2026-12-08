@@ -1,0 +1,163 @@
+// Plan 87: «Aggiungi bolletta» and «Collega il PDF» in «Bollette».
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Cents, YearMonth } from '@bollette/core';
+import { billsAdd } from '../src/bill-add';
+import type { BillAddActions } from '../src/bill-add';
+import { renderBills } from '../src/bills';
+import type { BillRow, BillsList } from '../src/bills-data';
+
+const row = (over: Partial<BillRow>): BillRow => ({
+  itemType: 'bill',
+  id: 'b',
+  category: 'elettricita',
+  supplier: 'Fornitore Luce',
+  from: '2026-10' as YearMonth,
+  to: '2026-11' as YearMonth,
+  amount: 14280 as Cents,
+  debitDates: [],
+  state: 'waiting',
+  ...over,
+});
+const list = (): BillsList => ({
+  label: '2026-27',
+  from: '2026-10' as YearMonth,
+  to: '2027-09' as YearMonth,
+  rows: [row({ id: 'b1', linkable: true }), row({ id: 'b2', supplier: 'Con PDF' })],
+  total: { amount: 0 as Cents, count: 2 },
+  counted: { amount: 0 as Cents, count: 0 },
+  waiting: { amount: 0 as Cents, count: 2 },
+});
+
+let outlet: HTMLElement;
+let actions: BillAddActions & {
+  [K in 'add' | 'link' | 'toast' | 'reload']: ReturnType<typeof vi.fn>;
+};
+beforeEach(() => {
+  outlet = document.createElement('div');
+  document.body.replaceChildren(outlet);
+  actions = {
+    add: vi.fn(() => Promise.resolve({ ok: true as const, text: 'Bolletta aggiunta.' })),
+    link: vi.fn(() => Promise.resolve({ ok: true as const, text: 'PDF collegato alla bolletta.' })),
+    toast: vi.fn<(text: string) => void>(),
+    reload: vi.fn<() => void>(),
+  };
+});
+const buttons = (text: string) =>
+  [...outlet.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.textContent === text);
+const type = (id: string, value: string) => {
+  const input = outlet.querySelector<HTMLInputElement>(`#${id}`);
+  if (input === null) throw new Error(id);
+  input.value = value;
+};
+const submit = () =>
+  outlet.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe('«Aggiungi bolletta»', () => {
+  it('is there only with the action, also without a period', () => {
+    renderBills(outlet, { kind: 'no-period' });
+    expect(buttons('Aggiungi bolletta')).toHaveLength(0);
+    renderBills(outlet, { kind: 'no-period' }, undefined, undefined, undefined, billsAdd(actions));
+    expect(buttons('Aggiungi bolletta')).toHaveLength(1);
+  });
+
+  it('opens one panel, says what is missing, and saves the fields typed', async () => {
+    renderBills(
+      outlet,
+      { kind: 'ready', list: list(), annual: true },
+      undefined,
+      undefined,
+      undefined,
+      billsAdd(actions),
+    );
+    buttons('Aggiungi bolletta')[0]?.click();
+    buttons('Aggiungi bolletta')[0]?.click();
+    expect(outlet.querySelectorAll('.bill-add-panel')).toHaveLength(1);
+    // No PDF to pick outside the app.
+    expect(buttons('Scegli il PDF…')).toHaveLength(0);
+    submit();
+    expect(actions.add).not.toHaveBeenCalled();
+    expect(outlet.querySelector('#bolletta-fornitore')?.getAttribute('aria-invalid')).toBe('true');
+    type('bolletta-fornitore', 'Fornitore Gas');
+    type('bolletta-dal', '01/10/2026');
+    type('bolletta-al', '30/09/2026');
+    type('bolletta-importo', '12,50');
+    submit();
+    await flush();
+    expect(actions.add).not.toHaveBeenCalled();
+    expect(actions.toast).toHaveBeenCalledWith('Il periodo finisce prima di cominciare.');
+    type('bolletta-al', '30/11/2026');
+    const select = outlet.querySelector<HTMLSelectElement>('#bolletta-tipo');
+    if (select !== null) select.value = 'gas';
+    submit();
+    await flush();
+    expect(actions.add).toHaveBeenCalledWith(
+      {
+        category: 'gas',
+        supplier: 'Fornitore Gas',
+        periodStart: '2026-10-01',
+        periodEnd: '2026-11-30',
+        amount: 1250,
+      },
+      undefined,
+    );
+    expect(actions.reload).toHaveBeenCalled();
+  });
+
+  it('sends the PDF picked with the bill', async () => {
+    const pdf = { name: 'scelto.pdf', bytes: new Uint8Array([1]) };
+    actions.pick = vi.fn(() => Promise.resolve(pdf));
+    renderBills(outlet, { kind: 'no-period' }, undefined, undefined, undefined, billsAdd(actions));
+    buttons('Aggiungi bolletta')[0]?.click();
+    buttons('Scegli il PDF…')[0]?.click();
+    await flush();
+    expect(outlet.textContent).toContain('scelto.pdf');
+    type('bolletta-fornitore', 'Fornitore Gas');
+    type('bolletta-dal', '01/10/2026');
+    type('bolletta-al', '30/11/2026');
+    type('bolletta-importo', '12,50');
+    submit();
+    await flush();
+    expect(actions.add).toHaveBeenCalledWith(expect.objectContaining({ amount: 1250 }), pdf);
+  });
+});
+
+describe('«Collega il PDF»', () => {
+  const draw = () =>
+    renderBills(
+      outlet,
+      { kind: 'ready', list: list(), annual: true },
+      undefined,
+      undefined,
+      undefined,
+      billsAdd(actions),
+    );
+
+  it('is offered only for a bill without a PDF, and only when a PDF can be picked', () => {
+    draw();
+    expect(buttons('Collega il PDF')).toHaveLength(0);
+    actions.pick = vi.fn(() => Promise.resolve(null));
+    draw();
+    expect(
+      [...outlet.querySelectorAll('button[aria-label^="Collega il PDF"]')].map((b) =>
+        b.getAttribute('aria-label'),
+      ),
+    ).toEqual(['Collega il PDF: Fornitore Luce']);
+  });
+
+  it('links the PDF picked, and does nothing when none is picked', async () => {
+    const pdf = { name: 'scelto.pdf', bytes: new Uint8Array([1]) };
+    actions.pick = vi.fn(() => Promise.resolve(null));
+    draw();
+    buttons('Collega il PDF')[0]?.click();
+    await flush();
+    expect(actions.link).not.toHaveBeenCalled();
+    actions.pick = vi.fn(() => Promise.resolve(pdf));
+    draw();
+    buttons('Collega il PDF')[0]?.click();
+    await flush();
+    expect(actions.link).toHaveBeenCalledWith('b1', pdf);
+    expect(actions.toast).toHaveBeenCalledWith('PDF collegato alla bolletta.');
+    expect(actions.reload).toHaveBeenCalled();
+  });
+});

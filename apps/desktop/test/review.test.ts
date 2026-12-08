@@ -246,6 +246,21 @@ describe('renderReview', () => {
     expect(input.onDone).toHaveBeenCalledOnce();
   });
 
+  it('adds the warning of a bill of the same type and period (plan 87)', async () => {
+    input.onConfirm.mockResolvedValueOnce({
+      status: 'saved',
+      apartmentName: 'Appartamento Uno',
+      moved: true,
+      warning: 'Attenzione: c’è già una bolletta.',
+    });
+    draw();
+    button('Conferma la bolletta').click();
+    await flush();
+    expect(input.toast).toHaveBeenCalledWith(
+      'Bolletta salvata in Appartamento Uno. Attenzione: c’è già una bolletta.',
+    );
+  });
+
   it('does not confirm with a field to fix, and goes to it', () => {
     draw();
     field('amount').value = 'tanto';

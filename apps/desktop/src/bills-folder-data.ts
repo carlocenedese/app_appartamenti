@@ -22,6 +22,7 @@ import type {
   BillCorrections,
   BillFiling,
   ExtractionResult,
+  ISODate,
   Store,
   YearMonth,
 } from '@bollette/core';
@@ -118,6 +119,20 @@ export async function billFiling(
 ): Promise<BillFiling | undefined> {
   const when = billFilingDate(reading, corrections);
   if (when === undefined) return undefined;
+  const place = await billPlace(store, apartment, when, known);
+  return place === undefined ? undefined : { ...place, inbox };
+}
+
+/**
+ * Plan 87: the folder and the year and type folders of a bill dated `when.date` (issue, else end
+ * of the period) in the bills folder, as `billFiling`; `undefined` without a bills folder on disk.
+ */
+export async function billPlace(
+  store: FolderStore,
+  apartment: Pick<Apartment, 'id' | 'annualitaStart'>,
+  when: { date: ISODate; category: string },
+  known?: { bills: BillsFolder | undefined },
+): Promise<Omit<BillFiling, 'inbox'> | undefined> {
   const bills = known === undefined ? await billsFolderOf(store, apartment.id) : known.bills;
   if (bills?.there !== true) return undefined;
   const year = yearFolderFor(
@@ -125,7 +140,7 @@ export async function billFiling(
     annualitaFolder(when.date, apartment.annualitaStart),
   );
   const type = typeFolderFor(await usableFolders(store, `${bills.path}/${year}`), when.category);
-  return { folder: bills.path, dir: type === undefined ? year : `${year}/${type}`, inbox };
+  return { folder: bills.path, dir: type === undefined ? year : `${year}/${type}` };
 }
 
 /**

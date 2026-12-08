@@ -16,6 +16,7 @@ import {
   pendingDocuments,
 } from '@bollette/core';
 import type { BillCorrections, ExtractionResult, ProposalCheck } from '@bollette/core';
+import { samePeriodOf } from './bill-add-data';
 import { billFiling, inboxFolders } from './bills-folder-data';
 import type { InboxStore } from './inbox';
 import { isTari } from './review-model';
@@ -148,7 +149,8 @@ export async function loadReviewDocs(io: ReviewIo): Promise<ReviewDoc[]> {
 }
 
 export type ConfirmResult =
-  | { status: 'saved'; apartmentName: string; moved: boolean }
+  /** `warning`: plan 87, a bill of the same type and period is there (`samePeriodWarning`). */
+  | { status: 'saved'; apartmentName: string; moved: boolean; warning?: string }
   /** The core's Italian reason (no path, no command line). */
   | { status: 'rejected'; reason: string }
   | { status: 'duplicate' | 'possible-duplicate' }
@@ -206,9 +208,11 @@ export async function confirmDoc(
     result.ids.includes(b.id),
   );
   const apartmentName = apartment?.name ?? '';
+  const warning = bill === undefined ? '' : await samePeriodOf(store, bill);
+  const said = warning === '' ? {} : { warning };
   const pdf = apartment === undefined || bill === undefined ? undefined : billPdf(apartment, bill);
   if (pdf === undefined || bill?.fileDocument !== undefined) {
-    return { status: 'saved', apartmentName, moved: false };
+    return { status: 'saved', apartmentName, moved: false, ...said };
   }
   let moved = false;
   try {
@@ -216,7 +220,7 @@ export async function confirmDoc(
   } catch {
     // Registered all the same: the screen says the PDF stayed in Da_smistare.
   }
-  return { status: 'saved', apartmentName, moved };
+  return { status: 'saved', apartmentName, moved, ...said };
 }
 
 /** «Non è una bolletta». */

@@ -503,7 +503,7 @@ const itemPanel: PanelOf = (state, row, onClose) => {
 };
 
 /** A day that may be left empty. */
-function dueField(id: string, label: string, value?: ISODate): Field<ISODate | undefined> {
+export function dueField(id: string, label: string, value?: ISODate): Field<ISODate | undefined> {
   const read = (): ISODate | undefined | null => {
     if (input.value.trim() === '') return say('') ? undefined : null;
     const iso = parseDate(input.value);

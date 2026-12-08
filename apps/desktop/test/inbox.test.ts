@@ -162,6 +162,16 @@ describe('readInbox', () => {
     });
   });
 
+  it('says when a bill filed by itself has the type and period of another (plan 87)', async () => {
+    await putPdf('a.pdf', '%PDF luce uno');
+    await putPdf('b.pdf', '%PDF luce due');
+    const result = await run();
+    expect(result.registered.map((r) => r.samePeriod)).toEqual([undefined, true]);
+    expect(inboxMessage(result)).toContain(
+      'Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo per bolletta Fornitore Luce 01/10/2026–31/10/2026 (Appartamento Uno): controlla in Bollette.',
+    );
+  });
+
   it('reads each PDF once: a second reading does nothing', async () => {
     await putPdf('bolletta.pdf', '%PDF luce ottobre');
     // This one stays in Da_smistare, waiting: it must not be read again either.
@@ -552,6 +562,21 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     expect(await pendingDocuments(store)).toEqual([]);
     const op = (await readJournal(store)).operations.find((o) => o.kind === 'bill.register');
     expect(op?.reason).toBe('Scritti a mano: importo.');
+  });
+
+  it('warns after a confirmation when a bill of the same type and period is there (plan 87)', async () => {
+    await putPdf('luce.pdf', '%PDF luce ottobre');
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    const [doc] = await loadReviewDocs(io());
+    if (doc === undefined) throw new Error('no doc');
+    expect(await confirmDoc(io(), doc, { apartmentId: 'apt-1', corrections: {} })).toEqual({
+      status: 'saved',
+      apartmentName: 'Appartamento Uno',
+      moved: true,
+      warning:
+        'Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo: Fornitore Luce · N. luce.pdf (ottobre 2026).',
+    });
   });
 
   it('sets a document aside, and it is not read again', async () => {

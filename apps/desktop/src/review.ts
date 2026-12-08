@@ -486,11 +486,12 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
             drafts.delete(doc.pendingId);
             const saved = tari ? 'Avviso TARI salvato' : 'Bolletta salvata';
             // A TARI notice makes no bill, so its PDF is never moved (review-data): nothing to say.
-            input.toast(
+            const done =
               result.moved || tari
                 ? `${saved} in ${result.apartmentName}.`
-                : `${saved} in ${result.apartmentName}; il PDF è rimasto in Da_smistare.`,
-            );
+                : `${saved} in ${result.apartmentName}; il PDF è rimasto in Da_smistare.`;
+            // Plan 87: a bill of the same type and period, said and never a block.
+            input.toast(result.warning === undefined ? done : `${done} ${result.warning}`);
             input.onDone();
             return;
           }
