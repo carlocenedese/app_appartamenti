@@ -130,6 +130,30 @@ describe('renderMovements', () => {
     expect(outlet.textContent).toContain('Nessun movimento da rivedere');
   });
 
+  it('lists the outgoings without their document, with no action, rows or not (plan 80)', () => {
+    const missing = [
+      {
+        transactionId: 'tx-9',
+        apartmentName: 'Appartamento Uno',
+        date: '2026-11-13' as never,
+        amount: -4820 as never,
+        description: 'ADDEBITO FORNITORE LUCE',
+      },
+    ];
+    for (const rows of [[], [income, debit]]) {
+      input.rows = rows;
+      renderMovements(outlet, { ...input, missing });
+      const box = outlet.querySelector('[aria-label="Documento mancante"]');
+      expect(box?.textContent).toContain('13/11/2026');
+      expect(box?.textContent).toContain('- € 48,20');
+      expect(box?.textContent).toContain('ADDEBITO FORNITORE LUCE');
+      expect(box?.textContent).toContain('Appartamento Uno');
+      expect(box?.querySelectorAll('button')).toHaveLength(0);
+    }
+    renderMovements(outlet, input);
+    expect(outlet.querySelector('[aria-label="Documento mancante"]')).toBeNull();
+  });
+
   it('shows each movement with date, account, amount and Robin’s proposal, one action each', () => {
     draw();
     const rows = [...outlet.querySelectorAll('tbody tr')];

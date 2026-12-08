@@ -209,11 +209,33 @@ export interface MovementRow {
 }
 
 /**
+ * An outgoing classified «Utenze» or «Condominio» with no bill or instalment matched (the core's
+ * `missingDocument`, R-G19): it does not count in the settlement until the document comes.
+ */
+export interface MissingDocument {
+  transactionId: string;
+  apartmentName: string;
+  date: ISODate;
+  amount: Cents;
+  /** The bank's own words: on screen only, never in a log. */
+  description: string;
+}
+
+/** The movements of `loadMovementsPage`. */
+export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'refused'> {
+  const page = await loadMovementsPage(io);
+  return page === 'refused' ? page : page.rows;
+}
+
+/**
  * The movements to look at, from a dry run of the reconciliation (nothing written): the incoming
  * transfers Robin could not attribute, the debits with a bill to confirm, the pending rows a later
- * statement left out. Oldest first.
+ * statement left out. Oldest first. `missing`: the outgoings without their document, from the
+ * same run (plan 80), oldest first; they are not rows and need nothing here.
  */
-export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'refused'> {
+export async function loadMovementsPage(
+  io: MovementsIo,
+): Promise<{ rows: MovementRow[]; missing: MissingDocument[] } | 'refused'> {
   const { store } = io;
   const dry = await runReconciliation(store, io.profileId, io.clock, io.newId, { dryRun: true });
   if (dry.status === 'refused') return 'refused';
@@ -387,9 +409,26 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
       proposal,
     });
   }
-  return rows.sort((a, b) =>
-    a.date < b.date ? -1 : a.date > b.date ? 1 : a.transactionId < b.transactionId ? -1 : 1,
-  );
+  const byDate = (
+    a: { date: ISODate; transactionId: string },
+    b: { date: ISODate; transactionId: string },
+  ): number =>
+    a.date < b.date ? -1 : a.date > b.date ? 1 : a.transactionId < b.transactionId ? -1 : 1;
+  const missing = dry.outgoing.missingDocument.flatMap((transactionId): MissingDocument[] => {
+    const tx = transactions.find((t) => t.id === transactionId);
+    if (tx === undefined) return [];
+    const apartmentId = accounts.find((a) => a.id === tx.accountId)?.apartmentId ?? tx.apartmentId;
+    return [
+      {
+        transactionId,
+        apartmentName: apartments.find((a) => a.id === apartmentId)?.name ?? '',
+        date: tx.date,
+        amount: tx.amount,
+        description: tx.description,
+      },
+    ];
+  });
+  return { rows: rows.sort(byDate), missing: missing.sort(byDate) };
 }
 
 /** From `until` back to `first`, newest first; only `until` when `first` is later. */

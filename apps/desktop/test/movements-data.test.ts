@@ -22,6 +22,7 @@ import {
   confirmTenantPayment,
   excludeAll,
   loadMovements,
+  loadMovementsPage,
   monthsFor,
   reconcileMessage,
 } from '../src/movements-data';
@@ -960,6 +961,23 @@ describe('an outgoing to classify (plan 48)', () => {
         { kind: 'canone', forMonth: '2026-10', amount: -12000 },
       ]);
     });
+  });
+
+  it('lists an outgoing classified «Utenze» without a bill as a missing document (plan 80)', async () => {
+    await debit('tx-firm', '2026-11-13', -12000, FIRM);
+    await confirmExpense(io(), await expense('tx-firm'), {
+      kind: 'utenze',
+      apartmentId: 'apt-1',
+      rememberRule: false,
+      f24: false,
+    });
+    const page = await loadMovementsPage(io());
+    if (page === 'refused') throw new Error('refused');
+    expect(page.rows.some((r) => r.transactionId === 'tx-firm')).toBe(false);
+    expect(page.missing).toEqual([
+      expect.objectContaining({ transactionId: 'tx-firm', date: '2026-11-13', amount: -12000 }),
+    ]);
+    expect(page.missing[0]?.apartmentName).not.toBe('');
   });
 
   it('a later classification that changed the rule holds the first one, in the ordinary words', async () => {
