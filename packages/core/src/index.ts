@@ -71,6 +71,7 @@ export * from './excel';
 export * from './excel-store';
 export * from './docx';
 export * from './modules';
+export * from './registration-receipt';
 export * from './module-store';
 export * from './excel-owners';
 export * from './imu-store';
