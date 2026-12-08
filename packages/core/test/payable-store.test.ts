@@ -12,6 +12,7 @@ import {
   repeatPayable,
   savePayable,
   setPayablePaid,
+  undoByHand,
   undoBlockedBy,
   undoOperation,
 } from '../src/index';
@@ -502,6 +503,29 @@ describe('setPayablePaid', () => {
       ),
     ).toMatchObject({ status: 'saved' });
     expect(await payableTransactions(store)).toEqual([]);
+  });
+
+  it('undoByHand: a payable another was repeated from is held, with what holds it (R-G17)', async () => {
+    const { store } = await setup();
+    const saved = await savePayable(
+      store,
+      { ...input, kind: 'bollo', repeatYearly: true },
+      'user1',
+      clock,
+      ids('n'),
+    );
+    await repeatPayable(
+      store,
+      { payableId: 'scad-n-1', dueDate: isoDate('2027-11-16') },
+      'user1',
+      clock,
+      ids('r'),
+    );
+    expect(await undoByHand(store, op(saved) ?? '', 'user1', clock, ids('u'))).toEqual({
+      status: 'refused',
+      reason: 'blocked',
+      blockers: ['scad-r-1'],
+    });
   });
 
   it('refuses both a date and a movement, writing nothing', async () => {

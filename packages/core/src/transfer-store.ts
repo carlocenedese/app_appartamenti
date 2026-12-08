@@ -273,16 +273,27 @@ export async function cancelAutomaticTransfer(
 }
 
 export type SetTransferPurposeResult =
-  | { status: 'changed'; operationId: string }
+  | {
+      status: 'changed';
+      operationId: string;
+      /**
+       * What the pair does next (it takes the purposes of its confirmed transfers that are not
+       * one-off): `one-off`, nothing; `follows`, its next transfers this way are written by
+       * themselves with this purpose; `conflict`, another of its confirmed transfers has another
+       * purpose, so they are proposals again.
+       */
+      pair: 'one-off' | 'follows' | 'conflict';
+    }
   | { status: 'unchanged' }
   | { status: 'refused'; reason: 'inconsistent-store' | 'unknown-transfer' | 'not-confirmed' };
 
 /**
  * The purpose of a live transfer confirmed by a person, changed in one `transfer.purpose`
  * operation (R-G9), also after Robin tied its other movement to it: the same as undoing the
- * confirmation and confirming again with `purpose`, without losing the leg. Not remembered: the
- * pair takes it as it takes the purposes of its confirmed transfers. The automatic transfers
- * already written keep theirs. An automatic or manual transfer is `not-confirmed`.
+ * confirmation and confirming again with `purpose`, without losing the leg. When the pair is
+ * remembered (not `oneOff`), its next automatic transfers take this purpose, or stop being
+ * automatic if another confirmed transfer of the pair has another one (`pair`). The automatic
+ * transfers already written keep theirs. An automatic or manual transfer is `not-confirmed`.
  */
 export async function setTransferPurpose(
   store: Store,
@@ -310,7 +321,24 @@ export async function setTransferPurpose(
     clock,
     newId,
   );
-  return { status: 'changed', operationId: operation.id };
+  const others = transfers.filter(
+    (t) =>
+      t.id !== before.id &&
+      t.source === 'confirmed' &&
+      t.oneOff === undefined &&
+      t.fromAccountId === before.fromAccountId &&
+      t.toAccountId === before.toAccountId,
+  );
+  return {
+    status: 'changed',
+    operationId: operation.id,
+    pair:
+      before.oneOff === true
+        ? 'one-off'
+        : others.some((t) => t.purpose !== input.purpose)
+          ? 'conflict'
+          : 'follows',
+  };
 }
 
 /** The purposes as the journal says them. */

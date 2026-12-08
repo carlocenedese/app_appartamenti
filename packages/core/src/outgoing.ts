@@ -204,6 +204,11 @@ export function reconcileOutgoing(input: OutgoingInput): {
   classes: MovementClassDraft[];
   proposals: OutgoingProposal[];
   missingDocument: string[];
+  /**
+   * The incoming candidates without a class (an IBAN no payer has): the same proposal with the id
+   * of their «chi» of the income, which `confirmOutgoing` takes (R-G19). Absent when none.
+   */
+  refunds?: OutgoingProposal[];
 } {
   const latest = latestOperationByPath(input.operations);
   const operationById = new Map(input.operations.map((o) => [o.id, o]));
@@ -233,6 +238,7 @@ export function reconcileOutgoing(input: OutgoingInput): {
     .filter((s) => s !== '');
   const classes: MovementClassDraft[] = [];
   const proposals: OutgoingProposal[] = [];
+  const refunds: OutgoingProposal[] = [];
   for (const tx of input.transactions) {
     const candidate = outgoingCandidate(tx, input);
     if (candidate === undefined) continue;
@@ -275,7 +281,6 @@ export function reconcileOutgoing(input: OutgoingInput): {
       });
       continue;
     }
-    if (direction === 'in') continue;
     const reason: OutgoingReason = undone.has(tx.id)
       ? 'undone'
       : pairs.size > 1
@@ -285,8 +290,9 @@ export function reconcileOutgoing(input: OutgoingInput): {
           : 'new-counterparty';
     const text = foldText(tx.description);
     const known = suppliers.some((s) => text.includes(s));
-    proposals.push({
-      id: `p-uscita-${tx.id}`,
+    // An incoming one is the «chi» of the income (`p-chi-`); classified, it is a refund (R-G19).
+    (direction === 'in' ? refunds : proposals).push({
+      id: `${direction === 'in' ? 'p-chi' : 'p-uscita'}-${tx.id}`,
       transactionId: tx.id,
       step: 'uscita',
       reason,
@@ -307,5 +313,11 @@ export function reconcileOutgoing(input: OutgoingInput): {
     .map((c) => c.transactionId)
     .sort(compareText);
   const byId = (a: { id: string }, b: { id: string }): number => compareText(a.id, b.id);
-  return { classes: classes.sort(byId), proposals: proposals.sort(byId), missingDocument };
+  return {
+    classes: classes.sort(byId),
+    proposals: proposals.sort(byId),
+    missingDocument,
+    // Only when there are: the shape of the run stays as it was otherwise.
+    ...(refunds.length === 0 ? {} : { refunds: refunds.sort(byId) }),
+  };
 }

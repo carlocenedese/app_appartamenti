@@ -204,6 +204,16 @@ describe('renderNotifications', () => {
     change.click();
     await flush();
     expect(toast).toHaveBeenCalledWith('Scopo cambiato.');
+    // A failure lets the person try again.
+    onPurpose.mockRejectedValueOnce(new Error('disk'));
+    change.disabled = false;
+    change.click();
+    await flush();
+    expect(outlet.querySelector('.log-purpose')?.previousElementSibling?.textContent).toBeDefined();
+    expect([...outlet.querySelectorAll('[role="alert"]')].map((a) => a.textContent)).toContain(
+      'Non è stato possibile cambiare lo scopo. Riprova tra poco.',
+    );
+    expect(change.disabled).toBe(false);
     // Without a folder and a profile it is not offered.
     render([op({ transfer: { id: 'tr-1', purpose: 'saldo' } })]);
     expect(outlet.querySelector('.log-purpose')).toBeNull();

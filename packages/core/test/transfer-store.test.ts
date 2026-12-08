@@ -473,7 +473,11 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
       status: 'refused',
       reason: 'unknown-transfer',
     });
-    expect(await purpose('tr-i', 'altro')).toEqual({ status: 'changed', operationId: 'p-1' });
+    expect(await purpose('tr-i', 'altro')).toEqual({
+      status: 'changed',
+      operationId: 'p-1',
+      pair: 'one-off',
+    });
     const [changed] = await transfers(store);
     expect(changed).toMatchObject({
       outTransactionId: 'o',
@@ -517,6 +521,36 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
     expect(await purpose('tr-i', 'altro', 'q')).toEqual({
       status: 'refused',
       reason: 'inconsistent-store',
+    });
+  });
+
+  it('setTransferPurpose on a remembered pair: the next transfers take it, or are asked (R-G9)', async () => {
+    const store = await storeWith(...april, ...may);
+    await confirm(store, 'p-giro-o');
+    const change = (prefix: string, to: TransferPurpose = 'mutuo') =>
+      setTransferPurpose(store, { transferId: 'tr-o', purpose: to }, 'p1', clock, ids(prefix));
+    // The only transfer of the pair: the pair takes the new purpose.
+    expect(await change('p')).toEqual({ status: 'changed', operationId: 'p-1', pair: 'follows' });
+    expect(await run(store)).toMatchObject({ written: 1, proposals: [] });
+    expect((await transfers(store)).find((t) => t.id === 'tr-o2')).toMatchObject({
+      source: 'auto',
+      purpose: 'mutuo',
+    });
+    // Another confirmed transfer of the pair with its own purpose: the pair is asked again.
+    await put(store, 'transaction', [
+      tx('o3', 'acc-app-b', '2027-06-03', -5000, APT_A),
+      tx('i3', 'acc-app-a', '2027-06-04', 5000),
+    ]);
+    await cancelAutomaticTransfer(store, 'tr-o2', 'p1', clock, ids('x'));
+    await confirm(store, 'p-giro-o2', 'mutuo', {}, 'k');
+    expect(await change('q', 'saldo')).toEqual({
+      status: 'changed',
+      operationId: 'q-1',
+      pair: 'conflict',
+    });
+    expect(await run(store, 's')).toMatchObject({
+      written: 0,
+      proposals: [{ id: 'p-giro-o3', reason: 'purpose-conflict' }],
     });
   });
 

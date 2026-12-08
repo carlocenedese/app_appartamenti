@@ -143,7 +143,13 @@ describe('movements data', () => {
     if (row?.proposal.kind !== 'income' || row.proposal.refund === undefined) {
       throw new Error('no refund');
     }
-    expect(row.proposal.refund).toMatchObject({ kind: 'outgoing', f24: false, canRemember: true });
+    expect(row.proposal.refund).toMatchObject({
+      kind: 'outgoing',
+      id: 'p-chi-tx-back',
+      f24: false,
+      reason: 'new-counterparty',
+      canRemember: true,
+    });
     expect(
       await confirmExpense(
         io(),
@@ -157,6 +163,34 @@ describe('movements data', () => {
     expect(ops[0]?.summary).toBe(
       "Classificata un'entrata di € 25,00 del 2026-11-20 come Utenze per Appartamento Uno.",
     );
+  });
+
+  it("the refund is the core's own proposal, with its reason (R-G19)", async () => {
+    await put('transaction', {
+      id: 'tx-back',
+      apartmentId: 'apt-1',
+      accountId: 'acc-1',
+      date: '2026-11-20',
+      amount: 2500,
+      description: 'RIMBORSO',
+      statementHash: 'h',
+      counterparty: { name: 'Fornitore Inventato', iban: 'IT04X0542811101000000000401' },
+    });
+    const rule = (id: string, kind: string) =>
+      put('movementRule', {
+        id,
+        direction: 'in',
+        accountId: 'acc-1',
+        key: 'iban:IT04X0542811101000000000401',
+        kind,
+        apartmentId: 'apt-1',
+      });
+    await rule('rule-a', 'utenze');
+    await rule('rule-b', 'altro');
+    const rows = await loadMovements(io());
+    if (rows === 'refused') throw new Error('refused');
+    const row = rows.find((r) => r.transactionId === 'tx-back');
+    expect(row?.proposal.kind === 'income' && row.proposal.refund?.reason).toBe('rule-conflict');
   });
 
   it('shares the transfer over the months chosen and remembers the payer', async () => {
@@ -594,8 +628,14 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
       ok: false,
       text: 'Il giroconto ha già questo scopo.',
     });
-    expect(await changeTransferPurpose(store, offered.id, 'altro', who())).toMatchObject({
+    // The pair is remembered: the next transfers take the new purpose, and it says so.
+    expect(await changeTransferPurpose(store, offered.id, 'altro', who())).toEqual({
       ok: true,
+      text: 'Scopo cambiato. Questi due conti sono ricordati: anche i prossimi giroconti tra loro, in questo verso, si registreranno da soli con questo scopo. Quelli che Robin ha già registrato da solo restano con lo scopo di prima. Si annulla da qui.',
+    });
+    expect(await changeTransferPurpose(store, 'tr-nessuno', 'altro', who())).toEqual({
+      ok: false,
+      text: 'Non si può cambiare: il giroconto non c’è più o non è più confermato a mano. Ricarica la pagina.',
     });
     expect(await owedByTwo()).toBe(0);
     const list = await recentOperations(store);
@@ -606,7 +646,7 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
     if (changed === undefined) throw new Error('no change');
     expect(await undoAutomatic(store, changed.id, who())).toBe('undone-purpose');
     expect(await owedByTwo()).toBe(-36200);
-    expect(await undoAutomatic(store, changed.id, who())).toBe('refused-change');
+    expect(await undoAutomatic(store, changed.id, who())).toBe('refused-already');
   });
 
   it('a pair just remembered: the others waiting are written at the next opening, not at the click', async () => {

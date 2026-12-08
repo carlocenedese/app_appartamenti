@@ -469,6 +469,8 @@ export interface UndoRefusal {
   reason:
     | 'unknown-operation'
     | 'already-undone'
+    /** Undone and brought back by a redo: it is the redo that is undone. */
+    | 'redone'
     /** Live records point at what it wrote: `blockers`, their ids. */
     | 'blocked'
     /** Changed since: later operations depend on it. */
@@ -497,8 +499,10 @@ export async function undoRefusal(
     if (operation === undefined) return { reason: 'unknown-operation' };
     const blockers = await undoBlockedBy(store, operationId);
     if (blockers.length > 0) return { reason: 'blocked', blockers };
-    if (undoTargetOf(operations, operation)?.id !== operationId)
-      return { reason: 'already-undone' };
+    const target = undoTargetOf(operations, operation);
+    if (target === undefined) return { reason: 'already-undone' };
+    // Undone and brought back: in force, taken back by undoing the redo (`undoOperation`).
+    if (target.id !== operationId) return { reason: 'redone' };
     if ((await dependentsOf(store, operationId)).length > 0) return { reason: 'changed-since' };
     return undefined;
   } catch (error) {

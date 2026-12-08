@@ -279,7 +279,7 @@ Chiesto il 3 dicembre 2026 (piano 57, R450).
 Chiesto il 3 dicembre 2026 (piano 59, R452).
 
 - **File**: un elenco dei file della cartella con il loro appartamento (vedi R-G4).
-- **Movimenti** (fatto, R506: `listMovements`): una lettura dei movimenti senza una prova di riconciliazione (oggi `loadMovements` ne fa una ogni volta).
+- **Movimenti** (lettura pronta, R506: `listMovements`; Cerca non la usa ancora e `loadMovements` fa ancora la prova, che serve alle proposte): una lettura dei movimenti senza una prova di riconciliazione (oggi `loadMovements` ne fa una ogni volta).
 - **La singola voce**: un indirizzo per una scadenza o per una bolletta, anche di un periodo finito.
 - Priorità: bassa
 - Risposta del coordinatore:

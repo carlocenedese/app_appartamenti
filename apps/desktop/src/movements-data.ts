@@ -267,21 +267,29 @@ export async function loadMovementsPage(
       // The core never remembers a payer who pays for several tenants (`multi-tenant`).
       newPayer: p.step === 'chi' && p.key !== undefined && p.reason !== 'multi-tenant',
       noGuess: p.noGuess === true,
-      // A new payer by IBAN is no payer of anyone: `confirmOutgoing` classifies it (R-G19).
-      ...(p.step === 'chi' && p.reason === 'new-payer' && p.key?.startsWith('iban:') === true
-        ? {
-            refund: {
-              kind: 'outgoing',
-              id: p.id,
-              f24: false,
-              reason: 'new-counterparty',
-              apartments: flats,
-              canRemember: true,
-              toTenant: false,
-              tenants: [],
-            },
-          }
-        : {}),
+      // The core's own proposal of a refund on this «chi» (R-G19): `confirmOutgoing` takes it.
+      ...(() => {
+        // `confirmOutgoing` takes the «chi» of a new payer only.
+        const refund =
+          p.step === 'chi' && p.reason === 'new-payer'
+            ? dry.outgoing.refunds?.find((r) => r.id === p.id)
+            : undefined;
+        return refund === undefined
+          ? {}
+          : {
+              refund: {
+                kind: 'outgoing' as const,
+                id: refund.id,
+                f24: false,
+                reason: refund.reason,
+                ...(refund.suggestedKind === undefined ? {} : { suggested: refund.suggestedKind }),
+                apartments: flats,
+                canRemember: refund.canRemember === true,
+                toTenant: refund.toTenant === true,
+                tenants: [],
+              },
+            };
+      })(),
     });
   }
   for (const p of dry.match.proposals) {

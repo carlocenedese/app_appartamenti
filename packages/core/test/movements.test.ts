@@ -490,11 +490,11 @@ describe('undoByHand (R-G17)', () => {
     });
     const done = await undoByHand(store, second.id, 'p1', clock, ids('u'));
     expect(done).toMatchObject({ status: 'undone' });
-    const count = (await readJournal(store)).operations.length;
     expect(await undoByHand(store, second.id, 'p1', clock, ids('u2'))).toEqual({
       status: 'refused',
       reason: 'already-undone',
     });
+    const count = (await readJournal(store)).operations.length;
     // A record not as the journal leaves it (a sync not arrived): the folder is to check.
     const path = recordPath('account', 'acc-x');
     store.putRaw(path, (store.getRaw(path) ?? '').replace('"Conto"', '"Altro"'));
@@ -503,5 +503,10 @@ describe('undoByHand (R-G17)', () => {
       reason: 'folder-to-check',
     });
     expect((await readJournal(store)).operations).toHaveLength(count);
+    store.putRaw(path, (store.getRaw(path) ?? '').replace('"Altro"', '"Conto"'));
+    // Brought back by undoing its undo: in force, but it is the redo that is undone.
+    if (done.status !== 'undone') throw new Error('not undone');
+    await undoOperation(store, done.operationId, 'p1', clock, ids('r'));
+    expect(await undoRefusal(store, second.id)).toEqual({ reason: 'redone' });
   });
 });

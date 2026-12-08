@@ -26,6 +26,7 @@ import {
   liveUsers,
   loadAll,
   readJournal,
+  StaleWriteError,
   recordPath,
   setTransferPurpose,
   undoBillImport,
@@ -171,7 +172,13 @@ const CLOSED_SAID = [
 ];
 
 /** The kinds with a sentence of their own for «undone already» and «folder to check». */
-const OWN_WORDS = new Set(['payable.save', 'payable.repeat', 'payable.paid', CONFIRMED_TRANSFER]);
+const OWN_WORDS = new Set([
+  'payable.save',
+  'payable.repeat',
+  'payable.paid',
+  CONFIRMED_TRANSFER,
+  TRANSFER_PURPOSE,
+]);
 
 /** A record of a closed period: it stays. */
 const CLOSED = { status: 'refused', reason: 'closed-period' } as const;
@@ -290,6 +297,7 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused-run' &&
   result !== 'refused-change' &&
   result !== 'refused-already' &&
+  result !== 'refused-closed' &&
   result !== 'refused-folder' &&
   result !== 'refused-giro' &&
   result !== 'refused-match' &&
@@ -355,6 +363,8 @@ export type UndoAutomaticResult =
   | 'refused-change'
   /** Not taken back: undone already (the items of «Scadenze e pagamenti», a transfer confirmed). */
   | 'refused-already'
+  /** Not taken back: it would change a closed period, or close one (those with their own words). */
+  | 'refused-closed'
   /** Not taken back: a record of the folder cannot be read, or is not as the journal leaves it. */
   | 'refused-folder'
   /** «Tasse e stime» (plan 50): estimates (typed or copied) or a confirmation taken back. */
@@ -525,6 +535,12 @@ export async function undoAutomatic(
       }
       // A payment of a closed period is undone only once the period is open again (F5); for the
       // other kinds a closed period is no refusal of theirs, and the page says it failed.
+      if (
+        OWN_WORDS.has(operation.kind) &&
+        (why.reason === 'closed-period' || why.reason === 'period-closing')
+      ) {
+        return 'refused-closed';
+      }
       if (why.reason === 'closed-period' && !CLOSED_SAID.includes(operation.kind)) {
         throw new Error('closed-period');
       }
@@ -665,12 +681,22 @@ export async function changeTransferPurpose(
     who.profileId,
     who.clock,
     who.newId,
-  );
+  ).catch((error: unknown) => {
+    // Written by someone else since the page was read.
+    if (error instanceof StaleWriteError) return 'stale' as const;
+    throw error;
+  });
+  if (result === 'stale') {
+    return { ok: false, text: 'Non si può cambiare: il giroconto è cambiato. Ricarica la pagina.' };
+  }
   if (result.status === 'changed') {
-    return {
-      ok: true,
-      text: 'Scopo cambiato. I giroconti che Robin ha già registrato da solo tra questi due conti restano con lo scopo di prima. Si annulla da qui.',
+    const before = 'Quelli che Robin ha già registrato da solo restano con lo scopo di prima.';
+    const pair: Record<typeof result.pair, string> = {
+      'one-off': '',
+      follows: `Questi due conti sono ricordati: anche i prossimi giroconti tra loro, in questo verso, si registreranno da soli con questo scopo. ${before} `,
+      conflict: `Tra questi due conti, in questo verso, ci sono ora giroconti confermati con scopi diversi: Robin non registra più da solo i prossimi e te li chiede in Da rivedere. ${before} `,
     };
+    return { ok: true, text: `Scopo cambiato. ${pair[result.pair]}Si annulla da qui.` };
   }
   if (result.status === 'unchanged') {
     return { ok: false, text: 'Il giroconto ha già questo scopo.' };
@@ -767,8 +793,10 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'refused-payment':
     'Non si può annullare: è già stato annullato, i pagamenti o il loro movimento sono stati cambiati o rimborsati dopo (annulla prima quelle righe), l’inquilino non ha più una presenza, il periodo è chiuso, o la cartella va controllata.',
   'refused-giro':
-    'Non si può annullare: Robin gli ha collegato poi l’altro movimento, o è cambiato dopo. Lo scopo si cambia qui con «Cambia lo scopo»; l’altro movimento si scollega dalla riga «Riconciliati i giroconti».',
+    'Non si può annullare: Robin gli ha collegato poi l’altro movimento, o è cambiato dopo. Lo scopo si cambia qui con «Cambia lo scopo»; se non hai cambiato lo scopo, l’altro movimento si scollega dalla riga «Riconciliati i giroconti».',
   'refused-already': 'Non si può annullare: è già stato annullato.',
+  'refused-closed':
+    'Non si può annullare: cambierebbe un periodo di conguaglio chiuso. Prima va riaperto in «Conguaglio».',
   'refused-folder':
     'Non si può annullare: la cartella va controllata. Guarda lo stato della cartella, poi riprova.',
   'refused-change':

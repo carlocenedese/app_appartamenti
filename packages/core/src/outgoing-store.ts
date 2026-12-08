@@ -122,6 +122,8 @@ export type OutgoingRunResult =
       classified: string[];
       proposals: OutgoingProposal[];
       missingDocument: string[];
+      /** The incoming movements to classify as refunds (`reconcileOutgoing`); absent when none. */
+      refunds?: OutgoingProposal[];
       operationId?: string;
     }
   | { status: 'refused'; reason: 'inconsistent-store' };
@@ -142,7 +144,7 @@ export async function runOutgoing(
     return { status: 'refused', reason: 'inconsistent-store' };
   }
   const state = await loadOutgoingState(store, options.alsoUsed);
-  const { classes, proposals, missingDocument } = state.result;
+  const { classes, proposals, missingDocument, refunds } = state.result;
   const classified = classes.map((c) => c.transactionId);
   const result = {
     status: 'reconciled' as const,
@@ -150,6 +152,7 @@ export async function runOutgoing(
     classified,
     proposals,
     missingDocument,
+    ...(refunds === undefined ? {} : { refunds }),
   };
   if (options.dryRun === true || classes.length === 0) return result;
   const operation = await commitChange(

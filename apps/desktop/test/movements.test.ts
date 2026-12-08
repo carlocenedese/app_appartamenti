@@ -870,7 +870,8 @@ describe('an outgoing to classify (plan 48)', () => {
     button('Classifica il movimento').click();
     await flush();
     expect((input.onConfirmExpense.mock.calls[0]?.[0] as MovementRow).proposal).toBe(refund);
-    expect(sent()).toEqual({ kind: 'utenze', apartmentId: 'a2', rememberRule: true, f24: false });
+    // Off at first: the money may come from a tenant's new account.
+    expect(sent()).toEqual({ kind: 'utenze', apartmentId: 'a2', rememberRule: false, f24: false });
   });
 
   it('offers to remember only where the core can, and says what a conflict of rules means', () => {

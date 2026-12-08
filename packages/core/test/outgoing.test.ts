@@ -131,6 +131,39 @@ describe('reconcileOutgoing (plan 3c, task 6)', () => {
     });
   });
 
+  it('an incoming movement from an unknown IBAN is a refund to classify, with its reason (R-G19)', () => {
+    const back = [tx('r', 810, supplier)];
+    expect(run({ transactions: back })).toEqual({
+      classes: [],
+      proposals: [],
+      missingDocument: [],
+      refunds: [
+        {
+          id: 'p-chi-r',
+          transactionId: 'r',
+          step: 'uscita',
+          reason: 'new-counterparty',
+          canRemember: true,
+        },
+      ],
+    });
+    const inRule = (id: string, kind: string) =>
+      rule(id, { direction: 'in', kind, apartmentId: 'app-a' });
+    expect(
+      run({ transactions: back, rules: [inRule('r1', 'utenze'), inRule('r2', 'altro')] }).refunds,
+    ).toEqual([
+      {
+        id: 'p-chi-r',
+        transactionId: 'r',
+        step: 'uscita',
+        reason: 'rule-conflict',
+        canRemember: true,
+      },
+    ]);
+    // Classified by its rule: no refund to ask about.
+    expect(run({ transactions: back, rules: [inRule('r1', 'utenze')] }).refunds).toBeUndefined();
+  });
+
   it('a proposal says whether a rule can be remembered and whether it may go to a tenant (#40)', () => {
     const payer = PayerSchema.parse({
       ...base,
@@ -290,11 +323,21 @@ describe('reconcileOutgoing (plan 3c, task 6)', () => {
         payers: [{ ...payer, validFrom: isoDate('2028-03-01') }],
       }).classes,
     ).toHaveLength(1);
-    // No rule, a name key, an outgoing rule: no class and no proposal (the «chi» of the income).
+    // No rule: no class and no proposal of the outgoings (the «chi» of the income), a refund to
+    // classify by its «chi» (R-G19).
     expect(run({ transactions: refund })).toEqual({
       classes: [],
       proposals: [],
       missingDocument: [],
+      refunds: [
+        {
+          id: 'p-chi-r',
+          transactionId: 'r',
+          step: 'uscita',
+          reason: 'new-counterparty',
+          canRemember: true,
+        },
+      ],
     });
     expect(
       run({
@@ -508,7 +551,20 @@ describe('F24 (plan 3c, task 7, decision 5)', () => {
         transactions: [tx('in', 6700, supplier, { description: 'PAGAMENTO F24 RIMBORSO' })],
         bankProfiles: [profile],
       }),
-    ).toEqual({ classes: [], proposals: [], missingDocument: [] });
+    ).toEqual({
+      classes: [],
+      proposals: [],
+      missingDocument: [],
+      refunds: [
+        {
+          id: 'p-chi-in',
+          transactionId: 'in',
+          step: 'uscita',
+          reason: 'new-counterparty',
+          canRemember: true,
+        },
+      ],
+    });
   });
 
   it('a learnt IMU rule suggests the group, the year and the lowest open rate (plan 3d, task 5)', () => {

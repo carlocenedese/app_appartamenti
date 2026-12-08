@@ -277,8 +277,8 @@ export async function setPayablePaid(
     );
     const classes = (await loadAll(store, 'movementClass', MovementClassSchema)).records;
     const why = payableTransactionRefusal(tx, classes, payables);
-    if (why !== undefined) return refuse(why);
-    date = (tx as BankTransaction).date;
+    if (why !== undefined || tx === undefined) return refuse(why ?? 'unknown-transaction');
+    date = tx.date;
   }
   if (date === undefined) return refuse('bad-date');
   const paid = {

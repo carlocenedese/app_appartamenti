@@ -712,7 +712,8 @@ function openExpense(
             ? ' Se prima era ricordata una regola diversa, finisce il giorno prima di questo movimento e la nuova vale da lì in poi.'
             : ''
         }`,
-        true,
+        // Money coming in may be a tenant's new account: remembered only when the person asks.
+        !incoming,
       )
     : undefined;
   const confirm = el('button', 'btn btn-primary', 'Classifica il movimento');
