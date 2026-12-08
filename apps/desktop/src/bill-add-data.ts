@@ -9,9 +9,7 @@
 import {
   ApartmentSchema,
   BillSchema,
-  InstalmentSchema,
   billFileMove,
-  findBillDuplicate,
   freeFilePath,
   hashBytes,
   holdsFile,
@@ -21,6 +19,7 @@ import {
   registerBill,
   samePeriodBills,
   suggestedFilePath,
+  undoOperation,
   writesBlocked,
 } from '@bollette/core';
 import type { Apartment, Bill, Cents, ISODate, Store, YearMonth } from '@bollette/core';
@@ -106,11 +105,32 @@ async function copied(
   );
 }
 
+/**
+ * Writes the copy of the PDF of a bill just written; when it cannot, the write is undone, so no
+ * bill names a PDF that is not there. False then.
+ */
+async function copiedOrUndone(
+  io: SettlementIo,
+  apartment: Apartment,
+  written: { bill: Bill; operationId: string },
+  pdf: PickedPdf,
+): Promise<boolean> {
+  const { bill } = written;
+  if (bill.filePath === undefined || bill.fileHash === undefined) return true;
+  const file = {
+    filePath: bill.filePath,
+    ...(bill.folder === undefined ? {} : { folder: bill.folder }),
+  };
+  if (await copied(io, apartment, file, pdf, bill.fileHash)) return true;
+  await undoOperation(io.store, written.operationId, io.profileId, io.clock, io.newId);
+  return false;
+}
+
 async function apartmentOf(io: SettlementIo, id: string): Promise<Apartment | undefined> {
   return (await loadAll(io.store, 'apartment', ApartmentSchema)).records.find((a) => a.id === id);
 }
 
-/** «Aggiungi bolletta»: one operation `bill.manual`; the PDF, when picked, is copied first. */
+/** «Aggiungi bolletta»: one operation `bill.manual`, then the copy of the PDF when picked. */
 export async function addBill(
   io: SettlementIo,
   apartmentId: string,
@@ -130,16 +150,10 @@ export async function addBill(
       includedInConguaglio: true,
       sharedWithTenants: true,
     };
-    let file: { filePath: string; folder?: string } | undefined;
-    if (pdf !== undefined) {
-      const fileHash = await hashBytes(pdf.bytes);
-      file = await placeOf(io, apartment, fields, fileHash);
-      // Nothing copied for a bill that would not be registered: the app cannot delete a file.
-      const known = await findBillDuplicate(io.store, { ...base, ...file, fileHash, v: 1, rev: 1 });
-      if (known !== undefined) return refusal(known.status);
-      if (!(await copied(io, apartment, file, pdf, fileHash)))
-        return { ok: false, text: NOT_COPIED };
-    }
+    const fileHash = pdf === undefined ? undefined : await hashBytes(pdf.bytes);
+    const file =
+      fileHash === undefined ? undefined : await placeOf(io, apartment, fields, fileHash);
+    // The record first: a refusal (a duplicate, a closed period) leaves no copy on the disk.
     const result = await registerBill(
       io.store,
       { ...base, ...file },
@@ -150,6 +164,9 @@ export async function addBill(
       { kind: 'bill.manual' },
     );
     if (result.status !== 'registered') return refusal(result.status);
+    if (pdf !== undefined && !(await copiedOrUndone(io, apartment, result, pdf))) {
+      return { ok: false, text: NOT_COPIED };
+    }
     const done = pdf === undefined ? 'Bolletta aggiunta.' : 'Bolletta aggiunta con il suo PDF.';
     const warning = await samePeriodOf(io.store, result.bill);
     return { ok: true, text: warning === '' ? done : `${done} ${warning}` };
@@ -168,7 +185,7 @@ function refusal(status: 'duplicate' | 'possible-duplicate'): ActionOutcome {
   };
 }
 
-/** «Collega il PDF»: the copy, then one operation `bill.link-file`. */
+/** «Collega il PDF»: one operation `bill.link-file`, then the copy. */
 export async function linkPdf(
   io: SettlementIo,
   billId: string,
@@ -184,13 +201,7 @@ export async function linkPdf(
     }
     if (bill.fileHash !== undefined)
       return { ok: false, text: 'Questa bolletta ha già il suo PDF.' };
-    const fileHash = await hashBytes(pdf.bytes);
-    const instalments = (await loadAll(io.store, 'instalment', InstalmentSchema)).records;
-    if ([...bills, ...instalments].some((r) => r.fileHash === fileHash)) {
-      return { ok: false, text: TAKEN };
-    }
-    const file = await placeOf(io, apartment, bill, fileHash);
-    if (!(await copied(io, apartment, file, pdf, fileHash))) return { ok: false, text: NOT_COPIED };
+    const file = await placeOf(io, apartment, bill, await hashBytes(pdf.bytes));
     const result = await linkBillFile(
       io.store,
       billId,
@@ -199,12 +210,14 @@ export async function linkPdf(
       io.clock,
       io.newId,
     );
-    return result.status === 'linked'
-      ? { ok: true, text: 'PDF collegato alla bolletta.' }
-      : {
-          ok: false,
-          text: result.status === 'duplicate' ? TAKEN : 'I dati sono cambiati: riprova.',
-        };
+    if (result.status !== 'linked') {
+      return {
+        ok: false,
+        text: result.status === 'duplicate' ? TAKEN : 'I dati sono cambiati: riprova.',
+      };
+    }
+    if (!(await copiedOrUndone(io, apartment, result, pdf))) return { ok: false, text: NOT_COPIED };
+    return { ok: true, text: 'PDF collegato alla bolletta.' };
   } catch (error) {
     return { ok: false, text: saveErrorMessage(error) };
   }

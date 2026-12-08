@@ -92,7 +92,7 @@ Formato di ogni voce:
 ## R-G11 Bollette (07): aggiungere una bolletta e aprire Da_smistare
 
 - Vorrei:
-  - la procedura per aggiungere una bolletta a mano dalla scheda (oggi entra solo dai PDF in Da_smistare); ferma (R504): ogni scrittura di una bolletta nel core vuole il PDF (`fileHash`, `filePath`); domanda a user1 tra bolletta senza PDF, PDF scelto dal computer e copiato in Da_smistare, o solo «Apri la cartella Da_smistare»;
+  - (fatto, R505) la procedura per aggiungere una bolletta a mano dalla scheda: scelta di user1 dell'8 dicembre, sia senza PDF sia con un PDF scelto dal computer (Robin ne fa una copia dove archivia le bollette), e «Collega il PDF» dopo; formato dei dati 12;
   - (fatto, R503) un comando dell'app che apre la cartella Da_smistare dell'appartamento nel Finder o in Esplora risorse (serve un plugin Tauri con licenza ammessa).
 - Perché: la schermata 07 (piano 37) ha i due pulsanti; senza, non si vedono.
 - Priorità: bassa

@@ -13,7 +13,7 @@ import {
 } from '@bollette/core';
 import { addBill, linkPdf, samePeriodWarning } from '../src/bill-add-data';
 import type { ManualBill } from '../src/bill-add-data';
-import { undoAutomatic } from '../src/notifications';
+import { recentOperations, undoAutomatic } from '../src/notifications';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -117,6 +117,19 @@ describe('addBill', () => {
   });
 });
 
+describe('a PDF that cannot be copied', () => {
+  it('saves nothing: the bill is undone, and a PDF is not linked', async () => {
+    // A file where the folder of the copy should be.
+    fs.put(`${ROOT}/${FOLDER}/Bollette`, 'un file, non una cartella');
+    expect(await addBill(io(), 'apt-1', fields, pdf('%PDF uno'))).toMatchObject({ ok: false });
+    expect(await bills()).toEqual([]);
+    await addBill(io(), 'apt-1', fields);
+    const [bill] = await bills();
+    expect(await linkPdf(io(), bill?.id ?? '', pdf('%PDF uno'))).toMatchObject({ ok: false });
+    expect((await bills())[0]?.fileHash).toBeUndefined();
+  });
+});
+
 describe('linkPdf', () => {
   it('links a PDF to a bill without one, and only to that', async () => {
     await addBill(io(), 'apt-1', fields);
@@ -143,6 +156,12 @@ describe('«Annulla» in Notifiche', () => {
     const [linked] = await bills();
     const [added, link] = (await readJournal(store)).operations;
     const who = { profileId: 'u-1', clock, newId };
+    expect(
+      (await recentOperations(store)).map((o) => [o.summary.split(' ')[0], o.undoable]),
+    ).toEqual([
+      ['Collegato', true],
+      ['Registrata', true],
+    ]);
     expect(await undoAutomatic(store, link?.id ?? '', who)).toBe('undone-bill');
     expect((await bills())[0]?.fileHash).toBeUndefined();
     expect(fs.files.has(`${ROOT}/${FOLDER}/${linked?.filePath ?? ''}`)).toBe(true);
