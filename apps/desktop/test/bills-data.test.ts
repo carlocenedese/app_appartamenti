@@ -150,6 +150,40 @@ describe('loadBillsData', () => {
     expect(list.waiting).toEqual({ amount: 14280, count: 1 });
   });
 
+  it('gives a bill the PDF where Robin filed it, an instalment none (plan 80)', async () => {
+    bill('b1', { dueDate: '2026-12-10' });
+    bill('b2', {
+      dueDate: '2026-12-01',
+      folder: 'Esempio/03.Bollette',
+      filePath: '01.2026-2027/b2.pdf',
+    });
+    put('instalment', {
+      id: 'i1',
+      apartmentId: 'a1',
+      kind: 'tari',
+      esercizio: '2026',
+      rateIndex: 3,
+      rateCount: 3,
+      dueDate: '2026-11-16',
+      rata: 10104,
+      quotaProprieta: 0,
+      conguaglioPrec: 0,
+      coversFrom: '2026-09',
+      coversTo: '2026-12',
+    });
+    const rows = (await loaded()).rows;
+    const of = (id: string) => rows.find((r) => r.id === id)?.document;
+    expect(of('b1')).toEqual({
+      path: 'Appartamento-Uno/Appartamento Uno/Bollette/b1.pdf',
+      fileHash: 'hash-b1',
+    });
+    expect(of('b2')).toEqual({
+      path: 'Esempio/03.Bollette/01.2026-2027/b2.pdf',
+      fileHash: 'hash-b2',
+    });
+    expect(of('i1')).toBeUndefined();
+  });
+
   it('says an item no statement covers is to check', async () => {
     bill('b1', { dueDate: '2027-02-10' });
     expect((await loaded()).rows.map((r) => r.state)).toEqual(['unchecked']);

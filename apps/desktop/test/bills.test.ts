@@ -233,6 +233,26 @@ describe('renderBills', () => {
     expect(button()).toBeUndefined();
   });
 
+  it('opens the PDF of a bill with «Documento», only with the action (plan 80)', () => {
+    const document = { path: 'Casa/Bollette/b1.pdf', fileHash: 'h1' };
+    const withDoc = {
+      ...list(),
+      rows: list().rows.map((r) => (r.id === 'b1' ? { ...r, document } : r)),
+    };
+    renderBills(outlet, { kind: 'ready', list: withDoc, annual: true });
+    expect(outlet.querySelectorAll('button[aria-label^="Documento"]')).toHaveLength(0);
+    const open = vi.fn();
+    renderBills(outlet, { kind: 'ready', list: withDoc, annual: true }, undefined, undefined, open);
+    const buttons = [
+      ...outlet.querySelectorAll<HTMLButtonElement>('button[aria-label^="Documento"]'),
+    ];
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Documento: Fornitore Luce · N. 2026/97120',
+    ]);
+    buttons[0]?.click();
+    expect(open).toHaveBeenCalledWith(document);
+  });
+
   describe('«Cartella delle bollette» (plan 78)', () => {
     const actions = (over: Partial<RentFolderActions> = {}): RentFolderActions => ({
       choices: () => Promise.resolve(['03.Bollette', 'Esempio/03.Bollette']),
