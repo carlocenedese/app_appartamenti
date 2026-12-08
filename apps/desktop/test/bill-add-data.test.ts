@@ -108,6 +108,14 @@ describe('addBill', () => {
     expect(fs.files.has(`${ROOT}/${BILLS}/${bill?.filePath ?? ''}`)).toBe(true);
   });
 
+  it('points to «Collega il PDF» when the same bill is there without a PDF', async () => {
+    await addBill(io(), 'apt-1', fields);
+    expect(await addBill(io(), 'apt-1', fields, pdf('%PDF uno'))).toEqual({
+      ok: false,
+      text: 'C’è già una bolletta con lo stesso fornitore, numero, periodo e importo: non l’ho aggiunta. Se è la stessa bolletta senza PDF, usa «Collega il PDF» nella sua riga.',
+    });
+  });
+
   it('copies nothing for a PDF that is already the file of a bill', async () => {
     await addBill(io(), 'apt-1', fields, pdf('%PDF uno'));
     const before = fs.files.size;

@@ -181,7 +181,7 @@ function refusal(status: 'duplicate' | 'possible-duplicate'): ActionOutcome {
     text:
       status === 'duplicate'
         ? TAKEN
-        : 'C’è già una bolletta con lo stesso fornitore, numero, periodo e importo: non l’ho aggiunta.',
+        : 'C’è già una bolletta con lo stesso fornitore, numero, periodo e importo: non l’ho aggiunta. Se è la stessa bolletta senza PDF, usa «Collega il PDF» nella sua riga.',
   };
 }
 

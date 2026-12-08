@@ -217,19 +217,16 @@ export async function linkBillFile(
 
 /**
  * Plan 87 (choice 2 of user1, 8 Dec 2026): the live bills of the apartment of `bill` with its type
- * and the same months of start and end, but itself; a warning, never a block. Left out, as user1's
- * «a meno che non sia un conguaglio di un periodo più lungo»: a pair where one bill covers a
- * strictly longer period that contains the other's.
+ * and the same months of start and end, but itself; a warning, never a block. Compared by months
+ * only (other days in the same months are the same bill typed and read). A reconciling bill over
+ * a strictly longer period («a meno che non sia un conguaglio di un periodo più lungo») always has
+ * another start or end month, so it is never among them.
  */
 export function samePeriodBills(
   bills: readonly Bill[],
   bill: Pick<Bill, 'id' | 'apartmentId' | 'category' | 'periodStart' | 'periodEnd'>,
 ): Bill[] {
   const month = (date: string) => date.slice(0, 7);
-  const contains = (a: typeof bill, b: typeof bill) =>
-    a.periodStart <= b.periodStart &&
-    b.periodEnd <= a.periodEnd &&
-    (a.periodStart !== b.periodStart || a.periodEnd !== b.periodEnd);
   return bills.filter(
     (other) =>
       other.deleted !== true &&
@@ -237,9 +234,7 @@ export function samePeriodBills(
       other.apartmentId === bill.apartmentId &&
       other.category === bill.category &&
       month(other.periodStart) === month(bill.periodStart) &&
-      month(other.periodEnd) === month(bill.periodEnd) &&
-      !contains(other, bill) &&
-      !contains(bill, other),
+      month(other.periodEnd) === month(bill.periodEnd),
   );
 }
 

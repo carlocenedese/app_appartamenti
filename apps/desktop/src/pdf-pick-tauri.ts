@@ -15,9 +15,14 @@ export async function pickPdf(): Promise<PickedPdf | null | undefined> {
     filters: [{ name: 'PDF', extensions: ['pdf'] }],
   });
   if (typeof path !== 'string') return null;
+  let bytes: Uint8Array;
   try {
-    return { name: path.split(/[\\/]/).at(-1) ?? 'bolletta.pdf', bytes: await readFile(path) };
+    bytes = await readFile(path);
   } catch {
     return undefined;
   }
+  // The dialog filters by name only: a PDF starts with «%PDF-».
+  const head = '%PDF-';
+  if ([...head].some((c, i) => bytes[i] !== c.charCodeAt(0))) return undefined;
+  return { name: path.split(/[\\/]/).at(-1) ?? 'bolletta.pdf', bytes };
 }

@@ -235,6 +235,13 @@ export async function undoBillCommand(
     ...(await loadAll(store, 'bill', BillSchema)).records,
     ...(await loadAll(store, 'instalment', InstalmentSchema)).records,
   ].some((b) => b.fileHash === fileHash);
+  // Plan 87: a PDF linked by hand («Collega il PDF») is a revision of a bill made without it,
+  // which this undo never takes back: say so rather than «undone» for nothing. Only a link
+  // revises a bill (`rev` above 1); another document of the same file is not this case.
+  const linked = (await loadAll(store, 'bill', BillSchema)).records.some(
+    (b) => b.fileHash === fileHash && b.rev > 1,
+  );
+  if (result.records === 0 && linked) throw new Stop('rejected', 'linked-by-hand');
   const apartment =
     filed === undefined
       ? undefined

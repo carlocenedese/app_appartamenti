@@ -14,6 +14,7 @@ import {
   samePeriodBills,
 } from '../src/index';
 import type { Bill } from '../src/index';
+import { CommandStop, undoBillCommand } from '../src/commands';
 import { MemoryStore } from './helpers/memory-store';
 
 const clock = () => '2026-12-08T09:00:00.000Z';
@@ -142,6 +143,22 @@ describe('linkBillFile', () => {
   });
 });
 
+describe('annulla-bolletta on a PDF linked by hand', () => {
+  it('stops with a reason instead of answering undone for nothing', async () => {
+    const store = new MemoryStore();
+    await registerBill(store, manual('b1'), undefined, 'user1', clock, ids('a'));
+    const bytes = pdf('linked');
+    await linkBillFile(store, 'b1', { bytes, filePath: 'a.pdf' }, 'user1', clock, ids('b'));
+    const ctx = { who: 'user1', clock, newId: ids('c') };
+    const stopped = await undoBillCommand(store, { bytes }, ctx, { details: false }).catch(
+      (error: unknown) => error,
+    );
+    expect(stopped).toBeInstanceOf(CommandStop);
+    expect((stopped as CommandStop).reason).toBe('linked-by-hand');
+    expect((await loadAll(store, 'bill', BillSchema)).records[0]?.fileHash).toBeDefined();
+  });
+});
+
 describe('samePeriodBills', () => {
   const bill = (id: string, extra: Partial<Bill> = {}): Bill => ({
     ...manual(id),
@@ -167,20 +184,23 @@ describe('samePeriodBills', () => {
     expect(samePeriodBills(others, candidate)).toEqual([]);
   });
 
-  it('leaves out a bill that covers a strictly longer period containing the other', () => {
-    const longer = bill('b1', { periodStart: isoDate('2026-01-01') });
-    const shorter = bill('new', { periodStart: isoDate('2026-01-15') });
-    expect(samePeriodBills([longer], shorter)).toEqual([]);
-    expect(samePeriodBills([shorter], longer)).toEqual([]);
-    // Overlapping in the same months, neither containing the other: a warning.
-    const late = bill('b2', {
-      periodStart: isoDate('2026-01-15'),
-      periodEnd: isoDate('2026-02-28'),
-    });
-    const early = bill('new', {
+  it('compares months only: other days in the same months still warn', () => {
+    // Typed by hand 01/01–28/02, read from the PDF 15/01–28/02: the same bill twice.
+    const typed = bill('b1');
+    const read = bill('new', { periodStart: isoDate('2026-01-15') });
+    expect(samePeriodBills([typed], read).map((b) => b.id)).toEqual(['b1']);
+    expect(samePeriodBills([read], typed).map((b) => b.id)).toEqual(['new']);
+  });
+
+  it('leaves out a reconciling bill over a longer period, whose months differ', () => {
+    const settling = bill('b1', {
       periodStart: isoDate('2026-01-01'),
-      periodEnd: isoDate('2026-02-20'),
+      periodEnd: isoDate('2026-10-31'),
     });
-    expect(samePeriodBills([late], early).map((b) => b.id)).toEqual(['b2']);
+    const october = bill('new', {
+      periodStart: isoDate('2026-10-01'),
+      periodEnd: isoDate('2026-10-31'),
+    });
+    expect(samePeriodBills([settling], october)).toEqual([]);
   });
 });
