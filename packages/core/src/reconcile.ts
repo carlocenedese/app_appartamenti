@@ -4,6 +4,8 @@
  * undone by itself, and skips the movements the phases before used (`movementUses`): a movement
  * has one use at most, across runs too. Then the transfers (task 5) and the outgoings (task 6).
  */
+import { isPresent } from './conguaglio';
+import { withContractEnds } from './contract';
 import type { ReconcileRunResult } from './income-store';
 import { planIncome, runReconcile } from './income-store';
 import { writesBlocked } from './journal';
@@ -13,7 +15,13 @@ import type { ExclusionProposal } from './movements';
 import { legsOf, listExclusionProposals } from './movements';
 import type { OutgoingRunResult } from './outgoing-store';
 import { planOutgoing, runOutgoing } from './outgoing-store';
+import { AccountSchema, BankTransactionSchema, ContractSchema, TenancySchema } from './model';
+import { cents } from './money';
+import type { Cents } from './money';
+import type { ISODate, YearMonth } from './period';
+import { loadAll } from './store/load';
 import type { Store } from './store/store';
+import { compareText } from './text';
 import type { TransferRunResult } from './transfer-store';
 import { planTransfers, runTransfers } from './transfer-store';
 
@@ -111,4 +119,68 @@ export async function runReconciliation(
     proposals: income.proposals.filter((p) => !classified.has(p.transactionId)),
   };
   return { status: 'reconciled', exclusions, match, income, transfers, outgoing };
+}
+
+/** What a reminder to a tenant needs (plan 82, #22 and #23). */
+export interface TenantReminder {
+  /** The arrears of the core (`rentArrears`, R117), each with rent plus flat charge of its stay. */
+  months: { month: YearMonth; amount: Cents }[];
+  /** The open proposals of «Da rivedere · Movimenti» that name the tenant, oldest first. */
+  proposals: { transactionId: string; date: ISODate; amount: Cents; month?: YearMonth }[];
+}
+
+const DRY_RUN = (): never => {
+  throw new Error('A dry run writes nothing');
+};
+
+/**
+ * For the tenant in the apartment, read from a dry run of the reconciliation (nothing written,
+ * the same «Da rivedere · Movimenti» shows): the months not collected with their amount, and the
+ * income proposals that list the tenant, except those where nobody is guessed (`noGuess`, R490).
+ * A movement belongs to the apartment of its account, else to its own. No rule of its own: a
+ * month paid in part is not an arrear, so it is not here.
+ */
+export async function tenantReminder(
+  store: Store,
+  query: { apartmentId: string; tenantId: string },
+): Promise<TenantReminder | 'refused'> {
+  const dry = await runReconciliation(store, '', DRY_RUN, DRY_RUN, { dryRun: true });
+  if (dry.status === 'refused') return 'refused';
+  const { apartmentId, tenantId } = query;
+  const stays = withContractEnds(
+    (await loadAll(store, 'tenancy', TenancySchema)).records,
+    (await loadAll(store, 'contract', ContractSchema)).records,
+  )
+    .filter((t) => t.apartmentId === apartmentId && t.tenantId === tenantId)
+    .sort((a, b) => compareText(a.from, b.from));
+  const months = dry.income.arrears
+    .filter((a) => a.apartmentId === apartmentId && a.tenantId === tenantId)
+    .flatMap((a) => {
+      const stay = stays.find((t) => isPresent(t, a.month));
+      return stay === undefined
+        ? []
+        : [{ month: a.month, amount: cents(stay.monthlyRent + stay.monthlyForfait) }];
+    });
+  const accounts = (await loadAll(store, 'account', AccountSchema)).records;
+  const transactions = new Map(
+    (await loadAll(store, 'transaction', BankTransactionSchema)).records.map((t) => [t.id, t]),
+  );
+  const proposals = dry.income.proposals
+    .filter((p) => p.noGuess !== true && p.tenantIds.includes(tenantId))
+    .flatMap((p) => {
+      const t = transactions.get(p.transactionId);
+      const where = accounts.find((a) => a.id === t?.accountId)?.apartmentId ?? t?.apartmentId;
+      return t === undefined || where !== apartmentId
+        ? []
+        : [
+            {
+              transactionId: t.id,
+              date: t.date,
+              amount: t.amount,
+              ...(p.month === undefined ? {} : { month: p.month }),
+            },
+          ];
+    })
+    .sort((a, b) => compareText(a.date, b.date) || compareText(a.transactionId, b.transactionId));
+  return { months, proposals };
 }
