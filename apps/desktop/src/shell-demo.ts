@@ -182,6 +182,7 @@ import {
 import { onMac, pageTitle, parseRoute, plainHash, renderShell, routeHash } from './shell';
 import { openSearch } from './search';
 import { NOT_OPENED, tauriOpener } from './open-file';
+import type { FiledDocument } from './open-file';
 import { recordEntries, searchIndex } from './search-data';
 import type { SearchEntry, SearchIndex } from './search-data';
 import { removeItem } from './removals-data';
@@ -1878,6 +1879,7 @@ export async function showShellDemo(): Promise<void> {
     };
     renderBalances(outlet, { kind: 'loading' });
     const io = settlementIo;
+    const by = opener;
     balances().then(
       (result) => {
         // A newer drawing is on its way: this one must not take the focus meant for it.
@@ -1897,6 +1899,12 @@ export async function showShellDemo(): Promise<void> {
           today: now().today as ISODate,
           focusTitle,
           actions: {
+            // «Documento» (plan 79): inside the app only.
+            ...(io === undefined || by === undefined
+              ? {}
+              : {
+                  open: (document: FiledDocument) => opened(by.openFiled(io.store, document)),
+                }),
             // With the fixed data nothing is written: the panel opens, the save says so.
             repay:
               io === undefined

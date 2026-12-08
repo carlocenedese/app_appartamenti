@@ -7,15 +7,18 @@ import { formatEuro } from '@bollette/core';
 import type { ISODate } from '@bollette/core';
 import { SAME_ACCOUNT } from './balances-data';
 import type { BalanceAccount, BalanceCard, RepaymentFields } from './balances-data';
+import type { FiledDocument } from './open-file';
 import { categoryTile, voci } from './bills';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { amountField, dateField, formPanel, selectField } from './payables';
 import type { ActionOutcome } from './settlement-data';
-import { day, el } from './view-util';
+import { button, day, el } from './view-util';
 
 export interface BalanceActions {
   repay: (fields: RepaymentFields) => Promise<ActionOutcome>;
+  /** «Documento»: opens the PDF of a bill with the system app (plan 79, inside the app only). */
+  open?: (document: FiledDocument) => void;
   toast: (text: string) => void;
   /** Reads the page again after a write. */
   reload: () => void;
@@ -48,7 +51,7 @@ export function cardDetail(card: BalanceCard): string {
   return n === 0 ? 'nessuna spesa in comune' : 'le voci si compensano';
 }
 
-function cardOf(card: BalanceCard): HTMLElement {
+function cardOf(card: BalanceCard, openDocument?: (document: FiledDocument) => void): HTMLElement {
   const box = el('section', 'card balance-card');
   const head = el('div', 'balance-head');
   const text = el('div', 'balance-text');
@@ -79,6 +82,13 @@ function cardOf(card: BalanceCard): HTMLElement {
     const what = el('span', 'balance-what');
     what.append(el('span', 'list-title-plain', line.title));
     if (line.note !== undefined) what.append(el('span', 'list-detail', line.note));
+    const { document } = line;
+    if (document !== undefined && openDocument !== undefined) {
+      const show = button('Documento', () => openDocument(document));
+      show.className = 'btn-link';
+      show.setAttribute('aria-label', `Documento: ${line.title}`);
+      what.append(show);
+    }
     row.append(
       el('span', 'balance-date', day(line.date)),
       what,
@@ -207,7 +217,7 @@ export function renderBalances(outlet: HTMLElement, state: BalancesState): void 
   if (state.cards.length === 0) {
     parts.push(el('p', 'muted', 'Servono almeno due appartamenti per avere un saldo tra conti.'));
   } else {
-    parts.push(...state.cards.map(cardOf));
+    parts.push(...state.cards.map((c) => cardOf(c, state.actions.open)));
     const note = el('p', 'page-note');
     const glyph = el('span', 'icon icon-info');
     glyph.setAttribute('aria-hidden', 'true');

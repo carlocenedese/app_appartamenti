@@ -75,6 +75,10 @@
   flex-direction: column;
   gap: var(--spazio-2);
 }
+/* «Documento» (plan 79): a link under the title, as wide as its word. */
+.balance-what .btn-link {
+  align-self: flex-start;
+}
 .balance-line .amount {
   flex: none;
   font-weight: var(--peso-forte);

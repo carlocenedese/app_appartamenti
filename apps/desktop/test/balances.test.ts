@@ -160,6 +160,29 @@ describe('«Saldo tra conti» (plan 46)', () => {
     ]);
   });
 
+  it('opens the PDF of a bill with «Documento», only inside the app (plan 79)', () => {
+    const document = { path: 'Esempio/Bollette/a.pdf', fileHash: 'h' };
+    const cards = [
+      card({
+        amount: 4000,
+        lines: [
+          { date: '2026-03-01', title: 'Elettra Energia · N. 123', amount: 4000, document },
+          { date: '2026-02-01', title: 'Rata', amount: 0 },
+        ],
+      }),
+    ];
+    const open = vi.fn();
+    renderBalances(outlet, ready({ cards, actions: { ...actionsOf(), open } }));
+    const buttons = [...outlet.querySelectorAll('.balance-line button')];
+    expect(buttons.map((b) => [b.textContent, b.getAttribute('aria-label')])).toEqual([
+      ['Documento', 'Documento: Elettra Energia · N. 123'],
+    ]);
+    (buttons[0] as HTMLButtonElement).click();
+    expect(open).toHaveBeenCalledWith(document);
+    renderBalances(outlet, ready({ cards }));
+    expect(outlet.querySelector('.balance-line button')).toBeNull();
+  });
+
   it('says how many items wait to be cleared, when some do', () => {
     renderBalances(outlet, ready({ pending: 1 }));
     expect(outlet.querySelector('.balance-pending')?.textContent).toBe(

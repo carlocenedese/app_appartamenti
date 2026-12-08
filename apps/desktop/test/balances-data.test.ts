@@ -124,6 +124,62 @@ describe('balancesView', () => {
     expect(card?.last).toEqual({ amount: 2000, date: '2026-11-19', manual: true });
   });
 
+  it('gives a bill the PDF Robin filed, and nothing else a document (plan 79)', () => {
+    const items = [
+      item({ kind: 'bolletta', refId: 'b1', amount: 4000 as Cents }),
+      item({ kind: 'bolletta', refId: 'b2', amount: 500 as Cents }),
+      item({ kind: 'bolletta', refId: 'b3', amount: 300 as Cents }),
+      item({ kind: 'rata', refId: 'i1', amount: 100 as Cents }),
+      item({ kind: 'uscita', refId: 'tx-1', amount: 200 as Cents }),
+    ];
+    const { cards } = view([pair(5100, items)], {
+      apartments: [...APARTMENTS, { id: 'a9', name: 'Uscito', deleted: true }],
+      bills: [
+        {
+          id: 'b1',
+          apartmentId: 'a2',
+          supplier: 'Elettra Energia',
+          filePath: 'Bollette/2026-03 Elettra.pdf',
+          fileHash: 'h1',
+        },
+        {
+          id: 'b2',
+          apartmentId: 'a9',
+          supplier: 'Acque Chiare',
+          filePath: '01.2025-2026/2026-04 Acque.pdf',
+          fileHash: 'h2',
+          folder: 'Uscito/03.Bollette',
+        },
+        // An apartment no longer known: no path to give.
+        { id: 'b3', apartmentId: 'zz', supplier: 'Gas', filePath: 'x.pdf', fileHash: 'h3' },
+      ] as never,
+      instalments: [
+        {
+          id: 'i1',
+          kind: 'tari',
+          rateIndex: 1,
+          rateCount: 3,
+          esercizio: '2026',
+          filePath: 'y.pdf',
+        },
+      ] as never,
+    });
+    // Newest first: here all on one day, so the other way round from the core.
+    expect(cards[0]?.lines.map((l) => [l.title, l.document])).toEqual([
+      ['Spesa pagata dal conto', undefined],
+      ['TARI · avviso 1/3 2026', undefined],
+      ['Gas', undefined],
+      [
+        'Acque Chiare',
+        { path: 'Uscito/03.Bollette/01.2025-2026/2026-04 Acque.pdf', fileHash: 'h2' },
+      ],
+      [
+        'Elettra Energia',
+        { path: 'Appartamento-Due/Bollette/2026-03 Elettra.pdf', fileHash: 'h1' },
+      ],
+    ]);
+  });
+
   it('adds the pairs the core does not list, the open ones first, then by name', () => {
     const { cards } = view([
       pair(0, [item({}), item({ kind: 'giroconto', refId: 'tr-1', amount: -10000 as Cents })], {
