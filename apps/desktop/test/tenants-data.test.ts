@@ -132,6 +132,53 @@ describe('loadTenantsData', () => {
     ]);
   });
 
+  it('says the documents of each row: forms of the folder, contract file, registration (plan 82, #15)', async () => {
+    const folder = (id: string) => {
+      fs.dirs.add(`${ROOT}/Affitti/${id}`);
+      put('tenantFolder', { id, apartmentId: 'a1', path: `Affitti/${id}` });
+    };
+    put('moduleTemplate', { id: 'a1', templates: {}, rentFolder: 'Affitti' });
+    folder('n1');
+    folder('n2');
+    folder('n3');
+    fs.put(`${ROOT}/Affitti/n1/20251001_Marco__cauzione_conferma.docx`, 'doc');
+    fs.put(`${ROOT}/Affitti/n1/20251001_Marco__cauzione_conferma_firmato.pdf`, 'pdf');
+    fs.put(`${ROOT}/Affitti/n2/20251001_Anna__cauzione_conferma.docx`, 'doc');
+    fs.put(`${ROOT}/Affitti/n2/20251001_Anna__cauzione_conferma_firmato.pdf`, 'pdf');
+    const rows = async () =>
+      new Map(
+        view(await loadTenantsData(store, { apartmentId: 'a1', today: TODAY })).rows.map((r) => [
+          r.tenantId,
+          r.documents,
+        ]),
+      );
+    let docs = await rows();
+    // Without a contract file in «Contratto» and without the registration.
+    expect(docs.get('t1')).toEqual(['contratto', 'registrazione']);
+    // Who leaves in the period needs the return form too.
+    expect(docs.get('t2')).toEqual(['contratto', 'registrazione', 'restituzione']);
+    expect(docs.get('t3')).toEqual(['modulo', 'contratto', 'registrazione']);
+    // No folder of the stay: nothing is said.
+    expect(docs.get('t4')).toBeUndefined();
+    fs.dirs.add(`${ROOT}/Affitti/2025-2026`);
+    fs.dirs.add(`${ROOT}/Affitti/2025-2026/Contratto`);
+    fs.put(`${ROOT}/Affitti/2025-2026/Contratto/20250915_Marco__contratto.docx`, 'doc');
+    put('contract', {
+      id: 'c1',
+      apartmentId: 'a1',
+      type: '1+1',
+      start: '2025-10',
+      end: '2027-09',
+      settlement: 'annuale',
+      tenancyIds: ['n1', 'n2', 'n3', 'n4', 'n5'],
+      takeovers: [{ month: '2027-01', outTenancyId: 'n2', inTenancyId: 'n4' }],
+      registration: { code: 'CODICE', date: '2025-10-20' },
+    });
+    docs = await rows();
+    expect(docs.get('t1')).toEqual([]);
+    expect(docs.get('t3')).toEqual(['modulo']);
+  });
+
   it('marks the stays in course whose signed deposit form is missing (plan 75)', async () => {
     const folder = (id: string, extra: Record<string, unknown> = {}) => {
       fs.dirs.add(`${ROOT}/Affitti/${id}`);

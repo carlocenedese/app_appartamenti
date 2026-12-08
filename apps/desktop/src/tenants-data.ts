@@ -31,7 +31,9 @@ import type {
 } from '@bollette/core';
 import { depositTenancies, periodsOf } from './settlement-data';
 import type { PeriodChoice } from './settlement-data';
-import { unsignedStays } from './tenant-folder-data';
+import { depositLine } from './folder-files-data';
+import { stayDocuments, unsignedStays } from './tenant-folder-data';
+import type { StayDocuments } from './tenant-folder-data';
 
 /**
  * `uscita`: the stay ends in the period, `uscito` once that month is over (choice of user1, R429);
@@ -61,6 +63,37 @@ export interface TenantLine {
   notes: number;
   /** The signed deposit form of the stay in course is missing (plan 75). */
   unsigned?: true;
+  /**
+   * Plan 82 (#15): what the stay of the row misses among its documents, in this order; absent
+   * when its folder is not made or cannot be read (nothing is said).
+   */
+  documents?: DocumentGap[];
+}
+
+/**
+ * `modulo`: the deposit form (the takeover form for a cessionario); `firmato`: its signed copy;
+ * `contratto`: a contract file of its year; `registrazione`: the code saved on its contract;
+ * `restituzione`: for who leaves in the period, the signed return form.
+ */
+export type DocumentGap = 'modulo' | 'firmato' | 'contratto' | 'registrazione' | 'restituzione';
+
+const signed = (f: { signedFile?: string; signedOn?: string } | undefined): boolean =>
+  f?.signedFile !== undefined || f?.signedOn !== undefined;
+
+function gapsOf(
+  docs: StayDocuments,
+  contract: Contract | undefined,
+  leaves: boolean,
+): DocumentGap[] {
+  const deposit = depositLine(docs.forms);
+  return [
+    ...(deposit === undefined ? ['modulo' as const] : signed(deposit) ? [] : ['firmato' as const]),
+    ...(docs.contractFile === false ? ['contratto' as const] : []),
+    ...(contract?.registration?.code === undefined ? ['registrazione' as const] : []),
+    ...(leaves && !signed(docs.forms.find((f) => f.kind === 'restituzione'))
+      ? ['restituzione' as const]
+      : []),
+  ];
 }
 
 /** A takeover of the period not yet happened: `out` leaves on `lastDay`, `in` comes in `month`. */
@@ -100,6 +133,8 @@ export function tenantsView(input: {
   notes: readonly Note[];
   /** The stays whose signed deposit form is missing (plan 75), by id. */
   unsigned?: ReadonlySet<string>;
+  /** Plan 82: the documents of the stays with a folder, by id. */
+  documents?: ReadonlyMap<string, StayDocuments>;
 }): TenantsView {
   const { apartmentId, period } = input;
   const live = input.tenancies.filter((t) => t.apartmentId === apartmentId && t.deleted !== true);
@@ -181,6 +216,11 @@ export function tenantsView(input: {
       ).length,
       // The row's own stay: an older stay of the same tenant does not mark it.
       ...(input.unsigned?.has(latest.id) === true ? { unsigned: true as const } : {}),
+      ...((): { documents?: DocumentGap[] } => {
+        const docs = input.documents?.get(latest.id);
+        const contract = contracts.find((c) => (c.tenancyIds ?? []).includes(latest.id));
+        return docs === undefined ? {} : { documents: gapsOf(docs, contract, leaves) };
+      })(),
     });
   }
 
@@ -242,6 +282,16 @@ export async function loadTenantsData(
       loadAll(store, 'note', NoteSchema),
     ]);
     const unsigned = new Set((await unsignedStays(store, month, apartment.id)).map((t) => t.id));
+    const documents = await stayDocuments(
+      store,
+      apartment,
+      tenancies.records.filter(
+        (t) =>
+          t.apartmentId === apartment.id &&
+          t.from <= period.to &&
+          (t.to === undefined || t.to >= period.from),
+      ),
+    );
     return {
       status: 'loaded',
       view: tenantsView({
@@ -255,6 +305,7 @@ export async function loadTenantsData(
         payments: payments.records,
         notes: notes.records,
         unsigned,
+        documents,
       }),
       periods,
     };

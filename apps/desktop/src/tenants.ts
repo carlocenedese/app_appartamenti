@@ -14,7 +14,7 @@ import { periodName } from './settlement';
 import { routeHash } from './shell';
 import type { RegistrationLine } from './registration-data';
 import type { ActionOutcome, PeriodChoice } from './settlement-data';
-import type { DepositLine, Situation, TenantLine, TenantsView } from './tenants-data';
+import type { DepositLine, DocumentGap, Situation, TenantLine, TenantsView } from './tenants-data';
 import { button, day, el, monthOnly } from './view-util';
 
 export type TenantsState =
@@ -63,6 +63,36 @@ const dayName = (iso: string): string => {
   const n = Number(iso.slice(8, 10));
   return `${n === 1 ? '1°' : String(n)} ${monthOnly(iso.slice(0, 7))}`;
 };
+
+const GAPS: Record<DocumentGap, string> = {
+  modulo: 'il modulo caparra',
+  firmato: 'il modulo caparra firmato',
+  contratto: 'il contratto',
+  registrazione: 'la registrazione',
+  restituzione: 'la restituzione firmata',
+};
+const DOCUMENT_SIGNS = {
+  ok: ['ok', 'Documenti a posto'],
+  unsigned: ['todo', 'Firma mancante'],
+  partial: ['partial', 'Documenti incompleti'],
+  none: ['dash', 'Cartella non creata o non leggibile'],
+} as const satisfies Record<string, Signed>;
+
+function documentsSign(line: TenantLine): Signed {
+  const gaps = (line.documents ?? [])
+    .filter((g) => !(line.unsigned === true && g === 'firmato'))
+    .map((g) =>
+      g === 'modulo' && line.situation === 'cessionario' ? 'il modulo di subentro' : GAPS[g],
+    );
+  const missing = gaps.length === 0 ? '' : `manca ${gaps.join(', ')}`;
+  if (line.unsigned === true) {
+    return ['todo', `${DOCUMENT_SIGNS.unsigned[1]}${missing === '' ? '' : ` · ${missing}`}`];
+  }
+  if (line.documents === undefined) return DOCUMENT_SIGNS.none;
+  return gaps.length === 0
+    ? DOCUMENT_SIGNS.ok
+    : ['partial', `${DOCUMENT_SIGNS.partial[1]}: ${missing}`];
+}
 
 const DEPOSIT_DETAIL: Record<
   Exclude<DepositLine['state'], 'non-impostata' | 'versata' | 'diversa'>,
@@ -138,13 +168,10 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
       ),
     );
   }
-  // Beside the deposit: the form it was confirmed with is not back signed (plan 75). Two words,
-  // no wider than «non impostata»: the column keeps its width (testing of 8 December).
-  if (line.unsigned === true) {
-    const todo = signOf(['todo', 'Modulo firmato mancante']);
-    todo.setAttribute('aria-hidden', 'true');
-    deposit.append(todo, el('span', 'list-detail', 'firma mancante'));
-  }
+  // The documents of the stay (plan 82): icon only, the missing ones said on hover; a form back
+  // unsigned (plan 75) is the one up to the person.
+  const documents = el('td', 'state documents');
+  documents.append(signOf(documentsSign(line)));
   // A short count goes in the middle (REGOLE §4).
   const notes = el('td', 'state');
   if (line.notes === 0) notes.append(signOf(['dash', 'Nessuna nota']));
@@ -154,7 +181,7 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
   const arrow = el('span', 'icon icon-chevron-right');
   arrow.setAttribute('aria-hidden', 'true');
   go.append(arrow);
-  tr.append(who, situation, stay, rent, deposit, notes, go);
+  tr.append(who, situation, stay, rent, deposit, documents, notes, go);
   return tr;
 }
 
@@ -230,6 +257,12 @@ function table(view: TenantsView, period: string, apartmentId: string): HTMLElem
     th('Presenza'),
     th('Affitto + forfait', 'num'),
     th('Caparra'),
+    legendHeader('Documenti', 'tenants-documents-legend', [
+      ...legendOf(Object.values(DOCUMENT_SIGNS)),
+      // Not a sign: what changes for these two (spec §31).
+      { sign: el('span'), word: 'Cessionario: il modulo è quello del subentro' },
+      { sign: el('span'), word: 'Chi esce: anche la restituzione firmata' },
+    ]),
     th('Note', 'state'),
     open,
   );
