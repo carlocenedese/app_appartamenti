@@ -1158,7 +1158,12 @@ export async function showShellDemo(): Promise<void> {
                 ? none
                 : trial !== undefined
                   ? noFiles
-                  : () => exportExcel(io, { ...q, today }),
+                  : () =>
+                      exportExcel(io, {
+                        apartmentId,
+                        period: { label: result.view.label, from: result.view.from },
+                        today,
+                      }),
             markSent: io === undefined ? none : () => markSent(io, { ...q, on: today }),
             markSettled: io === undefined ? none : (row, on) => markSettled(io, { ...q, row, on }),
             copy: (text) =>

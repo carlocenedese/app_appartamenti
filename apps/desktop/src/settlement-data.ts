@@ -552,12 +552,32 @@ export function excelText(result: DocumentResult): ActionOutcome {
   return { ok: false, text: text ?? "Non è stato possibile creare l'Excel." };
 }
 
-/** «Esporta Excel»: the tenants' file of the period, never over an existing one. */
+/**
+ * «Esporta Excel»: the tenants' file of the period where a new one goes (plan 78), never over an
+ * existing one.
+ */
 export async function exportExcel(
   io: SettlementIo,
-  input: { apartmentId: string; periodLabel: string; today: ISODate },
+  input: { apartmentId: string; period: { label: string; from: YearMonth }; today: ISODate },
 ): Promise<ActionOutcome> {
-  return excelText(await writeConguaglioExcel(io.store, input));
+  const { apartmentId, period, today } = input;
+  let path: string | undefined;
+  try {
+    const apartment = (await loadAll(io.store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.id === apartmentId,
+    );
+    path = apartment && (await excelPlace(io.store, apartment, period)).target;
+  } catch {
+    // The writing below says why the folder cannot be read.
+  }
+  return excelText(
+    await writeConguaglioExcel(io.store, {
+      apartmentId,
+      periodLabel: period.label,
+      today,
+      ...(path === undefined ? {} : { path }),
+    }),
+  );
 }
 
 /**
