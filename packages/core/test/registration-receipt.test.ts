@@ -40,6 +40,20 @@ describe('registrationReceipt', () => {
     expect(registrationReceipt(RECEIPT.replace('29/10/2026', '31/02/2026'))).toBeUndefined();
     expect(registrationReceipt(RECEIPT.replace('Durata dal', 'Durata'))).toBeUndefined();
   });
+  it('reads the phrase in any case, the code only as written', () => {
+    expect(
+      registrationReceipt(RECEIPT.replace('Codice Identificativo', 'CODICE IDENTIFICATIVO'))?.code,
+    ).toBe('TXX24T123456000AA');
+    // A lowercase word is not a code.
+    const word = RECEIPT.replaceAll('TXX24T123456000AA', 'abcdefghijklmnopq');
+    expect(registrationReceipt(word)).toBeUndefined();
+    // Nor does it hide the real code after it.
+    const first = RECEIPT.replace(
+      'Codice Identificativo del contratto TXX24T123456000AA',
+      'codice identificativo abcdefghijklmnopq',
+    );
+    expect(registrationReceipt(first)?.code).toBe('TXX24T123456000AA');
+  });
   it('tolerates repeated spaces and line breaks', () => {
     expect(registrationReceipt(RECEIPT.replace(/\n/g, '\n\n').replace(/ /g, '  '))?.code).toBe(
       'TXX24T123456000AA',

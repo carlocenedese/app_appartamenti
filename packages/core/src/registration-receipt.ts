@@ -11,7 +11,7 @@ export interface RegistrationReceipt {
 }
 
 const MARKER = /RICEVUTA\s+DI\s+AVVENUTA\s+REGISTRAZIONE/;
-const CODE = /codice\s+identificativo(?:\s+del\s+contratto)?\s+([A-Z0-9]{17})\b/i;
+const CODE = /codice\s+identificativo(?:\s+del\s+contratto)?\s+([a-z0-9]{17})\b/gi;
 const D = String.raw`(\d{2})\/(\d{2})\/(\d{4})`;
 const REGISTERED = new RegExp(String.raw`registrato\s+il\s+${D}`);
 const FROM = new RegExp(String.raw`Durata\s+dal\s+${D}`);
@@ -30,7 +30,10 @@ function dateOf(text: string, re: RegExp): ISODate | undefined {
 /** The facts of a «ricevuta di avvenuta registrazione», or `undefined` if any is missing. */
 export function registrationReceipt(text: string): RegistrationReceipt | undefined {
   if (!MARKER.test(text)) return undefined;
-  const code = CODE.exec(text)?.[1]?.toUpperCase();
+  // The phrase in any case, the code only as written: a lowercase word is not a code.
+  const code = [...text.matchAll(CODE)]
+    .map((m) => m[1] ?? '')
+    .find((c) => /^[A-Z0-9]{17}$/.test(c));
   const date = dateOf(text, REGISTERED);
   const from = dateOf(text, FROM);
   const signedOn = dateOf(text, SIGNED);
