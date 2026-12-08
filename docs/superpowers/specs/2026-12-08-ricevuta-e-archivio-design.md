@@ -28,7 +28,7 @@ Le ricevute di proroga, subentro e cessione («ADEMPIMENTI SUCCESSIVI») non han
 
 ## Dove guarda Robin
 
-Per ogni contratto vivo **senza codice di registrazione**, i PDF della cartella dell'anno del contratto nella cartella degli affitti (`<cartella degli affitti>/<AAAA-AAAA dell'inizio>/`), con le sottocartelle fino a tre livelli. Le ricevute vere stanno in sottocartelle con nomi diversi (`Moduli e file`, `02.Moduli e file`, `Registrato`, …), quindi guardare solo `Contratto` e le cartelle degli inquilini non troverebbe quasi nulla. **Domanda per user1** (vedi sotto).
+Per ogni contratto vivo **senza codice di registrazione**, i PDF della cartella dell'anno del contratto nella cartella degli affitti (`<cartella degli affitti>/<AAAA-AAAA dell'inizio>/`), con le sottocartelle fino a tre livelli. Le ricevute vere stanno in sottocartelle con nomi diversi (`Moduli e file`, `02.Moduli e file`, `Registrato`, …), quindi guardare solo `Contratto` e le cartelle degli inquilini non troverebbe quasi nulla. **Scelta di user1 (8 dicembre 2026): tutta la cartella dell'anno.**
 
 Senza cartella degli affitti scelta Robin non guarda nulla e il riquadro lo dice. Un contratto con il codice già scritto non si guarda più. Si legge solo quando la pagina si apre; il testo resta in memoria finché Robin è aperto (come il piano 76).
 
@@ -68,9 +68,9 @@ Una ricevuta messa nella cartella di un inquilino resta in «File da sistemare»
 - Le ricevute scansionate.
 - Un avviso in Home per la registrazione mancante.
 
-## Domanda per user1
+## Approvazione
 
-Robin guarda **tutta la cartella dell'anno** (consigliato, perché le ricevute stanno in sottocartelle con nomi diversi) oppure **solo `Contratto` e le cartelle degli inquilini**?
+Disegno approvato da user1 l'8 dicembre 2026, con la ricerca in tutta la cartella dell'anno. Approvato insieme il disegno del piano 78.
 
 ## Approcci considerati
 

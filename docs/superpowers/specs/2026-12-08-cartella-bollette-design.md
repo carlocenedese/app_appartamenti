@@ -91,3 +91,7 @@ Il core non legge il disco: riceve la cartella delle bollette e i nomi delle sot
 4. **Excel.** La pagina cerca l'Excel con le stesse regole, senza creare nulla: prima nel posto nuovo, poi, se lì non c'è, nel vecchio `<periodo>/Excel` (i file già scritti restano visibili). Un Excel nuovo va sempre nel posto nuovo. Il controllo del nome nella pagina (`/Excel/Conguaglio_`) diventa un controllo sul solo nome del file.
 5. **Cambiare la cartella delle bollette.** Le bollette già registrate restano dove sono e tornano nella loro `inbox`. Robin legge solo la `Da_smistare` della cartella scelta ora e la vecchia di Robin, non quelle di cartelle scelte prima.
 6. **Anni.** L'annualità è sempre `AAAA-AAAA` (`leaseYearFolder`). Un nome con un anno solo (`2025`, `NN.2025`) non è candidato.
+
+## Approvazione
+
+Disegno approvato da user1 l'8 dicembre 2026, con i dettagli qui sopra.
