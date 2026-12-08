@@ -6,6 +6,7 @@ import {
   ModuleTemplateSchema,
   annualitaFolder,
   apartmentFolder,
+  assertSafeRelPath,
   billFilingDate,
   loadAll,
   saveBillsFolder,
@@ -46,11 +47,17 @@ export function chooseBillsFolder(
   );
 }
 
-/** The bills folder chosen, if any; `there` is false when it is no longer on the disk. */
+/** A bills folder chosen; `there` is false when it is no longer on the disk. */
+export interface BillsFolder {
+  path: string;
+  there: boolean;
+}
+
+/** The bills folder chosen, if any. */
 export async function billsFolderOf(
   store: FolderStore,
   apartmentId: string,
-): Promise<{ path: string; there: boolean } | undefined> {
+): Promise<BillsFolder | undefined> {
   const path = (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records.find(
     (t) => t.id === apartmentId,
   )?.billsFolder;
@@ -81,15 +88,28 @@ export async function billFiling(
   inbox: string,
   reading: ExtractionResult,
   corrections?: BillCorrections,
+  /** The bills folder already looked up by the caller, not read again. */
+  known?: { bills: BillsFolder | undefined },
 ): Promise<BillFiling | undefined> {
   const when = billFilingDate(reading, corrections);
   if (when === undefined) return undefined;
-  const bills = await billsFolderOf(store, apartment.id);
+  const bills = known === undefined ? await billsFolderOf(store, apartment.id) : known.bills;
   if (bills?.there !== true) return undefined;
+  // A name fine on the disk but not as a path of the group (`:`, a trailing space or dot) is
+  // never picked: the bill goes to a folder made with a usable name instead.
+  const usable = async (dir: string) =>
+    (await store.listFolders(dir)).filter((name) => {
+      try {
+        assertSafeRelPath(`${dir}/${name}`);
+        return true;
+      } catch {
+        return false;
+      }
+    });
   const year = yearFolderFor(
-    await store.listFolders(bills.path),
+    await usable(bills.path),
     annualitaFolder(when.date, apartment.annualitaStart),
   );
-  const type = typeFolderFor(await store.listFolders(`${bills.path}/${year}`), when.category);
+  const type = typeFolderFor(await usable(`${bills.path}/${year}`), when.category);
   return { folder: bills.path, dir: type === undefined ? year : `${year}/${type}`, inbox };
 }

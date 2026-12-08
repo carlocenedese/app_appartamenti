@@ -99,8 +99,19 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
   for (const apartment of apartments) {
     const bills = await billsFolderOf(store, apartment.id);
     // Plan 78: the owners' Da_smistare is made when missing; a file in its place lists as empty.
-    if (bills?.there === true) await store.makeFolder(`${bills.path}/Da_smistare`);
-    for (const inbox of await inboxFolders(store, apartment)) {
+    // When it cannot be made now, only that folder is left for next time.
+    let unreachable: string | undefined;
+    if (bills?.there === true) {
+      const owners = `${bills.path}/Da_smistare`;
+      try {
+        await store.makeFolder(owners);
+      } catch (error) {
+        if (!isFileAccessError(error)) throw error;
+        unreachable = owners;
+      }
+    }
+    const inboxes = (await inboxFolders(store, apartment)).filter((i) => i !== unreachable);
+    for (const inbox of inboxes) {
       const pdfs = (await store.list(inbox)).filter(
         (name) => name.toLowerCase().endsWith('.pdf') && !isArchived(name),
       );
@@ -124,7 +135,7 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
           report.skipped.push({ file: name, why: 'unreadable' });
           continue;
         }
-        const filing = await billFiling(store, apartment, inbox, result);
+        const filing = await billFiling(store, apartment, inbox, result, undefined, { bills });
         const imported = await importBill(
           store,
           {
