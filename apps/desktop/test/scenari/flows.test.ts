@@ -149,7 +149,7 @@ describe('inbox pipeline', () => {
     expect((await bills(w)).map((b) => [b.dueDate, b.issueDate])).toEqual([[undefined, undefined]]);
   });
 
-  it('a name taken in the destination keeps the bill, the PDF in the inbox and the other file', async () => {
+  it('a name taken in the destination files the PDF under the next free name, the other file untouched (R502)', async () => {
     const w = await world();
     await w.putPdf('bolletta.pdf', '%PDF luce ottobre');
     const first = await readInbox(w.io());
@@ -163,14 +163,15 @@ describe('inbox pipeline', () => {
     const doc = must((await loadReviewDocs(w.io()))[0]);
     expect(await confirmDoc(w.io(), doc, { apartmentId: 'apt-1', corrections: {} })).toMatchObject({
       status: 'saved',
-      moved: false,
+      moved: true,
     });
     expect(text(w.fs.files.get(`${ROOT}/${filed}`))).toBe('someone else file');
-    expect(w.fs.files.get(`${INBOX}/bolletta.pdf`)).toEqual(original);
+    expect(w.fs.files.get(`${ROOT}/${filed.replace(/\.pdf$/u, ' (2).pdf')}`)).toEqual(original);
+    expect(w.fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(false);
   });
 
   // Current behaviour, open in R423: no warning for a second bill of the same period.
-  it('a second PDF for the same period is registered but left in the inbox, the filed copy untouched', async () => {
+  it('a second PDF for the same period is registered under the next free name, the filed copy untouched', async () => {
     const w = await world();
     await w.putPdf('a.pdf', '%PDF luce ottobre');
     const first = await readInbox(w.io());
@@ -180,9 +181,11 @@ describe('inbox pipeline', () => {
     await w.putPdf('b.pdf', '%PDF luce ottobre bis', 'riconosciuta', { amount: 9900 });
     const second = await readInbox(w.io());
     expect(second.registered).toHaveLength(1);
-    expect(second.skipped).toEqual([{ file: 'b.pdf', why: 'not-moved' }]);
+    expect(second.skipped).toEqual([]);
     expect(text(w.fs.files.get(filed))).toBe('%PDF luce ottobre');
-    expect(text(w.fs.files.get(`${INBOX}/b.pdf`))).toBe('%PDF luce ottobre bis');
+    expect(text(w.fs.files.get(filed.replace(/\.pdf$/u, ' (2).pdf')))).toBe(
+      '%PDF luce ottobre bis',
+    );
     expect(await bills(w)).toHaveLength(2);
   });
 

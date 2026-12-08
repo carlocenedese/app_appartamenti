@@ -34,6 +34,14 @@ Finder`) e non con l'app predefinita del suo tipo. Un percorso di rete di Window
 (`open_url`, `open_path`, `reveal_item_in_dir`) non sono raggiungibili dalla finestra, nessun
 permesso `opener:*` e nessun pacchetto npm.
 
+Spostare il PDF di una bolletta (piano 80, R504): il comando proprio `move_pdf` controlla l'origine
+come `open_path` (un `.pdf` che c'è, dentro l'ambito dopo aver risolto i link) e l'arrivo (un nome
+semplice `.pdf` in una cartella che c'è, dentro l'ambito; le cartelle le crea prima il plugin fs),
+legge il file e ne confronta lo SHA-256 (`sha2` `=0.10.9`, già nel `Cargo.lock`) con l'impronta
+della bolletta, prenota il nome con `create_new` e rinomina: mai sopra un altro file, niente
+cancellato (un rinomina fallito lascia il file vuoto, come `moveFile`). Lettura e spostamento
+avvengono in un comando solo; resta la finestra di pochi microsecondi tra la lettura e il rinomina.
+
 ## Permessi
 
 `apps/desktop/src-tauri/capabilities/default.json`:

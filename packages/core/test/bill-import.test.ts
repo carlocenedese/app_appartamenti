@@ -569,6 +569,57 @@ describe('importBill with filing (plan 78)', () => {
   });
 });
 
+describe('importBill never names a path another file holds (R502, plan 80)', () => {
+  const filing = {
+    folder: 'Esempio/03.Bollette',
+    dir: '01.2026-2027/02.Elettricità',
+    inbox: 'Casa_Nord/Da_smistare',
+  };
+  const OTHER = new TextEncoder().encode('%PDF altro file');
+  const apartment = { name: 'Appartamento Uno' };
+
+  /** The path the bill gets with nothing in the way, from a store of its own. */
+  async function proposed(withFiling: boolean): Promise<string> {
+    const { store, input, clock } = await setup();
+    await importBill(store, withFiling ? { ...input, filing } : input, 'u', clock, ids('p'));
+    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+    return bill?.filePath ?? '';
+  }
+  const at = (filePath: string, withFiling: boolean) =>
+    billFileMove(apartment, filePath, undefined, withFiling ? filing : {}).filed;
+
+  for (const withFiling of [true, false]) {
+    it(`takes the first free name «… (n).pdf» (${withFiling ? 'bills folder' : 'old place'})`, async () => {
+      const name = await proposed(withFiling);
+      const { store, input, clock } = await setup();
+      store.putBytes(at(name, withFiling), OTHER);
+      store.putBytes(at(name.replace(/\.pdf$/u, ' (2).pdf'), withFiling), OTHER);
+      await importBill(store, withFiling ? { ...input, filing } : input, 'u', clock, ids('a'));
+      const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+      expect(bill?.filePath).toBe(name.replace(/\.pdf$/u, ' (3).pdf'));
+    });
+  }
+
+  it('keeps the name when the file there is this same PDF, or nothing is there', async () => {
+    const name = await proposed(true);
+    const same = await setup();
+    same.store.putBytes(at(name, true), PDF);
+    await importBill(same.store, { ...same.input, filing }, 'u', same.clock, ids('a'));
+    expect((await loadAll(same.store, 'bill', BillSchema)).records[0]?.filePath).toBe(name);
+  });
+
+  it('leaves the name of one document of a file with several as it was', async () => {
+    const { store, input, clock } = await setup();
+    const part = reading(input.result.fileHash, { pageRange: [1, 1] });
+    const alone = await setup();
+    await importBill(alone.store, { ...alone.input, result: part }, 'u', alone.clock, ids('p'));
+    const name = (await loadAll(alone.store, 'bill', BillSchema)).records[0]?.filePath ?? '';
+    store.putBytes(at(name, false), OTHER);
+    await importBill(store, { ...input, result: part }, 'u', clock, ids('a'));
+    expect((await loadAll(store, 'bill', BillSchema)).records[0]?.filePath).toBe(name);
+  });
+});
+
 describe('importBill and the consumption alarm (plan 19, R330)', () => {
   // The bill read: 2025-12-01..2026-01-31, 140.0 kWh; the year before 100 kWh, same amount.
   async function withHistory() {

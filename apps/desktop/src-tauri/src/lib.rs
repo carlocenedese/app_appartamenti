@@ -1,3 +1,4 @@
+mod move_pdf;
 mod open_file;
 mod python_reader;
 
@@ -150,12 +151,32 @@ async fn open_path(app: tauri::AppHandle, path: String) -> Result<(), serde_json
     .map_err(|error| error.to_value())
 }
 
+/// Moves the PDF of a bill (plan 80, R502): only when the file at `from` is the PDF of
+/// `file_hash`, never over another file, both ends in the file scope (`move_pdf::move_checked`).
+/// Resolves with `moved`, `not-the-file`, `file-exists` or `reserved-left`.
+#[tauri::command]
+async fn move_pdf(
+    app: tauri::AppHandle,
+    from: String,
+    to: String,
+    file_hash: String,
+) -> Result<String, serde_json::Value> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let scope = app.try_fs_scope().ok_or(ReadError::Internal)?;
+        let allowed = |p: &Path| scope.is_allowed(p);
+        move_pdf::move_checked(&from, &to, &file_hash, &allowed).map(|m| m.code().to_owned())
+    })
+    .await
+    .unwrap_or(Err(ReadError::Internal))
+    .map_err(|error| error.to_value())
+}
+
 /// Starts the window. The folder dialog adds the picked folder to the file plugin's scope at
 /// runtime and persisted-scope restores it after a restart (docs/rules/disco-app.md); it is
 /// registered after the file plugin, whose scope it reads at setup. The updater checks for a new
 /// version (the app's only network call) and the process plugin restarts after installing it.
 /// `read_bill_pdf` (plan 23), `read_statement_table` (plan 71), `read_file_text` (plan 76) and
-/// `open_path` (plan 79) are the app's own commands.
+/// `open_path` (plan 79) and `move_pdf` (plan 80) are the app's own commands.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -168,7 +189,8 @@ pub fn run() {
             read_bill_pdf,
             read_statement_table,
             read_file_text,
-            open_path
+            open_path,
+            move_pdf
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
