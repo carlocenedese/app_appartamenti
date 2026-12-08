@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BillSchema,
+  hashBytes,
   MalformedJsonError,
   StaleWriteError,
   createWorkspace,
@@ -538,5 +539,25 @@ describe('TauriStore.relativePath (plan 74)', () => {
     expect(mac.relativePath('/Users/u/Altro/x')).toBeUndefined();
     const win = new TauriStore('C:\\Users\\u\\Gruppo', new MemoryFs());
     expect(win.relativePath('c:\\users\\u\\gruppo\\Casa\\Affitti')).toBe('Casa/Affitti');
+  });
+});
+
+describe('TauriStore: moveFiled (plan 80, R502)', () => {
+  it('moves only the PDF of the hash, making its folders, never over another file', async () => {
+    const fs = new MemoryFs();
+    fs.dirs.add('/r');
+    const store = new TauriStore('/r', fs);
+    const pdf = new TextEncoder().encode('%PDF uno');
+    const hash = await hashBytes(pdf);
+    fs.put('/r/In/a.pdf', pdf);
+    fs.put('/r/In/altro.pdf', 'altro');
+    fs.put('/r/Dest/b.pdf', 'due');
+    expect(await store.moveFiled('In/altro.pdf', 'Nuova/x.pdf', hash)).toBe('not-the-file');
+    expect(fs.files.has('/r/In/altro.pdf')).toBe(true);
+    expect(await store.moveFiled('In/a.pdf', 'Dest/b.pdf', hash)).toBe('file-exists');
+    expect(new TextDecoder().decode(fs.files.get('/r/Dest/b.pdf'))).toBe('due');
+    expect(await store.moveFiled('In/a.pdf', 'Nuova/c.pdf', hash)).toBe('moved');
+    expect(fs.files.get('/r/Nuova/c.pdf')).toEqual(pdf);
+    expect(await store.moveFiled('In/a.pdf', 'Nuova/d.pdf', hash)).toBe('missing');
   });
 });

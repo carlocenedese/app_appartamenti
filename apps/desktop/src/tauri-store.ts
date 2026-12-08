@@ -7,6 +7,7 @@
  * adds the picked folder, recursively, to the file plugin's scope at runtime, and the
  * persisted-scope plugin restores it after a restart.
  */
+import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import {
   exists,
@@ -39,6 +40,15 @@ export interface FsBackend {
   exists(path: string): Promise<boolean>;
   /** Creates the file with these bytes; fails, writing nothing, when anything is at `path`. */
   writeNew(path: string, bytes: Uint8Array): Promise<void>;
+  /**
+   * Plan 80 (R502): moves the PDF `from` to `to`, whose folder exists, only when its SHA-256 is
+   * `fileHash`, reading and moving in one step; never over another file.
+   */
+  moveIfHash(
+    from: string,
+    to: string,
+    fileHash: string,
+  ): Promise<'moved' | 'not-the-file' | 'file-exists' | 'reserved-left'>;
 }
 
 /** The real backend: the Tauri file plugin. */
@@ -52,6 +62,8 @@ export const tauriFsBackend: FsBackend = {
   exists: (path) => exists(path),
   // R403: opened with `create_new` (O_EXCL), never over an existing file.
   writeNew: (path, bytes) => writeFile(path, bytes, { createNew: true }),
+  // The app's own command (plan 80): the file plugin cannot read and move in one step.
+  moveIfHash: (from, to, fileHash) => invoke('move_pdf', { from, to, fileHash }),
 };
 
 /**
@@ -342,6 +354,33 @@ export class TauriStore implements Store {
       return 'reserved-left';
     }
     return 'moved';
+  }
+
+  /**
+   * Plan 80 (R502): as `moveFile`, for the PDF of a bill: moved only when the file at `from` is
+   * the PDF of `fileHash` (`not-the-file` otherwise), read and moved in one step by the backend.
+   * The folders of `to` are made first, so a refused move may leave a new empty folder.
+   */
+  async moveFiled(
+    from: string,
+    to: string,
+    fileHash: string,
+  ): Promise<
+    'moved' | 'missing' | 'not-the-file' | 'file-exists' | 'bad-default-folder' | 'reserved-left'
+  > {
+    const source = await this.locate(from);
+    if (!(await this.fs.exists(source.file))) return 'missing';
+    const problem = await this.newFileProblem(to);
+    if (problem !== undefined) return problem;
+    const { rel, file } = await this.locate(to);
+    try {
+      await this.fs.mkdir(file.slice(0, file.lastIndexOf(this.sep)));
+    } catch (error) {
+      if ((await this.newFileProblem(to)) === 'bad-default-folder') return 'bad-default-folder';
+      // No `cause`: the plugin's message has the absolute path.
+      throw new FileAccessError(rel, accessCode(error));
+    }
+    return this.fs.moveIfHash(source.file, file, fileHash);
   }
 
   /**

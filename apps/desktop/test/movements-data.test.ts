@@ -22,6 +22,7 @@ import {
   confirmTenantPayment,
   excludeAll,
   loadMovements,
+  loadMovementsPage,
   monthsFor,
   reconcileMessage,
 } from '../src/movements-data';
@@ -962,6 +963,24 @@ describe('an outgoing to classify (plan 48)', () => {
     });
   });
 
+  it('lists an outgoing classified «Utenze» without a bill as a missing document (plan 80)', async () => {
+    await debit('tx-firm', '2026-11-13', -12000, FIRM);
+    // Paid from the account of apartment 1 for apartment 2: the notice names where it goes.
+    await confirmExpense(io(), await expense('tx-firm'), {
+      kind: 'utenze',
+      apartmentId: 'apt-2',
+      rememberRule: false,
+      f24: false,
+    });
+    const page = await loadMovementsPage(io());
+    if (page === 'refused') throw new Error('refused');
+    expect(page.rows.some((r) => r.transactionId === 'tx-firm')).toBe(false);
+    expect(page.missing).toEqual([
+      expect.objectContaining({ transactionId: 'tx-firm', date: '2026-11-13', amount: -12000 }),
+    ]);
+    expect(page.missing[0]?.apartmentName).toBe('Appartamento Due');
+  });
+
   it('a later classification that changed the rule holds the first one, in the ordinary words', async () => {
     await debit('tx-firm', '2026-11-13', -12000, FIRM);
     const pick = (kind: 'altro' | 'utenze') => ({
@@ -1042,6 +1061,9 @@ describe('an outgoing to classify (plan 48)', () => {
       reason: 'classified',
       replacesClass: true,
     });
+    // With «Abbina» on its row it is not also a missing document (plan 80).
+    const page = await loadMovementsPage(io());
+    expect(page !== 'refused' && page.missing).toEqual([]);
     expect(await confirmBill(io(), row)).toEqual({ status: 'done' });
     expect(await rowOf('tx-luce')).toBeUndefined();
     // «Annulla» gives the class back.

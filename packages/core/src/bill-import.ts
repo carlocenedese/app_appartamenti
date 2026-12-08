@@ -117,6 +117,33 @@ export async function holdsFile(
   }
 }
 
+/**
+ * R502 (plan 80): the path of a whole-file bill, never one another file holds. `filePath` when
+ * nothing is at its place, or this PDF (`fileHash`) is; else the first free `<name> (n).pdf`.
+ * A place that cannot be read counts as free: the move then says it was not moved.
+ * shortcut: at most 99 tries, then the name proposed; upgrade if a folder ever holds that many.
+ */
+async function freeFilePath(
+  store: Pick<Store, 'readBytes'>,
+  apartment: Pick<Apartment, 'name'>,
+  bill: { filePath: string; folder?: string },
+  fileHash: string,
+): Promise<string> {
+  const stem = bill.filePath.replace(/\.pdf$/iu, '');
+  for (let n = 1; n < 100; n += 1) {
+    const filePath = n === 1 ? bill.filePath : `${stem} (${String(n)}).pdf`;
+    const { filed } = billFileMove(apartment, filePath, undefined, bill);
+    let bytes: Uint8Array;
+    try {
+      bytes = await store.readBytes(filed);
+    } catch {
+      return filePath;
+    }
+    if ((await hashBytes(bytes)) === fileHash) return filePath;
+  }
+  return bill.filePath;
+}
+
 /** Plan 78: where the caller files a bill; `dir` is relative to `folder`. */
 export interface BillFiling {
   folder: string;
@@ -213,6 +240,8 @@ async function registeredFrom(store: Store, fileHash: string) {
  *   operation `document.review`, or, when a live one of the same file, pages and apartment is
  *   there, nothing is written (idempotent);
  * - with `manual`, `registerProposal` in mode `manual` (`confermata`).
+ *
+ * A whole-file bill never names a path another file holds (`freeFilePath`, R502).
  *
  * Undo with `undoBillImport`.
  */
@@ -353,11 +382,23 @@ export async function importBill(
             ),
           }
         : proposal;
+  const placed =
+    filed.kind === 'bill' &&
+    filed.bill.filePath !== undefined &&
+    fileDocumentOf(asRead) === undefined
+      ? {
+          ...filed,
+          bill: {
+            ...filed.bill,
+            filePath: await freeFilePath(store, apartment, filed.bill, result.fileHash),
+          },
+        }
+      : filed;
   const register = async (how: 'auto' | 'manual'): Promise<ImportBillResult> => {
     const written = await registerProposal(
       store,
       {
-        proposal: filed,
+        proposal: placed,
         result: asRead,
         bytes,
         profileId,

@@ -10,6 +10,7 @@ import {
   SettlementInputError,
   UNVERIFIED,
   UnreadableRecordsError,
+  billFileMove,
   calcConguaglio,
   excelItems,
   expectedDebit,
@@ -27,6 +28,7 @@ import type {
   Store,
   YearMonth,
 } from '@bollette/core';
+import type { FiledDocument } from './open-file';
 
 /**
  * `paid`: counted, debited as the document; `different`: counted with another amount, or an
@@ -52,6 +54,11 @@ export interface BillRow {
   /** What was debited, only when it differs from `amount`. */
   debited?: Cents;
   state: BillState;
+  /**
+   * Plan 80: the PDF where Robin filed a bill (`billFileMove`); none for an instalment or one
+   * document of a file with several.
+   */
+  document?: FiledDocument;
 }
 
 export interface BillsList {
@@ -136,6 +143,15 @@ export function billsList(input: ConguaglioInput, result: ConguaglioResult): Bil
     amount: expectedDebit(bill),
     ...(bill.dueDate === undefined ? {} : { dueDate: bill.dueDate }),
     ...stateOf('bill', bill.id, expectedDebit(bill)),
+    // One document of a file with several never moves (R315): nothing filed to open.
+    ...(bill.fileDocument === undefined
+      ? {
+          document: {
+            path: billFileMove(apartment, bill.filePath, bill.originalName, bill).filed,
+            fileHash: bill.fileHash,
+          },
+        }
+      : {}),
   });
   const instalmentRow = (i: Instalment): BillRow => ({
     itemType: 'instalment',

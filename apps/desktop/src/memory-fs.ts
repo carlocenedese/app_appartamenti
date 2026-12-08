@@ -1,3 +1,4 @@
+import { hashBytes } from '@bollette/core';
 import type { FsBackend } from './tauri-store';
 
 /**
@@ -78,6 +79,18 @@ export class MemoryFs implements FsBackend {
 
   async exists(path: string): Promise<boolean> {
     return this.files.has(path) || this.dirs.has(path);
+  }
+
+  async moveIfHash(
+    from: string,
+    to: string,
+    fileHash: string,
+  ): Promise<'moved' | 'not-the-file' | 'file-exists'> {
+    if (!this.dirs.has(this.parent(to))) throw new Error(`failed to open file at path: ${to}`);
+    if ((await hashBytes(this.file(from))) !== fileHash) return 'not-the-file';
+    if (await this.exists(to)) return 'file-exists';
+    await this.rename(from, to);
+    return 'moved';
   }
 
   async writeNew(path: string, bytes: Uint8Array): Promise<void> {

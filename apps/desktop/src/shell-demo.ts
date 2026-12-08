@@ -1095,11 +1095,16 @@ export async function showShellDemo(): Promise<void> {
             : pickFolderActions('bills', apartmentId, found?.path, reload, found?.there === false);
         // «Apri» on the bills folder chosen, when it is on the disk.
         const open = found?.there === true ? openAt(found.path) : undefined;
+        // «Documento» (plan 80): only the PDF Robin filed, checked by its hash (R502).
+        const by = opener;
         renderBills(
           outlet,
           state,
           folder === undefined || open === undefined ? folder : { ...folder, open },
           inboxPath === undefined ? undefined : openAt(inboxPath),
+          io === undefined || by === undefined
+            ? undefined
+            : (document: FiledDocument) => opened(by.openFiled(io.store, document)),
         );
       });
     };
@@ -2049,7 +2054,7 @@ export async function showShellDemo(): Promise<void> {
       return;
     }
     void import('./movements-data').then(async (m) => {
-      const rows = await m.loadMovements(io).catch((): 'failed' => 'failed');
+      const page = await m.loadMovementsPage(io).catch((): 'failed' => 'failed');
       if (mine !== movementsTurn || !content.isConnected) return;
       content.inert = false;
       // Only the last drawing of a reload takes the focus (as `afterAction`).
@@ -2057,12 +2062,12 @@ export async function showShellDemo(): Promise<void> {
         movementsFocus = false;
         heading.focus({ preventScroll: kept });
       }
-      if (rows === 'refused' || rows === 'failed') {
+      if (page === 'refused' || page === 'failed') {
         content.replaceChildren(
           el(
             'p',
             'banner-error',
-            rows === 'refused'
+            page === 'refused'
               ? 'I movimenti si rivedono quando la cartella è a posto: guarda il suo stato.'
               : 'Non è stato possibile leggere i movimenti.',
           ),
@@ -2071,7 +2076,7 @@ export async function showShellDemo(): Promise<void> {
       }
       const core = await import('@bollette/core');
       renderMovements(content, {
-        rows,
+        ...page,
         monthsFor: (row, tenantId) => m.monthsFor(io, row, tenantId),
         partsOf: (months, chosen, amount) => core.rentParts(months, chosen, amount),
         onConfirmMonths: (row, choice) => m.confirmMonths(io, row, choice),

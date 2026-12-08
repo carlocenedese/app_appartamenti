@@ -33,6 +33,10 @@
 .bill-text .list-title-plain {
   font-weight: var(--peso-forte);
 }
+/* «Documento» (plan 80): a link under the months, as wide as its word. */
+.bill-text .btn-link {
+  align-self: flex-start;
+}
 
 /* The kind of a bill: its icon on its tint (REGOLE §1, «categoria»). */
 .bill-category {

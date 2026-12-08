@@ -212,7 +212,7 @@ export async function confirmDoc(
   const { filed } = billFileMove(apartment, bill.filePath, bill.originalName, bill);
   let moved = false;
   try {
-    moved = (await store.moveFile(doc.path, filed)) === 'moved';
+    moved = (await store.moveFiled(doc.path, filed, bill.fileHash)) === 'moved';
   } catch {
     // Registered all the same: the screen says the PDF stayed in Da_smistare.
   }

@@ -22,6 +22,7 @@ import type {
 } from '@bollette/core';
 import type {
   ConfirmResult,
+  MissingDocument,
   MovementRow,
   TenantPaymentChoice,
   TenantPaymentKind,
@@ -32,6 +33,8 @@ import { day, el, monthName } from './view-util';
 
 export interface MovementsInput {
   rows: readonly MovementRow[];
+  /** Plan 80: the outgoings without their document (`missingDocument`), a notice with no action. */
+  missing?: readonly MissingDocument[];
   /** The months of a transfer for a tenant (R4, plan 33). */
   monthsFor: (
     row: MovementRow,
@@ -195,14 +198,43 @@ function status(label: string, kind: Exclude<SignKind, 'dash'> = 'todo'): HTMLEl
   return node;
 }
 
+/** «Documento mancante» (R-G19): what the core lists, only to read; nothing to do here. */
+function missingNotice(missing: readonly MissingDocument[]): HTMLElement[] {
+  if (missing.length === 0) return [];
+  const box = el('section', 'missing-note');
+  box.setAttribute('aria-label', 'Documento mancante');
+  const list = el('ul', 'missing-documents');
+  for (const m of missing) {
+    list.append(
+      el(
+        'li',
+        '',
+        `${day(m.date)} · ${m.apartmentName} · ${formatEuro(m.amount)} · ${m.description}`,
+      ),
+    );
+  }
+  box.append(
+    el(
+      'p',
+      '',
+      missing.length === 1
+        ? 'Un’uscita classificata «Utenze» o «Condominio» non ha ancora la sua bolletta o rata: non conta nel conguaglio finché il documento non arriva ed è abbinato.'
+        : `${String(missing.length)} uscite classificate «Utenze» o «Condominio» non hanno ancora la loro bolletta o rata: non contano nel conguaglio finché il documento non arriva ed è abbinato.`,
+    ),
+    list,
+  );
+  return [box];
+}
+
 export function renderMovements(outlet: HTMLElement, input: MovementsInput): void {
   const { rows } = input;
+  const notice = missingNotice(input.missing ?? []);
   const selected = new Set<string>();
   const problem = el('p', 'banner-error');
   problem.setAttribute('role', 'alert');
 
   if (rows.length === 0) {
-    outlet.replaceChildren(el('p', 'muted', 'Nessun movimento da rivedere qui.'));
+    outlet.replaceChildren(...notice, el('p', 'muted', 'Nessun movimento da rivedere qui.'));
     return;
   }
 
@@ -477,6 +509,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
   wrap.append(table);
 
   outlet.replaceChildren(
+    ...notice,
     bar,
     problem,
     wrap,

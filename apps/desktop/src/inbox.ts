@@ -25,7 +25,7 @@ import { day } from './view-util';
 /** The store of the app, with the two file operations of the reading. */
 export type InboxStore = Pick<
   TauriStore,
-  'list' | 'readBytes' | 'moveFile' | 'absolutePath' | 'listFolders' | 'makeFolder'
+  'list' | 'readBytes' | 'moveFiled' | 'absolutePath' | 'listFolders' | 'makeFolder'
 > &
   Parameters<typeof importBill>[0];
 
@@ -181,7 +181,8 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
         const { filed } = billFileMove(apartment, bill.filePath, bill.originalName, bill);
         let moved;
         try {
-          moved = await store.moveFile(path, filed);
+          // Only this PDF, read and moved in one step (R502): never a file put there since.
+          moved = await store.moveFiled(path, filed, bill.fileHash);
         } catch {
           moved = 'failed';
         }

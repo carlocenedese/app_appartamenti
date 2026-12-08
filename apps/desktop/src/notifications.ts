@@ -379,7 +379,7 @@ function renameOf(operation: {
  * automatic run, or a write by hand (`BY_HAND`).
  */
 export async function undoAutomatic(
-  store: Store & Pick<TauriStore, 'moveFile'>,
+  store: Store & Pick<TauriStore, 'moveFile' | 'moveFiled'>,
   operationId: string,
   who: { profileId: string; clock: () => string; newId: () => string },
 ): Promise<UndoAutomaticResult> {
@@ -585,14 +585,15 @@ export async function undoAutomatic(
   if (apartment === undefined) return 'undone-not-moved';
   const { filed, inbox } = billFileMove(apartment, bill.filePath, bill.originalName, bill);
   try {
-    // Only the PDF Robin filed goes back, never a file that had its name first (R502).
-    // shortcut: read then move is not one step; a file swapped in between still moves. Upgrade
-    // with a Rust move that checks the hash, if it ever matters.
-    if (!(await holdsFile(store, filed, bill.fileHash))) {
+    // Only the PDF Robin filed goes back, never a file that had its name first (R502): read and
+    // moved in one step (plan 80).
+    const moved = await store.moveFiled(filed, inbox, bill.fileHash);
+    if (moved === 'moved') return 'undone';
+    // Not its PDF there, or nothing, or (R502) another file at the place a bill recorded before
+    // plan 80 names: the PDF may never have left Da_smistare.
+    if (moved === 'not-the-file' || moved === 'missing' || moved === 'file-exists') {
       return (await holdsFile(store, inbox, bill.fileHash)) ? 'undone' : 'undone-not-moved';
     }
-    const moved = await store.moveFile(filed, inbox);
-    if (moved === 'moved') return 'undone';
     return moved === 'reserved-left' ? 'undone-empty-left' : 'undone-not-moved';
   } catch {
     // The registration is undone already: say where the PDF is, not «riprova».

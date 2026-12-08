@@ -4859,8 +4859,10 @@ describe('pnpm estratti bolletta, annulla-bolletta e cruscotto (piano 15)', () =
       '30',
       '--conferma',
     ]);
-    expect([taken.json.status, taken.json.file]).toEqual(['confermata', 'target-exists']);
-    expect([existsSync(inbox), readFileSync(moved, 'utf8')]).toEqual([true, 'già qui']);
+    // R502 (plan 80): the bill takes the next free name, the file already there stays.
+    expect([taken.json.status, taken.json.file]).toEqual(['confermata', 'moved']);
+    expect([existsSync(inbox), readFileSync(moved, 'utf8')]).toEqual([false, 'già qui']);
+    expect(existsSync(moved.replace(/\.pdf$/u, ' (2).pdf'))).toBe(true);
   });
 });
 

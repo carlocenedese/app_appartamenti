@@ -13,6 +13,7 @@ import {
   saveBillsFolder,
   undoBillImport,
   BillSchema,
+  billFileMove,
   loadAll,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
@@ -211,7 +212,7 @@ describe('readInbox', () => {
     expect(kinds.filter((k) => k === 'bill.register-auto')).toHaveLength(1);
   });
 
-  it('keeps the PDF where it is when something is already where it should go', async () => {
+  it('files a copy under the next free name when another file is where it should go', async () => {
     await putPdf('bolletta.pdf', '%PDF luce ottobre');
     // Register once to know the destination, then put a file there and read a copy.
     const first = await run();
@@ -233,12 +234,11 @@ describe('readInbox', () => {
       ),
     );
     const second = await run();
-    expect(second).toMatchObject({
-      status: 'read',
-      skipped: [{ file: 'altra.pdf', why: 'not-moved' }],
-    });
-    expect(fs.files.has(`${INBOX}/altra.pdf`)).toBe(true);
-    // The undo never moves the file that was already there: the PDF never left Da_smistare.
+    // R502, plan 80: the bill never names the path of the file already there.
+    expect(second).toMatchObject({ status: 'read', skipped: [] });
+    expect(second.registered[0]?.filedTo).toBe(filed.replace(/\.pdf$/u, ' (2).pdf'));
+    expect(fs.files.has(`${INBOX}/altra.pdf`)).toBe(false);
+    // The undo brings back its own PDF and leaves the file that was already there.
     const opId = second.status === 'read' ? (second.registered[0]?.operationId ?? '') : '';
     expect(await undoAutomatic(store, opId, who)).toBe('undone');
     expect(new TextDecoder().decode(fs.files.get(`${ROOT}/${filed}`))).toBe('%PDF luce ottobre');
@@ -265,11 +265,13 @@ describe('readInbox', () => {
     );
     const second = await run();
     if (second.status !== 'read') throw new Error(second.status);
-    // The person takes the PDF that stayed in Da_smistare somewhere else, then undoes.
-    fs.files.delete(`${INBOX}/altra.pdf`);
+    // Another file takes the place of the PDF filed, then the person undoes.
+    const copy = second.registered[0]?.filedTo ?? '';
+    fs.put(`${ROOT}/${copy}`, 'un altro file');
     expect(await undoAutomatic(store, second.registered[0]?.operationId ?? '', who)).toBe(
       'undone-not-moved',
     );
+    expect(new TextDecoder().decode(fs.files.get(`${ROOT}/${copy}`))).toBe('un altro file');
     expect(new TextDecoder().decode(fs.files.get(`${ROOT}/${filed}`))).toBe('%PDF luce ottobre');
     expect(fs.files.has(`${INBOX}/altra.pdf`)).toBe(false);
   });
@@ -299,7 +301,7 @@ describe('readInbox, the hard cases', () => {
   it('keeps the registration and says so when the PDF cannot be moved', async () => {
     await putPdf('bolletta.pdf', '%PDF luce ottobre');
     const failing = Object.assign(Object.create(store) as TauriStore, {
-      moveFile: () => Promise.reject(new Error('EBUSY')),
+      moveFiled: () => Promise.reject(new Error('EBUSY')),
     });
     const result = await readInbox({ store: failing, readPdf, profileId: 'u-1', clock, newId });
     expect(result).toMatchObject({
@@ -308,12 +310,16 @@ describe('readInbox, the hard cases', () => {
     });
     expect(result.registered[0]?.filedTo).toBeUndefined();
     expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
+    // Its undo finds the PDF still in Da_smistare: undone, nothing to move (plan 80).
+    const opId = result.registered[0]?.operationId ?? '';
+    expect(await undoAutomatic(store, opId, { profileId: 'u-1', clock, newId })).toBe('undone');
+    expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
   });
 
   it('says where an empty file was left when the move failed half way', async () => {
     await putPdf('bolletta.pdf', '%PDF luce ottobre');
     const half = Object.assign(Object.create(store) as TauriStore, {
-      moveFile: () => Promise.resolve('reserved-left' as const),
+      moveFiled: () => Promise.resolve('reserved-left' as const),
     });
     const result = await readInbox({ store: half, readPdf, profileId: 'u-1', clock, newId });
     expect(result.registered[0]?.emptyFileAt?.startsWith(`${FOLDER}/`)).toBe(true);
@@ -453,10 +459,28 @@ describe('recentOperations and undoAutomatic', () => {
     await putPdf('bolletta.pdf', '%PDF luce ottobre');
     const read = await run();
     const half = Object.assign(Object.create(store) as TauriStore, {
-      moveFile: () => Promise.resolve('reserved-left' as const),
+      moveFiled: () => Promise.resolve('reserved-left' as const),
     });
     expect(await undoAutomatic(half, read.registered[0]?.operationId ?? '', who)).toBe(
       'undone-empty-left',
+    );
+  });
+
+  it('undoes an old bill whose path holds another file, its PDF still in Da_smistare (R502)', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    // As a bill recorded before plan 80: the move found the name taken and the PDF stayed.
+    const taken = Object.assign(Object.create(store) as TauriStore, {
+      moveFiled: () => Promise.resolve('file-exists' as const),
+    });
+    const read = await readInbox({ store: taken, readPdf, profileId: 'u-1', clock, newId });
+    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+    if (bill === undefined) throw new Error('no bill');
+    const filed = billFileMove({ name: 'Appartamento Uno' }, bill.filePath, undefined, bill).filed;
+    fs.put(`${ROOT}/${filed}`, 'un altro file con lo stesso nome');
+    expect(await undoAutomatic(store, read.registered[0]?.operationId ?? '', who)).toBe('undone');
+    expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
+    expect(new TextDecoder().decode(fs.files.get(`${ROOT}/${filed}`))).toBe(
+      'un altro file con lo stesso nome',
     );
   });
 
@@ -640,7 +664,7 @@ describe("the owners' bills folder (plan 78)", () => {
     expect(fs.files.has(`${INBOX}/b.pdf`)).toBe(true);
   });
 
-  it('keeps the PDF where it is when its name is taken in the year folder', async () => {
+  it('files under the next free name when its name is taken in the year folder (R502)', async () => {
     await store.makeFolder(BILLS);
     await choose();
     await putPdf('bolletta.pdf', '%PDF luce ottobre');
@@ -656,8 +680,27 @@ describe("the owners' bills folder (plan 78)", () => {
     );
     const second = await run();
     expect(second.registered).toHaveLength(1);
-    expect(second.skipped).toContainEqual({ file: 'altra.pdf', why: 'not-moved' });
-    expect(fs.files.has(`${INBOX}/altra.pdf`)).toBe(true);
+    // The undone PDF back in Da_smistare is the same bill again; nothing is left not moved.
+    expect(second.skipped).toEqual([{ file: 'bolletta.pdf', why: 'duplicate' }]);
+    // The bill names where its PDF is, never the other file (plan 80).
+    expect(second.registered[0]?.filedTo).toBe(filed.replace(/\.pdf$/u, ' (2).pdf'));
+    expect(new TextDecoder().decode(fs.files.get(`${ROOT}/${filed}`))).toBe(
+      'un altro file con lo stesso nome',
+    );
+    expect(fs.files.has(`${INBOX}/altra.pdf`)).toBe(false);
+  });
+
+  it('never moves a file put in the place of the PDF before the move (R502)', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const swapped = Object.assign(Object.create(store) as TauriStore, {
+      moveFiled: (from: string, to: string, hash: string) => {
+        fs.put(`${ROOT}/${from}`, 'scambiato');
+        return store.moveFiled(from, to, hash);
+      },
+    });
+    const result = await readInbox({ store: swapped, readPdf, profileId: 'u-1', clock, newId });
+    expect(result.skipped).toEqual([{ file: 'bolletta.pdf', why: 'not-moved' }]);
+    expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
   });
 
   it('files as before, making nothing, when the bills folder is gone from the disk', async () => {

@@ -2,8 +2,9 @@
  * «Bollette» of an apartment (Figma 07 and 07b, plan 37): the box with the amounts of the
  * documents, the filters «Tipologia» and «Stato», and one row for each bill or instalment of the
  * settlement period, most recent first. A view over `billsList`: it formats, it computes nothing.
- * «Apri la cartella Da_smistare» opens it with the system app (plan 79, inside the app only).
- * Left out until there is somewhere to go: «Aggiungi bolletta» and the menu of each row (plan 37).
+ * «Apri la cartella Da_smistare» opens it with the system app (plan 79, inside the app only), and
+ * «Documento» the PDF of a bill (plan 80). Left out: «Aggiungi bolletta» (a question for user1,
+ * R504) and the menu of each row (plan 37).
  */
 import { formatEuro, monthRangeLabel } from '@bollette/core';
 import type { CostCategory } from '@bollette/core';
@@ -16,6 +17,7 @@ import type { Signed } from './signs';
 import type { BillRow, BillState, BillsList } from './bills-data';
 import { billsFolderField } from './rent-folder';
 import type { RentFolderActions } from './rent-folder';
+import type { FiledDocument } from './open-file';
 import { button, day, el, monthName, monthOnly } from './view-util';
 
 export type BillsState =
@@ -123,7 +125,9 @@ export function categoryTile(word: string, name: string): HTMLElement {
 export const categoryIcon = (category: CostCategory): HTMLElement =>
   categoryTile(...CATEGORIES[category]);
 
-function rowOf(row: BillRow): HTMLElement {
+type OpenDocument = (document: FiledDocument) => void;
+
+function rowOf(row: BillRow, openDocument?: OpenDocument): HTMLElement {
   const tr = el('tr');
   const what = el('td');
   const cell = el('span', 'bill-cell');
@@ -132,6 +136,13 @@ function rowOf(row: BillRow): HTMLElement {
     el('span', 'list-title-plain', billTitle(row)),
     el('span', 'list-detail', monthRangeLabel(row.from, row.to)),
   );
+  const { document } = row;
+  if (document !== undefined && openDocument !== undefined) {
+    const show = button('Documento', () => openDocument(document));
+    show.className = 'btn-link';
+    show.setAttribute('aria-label', `Documento: ${billTitle(row)}`);
+    text.append(show);
+  }
   cell.append(categoryIcon(row.category), text);
   what.append(cell);
   const amount = el('td', 'num');
@@ -166,7 +177,7 @@ export function select(
 
 const count = (n: number): string => `${String(n)} ${n === 1 ? 'bolletta' : 'bollette'}`;
 
-function listOf(list: BillsList): HTMLElement[] {
+function listOf(list: BillsList, openDocument?: OpenDocument): HTMLElement[] {
   let category = '';
   let state = '';
   const body = el('tbody');
@@ -179,7 +190,7 @@ function listOf(list: BillsList): HTMLElement[] {
     const rows = list.rows.filter(
       (r) => (category === '' || r.category === category) && (state === '' || r.state === state),
     );
-    body.replaceChildren(...rows.map(rowOf));
+    body.replaceChildren(...rows.map((r) => rowOf(r, openDocument)));
     shown.textContent = count(rows.length);
     wrap.hidden = rows.length === 0;
     empty.hidden = rows.length > 0;
@@ -256,6 +267,8 @@ export function renderBills(
   state: BillsState,
   folder?: RentFolderActions,
   openInbox?: () => void,
+  /** «Documento» on a bill (plan 80); absent with the fixed data and the trial folder. */
+  openDocument?: OpenDocument,
 ): void {
   outlet.classList.add('bills');
   if (state.kind === 'loading') outlet.setAttribute('aria-busy', 'true');
@@ -318,5 +331,5 @@ export function renderBills(
       ? 'Ordinate dalla più recente. Le annualità precedenti sono nello Storico.'
       : 'Ordinate dalla più recente.',
   );
-  outlet.replaceChildren(...field, chip, box(list, annual), ...listOf(list), note);
+  outlet.replaceChildren(...field, chip, box(list, annual), ...listOf(list, openDocument), note);
 }
