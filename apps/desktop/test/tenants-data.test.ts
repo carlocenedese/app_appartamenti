@@ -160,6 +160,9 @@ describe('loadTenantsData', () => {
     expect(docs.get('t3')).toEqual(['modulo', 'contratto', 'registrazione']);
     // No folder of the stay: nothing is said.
     expect(docs.get('t4')).toBeUndefined();
+    // A folder remembered but no longer on the disk: nothing is said either (R499).
+    put('tenantFolder', { id: 'n4', apartmentId: 'a1', path: 'Affitti/n4' });
+    expect((await rows()).get('t4')).toBeUndefined();
     fs.dirs.add(`${ROOT}/Affitti/2025-2026`);
     fs.dirs.add(`${ROOT}/Affitti/2025-2026/Contratto`);
     fs.put(`${ROOT}/Affitti/2025-2026/Contratto/20250915_Marco__contratto.docx`, 'doc');

@@ -400,8 +400,11 @@ export async function stayDocuments(
   for (const stay of stays) {
     const record = records.find((r) => r.id === stay.id);
     if (record === undefined || stay.deleted === true) continue;
-    // As «modulo firmato mancante» reads it (`foldersInCourse`): a folder not there lists empty.
-    const names = await store.list(record.path).catch(() => undefined);
+    // A folder not there or not readable says nothing (R499).
+    const names =
+      'listFolders' in store
+        ? await namesOnDisk(store as SettlementIo['store'], record.path)
+        : await store.list(record.path).catch(() => undefined);
     if (names === undefined) continue;
     const contractFile =
       rent === undefined ? undefined : await contractIn(leaseYearFolder(apartment, stay.from));

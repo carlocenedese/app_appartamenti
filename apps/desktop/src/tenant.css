@@ -275,6 +275,9 @@ button.month-tile:hover {
   flex-direction: column;
   gap: var(--spazio-24);
 }
+.tenant-panel[hidden] {
+  display: none;
+}
 .tenant-notes {
   display: flex;
   flex-direction: column;

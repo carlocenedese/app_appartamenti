@@ -499,7 +499,7 @@ describe('renderTenant', () => {
     expect(notice?.textContent).toContain(
       'Un bonifico di € 960,00 del 05/11/2026 potrebbe essere di',
     );
-    expect(notice?.querySelector('a')?.getAttribute('href')).toBe('#/da-rivedere');
+    expect(notice?.querySelector('a')?.getAttribute('href')).toBe('#/movimenti');
     expect(texts('button').includes('Prepara messaggio')).toBe(false);
   });
 

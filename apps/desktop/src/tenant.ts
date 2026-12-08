@@ -584,7 +584,7 @@ function maybeTheirs(page: TenantPage): HTMLElement | undefined {
     );
   }
   const go = el('a', '', 'Controllalo in Da rivedere');
-  go.href = routeHash({ page: 'da-rivedere' });
+  go.href = routeHash({ page: 'movimenti' });
   const end = el('p');
   end.append(go, ' prima di preparare un sollecito.');
   box.append(items, end);

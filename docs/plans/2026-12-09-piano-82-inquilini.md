@@ -4,7 +4,7 @@
 
 **Architecture:**
 - Core, scritture: `recordTakeover` accetta una persona nuova (`incoming.newTenant`, il nome) e scrive l'inquilino, le due presenze e il contratto in una sola operazione `tenancy.takeover`; l'annullo toglie anche la persona (#18). `saveApartment` accetta `null` per `address` e `condominioStart` e li toglie davvero (#27); togliere l'esercizio è rifiutato finché l'appartamento ha rate del condominio vive (`condo-start-in-use`).
-- Core, letture: `tenantReminder(store, { apartmentId, tenantId })` dà i mesi non incassati (gli arretrati del core, `rentArrears`, R117) con il loro importo (affitto più forfait della presenza del mese, come «Atteso» di R425) e le proposte aperte di «Da rivedere · Movimenti» che nominano l'inquilino (`planIncome`, la stessa prova a secco). Nessuna scrittura (#22, #23).
+- Core, letture: `tenantReminder(store, { apartmentId, tenantId })` (in `reconcile.ts`) dà i mesi non incassati (gli arretrati del core, `rentArrears`, R117) con il loro importo (affitto più forfait della presenza del mese, come «Atteso» di R425) e le proposte aperte di «Da rivedere · Movimenti» che nominano l'inquilino (`planIncome`, la stessa prova a secco). Nessuna scrittura (#22, #23).
 - Desktop, scheda inquilino: l'avviso dei bonifici che potrebbero essere suoi (#23); «Prepara messaggio» apre il testo del sollecito con «Copia il testo» e «Chiudi»: niente si invia (#22); le schede Pagamenti, Documenti, Note e Dati (#19), con la scheda scelta che resta dopo un ricaricamento; «Vedi il prospetto» porta al prospetto della caparra.
 - Desktop, Inquilini: la colonna Documenti per la presenza mostrata (#15), solo icona con la legenda, dai moduli della cartella (piano 76, `formLines`) e dalla registrazione salvata nel contratto (piano 77); «firma mancante» entra nella colonna.
 - Desktop, «Modifica appartamento»: un indirizzo o un esercizio svuotati si tolgono (#27).
@@ -32,9 +32,9 @@
 
 ### Task 2: mesi da sollecitare e bonifici da controllare (#22, #23)
 
-**Files:** `packages/core/src/income-store.ts`, `index.ts`; test `income-store.test.ts`.
+**Files:** `packages/core/src/reconcile.ts`; test `tenant-reminder.test.ts`.
 
-**Interfaces:** `tenantReminder(store, { apartmentId, tenantId }): Promise<{ months: { month; amount }[]; proposals: { transactionId; date; amount; months?: YearMonth[] }[] }>`.
+**Interfaces:** `tenantReminder(store, { apartmentId, tenantId }): Promise<{ months: { month; amount }[]; proposals: { transactionId; date; amount; month?: YearMonth }[] } | 'refused'>`.
 
 - [ ] Test: un arretrato con affitto più forfait; un mese pagato non c'è; una proposta «cosa» dell'inquilino c'è, una di un altro no, una `noGuess` no; nulla scritto.
 - [ ] Codice.
