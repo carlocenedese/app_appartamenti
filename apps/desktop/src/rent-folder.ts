@@ -1,6 +1,7 @@
 /**
  * «Cartella degli affitti» (plan 74): where the owners keep the rents of an apartment, chosen once
  * and changed later. Robin makes `<anno>/Inquilini/<Nome>` and `<anno>/Contratto` inside it.
+ * The same field chooses the «Cartella delle bollette» (plan 78).
  */
 import type { ActionOutcome } from './settlement-data';
 import { button, el } from './view-util';
@@ -8,6 +9,8 @@ import { button, el } from './view-util';
 export interface RentFolderActions {
   /** Absent: not chosen yet. */
   current?: string;
+  /** The folder chosen is no longer on the disk: the field offers another. */
+  missing?: true;
   /** The folders of the group that may hold the rents. */
   choices: () => Promise<string[]>;
   choose: (path: string) => Promise<ActionOutcome>;
@@ -17,8 +20,24 @@ export interface RentFolderActions {
   reload: () => void;
 }
 
-const HELP =
-  'Robin mette lì, per ogni annualità, Inquilini/<nome> e il contratto in Contratto. Le cartelle che hai già si usano così come sono.';
+export interface FolderTexts {
+  label: string;
+  help: string;
+  /** The only option when no folder of the group fits. */
+  none: string;
+}
+
+const RENT_TEXTS: FolderTexts = {
+  label: 'Cartella degli affitti',
+  help: 'Robin mette lì, per ogni annualità, Inquilini/<nome> e il contratto in Contratto. Le cartelle che hai già si usano così come sono.',
+  none: 'Nessuna cartella con «Affitti» o «Contratti» nel nome',
+};
+
+const BILLS_TEXTS: FolderTexts = {
+  label: 'Cartella delle bollette',
+  help: 'Robin mette lì le bollette nella cartella dell’annualità (e in quella del tipo, se c’è già), l’Excel del conguaglio e la cartella Da_smistare. Le cartelle che hai già si usano così come sono.',
+  none: 'Nessuna cartella con «Bollette» nel nome',
+};
 
 let fields = 0;
 
@@ -30,7 +49,13 @@ const option = (text: string, value: string, selected = false): HTMLOptionElemen
   return o;
 };
 
-export function rentFolderField(actions: RentFolderActions): HTMLElement {
+export const rentFolderField = (actions: RentFolderActions): HTMLElement =>
+  folderField(actions, RENT_TEXTS);
+
+export const billsFolderField = (actions: RentFolderActions): HTMLElement =>
+  folderField(actions, BILLS_TEXTS);
+
+export function folderField(actions: RentFolderActions, texts: FolderTexts): HTMLElement {
   const box = el('div', 'rent-folder');
   const save = (path: string, controls: HTMLButtonElement[]): void => {
     for (const c of controls) c.disabled = true;
@@ -51,7 +76,7 @@ export function rentFolderField(actions: RentFolderActions): HTMLElement {
   };
   const chooser = (): void => {
     const id = `rent-folder-${String((fields += 1))}`;
-    const label = el('label', '', 'Cartella degli affitti');
+    const label = el('label', '', texts.label);
     label.htmlFor = id;
     const select = document.createElement('select');
     select.id = id;
@@ -78,12 +103,12 @@ export function rentFolderField(actions: RentFolderActions): HTMLElement {
       controls.push(other);
       row.append(other);
     }
-    box.replaceChildren(el('p', 'muted', HELP), label, row);
+    box.replaceChildren(el('p', 'muted', texts.help), label, row);
     actions.choices().then(
       (paths) => {
         select.replaceChildren(
           ...(paths.length === 0
-            ? [option('Nessuna cartella con «Affitti» o «Contratti» nel nome', '')]
+            ? [option(texts.none, '')]
             : paths.map((p) => option(p, p, p === actions.current))),
         );
         select.disabled = paths.length === 0;
@@ -95,7 +120,7 @@ export function rentFolderField(actions: RentFolderActions): HTMLElement {
     );
   };
   const showCurrent = (current: string): void => {
-    const line = el('p', 'muted', 'Cartella degli affitti: ');
+    const line = el('p', 'muted', `${texts.label}: `);
     line.append(el('code', '', current), '. ');
     const change = button('Cambia', () => {
       chooser();
@@ -113,6 +138,11 @@ export function rentFolderField(actions: RentFolderActions): HTMLElement {
     box.replaceChildren(line);
   };
   if (actions.current === undefined) chooser();
-  else showCurrent(actions.current);
+  else if (actions.missing === true) {
+    chooser();
+    const gone = el('p', 'muted', 'La cartella scelta, ');
+    gone.append(el('code', '', actions.current), ', non c’è più: scegline un’altra.');
+    box.prepend(gone);
+  } else showCurrent(actions.current);
   return box;
 }

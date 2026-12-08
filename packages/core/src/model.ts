@@ -496,9 +496,11 @@ export const ModuleTemplateSchema = RecordBaseSchema.extend({
   templates: z.partialRecord(z.enum(MODULE_KIND_VALUES), NonEmptyString),
   /** Where the owners keep the rents of the apartment, chosen once (plan 74). */
   rentFolder: NonEmptyString.optional(),
+  /** Where the owners keep the bills of the apartment, chosen once (plan 78). */
+  billsFolder: NonEmptyString.optional(),
 }).meta({
   description:
-    'id is the apartment id; templates maps a form kind to a .docx path; rentFolder is the folder of the rents.',
+    'id is the apartment id; templates maps a form kind to a .docx path; rentFolder is the folder of the rents; billsFolder is the folder of the bills.',
 });
 export type ModuleTemplate = z.infer<typeof ModuleTemplateSchema>;
 
@@ -587,6 +589,10 @@ export const BillSchema = RecordBaseSchema.extend({
   filePath: NonEmptyString,
   /** F9 c: the PDF's name before the app filed it, for the undo. */
   originalName: OriginalFileNameSchema.optional(),
+  /** Plan 78: the base folder from the group's folder; `filePath` is relative to it. */
+  folder: NonEmptyString.optional(),
+  /** Plan 78: the `Da_smistare` folder the file came from. */
+  inbox: NonEmptyString.optional(),
   fileDocument: FileDocumentSchema.optional(),
 })
   .refine((bill) => notAfter(bill.periodStart, bill.periodEnd), {

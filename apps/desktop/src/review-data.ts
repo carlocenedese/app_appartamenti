@@ -7,7 +7,6 @@
 import {
   ApartmentSchema,
   BillSchema,
-  apartmentFolder,
   billFileMove,
   dismissPendingDocument,
   hashBytes,
@@ -17,6 +16,7 @@ import {
   pendingDocuments,
 } from '@bollette/core';
 import type { BillCorrections, ExtractionResult, ProposalCheck } from '@bollette/core';
+import { billFiling, inboxFolders } from './bills-folder-data';
 import type { InboxStore } from './inbox';
 import { isTari } from './review-model';
 
@@ -55,19 +55,20 @@ export async function loadReviewDocs(io: ReviewIo): Promise<ReviewDoc[]> {
   type Copy = { path: string; name: string; bytes: Uint8Array; apartmentId: string };
   const byHash = new Map<string, Copy[]>();
   for (const apartment of apartments) {
-    const inbox = `${apartmentFolder(apartment.name)}/Da_smistare`;
-    for (const name of await store.list(inbox)) {
-      if (!name.toLowerCase().endsWith('.pdf') || isArchived(name)) continue;
-      const path = `${inbox}/${name}`;
-      try {
-        const bytes = await store.readBytes(path);
-        const hash = await hashBytes(bytes);
-        byHash.set(hash, [
-          ...(byHash.get(hash) ?? []),
-          { path, name, bytes, apartmentId: apartment.id },
-        ]);
-      } catch {
-        // Held open or gone: its document says «not found» until it can be read.
+    for (const inbox of await inboxFolders(store, apartment)) {
+      for (const name of await store.list(inbox)) {
+        if (!name.toLowerCase().endsWith('.pdf') || isArchived(name)) continue;
+        const path = `${inbox}/${name}`;
+        try {
+          const bytes = await store.readBytes(path);
+          const hash = await hashBytes(bytes);
+          byHash.set(hash, [
+            ...(byHash.get(hash) ?? []),
+            { path, name, bytes, apartmentId: apartment.id },
+          ]);
+        } catch {
+          // Held open or gone: its document says «not found» until it can be read.
+        }
       }
     }
   }
@@ -163,6 +164,25 @@ export async function confirmDoc(
   if (doc.reading === undefined || doc.bytes === undefined || doc.path === undefined) {
     return { status: 'refused' };
   }
+  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === input.apartmentId,
+  );
+  // A TARI notice is confirmed as read (R418): the screen sends no corrections for it.
+  const corrections =
+    Object.keys(input.corrections).length === 0 || isTari(doc.reading)
+      ? undefined
+      : input.corrections;
+  // Plan 78: filed in the bills folder, and back to the Da_smistare the PDF was in on undo.
+  const filing =
+    apartment === undefined
+      ? undefined
+      : await billFiling(
+          store,
+          apartment,
+          doc.path.slice(0, doc.path.lastIndexOf('/')),
+          doc.reading,
+          corrections,
+        );
   const result = await importBill(
     store,
     {
@@ -170,10 +190,8 @@ export async function confirmDoc(
       bytes: doc.bytes,
       apartmentId: input.apartmentId,
       mode: 'manual',
-      // A TARI notice is confirmed as read (R418): the screen sends no corrections for it.
-      ...(Object.keys(input.corrections).length === 0 || isTari(doc.reading)
-        ? {}
-        : { corrections: input.corrections }),
+      ...(corrections === undefined ? {} : { corrections }),
+      ...(filing === undefined ? {} : { filing }),
     },
     io.profileId,
     io.clock,
@@ -184,9 +202,6 @@ export async function confirmDoc(
   if (!('ids' in result)) {
     return { status: result.status === 'possible-duplicate' ? 'possible-duplicate' : 'duplicate' };
   }
-  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
-    (a) => a.id === input.apartmentId,
-  );
   const bill = (await loadAll(store, 'bill', BillSchema)).records.find((b) =>
     result.ids.includes(b.id),
   );
@@ -194,7 +209,7 @@ export async function confirmDoc(
   if (apartment === undefined || bill === undefined || bill.fileDocument !== undefined) {
     return { status: 'saved', apartmentName, moved: false };
   }
-  const { filed } = billFileMove(apartment, bill.filePath, bill.originalName);
+  const { filed } = billFileMove(apartment, bill.filePath, bill.originalName, bill);
   let moved = false;
   try {
     moved = (await store.moveFile(doc.path, filed)) === 'moved';

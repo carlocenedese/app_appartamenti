@@ -7,12 +7,14 @@ import {
   markTenantSettled,
   recordPath,
   reopenPeriod,
+  saveBillsFolder,
 } from '@bollette/core';
-import type { Cents } from '@bollette/core';
+import type { Cents, YearMonth } from '@bollette/core';
 import { undoAutomatic } from '../src/notifications';
 import {
   depositTenancies,
   excelText,
+  exportExcel,
   loadSettlementData,
   markSent,
   markSettled,
@@ -22,6 +24,7 @@ import {
 } from '../src/settlement-data';
 import type { SettlementIo, SettlementView, TenantRow } from '../src/settlement-data';
 import { loadExcelPage, writeExcel } from '../src/excel-data';
+import { excelPlace } from '../src/bills-folder-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -512,8 +515,8 @@ describe('loadSettlementData', () => {
 
   it('saves the message beside the Excel folder, dated, never over a file', async () => {
     const input = {
-      apartmentName: 'Appartamento Uno',
-      periodLabel: '2025-26',
+      apartmentId: 'a1',
+      period: { label: '2025-26', from: '2025-10' as YearMonth },
       today: TODAY,
       text: 'Ciao',
     };
@@ -527,6 +530,79 @@ describe('loadSettlementData', () => {
     expect(await saveMessage(io, input)).toEqual({
       ok: false,
       text: "Il messaggio di oggi c'è già: spostalo o rinominalo per farne uno nuovo.",
+    });
+    expect((await saveMessage(io, { ...input, apartmentId: 'nessuno' })).ok).toBe(false);
+  });
+
+  it('exports the Excel into the year folder of the bills folder, else the old place (plan 78)', async () => {
+    const input = {
+      apartmentId: 'a1',
+      period: { label: '2025-26', from: '2025-10' as YearMonth },
+      today: TODAY,
+    };
+    const name = 'Conguaglio_Appartamento-Uno_2025-26.xlsx';
+    expect(await exportExcel(io, input)).toEqual({
+      ok: true,
+      text: `Excel salvato in Appartamento-Uno/2025-26/Excel/${name}.`,
+    });
+    await saveBillsFolder(
+      store,
+      { apartmentId: 'a1', path: 'Bollette' },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    fs.dirs.add(`${ROOT}/Bollette`);
+    expect(await exportExcel(io, input)).toEqual({
+      ok: true,
+      text: `Excel salvato in Bollette/2025-2026/${name}.`,
+    });
+    expect(fs.files.has(`${ROOT}/Bollette/2025-2026/${name}`)).toBe(true);
+  });
+
+  it('does not write at the old place when the bills folder cannot be read (plan 78)', async () => {
+    await saveBillsFolder(
+      store,
+      { apartmentId: 'a1', path: 'Bollette' },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    fs.dirs.add(`${ROOT}/Bollette`);
+    const listFolders = vi.spyOn(store, 'newFileProblem').mockRejectedValue(new Error('denied'));
+    const outcome = await exportExcel(io, {
+      apartmentId: 'a1',
+      period: { label: '2025-26', from: '2025-10' as YearMonth },
+      today: TODAY,
+    });
+    listFolders.mockRestore();
+    expect(outcome).toEqual({ ok: false, text: "Non è stato possibile creare l'Excel." });
+    expect([...fs.files.keys()].some((f) => f.endsWith('.xlsx'))).toBe(false);
+  });
+
+  it('saves the message in the year folder of the bills folder, never by an unusable name (plan 78)', async () => {
+    await saveBillsFolder(
+      store,
+      { apartmentId: 'a1', path: 'Bollette' },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    fs.dirs.add(`${ROOT}/Bollette`);
+    fs.dirs.add(`${ROOT}/Bollette/01.2025-2026 `);
+    const period = { label: '2025-26', from: '2025-10' as YearMonth };
+    const place = await excelPlace(
+      store,
+      { id: 'a1', name: 'Appartamento Uno', annualitaStart: { month: 10, day: 1 } },
+      period,
+    );
+    const target = 'Bollette/2025-2026/Conguaglio_Appartamento-Uno_2025-26.xlsx';
+    expect(place).toEqual({ path: target, exists: false, target });
+    expect(
+      await saveMessage(io, { apartmentId: 'a1', period, today: TODAY, text: 'Ciao' }),
+    ).toEqual({
+      ok: true,
+      text: 'Messaggio salvato in Bollette/2025-2026/Messaggio_conguaglio_Appartamento-Uno_2025-26_2026-12-01.txt.',
     });
   });
 });

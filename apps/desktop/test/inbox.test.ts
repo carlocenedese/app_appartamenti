@@ -9,7 +9,11 @@ import {
   pendingDocuments,
   readJournal,
   recordPath,
+  isoDate,
+  saveBillsFolder,
   undoBillImport,
+  BillSchema,
+  loadAll,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
 import { inboxMessage, readInbox } from '../src/inbox';
@@ -71,10 +75,15 @@ const clock = () => new Date(Date.UTC(2026, 10, 30, 8, 0, 0, tick++)).toISOStrin
 let ids: number;
 const newId = () => `id-${String(ids++)}`;
 
-async function putPdf(name: string, text: string, status?: ExtractionResult['status']) {
+async function putPdf(
+  name: string,
+  text: string,
+  status?: ExtractionResult['status'],
+  inbox = INBOX,
+) {
   const bytes = new TextEncoder().encode(text);
-  fs.put(`${INBOX}/${name}`, bytes);
-  readings.set(`${INBOX}/${name}`, reading(await hashBytes(bytes), name, status));
+  fs.put(`${inbox}/${name}`, bytes);
+  readings.set(`${inbox}/${name}`, reading(await hashBytes(bytes), name, status));
 }
 const readPdf = vi.fn((input: { pdf: string }) => {
   const result = readings.get(input.pdf);
@@ -534,5 +543,166 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
         status: 'refused',
       },
     );
+  });
+});
+
+describe("the owners' bills folder (plan 78)", () => {
+  const BILLS = 'Esempio/03.Bollette';
+  const NEW_INBOX = `${ROOT}/${BILLS}/Da_smistare`;
+  const who = { profileId: 'u-1', clock, newId };
+  const choose = () =>
+    saveBillsFolder(store, { apartmentId: 'apt-1', path: BILLS }, 'u-1', clock, newId);
+  const bills = async () => (await loadAll(store, 'bill', BillSchema)).records;
+  const dirsUnder = (dir: string) => [...fs.dirs].filter((d) => d.startsWith(`${ROOT}/${dir}/`));
+
+  it('files a bill in the year and type folders and makes the new Da_smistare', async () => {
+    await store.makeFolder(`${BILLS}/01.2026-2027/02.Elettricità`);
+    await choose();
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const result = await run();
+    const filedTo = result.registered[0]?.filedTo ?? '';
+    expect(filedTo).toMatch(
+      /^Esempio\/03\.Bollette\/01\.2026-2027\/02\.Elettricità\/2026-11-05_Elettricita_.*\.pdf$/,
+    );
+    expect(fs.files.has(`${ROOT}/${filedTo}`)).toBe(true);
+    const [bill] = await bills();
+    expect(bill).toMatchObject({ folder: BILLS, inbox: `${FOLDER}/Da_smistare` });
+    expect(`${BILLS}/${bill?.filePath ?? ''}`).toBe(filedTo);
+    expect(fs.dirs.has(NEW_INBOX)).toBe(true);
+  });
+
+  it('makes the year folder by moving, never a type folder', async () => {
+    await store.makeFolder(BILLS);
+    await choose();
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const result = await run();
+    expect(result.registered[0]?.filedTo).toMatch(/^Esempio\/03\.Bollette\/2026-2027\/[^/]+\.pdf$/);
+    expect(dirsUnder(`${BILLS}/2026-2027`)).toEqual([]);
+  });
+
+  it('reads the new Da_smistare too, and an undo brings the PDF back there', async () => {
+    await store.makeFolder(BILLS);
+    await choose();
+    await putPdf('nuova.pdf', '%PDF luce ottobre', undefined, NEW_INBOX);
+    await putPdf('vecchia_archivio.pdf', '%PDF archivio', undefined, NEW_INBOX);
+    const result = await run();
+    expect(result.registered).toHaveLength(1);
+    expect(readPdf).toHaveBeenCalledTimes(1);
+    expect((await bills())[0]?.inbox).toBe(`${BILLS}/Da_smistare`);
+    expect(fs.files.has(`${NEW_INBOX}/nuova.pdf`)).toBe(false);
+    expect(await undoAutomatic(store, result.registered[0]?.operationId ?? '', who)).toBe('undone');
+    expect(fs.files.has(`${NEW_INBOX}/nuova.pdf`)).toBe(true);
+  });
+
+  it('registers once the same PDF in both Da_smistare, the other copy stays', async () => {
+    await store.makeFolder(BILLS);
+    await choose();
+    await putPdf('a.pdf', '%PDF luce ottobre', undefined, NEW_INBOX);
+    await putPdf('b.pdf', '%PDF luce ottobre');
+    const result = await run();
+    expect(result.registered).toHaveLength(1);
+    expect(result.skipped).toEqual([{ file: 'b.pdf', why: 'duplicate' }]);
+    expect(fs.files.has(`${INBOX}/b.pdf`)).toBe(true);
+  });
+
+  it('keeps the PDF where it is when its name is taken in the year folder', async () => {
+    await store.makeFolder(BILLS);
+    await choose();
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const first = await run();
+    const filed = first.registered[0]?.filedTo ?? '';
+    expect(await undoAutomatic(store, first.registered[0]?.operationId ?? '', who)).toBe('undone');
+    fs.put(`${ROOT}/${filed}`, 'un altro file con lo stesso nome');
+    const text = '%PDF luce ottobre, altra copia';
+    fs.put(`${INBOX}/altra.pdf`, new TextEncoder().encode(text));
+    readings.set(
+      `${INBOX}/altra.pdf`,
+      reading(await hashBytes(new TextEncoder().encode(text)), 'bolletta.pdf'),
+    );
+    const second = await run();
+    expect(second.registered).toHaveLength(1);
+    expect(second.skipped).toContainEqual({ file: 'altra.pdf', why: 'not-moved' });
+    expect(fs.files.has(`${INBOX}/altra.pdf`)).toBe(true);
+  });
+
+  it('files as before, making nothing, when the bills folder is gone from the disk', async () => {
+    await choose();
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const result = await run();
+    expect(result.registered[0]?.filedTo?.startsWith(`${FOLDER}/Bollette/Elettricita/2026/`)).toBe(
+      true,
+    );
+    expect(dirsUnder('Esempio')).toEqual([]);
+    expect(fs.dirs.has(`${ROOT}/Esempio`)).toBe(false);
+  });
+
+  it('never picks a folder whose name is not a usable path, and the reading goes on', async () => {
+    await store.makeFolder(BILLS);
+    fs.dirs.add(`${ROOT}/${BILLS}/01.2026-2027 `);
+    await choose();
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const result = await run();
+    expect(result.status).toBe('read');
+    expect(result.registered[0]?.filedTo).toMatch(/^Esempio\/03\.Bollette\/2026-2027\/[^/]+\.pdf$/);
+  });
+
+  it('reads the own Da_smistare when the new one cannot be made now', async () => {
+    await store.makeFolder(BILLS);
+    await choose();
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const blocked = Object.assign(Object.create(store) as TauriStore, {
+      makeFolder: (dir: string) => Promise.reject(new FileAccessError(dir, 'EIO')),
+    });
+    const result = await readInbox({ store: blocked, readPdf, profileId: 'u-1', clock, newId });
+    expect(result.status).toBe('read');
+    expect(result.registered).toHaveLength(1);
+  });
+
+  it('leaves a TARI notice in the new Da_smistare, with no folder of its own', async () => {
+    await store.makeFolder(BILLS);
+    await choose();
+    await putPdf('tari.pdf', '%PDF avviso tari', undefined, NEW_INBOX);
+    const path = `${NEW_INBOX}/tari.pdf`;
+    const read = readings.get(path) as ExtractionResult;
+    readings.set(path, { ...read, kind: 'tari', documentKind: 'tari', category: null });
+    expect((await run()).status).toBe('read');
+    expect(fs.files.has(path)).toBe(true);
+    expect((await bills()).filter((b) => b.folder !== undefined)).toEqual([]);
+  });
+
+  it('remembers the own Da_smistare of a PDF confirmed from there', async () => {
+    await store.makeFolder(BILLS);
+    await choose();
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    const io = { store, readPdf, profileId: 'u-1', clock, newId };
+    const [doc] = await loadReviewDocs(io);
+    if (doc === undefined) throw new Error('no doc');
+    expect(await confirmDoc(io, doc, { apartmentId: 'apt-1', corrections: {} })).toMatchObject({
+      status: 'saved',
+      moved: true,
+    });
+    expect((await bills())[0]).toMatchObject({ folder: BILLS, inbox: `${FOLDER}/Da_smistare` });
+  });
+
+  it('finds a waiting PDF in the new Da_smistare and files it by the corrected date', async () => {
+    await store.makeFolder(BILLS);
+    await choose();
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare', NEW_INBOX);
+    await run();
+    const io = { store, readPdf, profileId: 'u-1', clock, newId };
+    const [doc] = await loadReviewDocs(io);
+    if (doc === undefined) throw new Error('no doc');
+    expect(doc.path).toBe(`${BILLS}/Da_smistare/dubbio.pdf`);
+    expect(
+      await confirmDoc(io, doc, {
+        apartmentId: 'apt-1',
+        corrections: { issueDate: isoDate('2026-09-20') },
+      }),
+    ).toMatchObject({ status: 'saved', moved: true });
+    const [bill] = await bills();
+    expect(bill).toMatchObject({ folder: BILLS, inbox: `${BILLS}/Da_smistare` });
+    expect(bill?.filePath.startsWith('2025-2026/')).toBe(true);
+    expect(fs.files.has(`${ROOT}/${BILLS}/${bill?.filePath ?? ''}`)).toBe(true);
   });
 });

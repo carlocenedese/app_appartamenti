@@ -76,6 +76,7 @@ import {
   demoTenants,
 } from './demo-data';
 import { renderBills } from './bills';
+import { billsFolderChoices, billsFolderOf, chooseBillsFolder } from './bills-folder-data';
 import type { BillsState } from './bills';
 import { loadBillsData } from './bills-data';
 import { renderSettlement } from './settlement';
@@ -1043,20 +1044,34 @@ export async function showShellDemo(): Promise<void> {
     );
   };
 
-  // «Bollette»: the settlement period in course of the dashboard (R316), read each time.
+  // «Bollette»: the settlement period in course of the dashboard (R316), read each time, with
+  // the «Cartella delle bollette» (plan 78) when the folder is open.
   let billsTurn = 0;
   const showBills = (outlet: HTMLElement, apartmentId: string): void => {
     const mine = (billsTurn += 1);
+    const io = settlementIo;
+    const reload = (): void => showBills(outlet, apartmentId);
+    // A folder that cannot be read leaves the field out rather than offering a new choice.
+    const where =
+      io === undefined
+        ? Promise.resolve(null)
+        : billsFolderOf(io.store, apartmentId).catch(() => null);
     const draw = (state: BillsState): void => {
-      if (mine === billsTurn && outlet.isConnected) renderBills(outlet, state);
+      void where.then((found) => {
+        if (mine !== billsTurn || !outlet.isConnected) return;
+        const folder =
+          found === null
+            ? undefined
+            : pickFolderActions('bills', apartmentId, found?.path, reload, found?.there === false);
+        renderBills(outlet, state, folder);
+      });
     };
+    renderBills(outlet, { kind: 'loading' });
     const period = data?.facts.find((f) => f.id === apartmentId)?.periods[0];
     if (period === undefined) {
       draw({ kind: 'no-period' });
       return;
     }
-    renderBills(outlet, { kind: 'loading' });
-    const retry = (): void => showBills(outlet, apartmentId);
     bills(apartmentId, period.label).then(
       (result) =>
         draw(
@@ -1066,9 +1081,9 @@ export async function showShellDemo(): Promise<void> {
                 result.status === 'no-period' ||
                 result.status === 'not-computable'
               ? { kind: result.status }
-              : { kind: 'error', reason: result.status, onRetry: retry },
+              : { kind: 'error', reason: result.status, onRetry: reload },
         ),
-      () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
+      () => draw({ kind: 'error', reason: 'failed', onRetry: reload }),
     );
   };
 
@@ -1143,7 +1158,12 @@ export async function showShellDemo(): Promise<void> {
                 ? none
                 : trial !== undefined
                   ? noFiles
-                  : () => exportExcel(io, { ...q, today }),
+                  : () =>
+                      exportExcel(io, {
+                        apartmentId,
+                        period: { label: result.view.label, from: result.view.from },
+                        today,
+                      }),
             markSent: io === undefined ? none : () => markSent(io, { ...q, on: today }),
             markSettled: io === undefined ? none : (row, on) => markSettled(io, { ...q, row, on }),
             copy: (text) =>
@@ -1161,8 +1181,8 @@ export async function showShellDemo(): Promise<void> {
                   ? noFiles
                   : (text) =>
                       saveMessage(io, {
-                        apartmentName: result.apartmentName,
-                        periodLabel: q.periodLabel,
+                        apartmentId,
+                        period: { label: result.view.label, from: result.view.from },
                         today,
                         text,
                       }),
@@ -1280,7 +1300,12 @@ export async function showShellDemo(): Promise<void> {
                           files: fileFixActions(io, folder.tenancyId, unknown),
                           make: () => ensureTenantFolder(io, folder.tenancyId),
                           ...((): { rent?: RentFolderActions } => {
-                            const rent = rentActions(apartmentId, folder.rentFolder, () => load());
+                            const rent = pickFolderActions(
+                              'rent',
+                              apartmentId,
+                              folder.rentFolder,
+                              () => load(),
+                            );
                             return rent === undefined ? {} : { rent };
                           })(),
                           prepare: () => {
@@ -1393,6 +1418,7 @@ export async function showShellDemo(): Promise<void> {
                       periodLabel: view.label,
                       owners,
                       today: now().today as ISODate,
+                      ...(owners ? {} : { path: view.files.find((f) => !f.owners)?.target }),
                     }),
               period: (label) => {
                 settlementPeriod.set(apartmentId, label);
@@ -1417,18 +1443,23 @@ export async function showShellDemo(): Promise<void> {
     );
   };
 
-  // «Cartella degli affitti» of an apartment (plan 74), on the tenant card and in «Moduli».
-  const rentActions = (
+  // «Cartella degli affitti» of an apartment (plan 74), on the tenant card and in «Moduli»;
+  // «Cartella delle bollette» (plan 78) on «Bollette».
+  const pickFolderActions = (
+    kind: 'rent' | 'bills',
     apartmentId: string,
     current: string | undefined,
     reload: () => void,
+    missing = false,
   ): RentFolderActions | undefined => {
     const io = settlementIo;
     if (io === undefined) return undefined;
     return {
       ...(current === undefined ? {} : { current }),
-      choices: () => rentFolderChoices(io.store),
-      choose: (path) => chooseRentFolder(io, apartmentId, path),
+      ...(missing ? { missing: true as const } : {}),
+      choices: () => (kind === 'rent' ? rentFolderChoices : billsFolderChoices)(io.store),
+      choose: (path) =>
+        (kind === 'rent' ? chooseRentFolder : chooseBillsFolder)(io, apartmentId, path),
       ...(onDisk
         ? {
             pick: async () => {
@@ -1480,7 +1511,7 @@ export async function showShellDemo(): Promise<void> {
               toast,
               reload: (kind) => showModules(outlet, apartmentId, kind),
               ...((): { rent?: RentFolderActions } => {
-                const rent = rentActions(apartmentId, result.view.rentFolder, () =>
+                const rent = pickFolderActions('rent', apartmentId, result.view.rentFolder, () =>
                   showModules(outlet, apartmentId),
                 );
                 return rent === undefined ? {} : { rent };

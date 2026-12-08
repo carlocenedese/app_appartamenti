@@ -42,6 +42,7 @@ import { proposalFromExtraction, tariNoticePath } from './proposal';
 import type { Proposal, ProposalCheck } from './proposal';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
+import { assertSafeRelPath } from './store/store';
 import type { Store } from './store/store';
 import { undoFile } from './undo-file';
 import { BillCorrectionsSchema, correctedFieldNames, correctedReading } from './corrections';
@@ -88,10 +89,22 @@ export function billFileMove(
   filePath: string,
   /** F9 c (plan 25): the name the PDF had before; the undo gives it back. */
   originalName?: string,
+  /** Plan 78: the base folder and the `Da_smistare` a bill was filed with; absent, the apartment's. */
+  place: { folder?: string; inbox?: string } = {},
 ): { filed: string; inbox: string } {
   const folder = apartmentFolder(apartment.name);
   const name = originalName ?? filePath.split('/').pop() ?? filePath;
-  return { filed: `${folder}/${filePath}`, inbox: `${folder}/Da_smistare/${name}` };
+  return {
+    filed: `${place.folder ?? folder}/${filePath}`,
+    inbox: `${place.inbox ?? `${folder}/Da_smistare`}/${name}`,
+  };
+}
+
+/** Plan 78: where the caller files a bill; `dir` is relative to `folder`. */
+export interface BillFiling {
+  folder: string;
+  dir: string;
+  inbox: string;
 }
 
 export interface ImportBillInput {
@@ -120,6 +133,8 @@ export interface ImportBillInput {
    * undone registration (`inboxFileState` `undone`) goes to a person.
    */
   holdForReview?: true;
+  /** Plan 78: file the bill under `folder/dir`, remembering `folder` and `inbox`; not for TARI. */
+  filing?: BillFiling;
 }
 
 const METRIC_LABELS: Record<ConsumptionMetric, string> = {
@@ -203,6 +218,16 @@ export async function importBill(
   if (input.corrections !== undefined && input.result.kind === 'tari') {
     throw new RangeError('Corrections are for bills: a TARI notice is confirmed as read');
   }
+  if (input.filing !== undefined) {
+    if (input.result.kind === 'tari') {
+      throw new RangeError('A TARI notice has no folder of its own: filing is for bills');
+    }
+    for (const part of [input.filing.folder, input.filing.dir, input.filing.inbox]) {
+      if (part !== part.normalize('NFC')) throw new RangeError('Filing paths must be in NFC');
+    }
+    assertSafeRelPath(`${input.filing.folder}/${input.filing.dir}`);
+    assertSafeRelPath(input.filing.inbox);
+  }
   const corrections =
     input.corrections === undefined ? undefined : BillCorrectionsSchema.parse(input.corrections);
   const asRead = input.result;
@@ -281,9 +306,26 @@ export async function importBill(
     proposal.kind === 'tari'
       ? tariNoticePath(proposal.instalments.filter((i) => i.apartmentId === apartmentId))
       : undefined;
+  const fileName = proposal.kind === 'bill' ? proposal.bill.filePath?.split('/').pop() : undefined;
+  if (input.filing !== undefined && proposal.kind === 'bill' && !fileName) {
+    throw new RangeError('A filed bill needs a file name');
+  }
   const filed: Proposal =
     proposal.kind === 'bill'
-      ? { ...proposal, bill: { ...proposal.bill, ...named } }
+      ? {
+          ...proposal,
+          bill: {
+            ...proposal.bill,
+            ...named,
+            ...(input.filing === undefined
+              ? {}
+              : {
+                  folder: input.filing.folder,
+                  inbox: input.filing.inbox,
+                  filePath: `${input.filing.dir}/${fileName as string}`,
+                }),
+          },
+        }
       : proposal.kind === 'tari'
         ? {
             ...proposal,

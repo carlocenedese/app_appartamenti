@@ -8,7 +8,6 @@
 import {
   ApartmentSchema,
   BillSchema,
-  apartmentFolder,
   billFileMove,
   hashBytes,
   UnreadableRecordsError,
@@ -19,11 +18,15 @@ import {
   loadAll,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
+import { billFiling, billsFolderOf, inboxFolders } from './bills-folder-data';
 import type { TauriStore } from './tauri-store';
 import { day } from './view-util';
 
 /** The store of the app, with the two file operations of the reading. */
-export type InboxStore = Pick<TauriStore, 'list' | 'readBytes' | 'moveFile' | 'absolutePath'> &
+export type InboxStore = Pick<
+  TauriStore,
+  'list' | 'readBytes' | 'moveFile' | 'absolutePath' | 'listFolders' | 'makeFolder'
+> &
   Parameters<typeof importBill>[0];
 
 export interface InboxInput {
@@ -94,82 +97,99 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
   const profiles = await store.absolutePath(PROFILES);
 
   for (const apartment of apartments) {
-    const inbox = `${apartmentFolder(apartment.name)}/Da_smistare`;
-    const pdfs = (await store.list(inbox)).filter(
-      (name) => name.toLowerCase().endsWith('.pdf') && !isArchived(name),
-    );
-    for (const name of pdfs) {
-      const path = `${inbox}/${name}`;
-      let bytes: Uint8Array;
-      let result: ExtractionResult;
-      let state;
+    const bills = await billsFolderOf(store, apartment.id);
+    // Plan 78: the owners' Da_smistare is made when missing; a file in its place lists as empty.
+    // When it cannot be made now, only that folder is left for next time.
+    let unreachable: string | undefined;
+    if (bills?.there === true) {
+      const owners = `${bills.path}/Da_smistare`;
       try {
-        bytes = await store.readBytes(path);
-        state = stateOf(await hashBytes(bytes));
-        if (state !== 'new' && state !== 'undone') continue;
-        result = await input.readPdf({
-          pdf: await store.absolutePath(path),
-          profiles,
-          at: input.clock(),
-        });
-      } catch {
-        // Gone, held open, or not read: it stays and is read again next time. No detail: the
-        // reader's message never holds a path, but nothing of it is needed here.
-        report.skipped.push({ file: name, why: 'unreadable' });
-        continue;
+        await store.makeFolder(owners);
+      } catch (error) {
+        if (!isFileAccessError(error)) throw error;
+        unreachable = owners;
       }
-      const imported = await importBill(
-        store,
-        {
-          result,
-          bytes,
-          apartmentId: apartment.id,
-          mode: 'auto',
-          ...(state === 'undone' ? { holdForReview: true as const } : {}),
-        },
-        input.profileId,
-        input.clock,
-        input.newId,
+    }
+    const inboxes = (await inboxFolders(store, apartment)).filter((i) => i !== unreachable);
+    for (const inbox of inboxes) {
+      const pdfs = (await store.list(inbox)).filter(
+        (name) => name.toLowerCase().endsWith('.pdf') && !isArchived(name),
       );
-      if (imported.status === 'refused') return false;
-      if (imported.status === 'da-rivedere') {
-        waiting.add(imported.pendingId);
-        report.waiting = waiting.size;
-        continue;
-      }
-      if (imported.status === 'rejected') {
-        report.skipped.push({ file: name, why: 'rejected' });
-        continue;
-      }
-      if (!('ids' in imported)) {
-        report.skipped.push({ file: name, why: 'duplicate' });
-        continue;
-      }
-      const bill = (await loadAll(store, 'bill', BillSchema)).records.find((b) =>
-        imported.ids.includes(b.id),
-      );
-      const entry: RegisteredByItself = {
-        apartmentName: apartment.name,
-        what:
-          bill === undefined
-            ? 'avviso TARI'
-            : `bolletta ${bill.supplier} ${day(bill.periodStart)}–${day(bill.periodEnd)}`,
-        operationId: imported.operationId,
-      };
-      report.registered.push(entry);
-      // Only the whole file of a bill moves (as the command line); a TARI notice stays (R332).
-      if (bill === undefined || bill.fileDocument !== undefined) continue;
-      const { filed } = billFileMove(apartment, bill.filePath, bill.originalName);
-      let moved;
-      try {
-        moved = await store.moveFile(path, filed);
-      } catch {
-        moved = 'failed';
-      }
-      if (moved === 'moved') entry.filedTo = filed;
-      else {
-        if (moved === 'reserved-left') entry.emptyFileAt = filed;
-        report.skipped.push({ file: name, why: 'not-moved' });
+      for (const name of pdfs) {
+        const path = `${inbox}/${name}`;
+        let bytes: Uint8Array;
+        let result: ExtractionResult;
+        let state;
+        try {
+          bytes = await store.readBytes(path);
+          state = stateOf(await hashBytes(bytes));
+          if (state !== 'new' && state !== 'undone') continue;
+          result = await input.readPdf({
+            pdf: await store.absolutePath(path),
+            profiles,
+            at: input.clock(),
+          });
+        } catch {
+          // Gone, held open, or not read: it stays and is read again next time. No detail: the
+          // reader's message never holds a path, but nothing of it is needed here.
+          report.skipped.push({ file: name, why: 'unreadable' });
+          continue;
+        }
+        const filing = await billFiling(store, apartment, inbox, result, undefined, { bills });
+        const imported = await importBill(
+          store,
+          {
+            result,
+            bytes,
+            apartmentId: apartment.id,
+            mode: 'auto',
+            ...(filing === undefined ? {} : { filing }),
+            ...(state === 'undone' ? { holdForReview: true as const } : {}),
+          },
+          input.profileId,
+          input.clock,
+          input.newId,
+        );
+        if (imported.status === 'refused') return false;
+        if (imported.status === 'da-rivedere') {
+          waiting.add(imported.pendingId);
+          report.waiting = waiting.size;
+          continue;
+        }
+        if (imported.status === 'rejected') {
+          report.skipped.push({ file: name, why: 'rejected' });
+          continue;
+        }
+        if (!('ids' in imported)) {
+          report.skipped.push({ file: name, why: 'duplicate' });
+          continue;
+        }
+        const bill = (await loadAll(store, 'bill', BillSchema)).records.find((b) =>
+          imported.ids.includes(b.id),
+        );
+        const entry: RegisteredByItself = {
+          apartmentName: apartment.name,
+          what:
+            bill === undefined
+              ? 'avviso TARI'
+              : `bolletta ${bill.supplier} ${day(bill.periodStart)}–${day(bill.periodEnd)}`,
+          operationId: imported.operationId,
+        };
+        report.registered.push(entry);
+        // Only the whole file of a bill moves (as the command line); a TARI notice stays (R332).
+        if (bill === undefined || bill.fileDocument !== undefined) continue;
+        const { filed } = billFileMove(apartment, bill.filePath, bill.originalName, bill);
+        let moved;
+        try {
+          moved = await store.moveFile(path, filed);
+        } catch {
+          moved = 'failed';
+        }
+        if (moved === 'moved') entry.filedTo = filed;
+        else {
+          if (moved === 'reserved-left') entry.emptyFileAt = filed;
+          report.skipped.push({ file: name, why: 'not-moved' });
+        }
       }
     }
   }

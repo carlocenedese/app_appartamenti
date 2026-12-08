@@ -17,6 +17,7 @@ import {
   undoBillImport,
 } from '../src/index';
 import type { ExtractionResult, ImportBillInput } from '../src/index';
+import { undoBillCommand } from '../src/commands';
 import { MemoryStore } from './helpers/memory-store';
 
 // Synthetic data only: suppliers, numbers and codes are invented (the POD is the fictitious one
@@ -456,6 +457,87 @@ describe('billFileMove (plan 17, R315)', () => {
       filed: `${apartmentFolder('Casa Nord')}/Bollette/Gas/2026/2026-10-05_Gas_X.pdf`,
       inbox: `${apartmentFolder('Casa Nord')}/Da_smistare/2026-10-05_Gas_X.pdf`,
     });
+  });
+});
+
+describe('billFileMove with a folder and an inbox (plan 78)', () => {
+  it('uses the folder and the inbox given, else the apartment ones', () => {
+    expect(
+      billFileMove({ name: 'Casa Nord' }, '01.2026-2027/2026-11-05_Gas_X.pdf', 'scan.pdf', {
+        folder: 'Esempio/03.Bollette',
+        inbox: 'Esempio/03.Bollette/Da_smistare',
+      }),
+    ).toEqual({
+      filed: 'Esempio/03.Bollette/01.2026-2027/2026-11-05_Gas_X.pdf',
+      inbox: 'Esempio/03.Bollette/Da_smistare/scan.pdf',
+    });
+    expect(
+      billFileMove({ name: 'Casa Nord' }, 'x/2026-11-05_Gas_X.pdf', undefined, {
+        folder: 'Esempio/03.Bollette',
+      }).inbox,
+    ).toBe(`${apartmentFolder('Casa Nord')}/Da_smistare/2026-11-05_Gas_X.pdf`);
+  });
+});
+
+const undoCtx = { who: 'user1', clock: () => '2026-12-08T10:00:00.000Z', newId: ids('u') };
+
+describe('importBill with filing (plan 78)', () => {
+  const filing = {
+    folder: 'Esempio/03.Bollette',
+    dir: '01.2026-2027/02.Elettricità',
+    inbox: 'Casa_Nord/Da_smistare',
+  };
+
+  it('files the bill under the folder given and the undo brings it back', async () => {
+    const { store, input, clock } = await setup();
+    const result = await importBill(store, { ...input, filing }, 'user1', clock, ids('a'));
+    expect(result.status).toBe('registrata-automaticamente');
+    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+    expect(bill).toMatchObject({
+      folder: filing.folder,
+      inbox: filing.inbox,
+      filePath: expect.stringMatching(/^01\.2026-2027\/02\.Elettricità\/[^/]+\.pdf$/u),
+    });
+    const undone = await undoBillCommand(store, { bytes: PDF }, undoCtx, { details: false });
+    expect(undone.move).toEqual({
+      from: `${filing.folder}/${bill?.filePath}`,
+      to: `${filing.inbox}/${bill?.originalName ?? bill?.filePath.split('/').pop()}`,
+    });
+  });
+
+  it('without filing keeps the old path and no folder', async () => {
+    const { store, input, clock } = await setup();
+    await importBill(store, input, 'user1', clock, ids('a'));
+    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+    expect(bill?.filePath.startsWith('Bollette/')).toBe(true);
+    expect(bill?.folder).toBeUndefined();
+    expect(bill?.inbox).toBeUndefined();
+  });
+
+  it('refuses a TARI notice or an unsafe path before writing anything', async () => {
+    const { store, input, clock } = await setup();
+    const tari = reading(input.result.fileHash, { kind: 'tari', documentKind: 'tari' });
+    await expect(
+      importBill(store, { ...input, result: tari, filing }, 'u', clock, ids('a')),
+    ).rejects.toThrow(RangeError);
+    await expect(
+      importBill(store, { ...input, filing: { ...filing, dir: '../x' } }, 'u', clock, ids('a')),
+    ).rejects.toThrow(RangeError);
+    await expect(
+      importBill(store, { ...input, filing: { ...filing, inbox: '/abs' } }, 'u', clock, ids('a')),
+    ).rejects.toThrow(RangeError);
+    for (const part of ['folder', 'dir', 'inbox'] as const) {
+      await expect(
+        importBill(
+          store,
+          { ...input, filing: { ...filing, [part]: 'Elettricita\u0300' } },
+          'u',
+          clock,
+          ids('a'),
+        ),
+      ).rejects.toThrow('NFC');
+    }
+    expect((await loadAll(store, 'bill', BillSchema)).records).toEqual([]);
   });
 });
 

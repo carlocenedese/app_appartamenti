@@ -435,6 +435,14 @@ const SOURCE_LABELS: Record<Payment['source'], string> = {
   excel: 'Excel',
 };
 
+/** The file name of the Excel of a period: `Conguaglio_<Appartamento>_<periodo>.xlsx`. */
+export function excelFileName(
+  apartment: Pick<Apartment, 'name'>,
+  period: Pick<ConguaglioInput['period'], 'label'>,
+): string {
+  return `Conguaglio_${apartmentFolder(apartment.name)}_${safeWord(period.label, 'periodo', 20)}.xlsx`;
+}
+
 /**
  * Where the Excel of a period goes under the shared folder (section 20, question 7, R173):
  * `<Appartamento>/<periodo>/Excel/Conguaglio_<Appartamento>_<periodo>.xlsx`, ASCII letters,
@@ -446,7 +454,7 @@ export function excelFilePath(
 ): string {
   const folder = apartmentFolder(apartment.name);
   const label = safeWord(period.label, 'periodo', 20);
-  return `${folder}/${label}/Excel/Conguaglio_${folder}_${label}.xlsx`;
+  return `${folder}/${label}/Excel/${excelFileName(apartment, period)}`;
 }
 
 /** A tenant of the period has no live `tenant` record, so no name (question 8). */

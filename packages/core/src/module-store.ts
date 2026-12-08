@@ -221,6 +221,9 @@ export async function saveModuleTemplate(
     ...(before?.deleted === true || before?.rentFolder === undefined
       ? {}
       : { rentFolder: before.rentFolder }),
+    ...(before?.deleted === true || before?.billsFolder === undefined
+      ? {}
+      : { billsFolder: before.billsFolder }),
   });
   const operation = await commitChange(
     store,
@@ -242,8 +245,33 @@ export async function saveModuleTemplate(
  * chosen once and changed by choosing another. One `module.template` operation; the path is never
  * in the summary.
  */
-export async function saveRentFolder(
+export function saveRentFolder(
   store: Store,
+  input: { apartmentId: string; path: string },
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<FolderWriteResult> {
+  const summary = 'Cartella degli affitti scelta.';
+  return saveFolder(store, 'rentFolder', summary, input, profileId, clock, newId);
+}
+
+/** Same for the bills of an apartment (plan 78). */
+export function saveBillsFolder(
+  store: Store,
+  input: { apartmentId: string; path: string },
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<FolderWriteResult> {
+  const summary = 'Cartella delle bollette scelta.';
+  return saveFolder(store, 'billsFolder', summary, input, profileId, clock, newId);
+}
+
+async function saveFolder(
+  store: Store,
+  field: 'rentFolder' | 'billsFolder',
+  summary: string,
   input: { apartmentId: string; path: string },
   profileId: string,
   clock: () => string,
@@ -268,13 +296,15 @@ export async function saveRentFolder(
     await loadAll(store, 'moduleTemplate', ModuleTemplateSchema, { includeDeleted: true })
   ).records.find((t) => t.id === input.apartmentId);
   const live = before?.deleted === true ? undefined : before;
-  if (live?.rentFolder === input.path) return { status: 'unchanged' };
+  if (live?.[field] === input.path) return { status: 'unchanged' };
+  // The live record with only `field` changed, so no other field is dropped.
   const after = ModuleTemplateSchema.parse({
+    templates: {},
+    ...live,
     id: input.apartmentId,
     v: 1,
     rev: (before?.rev ?? 0) + 1,
-    templates: live?.templates ?? {},
-    rentFolder: input.path,
+    [field]: input.path,
   });
   const operation = await commitChange(
     store,
@@ -282,7 +312,7 @@ export async function saveRentFolder(
       profileId,
       kind: 'module.template',
       apartmentId: input.apartmentId,
-      summary: 'Cartella degli affitti scelta.',
+      summary,
       changes: [{ path: recordPath('moduleTemplate', after.id), before, after }],
     },
     clock,

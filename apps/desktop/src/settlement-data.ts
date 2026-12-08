@@ -16,7 +16,6 @@ import {
   calcConguaglio,
   cedolareOnRents,
   continuousStays,
-  excelFilePath,
   excelItems,
   formatEuro,
   inSettlement,
@@ -47,6 +46,7 @@ import type {
   Tenancy,
   YearMonth,
 } from '@bollette/core';
+import { excelPlace } from './bills-folder-data';
 import { writeConguaglioExcel } from './documents';
 import type { DocumentRefusalReason, DocumentResult } from './documents';
 import type { TauriStore } from './tauri-store';
@@ -552,18 +552,47 @@ export function excelText(result: DocumentResult): ActionOutcome {
   return { ok: false, text: text ?? "Non è stato possibile creare l'Excel." };
 }
 
-/** «Esporta Excel»: the tenants' file of the period, never over an existing one. */
+/**
+ * «Esporta Excel»: the tenants' file of the period where a new one goes (plan 78), never over an
+ * existing one.
+ */
 export async function exportExcel(
   io: SettlementIo,
-  input: { apartmentId: string; periodLabel: string; today: ISODate },
+  input: { apartmentId: string; period: { label: string; from: YearMonth }; today: ISODate },
 ): Promise<ActionOutcome> {
-  return excelText(await writeConguaglioExcel(io.store, input));
+  const { apartmentId, period, today } = input;
+  let path: string | undefined;
+  try {
+    const apartment = (await loadAll(io.store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.id === apartmentId,
+    );
+    path = apartment && (await excelPlace(io.store, apartment, period)).target;
+  } catch {
+    // Never write at Robin's old place when the owners' folder cannot be read.
+    return { ok: false, text: "Non è stato possibile creare l'Excel." };
+  }
+  return excelText(
+    await writeConguaglioExcel(io.store, {
+      apartmentId,
+      periodLabel: period.label,
+      today,
+      ...(path === undefined ? {} : { path }),
+    }),
+  );
 }
 
-/** «Salva come .txt»: beside the period's Excel folder, dated, never over an existing file. */
+/**
+ * «Salva come .txt»: next to the period's Excel where it is or will be (plan 78), the period
+ * folder for the old `…/Excel` place; dated, never over an existing file.
+ */
 export async function saveMessage(
   io: SettlementIo,
-  input: { apartmentName: string; periodLabel: string; today: ISODate; text: string },
+  input: {
+    apartmentId: string;
+    period: { label: string; from: YearMonth };
+    today: ISODate;
+    text: string;
+  },
 ): Promise<ActionOutcome> {
   try {
     await refuseNewerData(io.store);
@@ -573,11 +602,23 @@ export async function saveMessage(
       text: 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.',
     };
   }
-  const excel = excelFilePath({ name: input.apartmentName }, { label: input.periodLabel });
-  const name = /^(.+)\/Excel\/Conguaglio_([^/]+)\.xlsx$/.exec(excel);
+  const failed = { ok: false, text: 'Non è stato possibile salvare il messaggio.' } as const;
+  let place;
+  try {
+    const apartment = (await loadAll(io.store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.id === input.apartmentId,
+    );
+    if (apartment === undefined) return failed;
+    place = await excelPlace(io.store, apartment, input.period);
+  } catch {
+    return failed;
+  }
+  const slash = place.path.lastIndexOf('/');
+  const name = /^Conguaglio_(.+)\.xlsx$/.exec(place.path.slice(slash + 1));
   // Never the text over the Excel path, should its name ever change.
-  if (name === null) return { ok: false, text: 'Non è stato possibile salvare il messaggio.' };
-  const path = `${name[1] ?? ''}/Messaggio_conguaglio_${name[2] ?? ''}_${input.today}.txt`;
+  if (name === null) return failed;
+  const folder = place.path.slice(0, slash).replace(/\/Excel$/, '');
+  const path = `${folder}/Messaggio_conguaglio_${name[1] ?? ''}_${input.today}.txt`;
   const outcome = await io.store.writeNewFile(path, new TextEncoder().encode(input.text));
   if (outcome === 'written') {
     return { ok: true, text: `Messaggio salvato in ${path.normalize('NFC')}.` };
