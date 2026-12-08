@@ -63,3 +63,25 @@
 ### Task 5: R505
 
 - [ ] `docs/progress.md` R505; `git add`, `pnpm data:check`.
+
+---
+
+## Aggiunta: risposte di user1 dell'8 dicembre (sera)
+
+Parole di user1: (1) «Se c'è un periodo non relativo all'annualita corrente si dovrebbe riaprire l'annualita passata associata. Se nemmeno questa è presente si mette nello storico e si aggiunge un warning»; (2) «si aggiungi queste opzioni»: «Fuori conguaglio», «Non condivisa con gli inquilini», nota di credito.
+
+Verifiche prima del codice: il core accetta già una bolletta negativa (nota di credito: abbinata a un accredito, `match.ts`; abbassa il dovuto, `conguaglio.test.ts`); un record nuovo in un periodo chiuso passa e va nel conguaglio supplementare (R344): nessuna riapertura serve per aggiungere una bolletta, e `reopenPeriod` non si usa. Il periodo di una bolletta è quello che i suoi mesi toccano (`billsList`, guardia dei periodi chiusi).
+
+### Task 6: il periodo della bolletta in Bollette, e lo Storico
+
+**Files:** `apps/desktop/src/bills-data.ts`, `bills.ts`, `bill-add-data.ts`, `history.ts`, `shell-demo.ts`; test `bill-period.test.ts` (nuovo), `bills.test.ts`, `history.test.ts`.
+
+- [ ] Test: dopo «Aggiungi bolletta» di un'annualità passata il risultato porta quel periodo, e Bollette lo mostra con la riga; periodo chiuso: si salva, l'avviso dice il conguaglio supplementare; nessun periodo: avviso e la bolletta nello Storico; selettore del periodo in Bollette.
+- [ ] Codice.
+
+### Task 7: opzioni del pannello
+
+**Files:** `apps/desktop/src/bill-add.ts`; test `bill-add.test.ts`, `bills-data.test.ts`.
+
+- [ ] Test: «Fuori conguaglio» e «Non condivisa con gli inquilini» scrivono `includedInConguaglio: false` e `sharedWithTenants: false`; «Nota di credito» scrive l'importo negativo.
+- [ ] Codice.
