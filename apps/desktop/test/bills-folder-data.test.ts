@@ -6,6 +6,7 @@ import {
   chooseBillsFolder,
   excelPlace,
   inboxFolders,
+  inboxToOpen,
 } from '../src/bills-folder-data';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
@@ -107,6 +108,31 @@ describe('the bills folder of an apartment (plan 78)', () => {
     expect(await inboxFolders(t.store, apartment)).toEqual([own]);
     // Writes nothing: the new Da_smistare is made by the reading only.
     expect(await t.store.listFolders('Esempio/03.Bollette')).toEqual([]);
+  });
+
+  it('opens the Da_smistare that is there, the bills folder one first, never making one (plan 79)', async () => {
+    const t = await openTrialFolder();
+    const apartment = { id: FLAT, name: 'Esempio' };
+    const own = `${apartmentFolder('Esempio')}/Da_smistare`;
+    await saveBillsFolder(
+      t.store,
+      { apartmentId: FLAT, path: 'Esempio/03.Bollette' },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    await t.store.makeFolder('Esempio/03.Bollette');
+    const ownThere = (await t.store.listFolders(apartmentFolder('Esempio'))).includes(
+      'Da_smistare',
+    );
+    expect(await inboxToOpen(t.store, apartment)).toBe(ownThere ? own : undefined);
+    await t.store.makeFolder(own);
+    expect(await inboxToOpen(t.store, apartment)).toBe(own);
+    await t.store.makeFolder('Esempio/03.Bollette/Da_smistare');
+    expect(await inboxToOpen(t.store, apartment)).toBe('Esempio/03.Bollette/Da_smistare');
+    expect(await inboxToOpen(t.store, { id: FLAT, name: 'Altro' })).toBe(
+      'Esempio/03.Bollette/Da_smistare',
+    );
   });
 
   it('places the tenants’ Excel in the year folder, finding the old one when only that is there', async () => {

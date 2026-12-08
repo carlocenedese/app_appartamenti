@@ -91,6 +91,17 @@ export async function inboxFolders(
   return [...new Set(bills?.there === true ? [`${bills.path}/Da_smistare`, own] : [own])];
 }
 
+/** The Da_smistare «Apri la cartella» opens (plan 79): the first of `inboxFolders` on the disk. */
+export async function inboxToOpen(
+  store: InboxStore,
+  apartment: Pick<Apartment, 'id' | 'name'>,
+): Promise<string | undefined> {
+  for (const path of await inboxFolders(store, apartment)) {
+    if (await folderThere(store, path)) return path;
+  }
+  return undefined;
+}
+
 /**
  * Where a bill read from `inbox` is filed in the bills folder: its year folder (by name, else
  * `AAAA-AAAA`, made by the move) and the type folder inside it when there is exactly one (never
