@@ -589,7 +589,9 @@ export async function undoAutomatic(
     // moved in one step (plan 80).
     const moved = await store.moveFiled(filed, inbox, bill.fileHash);
     if (moved === 'moved') return 'undone';
-    if (moved === 'not-the-file' || moved === 'missing') {
+    // Not its PDF there, or nothing, or (R502) another file at the place a bill recorded before
+    // plan 80 names: the PDF may never have left Da_smistare.
+    if (moved === 'not-the-file' || moved === 'missing' || moved === 'file-exists') {
       return (await holdsFile(store, inbox, bill.fileHash)) ? 'undone' : 'undone-not-moved';
     }
     return moved === 'reserved-left' ? 'undone-empty-left' : 'undone-not-moved';

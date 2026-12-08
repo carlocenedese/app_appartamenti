@@ -2,11 +2,12 @@
 //! command, so a file put in its place meanwhile is never the one moved. Never over another file,
 //! nothing deleted.
 
-use crate::python_reader::{ReadError, checked_path};
+use crate::python_reader::ReadError;
 use sha2::{Digest, Sha256};
+use std::ffi::OsStr;
 use std::fs::OpenOptions;
 use std::io::ErrorKind;
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 
 /// What became of the move; `ReservedLeft`: the name was taken with an empty file and the rename
 /// failed, so that empty file stays (the app deletes nothing).
@@ -35,29 +36,54 @@ fn is_pdf(path: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
 }
 
+/// The real path of `raw` (absolute, existing, a folder when `dir`, links resolved) when it is in
+/// the file scope. Kept verbatim (`\\?\…` on Windows), the form the scope holds: unlike
+/// `checked_path`, which strips it for Python, a stripped mapped or network drive is not in it.
+fn real(raw: &Path, dir: bool, allowed: &dyn Fn(&Path) -> bool) -> Result<PathBuf, ReadError> {
+    if !raw.is_absolute() {
+        return Err(ReadError::PathForbidden);
+    }
+    let real = std::fs::canonicalize(raw).map_err(|_| ReadError::PathForbidden)?;
+    let kind = if dir { real.is_dir() } else { real.is_file() };
+    if kind && allowed(&real) {
+        Ok(real)
+    } else {
+        Err(ReadError::PathForbidden)
+    }
+}
+
+/// A plain file name Windows accepts too: no `:` (an NTFS stream), no `<>"/\|?*`, no control.
+fn plain_name(name: &OsStr) -> bool {
+    name.to_str().is_some_and(|n| {
+        !n.is_empty()
+            && !n
+                .chars()
+                .any(|c| c.is_control() || "<>:\"/\\|?*".contains(c))
+    })
+}
+
 /// Moves the PDF `from` to `to` when its SHA-256 is `file_hash`. Both absolute and in the file
-/// scope after links are resolved: `from` an existing `.pdf`, `to` a `.pdf` name in a folder that
-/// exists (the caller makes it). The name is taken with `create_new` before the rename, which
+/// scope after links are resolved: `from` an existing `.pdf`, `to` a plain `.pdf` name in a folder
+/// that exists (the caller makes it). The name is taken with `create_new` before the rename, which
 /// then replaces only that empty file.
-/// shortcut: a file swapped between the reading and the rename (microseconds) still moves; a
-/// rename that never replaces needs a call of each system.
+/// shortcut: a file swapped at `from` between the reading and the rename (microseconds) still
+/// moves, and something written into the empty file reserved at `to` before the rename is
+/// replaced; a rename that never replaces needs a call of each system (`renamex_np` with
+/// `RENAME_EXCL` on macOS, `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING` on Windows).
 pub fn move_checked(
     from: &str,
     to: &str,
     file_hash: &str,
     allowed: &dyn Fn(&Path) -> bool,
 ) -> Result<MoveOutcome, ReadError> {
-    let source = checked_path(from, false, allowed)?;
+    let source = real(Path::new(from), false, allowed)?;
     let target = Path::new(to);
     let name = match target.components().next_back() {
-        Some(Component::Normal(name)) => name,
+        Some(Component::Normal(name)) if plain_name(name) => name,
         _ => return Err(ReadError::PathForbidden),
     };
-    let parent = target
-        .parent()
-        .and_then(|p| p.to_str())
-        .ok_or(ReadError::PathForbidden)?;
-    let target = checked_path(parent, true, allowed)?.join(name);
+    let parent = target.parent().ok_or(ReadError::PathForbidden)?;
+    let target = real(parent, true, allowed)?.join(name);
     if !is_pdf(&source) || !is_pdf(&target) || !allowed(&target) {
         return Err(ReadError::PathForbidden);
     }
@@ -174,6 +200,79 @@ mod tests {
             );
         }
         assert!(std::path::Path::new(&outside_pdf).exists());
+        // A name Windows refuses, or an NTFS stream (`x:y.pdf`): refused.
+        for bad in ["2026-2027/a:b.pdf", "2026-2027/a?.pdf", "2026-2027/a|b.pdf"] {
+            assert_eq!(
+                move_checked(&at("2026-2027/b.pdf"), &at(bad), &hash, &allowed),
+                Err(ReadError::PathForbidden),
+                "{bad}"
+            );
+        }
+        // The scope sees the real folder joined with the name, as it holds it (not stripped).
+        let seen = std::cell::RefCell::new(Vec::new());
+        let inside2 = std::fs::canonicalize(&folder).unwrap();
+        let record = |p: &Path| {
+            seen.borrow_mut().push(p.to_path_buf());
+            p.starts_with(&inside2)
+        };
+        std::fs::write(folder.join("Da_smistare/c.pdf"), pdf).unwrap();
+        assert_eq!(
+            move_checked(
+                &at("Da_smistare/c.pdf"),
+                &at("2026-2027/c.pdf"),
+                &hash,
+                &record
+            ),
+            Ok(MoveOutcome::Moved)
+        );
+        let real_dir = std::fs::canonicalize(folder.join("2026-2027")).unwrap();
+        assert!(seen.borrow().contains(&real_dir.join("c.pdf")));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn never_follows_a_link_out_or_over_a_dangling_one() {
+        use std::os::unix::fs::symlink;
+        let root = std::env::temp_dir().join(format!("robin-move-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = root.join("gruppo");
+        let outside = root.join("fuori");
+        std::fs::create_dir_all(folder.join("Da_smistare")).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        let inside = std::fs::canonicalize(&folder).unwrap();
+        let allowed = move |p: &Path| p.starts_with(&inside);
+        let at = |rel: &str| folder.join(rel).to_str().unwrap().to_owned();
+        let pdf = b"%PDF bolletta";
+        let hash = sha(pdf);
+        std::fs::write(outside.join("f.pdf"), pdf).unwrap();
+        symlink(outside.join("f.pdf"), folder.join("Da_smistare/link.pdf")).unwrap();
+        assert_eq!(
+            move_checked(
+                &at("Da_smistare/link.pdf"),
+                &at("Da_smistare/x.pdf"),
+                &hash,
+                &allowed
+            ),
+            Err(ReadError::PathForbidden)
+        );
+        std::fs::write(folder.join("Da_smistare/a.pdf"), pdf).unwrap();
+        symlink(
+            outside.join("nuovo.pdf"),
+            folder.join("Da_smistare/rotto.pdf"),
+        )
+        .unwrap();
+        assert_eq!(
+            move_checked(
+                &at("Da_smistare/a.pdf"),
+                &at("Da_smistare/rotto.pdf"),
+                &hash,
+                &allowed
+            ),
+            Ok(MoveOutcome::FileExists)
+        );
+        assert!(!outside.join("nuovo.pdf").exists());
+        assert!(folder.join("Da_smistare/a.pdf").exists());
         let _ = std::fs::remove_dir_all(&root);
     }
 }

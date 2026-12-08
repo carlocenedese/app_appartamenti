@@ -13,6 +13,7 @@ import {
   saveBillsFolder,
   undoBillImport,
   BillSchema,
+  billFileMove,
   loadAll,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
@@ -462,6 +463,24 @@ describe('recentOperations and undoAutomatic', () => {
     });
     expect(await undoAutomatic(half, read.registered[0]?.operationId ?? '', who)).toBe(
       'undone-empty-left',
+    );
+  });
+
+  it('undoes an old bill whose path holds another file, its PDF still in Da_smistare (R502)', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    // As a bill recorded before plan 80: the move found the name taken and the PDF stayed.
+    const taken = Object.assign(Object.create(store) as TauriStore, {
+      moveFiled: () => Promise.resolve('file-exists' as const),
+    });
+    const read = await readInbox({ store: taken, readPdf, profileId: 'u-1', clock, newId });
+    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+    if (bill === undefined) throw new Error('no bill');
+    const filed = billFileMove({ name: 'Appartamento Uno' }, bill.filePath, undefined, bill).filed;
+    fs.put(`${ROOT}/${filed}`, 'un altro file con lo stesso nome');
+    expect(await undoAutomatic(store, read.registered[0]?.operationId ?? '', who)).toBe('undone');
+    expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
+    expect(new TextDecoder().decode(fs.files.get(`${ROOT}/${filed}`))).toBe(
+      'un altro file con lo stesso nome',
     );
   });
 

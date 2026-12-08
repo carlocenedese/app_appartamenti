@@ -170,7 +170,8 @@ describe('inbox pipeline', () => {
     expect(w.fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(false);
   });
 
-  // Current behaviour, open in R423: no warning for a second bill of the same period.
+  // Current behaviour, open in R423: no warning for a second bill of the same period; now filed
+  // as «(2)» (R504, a question for user1 too).
   it('a second PDF for the same period is registered under the next free name, the filed copy untouched', async () => {
     const w = await world();
     await w.putPdf('a.pdf', '%PDF luce ottobre');

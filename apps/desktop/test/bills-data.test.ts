@@ -171,8 +171,11 @@ describe('loadBillsData', () => {
       coversFrom: '2026-09',
       coversTo: '2026-12',
     });
+    // One document of a file with several: its PDF never moves, so no «Documento».
+    bill('b3', { dueDate: '2026-11-20', fileDocument: { pages: [1, 1], documentKind: 'bill' } });
     const rows = (await loaded()).rows;
     const of = (id: string) => rows.find((r) => r.id === id)?.document;
+    expect(of('b3')).toBeUndefined();
     expect(of('b1')).toEqual({
       path: 'Appartamento-Uno/Appartamento Uno/Bollette/b1.pdf',
       fileHash: 'hash-b1',

@@ -359,6 +359,7 @@ export class TauriStore implements Store {
   /**
    * Plan 80 (R502): as `moveFile`, for the PDF of a bill: moved only when the file at `from` is
    * the PDF of `fileHash` (`not-the-file` otherwise), read and moved in one step by the backend.
+   * The folders of `to` are made first, so a refused move may leave a new empty folder.
    */
   async moveFiled(
     from: string,

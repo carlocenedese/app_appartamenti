@@ -965,9 +965,10 @@ describe('an outgoing to classify (plan 48)', () => {
 
   it('lists an outgoing classified «Utenze» without a bill as a missing document (plan 80)', async () => {
     await debit('tx-firm', '2026-11-13', -12000, FIRM);
+    // Paid from the account of apartment 1 for apartment 2: the notice names where it goes.
     await confirmExpense(io(), await expense('tx-firm'), {
       kind: 'utenze',
-      apartmentId: 'apt-1',
+      apartmentId: 'apt-2',
       rememberRule: false,
       f24: false,
     });
@@ -977,7 +978,7 @@ describe('an outgoing to classify (plan 48)', () => {
     expect(page.missing).toEqual([
       expect.objectContaining({ transactionId: 'tx-firm', date: '2026-11-13', amount: -12000 }),
     ]);
-    expect(page.missing[0]?.apartmentName).not.toBe('');
+    expect(page.missing[0]?.apartmentName).toBe('Appartamento Due');
   });
 
   it('a later classification that changed the rule holds the first one, in the ordinary words', async () => {

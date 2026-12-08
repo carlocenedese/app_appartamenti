@@ -10,6 +10,7 @@ import {
   ApartmentSchema,
   BankTransactionSchema,
   BillSchema,
+  MovementClassSchema,
   ContractSchema,
   InstalmentSchema,
   PayerSchema,
@@ -414,11 +415,24 @@ export async function loadMovementsPage(
     b: { date: ISODate; transactionId: string },
   ): number =>
     a.date < b.date ? -1 : a.date > b.date ? 1 : a.transactionId < b.transactionId ? -1 : 1;
+  // Where each expense goes (`MovementClass.apartmentId`), not whose account paid it.
+  // shortcut: an automatic class of this dry run is not written yet, so its movement falls back
+  // to the account's apartment; the dry run would have to give the apartment of each class.
+  const goesTo = new Map(
+    dry.outgoing.missingDocument.length === 0
+      ? []
+      : (await loadAll(store, 'movementClass', MovementClassSchema)).records.flatMap((c) =>
+          c.apartmentId === undefined ? [] : [[c.transactionId, c.apartmentId] as const],
+        ),
+  );
   const missing = dry.outgoing.missingDocument.flatMap((transactionId): MissingDocument[] => {
     const tx = transactions.find((t) => t.id === transactionId);
     // A movement with a row (a bill proposed: «Abbina») is said there, not twice.
     if (tx === undefined || byTx.has(transactionId)) return [];
-    const apartmentId = accounts.find((a) => a.id === tx.accountId)?.apartmentId ?? tx.apartmentId;
+    const apartmentId =
+      goesTo.get(transactionId) ??
+      accounts.find((a) => a.id === tx.accountId)?.apartmentId ??
+      tx.apartmentId;
     return [
       {
         transactionId,
