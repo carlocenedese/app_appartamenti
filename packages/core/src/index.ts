@@ -115,3 +115,4 @@ export * from './income-months';
 export * from './dashboard';
 export * from './valid-from';
 export * from './commands';
+export * from './bills-folder';
