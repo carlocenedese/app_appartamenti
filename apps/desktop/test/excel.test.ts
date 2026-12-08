@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { saveBillsFolder } from '@bollette/core';
+import { recordPath, saveBillsFolder } from '@bollette/core';
 import type { ISODate, YearMonth } from '@bollette/core';
 import { DEMO_TODAY, demoExcel } from '../src/demo-data';
 import { renderExcel } from '../src/excel';
@@ -49,6 +49,13 @@ describe('loadExcelPage', () => {
   it('puts the tenants’ Excel in the year folder of the bills folder, an old one found first (plan 78)', async () => {
     const t = await openTrialFolder();
     const { store } = t;
+    // The trial folder has a bills folder chosen already: start from none.
+    await store.writeJsonAtomic(recordPath('moduleTemplate', FLAT), {
+      id: FLAT,
+      v: 1,
+      rev: 2,
+      templates: {},
+    });
     const io = { store, profileId: t.userId, clock: t.clock, newId: t.newId };
     const page = async () => {
       const data = await loadExcelPage(store, { apartmentId: FLAT, today, periodLabel: '2025-26' });

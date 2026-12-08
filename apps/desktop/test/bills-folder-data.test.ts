@@ -17,7 +17,8 @@ const io = (t: TrialFolder) => ({
   clock: t.clock,
   newId: t.newId,
 });
-const FLAT = 'demo-1';
+// The apartment without a bills folder in the trial folder (demo-1 has one chosen already).
+const FLAT = 'demo-2';
 
 describe('the bills folder of an apartment (plan 78)', () => {
   it('offers the folders with «bollett» at the top or one level down', async () => {
@@ -26,7 +27,11 @@ describe('the bills folder of an apartment (plan 78)', () => {
       await t.store.makeFolder(dir);
     }
     await t.store.makeFolder('Esempio/a/Bollette 2020');
-    expect(await billsFolderChoices(t.store)).toEqual(['03.Bollette', 'Esempio/03.Bollette']);
+    expect(await billsFolderChoices(t.store)).toEqual([
+      '03.Bollette',
+      'Esempio/03.Bollette',
+      'Esempio [user1]/03.Bollette',
+    ]);
   });
 
   it('remembers the folder chosen, if it is there, and says when it is gone', async () => {

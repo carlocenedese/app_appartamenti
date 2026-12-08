@@ -225,6 +225,12 @@ export async function openTrialFolder(): Promise<TrialFolder> {
   }
   // The owners' own folder of the rents, to choose in «Cartella e moduli» (plan 74).
   await store.makeFolder('Esempio [user1]/04.Affitti e contratti/2025-2026/01.Inquilini');
+  // The owners' bills folder, already chosen for the apartment of the invented PDFs (plan 78); the
+  // PDFs stay in Robin's own Da_smistare, so the trial shows the reading of both.
+  const bills = 'Esempio [user1]/03.Bollette';
+  await store.makeFolder(`${bills}/01.2026-2027/02.Elettricità`);
+  await store.makeFolder(`${bills}/99.Old`);
+  await put('moduleTemplate', { id: FLAT, templates: {}, billsFolder: bills });
 
   // The budget of the condominium and its administrator («Condominio», plan 60).
   await put('condoDocument', {
