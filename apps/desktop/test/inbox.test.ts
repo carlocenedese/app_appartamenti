@@ -163,6 +163,13 @@ describe('readInbox', () => {
     expect(readPdf).not.toHaveBeenCalled();
   });
 
+  it('never reads a PDF whose name ends in _archivio (plan 77)', async () => {
+    await putPdf('vecchia_archivio.pdf', '%PDF archivio');
+    const result = await run();
+    expect(readPdf).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ registered: [], skipped: [] });
+  });
+
   it('leaves for a person what the core does not register by itself, and skips the rest', async () => {
     await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
     fs.put(`${INBOX}/rotto.pdf`, new TextEncoder().encode('%PDF illeggibile'));

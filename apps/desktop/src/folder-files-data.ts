@@ -10,8 +10,10 @@ import {
   TenantFolderSchema,
   formStem,
   freeName,
+  isArchived,
   loadAll,
   moduleFileOf,
+  registrationReceipt,
   saveTenantFolder,
   signedFileName,
   textScore,
@@ -38,7 +40,10 @@ export const SIGNED = /firmat.*\.pdf$/i;
 export const UNSIGNED = /non[\s_-]*firmat/i;
 
 const legacySigned = (name: string): boolean =>
-  SIGNED.test(name) && !UNSIGNED.test(name) && moduleFileOf(name) === undefined;
+  !isArchived(name) &&
+  SIGNED.test(name) &&
+  !UNSIGNED.test(name) &&
+  moduleFileOf(name) === undefined;
 
 const isDocx = (name: string): boolean => /\.docx$/i.test(name);
 
@@ -59,7 +64,7 @@ function latest(found: { name: string; on: ISODate }[]): { name: string; on: ISO
 /** The latest form of each kind, in the order of `MODULE_KINDS`. */
 export function formLines(names: readonly string[], record: TenantFolder): FormLine[] {
   const parsed = names.flatMap((name) => {
-    const f = moduleFileOf(name);
+    const f = isArchived(name) ? undefined : moduleFileOf(name);
     return f === undefined ? [] : [{ name, ...f }];
   });
   // One legacy scan covers every deposit form (either style of name).
@@ -104,6 +109,7 @@ export function unknownFiles(names: readonly string[], record: TenantFolder): st
       /\.(pdf|docx?)$/i.test(n) &&
       !n.startsWith('.') &&
       !n.startsWith('~$') &&
+      !isArchived(n) &&
       moduleFileOf(n) === undefined &&
       !legacySigned(n) &&
       !known.has(n.normalize('NFC')),
@@ -177,10 +183,9 @@ export function saveFolder(
 }
 
 /** A name offered for a file out of the schema, with the words that say what it is. */
-export interface Suggestion {
-  label: string;
-  name: string;
-}
+export type Suggestion = { label: string; name: string } | { label: string; dismiss: true };
+
+export const RECEIPT_LABEL = 'È la ricevuta di registrazione';
 
 const words = (text: string): number => text.split(/\s+/).filter((w) => w !== '').length;
 
@@ -217,7 +222,12 @@ export function suggestionsFor(
   // The file keeps its own type: a Word file is never offered a `.pdf` name (a `.doc` none).
   const ext = /\.(?:pdf|docx)$/i.exec(file.name)?.[0];
   if (ext === undefined) return [];
-  return matches.flatMap(({ form, fewer }) => {
+  // A receipt is told by its own words, so only a text layer counts, never OCR.
+  const receipt: Suggestion[] =
+    file.text?.source === 'pdf' && registrationReceipt(text) !== undefined
+      ? [{ label: RECEIPT_LABEL, dismiss: true }]
+      : [];
+  const forForms = matches.flatMap(({ form, fewer }) => {
     const stem = formStem(form.file);
     if (stem === undefined) return [];
     const title = MODULE_TITLES[form.kind];
@@ -233,6 +243,7 @@ export function suggestionsFor(
     };
     return file.text?.source === 'ocr' || fewer ? [signed, unsigned] : [unsigned, signed];
   });
+  return [...receipt, ...forForms];
 }
 
 // shortcut: the store gives no modification time cheaply, so the cache is keyed on the path
