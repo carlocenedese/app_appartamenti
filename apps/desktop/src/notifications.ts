@@ -24,6 +24,7 @@ import {
   cancelAutomaticPayment,
   cancelAutomaticTransfer,
   dependentsOf,
+  holdsFile,
   latestOperationByPath,
   liveUsers,
   loadAll,
@@ -584,6 +585,12 @@ export async function undoAutomatic(
   if (apartment === undefined) return 'undone-not-moved';
   const { filed, inbox } = billFileMove(apartment, bill.filePath, bill.originalName, bill);
   try {
+    // Only the PDF Robin filed goes back, never a file that had its name first (R502).
+    // shortcut: read then move is not one step; a file swapped in between still moves. Upgrade
+    // with a Rust move that checks the hash, if it ever matters.
+    if (!(await holdsFile(store, filed, bill.fileHash))) {
+      return (await holdsFile(store, inbox, bill.fileHash)) ? 'undone' : 'undone-not-moved';
+    }
     const moved = await store.moveFile(filed, inbox);
     if (moved === 'moved') return 'undone';
     return moved === 'reserved-left' ? 'undone-empty-left' : 'undone-not-moved';

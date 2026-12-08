@@ -7,6 +7,7 @@ import {
   PendingDocumentSchema,
   SupplierProfileSchema,
   hashBytes,
+  holdsFile,
   importBill,
   isoDate,
   loadAll,
@@ -498,11 +499,38 @@ describe('importBill with filing (plan 78)', () => {
       inbox: filing.inbox,
       filePath: expect.stringMatching(/^01\.2026-2027\/02\.Elettricità\/[^/]+\.pdf$/u),
     });
+    // The caller moved the PDF there (inbox.ts): the undo brings it back.
+    store.putBytes(`${filing.folder}/${bill?.filePath}`, PDF);
     const undone = await undoBillCommand(store, { bytes: PDF }, undoCtx, { details: false });
     expect(undone.move).toEqual({
       from: `${filing.folder}/${bill?.filePath}`,
       to: `${filing.inbox}/${bill?.originalName ?? bill?.filePath.split('/').pop()}`,
     });
+  });
+
+  it('never proposes to move back a file Robin did not put there', async () => {
+    const { store, input, clock } = await setup();
+    await importBill(store, { ...input, filing }, 'user1', clock, ids('a'));
+    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+    // The name was taken by another file: the move did not happen (file-exists).
+    store.putBytes(`${filing.folder}/${bill?.filePath}`, new TextEncoder().encode('%PDF altro'));
+    const undone = await undoBillCommand(store, { bytes: PDF }, undoCtx, { details: false });
+    expect(undone.body.status).toBe('undone');
+    expect(undone.move).toBeUndefined();
+  });
+
+  it('proposes no move when nothing is where the bill was filed', async () => {
+    const { store, input, clock } = await setup();
+    await importBill(store, { ...input, filing }, 'user1', clock, ids('a'));
+    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+    const at = `${filing.folder}/${bill?.filePath}`;
+    expect(await holdsFile(store, at, input.result.fileHash)).toBe(false);
+    store.putBytes(at, PDF);
+    expect(await holdsFile(store, at, input.result.fileHash)).toBe(true);
+    store.delete(at);
+    const undone = await undoBillCommand(store, { bytes: PDF }, undoCtx, { details: false });
+    expect(undone.body.status).toBe('undone');
+    expect(undone.move).toBeUndefined();
   });
 
   it('without filing keeps the old path and no folder', async () => {

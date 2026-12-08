@@ -140,6 +140,7 @@ beforeEach(async () => {
 });
 
 describe('readInbox', () => {
+  const who = { profileId: 'u-1', clock, newId };
   it('registers what the core registers by itself, moves its PDF and says where', async () => {
     await putPdf('bolletta.pdf', '%PDF luce ottobre');
     const result = await run();
@@ -228,7 +229,7 @@ describe('readInbox', () => {
       `${INBOX}/altra.pdf`,
       reading(
         await hashBytes(new TextEncoder().encode('%PDF luce ottobre, altra copia')),
-        'bolletta.pdf',
+        'altra.pdf', // the reader gives the name of the file it read
       ),
     );
     const second = await run();
@@ -237,6 +238,40 @@ describe('readInbox', () => {
       skipped: [{ file: 'altra.pdf', why: 'not-moved' }],
     });
     expect(fs.files.has(`${INBOX}/altra.pdf`)).toBe(true);
+    // The undo never moves the file that was already there: the PDF never left Da_smistare.
+    const opId = second.status === 'read' ? (second.registered[0]?.operationId ?? '') : '';
+    expect(await undoAutomatic(store, opId, who)).toBe('undone');
+    expect(new TextDecoder().decode(fs.files.get(`${ROOT}/${filed}`))).toBe('%PDF luce ottobre');
+    expect(fs.files.has(`${INBOX}/altra.pdf`)).toBe(true);
+  });
+
+  it('never moves back a file Robin did not put there, even once its PDF is gone (undo)', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const first = await run();
+    if (first.status !== 'read') throw new Error(first.status);
+    const filed = first.registered[0]?.filedTo ?? '';
+    await undoBillImport(
+      store,
+      await hashBytes(fs.files.get(`${ROOT}/${filed}`) ?? new Uint8Array()),
+      'u-1',
+      clock,
+      newId,
+    );
+    const text = '%PDF luce ottobre, altra copia';
+    fs.put(`${INBOX}/altra.pdf`, new TextEncoder().encode(text));
+    readings.set(
+      `${INBOX}/altra.pdf`,
+      reading(await hashBytes(new TextEncoder().encode(text)), 'altra.pdf'),
+    );
+    const second = await run();
+    if (second.status !== 'read') throw new Error(second.status);
+    // The person takes the PDF that stayed in Da_smistare somewhere else, then undoes.
+    fs.files.delete(`${INBOX}/altra.pdf`);
+    expect(await undoAutomatic(store, second.registered[0]?.operationId ?? '', who)).toBe(
+      'undone-not-moved',
+    );
+    expect(new TextDecoder().decode(fs.files.get(`${ROOT}/${filed}`))).toBe('%PDF luce ottobre');
+    expect(fs.files.has(`${INBOX}/altra.pdf`)).toBe(false);
   });
 
   it('stops when the data of the group do not read, writing nothing', async () => {
