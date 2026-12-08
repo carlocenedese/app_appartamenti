@@ -6,7 +6,7 @@
 import { SettlementInputError, checkBeds, isPresent } from './conguaglio';
 import type { SettlementInputErrorCode } from './conguaglio';
 import { commitChange, writesBlocked } from './journal';
-import { ApartmentSchema, TenancySchema } from './model';
+import { ApartmentSchema, InstalmentSchema, TenancySchema } from './model';
 import type { Apartment, Tenancy } from './model';
 import { addMonths } from './period';
 import type { YearMonth } from './period';
@@ -18,7 +18,12 @@ import { compareText } from './text';
 import { bedsAt, datedChange } from './valid-from';
 
 type DataFields = Omit<Apartment, 'id' | 'v' | 'rev' | 'deleted'>;
-export type SaveApartmentInput = { id: string } & Partial<DataFields> & {
+export type SaveApartmentInput = { id: string } & Partial<
+  Omit<DataFields, 'address' | 'condominioStart'>
+> & {
+    /** Plan 82 (#27): `null` takes the stored one away; absent keeps it. */
+    address?: DataFields['address'] | null;
+    condominioStart?: DataFields['condominioStart'] | null;
     /**
      * Plan 22: the month the new `posti` and `rooms` hold from («valido dal»); before it the old
      * ones stay (`earlierBeds`). Without it the change holds from always, as before.
@@ -37,7 +42,9 @@ export type SaveApartmentResult =
         | 'invalid-apartment'
         | 'needs-confirmation'
         /** Plan 22: `bedsValidFrom` before the month of the last change (undo that first). */
-        | 'valid-from-order';
+        | 'valid-from-order'
+        /** Plan 82: the condominium year taken away while live condominium instalments use it. */
+        | 'condo-start-in-use';
     }
   | ({ status: 'refused' } & BedsConflict)
   /** F12: a live supply of the apartment has a code the new codes leave out (its ids). */
@@ -115,7 +122,9 @@ const CREATE_FIELDS = [
  * safe file name part or the schema refuses the result; changing `posti` or `annualitaStart` of a
  * live apartment needs `options.confirmed` (`needs-confirmation`: they change every settlement).
  * Changing `rooms` or `posti` of a live apartment under live stays that would no longer fit is
- * refused with `bedsConflictOf` (`rooms-in-use` or `beds-conflict`, with the stays).
+ * refused with `bedsConflictOf` (`rooms-in-use` or `beds-conflict`, with the stays). `null` for
+ * `address` or `condominioStart` takes it away (plan 82); the condominium year not while a live
+ * condominium instalment of the apartment uses it (`condo-start-in-use`).
  */
 export async function saveApartment(
   store: Store,
@@ -131,7 +140,8 @@ export async function saveApartment(
       | 'missing-fields'
       | 'invalid-apartment'
       | 'needs-confirmation'
-      | 'valid-from-order',
+      | 'valid-from-order'
+      | 'condo-start-in-use',
   ) => ({ status: 'refused', reason }) as const;
   if (await writesBlocked(store)) return refuse('inconsistent-store');
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(input.id) || !isSafePath(input.id)) {
@@ -148,10 +158,11 @@ export async function saveApartment(
   const live = before !== undefined && before.deleted !== true;
   const { bedsValidFrom, ...fields } = input;
   const given: Partial<DataFields> = Object.fromEntries(
-    Object.entries(fields).filter(([, v]) => v !== undefined),
+    Object.entries(fields).filter(([, v]) => v !== undefined && v !== null),
   );
+  const cleared = new Set(Object.entries(fields).flatMap(([key, v]) => (v === null ? [key] : [])));
   const kept = Object.fromEntries(
-    Object.entries(before ?? {}).filter(([key]) => key !== 'deleted'),
+    Object.entries(before ?? {}).filter(([key]) => key !== 'deleted' && !cleared.has(key)),
   ) as Partial<DataFields>;
   let merged = { ...kept, ...given };
   // Plan 22: new beds from a month keep the old ones before it.
@@ -201,6 +212,17 @@ export async function saveApartment(
   }
   if (live && JSON.stringify({ ...after, rev: before.rev }) === JSON.stringify(before)) {
     return { status: 'unchanged', apartmentId: input.id };
+  }
+  // The instalments of the condominium take their months from it (`saveCondoInstalment`).
+  if (
+    live &&
+    before.condominioStart !== undefined &&
+    after.condominioStart === undefined &&
+    (await loadAll(store, 'instalment', InstalmentSchema)).records.some(
+      (i) => i.apartmentId === input.id && i.kind === 'condominio',
+    )
+  ) {
+    return refuse('condo-start-in-use');
   }
   // F12 (plan 25): the codes of a live supply of the apartment stay among the apartment's codes.
   if (live && JSON.stringify(after.supplyCodes) !== JSON.stringify(before.supplyCodes)) {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ApartmentSchema,
   TenancySchema,
+  commitChange,
   loadAll,
   readJournal,
   recordPath,
@@ -81,6 +82,67 @@ describe('saveApartment (plan 8, task 2)', () => {
       }),
     ]);
     expect(await save(store, update, 'f')).toEqual({ status: 'unchanged', apartmentId: 'apt-a' });
+  });
+
+  it('null takes the address or the condominium year away (plan 82, #27)', async () => {
+    const store = new MemoryStore();
+    await save(store, { ...create, address: 'Via Prova' });
+    expect(await save(store, { id: 'apt-a', address: null, condominioStart: null }, 'f')).toEqual({
+      status: 'updated',
+      operationId: 'f-1',
+      apartmentId: 'apt-a',
+    });
+    const [saved] = await records(store);
+    expect(saved).not.toHaveProperty('address');
+    expect(saved).not.toHaveProperty('condominioStart');
+    expect(saved).toMatchObject({ name: 'Appartamento A', rev: 2 });
+    expect(await save(store, { id: 'apt-a', address: null }, 'g')).toEqual({
+      status: 'unchanged',
+      apartmentId: 'apt-a',
+    });
+  });
+
+  it('keeps the condominium year while live condominium instalments lean on it', async () => {
+    const store = new MemoryStore();
+    await save(store, create);
+    const rate = {
+      id: 'rata-1',
+      v: 1,
+      rev: 1,
+      apartmentId: 'apt-a',
+      kind: 'condominio',
+      esercizio: '2026-27',
+      rateIndex: 1,
+      rateCount: 4,
+      dueDate: '2026-06-30',
+      coversFrom: '2026-05',
+      coversTo: '2026-07',
+      rata: 30000,
+      quotaProprieta: 0,
+      conguaglioPrec: 0,
+    };
+    const put = (before: object | undefined, after: object, prefix: string) =>
+      commitChange(
+        store,
+        {
+          profileId: 'p1',
+          kind: 'test.seed',
+          summary: 'Dati di prova.',
+          changes: [{ path: recordPath('instalment', rate.id), before, after }],
+        },
+        clock,
+        ids(prefix),
+      );
+    await put(undefined, rate, 's');
+    expect(await save(store, { id: 'apt-a', condominioStart: null }, 'f')).toEqual({
+      status: 'refused',
+      reason: 'condo-start-in-use',
+    });
+    expect((await records(store))[0]).toMatchObject({ condominioStart: { month: 5, day: 1 } });
+    await put(rate, { ...rate, rev: 2, deleted: true }, 't');
+    expect(await save(store, { id: 'apt-a', condominioStart: null }, 'f')).toMatchObject({
+      status: 'updated',
+    });
   });
 
   it('refuses an apartment the schema refuses, and an inconsistent store', async () => {
