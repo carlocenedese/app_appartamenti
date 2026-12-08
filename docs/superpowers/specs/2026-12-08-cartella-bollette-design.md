@@ -82,3 +82,12 @@ Il core non legge il disco: riceve la cartella delle bollette e i nomi delle sot
 - **Robin decide tutti i nomi** (`AAAA-AAAA/Tipo`): scartato da user1, perché le cartelle esistenti hanno nomi diversi.
 - **Solo l'Excel nelle cartelle dei proprietari:** scartato da user1.
 - **Spostare anche le vecchie bollette:** fuori, rischia di rompere i percorsi già registrati.
+
+## Dettagli decisi dopo il controllo del disegno (mie decisioni)
+
+1. **Percorsi di una bolletta nuova.** `Bill.folder` è la cartella base, dalla cartella del gruppo (può stare fuori da `<Appartamento>/`); `filePath` è relativo a lei (`<cartella dell'anno>/[<cartella del tipo>/]<nome>.pdf`). Il PDF è in `folder + '/' + filePath`. Senza `folder` vale come oggi: `<Appartamento>/` + `Bollette/…`.
+2. **Ritorno con l'annullamento.** Campo nuovo `Bill.inbox`: la cartella `Da_smistare` da cui il PDF è venuto (vecchia o nuova), dalla cartella del gruppo. Senza `inbox` vale `<Appartamento>/Da_smistare` come oggi. `billFileMove` legge i due campi, e i suoi cinque usi non cambiano altro. Lo stesso per gli avvisi TARI.
+3. **Chi calcola il percorso.** Il desktop elenca le sottocartelle (cartella delle bollette e cartella dell'anno) e chiama due funzioni pure del core, `yearFolderFor(nomi, annualità)` e `typeFolderFor(nomi, tipo)`. Poi passa `folder` e la cartella relativa a `importBill` e ai comandi TARI (argomento nuovo, facoltativo). La cartella dell'anno e `Da_smistare` si creano prima dello spostamento. Se lo spostamento fallisce resta una cartella vuota (Robin non cancella), come R494.
+4. **Excel.** La pagina cerca l'Excel con le stesse regole, senza creare nulla: prima nel posto nuovo, poi, se lì non c'è, nel vecchio `<periodo>/Excel` (i file già scritti restano visibili). Un Excel nuovo va sempre nel posto nuovo. Il controllo del nome nella pagina (`/Excel/Conguaglio_`) diventa un controllo sul solo nome del file.
+5. **Cambiare la cartella delle bollette.** Le bollette già registrate restano dove sono e tornano nella loro `inbox`. Robin legge solo la `Da_smistare` della cartella scelta ora e la vecchia di Robin, non quelle di cartelle scelte prima.
+6. **Anni.** L'annualità è sempre `AAAA-AAAA` (`leaseYearFolder`). Un nome con un anno solo (`2025`, `NN.2025`) non è candidato.
