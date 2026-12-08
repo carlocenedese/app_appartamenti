@@ -7,7 +7,7 @@
 import {
   ApartmentSchema,
   BillSchema,
-  billFileMove,
+  billPdf,
   dismissPendingDocument,
   hashBytes,
   importBill,
@@ -206,13 +206,13 @@ export async function confirmDoc(
     result.ids.includes(b.id),
   );
   const apartmentName = apartment?.name ?? '';
-  if (apartment === undefined || bill === undefined || bill.fileDocument !== undefined) {
+  const pdf = apartment === undefined || bill === undefined ? undefined : billPdf(apartment, bill);
+  if (pdf === undefined || bill?.fileDocument !== undefined) {
     return { status: 'saved', apartmentName, moved: false };
   }
-  const { filed } = billFileMove(apartment, bill.filePath, bill.originalName, bill);
   let moved = false;
   try {
-    moved = (await store.moveFiled(doc.path, filed, bill.fileHash)) === 'moved';
+    moved = (await store.moveFiled(doc.path, pdf.filed, pdf.fileHash)) === 'moved';
   } catch {
     // Registered all the same: the screen says the PDF stayed in Da_smistare.
   }

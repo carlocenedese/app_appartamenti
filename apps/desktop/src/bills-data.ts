@@ -10,7 +10,7 @@ import {
   SettlementInputError,
   UNVERIFIED,
   UnreadableRecordsError,
-  billFileMove,
+  billPdf,
   calcConguaglio,
   excelItems,
   expectedDebit,
@@ -59,6 +59,8 @@ export interface BillRow {
    * document of a file with several.
    */
   document?: FiledDocument;
+  /** Plan 87: a bill without a PDF, which «Collega il PDF» may link one to. */
+  linkable?: true;
 }
 
 export interface BillsList {
@@ -132,27 +134,27 @@ export function billsList(input: ConguaglioInput, result: ConguaglioResult): Bil
 
   const own = <T extends { apartmentId: string; deleted?: boolean }>(records: readonly T[]) =>
     records.filter((r) => r.deleted !== true && r.apartmentId === apartment.id);
-  const billRow = (bill: Bill): BillRow => ({
-    itemType: 'bill',
-    id: bill.id,
-    category: bill.category,
-    supplier: bill.supplier,
-    ...(bill.number === undefined ? {} : { number: bill.number }),
-    from: month(bill.periodStart),
-    to: month(bill.periodEnd),
-    amount: expectedDebit(bill),
-    ...(bill.dueDate === undefined ? {} : { dueDate: bill.dueDate }),
-    ...stateOf('bill', bill.id, expectedDebit(bill)),
-    // One document of a file with several never moves (R315): nothing filed to open.
-    ...(bill.fileDocument === undefined
-      ? {
-          document: {
-            path: billFileMove(apartment, bill.filePath, bill.originalName, bill).filed,
-            fileHash: bill.fileHash,
-          },
-        }
-      : {}),
-  });
+  const billRow = (bill: Bill): BillRow => {
+    const pdf = billPdf(apartment, bill);
+    return {
+      itemType: 'bill',
+      id: bill.id,
+      category: bill.category,
+      supplier: bill.supplier,
+      ...(bill.number === undefined ? {} : { number: bill.number }),
+      from: month(bill.periodStart),
+      to: month(bill.periodEnd),
+      amount: expectedDebit(bill),
+      ...(bill.dueDate === undefined ? {} : { dueDate: bill.dueDate }),
+      ...stateOf('bill', bill.id, expectedDebit(bill)),
+      // One document of a file with several never moves (R315): nothing filed to open.
+      ...(pdf === undefined
+        ? { linkable: true as const }
+        : bill.fileDocument === undefined
+          ? { document: { path: pdf.filed, fileHash: pdf.fileHash } }
+          : {}),
+    };
+  };
   const instalmentRow = (i: Instalment): BillRow => ({
     itemType: 'instalment',
     id: i.id,

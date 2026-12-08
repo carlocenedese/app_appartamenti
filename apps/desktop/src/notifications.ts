@@ -18,7 +18,7 @@ import {
   PaymentSchema,
   TransferSchema,
   UnreadableRecordsError,
-  billFileMove,
+  billPdf,
   cancelAutomaticClass,
   cancelAutomaticMatch,
   cancelAutomaticPayment,
@@ -583,16 +583,19 @@ export async function undoAutomatic(
     (a) => a.id === bill.apartmentId,
   );
   if (apartment === undefined) return 'undone-not-moved';
-  const { filed, inbox } = billFileMove(apartment, bill.filePath, bill.originalName, bill);
+  // An automatic registration always has its PDF; plan 87 bills without one never come here.
+  const pdf = billPdf(apartment, bill);
+  if (pdf === undefined) return 'undone';
+  const { filed, inbox, fileHash } = pdf;
   try {
     // Only the PDF Robin filed goes back, never a file that had its name first (R502): read and
     // moved in one step (plan 80).
-    const moved = await store.moveFiled(filed, inbox, bill.fileHash);
+    const moved = await store.moveFiled(filed, inbox, fileHash);
     if (moved === 'moved') return 'undone';
     // Not its PDF there, or nothing, or (R502) another file at the place a bill recorded before
     // plan 80 names: the PDF may never have left Da_smistare.
     if (moved === 'not-the-file' || moved === 'missing' || moved === 'file-exists') {
-      return (await holdsFile(store, inbox, bill.fileHash)) ? 'undone' : 'undone-not-moved';
+      return (await holdsFile(store, inbox, fileHash)) ? 'undone' : 'undone-not-moved';
     }
     return moved === 'reserved-left' ? 'undone-empty-left' : 'undone-not-moved';
   } catch {

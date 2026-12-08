@@ -115,7 +115,7 @@ export function excelItems(input: ConguaglioInput, result: ConguaglioResult): Ex
     }));
     const inside = total(shares.filter((s) => periodMonths.has(s.month)).map((s) => s.amount));
     const outside = shares.filter((s) => !periodMonths.has(s.month));
-    const fileName = bill.filePath.split('/').pop();
+    const fileName = bill.filePath?.split('/').pop();
     return {
       itemType: 'bill',
       itemId: bill.id,

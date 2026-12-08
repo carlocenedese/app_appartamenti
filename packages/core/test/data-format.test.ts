@@ -58,6 +58,8 @@ const FINGERPRINTS: Record<number, string> = {
   10: 'e4fc06efde71df342bb2d0121b14779b3bc039ed9d96dba96d5554ef47d9f20e',
   // Plan 78 (choices of user1, 8 Dec 2026): folder and inbox of a bill, billsFolder of a moduleTemplate.
   11: '643d516c5bf39efdd5ae58440919cb1077a73aa0d203ba557130512707c7f9c3',
+  // Plan 87 (choice 1 of user1, 8 Dec 2026): fileHash and filePath of a bill optional.
+  12: 'edf8394522540ea3e8e743add33b70c196c8c60225953cd830b4381e66c63898',
 };
 
 const SCHEMAS_DIR = fileURLToPath(new URL('../../../docs/schemas', import.meta.url));

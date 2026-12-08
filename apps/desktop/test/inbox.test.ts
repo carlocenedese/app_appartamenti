@@ -475,7 +475,12 @@ describe('recentOperations and undoAutomatic', () => {
     const read = await readInbox({ store: taken, readPdf, profileId: 'u-1', clock, newId });
     const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
     if (bill === undefined) throw new Error('no bill');
-    const filed = billFileMove({ name: 'Appartamento Uno' }, bill.filePath, undefined, bill).filed;
+    const filed = billFileMove(
+      { name: 'Appartamento Uno' },
+      bill.filePath ?? '',
+      undefined,
+      bill,
+    ).filed;
     fs.put(`${ROOT}/${filed}`, 'un altro file con lo stesso nome');
     expect(await undoAutomatic(store, read.registered[0]?.operationId ?? '', who)).toBe('undone');
     expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
@@ -780,7 +785,7 @@ describe("the owners' bills folder (plan 78)", () => {
     ).toMatchObject({ status: 'saved', moved: true });
     const [bill] = await bills();
     expect(bill).toMatchObject({ folder: BILLS, inbox: `${BILLS}/Da_smistare` });
-    expect(bill?.filePath.startsWith('2025-2026/')).toBe(true);
+    expect(bill?.filePath?.startsWith('2025-2026/')).toBe(true);
     expect(fs.files.has(`${ROOT}/${BILLS}/${bill?.filePath ?? ''}`)).toBe(true);
   });
 });

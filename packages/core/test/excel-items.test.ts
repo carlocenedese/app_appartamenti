@@ -53,6 +53,17 @@ describe('excelItems on the fixture', () => {
     });
   });
 
+  it('counts a bill without a PDF as one with it, without a file name (plan 87)', () => {
+    const input = fixtureInput();
+    input.bills = input.bills.map((b) =>
+      b.id === 'bill-internet' ? { ...b, fileHash: undefined, filePath: undefined } : b,
+    );
+    expect(byId(itemsOf(input), 'bill-internet')).toEqual({
+      ...byId(items, 'bill-internet'),
+      fileName: undefined,
+    });
+  });
+
   it('notes the months of a bill outside the period', () => {
     const luce = byId(items, 'bill-luce');
     expect(luce?.amount).toBe(12000);

@@ -8,7 +8,7 @@
 import {
   ApartmentSchema,
   BillSchema,
-  billFileMove,
+  billPdf,
   hashBytes,
   UnreadableRecordsError,
   importBill,
@@ -177,12 +177,13 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
         };
         report.registered.push(entry);
         // Only the whole file of a bill moves (as the command line); a TARI notice stays (R332).
-        if (bill === undefined || bill.fileDocument !== undefined) continue;
-        const { filed } = billFileMove(apartment, bill.filePath, bill.originalName, bill);
+        const pdf = bill === undefined ? undefined : billPdf(apartment, bill);
+        if (pdf === undefined || bill?.fileDocument !== undefined) continue;
+        const { filed } = pdf;
         let moved;
         try {
           // Only this PDF, read and moved in one step (R502): never a file put there since.
-          moved = await store.moveFiled(path, filed, bill.fileHash);
+          moved = await store.moveFiled(path, filed, pdf.fileHash);
         } catch {
           moved = 'failed';
         }
