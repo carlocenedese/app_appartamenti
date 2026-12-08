@@ -180,6 +180,21 @@ describe('renderExcel', () => {
     expect(actions.toast).toHaveBeenCalledWith('no');
     expect(actions.reload).toHaveBeenCalled();
   });
+  it('opens a file that is there with «Apri», and «Crea» alone goes busy (plan 79)', async () => {
+    const open = vi.fn();
+    const { buttons, outlet } = draw([true, false], { open });
+    expect(buttons.map((b) => b.textContent)).toEqual(['Crea', 'Apri', 'Crea']);
+    const data = demoExcel(FLAT);
+    if (data.status !== 'loaded') throw new Error(data.status);
+    buttons[1]?.click();
+    expect(open).toHaveBeenCalledWith(data.view.files[0]?.path);
+    buttons[2]?.click();
+    expect(buttons.map((b) => b.disabled)).toEqual([true, false, true]);
+    await settle();
+    expect(outlet.querySelectorAll('button')).toHaveLength(3);
+    // Without the action (the fixed data, the trial folder) there is no «Apri».
+    expect(draw([true, true]).buttons.map((b) => b.textContent)).toEqual(['Crea', 'Crea']);
+  });
   it('changes the period, and keeps the keyboard on it', () => {
     const { actions, outlet } = draw([false, false]);
     const node = outlet.querySelector('select');

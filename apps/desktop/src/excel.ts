@@ -11,6 +11,8 @@ import { el } from './view-util';
 
 export interface ExcelActions {
   write: (owners: boolean) => Promise<ActionOutcome>;
+  /** Opens a file that is there with the system app (plan 79, inside the app only). */
+  open?: (path: string) => void;
   period: (label: string) => void;
   toast: (text: string) => void;
   reload: () => void;
@@ -41,7 +43,7 @@ function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => voi
   // The sign says it already.
   said.setAttribute('aria-hidden', 'true');
   state.append(signOf([file.exists ? 'ok' : 'dash', word]), said);
-  const create = el('button', 'btn btn-secondary', 'Crea');
+  const create = el('button', 'btn btn-secondary excel-create', 'Crea');
   create.type = 'button';
   create.setAttribute('aria-describedby', title.id);
   create.disabled = file.exists;
@@ -72,6 +74,14 @@ function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => voi
     state,
     create,
   );
+  const { open } = actions;
+  if (file.exists && open !== undefined) {
+    const apri = el('button', 'btn btn-secondary', 'Apri');
+    apri.type = 'button';
+    apri.setAttribute('aria-describedby', title.id);
+    apri.addEventListener('click', () => open(file.path));
+    box.append(apri);
+  }
   if (file.exists) {
     box.append(
       el('p', 'list-detail', 'Per farne uno nuovo, prima sposta o rinomina quello che c’è.'),
@@ -112,7 +122,9 @@ export function renderExcel(outlet: HTMLElement, state: ExcelState): void {
   const cards = el('div', 'condo-cards');
   // One file at a time.
   const busy = (on: boolean): void => {
-    for (const [i, b] of [...cards.querySelectorAll('button')].entries()) {
+    for (const [i, b] of [
+      ...cards.querySelectorAll<HTMLButtonElement>('button.excel-create'),
+    ].entries()) {
       b.disabled = on || view.files[i]?.exists === true;
     }
   };

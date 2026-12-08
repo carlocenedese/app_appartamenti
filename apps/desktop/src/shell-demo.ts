@@ -1456,6 +1456,8 @@ export async function showShellDemo(): Promise<void> {
                       today: now().today as ISODate,
                       ...(owners ? {} : { path: view.files.find((f) => !f.owners)?.target }),
                     }),
+              // «Apri» (plan 79): inside the app only.
+              ...(opener === undefined ? {} : { open: (path: string) => openAt(path)?.() }),
               period: (label) => {
                 settlementPeriod.set(apartmentId, label);
                 showExcel(outlet, apartmentId, true);
