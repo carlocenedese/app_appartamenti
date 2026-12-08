@@ -36,6 +36,8 @@ pub enum ReadError {
         first_line: String,
     },
     InvalidJson,
+    /// Plan 79: the system could not open the file or folder.
+    OpenFailed,
     Internal,
 }
 
@@ -48,6 +50,7 @@ impl ReadError {
             ReadError::OutputTooLarge => "output-too-large",
             ReadError::ExitCode { .. } => "exit-code",
             ReadError::InvalidJson => "invalid-json",
+            ReadError::OpenFailed => "open-failed",
             ReadError::Internal => "internal",
         }
     }
@@ -77,6 +80,7 @@ impl ReadError {
                 "Python è stato interrotto dal sistema.".into()
             }
             ReadError::InvalidJson => "La risposta di Python non è JSON.".into(),
+            ReadError::OpenFailed => "Il sistema non ha aperto il file o la cartella.".into(),
             ReadError::Internal => "Errore interno: lettura non completata.".into(),
         }
     }
@@ -218,11 +222,13 @@ pub fn checked_path(
     Ok(without_verbatim_drive(real))
 }
 
-/// `\\?\C:\…` (what `canonicalize` gives on Windows) as `C:\…`, the form Python and the user
-/// know; any other path, `\\?\UNC\…` included, as it is.
-/// shortcut: drive paths only, a network share keeps the long form; upgrade if one is used.
+/// `\\?\C:\…` and `\\?\UNC\server\share\…` (what `canonicalize` gives on Windows) as `C:\…` and
+/// `\\server\share\…`, the forms Python, Explorer and the user know; any other path as it is.
 pub fn without_verbatim_drive(path: PathBuf) -> PathBuf {
     let short = path.to_str().and_then(|text| {
+        if let Some(share) = text.strip_prefix("\\\\?\\UNC\\") {
+            return (!share.is_empty()).then(|| PathBuf::from(format!("\\\\{share}")));
+        }
         let bytes = text.as_bytes();
         let drive = bytes.len() >= 7
             && text.starts_with("\\\\?\\")
@@ -580,10 +586,11 @@ mod tests {
     }
 
     #[test]
-    fn drops_the_verbatim_prefix_of_a_drive_path_only() {
+    fn drops_the_verbatim_prefix_of_a_drive_path_or_a_share() {
         let cases = [
             (r"\\?\C:\Bollette\luce.pdf", r"C:\Bollette\luce.pdf"),
-            (r"\\?\UNC\server\share\a.pdf", r"\\?\UNC\server\share\a.pdf"),
+            (r"\\?\UNC\server\share\a.pdf", r"\\server\share\a.pdf"),
+            (r"\\?\UNC\", r"\\?\UNC\"),
             (r"C:\Bollette\luce.pdf", r"C:\Bollette\luce.pdf"),
             ("/Users/a/luce.pdf", "/Users/a/luce.pdf"),
             (r"\\?\", r"\\?\"),

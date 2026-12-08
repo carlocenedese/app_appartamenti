@@ -76,7 +76,12 @@ import {
   demoTenants,
 } from './demo-data';
 import { renderBills } from './bills';
-import { billsFolderChoices, billsFolderOf, chooseBillsFolder } from './bills-folder-data';
+import {
+  billsFolderChoices,
+  billsFolderOf,
+  chooseBillsFolder,
+  inboxToOpen,
+} from './bills-folder-data';
 import type { BillsState } from './bills';
 import { loadBillsData } from './bills-data';
 import { renderSettlement } from './settlement';
@@ -176,6 +181,7 @@ import {
 } from './machine-settings';
 import { onMac, pageTitle, parseRoute, plainHash, renderShell, routeHash } from './shell';
 import { openSearch } from './search';
+import type { FiledDocument, Opener } from './open-file';
 import { recordEntries, searchIndex } from './search-data';
 import type { SearchEntry, SearchIndex } from './search-data';
 import { removeItem } from './removals-data';
@@ -556,6 +562,7 @@ export async function showShellDemo(): Promise<void> {
   let movementsIo: MovementsIo | undefined;
   // «Importa estratto conto» (plan 71): inside the app only, where the dialog and Python are.
   let statementIo: SettlementIo | undefined;
+  let opener: Opener | undefined;
   // «Affitti e pagamenti» (06): invented in the browser, the folder inside the app.
   let rent = (apartmentId: string): Promise<RentData> => Promise.resolve(demoRent(apartmentId));
   // «Bollette» (07): invented in the browser, the folder inside the app.
@@ -628,6 +635,8 @@ export async function showShellDemo(): Promise<void> {
       movementsIo = { store, ...who };
       settlementIo = { store, ...who };
       if (trial === undefined) statementIo = { store, ...who };
+      // Opening with the system app (plan 79): inside the app only, never in the trial folder.
+      if (trial === undefined) opener = (await import('./open-file')).tauriOpener;
       const movementsData = await import('./movements-data');
       // When Robin opens (choice of user1): what the core recognises alone is written and said.
       reconcile = async () => {
@@ -1044,6 +1053,21 @@ export async function showShellDemo(): Promise<void> {
     );
   };
 
+  // «Apri» (plan 79): only a failure is said, the file or folder opens in its own app.
+  const opened = (out: Promise<ActionOutcome>): void =>
+    void out.then(
+      (o) => {
+        if (!o.ok) toast(o.text);
+      },
+      // The opener answers every failure itself: only an unexpected one lands here.
+      () => toast('Robin non ha potuto aprirlo: forse è stato spostato o rinominato.'),
+    );
+  /** The action that opens `path` of the group; none with the fixed data or the trial folder. */
+  const openAt = (path: string): (() => void) | undefined => {
+    const [io, by] = [settlementIo, opener];
+    return io === undefined || by === undefined ? undefined : () => opened(by.open(io.store, path));
+  };
+
   // «Bollette»: the settlement period in course of the dashboard (R316), read each time, with
   // the «Cartella delle bollette» (plan 78) when the folder is open.
   let billsTurn = 0;
@@ -1056,14 +1080,27 @@ export async function showShellDemo(): Promise<void> {
       io === undefined
         ? Promise.resolve(null)
         : billsFolderOf(io.store, apartmentId).catch(() => null);
+    // The Da_smistare to open (plan 79): only inside the app, only one that is there.
+    const name = data?.apartments.find((a) => a.id === apartmentId)?.name;
+    const inbox =
+      io === undefined || opener === undefined || name === undefined
+        ? Promise.resolve(undefined)
+        : inboxToOpen(io.store, { id: apartmentId, name }).catch(() => undefined);
     const draw = (state: BillsState): void => {
-      void where.then((found) => {
+      void Promise.all([where, inbox]).then(([found, inboxPath]) => {
         if (mine !== billsTurn || !outlet.isConnected) return;
         const folder =
           found === null
             ? undefined
             : pickFolderActions('bills', apartmentId, found?.path, reload, found?.there === false);
-        renderBills(outlet, state, folder);
+        // «Apri» on the bills folder chosen, when it is on the disk.
+        const open = found?.there === true ? openAt(found.path) : undefined;
+        renderBills(
+          outlet,
+          state,
+          folder === undefined || open === undefined ? folder : { ...folder, open },
+          inboxPath === undefined ? undefined : openAt(inboxPath),
+        );
       });
     };
     renderBills(outlet, { kind: 'loading' });
@@ -1420,6 +1457,8 @@ export async function showShellDemo(): Promise<void> {
                       today: now().today as ISODate,
                       ...(owners ? {} : { path: view.files.find((f) => !f.owners)?.target }),
                     }),
+              // «Apri» (plan 79): inside the app only.
+              ...(opener === undefined ? {} : { open: (path: string) => openAt(path)?.() }),
               period: (label) => {
                 settlementPeriod.set(apartmentId, label);
                 showExcel(outlet, apartmentId, true);
@@ -1840,6 +1879,7 @@ export async function showShellDemo(): Promise<void> {
     };
     renderBalances(outlet, { kind: 'loading' });
     const io = settlementIo;
+    const by = opener;
     balances().then(
       (result) => {
         // A newer drawing is on its way: this one must not take the focus meant for it.
@@ -1859,6 +1899,12 @@ export async function showShellDemo(): Promise<void> {
           today: now().today as ISODate,
           focusTitle,
           actions: {
+            // «Documento» (plan 79): inside the app only.
+            ...(io === undefined || by === undefined
+              ? {}
+              : {
+                  open: (document: FiledDocument) => opened(by.openFiled(io.store, document)),
+                }),
             // With the fixed data nothing is written: the panel opens, the save says so.
             repay:
               io === undefined

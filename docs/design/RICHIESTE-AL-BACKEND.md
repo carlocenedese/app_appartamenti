@@ -93,7 +93,7 @@ Formato di ogni voce:
 
 - Vorrei:
   - la procedura per aggiungere una bolletta a mano dalla scheda (oggi entra solo dai PDF in Da_smistare);
-  - un comando dell'app che apre la cartella Da_smistare dell'appartamento nel Finder o in Esplora risorse (serve un plugin Tauri con licenza ammessa).
+  - (fatto, R503) un comando dell'app che apre la cartella Da_smistare dell'appartamento nel Finder o in Esplora risorse (serve un plugin Tauri con licenza ammessa).
 - Perché: la schermata 07 (piano 37) ha i due pulsanti; senza, non si vedono.
 - Priorità: bassa
 - Risposta del coordinatore:
@@ -160,7 +160,7 @@ Chiesto il 2 dicembre 2026 (piano 44, R438).
 Chiesto il 3 dicembre 2026 (piano 46, R439).
 
 - **Titolo e ragione di una voce**: `BalanceItem` dà solo tipo e record. La schermata ricava il titolo dal record e non sa dire come è nata una quota («in proporzione ai totali per utenza»). Serve che la voce porti una descrizione e la ragione della quota.
-- **Documento di una voce**: serve il percorso del PDF della bolletta, della rata o dell'F24, e un modo di aprirlo dall'app (oggi nessuna schermata apre un file).
+- **Documento di una voce** (fatto per le bollette, R503: le rate, gli F24 e le uscite non hanno un PDF archiviato): serve il percorso del PDF della bolletta, della rata o dell'F24, e un modo di aprirlo dall'app (oggi nessuna schermata apre un file).
 - **Voci dall'ultimo pareggio**: il saldo è di sempre e la schermata elenca tutte le voci della coppia, restituzioni comprese. Se si vogliono solo quelle ancora aperte, lo decida il core.
 - **Saldo per anno**: la barra di Figma ha l'annualità e i testi dicono «nel 2026». Va deciso con user1 se un saldo tra conti per anno ha senso; oggi non c'è.
 - **Voci fuori dal saldo** (i giroconti si confermano dal piano 47, le uscite si classificano dal piano 48): gli F24 da ripartire (`toSplit`), le rate da verificare (`unverified`) e gli F24 misti (`mixedF24`) non hanno ancora una schermata. Serve una lettura unica di «che cosa aspetta una persona» per Da rivedere.
@@ -286,4 +286,4 @@ Chiesto il 3 dicembre 2026 (piano 59, R452).
 
 ## R-G29 Excel (13)
 
-Scheda fatta (piano 62). Disegnati e senza dati: quando e quale versione di un file è stata generata (oggi nessuna operazione nel registro), le celle cambiate a mano rispetto al calcolo, l'archivio delle versioni, i link alle cartelle condivise. «Apri» e «Apri la cartella» chiedono un permesso nuovo dell'app.
+Scheda fatta (piano 62). Disegnati e senza dati: quando e quale versione di un file è stata generata (oggi nessuna operazione nel registro), le celle cambiate a mano rispetto al calcolo, l'archivio delle versioni, i link alle cartelle condivise. «Apri» e «Apri la cartella» chiedono un permesso nuovo dell'app (fatto, R503: «Apri» su un Excel creato, e sulla cartella delle bollette e su `Da_smistare` in Bollette).

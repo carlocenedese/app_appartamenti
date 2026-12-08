@@ -14,6 +14,8 @@ export interface RentFolderActions {
   /** The folders of the group that may hold the rents. */
   choices: () => Promise<string[]>;
   choose: (path: string) => Promise<ActionOutcome>;
+  /** Opens the folder chosen with the system app (plan 79, inside the app only). */
+  open?: () => void;
   /** The system dialog (inside the app only): a path of the group, `''` for one outside it. */
   pick?: () => Promise<string | undefined>;
   toast: (text: string) => void;
@@ -134,6 +136,12 @@ export function folderField(actions: RentFolderActions, texts: FolderTexts): HTM
       box.querySelector('select')?.focus();
     });
     change.className = 'btn-link';
+    const { open } = actions;
+    if (open !== undefined) {
+      const apri = button('Apri', open);
+      apri.className = 'btn-link';
+      line.append(apri, ' ');
+    }
     line.append(change);
     box.replaceChildren(line);
   };

@@ -2,8 +2,8 @@
  * «Bollette» of an apartment (Figma 07 and 07b, plan 37): the box with the amounts of the
  * documents, the filters «Tipologia» and «Stato», and one row for each bill or instalment of the
  * settlement period, most recent first. A view over `billsList`: it formats, it computes nothing.
- * Left out until there is somewhere to go: «Aggiungi bolletta», «Apri la cartella Da_smistare»
- * and the menu of each row (plan 37).
+ * «Apri la cartella Da_smistare» opens it with the system app (plan 79, inside the app only).
+ * Left out until there is somewhere to go: «Aggiungi bolletta» and the menu of each row (plan 37).
  */
 import { formatEuro, monthRangeLabel } from '@bollette/core';
 import type { CostCategory } from '@bollette/core';
@@ -16,7 +16,7 @@ import type { Signed } from './signs';
 import type { BillRow, BillState, BillsList } from './bills-data';
 import { billsFolderField } from './rent-folder';
 import type { RentFolderActions } from './rent-folder';
-import { day, el, monthName, monthOnly } from './view-util';
+import { button, day, el, monthName, monthOnly } from './view-util';
 
 export type BillsState =
   | { kind: 'loading' }
@@ -249,12 +249,13 @@ function listOf(list: BillsList): HTMLElement[] {
 
 /**
  * Draws the tab into `outlet`, replacing what was there; `folder`, the «Cartella delle bollette»
- * (plan 78), comes first once loaded.
+ * (plan 78), comes first once loaded, then «Apri la cartella Da_smistare» with `openInbox`.
  */
 export function renderBills(
   outlet: HTMLElement,
   state: BillsState,
   folder?: RentFolderActions,
+  openInbox?: () => void,
 ): void {
   outlet.classList.add('bills');
   if (state.kind === 'loading') outlet.setAttribute('aria-busy', 'true');
@@ -274,6 +275,13 @@ export function renderBills(
   if (state.kind === 'error') {
     outlet.replaceChildren(...field, failure(state));
     return;
+  }
+  if (openInbox !== undefined) {
+    const bar = el('div', 'bills-actions');
+    const open = button('Apri la cartella Da_smistare', openInbox);
+    open.className = 'btn btn-secondary';
+    bar.append(open);
+    field.push(bar);
   }
   const notes = {
     missing: 'Questo appartamento non è nel gruppo.',

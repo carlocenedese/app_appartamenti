@@ -13,6 +13,7 @@ import {
   MovementClassSchema,
   TransferSchema,
   UnreadableRecordsError,
+  billFileMove,
   loadAccountBalances,
   loadAll,
   recordManualTransfer,
@@ -32,6 +33,7 @@ import type {
   Transfer,
 } from '@bollette/core';
 import { AGAIN } from './payables-data';
+import type { FiledDocument } from './open-file';
 import type { ActionOutcome } from './settlement-data';
 
 export interface BalanceLine {
@@ -40,6 +42,8 @@ export interface BalanceLine {
   note?: string;
   /** What the debtor of the card owes for it; negative when it goes the other way. */
   amount: Cents;
+  /** Plan 79: the PDF Robin filed for a bill; other items have no filed document. */
+  document?: FiledDocument;
 }
 
 export interface BalanceCard {
@@ -100,6 +104,16 @@ export function balancesView(input: BalancesInput): BalancesView {
   const billOf = new Map(input.bills.map((b) => [b.id, b]));
   const transferOf = new Map(input.transfers.map((t) => [t.id, t]));
   const classOf = new Map(input.classes.map((c) => [c.transactionId, c]));
+  const apartmentOf = new Map(input.apartments.map((a) => [a.id, a]));
+
+  /** Where the PDF of a bill was filed (`billFileMove`), when its apartment is known. */
+  const documentOf = (item: BalanceItem): FiledDocument | undefined => {
+    const bill = item.kind === 'bolletta' ? billOf.get(item.refId) : undefined;
+    const apartment = bill === undefined ? undefined : apartmentOf.get(bill.apartmentId);
+    if (bill === undefined || apartment === undefined) return undefined;
+    const { filed } = billFileMove(apartment, bill.filePath, bill.originalName, bill);
+    return { path: filed, fileHash: bill.fileHash };
+  };
 
   /** The words of the other screens («Bollette», «Scadenze»); a record gone leaves its kind. */
   const titleOf = (item: BalanceItem): [title: string, share?: boolean] => {
@@ -161,7 +175,9 @@ export function balancesView(input: BalancesInput): BalancesView {
       lines: pair.items
         .map((i): BalanceLine => {
           const [title, share] = titleOf(i);
+          const document = documentOf(i);
           return {
+            ...(document === undefined ? {} : { document }),
             date: i.date,
             title,
             ...(share === true ? { note: `quota di ${name(i.forApartmentId)}` } : {}),

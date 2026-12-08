@@ -1,3 +1,4 @@
+mod open_file;
 mod python_reader;
 
 use python_reader::ReadError;
@@ -133,11 +134,28 @@ async fn read_file_text(
     .map_err(|error| error.to_value())
 }
 
+/// Opens a file or folder with the system app (plan 79): only a PDF, an XLSX or a folder in the
+/// file scope (the folder the user picked), as `open_file::openable` decides. The opener plugin is
+/// not registered: its own commands are unreachable from the window, this is the only way in.
+#[tauri::command]
+async fn open_path(app: tauri::AppHandle, path: String) -> Result<(), serde_json::Value> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let scope = app.try_fs_scope().ok_or(ReadError::Internal)?;
+        let allowed = |p: &Path| scope.is_allowed(p);
+        let (real, dir) = open_file::openable(&path, &allowed)?;
+        open_file::open(&real, dir)
+    })
+    .await
+    .unwrap_or(Err(ReadError::Internal))
+    .map_err(|error| error.to_value())
+}
+
 /// Starts the window. The folder dialog adds the picked folder to the file plugin's scope at
 /// runtime and persisted-scope restores it after a restart (docs/rules/disco-app.md); it is
 /// registered after the file plugin, whose scope it reads at setup. The updater checks for a new
 /// version (the app's only network call) and the process plugin restarts after installing it.
-/// `read_bill_pdf` (plan 23) `read_statement_table` (plan 71) and `read_file_text` (plan 76) are the app's own commands.
+/// `read_bill_pdf` (plan 23), `read_statement_table` (plan 71), `read_file_text` (plan 76) and
+/// `open_path` (plan 79) are the app's own commands.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -149,7 +167,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             read_bill_pdf,
             read_statement_table,
-            read_file_text
+            read_file_text,
+            open_path
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

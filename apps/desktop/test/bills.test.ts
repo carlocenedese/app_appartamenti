@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import { billTitle, debitText, renderBills } from '../src/bills';
 import type { BillRow, BillsList } from '../src/bills-data';
+import type { BillsState } from '../src/bills';
 import type { RentFolderActions } from '../src/rent-folder';
 
 const c = (n: number) => n as Cents;
@@ -201,6 +202,37 @@ describe('renderBills', () => {
     expect(texts('p.muted')).toEqual(['Questo appartamento non è nel gruppo.']);
   });
 
+  it('opens the Da_smistare folder in every state but loading and error (plan 79)', () => {
+    const openInbox = vi.fn();
+    const button = () =>
+      [...outlet.querySelectorAll('button')].find(
+        (b) => b.textContent === 'Apri la cartella Da_smistare',
+      );
+    const states: BillsState[] = [
+      { kind: 'ready', list: list(), annual: true },
+      { kind: 'ready', list: { ...list(), rows: [] }, annual: true },
+      { kind: 'no-period' },
+      { kind: 'not-computable' },
+    ];
+    for (const state of states) {
+      renderBills(outlet, state, undefined, openInbox);
+      expect(button(), state.kind).toBeDefined();
+    }
+    button()?.click();
+    expect(openInbox).toHaveBeenCalledOnce();
+    renderBills(outlet, { kind: 'loading' }, undefined, openInbox);
+    expect(button()).toBeUndefined();
+    renderBills(
+      outlet,
+      { kind: 'error', reason: 'failed', onRetry: vi.fn() },
+      undefined,
+      openInbox,
+    );
+    expect(button()).toBeUndefined();
+    renderBills(outlet, { kind: 'ready', list: list(), annual: true });
+    expect(button()).toBeUndefined();
+  });
+
   describe('«Cartella delle bollette» (plan 78)', () => {
     const actions = (over: Partial<RentFolderActions> = {}): RentFolderActions => ({
       choices: () => Promise.resolve(['03.Bollette', 'Esempio/03.Bollette']),
@@ -252,6 +284,27 @@ describe('renderBills', () => {
       await Promise.resolve();
       await Promise.resolve();
       expect(texts('.rent-folder option')).toEqual(['03.Bollette', 'Esempio/03.Bollette']);
+    });
+
+    it('opens the folder chosen with «Apri», only when it is there (plan 79)', () => {
+      const open = vi.fn();
+      renderBills(
+        outlet,
+        { kind: 'ready', list: list(), annual: true },
+        actions({ current: 'Esempio/03.Bollette', open }),
+      );
+      expect(outlet.firstElementChild?.textContent).toBe(
+        'Cartella delle bollette: Esempio/03.Bollette. Apri Cambia',
+      );
+      const apri = [...outlet.querySelectorAll('button')].find((b) => b.textContent === 'Apri');
+      apri?.click();
+      expect(open).toHaveBeenCalledOnce();
+      renderBills(
+        outlet,
+        { kind: 'ready', list: list(), annual: true },
+        actions({ current: 'X', missing: true, open }),
+      );
+      expect(texts('button')).not.toContain('Apri');
     });
 
     it('is not there without actions, as before', () => {
