@@ -243,7 +243,12 @@ export async function undoBillCommand(
         );
   let move: { from: string; to: string } | undefined;
   if (filed?.filePath !== undefined && apartment !== undefined && !left) {
-    const plan = billFileMove(apartment, filed.filePath, filed.originalName);
+    const plan = billFileMove(
+      apartment,
+      filed.filePath,
+      filed.originalName,
+      'folder' in filed ? filed : {},
+    );
     move = { from: plan.filed, to: plan.inbox };
   }
   return {

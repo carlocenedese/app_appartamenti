@@ -7,6 +7,7 @@ import {
   SettlementInputError,
   buildConguaglioWorkbook,
   calcConguaglio,
+  excelFileName,
   excelFilePath,
   settlementPeriodOf,
   settlementStatus,
@@ -621,6 +622,14 @@ describe('paid, residual and status of the settlement (question 3)', () => {
     const sum = (i: number) => tenants.reduce((s, r) => s + Number(r[i] ?? 0), 0);
     expect(totale?.slice(8)).toEqual([sum(8), sum(9)]);
     expect(rows.at(-2)?.length).toBe(6);
+  });
+});
+
+describe('excelFileName (plan 78)', () => {
+  it('is the file name of the Excel of a period', () => {
+    expect(excelFileName({ name: 'Nord' }, { label: '2025-26' })).toBe(
+      'Conguaglio_Nord_2025-26.xlsx',
+    );
   });
 });
 
