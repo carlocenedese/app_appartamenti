@@ -479,6 +479,12 @@ export const TenantFolderSchema = RecordBaseSchema.extend({
   apartmentId: NonEmptyString,
   path: NonEmptyString,
   signedOn: ISODateSchema.optional(),
+  /** Plan 76: the day «Firmato ricevuto» was ticked, for each form that needs a signature. */
+  signed: z.partialRecord(z.enum(MODULE_KIND_VALUES), ISODateSchema).optional(),
+  /** Plan 76: file names already there at the first look, and those marked «Non è un modulo». */
+  known: z.array(NonEmptyString).optional(),
+  /** Plan 76: the last renames of files, kept to undo them. */
+  renamed: z.array(z.object({ from: NonEmptyString, to: NonEmptyString })).optional(),
 }).meta({ description: 'id is the tenancy id; path is relative to the shared folder.' });
 export type TenantFolder = z.infer<typeof TenantFolderSchema>;
 

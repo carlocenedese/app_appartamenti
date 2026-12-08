@@ -23,10 +23,11 @@ import type {
   Store,
   YearMonth,
 } from '@bollette/core';
-import { unsignedStays } from './tenant-folder-data';
+import { stayFilesToFix, unsignedStays } from './tenant-folder-data';
 
 /** A count the Home adds to the core's: the stays whose signed deposit form is missing. */
 const UNSIGNED = 'modulo:firmato-mancante';
+const TO_FIX = 'modulo:file-da-sistemare';
 
 /** What the card and the row of an apartment say about it, for the month of today (plan 35). */
 export interface ApartmentFacts {
@@ -90,6 +91,13 @@ export async function loadHomeData(
     for (const stay of await unsignedStays(store, input.today.slice(0, 7) as YearMonth)) {
       const counts = dashboard.apartments.find((a) => a.apartmentId === stay.apartmentId)?.counts;
       if (counts !== undefined) counts[UNSIGNED] = (counts[UNSIGNED] ?? 0) + 1;
+    }
+    for (const { stay, count } of await stayFilesToFix(
+      store,
+      input.today.slice(0, 7) as YearMonth,
+    )) {
+      const counts = dashboard.apartments.find((a) => a.apartmentId === stay.apartmentId)?.counts;
+      if (counts !== undefined) counts[TO_FIX] = (counts[TO_FIX] ?? 0) + count;
     }
     const userName = (await liveUsers(store)).find((user) => user.id === input.userId)?.name;
     return {

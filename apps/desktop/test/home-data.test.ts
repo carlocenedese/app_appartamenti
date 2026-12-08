@@ -90,10 +90,13 @@ describe('loadHomeData', () => {
     };
     stay('n1', '2026-10');
     folder('n1');
+    fs.put(`${ROOT}/Affitti/n1/20261001_Persona n1__cauzione_conferma.docx`, 'doc');
     stay('n2', '2026-10');
     folder('n2', { signedOn: '2026-10-05' });
+    fs.put(`${ROOT}/Affitti/n2/20261001_Persona n2__cauzione_conferma.docx`, 'doc');
     stay('n3', '2026-10');
     folder('n3');
+    fs.put(`${ROOT}/Affitti/n3/20261001_Persona n3__cauzione_conferma.docx`, 'doc');
     fs.put(`${ROOT}/Affitti/n3/Modulo firmato.pdf`, 'pdf');
     // Gone, and without a folder: not counted.
     stay('n4', '2025-10', '2026-09');
@@ -108,6 +111,49 @@ describe('loadHomeData', () => {
     );
     expect(row?.detail).toContain('1 modulo firmato mancante');
     expect(row?.level).toBe('todo');
+  });
+
+  it('counts the new files with a wrong name, by name only, and writes nothing (plan 76)', async () => {
+    fs.put(
+      `${ROOT}/_app/dati/tenancy/n1.json`,
+      JSON.stringify({
+        v: 1,
+        rev: 1,
+        id: 'n1',
+        apartmentId: 'a1',
+        tenantId: 't1',
+        from: '2026-10',
+        monthlyRent: 40000,
+        monthlyForfait: 8000,
+      }),
+    );
+    fs.put(
+      `${ROOT}/_app/dati/tenant/t1.json`,
+      JSON.stringify({ v: 1, rev: 1, id: 't1', name: 'Persona n1' }),
+    );
+    fs.put(`${ROOT}/_app/dati/apartment/a1.json`, record('a1', 'Appartamento Uno'));
+    fs.dirs.add(`${ROOT}/Affitti/n1`);
+    fs.put(
+      `${ROOT}/_app/dati/tenantFolder/n1.json`,
+      JSON.stringify({
+        v: 1,
+        rev: 1,
+        id: 'n1',
+        apartmentId: 'a1',
+        path: 'Affitti/n1',
+        known: ['vecchio.pdf'],
+      }),
+    );
+    fs.put(`${ROOT}/Affitti/n1/vecchio.pdf`, 'pdf');
+    fs.put(`${ROOT}/Affitti/n1/scan0012.pdf`, 'pdf');
+    fs.put(`${ROOT}/Affitti/n1/foto.jpg`, 'jpg');
+    const data = await loadHomeData(store, { today: '2026-11-24' });
+    if (data.status !== 'loaded') throw new Error(data.status);
+    expect(data.dashboard.apartments[0]?.counts['modulo:file-da-sistemare']).toBe(1);
+    expect(
+      homeModel(data).rows.find((r) => r.title === 'Inquilini e contratti di Appartamento Uno')
+        ?.detail,
+    ).toContain('1 file da sistemare');
   });
 
   it('gives the facts of each apartment for the month of today', async () => {

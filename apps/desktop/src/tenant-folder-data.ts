@@ -13,12 +13,18 @@ import {
   isFileAccessError,
   loadAll,
   leaseYearFolder,
-  moduleFileOf,
   personFolder,
   saveRentFolder,
-  saveTenantFolder,
 } from '@bollette/core';
-import type { ISODate, Store, Tenancy, YearMonth } from '@bollette/core';
+import type { ISODate, ModuleKind, Store, Tenancy, TenantFolder, YearMonth } from '@bollette/core';
+import {
+  DEPOSIT_KINDS,
+  formLines,
+  namesOnDisk,
+  saveFolder,
+  unknownFiles,
+} from './folder-files-data';
+import type { FormLine } from './folder-files-data';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 
 const NO_NAME =
@@ -104,7 +110,7 @@ export async function ensureTenantFolder(
   io: SettlementIo,
   tenancyId: string,
 ): Promise<ActionOutcome & { path?: string }> {
-  const { store, profileId, clock, newId } = io;
+  const { store } = io;
   const stay = (await loadAll(store, 'tenancy', TenancySchema)).records.find(
     (t) => t.id === tenancyId,
   );
@@ -157,7 +163,10 @@ export async function ensureTenantFolder(
     throw error;
   }
   if (made === 'bad-default-folder') return { ok: false, text: BLOCKED };
-  const saved = await saveTenantFolder(store, { tenancyId, path }, profileId, clock, newId);
+  // The names already there are remembered in the same operation (plan 76): only a file that
+  // comes later is flagged, and no write of its own holds back «Annulla» of this one.
+  const folderPath = path;
+  const saved = await saveFolder(io, tenancyId, () => ({ path: folderPath }));
   if (saved.status === 'refused') {
     return { ok: false, text: 'La cartella va controllata: per ora non si può scrivere.' };
   }
@@ -206,20 +215,11 @@ export interface StayFolder {
   takeover: boolean;
   /** Where the owners keep the rents of the apartment (plan 74); absent: to choose. */
   rentFolder?: string;
-  /** The latest form of the deposit Robin wrote in the folder (plan 73b). */
-  formFile?: string;
-  /** A PDF in the folder with «firmat…» in its name: the signed form is there (R495). */
-  signedFile?: string;
-  /** «Firmato ricevuto» ticked by hand, on this day. */
-  signedOn?: ISODate;
+  /** The latest form of each kind in the folder, with its signed copy (plan 76). */
+  forms: FormLine[];
+  /** The folder is not on the disk or cannot be read now: its forms are unknown (plan 76). */
+  unreachable?: true;
 }
-
-/** The forms that ask for a signature on the deposit, in either style of name (plan 74). */
-const DEPOSIT_FORMS = new Set(['conferma-cauzione', 'subentro']);
-/** «firmato», «firmata», «Firmati» in any case: the name people give the scan they get back. */
-const SIGNED = /firmat.*\.pdf$/i;
-/** «non firmato», «da firmare»: not the signed one. */
-const UNSIGNED = /non[\s_-]*firmat/i;
 
 export async function stayFolder(
   store: SettlementIo['store'],
@@ -239,39 +239,24 @@ export async function stayFolder(
   );
   const rentFolder = await rentFolderOf(store, apartmentId);
   const rent = rentFolder === undefined ? {} : { rentFolder };
-  if (record === undefined) return { tenancyId: stay.id, takeover, ...rent };
-  // A folder out of reach shows as empty: the person still has the checkbox.
-  const names = await store.list(record.path).catch(() => []);
-  let formFile: string | undefined;
-  let formOn = '';
-  for (const name of names) {
-    const form = moduleFileOf(name);
-    if (form === undefined || !DEPOSIT_FORMS.has(form.kind) || form.on < formOn) continue;
-    formFile = name;
-    formOn = form.on;
-  }
-  const signedFile = names.find((n) => SIGNED.test(n) && !UNSIGNED.test(n));
+  if (record === undefined) return { tenancyId: stay.id, takeover, ...rent, forms: [] };
+  const names = await namesOnDisk(store, record.path);
   return {
     tenancyId: stay.id,
     path: record.path,
     takeover,
     ...rent,
-    ...(formFile === undefined ? {} : { formFile }),
-    ...(signedFile === undefined ? {} : { signedFile }),
-    ...(record.signedOn === undefined ? {} : { signedOn: record.signedOn }),
+    forms: names === undefined ? [] : formLines(names, record),
+    ...(names === undefined ? { unreachable: true as const } : {}),
   };
 }
 
-/**
- * The stays in course in `month` whose signed deposit form is missing (plan 75, R497): Robin made
- * their folder, nobody ticked «Firmato ricevuto» and no signed PDF is in it. A stay without a
- * folder is not counted: before the rent folder is chosen, every stay would be.
- */
-export async function unsignedStays(
+/** The live stays in course in `month` that have a folder, with its record and the names in it. */
+async function foldersInCourse(
   store: Store,
   month: YearMonth,
   apartmentId?: string,
-): Promise<Tenancy[]> {
+): Promise<{ stay: Tenancy; record: TenantFolder; names: string[] }[]> {
   const folders = (await loadAll(store, 'tenantFolder', TenantFolderSchema)).records;
   const stays = (await loadAll(store, 'tenancy', TenancySchema)).records.filter(
     (t) =>
@@ -280,24 +265,58 @@ export async function unsignedStays(
       t.from <= month &&
       (t.to === undefined || t.to >= month),
   );
-  const unsigned: Tenancy[] = [];
+  const out = [];
   for (const stay of stays) {
     const record = folders.find((f) => f.id === stay.id && f.deleted !== true);
-    if (record === undefined || record.signedOn !== undefined) continue;
-    // A folder out of reach shows as empty, as on the tenant page.
-    const names = await store.list(record.path).catch(() => []);
-    if (!names.some((n) => SIGNED.test(n) && !UNSIGNED.test(n))) unsigned.push(stay);
+    if (record === undefined) continue;
+    // A folder out of reach shows as empty: no warning from it (plan 76), the page says it.
+    out.push({ stay, record, names: await store.list(record.path).catch(() => []) });
   }
-  return unsigned;
+  return out;
 }
 
-/** «Firmato ricevuto» ticked on `on`, or taken away with `null` (plan 73b, R495). */
+/**
+ * The stays in course in `month` with a form that asks for a signature and has no signed copy
+ * (plan 75, R497; per form since plan 76): nobody ticked «Firmato ricevuto» and no signed PDF is
+ * in the folder. A stay without a folder is not counted: before the rent folder is chosen, every
+ * stay would be.
+ */
+export async function unsignedStays(
+  store: Store,
+  month: YearMonth,
+  apartmentId?: string,
+): Promise<Tenancy[]> {
+  return (await foldersInCourse(store, month, apartmentId))
+    .filter(({ record, names }) =>
+      formLines(names, record).some(
+        (f) => f.needsSignature && f.signedFile === undefined && f.signedOn === undefined,
+      ),
+    )
+    .map(({ stay }) => stay);
+}
+
+/** The files to put in order of each stay in course, by name only: nothing is written (plan 76). */
+export async function stayFilesToFix(
+  store: Store,
+  month: YearMonth,
+): Promise<{ stay: Tenancy; count: number }[]> {
+  return (await foldersInCourse(store, month))
+    .map(({ stay, record, names }) => ({ stay, count: unknownFiles(names, record).length }))
+    .filter((s) => s.count > 0);
+}
+
+/** «Firmato ricevuto» of one form ticked on `on`, or taken away with `null` (plan 73b, R495). */
 export async function markSigned(
-  { store, profileId, clock, newId }: SettlementIo,
+  io: SettlementIo,
   tenancyId: string,
+  kind: ModuleKind,
   on: ISODate | null,
 ): Promise<ActionOutcome> {
-  const saved = await saveTenantFolder(store, { tenancyId, signedOn: on }, profileId, clock, newId);
+  const saved = await saveFolder(io, tenancyId, () => ({
+    signed: { kind, on },
+    // The tick of before plan 76 counts for the deposit forms: unticking takes it away too.
+    ...(on === null && DEPOSIT_KINDS.includes(kind) ? { signedOn: null } : {}),
+  }));
   if (saved.status === 'refused') {
     return { ok: false, text: 'La cartella va controllata: per ora non si può scrivere.' };
   }

@@ -140,6 +140,9 @@ describe('loadTenantsData', () => {
     folder('n1');
     folder('n2', { signedOn: '2025-10-05' });
     folder('n3');
+    for (const id of ['n1', 'n2', 'n3']) {
+      fs.put(`${ROOT}/Affitti/${id}/20251201_Luca__cauzione_conferma.docx`, 'doc');
+    }
     fs.put(`${ROOT}/Affitti/n3/20251201_Luca__cauzione_firmato.pdf`, 'pdf');
     const rows = view(await loadTenantsData(store, { apartmentId: 'a1', today: TODAY })).rows;
     expect(rows.filter((r) => r.unsigned === true).map((r) => r.name)).toEqual(['Marco Uno']);

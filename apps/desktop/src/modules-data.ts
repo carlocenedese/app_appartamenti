@@ -103,7 +103,8 @@ export async function loadModulesPage(
       // Only a date to show: a folder that cannot be read now stops nothing.
       for (const name of await store.list(folder).catch(() => [])) {
         const form = moduleFileOf(name);
-        if (form === undefined || form.on <= (last.get(form.kind)?.on ?? '')) continue;
+        if (form === undefined || form.signed || form.on <= (last.get(form.kind)?.on ?? ''))
+          continue;
         last.set(form.kind, { on: form.on, ...(only === undefined ? {} : { tenant: only }) });
       }
     }

@@ -387,26 +387,87 @@ const KIND_OF_WORD = new Map(MODULE_KINDS.map((kind) => [FILE_WORDS[kind], kind]
 
 /**
  * The day and the kind of a form from its file name: `<AAAAMMGG>_<Nome>__<modulo>.docx|pdf`
- * (plan 74) or `<AAAA-MM-GG>_<modulo>.docx` (before it). `undefined` for any other file.
+ * (plan 74), also with ` (2)` before the extension, or `<AAAA-MM-GG>_<modulo>.docx` (before it).
+ * `undefined` for any other file.
  */
-export function moduleFileOf(name: string): { on: ISODate; kind: ModuleKind } | undefined {
+export function moduleFileOf(
+  name: string,
+): { on: ISODate; kind: ModuleKind; signed: boolean } | undefined {
   const old = /^(\d{4}-\d{2}-\d{2})_([a-z-]+)\.docx$/.exec(name);
   if (old !== null) {
     const kind = MODULE_KINDS.find((k) => k === old[2]);
     try {
-      return kind === undefined ? undefined : { on: isoDate(old[1] ?? ''), kind };
+      return kind === undefined ? undefined : { on: isoDate(old[1] ?? ''), kind, signed: false };
     } catch {
       return undefined;
     }
   }
-  const now = /^(\d{4})(\d{2})(\d{2})(?:_.*)?__([a-z_]+)\.(?:docx|pdf)$/i.exec(name);
+  // ` (2)`: a copy, as `freeName` makes when the name is taken (plan 76).
+  const now =
+    /^(\d{4})(\d{2})(\d{2})(?:_.*)?__([a-z_]+?)(_firmato)?(?: \(\d+\))?\.(docx|pdf)$/i.exec(name);
   const kind = now === null ? undefined : KIND_OF_WORD.get((now[4] ?? '').toLowerCase());
   if (now === null || kind === undefined) return undefined;
+  const signed = now[5] !== undefined;
+  if (signed && (now[6] ?? '').toLowerCase() !== 'pdf') return undefined;
   try {
-    return { on: isoDate(`${now[1] ?? ''}-${now[2] ?? ''}-${now[3] ?? ''}`), kind };
+    return { on: isoDate(`${now[1] ?? ''}-${now[2] ?? ''}-${now[3] ?? ''}`), kind, signed };
   } catch {
     return undefined;
   }
+}
+
+/** The forms that must come back signed (plan 76). */
+export const SIGNED_KINDS: readonly ModuleKind[] = [
+  'promessa',
+  'subentro',
+  'conferma-cauzione',
+  'impegno-canone',
+  'conferma-disdetta',
+  'restituzione',
+];
+
+/**
+ * The name of a form without ` (2)` and its extension, in the plan-74 schema: an old-style
+ * `<AAAA-MM-GG>_<modulo>.docx` becomes `<AAAAMMGG>__<modulo>` (plan 76). `undefined` for a name
+ * that is not a form.
+ */
+export function formStem(form: string): string | undefined {
+  const parsed = moduleFileOf(form);
+  if (parsed === undefined) return undefined;
+  if (/^\d{4}-/.test(form)) return `${parsed.on.replaceAll('-', '')}__${FILE_WORDS[parsed.kind]}`;
+  return form.replace(/(?:_firmato)?(?: \(\d+\))?\.(?:docx|pdf)$/i, '');
+}
+
+/** `<form>.docx|pdf` becomes `<form>_firmato.pdf` (plan 76), from its `formStem`. */
+export function signedFileName(form: string): string {
+  return `${formStem(form) ?? form.replace(/\.(?:docx|pdf)$/i, '')}_firmato.pdf`;
+}
+
+/** `name`, or else `base (2).ext`, `base (3).ext`, ... the first not in `taken`. */
+export function freeName(name: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(name)) return name;
+  const dot = name.lastIndexOf('.');
+  const [base, ext] = dot <= 0 ? [name, ''] : [name.slice(0, dot), name.slice(dot)];
+  for (let n = 2; ; n++) if (!taken.has(`${base} (${n})${ext}`)) return `${base} (${n})${ext}`;
+}
+
+/** Share of a form's words found in a file, from 0 to 1 (plan 76). */
+export const MATCH_THRESHOLD = 0.6;
+
+const wordsOf = (text: string): string[] =>
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length >= 3);
+
+/** 0 when the form has fewer than 20 words: too short to tell it from any other file. */
+export function textScore(file: string, form: string): number {
+  const wanted = wordsOf(form);
+  if (wanted.length < 20) return 0;
+  const have = new Set(wordsOf(file));
+  return wanted.filter((w) => have.has(w)).length / wanted.length;
 }
 
 /**

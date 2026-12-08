@@ -12,7 +12,12 @@ import {
   ASKED_FIELDS,
   MODULE_KINDS,
   generateModule,
+  MATCH_THRESHOLD,
+  freeName,
+  formStem,
   moduleFileOf,
+  signedFileName,
+  textScore,
   moduleFilePath,
   personFolder,
   tenantFolderPath,
@@ -364,19 +369,58 @@ describe('tenantFolderPath and moduleFilePath (R494, plan 74)', () => {
     expect(moduleFileOf('20260926_Persona Uno__cauzione_conferma.pdf')).toEqual({
       on: '2026-09-26',
       kind: 'conferma-cauzione',
+      signed: false,
     });
     expect(moduleFileOf('2026-11-16_subentro.docx')).toEqual({
       on: '2026-11-16',
       kind: 'subentro',
+      signed: false,
     });
     expect(moduleFileOf('20261116__contratto.docx')).toEqual({
       on: '2026-11-16',
       kind: 'contratto',
+      signed: false,
     });
     expect(moduleFileOf('20260926_Persona Uno__ricevuta.pdf')).toBeUndefined();
     expect(moduleFileOf('contratto.pdf')).toBeUndefined();
     expect(moduleFileOf('20261399_X__subentro.docx')).toBeUndefined();
     expect(moduleFileOf('2026-02-30_subentro.docx')).toBeUndefined();
+  });
+
+  it('knows signed names, free names and the text score', () => {
+    const formText =
+      'Il sottoscritto conferma di avere ricevuto la somma indicata a titolo di deposito cauzionale per la locazione dell appartamento, impegnandosi a restituirla alla fine del contratto salvo danni accertati';
+    expect(moduleFileOf('20260926_Persona uno__cauzione_conferma_firmato.pdf')).toEqual({
+      on: '2026-09-26',
+      kind: 'conferma-cauzione',
+      signed: true,
+    });
+    expect(moduleFileOf('20260926_Persona uno__cauzione_conferma.pdf')?.signed).toBe(false);
+    expect(moduleFileOf('20260926_Persona uno__cauzione_conferma_firmato.docx')).toBeUndefined();
+    expect(signedFileName('20260926_Persona uno__restituzione.docx')).toBe(
+      '20260926_Persona uno__restituzione_firmato.pdf',
+    );
+    expect(freeName('a.pdf', new Set(['a.pdf', 'a (2).pdf']))).toBe('a (3).pdf');
+    // A copy made by freeName is still a form (plan 76, I2).
+    expect(moduleFileOf('20260926_Persona uno__restituzione (2).pdf')).toEqual({
+      on: '2026-09-26',
+      kind: 'restituzione',
+      signed: false,
+    });
+    expect(moduleFileOf('20260926_Persona uno__restituzione_firmato (3).pdf')?.signed).toBe(true);
+    expect(moduleFileOf('20260926_Persona uno__restituzione(2).pdf')).toBeUndefined();
+    expect(formStem('2026-11-16_subentro.docx')).toBe('20261116__subentro');
+    expect(formStem('20261001_Persona uno__restituzione (2).docx')).toBe(
+      '20261001_Persona uno__restituzione',
+    );
+    expect(formStem('scan.pdf')).toBeUndefined();
+    expect(signedFileName('2026-11-16_conferma-cauzione.docx')).toBe(
+      '20261116__cauzione_conferma_firmato.pdf',
+    );
+    expect(freeName('b.pdf', new Set(['a.pdf']))).toBe('b.pdf');
+    expect(textScore(formText + ' firma Persona uno', formText)).toBe(1);
+    expect(textScore('Bonifico istantaneo 500,00', formText)).toBeLessThan(MATCH_THRESHOLD);
+    expect(textScore('CAUZIONE città', 'cauzione citta')).toBe(0);
   });
 
   it('gives no path for a tenant name with no letter or digit', () => {

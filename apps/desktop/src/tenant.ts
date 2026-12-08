@@ -3,8 +3,9 @@
  * their months year by year and their settlements. A view over `tenantPage`: it formats, it
  * computes nothing.
  */
-import { formatEuro } from '@bollette/core';
-import type { Cents } from '@bollette/core';
+import { MODULE_TITLES, formatEuro } from '@bollette/core';
+import type { Cents, ModuleKind } from '@bollette/core';
+import type { FormLine, Suggestion } from './folder-files-data';
 import { legendHeader } from './apartments';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
@@ -43,6 +44,16 @@ export type TenantState =
       folder?: FolderActions;
     };
 
+/** The files with a name Robin does not know, and what can be done with each (plan 76). */
+export interface FileFixActions {
+  names: string[];
+  /** `readable: false`: the file could not be read, so no names are offered for it. */
+  suggest: (file: string) => Promise<{ readable: boolean; suggestions: Suggestion[] }>;
+  rename: (file: string, to: string) => Promise<ActionOutcome>;
+  /** «Non è un modulo». */
+  dismiss: (file: string) => Promise<ActionOutcome>;
+}
+
 export interface FolderActions {
   /** Absent: Robin has not made it yet. */
   path?: string;
@@ -51,14 +62,14 @@ export interface FolderActions {
   prepare: () => void;
   toast: (text: string) => void;
   reload: () => void;
-  /** The latest form of the deposit in the folder (plan 73b). */
-  formFile?: string;
-  /** A signed PDF found in the folder: no checkbox then. */
-  signedFile?: string;
-  /** «Firmato ricevuto» ticked by hand. */
-  signedOn?: string;
-  /** Ticks or takes away «Firmato ricevuto»; absent: no checkbox. */
-  markSigned?: (on: boolean) => Promise<ActionOutcome>;
+  /** The latest form of each kind in the folder, with its signed copy (plan 76). */
+  forms?: FormLine[];
+  /** The folder is not on the disk or cannot be read now: its forms are not known. */
+  unreachable?: boolean;
+  /** Ticks or takes away «Firmato ricevuto» of one form; absent: no checkbox. */
+  markSigned?: (kind: ModuleKind, on: boolean) => Promise<ActionOutcome>;
+  /** The files to put in order (plan 76); absent: no box. */
+  files?: FileFixActions;
   /** Where the owners keep the rents of the apartment (plan 74). */
   rent?: RentFolderActions;
 }
@@ -102,34 +113,65 @@ function folderCard(folder: FolderActions): HTMLElement {
     const prepare = button('Prepara il modulo caparra', folder.prepare);
     prepare.className = 'btn btn-secondary';
     box.append(where, documentsList(folder), prepare);
+    if (folder.files !== undefined && folder.files.names.length > 0) {
+      box.append(filesToFix(folder, folder.files));
+    }
   }
   if (folder.rent !== undefined) box.append(rentFolderField(folder.rent));
   return box;
 }
 
-/** What the stay needs signed: the form of the deposit, then the same form back signed (R495). */
+/** Runs a card action: its text as a toast, a reload when it worked, `undo` when it did not. */
+function run(
+  folder: FolderActions,
+  action: () => Promise<ActionOutcome>,
+  undo: () => void,
+  failure = 'Non è stato possibile salvare. Riprova tra poco.',
+): void {
+  action().then(
+    (out) => {
+      folder.toast(out.text);
+      if (out.ok) folder.reload();
+      else undo();
+    },
+    () => {
+      folder.toast(failure);
+      undo();
+    },
+  );
+}
+
+/** What the stay needs signed: each form in the folder, and its signed copy (R495, plan 76). */
 function documentsList(folder: FolderActions): HTMLElement {
   const wrap = el('div', 'tenant-docs');
+  const forms = folder.forms ?? [];
+  if (folder.unreachable === true) wrap.append(el('p', 'muted', 'La cartella ora non si legge.'));
+  else if (forms.length === 0) wrap.append(el('p', 'muted', 'Nessun modulo nella cartella.'));
   const list = el('ul');
-  const form = el('li', '', 'Modulo caparra: ');
-  form.append(folder.formFile === undefined ? 'da preparare' : el('code', '', folder.formFile));
-  const signed = el('li', '', 'Modulo firmato: ');
-  signed.append(
-    folder.signedFile !== undefined
-      ? el('code', '', folder.signedFile)
-      : folder.signedOn === undefined
-        ? 'manca'
-        : `ricevuto il ${day(folder.signedOn)}`,
-  );
-  list.append(form, signed);
-  wrap.append(list);
+  for (const form of forms) {
+    const item = el('li', '', `${MODULE_TITLES[form.kind]}: `);
+    item.append(el('code', '', form.file));
+    if (form.needsSignature) item.append(signedPart(folder, form));
+    list.append(item);
+  }
+  if (forms.length > 0) wrap.append(list);
+  return wrap;
+}
+
+function signedPart(folder: FolderActions, form: FormLine): HTMLElement {
+  const part = el('div', 'tenant-docs-signed');
+  const text = el('span', '', 'Firmato: ');
+  if (form.signedFile !== undefined) text.append(`sì (${form.signedFile})`);
+  else if (form.signedOn !== undefined) text.append(`sì (ricevuto il ${day(form.signedOn)})`);
+  else text.append('manca');
+  part.append(text);
   // A signed PDF in the folder settles it: the checkbox is for a paper or a file named otherwise.
   const { markSigned } = folder;
-  if (folder.signedFile === undefined && markSigned !== undefined) {
+  if (form.signedFile === undefined && markSigned !== undefined) {
     const label = el('label', 'tenant-docs-check');
     const box = document.createElement('input');
     box.type = 'checkbox';
-    box.checked = folder.signedOn !== undefined;
+    box.checked = form.signedOn !== undefined;
     // Not disabled while saving, so the focus stays on it for a keyboard user.
     let busy = false;
     box.addEventListener('change', () => {
@@ -138,26 +180,86 @@ function documentsList(folder: FolderActions): HTMLElement {
         return;
       }
       busy = true;
-      const back = (): void => {
-        box.checked = !box.checked;
-        busy = false;
-      };
-      markSigned(box.checked).then(
-        (out) => {
-          folder.toast(out.text);
-          if (out.ok) folder.reload();
-          else back();
-        },
+      run(
+        folder,
+        () => markSigned(form.kind, box.checked),
         () => {
-          folder.toast('Non è stato possibile salvare. Riprova tra poco.');
-          back();
+          box.checked = !box.checked;
+          busy = false;
         },
       );
     });
     label.append(box, ' Firmato ricevuto');
-    wrap.append(label);
+    part.append(label);
   }
-  return wrap;
+  return part;
+}
+
+const NAMING =
+  'Nome giusto: AAAAMMGG_Nome__modulo.pdf, e _firmato alla fine per la copia firmata. Moduli: promessa, subentro, cauzione_conferma, impegno_canone, aumento_prezzi, conferma_disdetta, restituzione.';
+const NOT_A_FORM = 'Non è un modulo';
+
+/** «File da sistemare»: each file with a name out of the schema and the names it could take. */
+function filesToFix(folder: FolderActions, files: FileFixActions): HTMLElement {
+  const box = el('div', 'tenant-files-fix');
+  box.append(el('h3', '', 'File da sistemare'));
+  files.names.forEach((file, index) => {
+    const group = el('fieldset', 'tenant-file-fix');
+    group.append(el('legend', '', file));
+    const body = el('div');
+    body.setAttribute('aria-live', 'polite');
+    body.append(el('p', 'muted', 'Sto leggendo il file…'));
+    group.append(body);
+    box.append(group);
+    const show = (readable: boolean, suggestions: Suggestion[]): void => {
+      body.replaceChildren();
+      if (!readable) body.append(el('p', '', 'Robin non è riuscito a leggere il file.'));
+      body.append(el('p', 'muted', NAMING));
+      const go = button('Conferma', () => undefined);
+      go.className = 'btn btn-secondary';
+      // Nothing is ticked at first: the button waits for a choice (a guess is never one click).
+      let chosen: string | undefined;
+      let picked = false;
+      const choices: [string | undefined, string][] = [
+        ...(readable ? suggestions.map((s): [string, string] => [s.name, s.label]) : []),
+        [undefined, NOT_A_FORM],
+      ];
+      choices.forEach(([name, text]) => {
+        const label = el('label', 'tenant-docs-check');
+        const radio = document.createElement('input');
+        radio.type = 'radio';
+        radio.name = `file-fix-${String(index)}`;
+        radio.addEventListener('change', () => {
+          chosen = name;
+          picked = true;
+          go.disabled = false;
+          go.textContent = name === undefined ? 'Conferma' : 'Rinomina';
+        });
+        label.append(radio, ` ${text}`);
+        body.append(label);
+      });
+      go.disabled = true;
+      go.addEventListener('click', () => {
+        if (!picked) return;
+        go.disabled = true;
+        const target = chosen;
+        run(
+          folder,
+          () => (target === undefined ? files.dismiss(file) : files.rename(file, target)),
+          () => {
+            go.disabled = false;
+          },
+          'Non è stato possibile completare. Riprova tra poco.',
+        );
+      });
+      body.append(go);
+    };
+    files.suggest(file).then(
+      (found) => show(found.readable, found.suggestions),
+      () => show(false, []),
+    );
+  });
+  return box;
 }
 
 const PROVISIONAL: Signed = ['soon', 'Provvisorio'];

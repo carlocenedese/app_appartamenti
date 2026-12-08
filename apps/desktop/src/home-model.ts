@@ -90,6 +90,7 @@ const PHRASES: Record<string, (n: number) => string> = {
   'caparra:diversa': (n) => count(n, 'caparra di importo diverso', 'caparre di importo diverso'),
   'caparra:non-impostata': (n) => count(n, 'caparra da impostare', 'caparre da impostare'),
   'modulo:firmato-mancante': (n) => count(n, 'modulo firmato mancante', 'moduli firmati mancanti'),
+  'modulo:file-da-sistemare': (n) => count(n, 'file da sistemare', 'file da sistemare'),
   'presenza:oltre-il-contratto': (n) =>
     count(n, 'presenza oltre il contratto', 'presenze oltre il contratto'),
   'condominio:recupero-oltre-spesa': (n) =>
