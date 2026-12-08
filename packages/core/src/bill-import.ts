@@ -100,6 +100,23 @@ export function billFileMove(
   };
 }
 
+/**
+ * Whether the file at `path` is the PDF of `fileHash`; `false` when it cannot be read. An undo
+ * moves back only the PDF Robin filed, never a file that had taken the name first (the move then
+ * found `file-exists` and the bill still names that path).
+ */
+export async function holdsFile(
+  store: Pick<Store, 'readBytes'>,
+  path: string,
+  fileHash: string,
+): Promise<boolean> {
+  try {
+    return (await hashBytes(await store.readBytes(path))) === fileHash;
+  } catch {
+    return false;
+  }
+}
+
 /** Plan 78: where the caller files a bill; `dir` is relative to `folder`. */
 export interface BillFiling {
   folder: string;

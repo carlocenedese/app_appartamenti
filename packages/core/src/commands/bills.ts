@@ -1,6 +1,6 @@
 // Bills, consumption and the Home (plan 24, R386): `bolletta`, `annulla-bolletta`, `cruscotto`,
 // `consumi`, `soglie-consumi`. Reading the files and moving the PDF stay with the caller.
-import { billFileMove, importBill, undoBillImport } from '../bill-import';
+import { billFileMove, holdsFile, importBill, undoBillImport } from '../bill-import';
 import { loadConsumption, saveConsumptionSettings } from '../consumption-store';
 import type { ConsumptionComparison } from '../consumption';
 import { loadDashboard } from '../dashboard';
@@ -178,8 +178,8 @@ export async function importBillCommand(
 /**
  * `annulla-bolletta`: takes back what a PDF created (`pages` picks one document of a file that
  * holds several, R260). `move`, when present, is the move of the PDF back to Da_smistare once
- * nothing of it is registered (plan 17, R315): the caller does it if the file is at `from`, and
- * adds `file` to the output.
+ * nothing of it is registered (plan 17, R315), and only when the file at `from` is that PDF (its
+ * hash): the caller does it and adds `file` to the output.
  */
 export async function undoBillCommand(
   store: Store,
@@ -249,7 +249,8 @@ export async function undoBillCommand(
       filed.originalName,
       'folder' in filed ? filed : {},
     );
-    move = { from: plan.filed, to: plan.inbox };
+    // Only the PDF itself goes back: never a file that had the name when the filing was refused.
+    if (await holdsFile(store, plan.filed, fileHash)) move = { from: plan.filed, to: plan.inbox };
   }
   return {
     body: {
