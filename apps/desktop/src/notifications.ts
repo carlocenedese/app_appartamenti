@@ -23,6 +23,7 @@ import {
   cancelAutomaticMatch,
   cancelAutomaticPayment,
   cancelAutomaticTransfer,
+  dependentsOf,
   latestOperationByPath,
   liveUsers,
   loadAll,
@@ -260,6 +261,9 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused-removal' &&
   result !== 'refused-takeover' &&
   result !== 'refused-record' &&
+  result !== 'refused-file' &&
+  result !== 'refused-file-empty' &&
+  result !== 'refused-file-stuck' &&
   result !== 'refused-imu' &&
   result !== 'refused-imu-f24' &&
   result !== 'refused-statement';
@@ -333,6 +337,14 @@ export type UndoAutomaticResult =
   | 'refused-takeover'
   /** A part of a new apartment (plan 57) taken back. */
   | 'undone-record'
+  /** A file renamed in the folder of a stay (plan 76) is back under its name. */
+  | 'undone-file'
+  /** Not renamed back: its old name is taken, or the file is gone. Nothing was written. */
+  | 'refused-file'
+  /** Not renamed back: the old name was taken with an empty file, and the rename failed. */
+  | 'refused-file-empty'
+  /** Renamed back, then the core refused and the file could not take the new name again. */
+  | 'refused-file-stuck'
   /** Not taken back: something else leans on it, or it was changed since. */
   | 'refused-record'
   /** A classification not taken back: its movement is assigned to a tax. */
@@ -342,6 +354,24 @@ export type UndoAutomaticResult =
   /** A statement imported (plan 71): it and its movements are gone, or held by what uses them. */
   | 'undone-statement'
   | 'refused-statement';
+
+/** The rename a `tenant.folder` operation made (plan 76): its last entry, and the folder. */
+function renameOf(operation: {
+  kind: string;
+  changes: readonly { before?: unknown; after?: unknown }[];
+}): { dir: string; from: string; to: string } | undefined {
+  if (operation.kind !== 'tenant.folder') return undefined;
+  type Side = { path?: string; renamed?: { from: string; to: string }[] } | undefined;
+  const change = operation.changes[0];
+  const before = (change?.before as Side)?.renamed ?? [];
+  const after = change?.after as Side;
+  const now = after?.renamed ?? [];
+  const last = now.at(-1);
+  if (last === undefined || after?.path === undefined || now.length <= before.length) {
+    return undefined;
+  }
+  return { dir: after.path, ...last };
+}
 
 /**
  * Undoes `operationId`: a registration made by itself (its PDF goes back), the payments of an
@@ -430,6 +460,8 @@ export async function undoAutomatic(
                             : operation.kind === 'imu.assign'
                               ? 'refused-imu-f24'
                               : 'refused-change';
+    const renamedBack = renameOf(operation);
+    let movedBack = false;
     try {
       // The guards of the core's own command (`annulla-riconciliazione`): nothing live may
       // point at what the operation wrote.
@@ -444,8 +476,35 @@ export async function undoAutomatic(
           ? 'refused-class-tax'
           : 'refused-class';
       }
+      // A rename of a file (plan 76): the file goes back first; refused, nothing is written.
+      if (renamedBack !== undefined) {
+        // What the core would refuse is checked before the file moves: a later write on the
+        // folder record, or a folder to check.
+        if ((await dependentsOf(store, operation.id)).length > 0 || (await writesBlocked(store))) {
+          return refused;
+        }
+        const back = await store
+          .moveFile(
+            `${renamedBack.dir}/${renamedBack.to}`,
+            `${renamedBack.dir}/${renamedBack.from}`,
+          )
+          .catch(() => 'missing' as const);
+        if (back === 'reserved-left') return 'refused-file-empty';
+        if (back !== 'moved') return 'refused-file';
+        movedBack = true;
+      }
       await undoOperation(store, operation.id, who.profileId, who.clock, who.newId);
     } catch (error) {
+      if (movedBack && renamedBack !== undefined) {
+        // The record stays as it is: the file goes where the record says it is.
+        const forward = await store
+          .moveFile(
+            `${renamedBack.dir}/${renamedBack.from}`,
+            `${renamedBack.dir}/${renamedBack.to}`,
+          )
+          .catch(() => 'missing' as const);
+        if (forward !== 'moved') return 'refused-file-stuck';
+      }
       // What the core refuses without writing, told apart as its command does: undone already,
       // changed since, a record not as the journal left it; and a folder with a record that
       // cannot be read, where trying again never helps. Anything else is a failure, said as
@@ -469,6 +528,7 @@ export async function undoAutomatic(
       }
       throw error;
     }
+    if (renamedBack !== undefined) return 'undone-file';
     if (REMOVED.includes(operation.kind)) return 'undone-removal';
     if (PAYMENTS.includes(operation.kind)) return 'undone-payment';
     if (operation.kind === MANUAL_TRANSFER) return 'undone-transfer';
@@ -571,6 +631,13 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-removal': 'Annullato: quello che era stato tolto c’è di nuovo.',
   'refused-removal':
     'Non si può annullare: è già stato annullato, al suo posto è stato scritto altro o manca quello a cui si riferiva, o la cartella va controllata.',
+  'undone-file': 'Annullato: il file ha di nuovo il suo nome.',
+  'refused-file':
+    'Non si può annullare: c’è già un file con il nome di prima, o il file non c’è più.',
+  'refused-file-empty':
+    'Non si può annullare: il file non è stato rinominato (forse è aperto in un altro programma). È rimasto un file vuoto con il nome di prima: toglilo tu e riprova.',
+  'refused-file-stuck':
+    'Non si può annullare: il file ha di nuovo il nome di prima, ma Robin ricorda quello nuovo. Rinominalo tu con il nome nuovo, o riprova più tardi.',
   'undone-record': 'Annullato: i dati sono tornati com’erano prima, o non ci sono più.',
   'undone-statement':
     'Annullato: l’estratto e i suoi movimenti non ci sono più. La copia del file in Riservato_proprietari resta: toglila tu se non serve.',

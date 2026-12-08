@@ -4,9 +4,10 @@
         [--pages a-b]
     python -I -m bollette_pdf build-profile --pdf <file> --spec <file.json> --at <ISO date(-time)>
     python -I -m bollette_pdf table <file.xlsx>
+    python -I -m bollette_pdf text --file <file.pdf|file.docx> [--ocr-data <folder>]
     python -I -m bollette_pdf --version
 
-Both commands take `--ocr-data <folder>` (folder of ita.traineddata): pages without useful text
+`extract`, `build-profile` and `text` take `--ocr-data <folder>` (folder of ita.traineddata): pages without useful text
 are then read with OCR where the engine is installed (macOS); without it they stay without text.
 
 `extract` prints ONE JSON document (a validated ExtractionResult) and a newline on stdout. Every
@@ -19,6 +20,7 @@ message.
 `table` prints ONE JSON document, the StatementTable of an XLSX bank statement (see `xlsx.py`:
 values as text, never a float); a file that is not valid or is too large gives code 2, the constant
 message `TABLE_ERROR` and an empty stdout, whatever the reason.
+`text` prints {"text", "source": "pdf"|"ocr"|"docx"}; other formats (also .doc) give code 2.
 Messages on stderr are generic Italian sentences: they never contain text read from a PDF, a
 profile or a path.
 
@@ -37,7 +39,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NoReturn, TextIO
 
-from . import __version__, xlsx
+from . import __version__, text, xlsx
 from .builder import ProfileDataError, Selection, build_profile
 from .extract import extract
 from .parse import valid_iso_at
@@ -110,6 +112,10 @@ def _build_parser(stdout: TextIO, stderr: TextIO) -> argparse.ArgumentParser:
     table = sub.add_parser("table", help="legge un estratto conto XLSX in una tabella", add_help=False)
     table.add_argument("-h", "--help", action="help", help="mostra questo aiuto")
     table.add_argument("file", help="file .xlsx da leggere")
+    plain = sub.add_parser("text", help="legge il testo di un PDF o di un DOCX", add_help=False)
+    plain.add_argument("-h", "--help", action="help", help="mostra questo aiuto")
+    plain.add_argument("--file", required=True, help="file PDF o DOCX da leggere")
+    plain.add_argument("--ocr-data", help="cartella dei dati della lingua per l'OCR (facoltativa)")
     return parser
 
 
@@ -291,6 +297,16 @@ def _run_table(path: str, stdout: TextIO) -> None:
     _print_json(table, stdout)
 
 
+def _run_text(path: str, ocr_data: str | None, stdout: TextIO) -> None:
+    if not _is_file(path):
+        raise _Rejected("Il file indicato con --file non esiste o non è un file.")
+    try:
+        result = text.read_text(Path(path), ocr_data)
+    except text.TextError as error:
+        raise _Rejected(str(error)) from None
+    _print_json(result, stdout)
+
+
 def _selection(raw: Any) -> Selection:
     if not isinstance(raw, dict) or set(raw) != {"page", "box"}:
         raise _Rejected(SPEC_ERROR)
@@ -370,12 +386,14 @@ def main(argv: list[str], stdout: TextIO | None = None, stderr: TextIO | None = 
         out.write(f"{__version__}\n")
         out.flush()
         return EXIT_OK
-    if args.command not in ("extract", "build-profile", "table"):
-        err.write("Manca il comando: usare «extract», «build-profile», «table» oppure --version.\n")
+    if args.command not in ("extract", "build-profile", "table", "text"):
+        err.write("Manca il comando: usare «extract», «build-profile», «table», «text» oppure --version.\n")
         return EXIT_ERROR
     try:
         if args.command == "extract":
             _run_extract(args.pdf, args.profiles, args.at, args.ocr_data, out, args.pages)
+        elif args.command == "text":
+            _run_text(args.file, args.ocr_data, out)
         elif args.command == "table":
             _run_table(args.file, out)
         else:

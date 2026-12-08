@@ -165,6 +165,29 @@ pub fn table_args(file: &Path) -> Vec<OsString> {
     args
 }
 
+/// The arguments of `python -I -m bollette_pdf text` (plan 76): the plain text of a PDF or DOCX
+/// as JSON. `--file=` keeps the path from ever reading as an option.
+pub fn text_args(file: &Path, ocr_data: Option<&Path>) -> Vec<OsString> {
+    let mut args: Vec<OsString> = ["-B", "-I", "-m", "bollette_pdf", "text"]
+        .into_iter()
+        .map(OsString::from)
+        .collect();
+    args.push(flag("--file=", file.as_os_str()));
+    if let Some(folder) = ocr_data {
+        args.push(flag("--ocr-data=", folder.as_os_str()));
+    }
+    args
+}
+
+/// Whether `file` ends in `.pdf`, `.docx` or `.doc`, in any case (plan 76).
+pub fn is_text_file(file: &Path) -> bool {
+    file.extension().is_some_and(|ext| {
+        ["pdf", "docx", "doc"]
+            .iter()
+            .any(|wanted| ext.eq_ignore_ascii_case(wanted))
+    })
+}
+
 /// Whether `file` ends in `.xlsx`, in any case (plan 71).
 pub fn is_xlsx(file: &Path) -> bool {
     file.extension()
@@ -393,6 +416,38 @@ mod tests {
                 "/c/Estratti è/lista.xlsx"
             ]
         );
+    }
+
+    #[test]
+    fn builds_the_arguments_of_text() {
+        assert_eq!(
+            strings(&text_args(Path::new("/c/--help.pdf"), None)),
+            [
+                "-B",
+                "-I",
+                "-m",
+                "bollette_pdf",
+                "text",
+                "--file=/c/--help.pdf"
+            ]
+        );
+        assert_eq!(
+            strings(&text_args(
+                Path::new("/c/a.docx"),
+                Some(Path::new("/r/ocr-data"))
+            ))[5..],
+            ["--file=/c/a.docx", "--ocr-data=/r/ocr-data"]
+        );
+    }
+
+    #[test]
+    fn takes_only_pdf_docx_and_doc() {
+        for name in ["/c/a.pdf", "/c/A.PDF", "/c/a.docx", "/c/a.DOC"] {
+            assert!(is_text_file(Path::new(name)), "{name}");
+        }
+        for name in ["/c/a.xlsx", "/c/a.docm", "/c/pdf", "/c/a.pdf.txt"] {
+            assert!(!is_text_file(Path::new(name)), "{name}");
+        }
     }
 
     #[test]

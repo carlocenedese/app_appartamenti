@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatEuro } from '@bollette/core';
-import type { Cents } from '@bollette/core';
+import type { Cents, ISODate } from '@bollette/core';
 import { demoTenant } from '../src/demo-data';
 import { renderTenant } from '../src/tenant';
+import type { FileFixActions } from '../src/tenant';
+import type { FormLine } from '../src/folder-files-data';
 import type { TenantPage } from '../src/tenant-data';
 
 let outlet: HTMLElement;
@@ -94,51 +96,229 @@ describe('renderTenant', () => {
     expect(outlet.querySelector('.tenant-folder')).toBeNull();
   });
 
-  it('lists the form of the deposit and the signed one, with «Firmato ricevuto» (plan 73b)', async () => {
+  const folderBase = () => ({
+    path: 'Casa/2026-27/Inquilini/Anna',
+    make: vi.fn(),
+    prepare: vi.fn(),
+    toast: vi.fn(),
+    reload: vi.fn(),
+  });
+  const FORM = {
+    kind: 'conferma-cauzione' as const,
+    file: '20261103_Anna__cauzione_conferma.docx',
+    on: '2026-11-03' as ISODate,
+    needsSignature: true,
+  };
+
+  it('has one row per form, with its own «Firmato ricevuto» (plan 76)', async () => {
     const markSigned = vi.fn(() => Promise.resolve({ ok: true as const, text: 'Segnato.' }));
-    const folder = {
-      path: 'Casa/2026-27/Inquilini/Anna',
-      make: vi.fn(),
-      prepare: vi.fn(),
-      toast: vi.fn(),
-      reload: vi.fn(),
-      markSigned,
-    };
-    renderTenant(outlet, { kind: 'ready', page: page('t4'), folder });
+    const folder = { ...folderBase(), markSigned };
+    const render = (forms: FormLine[]) =>
+      renderTenant(outlet, { kind: 'ready', page: page('t4'), folder: { ...folder, forms } });
     const rows = () => [...outlet.querySelectorAll('.tenant-docs li')].map((li) => li.textContent);
-    expect(rows()).toEqual(['Modulo caparra: da preparare', 'Modulo firmato: manca']);
-    const box = outlet.querySelector<HTMLInputElement>('.tenant-docs input[type=checkbox]');
-    expect(box?.checked).toBe(false);
-    box?.click();
-    await vi.waitFor(() => expect(folder.reload).toHaveBeenCalled());
-    expect(markSigned).toHaveBeenCalledWith(true);
-    renderTenant(outlet, {
-      kind: 'ready',
-      page: page('t4'),
-      folder: { ...folder, formFile: '2026-11-03_conferma-cauzione.docx', signedOn: '2026-11-20' },
-    });
+    const price = {
+      kind: 'aumento-prezzi' as const,
+      file: '20261201_Anna__aumento_prezzi.pdf',
+      on: '2026-12-01' as ISODate,
+      needsSignature: false,
+    };
+    render([FORM, price]);
     expect(rows()).toEqual([
-      'Modulo caparra: 2026-11-03_conferma-cauzione.docx',
-      'Modulo firmato: ricevuto il 20/11/2026',
+      'Cauzione o conferma: 20261103_Anna__cauzione_conferma.docxFirmato: manca Firmato ricevuto',
+      'Comunicazione aumento prezzi: 20261201_Anna__aumento_prezzi.pdf',
     ]);
+    const boxes = outlet.querySelectorAll<HTMLInputElement>('.tenant-docs input[type=checkbox]');
+    expect(boxes).toHaveLength(1);
+    boxes[0]?.click();
+    await vi.waitFor(() => expect(folder.reload).toHaveBeenCalled());
+    expect(markSigned).toHaveBeenCalledWith('conferma-cauzione', true);
+    render([{ ...FORM, signedOn: '2026-11-20' as ISODate }]);
+    expect(rows()[0]).toContain('Firmato: sì (ricevuto il 20/11/2026)');
     expect(outlet.querySelector<HTMLInputElement>('.tenant-docs input')?.checked).toBe(true);
-    renderTenant(outlet, {
-      kind: 'ready',
-      page: page('t4'),
-      folder: { ...folder, signedFile: 'Caparra firmato.pdf' },
-    });
-    expect(rows()[1]).toBe('Modulo firmato: Caparra firmato.pdf');
+    render([{ ...FORM, signedFile: 'Caparra firmato.pdf' }]);
+    expect(rows()[0]).toContain('Firmato: sì (Caparra firmato.pdf)');
     expect(outlet.querySelector('.tenant-docs input')).toBeNull();
     const refused = vi.fn(() => Promise.resolve({ ok: false as const, text: 'No.' }));
     renderTenant(outlet, {
       kind: 'ready',
       page: page('t4'),
-      folder: { ...folder, markSigned: refused },
+      folder: { ...folder, forms: [FORM], markSigned: refused },
     });
     const again = outlet.querySelector<HTMLInputElement>('.tenant-docs input');
     again?.click();
     await vi.waitFor(() => expect(folder.toast).toHaveBeenCalledWith('No.'));
     expect(again?.checked).toBe(false);
+  });
+
+  it('says when the folder cannot be read, not that it has no form (I6)', () => {
+    const docs = (over: object) => {
+      renderTenant(outlet, {
+        kind: 'ready',
+        page: page('t4'),
+        folder: { ...folderBase(), forms: [], ...over },
+      });
+      return outlet.querySelector('.tenant-docs')?.textContent;
+    };
+    expect(docs({ unreachable: true })).toBe('La cartella ora non si legge.');
+    expect(docs({})).toBe('Nessun modulo nella cartella.');
+  });
+
+  const files = (over: Partial<FileFixActions> = {}): FileFixActions => ({
+    names: ['scansione 12.pdf'],
+    suggest: vi.fn(() =>
+      Promise.resolve({
+        readable: true,
+        suggestions: [
+          {
+            label: 'È «Conferma cauzione» firmato',
+            name: '20261103_Anna__cauzione_conferma_firmato.pdf',
+          },
+          {
+            label: 'È «Conferma cauzione» (da firmare)',
+            name: '20261103_Anna__cauzione_conferma.pdf',
+          },
+        ],
+      }),
+    ),
+    rename: vi.fn(() => Promise.resolve({ ok: true as const, text: 'File rinominato.' })),
+    dismiss: vi.fn(() => Promise.resolve({ ok: true as const, text: 'Fatto.' })),
+    ...over,
+  });
+  const renderFiles = (f: FileFixActions) => {
+    const folder = { ...folderBase(), forms: [FORM], files: f };
+    renderTenant(outlet, { kind: 'ready', page: page('t4'), folder });
+    return folder;
+  };
+
+  it('shows «File da sistemare» with reading state, then the choices (plan 76)', async () => {
+    const f = files();
+    renderFiles(f);
+    const box = outlet.querySelector('.tenant-files-fix');
+    expect(box?.textContent).toContain('File da sistemare');
+    expect(box?.textContent).toContain('scansione 12.pdf');
+    expect(box?.textContent).toContain('Sto leggendo il file…');
+    await vi.waitFor(() => expect(box?.querySelectorAll('input[type=radio]')).toHaveLength(3));
+    const labels = [...(box?.querySelectorAll('label') ?? [])].map((l) => l.textContent?.trim());
+    expect(labels).toEqual([
+      'È «Conferma cauzione» firmato',
+      'È «Conferma cauzione» (da firmare)',
+      'Non è un modulo',
+    ]);
+    expect(box?.textContent).not.toContain('Sto leggendo');
+    expect(box?.textContent).toContain(
+      'Nome giusto: AAAAMMGG_Nome__modulo.pdf, e _firmato alla fine per la copia firmata. Moduli: promessa, subentro, cauzione_conferma, impegno_canone, aumento_prezzi, conferma_disdetta, restituzione.',
+    );
+  });
+
+  it('«Rinomina» calls the action with the chosen name, then toasts and reloads', async () => {
+    const f = files();
+    const folder = renderFiles(f);
+    const radios = await vi.waitFor(() => {
+      const r = outlet.querySelectorAll<HTMLInputElement>('.tenant-files-fix input[type=radio]');
+      expect(r).toHaveLength(3);
+      return r;
+    });
+    radios[1]?.click();
+    const go = outlet.querySelector<HTMLButtonElement>('.tenant-files-fix button');
+    expect(go?.textContent).toBe('Rinomina');
+    go?.click();
+    await vi.waitFor(() => expect(folder.reload).toHaveBeenCalled());
+    expect(f.rename).toHaveBeenCalledWith(
+      'scansione 12.pdf',
+      '20261103_Anna__cauzione_conferma.pdf',
+    );
+    expect(folder.toast).toHaveBeenCalledWith('File rinominato.');
+  });
+
+  it('«Non è un modulo» is confirmed with «Conferma» and dismisses the file', async () => {
+    const f = files();
+    const folder = renderFiles(f);
+    await vi.waitFor(() =>
+      expect(outlet.querySelectorAll('.tenant-files-fix input[type=radio]')).toHaveLength(3),
+    );
+    const radios = outlet.querySelectorAll<HTMLInputElement>('.tenant-files-fix input[type=radio]');
+    radios[2]?.click();
+    const go = outlet.querySelector<HTMLButtonElement>('.tenant-files-fix button');
+    expect(go?.textContent).toBe('Conferma');
+    go?.click();
+    await vi.waitFor(() => expect(folder.reload).toHaveBeenCalled());
+    expect(f.dismiss).toHaveBeenCalledWith('scansione 12.pdf');
+    expect(f.rename).not.toHaveBeenCalled();
+  });
+
+  it('keeps the card and the file on a refused rename', async () => {
+    const f = files({
+      rename: vi.fn(() => Promise.resolve({ ok: false as const, text: 'Già c’è.' })),
+    });
+    const folder = renderFiles(f);
+    await vi.waitFor(() =>
+      expect(outlet.querySelectorAll('.tenant-files-fix input[type=radio]')).toHaveLength(3),
+    );
+    outlet.querySelector<HTMLInputElement>('.tenant-files-fix input[type=radio]')?.click();
+    const go = outlet.querySelector<HTMLButtonElement>('.tenant-files-fix button');
+    go?.click();
+    await vi.waitFor(() => expect(folder.toast).toHaveBeenCalledWith('Già c’è.'));
+    expect(folder.reload).not.toHaveBeenCalled();
+    expect(go?.disabled).toBe(false);
+  });
+
+  it('ticks nothing at first: the button waits for a choice', async () => {
+    renderFiles(files());
+    const box = outlet.querySelector('.tenant-files-fix');
+    await vi.waitFor(() => expect(box?.querySelectorAll('input[type=radio]')).toHaveLength(3));
+    const radios = [...(box?.querySelectorAll<HTMLInputElement>('input[type=radio]') ?? [])];
+    const go = box?.querySelector<HTMLButtonElement>('button');
+    expect(radios.some((r) => r.checked)).toBe(false);
+    expect(go?.disabled).toBe(true);
+    radios[0]?.click();
+    expect(go?.disabled).toBe(false);
+  });
+
+  it('readable with no suggestion: only «Non è un modulo», nothing ticked', async () => {
+    renderFiles(
+      files({ suggest: vi.fn(() => Promise.resolve({ readable: true, suggestions: [] })) }),
+    );
+    const box = outlet.querySelector('.tenant-files-fix');
+    await vi.waitFor(() => expect(box?.querySelectorAll('input[type=radio]')).toHaveLength(1));
+    const radio = box?.querySelector<HTMLInputElement>('input[type=radio]');
+    expect(box?.textContent).toContain('Nome giusto:');
+    expect(box?.textContent).not.toContain('non è riuscito');
+    expect(radio?.checked).toBe(false);
+    expect(box?.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
+  });
+
+  it('says it could not read the file, with only the instructions and «Non è un modulo»', async () => {
+    const f = files({
+      suggest: vi.fn(() =>
+        Promise.resolve({
+          readable: false,
+          suggestions: [{ label: 'È «Conferma cauzione»', name: 'x.pdf' }],
+        }),
+      ),
+    });
+    renderFiles(f);
+    const box = outlet.querySelector('.tenant-files-fix');
+    await vi.waitFor(() =>
+      expect(box?.textContent).toContain('Robin non è riuscito a leggere il file.'),
+    );
+    expect(box?.querySelectorAll('input[type=radio]')).toHaveLength(1);
+    expect(box?.textContent).toContain('Non è un modulo');
+    expect(box?.textContent).toContain('Nome giusto:');
+    expect(box?.textContent).not.toContain('È «Conferma cauzione»');
+    expect(box?.querySelector<HTMLInputElement>('input[type=radio]')?.checked).toBe(false);
+    const go = box?.querySelector<HTMLButtonElement>('button');
+    expect(go?.disabled).toBe(true);
+    box?.querySelector<HTMLInputElement>('input[type=radio]')?.click();
+    expect(go?.disabled).toBe(false);
+  });
+
+  it('treats a rejected suggestion read as a failed read', async () => {
+    renderFiles(files({ suggest: vi.fn(() => Promise.reject(new Error('x'))) }));
+    await vi.waitFor(() =>
+      expect(outlet.querySelector('.tenant-files-fix')?.textContent).toContain(
+        'Robin non è riuscito a leggere il file.',
+      ),
+    );
   });
 
   it('asks where the rents are before any folder, then shows it with «Cambia» (plan 74)', async () => {

@@ -99,11 +99,36 @@ async fn read_statement_table(
     .map_err(|error| error.to_value())
 }
 
+/// The plain text of one PDF, DOCX or DOC (plan 76): `python -I -m bollette_pdf text`, with the
+/// same checks as a PDF; the file must be in the file scope (the tenant folder the user picked).
+#[tauri::command]
+async fn read_file_text(app: tauri::AppHandle, file: String) -> Result<String, serde_json::Value> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let scope = app.try_fs_scope().ok_or(ReadError::Internal)?;
+        let allowed = |path: &Path| scope.is_allowed(path);
+        let file = python_reader::checked_path(&file, false, &allowed)?;
+        if !python_reader::is_text_file(&file) {
+            return Err(ReadError::PathForbidden);
+        }
+        let (interpreter, resources) = interpreter(&app)?;
+        let ocr_data = python_reader::ocr_data(&resources);
+        python_reader::run(
+            &interpreter,
+            &python_reader::text_args(&file, ocr_data.as_deref()),
+            python_reader::TIMEOUT,
+            python_reader::MAX_STDOUT_BYTES,
+        )
+    })
+    .await
+    .unwrap_or(Err(ReadError::Internal))
+    .map_err(|error| error.to_value())
+}
+
 /// Starts the window. The folder dialog adds the picked folder to the file plugin's scope at
 /// runtime and persisted-scope restores it after a restart (docs/rules/disco-app.md); it is
 /// registered after the file plugin, whose scope it reads at setup. The updater checks for a new
 /// version (the app's only network call) and the process plugin restarts after installing it.
-/// `read_bill_pdf` (plan 23) and `read_statement_table` (plan 71) are the app's own commands.
+/// `read_bill_pdf` (plan 23) `read_statement_table` (plan 71) and `read_file_text` (plan 76) are the app's own commands.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -114,7 +139,8 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             read_bill_pdf,
-            read_statement_table
+            read_statement_table,
+            read_file_text
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

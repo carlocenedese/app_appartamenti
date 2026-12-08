@@ -82,6 +82,7 @@ describe('the folder of a stay (plan 73, R494)', () => {
       path: P,
       takeover: false,
       rentFolder: R,
+      forms: [],
     });
   });
 
@@ -163,6 +164,20 @@ describe('undoing what made a stay with a folder (R494, review)', () => {
 });
 
 describe('the documents of a stay (plan 73b, R495)', () => {
+  it('keeps the form, not its signed copy of the same day, as the form made', async () => {
+    const { t, stay } = await withFlat();
+    expect((await ensureTenantFolder(io(t), stay.id)).ok).toBe(true);
+    const bytes = new Uint8Array([1]);
+    await t.store.writeNewFile(`${P}/20260926_Persona uno__cauzione_conferma.docx`, bytes);
+    await t.store.writeNewFile(`${P}/20260926_Persona uno__cauzione_conferma_firmato.pdf`, bytes);
+    expect((await stayFolder(t.store, stay.apartmentId, stay.tenantId))?.forms).toMatchObject([
+      {
+        file: '20260926_Persona uno__cauzione_conferma.docx',
+        signedFile: '20260926_Persona uno__cauzione_conferma_firmato.pdf',
+      },
+    ]);
+  });
+
   it('finds the form made and a signed PDF in the folder, or takes «Firmato ricevuto» by hand', async () => {
     const { t, stay } = await withFlat();
     const path = P;
@@ -176,30 +191,37 @@ describe('the documents of a stay (plan 73b, R495)', () => {
       path,
       takeover: false,
       rentFolder: R,
-      formFile: '20261103_Persona uno__cauzione_conferma.pdf',
+      forms: [
+        {
+          kind: 'conferma-cauzione',
+          file: '20261103_Persona uno__cauzione_conferma.pdf',
+          on: '2026-11-03',
+          needsSignature: true,
+        },
+      ],
     });
-    expect(await markSigned(io(t), stay.id, '2026-11-20' as ISODate)).toEqual({
+    expect(await markSigned(io(t), stay.id, 'conferma-cauzione', '2026-11-20' as ISODate)).toEqual({
       ok: true,
       text: 'Segnato: modulo firmato ricevuto.',
     });
-    expect(await stayFolder(t.store, stay.apartmentId, stay.tenantId)).toMatchObject({
-      signedOn: '2026-11-20',
-    });
+    expect((await stayFolder(t.store, stay.apartmentId, stay.tenantId))?.forms).toMatchObject([
+      { signedOn: '2026-11-20' },
+    ]);
     expect(
       (await recentOperations(t.store)).find((o) => o.summary === 'Firmato ricevuto.')?.undoable,
     ).toBe(true);
-    expect(await markSigned(io(t), stay.id, null)).toEqual({
+    expect(await markSigned(io(t), stay.id, 'conferma-cauzione', null)).toEqual({
       ok: true,
       text: 'Tolto: modulo firmato ricevuto.',
     });
     await t.store.writeNewFile(`${path}/caparra non firmato.pdf`, bytes);
     expect(
-      (await stayFolder(t.store, stay.apartmentId, stay.tenantId))?.signedFile,
+      (await stayFolder(t.store, stay.apartmentId, stay.tenantId))?.forms[0]?.signedFile,
     ).toBeUndefined();
     await t.store.writeNewFile(`${path}/Caparra FIRMATO.pdf`, bytes);
     const found = await stayFolder(t.store, stay.apartmentId, stay.tenantId);
-    expect(found?.signedFile).toBe('Caparra FIRMATO.pdf');
-    expect(found?.signedOn).toBeUndefined();
+    expect(found?.forms[0]?.signedFile).toBe('Caparra FIRMATO.pdf');
+    expect(found?.forms[0]?.signedOn).toBeUndefined();
   });
 });
 
@@ -216,6 +238,7 @@ describe('the rent folder of an apartment (plan 74)', () => {
     expect(await stayFolder(t.store, stay.apartmentId, stay.tenantId)).toEqual({
       tenancyId: stay.id,
       takeover: false,
+      forms: [],
     });
     await t.store.makeFolder(`${R}/2025-2026`);
     await t.store.makeFolder('Casa due [user1]/03.Contratti/2024:25'.replace(':', '-'));

@@ -124,7 +124,8 @@ import { renderTenants } from './tenants';
 import type { TenantsState } from './tenants';
 import { loadTenantsData } from './tenants-data';
 import { renderTenant } from './tenant';
-import type { TenantState } from './tenant';
+import type { FileFixActions, TenantState } from './tenant';
+import { tauriFileTextBackend } from './file-text-tauri';
 import {
   addTenant,
   createApartment,
@@ -145,6 +146,15 @@ import {
   rentFolderChoices,
   stayFolder,
 } from './tenant-folder-data';
+import {
+  dismissFile,
+  lookAtFolder,
+  readSuggestions,
+  renameFile,
+  fileReadable,
+} from './folder-files-data';
+import type { FormLine } from './folder-files-data';
+import type { FileTextBackend } from './file-text-tauri';
 import type { RentFolderActions } from './rent-folder';
 import { readOnce } from './read-cache';
 import type { TenantPageData } from './tenant-data';
@@ -230,6 +240,50 @@ const DEMO: Loaded = {
 };
 
 // In the browser nothing is written: what an action says, and the banner over every page.
+/** The card of a folder with fixed data: invented forms and one file to put in order, nothing is saved. */
+function demoFolder(
+  toast: (text: string) => void,
+): NonNullable<Extract<TenantState, { kind: 'ready' }>['folder']> {
+  const none = (): Promise<{ ok: false; text: string }> =>
+    Promise.resolve({ ok: false, text: DEV_ONLY });
+  const forms: FormLine[] = [
+    {
+      kind: 'conferma-cauzione',
+      file: '20261103_Persona uno__cauzione_conferma.docx',
+      on: '2026-11-03' as ISODate,
+      needsSignature: true,
+    },
+  ];
+  return {
+    path: 'Casa/2026-2027/Inquilini/Persona uno',
+    forms,
+    make: none,
+    prepare: () => undefined,
+    toast,
+    reload: () => undefined,
+    markSigned: none,
+    files: {
+      names: ['scansione 12.pdf'],
+      suggest: () =>
+        Promise.resolve({
+          readable: true,
+          suggestions: [
+            {
+              label: 'È «Cauzione o conferma» firmato',
+              name: '20261103_Persona uno__cauzione_conferma_firmato.pdf',
+            },
+            {
+              label: 'È «Cauzione o conferma» (da firmare)',
+              name: '20261103_Persona uno__cauzione_conferma.pdf',
+            },
+          ],
+        }),
+      rename: none,
+      dismiss: none,
+    },
+  };
+}
+
 const DEV_ONLY = 'Con i dati fissi non si salva: apri la cartella di prova dall’avviso in alto.';
 // Excel and saved messages would land in memory, where nobody can open them (plan 45).
 const NO_FILES =
@@ -1123,6 +1177,34 @@ export async function showShellDemo(): Promise<void> {
         apartmentFolder(name).toLocaleLowerCase('it'),
     )?.id;
 
+  // What a file says: the Python reader of the app; in the trial folder no text, so names go by day.
+  const fileText: FileTextBackend =
+    trial === undefined
+      ? tauriFileTextBackend
+      : { read: () => Promise.resolve({ text: '', source: 'pdf' as const }) };
+  const fileFixActions = (
+    io: NonNullable<typeof settlementIo>,
+    tenancyId: string,
+    names: string[],
+  ): FileFixActions => ({
+    names,
+    suggest: async (file) => {
+      const readable = await fileReadable(io, fileText, tenancyId, file);
+      return {
+        readable,
+        suggestions: readable ? await readSuggestions(io, fileText, tenancyId, file) : [],
+      };
+    },
+    rename: async (file, to) => {
+      const out = await renameFile(io, tenancyId, file, to);
+      return { ok: out.outcome === 'renamed', text: out.text };
+    },
+    dismiss: async (file) =>
+      (await dismissFile(io, tenancyId, file)).ok
+        ? { ok: true, text: 'Fatto: il file non verrà più segnalato.' }
+        : { ok: false, text: 'Non è stato possibile salvare. Riprova tra poco.' },
+  });
+
   // «Scheda inquilino»: read each time.
   let tenantTurn = 0;
   const showTenant = (outlet: HTMLElement, apartmentId: string, tenantId: string): void => {
@@ -1141,17 +1223,20 @@ export async function showShellDemo(): Promise<void> {
     tenantOf(apartmentId, tenantId, read)
       .then(async (result) => {
         if (io === undefined || read === undefined || result.status !== 'loaded')
-          return [result, undefined, undefined, undefined] as const;
+          return [result, undefined, undefined, undefined, []] as const;
         const leaving = result.page.situation === 'uscita' || result.page.situation === 'uscito';
+        const folder = await stayFolder(io.store, apartmentId, tenantId).catch(() => undefined);
         return [
           result,
           await loadTakeover(read, query, leaving),
           await paymentsOf(apartmentId, read),
-          await stayFolder(io.store, apartmentId, tenantId).catch(() => undefined),
+          folder,
+          // Read only: the files to put in order (plan 76).
+          folder === undefined ? [] : await lookAtFolder(io, folder.tenancyId).catch(() => []),
         ] as const;
       })
       .then(
-        ([result, takeover, payments, folder]) =>
+        ([result, takeover, payments, folder, unknown]) =>
           draw(
             result.status === 'loaded'
               ? {
@@ -1161,18 +1246,22 @@ export async function showShellDemo(): Promise<void> {
                   ...(io === undefined
                     ? {}
                     : { onEdit: () => editTenant(outlet, apartmentId, tenantId) }),
+                  ...(io === undefined ? { folder: demoFolder(toast) } : {}),
                   ...(io === undefined || folder === undefined
                     ? {}
                     : {
                         folder: {
                           ...(folder.path === undefined ? {} : { path: folder.path }),
-                          ...(folder.formFile === undefined ? {} : { formFile: folder.formFile }),
-                          ...(folder.signedFile === undefined
-                            ? {}
-                            : { signedFile: folder.signedFile }),
-                          ...(folder.signedOn === undefined ? {} : { signedOn: folder.signedOn }),
-                          markSigned: (on) =>
-                            markSigned(io, folder.tenancyId, on ? (now().today as ISODate) : null),
+                          forms: folder.forms,
+                          ...(folder.unreachable === true ? { unreachable: true } : {}),
+                          markSigned: (kind, on) =>
+                            markSigned(
+                              io,
+                              folder.tenancyId,
+                              kind,
+                              on ? (now().today as ISODate) : null,
+                            ),
+                          files: fileFixActions(io, folder.tenancyId, unknown),
                           make: () => ensureTenantFolder(io, folder.tenancyId),
                           ...((): { rent?: RentFolderActions } => {
                             const rent = rentActions(apartmentId, folder.rentFolder, () => load());

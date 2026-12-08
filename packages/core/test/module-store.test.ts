@@ -6,6 +6,7 @@ import {
   isoDate,
   loadAll,
   loadModuleData,
+  readJournal,
   recordPath,
   saveModuleTemplate,
   saveRentFolder,
@@ -203,6 +204,70 @@ describe('the folder of a stay and the templates of an apartment (R494)', () => 
     ).toBe('saved');
     expect((await read())?.signedOn).toBeUndefined();
     expect((await read())?.path).toBe(path);
+  });
+
+  it('ticks a form, replaces the known names, appends renames; old records read the same; no file names in the journal (plan 76)', async () => {
+    const store = await storeWith();
+    await saveTenantFolder(store, { tenancyId: 'pres-1', path: 'Casa/Anna' }, ...who);
+    await saveTenantFolder(store, { tenancyId: 'pres-1', signedOn: isoDate('2026-11-20') }, ...who);
+    const read = async () =>
+      (await loadAll(store, 'tenantFolder', TenantFolderSchema)).records.find(
+        (f) => f.id === 'pres-1',
+      );
+    expect((await read())?.signed).toBeUndefined();
+    const on = isoDate('2026-12-01');
+    expect(
+      (
+        await saveTenantFolder(
+          store,
+          { tenancyId: 'pres-1', signed: { kind: 'restituzione', on } },
+          ...who,
+        )
+      ).status,
+    ).toBe('saved');
+    expect(
+      await saveTenantFolder(
+        store,
+        { tenancyId: 'pres-1', signed: { kind: 'restituzione', on } },
+        ...who,
+      ),
+    ).toEqual({ status: 'unchanged' });
+    expect(await read()).toMatchObject({ signed: { restituzione: on }, signedOn: '2026-11-20' });
+    await saveTenantFolder(
+      store,
+      { tenancyId: 'pres-1', signed: { kind: 'restituzione', on: null } },
+      ...who,
+    );
+    expect((await read())?.signed).toBeUndefined();
+    await saveTenantFolder(store, { tenancyId: 'pres-1', known: ['a.pdf', 'b.pdf'] }, ...who);
+    await saveTenantFolder(store, { tenancyId: 'pres-1', known: ['c.pdf'] }, ...who);
+    expect(
+      await saveTenantFolder(store, { tenancyId: 'pres-1', known: ['c.pdf'] }, ...who),
+    ).toEqual({ status: 'unchanged' });
+    await saveTenantFolder(
+      store,
+      { tenancyId: 'pres-1', renamed: { from: 'x.pdf', to: 'y.pdf' } },
+      ...who,
+    );
+    await saveTenantFolder(
+      store,
+      { tenancyId: 'pres-1', renamed: { from: 'y.pdf', to: 'z.pdf' } },
+      ...who,
+    );
+    expect(await read()).toMatchObject({
+      known: ['c.pdf'],
+      renamed: [
+        { from: 'x.pdf', to: 'y.pdf' },
+        { from: 'y.pdf', to: 'z.pdf' },
+      ],
+      signedOn: '2026-11-20',
+      path: 'Casa/Anna',
+    });
+    const summaries = (await readJournal(store)).operations.map((o) => o.summary);
+    expect(summaries).toContain('Firmato ricevuto.');
+    expect(summaries).toContain('Tolto «Firmato ricevuto».');
+    expect(summaries).toContain('File della cartella dell’inquilino.');
+    expect(summaries.join('|')).not.toMatch(/\.pdf/);
   });
 
   it('refuses a stay that is not there, or a tick before the folder', async () => {

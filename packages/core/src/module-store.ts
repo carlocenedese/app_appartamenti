@@ -90,6 +90,20 @@ export type FolderWriteResult =
       reason: 'inconsistent-store' | 'unknown-tenancy' | 'unknown-apartment' | 'bad-path';
     };
 
+function tenantFolderSummary(input: {
+  signedOn?: ISODate | null;
+  signed?: { on: ISODate | null };
+  known?: string[];
+  renamed?: unknown;
+}): string {
+  if (input.known !== undefined || input.renamed !== undefined) {
+    return 'File della cartella dell’inquilino.';
+  }
+  const tick = input.signed === undefined ? input.signedOn : input.signed.on;
+  if (tick === undefined) return 'Cartella dell’inquilino.';
+  return tick === null ? 'Tolto «Firmato ricevuto».' : 'Firmato ricevuto.';
+}
+
 /**
  * Remembers the folder Robin made for the live stay `tenancyId` (plan 73, R494), or the day
  * «Firmato ricevuto» was ticked (`signedOn`; `null` takes it away). One `tenant.folder`
@@ -97,7 +111,17 @@ export type FolderWriteResult =
  */
 export async function saveTenantFolder(
   store: Store,
-  input: { tenancyId: string; path?: string; signedOn?: ISODate | null },
+  input: {
+    tenancyId: string;
+    path?: string;
+    signedOn?: ISODate | null;
+    /** Plan 76: tick («on») or untick (`null`) «Firmato ricevuto» of one form. */
+    signed?: { kind: ModuleKind; on: ISODate | null };
+    /** Plan 76: replaces the list of known file names. */
+    known?: string[];
+    /** Plan 76: appended to the renames. */
+    renamed?: { from: string; to: string };
+  },
   profileId: string,
   clock: () => string,
   newId: () => string,
@@ -114,6 +138,20 @@ export async function saveTenantFolder(
   const path = input.path ?? live?.path;
   if (path === undefined) return { status: 'refused', reason: 'unknown-tenancy' };
   const signedOn = input.signedOn === undefined ? live?.signedOn : (input.signedOn ?? undefined);
+  const old = Object.entries(live?.signed ?? {});
+  const { kind, on } = input.signed ?? {};
+  const signed = Object.fromEntries(
+    input.signed === undefined
+      ? old
+      : on === null
+        ? old.filter(([k]) => k !== kind)
+        : old.some(([k]) => k === kind)
+          ? old.map(([k, d]) => [k, k === kind ? on : d])
+          : [...old, [kind, on]],
+  );
+  const known = input.known ?? live?.known;
+  const renamed =
+    input.renamed === undefined ? live?.renamed : [...(live?.renamed ?? []), input.renamed];
   const after = TenantFolderSchema.parse({
     id: tenancy.id,
     v: 1,
@@ -121,8 +159,19 @@ export async function saveTenantFolder(
     apartmentId: tenancy.apartmentId,
     path,
     ...(signedOn === undefined ? {} : { signedOn }),
+    ...(Object.keys(signed).length === 0 ? {} : { signed }),
+    ...(known === undefined ? {} : { known }),
+    ...(renamed === undefined ? {} : { renamed }),
   });
-  if (live !== undefined && live.path === after.path && live.signedOn === after.signedOn) {
+  const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
+  if (
+    live !== undefined &&
+    live.path === after.path &&
+    live.signedOn === after.signedOn &&
+    same(live.signed, after.signed) &&
+    same(live.known, after.known) &&
+    same(live.renamed, after.renamed)
+  ) {
     return { status: 'unchanged' };
   }
   const operation = await commitChange(
@@ -131,12 +180,7 @@ export async function saveTenantFolder(
       profileId,
       kind: 'tenant.folder',
       apartmentId: tenancy.apartmentId,
-      summary:
-        input.signedOn === undefined
-          ? 'Cartella dell’inquilino.'
-          : input.signedOn === null
-            ? 'Tolto «Firmato ricevuto».'
-            : 'Firmato ricevuto.',
+      summary: tenantFolderSummary(input),
       changes: [{ path: recordPath('tenantFolder', after.id), before, after }],
     },
     clock,

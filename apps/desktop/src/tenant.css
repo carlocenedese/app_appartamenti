@@ -211,6 +211,33 @@ button.month-tile:hover {
   cursor: pointer;
 }
 
+/* «File da sistemare» (plan 76): one group per file, the choices one under the other. */
+.tenant-docs-signed {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--spazio-16);
+  margin-top: var(--spazio-4);
+}
+.tenant-files-fix {
+  margin-top: var(--spazio-16);
+}
+.tenant-file-fix {
+  margin: var(--spazio-8) 0;
+  padding: var(--spazio-8) var(--spazio-12);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-piccolo);
+  min-width: 0;
+}
+.tenant-docs code,
+.tenant-file-fix legend {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.tenant-file-fix .tenant-docs-check {
+  display: flex;
+  margin-bottom: var(--spazio-8);
+}
+
 /* «Cartella degli affitti» (plan 74), on the tenant card and in «Moduli». */
 .rent-folder {
   margin-top: var(--spazio-12);
