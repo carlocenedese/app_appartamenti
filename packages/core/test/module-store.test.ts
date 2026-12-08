@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BillSchema,
   ModuleTemplateSchema,
   TenantFolderSchema,
   commitChange,
@@ -9,6 +10,7 @@ import {
   readJournal,
   recordPath,
   saveModuleTemplate,
+  saveBillsFolder,
   saveRentFolder,
   saveTenantFolder,
   writeRecord,
@@ -332,5 +334,65 @@ describe('the folder of a stay and the templates of an apartment (R494)', () => 
       status: 'refused',
       reason: 'unknown-apartment',
     });
+  });
+  it('remembers the bills folder beside the rent folder and the templates (plan 78)', async () => {
+    const store = await storeWith();
+    const bills = 'Casa uno/03.Bollette';
+    const save = (path: string) =>
+      saveBillsFolder(store, { apartmentId: 'apt-nord', path }, ...who);
+    expect((await save(bills)).status).toBe('saved');
+    expect(await save(bills)).toEqual({ status: 'unchanged' });
+    for (const path of ['_app/x', '.nascosta', '../fuori']) {
+      expect(await save(path)).toEqual({ status: 'refused', reason: 'bad-path' });
+    }
+    await saveRentFolder(store, { apartmentId: 'apt-nord', path: 'Casa uno/04.Affitti' }, ...who);
+    await saveModuleTemplate(
+      store,
+      { apartmentId: 'apt-nord', kind: 'subentro', path: 'Modelli/b.docx' },
+      ...who,
+    );
+    const [record] = (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records;
+    expect(record).toMatchObject({
+      billsFolder: bills,
+      rentFolder: 'Casa uno/04.Affitti',
+      templates: { subentro: 'Modelli/b.docx' },
+    });
+    expect(await save('Casa due/03.Bollette')).toMatchObject({ status: 'saved' });
+    const [again] = (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records;
+    expect(again?.rentFolder).toBe('Casa uno/04.Affitti');
+    expect(await saveBillsFolder(store, { apartmentId: 'nessuno', path: bills }, ...who)).toEqual({
+      status: 'refused',
+      reason: 'unknown-apartment',
+    });
+    const summaries = (await readJournal(store)).operations.map((o) => o.summary);
+    expect(summaries[0]).toBe('Cartella delle bollette scelta.');
+    expect(summaries.join()).not.toContain('Bollette');
+  });
+
+  it('accepts folder and inbox of a bill, never empty (plan 78)', () => {
+    const bill = {
+      ...base,
+      id: 'b-1',
+      apartmentId: 'apt-nord',
+      category: 'gas',
+      supplier: 'Fornitore',
+      periodStart: '2026-01-01',
+      periodEnd: '2026-01-31',
+      amount: 1000,
+      includedInConguaglio: true,
+      sharedWithTenants: false,
+      fileHash: 'h',
+      filePath: 'a.pdf',
+    };
+    expect(BillSchema.safeParse(bill).success).toBe(true);
+    expect(
+      BillSchema.safeParse({
+        ...bill,
+        folder: 'Casa/03.Bollette',
+        inbox: 'Casa/03.Bollette/Da_smistare',
+      }).success,
+    ).toBe(true);
+    expect(BillSchema.safeParse({ ...bill, folder: '' }).success).toBe(false);
+    expect(BillSchema.safeParse({ ...bill, inbox: '' }).success).toBe(false);
   });
 });
