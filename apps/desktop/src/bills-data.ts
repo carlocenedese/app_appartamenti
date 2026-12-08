@@ -6,6 +6,10 @@
  * always counted plus waiting; the items out of the settlement are listed with their own state.
  */
 import {
+  ApartmentSchema,
+  BillSchema,
+  ContractSchema,
+  PeriodCloseSchema,
   RECOVERY_WAITING,
   SettlementInputError,
   UNVERIFIED,
@@ -13,6 +17,8 @@ import {
   billPdf,
   calcConguaglio,
   excelItems,
+  isLiveClose,
+  loadAll,
   expectedDebit,
   loadExcelInput,
   monthsInPeriod,
@@ -29,6 +35,8 @@ import type {
   YearMonth,
 } from '@bollette/core';
 import type { FiledDocument } from './open-file';
+import { periodsOf } from './settlement-data';
+import type { PeriodChoice } from './settlement-data';
 
 /**
  * `paid`: counted, debited as the document; `different`: counted with another amount, or an
@@ -201,7 +209,8 @@ export function billsList(input: ConguaglioInput, result: ConguaglioResult): Bil
 }
 
 export type BillsData =
-  | { status: 'loaded'; list: BillsList }
+  /** `periods`: every settlement period of the apartment, oldest first (plan 87, addendum). */
+  | { status: 'loaded'; list: BillsList; periods: PeriodChoice[] }
   /**
    * As the Home, plus `missing` (no such apartment), `no-period` (no period with that label, or
    * two) and `not-computable` (the core cannot compute the settlement: `SettlementInputError`).
@@ -229,10 +238,78 @@ export async function loadBillsData(
               : 'no-period',
       };
     }
-    return { status: 'loaded', list: billsList(loaded.input, calcConguaglio(loaded.input)) };
+    return {
+      status: 'loaded',
+      list: billsList(loaded.input, calcConguaglio(loaded.input)),
+      periods: await apartmentPeriods(store, query.apartmentId),
+    };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
     if (error instanceof SettlementInputError) return { status: 'not-computable' };
     throw error;
   }
+}
+
+type Months = Pick<Bill, 'periodStart' | 'periodEnd'>;
+const touchesPeriod = (p: Pick<PeriodChoice, 'from' | 'to'>, bill: Months) =>
+  p.from <= month(bill.periodEnd) && p.to >= month(bill.periodStart);
+
+/**
+ * Plan 87, addendum (user1, 8 Dec 2026): the settlement period a bill is shown in. Its months
+ * touch it, as `billsList` and the closed-period guard read it: `current` when they touch it,
+ * else the latest period they touch; `undefined` outside every period (then it is in Storico).
+ */
+export function billPeriod(
+  periods: readonly Pick<PeriodChoice, 'label' | 'from' | 'to'>[],
+  bill: Months,
+  current?: string,
+): string | undefined {
+  const touched = periods.filter((p) => touchesPeriod(p, bill));
+  return (touched.find((p) => p.label === current) ?? touched.at(-1))?.label;
+}
+
+/** The settlement periods of the live contracts of the apartment, oldest first. */
+export async function apartmentPeriods(store: Store, apartmentId: string): Promise<PeriodChoice[]> {
+  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === apartmentId,
+  );
+  if (apartment === undefined) return [];
+  const contracts = (await loadAll(store, 'contract', ContractSchema)).records.filter(
+    (c) => c.apartmentId === apartmentId,
+  );
+  return periodsOf(contracts, apartment.annualitaStart);
+}
+
+/** Whether the settlement period `label` of the apartment is closed now (not reopened). */
+export async function periodClosed(
+  store: Store,
+  apartmentId: string,
+  label: string,
+): Promise<boolean> {
+  return (await loadAll(store, 'periodClose', PeriodCloseSchema)).records.some(
+    (c) => c.apartmentId === apartmentId && c.periodLabel === label && isLiveClose(c),
+  );
+}
+
+/** A bill outside every settlement period of the apartment, for «Storico». */
+export type OutOfPeriodBill = Pick<
+  BillRow,
+  'id' | 'category' | 'supplier' | 'number' | 'from' | 'to' | 'amount'
+>;
+
+/** The live bills of the apartment outside every settlement period, oldest first. */
+export async function outOfPeriods(store: Store, apartmentId: string): Promise<OutOfPeriodBill[]> {
+  const periods = await apartmentPeriods(store, apartmentId);
+  return (await loadAll(store, 'bill', BillSchema)).records
+    .filter((b) => b.apartmentId === apartmentId && billPeriod(periods, b) === undefined)
+    .sort((a, b) => (a.periodStart < b.periodStart ? -1 : a.periodStart > b.periodStart ? 1 : 0))
+    .map((b) => ({
+      id: b.id,
+      category: b.category,
+      supplier: b.supplier,
+      ...(b.number === undefined ? {} : { number: b.number }),
+      from: month(b.periodStart),
+      to: month(b.periodEnd),
+      amount: b.amount,
+    }));
 }

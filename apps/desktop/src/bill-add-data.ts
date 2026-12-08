@@ -24,6 +24,7 @@ import {
 } from '@bollette/core';
 import type { Apartment, Bill, Cents, ISODate, Store, YearMonth } from '@bollette/core';
 import { billPlace } from './bills-folder-data';
+import { apartmentPeriods, billPeriod, periodClosed } from './bills-data';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { saveErrorMessage } from './view-util';
 
@@ -36,7 +37,11 @@ export interface ManualBill {
   dueDate?: ISODate;
   periodStart: ISODate;
   periodEnd: ISODate;
+  /** Below zero for a credit note (plan 87, addendum). */
   amount: Cents;
+  /** «Fuori conguaglio» and «Non condivisa con gli inquilini» when false; true when absent. */
+  includedInConguaglio?: boolean;
+  sharedWithTenants?: boolean;
 }
 
 /** A PDF picked on the computer: its name (screen only) and its bytes. */
@@ -136,7 +141,9 @@ export async function addBill(
   apartmentId: string,
   fields: ManualBill,
   pdf?: PickedPdf,
-): Promise<ActionOutcome> {
+  /** The period Bollette shows: kept when the bill touches it. */
+  current?: string,
+): Promise<ActionOutcome & { period?: string }> {
   try {
     if (await writesBlocked(io.store)) return { ok: false, text: BLOCKED };
     const apartment = await apartmentOf(io, apartmentId);
@@ -146,9 +153,9 @@ export async function addBill(
     const base = {
       id: io.newId(),
       apartmentId,
-      ...fields,
       includedInConguaglio: true,
       sharedWithTenants: true,
+      ...fields,
     };
     const fileHash = pdf === undefined ? undefined : await hashBytes(pdf.bytes);
     const file =
@@ -168,8 +175,19 @@ export async function addBill(
       return { ok: false, text: NOT_COPIED };
     }
     const done = pdf === undefined ? 'Bolletta aggiunta.' : 'Bolletta aggiunta con il suo PDF.';
-    const warning = await samePeriodOf(io.store, result.bill);
-    return { ok: true, text: warning === '' ? done : `${done} ${warning}` };
+    // Addendum (user1): shown in the period its months touch; a closed one takes a new bill into
+    // its supplementary settlement (R344); outside every period, in «Storico» with a warning.
+    const period = billPeriod(await apartmentPeriods(io.store, apartmentId), result.bill, current);
+    const where =
+      period === undefined
+        ? 'Attenzione: è fuori da ogni annualità registrata: la trovi nello Storico.'
+        : (await periodClosed(io.store, apartmentId, period))
+          ? `Il conguaglio ${period} è chiuso: la bolletta conta nel conguaglio supplementare.`
+          : '';
+    const text = [done, where, await samePeriodOf(io.store, result.bill)]
+      .filter((t) => t !== '')
+      .join(' ');
+    return { ok: true, text, ...(period === undefined ? {} : { period }) };
   } catch (error) {
     return { ok: false, text: saveErrorMessage(error) };
   }

@@ -5,7 +5,7 @@
  * back, it computes nothing.
  */
 import { formatEuro } from '@bollette/core';
-import { shownLabel } from './period-title';
+import { periodName } from './period-title';
 import type { Cents, ISODate } from '@bollette/core';
 import { legendHeader } from './apartments';
 import { CATEGORIES, categoryIcon, figure, select } from './bills';
@@ -80,9 +80,7 @@ export const STATES: Record<TenantState, Signed> = {
 const money = (amount: Cents, className = 'amount'): HTMLElement =>
   el('span', amount < 0 ? `${className} negative` : className, formatEuro(amount));
 
-/** «Annualità 2025-26» or «Contratto 2025-27», for the period selectors. */
-export const periodName = (p: PeriodChoice): string =>
-  `${p.settlement === 'annuale' ? 'Annualità' : 'Contratto'} ${shownLabel(p.label, p.from, p.to)}`;
+export { periodName };
 
 const count = (n: number, one: string, many: string): string =>
   `${String(n)} ${n === 1 ? one : many}`;

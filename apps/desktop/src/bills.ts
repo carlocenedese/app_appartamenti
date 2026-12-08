@@ -10,12 +10,13 @@
 import { formatEuro, monthRangeLabel } from '@bollette/core';
 import type { CostCategory } from '@bollette/core';
 import { legendHeader } from './apartments';
-import { shownLabel } from './period-title';
+import { periodName, shownLabel } from './period-title';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import type { BillRow, BillState, BillsList } from './bills-data';
+import type { PeriodChoice } from './settlement-data';
 import { billsFolderField } from './rent-folder';
 import type { RentFolderActions } from './rent-folder';
 import type { FiledDocument } from './open-file';
@@ -25,8 +26,17 @@ export type BillsState =
   | { kind: 'loading' }
   | Extract<HomeState, { kind: 'error' }>
   | { kind: 'missing' | 'no-period' | 'not-computable' }
-  /** `annual`: the period is a lease year («Annualità»), else the whole contract. */
-  | { kind: 'ready'; list: BillsList; annual: boolean };
+  /**
+   * `annual`: the period is a lease year («Annualità»), else the whole contract. With `periods`
+   * and `onPeriod`, a past period can be chosen (plan 87, addendum).
+   */
+  | {
+      kind: 'ready';
+      list: BillsList;
+      annual: boolean;
+      periods?: PeriodChoice[];
+      onPeriod?: (label: string) => void;
+    };
 
 export const CATEGORIES: Record<CostCategory, [string, string]> = {
   elettricita: ['Luce', 'electricity'],
@@ -341,7 +351,18 @@ export function renderBills(
   }
   const { list, annual } = state;
   const label = shownLabel(list.label, list.from, list.to);
-  const chip = el('p', 'period-chip', `${annual ? 'Annualità' : 'Contratto'} ${label}`);
+  const { periods = [], onPeriod } = state;
+  const choosing = periods.length > 1 && onPeriod !== undefined;
+  let chip: HTMLElement = el('p', 'period-chip', `${annual ? 'Annualità' : 'Contratto'} ${label}`);
+  if (choosing) {
+    chip = select(
+      'Periodo',
+      periods.map((p): [string, string] => [p.label, periodName(p)]),
+      onPeriod,
+    );
+    const chosen = chip.querySelector('select');
+    if (chosen !== null) chosen.value = list.label;
+  }
   if (list.rows.length === 0) {
     outlet.replaceChildren(
       ...field,
@@ -349,7 +370,9 @@ export function renderBills(
       el(
         'p',
         'muted',
-        `Nessuna bolletta nel periodo ${label}. Quelle dei periodi passati sono nella scheda «Storico».`,
+        `Nessuna bolletta nel periodo ${label}. Quelle dei periodi passati ${
+          choosing ? 'si scelgono nel periodo' : 'sono nella scheda «Storico»'
+        }.`,
       ),
     );
     return;
@@ -359,9 +382,11 @@ export function renderBills(
   glyph.setAttribute('aria-hidden', 'true');
   note.append(
     glyph,
-    annual
-      ? 'Ordinate dalla più recente. Le annualità precedenti sono nello Storico.'
-      : 'Ordinate dalla più recente.',
+    !annual
+      ? 'Ordinate dalla più recente.'
+      : choosing
+        ? 'Ordinate dalla più recente. Le annualità precedenti si scelgono nel periodo.'
+        : 'Ordinate dalla più recente. Le annualità precedenti sono nello Storico.',
   );
   outlet.replaceChildren(
     ...field,

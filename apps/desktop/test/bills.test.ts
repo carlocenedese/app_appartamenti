@@ -183,6 +183,40 @@ describe('renderBills', () => {
     expect(texts('.page-note')).toEqual(['Ordinate dalla più recente.']);
   });
 
+  it('lets a past annualità be chosen when there is more than one (plan 87, addendum)', () => {
+    const onPeriod = vi.fn();
+    const periods = [
+      { label: '2026-27', from: ym('2026-10'), to: ym('2027-09'), settlement: 'annuale' as const },
+      { label: '2025-26', from: ym('2025-10'), to: ym('2026-09'), settlement: 'annuale' as const },
+    ];
+    renderBills(outlet, { kind: 'ready', list: list(), annual: true, periods, onPeriod });
+    expect(outlet.querySelector('.period-chip')).toBeNull();
+    const choice = outlet.querySelector<HTMLSelectElement>('select[aria-label="Periodo"]');
+    expect(choice?.value).toBe('2026-27');
+    expect([...(choice?.options ?? [])].map((o) => o.text)).toEqual([
+      'Annualità 2026-27',
+      'Annualità 2025-26',
+    ]);
+    expect(texts('.page-note')).toEqual([
+      'Ordinate dalla più recente. Le annualità precedenti si scelgono nel periodo.',
+    ]);
+    if (choice !== null) {
+      choice.value = '2025-26';
+      choice.dispatchEvent(new Event('change'));
+    }
+    expect(onPeriod).toHaveBeenCalledWith('2025-26');
+    renderBills(outlet, {
+      kind: 'ready',
+      list: { ...list(), rows: [] },
+      annual: true,
+      periods,
+      onPeriod,
+    });
+    expect(texts('p.muted')).toEqual([
+      'Nessuna bolletta nel periodo 2026-27. Quelle dei periodi passati si scelgono nel periodo.',
+    ]);
+  });
+
   it('shows loading, the error with Riprova, an empty period and each state without a list', () => {
     renderBills(outlet, { kind: 'loading' });
     expect(outlet.getAttribute('aria-busy')).toBe('true');

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ISODate } from '@bollette/core';
+import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import { DEMO_TODAY, demoSettlement } from '../src/demo-data';
 import { loadHistory, renderHistory } from '../src/history';
 import type { HistoryData } from '../src/history';
@@ -182,5 +182,30 @@ describe('renderHistory', () => {
     expect(outlet.hasAttribute('aria-busy')).toBe(false);
     outlet.querySelector<HTMLButtonElement>('button')?.click();
     expect(onRetry).toHaveBeenCalled();
+  });
+
+  it('lists the bills outside every annualità, with a warning (plan 87, addendum)', () => {
+    const outside = [
+      {
+        id: 'b1',
+        category: 'elettricita' as const,
+        supplier: 'Fornitore Luce',
+        number: '42',
+        from: '2023-01' as YearMonth,
+        to: '2023-02' as YearMonth,
+        amount: 4200 as Cents,
+      },
+    ];
+    renderHistory(outlet, { kind: 'ready', apartmentId: 'a1', rows: [], outOfPeriods: outside });
+    expect(texts('h2')).toEqual(['Bollette fuori da ogni annualità registrata']);
+    expect(texts('.out-of-periods .page-note')).toEqual([
+      'Attenzione: queste bollette non cadono in nessun periodo di conguaglio, quindi non entrano in nessun conguaglio. Controlla le date o i contratti.',
+    ]);
+    expect(texts('.out-of-periods li')).toEqual([
+      'Fornitore Luce · N. 42 · gennaio–febbraio 2023 · € 42,00',
+    ]);
+    expect(texts('p.muted')).toEqual(['Non c’è ancora un periodo di conguaglio cominciato.']);
+    renderHistory(outlet, { kind: 'ready', apartmentId: 'a1', rows: [], outOfPeriods: [] });
+    expect(outlet.querySelector('.out-of-periods')).toBeNull();
   });
 });

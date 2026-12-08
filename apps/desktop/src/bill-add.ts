@@ -46,6 +46,18 @@ function lineField(id: string, label: string, missing?: string, help?: string) {
   return { wrap, read };
 }
 
+/** A box to tick, with its label beside it. */
+function checkRow(id: string, label: string) {
+  const box = el('input');
+  box.type = 'checkbox';
+  box.id = id;
+  const text = el('label', '', label);
+  text.htmlFor = id;
+  const row = el('div', 'check-row');
+  row.append(box, text);
+  return { row, box };
+}
+
 function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
   const category = selectField(
     'bolletta-tipo',
@@ -61,6 +73,23 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
   const amount = amountField('bolletta-importo', true);
   const issue = dueField('bolletta-emissione', 'Data di emissione');
   const due = dueField('bolletta-scadenza', 'Scadenza');
+  // Plan 87, addendum (user1, 8 Dec 2026): the fields the core already has; a credit note is
+  // the amount below zero.
+  const outOf = checkRow('bolletta-fuori-conguaglio', 'Fuori conguaglio');
+  const notShared = checkRow('bolletta-non-condivisa', 'Non condivisa con gli inquilini');
+  const credit = checkRow('bolletta-nota-credito', 'Nota di credito');
+  const options = el('div', 'field');
+  options.append(
+    el('span', 'field-label', 'Opzioni'),
+    outOf.row,
+    notShared.row,
+    credit.row,
+    el(
+      'p',
+      'field-help',
+      'Una nota di credito si scrive con l’importo positivo: Robin lo conta in meno.',
+    ),
+  );
   const fields = [
     category.wrap,
     supplier.wrap,
@@ -70,6 +99,7 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
     amount.wrap,
     issue.wrap,
     due.wrap,
+    options,
   ];
 
   let pdf: PickedPdf | undefined;
@@ -140,7 +170,9 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
         ...(dueDate == null ? {} : { dueDate }),
         periodStart: from,
         periodEnd: to,
-        amount: euro,
+        amount: (credit.box.checked ? -euro : euro) as ManualBill['amount'],
+        ...(outOf.box.checked ? { includedInConguaglio: false } : {}),
+        ...(notShared.box.checked ? { sharedWithTenants: false } : {}),
       };
       return actions.add(bill, pdf);
     },

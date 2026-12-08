@@ -104,6 +104,38 @@ describe('«Aggiungi bolletta»', () => {
     expect(actions.reload).toHaveBeenCalled();
   });
 
+  it('saves a bill out of the conguaglio, not shared, or a credit note (plan 87, addendum)', async () => {
+    renderBills(outlet, { kind: 'no-period' }, undefined, undefined, undefined, billsAdd(actions));
+    buttons('Aggiungi bolletta')[0]?.click();
+    const labels = [...outlet.querySelectorAll('.check-row label')].map((l) => l.textContent);
+    expect(labels).toEqual([
+      'Fuori conguaglio',
+      'Non condivisa con gli inquilini',
+      'Nota di credito',
+    ]);
+    type('bolletta-fornitore', 'Fornitore Gas');
+    type('bolletta-dal', '01/10/2026');
+    type('bolletta-al', '30/11/2026');
+    type('bolletta-importo', '12,50');
+    const tick = (id: string) => {
+      const box = outlet.querySelector<HTMLInputElement>(`#${id}`);
+      if (box !== null) box.checked = true;
+    };
+    tick('bolletta-fuori-conguaglio');
+    tick('bolletta-non-condivisa');
+    tick('bolletta-nota-credito');
+    submit();
+    await flush();
+    expect(actions.add).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: -1250,
+        includedInConguaglio: false,
+        sharedWithTenants: false,
+      }),
+      undefined,
+    );
+  });
+
   it('sends the PDF picked with the bill', async () => {
     const pdf = { name: 'scelto.pdf', bytes: new Uint8Array([1]) };
     actions.pick = vi.fn(() => Promise.resolve(pdf));

@@ -567,7 +567,9 @@ export function demoSettlement(apartmentId: string, periodLabel?: string): Settl
 /** Invented bills of screen 07: the same documents in every apartment, in its period in course. */
 export function demoBills(apartmentId: string): BillsData {
   const f = flat(apartmentId);
-  return f === undefined ? { status: 'missing' } : { status: 'loaded', list: billsOf(f) };
+  return f === undefined
+    ? { status: 'missing' }
+    : { status: 'loaded', list: billsOf(f), periods: [] };
 }
 
 function billsOf(f: Flat): BillsList {

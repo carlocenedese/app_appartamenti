@@ -85,7 +85,7 @@ import {
   inboxToOpen,
 } from './bills-folder-data';
 import type { BillsState } from './bills';
-import { loadBillsData } from './bills-data';
+import { loadBillsData, outOfPeriods } from './bills-data';
 import { renderSettlement } from './settlement';
 import type { SettlementState } from './settlement';
 import {
@@ -1073,6 +1073,8 @@ export async function showShellDemo(): Promise<void> {
   // «Bollette»: the settlement period in course of the dashboard (R316), read each time, with
   // the «Cartella delle bollette» (plan 78) when the folder is open.
   let billsTurn = 0;
+  // «Bollette»: the period chosen for each apartment while Robin is open (plan 87, addendum).
+  const billsPeriod = new Map<string, string>();
   const showBills = (outlet: HTMLElement, apartmentId: string): void => {
     const mine = (billsTurn += 1);
     const io = settlementIo;
@@ -1111,7 +1113,14 @@ export async function showShellDemo(): Promise<void> {
           io === undefined
             ? undefined
             : billsAdd({
-                add: (fields, pdf) => addBill(io, apartmentId, fields, pdf),
+                // A bill of another period opens that period (plan 87, addendum).
+                add: (fields, pdf) =>
+                  addBill(io, apartmentId, fields, pdf, chosen).then((outcome) => {
+                    if (outcome.ok && outcome.period !== undefined) {
+                      billsPeriod.set(apartmentId, outcome.period);
+                    }
+                    return outcome;
+                  }),
                 link: (billId, pdf) => linkPdf(io, billId, pdf),
                 ...(by === undefined
                   ? {}
@@ -1126,15 +1135,28 @@ export async function showShellDemo(): Promise<void> {
     };
     renderBills(outlet, { kind: 'loading' });
     const period = data?.facts.find((f) => f.id === apartmentId)?.periods[0];
-    if (period === undefined) {
+    // The period chosen while Robin is open, else the one in course.
+    const chosen = billsPeriod.get(apartmentId) ?? period?.label;
+    if (chosen === undefined) {
       draw({ kind: 'no-period' });
       return;
     }
-    bills(apartmentId, period.label).then(
+    bills(apartmentId, chosen).then(
       (result) =>
         draw(
           result.status === 'loaded'
-            ? { kind: 'ready', list: result.list, annual: period.settlement === 'annuale' }
+            ? {
+                kind: 'ready',
+                list: result.list,
+                annual:
+                  (result.periods.find((p) => p.label === chosen)?.settlement ??
+                    period?.settlement) === 'annuale',
+                periods: result.periods,
+                onPeriod: (label) => {
+                  billsPeriod.set(apartmentId, label);
+                  reload();
+                },
+              }
             : result.status === 'missing' ||
                 result.status === 'no-period' ||
                 result.status === 'not-computable'
@@ -1187,7 +1209,9 @@ export async function showShellDemo(): Promise<void> {
         settlementPeriod.set(apartmentId, result.view.label);
         const io = settlementIo;
         const q = { apartmentId, periodLabel: result.view.label };
-        const billsPeriod = data?.facts.find((f) => f.id === apartmentId)?.periods[0]?.label;
+        const billsShown =
+          billsPeriod.get(apartmentId) ??
+          data?.facts.find((f) => f.id === apartmentId)?.periods[0]?.label;
         // In the browser nothing is written: the actions say so.
         const none = (): Promise<ActionOutcome> =>
           Promise.resolve({
@@ -1204,8 +1228,8 @@ export async function showShellDemo(): Promise<void> {
           apartmentName: result.apartmentName,
           today,
           focusPeriod,
-          // «Bollette» shows the period in course only: the links go there when it is this one.
-          ...(billsPeriod === undefined ? {} : { billsPeriod }),
+          // The links go to «Bollette» when it shows this period.
+          ...(billsShown === undefined ? {} : { billsPeriod: billsShown }),
           actions: {
             period: (label) => {
               settlementPeriod.set(apartmentId, label);
@@ -1592,13 +1616,21 @@ export async function showShellDemo(): Promise<void> {
     };
     renderHistory(outlet, { kind: 'loading' });
     const retry = (): void => showHistory(outlet, apartmentId);
-    loadHistory((label) => settlement(apartmentId, label), now().today).then(
-      (result) => {
-        if (result.status === 'loaded') draw({ kind: 'ready', apartmentId, rows: result.rows });
-        else if (result.status === 'not-computable' || result.status === 'missing') {
+    // The bills outside every period (plan 87, addendum): with a folder; none if unreadable.
+    const io = settlementIo;
+    const outsideBills =
+      io === undefined ? Promise.resolve([]) : outOfPeriods(io.store, apartmentId).catch(() => []);
+    Promise.all([
+      loadHistory((label) => settlement(apartmentId, label), now().today),
+      outsideBills,
+    ]).then(
+      ([result, outside]) => {
+        if (result.status === 'loaded') {
+          draw({ kind: 'ready', apartmentId, rows: result.rows, outOfPeriods: outside });
+        } else if (result.status === 'not-computable' || result.status === 'missing') {
           draw({ kind: result.status });
         } else if (result.status === 'no-period') {
-          draw({ kind: 'ready', apartmentId, rows: [] });
+          draw({ kind: 'ready', apartmentId, rows: [], outOfPeriods: outside });
         } else draw({ kind: 'error', reason: result.status, onRetry: retry });
       },
       () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),

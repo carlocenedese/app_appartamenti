@@ -53,15 +53,44 @@ beforeEach(async () => {
     posti: 2,
     annualitaStart: { month: 10, day: 1 },
   });
+  await store.writeJsonAtomic(recordPath('contract', 'c1'), {
+    id: 'c1',
+    v: 1,
+    rev: 1,
+    apartmentId: 'apt-1',
+    type: '1+1',
+    start: '2025-10',
+    end: '2027-09',
+    settlement: 'annuale',
+  });
 });
 
 describe('addBill', () => {
   it('saves a bill without a PDF, counted and shared as one read by Robin', async () => {
-    expect(await addBill(io(), 'apt-1', fields)).toEqual({ ok: true, text: 'Bolletta aggiunta.' });
+    expect(await addBill(io(), 'apt-1', fields)).toEqual({
+      ok: true,
+      text: 'Bolletta aggiunta.',
+      period: '2026-27',
+    });
     const [bill] = await bills();
     expect(bill).toMatchObject({ ...fields, includedInConguaglio: true, sharedWithTenants: true });
     expect(bill?.fileHash).toBeUndefined();
     expect((await readJournal(store)).operations.map((o) => o.kind)).toEqual(['bill.manual']);
+  });
+
+  it('keeps «Fuori conguaglio», «Non condivisa» and a credit note as typed (plan 87, addendum)', async () => {
+    await addBill(io(), 'apt-1', {
+      ...fields,
+      amount: cents(-500),
+      includedInConguaglio: false,
+      sharedWithTenants: false,
+    });
+    const [bill] = await bills();
+    expect(bill).toMatchObject({
+      amount: -500,
+      includedInConguaglio: false,
+      sharedWithTenants: false,
+    });
   });
 
   it('warns, and still saves, when a bill of the same type and period is there', async () => {
@@ -70,6 +99,7 @@ describe('addBill', () => {
     expect(second).toEqual({
       ok: true,
       text: 'Bolletta aggiunta. Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo: Fornitore Luce · N. 42 (ottobre 2026).',
+      period: '2026-27',
     });
     expect(await bills()).toHaveLength(2);
   });
@@ -87,6 +117,7 @@ describe('addBill', () => {
     expect(await addBill(io(), 'apt-1', fields, pdf('%PDF uno'))).toEqual({
       ok: true,
       text: 'Bolletta aggiunta con il suo PDF.',
+      period: '2026-27',
     });
     const [bill] = await bills();
     expect(bill?.filePath).toBe(`Bollette/Elettricita/2026/${name.replace('.pdf', ' (2).pdf')}`);

@@ -2,9 +2,10 @@
  * «Storico» of an apartment (Figma 12, plan 58): one row for each settlement period started, newest
  * first, with the same figures of its page «Conguaglio». It formats, it computes nothing.
  */
-import { formatEuro } from '@bollette/core';
+import { formatEuro, monthRangeLabel } from '@bollette/core';
 import type { Cents } from '@bollette/core';
 import { legendHeader } from './apartments';
+import type { OutOfPeriodBill } from './bills-data';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { periodName } from './settlement';
@@ -55,7 +56,13 @@ export type HistoryState =
   /** No settlement can be read: the contracts or the tenants are to look at. */
   | { kind: 'not-computable' }
   | { kind: 'missing' }
-  | { kind: 'ready'; apartmentId: string; rows: readonly HistoryRow[] };
+  /** `outOfPeriods`: the bills outside every settlement period (plan 87, addendum). */
+  | {
+      kind: 'ready';
+      apartmentId: string;
+      rows: readonly HistoryRow[];
+      outOfPeriods?: readonly OutOfPeriodBill[];
+    };
 
 const SIGNS = {
   settled: ['ok', 'Saldato da tutti'],
@@ -162,6 +169,28 @@ function table(apartmentId: string, rows: readonly HistoryRow[]): HTMLElement {
   return wrap;
 }
 
+/** The bills no settlement period holds, with a warning; nothing when there are none. */
+function outside(bills: readonly OutOfPeriodBill[] = []): HTMLElement[] {
+  if (bills.length === 0) return [];
+  const section = el('section', 'out-of-periods');
+  const note = el('p', 'page-note');
+  const glyph = el('span', 'icon icon-info');
+  glyph.setAttribute('aria-hidden', 'true');
+  note.append(
+    glyph,
+    'Attenzione: queste bollette non cadono in nessun periodo di conguaglio, quindi non entrano in nessun conguaglio. Controlla le date o i contratti.',
+  );
+  const list = el('ul');
+  for (const b of bills) {
+    const title = b.number === undefined ? b.supplier : `${b.supplier} · N. ${b.number}`;
+    list.append(
+      el('li', '', `${title} · ${monthRangeLabel(b.from, b.to)} · ${formatEuro(b.amount)}`),
+    );
+  }
+  section.append(el('h2', '', 'Bollette fuori da ogni annualità registrata'), note, list);
+  return [section];
+}
+
 /** Draws the tab into `outlet`, replacing what was there. */
 export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
   if (state.kind === 'loading') {
@@ -187,7 +216,10 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
     return;
   }
   if (state.rows.length === 0) {
-    outlet.replaceChildren(el('p', 'muted', 'Non c’è ancora un periodo di conguaglio cominciato.'));
+    outlet.replaceChildren(
+      el('p', 'muted', 'Non c’è ancora un periodo di conguaglio cominciato.'),
+      ...outside(state.outOfPeriods),
+    );
     return;
   }
   const note = el('p', 'page-note');
@@ -197,5 +229,9 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
     glyph,
     'Gli importi sono quelli della scheda Conguaglio. La cedolare è ripartita: gli affitti incassati del periodo, senza forfait, per l’aliquota del contratto; solo a periodo finito. Affitti incassati e spese della proprietà per annualità non ci sono ancora.',
   );
-  outlet.replaceChildren(table(state.apartmentId, state.rows), note);
+  outlet.replaceChildren(
+    table(state.apartmentId, state.rows),
+    note,
+    ...outside(state.outOfPeriods),
+  );
 }
