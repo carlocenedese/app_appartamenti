@@ -1176,8 +1176,8 @@ export async function showShellDemo(): Promise<void> {
                   ? noFiles
                   : (text) =>
                       saveMessage(io, {
-                        apartmentName: result.apartmentName,
-                        periodLabel: q.periodLabel,
+                        apartmentId,
+                        period: { label: result.view.label, from: result.view.from },
                         today,
                         text,
                       }),
@@ -1413,6 +1413,7 @@ export async function showShellDemo(): Promise<void> {
                       periodLabel: view.label,
                       owners,
                       today: now().today as ISODate,
+                      ...(owners ? {} : { path: view.files.find((f) => !f.owners)?.target }),
                     }),
               period: (label) => {
                 settlementPeriod.set(apartmentId, label);

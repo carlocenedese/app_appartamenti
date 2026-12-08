@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ISODate } from '@bollette/core';
+import { saveBillsFolder } from '@bollette/core';
+import type { ISODate, YearMonth } from '@bollette/core';
 import { DEMO_TODAY, demoExcel } from '../src/demo-data';
 import { renderExcel } from '../src/excel';
 import type { ExcelActions } from '../src/excel';
 import { loadExcelPage, writeExcel } from '../src/excel-data';
 import type { ExcelView } from '../src/excel-data';
-import { loadSettlementData } from '../src/settlement-data';
+import { loadSettlementData, saveMessage } from '../src/settlement-data';
 import { openTrialFolder } from '../src/trial-folder';
 
 const FLAT = 'demo-1';
@@ -44,6 +45,84 @@ describe('loadExcelPage', () => {
     expect((await writeExcel({ store }, input)).ok).toBe(false);
     expect((await writeExcel({ store }, { ...input, owners: false })).ok).toBe(true);
     expect((await view()).files.map((f) => f.exists)).toEqual([true, true]);
+  });
+  it('puts the tenants’ Excel in the year folder of the bills folder, an old one found first (plan 78)', async () => {
+    const t = await openTrialFolder();
+    const { store } = t;
+    const io = { store, profileId: t.userId, clock: t.clock, newId: t.newId };
+    const page = async () => {
+      const data = await loadExcelPage(store, { apartmentId: FLAT, today, periodLabel: '2025-26' });
+      if (data.status !== 'loaded') throw new Error(data.status);
+      return data.view.files;
+    };
+    const [tenants, owners] = await page();
+    const old = tenants?.path ?? '';
+    const name = old.split('/').at(-1) ?? '';
+    const folder = old.split('/')[0] ?? '';
+    expect(old).toBe(`${folder}/2025-26/Excel/${name}`);
+    expect(tenants).toEqual({ owners: false, path: old, exists: false, target: old });
+    expect(owners?.path).toBe(
+      `Riservato_proprietari/Excel/${folder}/2025-26/Proprietari_${folder}_2025-26.xlsx`,
+    );
+    await saveBillsFolder(
+      store,
+      { apartmentId: FLAT, path: 'Esempio/03.Bollette' },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    // A bills folder not on the disk counts as not chosen.
+    expect((await page())[0]).toEqual(tenants);
+    await store.makeFolder('Esempio/03.Bollette/01.2025-2026');
+    const target = `Esempio/03.Bollette/01.2025-2026/${name}`;
+    expect(await page()).toEqual([{ owners: false, path: target, exists: false, target }, owners]);
+    // An Excel written at the old place is found there; the message goes next to it.
+    const input = { apartmentId: FLAT, periodLabel: '2025-26', owners: false, today };
+    expect((await writeExcel({ store }, input)).ok).toBe(true);
+    expect((await page())[0]).toEqual({ owners: false, path: old, exists: true, target });
+    const message = {
+      apartmentId: FLAT,
+      period: { label: '2025-26', from: '2025-10' as YearMonth },
+      today,
+      text: 'Ciao',
+    };
+    expect((await saveMessage(io, message)).text).toBe(
+      `Messaggio salvato in ${folder}/2025-26/Messaggio_conguaglio_${folder}_2025-26_${today}.txt.`,
+    );
+    // Written at the new place, it is the one found.
+    expect((await writeExcel({ store }, { ...input, path: target })).text).toBe(
+      `Excel salvato in ${target}.`,
+    );
+    expect((await page())[0]).toEqual({ owners: false, path: target, exists: true, target });
+    // The owners' file never leaves Riservato_proprietari.
+    expect(
+      (await writeExcel({ store }, { ...input, owners: true, path: `${target}.x` })).text,
+    ).toBe(`Excel salvato in ${owners?.path ?? ''}.`);
+    expect(await store.newFileProblem(`${target}.x`)).toBeUndefined();
+    expect((await saveMessage(io, message)).text).toBe(
+      `Messaggio salvato in Esempio/03.Bollette/01.2025-2026/Messaggio_conguaglio_${folder}_2025-26_${today}.txt.`,
+    );
+  });
+  it('makes the year folder when the bills folder has none for the period (plan 78)', async () => {
+    const t = await openTrialFolder();
+    const { store } = t;
+    await store.makeFolder('Esempio/03.Bollette');
+    await saveBillsFolder(
+      store,
+      { apartmentId: FLAT, path: 'Esempio/03.Bollette' },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    const data = await loadExcelPage(store, { apartmentId: FLAT, today, periodLabel: '2025-26' });
+    if (data.status !== 'loaded') throw new Error(data.status);
+    const tenants = data.view.files[0];
+    const name = tenants?.path.split('/').at(-1) ?? '';
+    expect(tenants?.target).toBe(`Esempio/03.Bollette/2025-2026/${name}`);
+    expect(await store.listFolders('Esempio/03.Bollette')).toEqual([]);
+    const input = { apartmentId: FLAT, periodLabel: '2025-26', owners: false, today };
+    expect((await writeExcel({ store }, { ...input, path: tenants?.target ?? '' })).ok).toBe(true);
+    expect(await store.listFolders('Esempio/03.Bollette')).toEqual(['2025-2026']);
   });
   it('says which apartment is not there and which folder cannot be read', async () => {
     const { store } = await trial();

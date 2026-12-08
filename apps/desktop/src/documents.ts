@@ -124,11 +124,23 @@ async function writePrepared(store: TauriStore, { path, build }: PreparedDocumen
  */
 export function writeConguaglioExcel(
   store: TauriStore,
-  args: { apartmentId: string; periodLabel: string; owners?: boolean; today: string },
+  args: {
+    apartmentId: string;
+    periodLabel: string;
+    owners?: boolean;
+    today: string;
+    /** The tenants' file only: written here instead of the old place (plan 78). */
+    path?: string;
+  },
 ): Promise<DocumentResult> {
   return run(async () => {
     await refuseNewerData(store);
-    return writePrepared(store, await conguaglioExcelCommand(store, args));
+    const prepared = await conguaglioExcelCommand(store, args);
+    const { path } = args;
+    return writePrepared(
+      store,
+      path === undefined || args.owners === true ? prepared : { ...prepared, path },
+    );
   });
 }
 

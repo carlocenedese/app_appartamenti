@@ -4,6 +4,7 @@
  */
 import { ApartmentSchema, excelFilePath, loadAll, ownersFilePath } from '@bollette/core';
 import type { ISODate } from '@bollette/core';
+import { excelPlace } from './bills-folder-data';
 import { writeConguaglioExcel } from './documents';
 import { excelText, loadSettlementData } from './settlement-data';
 import type { ActionOutcome, PeriodChoice, SettlementData, SettlementIo } from './settlement-data';
@@ -14,6 +15,8 @@ export interface ExcelFile {
   /** Relative to the folder of the group. */
   path: string;
   exists: boolean;
+  /** Where the tenants' file is written (plan 78): the year folder of the bills folder. */
+  target?: string;
 }
 
 export interface ExcelView {
@@ -39,11 +42,16 @@ export async function loadExcelPage(
   );
   if (apartment === undefined) return { status: 'missing' };
   const label = data.status === 'loaded' ? data.view.label : data.label;
-  const files: ExcelFile[] = [];
-  for (const owners of [false, true]) {
-    const path = (owners ? ownersFilePath : excelFilePath)(apartment, { label });
-    files.push({ owners, path, exists: (await store.newFileProblem(path)) === 'file-exists' });
-  }
+  const there = async (path: string) => (await store.newFileProblem(path)) === 'file-exists';
+  const period = data.periods.find((p) => p.label === label);
+  const old = excelFilePath(apartment, { label });
+  const owners = ownersFilePath(apartment, { label });
+  const files: ExcelFile[] = [
+    period === undefined
+      ? { owners: false, path: old, exists: await there(old) }
+      : { owners: false, ...(await excelPlace(store, apartment, period)) },
+    { owners: true, path: owners, exists: await there(owners) },
+  ];
   return {
     status: 'loaded',
     view: { apartmentId: apartment.id, label, periods: data.periods, files },
@@ -52,7 +60,14 @@ export async function loadExcelPage(
 
 export async function writeExcel(
   io: Pick<SettlementIo, 'store'>,
-  input: { apartmentId: string; periodLabel: string; owners: boolean; today: ISODate },
+  input: {
+    apartmentId: string;
+    periodLabel: string;
+    owners: boolean;
+    today: ISODate;
+    /** The tenants' file only: where to write it instead of the old place. */
+    path?: string;
+  },
 ): Promise<ActionOutcome> {
   return excelText(await writeConguaglioExcel(io.store, input));
 }

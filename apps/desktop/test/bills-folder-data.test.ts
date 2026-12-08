@@ -4,10 +4,12 @@ import {
   billsFolderChoices,
   billsFolderOf,
   chooseBillsFolder,
+  excelPlace,
   inboxFolders,
 } from '../src/bills-folder-data';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
+import type { YearMonth } from '@bollette/core';
 
 const io = (t: TrialFolder) => ({
   store: t.store,
@@ -79,5 +81,29 @@ describe('the bills folder of an apartment (plan 78)', () => {
     ]);
     // Writes nothing: the new Da_smistare is made by the reading only.
     expect(await t.store.listFolders('Esempio/03.Bollette')).toEqual([]);
+  });
+
+  it('places the tenants’ Excel in the year folder, finding the old one when only that is there', async () => {
+    const t = await openTrialFolder();
+    const apartment = { id: FLAT, name: 'Esempio', annualitaStart: { month: 10, day: 1 } };
+    const period = { label: '2025-26', from: '2025-10' as YearMonth };
+    const old = 'Esempio/2025-26/Excel/Conguaglio_Esempio_2025-26.xlsx';
+    const place = () => excelPlace(t.store, apartment, period);
+    expect(await place()).toEqual({ path: old, exists: false, target: old });
+    await saveBillsFolder(
+      t.store,
+      { apartmentId: FLAT, path: 'Esempio/03.Bollette' },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    expect(await place()).toEqual({ path: old, exists: false, target: old });
+    await t.store.makeFolder('Esempio/03.Bollette/01.2025-2026');
+    const target = 'Esempio/03.Bollette/01.2025-2026/Conguaglio_Esempio_2025-26.xlsx';
+    expect(await place()).toEqual({ path: target, exists: false, target });
+    await t.store.writeNewFile(old, new Uint8Array([1]));
+    expect(await place()).toEqual({ path: old, exists: true, target });
+    await t.store.writeNewFile(target, new Uint8Array([1]));
+    expect(await place()).toEqual({ path: target, exists: true, target });
   });
 });

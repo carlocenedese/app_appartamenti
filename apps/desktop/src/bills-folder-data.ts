@@ -8,6 +8,9 @@ import {
   apartmentFolder,
   assertSafeRelPath,
   billFilingDate,
+  excelFileName,
+  excelFilePath,
+  isoDate,
   loadAll,
   saveBillsFolder,
   typeFolderFor,
@@ -19,6 +22,7 @@ import type {
   BillFiling,
   ExtractionResult,
   Store,
+  YearMonth,
 } from '@bollette/core';
 import type { InboxStore } from './inbox';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
@@ -95,21 +99,49 @@ export async function billFiling(
   if (when === undefined) return undefined;
   const bills = known === undefined ? await billsFolderOf(store, apartment.id) : known.bills;
   if (bills?.there !== true) return undefined;
-  // A name fine on the disk but not as a path of the group (`:`, a trailing space or dot) is
-  // never picked: the bill goes to a folder made with a usable name instead.
-  const usable = async (dir: string) =>
-    (await store.listFolders(dir)).filter((name) => {
-      try {
-        assertSafeRelPath(`${dir}/${name}`);
-        return true;
-      } catch {
-        return false;
-      }
-    });
   const year = yearFolderFor(
-    await usable(bills.path),
+    await usableFolders(store, bills.path),
     annualitaFolder(when.date, apartment.annualitaStart),
   );
-  const type = typeFolderFor(await usable(`${bills.path}/${year}`), when.category);
+  const type = typeFolderFor(await usableFolders(store, `${bills.path}/${year}`), when.category);
   return { folder: bills.path, dir: type === undefined ? year : `${year}/${type}`, inbox };
+}
+
+/**
+ * Where the tenants' Excel of a period goes (`target`) and where it is looked for (`path`): the
+ * year folder of the bills folder first, then the old place. Without a bills folder on the disk,
+ * the old place. Makes nothing.
+ */
+export async function excelPlace(
+  store: FolderStore & Pick<TauriStore, 'newFileProblem'>,
+  apartment: Pick<Apartment, 'id' | 'name' | 'annualitaStart'>,
+  period: { label: string; from: YearMonth },
+): Promise<{ path: string; exists: boolean; target: string }> {
+  const old = excelFilePath(apartment, period);
+  const there = async (path: string) => (await store.newFileProblem(path)) === 'file-exists';
+  const bills = await billsFolderOf(store, apartment.id);
+  if (bills?.there !== true) return { path: old, exists: await there(old), target: old };
+  const year = yearFolderFor(
+    await usableFolders(store, bills.path),
+    annualitaFolder(isoDate(`${period.from}-01`), apartment.annualitaStart),
+  );
+  const target = `${bills.path}/${year}/${excelFileName(apartment, period)}`;
+  if (await there(target)) return { path: target, exists: true, target };
+  if (await there(old)) return { path: old, exists: true, target };
+  return { path: target, exists: false, target };
+}
+
+/**
+ * The folders in `dir` whose names are usable as a path of the group: one fine on the disk but
+ * not here (`:`, a trailing space or dot) is never picked, a folder with a usable name is made.
+ */
+async function usableFolders(store: FolderStore, dir: string): Promise<string[]> {
+  return (await store.listFolders(dir)).filter((name) => {
+    try {
+      assertSafeRelPath(`${dir}/${name}`);
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
