@@ -122,7 +122,7 @@ export function openSearch(
         : input.value.trim() === ''
           ? 'Scrivi un nome, un fornitore, una data o un importo.'
           : found.length === 0
-            ? 'Nessun risultato. File e movimenti non sono ancora nella ricerca.'
+            ? 'Nessun risultato.'
             : tally;
     if (index?.partial === true) {
       status.textContent += ' Una parte della cartella non si legge: può mancare qualcosa.';

@@ -218,6 +218,36 @@ describe('settings data (plan 55)', () => {
     );
   });
 
+  it('takes away own thresholds and a rate; Notifiche undoes both (plan 85)', async () => {
+    await saveThresholds(io, { giallo: { amount: 2000 }, rosso: {} });
+    await saveThresholds(io, { apartmentId: 'a-1', giallo: {}, rosso: {} });
+    await saveRate(io, { year: '2026', bp: 160 });
+    expect(await removeItem(io, 'consumptionSettings', 'soglie-consumi-a-1')).toEqual({
+      ok: true,
+      text: 'Soglie proprie tolte: l’appartamento usa quelle comuni. Si annulla da Notifiche.',
+    });
+    expect((await view()).thresholds.find((r) => r.apartmentId === 'a-1')).toEqual({
+      apartmentId: 'a-1',
+      name: 'Beta',
+    });
+    expect(await removeItem(io, 'legalRate', 'tasso-2026')).toEqual({
+      ok: true,
+      text: 'Tasso tolto. Si annulla da Notifiche.',
+    });
+    expect((await view()).rates).toEqual([]);
+    const [rate, thresholds] = await recentOperations(store, 2);
+    expect([rate?.summary, rate?.undoable]).toEqual(['Tolto un tasso legale.', true]);
+    expect(thresholds?.undoable).toBe(true);
+    for (const op of [rate, thresholds]) {
+      expect(undoWrote(await undoAutomatic(store, op?.id ?? '', io))).toBe(true);
+    }
+    expect((await view()).rates).toEqual([{ year: '2026', bp: 160 }]);
+    expect((await view()).thresholds.find((r) => r.apartmentId === 'a-1')?.limits).toEqual({
+      giallo: {},
+      rosso: {},
+    });
+  });
+
   it('writes nothing for an empty box over nothing saved', async () => {
     const before = (await recentOperations(store)).length;
     const text = 'Nessun cambiamento da salvare.';

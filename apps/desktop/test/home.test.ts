@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { longDate, renderHome } from '../src/home';
 import type { HomeInput } from '../src/home';
 import type { HomeModel, HomeRow } from '../src/home-model';
+import type { RecentOperation } from '../src/notifications';
 
 const row = (n: number, level: HomeRow['level'] = 'todo'): HomeRow => ({
   level,
@@ -160,5 +161,71 @@ describe('renderHome', () => {
     expect(text('.page-error h2')).toBe('Alcuni dati non si leggono');
     render({ kind: 'error', reason: 'failed', onRetry: () => undefined });
     expect(text('.page-error h2')).toBe('Qualcosa non ha funzionato');
+  });
+
+  it('shows the latest operations with who and when, and the way to Notifiche (plan 85)', () => {
+    const op = (n: number, over: Partial<RecentOperation> = {}): RecentOperation => ({
+      id: `op${String(n)}`,
+      at: '2026-11-23T10:00:00.000Z',
+      who: 'user2',
+      summary: `Operazione ${String(n)} del 2026-11-20.`,
+      automatic: false,
+      undoable: true,
+      ...over,
+    });
+    render(
+      { kind: 'ready', model: model() },
+      {
+        recent: [
+          op(1, { apartmentName: 'appartamento Uno' }),
+          op(2, { automatic: true }),
+          ...[3, 4, 5, 6].map((n) => op(n)),
+        ],
+      },
+    );
+    const box = outlet.querySelector('.home-recent') as HTMLElement;
+    expect(box.querySelector('h2')?.textContent).toBe('Operazioni recenti');
+    const rows = [...box.querySelectorAll('li')];
+    // Five at most: the others are in Notifiche.
+    expect(rows).toHaveLength(5);
+    expect(rows[0]?.querySelector('.list-title')?.textContent).toBe('Operazione 1 del 20/11/2026.');
+    expect(rows[0]?.querySelector('.list-detail')?.textContent).toMatch(
+      /^user2 · 23\/11\/2026 \d\d:\d\d · appartamento Uno$/,
+    );
+    expect(rows[1]?.querySelector('.list-detail')?.textContent).toMatch(/^Robin, da solo · /);
+    const all = box.querySelector('a') as HTMLAnchorElement;
+    expect(all.textContent).toBe('Tutte le operazioni, e «Annulla», in Notifiche');
+    expect(all.getAttribute('href')).toBe('#/notifiche');
+    // No undo here: it is in Notifiche.
+    expect(box.querySelector('button')).toBeNull();
+  });
+
+  it('says there is no operation yet, and draws no block when none were read', () => {
+    render({ kind: 'ready', model: model() }, { recent: [] });
+    expect(text('.home-recent .muted')).toBe('Ancora nessuna operazione.');
+    render({ kind: 'ready', model: model() });
+    expect(outlet.querySelector('.home-recent')).toBeNull();
+  });
+
+  it('says when the folder was last read and offers another folder (plan 85)', () => {
+    const onOtherFolder = vi.fn();
+    render({
+      kind: 'error',
+      reason: 'unreachable',
+      onRetry: () => undefined,
+      lastLoaded: '2026-11-23T10:00:00.000Z',
+      onOtherFolder,
+    });
+    expect(text('.page-error .page-error-last')).toMatch(
+      /^Ultimo aggiornamento riuscito: 23\/11\/2026 \d\d:\d\d\.$/,
+    );
+    const other = [...outlet.querySelectorAll('.page-error button')].find(
+      (b) => b.textContent === "Scegli un'altra cartella",
+    ) as HTMLButtonElement;
+    other.click();
+    expect(onOtherFolder).toHaveBeenCalledOnce();
+    render({ kind: 'error', reason: 'unreachable', onRetry: () => undefined });
+    expect(outlet.querySelector('.page-error-last')).toBeNull();
+    expect(outlet.querySelectorAll('.page-error button')).toHaveLength(1);
   });
 });

@@ -413,7 +413,7 @@ export async function saveApartmentEdit(
               : flat.reason === 'inconsistent-store'
                 ? CHECK
                 : flat.reason === 'condo-start-in-use'
-                  ? 'L’esercizio del condominio non si toglie: le rate del condominio lo usano.'
+                  ? 'L’esercizio del condominio non si cambia e non si toglie: le rate del condominio lo usano.'
                   : 'Controlla i dati dell’appartamento: Robin non può salvarli.',
       );
     }

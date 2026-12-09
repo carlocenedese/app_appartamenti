@@ -3,7 +3,14 @@ import type { ISODate } from '@bollette/core';
 import { DEMO_TODAY, demoBalances, demoPayables } from '../src/demo-data';
 import { readInbox } from '../src/inbox';
 import { openSearch } from '../src/search';
-import { fold, recordEntries, searchEntries, searchIndex } from '../src/search-data';
+import {
+  fileEntries,
+  fold,
+  movementEntries,
+  recordEntries,
+  searchEntries,
+  searchIndex,
+} from '../src/search-data';
 import type { SearchEntry, SearchIndex } from '../src/search-data';
 import { openTrialFolder } from '../src/trial-folder';
 
@@ -93,6 +100,54 @@ describe('searchIndex', () => {
   });
 });
 
+describe('Movimenti and File (plan 85)', () => {
+  it('puts both groups in the index, each read on its own', async () => {
+    const one = (group: SearchEntry['group']) => () =>
+      Promise.resolve([entry({ group, title: group })]);
+    const all = await searchIndex({
+      ...sources,
+      movements: one('Movimenti'),
+      files: one('File'),
+    });
+    expect(all.partial).toBe(false);
+    expect(all.entries.filter((e) => e.group === 'Movimenti' || e.group === 'File')).toHaveLength(
+      2,
+    );
+    const bad = () => Promise.reject(new Error('x'));
+    const half = await searchIndex({ ...sources, movements: one('Movimenti'), files: bad });
+    expect(half.partial).toBe(true);
+    expect(half.entries.some((e) => e.group === 'Movimenti')).toBe(true);
+  });
+
+  it('reads the movements of the trial folder, each with the page that shows it', async () => {
+    const { store } = await openTrialFolder();
+    const found = await movementEntries(store);
+    expect(found.length).toBeGreaterThan(0);
+    for (const m of found) {
+      expect(m.group).toBe('Movimenti');
+      expect(m.detail).toMatch(/\d\d\/\d\d\/\d{4} · -?\s?€/);
+      expect(m.href).toMatch(
+        /^#\/(movimenti|saldo-tra-conti|appartamenti\/demo-\d\/(affitti|bollette))$/,
+      );
+    }
+    // A movement nobody used waits in «Da rivedere · Movimenti».
+    expect(found.some((m) => m.href === '#/movimenti')).toBe(true);
+    expect(found.map((m) => `${m.title} ${m.detail}`).join(' ')).not.toMatch(/demo-\d|tx-/);
+  });
+
+  it('reads the files of the trial folder, each opening the tab of its apartment', async () => {
+    const { store } = await openTrialFolder();
+    const found = await fileEntries(store);
+    const inbox = found.filter((f) => f.detail.includes('Da_smistare'));
+    expect(inbox.length).toBe(2);
+    for (const f of inbox) {
+      expect(f.group).toBe('File');
+      expect(f.title).toMatch(/\.pdf$/i);
+      expect(f.href).toMatch(/^#\/appartamenti\/demo-\d\/bollette$/);
+    }
+  });
+});
+
 describe('openSearch', () => {
   beforeEach(() => document.body.replaceChildren());
   const list = [
@@ -179,6 +234,7 @@ describe('openSearch', () => {
     ready({ entries: list, partial: true });
     await settle();
     expect(status()).toContain('Nessun risultato');
+    expect(status()).not.toContain('File e movimenti');
     expect(status()).toContain('può mancare qualcosa');
     q<HTMLButtonElement>('.search-bar button').click();
     await open(() => Promise.reject(new Error('x')));

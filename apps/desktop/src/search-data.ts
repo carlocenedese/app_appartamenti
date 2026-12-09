@@ -4,14 +4,21 @@
  */
 import {
   ApartmentSchema,
+  BillMatchSchema,
   BillSchema,
   ContractSchema,
+  MovementClassSchema,
+  PaymentSchema,
   TenancySchema,
   TenantSchema,
+  TransferSchema,
   formatEuro,
+  listApartmentFiles,
+  listMovements,
   loadAll,
+  movementUses,
 } from '@bollette/core';
-import type { ISODate, Store } from '@bollette/core';
+import type { ApartmentFile, FolderListingStore, ISODate, Store } from '@bollette/core';
 import type { BalancesData } from './balances-data';
 import { CATEGORIES } from './bills';
 import { payableTitle } from './payables';
@@ -26,6 +33,8 @@ export const SEARCH_GROUPS = [
   'Bollette',
   'Scadenze',
   'Saldo tra conti',
+  'Movimenti',
+  'File',
 ] as const;
 
 export interface SearchEntry {
@@ -100,6 +109,68 @@ export async function recordEntries(store: Store, today: ISODate): Promise<Searc
   return entries;
 }
 
+const names = async (store: Store): Promise<Map<string, string>> =>
+  new Map((await loadAll(store, 'apartment', ApartmentSchema)).records.map((a) => [a.id, a.name]));
+
+/**
+ * The movements of the statements (plan 85, R-G28), with `listMovements`: no reconciliation run.
+ * Each opens where it is seen: one nobody used waits in «Da rivedere · Movimenti»; a rent its
+ * apartment's «Affitti e pagamenti», a debit matched to a bill its «Bollette», a transfer «Saldo
+ * tra conti»; any other use (a class, an exclusion) the apartment.
+ */
+export async function movementEntries(store: Store): Promise<SearchEntry[]> {
+  const flats = await names(store);
+  const uses = movementUses({
+    classes: (await loadAll(store, 'movementClass', MovementClassSchema)).records,
+    payments: (await loadAll(store, 'payment', PaymentSchema)).records,
+    matches: (await loadAll(store, 'match', BillMatchSchema)).records,
+    transfers: (await loadAll(store, 'transfer', TransferSchema)).records,
+  });
+  return (await listMovements(store)).map((m): SearchEntry => {
+    const used = uses.get(m.transactionId) ?? [];
+    const name = flats.get(m.apartmentId);
+    const tab = used.includes('abbinato') ? 'bollette' : 'affitti';
+    return {
+      group: 'Movimenti',
+      title: m.counterpartyName ?? m.description,
+      detail: [
+        ...(name === undefined ? [] : [name]),
+        day(m.date),
+        formatEuro(m.amount),
+        ...(m.booked ? [] : ['in attesa di contabilizzazione']),
+      ].join(' · '),
+      href: routeHash(
+        used.length === 0 || name === undefined
+          ? { page: 'movimenti' }
+          : used.includes('giroconto') && !used.includes('pagamento')
+            ? { page: 'saldo-tra-conti' }
+            : { page: 'appartamento', apartmentId: m.apartmentId, tab },
+      ),
+    };
+  });
+}
+
+/** The tab of its apartment that shows what a file is about (plan 85). */
+function fileTab(file: ApartmentFile): 'bollette' | 'inquilini' | 'affitti' {
+  if (file.folder === 'bills' || /\/(Bollette|Da_smistare)\//i.test(`/${file.path}`))
+    return 'bollette';
+  if (file.folder === 'rent' || /\/Contratt/i.test(`/${file.path}`)) return 'inquilini';
+  return 'affitti';
+}
+
+/** The files of the apartments' folders (plan 85, `listApartmentFiles`): names only. */
+export async function fileEntries(store: FolderListingStore): Promise<SearchEntry[]> {
+  const flats = await names(store);
+  return (await listApartmentFiles(store)).map((file): SearchEntry => ({
+    group: 'File',
+    title: file.name,
+    detail: [flats.get(file.apartmentId) ?? '', file.path.slice(0, -file.name.length - 1)].join(
+      ' · ',
+    ),
+    href: routeHash({ page: 'appartamento', apartmentId: file.apartmentId, tab: fileTab(file) }),
+  }));
+}
+
 export interface SearchSources {
   /** The ones the frame knows, when those of the payables cannot be read. */
   apartments: readonly { id: string; name: string }[];
@@ -107,6 +178,9 @@ export interface SearchSources {
   balances: () => Promise<BalancesData>;
   /** Absent with the fixed invented data: no tenants and no bills to look through. */
   records?: () => Promise<SearchEntry[]>;
+  /** The same for the movements and the files (plan 85). */
+  movements?: () => Promise<SearchEntry[]>;
+  files?: () => Promise<SearchEntry[]>;
 }
 
 export interface SearchIndex {
@@ -118,10 +192,14 @@ export interface SearchIndex {
 /** Everything to look through, read when the search opens: each part on its own. */
 export async function searchIndex(sources: SearchSources): Promise<SearchIndex> {
   const none = () => undefined;
-  const [payables, balances, records] = await Promise.all([
+  const optional = (read?: () => Promise<SearchEntry[]>) =>
+    read === undefined ? [] : read().catch(none);
+  const [payables, balances, records, movements, files] = await Promise.all([
     sources.payables().catch(none),
     sources.balances().catch(none),
-    sources.records === undefined ? [] : sources.records().catch(none),
+    optional(sources.records),
+    optional(sources.movements),
+    optional(sources.files),
   ]);
   const due = payables?.status === 'loaded' ? payables : undefined;
   const owed = balances?.status === 'loaded' ? balances : undefined;
@@ -153,10 +231,17 @@ export async function searchIndex(sources: SearchSources): Promise<SearchIndex> 
       detail: card.amount === 0 ? 'In pari' : formatEuro(card.amount),
       href: routeHash({ page: 'saldo-tra-conti' }),
     })),
+    ...(movements ?? []),
+    ...(files ?? []),
   ];
   return {
     entries,
-    partial: due === undefined || owed === undefined || records === undefined,
+    partial:
+      due === undefined ||
+      owed === undefined ||
+      records === undefined ||
+      movements === undefined ||
+      files === undefined,
   };
 }
 

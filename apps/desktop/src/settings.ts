@@ -24,6 +24,10 @@ export interface SettingsActions {
   rate: (input: { year: string; bp: number }) => Promise<ActionOutcome>;
   /** «Togli» of a remembered rule (plan 63). */
   removeRule: (rule: RuleRow) => Promise<ActionOutcome>;
+  /** The thresholds of an apartment's own: it goes back to the common ones (plan 85). */
+  removeThresholds: (apartmentId: string) => Promise<ActionOutcome>;
+  /** A legal rate of a year (plan 85). */
+  removeRate: (year: string) => Promise<ActionOutcome>;
   toast: (text: string) => void;
   /** Something of `section` was written. */
   reload: (section: string) => void;
@@ -256,6 +260,35 @@ const panelActions = (
   reload: () => actions.reload(section),
 });
 
+/** «Togli»: one undoable write, said in a message; no panel and no confirmation (plan 63). */
+function remover(
+  state: Ready,
+  section: string,
+  label: string,
+  name: string,
+  run: () => Promise<ActionOutcome>,
+): HTMLButtonElement {
+  const button = el('button', 'btn btn-small btn-danger', label);
+  button.type = 'button';
+  button.setAttribute('aria-label', name);
+  const { toast, reload } = panelActions(state, section);
+  button.addEventListener('click', () => {
+    button.disabled = true;
+    run().then(
+      (outcome) => {
+        toast(outcome.text);
+        if (outcome.ok) reload();
+        else button.disabled = false;
+      },
+      () => {
+        toast('Non è stato possibile: riprova.');
+        button.disabled = false;
+      },
+    );
+  });
+  return button;
+}
+
 /** The panel of the page: one at a time; closing it gives the keyboard back to its button. */
 function opener(
   label: string,
@@ -327,7 +360,7 @@ function thresholdsCard(state: Ready): HTMLElement {
     el(
       'p',
       'setting-help',
-      'Quanto una bolletta può scostarsi dalle precedenti, in più o in meno, prima di diventare gialla o rossa. Una bolletta oltre soglia si conferma a mano. Un appartamento con soglie sue non usa quelle comuni.',
+      'Quanto una bolletta può scostarsi dalle precedenti, in più o in meno, prima di diventare gialla o rossa. Una bolletta oltre soglia si conferma a mano. Un appartamento con soglie sue non usa quelle comuni, finché non le togli.',
     ),
   );
   const slot = el('div', 'payables-slot');
@@ -387,7 +420,26 @@ function thresholdsCard(state: Ready): HTMLElement {
         onClose: close,
       });
     });
-    card.append(settingRow(row.name, thresholdText(row), button));
+    const { apartmentId } = row;
+    card.append(
+      settingRow(
+        row.name,
+        thresholdText(row),
+        button,
+        // Plan 85: back to the common ones; the common ones are emptied with «Modifica».
+        ...(apartmentId === undefined || row.limits === undefined
+          ? []
+          : [
+              remover(
+                state,
+                'soglie',
+                'Togli le soglie proprie',
+                `Togli le soglie proprie: ${row.name}`,
+                () => state.actions.removeThresholds(apartmentId),
+              ),
+            ]),
+      ),
+    );
   }
   card.append(slot);
   return card;
@@ -439,6 +491,9 @@ function ratesCard(state: Ready): HTMLElement {
         row.year,
         `${formatPercent(row.bp)} · interessi della caparra`,
         opener('Modifica', `tasso del ${row.year}`, slot, (close) => panel(close, row)),
+        remover(state, 'tassi', 'Togli', `Togli il tasso del ${row.year}`, () =>
+          state.actions.removeRate(row.year),
+        ),
       ),
     );
   }
@@ -476,24 +531,9 @@ function rulesCard(state: Ready): HTMLElement {
   );
   for (const rule of state.view.rules) {
     const name = rule.counterparty ?? 'F24 senza controparte';
-    const button = el('button', 'btn btn-small btn-danger', 'Togli');
-    button.type = 'button';
-    button.setAttribute('aria-label', `Togli la regola: ${name}`);
-    const { toast, reload } = panelActions(state, 'ricordate');
-    button.addEventListener('click', () => {
-      button.disabled = true;
-      state.actions.removeRule(rule).then(
-        (outcome) => {
-          toast(outcome.text);
-          if (outcome.ok) reload();
-          else button.disabled = false;
-        },
-        () => {
-          toast('Non è stato possibile: riprova.');
-          button.disabled = false;
-        },
-      );
-    });
+    const button = remover(state, 'ricordate', 'Togli', `Togli la regola: ${name}`, () =>
+      state.actions.removeRule(rule),
+    );
     card.append(settingRow(name, ruleText(rule), button));
   }
   return card;

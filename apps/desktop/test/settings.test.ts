@@ -9,6 +9,8 @@ const actions = {
   thresholds: vi.fn<SettingsActions['thresholds']>(done),
   rate: vi.fn<SettingsActions['rate']>(done),
   removeRule: vi.fn<SettingsActions['removeRule']>(done),
+  removeThresholds: vi.fn<SettingsActions['removeThresholds']>(done),
+  removeRate: vi.fn<SettingsActions['removeRate']>(done),
   toast: vi.fn(),
   reload: vi.fn(),
 };
@@ -141,6 +143,38 @@ describe('«Impostazioni» (plan 55)', () => {
     button('Togli la regola: F24 senza controparte').click();
     await new Promise((resolve) => setTimeout(resolve));
     expect(actions.toast).toHaveBeenLastCalledWith('Non è stato possibile: riprova.');
+  });
+
+  it('takes away the own thresholds of an apartment and a rate (plan 85)', async () => {
+    const base = ready();
+    if (base.kind !== 'ready') throw new Error('not ready');
+    draw(
+      ready({
+        view: {
+          ...base.view,
+          thresholds: [
+            ...base.view.thresholds,
+            { apartmentId: 'a-2', name: 'Beta', limits: { giallo: {}, rosso: {} } },
+          ],
+        },
+      }),
+    );
+    // Only an apartment with thresholds of its own; never the common ones.
+    expect(outlet.textContent).toContain('Togli le soglie proprie');
+    expect(
+      [...outlet.querySelectorAll('button')].filter((b) =>
+        b.getAttribute('aria-label')?.startsWith('Togli le soglie proprie'),
+      ),
+    ).toHaveLength(1);
+    button('Togli le soglie proprie: Beta').click();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(actions.removeThresholds).toHaveBeenLastCalledWith('a-2');
+    expect(actions.toast).toHaveBeenLastCalledWith('Fatto.');
+    expect(actions.reload).toHaveBeenLastCalledWith('soglie');
+    button('Togli il tasso del 2026').click();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(actions.removeRate).toHaveBeenLastCalledWith('2026');
+    expect(actions.reload).toHaveBeenLastCalledWith('tassi');
   });
 
   it('an empty tolerance goes back to the start, a typed one is sent, a wrong one stops', async () => {

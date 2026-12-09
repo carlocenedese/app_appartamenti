@@ -73,8 +73,11 @@ if (import.meta.env.DEV && typeof document !== 'undefined' && location.hash === 
         const handle = setInterval(tick, ms);
         return () => clearInterval(handle);
       },
+      // Back to the frame, which reads the folder just chosen (plan 85, «Scegli un'altra cartella»).
       onReady: () => {
         main.replaceChildren(document.createTextNode('Cartella pronta.'));
+        location.hash = '#/home';
+        location.reload();
       },
     });
   });

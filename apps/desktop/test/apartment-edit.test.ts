@@ -220,10 +220,13 @@ describe('changing an apartment after it was made (plan 69)', () => {
       quotaProprieta: 0,
       conguaglioPrec: 0,
     });
-    expect(await saveApartmentEdit(io(t), id, edit())).toEqual({
+    const said = {
       ok: false,
-      text: 'L’esercizio del condominio non si toglie: le rate del condominio lo usano.',
-    });
+      text: 'L’esercizio del condominio non si cambia e non si toglie: le rate del condominio lo usano.',
+    };
+    expect(await saveApartmentEdit(io(t), id, edit())).toEqual(said);
+    // Plan 85: nor another month.
+    expect(await saveApartmentEdit(io(t), id, edit({ condoStartMonth: 9 }))).toEqual(said);
   });
 
   it('takes the apartment back when the contract is refused', async () => {

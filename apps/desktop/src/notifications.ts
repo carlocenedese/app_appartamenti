@@ -108,6 +108,9 @@ const REMOVED = [
   'imu.remove',
   'outgoing.rule-remove',
   'imu.rule-remove',
+  // Plan 85.
+  'consumption.settings-remove',
+  'legal-rate.remove',
 ];
 /** A bill typed in «Bollette», or a PDF linked to it (plan 87). */
 const MANUAL_BILL = ['bill.manual', 'bill.link-file'];
@@ -836,7 +839,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
 };
 
 /** The journal writes dates as `YYYY-MM-DD`; the screen as `gg/mm/aaaa` (REGOLE §5). */
-const screenDates = (text: string): string =>
+export const screenDates = (text: string): string =>
   text.replace(
     /\b(\d{4})-(\d{2})-(\d{2})\b/g,
     (_m, y: string, mo: string, d: string) => `${d}/${mo}/${y}`,
