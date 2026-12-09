@@ -144,7 +144,7 @@ L'app è progettata a moduli, in modo che nuove funzioni si aggiungano senza rif
 ## 15. Decisioni confermate (4–5 novembre 2026)
 
 - Ripartizione tra gli inquilini a mesi interi di presenza, anche per le bollette a cavallo tra due annualità; l'importo della bolletta si divide però tra i mesi in proporzione ai giorni (sezione 42, R1, decisione del 18 novembre 2026). Una bolletta si registra una sola volta e si ripartisce in automatico.
-- Commissione bancaria : l'app legge l'importo reale dalla riga "Commissioni e spese" del CSV, legata all'addebito (sezione 42, R7); nessuna opzione per appartamento.
+- Commissione bancaria : l'app legge l'importo reale dalla riga "Commissioni e spese" del CSV, legata all'addebito, o dentro un addebito pari a bolletta più commissione (sezione 42, R7; R515); nessuna opzione per appartamento.
 - ~~Divisore dei conguagli = numero di posti: Appartamento A: 5, Appartamento B: 4, Appartamento C: 4. È un parametro dell'appartamento, non una formula.~~ Superata dalla sezione 42, R1 (deciso da user1 il 19 novembre 2026): le spese di un mese si dividono tra gli inquilini presenti in quel mese; i posti restano un dato dell'appartamento (quanti inquilini possono stare insieme e l'ordine dei centesimi).
 - Canone TV, tassa consortile Bachiglione e TARI sono a carico degli inquilini.
 - TARI (corretta il 18 novembre 2026, decisione di user1): l'addebito di un avviso comune a due appartamenti si divide tra le utenze in proporzione ai totali per utenza indicati nell'avviso, con i centesimi che avanzano ai resti maggiori (sezione 42, R3). Dalle quote non si sottrae quanto già addebitato nell'anno per la stessa utenza. Esempio: secondo avviso di 250,00 €, totali dell'anno per utenza 200,00 € e 250,00 €: quote 111,11 € e 138,89 €.
@@ -544,7 +544,7 @@ Queste 8 regole sono le uniche regole di calcolo in vigore. Prevalgono sulle sez
 
 ### R7. Commissione e caparra
 
-- Commissione bancaria: è una riga a parte nel CSV ("Commissioni e spese", 0,80 €), legata all'addebito dallo stesso codice disposizione. Si conta come parte di quella bolletta (stessi mesi, stesso riparto) solo se compare nel CSV; non c'è più un interruttore per appartamento né una data di fine. Il rimborso della caparra con interessi resta come nella sezione 17.
+- Commissione bancaria: è una riga a parte nel CSV ("Commissioni e spese", 0,80 €), legata all'addebito dallo stesso codice disposizione (se l'estratto non ha la colonna del codice, il profilo della banca lo legge nei dettagli; senza codice la commissione va all'unico addebito di una voce confermata dello stesso conto e dello stesso giorno, mai a uno di due). Un solo addebito pari alla bolletta più la commissione del profilo della banca (0,80 € per l'addebito diretto, un valore di configurazione) si abbina alla bolletta e la differenza è la sua commissione; un'altra differenza resta «importo diverso» (R515). Si conta come parte di quella bolletta (stessi mesi, stesso riparto) solo se compare nel CSV; non c'è più un interruttore per appartamento né una data di fine. Il rimborso della caparra con interessi resta come nella sezione 17.
 
 ### R8. Excel
 

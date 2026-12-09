@@ -8,6 +8,7 @@
  * Nothing is written while `checkConsistency` reports a problem (R113).
  */
 import { commissionLinks } from './commission';
+import type { FeeOf } from './commission';
 import { commitChange, latestOperationByPath, readJournal, writesBlocked } from './journal';
 import {
   MATCH_WINDOW,
@@ -21,6 +22,7 @@ import {
 import type { MatchCheckError, MatchItemRef, MatchItemType, MatchResult } from './match';
 import {
   AccountSchema,
+  BankProfileSchema,
   BankTransactionSchema,
   BillMatchSchema,
   BillSchema,
@@ -51,6 +53,7 @@ import type { Cents } from './money';
 import { excludedIds, legsOf } from './movements';
 import { parseOrThrow } from './parse';
 import { splitSharedDebit } from './split';
+import { dispCodeOf } from './statement-read';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
@@ -120,16 +123,34 @@ async function loadMatchState(store: Store) {
   );
   const notByHand = <T extends { id: string }>(type: string, list: T[]) =>
     list.filter((r) => !hand.has(`${type}\u0000${r.id}`));
+  const accounts = (await loadAll(store, 'account', AccountSchema, all)).records;
+  // R515: the bank profile of each account, for its direct-debit fee and the code in the text.
+  const profiles = new Map(
+    (await loadAll(store, 'bankProfile', BankProfileSchema)).records.map((p) => [p.id, p]),
+  );
+  const profileOf = new Map(accounts.map((a) => [a.id, profiles.get(a.bankProfileId)]));
+  const profile = (t: BankTransaction) =>
+    t.accountId === undefined ? undefined : profileOf.get(t.accountId);
+  const directDebitFee: FeeOf = (t) => profile(t)?.directDebitFee;
+  // The code read from the description, in memory only: movements are never rewritten.
+  const keyed = (t: BankTransaction): BankTransaction => {
+    const p = profile(t);
+    const code = t.dispCode ?? (p === undefined ? undefined : dispCodeOf(p, t.description));
+    return code === t.dispCode ? t : { ...t, dispCode: code };
+  };
   return {
     dependents,
-    accounts: (await loadAll(store, 'account', AccountSchema, all)).records,
+    directDebitFee,
+    accounts,
     statements: (await loadAll(store, 'statement', StatementSchema, all)).records,
     bills: notByHand('bill', (await loadAll(store, 'bill', BillSchema, all)).records),
     instalments: notByHand(
       'instalment',
       (await loadAll(store, 'instalment', InstalmentSchema, all)).records,
     ),
-    transactions: (await loadAll(store, 'transaction', BankTransactionSchema, all)).records,
+    transactions: (await loadAll(store, 'transaction', BankTransactionSchema, all)).records.map(
+      keyed,
+    ),
     matches,
     /** What a person took back (plan 64). */
     takenBack: takenBack((await readJournal(store)).operations),
@@ -229,6 +250,7 @@ export async function planMatch(store: Store) {
     statementPeriods: statementPeriodsOf(state.accounts, state.statements),
     existing: state.matches,
     takenBack: state.takenBack,
+    directDebitFee: state.directDebitFee,
   });
   const saved = new Set(live(state.matches).map((m) => m.id));
   const fresh = result.matches.filter((m) => !saved.has(m.id));
@@ -504,7 +526,10 @@ export async function cancelAutomaticMatch(
   if (!automatic(target)) return refuse('not-automatic');
   const transactions = live(state.transactions);
   // As the matching linked them.
-  const links = commissionLinks(transactions.filter((t) => !state.used.has(t.id)));
+  const links = commissionLinks(
+    transactions.filter((t) => !state.used.has(t.id)),
+    { fee: state.directDebitFee, matches },
+  );
   const debitOf = (m: BillMatch): string =>
     m.part === 'commission' ? (links.get(m.transactionId)?.id ?? m.transactionId) : m.transactionId;
   const debit = debitOf(target);

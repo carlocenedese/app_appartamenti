@@ -30,7 +30,8 @@
  */
 import { BillMatchSchema } from './model';
 import type { Account, BankTransaction, Bill, BillMatch, Instalment, Statement } from './model';
-import { commissionLinks, commissionParts } from './commission';
+import { commissionLinks, commissionParts, isFeeRow } from './commission';
+import type { FeeOf } from './commission';
 import { cents } from './money';
 import type { Cents } from './money';
 import { daysBetween } from './period';
@@ -68,6 +69,12 @@ export interface MatchInput {
    * are matched to another item only as a proposal (a commission, or a shared notice, not at all).
    */
   takenBack?: TakenBack;
+  /**
+   * R515: the direct-debit fee of the bank profile of a movement's account. A row of exactly the
+   * fee is never an item's debit and goes with its debit (`commissionParts`); a debit of a bill
+   * plus the fee is matched to it, the fee its commission. Absent: today's matching.
+   */
+  directDebitFee?: FeeOf;
 }
 
 export interface MatchResult {
@@ -394,7 +401,11 @@ export function matchToTransactions(input: MatchInput): MatchResult {
   }
 
   const commissions = commissionLinks(transactions);
-  const free = transactions.filter((t) => !consumed.has(t.id) && !commissions.has(t.id));
+  const fee = input.directDebitFee;
+  const free = transactions.filter(
+    (t) =>
+      !consumed.has(t.id) && !commissions.has(t.id) && (fee === undefined || !isFeeRow(t, fee)),
+  );
   const inWindow = (node: ItemNode, t: BankTransaction): boolean => {
     const days = daysBetween(t.date, node.ref);
     return t.apartmentId === node.account && -daysBefore <= days && days <= daysAfter;
@@ -412,6 +423,19 @@ export function matchToTransactions(input: MatchInput): MatchResult {
     t.amount === -node.expected &&
     inWindow(node, t) &&
     !isCancelled(node, t);
+  // R515: one debit of a single bill plus the fee of the profile, accepted as the bill's amount.
+  const isWithFee = (node: ItemNode, t: BankTransaction): boolean => {
+    const amount = fee?.(t);
+    return (
+      amount !== undefined &&
+      node.members.length === 1 &&
+      node.members[0]?.itemType === 'bill' &&
+      node.expected > 0 &&
+      t.amount === -(node.expected + amount) &&
+      inWindow(node, t) &&
+      !isCancelled(node, t)
+    );
+  };
   // Another amount: bills only (a supplier to look for).
   const isOther = (node: ItemNode, t: BankTransaction): boolean =>
     node.supplier !== undefined &&
@@ -435,10 +459,28 @@ export function matchToTransactions(input: MatchInput): MatchResult {
       }
     }
     ambiguous.push(...exact.ambiguous);
-    // Among the items and movements the exact pass did not touch.
-    const proposals = solve(
+    // R515: among those the exact pass did not touch, a debit of the bill plus the fee is the
+    // bill's, as an exact one; its fee follows from `commissionParts` once it is confirmed.
+    const withFee = solve(
       items.filter((node) => !exact.touchedNodes.has(node.key)),
       pool.filter((t) => !exact.touchedTransactions.has(t.id)),
+      isWithFee,
+    );
+    for (const [node, t] of withFee.pairs) {
+      const member = node.members[0] as MatchItemRef & { amount: Cents };
+      const confirmed = !reviewed(t.id) && namesSupplier(node.supplier ?? '', t);
+      created.push(makeMatch(member, 'amount', t, member.amount, confirmed, 'auto'));
+    }
+    ambiguous.push(...withFee.ambiguous);
+    const touchedNodes = new Set([...exact.touchedNodes, ...withFee.touchedNodes]);
+    const touchedTransactions = new Set([
+      ...exact.touchedTransactions,
+      ...withFee.touchedTransactions,
+    ]);
+    // Among the items and movements the exact passes did not touch.
+    const proposals = solve(
+      items.filter((node) => !touchedNodes.has(node.key)),
+      pool.filter((t) => !touchedTransactions.has(t.id)),
       isOther,
     );
     for (const [node, t] of proposals.pairs) {
@@ -446,8 +488,8 @@ export function matchToTransactions(input: MatchInput): MatchResult {
       created.push(makeMatch(member, 'amount', t, cents(-t.amount), false, 'auto'));
     }
     return {
-      transactions: new Set([...exact.touchedTransactions, ...proposals.touchedTransactions]),
-      nodes: new Set([...exact.touchedNodes, ...proposals.touchedNodes]),
+      transactions: new Set([...touchedTransactions, ...proposals.touchedTransactions]),
+      nodes: new Set([...touchedNodes, ...proposals.touchedNodes]),
     };
   };
   const touched = matchPass(open, free).transactions;
@@ -456,7 +498,9 @@ export function matchToTransactions(input: MatchInput): MatchResult {
   // by the items the statements cover, is a candidate for it (same amount, or another amount with
   // the supplier named): then it is matched or proposed, R2 «conta l'addebitato».
   const left = free.filter((t) => !touched.has(t.id));
-  const seen = gap.filter((node) => left.some((t) => isExact(node, t) || isOther(node, t)));
+  const seen = gap.filter((node) =>
+    left.some((t) => isExact(node, t) || isWithFee(node, t) || isOther(node, t)),
+  );
   // An item whose only candidate another gap item took is matched, proposed or ambiguous with
   // nothing: it is to verify, as without a candidate (B1).
   const reached = matchPass(seen, left).nodes;
@@ -471,6 +515,7 @@ export function matchToTransactions(input: MatchInput): MatchResult {
     [...kept, ...created],
     transactions,
     sharedOf,
+    fee,
   )) {
     if (reviewed(row.id)) continue;
     created.push(makeMatch(item, 'commission', row, amount, true, 'auto'));

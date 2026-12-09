@@ -119,14 +119,26 @@ export function counterpartyOf(
   );
 }
 
+/**
+ * R515: the disposition code `profile` reads in the description of a movement
+ * (`descriptionDispCode`), `undefined` when it reads none.
+ */
+export function dispCodeOf(profile: BankProfile, description: string): string | undefined {
+  const code = exec(safePattern(profile.descriptionDispCode), description)?.[1]?.trim();
+  return code === '' ? undefined : code;
+}
+
 /** The rows of the first sheet, read with the bank profile. */
 export function readStatementTable(table: StatementTable, profile: BankProfile): StatementRead {
   const rows = table.sheets[0]?.rows ?? [];
   const accountRe = safePattern(profile.accountPattern);
   const periodRe = safePattern(profile.periodPattern);
   const dispCodeRe = safePattern(profile.dispCodePattern);
-  const nameRe = safePattern(profile.counterparty?.name);
+  const nameColumn = profile.counterparty?.nameColumn;
+  // R515: with a column of its own, the name is read there and never from the description.
+  const nameRe = safePattern(nameColumn === undefined ? profile.counterparty?.name : undefined);
   const ibanRe = safePattern(profile.counterparty?.iban);
+  const columnNameRe = safePattern(nameColumn?.pattern);
 
   const labels = profile.header.allOf.map(foldText);
   const headerAt = rows.findIndex((r) => {
@@ -150,6 +162,7 @@ export function readStatementTable(table: StatementTable, profile: BankProfile):
   const signCol = col(c.sign, 'sign');
   const codeCol = col(c.dispCode, 'dispCode');
   const pendingCol = col(c.pending, 'pending');
+  const nameCol = col(nameColumn?.column, 'nameColumn');
 
   const result: StatementRead = { rows: [] };
   const pre = profile.preamble;
@@ -324,8 +337,11 @@ export function readStatementTable(table: StatementTable, profile: BankProfile):
       entry.dispCode = code;
     }
 
-    const counterparty = counterpartyIn(nameRe, ibanRe, description);
-    if (counterparty !== undefined) entry.counterparty = counterparty;
+    const read = counterpartyIn(nameRe, ibanRe, description);
+    const name =
+      nameCol === undefined ? undefined : exec(columnNameRe, text(cells[nameCol]))?.[1]?.trim();
+    const counterparty = { ...(name === undefined || name === '' ? {} : { name }), ...read };
+    if (Object.keys(counterparty).length > 0) entry.counterparty = counterparty;
     result.rows.push(entry);
   }
   if (declaredCount !== undefined && declaredCount !== result.rows.length) {

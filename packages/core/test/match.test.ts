@@ -955,6 +955,151 @@ describe('matchToTransactions: commissions', () => {
   });
 });
 
+describe('matchToTransactions: the direct-debit fee of the bank profile (R515)', () => {
+  // The fee as the profile configures it, 0,80 € in the tests; nothing in the code.
+  const FEE = cents(80);
+  const fee = () => FEE;
+  const fees = (input: Partial<MatchInput>) => run({ directDebitFee: fee, ...input });
+  const debit = (id: string, amount: number, extra: Partial<BankTransaction> = {}) =>
+    tx(id, '2026-11-12', amount, {
+      description: 'Addebito diretto disposto a favore di LUCE SRL',
+      ...extra,
+    });
+  const feeRow = (id: string, extra: Partial<BankTransaction> = {}) =>
+    tx(id, '2026-11-12', -80, {
+      description: 'Commissioni E Spese Adue - Nome Luce Srl',
+      ...extra,
+    });
+  const parts = (result: ReturnType<typeof run>) =>
+    result.matches.map((m) => [m.itemId, m.part, m.transactionId, m.amount, m.confirmed]);
+
+  it('ties the one fee of the day to the one debit of a bill, without a code', () => {
+    const result = fees({
+      bills: [bill('b1')],
+      transactions: [debit('t1', -21460), feeRow('t1c')],
+    });
+    expect(parts(result)).toEqual([
+      ['b1', 'amount', 't1', 21460, true],
+      ['b1', 'commission', 't1c', 80, true],
+    ]);
+    expect(result.unmatchedTransactions).toEqual([]);
+  });
+
+  it('without the configured fee keeps today: the fee row is left alone', () => {
+    const result = run({ bills: [bill('b1')], transactions: [debit('t1', -21460), feeRow('t1c')] });
+    expect(parts(result)).toEqual([['b1', 'amount', 't1', 21460, true]]);
+    expect(result.unmatchedTransactions).toEqual(['t1c']);
+  });
+
+  it('never ties one fee when two debits of bills are on the same day and account', () => {
+    const result = fees({
+      bills: [bill('b1'), bill('b2', { amount: cents(3000), supplier: 'Rete Srl' })],
+      transactions: [
+        debit('t1', -21460),
+        debit('t2', -3000, { description: 'Addebito diretto disposto a favore di RETE SRL' }),
+        feeRow('t1c'),
+      ],
+    });
+    expect(result.matches.filter((m) => m.part === 'commission')).toEqual([]);
+    expect(result.unmatchedTransactions).toEqual(['t1c']);
+  });
+
+  it('ties by the code first: two debits and two fees of the same day (conguaglio-rules (e))', () => {
+    const result = fees({
+      bills: [bill('b1'), bill('b2', { amount: cents(3000), supplier: 'Rete Srl' })],
+      transactions: [
+        debit('t1', -21460, { dispCode: '11' }),
+        debit('t2', -3000, { dispCode: '22', description: 'Addebito diretto RETE SRL' }),
+        feeRow('c2', { dispCode: '22' }),
+        feeRow('c1', { dispCode: '11' }),
+      ],
+    });
+    expect(parts(result).filter((p) => p[1] === 'commission')).toEqual([
+      ['b1', 'commission', 'c1', 80, true],
+      ['b2', 'commission', 'c2', 80, true],
+    ]);
+  });
+
+  it('never ties a fee whose code is another debit’s, nor one of another day or account', () => {
+    for (const row of [
+      feeRow('t1c', { dispCode: '99' }),
+      feeRow('t1c', { date: isoDate('2026-11-13') }),
+      feeRow('t1c', { apartmentId: 'app-b' }),
+      feeRow('t1c', { counterparty: { name: 'Qualcuno' } }),
+    ]) {
+      const result = fees({
+        bills: [bill('b1')],
+        transactions: [debit('t1', -21460, { dispCode: '11' }), row],
+      });
+      expect(result.unmatchedTransactions).toEqual(['t1c']);
+    }
+  });
+
+  it('never ties a fee to a debit that is not of a confirmed bill', () => {
+    const result = fees({
+      bills: [bill('b1', { supplier: 'Altro Fornitore' })],
+      transactions: [debit('t1', -21460), feeRow('t1c')],
+    });
+    expect(parts(result)).toEqual([['b1', 'amount', 't1', 21460, false]]);
+    expect(result.unmatchedTransactions).toEqual(['t1c']);
+  });
+
+  it('never proposes a fee row as another amount of a bill that names it', () => {
+    const result = fees({ bills: [bill('b1')], transactions: [feeRow('t1c')] });
+    expect(result.matches).toEqual([]);
+  });
+
+  it('matches one debit of bill plus fee: the bill for its amount, the fee as its commission', () => {
+    const result = fees({ bills: [bill('b1')], transactions: [debit('t1', -21540)] });
+    expect(parts(result)).toEqual([
+      ['b1', 'amount', 't1', 21460, true],
+      ['b1', 'commission', 't1', 80, true],
+    ]);
+    expect(result.pending).toEqual([]);
+    // Another difference keeps today: a proposal of another amount.
+    const other = fees({ bills: [bill('b1')], transactions: [debit('t1', -21541)] });
+    expect(parts(other)).toEqual([['b1', 'amount', 't1', 21541, false]]);
+  });
+
+  it('prefers the debit of the exact amount to the one with the fee', () => {
+    const result = fees({
+      bills: [bill('b1')],
+      transactions: [debit('t1', -21460), debit('t2', -21540)],
+    });
+    expect(parts(result)).toEqual([['b1', 'amount', 't1', 21460, true]]);
+  });
+
+  it('adds the fee once a person confirms a bill plus fee proposed without the supplier', () => {
+    const t1 = debit('t1', -21540, { description: 'Addebito diretto' });
+    const proposed = fees({ bills: [bill('b1')], transactions: [t1] });
+    expect(parts(proposed)).toEqual([['b1', 'amount', 't1', 21460, false]]);
+    const confirmed = fees({
+      bills: [bill('b1')],
+      transactions: [t1],
+      existing: [recorded('b1', 't1', 21460)],
+    });
+    expect(parts(confirmed)).toEqual([
+      ['b1', 'commission', 't1', 80, true],
+      ['b1', 'amount', 't1', 21460, true],
+    ]);
+    const check = validateMatches({
+      items: [{ itemType: 'bill', itemId: 'b1', expected: cents(21460) }],
+      transactions: [t1],
+      matches: confirmed.matches,
+    });
+    expect(check.errors).toEqual([]);
+  });
+
+  it('adds nothing to a debit confirmed for its whole amount', () => {
+    const result = fees({
+      bills: [bill('b1')],
+      transactions: [debit('t1', -21540)],
+      existing: [recorded('b1', 't1', 21540)],
+    });
+    expect(parts(result)).toEqual([['b1', 'amount', 't1', 21540, true]]);
+  });
+});
+
 describe('splitSharedDebit', () => {
   it('splits the TARI debit by supply totals, with the sign of the items', () => {
     const shares = splitSharedDebit(cents(-18600), [

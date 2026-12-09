@@ -1123,8 +1123,26 @@ export const BankProfileSchema = RecordBaseSchema.extend({
   signValues: z.object({ debit: LabelsSchema, credit: LabelsSchema }).optional(),
   pendingValues: LabelsSchema.optional(),
   dispCodePattern: PatternSchema.optional(),
+  /**
+   * R515: the disposition code read from the description (one group), for a statement without
+   * its column; the matching reads it, so the fee row is tied to its debit (R7). Never stored.
+   */
+  descriptionDispCode: PatternSchema.optional(),
+  /**
+   * R515: the fee the bank charges on each direct debit, in cents (configuration, never in the
+   * code). It recognises a fee row and a debit of a bill plus the fee.
+   */
+  directDebitFee: PositiveCentsSchema.optional(),
   counterparty: z
-    .object({ name: PatternSchema.optional(), iban: PatternSchema.optional() })
+    .object({
+      name: PatternSchema.optional(),
+      iban: PatternSchema.optional(),
+      /**
+       * R515: the name read from this column alone (one group), not from the description, which
+       * joins the columns with « - » and so cut a name holding « - ». Without it, `name`.
+       */
+      nameColumn: z.object({ column: NonEmptyString, pattern: PatternSchema }).optional(),
+    })
     .optional(),
   /** Two groups: the first and the last day of the statement. */
   periodPattern: PatternSchema.optional(),
@@ -1184,6 +1202,24 @@ export const BankProfileSchema = RecordBaseSchema.extend({
     message: 'f24Pattern is outside the safe subset of R102',
     path: ['f24Pattern'],
   })
+  .refine(
+    (p) =>
+      p.descriptionDispCode === undefined ||
+      (isSafePattern(p.descriptionDispCode) && hasGroups(p.descriptionDispCode, 1)),
+    {
+      message: 'descriptionDispCode needs one group, in the safe subset of R102',
+      path: ['descriptionDispCode'],
+    },
+  )
+  .refine(
+    ({ counterparty: c }) =>
+      c?.nameColumn === undefined ||
+      (isSafePattern(c.nameColumn.pattern) && hasGroups(c.nameColumn.pattern, 1)),
+    {
+      message: 'counterparty.nameColumn.pattern needs one group, in the safe subset of R102',
+      path: ['counterparty', 'nameColumn', 'pattern'],
+    },
+  )
   .refine((p) => (p.preamble?.periodFrom === undefined) === (p.preamble?.periodTo === undefined), {
     message: 'preamble needs periodFrom and periodTo together',
     path: ['preamble'],
@@ -1207,7 +1243,8 @@ export const BankProfileSchema = RecordBaseSchema.extend({
       'after validTo; periodPattern has at least two capture groups, accountPattern at least one; ' +
       'preamble has periodFrom and periodTo together, its account pattern one group, and it does not ' +
       'coexist with periodPattern (period) or accountPattern (account); f24Pattern is in the safe ' +
-      'subset of R102.',
+      'subset of R102; counterparty.nameColumn.pattern and descriptionDispCode have one group, in ' +
+      'that subset.',
   });
 export type BankProfile = z.infer<typeof BankProfileSchema>;
 
