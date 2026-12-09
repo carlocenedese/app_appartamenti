@@ -245,12 +245,12 @@ export type CopyPreviousTaxYearResult =
 /**
  * Copies into `year` the live estimates of `year − 1` of `apartmentId`, of every live apartment of
  * the taxpayer of `taxpayerOf` (an apartment id, plan 84: never a name), or of every live
- * apartment, in one `tax.copy` operation; values as they are, nothing computed (section 34: proposed, never automatic; R211). Refused without
- * writing: `inconsistent-store`; `bad-year` (not `AAAA`, or `0000`); `unknown-apartment`;
- * `year-not-empty` (one of those apartments already has a live estimate in `year`: nothing is
- * ever overwritten); `nothing-to-copy`. Run again on the same state (the live estimates of `year`
- * of those apartments are exactly the copies) it is `unchanged`. A copied record deleted by an undo comes back with a new
- * `rev`.
+ * apartment, in one `tax.copy` operation; values as they are, nothing computed (section 34:
+ * proposed, never automatic; R211). Refused without writing: `inconsistent-store`; `bad-year`
+ * (not `AAAA`, or `0000`); `unknown-apartment`; `year-not-empty` (one of those apartments already
+ * has a live estimate in `year`: nothing is ever overwritten); `nothing-to-copy`. Run again on the
+ * same state (the live estimates of `year` of those apartments are exactly the copies) it is
+ * `unchanged`. A copied record deleted by an undo comes back with a new `rev`.
  */
 export async function copyPreviousTaxYear(
   store: Store,
@@ -461,7 +461,13 @@ export type ConfirmTaxDiscrepancyResult =
   | { status: 'unchanged'; confirmationId: string }
   | {
       status: 'refused';
-      reason: 'inconsistent-store' | 'bad-year' | 'bad-voce' | 'bad-note' | 'no-discrepancy';
+      reason:
+        | 'inconsistent-store'
+        | 'bad-year'
+        | 'bad-voce'
+        | 'bad-note'
+        | 'no-discrepancy'
+        | 'not-confirmed';
     };
 
 /**
@@ -471,10 +477,12 @@ export type ConfirmTaxDiscrepancyResult =
  * again. One `tax.confirm` operation, undone with
  * the journal. Refused without writing: `inconsistent-store`; `bad-year`; `bad-voce`; `bad-note`
  * (empty); `no-discrepancy` (the row is not a discrepancy now, or the apartment is in no table).
+ * With `noteOnly` (plan 84, «Cambia la nota») only the note of a row confirmed now changes: a row
+ * no longer confirmed (its figures changed) is `not-confirmed`, never confirmed again unseen.
  */
 export async function confirmTaxDiscrepancy(
   store: Store,
-  input: { apartmentId: string; year: string; voce: string; note: string },
+  input: { apartmentId: string; year: string; voce: string; note: string; noteOnly?: boolean },
   profileId: string,
   clock: () => string,
   newId: () => string,
@@ -491,6 +499,7 @@ export async function confirmTaxDiscrepancy(
   if (input.note.trim() === '') return refuse('bad-note');
   const own = table.tables.find((t) => t.apartmentIds.includes(input.apartmentId));
   const row = own?.rows.find((r) => r.voce === voce.data);
+  if (input.noteOnly === true && row?.state !== 'confermata') return refuse('not-confirmed');
   if (row === undefined || row.difference === undefined) return refuse('no-discrepancy');
   // A confirmed row keeps the id it has (its note can be changed); else the apartment given.
   const id = row.confirmationId ?? `taxc-${input.apartmentId}-${input.year}-${voce.data}`;

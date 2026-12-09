@@ -408,6 +408,28 @@ describe('loadTaxes', () => {
     expect((await tari(0))?.estimates).toEqual({});
   });
 
+  it('names the apartments the core copied, not those the page showed (M4)', async () => {
+    put('apartment', {
+      id: 'a3',
+      name: 'Appartamento Tre',
+      locatore: 'Elena',
+      posti: 3,
+      annualitaStart: { month: 10, day: 1 },
+    });
+    estimate('a1', '2025', 'tari', 9000);
+    estimate('a3', '2025', 'tari', 3000);
+    // A page drawn before Appartamento Tre was Elena's.
+    expect(
+      await copyEstimates(io(), {
+        year: '2026',
+        apartments: [{ id: 'a1', name: 'Appartamento Uno' }],
+      }),
+    ).toEqual({
+      ok: true,
+      text: 'Copiate le stime del 2025 per Appartamento Uno e Appartamento Tre: controllale. Si annullano da Notifiche.',
+    });
+  });
+
   it('confirms a discrepancy with a note; a row that is no longer one is said and read again', async () => {
     estimate('a1', '2026', 'tari', 10000);
     expect((await tari(0))?.state).toBe('discrepanza');
@@ -433,6 +455,14 @@ describe('loadTaxes', () => {
       ok: true,
       text: 'La nota è già questa.',
     });
+    // M1: with the figures changed since the page was drawn, nothing is confirmed by a note.
+    estimate('a1', '2026', 'tari', 10500);
+    expect(await confirmDifference(io(), { ...change, note: 'Altra nota.' })).toEqual({
+      ok: true,
+      text: 'Questa differenza è cambiata: la pagina è aggiornata.',
+    });
+    expect((await tari(0))?.state).toBe('discrepanza');
+    estimate('a1', '2026', 'tari', 10000);
     const [noteOp] = (await recentOperations(store)).filter((o) => o.undoable);
     expect(await undoAutomatic(store, noteOp?.id ?? '', io())).toBe('undone-confirmation');
     const [op] = (await recentOperations(store)).filter((o) => o.undoable);

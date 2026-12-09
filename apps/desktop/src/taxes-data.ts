@@ -282,10 +282,22 @@ export async function copyEstimates(
         return { ok: false, text: GONE };
     }
   }
-  const has = (id: string) =>
-    TAX_VOICES.some((voce) => result.estimateIds.includes(`tax-${id}-${input.year}-${voce}`));
-  const copied = input.apartments.filter((a) => has(a.id)).map((a) => a.name);
-  const missing = input.apartments.filter((a) => !has(a.id)).map((a) => a.name);
+  // Named from what the core wrote: the taxpayer is resolved at the write (M4).
+  const written = [
+    ...new Set(
+      result.estimateIds.flatMap((id) => {
+        const voce = TAX_VOICES.find((v) => id.endsWith(`-${input.year}-${v}`));
+        return voce === undefined
+          ? []
+          : [id.slice('tax-'.length, -`-${input.year}-${voce}`.length)];
+      }),
+    ),
+  ];
+  const nameOf = new Map(
+    (await loadAll(io.store, 'apartment', ApartmentSchema)).records.map((a) => [a.id, a.name]),
+  );
+  const copied = written.map((id) => nameOf.get(id) ?? 'un appartamento');
+  const missing = input.apartments.filter((a) => !written.includes(a.id)).map((a) => a.name);
   return {
     ok: true,
     text: `Copiate le stime del ${before} per ${list(copied)}: controllale. Si annullano da Notifiche.${
@@ -304,13 +316,22 @@ export async function confirmDifference(
   input: { apartmentId: string; year: string; voce: TaxVoice; note: string; change?: boolean },
 ): Promise<ActionOutcome> {
   const { change, ...asked } = input;
-  const result = await confirmTaxDiscrepancy(io.store, asked, io.profileId, io.clock, io.newId);
+  const result = await confirmTaxDiscrepancy(
+    io.store,
+    { ...asked, ...(change === true ? { noteOnly: true } : {}) },
+    io.profileId,
+    io.clock,
+    io.newId,
+  );
   if (result.status !== 'refused') {
     if (change !== true)
       return { ok: true, text: 'Differenza confermata. Si annulla da Notifiche.' };
     return result.status === 'unchanged'
       ? { ok: true, text: 'La nota è già questa.' }
       : { ok: true, text: 'Nota cambiata. Si annulla da Notifiche.' };
+  }
+  if (result.reason === 'not-confirmed') {
+    return { ok: true, text: 'Questa differenza è cambiata: la pagina è aggiornata.' };
   }
   if (result.reason === 'no-discrepancy') {
     return { ok: true, text: 'Questa voce non è più una discrepanza: la pagina è aggiornata.' };

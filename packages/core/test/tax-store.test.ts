@@ -745,6 +745,16 @@ describe('plan 17: confirmed discrepancies (R304) and mixed F24 (R307)', () => {
     expect(await confirm('imu')).toEqual(refused('no-discrepancy'));
     expect(await confirm('tari', '  ')).toEqual(refused('bad-note'));
     expect(await confirm('altro')).toEqual(refused('bad-voce'));
+    // Plan 84 (M1): a change of the note only on a confirmed row, never a new confirmation.
+    expect(
+      await confirmTaxDiscrepancy(
+        store,
+        { apartmentId: 'nord', year: '2026', voce: 'tari', note: 'Nota', noteOnly: true },
+        'p1',
+        clock,
+        ids('n'),
+      ),
+    ).toEqual(refused('not-confirmed'));
     const done = await confirm('tari');
     expect(done).toEqual({
       status: 'confirmed',

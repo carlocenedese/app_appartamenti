@@ -1124,6 +1124,8 @@ describe('taxDebits (plan 53, in the core since plan 84, R-G24)', () => {
         tx('t-imu', '2026-06-18', -80000),
         tx('t-imu-whole', '2026-06-19', -500),
         tx('t-unclassed', '2026-02-01', -700),
+        tx('t-bollo', '2026-05-02', -1600),
+        tx('t-imu-other', '2026-05-01', -900),
       ],
       classes: [
         cls('t-split'),
@@ -1132,6 +1134,8 @@ describe('taxDebits (plan 53, in the core since plan 84, R-G24)', () => {
         cls('t-imu', imu),
         cls('t-imu-whole', imu),
         cls('t-unclassed', { kind: 'spesa' }),
+        cls('t-bollo'),
+        cls('t-imu-other', imu),
       ],
       taxPayments: [
         parts('t-split', ['cedolare', '2026', 20000], ['registro', '2026', 10000]),
@@ -1140,6 +1144,9 @@ describe('taxDebits (plan 53, in the core since plan 84, R-G24)', () => {
         parts('t-imu-whole', ['cedolare', '2026', 500]),
         parts('t-unclassed', ['cedolare', '2026', 700]),
         { ...parts('t-imu', ['cedolare', '2026', 1]), deleted: true },
+        // R464: «paga altro» holds on a plain «Tasse» debit, never on an F24 of an IMU rate.
+        { ...parts('t-bollo'), other: 'bollo' },
+        { ...parts('t-imu-other'), other: 'bollo' },
       ],
     };
     expect(
@@ -1149,6 +1156,8 @@ describe('taxDebits (plan 53, in the core since plan 84, R-G24)', () => {
       ['t-imu-whole', 1, true, true, false],
       ['t-imu', 0, true, false, false],
       ['t-split', 2, false, false, false],
+      ['t-bollo', 0, false, false, false],
+      ['t-imu-other', 0, true, true, false],
       ['t-wrong', 1, false, true, false],
       ['t-unclassed', 1, false, true, true],
     ]);

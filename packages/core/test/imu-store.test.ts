@@ -389,6 +389,12 @@ describe('assignImuF24 (plan 3d, task 2)', () => {
         description: 'PAGAMENTO F24 DELEGA 0001',
       },
     ]);
+    // M2: a confirmed F24 is read by its class `mc-<movement>`, as the command reads it (the
+    // schema refuses any other id for a class, so a second class of a movement never loads).
+    await put(store, 'movementClass', [
+      { ...base, id: 'mc-g', transactionId: 'g', kind: 'tasse', apartmentId: 'app-a', f24: true },
+    ]);
+    expect((await waiting()).map((f) => f.transactionId)).toEqual(['g', 'f']);
     await assign(store);
     expect((await waiting()).map((f) => f.transactionId)).toEqual(['g']);
   });

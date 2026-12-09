@@ -190,11 +190,9 @@ export async function loadImuF24sToAssign(store: Store): Promise<LoadImuF24sToAs
     .records;
   const payerOf = (accountId: string | undefined) =>
     accounts.find((a) => a.id === accountId)?.apartmentId;
+  // By id, as `assignImuF24`: the class of a movement is `mc-<movement>`.
   const classOf = new Map(
-    (await loadAll(store, 'movementClass', MovementClassSchema)).records.map((c) => [
-      c.transactionId,
-      c,
-    ]),
+    (await loadAll(store, 'movementClass', MovementClassSchema)).records.map((c) => [c.id, c]),
   );
   const proposed = new Set(
     (await planOutgoing(store)).proposals.filter((p) => p.step === 'f24').map((p) => p.id),
@@ -212,7 +210,7 @@ export async function loadImuF24sToAssign(store: Store): Promise<LoadImuF24sToAs
     f24s: transactions
       .flatMap((t): ImuF24ToAssign[] => {
         const apartmentId = payerOf(t.accountId);
-        const cls = classOf.get(t.id);
+        const cls = classOf.get(`mc-${t.id}`);
         const waiting =
           proposed.has(`p-f24-${t.id}`) ||
           (cls !== undefined && cls.imu === undefined && confirmedF24(cls, apartmentId));
