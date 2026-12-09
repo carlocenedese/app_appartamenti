@@ -14,7 +14,7 @@ Formato di ogni voce:
 - Vorrei: che il nome mostrato all'utente sia «Robin» al posto di «Bollette» (titolo della finestra, nome del pacchetto desktop, intestazioni di PDF ed Excel). I nomi interni nel codice possono restare come sono.
 - Perché: decisione di user1 del 18 novembre 2026; il marchio è il pettirosso (robin). Le linee guida sono in `docs/design/branding/index.html`, tag `design-vesti-robin-v1`.
 - Priorità: media
-- Risposta del coordinatore:
+- Risposta del coordinatore: (fatto in parte, R411: titolo della finestra, `<title>`, riga della versione. R511: PDF ed Excel non dicono il nome dell'app, né nel testo né nei metadati, quindi niente da cambiare; nome del pacchetto desktop e rilascio aspettano user1.)
 
 ## R-G2 Entrate e uscite per mese, per appartamento
 
@@ -275,7 +275,7 @@ Chiesto il 3 dicembre 2026 (piano 57, R450).
 - **Dati senza un posto**: dati catastali, dati aggiuntivi dell'inquilino nel modulo, collegamento alla cartella condivisa; la creazione delle cartelle dell'appartamento.
 - **Dopo la creazione**: cambiare posti, camere e regole con «valido dal», aggiungere un conto, un contratto o un inquilino.
 - Priorità: media
-- Risposta del coordinatore:
+- Risposta del coordinatore: (R511: l'operazione sola è #26, che aspetta user1; il resoconto dice che cosa le servirebbe.)
 
 ## R-G28 Ricerca (19)
 
