@@ -54,7 +54,7 @@ import type {
 } from '@bollette/core';
 import { excelPlace } from './bills-folder-data';
 import { day, monthName } from './view-util';
-import { writeConguaglioExcel } from './documents';
+import { localStamp, writeConguaglioExcel } from './documents';
 import type { DocumentRefusalReason, DocumentResult } from './documents';
 import type { TauriStore } from './tauri-store';
 
@@ -719,11 +719,23 @@ export async function markSent(
 /** The words of an Excel written or refused (never the core's text). */
 export function excelText(result: DocumentResult): ActionOutcome {
   if (result.status === 'written') {
-    return { ok: true, text: `Excel salvato in ${result.path}.` };
+    if (result.unchanged === true) {
+      return {
+        ok: true,
+        text: `L'Excel in ${result.path} è già aggiornato: non c'era niente di nuovo da salvare.`,
+      };
+    }
+    // M6: on macOS the file is replaced under an open Excel, which would save the old numbers back.
+    const kept =
+      result.version === undefined
+        ? ''
+        : " La versione di prima è in _app/excel_versioni. Se l'Excel era aperto, chiudilo senza salvare e riaprilo.";
+    return { ok: true, text: `Excel salvato in ${result.path}.${kept}` };
   }
   const reason = result.status === 'failed' ? undefined : result.reason;
   const texts: Partial<Record<DocumentRefusalReason, string>> = {
-    'file-exists': "L'Excel di questo periodo c'è già: spostalo o rinominalo per farne uno nuovo.",
+    // Plan 90: only a file that appears between the check and the write.
+    'file-exists': 'Un file con lo stesso nome è appena comparso: riprova.',
     'newer-data': 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.',
     'missing-tenant': 'Manca la scheda di un inquilino del periodo: aggiungila e riprova.',
     'settlement-input': 'Il conguaglio di questo periodo non si può calcolare: controlla le rate.',
@@ -734,14 +746,20 @@ export function excelText(result: DocumentResult): ActionOutcome {
       "La cartella dell'Excel non si può usare: controlla che non ci sia un file con lo stesso nome.",
     'write-interrupted':
       "La scrittura dell'Excel si è interrotta: cancella il file a metà nella cartella Excel e riprova.",
+    'old-unreadable':
+      "Robin non ha potuto leggere l'Excel che c'è già: controlla il file e riprova; non è stato toccato.",
+    'version-failed':
+      "Robin non ha potuto conservare l'Excel di prima in _app/excel_versioni: l'Excel non è stato rifatto ed è rimasto com'era.",
+    'replace-failed':
+      "Robin non ha potuto sostituire l'Excel: forse è aperto in un altro programma. Chiudilo e riprova; la versione di prima è già in _app/excel_versioni.",
   };
   const text = reason === undefined ? undefined : texts[reason];
   return { ok: false, text: text ?? "Non è stato possibile creare l'Excel." };
 }
 
 /**
- * «Esporta Excel»: the tenants' file of the period where a new one goes (plan 78), never over an
- * existing one.
+ * «Esporta Excel»: the tenants' file of the period where a new one goes (plan 78); one already
+ * there is kept in `_app/excel_versioni` before the new one takes its place (plan 90).
  */
 export async function exportExcel(
   io: SettlementIo,
@@ -763,6 +781,7 @@ export async function exportExcel(
       apartmentId,
       periodLabel: period.label,
       today,
+      at: localStamp(io.clock()),
       ...(path === undefined ? {} : { path }),
     }),
   );

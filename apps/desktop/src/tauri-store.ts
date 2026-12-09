@@ -183,6 +183,25 @@ export class TauriStore implements Store {
     await this.fs.mkdir(dir);
     const temp = `${dir}${this.sep}${TEMP_PREFIX}${crypto.randomUUID()}`;
     await this.fs.writeText(temp, `${json}\n`);
+    await this.renameOver(temp, file, rel);
+  }
+
+  /**
+   * Plan 90 (R516): writes `bytes` in place of the file `path` through a new `.tmp-<uuid>` file
+   * (`createNew`) in the folder `tempDir`, renamed over it. Only for an Excel Robin made, once its
+   * old bytes are kept; `tempDir` is its folder of versions in `_app`, so a `.tmp-` file left by a
+   * failure is never in the person's folders (the same picked folder, so the rename stays one
+   * step). Fails with `FileAccessError` or a `RangeError` for an unsafe path.
+   */
+  async replaceFile(path: string, bytes: Uint8Array, tempDir: string): Promise<void> {
+    const temp = `${tempDir}/${TEMP_PREFIX}${crypto.randomUUID()}`;
+    const written = await this.writeNewFile(temp, bytes);
+    const { rel, file } = await this.locate(path);
+    if (written !== 'written') throw new FileAccessError(rel, 'unknown');
+    await this.renameOver((await this.locate(temp)).file, file, rel);
+  }
+
+  private async renameOver(temp: string, file: string, rel: string): Promise<void> {
     // Windows refuses a rename over a file that Dropbox, an antivirus or Excel holds open: try
     // again a few times over about a second before giving up (revisione 2026-11-18, G8).
     for (let attempt = 0; ; attempt++) {
