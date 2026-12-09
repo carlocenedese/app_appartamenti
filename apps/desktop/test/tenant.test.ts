@@ -642,3 +642,14 @@ describe('renderTenant', () => {
     expect(outlet.querySelector('a')?.getAttribute('href')).toBe('#/appartamenti/a%201/inquilini');
   });
 });
+
+describe('«Pagina da completare» (R518, answer 17)', () => {
+  it('says it in the head of the page, beside the situation', () => {
+    renderTenant(outlet, { kind: 'ready', page: { ...page('t4'), incomplete: true } });
+    expect(texts('.tenant-title .status')).toEqual([
+      'In uscita il 31/12/2026',
+      'Pagina da completare',
+    ]);
+    expect(outlet.querySelector('.tenant-title .status-todo:last-child .sign-todo')).not.toBeNull();
+  });
+});

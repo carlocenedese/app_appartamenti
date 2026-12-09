@@ -47,7 +47,9 @@ import { rentGrid } from './rent-data';
 import type { MonthState } from './rent-data';
 import { firstName, loadSettlementData, periodsOf } from './settlement-data';
 import type { PeriodChoice, SettlementView, TenantRow } from './settlement-data';
-import { tenantsView } from './tenants-data';
+import { stayDocuments, unsignedStays } from './tenant-folder-data';
+import type { StayDocuments } from './tenant-folder-data';
+import { pageToDo, tenantsView } from './tenants-data';
 import type { Situation, TenantLine } from './tenants-data';
 import { list, monthName } from './view-util';
 
@@ -98,6 +100,8 @@ export interface TenantPage {
   language?: 'it' | 'en';
   /** The personal data saved for the forms (plan 17), shown in «Dati»; absent when none. */
   card?: Partial<TenantCard>;
+  /** R518: «Pagina da completare», as the list of «Inquilini» marks it (`pageToDo`). */
+  incomplete?: true;
 }
 
 /**
@@ -132,6 +136,9 @@ interface Records {
   contracts: readonly Contract[];
   payments: readonly Payment[];
   notes: readonly Note[];
+  /** As «Inquilini» reads them (plan 75, plan 82): for «Pagina da completare» (R518). */
+  unsigned?: ReadonlySet<string>;
+  documents?: ReadonlyMap<string, StayDocuments>;
 }
 
 export interface TenantPageInput extends Records {
@@ -266,6 +273,7 @@ export function tenantPage(input: TenantPageInput): TenantPage | undefined {
     notes,
     ...(tenant?.language === undefined ? {} : { language: tenant.language }),
     ...(card === undefined ? {} : { card }),
+    ...(pageToDo(line) ? { incomplete: true as const } : {}),
     apartmentId: apartment.id,
     apartmentName: apartment.name,
     ...(line.room === undefined ? {} : { room: line.room }),
@@ -321,6 +329,16 @@ export async function loadTenantPage(
       payments: payments.records,
       notes: notes.records,
     };
+    // The documents and the signed form, as «Inquilini» reads them (R518): the same mark.
+    const month = query.today.slice(0, 7) as YearMonth;
+    records.unsigned = new Set((await unsignedStays(store, month, apartment.id)).map((t) => t.id));
+    records.documents = await stayDocuments(
+      store,
+      apartment,
+      tenancies.records.filter(
+        (t) => t.apartmentId === apartment.id && t.tenantId === query.tenantId,
+      ),
+    );
     const line = tenantLine(records);
     if (line === undefined) return { status: 'missing' };
 

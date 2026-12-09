@@ -96,6 +96,16 @@ function gapsOf(
   ];
 }
 
+/**
+ * R518 (answer 17 of user1): the page of the tenant has things to do, so it is «da completare»:
+ * a document missing or unsigned (plan 82, #15) or the deposit not set (R415). Silent when the
+ * folder of the stay is not made or cannot be read (R497). The same in the list and in the page.
+ */
+export const pageToDo = (line: TenantLine): boolean =>
+  line.unsigned === true ||
+  (line.documents?.length ?? 0) > 0 ||
+  line.deposit.state === 'non-impostata';
+
 /** A takeover of the period not yet happened: `out` leaves on `lastDay`, `in` comes in `month`. */
 export interface Handover {
   out: string;
