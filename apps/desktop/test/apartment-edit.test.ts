@@ -130,7 +130,8 @@ describe('changing an apartment after it was made (plan 69)', () => {
     expect(out).toEqual({
       ok: true,
       text: 'Modifiche salvate. Si annullano da Notifiche.',
-      undo: [expect.any(String), expect.any(String), expect.any(String)],
+      // Plan 93 (answer 20 of user1): the periods, the apartment and the contract, one operation.
+      undo: [expect.any(String)],
     });
     const [after] = await contractOf(t, id);
     expect(after).toMatchObject({ id: before?.id, type: '3+2', start: '2025-10' });
@@ -138,9 +139,14 @@ describe('changing an apartment after it was made (plan 69)', () => {
       (a) => a.id === id,
     );
     expect(apartment?.address).toBe('Indirizzo nuovo');
-    // R518 (answer 26): the writes go with the message; its «Annulla» takes them all back.
-    // The months of the contract (one operation with the moves, R518 I1), the apartment, the rest.
-    expect(out.ok && out.undo?.length).toBe(3);
+    // R518 (answer 26): the write goes with the message; its «Annulla» takes it all back. Plan 93:
+    // the months of the contract with the moves (R518 I1), the apartment and the rest, one
+    // operation, one row of Notifiche.
+    expect(out.ok && out.undo?.length).toBe(1);
+    expect((await recentOperations(t.store, 1))[0]).toMatchObject({
+      summary: 'Appartamento modificato.',
+      undoable: true,
+    });
     const back = await undoAll(
       (op) => undoAutomatic(t.store, op, io(t)),
       out.ok ? (out.undo ?? []) : [],
@@ -312,7 +318,7 @@ describe('changing an apartment after it was made (plan 69)', () => {
     );
   });
 
-  it('takes the apartment back when the contract is refused', async () => {
+  it('writes nothing when the contract is refused', async () => {
     const { t, id } = await withFlat();
     const [contract] = await contractOf(t, id);
     if (contract === undefined) throw new Error('no contract');
@@ -360,7 +366,8 @@ describe('a tenant added to a room (plan 69)', () => {
     expect(await addTenant(io(t), id, stay)).toEqual({
       ok: true,
       text: 'Persona due è in camera 2. Si annulla da Notifiche.',
-      undo: [expect.any(String), expect.any(String)],
+      // Plan 93: the person and the stay, one operation.
+      undo: [expect.any(String)],
     });
     const person = (await loadAll(t.store, 'tenant', TenantSchema)).records.find(
       (p) => p.name === 'Persona due',
@@ -463,7 +470,7 @@ describe('«Modifica» on the page of a tenant (plan 72)', () => {
     expect(out).toEqual({
       ok: true,
       text: 'Persona uno bis: modifiche salvate. Si annullano da Notifiche.',
-      undo: [expect.any(String), expect.any(String), expect.any(String)],
+      undo: [expect.any(String)],
     });
     expect(await stayOf(t, tenantId)).toMatchObject({
       room: 'camera 2',
@@ -488,18 +495,18 @@ describe('«Modifica» on the page of a tenant (plan 72)', () => {
     });
   });
 
-  it('is taken back from Notifiche, one operation at a time', async () => {
+  it('is taken back from Notifiche by one «Annulla» (plan 93)', async () => {
     const { t, id, tenantId, choices } = await withTenant();
     await saveTenantEdit(io(t), id, tenantId, {
       ...choices.value,
+      name: 'Persona uno ter',
       rent: euro(41000),
       card: { residence: 'Residenza' },
     });
-    const ops = (await recentOperations(t.store, 2)).filter((o) => o.undoable);
-    expect(ops).toHaveLength(2);
-    for (const op of ops) {
-      expect(undoWrote(await undoAutomatic(t.store, op.id, io(t)))).toBe(true);
-    }
+    const [op] = await recentOperations(t.store, 1);
+    expect(op).toMatchObject({ summary: 'Inquilino modificato.', undoable: true });
+    expect(undoWrote(await undoAutomatic(t.store, op?.id ?? '', io(t)))).toBe(true);
+    expect((await tenantEditChoices(t.store, id, tenantId))?.value.name).toBe('Persona uno');
     expect((await stayOf(t, tenantId))?.monthlyRent).toBe(40000);
     expect((await tenantEditChoices(t.store, id, tenantId))?.value.card).toEqual({});
   });
@@ -541,7 +548,7 @@ describe('«Modifica» on the page of a tenant (plan 72)', () => {
     });
   });
 
-  it('takes the name back when the stay is refused', async () => {
+  it('writes nothing when the stay is refused', async () => {
     const { t, id, tenantId, choices } = await withTenant();
     expect(
       (

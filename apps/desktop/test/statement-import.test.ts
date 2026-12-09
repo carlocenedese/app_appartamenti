@@ -91,7 +91,8 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
     expect(out).toEqual({
       ok: true,
       text: 'Estratto importato: 3 movimenti nuovi. Il file è in Riservato_proprietari. Si annulla da Notifiche.',
-      undo: [expect.any(String), expect.any(String), expect.any(String)],
+      // Plan 93: the bank profile, the account and the statement in one operation.
+      undo: [expect.any(String)],
     });
     const account = (await loadAll(t.store, 'account', AccountSchema)).records.find(
       (a) => a.bankProfileId === BANK_PROFILE.id,
@@ -154,8 +155,8 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
       (a) => a.bankProfileId === BANK_PROFILE.id,
     );
     expect(accounts).toHaveLength(1);
-    // Given, taken back with the refused import, given again: rev 4.
-    expect(accounts[0]).toMatchObject({ label: 'Conto di casa', rev: 4 });
+    // Plan 93: the refused import wrote nothing, so the IBAN is given once: rev 2.
+    expect(accounts[0]).toMatchObject({ label: 'Conto di casa', rev: 2 });
     expect(accounts[0]?.iban).toBeDefined();
   });
 
@@ -178,6 +179,12 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
     expect(await undoAutomatic(t.store, row?.id ?? '', who)).toBe('undone-statement');
     const live = (await loadAll(t.store, 'statement', StatementSchema)).records;
     expect(live.filter((x) => x.periodSource === 'file' && x.from === '2026-10-01')).toEqual([]);
+    // Plan 93: the account made with it goes too, in the same «Annulla».
+    expect(
+      (await loadAll(t.store, 'account', AccountSchema)).records.filter(
+        (a) => a.bankProfileId === BANK_PROFILE.id,
+      ),
+    ).toEqual([]);
     expect(await undoAutomatic(t.store, row?.id ?? '', who)).toBe('refused-statement');
     expect((await recentOperations(t.store, 30)).find((o) => o.id === row?.id)?.undoable).toBe(
       false,

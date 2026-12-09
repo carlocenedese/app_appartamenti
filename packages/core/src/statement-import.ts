@@ -65,7 +65,7 @@ export type ImportResult =
 const TRANSACTION_DIR = recordPath('transaction', 'x').slice(0, -'x.json'.length);
 
 /** Constant text: no name, IBAN, description or amount ever goes into the journal. */
-function importSummary(added: number, held: number): string {
+export function importSummary(added: number, held: number): string {
   const nuovi = added === 1 ? 'movimento nuovo' : 'movimenti nuovi';
   return `Importato un estratto conto: ${String(added)} ${nuovi}, ${String(held)} da rivedere.`;
 }

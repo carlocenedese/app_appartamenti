@@ -246,6 +246,8 @@ describe('the rent folder of an apartment (plan 74)', () => {
     expect(await rentFolderChoices(t.store)).toEqual([
       R,
       'Casa due [user1]/03.Contratti',
+      // Plan 93: the `Contratti` Robin made in the folder of the new apartment.
+      'Casa-cartelle/Contratti',
       'Esempio [user1]/04.Affitti e contratti',
     ]);
     expect(await chooseRentFolder(io(t), stay.apartmentId, '../fuori')).toMatchObject({

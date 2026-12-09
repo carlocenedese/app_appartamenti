@@ -106,6 +106,11 @@ const NEW_APARTMENT = [
   'module.template',
   // The settlement periods changed with the recoveries moved, in «Modifica» (R518).
   'period.change',
+  // Plan 93 (answer 20 of user1): «Aggiungi appartamento», «Modifica appartamento» and «Modifica»
+  // of a tenant, each one operation.
+  'apartment.create',
+  'apartment.edit',
+  'tenant.edit',
 ];
 /** A statement imported from «Da rivedere · Movimenti» (plan 71): undone with its movements. */
 const STATEMENT_IMPORT = 'statement.import';

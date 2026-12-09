@@ -4,8 +4,11 @@ import {
   ApartmentSchema,
   ContractSchema,
   TenancySchema,
+  TenantCardSchema,
   TenantSchema,
   loadAll,
+  recordManualPayment,
+  ModuleTemplateSchema,
 } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import type { PeriodChange } from '../src/apartment-new-data';
@@ -24,6 +27,7 @@ import type {
 import { createApartment, newApartmentChoices } from '../src/apartment-new-data';
 import type { EditChoices, NewApartment, TenantEditChoices } from '../src/apartment-new-data';
 import { renderApartments } from '../src/apartments';
+import { inboxFolders } from '../src/bills-folder-data';
 import { DEMO_TODAY } from '../src/demo-data';
 import { assessFolder } from '../src/folder-data';
 import { loadHomeData } from '../src/home-data';
@@ -83,7 +87,8 @@ describe('a new apartment on the folder (plan 57)', () => {
     expect(await createApartment(io(t), flat())).toEqual({
       ok: true,
       text: 'Casa nuova è nel gruppo. Si annulla da Notifiche.',
-      undo: [expect.any(String), expect.any(String), expect.any(String), expect.any(String)],
+      // Plan 93 (answers 20 and 21 of user1): one operation.
+      undo: [expect.any(String)],
     });
     expect(await counts(t)).toEqual({
       ...before,
@@ -106,22 +111,113 @@ describe('a new apartment on the folder (plan 57)', () => {
     ]);
   });
 
-  it('is taken back from Notifiche, the latest first', async () => {
+  it('writes the personal data, the cadastre and the folders with it (plan 93)', async () => {
+    const t = await openTrialFolder();
+    const [room] = flat().rooms;
+    if (room?.tenant === undefined) throw new Error('fixture');
+    const out = await createApartment(
+      io(t),
+      flat({
+        cadastre: { sheet: '00', parcel: '000', sub: '0' },
+        rooms: [
+          {
+            ...room,
+            tenant: { ...room.tenant, who: { name: 'Persona nuova', card: { taxCode: 'CODICE' } } },
+          },
+        ],
+        folders: { rentFolder: 'Casa-nuova/Contratti' },
+      }),
+    );
+    expect(out.ok).toBe(true);
+    const made = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.name === 'Casa nuova',
+    );
+    expect(made?.cadastre).toEqual([{ sheet: '00', parcel: '000', sub: '0' }]);
+    const person = (await loadAll(t.store, 'tenant', TenantSchema)).records.find(
+      (p) => p.name === 'Persona nuova',
+    );
+    expect((await loadAll(t.store, 'tenantCard', TenantCardSchema)).records).toContainEqual(
+      expect.objectContaining({ id: person?.id, taxCode: 'CODICE' }),
+    );
+    expect(
+      (await loadAll(t.store, 'moduleTemplate', ModuleTemplateSchema)).records.find(
+        (m) => m.id === made?.id,
+      )?.rentFolder,
+    ).toBe('Casa-nuova/Contratti');
+    expect(await t.store.listFolders('Casa-nuova')).toEqual([
+      'Bollette',
+      'Contratti',
+      'Da_smistare',
+    ]);
+    // The Da_smistare made is the one Robin reads.
+    expect(await inboxFolders(t.store, made ?? { id: '', name: '' })).toContain(
+      'Casa-nuova/Da_smistare',
+    );
+  });
+
+  it('keeps a folder already there, and names one it could not make', async () => {
+    const t = await openTrialFolder();
+    await t.store.makeFolder('Casa-nuova/Bollette');
+    await t.store.writeNewFile('Casa-nuova/Bollette/tieni.pdf', new Uint8Array([1]));
+    // A file where a folder goes: the records stay, the message says which folder is missing.
+    await t.store.writeNewFile('Casa-nuova/Da_smistare', new Uint8Array([1]));
+    const out = await createApartment(io(t), flat());
+    expect(out).toEqual({
+      ok: true,
+      text: 'Casa nuova è nel gruppo. La cartella Casa-nuova/Da_smistare non è stata creata: creala tu. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
+    });
+    expect(await t.store.readBytes('Casa-nuova/Bollette/tieni.pdf')).toEqual(new Uint8Array([1]));
+    expect(
+      (await loadAll(t.store, 'apartment', ApartmentSchema)).records.some(
+        (a) => a.name === 'Casa nuova',
+      ),
+    ).toBe(true);
+  });
+
+  it('is taken back whole by one «Annulla» of Notifiche, refused while a payment uses it', async () => {
     const t = await openTrialFolder();
     const before = await counts(t);
-    const journal = (await recentOperations(t.store, 100)).length;
-    await createApartment(io(t), flat());
-    const ops = (await recentOperations(t.store, 100)).slice(0, -journal);
-    expect(ops.every((o) => o.undoable)).toBe(true);
-    // The apartment, while the rest leans on it.
-    const refused = await undoAutomatic(t.store, ops.at(-1)?.id ?? '', io(t));
-    expect(refused).toBe('refused-record');
+    const out = await createApartment(io(t), flat());
+    const [op] = await recentOperations(t.store, 1);
+    expect(op).toMatchObject({
+      id: out.ok ? out.undo?.[0] : '',
+      summary: 'Appartamento aggiunto.',
+      undoable: true,
+    });
+    const made = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.name === 'Casa nuova',
+    );
+    const person = (await loadAll(t.store, 'tenant', TenantSchema)).records.find(
+      (p) => p.name === 'Persona nuova',
+    );
+    const paid = await recordManualPayment(
+      t.store,
+      {
+        apartmentId: made?.id ?? '',
+        tenantId: person?.id ?? '',
+        date: '2026-10-05' as ISODate,
+        amount: euro(40000),
+        forMonth: month('2026-10'),
+        today: DEMO_TODAY as ISODate,
+      },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    expect(paid.status).toBe('recorded');
+    expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('refused-record');
     expect(undoWrote('refused-record')).toBe(false);
-    for (const op of ops) {
-      expect(await undoAutomatic(t.store, op.id, io(t))).toBe('undone-record');
-    }
+    if (paid.status === 'recorded') await undoAutomatic(t.store, paid.operationId, io(t));
+    expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('undone-record');
     expect(await counts(t)).toEqual(before);
     expect(await assessFolder(t.store)).toEqual([]);
+    // The folders stay: Robin never removes one.
+    expect(await t.store.listFolders('Casa-nuova')).toEqual([
+      'Bollette',
+      'Contratti',
+      'Da_smistare',
+    ]);
   });
 
   it('says what is wrong and leaves nothing written', async () => {
