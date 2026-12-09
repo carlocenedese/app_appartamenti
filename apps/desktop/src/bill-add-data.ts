@@ -61,6 +61,8 @@ export const NOT_ALL_COPIED =
 /** Review I1: the undo after a failed copy failed too; the bill stays. */
 export const COPY_MISSING =
   'la copia per un’altra annualità non è stata fatta: copiala tu nella cartella di quell’annualità.';
+const LINK_NOT_THERE =
+  'Robin non ha potuto copiare il PDF: la bolletta risulta collegata a un PDF che non è nella cartella delle bollette. Annulla il collegamento da Notifiche e riprova.';
 const NOT_THERE =
   'Robin non ha potuto copiare il PDF né togliere la bolletta: la bolletta è salvata ma il suo PDF non è nella cartella delle bollette. Annullala da Notifiche e riprova.';
 
@@ -144,6 +146,8 @@ async function copiedOrUndone(
   written: { bill: Bill; operationId: string },
   pdf: PickedPdf,
   copies: readonly string[],
+  /** «Collega il PDF»: the words of a link, not of a new bill. */
+  link = false,
 ): Promise<ActionOutcome | undefined> {
   const { bill } = written;
   if (bill.filePath === undefined || bill.fileHash === undefined) return undefined;
@@ -170,7 +174,7 @@ async function copiedOrUndone(
     await undoOperation(io.store, written.operationId, io.profileId, io.clock, io.newId);
   } catch {
     return failed === NOT_COPIED
-      ? { ok: false, text: NOT_THERE }
+      ? { ok: false, text: link ? LINK_NOT_THERE : NOT_THERE }
       : { ok: true, text: COPY_MISSING };
   }
   return { ok: false, text: failed };
@@ -305,7 +309,7 @@ export async function linkPdf(
         text: result.status === 'duplicate' ? TAKEN : 'I dati sono cambiati: riprova.',
       };
     }
-    const failed = await copiedOrUndone(io, apartment, result, pdf, place.copies);
+    const failed = await copiedOrUndone(io, apartment, result, pdf, place.copies, true);
     if (failed?.ok === false) return failed;
     const done =
       failed === undefined

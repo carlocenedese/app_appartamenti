@@ -263,6 +263,9 @@ describe('loadSettlementData', () => {
       forMonth: '2026-09',
       source: 'manual',
     });
+    // Each operation a second after the other, as the app's clock.
+    let second = 0;
+    const tick = () => `2026-11-13T10:00:${String((second += 1)).padStart(2, '0')}.000Z`;
     const write = (id: string) =>
       commitChange(
         store,
@@ -272,12 +275,12 @@ describe('loadSettlementData', () => {
           summary: `Uscita ${id}`,
           changes: [{ path: recordPath('payment', id), before: undefined, after: payment(id) }],
         },
-        io.clock,
+        tick,
         io.newId,
       );
     await write('pay-before');
     const query = { apartmentId: 'a1', periodLabel: '2025-26' };
-    expect((await closePeriod(store, query, 'u-1', io.clock, io.newId)).status).toBe('closed');
+    expect((await closePeriod(store, query, 'u-1', tick, io.newId)).status).toBe('closed');
     // After the closing: new, it counts in the supplementary settlement, and is free.
     await write('pay-after');
     const operations = await recentOperations(store);
@@ -288,6 +291,27 @@ describe('loadSettlementData', () => {
       label: '2025-26',
     });
     expect(row('Uscita pay-after')?.locked).toBeUndefined();
+    // After the closing, a change the core accepts on a counted record (not what it counted).
+    await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'outgoing.tenant',
+        summary: 'Nota pay-before',
+        changes: [
+          {
+            path: recordPath('payment', 'pay-before'),
+            before: payment('pay-before'),
+            after: { ...payment('pay-before'), rev: 2, note: 'nota' },
+          },
+        ],
+      },
+      tick,
+      io.newId,
+    );
+    expect(
+      (await recentOperations(store)).find((o) => o.summary === 'Nota pay-before')?.locked,
+    ).toBeUndefined();
     const outlet = document.createElement('div');
     const onUndo = vi.fn();
     renderNotifications(outlet, {

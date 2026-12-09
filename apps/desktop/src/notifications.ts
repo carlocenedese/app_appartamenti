@@ -258,7 +258,10 @@ export async function recentOperations(
       const match = /^_app\/dati\/([^/]+)\/([^/]+)\.json$/.exec(change.path);
       const lock =
         match === null ? undefined : findLock(locks, undefined, `${match[1]}/${match[2]}`);
-      if (lock !== undefined) {
+      // Only an operation up to the closing: one after it was accepted by the core (a payment or
+      // a match of an item still waiting), and its undo is too.
+      // shortcut: the clocks of two computers can differ by a little around the closing.
+      if (lock !== undefined && Date.parse(operation.at) <= Date.parse(lock.closedAt)) {
         const name = apartments.find((a) => a.id === lock.apartmentId)?.name ?? '';
         return { apartmentId: lock.apartmentId, apartmentName: name, label: lock.label };
       }

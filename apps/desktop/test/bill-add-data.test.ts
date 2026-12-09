@@ -199,6 +199,26 @@ describe('plan 88: a bill a cavallo, a copy in the year folder of each annualit�
     expect(fs.files.has(older)).toBe(true);
   });
 
+  it('review I1: «Collega il PDF» says the link, when the copy and its undo both fail', async () => {
+    await addBill(io(), 'apt-1', across);
+    const [bill] = await bills();
+    const json = store.writeJsonAtomic.bind(store);
+    let broken = false;
+    store.writeNewFile = () => {
+      broken = true;
+      return Promise.resolve('bad-default-folder');
+    };
+    store.writeJsonAtomic = (path, value) => {
+      if (!broken) return json(path, value);
+      broken = false;
+      return Promise.reject(new Error('disco non scrivibile'));
+    };
+    expect(await linkPdf(io(), bill?.id ?? '', pdf('%PDF a cavallo'))).toEqual({
+      ok: false,
+      text: 'Robin non ha potuto copiare il PDF: la bolletta risulta collegata a un PDF che non è nella cartella delle bollette. Annulla il collegamento da Notifiche e riprova.',
+    });
+  });
+
   it('an undo leaves both copies where they are and says so', async () => {
     await addBill(io(), 'apt-1', across, pdf('%PDF a cavallo'));
     const op = (await readJournal(store)).operations.at(-1);

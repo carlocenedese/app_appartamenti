@@ -290,7 +290,17 @@ describe('review I3: a payment a closing counted is read only (answer 7 of user1
     );
     (locked[0] as HTMLElement).click();
     expect(outlet.querySelector('#pagamento-motivo')).toBeNull();
-    // «Registra un pagamento» stays: a new payment counts in the supplementary settlement.
+    // «Registra un pagamento» stays: the core accepts a new payment in a closed month.
+    expect(
+      (
+        await registerPayment(
+          ioOf(t),
+          FLAT,
+          { tenantId: p.tenantId, date: today, amount: 1000 as Cents, forMonth: p.month },
+          today,
+        )
+      ).ok,
+    ).toBe(true);
     const register = [...outlet.querySelectorAll('button')].find(
       (b) => b.textContent === 'Registra un pagamento',
     );

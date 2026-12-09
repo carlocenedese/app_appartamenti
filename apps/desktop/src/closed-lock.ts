@@ -13,6 +13,8 @@ export interface ClosedLock {
   label: string;
   from: string;
   to: string;
+  /** When it was closed: an operation after it was accepted by the core, and so is its undo. */
+  closedAt: string;
   /** `<kind>/<id>` of the records the closing counted; absent for a closing before plan 20. */
   inputs?: ReadonlySet<string>;
 }
@@ -26,6 +28,7 @@ export async function closedLocks(store: Store): Promise<ClosedLock[]> {
       label: c.periodLabel,
       from: c.from,
       to: c.to,
+      closedAt: c.closedAt,
       ...(c.inputs === undefined ? {} : { inputs: new Set(c.inputs) }),
     }));
 }
