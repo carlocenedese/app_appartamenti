@@ -34,12 +34,14 @@ import type {
   TaxShare,
   TaxpayerView,
 } from './taxes-data';
+import type { CopyOutcome } from './taxes-data';
 import { el, list } from './view-util';
 
 /** The writes of the page: the frame knows the year shown and the day. */
 export interface TaxActions {
   estimate: (voce: TaxVoice, changes: readonly EstimateChange[]) => Promise<ActionOutcome>;
-  copy: (apartments: TaxpayerView['apartments']) => Promise<ActionOutcome>;
+  /** `replace`: the copies take the place of the estimates there (R518), after a «yes». */
+  copy: (apartments: TaxpayerView['apartments'], replace?: boolean) => Promise<CopyOutcome>;
   /** `change`: «Cambia la nota» of a confirmed difference (the same write). */
   confirm: (
     apartmentId: string,
@@ -757,24 +759,58 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
       if (button !== undefined) box.append(button);
       return box;
     };
-    // The warning of the core is about the year of today only.
-    if (view.noEstimates && state.year === state.thisYear) {
-      let copy: HTMLButtonElement | undefined;
-      if (view.canCopy) {
-        copy = el(
-          'button',
-          'btn btn-small btn-tone btn-tone-attention',
-          `Copia le stime del ${String(Number(state.year) - 1)}`,
+    const before = String(Number(state.year) - 1);
+    // «Copia»: over estimates already there it asks first, naming the apartments (R518).
+    const copyButton = (className: string): HTMLButtonElement => {
+      const copy = el('button', className, `Copia le stime del ${before}`);
+      copy.type = 'button';
+      copy.addEventListener('click', () => {
+        copy.disabled = true;
+        void state.actions.copy(view.apartments).then(
+          (outcome) => {
+            copy.disabled = false;
+            if (outcome.replaces === undefined) {
+              state.actions.toast(outcome.text);
+              if (outcome.ok) state.actions.reload();
+              return;
+            }
+            const replaces = outcome.replaces;
+            open(
+              (onClose) =>
+                formPanel({
+                  title: `Copia le stime del ${before}`,
+                  intro: `${list(replaces)} ${replaces.length === 1 ? 'ha' : 'hanno'} già delle stime nel ${state.year}: le stime del ${before} prendono il loro posto. Una voce senza stima nel ${before} resta com’è. Si annulla da Notifiche.`,
+                  fields: [],
+                  allOptional: true,
+                  submit: 'Copia e sostituisci',
+                  run: () => state.actions.copy(view.apartments, true),
+                  actions: state.actions,
+                  onClose,
+                }),
+              copy,
+            );
+          },
+          () => {
+            copy.disabled = false;
+            state.actions.toast(AGAIN);
+          },
         );
-        copy.type = 'button';
-        act(copy, state.actions, () => state.actions.copy(view.apartments));
-      }
+      });
+      return copy;
+    };
+    // The warning of the core is about the year of today only.
+    const warned = view.noEstimates && state.year === state.thisYear;
+    if (warned) {
       parts.push(
         notice(
           `Per il ${state.thisYear} non c’è ancora nessuna stima di inizio anno per ${names}: senza stime Robin non può confrontare.`,
-          copy,
+          view.canCopy ? copyButton('btn btn-small btn-tone btn-tone-attention') : undefined,
         ),
       );
+    } else if (view.copyFrom) {
+      const line = el('p', 'taxes-copy');
+      line.append(copyButton('btn btn-small btn-secondary'));
+      parts.push(line);
     }
     for (const row of view.rows.filter((r) => r.state === 'discrepanza')) {
       // «Va bene così» is the confirmation with its note; «Cambia» opens what to correct.

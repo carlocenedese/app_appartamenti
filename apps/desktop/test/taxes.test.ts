@@ -22,6 +22,7 @@ const ELENA: TaxpayerView = {
   ],
   noEstimates: false,
   canCopy: false,
+  copyFrom: false,
   debits: [],
   rows: [
     line({
@@ -76,6 +77,7 @@ const PAOLO: TaxpayerView = {
   apartments: [{ id: 'demo-3', name: 'Vicolo del Pozzo 7' }],
   noEstimates: true,
   canCopy: true,
+  copyFrom: true,
   debits: [],
   rows: [
     line({
@@ -496,6 +498,33 @@ describe('«Tasse e stime» (plan 49)', () => {
     );
     expect(button('Copia le stime del 2025')).toBeUndefined();
     expect(notices()[0]).toContain('nessuna stima di inizio anno');
+  });
+
+  it('copies the year before also over estimates there, after a «yes» naming them (R518)', async () => {
+    const asks = { ok: false, text: 'x', replaces: ['Corte degli Olmi 2'] };
+    const act = actions({
+      copy: vi.fn((_a: unknown, replace?: boolean) =>
+        Promise.resolve(replace === true ? done : asks),
+      ),
+    });
+    renderTaxes(outlet, ready({ actions: act, tables: [{ ...ELENA, copyFrom: true }, PAOLO] }));
+    // Not a warning: a plain button, the estimates of the year are there.
+    expect(notices().some((n) => n?.includes('nessuna stima') === true)).toBe(false);
+    button('Copia le stime del 2025')?.click();
+    await settled();
+    expect(act.toast).not.toHaveBeenCalled();
+    expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe('Copia le stime del 2025');
+    expect(outlet.querySelector('[role=dialog] p')?.textContent).toContain(
+      'Corte degli Olmi 2 ha già delle stime nel 2026: le stime del 2025 prendono il loro posto.',
+    );
+    button('Copia e sostituisci')?.click();
+    await settled();
+    expect(act.copy).toHaveBeenLastCalledWith(ELENA.apartments, true);
+    expect(act.toast).toHaveBeenCalledWith('Fatto.');
+    expect(act.reload).toHaveBeenCalledOnce();
+    // Nothing in the year before: no button.
+    renderTaxes(outlet, ready());
+    expect(button('Copia le stime del 2025')).toBeUndefined();
   });
 
   it('«Esporta per il commercialista» says where the file went, or that it failed', async () => {

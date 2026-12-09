@@ -399,13 +399,28 @@ describe('loadTaxes', () => {
     // One «Annulla» takes both copied estimates back.
     expect(await undoAutomatic(store, op?.id ?? '', io())).toBe('undone-estimate');
     expect((await tari(0))?.estimates).toEqual({});
-    // An estimate typed since on one of them: nothing is copied, and the page is read again.
+    // An estimate typed since on one of them: nothing is copied, the apartment is named to ask.
     estimate('a3', '2026', 'registro', 100);
     expect(await copyEstimates(io(), { year: '2026', apartments: flats })).toEqual({
-      ok: true,
-      text: 'C’è già una stima nel 2026: non si copia nulla, per non sovrascrivere. La pagina è aggiornata.',
+      ok: false,
+      text: 'Appartamento Tre ha già delle stime nel 2026: non è stato copiato nulla.',
+      replaces: ['Appartamento Tre'],
     });
     expect((await tari(0))?.estimates).toEqual({});
+    // Asked again with a «yes» (R518, answer 23): copied; the estimate with no copy stays.
+    await saveEstimates(io(), {
+      year: '2026',
+      voce: 'tari',
+      changes: [{ ...A1, amount: 7000 as never }],
+    });
+    expect(await copyEstimates(io(), { year: '2026', apartments: flats, replace: true })).toEqual({
+      ok: true,
+      text: 'Copiate le stime del 2025 per Appartamento Uno: controllale. Si annullano da Notifiche. Nel 2025 non c’erano stime per Appartamento Tre.',
+    });
+    expect((await tari(0))?.estimates).toEqual({ a1: 9000 });
+    const [copied] = (await recentOperations(store)).filter((o) => o.undoable);
+    expect(await undoAutomatic(store, copied?.id ?? '', io())).toBe('undone-estimate');
+    expect((await tari(0))?.estimates).toEqual({ a1: 7000 });
   });
 
   it('names the apartments the core copied, not those the page showed (M4)', async () => {

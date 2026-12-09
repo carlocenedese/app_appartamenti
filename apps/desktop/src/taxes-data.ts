@@ -80,6 +80,8 @@ export interface TaxpayerView {
   noEstimates: boolean;
   /** With that warning: the year before has estimates to copy (the core says so). */
   canCopy: boolean;
+  /** The year before the one shown has estimates of its apartments: «Copia» is offered (R518). */
+  copyFrom: boolean;
   /** Its «Tasse» debits of the year, and the ones with a part of the year (plan 53). */
   debits: TaxDebit[];
 }
@@ -142,6 +144,11 @@ export function taxesView(input: {
     })),
     noEstimates: table.startOfYear !== undefined,
     canCopy: table.startOfYear?.canCopy === true,
+    copyFrom: input.estimates.some(
+      (e) =>
+        e.year === String(Number(input.year) - 1).padStart(4, '0') &&
+        table.apartmentIds.includes(e.apartmentId),
+    ),
     debits: (table.debits ?? []).map((d) => ({ ...d, apartment: name(d.apartmentId) })),
   }));
 }
@@ -243,22 +250,34 @@ export async function saveEstimates(
   };
 }
 
+/** A copy over estimates already there waits for a «yes»: the apartments that have them, by name. */
+export type CopyOutcome = ActionOutcome & { replaces?: string[] };
+
 /**
  * «Copia le stime dell'anno prima» for the apartments of one taxpayer: one operation of the core
- * for the taxpayer of the first one (`taxpayerOf`, plan 84), values as they are. Nothing is ever
- * overwritten: with an estimate of the year on one of them nothing is copied (`year-not-empty`).
+ * for the taxpayer of the first one (`taxpayerOf`, plan 84), values as they are. With an estimate
+ * of the year on one of them nothing is copied (`year-not-empty`) and the apartments are named
+ * (`replaces`), to ask; `replace` (R518, answer 23) writes the copies in their place.
  */
 export async function copyEstimates(
   io: SettlementIo,
-  input: { year: string; apartments: readonly { id: string; name: string }[] },
-): Promise<ActionOutcome> {
+  input: {
+    year: string;
+    apartments: readonly { id: string; name: string }[];
+    replace?: boolean;
+  },
+): Promise<CopyOutcome> {
   const before = String(Number(input.year) - 1);
   const nothing: ActionOutcome = { ok: false, text: `Nel ${before} non ci sono stime da copiare.` };
   const [first] = input.apartments;
   if (first === undefined) return nothing;
   const result = await copyPreviousTaxYear(
     io.store,
-    { year: input.year, taxpayerOf: first.id },
+    {
+      year: input.year,
+      taxpayerOf: first.id,
+      ...(input.replace === true ? { replace: true } : {}),
+    },
     io.profileId,
     io.clock,
     io.newId,
@@ -266,16 +285,23 @@ export async function copyEstimates(
   if (result.status === 'unchanged') {
     return { ok: true, text: `Le stime del ${before} erano già copiate: la pagina è aggiornata.` };
   }
+  const nameOf = async () =>
+    new Map(
+      (await loadAll(io.store, 'apartment', ApartmentSchema)).records.map((a) => [a.id, a.name]),
+    );
   if (result.status === 'refused') {
     switch (result.reason) {
       case 'nothing-to-copy':
         return nothing;
-      case 'year-not-empty':
-        // The page offered a copy over an estimate: it is old, and is read again.
+      case 'year-not-empty': {
+        const names = await nameOf();
+        const replaces = result.apartmentIds.map((id) => names.get(id) ?? 'un appartamento');
         return {
-          ok: true,
-          text: `C’è già una stima nel ${input.year}: non si copia nulla, per non sovrascrivere. La pagina è aggiornata.`,
+          ok: false,
+          text: `${list(replaces)} ${replaces.length === 1 ? 'ha' : 'hanno'} già delle stime nel ${input.year}: non è stato copiato nulla.`,
+          replaces,
         };
+      }
       case 'inconsistent-store':
         return { ok: false, text: BLOCKED };
       default:
@@ -293,10 +319,8 @@ export async function copyEstimates(
       }),
     ),
   ];
-  const nameOf = new Map(
-    (await loadAll(io.store, 'apartment', ApartmentSchema)).records.map((a) => [a.id, a.name]),
-  );
-  const copied = written.map((id) => nameOf.get(id) ?? 'un appartamento');
+  const names = await nameOf();
+  const copied = written.map((id) => names.get(id) ?? 'un appartamento');
   const missing = input.apartments.filter((a) => !written.includes(a.id)).map((a) => a.name);
   return {
     ok: true,
