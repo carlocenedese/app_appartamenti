@@ -280,7 +280,10 @@ export async function fileReadable(
   );
 }
 
-/** The names to offer for `file` of the folder of the stay: its text against the `.docx` forms. */
+/**
+ * The names to offer for `file` of the folder of the stay: its text against the latest unsigned
+ * form of each kind, `.docx` or `.pdf` (on the same day the `.docx`, as `formLines`).
+ */
 export async function readSuggestions(
   io: SettlementIo,
   backend: FileTextBackend,
@@ -291,7 +294,7 @@ export async function readSuggestions(
   if (record === undefined) return [];
   const names = await io.store.list(record.path).catch(() => undefined);
   if (names === undefined) return [];
-  const forms = formLines(names, record).filter((f) => isDocx(f.file));
+  const forms = formLines(names, record);
   const texts = new Map<ModuleKind, string>();
   for (const form of forms) {
     const read = await cachedText(io, backend, `${record.path}/${form.file}`);
