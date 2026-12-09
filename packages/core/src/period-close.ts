@@ -139,7 +139,12 @@ export async function closePeriod(
     payments: input.payments,
     months,
     // `calcConguaglio` lists only the items that touch the period: each one holds it open.
-    pending: result.pending.map((p) => ({ itemType: p.itemType, itemId: p.itemId, months })),
+    pending: result.pending.map((p) => ({
+      itemType: p.itemType,
+      itemId: p.itemId,
+      months,
+      ...(p.reason === undefined ? {} : { reason: p.reason }),
+    })),
   });
   // H (answer of user1, 18 Nov 2026): closing a reopened period again, the flat charge counted
   // at the previous closing and no longer collected does not hold it open: it becomes the line

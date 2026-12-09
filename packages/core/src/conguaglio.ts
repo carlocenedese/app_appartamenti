@@ -168,10 +168,17 @@ export interface TenantSettlement {
   byCategory: Partial<Record<CostCategory, Cents>>;
 }
 
+/** Why an item waits, as the Excel writes it; none: it waits for its debit. */
+export type PendingReason =
+  | 'da verificare'
+  | 'importo diverso'
+  | 'parte della proprietà maggiore della rata'
+  | 'recupero in attesa del pagamento';
+
 export interface PendingItem {
   itemType: BillMatch['itemType'];
   itemId: string;
-  reason?: string;
+  reason?: PendingReason;
 }
 
 export interface ConguaglioWarning {
@@ -200,10 +207,10 @@ export interface ConguaglioResult {
 }
 
 /** The reason of a pending extraordinary expense with a recovery not yet debited (R197). */
-export const RECOVERY_WAITING = 'recupero in attesa del pagamento';
+export const RECOVERY_WAITING: PendingReason = 'recupero in attesa del pagamento';
 
 /** The reason of an item no statement covers, with no debit seen (B1). */
-export const UNVERIFIED = 'da verificare';
+export const UNVERIFIED: PendingReason = 'da verificare';
 
 export const CATEGORY_ORDER: readonly CostCategory[] = [
   'elettricita',
@@ -1006,9 +1013,19 @@ export function rentNotCollected(input: {
   return owed;
 }
 
+/** Plan 83: why an item holds the period open, as a code (`PendingReason`; `debit`: none). */
+export type CloseWaiting = 'debit' | 'unverified' | 'amount-differs' | 'owner-share' | 'recovery';
+
+const WAITING: Record<PendingReason, CloseWaiting> = {
+  'da verificare': 'unverified',
+  'importo diverso': 'amount-differs',
+  'parte della proprietà maggiore della rata': 'owner-share',
+  'recupero in attesa del pagamento': 'recovery',
+};
+
 export type CloseMissing =
   | { tenantId: string; month: YearMonth; kind: 'rent' | 'forfait'; amount: Cents }
-  | { kind: 'item'; itemType: BillMatch['itemType']; itemId: string };
+  | { kind: 'item'; itemType: BillMatch['itemType']; itemId: string; reason: CloseWaiting };
 
 /**
  * Whether the period can be closed (R5): every rent and flat charge of `months` collected in full
@@ -1019,7 +1036,12 @@ export function canClosePeriod(input: {
   tenancies: Tenancy[];
   payments: Payment[];
   months: YearMonth[];
-  pending: { itemType: BillMatch['itemType']; itemId: string; months: YearMonth[] }[];
+  pending: {
+    itemType: BillMatch['itemType'];
+    itemId: string;
+    months: YearMonth[];
+    reason?: PendingReason;
+  }[];
 }): { ok: boolean; missing: CloseMissing[] } {
   const missing: CloseMissing[] = [];
   for (const row of collectedForfait(input)) {
@@ -1045,6 +1067,13 @@ export function canClosePeriod(input: {
   const waiting = input.pending
     .filter((item) => item.months.some((month) => months.has(month)))
     .sort((a, b) => compareText(a.itemType, b.itemType) || compareText(a.itemId, b.itemId));
-  for (const { itemType, itemId } of waiting) missing.push({ kind: 'item', itemType, itemId });
+  for (const { itemType, itemId, reason } of waiting) {
+    missing.push({
+      kind: 'item',
+      itemType,
+      itemId,
+      reason: reason === undefined ? 'debit' : WAITING[reason],
+    });
+  }
   return { ok: missing.length === 0, missing };
 }

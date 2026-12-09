@@ -92,6 +92,7 @@ import {
   exportExcel,
   loadSettlementData,
   markSent,
+  closeSettlement,
   markSettled,
   saveMessage,
 } from './settlement-data';
@@ -1260,6 +1261,7 @@ export async function showShellDemo(): Promise<void> {
                       }),
             markSent: io === undefined ? none : () => markSent(io, { ...q, on: today }),
             markSettled: io === undefined ? none : (row, on) => markSettled(io, { ...q, row, on }),
+            close: io === undefined ? none : () => closeSettlement(io, q),
             copy: copyText,
             saveMessage:
               io === undefined

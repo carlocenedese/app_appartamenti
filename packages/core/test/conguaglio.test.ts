@@ -1153,12 +1153,38 @@ describe('Step 3e: closing the period and commission', () => {
       canClosePeriod({ tenancies: one, payments, months, pending: [tariDicembre, outside] }),
     ).toEqual({
       ok: false,
-      missing: [{ kind: 'item', itemType: 'instalment', itemId: 'tari-3' }],
+      missing: [{ kind: 'item', itemType: 'instalment', itemId: 'tari-3', reason: 'debit' }],
     });
     expect(canClosePeriod({ tenancies: one, payments, months, pending: [] })).toEqual({
       ok: true,
       missing: [],
     });
+  });
+
+  it('plan 83: a waiting item carries its reason as a code', () => {
+    const payments = [payment('a', '2026-10', 48000), payment('a', '2026-11', 48000)];
+    const pending = [
+      { ...tariDicembre, reason: 'importo diverso' as const },
+      { itemType: 'bill' as const, itemId: 'luce', months, reason: 'da verificare' as const },
+      {
+        itemType: 'instalment' as const,
+        itemId: 'q',
+        months,
+        reason: 'parte della proprietà maggiore della rata' as const,
+      },
+      {
+        itemType: 'instalment' as const,
+        itemId: 'r',
+        months,
+        reason: 'recupero in attesa del pagamento' as const,
+      },
+    ];
+    expect(canClosePeriod({ tenancies: one, payments, months, pending }).missing).toEqual([
+      { kind: 'item', itemType: 'bill', itemId: 'luce', reason: 'unverified' },
+      { kind: 'item', itemType: 'instalment', itemId: 'q', reason: 'owner-share' },
+      { kind: 'item', itemType: 'instalment', itemId: 'r', reason: 'recovery' },
+      { kind: 'item', itemType: 'instalment', itemId: 'tari-3', reason: 'amount-differs' },
+    ]);
   });
 
   it('adds a matched commission to the bill, split like it (R7)', () => {
