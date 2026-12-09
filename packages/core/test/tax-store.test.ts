@@ -686,6 +686,14 @@ describe('loadTaxTable (plan 10, task 3)', () => {
     // The start-of-year warning on the table of its taxpayer (the year of today, R308).
     expect(result.tables[0]).not.toHaveProperty('startOfYear');
     expect(result.tables[1]?.startOfYear).toEqual({ year: '2026', canCopy: false });
+    // The «Tasse» debits of each taxpayer (R-G24): the assigned one, the F24 of an IMU rate.
+    expect(
+      result.tables[0]?.debits?.map((d) => [d.transactionId, d.parts.length, d.imu, d.stale]),
+    ).toEqual([
+      ['tx-ced', 1, false, false],
+      ['tx-imu', 0, true, false],
+    ]);
+    expect(result.tables[1]?.debits).toEqual([]);
     expect(result.tables[0]?.rows.find((r) => r.voce === 'registro')).toEqual({
       voce: 'registro',
       // The payable still to pay beside the assigned payment: never linked by itself (R246).

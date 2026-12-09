@@ -9,6 +9,7 @@ import { commitChange, writesBlocked } from './journal';
 import { payableExpectedItems } from './payables';
 import {
   TAX_DISCREPANCY_TOLERANCE,
+  taxDebits,
   taxTable,
   taxYearWarnings,
   taxpayerOf,
@@ -539,6 +540,7 @@ export async function confirmTaxDiscrepancy(
 export type LoadTaxTableResult =
   | {
       status: 'computed';
+      /** Each with its `debits`. */
       tables: LoadedTaxpayerTable[];
       warnings: TaxYearWarning[];
       /** Every year with a live estimate, an IMU year or a part of a tax payment, newest first. */
@@ -565,6 +567,11 @@ export async function loadTaxTable(
   const classes = (await loadAll(store, 'movementClass', MovementClassSchema)).records;
   const imuYears = (await loadAll(store, 'imuYear', ImuYearSchema)).records;
   const taxPayments = (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records;
+  const expectedItems = payableExpectedItems({
+    payables: (await loadAll(store, 'payable', PayableSchema)).records,
+    transactions,
+    classes,
+  });
   const tables = taxTable({
     year: options.year,
     tolerance: TAX_DISCREPANCY_TOLERANCE,
@@ -580,11 +587,7 @@ export async function loadTaxTable(
     taxPayments,
     contracts: (await loadAll(store, 'contract', ContractSchema)).records,
     rentYears: (await loadAll(store, 'rentYear', RentYearSchema)).records,
-    expectedItems: payableExpectedItems({
-      payables: (await loadAll(store, 'payable', PayableSchema)).records,
-      transactions,
-      classes,
-    }),
+    expectedItems,
     confirmations: (await loadAll(store, 'taxConfirmation', TaxConfirmationSchema)).records,
     recoveries: (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records,
   });
@@ -596,7 +599,17 @@ export async function loadTaxTable(
   ]);
   return {
     status: 'computed',
-    tables: withStartOfYear(tables, warnings),
+    tables: withStartOfYear(tables, warnings).map((table) => ({
+      ...table,
+      debits: taxDebits({
+        year: options.year,
+        apartmentIds: table.apartmentIds,
+        classes,
+        transactions,
+        taxPayments,
+        expectedItems,
+      }),
+    })),
     warnings,
     years: [...years].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0)),
   };

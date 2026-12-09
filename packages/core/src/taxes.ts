@@ -136,6 +136,48 @@ const live = <T extends { deleted?: boolean }>(records: readonly T[]): T[] =>
 const isDebit = (tx: BankTransaction | undefined): tx is BankTransaction =>
   tx !== undefined && tx.booked !== false && tx.amount < 0;
 
+/**
+ * The parts of `payment` still count: on a booked «tasse» debit, they make the whole debit or, on
+ * an F24 that pays an IMU rate, leave the rate a part (R307); `other` is the whole debit, never on
+ * an F24 of a rate (R464). Shared by `taxTable` and `taxDebits`.
+ */
+const paymentHolds = (
+  tx: BankTransaction | undefined,
+  cls: MovementClass | undefined,
+  payment: TaxPayment,
+): boolean => {
+  if (!isDebit(tx) || cls?.kind !== 'tasse') return false;
+  if (payment.other !== undefined) return cls.imu === undefined;
+  const parts = payment.parts.reduce((sum, p) => sum + p.amount, 0);
+  return cls.imu !== undefined ? parts < -tx.amount : parts === -tx.amount;
+};
+
+/**
+ * A live «tasse» class whose booked debit has no tax payment and, unless it pays an IMU rate, no
+ * payable marked paid with it (R303): it waits for its parts.
+ */
+const waitsForParts = (
+  c: MovementClass,
+  tx: BankTransaction | undefined,
+  assigned: ReadonlySet<string>,
+  payableDebits: ReadonlySet<string>,
+): boolean =>
+  c.kind === 'tasse' &&
+  !assigned.has(c.transactionId) &&
+  isDebit(tx) &&
+  (c.imu !== undefined || !payableDebits.has(c.transactionId));
+
+/** The movements of the payables of these apartments marked paid with one (R303). */
+const payableDebitsOf = (
+  items: readonly TaxExpectedItem[] | undefined,
+  mine: ReadonlySet<string>,
+): Set<string> =>
+  new Set(
+    (items ?? []).flatMap((i) =>
+      i.paid?.transactionId !== undefined && mine.has(i.apartmentId) ? [i.paid.transactionId] : [],
+    ),
+  );
+
 /** The same taxpayer typed with other spaces or another Unicode form is one taxpayer. */
 export const taxpayerOf = (a: Apartment): string => a.locatore.trim().normalize('NFC');
 
@@ -250,11 +292,7 @@ export function taxTable(input: TaxTableInput): TaxpayerTable[] {
       if (apartmentId === undefined || !mine.has(apartmentId)) continue;
       // An F24 that also pays an IMU rate is split (plan 17, R307): its parts count here; parts
       // that no longer make the whole debit without an IMU rate are stale.
-      const parts = payment.parts.reduce((sum, p) => sum + p.amount, 0);
-      const valid =
-        isDebit(tx) &&
-        cls?.kind === 'tasse' &&
-        (cls.imu !== undefined ? parts < -tx.amount : parts === -tx.amount);
+      const valid = paymentHolds(tx, cls, payment);
       for (const part of payment.parts.filter((p) => p.year === year)) {
         if (valid) {
           at(part.voce).paid += part.amount;
@@ -265,22 +303,13 @@ export function taxTable(input: TaxTableInput): TaxpayerTable[] {
 
     // A «tasse» debit of the year with no assignment could belong to any of these, unless a
     // payable marked paid with it says what it is (R303).
-    const payableDebits = new Set(
-      (input.expectedItems ?? []).flatMap((i) =>
-        i.paid?.transactionId !== undefined && mine.has(i.apartmentId)
-          ? [i.paid.transactionId]
-          : [],
-      ),
-    );
+    const payableDebits = payableDebitsOf(input.expectedItems, mine);
     const unassigned = classes.some(
       (c) =>
-        c.kind === 'tasse' &&
         c.imu === undefined &&
         c.apartmentId !== undefined &&
         mine.has(c.apartmentId) &&
-        !assigned.has(c.transactionId) &&
-        !payableDebits.has(c.transactionId) &&
-        isDebit(transactions.get(c.transactionId)) &&
+        waitsForParts(c, transactions.get(c.transactionId), assigned, payableDebits) &&
         transactions.get(c.transactionId)?.date.startsWith(`${year}-`) === true,
     );
     if (unassigned) {
@@ -395,10 +424,102 @@ export function taxTable(input: TaxTableInput): TaxpayerTable[] {
   });
 }
 
+/** A «Tasse» debit of a taxpayer, with the parts written on it (plan 53; core since plan 84). */
+export interface TaxDebit {
+  transactionId: string;
+  date: ISODate;
+  /** What left the account, positive. */
+  amount: Cents;
+  /** The apartment of its class (of the movement, for parts with no class any more). */
+  apartmentId: string;
+  /** The words of the bank. */
+  description: string;
+  /** An F24 on an IMU rate: its parts must leave something to the rate (R307). */
+  imu: boolean;
+  /** An F24 with no rate: once it has parts it cannot go on one. */
+  f24: boolean;
+  parts: TaxPayment['parts'];
+  /** It pays something else: why (no parts, R464). */
+  other?: string;
+  /** Of an F24 on an IMU rate: whose its parts are, as typed. */
+  shares: NonNullable<TaxPayment['shares']>;
+  /** The parts no longer count (`stale-assignment`). */
+  stale: boolean;
+  /** No longer a booked «tasse» debit: no parts are taken for it. */
+  gone: boolean;
+}
+
+/**
+ * The «Tasse» debits of `year` of the apartments of one taxpayer, newest first (R-G24): without a
+ * tax payment those `taxTable` flags as `unassigned-tax-movement`, plus the F24s on an IMU rate
+ * (they may be split); with one, those whose parts it counts or calls stale, by the day of the
+ * debit or the year of a part. A payment whose movement is deleted is not listed.
+ */
+export function taxDebits(input: {
+  year: string;
+  apartmentIds: readonly string[];
+  classes: MovementClass[];
+  transactions: BankTransaction[];
+  taxPayments: TaxPayment[];
+  expectedItems?: TaxExpectedItem[];
+}): TaxDebit[] {
+  const { year } = input;
+  const mine = new Set(input.apartmentIds);
+  const transactions = new Map(live(input.transactions).map((t) => [t.id, t]));
+  const classOf = new Map(live(input.classes).map((c) => [c.transactionId, c]));
+  const paymentOf = new Map(live(input.taxPayments).map((p) => [p.transactionId, p]));
+  const assigned = new Set(paymentOf.keys());
+  const payableDebits = payableDebitsOf(input.expectedItems, mine);
+  const ids = new Set([
+    ...paymentOf.keys(),
+    ...[...classOf.values()].filter((c) => c.kind === 'tasse').map((c) => c.transactionId),
+  ]);
+  return [...ids]
+    .flatMap((id): TaxDebit[] => {
+      const tx = transactions.get(id);
+      if (tx === undefined) return [];
+      const cls = classOf.get(id);
+      const payment = paymentOf.get(id);
+      const apartmentId =
+        payment !== undefined ? (cls?.apartmentId ?? tx.apartmentId) : cls?.apartmentId;
+      if (apartmentId === undefined || !mine.has(apartmentId)) return [];
+      const parts = payment?.parts ?? [];
+      if (!tx.date.startsWith(`${year}-`) && !parts.some((p) => p.year === year)) return [];
+      if (
+        payment === undefined &&
+        (cls === undefined || !waitsForParts(cls, tx, assigned, payableDebits))
+      ) {
+        return [];
+      }
+      const imu = cls?.imu !== undefined;
+      return [
+        {
+          transactionId: id,
+          date: tx.date as ISODate,
+          amount: cents(Math.abs(tx.amount)),
+          apartmentId,
+          description: tx.description,
+          imu,
+          f24: cls?.f24 === true && !imu,
+          parts: [...parts],
+          ...(payment?.other === undefined ? {} : { other: payment.other }),
+          shares: [...(payment?.shares ?? [])],
+          stale: payment !== undefined && !paymentHolds(tx, cls, payment),
+          gone: !(isDebit(tx) && cls?.kind === 'tasse'),
+        },
+      ];
+    })
+    .sort((a, b) =>
+      a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.transactionId < b.transactionId ? -1 : 1,
+    );
+}
+
 /** A table with the start-of-year warning of its taxpayer, as `loadTaxTable` gives it (plan 84). */
 export interface LoadedTaxpayerTable extends TaxpayerTable {
   /** The warning of its taxpayer: always about the year of `today` (R308). */
   startOfYear?: Omit<TaxYearWarning, 'apartmentIds'>;
+  /** Its «Tasse» debits of the year (`taxDebits`, R-G24); absent where not read. */
+  debits?: TaxDebit[];
 }
 
 /** Each table with the warning of its taxpayer: both group the live apartments by taxpayer. */

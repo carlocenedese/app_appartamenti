@@ -5,19 +5,15 @@
  * The writes (plan 44) are the core's too, only for the items typed by hand.
  */
 import {
-  AccountSchema,
   ApartmentSchema,
-  BankTransactionSchema,
   ImuYearSchema,
   InstalmentSchema,
-  MovementClassSchema,
   PayableSchema,
-  TaxPaymentSchema,
   UnreadableRecordsError,
   assignImuF24,
   loadAll,
+  loadImuF24sToAssign,
   loadScadenzario,
-  planOutgoing,
   repeatPayable,
   savePayable,
   setImuYear,
@@ -26,6 +22,7 @@ import {
 import type {
   Cents,
   ISODate,
+  ImuF24ToAssign,
   ImuYear,
   Instalment,
   Payable,
@@ -105,63 +102,14 @@ export const imuYearsView = (records: readonly ImuYear[]): ImuYearView[] =>
         })),
     }));
 
-/** An F24 that waits for its IMU rate (plan 52): a movement, said by day, amount and account. */
-export interface F24View {
-  transactionId: string;
-  date: ISODate;
-  /** What was paid: the debit without its sign. */
-  amount: Cents;
-  /** The apartment of the account it left from: only a rate of its group takes it. */
-  apartmentId: string;
-  /** The words of the bank: two F24s of one day and amount differ by them. */
-  description: string;
-}
+/** An F24 that waits for its IMU rate (plan 52): read by the core (`loadImuF24sToAssign`). */
+export type F24View = ImuF24ToAssign;
 
-/**
- * The movements `assignImuF24` takes, as the core tells them: an F24 proposed and not confirmed,
- * or one confirmed for the apartment of its account, by hand and without a rate; not one that
- * already pays an item typed by hand or a tax (the command refuses those). Newest first.
- */
+/** The movements `assignImuF24` takes, as the core lists them (plan 84, R-G23). Newest first. */
 async function f24sToAssign(store: Store): Promise<F24View[]> {
-  // Deleted accounts too, as the core reads them: the money did move.
-  const accounts = (await loadAll(store, 'account', AccountSchema, { includeDeleted: true }))
-    .records;
-  const payerOf = (accountId: string | undefined) =>
-    accounts.find((a) => a.id === accountId)?.apartmentId;
-  const confirmed = new Set(
-    (await loadAll(store, 'movementClass', MovementClassSchema)).records
-      .filter((c) => c.f24 === true && c.imu === undefined && c.ruleId === undefined)
-      .map((c) => `${c.transactionId}\u0000${c.apartmentId ?? ''}`),
-  );
-  const proposed = new Set(
-    (await planOutgoing(store)).proposals
-      .filter((p) => p.step === 'f24')
-      .map((p) => p.transactionId),
-  );
-  const used = new Set([
-    ...(await loadAll(store, 'payable', PayableSchema)).records.flatMap(
-      (p) => p.paid?.transactionId ?? [],
-    ),
-    ...(await loadAll(store, 'taxPayment', TaxPaymentSchema)).records.map((p) => p.transactionId),
-  ]);
-  return (await loadAll(store, 'transaction', BankTransactionSchema)).records
-    .flatMap((t) => {
-      const apartmentId = payerOf(t.accountId);
-      return apartmentId !== undefined &&
-        !used.has(t.id) &&
-        (proposed.has(t.id) || confirmed.has(`${t.id}\u0000${apartmentId}`))
-        ? [
-            {
-              transactionId: t.id,
-              date: t.date as ISODate,
-              amount: -t.amount as Cents,
-              apartmentId,
-              description: t.description,
-            },
-          ]
-        : [];
-    })
-    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const result = await loadImuF24sToAssign(store);
+  // The page reads the payables first: a folder to check is refused there already.
+  return result.status === 'computed' ? result.f24s : [];
 }
 
 export type PayablesData =
