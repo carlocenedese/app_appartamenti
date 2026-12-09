@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listApartmentFiles, recordPath, recordSchemas } from '../src/index';
+import { APARTMENT_FILE_LIMITS, listApartmentFiles, recordPath, recordSchemas } from '../src/index';
 import type { RecordKind } from '../src/index';
 import { MemoryStore } from './helpers/memory-store';
 
@@ -40,6 +40,8 @@ describe('listApartmentFiles', () => {
       'Uno/.DS_Store',
       'Affitti/ricevuta.pdf',
       'Affitti/Vecchi_archivio/vecchio.pdf',
+      // A numbered folder is archived by its whole name (review I3).
+      'Uno/08.Vecchie_archivio/x.pdf',
       'Due/nota.txt',
       'Altro/fuori.pdf',
     ]) {
@@ -75,5 +77,36 @@ describe('listApartmentFiles', () => {
     store.putRaw('Uno/1/2/3/4/5/quinto.pdf', 'x');
     expect((await listApartmentFiles(store)).map((f) => f.name)).toEqual(['quarto.pdf']);
     expect(await listApartmentFiles(new MemoryStore())).toEqual([]);
+  });
+
+  it('stops the walk at the files and folders it may read (review I1)', async () => {
+    expect(APARTMENT_FILE_LIMITS).toEqual({ depth: 4, folders: 300, files: 2000 });
+    const store = new MemoryStore();
+    await put(store, 'apartment', apartment('a1', 'Uno'));
+    for (let i = 0; i < 2001; i += 1) store.putRaw(`Uno/f${String(i).padStart(4, '0')}.pdf`, 'x');
+    store.putRaw('Uno/Sotto/g.pdf', 'x');
+    const read: string[] = [];
+    const counting = Object.assign(Object.create(store) as MemoryStore, {
+      list: (dir: string) => {
+        read.push(dir);
+        return store.list(dir);
+      },
+      listFolders: (dir: string) => {
+        read.push(`${dir}/`);
+        return store.listFolders(dir);
+      },
+    });
+    const found = await listApartmentFiles(counting);
+    expect(found).toHaveLength(2000);
+    expect(found.at(-1)?.name).toBe('f1999.pdf');
+    // Full after the first folder: its folders are never asked for, nor read.
+    expect(read.filter((d) => d.startsWith('Uno'))).toEqual(['Uno']);
+
+    const few = new MemoryStore();
+    await put(few, 'apartment', apartment('a1', 'Uno'));
+    for (const path of ['Uno/a/1.pdf', 'Uno/b/2.pdf', 'Uno/c/3.pdf']) few.putRaw(path, 'x');
+    expect(
+      (await listApartmentFiles(few, { depth: 4, folders: 3, files: 10 })).map((f) => f.name),
+    ).toEqual(['1.pdf', '2.pdf']);
   });
 });

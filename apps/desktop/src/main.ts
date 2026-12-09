@@ -54,7 +54,17 @@ const seedFiles = import.meta.glob<unknown>('../../../python/seed-profiles/*.jso
 });
 
 // First start, still being built: reached only with #primo-avvio in development builds.
-if (import.meta.env.DEV && typeof document !== 'undefined' && location.hash === '#primo-avvio') {
+// `#primo-avvio-altra`: «Scegli un'altra cartella» of the Home (plan 85), on the choice of a folder.
+const firstRunHash = ['#primo-avvio', '#primo-avvio-altra'];
+if (
+  import.meta.env.DEV &&
+  typeof document !== 'undefined' &&
+  firstRunHash.includes(location.hash)
+) {
+  const backHome = (): void => {
+    location.hash = '#/home';
+    location.reload();
+  };
   void Promise.all([
     import('./first-run'),
     import('./machine-settings'),
@@ -76,9 +86,9 @@ if (import.meta.env.DEV && typeof document !== 'undefined' && location.hash === 
       // Back to the frame, which reads the folder just chosen (plan 85, «Scegli un'altra cartella»).
       onReady: () => {
         main.replaceChildren(document.createTextNode('Cartella pronta.'));
-        location.hash = '#/home';
-        location.reload();
+        backHome();
       },
+      ...(location.hash === '#primo-avvio-altra' ? { otherFolder: { onBack: backHome } } : {}),
     });
   });
 }

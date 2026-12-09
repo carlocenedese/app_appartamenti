@@ -41,6 +41,11 @@ export interface FirstRunInput {
   onReady: (ready: { folder: string; userId: string; store: Store }) => void;
   presenceEveryMinutes?: number;
   presenceWindowMinutes?: number;
+  /**
+   * «Scegli un'altra cartella» of the Home (plan 85): start on the choice of a folder, never
+   * opening the saved one; the saved folder changes only when another group folder opens.
+   */
+  otherFolder?: { onBack: () => void };
 }
 
 const APP = { version: CORE_VERSION, schemaVersion: DATA_FORMAT };
@@ -177,12 +182,17 @@ export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop:
       },
       true,
     );
+    const { otherFolder } = input;
     show(
       'Unisciti a un gruppo',
       el('p', '', 'Scegli la cartella condivisa che contiene già il gruppo.'),
       error,
       choose,
       link('Crea gruppo', showCreate),
+      // Nothing was changed yet: the folder of before is still the one saved.
+      ...(otherFolder === undefined
+        ? []
+        : [link('Torna alla cartella di prima', otherFolder.onBack)]),
     );
   }
 
@@ -374,6 +384,7 @@ export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop:
     };
   }
 
-  void load().then((s) => (s.folder === undefined ? showCreate() : open(s.folder)));
+  if (input.otherFolder !== undefined) showJoin();
+  else void load().then((s) => (s.folder === undefined ? showCreate() : open(s.folder)));
   return { stop: () => stopPresence() };
 }

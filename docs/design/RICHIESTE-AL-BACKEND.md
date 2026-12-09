@@ -285,7 +285,7 @@ Chiesto il 3 dicembre 2026 (piano 59, R452).
 - **Movimenti** (lettura pronta, R506: `listMovements`; Cerca non la usa ancora e `loadMovements` fa ancora la prova, che serve alle proposte): una lettura dei movimenti senza una prova di riconciliazione (oggi `loadMovements` ne fa una ogni volta).
 - **La singola voce**: un indirizzo per una scadenza o per una bolletta, anche di un periodo finito.
 - Priorità: bassa
-- Risposta del coordinatore: (fatto in parte, R510: «File», con `listApartmentFiles`, e «Movimenti», con `listMovements`; l'indirizzo di un movimento dipende dal suo uso. Resta l'indirizzo della singola scadenza o bolletta.)
+- Risposta del coordinatore: (fatto in parte, R510: «File», con `listApartmentFiles`, e «Movimenti», con `listMovements`, senza le righe in sospeso superate; l'indirizzo di un movimento dipende dal suo uso. Restano l'indirizzo della singola scadenza o bolletta e se gli esclusi vanno in Cerca, domanda a user1.)
 
 ## R-G29 Excel (13)
 

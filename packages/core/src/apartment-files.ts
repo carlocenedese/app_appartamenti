@@ -22,31 +22,39 @@ export interface ApartmentFile {
   folder: 'own' | 'rent' | 'bills';
 }
 
-// shortcut: four folders down and 2000 files per apartment at most, read at each opening of
-// «Cerca»; raise them if an apartment ever holds more.
-const MAX_DEPTH = 4;
-const MAX_FILES = 2000;
+// shortcut: four folders down, 300 folders and 2000 files per apartment at most; the walk stops
+// there. Raise them if an apartment ever holds more.
+export const APARTMENT_FILE_LIMITS = { depth: 4, folders: 300, files: 2000 } as const;
 
-const hidden = (name: string): boolean =>
-  name.startsWith('.') || name === '_app' || isArchived(name);
+// A folder is archived by its whole name (`08.Vecchie_archivio`): it has no extension to drop.
+const archivedFolder = (name: string): boolean => /_archivio(?: \(\d+\))?$/i.test(name);
+const hiddenFile = (name: string): boolean => name.startsWith('.') || isArchived(name);
+const hiddenFolder = (name: string): boolean =>
+  name.startsWith('.') || name === '_app' || archivedFolder(name);
 
 /**
  * The files of the live apartments, by apartment and path. A folder named by two of them (or
  * twice by one) is read once; a file is listed once per apartment, under the first of its
- * folders in the order own, rent, bills. Missing folders give nothing.
+ * folders in the order own, rent, bills. Missing folders give nothing. The walk of an apartment
+ * stops at `limits` (folders read, files found), and goes `limits.depth` folders down.
  */
-export async function listApartmentFiles(store: FolderListingStore): Promise<ApartmentFile[]> {
+export async function listApartmentFiles(
+  store: FolderListingStore,
+  limits: { depth: number; folders: number; files: number } = APARTMENT_FILE_LIMITS,
+): Promise<ApartmentFile[]> {
   const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
   const templates = (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records;
-  const read = new Map<string, Promise<{ files: string[]; folders: string[] }>>();
-  const folderOf = (dir: string) => {
-    let found = read.get(dir);
+  const filesIn = new Map<string, Promise<string[]>>();
+  const foldersIn = new Map<string, Promise<string[]>>();
+  const once = (
+    cache: Map<string, Promise<string[]>>,
+    dir: string,
+    read: () => Promise<string[]>,
+  ) => {
+    let found = cache.get(dir);
     if (found === undefined) {
-      found = Promise.all([store.list(dir), store.listFolders(dir)]).then(([files, folders]) => ({
-        files: files.filter((n) => !hidden(n)),
-        folders: folders.filter((n) => !hidden(n)),
-      }));
-      read.set(dir, found);
+      found = read();
+      cache.set(dir, found);
     }
     return found;
   };
@@ -59,19 +67,28 @@ export async function listApartmentFiles(store: FolderListingStore): Promise<Apa
       ['bills', template?.billsFolder],
     ];
     const seen = new Set<string>();
+    let folders = 0;
+    const full = (): boolean => seen.size >= limits.files || folders >= limits.folders;
     for (const [folder, root] of roots) {
       if (root === undefined) continue;
       const queue: [string, number][] = [[root, 0]];
-      for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+      for (let next = queue.shift(); next !== undefined && !full(); next = queue.shift()) {
         const [dir, depth] = next;
-        const { files, folders } = await folderOf(dir);
+        folders += 1;
+        const files = (await once(filesIn, dir, () => store.list(dir))).filter(
+          (n) => !hiddenFile(n),
+        );
         for (const name of files) {
           const path = `${dir}/${name}`;
-          if (seen.has(path) || seen.size >= MAX_FILES) continue;
+          if (seen.has(path)) continue;
+          if (seen.size >= limits.files) break;
           seen.add(path);
           out.push({ apartmentId: apartment.id, path, name, folder });
         }
-        if (depth < MAX_DEPTH) for (const sub of folders) queue.push([`${dir}/${sub}`, depth + 1]);
+        if (depth >= limits.depth || full()) continue;
+        for (const sub of await once(foldersIn, dir, () => store.listFolders(dir))) {
+          if (!hiddenFolder(sub)) queue.push([`${dir}/${sub}`, depth + 1]);
+        }
       }
     }
   }

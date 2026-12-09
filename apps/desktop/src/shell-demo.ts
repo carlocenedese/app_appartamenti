@@ -616,6 +616,7 @@ export async function showShellDemo(): Promise<void> {
   // The movements and the files of «Cerca» (plan 85): only from a folder.
   let movementsFound: (() => Promise<SearchEntry[]>) | undefined;
   let filesFound: (() => Promise<SearchEntry[]>) | undefined;
+  let filesRead: Promise<SearchEntry[]> | undefined;
   let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
@@ -705,7 +706,12 @@ export async function showShellDemo(): Promise<void> {
     settingsPage = () => loadSettingsPage(store, userId);
     records = () => recordEntries(store, now().today as ISODate);
     movementsFound = () => movementEntries(store);
-    filesFound = () => fileEntries(store);
+    // The walk of the folders is kept while Robin is open, until the data are read again.
+    filesFound = () =>
+      (filesRead ??= fileEntries(store).catch((error: unknown) => {
+        filesRead = undefined;
+        throw error;
+      }));
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
     assess = () => assessFolder(store);
@@ -766,7 +772,12 @@ export async function showShellDemo(): Promise<void> {
     if (held && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       search();
-    } else if (isSidebarKey(event, onMac()) && sidebarControl !== undefined) {
+    } else if (
+      isSidebarKey(event, onMac()) &&
+      sidebarControl !== undefined &&
+      // Not under a dialog (Cerca, a panel): the bar behind it would change unseen.
+      document.querySelector('dialog[open], [aria-modal="true"]') === null
+    ) {
       event.preventDefault();
       sidebarControl.step();
     }
@@ -2370,7 +2381,7 @@ export async function showShellDemo(): Promise<void> {
         ...(onDisk
           ? {
               onOtherFolder: () => {
-                location.hash = '#primo-avvio';
+                location.hash = '#primo-avvio-altra';
                 location.reload();
               },
             }
@@ -2378,6 +2389,8 @@ export async function showShellDemo(): Promise<void> {
       };
     };
     home = { kind: 'loading' };
+    // Every reading again reads the files of «Cerca» again too, when it next opens.
+    filesRead = undefined;
     try {
       redraw(retry);
     } catch (error) {
@@ -2386,6 +2399,15 @@ export async function showShellDemo(): Promise<void> {
       throw error;
     }
     loading = true;
+    // «Operazioni recenti» of the Home (plan 85): the Home does not wait for the journal; the
+    // block comes when it is read. A journal that does not read: no block.
+    void operations(RECENT_SHOWN)
+      .catch(() => undefined)
+      .then((latest) => {
+        if (turn !== loads) return;
+        recent = latest;
+        if (parseRoute(location.hash).page === 'home') redraw();
+      });
     // Whatever the folder threw counts as unreachable; no detail is shown or logged, it may hold
     // paths.
     // A folder that cannot be assessed gets a banner that says so; the Home says what it read.
@@ -2395,14 +2417,11 @@ export async function showShellDemo(): Promise<void> {
         (found): ReadOnlyReason[] | undefined => found,
         () => undefined,
       ),
-      // «Operazioni recenti» of the Home (plan 85); a journal that does not read: no block.
-      operations(RECENT_SHOWN).catch(() => undefined),
-    ]).then(([result, found, latest]) => {
+    ]).then(([result, found]) => {
       if (turn !== loads) return; // a newer load is on its way
       loading = false;
       reasons = found ?? [];
       assessFailed = found === undefined;
-      recent = latest;
       try {
         if (result.status === 'loaded') {
           home = { kind: 'ready', model: homeModel(result) };
