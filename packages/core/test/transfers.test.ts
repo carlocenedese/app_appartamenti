@@ -156,7 +156,7 @@ describe('reconcileTransfers: the legs (plan 3c, task 5)', () => {
     ]);
   });
 
-  it('never a transfer: a supplier, a wrong check digit, a name alone, its own account', () => {
+  it('never a transfer: a supplier, a wrong check digit, a name with no holder known, its own account', () => {
     const result = run([
       tx('supplier', 'acc-app-b', '2027-04-02', -20000, SUPPLIER),
       // The IBAN of Appartamento A with a check digit changed: not valid, so never an own account.
