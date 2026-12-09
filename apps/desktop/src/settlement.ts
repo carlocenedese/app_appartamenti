@@ -140,8 +140,8 @@ function closeHref(state: Ready, line: CloseLine): string | undefined {
 
 /**
  * «Chiudi il conguaglio» on a period over (plan 83): a confirmation first, because the closing
- * cannot be undone from Robin yet; closed, the data are read again; refused, the list of what is
- * missing below, each line a link where it can be fixed.
+ * fixes the amounts until «Riapri il conguaglio» (plan 88); closed, the data are read again;
+ * refused, the list of what is missing below, each line a link where it can be fixed.
  */
 function closeButton(state: Ready, note: HTMLElement): HTMLElement {
   const { actions } = state;

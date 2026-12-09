@@ -208,8 +208,9 @@ export async function addBill(
         : await copiedOrUndone(io, apartment, result, pdf, place?.copies ?? []);
     if (failed !== undefined) return { ok: false, text: failed };
     const done = pdf === undefined ? 'Bolletta aggiunta.' : 'Bolletta aggiunta con il suo PDF.';
-    // Addendum (user1): shown in the period its months touch; a closed one takes a new bill into
-    // its supplementary settlement (R344); outside every period, in «Storico» with a warning.
+    // Addendum (user1): opened on a period its months touch (plan 88: listed in each); a closed
+    // one takes a new bill into its supplementary settlement (R344); outside every period, in
+    // «Storico» with a warning.
     const periods = await apartmentPeriods(io.store, apartmentId);
     const period = billPeriod(periods, result.bill, current);
     // Every closed period its months touch; none for a bill out of the conguaglio (review A-M1).

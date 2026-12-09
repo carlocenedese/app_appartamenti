@@ -292,9 +292,10 @@ const touchesPeriod = (p: Pick<PeriodChoice, 'from' | 'to'>, bill: Months) =>
   p.from <= month(bill.periodEnd) && p.to >= month(bill.periodStart);
 
 /**
- * Plan 87, addendum (user1, 8 Dec 2026): the settlement period a bill is shown in. Its months
- * touch it, as `billsList` and the closed-period guard read it: `current` when they touch it,
- * else the latest period they touch; `undefined` outside every period (then it is in Storico).
+ * Plan 87, addendum (user1, 8 Dec 2026): the settlement period Bollette opens after a bill is
+ * added (plan 88: the bill is listed in every period its months touch, as `billsList` and the
+ * closed-period guard read it): `current` when they touch it, else the latest period they touch;
+ * `undefined` outside every period (then it is in Storico).
  */
 export function billPeriod(
   periods: readonly Pick<PeriodChoice, 'label' | 'from' | 'to'>[],
