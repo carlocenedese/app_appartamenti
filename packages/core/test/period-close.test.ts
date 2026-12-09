@@ -101,6 +101,17 @@ describe('closePeriod and loadPeriodClosing (R5)', () => {
     });
   });
 
+  it('plan 83: a bill no statement covers holds it open as «da verificare», a code (B1)', async () => {
+    const store = await setUp();
+    const agosto = bill('b-ago', '2026-08-01', '2026-08-31', 4000);
+    await put(store, 'bill', agosto);
+    expect(await closePeriod(store, QUERY, 'p1', clock, ids('c'))).toEqual({
+      status: 'refused',
+      reason: 'cannot-close',
+      missing: [{ kind: 'item', itemType: 'bill', itemId: 'b-ago', reason: 'unverified' }],
+    });
+  });
+
   it('closes with the snapshot, refuses a second close, and the undo opens it again', async () => {
     const store = await setUp();
     const closed = await closePeriod(store, QUERY, 'p1', clock, ids('c'));
