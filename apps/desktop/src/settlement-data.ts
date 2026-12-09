@@ -574,7 +574,8 @@ export function closeLines(
         text:
           bill === undefined
             ? `Una bolletta: ${why}.`
-            : `Bolletta ${BILL_WORDS[bill.category]} dal ${day(bill.periodStart)} al ${day(bill.periodEnd)}: ${why}.`,
+            : // Supplier and amount: two bills of one type and period are told apart.
+              `Bolletta ${BILL_WORDS[bill.category]} ${bill.supplier} di ${formatEuro(bill.amount)} dal ${day(bill.periodStart)} al ${day(bill.periodEnd)}: ${why}.`,
         target: { tab: 'bollette' },
       };
     }

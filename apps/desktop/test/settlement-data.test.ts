@@ -557,7 +557,7 @@ describe('loadSettlementData', () => {
           target: { tenantId: 't1' },
         },
         {
-          text: "Bolletta dell'acqua dal 01/08/2026 al 31/08/2026: in attesa di pagamento.",
+          text: "Bolletta dell'acqua Fornitore Acqua di € 60,00 dal 01/08/2026 al 31/08/2026: in attesa di pagamento.",
           target: { tab: 'bollette' },
         },
       ],
@@ -813,6 +813,31 @@ describe('closeLines (plan 83)', () => {
         target: { tab: 'bollette' },
       },
       { text: 'Una rata: in attesa di pagamento.' },
+    ]);
+  });
+});
+
+describe('closeLines, the bills (prova app)', () => {
+  const bill = (id: string, supplier: string, amount: number) => ({
+    id,
+    category: 'elettricita',
+    supplier,
+    amount,
+    periodStart: '2026-02-01',
+    periodEnd: '2026-02-28',
+  });
+  const input = {
+    tenants: [],
+    bills: [bill('b1', 'Luce Alfa', 6700), bill('b2', 'Luce Beta', 12345)],
+    instalments: [],
+  } as unknown as Pick<ExcelInput, 'tenants' | 'bills' | 'instalments'>;
+  const waiting = (itemId: string) =>
+    ({ kind: 'item', itemType: 'bill', itemId, reason: 'debit' }) as CloseMissing;
+
+  it('tells two bills of one type and period apart by supplier and amount', () => {
+    expect(closeLines([waiting('b1'), waiting('b2')], input).map((l) => l.text)).toEqual([
+      'Bolletta della luce Luce Alfa di € 67,00 dal 01/02/2026 al 28/02/2026: in attesa di pagamento.',
+      'Bolletta della luce Luce Beta di € 123,45 dal 01/02/2026 al 28/02/2026: in attesa di pagamento.',
     ]);
   });
 });
