@@ -253,14 +253,17 @@ export function shortNames(names: readonly string[]): string[] {
 }
 
 /**
- * «Marco e Sofia», «Marco, Sofia e Luca»: the first names of the tenants (`shortNames`), each
- * followed by its `note`.
+ * «Marco e Sofia», «Marco, Sofia e Luca»: the first names of the tenants, decided by `shortNames`
+ * over `among` (all the names shown side by side; a name not in it is said whole), each followed
+ * by its `note`.
  */
 export function namesList(
   names: readonly string[],
-  note: (name: string) => string = () => '',
+  more: { note?: (name: string) => string; among?: readonly string[] } = {},
 ): string {
-  const first = shortNames(names).map((short, i) => `${short}${note(names[i] ?? '')}`);
+  const among = more.among ?? names;
+  const short = shortNames(among);
+  const first = names.map((n) => `${short[among.indexOf(n)] ?? n}${more.note?.(n) ?? ''}`);
   return first.length <= 1
     ? (first[0] ?? '')
     : `${first.slice(0, -1).join(', ')} e ${first.at(-1) ?? ''}`;

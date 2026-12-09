@@ -313,11 +313,13 @@ function box(view: SettlementView, annual: boolean): HTMLElement {
   );
   const second = el('div', 'settlement-figures');
   const { toReceive, toReturn } = view;
+  // First names only when no two tenants of the period share one, across both figures.
+  const among = view.rows.map((r) => r.name);
   second.append(
     figure(
       'Da ricevere',
       formatEuro(toReceive.amount),
-      toReceive.names.length === 0 ? 'nessuno' : `da ${namesList(toReceive.names)}`,
+      toReceive.names.length === 0 ? 'nessuno' : `da ${namesList(toReceive.names, { among })}`,
     ),
     figure(
       'Da restituire',
@@ -325,11 +327,13 @@ function box(view: SettlementView, annual: boolean): HTMLElement {
       toReturn.names.length === 0
         ? 'nessuno'
         : toReturn.deposit.length === toReturn.names.length
-          ? `${toWhom(namesList(toReturn.names))}, con la caparra`
+          ? `${toWhom(namesList(toReturn.names, { among }))}, con la caparra`
           : toWhom(
-              namesList(toReturn.names, (n) =>
-                toReturn.deposit.includes(n) ? '\u00a0(con\u00a0la\u00a0caparra)' : '',
-              ),
+              namesList(toReturn.names, {
+                among,
+                note: (n) =>
+                  toReturn.deposit.includes(n) ? '\u00a0(con\u00a0la\u00a0caparra)' : '',
+              }),
             ),
     ),
   );

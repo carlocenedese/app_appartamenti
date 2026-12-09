@@ -139,6 +139,21 @@ describe('renderSettlement', () => {
     expect(texts('.settlement-box .figure-label')).toContain(
       'a Prova 4\u00a0(con\u00a0la\u00a0caparra) e Prova 5',
     );
+    // One to receive from, one to pay back, of one first name: decided over all the tenants.
+    draw({
+      toReceive: { amount: c(100), names: ['Prova 2'] },
+      toReturn: { amount: c(200), names: ['Prova 3'], deposit: [] },
+      rows: [row({ tenantId: 't2', name: 'Prova 2' }), row({ tenantId: 't3', name: 'Prova 3' })],
+    });
+    expect(texts('.settlement-box .figure-label')).toContain('da Prova 2');
+    expect(texts('.settlement-box .figure-label')).toContain('a Prova 3');
+    // Different first names keep the short ones.
+    draw({
+      toReceive: { amount: c(100), names: ['Marco T.'] },
+      toReturn: { amount: c(200), names: ['Anna V.'], deposit: [] },
+    });
+    expect(texts('.settlement-box .figure-label')).toContain('da Marco');
+    expect(texts('.settlement-box .figure-label')).toContain('ad Anna');
   });
 
   it('draws a row for each tenant with its sign, the total and the details on demand', () => {
