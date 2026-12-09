@@ -388,8 +388,36 @@ describe('renderSettlement', () => {
     expect(actions.period).toHaveBeenCalledWith('2026-27');
   });
 
+  const provisional = { step: { state: 'provisional' as const } };
+  const confirmClose = () => {
+    const confirm = outlet.querySelector<HTMLButtonElement>('.close-panel .btn-primary');
+    if (confirm === null) throw new Error('no confirmation');
+    confirm.click();
+  };
+
+  it('plan 83: «Chiudi il conguaglio» asks first, says what it does, and Esc or Annulla cancel', () => {
+    draw(provisional);
+    button('Chiudi il conguaglio').click();
+    expect(actions.close).not.toHaveBeenCalled();
+    expect(texts('.close-panel h2')).toEqual(['Chiudere il conguaglio · Annualità 2025-26?']);
+    expect(texts('.close-panel p')).toEqual([
+      'Robin fissa il calcolo di oggi: gli importi di questo conguaglio non cambiano più. Presenze, contratti, bollette, rate e pagamenti del periodo (tranne la caparra) che ci sono già non si possono più modificare né cancellare; le bollette e le rate che arrivano dopo vanno nel conguaglio supplementare.',
+      'Per ora la chiusura non si può annullare da Robin.',
+    ]);
+    expect(texts('.close-panel button')).toEqual(['Annulla', 'Chiudi il conguaglio']);
+    expect(document.activeElement).toBe(outlet.querySelector('.close-panel h2'));
+    outlet
+      .querySelector('.close-panel')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(outlet.querySelector('.close-panel')).toBeNull();
+    expect(document.activeElement).toBe(button('Chiudi il conguaglio'));
+    button('Chiudi il conguaglio').click();
+    button('Annulla').click();
+    expect(outlet.querySelector('.close-panel')).toBeNull();
+    expect(actions.close).not.toHaveBeenCalled();
+  });
+
   it('plan 83: «Chiudi il conguaglio» only on a period over; a refusal is a list of links', async () => {
-    const provisional = { step: { state: 'provisional' as const } };
     draw(provisional);
     actions.close.mockReturnValueOnce(
       Promise.resolve({
@@ -401,23 +429,35 @@ describe('renderSettlement', () => {
             target: { tenantId: 't1' },
           },
           { text: 'Bolletta della luce: in attesa.', target: { tab: 'bollette' } },
-          { text: 'Rata 3 della TARI: in attesa.' },
+          { text: 'Rata 2 del condominio: importo diverso.', target: { tab: 'condominio' } },
+          { text: 'Rata 3 della TARI: in attesa.', target: { page: 'scadenze' } },
+          { text: 'Una rata: in attesa.' },
         ],
       }),
     );
     button('Chiudi il conguaglio').click();
+    confirmClose();
     await flush();
+    expect(actions.close).toHaveBeenCalledOnce();
     expect(actions.toast).not.toHaveBeenCalled();
     expect(actions.reload).not.toHaveBeenCalled();
+    expect(outlet.querySelector('.close-panel')).toBeNull();
     expect(texts('.settlement-refusal p')).toEqual(['Il conguaglio non si può ancora chiudere:']);
     expect(texts('.settlement-refusal li')).toEqual([
       'Affitto di settembre 2026 di Marco T.: mancano € 400,00.',
       'Bolletta della luce: in attesa.',
+      'Rata 2 del condominio: importo diverso.',
       'Rata 3 della TARI: in attesa.',
+      'Una rata: in attesa.',
     ]);
     expect(
       [...outlet.querySelectorAll('.settlement-refusal a')].map((a) => a.getAttribute('href')),
-    ).toEqual(['#/appartamenti/a1/inquilini/t1', '#/appartamenti/a1/bollette']);
+    ).toEqual([
+      '#/appartamenti/a1/inquilini/t1',
+      '#/appartamenti/a1/bollette',
+      '#/appartamenti/a1/condominio',
+      '#/scadenze',
+    ]);
     expect(document.activeElement).toBe(outlet.querySelector('.settlement-refusal'));
     expect(button('Chiudi il conguaglio').disabled).toBe(false);
 
@@ -431,12 +471,24 @@ describe('renderSettlement', () => {
       }),
     );
     button('Chiudi il conguaglio').click();
+    confirmClose();
     await flush();
     expect(outlet.querySelectorAll('.settlement-refusal a')).toHaveLength(0);
 
+    // A refusal of one sentence goes to the toast.
+    actions.close.mockReturnValueOnce(
+      Promise.resolve({ ok: false, text: 'Il conguaglio è già chiuso.' }),
+    );
     button('Chiudi il conguaglio').click();
+    confirmClose();
     await flush();
-    expect(actions.toast).toHaveBeenCalledWith('Conguaglio chiuso.');
+    expect(actions.toast).toHaveBeenLastCalledWith('Il conguaglio è già chiuso.');
+    expect(actions.reload).not.toHaveBeenCalled();
+
+    button('Chiudi il conguaglio').click();
+    confirmClose();
+    await flush();
+    expect(actions.toast).toHaveBeenLastCalledWith('Conguaglio chiuso.');
     expect(actions.reload).toHaveBeenCalledOnce();
 
     // A period still running, or closed: no button.
@@ -444,6 +496,20 @@ describe('renderSettlement', () => {
     expect(texts('button')).not.toContain('Chiudi il conguaglio');
     draw();
     expect(texts('button')).not.toContain('Chiudi il conguaglio');
+  });
+
+  it('plan 83: a closing that fails says so and gives the button back', async () => {
+    draw(provisional);
+    actions.close.mockReturnValueOnce(Promise.reject(new Error('x')));
+    button('Chiudi il conguaglio').click();
+    confirmClose();
+    await flush();
+    expect(actions.toast).toHaveBeenCalledWith(
+      'Non è stato possibile completare. Riprova tra poco.',
+    );
+    expect(actions.reload).not.toHaveBeenCalled();
+    expect(outlet.querySelector('.close-panel')).toBeNull();
+    expect(button('Chiudi il conguaglio').disabled).toBe(false);
   });
 
   it('shows loading, the error with Riprova and each state without data', () => {

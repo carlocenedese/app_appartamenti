@@ -528,7 +528,7 @@ export async function markSettled(
 /** A line of a refused closing, and where it is fixed when that page exists (plan 83). */
 export interface CloseLine {
   text: string;
-  target?: { tab: 'bollette' | 'condominio' } | { tenantId: string };
+  target?: { tab: 'bollette' | 'condominio' } | { tenantId: string } | { page: 'scadenze' };
 }
 
 /** «Chiudi il conguaglio»: the words of the outcome, with the lines of a `cannot-close`. */
@@ -581,8 +581,11 @@ export function closeLines(
     const rate = input.instalments.find((i) => i.id === m.itemId);
     if (rate === undefined) return { text: `Una rata: ${why}.` };
     const text = `Rata ${String(rate.rateIndex)} ${rate.kind === 'tari' ? 'della TARI' : 'del condominio'}, scadenza ${day(rate.dueDate)}: ${why}.`;
-    // «Scadenze e pagamenti», where the TARI is, is not there yet.
-    return rate.kind === 'condominio' ? { text, target: { tab: 'condominio' } } : { text };
+    // The TARI rates are in «Scadenze e pagamenti».
+    return {
+      text,
+      target: rate.kind === 'condominio' ? { tab: 'condominio' } : { page: 'scadenze' },
+    };
   });
 }
 
@@ -608,6 +611,19 @@ export async function closeSettlement(
   query: { apartmentId: string; periodLabel: string },
 ): Promise<CloseOutcome> {
   const result = await closePeriod(io.store, query, io.profileId, io.clock, io.newId);
+  if (result.status !== 'refused' || result.reason !== 'cannot-close') return closeOutcome(result);
+  const loaded = await loadExcelInput(io.store, query);
+  return closeOutcome(result, loaded.status === 'ok' ? loaded.input : undefined);
+}
+
+/**
+ * The words of a closing (pure): closed, with what the closing warns of; refused, a sentence, or
+ * the list of what is missing read with `input` (without it, the data changed in between).
+ */
+export function closeOutcome(
+  result: ClosePeriodResult,
+  input?: Pick<ExcelInput, 'tenants' | 'bills' | 'instalments'>,
+): CloseOutcome {
   if (result.status === 'closed') {
     const rents = result.rentMissing?.length ?? 0;
     return {
@@ -630,12 +646,16 @@ export async function closeSettlement(
     return {
       ok: false,
       text: 'Il conguaglio non si può ancora chiudere:',
-      lines: [{ text: `Avviso TARI di ${monthName(result.month)}: in attesa di pagamento.` }],
+      lines: [
+        {
+          text: `Avviso TARI di ${monthName(result.month)}: in attesa di pagamento.`,
+          target: { page: 'scadenze' },
+        },
+      ],
     };
   }
   if (result.reason !== 'cannot-close') return { ok: false, text: CLOSE_REFUSALS[result.reason] };
-  const loaded = await loadExcelInput(io.store, query);
-  const input = loaded.status === 'ok' ? loaded.input : { tenants: [], bills: [], instalments: [] };
+  if (input === undefined) return { ok: false, text: STALE };
   return {
     ok: false,
     text: 'Il conguaglio non si può ancora chiudere:',

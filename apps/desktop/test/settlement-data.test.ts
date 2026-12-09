@@ -9,10 +9,11 @@ import {
   reopenPeriod,
   saveBillsFolder,
 } from '@bollette/core';
-import type { Cents, CloseMissing, ExcelInput, YearMonth } from '@bollette/core';
+import type { Cents, CloseMissing, ClosePeriodResult, ExcelInput, YearMonth } from '@bollette/core';
 import { undoAutomatic } from '../src/notifications';
 import {
   closeLines,
+  closeOutcome,
   closeSettlement,
   depositTenancies,
   excelText,
@@ -573,7 +574,12 @@ describe('loadSettlementData', () => {
     expect(await closeSettlement(io, { apartmentId: 'a1', periodLabel: '2025-26' })).toEqual({
       ok: false,
       text: 'Il conguaglio non si può ancora chiudere:',
-      lines: [{ text: 'Avviso TARI di dicembre 2025: in attesa di pagamento.' }],
+      lines: [
+        {
+          text: 'Avviso TARI di dicembre 2025: in attesa di pagamento.',
+          target: { page: 'scadenze' },
+        },
+      ],
     });
   });
 
@@ -796,14 +802,79 @@ describe('closeLines (plan 83)', () => {
       },
       {
         text: 'Rata 3 della TARI, scadenza 02/12/2026: il recupero aspetta il pagamento della rata.',
+        target: { page: 'scadenze' },
       },
-      { text: 'Rata 3 della TARI, scadenza 02/12/2026: in attesa di pagamento.' },
+      {
+        text: 'Rata 3 della TARI, scadenza 02/12/2026: in attesa di pagamento.',
+        target: { page: 'scadenze' },
+      },
       {
         text: 'Una bolletta: da verificare.',
         target: { tab: 'bollette' },
       },
       { text: 'Una rata: in attesa di pagamento.' },
     ]);
+  });
+});
+
+describe('closeOutcome (plan 83)', () => {
+  const closed = { status: 'closed', operationId: 'op', closeId: 'c' } as const;
+  const refused = (over: Record<string, unknown>) =>
+    ({ status: 'refused', ...over }) as ClosePeriodResult;
+
+  it('says each refusal of one sentence in its own words', () => {
+    const cases: [Record<string, unknown>, string][] = [
+      [
+        { reason: 'inconsistent-store' },
+        'La cartella va controllata: per ora non si può scrivere.',
+      ],
+      [
+        { reason: 'unknown-apartment' },
+        'I dati sono cambiati: apri di nuovo il conguaglio e riprova.',
+      ],
+      [
+        { reason: 'unknown-period' },
+        'I dati sono cambiati: apri di nuovo il conguaglio e riprova.',
+      ],
+      [
+        { reason: 'ambiguous-period' },
+        'Due contratti danno a questo periodo date diverse: controlla i contratti.',
+      ],
+      [{ reason: 'already-closed' }, 'Il conguaglio è già chiuso.'],
+      [
+        { reason: 'settlement-error', code: 'x' },
+        'Il conguaglio di questo periodo non si può calcolare: controlla le rate.',
+      ],
+    ];
+    for (const [result, text] of cases) {
+      expect(closeOutcome(refused(result))).toEqual({ ok: false, text });
+    }
+  });
+
+  it('says the data changed when the missing lines cannot be read', () => {
+    expect(closeOutcome(refused({ reason: 'cannot-close', missing: [] }))).toEqual({
+      ok: false,
+      text: 'I dati sono cambiati: apri di nuovo il conguaglio e riprova.',
+    });
+  });
+
+  it('closed: the rents not collected and the rent paid in excess, after a reopening', () => {
+    const rent = { tenantId: 't1', month: '2026-01', amount: 100 };
+    expect(closeOutcome(closed)).toEqual({ ok: true, text: 'Conguaglio chiuso.' });
+    expect(closeOutcome({ ...closed, rentMissing: [rent] } as ClosePeriodResult)).toEqual({
+      ok: true,
+      text: 'Conguaglio chiuso. Un canone non incassato resta nel conguaglio come «Canone non incassato».',
+    });
+    expect(
+      closeOutcome({
+        ...closed,
+        rentMissing: [rent, { ...rent, month: '2026-02' }],
+        rentExcesses: ['p-eccedenza-1'],
+      } as ClosePeriodResult),
+    ).toEqual({
+      ok: true,
+      text: 'Conguaglio chiuso. 2 canoni non incassati restano nel conguaglio come «Canone non incassato». Ci sono affitti pagati in più da decidere in Da rivedere.',
+    });
   });
 });
 

@@ -129,60 +129,124 @@ function closeHref(state: Ready, line: CloseLine): string | undefined {
   const { target } = line;
   const at = { page: 'appartamento', apartmentId: state.apartmentId } as const;
   if (target === undefined) return undefined;
+  if ('page' in target) return routeHash({ page: target.page });
   if ('tenantId' in target) return routeHash({ ...at, tab: 'inquilini', tenant: target.tenantId });
   if (target.tab === 'bollette' && state.billsPeriod !== state.view.label) return undefined;
   return routeHash({ ...at, tab: target.tab });
 }
 
 /**
- * «Chiudi il conguaglio» on a period over (plan 83): closed, the data are read again; refused,
- * the list of what is missing below, each line a link where it can be fixed.
+ * «Chiudi il conguaglio» on a period over (plan 83): a confirmation first, because the closing
+ * cannot be undone from Robin yet; closed, the data are read again; refused, the list of what is
+ * missing below, each line a link where it can be fixed.
  */
 function closeButton(state: Ready, note: HTMLElement): HTMLElement {
   const { actions } = state;
   const wrap = el('div', 'settlement-close');
   const close = btn('Chiudi il conguaglio', 'btn-small btn-outline');
+  const slot = el('div', 'settlement-close-slot');
   const why = el('div', 'settlement-refusal');
   why.hidden = true;
   why.tabIndex = -1;
-  close.addEventListener('click', () => {
-    close.disabled = true;
+  const refused = (outcome: CloseOutcome): void => {
+    close.disabled = false;
+    if (outcome.lines === undefined) {
+      actions.toast(outcome.text);
+      close.focus();
+      return;
+    }
+    const list = el('ul', 'settlement-refusal-list');
+    for (const line of outcome.lines) {
+      const li = el('li');
+      const href = closeHref(state, line);
+      if (href === undefined) li.textContent = line.text;
+      else {
+        const link = el('a', 'link', line.text);
+        link.href = href;
+        li.append(link);
+      }
+      list.append(li);
+    }
+    why.replaceChildren(el('p', 'settlement-refusal-title', outcome.text), list);
+    why.hidden = false;
+    why.focus();
+  };
+  const run = (): void => {
     void actions.close().then(
       (outcome) => {
+        slot.replaceChildren();
         if (outcome.ok) {
           actions.toast(outcome.text);
           actions.reload();
-          return;
-        }
-        close.disabled = false;
-        if (outcome.lines === undefined) {
-          actions.toast(outcome.text);
-          return;
-        }
-        const list = el('ul', 'settlement-refusal-list');
-        for (const line of outcome.lines) {
-          const li = el('li');
-          const href = closeHref(state, line);
-          if (href === undefined) li.textContent = line.text;
-          else {
-            const link = el('a', 'link', line.text);
-            link.href = href;
-            li.append(link);
-          }
-          list.append(li);
-        }
-        why.replaceChildren(el('p', 'strong', outcome.text), list);
-        why.hidden = false;
-        why.focus();
+        } else refused(outcome);
       },
       () => {
+        slot.replaceChildren();
         close.disabled = false;
+        close.focus();
         actions.toast('Non è stato possibile completare. Riprova tra poco.');
       },
     );
+  };
+  close.addEventListener('click', () => {
+    const shown = slot.querySelector<HTMLElement>('.close-panel h2');
+    if (shown !== null) {
+      shown.focus();
+      return;
+    }
+    const panel = closePanel(state, run, () => {
+      slot.replaceChildren();
+      close.disabled = false;
+      close.focus();
+    });
+    close.disabled = true;
+    why.hidden = true;
+    slot.replaceChildren(panel);
+    panel.querySelector<HTMLElement>('h2')?.focus();
   });
-  wrap.append(note, close, why);
+  wrap.append(note, close, slot, why);
   return wrap;
+}
+
+/**
+ * The confirmation of «Chiudi il conguaglio»: what the closing does (R5, R344) and that Robin
+ * cannot undo it yet (no reopening or undo wired, question for user1 in R508).
+ */
+function closePanel(state: Ready, onConfirm: () => void, onCancel: () => void): HTMLElement {
+  const { view } = state;
+  const shown = state.periods.find((p) => p.label === view.label);
+  const periodLabel = shown === undefined ? `conguaglio ${view.label}` : periodName(shown);
+  const panel = el('section', 'card settle-panel close-panel');
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-labelledby', 'chiusura-titolo');
+  panel.setAttribute('aria-describedby', 'chiusura-testo');
+  const title = el('h2', '', `Chiudere il conguaglio · ${periodLabel}?`);
+  title.id = 'chiusura-titolo';
+  title.tabIndex = -1;
+  const text = el('div', 'close-panel-text');
+  text.id = 'chiusura-testo';
+  text.append(
+    el(
+      'p',
+      '',
+      'Robin fissa il calcolo di oggi: gli importi di questo conguaglio non cambiano più. Presenze, contratti, bollette, rate e pagamenti del periodo (tranne la caparra) che ci sono già non si possono più modificare né cancellare; le bollette e le rate che arrivano dopo vanno nel conguaglio supplementare.',
+    ),
+    el('p', 'close-panel-warning', 'Per ora la chiusura non si può annullare da Robin.'),
+  );
+  const cancel = btn('Annulla', 'btn-secondary');
+  cancel.addEventListener('click', onCancel);
+  const confirm = btn('Chiudi il conguaglio', 'btn-primary');
+  confirm.addEventListener('click', () => {
+    confirm.disabled = cancel.disabled = true;
+    onConfirm();
+  });
+  const buttons = el('div', 'review-actions');
+  buttons.append(cancel, confirm);
+  panel.append(title, text, buttons);
+  panel.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !cancel.disabled) onCancel();
+  });
+  return panel;
 }
 
 function steps(state: Ready): HTMLElement {

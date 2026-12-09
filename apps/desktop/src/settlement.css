@@ -258,3 +258,13 @@
   margin: var(--spazio-8) 0 0;
   padding-left: var(--spazio-24);
 }
+.settlement-refusal-title,
+.close-panel-warning {
+  font-weight: var(--peso-forte);
+}
+.settlement-close-slot {
+  flex-basis: 100%;
+}
+.settlement-close-slot:empty {
+  display: none;
+}
