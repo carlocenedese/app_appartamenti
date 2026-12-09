@@ -17,6 +17,10 @@ import {
 import type { FieldName, ReviewField } from './review-model';
 import { el } from './view-util';
 
+/** Plan 88: a copy for another lease year failed, and nothing was saved (R505). */
+const NOT_ALL_COPIED =
+  'Robin non ha potuto copiare il PDF nella cartella di ogni annualità della bolletta: niente è stato salvato. Le copie già fatte restano nella cartella delle bollette: toglile tu se non servono.';
+
 export interface ReviewInput {
   docs: readonly ReviewDoc[];
   /** Which document is shown, from 0. */
@@ -509,7 +513,9 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
                   : 'Questa bolletta è già registrata.'
                 : result.status === 'possible-duplicate'
                   ? 'Forse questa bolletta è già registrata: controlla le bollette di questo appartamento.'
-                  : 'Non è stato possibile salvare: la cartella va controllata.';
+                  : result.status === 'not-copied'
+                    ? NOT_ALL_COPIED
+                    : 'Non è stato possibile salvare: la cartella va controllata.';
         },
         () => {
           busy(false);

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ExtractionResultSchema,
   annualitaFolder,
+  annualitaFolders,
   billFilingDate,
   isoDate,
   typeFolderFor,
@@ -105,11 +106,52 @@ describe('annualitaFolder', () => {
   });
 });
 
+describe('annualitaFolders (plan 88)', () => {
+  const october = { month: 10, day: 1 } as const;
+  it('gives the lease year of a bill inside one, and each year of a bill a cavallo', () => {
+    expect(annualitaFolders(isoDate('2026-10-01'), isoDate('2026-10-31'), october)).toEqual([
+      '2026-2027',
+    ]);
+    expect(annualitaFolders(isoDate('2026-09-01'), isoDate('2026-10-31'), october)).toEqual([
+      '2025-2026',
+      '2026-2027',
+    ]);
+    expect(annualitaFolders(isoDate('2024-09-30'), isoDate('2026-10-01'), october)).toEqual([
+      '2023-2024',
+      '2024-2025',
+      '2025-2026',
+      '2026-2027',
+    ]);
+  });
+  it('reads the day the year starts on, not only the month', () => {
+    const mid = { month: 10, day: 15 } as const;
+    expect(annualitaFolders(isoDate('2026-10-01'), isoDate('2026-10-14'), mid)).toEqual([
+      '2025-2026',
+    ]);
+    expect(annualitaFolders(isoDate('2026-10-01'), isoDate('2026-10-31'), mid)).toEqual([
+      '2025-2026',
+      '2026-2027',
+    ]);
+  });
+});
+
 describe('billFilingDate', () => {
-  it('uses the issue date, else the period end', () => {
-    expect(billFilingDate(result())).toEqual({ date: '2026-11-05', category: 'elettricita' });
+  it('uses the issue date, else the period end, with the consumption period (plan 88)', () => {
+    expect(billFilingDate(result())).toEqual({
+      date: '2026-11-05',
+      category: 'elettricita',
+      period: { start: '2026-09-01', end: '2026-10-31' },
+    });
     const noIssue = result({}, { issueDate: undefined });
-    expect(billFilingDate(noIssue)).toEqual({ date: '2026-10-31', category: 'elettricita' });
+    expect(billFilingDate(noIssue)?.date).toBe('2026-10-31');
+    // No start, or a period backwards: no period, the date alone.
+    expect(billFilingDate(result({}, { periodStart: undefined }))).toEqual({
+      date: '2026-11-05',
+      category: 'elettricita',
+    });
+    expect(
+      billFilingDate(result(), { periodStart: isoDate('2026-12-01') })?.period,
+    ).toBeUndefined();
   });
   it('gives nothing for a TARI notice', () => {
     expect(

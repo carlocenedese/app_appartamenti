@@ -53,13 +53,36 @@ export function typeFolderFor(names: readonly string[], category: string): strin
   return found.length === 1 ? found[0] : undefined;
 }
 
-/** The date that opens the file name of a bill, and its category; `undefined` for a TARI notice. */
+/**
+ * The date that opens the file name of a bill, and its category; `undefined` for a TARI notice.
+ * Plan 88: with `period`, its consumption period, which picks the year folders (answer 2 of user1).
+ */
 export function billFilingDate(
   result: ExtractionResult,
   corrections?: BillCorrections,
-): { date: ISODate; category: string } | undefined {
+): { date: ISODate; category: string; period?: { start: ISODate; end: ISODate } } | undefined {
   const r = corrections ? correctedReading(result, corrections) : result;
   if (r.kind === 'tari' || !r.category) return undefined;
   const date = r.fields.issueDate?.value ?? r.fields.periodEnd?.value;
-  return date ? { date, category: r.category } : undefined;
+  const start = r.fields.periodStart?.value;
+  const end = r.fields.periodEnd?.value;
+  if (!date) return undefined;
+  return {
+    date,
+    category: r.category,
+    ...(start && end && start <= end ? { period: { start, end } } : {}),
+  };
+}
+
+/**
+ * Plan 88 (answer 2 of user1, 9 Dec 2026): the lease years (`AAAA-AAAA`) the days `start..end`
+ * fall in, oldest first: one for a bill inside a year, two or more for a bill a cavallo.
+ */
+export function annualitaFolders(start: ISODate, end: ISODate, from: AnnualitaStart): string[] {
+  const first = Number(annualitaFolder(start, from).slice(0, 4));
+  const last = Number(annualitaFolder(end, from).slice(0, 4));
+  const years: string[] = [];
+  for (let y = first; y <= Math.max(first, last); y += 1)
+    years.push(`${String(y)}-${String(y + 1)}`);
+  return years;
 }

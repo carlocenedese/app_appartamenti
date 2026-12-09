@@ -6,11 +6,14 @@ import {
   ApartmentSchema,
   ModuleTemplateSchema,
   annualitaFolder,
+  annualitaFolders,
   apartmentFolder,
   assertSafeRelPath,
   billFilingDate,
   excelFileName,
   excelFilePath,
+  freeFilePath,
+  holdsFile,
   isoDate,
   loadAll,
   saveBillsFolder,
@@ -106,7 +109,8 @@ export async function inboxToOpen(
 /**
  * Where a bill read from `inbox` is filed in the bills folder: its year folder (by name, else
  * `AAAA-AAAA`, made by the move) and the type folder inside it when there is exactly one (never
- * made). `undefined` without a bills folder on the disk or for a TARI notice.
+ * made). `undefined` without a bills folder on the disk or for a TARI notice. Plan 88: `copies`,
+ * the year folders of the other lease years its consumption period touches.
  */
 export async function billFiling(
   store: InboxStore,
@@ -116,7 +120,7 @@ export async function billFiling(
   corrections?: BillCorrections,
   /** The bills folder already looked up by the caller, not read again. */
   known?: { bills: BillsFolder | undefined },
-): Promise<BillFiling | undefined> {
+): Promise<(BillFiling & { copies: string[] }) | undefined> {
   const when = billFilingDate(reading, corrections);
   if (when === undefined) return undefined;
   const place = await billPlace(store, apartment, when, known);
@@ -124,23 +128,63 @@ export async function billFiling(
 }
 
 /**
- * Plan 87: the folder and the year and type folders of a bill dated `when.date` (issue, else end
- * of the period) in the bills folder, as `billFiling`; `undefined` without a bills folder on disk.
+ * Plan 87: the folder and the year and type folders of a bill in the bills folder, as
+ * `billFiling`; `undefined` without a bills folder on disk. Plan 88 (answer 2 of user1): the lease
+ * years of its consumption period `when.period`, else of `when.date` (issue, else end of the
+ * period); `dir` is the most recent, `copies` the others, oldest first.
  */
 export async function billPlace(
   store: FolderStore,
   apartment: Pick<Apartment, 'id' | 'annualitaStart'>,
-  when: { date: ISODate; category: string },
+  when: { date: ISODate; category: string; period?: { start: ISODate; end: ISODate } },
   known?: { bills: BillsFolder | undefined },
-): Promise<Omit<BillFiling, 'inbox'> | undefined> {
+): Promise<(Omit<BillFiling, 'inbox'> & { copies: string[] }) | undefined> {
   const bills = known === undefined ? await billsFolderOf(store, apartment.id) : known.bills;
   if (bills?.there !== true) return undefined;
-  const year = yearFolderFor(
-    await usableFolders(store, bills.path),
-    annualitaFolder(when.date, apartment.annualitaStart),
-  );
-  const type = typeFolderFor(await usableFolders(store, `${bills.path}/${year}`), when.category);
-  return { folder: bills.path, dir: type === undefined ? year : `${year}/${type}` };
+  const years =
+    when.period === undefined
+      ? [annualitaFolder(when.date, apartment.annualitaStart)]
+      : annualitaFolders(when.period.start, when.period.end, apartment.annualitaStart);
+  const names = await usableFolders(store, bills.path);
+  const dirs: string[] = [];
+  for (const annualita of years) {
+    const year = yearFolderFor(names, annualita);
+    const type = typeFolderFor(await usableFolders(store, `${bills.path}/${year}`), when.category);
+    dirs.push(type === undefined ? year : `${year}/${type}`);
+  }
+  const unique = [...new Set(dirs)];
+  return { folder: bills.path, dir: unique.at(-1) ?? '', copies: unique.slice(0, -1) };
+}
+
+/**
+ * Plan 88 (answer 2 of user1): a copy of the PDF `bytes` of a bill filed at `filePath` in each
+ * of `place.copies`, by the same name; never over another file, and never a second copy of the
+ * same PDF (`freeFilePath`, by its hash). False at the first that cannot be written: the caller
+ * undoes the bill (R505). Robin never deletes, so the copies already written stay.
+ */
+export async function writeCopies(
+  store: Store & Pick<TauriStore, 'writeNewFile'>,
+  place: { folder: string; copies: readonly string[] },
+  filePath: string,
+  bytes: Uint8Array,
+  fileHash: string,
+): Promise<boolean> {
+  const name = filePath.split('/').pop() ?? filePath;
+  for (const dir of place.copies) {
+    // The apartment is only for its own folder, never used with `folder`.
+    const free = await freeFilePath(
+      store,
+      { name: '' },
+      { filePath: `${dir}/${name}`, folder: place.folder },
+      fileHash,
+    );
+    const target = `${place.folder}/${free}`;
+    const written = await store.writeNewFile(target, bytes).catch(() => 'failed' as const);
+    if (written === 'written') continue;
+    if (written === 'file-exists' && (await holdsFile(store, target, fileHash))) continue;
+    return false;
+  }
+  return true;
 }
 
 /**

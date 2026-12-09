@@ -14,10 +14,11 @@ import {
   isArchived,
   loadAll,
   pendingDocuments,
+  undoOperation,
 } from '@bollette/core';
 import type { BillCorrections, ExtractionResult, ProposalCheck } from '@bollette/core';
 import { samePeriodOf } from './bill-add-data';
-import { billFiling, inboxFolders } from './bills-folder-data';
+import { billFiling, inboxFolders, writeCopies } from './bills-folder-data';
 import type { InboxStore } from './inbox';
 import { isTari } from './review-model';
 
@@ -154,6 +155,8 @@ export type ConfirmResult =
   /** The core's Italian reason (no path, no command line). */
   | { status: 'rejected'; reason: string }
   | { status: 'duplicate' | 'possible-duplicate' }
+  /** Plan 88: a copy for another lease year failed: nothing is saved, the document waits. */
+  | { status: 'not-copied' }
   | { status: 'refused' };
 
 /** «Conferma la bolletta»: registers it with the corrections, then moves its PDF (R315). */
@@ -175,7 +178,7 @@ export async function confirmDoc(
       ? undefined
       : input.corrections;
   // Plan 78: filed in the bills folder, and back to the Da_smistare the PDF was in on undo.
-  const filing =
+  const place =
     apartment === undefined
       ? undefined
       : await billFiling(
@@ -185,6 +188,7 @@ export async function confirmDoc(
           doc.reading,
           corrections,
         );
+  const filing = place && { folder: place.folder, dir: place.dir, inbox: place.inbox };
   const result = await importBill(
     store,
     {
@@ -213,6 +217,15 @@ export async function confirmDoc(
   const pdf = apartment === undefined || bill === undefined ? undefined : billPdf(apartment, bill);
   if (pdf === undefined || bill?.fileDocument !== undefined) {
     return { status: 'saved', apartmentName, moved: false, ...said };
+  }
+  // Plan 88: a copy for each other lease year first; one that fails undoes it all (R505).
+  if (
+    place !== undefined &&
+    bill?.filePath !== undefined &&
+    !(await writeCopies(store, place, bill.filePath, doc.bytes, pdf.fileHash))
+  ) {
+    await undoOperation(store, result.operationId, io.profileId, io.clock, io.newId);
+    return { status: 'not-copied' };
   }
   let moved = false;
   try {

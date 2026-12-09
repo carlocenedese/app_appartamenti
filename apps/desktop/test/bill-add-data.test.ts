@@ -65,6 +65,85 @@ beforeEach(async () => {
   });
 });
 
+describe('plan 88: a bill a cavallo, a copy in the year folder of each annualità', () => {
+  const BILLS = 'Esempio/03.Bollette';
+  const across: ManualBill = {
+    ...fields,
+    periodStart: isoDate('2026-09-01'),
+    periodEnd: isoDate('2026-10-31'),
+  };
+  const name = '2026-11-05_Elettricita_Fornitore-Luce_20260901-20261031.pdf';
+  const older = `${ROOT}/${BILLS}/01.2025-2026/02.Elettricità/${name}`;
+  beforeEach(async () => {
+    fs.dirs.add(`${ROOT}/Esempio`);
+    fs.dirs.add(`${ROOT}/${BILLS}`);
+    fs.dirs.add(`${ROOT}/${BILLS}/01.2025-2026`);
+    fs.dirs.add(`${ROOT}/${BILLS}/01.2025-2026/02.Elettricità`);
+    fs.dirs.add(`${ROOT}/${BILLS}/01.2026-2027`);
+    await saveBillsFolder(store, { apartmentId: 'apt-1', path: BILLS }, 'u-1', clock, newId);
+  });
+
+  it('files the bill in the latest annualità and copies it into the other', async () => {
+    expect((await addBill(io(), 'apt-1', across, pdf('%PDF a cavallo'))).ok).toBe(true);
+    const [bill] = await bills();
+    // One record, one path: the most recent annualità (the name keeps the issue date).
+    expect(bill).toMatchObject({ folder: BILLS, filePath: `01.2026-2027/${name}` });
+    expect(fs.files.get(`${ROOT}/${BILLS}/01.2026-2027/${name}`)).toEqual(
+      pdf('%PDF a cavallo').bytes,
+    );
+    expect(fs.files.get(older)).toEqual(pdf('%PDF a cavallo').bytes);
+    // A bill inside one annualità: one file, as before.
+    await addBill(io(), 'apt-1', { ...fields, number: '7' }, pdf('%PDF ottobre'));
+    expect([...fs.files.keys()].filter((f) => f.includes('/03.Bollette/'))).toHaveLength(3);
+  });
+
+  it('never writes a second copy of the same PDF where it already is', async () => {
+    fs.put(older, pdf('%PDF a cavallo').bytes);
+    expect((await addBill(io(), 'apt-1', across, pdf('%PDF a cavallo'))).ok).toBe(true);
+    expect(
+      [...fs.files.keys()].filter((f) => f.startsWith(`${ROOT}/${BILLS}/01.2025-2026/`)),
+    ).toEqual([older]);
+  });
+
+  it('copies beside another file of the same name, never over it', async () => {
+    fs.put(older, 'un altro file');
+    expect((await addBill(io(), 'apt-1', across, pdf('%PDF a cavallo'))).ok).toBe(true);
+    expect(new TextDecoder().decode(fs.files.get(older))).toBe('un altro file');
+    expect(fs.files.get(older.replace('.pdf', ' (2).pdf'))).toEqual(pdf('%PDF a cavallo').bytes);
+  });
+
+  it('undoes the bill when a copy cannot be written: the copies made stay (R505)', async () => {
+    const write = store.writeNewFile.bind(store);
+    store.writeNewFile = (path, bytes) =>
+      path.includes('2025-2026') ? Promise.resolve('bad-default-folder') : write(path, bytes);
+    expect(await addBill(io(), 'apt-1', across, pdf('%PDF a cavallo'))).toEqual({
+      ok: false,
+      text: 'Robin non ha potuto copiare il PDF nella cartella di ogni annualità della bolletta: niente è stato salvato. Le copie già fatte restano nella cartella delle bollette: toglile tu se non servono.',
+    });
+    expect(await bills()).toEqual([]);
+    expect(fs.files.has(`${ROOT}/${BILLS}/01.2026-2027/${name}`)).toBe(true);
+  });
+
+  it('«Collega il PDF» copies into each annualità too', async () => {
+    await addBill(io(), 'apt-1', across);
+    const [bill] = await bills();
+    expect((await linkPdf(io(), bill?.id ?? '', pdf('%PDF a cavallo'))).ok).toBe(true);
+    expect(fs.files.has(`${ROOT}/${BILLS}/01.2026-2027/${name}`)).toBe(true);
+    expect(fs.files.has(older)).toBe(true);
+  });
+
+  it('an undo leaves both copies where they are and says so', async () => {
+    await addBill(io(), 'apt-1', across, pdf('%PDF a cavallo'));
+    const op = (await readJournal(store)).operations.at(-1);
+    expect(await undoAutomatic(store, op?.id ?? '', { profileId: 'u-1', clock, newId })).toBe(
+      'undone-bill',
+    );
+    expect(await bills()).toEqual([]);
+    expect(fs.files.has(older)).toBe(true);
+    expect(fs.files.has(`${ROOT}/${BILLS}/01.2026-2027/${name}`)).toBe(true);
+  });
+});
+
 describe('addBill', () => {
   it('saves a bill without a PDF, counted and shared as one read by Robin', async () => {
     expect(await addBill(io(), 'apt-1', fields)).toEqual({

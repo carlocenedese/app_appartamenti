@@ -16,17 +16,24 @@ import {
   isArchived,
   isFileAccessError,
   loadAll,
+  undoOperation,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
 import { samePeriodOf } from './bill-add-data';
-import { billFiling, billsFolderOf, inboxFolders } from './bills-folder-data';
+import { billFiling, billsFolderOf, inboxFolders, writeCopies } from './bills-folder-data';
 import type { TauriStore } from './tauri-store';
 import { day } from './view-util';
 
 /** The store of the app, with the two file operations of the reading. */
 export type InboxStore = Pick<
   TauriStore,
-  'list' | 'readBytes' | 'moveFiled' | 'absolutePath' | 'listFolders' | 'makeFolder'
+  | 'list'
+  | 'readBytes'
+  | 'moveFiled'
+  | 'absolutePath'
+  | 'listFolders'
+  | 'makeFolder'
+  | 'writeNewFile'
 > &
   Parameters<typeof importBill>[0];
 
@@ -61,7 +68,11 @@ export interface InboxReport {
   /** Documents now waiting in «Da rivedere» (each counted once). */
   waiting: number;
   /** PDFs left where they are, by why: never a path in a message. */
-  skipped: { file: string; why: 'unreadable' | 'duplicate' | 'rejected' | 'not-moved' }[];
+  /** `not-copied` (plan 88): a copy for another lease year failed, the registration undone. */
+  skipped: {
+    file: string;
+    why: 'unreadable' | 'duplicate' | 'rejected' | 'not-moved' | 'not-copied';
+  }[];
 }
 
 /**
@@ -138,7 +149,8 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
           report.skipped.push({ file: name, why: 'unreadable' });
           continue;
         }
-        const filing = await billFiling(store, apartment, inbox, result, undefined, { bills });
+        const place = await billFiling(store, apartment, inbox, result, undefined, { bills });
+        const filing = place && { folder: place.folder, dir: place.dir, inbox: place.inbox };
         const imported = await importBill(
           store,
           {
@@ -170,6 +182,29 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
         const bill = (await loadAll(store, 'bill', BillSchema)).records.find((b) =>
           imported.ids.includes(b.id),
         );
+        // Only the whole file of a bill moves (as the command line); a TARI notice stays (R332).
+        const pdf =
+          bill === undefined || bill.fileDocument !== undefined
+            ? undefined
+            : billPdf(apartment, bill);
+        // Plan 88: a copy for each other lease year first, while the PDF is still here; one that
+        // fails undoes the registration (R505), and the PDF waits in Da_smistare for a person.
+        if (
+          pdf !== undefined &&
+          place !== undefined &&
+          bill?.filePath !== undefined &&
+          !(await writeCopies(store, place, bill.filePath, bytes, pdf.fileHash))
+        ) {
+          await undoOperation(
+            store,
+            imported.operationId,
+            input.profileId,
+            input.clock,
+            input.newId,
+          );
+          report.skipped.push({ file: name, why: 'not-copied' });
+          continue;
+        }
         const entry: RegisteredByItself = {
           apartmentName: apartment.name,
           what:
@@ -180,9 +215,7 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
         };
         if (bill !== undefined && (await samePeriodOf(store, bill)) !== '') entry.samePeriod = true;
         report.registered.push(entry);
-        // Only the whole file of a bill moves (as the command line); a TARI notice stays (R332).
-        const pdf = bill === undefined ? undefined : billPdf(apartment, bill);
-        if (pdf === undefined || bill?.fileDocument !== undefined) continue;
+        if (pdf === undefined) continue;
         const { filed } = pdf;
         let moved;
         try {
