@@ -6,6 +6,7 @@ import {
   apartmentFolder,
   SupplierProfileSchema,
   hashBytes,
+  inboxFileState,
   pendingDocuments,
   readJournal,
   recordPath,
@@ -20,6 +21,7 @@ import type { ExtractionResult } from '@bollette/core';
 import { inboxMessage, readInbox } from '../src/inbox';
 import type { InboxResult } from '../src/inbox';
 import { recentOperations, undoAutomatic } from '../src/notifications';
+import { renderReview } from '../src/review';
 import { confirmDoc, dismissDoc, loadReviewDocs } from '../src/review-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
@@ -535,6 +537,28 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     expect((await readJournal(store)).operations).toHaveLength(before);
   });
 
+  it('says each reason of an unknown document once (prova app)', async () => {
+    await putPdf('ignoto.pdf', '%PDF ignoto', 'non-riconosciuta');
+    await run();
+    const docs = await loadReviewDocs(io());
+    const outlet = document.createElement('div');
+    renderReview(outlet, {
+      docs,
+      index: 0,
+      apartments: [{ id: 'apt-1', name: 'Appartamento Uno' }],
+      pdf: { render: () => Promise.resolve({ pages: 1 }) },
+      onShow: vi.fn(),
+      onConfirm: vi.fn(),
+      onDismiss: vi.fn(),
+      toast: vi.fn(),
+      onDone: vi.fn(),
+    });
+    // The core joins the failed check into its reason: «Nessun documento da registrare. …».
+    const lines = [...outlet.querySelectorAll('.banner-detail')].map((p) => p.textContent);
+    const unknown = 'Documento non riconosciuto: nessun profilo di fornitore lo descrive.';
+    expect(lines.filter((l) => l?.includes(unknown))).toHaveLength(1);
+  });
+
   it('never reads a PDF of Da_smistare whose name ends in _archivio (plan 77)', async () => {
     await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
     await run();
@@ -589,6 +613,30 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     readPdf.mockClear();
     expect(await run()).toMatchObject({ waiting: 0, registered: [] });
     expect(readPdf).not.toHaveBeenCalled();
+  });
+
+  it('undoes «Non è una bolletta» from Notifiche: the document waits again (prova app)', async () => {
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    const [doc] = await loadReviewDocs(io());
+    if (doc === undefined) throw new Error('no doc');
+    expect(await dismissDoc(io(), doc)).toBe(true);
+    const [dismissed] = await recentOperations(store);
+    expect(dismissed).toMatchObject({
+      summary: 'Documento segnato come «non è una bolletta»',
+      undoable: true,
+    });
+    const who = { profileId: 'u-1', clock, newId };
+    expect(await undoAutomatic(store, dismissed?.id ?? '', who)).toBe('undone-dismiss');
+    const [again] = await loadReviewDocs(io());
+    expect(again).toMatchObject({ pendingId: doc.pendingId, fileName: 'dubbio.pdf' });
+    const [undo, before] = await recentOperations(store);
+    expect(undo?.summary).toBe('Annullata: Documento segnato come «non è una bolletta»');
+    expect(undo?.undoable).toBe(false);
+    expect(before).toMatchObject({ id: dismissed?.id, undoable: false });
+    // Waiting again for a person, no longer dismissed: the next reading leaves it alone.
+    expect(await inboxFileState(store, doc.reading?.fileHash ?? '')).toBe('waiting');
+    expect(await run()).toMatchObject({ waiting: 0, registered: [] });
   });
 
   it('writes nothing when the new reading covers other pages than the waiting document', async () => {

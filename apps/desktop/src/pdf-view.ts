@@ -10,6 +10,13 @@ import { el } from './view-util';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
+/**
+ * The JS decoders of scans (JBIG2, CCITT, JPEG 2000), served by the app (`PDFJS_WASM_DIR` of
+ * vite.config.ts): WebAssembly is off, the CSP of the window has no 'wasm-unsafe-eval'. Absolute,
+ * since the worker imports them from its own address.
+ */
+const wasmUrl = new URL('/pdfjs-wasm/', document.baseURI).href;
+
 /** Draws `page` of the PDF `bytes` into `container`; `highlight` is a box in top-left points. */
 export interface PdfRenderer {
   render(
@@ -27,7 +34,7 @@ const SCALE = 1.25;
 export const pdfJsRenderer: PdfRenderer = {
   async render(container, bytes, page, highlight, zoom = 1) {
     // A copy: pdf.js takes the buffer over, and the caller keeps its bytes for the import.
-    const task = getDocument({ data: bytes.slice() });
+    const task = getDocument({ data: bytes.slice(), useWasm: false, wasmUrl });
     try {
       const pdf = await task.promise;
       // A page the file does not have: no preview rather than another page without its box.

@@ -246,9 +246,24 @@ export function settlementView(
 /** The first word of a name: «Marco T.» is «Marco». */
 export const firstName = (name: string): string => name.split(' ')[0] ?? name;
 
-/** «Marco e Sofia», «Marco, Sofia e Luca»: the first names of the tenants. */
-export function namesList(names: readonly string[]): string {
+/** The first names, or the whole names when two start alike: «Prova 2» and «Prova 3». */
+export function shortNames(names: readonly string[]): string[] {
   const first = names.map(firstName);
+  return new Set(first).size === first.length ? first : [...names];
+}
+
+/**
+ * «Marco e Sofia», «Marco, Sofia e Luca»: the first names of the tenants, decided by `shortNames`
+ * over `among` (all the names shown side by side; a name not in it is said whole), each followed
+ * by its `note`.
+ */
+export function namesList(
+  names: readonly string[],
+  more: { note?: (name: string) => string; among?: readonly string[] } = {},
+): string {
+  const among = more.among ?? names;
+  const short = shortNames(among);
+  const first = names.map((n) => `${short[among.indexOf(n)] ?? n}${more.note?.(n) ?? ''}`);
   return first.length <= 1
     ? (first[0] ?? '')
     : `${first.slice(0, -1).join(', ')} e ${first.at(-1) ?? ''}`;
@@ -259,7 +274,8 @@ export const toWhom = (names: string): string => `${/^[aA]/.test(names) ? 'ad' :
 
 /** The message to the tenants (choice 4): the amounts of the core in one text, no IBAN. */
 export function tenantMessage(view: SettlementView, apartmentName: string): string {
-  const first = firstName;
+  const short = shortNames(view.rows.map((r) => r.name));
+  const first = (name: string) => short[view.rows.findIndex((r) => r.name === name)] ?? name;
   const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   const lines = [
     `Ciao a tutti, ecco il conguaglio${view.step.state === 'provisional' ? ' provvisorio' : ''} ${view.label} di ${apartmentName}: costi ${formatEuro(view.costs)}, forfait versati ${formatEuro(view.forfait)}.`,
@@ -570,11 +586,17 @@ export function closeLines(
     const why = WAITING_WORDS[m.reason];
     if (m.itemType === 'bill') {
       const bill = input.bills.find((b) => b.id === m.itemId);
+      // A credit note waits for money coming in: the words only, not what holds the period.
+      const waits =
+        bill !== undefined && bill.amount < 0 && m.reason === 'debit'
+          ? "in attesa dell'accredito"
+          : why;
       return {
         text:
           bill === undefined
             ? `Una bolletta: ${why}.`
-            : `Bolletta ${BILL_WORDS[bill.category]} dal ${day(bill.periodStart)} al ${day(bill.periodEnd)}: ${why}.`,
+            : // Supplier and amount: two bills of one type and period are told apart.
+              `Bolletta ${BILL_WORDS[bill.category]} ${bill.supplier} di ${formatEuro(bill.amount)} dal ${day(bill.periodStart)} al ${day(bill.periodEnd)}: ${waits}.`,
         target: { tab: 'bollette' },
       };
     }

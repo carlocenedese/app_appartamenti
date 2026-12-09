@@ -557,7 +557,7 @@ describe('loadSettlementData', () => {
           target: { tenantId: 't1' },
         },
         {
-          text: "Bolletta dell'acqua dal 01/08/2026 al 31/08/2026: in attesa di pagamento.",
+          text: "Bolletta dell'acqua Fornitore Acqua di € 60,00 dal 01/08/2026 al 31/08/2026: in attesa di pagamento.",
           target: { tab: 'bollette' },
         },
       ],
@@ -743,6 +743,17 @@ describe('words of the tab', () => {
   it('lists first names, and words a document written or refused', () => {
     expect(namesList(['Marco T.'])).toBe('Marco');
     expect(namesList(['Marco T.', 'Sofia B.', 'Luca P.'])).toBe('Marco, Sofia e Luca');
+    // Two of one first name: the full names, or the list says the same name twice (prova app).
+    expect(namesList(['Prova 2', 'Prova 3', 'Luca P.'])).toBe('Prova 2, Prova 3 e Luca P.');
+    expect(
+      tenantMessage(
+        view([
+          row({ name: 'Prova 2' }),
+          row({ name: 'Prova 3', remaining: -100 as Cents, state: 'da-restituire' }),
+        ]),
+        'X',
+      ),
+    ).toContain('Da pagare: Prova 2 € 58,60. A Prova 3 restituisco € 1,00.');
     expect(excelText({ status: 'written', path: 'A/x.xlsx' })).toEqual({
       ok: true,
       text: 'Excel salvato in A/x.xlsx.',
@@ -813,6 +824,47 @@ describe('closeLines (plan 83)', () => {
         target: { tab: 'bollette' },
       },
       { text: 'Una rata: in attesa di pagamento.' },
+    ]);
+  });
+});
+
+describe('closeLines, the bills (prova app)', () => {
+  const bill = (id: string, supplier: string, amount: number) => ({
+    id,
+    category: 'elettricita',
+    supplier,
+    amount,
+    periodStart: '2026-02-01',
+    periodEnd: '2026-02-28',
+  });
+  const input = {
+    tenants: [],
+    bills: [bill('b1', 'Luce Alfa', 6700), bill('b2', 'Luce Beta', 12345)],
+    instalments: [],
+  } as unknown as Pick<ExcelInput, 'tenants' | 'bills' | 'instalments'>;
+  const waiting = (itemId: string) =>
+    ({ kind: 'item', itemType: 'bill', itemId, reason: 'debit' }) as CloseMissing;
+
+  it('tells two bills of one type and period apart by supplier and amount', () => {
+    expect(closeLines([waiting('b1'), waiting('b2')], input).map((l) => l.text)).toEqual([
+      'Bolletta della luce Luce Alfa di € 67,00 dal 01/02/2026 al 28/02/2026: in attesa di pagamento.',
+      'Bolletta della luce Luce Beta di € 123,45 dal 01/02/2026 al 28/02/2026: in attesa di pagamento.',
+    ]);
+  });
+
+  it('says a credit note waits for its credit, not for a payment', () => {
+    const credit = {
+      ...input,
+      bills: [bill('b3', 'Luce Alfa', -6300)],
+    } as unknown as Pick<ExcelInput, 'tenants' | 'bills' | 'instalments'>;
+    expect(
+      closeLines(
+        [waiting('b3'), { ...waiting('b3'), reason: 'unverified' } as CloseMissing],
+        credit,
+      ).map((l) => l.text),
+    ).toEqual([
+      "Bolletta della luce Luce Alfa di - € 63,00 dal 01/02/2026 al 28/02/2026: in attesa dell'accredito.",
+      'Bolletta della luce Luce Alfa di - € 63,00 dal 01/02/2026 al 28/02/2026: da verificare.',
     ]);
   });
 });

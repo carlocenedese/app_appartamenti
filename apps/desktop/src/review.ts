@@ -285,10 +285,13 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       );
     showPdf(fields.find((f) => f.confidence !== 'high') ?? fields[0]);
 
-    // Why it waits: the reasons of the core, at most two lines, then the checks that warn.
+    // Why it waits: the reasons of the core, at most two lines, then the checks that warn. A
+    // reason of a document with nothing to register already holds its failed checks.
     const warnings = [
       ...doc.reasons,
-      ...doc.checks.filter((c) => c.severity !== 'ok').map((c) => c.message),
+      ...doc.checks
+        .filter((c) => c.severity !== 'ok' && !doc.reasons.some((r) => r.includes(c.message)))
+        .map((c) => c.message),
     ];
     const unique = [...new Set(warnings)];
     if (unique.length > 0) {

@@ -486,6 +486,33 @@ describe('rename, dismiss and undo (plan 76)', () => {
     expect(await readSuggestions(io(t), fakeBackend({}), stay.id, 'scan-b2.pdf')).toEqual([]);
   });
 
+  it('compares a scan with a form kept as an unsigned PDF too (prova app)', async () => {
+    const { t, stay, put } = await setup();
+    const pdfForm = '20260926_Persona uno__cauzione_conferma.pdf';
+    await put(pdfForm);
+    await put('scan-c1.pdf');
+    const body = textOf('gamma', 40);
+    const suggestions = await readSuggestions(
+      io(t),
+      fakeBackend({
+        [pdfForm]: { text: body, source: 'pdf' },
+        'scan-c1.pdf': { text: body, source: 'ocr' },
+      }),
+      stay.id,
+      'scan-c1.pdf',
+    );
+    expect(suggestions).toEqual([
+      {
+        label: 'È «Cauzione o conferma» firmato',
+        name: '20260926_Persona uno__cauzione_conferma_firmato.pdf',
+      },
+      {
+        label: 'È «Cauzione o conferma» (da firmare)',
+        name: '20260926_Persona uno__cauzione_conferma (2).pdf',
+      },
+    ]);
+  });
+
   it('tells a failed read from a read with no match', async () => {
     const { t, stay, put } = await setup();
     await put('scan-r1.pdf');

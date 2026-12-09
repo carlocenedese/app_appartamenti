@@ -78,14 +78,37 @@ describe('«Aggiungi bolletta»', () => {
     submit();
     expect(actions.add).not.toHaveBeenCalled();
     expect(outlet.querySelector('#bolletta-fornitore')?.getAttribute('aria-invalid')).toBe('true');
-    type('bolletta-fornitore', 'Fornitore Gas');
+    // The end before the start is said under the end, with the other fields (prova app).
     type('bolletta-dal', '01/10/2026');
     type('bolletta-al', '30/09/2026');
     type('bolletta-importo', '12,50');
     submit();
     await flush();
     expect(actions.add).not.toHaveBeenCalled();
-    expect(actions.toast).toHaveBeenCalledWith('Il periodo finisce prima di cominciare.');
+    expect(actions.toast).not.toHaveBeenCalled();
+    expect(outlet.querySelector('#bolletta-fornitore')?.getAttribute('aria-invalid')).toBe('true');
+    expect(outlet.querySelector('#bolletta-al-errore')?.textContent).toBe(
+      'Il periodo finisce prima di cominciare.',
+    );
+    expect(outlet.querySelector('#bolletta-al')?.getAttribute('aria-invalid')).toBe('true');
+    // Leaving the end date as it is keeps the error; a start moved back takes it away.
+    const blur = (id: string) => outlet.querySelector(`#${id}`)?.dispatchEvent(new Event('blur'));
+    blur('bolletta-al');
+    expect(outlet.querySelector('#bolletta-al-errore')?.textContent).toBe(
+      'Il periodo finisce prima di cominciare.',
+    );
+    type('bolletta-dal', '01/09/2026');
+    blur('bolletta-dal');
+    expect(outlet.querySelector('#bolletta-al-errore')?.textContent).toBe('');
+    type('bolletta-dal', '01/10/2026');
+    blur('bolletta-dal');
+    expect(outlet.querySelector('#bolletta-al-errore')?.textContent).toBe(
+      'Il periodo finisce prima di cominciare.',
+    );
+    type('bolletta-fornitore', 'Fornitore Gas');
+    submit();
+    await flush();
+    expect(actions.add).not.toHaveBeenCalled();
     type('bolletta-al', '30/11/2026');
     const select = outlet.querySelector<HTMLSelectElement>('#bolletta-tipo');
     if (select !== null) select.value = 'gas';
@@ -102,6 +125,29 @@ describe('«Aggiungi bolletta»', () => {
       undefined,
     );
     expect(actions.reload).toHaveBeenCalled();
+  });
+
+  it('says what is wrong with an amount with a dot or three decimals (prova app)', () => {
+    renderBills(
+      outlet,
+      { kind: 'ready', list: list(), annual: true },
+      undefined,
+      undefined,
+      undefined,
+      billsAdd(actions),
+    );
+    buttons('Aggiungi bolletta')[0]?.click();
+    const said = (value: string) => {
+      type('bolletta-importo', value);
+      submit();
+      return outlet.querySelector('#bolletta-importo-errore')?.textContent;
+    };
+    expect(said('67.50')).toBe("Scrivi l'importo con la virgola, come 67,50.");
+    expect(said('67,005')).toBe('Al massimo due cifre dopo la virgola, come 67,50.');
+    expect(said('dieci')).toBe('Scrivi un importo maggiore di zero, come 67,00.');
+    // The dot between thousands is still an amount; the dot alone is still refused.
+    expect(said('1.234,56')).toBe('');
+    expect(actions.add).not.toHaveBeenCalled();
   });
 
   it('saves a bill out of the conguaglio, not shared, or a credit note (plan 87, addendum)', async () => {
