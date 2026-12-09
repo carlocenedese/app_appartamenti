@@ -154,10 +154,14 @@ export async function billPlace(
   const covered = years.length > 1 ? await coveredYears(store, apartment) : new Set<string>();
   const dirs: string[] = [];
   const skipped: string[] = [];
+  // R1-N1: the latest of them holds the record's PDF, so a mistyped end year makes no far-off
+  // folder either; with none of them, the latest year of the bill, as before.
+  const usable = (annualita: string) =>
+    years.length === 1 || covered.has(annualita) || names.includes(yearFolderFor(names, annualita));
+  const anyUsable = years.some(usable);
   for (const [i, annualita] of years.entries()) {
     const year = yearFolderFor(names, annualita);
-    const last = i === years.length - 1;
-    if (!last && !covered.has(annualita) && !names.includes(year)) {
+    if (anyUsable ? !usable(annualita) : i < years.length - 1) {
       skipped.push(annualita);
       continue;
     }
@@ -204,24 +208,27 @@ export function skippedYearsText(years: readonly string[]): string {
 /**
  * Plan 88 (answer 2 of user1): a copy of the PDF `bytes` of a bill filed at `filePath` in each
  * of `place.copies`, by the same name; never over another file, and never a second copy of the
- * same PDF (`freeFilePath`, by its hash). False at the first that cannot be written: the caller
- * undoes the bill (R505). Robin never deletes, so the copies already written stay.
+ * same PDF (`freeFilePath`, by its hash). At the first that cannot be written, its year folder
+ * (R1-N2: for the message), and the caller undoes the bill (R505); `undefined` when all are
+ * there. Robin never deletes, so the copies already written stay.
  */
 export async function writeCopies(
-  store: Store & Pick<TauriStore, 'writeNewFile'>,
+  store: Store & Pick<TauriStore, 'writeNewFile' | 'fileSize'>,
   place: { folder: string; copies: readonly string[] },
   filePath: string,
   bytes: Uint8Array,
   fileHash: string,
-): Promise<boolean> {
+): Promise<string | undefined> {
   const name = filePath.split('/').pop() ?? filePath;
   for (const dir of place.copies) {
-    // Review M1: the same PDF already in the folder by another name is not copied again.
-    // shortcut: hashes every PDF of the folder; upgrade (sizes first) if a folder grows large.
+    // Review M1: the same PDF already in the folder by another name is not copied again. R1-N4:
+    // only a PDF of the same size is read (an online-only file of another size is not downloaded).
     const here = `${place.folder}/${dir}`;
     let found = false;
     for (const other of await store.list(here).catch(() => [] as string[])) {
       if (!/\.pdf$/iu.test(other)) continue;
+      const size = await store.fileSize(`${here}/${other}`).catch(() => undefined);
+      if (size !== bytes.length) continue;
       if (await holdsFile(store, `${here}/${other}`, fileHash)) {
         found = true;
         break;
@@ -239,9 +246,9 @@ export async function writeCopies(
     const written = await store.writeNewFile(target, bytes).catch(() => 'failed' as const);
     if (written === 'written') continue;
     if (written === 'file-exists' && (await holdsFile(store, target, fileHash))) continue;
-    return false;
+    return dir.split('/')[0] ?? dir;
   }
-  return true;
+  return undefined;
 }
 
 /**

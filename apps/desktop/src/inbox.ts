@@ -40,6 +40,7 @@ export type InboxStore = Pick<
   | 'listFolders'
   | 'makeFolder'
   | 'writeNewFile'
+  | 'fileSize'
 > &
   Parameters<typeof importBill>[0];
 
@@ -67,8 +68,11 @@ export interface RegisteredByItself {
   emptyFileAt?: string;
   /** Plan 87: a bill of the same type and period was already there. */
   samePeriod?: true;
-  /** Review I1: a copy for another lease year failed and so did the undo: the bill stays. */
-  copyMissing?: true;
+  /**
+   * Review I1: a copy for another lease year failed and so did the undo: the bill stays. R1-N2:
+   * the year folder without its copy.
+   */
+  copyMissing?: string;
   /** Review I2: the lease years left without a copy (no settlement period, no folder). */
   skippedYears?: string[];
 }
@@ -199,13 +203,12 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
             : billPdf(apartment, bill);
         // Plan 88: a copy for each other lease year first, while the PDF is still here; one that
         // fails undoes the registration (R505), and the PDF waits in Da_smistare for a person.
-        let copyMissing = false;
-        if (
-          pdf !== undefined &&
-          place !== undefined &&
-          bill?.filePath !== undefined &&
-          !(await writeCopies(store, place, bill.filePath, bytes, pdf.fileHash))
-        ) {
+        const copyMissing =
+          pdf === undefined || place === undefined || bill?.filePath === undefined
+            ? undefined
+            : await writeCopies(store, place, bill.filePath, bytes, pdf.fileHash);
+        let kept = false;
+        if (copyMissing !== undefined) {
           try {
             await undoOperation(
               store,
@@ -219,7 +222,7 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
           } catch {
             // Review I1: the undo failed too; the bill stays, filed as usual, and the missing
             // copy is said.
-            copyMissing = true;
+            kept = true;
           }
         }
         const entry: RegisteredByItself = {
@@ -231,7 +234,7 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
           operationId: imported.operationId,
         };
         if (bill !== undefined && (await samePeriodOf(store, bill)) !== '') entry.samePeriod = true;
-        if (copyMissing) entry.copyMissing = true;
+        if (kept && copyMissing !== undefined) entry.copyMissing = copyMissing;
         if (pdf !== undefined && place !== undefined && place.skipped.length > 0) {
           entry.skippedYears = place.skipped;
         }
@@ -298,13 +301,12 @@ export function inboxMessage(result: InboxResult): string | undefined {
         .join(', ')}: controlla in Bollette.`,
     );
   }
-  const missing = result.registered.filter((r) => r.copyMissing === true).length;
-  if (missing > 0) {
-    sentences.push(
-      `La copia del PDF per un’altra annualità non è stata fatta per ${missing === 1 ? 'una bolletta' : `${String(missing)} bollette`}: copiala tu nella cartella di quell’annualità.`,
-    );
-  }
   for (const r of result.registered) {
+    if (r.copyMissing !== undefined) {
+      sentences.push(
+        `La copia del PDF della ${r.what} (${r.apartmentName}) nella cartella dell’annualità ${r.copyMissing} non è stata fatta: copiala tu.`,
+      );
+    }
     const text = skippedYearsText(r.skippedYears ?? []);
     if (text !== '') sentences.push(`Per la ${r.what} (${r.apartmentName}): ${lowerFirst(text)}`);
   }

@@ -792,10 +792,10 @@ describe("the owners' bills folder (plan 78)", () => {
       const result = await readInbox({ store: failing, readPdf, profileId: 'u-1', clock, newId });
       expect(result.status).toBe('read');
       expect(result.registered).toHaveLength(1);
-      expect(result.registered[0]?.copyMissing).toBe(true);
+      expect(result.registered[0]?.copyMissing).toBe('2025-2026');
       expect(fs.files.has(`${INBOX}/cavallo.pdf`)).toBe(false);
       expect(inboxMessage(result)).toContain(
-        'La copia del PDF per un’altra annualità non è stata fatta per una bolletta: copiala tu nella cartella di quell’annualità.',
+        'La copia del PDF della bolletta Fornitore Luce 01/09/2026–31/10/2026 (Appartamento Uno) nella cartella dell’annualità 2025-2026 non è stata fatta: copiala tu.',
       );
     });
 
@@ -892,7 +892,7 @@ describe("the owners' bills folder (plan 78)", () => {
         status: 'saved',
         moved: true,
         warning:
-          'Attenzione: la copia per un’altra annualità non è stata fatta: copiala tu nella cartella di quell’annualità.',
+          'Attenzione: la copia nella cartella dell’annualità 2025-2026 non è stata fatta: copiala tu.',
       });
       const [bill] = await bills();
       expect(

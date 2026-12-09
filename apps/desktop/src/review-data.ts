@@ -17,7 +17,7 @@ import {
   undoOperation,
 } from '@bollette/core';
 import type { BillCorrections, ExtractionResult, ProposalCheck } from '@bollette/core';
-import { COPY_MISSING, samePeriodOf } from './bill-add-data';
+import { copyMissing, samePeriodOf } from './bill-add-data';
 import { billFiling, inboxFolders, skippedYearsText, writeCopies } from './bills-folder-data';
 import type { InboxStore } from './inbox';
 import { isTari } from './review-model';
@@ -222,17 +222,17 @@ export async function confirmDoc(
     return { status: 'saved', apartmentName, moved: false, ...said() };
   }
   // Plan 88: a copy for each other lease year first; one that fails undoes it all (R505).
-  if (
-    place !== undefined &&
-    bill?.filePath !== undefined &&
-    !(await writeCopies(store, place, bill.filePath, doc.bytes, pdf.fileHash))
-  ) {
+  const year =
+    place === undefined || bill?.filePath === undefined
+      ? undefined
+      : await writeCopies(store, place, bill.filePath, doc.bytes, pdf.fileHash);
+  if (year !== undefined) {
     try {
       await undoOperation(store, result.operationId, io.profileId, io.clock, io.newId);
       return { status: 'not-copied' };
     } catch {
       // Review I1: the undo failed too; the bill stays, filed as usual, the missing copy said.
-      warnings.push(`Attenzione: ${COPY_MISSING}`);
+      warnings.push(`Attenzione: ${copyMissing(year)}`);
     }
   }
   if (place !== undefined) warnings.push(skippedYearsText(place.skipped));

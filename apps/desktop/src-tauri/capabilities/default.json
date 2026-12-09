@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: the folder dialog and the file operations TauriStore uses (write-file, which also enables open and write, reaches the same picked folder as write-text-file; TauriStore uses it only with createNew, to create a new Excel or form; the capability itself does not enforce createNew), with no static scope except the machine settings file ($APPCONFIG/machine-settings.json: read, write and exists, and mkdir of $APPCONFIG; exists is listed twice, plain for the picked folder and with the settings file as its only static path). Only what the user picks is reachable: the folder of the group, and each XLSX picked in «Importa estratto conto» (added at runtime by the dialog, kept by persisted-scope; read only). The updater may check, then download and install a signed new version (its request is the app's only network call, made in Rust, off when the user turns it off) and the app may restart after it. The app's own command open_path (plan 79), which needs no permission here, opens with the system app only a PDF, an XLSX or a folder inside that file scope (never a URL, a program or a macOS app bundle); the opener plugin itself is not registered, so none of its commands is reachable. The app's own command move_pdf (plan 80), which needs no permission here either, moves a PDF inside that file scope only when its SHA-256 is the bill's, never over another file. No shell, other network access or delete.",
+  "description": "Main window: the folder dialog and the file operations TauriStore uses (write-file, which also enables open and write, reaches the same picked folder as write-text-file; TauriStore uses it only with createNew, to create a new Excel or form; the capability itself does not enforce createNew), with no static scope except the machine settings file ($APPCONFIG/machine-settings.json: read, write and exists, and mkdir of $APPCONFIG; exists is listed twice, plain for the picked folder and with the settings file as its only static path). stat reads only the size of a PDF in a bills folder, never its content, so an online-only file is not downloaded. Only what the user picks is reachable: the folder of the group, and each XLSX picked in «Importa estratto conto» (added at runtime by the dialog, kept by persisted-scope; read only). The updater may check, then download and install a signed new version (its request is the app's only network call, made in Rust, off when the user turns it off) and the app may restart after it. The app's own command open_path (plan 79), which needs no permission here, opens with the system app only a PDF, an XLSX or a folder inside that file scope (never a URL, a program or a macOS app bundle); the opener plugin itself is not registered, so none of its commands is reachable. The app's own command move_pdf (plan 80), which needs no permission here either, moves a PDF inside that file scope only when its SHA-256 is the bill's, never over another file. No shell, other network access or delete.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -34,6 +34,7 @@
       ]
     },
     "fs:allow-rename",
+    "fs:allow-stat",
     {
       "identifier": "fs:allow-write-text-file",
       "allow": [

@@ -28,7 +28,7 @@ import {
 } from '@bollette/core';
 import type { Apartment, Cents, Contract, TenantCard, YearMonth } from '@bollette/core';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
-import { monthName } from './view-util';
+import { closedPeriodText, monthName } from './view-util';
 
 export interface NewRoom {
   name: string;
@@ -130,8 +130,13 @@ export async function undoable(
     };
   } catch (error) {
     if (error instanceof Refusal) return refused(error.message);
-    // The core's own Italian words: which closed period to reopen first.
-    if (error instanceof ClosedPeriodError) return refused(error.message);
+    // Which closed periods to reopen first, by the apartment's name (R1-I4: never the core's text).
+    if (error instanceof ClosedPeriodError) {
+      const name = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+        (a) => a.id === error.apartmentId,
+      )?.name;
+      return refused(closedPeriodText(error.periodLabels, name));
+    }
     if (
       error instanceof NewerDataError ||
       error instanceof UnreadableRecordsError ||

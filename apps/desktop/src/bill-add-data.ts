@@ -58,9 +58,9 @@ const NOT_COPIED =
 export const NOT_ALL_COPIED =
   'Robin non ha potuto copiare il PDF nella cartella di ogni annualità della bolletta: niente è stato salvato. Le copie già fatte restano nella cartella delle bollette: toglile tu se non servono.';
 
-/** Review I1: the undo after a failed copy failed too; the bill stays. */
-export const COPY_MISSING =
-  'la copia per un’altra annualità non è stata fatta: copiala tu nella cartella di quell’annualità.';
+/** Review I1: the undo after a failed copy failed too; the bill stays. R1-N2: which year folder. */
+export const copyMissing = (year: string): string =>
+  `la copia nella cartella dell’annualità ${year} non è stata fatta: copiala tu.`;
 const LINK_NOT_THERE =
   'Robin non ha potuto copiare il PDF: la bolletta risulta collegata a un PDF che non è nella cartella delle bollette. Annulla il collegamento da Notifiche e riprova.';
 const NOT_THERE =
@@ -156,26 +156,25 @@ async function copiedOrUndone(
     ...(bill.folder === undefined ? {} : { folder: bill.folder }),
   };
   let failed: string | undefined;
+  let year: string | undefined;
   if (!(await copied(io, apartment, file, pdf, bill.fileHash))) failed = NOT_COPIED;
-  else if (
-    bill.folder !== undefined &&
-    !(await writeCopies(
+  else if (bill.folder !== undefined) {
+    year = await writeCopies(
       io.store,
       { folder: bill.folder, copies },
       bill.filePath,
       pdf.bytes,
       bill.fileHash,
-    ))
-  ) {
-    failed = NOT_ALL_COPIED;
+    );
+    if (year !== undefined) failed = NOT_ALL_COPIED;
   }
   if (failed === undefined) return undefined;
   try {
     await undoOperation(io.store, written.operationId, io.profileId, io.clock, io.newId);
   } catch {
-    return failed === NOT_COPIED
+    return year === undefined
       ? { ok: false, text: link ? LINK_NOT_THERE : NOT_THERE }
-      : { ok: true, text: COPY_MISSING };
+      : { ok: true, text: copyMissing(year) };
   }
   return { ok: false, text: failed };
 }

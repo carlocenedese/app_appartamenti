@@ -1,5 +1,5 @@
 // Plan 87: «Aggiungi bolletta» and «Collega il PDF». Invented data only.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BillSchema,
   apartmentFolder,
@@ -141,7 +141,7 @@ describe('plan 88: a bill a cavallo, a copy in the year folder of each annualit�
     const saved = await addBill(io(), 'apt-1', across, pdf('%PDF a cavallo'));
     expect(saved.ok).toBe(true);
     expect(saved.text).toContain(
-      'Bolletta aggiunta con il suo PDF, ma la copia per un’altra annualità non è stata fatta: copiala tu nella cartella di quell’annualità.',
+      'Bolletta aggiunta con il suo PDF, ma la copia nella cartella dell’annualità 01.2025-2026 non è stata fatta: copiala tu.',
     );
     expect(await bills()).toHaveLength(1);
   });
@@ -180,6 +180,29 @@ describe('plan 88: a bill a cavallo, a copy in the year folder of each annualit�
       .filter((f) => f.startsWith(`${ROOT}/${BILLS}/`))
       .map((f) => f.slice(`${ROOT}/${BILLS}/`.length).split('/')[0]);
     expect(years.sort()).toEqual(['01.2025-2026', '01.2026-2027', '2019-2020']);
+  });
+
+  it('R1-N1: a mistyped end year makes no far-off folder: the latest covered one holds it', async () => {
+    const far: ManualBill = { ...across, periodEnd: isoDate('2036-10-31') };
+    const saved = await addBill(io(), 'apt-1', far, pdf('%PDF fino al 2036'));
+    expect(saved.ok).toBe(true);
+    expect(saved.text).toContain('Nessuna copia nelle annualità 2027-2028, ');
+    expect(saved.text).toContain('2036-2037: nessun periodo di conguaglio le copre');
+    const [bill] = await bills();
+    expect(bill?.filePath?.startsWith('01.2026-2027/')).toBe(true);
+    expect(fs.dirs.has(`${ROOT}/${BILLS}/2036-2037`)).toBe(false);
+  });
+
+  it('R1-N4: reads only the PDFs of the same size, never the whole folder', async () => {
+    const dir = `${ROOT}/${BILLS}/01.2025-2026/02.Elettricità`;
+    fs.put(`${dir}/altra.pdf`, pdf('%PDF un altro, più lungo di questo').bytes);
+    fs.put(`${dir}/stessa misura.pdf`, pdf('%PDF A CAVALLO').bytes);
+    const read = vi.spyOn(fs, 'readBytes');
+    expect((await addBill(io(), 'apt-1', across, pdf('%PDF a cavallo'))).ok).toBe(true);
+    const asked = read.mock.calls.map(([path]) => path);
+    expect(asked).not.toContain(`${dir}/altra.pdf`);
+    expect(asked).toContain(`${dir}/stessa misura.pdf`);
+    expect(fs.files.has(older)).toBe(true);
   });
 
   it('review M1: no second copy when the same PDF is in the year folder by another name', async () => {

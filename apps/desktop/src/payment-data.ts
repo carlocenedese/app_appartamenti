@@ -14,6 +14,7 @@ import {
   recordManualPayment,
 } from '@bollette/core';
 import { closedLocks, lockOf } from './closed-lock';
+import { closedPeriodText } from './view-util';
 import type { Cents, ISODate, Store, YearMonth } from '@bollette/core';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 
@@ -127,7 +128,6 @@ const REFUSED: Record<string, string> = {
     'Lo stesso bonifico paga anche una caparra, un conguaglio o altro: non si può staccare da qui.',
 };
 const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';
-const CLOSED = 'Il periodo di conguaglio è chiuso: riaprilo prima di cambiare i pagamenti.';
 
 async function outcome(
   write: Promise<{ status: string; reason?: string }>,
@@ -139,7 +139,9 @@ async function outcome(
       ? { ok: false, text: REFUSED[result.reason ?? ''] ?? AGAIN }
       : { ok: true, text: `${done} Si annulla da Notifiche.` };
   } catch (error) {
-    if (error instanceof ClosedPeriodError) return { ok: false, text: CLOSED };
+    if (error instanceof ClosedPeriodError) {
+      return { ok: false, text: closedPeriodText(error.periodLabels) };
+    }
     throw error;
   }
 }
