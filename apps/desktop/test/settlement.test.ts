@@ -130,6 +130,15 @@ describe('renderSettlement', () => {
     expect(texts('.settlement-box .figure-label')).toContain(
       'ad Anna\u00a0(con\u00a0la\u00a0caparra) e Irene',
     );
+    // Two tenants of one first name: the full names (prova app).
+    draw({
+      toReceive: { amount: c(100), names: ['Prova 2', 'Prova 3'] },
+      toReturn: { amount: c(5560), names: ['Prova 4', 'Prova 5'], deposit: ['Prova 4'] },
+    });
+    expect(texts('.settlement-box .figure-label')).toContain('da Prova 2 e Prova 3');
+    expect(texts('.settlement-box .figure-label')).toContain(
+      'a Prova 4\u00a0(con\u00a0la\u00a0caparra) e Prova 5',
+    );
   });
 
   it('draws a row for each tenant with its sign, the total and the details on demand', () => {

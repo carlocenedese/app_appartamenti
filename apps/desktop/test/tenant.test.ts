@@ -43,12 +43,12 @@ describe('renderTenant', () => {
       formatEuro(page('t4').exitTotal ?? (0 as Cents)),
     );
     expect(exit?.textContent).toContain(
-      'da bonificare ad Anna, secondo il prospetto della caparra a oggi.',
+      'da bonificare ad Anna V., secondo il prospetto della caparra a oggi.',
     );
     // Owed by the tenant: said, with the figure without its sign.
     renderTenant(outlet, { kind: 'ready', page: { ...page('t4'), exitTotal: -1250 as Cents } });
     expect(outlet.querySelector('.tenant-exit .figure-value')?.textContent).toBe('€ 12,50');
-    expect(outlet.querySelector('.tenant-exit')?.textContent).toContain('da ricevere da Anna');
+    expect(outlet.querySelector('.tenant-exit')?.textContent).toContain('da ricevere da Anna V.');
   });
 
   it('has «Modifica» only with a folder to write to (plan 72)', () => {
@@ -399,7 +399,7 @@ describe('renderTenant', () => {
 
   it('draws a row of twelve months for each year, each with its sign and its day', () => {
     renderTenant(outlet, { kind: 'ready', page: page('t4') });
-    expect(outlet.querySelector('.tenant-months h2')?.textContent).toBe('Mesi di Anna');
+    expect(outlet.querySelector('.tenant-months h2')?.textContent).toBe('Mesi di Anna V.');
     expect(texts('.tenant-year-label .list-title-plain')).toEqual(['2025-26', '2026-27']);
     expect(texts('.tenant-year-label .list-detail')).toEqual([
       '€ 480,00 al mese',
@@ -504,9 +504,11 @@ describe('renderTenant', () => {
     });
     const notice = outlet.querySelector('.tenant-maybe');
     const items = [...(notice?.querySelectorAll('li') ?? [])].map((li) => li.textContent);
-    expect(items[0]).toMatch(/^Un bonifico di € 960,00 del 05\/11\/2026 potrebbe essere di \S+\.$/);
+    expect(items[0]).toMatch(
+      /^Un bonifico di € 960,00 del 05\/11\/2026 potrebbe essere di Sofia B\.$/,
+    );
     expect(items[1]).toMatch(
-      /^Un bonifico di € 480,00 del 06\/11\/2026 potrebbe essere di \S+ o di un altro inquilino\.$/,
+      /^Un bonifico di € 480,00 del 06\/11\/2026 potrebbe essere di Sofia B\. o di un altro inquilino\.$/,
     );
     expect(notice?.querySelector('a')?.getAttribute('href')).toBe('#/movimenti');
     expect(texts('button').includes('Prepara messaggio')).toBe(false);

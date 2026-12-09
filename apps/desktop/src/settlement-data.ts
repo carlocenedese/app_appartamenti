@@ -246,9 +246,21 @@ export function settlementView(
 /** The first word of a name: «Marco T.» is «Marco». */
 export const firstName = (name: string): string => name.split(' ')[0] ?? name;
 
-/** «Marco e Sofia», «Marco, Sofia e Luca»: the first names of the tenants. */
-export function namesList(names: readonly string[]): string {
+/** The first names, or the whole names when two start alike: «Prova 2» and «Prova 3». */
+export function shortNames(names: readonly string[]): string[] {
   const first = names.map(firstName);
+  return new Set(first).size === first.length ? first : [...names];
+}
+
+/**
+ * «Marco e Sofia», «Marco, Sofia e Luca»: the first names of the tenants (`shortNames`), each
+ * followed by its `note`.
+ */
+export function namesList(
+  names: readonly string[],
+  note: (name: string) => string = () => '',
+): string {
+  const first = shortNames(names).map((short, i) => `${short}${note(names[i] ?? '')}`);
   return first.length <= 1
     ? (first[0] ?? '')
     : `${first.slice(0, -1).join(', ')} e ${first.at(-1) ?? ''}`;
@@ -259,7 +271,8 @@ export const toWhom = (names: string): string => `${/^[aA]/.test(names) ? 'ad' :
 
 /** The message to the tenants (choice 4): the amounts of the core in one text, no IBAN. */
 export function tenantMessage(view: SettlementView, apartmentName: string): string {
-  const first = firstName;
+  const short = shortNames(view.rows.map((r) => r.name));
+  const first = (name: string) => short[view.rows.findIndex((r) => r.name === name)] ?? name;
   const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   const lines = [
     `Ciao a tutti, ecco il conguaglio${view.step.state === 'provisional' ? ' provvisorio' : ''} ${view.label} di ${apartmentName}: costi ${formatEuro(view.costs)}, forfait versati ${formatEuro(view.forfait)}.`,

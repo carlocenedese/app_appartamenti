@@ -11,7 +11,7 @@ import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { MONTH_SIGNS, NOT_DUE } from './rent';
 import { STATES } from './settlement';
-import { firstName, toWhom } from './settlement-data';
+import { toWhom } from './settlement-data';
 import type { ActionOutcome } from './settlement-data';
 import { rentFolderField } from './rent-folder';
 import type { RentFolderActions } from './rent-folder';
@@ -432,7 +432,7 @@ function monthPanel(
 function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
   const slot = el('div', 'payables-slot');
   const card = el('section', 'card tenant-months');
-  const title = el('h2', '', `Mesi di ${firstName(page.name)}`);
+  const title = el('h2', '', `Mesi di ${page.name}`);
   title.id = 'mesi-inquilino';
   card.setAttribute('aria-labelledby', title.id);
   card.append(title);
@@ -579,7 +579,11 @@ function maybeTheirs(page: TenantPage): HTMLElement | undefined {
       el(
         'li',
         '',
-        `Un bonifico di ${formatEuro(p.amount)} del ${day(p.date)} potrebbe essere di ${firstName(page.name)}${p.others === true ? ' o di un altro inquilino' : ''}.`,
+        // «Sofia B.» ends the sentence with its own full stop.
+        `Un bonifico di ${formatEuro(p.amount)} del ${day(p.date)} potrebbe essere di ${page.name}${p.others === true ? ' o di un altro inquilino.' : ''}`.replace(
+          /\.?$/,
+          '.',
+        ),
       ),
     );
   }
@@ -821,7 +825,8 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
   if (page.exitTotal !== undefined && page.exit !== undefined) {
     const box = el('section', 'card tenant-exit');
     box.setAttribute('aria-label', "All'uscita");
-    const first = firstName(page.name);
+    // The whole name: two tenants of a house may share the first one.
+    const first = page.name;
     // The total of the core holds more than deposit and settlements (rents, recoveries): the
     // sentence says where it comes from, not what is in it.
     box.append(

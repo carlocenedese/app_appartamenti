@@ -743,6 +743,17 @@ describe('words of the tab', () => {
   it('lists first names, and words a document written or refused', () => {
     expect(namesList(['Marco T.'])).toBe('Marco');
     expect(namesList(['Marco T.', 'Sofia B.', 'Luca P.'])).toBe('Marco, Sofia e Luca');
+    // Two of one first name: the full names, or the list says the same name twice (prova app).
+    expect(namesList(['Prova 2', 'Prova 3', 'Luca P.'])).toBe('Prova 2, Prova 3 e Luca P.');
+    expect(
+      tenantMessage(
+        view([
+          row({ name: 'Prova 2' }),
+          row({ name: 'Prova 3', remaining: -100 as Cents, state: 'da-restituire' }),
+        ]),
+        'X',
+      ),
+    ).toContain('Da pagare: Prova 2 € 58,60. A Prova 3 restituisco € 1,00.');
     expect(excelText({ status: 'written', path: 'A/x.xlsx' })).toEqual({
       ok: true,
       text: 'Excel salvato in A/x.xlsx.',
