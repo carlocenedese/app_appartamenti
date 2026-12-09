@@ -471,7 +471,7 @@ export interface UndoRefusal {
     | 'already-undone'
     /** Undone and brought back by a redo: it is the redo that is undone. */
     | 'redone'
-    /** Live records point at what it wrote: `blockers`, their ids. */
+    /** Live records point at what it wrote: `blockers`, their ids and kinds. */
     | 'blocked'
     /** Changed since: later operations depend on it. */
     | 'changed-since'
@@ -481,7 +481,26 @@ export interface UndoRefusal {
     | 'closed-period'
     /** It would close a period without a new snapshot (finding 9). */
     | 'period-closing';
-  blockers?: string[];
+  /** The kind of a blocker is absent when no record folder, or more than one, holds its id. */
+  blockers?: { id: string; type?: RecordKind }[];
+}
+
+/**
+ * Each id with the kind of the record folder that holds a file of it, deleted records too (plan
+ * 84, R-G24): the guards of `undoBlockedBy` mix kinds and give ids only. No kind when no folder,
+ * or more than one, holds it (ids are chosen by the writes, apartments by user1).
+ */
+async function kindsOf(store: Store, ids: readonly string[]): Promise<UndoRefusal['blockers']> {
+  const folders = await Promise.all(
+    (Object.keys(recordSchemas) as RecordKind[]).map(
+      async (kind) => [kind, new Set(await store.list(`${DATA_DIR}/${kind}`))] as const,
+    ),
+  );
+  return ids.map((id) => {
+    const holders = folders.filter(([, files]) => files.has(`${id}.json`));
+    const [only] = holders;
+    return holders.length === 1 && only !== undefined ? { id, type: only[0] } : { id };
+  });
 }
 
 /**
@@ -498,7 +517,7 @@ export async function undoRefusal(
     const operation = operations.find((o) => o.id === operationId);
     if (operation === undefined) return { reason: 'unknown-operation' };
     const blockers = await undoBlockedBy(store, operationId);
-    if (blockers.length > 0) return { reason: 'blocked', blockers };
+    if (blockers.length > 0) return { reason: 'blocked', blockers: await kindsOf(store, blockers) };
     const target = undoTargetOf(operations, operation);
     if (target === undefined) return { reason: 'already-undone' };
     // Undone and brought back: in force, taken back by undoing the redo (`undoOperation`).

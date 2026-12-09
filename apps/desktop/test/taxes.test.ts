@@ -49,6 +49,7 @@ const ELENA: TaxpayerView = {
       paid: 13400,
       expected: 0,
       difference: 6700,
+      causes: ['estimate'],
     }),
     line({
       voce: 'tari',
@@ -57,11 +58,13 @@ const ELENA: TaxpayerView = {
       paid: 20208,
       expected: 0,
       difference: 208,
+      causes: ['estimate'],
+      note: 'Arrotondamento della TARI',
     }),
     line({
       voce: 'condominio',
       state: 'da-verificare',
-      reasons: ['rule-undecided'],
+      reasons: ['owner-share-to-check'],
       estimate: 56000,
       paid: 0,
       expected: 0,
@@ -83,6 +86,7 @@ const PAOLO: TaxpayerView = {
       expected: 23900,
       difference: -6300,
       annualDifference: -300,
+      causes: ['estimate', 'annual-total'],
     }),
   ],
 };
@@ -162,7 +166,7 @@ describe('«Tasse e stime» (plan 49)', () => {
       'expected-amount-missing',
       'payable-paid-outside',
       'payable-and-payment',
-      'rule-undecided',
+      'owner-share-to-check',
     ];
     const said = reasons.map((r) => lineDetail(line({ reasons: [r] }))[0] ?? '');
     expect(new Set(said).size).toBe(reasons.length);
@@ -183,6 +187,12 @@ describe('«Tasse e stime» (plan 49)', () => {
     expect(said[11]).toBe(
       'una scadenza e un pagamento assegnato alla stessa voce potrebbero essere lo stesso denaro',
     );
+    // Section 42, 4 December 2026: decided, never «not decided yet».
+    expect(said[12]).toBe('l’importo della quota del proprietario resta sempre da verificare');
+    // A confirmed difference shows its note (plan 84, #55).
+    expect(lineDetail(ELENA.rows[3] as TaxLine)).toEqual([
+      'nota della conferma: Arrotondamento della TARI',
+    ]);
   });
 
   it('says what a discrepancy is, above or under the estimate', () => {
@@ -192,10 +202,17 @@ describe('«Tasse e stime» (plan 49)', () => {
     expect(discrepancyText(PAOLO.rows[0] as TaxLine)).toBe(
       'IMU: € 63,00 meno della stima, tra pagato e ancora previsto; gli F24 dell’anno sono € 3,00 meno del totale annuo atteso. È solo un avviso: non blocca nulla.',
     );
-    // The state can come from the IMU annual check alone: a zero difference is not «meno».
+    // The state can come from the IMU annual check alone: only the comparisons the core says are
+    // above the threshold are said, a small difference under it is not (plan 84, #53).
     expect(
       discrepancyText(
-        line({ voce: 'imu', state: 'discrepanza', difference: 0, annualDifference: 3000 }),
+        line({
+          voce: 'imu',
+          state: 'discrepanza',
+          difference: 5,
+          annualDifference: 3000,
+          causes: ['annual-total'],
+        }),
       ),
     ).toBe(
       'IMU: gli F24 dell’anno sono € 30,00 più del totale annuo atteso. È solo un avviso: non blocca nulla.',
@@ -417,6 +434,26 @@ describe('«Tasse e stime» (plan 49)', () => {
       'demo-2',
       'registro',
       'Due registrazioni nell’anno.',
+    );
+    // «Cambia la nota» of the confirmed row: the same write, from the note there is (#55).
+    renderTaxes(outlet, ready({ actions: act }));
+    expect(
+      [...outlet.querySelectorAll('tbody th button')].map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Cambia la nota: TARI']);
+    button('Cambia la nota')?.click();
+    expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(
+      'Cambia la nota: TARI, 2026',
+    );
+    expect(outlet.querySelector<HTMLInputElement>('#conferma-nota')?.value).toBe(
+      'Arrotondamento della TARI',
+    );
+    type('conferma-nota', 'Commissione della banca.');
+    submit();
+    expect(act.confirm).toHaveBeenLastCalledWith(
+      'demo-2',
+      'tari',
+      'Commissione della banca.',
+      true,
     );
     // Another taxpayer: the panel of the first one is gone.
     outlet.querySelectorAll<HTMLInputElement>('input[name=taxes-taxpayer]')[1]?.click();

@@ -39,7 +39,13 @@ import { el, list } from './view-util';
 export interface TaxActions {
   estimate: (voce: TaxVoice, changes: readonly EstimateChange[]) => Promise<ActionOutcome>;
   copy: (apartments: TaxpayerView['apartments']) => Promise<ActionOutcome>;
-  confirm: (apartmentId: string, voce: TaxVoice, note: string) => Promise<ActionOutcome>;
+  /** `change`: «Cambia la nota» of a confirmed difference (the same write). */
+  confirm: (
+    apartmentId: string,
+    voce: TaxVoice,
+    note: string,
+    change?: boolean,
+  ) => Promise<ActionOutcome>;
   /** The parts of a «Tasse» debit, in place of the ones before. */
   /** `other`: it pays something else, and why; then no parts. */
   assign: (
@@ -110,7 +116,7 @@ const REASONS: Record<TaxReason, string> = {
   'payable-paid-outside': 'una scadenza risulta pagata con un movimento assegnato altrove',
   'payable-and-payment':
     'una scadenza e un pagamento assegnato alla stessa voce potrebbero essere lo stesso denaro',
-  'rule-undecided': 'la regola per la quota del proprietario non è ancora decisa',
+  'owner-share-to-check': 'l’importo della quota del proprietario resta sempre da verificare',
 };
 
 /** A difference with its sign: «+ € 67,00», «- € 63,00», «€ 0,00». */
@@ -123,6 +129,7 @@ export function lineDetail(row: TaxLine): string[] {
   if (row.annualDifference !== undefined) {
     lines.push(`F24 dell’anno rispetto al totale annuo atteso: ${signed(row.annualDifference)}`);
   }
+  if (row.note !== undefined) lines.push(`nota della conferma: ${row.note}`);
   if (row.proposals.length > 0) {
     lines.push(
       `stima proposta dai contratti, da confermare: ${row.proposals
@@ -137,15 +144,16 @@ const moreOrLess = (value: Cents): string =>
   `${formatEuro(Math.abs(value) as Cents)} ${value > 0 ? 'più' : 'meno'}`;
 
 /**
- * What a discrepancy says above the table. The core raises it on the difference (which holds the
- * expected too) or on the IMU annual one: only the values that are not zero are said.
+ * What a discrepancy says above the table: the comparisons the core says are above the threshold
+ * (plan 84, #53), the difference (which holds the expected too) or the IMU annual one.
  */
 export function discrepancyText(row: TaxLine): string {
   const parts: string[] = [];
-  if (row.difference !== undefined && row.difference !== 0) {
+  const causes = row.causes ?? [];
+  if (causes.includes('estimate') && row.difference !== undefined) {
     parts.push(`${moreOrLess(row.difference)} della stima, tra pagato e ancora previsto`);
   }
-  if (row.annualDifference !== undefined && row.annualDifference !== 0) {
+  if (causes.includes('annual-total') && row.annualDifference !== undefined) {
     parts.push(
       `gli F24 dell’anno sono ${moreOrLess(row.annualDifference)} del totale annuo atteso`,
     );
@@ -245,29 +253,37 @@ function estimatePanel(
   });
 }
 
-/** «Conferma la differenza»: a note, required; the core keeps the difference of today with it. */
+/**
+ * «Conferma la differenza»: a note, required; the core keeps the difference of today with it. On a
+ * confirmed row, «Cambia la nota» (plan 84, #55): the same write, from the note there is.
+ */
 function confirmPanel(
   state: Ready,
   view: TaxpayerView,
   row: TaxLine,
   onClose: () => void,
 ): HTMLElement {
+  const change = row.state === 'confermata';
   const note = textField(
     'conferma-nota',
     'Nota',
     'Perché la differenza ti torna: resta nei dati con la conferma.',
+    row.note,
   );
   return formPanel({
-    title: `Conferma la differenza: ${VOCI[row.voce]}, ${state.year}`,
-    intro:
-      'Dici che questa differenza la conosci: la riga diventa «Differenza confermata» e l’avviso sparisce. Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Notifiche.',
+    title: `${change ? 'Cambia la nota' : 'Conferma la differenza'}: ${VOCI[row.voce]}, ${state.year}`,
+    intro: change
+      ? 'La nota resta con la conferma della differenza. Va nel registro delle modifiche: si annulla da Notifiche.'
+      : 'Dici che questa differenza la conosci: la riga diventa «Differenza confermata» e l’avviso sparisce. Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Notifiche.',
     fields: [note.wrap],
-    submit: 'Conferma la differenza',
+    submit: change ? 'Salva la nota' : 'Conferma la differenza',
     run: () => {
       const text = note.read();
       const flat = view.apartments[0];
       if (text === null || flat === undefined) return undefined;
-      return state.actions.confirm(flat.id, row.voce, text);
+      return change
+        ? state.actions.confirm(flat.id, row.voce, text, true)
+        : state.actions.confirm(flat.id, row.voce, text);
     },
     actions: state.actions,
     onClose,
@@ -566,12 +582,23 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
 /** Opens a panel of a row under the table; closing it gives the keyboard back to its button. */
 type Open = (panelOf: (onClose: () => void) => HTMLElement, opener: HTMLElement) => void;
 
-function rowOf(row: TaxLine, onEstimate: (opener: HTMLElement) => void): HTMLElement {
+function rowOf(
+  row: TaxLine,
+  onEstimate: (opener: HTMLElement) => void,
+  onNote: (opener: HTMLElement) => void,
+): HTMLElement {
   const tr = el('tr');
   const what = el('th', 'voce');
   what.scope = 'row';
   what.append(el('span', 'list-title-plain', VOCI[row.voce]));
   for (const line of lineDetail(row)) what.append(el('span', 'list-detail', line));
+  if (row.state === 'confermata' && row.note !== undefined) {
+    const note = el('button', 'btn-link', 'Cambia la nota');
+    note.type = 'button';
+    note.setAttribute('aria-label', `Cambia la nota: ${VOCI[row.voce]}`);
+    note.addEventListener('click', () => onNote(note));
+    what.append(note);
+  }
   const estimate = el('td', 'num');
   estimate.append(
     // Undefined only with `missing-estimate`.
@@ -625,7 +652,11 @@ function tableOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
   const body = el('tbody');
   body.append(
     ...view.rows.map((row) =>
-      rowOf(row, (opener) => open((onClose) => estimatePanel(state, view, row, onClose), opener)),
+      rowOf(
+        row,
+        (opener) => open((onClose) => estimatePanel(state, view, row, onClose), opener),
+        (opener) => open((onClose) => confirmPanel(state, view, row, onClose), opener),
+      ),
     ),
   );
   table.append(head, body);

@@ -16,6 +16,7 @@ import {
   recordPath,
   recordSchemas,
   setTaxEstimate,
+  setTaxEstimates,
   undoBlockedBy,
   undoOperation,
 } from '../src/index';
@@ -257,6 +258,173 @@ describe('copyPreviousTaxYear (plan 10, task 2)', () => {
   });
 });
 
+describe('plan 84 (R-G21): several estimates, the copy of one taxpayer', () => {
+  const user1Store = async () => {
+    const store = await fixtureStore();
+    await seed(store, 'apartment', [apartment('est')], 's5');
+    return store;
+  };
+  const write = (
+    store: MemoryStore,
+    estimates: { apartmentId: string; amount?: number }[],
+    prefix: string,
+    extra: Record<string, string> = {},
+  ) =>
+    setTaxEstimates(
+      store,
+      { year: '2026', voce: 'cedolare', estimates, ...extra } as Parameters<
+        typeof setTaxEstimates
+      >[1],
+      'p1',
+      clock,
+      ids(prefix),
+    );
+  const amounts = async (store: MemoryStore) =>
+    (await loadAll(store, 'taxEstimate', TaxEstimateSchema)).records.map((e) => [e.id, e.amount]);
+
+  it('writes and takes away the estimates of a voce in one operation, undone at once', async () => {
+    const store = await user1Store();
+    expect(
+      await write(
+        store,
+        [
+          { apartmentId: 'nord', amount: 100000 },
+          { apartmentId: 'est', amount: 20000 },
+        ],
+        'e',
+      ),
+    ).toEqual({
+      status: 'saved',
+      operationId: 'e-1',
+      estimateIds: ['tax-nord-2026-cedolare', 'tax-est-2026-cedolare'],
+    });
+    const op = (await readJournal(store)).operations.find((o) => o.id === 'e-1');
+    expect(op).toMatchObject({ kind: 'tax.estimate', summary: 'Aggiornate le stime delle tasse.' });
+    expect(op?.changes).toHaveLength(2);
+    expect(op).not.toHaveProperty('apartmentId');
+    // The same amount is no change; an empty one takes the estimate away, in the same operation.
+    expect(
+      await write(store, [{ apartmentId: 'nord', amount: 100000 }, { apartmentId: 'est' }], 'f'),
+    ).toEqual({ status: 'saved', operationId: 'f-1', estimateIds: ['tax-est-2026-cedolare'] });
+    expect(await amounts(store)).toEqual([['tax-nord-2026-cedolare', 100000]]);
+    const same = await snapshot(store);
+    expect(
+      await write(store, [{ apartmentId: 'est' }, { apartmentId: 'nord', amount: 100000 }], 'g'),
+    ).toEqual({
+      status: 'unchanged',
+    });
+    expect(await snapshot(store)).toEqual(same);
+    await undoOperation(store, 'f-1', 'p1', clock, ids('u'));
+    expect(await amounts(store)).toEqual([
+      ['tax-est-2026-cedolare', 20000],
+      ['tax-nord-2026-cedolare', 100000],
+    ]);
+    await undoOperation(store, 'e-1', 'p1', clock, ids('w'));
+    expect(await amounts(store)).toEqual([]);
+  });
+
+  it('refuses without writing anything', async () => {
+    const store = await user1Store();
+    const before = await snapshot(store);
+    expect(await write(store, [], 'e')).toEqual(refused('bad-estimates'));
+    expect(
+      await write(
+        store,
+        [
+          { apartmentId: 'nord', amount: 1 },
+          { apartmentId: 'nord', amount: 2 },
+        ],
+        'e',
+      ),
+    ).toEqual(refused('bad-estimates'));
+    // A good one beside a refused one: neither is written.
+    expect(
+      await write(
+        store,
+        [
+          { apartmentId: 'nord', amount: 1 },
+          { apartmentId: 'ovest', amount: 2 },
+        ],
+        'e',
+      ),
+    ).toEqual(refused('unknown-apartment'));
+    expect(await write(store, [{ apartmentId: 'nord', amount: 1 }], 'e', { year: '26' })).toEqual(
+      refused('bad-year'),
+    );
+    expect(
+      await write(store, [{ apartmentId: 'nord', amount: 1 }], 'e', { voce: 'altro' }),
+    ).toEqual(refused('bad-voce'));
+    expect(
+      await write(
+        store,
+        [
+          { apartmentId: 'nord', amount: 1 },
+          { apartmentId: 'est', amount: -1 },
+        ],
+        'e',
+      ),
+    ).toEqual(refused('bad-amount'));
+    expect(await snapshot(store)).toEqual(before);
+  });
+
+  it('copies the year before for the apartments of one taxpayer only, in one operation', async () => {
+    const store = await user1Store();
+    await seed(
+      store,
+      'taxEstimate',
+      [
+        {
+          ...base,
+          id: 'tax-nord-2025-cedolare',
+          apartmentId: 'nord',
+          year: '2025',
+          voce: 'cedolare',
+          amount: 1000,
+        },
+        {
+          ...base,
+          id: 'tax-est-2025-imu',
+          apartmentId: 'est',
+          year: '2025',
+          voce: 'imu',
+          amount: 2000,
+        },
+        {
+          ...base,
+          id: 'tax-sud-2025-tari',
+          apartmentId: 'sud',
+          year: '2025',
+          voce: 'tari',
+          amount: 3000,
+        },
+      ],
+      's6',
+    );
+    const copy = (taxpayerOf: string, prefix: string) =>
+      copyPreviousTaxYear(store, { year: '2026', taxpayerOf }, 'p1', clock, ids(prefix));
+    expect(await copy('ovest', 'x')).toEqual(refused('unknown-apartment'));
+    expect(await copy('est', 'c')).toEqual({
+      status: 'copied',
+      operationId: 'c-1',
+      estimateIds: ['tax-est-2026-imu', 'tax-nord-2026-cedolare'],
+    });
+    const op = (await readJournal(store)).operations.find((o) => o.id === 'c-1');
+    expect(op).toMatchObject({ kind: 'tax.copy' });
+    expect(op).not.toHaveProperty('apartmentId');
+    // The values as they are; the other taxpayer is not touched.
+    expect((await amounts(store)).filter(([id]) => String(id).includes('2026'))).toEqual([
+      ['tax-est-2026-imu', 2000],
+      ['tax-nord-2026-cedolare', 1000],
+    ]);
+    expect(await copy('nord', 'd')).toEqual({
+      status: 'unchanged',
+      estimateIds: ['tax-est-2026-imu', 'tax-nord-2026-cedolare'],
+    });
+    await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    expect((await amounts(store)).filter(([id]) => String(id).includes('2026'))).toEqual([]);
+  });
+});
+
 describe('assignTaxPayment (plan 10, task 2)', () => {
   const assign = (
     store: MemoryStore,
@@ -484,6 +652,29 @@ describe('loadTaxTable (plan 10, task 3)', () => {
       clock,
       ids('a'),
     );
+    // Plan 84 (#53): the years with data, of any kind.
+    await setTaxEstimate(
+      store,
+      { apartmentId: 'sud', year: '2024', voce: 'cedolare', amount: cents(100) },
+      'p1',
+      clock,
+      ids('e24'),
+    );
+    await seed(
+      store,
+      'imuYear',
+      [
+        {
+          ...base,
+          id: 'imu-nord-2023',
+          apartmentId: 'nord',
+          year: '2023',
+          f24Group: 'g',
+          rates: [{ index: 1 }],
+        },
+      ],
+      's9',
+    );
     const result = await loadTaxTable(store, { year: '2026', today: isoDate('2026-01-10') });
     expect(result.status).toBe('computed');
     if (result.status !== 'computed') return;
@@ -491,6 +682,18 @@ describe('loadTaxTable (plan 10, task 3)', () => {
       ['user1', ['nord']],
       ['user2', ['sud']],
     ]);
+    expect(result.years).toEqual(['2026', '2024', '2023']);
+    // The start-of-year warning on the table of its taxpayer (the year of today, R308).
+    expect(result.tables[0]).not.toHaveProperty('startOfYear');
+    expect(result.tables[1]?.startOfYear).toEqual({ year: '2026', canCopy: false });
+    // The «Tasse» debits of each taxpayer (R-G24): the assigned one, the F24 of an IMU rate.
+    expect(
+      result.tables[0]?.debits?.map((d) => [d.transactionId, d.parts.length, d.imu, d.stale]),
+    ).toEqual([
+      ['tx-ced', 1, false, false],
+      ['tx-imu', 0, true, false],
+    ]);
+    expect(result.tables[1]?.debits).toEqual([]);
     expect(result.tables[0]?.rows.find((r) => r.voce === 'registro')).toEqual({
       voce: 'registro',
       // The payable still to pay beside the assigned payment: never linked by itself (R246).
@@ -542,6 +745,16 @@ describe('plan 17: confirmed discrepancies (R304) and mixed F24 (R307)', () => {
     expect(await confirm('imu')).toEqual(refused('no-discrepancy'));
     expect(await confirm('tari', '  ')).toEqual(refused('bad-note'));
     expect(await confirm('altro')).toEqual(refused('bad-voce'));
+    // Plan 84 (M1): a change of the note only on a confirmed row, never a new confirmation.
+    expect(
+      await confirmTaxDiscrepancy(
+        store,
+        { apartmentId: 'nord', year: '2026', voce: 'tari', note: 'Nota', noteOnly: true },
+        'p1',
+        clock,
+        ids('n'),
+      ),
+    ).toEqual(refused('not-confirmed'));
     const done = await confirm('tari');
     expect(done).toEqual({
       status: 'confirmed',
@@ -562,7 +775,12 @@ describe('plan 17: confirmed discrepancies (R304) and mixed F24 (R307)', () => {
       table.status === 'computed'
         ? table.tables[0]?.rows.find((r) => r.voce === 'tari')
         : undefined;
-    expect(row).toMatchObject({ state: 'confermata', difference: -5000 });
+    // Plan 84 (#55): the row carries the note, the new one.
+    expect(row).toMatchObject({
+      state: 'confermata',
+      difference: -5000,
+      confirmationNote: 'Nota nuova',
+    });
     await undoOperation(store, 'x-1', 'p1', clock, ids('u'));
     await undoOperation(store, 'c-1', 'p1', clock, ids('w'));
     const after = await loadTaxTable(store, { year: '2026', today: isoDate('2026-03-01') });

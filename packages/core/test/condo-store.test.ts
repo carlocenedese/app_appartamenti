@@ -13,6 +13,7 @@ import {
   commitChange,
   recoveriesUsing,
   undoBlockedBy,
+  undoRefusal,
 } from '../src/index';
 import type { CondoDocument, SaveCondoDocumentInput, SaveTenantRecoveryInput } from '../src/index';
 import { cents } from '../src/money';
@@ -491,6 +492,10 @@ describe('recoveries of plan 17 (R300): sign, supplier expense, date of the expe
     await saveR(store, base({ id: 'rec-f', transactionId: 'tx-free' }), 'f');
     expect(await undoBlockedBy(store, op.id)).toEqual(['rec-f']);
     expect(await recoveriesUsing(store, ['tx-free'])).toEqual(['rec-f']);
+    expect(await undoRefusal(store, op.id)).toEqual({
+      reason: 'blocked',
+      blockers: [{ id: 'rec-f', type: 'tenantRecovery' }],
+    });
   });
 
   it('a negative recovery: the tenant paid for the owners, with or without an expense', async () => {

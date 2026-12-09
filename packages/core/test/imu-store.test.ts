@@ -7,6 +7,8 @@ import {
   confirmOutgoing,
   excludeMovement,
   loadAll,
+  loadImuF24sToAssign,
+  loadImuRates,
   planOutgoing,
   readJournal,
   recordPath,
@@ -362,6 +364,56 @@ describe('assignImuF24 (plan 3d, task 2)', () => {
     // The same assignment again: unchanged, nothing written.
     expect(await assign(store, {}, 'z')).toEqual({ status: 'unchanged', classId: 'mc-f' });
     expect(await snapshot(store)).toEqual(after);
+  });
+
+  it('lists the F24s assignImuF24 takes, from the core (plan 84, R-G23)', async () => {
+    const store = await f24Store();
+    const waiting = async () => {
+      const result = await loadImuF24sToAssign(store);
+      return result.status === 'computed' ? result.f24s : [];
+    };
+    // The newest first.
+    expect(await waiting()).toEqual([
+      {
+        transactionId: 'g',
+        date: '2026-06-20',
+        amount: 100000,
+        apartmentId: 'app-a',
+        description: 'PAGAMENTO F24 DELEGA 0001',
+      },
+      {
+        transactionId: 'f',
+        date: '2026-06-14',
+        amount: 100000,
+        apartmentId: 'app-a',
+        description: 'PAGAMENTO F24 DELEGA 0001',
+      },
+    ]);
+    // M2: a confirmed F24 is read by its class `mc-<movement>`, as the command reads it (the
+    // schema refuses any other id for a class, so a second class of a movement never loads).
+    await put(store, 'movementClass', [
+      { ...base, id: 'mc-g', transactionId: 'g', kind: 'tasse', apartmentId: 'app-a', f24: true },
+    ]);
+    expect((await waiting()).map((f) => f.transactionId)).toEqual(['g', 'f']);
+    await assign(store);
+    expect((await waiting()).map((f) => f.transactionId)).toEqual(['g']);
+  });
+
+  it('a rate whose F24 movement is gone is no longer paid: another F24 goes on it (plan 84, R-G23)', async () => {
+    const store = await f24Store();
+    await assign(store);
+    await put(store, 'transaction', [{ ...f24('f', '2026-06-14', -100000), deleted: true }]);
+    const rate = async () => {
+      const result = await loadImuRates(store, { year: '2026' });
+      return result.status === 'computed' ? result.rates[0] : undefined;
+    };
+    expect(await rate()).toMatchObject({ rateIndex: 1, status: 'attesa' });
+    expect(await assign(store, { transactionId: 'g' }, 'b')).toEqual({
+      status: 'assigned',
+      operationId: 'b-1',
+      classId: 'mc-g',
+    });
+    expect(await rate()).toMatchObject({ rateIndex: 1, transactionId: 'g' });
   });
 
   it('F9 b: a personal movement is excluded as «privato»; the undo takes it back', async () => {

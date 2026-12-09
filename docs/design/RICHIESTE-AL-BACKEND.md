@@ -203,7 +203,7 @@ Chiesto il 3 dicembre 2026 (piano 49, R442).
 - **Anni con dati**: la schermata li ricava dalle stime e dagli anni IMU. Servirebbe l'elenco dal core.
 - **Dove assegnare un F24 a una rata dell'IMU** (`assignImuF24`): né la 17 né la 15 lo disegnano. Va deciso con user1 e con la grafica.
 - Priorità: media
-- Risposta del coordinatore:
+- Risposta del coordinatore: (fatto in parte, R509: la causa di una discrepanza come codice, `discrepancyCauses`, cioè quale confronto supera la soglia; l'avviso di inizio anno sulla tabella del contribuente, `startOfYear`; gli anni con dati, `years`; il condominio con `owner-share-to-check`, «sempre da verificare» della §42. Restano la riga «Totale», la fonte della stima, la causa dedotta di Figma (domanda a user1) e dove assegnare un F24 alla rata.)
 
 ## R-G21 Tasse e stime, le scritture
 
@@ -214,6 +214,7 @@ Chiesto il 3 dicembre 2026 (piano 50, R443).
 - **Togliere una stima** (fatto, R457): non c'è. Una stima inserita per errore si può solo cambiare (o annullare da Notifiche finché è tra le ultime operazioni).
 - **L'esportazione nel registro** (fatto, R473): la specifica §34 dice che il file per il commercialista «resta nel registro»; `taxExcelCommand` non scrive un'operazione.
 - **La nota di una conferma**: `TaxRow` porta `confirmationId` ma non la nota; per mostrarla o cambiarla serve nella riga.
+- Risposta del coordinatore: (fatto, R509: `setTaxEstimates` per più stime in un'operazione, `copyPreviousTaxYear` con `taxpayerOf`, la nota della conferma nella riga, `confirmationNote`, con «Cambia la nota».)
 
 ## R-G22 L'IMU dell'anno
 
@@ -236,6 +237,7 @@ Chiesto il 3 dicembre 2026 (piano 52, R445).
 - **«Ricorda»**: `rememberRule` e `imuSuggestion` non sono usati. Da decidere con user1 se e come proporli.
 - **F24 confermato per un altro appartamento**: un F24 confermato per un appartamento diverso da quello del conto non è più assegnabile; va annullata la conferma. Il pannello di «Da rivedere» lo dice prima, ma non lo impedisce.
 - **Rata «già pagata» senza F24 in riga**: `assignImuF24` conta una classe viva con quella rata anche se il suo movimento è cancellato; `imuRates` la salta. La riga resterebbe in attesa mentre il comando rifiuta `rate-already-paid`.
+- Risposta del coordinatore: (fatto in parte, R509: la lettura `loadImuF24sToAssign` e la rata «già pagata» allineata a `imuRates`. Restano «Ricorda» e l'F24 confermato per un altro appartamento.)
 
 ## R-G24 Le uscite «Tasse» assegnate a cedolare o registro
 
@@ -246,6 +248,7 @@ Chiesto il 3 dicembre 2026 (piano 53, R446).
 - **Un'uscita «Tasse» che paga altro** (fatto, R464) (bollo, TARI, una voce di «Scadenze e pagamenti»): resta `unassigned-tax-movement` finché una voce non la porta come movimento del pagamento. Il front end segna pagato solo con una data (`setPayablePaid` senza `transactionId`): oggi è un vicolo cieco, e cedolare, IMU e registro dell'anno restano «da verificare». Da decidere con user1 se serve un modo per dire «non è cedolare né registro».
 - **F24 intero su cedolare o registro**: con le parti scritte `assignImuF24` rifiuta (`tax-assigned`); per dividerlo con una rata IMU va prima annullata l'assegnazione. Il pannello lo dice prima.
 - **Annulla della classificazione**: `undoBlockedBy` risponde con gli id dei record che la tengono, senza dire di che tipo sono. Il front end riconosce le parti di una tassa dal prefisso `taxp-`; per le voci di «Scadenze e pagamenti» e i recuperi dice ancora la frase della regola ricordata, che lì non è vera. Servirebbe il tipo accanto all'id.
+- Risposta del coordinatore: (fatto in parte, R509: la lettura `taxDebits`, su ogni tabella di `loadTaxTable`; il tipo accanto all'id dei record che bloccano un annullo, in `undoRefusal`. Resta l'uscita con parti il cui movimento è cancellato.)
 
 ## R-G25 Impostazioni (18)
 

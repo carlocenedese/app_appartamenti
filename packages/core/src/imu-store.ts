@@ -12,7 +12,10 @@ import {
   ImuRuleSchema,
   ImuYearSchema,
   MovementClassSchema,
+  PayableSchema,
+  TaxPaymentSchema,
 } from './model';
+import { cents } from './money';
 import type { Cents } from './money';
 import { payablesUsing } from './payable-store';
 import { taxPaymentsUsing } from './tax-store';
@@ -149,6 +152,84 @@ export async function setImuYear(
   return { status: 'saved', operationId: operation.id, imuYearId: id };
 }
 
+/**
+ * An F24 confirmed «da ripartire» for the apartment of its account: a live class `f24` of that
+ * apartment, written by hand (no `ruleId`). Without `imu` it waits for its rate.
+ */
+const confirmedF24 = (
+  c: { deleted?: boolean; f24?: boolean; ruleId?: string; apartmentId?: string },
+  payer: string | undefined,
+): boolean =>
+  c.deleted !== true && c.f24 === true && c.ruleId === undefined && c.apartmentId === payer;
+
+/** An F24 that `assignImuF24` takes (plan 84, R-G23): said by day, amount and account. */
+export interface ImuF24ToAssign {
+  transactionId: string;
+  date: ISODate;
+  /** What was paid: the debit without its sign. */
+  amount: Cents;
+  /** The apartment of the account it left from: only a rate of its group takes it. */
+  apartmentId: string;
+  /** The words of the bank. */
+  description: string;
+}
+
+export type LoadImuF24sToAssignResult =
+  | { status: 'computed'; f24s: ImuF24ToAssign[] }
+  | { status: 'refused'; reason: 'inconsistent-store' };
+
+/**
+ * The movements `assignImuF24` takes, with the same conditions: an F24 proposed (`p-f24-`) and not
+ * confirmed, or one confirmed for the apartment of its account, by hand and without a rate; not
+ * one that pays a payable or has a tax payment (refused there). Newest first. Read only.
+ */
+export async function loadImuF24sToAssign(store: Store): Promise<LoadImuF24sToAssignResult> {
+  if (await writesBlocked(store)) return { status: 'refused', reason: 'inconsistent-store' };
+  // Deleted accounts too, as in `assignImuF24`: the money did move.
+  const accounts = (await loadAll(store, 'account', AccountSchema, { includeDeleted: true }))
+    .records;
+  const payerOf = (accountId: string | undefined) =>
+    accounts.find((a) => a.id === accountId)?.apartmentId;
+  // By id, as `assignImuF24`: the class of a movement is `mc-<movement>`.
+  const classOf = new Map(
+    (await loadAll(store, 'movementClass', MovementClassSchema)).records.map((c) => [c.id, c]),
+  );
+  const proposed = new Set(
+    (await planOutgoing(store)).proposals.filter((p) => p.step === 'f24').map((p) => p.id),
+  );
+  const transactions = (await loadAll(store, 'transaction', BankTransactionSchema)).records;
+  // The same uses `assignImuF24` refuses (`payable-linked`, `tax-assigned`).
+  const used = new Set([
+    ...(await loadAll(store, 'payable', PayableSchema)).records.flatMap(
+      (p) => p.paid?.transactionId ?? [],
+    ),
+    ...(await loadAll(store, 'taxPayment', TaxPaymentSchema)).records.map((p) => p.transactionId),
+  ]);
+  return {
+    status: 'computed',
+    f24s: transactions
+      .flatMap((t): ImuF24ToAssign[] => {
+        const apartmentId = payerOf(t.accountId);
+        const cls = classOf.get(`mc-${t.id}`);
+        const waiting =
+          proposed.has(`p-f24-${t.id}`) ||
+          (cls !== undefined && cls.imu === undefined && confirmedF24(cls, apartmentId));
+        return apartmentId === undefined || used.has(t.id) || !waiting
+          ? []
+          : [
+              {
+                transactionId: t.id,
+                date: t.date as ISODate,
+                amount: cents(-t.amount),
+                apartmentId,
+                description: t.description,
+              },
+            ];
+      })
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
+  };
+}
+
 export interface AssignImuF24Input {
   transactionId: string;
   f24Group: string;
@@ -223,12 +304,7 @@ export async function assignImuF24(
     return refuse('tax-assigned');
   }
   if (tx === undefined || payer === undefined) return refuse('not-imu-candidate');
-  const ownF24 =
-    before !== undefined &&
-    before.deleted !== true &&
-    before.f24 === true &&
-    before.ruleId === undefined &&
-    before.apartmentId === payer;
+  const ownF24 = before !== undefined && confirmedF24(before, payer);
   if (
     ownF24 &&
     before.imu?.f24Group === input.f24Group &&
@@ -254,10 +330,15 @@ export async function assignImuF24(
   }
   if (!group.some((y) => y.apartmentId === payer)) return refuse('payer-not-in-group');
   const imu = { f24Group: input.f24Group, year: input.year, rateIndex: input.rateIndex };
+  // As `imuRates`: a class whose movement is no longer there pays no rate (plan 84, R-G23).
+  const movements = new Set(
+    (await loadAll(store, 'transaction', BankTransactionSchema)).records.map((t) => t.id),
+  );
   const paid = classes.some(
     (c) =>
       c.id !== id &&
       c.deleted !== true &&
+      movements.has(c.transactionId) &&
       c.imu?.f24Group === imu.f24Group &&
       c.imu.year === imu.year &&
       c.imu.rateIndex === imu.rateIndex,

@@ -16,7 +16,9 @@ import {
   payableExpectedItems,
   scadenzario,
   taxTable,
+  taxDebits,
   taxYearWarnings,
+  withStartOfYear,
 } from '@bollette/core';
 import type { CondoData, CondoView } from './condo-data';
 import type { ExcelData } from './excel-data';
@@ -965,6 +967,11 @@ export function demoTaxes(year = DEMO_TODAY.slice(0, 4)): TaxesData {
   const r = payableRecords();
   const tax = taxRecords();
   const transactions = [...r.transactions, ...demoDebits()];
+  const expectedItems = payableExpectedItems({
+    payables: r.payables,
+    transactions,
+    classes: r.classes,
+  });
   return {
     status: 'loaded',
     year,
@@ -975,35 +982,42 @@ export function demoTaxes(year = DEMO_TODAY.slice(0, 4)): TaxesData {
       ...r.imuYears.map((y) => y.year),
     ]),
     tables: taxesView({
-      tables: taxTable({
-        year,
-        tolerance: TAX_DISCREPANCY_TOLERANCE,
-        apartments: r.apartments,
-        estimates: tax.estimates,
-        imuYears: r.imuYears,
-        classes: r.classes,
-        transactions,
-        instalments: r.instalments,
-        matches: r.matches,
-        taxPayments: [],
-        contracts: FLATS.flatMap((f) => records(f).contracts),
-        rentYears: [],
-        expectedItems: payableExpectedItems({
-          payables: r.payables,
-          transactions,
+      tables: withStartOfYear(
+        taxTable({
+          year,
+          tolerance: TAX_DISCREPANCY_TOLERANCE,
+          apartments: r.apartments,
+          estimates: tax.estimates,
+          imuYears: r.imuYears,
           classes: r.classes,
+          transactions,
+          instalments: r.instalments,
+          matches: r.matches,
+          taxPayments: [],
+          contracts: FLATS.flatMap((f) => records(f).contracts),
+          rentYears: [],
+          expectedItems,
+          confirmations: tax.confirmations,
         }),
-        confirmations: tax.confirmations,
-      }),
-      warnings: taxYearWarnings({
-        today: DEMO_TODAY,
-        apartments: r.apartments,
-        estimates: tax.estimates,
-      }),
+        taxYearWarnings({
+          today: DEMO_TODAY,
+          apartments: r.apartments,
+          estimates: tax.estimates,
+        }),
+      ).map((table) => ({
+        ...table,
+        debits: taxDebits({
+          year,
+          apartmentIds: table.apartmentIds,
+          classes: r.classes,
+          transactions,
+          taxPayments: [],
+          expectedItems,
+        }),
+      })),
       apartments: DEMO_APARTMENTS,
       year,
       estimates: tax.estimates,
-      movements: { classes: r.classes, transactions, taxPayments: [], payables: r.payables },
     }),
   };
 }

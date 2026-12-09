@@ -14,6 +14,7 @@ import {
   setPayablePaid,
   undoByHand,
   undoBlockedBy,
+  undoRefusal,
   undoOperation,
 } from '../src/index';
 import type { RecordKind } from '../src/index';
@@ -524,7 +525,8 @@ describe('setPayablePaid', () => {
     expect(await undoByHand(store, op(saved) ?? '', 'user1', clock, ids('u'))).toEqual({
       status: 'refused',
       reason: 'blocked',
-      blockers: ['scad-r-1'],
+      // Plan 84 (R-G24): the kind beside the id.
+      blockers: [{ id: 'scad-r-1', type: 'payable' }],
     });
   });
 
@@ -578,6 +580,10 @@ describe('setPayablePaid', () => {
       ids('p'),
     );
     expect(await undoBlockedBy(store, handClassOp)).toEqual(['scad-n-1']);
+    expect(await undoRefusal(store, handClassOp)).toEqual({
+      reason: 'blocked',
+      blockers: [{ id: 'scad-n-1', type: 'payable' }],
+    });
     expect(
       await assignImuF24(
         store,

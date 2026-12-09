@@ -5,6 +5,7 @@ import {
   isoDate,
   taxFilePath,
   recordSchemas,
+  taxDebits,
   taxTable,
   taxYearWarnings,
 } from '../src/index';
@@ -201,6 +202,7 @@ describe('taxTable (plan 10, task 3)', () => {
         paid: 40000,
         expected: 40000,
         difference: -11,
+        discrepancyCauses: ['estimate'],
         cedolareProposals: [{ apartmentId: 'nord', amount: 100000 }],
       },
       {
@@ -231,12 +233,14 @@ describe('taxTable (plan 10, task 3)', () => {
         paid: 10080,
         expected: 10000,
         difference: 75,
+        discrepancyCauses: ['estimate'],
       },
-      // No condominium instalment: nothing paid or expected; the amount rule is not decided (R305).
+      // No condominium instalment: nothing paid or expected; the amount is always to be checked
+      // (section 42, 4 December 2026).
       {
         voce: 'condominio',
         state: 'da-verificare',
-        reasons: ['rule-undecided'],
+        reasons: ['owner-share-to-check'],
         estimate: 3,
         paid: 0,
         expected: 0,
@@ -603,13 +607,20 @@ describe('taxTable (plan 10, task 3)', () => {
     });
     // 0,10 € off the annual total is in line, 0,11 € is not (the threshold of the table, not 1%).
     expect(at(50010)).toMatchObject({ state: 'in-linea', annualDifference: 10 });
-    expect(at(50011)).toMatchObject({ state: 'discrepanza', reasons: [], annualDifference: 11 });
+    expect(at(50011)).toMatchObject({
+      state: 'discrepanza',
+      reasons: [],
+      annualDifference: 11,
+      // The estimate is 1000,00 € too: both comparisons are 0,11 € off.
+      discrepancyCauses: ['estimate', 'annual-total'],
+    });
     // Out of the 1% of imu.ts: still the paid as it is, a discrepancy, never imu-to-check.
     expect(at(70000)).toMatchObject({
       state: 'discrepanza',
       reasons: [],
       paid: 120000,
       annualDifference: 20000,
+      discrepancyCauses: ['estimate', 'annual-total'],
     });
     // An F24 not booked is not paid from the CSV (R2): to be checked.
     expect(at(50000, { booked: false })).toMatchObject({
@@ -644,6 +655,7 @@ describe('taxTable (plan 10, task 3)', () => {
       state: 'discrepanza',
       difference: 0,
       annualDifference: 11,
+      discrepancyCauses: ['annual-total'],
     });
   });
 
@@ -764,7 +776,7 @@ describe('taxTable, answers of 17 November 2026 (plan 17)', () => {
     // 2026: 100,00 € of c-paid (debited in January) + 250,00 € of the extraordinary less the
     // recovery; 100,00 € of c-due expected.
     expect(row('2026')).toMatchObject({
-      reasons: ['rule-undecided'],
+      reasons: ['owner-share-to-check'],
       paid: 35000,
       expected: 10000,
     });
@@ -788,10 +800,13 @@ describe('taxTable, answers of 17 November 2026 (plan 17)', () => {
     expect(row(-11)).toMatchObject({
       state: 'confermata',
       difference: -11,
+      discrepancyCauses: ['estimate'],
       confirmationId: 'taxc-est-2026-cedolare',
+      confirmationNote: 'Arrotondamento',
     });
     expect(row(-12)).toMatchObject({ state: 'discrepanza' });
     expect(row(-12)).not.toHaveProperty('confirmationId');
+    expect(row(-12)).not.toHaveProperty('confirmationNote');
   });
 
   it('parts that no longer make the debit, once the IMU rate is gone, are stale (R307)', () => {
@@ -983,5 +998,170 @@ describe('buildTaxWorkbook and taxFilePath (plan 10, task 5)', () => {
   it('goes to Riservato_proprietari/Tasse/<anno>', () => {
     expect(taxFilePath('2026')).toBe('Riservato_proprietari/Tasse/2026/Tasse_2026.xlsx');
     expect(() => taxFilePath('26')).toThrow(RangeError);
+  });
+});
+
+describe('taxDebits (plan 53, in the core since plan 84, R-G24)', () => {
+  const tx = (id: string, date: string, amount: number, over: Record<string, unknown> = {}) => ({
+    id,
+    apartmentId: 'a1',
+    date,
+    amount,
+    description: `BANCA ${id}`,
+    ...over,
+  });
+  const cls = (transactionId: string, over: Record<string, unknown> = {}) => ({
+    id: `c-${transactionId}`,
+    transactionId,
+    kind: 'tasse',
+    apartmentId: 'a1',
+    ...over,
+  });
+  const parts = (transactionId: string, ...list: [string, string, number][]) => ({
+    id: `taxp-${transactionId}`,
+    transactionId,
+    parts: list.map(([voce, year, amount]) => ({ voce, year, amount })),
+  });
+  const debits = (movements: Record<string, unknown[]>, year = '2026') =>
+    taxDebits({
+      year,
+      apartmentIds: ['a1', 'a2'],
+      classes: [],
+      transactions: [],
+      taxPayments: [],
+      expectedItems: [],
+      ...movements,
+    } as never);
+
+  it('lists the debits taxTable calls unassigned, and no other movement', () => {
+    const list = debits({
+      transactions: [
+        tx('t-ok', '2026-06-16', -30000),
+        tx('t-f24', '2026-06-17', -5000),
+        tx('t-other-year', '2025-06-16', -100),
+        tx('t-other-taxpayer', '2026-06-16', -100),
+        tx('t-pending', '2026-06-16', -100, { booked: false }),
+        tx('t-credit', '2026-06-16', 100),
+        tx('t-paid', '2026-06-16', -100),
+        tx('t-paid-elsewhere', '2026-06-15', -100),
+        tx('t-same-day', '2026-06-16', -100),
+        tx('t-deleted', '2026-06-16', -100, { deleted: true }),
+        tx('t-not-tax', '2026-06-16', -100),
+        tx('t-deleted-class', '2026-06-16', -100),
+        tx('t-no-class', '2026-06-16', -100),
+      ],
+      classes: [
+        cls('t-same-day'),
+        cls('t-ok', { apartmentId: 'a2' }),
+        cls('t-f24', { f24: true }),
+        cls('t-other-year'),
+        cls('t-other-taxpayer', { apartmentId: 'a3' }),
+        cls('t-pending'),
+        cls('t-credit'),
+        cls('t-paid'),
+        cls('t-paid-elsewhere'),
+        cls('t-deleted'),
+        cls('t-not-tax', { kind: 'spesa' }),
+        cls('t-deleted-class', { deleted: true }),
+        cls('t-gone-movement'),
+      ],
+      // Marked paid with its movement: the payable says what it is (of this taxpayer only).
+      expectedItems: [
+        { apartmentId: 'a1', voce: 'cedolare', year: '2026', paid: { transactionId: 't-paid' } },
+        {
+          apartmentId: 'a3',
+          voce: 'cedolare',
+          year: '2026',
+          paid: { transactionId: 't-paid-elsewhere' },
+        },
+      ],
+    });
+    // Newest first; the same day by the id of the movement.
+    expect(list.map((d) => d.transactionId)).toEqual([
+      't-f24',
+      't-ok',
+      't-same-day',
+      't-paid-elsewhere',
+    ]);
+    expect(list.slice(0, 2)).toEqual([
+      {
+        transactionId: 't-f24',
+        date: '2026-06-17',
+        amount: 5000,
+        apartmentId: 'a1',
+        description: 'BANCA t-f24',
+        imu: false,
+        f24: true,
+        parts: [],
+        shares: [],
+        stale: false,
+        gone: false,
+      },
+      {
+        transactionId: 't-ok',
+        date: '2026-06-16',
+        amount: 30000,
+        // The apartment of the class, not of the account.
+        apartmentId: 'a2',
+        description: 'BANCA t-ok',
+        imu: false,
+        f24: false,
+        parts: [],
+        shares: [],
+        stale: false,
+        gone: false,
+      },
+    ]);
+  });
+
+  it('carries the parts, by the day of the debit or the year of a part, and says when they are stale', () => {
+    const imu = { imu: { f24Group: 'a1', year: '2026', rateIndex: 1 }, f24: true };
+    const movements = {
+      transactions: [
+        tx('t-split', '2026-06-16', -30000),
+        tx('t-late', '2027-01-10', -20000),
+        tx('t-wrong', '2026-03-01', -10000),
+        tx('t-imu', '2026-06-18', -80000),
+        tx('t-imu-whole', '2026-06-19', -500),
+        tx('t-unclassed', '2026-02-01', -700),
+        tx('t-bollo', '2026-05-02', -1600),
+        tx('t-imu-other', '2026-05-01', -900),
+      ],
+      classes: [
+        cls('t-split'),
+        cls('t-late'),
+        cls('t-wrong'),
+        cls('t-imu', imu),
+        cls('t-imu-whole', imu),
+        cls('t-unclassed', { kind: 'spesa' }),
+        cls('t-bollo'),
+        cls('t-imu-other', imu),
+      ],
+      taxPayments: [
+        parts('t-split', ['cedolare', '2026', 20000], ['registro', '2026', 10000]),
+        parts('t-late', ['cedolare', '2026', 20000]),
+        parts('t-wrong', ['registro', '2026', 9000]),
+        parts('t-imu-whole', ['cedolare', '2026', 500]),
+        parts('t-unclassed', ['cedolare', '2026', 700]),
+        { ...parts('t-imu', ['cedolare', '2026', 1]), deleted: true },
+        // R464: «paga altro» holds on a plain «Tasse» debit, never on an F24 of an IMU rate.
+        { ...parts('t-bollo'), other: 'bollo' },
+        { ...parts('t-imu-other'), other: 'bollo' },
+      ],
+    };
+    expect(
+      debits(movements).map((d) => [d.transactionId, d.parts.length, d.imu, d.stale, d.gone]),
+    ).toEqual([
+      ['t-late', 1, false, false, false],
+      ['t-imu-whole', 1, true, true, false],
+      ['t-imu', 0, true, false, false],
+      ['t-split', 2, false, false, false],
+      ['t-bollo', 0, false, false, false],
+      ['t-imu-other', 0, true, true, false],
+      ['t-wrong', 1, false, true, false],
+      ['t-unclassed', 1, false, true, true],
+    ]);
+    expect(debits(movements, '2027').map((d) => d.transactionId)).toEqual(['t-late']);
+    expect(debits(movements, '2025')).toEqual([]);
   });
 });
