@@ -28,7 +28,6 @@ import {
   expectedDebit,
   firstPresenceDay,
   loadAll,
-  planMatch,
   loadRentExcesses,
   proposedRentMonths,
   rentMonths,
@@ -238,7 +237,7 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
  * transfers Robin could not attribute, the debits with a bill to confirm, the pending rows a later
  * statement left out. Oldest first. `missing`: the outgoings without their document, from the
  * same run (plan 80), oldest first; they are not rows and need nothing here. `held` (R515): the
- * fee rows of bills of a closed period that `planMatch` holds, oldest first.
+ * fee rows of bills of a closed period that the matching holds (the dry run), oldest first.
  */
 export async function loadMovementsPage(
   io: MovementsIo,
@@ -466,7 +465,7 @@ export async function loadMovementsPage(
     ];
   });
   // R515 (review N2): the fee rows held for a closed period, with why they are not counted.
-  const held = (await planMatch(store)).heldFees.flatMap((transactionId): MissingDocument[] => {
+  const held = (dry.match.heldFees ?? []).flatMap((transactionId): MissingDocument[] => {
     const tx = transactions.find((t) => t.id === transactionId);
     if (tx === undefined) return [];
     const apartmentId = accounts.find((a) => a.id === tx.accountId)?.apartmentId ?? tx.apartmentId;
