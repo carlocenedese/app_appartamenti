@@ -190,6 +190,17 @@ describe('renderExcel', () => {
     await settle();
     expect(actions.toast).toHaveBeenCalledWith('no');
     expect(actions.reload).toHaveBeenCalled();
+    // A file at the old place with another target is not replaced: no word of a version.
+    const data = demoExcel(FLAT);
+    if (data.status !== 'loaded') throw new Error(data.status);
+    const old = { owners: false, path: 'A/x.xlsx', exists: true, target: 'B/x.xlsx' };
+    const other = document.createElement('main');
+    renderExcel(other, {
+      kind: 'ready',
+      view: { ...data.view, files: [old] },
+      actions: { write, period: vi.fn(), toast: vi.fn(), reload: vi.fn() },
+    });
+    expect(other.textContent).not.toContain('excel_versioni');
   });
   it('opens a file that is there with «Apri», and «Crea» alone goes busy (plan 79)', async () => {
     const open = vi.fn();

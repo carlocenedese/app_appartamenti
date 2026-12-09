@@ -290,6 +290,24 @@ describe('the Excel files from the app (plan 26)', () => {
       reason: 'replace-failed',
     });
     expect(file(path)).toBe(first);
+
+    // Tried again at the same time: the version already there with the same bytes counts.
+    const version =
+      '_app/excel_versioni/apt-nord/2026-27/Conguaglio_Nord_2026-27 2026-12-09T10-11-12-345Z.xlsx';
+    expect(await writeConguaglioExcel(store, later)).toMatchObject({ status: 'written', version });
+    expect([...fs.files.keys()].filter((p) => p.includes('excel_versioni'))).toEqual([
+      `${ROOT}/${version}`,
+    ]);
+    expect(file(version)).toEqual(first);
+
+    // A version by that name with other bytes: refused, the file left as it is.
+    const now = file(path);
+    fs.put(`${ROOT}/_app/excel_versioni/apt-nord/2026-27/Conguaglio_Nord_2026-27 ora.xlsx`, 'x');
+    expect(await writeConguaglioExcel(store, { ...query, today: '2026-12-10', at: '' })).toEqual({
+      status: 'rejected',
+      reason: 'version-failed',
+    });
+    expect(file(path)).toBe(now);
   });
 
   it('never writes the other documents over an existing file, in either spelling', async () => {
