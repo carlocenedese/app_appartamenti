@@ -204,6 +204,22 @@ describe('FsStore: list', () => {
   });
 });
 
+describe('FsStore: listFolders (plan 85)', () => {
+  it('gives the folders, sorted and NFC, of a folder or of the root, never a link', async () => {
+    await mkdir(join(root, 'Uno', 'Bollette'), { recursive: true });
+    await mkdir(join(root, 'Uno', NFD));
+    await writeFile(join(root, 'Uno', 'a.pdf'), 'x');
+    // No symbolic links on Windows without rights: the rest is checked anyway.
+    await symlink(join(root, 'Uno', 'Bollette'), join(root, 'Uno', 'Collegamento')).catch(
+      () => undefined,
+    );
+    expect(await store.listFolders('Uno')).toEqual(['Bollette', NFC]);
+    expect(await store.listFolders('')).toEqual(['Uno']);
+    expect(await store.listFolders('missing')).toEqual([]);
+    expect(await store.list('Uno')).toEqual(['a.pdf']);
+  });
+});
+
 describe('FsStore: paths', () => {
   it.each([
     '../outside.json',

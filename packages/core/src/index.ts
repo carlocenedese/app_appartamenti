@@ -37,6 +37,7 @@ export * from './conguaglio';
 export * from './extraction';
 export * from './suggest';
 export * from './accounts';
+export * from './apartment-files';
 export * from './proposal';
 export * from './confirmation';
 export * from './supply-link';
