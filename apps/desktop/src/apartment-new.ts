@@ -154,10 +154,20 @@ function dayField(id: string, label: string, value?: ISODate): Field<ISODate | u
 
 /** Says `text` under the field in `wrap`, as `fieldOf` does: for a check of several fields. */
 function sayUnder(wrap: HTMLElement, text: string): void {
-  wrap.querySelector('input')?.setAttribute('aria-invalid', 'true');
+  wrap.querySelector('input, select')?.setAttribute('aria-invalid', 'true');
   const say = wrap.querySelector('.field-error');
   if (say !== null) say.textContent = text;
 }
+
+/** Says `text` under the field `id` inside `box`, as `fieldOf` does. */
+function sayAt(box: HTMLElement, id: string, text: string): void {
+  box.querySelector(`#${id}`)?.setAttribute('aria-invalid', 'true');
+  const say = box.querySelector(`#${id}-errore`);
+  if (say !== null) say.textContent = text;
+}
+
+/** Names compared as the core compares them (`createApartment`). */
+const nameKey = (text: string): string => text.trim().toLocaleLowerCase('it');
 
 const optional = <K extends string, V>(k: K, v: V | null | undefined) =>
   (v == null ? {} : { [k]: v }) as Partial<Record<K, V>>;
@@ -392,8 +402,10 @@ export function apartmentPanel(
     const [s, p, u] = [sheet.read(), parcel.read(), sub.read()];
     if (s === undefined && p === undefined && u === undefined) return undefined;
     if (s == null || p == null || u == null) {
-      // The forms write the three together («dati_catastali»).
-      sayUnder(sheet.wrap, 'Scrivi foglio, particella e subalterno, o nessuno.');
+      // The forms write the three together («dati_catastali»): said under the first empty one.
+      const empty = [s, p, u].findIndex((x) => x == null);
+      const wrap = [sheet, parcel, sub][empty]?.wrap ?? sheet.wrap;
+      sayUnder(wrap, 'Scrivi foglio, particella e subalterno, o nessuno.');
       return null;
     }
     return { sheet: s, parcel: p, sub: u };
@@ -501,6 +513,44 @@ export function apartmentPanel(
       return false;
     }
     return true;
+  };
+
+  // 4 · Inquilini: what the core would refuse at «Salva», said here under its field (review I5).
+  const tenantsGood = (): boolean => {
+    const stays = rooms.map((r) => r.tenant.read());
+    if (!good(stays)) return false;
+    const first = start.read();
+    const last = end.read();
+    const known = new Set(choices.people.map((p) => nameKey(p.name)));
+    const seen = new Set<string>();
+    let ok = true;
+    stays.forEach((stay, i) => {
+      const box = rooms[i]?.tenantBox;
+      if (stay == null || box === undefined) return;
+      const id = (what: string): string => `camera-${String(i + 1)}-${what}`;
+      const say = (what: string, text: string): void => {
+        sayAt(box, id(what), text);
+        ok = false;
+      };
+      if (first != null && last != null && (stay.from < first || stay.from > last)) {
+        say('da', 'Il primo mese è fuori dai mesi del contratto.');
+      }
+      if (stay.to !== undefined && stay.to < stay.from) {
+        say('a', 'L’ultimo mese viene prima del primo.');
+      } else if (stay.to !== undefined && last != null && stay.to > last) {
+        say('a', 'L’ultimo mese è dopo la fine del contratto.');
+      }
+      const { who } = stay;
+      const fresh = 'name' in who ? who.name : undefined;
+      const same = 'name' in who ? `nome:${nameKey(who.name)}` : `id:${who.tenantId}`;
+      if (fresh !== undefined && known.has(nameKey(fresh))) {
+        say('persona', `C’è già una persona che si chiama ${fresh}: sceglila dall’elenco.`);
+      } else if (seen.has(same)) {
+        say(fresh === undefined ? 'chi' : 'persona', 'Questa persona è già in un’altra camera.');
+      }
+      seen.add(same);
+    });
+    return ok;
   };
 
   // 5 · Cartelle
@@ -648,7 +698,7 @@ export function apartmentPanel(
       title: 'Inquilini',
       hint: 'Chi c’è in ogni camera e da quale mese. Anche nessuno.',
       box: section('Inquilini', people),
-      ok: () => good(rooms.map((r) => r.tenant.read())),
+      ok: tenantsGood,
     },
     {
       title: 'Cartelle',
@@ -666,6 +716,7 @@ export function apartmentPanel(
 
   const bar = el('ol', 'steps new-steps');
   bar.setAttribute('aria-label', 'Passi');
+  const done = steps.map(() => el('span', 'visually-hidden', ' (fatto)'));
   const marks = steps.map((step, i) => {
     const mark = el('li', 'step');
     mark.title = step.hint;
@@ -673,6 +724,11 @@ export function apartmentPanel(
     dot.setAttribute('aria-hidden', 'true');
     mark.append(dot, el('span', 'step-text', step.title));
     bar.append(mark);
+    // What happens in the step, also for the keyboard and the screen reader (review M4).
+    const hint = el('p', 'visually-hidden', step.hint);
+    hint.id = `nuovo-passo-${String(i + 1)}`;
+    step.box.prepend(hint);
+    step.box.setAttribute('aria-describedby', hint.id);
     return mark;
   });
   let at = 0;
@@ -684,7 +740,31 @@ export function apartmentPanel(
     fields: [bar, ...steps.map((s) => s.box)],
     submit: 'Salva',
     run: () => {
-      if (at === steps.length - 1) return actions.create(collect());
+      if (at === steps.length - 1) {
+        const input = collect();
+        // The arrow back waits for the save, as the other buttons (review M5).
+        back.disabled = true;
+        return actions.create(input).then(
+          (outcome) => {
+            back.disabled = outcome.ok;
+            // A refusal of a room (the beds, a person gone): back to its step, under its field.
+            const room = outcome.ok
+              ? -1
+              : input.rooms.findIndex((r) => outcome.text.startsWith(`${r.name}:`));
+            const box = rooms[room]?.tenantBox;
+            if (box !== undefined) {
+              go(3);
+              sayAt(box, `camera-${String(room + 1)}-chi`, outcome.text);
+              box.querySelector<HTMLElement>(`#camera-${String(room + 1)}-chi`)?.focus();
+            }
+            return outcome;
+          },
+          (error: unknown) => {
+            back.disabled = false;
+            throw error;
+          },
+        );
+      }
       // Each step checks its fields when it is left; going back keeps everything.
       if (steps[at]?.ok() === true) {
         go(at + 1);
@@ -697,6 +777,9 @@ export function apartmentPanel(
   });
   const next = panel.querySelector<HTMLButtonElement>('button[type="submit"]');
   const cancel = panel.querySelector<HTMLButtonElement>('.review-actions .btn-secondary');
+  const required = [...panel.querySelectorAll('.review-form > .field-help')].find(
+    (p) => p.textContent === '* Campo obbligatorio',
+  ) as HTMLElement | undefined;
   const back = el('button', 'btn btn-outline btn-step', '‹');
   back.type = 'button';
   back.setAttribute('aria-label', 'Passo precedente');
@@ -707,6 +790,11 @@ export function apartmentPanel(
     steps.forEach((step, i) => {
       step.box.hidden = i !== at;
       marks[i]?.classList.toggle('step-done', i < at);
+      const mark = done[i];
+      if (mark !== undefined) {
+        if (i < at) marks[i]?.append(mark);
+        else mark.remove();
+      }
       if (i === at) marks[i]?.setAttribute('aria-current', 'step');
       else marks[i]?.removeAttribute('aria-current');
     });
@@ -725,6 +813,8 @@ export function apartmentPanel(
       }
     }
     back.hidden = at === 0;
+    // «Cartelle» and «Riepilogo» have no required field (review M5).
+    if (required !== undefined) required.hidden = at >= 4;
     // From the second step the arrow back takes the place of «Annulla»; «×» still closes.
     if (cancel !== null) cancel.hidden = at > 0;
   };

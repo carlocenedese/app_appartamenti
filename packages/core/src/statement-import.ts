@@ -337,7 +337,8 @@ export async function resolveHeld(
  * the payments are undone first (R114); then (`dependent-records`) for the live confirmed matches,
  * the live classes other than an exclusion, the live transfers and the live tax payments on them
  * (R126, plan 3c task 5; plan 10); plan 93, also (`dependent-records`) for the live records
- * outside it that use an account or a bank profile the same operation made (another statement).
+ * written after it, outside it and its decisions, that use an account or a bank profile the same
+ * operation made or changed (another statement).
  */
 export async function undoImport(
   store: Store,
@@ -415,16 +416,20 @@ export async function undoImport(
     .map((r) => r.id)
     .sort(compareText);
   if (recordIds.length > 0) return { status: 'refused', reason: 'dependent-records', recordIds };
-  // Plan 93: the bank profile and the account the same save made stay while records use them.
-  const own = new Set(target.changes.map((c) => c.path));
-  const madeRefs = target.changes.flatMap(({ path, before }): RecordRef[] => {
+  // Plan 93: the bank profile and the account the same save made or changed (an IBAN given to a
+  // bare account) stay while a record written later, outside the import and its decisions, uses
+  // them (review I1, I2).
+  const own = new Set([target, ...decisions].flatMap((o) => o.changes.map((c) => c.path)));
+  const after = operations.slice(operations.indexOf(target) + 1);
+  const laterPaths = new Set(after.flatMap((o) => o.changes.map((c) => c.path)));
+  const refs = target.changes.flatMap(({ path }): RecordRef[] => {
     const kind = /^_app\/dati\/(account|bankProfile)\/(.+)\.json$/.exec(path);
-    const fresh = before === undefined || (before as { deleted?: boolean }).deleted === true;
-    return kind === null || !fresh ? [] : [{ type: kind[1] as RecordKind, id: kind[2] ?? '' }];
+    return kind === null ? [] : [{ type: kind[1] as RecordKind, id: kind[2] ?? '' }];
   });
-  const made = (await recordDependents(store, madeRefs))
-    .filter((r) => !own.has(recordPath(r.type, r.id)))
-    .map((r) => r.id)
+  const made = (await recordDependents(store, refs))
+    .map((r) => recordPath(r.type, r.id))
+    .filter((p) => !own.has(p) && laterPaths.has(p))
+    .map((p) => p.slice(p.lastIndexOf('/') + 1, -'.json'.length))
     .sort(compareText);
   if (made.length > 0) return { status: 'refused', reason: 'dependent-records', recordIds: made };
 

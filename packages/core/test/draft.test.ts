@@ -105,4 +105,28 @@ describe('draftStore and commitDraft (plan 93)', () => {
     ).rejects.toThrow();
     expect((await readJournal(store)).operations).toHaveLength(2);
   });
+
+  it('review M8: the version read first is the one checked, even if it changes before the write', async () => {
+    const store = new MemoryStore();
+    const newId = ids('w');
+    await saveApartment(store, flat, 'p1', clock, newId);
+    const draft = draftStore(store);
+    const path = '_app/dati/apartment/apt-a.json';
+    const read = (await draft.readJson(path)) as { rev: number };
+    // Another save lands between the read of the command and its write.
+    await saveApartment(store, { id: 'apt-a', locatore: 'user2' }, 'p1', clock, newId);
+    await draft.writeJsonAtomic(path, { ...read, address: 'Via Finta', rev: read.rev + 1 });
+    expect(draft.records.get(path)?.before).toMatchObject({ rev: read.rev });
+    await expect(
+      commitDraft(store, draft, { profileId: 'p1', kind: 'k', summary: 's' }, clock, newId),
+    ).rejects.toThrow();
+  });
+
+  it('review M6: a path in NFD is the same record as in NFC', async () => {
+    const store = new MemoryStore();
+    const draft = draftStore(store);
+    await draft.writeJsonAtomic('_app/dati/apartment/citta\u0300.json', { id: 'x' });
+    expect(await draft.readJson('_app/dati/apartment/citt\u00e0.json')).toEqual({ id: 'x' });
+    expect([...draft.records.keys()]).toEqual(['_app/dati/apartment/citt\u00e0.json']);
+  });
 });

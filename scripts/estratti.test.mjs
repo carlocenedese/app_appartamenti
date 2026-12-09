@@ -113,7 +113,8 @@ async function setup({ profile = FIXTURE, iban = IBAN } = {}) {
     store,
     {
       profileId: 'p1',
-      kind: 'apartment.create',
+      // A kind the CLI never undoes (plan 93 makes `apartment.create` undoable there).
+      kind: 'apartment.seed',
       summary: 'x',
       changes: [{ path: recordPath('apartment', apt.id), before: undefined, after: apt }],
     },

@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { apartmentEditPanel } from '../src/apartment-new';
 import {
   ApartmentSchema,
+  ClosedPeriodError,
   ContractSchema,
+  readJournal,
+  refuseClosedPeriodUndo,
   TenancySchema,
   TenantRecoverySchema,
   TenantSchema,
@@ -679,6 +682,31 @@ describe('a change of the settlement periods says what depends on them (R518, an
     expect(back.wrote).toBe(true);
     expect(await recoveryLabel(t)).toBe('2026-27');
     expect((await contractOf(t, id))[0]?.settlement).toBe('annuale');
+  });
+
+  it('review M2: the «Annulla» of a change of the periods is refused after a closing', async () => {
+    const t = await openTrialFolder();
+    const choices = await editChoices(t.store, 'demo-1');
+    if (choices?.contract === undefined) throw new Error('no contract');
+    const { type, start, end } = choices.contract;
+    const change = edit({
+      ...choices.apartment,
+      contract: { type, start, end, settlement: 'semestrale' },
+    });
+    const out = await saveApartmentEdit(io(t), 'demo-1', { ...change, confirmed: true });
+    if (!out.ok) throw new Error(out.text);
+    const q = { apartmentId: 'demo-1', periodLabel: '2025-26, 2° semestre' };
+    expect((await closePeriod(t.store, q, t.userId, t.clock, t.newId)).status).toBe('closed');
+    // The closing made since leans on the change (`refused-record`, before the closed-period
+    // guard, which stops it too): nothing is written.
+    const said = await undoAutomatic(t.store, out.undo?.[0] ?? '', io(t));
+    expect(['refused-record', 'refused-closed']).toContain(said);
+    const op = (await readJournal(t.store)).operations.find((o) => o.id === out.undo?.[0]);
+    expect(op?.kind).toBe('apartment.edit');
+    await expect(refuseClosedPeriodUndo(t.store, op === undefined ? [] : [op])).rejects.toThrow(
+      ClosedPeriodError,
+    );
+    expect((await contractOf(t, 'demo-1')).map((c) => c.settlement)).toContain('semestrale');
   });
 
   it('a reopened closing of a period that goes stops the change (R515, review I2)', async () => {

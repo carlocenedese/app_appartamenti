@@ -240,8 +240,9 @@ const INTERRUPTED =
   'La scrittura si è interrotta: ricarica la pagina e, prima di riprovare, completa quello che Robin chiede di sistemare.';
 
 /**
- * The words for an error of a write of the core. Any other error is thrown again, unless it came
- * while the operation was being written (`writing`).
+ * The words for an error of a write of the core: a write that stopped halfway when the folder says
+ * so, otherwise what went wrong; any other error is thrown again, unless it came while the
+ * operation was being written (`writing`), when nothing was written.
  */
 async function failureText(store: Store, error: unknown, writing: boolean): Promise<string> {
   // Which closed periods to reopen first, by the apartment's name (R1-I4: never the core's text).
@@ -251,9 +252,6 @@ async function failureText(store: Store, error: unknown, writing: boolean): Prom
     )?.name;
     return closedPeriodText(error.periodLabels, name, error.settlement);
   }
-  if (error instanceof StaleWriteError) {
-    return 'Intanto qualcuno ha cambiato questi dati: ricarica la pagina e riprova.';
-  }
   if (
     error instanceof NewerDataError ||
     error instanceof UnreadableRecordsError ||
@@ -261,7 +259,13 @@ async function failureText(store: Store, error: unknown, writing: boolean): Prom
   ) {
     return CHECK;
   }
-  if (writing) return INTERRUPTED;
+  // Review M3: the folder says whether the write stopped halfway (the journal ahead of a record).
+  const ahead = await writesBlocked(store).catch(() => true);
+  if (ahead) return INTERRUPTED;
+  if (error instanceof StaleWriteError) {
+    return 'Intanto qualcuno ha cambiato questi dati: ricarica la pagina e riprova.';
+  }
+  if (writing) return 'Non è stato scritto niente: riprova tra poco.';
   throw error;
 }
 
@@ -367,12 +371,13 @@ export async function createApartment(
       newId,
     );
   } catch (error) {
-    // shortcut: an unknown error of the core is taken for one while it wrote (reads throw typed
-    // errors); tell them apart in the core if a read ever fails otherwise.
     return { ok: false, text: await failureText(store, error, true) };
   }
   if (result.status === 'refused') return { ok: false, text: createRefusal(input, result) };
   const folder = apartmentFolder(input.name);
+  // shortcut (review M7): if the app stops between the operation and here, nothing makes these
+  // folders later (the tenant folders make their parents); make them when the apartment page
+  // opens if that ever matters.
   const missing: string[] = [];
   for (const name of APARTMENT_FOLDERS) {
     const made = await store.makeFolder(`${folder}/${name}`).catch(() => 'failed' as const);

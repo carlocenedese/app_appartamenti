@@ -209,7 +209,9 @@ describe('a new apartment on the folder (plan 57)', () => {
     expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('refused-record');
     expect(undoWrote('refused-record')).toBe(false);
     if (paid.status === 'recorded') await undoAutomatic(t.store, paid.operationId, io(t));
-    expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('undone-record');
+    // Review M5: its own words, which say the folders stay.
+    expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('undone-apartment');
+    expect(undoWrote('undone-apartment')).toBe(true);
     expect(await counts(t)).toEqual(before);
     expect(await assessFolder(t.store)).toEqual([]);
     // The folders stay: Robin never removes one.
@@ -274,6 +276,22 @@ describe('a new apartment on the folder (plan 57)', () => {
       ok: false,
       text: 'La cartella va controllata: per ora non si può scrivere.',
     });
+  });
+
+  it('review M3: an error before any write says nothing was written', async () => {
+    const t = await openTrialFolder();
+    const before = await counts(t);
+    const write = t.store.writeJsonAtomic.bind(t.store);
+    // The journal file is the first write of the operation: it fails, nothing is written.
+    vi.spyOn(t.store, 'writeJsonAtomic').mockImplementation((path, value) =>
+      path.startsWith('_app/journal/') ? Promise.reject(new Error('disk')) : write(path, value),
+    );
+    expect(await createApartment(io(t), flat())).toEqual({
+      ok: false,
+      text: 'Non è stato scritto niente: riprova tra poco.',
+    });
+    vi.restoreAllMocks();
+    expect(await counts(t)).toEqual(before);
   });
 });
 
@@ -386,7 +404,7 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     type('nuovo-foglio', '00');
     firstStep();
     next();
-    expect(error('nuovo-foglio')).toBe('Scrivi foglio, particella e subalterno, o nessuno.');
+    expect(error('nuovo-particella')).toBe('Scrivi foglio, particella e subalterno, o nessuno.');
     type('nuovo-particella', '000');
     type('nuovo-subalterno', '0');
     next();
@@ -475,6 +493,103 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
       folders: { rentFolder: 'Casa-nuova/Contratti' },
     });
     await vi.waitFor(() => expect(actions.reload).toHaveBeenCalled());
+  });
+
+  const toTenants = () => {
+    firstStep();
+    next();
+    type('nuovo-locatore', 'user1');
+    next();
+    type('nuovo-contratto', '3+2');
+    type('nuovo-inizio', '10/2026');
+    type('nuovo-fine', '9/2029');
+    next();
+    expect(shown()).toBe('Inquilini');
+  };
+
+  it('review I5: the tenants are checked against the contract and each other before «›»', async () => {
+    await open();
+    toTenants();
+    type('camera-1-chi', 'p-1');
+    type('camera-1-da', '9/2026');
+    type('camera-1-a', '10/2029');
+    type('camera-1-affitto', '400,00');
+    type('camera-1-forfait', '0');
+    type('camera-2-chi', 'p-1');
+    type('camera-2-da', '10/2026');
+    type('camera-2-affitto', '400,00');
+    type('camera-2-forfait', '0');
+    next();
+    expect(shown()).toBe('Inquilini');
+    expect(error('camera-1-da')).toBe('Il primo mese è fuori dai mesi del contratto.');
+    expect(error('camera-1-a')).toBe('L’ultimo mese è dopo la fine del contratto.');
+    expect(error('camera-2-chi')).toBe('Questa persona è già in un’altra camera.');
+    expect(document.activeElement?.id).toBe('camera-1-da');
+    type('camera-1-da', '10/2026');
+    type('camera-1-a', '9/2026');
+    type('camera-2-chi', ':nuova');
+    type('camera-2-persona', ' USER2 ');
+    next();
+    expect(error('camera-1-da')).toBe('');
+    expect(error('camera-1-a')).toBe('L’ultimo mese viene prima del primo.');
+    expect(error('camera-2-persona')).toBe(
+      'C’è già una persona che si chiama USER2: sceglila dall’elenco.',
+    );
+    type('camera-1-a', '');
+    type('camera-2-persona', 'Persona nuova');
+    next();
+    expect(shown()).toBe('Cartelle');
+  });
+
+  it('review I5 and M5: a refusal of a room goes back to it; ‹ waits for the save', async () => {
+    let answer: (outcome: { ok: false; text: string }) => void = () => undefined;
+    actions.create.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    await open();
+    toTenants();
+    type('camera-2-chi', 'p-1');
+    type('camera-2-da', '10/2026');
+    type('camera-2-affitto', '400,00');
+    type('camera-2-forfait', '0');
+    next();
+    // No required field on «Cartelle» and «Riepilogo»: no line about «*».
+    const star = [...outlet.querySelectorAll<HTMLElement>('.field-help')].find(
+      (p) => p.textContent === '* Campo obbligatorio',
+    );
+    expect(star?.hidden).toBe(true);
+    next();
+    button('Salva').click();
+    expect(button('‹').disabled).toBe(true);
+    answer({ ok: false, text: 'camera 2: i posti da ottobre 2026 non bastano.' });
+    await vi.waitFor(() => expect(shown()).toBe('Inquilini'));
+    expect(button('‹').disabled).toBe(false);
+    expect(error('camera-2-chi')).toBe('camera 2: i posti da ottobre 2026 non bastano.');
+    expect(document.activeElement?.id).toBe('camera-2-chi');
+    expect(star?.hidden).toBe(false);
+  });
+
+  it('review M4 and M5: each step says what it is for; a done step says so; the cadastre error', async () => {
+    await open();
+    const box = outlet.querySelector('.new-section');
+    const hint = box?.getAttribute('aria-describedby') ?? '';
+    expect(outlet.querySelector(`#${hint}`)?.textContent).toBe(
+      'Nome, camere e regole del conguaglio.',
+    );
+    type('nuovo-foglio', '00');
+    type('nuovo-subalterno', '0');
+    firstStep();
+    next();
+    expect(error('nuovo-foglio')).toBe('');
+    expect(error('nuovo-particella')).toBe('Scrivi foglio, particella e subalterno, o nessuno.');
+    type('nuovo-particella', '000');
+    next();
+    expect(outlet.querySelector('.new-steps .step-done')?.textContent).toContain(' (fatto)');
+    button('‹').click();
+    expect(outlet.querySelector('.new-steps')?.textContent).not.toContain('(fatto)');
   });
 
   it('offers settlements every 3 and every 6 months (R515)', async () => {
