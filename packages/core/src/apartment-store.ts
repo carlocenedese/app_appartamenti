@@ -43,7 +43,10 @@ export type SaveApartmentResult =
         | 'needs-confirmation'
         /** Plan 22: `bedsValidFrom` before the month of the last change (undo that first). */
         | 'valid-from-order'
-        /** Plan 82: the condominium year taken away while live condominium instalments use it. */
+        /**
+         * Plan 82: the condominium year taken away while live condominium instalments use it;
+         * plan 85: changed, too.
+         */
         | 'condo-start-in-use';
     }
   | ({ status: 'refused' } & BedsConflict)
@@ -124,7 +127,7 @@ const CREATE_FIELDS = [
  * Changing `rooms` or `posti` of a live apartment under live stays that would no longer fit is
  * refused with `bedsConflictOf` (`rooms-in-use` or `beds-conflict`, with the stays). `null` for
  * `address` or `condominioStart` takes it away (plan 82); the condominium year not while a live
- * condominium instalment of the apartment uses it (`condo-start-in-use`).
+ * condominium instalment of the apartment uses it (`condo-start-in-use`), nor changed (plan 85).
  */
 export async function saveApartment(
   store: Store,
@@ -217,7 +220,7 @@ export async function saveApartment(
   if (
     live &&
     before.condominioStart !== undefined &&
-    after.condominioStart === undefined &&
+    JSON.stringify(after.condominioStart) !== JSON.stringify(before.condominioStart) &&
     (await loadAll(store, 'instalment', InstalmentSchema)).records.some(
       (i) => i.apartmentId === input.id && i.kind === 'condominio',
     )

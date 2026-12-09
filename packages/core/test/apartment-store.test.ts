@@ -139,7 +139,18 @@ describe('saveApartment (plan 8, task 2)', () => {
       reason: 'condo-start-in-use',
     });
     expect((await records(store))[0]).toMatchObject({ condominioStart: { month: 5, day: 1 } });
+    // Plan 85: another month is refused too, the same month (as on disk) is not.
+    expect(await save(store, { id: 'apt-a', condominioStart: { month: 9, day: 1 } }, 'f')).toEqual({
+      status: 'refused',
+      reason: 'condo-start-in-use',
+    });
+    expect(
+      await save(store, { id: 'apt-a', condominioStart: { month: 5, day: 1 } }, 'f'),
+    ).toMatchObject({ status: 'unchanged' });
     await put(rate, { ...rate, rev: 2, deleted: true }, 't');
+    expect(
+      await save(store, { id: 'apt-a', condominioStart: { month: 9, day: 1 } }, 'g'),
+    ).toMatchObject({ status: 'updated' });
     expect(await save(store, { id: 'apt-a', condominioStart: null }, 'f')).toMatchObject({
       status: 'updated',
     });

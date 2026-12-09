@@ -11,8 +11,10 @@ import {
   AccountSchema,
   ApartmentSchema,
   BankTransactionSchema,
+  ConsumptionSettingsSchema,
   ImuRuleSchema,
   ImuYearSchema,
+  LegalRateSchema,
   MovementClassSchema,
   MovementRuleSchema,
   PayableSchema,
@@ -57,6 +59,18 @@ const REMOVABLE = {
     schema: ImuRuleSchema,
     operation: 'imu.rule-remove',
     summary: 'Tolta una regola ricordata.',
+  },
+  /** Plan 85: an apartment without its own goes back to the common ones (`consumptionThresholdsFor`). */
+  consumptionSettings: {
+    schema: ConsumptionSettingsSchema,
+    operation: 'consumption.settings-remove',
+    summary: 'Tolte delle soglie dell’allarme consumi.',
+  },
+  /** Plan 85: a return statement that needs it is refused again (`missing-rate`), as before it was typed. */
+  legalRate: {
+    schema: LegalRateSchema,
+    operation: 'legal-rate.remove',
+    summary: 'Tolto un tasso legale.',
   },
 } as const;
 
@@ -235,6 +249,12 @@ export async function removalUndoBlockers(store: Store, operation: Operation): P
             .map((r) => r.id),
         ];
       }
+      case 'consumptionSettings': {
+        const { apartmentId } = ConsumptionSettingsSchema.parse(was);
+        return apartmentId === undefined ? [] : gone('apartment', [apartmentId]);
+      }
+      case 'legalRate':
+        return [];
       case 'imuRule': {
         const rule = ImuRuleSchema.parse(was);
         return [

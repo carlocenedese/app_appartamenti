@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { parseRoute, plainHash, renderShell, routeHash } from '../src/shell';
+import { isSidebarKey, parseRoute, plainHash, renderShell, routeHash } from '../src/shell';
 import type { Route, ShellInput } from '../src/shell';
 
 const apartments = [
@@ -287,6 +287,75 @@ describe('renderShell', () => {
       render({ page: 'home' }, { sidebar: 'icons' });
       expect(root.dataset.sidebar).toBe('icons');
       expect(toggle().getAttribute('aria-label')).toBe('Nascondi la barra');
+    });
+
+    it('takes a shortcut that does the step of the visible button (plan 85)', () => {
+      document.body.append(root);
+      const chosen: string[] = [];
+      const { sidebar } = render({ page: 'home' }, { onSidebar: (mode) => chosen.push(mode) });
+      const away = document.createElement('button');
+      document.body.append(away);
+      away.focus();
+      sidebar.step();
+      expect(root.dataset.sidebar).toBe('icons');
+      // The keyboard stays where it was.
+      expect(document.activeElement).toBe(away);
+      toggle().focus();
+      sidebar.step();
+      expect(root.dataset.sidebar).toBe('hidden');
+      // What had the keyboard is hidden: it goes to the button that shows the bar again.
+      expect(document.activeElement).toBe(show());
+      sidebar.step();
+      expect(root.dataset.sidebar).toBe('full');
+      expect(chosen).toEqual(['icons', 'hidden', 'full']);
+      expect(toggle().getAttribute('aria-keyshortcuts')).toMatch(/^Control\+/);
+      away.remove();
+      root.remove();
+    });
+
+    it('shows the icons alone in a narrow window, without saving it (plan 85)', () => {
+      const chosen: string[] = [];
+      const { sidebar } = render(
+        { page: 'home' },
+        { autoIcons: true, onSidebar: (mode) => chosen.push(mode) },
+      );
+      expect(root.dataset.sidebar).toBe('icons');
+      expect(root.querySelector('.nav-item')?.getAttribute('title')).toBe('Home');
+      sidebar.autoIcons(false);
+      expect(root.dataset.sidebar).toBe('full');
+      sidebar.autoIcons(true);
+      expect(root.dataset.sidebar).toBe('icons');
+      expect(chosen).toEqual([]);
+      // A choice made in the narrow window is kept: «Mostra la barra» opens it full.
+      toggle().click();
+      expect(root.dataset.sidebar).toBe('hidden');
+      show().click();
+      expect(root.dataset.sidebar).toBe('full');
+      expect(chosen).toEqual(['hidden', 'full']);
+    });
+
+    it('leaves a bar hidden or in icons as it is in a narrow window', () => {
+      render({ page: 'home' }, { sidebar: 'hidden', autoIcons: true });
+      expect(root.dataset.sidebar).toBe('hidden');
+    });
+
+    it('knows the shortcut on a Mac and elsewhere', () => {
+      const key = (key: string, over: Partial<KeyboardEvent> = {}) => ({
+        key,
+        ctrlKey: true,
+        metaKey: false,
+        altKey: false,
+        shiftKey: false,
+        ...over,
+      });
+      expect(isSidebarKey(key('s', { metaKey: true }), true)).toBe(true);
+      expect(isSidebarKey(key('S', { metaKey: true }), true)).toBe(true);
+      expect(isSidebarKey(key('s'), true)).toBe(false);
+      expect(isSidebarKey(key('s', { metaKey: true, shiftKey: true }), true)).toBe(false);
+      expect(isSidebarKey(key('\\'), false)).toBe(true);
+      expect(isSidebarKey(key('\\', { altKey: true }), false)).toBe(false);
+      expect(isSidebarKey(key('\\', { ctrlKey: false }), false)).toBe(false);
+      expect(isSidebarKey(key('s', { metaKey: true }), false)).toBe(false);
     });
   });
 });

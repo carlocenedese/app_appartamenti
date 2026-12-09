@@ -44,7 +44,7 @@ import { createModule, loadModulesPage, moduleNeeds, moduleTemplates } from './m
 import type { ModulesData } from './modules-data';
 import { loadHistory, renderHistory } from './history';
 import type { HistoryState } from './history';
-import { renderHome } from './home';
+import { RECENT_SHOWN, renderHome } from './home';
 import type { HomeState } from './home';
 import { loadHomeData } from './home-data';
 import type { HomeData } from './home-data';
@@ -182,10 +182,19 @@ import {
   tauriSettingsBackend,
   updateMachineSettings,
 } from './machine-settings';
-import { onMac, pageTitle, parseRoute, plainHash, renderShell, routeHash } from './shell';
+import {
+  isSidebarKey,
+  onMac,
+  pageTitle,
+  parseRoute,
+  plainHash,
+  renderShell,
+  routeHash,
+} from './shell';
+import type { SidebarControl } from './shell';
 import { openSearch } from './search';
 import type { FiledDocument, Opener } from './open-file';
-import { recordEntries, searchIndex } from './search-data';
+import { fileEntries, movementEntries, recordEntries, searchIndex } from './search-data';
 import type { SearchEntry, SearchIndex } from './search-data';
 import { removeItem } from './removals-data';
 import { renderSettings } from './settings';
@@ -604,6 +613,10 @@ export async function showShellDemo(): Promise<void> {
   let settingsPage = (): Promise<SettingsData> => Promise.resolve(demoSettings());
   // The tenants and the bills of «Cerca»: only from a folder.
   let records: (() => Promise<SearchEntry[]>) | undefined;
+  // The movements and the files of «Cerca» (plan 85): only from a folder.
+  let movementsFound: (() => Promise<SearchEntry[]>) | undefined;
+  let filesFound: (() => Promise<SearchEntry[]>) | undefined;
+  let filesRead: Promise<SearchEntry[]> | undefined;
   let reconcile = (): Promise<{ text?: string; refused: boolean }> =>
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
@@ -692,6 +705,13 @@ export async function showShellDemo(): Promise<void> {
       });
     settingsPage = () => loadSettingsPage(store, userId);
     records = () => recordEntries(store, now().today as ISODate);
+    movementsFound = () => movementEntries(store);
+    // The walk of the folders is kept while Robin is open, until the data are read again.
+    filesFound = () =>
+      (filesRead ??= fileEntries(store).catch((error: unknown) => {
+        filesRead = undefined;
+        throw error;
+      }));
     source = () =>
       loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
     assess = () => assessFolder(store);
@@ -724,6 +744,8 @@ export async function showShellDemo(): Promise<void> {
           payables,
           balances,
           ...(records === undefined ? {} : { records }),
+          ...(movementsFound === undefined ? {} : { movements: movementsFound }),
+          ...(filesFound === undefined ? {} : { files: filesFound }),
         }).finally(() => {
           indexing = undefined;
         })),
@@ -736,11 +758,28 @@ export async function showShellDemo(): Promise<void> {
       },
       toastHost,
     );
+  // The side bar of the frame drawn last (plan 85): the shortcut and the width act on it.
+  let sidebarControl: SidebarControl | undefined;
+  // 1024 is the narrowest window (REGOLE-FRONTEND §3): there a full bar shows the icons only.
+  const narrow = window.matchMedia('(max-width: 1024px)');
+  let autoIcons = narrow.matches;
+  narrow.addEventListener('change', () => {
+    autoIcons = narrow.matches;
+    sidebarControl?.autoIcons(autoIcons);
+  });
   document.addEventListener('keydown', (event) => {
     const held = onMac() ? event.metaKey : event.ctrlKey;
     if (held && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       search();
+    } else if (
+      isSidebarKey(event, onMac()) &&
+      sidebarControl !== undefined &&
+      // Not under a dialog (Cerca, a panel): the bar behind it would change unseen.
+      document.querySelector('dialog[open], [aria-modal="true"]') === null
+    ) {
+      event.preventDefault();
+      sidebarControl.step();
     }
   });
   const draw = (): HTMLElement => {
@@ -755,7 +794,11 @@ export async function showShellDemo(): Promise<void> {
     if (location.hash.startsWith('#/') && location.hash !== address) {
       history.replaceState(null, '', address);
     }
-    const { outlet, main } = renderShell(root, {
+    const {
+      outlet,
+      main,
+      sidebar: control,
+    } = renderShell(root, {
       route,
       apartments: data?.apartments ?? [],
       ...(home.kind === 'ready' ? { reviewCount: home.model.reviewCount } : {}),
@@ -763,8 +806,11 @@ export async function showShellDemo(): Promise<void> {
       onSearch: search,
       ...(settlementIo === undefined ? {} : { onEdit: (id) => editApartment(outlet, id) }),
       sidebar,
+      autoIcons,
       onSidebar: (mode) => {
         sidebar = mode;
+        // A choice made in a narrow window holds until it widens.
+        autoIcons = false;
         sidebarSaved = sidebarSaved
           .then(() => updateMachineSettings(tauriSettingsBackend, { sidebar: mode }))
           .catch(() => {
@@ -782,6 +828,7 @@ export async function showShellDemo(): Promise<void> {
         location.hash = target;
       },
     });
+    sidebarControl = control;
     const status = el('div');
     main.prepend(status);
     renderFolderStatus(status, { reasons, assessFailed, actions, toast });
@@ -838,6 +885,7 @@ export async function showShellDemo(): Promise<void> {
         ...now(),
         ...(data?.userName === undefined ? {} : { userName: data.userName }),
         state: home,
+        ...(recent === undefined ? {} : { recent }),
       });
     } else if (route.page === 'appartamenti') {
       const io = settlementIo;
@@ -997,6 +1045,14 @@ export async function showShellDemo(): Promise<void> {
             thresholds: io === undefined ? none : (input) => saveThresholds(io, input),
             rate: io === undefined ? none : (input) => saveRate(io, input),
             removeRule: io === undefined ? none : ({ kind, id }) => removeItem(io, kind, id),
+            // The ids the core gives these records (their schemas, plan 85).
+            removeThresholds:
+              io === undefined
+                ? none
+                : (apartmentId) =>
+                    removeItem(io, 'consumptionSettings', `soglie-consumi-${apartmentId}`),
+            removeRate:
+              io === undefined ? none : (year) => removeItem(io, 'legalRate', `tasso-${year}`),
             toast,
             reload: (section) => {
               settingsFocus = section;
@@ -2307,15 +2363,34 @@ export async function showShellDemo(): Promise<void> {
     }
   };
   let loads = 0;
+  // When the folder was last read whole, for the error of the Home (plan 85): this visit only.
+  let lastLoaded: string | undefined;
+  let recent: RecentOperation[] | undefined;
   // True while the data are being read again: the drawings of «Da rivedere» in between keep
   // the intent of the last action (see `afterAction`).
   let loading = false;
   const load = (retry = false): void => {
     const turn = (loads += 1);
     const failed = (reason: Extract<HomeState, { kind: 'error' }>['reason']): void => {
-      home = { kind: 'error', reason, onRetry: () => load(true) };
+      home = {
+        kind: 'error',
+        reason,
+        onRetry: () => load(true),
+        ...(lastLoaded === undefined ? {} : { lastLoaded }),
+        // The first start again, where a folder is chosen (plan 85): inside the app only.
+        ...(onDisk
+          ? {
+              onOtherFolder: () => {
+                location.hash = '#primo-avvio-altra';
+                location.reload();
+              },
+            }
+          : {}),
+      };
     };
     home = { kind: 'loading' };
+    // Every reading again reads the files of «Cerca» again too, when it next opens.
+    filesRead = undefined;
     try {
       redraw(retry);
     } catch (error) {
@@ -2324,6 +2399,15 @@ export async function showShellDemo(): Promise<void> {
       throw error;
     }
     loading = true;
+    // «Operazioni recenti» of the Home (plan 85): the Home does not wait for the journal; the
+    // block comes when it is read. A journal that does not read: no block.
+    void operations(RECENT_SHOWN)
+      .catch(() => undefined)
+      .then((latest) => {
+        if (turn !== loads) return;
+        recent = latest;
+        if (parseRoute(location.hash).page === 'home') redraw();
+      });
     // Whatever the folder threw counts as unreachable; no detail is shown or logged, it may hold
     // paths.
     // A folder that cannot be assessed gets a banner that says so; the Home says what it read.
@@ -2342,6 +2426,7 @@ export async function showShellDemo(): Promise<void> {
         if (result.status === 'loaded') {
           home = { kind: 'ready', model: homeModel(result) };
           data = result;
+          lastLoaded = new Date().toISOString();
         } else failed(result.status);
         redraw();
       } catch {

@@ -1,9 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { listExclusionProposals, recordPath } from '@bollette/core';
 import type { ISODate } from '@bollette/core';
 import { DEMO_TODAY, demoBalances, demoPayables } from '../src/demo-data';
 import { readInbox } from '../src/inbox';
 import { openSearch } from '../src/search';
-import { fold, recordEntries, searchEntries, searchIndex } from '../src/search-data';
+import {
+  fileEntries,
+  fold,
+  movementEntries,
+  recordEntries,
+  searchEntries,
+  searchIndex,
+} from '../src/search-data';
 import type { SearchEntry, SearchIndex } from '../src/search-data';
 import { openTrialFolder } from '../src/trial-folder';
 
@@ -93,6 +101,99 @@ describe('searchIndex', () => {
   });
 });
 
+describe('Movimenti and File (plan 85)', () => {
+  it('puts both groups in the index; the files come after the rest (review I1)', async () => {
+    const one = (group: SearchEntry['group']) => () =>
+      Promise.resolve([entry({ group, title: group })]);
+    let give: (files: SearchEntry[]) => void = () => undefined;
+    const slow = () =>
+      new Promise<SearchEntry[]>((done) => {
+        give = done;
+      });
+    // The rest is ready while the files are still being read.
+    const all = await searchIndex({ ...sources, movements: one('Movimenti'), files: slow });
+    expect(all.partial).toBe(false);
+    expect(all.entries.filter((e) => e.group === 'Movimenti')).toHaveLength(1);
+    expect(all.entries.some((e) => e.group === 'File')).toBe(false);
+    give([entry({ group: 'File', title: 'luce.pdf' })]);
+    expect((await all.more)?.map((e) => e.title)).toEqual(['luce.pdf']);
+    const bad = () => Promise.reject(new Error('x'));
+    const half = await searchIndex({ ...sources, movements: one('Movimenti'), files: bad });
+    expect(await half.more).toBeUndefined();
+    const noMoves = await searchIndex({ ...sources, movements: bad });
+    expect(noMoves.partial).toBe(true);
+  });
+
+  it('reads the movements of the trial folder, each with the page that shows it', async () => {
+    const { store } = await openTrialFolder();
+    const found = await movementEntries(store);
+    expect(found.length).toBeGreaterThan(0);
+    for (const m of found) {
+      expect(m.group).toBe('Movimenti');
+      expect(m.detail).toMatch(/\d\d\/\d\d\/\d{4} · -?\s?€/);
+      expect(m.href).toMatch(
+        /^#\/(movimenti|saldo-tra-conti|appartamenti\/demo-\d\/(affitti|bollette))$/,
+      );
+    }
+    // A movement nobody used waits in «Da rivedere · Movimenti».
+    expect(found.some((m) => m.href === '#/movimenti')).toBe(true);
+    // A debit of this account that pays another apartment's instalment opens that one (review M1).
+    expect(found.some((m) => /demo-[23]\/bollette$/.test(m.href))).toBe(true);
+    expect(found.map((m) => `${m.title} ${m.detail}`).join(' ')).not.toMatch(/demo-\d|tx-/);
+  });
+
+  it('leaves out a pending row a later statement left out, as «Da rivedere» does (review I2)', async () => {
+    const { store } = await openTrialFolder();
+    const later = (await store.readJson(recordPath('statement', 'st-demo-1'))) as {
+      accountId: string;
+      to: string;
+    };
+    const pending = {
+      id: 'tx-sospeso',
+      v: 1,
+      rev: 1,
+      accountId: later.accountId,
+      apartmentId: 'demo-1',
+      statementHash: 'st-vecchio',
+      date: '2026-03-10',
+      amount: -1234,
+      description: 'PAGAMENTO IN SOSPESO',
+      booked: false,
+    };
+    await store.writeJsonAtomic(recordPath('transaction', pending.id), pending);
+    const older = {
+      ...((await store.readJson(recordPath('statement', 'st-demo-1'))) as object),
+      id: 'st-vecchio',
+      from: '2026-03-01',
+      to: '2026-03-31',
+      rowCount: 1,
+      transactionIds: [pending.id],
+    };
+    await store.writeJsonAtomic(recordPath('statement', older.id), older);
+    expect((await listExclusionProposals(store)).map((p) => p.transactionId)).toEqual([
+      'tx-sospeso',
+    ]);
+    const found = await movementEntries(store);
+    expect(found.some((m) => m.title === 'PAGAMENTO IN SOSPESO')).toBe(false);
+    // Not superseded any more (its statement is the latest): it is listed, and says it is pending.
+    await store.writeJsonAtomic(recordPath('statement', older.id), { ...older, to: '2027-12-31' });
+    const back = (await movementEntries(store)).find((m) => m.title === 'PAGAMENTO IN SOSPESO');
+    expect(back?.detail).toMatch(/in attesa di contabilizzazione$/);
+  });
+
+  it('reads the files of the trial folder, each opening the tab of its apartment', async () => {
+    const { store } = await openTrialFolder();
+    const found = await fileEntries(store);
+    const inbox = found.filter((f) => f.detail.includes('Da_smistare'));
+    expect(inbox.length).toBe(2);
+    for (const f of inbox) {
+      expect(f.group).toBe('File');
+      expect(f.title).toMatch(/\.pdf$/i);
+      expect(f.href).toMatch(/^#\/appartamenti\/demo-\d\/bollette$/);
+    }
+  });
+});
+
 describe('openSearch', () => {
   beforeEach(() => document.body.replaceChildren());
   const list = [
@@ -179,9 +280,33 @@ describe('openSearch', () => {
     ready({ entries: list, partial: true });
     await settle();
     expect(status()).toContain('Nessun risultato');
+    expect(status()).not.toContain('File e movimenti');
     expect(status()).toContain('può mancare qualcosa');
     q<HTMLButtonElement>('.search-bar button').click();
     await open(() => Promise.reject(new Error('x')));
     expect(status()).toContain('Non è stato possibile');
+  });
+  it('draws the files when they come, and says they are still being read', async () => {
+    let give: (files: SearchEntry[] | undefined) => void = () => undefined;
+    const more = new Promise<SearchEntry[] | undefined>((done) => {
+      give = done;
+    });
+    await open(() =>
+      Promise.resolve({ entries: [entry({ title: 'luce scadenza' })], partial: false, more }),
+    );
+    type('luce');
+    expect(status()).toBe('1 risultato Sto ancora leggendo i file delle cartelle.');
+    give([entry({ group: 'File', title: 'luce.pdf', href: '#/appartamenti/a/bollette' })]);
+    await settle();
+    expect(status()).toBe('2 risultati');
+    expect(document.querySelector('[aria-label="File"]')?.textContent).toContain('luce.pdf');
+    q<HTMLButtonElement>('.search-bar button').click();
+    await open(() =>
+      Promise.resolve({ entries: [entry({})], partial: false, more: Promise.resolve(undefined) }),
+    );
+    type('tari');
+    await settle();
+    expect(status()).toContain('può mancare qualcosa');
+    q<HTMLButtonElement>('.search-bar button').click();
   });
 });

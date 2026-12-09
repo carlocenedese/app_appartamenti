@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkConsistency,
+  consumptionThresholdsFor,
   isoDate,
   loadAll,
   readJournal,
   recordPath,
   recordSchemas,
   removeRecord,
+  saveConsumptionSettings,
   undoBlockedBy,
   undoOperation,
+  undoRefusal,
 } from '../src/index';
 import type { RecordKind, RemovableKind } from '../src/index';
 import { clock, ids } from './helpers/income-year';
@@ -112,6 +115,12 @@ async function setup() {
   await put(store, 'taxPayment', taxPayment);
   await put(store, 'movementRule', rule('rule-1'));
   await put(store, 'imuRule', imuRule('imur-1'));
+  await put(store, 'consumptionSettings', {
+    id: 'soglie-consumi-app-a',
+    apartmentId: 'app-a',
+    giallo: { amount: 2000 },
+  });
+  await put(store, 'legalRate', { id: 'tasso-2026', year: '2026', rateBp: 160 });
   return store;
 }
 
@@ -122,6 +131,9 @@ const ALL: readonly (readonly [RemovableKind, string, string])[] = [
   ['taxPayment', 'taxp-t', 'tax.assign-remove'],
   ['movementRule', 'rule-1', 'outgoing.rule-remove'],
   ['imuRule', 'imur-1', 'imu.rule-remove'],
+  // Plan 85.
+  ['consumptionSettings', 'soglie-consumi-app-a', 'consumption.settings-remove'],
+  ['legalRate', 'tasso-2026', 'legal-rate.remove'],
 ];
 const remove = (store: MemoryStore, kind: RemovableKind, id: string) =>
   removeRecord(store, { kind, id }, 'p1', clock, ids(`r-${id}`));
@@ -204,6 +216,37 @@ describe('removeRecord (plan 63)', () => {
   });
 });
 
+describe('own thresholds and legal rates (plan 85)', () => {
+  it('sends an apartment back to the common thresholds', async () => {
+    const store = await setup();
+    await put(store, 'consumptionSettings', {
+      id: 'soglie-consumi',
+      giallo: { amount: 5000 },
+    });
+    const settings = async () =>
+      consumptionThresholdsFor(
+        (await loadAll(store, 'consumptionSettings', recordSchemas.consumptionSettings)).records,
+        'app-a',
+      );
+    expect(await settings()).toEqual({ giallo: { amount: 2000 } });
+    await removed(store, 'consumptionSettings', 'soglie-consumi-app-a');
+    expect(await settings()).toEqual({ giallo: { amount: 5000 } });
+  });
+
+  it('waits for the apartment, and for thresholds saved again since', async () => {
+    const store = await setup();
+    const operationId = await removed(store, 'consumptionSettings', 'soglie-consumi-app-a');
+    await saveConsumptionSettings(
+      store,
+      { apartmentId: 'app-a', giallo: { amount: 3000 } },
+      'p1',
+      clock,
+      ids('s'),
+    );
+    expect(await undoRefusal(store, operationId)).toMatchObject({ reason: 'changed-since' });
+  });
+});
+
 describe('the undo of a removal (plan 63)', () => {
   const blocked = async (
     kind: RemovableKind,
@@ -256,7 +299,9 @@ describe('the undo of a removal (plan 63)', () => {
         annualitaStart: { month: 1, day: 1 },
         deleted: true,
       });
-    for (const [kind, id] of ALL.filter(([k]) => k !== 'taxPayment' && k !== 'imuRule')) {
+    // A legal rate is of no apartment (plan 85).
+    const own = ALL.filter(([k]) => k !== 'taxPayment' && k !== 'imuRule' && k !== 'legalRate');
+    for (const [kind, id] of own) {
       expect(await blocked(kind, id, noFlat)).toEqual(['app-a']);
     }
     const noAccount = (store: MemoryStore) =>

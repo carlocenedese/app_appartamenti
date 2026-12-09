@@ -1,9 +1,12 @@
 /**
  * The Home (Figma 02, 02c, 02d): date and greeting, «Cose da fare», the apartments as cards.
  * A view over `homeModel`: it formats and links, it computes nothing. What the core does not give
- * yet (cash balance, recent operations, «Per me») is not drawn (plan 28).
+ * yet (cash balance, «Per me») is not drawn (plan 28); the recent operations since plan 85.
  */
+import { localTime } from './folder-status';
 import type { HomeModel, Level } from './home-model';
+import { screenDates } from './notifications';
+import type { RecentOperation } from './notifications';
 import type { SignKind } from './signs';
 import { routeHash } from './shell';
 import { el } from './view-util';
@@ -18,6 +21,10 @@ export type HomeState =
       kind: 'error';
       reason: 'unreachable' | 'inconsistent' | 'unreadable' | 'failed';
       onRetry: () => void;
+      /** When the folder was last read whole, since Robin opened (plan 85); kept nowhere. */
+      lastLoaded?: string;
+      /** «Scegli un'altra cartella»: the first start again (plan 85); absent outside the app. */
+      onOtherFolder?: () => void;
     }
   | { kind: 'ready'; model: HomeModel };
 
@@ -27,7 +34,12 @@ export interface HomeInput {
   hour: number;
   userName?: string;
   state: HomeState;
+  /** The latest operations of the journal, newest first (plan 85); absent: not read. */
+  recent?: readonly RecentOperation[];
 }
+
+/** «Operazioni recenti» shows this many: the others, and «Annulla», are in Notifiche. */
+export const RECENT_SHOWN = 5;
 
 /** «Cose da fare» shows at most this many rows (README of the screens); the cards count the rest. */
 export const MAX_ROWS = 4;
@@ -136,7 +148,57 @@ export function failure(state: Extract<HomeState, { kind: 'error' }>): HTMLEleme
   const message = el('div', 'page-error-text');
   message.setAttribute('role', 'alert');
   message.append(el('h2', '', title), el('p', '', text));
-  box.append(robin, message, retry);
+  if (state.lastLoaded !== undefined) {
+    message.append(
+      el(
+        'p',
+        'muted page-error-last',
+        `Ultimo aggiornamento riuscito: ${localTime(state.lastLoaded)}.`,
+      ),
+    );
+  }
+  box.append(robin, message);
+  const { onOtherFolder } = state;
+  if (onOtherFolder !== undefined) {
+    const other = el('button', 'btn btn-secondary', "Scegli un'altra cartella");
+    other.type = 'button';
+    other.addEventListener('click', onOtherFolder);
+    box.append(other);
+  }
+  box.append(retry);
+  return box;
+}
+
+/** «Operazioni recenti» (Figma 02, R-G5): who, when, what; «Annulla» stays in Notifiche. */
+function recentBlock(operations: readonly RecentOperation[]): HTMLElement {
+  const box = el('section', 'home-todo home-recent');
+  box.append(el('h2', '', 'Operazioni recenti'));
+  if (operations.length === 0) {
+    box.append(el('p', 'muted', 'Ancora nessuna operazione.'));
+  } else {
+    const list = el('ul', 'list');
+    for (const op of operations.slice(0, RECENT_SHOWN)) {
+      const item = el('li', 'list-row');
+      const body = el('span', 'list-text');
+      body.append(
+        el('span', 'list-title', screenDates(op.summary)),
+        el(
+          'span',
+          'list-detail',
+          [op.automatic ? 'Robin, da solo' : op.who, localTime(op.at), op.apartmentName]
+            .filter((part) => part !== undefined)
+            .join(' · '),
+        ),
+      );
+      item.append(body);
+      list.append(item);
+    }
+    box.append(list);
+  }
+  const all = el('a', '', 'Tutte le operazioni, e «Annulla», in Notifiche');
+  all.href = routeHash({ page: 'notifiche' });
+  box.append(el('p', 'muted'));
+  box.lastElementChild?.append(all);
   return box;
 }
 
@@ -242,6 +304,9 @@ export function renderHome(outlet: HTMLElement, input: HomeInput): void {
       ? loading()
       : state.kind === 'error'
         ? [failure(state)]
-        : ready(state.model)),
+        : [
+            ...ready(state.model),
+            ...(input.recent === undefined ? [] : [recentBlock(input.recent)]),
+          ]),
   );
 }

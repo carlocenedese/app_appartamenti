@@ -116,13 +116,39 @@ export interface ShellInput {
   onSearch?: () => void;
   /** The size of the side bar (R478); missing means full. */
   sidebar?: SidebarMode;
-  /** A new size chosen with the buttons, to keep for this computer. */
+  /** A new size chosen with the buttons or the shortcut, to keep for this computer. */
   onSidebar?: (mode: SidebarMode) => void;
+  /**
+   * The window is narrow (plan 85): a full side bar shows the icons only, until a choice is made.
+   * Not a choice: nothing is saved.
+   */
+  autoIcons?: boolean;
   /** «Modifica» in the head of an apartment (R479); absent: no button. */
   onEdit?: (apartmentId: string) => void;
 }
 
 export type SidebarMode = 'full' | 'icons' | 'hidden';
+
+/** What the frame lets its caller do to the side bar without drawing again (plan 85). */
+export interface SidebarControl {
+  /** The shortcut: the step of the button that is visible. */
+  step: () => void;
+  /** The window became narrow (`true`) or wide again. */
+  autoIcons: (on: boolean) => void;
+}
+
+/** ⌃⌘S on a Mac, as «Mostra/Nascondi barra laterale» in the apps of the system; Ctrl + backslash elsewhere. */
+export const SIDEBAR_KEYS = { mac: 'Control+Meta+S', other: 'Control+\\' } as const;
+
+export function isSidebarKey(
+  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>,
+  mac: boolean,
+): boolean {
+  if (!event.ctrlKey || event.altKey || event.shiftKey) return false;
+  return mac
+    ? event.metaKey && event.key.toLowerCase() === 's'
+    : !event.metaKey && event.key === '\\';
+}
 
 /** What the side bar buttons do next, said on them. */
 const SIDEBAR_NEXT = {
@@ -244,11 +270,14 @@ function sidebarSize(
   nav: HTMLElement,
   show: HTMLButtonElement,
   input: ShellInput,
-): void {
+): SidebarControl {
   const toggle = nav.querySelector('.sidebar-toggle') as HTMLButtonElement;
   // The names say the next step (R478); both buttons act on the side bar.
   nav.id = 'barra-laterale';
-  for (const b of [toggle, show]) b.setAttribute('aria-controls', nav.id);
+  for (const b of [toggle, show]) {
+    b.setAttribute('aria-controls', nav.id);
+    b.setAttribute('aria-keyshortcuts', onMac() ? SIDEBAR_KEYS.mac : SIDEBAR_KEYS.other);
+  }
   const named = [...nav.querySelectorAll<HTMLElement>('.nav-item, .account')];
   const apply = (mode: SidebarMode): void => {
     root.dataset.sidebar = mode;
@@ -265,17 +294,36 @@ function sidebarSize(
       else item.removeAttribute('title');
     }
   };
-  const choose = (mode: SidebarMode, focus: HTMLElement): void => {
+  let chosen = input.sidebar ?? 'full';
+  let auto = input.autoIcons === true;
+  const shown = (): SidebarMode => (auto && chosen === 'full' ? 'icons' : chosen);
+  const choose = (mode: SidebarMode, focus?: HTMLElement): void => {
+    chosen = mode;
+    auto = false;
     apply(mode);
-    focus.focus();
+    focus?.focus();
     input.onSidebar?.(mode);
   };
+  const next = (): SidebarMode =>
+    shown() === 'full' ? 'icons' : shown() === 'icons' ? 'hidden' : 'full';
   toggle.addEventListener('click', () => {
-    const mode = root.dataset.sidebar === 'icons' ? 'hidden' : 'icons';
+    const mode = next();
     choose(mode, mode === 'hidden' ? show : toggle);
   });
   show.addEventListener('click', () => choose('full', toggle));
-  apply(input.sidebar ?? 'full');
+  apply(shown());
+  return {
+    step: () => {
+      const mode = next();
+      // The keyboard stays where it is, unless what had it is being hidden.
+      const hiding = mode === 'hidden' && nav.contains(document.activeElement);
+      choose(mode, hiding ? show : undefined);
+    },
+    autoIcons: (on) => {
+      auto = on;
+      apply(shown());
+    },
+  };
 }
 
 /** On a Mac Ctrl K deletes to the end of the line: the search is ⌘ K. */
@@ -359,7 +407,7 @@ function apartmentHead(
 export function renderShell(
   root: HTMLElement,
   input: ShellInput,
-): { outlet: HTMLElement; main: HTMLElement } {
+): { outlet: HTMLElement; main: HTMLElement; sidebar: SidebarControl } {
   const { route } = input;
   root.classList.add('shell');
 
@@ -397,6 +445,5 @@ export function renderShell(
   content.append(bar, main);
   const nav = sidebar(input);
   root.replaceChildren(skip, nav, content);
-  sidebarSize(root, nav, show, input);
-  return { outlet, main };
+  return { outlet, main, sidebar: sidebarSize(root, nav, show, input) };
 }

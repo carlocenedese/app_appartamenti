@@ -74,6 +74,19 @@ export class MemoryStore implements Store {
     return [...names].sort();
   }
 
+  /** The folders directly inside `dir` that hold a file somewhere below; `''` is the root. */
+  async listFolders(dir: string): Promise<string[]> {
+    const prefix = dir === '' ? '' : `${key(dir)}/`;
+    const names = new Set<string>();
+    for (const path of this.files.keys()) {
+      if (!path.startsWith(prefix)) continue;
+      const rest = path.slice(prefix.length);
+      const cut = rest.indexOf('/');
+      if (cut > 0) names.add(rest.slice(0, cut));
+    }
+    return [...names].sort();
+  }
+
   async readBytes(path: string): Promise<Uint8Array> {
     const bytes = this.files.get(key(path));
     if (bytes === undefined) throw new Error(`No such file: ${path.normalize('NFC')}`);

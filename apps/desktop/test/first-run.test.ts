@@ -202,6 +202,43 @@ describe('renderFirstRun: «Crea gruppo»', () => {
   });
 });
 
+describe('renderFirstRun: another folder (plan 85)', () => {
+  it('starts on the choice, never opens the saved folder, and keeps it until another opens', async () => {
+    await existingGroup();
+    const OTHER = '/Dropbox/Altro';
+    fs.dirs.add(OTHER);
+    let n = 0;
+    await createWorkspace(
+      new TauriStore(OTHER, fs),
+      { workspaceId: 'ws-2', name: 'Altro', user: { id: 'u-2', name: 'user2' } },
+      [],
+      () => NOW,
+      () => `other-op-${String(n++)}`,
+    );
+    const onBack = vi.fn();
+    const pickFolder = vi.fn<FirstRunInput['pickFolder']>(() => Promise.resolve(null));
+    const openStore = vi.fn((folder: string) =>
+      folder === ROOT ? store : new TauriStore(folder, fs),
+    );
+    renderFirstRun(root, input({ otherFolder: { onBack }, pickFolder, openStore }));
+    await screen('Unisciti a un gruppo');
+    expect(openStore).not.toHaveBeenCalled();
+    // Cancelled: the folder of before stays.
+    primary().click();
+    await vi.waitFor(() => expect(pickFolder).toHaveBeenCalledOnce());
+    expect(heading()).toBe('Unisciti a un gruppo');
+    expect(settings().folder).toBe(ROOT);
+    buttonNamed('Torna alla cartella di prima').click();
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(settings().folder).toBe(ROOT);
+    // Another group folder: saved once it opens.
+    pickFolder.mockResolvedValueOnce(OTHER);
+    primary().click();
+    await screen('Chi sei?');
+    expect(settings().folder).toBe(OTHER);
+  });
+});
+
 describe('renderFirstRun: opening a folder', () => {
   it('with sync behind: read-only message, no write, and «Ripara» repairs once, only on click', async () => {
     await existingGroup();

@@ -36,14 +36,14 @@ Formato di ogni voce:
 - Vorrei: una ricerca unica su appartamenti, inquilini, bollette, scadenze, movimenti, saldi tra conti e file, con risultati raggruppati per tipo e un testo breve per riga (importo, data, stato).
 - Perché: la spec (sezione 29) la prevede in alto in ogni schermata; è disegnata in Figma, schermata 19 di «Schermate · Banca Indaco chiaro».
 - Priorità: media
-- Risposta del coordinatore:
+- Risposta del coordinatore: (fatto in parte, R510: Cerca ha anche i gruppi «Movimenti», da `listMovements`, e «File», da `listApartmentFiles`; ogni riga apre la pagina che la mostra. Restano l'apertura del file stesso dalla ricerca e un indirizzo per la singola scadenza.)
 
 ## R-G5 Operazioni recenti con autore e Annulla
 
 - Vorrei: le ultime 3-5 operazioni del registro con chi l'ha fatta, quando, una frase leggibile e, se si può ancora, il comando Annulla.
 - Perché: la Home le mostra (sezioni 4 e 29); disegnata nella schermata 02.
 - Priorità: media
-- Risposta del coordinatore:
+- Risposta del coordinatore: (fatto in parte, R510: la Home mostra le ultime cinque operazioni di `recentOperations` con chi, giorno e ora e il collegamento a Notifiche; «Annulla» resta in Notifiche.)
 
 ## R-G6 Bolletta attesa e non ancora arrivata
 
@@ -255,7 +255,7 @@ Chiesto il 3 dicembre 2026 (piano 53, R446).
 - Vorrei: (1) cambiare cartella dall'app installata, con i controlli del primo avvio; (2) cartelle condivise e link per appartamento; (3) lo stato del backup e della sincronizzazione; (4) togliere le soglie proprie di un appartamento (oggi un salvataggio vuoto vale «nessuna soglia», non «come gli altri»), un tasso legale e una regola ricordata, con un elenco delle regole; (5) le impostazioni dell'appartamento (periodo di conguaglio, esercizio condominiale) in modifica.
 - Perché: la schermata 18 (piano 55) le disegna o le nomina. Oggi non ci sono: le voci sono nascoste.
 - Priorità: media
-- Risposta del coordinatore:
+- Risposta del coordinatore: (fatto in parte, R510: (4) «Togli le soglie proprie» di un appartamento, che torna a quelle comuni, e «Togli» di un tasso legale, con `removeRecord`, annullabili da Notifiche; (5) periodo ed esercizio si cambiano in «Modifica appartamento»: l'esercizio del condominio non si cambia più, oltre a non togliersi, finché ci sono rate del condominio vive. Restano (1), (2), (3) e il cambio dell'annualità quando ci sono dati che lo usano, domanda a user1.)
 
 ## R-G26 Subentro (14)
 
@@ -285,7 +285,7 @@ Chiesto il 3 dicembre 2026 (piano 59, R452).
 - **Movimenti** (lettura pronta, R506: `listMovements`; Cerca non la usa ancora e `loadMovements` fa ancora la prova, che serve alle proposte): una lettura dei movimenti senza una prova di riconciliazione (oggi `loadMovements` ne fa una ogni volta).
 - **La singola voce**: un indirizzo per una scadenza o per una bolletta, anche di un periodo finito.
 - Priorità: bassa
-- Risposta del coordinatore:
+- Risposta del coordinatore: (fatto in parte, R510: «File», con `listApartmentFiles`, e «Movimenti», con `listMovements`, senza le righe in sospeso superate; l'indirizzo di un movimento dipende dal suo uso. Restano l'indirizzo della singola scadenza o bolletta e se gli esclusi vanno in Cerca, domanda a user1.)
 
 ## R-G29 Excel (13)
 

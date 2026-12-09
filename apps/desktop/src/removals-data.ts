@@ -10,6 +10,8 @@ const DONE: Record<RemovableKind, string> = {
   taxPayment: 'Assegnazione tolta.',
   movementRule: 'Regola tolta.',
   imuRule: 'Regola tolta.',
+  consumptionSettings: 'Soglie proprie tolte: l’appartamento usa quelle comuni.',
+  legalRate: 'Tasso tolto.',
 };
 
 /** The words of a refusal never carry the ids of the core. */

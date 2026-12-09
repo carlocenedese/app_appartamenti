@@ -62,7 +62,8 @@ export function openSearch(
     dialog.close();
     go(href);
   };
-  const draw = (): void => {
+  /** `keep`: the files came in; the row chosen and the scroll stay. */
+  const draw = (keep = false): void => {
     const found = searchEntries(index?.entries ?? [], input.value);
     rows = [];
     const groups: HTMLElement[] = [];
@@ -106,8 +107,9 @@ export function openSearch(
       }
       groups.push(box);
     }
+    const scroll = results.scrollTop;
     results.replaceChildren(...groups);
-    results.scrollTop = 0;
+    results.scrollTop = keep ? scroll : 0;
     input.setAttribute('aria-expanded', String(rows.length > 0));
     const tally =
       found.length === 1
@@ -122,14 +124,17 @@ export function openSearch(
         : input.value.trim() === ''
           ? 'Scrivi un nome, un fornitore, una data o un importo.'
           : found.length === 0
-            ? 'Nessun risultato. File e movimenti non sono ancora nella ricerca.'
+            ? 'Nessun risultato.'
             : tally;
+    if (index?.more !== undefined && failed === false) {
+      status.textContent += ' Sto ancora leggendo i file delle cartelle.';
+    }
     if (index?.partial === true) {
       status.textContent += ' Una parte della cartella non si legge: può mancare qualcosa.';
     }
-    choose(0);
+    choose(keep ? current : 0);
   };
-  input.addEventListener('input', draw);
+  input.addEventListener('input', () => draw());
   input.addEventListener('keydown', (event) => {
     // Enter that ends a composed character is not a choice.
     if (event.isComposing) return;
@@ -169,6 +174,15 @@ export function openSearch(
     (read) => {
       index = read;
       draw();
+      // The files come when their folders are read (plan 85); the list is drawn again then.
+      void read.more?.then((files) => {
+        if (index !== read || !dialog.open) return;
+        index = {
+          entries: [...read.entries, ...(files ?? [])],
+          partial: read.partial || files === undefined,
+        };
+        draw(true);
+      });
     },
     () => {
       failed = true;

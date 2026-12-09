@@ -16,6 +16,7 @@ import {
   rm,
   unlink,
 } from 'node:fs/promises';
+import type { Dirent } from 'node:fs';
 import type { FileHandle } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import {
@@ -177,7 +178,19 @@ export class FsStore implements Store {
   }
 
   async list(dir: string): Promise<string[]> {
-    const { file } = await this.locate(dir);
+    return this.names((await this.locate(dir)).file, (entry) => entry.isFile());
+  }
+
+  /**
+   * The folders directly inside `dir` (plan 85), as `list` gives the files; `''` is the root. A
+   * symbolic link is neither, so it is never followed.
+   */
+  async listFolders(dir: string): Promise<string[]> {
+    const file = dir === '' ? this.root : (await this.locate(dir)).file;
+    return this.names(file, (entry) => entry.isDirectory());
+  }
+
+  private async names(file: string, keep: (entry: Dirent) => boolean): Promise<string[]> {
     let entries;
     try {
       entries = await readdir(file, { withFileTypes: true });
@@ -186,7 +199,7 @@ export class FsStore implements Store {
       throw error;
     }
     const names = entries
-      .filter((entry) => entry.isFile())
+      .filter(keep)
       .map((entry) => entry.name.normalize('NFC'))
       .filter((name) => !name.startsWith(TEMP_PREFIX));
     return [...new Set(names)].sort();
