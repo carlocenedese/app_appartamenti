@@ -850,6 +850,45 @@ describe('runReconciliation: transfers against the dry run and the income (final
     expect({ ...dry.transfers, operationId: first.transfers.operationId }).toEqual(first.transfers);
   });
 
+  it('R517: both legs without IBAN, named after the landlord: automatic on a known pair', async () => {
+    // tre-conti: every apartment has «Locatore fittizio» as landlord, so as holder.
+    const make = async () => {
+      const store = await knownPair();
+      await write(store, [
+        giro('tx-l-out3', 'acc-app-b', '2027-03-03', -3000, { name: 'LOCATORE FITTIZIO' }),
+        giro('tx-b-in3', 'acc-app-a', '2027-03-04', 3000, { name: 'Locatore Fittizio' }),
+      ]);
+      return store;
+    };
+    const store = await make();
+    const first = await reconcile(store);
+    if (first.status !== 'reconciled') throw new Error('refused');
+    expect(first.transfers).toMatchObject({ written: 1, proposals: [] });
+    const written = (await loadAll(store, 'transfer', TransferSchema)).records;
+    expect(written).toContainEqual(
+      expect.objectContaining({
+        id: 'tr-tx-l-out3',
+        outTransactionId: 'tx-l-out3',
+        inTransactionId: 'tx-b-in3',
+        source: 'auto',
+        purpose: 'saldo',
+      }),
+    );
+    const asked = [
+      ...first.income.proposals.map((p) => p.transactionId),
+      ...first.outgoing.proposals.map((p) => p.transactionId),
+    ];
+    expect(asked).not.toContain('tx-l-out3');
+    expect(asked).not.toContain('tx-b-in3');
+    const once = await snapshot(store);
+    expect(await reconcile(store, 's')).toMatchObject({ transfers: { written: 0 } });
+    expect(await snapshot(store)).toEqual(once);
+    const dry = await reconcile(await make(), 'd', true);
+    if (dry.status !== 'reconciled') throw new Error('refused');
+    expect({ ...dry.income, operationId: first.income.operationId }).toEqual(first.income);
+    expect({ ...dry.transfers, operationId: first.transfers.operationId }).toEqual(first.transfers);
+  });
+
   const treContiWithLegs = async () => {
     const store = await treConti();
     await write(store, legs());

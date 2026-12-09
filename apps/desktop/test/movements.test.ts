@@ -494,7 +494,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
       'Conferma il giroconto del 18/11/2026 di - € 362,00',
     );
     for (const [reason, words] of [
-      ['several-legs', 'più movimenti possibili sull’altro conto'],
+      ['several-legs', 'più movimenti possono formare questo giroconto'],
       ['purpose-conflict', 'tra questi conti ci sono giroconti con scopi diversi'],
     ] as const) {
       input.rows = [giroWith({ reason })];
@@ -532,7 +532,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     // Remembered unless the person says «only this once», as on the command line.
     expect((field('giro-ricorda') as HTMLInputElement).checked).toBe(true);
     expect(effect().querySelector('label[for=giro-ricorda]')?.textContent).toBe(
-      'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello.',
+      'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello; se poi cambi lo scopo di uno di loro da Notifiche, i prossimi prendono quello nuovo.',
     );
     button('Conferma il giroconto').click();
     await flush();
@@ -891,8 +891,9 @@ describe('an outgoing to classify (plan 48)', () => {
     button('Classifica il movimento').click();
     await flush();
     expect((input.onConfirmExpense.mock.calls[0]?.[0] as MovementRow).proposal).toBe(refund);
-    // Off at first: the money may come from a tenant's new account.
-    expect(sent()).toEqual({ kind: 'utenze', apartmentId: 'a2', rememberRule: false, f24: false });
+    // On at first, as for an outgoing (R517, user1: answer 14); the person can untick it.
+    expect((field('spesa-ricorda') as HTMLInputElement).checked).toBe(true);
+    expect(sent()).toEqual({ kind: 'utenze', apartmentId: 'a2', rememberRule: true, f24: false });
   });
 
   it('offers to remember only where the core can, and says what a conflict of rules means', () => {

@@ -127,7 +127,8 @@ export function isF24(tx: BankTransaction, profile: BankProfile | undefined): bo
 /**
  * Whether `tx` is a candidate of the outgoings, with its direction and counterparty key: live,
  * unused, of a live account, not zero, its counterparty no own account; an incoming one only with
- * an `iban:` key that no valid payer has on its date (question 2).
+ * a key that no valid payer has on its date (question 2): an `iban:` key, or a `name:` key alone
+ * (R517, user1, 9 December 2026: «che riconferma se c'è solo il nome»), see `nameOnlyIncoming`.
  */
 export function outgoingCandidate(
   tx: BankTransaction,
@@ -141,9 +142,17 @@ export function outgoingCandidate(
   if (iban !== undefined && accounts.some((a) => a.iban === iban)) return undefined;
   const key = payerKeyOf(tx.counterparty);
   if (tx.amount < 0) return { direction: 'out', ...(key === undefined ? {} : { key }) };
-  if (key === undefined || !key.startsWith('iban:')) return undefined;
+  if (key === undefined) return undefined;
   if (validPayers(ctx.payers, key, tx.date as ISODate, ctx.tenants).length > 0) return undefined;
   return { direction: 'in', key };
+}
+
+/**
+ * An incoming candidate known by the name alone (R517): always confirmed by a person, never by a
+ * rule, and no rule is saved for it (an `in` rule has an IBAN key).
+ */
+export function nameOnlyIncoming(candidate: { direction: 'in' | 'out'; key?: PayerKey }): boolean {
+  return candidate.direction === 'in' && candidate.key?.startsWith('name:') === true;
 }
 
 /**
@@ -244,8 +253,9 @@ export function reconcileOutgoing(input: OutgoingInput): {
     if (candidate === undefined) continue;
     const { direction, key } = candidate;
     const toTenant = isPayerIban(tx, key, input);
+    const byName = nameOnlyIncoming(candidate);
     const flags = {
-      ...(key !== undefined && !toTenant ? { canRemember: true as const } : {}),
+      ...(key !== undefined && !toTenant && !byName ? { canRemember: true as const } : {}),
       ...(toTenant ? { toTenant: true as const } : {}),
     };
     if (direction === 'out') {
@@ -268,7 +278,8 @@ export function reconcileOutgoing(input: OutgoingInput): {
         continue;
       }
     }
-    const valid = undone.has(tx.id) || toTenant ? [] : validRules(input.rules, tx, direction, key);
+    const valid =
+      undone.has(tx.id) || toTenant || byName ? [] : validRules(input.rules, tx, direction, key);
     const pairs = new Set(valid.map((r) => `${r.kind}\u0000${r.apartmentId}`));
     const [rule] = valid;
     if (pairs.size === 1 && rule !== undefined) {

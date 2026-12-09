@@ -29,6 +29,7 @@ import {
   planMatch,
   recordPath,
   runMatch,
+  runReconciliation,
   saveAccount,
   saveBankProfile,
 } from '../src/index';
@@ -362,6 +363,7 @@ describe('the direct-debit fee of the bank list of operations (R515)', () => {
 
   it.each([
     // b-luce runs to November: counted at the closing of July–September, its whole fee is held.
+    // b-acqua's fee is inside its own debit, already a use: held, but no row to list (P1).
     ['counted at the closing are left alone', [], [], 4],
     [
       'entered after the closing go into the supplementary with their fees',
@@ -370,7 +372,7 @@ describe('the direct-debit fee of the bank list of operations (R515)', () => {
       2,
     ],
   ])(
-    'the fees of the bills of a closed period %s (review I3 and N1, provisional, pending user1)',
+    'the fees of the bills of a closed period %s (review I3 and N1; user1, 9 December 2026: «Lasciale fuori»)',
     async (_, late: string[], fees: string[], held: number) => {
       const before = BankProfileSchema.parse({
         ...real,
@@ -384,7 +386,8 @@ describe('the direct-debit fee of the bank list of operations (R515)', () => {
         bills.filter((b) => !late.includes(b.id)),
       );
       const first = await runMatch(store, 'p1', clock, ids('m1'));
-      // Before R515 the debit of bill plus fee was «importo diverso», confirmed for the whole debit.
+      // Before R515 the debit of bill plus fee was «importo diverso», confirmed here for the bill
+      // alone: its fee is left on the debit itself (review P1).
       const acqua =
         first.status === 'matched'
           ? first.proposals.find((p) => p.itemId === 'b-acqua')
@@ -397,7 +400,7 @@ describe('the direct-debit fee of the bank list of operations (R515)', () => {
               itemType: 'bill',
               itemId: 'b-acqua',
               transactionId: acqua?.transactionId ?? '',
-              amount: cents(4080),
+              amount: cents(4000),
               part: 'amount',
             },
           ],
@@ -419,7 +422,20 @@ describe('the direct-debit fee of the bank list of operations (R515)', () => {
       }
       // The next import brings the new profile and ties the fees of the bills of July–September.
       await saveBankProfile(store, real, 'p1', clock, ids('b2'));
-      expect((await planMatch(store)).heldFees).toHaveLength(held);
+      const { heldFees } = await planMatch(store);
+      expect(heldFees).toHaveLength(held);
+      expect(heldFees).not.toContain(acqua?.transactionId);
+      // P2 and P3: the dry run says them, and no later phase asks about them.
+      const dry = await runReconciliation(store, 'p1', clock, ids('d'), { dryRun: true });
+      if (dry.status !== 'reconciled') throw new Error('dry run');
+      expect(dry.match.heldFees).toEqual(heldFees);
+      const asked = [
+        ...dry.outgoing.proposals,
+        ...(dry.outgoing.refunds ?? []),
+        ...dry.income.proposals,
+        ...dry.exclusions,
+      ].map((p) => p.transactionId);
+      expect(asked.filter((id) => heldFees.includes(id))).toEqual([]);
       const run = await runMatch(store, 'p1', clock, ids('m2'));
       expect(run.status).toBe('matched');
       const commissions = (await matched(store)).filter((m) => m[1] === 'commission');
