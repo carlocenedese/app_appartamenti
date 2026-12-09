@@ -367,8 +367,9 @@ export async function loadTenantPage(
     });
     // The line was found above: the page is there.
     if (page === undefined) return { status: 'missing' };
-    // Read only, from a dry run of the reconciliation (plan 82).
-    const reminder = await tenantReminder(store, query);
+    // Read only, from a dry run of the reconciliation (plan 82); if that fails, the page stays,
+    // without the reminder.
+    const reminder = await tenantReminder(store, query).catch(() => 'refused' as const);
     return reminder === 'refused' ||
       (reminder.months.length === 0 && reminder.proposals.length === 0)
       ? { status: 'loaded', page }

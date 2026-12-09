@@ -126,7 +126,14 @@ export interface TenantReminder {
   /** The arrears of the core (`rentArrears`, R117), each with rent plus flat charge of its stay. */
   months: { month: YearMonth; amount: Cents }[];
   /** The open proposals of «Da rivedere · Movimenti» that name the tenant, oldest first. */
-  proposals: { transactionId: string; date: ISODate; amount: Cents; month?: YearMonth }[];
+  /** `others`: the proposal names other tenants too. */
+  proposals: {
+    transactionId: string;
+    date: ISODate;
+    amount: Cents;
+    month?: YearMonth;
+    others?: true;
+  }[];
 }
 
 const DRY_RUN = (): never => {
@@ -178,6 +185,7 @@ export async function tenantReminder(
               date: t.date,
               amount: t.amount,
               ...(p.month === undefined ? {} : { month: p.month }),
+              ...(p.tenantIds.length > 1 ? { others: true as const } : {}),
             },
           ];
     })

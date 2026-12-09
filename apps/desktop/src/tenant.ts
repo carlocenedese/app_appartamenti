@@ -579,7 +579,7 @@ function maybeTheirs(page: TenantPage): HTMLElement | undefined {
       el(
         'li',
         '',
-        `Un bonifico di ${formatEuro(p.amount)} del ${day(p.date)} potrebbe essere di ${firstName(page.name)}.`,
+        `Un bonifico di ${formatEuro(p.amount)} del ${day(p.date)} potrebbe essere di ${firstName(page.name)}${p.others === true ? ' o di un altro inquilino' : ''}.`,
       ),
     );
   }
@@ -648,6 +648,11 @@ const TABS: readonly [TabId, string][] = [
 ];
 /** The tab chosen for each tenant, kept while Robin is open: a reload draws the same one. */
 const chosenTab = new Map<string, TabId>();
+
+/** Forgets the tabs chosen, so each test starts on «Pagamenti». */
+export function forgetChosenTabs(): void {
+  chosenTab.clear();
+}
 
 /** The tabs of the page (plan 82, #19); `select` shows one, as a click on it does. */
 function tabbed(

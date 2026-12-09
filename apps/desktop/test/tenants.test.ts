@@ -160,6 +160,7 @@ describe('renderTenants', () => {
             situation: 'cessionario',
             documents: ['modulo'],
           }),
+          line({ tenantId: 't6', name: 'Marta R.', documents: ['firmato', 'registrazione'] }),
         ],
       },
       periods: PERIODS,
@@ -175,6 +176,8 @@ describe('renderTenants', () => {
       'Documenti a posto',
       'Cartella non creata o non leggibile',
       'Documenti incompleti: manca il modulo di subentro',
+      // A stay not in course: its form without the signed copy is still «Firma mancante».
+      'Firma mancante · manca la registrazione',
     ]);
     // Beside the deposit nothing more: the column says it.
     expect(outlet.querySelector('tbody tr')?.textContent).not.toContain('firma mancante');

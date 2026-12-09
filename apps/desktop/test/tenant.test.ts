@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatEuro } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import { demoTenant } from '../src/demo-data';
-import { renderTenant } from '../src/tenant';
+import { forgetChosenTabs, renderTenant } from '../src/tenant';
 import type { FileFixActions } from '../src/tenant';
 import type { FormLine } from '../src/folder-files-data';
 import type { TenantPage } from '../src/tenant-data';
 
 let outlet: HTMLElement;
 beforeEach(() => {
+  forgetChosenTabs();
   outlet = document.createElement('div');
   document.body.replaceChildren(outlet);
 });
@@ -491,13 +492,21 @@ describe('renderTenant', () => {
           months: [],
           proposals: [
             { transactionId: 'tx-1', date: '2026-11-05' as ISODate, amount: 96000 as Cents },
+            {
+              transactionId: 'tx-2',
+              date: '2026-11-06' as ISODate,
+              amount: 48000 as Cents,
+              others: true,
+            },
           ],
         },
       },
     });
     const notice = outlet.querySelector('.tenant-maybe');
-    expect(notice?.textContent).toContain(
-      'Un bonifico di € 960,00 del 05/11/2026 potrebbe essere di',
+    const items = [...(notice?.querySelectorAll('li') ?? [])].map((li) => li.textContent);
+    expect(items[0]).toMatch(/^Un bonifico di € 960,00 del 05\/11\/2026 potrebbe essere di \S+\.$/);
+    expect(items[1]).toMatch(
+      /^Un bonifico di € 480,00 del 06\/11\/2026 potrebbe essere di \S+ o di un altro inquilino\.$/,
     );
     expect(notice?.querySelector('a')?.getAttribute('href')).toBe('#/movimenti');
     expect(texts('button').includes('Prepara messaggio')).toBe(false);
@@ -562,7 +571,6 @@ describe('renderTenant', () => {
         .filter((p) => !p.hidden)
         .map((p) => p.getAttribute('aria-labelledby'));
     expect(shown()).toEqual(['scheda-pagamenti']);
-    expect(outlet.querySelector('#scheda-pagamenti + *')).toBeDefined();
     tabs[2]?.click();
     expect(shown()).toEqual(['scheda-note']);
     expect(document.activeElement).toBe(tabs[2]);

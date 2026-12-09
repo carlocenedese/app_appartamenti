@@ -79,13 +79,15 @@ const DOCUMENT_SIGNS = {
 } as const satisfies Record<string, Signed>;
 
 function documentsSign(line: TenantLine): Signed {
+  // A form without its signed copy is «Firma mancante» for any stay, not only one in course.
+  const unsigned = line.unsigned === true || line.documents?.includes('firmato') === true;
   const gaps = (line.documents ?? [])
-    .filter((g) => !(line.unsigned === true && g === 'firmato'))
+    .filter((g) => !(unsigned && g === 'firmato'))
     .map((g) =>
       g === 'modulo' && line.situation === 'cessionario' ? 'il modulo di subentro' : GAPS[g],
     );
   const missing = gaps.length === 0 ? '' : `manca ${gaps.join(', ')}`;
-  if (line.unsigned === true) {
+  if (unsigned) {
     return ['todo', `${DOCUMENT_SIGNS.unsigned[1]}${missing === '' ? '' : ` · ${missing}`}`];
   }
   if (line.documents === undefined) return DOCUMENT_SIGNS.none;

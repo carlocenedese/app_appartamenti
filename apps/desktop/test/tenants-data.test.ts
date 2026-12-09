@@ -290,6 +290,43 @@ describe('loadTenantPage', () => {
     ]);
   });
 
+  it('gives the notes of the stay, the card without its record fields and the reminder (plan 82)', async () => {
+    note('o5', 'n3', { profileId: 'u-9', text: 'Altra nota', at: '2026-11-02T10:00:00.000Z' });
+    put('tenantCard', { id: 't3', residence: 'Residenza' });
+    put('account', { id: 'acc-1', apartmentId: 'a1', label: 'Conto', bankProfileId: 'bp-1' });
+    put('statement', {
+      id: 'st-1',
+      accountId: 'acc-1',
+      bankProfileId: 'bp-1',
+      fileName: 'st-1.csv',
+      suggestedPath: 'estratti/st-1.csv',
+      from: '2026-11-01',
+      to: '2026-11-30',
+      periodSource: 'manual',
+      rowCount: 0,
+      transactionIds: [],
+      held: [],
+    });
+    const data = await loadTenantPage(store, { apartmentId: 'a1', tenantId: 't3', today: TODAY });
+    if (data.status !== 'loaded') throw new Error(data.status);
+    // o3 is deleted and o4 is on the contract; an unknown author is said by id.
+    expect(data.page.notes).toEqual([
+      { text: 'Nota', by: 'Utente', at: '2026-11-01T10:00:00.000Z' },
+      { text: 'Nota', by: 'Utente', at: '2026-11-01T10:00:00.000Z' },
+      { text: 'Altra nota', by: 'u-9', at: '2026-11-02T10:00:00.000Z' },
+    ]);
+    expect(data.page.card).toEqual({ residence: 'Residenza' });
+    // November is covered by the statement and not paid: 430,00 + 30,00.
+    expect(data.page.reminder).toEqual({
+      months: [{ month: '2026-11', amount: 46000 }],
+      proposals: [],
+    });
+    const none = await loadTenantPage(store, { apartmentId: 'a1', tenantId: 't4', today: TODAY });
+    if (none.status !== 'loaded') throw new Error(none.status);
+    expect(none.page).not.toHaveProperty('reminder');
+    expect(none.page).not.toHaveProperty('card');
+  });
+
   it('says missing, unreadable and unreachable', async () => {
     const q = { tenantId: 't2', today: TODAY };
     expect(await loadTenantPage(store, { ...q, apartmentId: 'boh' })).toEqual({

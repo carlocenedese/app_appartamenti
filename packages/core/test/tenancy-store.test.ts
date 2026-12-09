@@ -592,6 +592,18 @@ describe('recordTakeover with a new person (plan 82, #18)', () => {
     expect((await tenancies(store))[1]).toMatchObject({ deleted: true });
   });
 
+  it('writes over the id of a deleted person, with the next rev', async () => {
+    const store = await fixtureStore();
+    await recordTakeover(store, fresh(), 'p1', clock, ids('t'));
+    await undoOperation(store, 't-1', 'p1', clock, ids('v'));
+    expect(await recordTakeover(store, fresh(), 'p1', clock, ids('w'))).toMatchObject({
+      status: 'saved',
+    });
+    const dora = (await tenantsOf(store)).find((t) => t.id === 'ten-dora');
+    expect(dora).toMatchObject({ name: 'user2', rev: 3 });
+    expect(dora).not.toHaveProperty('deleted');
+  });
+
   it('a payment of the new person blocks the undo', async () => {
     const store = await fixtureStore();
     await recordTakeover(store, fresh(), 'p1', clock, ids('t'));
