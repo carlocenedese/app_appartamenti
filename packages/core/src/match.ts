@@ -400,8 +400,8 @@ export function matchToTransactions(input: MatchInput): MatchResult {
     (inStatement ? open : gap).push(node);
   }
 
-  const commissions = commissionLinks(transactions);
   const fee = input.directDebitFee;
+  const commissions = commissionLinks(transactions, fee);
   const free = transactions.filter(
     (t) =>
       !consumed.has(t.id) && !commissions.has(t.id) && (fee === undefined || !isFeeRow(t, fee)),

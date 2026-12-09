@@ -125,6 +125,18 @@ describe('closed period guard (F5)', () => {
     );
   });
 
+  it('accepts a new commission of a bill counted, for the supplementary settlement (R515)', async () => {
+    const store = await closed();
+    const fee = match(luglio, 80, {
+      part: 'commission',
+      transactionId: 'tx-fee',
+      by: 'auto',
+    });
+    await expect(write(store, 'match', fee, undefined, later, 'fee')).resolves.toMatchObject({
+      kind: 'test.seed',
+    });
+  });
+
   it('closes a quarter and guards it like a lease year (R515)', async () => {
     const label = '2025-26, 4° trimestre';
     const store = await closed([], 'trimestrale', { apartmentId: 'apt', periodLabel: label });

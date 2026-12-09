@@ -416,22 +416,46 @@ export async function confirmMatch(
   ) {
     return refuse('class-has-dependents');
   }
-  const ids = input.parts.map((p) => matchId(p, p.part, p.transactionId));
+  // R515: a bill confirmed for the whole debit, when that is the bill plus the direct-debit fee of
+  // the profile, is matched for its amount and the fee is its commission, as the matching does.
+  const parts = input.parts.flatMap((p) => {
+    const t = txOf(p.transactionId) as BankTransaction;
+    const fee = state.directDebitFee(t);
+    const bill = p.itemType === 'bill' ? bills.find((b) => b.id === p.itemId) : undefined;
+    const document = bill === undefined ? undefined : expectedDebit(bill);
+    const alone = input.parts.every((q) => q.transactionId !== p.transactionId || q === p);
+    if (
+      p.part !== 'amount' ||
+      fee === undefined ||
+      document === undefined ||
+      document <= 0 ||
+      !alone ||
+      p.amount !== -t.amount ||
+      p.amount !== document + fee
+    ) {
+      return [p];
+    }
+    return [
+      { ...p, amount: document },
+      { ...p, part: 'commission' as const, amount: fee },
+    ];
+  });
+  const ids = parts.map((p) => matchId(p, p.part, p.transactionId));
   if (new Set(ids).size !== ids.length) return refuse('duplicate-part');
   const expected = new Map(
-    input.parts.map((p) => [refKey(p), expectedOf(itemOf(p) as Bill | Instalment, instalments)]),
+    parts.map((p) => [refKey(p), expectedOf(itemOf(p) as Bill | Instalment, instalments)]),
   );
   if ([...expected.values()].includes(undefined)) return refuse('invalid-group');
   // R2 «conta l'importo addebitato» (I1): a bill (never an instalment or an F24, which stay
   // pending until the document is corrected) may be confirmed for the whole debit of its one
   // movement when it differs from the document; the match keeps the debited amount.
   const amountDiffers: string[] = [];
-  for (const p of input.parts) {
+  for (const p of parts) {
     if (p.itemType !== 'bill' || p.part !== 'amount') continue;
-    const own = input.parts.filter((q) => q.itemType === 'bill' && q.itemId === p.itemId);
+    const own = parts.filter((q) => q.itemType === 'bill' && q.itemId === p.itemId);
     const debit = -(txOf(p.transactionId) as BankTransaction).amount;
     const document = expected.get(refKey(p)) as Cents;
-    const alone = input.parts.every((q) => q.transactionId !== p.transactionId || q === p);
+    const alone = parts.every((q) => q.transactionId !== p.transactionId || q === p);
     if (
       own.length === 1 &&
       alone &&
@@ -444,7 +468,7 @@ export async function confirmMatch(
     }
   }
 
-  const matches = input.parts.map((p, i) =>
+  const matches = parts.map((p, i) =>
     parseOrThrow(
       BillMatchSchema,
       {
@@ -463,11 +487,11 @@ export async function confirmMatch(
     ),
   );
   const items = new Map(
-    input.parts.map((p) => [refKey(p), { ...ref(p), expected: expected.get(refKey(p)) as Cents }]),
+    parts.map((p) => [refKey(p), { ...ref(p), expected: expected.get(refKey(p)) as Cents }]),
   );
   const { errors } = validateMatches({
     items: [...items.values()],
-    transactions: input.parts.map((p) => txOf(p.transactionId) as BankTransaction),
+    transactions: parts.map((p) => txOf(p.transactionId) as BankTransaction),
     matches: [...live(state.matches), ...matches],
   });
   if (errors.length > 0) return { status: 'refused', reason: 'invalid-matches', errors };
@@ -528,7 +552,8 @@ export async function cancelAutomaticMatch(
   // As the matching linked them.
   const links = commissionLinks(
     transactions.filter((t) => !state.used.has(t.id)),
-    { fee: state.directDebitFee, matches },
+    state.directDebitFee,
+    matches,
   );
   const debitOf = (m: BillMatch): string =>
     m.part === 'commission' ? (links.get(m.transactionId)?.id ?? m.transactionId) : m.transactionId;

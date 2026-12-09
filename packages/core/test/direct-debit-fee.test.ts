@@ -11,8 +11,14 @@ import { describe, expect, it } from 'vitest';
 import {
   BankProfileSchema,
   BillMatchSchema,
+  cents,
   BillSchema,
+  ContractSchema,
+  calcConguaglio,
   cancelAutomaticMatch,
+  confirmMatch,
+  excelItems,
+  loadExcelInput,
   commitChange,
   importStatement,
   isoDate,
@@ -146,6 +152,19 @@ async function imported(profile: BankProfile) {
   for (const b of BILLS) {
     await store.writeJsonAtomic(recordPath('bill', b.id), BillSchema.parse(b));
   }
+  // Settled every 3 months (R515): the bills of August and September are in July–September.
+  const contract = {
+    id: 'ctr',
+    v: 1,
+    rev: 1,
+    apartmentId: apt.id,
+    type: '1+1',
+    start: '2026-07',
+    end: '2027-06',
+    settlement: 'trimestrale',
+    rent: [{ from: '2026-07', monthlyRent: 45000, monthlyAdvance: 3000 }],
+  };
+  await store.writeJsonAtomic(recordPath('contract', 'ctr'), ContractSchema.parse(contract));
   await saveBankProfile(store, profile, 'p1', clock, ids('b'));
   const saved = await saveAccount(
     store,
@@ -173,7 +192,7 @@ async function imported(profile: BankProfile) {
     ids('op'),
   );
   if (r.status !== 'imported') throw new Error('import');
-  return store;
+  return Object.assign(store, { accountId: saved.account.id });
 }
 const matched = async (store: MemoryStore) =>
   (await loadAll(store, 'match', BillMatchSchema)).records
@@ -236,6 +255,83 @@ describe('the direct-debit fee of the bank list of operations (R515)', () => {
     expect(run.status === 'matched' && run.proposals.map((p) => [p.itemId, p.reason])).toEqual([
       ['b-acqua', 'amount-differs'],
     ]);
+  });
+
+  it('shows each fee with its bill in the Excel of the quarter', async () => {
+    const store = await imported(real);
+    await runMatch(store, 'p1', clock, ids('m'));
+    const loaded = await loadExcelInput(store, {
+      apartmentId: apartment().id,
+      periodLabel: '2025-26, 4° trimestre',
+    });
+    if (loaded.status !== 'ok') throw new Error(loaded.reason);
+    const items = excelItems(loaded.input, calcConguaglio(loaded.input));
+    expect(items.map((i) => [i.itemId, i.amount, i.commission, i.inPeriod]).sort()).toEqual([
+      ['b-acqua', 4000, 80, 4080],
+      ['b-gas', 9281, 80, 9361],
+      ['b-luce', 5000, 80, 5080],
+      ['b-rete', 2990, 80, 3070],
+    ]);
+  });
+
+  it('a bill plus fee confirmed by hand for the whole debit keeps the fee apart', async () => {
+    const store = await imported(real);
+    // The supplier is not in the description: the matching proposes, the desktop confirms the
+    // whole debit, as «Conferma» does.
+    const acqua = BillSchema.parse({ ...BILLS[3], supplier: 'Fornitore Diverso' });
+    await store.writeJsonAtomic(recordPath('bill', acqua.id), acqua);
+    const run = await runMatch(store, 'p1', clock, ids('m'));
+    if (run.status !== 'matched') throw new Error('run');
+    const [proposal] = run.proposals;
+    expect(proposal).toMatchObject({ itemId: 'b-acqua', reason: 'no-supplier' });
+    const confirmed = await confirmMatch(
+      store,
+      {
+        parts: [
+          {
+            itemType: 'bill',
+            itemId: 'b-acqua',
+            transactionId: proposal?.transactionId ?? '',
+            amount: cents(4080),
+            part: 'amount',
+          },
+        ],
+      },
+      'p1',
+      clock,
+      ids('c'),
+    );
+    expect(confirmed).toMatchObject({ status: 'confirmed' });
+    expect(confirmed).not.toHaveProperty('amountDiffers');
+    expect((await matched(store)).filter((m) => m[0] === 'b-acqua')).toEqual([
+      ['b-acqua', 'amount', 4000, true],
+      ['b-acqua', 'commission', 80, true],
+    ]);
+  });
+
+  it('an overlapping statement imported again with the new profile adds no movement', async () => {
+    const before = BankProfileSchema.parse({
+      ...real,
+      counterparty: { name: real.counterparty?.name },
+      descriptionDispCode: undefined,
+      directDebitFee: undefined,
+    });
+    const store = await imported(before);
+    await saveBankProfile(store, real, 'p1', clock, ids('b2'));
+    const again = await importStatement(
+      store,
+      {
+        accountId: store.accountId,
+        fileBytes: new TextEncoder().encode('y'),
+        fileName: 'b.xlsx',
+        table: table(ROWS),
+      },
+      'p1',
+      clock,
+      ids('op2'),
+    );
+    expect(again).toMatchObject({ status: 'imported', added: 0 });
+    expect(await store.list('_app/dati/transaction')).toHaveLength(ROWS.length);
   });
 
   it('cancelling the automatic match of a debit takes its fee away too', async () => {

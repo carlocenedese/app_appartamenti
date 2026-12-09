@@ -1014,7 +1014,7 @@ async function command(name, values, positionals, store, who, clock, newId) {
       positionals.length > 0 ||
       !/^[A-Za-z0-9_-]{1,64}$/.test(v.id) ||
       !['1+1', '3+2', '4+4', 'altro'].includes(v.tipo) ||
-      !['annuale', 'intero-contratto'].includes(v.conguaglio) ||
+      !['annuale', 'semestrale', 'trimestrale', 'intero-contratto'].includes(v.conguaglio) ||
       (v.durata !== undefined && !/^[1-9][0-9]{0,3}$/.test(v.durata)) ||
       v['codice-registrazione'] === '' ||
       (v.regime !== undefined && !['cedolare', 'ordinario'].includes(v.regime)) ||

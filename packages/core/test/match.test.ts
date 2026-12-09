@@ -1004,6 +1004,48 @@ describe('matchToTransactions: the direct-debit fee of the bank profile (R515)',
     expect(result.unmatchedTransactions).toEqual(['t1c']);
   });
 
+  it('never ties one fee to one of two debits of the day, even with one bill entered', () => {
+    // The bill of the other debit is not in Robin yet: the fee still has two possible owners.
+    const result = fees({
+      bills: [bill('b1')],
+      transactions: [
+        debit('t1', -21460),
+        debit('t2', -3000, { description: 'Addebito diretto disposto a favore di RETE SRL' }),
+        feeRow('t1c'),
+      ],
+    });
+    expect(result.matches.filter((m) => m.part === 'commission')).toEqual([]);
+    expect(result.unmatchedTransactions).toEqual(['t1c', 't2']);
+  });
+
+  it('never makes a commission of a debit with the code that is not exactly the fee', () => {
+    // A code read from free text can repeat: only a row of the fee is a commission.
+    const result = fees({
+      bills: [bill('b1'), bill('b2', { amount: cents(3000), dueDate: isoDate('2026-11-11') })],
+      transactions: [debit('t1', -21460, { dispCode: 'X' }), debit('t2', -3000, { dispCode: 'X' })],
+    });
+    expect(parts(result)).toEqual([
+      ['b1', 'amount', 't1', 21460, true],
+      ['b2', 'amount', 't2', 3000, true],
+    ]);
+  });
+
+  it('never ties a fee by the day to a debit of a condominium rate, nor adds one to it', () => {
+    const rate = instalment('i1', { dueDate: isoDate('2026-11-12') });
+    const expected = expectedDebit(rate);
+    const tied = fees({
+      instalments: [rate],
+      transactions: [debit('t1', -expected), feeRow('t1c')],
+    });
+    expect(tied.matches.map((m) => m.part)).toEqual(['amount']);
+    const inside = fees({
+      instalments: [rate],
+      transactions: [debit('t1', -(expected + 80))],
+      existing: [recorded('i1', 't1', expected, { itemType: 'instalment' })],
+    });
+    expect(inside.matches.map((m) => m.part)).toEqual(['amount']);
+  });
+
   it('ties by the code first: two debits and two fees of the same day (conguaglio-rules (e))', () => {
     const result = fees({
       bills: [bill('b1'), bill('b2', { amount: cents(3000), supplier: 'Rete Srl' })],
