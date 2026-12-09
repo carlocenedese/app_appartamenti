@@ -1,0 +1,47 @@
+// Prova dell'app, 9 December 2026: the preview of a scan stayed white («JBig2 failed to
+// initialize»), WebAssembly being off under the CSP of the window.
+import { describe, expect, it, vi } from 'vitest';
+import { PDFJS_FALLBACKS, PDFJS_WASM_DIR, pdfjsFallbacks } from '../vite.config';
+
+const getDocument = vi.fn<(options: unknown) => unknown>(() => ({
+  promise: Promise.reject(new Error('no PDF here')),
+  destroy: () => Promise.resolve(),
+}));
+vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, getDocument }));
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: '/worker.mjs' }));
+
+describe('the preview of a scan (prova app)', () => {
+  it('asks pdf.js for its JS decoders, served by the app', async () => {
+    const { pdfJsRenderer } = await import('../src/pdf-view');
+    await expect(
+      pdfJsRenderer.render(document.createElement('div'), new Uint8Array([1]), 1),
+    ).rejects.toThrow();
+    const options = getDocument.mock.calls[0]?.[0] as { useWasm: boolean; wasmUrl: string };
+    expect(options.useWasm).toBe(false);
+    expect(options.wasmUrl).toBe(new URL(`/${PDFJS_WASM_DIR}/`, document.baseURI).href);
+  });
+
+  it('writes the decoders into the build, and serves them in development', async () => {
+    const plugin = pdfjsFallbacks();
+    const emitted: { fileName: string; source: Uint8Array }[] = [];
+    const generate = plugin.generateBundle as (this: unknown) => void;
+    generate.call({ emitFile: (file: (typeof emitted)[number]) => emitted.push(file) });
+    expect(emitted.map((f) => f.fileName)).toEqual([
+      'pdfjs-wasm/jbig2_nowasm_fallback.js',
+      'pdfjs-wasm/openjpeg_nowasm_fallback.js',
+    ]);
+    for (const f of emitted) expect(Buffer.from(f.source).toString()).toContain('export default');
+
+    type Handler = (req: { url: string }, res: unknown, next: () => void) => void;
+    let handler: Handler | undefined;
+    const configure = plugin.configureServer as (server: unknown) => void;
+    configure({ middlewares: { use: (h: Handler) => (handler = h) } });
+    const res = { setHeader: vi.fn(), end: vi.fn() };
+    const next = vi.fn();
+    handler?.({ url: `/${PDFJS_WASM_DIR}/${PDFJS_FALLBACKS[0] ?? ''}?v=1` }, res, next);
+    expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'text/javascript');
+    expect(String(res.end.mock.calls[0]?.[0])).toContain('export default');
+    handler?.({ url: `/${PDFJS_WASM_DIR}/jbig2.wasm` }, res, next);
+    expect(next).toHaveBeenCalledOnce();
+  });
+});
