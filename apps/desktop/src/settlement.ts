@@ -11,6 +11,7 @@ import { legendHeader } from './apartments';
 import { CATEGORIES, categoryIcon, figure, select } from './bills';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
+import { fieldOf, textInput } from './payables';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import { parseDate, screenDate } from './review-model';
@@ -35,6 +36,8 @@ export interface SettlementActions {
   markSettled: (row: TenantRow, on: ISODate) => Promise<ActionOutcome>;
   /** «Chiudi il conguaglio» (plan 83): a refusal brings the lines of what is missing. */
   close: () => Promise<CloseOutcome>;
+  /** «Riapri il conguaglio» (plan 88), with the reason typed. */
+  reopen: (reason: string) => Promise<ActionOutcome>;
   copy: (text: string) => Promise<ActionOutcome>;
   saveMessage: (text: string) => Promise<ActionOutcome>;
   /** The words of an outcome, in the toast. */
@@ -209,8 +212,8 @@ function closeButton(state: Ready, note: HTMLElement): HTMLElement {
 }
 
 /**
- * The confirmation of «Chiudi il conguaglio»: what the closing does (R5, R344) and that Robin
- * cannot undo it yet (no reopening or undo wired, question for user1 in R508).
+ * The confirmation of «Chiudi il conguaglio»: what the closing does (R5, R344) and that
+ * «Riapri il conguaglio» undoes it (plan 88).
  */
 function closePanel(state: Ready, onConfirm: () => void, onCancel: () => void): HTMLElement {
   const { view } = state;
@@ -231,7 +234,11 @@ function closePanel(state: Ready, onConfirm: () => void, onCancel: () => void): 
       '',
       'Robin fissa il calcolo di oggi: gli importi di questo conguaglio non cambiano più. Presenze, contratti, bollette, rate e pagamenti del periodo (tranne la caparra) che ci sono già non si possono più modificare né cancellare; le bollette e le rate che arrivano dopo vanno nel conguaglio supplementare.',
     ),
-    el('p', 'close-panel-warning', 'Per ora la chiusura non si può annullare da Robin.'),
+    el(
+      'p',
+      'close-panel-warning',
+      'Se serve, la chiusura si annulla con «Riapri il conguaglio»: il calcolo torna provvisorio e la chiusura di oggi resta nello storico.',
+    ),
   );
   const cancel = btn('Annulla', 'btn-secondary');
   cancel.addEventListener('click', onCancel);
@@ -246,6 +253,98 @@ function closePanel(state: Ready, onConfirm: () => void, onCancel: () => void): 
   panel.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !cancel.disabled) onCancel();
   });
+  return panel;
+}
+
+/**
+ * «Riapri il conguaglio» on a closed period (plan 88, answers 1 and 7 of user1): a panel with the
+ * reason, required (R5); reopened, the data are read again.
+ */
+function reopenButton(state: Ready): HTMLElement {
+  const wrap = el('div', 'settlement-close');
+  const note = el(
+    'p',
+    'page-note settlement-closed-note',
+    'Periodo chiuso: per cambiarlo riaprilo con «Riapri il conguaglio».',
+  );
+  const open = btn('Riapri il conguaglio', 'btn-small btn-outline');
+  const slot = el('div', 'settlement-close-slot');
+  const cancel = (): void => {
+    slot.replaceChildren();
+    open.disabled = false;
+    open.focus();
+  };
+  open.addEventListener('click', () => {
+    const panel = reopenPanel(state, cancel);
+    open.disabled = true;
+    slot.replaceChildren(panel);
+    panel.querySelector<HTMLElement>('h2')?.focus();
+  });
+  wrap.append(note, open, slot);
+  return wrap;
+}
+
+/** The panel of «Riapri il conguaglio»: what reopening does (R5) and the reason. */
+function reopenPanel(state: Ready, onCancel: () => void): HTMLElement {
+  const { view, actions } = state;
+  const shown = state.periods.find((p) => p.label === view.label);
+  const periodLabel = shown === undefined ? `conguaglio ${view.label}` : periodName(shown);
+  const panel = el('section', 'card settle-panel reopen-panel');
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-labelledby', 'riapertura-titolo');
+  const title = el('h2', '', `Riaprire il conguaglio · ${periodLabel}?`);
+  title.id = 'riapertura-titolo';
+  title.tabIndex = -1;
+  const form = el('form', 'review-form');
+  form.noValidate = true;
+  const read = (): string | undefined => {
+    const text = reason.value.trim();
+    return say(text === '' ? 'Scrivi il motivo della riapertura.' : '') ? text : undefined;
+  };
+  const reason = textInput('', read);
+  const { wrap, say } = fieldOf('riapertura-motivo', 'Motivo', reason, {
+    required: true,
+    help: 'Va nel registro delle modifiche con la data di oggi.',
+  });
+  const cancel = btn('Annulla', 'btn-secondary');
+  cancel.addEventListener('click', onCancel);
+  const confirm = el('button', 'btn btn-primary', 'Riapri il conguaglio');
+  confirm.type = 'submit';
+  const buttons = el('div', 'review-actions');
+  buttons.append(cancel, confirm);
+  form.append(wrap, buttons);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = read();
+    if (text === undefined) {
+      reason.focus();
+      return;
+    }
+    confirm.disabled = cancel.disabled = true;
+    void actions.reopen(text).then(
+      (outcome) => {
+        actions.toast(outcome.text);
+        if (outcome.ok) actions.reload();
+        else confirm.disabled = cancel.disabled = false;
+      },
+      () => {
+        confirm.disabled = cancel.disabled = false;
+        actions.toast('Non è stato possibile completare. Riprova tra poco.');
+      },
+    );
+  });
+  panel.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !cancel.disabled) onCancel();
+  });
+  panel.append(
+    title,
+    el(
+      'p',
+      'close-panel-text',
+      'Il calcolo torna provvisorio e i dati del periodo si possono di nuovo cambiare. La chiusura di oggi resta nello storico, con i segni di invio e di saldo; quando lo chiudi di nuovo, Robin fissa un calcolo nuovo.',
+    ),
+    form,
+  );
   return panel;
 }
 
@@ -295,7 +394,9 @@ function steps(state: Ready): HTMLElement {
       `Saldato: ${String(step.settled)}/${String(view.rows.length)}`,
     ),
   );
-  return list;
+  const wrap = el('div');
+  wrap.append(list, reopenButton(state));
+  return wrap;
 }
 
 function box(view: SettlementView, annual: boolean): HTMLElement {

@@ -22,6 +22,7 @@ import {
   markSent,
   markSettled,
   namesList,
+  reopenSettlement,
   saveMessage,
   tenantMessage,
 } from '../src/settlement-data';
@@ -590,6 +591,59 @@ describe('loadSettlementData', () => {
       ok: false,
       text: 'Il conguaglio è già chiuso.',
     });
+  });
+
+  it('plan 88: «Riapri il conguaglio» reopens a closed period with its reason', async () => {
+    const query = { apartmentId: 'a1', periodLabel: '2025-26' };
+    expect(await reopenSettlement(io, { ...query, reason: 'Bolletta tardiva', on: TODAY })).toEqual(
+      {
+        ok: false,
+        text: 'Il conguaglio non è chiuso: non c’è niente da riaprire.',
+      },
+    );
+    expect((await closeSettlement(io, query)).ok).toBe(true);
+    expect(await reopenSettlement(io, { ...query, reason: '  ', on: TODAY })).toEqual({
+      ok: false,
+      text: 'Scrivi il motivo della riapertura.',
+    });
+    expect(await reopenSettlement(io, { ...query, reason: 'Bolletta tardiva', on: TODAY })).toEqual(
+      {
+        ok: true,
+        text: 'Conguaglio riaperto: il calcolo è di nuovo provvisorio.',
+      },
+    );
+    expect((await load('2025-26')).view.step).toEqual({
+      state: 'provisional',
+      reopenedOn: '2026-12-01',
+    });
+    // A later closing takes a new snapshot (R5).
+    expect(await closeSettlement(io, query)).toEqual({ ok: true, text: 'Conguaglio chiuso.' });
+    expect((await load('2025-26')).view.step.state).toBe('closed');
+  });
+
+  it('plan 88: closing again after a reopening never writes over the Excel already made', async () => {
+    const query = { apartmentId: 'a1', periodLabel: '2025-26' };
+    const input = {
+      apartmentId: 'a1',
+      period: { label: '2025-26', from: '2025-10' as YearMonth },
+      today: TODAY,
+    };
+    expect((await closeSettlement(io, query)).ok).toBe(true);
+    expect((await exportExcel(io, input)).ok).toBe(true);
+    const path = `${ROOT}/Appartamento-Uno/2025-26/Excel/Conguaglio_Appartamento-Uno_2025-26.xlsx`;
+    const first = fs.files.get(path);
+    expect(first).toBeDefined();
+    expect((await reopenSettlement(io, { ...query, reason: 'Correzione', on: TODAY })).ok).toBe(
+      true,
+    );
+    expect((await closeSettlement(io, query)).ok).toBe(true);
+    // Not overwritten, but not kept as a version either: the new one waits for the old to move.
+    expect(await exportExcel(io, input)).toEqual({
+      ok: false,
+      text: "L'Excel di questo periodo c'è già: spostalo o rinominalo per farne uno nuovo.",
+    });
+    expect(fs.files.get(path)).toBe(first);
+    expect([...fs.files.keys()].filter((f) => f.endsWith('.xlsx'))).toEqual([path]);
   });
 
   it('saves the message beside the Excel folder, dated, never over a file', async () => {

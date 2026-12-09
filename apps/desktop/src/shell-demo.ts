@@ -93,6 +93,7 @@ import {
   loadSettlementData,
   markSent,
   closeSettlement,
+  reopenSettlement,
   markSettled,
   saveMessage,
 } from './settlement-data';
@@ -1318,6 +1319,10 @@ export async function showShellDemo(): Promise<void> {
             markSent: io === undefined ? none : () => markSent(io, { ...q, on: today }),
             markSettled: io === undefined ? none : (row, on) => markSettled(io, { ...q, row, on }),
             close: io === undefined ? none : () => closeSettlement(io, q),
+            reopen:
+              io === undefined
+                ? none
+                : (reason) => reopenSettlement(io, { ...q, reason, on: today }),
             copy: copyText,
             saveMessage:
               io === undefined
