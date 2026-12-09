@@ -14,8 +14,17 @@ export interface AnnualitaStart {
   day: number;
 }
 
-/** How a contract is settled: one period per lease year, or one for the whole contract. */
-export type SettlementMode = 'annuale' | 'intero-contratto';
+/**
+ * How a contract is settled: one period per lease year, per quarter or half of it (R515), or one
+ * for the whole contract.
+ */
+export type SettlementMode = 'annuale' | 'semestrale' | 'trimestrale' | 'intero-contratto';
+
+/** The months of a period shorter than a lease year, and the word of its label (R515). */
+const SHORT_PERIODS = {
+  semestrale: { months: 6, word: 'semestre' },
+  trimestrale: { months: 3, word: 'trimestre' },
+} as const;
 
 /** A settlement period (periodo di conguaglio), in whole months, both ends included. */
 export interface SettlementPeriod {
@@ -256,6 +265,11 @@ export function esercizioRange(
  *   (`2025-26`). Periods are clipped to the contract, so the first one starts at the contract
  *   start and the last one ends at the contract end, and either may be shorter than a year.
  *   Months are whole, so the lease year must start on day 1.
+ * - `'trimestrale'`, `'semestrale'` (R515): the lease year cut in four quarters or two halves
+ *   from its first month, labelled with the lease year and the place of the part in it
+ *   (`2025-26, 1° trimestre`, `2025-26, 2° semestre`), clipped to the contract like `'annuale'`:
+ *   a contract that starts or ends inside a part has a shorter first or last period, with the
+ *   label of that part.
  * - `'intero-contratto'`: a single period from start to end, labelled with the start year and
  *   the last two digits of the end year (`2024-29`).
  *
@@ -281,7 +295,9 @@ export function settlementPeriods(
           to: contract.end,
         },
       ];
-    case 'annuale': {
+    case 'annuale':
+    case 'semestrale':
+    case 'trimestrale': {
       if (annualitaStart.day !== 1) {
         throw new RangeError(
           `Settlement periods are whole months: the lease year must start on day 1, not ${annualitaStart.day}`,
@@ -293,10 +309,15 @@ export function settlementPeriods(
         const year = Math.floor(cursor / 12);
         const leaseYear = (cursor % 12) + 1 >= annualitaStart.month ? year : year - 1;
         assertYearInRange(leaseYear, 'Lease year start');
-        const nextLeaseYear = (leaseYear + 1) * 12 + annualitaStart.month - 1;
-        const to = Math.min(nextLeaseYear - 1, last);
+        const leaseYearFrom = leaseYear * 12 + annualitaStart.month - 1;
+        const label = leaseYearLabel(leaseYear, leaseYear + 1);
+        const short =
+          contract.settlement === 'annuale' ? undefined : SHORT_PERIODS[contract.settlement];
+        const size = short?.months ?? 12;
+        const part = Math.floor((cursor - leaseYearFrom) / size);
+        const to = Math.min(leaseYearFrom + (part + 1) * size - 1, last);
         periods.push({
-          label: leaseYearLabel(leaseYear, leaseYear + 1),
+          label: short === undefined ? label : `${label}, ${String(part + 1)}° ${short.word}`,
           from: fromMonthNumber(cursor),
           to: fromMonthNumber(to),
         });

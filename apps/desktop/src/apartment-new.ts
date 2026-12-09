@@ -284,6 +284,8 @@ export function apartmentPanel(
     'Periodo di conguaglio',
     [
       ['annuale', 'Ogni anno'],
+      ['semestrale', 'Ogni 6 mesi'],
+      ['trimestrale', 'Ogni 3 mesi'],
       ['intero-contratto', 'Tutto il contratto'],
     ],
     { error: 'Scegli il periodo di conguaglio.' },
@@ -433,6 +435,8 @@ export function apartmentEditPanel(
     'Periodo di conguaglio',
     [
       ['annuale', 'Ogni anno'],
+      ['semestrale', 'Ogni 6 mesi'],
+      ['trimestrale', 'Ogni 3 mesi'],
       ['intero-contratto', 'Tutto il contratto'],
     ],
     {

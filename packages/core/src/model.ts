@@ -309,7 +309,8 @@ export const ContractSchema = RecordBaseSchema.extend({
   start: YearMonthSchema,
   /** Last month of the contract, including extensions that are already certain. */
   end: YearMonthSchema,
-  settlement: z.enum(['annuale', 'intero-contratto']),
+  /** R515: `trimestrale` and `semestrale` cut the lease year in quarters or halves. */
+  settlement: z.enum(['annuale', 'semestrale', 'trimestrale', 'intero-contratto']),
   // Plan 7: optional data fields; none of them is read by a calculation.
   /** Canone concordato. */
   agreedRent: z.literal(true).optional(),

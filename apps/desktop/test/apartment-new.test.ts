@@ -301,6 +301,18 @@ describe('the panel of a new apartment (plan 57)', () => {
     await vi.waitFor(() => expect(actions.reload).toHaveBeenCalled());
   });
 
+  it('offers settlements every 3 and every 6 months (R515)', async () => {
+    outlet.append(apartmentPanel(await actions.choices(), actions, vi.fn()));
+    const select = outlet.querySelector<HTMLSelectElement>('#nuovo-conguaglio');
+    expect([...(select?.options ?? [])].map((o) => [o.value, o.text])).toEqual([
+      ['', expect.any(String)],
+      ['annuale', 'Ogni anno'],
+      ['semestrale', 'Ogni 6 mesi'],
+      ['trimestrale', 'Ogni 3 mesi'],
+      ['intero-contratto', 'Tutto il contratto'],
+    ]);
+  });
+
   it('asks for the bank of an IBAN instead of dropping it', async () => {
     outlet.append(apartmentPanel(await actions.choices(), actions, vi.fn()));
     type('nuovo-nome', 'Casa nuova');

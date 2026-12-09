@@ -12,6 +12,11 @@ export function shownLabel(label: string, from: string, to: string): string {
   return /^\d{4}-\d{2}$/.test(label) && from.startsWith(year) && to.startsWith(year) ? year : label;
 }
 
-/** «Annualità 2025-26» or «Contratto 2025-27», for the period selectors. */
+/**
+ * «Annualità 2025-26», «Contratto 2025-27», or the label of a shorter period, which says it
+ * already («2025-26, 1° trimestre», R515), for the period selectors.
+ */
 export const periodName = (p: PeriodChoice): string =>
-  `${p.settlement === 'annuale' ? 'Annualità' : 'Contratto'} ${shownLabel(p.label, p.from, p.to)}`;
+  p.settlement === 'annuale' || p.settlement === 'intero-contratto'
+    ? `${p.settlement === 'annuale' ? 'Annualità' : 'Contratto'} ${shownLabel(p.label, p.from, p.to)}`
+    : p.label;

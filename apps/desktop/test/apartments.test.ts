@@ -80,6 +80,19 @@ describe('the words of an apartment', () => {
       ]),
     ).toEqual([['Annualità 2027-28', '1 ottobre – 29 febbraio']]);
     expect(periodCell(whole)).toEqual([['Contratto 2024-29', 'aprile 2024 – marzo 2029']]);
+    // R515: a quarter or a half says it in its label.
+    const quarter: ApartmentFacts['periods'] = [
+      {
+        label: '2026-27, 1° trimestre',
+        settlement: 'trimestrale',
+        from: ym('2026-10'),
+        to: ym('2026-12'),
+      },
+    ];
+    expect(periodCell(quarter)).toEqual([
+      ['2026-27, 1° trimestre', 'ottobre 2026 – dicembre 2026'],
+    ]);
+    expect(periodText(quarter)).toBe('2026-27, 1° trimestre · ottobre 2026 – dicembre 2026');
     expect(periodText([{ label: '2026-27' }])).toBe('2026-27');
     expect(periodText([])).toBe('Nessun periodo in corso');
     expect(periodCell([])).toEqual([['Nessun periodo in corso', '']]);

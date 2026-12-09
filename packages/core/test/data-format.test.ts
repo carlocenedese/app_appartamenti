@@ -60,9 +60,9 @@ const FINGERPRINTS: Record<number, string> = {
   11: '643d516c5bf39efdd5ae58440919cb1077a73aa0d203ba557130512707c7f9c3',
   // Plan 87 (choice 1 of user1, 8 Dec 2026): fileHash and filePath of a bill optional.
   12: 'edf8394522540ea3e8e743add33b70c196c8c60225953cd830b4381e66c63898',
-  // Plan 89 (answers 8 and 9 of user1, 9 Dec 2026): nameColumn, descriptionDispCode and
-  // directDebitFee of a bank profile.
-  13: '8bc975acecddc4a2574fc4efb8b9ea681902224195eb6e31381b5aa3e5e549bc',
+  // Plan 89 (answers 4, 8 and 9 of user1, 9 Dec 2026): nameColumn, descriptionDispCode and
+  // directDebitFee of a bank profile; answer 4: settlement trimestrale and semestrale.
+  13: 'b70243efc81bcaccf77c31f4f3833cd286935cba136d1f958a13714b34e35cb2',
 };
 
 const SCHEMAS_DIR = fileURLToPath(new URL('../../../docs/schemas', import.meta.url));

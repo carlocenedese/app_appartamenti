@@ -12,6 +12,7 @@ import {
   settlementPeriods,
   yearMonth,
 } from '../src/period';
+import { safeWord } from '../src/proposal';
 
 const OCTOBER = { month: 10, day: 1 };
 const MAY = { month: 5, day: 1 };
@@ -371,6 +372,56 @@ describe('settlementPeriods', () => {
       { label: '2025-26', from: '2025-10', to: '2026-09' },
       { label: '2026-27', from: '2026-10', to: '2027-09' },
     ]);
+  });
+
+  it('cuts the lease year in quarters or halves from its first month (R515)', () => {
+    const periods = (settlement: 'trimestrale' | 'semestrale', start: string, end: string) =>
+      settlementPeriods({ start: yearMonth(start), end: yearMonth(end), settlement }, OCTOBER).map(
+        (p) => `${p.label}: ${p.from}..${p.to}`,
+      );
+    expect(periods('trimestrale', '2025-10', '2026-09')).toEqual([
+      '2025-26, 1° trimestre: 2025-10..2025-12',
+      '2025-26, 2° trimestre: 2026-01..2026-03',
+      '2025-26, 3° trimestre: 2026-04..2026-06',
+      '2025-26, 4° trimestre: 2026-07..2026-09',
+    ]);
+    expect(periods('semestrale', '2025-10', '2026-09')).toEqual([
+      '2025-26, 1° semestre: 2025-10..2026-03',
+      '2025-26, 2° semestre: 2026-04..2026-09',
+    ]);
+    // Cut at the contract: a contract from November keeps the label of the quarter it is in, so
+    // a renewal and the contract before it give the same label to the same quarter.
+    expect(periods('trimestrale', '2025-11', '2026-05')).toEqual([
+      '2025-26, 1° trimestre: 2025-11..2025-12',
+      '2025-26, 2° trimestre: 2026-01..2026-03',
+      '2025-26, 3° trimestre: 2026-04..2026-05',
+    ]);
+    expect(periods('semestrale', '2026-08', '2026-11')).toEqual([
+      '2025-26, 2° semestre: 2026-08..2026-09',
+      '2026-27, 1° semestre: 2026-10..2026-11',
+    ]);
+  });
+
+  it('gives short periods safe and distinct names for the Excel file (R515)', () => {
+    const labels = (['trimestrale', 'semestrale'] as const).flatMap((settlement) =>
+      settlementPeriods(
+        { start: yearMonth('2025-10'), end: yearMonth('2027-09'), settlement },
+        OCTOBER,
+      ).map((p) => p.label),
+    );
+    const names = labels.map((label) => safeWord(label, 'periodo', 20));
+    expect(new Set(names).size).toBe(labels.length);
+    expect(names.slice(0, 2)).toEqual(['2025-26-1-trimestre', '2025-26-2-trimestre']);
+    for (const name of names) expect(name).toMatch(/^[0-9A-Za-z-]+$/);
+  });
+
+  it('keeps the whole months rule for short periods', () => {
+    expect(() =>
+      settlementPeriods(
+        { start: yearMonth('2025-10'), end: yearMonth('2026-09'), settlement: 'trimestrale' },
+        { month: 10, day: 15 },
+      ),
+    ).toThrow(RangeError);
   });
 
   it('gives a single period for the whole contract', () => {
