@@ -23,7 +23,7 @@ import type {
   Store,
   YearMonth,
 } from '@bollette/core';
-import { loadRentData } from './rent-data';
+import { rentGrid, rentRecords } from './rent-data';
 import { stayFilesToFix, unsignedStays } from './tenant-folder-data';
 
 /** A count the Home adds to the core's: the stays whose signed deposit form is missing. */
@@ -102,12 +102,13 @@ export async function loadHomeData(
       const counts = dashboard.apartments.find((a) => a.apartmentId === stay.apartmentId)?.counts;
       if (counts !== undefined) counts[TO_FIX] = (counts[TO_FIX] ?? 0) + count;
     }
+    // R518: the «n su m in regola» of each «Affitti» (`rentGrid`), from records read once (M7).
     const rents = { n: 0, of: 0 };
-    for (const { id } of apartments) {
-      const rent = await loadRentData(store, { apartmentId: id, today: input.today });
-      if (rent.status !== 'loaded') continue;
-      rents.n += rent.grid.regular.n;
-      rents.of += rent.grid.regular.of;
+    const read = await rentRecords(store);
+    for (const apartment of records) {
+      const { regular } = rentGrid({ apartment, today: isoDate(input.today), ...read });
+      rents.n += regular.n;
+      rents.of += regular.of;
     }
     const userName = (await liveUsers(store)).find((user) => user.id === input.userId)?.name;
     return {

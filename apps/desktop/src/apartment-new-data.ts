@@ -19,6 +19,7 @@ import {
   formatEuro,
   loadAll,
   ownersFilePath,
+  changePeriods,
   periodChangeImpact,
   saveAccount,
   saveApartment,
@@ -26,7 +27,6 @@ import {
   saveTenancy,
   saveTenant,
   saveTenantCard,
-  saveTenantRecovery,
   settlementPeriods,
   undoOperation,
   writesBlocked,
@@ -107,8 +107,12 @@ export function periodInUseText(labels: string[], recordIds: string[]): string {
   const gone = labels.length === 1 ? 'quel periodo non esiste' : 'quei periodi non esistono';
   const tied = recordIds.length === 1 ? 'è legato' : 'sono legati';
   const advice = [
-    ...(recoveries === 0 ? [] : ['Sposta prima i recuperi in un altro periodo.']),
-    ...(closings === 0 ? [] : ['Una chiusura tiene il periodo con cui è stata fatta.']),
+    ...(recoveries === 0 ? [] : ['Scegli per i recuperi uno dei periodi nuovi.']),
+    ...(closings === 0
+      ? []
+      : [
+          'Una chiusura tiene il periodo con cui è stata fatta: finché c’è, i periodi di conguaglio restano questi.',
+        ]),
   ].join(' ');
   return `${what.charAt(0).toUpperCase()}${what.slice(1)} ${tied} a ${named}: con questa modifica ${gone} più. ${advice}`;
 }
@@ -338,6 +342,8 @@ export interface ApartmentEdit {
   contract: Pick<Contract, 'type' | 'start' | 'end' | 'settlement'>;
   /** New beds or a new start of the lease year change every settlement: said yes to. */
   confirmed: boolean;
+  /** R518: recoveries to a new period, written with the change of the periods. */
+  moves?: { recoveryId: string; periodLabel: string }[];
 }
 
 export interface EditChoices extends NewApartmentChoices {
@@ -418,15 +424,51 @@ export async function saveApartmentEdit(
       no('Il contratto finisce prima di cominciare: controlla i mesi.');
     }
     sameRooms(input.rooms);
-    // R518: the start and the contract together, as the settlement will read them (each write
-    // alone would compare with the other still old).
     const stored = (await liveContracts(store, apartmentId)).at(-1);
-    const lost = await periodChangeImpact(store, apartmentId, {
-      annualitaStart,
-      ...(stored === undefined ? {} : { contract: { ...stored, ...input.contract } }),
-    });
-    if (lost.recordIds.length > 0) no(periodInUseText(lost.periodLabels, lost.recordIds));
     started();
+    // R518 (review I1): the start and the months of the contract first, with the recoveries
+    // moved, in one operation; then the rest of the apartment and of the contract.
+    const periods = await changePeriods(
+      store,
+      {
+        apartmentId,
+        annualitaStart,
+        ...(stored === undefined
+          ? {}
+          : {
+              contract: {
+                id: stored.id,
+                start: input.contract.start,
+                end: input.contract.end,
+                settlement: input.contract.settlement,
+              },
+            }),
+        ...(input.moves === undefined ? {} : { moves: input.moves }),
+      },
+      ...who,
+      { confirmed: input.confirmed },
+    );
+    if (periods.status === 'refused') {
+      return no(
+        periods.reason === 'period-in-use'
+          ? periodInUseText(periods.periodLabels, periods.recordIds)
+          : periods.reason === 'needs-confirmation'
+            ? 'Posti letto e inizio dell’annualità cambiano ogni conguaglio: spunta la conferma e salva di nuovo.'
+            : periods.reason === 'inconsistent-store'
+              ? CHECK
+              : periods.reason === 'rent-outside-contract'
+                ? 'Ci sono canoni scritti fuori dai nuovi mesi del contratto: correggili prima.'
+                : periods.reason === 'unknown-period' || periods.reason === 'unknown-recovery'
+                  ? 'I periodi sono cambiati intanto: riapri la modifica e scegli di nuovo.'
+                  : periods.reason === 'recovery-tenant-absent'
+                    ? 'Un recupero va in un periodo in cui il suo inquilino non c’è: scegli un altro periodo.'
+                    : 'Controlla i mesi del contratto: Robin non può salvarlo.',
+      );
+    }
+    if (periods.status === 'saved') {
+      wrote(periods.operationId);
+      changed = true;
+    }
     const flat = await saveApartment(
       store,
       {
@@ -776,16 +818,24 @@ export async function saveTenantEdit(
 
 /** R518 (answer 25 of user1): what depends on the settlement periods a «Modifica» changes. */
 export interface PeriodChange {
-  /** A recovery names a period that goes: it is moved first (the core refuses otherwise). */
+  /** A reopened closing names a period that goes: the change cannot be made (R515). */
   blocking: boolean;
-  /** Recoveries with a chosen period that goes (`lost`) or gets other months. */
-  recoveries: { id: string; text: string; periodLabel: string; lost: boolean }[];
-  /** Reopened closings of a period that goes: they keep it; a link to their «Conguaglio». */
+  /**
+   * Recoveries with a chosen period that goes (`lost`: a new one is chosen) or that gets other
+   * months (`months`, the new ones); `choices`, the new periods it can go to, its own left out.
+   */
+  recoveries: {
+    id: string;
+    text: string;
+    periodLabel: string;
+    lost: boolean;
+    months?: string;
+    choices: string[];
+  }[];
+  /** Reopened closings of a period that goes: they keep it, so they stop the change. */
   closings: { periodLabel: string; href: string }[];
   /** Files made for the old periods, and year folders of the bills: they stay where they are. */
   files: string[];
-  /** The periods after the change, where a recovery can go. */
-  periods: string[];
 }
 
 /**
@@ -820,9 +870,12 @@ export async function periodChange(
   const recoveries = impact.recoveries.map((r) => {
     const record = records.find((x) => x.id === r.id);
     const when = record?.date === undefined ? '' : ` del ${day(record.date)}`;
+    const now = impact.periods.find((p) => p.label === r.periodLabel);
     return {
       ...r,
       text: `Recupero di ${formatEuro(record?.amount ?? (0 as Cents))}${when}, nel periodo «${r.periodLabel}»`,
+      ...(now === undefined ? {} : { months: `da ${monthName(now.from)} a ${monthName(now.to)}` }),
+      choices: impact.periods.map((p) => p.label).filter((label) => label !== r.periodLabel),
     };
   });
   const closings = impact.closings.map((c) => ({
@@ -857,44 +910,15 @@ export async function periodChange(
   }
   if (recoveries.length === 0 && closings.length === 0 && files.length === 0) return undefined;
   return {
-    blocking: impact.recordIds.some((id) => id.startsWith('tenantRecovery/')),
+    blocking: closings.length > 0,
     recoveries,
     closings,
     files,
-    periods: impact.periods.map((p) => p.label),
   };
 }
 
-/** «Sposta in …» (R518): a recovery to another settlement period, nothing else of it changes. */
-export async function moveRecovery(
-  io: SettlementIo,
-  recoveryId: string,
-  periodLabel: string,
-): Promise<ActionOutcome> {
-  return undoable(io, async (wrote, started) => {
-    const record = (await loadAll(io.store, 'tenantRecovery', TenantRecoverySchema)).records.find(
-      (r) => r.id === recoveryId,
-    );
-    if (record === undefined) return no('Il recupero non c’è più: riapri la modifica.');
-    const input = Object.fromEntries(
-      Object.entries(record).filter(([field]) => !['v', 'rev', 'deleted'].includes(field)),
-    ) as Omit<typeof record, 'v' | 'rev' | 'deleted'>;
-    started();
-    const out = await saveTenantRecovery(
-      io.store,
-      { ...input, periodLabel },
-      io.profileId,
-      io.clock,
-      io.newId,
-    );
-    if (out.status === 'refused') {
-      return no(
-        out.reason === 'inconsistent-store'
-          ? CHECK
-          : `Il recupero non si può spostare in «${periodLabel}»: controlla chi c’era in quel periodo.`,
-      );
-    }
-    if (out.status === 'saved') wrote(out.operationId);
-    return `Recupero spostato in «${periodLabel}». Si annulla da Notifiche.`;
-  });
-}
+/** The writes of «Modifica appartamento», as the app wires them (review M11: tested whole). */
+export const apartmentEditActions = (io: SettlementIo, apartmentId: string) => ({
+  save: (input: ApartmentEdit) => saveApartmentEdit(io, apartmentId, input),
+  check: (input: ApartmentEdit) => periodChange(io, apartmentId, input),
+});

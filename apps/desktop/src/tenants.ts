@@ -258,18 +258,17 @@ function table(view: TenantsView, period: string, apartmentId: string): HTMLElem
   const open = el('th');
   open.scope = 'col';
   open.append(el('span', 'visually-hidden', 'Apri'));
+  // Review M12: the mark beside the name is explained on its own column.
+  const nameHead = legendHeader('Inquilino', 'tenants-name-legend', legendOf([PAGE_TODO]));
+  nameHead.classList.remove('state');
   head.append(
-    th('Inquilino'),
+    nameHead,
     legendHeader('Situazione', 'tenants-legend', legendOf(Object.values(SITUATIONS))),
     th('Presenza'),
     th('Affitto + forfait', 'num'),
     th('Caparra'),
     legendHeader('Documenti', 'tenants-documents-legend', [
-      // R518: the mark beside the name shares the shape of what is up to the person.
-      ...legendOf([
-        ...Object.values(DOCUMENT_SIGNS),
-        ['todo', `${PAGE_TODO[1]} (accanto al nome)`],
-      ]),
+      ...legendOf(Object.values(DOCUMENT_SIGNS)),
       // Not a sign: what changes for these two (spec §31).
       { sign: el('span'), word: 'Cessionario: il modulo è quello del subentro' },
       { sign: el('span'), word: 'Chi esce: anche la restituzione firmata' },

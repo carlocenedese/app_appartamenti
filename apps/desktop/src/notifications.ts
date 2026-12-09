@@ -44,6 +44,7 @@ import type { Operation, TransferPurpose, UndoRefusal } from '@bollette/core';
 import type { Store } from '@bollette/core';
 import { localTime } from './folder-status';
 import type { TauriStore } from './tauri-store';
+import type { Toast, ToastAction } from './toast';
 import { el } from './view-util';
 
 /** The kinds of the operations of what the core registered by itself. */
@@ -103,6 +104,8 @@ const NEW_APARTMENT = [
   // The folder of a stay, «Firmato ricevuto» and the template of a form (plan 73, R495).
   'tenant.folder',
   'module.template',
+  // The settlement periods changed with the recoveries moved, in «Modifica» (R518).
+  'period.change',
 ];
 /** A statement imported from «Da rivedere · Movimenti» (plan 71): undone with its movements. */
 const STATEMENT_IMPORT = 'statement.import';
@@ -688,9 +691,16 @@ export async function undoAutomatic(
     .find((a) => a?.id !== undefined && liveIds.has(a.id));
   if (after?.fileHash === undefined) return 'refused';
   const pages = after.fileDocument?.pages ?? null;
-  const undone = await undoBillImport(store, after.fileHash, who.profileId, who.clock, who.newId, {
-    pages,
-  });
+  let undone;
+  try {
+    undone = await undoBillImport(store, after.fileHash, who.profileId, who.clock, who.newId, {
+      pages,
+    });
+  } catch (error) {
+    // Review M4: a bill of a closed period; trying again does not help, reopening does.
+    if (error instanceof ClosedPeriodError) return 'refused-closed';
+    throw error;
+  }
   if (undone.status !== 'undone') return 'refused';
   // Only the whole file of a bill was moved when it was read (inbox.ts): nothing else goes back.
   const bill = (await loadAll(store, 'bill', BillSchema, { includeDeleted: true })).records.find(
@@ -909,10 +919,68 @@ export async function undoAll(
   let wrote = false;
   for (const id of [...ids].reverse()) {
     said = await undo(id);
-    if (!undoWrote(said)) break;
+    if (!undoWrote(said)) {
+      // Review M4: the newest went back, an older one did not; the page has changed anyway.
+      if (wrote) return { text: `Annullato in parte. ${UNDO_TEXT[said]}`, wrote };
+      break;
+    }
     wrote = true;
   }
   return { text: UNDO_TEXT[said], wrote };
+}
+
+/** What an undo says, in Notifiche and wherever else it is asked (R518). */
+export const undoText = (result: UndoAutomaticResult): string => UNDO_TEXT[result];
+
+/** Whether Notifiche can undo `ids` now: their newest, the first «Annulla» takes back (R518 I1). */
+export async function canUndo(store: Store, ids: readonly string[]): Promise<boolean> {
+  const newest = ids.at(-1);
+  if (newest === undefined) return false;
+  const rows = await recentOperations(store, ids.length + 20);
+  return rows.find((row) => row.id === newest)?.undoable === true;
+}
+
+/**
+ * R518 (answer 26; review I1, M5, M11): the message of an operation just made. It offers
+ * «Annulla» only when Notifiche can undo it now, and then always says «Si annulla da Notifiche»
+ * too (five seconds are short for a keyboard). «Annulla» gives the focus to `focus` (the button
+ * goes away), undoes newest first and says how it went.
+ */
+export function undoToast(input: {
+  show: (text: string, action?: ToastAction) => void;
+  store: Store;
+  undo: (id: string) => Promise<UndoAutomaticResult>;
+  reload: () => void;
+  focus: () => void;
+}): Toast {
+  const { show } = input;
+  const run = (ids: readonly string[]) => (): void => {
+    input.focus();
+    void undoAll(input.undo, ids).then(
+      ({ text, wrote }) => {
+        if (wrote) input.reload();
+        show(text);
+      },
+      () => show('Non è stato possibile annullare. Riprova tra poco.'),
+    );
+  };
+  return (text, ids) => {
+    if (ids === undefined || ids.length === 0) {
+      show(text);
+      return;
+    }
+    void canUndo(input.store, ids).then(
+      (ok) =>
+        ok
+          ? show(text.includes('Notifiche') ? text : `${text} Si annulla anche da Notifiche.`, {
+              label: 'Annulla',
+              ariaLabel: 'Annulla l’operazione appena fatta',
+              run: run(ids),
+            })
+          : show(text),
+      () => show(text),
+    );
+  };
 }
 
 /** The journal writes dates as `YYYY-MM-DD`; the screen as `gg/mm/aaaa` (REGOLE §5). */

@@ -581,10 +581,11 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
       apartmentId: 'apt-1',
       corrections: { amount: cents(4700) },
     });
-    expect(result).toMatchObject({
+    expect(result).toEqual({
       status: 'saved',
       apartmentName: 'Appartamento Uno',
       moved: true,
+      undo: [expect.any(String)],
     });
     expect(fs.files.has(`${INBOX}/dubbio.pdf`)).toBe(false);
     expect(await pendingDocuments(store)).toEqual([]);
@@ -606,12 +607,13 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     await run();
     const [doc] = await loadReviewDocs(io());
     if (doc === undefined) throw new Error('no doc');
-    expect(await confirmDoc(io(), doc, { apartmentId: 'apt-1', corrections: {} })).toMatchObject({
+    expect(await confirmDoc(io(), doc, { apartmentId: 'apt-1', corrections: {} })).toEqual({
       status: 'saved',
       apartmentName: 'Appartamento Uno',
       moved: true,
       warning:
         'Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo: Fornitore Luce · N. luce.pdf (ottobre 2026).',
+      undo: [expect.any(String)],
     });
   });
 

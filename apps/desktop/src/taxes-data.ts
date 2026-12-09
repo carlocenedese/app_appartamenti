@@ -6,6 +6,7 @@
  * a discrepancy, the file for the commercialista; each answers in words, never the core's text.
  * The «Tasse» debits of the year and their parts (plan 53): read by the core since plan 84.
  */
+import type { TaxActions } from './taxes';
 import {
   ApartmentSchema,
   TaxEstimateSchema,
@@ -329,6 +330,7 @@ export async function copyEstimates(
     text: `Copiate le stime del ${before} per ${list(copied)}: controllale. Si annullano da Notifiche.${
       missing.length === 0 ? '' : ` Nel ${before} non c’erano stime per ${list(missing)}.`
     }`,
+    ...undoOf(result),
   };
 }
 
@@ -483,3 +485,21 @@ export async function exportTaxes(
                 : 'Non è stato possibile creare il file.',
   };
 }
+
+/** The writes of «Tasse e stime» for `year`, as the app wires them (review C1, M11: tested whole). */
+export const taxActions = (
+  io: SettlementIo,
+  year: string,
+): Pick<TaxActions, 'estimate' | 'copy' | 'confirm'> => ({
+  estimate: (voce, changes) => saveEstimates(io, { year, voce, changes }),
+  copy: (apartments, replace) =>
+    copyEstimates(io, { year, apartments, ...(replace === true ? { replace } : {}) }),
+  confirm: (apartmentId, voce, note, change) =>
+    confirmDifference(io, {
+      apartmentId,
+      year,
+      voce,
+      note,
+      ...(change === true ? { change } : {}),
+    }),
+});

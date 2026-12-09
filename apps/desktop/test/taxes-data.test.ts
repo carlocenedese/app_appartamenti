@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderTaxes } from '../src/taxes';
+import type { TaxesState } from '../src/taxes';
 import { createWorkspace, isoDate } from '@bollette/core';
 import type { Cents, TaxpayerTable } from '@bollette/core';
 import { recentOperations, undoAutomatic } from '../src/notifications';
@@ -9,6 +11,7 @@ import {
   exportTaxes,
   loadTaxes,
   saveEstimates,
+  taxActions,
   taxYears,
   taxesView,
 } from '../src/taxes-data';
@@ -269,7 +272,11 @@ describe('loadTaxes', () => {
         voce: 'tari',
         changes: [{ ...A1, amount: 0 as never }],
       }),
-    ).toMatchObject({ ok: true, text: 'Stima salvata. Si annulla da Notifiche.' });
+    ).toEqual({
+      ok: true,
+      text: 'Stima salvata. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
+    });
     // Zero is an estimate: the voce is compared.
     expect([(await tari(0))?.estimate, (await tari(0))?.estimates]).toEqual([0, { a1: 0 }]);
     expect(
@@ -310,9 +317,10 @@ describe('loadTaxes', () => {
         changes: [{ ...A1, ...(amount === undefined ? {} : { amount: amount as never }) }],
       });
     await write(12000);
-    expect(await write()).toMatchObject({
+    expect(await write()).toEqual({
       ok: true,
       text: 'Stima tolta. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
     });
     expect((await tari(0))?.estimates).toEqual({});
     expect(await write()).toEqual({ ok: false, text: 'Nessuna stima cambiata.' });
@@ -350,7 +358,11 @@ describe('loadTaxes', () => {
           { ...A3, amount: 3000 as never },
         ],
       }),
-    ).toMatchObject({ ok: true, text: 'Stime cambiate: 2. Si annullano insieme da Notifiche.' });
+    ).toEqual({
+      ok: true,
+      text: 'Stime cambiate: 2. Si annullano insieme da Notifiche.',
+      undo: [expect.any(String)],
+    });
     expect((await tari(0))?.estimates).toEqual({ a1: 7000, a3: 3000 });
     const ops = (await recentOperations(store)).filter((o) => o.undoable);
     expect(ops).toHaveLength(1);
@@ -381,6 +393,7 @@ describe('loadTaxes', () => {
     expect(await copyEstimates(io(), { year: '2026', apartments: flats })).toEqual({
       ok: true,
       text: 'Copiate le stime del 2025 per Appartamento Uno: controllale. Si annullano da Notifiche. Nel 2025 non c’erano stime per Appartamento Tre.',
+      undo: [expect.any(String)],
     });
     expect((await tari(0))?.estimates).toEqual({ a1: 9000 });
     expect((await tari(1))?.estimates).toEqual({});
@@ -419,11 +432,55 @@ describe('loadTaxes', () => {
     expect(await copyEstimates(io(), { year: '2026', apartments: flats, replace: true })).toEqual({
       ok: true,
       text: 'Copiate le stime del 2025 per Appartamento Uno: controllale. Si annullano da Notifiche. Nel 2025 non c’erano stime per Appartamento Tre.',
+      undo: [expect.any(String)],
     });
     expect((await tari(0))?.estimates).toEqual({ a1: 9000 });
     const [copied] = (await recentOperations(store)).filter((o) => o.undoable);
     expect(await undoAutomatic(store, copied?.id ?? '', io())).toBe('undone-estimate');
     expect((await tari(0))?.estimates).toEqual({ a1: 7000 });
+  });
+
+  it('«Copia e sostituisci» on the page, with the actions of the app, replaces (review C1, M11)', async () => {
+    estimate('a1', '2025', 'tari', 9000);
+    await saveEstimates(io(), {
+      year: '2026',
+      voce: 'tari',
+      changes: [{ ...A1, amount: 7000 as never }],
+    });
+    const page = await loadTaxes(store, { today: TODAY, year: '2026' });
+    if (page.status !== 'loaded') throw new Error(page.status);
+    const toast = vi.fn();
+    const reload = vi.fn();
+    const outlet = document.createElement('main');
+    document.body.replaceChildren(outlet);
+    renderTaxes(outlet, {
+      kind: 'ready',
+      year: page.year,
+      thisYear: page.thisYear,
+      years: page.years,
+      tables: page.tables,
+      actions: {
+        ...taxActions(io(), '2026'),
+        assign: vi.fn(),
+        unassign: vi.fn(),
+        exportFile: vi.fn(),
+        toast,
+        reload,
+      },
+      onYear: vi.fn(),
+      onTaxpayer: vi.fn(),
+    } as TaxesState);
+    const click = (label: string) =>
+      [...outlet.querySelectorAll('button')].find((b) => b.textContent === label)?.click();
+    click('Copia le stime del 2025');
+    await vi.waitFor(() => expect(outlet.querySelector('[role=dialog]')).not.toBeNull());
+    click('Copia e sostituisci');
+    await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+    expect((await tari(0))?.estimates).toEqual({ a1: 9000 });
+    const [copied] = (await recentOperations(store)).filter((o) => o.undoable);
+    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^Copiate le stime del 2025/), [
+      copied?.id,
+    ]);
   });
 
   it('names the apartments the core copied, not those the page showed (M4)', async () => {
@@ -445,6 +502,7 @@ describe('loadTaxes', () => {
     ).toEqual({
       ok: true,
       text: 'Copiate le stime del 2025 per Appartamento Uno e Appartamento Tre: controllale. Si annullano da Notifiche.',
+      undo: [expect.any(String)],
     });
   });
 
@@ -457,16 +515,18 @@ describe('loadTaxes', () => {
       voce: 'tari' as const,
       note: 'Avviso atteso.',
     };
-    expect(await confirmDifference(io(), input)).toMatchObject({
+    expect(await confirmDifference(io(), input)).toEqual({
       ok: true,
       text: 'Differenza confermata. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
     });
     expect((await tari(0))?.state).toBe('confermata');
     // «Cambia la nota» (plan 84, #55): the same write, its own words; the row reads the new note.
     const change = { ...input, note: 'Commissione della banca.', change: true };
-    expect(await confirmDifference(io(), change)).toMatchObject({
+    expect(await confirmDifference(io(), change)).toEqual({
       ok: true,
       text: 'Nota cambiata. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
     });
     expect(await tari(0)).toMatchObject({ state: 'confermata', note: 'Commissione della banca.' });
     expect(await confirmDifference(io(), change)).toEqual({

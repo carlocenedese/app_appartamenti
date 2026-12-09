@@ -4,6 +4,8 @@ import type { ISODate } from '@bollette/core';
 import { DEMO_TODAY, demoBalances, demoPayables } from '../src/demo-data';
 import { readInbox } from '../src/inbox';
 import { recentOperations, undoAutomatic } from '../src/notifications';
+import { excludedCard } from '../src/movements';
+import { excludedMovement } from '../src/movements-data';
 import { openSearch } from '../src/search';
 import {
   fileEntries,
@@ -194,6 +196,7 @@ describe('Movimenti and File (plan 85)', () => {
       // R518 (answer 29): a PDF opens with its own app, from its path in the group.
       expect(f.pdf).toMatch(/\/Da_smistare\/[^/]+\.pdf$/i);
       expect(f.pdf?.endsWith(f.title)).toBe(true);
+      expect(f.detail).toMatch(/ · si apre con l’app di sistema$/);
     }
     // Robin's own files (not PDFs) open in the app, as before.
     expect(found.filter((f) => !/\.pdf$/i.test(f.title)).every((f) => f.pdf === undefined)).toBe(
@@ -201,7 +204,7 @@ describe('Movimenti and File (plan 85)', () => {
     );
   });
 
-  it('finds an excluded movement, says why, and opens Notifiche to take it back (R518)', async () => {
+  it('finds an excluded movement, says why, and opens it where it is seen and taken back (R518, I4)', async () => {
     const { store, clock, newId } = await openTrialFolder();
     const free = (await movementEntries(store)).find((m) => m.href === '#/movimenti');
     expect(free).toBeDefined();
@@ -220,11 +223,30 @@ describe('Movimenti and File (plan 85)', () => {
     const found = (await movementEntries(store)).filter((m) => m.detail.includes('escluso'));
     expect(found).toHaveLength(1);
     expect(found[0]?.detail).toMatch(/ · escluso: Doppione$/);
-    expect(found[0]?.href).toBe('#/notifiche');
-    // There its operation offers «Annulla», and the movement goes back to «Da rivedere».
+    const id = tx?.transactionId ?? '';
+    expect(found[0]?.href).toBe(`#/movimenti/${encodeURIComponent(id)}`);
+    // There: its day, amount, who and why, and «Riporta in Da rivedere», the undo of Notifiche.
+    const view = await excludedMovement({ store }, id);
     const [op] = await recentOperations(store, 1);
+    expect(view).toMatchObject({
+      transactionId: id,
+      title: free?.title,
+      date: tx?.date,
+      amount: tx?.amount,
+      reason: 'doppione',
+      operationId: op?.id,
+    });
+    if (view === undefined) throw new Error('not excluded');
+    const bringBack = vi.fn();
+    const card = excludedCard(view, bringBack);
+    expect(card.querySelector('h2')?.textContent).toBe('Movimento escluso');
+    expect(card.textContent).toContain('Escluso: Doppione. Non conta nei dati.');
+    expect(card.textContent).toContain(free?.title ?? 'x');
+    card.querySelector('button')?.click();
+    expect(bringBack).toHaveBeenCalledWith(op?.id);
     expect(op?.undoable).toBe(true);
     expect(await undoAutomatic(store, op?.id ?? '', who)).toBe('undone-exclusion');
+    expect(await excludedMovement({ store }, id)).toBeUndefined();
     expect((await movementEntries(store)).some((m) => m.detail.includes('escluso'))).toBe(false);
   });
 });

@@ -1,14 +1,23 @@
 /**
  * What depends on the settlement periods of an apartment when they change (R515 review I5; R518,
  * answer 25 of user1: «chiedi maggiori informazioni se viene fatto un cambio di periodo e chiedi
- * di riconciliare queste cose»): the start of the lease year, or the settlement of a contract.
- * Reads only; nothing is moved.
+ * di riconciliare queste cose»): the start of the lease year, or the settlement of a contract;
+ * and that change written with the recoveries moved (`changePeriods`). Files never move.
  */
-import { ApartmentSchema, ContractSchema, PeriodCloseSchema, TenantRecoverySchema } from './model';
+import { commitChange, writesBlocked } from './journal';
+import {
+  ApartmentSchema,
+  ContractSchema,
+  PeriodCloseSchema,
+  TenancySchema,
+  TenantRecoverySchema,
+  rentHistoryValid,
+} from './model';
 import type { Contract } from './model';
 import { settlementPeriods } from './period';
 import type { AnnualitaStart, YearMonth } from './period';
 import { loadAll } from './store/load';
+import { recordPath } from './store/records';
 import type { Store } from './store/store';
 import { compareText } from './text';
 
@@ -115,4 +124,155 @@ export async function periodChangeImpact(
     changed,
     periods: [...unique.values()].sort((a, b) => compareText(a.from, b.from)),
   };
+}
+
+export interface ChangePeriodsInput {
+  apartmentId: string;
+  /** The new start of the lease year (day 1). */
+  annualitaStart?: AnnualitaStart;
+  /** The live contract `id` with new months and/or settlement. */
+  contract?: Pick<Contract, 'id' | 'start' | 'end' | 'settlement'>;
+  /** Recoveries to a period of the new ones, written with the change. */
+  moves?: { recoveryId: string; periodLabel: string }[];
+}
+
+export type ChangePeriodsResult =
+  | { status: 'saved'; operationId: string }
+  | { status: 'unchanged' }
+  | {
+      status: 'refused';
+      reason:
+        | 'inconsistent-store'
+        | 'unknown-apartment'
+        | 'unknown-contract'
+        | 'invalid-contract'
+        | 'rent-outside-contract'
+        | 'needs-confirmation'
+        | 'unknown-recovery'
+        /** A move to a label that the new periods do not have. */
+        | 'unknown-period'
+        /** A tenant of a moved recovery has no stay in its new period. */
+        | 'recovery-tenant-absent';
+    }
+  | { status: 'refused'; reason: 'period-in-use'; periodLabels: string[]; recordIds: string[] };
+
+/**
+ * R518 (answer 25 of user1, review I1): a change of the settlement periods of an apartment, the
+ * start of the lease year and/or the months and settlement of a contract, with the recoveries
+ * moved to the new periods, in one `period.change` operation: it lands or is refused whole, and
+ * one undo takes it back. Refused as `period-in-use` while a live record not moved (a reopened
+ * closing, R515) names a period that goes; a move goes only to a period the change makes. The
+ * closed-period guard of the journal applies as to every write.
+ */
+export async function changePeriods(
+  store: Store,
+  input: ChangePeriodsInput,
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+  options: { confirmed?: boolean } = {},
+): Promise<ChangePeriodsResult> {
+  const refuse = (
+    reason: Exclude<Extract<ChangePeriodsResult, { status: 'refused' }>['reason'], 'period-in-use'>,
+  ) => ({ status: 'refused', reason }) as const;
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
+  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === input.apartmentId,
+  );
+  if (apartment === undefined) return refuse('unknown-apartment');
+  const startChanged =
+    input.annualitaStart !== undefined &&
+    JSON.stringify(input.annualitaStart) !== JSON.stringify(apartment.annualitaStart);
+  if (startChanged && options.confirmed !== true) return refuse('needs-confirmation');
+  const changes: { path: string; before: unknown; after: unknown }[] = [];
+  if (startChanged) {
+    const after = ApartmentSchema.safeParse({
+      ...apartment,
+      annualitaStart: input.annualitaStart,
+      rev: apartment.rev + 1,
+    });
+    if (!after.success) return refuse('unknown-apartment');
+    changes.push({
+      path: recordPath('apartment', apartment.id),
+      before: apartment,
+      after: after.data,
+    });
+  }
+  let contract: Contract | undefined;
+  if (input.contract !== undefined) {
+    const before = (await loadAll(store, 'contract', ContractSchema)).records.find(
+      (c) => c.id === input.contract?.id && c.apartmentId === input.apartmentId,
+    );
+    if (before === undefined) return refuse('unknown-contract');
+    const merged = { ...before, ...input.contract, rev: before.rev + 1 };
+    if (!rentHistoryValid(merged)) return refuse('rent-outside-contract');
+    const after = ContractSchema.safeParse(merged);
+    if (!after.success) return refuse('invalid-contract');
+    contract = after.data;
+    const same = (['start', 'end', 'settlement'] as const).every((k) => before[k] === merged[k]);
+    if (!same) changes.push({ path: recordPath('contract', before.id), before, after: contract });
+  }
+  const impact = await periodChangeImpact(store, input.apartmentId, {
+    ...(input.annualitaStart === undefined ? {} : { annualitaStart: input.annualitaStart }),
+    ...(contract === undefined ? {} : { contract }),
+  });
+  const recoveries = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
+  const tenancies = (await loadAll(store, 'tenancy', TenancySchema)).records.filter(
+    (t) => t.apartmentId === input.apartmentId,
+  );
+  const moved = new Set<string>();
+  for (const move of input.moves ?? []) {
+    const before = recoveries.find(
+      (r) => r.id === move.recoveryId && r.apartmentId === input.apartmentId,
+    );
+    if (before === undefined) return refuse('unknown-recovery');
+    const period = impact.periods.find((p) => p.label === move.periodLabel);
+    if (period === undefined) return refuse('unknown-period');
+    // The settlement refuses a recovery of a tenant absent from its period (`calcConguaglio`).
+    const present = (tenantId: string) =>
+      tenancies.some(
+        (t) => t.tenantId === tenantId && t.from <= period.to && (t.to ?? period.to) >= period.from,
+      );
+    if (!before.shares.every((share) => present(share.tenantId))) {
+      return refuse('recovery-tenant-absent');
+    }
+    moved.add(`tenantRecovery/${before.id}`);
+    if (before.periodLabel === move.periodLabel) continue;
+    changes.push({
+      path: recordPath('tenantRecovery', before.id),
+      before,
+      after: TenantRecoverySchema.parse({
+        ...before,
+        periodLabel: move.periodLabel,
+        rev: before.rev + 1,
+      }),
+    });
+  }
+  const left = impact.recordIds.filter((id) => !moved.has(id));
+  if (left.length > 0) {
+    const labels = [
+      ...impact.recoveries.filter((r) => left.includes(`tenantRecovery/${r.id}`)),
+      ...impact.closings.filter((c) => left.includes(`periodClose/${c.id}`)),
+    ].map((r) => r.periodLabel);
+    return {
+      status: 'refused',
+      reason: 'period-in-use',
+      periodLabels: [...new Set(labels)].sort(compareText),
+      recordIds: left,
+    };
+  }
+  if (changes.length === 0) return { status: 'unchanged' };
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'period.change',
+      apartmentId: input.apartmentId,
+      summary: 'Periodi di conguaglio cambiati.',
+      changes,
+    },
+    clock,
+    newId,
+  );
+  return { status: 'saved', operationId: operation.id };
 }

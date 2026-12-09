@@ -188,7 +188,10 @@ describe('renderTenants', () => {
     const legend = outlet.querySelector('#tenants-documents-legend')?.textContent ?? '';
     expect(legend).toContain('Cessionario: il modulo è quello del subentro');
     expect(legend).toContain('Chi esce: anche la restituzione firmata');
-    expect(legend).toContain('Firma mancante · Pagina da completare (accanto al nome)');
+    expect(legend).toContain('Firma mancante');
+    expect(legend).not.toContain('Pagina da completare');
+    // Review M12: the mark beside the name is explained on the column of the name.
+    expect(outlet.querySelector('#tenants-name-legend')?.textContent).toBe('Pagina da completare');
     // Every row with something missing is marked beside the name; a folder not read says nothing.
     expect(
       [...outlet.querySelectorAll('tbody tr')].map(

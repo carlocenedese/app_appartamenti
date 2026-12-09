@@ -30,6 +30,9 @@ import {
   loadAll,
   planMatch,
   loadRentExcesses,
+  listMovements,
+  readJournal,
+  recordPath,
   proposedRentMonths,
   rentMonths,
   rentParts,
@@ -711,4 +714,47 @@ export async function excludeAll(
     else wrote.push(result.operationId);
   }
   return refused;
+}
+
+/** An excluded movement, as Cerca opens it (R518, answer 30, review I4): seen, and taken back. */
+export interface ExcludedMovement {
+  transactionId: string;
+  /** Who paid or was paid, or the description of the bank. */
+  title: string;
+  date: ISODate;
+  amount: Cents;
+  apartment?: string;
+  reason: ExcludeReason;
+  /** The exclusion in the journal: «Riporta in Da rivedere» is its undo, as in Notifiche. */
+  operationId?: string;
+}
+
+/** The movement `transactionId` when it is excluded; `undefined` otherwise. Reads only. */
+export async function excludedMovement(
+  io: Pick<MovementsIo, 'store'>,
+  transactionId: string,
+): Promise<ExcludedMovement | undefined> {
+  const { store } = io;
+  const reason = (await loadAll(store, 'movementClass', MovementClassSchema)).records.find(
+    (c) => c.transactionId === transactionId,
+  )?.excludeReason;
+  if (reason === undefined) return undefined;
+  const m = (await listMovements(store)).find((x) => x.transactionId === transactionId);
+  if (m === undefined) return undefined;
+  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === m.apartmentId,
+  )?.name;
+  const path = recordPath('movementClass', `mc-${transactionId}`);
+  const operationId = (await readJournal(store)).operations
+    .filter((o) => o.kind === 'movement.exclude' && o.changes.some((c) => c.path === path))
+    .at(-1)?.id;
+  return {
+    transactionId,
+    title: m.counterpartyName ?? m.description,
+    date: m.date,
+    amount: m.amount,
+    ...(apartment === undefined ? {} : { apartment }),
+    reason,
+    ...(operationId === undefined ? {} : { operationId }),
+  };
 }

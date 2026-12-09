@@ -32,7 +32,7 @@ import type {
 import { depositTenancies, periodsOf } from './settlement-data';
 import type { PeriodChoice } from './settlement-data';
 import { depositLine } from './folder-files-data';
-import { stayDocuments, unsignedStays } from './tenant-folder-data';
+import { stayDocuments, stayFilesToFix, unsignedStays } from './tenant-folder-data';
 import type { StayDocuments } from './tenant-folder-data';
 
 /**
@@ -63,6 +63,8 @@ export interface TenantLine {
   notes: number;
   /** The signed deposit form of the stay in course is missing (plan 75). */
   unsigned?: true;
+  /** Files of the folder of the stay to put in order (R495, as the page and the Home say). */
+  filesToFix?: number;
   /**
    * Plan 82 (#15): what the stay of the row misses among its documents, in this order; absent
    * when its folder is not made or cannot be read (nothing is said).
@@ -104,7 +106,9 @@ function gapsOf(
 export const pageToDo = (line: TenantLine): boolean =>
   line.unsigned === true ||
   (line.documents?.length ?? 0) > 0 ||
-  line.deposit.state === 'non-impostata';
+  (line.filesToFix ?? 0) > 0 ||
+  // Review M8: once gone, a deposit never set is no longer something to do.
+  (line.deposit.state === 'non-impostata' && line.situation !== 'uscito');
 
 /** A takeover of the period not yet happened: `out` leaves on `lastDay`, `in` comes in `month`. */
 export interface Handover {
@@ -143,6 +147,8 @@ export function tenantsView(input: {
   notes: readonly Note[];
   /** The stays whose signed deposit form is missing (plan 75), by id. */
   unsigned?: ReadonlySet<string>;
+  /** The files to put in order in the folder of each stay in course, by id (review M8). */
+  filesToFix?: ReadonlyMap<string, number>;
   /** Plan 82: the documents of the stays with a folder, by id. */
   documents?: ReadonlyMap<string, StayDocuments>;
 }): TenantsView {
@@ -226,6 +232,9 @@ export function tenantsView(input: {
       ).length,
       // The row's own stay: an older stay of the same tenant does not mark it.
       ...(input.unsigned?.has(latest.id) === true ? { unsigned: true as const } : {}),
+      ...((input.filesToFix?.get(latest.id) ?? 0) > 0
+        ? { filesToFix: input.filesToFix?.get(latest.id) }
+        : {}),
       ...((): { documents?: DocumentGap[] } => {
         const docs = input.documents?.get(latest.id);
         const contract = contracts.find((c) => (c.tenancyIds ?? []).includes(latest.id));
@@ -292,6 +301,7 @@ export async function loadTenantsData(
       loadAll(store, 'note', NoteSchema),
     ]);
     const unsigned = new Set((await unsignedStays(store, month, apartment.id)).map((t) => t.id));
+    const filesToFix = await filesToFixOf(store, month, apartment.id);
     const documents = await stayDocuments(
       store,
       apartment,
@@ -315,6 +325,7 @@ export async function loadTenantsData(
         payments: payments.records,
         notes: notes.records,
         unsigned,
+        filesToFix,
         documents,
       }),
       periods,
@@ -323,4 +334,17 @@ export async function loadTenantsData(
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
     throw error;
   }
+}
+
+/** The files to put in order of each stay in course of the apartment, by stay id (review M8). */
+export async function filesToFixOf(
+  store: Store,
+  month: YearMonth,
+  apartmentId: string,
+): Promise<Map<string, number>> {
+  return new Map(
+    (await stayFilesToFix(store, month))
+      .filter(({ stay }) => stay.apartmentId === apartmentId)
+      .map(({ stay, count }) => [stay.id, count]),
+  );
 }

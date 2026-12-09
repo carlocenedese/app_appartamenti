@@ -327,4 +327,24 @@ describe('«Pagina da completare» (R518, answer 17)', () => {
     // The trial folder has pages to complete: the test is not empty.
     expect(marked).toBeGreaterThan(0);
   });
+
+  it('counts the files to put in order, and not a deposit never set once gone (review M8)', async () => {
+    const { pageToDo } = await import('../src/tenants-data');
+    type Line = Parameters<typeof pageToDo>[0];
+    const line = {
+      tenantId: 't',
+      name: 'user2',
+      situation: 'normale',
+      stay: { from: '2026-01' },
+      rent: 0,
+      forfait: 0,
+      deposit: { state: 'versata', amount: 1, on: '2026-01-01' },
+      notes: 0,
+    } as unknown as Line;
+    expect(pageToDo(line)).toBe(false);
+    expect(pageToDo({ ...line, filesToFix: 2 })).toBe(true);
+    const unset = { ...line, deposit: { state: 'non-impostata' } } as Line;
+    expect(pageToDo(unset)).toBe(true);
+    expect(pageToDo({ ...unset, situation: 'uscito' })).toBe(false);
+  });
 });

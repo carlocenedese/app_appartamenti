@@ -33,6 +33,8 @@ export type ApartmentTab = (typeof APARTMENT_TABS)[number][0];
 export type Page = keyof typeof PAGES;
 export type Route =
   | { page: Page }
+  /** R518 (answer 30, review I4): «Da rivedere · Movimenti» showing one excluded movement. */
+  | { page: 'movimenti'; movement: string }
   /**
    * `period`: the settlement period a link to «Conguaglio» names (Home, plan 41). `tenant`: the
    * page of a tenant, under «Inquilini» (plan 42).
@@ -49,6 +51,14 @@ export type Route =
 export function parseRoute(hash: string): Route {
   const home: Route = { page: 'home' };
   if (!hash.startsWith('#/')) return home;
+  const parts = hash.slice(2).replace(/\/$/, '').split('/');
+  if (parts[0] === 'movimenti' && parts.length === 2 && parts[1] !== '') {
+    try {
+      return { page: 'movimenti', movement: decodeURIComponent(parts[1] ?? '') };
+    } catch {
+      return home;
+    }
+  }
   const [first, id, tab = 'affitti', more, ...rest] = hash.slice(2).replace(/\/$/, '').split('/');
   if (id === undefined)
     return first !== undefined && Object.hasOwn(PAGES, first) ? { page: first as Page } : home;
@@ -70,6 +80,7 @@ export function parseRoute(hash: string): Route {
 }
 
 export function routeHash(route: Route): string {
+  if ('movement' in route) return `#/movimenti/${encodeURIComponent(route.movement)}`;
   return route.page === 'appartamento'
     ? `#/appartamenti/${encodeURIComponent(route.apartmentId)}/${route.tab}${
         route.tab === 'conguaglio' && route.period !== undefined

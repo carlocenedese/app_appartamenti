@@ -6,6 +6,8 @@ import {
   isoDate,
   loadAll,
   loadContractChecks,
+  TenantRecoverySchema,
+  changePeriods,
   loadRentYears,
   periodChangeImpact,
   readJournal,
@@ -233,6 +235,77 @@ describe('saveContract: a change that leaves a period without what depends on it
       status: 'saved',
     });
     expect(await move('a2')).toMatchObject({ status: 'updated' });
+  });
+
+  it('R518 (review I1): the change and the recoveries moved are one operation, undone together', async () => {
+    const store = await fixtureStore();
+    expect(await save(store, contract())).toMatchObject({ status: 'saved' });
+    await seed(store, 'tenantRecovery', [recovery('rec-1', '2025-26')], 's4');
+    const change = (moves: { recoveryId: string; periodLabel: string }[], prefix: string) =>
+      changePeriods(
+        store,
+        {
+          apartmentId: 'app-a',
+          contract: {
+            id: 'ctr-app-a',
+            start: yearMonth('2025-10'),
+            end: yearMonth('2027-09'),
+            settlement: 'semestrale',
+          },
+          moves,
+        },
+        'p1',
+        clock,
+        ids(prefix),
+      );
+    expect(await change([], 'x1')).toEqual({
+      status: 'refused',
+      reason: 'period-in-use',
+      periodLabels: ['2025-26'],
+      recordIds: ['tenantRecovery/rec-1'],
+    });
+    // Never to a period that the change does not make.
+    expect(await change([{ recoveryId: 'rec-1', periodLabel: '2025-26' }], 'x2')).toEqual({
+      status: 'refused',
+      reason: 'unknown-period',
+    });
+    expect(
+      await change([{ recoveryId: 'nessuno', periodLabel: '2025-26, 1° semestre' }], 'x3'),
+    ).toEqual({
+      status: 'refused',
+      reason: 'unknown-recovery',
+    });
+    const saved = await change(
+      [{ recoveryId: 'rec-1', periodLabel: '2025-26, 2° semestre' }],
+      'x4',
+    );
+    expect(saved).toEqual({ status: 'saved', operationId: 'x4-1' });
+    const op = (await readJournal(store)).operations.find((o) => o.id === 'x4-1');
+    expect(op?.kind).toBe('period.change');
+    expect(op?.changes.map((c) => c.path).sort()).toEqual([
+      recordPath('contract', 'ctr-app-a'),
+      recordPath('tenantRecovery', 'rec-1'),
+    ]);
+    expect((await contracts(store))[0]?.settlement).toBe('semestrale');
+    expect(await undoOperation(store, 'x4-1', 'p1', clock, ids('u'))).toMatchObject({
+      kind: 'undo',
+    });
+    expect((await contracts(store))[0]?.settlement).toBe('annuale');
+    const [back] = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
+    expect(back?.periodLabel).toBe('2025-26');
+    // A new start asks the yes, as `saveApartment`.
+    expect(
+      await changePeriods(
+        store,
+        { apartmentId: 'app-a', annualitaStart: { month: 1, day: 1 } },
+        'p1',
+        clock,
+        ids('y'),
+      ),
+    ).toEqual({ status: 'refused', reason: 'needs-confirmation' });
+    expect(await changePeriods(store, { apartmentId: 'app-a' }, 'p1', clock, ids('z'))).toEqual({
+      status: 'unchanged',
+    });
   });
 
   it('accepts the change when nothing is assigned to a period that goes', async () => {

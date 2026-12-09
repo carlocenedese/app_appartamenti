@@ -51,9 +51,9 @@ import type { HomeData } from './home-data';
 import { homeModel } from './home-model';
 import { inboxMessage } from './inbox';
 import type { InboxResult } from './inbox';
-import { OPERATIONS_STEP, renderNotifications, undoWrote } from './notifications';
+import { OPERATIONS_STEP, renderNotifications, undoText, undoWrote } from './notifications';
 import type { PdfRenderer } from './pdf-view';
-import { renderMovements } from './movements';
+import { excludedCard, renderMovements } from './movements';
 import type { MovementRow, MovementsIo } from './movements-data';
 import {
   DEMO_APARTMENTS,
@@ -118,14 +118,7 @@ import {
 import type { PayablesData } from './payables-data';
 import { renderTaxes } from './taxes';
 import type { TaxesState } from './taxes';
-import {
-  confirmDifference,
-  copyEstimates,
-  assignTaxParts,
-  exportTaxes,
-  loadTaxes,
-  saveEstimates,
-} from './taxes-data';
+import { assignTaxParts, exportTaxes, loadTaxes, taxActions } from './taxes-data';
 import type { TaxesData } from './taxes-data';
 import { correctRent, detachRent, loadPayments, registerPayment } from './payment-data';
 import type { PaymentsInput } from './payment-panel';
@@ -143,9 +136,7 @@ import {
   createApartment,
   editChoices,
   newApartmentChoices,
-  moveRecovery,
-  periodChange,
-  saveApartmentEdit,
+  apartmentEditActions,
   saveTenantEdit,
   tenantEditChoices,
 } from './apartment-new-data';
@@ -540,19 +531,10 @@ export async function showShellDemo(): Promise<void> {
   const toastHost = el('div');
   const showToast = createToaster(toastHost);
   // R518 (answer 26): the message of an operation just made offers «Annulla» for it, with the
-  // undo of Notifiche; only with a folder and a user, where Notifiche can undo.
-  let undoInToast: ((ids: readonly string[]) => void) | undefined;
+  // undo of Notifiche (`undoToast`); only with a folder and a user, where Notifiche can undo.
+  let undoInToast: Toast | undefined;
   const toast: Toast = (text, ids) =>
-    showToast(
-      text,
-      ids === undefined || ids.length === 0 || undoInToast === undefined
-        ? undefined
-        : {
-            label: 'Annulla',
-            ariaLabel: 'Annulla l’operazione appena fatta',
-            run: () => undoInToast?.(ids),
-          },
-    );
+    undoInToast === undefined ? showToast(text) : undoInToast(text, ids);
   // Assesses the folder and the data again, then redraws (after a repair or a choice).
   const recheck = (): void => load(true);
   let source = (): Promise<HomeData> => Promise.resolve(DEMO);
@@ -665,14 +647,18 @@ export async function showShellDemo(): Promise<void> {
       const who = { profileId: userId, clock, newId };
       undo = (id) => notes.undoAutomatic(store, id, who);
       // Newest first, as Notifiche asks; it stops at the first refusal and says it.
-      undoInToast = (ids) =>
-        void notes.undoAll(undo, ids).then(
-          ({ text, wrote }) => {
-            if (wrote) load();
-            showToast(text);
-          },
-          () => showToast('Non è stato possibile annullare. Riprova tra poco.'),
-        );
+      undoInToast = notes.undoToast({
+        show: showToast,
+        store,
+        undo,
+        reload: () => load(),
+        // The button goes away with the message: the focus to the heading of the page.
+        focus: () => {
+          const heading = document.querySelector<HTMLElement>('main h1');
+          heading?.setAttribute('tabindex', '-1');
+          (heading ?? document.querySelector<HTMLElement>('main'))?.focus();
+        },
+      });
       purpose = (id, to) => notes.changeTransferPurpose(store, id, to, who);
       const { readInbox } = await import('./inbox');
       const review = await import('./review-data');
@@ -916,7 +902,7 @@ export async function showShellDemo(): Promise<void> {
     } else if (route.page === 'da-rivedere') {
       showReview(outlet);
     } else if (route.page === 'movimenti') {
-      showMovements(outlet);
+      showMovements(outlet, 'movement' in route ? route.movement : undefined);
     } else if (route.page === 'scadenze') {
       showPayables(outlet);
     } else if (route.page === 'saldo-tra-conti') {
@@ -1412,7 +1398,7 @@ export async function showShellDemo(): Promise<void> {
   ): Promise<ActionOutcome> => {
     if (!out.ok || apartmentId === undefined) return out;
     const problem = await ensureNewFolders(io, apartmentId, now().today.slice(0, 7) as YearMonth);
-    return problem === undefined ? out : { ok: true, text: `${out.text} ${problem}` };
+    return problem === undefined ? out : { ...out, text: `${out.text} ${problem}` };
   };
   const apartmentNamed = async (io: SettlementIo, name: string): Promise<string | undefined> =>
     // The folder name is unique among apartments (createApartment refuses two alike).
@@ -1818,9 +1804,7 @@ export async function showShellDemo(): Promise<void> {
         apartmentEditPanel(
           choices,
           {
-            save: (input) => saveApartmentEdit(io, apartmentId, input),
-            check: (input) => periodChange(io, apartmentId, input),
-            move: (recoveryId, periodLabel) => moveRecovery(io, recoveryId, periodLabel),
+            ...apartmentEditActions(io, apartmentId),
             toast,
             reload: () => load(),
           },
@@ -2028,16 +2012,7 @@ export async function showShellDemo(): Promise<void> {
                   reload: load,
                 }
               : {
-                  estimate: (voce, changes) => saveEstimates(io, { year, voce, changes }),
-                  copy: (apartments) => copyEstimates(io, { year, apartments }),
-                  confirm: (apartmentId, voce, note, change) =>
-                    confirmDifference(io, {
-                      apartmentId,
-                      year,
-                      voce,
-                      note,
-                      ...(change === true ? { change } : {}),
-                    }),
+                  ...taxActions(io, year),
                   assign: (debit, parts, more) =>
                     assignTaxParts(io, {
                       transactionId: debit.transactionId,
@@ -2131,7 +2106,7 @@ export async function showShellDemo(): Promise<void> {
   // again) keeps the list on screen and the view where it was, until the new list is read.
   let movementsShown: HTMLElement | undefined;
   let movementsScroll = 0;
-  const showMovements = (outlet: HTMLElement): void => {
+  const showMovements = (outlet: HTMLElement, movement?: string): void => {
     const mine = (movementsTurn += 1);
     const kept = movementsShown !== undefined;
     const content = movementsShown ?? el('div', 'page');
@@ -2210,7 +2185,7 @@ export async function showShellDemo(): Promise<void> {
             .fillNames(statements)
             .catch(() => ({ text: 'Robin non ha potuto leggere i nomi: riprova tra poco.' }))
             .then((outcome) => {
-              toast(outcome.text);
+              toast(outcome.text, 'undo' in outcome ? outcome.undo : undefined);
               movementsFocus = true;
               load();
             });
@@ -2227,7 +2202,40 @@ export async function showShellDemo(): Promise<void> {
         );
       });
     }
-    outlet.replaceChildren(head, names, slot, reviewTabs('movimenti'), content);
+    // R518 (review I4): the excluded movement Cerca opened, above the list.
+    const excluded = el('div', 'excluded-slot');
+    const shownIo = movementsIo;
+    if (movement !== undefined && shownIo !== undefined) {
+      void import('./movements-data').then(async (data) => {
+        const view = await data.excludedMovement(shownIo, movement).catch(() => undefined);
+        if (mine !== movementsTurn || !excluded.isConnected) return;
+        if (view === undefined) {
+          excluded.replaceChildren(
+            el(
+              'p',
+              'muted',
+              'Questo movimento non è più escluso: se aspetta una conferma, è qui sotto.',
+            ),
+          );
+          return;
+        }
+        excluded.replaceChildren(
+          excludedCard(view, (operationId) => {
+            void undo(operationId).then(
+              (said) => {
+                toast(undoText(said));
+                if (undoWrote(said)) {
+                  location.hash = routeHash({ page: 'movimenti' });
+                  load();
+                }
+              },
+              () => toast('Non è stato possibile annullare. Riprova tra poco.'),
+            );
+          }),
+        );
+      });
+    }
+    outlet.replaceChildren(head, names, slot, excluded, reviewTabs('movimenti'), content);
     if (!kept) content.append(el('p', 'muted', 'Carico i movimenti…'));
     // The old list cannot be used while the new one is read: its rows may be confirmed already.
     content.inert = kept;

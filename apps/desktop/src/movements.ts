@@ -28,6 +28,7 @@ import type {
   TenantPaymentKind,
 } from './movements-data';
 import { amountField, fieldOf, textInput } from './payables';
+import type { ExcludedMovement } from './movements-data';
 import type { SignKind } from './signs';
 import { told } from './toast';
 import type { Toast } from './toast';
@@ -1454,4 +1455,43 @@ async function openMonths(
     else title.focus();
   };
   await draw();
+}
+
+/**
+ * An excluded movement opened from Cerca (R518, answer 30, review I4): its day, amount, who or
+ * what and the reason; «Riporta in Da rivedere» takes the exclusion back, as Notifiche does.
+ */
+export function excludedCard(
+  view: ExcludedMovement,
+  bringBack: ((operationId: string) => void) | undefined,
+): HTMLElement {
+  const card = el('section', 'card excluded-movement');
+  card.setAttribute('aria-labelledby', 'movimento-escluso');
+  const title = el('h2', '', 'Movimento escluso');
+  title.id = 'movimento-escluso';
+  card.append(
+    title,
+    el(
+      'p',
+      '',
+      [
+        day(view.date),
+        ...(view.apartment === undefined ? [] : [view.apartment]),
+        formatEuro(view.amount),
+        view.title,
+      ].join(' · '),
+    ),
+    el('p', 'muted', `Escluso: ${EXCLUDE_REASONS[view.reason]}. Non conta nei dati.`),
+  );
+  const { operationId } = view;
+  if (operationId !== undefined && bringBack !== undefined) {
+    const back = el('button', 'btn btn-secondary', 'Riporta in Da rivedere');
+    back.type = 'button';
+    back.addEventListener('click', () => {
+      back.disabled = true;
+      bringBack(operationId);
+    });
+    card.append(back);
+  }
+  return card;
 }

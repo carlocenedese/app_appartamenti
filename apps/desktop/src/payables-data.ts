@@ -297,7 +297,7 @@ export async function addPayable(io: PayablesIo, fields: PayableFields): Promise
   if (result.status === 'refused') return refused(result.reason);
   return result.status === 'unchanged'
     ? { ok: false, text: 'Questa voce c’è già.' }
-    : { ok: true, text: 'Voce aggiunta.' };
+    : { ok: true, text: 'Voce aggiunta.', ...undoOf(result) };
 }
 
 /** «Modifica»: the item as the panel holds it. An id that is not live is never created here. */
@@ -311,7 +311,7 @@ export async function editPayable(
   if (result.status === 'refused') return refused(result.reason);
   return result.status === 'unchanged'
     ? { ok: false, text: 'Niente da salvare: la voce è già così.' }
-    : { ok: true, text: 'Voce salvata.' };
+    : { ok: true, text: 'Voce salvata.', ...undoOf(result) };
 }
 
 /** «Inserisci importo»: the record as it is now, with the amount typed. */
@@ -334,7 +334,7 @@ export async function setPayableAmount(
   if (result.status === 'refused') return refused(result.reason);
   return result.status === 'unchanged'
     ? { ok: false, text: 'Niente da salvare: la voce è già così.' }
-    : { ok: true, text: 'Importo salvato.' };
+    : { ok: true, text: 'Importo salvato.', ...undoOf(result) };
 }
 
 /** «Segna pagata» on a day: no receipt and no movement (plan 44, R-G16). */
@@ -358,7 +358,7 @@ export async function repeatPayableItem(
   const result = await repeatPayable(io.store, { payableId: id, ...next }, ...who(io));
   return result.status === 'refused'
     ? refused(result.reason)
-    : { ok: true, text: 'Voce ripetuta: la nuova è nell’elenco.' };
+    : { ok: true, text: 'Voce ripetuta: la nuova è nell’elenco.', ...undoOf(result) };
 }
 
 // --- The IMU of the year (plan 51) ---------------------------------------------------------------

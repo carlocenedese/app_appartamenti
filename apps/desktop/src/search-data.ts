@@ -172,7 +172,7 @@ export async function movementEntries(store: Store): Promise<SearchEntry[]> {
         ].join(' · '),
         href: routeHash(
           excluded !== undefined
-            ? { page: 'notifiche' }
+            ? { page: 'movimenti', movement: m.transactionId }
             : itemFlat !== undefined && flats.has(itemFlat)
               ? { page: 'appartamento', apartmentId: itemFlat, tab: 'bollette' }
               : used.length === 0 || name === undefined
@@ -202,9 +202,12 @@ export async function fileEntries(store: FolderListingStore): Promise<SearchEntr
   return (await listApartmentFiles(store)).map((file): SearchEntry => ({
     group: 'File',
     title: file.name,
-    detail: [flats.get(file.apartmentId) ?? '', file.path.slice(0, -file.name.length - 1)].join(
-      ' · ',
-    ),
+    // Review M9: said before it happens, the PDF opens outside Robin.
+    detail: [
+      flats.get(file.apartmentId) ?? '',
+      file.path.slice(0, -file.name.length - 1),
+      ...(/\.pdf$/i.test(file.name) ? ['si apre con l’app di sistema'] : []),
+    ].join(' · '),
     href: routeHash({ page: 'appartamento', apartmentId: file.apartmentId, tab: fileTab(file) }),
     ...(/\.pdf$/i.test(file.name) ? { pdf: file.path } : {}),
   }));

@@ -246,7 +246,7 @@ function ready(model: HomeModel): HTMLElement[] {
   const apartments = el('section', 'home-apartments');
   apartments.append(el('h2', 'visually-hidden', 'Appartamenti'));
   if (model.rents !== undefined) {
-    // R518: the count of «Affitti», ogni mese fino a oggi pagato per intero.
+    // R518: the count of «Affitti» (every month up to today paid in full), as a link.
     const rents = el('p', 'home-rents');
     const link = el('a', '', model.rents.text);
     link.href = model.rents.href;

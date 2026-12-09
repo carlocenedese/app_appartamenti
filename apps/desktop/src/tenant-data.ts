@@ -49,7 +49,7 @@ import { firstName, loadSettlementData, periodsOf } from './settlement-data';
 import type { PeriodChoice, SettlementView, TenantRow } from './settlement-data';
 import { stayDocuments, unsignedStays } from './tenant-folder-data';
 import type { StayDocuments } from './tenant-folder-data';
-import { pageToDo, tenantsView } from './tenants-data';
+import { filesToFixOf, pageToDo, tenantsView } from './tenants-data';
 import type { Situation, TenantLine } from './tenants-data';
 import { list, monthName } from './view-util';
 
@@ -138,6 +138,7 @@ interface Records {
   notes: readonly Note[];
   /** As «Inquilini» reads them (plan 75, plan 82): for «Pagina da completare» (R518). */
   unsigned?: ReadonlySet<string>;
+  filesToFix?: ReadonlyMap<string, number>;
   documents?: ReadonlyMap<string, StayDocuments>;
 }
 
@@ -332,6 +333,7 @@ export async function loadTenantPage(
     // The documents and the signed form, as «Inquilini» reads them (R518): the same mark.
     const month = query.today.slice(0, 7) as YearMonth;
     records.unsigned = new Set((await unsignedStays(store, month, apartment.id)).map((t) => t.id));
+    records.filesToFix = await filesToFixOf(store, month, apartment.id);
     records.documents = await stayDocuments(
       store,
       apartment,
