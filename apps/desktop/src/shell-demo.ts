@@ -1136,6 +1136,8 @@ export async function showShellDemo(): Promise<void> {
   let billsTurn = 0;
   // «Bollette»: the period chosen for each apartment while Robin is open (plan 87, addendum).
   const billsPeriod = new Map<string, string>();
+  // Plan 88: the closed periods the bill just added counts in, said once on the next drawing.
+  const billsLate = new Map<string, string[]>();
   const showBills = (outlet: HTMLElement, apartmentId: string): void => {
     const mine = (billsTurn += 1);
     const io = settlementIo;
@@ -1180,6 +1182,9 @@ export async function showShellDemo(): Promise<void> {
                     if (outcome.ok && outcome.period !== undefined) {
                       billsPeriod.set(apartmentId, outcome.period);
                     }
+                    if (outcome.ok && outcome.closed !== undefined) {
+                      billsLate.set(apartmentId, outcome.closed);
+                    }
                     return outcome;
                   }),
                 link: (billId, pdf) => linkPdf(io, billId, pdf),
@@ -1207,6 +1212,8 @@ export async function showShellDemo(): Promise<void> {
         // A chosen period gone: forgotten, the one in course is shown (review A-M2).
         if (label !== billsPeriod.get(apartmentId)) billsPeriod.delete(apartmentId);
         chosen = label;
+        const late = billsLate.get(apartmentId);
+        billsLate.delete(apartmentId);
         draw(
           result.status === 'loaded'
             ? {
@@ -1220,6 +1227,14 @@ export async function showShellDemo(): Promise<void> {
                   billsPeriod.set(apartmentId, label);
                   reload();
                 },
+                conguaglioHref: (label) =>
+                  routeHash({
+                    page: 'appartamento',
+                    apartmentId,
+                    tab: 'conguaglio',
+                    period: label,
+                  }),
+                ...(late === undefined ? {} : { late }),
               }
             : result.status === 'missing' ||
                 result.status === 'no-period' ||

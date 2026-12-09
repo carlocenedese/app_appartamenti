@@ -134,6 +134,8 @@ describe('addBill and the period of the bill', () => {
       ok: true,
       text: 'Bolletta aggiunta. Il conguaglio 2025-26 è chiuso: la bolletta conta nel conguaglio supplementare.',
       period: '2025-26',
+      // Plan 88: Bollette links to the «Conguaglio» of each, where it reopens.
+      closed: ['2025-26'],
     });
     // Review A-M1: every period the months touch, and nothing for a bill out of the conguaglio.
     const across = await addBill(
@@ -147,6 +149,7 @@ describe('addBill and the period of the bill', () => {
       ok: true,
       text: 'Bolletta aggiunta. Il conguaglio 2025-26 è chiuso: la bolletta conta nel conguaglio supplementare.',
       period: '2026-27',
+      closed: ['2025-26'],
     });
     const out = await addBill(
       io(),

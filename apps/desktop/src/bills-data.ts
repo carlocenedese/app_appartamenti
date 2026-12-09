@@ -69,6 +69,11 @@ export interface BillRow {
   document?: FiledDocument;
   /** Plan 87: a bill without a PDF, which «Collega il PDF» may link one to. */
   linkable?: true;
+  /**
+   * Plan 88 (answer 2 of user1): a bill whose months go outside the period, with its share of the
+   * period when the core counts it (`excelItems`, «Bolletta a cavallo»).
+   */
+  crossing?: { inPeriod?: Cents };
 }
 
 export interface BillsList {
@@ -81,6 +86,8 @@ export interface BillsList {
   total: { amount: Cents; count: number };
   counted: { amount: Cents; count: number };
   waiting: { amount: Cents; count: number };
+  /** Plan 88: the period is closed now (answer 7 of user1: its bills are read only). */
+  closed?: true;
 }
 
 const month = (date: ISODate): YearMonth => date.slice(0, 7) as YearMonth;
@@ -144,6 +151,10 @@ export function billsList(input: ConguaglioInput, result: ConguaglioResult): Bil
     records.filter((r) => r.deleted !== true && r.apartmentId === apartment.id);
   const billRow = (bill: Bill): BillRow => {
     const pdf = billPdf(apartment, bill);
+    const outside = monthsInPeriod(bill.periodStart, bill.periodEnd).some(
+      (m) => !periodMonths.has(m),
+    );
+    const share = counted.get(key('bill', bill.id))?.inPeriod;
     return {
       itemType: 'bill',
       id: bill.id,
@@ -161,6 +172,7 @@ export function billsList(input: ConguaglioInput, result: ConguaglioResult): Bil
         : bill.fileDocument === undefined
           ? { document: { path: pdf.filed, fileHash: pdf.fileHash } }
           : {}),
+      ...(outside ? { crossing: share === undefined ? {} : { inPeriod: share } } : {}),
     };
   };
   const instalmentRow = (i: Instalment): BillRow => ({
@@ -238,9 +250,16 @@ export async function loadBillsData(
               : 'no-period',
       };
     }
+    const list = billsList(loaded.input, calcConguaglio(loaded.input));
+    const closed = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records.some(
+      (c) =>
+        c.apartmentId === query.apartmentId &&
+        c.periodLabel === query.periodLabel &&
+        isLiveClose(c),
+    );
     return {
       status: 'loaded',
-      list: billsList(loaded.input, calcConguaglio(loaded.input)),
+      list: closed ? { ...list, closed: true } : list,
       periods: await apartmentPeriods(store, query.apartmentId),
     };
   } catch (error) {

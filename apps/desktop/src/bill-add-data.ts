@@ -143,7 +143,8 @@ export async function addBill(
   pdf?: PickedPdf,
   /** The period Bollette shows: kept when the bill touches it. */
   current?: string,
-): Promise<ActionOutcome & { period?: string }> {
+  /** `closed`: plan 88, the closed periods it counts in (supplementary), for their links. */
+): Promise<ActionOutcome & { period?: string; closed?: string[] }> {
   try {
     if (await writesBlocked(io.store)) return { ok: false, text: BLOCKED };
     const apartment = await apartmentOf(io, apartmentId);
@@ -194,7 +195,12 @@ export async function addBill(
     const text = [done, where, await samePeriodOf(io.store, result.bill)]
       .filter((t) => t !== '')
       .join(' ');
-    return { ok: true, text, ...(period === undefined ? {} : { period }) };
+    return {
+      ok: true,
+      text,
+      ...(period === undefined ? {} : { period }),
+      ...(closed.length === 0 ? {} : { closed }),
+    };
   } catch (error) {
     return { ok: false, text: saveErrorMessage(error) };
   }

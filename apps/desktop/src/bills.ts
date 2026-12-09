@@ -36,6 +36,10 @@ export type BillsState =
       annual: boolean;
       periods?: PeriodChoice[];
       onPeriod?: (label: string) => void;
+      /** Plan 88: the address of «Conguaglio» on a period, for the links of a closed one. */
+      conguaglioHref?: (label: string) => string;
+      /** Plan 88: the closed periods a bill just added counts in (supplementary settlement). */
+      late?: readonly string[];
     };
 
 export const CATEGORIES: Record<CostCategory, [string, string]> = {
@@ -144,7 +148,24 @@ export interface BillsAdd {
   link?: (row: BillRow) => void;
 }
 
-function rowOf(row: BillRow, openDocument?: OpenDocument, add?: BillsAdd): HTMLElement {
+/** Plan 88: «a cavallo», with the share of this period when the core counts the bill. */
+function crossingText(row: BillRow): string | undefined {
+  const { crossing } = row;
+  if (crossing === undefined) return undefined;
+  return crossing.inPeriod === undefined
+    ? 'A cavallo con un altro periodo'
+    : `A cavallo: ${formatEuro(crossing.inPeriod)} in questo periodo`;
+}
+
+/** The id of the line «Periodo chiuso» that the buttons turned off point at. */
+const CLOSED_NOTE = 'bollette-periodo-chiuso';
+
+function rowOf(
+  row: BillRow,
+  openDocument?: OpenDocument,
+  add?: BillsAdd,
+  closed = false,
+): HTMLElement {
   const tr = el('tr');
   const what = el('td');
   const cell = el('span', 'bill-cell');
@@ -153,6 +174,8 @@ function rowOf(row: BillRow, openDocument?: OpenDocument, add?: BillsAdd): HTMLE
     el('span', 'list-title-plain', billTitle(row)),
     el('span', 'list-detail', monthRangeLabel(row.from, row.to)),
   );
+  const crossing = crossingText(row);
+  if (crossing !== undefined) text.append(el('span', 'list-detail bill-crossing', crossing));
   const { document } = row;
   if (document !== undefined && openDocument !== undefined) {
     const show = button('Documento', () => openDocument(document));
@@ -165,6 +188,11 @@ function rowOf(row: BillRow, openDocument?: OpenDocument, add?: BillsAdd): HTMLE
     const pick = button('Collega il PDF', () => link(row));
     pick.className = 'btn-link';
     pick.setAttribute('aria-label', `Collega il PDF: ${billTitle(row)}`);
+    // Plan 88 (answer 7): a closed period is read only until it is reopened.
+    if (closed) {
+      pick.disabled = true;
+      pick.setAttribute('aria-describedby', CLOSED_NOTE);
+    }
     text.append(pick);
   }
   cell.append(categoryIcon(row.category), text);
@@ -214,7 +242,7 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
     const rows = list.rows.filter(
       (r) => (category === '' || r.category === category) && (state === '' || r.state === state),
     );
-    body.replaceChildren(...rows.map((r) => rowOf(r, openDocument, add)));
+    body.replaceChildren(...rows.map((r) => rowOf(r, openDocument, add, list.closed === true)));
     shown.textContent = count(rows.length);
     wrap.hidden = rows.length === 0;
     empty.hidden = rows.length > 0;
@@ -280,6 +308,45 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   wrap.append(table);
   draw();
   return [filters, wrap, empty];
+}
+
+/**
+ * Plan 88 (answers 1 and 7 of user1): the line of a closed period, and of the closed periods a
+ * bill just added counts in; each links to «Conguaglio», where «Riapri il conguaglio» is.
+ */
+function closedNotes(state: Extract<BillsState, { kind: 'ready' }>): HTMLElement[] {
+  const { list, conguaglioHref: href, late = [] } = state;
+  const note = (id: string | undefined, before: string, label: string, link: string) => {
+    const p = el('p', 'page-note bills-closed-note');
+    if (id !== undefined) p.id = id;
+    const glyph = el('span', 'icon icon-info');
+    glyph.setAttribute('aria-hidden', 'true');
+    p.append(glyph, before);
+    if (href === undefined) p.append(`${link}.`);
+    else {
+      const a = el('a', 'link', link);
+      a.href = href(label);
+      p.append(a, '.');
+    }
+    return p;
+  };
+  const notes: HTMLElement[] = [];
+  if (list.closed === true) {
+    notes.push(
+      note(CLOSED_NOTE, 'Periodo chiuso: per cambiarlo riaprilo dal ', list.label, 'Conguaglio'),
+    );
+  }
+  for (const label of late.filter((l) => l !== list.label || list.closed !== true)) {
+    notes.push(
+      note(
+        undefined,
+        `Il conguaglio ${label} è chiuso: la bolletta aggiunta conta nel suo conguaglio supplementare. Per riaprirlo: `,
+        label,
+        `Conguaglio ${label}`,
+      ),
+    );
+  }
+  return notes;
 }
 
 /**
@@ -367,6 +434,7 @@ export function renderBills(
     outlet.replaceChildren(
       ...field,
       chip,
+      ...closedNotes(state),
       el(
         'p',
         'muted',
@@ -391,6 +459,7 @@ export function renderBills(
   outlet.replaceChildren(
     ...field,
     chip,
+    ...closedNotes(state),
     box(list, annual),
     ...listOf(list, openDocument, add),
     note,
