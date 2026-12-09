@@ -6,6 +6,7 @@ import {
   apartmentFolder,
   SupplierProfileSchema,
   hashBytes,
+  inboxFileState,
   pendingDocuments,
   readJournal,
   recordPath,
@@ -633,8 +634,9 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     expect(undo?.summary).toBe('Annullata: Documento segnato come «non è una bolletta»');
     expect(undo?.undoable).toBe(false);
     expect(before).toMatchObject({ id: dismissed?.id, undoable: false });
-    // Waiting again: the next reading of Da_smistare leaves it to a person.
-    expect(await run()).toMatchObject({ registered: [] });
+    // Waiting again for a person, no longer dismissed: the next reading leaves it alone.
+    expect(await inboxFileState(store, doc.reading?.fileHash ?? '')).toBe('waiting');
+    expect(await run()).toMatchObject({ waiting: 0, registered: [] });
   });
 
   it('writes nothing when the new reading covers other pages than the waiting document', async () => {
