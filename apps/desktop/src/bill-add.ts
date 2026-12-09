@@ -15,7 +15,7 @@ import {
   selectField,
   textInput,
 } from './payables';
-import { CATEGORY_LABELS, PERIOD_ORDER } from './review-model';
+import { CATEGORY_LABELS, PERIOD_ORDER, parseDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
 import { el } from './view-util';
 
@@ -71,6 +71,20 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
   const start = dateField('bolletta-dal', 'Inizio del periodo', '');
   const end = dateField('bolletta-al', 'Fine del periodo', '');
   const amount = amountField('bolletta-importo', true);
+  // The order of the period, read without saying anything under the dates.
+  const dayOf = (field: { wrap: HTMLElement }) =>
+    parseDate(field.wrap.querySelector('input')?.value ?? '');
+  const inverted = (): boolean => {
+    const [from, to] = [dayOf(start), dayOf(end)];
+    return from !== undefined && to !== undefined && to < from;
+  };
+  // Leaving either date says the order again, after the check of the field itself.
+  for (const field of [start, end]) {
+    field.wrap.querySelector('input')?.addEventListener('blur', () => {
+      if (inverted()) end.say(PERIOD_ORDER);
+      else if (end.wrap.querySelector('.field-error')?.textContent === PERIOD_ORDER) end.read();
+    });
+  }
   const issue = dueField('bolletta-emissione', 'Data di emissione');
   const due = dueField('bolletta-scadenza', 'Scadenza');
   // Plan 87, addendum (user1, 8 Dec 2026): the fields the core already has; a credit note is
@@ -156,7 +170,7 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
       ] as const;
       const [who, no, from, to, euro, issued, dueDate] = values;
       // The end before the start: said under the end, with the other fields.
-      const order = from != null && to != null && to < from && !end.say(PERIOD_ORDER);
+      const order = inverted() && !end.say(PERIOD_ORDER);
       if (order || values.some((v) => v === null) || who == null || from == null || to == null) {
         return undefined;
       }

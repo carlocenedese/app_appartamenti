@@ -91,6 +91,20 @@ describe('«Aggiungi bolletta»', () => {
       'Il periodo finisce prima di cominciare.',
     );
     expect(outlet.querySelector('#bolletta-al')?.getAttribute('aria-invalid')).toBe('true');
+    // Leaving the end date as it is keeps the error; a start moved back takes it away.
+    const blur = (id: string) => outlet.querySelector(`#${id}`)?.dispatchEvent(new Event('blur'));
+    blur('bolletta-al');
+    expect(outlet.querySelector('#bolletta-al-errore')?.textContent).toBe(
+      'Il periodo finisce prima di cominciare.',
+    );
+    type('bolletta-dal', '01/09/2026');
+    blur('bolletta-dal');
+    expect(outlet.querySelector('#bolletta-al-errore')?.textContent).toBe('');
+    type('bolletta-dal', '01/10/2026');
+    blur('bolletta-dal');
+    expect(outlet.querySelector('#bolletta-al-errore')?.textContent).toBe(
+      'Il periodo finisce prima di cominciare.',
+    );
     type('bolletta-fornitore', 'Fornitore Gas');
     submit();
     await flush();
