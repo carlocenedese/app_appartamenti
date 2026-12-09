@@ -614,6 +614,29 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     expect(readPdf).not.toHaveBeenCalled();
   });
 
+  it('undoes «Non è una bolletta» from Notifiche: the document waits again (prova app)', async () => {
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    const [doc] = await loadReviewDocs(io());
+    if (doc === undefined) throw new Error('no doc');
+    expect(await dismissDoc(io(), doc)).toBe(true);
+    const [dismissed] = await recentOperations(store);
+    expect(dismissed).toMatchObject({
+      summary: 'Documento segnato come «non è una bolletta»',
+      undoable: true,
+    });
+    const who = { profileId: 'u-1', clock, newId };
+    expect(await undoAutomatic(store, dismissed?.id ?? '', who)).toBe('undone-dismiss');
+    const [again] = await loadReviewDocs(io());
+    expect(again).toMatchObject({ pendingId: doc.pendingId, fileName: 'dubbio.pdf' });
+    const [undo, before] = await recentOperations(store);
+    expect(undo?.summary).toBe('Annullata: Documento segnato come «non è una bolletta»');
+    expect(undo?.undoable).toBe(false);
+    expect(before).toMatchObject({ id: dismissed?.id, undoable: false });
+    // Waiting again: the next reading of Da_smistare leaves it to a person.
+    expect(await run()).toMatchObject({ registered: [] });
+  });
+
   it('writes nothing when the new reading covers other pages than the waiting document', async () => {
     await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
     await run();

@@ -28,6 +28,7 @@ import {
   readJournal,
   StaleWriteError,
   recordPath,
+  DISMISS_KIND,
   setTransferPurpose,
   undoBillImport,
   undoByHand,
@@ -146,6 +147,8 @@ const BY_HAND = new Set([
   ...NEW_APARTMENT,
   ...CONDO,
   ...MANUAL_BILL,
+  // «Non è una bolletta» (R418): undone, the document waits again in «Da rivedere».
+  DISMISS_KIND,
   // The numbers of «Impostazioni» (plan 55).
   ...SETTINGS,
   ...REMOVED,
@@ -344,6 +347,8 @@ export type UndoAutomaticResult =
   /** The same, of an item that the operation had made: it is no longer there. */
   | 'undone-new'
   | 'undone-bill'
+  /** «Non è una bolletta» taken back: the document is to review again. */
+  | 'undone-dismiss'
   /** A repayment recorded by hand taken back («Saldo tra conti»). */
   | 'undone-transfer'
   /** An outgoing classified in «Da rivedere» taken back, with its rule: it is to classify again. */
@@ -613,6 +618,7 @@ export async function undoAutomatic(
       return 'undone-record';
     }
     if (MANUAL_BILL.includes(operation.kind)) return 'undone-bill';
+    if (operation.kind === DISMISS_KIND) return 'undone-dismiss';
     if (SETTINGS.includes(operation.kind)) return 'undone-settings';
     // In «Tasse e stime» the «voce» is the row, which stays: its own words.
     if (tax) return operation.kind === 'tax.confirm' ? 'undone-confirmation' : 'undone-estimate';
@@ -751,6 +757,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Non si può annullare: è cambiato dopo, altri dati dipendono da questi movimenti, il periodo è chiuso, o la cartella va controllata.',
   'undone-change': 'Annullato: la voce è tornata com’era prima.',
   'undone-new': 'Annullato: la voce non c’è più.',
+  'undone-dismiss': 'Annullato: il documento torna in Da rivedere.',
   'undone-bill':
     'Annullato. La copia del PDF fatta da Robin, se c’era, resta nella cartella delle bollette: toglila tu se non serve.',
   'undone-transfer': 'Annullato: la restituzione non c’è più.',
