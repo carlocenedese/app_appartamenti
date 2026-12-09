@@ -24,8 +24,10 @@ import {
   TenantRecoverySchema,
   TransferSchema,
 } from './model';
-import type { BankTransaction, Statement } from './model';
+import type { BankTransaction, RecordKind, Statement } from './model';
 import { legsOf } from './movements';
+import { recordDependents } from './references';
+import type { RecordRef } from './references';
 import { normaliseIban } from './iban';
 import { parseOrThrow } from './parse';
 import type { ISODate } from './period';
@@ -334,7 +336,8 @@ export async function resolveHeld(
  * (`dependent-payments`, with the ids) when a live payment of any source points to one of them:
  * the payments are undone first (R114); then (`dependent-records`) for the live confirmed matches,
  * the live classes other than an exclusion, the live transfers and the live tax payments on them
- * (R126, plan 3c task 5; plan 10).
+ * (R126, plan 3c task 5; plan 10); plan 93, also (`dependent-records`) for the live records
+ * outside it that use an account or a bank profile the same operation made (another statement).
  */
 export async function undoImport(
   store: Store,
@@ -412,6 +415,18 @@ export async function undoImport(
     .map((r) => r.id)
     .sort(compareText);
   if (recordIds.length > 0) return { status: 'refused', reason: 'dependent-records', recordIds };
+  // Plan 93: the bank profile and the account the same save made stay while records use them.
+  const own = new Set(target.changes.map((c) => c.path));
+  const madeRefs = target.changes.flatMap(({ path, before }): RecordRef[] => {
+    const kind = /^_app\/dati\/(account|bankProfile)\/(.+)\.json$/.exec(path);
+    const fresh = before === undefined || (before as { deleted?: boolean }).deleted === true;
+    return kind === null || !fresh ? [] : [{ type: kind[1] as RecordKind, id: kind[2] ?? '' }];
+  });
+  const made = (await recordDependents(store, madeRefs))
+    .filter((r) => !own.has(recordPath(r.type, r.id)))
+    .map((r) => r.id)
+    .sort(compareText);
+  if (made.length > 0) return { status: 'refused', reason: 'dependent-records', recordIds: made };
 
   // A held row of another statement of the same account that looks like a movement going away
   // (waiting, or excluded) leans on it: deleting it would lose the payment.

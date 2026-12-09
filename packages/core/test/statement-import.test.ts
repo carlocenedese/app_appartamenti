@@ -15,6 +15,8 @@ import {
   TransferSchema,
   checkConsistency,
   commitChange,
+  commitDraft,
+  draftStore,
   excludedIds,
   importStatement,
   isoDate,
@@ -856,6 +858,65 @@ describe('undoImport', () => {
     await expect(undoImport(store, rb.statement.id, 'p1', clock, newId)).rejects.toThrow(
       RangeError,
     );
+  });
+});
+
+describe('an import that made its account (plan 93: one save, one operation)', () => {
+  it('is not undone while another statement uses the account it made', async () => {
+    const store = new MemoryStore();
+    const apt = apartment();
+    const newId = ids('m');
+    await commitChange(
+      store,
+      {
+        profileId: 'p1',
+        kind: 'apartment.create',
+        summary: 'x',
+        changes: [{ path: recordPath('apartment', apt.id), before: undefined, after: apt }],
+      },
+      clock,
+      newId,
+    );
+    // The profile, the account and the statement in one operation, as «Importa estratto conto».
+    const draft = draftStore(store);
+    await saveBankProfile(draft, profile, 'p1', clock, newId);
+    const made = await saveAccount(
+      draft,
+      { apartmentId: apt.id, label: 'Conto', bankProfileId: profile.id, iban: IBAN },
+      'p1',
+      clock,
+      newId,
+    );
+    if (made.status !== 'saved') throw new Error('account');
+    const oct = file([['2026-10-05', 'Alfa', '-10.00']], declared('01/10/2026', '31/10/2026'));
+    const first = await importStatement(
+      draft,
+      { accountId: made.account.id, fileBytes: oct.bytes, fileName: 'a.csv', table: oct.table },
+      'p1',
+      clock,
+      newId,
+    );
+    if (first.status !== 'imported') throw new Error('import');
+    const meta = { profileId: 'p1', kind: 'statement.import', summary: 'Estratto importato.' };
+    await commitDraft(store, draft, meta, clock, newId);
+    const nov = file([['2026-11-05', 'Beta', '-20.00']], declared('01/11/2026', '30/11/2026'));
+    const second = await importStatement(
+      store,
+      { accountId: made.account.id, fileBytes: nov.bytes, fileName: 'b.csv', table: nov.table },
+      'p1',
+      clock,
+      newId,
+    );
+    if (second.status !== 'imported') throw new Error('import');
+    expect(await undoImport(store, first.statement.id, 'p1', clock, newId)).toEqual({
+      status: 'refused',
+      reason: 'dependent-records',
+      recordIds: expect.arrayContaining([second.statement.id]),
+    });
+    await undoImport(store, second.statement.id, 'p1', clock, newId);
+    expect((await undoImport(store, first.statement.id, 'p1', clock, newId)).status).toBe('undone');
+    expect((await loadAll(store, 'account', AccountSchema)).records).toEqual([]);
+    expect((await loadAll(store, 'bankProfile', BankProfileSchema)).records).toEqual([]);
   });
 });
 
