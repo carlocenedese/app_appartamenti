@@ -23,6 +23,7 @@ import {
 } from './payables';
 import { screenDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
+import { routeHash } from './shell';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import type {
@@ -144,14 +145,25 @@ const moreOrLess = (value: Cents): string =>
   `${formatEuro(Math.abs(value) as Cents)} ${value > 0 ? 'più' : 'meno'}`;
 
 /**
- * What a discrepancy says above the table: the comparisons the core says are above the threshold
- * (plan 84, #53), the difference (which holds the expected too) or the IMU annual one.
+ * What a discrepancy says above the table (R518, answer 22 of user1): the figures of the core side
+ * by side, what was estimated against what was paid (and what is still expected), then the
+ * difference, for the comparisons the core says are above the threshold (plan 84, #53); then it
+ * asks whether it is fine. No cause is guessed from the movements.
  */
 export function discrepancyText(row: TaxLine): string {
   const parts: string[] = [];
   const causes = row.causes ?? [];
   if (causes.includes('estimate') && row.difference !== undefined) {
-    parts.push(`${moreOrLess(row.difference)} della stima, tra pagato e ancora previsto`);
+    const figures = [
+      ...(row.estimate === undefined ? [] : [`stima ${formatEuro(row.estimate)}`]),
+      ...(row.paid === undefined ? [] : [`pagato ${formatEuro(row.paid)}`]),
+      ...(row.expected === undefined || row.expected === 0
+        ? []
+        : [`ancora previsto ${formatEuro(row.expected)}`]),
+    ];
+    parts.push(
+      `${figures.length === 0 ? '' : `${figures.join(', ')}: `}${moreOrLess(row.difference)} della stima`,
+    );
   }
   if (causes.includes('annual-total') && row.annualDifference !== undefined) {
     parts.push(
@@ -159,7 +171,7 @@ export function discrepancyText(row: TaxLine): string {
     );
   }
   const said = parts.length === 0 ? 'diversa dall’atteso' : parts.join('; ');
-  return `${VOCI[row.voce]}: ${said}. È solo un avviso: non blocca nulla.`;
+  return `${VOCI[row.voce]}: ${said}. Va bene così, o c’è da cambiare qualcosa?`;
 }
 
 const amount = (value: Cents | undefined): HTMLElement =>
@@ -765,17 +777,31 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
       );
     }
     for (const row of view.rows.filter((r) => r.state === 'discrepanza')) {
-      const confirm = el(
-        'button',
-        'btn btn-small btn-tone btn-tone-attention',
-        'Conferma la differenza',
+      // «Va bene così» is the confirmation with its note; «Cambia» opens what to correct.
+      const fine = el('button', 'btn btn-small btn-tone btn-tone-attention', 'Va bene così');
+      fine.type = 'button';
+      fine.setAttribute('aria-label', `Va bene così: ${VOCI[row.voce]}`);
+      fine.addEventListener('click', () =>
+        open((onClose) => confirmPanel(state, view, row, onClose), fine),
       );
-      confirm.type = 'button';
-      confirm.setAttribute('aria-label', `Conferma la differenza: ${VOCI[row.voce]}`);
-      confirm.addEventListener('click', () =>
-        open((onClose) => confirmPanel(state, view, row, onClose), confirm),
-      );
-      parts.push(notice(discrepancyText(row), confirm));
+      const box = notice(discrepancyText(row), fine);
+      const causes = row.causes ?? [];
+      if (causes.length === 0 || causes.includes('estimate')) {
+        const change = el('button', 'btn btn-small btn-secondary', 'Cambia la stima');
+        change.type = 'button';
+        change.setAttribute('aria-label', `Cambia la stima: ${VOCI[row.voce]}`);
+        change.addEventListener('click', () =>
+          open((onClose) => estimatePanel(state, view, row, onClose), change),
+        );
+        box.append(change);
+      }
+      if (causes.includes('annual-total')) {
+        // The annual total of the IMU is written in «Scadenze e pagamenti» (plan 51).
+        const imu = el('a', 'btn btn-small btn-secondary', 'Cambia l’IMU dell’anno');
+        imu.href = routeHash({ page: 'scadenze' });
+        box.append(imu);
+      }
+      parts.push(box);
     }
     const openDebit: Open = (panelOf, opener) => {
       slot.replaceChildren();

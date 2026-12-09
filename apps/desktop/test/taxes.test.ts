@@ -197,10 +197,10 @@ describe('«Tasse e stime» (plan 49)', () => {
 
   it('says what a discrepancy is, above or under the estimate', () => {
     expect(discrepancyText(ELENA.rows[2] as TaxLine)).toBe(
-      'Imposta di registro e proroghe: € 67,00 più della stima, tra pagato e ancora previsto. È solo un avviso: non blocca nulla.',
+      'Imposta di registro e proroghe: stima € 67,00, pagato € 134,00: € 67,00 più della stima. Va bene così, o c’è da cambiare qualcosa?',
     );
     expect(discrepancyText(PAOLO.rows[0] as TaxLine)).toBe(
-      'IMU: € 63,00 meno della stima, tra pagato e ancora previsto; gli F24 dell’anno sono € 3,00 meno del totale annuo atteso. È solo un avviso: non blocca nulla.',
+      'IMU: stima € 600,00, pagato € 298,00, ancora previsto € 239,00: € 63,00 meno della stima; gli F24 dell’anno sono € 3,00 meno del totale annuo atteso. Va bene così, o c’è da cambiare qualcosa?',
     );
     // The state can come from the IMU annual check alone: only the comparisons the core says are
     // above the threshold are said, a small difference under it is not (plan 84, #53).
@@ -215,7 +215,7 @@ describe('«Tasse e stime» (plan 49)', () => {
         }),
       ),
     ).toBe(
-      'IMU: gli F24 dell’anno sono € 30,00 più del totale annuo atteso. È solo un avviso: non blocca nulla.',
+      'IMU: gli F24 dell’anno sono € 30,00 più del totale annuo atteso. Va bene così, o c’è da cambiare qualcosa?',
     );
   });
 
@@ -306,6 +306,11 @@ describe('«Tasse e stime» (plan 49)', () => {
     expect(notices()).toEqual([
       'Per il 2026 non c’è ancora nessuna stima di inizio anno per Vicolo del Pozzo 7: senza stime Robin non può confrontare.',
       discrepancyText(PAOLO.rows[0] as TaxLine),
+    ]);
+    // R518: the IMU annual total is changed where it is written, in «Scadenze e pagamenti».
+    const imu = [...outlet.querySelectorAll<HTMLAnchorElement>('.taxes-notice a')];
+    expect(imu.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Cambia l’IMU dell’anno', '#/scadenze'],
     ]);
   });
 
@@ -414,14 +419,21 @@ describe('«Tasse e stime» (plan 49)', () => {
     );
   });
 
-  it('«Conferma la differenza» asks for a note, on the open discrepancy only', () => {
+  it('«Va bene così» asks for a note, on the open discrepancy only', () => {
     const act = actions();
     renderTaxes(outlet, ready({ actions: act }));
-    // One discrepancy for Elena: one button; the confirmed row has none.
+    // One discrepancy for Elena: «Va bene così» or «Cambia la stima»; the confirmed row has none.
     expect(
       [...outlet.querySelectorAll('.taxes-notice button')].map((b) => b.getAttribute('aria-label')),
-    ).toEqual(['Conferma la differenza: Imposta di registro e proroghe']);
-    button('Conferma la differenza')?.click();
+    ).toEqual([
+      'Va bene così: Imposta di registro e proroghe',
+      'Cambia la stima: Imposta di registro e proroghe',
+    ]);
+    button('Cambia la stima')?.click();
+    expect(outlet.querySelector('[role=dialog] h2')?.textContent).toContain(
+      'Imposta di registro e proroghe',
+    );
+    button('Va bene così')?.click();
     expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(
       'Conferma la differenza: Imposta di registro e proroghe, 2026',
     );
