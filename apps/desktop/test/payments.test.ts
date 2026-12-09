@@ -42,9 +42,10 @@ describe('the rents by hand on the folder (plan 66)', () => {
       amount: 1000 as Cents,
       forMonth: payer?.months.at(-1) as YearMonth,
     };
-    expect(await registerPayment(ioOf(t), FLAT, payment, today)).toMatchObject({
+    expect(await registerPayment(ioOf(t), FLAT, payment, today)).toEqual({
       ok: true,
       text: 'Pagamento registrato. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
     });
     expect((await registerPayment(ioOf(t), FLAT, payment, today)).text).toContain('già registrato');
     expect(await count(t)).toBe(before + 1);

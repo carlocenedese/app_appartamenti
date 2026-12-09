@@ -1064,6 +1064,30 @@ describe("the owners' bills folder (plan 78)", () => {
     expect((await bills()).filter((b) => b.folder !== undefined)).toEqual([]);
   });
 
+  it('R518: a TARI notice confirmed by hand is taken back by «Annulla», its PDF where it was', async () => {
+    await putPdf('tari.pdf', '%PDF avviso tari', 'da-confermare');
+    const path = `${INBOX}/tari.pdf`;
+    const read = readings.get(path) as ExtractionResult;
+    readings.set(path, { ...read, kind: 'tari', documentKind: 'tari', category: null });
+    await run();
+    const io = { store, readPdf, profileId: 'u-1', clock, newId };
+    const [doc] = await loadReviewDocs(io);
+    if (doc === undefined) throw new Error('no doc');
+    const result = await confirmDoc(io, doc, { apartmentId: 'apt-1', corrections: {} });
+    expect(result).toMatchObject({ status: 'saved', moved: false });
+    const op = (await readJournal(store)).operations.find((o) => o.kind === 'instalment.register');
+    expect(result.status === 'saved' && result.undo).toEqual([op?.id]);
+    const [row] = await recentOperations(store, 1);
+    expect(row).toMatchObject({ id: op?.id, undoable: true });
+    expect(await undoAutomatic(store, op?.id ?? '', { profileId: 'u-1', clock, newId })).toBe(
+      'undone',
+    );
+    expect(fs.files.has(path)).toBe(true);
+    // Read again at the next opening, it waits again in «Da rivedere».
+    await run();
+    expect(await pendingDocuments(store)).toHaveLength(1);
+  });
+
   it('remembers the own Da_smistare of a PDF confirmed from there', async () => {
     await store.makeFolder(BILLS);
     await choose();
