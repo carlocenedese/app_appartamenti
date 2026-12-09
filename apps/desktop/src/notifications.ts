@@ -38,6 +38,8 @@ import {
   undoTargetOf,
   writesBlocked,
 } from '@bollette/core';
+import { closedLocks, findLock } from './closed-lock';
+import { closedNote, lockId, lockedButton } from './closed-note';
 import type { Operation, TransferPurpose, UndoRefusal } from '@bollette/core';
 import type { Store } from '@bollette/core';
 import { localTime } from './folder-status';
@@ -218,6 +220,11 @@ export interface RecentOperation {
    * its purpose: «Cambia lo scopo» (R-G9), also after Robin tied its other movement to it.
    */
   transfer?: { id: string; purpose: TransferPurpose };
+  /**
+   * Review I3 (answer 7 of user1): «Annulla» is off, the operation changed a record a live
+   * closing counted; the closing, for its line.
+   */
+  locked?: { apartmentId: string; apartmentName: string; label: string };
 }
 
 /** The operations «Mostra altre» adds each time. */
@@ -245,6 +252,19 @@ export async function recentOperations(
   );
   const { operations } = await readJournal(store);
   const latest = latestOperationByPath(operations);
+  const locks = await closedLocks(store);
+  const lockFor = (operation: (typeof operations)[number]): RecentOperation['locked'] => {
+    for (const change of operation.changes) {
+      const match = /^_app\/dati\/([^/]+)\/([^/]+)\.json$/.exec(change.path);
+      const lock =
+        match === null ? undefined : findLock(locks, undefined, `${match[1]}/${match[2]}`);
+      if (lock !== undefined) {
+        const name = apartments.find((a) => a.id === lock.apartmentId)?.name ?? '';
+        return { apartmentId: lock.apartmentId, apartmentName: name, label: lock.label };
+      }
+    }
+    return undefined;
+  };
   // Newest first: the first row of a transfer is the one that offers its purpose.
   const purposeShown = new Set<string>();
   return [...operations]
@@ -265,7 +285,9 @@ export async function recentOperations(
       const automatic = AUTO.has(operation.kind) || RECONCILE_RUNS.has(operation.kind);
       const written = RECONCILE_AUTO.get(operation.kind);
       const ids = operation.changes.map((c) => (c.after as { id?: string } | undefined)?.id);
+      const locked = lockFor(operation);
       return {
+        ...(locked === undefined ? {} : { locked }),
         id: operation.id,
         at: operation.at,
         who: users.find((user) => user.id === operation.profileId)?.name ?? "Un'altra persona",
@@ -751,6 +773,8 @@ export interface NotificationsInput {
   toast: (text: string) => void;
   /** Draws the page again with more operations; absent: they are all here. */
   onMore?: () => void;
+  /** Review I3: the address of «Conguaglio» of an apartment on a period, for a closed one. */
+  conguaglioHref?: (apartmentId: string, label: string) => string;
   /** Where the updates of the app go (inside the app only). */
   updates?: HTMLElement;
 }
@@ -882,6 +906,23 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
     section.append(el('p', 'muted', 'Ancora nessuna modifica.'));
   } else {
     const list = el('ul', 'list');
+    // Review I3: the line of each closed period whose «Annulla» is off, once.
+    const seen = new Set<string>();
+    for (const op of input.operations) {
+      const lock = op.undoable ? op.locked : undefined;
+      if (lock === undefined || seen.has(lockId(lock.label, lock.apartmentId))) continue;
+      seen.add(lockId(lock.label, lock.apartmentId));
+      const href = input.conguaglioHref;
+      section.append(
+        closedNote(
+          lock.label,
+          'notifications-closed-note',
+          href === undefined ? undefined : (label) => href(lock.apartmentId, label),
+          false,
+          { id: lock.apartmentId, name: lock.apartmentName },
+        ),
+      );
+    }
     for (const op of input.operations) {
       const row = el('li', 'list-row log-row');
       const body = el('span', 'list-text');
@@ -924,7 +965,11 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
             },
           );
         });
-        row.append(undo);
+        row.append(
+          op.locked === undefined
+            ? undo
+            : lockedButton(undo, op.locked.label, op.locked.apartmentId),
+        );
       }
       const { onPurpose } = input;
       if (op.transfer !== undefined && onPurpose !== undefined) {

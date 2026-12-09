@@ -22,6 +22,8 @@ export interface PaymentsInput {
   payments: readonly RentPayment[];
   today: ISODate;
   actions: PaymentActions;
+  /** Review I3: the address of «Conguaglio» on a period, for the line of a closed one. */
+  conguaglioHref?: (label: string) => string;
 }
 
 function fillMonths(

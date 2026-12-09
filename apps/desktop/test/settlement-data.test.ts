@@ -10,7 +10,7 @@ import {
   saveBillsFolder,
 } from '@bollette/core';
 import type { Cents, CloseMissing, ClosePeriodResult, ExcelInput, YearMonth } from '@bollette/core';
-import { undoAutomatic } from '../src/notifications';
+import { recentOperations, renderNotifications, undoAutomatic } from '../src/notifications';
 import {
   closeLines,
   closeOutcome,
@@ -247,6 +247,70 @@ describe('loadSettlementData', () => {
     expect(closed.status).toBe('closed');
     expect(await undoAutomatic(store, op.id, io)).toBe('refused-tenant-payment');
     expect(await store.readJson(recordPath('payment', payment.id))).toEqual(payment);
+  });
+
+  it('review I3: «Annulla» is off in Notifiche for what a closing counted, with its line', async () => {
+    const payment = (id: string) => ({
+      id,
+      v: 1,
+      rev: 1,
+      apartmentId: 'a1',
+      tenantId: 't1',
+      date: '2026-10-05',
+      amount: -1000,
+      confirmed: true,
+      kind: 'conguaglio',
+      forMonth: '2026-09',
+      source: 'manual',
+    });
+    const write = (id: string) =>
+      commitChange(
+        store,
+        {
+          profileId: 'u-1',
+          kind: 'outgoing.tenant',
+          summary: `Uscita ${id}`,
+          changes: [{ path: recordPath('payment', id), before: undefined, after: payment(id) }],
+        },
+        io.clock,
+        io.newId,
+      );
+    await write('pay-before');
+    const query = { apartmentId: 'a1', periodLabel: '2025-26' };
+    expect((await closePeriod(store, query, 'u-1', io.clock, io.newId)).status).toBe('closed');
+    // After the closing: new, it counts in the supplementary settlement, and is free.
+    await write('pay-after');
+    const operations = await recentOperations(store);
+    const row = (summary: string) => operations.find((o) => o.summary === summary);
+    expect(row('Uscita pay-before')?.locked).toEqual({
+      apartmentId: 'a1',
+      apartmentName: expect.any(String) as string,
+      label: '2025-26',
+    });
+    expect(row('Uscita pay-after')?.locked).toBeUndefined();
+    const outlet = document.createElement('div');
+    const onUndo = vi.fn();
+    renderNotifications(outlet, {
+      operations,
+      onUndo,
+      toast: vi.fn(),
+      conguaglioHref: (apartmentId, label) => `#/${apartmentId}/conguaglio/${label}`,
+    });
+    const undo = (summary: string) =>
+      outlet.querySelector<HTMLButtonElement>(`button[aria-label="Annulla: ${summary}"]`);
+    expect(undo('Uscita pay-before')?.getAttribute('aria-disabled')).toBe('true');
+    expect(undo('Uscita pay-before')?.getAttribute('aria-describedby')).toBe(
+      'periodo-chiuso-a1-2025-26',
+    );
+    undo('Uscita pay-before')?.click();
+    expect(onUndo).not.toHaveBeenCalled();
+    expect(undo('Uscita pay-after')?.getAttribute('aria-disabled')).toBeNull();
+    const line = outlet.querySelector('#periodo-chiuso-a1-2025-26');
+    expect(line?.textContent).toContain('Il conguaglio 2025-26 di ');
+    expect(line?.textContent).toContain(
+      ' è chiuso: per cambiare quello che contava riaprilo dal Conguaglio 2025-26.',
+    );
+    expect(line?.querySelector('a')?.getAttribute('href')).toBe('#/a1/conguaglio/2025-26');
   });
 
   it('follows the closing: steps and marks; paid and state as the Excel', async () => {

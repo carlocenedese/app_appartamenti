@@ -13,6 +13,7 @@ import {
   loadAll,
   recordManualPayment,
 } from '@bollette/core';
+import { closedLocks, lockOf } from './closed-lock';
 import type { Cents, ISODate, Store, YearMonth } from '@bollette/core';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 
@@ -32,6 +33,8 @@ export interface RentPayment {
   amount: Cents;
   /** On a movement of a statement, which more payments may share. */
   onMovement: boolean;
+  /** Review I3: the closed period that counted it; read only until that is reopened. */
+  locked?: string;
 }
 
 export interface PaymentsData {
@@ -43,10 +46,11 @@ export async function loadPayments(
   store: Store,
   query: { apartmentId: string; today: ISODate },
 ): Promise<PaymentsData> {
-  const [tenants, tenancies, payments] = await Promise.all([
+  const [tenants, tenancies, payments, locks] = await Promise.all([
     loadAll(store, 'tenant', TenantSchema),
     loadAll(store, 'tenancy', TenancySchema),
     loadAll(store, 'payment', PaymentSchema),
+    closedLocks(store),
   ]);
   // A rent may be paid ahead: a year of months for a stay without an end.
   const far = addMonths(query.today.slice(0, 7) as YearMonth, 12);
@@ -68,14 +72,22 @@ export async function loadPayments(
         (p) =>
           p.apartmentId === query.apartmentId && p.confirmed && p.kind === 'canone' && p.amount > 0,
       )
-      .map((p) => ({
-        id: p.id,
-        tenantId: p.tenantId,
-        month: p.forMonth ?? (p.date.slice(0, 7) as YearMonth),
-        date: p.date,
-        amount: p.amount,
-        onMovement: p.transactionId !== undefined,
-      }))
+      .map((p) => {
+        const month = p.forMonth ?? (p.date.slice(0, 7) as YearMonth);
+        const locked = lockOf(locks, query.apartmentId, `payment/${p.id}`, {
+          from: month,
+          to: month,
+        });
+        return {
+          id: p.id,
+          tenantId: p.tenantId,
+          month,
+          date: p.date,
+          amount: p.amount,
+          onMovement: p.transactionId !== undefined,
+          ...(locked === undefined ? {} : { locked }),
+        };
+      })
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1)),
   };
 }

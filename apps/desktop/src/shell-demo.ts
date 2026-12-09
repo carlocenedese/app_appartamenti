@@ -1077,6 +1077,8 @@ export async function showShellDemo(): Promise<void> {
     return {
       ...(await loadPayments(read ?? io.store, { apartmentId, today })),
       today,
+      conguaglioHref: (label) =>
+        routeHash({ page: 'appartamento', apartmentId, tab: 'conguaglio', period: label }),
       actions: {
         register: (payment) => registerPayment(io, apartmentId, payment, now().today as ISODate),
         correct: (input) => correctRent(io, input),
@@ -2341,6 +2343,8 @@ export async function showShellDemo(): Promise<void> {
                   },
                 }),
             ...(updates === undefined ? {} : { updates }),
+            conguaglioHref: (apartmentId, label) =>
+              routeHash({ page: 'appartamento', apartmentId, tab: 'conguaglio', period: label }),
           });
           if (from === undefined) return;
           // The keyboard goes on from the first row added.

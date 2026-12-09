@@ -31,21 +31,31 @@ export async function closedLocks(store: Store): Promise<ClosedLock[]> {
 }
 
 /**
- * The label of the live closing of `apartmentId` that counted the record `ref` (`<kind>/<id>`),
- * else `undefined`. shortcut: a closing without `inputs` (written before plan 20) locks every
- * record whose `months` touch it, a late one too; such closings are no longer written.
+ * The live closing that counted the record `ref` (`<kind>/<id>`), of `apartmentId` when given.
+ * shortcut: a closing without `inputs` (written before plan 20) locks every record whose `months`
+ * touch it, a late one too; such closings are no longer written.
  */
+export function findLock(
+  locks: readonly ClosedLock[],
+  apartmentId: string | undefined,
+  ref: string,
+  months?: { from: string; to: string },
+): ClosedLock | undefined {
+  return locks.find(
+    (l) =>
+      (apartmentId === undefined || l.apartmentId === apartmentId) &&
+      (l.inputs === undefined
+        ? months !== undefined && months.from <= l.to && months.to >= l.from
+        : l.inputs.has(ref)),
+  );
+}
+
+/** The label of `findLock`, else `undefined`. */
 export function lockOf(
   locks: readonly ClosedLock[],
   apartmentId: string,
   ref: string,
   months?: { from: string; to: string },
 ): string | undefined {
-  return locks.find(
-    (l) =>
-      l.apartmentId === apartmentId &&
-      (l.inputs === undefined
-        ? months !== undefined && months.from <= l.to && months.to >= l.from
-        : l.inputs.has(ref)),
-  )?.label;
+  return findLock(locks, apartmentId, ref, months)?.label;
 }

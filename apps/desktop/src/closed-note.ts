@@ -5,27 +5,33 @@
  */
 import { el } from './view-util';
 
-/** The id of the line of the closed period `label`, for `aria-describedby`. */
-export const lockId = (label: string): string => `periodo-chiuso-${label}`;
+/**
+ * The id of the line of the closed period `label`, for `aria-describedby`; `apartmentId` on a
+ * page of several apartments (Notifiche), where two may share a label.
+ */
+export const lockId = (label: string, apartmentId?: string): string =>
+  `periodo-chiuso-${apartmentId === undefined ? '' : `${apartmentId}-`}${label}`;
 
 /**
  * The line of the closed period `label`. `shown`: it is the period on screen («Periodo
- * chiuso …»); `href`: the address of its «Conguaglio», absent with the invented data.
+ * chiuso …»); `href`: the address of its «Conguaglio», absent with the invented data; `of`: its
+ * apartment, on a page of several.
  */
 export function closedNote(
   label: string,
   className: string,
   href?: (label: string) => string,
   shown = false,
+  of?: { id: string; name: string },
 ): HTMLElement {
   const p = el('p', `page-note closed-note ${className}`);
-  p.id = lockId(label);
+  p.id = lockId(label, of?.id);
   const glyph = el('span', 'icon icon-info');
   glyph.setAttribute('aria-hidden', 'true');
   const [before, link] = shown
     ? ['Periodo chiuso: per cambiarlo riaprilo dal ', 'Conguaglio']
     : [
-        `Il conguaglio ${label} è chiuso: per cambiare quello che contava riaprilo dal `,
+        `Il conguaglio ${label}${of === undefined ? '' : ` di ${of.name}`} è chiuso: per cambiare quello che contava riaprilo dal `,
         `Conguaglio ${label}`,
       ];
   p.append(glyph, before);
@@ -53,10 +59,14 @@ export function closedNotes(
  * `node` turned off by the closed period `label`: a copy without its actions (a clone keeps no
  * listener), `aria-disabled`, described by the line of the period.
  */
-export function lockedButton<T extends HTMLElement>(node: T, label: string): T {
+export function lockedButton<T extends HTMLElement>(
+  node: T,
+  label: string,
+  apartmentId?: string,
+): T {
   const off = node.cloneNode(true) as T;
   off.setAttribute('aria-disabled', 'true');
-  off.setAttribute('aria-describedby', lockId(label));
+  off.setAttribute('aria-describedby', lockId(label, apartmentId));
   off.classList.add('is-locked');
   return off;
 }
