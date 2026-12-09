@@ -679,7 +679,9 @@ export async function undoAutomatic(
     // Not its PDF there, or nothing, or (R502) another file at the place a bill recorded before
     // plan 80 names: the PDF may never have left Da_smistare.
     if (moved === 'not-the-file' || moved === 'missing' || moved === 'file-exists') {
-      return (await holdsFile(store, inbox, fileHash)) ? 'undone' : 'undone-not-moved';
+      if (!(await holdsFile(store, inbox, fileHash))) return 'undone-not-moved';
+      // Review M6: back in Da_smistare already; its copies stay all the same.
+      return copies ? 'undone-copies-left' : 'undone';
     }
     return moved === 'reserved-left' ? 'undone-empty-left' : 'undone-not-moved';
   } catch {

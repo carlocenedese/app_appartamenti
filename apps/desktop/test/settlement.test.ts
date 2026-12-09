@@ -547,6 +547,10 @@ describe('renderSettlement', () => {
     expect(texts('.reopen-panel h2')).toEqual(['Riaprire il conguaglio · Annualità 2025-26?']);
     expect(document.activeElement).toBe(outlet.querySelector('.reopen-panel h2'));
     expect(texts('.reopen-panel label')).toEqual(['Motivo *']);
+    // Review M5: the closing named is the one shown, not today's.
+    expect(texts('.reopen-panel .close-panel-text')[0]).toContain(
+      'La chiusura del 12/10/2026 resta nello storico',
+    );
     expect(button('Riapri il conguaglio').disabled).toBe(true);
     const reason = outlet.querySelector<HTMLInputElement>('#riapertura-motivo');
     if (reason === null) throw new Error('no reason');
@@ -571,6 +575,11 @@ describe('renderSettlement', () => {
     );
     expect(actions.reload).not.toHaveBeenCalled();
     expect(confirm?.disabled).toBe(false);
+    // Review M4: the refusal stays in the panel, and the focus goes back to the button.
+    expect(texts('.reopen-panel .reopen-problem')).toEqual([
+      'Il conguaglio non è chiuso: non c’è niente da riaprire.',
+    ]);
+    expect(document.activeElement).toBe(confirm);
     confirm?.click();
     await flush();
     expect(actions.toast).toHaveBeenLastCalledWith(

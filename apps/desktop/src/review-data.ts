@@ -17,8 +17,8 @@ import {
   undoOperation,
 } from '@bollette/core';
 import type { BillCorrections, ExtractionResult, ProposalCheck } from '@bollette/core';
-import { samePeriodOf } from './bill-add-data';
-import { billFiling, inboxFolders, writeCopies } from './bills-folder-data';
+import { COPY_MISSING, samePeriodOf } from './bill-add-data';
+import { billFiling, inboxFolders, skippedYearsText, writeCopies } from './bills-folder-data';
 import type { InboxStore } from './inbox';
 import { isTari } from './review-model';
 
@@ -212,11 +212,14 @@ export async function confirmDoc(
     result.ids.includes(b.id),
   );
   const apartmentName = apartment?.name ?? '';
-  const warning = bill === undefined ? '' : await samePeriodOf(store, bill);
-  const said = warning === '' ? {} : { warning };
+  const warnings = [bill === undefined ? '' : await samePeriodOf(store, bill)];
+  const said = () => {
+    const warning = warnings.filter((w) => w !== '').join(' ');
+    return warning === '' ? {} : { warning };
+  };
   const pdf = apartment === undefined || bill === undefined ? undefined : billPdf(apartment, bill);
   if (pdf === undefined || bill?.fileDocument !== undefined) {
-    return { status: 'saved', apartmentName, moved: false, ...said };
+    return { status: 'saved', apartmentName, moved: false, ...said() };
   }
   // Plan 88: a copy for each other lease year first; one that fails undoes it all (R505).
   if (
@@ -224,16 +227,22 @@ export async function confirmDoc(
     bill?.filePath !== undefined &&
     !(await writeCopies(store, place, bill.filePath, doc.bytes, pdf.fileHash))
   ) {
-    await undoOperation(store, result.operationId, io.profileId, io.clock, io.newId);
-    return { status: 'not-copied' };
+    try {
+      await undoOperation(store, result.operationId, io.profileId, io.clock, io.newId);
+      return { status: 'not-copied' };
+    } catch {
+      // Review I1: the undo failed too; the bill stays, filed as usual, the missing copy said.
+      warnings.push(`Attenzione: ${COPY_MISSING}`);
+    }
   }
+  if (place !== undefined) warnings.push(skippedYearsText(place.skipped));
   let moved = false;
   try {
     moved = (await store.moveFiled(doc.path, pdf.filed, pdf.fileHash)) === 'moved';
   } catch {
     // Registered all the same: the screen says the PDF stayed in Da_smistare.
   }
-  return { status: 'saved', apartmentName, moved, ...said };
+  return { status: 'saved', apartmentName, moved, ...said() };
 }
 
 /** «Non è una bolletta». */

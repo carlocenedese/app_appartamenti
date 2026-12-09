@@ -20,6 +20,7 @@ import type { PeriodChoice } from './settlement-data';
 import { billsFolderField } from './rent-folder';
 import type { RentFolderActions } from './rent-folder';
 import type { FiledDocument } from './open-file';
+import { closedNote, closedNotes as lockNotes, lockedButton } from './closed-note';
 import { button, day, el, monthName, monthOnly } from './view-util';
 
 export type BillsState =
@@ -157,15 +158,7 @@ function crossingText(row: BillRow): string | undefined {
     : `A cavallo: ${formatEuro(crossing.inPeriod)} in questo periodo`;
 }
 
-/** The id of the line «Periodo chiuso» that the buttons turned off point at. */
-const CLOSED_NOTE = 'bollette-periodo-chiuso';
-
-function rowOf(
-  row: BillRow,
-  openDocument?: OpenDocument,
-  add?: BillsAdd,
-  closed = false,
-): HTMLElement {
+function rowOf(row: BillRow, openDocument?: OpenDocument, add?: BillsAdd): HTMLElement {
   const tr = el('tr');
   const what = el('td');
   const cell = el('span', 'bill-cell');
@@ -188,12 +181,8 @@ function rowOf(
     const pick = button('Collega il PDF', () => link(row));
     pick.className = 'btn-link';
     pick.setAttribute('aria-label', `Collega il PDF: ${billTitle(row)}`);
-    // Plan 88 (answer 7): a closed period is read only until it is reopened.
-    if (closed) {
-      pick.disabled = true;
-      pick.setAttribute('aria-describedby', CLOSED_NOTE);
-    }
-    text.append(pick);
+    // Plan 88 (answer 7), review M2: what a closing counted is read only until it is reopened.
+    text.append(row.locked === undefined ? pick : lockedButton(pick, row.locked));
   }
   cell.append(categoryIcon(row.category), text);
   what.append(cell);
@@ -242,7 +231,7 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
     const rows = list.rows.filter(
       (r) => (category === '' || r.category === category) && (state === '' || r.state === state),
     );
-    body.replaceChildren(...rows.map((r) => rowOf(r, openDocument, add, list.closed === true)));
+    body.replaceChildren(...rows.map((r) => rowOf(r, openDocument, add)));
     shown.textContent = count(rows.length);
     wrap.hidden = rows.length === 0;
     empty.hidden = rows.length > 0;
@@ -316,9 +305,8 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
  */
 function closedNotes(state: Extract<BillsState, { kind: 'ready' }>): HTMLElement[] {
   const { list, conguaglioHref: href, late = [] } = state;
-  const note = (id: string | undefined, before: string, label: string, link: string) => {
+  const note = (before: string, label: string, link: string) => {
     const p = el('p', 'page-note bills-closed-note');
-    if (id !== undefined) p.id = id;
     const glyph = el('span', 'icon icon-info');
     glyph.setAttribute('aria-hidden', 'true');
     p.append(glyph, before);
@@ -331,15 +319,13 @@ function closedNotes(state: Extract<BillsState, { kind: 'ready' }>): HTMLElement
     return p;
   };
   const notes: HTMLElement[] = [];
-  if (list.closed === true) {
-    notes.push(
-      note(CLOSED_NOTE, 'Periodo chiuso: per cambiarlo riaprilo dal ', list.label, 'Conguaglio'),
-    );
-  }
+  if (list.closed === true) notes.push(closedNote(list.label, 'bills-closed-note', href, true));
+  // Review M2: a bill a cavallo counted by another closed period.
+  const others = list.rows.map((r) => (r.locked === list.label ? undefined : r.locked));
+  notes.push(...lockNotes(others, 'bills-closed-note', href));
   for (const label of late.filter((l) => l !== list.label || list.closed !== true)) {
     notes.push(
       note(
-        undefined,
         `Il conguaglio ${label} è chiuso: la bolletta aggiunta conta nel suo conguaglio supplementare. Per riaprirlo: `,
         label,
         `Conguaglio ${label}`,

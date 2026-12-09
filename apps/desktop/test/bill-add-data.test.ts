@@ -124,6 +124,73 @@ describe('plan 88: a bill a cavallo, a copy in the year folder of each annualit�
     expect(fs.files.has(`${ROOT}/${BILLS}/01.2026-2027/${name}`)).toBe(true);
   });
 
+  it('review I1: an undo that fails keeps the bill and says the copy is missing', async () => {
+    const write = store.writeNewFile.bind(store);
+    const json = store.writeJsonAtomic.bind(store);
+    let broken = false;
+    store.writeNewFile = (path, bytes) => {
+      if (!path.includes('2025-2026')) return write(path, bytes);
+      broken = true;
+      return Promise.resolve('bad-default-folder');
+    };
+    store.writeJsonAtomic = (path, value) => {
+      if (!broken) return json(path, value);
+      broken = false;
+      return Promise.reject(new Error('disco non scrivibile'));
+    };
+    const saved = await addBill(io(), 'apt-1', across, pdf('%PDF a cavallo'));
+    expect(saved.ok).toBe(true);
+    expect(saved.text).toContain(
+      'Bolletta aggiunta con il suo PDF, ma la copia per un’altra annualità non è stata fatta: copiala tu nella cartella di quell’annualità.',
+    );
+    expect(await bills()).toHaveLength(1);
+  });
+
+  it('review I1: a failed undo after the main copy failed says the PDF is not there', async () => {
+    const json = store.writeJsonAtomic.bind(store);
+    let broken = false;
+    store.writeNewFile = () => {
+      broken = true;
+      return Promise.resolve('bad-default-folder');
+    };
+    store.writeJsonAtomic = (path, value) => {
+      if (!broken) return json(path, value);
+      broken = false;
+      return Promise.reject(new Error('disco non scrivibile'));
+    };
+    expect(await addBill(io(), 'apt-1', across, pdf('%PDF a cavallo'))).toEqual({
+      ok: false,
+      text: 'Robin non ha potuto copiare il PDF né togliere la bolletta: la bolletta è salvata ma il suo PDF non è nella cartella delle bollette. Annullala da Notifiche e riprova.',
+    });
+  });
+
+  it('review I2: copies only into lease years a settlement period or a folder covers', async () => {
+    const tenYears: ManualBill = {
+      ...fields,
+      periodStart: isoDate('2016-01-01'),
+      periodEnd: isoDate('2026-10-31'),
+    };
+    fs.dirs.add(`${ROOT}/${BILLS}/2019-2020`);
+    const saved = await addBill(io(), 'apt-1', tenYears, pdf('%PDF dieci anni'));
+    expect(saved.ok).toBe(true);
+    expect(saved.text).toContain(
+      'Nessuna copia nelle annualità 2015-2016, 2016-2017, 2017-2018, 2018-2019, 2020-2021, 2021-2022, 2022-2023, 2023-2024, 2024-2025: nessun periodo di conguaglio le copre e non hanno una cartella.',
+    );
+    const years = [...fs.files.keys()]
+      .filter((f) => f.startsWith(`${ROOT}/${BILLS}/`))
+      .map((f) => f.slice(`${ROOT}/${BILLS}/`.length).split('/')[0]);
+    expect(years.sort()).toEqual(['01.2025-2026', '01.2026-2027', '2019-2020']);
+  });
+
+  it('review M1: no second copy when the same PDF is in the year folder by another name', async () => {
+    fs.put(
+      `${ROOT}/${BILLS}/01.2025-2026/02.Elettricità/luce settembre.pdf`,
+      pdf('%PDF a cavallo').bytes,
+    );
+    expect((await addBill(io(), 'apt-1', across, pdf('%PDF a cavallo'))).ok).toBe(true);
+    expect(fs.files.has(older)).toBe(false);
+  });
+
   it('«Collega il PDF» copies into each annualità too', async () => {
     await addBill(io(), 'apt-1', across);
     const [bill] = await bills();

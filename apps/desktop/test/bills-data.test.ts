@@ -221,6 +221,35 @@ describe('loadBillsData', () => {
     expect((await loaded()).closed).toBe(true);
   });
 
+  it('review M2: a bill counted by a live closing is locked by its label; a late one is not', async () => {
+    bill('b1', { fileHash: undefined, filePath: undefined });
+    bill('b2', { fileHash: undefined, filePath: undefined });
+    const close = (extra: Record<string, unknown> = {}) =>
+      put('periodClose', {
+        id: 'chiusura-a1-2026-27',
+        apartmentId: 'a1',
+        periodLabel: '2026-27',
+        from: '2026-10',
+        to: '2027-09',
+        closedAt: '2026-11-13T10:00:00.000Z',
+        engineVersion: '0.1.0',
+        snapshot: { tenants: [], emptyBeds: 0 },
+        inputs: ['bill/b1'],
+        ...extra,
+      });
+    close();
+    expect((await loaded()).rows.map((r) => [r.id, r.locked])).toEqual([
+      ['b1', '2026-27'],
+      ['b2', undefined],
+    ]);
+    // Reopened: nothing is locked.
+    close({ reopened: { on: '2026-11-14', reason: 'Correzione' } });
+    expect((await loaded()).rows.map((r) => r.locked)).toEqual([undefined, undefined]);
+    // shortcut: a closing without `inputs` (before plan 20) locks every bill its months touch.
+    close({ inputs: undefined });
+    expect((await loaded()).rows.map((r) => r.locked)).toEqual(['2026-27', '2026-27']);
+  });
+
   it('plan 88: a bill of two periods is in both, a cavallo, and its two shares make its total', async () => {
     put('contract', {
       id: 'c1',

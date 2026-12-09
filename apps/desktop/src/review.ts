@@ -6,6 +6,7 @@
  */
 import type { BillCorrections } from '@bollette/core';
 import type { PdfRenderer } from './pdf-view';
+import { NOT_ALL_COPIED } from './bill-add-data';
 import type { ConfirmResult, ReviewDoc } from './review-data';
 import {
   CATEGORY_LABELS,
@@ -16,10 +17,6 @@ import {
 } from './review-model';
 import type { FieldName, ReviewField } from './review-model';
 import { el } from './view-util';
-
-/** Plan 88: a copy for another lease year failed, and nothing was saved (R505). */
-const NOT_ALL_COPIED =
-  'Robin non ha potuto copiare il PDF nella cartella di ogni annualità della bolletta: niente è stato salvato. Le copie già fatte restano nella cartella delle bollette: toglile tu se non servono.';
 
 export interface ReviewInput {
   docs: readonly ReviewDoc[];

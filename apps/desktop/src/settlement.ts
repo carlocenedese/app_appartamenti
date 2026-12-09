@@ -289,6 +289,7 @@ function reopenPanel(state: Ready, onCancel: () => void): HTMLElement {
   const { view, actions } = state;
   const shown = state.periods.find((p) => p.label === view.label);
   const periodLabel = shown === undefined ? `conguaglio ${view.label}` : periodName(shown);
+  const closedOn = 'closedOn' in view.step ? view.step.closedOn : undefined;
   const panel = el('section', 'card settle-panel reopen-panel');
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-labelledby', 'riapertura-titolo');
@@ -312,7 +313,17 @@ function reopenPanel(state: Ready, onCancel: () => void): HTMLElement {
   confirm.type = 'submit';
   const buttons = el('div', 'review-actions');
   buttons.append(cancel, confirm);
-  form.append(wrap, buttons);
+  // Review M4: a refusal stays in the panel, not only in the toast.
+  const problem = el('p', 'banner-error reopen-problem');
+  problem.hidden = true;
+  problem.setAttribute('role', 'alert');
+  const refused = (text: string): void => {
+    problem.textContent = text;
+    problem.hidden = false;
+    confirm.disabled = cancel.disabled = false;
+    confirm.focus();
+  };
+  form.append(wrap, problem, buttons);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const text = read();
@@ -325,11 +336,12 @@ function reopenPanel(state: Ready, onCancel: () => void): HTMLElement {
       (outcome) => {
         actions.toast(outcome.text);
         if (outcome.ok) actions.reload();
-        else confirm.disabled = cancel.disabled = false;
+        else refused(outcome.text);
       },
       () => {
-        confirm.disabled = cancel.disabled = false;
-        actions.toast('Non è stato possibile completare. Riprova tra poco.');
+        const text = 'Non è stato possibile completare. Riprova tra poco.';
+        actions.toast(text);
+        refused(text);
       },
     );
   });
@@ -341,7 +353,7 @@ function reopenPanel(state: Ready, onCancel: () => void): HTMLElement {
     el(
       'p',
       'close-panel-text',
-      'Il calcolo torna provvisorio e i dati del periodo si possono di nuovo cambiare. La chiusura di oggi resta nello storico, con i segni di invio e di saldo; quando lo chiudi di nuovo, Robin fissa un calcolo nuovo.',
+      `Il calcolo torna provvisorio e i dati del periodo si possono di nuovo cambiare. ${closedOn === undefined ? 'La chiusura' : `La chiusura del ${day(closedOn)}`} resta nello storico, con i segni di invio e di saldo; quando lo chiudi di nuovo, Robin fissa un calcolo nuovo.`,
     ),
     form,
   );

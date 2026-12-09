@@ -4,6 +4,7 @@
  */
 import {
   ApartmentSchema,
+  ContractSchema,
   ModuleTemplateSchema,
   annualitaFolder,
   annualitaFolders,
@@ -15,8 +16,10 @@ import {
   freeFilePath,
   holdsFile,
   isoDate,
+  lastDayOfMonth,
   loadAll,
   saveBillsFolder,
+  settlementPeriods,
   typeFolderFor,
   yearFolderFor,
 } from '@bollette/core';
@@ -120,7 +123,7 @@ export async function billFiling(
   corrections?: BillCorrections,
   /** The bills folder already looked up by the caller, not read again. */
   known?: { bills: BillsFolder | undefined },
-): Promise<(BillFiling & { copies: string[] }) | undefined> {
+): Promise<(BillFiling & { copies: string[]; skipped: string[] }) | undefined> {
   const when = billFilingDate(reading, corrections);
   if (when === undefined) return undefined;
   const place = await billPlace(store, apartment, when, known);
@@ -138,7 +141,7 @@ export async function billPlace(
   apartment: Pick<Apartment, 'id' | 'annualitaStart'>,
   when: { date: ISODate; category: string; period?: { start: ISODate; end: ISODate } },
   known?: { bills: BillsFolder | undefined },
-): Promise<(Omit<BillFiling, 'inbox'> & { copies: string[] }) | undefined> {
+): Promise<(Omit<BillFiling, 'inbox'> & { copies: string[]; skipped: string[] }) | undefined> {
   const bills = known === undefined ? await billsFolderOf(store, apartment.id) : known.bills;
   if (bills?.there !== true) return undefined;
   const years =
@@ -146,14 +149,56 @@ export async function billPlace(
       ? [annualitaFolder(when.date, apartment.annualitaStart)]
       : annualitaFolders(when.period.start, when.period.end, apartment.annualitaStart);
   const names = await usableFolders(store, bills.path);
+  // Review I2: a copy only for a lease year a settlement period covers or that has a folder, so
+  // a mistyped year never makes a folder for each year in between (Robin never deletes them).
+  const covered = years.length > 1 ? await coveredYears(store, apartment) : new Set<string>();
   const dirs: string[] = [];
-  for (const annualita of years) {
+  const skipped: string[] = [];
+  for (const [i, annualita] of years.entries()) {
     const year = yearFolderFor(names, annualita);
+    const last = i === years.length - 1;
+    if (!last && !covered.has(annualita) && !names.includes(year)) {
+      skipped.push(annualita);
+      continue;
+    }
     const type = typeFolderFor(await usableFolders(store, `${bills.path}/${year}`), when.category);
     dirs.push(type === undefined ? year : `${year}/${type}`);
   }
   const unique = [...new Set(dirs)];
-  return { folder: bills.path, dir: unique.at(-1) ?? '', copies: unique.slice(0, -1) };
+  return { folder: bills.path, dir: unique.at(-1) ?? '', copies: unique.slice(0, -1), skipped };
+}
+
+/** Review I2: the lease years the settlement periods of the apartment's live contracts cover. */
+async function coveredYears(
+  store: Store,
+  apartment: Pick<Apartment, 'id' | 'annualitaStart'>,
+): Promise<Set<string>> {
+  const years = new Set<string>();
+  for (const contract of (await loadAll(store, 'contract', ContractSchema)).records) {
+    if (contract.apartmentId !== apartment.id) continue;
+    let periods;
+    try {
+      periods = settlementPeriods(contract, apartment.annualitaStart);
+    } catch {
+      // A contract the settlement cannot read covers nothing.
+      continue;
+    }
+    for (const p of periods) {
+      const from = isoDate(`${p.from}-01`);
+      for (const y of annualitaFolders(from, lastDayOfMonth(p.to), apartment.annualitaStart)) {
+        years.add(y);
+      }
+    }
+  }
+  return years;
+}
+
+/** Review I2: the lease years left without a copy, in words; `''` when none. */
+export function skippedYearsText(years: readonly string[]): string {
+  if (years.length === 0) return '';
+  return years.length === 1
+    ? `Nessuna copia nell’annualità ${years.join('')}: nessun periodo di conguaglio la copre e non ha una cartella.`
+    : `Nessuna copia nelle annualità ${years.join(', ')}: nessun periodo di conguaglio le copre e non hanno una cartella.`;
 }
 
 /**
@@ -171,6 +216,18 @@ export async function writeCopies(
 ): Promise<boolean> {
   const name = filePath.split('/').pop() ?? filePath;
   for (const dir of place.copies) {
+    // Review M1: the same PDF already in the folder by another name is not copied again.
+    // shortcut: hashes every PDF of the folder; upgrade (sizes first) if a folder grows large.
+    const here = `${place.folder}/${dir}`;
+    let found = false;
+    for (const other of await store.list(here).catch(() => [] as string[])) {
+      if (!/\.pdf$/iu.test(other)) continue;
+      if (await holdsFile(store, `${here}/${other}`, fileHash)) {
+        found = true;
+        break;
+      }
+    }
+    if (found) continue;
     // The apartment is only for its own folder, never used with `folder`.
     const free = await freeFilePath(
       store,

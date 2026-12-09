@@ -20,7 +20,13 @@ import {
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
 import { samePeriodOf } from './bill-add-data';
-import { billFiling, billsFolderOf, inboxFolders, writeCopies } from './bills-folder-data';
+import {
+  billFiling,
+  billsFolderOf,
+  inboxFolders,
+  skippedYearsText,
+  writeCopies,
+} from './bills-folder-data';
 import type { TauriStore } from './tauri-store';
 import { day } from './view-util';
 
@@ -61,6 +67,10 @@ export interface RegisteredByItself {
   emptyFileAt?: string;
   /** Plan 87: a bill of the same type and period was already there. */
   samePeriod?: true;
+  /** Review I1: a copy for another lease year failed and so did the undo: the bill stays. */
+  copyMissing?: true;
+  /** Review I2: the lease years left without a copy (no settlement period, no folder). */
+  skippedYears?: string[];
 }
 
 export interface InboxReport {
@@ -189,21 +199,28 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
             : billPdf(apartment, bill);
         // Plan 88: a copy for each other lease year first, while the PDF is still here; one that
         // fails undoes the registration (R505), and the PDF waits in Da_smistare for a person.
+        let copyMissing = false;
         if (
           pdf !== undefined &&
           place !== undefined &&
           bill?.filePath !== undefined &&
           !(await writeCopies(store, place, bill.filePath, bytes, pdf.fileHash))
         ) {
-          await undoOperation(
-            store,
-            imported.operationId,
-            input.profileId,
-            input.clock,
-            input.newId,
-          );
-          report.skipped.push({ file: name, why: 'not-copied' });
-          continue;
+          try {
+            await undoOperation(
+              store,
+              imported.operationId,
+              input.profileId,
+              input.clock,
+              input.newId,
+            );
+            report.skipped.push({ file: name, why: 'not-copied' });
+            continue;
+          } catch {
+            // Review I1: the undo failed too; the bill stays, filed as usual, and the missing
+            // copy is said.
+            copyMissing = true;
+          }
         }
         const entry: RegisteredByItself = {
           apartmentName: apartment.name,
@@ -214,6 +231,10 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
           operationId: imported.operationId,
         };
         if (bill !== undefined && (await samePeriodOf(store, bill)) !== '') entry.samePeriod = true;
+        if (copyMissing) entry.copyMissing = true;
+        if (pdf !== undefined && place !== undefined && place.skipped.length > 0) {
+          entry.skippedYears = place.skipped;
+        }
         report.registered.push(entry);
         if (pdf === undefined) continue;
         const { filed } = pdf;
@@ -234,6 +255,8 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
   }
   return true;
 }
+
+const lowerFirst = (text: string): string => text.charAt(0).toLocaleLowerCase('it') + text.slice(1);
 
 /**
  * The message after the reading, or nothing to say: how many were registered by Robin itself,
@@ -274,6 +297,16 @@ export function inboxMessage(result: InboxResult): string | undefined {
         .map((r) => `${r.what} (${r.apartmentName})`)
         .join(', ')}: controlla in Bollette.`,
     );
+  }
+  const missing = result.registered.filter((r) => r.copyMissing === true).length;
+  if (missing > 0) {
+    sentences.push(
+      `La copia del PDF per un’altra annualità non è stata fatta per ${missing === 1 ? 'una bolletta' : `${String(missing)} bollette`}: copiala tu nella cartella di quell’annualità.`,
+    );
+  }
+  for (const r of result.registered) {
+    const text = skippedYearsText(r.skippedYears ?? []);
+    if (text !== '') sentences.push(`Per la ${r.what} (${r.apartmentName}): ${lowerFirst(text)}`);
   }
   if (result.status === 'refused') {
     sentences.push(

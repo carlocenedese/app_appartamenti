@@ -23,6 +23,7 @@ import {
   loadExcelInput,
   monthsInPeriod,
 } from '@bollette/core';
+import { closedLocks, lockOf } from './closed-lock';
 import type {
   Bill,
   Cents,
@@ -74,6 +75,8 @@ export interface BillRow {
    * period when the core counts it (`excelItems`, «Bolletta a cavallo»).
    */
   crossing?: { inPeriod?: Cents };
+  /** Review M2: the closed period that counted it; read only until that is reopened. */
+  locked?: string;
 }
 
 export interface BillsList {
@@ -86,7 +89,7 @@ export interface BillsList {
   total: { amount: Cents; count: number };
   counted: { amount: Cents; count: number };
   waiting: { amount: Cents; count: number };
-  /** Plan 88: the period is closed now (answer 7 of user1: its bills are read only). */
+  /** Plan 88: the period is closed now (answer 7 of user1: the bills it counted are read only). */
   closed?: true;
 }
 
@@ -251,15 +254,18 @@ export async function loadBillsData(
       };
     }
     const list = billsList(loaded.input, calcConguaglio(loaded.input));
-    const closed = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records.some(
-      (c) =>
-        c.apartmentId === query.apartmentId &&
-        c.periodLabel === query.periodLabel &&
-        isLiveClose(c),
+    const locks = await closedLocks(store);
+    const closed = locks.some(
+      (c) => c.apartmentId === query.apartmentId && c.label === query.periodLabel,
     );
+    // Review M2: a bill is read only when a live closing counted it, in any period it shows in.
+    const rows = list.rows.map((r) => {
+      const locked = lockOf(locks, query.apartmentId, `bill/${r.id}`, r);
+      return locked === undefined ? r : { ...r, locked };
+    });
     return {
       status: 'loaded',
-      list: closed ? { ...list, closed: true } : list,
+      list: closed ? { ...list, rows, closed: true } : { ...list, rows },
       periods: await apartmentPeriods(store, query.apartmentId),
     };
   } catch (error) {
