@@ -479,7 +479,15 @@ export interface SettlementIo {
 }
 
 /** What an action did, in words for the screen (never the core's text, R386). */
-export type ActionOutcome = { ok: true; text: string } | { ok: false; text: string };
+/** `undo`: the operations written, oldest first, that the message offers to undo (R518). */
+export type ActionOutcome =
+  { ok: true; text: string; undo?: readonly string[] } | { ok: false; text: string };
+
+/** The operation a write of the core made, for «Annulla» in its message (R518). */
+export const undoOf = (result: object): { undo?: readonly string[] } =>
+  'operationId' in result && typeof result.operationId === 'string'
+    ? { undo: [result.operationId] }
+    : {};
 
 type MarkRefusal = Extract<MarkCloseResult, { status: 'refused' }>['reason'];
 const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';

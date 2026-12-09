@@ -6,6 +6,8 @@
  * the commercialista; each is one action of the frame, said by a toast. Under the table (plan 53)
  * the «Tasse» debits of the year, each assigned to cedolare or registro in parts.
  */
+import { told } from './toast';
+import type { Toast } from './toast';
 import { formatEuro } from '@bollette/core';
 import type { Cents, TaxReason, TaxRowState, TaxVoice } from '@bollette/core';
 import { legendHeader } from './apartments';
@@ -59,7 +61,7 @@ export interface TaxActions {
   /** «Togli» (plan 63): the debit is to assign again. */
   unassign: (debit: TaxDebit) => Promise<ActionOutcome>;
   exportFile: () => Promise<ActionOutcome>;
-  toast: (text: string) => void;
+  toast: Toast;
   /** Reads the page again after a write. */
   reload: () => void;
 }
@@ -193,7 +195,7 @@ function act(
     button.disabled = true;
     void run().then(
       (outcome) => {
-        actions.toast(outcome.text);
+        told(actions.toast, outcome.text, outcome.ok ? outcome.undo : undefined);
         if (outcome.ok && reload) actions.reload();
         button.disabled = false;
       },
@@ -770,7 +772,7 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
           (outcome) => {
             copy.disabled = false;
             if (outcome.replaces === undefined) {
-              state.actions.toast(outcome.text);
+              told(state.actions.toast, outcome.text, outcome.ok ? outcome.undo : undefined);
               if (outcome.ok) state.actions.reload();
               return;
             }

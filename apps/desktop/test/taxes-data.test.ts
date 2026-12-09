@@ -269,7 +269,7 @@ describe('loadTaxes', () => {
         voce: 'tari',
         changes: [{ ...A1, amount: 0 as never }],
       }),
-    ).toEqual({ ok: true, text: 'Stima salvata. Si annulla da Notifiche.' });
+    ).toMatchObject({ ok: true, text: 'Stima salvata. Si annulla da Notifiche.' });
     // Zero is an estimate: the voce is compared.
     expect([(await tari(0))?.estimate, (await tari(0))?.estimates]).toEqual([0, { a1: 0 }]);
     expect(
@@ -310,7 +310,10 @@ describe('loadTaxes', () => {
         changes: [{ ...A1, ...(amount === undefined ? {} : { amount: amount as never }) }],
       });
     await write(12000);
-    expect(await write()).toEqual({ ok: true, text: 'Stima tolta. Si annulla da Notifiche.' });
+    expect(await write()).toMatchObject({
+      ok: true,
+      text: 'Stima tolta. Si annulla da Notifiche.',
+    });
     expect((await tari(0))?.estimates).toEqual({});
     expect(await write()).toEqual({ ok: false, text: 'Nessuna stima cambiata.' });
     // One operation of the estimates (plan 84): its own words in Notifiche.
@@ -347,7 +350,7 @@ describe('loadTaxes', () => {
           { ...A3, amount: 3000 as never },
         ],
       }),
-    ).toEqual({ ok: true, text: 'Stime cambiate: 2. Si annullano insieme da Notifiche.' });
+    ).toMatchObject({ ok: true, text: 'Stime cambiate: 2. Si annullano insieme da Notifiche.' });
     expect((await tari(0))?.estimates).toEqual({ a1: 7000, a3: 3000 });
     const ops = (await recentOperations(store)).filter((o) => o.undoable);
     expect(ops).toHaveLength(1);
@@ -454,14 +457,14 @@ describe('loadTaxes', () => {
       voce: 'tari' as const,
       note: 'Avviso atteso.',
     };
-    expect(await confirmDifference(io(), input)).toEqual({
+    expect(await confirmDifference(io(), input)).toMatchObject({
       ok: true,
       text: 'Differenza confermata. Si annulla da Notifiche.',
     });
     expect((await tari(0))?.state).toBe('confermata');
     // «Cambia la nota» (plan 84, #55): the same write, its own words; the row reads the new note.
     const change = { ...input, note: 'Commissione della banca.', change: true };
-    expect(await confirmDifference(io(), change)).toEqual({
+    expect(await confirmDifference(io(), change)).toMatchObject({
       ok: true,
       text: 'Nota cambiata. Si annulla da Notifiche.',
     });

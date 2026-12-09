@@ -79,7 +79,7 @@ describe('a new apartment on the folder (plan 57)', () => {
   it('writes the apartment, the contract and the tenants, and every screen reads it', async () => {
     const t = await openTrialFolder();
     const before = await counts(t);
-    expect(await createApartment(io(t), flat())).toEqual({
+    expect(await createApartment(io(t), flat())).toMatchObject({
       ok: true,
       text: 'Casa nuova è nel gruppo. Si annulla da Notifiche.',
     });

@@ -141,15 +141,14 @@ export async function undoable(
   };
   try {
     if (await writesBlocked(store)) return { ok: false, text: CHECK };
-    return {
-      ok: true,
-      text: await body(
-        (id) => written.push(id),
-        () => {
-          writing = true;
-        },
-      ),
-    };
+    const text = await body(
+      (id) => written.push(id),
+      () => {
+        writing = true;
+      },
+    );
+    // R518: the message offers «Annulla» for what was written.
+    return written.length === 0 ? { ok: true, text } : { ok: true, text, undo: [...written] };
   } catch (error) {
     if (error instanceof Refusal) return refused(error.message);
     // Which closed periods to reopen first, by the apartment's name (R1-I4: never the core's text).

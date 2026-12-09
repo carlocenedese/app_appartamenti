@@ -348,7 +348,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     const [row] = (await rowsOf()).rows;
     if (row === undefined) throw new Error('no row');
     expect(row.state).toBe('in-ritardo');
-    expect(await markPayablePaid(io, row.id, isoDate('2026-11-20'))).toEqual({
+    expect(await markPayablePaid(io, row.id, isoDate('2026-11-20'))).toMatchObject({
       ok: true,
       text: 'Voce segnata pagata. Si annulla da Notifiche.',
     });
@@ -605,7 +605,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
       ok: false,
       text: STALE,
     });
-    expect(await assignF24(io, { ...rate, transactionId: 'tx-1', index: 1 })).toEqual({
+    expect(await assignF24(io, { ...rate, transactionId: 'tx-1', index: 1 })).toMatchObject({
       ok: true,
       text: 'F24 assegnato alla rata. Si annulla da Notifiche.',
     });

@@ -394,7 +394,7 @@ describe('the balance of a folder and a repayment by hand (plan 46)', () => {
   });
 
   it('a repayment from the account of who owes brings the pair to zero', async () => {
-    expect(await recordRepayment(io, REPAY)).toEqual({
+    expect(await recordRepayment(io, REPAY)).toMatchObject({
       ok: true,
       text: 'Restituzione registrata. Si annulla da Notifiche.',
     });

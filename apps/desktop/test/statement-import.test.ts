@@ -88,7 +88,7 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
       apartmentId: flat.id,
       iban: ibanEndingWith('123456'),
     });
-    expect(out).toEqual({
+    expect(out).toMatchObject({
       ok: true,
       text: 'Estratto importato: 3 movimenti nuovi. Il file è in Riservato_proprietari. Si annulla da Notifiche.',
     });
@@ -114,7 +114,7 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
     const november = file({ ...statement('000000123456', 2), v: 1 }, 'novembre.xlsx');
     november.bytes = new TextEncoder().encode('altro file');
     const again = await importStatementFile(io(t), november);
-    expect(again).toEqual({
+    expect(again).toMatchObject({
       ok: true,
       text: 'Estratto importato: 0 movimenti nuovi, 2 già importati. In Riservato_proprietari c’è già un file con il suo nome: lì non è stato copiato. Si annulla da Notifiche.',
     });
@@ -302,7 +302,7 @@ describe('reading the names of movements imported before (R492)', () => {
       t.newId,
     );
     expect(await namesToFill(t.store)).toBe(2);
-    expect(await fillNames(io(t))).toEqual({
+    expect(await fillNames(io(t))).toMatchObject({
       ok: true,
       text: 'Robin ha letto il nome in 2 movimenti: Annulla in Notifiche.',
     });

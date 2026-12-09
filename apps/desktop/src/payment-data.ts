@@ -16,6 +16,7 @@ import {
 import { closedLocks, lockOf } from './closed-lock';
 import { closedPeriodText } from './view-util';
 import type { Cents, ISODate, Store, YearMonth } from '@bollette/core';
+import { undoOf } from './settlement-data';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 
 /** Who a rent can be of, with the months of their stays, latest first. */
@@ -137,7 +138,7 @@ async function outcome(
     const result = await write;
     return result.status === 'refused'
       ? { ok: false, text: REFUSED[result.reason ?? ''] ?? AGAIN }
-      : { ok: true, text: `${done} Si annulla da Notifiche.` };
+      : { ok: true, text: `${done} Si annulla da Notifiche.`, ...undoOf(result) };
   } catch (error) {
     if (error instanceof ClosedPeriodError) {
       return { ok: false, text: closedPeriodText(error.periodLabels) };

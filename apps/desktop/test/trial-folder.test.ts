@@ -191,7 +191,7 @@ describe('the trial folder of the browser (plan 45)', () => {
         chosen: months.proposed,
         rememberPayer: false,
       }),
-    ).toEqual({ status: 'done' });
+    ).toMatchObject({ status: 'done' });
     expect(await stateOf()).toBe('paid');
   });
 
@@ -287,7 +287,7 @@ describe('the trial folder of the browser (plan 45)', () => {
       -10000,
     ]);
     expect(await owed()).toBe(46304);
-    expect(await confirmGiro(io(t), row, { purpose: 'saldo', rememberPair: false })).toEqual({
+    expect(await confirmGiro(io(t), row, { purpose: 'saldo', rememberPair: false })).toMatchObject({
       status: 'done',
     });
     expect(await owed()).toBe(36304);
@@ -327,7 +327,7 @@ describe('the trial folder of the browser (plan 45)', () => {
         rememberRule: false,
         f24: false,
       }),
-    ).toEqual({ status: 'done' });
+    ).toMatchObject({ status: 'done' });
     expect((await pair())[1]).toEqual([
       'Vicolo del Pozzo 7',
       'Via dei Tigli 4',
@@ -361,7 +361,7 @@ describe('the trial folder of the browser (plan 45)', () => {
         kind: 'conguaglio',
         month,
       }),
-    ).toEqual({ status: 'done' });
+    ).toMatchObject({ status: 'done' });
     expect(await outgoing()).toBeUndefined();
     expect(await assessFolder(t.store)).toEqual([]);
     const [op] = (await recentOperations(t.store)).filter((o) => o.undoable);
@@ -437,7 +437,7 @@ describe('the trial folder of the browser (plan 45)', () => {
         voce: 'tari',
         note: 'Conguaglio dell’anno prima.',
       }),
-    ).toEqual({ ok: true, text: 'Differenza confermata. Si annulla da Notifiche.' });
+    ).toMatchObject({ ok: true, text: 'Differenza confermata. Si annulla da Notifiche.' });
     expect([(await tari())?.state, (await tari())?.difference]).toEqual(['confermata', 1104]);
     // Another estimate: another difference, and the confirmation of the old one no longer holds.
     const before = (await tari())?.estimates['demo-3'];
@@ -447,7 +447,7 @@ describe('the trial folder of the browser (plan 45)', () => {
         voce: 'tari',
         changes: [{ apartmentId: 'demo-3', apartment: 'Vicolo del Pozzo 7', amount: 100 as never }],
       }),
-    ).toEqual({ ok: true, text: 'Stima salvata. Si annulla da Notifiche.' });
+    ).toMatchObject({ ok: true, text: 'Stima salvata. Si annulla da Notifiche.' });
     expect((await tari())?.state).toBe('discrepanza');
     expect(await assessFolder(t.store)).toEqual([]);
     const [estimate, confirmation] = (await recentOperations(t.store)).filter((o) => o.undoable);
@@ -517,7 +517,7 @@ describe('the trial folder of the browser (plan 45)', () => {
         rememberRule: false,
         f24: true,
       }),
-    ).toEqual({ status: 'done' });
+    ).toMatchObject({ status: 'done' });
     expect((await data()).f24s).toEqual([
       {
         transactionId: 'tx-idraulico',
@@ -534,7 +534,7 @@ describe('the trial folder of the browser (plan 45)', () => {
       text: 'I dati sono cambiati: riapri «Scadenze e pagamenti» e riprova.',
     });
     expect((await rate())?.check).toBeUndefined();
-    expect(await assignF24(io(t), input)).toEqual({
+    expect(await assignF24(io(t), input)).toMatchObject({
       ok: true,
       text: 'F24 assegnato alla rata. Si annulla da Notifiche.',
     });
@@ -592,7 +592,7 @@ describe('the trial folder of the browser (plan 45)', () => {
         rememberRule: false,
         f24: false,
       }),
-    ).toEqual({ status: 'done' });
+    ).toMatchObject({ status: 'done' });
     // The core cannot tell what it pays: the three voci it could be are to verify.
     expect(await waiting()).toEqual([['tx-idraulico', []]]);
     for (const voce of ['cedolare', 'imu', 'registro']) {
@@ -631,7 +631,7 @@ describe('the trial folder of the browser (plan 45)', () => {
     });
     const paidBefore = (await row('cedolare'))?.paid ?? 0;
     const parts = [part('cedolare', '2026', 9000), part('registro', '2025', 3000)];
-    expect(await assignTaxParts(io(t), { ...input, parts })).toEqual({
+    expect(await assignTaxParts(io(t), { ...input, parts })).toMatchObject({
       ok: true,
       text: 'Uscita assegnata. Si annulla da Notifiche.',
     });
@@ -693,7 +693,7 @@ describe('the trial folder of the browser (plan 45)', () => {
       ok: false,
       text: 'Le parti devono fare meno di € 412,00: il resto dell’F24 paga la rata dell’IMU.',
     });
-    expect(await assignTaxParts(io(t), { ...input, parts: part(1200) })).toEqual({
+    expect(await assignTaxParts(io(t), { ...input, parts: part(1200) })).toMatchObject({
       ok: true,
       text: 'Uscita assegnata. Si annulla da Notifiche.',
     });

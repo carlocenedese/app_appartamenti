@@ -204,6 +204,7 @@ import { loadSettingsPage, saveImuTolerance, saveRate, saveThresholds } from './
 import type { SettingsData } from './settings-data';
 import { renderAppearanceCard, watchTheme } from './theme';
 import { createToaster } from './toast';
+import type { Toast } from './toast';
 import { el } from './view-util';
 
 type Loaded = Extract<HomeData, { status: 'loaded' }>;
@@ -525,7 +526,21 @@ export async function showShellDemo(): Promise<void> {
   let reasons: ReadOnlyReason[] = [];
   let assessFailed = false;
   const toastHost = el('div');
-  const toast = createToaster(toastHost);
+  const showToast = createToaster(toastHost);
+  // R518 (answer 26): the message of an operation just made offers «Annulla» for it, with the
+  // undo of Notifiche; only with a folder and a user, where Notifiche can undo.
+  let undoInToast: ((ids: readonly string[]) => void) | undefined;
+  const toast: Toast = (text, ids) =>
+    showToast(
+      text,
+      ids === undefined || ids.length === 0 || undoInToast === undefined
+        ? undefined
+        : {
+            label: 'Annulla',
+            ariaLabel: 'Annulla l’operazione appena fatta',
+            run: () => undoInToast?.(ids),
+          },
+    );
   // Assesses the folder and the data again, then redraws (after a repair or a choice).
   const recheck = (): void => load(true);
   let source = (): Promise<HomeData> => Promise.resolve(DEMO);
@@ -637,6 +652,15 @@ export async function showShellDemo(): Promise<void> {
     if (userId !== undefined) {
       const who = { profileId: userId, clock, newId };
       undo = (id) => notes.undoAutomatic(store, id, who);
+      // Newest first, as Notifiche asks; it stops at the first refusal and says it.
+      undoInToast = (ids) =>
+        void notes.undoAll(undo, ids).then(
+          ({ text, wrote }) => {
+            if (wrote) load();
+            showToast(text);
+          },
+          () => showToast('Non è stato possibile annullare. Riprova tra poco.'),
+        );
       purpose = (id, to) => notes.changeTransferPurpose(store, id, to, who);
       const { readInbox } = await import('./inbox');
       const review = await import('./review-data');
@@ -2242,7 +2266,7 @@ export async function showShellDemo(): Promise<void> {
         onConfirmTransfer: (row, choice) => m.confirmGiro(io, row, choice),
         onConfirmExpense: (row, choice) => m.confirmExpense(io, row, choice),
         onConfirmTenant: (row, choice) => m.confirmTenantPayment(io, row, choice),
-        onExclude: (ids, reason) => m.excludeAll(io, ids, reason),
+        onExclude: (ids, reason, wrote) => m.excludeAll(io, ids, reason, wrote),
         toast,
         onDone: () => {
           movementsFocus = true;

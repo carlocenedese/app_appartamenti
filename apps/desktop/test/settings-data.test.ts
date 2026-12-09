@@ -159,7 +159,7 @@ describe('settings data (plan 55)', () => {
   });
 
   it('saves the tolerance, gives it back to the value of the start, and Notifiche undoes it', async () => {
-    expect(await saveImuTolerance(io, 250)).toEqual({
+    expect(await saveImuTolerance(io, 250)).toMatchObject({
       ok: true,
       text: 'Tolleranza salvata. Si annulla da Notifiche.',
     });

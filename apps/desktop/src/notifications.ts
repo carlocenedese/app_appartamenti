@@ -48,6 +48,11 @@ import { el } from './view-util';
 
 /** The kinds of the operations of what the core registered by itself. */
 const AUTO = new Set(['bill.register-auto', 'instalment.register-auto']);
+/**
+ * A bill registered from its PDF: by itself, or confirmed by a person in «Da rivedere ·
+ * Documenti» (R518, answer 26: «Annulla» in its message); undone the same way, its PDF back.
+ */
+const REGISTERED = new Set([...AUTO, 'bill.register', 'instalment.register']);
 /** The automatic runs of the reconciliation (plan 34), shown as done by Robin. */
 const RECONCILE_RUNS = new Set([
   'match.reconcile',
@@ -322,7 +327,8 @@ export async function recentOperations(
               ? runRecords(operation, written).some(
                   (id) => live.has(id) && latest.get(recordPath(written, id))?.id === operation.id,
                 )
-              : AUTO.has(operation.kind) && ids.some((id) => id !== undefined && live.has(id)),
+              : REGISTERED.has(operation.kind) &&
+                ids.some((id) => id !== undefined && live.has(id)),
       };
     });
 }
@@ -668,7 +674,7 @@ export async function undoAutomatic(
     }
     return made ? 'undone-new' : 'undone-change';
   }
-  if (operation === undefined || !AUTO.has(operation.kind)) return 'refused';
+  if (operation === undefined || !REGISTERED.has(operation.kind)) return 'refused';
   type After = { id?: string; fileHash?: string; fileDocument?: { pages: [number, number] } };
   const liveIds = new Set(
     [
@@ -890,6 +896,24 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   refused:
     'Non si può annullare: forse un pagamento è già collegato a questa bolletta, o la cartella va riparata.',
 };
+
+/**
+ * «Annulla» in the message of an action (R518, answer 26): its operations, newest first, with the
+ * undo of Notifiche; it stops at the first refusal. What to say, and whether something changed.
+ */
+export async function undoAll(
+  undo: (id: string) => Promise<UndoAutomaticResult>,
+  ids: readonly string[],
+): Promise<{ text: string; wrote: boolean }> {
+  let said: UndoAutomaticResult = 'refused';
+  let wrote = false;
+  for (const id of [...ids].reverse()) {
+    said = await undo(id);
+    if (!undoWrote(said)) break;
+    wrote = true;
+  }
+  return { text: UNDO_TEXT[said], wrote };
+}
 
 /** The journal writes dates as `YYYY-MM-DD`; the screen as `gg/mm/aaaa` (REGOLE §5). */
 export const screenDates = (text: string): string =>

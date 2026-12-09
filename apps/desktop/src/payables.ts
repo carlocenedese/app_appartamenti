@@ -4,6 +4,8 @@
  * state of each item is the core's. The items typed by hand are added, changed, marked paid and
  * repeated from here, each in the house panel («Segna un saldo», settlement.ts).
  */
+import { told } from './toast';
+import type { Toast } from './toast';
 import { formatEuro } from '@bollette/core';
 import type { Cents, ISODate, PayableItemKind, PayableKind } from '@bollette/core';
 import { legendHeader } from './apartments';
@@ -52,7 +54,7 @@ export interface PayableActions {
     year: string;
     index: number;
   }) => Promise<ActionOutcome>;
-  toast: (text: string) => void;
+  toast: Toast;
   /** Reads the page again after a write. */
   reload: () => void;
 }
@@ -372,7 +374,7 @@ export function formPanel(input: {
     busy(true);
     void write.then(
       (outcome) => {
-        input.actions.toast(outcome.text);
+        told(input.actions.toast, outcome.text, outcome.ok ? outcome.undo : undefined);
         if (outcome.ok) input.actions.reload();
         else busy(false);
       },

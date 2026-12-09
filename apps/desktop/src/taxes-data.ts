@@ -33,6 +33,7 @@ import type {
   TaxVoice,
 } from '@bollette/core';
 import { writeTaxExcel } from './documents';
+import { undoOf } from './settlement-data';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { list } from './view-util';
 
@@ -247,6 +248,7 @@ export async function saveEstimates(
       changed.length === 1
         ? `Stima ${changed.every((c) => c.amount === undefined) ? 'tolta' : 'salvata'}. Si annulla da Notifiche.`
         : `Stime cambiate: ${String(changed.length)}. Si annullano insieme da Notifiche.`,
+    ...undoOf(result),
   };
 }
 
@@ -349,10 +351,14 @@ export async function confirmDifference(
   );
   if (result.status !== 'refused') {
     if (change !== true)
-      return { ok: true, text: 'Differenza confermata. Si annulla da Notifiche.' };
+      return {
+        ok: true,
+        text: 'Differenza confermata. Si annulla da Notifiche.',
+        ...undoOf(result),
+      };
     return result.status === 'unchanged'
       ? { ok: true, text: 'La nota è già questa.' }
-      : { ok: true, text: 'Nota cambiata. Si annulla da Notifiche.' };
+      : { ok: true, text: 'Nota cambiata. Si annulla da Notifiche.', ...undoOf(result) };
   }
   if (result.reason === 'not-confirmed') {
     return { ok: true, text: 'Questa differenza è cambiata: la pagina è aggiornata.' };
@@ -399,7 +405,7 @@ export async function assignTaxParts(
     io.newId,
   );
   if (result.status === 'assigned') {
-    return { ok: true, text: 'Uscita assegnata. Si annulla da Notifiche.' };
+    return { ok: true, text: 'Uscita assegnata. Si annulla da Notifiche.', ...undoOf(result) };
   }
   if (result.status === 'unchanged') {
     return { ok: true, text: 'Questa uscita è già assegnata così.' };

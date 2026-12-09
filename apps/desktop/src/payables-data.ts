@@ -35,6 +35,7 @@ import type {
   SetPayablePaidResult,
   Store,
 } from '@bollette/core';
+import { undoOf } from './settlement-data';
 import type { ActionOutcome } from './settlement-data';
 
 export interface PayableRow {
@@ -345,7 +346,7 @@ export async function markPayablePaid(
   const result = await setPayablePaid(io.store, { payableId: id, date: on }, ...who(io));
   return result.status === 'refused'
     ? refused(result.reason)
-    : { ok: true, text: 'Voce segnata pagata. Si annulla da Notifiche.' };
+    : { ok: true, text: 'Voce segnata pagata. Si annulla da Notifiche.', ...undoOf(result) };
 }
 
 /** «Ripeti»: the item of the year after, with the date (and amount, year) the person typed. */
@@ -432,7 +433,11 @@ export async function assignF24(
     ...who(io),
   );
   if (result.status === 'assigned') {
-    return { ok: true, text: 'F24 assegnato alla rata. Si annulla da Notifiche.' };
+    return {
+      ok: true,
+      text: 'F24 assegnato alla rata. Si annulla da Notifiche.',
+      ...undoOf(result),
+    };
   }
   // True, and the page that offered it is old: it rereads.
   if (result.status === 'unchanged') {

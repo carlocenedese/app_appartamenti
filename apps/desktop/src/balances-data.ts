@@ -35,6 +35,7 @@ import type {
 } from '@bollette/core';
 import { AGAIN } from './payables-data';
 import type { FiledDocument } from './open-file';
+import { undoOf } from './settlement-data';
 import type { ActionOutcome } from './settlement-data';
 
 export interface BalanceLine {
@@ -318,5 +319,5 @@ export async function recordRepayment(
   if (result.status === 'refused') return { ok: false, text: REFUSALS[result.reason] };
   return result.status === 'unchanged'
     ? { ok: false, text: 'Questa restituzione c’è già.' }
-    : { ok: true, text: 'Restituzione registrata. Si annulla da Notifiche.' };
+    : { ok: true, text: 'Restituzione registrata. Si annulla da Notifiche.', ...undoOf(result) };
 }

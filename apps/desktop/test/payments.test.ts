@@ -42,7 +42,7 @@ describe('the rents by hand on the folder (plan 66)', () => {
       amount: 1000 as Cents,
       forMonth: payer?.months.at(-1) as YearMonth,
     };
-    expect(await registerPayment(ioOf(t), FLAT, payment, today)).toEqual({
+    expect(await registerPayment(ioOf(t), FLAT, payment, today)).toMatchObject({
       ok: true,
       text: 'Pagamento registrato. Si annulla da Notifiche.',
     });
@@ -74,10 +74,12 @@ describe('the rents by hand on the folder (plan 66)', () => {
     expect(correction?.summary).toBe('Corretto un pagamento. Motivo: mese sbagliato');
     // As it was seen before the correction: not the one to take off.
     expect((await detachRent(ioOf(t), p, 'non suo')).text).toContain('cambiati');
-    expect(await detachRent(ioOf(t), { ...p, month: other as YearMonth }, 'non suo')).toEqual({
-      ok: true,
-      text: 'Pagamento tolto. Si annulla da Notifiche.',
-    });
+    expect(await detachRent(ioOf(t), { ...p, month: other as YearMonth }, 'non suo')).toMatchObject(
+      {
+        ok: true,
+        text: 'Pagamento tolto. Si annulla da Notifiche.',
+      },
+    );
     const who = { profileId: t.userId, clock: t.clock, newId: t.newId };
     expect(await undoAutomatic(t.store, correction?.id ?? '', who)).toBe('refused-payment');
     expect((await undoLatest(t)).result).toBe('undone-payment');

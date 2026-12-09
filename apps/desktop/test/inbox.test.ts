@@ -581,11 +581,23 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
       apartmentId: 'apt-1',
       corrections: { amount: cents(4700) },
     });
-    expect(result).toEqual({ status: 'saved', apartmentName: 'Appartamento Uno', moved: true });
+    expect(result).toMatchObject({
+      status: 'saved',
+      apartmentName: 'Appartamento Uno',
+      moved: true,
+    });
     expect(fs.files.has(`${INBOX}/dubbio.pdf`)).toBe(false);
     expect(await pendingDocuments(store)).toEqual([]);
     const op = (await readJournal(store)).operations.find((o) => o.kind === 'bill.register');
     expect(op?.reason).toBe('Scritti a mano: importo.');
+    // R518 (answer 26): «Annulla» in its message takes it back as Notifiche does, PDF and all.
+    expect(result.status === 'saved' && result.undo).toEqual([op?.id]);
+    const [row] = await recentOperations(store, 1);
+    expect(row).toMatchObject({ id: op?.id, undoable: true, automatic: false });
+    expect(await undoAutomatic(store, op?.id ?? '', { profileId: 'u-1', clock, newId })).toBe(
+      'undone',
+    );
+    expect(fs.files.has(`${INBOX}/dubbio.pdf`)).toBe(true);
   });
 
   it('warns after a confirmation when a bill of the same type and period is there (plan 87)', async () => {
@@ -594,7 +606,7 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     await run();
     const [doc] = await loadReviewDocs(io());
     if (doc === undefined) throw new Error('no doc');
-    expect(await confirmDoc(io(), doc, { apartmentId: 'apt-1', corrections: {} })).toEqual({
+    expect(await confirmDoc(io(), doc, { apartmentId: 'apt-1', corrections: {} })).toMatchObject({
       status: 'saved',
       apartmentName: 'Appartamento Uno',
       moved: true,

@@ -20,7 +20,7 @@ import {
   saveTenantEdit,
   tenantEditChoices,
 } from '../src/apartment-new-data';
-import { recentOperations, undoAutomatic, undoWrote } from '../src/notifications';
+import { recentOperations, undoAll, undoAutomatic, undoWrote } from '../src/notifications';
 import type { ApartmentEdit, NewApartment } from '../src/apartment-new-data';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
@@ -113,13 +113,30 @@ describe('changing an apartment after it was made (plan 69)', () => {
         },
       }),
     );
-    expect(out).toEqual({ ok: true, text: 'Modifiche salvate. Si annullano da Notifiche.' });
+    expect(out).toMatchObject({ ok: true, text: 'Modifiche salvate. Si annullano da Notifiche.' });
     const [after] = await contractOf(t, id);
     expect(after).toMatchObject({ id: before?.id, type: '3+2', start: '2025-10' });
     const apartment = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(
       (a) => a.id === id,
     );
     expect(apartment?.address).toBe('Indirizzo nuovo');
+    // R518 (answer 26): both writes go with the message; its «Annulla» takes both back.
+    expect(out.ok && out.undo?.length).toBe(2);
+    const back = await undoAll(
+      (op) => undoAutomatic(t.store, op, io(t)),
+      out.ok ? (out.undo ?? []) : [],
+    );
+    expect(back).toEqual({
+      text: 'Annullato: i dati sono tornati com’erano prima, o non ci sono più.',
+      wrote: true,
+    });
+    const [again] = await contractOf(t, id);
+    expect(again).toMatchObject({ type: before?.type, start: before?.start });
+    // Once more: refused, said, nothing written.
+    expect(
+      (await undoAll((op) => undoAutomatic(t.store, op, io(t)), out.ok ? (out.undo ?? []) : []))
+        .wrote,
+    ).toBe(false);
   });
 
   it('says when nothing changed', async () => {
@@ -189,7 +206,7 @@ describe('changing an apartment after it was made (plan 69)', () => {
     });
     const emptied = edit();
     delete emptied.address;
-    expect(await saveApartmentEdit(io(t), id, emptied)).toEqual({
+    expect(await saveApartmentEdit(io(t), id, emptied)).toMatchObject({
       ok: true,
       text: 'Modifiche salvate. Si annullano da Notifiche.',
     });
@@ -320,7 +337,7 @@ describe('a tenant added to a room (plan 69)', () => {
 
   it('writes the person and the stay, tied to the contract of that month', async () => {
     const { t, id } = await withFlat();
-    expect(await addTenant(io(t), id, stay)).toEqual({
+    expect(await addTenant(io(t), id, stay)).toMatchObject({
       ok: true,
       text: 'Persona due è in camera 2. Si annulla da Notifiche.',
     });
@@ -422,7 +439,7 @@ describe('«Modifica» on the page of a tenant (plan 72)', () => {
       deposit: euro(80000),
       card: { taxCode: 'CODICE', idDocument: { number: 'N1', expiresOn: '2030-01-31' as ISODate } },
     });
-    expect(out).toEqual({
+    expect(out).toMatchObject({
       ok: true,
       text: 'Persona uno bis: modifiche salvate. Si annullano da Notifiche.',
     });

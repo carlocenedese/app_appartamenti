@@ -122,7 +122,7 @@ describe('inbox pipeline', () => {
     await dismissDoc(w.io(), doc);
     // The screen never offers this: a dismissed document leaves the list. This pins what the
     // data layer does if a stale screen still calls it.
-    expect(await confirmDoc(w.io(), doc, { apartmentId: 'apt-1', corrections: {} })).toEqual({
+    expect(await confirmDoc(w.io(), doc, { apartmentId: 'apt-1', corrections: {} })).toMatchObject({
       status: 'saved',
       apartmentName: 'Appartamento Uno',
       moved: true,
@@ -306,7 +306,7 @@ describe('movements pipeline', () => {
         chosen: ['2026-09', '2026-10'] as never,
         rememberPayer: true,
       }),
-    ).toEqual({ status: 'done' });
+    ).toMatchObject({ status: 'done' });
 
     await tx(w, 'tx-2', '2026-11-20', 48000, { counterparty: { name: 'Pagante Nuovo' } });
     await tx(w, 'tx-3', '2026-11-21', 48000, { counterparty: { name: 'Pagante Nuovo' } });
@@ -342,7 +342,7 @@ describe('movements pipeline', () => {
         chosen: months.proposed,
         rememberPayer: false,
       }),
-    ).toEqual({ status: 'done' });
+    ).toMatchObject({ status: 'done' });
   });
 
   it('with two tenants a transfer is ambiguous; confirming one pays once and refuses the repeat', async () => {
@@ -363,7 +363,7 @@ describe('movements pipeline', () => {
     expect(months.proposed).toEqual(['2026-09']);
 
     const input = { tenantId: 't-2', chosen: months.proposed, rememberPayer: true };
-    expect(await confirmMonths(w.mio(), row, input)).toEqual({ status: 'done' });
+    expect(await confirmMonths(w.mio(), row, input)).toMatchObject({ status: 'done' });
     const paid = await payments(w);
     expect(paid.every((p) => p.tenantId === 't-2')).toBe(true);
     expect(sum(paid)).toBe(35000);
@@ -406,7 +406,10 @@ describe('movements pipeline', () => {
         chosen: months.proposed,
         rememberPayer: false,
       }),
-    ).toEqual({ status: 'done', warnings: [{ code: 'month-already-paid', month: '2026-09' }] });
+    ).toMatchObject({
+      status: 'done',
+      warnings: [{ code: 'month-already-paid', month: '2026-09' }],
+    });
     expect(sum(await payments(w))).toBe(68000);
 
     expect(
