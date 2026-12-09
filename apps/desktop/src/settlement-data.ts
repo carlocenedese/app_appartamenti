@@ -543,9 +543,9 @@ const BILL_WORDS: Record<Bill['category'], string> = {
 };
 
 const WAITING_WORDS: Record<CloseWaiting, string> = {
-  debit: "in attesa dell'addebito",
-  unverified: 'da verificare (nessun estratto conto la copre)',
-  'amount-differs': 'importo addebitato diverso da quello atteso',
+  debit: 'in attesa di pagamento',
+  unverified: 'da verificare',
+  'amount-differs': 'importo diverso',
   'owner-share': 'la parte della proprietà è maggiore della rata',
   recovery: 'il recupero aspetta il pagamento della rata',
 };
@@ -626,9 +626,11 @@ export async function closeSettlement(
     };
   }
   if (result.reason === 'tari-december-missing') {
+    // R3: a December of the shared TARI notice not debited yet, a line like the others.
     return {
       ok: false,
-      text: `Manca l'addebito dell'avviso TARI di ${monthName(result.month)}: il conguaglio si chiude dopo.`,
+      text: 'Il conguaglio non si può ancora chiudere:',
+      lines: [{ text: `Avviso TARI di ${monthName(result.month)}: in attesa di pagamento.` }],
     };
   }
   if (result.reason !== 'cannot-close') return { ok: false, text: CLOSE_REFUSALS[result.reason] };

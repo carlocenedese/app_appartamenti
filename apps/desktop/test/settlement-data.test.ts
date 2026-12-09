@@ -556,12 +556,25 @@ describe('loadSettlementData', () => {
           target: { tenantId: 't1' },
         },
         {
-          text: "Bolletta dell'acqua dal 01/08/2026 al 31/08/2026: in attesa dell'addebito.",
+          text: "Bolletta dell'acqua dal 01/08/2026 al 31/08/2026: in attesa di pagamento.",
           target: { tab: 'bollette' },
         },
       ],
     });
     expect((await load()).view.step).toEqual({ state: 'provisional' });
+  });
+
+  it('plan 83: the December TARI not debited is a line of the list too (R3)', async () => {
+    put('supply', {
+      id: 'sup-1',
+      label: 'UTENZA-1',
+      apartments: [{ apartmentId: 'a1', weight: 10000 }],
+    });
+    expect(await closeSettlement(io, { apartmentId: 'a1', periodLabel: '2025-26' })).toEqual({
+      ok: false,
+      text: 'Il conguaglio non si può ancora chiudere:',
+      lines: [{ text: 'Avviso TARI di dicembre 2025: in attesa di pagamento.' }],
+    });
   });
 
   it('plan 83: «Chiudi il conguaglio» closes, then says it is closed already', async () => {
@@ -774,7 +787,7 @@ describe('closeLines (plan 83)', () => {
         target: { tenantId: 'x' },
       },
       {
-        text: 'Rata 2 del condominio, scadenza 31/03/2026: importo addebitato diverso da quello atteso.',
+        text: 'Rata 2 del condominio, scadenza 31/03/2026: importo diverso.',
         target: { tab: 'condominio' },
       },
       {
@@ -784,12 +797,12 @@ describe('closeLines (plan 83)', () => {
       {
         text: 'Rata 3 della TARI, scadenza 02/12/2026: il recupero aspetta il pagamento della rata.',
       },
-      { text: "Rata 3 della TARI, scadenza 02/12/2026: in attesa dell'addebito." },
+      { text: 'Rata 3 della TARI, scadenza 02/12/2026: in attesa di pagamento.' },
       {
-        text: 'Una bolletta: da verificare (nessun estratto conto la copre).',
+        text: 'Una bolletta: da verificare.',
         target: { tab: 'bollette' },
       },
-      { text: "Una rata: in attesa dell'addebito." },
+      { text: 'Una rata: in attesa di pagamento.' },
     ]);
   });
 });
