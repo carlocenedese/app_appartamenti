@@ -154,6 +154,27 @@ describe('renderMovements', () => {
     expect(outlet.querySelector('[aria-label="Documento mancante"]')).toBeNull();
   });
 
+  it('says why a fee of a bill of a closed period is not counted (R515, review N2)', () => {
+    const held = [
+      {
+        transactionId: 'tx-fee',
+        apartmentName: 'Appartamento Uno',
+        date: '2026-10-26' as never,
+        amount: -80 as never,
+        description: 'Commissioni E Spese Adue',
+      },
+    ];
+    renderMovements(outlet, { ...input, held });
+    const box = outlet.querySelector('[aria-label="Commissioni di periodi chiusi"]');
+    expect(box?.textContent).toContain(
+      'Commissione di una bolletta di un periodo chiuso: non contata.',
+    );
+    expect(box?.textContent).toContain('26/10/2026 · Appartamento Uno · - € 0,80');
+    expect(box?.querySelectorAll('button')).toHaveLength(0);
+    renderMovements(outlet, input);
+    expect(outlet.querySelector('[aria-label="Commissioni di periodi chiusi"]')).toBeNull();
+  });
+
   it('shows each movement with date, account, amount and Robin’s proposal, one action each', () => {
     draw();
     const rows = [...outlet.querySelectorAll('tbody tr')];

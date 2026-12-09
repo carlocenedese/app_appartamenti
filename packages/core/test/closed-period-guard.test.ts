@@ -75,7 +75,11 @@ async function write(
   );
 }
 
-async function closed(extra: [RecordKind, { id: string } & Record<string, unknown>][] = []) {
+async function closed(
+  extra: [RecordKind, { id: string } & Record<string, unknown>][] = [],
+  settlement = 'annuale',
+  query: { apartmentId: string; periodLabel: string } = QUERY,
+) {
   const store = new MemoryStore();
   await write(store, 'apartment', apartment({ posti: 1 }));
   await write(store, 'contract', {
@@ -86,7 +90,7 @@ async function closed(extra: [RecordKind, { id: string } & Record<string, unknow
     type: '1+1',
     start: '2025-10',
     end: '2027-09',
-    settlement: 'annuale',
+    settlement,
     rent: [{ from: '2025-10', monthlyRent: 45000, monthlyAdvance: 3000 }],
   });
   await write(store, 'tenancy', tenancy('t-a', '2025-10', undefined));
@@ -95,7 +99,7 @@ async function closed(extra: [RecordKind, { id: string } & Record<string, unknow
   await write(store, 'match', match(luglio, 9000));
   for (const m of MONTHS) await write(store, 'payment', payment('t-a', m, 48000));
   for (const [kind, record] of extra) await write(store, kind, record);
-  expect((await closePeriod(store, QUERY, 'p1', clock, ids('c'))).status).toBe('closed');
+  expect((await closePeriod(store, query, 'p1', clock, ids('c'))).status).toBe('closed');
   return store;
 }
 
@@ -110,6 +114,49 @@ const one = async <T extends { id: string }>(
   } & Record<string, unknown>;
 
 describe('closed period guard (F5)', () => {
+  it('refuses to change the settlement of a contract with a closed period (R515)', async () => {
+    const store = await closed();
+    const contract = await one(store, 'contract', ContractSchema, 'ctr');
+    const attempt = () =>
+      write(store, 'contract', { ...contract, settlement: 'trimestrale' }, contract, later, 'm');
+    await expect(attempt()).rejects.toThrow(ClosedPeriodError);
+    await expect(attempt()).rejects.toThrow(
+      /periodo di conguaglio 2025-26 .* è chiuso: il conguaglio del contratto \(_app\/dati\/contract\/ctr\.json\) non si cambia/,
+    );
+    // Review M2: reopening would leave the closing without its period; never advised here.
+    await expect(attempt()).rejects.not.toThrow(/riapri/);
+  });
+
+  it('accepts a new commission of a bill counted, for the supplementary settlement (R515)', async () => {
+    const store = await closed();
+    const fee = match(luglio, 80, {
+      part: 'commission',
+      transactionId: 'tx-fee',
+      by: 'auto',
+    });
+    await expect(write(store, 'match', fee, undefined, later, 'fee')).resolves.toMatchObject({
+      kind: 'test.seed',
+    });
+  });
+
+  it('closes a quarter and guards it like a lease year (R515)', async () => {
+    const label = '2025-26, 4° trimestre';
+    const store = await closed([], 'trimestrale', { apartmentId: 'apt', periodLabel: label });
+    const close = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records[0];
+    expect(close).toMatchObject({ periodLabel: label, from: '2026-07', to: '2026-09' });
+    const counted = await one(store, 'bill', BillSchema, 'b-lug');
+    const attempt = () => write(store, 'bill', { ...counted, amount: 9100 }, counted, later, 'fix');
+    await expect(attempt()).rejects.toThrow(new RegExp(`${label}.*riapri il periodo`));
+    // A month of another quarter is not guarded: its payment can go.
+    const october = (await loadAll(store, 'payment', PaymentSchema)).records.find(
+      (p) => p.forMonth === '2025-10' || p.date.startsWith('2025-10'),
+    );
+    if (october === undefined) throw new Error('payment');
+    await expect(write(store, 'payment', undefined, october, later, 'del')).resolves.toMatchObject({
+      kind: 'test.seed',
+    });
+  });
+
   it('refuses to delete a payment of the period, naming it, until the period is reopened', async () => {
     const store = await closed();
     const first = (await loadAll(store, 'payment', PaymentSchema)).records[0];

@@ -39,7 +39,13 @@
     }
   },
   "f24Pattern": "^Pagamento Delega F24\\b",
+  "descriptionDispCode": "[Cc][Oo][Dd]\\.? ?[Dd][Ii][Ss][Pp]\\.? ?([0-9A-Za-z]+)",
+  "directDebitFee": 80,
   "counterparty": {
-    "name": "^(?:Bonifico (?:istantaneo )?disposto da|(?:Bonifico|Addebito diretto) disposto a favore di) (.+?)(?: MANDATO | - |$)"
+    "name": "^(?:Bonifico (?:istantaneo )?disposto da|(?:Bonifico|Addebito diretto) disposto a favore di) (.+?)(?: MANDATO | - |$)",
+    "nameColumn": {
+      "column": "Operazione",
+      "pattern": "^(?:Bonifico (?:istantaneo )?disposto da|(?:Bonifico|Addebito diretto) disposto a favore di) (.+?)(?: MANDATO |$)"
+    }
   }
 }

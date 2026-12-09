@@ -76,6 +76,7 @@ export function periodCell(periods: Periods): [string, string][] {
       return [p.label, ''];
     }
     if (p.settlement === 'intero-contratto') return [`Contratto ${title(p)}`, span(p) ?? ''];
+    if (p.settlement !== 'annuale') return [p.label, span(p) ?? '']; // R515: the label says it
     // The last day from the calendar of the core: no `Date`, the same in every time zone.
     const last = Number(lastDayOfMonth(p.to).slice(8));
     return [`Annualità ${title(p)}`, `1 ${monthOnly(p.from)} – ${String(last)} ${monthOnly(p.to)}`];

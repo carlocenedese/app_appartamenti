@@ -17,6 +17,7 @@ import {
   loadPeriodClosing,
   readJournal,
   recordPath,
+  saveContract,
   tariDecembers,
   undoOperation,
 } from '../src/index';
@@ -71,10 +72,10 @@ async function put(
   );
 }
 
-async function setUp(months = MONTHS) {
+async function setUp(months = MONTHS, settlement = 'annuale') {
   const store = new MemoryStore();
   await put(store, 'apartment', apartment({ posti: 1 }));
-  await put(store, 'contract', contract);
+  await put(store, 'contract', { ...contract, settlement });
   await put(store, 'tenancy', tenancy('t-a', '2025-10', undefined));
   await put(store, 'tenant', { id: 't-a', v: 1, rev: 1, name: 'Nome Inventato' });
   await put(store, 'bill', luglio);
@@ -162,6 +163,60 @@ describe('closePeriod and loadPeriodClosing (R5)', () => {
       changed: true,
       unassignedDelta: 0,
       tenants: [{ tenantId: 't-a', delta: 9000, departed: false, action: 'da-pagare' }],
+    });
+  });
+
+  it('R515: a late bill after closing a quarter gives the supplementary of that quarter', async () => {
+    const store = await setUp(MONTHS, 'trimestrale');
+    await put(store, 'contract', {
+      ...contract,
+      id: 'ctr-2',
+      start: '2026-10',
+      end: '2027-09',
+      settlement: 'trimestrale',
+    });
+    const quarter = { ...QUERY, periodLabel: '2025-26, 4° trimestre' };
+    expect(await closePeriod(store, quarter, 'p1', clock, ids('c'))).toMatchObject({
+      status: 'closed',
+      closeId: 'chiusura-apt-2025-26, 4° trimestre',
+    });
+    const [record] = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records;
+    expect([record?.from, record?.to]).toEqual(['2026-07', '2026-09']);
+    const late = bill('b-tardiva', '2026-08-01', '2026-09-30', 6000, {
+      dueDate: isoDate('2026-11-10'),
+    });
+    await put(store, 'bill', late);
+    await put(store, 'match', match(late, 6000));
+    expect(await loadPeriodClosing(store, quarter, isoDate('2026-11-18'))).toMatchObject({
+      status: 'closed',
+      changed: true,
+      tenants: [{ tenantId: 't-a', delta: 6000, departed: false, action: 'da-pagare' }],
+    });
+  });
+
+  it('R515 (review I5): a reopened closing keeps its period: the settlement does not change', async () => {
+    const store = await setUp();
+    await closePeriod(store, QUERY, 'p1', clock, ids('c'));
+    await reopenPeriod(
+      store,
+      { ...QUERY, on: '2026-11-20', reason: 'Motivo di prova' },
+      'p1',
+      clock,
+      ids('r'),
+    );
+    const input = {
+      id: 'ctr',
+      apartmentId: 'apt',
+      type: '1+1' as const,
+      start: yearMonth('2025-10'),
+      end: yearMonth('2026-09'),
+      settlement: 'trimestrale' as const,
+    };
+    expect(await saveContract(store, input, 'p1', clock, ids('s'))).toEqual({
+      status: 'refused',
+      reason: 'period-in-use',
+      periodLabels: ['2025-26'],
+      recordIds: ['periodClose/chiusura-apt-2025-26'],
     });
   });
 

@@ -406,7 +406,12 @@ export function renderBills(
   const label = shownLabel(list.label, list.from, list.to);
   const { periods = [], onPeriod } = state;
   const choosing = periods.length > 1 && onPeriod !== undefined;
-  let chip: HTMLElement = el('p', 'period-chip', `${annual ? 'Annualità' : 'Contratto'} ${label}`);
+  const current = periods.find((p) => p.label === list.label);
+  let chip: HTMLElement = el(
+    'p',
+    'period-chip',
+    current === undefined ? `${annual ? 'Annualità' : 'Contratto'} ${label}` : periodName(current),
+  );
   if (choosing) {
     chip = select(
       'Periodo',

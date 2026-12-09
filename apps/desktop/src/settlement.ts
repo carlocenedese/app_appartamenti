@@ -803,7 +803,7 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
   }
   const { view, periods, actions, apartmentId, apartmentName } = state;
   const current = periods.find((p) => p.label === view.label);
-  const annual = current?.settlement !== 'intero-contratto';
+  const annual = (current?.settlement ?? 'annuale') === 'annuale';
   const bills =
     state.billsPeriod === view.label
       ? routeHash({ page: 'appartamento', apartmentId, tab: 'bollette' })

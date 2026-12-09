@@ -143,6 +143,45 @@ describe('the profile of the bank list of operations', () => {
     ]);
   });
 
+  it('reads a name with « - » whole from the column of the operation (R515)', () => {
+    const row = (operation: string, details: string): StatementCell[] => [
+      d('2026-10-05'),
+      s(operation),
+      s(details),
+      s('Conto di prova'),
+      s('Contabilizzato'),
+      s('Altro'),
+      s('EUR'),
+      n('-1.00'),
+    ];
+    const rows = [
+      row('Bonifico disposto da Rossi - Bianchi Srl', 'COD. DISP. 1 Affitto - ottobre'),
+      row('Addebito diretto disposto a favore di Luce - Gas S.P.A. MANDATO 2C10X', 'Cod. Disp. 4'),
+      row('Commissioni E Spese Adue', 'Cod Disp. 4 Nome Luce - Gas S.p.a.'),
+    ];
+    const t = realShape({ count: n('3') }, 0, rows);
+    const names = (p: BankProfile) =>
+      readStatementTable(t, p).rows.map((r) => r.counterparty?.name);
+    expect(names(real)).toEqual(['Rossi - Bianchi Srl', 'Luce - Gas S.P.A.', undefined]);
+    // A profile without the column keeps reading the description, stopping at « - » (R491).
+    const before = BankProfileSchema.parse({
+      ...real,
+      counterparty: { name: real.counterparty?.name },
+    });
+    expect(names(before)).toEqual(['Rossi', 'Luce', undefined]);
+  });
+
+  it('refuses a name column whose pattern has no group or is not safe', () => {
+    const column = (pattern: string) =>
+      BankProfileSchema.safeParse({
+        ...real,
+        counterparty: { ...real.counterparty, nameColumn: { column: 'Operazione', pattern } },
+      }).success;
+    expect(column('^Bonifico da (.+)$')).toBe(true);
+    expect(column('^Bonifico da .+$')).toBe(false);
+    expect(column('(a+)+')).toBe(false);
+  });
+
   it('has no digits that could be an account, nor a name: only labels and generic patterns', () => {
     const text = JSON.stringify(load('profilo-banca-lista-operazioni.json'));
     expect(text).not.toMatch(/\d{6,}/);

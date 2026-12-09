@@ -38,15 +38,30 @@ export class ClosedPeriodError extends Error {
   /** Every closed period to reopen (a field of the apartment without a date reaches them all). */
   readonly periodLabels: string[];
 
-  /** `others` (a field of the apartment): the message lists every closed period to reopen. */
-  constructor(path: string, apartmentId: string, periodLabel: string, others?: string[]) {
+  /**
+   * `others` (a field of the apartment): the message lists every closed period to reopen.
+   * `settlement` (R515, review M2): the change is the settlement of a contract; reopening would not
+   * help (the closing would keep a period the new settlement no longer has), so the message says so.
+   */
+  constructor(
+    path: string,
+    apartmentId: string,
+    periodLabel: string,
+    others?: string[],
+    settlement = false,
+  ) {
     const labels = [periodLabel, ...(others ?? [])];
     super(
-      others === undefined
+      settlement
         ? `Il periodo di conguaglio ${periodLabel} dell'appartamento ${apartmentId} è chiuso: ` +
+            `il conguaglio del contratto (${path}) non si cambia, perché la chiusura resterebbe ` +
+            'senza il suo periodo. Con periodi chiusi il conguaglio resta quello con cui sono ' +
+            'stati chiusi.'
+        : others === undefined
+          ? `Il periodo di conguaglio ${periodLabel} dell'appartamento ${apartmentId} è chiuso: ` +
             `questa modifica (${path}) cambierebbe ciò che conteneva alla chiusura. Per farla ` +
             'riapri il periodo con il motivo («riapri-periodo»).'
-        : `L'appartamento ${apartmentId} ha periodi di conguaglio chiusi e questa modifica ` +
+          : `L'appartamento ${apartmentId} ha periodi di conguaglio chiusi e questa modifica ` +
             `(${path}) vale per tutti. Per farla riapri con il motivo («riapri-periodo») i ` +
             `periodi chiusi dell'appartamento: ${labels.join(', ')}.`,
     );
@@ -573,6 +588,10 @@ export async function refuseClosedPeriodChanges(
         first.apartmentId,
         first.periodLabel,
         kind === 'apartment' ? others.map((c) => c.periodLabel) : undefined,
+        kind === 'contract' &&
+          isLive(change.before) &&
+          isLive(change.after) &&
+          (change.before as Json).settlement !== (change.after as Json).settlement,
       );
     }
   }

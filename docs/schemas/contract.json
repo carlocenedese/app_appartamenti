@@ -45,6 +45,8 @@
       "type": "string",
       "enum": [
         "annuale",
+        "semestrale",
+        "trimestrale",
         "intero-contratto"
       ]
     },
