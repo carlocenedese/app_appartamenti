@@ -245,6 +245,15 @@ function ready(model: HomeModel): HTMLElement[] {
 
   const apartments = el('section', 'home-apartments');
   apartments.append(el('h2', 'visually-hidden', 'Appartamenti'));
+  if (model.rents !== undefined) {
+    // R518: the count of «Affitti» (every month up to today paid in full), as a link.
+    const rents = el('p', 'home-rents');
+    const link = el('a', '', model.rents.text);
+    link.href = model.rents.href;
+    link.title = 'Ogni mese fino a oggi pagato per intero.';
+    rents.append(link);
+    apartments.append(rents);
+  }
   if (model.cards.length === 0) {
     const empty = el('p', 'muted', 'Non ci sono ancora appartamenti. ');
     const add = el('a', '', 'Vai agli appartamenti');

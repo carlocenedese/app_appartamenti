@@ -63,6 +63,21 @@ describe('saveErrorMessage and a closed period (third review, finding 2; plan 88
       'Il conguaglio 2025-26 è cambiato dopo la riapertura: chiudilo di nuovo con «Chiudi il conguaglio» nella scheda Conguaglio.',
       'Il conguaglio 2025-26 ora non si calcola: correggi prima i dati del periodo.',
     ]);
+    // Re-review 1, N1: a settlement change is never told to reopen (the closing keeps its period).
+    const settlement = new ClosedPeriodError(
+      '_app/dati/contract/c.json',
+      'apt-x',
+      '2025-26',
+      undefined,
+      true,
+    );
+    expect(settlement.settlement).toBe(true);
+    expect(saveErrorMessage(settlement)).toBe(
+      'Il conguaglio 2025-26 è chiuso: con periodi chiusi il conguaglio del contratto resta quello con cui sono stati chiusi.',
+    );
+    expect(closedPeriodText(['2025-26'], 'Appartamento Uno', true)).toBe(
+      'Il conguaglio 2025-26 di Appartamento Uno è chiuso: con periodi chiusi il conguaglio del contratto resta quello con cui sono stati chiusi.',
+    );
     for (const text of [saveErrorMessage(closed), saveErrorMessage(several)]) {
       expect(text).not.toMatch(/apt-x|_app|riapri-periodo/);
     }

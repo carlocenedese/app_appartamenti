@@ -177,6 +177,16 @@
   box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
   animation: toast-in 200ms ease-out;
 }
+/* R518: «Annulla» of the operation just made, the only thing of the message one can click. */
+.toast:has(.toast-action) {
+  pointer-events: auto;
+}
+.toast-action {
+  margin-left: var(--spazio-4);
+  border: 1px solid currentcolor;
+  background: transparent;
+  color: inherit;
+}
 .robin-ok {
   flex: none;
   width: 28px;

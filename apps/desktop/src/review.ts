@@ -16,6 +16,8 @@ import {
   reviewFields,
 } from './review-model';
 import type { FieldName, ReviewField } from './review-model';
+import { told } from './toast';
+import type { Toast } from './toast';
 import { el } from './view-util';
 
 export interface ReviewInput {
@@ -37,7 +39,7 @@ export interface ReviewInput {
     input: { apartmentId: string; corrections: BillCorrections },
   ) => Promise<ConfirmResult>;
   onDismiss: (doc: ReviewDoc) => Promise<boolean>;
-  toast: (text: string) => void;
+  toast: Toast;
   /** Called after a document was confirmed or set aside: the list changes. */
   onDone: () => void;
 }
@@ -495,7 +497,11 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
                 ? `${saved} in ${result.apartmentName}.`
                 : `${saved} in ${result.apartmentName}; il PDF è rimasto in Da_smistare.`;
             // Plan 87: a bill of the same type and period, said and never a block.
-            input.toast(result.warning === undefined ? done : `${done} ${result.warning}`);
+            told(
+              input.toast,
+              result.warning === undefined ? done : `${done} ${result.warning}`,
+              result.undo,
+            );
             input.onDone();
             return;
           }

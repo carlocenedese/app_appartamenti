@@ -126,6 +126,7 @@ describe('inbox pipeline', () => {
       status: 'saved',
       apartmentName: 'Appartamento Uno',
       moved: true,
+      undo: [expect.any(String)],
     });
     expect(await bills(w)).toHaveLength(1);
     expect(w.fs.files.has(`${INBOX}/d.pdf`)).toBe(false);
@@ -306,12 +307,16 @@ describe('movements pipeline', () => {
         chosen: ['2026-09', '2026-10'] as never,
         rememberPayer: true,
       }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
 
     await tx(w, 'tx-2', '2026-11-20', 48000, { counterparty: { name: 'Pagante Nuovo' } });
     await tx(w, 'tx-3', '2026-11-21', 48000, { counterparty: { name: 'Pagante Nuovo' } });
     await stmt(w, ['tx-1', 'tx-2', 'tx-3']);
-    expect(await autoReconcile(w.mio())).toEqual({ matched: 0, paid: 1, other: 0 });
+    expect(await autoReconcile(w.mio())).toEqual({
+      matched: 0,
+      paid: 1,
+      other: 0,
+    });
     const run = must(
       (await recentOperations(w.store)).find((o) => o.automatic && o.undoable),
       'undoable automatic run',
@@ -342,7 +347,7 @@ describe('movements pipeline', () => {
         chosen: months.proposed,
         rememberPayer: false,
       }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
   });
 
   it('with two tenants a transfer is ambiguous; confirming one pays once and refuses the repeat', async () => {
@@ -363,7 +368,10 @@ describe('movements pipeline', () => {
     expect(months.proposed).toEqual(['2026-09']);
 
     const input = { tenantId: 't-2', chosen: months.proposed, rememberPayer: true };
-    expect(await confirmMonths(w.mio(), row, input)).toEqual({ status: 'done' });
+    expect(await confirmMonths(w.mio(), row, input)).toEqual({
+      status: 'done',
+      undo: [expect.any(String)],
+    });
     const paid = await payments(w);
     expect(paid.every((p) => p.tenantId === 't-2')).toBe(true);
     expect(sum(paid)).toBe(35000);
@@ -406,7 +414,11 @@ describe('movements pipeline', () => {
         chosen: months.proposed,
         rememberPayer: false,
       }),
-    ).toEqual({ status: 'done', warnings: [{ code: 'month-already-paid', month: '2026-09' }] });
+    ).toEqual({
+      status: 'done',
+      warnings: [{ code: 'month-already-paid', month: '2026-09' }],
+      undo: [expect.any(String)],
+    });
     expect(sum(await payments(w))).toBe(68000);
 
     expect(

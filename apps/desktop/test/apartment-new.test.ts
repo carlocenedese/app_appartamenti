@@ -8,6 +8,7 @@ import {
   loadAll,
 } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
+import type { PeriodChange } from '../src/apartment-new-data';
 import {
   apartmentEditPanel,
   apartmentPanel,
@@ -82,6 +83,7 @@ describe('a new apartment on the folder (plan 57)', () => {
     expect(await createApartment(io(t), flat())).toEqual({
       ok: true,
       text: 'Casa nuova è nel gruppo. Si annulla da Notifiche.',
+      undo: [expect.any(String), expect.any(String), expect.any(String), expect.any(String)],
     });
     expect(await counts(t)).toEqual({
       ...before,
@@ -354,6 +356,7 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
   });
   const edit = {
     save: vi.fn<ApartmentEditActions['save']>(() => Promise.resolve({ ok: true, text: 'Fatto.' })),
+    check: vi.fn<ApartmentEditActions['check']>(() => Promise.resolve(undefined)),
     toast: vi.fn(),
     reload: vi.fn(),
   };
@@ -415,6 +418,100 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
       rooms: ['camera 1', 'camera 2', 'camera 3'],
       confirmed: true,
     });
+  });
+
+  it('R518: a change of the periods says what depends on them, takes the moves, asks the yes', async () => {
+    const recovery = (id: string, lost: boolean) => ({
+      id,
+      periodLabel: '2026-27',
+      lost,
+      text: `Recupero ${id}`,
+      choices: ['2026-27, 1° semestre', '2026-27, 2° semestre'],
+      ...(lost ? {} : { months: 'da gennaio 2027 a dicembre 2027' }),
+    });
+    const change: PeriodChange = {
+      blocking: false,
+      recoveries: [recovery('r1', true), recovery('r2', false)],
+      closings: [],
+      files: ['Casa/2026-27/Excel/Conguaglio.xlsx'],
+    };
+    edit.check.mockResolvedValue(change);
+    outlet.append(apartmentEditPanel(choices, edit, vi.fn()));
+    const settlement = outlet.querySelector<HTMLSelectElement>('#modifica-conguaglio');
+    if (settlement === null) throw new Error('no field');
+    settlement.value = 'semestrale';
+    button('Salva le modifiche').click();
+    await vi.waitFor(() =>
+      expect(edit.toast).toHaveBeenLastCalledWith(
+        'Guarda cosa dipende dai periodi di prima, poi salva di nuovo.',
+      ),
+    );
+    const box = outlet.querySelector('.period-change');
+    expect(box?.textContent).toContain('Recupero r1 · il periodo non ci sarà più');
+    expect(box?.textContent).toContain(
+      'Recupero r2 · il periodo avrà altri mesi, da gennaio 2027 a dicembre 2027',
+    );
+    expect(box?.textContent).toContain('Restano dove sono, non vengono spostati:');
+    // A choice for each recovery, named by it; its own period is not among the moves.
+    const selects = [...(box?.querySelectorAll('select') ?? [])];
+    expect(selects.map((x) => x.getAttribute('aria-label'))).toEqual([
+      'Nuovo periodo per: Recupero r1',
+      'Nuovo periodo per: Recupero r2',
+    ]);
+    expect([...(selects[1]?.options ?? [])].map((o) => o.textContent)).toEqual([
+      'Resta in «2026-27»',
+      'Sposta in «2026-27, 1° semestre»',
+      'Sposta in «2026-27, 2° semestre»',
+    ]);
+    button('Salva le modifiche').click();
+    await vi.waitFor(() =>
+      expect(edit.toast).toHaveBeenLastCalledWith(
+        'Scegli il periodo nuovo dei recuperi il cui periodo non ci sarà più.',
+      ),
+    );
+    if (selects[0] !== undefined) selects[0].value = '2026-27, 2° semestre';
+    button('Salva le modifiche').click();
+    await vi.waitFor(() =>
+      expect(edit.toast).toHaveBeenLastCalledWith(
+        'Guarda cosa dipende dai periodi di prima e spunta la conferma.',
+      ),
+    );
+    expect(edit.save).not.toHaveBeenCalled();
+    outlet.querySelector<HTMLInputElement>('#modifica-periodi-conferma')?.click();
+    button('Salva le modifiche').click();
+    await vi.waitFor(() => expect(edit.save).toHaveBeenCalled());
+    expect(edit.save.mock.calls[0]?.[0].moves).toEqual([
+      { recoveryId: 'r1', periodLabel: '2026-27, 2° semestre' },
+    ]);
+    edit.check.mockReset();
+    edit.check.mockResolvedValue(undefined);
+  });
+
+  it('R518 (review I2): a reopened closing stops the change, with no yes to tick', async () => {
+    edit.check.mockResolvedValue({
+      blocking: true,
+      recoveries: [],
+      closings: [{ periodLabel: '2025-26', href: '#/appartamenti/a-1/conguaglio/2025-26' }],
+      files: [],
+    });
+    outlet.append(apartmentEditPanel(choices, edit, vi.fn()));
+    button('Salva le modifiche').click();
+    await vi.waitFor(() => expect(outlet.querySelector('.period-change li')).not.toBeNull());
+    const box = outlet.querySelector('.period-change');
+    expect(box?.textContent).toContain('finché c’è il cambio non si può fare');
+    expect(box?.querySelector('a')?.getAttribute('href')).toBe(
+      '#/appartamenti/a-1/conguaglio/2025-26',
+    );
+    expect(outlet.querySelector('#modifica-periodi-conferma')).toBeNull();
+    button('Salva le modifiche').click();
+    await vi.waitFor(() =>
+      expect(edit.toast).toHaveBeenLastCalledWith(
+        'Una chiusura riaperta tiene il suo periodo: con questi periodi la modifica non si può salvare.',
+      ),
+    );
+    expect(edit.save).not.toHaveBeenCalled();
+    edit.check.mockReset();
+    edit.check.mockResolvedValue(undefined);
   });
 
   it('marks the rooms with a tenant and takes an optional last month', async () => {

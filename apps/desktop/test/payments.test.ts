@@ -45,6 +45,7 @@ describe('the rents by hand on the folder (plan 66)', () => {
     expect(await registerPayment(ioOf(t), FLAT, payment, today)).toEqual({
       ok: true,
       text: 'Pagamento registrato. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
     });
     expect((await registerPayment(ioOf(t), FLAT, payment, today)).text).toContain('già registrato');
     expect(await count(t)).toBe(before + 1);
@@ -77,6 +78,7 @@ describe('the rents by hand on the folder (plan 66)', () => {
     expect(await detachRent(ioOf(t), { ...p, month: other as YearMonth }, 'non suo')).toEqual({
       ok: true,
       text: 'Pagamento tolto. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
     });
     const who = { profileId: t.userId, clock: t.clock, newId: t.newId };
     expect(await undoAutomatic(t.store, correction?.id ?? '', who)).toBe('refused-payment');

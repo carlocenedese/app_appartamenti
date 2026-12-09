@@ -258,6 +258,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     expect(await addPayable(io, { ...FIELDS, repeatYearly: true, taxVoice: 'registro' })).toEqual({
       ok: true,
       text: 'Voce aggiunta.',
+      undo: [expect.any(String)],
     });
     const data = await rowsOf();
     expect(data.apartments).toEqual([
@@ -297,6 +298,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     expect(await setPayableAmount(io, row.id, 1600 as Cents)).toEqual({
       ok: true,
       text: 'Importo salvato.',
+      undo: [expect.any(String)],
     });
     expect(await stored(row.id)).toMatchObject({
       expected: 1600,
@@ -326,12 +328,15 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     });
     expect(
       await editPayable(io, row.id, { ...same, kind: 'cedolare', expected: 9000 as Cents }),
-    ).toEqual({ ok: true, text: 'Voce salvata.' });
+    ).toEqual({ ok: true, text: 'Voce salvata.', undo: [expect.any(String)] });
     const after = await stored(row.id);
     expect(after).toMatchObject({ kind: 'cedolare', expected: 9000 });
     expect(after?.taxVoice).toBeUndefined();
     // An id that is not there is not created by a change.
-    expect(await editPayable(io, 'scad-altro', FIELDS)).toEqual({ ok: false, text: STALE });
+    expect(await editPayable(io, 'scad-altro', FIELDS)).toEqual({
+      ok: false,
+      text: STALE,
+    });
     expect(await editPayable(io, row.id, { ...FIELDS, taxYear: 0 })).toEqual({
       ok: false,
       text: 'L’anno non è valido.',
@@ -351,6 +356,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     expect(await markPayablePaid(io, row.id, isoDate('2026-11-20'))).toEqual({
       ok: true,
       text: 'Voce segnata pagata. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
     });
     const [paid] = (await rowsOf()).rows;
     expect([paid?.state, paid?.paidOn]).toEqual(['pagata', '2026-11-20']);
@@ -374,6 +380,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     expect(await repeatPayableItem(io, first.id, next)).toEqual({
       ok: true,
       text: 'Voce ripetuta: la nuova è nell’elenco.',
+      undo: [expect.any(String)],
     });
     const after = (await rowsOf()).rows;
     expect(after).toHaveLength(3);
@@ -608,6 +615,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     expect(await assignF24(io, { ...rate, transactionId: 'tx-1', index: 1 })).toEqual({
       ok: true,
       text: 'F24 assegnato alla rata. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
     });
     expect(await waiting()).toEqual(['tx-2']);
     expect(await assignF24(io, { ...rate, transactionId: 'tx-2', index: 1 })).toEqual({

@@ -211,6 +211,26 @@ export type RentData =
   /** As the Home (`HomeData`), plus `missing`: no live apartment with that id. */
   | { status: 'unreachable' | 'unreadable' | 'missing' };
 
+/** What `rentGrid` reads besides the apartment, read once for every apartment (review M7). */
+export async function rentRecords(
+  store: Store,
+): Promise<Omit<RentInput, 'apartment' | 'today' | 'label'>> {
+  const [tenants, tenancies, payments, accounts, statements] = await Promise.all([
+    loadAll(store, 'tenant', TenantSchema),
+    loadAll(store, 'tenancy', TenancySchema),
+    loadAll(store, 'payment', PaymentSchema),
+    loadAll(store, 'account', AccountSchema),
+    loadAll(store, 'statement', StatementSchema),
+  ]);
+  return {
+    tenants: tenants.records,
+    tenancies: tenancies.records,
+    payments: payments.records,
+    accounts: accounts.records,
+    statements: statements.records,
+  };
+}
+
 /** Reads the records of the group for `rentGrid`. Any other failure throws. */
 export async function loadRentData(
   store: Store,
@@ -222,21 +242,10 @@ export async function loadRentData(
       (a) => a.id === input.apartmentId,
     );
     if (apartment === undefined) return { status: 'missing' };
-    const [tenants, tenancies, payments, accounts, statements] = await Promise.all([
-      loadAll(store, 'tenant', TenantSchema),
-      loadAll(store, 'tenancy', TenancySchema),
-      loadAll(store, 'payment', PaymentSchema),
-      loadAll(store, 'account', AccountSchema),
-      loadAll(store, 'statement', StatementSchema),
-    ]);
     const grid = rentGrid({
       apartment,
       today: isoDate(input.today),
-      tenants: tenants.records,
-      tenancies: tenancies.records,
-      payments: payments.records,
-      accounts: accounts.records,
-      statements: statements.records,
+      ...(await rentRecords(store)),
     });
     return { status: 'loaded', grid };
   } catch (error) {

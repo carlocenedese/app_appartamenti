@@ -397,6 +397,7 @@ describe('the balance of a folder and a repayment by hand (plan 46)', () => {
     expect(await recordRepayment(io, REPAY)).toEqual({
       ok: true,
       text: 'Restituzione registrata. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
     });
     const [card] = (await loaded()).cards;
     expect([card?.amount, card?.last]).toEqual([

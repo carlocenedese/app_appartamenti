@@ -162,6 +162,7 @@ describe('settings data (plan 55)', () => {
     expect(await saveImuTolerance(io, 250)).toEqual({
       ok: true,
       text: 'Tolleranza salvata. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
     });
     expect((await view()).imuTolerance).toEqual({ bp: 250, isDefault: false });
     expect((await saveImuTolerance(io, 250)).text).toBe('Nessun cambiamento da salvare.');

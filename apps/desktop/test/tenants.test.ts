@@ -100,7 +100,11 @@ describe('renderTenants', () => {
       'IIrene C.camera 1',
       'SSofia B.camera 1',
     ]);
-    expect(rows.map((r) => r.querySelector('[role=img]')?.getAttribute('aria-label'))).toEqual([
+    // R518 (answer 17): a page with things to do is marked beside the name (Irene: no deposit).
+    expect(
+      rows.map((r) => r.querySelector('th [role=img]')?.getAttribute('aria-label') ?? ''),
+    ).toEqual(['', '', '', 'Pagina da completare', '']);
+    expect(rows.map((r) => r.querySelector('td [role=img]')?.getAttribute('aria-label'))).toEqual([
       'Normale',
       'Cessionario',
       'In uscita',
@@ -184,6 +188,16 @@ describe('renderTenants', () => {
     const legend = outlet.querySelector('#tenants-documents-legend')?.textContent ?? '';
     expect(legend).toContain('Cessionario: il modulo è quello del subentro');
     expect(legend).toContain('Chi esce: anche la restituzione firmata');
+    expect(legend).toContain('Firma mancante');
+    expect(legend).not.toContain('Pagina da completare');
+    // Review M12: the mark beside the name is explained on the column of the name.
+    expect(outlet.querySelector('#tenants-name-legend')?.textContent).toBe('Pagina da completare');
+    // Every row with something missing is marked beside the name; a folder not read says nothing.
+    expect(
+      [...outlet.querySelectorAll('tbody tr')].map(
+        (r) => r.querySelector('th [role=img]') !== null,
+      ),
+    ).toEqual([true, true, false, false, true, true]);
   });
 
   it('says when nobody is in the period and has no banner without takeovers', () => {

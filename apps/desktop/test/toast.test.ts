@@ -38,4 +38,29 @@ describe('createToaster', () => {
     expect(host.textContent).toBe('Due.');
     expect(pending.map((p) => p.cancelled)).toEqual([true, false]);
   });
+
+  it('offers an action that goes with the message, and waits while one is on it (R518)', () => {
+    const host = document.createElement('div');
+    const { timer, pending } = fakeTimer();
+    const show = createToaster(host, timer);
+    let ran = 0;
+    show('Voce segnata pagata.', {
+      label: 'Annulla',
+      ariaLabel: 'Annulla: x',
+      run: () => (ran += 1),
+    });
+    const toast = host.querySelector('.toast');
+    const button = host.querySelector<HTMLButtonElement>('.toast-action');
+    expect(button?.getAttribute('aria-label')).toBe('Annulla: x');
+    toast?.dispatchEvent(new Event('mouseenter'));
+    expect(pending[0]?.cancelled).toBe(true);
+    toast?.dispatchEvent(new Event('mouseleave'));
+    expect(pending[1]?.cancelled).toBe(false);
+    button?.click();
+    expect(ran).toBe(1);
+    expect(host.children).toHaveLength(0);
+    // Without an action the message is as before.
+    show('Fatto.');
+    expect(host.querySelector('button')).toBeNull();
+  });
 });

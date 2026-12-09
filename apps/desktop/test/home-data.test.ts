@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createWorkspace } from '@bollette/core';
 import { loadHomeData } from '../src/home-data';
 import { homeModel } from '../src/home-model';
+import { DEMO_TODAY } from '../src/demo-data';
+import { loadRentData } from '../src/rent-data';
+import { openTrialFolder } from '../src/trial-folder';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -44,6 +47,7 @@ describe('loadHomeData', () => {
       userName: 'Mario',
       dashboard: { apartments: [], settlements: [] },
       facts: [],
+      rents: { n: 0, of: 0 },
     });
     const other = await loadHomeData(store, { today: '2026-11-24', userId: 'u-9' });
     expect(other.status === 'loaded' && 'userName' in other).toBe(false);
@@ -226,5 +230,23 @@ describe('loadHomeData', () => {
     expect(await loadHomeData(gone, { today: '2026-11-24' })).toEqual({ status: 'unreachable' });
     fs.put(`${ROOT}/_app/dati/apartment/a1.json`, '{"id":"a1"}');
     expect(await loadHomeData(store, { today: '2026-11-24' })).toEqual({ status: 'unreadable' });
+  });
+});
+
+describe('«Affitti: n su m in regola» (R518)', () => {
+  it('is the sum of what «Affitti» says for each apartment, never counted otherwise', async () => {
+    const t = await openTrialFolder();
+    const data = await loadHomeData(t.store, { today: DEMO_TODAY });
+    if (data.status !== 'loaded') throw new Error(data.status);
+    let n = 0;
+    let of = 0;
+    for (const { id } of data.apartments) {
+      const rent = await loadRentData(t.store, { apartmentId: id, today: DEMO_TODAY });
+      if (rent.status !== 'loaded') throw new Error(rent.status);
+      n += rent.grid.regular.n;
+      of += rent.grid.regular.of;
+    }
+    expect(of).toBeGreaterThan(0);
+    expect(data.rents).toEqual({ n, of });
   });
 });

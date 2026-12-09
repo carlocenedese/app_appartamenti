@@ -29,8 +29,12 @@ describe('routes', () => {
       { page: 'impostazioni' },
       { page: 'notifiche' },
       { page: 'appartamento', apartmentId: 'a 2', tab: 'conguaglio' },
+      // R518 (review I4): one excluded movement, opened from Cerca.
+      { page: 'movimenti', movement: 'tx 1' },
     ];
     for (const route of routes) expect(parseRoute(routeHash(route))).toEqual(route);
+    expect(routeHash({ page: 'movimenti', movement: 'tx 1' })).toBe('#/movimenti/tx%201');
+    expect(parseRoute('#/movimenti/a/b')).toEqual({ page: 'home' });
     expect(routeHash({ page: 'appartamento', apartmentId: 'a 2', tab: 'storico' })).toBe(
       '#/appartamenti/a%202/storico',
     );

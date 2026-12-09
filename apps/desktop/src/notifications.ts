@@ -44,10 +44,16 @@ import type { Operation, TransferPurpose, UndoRefusal } from '@bollette/core';
 import type { Store } from '@bollette/core';
 import { localTime } from './folder-status';
 import type { TauriStore } from './tauri-store';
+import type { Toast, ToastAction } from './toast';
 import { el } from './view-util';
 
 /** The kinds of the operations of what the core registered by itself. */
 const AUTO = new Set(['bill.register-auto', 'instalment.register-auto']);
+/**
+ * A bill registered from its PDF: by itself, or confirmed by a person in «Da rivedere ·
+ * Documenti» (R518, answer 26: «Annulla» in its message); undone the same way, its PDF back.
+ */
+const REGISTERED = new Set([...AUTO, 'bill.register', 'instalment.register']);
 /** The automatic runs of the reconciliation (plan 34), shown as done by Robin. */
 const RECONCILE_RUNS = new Set([
   'match.reconcile',
@@ -78,6 +84,8 @@ const TRANSFER_PURPOSE = 'transfer.purpose';
 const CONFIRMED_CLASS = 'outgoing.confirm';
 /** A debit matched by a person (plan 65). */
 const CONFIRMED_MATCH = 'match.confirm';
+/** A movement excluded with its reason (R518, answer 30: Cerca leads here to take it back). */
+const EXCLUDED = 'movement.exclude';
 /** Rents recorded, corrected or taken off by hand (plan 66). */
 const PAYMENTS = ['payment.manual', 'payment.correct', 'payment.detach'];
 /** An incoming transfer shared over months in «Da rivedere · Movimenti» (plan 34), with its payer. */
@@ -96,6 +104,8 @@ const NEW_APARTMENT = [
   // The folder of a stay, «Firmato ricevuto» and the template of a form (plan 73, R495).
   'tenant.folder',
   'module.template',
+  // The settlement periods changed with the recoveries moved, in «Modifica» (R518).
+  'period.change',
 ];
 /** A statement imported from «Da rivedere · Movimenti» (plan 71): undone with its movements. */
 const STATEMENT_IMPORT = 'statement.import';
@@ -125,6 +135,8 @@ const SETTINGS = ['settings.save', 'consumption.settings', 'legal-rate.save'];
  * repayment, than the undo of its operation.
  */
 const BY_HAND = new Set([
+  // A movement excluded in «Da rivedere · Movimenti» (R518): it goes back there.
+  EXCLUDED,
   // The names read again in the imported movements (R492).
   'transaction.counterparty',
   'payable.save',
@@ -318,7 +330,8 @@ export async function recentOperations(
               ? runRecords(operation, written).some(
                   (id) => live.has(id) && latest.get(recordPath(written, id))?.id === operation.id,
                 )
-              : AUTO.has(operation.kind) && ids.some((id) => id !== undefined && live.has(id)),
+              : REGISTERED.has(operation.kind) &&
+                ids.some((id) => id !== undefined && live.has(id)),
       };
     });
 }
@@ -381,6 +394,8 @@ export type UndoAutomaticResult =
   | 'undone-transfer'
   /** An outgoing classified in «Da rivedere» taken back, with its rule: it is to classify again. */
   | 'undone-class'
+  /** An exclusion taken back (R518): the movement is to review again. */
+  | 'undone-exclusion'
   /** Not taken back: something live points at what it wrote (the classes of its rule). */
   | 'refused-class'
   /** A match confirmed by a person taken back, or held by what came after. */
@@ -638,6 +653,7 @@ export async function undoAutomatic(
     if (operation.kind === CONFIRMED_TRANSFER) return 'undone-giro';
     if (operation.kind === TRANSFER_PURPOSE) return 'undone-purpose';
     if (operation.kind === CONFIRMED_CLASS) return 'undone-class';
+    if (operation.kind === EXCLUDED) return 'undone-exclusion';
     if (operation.kind === CONFIRMED_MATCH) return 'undone-match';
     if (operation.kind === CONFIRMED_INCOME) return 'undone-income';
     if (operation.kind === TENANT_PAYMENT) return 'undone-tenant-payment';
@@ -661,7 +677,7 @@ export async function undoAutomatic(
     }
     return made ? 'undone-new' : 'undone-change';
   }
-  if (operation === undefined || !AUTO.has(operation.kind)) return 'refused';
+  if (operation === undefined || !REGISTERED.has(operation.kind)) return 'refused';
   type After = { id?: string; fileHash?: string; fileDocument?: { pages: [number, number] } };
   const liveIds = new Set(
     [
@@ -675,9 +691,16 @@ export async function undoAutomatic(
     .find((a) => a?.id !== undefined && liveIds.has(a.id));
   if (after?.fileHash === undefined) return 'refused';
   const pages = after.fileDocument?.pages ?? null;
-  const undone = await undoBillImport(store, after.fileHash, who.profileId, who.clock, who.newId, {
-    pages,
-  });
+  let undone;
+  try {
+    undone = await undoBillImport(store, after.fileHash, who.profileId, who.clock, who.newId, {
+      pages,
+    });
+  } catch (error) {
+    // Review M4: a bill of a closed period; trying again does not help, reopening does.
+    if (error instanceof ClosedPeriodError) return 'refused-closed';
+    throw error;
+  }
   if (undone.status !== 'undone') return 'refused';
   // Only the whole file of a bill was moved when it was read (inbox.ts): nothing else goes back.
   const bill = (await loadAll(store, 'bill', BillSchema, { includeDeleted: true })).records.find(
@@ -802,6 +825,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-purpose': 'Annullato: il giroconto ha di nuovo lo scopo di prima.',
   'undone-class':
     'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
+  'undone-exclusion': 'Annullato: il movimento non è più escluso e torna in Da rivedere.',
   'refused-class':
     'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
   'refused-class-change':
@@ -881,6 +905,82 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   refused:
     'Non si può annullare: forse un pagamento è già collegato a questa bolletta, o la cartella va riparata.',
 };
+
+/**
+ * «Annulla» in the message of an action (R518, answer 26): its operations, newest first, with the
+ * undo of Notifiche; it stops at the first refusal. What to say, and whether something changed.
+ */
+export async function undoAll(
+  undo: (id: string) => Promise<UndoAutomaticResult>,
+  ids: readonly string[],
+): Promise<{ text: string; wrote: boolean }> {
+  let said: UndoAutomaticResult = 'refused';
+  let wrote = false;
+  for (const id of [...ids].reverse()) {
+    said = await undo(id);
+    if (!undoWrote(said)) {
+      // Review M4: the newest went back, an older one did not; the page has changed anyway.
+      if (wrote) return { text: `Annullato in parte. ${UNDO_TEXT[said]}`, wrote };
+      break;
+    }
+    wrote = true;
+  }
+  return { text: UNDO_TEXT[said], wrote };
+}
+
+/** What an undo says, in Notifiche and wherever else it is asked (R518). */
+export const undoText = (result: UndoAutomaticResult): string => UNDO_TEXT[result];
+
+/** Whether Notifiche can undo `ids` now: their newest, the first «Annulla» takes back (R518 I1). */
+export async function canUndo(store: Store, ids: readonly string[]): Promise<boolean> {
+  const newest = ids.at(-1);
+  if (newest === undefined) return false;
+  const rows = await recentOperations(store, ids.length + 20);
+  return rows.find((row) => row.id === newest)?.undoable === true;
+}
+
+/**
+ * R518 (answer 26; review I1, M5, M11): the message of an operation just made. It offers
+ * «Annulla» only when Notifiche can undo it now, and then always says «Si annulla da Notifiche»
+ * too (five seconds are short for a keyboard). «Annulla» gives the focus to `focus` (the button
+ * goes away), undoes newest first and says how it went.
+ */
+export function undoToast(input: {
+  show: (text: string, action?: ToastAction) => void;
+  store: Store;
+  undo: (id: string) => Promise<UndoAutomaticResult>;
+  reload: () => void;
+  focus: () => void;
+}): Toast {
+  const { show } = input;
+  const run = (ids: readonly string[]) => (): void => {
+    input.focus();
+    void undoAll(input.undo, ids).then(
+      ({ text, wrote }) => {
+        if (wrote) input.reload();
+        show(text);
+      },
+      () => show('Non è stato possibile annullare. Riprova tra poco.'),
+    );
+  };
+  return (text, ids) => {
+    if (ids === undefined || ids.length === 0) {
+      show(text);
+      return;
+    }
+    void canUndo(input.store, ids).then(
+      (ok) =>
+        ok
+          ? show(text.includes('Notifiche') ? text : `${text} Si annulla anche da Notifiche.`, {
+              label: 'Annulla',
+              ariaLabel: 'Annulla l’operazione appena fatta',
+              run: run(ids),
+            })
+          : show(text),
+      () => show(text),
+    );
+  };
+}
 
 /** The journal writes dates as `YYYY-MM-DD`; the screen as `gg/mm/aaaa` (REGOLE §5). */
 export const screenDates = (text: string): string =>

@@ -28,7 +28,10 @@ import type {
   TenantPaymentKind,
 } from './movements-data';
 import { amountField, fieldOf, textInput } from './payables';
+import type { ExcludedMovement } from './movements-data';
 import type { SignKind } from './signs';
+import { told } from './toast';
+import type { Toast } from './toast';
 import { day, el, monthName } from './view-util';
 
 export interface MovementsInput {
@@ -75,8 +78,9 @@ export interface MovementsInput {
   ) => Promise<ConfirmResult>;
   /** An outgoing paid to a tenant (plan 54). */
   onConfirmTenant: (row: MovementRow, input: TenantPaymentChoice) => Promise<ConfirmResult>;
-  onExclude: (ids: readonly string[], reason: ExcludeReason) => Promise<string[]>;
-  toast: (text: string) => void;
+  /** `wrote` gets the operations written, for «Annulla» in the message (R518). */
+  onExclude: (ids: readonly string[], reason: ExcludeReason, wrote?: string[]) => Promise<string[]>;
+  toast: Toast;
   /** Something was written: the list is read again. */
   onDone: () => void;
 }
@@ -284,7 +288,8 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
     excluding = true;
     exclude.disabled = true;
     problem.textContent = '';
-    input.onExclude(ids, reason.value as ExcludeReason).then(
+    const wrote: string[] = [];
+    input.onExclude(ids, reason.value as ExcludeReason, wrote).then(
       (left) => {
         const done = ids.length - left.length;
         excluding = false;
@@ -305,11 +310,13 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
           return;
         }
         // One message, as the page is drawn again: it says both what was done and what was not.
-        input.toast(
+        told(
+          input.toast,
           [
             done === 1 ? 'Movimento escluso.' : `${String(done)} movimenti esclusi.`,
             ...failed,
           ].join(' '),
+          wrote,
         );
         input.onDone();
       },
@@ -453,7 +460,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         input.onConfirmBill(row).then(
           (result) => {
             if (result.status === 'done') {
-              input.toast(`Abbinato a ${p.what}. Si annulla da Notifiche.`);
+              told(input.toast, `Abbinato a ${p.what}. Si annulla da Notifiche.`, result.undo);
               input.onDone();
             } else {
               match.disabled = false;
@@ -827,10 +834,12 @@ function openExpense(
     input.onConfirmExpense(row, choice).then(
       (result) => {
         if (result.status === 'done') {
-          input.toast(
+          told(
+            input.toast,
             result.remembered === true
               ? 'Movimento classificato e controparte ricordata. Si annulla da Notifiche.'
               : 'Movimento classificato. Si annulla da Notifiche.',
+            result.undo,
           );
           input.onDone();
         } else again(refusal(result.reason));
@@ -1016,7 +1025,11 @@ function openTenantPayment(
     input.onConfirmTenant(row, choice).then(
       (result) => {
         if (result.status === 'done') {
-          input.toast('Pagamento all’inquilino registrato. Si annulla da Notifiche.');
+          told(
+            input.toast,
+            'Pagamento all’inquilino registrato. Si annulla da Notifiche.',
+            result.undo,
+          );
           input.onDone();
         } else again(refusal(result.reason));
       },
@@ -1219,7 +1232,7 @@ function openTransfer(
       .then(
         (result) => {
           if (result.status === 'done') {
-            input.toast('Giroconto confermato. Si annulla da Notifiche.');
+            told(input.toast, 'Giroconto confermato. Si annulla da Notifiche.', result.undo);
             input.onDone();
           } else again(refusal(result.reason));
         },
@@ -1404,7 +1417,11 @@ async function openMonths(
                         ? 'risulta già pagato'
                         : "l'inquilino non era presente"
                     }.`;
-              input.toast(sentence(`Bonifico registrato per ${tenantName}`) + warning);
+              told(
+                input.toast,
+                sentence(`Bonifico registrato per ${tenantName}`) + warning,
+                result.undo,
+              );
               input.onDone();
             } else {
               problem.textContent = refusal(result.reason);
@@ -1438,4 +1455,43 @@ async function openMonths(
     else title.focus();
   };
   await draw();
+}
+
+/**
+ * An excluded movement opened from Cerca (R518, answer 30, review I4): its day, amount, who or
+ * what and the reason; «Riporta in Da rivedere» takes the exclusion back, as Notifiche does.
+ */
+export function excludedCard(
+  view: ExcludedMovement,
+  bringBack: ((operationId: string) => void) | undefined,
+): HTMLElement {
+  const card = el('section', 'card excluded-movement');
+  card.setAttribute('aria-labelledby', 'movimento-escluso');
+  const title = el('h2', '', 'Movimento escluso');
+  title.id = 'movimento-escluso';
+  card.append(
+    title,
+    el(
+      'p',
+      '',
+      [
+        day(view.date),
+        ...(view.apartment === undefined ? [] : [view.apartment]),
+        formatEuro(view.amount),
+        view.title,
+      ].join(' · '),
+    ),
+    el('p', 'muted', `Escluso: ${EXCLUDE_REASONS[view.reason]}. Non conta nei dati.`),
+  );
+  const { operationId } = view;
+  if (operationId !== undefined && bringBack !== undefined) {
+    const back = el('button', 'btn btn-secondary', 'Riporta in Da rivedere');
+    back.type = 'button';
+    back.addEventListener('click', () => {
+      back.disabled = true;
+      bringBack(operationId);
+    });
+    card.append(back);
+  }
+  return card;
 }

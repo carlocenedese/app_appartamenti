@@ -12,10 +12,15 @@ import {
   NewerDataError,
   TenancySchema,
   TenantCardSchema,
+  TenantRecoverySchema,
   TenantSchema,
   UnreadableRecordsError,
   apartmentFolder,
+  formatEuro,
   loadAll,
+  ownersFilePath,
+  changePeriods,
+  periodChangeImpact,
   saveAccount,
   saveApartment,
   saveContract,
@@ -28,7 +33,9 @@ import {
 } from '@bollette/core';
 import type { Apartment, Cents, Contract, TenantCard, YearMonth } from '@bollette/core';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
-import { closedPeriodText, monthName } from './view-util';
+import { billsFolderOf, excelPlace } from './bills-folder-data';
+import { routeHash } from './shell';
+import { closedPeriodText, day, monthName } from './view-util';
 
 export interface NewRoom {
   name: string;
@@ -100,8 +107,12 @@ export function periodInUseText(labels: string[], recordIds: string[]): string {
   const gone = labels.length === 1 ? 'quel periodo non esiste' : 'quei periodi non esistono';
   const tied = recordIds.length === 1 ? 'è legato' : 'sono legati';
   const advice = [
-    ...(recoveries === 0 ? [] : ['Sposta prima i recuperi in un altro periodo.']),
-    ...(closings === 0 ? [] : ['Una chiusura tiene il periodo con cui è stata fatta.']),
+    ...(recoveries === 0 ? [] : ['Scegli per i recuperi uno dei periodi nuovi.']),
+    ...(closings === 0
+      ? []
+      : [
+          'Una chiusura tiene il periodo con cui è stata fatta: finché c’è, i periodi di conguaglio restano questi.',
+        ]),
   ].join(' ');
   return `${what.charAt(0).toUpperCase()}${what.slice(1)} ${tied} a ${named}: con questa modifica ${gone} più. ${advice}`;
 }
@@ -141,15 +152,14 @@ export async function undoable(
   };
   try {
     if (await writesBlocked(store)) return { ok: false, text: CHECK };
-    return {
-      ok: true,
-      text: await body(
-        (id) => written.push(id),
-        () => {
-          writing = true;
-        },
-      ),
-    };
+    const text = await body(
+      (id) => written.push(id),
+      () => {
+        writing = true;
+      },
+    );
+    // R518: the message offers «Annulla» for what was written.
+    return written.length === 0 ? { ok: true, text } : { ok: true, text, undo: [...written] };
   } catch (error) {
     if (error instanceof Refusal) return refused(error.message);
     // Which closed periods to reopen first, by the apartment's name (R1-I4: never the core's text).
@@ -157,7 +167,7 @@ export async function undoable(
       const name = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
         (a) => a.id === error.apartmentId,
       )?.name;
-      return refused(closedPeriodText(error.periodLabels, name));
+      return refused(closedPeriodText(error.periodLabels, name, error.settlement));
     }
     if (
       error instanceof NewerDataError ||
@@ -332,6 +342,8 @@ export interface ApartmentEdit {
   contract: Pick<Contract, 'type' | 'start' | 'end' | 'settlement'>;
   /** New beds or a new start of the lease year change every settlement: said yes to. */
   confirmed: boolean;
+  /** R518: recoveries to a new period, written with the change of the periods. */
+  moves?: { recoveryId: string; periodLabel: string }[];
 }
 
 export interface EditChoices extends NewApartmentChoices {
@@ -412,7 +424,51 @@ export async function saveApartmentEdit(
       no('Il contratto finisce prima di cominciare: controlla i mesi.');
     }
     sameRooms(input.rooms);
+    const stored = (await liveContracts(store, apartmentId)).at(-1);
     started();
+    // R518 (review I1): the start and the months of the contract first, with the recoveries
+    // moved, in one operation; then the rest of the apartment and of the contract.
+    const periods = await changePeriods(
+      store,
+      {
+        apartmentId,
+        annualitaStart,
+        ...(stored === undefined
+          ? {}
+          : {
+              contract: {
+                id: stored.id,
+                start: input.contract.start,
+                end: input.contract.end,
+                settlement: input.contract.settlement,
+              },
+            }),
+        ...(input.moves === undefined ? {} : { moves: input.moves }),
+      },
+      ...who,
+      { confirmed: input.confirmed },
+    );
+    if (periods.status === 'refused') {
+      return no(
+        periods.reason === 'period-in-use'
+          ? periodInUseText(periods.periodLabels, periods.recordIds)
+          : periods.reason === 'needs-confirmation'
+            ? 'Posti letto e inizio dell’annualità cambiano ogni conguaglio: spunta la conferma e salva di nuovo.'
+            : periods.reason === 'inconsistent-store'
+              ? CHECK
+              : periods.reason === 'rent-outside-contract'
+                ? 'Ci sono canoni scritti fuori dai nuovi mesi del contratto: correggili prima.'
+                : periods.reason === 'unknown-period' || periods.reason === 'unknown-recovery'
+                  ? 'I periodi sono cambiati intanto: riapri la modifica e scegli di nuovo.'
+                  : periods.reason === 'recovery-tenant-absent'
+                    ? 'Un recupero va in un periodo in cui il suo inquilino non c’è: scegli un altro periodo.'
+                    : 'Controlla i mesi del contratto: Robin non può salvarlo.',
+      );
+    }
+    if (periods.status === 'saved') {
+      wrote(periods.operationId);
+      changed = true;
+    }
     const flat = await saveApartment(
       store,
       {
@@ -441,14 +497,15 @@ export async function saveApartmentEdit(
                 ? CHECK
                 : flat.reason === 'condo-start-in-use'
                   ? 'L’esercizio del condominio non si cambia e non si toglie: le rate del condominio lo usano.'
-                  : 'Controlla i dati dell’appartamento: Robin non può salvarli.',
+                  : flat.reason === 'period-in-use'
+                    ? periodInUseText(flat.periodLabels, flat.recordIds)
+                    : 'Controlla i dati dell’appartamento: Robin non può salvarli.',
       );
     }
     if (flat.status !== 'unchanged') {
       wrote(flat.operationId);
       changed = true;
     }
-    const stored = (await liveContracts(store, apartmentId)).at(-1);
     // The fields the form does not show stay; the rent history and the takeovers have their own writes.
     const kept = Object.fromEntries(
       Object.entries(stored ?? {}).filter(
@@ -758,3 +815,110 @@ export async function saveTenantEdit(
     ? { ok: true, text: 'Niente da salvare: i dati sono già questi.' }
     : out;
 }
+
+/** R518 (answer 25 of user1): what depends on the settlement periods a «Modifica» changes. */
+export interface PeriodChange {
+  /** A reopened closing names a period that goes: the change cannot be made (R515). */
+  blocking: boolean;
+  /**
+   * Recoveries with a chosen period that goes (`lost`: a new one is chosen) or that gets other
+   * months (`months`, the new ones); `choices`, the new periods it can go to, its own left out.
+   */
+  recoveries: {
+    id: string;
+    text: string;
+    periodLabel: string;
+    lost: boolean;
+    months?: string;
+    choices: string[];
+  }[];
+  /** Reopened closings of a period that goes: they keep it, so they stop the change. */
+  closings: { periodLabel: string; href: string }[];
+  /** Files made for the old periods, and year folders of the bills: they stay where they are. */
+  files: string[];
+}
+
+/**
+ * What the periods of `input` change for the apartment, read before saving (nothing written);
+ * `undefined` when no period changes or nothing depends on those that do.
+ */
+export async function periodChange(
+  io: Pick<SettlementIo, 'store'>,
+  apartmentId: string,
+  input: Pick<ApartmentEdit, 'startMonth' | 'contract'>,
+): Promise<PeriodChange | undefined> {
+  const { store } = io;
+  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === apartmentId,
+  );
+  if (apartment === undefined) return undefined;
+  const stored = (await liveContracts(store, apartmentId)).at(-1);
+  const annualitaStart = { month: input.startMonth, day: 1 };
+  let impact;
+  try {
+    settlementPeriods(input.contract, annualitaStart);
+    impact = await periodChangeImpact(store, apartmentId, {
+      annualitaStart,
+      ...(stored === undefined ? {} : { contract: { ...stored, ...input.contract } }),
+    });
+  } catch (error) {
+    if (error instanceof RangeError) return undefined; // the save says why
+    throw error;
+  }
+  if (impact.changed.length === 0) return undefined;
+  const records = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
+  const recoveries = impact.recoveries.map((r) => {
+    const record = records.find((x) => x.id === r.id);
+    const when = record?.date === undefined ? '' : ` del ${day(record.date)}`;
+    const now = impact.periods.find((p) => p.label === r.periodLabel);
+    return {
+      ...r,
+      text: `Recupero di ${formatEuro(record?.amount ?? (0 as Cents))}${when}, nel periodo «${r.periodLabel}»`,
+      ...(now === undefined ? {} : { months: `da ${monthName(now.from)} a ${monthName(now.to)}` }),
+      choices: impact.periods.map((p) => p.label).filter((label) => label !== r.periodLabel),
+    };
+  });
+  const closings = impact.closings.map((c) => ({
+    periodLabel: c.periodLabel,
+    href: routeHash({
+      page: 'appartamento',
+      apartmentId,
+      tab: 'conguaglio',
+      period: c.periodLabel,
+    }),
+  }));
+  const files: string[] = [];
+  const before = (await liveContracts(store, apartmentId)).flatMap((c) => {
+    try {
+      return settlementPeriods(c, apartment.annualitaStart);
+    } catch {
+      return [];
+    }
+  });
+  for (const period of before.filter((p) => impact.changed.includes(p.label))) {
+    const tenants = await excelPlace(store, apartment, period);
+    if (tenants.exists) files.push(tenants.path);
+    const owners = ownersFilePath(apartment, period);
+    if ((await store.newFileProblem(owners)) === 'file-exists') files.push(owners);
+  }
+  if (input.startMonth !== apartment.annualitaStart.month) {
+    const bills = await billsFolderOf(store, apartmentId);
+    if (bills?.there === true) {
+      const years = (await store.listFolders(bills.path)).filter((n) => /^\d{4}/.test(n)).sort();
+      if (years.length > 0) files.push(...years.map((y) => `${bills.path}/${y}`));
+    }
+  }
+  if (recoveries.length === 0 && closings.length === 0 && files.length === 0) return undefined;
+  return {
+    blocking: closings.length > 0,
+    recoveries,
+    closings,
+    files,
+  };
+}
+
+/** The writes of «Modifica appartamento», as the app wires them (review M11: tested whole). */
+export const apartmentEditActions = (io: SettlementIo, apartmentId: string) => ({
+  save: (input: ApartmentEdit) => saveApartmentEdit(io, apartmentId, input),
+  check: (input: ApartmentEdit) => periodChange(io, apartmentId, input),
+});

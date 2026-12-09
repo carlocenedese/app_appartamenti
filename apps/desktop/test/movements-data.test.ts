@@ -160,7 +160,7 @@ describe('movements data', () => {
         { ...row, proposal: row.proposal.refund },
         { kind: 'utenze', apartmentId: 'apt-1', rememberRule: false, f24: false },
       ),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
     const cls = (await loadAll(store, 'movementClass', MovementClassSchema)).records;
     expect(cls.map((c) => [c.transactionId, c.kind])).toEqual([['tx-back', 'utenze']]);
     const ops = await recentOperations(store);
@@ -210,7 +210,7 @@ describe('movements data', () => {
         chosen: proposed,
         rememberPayer: true,
       }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
     const payments = (await loadAll(store, 'payment', PaymentSchema)).records;
     expect(payments.map((p) => [p.forMonth, p.amount, p.kind])).toEqual([
       ['2026-09', 48000, 'canone'],
@@ -503,7 +503,7 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
     expect(await owedByTwo()).toBe(0);
     expect(
       await confirmGiro(io(), await giro(), { purpose: 'altro', rememberPair: false }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
     expect(await owedByTwo()).toBe(0);
     expect(await rowOf('tx-g-out')).toBeUndefined();
     await leg('tx-g-out-2', 2, '2026-11-20', -10000);
@@ -511,7 +511,7 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
     expect(await autoReconcile(io())).toMatchObject({ other: 0 });
     expect(
       await confirmGiro(io(), await giro('tx-g-out-2'), { purpose: 'saldo', rememberPair: true }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
     // The second gave back 100: the first now owes it that much.
     expect(await owedByTwo()).toBe(-10000);
     // Remembered: the next one, same accounts and direction, is written alone.
@@ -547,7 +547,7 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
         otherLegId: 'tx-g-in-b',
         rememberPair: false,
       }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
   });
 
   it('says when a repayment by hand of the same amount is already there', async () => {
@@ -658,6 +658,7 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
     expect(await confirmGiro(io(), await giro(), { purpose: 'saldo', rememberPair: true })).toEqual(
       {
         status: 'done',
+        undo: [expect.any(String)],
       },
     );
     // Automatic from now on, so no longer asked about; written when Robin opens.
@@ -803,7 +804,7 @@ describe('an outgoing to classify (plan 48)', () => {
         rememberRule: true,
         f24: false,
       }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
     expect((await balances()).pairs).toEqual([]);
     expect(await rowOf('tx-out')).toBeUndefined();
     await debit('tx-firm', '2026-11-13', -12000, FIRM);
@@ -814,7 +815,7 @@ describe('an outgoing to classify (plan 48)', () => {
         rememberRule: false,
         f24: false,
       }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
     expect(
       (await balances()).pairs.map((p) => [p.debtorApartmentId, p.creditorApartmentId, p.amount]),
     ).toEqual([['apt-2', 'apt-1', 12000]]);
@@ -830,7 +831,7 @@ describe('an outgoing to classify (plan 48)', () => {
         rememberRule: true,
         f24: true,
       }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
     const own = await balances();
     expect([own.pairs, own.toSplit.map((t) => t.transactionId)]).toEqual([[], ['tx-out']]);
     expect(
@@ -840,7 +841,7 @@ describe('an outgoing to classify (plan 48)', () => {
         rememberRule: true,
         f24: true,
       }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
     const other = await balances();
     expect(other.pairs.map((p) => [p.debtorApartmentId, p.amount, p.items[0]?.kind])).toEqual([
       ['apt-2', 80000, 'f24'],
@@ -857,7 +858,7 @@ describe('an outgoing to classify (plan 48)', () => {
         rememberRule: true,
         f24: false,
       }),
-    ).toEqual({ status: 'done', remembered: true });
+    ).toEqual({ status: 'done', remembered: true, undo: [expect.any(String)] });
     await debit('tx-firm-2', '2026-11-20', -3000, FIRM);
     // Covered by the rule: no longer asked about, written when Robin opens.
     expect(await rowOf('tx-firm-2')).toBeUndefined();
@@ -1042,7 +1043,7 @@ describe('an outgoing to classify (plan 48)', () => {
           kind: 'conguaglio',
           month: '2026-10' as never,
         }),
-      ).toEqual({ status: 'done' });
+      ).toEqual({ status: 'done', undo: [expect.any(String)] });
       expect(await payments()).toMatchObject([
         {
           tenantId: 't-1',
@@ -1103,7 +1104,7 @@ describe('an outgoing to classify (plan 48)', () => {
           kind: 'rimborso',
           month: '2026-10' as never,
         }),
-      ).toEqual({ status: 'done' });
+      ).toEqual({ status: 'done', undo: [expect.any(String)] });
       expect(await payments()).toMatchObject([
         { kind: 'canone', forMonth: '2026-10', amount: -12000 },
       ]);
@@ -1147,6 +1148,7 @@ describe('an outgoing to classify (plan 48)', () => {
     expect(await confirmExpense(io(), await expense('tx-firm-2'), pick('utenze'))).toEqual({
       status: 'done',
       remembered: true,
+      undo: [expect.any(String)],
     });
     // No class of the rule is live: it is the later change that holds it.
     expect(await undoAutomatic(store, first.id, who())).toBe('refused-class-change');
@@ -1211,7 +1213,7 @@ describe('an outgoing to classify (plan 48)', () => {
     // With «Abbina» on its row it is not also a missing document (plan 80).
     const page = await loadMovementsPage(io());
     expect(page !== 'refused' && page.missing).toEqual([]);
-    expect(await confirmBill(io(), row)).toEqual({ status: 'done' });
+    expect(await confirmBill(io(), row)).toEqual({ status: 'done', undo: [expect.any(String)] });
     expect(await rowOf('tx-luce')).toBeUndefined();
     // «Annulla» gives the class back.
     const [confirmed] = (await recentOperations(store)).filter((o) => o.undoable);
@@ -1239,7 +1241,7 @@ describe('an outgoing to classify (plan 48)', () => {
     const row = await rowOf('tx-nc');
     if (row === undefined) throw new Error('no row');
     expect(row.proposal).toMatchObject({ kind: 'match', reason: 'no-supplier', expected: -5000 });
-    expect(await confirmBill(io(), row)).toEqual({ status: 'done' });
+    expect(await confirmBill(io(), row)).toEqual({ status: 'done', undo: [expect.any(String)] });
   });
 
   it('a debit with a bill proposed keeps that row: one action for each row', async () => {

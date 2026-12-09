@@ -20,6 +20,7 @@ import type { BillCorrections, ExtractionResult, ProposalCheck } from '@bollette
 import { copyMissing, samePeriodOf } from './bill-add-data';
 import { billFiling, inboxFolders, skippedYearsText, writeCopies } from './bills-folder-data';
 import type { InboxStore } from './inbox';
+import { undoOf } from './settlement-data';
 import { isTari } from './review-model';
 
 export interface ReviewDoc {
@@ -151,7 +152,14 @@ export async function loadReviewDocs(io: ReviewIo): Promise<ReviewDoc[]> {
 
 export type ConfirmResult =
   /** `warning`: plan 87, a bill of the same type and period is there (`samePeriodWarning`). */
-  | { status: 'saved'; apartmentName: string; moved: boolean; warning?: string }
+  | {
+      status: 'saved';
+      apartmentName: string;
+      moved: boolean;
+      warning?: string;
+      /** R518: the registration, for «Annulla» in its message. */
+      undo?: readonly string[];
+    }
   /** The core's Italian reason (no path, no command line). */
   | { status: 'rejected'; reason: string }
   | { status: 'duplicate' | 'possible-duplicate' }
@@ -219,7 +227,7 @@ export async function confirmDoc(
   };
   const pdf = apartment === undefined || bill === undefined ? undefined : billPdf(apartment, bill);
   if (pdf === undefined || bill?.fileDocument !== undefined) {
-    return { status: 'saved', apartmentName, moved: false, ...said() };
+    return { status: 'saved', apartmentName, moved: false, ...said(), ...undoOf(result) };
   }
   // Plan 88: a copy for each other lease year first; one that fails undoes it all (R505).
   const year =
@@ -242,7 +250,7 @@ export async function confirmDoc(
   } catch {
     // Registered all the same: the screen says the PDF stayed in Da_smistare.
   }
-  return { status: 'saved', apartmentName, moved, ...said() };
+  return { status: 'saved', apartmentName, moved, ...said(), ...undoOf(result) };
 }
 
 /** «Non è una bolletta». */

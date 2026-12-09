@@ -14,6 +14,7 @@ import { periodName } from './settlement';
 import { routeHash } from './shell';
 import type { RegistrationLine } from './registration-data';
 import type { ActionOutcome, PeriodChoice } from './settlement-data';
+import { pageToDo } from './tenants-data';
 import type { DepositLine, DocumentGap, Situation, TenantLine, TenantsView } from './tenants-data';
 import { button, day, el, monthOnly } from './view-util';
 
@@ -78,6 +79,9 @@ const DOCUMENT_SIGNS = {
   none: ['dash', 'Cartella non creata o non leggibile'],
 } as const satisfies Record<string, Signed>;
 
+/** R518 (answer 17): beside the name, the page of the tenant has things to do. */
+export const PAGE_TODO: Signed = ['todo', 'Pagina da completare'];
+
 function documentsSign(line: TenantLine): Signed {
   // A form without its signed copy is «Firma mancante» for any stay, not only one in course.
   const unsigned = line.unsigned === true || line.documents?.includes('firmato') === true;
@@ -131,6 +135,7 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
   if (line.room !== undefined) text.append(el('span', 'list-detail', line.room));
   const cell = el('span', 'tenant-cell');
   cell.append(face, text);
+  if (pageToDo(line)) cell.append(signOf(PAGE_TODO));
   who.append(cell);
   const situation = el('td', 'state');
   // «—» for who has left (choice of user1, R429).
@@ -253,8 +258,11 @@ function table(view: TenantsView, period: string, apartmentId: string): HTMLElem
   const open = el('th');
   open.scope = 'col';
   open.append(el('span', 'visually-hidden', 'Apri'));
+  // Review M12: the mark beside the name is explained on its own column.
+  const nameHead = legendHeader('Inquilino', 'tenants-name-legend', legendOf([PAGE_TODO]));
+  nameHead.classList.remove('state');
   head.append(
-    th('Inquilino'),
+    nameHead,
     legendHeader('Situazione', 'tenants-legend', legendOf(Object.values(SITUATIONS))),
     th('Presenza'),
     th('Affitto + forfait', 'num'),

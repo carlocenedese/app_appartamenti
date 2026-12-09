@@ -29,6 +29,9 @@ import {
   firstPresenceDay,
   loadAll,
   loadRentExcesses,
+  listMovements,
+  readJournal,
+  recordPath,
   proposedRentMonths,
   rentMonths,
   rentParts,
@@ -50,6 +53,7 @@ import type {
   YearMonth,
 } from '@bollette/core';
 import { monthName } from './view-util';
+import { undoOf } from './settlement-data';
 
 export interface MovementsIo {
   store: Store;
@@ -526,6 +530,8 @@ export type ConfirmResult =
       warnings?: { code: 'month-outside-presence' | 'month-already-paid'; month: YearMonth }[];
       /** A classification whose counterparty the core now remembers (it saved the rule). */
       remembered?: true;
+      /** R518: the operation written, for «Annulla» in its message. */
+      undo?: readonly string[];
     }
   | { status: 'refused'; reason: string };
 
@@ -559,8 +565,8 @@ export async function confirmMonths(
   );
   if (result.status !== 'confirmed') return { status: 'refused', reason: result.reason };
   return result.warnings === undefined || result.warnings.length === 0
-    ? { status: 'done' }
-    : { status: 'done', warnings: result.warnings };
+    ? { status: 'done', ...undoOf(result) }
+    : { status: 'done', warnings: result.warnings, ...undoOf(result) };
 }
 
 /** A debit matched to its bill, for the amount debited (R2: «importo diverso»). */
@@ -585,7 +591,7 @@ export async function confirmBill(io: MovementsIo, row: MovementRow): Promise<Co
     io.newId,
   );
   return result.status === 'confirmed'
-    ? { status: 'done' }
+    ? { status: 'done', ...undoOf(result) }
     : { status: 'refused', reason: result.reason };
 }
 
@@ -619,7 +625,7 @@ export async function confirmGiro(
   // Nothing else is written here: with the pair remembered, the other transfers waiting between
   // the two accounts are written by the reconciliation at the next opening, as every automatic one.
   return result.status === 'confirmed'
-    ? { status: 'done' }
+    ? { status: 'done', ...undoOf(result) }
     : { status: 'refused', reason: result.reason };
 }
 
@@ -647,7 +653,9 @@ export async function confirmExpense(
     io.newId,
   );
   if (result.status !== 'confirmed') return { status: 'refused', reason: result.reason };
-  return result.ruleId === undefined ? { status: 'done' } : { status: 'done', remembered: true };
+  return result.ruleId === undefined
+    ? { status: 'done', ...undoOf(result) }
+    : { status: 'done', remembered: true, ...undoOf(result) };
 }
 
 /**
@@ -678,15 +686,19 @@ export async function confirmTenantPayment(
     io.newId,
   );
   return result.status === 'confirmed'
-    ? { status: 'done' }
+    ? { status: 'done', ...undoOf(result) }
     : { status: 'refused', reason: result.reason };
 }
 
-/** «Escludi con motivo», movement by movement; the ones refused are given back. */
+/**
+ * «Escludi con motivo», movement by movement; the ones refused are given back. `wrote` gets the
+ * operations, oldest first, for «Annulla» in the message (R518).
+ */
 export async function excludeAll(
   io: MovementsIo,
   transactionIds: readonly string[],
   reason: ExcludeReason,
+  wrote: string[] = [],
 ): Promise<string[]> {
   const refused: string[] = [];
   for (const transactionId of transactionIds) {
@@ -698,6 +710,50 @@ export async function excludeAll(
       io.newId,
     );
     if (result.status !== 'excluded') refused.push(transactionId);
+    else wrote.push(result.operationId);
   }
   return refused;
+}
+
+/** An excluded movement, as Cerca opens it (R518, answer 30, review I4): seen, and taken back. */
+export interface ExcludedMovement {
+  transactionId: string;
+  /** Who paid or was paid, or the description of the bank. */
+  title: string;
+  date: ISODate;
+  amount: Cents;
+  apartment?: string;
+  reason: ExcludeReason;
+  /** The exclusion in the journal: «Riporta in Da rivedere» is its undo, as in Notifiche. */
+  operationId?: string;
+}
+
+/** The movement `transactionId` when it is excluded; `undefined` otherwise. Reads only. */
+export async function excludedMovement(
+  io: Pick<MovementsIo, 'store'>,
+  transactionId: string,
+): Promise<ExcludedMovement | undefined> {
+  const { store } = io;
+  const reason = (await loadAll(store, 'movementClass', MovementClassSchema)).records.find(
+    (c) => c.transactionId === transactionId,
+  )?.excludeReason;
+  if (reason === undefined) return undefined;
+  const m = (await listMovements(store)).find((x) => x.transactionId === transactionId);
+  if (m === undefined) return undefined;
+  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === m.apartmentId,
+  )?.name;
+  const path = recordPath('movementClass', `mc-${transactionId}`);
+  const operationId = (await readJournal(store)).operations
+    .filter((o) => o.kind === 'movement.exclude' && o.changes.some((c) => c.path === path))
+    .at(-1)?.id;
+  return {
+    transactionId,
+    title: m.counterpartyName ?? m.description,
+    date: m.date,
+    amount: m.amount,
+    ...(apartment === undefined ? {} : { apartment }),
+    reason,
+    ...(operationId === undefined ? {} : { operationId }),
+  };
 }

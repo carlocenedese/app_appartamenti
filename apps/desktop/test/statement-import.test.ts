@@ -91,6 +91,7 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
     expect(out).toEqual({
       ok: true,
       text: 'Estratto importato: 3 movimenti nuovi. Il file è in Riservato_proprietari. Si annulla da Notifiche.',
+      undo: [expect.any(String), expect.any(String), expect.any(String)],
     });
     const account = (await loadAll(t.store, 'account', AccountSchema)).records.find(
       (a) => a.bankProfileId === BANK_PROFILE.id,
@@ -117,6 +118,7 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
     expect(again).toEqual({
       ok: true,
       text: 'Estratto importato: 0 movimenti nuovi, 2 già importati. In Riservato_proprietari c’è già un file con il suo nome: lì non è stato copiato. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
     });
   });
 
@@ -305,6 +307,7 @@ describe('reading the names of movements imported before (R492)', () => {
     expect(await fillNames(io(t))).toEqual({
       ok: true,
       text: 'Robin ha letto il nome in 2 movimenti: Annulla in Notifiche.',
+      undo: [expect.any(String)],
     });
     expect(await namesToFill(t.store)).toBe(0);
     expect(await fillNames(io(t))).toEqual({ ok: true, text: 'Nessun nome da leggere.' });

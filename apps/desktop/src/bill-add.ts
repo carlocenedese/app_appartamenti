@@ -3,6 +3,8 @@
  * 1 of user1, 8 December 2026), with the house fields of «Scadenze e pagamenti». The PDF is
  * picked only inside the app; writing is in bill-add-data.ts.
  */
+import { told } from './toast';
+import type { Toast } from './toast';
 import type { BillsAdd } from './bills';
 import type { ManualBill, PickedPdf } from './bill-add-data';
 import type { BillRow } from './bills-data';
@@ -24,7 +26,7 @@ export interface BillAddActions {
   link: (billId: string, pdf: PickedPdf) => Promise<ActionOutcome>;
   /** The system dialog: `null` when nothing was picked, `undefined` when it cannot be read. */
   pick?: () => Promise<PickedPdf | null | undefined>;
-  toast: (text: string) => void;
+  toast: Toast;
   reload: () => void;
 }
 
@@ -211,7 +213,7 @@ export function pickAndLink(
           return;
         }
         const outcome = await actions.link(row.id, picked);
-        actions.toast(outcome.text);
+        told(actions.toast, outcome.text, outcome.ok ? outcome.undo : undefined);
         if (outcome.ok) actions.reload();
       })
       .catch(() => actions.toast('Non è stato possibile salvare. Riprova tra poco.'));

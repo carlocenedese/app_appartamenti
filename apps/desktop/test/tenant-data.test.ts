@@ -289,3 +289,62 @@ describe('reminderText (plan 82, #22)', () => {
     expect(two).toContain('Se li hai già pagati');
   });
 });
+
+describe('«Pagina da completare» (R518, answer 17)', () => {
+  it('marks the page as the list of «Inquilini» marks its row, from the same reading', async () => {
+    const { openTrialFolder } = await import('../src/trial-folder');
+    const { loadTenantPage } = await import('../src/tenant-data');
+    const { loadTenantsData, pageToDo } = await import('../src/tenants-data');
+    const { DEMO_TODAY } = await import('../src/demo-data');
+    const { chooseRentFolder, ensureTenantFolder } = await import('../src/tenant-folder-data');
+    const { TenancySchema, loadAll } = await import('@bollette/core');
+    const t = await openTrialFolder();
+    const { store } = t;
+    const io = { store, profileId: t.userId, clock: t.clock, newId: t.newId };
+    // A folder for one stay of demo-1, with nothing in it yet: its documents are missing.
+    const rent = 'Affitti di prova';
+    await store.makeFolder(rent);
+    expect((await chooseRentFolder(io, 'demo-1', rent)).ok).toBe(true);
+    const stay = (await loadAll(store, 'tenancy', TenancySchema)).records.find(
+      (s) => s.apartmentId === 'demo-1' && s.to === undefined,
+    );
+    expect((await ensureTenantFolder(io, stay?.id ?? '')).ok).toBe(true);
+    let marked = 0;
+    for (const apartmentId of ['demo-1', 'demo-2', 'demo-3']) {
+      const list = await loadTenantsData(store, { apartmentId, today: DEMO_TODAY });
+      if (list.status !== 'loaded') continue;
+      for (const row of list.view.rows) {
+        const read = await loadTenantPage(store, {
+          apartmentId,
+          tenantId: row.tenantId,
+          today: DEMO_TODAY,
+        });
+        if (read.status !== 'loaded') continue;
+        expect(read.page.incomplete === true).toBe(pageToDo(row));
+        if (pageToDo(row)) marked += 1;
+      }
+    }
+    // The trial folder has pages to complete: the test is not empty.
+    expect(marked).toBeGreaterThan(0);
+  });
+
+  it('counts the files to put in order, and not a deposit never set once gone (review M8)', async () => {
+    const { pageToDo } = await import('../src/tenants-data');
+    type Line = Parameters<typeof pageToDo>[0];
+    const line = {
+      tenantId: 't',
+      name: 'user2',
+      situation: 'normale',
+      stay: { from: '2026-01' },
+      rent: 0,
+      forfait: 0,
+      deposit: { state: 'versata', amount: 1, on: '2026-01-01' },
+      notes: 0,
+    } as unknown as Line;
+    expect(pageToDo(line)).toBe(false);
+    expect(pageToDo({ ...line, filesToFix: 2 })).toBe(true);
+    const unset = { ...line, deposit: { state: 'non-impostata' } } as Line;
+    expect(pageToDo(unset)).toBe(true);
+    expect(pageToDo({ ...unset, situation: 'uscito' })).toBe(false);
+  });
+});

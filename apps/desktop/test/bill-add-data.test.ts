@@ -260,6 +260,7 @@ describe('addBill', () => {
       ok: true,
       text: 'Bolletta aggiunta.',
       period: '2026-27',
+      undo: [expect.any(String)],
     });
     const [bill] = await bills();
     expect(bill).toMatchObject({ ...fields, includedInConguaglio: true, sharedWithTenants: true });
@@ -289,6 +290,7 @@ describe('addBill', () => {
       ok: true,
       text: 'Bolletta aggiunta. Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo: Fornitore Luce · N. 42 (ottobre 2026).',
       period: '2026-27',
+      undo: [expect.any(String)],
     });
     expect(await bills()).toHaveLength(2);
   });
@@ -307,6 +309,7 @@ describe('addBill', () => {
       ok: true,
       text: 'Bolletta aggiunta con il suo PDF.',
       period: '2026-27',
+      undo: [expect.any(String)],
     });
     const [bill] = await bills();
     expect(bill?.filePath).toBe(`Bollette/Elettricita/2026/${name.replace('.pdf', ' (2).pdf')}`);
@@ -366,6 +369,7 @@ describe('linkPdf', () => {
     expect(await linkPdf(io(), id, pdf('%PDF due'))).toEqual({
       ok: true,
       text: 'PDF collegato alla bolletta.',
+      undo: [expect.any(String)],
     });
     const [linked] = await bills();
     expect(linked?.filePath).toMatch(/^Bollette\/Elettricita\/2026\/.+\.pdf$/);

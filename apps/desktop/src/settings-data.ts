@@ -25,6 +25,7 @@ import {
   saveSettings,
 } from '@bollette/core';
 import type { ConsumptionSettings, OutgoingKind, Store } from '@bollette/core';
+import { undoOf } from './settlement-data';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 
 export interface Person {
@@ -196,10 +197,15 @@ const orNewer = (write: Promise<ActionOutcome>): Promise<ActionOutcome> =>
   });
 
 const said = (
-  result: { status: 'saved' } | { status: 'unchanged' } | { status: 'refused'; reason: string },
+  result:
+    | { status: 'saved'; operationId?: string }
+    | { status: 'unchanged' }
+    | { status: 'refused'; reason: string },
   done: string,
 ): ActionOutcome => {
-  if (result.status === 'saved') return { ok: true, text: `${done} Si annulla da Notifiche.` };
+  if (result.status === 'saved') {
+    return { ok: true, text: `${done} Si annulla da Notifiche.`, ...undoOf(result) };
+  }
   if (result.status === 'unchanged') return NOTHING;
   return {
     ok: false,

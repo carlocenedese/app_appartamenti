@@ -25,6 +25,7 @@ import { closedNotes, lockedButton } from './closed-note';
 import { correctionPanel, openIn, registerButton } from './payment-panel';
 import type { PaymentsInput } from './payment-panel';
 import { reminderText } from './tenant-data';
+import { PAGE_TODO } from './tenants';
 import type { MonthTile, SettlementLine, TenantPage } from './tenant-data';
 import { button, day, el, monthName, monthOnly } from './view-util';
 
@@ -326,6 +327,8 @@ function head(page: TenantPage, onEdit?: () => void): HTMLElement {
   } else if (page.situation === 'uscito' && page.exit !== undefined) {
     title.append(el('span', 'status status-none', `Uscito il ${day(page.exit)}`));
   } else if (page.situation === 'cessionario') chip('ok-soft', 'Cessionario');
+  // R518 (answer 17): no warning in the Home, only here and in the list.
+  if (page.incomplete === true) chip('todo', PAGE_TODO[1]);
   const text = el('div', 'tenant-head-text');
   text.append(
     title,

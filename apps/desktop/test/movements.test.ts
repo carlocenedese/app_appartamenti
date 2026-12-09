@@ -326,6 +326,11 @@ describe('renderMovements', () => {
   });
 
   it('excludes the selected movements with the reason chosen', async () => {
+    // R518 (answer 26): the operations written go with the message, for its «Annulla».
+    input.onExclude.mockImplementationOnce((_ids: string[], _r: string, wrote: string[]) => {
+      wrote.push('op-escluso');
+      return Promise.resolve([]);
+    });
     draw();
     expect(button('Escludi con motivo').disabled).toBe(true);
     const box = outlet.querySelector<HTMLInputElement>(
@@ -337,8 +342,8 @@ describe('renderMovements', () => {
     (outlet.querySelector('.selection-bar select') as HTMLSelectElement).value = 'privato';
     button('Escludi con motivo').click();
     await flush();
-    expect(input.onExclude).toHaveBeenCalledWith(['tx-1'], 'privato');
-    expect(input.toast).toHaveBeenCalledWith('Movimento escluso.');
+    expect(input.onExclude).toHaveBeenCalledWith(['tx-1'], 'privato', ['op-escluso']);
+    expect(input.toast).toHaveBeenCalledWith('Movimento escluso.', ['op-escluso']);
   });
 
   it('says in the page when nothing could be excluded, and keeps the selection', async () => {

@@ -3,6 +3,7 @@
  * `condoDifferenceTo` is asked at creation. One `apartment.save` operation, nothing written while
  * `checkConsistency` reports a problem, nothing for the same request on the same state.
  */
+import { periodChangeImpact } from './period-change';
 import { SettlementInputError, checkBeds, isPresent } from './conguaglio';
 import type { SettlementInputErrorCode } from './conguaglio';
 import { commitChange, writesBlocked } from './journal';
@@ -51,7 +52,12 @@ export type SaveApartmentResult =
     }
   | ({ status: 'refused' } & BedsConflict)
   /** F12: a live supply of the apartment has a code the new codes leave out (its ids). */
-  | { status: 'refused'; reason: 'codes-in-use'; supplyIds: string[] };
+  | { status: 'refused'; reason: 'codes-in-use'; supplyIds: string[] }
+  /**
+   * R518 (answer 25 of user1): the new start of the lease year takes away periods that live
+   * records name (`periodChangeImpact`), as `saveContract`: they are moved first, never silently.
+   */
+  | { status: 'refused'; reason: 'period-in-use'; periodLabels: string[]; recordIds: string[] };
 
 /**
  * Why the live stays no longer fit an apartment whose beds changed (review of 18 Nov 2026, U13):
@@ -226,6 +232,14 @@ export async function saveApartment(
     )
   ) {
     return refuse('condo-start-in-use');
+  }
+  if (live && JSON.stringify(after.annualitaStart) !== JSON.stringify(before.annualitaStart)) {
+    const { periodLabels, recordIds } = await periodChangeImpact(store, input.id, {
+      annualitaStart: after.annualitaStart,
+    });
+    if (recordIds.length > 0) {
+      return { status: 'refused', reason: 'period-in-use', periodLabels, recordIds };
+    }
   }
   // F12 (plan 25): the codes of a live supply of the apartment stay among the apartment's codes.
   if (live && JSON.stringify(after.supplyCodes) !== JSON.stringify(before.supplyCodes)) {

@@ -259,6 +259,7 @@ export async function addBill(
     return {
       ok: true,
       text,
+      undo: [result.operationId],
       ...(period === undefined ? {} : { period }),
       ...(closed.length === 0 ? {} : { closed }),
     };
@@ -317,6 +318,7 @@ export async function linkPdf(
     return {
       ok: true,
       text: [done, skippedYearsText(place.skipped)].filter((t) => t !== '').join(' '),
+      undo: [result.operationId],
     };
   } catch (error) {
     return { ok: false, text: saveErrorMessage(error) };

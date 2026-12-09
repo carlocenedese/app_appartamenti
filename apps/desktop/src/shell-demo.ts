@@ -51,9 +51,9 @@ import type { HomeData } from './home-data';
 import { homeModel } from './home-model';
 import { inboxMessage } from './inbox';
 import type { InboxResult } from './inbox';
-import { OPERATIONS_STEP, renderNotifications, undoWrote } from './notifications';
+import { OPERATIONS_STEP, renderNotifications, undoText, undoWrote } from './notifications';
 import type { PdfRenderer } from './pdf-view';
-import { renderMovements } from './movements';
+import { excludedCard, renderMovements } from './movements';
 import type { MovementRow, MovementsIo } from './movements-data';
 import {
   DEMO_APARTMENTS,
@@ -118,14 +118,7 @@ import {
 import type { PayablesData } from './payables-data';
 import { renderTaxes } from './taxes';
 import type { TaxesState } from './taxes';
-import {
-  confirmDifference,
-  copyEstimates,
-  assignTaxParts,
-  exportTaxes,
-  loadTaxes,
-  saveEstimates,
-} from './taxes-data';
+import { assignTaxParts, exportTaxes, loadTaxes, taxActions } from './taxes-data';
 import type { TaxesData } from './taxes-data';
 import { correctRent, detachRent, loadPayments, registerPayment } from './payment-data';
 import type { PaymentsInput } from './payment-panel';
@@ -143,7 +136,7 @@ import {
   createApartment,
   editChoices,
   newApartmentChoices,
-  saveApartmentEdit,
+  apartmentEditActions,
   saveTenantEdit,
   tenantEditChoices,
 } from './apartment-new-data';
@@ -193,7 +186,7 @@ import {
   routeHash,
 } from './shell';
 import type { SidebarControl } from './shell';
-import { openSearch } from './search';
+import { goToFound, openSearch } from './search';
 import type { FiledDocument, Opener } from './open-file';
 import { fileEntries, movementEntries, recordEntries, searchIndex } from './search-data';
 import type { SearchEntry, SearchIndex } from './search-data';
@@ -204,6 +197,7 @@ import { loadSettingsPage, saveImuTolerance, saveRate, saveThresholds } from './
 import type { SettingsData } from './settings-data';
 import { renderAppearanceCard, watchTheme } from './theme';
 import { createToaster } from './toast';
+import type { Toast } from './toast';
 import { el } from './view-util';
 
 type Loaded = Extract<HomeData, { status: 'loaded' }>;
@@ -259,6 +253,16 @@ const DEMO: Loaded = {
       periods: demoPeriods('demo-3').slice(-1),
     },
   ],
+  // As the Home of the group: the counts of «Affitti» of the demo apartments, summed (R518).
+  rents: DEMO_APARTMENTS.reduce(
+    (sum, { id }) => {
+      const rent = demoRent(id);
+      return rent.status === 'loaded'
+        ? { n: sum.n + rent.grid.regular.n, of: sum.of + rent.grid.regular.of }
+        : sum;
+    },
+    { n: 0, of: 0 },
+  ),
 };
 
 // In the browser nothing is written: what an action says, and the banner over every page.
@@ -525,7 +529,12 @@ export async function showShellDemo(): Promise<void> {
   let reasons: ReadOnlyReason[] = [];
   let assessFailed = false;
   const toastHost = el('div');
-  const toast = createToaster(toastHost);
+  const showToast = createToaster(toastHost);
+  // R518 (answer 26): the message of an operation just made offers «Annulla» for it, with the
+  // undo of Notifiche (`undoToast`); only with a folder and a user, where Notifiche can undo.
+  let undoInToast: Toast | undefined;
+  const toast: Toast = (text, ids) =>
+    undoInToast === undefined ? showToast(text) : undoInToast(text, ids);
   // Assesses the folder and the data again, then redraws (after a repair or a choice).
   const recheck = (): void => load(true);
   let source = (): Promise<HomeData> => Promise.resolve(DEMO);
@@ -637,6 +646,19 @@ export async function showShellDemo(): Promise<void> {
     if (userId !== undefined) {
       const who = { profileId: userId, clock, newId };
       undo = (id) => notes.undoAutomatic(store, id, who);
+      // Newest first, as Notifiche asks; it stops at the first refusal and says it.
+      undoInToast = notes.undoToast({
+        show: showToast,
+        store,
+        undo,
+        reload: () => load(),
+        // The button goes away with the message: the focus to the heading of the page.
+        focus: () => {
+          const heading = document.querySelector<HTMLElement>('main h1');
+          heading?.setAttribute('tabindex', '-1');
+          (heading ?? document.querySelector<HTMLElement>('main'))?.focus();
+        },
+      });
       purpose = (id, to) => notes.changeTransferPurpose(store, id, to, who);
       const { readInbox } = await import('./inbox');
       const review = await import('./review-data');
@@ -750,13 +772,14 @@ export async function showShellDemo(): Promise<void> {
         }).finally(() => {
           indexing = undefined;
         })),
-      (href) => {
-        // A paid item is not in «Da fare»: the page opens on all of them.
-        if (href === '#/scadenze') payablesView = { filter: 'all', kind: '' };
-        if (location.hash !== href) location.hash = href;
-        // The page one is on already stays as it is, with an open panel; only the filter is new.
-        else if (href === '#/scadenze') draw();
-      },
+      (found, pdf) =>
+        goToFound(found, pdf, openAt, (href) => {
+          // A paid item is not in «Da fare»: the page opens on all of them.
+          if (href === '#/scadenze') payablesView = { filter: 'all', kind: '' };
+          if (location.hash !== href) location.hash = href;
+          // The page one is on already stays as it is, with an open panel; only the filter is new.
+          else if (href === '#/scadenze') draw();
+        }),
       toastHost,
     );
   // The side bar of the frame drawn last (plan 85): the shortcut and the width act on it.
@@ -874,7 +897,7 @@ export async function showShellDemo(): Promise<void> {
     } else if (route.page === 'da-rivedere') {
       showReview(outlet);
     } else if (route.page === 'movimenti') {
-      showMovements(outlet);
+      showMovements(outlet, 'movement' in route ? route.movement : undefined);
     } else if (route.page === 'scadenze') {
       showPayables(outlet);
     } else if (route.page === 'saldo-tra-conti') {
@@ -1370,7 +1393,7 @@ export async function showShellDemo(): Promise<void> {
   ): Promise<ActionOutcome> => {
     if (!out.ok || apartmentId === undefined) return out;
     const problem = await ensureNewFolders(io, apartmentId, now().today.slice(0, 7) as YearMonth);
-    return problem === undefined ? out : { ok: true, text: `${out.text} ${problem}` };
+    return problem === undefined ? out : { ...out, text: `${out.text} ${problem}` };
   };
   const apartmentNamed = async (io: SettlementIo, name: string): Promise<string | undefined> =>
     // The folder name is unique among apartments (createApartment refuses two alike).
@@ -1776,7 +1799,7 @@ export async function showShellDemo(): Promise<void> {
         apartmentEditPanel(
           choices,
           {
-            save: (input) => saveApartmentEdit(io, apartmentId, input),
+            ...apartmentEditActions(io, apartmentId),
             toast,
             reload: () => load(),
           },
@@ -1984,16 +2007,7 @@ export async function showShellDemo(): Promise<void> {
                   reload: load,
                 }
               : {
-                  estimate: (voce, changes) => saveEstimates(io, { year, voce, changes }),
-                  copy: (apartments) => copyEstimates(io, { year, apartments }),
-                  confirm: (apartmentId, voce, note, change) =>
-                    confirmDifference(io, {
-                      apartmentId,
-                      year,
-                      voce,
-                      note,
-                      ...(change === true ? { change } : {}),
-                    }),
+                  ...taxActions(io, year),
                   assign: (debit, parts, more) =>
                     assignTaxParts(io, {
                       transactionId: debit.transactionId,
@@ -2087,7 +2101,7 @@ export async function showShellDemo(): Promise<void> {
   // again) keeps the list on screen and the view where it was, until the new list is read.
   let movementsShown: HTMLElement | undefined;
   let movementsScroll = 0;
-  const showMovements = (outlet: HTMLElement): void => {
+  const showMovements = (outlet: HTMLElement, movement?: string): void => {
     const mine = (movementsTurn += 1);
     const kept = movementsShown !== undefined;
     const content = movementsShown ?? el('div', 'page');
@@ -2166,7 +2180,7 @@ export async function showShellDemo(): Promise<void> {
             .fillNames(statements)
             .catch(() => ({ text: 'Robin non ha potuto leggere i nomi: riprova tra poco.' }))
             .then((outcome) => {
-              toast(outcome.text);
+              toast(outcome.text, 'undo' in outcome ? outcome.undo : undefined);
               movementsFocus = true;
               load();
             });
@@ -2183,7 +2197,40 @@ export async function showShellDemo(): Promise<void> {
         );
       });
     }
-    outlet.replaceChildren(head, names, slot, reviewTabs('movimenti'), content);
+    // R518 (review I4): the excluded movement Cerca opened, above the list.
+    const excluded = el('div', 'excluded-slot');
+    const shownIo = movementsIo;
+    if (movement !== undefined && shownIo !== undefined) {
+      void import('./movements-data').then(async (data) => {
+        const view = await data.excludedMovement(shownIo, movement).catch(() => undefined);
+        if (mine !== movementsTurn || !excluded.isConnected) return;
+        if (view === undefined) {
+          excluded.replaceChildren(
+            el(
+              'p',
+              'muted',
+              'Questo movimento non è più escluso: se aspetta una conferma, è qui sotto.',
+            ),
+          );
+          return;
+        }
+        excluded.replaceChildren(
+          excludedCard(view, (operationId) => {
+            void undo(operationId).then(
+              (said) => {
+                toast(undoText(said));
+                if (undoWrote(said)) {
+                  location.hash = routeHash({ page: 'movimenti' });
+                  load();
+                }
+              },
+              () => toast('Non è stato possibile annullare. Riprova tra poco.'),
+            );
+          }),
+        );
+      });
+    }
+    outlet.replaceChildren(head, names, slot, excluded, reviewTabs('movimenti'), content);
     if (!kept) content.append(el('p', 'muted', 'Carico i movimenti…'));
     // The old list cannot be used while the new one is read: its rows may be confirmed already.
     content.inert = kept;
@@ -2236,7 +2283,7 @@ export async function showShellDemo(): Promise<void> {
         onConfirmTransfer: (row, choice) => m.confirmGiro(io, row, choice),
         onConfirmExpense: (row, choice) => m.confirmExpense(io, row, choice),
         onConfirmTenant: (row, choice) => m.confirmTenantPayment(io, row, choice),
-        onExclude: (ids, reason) => m.excludeAll(io, ids, reason),
+        onExclude: (ids, reason, wrote) => m.excludeAll(io, ids, reason, wrote),
         toast,
         onDone: () => {
           movementsFocus = true;

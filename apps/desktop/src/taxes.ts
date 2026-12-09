@@ -6,6 +6,8 @@
  * the commercialista; each is one action of the frame, said by a toast. Under the table (plan 53)
  * the «Tasse» debits of the year, each assigned to cedolare or registro in parts.
  */
+import { told } from './toast';
+import type { Toast } from './toast';
 import { formatEuro } from '@bollette/core';
 import type { Cents, TaxReason, TaxRowState, TaxVoice } from '@bollette/core';
 import { legendHeader } from './apartments';
@@ -23,6 +25,7 @@ import {
 } from './payables';
 import { screenDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
+import { routeHash } from './shell';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import type {
@@ -33,12 +36,14 @@ import type {
   TaxShare,
   TaxpayerView,
 } from './taxes-data';
+import type { CopyOutcome } from './taxes-data';
 import { el, list } from './view-util';
 
 /** The writes of the page: the frame knows the year shown and the day. */
 export interface TaxActions {
   estimate: (voce: TaxVoice, changes: readonly EstimateChange[]) => Promise<ActionOutcome>;
-  copy: (apartments: TaxpayerView['apartments']) => Promise<ActionOutcome>;
+  /** `replace`: the copies take the place of the estimates there (R518), after a «yes». */
+  copy: (apartments: TaxpayerView['apartments'], replace?: boolean) => Promise<CopyOutcome>;
   /** `change`: «Cambia la nota» of a confirmed difference (the same write). */
   confirm: (
     apartmentId: string,
@@ -56,7 +61,7 @@ export interface TaxActions {
   /** «Togli» (plan 63): the debit is to assign again. */
   unassign: (debit: TaxDebit) => Promise<ActionOutcome>;
   exportFile: () => Promise<ActionOutcome>;
-  toast: (text: string) => void;
+  toast: Toast;
   /** Reads the page again after a write. */
   reload: () => void;
 }
@@ -144,14 +149,25 @@ const moreOrLess = (value: Cents): string =>
   `${formatEuro(Math.abs(value) as Cents)} ${value > 0 ? 'più' : 'meno'}`;
 
 /**
- * What a discrepancy says above the table: the comparisons the core says are above the threshold
- * (plan 84, #53), the difference (which holds the expected too) or the IMU annual one.
+ * What a discrepancy says above the table (R518, answer 22 of user1): the figures of the core side
+ * by side, what was estimated against what was paid (and what is still expected), then the
+ * difference, for the comparisons the core says are above the threshold (plan 84, #53); then it
+ * asks whether it is fine. No cause is guessed from the movements.
  */
 export function discrepancyText(row: TaxLine): string {
   const parts: string[] = [];
   const causes = row.causes ?? [];
   if (causes.includes('estimate') && row.difference !== undefined) {
-    parts.push(`${moreOrLess(row.difference)} della stima, tra pagato e ancora previsto`);
+    const figures = [
+      ...(row.estimate === undefined ? [] : [`stima ${formatEuro(row.estimate)}`]),
+      ...(row.paid === undefined ? [] : [`pagato ${formatEuro(row.paid)}`]),
+      ...(row.expected === undefined || row.expected === 0
+        ? []
+        : [`ancora previsto ${formatEuro(row.expected)}`]),
+    ];
+    parts.push(
+      `${figures.length === 0 ? '' : `${figures.join(', ')}: `}${moreOrLess(row.difference)} della stima`,
+    );
   }
   if (causes.includes('annual-total') && row.annualDifference !== undefined) {
     parts.push(
@@ -159,7 +175,7 @@ export function discrepancyText(row: TaxLine): string {
     );
   }
   const said = parts.length === 0 ? 'diversa dall’atteso' : parts.join('; ');
-  return `${VOCI[row.voce]}: ${said}. È solo un avviso: non blocca nulla.`;
+  return `${VOCI[row.voce]}: ${said}. Va bene così, o c’è da cambiare qualcosa?`;
 }
 
 const amount = (value: Cents | undefined): HTMLElement =>
@@ -179,7 +195,7 @@ function act(
     button.disabled = true;
     void run().then(
       (outcome) => {
-        actions.toast(outcome.text);
+        told(actions.toast, outcome.text, outcome.ok ? outcome.undo : undefined);
         if (outcome.ok && reload) actions.reload();
         button.disabled = false;
       },
@@ -745,37 +761,85 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
       if (button !== undefined) box.append(button);
       return box;
     };
-    // The warning of the core is about the year of today only.
-    if (view.noEstimates && state.year === state.thisYear) {
-      let copy: HTMLButtonElement | undefined;
-      if (view.canCopy) {
-        copy = el(
-          'button',
-          'btn btn-small btn-tone btn-tone-attention',
-          `Copia le stime del ${String(Number(state.year) - 1)}`,
+    const before = String(Number(state.year) - 1);
+    // «Copia»: over estimates already there it asks first, naming the apartments (R518).
+    const copyButton = (className: string): HTMLButtonElement => {
+      const copy = el('button', className, `Copia le stime del ${before}`);
+      copy.type = 'button';
+      copy.addEventListener('click', () => {
+        copy.disabled = true;
+        void state.actions.copy(view.apartments).then(
+          (outcome) => {
+            copy.disabled = false;
+            if (outcome.replaces === undefined) {
+              told(state.actions.toast, outcome.text, outcome.ok ? outcome.undo : undefined);
+              if (outcome.ok) state.actions.reload();
+              return;
+            }
+            const replaces = outcome.replaces;
+            open(
+              (onClose) =>
+                formPanel({
+                  title: `Copia le stime del ${before}`,
+                  intro: `${list(replaces)} ${replaces.length === 1 ? 'ha' : 'hanno'} già delle stime nel ${state.year}: le stime del ${before} prendono il loro posto. Una voce senza stima nel ${before} resta com’è. Si annulla da Notifiche.`,
+                  fields: [],
+                  allOptional: true,
+                  submit: 'Copia e sostituisci',
+                  run: () => state.actions.copy(view.apartments, true),
+                  actions: state.actions,
+                  onClose,
+                }),
+              copy,
+            );
+          },
+          () => {
+            copy.disabled = false;
+            state.actions.toast(AGAIN);
+          },
         );
-        copy.type = 'button';
-        act(copy, state.actions, () => state.actions.copy(view.apartments));
-      }
+      });
+      return copy;
+    };
+    // The warning of the core is about the year of today only.
+    const warned = view.noEstimates && state.year === state.thisYear;
+    if (warned) {
       parts.push(
         notice(
           `Per il ${state.thisYear} non c’è ancora nessuna stima di inizio anno per ${names}: senza stime Robin non può confrontare.`,
-          copy,
+          view.canCopy ? copyButton('btn btn-small btn-tone btn-tone-attention') : undefined,
         ),
       );
+    } else if (view.copyFrom) {
+      const line = el('p', 'taxes-copy');
+      line.append(copyButton('btn btn-small btn-secondary'));
+      parts.push(line);
     }
     for (const row of view.rows.filter((r) => r.state === 'discrepanza')) {
-      const confirm = el(
-        'button',
-        'btn btn-small btn-tone btn-tone-attention',
-        'Conferma la differenza',
+      // «Va bene così» is the confirmation with its note; «Cambia» opens what to correct.
+      const fine = el('button', 'btn btn-small btn-tone btn-tone-attention', 'Va bene così');
+      fine.type = 'button';
+      fine.setAttribute('aria-label', `Va bene così: ${VOCI[row.voce]}`);
+      fine.addEventListener('click', () =>
+        open((onClose) => confirmPanel(state, view, row, onClose), fine),
       );
-      confirm.type = 'button';
-      confirm.setAttribute('aria-label', `Conferma la differenza: ${VOCI[row.voce]}`);
-      confirm.addEventListener('click', () =>
-        open((onClose) => confirmPanel(state, view, row, onClose), confirm),
-      );
-      parts.push(notice(discrepancyText(row), confirm));
+      const box = notice(discrepancyText(row), fine);
+      const causes = row.causes ?? [];
+      if (causes.length === 0 || causes.includes('estimate')) {
+        const change = el('button', 'btn btn-small btn-secondary', 'Cambia la stima');
+        change.type = 'button';
+        change.setAttribute('aria-label', `Cambia la stima: ${VOCI[row.voce]}`);
+        change.addEventListener('click', () =>
+          open((onClose) => estimatePanel(state, view, row, onClose), change),
+        );
+        box.append(change);
+      }
+      if (causes.includes('annual-total')) {
+        // The annual total of the IMU is written in «Scadenze e pagamenti» (plan 51).
+        const imu = el('a', 'btn btn-small btn-secondary', 'Cambia l’IMU dell’anno');
+        imu.href = routeHash({ page: 'scadenze' });
+        box.append(imu);
+      }
+      parts.push(box);
     }
     const openDebit: Open = (panelOf, opener) => {
       slot.replaceChildren();

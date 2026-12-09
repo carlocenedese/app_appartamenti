@@ -191,7 +191,7 @@ describe('the trial folder of the browser (plan 45)', () => {
         chosen: months.proposed,
         rememberPayer: false,
       }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
     expect(await stateOf()).toBe('paid');
   });
 
@@ -289,6 +289,7 @@ describe('the trial folder of the browser (plan 45)', () => {
     expect(await owed()).toBe(46304);
     expect(await confirmGiro(io(t), row, { purpose: 'saldo', rememberPair: false })).toEqual({
       status: 'done',
+      undo: [expect.any(String)],
     });
     expect(await owed()).toBe(36304);
     expect(await giro()).toBeUndefined();
@@ -327,7 +328,7 @@ describe('the trial folder of the browser (plan 45)', () => {
         rememberRule: false,
         f24: false,
       }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
     expect((await pair())[1]).toEqual([
       'Vicolo del Pozzo 7',
       'Via dei Tigli 4',
@@ -361,7 +362,7 @@ describe('the trial folder of the browser (plan 45)', () => {
         kind: 'conguaglio',
         month,
       }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
     expect(await outgoing()).toBeUndefined();
     expect(await assessFolder(t.store)).toEqual([]);
     const [op] = (await recentOperations(t.store)).filter((o) => o.undoable);
@@ -437,7 +438,11 @@ describe('the trial folder of the browser (plan 45)', () => {
         voce: 'tari',
         note: 'Conguaglio dell’anno prima.',
       }),
-    ).toEqual({ ok: true, text: 'Differenza confermata. Si annulla da Notifiche.' });
+    ).toEqual({
+      ok: true,
+      text: 'Differenza confermata. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
+    });
     expect([(await tari())?.state, (await tari())?.difference]).toEqual(['confermata', 1104]);
     // Another estimate: another difference, and the confirmation of the old one no longer holds.
     const before = (await tari())?.estimates['demo-3'];
@@ -447,7 +452,11 @@ describe('the trial folder of the browser (plan 45)', () => {
         voce: 'tari',
         changes: [{ apartmentId: 'demo-3', apartment: 'Vicolo del Pozzo 7', amount: 100 as never }],
       }),
-    ).toEqual({ ok: true, text: 'Stima salvata. Si annulla da Notifiche.' });
+    ).toEqual({
+      ok: true,
+      text: 'Stima salvata. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
+    });
     expect((await tari())?.state).toBe('discrepanza');
     expect(await assessFolder(t.store)).toEqual([]);
     const [estimate, confirmation] = (await recentOperations(t.store)).filter((o) => o.undoable);
@@ -517,7 +526,7 @@ describe('the trial folder of the browser (plan 45)', () => {
         rememberRule: false,
         f24: true,
       }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
     expect((await data()).f24s).toEqual([
       {
         transactionId: 'tx-idraulico',
@@ -537,6 +546,7 @@ describe('the trial folder of the browser (plan 45)', () => {
     expect(await assignF24(io(t), input)).toEqual({
       ok: true,
       text: 'F24 assegnato alla rata. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
     });
     expect(await assignF24(io(t), input)).toEqual({
       ok: true,
@@ -592,7 +602,7 @@ describe('the trial folder of the browser (plan 45)', () => {
         rememberRule: false,
         f24: false,
       }),
-    ).toEqual({ status: 'done' });
+    ).toEqual({ status: 'done', undo: [expect.any(String)] });
     // The core cannot tell what it pays: the three voci it could be are to verify.
     expect(await waiting()).toEqual([['tx-idraulico', []]]);
     for (const voce of ['cedolare', 'imu', 'registro']) {
@@ -634,6 +644,7 @@ describe('the trial folder of the browser (plan 45)', () => {
     expect(await assignTaxParts(io(t), { ...input, parts })).toEqual({
       ok: true,
       text: 'Uscita assegnata. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
     });
     expect(await assignTaxParts(io(t), { ...input, parts })).toEqual({
       ok: true,
@@ -696,6 +707,7 @@ describe('the trial folder of the browser (plan 45)', () => {
     expect(await assignTaxParts(io(t), { ...input, parts: part(1200) })).toEqual({
       ok: true,
       text: 'Uscita assegnata. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
     });
     expect(await f24()).toMatchObject({ imu: true, parts: part(1200), stale: false, gone: false });
     expect(await cedolare()).toBe(before.paid + 1200);

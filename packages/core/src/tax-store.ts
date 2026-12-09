@@ -7,6 +7,7 @@
  */
 import { commitChange, writesBlocked } from './journal';
 import { payableExpectedItems } from './payables';
+import { compareText } from './text';
 import {
   TAX_DISCREPANCY_TOLERANCE,
   taxDebits,
@@ -234,13 +235,10 @@ export type CopyPreviousTaxYearResult =
   | { status: 'unchanged'; estimateIds: string[] }
   | {
       status: 'refused';
-      reason:
-        | 'inconsistent-store'
-        | 'bad-year'
-        | 'unknown-apartment'
-        | 'year-not-empty'
-        | 'nothing-to-copy';
-    };
+      reason: 'inconsistent-store' | 'bad-year' | 'unknown-apartment' | 'nothing-to-copy';
+    }
+  /** The apartments that have a live estimate in the year already, sorted (R518). */
+  | { status: 'refused'; reason: 'year-not-empty'; apartmentIds: string[] };
 
 /**
  * Copies into `year` the live estimates of `year − 1` of `apartmentId`, of every live apartment of
@@ -248,19 +246,27 @@ export type CopyPreviousTaxYearResult =
  * apartment, in one `tax.copy` operation; values as they are, nothing computed (section 34:
  * proposed, never automatic; R211). Refused without writing: `inconsistent-store`; `bad-year`
  * (not `AAAA`, or `0000`); `unknown-apartment`; `year-not-empty` (one of those apartments already
- * has a live estimate in `year`: nothing is ever overwritten); `nothing-to-copy`. Run again on the
- * same state (the live estimates of `year` of those apartments are exactly the copies) it is
- * `unchanged`. A copied record deleted by an undo comes back with a new `rev`.
+ * has a live estimate in `year`, with their ids: nothing is overwritten unless asked);
+ * `nothing-to-copy`. Run again on the same state (the live estimates of `year` of those apartments
+ * are exactly the copies) it is `unchanged`. A copied record deleted by an undo comes back with a
+ * new `rev`. With `replace` (R518, answer 23 of user1: «se decido di copiare una stima usa
+ * effettivamente la copia») each copy takes the place of the estimate of its apartment and voce in
+ * `year`, kept in the journal and undone with the copy; an estimate of `year` with nothing to copy
+ * over it stays; copies equal to what is there are no change (`unchanged` when none changes).
  */
 export async function copyPreviousTaxYear(
   store: Store,
-  input: { year: string; apartmentId?: string; taxpayerOf?: string },
+  input: { year: string; apartmentId?: string; taxpayerOf?: string; replace?: boolean },
   profileId: string,
   clock: () => string,
   newId: () => string,
 ): Promise<CopyPreviousTaxYearResult> {
-  const refuse = (reason: Extract<CopyPreviousTaxYearResult, { status: 'refused' }>['reason']) =>
-    ({ status: 'refused', reason }) as const;
+  const refuse = (
+    reason: Exclude<
+      Extract<CopyPreviousTaxYearResult, { status: 'refused' }>['reason'],
+      'year-not-empty'
+    >,
+  ) => ({ status: 'refused', reason }) as const;
   if (await writesBlocked(store)) return refuse('inconsistent-store');
   if (!YearSchema.safeParse(input.year).success || input.year === '0000') {
     return refuse('bad-year');
@@ -282,7 +288,7 @@ export async function copyPreviousTaxYear(
   const own = all.filter((e) => e.deleted !== true && targets.has(e.apartmentId));
   const sources = own.filter((e) => e.year === previous).sort((a, b) => (a.id < b.id ? -1 : 1));
   const present = own.filter((e) => e.year === input.year).sort((a, b) => (a.id < b.id ? -1 : 1));
-  if (present.length > 0) {
+  if (present.length > 0 && input.replace !== true) {
     const key = (e: { apartmentId: string; voce: string; amount: number }) =>
       `${e.apartmentId}\u0000${e.voce}\u0000${String(e.amount)}`;
     const same =
@@ -290,10 +296,14 @@ export async function copyPreviousTaxYear(
       present.every((e, i) => sources[i] !== undefined && key(e) === key(sources[i]));
     return same
       ? { status: 'unchanged', estimateIds: present.map((e) => e.id) }
-      : refuse('year-not-empty');
+      : {
+          status: 'refused',
+          reason: 'year-not-empty',
+          apartmentIds: [...new Set(present.map((e) => e.apartmentId))].sort(compareText),
+        };
   }
   if (sources.length === 0) return refuse('nothing-to-copy');
-  const changes = sources.map((source) => {
+  const copies = sources.map((source) => {
     const id = `tax-${source.apartmentId}-${input.year}-${source.voce}`;
     const before = all.find((e) => e.id === id);
     const after = parseOrThrow(
@@ -303,13 +313,24 @@ export async function copyPreviousTaxYear(
     );
     return { path: recordPath('taxEstimate', id), before, after };
   });
+  // With `replace`: an estimate already equal to its copy is no change.
+  const changes = copies.filter(
+    (c) =>
+      c.before === undefined || c.before.deleted === true || c.before.amount !== c.after.amount,
+  );
+  if (changes.length === 0) {
+    return { status: 'unchanged', estimateIds: copies.map((c) => c.after.id) };
+  }
+  const replaced = changes.some((c) => c.before !== undefined && c.before.deleted !== true);
   const operation = await commitChange(
     store,
     {
       profileId,
       kind: 'tax.copy',
       ...(input.apartmentId === undefined ? {} : { apartmentId: input.apartmentId }),
-      summary: 'Copiate le stime dell’anno prima.',
+      summary: replaced
+        ? 'Copiate le stime dell’anno prima, al posto di quelle che c’erano.'
+        : 'Copiate le stime dell’anno prima.',
       changes,
     },
     clock,

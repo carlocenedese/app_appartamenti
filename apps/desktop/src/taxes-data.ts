@@ -6,6 +6,7 @@
  * a discrepancy, the file for the commercialista; each answers in words, never the core's text.
  * The «Tasse» debits of the year and their parts (plan 53): read by the core since plan 84.
  */
+import type { TaxActions } from './taxes';
 import {
   ApartmentSchema,
   TaxEstimateSchema,
@@ -33,6 +34,7 @@ import type {
   TaxVoice,
 } from '@bollette/core';
 import { writeTaxExcel } from './documents';
+import { undoOf } from './settlement-data';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { list } from './view-util';
 
@@ -80,6 +82,8 @@ export interface TaxpayerView {
   noEstimates: boolean;
   /** With that warning: the year before has estimates to copy (the core says so). */
   canCopy: boolean;
+  /** The year before the one shown has estimates of its apartments: «Copia» is offered (R518). */
+  copyFrom: boolean;
   /** Its «Tasse» debits of the year, and the ones with a part of the year (plan 53). */
   debits: TaxDebit[];
 }
@@ -142,6 +146,11 @@ export function taxesView(input: {
     })),
     noEstimates: table.startOfYear !== undefined,
     canCopy: table.startOfYear?.canCopy === true,
+    copyFrom: input.estimates.some(
+      (e) =>
+        e.year === String(Number(input.year) - 1).padStart(4, '0') &&
+        table.apartmentIds.includes(e.apartmentId),
+    ),
     debits: (table.debits ?? []).map((d) => ({ ...d, apartment: name(d.apartmentId) })),
   }));
 }
@@ -240,25 +249,38 @@ export async function saveEstimates(
       changed.length === 1
         ? `Stima ${changed.every((c) => c.amount === undefined) ? 'tolta' : 'salvata'}. Si annulla da Notifiche.`
         : `Stime cambiate: ${String(changed.length)}. Si annullano insieme da Notifiche.`,
+    ...undoOf(result),
   };
 }
 
+/** A copy over estimates already there waits for a «yes»: the apartments that have them, by name. */
+export type CopyOutcome = ActionOutcome & { replaces?: string[] };
+
 /**
  * «Copia le stime dell'anno prima» for the apartments of one taxpayer: one operation of the core
- * for the taxpayer of the first one (`taxpayerOf`, plan 84), values as they are. Nothing is ever
- * overwritten: with an estimate of the year on one of them nothing is copied (`year-not-empty`).
+ * for the taxpayer of the first one (`taxpayerOf`, plan 84), values as they are. With an estimate
+ * of the year on one of them nothing is copied (`year-not-empty`) and the apartments are named
+ * (`replaces`), to ask; `replace` (R518, answer 23) writes the copies in their place.
  */
 export async function copyEstimates(
   io: SettlementIo,
-  input: { year: string; apartments: readonly { id: string; name: string }[] },
-): Promise<ActionOutcome> {
+  input: {
+    year: string;
+    apartments: readonly { id: string; name: string }[];
+    replace?: boolean;
+  },
+): Promise<CopyOutcome> {
   const before = String(Number(input.year) - 1);
   const nothing: ActionOutcome = { ok: false, text: `Nel ${before} non ci sono stime da copiare.` };
   const [first] = input.apartments;
   if (first === undefined) return nothing;
   const result = await copyPreviousTaxYear(
     io.store,
-    { year: input.year, taxpayerOf: first.id },
+    {
+      year: input.year,
+      taxpayerOf: first.id,
+      ...(input.replace === true ? { replace: true } : {}),
+    },
     io.profileId,
     io.clock,
     io.newId,
@@ -266,16 +288,23 @@ export async function copyEstimates(
   if (result.status === 'unchanged') {
     return { ok: true, text: `Le stime del ${before} erano già copiate: la pagina è aggiornata.` };
   }
+  const nameOf = async () =>
+    new Map(
+      (await loadAll(io.store, 'apartment', ApartmentSchema)).records.map((a) => [a.id, a.name]),
+    );
   if (result.status === 'refused') {
     switch (result.reason) {
       case 'nothing-to-copy':
         return nothing;
-      case 'year-not-empty':
-        // The page offered a copy over an estimate: it is old, and is read again.
+      case 'year-not-empty': {
+        const names = await nameOf();
+        const replaces = result.apartmentIds.map((id) => names.get(id) ?? 'un appartamento');
         return {
-          ok: true,
-          text: `C’è già una stima nel ${input.year}: non si copia nulla, per non sovrascrivere. La pagina è aggiornata.`,
+          ok: false,
+          text: `${list(replaces)} ${replaces.length === 1 ? 'ha' : 'hanno'} già delle stime nel ${input.year}: non è stato copiato nulla.`,
+          replaces,
         };
+      }
       case 'inconsistent-store':
         return { ok: false, text: BLOCKED };
       default:
@@ -293,16 +322,15 @@ export async function copyEstimates(
       }),
     ),
   ];
-  const nameOf = new Map(
-    (await loadAll(io.store, 'apartment', ApartmentSchema)).records.map((a) => [a.id, a.name]),
-  );
-  const copied = written.map((id) => nameOf.get(id) ?? 'un appartamento');
+  const names = await nameOf();
+  const copied = written.map((id) => names.get(id) ?? 'un appartamento');
   const missing = input.apartments.filter((a) => !written.includes(a.id)).map((a) => a.name);
   return {
     ok: true,
     text: `Copiate le stime del ${before} per ${list(copied)}: controllale. Si annullano da Notifiche.${
       missing.length === 0 ? '' : ` Nel ${before} non c’erano stime per ${list(missing)}.`
     }`,
+    ...undoOf(result),
   };
 }
 
@@ -325,10 +353,14 @@ export async function confirmDifference(
   );
   if (result.status !== 'refused') {
     if (change !== true)
-      return { ok: true, text: 'Differenza confermata. Si annulla da Notifiche.' };
+      return {
+        ok: true,
+        text: 'Differenza confermata. Si annulla da Notifiche.',
+        ...undoOf(result),
+      };
     return result.status === 'unchanged'
       ? { ok: true, text: 'La nota è già questa.' }
-      : { ok: true, text: 'Nota cambiata. Si annulla da Notifiche.' };
+      : { ok: true, text: 'Nota cambiata. Si annulla da Notifiche.', ...undoOf(result) };
   }
   if (result.reason === 'not-confirmed') {
     return { ok: true, text: 'Questa differenza è cambiata: la pagina è aggiornata.' };
@@ -375,7 +407,7 @@ export async function assignTaxParts(
     io.newId,
   );
   if (result.status === 'assigned') {
-    return { ok: true, text: 'Uscita assegnata. Si annulla da Notifiche.' };
+    return { ok: true, text: 'Uscita assegnata. Si annulla da Notifiche.', ...undoOf(result) };
   }
   if (result.status === 'unchanged') {
     return { ok: true, text: 'Questa uscita è già assegnata così.' };
@@ -453,3 +485,21 @@ export async function exportTaxes(
                 : 'Non è stato possibile creare il file.',
   };
 }
+
+/** The writes of «Tasse e stime» for `year`, as the app wires them (review C1, M11: tested whole). */
+export const taxActions = (
+  io: SettlementIo,
+  year: string,
+): Pick<TaxActions, 'estimate' | 'copy' | 'confirm'> => ({
+  estimate: (voce, changes) => saveEstimates(io, { year, voce, changes }),
+  copy: (apartments, replace) =>
+    copyEstimates(io, { year, apartments, ...(replace === true ? { replace } : {}) }),
+  confirm: (apartmentId, voce, note, change) =>
+    confirmDifference(io, {
+      apartmentId,
+      year,
+      voce,
+      note,
+      ...(change === true ? { change } : {}),
+    }),
+});

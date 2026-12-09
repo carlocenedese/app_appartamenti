@@ -10,6 +10,7 @@ import type {
   NewApartment,
   NewApartmentChoices,
   NewRoom,
+  PeriodChange,
   TenantEdit,
   TenantEditChoices,
 } from './apartment-new-data';
@@ -17,6 +18,7 @@ import { amountField, fieldOf, formPanel, selectField, textInput } from './payab
 import type { Field } from './payables';
 import { parseDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
+import type { Toast } from './toast';
 import { day, el, monthName, monthOnly } from './view-util';
 
 export interface ApartmentNewActions {
@@ -393,8 +395,88 @@ export function apartmentPanel(
 
 export interface ApartmentEditActions {
   save: (input: ApartmentEdit) => Promise<ActionOutcome>;
-  toast: (text: string) => void;
+  /** R518: what depends on the periods the change makes different, read before saving. */
+  check: (input: ApartmentEdit) => Promise<PeriodChange | undefined>;
+  toast: Toast;
   reload: () => void;
+}
+
+/**
+ * R518 (answer 25 of user1): what depends on the old periods, each with what to do: a recovery
+ * gets its new period here (written with the change), a reopened closing stops the change (it
+ * keeps its period, R515), files stay where they are (a yes).
+ */
+/** What stays as it is, without a choice here, asks a yes: files, recoveries keeping a label. */
+const askYes = (change: PeriodChange): boolean =>
+  !change.blocking && (change.files.length > 0 || change.recoveries.some((r) => !r.lost));
+
+function periodChangeBox(
+  change: PeriodChange,
+  moves: Map<string, HTMLSelectElement>,
+  yes: HTMLInputElement,
+): HTMLElement[] {
+  moves.clear();
+  const items: HTMLElement[] = [];
+  for (const r of change.recoveries) {
+    const choice = el('select');
+    choice.setAttribute('aria-label', `Nuovo periodo per: ${r.text}`);
+    const first = el(
+      'option',
+      '',
+      r.lost ? 'Scegli il periodo nuovo' : `Resta in «${r.periodLabel}»`,
+    );
+    first.value = '';
+    choice.append(first);
+    for (const label of r.choices) {
+      const option = el('option', '', `Sposta in «${label}»`);
+      option.value = label;
+      choice.append(option);
+    }
+    moves.set(r.id, choice);
+    const li = el(
+      'li',
+      '',
+      `${r.text} · ${
+        r.lost
+          ? 'il periodo non ci sarà più'
+          : `il periodo avrà altri mesi${r.months === undefined ? '' : `, ${r.months}`}`
+      }: `,
+    );
+    li.append(choice);
+    items.push(li);
+  }
+  for (const c of change.closings) {
+    const li = el(
+      'li',
+      '',
+      `Chiusura riaperta del periodo «${c.periodLabel}»: tiene il periodo con cui è stata fatta, quindi finché c’è il cambio non si può fare. Lascia i periodi come sono. `,
+    );
+    const a = el('a', '', `Apri il conguaglio ${c.periodLabel}`);
+    a.href = c.href;
+    li.append(a);
+    items.push(li);
+  }
+  if (change.files.length > 0) {
+    items.push(
+      el('li', '', `Restano dove sono, non vengono spostati: ${change.files.join(', ')}.`),
+    );
+  }
+  const list = el('ul', 'period-change-list');
+  list.append(...items);
+  const out: HTMLElement[] = [
+    el(
+      'p',
+      'field-help',
+      'Con i nuovi periodi cambia questo: sistemalo qui, si salva insieme alla modifica.',
+    ),
+    list,
+  ];
+  if (askYes(change)) {
+    const label = el('label', 'field-check');
+    label.append(yes, el('span', '', 'Confermo: quello che resta va bene così'));
+    out.push(label);
+  }
+  return out;
 }
 
 /**
@@ -571,7 +653,7 @@ export function apartmentEditPanel(
         confirm.focus();
         return;
       }
-      return actions.save({
+      return reconciled({
         ...(v.address === undefined ? {} : { address: v.address }),
         locatore: v.locatore,
         rooms: all,
@@ -586,6 +668,57 @@ export function apartmentEditPanel(
     onClose,
   });
   panel.classList.add('new-apartment');
+  // R518: what depends on the old periods is said, and settled, before the change is saved.
+  const changeBox = el('div', 'field period-change');
+  changeBox.setAttribute('aria-live', 'polite');
+  panel.querySelector('.new-rooms')?.closest('fieldset, section, div')?.before(changeBox);
+  const yes = el('input');
+  yes.type = 'checkbox';
+  yes.id = 'modifica-periodi-conferma';
+  const moves = new Map<string, HTMLSelectElement>();
+  let shown = '';
+  const show = (change: PeriodChange | undefined): void => {
+    shown = change === undefined ? '' : JSON.stringify(change);
+    yes.checked = false;
+    changeBox.replaceChildren(...(change === undefined ? [] : periodChangeBox(change, moves, yes)));
+  };
+  async function reconciled(input: ApartmentEdit): Promise<ActionOutcome> {
+    const change = await actions.check(input);
+    const now = change === undefined ? '' : JSON.stringify(change);
+    if (change === undefined) {
+      show(undefined);
+      return actions.save(input);
+    }
+    if (now !== shown) {
+      show(change);
+      return { ok: false, text: 'Guarda cosa dipende dai periodi di prima, poi salva di nuovo.' };
+    }
+    if (change.blocking) {
+      return {
+        ok: false,
+        text: 'Una chiusura riaperta tiene il suo periodo: con questi periodi la modifica non si può salvare.',
+      };
+    }
+    const chosen = change.recoveries.flatMap((r) => {
+      const label = moves.get(r.id)?.value ?? '';
+      return label === '' ? [] : [{ recoveryId: r.id, periodLabel: label }];
+    });
+    const missing = change.recoveries.find(
+      (r) => r.lost && !chosen.some((m) => m.recoveryId === r.id),
+    );
+    if (missing !== undefined) {
+      moves.get(missing.id)?.focus();
+      return {
+        ok: false,
+        text: 'Scegli il periodo nuovo dei recuperi il cui periodo non ci sarà più.',
+      };
+    }
+    if (askYes(change) && !yes.checked) {
+      yes.focus();
+      return { ok: false, text: 'Guarda cosa dipende dai periodi di prima e spunta la conferma.' };
+    }
+    return actions.save(chosen.length === 0 ? input : { ...input, moves: chosen });
+  }
   return panel;
 }
 

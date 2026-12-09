@@ -6,11 +6,16 @@ import {
   isoDate,
   loadAll,
   loadContractChecks,
+  TenantRecoverySchema,
+  changePeriods,
   loadRentYears,
+  periodChangeImpact,
   readJournal,
   recordPath,
   recordSchemas,
+  saveApartment,
   saveContract,
+  saveTenantRecovery,
   setContractRent,
   setRentYear,
   undoOperation,
@@ -174,6 +179,174 @@ describe('saveContract: a change that leaves a period without what depends on it
       recordIds: ['tenantRecovery/rec-1'],
     });
     expect((await contracts(store))[0]?.settlement).toBe('annuale');
+  });
+
+  it('R518: says what a new start of the lease year changes, and refuses it while a period goes', async () => {
+    const store = await fixtureStore();
+    expect(await save(store, contract({ settlement: 'semestrale' }))).toMatchObject({
+      status: 'saved',
+    });
+    await seed(
+      store,
+      'tenantRecovery',
+      [recovery('rec-1', '2025-26, 1° semestre'), recovery('rec-2', '2026-27, 2° semestre')],
+      's4',
+    );
+    const impact = await periodChangeImpact(store, 'app-a', {
+      annualitaStart: { month: 1, day: 1 },
+    });
+    expect(impact).toMatchObject({
+      periodLabels: ['2025-26, 1° semestre'],
+      recordIds: ['tenantRecovery/rec-1'],
+      // The second keeps its label, with other months: said, to move or keep.
+      recoveries: [
+        { id: 'rec-1', periodLabel: '2025-26, 1° semestre', lost: true },
+        { id: 'rec-2', periodLabel: '2026-27, 2° semestre', lost: false },
+      ],
+      closings: [],
+    });
+    expect(impact.changed).toContain('2026-27, 2° semestre');
+    expect(impact.periods[0]).toEqual({
+      label: '2025-26, 2° semestre',
+      from: '2025-10',
+      to: '2025-12',
+    });
+    // The same start changes nothing; an unknown apartment neither.
+    expect((await periodChangeImpact(store, 'app-a', {})).changed).toEqual([]);
+    expect((await periodChangeImpact(store, 'nessuno', {})).periods).toEqual([]);
+    const move = (prefix: string) =>
+      saveApartment(
+        store,
+        { id: 'app-a', annualitaStart: { month: 1, day: 1 } },
+        'p1',
+        clock,
+        ids(prefix),
+        { confirmed: true },
+      );
+    expect(await move('a1')).toEqual({
+      status: 'refused',
+      reason: 'period-in-use',
+      periodLabels: ['2025-26, 1° semestre'],
+      recordIds: ['tenantRecovery/rec-1'],
+    });
+    // Moved to a period of the new start, the change goes through.
+    const kept = { ...recovery('rec-1', '2026-27, 1° semestre'), v: undefined, rev: undefined };
+    expect(await saveTenantRecovery(store, kept as never, 'p1', clock, ids('m'))).toMatchObject({
+      status: 'saved',
+    });
+    expect(await move('a2')).toMatchObject({ status: 'updated' });
+  });
+
+  it('R518 (review I1): the change and the recoveries moved are one operation, undone together', async () => {
+    const store = await fixtureStore();
+    expect(await save(store, contract())).toMatchObject({ status: 'saved' });
+    await seed(store, 'tenantRecovery', [recovery('rec-1', '2025-26')], 's4');
+    const change = (moves: { recoveryId: string; periodLabel: string }[], prefix: string) =>
+      changePeriods(
+        store,
+        {
+          apartmentId: 'app-a',
+          contract: {
+            id: 'ctr-app-a',
+            start: yearMonth('2025-10'),
+            end: yearMonth('2027-09'),
+            settlement: 'semestrale',
+          },
+          moves,
+        },
+        'p1',
+        clock,
+        ids(prefix),
+      );
+    expect(await change([], 'x1')).toEqual({
+      status: 'refused',
+      reason: 'period-in-use',
+      periodLabels: ['2025-26'],
+      recordIds: ['tenantRecovery/rec-1'],
+    });
+    // Never to a period that the change does not make.
+    expect(await change([{ recoveryId: 'rec-1', periodLabel: '2025-26' }], 'x2')).toEqual({
+      status: 'refused',
+      reason: 'unknown-period',
+    });
+    expect(
+      await change([{ recoveryId: 'nessuno', periodLabel: '2025-26, 1° semestre' }], 'x3'),
+    ).toEqual({
+      status: 'refused',
+      reason: 'unknown-recovery',
+    });
+    const saved = await change(
+      [{ recoveryId: 'rec-1', periodLabel: '2025-26, 2° semestre' }],
+      'x4',
+    );
+    expect(saved).toEqual({ status: 'saved', operationId: 'x4-1' });
+    const op = (await readJournal(store)).operations.find((o) => o.id === 'x4-1');
+    expect(op?.kind).toBe('period.change');
+    expect(op?.changes.map((c) => c.path).sort()).toEqual([
+      recordPath('contract', 'ctr-app-a'),
+      recordPath('tenantRecovery', 'rec-1'),
+    ]);
+    expect((await contracts(store))[0]?.settlement).toBe('semestrale');
+    expect(await undoOperation(store, 'x4-1', 'p1', clock, ids('u'))).toMatchObject({
+      kind: 'undo',
+    });
+    expect((await contracts(store))[0]?.settlement).toBe('annuale');
+    const [back] = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
+    expect(back?.periodLabel).toBe('2025-26');
+    // A new start asks the yes, as `saveApartment`.
+    expect(
+      await changePeriods(
+        store,
+        { apartmentId: 'app-a', annualitaStart: { month: 1, day: 1 } },
+        'p1',
+        clock,
+        ids('y'),
+      ),
+    ).toEqual({ status: 'refused', reason: 'needs-confirmation' });
+    expect(await changePeriods(store, { apartmentId: 'app-a' }, 'p1', clock, ids('z'))).toEqual({
+      status: 'unchanged',
+    });
+  });
+
+  it('re-review N2: a move to a period without the tenant, and months that leave a rent out, are refused', async () => {
+    const store = await fixtureStore();
+    expect(await save(store, contract())).toMatchObject({ status: 'saved' });
+    expect(await rent(store, '2025-10')).toMatchObject({ status: 'saved' });
+    await seed(store, 'tenantRecovery', [recovery('rec-1', '2025-26')], 's4');
+    const change = (
+      months: { start: string; settlement: 'annuale' | 'semestrale' },
+      moves: { recoveryId: string; periodLabel: string }[],
+    ) =>
+      changePeriods(
+        store,
+        {
+          apartmentId: 'app-a',
+          contract: {
+            id: 'ctr-app-a',
+            start: yearMonth(months.start),
+            end: yearMonth('2027-09'),
+            settlement: months.settlement,
+          },
+          moves,
+        },
+        'p1',
+        clock,
+        ids('x'),
+      );
+    // The tenant of the recovery stays until 2026-09: not in the first half of 2026-27.
+    expect(
+      await change({ start: '2025-10', settlement: 'semestrale' }, [
+        { recoveryId: 'rec-1', periodLabel: '2026-27, 1° semestre' },
+      ]),
+    ).toEqual({ status: 'refused', reason: 'recovery-tenant-absent' });
+    // The rent starts in 2025-10: a contract from 2025-11 would leave it out.
+    expect(await change({ start: '2025-11', settlement: 'annuale' }, [])).toEqual({
+      status: 'refused',
+      reason: 'rent-outside-contract',
+    });
+    expect((await readJournal(store)).operations.some((o) => o.kind === 'period.change')).toBe(
+      false,
+    );
   });
 
   it('accepts the change when nothing is assigned to a period that goes', async () => {

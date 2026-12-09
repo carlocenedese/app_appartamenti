@@ -89,7 +89,12 @@ describe('billPeriod', () => {
 describe('addBill and the period of the bill', () => {
   it('gives the past annualità of the bill, where Bollette shows it', async () => {
     const saved = await addBill(io(), 'a1', bill('2026-01-01', '2026-02-28'), undefined, '2026-27');
-    expect(saved).toEqual({ ok: true, text: 'Bolletta aggiunta.', period: '2025-26' });
+    expect(saved).toEqual({
+      ok: true,
+      text: 'Bolletta aggiunta.',
+      period: '2025-26',
+      undo: [expect.any(String)],
+    });
     const data = await loadBillsData(store, { apartmentId: 'a1', periodLabel: '2025-26' });
     if (data.status !== 'loaded') throw new Error(data.status);
     expect(data.list.rows.map((r) => r.supplier)).toEqual(['Fornitore Gas']);
@@ -136,6 +141,7 @@ describe('addBill and the period of the bill', () => {
       period: '2025-26',
       // Plan 88: Bollette links to the «Conguaglio» of each, where it reopens.
       closed: ['2025-26'],
+      undo: [expect.any(String)],
     });
     // Review A-M1: every period the months touch, and nothing for a bill out of the conguaglio.
     const across = await addBill(
@@ -150,6 +156,7 @@ describe('addBill and the period of the bill', () => {
       text: 'Bolletta aggiunta. Il conguaglio 2025-26 è chiuso: la bolletta conta nel conguaglio supplementare.',
       period: '2026-27',
       closed: ['2025-26'],
+      undo: [expect.any(String)],
     });
     const out = await addBill(
       io(),
@@ -158,7 +165,12 @@ describe('addBill and the period of the bill', () => {
       undefined,
       '2026-27',
     );
-    expect(out).toEqual({ ok: true, text: 'Bolletta aggiunta.', period: '2025-26' });
+    expect(out).toEqual({
+      ok: true,
+      text: 'Bolletta aggiunta.',
+      period: '2025-26',
+      undo: [expect.any(String)],
+    });
   });
 
   it('warns and sends to Storico a bill outside every annualità', async () => {
@@ -166,6 +178,7 @@ describe('addBill and the period of the bill', () => {
     expect(saved).toEqual({
       ok: true,
       text: 'Bolletta aggiunta. Attenzione: è fuori da ogni annualità registrata: la trovi nello Storico.',
+      undo: [expect.any(String)],
     });
     expect((await outOfPeriods(store, 'a1')).map((r) => [r.supplier, r.from, r.to])).toEqual([
       ['Fornitore Gas', '2024-01', '2024-02'],

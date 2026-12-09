@@ -228,9 +228,10 @@ describe('copyPreviousTaxYear (plan 10, task 2)', () => {
       clock,
       ids('g'),
     );
-    expect(await copyPreviousTaxYear(store, { year: '2026' }, 'p1', clock, ids('h'))).toEqual(
-      refused('year-not-empty'),
-    );
+    expect(await copyPreviousTaxYear(store, { year: '2026' }, 'p1', clock, ids('h'))).toEqual({
+      ...refused('year-not-empty'),
+      apartmentIds: ['nord', 'sud'],
+    });
     await undoOperation(store, 'g-1', 'p1', clock, ids('k'));
     // After the undo the records come back with a new rev.
     await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
@@ -249,12 +250,93 @@ describe('copyPreviousTaxYear (plan 10, task 2)', () => {
     const before = await snapshot(store);
     const copy = (input: { year: string; apartmentId?: string }) =>
       copyPreviousTaxYear(store, input, 'p1', clock, ids('c'));
-    expect(await copy({ year: '2026' })).toEqual(refused('year-not-empty'));
+    expect(await copy({ year: '2026' })).toEqual({
+      ...refused('year-not-empty'),
+      apartmentIds: ['nord'],
+    });
     expect(await copy({ year: '2026', apartmentId: 'sud' })).toEqual(refused('nothing-to-copy'));
     expect(await copy({ year: '2027', apartmentId: 'est' })).toEqual(refused('unknown-apartment'));
     expect(await copy({ year: 'x' })).toEqual(refused('bad-year'));
     expect(await copy({ year: '0000' })).toEqual(refused('bad-year'));
     expect(await snapshot(store)).toEqual(before);
+  });
+});
+
+describe('R518 (answer 23): the copy replaces the estimates there, when asked', () => {
+  const estimate = (apartmentId: string, voce: string, year: string, amount: number) => ({
+    id: `tax-${apartmentId}-${year}-${voce}`,
+    v: 1,
+    rev: 1,
+    apartmentId,
+    year,
+    voce,
+    amount,
+  });
+  it('writes the copies over the estimates of the year, keeps the others, undone at once', async () => {
+    const store = await fixtureStore();
+    await seed(
+      store,
+      'taxEstimate',
+      [
+        estimate('nord', 'cedolare', '2025', 1000),
+        estimate('nord', 'imu', '2025', 2000),
+        estimate('nord', 'cedolare', '2026', 1500),
+        estimate('nord', 'tari', '2026', 300),
+      ],
+      's6',
+    );
+    expect(
+      await copyPreviousTaxYear(
+        store,
+        { year: '2026', apartmentId: 'nord', replace: true },
+        'p1',
+        clock,
+        ids('r'),
+      ),
+    ).toEqual({
+      status: 'copied',
+      operationId: 'r-1',
+      estimateIds: ['tax-nord-2026-cedolare', 'tax-nord-2026-imu'],
+    });
+    const op = (await readJournal(store)).operations.find((o) => o.id === 'r-1');
+    expect(op).toMatchObject({
+      kind: 'tax.copy',
+      summary: 'Copiate le stime dell’anno prima, al posto di quelle che c’erano.',
+    });
+    // The replaced one is in the journal as it was.
+    expect(
+      op?.changes.find((c) => c.path.endsWith('tax-nord-2026-cedolare.json'))?.before,
+    ).toMatchObject({ amount: 1500 });
+    const now = (await loadAll(store, 'taxEstimate', TaxEstimateSchema)).records.filter(
+      (e) => e.year === '2026',
+    );
+    // An estimate of the year with nothing to copy over it stays.
+    expect(now.map((e) => [e.id, e.amount])).toEqual([
+      ['tax-nord-2026-cedolare', 1000],
+      ['tax-nord-2026-imu', 2000],
+      ['tax-nord-2026-tari', 300],
+    ]);
+    // Again: nothing to change.
+    expect(
+      await copyPreviousTaxYear(
+        store,
+        { year: '2026', apartmentId: 'nord', replace: true },
+        'p1',
+        clock,
+        ids('s'),
+      ),
+    ).toEqual({
+      status: 'unchanged',
+      estimateIds: ['tax-nord-2026-cedolare', 'tax-nord-2026-imu'],
+    });
+    await undoOperation(store, 'r-1', 'p1', clock, ids('u'));
+    const back = (await loadAll(store, 'taxEstimate', TaxEstimateSchema)).records.filter(
+      (e) => e.year === '2026',
+    );
+    expect(back.map((e) => [e.id, e.amount])).toEqual([
+      ['tax-nord-2026-cedolare', 1500],
+      ['tax-nord-2026-tari', 300],
+    ]);
   });
 });
 
