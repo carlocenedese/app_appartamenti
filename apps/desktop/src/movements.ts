@@ -104,7 +104,7 @@ const MATCH_REASONS: Record<MatchProposal['reason'], string> = {
 const TRANSFER_REASONS: Record<TransferProposal['reason'], string> = {
   'late-leg': 'può essere l’altro movimento di un giroconto già registrato',
   'new-pair': 'nessuno scopo ricordato tra questi due conti in questo verso',
-  'several-legs': 'più movimenti possibili sull’altro conto',
+  'several-legs': 'più movimenti possono formare questo giroconto',
   'purpose-conflict': 'tra questi conti ci sono giroconti con scopi diversi',
   undone: 'un collegamento automatico di questo movimento è stato annullato',
 };

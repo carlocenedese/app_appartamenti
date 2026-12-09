@@ -494,7 +494,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
       'Conferma il giroconto del 18/11/2026 di - € 362,00',
     );
     for (const [reason, words] of [
-      ['several-legs', 'più movimenti possibili sull’altro conto'],
+      ['several-legs', 'più movimenti possono formare questo giroconto'],
       ['purpose-conflict', 'tra questi conti ci sono giroconti con scopi diversi'],
     ] as const) {
       input.rows = [giroWith({ reason })];
