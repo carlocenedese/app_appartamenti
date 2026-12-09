@@ -15,7 +15,7 @@ import {
   selectField,
   textInput,
 } from './payables';
-import { CATEGORY_LABELS } from './review-model';
+import { CATEGORY_LABELS, PERIOD_ORDER } from './review-model';
 import type { ActionOutcome } from './settlement-data';
 import { el } from './view-util';
 
@@ -155,13 +155,12 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
         due.read(),
       ] as const;
       const [who, no, from, to, euro, issued, dueDate] = values;
-      if (values.some((v) => v === null) || who == null || from == null || to == null) {
+      // The end before the start: said under the end, with the other fields.
+      const order = from != null && to != null && to < from && !end.say(PERIOD_ORDER);
+      if (order || values.some((v) => v === null) || who == null || from == null || to == null) {
         return undefined;
       }
       if (euro == null) return undefined;
-      if (to < from) {
-        return Promise.resolve({ ok: false, text: 'Il periodo finisce prima di cominciare.' });
-      }
       const bill: ManualBill = {
         category: category.node.value as ManualBill['category'],
         supplier: who,

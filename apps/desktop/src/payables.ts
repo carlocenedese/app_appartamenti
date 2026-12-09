@@ -207,7 +207,7 @@ export function dateField(
   label: string,
   value: string,
   notAfter?: ISODate,
-): Field<ISODate> {
+): Field<ISODate> & { say: (error: string) => boolean } {
   const read = (): ISODate | null => {
     const iso = parseDate(input.value);
     const late = iso !== undefined && notAfter !== undefined && iso > notAfter;
@@ -224,7 +224,7 @@ export function dateField(
   const input = textInput(value, read);
   input.placeholder = 'gg/mm/aaaa';
   const { wrap, say } = fieldOf(id, label, input, { required: true });
-  return { wrap, read };
+  return { wrap, read, say };
 }
 
 export function amountField(

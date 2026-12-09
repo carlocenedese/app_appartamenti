@@ -78,14 +78,23 @@ describe('«Aggiungi bolletta»', () => {
     submit();
     expect(actions.add).not.toHaveBeenCalled();
     expect(outlet.querySelector('#bolletta-fornitore')?.getAttribute('aria-invalid')).toBe('true');
-    type('bolletta-fornitore', 'Fornitore Gas');
+    // The end before the start is said under the end, with the other fields (prova app).
     type('bolletta-dal', '01/10/2026');
     type('bolletta-al', '30/09/2026');
     type('bolletta-importo', '12,50');
     submit();
     await flush();
     expect(actions.add).not.toHaveBeenCalled();
-    expect(actions.toast).toHaveBeenCalledWith('Il periodo finisce prima di cominciare.');
+    expect(actions.toast).not.toHaveBeenCalled();
+    expect(outlet.querySelector('#bolletta-fornitore')?.getAttribute('aria-invalid')).toBe('true');
+    expect(outlet.querySelector('#bolletta-al-errore')?.textContent).toBe(
+      'Il periodo finisce prima di cominciare.',
+    );
+    expect(outlet.querySelector('#bolletta-al')?.getAttribute('aria-invalid')).toBe('true');
+    type('bolletta-fornitore', 'Fornitore Gas');
+    submit();
+    await flush();
+    expect(actions.add).not.toHaveBeenCalled();
     type('bolletta-al', '30/11/2026');
     const select = outlet.querySelector<HTMLSelectElement>('#bolletta-tipo');
     if (select !== null) select.value = 'gas';
