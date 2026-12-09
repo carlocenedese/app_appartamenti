@@ -145,7 +145,7 @@ type OpenDocument = (document: FiledDocument) => void;
 /** Plan 87: the panel of «Aggiungi bolletta», and «Collega il PDF» of a bill without one. */
 export interface BillsAdd {
   panel: (onClose: () => void) => HTMLElement;
-  link?: (row: BillRow) => void;
+  link?: (row: Pick<BillRow, 'id'>) => void;
 }
 
 /** Plan 88: «a cavallo», with the share of this period when the core counts the bill. */

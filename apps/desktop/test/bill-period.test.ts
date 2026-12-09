@@ -170,6 +170,9 @@ describe('addBill and the period of the bill', () => {
     expect((await outOfPeriods(store, 'a1')).map((r) => [r.supplier, r.from, r.to])).toEqual([
       ['Fornitore Gas', '2024-01', '2024-02'],
     ]);
+    // Plan 88: no PDF, so «Collega il PDF» in Storico; nothing to open.
+    expect(await outOfPeriods(store, 'a1')).toMatchObject([{ linkable: true }]);
+    expect((await outOfPeriods(store, 'a1'))[0]?.document).toBeUndefined();
   });
 
   it('lists in Storico every bill when the apartment has no period', async () => {

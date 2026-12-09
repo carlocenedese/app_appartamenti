@@ -76,7 +76,7 @@ import {
   demoTenants,
 } from './demo-data';
 import { renderBills } from './bills';
-import { billsAdd } from './bill-add';
+import { billsAdd, pickAndLink } from './bill-add';
 import { addBill, linkPdf } from './bill-add-data';
 import {
   billsFolderChoices,
@@ -1709,12 +1709,24 @@ export async function showShellDemo(): Promise<void> {
       outsideBills,
     ]).then(
       ([result, outside]) => {
+        // Plan 88: «Documento» and «Collega il PDF» of a bill opened, inside the app only.
+        const by = opener;
+        const files =
+          io === undefined || by === undefined
+            ? {}
+            : {
+                openDocument: (document: FiledDocument) => opened(by.openFiled(io.store, document)),
+                link: pickAndLink(
+                  { link: (billId, pdf) => linkPdf(io, billId, pdf), toast, reload: retry },
+                  () => import('./pdf-pick-tauri').then((picker) => picker.pickPdf()),
+                ),
+              };
         if (result.status === 'loaded') {
-          draw({ kind: 'ready', apartmentId, rows: result.rows, outOfPeriods: outside });
+          draw({ kind: 'ready', apartmentId, rows: result.rows, outOfPeriods: outside, ...files });
         } else if (result.status === 'not-computable' || result.status === 'missing') {
           draw({ kind: result.status });
         } else if (result.status === 'no-period') {
-          draw({ kind: 'ready', apartmentId, rows: [], outOfPeriods: outside });
+          draw({ kind: 'ready', apartmentId, rows: [], outOfPeriods: outside, ...files });
         } else draw({ kind: 'error', reason: result.status, onRetry: retry });
       },
       () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),

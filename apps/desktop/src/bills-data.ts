@@ -332,25 +332,42 @@ export async function closedPeriodsOf(
     .map((p) => p.label);
 }
 
-/** A bill outside every settlement period of the apartment, for «Storico». */
+/**
+ * A bill outside every settlement period of the apartment, for «Storico»; plan 88 (answer 3 of
+ * user1): its PDF to open, or «Collega il PDF», as in Bollette.
+ */
 export type OutOfPeriodBill = Pick<
   BillRow,
-  'id' | 'category' | 'supplier' | 'number' | 'from' | 'to' | 'amount'
->;
+  'id' | 'category' | 'supplier' | 'number' | 'from' | 'to' | 'amount' | 'document' | 'linkable'
+> & { dueDate?: ISODate; issueDate?: ISODate };
 
 /** The live bills of the apartment outside every settlement period, oldest first. */
 export async function outOfPeriods(store: Store, apartmentId: string): Promise<OutOfPeriodBill[]> {
   const periods = await apartmentPeriods(store, apartmentId);
+  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === apartmentId,
+  );
   return (await loadAll(store, 'bill', BillSchema)).records
     .filter((b) => b.apartmentId === apartmentId && billPeriod(periods, b) === undefined)
     .sort((a, b) => (a.periodStart < b.periodStart ? -1 : a.periodStart > b.periodStart ? 1 : 0))
-    .map((b) => ({
-      id: b.id,
-      category: b.category,
-      supplier: b.supplier,
-      ...(b.number === undefined ? {} : { number: b.number }),
-      from: month(b.periodStart),
-      to: month(b.periodEnd),
-      amount: b.amount,
-    }));
+    .map((b) => {
+      const pdf = apartment === undefined ? undefined : billPdf(apartment, b);
+      return {
+        id: b.id,
+        category: b.category,
+        supplier: b.supplier,
+        ...(b.number === undefined ? {} : { number: b.number }),
+        ...(b.issueDate === undefined ? {} : { issueDate: b.issueDate }),
+        ...(b.dueDate === undefined ? {} : { dueDate: b.dueDate }),
+        from: month(b.periodStart),
+        to: month(b.periodEnd),
+        amount: b.amount,
+        // As in Bollette: one document of a file with several has nothing filed to open.
+        ...(pdf === undefined
+          ? { linkable: true as const }
+          : b.fileDocument === undefined
+            ? { document: { path: pdf.filed, fileHash: pdf.fileHash } }
+            : {}),
+      };
+    });
 }
