@@ -695,11 +695,6 @@ describe('incoming movements without a payer (plan 3c, task 6, question 2)', () 
     ]);
     expect(first.outgoing).toMatchObject({ written: 0, proposals: [] });
 
-    // A «chi» with a name key only is never an outgoing to confirm.
-    expect(await confirm(store, 'p-chi-n1', 'altro', { apartmentId: 'app-c' })).toEqual({
-      status: 'refused',
-      reason: 'unknown-proposal',
-    });
     expect(await confirm(store, 'p-cosa-rent', 'altro', { apartmentId: 'app-c' })).toEqual({
       status: 'refused',
       reason: 'unknown-proposal',
@@ -732,6 +727,32 @@ describe('incoming movements without a payer (plan 3c, task 6, question 2)', () 
     });
     // The rent of the tenant is never classified.
     expect((await classes(store)).map((c) => c.transactionId)).not.toContain('rent');
+    expectNoPersonalData(second.outgoing);
+  });
+
+  it('a «chi» with a name only: classified when confirmed, no rule, the next one asked (R517)', async () => {
+    const store = await refunds();
+    const first = await reconcile(store);
+    if (first.status !== 'reconciled') throw new Error('refused');
+    expect(first.outgoing.refunds).toContainEqual({
+      id: 'p-chi-n1',
+      transactionId: 'n1',
+      step: 'uscita',
+      reason: 'new-counterparty',
+    });
+    expect(await confirm(store, 'p-chi-n1', 'altro', { apartmentId: 'app-c' }, 'k')).toEqual({
+      status: 'confirmed',
+      operationId: 'k-1',
+      classId: 'mc-n1',
+    });
+    expect(await rules(store)).toEqual([]);
+    await put(store, 'transaction', [
+      tx('n2', '2027-03-11', 700, { name: 'Genitore Inventato' }, 'app-c'),
+    ]);
+    const second = await reconcile(store, 's');
+    if (second.status !== 'reconciled') throw new Error('refused');
+    expect(second.outgoing.classified).not.toContain('n2');
+    expect(second.outgoing.refunds?.map((p) => p.id)).toContain('p-chi-n2');
     expectNoPersonalData(second.outgoing);
   });
 

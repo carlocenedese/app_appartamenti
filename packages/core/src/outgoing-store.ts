@@ -31,7 +31,13 @@ import type { Cents } from './money';
 import { movementUses } from './movements';
 import { recoveriesUsing } from './condo-store';
 import { taxPaymentsUsing } from './tax-store';
-import { isPayerIban, outgoingCandidate, reconcileOutgoing, validRules } from './outgoing';
+import {
+  isPayerIban,
+  nameOnlyIncoming,
+  outgoingCandidate,
+  reconcileOutgoing,
+  validRules,
+} from './outgoing';
 import type { MovementClassDraft, OutgoingProposal } from './outgoing';
 import { loadRentExcesses } from './income-store';
 import { parseOrThrow } from './parse';
@@ -179,7 +185,7 @@ const KIND_WORDS: Record<OutgoingKind, string> = {
 };
 
 export interface ConfirmOutgoingInput {
-  /** A `p-uscita-` or `p-f24-` proposal, or the `p-chi-` `new-payer` of an incoming one by IBAN. */
+  /** A `p-uscita-` or `p-f24-` proposal, or the `p-chi-` `new-payer` of an incoming one. */
   proposalId: string;
   kind: OutgoingKind;
   apartmentId: string;
@@ -208,8 +214,9 @@ export type ConfirmOutgoingResult =
 /**
  * Confirms the proposal `proposalId` as recomputed on the current state (gone since:
  * `unknown-proposal`): a `p-uscita-` of the outgoings, or a «chi» `new-payer` of the income for
- * an incoming candidate (`outgoingCandidate`, so an `iban:` key without a valid payer). Writes
- * `mc-<transactionId>` without `ruleId` and, with `rememberRule` and a key, the rule
+ * an incoming candidate (`outgoingCandidate`, so a key without a valid payer). Writes
+ * `mc-<transactionId>` without `ruleId` and, with `rememberRule` and a key (never a name alone
+ * on an incoming one, R517), the rule
  * `rule-<transactionId>` last, in one `outgoing.confirm` operation. `apartmentId` must be a live
  * apartment (`unknown-apartment`), any of them, also for an F24 (question 5). With `f24` the
  * class is `tasse` (`f24-not-tasse` otherwise) with `f24: true`, and never gets a rule; an incoming
@@ -259,7 +266,12 @@ export async function confirmOutgoing(
     }),
   ];
   const { key } = candidate;
-  const remember = input.rememberRule && !f24 && key !== undefined && !isPayerIban(tx, key, state);
+  const remember =
+    input.rememberRule &&
+    !f24 &&
+    key !== undefined &&
+    !isPayerIban(tx, key, state) &&
+    !nameOnlyIncoming(candidate);
   // A new rule closes the live rules in conflict with it (same key, account and direction,
   // another category or apartment) the day before the movement (user1, 15 Nov 2026): from then
   // on the newer rule holds. One that starts on or after the movement is not decided here.

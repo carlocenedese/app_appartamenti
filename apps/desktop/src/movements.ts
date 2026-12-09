@@ -723,8 +723,8 @@ function openExpense(
             ? ' Se prima era ricordata una regola diversa, finisce il giorno prima di questo movimento e la nuova vale da lì in poi.'
             : ''
         }`,
-        // Money coming in may be a tenant's new account: remembered only when the person asks.
-        !incoming,
+        // On for money coming in too (R517, user1: answer 14), and it can be unticked.
+        true,
       )
     : undefined;
   const confirm = el('button', 'btn btn-primary', 'Classifica il movimento');
@@ -1173,7 +1173,7 @@ function openTransfer(
   const rememberLabel = el(
     'label',
     '',
-    'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello.',
+    'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello; se poi cambi lo scopo di uno di loro da Notifiche, i prossimi prendono quello nuovo.',
   );
   rememberLabel.htmlFor = remember.id;
   const rememberRow = el('div', 'check-row');
