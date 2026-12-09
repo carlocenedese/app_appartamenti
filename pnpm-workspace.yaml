@@ -12,3 +12,5 @@ overrides:
   vite: 7.3.8
   # GHSA-m6qr-m48x-3xhh and GHSA-ghv9-86vm-4v8m (critical, high): fixed in 7.1.0. Only eslint uses it.
   cross-spawn: 7.1.2
+  # High-severity advisory fixed in 8.23.0 (approved by user1 on 9 December 2026). Only happy-dom (tests) uses it.
+  ws: 8.23.0
