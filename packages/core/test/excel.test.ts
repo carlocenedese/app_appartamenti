@@ -658,10 +658,14 @@ describe('excelVersionPath (plan 90, R516)', () => {
         'apt-nord',
         '2026-27',
         'Conguaglio_Nord_2026-27.xlsx',
-        '2026-12-09T10:11:12.345Z',
+        '2026-12-09_11-11-12-345',
       ),
     ).toBe(
-      '_app/excel_versioni/apt-nord/2026-27/Conguaglio_Nord_2026-27 2026-12-09T10-11-12-345Z.xlsx',
+      '_app/excel_versioni/apt-nord/2026-27/Conguaglio_Nord_2026-27 2026-12-09_11-11-12-345.xlsx',
+    );
+    // Anything else of the stamp becomes `-`: never a `:` in a name.
+    expect(excelVersionPath('a', '2026-27', 'C.xlsx', ' 2026-12-09T10:11:12.3Z. ')).toBe(
+      '_app/excel_versioni/a/2026-27/C 2026-12-09T10-11-12-3Z.xlsx',
     );
     const odd = excelVersionPath('à:b', 'x/y?', 'Proprietari_Nord_x-y.xlsx', '');
     expect(odd).toBe('_app/excel_versioni/a-b/x-y/Proprietari_Nord_x-y ora.xlsx');

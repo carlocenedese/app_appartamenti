@@ -187,20 +187,18 @@ export class TauriStore implements Store {
   }
 
   /**
-   * Plan 90 (R516): writes `bytes` in place of the file `path` as `writeJsonAtomic` does, through
-   * a new `.tmp-<uuid>` file (`createNew`) renamed over it. Only for an Excel Robin made, once its
-   * old bytes are kept. Fails with `FileAccessError`; a `.tmp-` file may stay (`list` hides it).
+   * Plan 90 (R516): writes `bytes` in place of the file `path` through a new `.tmp-<uuid>` file
+   * (`createNew`) in the folder `tempDir`, renamed over it. Only for an Excel Robin made, once its
+   * old bytes are kept; `tempDir` is its folder of versions in `_app`, so a `.tmp-` file left by a
+   * failure is never in the person's folders (the same picked folder, so the rename stays one
+   * step). Fails with `FileAccessError` or a `RangeError` for an unsafe path.
    */
-  async replaceFile(path: string, bytes: Uint8Array): Promise<void> {
+  async replaceFile(path: string, bytes: Uint8Array, tempDir: string): Promise<void> {
+    const temp = `${tempDir}/${TEMP_PREFIX}${crypto.randomUUID()}`;
+    const written = await this.writeNewFile(temp, bytes);
     const { rel, file } = await this.locate(path);
-    const temp = `${file.slice(0, file.lastIndexOf(this.sep))}${this.sep}${TEMP_PREFIX}${crypto.randomUUID()}`;
-    try {
-      await this.fs.writeNew(temp, bytes);
-    } catch (error) {
-      // No `cause`: the plugin's message has the absolute path.
-      throw new FileAccessError(rel, accessCode(error));
-    }
-    await this.renameOver(temp, file, rel);
+    if (written !== 'written') throw new FileAccessError(rel, 'unknown');
+    await this.renameOver((await this.locate(temp)).file, file, rel);
   }
 
   private async renameOver(temp: string, file: string, rel: string): Promise<void> {

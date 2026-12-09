@@ -85,7 +85,9 @@ sostituito).
   non impone `createNew`. Unica sostituzione (piano 90, R516): l'Excel di un conguaglio (inquilini
   o proprietari) rifatto da Robin; i byte del vecchio vanno prima in
   `_app/excel_versioni/<appartamento>/<periodo>/`, poi il nuovo si scrive in un file `.tmp-*`
-  nuovo (`createNew`) che `rename` mette al suo posto. Nessun permesso nuovo. Nell'elenco sopra restano omessi i permessi dell'aggiornamento
+  nuovo (`createNew`) nella stessa cartella delle versioni, che `rename` mette al suo posto (anche
+  la versione passa da un file `.tmp-*`). Un `.tmp-*` lasciato da un errore resta solo in `_app`.
+  Nessun permesso nuovo. Nell'elenco sopra restano omessi i permessi dell'aggiornamento
   (`updater:*`, `process:allow-restart`).
 - Impostazioni della macchina (piano 6, task 6): `mkdir`, lettura e scrittura di testo hanno in più un
   ambito proprio, solo `$APPCONFIG` (mkdir) e `$APPCONFIG/machine-settings.json`; si somma a quello

@@ -106,6 +106,15 @@ describe('loadExcelPage', () => {
       `Excel salvato in ${target}.`,
     );
     expect((await page())[0]).toEqual({ owners: false, path: target, exists: true, target });
+    // Plan 90 (M4): made again there, the one in the year folder of the bills folder is replaced.
+    expect(
+      (
+        await writeExcel(
+          { store, clock },
+          { ...input, today: '2099-01-01' as ISODate, path: target },
+        )
+      ).text,
+    ).toContain('La versione di prima è in _app/excel_versioni.');
     // The owners' file never leaves Riservato_proprietari.
     expect(
       (await writeExcel({ store, clock }, { ...input, owners: true, path: `${target}.x` })).text,
@@ -201,6 +210,9 @@ describe('renderExcel', () => {
       actions: { write, period: vi.fn(), toast: vi.fn(), reload: vi.fn() },
     });
     expect(other.textContent).not.toContain('excel_versioni');
+    expect(other.textContent).toContain(
+      "Il nuovo va nella cartella dell'anno delle bollette; quello di prima resta dov'è.",
+    );
   });
   it('opens a file that is there with «Apri», and «Crea» alone goes busy (plan 79)', async () => {
     const open = vi.fn();

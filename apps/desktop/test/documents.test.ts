@@ -3,6 +3,7 @@ import { DOCX_LIMITS, crc32, hashBytes, readZip, recordPath, writeRecord } from 
 import fixtureText from '../../../fixtures/excel/anno-esempio.json?raw';
 import {
   inflateRawStream,
+  localStamp,
   writeConguaglioExcel,
   writeModulo,
   writeTaxExcel,
@@ -171,8 +172,9 @@ async function seed(records: Record<string, Rec[]>) {
 }
 
 const file = (rel: string) => fs.files.get(`${ROOT}/${rel}`);
-const AT = '2026-11-20T09:00:00.000Z';
-const LATER = '2026-12-09T10:11:12.345Z';
+// The local time of the app's clock, as `localStamp` gives it (plan 90, M5).
+const AT = '2026-11-20_10-00-00-000';
+const LATER = '2026-12-09_11-11-12-345';
 const query = { apartmentId: 'apt-nord', periodLabel: '2026-27', today: TODAY, at: AT };
 
 beforeEach(() => {
@@ -230,7 +232,7 @@ describe('the Excel files from the app (plan 26)', () => {
 
     // Other bytes («Generato il» of another day): the old file is kept, the new one replaces it.
     const version =
-      '_app/excel_versioni/apt-nord/2026-27/Conguaglio_Nord_2026-27 2026-12-09T10-11-12-345Z.xlsx';
+      '_app/excel_versioni/apt-nord/2026-27/Conguaglio_Nord_2026-27 2026-12-09_11-11-12-345.xlsx';
     expect(
       await writeConguaglioExcel(store, { ...query, today: '2026-12-09', at: LATER }),
     ).toMatchObject({ status: 'written', path, version });
@@ -242,7 +244,7 @@ describe('the Excel files from the app (plan 26)', () => {
     // The owners' file the same way, in the same folder of versions.
     const owners = 'Riservato_proprietari/Excel/Nord/2026-27/Proprietari_Nord_2026-27.xlsx';
     const ownersVersion =
-      '_app/excel_versioni/apt-nord/2026-27/Proprietari_Nord_2026-27 2026-12-09T10-11-12-345Z.xlsx';
+      '_app/excel_versioni/apt-nord/2026-27/Proprietari_Nord_2026-27 2026-12-09_11-11-12-345.xlsx';
     expect(await writeConguaglioExcel(store, { ...query, owners: true })).toMatchObject({
       path: owners,
     });
@@ -256,6 +258,9 @@ describe('the Excel files from the app (plan 26)', () => {
 
   it('plan 90: never replaces the old Excel when its version cannot be kept', async () => {
     const path = 'Nord/2026-27/Excel/Conguaglio_Nord_2026-27.xlsx';
+    const dir = '_app/excel_versioni/apt-nord/2026-27';
+    const named = () =>
+      [...fs.files.keys()].filter((p) => p.includes('excel_versioni') && !p.includes('.tmp-'));
     await writeConguaglioExcel(store, query);
     const first = file(path);
     const later = { ...query, today: '2026-12-09', at: LATER };
@@ -272,42 +277,78 @@ describe('the Excel files from the app (plan 26)', () => {
     });
     expect(file(path)).toBe(first);
 
-    // The old file cannot be read.
-    const unreadable: MemoryFs = Object.create(fs);
-    unreadable.readBytes = () => Promise.reject(new Error('Permission denied (os error 13)'));
-    expect(await writeConguaglioExcel(new TauriStore(ROOT, unreadable), later)).toEqual({
+    // I2: the disk fills up while the version is written: no file with a version name.
+    const full: MemoryFs = Object.create(fs);
+    full.writeNew = async (at, data) => {
+      if (!at.includes('excel_versioni')) return fs.writeNew(at, data);
+      await fs.writeNew(at, data.slice(0, 10));
+      throw new Error('No space left on device (os error 28)');
+    };
+    expect(await writeConguaglioExcel(new TauriStore(ROOT, full), later)).toEqual({
       status: 'rejected',
       reason: 'version-failed',
     });
     expect(file(path)).toBe(first);
-    expect([...fs.files.keys()].some((p) => p.includes('excel_versioni'))).toBe(false);
+    expect(named()).toEqual([]);
 
-    // The version is kept but the file is held open (Windows): the old file stays.
+    // M2: the old file cannot be read.
+    const unreadable: MemoryFs = Object.create(fs);
+    unreadable.readBytes = () => Promise.reject(new Error('Permission denied (os error 13)'));
+    expect(await writeConguaglioExcel(new TauriStore(ROOT, unreadable), later)).toEqual({
+      status: 'rejected',
+      reason: 'old-unreadable',
+    });
+    expect(file(path)).toBe(first);
+    expect(named()).toEqual([]);
+
+    // The version is kept but the file is held open (Windows): the old file stays, and the
+    // temporary file is in the folder of versions, never beside the Excel (I1).
     const held: MemoryFs = Object.create(fs);
-    held.rename = () => Promise.reject(new Error('used by another process (os error 32)'));
+    held.rename = (from, to) =>
+      to.includes('excel_versioni')
+        ? fs.rename(from, to)
+        : Promise.reject(new Error('used by another process (os error 32)'));
     expect(await writeConguaglioExcel(new TauriStore(ROOT, held), later)).toEqual({
       status: 'rejected',
       reason: 'replace-failed',
     });
     expect(file(path)).toBe(first);
+    const temps = [...fs.files.keys()].filter((p) => p.includes('.tmp-'));
+    expect(temps.length).toBeGreaterThan(0);
+    expect(temps.every((p) => p.startsWith(`${ROOT}/${dir}/`))).toBe(true);
 
-    // Tried again at the same time: the version already there with the same bytes counts.
-    const version =
-      '_app/excel_versioni/apt-nord/2026-27/Conguaglio_Nord_2026-27 2026-12-09T10-11-12-345Z.xlsx';
-    expect(await writeConguaglioExcel(store, later)).toMatchObject({ status: 'written', version });
-    expect([...fs.files.keys()].filter((p) => p.includes('excel_versioni'))).toEqual([
-      `${ROOT}/${version}`,
-    ]);
+    // I2: tried again later, the newest version already holds these bytes: no second one.
+    const version = `${dir}/Conguaglio_Nord_2026-27 ${LATER}.xlsx`;
+    expect(named()).toEqual([`${ROOT}/${version}`]);
+    expect(
+      await writeConguaglioExcel(store, { ...later, at: '2026-12-09_11-20-00-000' }),
+    ).toMatchObject({ status: 'written', version });
+    expect(named()).toEqual([`${ROOT}/${version}`]);
     expect(file(version)).toEqual(first);
 
     // A version by that name with other bytes: refused, the file left as it is.
     const now = file(path);
-    fs.put(`${ROOT}/_app/excel_versioni/apt-nord/2026-27/Conguaglio_Nord_2026-27 ora.xlsx`, 'x');
-    expect(await writeConguaglioExcel(store, { ...query, today: '2026-12-10', at: '' })).toEqual({
-      status: 'rejected',
-      reason: 'version-failed',
-    });
+    const taken = '2026-12-10_00-00-00-000';
+    fs.put(`${ROOT}/${dir}/Conguaglio_Nord_2026-27 ${taken}.xlsx`, 'x');
+    expect(await writeConguaglioExcel(store, { ...query, today: '2026-12-10', at: taken })).toEqual(
+      { status: 'rejected', reason: 'version-failed' },
+    );
     expect(file(path)).toBe(now);
+  });
+
+  it('plan 90 (M4): never replaces a file by that name in another folder', async () => {
+    const other = 'Altro/Conguaglio_Nord_2026-27.xlsx';
+    fs.put(`${ROOT}/${other}`, 'mio');
+    expect(await writeConguaglioExcel(store, { ...query, path: other })).toEqual({
+      status: 'rejected',
+      reason: 'file-exists',
+    });
+    expect(new TextDecoder().decode(file(other))).toBe('mio');
+  });
+
+  it('plan 90 (M5): the local time of the clock, safe in a name', () => {
+    expect(localStamp('2026-12-09T10:11:12.345Z')).toMatch(/^2026-12-(?:09|10)_\d{2}-11-12-345$/);
+    expect(localStamp('non una data')).toBe('non una data');
   });
 
   it('never writes the other documents over an existing file, in either spelling', async () => {

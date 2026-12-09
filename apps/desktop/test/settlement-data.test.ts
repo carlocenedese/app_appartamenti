@@ -36,6 +36,7 @@ import {
 import type { SettlementIo, SettlementView, TenantRow } from '../src/settlement-data';
 import { loadExcelPage, writeExcel } from '../src/excel-data';
 import { excelPlace } from '../src/bills-folder-data';
+import { localStamp } from '../src/documents';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -738,9 +739,9 @@ describe('loadSettlementData', () => {
     // Another day: other bytes. The old file goes to _app/excel_versioni, the new one in its place.
     expect(await exportExcel(io, { ...input, today: '2026-12-09' as ISODate })).toEqual({
       ok: true,
-      text: `Excel salvato in ${path}. La versione di prima è in _app/excel_versioni.`,
+      text: `Excel salvato in ${path}. La versione di prima è in _app/excel_versioni. Se l'Excel era aperto, chiudilo senza salvare e riaprilo.`,
     });
-    const version = `${ROOT}/_app/excel_versioni/a1/2025-26/Conguaglio_Appartamento-Uno_2025-26 2026-11-13T10-00-00-000Z.xlsx`;
+    const version = `${ROOT}/_app/excel_versioni/a1/2025-26/Conguaglio_Appartamento-Uno_2025-26 ${localStamp('2026-11-13T10:00:00.000Z')}.xlsx`;
     expect([...fs.files.keys()].filter((f) => f.endsWith('.xlsx')).sort()).toEqual([
       `${ROOT}/${path}`,
       version,
@@ -916,7 +917,10 @@ describe('words of the tab', () => {
       text: 'Excel salvato in A/x.xlsx.',
     });
     expect(excelText({ status: 'rejected', reason: 'file-exists' }).text).toBe(
-      "L'Excel di questo periodo c'è già: spostalo o rinominalo per farne uno nuovo.",
+      'Un file con lo stesso nome è appena comparso: riprova.',
+    );
+    expect(excelText({ status: 'rejected', reason: 'old-unreadable' }).text).toBe(
+      "Robin non ha potuto leggere l'Excel che c'è già: controlla il file e riprova; non è stato toccato.",
     );
     // Plan 90: the old Excel stays as it was, and the person knows why.
     expect(excelText({ status: 'rejected', reason: 'version-failed' }).text).toBe(

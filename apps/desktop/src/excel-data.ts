@@ -6,7 +6,7 @@
 import { ApartmentSchema, excelFilePath, loadAll, ownersFilePath } from '@bollette/core';
 import type { ISODate } from '@bollette/core';
 import { excelPlace } from './bills-folder-data';
-import { writeConguaglioExcel } from './documents';
+import { localStamp, writeConguaglioExcel } from './documents';
 import { excelText, loadSettlementData } from './settlement-data';
 import type { ActionOutcome, PeriodChoice, SettlementData, SettlementIo } from './settlement-data';
 import type { TauriStore } from './tauri-store';
@@ -70,5 +70,5 @@ export async function writeExcel(
     path?: string;
   },
 ): Promise<ActionOutcome> {
-  return excelText(await writeConguaglioExcel(io.store, { ...input, at: io.clock() }));
+  return excelText(await writeConguaglioExcel(io.store, { ...input, at: localStamp(io.clock()) }));
 }

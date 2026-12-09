@@ -23,6 +23,7 @@ import {
   taxExcelCommand,
 } from '@bollette/core';
 import type { BuiltDocument, ModuleKind, PreparedDocument } from '@bollette/core';
+import { billsFolderOf } from './bills-folder-data';
 import type { TauriStore } from './tauri-store';
 
 /** Why a document was not written. */
@@ -63,6 +64,7 @@ export const DOCUMENT_REFUSAL_REASONS = [
   'bad-value',
   'no-tenant-folder',
   // Plan 90: the Excel of a settlement made again.
+  'old-unreadable',
   'version-failed',
   'replace-failed',
 ] as const;
@@ -126,9 +128,46 @@ const sameBytes = (a: Uint8Array, b: Uint8Array) =>
   a.length === b.length && a.every((byte, i) => byte === b[i]);
 
 /**
+ * Plan 90 (M5): the local time of `iso` (the app's clock) as `AAAA-MM-GG_HH-MM-SS-mmm`, for the
+ * name of a version; anything that is not a time is given back as it is.
+ */
+export function localStamp(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return iso;
+  const two = (n: number) => String(n).padStart(2, '0');
+  const day = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+  const time = `${two(at.getHours())}-${two(at.getMinutes())}-${two(at.getSeconds())}`;
+  return `${day}_${time}-${String(at.getMilliseconds()).padStart(3, '0')}`;
+}
+
+/**
+ * Plan 90 (R516): the old bytes of the Excel are kept at `version`, written to a `.tmp-` file and
+ * then given the name, so a write cut short never looks like a version. Nothing is written when
+ * the newest version of this Excel already holds those bytes (a try again after a refusal).
+ * Gives the version that holds them.
+ */
+async function keepVersion(store: TauriStore, version: string, old: Uint8Array) {
+  const slash = version.lastIndexOf('/');
+  const dir = version.slice(0, slash);
+  const stem = version.slice(slash + 1).replace(/ [^ ]*$/, ' ');
+  const newest = (await store.list(dir).catch(() => []))
+    .filter((name) => name.startsWith(stem) && name.endsWith('.xlsx'))
+    .at(-1);
+  if (newest !== undefined) {
+    const there = await store.readBytes(`${dir}/${newest}`).catch(() => undefined);
+    if (there !== undefined && sameBytes(there, old)) return `${dir}/${newest}`;
+  }
+  const temp = `${dir}/.tmp-${crypto.randomUUID()}`;
+  const written = await store.writeNewFile(temp, old).catch(() => undefined);
+  const moved = written === 'written' ? await store.moveFile(temp, version) : undefined;
+  if (moved !== 'moved') throw rejected('version-failed');
+  return version;
+}
+
+/**
  * Plan 90 (R516): the Excel at `path` made again. The same bytes: nothing written (`unchanged`).
- * Other bytes: the old ones go to `version` first; only once they are there does the new file
- * replace the old one (`version` in the result). Refused, the old file is left as it was.
+ * Other bytes: the old ones are kept first (`keepVersion`); only once they are there does the new
+ * file replace the old one (`version` in the result). Refused, the old file is left as it was.
  */
 async function replaceExcel(
   store: TauriStore,
@@ -141,30 +180,25 @@ async function replaceExcel(
   try {
     old = await store.readBytes(path);
   } catch {
-    throw rejected('version-failed');
+    throw rejected('old-unreadable');
   }
   if (sameBytes(old, bytes)) return { ...done, unchanged: true };
-  const kept = await store.writeNewFile(version, old).catch(() => undefined);
-  const there =
-    kept === 'written' ||
-    (kept === 'file-exists' &&
-      sameBytes(await store.readBytes(version).catch(() => new Uint8Array()), old));
-  if (!there) throw rejected('version-failed');
+  const kept = await keepVersion(store, version, old);
   // shortcut: a change made to the file by another program between the read above and the rename
   // is lost (kept nowhere); comparing and swapping in one step needs a Rust command.
   try {
-    await store.replaceFile(path, bytes);
+    await store.replaceFile(path, bytes, kept.slice(0, kept.lastIndexOf('/')));
   } catch {
     throw rejected('replace-failed');
   }
-  return { ...done, version: version.normalize('NFC') };
+  return { ...done, version: kept.normalize('NFC') };
 }
 
 /**
  * The Excel of the settlement of one apartment and one period
  * (`<Appartamento>/<periodo>/Excel/Conguaglio_…xlsx`), or with `owners` the owners' file; `today`
- * (`AAAA-MM-GG`) is the caller's clock, for «Generato il» (R408), and `at` (ISO) its time, for the
- * name of the version of an Excel made again (plan 90).
+ * (`AAAA-MM-GG`) is the caller's clock, for «Generato il» (R408), and `at` its time
+ * (`localStamp`), for the name of the version of an Excel made again (plan 90).
  */
 export function writeConguaglioExcel(
   store: TauriStore,
@@ -174,7 +208,10 @@ export function writeConguaglioExcel(
     owners?: boolean;
     today: string;
     at: string;
-    /** The tenants' file only: written here instead of the old place (plan 78). */
+    /**
+     * The tenants' file only: written here instead of the old place (plan 78). A file already
+     * there is replaced only in the year folder of the apartment's bills folder (`excelPlace`).
+     */
     path?: string;
   },
 ): Promise<DocumentResult> {
@@ -183,11 +220,16 @@ export function writeConguaglioExcel(
     const prepared = await conguaglioExcelCommand(store, args);
     const path = args.path === undefined || args.owners === true ? prepared.path : args.path;
     const name = prepared.path.slice(prepared.path.lastIndexOf('/') + 1);
-    // Only a file by the name Robin gives this Excel is ever replaced.
-    if (
-      path.slice(path.lastIndexOf('/') + 1) !== name ||
-      (await store.newFileProblem(path)) !== 'file-exists'
-    ) {
+    // Only Robin's own place and name for this Excel are ever replaced (M4).
+    const parts = path.split('/');
+    const bills = path === prepared.path ? undefined : await billsFolderOf(store, args.apartmentId);
+    const ours =
+      path === prepared.path ||
+      (bills !== undefined &&
+        parts.length >= 3 &&
+        parts.at(-1) === name &&
+        parts.slice(0, -2).join('/') === bills.path);
+    if (!ours || (await store.newFileProblem(path)) !== 'file-exists') {
       return writePrepared(store, { ...prepared, path });
     }
     const version = excelVersionPath(args.apartmentId, args.periodLabel, name, args.at);
