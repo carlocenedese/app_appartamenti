@@ -262,6 +262,16 @@ const DEMO: Loaded = {
       periods: demoPeriods('demo-3').slice(-1),
     },
   ],
+  // As the Home of the group: the counts of «Affitti» of the demo apartments, summed (R518).
+  rents: DEMO_APARTMENTS.reduce(
+    (sum, { id }) => {
+      const rent = demoRent(id);
+      return rent.status === 'loaded'
+        ? { n: sum.n + rent.grid.regular.n, of: sum.of + rent.grid.regular.of }
+        : sum;
+    },
+    { n: 0, of: 0 },
+  ),
 };
 
 // In the browser nothing is written: what an action says, and the banner over every page.

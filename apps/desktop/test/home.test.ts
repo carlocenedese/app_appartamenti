@@ -229,3 +229,17 @@ describe('renderHome', () => {
     expect(outlet.querySelectorAll('.page-error button')).toHaveLength(1);
   });
 });
+
+describe('«Affitti: n su m in regola» in the Home (R518)', () => {
+  it('is a link to where the rents are, only when the model has it', () => {
+    render({
+      kind: 'ready',
+      model: model({ rents: { text: 'Affitti: 2 su 3 in regola', href: '#/appartamenti' } }),
+    });
+    const link = outlet.querySelector<HTMLAnchorElement>('.home-rents a');
+    expect(link?.textContent).toBe('Affitti: 2 su 3 in regola');
+    expect(link?.getAttribute('href')).toBe('#/appartamenti');
+    render({ kind: 'ready', model: model() });
+    expect(outlet.querySelector('.home-rents')).toBeNull();
+  });
+});

@@ -23,6 +23,7 @@ import type {
   Store,
   YearMonth,
 } from '@bollette/core';
+import { loadRentData } from './rent-data';
 import { stayFilesToFix, unsignedStays } from './tenant-folder-data';
 
 /** A count the Home adds to the core's: the stays whose signed deposit form is missing. */
@@ -60,6 +61,8 @@ export type HomeData =
       dashboard: { apartments: ApartmentDashboard[]; settlements: SettlementStatusRow[] };
       /** In the order of `apartments`. */
       facts: ApartmentFacts[];
+      /** R518: «n su m in regola» of «Affitti» (`grid.regular`), summed over the apartments. */
+      rents: { n: number; of: number };
     }
   /**
    * `unreachable`: no group in the folder (not synchronised, moved); `inconsistent`: an operation
@@ -99,6 +102,13 @@ export async function loadHomeData(
       const counts = dashboard.apartments.find((a) => a.apartmentId === stay.apartmentId)?.counts;
       if (counts !== undefined) counts[TO_FIX] = (counts[TO_FIX] ?? 0) + count;
     }
+    const rents = { n: 0, of: 0 };
+    for (const { id } of apartments) {
+      const rent = await loadRentData(store, { apartmentId: id, today: input.today });
+      if (rent.status !== 'loaded') continue;
+      rents.n += rent.grid.regular.n;
+      rents.of += rent.grid.regular.of;
+    }
     const userName = (await liveUsers(store)).find((user) => user.id === input.userId)?.name;
     return {
       status: 'loaded',
@@ -106,6 +116,7 @@ export async function loadHomeData(
       ...(userName === undefined ? {} : { userName }),
       dashboard: { apartments: dashboard.apartments, settlements: dashboard.settlements },
       facts,
+      rents,
     };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };

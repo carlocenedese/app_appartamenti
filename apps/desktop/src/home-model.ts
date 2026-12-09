@@ -35,6 +35,11 @@ export interface HomeModel {
   cards: HomeCard[];
   /** Documents and movements waiting in «Da rivedere», over all apartments. */
   reviewCount: number;
+  /**
+   * R518 (R510 d, user1: «Inquilini»): «Affitti: n su m in regola», as «Affitti» counts it,
+   * summed; absent when nobody has a month up to today.
+   */
+  rents?: { text: string; href: string };
 }
 
 const DOCUMENT = 'documento-da-rivedere';
@@ -219,6 +224,7 @@ function familyRow(
 export function homeModel(input: {
   apartments: readonly { id: string; name: string }[];
   dashboard: { apartments: ApartmentDashboard[]; settlements: SettlementStatusRow[] };
+  rents?: { n: number; of: number };
 }): HomeModel {
   const { dashboard } = input;
   const rows: HomeRow[] = [];
@@ -286,5 +292,23 @@ export function homeModel(input: {
   }
   // Stable: within a level «Da rivedere» first, then the apartments and families in their order.
   rows.sort((a, b) => Number(b.level === 'late') - Number(a.level === 'late'));
-  return { rows, cards, reviewCount };
+  const { rents } = input;
+  const [only] = input.apartments;
+  return {
+    rows,
+    cards,
+    reviewCount,
+    ...(rents === undefined || rents.of === 0
+      ? {}
+      : {
+          rents: {
+            text: `Affitti: ${String(rents.n)} su ${String(rents.of)} in regola`,
+            href: routeHash(
+              input.apartments.length === 1 && only !== undefined
+                ? { page: 'appartamento', apartmentId: only.id, tab: 'affitti' }
+                : { page: 'appartamenti' },
+            ),
+          },
+        }),
+  };
 }
