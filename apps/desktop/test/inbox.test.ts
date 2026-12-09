@@ -20,6 +20,7 @@ import type { ExtractionResult } from '@bollette/core';
 import { inboxMessage, readInbox } from '../src/inbox';
 import type { InboxResult } from '../src/inbox';
 import { recentOperations, undoAutomatic } from '../src/notifications';
+import { renderReview } from '../src/review';
 import { confirmDoc, dismissDoc, loadReviewDocs } from '../src/review-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
@@ -533,6 +534,28 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     // Read held, but never undone: the reason of an undone registration does not show.
     expect(docs[0]?.reasons.some((r) => r.includes('annullata'))).toBe(false);
     expect((await readJournal(store)).operations).toHaveLength(before);
+  });
+
+  it('says each reason of an unknown document once (prova app)', async () => {
+    await putPdf('ignoto.pdf', '%PDF ignoto', 'non-riconosciuta');
+    await run();
+    const docs = await loadReviewDocs(io());
+    const outlet = document.createElement('div');
+    renderReview(outlet, {
+      docs,
+      index: 0,
+      apartments: [{ id: 'apt-1', name: 'Appartamento Uno' }],
+      pdf: { render: () => Promise.resolve({ pages: 1 }) },
+      onShow: vi.fn(),
+      onConfirm: vi.fn(),
+      onDismiss: vi.fn(),
+      toast: vi.fn(),
+      onDone: vi.fn(),
+    });
+    // The core joins the failed check into its reason: «Nessun documento da registrare. …».
+    const lines = [...outlet.querySelectorAll('.banner-detail')].map((p) => p.textContent);
+    const unknown = 'Documento non riconosciuto: nessun profilo di fornitore lo descrive.';
+    expect(lines.filter((l) => l?.includes(unknown))).toHaveLength(1);
   });
 
   it('never reads a PDF of Da_smistare whose name ends in _archivio (plan 77)', async () => {
