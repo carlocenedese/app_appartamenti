@@ -54,14 +54,16 @@ export type TransferDraft = Omit<Transfer, 'v' | 'rev'>;
  *
  * A movement without any IBAN (R517, user1, 9 December 2026) is a candidate by its name legs:
  * the free movements of another live account with the opposite amount within `NAME_LEG_DAYS`,
- * with no IBAN either, where each name the two give is the holder of the other account (its
- * `holder`, else the `locatore` of its apartment; at least one name). All of them on one
- * account, and that account's name legs all on the movement's own one; otherwise Robin cannot
- * tell where the money went and it is no transfer. Such a movement with no leg left is skipped.
+ * with no IBAN either, where each name the two give is an owner of the group (the `locatore` of
+ * a live apartment or the `holder` of a live account, either contained in the other; at least
+ * one name). All of them on one account, and that account's name legs all on the movement's own
+ * one; otherwise Robin cannot tell where the money went and it is no transfer. Such a movement
+ * with no leg left is skipped. A leg with several name legs of its own is never automatic
+ * (`several-legs`, review I1).
  */
 export function reconcileTransfers(input: {
   accounts: Account[];
-  /** For the holder of an account without `holder` (R517); without it, no name legs. */
+  /** Their `locatore` are owners of the group (R517): the names a transfer by name may give. */
   apartments?: Pick<Apartment, 'id' | 'locatore'>[];
   transactions: BankTransaction[];
   transfers: Transfer[];
@@ -86,26 +88,20 @@ export function reconcileTransfers(input: {
       ? undefined
       : accounts.find((a) => a.iban === iban && a.id !== t.accountId);
   };
-  const holderOf = (accountId: string | undefined): string | undefined => {
-    const account = accounts.find((a) => a.id === accountId);
-    const holder = account?.holder?.trim();
-    if (holder !== undefined && holder !== '') return holder;
-    return input.apartments?.find((a) => a.id === account?.apartmentId)?.locatore;
-  };
-  // The outgoing names the holder of the incoming's account, and the incoming the other one.
+  // The owners of the group (review C1): every landlord and every account holder.
+  const owners = [
+    ...(input.apartments ?? []).map((a) => a.locatore),
+    ...accounts.flatMap((a) => a.holder ?? []),
+  ].filter((o) => o.trim() !== '');
+  // Either way round: one co-owner of «A e B», or a name with a middle name.
+  const isOwner = (name: string): boolean =>
+    owners.some((o) => nameInText(o, [name]) || nameInText(name, [o]));
+  // The leg is the evidence; a name that is no owner (a tenant, a supplier) rules it out.
   const namesFit = (t: BankTransaction, l: BankTransaction): boolean => {
-    const [out, inn] = t.amount < 0 ? [t, l] : [l, t];
-    const said = [
-      [out.counterparty?.name, inn.accountId],
-      [inn.counterparty?.name, out.accountId],
-    ].filter((pair): pair is [string, string] => (pair[0] ?? '').trim() !== '');
-    return (
-      said.length > 0 &&
-      said.every(([name, accountId]) => {
-        const holder = holderOf(accountId);
-        return holder !== undefined && nameInText(holder, [name]);
-      })
+    const said = [t.counterparty?.name, l.counterparty?.name].filter(
+      (name): name is string => (name ?? '').trim() !== '',
     );
+    return said.length > 0 && said.every(isOwner);
   };
   // By amount, so that looking for name legs stays quick on years of movements.
   const byAmount = new Map<number, BankTransaction[]>();
@@ -214,6 +210,10 @@ export function reconcileTransfers(input: {
     )
       .map((l) => l.id)
       .sort(compareText);
+    // By name nothing says which movement a leg answers: when it could answer another one too,
+    // the person chooses (review I1).
+    const crowded =
+      named && nameLegs(tx).some((l) => legIds.includes(l.id) && nameLegs(l).length > 1);
     // Its own leg is there: it is no other leg.
     const [late] = legIds.length > 0 ? [] : [...open].sort((a, b) => daysOff(a) - daysOff(b));
     // Looked at last: a movement in time may complete that half first.
@@ -250,7 +250,13 @@ export function reconcileTransfers(input: {
           ];
     const [purpose] = purposes;
     const undone = [tx.id, ...legIds].some((id) => input.undone?.has(id) === true);
-    if (purposes.length === 1 && purpose !== undefined && legIds.length <= 1 && !undone) {
+    if (
+      purposes.length === 1 &&
+      purpose !== undefined &&
+      legIds.length <= 1 &&
+      !crowded &&
+      !undone
+    ) {
       transfers.push(
         draftOf(
           tx,
@@ -274,7 +280,7 @@ export function reconcileTransfers(input: {
       reason:
         purposes.length > 1
           ? 'purpose-conflict'
-          : legIds.length > 1
+          : legIds.length > 1 || crowded
             ? 'several-legs'
             : undone
               ? 'undone'

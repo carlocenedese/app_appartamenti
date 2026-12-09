@@ -576,6 +576,32 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
     });
   });
 
+  it('a change of purpose holds after a confirmation with the same purpose (review I2)', async () => {
+    // The test clock stands still: the prefixes are in the order of the operations.
+    const store = await storeWith(...april, ...may);
+    await confirm(store, 'p-giro-o', 'saldo', {}, 'a');
+    await run(store, 'b');
+    await cancelAutomaticTransfer(store, 'tr-o2', 'p1', clock, ids('c'));
+    await confirm(store, 'p-giro-o2', 'mutuo', {}, 'd');
+    await setTransferPurpose(
+      store,
+      { transferId: 'tr-o', purpose: 'altro' },
+      'p1',
+      clock,
+      ids('e'),
+    );
+    await put(store, 'transaction', [tx('o3', 'acc-app-b', '2027-06-03', -5000, APT_A)]);
+    await run(store, 'f');
+    expect((await transfers(store)).find((t) => t.id === 'tr-o3')).toMatchObject({
+      source: 'auto',
+      purpose: 'altro',
+    });
+    await cancelAutomaticTransfer(store, 'tr-o3', 'p1', clock, ids('g'));
+    await confirm(store, 'p-giro-o3', 'altro', {}, 'h');
+    await put(store, 'transaction', [tx('o4', 'acc-app-b', '2027-07-03', -7000, APT_A)]);
+    expect(await run(store, 'i', true)).toMatchObject({ written: 1, proposals: [] });
+  });
+
   it('the state changed after the proposal: unknown-proposal or leg-not-allowed, nothing written', async () => {
     // The movement of the proposal excluded.
     const excluded = await storeWith(...april);

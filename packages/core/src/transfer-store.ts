@@ -18,6 +18,7 @@ import {
   BillMatchSchema,
   MovementClassSchema,
   PaymentSchema,
+  TransferPurposeSchema,
   TransferSchema,
 } from './model';
 import type { Account, BankTransaction, Transfer, TransferPurpose } from './model';
@@ -65,8 +66,9 @@ async function loadTransferState(store: Store, alsoUsed: ReadonlySet<string> = n
 
 /**
  * R517 (user1, 9 December 2026, answer 12): a pair whose latest confirmation or change of purpose
- * in force, on its confirmed transfers that are not one-off, is a change of purpose takes that
- * purpose for its next transfers, whatever the others have. Undone, the change no longer speaks.
+ * in force, on its confirmed transfers that are not one-off, is a change of purpose (or a
+ * confirmation with that same purpose after it, review I2) takes that purpose for its next
+ * transfers, whatever the others have. Undone, the change no longer speaks.
  */
 function changedPurposes(
   operations: readonly Operation[],
@@ -77,21 +79,23 @@ function changedPurposes(
       .filter((t) => t.deleted !== true && t.source === 'confirmed' && t.oneOff === undefined)
       .map((t) => [recordPath('transfer', t.id), t]),
   );
-  const latest = new Map<string, { kind: string; purpose: TransferPurpose }>();
+  const changed = new Map<string, TransferPurpose>();
   for (const o of operations) {
     if (o.kind !== 'transfer.confirm' && o.kind !== 'transfer.purpose') continue;
     if (undoTargetOf(operations, o) === undefined) continue;
-    for (const { path } of o.changes) {
+    for (const { path, after } of o.changes) {
       const t = remembered.get(path);
-      if (t === undefined) continue;
-      latest.set(`${t.fromAccountId}\u0000${t.toAccountId}`, { kind: o.kind, purpose: t.purpose });
+      const written = TransferPurposeSchema.safeParse(
+        (after as { purpose?: unknown } | undefined)?.purpose,
+      );
+      if (t === undefined || !written.success) continue;
+      const pair = `${t.fromAccountId}\u0000${t.toAccountId}`;
+      if (o.kind === 'transfer.purpose') changed.set(pair, written.data);
+      // A confirmation with the same purpose keeps the change (review I2), another one ends it.
+      else if (changed.get(pair) !== written.data) changed.delete(pair);
     }
   }
-  return new Map(
-    [...latest].flatMap(([pair, last]) =>
-      last.kind === 'transfer.purpose' ? [[pair, last.purpose] as const] : [],
-    ),
-  );
+  return changed;
 }
 
 /**

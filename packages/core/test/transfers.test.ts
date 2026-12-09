@@ -427,11 +427,15 @@ describe('reconcileTransfers: without the IBAN, by amount, days and holder (R517
   const byName = (
     transactions: BankTransaction[],
     transfers: Transfer[] = [],
-    extra: { accounts?: Account[]; undone?: string[] } = {},
+    extra: {
+      accounts?: Account[];
+      undone?: string[];
+      apartments?: { id: string; locatore: string }[];
+    } = {},
   ) =>
     reconcileTransfers({
       accounts: extra.accounts ?? accounts,
-      apartments,
+      apartments: extra.apartments ?? apartments,
       transactions,
       transfers,
       used: new Set(),
@@ -502,11 +506,40 @@ describe('reconcileTransfers: without the IBAN, by amount, days and holder (R517
     });
   });
 
-  it('the holder of the account comes before the landlord of its apartment', () => {
+  it('a name fits any owner of the group, either way round (review C1)', () => {
+    // An account holder is an owner as well as every landlord.
     const held = [account('acc-app-a', APT_A, { holder: 'Mario Rossi' }), accounts[1] as Account];
     const toMario = named('o', 'acc-app-b', '2027-04-02', -20000, 'ROSSI MARIO');
     expect(byName([toMario, in2()], [], { accounts: held }).proposals).toHaveLength(1);
-    expect(byName([out2(), in2()], [], { accounts: held }).proposals).toEqual([]);
+    expect(byName([out2(), in2()], [], { accounts: held }).proposals).toHaveLength(1);
+    // Two co-owners as landlord, the bank prints one of them.
+    const both = [
+      { id: 'app-a', locatore: 'Anna Rossi e Bruno Rossi' },
+      { id: 'app-b', locatore: 'Bruno Rossi' },
+    ];
+    const toAnna = named('o', 'acc-app-b', '2027-04-02', -20000, 'ANNA ROSSI');
+    const fromBruno = named('i', 'acc-app-a', '2027-04-03', 20000, 'ROSSI BRUNO');
+    expect(byName([toAnna, fromBruno], [], { apartments: both }).proposals).toMatchObject([
+      { id: 'p-giro-o', legIds: ['i'], reason: 'new-pair' },
+    ]);
+    // The other co-owner printed for the account, landlord of another apartment; a middle name.
+    const one = [
+      { id: 'app-a', locatore: 'Anna Rossi' },
+      { id: 'app-b', locatore: 'Bruno Rossi' },
+    ];
+    const toBruno = named('o', 'acc-app-b', '2027-04-02', -20000, 'BRUNO MARIA ROSSI');
+    expect(byName([toBruno, fromBruno], [], { apartments: one }).proposals).toHaveLength(1);
+  });
+
+  it('a remembered pair: one incoming between two outgoings is asked, never automatic (review I1)', () => {
+    const result = byName(
+      [out2('2027-04-02', 'o1'), out2('2027-04-04', 'o2'), in2()],
+      [transfer('tr-x')],
+    );
+    expect(result.transfers).toEqual([]);
+    expect(result.proposals).toMatchObject([
+      { id: 'p-giro-o1', legIds: ['i'], reason: 'several-legs', purpose: 'saldo' },
+    ]);
   });
 
   it('one side without a name is enough; neither, or another name, is no transfer', () => {
