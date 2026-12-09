@@ -249,6 +249,54 @@
   gap: var(--spazio-12) var(--spazio-16);
 }
 
+/* Plan 93: the steps of «Aggiungi appartamento», one shown at a time (REGOLE «Percorsi a passi»). */
+.shell .new-apartment .new-section[hidden],
+.shell .new-apartment .btn[hidden] {
+  display: none;
+}
+.new-steps {
+  margin-block: var(--spazio-8) var(--spazio-16);
+}
+.new-steps .step:not([aria-current='step']):not(.step-done) .step-text {
+  color: var(--testo-secondario);
+  font-weight: var(--peso-normale);
+}
+.new-steps .step[aria-current='step'] .step-dot {
+  background: var(--accento-base);
+  color: var(--accento-su);
+}
+/* The arrows back and on: large round icon buttons. */
+.shell .new-apartment .btn-step {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: var(--raggio-tondo);
+  font-size: var(--tipo-titolo-3);
+  line-height: 1;
+}
+.new-room-names {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--spazio-12) var(--spazio-16);
+}
+.new-summary {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: max-content 1fr;
+  gap: var(--spazio-8) var(--spazio-16);
+  margin: 0;
+}
+.new-summary dt {
+  color: var(--testo-secondario);
+}
+.new-summary dd {
+  margin: 0;
+}
+.new-folder-note {
+  grid-column: 1 / -1;
+}
+
 /* «Storico» (history.ts, plan 58). */
 .shell .history-table th[scope='row'] {
   padding-block: var(--spazio-12);

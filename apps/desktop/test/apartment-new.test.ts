@@ -282,6 +282,7 @@ const actions = {
     Promise.resolve({
       banks: [{ id: 'b-1', name: 'Banca di prova' }],
       people: [{ id: 'p-1', name: 'user2' }],
+      rentFolders: ['Affitti'],
     }),
   ),
   create: vi.fn<ApartmentNewActions['create']>(() => Promise.resolve({ ok: true, text: 'Fatto.' })),
@@ -302,11 +303,27 @@ const type = (id: string, value: string, event = 'change') => {
 };
 const error = (id: string) => outlet.querySelector(`#${id}-errore`)?.textContent;
 
-describe('the panel of a new apartment (plan 57)', () => {
+describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     document.body.replaceChildren((outlet = document.createElement('div')));
   });
+  const next = () => button('›').click();
+  const shown = () =>
+    [...outlet.querySelectorAll<HTMLElement>('.new-section')]
+      .filter((s) => !s.hidden && s.closest('[hidden]') === null)
+      .map((s) => s.querySelector('legend')?.textContent)[0];
+  const current = () => outlet.querySelector('[aria-current="step"] .step-text')?.textContent;
+  const open = async () => {
+    outlet.append(apartmentPanel(await actions.choices(), actions, vi.fn()));
+  };
+  const firstStep = () => {
+    type('nuovo-nome', 'Casa nuova');
+    type('nuovo-posti', '2', 'input');
+    type('nuovo-conguaglio', 'semestrale');
+    type('nuovo-annualita', '10');
+    type('nuovo-differenza', 'tenants');
+  };
 
   it('opens from «Appartamenti», also with none yet, and gives the keyboard back', async () => {
     renderApartments(outlet, {
@@ -323,62 +340,122 @@ describe('the panel of a new apartment (plan 57)', () => {
     expect(document.activeElement).toBe(button('Aggiungi appartamento'));
   });
 
-  it('proposes no rule, stops on every required field, and sends what was typed', async () => {
-    outlet.append(apartmentPanel(await actions.choices(), actions, vi.fn()));
-    button('Crea appartamento').click();
-    expect(actions.create).not.toHaveBeenCalled();
+  it('shows one step at a time, with the bar of the steps and the arrows', async () => {
+    await open();
+    expect([...outlet.querySelectorAll('.new-steps .step-text')].map((s) => s.textContent)).toEqual(
+      ['Appartamento', 'Conto', 'Contratto', 'Inquilini', 'Cartelle', 'Riepilogo'],
+    );
+    expect(outlet.querySelector('.new-steps li')?.getAttribute('title')).toBe(
+      'Nome, camere e regole del conguaglio.',
+    );
+    expect([shown(), current()]).toEqual(['Appartamento', 'Appartamento']);
+    expect(button('‹').hidden).toBe(true);
+    expect(button('›').getAttribute('aria-label')).toBe('Passo successivo');
+    // Every required field of the step says what is missing; the focus goes to the first.
+    next();
     for (const id of [
       'nuovo-nome',
-      'nuovo-locatore',
       'nuovo-posti',
-      'nuovo-contratto',
-      'nuovo-inizio',
-      'nuovo-fine',
       'nuovo-conguaglio',
       'nuovo-annualita',
       'nuovo-differenza',
     ]) {
       expect(error(id), id).not.toBe('');
     }
-    for (const id of ['nuovo-indirizzo', 'nuovo-banca', 'nuovo-iban', 'nuovo-esercizio']) {
-      expect(error(id), id).toBe('');
-    }
-    type('nuovo-nome', 'Casa nuova');
+    expect(error('nuovo-indirizzo')).toBe('');
+    expect(document.activeElement?.id).toBe('nuovo-nome');
+    expect(shown()).toBe('Appartamento');
+    firstStep();
+    next();
+    expect([shown(), current()]).toEqual(['Conto', 'Conto']);
+    expect(document.activeElement?.querySelector('legend')?.textContent).toBe('Conto');
+    expect(outlet.querySelector('.new-steps .step-done .step-text')?.textContent).toBe(
+      'Appartamento',
+    );
+    // From the second step the arrow back takes the place of «Annulla», and keeps what was typed.
+    expect(button('Annulla').hidden).toBe(true);
+    button('‹').click();
+    expect(shown()).toBe('Appartamento');
+    expect(outlet.querySelector<HTMLInputElement>('#nuovo-nome')?.value).toBe('Casa nuova');
+    expect(outlet.querySelector<HTMLInputElement>('#camera-2-nome')?.value).toBe('camera 2');
+    expect(actions.create).not.toHaveBeenCalled();
+  });
+
+  it('proposes no rule, checks each step, and sends what was typed with one «Salva»', async () => {
+    await open();
+    type('nuovo-foglio', '00');
+    firstStep();
+    next();
+    expect(error('nuovo-foglio')).toBe('Scrivi foglio, particella e subalterno, o nessuno.');
+    type('nuovo-particella', '000');
+    type('nuovo-subalterno', '0');
+    next();
+    expect(shown()).toBe('Conto');
+    next();
+    expect(error('nuovo-locatore')).not.toBe('');
     type('nuovo-locatore', 'user1');
-    type('nuovo-posti', '99', 'input');
-    expect(outlet.querySelectorAll('.new-rooms fieldset')).toHaveLength(0);
-    type('nuovo-posti', '2', 'input');
-    expect(outlet.querySelectorAll('.new-rooms fieldset')).toHaveLength(2);
     type('nuovo-banca', 'b-1');
+    next();
+    expect(shown()).toBe('Contratto');
     type('nuovo-contratto', '3+2');
     type('nuovo-inizio', '13/2026');
     type('nuovo-fine', '9/2029');
-    type('nuovo-conguaglio', 'annuale');
-    type('nuovo-annualita', '10');
-    type('nuovo-differenza', 'tenants');
+    next();
+    expect(error('nuovo-inizio')).toBe('Scrivi un mese come 10/2026.');
+    type('nuovo-inizio', '10/2029');
+    next();
+    expect(error('nuovo-fine')).toBe('L’ultimo mese viene prima del primo.');
+    type('nuovo-inizio', '10/2026');
+    next();
+    expect(shown()).toBe('Inquilini');
     type('camera-1-chi', ':nuova');
     type('camera-1-affitto', '400,00');
     type('camera-1-forfait', '0');
-    button('Crea appartamento').click();
-    expect(error('nuovo-inizio')).toBe('Scrivi un mese come 10/2026.');
+    next();
     expect(error('camera-1-persona')).toBe('Scrivi il nome dell’inquilino.');
     expect(error('camera-1-da')).toBe('Scrivi un mese come 10/2026.');
-    type('nuovo-inizio', '10/2026');
     type('camera-1-persona', 'Persona nuova');
     type('camera-1-da', '10/2026');
+    type('camera-1-codice-fiscale', 'CODICE');
     type('camera-2-chi', 'p-1');
     type('camera-2-da', '11/2026');
     type('camera-2-affitto', '410,00');
     type('camera-2-forfait', '30,00');
     type('camera-2-caparra', '820,00');
-    button('Crea appartamento').click();
+    // A known person has no personal data here.
+    expect(
+      outlet.querySelector<HTMLElement>('#camera-2-codice-fiscale')?.closest('[hidden]'),
+    ).not.toBeNull();
+    next();
+    expect(shown()).toBe('Cartelle');
+    expect(outlet.querySelector('.new-folder-note')?.textContent).toContain('«Casa-nuova»');
+    expect(
+      [...(outlet.querySelector<HTMLSelectElement>('#nuovo-cartella-affitti')?.options ?? [])].map(
+        (o) => o.value,
+      ),
+    ).toEqual(['', 'Affitti']);
+    next();
+    expect(shown()).toBe('Riepilogo');
+    expect(button('Salva').getAttribute('aria-label')).toBeNull();
+    expect(outlet.querySelector('.new-summary')?.textContent).toContain(
+      'Casa nuova, 2 posti letto',
+    );
+    expect(outlet.querySelector('.new-summary')?.textContent).toContain('2 su 2 camere');
+    expect(actions.create).not.toHaveBeenCalled();
+    button('Salva').click();
     expect(actions.create).toHaveBeenCalledWith({
       name: 'Casa nuova',
       locatore: 'user1',
+      cadastre: { sheet: '00', parcel: '000', sub: '0' },
       rooms: [
         {
           name: 'camera 1',
-          tenant: { who: { name: 'Persona nuova' }, from: '2026-10', rent: 40000, forfait: 0 },
+          tenant: {
+            who: { name: 'Persona nuova', card: { taxCode: 'CODICE' } },
+            from: '2026-10',
+            rent: 40000,
+            forfait: 0,
+          },
         },
         {
           name: 'camera 2',
@@ -393,14 +470,15 @@ describe('the panel of a new apartment (plan 57)', () => {
       ],
       startMonth: 10,
       condoDifferenceTo: 'tenants',
-      contract: { type: '3+2', start: '2026-10', end: '2029-09', settlement: 'annuale' },
+      contract: { type: '3+2', start: '2026-10', end: '2029-09', settlement: 'semestrale' },
       account: { bankProfileId: 'b-1' },
+      folders: { rentFolder: 'Casa-nuova/Contratti' },
     });
     await vi.waitFor(() => expect(actions.reload).toHaveBeenCalled());
   });
 
   it('offers settlements every 3 and every 6 months (R515)', async () => {
-    outlet.append(apartmentPanel(await actions.choices(), actions, vi.fn()));
+    await open();
     const select = outlet.querySelector<HTMLSelectElement>('#nuovo-conguaglio');
     expect([...(select?.options ?? [])].map((o) => [o.value, o.text])).toEqual([
       ['', expect.any(String)],
@@ -412,36 +490,31 @@ describe('the panel of a new apartment (plan 57)', () => {
   });
 
   it('asks for the bank of an IBAN instead of dropping it', async () => {
-    outlet.append(apartmentPanel(await actions.choices(), actions, vi.fn()));
-    type('nuovo-nome', 'Casa nuova');
+    await open();
+    firstStep();
+    next();
     type('nuovo-locatore', 'user1');
-    type('nuovo-posti', '1', 'input');
     type('nuovo-iban', 'IT00');
-    type('nuovo-contratto', '3+2');
-    type('nuovo-inizio', '10/2026');
-    type('nuovo-fine', '9/2029');
-    type('nuovo-conguaglio', 'annuale');
-    type('nuovo-annualita', '10');
-    type('nuovo-differenza', 'tenants');
-    button('Crea appartamento').click();
+    next();
     expect(error('nuovo-iban')).toBe('L’IBAN non è valido: controllalo.');
     type('nuovo-iban', 'GB82 WEST 1234 5698 7654 32');
-    button('Crea appartamento').click();
+    next();
     expect(error('nuovo-iban')).toBe('Per salvare l’IBAN scegli la banca del conto.');
-    expect(actions.create).not.toHaveBeenCalled();
+    expect(shown()).toBe('Conto');
   });
 
-  it('keeps what was typed in a room when the beds change', async () => {
-    outlet.append(apartmentPanel(await actions.choices(), actions, vi.fn()));
+  it('keeps the names of the rooms when the beds change', async () => {
+    await open();
     type('nuovo-posti', '1', 'input');
     type('camera-1-nome', 'mansarda');
     type('nuovo-posti', '3', 'input');
     type('camera-3-nome', 'studio');
     type('nuovo-posti', '1', 'input');
-    expect(outlet.querySelectorAll('.new-rooms fieldset')).toHaveLength(1);
+    expect(outlet.querySelectorAll('.new-room-names input')).toHaveLength(1);
     type('nuovo-posti', '12', 'input');
     expect(outlet.querySelector<HTMLInputElement>('#camera-3-nome')?.value).toBe('studio');
     expect(outlet.querySelector<HTMLInputElement>('#camera-1-nome')?.value).toBe('mansarda');
+    expect(outlet.querySelectorAll('.new-rooms > fieldset')).toHaveLength(12);
   });
 });
 
