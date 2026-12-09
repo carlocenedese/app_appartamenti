@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AccountSchema,
   BankTransactionSchema,
+  NAME_LEG_DAYS,
   TRANSFER_LEG_DAYS,
   TransferSchema,
   cents,
@@ -398,6 +399,136 @@ describe('reconcileTransfers: automatic after the first confirmation (question 4
     const result = run(both, [transfer('tr-o')]);
     expect(result.transfers.map((t) => t.id)).toEqual(['tr-o2']);
     expect(result.proposals).toEqual([]);
+  });
+});
+
+describe('reconcileTransfers: without the IBAN, by amount, days and holder (R517)', () => {
+  // Both accounts are only known as accounts of the group: the statement has no IBAN.
+  const apartments = [
+    { id: 'app-a', locatore: 'Locatore Uno' },
+    { id: 'app-b', locatore: 'Locatore Due' },
+    { id: 'app-c', locatore: 'Locatore Uno' },
+  ];
+  const three = [...accounts, account('acc-app-c', undefined)];
+  const named = (id: string, accountId: string, date: string, amount: number, name?: string) =>
+    tx(
+      id,
+      accountId,
+      date,
+      amount,
+      undefined,
+      name === undefined ? {} : { counterparty: { name } },
+    );
+  // −200,00 € from Appartamento B to the holder of Appartamento A, and its incoming the day after.
+  const out2 = (date = '2027-04-02', id = 'o') =>
+    named(id, 'acc-app-b', date, -20000, 'LOCATORE UNO');
+  const in2 = (date = '2027-04-03', id = 'i') =>
+    named(id, 'acc-app-a', date, 20000, 'Due Locatore');
+  const byName = (
+    transactions: BankTransaction[],
+    transfers: Transfer[] = [],
+    extra: { accounts?: Account[]; undone?: string[] } = {},
+  ) =>
+    reconcileTransfers({
+      accounts: extra.accounts ?? accounts,
+      apartments,
+      transactions,
+      transfers,
+      used: new Set(),
+      ...(extra.undone === undefined ? {} : { undone: new Set(extra.undone) }),
+    });
+
+  it('a new pair is a proposal with its leg, from the outgoing', () => {
+    expect(NAME_LEG_DAYS).toBe(4);
+    expect(byName([in2(), out2()])).toEqual({
+      transfers: [],
+      completed: [],
+      proposals: [
+        {
+          id: 'p-giro-o',
+          transactionId: 'o',
+          fromAccountId: 'acc-app-b',
+          toAccountId: 'acc-app-a',
+          legIds: ['i'],
+          reason: 'new-pair',
+        },
+      ],
+    });
+  });
+
+  it.each([
+    ['2027-04-06', ['p-giro-o']],
+    ['2027-04-07', []],
+    ['2027-03-29', ['p-giro-o']],
+    ['2027-03-28', []],
+  ])('an incoming on %s: %j (4 days yes, 5 no, both ways)', (date, ids) => {
+    expect(byName([out2(), in2(date)]).proposals.map((p) => p.id)).toEqual(ids);
+  });
+
+  it('a remembered pair with one leg: an automatic transfer with its purpose', () => {
+    expect(byName([out2(), in2()], [transfer('tr-x', { purpose: 'mutuo' })]).transfers).toEqual([
+      {
+        id: 'tr-o',
+        fromAccountId: 'acc-app-b',
+        toAccountId: 'acc-app-a',
+        amount: 20000,
+        date: '2027-04-02',
+        outTransactionId: 'o',
+        inTransactionId: 'i',
+        purpose: 'mutuo',
+        source: 'auto',
+      },
+    ]);
+    // Taken off by hand before: asked again, never automatic.
+    const undone = byName([out2(), in2()], [transfer('tr-x')], { undone: ['o'] });
+    expect(undone.transfers).toEqual([]);
+    expect(undone.proposals).toMatchObject([{ id: 'p-giro-o', legIds: ['i'], reason: 'undone' }]);
+  });
+
+  it('several legs on the other account: several-legs, never automatic', () => {
+    const result = byName([out2(), in2(), in2('2027-04-04', 'i2')], [transfer('tr-x')]);
+    expect(result.transfers).toEqual([]);
+    expect(result.proposals).toMatchObject([
+      { id: 'p-giro-o', legIds: ['i', 'i2'], reason: 'several-legs', purpose: 'saldo' },
+    ]);
+  });
+
+  it('legs on two other accounts: Robin cannot tell which, so no transfer', () => {
+    const toC = named('ic', 'acc-app-c', '2027-04-03', 20000, 'Locatore Due');
+    expect(byName([out2(), in2(), toC], [], { accounts: three })).toEqual({
+      transfers: [],
+      completed: [],
+      proposals: [],
+    });
+  });
+
+  it('the holder of the account comes before the landlord of its apartment', () => {
+    const held = [account('acc-app-a', APT_A, { holder: 'Mario Rossi' }), accounts[1] as Account];
+    const toMario = named('o', 'acc-app-b', '2027-04-02', -20000, 'ROSSI MARIO');
+    expect(byName([toMario, in2()], [], { accounts: held }).proposals).toHaveLength(1);
+    expect(byName([out2(), in2()], [], { accounts: held }).proposals).toEqual([]);
+  });
+
+  it('one side without a name is enough; neither, or another name, is no transfer', () => {
+    const bare = named('o', 'acc-app-b', '2027-04-02', -20000);
+    expect(byName([bare, in2()]).proposals).toHaveLength(1);
+    expect(byName([bare, named('i', 'acc-app-a', '2027-04-03', 20000)]).proposals).toEqual([]);
+    // An outgoing to a supplier and the rent of a new tenant, the pair remembered: nothing.
+    const rent = named('i', 'acc-app-a', '2027-04-02', 20000, 'Luca Verdi');
+    const supplier = named('o', 'acc-app-b', '2027-04-02', -20000, 'Fornitore Inventato');
+    expect(byName([supplier, rent], [transfer('tr-x')])).toEqual({
+      transfers: [],
+      completed: [],
+      proposals: [],
+    });
+    expect(byName([out2(), rent], [transfer('tr-x')]).proposals).toEqual([]);
+  });
+
+  it('an IBAN that is no account of the group never pairs by name', () => {
+    const paid = tx('o', 'acc-app-b', '2027-04-02', -20000, undefined, {
+      counterparty: { name: 'Locatore Uno', iban: SUPPLIER },
+    });
+    expect(byName([paid, in2()]).proposals).toEqual([]);
   });
 });
 

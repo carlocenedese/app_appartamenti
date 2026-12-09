@@ -748,7 +748,6 @@ export async function changeTransferPurpose(
     const pair: Record<typeof result.pair, string> = {
       'one-off': '',
       follows: `Questi due conti sono ricordati: anche i prossimi giroconti tra loro, in questo verso, si registreranno da soli con questo scopo. ${before} `,
-      conflict: `Tra questi due conti, in questo verso, ci sono ora giroconti confermati con scopi diversi: Robin non registra più da solo i prossimi e te li chiede in Da rivedere. ${before} `,
     };
     return { ok: true, text: `Scopo cambiato. ${pair[result.pair]}Si annulla da qui.` };
   }

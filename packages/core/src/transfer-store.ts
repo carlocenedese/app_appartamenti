@@ -3,7 +3,14 @@
  * repayment recorded by hand, each one operation of the journal. Proposals are computed again at
  * every run. Nothing is written while `checkConsistency` reports a problem (R113).
  */
-import { commitChange, latestOperationByPath, readJournal, writesBlocked } from './journal';
+import {
+  commitChange,
+  latestOperationByPath,
+  readJournal,
+  undoTargetOf,
+  writesBlocked,
+} from './journal';
+import type { Operation } from './journal';
 import {
   AccountSchema,
   ApartmentSchema,
@@ -37,6 +44,7 @@ const plural = (n: number, one: string, many: string): string =>
 async function loadTransferState(store: Store, alsoUsed: ReadonlySet<string> = new Set()) {
   const all = { includeDeleted: true };
   const transfers = (await loadAll(store, 'transfer', TransferSchema, all)).records;
+  const { operations } = await readJournal(store);
   const uses = movementUses({
     classes: (await loadAll(store, 'movementClass', MovementClassSchema, all)).records,
     payments: (await loadAll(store, 'payment', PaymentSchema, all)).records,
@@ -45,12 +53,45 @@ async function loadTransferState(store: Store, alsoUsed: ReadonlySet<string> = n
   });
   const state = {
     accounts: (await loadAll(store, 'account', AccountSchema, all)).records,
+    apartments: (await loadAll(store, 'apartment', ApartmentSchema)).records,
     transactions: (await loadAll(store, 'transaction', BankTransactionSchema, all)).records,
     transfers,
     used: new Set([...alsoUsed, ...uses.keys()]),
-    undone: takenBack((await readJournal(store)).operations).movements,
+    undone: takenBack(operations).movements,
+    pairPurposes: changedPurposes(operations, transfers),
   };
   return { ...state, result: reconcileTransfers(state) };
+}
+
+/**
+ * R517 (user1, 9 December 2026, answer 12): a pair whose latest confirmation or change of purpose
+ * in force, on its confirmed transfers that are not one-off, is a change of purpose takes that
+ * purpose for its next transfers, whatever the others have. Undone, the change no longer speaks.
+ */
+function changedPurposes(
+  operations: readonly Operation[],
+  transfers: Transfer[],
+): Map<string, TransferPurpose> {
+  const remembered = new Map(
+    transfers
+      .filter((t) => t.deleted !== true && t.source === 'confirmed' && t.oneOff === undefined)
+      .map((t) => [recordPath('transfer', t.id), t]),
+  );
+  const latest = new Map<string, { kind: string; purpose: TransferPurpose }>();
+  for (const o of operations) {
+    if (o.kind !== 'transfer.confirm' && o.kind !== 'transfer.purpose') continue;
+    if (undoTargetOf(operations, o) === undefined) continue;
+    for (const { path } of o.changes) {
+      const t = remembered.get(path);
+      if (t === undefined) continue;
+      latest.set(`${t.fromAccountId}\u0000${t.toAccountId}`, { kind: o.kind, purpose: t.purpose });
+    }
+  }
+  return new Map(
+    [...latest].flatMap(([pair, last]) =>
+      last.kind === 'transfer.purpose' ? [[pair, last.purpose] as const] : [],
+    ),
+  );
 }
 
 /**
@@ -277,12 +318,11 @@ export type SetTransferPurposeResult =
       status: 'changed';
       operationId: string;
       /**
-       * What the pair does next (it takes the purposes of its confirmed transfers that are not
-       * one-off): `one-off`, nothing; `follows`, its next transfers this way are written by
-       * themselves with this purpose; `conflict`, another of its confirmed transfers has another
-       * purpose, so they are proposals again.
+       * What the pair does next: `one-off`, nothing; `follows`, its next transfers this way are
+       * written by themselves with this purpose, whatever its other confirmed transfers have
+       * (R517, `changedPurposes`).
        */
-      pair: 'one-off' | 'follows' | 'conflict';
+      pair: 'one-off' | 'follows';
     }
   | { status: 'unchanged' }
   | { status: 'refused'; reason: 'inconsistent-store' | 'unknown-transfer' | 'not-confirmed' };
@@ -291,9 +331,9 @@ export type SetTransferPurposeResult =
  * The purpose of a live transfer confirmed by a person, changed in one `transfer.purpose`
  * operation (R-G9), also after Robin tied its other movement to it: the same as undoing the
  * confirmation and confirming again with `purpose`, without losing the leg. When the pair is
- * remembered (not `oneOff`), its next automatic transfers take this purpose, or stop being
- * automatic if another confirmed transfer of the pair has another one (`pair`). The automatic
- * transfers already written keep theirs. An automatic or manual transfer is `not-confirmed`.
+ * remembered (not `oneOff`), its next automatic transfers take this purpose, also when another
+ * confirmed transfer of the pair has another one (R517, user1: answer 12). The transfers already
+ * written keep theirs (answer 11). An automatic or manual transfer is `not-confirmed`.
  */
 export async function setTransferPurpose(
   store: Store,
@@ -321,23 +361,10 @@ export async function setTransferPurpose(
     clock,
     newId,
   );
-  const others = transfers.filter(
-    (t) =>
-      t.id !== before.id &&
-      t.source === 'confirmed' &&
-      t.oneOff === undefined &&
-      t.fromAccountId === before.fromAccountId &&
-      t.toAccountId === before.toAccountId,
-  );
   return {
     status: 'changed',
     operationId: operation.id,
-    pair:
-      before.oneOff === true
-        ? 'one-off'
-        : others.some((t) => t.purpose !== input.purpose)
-          ? 'conflict'
-          : 'follows',
+    pair: before.oneOff === true ? 'one-off' : 'follows',
   };
 }
 

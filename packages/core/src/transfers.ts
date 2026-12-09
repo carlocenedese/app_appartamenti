@@ -4,13 +4,20 @@
  * A pair confirmed once, same accounts and direction, is automatic afterwards (question 4).
  */
 import { normaliseIban } from './iban';
-import type { Account, BankTransaction, Transfer, TransferPurpose } from './model';
+import type { Account, Apartment, BankTransaction, Transfer, TransferPurpose } from './model';
 import { cents } from './money';
+import { nameInText } from './payers';
 import { daysBetween } from './period';
 import { compareText } from './text';
 
 /** The two legs of a transfer are at most this many days apart, either way. */
 export const TRANSFER_LEG_DAYS = 5;
+
+/**
+ * Without the IBAN (R517) the legs are at most this many days apart: the next working day after
+ * a weekend and a holiday (Friday to Tuesday).
+ */
+export const NAME_LEG_DAYS = 4;
 
 /** A transfer to confirm (`p-giro-<transactionId>`): never written by itself. */
 export interface TransferProposal {
@@ -44,27 +51,93 @@ export type TransferDraft = Omit<Transfer, 'v' | 'rev'>;
  * first by `id`; each one once): the same money never makes a second transfer (`completed`).
  * Later than that, and without a leg of its own, it is a `late-leg` proposal to complete the
  * nearest one, never an automatic transfer (user1, 4 December 2026).
+ *
+ * A movement without any IBAN (R517, user1, 9 December 2026) is a candidate by its name legs:
+ * the free movements of another live account with the opposite amount within `NAME_LEG_DAYS`,
+ * with no IBAN either, where each name the two give is the holder of the other account (its
+ * `holder`, else the `locatore` of its apartment; at least one name). All of them on one
+ * account, and that account's name legs all on the movement's own one; otherwise Robin cannot
+ * tell where the money went and it is no transfer. Such a movement with no leg left is skipped.
  */
 export function reconcileTransfers(input: {
   accounts: Account[];
+  /** For the holder of an account without `holder` (R517); without it, no name legs. */
+  apartments?: Pick<Apartment, 'id' | 'locatore'>[];
   transactions: BankTransaction[];
   transfers: Transfer[];
   used: ReadonlySet<string>;
   /** The movements of what a person took back: never automatic again (plan 64). */
   undone?: ReadonlySet<string>;
+  /**
+   * The purpose of a pair (`<from>\u0000<to>`) whose latest word was a change of purpose (R517):
+   * it holds over the purposes of its confirmed transfers.
+   */
+  pairPurposes?: ReadonlyMap<string, TransferPurpose>;
 }): { transfers: TransferDraft[]; completed: Transfer[]; proposals: TransferProposal[] } {
   const accounts = input.accounts.filter((a) => a.deleted !== true);
   const ids = new Set(accounts.map((a) => a.id));
   const taken = new Set(input.used);
   const free = (t: BankTransaction) =>
     t.deleted !== true && !taken.has(t.id) && t.accountId !== undefined && ids.has(t.accountId);
-  const otherOf = (t: BankTransaction): Account | undefined => {
+  const byIban = (t: BankTransaction): Account | undefined => {
     const iban =
       t.counterparty?.iban === undefined ? undefined : normaliseIban(t.counterparty.iban);
     return iban === undefined
       ? undefined
       : accounts.find((a) => a.iban === iban && a.id !== t.accountId);
   };
+  const holderOf = (accountId: string | undefined): string | undefined => {
+    const account = accounts.find((a) => a.id === accountId);
+    const holder = account?.holder?.trim();
+    if (holder !== undefined && holder !== '') return holder;
+    return input.apartments?.find((a) => a.id === account?.apartmentId)?.locatore;
+  };
+  // The outgoing names the holder of the incoming's account, and the incoming the other one.
+  const namesFit = (t: BankTransaction, l: BankTransaction): boolean => {
+    const [out, inn] = t.amount < 0 ? [t, l] : [l, t];
+    const said = [
+      [out.counterparty?.name, inn.accountId],
+      [inn.counterparty?.name, out.accountId],
+    ].filter((pair): pair is [string, string] => (pair[0] ?? '').trim() !== '');
+    return (
+      said.length > 0 &&
+      said.every(([name, accountId]) => {
+        const holder = holderOf(accountId);
+        return holder !== undefined && nameInText(holder, [name]);
+      })
+    );
+  };
+  // By amount, so that looking for name legs stays quick on years of movements.
+  const byAmount = new Map<number, BankTransaction[]>();
+  for (const t of input.transactions) {
+    const same = byAmount.get(t.amount);
+    if (same === undefined) byAmount.set(t.amount, [t]);
+    else same.push(t);
+  }
+  const nameLegs = (t: BankTransaction): BankTransaction[] =>
+    t.counterparty?.iban !== undefined
+      ? []
+      : (byAmount.get(-t.amount) ?? []).filter(
+          (l) =>
+            free(l) &&
+            l.accountId !== t.accountId &&
+            l.counterparty?.iban === undefined &&
+            Math.abs(daysBetween(l.date, t.date)) <= NAME_LEG_DAYS &&
+            namesFit(t, l),
+        );
+  const onlyAccount = (legs: BankTransaction[]): string | undefined => {
+    const where = new Set(legs.map((l) => l.accountId));
+    return where.size === 1 ? [...where][0] : undefined;
+  };
+  const byName = (t: BankTransaction): Account | undefined => {
+    const legs = nameLegs(t);
+    const id = onlyAccount(legs);
+    if (id === undefined || legs.some((l) => onlyAccount(nameLegs(l)) !== t.accountId)) {
+      return undefined;
+    }
+    return accounts.find((a) => a.id === id);
+  };
+  const otherOf = (t: BankTransaction): Account | undefined => byIban(t) ?? byName(t);
   const confirmed = input.transfers.filter(
     (t) => t.deleted !== true && t.source === 'confirmed' && t.oneOff === undefined,
   );
@@ -89,7 +162,10 @@ export function reconcileTransfers(input: {
   const deferred = new Set<string>();
   for (const tx of candidates) {
     if (!free(tx)) continue;
-    const other = otherOf(tx) as Account;
+    const named = byIban(tx) === undefined;
+    // By name, its legs may have gone to a movement before: then it is no transfer.
+    const other = otherOf(tx);
+    if (other === undefined) continue;
     const outgoing = tx.amount < 0;
     const fromAccountId = outgoing ? (tx.accountId as string) : other.id;
     const toAccountId = outgoing ? other.id : (tx.accountId as string);
@@ -125,14 +201,17 @@ export function reconcileTransfers(input: {
       taken.add(tx.id);
       continue;
     }
-    const legIds = input.transactions
-      .filter(
-        (l) =>
-          free(l) &&
-          l.accountId === other.id &&
-          l.amount === -tx.amount &&
-          Math.abs(daysBetween(l.date, tx.date)) <= TRANSFER_LEG_DAYS,
-      )
+    const legIds = (
+      named
+        ? nameLegs(tx).filter((l) => l.accountId === other.id)
+        : input.transactions.filter(
+            (l) =>
+              free(l) &&
+              l.accountId === other.id &&
+              l.amount === -tx.amount &&
+              Math.abs(daysBetween(l.date, tx.date)) <= TRANSFER_LEG_DAYS,
+          )
+    )
       .map((l) => l.id)
       .sort(compareText);
     // Its own leg is there: it is no other leg.
@@ -158,13 +237,17 @@ export function reconcileTransfers(input: {
       continue;
     }
     for (const id of legIds) taken.add(id);
-    const purposes = [
-      ...new Set(
-        confirmed
-          .filter((t) => t.fromAccountId === fromAccountId && t.toAccountId === toAccountId)
-          .map((t) => t.purpose),
-      ),
-    ];
+    const changed = input.pairPurposes?.get(`${fromAccountId}\u0000${toAccountId}`);
+    const purposes =
+      changed !== undefined
+        ? [changed]
+        : [
+            ...new Set(
+              confirmed
+                .filter((t) => t.fromAccountId === fromAccountId && t.toAccountId === toAccountId)
+                .map((t) => t.purpose),
+            ),
+          ];
     const [purpose] = purposes;
     const undone = [tx.id, ...legIds].some((id) => input.undone?.has(id) === true);
     if (purposes.length === 1 && purpose !== undefined && legIds.length <= 1 && !undone) {

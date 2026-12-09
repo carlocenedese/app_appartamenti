@@ -524,7 +524,7 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
     });
   });
 
-  it('setTransferPurpose on a remembered pair: the next transfers take it, or are asked (R-G9)', async () => {
+  it('setTransferPurpose on a remembered pair: the next transfers take it (R-G9, R517)', async () => {
     const store = await storeWith(...april, ...may);
     await confirm(store, 'p-giro-o');
     const change = (prefix: string, to: TransferPurpose = 'mutuo') =>
@@ -536,21 +536,43 @@ describe('runTransfers and confirmTransfer (plan 3c, task 5)', () => {
       source: 'auto',
       purpose: 'mutuo',
     });
-    // Another confirmed transfer of the pair with its own purpose: the pair is asked again.
+    // Another confirmed transfer of the pair with its own purpose: the latest change still holds
+    // for the next ones (user1, 9 December 2026); the confirmed one keeps its purpose.
     await put(store, 'transaction', [
       tx('o3', 'acc-app-b', '2027-06-03', -5000, APT_A),
       tx('i3', 'acc-app-a', '2027-06-04', 5000),
     ]);
     await cancelAutomaticTransfer(store, 'tr-o2', 'p1', clock, ids('x'));
-    await confirm(store, 'p-giro-o2', 'mutuo', {}, 'k');
+    // The test clock stands still: operations of one instant are in the order of their ids.
+    await confirm(store, 'p-giro-o2', 'altro', {}, 'pk');
     expect(await change('q', 'saldo')).toEqual({
       status: 'changed',
       operationId: 'q-1',
-      pair: 'conflict',
+      pair: 'follows',
     });
-    expect(await run(store, 's')).toMatchObject({
+    expect(await run(store, 's', true)).toMatchObject({ written: 1, proposals: [] });
+    expect((await transfers(store)).find((t) => t.id === 'tr-o2')).toMatchObject({
+      purpose: 'altro',
+    });
+    // Undone, the change no longer speaks: two purposes, the pair is asked again.
+    await undoOperation(store, 'q-1', 'p1', clock, ids('u'));
+    expect(await run(store, 'v', true)).toMatchObject({
       written: 0,
       proposals: [{ id: 'p-giro-o3', reason: 'purpose-conflict' }],
+    });
+    // Changed again, then a confirmation with another purpose is the latest word: asked again.
+    await change('w', 'saldo');
+    expect(await run(store, 'z')).toMatchObject({ written: 1, proposals: [] });
+    expect((await transfers(store)).find((t) => t.id === 'tr-o3')).toMatchObject({
+      source: 'auto',
+      purpose: 'saldo',
+    });
+    await cancelAutomaticTransfer(store, 'tr-o3', 'p1', clock, ids('y'));
+    await confirm(store, 'p-giro-o3', 'mutuo', {}, 'yy');
+    await put(store, 'transaction', [tx('o4', 'acc-app-b', '2027-07-03', -7000, APT_A)]);
+    expect(await run(store, 'zz', true)).toMatchObject({
+      written: 0,
+      proposals: [{ id: 'p-giro-o4', reason: 'purpose-conflict' }],
     });
   });
 
