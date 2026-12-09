@@ -29,8 +29,16 @@ describe('the preview of a scan (prova app)', () => {
     expect(emitted.map((f) => f.fileName)).toEqual([
       'pdfjs-wasm/jbig2_nowasm_fallback.js',
       'pdfjs-wasm/openjpeg_nowasm_fallback.js',
+      // Their notices go with them (BSD, Apache-2.0).
+      'pdfjs-wasm/LICENSE_JBIG2',
+      'pdfjs-wasm/LICENSE_OPENJPEG',
+      'pdfjs-wasm/LICENSE_PDFJS_JBIG2',
+      'pdfjs-wasm/LICENSE_PDFJS_OPENJPEG',
     ]);
-    for (const f of emitted) expect(Buffer.from(f.source).toString()).toContain('export default');
+    for (const f of emitted.slice(0, 2)) {
+      expect(Buffer.from(f.source).toString()).toContain('export default');
+    }
+    for (const f of emitted.slice(2)) expect(Buffer.from(f.source).toString()).toMatch(/Copyright/);
 
     type Handler = (req: { url: string }, res: unknown, next: () => void) => void;
     let handler: Handler | undefined;
