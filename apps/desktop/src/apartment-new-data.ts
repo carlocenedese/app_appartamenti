@@ -1,6 +1,7 @@
 /**
- * «Aggiungi appartamento» (Figma 20, plan 57; plan 93): the apartment, its account, its contract,
- * who is in each room and its folders, written by the core in one operation (`createApartment`).
+ * «Aggiungi appartamento» (Figma 20, plan 57; plan 93): the apartment, its account, its contract
+ * and who is in each room, written by the core in one operation (`createApartment`); then Robin
+ * makes the folders of the apartment.
  * Plan 93 (answer 20 of user1): every save here is one operation, so one «Annulla» undoes it.
  */
 import {
@@ -377,7 +378,8 @@ export async function createApartment(
     missing.length === 0
       ? done
       : `${done} ${missing.length === 1 ? 'La cartella' : 'Le cartelle'} ${missing.map((m) => `${folder}/${m}`).join(', ')} ${missing.length === 1 ? 'non è stata creata: creala tu.' : 'non sono state create: creale tu.'}`;
-  return { ok: true, text: `${said} Si annulla da Notifiche.`, undo: [result.operationId] };
+  // The message has its own «Annulla» (answer 26).
+  return { ok: true, text: said, undo: [result.operationId] };
 }
 
 /** What «Modifica» may change (plan 69): the name stays, it names the folder. */

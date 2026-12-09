@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   TaxPaymentSchema,
   AccountSchema,
+  ApartmentSchema,
   BankProfileSchema,
   BankTransactionSchema,
   BillMatchSchema,
@@ -970,6 +971,42 @@ describe('an import that made its account (plan 93: one save, one operation)', (
     expect((await undoImport(store, statementId, 'p1', clock, newId)).status).toBe('undone');
     expect(await live(store)).toHaveLength(0);
     expect((await loadAll(store, 'account', AccountSchema)).records).toEqual([]);
+  });
+
+  it('re-review m4: a bank profile the import only updated does not hold its undo', async () => {
+    const { store, accountId, newId } = await seeded();
+    // A newer profile shipped with the app, saved with the statement in one operation.
+    const draft = draftStore(store);
+    const newer = { ...profile, bank: `${profile.bank} (nuovo)` };
+    expect(await saveBankProfile(draft, newer, 'p1', clock, newId)).toBeDefined();
+    const oct = file([['2026-10-05', 'Alfa', '-10.00']], declared('01/10/2026', '31/10/2026'));
+    const first = await importStatement(
+      draft,
+      { accountId, fileBytes: oct.bytes, fileName: 'a.csv', table: oct.table },
+      'p1',
+      clock,
+      newId,
+    );
+    if (first.status !== 'imported') throw new Error('import');
+    const meta = { profileId: 'p1', kind: 'statement.import', summary: 'Estratto importato.' };
+    await commitDraft(store, draft, meta, clock, newId);
+    // Another account of the same bank, written later: it uses the profile, which stays anyway.
+    const apt = (await loadAll(store, 'apartment', ApartmentSchema)).records[0];
+    expect(
+      (
+        await saveAccount(
+          store,
+          { apartmentId: apt?.id ?? '', label: 'Altro', bankProfileId: profile.id },
+          'p1',
+          clock,
+          newId,
+        )
+      ).status,
+    ).toBe('saved');
+    expect((await undoImport(store, first.statement.id, 'p1', clock, newId)).status).toBe('undone');
+    expect((await loadAll(store, 'bankProfile', BankProfileSchema)).records[0]?.bank).toBe(
+      profile.bank,
+    );
   });
 
   it('review I2: an IBAN given to a bare account stays while a later statement uses it', async () => {

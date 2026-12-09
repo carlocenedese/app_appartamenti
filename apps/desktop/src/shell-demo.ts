@@ -15,13 +15,7 @@ import './balances.css';
 import './taxes.css';
 import './search.css';
 import './settings.css';
-import {
-  ApartmentSchema,
-  ExtractionResultSchema,
-  apartmentFolder,
-  loadAll,
-  rentParts,
-} from '@bollette/core';
+import { ExtractionResultSchema, rentParts } from '@bollette/core';
 import type { ISODate, ModuleKind, Store, TransferPurpose, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
@@ -920,10 +914,9 @@ export async function showShellDemo(): Promise<void> {
           : {
               add: {
                 choices: () => newApartmentChoices(io.store),
-                create: (input) =>
-                  createApartment(io, input).then(async (out) =>
-                    withFolders(io, out, await apartmentNamed(io, input.name)),
-                  ),
+                // No advice on the tenant folders: user1 (10 Dec 2026) wants no owners' folder
+                // to choose; they move into Robin's own folders with plan 94.
+                create: (input) => createApartment(io, input),
                 toast,
                 reload: () => load(),
               },
@@ -1395,13 +1388,6 @@ export async function showShellDemo(): Promise<void> {
     const problem = await ensureNewFolders(io, apartmentId, now().today.slice(0, 7) as YearMonth);
     return problem === undefined ? out : { ...out, text: `${out.text} ${problem}` };
   };
-  const apartmentNamed = async (io: SettlementIo, name: string): Promise<string | undefined> =>
-    // The folder name is unique among apartments (createApartment refuses two alike).
-    (await loadAll(io.store, 'apartment', ApartmentSchema)).records.find(
-      (a) =>
-        apartmentFolder(a.name).toLocaleLowerCase('it') ===
-        apartmentFolder(name).toLocaleLowerCase('it'),
-    )?.id;
 
   // What a file says: the Python reader of the app; in the trial folder no text, so names go by day.
   const fileText: FileTextBackend =

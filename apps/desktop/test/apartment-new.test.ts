@@ -86,7 +86,7 @@ describe('a new apartment on the folder (plan 57)', () => {
     const before = await counts(t);
     expect(await createApartment(io(t), flat())).toEqual({
       ok: true,
-      text: 'Casa nuova è nel gruppo. Si annulla da Notifiche.',
+      text: 'Casa nuova è nel gruppo.',
       // Plan 93 (answers 20 and 21 of user1): one operation.
       undo: [expect.any(String)],
     });
@@ -164,7 +164,7 @@ describe('a new apartment on the folder (plan 57)', () => {
     const out = await createApartment(io(t), flat());
     expect(out).toEqual({
       ok: true,
-      text: 'Casa nuova è nel gruppo. La cartella Casa-nuova/Da_smistare non è stata creata: creala tu. Si annulla da Notifiche.',
+      text: 'Casa nuova è nel gruppo. La cartella Casa-nuova/Da_smistare non è stata creata: creala tu.',
       undo: [expect.any(String)],
     });
     expect(await t.store.readBytes('Casa-nuova/Bollette/tieni.pdf')).toEqual(new Uint8Array([1]));
@@ -570,6 +570,8 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     await open();
     const box = outlet.querySelector('.new-section');
     const hint = box?.getAttribute('aria-describedby') ?? '';
+    // Re-review m3: the legend stays the first child, the caption of the fieldset.
+    expect(box?.firstElementChild?.tagName).toBe('LEGEND');
     expect(outlet.querySelector(`#${hint}`)?.textContent).toBe(
       'Nome, camere e regole del conguaglio.',
     );

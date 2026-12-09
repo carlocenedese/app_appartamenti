@@ -337,8 +337,8 @@ export async function resolveHeld(
  * the payments are undone first (R114); then (`dependent-records`) for the live confirmed matches,
  * the live classes other than an exclusion, the live transfers and the live tax payments on them
  * (R126, plan 3c task 5; plan 10); plan 93, also (`dependent-records`) for the live records
- * written after it, outside it and its decisions, that use an account or a bank profile the same
- * operation made or changed (another statement).
+ * written after it, outside it and its decisions, that use an account the same operation made or
+ * changed, or a bank profile it made (another statement).
  */
 export async function undoImport(
   store: Store,
@@ -422,9 +422,13 @@ export async function undoImport(
   const own = new Set([target, ...decisions].flatMap((o) => o.changes.map((c) => c.path)));
   const after = operations.slice(operations.indexOf(target) + 1);
   const laterPaths = new Set(after.flatMap((o) => o.changes.map((c) => c.path)));
-  const refs = target.changes.flatMap(({ path }): RecordRef[] => {
+  // A bank profile only updated goes back to its old content, which leaves no record dangling
+  // (re-review m4): guarded when made; an account when made or changed.
+  const refs = target.changes.flatMap(({ path, before }): RecordRef[] => {
     const kind = /^_app\/dati\/(account|bankProfile)\/(.+)\.json$/.exec(path);
-    return kind === null ? [] : [{ type: kind[1] as RecordKind, id: kind[2] ?? '' }];
+    const made = before === undefined || (before as { deleted?: boolean }).deleted === true;
+    if (kind === null || (kind[1] === 'bankProfile' && !made)) return [];
+    return [{ type: kind[1] as RecordKind, id: kind[2] ?? '' }];
   });
   const made = (await recordDependents(store, refs))
     .map((r) => recordPath(r.type, r.id))

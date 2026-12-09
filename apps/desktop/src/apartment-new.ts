@@ -1,7 +1,7 @@
 /**
- * The panel of «Aggiungi appartamento» (Figma 20, plan 57; since plan 93 the five steps of the
- * drawing and a summary, saved together at the end): nothing is proposed, every figure and rule
- * is typed or chosen. Also the panels to change an apartment and to add or change a tenant.
+ * The panel of «Aggiungi appartamento» (Figma 20, plan 57; since plan 93 four steps and a
+ * summary, saved together at the end): nothing is proposed, every figure and rule is typed or
+ * chosen. Also the panels to change an apartment and to add or change a tenant.
  */
 import { apartmentFolder, normaliseIban } from '@bollette/core';
 import type { Contract, ISODate, YearMonth } from '@bollette/core';
@@ -716,7 +716,8 @@ export function apartmentPanel(
     // What happens in the step, also for the keyboard and the screen reader (review M4).
     const hint = el('p', 'visually-hidden', step.hint);
     hint.id = `nuovo-passo-${String(i + 1)}`;
-    step.box.prepend(hint);
+    // After the legend, which stays the caption of the fieldset (re-review m3).
+    step.box.querySelector('legend')?.after(hint);
     step.box.setAttribute('aria-describedby', hint.id);
     return mark;
   });
