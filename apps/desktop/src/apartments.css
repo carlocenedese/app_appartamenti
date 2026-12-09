@@ -293,9 +293,6 @@
 .new-summary dd {
   margin: 0;
 }
-.new-folder-note {
-  grid-column: 1 / -1;
-}
 
 /* «Storico» (history.ts, plan 58). */
 .shell .history-table th[scope='row'] {

@@ -44,8 +44,7 @@ import type {
   YearMonth,
 } from '@bollette/core';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
-import { billsFolderChoices, billsFolderOf, excelPlace } from './bills-folder-data';
-import { rentFolderChoices } from './tenant-folder-data';
+import { billsFolderOf, excelPlace } from './bills-folder-data';
 import { routeHash } from './shell';
 import { closedPeriodText, day, monthName } from './view-util';
 
@@ -78,22 +77,17 @@ export interface NewApartment {
   condoDifferenceTo: NonNullable<Apartment['condoDifferenceTo']>;
   contract: Pick<Contract, 'type' | 'start' | 'end' | 'settlement'>;
   account?: { bankProfileId: string; iban?: string };
-  /** Plan 93: the owners' folders chosen; the rents default to `Contratti` of the apartment. */
-  folders?: { rentFolder?: string; billsFolder?: string };
 }
 
 export interface NewApartmentChoices {
   banks: { id: string; name: string }[];
   people: { id: string; name: string }[];
-  /** Plan 93: the folders of the group that may hold the rents, and the bills. */
-  rentFolders?: string[];
-  billsFolders?: string[];
 }
 
 /** The folders Robin makes in the folder of a new apartment, when missing (plan 93). */
 export const APARTMENT_FOLDERS = ['Bollette', 'Contratti', 'Da_smistare'] as const;
 
-/** The banks whose statements Robin reads, the people it knows and the folders of the group. */
+/** The banks whose statements Robin reads and the people it knows. */
 export async function newApartmentChoices(
   store: SettlementIo['store'],
 ): Promise<NewApartmentChoices> {
@@ -106,8 +100,6 @@ export async function newApartmentChoices(
     people: (await loadAll(store, 'tenant', TenantSchema)).records
       .map(({ id, name }) => ({ id, name }))
       .sort(byName),
-    rentFolders: await rentFolderChoices(store),
-    billsFolders: await billsFolderChoices(store),
   };
 }
 
@@ -315,8 +307,6 @@ function createRefusal(
       return 'Questa banca non c’è più: ricarica la pagina.';
     case 'invalid-contract':
       return 'Controlla i mesi del contratto: Robin non può salvarlo.';
-    case 'bad-folder':
-      return 'Questa cartella non si può usare: scegline una dentro la cartella del gruppo.';
     case 'invalid-apartment':
       return 'Controlla i dati dell’appartamento: Robin non può salvarli.';
   }
@@ -364,7 +354,6 @@ export async function createApartment(
                 },
               ],
         ),
-        ...(input.folders === undefined ? {} : { folders: input.folders }),
       },
       profileId,
       clock,

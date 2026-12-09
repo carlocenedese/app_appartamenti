@@ -64,7 +64,6 @@ const input: CreateApartmentInput = {
       monthlyForfait: eur(5000),
     },
   ],
-  folders: { rentFolder: 'Appartamento_Nord/Contratti' },
 };
 
 async function ready(): Promise<MemoryStore> {
@@ -120,9 +119,8 @@ describe('createApartment (plan 93)', () => {
     expect((await loadAll(store, 'tenantCard', TenantCardSchema)).records).toMatchObject([
       { id: anna?.id, taxCode: 'XXXXXX00X00X000X', birthPlace: 'Città Finta' },
     ]);
-    expect((await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records).toMatchObject([
-      { id: 'n-1', rentFolder: 'Appartamento_Nord/Contratti' },
-    ]);
+    // user1, 10 Dec 2026: Robin works in its own folders only; no owners' folder is set.
+    expect((await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records).toEqual([]);
   });
 
   it('refuses, writing nothing, what the five commands refuse and the checks of the form', async () => {
@@ -177,10 +175,6 @@ describe('createApartment (plan 93)', () => {
           stays: [{ ...stay0, who: { name: 'Carla', card: { idDocument: { number: '' } } } }],
         },
         { reason: 'invalid-card', room: 'camera 1' },
-      ],
-      [
-        { name: 'Sud', account: undefined, stays: [], folders: { billsFolder: '../fuori' } },
-        { reason: 'bad-folder' },
       ],
     ];
     for (const [over, refused] of cases) {

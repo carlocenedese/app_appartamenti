@@ -414,7 +414,8 @@ interface Step {
 
 /**
  * «Aggiungi appartamento» as a form in steps (plan 93, answer 21 of user1, Figma 20.1–20.5):
- * appartamento, conto, contratto, inquilini, cartelle, then a summary and one «Salva». The bar of
+ * appartamento, conto, contratto, inquilini, then a summary and one «Salva» (no step «Cartelle»:
+ * user1 on 10 Dec 2026, Robin works in its own folders only). The bar of
  * the steps says where you are (REGOLE «Percorsi a passi»); «›» checks the step before going on,
  * «‹» goes back keeping everything.
  */
@@ -575,29 +576,8 @@ export function apartmentPanel(
     return ok;
   };
 
-  // 5 · Cartelle
+  // Robin's own folder of the apartment, in the group folder (user1, 10 Dec 2026: no other).
   const folder = (): string => apartmentFolder(name.wrap.querySelector('input')?.value ?? '');
-  const folderNote = el('p', 'field-help new-folder-note');
-  const rentFolder = selectField(
-    'nuovo-cartella-affitti',
-    'Cartella degli affitti',
-    [
-      ['', 'Contratti, nella cartella dell’appartamento'],
-      ...(choices.rentFolders ?? []).map((f) => [f, f] as const),
-    ],
-    '',
-    { help: 'Dove stanno i contratti e le cartelle degli inquilini. Si cambia anche dopo.' },
-  );
-  const billsFolder = selectField(
-    'nuovo-cartella-bollette',
-    'Cartella delle bollette',
-    [
-      ['', 'Bollette, nella cartella dell’appartamento'],
-      ...(choices.billsFolders ?? []).map((f) => [f, f] as const),
-    ],
-    '',
-    { help: 'Dove i proprietari tengono le bollette. Si cambia anche dopo.' },
-  );
 
   // Every step was checked on the way: the values are read once more, all good.
   const collect = (): NewApartment => {
@@ -607,8 +587,6 @@ export function apartmentPanel(
     const units = cadastre.read();
     const addressText = text(address);
     const condoMonth = text(condo);
-    const rentPath = rentFolder.node.value;
-    const billsPath = billsFolder.node.value;
     return {
       name: text(name) ?? '',
       locatore: text(locatore) ?? '',
@@ -630,14 +608,10 @@ export function apartmentPanel(
       ...(bankId === undefined
         ? {}
         : { account: { bankProfileId: bankId, ...optional('iban', ibanText) } }),
-      folders: {
-        rentFolder: rentPath === '' ? `${folder()}/Contratti` : rentPath,
-        ...(billsPath === '' ? {} : { billsFolder: billsPath }),
-      },
     };
   };
 
-  // 6 · Riepilogo
+  // 5 · Riepilogo
   const summary = el('dl', 'new-summary');
   const fill = (): void => {
     const input = collect();
@@ -669,6 +643,7 @@ export function apartmentPanel(
         'Inquilini',
         stays === 0 ? 'Nessuno per ora' : `${String(stays)} su ${String(beds)} camere`,
       ),
+      // Made at «Salva» when missing; Robin never removes a folder.
       ...line('Cartelle', `${folder()}: Bollette, Contratti e Da_smistare`),
     );
   };
@@ -721,12 +696,6 @@ export function apartmentPanel(
       ok: tenantsGood,
     },
     {
-      title: 'Cartelle',
-      hint: 'Le cartelle dell’appartamento nella cartella del gruppo.',
-      box: section('Cartelle', folderNote, rentFolder.wrap, billsFolder.wrap),
-      ok: () => true,
-    },
-    {
       title: 'Riepilogo',
       hint: 'Controlla e salva: tutto insieme, con un solo «Annulla».',
       box: section('Riepilogo', summary),
@@ -756,7 +725,7 @@ export function apartmentPanel(
   const panel = formPanel({
     title: 'Aggiungi appartamento',
     intro:
-      'L’appartamento, il suo conto, il contratto, chi c’è in ogni camera e le cartelle: Robin salva tutto insieme alla fine. Non propone regole: le scegli tu.',
+      'L’appartamento, il suo conto, il contratto e chi c’è in ogni camera: Robin salva tutto insieme alla fine e crea le cartelle dell’appartamento. Non propone regole: le scegli tu.',
     fields: [bar, ...steps.map((s) => s.box)],
     submit: 'Salva',
     run: () => {
@@ -819,7 +788,6 @@ export function apartmentPanel(
       else marks[i]?.removeAttribute('aria-current');
     });
     const last = at === steps.length - 1;
-    folderNote.textContent = `Robin usa la cartella «${folder()}» nella cartella del gruppo e ci crea Bollette, Contratti e Da_smistare, se mancano. Non toglie mai niente.`;
     if (last) fill();
     if (next !== null) {
       next.textContent = last ? 'Salva' : '›';
@@ -833,8 +801,8 @@ export function apartmentPanel(
       }
     }
     back.hidden = at === 0;
-    // «Cartelle» and «Riepilogo» have no required field (review M5).
-    if (required !== undefined) required.hidden = at >= 4;
+    // «Riepilogo» has no required field (review M5).
+    if (required !== undefined) required.hidden = at === steps.length - 1;
     // From the second step the arrow back takes the place of «Annulla»; «×» still closes.
     if (cancel !== null) cancel.hidden = at > 0;
   };

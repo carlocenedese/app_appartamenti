@@ -275,7 +275,7 @@ Chiesto il 3 dicembre 2026 (piano 57, R450).
 - **Dati senza un posto**: dati catastali, dati aggiuntivi dell'inquilino nel modulo, collegamento alla cartella condivisa; la creazione delle cartelle dell'appartamento.
 - **Dopo la creazione**: cambiare posti, camere e regole con «valido dal», aggiungere un conto, un contratto o un inquilino.
 - Priorità: media
-- Risposta del coordinatore: (fatto, R520: `createApartment` scrive appartamento, conto, contratto, persone con la scheda riservata, presenze e cartelle dei proprietari in una `apartment.create`, con un solo «Annulla»; il pannello è a passi; i dati catastali vanno in `cadastre`, la cartella degli affitti si sceglie nel passo «Cartelle», e Robin crea `Bollette`, `Contratti` e `Da_smistare` se mancano. Resta «Dopo la creazione», che sono i pannelli di modifica di sempre.)
+- Risposta del coordinatore: (fatto, R520: `createApartment` scrive appartamento, conto, contratto, persone con la scheda riservata, presenze in una `apartment.create`, con un solo «Annulla»; il pannello è a passi; i dati catastali vanno in `cadastre`, nessuna cartella dei proprietari (user1, 10 dicembre 2026; l'importazione da altre cartelle è il piano 94), e Robin crea `Bollette`, `Contratti` e `Da_smistare` se mancano. Resta «Dopo la creazione», che sono i pannelli di modifica di sempre.)
 
 ## R-G28 Ricerca (19)
 

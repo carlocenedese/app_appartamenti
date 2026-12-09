@@ -111,7 +111,7 @@ describe('a new apartment on the folder (plan 57)', () => {
     ]);
   });
 
-  it('writes the personal data, the cadastre and the folders with it (plan 93)', async () => {
+  it('writes the personal data and the cadastre, and makes Robin’s folders (plan 93)', async () => {
     const t = await openTrialFolder();
     const [room] = flat().rooms;
     if (room?.tenant === undefined) throw new Error('fixture');
@@ -125,7 +125,6 @@ describe('a new apartment on the folder (plan 57)', () => {
             tenant: { ...room.tenant, who: { name: 'Persona nuova', card: { taxCode: 'CODICE' } } },
           },
         ],
-        folders: { rentFolder: 'Casa-nuova/Contratti' },
       }),
     );
     expect(out.ok).toBe(true);
@@ -139,11 +138,12 @@ describe('a new apartment on the folder (plan 57)', () => {
     expect((await loadAll(t.store, 'tenantCard', TenantCardSchema)).records).toContainEqual(
       expect.objectContaining({ id: person?.id, taxCode: 'CODICE' }),
     );
+    // user1, 10 Dec 2026: only Robin's folders; no owners' folder is set.
     expect(
       (await loadAll(t.store, 'moduleTemplate', ModuleTemplateSchema)).records.find(
         (m) => m.id === made?.id,
-      )?.rentFolder,
-    ).toBe('Casa-nuova/Contratti');
+      ),
+    ).toBeUndefined();
     expect(await t.store.listFolders('Casa-nuova')).toEqual([
       'Bollette',
       'Contratti',
@@ -300,7 +300,6 @@ const actions = {
     Promise.resolve({
       banks: [{ id: 'b-1', name: 'Banca di prova' }],
       people: [{ id: 'p-1', name: 'user2' }],
-      rentFolders: ['Affitti'],
     }),
   ),
   create: vi.fn<ApartmentNewActions['create']>(() => Promise.resolve({ ok: true, text: 'Fatto.' })),
@@ -361,7 +360,7 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
   it('shows one step at a time, with the bar of the steps and the arrows', async () => {
     await open();
     expect([...outlet.querySelectorAll('.new-steps .step-text')].map((s) => s.textContent)).toEqual(
-      ['Appartamento', 'Conto', 'Contratto', 'Inquilini', 'Cartelle', 'Riepilogo'],
+      ['Appartamento', 'Conto', 'Contratto', 'Inquilini', 'Riepilogo'],
     );
     expect(outlet.querySelector('.new-steps li')?.getAttribute('title')).toBe(
       'Nome, camere e regole del conguaglio.',
@@ -445,15 +444,12 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
       outlet.querySelector<HTMLElement>('#camera-2-codice-fiscale')?.closest('[hidden]'),
     ).not.toBeNull();
     next();
-    expect(shown()).toBe('Cartelle');
-    expect(outlet.querySelector('.new-folder-note')?.textContent).toContain('«Casa-nuova»');
-    expect(
-      [...(outlet.querySelector<HTMLSelectElement>('#nuovo-cartella-affitti')?.options ?? [])].map(
-        (o) => o.value,
-      ),
-    ).toEqual(['', 'Affitti']);
-    next();
+    // No step «Cartelle» (user1, 10 Dec 2026): the summary names Robin's three folders.
     expect(shown()).toBe('Riepilogo');
+    expect(outlet.querySelector('#nuovo-cartella-affitti')).toBeNull();
+    expect(outlet.querySelector('.new-summary')?.textContent).toContain(
+      'Casa-nuova: Bollette, Contratti e Da_smistare',
+    );
     expect(button('Salva').getAttribute('aria-label')).toBeNull();
     expect(outlet.querySelector('.new-summary')?.textContent).toContain(
       'Casa nuova, 2 posti letto',
@@ -490,7 +486,6 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
       condoDifferenceTo: 'tenants',
       contract: { type: '3+2', start: '2026-10', end: '2029-09', settlement: 'semestrale' },
       account: { bankProfileId: 'b-1' },
-      folders: { rentFolder: 'Casa-nuova/Contratti' },
     });
     await vi.waitFor(() => expect(actions.reload).toHaveBeenCalled());
   });
@@ -538,7 +533,7 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     type('camera-1-a', '');
     type('camera-2-persona', 'Persona nuova');
     next();
-    expect(shown()).toBe('Cartelle');
+    expect(shown()).toBe('Riepilogo');
   });
 
   it('review I5 and M5: a refusal of a room goes back to it; ‹ waits for the save', async () => {
@@ -556,12 +551,11 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     type('camera-2-affitto', '400,00');
     type('camera-2-forfait', '0');
     next();
-    // No required field on «Cartelle» and «Riepilogo»: no line about «*».
+    // No required field on «Riepilogo»: no line about «*».
     const star = [...outlet.querySelectorAll<HTMLElement>('.field-help')].find(
       (p) => p.textContent === '* Campo obbligatorio',
     );
     expect(star?.hidden).toBe(true);
-    next();
     button('Salva').click();
     expect(button('‹').disabled).toBe(true);
     answer({ ok: false, text: 'camera 2: i posti da ottobre 2026 non bastano.' });

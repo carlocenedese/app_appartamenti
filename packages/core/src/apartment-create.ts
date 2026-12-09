@@ -1,9 +1,9 @@
 /**
  * «Aggiungi appartamento» in one operation (plan 93, #26, answers 20 and 21 of user1): the
- * apartment, its account, its contract, the new persons with their reserved card, the stays and
- * the folders of the apartment, written together as one `apartment.create`. Each part goes
- * through its own command (`saveApartment`, `saveAccount`, `saveContract`, `saveTenant`,
- * `saveTenantCard`, `saveTenancy`, `saveRentFolder`, `saveBillsFolder`) in a draft of the folder,
+ * apartment, its account, its contract, the new persons with their reserved card and the stays,
+ * written together as one `apartment.create` (no owners' folder: Robin works in its own, user1 on
+ * 10 Dec 2026). Each part goes through its own command (`saveApartment`, `saveAccount`,
+ * `saveContract`, `saveTenant`, `saveTenantCard`, `saveTenancy`) in a draft of the folder,
  * so every refusal of those commands holds, checked on the same state; nothing is written unless
  * all of them pass. One undo takes everything back, refused while a later record uses it
  * (`undoBlockedBy`: payments, movements of the account, bills, recoveries...).
@@ -17,7 +17,6 @@ import { writesBlocked } from './journal';
 import { ApartmentSchema, TenantSchema } from './model';
 import type { Apartment, Contract, TenantCard } from './model';
 import type { Cents } from './money';
-import { saveBillsFolder, saveRentFolder } from './module-store';
 import { settlementPeriods } from './period';
 import type { AnnualitaStart, YearMonth } from './period';
 import { loadAll } from './store/load';
@@ -53,8 +52,6 @@ export interface CreateApartmentInput {
   account?: { bankProfileId: string; iban?: string };
   contract: Pick<Contract, 'type' | 'start' | 'end' | 'settlement'>;
   stays: NewStay[];
-  /** The owners' folders of the rents and of the bills (plans 74 and 78). */
-  folders?: { rentFolder?: string; billsFolder?: string };
 }
 
 export type CreateApartmentRefusal =
@@ -70,8 +67,7 @@ export type CreateApartmentRefusal =
   | 'unknown-bank-profile'
   | 'bad-iban'
   | 'iban-in-use'
-  | 'invalid-contract'
-  | 'bad-folder';
+  | 'invalid-contract';
 
 /** Refusals about one stay, with its room. */
 export type CreateStayRefusal =
@@ -105,7 +101,7 @@ const key = (text: string): string => text.trim().toLocaleLowerCase('it');
  * `same-rooms`; for a stay `stay-outside-contract` (first month outside the contract),
  * `end-before-start`, `end-after-contract`; `same-person`; `person-name-taken`; then whatever a
  * command refuses on the draft (`invalid-apartment`, the refusals of the account, `invalid-contract`,
- * `invalid-card`, `unknown-tenant`, `beds-conflict`, `invalid-tenancy`, `bad-folder`). Ids come
+ * `invalid-card`, `unknown-tenant`, `beds-conflict`, `invalid-tenancy`). Ids come
  * from `newId`. No name or amount in the summary.
  */
 export async function createApartment(
@@ -227,17 +223,6 @@ export async function createApartment(
         stay.room,
         saved.month,
       );
-    }
-  }
-  const { rentFolder, billsFolder } = input.folders ?? {};
-  for (const [path, save] of [
-    [rentFolder, saveRentFolder],
-    [billsFolder, saveBillsFolder],
-  ] as const) {
-    if (path === undefined) continue;
-    const saved = await save(draft, { apartmentId, path }, ...who);
-    if (saved.status === 'refused') {
-      return refuse(saved.reason === 'inconsistent-store' ? saved.reason : 'bad-folder');
     }
   }
   const operation = await commitDraft(
