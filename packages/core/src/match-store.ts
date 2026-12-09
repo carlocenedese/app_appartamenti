@@ -172,13 +172,15 @@ async function loadMatchState(store: Store) {
 type MatchState = Awaited<ReturnType<typeof loadMatchState>>;
 
 /**
- * R515, provisional until user1 decides (review I3): a commission newly tied on an account whose
- * bank profile has `directDebitFee` is not written while its bill touches a closed period that is
- * not reopened and the fee row is dated no later than the day of that closing (a statement Robin
- * could read before, now read again with the new profile), as R492 and `confirmPastYear` leave
- * closed periods alone; the fee row stays an unmatched movement. A fee dated after the closing is
- * late and goes into the supplementary settlement, as before. This is the one place to change if
- * user1 wants all of them in the supplementary settlement: return false.
+ * R515, provisional until user1 decides (review I3, N1): a commission newly tied on an account
+ * whose bank profile has `directDebitFee` is not written when its bill was counted at a closing of
+ * its apartment that is not reopened (`bill/<id>` in the closing's `inputs`; a closing written
+ * before `inputs` counted every bill of its months), as R492 and `confirmPastYear` leave closed
+ * periods alone; the fee row stays an unmatched movement, listed by `planMatch` (`heldFees`). A
+ * bill entered after the closing goes into the supplementary settlement with its fee. A bill that
+ * runs past the closed months keeps its whole fee held (one movement, never split by period).
+ * This is the one place to change if user1 wants these fees in the supplementary settlement:
+ * return false.
  */
 function feeHeldByClosedPeriod(state: MatchState, m: BillMatch): boolean {
   if (m.part !== 'commission' || m.itemType !== 'bill') return false;
@@ -193,7 +195,7 @@ function feeHeldByClosedPeriod(state: MatchState, m: BillMatch): boolean {
       c.apartmentId === bill.apartmentId &&
       c.from <= to &&
       c.to >= from &&
-      row.date <= c.closedAt.slice(0, 10),
+      (c.inputs?.includes(`bill/${bill.id}`) ?? true),
   );
 }
 
@@ -299,9 +301,10 @@ export async function planMatch(store: Store) {
       .map(refKey),
   );
   for (const key of dependentItems) blocked.add(key);
-  const written = automatic.filter(
-    (m) => !blocked.has(refKey(m)) && !feeHeldByClosedPeriod(state, m),
-  );
+  const held = automatic.filter((m) => !blocked.has(refKey(m)) && feeHeldByClosedPeriod(state, m));
+  const written = automatic.filter((m) => !blocked.has(refKey(m)) && !held.includes(m));
+  /** The fee rows held by `feeHeldByClosedPeriod`: no use, and no movement to look at. */
+  const heldFees = [...new Set(held.map((m) => m.transactionId))].sort(compareText);
   const billAmount = new Map(state.bills.map((b) => [b.id, expectedDebit(b)]));
   const proposal = (m: BillMatch, reason: MatchProposal['reason']): MatchProposal => ({
     id: `p-abb-${m.itemId}`,
@@ -344,7 +347,7 @@ export async function planMatch(store: Store) {
     unverified: result.unverified,
     invalidGroups: result.invalidGroups,
   };
-  return { run, written, changes, where };
+  return { run, written, changes, where, heldFees };
 }
 
 export interface ConfirmMatchInput {

@@ -16,6 +16,7 @@ import { rentCredits } from './income';
 import { loadRentExcesses } from './income-store';
 import { loadExcelInput } from './excel-store';
 import { writesBlocked } from './journal';
+import { planMatch } from './match-store';
 import {
   AccountSchema,
   ApartmentSchema,
@@ -160,8 +161,10 @@ export async function loadDashboard(
     matches: (await loadAll(store, 'match', BillMatchSchema)).records,
     transfers: (await loadAll(store, 'transfer', TransferSchema)).records,
   });
+  // R515 (review N2): a fee row held for a closed period is not counted, waiting for user1.
+  const held = new Set((await planMatch(store)).heldFees);
   for (const t of (await loadAll(store, 'transaction', BankTransactionSchema)).records) {
-    if (t.booked === false || uses.has(t.id)) continue;
+    if (t.booked === false || uses.has(t.id) || held.has(t.id)) continue;
     const account = accounts.find((a) => a.id === t.accountId);
     add(account?.apartmentId ?? t.apartmentId, 'movimento-senza-uso');
   }

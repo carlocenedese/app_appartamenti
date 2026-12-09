@@ -25,6 +25,8 @@ import {
   importStatement,
   isoDate,
   loadAll,
+  loadDashboard,
+  planMatch,
   recordPath,
   runMatch,
   saveAccount,
@@ -145,7 +147,7 @@ const BILLS = [
   bill('b-luce2', 'Luce - Gas Spa', 3740, '2026-10-26'),
 ];
 
-async function imported(profile: BankProfile, rows = ROWS) {
+async function imported(profile: BankProfile, rows = ROWS, bills = BILLS) {
   const store = new MemoryStore();
   const apt = apartment();
   await commitChange(
@@ -159,7 +161,7 @@ async function imported(profile: BankProfile, rows = ROWS) {
     clock,
     ids('s'),
   );
-  for (const b of BILLS) {
+  for (const b of bills) {
     await store.writeJsonAtomic(recordPath('bill', b.id), BillSchema.parse(b));
   }
   // Settled every 3 months (R515): the bills of August and September are in July–September.
@@ -359,24 +361,34 @@ describe('the direct-debit fee of the bank list of operations (R515)', () => {
   });
 
   it.each([
-    ['dated up to the closing are left alone', '2026-11-14T09:00:00.000Z', []],
+    // b-luce runs to November: counted at the closing of July–September, its whole fee is held.
+    ['counted at the closing are left alone', [], [], 4],
     [
-      'dated after the closing go into the supplementary',
-      '2026-10-25T09:00:00.000Z',
-      ['b-gas', 'b-luce', 'b-luce2', 'b-rete'],
+      'entered after the closing go into the supplementary with their fees',
+      ['b-gas', 'b-luce2'],
+      ['b-gas', 'b-luce2'],
+      2,
     ],
   ])(
-    'the fees of a closed period %s (review I3, provisional, pending user1)',
-    async (_, day, fees) => {
+    'the fees of the bills of a closed period %s (review I3 and N1, provisional, pending user1)',
+    async (_, late: string[], fees: string[], held: number) => {
       const before = BankProfileSchema.parse({
         ...real,
         descriptionDispCode: undefined,
         directDebitFee: undefined,
       });
-      const store = await imported(before);
+      const bills = BILLS.map((b) => (b.id === 'b-luce' ? { ...b, periodEnd: '2026-11-30' } : b));
+      const store = await imported(
+        before,
+        ROWS,
+        bills.filter((b) => !late.includes(b.id)),
+      );
       const first = await runMatch(store, 'p1', clock, ids('m1'));
       // Before R515 the debit of bill plus fee was «importo diverso», confirmed for the whole debit.
-      const acqua = first.status === 'matched' ? first.proposals[0] : undefined;
+      const acqua =
+        first.status === 'matched'
+          ? first.proposals.find((p) => p.itemId === 'b-acqua')
+          : undefined;
       await confirmMatch(
         store,
         {
@@ -398,16 +410,24 @@ describe('the direct-debit fee of the bank list of operations (R515)', () => {
         store,
         { apartmentId: apartment().id, periodLabel: '2025-26, 4° trimestre' },
         'p1',
-        () => day,
+        clock,
         ids('close'),
       );
       expect(closed).toMatchObject({ status: 'closed' });
+      for (const b of bills.filter((b) => late.includes(b.id))) {
+        await store.writeJsonAtomic(recordPath('bill', b.id), BillSchema.parse(b));
+      }
       // The next import brings the new profile and ties the fees of the bills of July–September.
       await saveBankProfile(store, real, 'p1', clock, ids('b2'));
+      expect((await planMatch(store)).heldFees).toHaveLength(held);
       const run = await runMatch(store, 'p1', clock, ids('m2'));
       expect(run.status).toBe('matched');
       const commissions = (await matched(store)).filter((m) => m[1] === 'commission');
       expect(commissions.map((m) => m[0])).toEqual(fees);
+      // N2: a held fee row is no movement without use on Home.
+      const home = await loadDashboard(store, { today: isoDate('2026-11-20') });
+      if (home.status !== 'computed') throw new Error('dashboard');
+      expect(home.apartments.map((a) => a.counts['movimento-senza-uso'])).toEqual([undefined]);
     },
   );
 

@@ -28,6 +28,7 @@ import {
   expectedDebit,
   firstPresenceDay,
   loadAll,
+  planMatch,
   loadRentExcesses,
   proposedRentMonths,
   rentMonths,
@@ -236,11 +237,14 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
  * The movements to look at, from a dry run of the reconciliation (nothing written): the incoming
  * transfers Robin could not attribute, the debits with a bill to confirm, the pending rows a later
  * statement left out. Oldest first. `missing`: the outgoings without their document, from the
- * same run (plan 80), oldest first; they are not rows and need nothing here.
+ * same run (plan 80), oldest first; they are not rows and need nothing here. `held` (R515): the
+ * fee rows of bills of a closed period that `planMatch` holds, oldest first.
  */
 export async function loadMovementsPage(
   io: MovementsIo,
-): Promise<{ rows: MovementRow[]; missing: MissingDocument[] } | 'refused'> {
+): Promise<
+  { rows: MovementRow[]; missing: MissingDocument[]; held: MissingDocument[] } | 'refused'
+> {
   const { store } = io;
   const dry = await runReconciliation(store, io.profileId, io.clock, io.newId, { dryRun: true });
   if (dry.status === 'refused') return 'refused';
@@ -461,7 +465,22 @@ export async function loadMovementsPage(
       },
     ];
   });
-  return { rows: rows.sort(byDate), missing: missing.sort(byDate) };
+  // R515 (review N2): the fee rows held for a closed period, with why they are not counted.
+  const held = (await planMatch(store)).heldFees.flatMap((transactionId): MissingDocument[] => {
+    const tx = transactions.find((t) => t.id === transactionId);
+    if (tx === undefined) return [];
+    const apartmentId = accounts.find((a) => a.id === tx.accountId)?.apartmentId ?? tx.apartmentId;
+    return [
+      {
+        transactionId,
+        apartmentName: apartments.find((a) => a.id === apartmentId)?.name ?? '',
+        date: tx.date,
+        amount: tx.amount,
+        description: tx.description,
+      },
+    ];
+  });
+  return { rows: rows.sort(byDate), missing: missing.sort(byDate), held: held.sort(byDate) };
 }
 
 /** From `until` back to `first`, newest first; only `until` when `first` is later. */
