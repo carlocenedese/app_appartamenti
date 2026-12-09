@@ -15,15 +15,42 @@ export function formatPercent(basisPoints: number): string {
   return `${Math.trunc(basisPoints / 100)},${String(basisPoints % 100).padStart(2, '0')}%`;
 }
 
+const REOPEN = 'con «Riapri il conguaglio» nella scheda Conguaglio.';
+
 /**
- * The message under a failed save. The text of an error is never shown, except the Italian
- * messages of the core written for the user: a closed period (F5) and a refused undo of a closing.
+ * Plan 88, R1-I4: a change refused by closed periods (`ClosedPeriodError.periodLabels`), for the
+ * screen: never the core's text, which names an id, a data path and a command of the command
+ * line. `apartmentName` when the screen does not say it already.
+ */
+export function closedPeriodText(labels: readonly string[], apartmentName?: string): string {
+  const of = apartmentName === undefined ? '' : ` di ${apartmentName}`;
+  const last = labels.at(-1) ?? '';
+  return labels.length > 1
+    ? `I conguagli ${labels.slice(0, -1).join(', ')} e ${last}${of} sono chiusi: per questa modifica riaprili ${REOPEN}`
+    : `Il conguaglio ${last}${of} è chiuso: per questa modifica riaprilo ${REOPEN}`;
+}
+
+/** R1-I4: a refused undo of a closing or a reopening, for the screen. */
+function closingUndoText(error: ClosingUndoError): string {
+  const { periodLabel: label } = error;
+  if (error.reason === 'closing-unknown') {
+    return `Il conguaglio ${label} ora non si calcola: correggi prima i dati del periodo.`;
+  }
+  return error.reason === 'reopen-changed'
+    ? `Il conguaglio ${label} è cambiato dopo la riapertura: chiudilo di nuovo con «Chiudi il conguaglio» nella scheda Conguaglio.`
+    : `Il conguaglio ${label} è cambiato dopo la chiusura: riaprilo ${REOPEN}`;
+}
+
+/**
+ * The message under a failed save. The text of an error is never shown: a closed period (F5) and
+ * a refused undo of a closing are worded here (R1-I4).
  */
 export function saveErrorMessage(error: unknown): string {
   if (error instanceof Error && error.name === 'StaleWriteError') {
     return "Un'altra persona ha cambiato questa utenza. Ricarica e riprova.";
   }
-  if (error instanceof ClosedPeriodError || error instanceof ClosingUndoError) return error.message;
+  if (error instanceof ClosedPeriodError) return closedPeriodText(error.periodLabels);
+  if (error instanceof ClosingUndoError) return closingUndoText(error);
   return 'Non è stato possibile salvare.';
 }
 

@@ -20,6 +20,7 @@ import type { PeriodChoice } from './settlement-data';
 import { billsFolderField } from './rent-folder';
 import type { RentFolderActions } from './rent-folder';
 import type { FiledDocument } from './open-file';
+import { closedNote, closedNotes as lockNotes, lockedButton } from './closed-note';
 import { button, day, el, monthName, monthOnly } from './view-util';
 
 export type BillsState =
@@ -36,6 +37,10 @@ export type BillsState =
       annual: boolean;
       periods?: PeriodChoice[];
       onPeriod?: (label: string) => void;
+      /** Plan 88: the address of «Conguaglio» on a period, for the links of a closed one. */
+      conguaglioHref?: (label: string) => string;
+      /** Plan 88: the closed periods a bill just added counts in (supplementary settlement). */
+      late?: readonly string[];
     };
 
 export const CATEGORIES: Record<CostCategory, [string, string]> = {
@@ -141,7 +146,16 @@ type OpenDocument = (document: FiledDocument) => void;
 /** Plan 87: the panel of «Aggiungi bolletta», and «Collega il PDF» of a bill without one. */
 export interface BillsAdd {
   panel: (onClose: () => void) => HTMLElement;
-  link?: (row: BillRow) => void;
+  link?: (row: Pick<BillRow, 'id'>) => void;
+}
+
+/** Plan 88: «a cavallo», with the share of this period when the core counts the bill. */
+function crossingText(row: BillRow): string | undefined {
+  const { crossing } = row;
+  if (crossing === undefined) return undefined;
+  return crossing.inPeriod === undefined
+    ? 'A cavallo con un altro periodo'
+    : `A cavallo: ${formatEuro(crossing.inPeriod)} in questo periodo`;
 }
 
 function rowOf(row: BillRow, openDocument?: OpenDocument, add?: BillsAdd): HTMLElement {
@@ -153,6 +167,8 @@ function rowOf(row: BillRow, openDocument?: OpenDocument, add?: BillsAdd): HTMLE
     el('span', 'list-title-plain', billTitle(row)),
     el('span', 'list-detail', monthRangeLabel(row.from, row.to)),
   );
+  const crossing = crossingText(row);
+  if (crossing !== undefined) text.append(el('span', 'list-detail bill-crossing', crossing));
   const { document } = row;
   if (document !== undefined && openDocument !== undefined) {
     const show = button('Documento', () => openDocument(document));
@@ -165,7 +181,8 @@ function rowOf(row: BillRow, openDocument?: OpenDocument, add?: BillsAdd): HTMLE
     const pick = button('Collega il PDF', () => link(row));
     pick.className = 'btn-link';
     pick.setAttribute('aria-label', `Collega il PDF: ${billTitle(row)}`);
-    text.append(pick);
+    // Plan 88 (answer 7), review M2: what a closing counted is read only until it is reopened.
+    text.append(row.locked === undefined ? pick : lockedButton(pick, row.locked));
   }
   cell.append(categoryIcon(row.category), text);
   what.append(cell);
@@ -283,6 +300,42 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
 }
 
 /**
+ * Plan 88 (answers 1 and 7 of user1): the line of a closed period, and of the closed periods a
+ * bill just added counts in; each links to «Conguaglio», where «Riapri il conguaglio» is.
+ */
+function closedNotes(state: Extract<BillsState, { kind: 'ready' }>): HTMLElement[] {
+  const { list, conguaglioHref: href, late = [] } = state;
+  const note = (before: string, label: string, link: string) => {
+    const p = el('p', 'page-note bills-closed-note');
+    const glyph = el('span', 'icon icon-info');
+    glyph.setAttribute('aria-hidden', 'true');
+    p.append(glyph, before);
+    if (href === undefined) p.append(`${link}.`);
+    else {
+      const a = el('a', 'link', link);
+      a.href = href(label);
+      p.append(a, '.');
+    }
+    return p;
+  };
+  const notes: HTMLElement[] = [];
+  if (list.closed === true) notes.push(closedNote(list.label, 'bills-closed-note', href, true));
+  // Review M2: a bill a cavallo counted by another closed period.
+  const others = list.rows.map((r) => (r.locked === list.label ? undefined : r.locked));
+  notes.push(...lockNotes(others, 'bills-closed-note', href));
+  for (const label of late.filter((l) => l !== list.label || list.closed !== true)) {
+    notes.push(
+      note(
+        `Il conguaglio ${label} è chiuso: la bolletta aggiunta conta nel suo conguaglio supplementare. Per riaprirlo: `,
+        label,
+        `Conguaglio ${label}`,
+      ),
+    );
+  }
+  return notes;
+}
+
+/**
  * Draws the tab into `outlet`, replacing what was there; `folder`, the «Cartella delle bollette»
  * (plan 78), comes first once loaded, then «Apri la cartella Da_smistare» with `openInbox`.
  */
@@ -372,6 +425,7 @@ export function renderBills(
     outlet.replaceChildren(
       ...field,
       chip,
+      ...closedNotes(state),
       el(
         'p',
         'muted',
@@ -396,6 +450,7 @@ export function renderBills(
   outlet.replaceChildren(
     ...field,
     chip,
+    ...closedNotes(state),
     box(list, annual),
     ...listOf(list, openDocument, add),
     note,

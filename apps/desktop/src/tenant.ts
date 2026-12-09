@@ -21,6 +21,7 @@ import type { Signed } from './signs';
 import { takeoverCards } from './takeover';
 import type { TakeoverActions } from './takeover';
 import type { TakeoverData } from './takeover-data';
+import { closedNotes, lockedButton } from './closed-note';
 import { correctionPanel, openIn, registerButton } from './payment-panel';
 import type { PaymentsInput } from './payment-panel';
 import { reminderText } from './tenant-data';
@@ -357,8 +358,11 @@ function head(page: TenantPage, onEdit?: () => void): HTMLElement {
   return box;
 }
 
-/** `open`: the month has rents to correct. */
-function tile(t: MonthTile, open?: (from: HTMLElement) => void): HTMLElement {
+/**
+ * `open`: the month has rents to correct; `locked` (review I3): the closed period that counted
+ * them, so the tile is off and says it.
+ */
+function tile(t: MonthTile, open?: (from: HTMLElement) => void, locked?: string): HTMLElement {
   const item = el('li');
   const li = el(open === undefined ? 'div' : 'button', `month-tile month-${t.state}`);
   if (open !== undefined) {
@@ -384,7 +388,7 @@ function tile(t: MonthTile, open?: (from: HTMLElement) => void): HTMLElement {
   // Whole on hover.
   if (t.successor !== undefined) under.title = t.successor;
   li.append(under);
-  item.append(li);
+  item.append(open === undefined || locked === undefined ? li : lockedButton(li, locked));
   return item;
 }
 
@@ -417,7 +421,7 @@ function monthPanel(
         openIn(slot, from, (close) => correctionPanel(input, p, close)),
       );
       pick.className = 'btn btn-outline';
-      box.append(pick);
+      box.append(p.locked === undefined ? pick : lockedButton(pick, p.locked));
     }
     const cancel = button('Annulla', shut);
     cancel.className = 'btn btn-secondary';
@@ -436,6 +440,17 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
   title.id = 'mesi-inquilino';
   card.setAttribute('aria-labelledby', title.id);
   card.append(title);
+  // Review I3: the closed periods that counted rents shown here, each with its line.
+  const shown = new Set(page.years.flatMap((y) => y.months.map((m) => m.month)));
+  card.append(
+    ...closedNotes(
+      (payments?.payments ?? [])
+        .filter((p) => p.tenantId === page.tenantId && shown.has(p.month))
+        .map((p) => p.locked),
+      'tenant-closed-note',
+      payments?.conguaglioHref,
+    ),
+  );
   for (const year of page.years) {
     const row = el('div', 'tenant-year');
     const label = el('div', 'tenant-year-label');
@@ -450,9 +465,12 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
         const own =
           payments?.payments.filter((p) => p.tenantId === page.tenantId && p.month === t.month) ??
           [];
+        // Off when every rent of the month was counted by a closing.
+        const [first] = own;
+        const locked = own.every((p) => p.locked !== undefined) ? first?.locked : undefined;
         return payments === undefined || own.length === 0
           ? tile(t)
-          : tile(t, (from) => monthPanel(payments, own, slot, from));
+          : tile(t, (from) => monthPanel(payments, own, slot, from), locked);
       }),
     );
     row.append(label, list);

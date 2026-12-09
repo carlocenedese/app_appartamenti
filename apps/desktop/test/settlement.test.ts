@@ -75,6 +75,7 @@ beforeEach(() => {
     copy: vi.fn(() => ok('Testo copiato.')),
     saveMessage: vi.fn(() => ok('Messaggio salvato in Y.')),
     close: vi.fn(() => ok('Conguaglio chiuso.')),
+    reopen: vi.fn(() => ok('Conguaglio riaperto: il calcolo è di nuovo provvisorio.')),
     toast: vi.fn(),
     reload: vi.fn(),
   };
@@ -426,7 +427,7 @@ describe('renderSettlement', () => {
     expect(texts('.close-panel h2')).toEqual(['Chiudere il conguaglio · Annualità 2025-26?']);
     expect(texts('.close-panel p')).toEqual([
       'Robin fissa il calcolo di oggi: gli importi di questo conguaglio non cambiano più. Presenze, contratti, bollette, rate e pagamenti del periodo (tranne la caparra) che ci sono già non si possono più modificare né cancellare; le bollette e le rate che arrivano dopo vanno nel conguaglio supplementare.',
-      'Per ora la chiusura non si può annullare da Robin.',
+      'Se serve, la chiusura si annulla con «Riapri il conguaglio»: il calcolo torna provvisorio e la chiusura di oggi resta nello storico.',
     ]);
     expect(texts('.close-panel button')).toEqual(['Annulla', 'Chiudi il conguaglio']);
     expect(document.activeElement).toBe(outlet.querySelector('.close-panel h2'));
@@ -534,6 +535,76 @@ describe('renderSettlement', () => {
     expect(actions.reload).not.toHaveBeenCalled();
     expect(outlet.querySelector('.close-panel')).toBeNull();
     expect(button('Chiudi il conguaglio').disabled).toBe(false);
+  });
+
+  it('plan 88: a closed period has «Riapri il conguaglio», with a reason required', async () => {
+    draw({ step: { state: 'closed', closedOn: '2026-10-12', settled: 0 } });
+    expect(texts('.settlement-closed-note')).toEqual([
+      'Periodo chiuso: per cambiarlo riaprilo con «Riapri il conguaglio».',
+    ]);
+    button('Riapri il conguaglio').click();
+    expect(actions.reopen).not.toHaveBeenCalled();
+    expect(texts('.reopen-panel h2')).toEqual(['Riaprire il conguaglio · Annualità 2025-26?']);
+    expect(document.activeElement).toBe(outlet.querySelector('.reopen-panel h2'));
+    expect(texts('.reopen-panel label')).toEqual(['Motivo *']);
+    // Review M5: the closing named is the one shown, not today's.
+    expect(texts('.reopen-panel .close-panel-text')[0]).toContain(
+      'La chiusura del 12/10/2026 resta nello storico',
+    );
+    expect(button('Riapri il conguaglio').disabled).toBe(true);
+    const reason = outlet.querySelector<HTMLInputElement>('#riapertura-motivo');
+    if (reason === null) throw new Error('no reason');
+    expect(reason.getAttribute('aria-required')).toBe('true');
+    const confirm = outlet.querySelector<HTMLButtonElement>('.reopen-panel .btn-primary');
+    confirm?.click();
+    expect(actions.reopen).not.toHaveBeenCalled();
+    expect(texts('.reopen-panel .field-error')).toEqual(['Scrivi il motivo della riapertura.']);
+    expect(document.activeElement).toBe(reason);
+    reason.value = '  Bolletta tardiva ';
+    actions.reopen.mockReturnValueOnce(
+      Promise.resolve({
+        ok: false,
+        text: 'Il conguaglio non è chiuso: non c’è niente da riaprire.',
+      }),
+    );
+    confirm?.click();
+    await flush();
+    expect(actions.reopen).toHaveBeenCalledWith('Bolletta tardiva');
+    expect(actions.toast).toHaveBeenLastCalledWith(
+      'Il conguaglio non è chiuso: non c’è niente da riaprire.',
+    );
+    expect(actions.reload).not.toHaveBeenCalled();
+    expect(confirm?.disabled).toBe(false);
+    // Review M4: the refusal stays in the panel, and the focus goes back to the button.
+    expect(texts('.reopen-panel .reopen-problem')).toEqual([
+      'Il conguaglio non è chiuso: non c’è niente da riaprire.',
+    ]);
+    expect(document.activeElement).toBe(confirm);
+    confirm?.click();
+    await flush();
+    expect(actions.toast).toHaveBeenLastCalledWith(
+      'Conguaglio riaperto: il calcolo è di nuovo provvisorio.',
+    );
+    expect(actions.reload).toHaveBeenCalledOnce();
+    // Escape takes the panel away and gives the button back.
+    draw({ step: { state: 'settled', closedOn: '2026-10-12', settled: 3 } });
+    button('Riapri il conguaglio').click();
+    outlet
+      .querySelector('.reopen-panel')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(outlet.querySelector('.reopen-panel')).toBeNull();
+    expect(document.activeElement).toBe(button('Riapri il conguaglio'));
+    // An open period has none.
+    draw(provisional);
+    expect(texts('button')).not.toContain('Riapri il conguaglio');
+    expect(outlet.querySelector('.settlement-closed-note')).toBeNull();
+  });
+
+  it('plan 88: the marks stay on a closed period (they do not change what was closed)', () => {
+    draw({ step: { state: 'closed', closedOn: '2026-10-12', settled: 0 } });
+    expect(button('Segna inviato').disabled).toBe(false);
+    expect(button('Segna un saldo').disabled).toBe(false);
+    expect(button('Esporta Excel').disabled).toBe(false);
   });
 
   it('shows loading, the error with Riprova and each state without data', () => {

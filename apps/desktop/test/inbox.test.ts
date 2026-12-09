@@ -708,6 +708,232 @@ describe("the owners' bills folder (plan 78)", () => {
     expect(fs.dirs.has(NEW_INBOX)).toBe(true);
   });
 
+  describe('plan 88: a bill a cavallo', () => {
+    // A contract from October 2025: its settlement periods cover the two lease years (review I2).
+    const contract = () =>
+      store.writeJsonAtomic(recordPath('contract', 'c1'), {
+        id: 'c1',
+        v: 1,
+        rev: 1,
+        apartmentId: 'apt-1',
+        type: '1+1',
+        start: '2025-10',
+        end: '2027-09',
+        settlement: 'annuale',
+      });
+    const across = async (inbox = INBOX) => {
+      await contract();
+      const text = '%PDF luce settembre e ottobre';
+      const bytes = new TextEncoder().encode(text);
+      fs.put(`${inbox}/cavallo.pdf`, bytes);
+      const read = reading(await hashBytes(bytes), 'cavallo.pdf');
+      read.fields.periodStart = field('2026-09-01') as typeof read.fields.periodStart;
+      readings.set(`${inbox}/cavallo.pdf`, read);
+      return bytes;
+    };
+    const filesUnder = (dir: string) =>
+      [...fs.files.keys()].filter((f) => f.startsWith(`${ROOT}/${dir}/`));
+
+    it('files it in the latest annualità, a copy in the other; nothing new next time', async () => {
+      await store.makeFolder(BILLS);
+      await choose();
+      const bytes = await across();
+      const result = await run();
+      const filedTo = result.registered[0]?.filedTo ?? '';
+      expect(filedTo).toMatch(/^Esempio\/03\.Bollette\/2026-2027\/[^/]+\.pdf$/);
+      const copy = filedTo.replace('2026-2027', '2025-2026');
+      expect(fs.files.get(`${ROOT}/${copy}`)).toEqual(bytes);
+      expect(fs.files.has(`${INBOX}/cavallo.pdf`)).toBe(false);
+      // The copy is in no Da_smistare: a new reading finds nothing, no duplicate either.
+      const again = await run();
+      expect(again).toMatchObject({ registered: [], skipped: [], waiting: 0 });
+      // Undone: the PDF goes back, the copy stays (Robin never deletes).
+      expect(await undoAutomatic(store, result.registered[0]?.operationId ?? '', who)).toBe(
+        'undone-copies-left',
+      );
+      expect(fs.files.has(`${INBOX}/cavallo.pdf`)).toBe(true);
+      expect(fs.files.has(`${ROOT}/${copy}`)).toBe(true);
+      expect(filesUnder(`${BILLS}/2026-2027`)).toEqual([]);
+    });
+
+    it('undoes the registration when the copy fails: the PDF waits for a person', async () => {
+      await store.makeFolder(BILLS);
+      await choose();
+      await across();
+      const failing = Object.assign(Object.create(store) as TauriStore, {
+        writeNewFile: () => Promise.resolve('bad-default-folder' as const),
+      });
+      const result = await readInbox({ store: failing, readPdf, profileId: 'u-1', clock, newId });
+      expect(result.registered).toEqual([]);
+      expect(result.skipped).toEqual([{ file: 'cavallo.pdf', why: 'not-copied' }]);
+      expect(await bills()).toEqual([]);
+      expect(fs.files.has(`${INBOX}/cavallo.pdf`)).toBe(true);
+      expect(filesUnder(BILLS)).toEqual([]);
+      // Next time it is never registered by itself: it waits in Da rivedere.
+      expect((await run()).waiting).toBe(1);
+    });
+
+    it('review I1: an undo that fails keeps the bill, files it and says the copy is missing', async () => {
+      await store.makeFolder(BILLS);
+      await choose();
+      await across();
+      let broken = false;
+      const failing = Object.assign(Object.create(store) as TauriStore, {
+        writeNewFile: () => {
+          broken = true;
+          return Promise.resolve('bad-default-folder' as const);
+        },
+        writeJsonAtomic: (path: string, value: unknown) => {
+          if (!broken) return store.writeJsonAtomic(path, value);
+          broken = false;
+          return Promise.reject(new Error('disco non scrivibile'));
+        },
+      });
+      const result = await readInbox({ store: failing, readPdf, profileId: 'u-1', clock, newId });
+      expect(result.status).toBe('read');
+      expect(result.registered).toHaveLength(1);
+      expect(result.registered[0]?.copyMissing).toBe('2025-2026');
+      expect(fs.files.has(`${INBOX}/cavallo.pdf`)).toBe(false);
+      expect(inboxMessage(result)).toContain(
+        'La copia del PDF della bolletta Fornitore Luce 01/09/2026–31/10/2026 (Appartamento Uno) nella cartella dell’annualità 2025-2026 non è stata fatta: copiala tu.',
+      );
+    });
+
+    // A ten-year period is held for review by the core's checks; three lease years are read.
+    it('review I2: a bill of many years is copied only where a period or a folder covers', async () => {
+      await store.makeFolder(BILLS);
+      await choose();
+      await contract();
+      const text = '%PDF luce di tre annualità';
+      const bytes = new TextEncoder().encode(text);
+      fs.put(`${INBOX}/lunga.pdf`, bytes);
+      const read = reading(await hashBytes(bytes), 'lunga.pdf');
+      read.fields.periodStart = field('2025-03-01') as typeof read.fields.periodStart;
+      readings.set(`${INBOX}/lunga.pdf`, read);
+      const result = await run();
+      expect(result.registered[0]?.skippedYears).toEqual(['2024-2025']);
+      const years = new Set(
+        [...fs.files.keys()]
+          .filter((f) => f.startsWith(`${ROOT}/${BILLS}/`))
+          .map((f) => f.slice(`${ROOT}/${BILLS}/`.length).split('/')[0]),
+      );
+      expect([...years].sort()).toEqual(['2025-2026', '2026-2027']);
+      expect(inboxMessage(result)).toContain(
+        'Per la bolletta Fornitore Luce 01/03/2025–31/10/2026 (Appartamento Uno): nessuna copia nell’annualità 2024-2025: nessun periodo di conguaglio la copre e non ha una cartella.',
+      );
+    });
+
+    it('review M6: the copies are said to stay also when the PDF was already back', async () => {
+      await store.makeFolder(BILLS);
+      await choose();
+      await across();
+      const result = await run();
+      const filedTo = result.registered[0]?.filedTo ?? '';
+      // Moved back by hand before the undo.
+      fs.put(`${INBOX}/cavallo.pdf`, fs.files.get(`${ROOT}/${filedTo}`) ?? new Uint8Array());
+      fs.files.delete(`${ROOT}/${filedTo}`);
+      expect(await undoAutomatic(store, result.registered[0]?.operationId ?? '', who)).toBe(
+        'undone-copies-left',
+      );
+    });
+
+    it('«Conferma» copies it too, and a failed copy saves nothing', async () => {
+      await store.makeFolder(BILLS);
+      await choose();
+      await store.writeJsonAtomic(
+        recordPath('supplierProfile', 'prof-luce'),
+        SupplierProfileSchema.parse({
+          id: 'prof-luce',
+          v: 1,
+          rev: 2,
+          supplier: 'Fornitore Luce',
+          kind: 'bill',
+          category: 'elettricita',
+          status: 'confermato',
+          autoRegister: false,
+          validFrom: '2025-01-01',
+          recognise: { allOf: ['Fornitore Luce'], noneOf: [] },
+          fields: {},
+          identifiers: [],
+        }),
+      );
+      await across();
+      expect((await run()).waiting).toBe(1);
+      const io = { store, readPdf, profileId: 'u-1', clock, newId };
+      const [doc] = await loadReviewDocs(io);
+      if (doc === undefined) throw new Error('no document');
+      const failing = Object.assign(Object.create(store) as TauriStore, {
+        writeNewFile: () => Promise.resolve('bad-default-folder' as const),
+      });
+      expect(
+        await confirmDoc({ ...io, store: failing }, doc, { apartmentId: 'apt-1', corrections: {} }),
+      ).toEqual({ status: 'not-copied' });
+      expect(await bills()).toEqual([]);
+      const [still] = await loadReviewDocs(io);
+      expect(still?.pendingId).toBe(doc.pendingId);
+      // Review I1: the copy fails again and the undo too: the bill stays, moved, the copy said.
+      let broken = false;
+      const undoFails = Object.assign(Object.create(store) as TauriStore, {
+        writeNewFile: () => {
+          broken = true;
+          return Promise.resolve('bad-default-folder' as const);
+        },
+        writeJsonAtomic: (path: string, value: unknown) => {
+          if (!broken) return store.writeJsonAtomic(path, value);
+          broken = false;
+          return Promise.reject(new Error('disco non scrivibile'));
+        },
+      });
+      const kept = await confirmDoc({ ...io, store: undoFails }, still ?? doc, {
+        apartmentId: 'apt-1',
+        corrections: {},
+      });
+      expect(kept).toMatchObject({
+        status: 'saved',
+        moved: true,
+        warning:
+          'Attenzione: la copia nella cartella dell’annualità 2025-2026 non è stata fatta: copiala tu.',
+      });
+      const [bill] = await bills();
+      expect(
+        fs.files.has(`${ROOT}/${BILLS}/2025-2026/${bill?.filePath?.split('/').pop() ?? ''}`),
+      ).toBe(false);
+    });
+
+    it('«Conferma» after a failed copy finds the copy by hash', async () => {
+      await store.makeFolder(BILLS);
+      await choose();
+      await store.writeJsonAtomic(
+        recordPath('supplierProfile', 'prof-luce'),
+        SupplierProfileSchema.parse({
+          id: 'prof-luce',
+          v: 1,
+          rev: 2,
+          supplier: 'Fornitore Luce',
+          kind: 'bill',
+          category: 'elettricita',
+          status: 'confermato',
+          autoRegister: false,
+          validFrom: '2025-01-01',
+          recognise: { allOf: ['Fornitore Luce'], noneOf: [] },
+          fields: {},
+          identifiers: [],
+        }),
+      );
+      const bytes = await across();
+      expect((await run()).waiting).toBe(1);
+      const io = { store, readPdf, profileId: 'u-1', clock, newId };
+      const [still] = await loadReviewDocs(io);
+      if (still === undefined) throw new Error('no document');
+      const saved = await confirmDoc(io, still, { apartmentId: 'apt-1', corrections: {} });
+      expect(saved).toMatchObject({ status: 'saved', moved: true });
+      const [bill] = await bills();
+      expect(
+        fs.files.get(`${ROOT}/${BILLS}/2025-2026/${bill?.filePath?.split('/').pop() ?? ''}`),
+      ).toEqual(bytes);
+    });
+  });
+
   it('makes the year folder by moving, never a type folder', async () => {
     await store.makeFolder(BILLS);
     await choose();
@@ -841,7 +1067,7 @@ describe("the owners' bills folder (plan 78)", () => {
     expect((await bills())[0]).toMatchObject({ folder: BILLS, inbox: `${FOLDER}/Da_smistare` });
   });
 
-  it('finds a waiting PDF in the new Da_smistare and files it by the corrected date', async () => {
+  it('finds a waiting PDF in the new Da_smistare and files it by the corrected period (plan 88)', async () => {
     await store.makeFolder(BILLS);
     await choose();
     await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare', NEW_INBOX);
@@ -853,12 +1079,16 @@ describe("the owners' bills folder (plan 78)", () => {
     expect(
       await confirmDoc(io, doc, {
         apartmentId: 'apt-1',
-        corrections: { issueDate: isoDate('2026-09-20') },
+        corrections: {
+          periodStart: isoDate('2026-09-01'),
+          periodEnd: isoDate('2026-09-30'),
+        },
       }),
     ).toMatchObject({ status: 'saved', moved: true });
     const [bill] = await bills();
     expect(bill).toMatchObject({ folder: BILLS, inbox: `${BILLS}/Da_smistare` });
-    expect(bill?.filePath?.startsWith('2025-2026/')).toBe(true);
+    // The consumption months, not the issue date of November (answer 2 of user1).
+    expect(bill?.filePath?.startsWith('2025-2026/2026-11-05_')).toBe(true);
     expect(fs.files.has(`${ROOT}/${BILLS}/${bill?.filePath ?? ''}`)).toBe(true);
   });
 });

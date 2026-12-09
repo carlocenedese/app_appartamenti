@@ -43,10 +43,13 @@ function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => voi
   // The sign says it already.
   said.setAttribute('aria-hidden', 'true');
   state.append(signOf([file.exists ? 'ok' : 'dash', word]), said);
-  const create = el('button', 'btn btn-secondary excel-create', 'Crea');
+  const create = el(
+    'button',
+    'btn btn-secondary excel-create',
+    file.exists ? 'Crea di nuovo' : 'Crea',
+  );
   create.type = 'button';
   create.setAttribute('aria-describedby', title.id);
-  create.disabled = file.exists;
   create.addEventListener('click', () => {
     busy(true);
     actions.write(owners).then(
@@ -83,8 +86,16 @@ function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => voi
     box.append(apri);
   }
   if (file.exists) {
+    // An old-place file with a new target (plan 78) is not replaced: the new one goes there (M1).
+    const moved = file.target !== undefined && file.target !== file.path;
     box.append(
-      el('p', 'list-detail', 'Per farne uno nuovo, prima sposta o rinomina quello che c’è.'),
+      el(
+        'p',
+        'list-detail',
+        moved
+          ? "Il nuovo va nella cartella dell'anno delle bollette; quello di prima resta dov'è."
+          : 'Rifacendolo, Robin tiene quello di prima in _app/excel_versioni.',
+      ),
     );
   }
   return box;
@@ -122,10 +133,8 @@ export function renderExcel(outlet: HTMLElement, state: ExcelState): void {
   const cards = el('div', 'condo-cards');
   // One file at a time.
   const busy = (on: boolean): void => {
-    for (const [i, b] of [
-      ...cards.querySelectorAll<HTMLButtonElement>('button.excel-create'),
-    ].entries()) {
-      b.disabled = on || view.files[i]?.exists === true;
+    for (const b of cards.querySelectorAll<HTMLButtonElement>('button.excel-create')) {
+      b.disabled = on;
     }
   };
   cards.append(...view.files.map((file) => card(file, actions, busy)));

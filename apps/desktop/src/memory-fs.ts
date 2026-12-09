@@ -73,6 +73,10 @@ export class MemoryFs implements FsBackend {
     return this.file(path);
   }
 
+  async size(path: string): Promise<number> {
+    return this.file(path).length;
+  }
+
   async mkdir(path: string): Promise<void> {
     this.mkdirSync(path);
   }

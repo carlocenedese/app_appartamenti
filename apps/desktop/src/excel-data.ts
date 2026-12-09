@@ -1,11 +1,12 @@
 /**
  * «Excel» of an apartment (Figma 13, plan 62): the two files of one settlement period and whether
- * each is already there. Writing one never replaces another (R403).
+ * each is already there. Made again, a file is kept in `_app/excel_versioni` before the new one
+ * takes its place (plan 90, R516); never another file.
  */
 import { ApartmentSchema, excelFilePath, loadAll, ownersFilePath } from '@bollette/core';
 import type { ISODate } from '@bollette/core';
 import { excelPlace } from './bills-folder-data';
-import { writeConguaglioExcel } from './documents';
+import { localStamp, writeConguaglioExcel } from './documents';
 import { excelText, loadSettlementData } from './settlement-data';
 import type { ActionOutcome, PeriodChoice, SettlementData, SettlementIo } from './settlement-data';
 import type { TauriStore } from './tauri-store';
@@ -59,7 +60,7 @@ export async function loadExcelPage(
 }
 
 export async function writeExcel(
-  io: Pick<SettlementIo, 'store'>,
+  io: Pick<SettlementIo, 'store' | 'clock'>,
   input: {
     apartmentId: string;
     periodLabel: string;
@@ -69,5 +70,5 @@ export async function writeExcel(
     path?: string;
   },
 ): Promise<ActionOutcome> {
-  return excelText(await writeConguaglioExcel(io.store, input));
+  return excelText(await writeConguaglioExcel(io.store, { ...input, at: localStamp(io.clock()) }));
 }

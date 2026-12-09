@@ -16,6 +16,7 @@ import {
   readFile,
   readTextFile,
   rename,
+  stat,
   writeFile,
   writeTextFile,
 } from '@tauri-apps/plugin-fs';
@@ -35,6 +36,8 @@ export interface FsBackend {
   rename(from: string, to: string): Promise<void>;
   readDir(path: string): Promise<{ name: string; isFile: boolean; isDirectory: boolean }[]>;
   readBytes(path: string): Promise<Uint8Array>;
+  /** R1-N4: the size in bytes, from the file's metadata (an online-only file is not downloaded). */
+  size(path: string): Promise<number>;
   /** Creates the folder and its missing parents. */
   mkdir(path: string): Promise<void>;
   exists(path: string): Promise<boolean>;
@@ -58,6 +61,7 @@ export const tauriFsBackend: FsBackend = {
   rename: (from, to) => rename(from, to),
   readDir: (path) => readDir(path),
   readBytes: (path) => readFile(path),
+  size: async (path) => (await stat(path)).size,
   mkdir: (path) => mkdir(path, { recursive: true }),
   exists: (path) => exists(path),
   // R403: opened with `create_new` (O_EXCL), never over an existing file.
@@ -179,6 +183,25 @@ export class TauriStore implements Store {
     await this.fs.mkdir(dir);
     const temp = `${dir}${this.sep}${TEMP_PREFIX}${crypto.randomUUID()}`;
     await this.fs.writeText(temp, `${json}\n`);
+    await this.renameOver(temp, file, rel);
+  }
+
+  /**
+   * Plan 90 (R516): writes `bytes` in place of the file `path` through a new `.tmp-<uuid>` file
+   * (`createNew`) in the folder `tempDir`, renamed over it. Only for an Excel Robin made, once its
+   * old bytes are kept; `tempDir` is its folder of versions in `_app`, so a `.tmp-` file left by a
+   * failure is never in the person's folders (the same picked folder, so the rename stays one
+   * step). Fails with `FileAccessError` or a `RangeError` for an unsafe path.
+   */
+  async replaceFile(path: string, bytes: Uint8Array, tempDir: string): Promise<void> {
+    const temp = `${tempDir}/${TEMP_PREFIX}${crypto.randomUUID()}`;
+    const written = await this.writeNewFile(temp, bytes);
+    const { rel, file } = await this.locate(path);
+    if (written !== 'written') throw new FileAccessError(rel, 'unknown');
+    await this.renameOver((await this.locate(temp)).file, file, rel);
+  }
+
+  private async renameOver(temp: string, file: string, rel: string): Promise<void> {
     // Windows refuses a rename over a file that Dropbox, an antivirus or Excel holds open: try
     // again a few times over about a second before giving up (revisione 2026-11-18, G8).
     for (let attempt = 0; ; attempt++) {
@@ -241,6 +264,12 @@ export class TauriStore implements Store {
   async readBytes(path: string): Promise<Uint8Array> {
     const { file } = await this.locate(path);
     return this.fs.readBytes(file);
+  }
+
+  /** R1-N4: the size in bytes of the file at `path`, without reading it. */
+  async fileSize(path: string): Promise<number> {
+    const { file } = await this.locate(path);
+    return this.fs.size(file);
   }
 
   /**

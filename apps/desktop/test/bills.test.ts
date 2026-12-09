@@ -287,6 +287,137 @@ describe('renderBills', () => {
     expect(open).toHaveBeenCalledWith(document);
   });
 
+  it('plan 88: a closed period turns «Collega il PDF» off, with the line to «Conguaglio»', () => {
+    const closed: BillsList = {
+      ...list(),
+      closed: true,
+      rows: list().rows.map((r) =>
+        r.id === 'b1'
+          ? { ...r, linkable: true as const, locked: '2026-27' }
+          : r.id === 'b2'
+            ? { ...r, linkable: true as const }
+            : r,
+      ),
+    };
+    const add = { panel: () => document.createElement('section'), link: vi.fn() };
+    const href = (label: string) => `#/appartamenti/a1/conguaglio/${label}`;
+    renderBills(
+      outlet,
+      { kind: 'ready', list: closed, annual: true, conguaglioHref: href },
+      undefined,
+      undefined,
+      undefined,
+      add,
+    );
+    expect(texts('.bills-closed-note')).toEqual([
+      'Periodo chiuso: per cambiarlo riaprilo dal Conguaglio.',
+    ]);
+    expect(outlet.querySelector('.bills-closed-note a')?.getAttribute('href')).toBe(
+      '#/appartamenti/a1/conguaglio/2026-27',
+    );
+    // Review M2, M3: off for the bill the closing counted, reachable and said; on for a late one.
+    const [link, late] = outlet.querySelectorAll<HTMLButtonElement>(
+      'button[aria-label^="Collega il PDF"]',
+    );
+    expect(link?.disabled).toBe(false);
+    expect(link?.getAttribute('aria-disabled')).toBe('true');
+    expect(link?.getAttribute('aria-describedby')).toBe('periodo-chiuso-2026-27');
+    expect(outlet.querySelector('#periodo-chiuso-2026-27')?.textContent).toBe(
+      'Periodo chiuso: per cambiarlo riaprilo dal Conguaglio.',
+    );
+    link?.click();
+    expect(add.link).not.toHaveBeenCalled();
+    expect(late?.getAttribute('aria-disabled')).toBeNull();
+    late?.click();
+    expect(add.link).toHaveBeenCalledOnce();
+    // A new late bill is still added (answer 1): «Aggiungi bolletta» stays.
+    expect(texts('button')).toContain('Aggiungi bolletta');
+    // An open period: on, no line.
+    renderBills(
+      outlet,
+      {
+        kind: 'ready',
+        list: {
+          ...closed,
+          closed: undefined,
+          rows: list().rows.map((r) => ({ ...r, linkable: true as const })),
+        },
+        annual: true,
+      },
+      undefined,
+      undefined,
+      undefined,
+      add,
+    );
+    expect(outlet.querySelector('.bills-closed-note')).toBeNull();
+    expect(
+      outlet
+        .querySelector<HTMLButtonElement>('button[aria-label^="Collega il PDF"]')
+        ?.getAttribute('aria-disabled'),
+    ).toBeNull();
+  });
+
+  it('review M2: a bill a cavallo counted by another closed period is off, with its own line', () => {
+    const shown: BillsList = {
+      ...list(),
+      rows: list().rows.map((r) =>
+        r.id === 'b1' ? { ...r, linkable: true as const, locked: '2025-26' } : r,
+      ),
+    };
+    const href = (label: string) => `#/appartamenti/a1/conguaglio/${label}`;
+    renderBills(
+      outlet,
+      { kind: 'ready', list: shown, annual: true, conguaglioHref: href },
+      undefined,
+      undefined,
+      undefined,
+      { panel: () => document.createElement('section'), link: vi.fn() },
+    );
+    expect(texts('.bills-closed-note')).toEqual([
+      'Il conguaglio 2025-26 è chiuso: per cambiare quello che contava riaprilo dal Conguaglio 2025-26.',
+    ]);
+    expect(outlet.querySelector('.bills-closed-note a')?.getAttribute('href')).toBe(
+      '#/appartamenti/a1/conguaglio/2025-26',
+    );
+    expect(
+      outlet
+        .querySelector('button[aria-label^="Collega il PDF"]')
+        ?.getAttribute('aria-describedby'),
+    ).toBe('periodo-chiuso-2025-26');
+  });
+
+  it('plan 88: a bill just added to a closed period links to that «Conguaglio»', () => {
+    const href = (label: string) => `#/appartamenti/a1/conguaglio/${label}`;
+    renderBills(outlet, {
+      kind: 'ready',
+      list: list(),
+      annual: true,
+      conguaglioHref: href,
+      late: ['2025-26'],
+    });
+    expect(texts('.bills-closed-note')).toEqual([
+      'Il conguaglio 2025-26 è chiuso: la bolletta aggiunta conta nel suo conguaglio supplementare. Per riaprirlo: Conguaglio 2025-26.',
+    ]);
+    expect(outlet.querySelector('.bills-closed-note a')?.getAttribute('href')).toBe(
+      '#/appartamenti/a1/conguaglio/2025-26',
+    );
+  });
+
+  it('plan 88: a bill a cavallo says so, with its share of the period when counted', () => {
+    const crossing: BillsList = {
+      ...list(),
+      rows: [
+        row({ id: 'b1', crossing: { inPeriod: c(4500) }, state: 'paid' }),
+        row({ id: 'b2', crossing: {} }),
+      ],
+    };
+    renderBills(outlet, { kind: 'ready', list: crossing, annual: true });
+    expect(texts('.bill-crossing')).toEqual([
+      'A cavallo: € 45,00 in questo periodo',
+      'A cavallo con un altro periodo',
+    ]);
+  });
+
   describe('«Cartella delle bollette» (plan 78)', () => {
     const actions = (over: Partial<RentFolderActions> = {}): RentFolderActions => ({
       choices: () => Promise.resolve(['03.Bollette', 'Esempio/03.Bollette']),

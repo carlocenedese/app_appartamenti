@@ -273,3 +273,30 @@
   font-size: var(--tipo-piccolo);
   font-weight: var(--peso-normale);
 }
+
+/* Storico, a bill outside every annualità (plan 88): the row opens its details and buttons. */
+.out-of-periods-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.shell .out-of-period-row {
+  width: 100%;
+  padding: var(--spazio-8) 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.shell .out-of-period-row[aria-expanded='true'] {
+  font-weight: var(--peso-forte);
+}
+.out-of-period-detail {
+  padding: 0 0 var(--spazio-12) var(--spazio-16);
+}
+.out-of-period-actions {
+  display: flex;
+  gap: var(--spazio-8);
+}

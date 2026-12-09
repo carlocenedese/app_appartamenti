@@ -194,28 +194,35 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
   });
 }
 
+/**
+ * «Collega il PDF» of a bill (plan 87; plan 88 in Storico too): the system dialog, then the
+ * link, its outcome in the toast.
+ */
+export function pickAndLink(
+  actions: Pick<BillAddActions, 'link' | 'toast' | 'reload'>,
+  pick: NonNullable<BillAddActions['pick']>,
+): (row: Pick<BillRow, 'id'>) => void {
+  return (row) => {
+    void pick()
+      .then(async (picked) => {
+        if (picked === null) return;
+        if (picked === undefined) {
+          actions.toast(UNREAD);
+          return;
+        }
+        const outcome = await actions.link(row.id, picked);
+        actions.toast(outcome.text);
+        if (outcome.ok) actions.reload();
+      })
+      .catch(() => actions.toast('Non è stato possibile salvare. Riprova tra poco.'));
+  };
+}
+
 /** What «Bollette» needs: the panel, and «Collega il PDF» when a PDF can be picked. */
 export function billsAdd(actions: BillAddActions): BillsAdd {
   const { pick } = actions;
   return {
     panel: (onClose) => panelOf(actions, onClose),
-    ...(pick === undefined
-      ? {}
-      : {
-          link: (row: BillRow) => {
-            void pick()
-              .then(async (picked) => {
-                if (picked === null) return;
-                if (picked === undefined) {
-                  actions.toast(UNREAD);
-                  return;
-                }
-                const outcome = await actions.link(row.id, picked);
-                actions.toast(outcome.text);
-                if (outcome.ok) actions.reload();
-              })
-              .catch(() => actions.toast('Non è stato possibile salvare. Riprova tra poco.'));
-          },
-        }),
+    ...(pick === undefined ? {} : { link: pickAndLink(actions, pick) }),
   };
 }

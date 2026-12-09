@@ -16,6 +16,7 @@ import {
   MovementClassSchema,
   PaymentSchema,
   TransferSchema,
+  annualitaFolders,
   billPdf,
   cancelAutomaticClass,
   cancelAutomaticMatch,
@@ -37,6 +38,8 @@ import {
   undoTargetOf,
   writesBlocked,
 } from '@bollette/core';
+import { closedLocks, findLock } from './closed-lock';
+import { closedNote, lockId, lockedButton } from './closed-note';
 import type { Operation, TransferPurpose, UndoRefusal } from '@bollette/core';
 import type { Store } from '@bollette/core';
 import { localTime } from './folder-status';
@@ -217,6 +220,11 @@ export interface RecentOperation {
    * its purpose: «Cambia lo scopo» (R-G9), also after Robin tied its other movement to it.
    */
   transfer?: { id: string; purpose: TransferPurpose };
+  /**
+   * Review I3 (answer 7 of user1): «Annulla» is off, the operation changed a record a live
+   * closing counted; the closing, for its line.
+   */
+  locked?: { apartmentId: string; apartmentName: string; label: string };
 }
 
 /** The operations «Mostra altre» adds each time. */
@@ -244,6 +252,22 @@ export async function recentOperations(
   );
   const { operations } = await readJournal(store);
   const latest = latestOperationByPath(operations);
+  const locks = await closedLocks(store);
+  const lockFor = (operation: (typeof operations)[number]): RecentOperation['locked'] => {
+    for (const change of operation.changes) {
+      const match = /^_app\/dati\/([^/]+)\/([^/]+)\.json$/.exec(change.path);
+      const lock =
+        match === null ? undefined : findLock(locks, undefined, `${match[1]}/${match[2]}`);
+      // Only an operation up to the closing: one after it was accepted by the core (a payment or
+      // a match of an item still waiting), and its undo is too.
+      // shortcut: the clocks of two computers can differ by a little around the closing.
+      if (lock !== undefined && Date.parse(operation.at) <= Date.parse(lock.closedAt)) {
+        const name = apartments.find((a) => a.id === lock.apartmentId)?.name ?? '';
+        return { apartmentId: lock.apartmentId, apartmentName: name, label: lock.label };
+      }
+    }
+    return undefined;
+  };
   // Newest first: the first row of a transfer is the one that offers its purpose.
   const purposeShown = new Set<string>();
   return [...operations]
@@ -264,7 +288,9 @@ export async function recentOperations(
       const automatic = AUTO.has(operation.kind) || RECONCILE_RUNS.has(operation.kind);
       const written = RECONCILE_AUTO.get(operation.kind);
       const ids = operation.changes.map((c) => (c.after as { id?: string } | undefined)?.id);
+      const locked = lockFor(operation);
       return {
+        ...(locked === undefined ? {} : { locked }),
         id: operation.id,
         at: operation.at,
         who: users.find((user) => user.id === operation.profileId)?.name ?? "Un'altra persona",
@@ -330,6 +356,8 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
 
 export type UndoAutomaticResult =
   | 'undone'
+  /** Plan 88: undone, the PDF back in Da_smistare; its copies for other lease years stay. */
+  | 'undone-copies-left'
   /** Undone, but the PDF could not go back to Da_smistare (moved by hand, or a file is there). */
   | 'undone-not-moved'
   /** Undone; the PDF stayed in its folder and an empty file of its name is left in Da_smistare. */
@@ -668,11 +696,17 @@ export async function undoAutomatic(
     // Only the PDF Robin filed goes back, never a file that had its name first (R502): read and
     // moved in one step (plan 80).
     const moved = await store.moveFiled(filed, inbox, fileHash);
-    if (moved === 'moved') return 'undone';
+    // Plan 88: Robin never deletes, so the copies of a bill a cavallo stay where they are.
+    const copies =
+      bill.folder !== undefined &&
+      annualitaFolders(bill.periodStart, bill.periodEnd, apartment.annualitaStart).length > 1;
+    if (moved === 'moved') return copies ? 'undone-copies-left' : 'undone';
     // Not its PDF there, or nothing, or (R502) another file at the place a bill recorded before
     // plan 80 names: the PDF may never have left Da_smistare.
     if (moved === 'not-the-file' || moved === 'missing' || moved === 'file-exists') {
-      return (await holdsFile(store, inbox, fileHash)) ? 'undone' : 'undone-not-moved';
+      if (!(await holdsFile(store, inbox, fileHash))) return 'undone-not-moved';
+      // Review M6: back in Da_smistare already; its copies stay all the same.
+      return copies ? 'undone-copies-left' : 'undone';
     }
     return moved === 'reserved-left' ? 'undone-empty-left' : 'undone-not-moved';
   } catch {
@@ -742,12 +776,16 @@ export interface NotificationsInput {
   toast: (text: string) => void;
   /** Draws the page again with more operations; absent: they are all here. */
   onMore?: () => void;
+  /** Review I3: the address of «Conguaglio» of an apartment on a period, for a closed one. */
+  conguaglioHref?: (apartmentId: string, label: string) => string;
   /** Where the updates of the app go (inside the app only). */
   updates?: HTMLElement;
 }
 
 const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   undone: 'Registrazione annullata: il PDF è tornato in Da_smistare.',
+  'undone-copies-left':
+    'Registrazione annullata: il PDF è tornato in Da_smistare. Le sue copie nelle cartelle delle altre annualità, se ci sono, restano: toglile tu se non servono.',
   'undone-not-moved':
     'Registrazione annullata. Il PDF non è tornato in Da_smistare da solo: spostalo tu.',
   'undone-run': 'Annullato: i movimenti tornano in Da rivedere.',
@@ -759,7 +797,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-new': 'Annullato: la voce non c’è più.',
   'undone-dismiss': 'Annullato: il documento torna in Da rivedere.',
   'undone-bill':
-    'Annullato. La copia del PDF fatta da Robin, se c’era, resta nella cartella delle bollette: toglila tu se non serve.',
+    'Annullato. Le copie del PDF fatte da Robin, se c’erano, restano nella cartella delle bollette: toglile tu se non servono.',
   'undone-transfer': 'Annullato: la restituzione non c’è più.',
   'undone-giro': 'Annullato: il giroconto torna in Da rivedere.',
   'undone-purpose': 'Annullato: il giroconto ha di nuovo lo scopo di prima.',
@@ -871,6 +909,23 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
     section.append(el('p', 'muted', 'Ancora nessuna modifica.'));
   } else {
     const list = el('ul', 'list');
+    // Review I3: the line of each closed period whose «Annulla» is off, once.
+    const seen = new Set<string>();
+    for (const op of input.operations) {
+      const lock = op.undoable ? op.locked : undefined;
+      if (lock === undefined || seen.has(lockId(lock.label, lock.apartmentId))) continue;
+      seen.add(lockId(lock.label, lock.apartmentId));
+      const href = input.conguaglioHref;
+      section.append(
+        closedNote(
+          lock.label,
+          'notifications-closed-note',
+          href === undefined ? undefined : (label) => href(lock.apartmentId, label),
+          false,
+          { id: lock.apartmentId, name: lock.apartmentName },
+        ),
+      );
+    }
     for (const op of input.operations) {
       const row = el('li', 'list-row log-row');
       const body = el('span', 'list-text');
@@ -913,7 +968,11 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
             },
           );
         });
-        row.append(undo);
+        row.append(
+          op.locked === undefined
+            ? undo
+            : lockedButton(undo, op.locked.label, op.locked.apartmentId),
+        );
       }
       const { onPurpose } = input;
       if (op.transfer !== undefined && onPurpose !== undefined) {

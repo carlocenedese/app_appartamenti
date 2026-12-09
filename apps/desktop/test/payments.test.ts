@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PaymentSchema, loadAll } from '@bollette/core';
+import { PaymentSchema, closePeriod, loadAll } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
+import { apartmentPeriods } from '../src/bills-data';
 import { DEMO_TODAY } from '../src/demo-data';
 import { recentOperations, undoAutomatic, undoWrote } from '../src/notifications';
 import { correctRent, detachRent, loadPayments, registerPayment } from '../src/payment-data';
@@ -229,5 +230,80 @@ describe('the panels (plan 66)', () => {
     // Without a folder: nothing to open.
     renderTenant(outlet, { kind: 'ready', page: page.page });
     expect(outlet.querySelector('button.month-tile')).toBeNull();
+  });
+});
+
+describe('review I3: a payment a closing counted is read only (answer 7 of user1)', () => {
+  it('locks it by the closing, as the core refuses it; a new one stays free', async () => {
+    const t = await openTrialFolder();
+    const { payments } = await read(t);
+    const [p] = payments;
+    if (p === undefined) throw new Error('no payment');
+    const period = (await apartmentPeriods(t.store, FLAT)).find(
+      (x) => x.from <= p.month && x.to >= p.month,
+    );
+    if (period === undefined) throw new Error('no period');
+    const closed = await closePeriod(
+      t.store,
+      { apartmentId: FLAT, periodLabel: period.label },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    expect(closed.status).toBe('closed');
+    const after = (await read(t)).payments.find((x) => x.id === p.id);
+    expect(after?.locked).toBe(period.label);
+    // The core refuses it: the screen turns it off before the panel.
+    expect((await detachRent(ioOf(t), p, 'non suo')).text).toBe(
+      'Uno dei mesi è in un conguaglio chiuso: riapri il periodo prima di cambiare questo pagamento.',
+    );
+    // On the page of the tenant: the tile is off, with the line to «Conguaglio».
+    const outlet = document.createElement('div');
+    document.body.append(outlet);
+    const page = await loadTenantPage(t.store, { apartmentId: FLAT, tenantId: p.tenantId, today });
+    if (page.status !== 'loaded') throw new Error(page.status);
+    const href = (label: string) => `#/conguaglio/${label}`;
+    renderTenant(outlet, {
+      kind: 'ready',
+      page: page.page,
+      payments: {
+        ...(await read(t)),
+        today,
+        conguaglioHref: href,
+        actions: {
+          register: vi.fn(),
+          correct: vi.fn(),
+          detach: vi.fn(),
+          toast: vi.fn(),
+          reload: vi.fn(),
+        },
+      },
+    });
+    const locked = outlet.querySelectorAll<HTMLElement>('button.month-tile[aria-disabled="true"]');
+    expect(locked.length).toBeGreaterThan(0);
+    expect(locked[0]?.getAttribute('aria-describedby')).toBe(`periodo-chiuso-${period.label}`);
+    expect(outlet.querySelector(`#periodo-chiuso-${period.label}`)?.textContent).toBe(
+      `Il conguaglio ${period.label} è chiuso: per cambiare quello che contava riaprilo dal Conguaglio ${period.label}.`,
+    );
+    expect(outlet.querySelector(`#periodo-chiuso-${period.label} a`)?.getAttribute('href')).toBe(
+      `#/conguaglio/${period.label}`,
+    );
+    (locked[0] as HTMLElement).click();
+    expect(outlet.querySelector('#pagamento-motivo')).toBeNull();
+    // «Registra un pagamento» stays: the core accepts a new payment in a closed month.
+    expect(
+      (
+        await registerPayment(
+          ioOf(t),
+          FLAT,
+          { tenantId: p.tenantId, date: today, amount: 1000 as Cents, forMonth: p.month },
+          today,
+        )
+      ).ok,
+    ).toBe(true);
+    const register = [...outlet.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Registra un pagamento',
+    );
+    expect(register?.getAttribute('aria-disabled')).toBeNull();
   });
 });

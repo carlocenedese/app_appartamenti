@@ -53,7 +53,7 @@ App desktop multipiattaforma (Mac e Windows) per organizzare le bollette e le sp
 
 - Se una bolletta modifica un'annualità già chiusa, l'app avvisa e mostra di quanto cambia il conguaglio di ciascun inquilino; la riapertura avviene solo con conferma.
 - Ogni riapertura viene registrata in uno storico con data e motivo.
-- L'Excel precedente viene conservato come versione, non sovrascritto.
+- L'Excel precedente viene conservato come versione in `_app/excel_versioni/`, poi il nuovo prende il suo posto (R516).
 
 ## 7. Estrazione dei dati dai PDF
 
@@ -247,7 +247,7 @@ App Bollette/                     (cartella condivisa tra user1 e user2)
 - Nomi dei file: `AAAA-MM-GG_Tipo_Fornitore_Periodo.pdf` con la data di emissione, per esempio `2026-04-13_Elettricita_Hera_2026-03.pdf`. Niente accenti né caratteri vietati su Windows, nomi brevi (limite di lunghezza dei percorsi su Windows), suffisso numerico se due nomi coincidono. Il nome originale resta nel record.
 - Struttura per annualità (decisione del 5 novembre 2026): dentro ogni appartamento c'è una cartella per ogni annualità, e dentro l'annualità una sottocartella per ogni tipologia (elettricità, gas, acqua, internet, rifiuti, condominio, altro) e la cartella Excel. Le cartelle Da\_smistare e Contratti stanno a livello di appartamento, perché l'annualità di un documento si conosce solo dopo averlo letto. L'app assegna il file all'annualità dai mesi del periodo. Una bolletta a cavallo tra due annualità viene salvata in una copia per ciascuna annualità, e il calcolo resta a mesi interi. Excel: due file per annualità e appartamento, quello per gli inquilini nella cartella Excel dell'annualità e quello dei proprietari (condominio, banca, saldo tra conti) in Riservato\_proprietari.
 - Registro delle modifiche, ispirato ai messaggi di commit di GitHub: ogni operazione scrive un file piccolo in `journal/` (data e ora, utente, riassunto, elenco di file aggiunti, spostati o rinominati, righe dell'Excel cambiate, conguagli prima e dopo, motivo). `CHANGELOG.md` è generato da quei file, in ordine cronologico, leggibile da chiunque. Un file per operazione evita i conflitti di Dropbox quando due persone lavorano insieme.
-- Non si usa Git vero: le cartelle .git dentro Dropbox si corrompono facilmente. Ogni generazione dell'Excel viene salvata in `excel_versioni/`, e l'app mostra la differenza rispetto alla versione precedente.
+- Non si usa Git vero: le cartelle .git dentro Dropbox si corrompono facilmente. Quando Robin rifà un Excel di conguaglio (inquilini o proprietari) e uno con lo stesso nome c'è già, il vecchio viene salvato in `_app/excel_versioni/<appartamento>/<periodo>/` prima che il nuovo prenda il suo posto; le versioni non si cancellano mai (R516). La differenza rispetto alla versione precedente e un elenco delle versioni nell'app non ci sono ancora.
 - Le vecchie cartelle (per esempio 07.Bollette 24-25 e 08.Bollette 25-26) si importano una sola volta per copia; gli originali non vengono toccati.
 - Da verificare: che Dropbox consenta di creare un link di sola visualizzazione per una sottocartella (per esempio 2025-26/Elettricita) di una cartella già condivisa tra i proprietari. Gli inquilini ricevono solo i link alle sottocartelle di tipologia; la cartella Condivisa\_inquilini non esiste più.
 
