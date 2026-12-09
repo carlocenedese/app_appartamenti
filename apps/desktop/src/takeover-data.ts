@@ -15,11 +15,9 @@ import {
   loadAll,
   loadDepositReturn,
   recordTakeover,
-  saveTenant,
-  undoOperation,
   writesBlocked,
 } from '@bollette/core';
-import type { Cents, ISODate, Operation, Store, YearMonth } from '@bollette/core';
+import type { Cents, ISODate, Store, YearMonth } from '@bollette/core';
 import { CATEGORIES } from './bills';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { monthName } from './view-util';
@@ -223,48 +221,30 @@ export interface TakeoverForm {
 const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
 
 /**
- * Writes the new person (if one) and the takeover. A refusal, or an error before anything of the
- * takeover is written, takes the person back; another error could have written part of it, so
- * nothing is touched and the person is told.
+ * Writes the takeover, with the new person if one, in one operation of the core (plan 82): a
+ * refusal writes nothing, and the undo takes the new person away too. An error once the write
+ * started could have written part of it, so the person is told to look.
  */
 export async function registerTakeover(
   io: SettlementIo,
   form: TakeoverForm,
 ): Promise<ActionOutcome> {
   const { store, profileId, clock, newId } = io;
-  let made: Operation | undefined;
   let writing = false;
-  const no = async (text: string): Promise<ActionOutcome> => {
-    if (made === undefined) return { ok: false, text };
-    try {
-      await undoOperation(store, made.id, profileId, clock, newId);
-      return { ok: false, text };
-    } catch {
-      return { ok: false, text: `${text} Il nome nuovo resta fra le persone conosciute.` };
-    }
-  };
+  const no = (text: string): ActionOutcome => ({ ok: false, text });
   try {
-    if (await writesBlocked(store)) return await no(CHECK);
+    if (await writesBlocked(store)) return no(CHECK);
     // Recorded since the page was drawn: the core would add a second one.
     const contracts = (await loadAll(store, 'contract', ContractSchema)).records;
     if (
       contracts.some((c) => c.takeovers?.some((t) => t.outTenancyId === form.outTenancyId) === true)
     ) {
-      return await no('Un subentro per questa presenza c’è già: ricarica la pagina.');
+      return no('Un subentro per questa presenza c’è già: ricarica la pagina.');
     }
-    let tenantId: string;
-    if ('tenantId' in form.who) tenantId = form.who.tenantId;
-    else {
-      const { name } = form.who;
-      const key = (text: string): string => text.trim().toLocaleLowerCase('it');
-      const known = (await loadAll(store, 'tenant', TenantSchema)).records;
-      if (known.some((t) => key(t.name) === key(name))) {
-        return await no('C’è già una persona con questo nome: sceglila dall’elenco.');
-      }
-      tenantId = newId();
-      writing = true;
-      made = await saveTenant(store, { id: tenantId, name }, profileId, clock, newId);
-    }
+    const person =
+      'tenantId' in form.who
+        ? { tenantId: form.who.tenantId }
+        : { tenantId: newId(), newTenant: { name: form.who.name } };
     writing = true;
     const result = await recordTakeover(
       store,
@@ -273,7 +253,7 @@ export async function registerTakeover(
         lastMonth: form.lastMonth,
         incoming: {
           id: newId(),
-          tenantId,
+          ...person,
           monthlyRent: form.rent,
           monthlyForfait: form.forfait,
           ...(form.deposit === undefined ? {} : { expectedDeposit: form.deposit }),
@@ -293,6 +273,7 @@ export async function registerTakeover(
         'no-contract': 'La presenza non è in un solo contratto: il subentro non si può registrare.',
         'end-required': 'Scegli l’ultimo mese di chi entra.',
         'same-tenant': 'Chi entra è la stessa persona che esce.',
+        'name-taken': 'C’è già una persona con questo nome: sceglila dall’elenco.',
         'beds-conflict':
           result.code === 'tenant-overlap'
             ? `Chi entra ha già un posto in questo appartamento${month}.`
@@ -300,9 +281,7 @@ export async function registerTakeover(
         'has-recoveries':
           'Una spesa da recuperare è divisa anche con chi esce, in un periodo in cui non ci sarebbe più: va prima cambiata la spesa.',
       };
-      return await no(
-        texts[result.reason] ?? 'Controlla i mesi e gli importi: Robin non può salvarli.',
-      );
+      return no(texts[result.reason] ?? 'Controlla i mesi e gli importi: Robin non può salvarli.');
     }
     return {
       ok: true,

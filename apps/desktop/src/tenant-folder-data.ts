@@ -10,13 +10,16 @@ import {
   TenancySchema,
   TenantFolderSchema,
   TenantSchema,
+  isArchived,
   isFileAccessError,
   loadAll,
   leaseYearFolder,
+  moduleFileOf,
   personFolder,
   saveRentFolder,
 } from '@bollette/core';
 import type {
+  Apartment,
   FolderWriteResult,
   ISODate,
   ModuleKind,
@@ -48,10 +51,7 @@ const INQUILINI = /^(\d+\s*\.\s*)?inquilini$/i;
 const RENT = /affitt|contratt/i;
 
 /** Where the owners keep the rents of an apartment (plan 74), if chosen. */
-async function rentFolderOf(
-  store: SettlementIo['store'],
-  apartmentId: string,
-): Promise<string | undefined> {
+async function rentFolderOf(store: Store, apartmentId: string): Promise<string | undefined> {
   return (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records.find(
     (t) => t.id === apartmentId,
   )?.rentFolder;
@@ -362,4 +362,56 @@ export async function markSigned(
     ok: true,
     text: on === null ? 'Tolto: modulo firmato ricevuto.' : 'Segnato: modulo firmato ricevuto.',
   };
+}
+
+/** What the folders say of a stay (plan 82, #15): its forms, and the contract of its year. */
+export interface StayDocuments {
+  forms: FormLine[];
+  /** A contract file in `<anno>/Contratto` of the rent folder; absent: not known (no rent folder, unreadable). */
+  contractFile?: boolean;
+}
+
+/**
+ * The documents of each live stay of `stays` that has a folder Robin can read, by stay id. Read
+ * only. A stay without a folder, or with one that cannot be read, is left out: nothing is said of it
+ * (R497, R499).
+ */
+export async function stayDocuments(
+  store: Store,
+  apartment: Pick<Apartment, 'id' | 'annualitaStart'>,
+  stays: readonly Tenancy[],
+): Promise<Map<string, StayDocuments>> {
+  const records = (await loadAll(store, 'tenantFolder', TenantFolderSchema)).records;
+  const rent = await rentFolderOf(store, apartment.id);
+  const years = new Map<string, Promise<boolean | undefined>>();
+  const contractIn = (year: string): Promise<boolean | undefined> => {
+    const dir = `${rent ?? ''}/${year}`;
+    const found =
+      years.get(year) ??
+      store.list(`${dir}/Contratto`).then(
+        // A folder not there lists empty: no contract yet.
+        (names) => names.some((n) => !isArchived(n) && moduleFileOf(n)?.kind === 'contratto'),
+        () => undefined,
+      );
+    years.set(year, found);
+    return found;
+  };
+  const out = new Map<string, StayDocuments>();
+  for (const stay of stays) {
+    const record = records.find((r) => r.id === stay.id);
+    if (record === undefined || stay.deleted === true) continue;
+    // A folder not there or not readable says nothing (R499).
+    const names =
+      'listFolders' in store
+        ? await namesOnDisk(store as SettlementIo['store'], record.path)
+        : await store.list(record.path).catch(() => undefined);
+    if (names === undefined) continue;
+    const contractFile =
+      rent === undefined ? undefined : await contractIn(leaseYearFolder(apartment, stay.from));
+    out.set(stay.id, {
+      forms: formLines(names, record),
+      ...(contractFile === undefined ? {} : { contractFile }),
+    });
+  }
+  return out;
 }

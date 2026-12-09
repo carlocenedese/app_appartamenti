@@ -169,17 +169,60 @@ describe('changing an apartment after it was made (plan 69)', () => {
     });
   });
 
-  it('refuses two rooms with one name, and an emptied address or condominium year', async () => {
+  it('refuses two rooms with one name', async () => {
     const { t, id } = await withFlat();
     expect(await saveApartmentEdit(io(t), id, edit({ rooms: ['camera 1', 'Camera 1'] }))).toEqual({
       ok: false,
       text: 'Due camere hanno lo stesso nome: cambiane uno.',
     });
-    const noAddress = edit();
-    delete noAddress.address;
-    expect(await saveApartmentEdit(io(t), id, noAddress)).toEqual({
+  });
+
+  it('takes an emptied address or condominium year away (plan 82, #27)', async () => {
+    const { t, id } = await withFlat();
+    expect((await saveApartmentEdit(io(t), id, edit({ condoStartMonth: 5 }))).ok).toBe(true);
+    expect((await editChoices(t.store, id))?.apartment).toMatchObject({
+      address: 'Indirizzo vecchio',
+      condoStartMonth: 5,
+    });
+    const emptied = edit();
+    delete emptied.address;
+    expect(await saveApartmentEdit(io(t), id, emptied)).toEqual({
+      ok: true,
+      text: 'Modifiche salvate. Si annullano da Notifiche.',
+    });
+    const after = (await editChoices(t.store, id))?.apartment;
+    expect(after).not.toHaveProperty('address');
+    expect(after).not.toHaveProperty('condoStartMonth');
+    const [op] = (await recentOperations(t.store, 1)).filter((o) => o.undoable);
+    expect(undoWrote(await undoAutomatic(t.store, op?.id ?? '', io(t)))).toBe(true);
+    expect((await editChoices(t.store, id))?.apartment).toMatchObject({
+      address: 'Indirizzo vecchio',
+      condoStartMonth: 5,
+    });
+  });
+
+  it('keeps the condominium year while condominium instalments use it', async () => {
+    const { t, id } = await withFlat();
+    expect((await saveApartmentEdit(io(t), id, edit({ condoStartMonth: 5 }))).ok).toBe(true);
+    await t.store.writeJsonAtomic('_app/dati/instalment/rata-1.json', {
+      id: 'rata-1',
+      v: 1,
+      rev: 1,
+      apartmentId: id,
+      kind: 'condominio',
+      esercizio: '2026-27',
+      rateIndex: 1,
+      rateCount: 4,
+      dueDate: '2026-06-30',
+      coversFrom: '2026-05',
+      coversTo: '2026-07',
+      rata: 30000,
+      quotaProprieta: 0,
+      conguaglioPrec: 0,
+    });
+    expect(await saveApartmentEdit(io(t), id, edit())).toEqual({
       ok: false,
-      text: 'Per ora l’indirizzo non si toglie: scrivine uno nuovo.',
+      text: 'L’esercizio del condominio non si toglie: le rate del condominio lo usano.',
     });
   });
 

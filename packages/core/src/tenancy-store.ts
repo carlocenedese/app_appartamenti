@@ -39,6 +39,9 @@ export type TenancyRefusal =
   | 'same-tenant'
   | 'no-contract'
   | 'tenancy-exists'
+  /** Plan 82: `incoming.newTenant` with the id of a live tenant, or the name of one. */
+  | 'tenant-exists'
+  | 'name-taken'
   | 'end-required'
   | 'beds-conflict'
   | 'has-recoveries'
@@ -87,6 +90,11 @@ export interface TakeoverInput {
      * 4 December 2026): required when who leaves has an exit already written.
      */
     to?: YearMonth;
+    /**
+     * Plan 82 (#18): a new person, created as the tenant `tenantId` in the same operation, so
+     * the undo of the takeover takes them away too.
+     */
+    newTenant?: { name: string };
   };
 }
 
@@ -99,6 +107,7 @@ async function loadState(store: Store) {
     recoveries: (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records,
     apartments: (await loadAll(store, 'apartment', ApartmentSchema)).records,
     tenants: (await loadAll(store, 'tenant', TenantSchema)).records,
+    allTenants: (await loadAll(store, 'tenant', TenantSchema, all)).records,
     tenancies: (await loadAll(store, 'tenancy', TenancySchema, all)).records,
     contracts: (await loadAll(store, 'contract', ContractSchema, all)).records,
   };
@@ -391,7 +400,8 @@ export async function endTenancy(
  * this order: `inconsistent-store`; `unknown-tenancy`; `invalid-tenancy` (`lastMonth` before the
  * start or after the end of the outgoing tenancy, an incoming id, end or amount not valid);
  * `end-required` (the outgoing tenancy has an end and the incoming one none);
- * `unknown-tenant`; `same-tenant`; `no-contract` (the outgoing tenancy is not in exactly one live
+ * `unknown-tenant`, or with `incoming.newTenant` (plan 82: the person is written in the same
+ * operation) `invalid-tenancy` for an empty name, `tenant-exists`, `name-taken` (case aside); `same-tenant`; `no-contract` (the outgoing tenancy is not in exactly one live
  * contract; or the incoming tenancy would start after the contract's end: `invalid-tenancy`);
  * `tenancy-exists` (the incoming id is a live tenancy); `beds-conflict`; `has-recoveries` (as
  * `endTenancy`). The incoming tenancy gets the room of the outgoing one (question 10 of the design).
@@ -450,7 +460,24 @@ export async function recordTakeover(
     return refuse('invalid-tenancy');
   }
   if (out.to !== undefined && incoming.to === undefined) return refuse('end-required');
-  if (!state.tenants.some((t) => t.id === incoming.tenantId)) return refuse('unknown-tenant');
+  const name = incoming.newTenant?.name.trim();
+  const tenantBefore = state.allTenants.find((t) => t.id === incoming.tenantId);
+  const person =
+    name === undefined
+      ? undefined
+      : TenantSchema.safeParse({ v: 1, rev: 1, id: incoming.tenantId, name });
+  if (person?.success === false || (person !== undefined && !ID.test(incoming.tenantId))) {
+    return refuse('invalid-tenancy');
+  }
+  if (person !== undefined) {
+    if (isLive(tenantBefore)) return refuse('tenant-exists');
+    const key = (text: string): string => text.trim().toLocaleLowerCase('it');
+    if (state.tenants.some((t) => key(t.name) === key(person.data.name))) {
+      return refuse('name-taken');
+    }
+  } else if (!state.tenants.some((t) => t.id === incoming.tenantId)) {
+    return refuse('unknown-tenant');
+  }
   if (incoming.tenantId === out.tenantId) return refuse('same-tenant');
   if (contract === undefined || contracts.length > 1) return refuse('no-contract');
   // The incoming tenancy must start inside the contract it joins.
@@ -483,6 +510,15 @@ export async function recordTakeover(
       ...(out.to === input.lastMonth
         ? []
         : [{ path: recordPath('tenancy', out.id), before: out, after: ended }]),
+      ...(person === undefined
+        ? []
+        : [
+            {
+              path: recordPath('tenant', person.data.id),
+              before: tenantBefore,
+              after: person.data,
+            },
+          ]),
       { path: recordPath('tenancy', record.id), before: stored, after: record },
       { path: recordPath('contract', contract.id), before: contract, after },
     ],

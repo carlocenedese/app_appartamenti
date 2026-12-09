@@ -17,6 +17,14 @@
 .shell .tenants-table td {
   white-space: nowrap;
 }
+/* The icon columns are narrower, so the column «Documenti» (plan 82) fits at 1280 (R498). */
+.shell .tenants-table th.state,
+.shell .tenants-table td.state,
+.shell .tenants-table th:last-child,
+.shell .tenants-table td.action {
+  padding-right: var(--spazio-8);
+  padding-left: var(--spazio-8);
+}
 .tenant-cell {
   display: flex;
   align-items: center;

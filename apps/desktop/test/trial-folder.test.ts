@@ -101,7 +101,7 @@ describe('the trial folder of the browser (plan 45)', () => {
     expect(loaded(await loadPayables(t.store, { today })).rows.map(key)).toEqual(
       loaded(demoPayables()).rows.map(key),
     );
-  });
+  }, 30_000); // reads every screen of the trial folder: past 5 s on slow CI runners
 
   it('at the opening registers one bill and matches one debit by itself', async () => {
     const t = await openTrialFolder();

@@ -88,6 +88,7 @@ describe('renderTenants', () => {
       'Presenza',
       'Affitto + forfait',
       'Caparra',
+      'Documenti',
       'Note',
       'Apri',
     ]);
@@ -111,12 +112,12 @@ describe('renderTenants', () => {
         td.textContent?.replace(/\u00a0/g, ' '),
       );
     expect(rows.map(cells)).toEqual([
-      ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 500,00versata 22/09/2025', '—'],
-      ['', 'da dic 2025', '€ 450,00 + € 30,00', '€ 500,00attesa, non versata', '2 note'],
-      ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 500,00da restituire', '1 nota'],
+      ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 500,00versata 22/09/2025', '—', '—'],
+      ['', 'da dic 2025', '€ 450,00 + € 30,00', '€ 500,00attesa, non versata', '—', '2 note'],
+      ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 500,00da restituire', '—', '1 nota'],
       // A deposit to set is up to the person: the triangle, with its word under it.
-      ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', 'non impostata', '—'],
-      ['—', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 200,00attesa € 500,00', '—'],
+      ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', 'non impostata', '—', '—'],
+      ['—', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 200,00attesa € 500,00', '—', '—'],
     ]);
     expect(texts('.page-note')[0]).toMatch(/^Dati personali/);
     // The row opens the page of its tenant, by the link of the name.
@@ -134,28 +135,55 @@ describe('renderTenants', () => {
     expect(unset?.getAttribute('aria-hidden')).toBe('true');
     // «Cessionario» is in order with something of its own: the soft tick, not the ring.
     expect(rows[1]?.querySelector('[role=img]')?.className).toBe('sign sign-ok-soft');
-    // One shape, one entry (signs.ts).
-    const shapes = [...outlet.querySelectorAll('.legend .legend-item > *:first-child')].map(
-      (s) => s.className,
-    );
-    expect(new Set(shapes).size).toBe(shapes.length);
+    // One shape, one entry in each legend (signs.ts); the notes of «Documenti» have none.
+    for (const legend of outlet.querySelectorAll('.legend')) {
+      const shapes = [...legend.querySelectorAll('.legend-item > *:first-child')]
+        .map((s) => s.className)
+        .filter((c) => c !== '');
+      expect(new Set(shapes).size).toBe(shapes.length);
+    }
   });
 
-  it('says a signed deposit form is missing beside the deposit (plan 75)', () => {
+  it('has a Documenti column, icon only, with the signed form missing in it (plans 75, 82)', () => {
     renderTenants(outlet, {
       kind: 'ready',
       view: {
         ...VIEW,
-        rows: [line({ unsigned: true }), line({ tenantId: 't2', name: 'Luca P.' })],
+        rows: [
+          line({ unsigned: true, documents: ['contratto'] }),
+          line({ tenantId: 't2', name: 'Luca P.', documents: ['contratto', 'registrazione'] }),
+          line({ tenantId: 't3', name: 'Anna V.', documents: [] }),
+          line({ tenantId: 't4', name: 'Irene C.' }),
+          line({
+            tenantId: 't5',
+            name: 'Sofia B.',
+            situation: 'cessionario',
+            documents: ['modulo'],
+          }),
+          line({ tenantId: 't6', name: 'Marta R.', documents: ['firmato', 'registrazione'] }),
+        ],
       },
       periods: PERIODS,
       apartmentId: 'a1',
       onPeriod: vi.fn(),
     });
-    const cells = [...outlet.querySelectorAll('tbody tr')].map((tr) => tr.textContent ?? '');
-    expect(cells[0]).toContain('firma mancante');
-    expect(cells[1]).not.toContain('modulo firmato');
-    expect(outlet.querySelector('[title="Modulo firmato mancante"]')).not.toBeNull();
+    const titles = [...outlet.querySelectorAll('tbody tr td.documents [title]')].map((n) =>
+      n.getAttribute('title'),
+    );
+    expect(titles).toEqual([
+      'Firma mancante · manca il contratto',
+      'Documenti incompleti: manca il contratto, la registrazione',
+      'Documenti a posto',
+      'Cartella non creata o non leggibile',
+      'Documenti incompleti: manca il modulo di subentro',
+      // A stay not in course: its form without the signed copy is still «Firma mancante».
+      'Firma mancante · manca la registrazione',
+    ]);
+    // Beside the deposit nothing more: the column says it.
+    expect(outlet.querySelector('tbody tr')?.textContent).not.toContain('firma mancante');
+    const legend = outlet.querySelector('#tenants-documents-legend')?.textContent ?? '';
+    expect(legend).toContain('Cessionario: il modulo è quello del subentro');
+    expect(legend).toContain('Chi esce: anche la restituzione firmata');
   });
 
   it('says when nobody is in the period and has no banner without takeovers', () => {

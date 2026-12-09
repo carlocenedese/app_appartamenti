@@ -829,7 +829,7 @@ describe('the closing against a ledger of the owner (fifth round, the gate of R3
     if (failure !== undefined)
       console.log(`C1: invariant ${String(failure.invariant)}: ${failure.detail}`);
     expect(failure).toBeUndefined();
-  });
+  }, 30_000); // replays a long sequence: past 5 s on slow CI runners
 
   it(`settled marks, reopenings and flat charges agree with the ledger, over ${String(SEEDS)} seeds`, async () => {
     const families = new Map<

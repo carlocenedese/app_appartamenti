@@ -85,6 +85,8 @@ describe('the takeover on the folder (plan 56)', () => {
     expect(await optionsOf(t, 't2')).toBeUndefined();
     const [op] = (await recentOperations(t.store)).filter((o) => o.undoable);
     expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('undone-takeover');
+    // One operation (plan 82): the undo takes the new person away too.
+    expect(await people(t)).toEqual(before);
     expect((await optionsOf(t, 't2'))?.outTenancyId).toBe(options.outTenancyId);
     expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('refused-takeover');
     expect(undoWrote('refused-takeover')).toBe(false);
@@ -157,6 +159,7 @@ describe('the takeover on the folder (plan 56)', () => {
     const t = await openTrialFolder();
     const options = await optionsOf(t, 't2');
     if (options === undefined) throw new Error('no options');
+    const people = await t.store.list('_app/dati/tenant');
     const write = t.store.writeJsonAtomic.bind(t.store);
     vi.spyOn(t.store, 'writeJsonAtomic').mockImplementation((path, value) =>
       path.includes('/tenancy/') ? Promise.reject(new Error('disk')) : write(path, value),
@@ -164,7 +167,8 @@ describe('the takeover on the folder (plan 56)', () => {
     const result = await registerTakeover(io(t), formOf(options));
     vi.restoreAllMocks();
     expect(result.text).toContain('La scrittura si è interrotta');
-    expect(await people(t)).toContain('Persona nuova');
+    // The end of who leaves is the first record of the operation: the new person is not written.
+    expect(await t.store.list('_app/dati/tenant')).toEqual(people);
   });
 
   it('undoes nothing once who comes in has a payment', async () => {

@@ -23,8 +23,11 @@ import type { TakeoverActions } from './takeover';
 import type { TakeoverData } from './takeover-data';
 import { correctionPanel, openIn, registerButton } from './payment-panel';
 import type { PaymentsInput } from './payment-panel';
+import { reminderText } from './tenant-data';
 import type { MonthTile, SettlementLine, TenantPage } from './tenant-data';
 import { button, day, el, monthName, monthOnly } from './view-util';
+
+type TenantStateReady = Extract<TenantState, { kind: 'ready' }>;
 
 /** `apartment`: for the way back while the page is not there yet. */
 export type TenantState =
@@ -42,6 +45,8 @@ export type TenantState =
       onEdit?: () => void;
       /** The folder of the latest stay and its form (plan 73); absent without a folder to write to. */
       folder?: FolderActions;
+      /** Copies the reminder (plan 82); absent: the text is shown, to copy by hand. */
+      reminder?: { copy: (text: string) => Promise<ActionOutcome>; toast: (text: string) => void };
     };
 
 /** The files with a name Robin does not know, and what can be done with each (plan 76). */
@@ -562,6 +567,199 @@ function settlements(page: TenantPage): HTMLElement[] {
   return [title, wrap];
 }
 
+/** «Un bonifico di … potrebbe essere di …» for each open proposal that names the tenant (#23). */
+function maybeTheirs(page: TenantPage): HTMLElement | undefined {
+  const found = page.reminder?.proposals ?? [];
+  if (found.length === 0) return undefined;
+  const box = el('section', 'card tenant-maybe');
+  box.setAttribute('aria-label', 'Bonifici da controllare');
+  const items = el('ul');
+  for (const p of found) {
+    items.append(
+      el(
+        'li',
+        '',
+        `Un bonifico di ${formatEuro(p.amount)} del ${day(p.date)} potrebbe essere di ${firstName(page.name)}${p.others === true ? ' o di un altro inquilino' : ''}.`,
+      ),
+    );
+  }
+  const go = el('a', '', 'Controllalo in Da rivedere');
+  go.href = routeHash({ page: 'movimenti' });
+  const end = el('p');
+  end.append(go, ' prima di preparare un sollecito.');
+  box.append(items, end);
+  return box;
+}
+
+/** The reminder to copy (#22): Robin prepares the text, the person sends it. */
+function reminderPanel(
+  page: TenantPage,
+  actions: TenantStateReady['reminder'],
+  close: () => void,
+): HTMLElement {
+  const months = page.reminder?.months ?? [];
+  const text = reminderText(page.name, months);
+  const box = el('section', 'card settle-panel tenant-reminder');
+  box.setAttribute('role', 'dialog');
+  const [only] = months;
+  const title = el(
+    'h2',
+    '',
+    `Sollecito · ${only !== undefined && months.length === 1 ? `affitto di ${monthName(only.month)}` : 'affitti non incassati'}`,
+  );
+  title.id = 'sollecito-inquilino';
+  title.tabIndex = -1;
+  box.setAttribute('aria-labelledby', title.id);
+  const area = document.createElement('textarea');
+  area.readOnly = true;
+  area.value = text;
+  area.rows = 6;
+  area.setAttribute('aria-label', 'Testo del sollecito');
+  const row = el('div', 'deposit-actions');
+  if (actions !== undefined) {
+    const copy = button('Copia il testo', () => {
+      actions.copy(text).then(
+        (out) => {
+          if (out.ok) copy.textContent = 'Testo copiato';
+          else actions.toast(out.text);
+        },
+        () => actions.toast('Non è stato possibile copiare il testo.'),
+      );
+    });
+    copy.className = 'btn btn-secondary';
+    row.append(copy);
+  }
+  const shut = button('Chiudi', close);
+  shut.className = 'btn btn-outline';
+  row.append(shut);
+  box.append(title, area, el('p', 'muted', 'Robin prepara solo il testo: l’invio lo fai tu.'), row);
+  box.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') close();
+  });
+  return box;
+}
+
+type TabId = 'pagamenti' | 'documenti' | 'note' | 'dati';
+const TABS: readonly [TabId, string][] = [
+  ['pagamenti', 'Pagamenti'],
+  ['documenti', 'Documenti'],
+  ['note', 'Note'],
+  ['dati', 'Dati'],
+];
+/** The tab chosen for each tenant, kept while Robin is open: a reload draws the same one. */
+const chosenTab = new Map<string, TabId>();
+
+/** Forgets the tabs chosen, so each test starts on «Pagamenti». */
+export function forgetChosenTabs(): void {
+  chosenTab.clear();
+}
+
+/** The tabs of the page (plan 82, #19); `select` shows one, as a click on it does. */
+function tabbed(
+  key: string,
+  panels: Record<TabId, HTMLElement[]>,
+  counts: Partial<Record<TabId, number>>,
+): { nodes: HTMLElement[]; select: (id: TabId) => void } {
+  const bar = el('div', 'tabs tenant-tabs');
+  bar.setAttribute('role', 'tablist');
+  bar.setAttribute('aria-label', 'Schede dell’inquilino');
+  const tabs = new Map<TabId, HTMLButtonElement>();
+  const boxes = new Map<TabId, HTMLElement>();
+  const select = (id: TabId): void => {
+    chosenTab.set(key, id);
+    for (const [other, tab] of tabs) {
+      const on = other === id;
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+      const box = boxes.get(other);
+      if (box !== undefined) box.hidden = !on;
+    }
+  };
+  for (const [id, label] of TABS) {
+    const n = counts[id] ?? 0;
+    const tab = button(n > 0 ? `${label} ${String(n)}` : label, () => {
+      select(id);
+      tab.focus();
+    });
+    tab.id = `scheda-${id}`;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', `pannello-${id}`);
+    tabs.set(id, tab);
+    bar.append(tab);
+    const box = el('div', 'tenant-panel');
+    box.id = `pannello-${id}`;
+    box.setAttribute('role', 'tabpanel');
+    box.setAttribute('aria-labelledby', tab.id);
+    box.append(...panels[id]);
+    boxes.set(id, box);
+  }
+  // Left and right arrows move along the tabs, as a tab list does.
+  bar.addEventListener('keydown', (event) => {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (step === 0) return;
+    const at = TABS.findIndex(([id]) => tabs.get(id) === document.activeElement);
+    const [next] = TABS[(at + step + TABS.length) % TABS.length] ?? TABS[0] ?? [];
+    if (next === undefined) return;
+    event.preventDefault();
+    select(next);
+    tabs.get(next)?.focus();
+  });
+  select(chosenTab.get(key) ?? 'pagamenti');
+  return { nodes: [bar, ...boxes.values()], select };
+}
+
+/** «Note»: the notes on the stays of the tenant, with who wrote them and when. */
+function notesTab(page: TenantPage): HTMLElement[] {
+  if (page.notes.length === 0) return [el('p', 'muted', 'Nessuna nota.')];
+  const items = el('ul', 'tenant-notes');
+  for (const note of page.notes) {
+    const item = el('li', 'card');
+    item.append(
+      el('p', '', note.text),
+      el('span', 'list-detail', `${note.by} · ${day(note.at.slice(0, 10))}`),
+    );
+    items.append(item);
+  }
+  return [items];
+}
+
+const LANGUAGES = { it: 'Italiano', en: 'Inglese' } as const;
+
+/** «Dati»: who the tenant is for the forms, as saved with «Modifica». Never an IBAN. */
+function dataTab(page: TenantPage): HTMLElement[] {
+  const { card } = page;
+  const doc = card?.idDocument;
+  const rows: [string, string | undefined][] = [
+    ['Nome', page.name],
+    ['Lingua dei moduli', page.language === undefined ? undefined : LANGUAGES[page.language]],
+    ['Codice fiscale', card?.taxCode],
+    ['Luogo di nascita', card?.birthPlace],
+    ['Data di nascita', card?.birthDate === undefined ? undefined : day(card.birthDate)],
+    ['Residenza', card?.residence],
+    [
+      'Documento',
+      doc === undefined
+        ? undefined
+        : [
+            doc.number,
+            doc.issuer === undefined ? undefined : `rilasciato da ${doc.issuer}`,
+            doc.issuedOn === undefined ? undefined : `il ${day(doc.issuedOn)}`,
+            doc.expiresOn === undefined ? undefined : `scade il ${day(doc.expiresOn)}`,
+          ]
+            .filter((part) => part !== undefined)
+            .join(', '),
+    ],
+  ];
+  const list = el('dl', 'statement tenant-data');
+  for (const [label, value] of rows) {
+    if (value === undefined) continue;
+    const row = el('div', 'statement-line');
+    row.append(el('dt', '', label), el('dd', '', value));
+    list.append(row);
+  }
+  return [list, el('p', 'muted', 'Si cambiano con «Modifica».')];
+}
+
 /** Draws the page into `outlet`, replacing what was there. */
 export function renderTenant(outlet: HTMLElement, state: TenantState): void {
   outlet.classList.add('tenant');
@@ -603,10 +801,23 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
     return;
   }
   const { page } = state;
-  const parts: HTMLElement[] = [
-    crumbs(page.apartmentId, page.apartmentName, page.name),
-    head(page, state.onEdit),
-  ];
+  const top = head(page, state.onEdit);
+  const parts: HTMLElement[] = [crumbs(page.apartmentId, page.apartmentName, page.name), top];
+  if ((page.reminder?.months.length ?? 0) > 0) {
+    const slot = el('div', 'payables-slot');
+    const open = button('Prepara messaggio', () =>
+      openIn(slot, open, (close) => reminderPanel(page, state.reminder, close)),
+    );
+    open.className = 'btn btn-outline btn-small';
+    top.append(open);
+    parts.push(slot);
+  }
+  const maybe = maybeTheirs(page);
+  if (maybe !== undefined) parts.push(maybe);
+  // Filled once the tabs are drawn, below the box that leads to them.
+  const toTab: { select?: (id: TabId) => void } = {};
+  const takeover =
+    state.takeover === undefined ? [] : takeoverCards(state.takeover.data, state.takeover.actions);
   if (page.exitTotal !== undefined && page.exit !== undefined) {
     const box = el('section', 'card tenant-exit');
     box.setAttribute('aria-label', "All'uscita");
@@ -622,12 +833,31 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
         `${page.exitTotal < 0 ? `da ricevere da ${first}` : `da bonificare ${toWhom(first)}`}, secondo il prospetto della caparra a oggi. Altre trattenute si aggiungono nel prospetto.`,
       ),
     );
+    const statement = takeover.find((card) => card.classList.contains('deposit'));
+    if (statement !== undefined) {
+      const see = button('Vedi il prospetto', () => {
+        toTab.select?.('pagamenti');
+        statement.querySelector<HTMLElement>('h2')?.focus();
+      });
+      see.className = 'btn btn-outline btn-small';
+      box.append(see);
+    }
     parts.push(box);
   }
-  if (state.folder !== undefined) parts.push(folderCard(state.folder));
-  parts.push(months(page, state.payments), ...settlements(page));
-  if (state.takeover !== undefined) {
-    parts.push(...takeoverCards(state.takeover.data, state.takeover.actions));
-  }
+  const tabs = tabbed(
+    `${page.apartmentId}/${page.tenantId}`,
+    {
+      pagamenti: [months(page, state.payments), ...settlements(page), ...takeover],
+      documenti:
+        state.folder === undefined
+          ? [el('p', 'muted', 'I documenti si vedono con la cartella di Robin aperta.')]
+          : [folderCard(state.folder)],
+      note: notesTab(page),
+      dati: dataTab(page),
+    },
+    { note: page.notes.length },
+  );
+  toTab.select = tabs.select;
+  parts.push(...tabs.nodes);
   outlet.replaceChildren(...parts);
 }

@@ -82,8 +82,8 @@ Formato di ogni voce:
 
 - Vorrei:
   - (fatto, R460) un comando che registra un `canone` a mano (inquilino, data, importo, mese, nota; annullabile), come descritto in spec §27;
-  - il testo del sollecito per un inquilino e i mesi non incassati;
-  - per un inquilino, le proposte aperte di Da rivedere · Movimenti che potrebbero essere sue («Un bonifico di € 960,00 del 05/11 potrebbe essere di …»);
+  - (fatto, R507: `tenantReminder` e «Prepara messaggio» nella scheda inquilino; solo i mesi non incassati, non i parziali) il testo del sollecito per un inquilino e i mesi non incassati;
+  - (fatto, R507: l'avviso nella scheda inquilino) per un inquilino, le proposte aperte di Da rivedere · Movimenti che potrebbero essere sue («Un bonifico di € 960,00 del 05/11 potrebbe essere di …»);
   - la regola di «in regola» per il conto «3/4 in regola» sopra la griglia: un mese parziale o da verificare conta?
 - Perché: la schermata 06 (piano 36) li mostra; senza, i pulsanti, l'avviso e il conto non si vedono.
 - Priorità: media
@@ -117,7 +117,7 @@ Formato di ogni voce:
 
 ## R-G14 Inquilini (09): documenti richiesti e passi del subentro
 
-- Vorrei: (1) per ogni inquilino e annualità i documenti richiesti dalla sezione 31 (modulo caparra, modulo caparra firmato, contratto di pertinenza, registrazione all'Agenzia delle Entrate; per un cessionario la traccia dell'inquilino sostituito; per chi esce il modulo firmato di restituzione) con quali ci sono e quali mancano, e il codice del cruscotto quando ne manca uno; (2) lo stato di un subentro in corso (a che passo è, su quanti), per «Subentro al passo n di 6» e «Continua il subentro».
+- Vorrei: (1) (fatto in parte, R507: colonna Documenti degli Inquilini dai moduli della cartella, dal contratto in `Contratto` e dalla registrazione salvata; senza codice del cruscotto) per ogni inquilino e annualità i documenti richiesti dalla sezione 31 (modulo caparra, modulo caparra firmato, contratto di pertinenza, registrazione all'Agenzia delle Entrate; per un cessionario la traccia dell'inquilino sostituito; per chi esce il modulo firmato di restituzione) con quali ci sono e quali mancano, e il codice del cruscotto quando ne manca uno; (2) lo stato di un subentro in corso (a che passo è, su quanti), per «Subentro al passo n di 6» e «Continua il subentro».
 - Perché: la schermata 09 (piano 40) mostra la colonna Documenti con la sua legenda e l'avviso del subentro con il passo. Oggi il core non registra né i documenti per inquilino né i passi del subentro: la colonna è nascosta e l'avviso dice solo chi esce e chi entra.
 - Priorità: media
 - Risposta del coordinatore:
@@ -128,7 +128,7 @@ Chiesto il 2 dicembre 2026 (piano 42, R434).
 
 - **Correggere un pagamento** (fatto, R460; schermata 10b): cambiare l'inquilino o il mese di un canone già registrato (anche due mesi, come in 42 R4), oppure sganciarlo dal bonifico, con un **motivo obbligatorio** che va nel registro e da cui la correzione si annulla. Oggi il core ha solo l'annullo di un pagamento automatico (`cancelAutomaticPayment`) e la conferma dei mesi di un movimento. Serve un comando solo, perché annullare e riconfermare sono due voci di registro senza motivo.
 - **Il bonifico di un mese**: per il pannello serve leggere di un canone la data, l'importo, il pagante e se viene dall'estratto conto (oggi si ricava dai record `payment`; va detto se è la via giusta).
-- **Note fissate** e note sull'inquilino (già in R-G14): la scheda mostra in alto la nota fissata con chi l'ha scritta e quando.
+- **Note fissate** (non fatto, R507: la nota non ha un campo per fissarla; le note delle presenze si vedono nella scheda «Note») e note sull'inquilino (già in R-G14): la scheda mostra in alto la nota fissata con chi l'ha scritta e quando.
 - **Prospetto dell'uscita**: `loadDepositReturn` vuole le altre trattenute (`extraCharges`) scritte da user1. La scheda oggi lo chiama senza trattenute e lo dice. Serve sapere dove si salvano le trattenute già scritte (imposta di subentro e simili), per mostrare la stessa cifra del prospetto.
 - **Giorno di scadenza dell'affitto**: la schermata scrive «scade 05/12» sul mese in corso. Non è una regola scritta (R425): se user1 la vuole, serve un'impostazione dell'appartamento o del contratto.
 
@@ -258,7 +258,7 @@ Chiesto il 3 dicembre 2026 (piano 53, R446).
 
 Chiesto il 3 dicembre 2026 (piano 56, R449).
 
-- **Una operazione sola**: scrivere insieme la persona nuova e il subentro (oggi `saveTenant` e poi `recordTakeover`, con il ritiro della prima se la seconda è rifiutata).
+- **Una operazione sola** (fatto, R507: `recordTakeover` con `incoming.newTenant`): scrivere insieme la persona nuova e il subentro (oggi `saveTenant` e poi `recordTakeover`, con il ritiro della prima se la seconda è rifiutata).
 - **I dati della schermata**: consegna delle chiavi, stato dei locali, pagante abituale di chi entra, imposta di subentro, trattenute salvate e data di invio del prospetto non hanno un posto nei dati.
 - **Conguaglio provvisorio di chi esce** (passo 2; fatto, R470): senza stime, con i mesi senza bolletta elencati nel prospetto.
 - Priorità: media

@@ -132,6 +132,56 @@ describe('loadTenantsData', () => {
     ]);
   });
 
+  it('says the documents of each row: forms of the folder, contract file, registration (plan 82, #15)', async () => {
+    const folder = (id: string) => {
+      fs.dirs.add(`${ROOT}/Affitti/${id}`);
+      put('tenantFolder', { id, apartmentId: 'a1', path: `Affitti/${id}` });
+    };
+    put('moduleTemplate', { id: 'a1', templates: {}, rentFolder: 'Affitti' });
+    folder('n1');
+    folder('n2');
+    folder('n3');
+    fs.put(`${ROOT}/Affitti/n1/20251001_Marco__cauzione_conferma.docx`, 'doc');
+    fs.put(`${ROOT}/Affitti/n1/20251001_Marco__cauzione_conferma_firmato.pdf`, 'pdf');
+    fs.put(`${ROOT}/Affitti/n2/20251001_Anna__cauzione_conferma.docx`, 'doc');
+    fs.put(`${ROOT}/Affitti/n2/20251001_Anna__cauzione_conferma_firmato.pdf`, 'pdf');
+    const rows = async () =>
+      new Map(
+        view(await loadTenantsData(store, { apartmentId: 'a1', today: TODAY })).rows.map((r) => [
+          r.tenantId,
+          r.documents,
+        ]),
+      );
+    let docs = await rows();
+    // Without a contract file in «Contratto» and without the registration.
+    expect(docs.get('t1')).toEqual(['contratto', 'registrazione']);
+    // Who leaves in the period needs the return form too.
+    expect(docs.get('t2')).toEqual(['contratto', 'registrazione', 'restituzione']);
+    expect(docs.get('t3')).toEqual(['modulo', 'contratto', 'registrazione']);
+    // No folder of the stay: nothing is said.
+    expect(docs.get('t4')).toBeUndefined();
+    // A folder remembered but no longer on the disk: nothing is said either (R499).
+    put('tenantFolder', { id: 'n4', apartmentId: 'a1', path: 'Affitti/n4' });
+    expect((await rows()).get('t4')).toBeUndefined();
+    fs.dirs.add(`${ROOT}/Affitti/2025-2026`);
+    fs.dirs.add(`${ROOT}/Affitti/2025-2026/Contratto`);
+    fs.put(`${ROOT}/Affitti/2025-2026/Contratto/20250915_Marco__contratto.docx`, 'doc');
+    put('contract', {
+      id: 'c1',
+      apartmentId: 'a1',
+      type: '1+1',
+      start: '2025-10',
+      end: '2027-09',
+      settlement: 'annuale',
+      tenancyIds: ['n1', 'n2', 'n3', 'n4', 'n5'],
+      takeovers: [{ month: '2027-01', outTenancyId: 'n2', inTenancyId: 'n4' }],
+      registration: { code: 'CODICE', date: '2025-10-20' },
+    });
+    docs = await rows();
+    expect(docs.get('t1')).toEqual([]);
+    expect(docs.get('t3')).toEqual(['modulo']);
+  });
+
   it('marks the stays in course whose signed deposit form is missing (plan 75)', async () => {
     const folder = (id: string, extra: Record<string, unknown> = {}) => {
       fs.dirs.add(`${ROOT}/Affitti/${id}`);
@@ -238,6 +288,43 @@ describe('loadTenantPage', () => {
       '2025-26',
       '2026-27',
     ]);
+  });
+
+  it('gives the notes of the stay, the card without its record fields and the reminder (plan 82)', async () => {
+    note('o5', 'n3', { profileId: 'u-9', text: 'Altra nota', at: '2026-11-02T10:00:00.000Z' });
+    put('tenantCard', { id: 't3', residence: 'Residenza' });
+    put('account', { id: 'acc-1', apartmentId: 'a1', label: 'Conto', bankProfileId: 'bp-1' });
+    put('statement', {
+      id: 'st-1',
+      accountId: 'acc-1',
+      bankProfileId: 'bp-1',
+      fileName: 'st-1.csv',
+      suggestedPath: 'estratti/st-1.csv',
+      from: '2026-11-01',
+      to: '2026-11-30',
+      periodSource: 'manual',
+      rowCount: 0,
+      transactionIds: [],
+      held: [],
+    });
+    const data = await loadTenantPage(store, { apartmentId: 'a1', tenantId: 't3', today: TODAY });
+    if (data.status !== 'loaded') throw new Error(data.status);
+    // o3 is deleted and o4 is on the contract; an unknown author is said by id.
+    expect(data.page.notes).toEqual([
+      { text: 'Nota', by: 'Utente', at: '2026-11-01T10:00:00.000Z' },
+      { text: 'Nota', by: 'Utente', at: '2026-11-01T10:00:00.000Z' },
+      { text: 'Altra nota', by: 'u-9', at: '2026-11-02T10:00:00.000Z' },
+    ]);
+    expect(data.page.card).toEqual({ residence: 'Residenza' });
+    // November is covered by the statement and not paid: 430,00 + 30,00.
+    expect(data.page.reminder).toEqual({
+      months: [{ month: '2026-11', amount: 46000 }],
+      proposals: [],
+    });
+    const none = await loadTenantPage(store, { apartmentId: 'a1', tenantId: 't4', today: TODAY });
+    if (none.status !== 'loaded') throw new Error(none.status);
+    expect(none.page).not.toHaveProperty('reminder');
+    expect(none.page).not.toHaveProperty('card');
   });
 
   it('says missing, unreadable and unreachable', async () => {

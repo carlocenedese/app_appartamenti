@@ -365,9 +365,8 @@ export async function editChoices(
 
 /**
  * Saves «Modifica» (plan 69): the apartment, then its latest contract, from what is stored, so
- * the fields the form does not show stay. A refusal takes back what was written.
- * shortcut: a saved address or condominium year cannot be emptied (the core keeps what a patch
- * leaves out), so an empty field is refused; add a way to clear them when someone needs it.
+ * the fields the form does not show stay. A refusal takes back what was written. An emptied
+ * address or condominium year is taken away (plan 82).
  */
 export async function saveApartmentEdit(
   io: SettlementIo,
@@ -386,28 +385,18 @@ export async function saveApartmentEdit(
       no('Il contratto finisce prima di cominciare: controlla i mesi.');
     }
     sameRooms(input.rooms);
-    const saved = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
-      (a) => a.id === apartmentId,
-    );
-    if (saved?.address !== undefined && input.address === undefined) {
-      no('Per ora l’indirizzo non si toglie: scrivine uno nuovo.');
-    }
-    if (saved?.condominioStart !== undefined && input.condoStartMonth === undefined) {
-      no('Per ora l’esercizio del condominio non si toglie: scegli il mese.');
-    }
     started();
     const flat = await saveApartment(
       store,
       {
         id: apartmentId,
         locatore: input.locatore,
-        ...(input.address === undefined ? {} : { address: input.address }),
+        address: input.address ?? null,
         posti: input.rooms.length,
         rooms: input.rooms,
         annualitaStart,
-        ...(input.condoStartMonth === undefined
-          ? {}
-          : { condominioStart: { month: input.condoStartMonth, day: 1 } }),
+        condominioStart:
+          input.condoStartMonth === undefined ? null : { month: input.condoStartMonth, day: 1 },
         condoDifferenceTo: input.condoDifferenceTo,
       },
       ...who,
@@ -423,7 +412,9 @@ export async function saveApartmentEdit(
               ? `I posti${flat.month === undefined ? '' : ` da ${monthName(flat.month)}`} non bastano per gli inquilini.`
               : flat.reason === 'inconsistent-store'
                 ? CHECK
-                : 'Controlla i dati dell’appartamento: Robin non può salvarli.',
+                : flat.reason === 'condo-start-in-use'
+                  ? 'L’esercizio del condominio non si toglie: le rate del condominio lo usano.'
+                  : 'Controlla i dati dell’appartamento: Robin non può salvarli.',
       );
     }
     if (flat.status !== 'unchanged') {
