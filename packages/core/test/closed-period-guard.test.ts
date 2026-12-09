@@ -121,8 +121,10 @@ describe('closed period guard (F5)', () => {
       write(store, 'contract', { ...contract, settlement: 'trimestrale' }, contract, later, 'm');
     await expect(attempt()).rejects.toThrow(ClosedPeriodError);
     await expect(attempt()).rejects.toThrow(
-      /periodo di conguaglio 2025-26 .* è chiuso: questa modifica \(_app\/dati\/contract\/ctr\.json\)/,
+      /periodo di conguaglio 2025-26 .* è chiuso: il conguaglio del contratto \(_app\/dati\/contract\/ctr\.json\) non si cambia/,
     );
+    // Review M2: reopening would leave the closing without its period; never advised here.
+    await expect(attempt()).rejects.not.toThrow(/riapri/);
   });
 
   it('accepts a new commission of a bill counted, for the supplementary settlement (R515)', async () => {

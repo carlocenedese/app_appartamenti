@@ -158,4 +158,23 @@ describe('the bills folder of an apartment (plan 78)', () => {
     await t.store.writeNewFile(target, new Uint8Array([1]));
     expect(await place()).toEqual({ path: target, exists: true, target });
   });
+
+  it('puts the Excel of a quarter from January in the folder of its lease year (R515)', async () => {
+    const t = await openTrialFolder();
+    const apartment = { id: FLAT, name: 'Esempio', annualitaStart: { month: 10, day: 1 } };
+    await saveBillsFolder(
+      t.store,
+      { apartmentId: FLAT, path: 'Esempio/03.Bollette' },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    await t.store.makeFolder('Esempio/03.Bollette/01.2025-2026');
+    await t.store.makeFolder('Esempio/03.Bollette/02.2026-2027');
+    const quarter = { label: '2025-26, 2° trimestre', from: '2026-01' as YearMonth };
+    const { target } = await excelPlace(t.store, apartment, quarter);
+    expect(target).toMatch(
+      /^Esempio\/03\.Bollette\/01\.2025-2026\/Conguaglio_Esempio_[^/]+\.xlsx$/,
+    );
+  });
 });

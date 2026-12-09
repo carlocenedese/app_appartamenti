@@ -3,7 +3,8 @@
  * the profile of the bank list of operations, from the file to the matching. The table has the
  * shape of the real statement as conguaglio-rules.md (e) records it: the fee is its own row
  * «Commissioni E Spese Adue» of −0,80 €, without counterparty, with the «Cod Disp.» of its debit
- * in the details and on the same day. Every name, code and amount is invented.
+ * in the details («Cod Disp. <16 cifre> Nome <fornitore> Mandato <id>», the debit «Cod. Disp. …»)
+ * and on the same day. Every name, code and amount is invented.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,7 @@ import {
   ContractSchema,
   calcConguaglio,
   cancelAutomaticMatch,
+  closePeriod,
   confirmMatch,
   excelItems,
   loadExcelInput,
@@ -57,37 +59,44 @@ const row = (day: string, operation: string, details: string, amount: string): S
   s('EUR'),
   n(amount),
 ];
+// The codes of the real export have 16 digits; these are invented.
+const C1 = '5100000000000111';
+const C2 = '5100000000000112';
+const C3 = '5100000000000222';
+const C4 = '5100000000000444';
+const debitRow = (day: string, name: string, mandate: string, code: string, amount: string) =>
+  row(
+    day,
+    `Addebito diretto disposto a favore di ${name.toUpperCase()} MANDATO ${mandate}`,
+    `Cod. Disp. ${code} Nome ${name} Mandato ${mandate}`,
+    amount,
+  );
+const feeRow = (day: string, name: string, mandate: string, code: string) =>
+  row(
+    day,
+    'Commissioni E Spese Adue',
+    `Cod Disp. ${code} Nome ${name} Mandato ${mandate}`,
+    '-0.80',
+  );
 const ROWS = [
-  // Two direct debits and two fees on the same day: the code ties each fee to its debit.
-  row(
-    '2026-10-26',
-    'Addebito diretto disposto a favore di LUCE SPA MANDATO 1A',
-    'Cod. Disp. 0111',
-    '-50.00',
-  ),
-  row('2026-10-26', 'Commissioni E Spese Adue', 'Cod Disp. 0111 Nome Luce Spa Mandato 1a', '-0.80'),
-  row(
-    '2026-10-26',
-    'Addebito diretto disposto a favore di RETE SPA MANDATO 2B',
-    'COD.DISP. 0222',
-    '-29.90',
-  ),
-  row('2026-10-26', 'Commissioni E Spese Adue', 'Cod Disp. 0222 Nome Rete Spa Mandato 2b', '-0.80'),
-  // No code in the details: the one fee of the day goes with the one debit of a bill.
+  // One supplier (a name with « - ») with two debits and two fees on the same day, and another
+  // supplier that day: the code ties each fee to its own debit.
+  debitRow('2026-10-26', 'Luce - Gas Spa', '1A', C1, '-50.00'),
+  feeRow('2026-10-26', 'Luce - Gas Spa', '1A', C1),
+  debitRow('2026-10-26', 'Luce - Gas Spa', '1B', C2, '-37.40'),
+  feeRow('2026-10-26', 'Luce - Gas Spa', '1B', C2),
+  debitRow('2026-10-26', 'Rete Spa', '2B', C3, '-29.90'),
+  feeRow('2026-10-26', 'Rete Spa', '2B', C3),
+  // No code in the details (an invented case): the one fee of the day goes with the one debit.
   row(
     '2026-10-27',
     'Addebito diretto disposto a favore di GAS SPA MANDATO 3C',
-    'Mandato 3c',
-    '-92.81',
+    'Nome Gas Spa Mandato 3C',
+    '-87.15',
   ),
-  row('2026-10-27', 'Commissioni E Spese Adue', 'Nome Gas Spa', '-0.80'),
+  row('2026-10-27', 'Commissioni E Spese Adue', 'Nome Gas Spa Mandato 3C', '-0.80'),
   // One debit of the bill plus the fee.
-  row(
-    '2026-10-28',
-    'Addebito diretto disposto a favore di ACQUA SPA MANDATO 4D',
-    'Cod. Disp. 0444',
-    '-40.80',
-  ),
+  debitRow('2026-10-28', 'Acqua Spa', '4D', C4, '-40.80'),
 ];
 function table(rows: StatementCell[][]): StatementTable {
   const top: StatementCell[][] = Array.from({ length: 17 }, () => []);
@@ -129,13 +138,14 @@ const bill = (id: string, supplier: string, amount: number, dueDate: string) => 
   filePath: `bollette/${id}.pdf`,
 });
 const BILLS = [
-  bill('b-luce', 'Luce Spa', 5000, '2026-10-26'),
+  bill('b-luce', 'Luce - Gas Spa', 5000, '2026-10-26'),
   bill('b-rete', 'Rete Spa', 2990, '2026-10-26'),
-  bill('b-gas', 'Gas Spa', 9281, '2026-10-27'),
+  bill('b-gas', 'Gas Spa', 8715, '2026-10-27'),
   bill('b-acqua', 'Acqua Spa', 4000, '2026-10-28'),
+  bill('b-luce2', 'Luce - Gas Spa', 3740, '2026-10-26'),
 ];
 
-async function imported(profile: BankProfile) {
+async function imported(profile: BankProfile, rows = ROWS) {
   const store = new MemoryStore();
   const apt = apartment();
   await commitChange(
@@ -185,7 +195,7 @@ async function imported(profile: BankProfile) {
       accountId: saved.account.id,
       fileBytes: new TextEncoder().encode('x'),
       fileName: 'a.xlsx',
-      table: table(ROWS),
+      table: table(rows),
     },
     'p1',
     clock,
@@ -207,10 +217,12 @@ describe('the direct-debit fee of the bank list of operations (R515)', () => {
     expect(await matched(store)).toEqual([
       ['b-acqua', 'amount', 4000, true],
       ['b-acqua', 'commission', 80, true],
-      ['b-gas', 'amount', 9281, true],
+      ['b-gas', 'amount', 8715, true],
       ['b-gas', 'commission', 80, true],
       ['b-luce', 'amount', 5000, true],
       ['b-luce', 'commission', 80, true],
+      ['b-luce2', 'amount', 3740, true],
+      ['b-luce2', 'commission', 80, true],
       ['b-rete', 'amount', 2990, true],
       ['b-rete', 'commission', 80, true],
     ]);
@@ -238,8 +250,10 @@ describe('the direct-debit fee of the bank list of operations (R515)', () => {
         }),
       ),
     );
-    expect(descriptions.get(debitOf('b-luce', 'commission') ?? '')).toMatch(/Cod Disp\. 0111/);
-    expect(descriptions.get(debitOf('b-rete', 'commission') ?? '')).toMatch(/Cod Disp\. 0222/);
+    // The same supplier twice on one day: each fee by its own code.
+    expect(descriptions.get(debitOf('b-luce', 'commission') ?? '')).toContain(`Cod Disp. ${C1} `);
+    expect(descriptions.get(debitOf('b-luce2', 'commission') ?? '')).toContain(`Cod Disp. ${C2} `);
+    expect(descriptions.get(debitOf('b-rete', 'commission') ?? '')).toContain(`Cod Disp. ${C3} `);
   });
 
   it('without the fee and the code in the profile, as before: the fees stay alone', async () => {
@@ -268,9 +282,44 @@ describe('the direct-debit fee of the bank list of operations (R515)', () => {
     const items = excelItems(loaded.input, calcConguaglio(loaded.input));
     expect(items.map((i) => [i.itemId, i.amount, i.commission, i.inPeriod]).sort()).toEqual([
       ['b-acqua', 4000, 80, 4080],
-      ['b-gas', 9281, 80, 9361],
+      ['b-gas', 8715, 80, 8795],
       ['b-luce', 5000, 80, 5080],
+      ['b-luce2', 3740, 80, 3820],
       ['b-rete', 2990, 80, 3070],
+    ]);
+  });
+
+  it('a debit of bill plus fee with a fee row of its own is no bill plus fee (review M1)', async () => {
+    const store = await imported(real, [...ROWS, feeRow('2026-10-28', 'Acqua Spa', '4D', C4)]);
+    const run = await runMatch(store, 'p1', clock, ids('m'));
+    if (run.status !== 'matched') throw new Error('run');
+    // The fee row wins: the debit is 0,80 more than the bill, «importo diverso» to look at.
+    expect((await matched(store)).filter((m) => m[0] === 'b-acqua')).toEqual([]);
+    const proposal = run.proposals.find((p) => p.itemId === 'b-acqua');
+    expect(proposal).toMatchObject({ itemId: 'b-acqua' });
+    const confirmed = await confirmMatch(
+      store,
+      {
+        parts: [
+          {
+            itemType: 'bill',
+            itemId: 'b-acqua',
+            transactionId: proposal?.transactionId ?? '',
+            amount: cents(4080),
+            part: 'amount',
+          },
+        ],
+      },
+      'p1',
+      clock,
+      ids('c'),
+    );
+    expect(confirmed).toMatchObject({ status: 'confirmed' });
+    await runMatch(store, 'p1', clock, ids('m2'));
+    // Confirmed for the whole debit, not split: the fee is the row's, counted once.
+    expect((await matched(store)).filter((m) => m[0] === 'b-acqua')).toEqual([
+      ['b-acqua', 'amount', 4080, true],
+      ['b-acqua', 'commission', 80, true],
     ]);
   });
 
@@ -308,6 +357,59 @@ describe('the direct-debit fee of the bank list of operations (R515)', () => {
       ['b-acqua', 'commission', 80, true],
     ]);
   });
+
+  it.each([
+    ['dated up to the closing are left alone', '2026-11-14T09:00:00.000Z', []],
+    [
+      'dated after the closing go into the supplementary',
+      '2026-10-25T09:00:00.000Z',
+      ['b-gas', 'b-luce', 'b-luce2', 'b-rete'],
+    ],
+  ])(
+    'the fees of a closed period %s (review I3, provisional, pending user1)',
+    async (_, day, fees) => {
+      const before = BankProfileSchema.parse({
+        ...real,
+        descriptionDispCode: undefined,
+        directDebitFee: undefined,
+      });
+      const store = await imported(before);
+      const first = await runMatch(store, 'p1', clock, ids('m1'));
+      // Before R515 the debit of bill plus fee was «importo diverso», confirmed for the whole debit.
+      const acqua = first.status === 'matched' ? first.proposals[0] : undefined;
+      await confirmMatch(
+        store,
+        {
+          parts: [
+            {
+              itemType: 'bill',
+              itemId: 'b-acqua',
+              transactionId: acqua?.transactionId ?? '',
+              amount: cents(4080),
+              part: 'amount',
+            },
+          ],
+        },
+        'p1',
+        clock,
+        ids('c'),
+      );
+      const closed = await closePeriod(
+        store,
+        { apartmentId: apartment().id, periodLabel: '2025-26, 4° trimestre' },
+        'p1',
+        () => day,
+        ids('close'),
+      );
+      expect(closed).toMatchObject({ status: 'closed' });
+      // The next import brings the new profile and ties the fees of the bills of July–September.
+      await saveBankProfile(store, real, 'p1', clock, ids('b2'));
+      const run = await runMatch(store, 'p1', clock, ids('m2'));
+      expect(run.status).toBe('matched');
+      const commissions = (await matched(store)).filter((m) => m[1] === 'commission');
+      expect(commissions.map((m) => m[0])).toEqual(fees);
+    },
+  );
 
   it('an overlapping statement imported again with the new profile adds no movement', async () => {
     const before = BankProfileSchema.parse({

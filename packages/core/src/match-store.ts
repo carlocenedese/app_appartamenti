@@ -7,7 +7,7 @@
  * its place only when a person confirms it (plan 65).
  * Nothing is written while `checkConsistency` reports a problem (R113).
  */
-import { commissionLinks } from './commission';
+import { commissionLinks, debitsWithFeeRow } from './commission';
 import type { FeeOf } from './commission';
 import { commitChange, latestOperationByPath, readJournal, writesBlocked } from './journal';
 import {
@@ -141,6 +141,10 @@ async function loadMatchState(store: Store) {
   return {
     dependents,
     directDebitFee,
+    /** The closings not reopened (R515, `feeHeldByClosedPeriod`). */
+    closings: (await loadAll(store, 'periodClose', PeriodCloseSchema)).records.filter(
+      (c) => c.reopened === undefined,
+    ),
     accounts,
     statements: (await loadAll(store, 'statement', StatementSchema, all)).records,
     bills: notByHand('bill', (await loadAll(store, 'bill', BillSchema, all)).records),
@@ -166,6 +170,32 @@ async function loadMatchState(store: Store) {
   };
 }
 type MatchState = Awaited<ReturnType<typeof loadMatchState>>;
+
+/**
+ * R515, provisional until user1 decides (review I3): a commission newly tied on an account whose
+ * bank profile has `directDebitFee` is not written while its bill touches a closed period that is
+ * not reopened and the fee row is dated no later than the day of that closing (a statement Robin
+ * could read before, now read again with the new profile), as R492 and `confirmPastYear` leave
+ * closed periods alone; the fee row stays an unmatched movement. A fee dated after the closing is
+ * late and goes into the supplementary settlement, as before. This is the one place to change if
+ * user1 wants all of them in the supplementary settlement: return false.
+ */
+function feeHeldByClosedPeriod(state: MatchState, m: BillMatch): boolean {
+  if (m.part !== 'commission' || m.itemType !== 'bill') return false;
+  const row = state.transactions.find((t) => t.id === m.transactionId);
+  const bill = state.bills.find((b) => b.id === m.itemId);
+  if (row === undefined || bill === undefined || state.directDebitFee(row) === undefined) {
+    return false;
+  }
+  const [from, to] = [bill.periodStart.slice(0, 7), bill.periodEnd.slice(0, 7)];
+  return state.closings.some(
+    (c) =>
+      c.apartmentId === bill.apartmentId &&
+      c.from <= to &&
+      c.to >= from &&
+      row.date <= c.closedAt.slice(0, 10),
+  );
+}
 
 /** A class confirmed by hand (no rule): it stays, a match on its movement is a proposal. */
 const byHand = (c: MovementClass | undefined): boolean => c !== undefined && c.ruleId === undefined;
@@ -269,7 +299,9 @@ export async function planMatch(store: Store) {
       .map(refKey),
   );
   for (const key of dependentItems) blocked.add(key);
-  const written = automatic.filter((m) => !blocked.has(refKey(m)));
+  const written = automatic.filter(
+    (m) => !blocked.has(refKey(m)) && !feeHeldByClosedPeriod(state, m),
+  );
   const billAmount = new Map(state.bills.map((b) => [b.id, expectedDebit(b)]));
   const proposal = (m: BillMatch, reason: MatchProposal['reason']): MatchProposal => ({
     id: `p-abb-${m.itemId}`,
@@ -418,6 +450,8 @@ export async function confirmMatch(
   }
   // R515: a bill confirmed for the whole debit, when that is the bill plus the direct-debit fee of
   // the profile, is matched for its amount and the fee is its commission, as the matching does.
+  // Review M1: a debit with a fee row of its own is confirmed as it is.
+  const withFeeRow = debitsWithFeeRow(state.transactions, state.directDebitFee);
   const parts = input.parts.flatMap((p) => {
     const t = txOf(p.transactionId) as BankTransaction;
     const fee = state.directDebitFee(t);
@@ -430,6 +464,7 @@ export async function confirmMatch(
       document === undefined ||
       document <= 0 ||
       !alone ||
+      withFeeRow.has(t.id) ||
       p.amount !== -t.amount ||
       p.amount !== document + fee
     ) {

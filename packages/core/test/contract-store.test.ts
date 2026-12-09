@@ -151,6 +151,42 @@ const contracts = async (store: MemoryStore) =>
   (await loadAll(store, 'contract', ContractSchema, { includeDeleted: true })).records;
 const refused = (reason: string) => ({ status: 'refused', reason });
 
+describe('saveContract: a change that leaves a period without what depends on it (R515)', () => {
+  const recovery = (id: string, periodLabel: string) => ({
+    ...base,
+    id,
+    apartmentId: 'app-a',
+    amount: -12000,
+    shares: [{ tenantId: 'ten-anna', amount: -12000 }],
+    status: 'da-recuperare',
+    periodLabel,
+    date: '2026-01-15',
+  });
+
+  it('refuses to move to quarters while a recovery is assigned to the lease year', async () => {
+    const store = await fixtureStore();
+    expect(await save(store, contract())).toMatchObject({ status: 'saved' });
+    await seed(store, 'tenantRecovery', [recovery('rec-1', '2025-26')], 's4');
+    expect(await save(store, contract({ settlement: 'trimestrale' }), 'c2')).toEqual({
+      status: 'refused',
+      reason: 'period-in-use',
+      periodLabels: ['2025-26'],
+      recordIds: ['tenantRecovery/rec-1'],
+    });
+    expect((await contracts(store))[0]?.settlement).toBe('annuale');
+  });
+
+  it('accepts the change when nothing is assigned to a period that goes', async () => {
+    const store = await fixtureStore();
+    expect(await save(store, contract())).toMatchObject({ status: 'saved' });
+    // A recovery of a later lease year that stays: the annual 2027-28 is not in the contract.
+    await seed(store, 'tenantRecovery', [recovery('rec-2', '2027-28')], 's4');
+    expect(await save(store, contract({ settlement: 'semestrale' }), 'c2')).toMatchObject({
+      status: 'saved',
+    });
+  });
+});
+
 describe('saveContract (plan 7, task 2)', () => {
   it('saves, then writes nothing for the same request', async () => {
     const store = await fixtureStore();

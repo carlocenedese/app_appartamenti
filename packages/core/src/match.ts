@@ -30,7 +30,7 @@
  */
 import { BillMatchSchema } from './model';
 import type { Account, BankTransaction, Bill, BillMatch, Instalment, Statement } from './model';
-import { commissionLinks, commissionParts, isFeeRow } from './commission';
+import { commissionLinks, commissionParts, debitsWithFeeRow, isFeeRow } from './commission';
 import type { FeeOf } from './commission';
 import { cents } from './money';
 import type { Cents } from './money';
@@ -402,6 +402,7 @@ export function matchToTransactions(input: MatchInput): MatchResult {
 
   const fee = input.directDebitFee;
   const commissions = commissionLinks(transactions, fee);
+  const withFeeRow = fee === undefined ? new Set<string>() : debitsWithFeeRow(transactions, fee);
   const free = transactions.filter(
     (t) =>
       !consumed.has(t.id) && !commissions.has(t.id) && (fee === undefined || !isFeeRow(t, fee)),
@@ -432,6 +433,7 @@ export function matchToTransactions(input: MatchInput): MatchResult {
       node.members[0]?.itemType === 'bill' &&
       node.expected > 0 &&
       t.amount === -(node.expected + amount) &&
+      !withFeeRow.has(t.id) &&
       inWindow(node, t) &&
       !isCancelled(node, t)
     );

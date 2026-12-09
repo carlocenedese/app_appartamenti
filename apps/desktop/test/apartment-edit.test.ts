@@ -5,7 +5,9 @@ import {
   TenancySchema,
   TenantSchema,
   closePeriod,
+  commitChange,
   loadAll,
+  recordPath,
   setContractRent,
 } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
@@ -13,6 +15,7 @@ import {
   addTenant,
   createApartment,
   editChoices,
+  periodInUseText,
   saveApartmentEdit,
   saveTenantEdit,
   tenantEditChoices,
@@ -227,6 +230,49 @@ describe('changing an apartment after it was made (plan 69)', () => {
     expect(await saveApartmentEdit(io(t), id, edit())).toEqual(said);
     // Plan 85: nor another month.
     expect(await saveApartmentEdit(io(t), id, edit({ condoStartMonth: 9 }))).toEqual(said);
+  });
+
+  it('refuses a new settlement that leaves a recovery without its period (R515)', async () => {
+    const { t, id } = await withFlat();
+    const recovery = {
+      id: 'rec-1',
+      v: 1,
+      rev: 1,
+      apartmentId: id,
+      amount: -12000,
+      shares: [{ tenantId: 'ten-x', amount: -12000 }],
+      status: 'da-recuperare',
+      periodLabel: '2026-27',
+      date: '2027-01-15',
+    };
+    await commitChange(
+      t.store,
+      {
+        profileId: t.userId,
+        kind: 'test.seed',
+        summary: 'Dati di prova.',
+        changes: [{ path: recordPath('tenantRecovery', 'rec-1'), after: recovery }],
+      },
+      t.clock,
+      t.newId,
+    );
+    const quarters = { ...edit().contract, settlement: 'trimestrale' as const };
+    expect(await saveApartmentEdit(io(t), id, edit({ contract: quarters }))).toEqual({
+      ok: false,
+      text: 'Un recupero è legato a «2026-27»: con questa modifica quel periodo non esiste più. Sposta prima i recuperi in un altro periodo.',
+    });
+    expect((await contractOf(t, id))[0]?.settlement).toBe('annuale');
+  });
+
+  it('names the recoveries and the reopened closings of the periods a change takes away', () => {
+    expect(
+      periodInUseText(
+        ['2025-26', '2026-27'],
+        ['periodClose/chiusura-x-2025-26', 'tenantRecovery/a', 'tenantRecovery/b'],
+      ),
+    ).toBe(
+      '2 recuperi e una chiusura riaperta sono legati a «2025-26», «2026-27»: con questa modifica quei periodi non esistono più. Sposta prima i recuperi in un altro periodo. Una chiusura tiene il periodo con cui è stata fatta.',
+    );
   });
 
   it('takes the apartment back when the contract is refused', async () => {

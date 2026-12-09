@@ -83,6 +83,28 @@ export async function newApartmentChoices(
 class Refusal extends Error {}
 
 export const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
+
+/** R515 (review I5): the recoveries and reopened closings that name a period the change takes away. */
+export function periodInUseText(labels: string[], recordIds: string[]): string {
+  const count = (kind: string) => recordIds.filter((id) => id.startsWith(`${kind}/`)).length;
+  const [recoveries, closings] = [count('tenantRecovery'), count('periodClose')];
+  const what = [
+    ...(recoveries === 0
+      ? []
+      : [recoveries === 1 ? 'un recupero' : `${String(recoveries)} recuperi`]),
+    ...(closings === 0
+      ? []
+      : [closings === 1 ? 'una chiusura riaperta' : `${String(closings)} chiusure riaperte`]),
+  ].join(' e ');
+  const named = labels.map((l) => `«${l}»`).join(', ');
+  const gone = labels.length === 1 ? 'quel periodo non esiste' : 'quei periodi non esistono';
+  const tied = recordIds.length === 1 ? 'è legato' : 'sono legati';
+  const advice = [
+    ...(recoveries === 0 ? [] : ['Sposta prima i recuperi in un altro periodo.']),
+    ...(closings === 0 ? [] : ['Una chiusura tiene il periodo con cui è stata fatta.']),
+  ].join(' ');
+  return `${what.charAt(0).toUpperCase()}${what.slice(1)} ${tied} a ${named}: con questa modifica ${gone} più. ${advice}`;
+}
 const key = (text: string): string => text.trim().toLocaleLowerCase('it');
 export const no = (text: string): never => {
   throw new Refusal(text);
@@ -439,7 +461,9 @@ export async function saveApartmentEdit(
           ? CHECK
           : contract.reason === 'rent-outside-contract'
             ? 'Ci sono canoni scritti fuori dai nuovi mesi del contratto: correggili prima.'
-            : 'Controlla i mesi del contratto: Robin non può salvarlo.',
+            : contract.reason === 'period-in-use'
+              ? periodInUseText(contract.periodLabels, contract.recordIds)
+              : 'Controlla i mesi del contratto: Robin non può salvarlo.',
       );
     }
     if (contract.status === 'saved') {

@@ -1018,16 +1018,64 @@ describe('matchToTransactions: the direct-debit fee of the bank profile (R515)',
     expect(result.unmatchedTransactions).toEqual(['t1c', 't2']);
   });
 
-  it('never makes a commission of a debit with the code that is not exactly the fee', () => {
-    // A code read from free text can repeat: only a row of the fee is a commission.
+  it('never makes a commission of a debit with the code and a counterparty', () => {
+    // A code read from free text could repeat: a debit that names someone is no fee row.
+    const named = { counterparty: { name: 'RETE SRL' } };
     const result = fees({
       bills: [bill('b1'), bill('b2', { amount: cents(3000), dueDate: isoDate('2026-11-11') })],
-      transactions: [debit('t1', -21460, { dispCode: 'X' }), debit('t2', -3000, { dispCode: 'X' })],
+      transactions: [
+        debit('t1', -21460, { dispCode: 'X' }),
+        debit('t2', -3000, { dispCode: 'X', ...named }),
+      ],
     });
     expect(parts(result)).toEqual([
       ['b1', 'amount', 't1', 21460, true],
       ['b2', 'amount', 't2', 3000, true],
     ]);
+  });
+
+  it('counts a fee tied by its code at its real amount, not the configured one (R7)', () => {
+    const result = fees({
+      bills: [bill('b1')],
+      transactions: [
+        debit('t1', -21460, { dispCode: 'X' }),
+        feeRow('t1c', { amount: cents(-100), dispCode: 'X' }),
+      ],
+    });
+    expect(parts(result)).toEqual([
+      ['b1', 'amount', 't1', 21460, true],
+      ['b1', 'commission', 't1c', 100, true],
+    ]);
+  });
+
+  it('never gives a fee tied by its code to a condominium rate (review I4)', () => {
+    const rate = instalment('i1', { dueDate: isoDate('2026-11-12') });
+    const result = fees({
+      instalments: [rate],
+      transactions: [
+        debit('t1', -expectedDebit(rate), { dispCode: 'X' }),
+        feeRow('t1c', { dispCode: 'X' }),
+      ],
+    });
+    expect(result.matches.map((m) => m.part)).toEqual(['amount']);
+    expect(result.unmatchedTransactions).toEqual(['t1c']);
+  });
+
+  it('never gives a fee to a debit that pays no bill, an F24 or another payment (review I4)', () => {
+    const result = fees({
+      transactions: [debit('t1', -21460, { dispCode: 'X' }), feeRow('t1c', { dispCode: 'X' })],
+    });
+    expect(result.matches).toEqual([]);
+    expect(result.unmatchedTransactions).toEqual(['t1', 't1c']);
+  });
+
+  it('never counts the fee twice: a fee row of its own wins over the difference (review M1)', () => {
+    const result = fees({
+      bills: [bill('b1')],
+      transactions: [debit('t1', -21540, { dispCode: 'X' }), feeRow('t1c', { dispCode: 'X' })],
+    });
+    // The fee row wins: the debit is 0,80 more than the bill, an «importo diverso» to look at.
+    expect(parts(result)).toEqual([['b1', 'amount', 't1', 21540, false]]);
   });
 
   it('never ties a fee by the day to a debit of a condominium rate, nor adds one to it', () => {

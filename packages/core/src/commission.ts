@@ -1,8 +1,9 @@
 /**
  * Bank commissions (section 42, R7): the "Commissioni e spese" row of the CSV is tied to its debit
- * by the disposition code and follows the item that debit pays, with the same split. R515: with
- * the direct-debit fee of the bank profile, a fee row the code ties to nothing is tied by the day,
- * and a single debit of its items plus the fee carries the fee itself.
+ * by the disposition code and follows the item that debit pays, with the same split, at its real
+ * amount. R515: with the direct-debit fee of the bank profile, a fee row the code ties to nothing
+ * is tied by the day, a single debit of its bills plus the fee carries the fee itself, and a fee
+ * goes only to bills.
  */
 import type { MatchItemRef } from './match';
 import type { BankTransaction, BillMatch } from './model';
@@ -18,14 +19,35 @@ const COMMISSION_MAX_DAYS = 2;
 export type FeeOf = (transaction: BankTransaction) => Cents | undefined;
 
 const codeKey = (t: BankTransaction): string => `${t.apartmentId}\u0000${t.dispCode ?? ''}`;
+const dayKey = (t: BankTransaction): string => `${t.accountId ?? t.apartmentId}\u0000${t.date}`;
+
+/** The confirmed `amount` parts of each movement, sorted: built once (review M6). */
+type Paid = ReadonlyMap<string, BillMatch[]>;
+
+function paidIndex(matches: BillMatch[]): Paid {
+  const index = new Map<string, BillMatch[]>();
+  for (const m of matches) {
+    if (!m.confirmed || m.part !== 'amount' || m.amount === 0 || m.by === 'assumed') continue;
+    index.set(m.transactionId, [...(index.get(m.transactionId) ?? []), m]);
+  }
+  for (const list of index.values()) {
+    list.sort((a, b) => compareText(a.itemType, b.itemType) || compareText(a.itemId, b.itemId));
+  }
+  return index;
+}
+
+/** R515: a debit with confirmed parts, all of bills (a direct debit; never a rate or an F24). */
+const paidByBills = (paid: Paid, debitId: string): boolean =>
+  (paid.get(debitId) ?? []).length > 0 &&
+  (paid.get(debitId) ?? []).every((m) => m.itemType === 'bill');
 
 /**
  * Commission rows and the debit each belongs to. A row is a commission only if it is a debit and,
  * on the same account, exactly one other debit with the same disposition code is larger in
  * absolute value and at most two days away. Anything else is an ordinary movement: two unrelated
- * debits that share a code, a refund, a row on another day. R515: with the `fee` of a profile, a
- * row of its account is a commission only if it is exactly that fee (the code may be read from
- * free text); with the `matches` too, also the rows `linkByDay` ties.
+ * debits that share a code, a refund, a row on another day. R515: on an account whose profile has
+ * a `fee` (its code may be read from free text), the row must have no counterparty too, and it
+ * counts at its real amount; with the `matches`, also the rows `linkByDay` ties.
  */
 export function commissionLinks(
   transactions: BankTransaction[],
@@ -40,7 +62,7 @@ export function commissionLinks(
   const links = new Map<string, BankTransaction>();
   for (const debits of debitsByCode.values()) {
     for (const row of debits) {
-      if (fee?.(row) !== undefined && !isFeeRow(row, fee)) continue;
+      if (fee?.(row) !== undefined && row.counterparty !== undefined) continue;
       const owners = debits.filter(
         (other) =>
           other.id !== row.id &&
@@ -51,7 +73,9 @@ export function commissionLinks(
       if (owners.length === 1 && owner !== undefined) links.set(row.id, owner);
     }
   }
-  if (fee !== undefined && matches !== undefined) linkByDay(transactions, fee, matches, links);
+  if (fee !== undefined && matches !== undefined) {
+    linkByDay(transactions, fee, paidIndex(matches), links);
+  }
   return links;
 }
 
@@ -60,20 +84,6 @@ export function isFeeRow(t: BankTransaction, fee: FeeOf): boolean {
   const amount = fee(t);
   return amount !== undefined && t.counterparty === undefined && t.amount === -amount;
 }
-
-const isPaid = (m: BillMatch): boolean =>
-  m.confirmed && m.part === 'amount' && m.amount !== 0 && m.by !== 'assumed';
-
-const paidBy = (matches: BillMatch[], debitId: string): BillMatch[] =>
-  matches
-    .filter((m) => isPaid(m) && m.transactionId === debitId)
-    .sort((a, b) => compareText(a.itemType, b.itemType) || compareText(a.itemId, b.itemId));
-
-/** R515: a debit with confirmed parts, all of bills (a direct debit; never a condominium rate). */
-const paidByBills = (matches: BillMatch[], debitId: string): boolean => {
-  const paid = paidBy(matches, debitId);
-  return paid.length > 0 && paid.every((m) => m.itemType === 'bill');
-};
 
 /**
  * R515: a fee row the code tied to nothing goes with the other debit of its account and day, only
@@ -84,12 +94,11 @@ const paidByBills = (matches: BillMatch[], debitId: string): boolean => {
 function linkByDay(
   transactions: BankTransaction[],
   fee: FeeOf,
-  matches: BillMatch[],
+  paid: Paid,
   links: Map<string, BankTransaction>,
 ): void {
-  const paid = new Set(matches.filter(isPaid).map((m) => m.transactionId));
   const withFee = new Set([...links.values()].map((t) => t.id));
-  const day = (t: BankTransaction) => `${t.accountId ?? t.apartmentId}\u0000${t.date}`;
+  const day = dayKey;
   const rows = new Map<string, BankTransaction[]>();
   const debits = new Map<string, BankTransaction[]>();
   const add = (into: Map<string, BankTransaction[]>, t: BankTransaction) =>
@@ -106,10 +115,29 @@ function linkByDay(
     if (found.length !== 1 || owners.length !== 1 || row === undefined || debit === undefined) {
       continue;
     }
-    if (!paidByBills(matches, debit.id)) continue;
+    if (!paidByBills(paid, debit.id)) continue;
     if (row.dispCode !== undefined && debit.dispCode !== undefined) continue; // the code decides
     links.set(row.id, debit);
   }
+}
+
+/**
+ * R515 (review M1): the debits a fee row may belong to, tied by its code or on the day of a fee
+ * row the code ties to nothing. The one-row «bill + fee» rule never applies to them: the fee row
+ * wins, and the fee is never counted twice.
+ */
+export function debitsWithFeeRow(transactions: BankTransaction[], fee: FeeOf): Set<string> {
+  const links = commissionLinks(transactions, fee);
+  const owners = new Set([...links.values()].map((t) => t.id));
+  const days = new Set(
+    transactions.filter((t) => isFeeRow(t, fee) && !links.has(t.id)).map(dayKey),
+  );
+  for (const t of transactions) {
+    if (t.amount < 0 && !links.has(t.id) && !isFeeRow(t, fee) && days.has(dayKey(t))) {
+      owners.add(t.id);
+    }
+  }
+  return owners;
 }
 
 export interface CommissionPart {
@@ -123,7 +151,8 @@ export interface CommissionPart {
  * split like the debit: by `weight` over the instalments of one shared notice, otherwise in
  * proportion to the parts of the debit (all of it when the debit pays one item). With `fee`
  * (R515), also the rows tied by the day, and a debit whose confirmed parts leave exactly the fee:
- * the fee is its commission, split the same way.
+ * the fee is its commission, split the same way. On an account whose profile has a fee, a
+ * commission goes only to a debit of bills.
  */
 export function commissionParts(
   matches: BillMatch[],
@@ -132,14 +161,24 @@ export function commissionParts(
   fee?: FeeOf,
 ): CommissionPart[] {
   const links = commissionLinks(transactions, fee, matches);
+  const paidOf = paidIndex(matches);
   const used = new Set(matches.map((m) => m.transactionId));
+  const commissioned = new Set(
+    matches.filter((m) => m.part === 'commission').map((m) => m.transactionId),
+  );
+  // Review M1: a debit with a fee row of its own never carries the fee inside it too.
+  const withRow = new Set([...links.values()].map((t) => t.id));
   const parts: CommissionPart[] = [];
   for (const row of transactions) {
-    const own = fee === undefined ? undefined : ownFee(row, matches, fee);
+    const own =
+      fee === undefined || withRow.has(row.id) || commissioned.has(row.id)
+        ? undefined
+        : ownFee(row, paidOf, fee);
     const debit = own === undefined ? links.get(row.id) : row;
     if (debit === undefined || (own === undefined && used.has(row.id))) continue;
-    const paid = paidBy(matches, debit.id);
+    const paid = paidOf.get(debit.id) ?? [];
     if (paid.length === 0) continue;
+    if (fee?.(row) !== undefined && !paidByBills(paidOf, debit.id)) continue;
     const groups = new Set(paid.map((m) => sharedOf(m)?.groupId));
     const oneNotice = groups.size === 1 && !groups.has(undefined);
     const weights = paid.map((m) => ({
@@ -156,14 +195,11 @@ export function commissionParts(
 
 /**
  * R515: the fee of a debit that pays its bills plus the fee of its profile (negative, as the
- * debit), when it has confirmed parts, all of bills, no commission of its own yet, and they leave
- * exactly the fee.
+ * debit), when it has confirmed parts, all of bills, and they leave exactly the fee.
  */
-function ownFee(row: BankTransaction, matches: BillMatch[], fee: FeeOf): Cents | undefined {
+function ownFee(row: BankTransaction, paid: Paid, fee: FeeOf): Cents | undefined {
   const amount = fee(row);
-  const paid = paidBy(matches, row.id);
-  if (amount === undefined || row.amount >= 0 || !paidByBills(matches, row.id)) return undefined;
-  if (matches.some((m) => m.transactionId === row.id && m.part === 'commission')) return undefined;
-  const left = -row.amount - paid.reduce((sum, m) => sum + m.amount, 0);
+  if (amount === undefined || row.amount >= 0 || !paidByBills(paid, row.id)) return undefined;
+  const left = -row.amount - (paid.get(row.id) ?? []).reduce((sum, m) => sum + m.amount, 0);
   return left === amount ? (-amount as Cents) : undefined;
 }
