@@ -9,6 +9,21 @@ import { el } from './view-util';
 /** Entries shown of each group: the others are counted, one more word narrows them. */
 const SHOWN = 6;
 
+/**
+ * What a result of «Cerca» opens (R518, answer 29): a PDF in its own app when `open` can (inside
+ * the app, with a folder); otherwise, and for every other result, its page with `page`.
+ */
+export function goToFound(
+  href: string,
+  pdf: string | undefined,
+  open: (path: string) => (() => void) | undefined,
+  page: (href: string) => void,
+): void {
+  const openPdf = pdf === undefined ? undefined : open(pdf);
+  if (openPdf === undefined) page(href);
+  else openPdf();
+}
+
 export function openSearch(
   host: HTMLElement,
   load: () => Promise<SearchIndex>,

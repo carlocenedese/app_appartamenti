@@ -9,6 +9,7 @@ import {
   BillSchema,
   ClosedPeriodError,
   ContractSchema,
+  changePeriods,
   InstalmentSchema,
   MovementClassSchema,
   PaymentSchema,
@@ -79,6 +80,7 @@ async function closed(
   extra: [RecordKind, { id: string } & Record<string, unknown>][] = [],
   settlement = 'annuale',
   query: { apartmentId: string; periodLabel: string } = QUERY,
+  beforeClose?: (store: MemoryStore) => Promise<void>,
 ) {
   const store = new MemoryStore();
   await write(store, 'apartment', apartment({ posti: 1 }));
@@ -99,6 +101,7 @@ async function closed(
   await write(store, 'match', match(luglio, 9000));
   for (const m of MONTHS) await write(store, 'payment', payment('t-a', m, 48000));
   for (const [kind, record] of extra) await write(store, kind, record);
+  await beforeClose?.(store);
   expect((await closePeriod(store, query, 'p1', clock, ids('c'))).status).toBe('closed');
   return store;
 }
@@ -125,6 +128,71 @@ describe('closed period guard (F5)', () => {
     );
     // Review M2: reopening would leave the closing without its period; never advised here.
     await expect(attempt()).rejects.not.toThrow(/riapri/);
+    await expect(attempt()).rejects.toMatchObject({ settlement: true });
+  });
+
+  // Re-review 1, N2: `changePeriods` (R518) goes through the same guard, on the change and its undo.
+  const toSettlement = (store: MemoryStore, settlement: string, prefix: string) =>
+    changePeriods(
+      store,
+      {
+        apartmentId: 'apt',
+        contract: {
+          id: 'ctr',
+          start: yearMonth('2025-10'),
+          end: yearMonth('2027-09'),
+          settlement: settlement as 'annuale',
+        },
+      },
+      'p1',
+      later,
+      ids(prefix),
+    );
+
+  it('refuses a period change of a closed period, saying it is the settlement (R518)', async () => {
+    const store = await closed();
+    await expect(toSettlement(store, 'semestrale', 'pc')).rejects.toMatchObject({
+      name: 'ClosedPeriodError',
+      periodLabel: '2025-26',
+      settlement: true,
+    });
+    expect((await one(store, 'contract', ContractSchema, 'ctr')).settlement).toBe('annuale');
+  });
+
+  it('refuses the undo of a period change made before the closing (R518)', async () => {
+    const store = await closed(
+      [],
+      'annuale',
+      { apartmentId: 'apt', periodLabel: '2025-26, 1° semestre' },
+      async (s) => {
+        expect(await toSettlement(s, 'semestrale', 'pc')).toEqual({
+          status: 'saved',
+          operationId: 'pc-1',
+        });
+      },
+    );
+    await expect(undoOperation(store, 'pc-1', 'p1', later, ids('u'))).rejects.toThrow(
+      ClosedPeriodError,
+    );
+    expect((await one(store, 'contract', ContractSchema, 'ctr')).settlement).toBe('semestrale');
+  });
+
+  it('a reopened closing of a period that goes refuses the change as in use (R515, R518)', async () => {
+    const store = await closed();
+    await reopenPeriod(
+      store,
+      { ...QUERY, on: isoDate('2026-11-20'), reason: 'Prova' },
+      'p1',
+      later,
+      ids('r'),
+    );
+    const [close] = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records;
+    expect(await toSettlement(store, 'semestrale', 'pc')).toEqual({
+      status: 'refused',
+      reason: 'period-in-use',
+      periodLabels: ['2025-26'],
+      recordIds: [`periodClose/${close?.id ?? ''}`],
+    });
   });
 
   it('accepts a new commission of a bill counted, for the supplementary settlement (R515)', async () => {

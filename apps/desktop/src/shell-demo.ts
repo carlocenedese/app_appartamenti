@@ -186,7 +186,7 @@ import {
   routeHash,
 } from './shell';
 import type { SidebarControl } from './shell';
-import { openSearch } from './search';
+import { goToFound, openSearch } from './search';
 import type { FiledDocument, Opener } from './open-file';
 import { fileEntries, movementEntries, recordEntries, searchIndex } from './search-data';
 import type { SearchEntry, SearchIndex } from './search-data';
@@ -772,19 +772,14 @@ export async function showShellDemo(): Promise<void> {
         }).finally(() => {
           indexing = undefined;
         })),
-      (href, pdf) => {
-        // A PDF opens in its own app (R518, answer 29); without the app, its tab as before.
-        const openPdf = pdf === undefined ? undefined : openAt(pdf);
-        if (openPdf !== undefined) {
-          openPdf();
-          return;
-        }
-        // A paid item is not in «Da fare»: the page opens on all of them.
-        if (href === '#/scadenze') payablesView = { filter: 'all', kind: '' };
-        if (location.hash !== href) location.hash = href;
-        // The page one is on already stays as it is, with an open panel; only the filter is new.
-        else if (href === '#/scadenze') draw();
-      },
+      (found, pdf) =>
+        goToFound(found, pdf, openAt, (href) => {
+          // A paid item is not in «Da fare»: the page opens on all of them.
+          if (href === '#/scadenze') payablesView = { filter: 'all', kind: '' };
+          if (location.hash !== href) location.hash = href;
+          // The page one is on already stays as it is, with an open panel; only the filter is new.
+          else if (href === '#/scadenze') draw();
+        }),
       toastHost,
     );
   // The side bar of the frame drawn last (plan 85): the shortcut and the width act on it.

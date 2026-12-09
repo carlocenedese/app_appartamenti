@@ -38,6 +38,9 @@ export class ClosedPeriodError extends Error {
   /** Every closed period to reopen (a field of the apartment without a date reaches them all). */
   readonly periodLabels: string[];
 
+  /** The change is the settlement of a contract: reopening would not help (R515). */
+  readonly settlement: boolean;
+
   /**
    * `others` (a field of the apartment): the message lists every closed period to reopen.
    * `settlement` (R515, review M2): the change is the settlement of a contract; reopening would not
@@ -70,6 +73,7 @@ export class ClosedPeriodError extends Error {
     this.apartmentId = apartmentId;
     this.periodLabel = periodLabel;
     this.periodLabels = labels;
+    this.settlement = settlement;
   }
 }
 

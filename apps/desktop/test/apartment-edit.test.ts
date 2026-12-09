@@ -702,6 +702,24 @@ describe('a change of the settlement periods says what depends on them (R518, an
     expect(out.text).toContain('Una chiusura tiene il periodo con cui è stata fatta');
   });
 
+  it('a closed period keeps the settlement, with no advice to reopen (re-review N1)', async () => {
+    const t = await openTrialFolder();
+    const q = { apartmentId: 'demo-1', periodLabel: '2025-26' };
+    expect((await closePeriod(t.store, q, t.userId, t.clock, t.newId)).status).toBe('closed');
+    const choices = await editChoices(t.store, 'demo-1');
+    if (choices?.contract === undefined) throw new Error('no contract');
+    const { type, start, end } = choices.contract;
+    const out = await saveApartmentEdit(io(t), 'demo-1', {
+      ...edit({ ...choices.apartment, contract: { type, start, end, settlement: 'trimestrale' } }),
+      confirmed: true,
+    });
+    expect(out.ok).toBe(false);
+    expect(out.text).toContain(
+      'con periodi chiusi il conguaglio del contratto resta quello con cui sono stati chiusi.',
+    );
+    expect(out.text).not.toMatch(/riapri/i);
+  });
+
   it('a new start of the lease year names the Excel files made, which stay', async () => {
     const { t, id } = await withFlat();
     const apartment = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(

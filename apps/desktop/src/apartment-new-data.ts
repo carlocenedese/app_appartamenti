@@ -167,7 +167,7 @@ export async function undoable(
       const name = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
         (a) => a.id === error.apartmentId,
       )?.name;
-      return refused(closedPeriodText(error.periodLabels, name));
+      return refused(closedPeriodText(error.periodLabels, name, error.settlement));
     }
     if (
       error instanceof NewerDataError ||

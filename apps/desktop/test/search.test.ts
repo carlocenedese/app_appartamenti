@@ -6,7 +6,7 @@ import { readInbox } from '../src/inbox';
 import { recentOperations, undoAutomatic } from '../src/notifications';
 import { excludedCard } from '../src/movements';
 import { excludedMovement } from '../src/movements-data';
-import { openSearch } from '../src/search';
+import { goToFound, openSearch } from '../src/search';
 import {
   fileEntries,
   fold,
@@ -333,6 +333,16 @@ describe('openSearch', () => {
     type('luce');
     press('Enter');
     expect(pdf).toHaveBeenCalledWith('#/f', 'A/luce.pdf');
+    // Re-review N4: the shell's choice. With the app's opener the PDF opens, the page stays.
+    const opened = vi.fn();
+    const page = vi.fn();
+    goToFound('#/f', 'A/luce.pdf', (path) => () => opened(path), page);
+    expect([opened.mock.calls, page.mock.calls]).toEqual([[['A/luce.pdf']], []]);
+    // Without it (the browser), its page; a result that is no PDF never asks the opener.
+    const never = vi.fn(() => undefined);
+    goToFound('#/f', 'A/luce.pdf', never, page);
+    goToFound('#/t', undefined, never, page);
+    expect([never.mock.calls, page.mock.calls]).toEqual([[['A/luce.pdf']], [['#/f'], ['#/t']]]);
     expect(toasts.parentElement).toBe(document.body);
     await open(read);
     q<HTMLButtonElement>('.search-bar button').click();

@@ -20,11 +20,19 @@ const REOPEN = 'con «Riapri il conguaglio» nella scheda Conguaglio.';
 /**
  * Plan 88, R1-I4: a change refused by closed periods (`ClosedPeriodError.periodLabels`), for the
  * screen: never the core's text, which names an id, a data path and a command of the command
- * line. `apartmentName` when the screen does not say it already.
+ * line. `apartmentName` when the screen does not say it already. `settlement` (re-review N1): the
+ * settlement of a contract, where reopening leads nowhere, so no advice to reopen.
  */
-export function closedPeriodText(labels: readonly string[], apartmentName?: string): string {
+export function closedPeriodText(
+  labels: readonly string[],
+  apartmentName?: string,
+  settlement = false,
+): string {
   const of = apartmentName === undefined ? '' : ` di ${apartmentName}`;
   const last = labels.at(-1) ?? '';
+  if (settlement) {
+    return `Il conguaglio ${labels[0] ?? ''}${of} è chiuso: con periodi chiusi il conguaglio del contratto resta quello con cui sono stati chiusi.`;
+  }
   return labels.length > 1
     ? `I conguagli ${labels.slice(0, -1).join(', ')} e ${last}${of} sono chiusi: per questa modifica riaprili ${REOPEN}`
     : `Il conguaglio ${last}${of} è chiuso: per questa modifica riaprilo ${REOPEN}`;
@@ -49,7 +57,9 @@ export function saveErrorMessage(error: unknown): string {
   if (error instanceof Error && error.name === 'StaleWriteError') {
     return "Un'altra persona ha cambiato questa utenza. Ricarica e riprova.";
   }
-  if (error instanceof ClosedPeriodError) return closedPeriodText(error.periodLabels);
+  if (error instanceof ClosedPeriodError) {
+    return closedPeriodText(error.periodLabels, undefined, error.settlement);
+  }
   if (error instanceof ClosingUndoError) return closingUndoText(error);
   return 'Non è stato possibile salvare.';
 }
