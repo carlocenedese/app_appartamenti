@@ -135,6 +135,14 @@ describe('renderNotifications', () => {
         'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso (prima va riaperto), o la cartella va controllata.',
       ],
       [
+        'refused-class-payable',
+        'Non si può annullare: questa uscita paga una voce di «Scadenze e pagamenti». Prima va annullato il pagamento di quella voce.',
+      ],
+      [
+        'refused-class-recovery',
+        'Non si può annullare: questa uscita è la spesa di un recupero dagli inquilini. Prima va annullato quel recupero.',
+      ],
+      [
         'refused-class-tax',
         'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima va tolta lì l’assegnazione («Cambia», poi «Togli l’assegnazione»).',
       ],

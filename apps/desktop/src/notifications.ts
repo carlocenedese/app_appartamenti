@@ -306,6 +306,8 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused-class' &&
   result !== 'refused-class-change' &&
   result !== 'refused-class-tax' &&
+  result !== 'refused-class-payable' &&
+  result !== 'refused-class-recovery' &&
   result !== 'refused-tax' &&
   result !== 'refused-tax-payment' &&
   result !== 'refused-tenant-payment' &&
@@ -410,6 +412,10 @@ export type UndoAutomaticResult =
   | 'refused-record'
   /** A classification not taken back: its movement is assigned to a tax. */
   | 'refused-class-tax'
+  /** … its movement pays an item of «Scadenze e pagamenti» (plan 84). */
+  | 'refused-class-payable'
+  /** … its movement is the expense of a recovery from the tenants (plan 84). */
+  | 'refused-class-recovery'
   /** Not taken back: undone already, or it or its rule was changed or removed since. */
   | 'refused-class-change'
   /** A statement imported (plan 71): it and its movements are gone, or held by what uses them. */
@@ -526,12 +532,17 @@ export async function undoAutomatic(
     const said = (why: UndoRefusal): UndoAutomaticResult => {
       if (why.reason === 'blocked') {
         // A classification with its rule is held by the outgoings the rule classified since:
-        // those go first, each run from its own row. The parts of a tax written on its movement
-        // (`taxp-<movement>`) hold it too.
+        // those go first, each run from its own row. The parts of a tax, an item paid with its
+        // movement or a recovery of it hold it too: the kind of the blockers says which (plan 84).
         if (operation.kind !== CONFIRMED_CLASS) return refused;
-        return (why.blockers ?? []).every((id) => id.startsWith('taxp-'))
+        const all = (type: string) => (why.blockers ?? []).every((b) => b.type === type);
+        return all('taxPayment')
           ? 'refused-class-tax'
-          : 'refused-class';
+          : all('payable')
+            ? 'refused-class-payable'
+            : all('tenantRecovery')
+              ? 'refused-class-recovery'
+              : 'refused-class';
       }
       // A payment of a closed period is undone only once the period is open again (F5); for the
       // other kinds a closed period is no refusal of theirs, and the page says it failed.
@@ -748,6 +759,10 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
   'refused-class-change':
     'Non si può annullare: è già stato annullato, o l’uscita o la regola ricordata qui sono cambiate dopo. Una regola tolta va prima rimessa da qui.',
+  'refused-class-payable':
+    'Non si può annullare: questa uscita paga una voce di «Scadenze e pagamenti». Prima va annullato il pagamento di quella voce.',
+  'refused-class-recovery':
+    'Non si può annullare: questa uscita è la spesa di un recupero dagli inquilini. Prima va annullato quel recupero.',
   'refused-class-tax':
     'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima va tolta lì l’assegnazione («Cambia», poi «Togli l’assegnazione»).',
   'undone-settings': 'Annullato: le impostazioni sono come prima.',

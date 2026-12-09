@@ -890,6 +890,43 @@ describe('an outgoing to classify (plan 48)', () => {
     expect((await balances()).pairs).toEqual([]);
   });
 
+  it('a classification held by a paid item or a recovery says so, not the rule (plan 84, R-G24)', async () => {
+    await debit('tx-firm', '2026-11-13', -12000, FIRM);
+    await confirmExpense(io(), await expense('tx-firm'), {
+      kind: 'altro',
+      apartmentId: 'apt-2',
+      rememberRule: false,
+      f24: false,
+    });
+    const [confirmed] = (await recentOperations(store)).filter((o) => o.undoable);
+    if (confirmed === undefined) throw new Error('no operation');
+    await put('payable', {
+      id: 'scad-1',
+      apartmentId: 'apt-2',
+      kind: 'bollo',
+      dueDate: '2026-11-30',
+      paid: { date: '2026-11-13', transactionId: 'tx-firm' },
+    });
+    expect(await undoAutomatic(store, confirmed.id, who())).toBe('refused-class-payable');
+    await put('payable', {
+      id: 'scad-1',
+      apartmentId: 'apt-2',
+      kind: 'bollo',
+      dueDate: '2026-11-30',
+      deleted: true,
+    });
+    await put('tenantRecovery', {
+      id: 'rec-1',
+      apartmentId: 'apt-2',
+      transactionId: 'tx-firm',
+      amount: 12000,
+      date: '2026-11-13',
+      shares: [{ tenantId: 't-1', amount: 12000 }],
+      status: 'da-recuperare',
+    });
+    expect(await undoAutomatic(store, confirmed.id, who())).toBe('refused-class-recovery');
+  });
+
   it('a classification whose rule worked since is taken back only after what the rule wrote', async () => {
     await debit('tx-firm', '2026-11-13', -12000, FIRM);
     await confirmExpense(io(), await expense('tx-firm'), {
