@@ -15,6 +15,7 @@ import {
   UnreadableRecordsError,
   calcConguaglio,
   cedolareOnRents,
+  closePeriod,
   continuousStays,
   excelItems,
   formatEuro,
@@ -32,7 +33,11 @@ import {
   withContractEnds,
 } from '@bollette/core';
 import type {
+  Bill,
   Cents,
+  CloseMissing,
+  ClosePeriodResult,
+  CloseWaiting,
   ConguaglioResult,
   Contract,
   CostCategory,
@@ -47,6 +52,7 @@ import type {
   YearMonth,
 } from '@bollette/core';
 import { excelPlace } from './bills-folder-data';
+import { day, monthName } from './view-util';
 import { writeConguaglioExcel } from './documents';
 import type { DocumentRefusalReason, DocumentResult } from './documents';
 import type { TauriStore } from './tauri-store';
@@ -517,6 +523,122 @@ export async function markSettled(
     }
   }
   return { ok: true, text: `Saldo di ${row.name} segnato.` };
+}
+
+/** A line of a refused closing, and where it is fixed when that page exists (plan 83). */
+export interface CloseLine {
+  text: string;
+  target?: { tab: 'bollette' | 'condominio' } | { tenantId: string };
+}
+
+/** «Chiudi il conguaglio»: the words of the outcome, with the lines of a `cannot-close`. */
+export type CloseOutcome = ActionOutcome & { lines?: CloseLine[] };
+
+const BILL_WORDS: Record<Bill['category'], string> = {
+  elettricita: 'della luce',
+  gas: 'del gas',
+  acqua: "dell'acqua",
+  internet: 'di internet',
+  altro: 'di altro tipo',
+};
+
+const WAITING_WORDS: Record<CloseWaiting, string> = {
+  debit: "in attesa dell'addebito",
+  unverified: 'da verificare (nessun estratto conto la copre)',
+  'amount-differs': 'importo addebitato diverso da quello atteso',
+  'owner-share': 'la parte della proprietà è maggiore della rata',
+  recovery: 'il recupero aspetta il pagamento della rata',
+};
+
+/**
+ * The lines of what holds the period open (`cannot-close`), in the order of the core: rents and
+ * flat charges month by month, then the items with their reason. Pure.
+ */
+export function closeLines(
+  missing: readonly CloseMissing[],
+  input: Pick<ExcelInput, 'tenants' | 'bills' | 'instalments'>,
+): CloseLine[] {
+  return missing.map((m): CloseLine => {
+    if (m.kind !== 'item') {
+      const name = input.tenants.find((t) => t.id === m.tenantId)?.name ?? 'Inquilino senza scheda';
+      const what = m.kind === 'rent' ? 'Affitto' : 'Forfait';
+      return {
+        text: `${what} di ${monthName(m.month)} di ${name}: mancano ${formatEuro(m.amount)}.`,
+        target: { tenantId: m.tenantId },
+      };
+    }
+    const why = WAITING_WORDS[m.reason];
+    if (m.itemType === 'bill') {
+      const bill = input.bills.find((b) => b.id === m.itemId);
+      return {
+        text:
+          bill === undefined
+            ? `Una bolletta: ${why}.`
+            : `Bolletta ${BILL_WORDS[bill.category]} dal ${day(bill.periodStart)} al ${day(bill.periodEnd)}: ${why}.`,
+        target: { tab: 'bollette' },
+      };
+    }
+    const rate = input.instalments.find((i) => i.id === m.itemId);
+    if (rate === undefined) return { text: `Una rata: ${why}.` };
+    const text = `Rata ${String(rate.rateIndex)} ${rate.kind === 'tari' ? 'della TARI' : 'del condominio'}, scadenza ${day(rate.dueDate)}: ${why}.`;
+    // «Scadenze e pagamenti», where the TARI is, is not there yet.
+    return rate.kind === 'condominio' ? { text, target: { tab: 'condominio' } } : { text };
+  });
+}
+
+type CloseRefusal = Exclude<
+  Extract<ClosePeriodResult, { status: 'refused' }>['reason'],
+  'cannot-close' | 'tari-december-missing'
+>;
+const CLOSE_REFUSALS: Record<CloseRefusal, string> = {
+  'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
+  'unknown-apartment': STALE,
+  'unknown-period': STALE,
+  'ambiguous-period': 'Due contratti danno a questo periodo date diverse: controlla i contratti.',
+  'already-closed': 'Il conguaglio è già chiuso.',
+  'settlement-error': 'Il conguaglio di questo periodo non si può calcolare: controlla le rate.',
+};
+
+/**
+ * «Chiudi il conguaglio» (R-G12, plan 83): `closePeriod`, whose refusals say why, a line for each
+ * rent, flat charge or item still missing.
+ */
+export async function closeSettlement(
+  io: SettlementIo,
+  query: { apartmentId: string; periodLabel: string },
+): Promise<CloseOutcome> {
+  const result = await closePeriod(io.store, query, io.profileId, io.clock, io.newId);
+  if (result.status === 'closed') {
+    const rents = result.rentMissing?.length ?? 0;
+    return {
+      ok: true,
+      text: [
+        'Conguaglio chiuso.',
+        ...(rents === 0
+          ? []
+          : [
+              `${rents === 1 ? 'Un canone non incassato resta' : `${String(rents)} canoni non incassati restano`} nel conguaglio come «Canone non incassato».`,
+            ]),
+        ...(result.rentExcesses === undefined || result.rentExcesses.length === 0
+          ? []
+          : ['Ci sono affitti pagati in più da decidere in Da rivedere.']),
+      ].join(' '),
+    };
+  }
+  if (result.reason === 'tari-december-missing') {
+    return {
+      ok: false,
+      text: `Manca l'addebito dell'avviso TARI di ${monthName(result.month)}: il conguaglio si chiude dopo.`,
+    };
+  }
+  if (result.reason !== 'cannot-close') return { ok: false, text: CLOSE_REFUSALS[result.reason] };
+  const loaded = await loadExcelInput(io.store, query);
+  const input = loaded.status === 'ok' ? loaded.input : { tenants: [], bills: [], instalments: [] };
+  return {
+    ok: false,
+    text: 'Il conguaglio non si può ancora chiudere:',
+    lines: closeLines(result.missing, input),
+  };
 }
 
 /** «Segna inviato»: the settlement was sent to the tenants today (F1). */

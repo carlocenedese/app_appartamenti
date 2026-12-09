@@ -243,3 +243,18 @@
 .shell .category-row:focus-visible {
   outline-offset: -2px;
 }
+
+/* «Chiudi il conguaglio» beside the provisional note, and what holds the period open (plan 83). */
+.settlement-close {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+.settlement-refusal {
+  flex-basis: 100%;
+}
+.settlement-refusal-list {
+  margin: var(--spazio-8) 0 0;
+  padding-left: var(--spazio-24);
+}

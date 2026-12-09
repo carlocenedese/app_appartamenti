@@ -18,6 +18,8 @@ import { routeHash } from './shell';
 import { firstName, namesList, tenantMessage, toWhom } from './settlement-data';
 import type {
   ActionOutcome,
+  CloseLine,
+  CloseOutcome,
   PeriodChoice,
   SettlementView,
   TenantRow,
@@ -31,6 +33,8 @@ export interface SettlementActions {
   exportExcel: () => Promise<ActionOutcome>;
   markSent: () => Promise<ActionOutcome>;
   markSettled: (row: TenantRow, on: ISODate) => Promise<ActionOutcome>;
+  /** «Chiudi il conguaglio» (plan 83): a refusal brings the lines of what is missing. */
+  close: () => Promise<CloseOutcome>;
   copy: (text: string) => Promise<ActionOutcome>;
   saveMessage: (text: string) => Promise<ActionOutcome>;
   /** The words of an outcome, in the toast. */
@@ -118,7 +122,71 @@ function btn(label: string, className: string): HTMLButtonElement {
   return node;
 }
 
-function steps(view: SettlementView, actions: SettlementActions): HTMLElement {
+type Ready = Extract<SettlementState, { kind: 'ready' }>;
+
+/** Where a line of a refused closing is fixed: the page if it exists (R431, 9 for «Bollette»). */
+function closeHref(state: Ready, line: CloseLine): string | undefined {
+  const { target } = line;
+  const at = { page: 'appartamento', apartmentId: state.apartmentId } as const;
+  if (target === undefined) return undefined;
+  if ('tenantId' in target) return routeHash({ ...at, tab: 'inquilini', tenant: target.tenantId });
+  if (target.tab === 'bollette' && state.billsPeriod !== state.view.label) return undefined;
+  return routeHash({ ...at, tab: target.tab });
+}
+
+/**
+ * «Chiudi il conguaglio» on a period over (plan 83): closed, the data are read again; refused,
+ * the list of what is missing below, each line a link where it can be fixed.
+ */
+function closeButton(state: Ready, note: HTMLElement): HTMLElement {
+  const { actions } = state;
+  const wrap = el('div', 'settlement-close');
+  const close = btn('Chiudi il conguaglio', 'btn-small btn-outline');
+  const why = el('div', 'settlement-refusal');
+  why.hidden = true;
+  why.tabIndex = -1;
+  close.addEventListener('click', () => {
+    close.disabled = true;
+    void actions.close().then(
+      (outcome) => {
+        if (outcome.ok) {
+          actions.toast(outcome.text);
+          actions.reload();
+          return;
+        }
+        close.disabled = false;
+        if (outcome.lines === undefined) {
+          actions.toast(outcome.text);
+          return;
+        }
+        const list = el('ul', 'settlement-refusal-list');
+        for (const line of outcome.lines) {
+          const li = el('li');
+          const href = closeHref(state, line);
+          if (href === undefined) li.textContent = line.text;
+          else {
+            const link = el('a', 'link', line.text);
+            link.href = href;
+            li.append(link);
+          }
+          list.append(li);
+        }
+        why.replaceChildren(el('p', 'strong', outcome.text), list);
+        why.hidden = false;
+        why.focus();
+      },
+      () => {
+        close.disabled = false;
+        actions.toast('Non è stato possibile completare. Riprova tra poco.');
+      },
+    );
+  });
+  wrap.append(note, close, why);
+  return wrap;
+}
+
+function steps(state: Ready): HTMLElement {
+  const { view } = state;
   const { step } = view;
   if (step.state === 'provisional') {
     const note = el('p', 'page-note settlement-provisional');
@@ -131,7 +199,8 @@ function steps(view: SettlementView, actions: SettlementActions): HTMLElement {
         ? `Conguaglio provvisorio: il periodo non è ancora chiuso.${waiting}`
         : `Conguaglio riaperto il ${day(step.reopenedOn)}: il calcolo è di nuovo provvisorio.${waiting}`,
     );
-    return note;
+    // Only a period over can close: a running one waits for its months.
+    return view.to < state.today.slice(0, 7) ? closeButton(state, note) : note;
   }
   const list = el('ol', 'steps');
   list.setAttribute('aria-label', 'Stato del conguaglio');
@@ -150,7 +219,7 @@ function steps(view: SettlementView, actions: SettlementActions): HTMLElement {
   );
   if (step.sentOn === undefined) {
     const send = btn('Segna inviato', 'btn-small btn-outline');
-    act(send, actions, actions.markSent, true);
+    act(send, state.actions, state.actions.markSent, true);
     sent.append(send);
   }
   list.append(
@@ -594,7 +663,7 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
     bar.append(settle);
   }
 
-  const parts: HTMLElement[] = [bar, slot, steps(view, actions), box(view, annual)];
+  const parts: HTMLElement[] = [bar, slot, steps(state), box(view, annual)];
   if (view.unassigned !== 0) {
     parts.push(
       el(

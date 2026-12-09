@@ -74,6 +74,7 @@ beforeEach(() => {
     markSettled: vi.fn(() => ok('Saldo di Marco T. segnato.')),
     copy: vi.fn(() => ok('Testo copiato.')),
     saveMessage: vi.fn(() => ok('Messaggio salvato in Y.')),
+    close: vi.fn(() => ok('Conguaglio chiuso.')),
     toast: vi.fn(),
     reload: vi.fn(),
   };
@@ -385,6 +386,64 @@ describe('renderSettlement', () => {
     period.value = '2026-27';
     period.dispatchEvent(new Event('change'));
     expect(actions.period).toHaveBeenCalledWith('2026-27');
+  });
+
+  it('plan 83: «Chiudi il conguaglio» only on a period over; a refusal is a list of links', async () => {
+    const provisional = { step: { state: 'provisional' as const } };
+    draw(provisional);
+    actions.close.mockReturnValueOnce(
+      Promise.resolve({
+        ok: false,
+        text: 'Il conguaglio non si può ancora chiudere:',
+        lines: [
+          {
+            text: 'Affitto di settembre 2026 di Marco T.: mancano € 400,00.',
+            target: { tenantId: 't1' },
+          },
+          { text: 'Bolletta della luce: in attesa.', target: { tab: 'bollette' } },
+          { text: 'Rata 3 della TARI: in attesa.' },
+        ],
+      }),
+    );
+    button('Chiudi il conguaglio').click();
+    await flush();
+    expect(actions.toast).not.toHaveBeenCalled();
+    expect(actions.reload).not.toHaveBeenCalled();
+    expect(texts('.settlement-refusal p')).toEqual(['Il conguaglio non si può ancora chiudere:']);
+    expect(texts('.settlement-refusal li')).toEqual([
+      'Affitto di settembre 2026 di Marco T.: mancano € 400,00.',
+      'Bolletta della luce: in attesa.',
+      'Rata 3 della TARI: in attesa.',
+    ]);
+    expect(
+      [...outlet.querySelectorAll('.settlement-refusal a')].map((a) => a.getAttribute('href')),
+    ).toEqual(['#/appartamenti/a1/inquilini/t1', '#/appartamenti/a1/bollette']);
+    expect(document.activeElement).toBe(outlet.querySelector('.settlement-refusal'));
+    expect(button('Chiudi il conguaglio').disabled).toBe(false);
+
+    // «Bollette» shows another period: that line is no link (R431, 9).
+    draw(provisional, '2026-27');
+    actions.close.mockReturnValueOnce(
+      Promise.resolve({
+        ok: false,
+        text: 'Il conguaglio non si può ancora chiudere:',
+        lines: [{ text: 'Bolletta della luce: in attesa.', target: { tab: 'bollette' } }],
+      }),
+    );
+    button('Chiudi il conguaglio').click();
+    await flush();
+    expect(outlet.querySelectorAll('.settlement-refusal a')).toHaveLength(0);
+
+    button('Chiudi il conguaglio').click();
+    await flush();
+    expect(actions.toast).toHaveBeenCalledWith('Conguaglio chiuso.');
+    expect(actions.reload).toHaveBeenCalledOnce();
+
+    // A period still running, or closed: no button.
+    draw({ ...provisional, to: '2026-11' as SettlementView['to'] });
+    expect(texts('button')).not.toContain('Chiudi il conguaglio');
+    draw();
+    expect(texts('button')).not.toContain('Chiudi il conguaglio');
   });
 
   it('shows loading, the error with Riprova and each state without data', () => {
