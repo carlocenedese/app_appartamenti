@@ -143,6 +143,8 @@ import {
   createApartment,
   editChoices,
   newApartmentChoices,
+  moveRecovery,
+  periodChange,
   saveApartmentEdit,
   saveTenantEdit,
   tenantEditChoices,
@@ -1807,6 +1809,8 @@ export async function showShellDemo(): Promise<void> {
           choices,
           {
             save: (input) => saveApartmentEdit(io, apartmentId, input),
+            check: (input) => periodChange(io, apartmentId, input),
+            move: (recoveryId, periodLabel) => moveRecovery(io, recoveryId, periodLabel),
             toast,
             reload: () => load(),
           },

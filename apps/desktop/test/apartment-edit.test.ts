@@ -6,8 +6,10 @@ import {
   TenantSchema,
   closePeriod,
   commitChange,
+  excelFilePath,
   loadAll,
   recordPath,
+  saveTenantRecovery,
   setContractRent,
 } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
@@ -15,6 +17,8 @@ import {
   addTenant,
   createApartment,
   editChoices,
+  moveRecovery,
+  periodChange,
   periodInUseText,
   saveApartmentEdit,
   saveTenantEdit,
@@ -581,5 +585,68 @@ describe('«Modifica» of a tenant in a closed settlement period (R493)', () => 
       (await loadAll(t.store, 'tenant', TenantSchema)).records.find((p) => p.id === stay.tenantId)
         ?.name,
     ).toBe(before);
+  });
+});
+
+describe('a change of the settlement periods says what depends on them (R518, answer 25)', () => {
+  it('lists the recovery of a period that goes, moves it, then the change goes through', async () => {
+    const { t, id } = await withFlat();
+    const tenantId = (await loadAll(t.store, 'tenancy', TenancySchema)).records.find(
+      (x) => x.apartmentId === id,
+    )?.tenantId;
+    if (tenantId === undefined) throw new Error('no tenant');
+    const recovery = {
+      id: 'rec-1',
+      apartmentId: id,
+      amount: euro(-5000),
+      shares: [{ tenantId, amount: euro(-5000) }],
+      status: 'da-recuperare' as const,
+      periodLabel: '2026-27',
+      date: '2026-11-15' as ISODate,
+    };
+    expect(await saveTenantRecovery(t.store, recovery, t.userId, t.clock, t.newId)).toMatchObject({
+      status: 'saved',
+    });
+    // The same periods: nothing to say.
+    expect(await periodChange(io(t), id, edit())).toBeUndefined();
+    const halves = edit({
+      contract: { ...edit().contract, settlement: 'semestrale' },
+    });
+    expect(await periodChange(io(t), id, halves)).toEqual({
+      blocking: true,
+      recoveries: [
+        {
+          id: 'rec-1',
+          periodLabel: '2026-27',
+          lost: true,
+          text: 'Recupero di - € 50,00 del 15/11/2026, nel periodo «2026-27»',
+        },
+      ],
+      closings: [],
+      files: [],
+      periods: ['2026-27, 1° semestre', '2026-27, 2° semestre'],
+    });
+    expect(await saveApartmentEdit(io(t), id, halves)).toMatchObject({ ok: false });
+    const moved = await moveRecovery(io(t), 'rec-1', '2026-27, 1° semestre');
+    expect(moved).toMatchObject({
+      ok: true,
+      text: 'Recupero spostato in «2026-27, 1° semestre». Si annulla da Notifiche.',
+    });
+    expect(moved.ok && moved.undo?.length).toBe(1);
+    expect(await periodChange(io(t), id, halves)).toBeUndefined();
+    expect(await saveApartmentEdit(io(t), id, halves)).toMatchObject({ ok: true });
+  });
+
+  it('a new start of the lease year names the Excel files made and the year folders, which stay', async () => {
+    const { t, id } = await withFlat();
+    const apartment = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.id === id,
+    );
+    if (apartment === undefined) throw new Error('no apartment');
+    const excel = excelFilePath(apartment, { label: '2026-27' });
+    expect(await t.store.writeNewFile(excel, new Uint8Array([1]))).toBe('written');
+    const change = await periodChange(io(t), id, edit({ startMonth: 1 }));
+    expect(change).toMatchObject({ blocking: false, recoveries: [], files: [excel] });
+    expect(change?.periods).toEqual(['2026-27', '2027-28']);
   });
 });

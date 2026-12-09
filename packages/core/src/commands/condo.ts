@@ -48,6 +48,14 @@ export async function saveApartmentCommand(
       message: MESSAGES['codes-in-use'],
     });
   }
+  if (result.status === 'refused' && result.reason === 'period-in-use') {
+    // R518: which records name a period the new start takes away (ids and labels only).
+    throw new Stop('rejected', result.reason, {
+      periodLabels: result.periodLabels,
+      recordIds: result.recordIds,
+      message: MESSAGES['period-in-use'],
+    });
+  }
   if (result.status === 'refused') throw new Stop('rejected', result.reason);
   return {
     status: result.status,

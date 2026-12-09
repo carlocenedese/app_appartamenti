@@ -12,10 +12,8 @@ import {
   ApartmentSchema,
   ContractSchema,
   PaymentSchema,
-  PeriodCloseSchema,
   RentYearSchema,
   TenancySchema,
-  TenantRecoverySchema,
   YearSchema,
   rentHistoryValid,
 } from './model';
@@ -24,8 +22,8 @@ import { depositChecks } from './deposit';
 import type { DepositCheck } from './deposit';
 import type { Cents } from './money';
 import { parseOrThrow } from './parse';
-import { addMonths, settlementPeriods } from './period';
-import { compareText } from './text';
+import { periodChangeImpact } from './period-change';
+import { addMonths } from './period';
 import type { YearMonth } from './period';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
@@ -115,58 +113,6 @@ async function write(
 }
 
 /**
- * R515 (review I5): the labels the live recoveries and the reopened closings of the apartment name
- * that the contracts of the apartment have with `before` and lose with `after`, and those records. A label no contract had
- * before is not this change's doing and is left alone.
- */
-async function periodsInUse(
-  store: Store,
-  before: Contract | undefined,
-  after: Contract,
-): Promise<{ periodLabels: string[]; recordIds: string[] }> {
-  const none = { periodLabels: [], recordIds: [] };
-  if (before === undefined || before.deleted === true) return none;
-  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
-    (a) => a.id === after.apartmentId,
-  );
-  if (apartment === undefined) return none;
-  const others = (await loadAll(store, 'contract', ContractSchema)).records.filter(
-    (c) => c.apartmentId === after.apartmentId && c.id !== after.id,
-  );
-  const periodsOf = (c: Contract) => {
-    try {
-      return settlementPeriods(c, apartment.annualitaStart);
-    } catch {
-      return []; // a contract without settlement periods (its checks say so)
-    }
-  };
-  const labels = (contracts: Contract[]) =>
-    new Set(contracts.flatMap(periodsOf).map((p) => p.label));
-  const had = labels([...others, before]);
-  const has = labels([...others, after]);
-  const lost = (r: { apartmentId: string; periodLabel?: string | undefined }) =>
-    r.apartmentId === after.apartmentId &&
-    r.periodLabel !== undefined &&
-    had.has(r.periodLabel) &&
-    !has.has(r.periodLabel);
-  const recoveries = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records.filter(
-    lost,
-  );
-  // A closing not reopened is the guard's (F5); a reopened one keeps its snapshot and history.
-  const closings = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records.filter(
-    (c) => c.reopened !== undefined && lost(c),
-  );
-  const found = [
-    ...recoveries.map((r) => ({ label: r.periodLabel as string, id: `tenantRecovery/${r.id}` })),
-    ...closings.map((c) => ({ label: c.periodLabel, id: `periodClose/${c.id}` })),
-  ];
-  return {
-    periodLabels: [...new Set(found.map((f) => f.label))].sort(compareText),
-    recordIds: found.map((f) => f.id).sort(compareText),
-  };
-}
-
-/**
  * Creates or updates `input.id` (a new `rev`; a deleted one comes back) in one `contract.save`
  * operation. Every data field is replaced except `rent` and `takeovers` (plan 11), which stay as
  * stored (absent for a new contract). Refused without writing, in this order: `inconsistent-store`;
@@ -253,8 +199,12 @@ export async function saveContract(
     },
     'contract',
   );
-  const lost = await periodsInUse(store, before, after);
-  if (lost.recordIds.length > 0) return { status: 'refused', reason: 'period-in-use', ...lost };
+  const { periodLabels, recordIds } = await periodChangeImpact(store, after.apartmentId, {
+    contract: after,
+  });
+  if (recordIds.length > 0) {
+    return { status: 'refused', reason: 'period-in-use', periodLabels, recordIds };
+  }
   return write(
     store,
     before,

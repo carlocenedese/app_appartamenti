@@ -7,10 +7,13 @@ import {
   loadAll,
   loadContractChecks,
   loadRentYears,
+  periodChangeImpact,
   readJournal,
   recordPath,
   recordSchemas,
+  saveApartment,
   saveContract,
+  saveTenantRecovery,
   setContractRent,
   setRentYear,
   undoOperation,
@@ -174,6 +177,62 @@ describe('saveContract: a change that leaves a period without what depends on it
       recordIds: ['tenantRecovery/rec-1'],
     });
     expect((await contracts(store))[0]?.settlement).toBe('annuale');
+  });
+
+  it('R518: says what a new start of the lease year changes, and refuses it while a period goes', async () => {
+    const store = await fixtureStore();
+    expect(await save(store, contract({ settlement: 'semestrale' }))).toMatchObject({
+      status: 'saved',
+    });
+    await seed(
+      store,
+      'tenantRecovery',
+      [recovery('rec-1', '2025-26, 1° semestre'), recovery('rec-2', '2026-27, 2° semestre')],
+      's4',
+    );
+    const impact = await periodChangeImpact(store, 'app-a', {
+      annualitaStart: { month: 1, day: 1 },
+    });
+    expect(impact).toMatchObject({
+      periodLabels: ['2025-26, 1° semestre'],
+      recordIds: ['tenantRecovery/rec-1'],
+      // The second keeps its label, with other months: said, to move or keep.
+      recoveries: [
+        { id: 'rec-1', periodLabel: '2025-26, 1° semestre', lost: true },
+        { id: 'rec-2', periodLabel: '2026-27, 2° semestre', lost: false },
+      ],
+      closings: [],
+    });
+    expect(impact.changed).toContain('2026-27, 2° semestre');
+    expect(impact.periods[0]).toEqual({
+      label: '2025-26, 2° semestre',
+      from: '2025-10',
+      to: '2025-12',
+    });
+    // The same start changes nothing; an unknown apartment neither.
+    expect((await periodChangeImpact(store, 'app-a', {})).changed).toEqual([]);
+    expect((await periodChangeImpact(store, 'nessuno', {})).periods).toEqual([]);
+    const move = (prefix: string) =>
+      saveApartment(
+        store,
+        { id: 'app-a', annualitaStart: { month: 1, day: 1 } },
+        'p1',
+        clock,
+        ids(prefix),
+        { confirmed: true },
+      );
+    expect(await move('a1')).toEqual({
+      status: 'refused',
+      reason: 'period-in-use',
+      periodLabels: ['2025-26, 1° semestre'],
+      recordIds: ['tenantRecovery/rec-1'],
+    });
+    // Moved to a period of the new start, the change goes through.
+    const kept = { ...recovery('rec-1', '2026-27, 1° semestre'), v: undefined, rev: undefined };
+    expect(await saveTenantRecovery(store, kept as never, 'p1', clock, ids('m'))).toMatchObject({
+      status: 'saved',
+    });
+    expect(await move('a2')).toMatchObject({ status: 'updated' });
   });
 
   it('accepts the change when nothing is assigned to a period that goes', async () => {
