@@ -64,6 +64,8 @@ export async function runReconciliation(
     if (written.status === 'refused') return refused;
     match = written;
   }
+  // R515 (review P2): a fee row held for a closed period only waits, no later phase asks about it.
+  alsoUsed = new Set([...alsoUsed, ...(match.heldFees ?? [])]);
   let income: Extract<ReconcileRunResult, { status: 'reconciled' }>;
   // An incoming movement an «in» rule will classify is no «chi» of the income: it would block the
   // later rents of the apartment (earlier-open) until the next run. Only the income skips it.

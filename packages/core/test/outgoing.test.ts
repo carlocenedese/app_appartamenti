@@ -344,8 +344,56 @@ describe('reconcileOutgoing (plan 3c, task 6)', () => {
         transactions: [tx('n', 810, { name: 'Fornitore Inventato', iban: WRONG_CHECK })],
         rules: [rule('rule-out-name', { key: 'name:fornitore inventato' })],
       }),
-    ).toEqual({ classes: [], proposals: [], missingDocument: [] });
+    ).toEqual({
+      classes: [],
+      proposals: [],
+      missingDocument: [],
+      // By the name alone (R517): a refund to confirm, never a rule.
+      refunds: [{ id: 'p-chi-n', transactionId: 'n', step: 'uscita', reason: 'new-counterparty' }],
+    });
     expect(run({ transactions: refund, rules: [rule('rule-out')] }).classes).toEqual([]);
+  });
+
+  it('an incoming movement with a name only: always a refund to confirm (R517)', () => {
+    const named = [tx('n', 810, { name: 'Fornitore Inventato' }, { description: 'ENEL RIMBORSO' })];
+    const bill = BillSchema.parse({
+      ...base,
+      id: 'bill-enel',
+      apartmentId: 'app-a',
+      category: 'elettricita',
+      supplier: 'Enel',
+      periodStart: '2027-11-01',
+      periodEnd: '2027-12-31',
+      amount: 4820,
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+    });
+    expect(run({ transactions: named, bills: [bill] })).toEqual({
+      classes: [],
+      proposals: [],
+      missingDocument: [],
+      refunds: [
+        {
+          id: 'p-chi-n',
+          transactionId: 'n',
+          step: 'uscita',
+          reason: 'new-counterparty',
+          suggestedKind: 'utenze',
+        },
+      ],
+    });
+    // The name of a valid payer: the income's, never a refund.
+    const payer = PayerSchema.parse({
+      ...base,
+      id: 'payer-n',
+      key: 'name:fornitore inventato',
+      tenantId: 't-mario',
+      validFrom: '2028-01-01',
+      source: 'confirmed',
+    });
+    expect(run({ transactions: named, payers: [payer] }).refunds).toBeUndefined();
+    // No name at all: still nothing.
+    expect(run({ transactions: [tx('x', 810)] }).refunds).toBeUndefined();
   });
 
   it('suggests utenze only for a known supplier in the description (question 7)', () => {

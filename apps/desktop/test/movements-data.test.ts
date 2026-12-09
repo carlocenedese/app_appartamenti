@@ -125,8 +125,12 @@ describe('movements data', () => {
   it('a new payer by IBAN may be a supplier giving money back: it is classified too (R-G19)', async () => {
     const first = await loadMovements(io());
     const byName = first === 'refused' ? undefined : first.find((r) => r.transactionId === 'tx-in');
-    // Known by its name only: no outgoing proposal for the core, so no «Classifica».
-    expect(byName?.proposal.kind === 'income' && byName.proposal.refund).toBeUndefined();
+    // Known by its name only: «Classifica» too, always to confirm, never remembered (R517).
+    expect(byName?.proposal.kind === 'income' && byName.proposal.refund).toMatchObject({
+      id: 'p-chi-tx-in',
+      kind: 'outgoing',
+      canRemember: false,
+    });
     await put('transaction', {
       id: 'tx-back',
       apartmentId: 'apt-1',
