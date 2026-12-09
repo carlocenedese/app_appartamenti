@@ -104,6 +104,29 @@ describe('«Aggiungi bolletta»', () => {
     expect(actions.reload).toHaveBeenCalled();
   });
 
+  it('says what is wrong with an amount with a dot or three decimals (prova app)', () => {
+    renderBills(
+      outlet,
+      { kind: 'ready', list: list(), annual: true },
+      undefined,
+      undefined,
+      undefined,
+      billsAdd(actions),
+    );
+    buttons('Aggiungi bolletta')[0]?.click();
+    const said = (value: string) => {
+      type('bolletta-importo', value);
+      submit();
+      return outlet.querySelector('#bolletta-importo-errore')?.textContent;
+    };
+    expect(said('67.50')).toBe("Scrivi l'importo con la virgola, come 67,50.");
+    expect(said('67,005')).toBe('Al massimo due cifre dopo la virgola, come 67,50.');
+    expect(said('dieci')).toBe('Scrivi un importo maggiore di zero, come 67,00.');
+    // The dot between thousands is still an amount; the dot alone is still refused.
+    expect(said('1.234,56')).toBe('');
+    expect(actions.add).not.toHaveBeenCalled();
+  });
+
   it('saves a bill out of the conguaglio, not shared, or a credit note (plan 87, addendum)', async () => {
     renderBills(outlet, { kind: 'no-period' }, undefined, undefined, undefined, billsAdd(actions));
     buttons('Aggiungi bolletta')[0]?.click();

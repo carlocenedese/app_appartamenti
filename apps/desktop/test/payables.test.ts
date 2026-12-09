@@ -712,11 +712,15 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     rowOf('F24').querySelector<HTMLButtonElement>('.row-action')?.click();
     expect(panelTitle()).toBe('Inserisci importo · F24');
     expect(outlet.querySelector('.payable-panel label')?.textContent).toBe('Importo *');
-    for (const wrong of ['', '0', '-5', '12.5']) {
+    for (const wrong of ['', '0', '-5']) {
       type('voce-importo', wrong);
       await submit();
       expect(errorOf('voce-importo')).toBe('Scrivi un importo maggiore di zero, come 67,00.');
     }
+    // An amount with a dot is refused with its own words (prova app).
+    type('voce-importo', '12.5');
+    await submit();
+    expect(errorOf('voce-importo')).toBe("Scrivi l'importo con la virgola, come 67,50.");
     expect(actions.amount).not.toHaveBeenCalled();
     type('voce-importo', '€ 1.250,50');
     await submit();

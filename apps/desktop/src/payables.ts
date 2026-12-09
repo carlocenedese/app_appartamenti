@@ -240,14 +240,25 @@ export function amountField(
     const cents = parseAmount(text);
     const bad = cents === undefined || (more.zero === true ? cents < 0 : cents <= 0);
     const over = cents !== undefined && more.below !== undefined && cents >= more.below;
+    // Not an amount: what is wrong with it, when it is only how it is written (the dot stays refused).
+    const bare = text.replace(/€|\s/g, '');
+    const form =
+      cents !== undefined
+        ? undefined
+        : /^-?\d+\.\d{1,2}$/.test(bare)
+          ? "Scrivi l'importo con la virgola, come 67,50."
+          : /,\d{3,}$/.test(bare)
+            ? 'Al massimo due cifre dopo la virgola, come 67,50.'
+            : undefined;
     return say(
       over && !bad && more.below !== undefined
         ? `Scrivi meno di ${formatEuro(more.below)}.`
         : !bad
           ? ''
-          : more.zero === true
-            ? 'Scrivi un importo, come 67,00; anche 0,00.'
-            : 'Scrivi un importo maggiore di zero, come 67,00.',
+          : (form ??
+            (more.zero === true
+              ? 'Scrivi un importo, come 67,00; anche 0,00.'
+              : 'Scrivi un importo maggiore di zero, come 67,00.')),
     )
       ? (cents as Cents)
       : null;
