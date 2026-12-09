@@ -570,12 +570,17 @@ export function closeLines(
     const why = WAITING_WORDS[m.reason];
     if (m.itemType === 'bill') {
       const bill = input.bills.find((b) => b.id === m.itemId);
+      // A credit note waits for money coming in: the words only, not what holds the period.
+      const waits =
+        bill !== undefined && bill.amount < 0 && m.reason === 'debit'
+          ? "in attesa dell'accredito"
+          : why;
       return {
         text:
           bill === undefined
             ? `Una bolletta: ${why}.`
             : // Supplier and amount: two bills of one type and period are told apart.
-              `Bolletta ${BILL_WORDS[bill.category]} ${bill.supplier} di ${formatEuro(bill.amount)} dal ${day(bill.periodStart)} al ${day(bill.periodEnd)}: ${why}.`,
+              `Bolletta ${BILL_WORDS[bill.category]} ${bill.supplier} di ${formatEuro(bill.amount)} dal ${day(bill.periodStart)} al ${day(bill.periodEnd)}: ${waits}.`,
         target: { tab: 'bollette' },
       };
     }

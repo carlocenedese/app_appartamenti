@@ -840,6 +840,22 @@ describe('closeLines, the bills (prova app)', () => {
       'Bolletta della luce Luce Beta di € 123,45 dal 01/02/2026 al 28/02/2026: in attesa di pagamento.',
     ]);
   });
+
+  it('says a credit note waits for its credit, not for a payment', () => {
+    const credit = {
+      ...input,
+      bills: [bill('b3', 'Luce Alfa', -6300)],
+    } as unknown as Pick<ExcelInput, 'tenants' | 'bills' | 'instalments'>;
+    expect(
+      closeLines(
+        [waiting('b3'), { ...waiting('b3'), reason: 'unverified' } as CloseMissing],
+        credit,
+      ).map((l) => l.text),
+    ).toEqual([
+      "Bolletta della luce Luce Alfa di - € 63,00 dal 01/02/2026 al 28/02/2026: in attesa dell'accredito.",
+      'Bolletta della luce Luce Alfa di - € 63,00 dal 01/02/2026 al 28/02/2026: da verificare.',
+    ]);
+  });
 });
 
 describe('closeOutcome (plan 83)', () => {
