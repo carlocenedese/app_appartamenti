@@ -750,7 +750,13 @@ export async function showShellDemo(): Promise<void> {
         }).finally(() => {
           indexing = undefined;
         })),
-      (href) => {
+      (href, pdf) => {
+        // A PDF opens in its own app (R518, answer 29); without the app, its tab as before.
+        const openPdf = pdf === undefined ? undefined : openAt(pdf);
+        if (openPdf !== undefined) {
+          openPdf();
+          return;
+        }
         // A paid item is not in «Da fare»: the page opens on all of them.
         if (href === '#/scadenze') payablesView = { filter: 'all', kind: '' };
         if (location.hash !== href) location.hash = href;

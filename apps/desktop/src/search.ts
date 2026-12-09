@@ -3,7 +3,7 @@
  * (⌘ K). The arrows choose, Enter opens, Escape closes (the dialog of the platform does it).
  */
 import { SEARCH_GROUPS, searchEntries } from './search-data';
-import type { SearchIndex } from './search-data';
+import type { SearchEntry, SearchIndex } from './search-data';
 import { el } from './view-util';
 
 /** Entries shown of each group: the others are counted, one more word narrows them. */
@@ -12,7 +12,8 @@ const SHOWN = 6;
 export function openSearch(
   host: HTMLElement,
   load: () => Promise<SearchIndex>,
-  go: (href: string) => void,
+  /** `pdf`: a PDF found (R518), to open with the system app where Robin can. */
+  go: (href: string, pdf?: string) => void,
   /** Where the messages are shown: over the dialog while it is open. */
   toasts: HTMLElement,
 ): void {
@@ -48,7 +49,7 @@ export function openSearch(
   let index: SearchIndex | undefined;
   let failed = false;
   let current = 0;
-  let rows: { node: HTMLElement; href: string }[] = [];
+  let rows: { node: HTMLElement; entry: SearchEntry }[] = [];
   const choose = (index: number): void => {
     current = rows.length === 0 ? 0 : (index + rows.length) % rows.length;
     for (const [i, { node }] of rows.entries()) {
@@ -58,9 +59,10 @@ export function openSearch(
     if (chosen === undefined) input.removeAttribute('aria-activedescendant');
     else input.setAttribute('aria-activedescendant', chosen.id);
   };
-  const open = (href: string): void => {
+  const open = ({ href, pdf }: SearchEntry): void => {
     dialog.close();
-    go(href);
+    if (pdf === undefined) go(href);
+    else go(href, pdf);
   };
   /** `keep`: the files came in; the row chosen and the scroll stay. */
   const draw = (keep = false): void => {
@@ -87,11 +89,11 @@ export function openSearch(
         );
         // The focus stays in the field.
         node.addEventListener('mousedown', (event) => event.preventDefault());
-        node.addEventListener('click', () => open(entry.href));
+        node.addEventListener('click', () => open(entry));
         node.addEventListener('mousemove', () => {
           if (current !== index) choose(index);
         });
-        rows.push({ node, href: entry.href });
+        rows.push({ node, entry });
         box.append(node);
       }
       if (mine.length > SHOWN) {
@@ -145,7 +147,7 @@ export function openSearch(
     } else if (event.key === 'Enter') {
       event.preventDefault();
       const row = rows[current];
-      if (row !== undefined) open(row.href);
+      if (row !== undefined) open(row.entry);
     }
   });
   // The backdrop is the dialog itself: its content fills the box.

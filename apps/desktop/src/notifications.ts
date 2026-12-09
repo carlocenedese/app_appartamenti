@@ -78,6 +78,8 @@ const TRANSFER_PURPOSE = 'transfer.purpose';
 const CONFIRMED_CLASS = 'outgoing.confirm';
 /** A debit matched by a person (plan 65). */
 const CONFIRMED_MATCH = 'match.confirm';
+/** A movement excluded with its reason (R518, answer 30: Cerca leads here to take it back). */
+const EXCLUDED = 'movement.exclude';
 /** Rents recorded, corrected or taken off by hand (plan 66). */
 const PAYMENTS = ['payment.manual', 'payment.correct', 'payment.detach'];
 /** An incoming transfer shared over months in «Da rivedere · Movimenti» (plan 34), with its payer. */
@@ -125,6 +127,8 @@ const SETTINGS = ['settings.save', 'consumption.settings', 'legal-rate.save'];
  * repayment, than the undo of its operation.
  */
 const BY_HAND = new Set([
+  // A movement excluded in «Da rivedere · Movimenti» (R518): it goes back there.
+  EXCLUDED,
   // The names read again in the imported movements (R492).
   'transaction.counterparty',
   'payable.save',
@@ -381,6 +385,8 @@ export type UndoAutomaticResult =
   | 'undone-transfer'
   /** An outgoing classified in «Da rivedere» taken back, with its rule: it is to classify again. */
   | 'undone-class'
+  /** An exclusion taken back (R518): the movement is to review again. */
+  | 'undone-exclusion'
   /** Not taken back: something live points at what it wrote (the classes of its rule). */
   | 'refused-class'
   /** A match confirmed by a person taken back, or held by what came after. */
@@ -638,6 +644,7 @@ export async function undoAutomatic(
     if (operation.kind === CONFIRMED_TRANSFER) return 'undone-giro';
     if (operation.kind === TRANSFER_PURPOSE) return 'undone-purpose';
     if (operation.kind === CONFIRMED_CLASS) return 'undone-class';
+    if (operation.kind === EXCLUDED) return 'undone-exclusion';
     if (operation.kind === CONFIRMED_MATCH) return 'undone-match';
     if (operation.kind === CONFIRMED_INCOME) return 'undone-income';
     if (operation.kind === TENANT_PAYMENT) return 'undone-tenant-payment';
@@ -803,6 +810,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-purpose': 'Annullato: il giroconto ha di nuovo lo scopo di prima.',
   'undone-class':
     'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
+  'undone-exclusion': 'Annullato: il movimento non è più escluso e torna in Da rivedere.',
   'refused-class':
     'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
   'refused-class-change':

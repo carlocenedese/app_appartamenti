@@ -23,6 +23,7 @@ import {
 import type { ApartmentFile, FolderListingStore, ISODate, Store } from '@bollette/core';
 import type { BalancesData } from './balances-data';
 import { CATEGORIES } from './bills';
+import { EXCLUDE_REASONS } from './movements';
 import { payableTitle } from './payables';
 import type { PayablesData } from './payables-data';
 import { periodsOf } from './settlement-data';
@@ -44,6 +45,8 @@ export interface SearchEntry {
   title: string;
   detail: string;
   href: string;
+  /** A PDF found in «Cerca» (R518, answer 29): opened with the system app, relative to the group. */
+  pdf?: string;
 }
 
 /** The tenants (one entry for each apartment they were in) and the bills of the folder. */
@@ -117,16 +120,18 @@ const names = async (store: Store): Promise<Map<string, string>> =>
 /**
  * The movements of the statements (plan 85, R-G28), with `listMovements`: no reconciliation run.
  * A pending row a later statement left out (`listExclusionProposals`, the rule of «Da rivedere»)
- * is not listed; the excluded ones are, as they are (question for user1, R510). Each opens where
- * it is seen: one nobody used waits in «Da rivedere · Movimenti»; a rent its apartment's «Affitti e
- * pagamenti», a debit matched to a bill or an instalment the «Bollette» of the apartment of that
- * item, a transfer «Saldo tra conti»; any other use (a class, an exclusion) the apartment.
+ * is not listed. Each opens where it is seen: one nobody used waits in «Da rivedere · Movimenti»; a
+ * rent its apartment's «Affitti e pagamenti», a debit matched to a bill or an instalment the
+ * «Bollette» of the apartment of that item, a transfer «Saldo tra conti»; a class the apartment.
+ * An excluded one (R518, answer 30) says so with its reason and opens «Notifiche», where its
+ * exclusion is taken back.
  */
 export async function movementEntries(store: Store): Promise<SearchEntry[]> {
   const flats = await names(store);
   const matches = (await loadAll(store, 'match', BillMatchSchema)).records;
+  const classes = (await loadAll(store, 'movementClass', MovementClassSchema)).records;
   const uses = movementUses({
-    classes: (await loadAll(store, 'movementClass', MovementClassSchema)).records,
+    classes,
     payments: (await loadAll(store, 'payment', PaymentSchema)).records,
     matches,
     transfers: (await loadAll(store, 'transfer', TransferSchema)).records,
@@ -152,6 +157,9 @@ export async function movementEntries(store: Store): Promise<SearchEntry[]> {
           )
         : undefined;
       const itemFlat = matched === undefined ? undefined : owners.get(matched.itemId);
+      const excluded = used.includes('escluso')
+        ? classes.find((c) => c.transactionId === m.transactionId)?.excludeReason
+        : undefined;
       return {
         group: 'Movimenti',
         title: m.counterpartyName ?? m.description,
@@ -160,15 +168,18 @@ export async function movementEntries(store: Store): Promise<SearchEntry[]> {
           day(m.date),
           formatEuro(m.amount),
           ...(m.booked ? [] : ['in attesa di contabilizzazione']),
+          ...(excluded === undefined ? [] : [`escluso: ${EXCLUDE_REASONS[excluded]}`]),
         ].join(' · '),
         href: routeHash(
-          itemFlat !== undefined && flats.has(itemFlat)
-            ? { page: 'appartamento', apartmentId: itemFlat, tab: 'bollette' }
-            : used.length === 0 || name === undefined
-              ? { page: 'movimenti' }
-              : used.includes('giroconto') && !used.includes('pagamento')
-                ? { page: 'saldo-tra-conti' }
-                : { page: 'appartamento', apartmentId: m.apartmentId, tab: 'affitti' },
+          excluded !== undefined
+            ? { page: 'notifiche' }
+            : itemFlat !== undefined && flats.has(itemFlat)
+              ? { page: 'appartamento', apartmentId: itemFlat, tab: 'bollette' }
+              : used.length === 0 || name === undefined
+                ? { page: 'movimenti' }
+                : used.includes('giroconto') && !used.includes('pagamento')
+                  ? { page: 'saldo-tra-conti' }
+                  : { page: 'appartamento', apartmentId: m.apartmentId, tab: 'affitti' },
         ),
       };
     });
@@ -182,7 +193,10 @@ function fileTab(file: ApartmentFile): 'bollette' | 'inquilini' | 'affitti' {
   return 'affitti';
 }
 
-/** The files of the apartments' folders (plan 85, `listApartmentFiles`): names only. */
+/**
+ * The files of the apartments' folders (plan 85, `listApartmentFiles`): names only. A PDF opens
+ * with the system app (R518, answer 29); any other file leads to the tab of its apartment.
+ */
 export async function fileEntries(store: FolderListingStore): Promise<SearchEntry[]> {
   const flats = await names(store);
   return (await listApartmentFiles(store)).map((file): SearchEntry => ({
@@ -192,6 +206,7 @@ export async function fileEntries(store: FolderListingStore): Promise<SearchEntr
       ' · ',
     ),
     href: routeHash({ page: 'appartamento', apartmentId: file.apartmentId, tab: fileTab(file) }),
+    ...(/\.pdf$/i.test(file.name) ? { pdf: file.path } : {}),
   }));
 }
 

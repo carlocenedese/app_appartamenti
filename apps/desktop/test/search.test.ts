@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { listExclusionProposals, recordPath } from '@bollette/core';
+import { excludeMovement, listExclusionProposals, listMovements, recordPath } from '@bollette/core';
 import type { ISODate } from '@bollette/core';
 import { DEMO_TODAY, demoBalances, demoPayables } from '../src/demo-data';
 import { readInbox } from '../src/inbox';
+import { recentOperations, undoAutomatic } from '../src/notifications';
 import { openSearch } from '../src/search';
 import {
   fileEntries,
@@ -190,7 +191,41 @@ describe('Movimenti and File (plan 85)', () => {
       expect(f.group).toBe('File');
       expect(f.title).toMatch(/\.pdf$/i);
       expect(f.href).toMatch(/^#\/appartamenti\/demo-\d\/bollette$/);
+      // R518 (answer 29): a PDF opens with its own app, from its path in the group.
+      expect(f.pdf).toMatch(/\/Da_smistare\/[^/]+\.pdf$/i);
+      expect(f.pdf?.endsWith(f.title)).toBe(true);
     }
+    // Robin's own files (not PDFs) open in the app, as before.
+    expect(found.filter((f) => !/\.pdf$/i.test(f.title)).every((f) => f.pdf === undefined)).toBe(
+      true,
+    );
+  });
+
+  it('finds an excluded movement, says why, and opens Notifiche to take it back (R518)', async () => {
+    const { store, clock, newId } = await openTrialFolder();
+    const free = (await movementEntries(store)).find((m) => m.href === '#/movimenti');
+    expect(free).toBeDefined();
+    const tx = (await listMovements(store)).find(
+      (m) => (m.counterpartyName ?? m.description) === free?.title,
+    );
+    const who = { profileId: 'u-1', clock, newId };
+    const done = await excludeMovement(
+      store,
+      { transactionId: tx?.transactionId ?? '', reason: 'doppione' },
+      who.profileId,
+      clock,
+      newId,
+    );
+    expect(done.status).toBe('excluded');
+    const found = (await movementEntries(store)).filter((m) => m.detail.includes('escluso'));
+    expect(found).toHaveLength(1);
+    expect(found[0]?.detail).toMatch(/ · escluso: Doppione$/);
+    expect(found[0]?.href).toBe('#/notifiche');
+    // There its operation offers «Annulla», and the movement goes back to «Da rivedere».
+    const [op] = await recentOperations(store, 1);
+    expect(op?.undoable).toBe(true);
+    expect(await undoAutomatic(store, op?.id ?? '', who)).toBe('undone-exclusion');
+    expect((await movementEntries(store)).some((m) => m.detail.includes('escluso'))).toBe(false);
   });
 });
 
@@ -260,6 +295,22 @@ describe('openSearch', () => {
     type('rossi');
     q<HTMLElement>('.search-row').click();
     expect(go).toHaveBeenCalledWith('#/t');
+    // A PDF found gives its path too (R518, answer 29).
+    const pdf = vi.fn();
+    openSearch(
+      document.body,
+      () =>
+        Promise.resolve({
+          entries: [entry({ group: 'File', title: 'luce.pdf', href: '#/f', pdf: 'A/luce.pdf' })],
+          partial: false,
+        }),
+      pdf,
+      toasts,
+    );
+    await settle();
+    type('luce');
+    press('Enter');
+    expect(pdf).toHaveBeenCalledWith('#/f', 'A/luce.pdf');
     expect(toasts.parentElement).toBe(document.body);
     await open(read);
     q<HTMLButtonElement>('.search-bar button').click();
