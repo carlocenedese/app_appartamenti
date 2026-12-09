@@ -7,8 +7,14 @@
  */
 import { commitChange, writesBlocked } from './journal';
 import { payableExpectedItems } from './payables';
-import { TAX_DISCREPANCY_TOLERANCE, taxTable, taxYearWarnings, taxpayerOf } from './taxes';
-import type { TaxYearWarning, TaxpayerTable } from './taxes';
+import {
+  TAX_DISCREPANCY_TOLERANCE,
+  taxTable,
+  taxYearWarnings,
+  taxpayerOf,
+  withStartOfYear,
+} from './taxes';
+import type { LoadedTaxpayerTable, TaxYearWarning } from './taxes';
 import {
   ApartmentSchema,
   BankTransactionSchema,
@@ -120,6 +126,108 @@ export async function setTaxEstimate(
   return { status: 'saved', operationId: operation.id, estimateId: id };
 }
 
+export interface SetTaxEstimatesInput {
+  year: string;
+  voce: TaxVoice;
+  /** One for each apartment; without `amount` its estimate is taken away (plan 63). */
+  estimates: { apartmentId: string; amount?: Cents }[];
+}
+
+export type SetTaxEstimatesResult =
+  | { status: 'saved'; operationId: string; estimateIds: string[] }
+  | { status: 'unchanged' }
+  | {
+      status: 'refused';
+      reason:
+        | 'inconsistent-store'
+        | 'bad-estimates'
+        | 'unknown-apartment'
+        | 'bad-year'
+        | 'bad-voce'
+        | 'bad-amount';
+    };
+
+/**
+ * The estimates of one voce and year for several apartments (plan 84, R-G21), in one
+ * `tax.estimate` operation: undone together. Each is written as `setTaxEstimate` writes it, and
+ * one without `amount` is marked `deleted` (as `removeRecord`); the same amount, or taking away an
+ * estimate that is not there, is no change. Refused without writing, in this order:
+ * `inconsistent-store`; `bad-estimates` (none, or an apartment twice); `unknown-apartment`;
+ * `bad-year`; `bad-voce`; `bad-amount`. Nothing to change is `unchanged`; `estimateIds` are the
+ * changed ones, in the order given.
+ */
+export async function setTaxEstimates(
+  store: Store,
+  input: SetTaxEstimatesInput,
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<SetTaxEstimatesResult> {
+  const refuse = (reason: Extract<SetTaxEstimatesResult, { status: 'refused' }>['reason']) =>
+    ({ status: 'refused', reason }) as const;
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
+  const flats = input.estimates.map((e) => e.apartmentId);
+  if (flats.length === 0 || new Set(flats).size !== flats.length) return refuse('bad-estimates');
+  const apartments = new Set(
+    (await loadAll(store, 'apartment', ApartmentSchema)).records.map((a) => a.id),
+  );
+  if (flats.some((id) => !apartments.has(id))) return refuse('unknown-apartment');
+  if (!YearSchema.safeParse(input.year).success) return refuse('bad-year');
+  if (!TaxVoiceSchema.safeParse(input.voce).success) return refuse('bad-voce');
+  if (
+    input.estimates.some(
+      (e) => e.amount !== undefined && !(Number.isSafeInteger(e.amount) && e.amount >= 0),
+    )
+  ) {
+    return refuse('bad-amount');
+  }
+  const all = (await loadAll(store, 'taxEstimate', TaxEstimateSchema, withDeleted)).records;
+  type Change = { id: string; path: string; before: unknown; after: unknown };
+  const changes = input.estimates.flatMap(({ apartmentId, amount }): Change[] => {
+    const id = `tax-${apartmentId}-${input.year}-${input.voce}`;
+    const before = all.find((e) => e.id === id);
+    const live = before !== undefined && before.deleted !== true ? before : undefined;
+    if (amount === undefined) {
+      return live === undefined
+        ? []
+        : [{ id, path: recordPath('taxEstimate', id), before, after: undefined }];
+    }
+    if (live?.amount === amount) return [];
+    const after = parseOrThrow(
+      TaxEstimateSchema,
+      {
+        id,
+        v: 1,
+        rev: (before?.rev ?? 0) + 1,
+        apartmentId,
+        year: input.year,
+        voce: input.voce,
+        amount,
+      },
+      'taxEstimate',
+    );
+    return [{ id, path: recordPath('taxEstimate', id), before, after }];
+  });
+  if (changes.length === 0) return { status: 'unchanged' };
+  const [only] = flats;
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'tax.estimate',
+      ...(flats.length === 1 && only !== undefined ? { apartmentId: only } : {}),
+      summary:
+        changes.length === 1
+          ? 'Aggiornata una stima delle tasse.'
+          : 'Aggiornate le stime delle tasse.',
+      changes: changes.map(({ path, before, after }) => ({ path, before, after })),
+    },
+    clock,
+    newId,
+  );
+  return { status: 'saved', operationId: operation.id, estimateIds: changes.map((c) => c.id) };
+}
+
 export type CopyPreviousTaxYearResult =
   | { status: 'copied'; operationId: string; estimateIds: string[] }
   | { status: 'unchanged'; estimateIds: string[] }
@@ -134,8 +242,9 @@ export type CopyPreviousTaxYearResult =
     };
 
 /**
- * Copies into `year` the live estimates of `year − 1` of `apartmentId`, or of every live apartment,
- * in one `tax.copy` operation (section 34: proposed, never automatic; R211). Refused without
+ * Copies into `year` the live estimates of `year − 1` of `apartmentId`, of every live apartment of
+ * the taxpayer of `taxpayerOf` (an apartment id, plan 84: never a name), or of every live
+ * apartment, in one `tax.copy` operation; values as they are, nothing computed (section 34: proposed, never automatic; R211). Refused without
  * writing: `inconsistent-store`; `bad-year` (not `AAAA`, or `0000`); `unknown-apartment`;
  * `year-not-empty` (one of those apartments already has a live estimate in `year`: nothing is
  * ever overwritten); `nothing-to-copy`. Run again on the same state (the live estimates of `year`
@@ -144,7 +253,7 @@ export type CopyPreviousTaxYearResult =
  */
 export async function copyPreviousTaxYear(
   store: Store,
-  input: { year: string; apartmentId?: string },
+  input: { year: string; apartmentId?: string; taxpayerOf?: string },
   profileId: string,
   clock: () => string,
   newId: () => string,
@@ -155,16 +264,23 @@ export async function copyPreviousTaxYear(
   if (!YearSchema.safeParse(input.year).success || input.year === '0000') {
     return refuse('bad-year');
   }
-  const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records.map((a) => a.id);
-  if (input.apartmentId !== undefined && !apartments.includes(input.apartmentId)) {
-    return refuse('unknown-apartment');
-  }
-  const targets = new Set(input.apartmentId === undefined ? apartments : [input.apartmentId]);
+  const live = (await loadAll(store, 'apartment', ApartmentSchema)).records;
+  const apartments = live.map((a) => a.id);
+  const asked = input.apartmentId ?? input.taxpayerOf;
+  if (asked !== undefined && !apartments.includes(asked)) return refuse('unknown-apartment');
+  const taxpayer = live.find((a) => a.id === input.taxpayerOf);
+  const targets = new Set(
+    input.apartmentId !== undefined
+      ? [input.apartmentId]
+      : taxpayer !== undefined
+        ? live.filter((a) => taxpayerOf(a) === taxpayerOf(taxpayer)).map((a) => a.id)
+        : apartments,
+  );
   const previous = String(Number(input.year) - 1).padStart(4, '0');
   const all = (await loadAll(store, 'taxEstimate', TaxEstimateSchema, withDeleted)).records;
-  const live = all.filter((e) => e.deleted !== true && targets.has(e.apartmentId));
-  const sources = live.filter((e) => e.year === previous).sort((a, b) => (a.id < b.id ? -1 : 1));
-  const present = live.filter((e) => e.year === input.year).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const own = all.filter((e) => e.deleted !== true && targets.has(e.apartmentId));
+  const sources = own.filter((e) => e.year === previous).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const present = own.filter((e) => e.year === input.year).sort((a, b) => (a.id < b.id ? -1 : 1));
   if (present.length > 0) {
     const key = (e: { apartmentId: string; voce: string; amount: number }) =>
       `${e.apartmentId}\u0000${e.voce}\u0000${String(e.amount)}`;
@@ -421,12 +537,19 @@ export async function confirmTaxDiscrepancy(
 }
 
 export type LoadTaxTableResult =
-  | { status: 'computed'; tables: TaxpayerTable[]; warnings: TaxYearWarning[] }
+  | {
+      status: 'computed';
+      tables: LoadedTaxpayerTable[];
+      warnings: TaxYearWarning[];
+      /** Every year with a live estimate, an IMU year or a part of a tax payment, newest first. */
+      years: string[];
+    }
   | { status: 'refused'; reason: 'inconsistent-store' | 'bad-year' };
 
 /**
  * The tables of `year` (`taxTable` with `TAX_DISCREPANCY_TOLERANCE` and the payables as
- * `expectedItems`, R243) and the January warnings of `today` (R213). Read only.
+ * `expectedItems`, R243), each with the January warning of `today` of its taxpayer (R213), and
+ * the years with data. Read only.
  */
 export async function loadTaxTable(
   store: Store,
@@ -440,19 +563,21 @@ export async function loadTaxTable(
   const estimates = (await loadAll(store, 'taxEstimate', TaxEstimateSchema)).records;
   const transactions = (await loadAll(store, 'transaction', BankTransactionSchema)).records;
   const classes = (await loadAll(store, 'movementClass', MovementClassSchema)).records;
+  const imuYears = (await loadAll(store, 'imuYear', ImuYearSchema)).records;
+  const taxPayments = (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records;
   const tables = taxTable({
     year: options.year,
     tolerance: TAX_DISCREPANCY_TOLERANCE,
     apartments,
     estimates,
-    imuYears: (await loadAll(store, 'imuYear', ImuYearSchema)).records,
+    imuYears,
     imuToleranceBp: (await loadSettings(store)).imuToleranceBp.value,
     classes,
     transactions,
     instalments: (await loadAll(store, 'instalment', InstalmentSchema)).records,
     // Item 6 (G2-I2): the items confirmed by hand are paid.
     matches: await loadPaidMatches(store),
-    taxPayments: (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records,
+    taxPayments,
     contracts: (await loadAll(store, 'contract', ContractSchema)).records,
     rentYears: (await loadAll(store, 'rentYear', RentYearSchema)).records,
     expectedItems: payableExpectedItems({
@@ -464,7 +589,17 @@ export async function loadTaxTable(
     recoveries: (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records,
   });
   const warnings = taxYearWarnings({ today: options.today, apartments, estimates });
-  return { status: 'computed', tables, warnings };
+  const years = new Set([
+    ...estimates.map((e) => e.year),
+    ...imuYears.map((y) => y.year),
+    ...taxPayments.flatMap((p) => p.parts.map((part) => part.year)),
+  ]);
+  return {
+    status: 'computed',
+    tables: withStartOfYear(tables, warnings),
+    warnings,
+    years: [...years].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0)),
+  };
 }
 
 export type LoadTaxExportResult =

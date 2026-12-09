@@ -50,7 +50,14 @@ export type TaxReason =
   | 'expected-amount-missing'
   | 'payable-paid-outside'
   | 'payable-and-payment'
-  | 'rule-undecided';
+  /** Condominio, the owners' part: its amount is always to be checked (section 42, 4 Dec 2026). */
+  | 'owner-share-to-check';
+
+/**
+ * Which comparison of a discrepancy is above the threshold (plan 84, R-G20): the paid and still
+ * expected against the estimate, or (IMU with only the annual total) the F24s against that total.
+ */
+export type TaxDiscrepancyCause = 'estimate' | 'annual-total';
 
 /**
  * A payable of Scadenze e pagamenti (plan 9, `payableExpectedItems`), for the voci without own
@@ -84,8 +91,11 @@ export interface TaxRow {
   annualDifference?: Cents;
   /** The cedolare estimates of R182, to be confirmed: never in the other amounts. */
   cedolareProposals?: { apartmentId: string; amount: Cents }[];
-  /** The `taxConfirmation` that confirms a discrepancy (plan 17, R304). */
+  /** Of a `discrepanza` or `confermata` row: the comparisons above the threshold, in this order. */
+  discrepancyCauses?: TaxDiscrepancyCause[];
+  /** The `taxConfirmation` that confirms a discrepancy (plan 17, R304), and its note. */
   confirmationId?: string;
+  confirmationNote?: string;
 }
 
 export interface TaxpayerTable {
@@ -210,7 +220,8 @@ export function taxTable(input: TaxTableInput): TaxpayerTable[] {
 
     // Condominio, the owners' part (R305): the tax year is the year of the debit (answer of
     // user1, 17 November 2026), the latest when in parts; not debited yet, the year of the due date.
-    // The amount (the «Quota proprietà» of the owners' file) is not decided: `rule-undecided`.
+    // The amount (the «Quota proprietà» of the owners' file) is always to be checked (section 42,
+    // 4 December 2026): `owner-share-to-check`.
     const apartmentOf = new Map(apartments.map((a) => [a.id, a]));
     for (const instalment of live(input.instalments)) {
       const apartment = apartmentOf.get(instalment.apartmentId);
@@ -307,7 +318,7 @@ export function taxTable(input: TaxTableInput): TaxpayerTable[] {
         else at(voce).expected += item.amount;
       }
     }
-    flag('condominio', 'rule-undecided');
+    flag('condominio', 'owner-share-to-check');
     const annual = [...annualGroups.values()];
     if (annual.some((g) => g.paid === undefined)) flag('imu', 'imu-year-open');
     const annualDifference =
@@ -343,12 +354,15 @@ export function taxTable(input: TaxTableInput): TaxpayerTable[] {
           ? cents(paid + expected - estimate)
           : undefined;
       const annualCheck = voce === 'imu' && difference !== undefined ? annualDifference : undefined;
-      const measured: TaxRowState =
+      const causes: TaxDiscrepancyCause[] =
         difference === undefined
-          ? 'da-verificare'
-          : Math.abs(difference) > tolerance || Math.abs(annualCheck ?? 0) > tolerance
-            ? 'discrepanza'
-            : 'in-linea';
+          ? []
+          : [
+              ...(Math.abs(difference) > tolerance ? (['estimate'] as const) : []),
+              ...(Math.abs(annualCheck ?? 0) > tolerance ? (['annual-total'] as const) : []),
+            ];
+      const measured: TaxRowState =
+        difference === undefined ? 'da-verificare' : causes.length > 0 ? 'discrepanza' : 'in-linea';
       // Confirmed only for the same figures: a new difference warns again (R304).
       const confirmation =
         measured === 'discrepanza'
@@ -370,11 +384,34 @@ export function taxTable(input: TaxTableInput): TaxpayerTable[] {
         ...amounts,
         ...(difference === undefined ? {} : { difference }),
         ...(annualCheck === undefined ? {} : { annualDifference: annualCheck }),
+        ...(causes.length === 0 ? {} : { discrepancyCauses: causes }),
         ...(voce === 'cedolare' && proposals.length > 0 ? { cedolareProposals: proposals } : {}),
-        ...(confirmation === undefined ? {} : { confirmationId: confirmation.id }),
+        ...(confirmation === undefined
+          ? {}
+          : { confirmationId: confirmation.id, confirmationNote: confirmation.note }),
       };
     });
     return { taxpayer, apartmentIds, rows };
+  });
+}
+
+/** A table with the start-of-year warning of its taxpayer, as `loadTaxTable` gives it (plan 84). */
+export interface LoadedTaxpayerTable extends TaxpayerTable {
+  /** The warning of its taxpayer: always about the year of `today` (R308). */
+  startOfYear?: Omit<TaxYearWarning, 'apartmentIds'>;
+}
+
+/** Each table with the warning of its taxpayer: both group the live apartments by taxpayer. */
+export function withStartOfYear(
+  tables: readonly TaxpayerTable[],
+  warnings: readonly TaxYearWarning[],
+): LoadedTaxpayerTable[] {
+  const key = (ids: readonly string[]) => ids.join('\u0000');
+  return tables.map((table) => {
+    const warning = warnings.find((w) => key(w.apartmentIds) === key(table.apartmentIds));
+    return warning === undefined
+      ? table
+      : { ...table, startOfYear: { year: warning.year, canCopy: warning.canCopy } };
   });
 }
 

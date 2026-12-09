@@ -9,7 +9,6 @@
 import {
   ApartmentSchema,
   BankTransactionSchema,
-  ImuYearSchema,
   MovementClassSchema,
   PayableSchema,
   TaxEstimateSchema,
@@ -23,22 +22,22 @@ import {
   loadAll,
   loadTaxTable,
   payableExpectedItems,
-  removeRecord,
-  setTaxEstimate,
+  TAX_VOICES,
+  setTaxEstimates,
 } from '@bollette/core';
 import type {
   BankTransaction,
   Cents,
   ISODate,
+  LoadedTaxpayerTable,
   MovementClass,
   Payable,
   Store,
+  TaxDiscrepancyCause,
   TaxPayment,
   TaxReason,
   TaxRowState,
   TaxVoice,
-  TaxYearWarning,
-  TaxpayerTable,
 } from '@bollette/core';
 import { writeTaxExcel } from './documents';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
@@ -57,6 +56,10 @@ export interface TaxLine {
   difference?: Cents;
   /** IMU known by its annual total: its F24s against that total. */
   annualDifference?: Cents;
+  /** Of a discrepancy, confirmed or not: the comparisons of the core above the threshold. */
+  causes?: TaxDiscrepancyCause[];
+  /** The note of a confirmed difference (plan 84, #55). */
+  note?: string;
   /** The cedolare the contracts suggest (R182): to be confirmed, never in the other amounts. */
   proposals: { apartmentId: string; apartment: string; amount: Cents }[];
   /** The estimate each apartment has for the voce and year, by apartment id. */
@@ -206,9 +209,8 @@ export type TaxesData =
 
 /** The tables of the screen from the tables of the core, in its order (by taxpayer). */
 export function taxesView(input: {
-  tables: readonly TaxpayerTable[];
-  /** Always about the year of today, whatever year the tables are of. */
-  warnings: readonly TaxYearWarning[];
+  /** With the start-of-year warning of each taxpayer, always about the year of today. */
+  tables: readonly LoadedTaxpayerTable[];
   apartments: readonly { id: string; name: string }[];
   /** The year of the tables, and the live estimates (of any year). */
   year: string;
@@ -218,8 +220,6 @@ export function taxesView(input: {
 }): TaxpayerView[] {
   const nameOf = new Map(input.apartments.map((a) => [a.id, a.name]));
   const name = (id: string): string => nameOf.get(id) ?? '';
-  const same = (ids: readonly string[], other: readonly string[]): boolean =>
-    ids.join('\u0000') === other.join('\u0000');
   return input.tables.map((table) => ({
     taxpayer: table.taxpayer,
     apartments: table.apartmentIds
@@ -234,6 +234,8 @@ export function taxesView(input: {
       ...(row.expected === undefined ? {} : { expected: row.expected }),
       ...(row.difference === undefined ? {} : { difference: row.difference }),
       ...(row.annualDifference === undefined ? {} : { annualDifference: row.annualDifference }),
+      ...(row.discrepancyCauses === undefined ? {} : { causes: row.discrepancyCauses }),
+      ...(row.confirmationNote === undefined ? {} : { note: row.confirmationNote }),
       proposals: (row.cedolareProposals ?? [])
         .map((p) => ({
           apartmentId: p.apartmentId,
@@ -252,9 +254,8 @@ export function taxesView(input: {
           .map((e) => [e.apartmentId, e.amount]),
       ),
     })),
-    // The warning names the apartments of one taxpayer: the same ones, the same taxpayer.
-    noEstimates: input.warnings.some((w) => same(w.apartmentIds, table.apartmentIds)),
-    canCopy: input.warnings.some((w) => w.canCopy && same(w.apartmentIds, table.apartmentIds)),
+    noEstimates: table.startOfYear !== undefined,
+    canCopy: table.startOfYear?.canCopy === true,
     debits:
       input.movements === undefined
         ? []
@@ -266,10 +267,7 @@ export function taxesView(input: {
   }));
 }
 
-/**
- * The years to choose from: the one of today and every year with an estimate, an IMU year or a
- * part of a «Tasse» debit.
- */
+/** The years to choose from: the one of today, the one shown and the years with data of the core. */
 export const taxYears = (thisYear: string, others: readonly string[]): string[] =>
   [...new Set([thisYear, ...others])].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
 
@@ -296,15 +294,9 @@ export async function loadTaxes(
       status: 'loaded',
       year,
       thisYear,
-      years: taxYears(thisYear, [
-        year,
-        ...estimates.map((e) => e.year),
-        ...(await loadAll(store, 'imuYear', ImuYearSchema)).records.map((y) => y.year),
-        ...movements.taxPayments.flatMap((p) => p.parts.map((part) => part.year)),
-      ]),
+      years: taxYears(thisYear, [year, ...result.years]),
       tables: taxesView({
         tables: result.tables,
-        warnings: result.warnings,
         apartments: (await loadAll(store, 'apartment', ApartmentSchema)).records,
         year,
         estimates,
@@ -331,158 +323,122 @@ export interface EstimateChange {
 }
 
 /**
- * «Salva» of the panel of a voce: one `setTaxEstimate` (or the removal of an emptied one) for each apartment given (the panel gives
- * only the changed ones), in turn. The core has no write for several estimates: at the first
- * refusal or failure it stops, and what was saved before is said and read again (`ok`).
+ * «Salva» of the panel of a voce: the apartments given (the panel gives only the changed ones),
+ * an emptied one taken away, in one operation of the core (`setTaxEstimates`, plan 84): all or
+ * nothing, and one «Annulla» in Notifiche.
  */
 export async function saveEstimates(
   io: SettlementIo,
   input: { year: string; voce: TaxVoice; changes: readonly EstimateChange[] },
 ): Promise<ActionOutcome> {
-  const saved: string[] = [];
-  for (const [index, change] of input.changes.entries()) {
-    let why = 'Non è stato possibile salvare.';
-    try {
-      const result =
-        change.amount === undefined
-          ? await removeRecord(
-              io.store,
-              {
-                kind: 'taxEstimate',
-                id: `tax-${change.apartmentId}-${input.year}-${input.voce}`,
-              },
-              io.profileId,
-              io.clock,
-              io.newId,
-            )
-          : await setTaxEstimate(
-              io.store,
-              {
-                apartmentId: change.apartmentId,
-                year: input.year,
-                voce: input.voce,
-                amount: change.amount,
-              },
-              io.profileId,
-              io.clock,
-              io.newId,
-            );
-      if (result.status !== 'refused') {
-        if (result.status !== 'unchanged') saved.push(change.apartment);
-        continue;
-      }
-      // Taken away by someone else meanwhile: what was asked is true.
-      if (result.reason === 'unknown-record') continue;
-      if (result.reason === 'inconsistent-store') why = BLOCKED;
-      if (result.reason === 'unknown-apartment') why = GONE;
-    } catch (error) {
-      // Nothing written yet: the panel says to try again. After a write the page must be read.
-      if (saved.length === 0) throw error;
-    }
-    if (saved.length === 0) return { ok: false, text: why };
-    // The ones after the refused one were not tried: said too, the page is read again.
-    const rest = input.changes.slice(index).map((c) => c.apartment);
+  const none: ActionOutcome = { ok: false, text: 'Nessuna stima cambiata.' };
+  if (input.changes.length === 0) return none;
+  const result = await setTaxEstimates(
+    io.store,
+    {
+      year: input.year,
+      voce: input.voce,
+      estimates: input.changes.map((c) => ({
+        apartmentId: c.apartmentId,
+        ...(c.amount === undefined ? {} : { amount: c.amount }),
+      })),
+    },
+    io.profileId,
+    io.clock,
+    io.newId,
+  );
+  if (result.status === 'unchanged') return none;
+  if (result.status === 'refused') {
     return {
-      ok: true,
-      text: `Cambiata la stima di ${list(saved)}; ${rest.length === 1 ? 'quella' : 'quelle'} di ${list(rest)} no. ${why}`,
+      ok: false,
+      text:
+        result.reason === 'inconsistent-store'
+          ? BLOCKED
+          : result.reason === 'unknown-apartment'
+            ? GONE
+            : 'Non è stato possibile salvare.',
     };
   }
-  if (saved.length === 0) return { ok: false, text: 'Nessuna stima cambiata.' };
+  const changed = input.changes.filter((c) =>
+    result.estimateIds.includes(`tax-${c.apartmentId}-${input.year}-${input.voce}`),
+  );
   return {
     ok: true,
     text:
-      saved.length === 1
-        ? `Stima ${input.changes.every((c) => c.amount === undefined) ? 'tolta' : 'salvata'}. Si annulla da Notifiche.`
-        : `Stime cambiate: ${String(saved.length)}. Si annullano da Notifiche, una per una.`,
+      changed.length === 1
+        ? `Stima ${changed.every((c) => c.amount === undefined) ? 'tolta' : 'salvata'}. Si annulla da Notifiche.`
+        : `Stime cambiate: ${String(changed.length)}. Si annullano insieme da Notifiche.`,
   };
 }
 
 /**
- * «Copia le stime dell'anno prima» for the apartments of one taxpayer: the core copies one
- * apartment or all of them, and «all» would touch the other taxpayer, so one call for each.
- * Nothing is ever overwritten (`year-not-empty`).
+ * «Copia le stime dell'anno prima» for the apartments of one taxpayer: one operation of the core
+ * for the taxpayer of the first one (`taxpayerOf`, plan 84), values as they are. Nothing is ever
+ * overwritten: with an estimate of the year on one of them nothing is copied (`year-not-empty`).
  */
 export async function copyEstimates(
   io: SettlementIo,
   input: { year: string; apartments: readonly { id: string; name: string }[] },
 ): Promise<ActionOutcome> {
   const before = String(Number(input.year) - 1);
-  const copied: string[] = [];
-  const none: string[] = [];
-  // An estimate typed since the page was drawn (the button is there only without any).
-  const full: string[] = [];
-  // Copied already, or an estimate in the way: the page showed what is no longer true.
-  let stale = false;
-  const end = (stop?: string): ActionOutcome => {
-    const rest = [
-      none.length === 0 || copied.length === 0
-        ? ''
-        : `Nel ${before} non c’erano stime per ${list(none)}.`,
-      full.length === 0
-        ? ''
-        : `${list(full)}: c’è già una stima nel ${input.year}, non si sovrascrive nulla.`,
-      stop ?? '',
-    ]
-      .filter((text) => text !== '')
-      .join(' ');
-    if (copied.length === 0) {
-      return rest !== ''
-        ? { ok: stale, text: rest }
-        : stale
-          ? { ok: true, text: `Le stime del ${before} erano già copiate: la pagina è aggiornata.` }
-          : { ok: false, text: `Nel ${before} non ci sono stime da copiare.` };
-    }
-    const undo =
-      copied.length === 1
-        ? 'Si annullano da Notifiche.'
-        : 'Si annullano da Notifiche, un appartamento alla volta.';
-    return {
-      ok: true,
-      text: `Copiate le stime del ${before} per ${list(copied)}: controllale. ${undo}${rest === '' ? '' : ` ${rest}`}`,
-    };
-  };
-  for (const [index, flat] of input.apartments.entries()) {
-    // What stops the copy names the apartments not tried, as `saveEstimates`.
-    const left = list(input.apartments.slice(index).map((a) => a.name));
-    let result;
-    try {
-      result = await copyPreviousTaxYear(
-        io.store,
-        { year: input.year, apartmentId: flat.id },
-        io.profileId,
-        io.clock,
-        io.newId,
-      );
-    } catch (error) {
-      if (copied.length === 0) throw error;
-      return end(`Per ${left} non è stato possibile copiarle.`);
-    }
-    if (result.status === 'copied') copied.push(flat.name);
-    else if (result.status === 'unchanged') stale = true;
-    else if (result.reason === 'nothing-to-copy') none.push(flat.name);
-    else if (result.reason === 'year-not-empty') {
-      stale = true;
-      full.push(flat.name);
-    } else {
-      return end(
-        `${copied.length === 0 ? '' : `Per ${left} no. `}${result.reason === 'inconsistent-store' ? BLOCKED : GONE}`,
-      );
+  const nothing: ActionOutcome = { ok: false, text: `Nel ${before} non ci sono stime da copiare.` };
+  const [first] = input.apartments;
+  if (first === undefined) return nothing;
+  const result = await copyPreviousTaxYear(
+    io.store,
+    { year: input.year, taxpayerOf: first.id },
+    io.profileId,
+    io.clock,
+    io.newId,
+  );
+  if (result.status === 'unchanged') {
+    return { ok: true, text: `Le stime del ${before} erano già copiate: la pagina è aggiornata.` };
+  }
+  if (result.status === 'refused') {
+    switch (result.reason) {
+      case 'nothing-to-copy':
+        return nothing;
+      case 'year-not-empty':
+        // The page offered a copy over an estimate: it is old, and is read again.
+        return {
+          ok: true,
+          text: `C’è già una stima nel ${input.year}: non si copia nulla, per non sovrascrivere. La pagina è aggiornata.`,
+        };
+      case 'inconsistent-store':
+        return { ok: false, text: BLOCKED };
+      default:
+        return { ok: false, text: GONE };
     }
   }
-  return end();
+  const has = (id: string) =>
+    TAX_VOICES.some((voce) => result.estimateIds.includes(`tax-${id}-${input.year}-${voce}`));
+  const copied = input.apartments.filter((a) => has(a.id)).map((a) => a.name);
+  const missing = input.apartments.filter((a) => !has(a.id)).map((a) => a.name);
+  return {
+    ok: true,
+    text: `Copiate le stime del ${before} per ${list(copied)}: controllale. Si annullano da Notifiche.${
+      missing.length === 0 ? '' : ` Nel ${before} non c’erano stime per ${list(missing)}.`
+    }`,
+  };
 }
 
 /**
- * «Conferma la differenza»: a note on a row in «Discrepanza». A row that is no longer one is said
- * and read again (`ok`): the page showed what is not true any more.
+ * «Conferma la differenza»: a note on a row in «Discrepanza»; with `change`, «Cambia la nota» of a
+ * confirmed row (the same write: the core keeps the id and replaces the note). A row that is no
+ * longer one is said and read again (`ok`): the page showed what is not true any more.
  */
 export async function confirmDifference(
   io: SettlementIo,
-  input: { apartmentId: string; year: string; voce: TaxVoice; note: string },
+  input: { apartmentId: string; year: string; voce: TaxVoice; note: string; change?: boolean },
 ): Promise<ActionOutcome> {
-  const result = await confirmTaxDiscrepancy(io.store, input, io.profileId, io.clock, io.newId);
+  const { change, ...asked } = input;
+  const result = await confirmTaxDiscrepancy(io.store, asked, io.profileId, io.clock, io.newId);
   if (result.status !== 'refused') {
-    return { ok: true, text: 'Differenza confermata. Si annulla da Notifiche.' };
+    if (change !== true)
+      return { ok: true, text: 'Differenza confermata. Si annulla da Notifiche.' };
+    return result.status === 'unchanged'
+      ? { ok: true, text: 'La nota è già questa.' }
+      : { ok: true, text: 'Nota cambiata. Si annulla da Notifiche.' };
   }
   if (result.reason === 'no-discrepancy') {
     return { ok: true, text: 'Questa voce non è più una discrepanza: la pagina è aggiornata.' };

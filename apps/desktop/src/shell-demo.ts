@@ -1896,8 +1896,14 @@ export async function showShellDemo(): Promise<void> {
               : {
                   estimate: (voce, changes) => saveEstimates(io, { year, voce, changes }),
                   copy: (apartments) => copyEstimates(io, { year, apartments }),
-                  confirm: (apartmentId, voce, note) =>
-                    confirmDifference(io, { apartmentId, year, voce, note }),
+                  confirm: (apartmentId, voce, note, change) =>
+                    confirmDifference(io, {
+                      apartmentId,
+                      year,
+                      voce,
+                      note,
+                      ...(change === true ? { change } : {}),
+                    }),
                   assign: (debit, parts, more) =>
                     assignTaxParts(io, {
                       transactionId: debit.transactionId,

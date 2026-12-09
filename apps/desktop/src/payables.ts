@@ -262,12 +262,12 @@ export function amountField(
 }
 
 /** A required line of text (a note). */
-export function textField(id: string, label: string, help: string): Field<string> {
+export function textField(id: string, label: string, help: string, value = ''): Field<string> {
   const read = (): string | null => {
     const text = input.value.trim();
     return say(text === '' ? 'Scrivi una nota.' : '') ? text : null;
   };
-  const input = textInput('', read);
+  const input = textInput(value, read);
   const { wrap, say } = fieldOf(id, label, input, { required: true, help });
   return { wrap, read };
 }

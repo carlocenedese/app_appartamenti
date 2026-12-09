@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createWorkspace, isoDate } from '@bollette/core';
-import type { Cents, TaxYearWarning, TaxpayerTable } from '@bollette/core';
+import type { Cents, TaxpayerTable } from '@bollette/core';
 import { recentOperations, undoAutomatic } from '../src/notifications';
 import {
   assignTaxParts,
@@ -204,7 +204,6 @@ describe('taxesView', () => {
         { apartmentId: 'a1', year: '2025', voce: 'imu', amount: 1 },
         { apartmentId: 'a3', year: '2026', voce: 'imu', amount: 2 },
       ] as never,
-      warnings: [],
       tables: [
         table({
           rows: [
@@ -227,6 +226,7 @@ describe('taxesView', () => {
               expected: 86700,
               difference: 6700,
               annualDifference: -300,
+              discrepancyCauses: ['estimate', 'annual-total'],
             },
             {
               voce: 'tari',
@@ -236,7 +236,9 @@ describe('taxesView', () => {
               paid: 20208,
               expected: 0,
               difference: 208,
+              discrepancyCauses: ['estimate'],
               confirmationId: 'taxc-a1-2026-tari',
+              confirmationNote: 'Arrotondamento',
             },
           ] as never,
         }),
@@ -274,6 +276,7 @@ describe('taxesView', () => {
         expected: 86700,
         difference: 6700,
         annualDifference: -300,
+        causes: ['estimate', 'annual-total'],
         proposals: [],
         // What the panel of the voce starts from: one for each apartment.
         estimates: { a1: 100000, a2: 60000 },
@@ -286,6 +289,8 @@ describe('taxesView', () => {
         paid: 20208,
         expected: 0,
         difference: 208,
+        causes: ['estimate'],
+        note: 'Arrotondamento',
         proposals: [],
         estimates: {},
       },
@@ -293,15 +298,17 @@ describe('taxesView', () => {
   });
 
   it('marks the taxpayer the start-of-year warning of the core is about', () => {
-    const warnings = [
-      { apartmentIds: ['a3'], year: '2026', canCopy: true },
-    ] satisfies TaxYearWarning[];
     const views = taxesView({
       apartments: APARTMENTS,
       year: '2026',
       estimates: [],
-      warnings,
-      tables: [table({}), table({ taxpayer: 'Paolo', apartmentIds: ['a3'] })],
+      tables: [
+        table({}),
+        {
+          ...table({ taxpayer: 'Paolo', apartmentIds: ['a3'] }),
+          startOfYear: { year: '2026', canCopy: true },
+        },
+      ],
     });
     // «Si può copiare» is the core's word, with its warning.
     expect(views.map((v) => [v.taxpayer, v.noEstimates, v.canCopy])).toEqual([
@@ -452,36 +459,59 @@ describe('loadTaxes', () => {
     expect(await write()).toEqual({ ok: true, text: 'Stima tolta. Si annulla da Notifiche.' });
     expect((await tari(0))?.estimates).toEqual({});
     expect(await write()).toEqual({ ok: false, text: 'Nessuna stima cambiata.' });
+    // One operation of the estimates (plan 84): its own words in Notifiche.
     const [last] = (await recentOperations(store)).filter((o) => o.undoable);
-    expect(await undoAutomatic(store, last?.id ?? '', io())).toBe('undone-removal');
+    expect(await undoAutomatic(store, last?.id ?? '', io())).toBe('undone-estimate');
     expect((await tari(0))?.estimates).toEqual({ a1: 12000 });
   });
 
-  it('stops at the first estimate the core refuses, and says what was saved before', async () => {
+  it('writes several estimates in one operation, or none when the core refuses one (plan 84)', async () => {
+    put('apartment', {
+      id: 'a3',
+      name: 'Appartamento Tre',
+      locatore: 'Elena',
+      posti: 3,
+      annualitaStart: { month: 10, day: 1 },
+    });
+    const A3 = { apartmentId: 'a3', apartment: 'Appartamento Tre' };
     const ghost = { apartmentId: 'a9', apartment: 'Appartamento Nove', amount: 5000 as never };
+    // A refused one: nothing written, not even the good one before it.
     expect(
       await saveEstimates(io(), {
         year: '2026',
         voce: 'tari',
-        changes: [{ ...A1, amount: 7000 as never }, ghost, { ...A1, amount: 1 as never }],
+        changes: [{ ...A1, amount: 7000 as never }, ghost],
       }),
-    ).toEqual({
-      // Something was written: the page is read again.
-      ok: true,
-      // The one after the refused one was not tried: said too.
-      text: 'Cambiata la stima di Appartamento Uno; quelle di Appartamento Nove e Appartamento Uno no. Un appartamento non c’è più: ricarica la pagina.',
-    });
-    expect((await tari(0))?.estimates).toEqual({ a1: 7000 });
-    expect(await saveEstimates(io(), { year: '2026', voce: 'tari', changes: [ghost] })).toEqual({
-      ok: false,
-      text: 'Un appartamento non c’è più: ricarica la pagina.',
-    });
+    ).toEqual({ ok: false, text: 'Un appartamento non c’è più: ricarica la pagina.' });
+    expect((await tari(0))?.estimates).toEqual({});
+    expect(
+      await saveEstimates(io(), {
+        year: '2026',
+        voce: 'tari',
+        changes: [
+          { ...A1, amount: 7000 as never },
+          { ...A3, amount: 3000 as never },
+        ],
+      }),
+    ).toEqual({ ok: true, text: 'Stime cambiate: 2. Si annullano insieme da Notifiche.' });
+    expect((await tari(0))?.estimates).toEqual({ a1: 7000, a3: 3000 });
+    const ops = (await recentOperations(store)).filter((o) => o.undoable);
+    expect(ops).toHaveLength(1);
+    expect(await undoAutomatic(store, ops[0]?.id ?? '', io())).toBe('undone-estimate');
+    expect((await tari(0))?.estimates).toEqual({});
   });
 
-  it('copies the year before for each apartment of the taxpayer, never over an estimate', async () => {
+  it('copies the year before for the apartments of the taxpayer, in one operation, never over an estimate', async () => {
+    put('apartment', {
+      id: 'a3',
+      name: 'Appartamento Tre',
+      locatore: 'Elena',
+      posti: 3,
+      annualitaStart: { month: 10, day: 1 },
+    });
     const flats = [
       { id: 'a1', name: 'Appartamento Uno' },
-      { id: 'a2', name: 'Appartamento Due' },
+      { id: 'a3', name: 'Appartamento Tre' },
     ];
     expect(await copyEstimates(io(), { year: '2026', apartments: flats })).toEqual({
       ok: false,
@@ -489,17 +519,20 @@ describe('loadTaxes', () => {
     });
     estimate('a1', '2025', 'tari', 9000);
     estimate('a1', '2025', 'imu', 50000);
+    // Of the other taxpayer: never copied from here.
+    estimate('a2', '2025', 'tari', 4000);
     expect(await copyEstimates(io(), { year: '2026', apartments: flats })).toEqual({
       ok: true,
-      text: 'Copiate le stime del 2025 per Appartamento Uno: controllale. Si annullano da Notifiche. Nel 2025 non c’erano stime per Appartamento Due.',
+      text: 'Copiate le stime del 2025 per Appartamento Uno: controllale. Si annullano da Notifiche. Nel 2025 non c’erano stime per Appartamento Tre.',
     });
     expect((await tari(0))?.estimates).toEqual({ a1: 9000 });
+    expect((await tari(1))?.estimates).toEqual({});
     // Asked again (an old page): nothing written, said, and the page is read again.
     expect(await copyEstimates(io(), { year: '2026', apartments: flats })).toEqual({
       ok: true,
       text: 'Le stime del 2025 erano già copiate: la pagina è aggiornata.',
     });
-    // One operation for the apartment; it waits for a change made since on a copied estimate.
+    // One operation; it waits for a change made since on a copied estimate.
     const [op] = (await recentOperations(store)).filter((o) => o.undoable);
     await saveEstimates(io(), {
       year: '2026',
@@ -512,20 +545,13 @@ describe('loadTaxes', () => {
     // One «Annulla» takes both copied estimates back.
     expect(await undoAutomatic(store, op?.id ?? '', io())).toBe('undone-estimate');
     expect((await tari(0))?.estimates).toEqual({});
-    // An estimate typed since: nothing is overwritten.
-    estimate('a1', '2026', 'registro', 100);
-    expect(await copyEstimates(io(), { year: '2026', apartments: flats })).toEqual({
-      // The page offered a copy over an estimate: it is old, and is read again.
-      ok: true,
-      text: 'Appartamento Uno: c’è già una stima nel 2026, non si sovrascrive nulla.',
-    });
-    // The apartment after the one in the way is still tried, and both are said.
-    estimate('a2', '2025', 'tari', 4000);
+    // An estimate typed since on one of them: nothing is copied, and the page is read again.
+    estimate('a3', '2026', 'registro', 100);
     expect(await copyEstimates(io(), { year: '2026', apartments: flats })).toEqual({
       ok: true,
-      text: 'Copiate le stime del 2025 per Appartamento Due: controllale. Si annullano da Notifiche. Appartamento Uno: c’è già una stima nel 2026, non si sovrascrive nulla.',
+      text: 'C’è già una stima nel 2026: non si copia nulla, per non sovrascrivere. La pagina è aggiornata.',
     });
-    expect((await tari(1))?.estimates).toEqual({ a2: 4000 });
+    expect((await tari(0))?.estimates).toEqual({});
   });
 
   it('confirms a discrepancy with a note; a row that is no longer one is said and read again', async () => {
@@ -542,6 +568,19 @@ describe('loadTaxes', () => {
       text: 'Differenza confermata. Si annulla da Notifiche.',
     });
     expect((await tari(0))?.state).toBe('confermata');
+    // «Cambia la nota» (plan 84, #55): the same write, its own words; the row reads the new note.
+    const change = { ...input, note: 'Commissione della banca.', change: true };
+    expect(await confirmDifference(io(), change)).toEqual({
+      ok: true,
+      text: 'Nota cambiata. Si annulla da Notifiche.',
+    });
+    expect(await tari(0)).toMatchObject({ state: 'confermata', note: 'Commissione della banca.' });
+    expect(await confirmDifference(io(), change)).toEqual({
+      ok: true,
+      text: 'La nota è già questa.',
+    });
+    const [noteOp] = (await recentOperations(store)).filter((o) => o.undoable);
+    expect(await undoAutomatic(store, noteOp?.id ?? '', io())).toBe('undone-confirmation');
     const [op] = (await recentOperations(store)).filter((o) => o.undoable);
     expect(await undoAutomatic(store, op?.id ?? '', io())).toBe('undone-confirmation');
     expect((await tari(0))?.state).toBe('discrepanza');

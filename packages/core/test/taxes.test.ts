@@ -201,6 +201,7 @@ describe('taxTable (plan 10, task 3)', () => {
         paid: 40000,
         expected: 40000,
         difference: -11,
+        discrepancyCauses: ['estimate'],
         cedolareProposals: [{ apartmentId: 'nord', amount: 100000 }],
       },
       {
@@ -231,12 +232,14 @@ describe('taxTable (plan 10, task 3)', () => {
         paid: 10080,
         expected: 10000,
         difference: 75,
+        discrepancyCauses: ['estimate'],
       },
-      // No condominium instalment: nothing paid or expected; the amount rule is not decided (R305).
+      // No condominium instalment: nothing paid or expected; the amount is always to be checked
+      // (section 42, 4 December 2026).
       {
         voce: 'condominio',
         state: 'da-verificare',
-        reasons: ['rule-undecided'],
+        reasons: ['owner-share-to-check'],
         estimate: 3,
         paid: 0,
         expected: 0,
@@ -603,13 +606,20 @@ describe('taxTable (plan 10, task 3)', () => {
     });
     // 0,10 € off the annual total is in line, 0,11 € is not (the threshold of the table, not 1%).
     expect(at(50010)).toMatchObject({ state: 'in-linea', annualDifference: 10 });
-    expect(at(50011)).toMatchObject({ state: 'discrepanza', reasons: [], annualDifference: 11 });
+    expect(at(50011)).toMatchObject({
+      state: 'discrepanza',
+      reasons: [],
+      annualDifference: 11,
+      // The estimate is 1000,00 € too: both comparisons are 0,11 € off.
+      discrepancyCauses: ['estimate', 'annual-total'],
+    });
     // Out of the 1% of imu.ts: still the paid as it is, a discrepancy, never imu-to-check.
     expect(at(70000)).toMatchObject({
       state: 'discrepanza',
       reasons: [],
       paid: 120000,
       annualDifference: 20000,
+      discrepancyCauses: ['estimate', 'annual-total'],
     });
     // An F24 not booked is not paid from the CSV (R2): to be checked.
     expect(at(50000, { booked: false })).toMatchObject({
@@ -644,6 +654,7 @@ describe('taxTable (plan 10, task 3)', () => {
       state: 'discrepanza',
       difference: 0,
       annualDifference: 11,
+      discrepancyCauses: ['annual-total'],
     });
   });
 
@@ -764,7 +775,7 @@ describe('taxTable, answers of 17 November 2026 (plan 17)', () => {
     // 2026: 100,00 € of c-paid (debited in January) + 250,00 € of the extraordinary less the
     // recovery; 100,00 € of c-due expected.
     expect(row('2026')).toMatchObject({
-      reasons: ['rule-undecided'],
+      reasons: ['owner-share-to-check'],
       paid: 35000,
       expected: 10000,
     });
@@ -788,10 +799,13 @@ describe('taxTable, answers of 17 November 2026 (plan 17)', () => {
     expect(row(-11)).toMatchObject({
       state: 'confermata',
       difference: -11,
+      discrepancyCauses: ['estimate'],
       confirmationId: 'taxc-est-2026-cedolare',
+      confirmationNote: 'Arrotondamento',
     });
     expect(row(-12)).toMatchObject({ state: 'discrepanza' });
     expect(row(-12)).not.toHaveProperty('confirmationId');
+    expect(row(-12)).not.toHaveProperty('confirmationNote');
   });
 
   it('parts that no longer make the debit, once the IMU rate is gone, are stale (R307)', () => {
