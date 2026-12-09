@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cents, saveCondoInstalment } from '@bollette/core';
+import { cents, closePeriod, saveCondoInstalment } from '@bollette/core';
 import type { ISODate } from '@bollette/core';
 import { renderCondo } from '../src/condo';
 import type { CondoActions } from '../src/condo';
@@ -295,5 +295,24 @@ describe('renderCondo', () => {
     expect(outlet.getAttribute('aria-busy')).toBe('true');
     renderCondo(outlet, { kind: 'missing' });
     expect(outlet.textContent).toContain('non è nel gruppo');
+  });
+});
+
+describe('review I3: «Aggiungi rata» on a closed period (answer 7 of user1)', () => {
+  it('stays on: the core accepts a new rate over closed months', async () => {
+    const { io } = await trial();
+    const closed = await closePeriod(
+      io.store,
+      { apartmentId: FLAT, periodLabel: '2025-26' },
+      io.profileId,
+      io.clock,
+      io.newId,
+    );
+    expect(closed.status).toBe('closed');
+    const added = await addCondoRate(
+      io,
+      rate({ esercizio: '2025-26', dueDate: '2025-10-10' as ISODate, extraordinary: true }),
+    );
+    expect(added).toEqual({ ok: true, text: 'Rata aggiunta. Si annulla da Notifiche.' });
   });
 });

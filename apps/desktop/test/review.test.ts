@@ -284,6 +284,17 @@ describe('renderReview', () => {
     expect(button('Conferma la bolletta').disabled).toBe(false);
   });
 
+  it('review M7: says a copy for another lease year failed and nothing was saved', async () => {
+    input.onConfirm.mockResolvedValueOnce({ status: 'not-copied' });
+    draw();
+    button('Conferma la bolletta').click();
+    await flush();
+    expect(outlet.querySelector('.review-fields [role="alert"]')?.textContent).toBe(
+      'Robin non ha potuto copiare il PDF nella cartella di ogni annualità della bolletta: niente è stato salvato. Le copie già fatte restano nella cartella delle bollette: toglile tu se non servono.',
+    );
+    expect(input.onDone).not.toHaveBeenCalled();
+  });
+
   it('sets a document aside, or skips to the next', async () => {
     draw();
     button('Salta per ora').click();

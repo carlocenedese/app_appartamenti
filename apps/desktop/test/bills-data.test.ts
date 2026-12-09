@@ -199,6 +199,94 @@ describe('loadBillsData', () => {
     expect(rows[0]?.state).toBe(rows[1]?.state);
   });
 
+  it('plan 88: says the period is closed, never when reopened or of another period', async () => {
+    const close = (periodLabel: string, extra: Record<string, unknown> = {}) =>
+      put('periodClose', {
+        id: `chiusura-a1-${periodLabel}`,
+        apartmentId: 'a1',
+        periodLabel,
+        from: '2026-10',
+        to: '2027-09',
+        closedAt: '2026-11-13T10:00:00.000Z',
+        engineVersion: '0.1.0',
+        snapshot: { tenants: [], emptyBeds: 0 },
+        ...extra,
+      });
+    expect((await loaded()).closed).toBeUndefined();
+    close('2025-26');
+    expect((await loaded()).closed).toBeUndefined();
+    close('2026-27', { reopened: { on: '2026-11-13', reason: 'Correzione' } });
+    expect((await loaded()).closed).toBeUndefined();
+    close('2026-27');
+    expect((await loaded()).closed).toBe(true);
+  });
+
+  it('review M2: a bill counted by a live closing is locked by its label; a late one is not', async () => {
+    bill('b1', { fileHash: undefined, filePath: undefined });
+    bill('b2', { fileHash: undefined, filePath: undefined });
+    const close = (extra: Record<string, unknown> = {}) =>
+      put('periodClose', {
+        id: 'chiusura-a1-2026-27',
+        apartmentId: 'a1',
+        periodLabel: '2026-27',
+        from: '2026-10',
+        to: '2027-09',
+        closedAt: '2026-11-13T10:00:00.000Z',
+        engineVersion: '0.1.0',
+        snapshot: { tenants: [], emptyBeds: 0 },
+        inputs: ['bill/b1'],
+        ...extra,
+      });
+    close();
+    expect((await loaded()).rows.map((r) => [r.id, r.locked])).toEqual([
+      ['b1', '2026-27'],
+      ['b2', undefined],
+    ]);
+    // Reopened: nothing is locked.
+    close({ reopened: { on: '2026-11-14', reason: 'Correzione' } });
+    expect((await loaded()).rows.map((r) => r.locked)).toEqual([undefined, undefined]);
+    // shortcut: a closing without `inputs` (before plan 20) locks every bill its months touch.
+    close({ inputs: undefined });
+    expect((await loaded()).rows.map((r) => r.locked)).toEqual(['2026-27', '2026-27']);
+  });
+
+  it('plan 88: a bill of two periods is in both, a cavallo, and its two shares make its total', async () => {
+    put('contract', {
+      id: 'c1',
+      apartmentId: 'a1',
+      type: '1+1',
+      start: '2025-10',
+      end: '2027-09',
+      settlement: 'annuale',
+    });
+    put('tenancy', {
+      id: 'n1',
+      apartmentId: 'a1',
+      tenantId: 't1',
+      from: '2025-10',
+      monthlyRent: 40000,
+      monthlyForfait: 8000,
+    });
+    // 30 days of September and 31 of October: 61 days, split by day (R1).
+    bill('bx', { periodStart: '2026-09-01', periodEnd: '2026-10-31', amount: 6100 });
+    match('mx', 'bx', 6100, '2026-11-20');
+    bill('b-in', { periodStart: '2026-10-01', periodEnd: '2026-10-31', amount: 1000 });
+    const read = async (periodLabel: string) => {
+      const data = await loadBillsData(store, { apartmentId: 'a1', periodLabel });
+      if (data.status !== 'loaded') throw new Error(data.status);
+      return data.list.rows.find((r) => r.id === 'bx');
+    };
+    const before = await read('2025-26');
+    const after = await read('2026-27');
+    expect(before?.crossing).toEqual({ inPeriod: 3000 });
+    expect(after?.crossing).toEqual({ inPeriod: 3100 });
+    expect((before?.crossing?.inPeriod ?? 0) + (after?.crossing?.inPeriod ?? 0)).toBe(6100);
+    // Inside one period: no mark.
+    const data = await loadBillsData(store, { apartmentId: 'a1', periodLabel: '2026-27' });
+    if (data.status !== 'loaded') throw new Error(data.status);
+    expect(data.list.rows.find((r) => r.id === 'b-in')?.crossing).toBeUndefined();
+  });
+
   it('says an item no statement covers is to check', async () => {
     bill('b1', { dueDate: '2027-02-10' });
     expect((await loaded()).rows.map((r) => r.state)).toEqual(['unchecked']);

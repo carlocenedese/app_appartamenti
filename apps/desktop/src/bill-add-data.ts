@@ -23,7 +23,7 @@ import {
   writesBlocked,
 } from '@bollette/core';
 import type { Apartment, Bill, Cents, ISODate, Store, YearMonth } from '@bollette/core';
-import { billPlace } from './bills-folder-data';
+import { billPlace, skippedYearsText, writeCopies } from './bills-folder-data';
 import { apartmentPeriods, billPeriod, closedPeriodsOf } from './bills-data';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { saveErrorMessage } from './view-util';
@@ -54,6 +54,17 @@ const BLOCKED = 'La cartella va controllata: per ora non si può scrivere.';
 const TAKEN = 'Questo PDF è già di un’altra bolletta.';
 const NOT_COPIED =
   'Robin non ha potuto copiare il PDF nella cartella delle bollette: niente è stato salvato.';
+/** Also «Conferma» in Da rivedere (review M7). */
+export const NOT_ALL_COPIED =
+  'Robin non ha potuto copiare il PDF nella cartella di ogni annualità della bolletta: niente è stato salvato. Le copie già fatte restano nella cartella delle bollette: toglile tu se non servono.';
+
+/** Review I1: the undo after a failed copy failed too; the bill stays. R1-N2: which year folder. */
+export const copyMissing = (year: string): string =>
+  `la copia nella cartella dell’annualità ${year} non è stata fatta: copiala tu.`;
+const LINK_NOT_THERE =
+  'Robin non ha potuto copiare il PDF: la bolletta risulta collegata a un PDF che non è nella cartella delle bollette. Annulla il collegamento da Notifiche e riprova.';
+const NOT_THERE =
+  'Robin non ha potuto copiare il PDF né togliere la bolletta: la bolletta è salvata ma il suo PDF non è nella cartella delle bollette. Annullala da Notifiche e riprova.';
 
 const month = (date: ISODate) => date.slice(0, 7) as YearMonth;
 
@@ -76,22 +87,34 @@ export async function samePeriodOf(store: Store, bill: Bill): Promise<string> {
   );
 }
 
-/** Where the PDF of `bill` goes: bills folder (year and type) or Robin's own, at a free name. */
+/**
+ * Where the PDF of `bill` goes: bills folder (year and type) or Robin's own, at a free name. The
+ * name opens with the issue date; plan 88: the year folders are those of its consumption period,
+ * `copies` the other lease years it touches (only in the bills folder).
+ */
 async function placeOf(
   io: SettlementIo,
   apartment: Apartment,
   bill: ManualBill,
   fileHash: string,
-): Promise<{ filePath: string; folder?: string }> {
+): Promise<{ file: { filePath: string; folder?: string }; copies: string[]; skipped: string[] }> {
   const issueDate = bill.issueDate ?? bill.periodEnd;
   const proposed = suggestedFilePath({ ...bill, issueDate });
   const name = proposed.split('/').pop() ?? proposed;
-  const place = await billPlace(io.store, apartment, { date: issueDate, category: bill.category });
+  const place = await billPlace(io.store, apartment, {
+    date: issueDate,
+    category: bill.category,
+    period: { start: bill.periodStart, end: bill.periodEnd },
+  });
   const draft =
     place === undefined
       ? { filePath: proposed }
       : { folder: place.folder, filePath: `${place.dir}/${name}` };
-  return { ...draft, filePath: await freeFilePath(io.store, apartment, draft, fileHash) };
+  return {
+    file: { ...draft, filePath: await freeFilePath(io.store, apartment, draft, fileHash) },
+    copies: place?.copies ?? [],
+    skipped: place?.skipped ?? [],
+  };
 }
 
 /** Writes the copy; true when the PDF is there now (written, or the same PDF already was). */
@@ -111,24 +134,49 @@ async function copied(
 }
 
 /**
- * Writes the copy of the PDF of a bill just written; when it cannot, the write is undone, so no
- * bill names a PDF that is not there. False then.
+ * Writes the copy of the PDF of a bill just written, then (plan 88) one for each other lease year
+ * in `copies`; when one cannot, the write is undone, so no bill names a PDF that is not there.
+ * `undefined` when all went well; else the words: `ok: false` when undone, or (review I1) when
+ * the undo failed too after the PDF itself could not be written; `ok: true` when the undo failed
+ * but the PDF is there and only a copy for another year is missing (the bill stays).
  */
 async function copiedOrUndone(
   io: SettlementIo,
   apartment: Apartment,
   written: { bill: Bill; operationId: string },
   pdf: PickedPdf,
-): Promise<boolean> {
+  copies: readonly string[],
+  /** «Collega il PDF»: the words of a link, not of a new bill. */
+  link = false,
+): Promise<ActionOutcome | undefined> {
   const { bill } = written;
-  if (bill.filePath === undefined || bill.fileHash === undefined) return true;
+  if (bill.filePath === undefined || bill.fileHash === undefined) return undefined;
   const file = {
     filePath: bill.filePath,
     ...(bill.folder === undefined ? {} : { folder: bill.folder }),
   };
-  if (await copied(io, apartment, file, pdf, bill.fileHash)) return true;
-  await undoOperation(io.store, written.operationId, io.profileId, io.clock, io.newId);
-  return false;
+  let failed: string | undefined;
+  let year: string | undefined;
+  if (!(await copied(io, apartment, file, pdf, bill.fileHash))) failed = NOT_COPIED;
+  else if (bill.folder !== undefined) {
+    year = await writeCopies(
+      io.store,
+      { folder: bill.folder, copies },
+      bill.filePath,
+      pdf.bytes,
+      bill.fileHash,
+    );
+    if (year !== undefined) failed = NOT_ALL_COPIED;
+  }
+  if (failed === undefined) return undefined;
+  try {
+    await undoOperation(io.store, written.operationId, io.profileId, io.clock, io.newId);
+  } catch {
+    return year === undefined
+      ? { ok: false, text: link ? LINK_NOT_THERE : NOT_THERE }
+      : { ok: true, text: copyMissing(year) };
+  }
+  return { ok: false, text: failed };
 }
 
 async function apartmentOf(io: SettlementIo, id: string): Promise<Apartment | undefined> {
@@ -143,7 +191,8 @@ export async function addBill(
   pdf?: PickedPdf,
   /** The period Bollette shows: kept when the bill touches it. */
   current?: string,
-): Promise<ActionOutcome & { period?: string }> {
+  /** `closed`: plan 88, the closed periods it counts in (supplementary), for their links. */
+): Promise<ActionOutcome & { period?: string; closed?: string[] }> {
   try {
     if (await writesBlocked(io.store)) return { ok: false, text: BLOCKED };
     const apartment = await apartmentOf(io, apartmentId);
@@ -158,12 +207,12 @@ export async function addBill(
       ...fields,
     };
     const fileHash = pdf === undefined ? undefined : await hashBytes(pdf.bytes);
-    const file =
+    const place =
       fileHash === undefined ? undefined : await placeOf(io, apartment, fields, fileHash);
     // The record first: a refusal (a duplicate, a closed period) leaves no copy on the disk.
     const result = await registerBill(
       io.store,
-      { ...base, ...file },
+      { ...base, ...place?.file },
       pdf?.bytes,
       io.profileId,
       io.clock,
@@ -171,12 +220,20 @@ export async function addBill(
       { kind: 'bill.manual' },
     );
     if (result.status !== 'registered') return refusal(result.status);
-    if (pdf !== undefined && !(await copiedOrUndone(io, apartment, result, pdf))) {
-      return { ok: false, text: NOT_COPIED };
-    }
-    const done = pdf === undefined ? 'Bolletta aggiunta.' : 'Bolletta aggiunta con il suo PDF.';
-    // Addendum (user1): shown in the period its months touch; a closed one takes a new bill into
-    // its supplementary settlement (R344); outside every period, in «Storico» with a warning.
+    const failed =
+      pdf === undefined
+        ? undefined
+        : await copiedOrUndone(io, apartment, result, pdf, place?.copies ?? []);
+    if (failed?.ok === false) return failed;
+    const done =
+      pdf === undefined
+        ? 'Bolletta aggiunta.'
+        : failed === undefined
+          ? 'Bolletta aggiunta con il suo PDF.'
+          : `Bolletta aggiunta con il suo PDF, ma ${failed.text}`;
+    // Addendum (user1): opened on a period its months touch (plan 88: listed in each); a closed
+    // one takes a new bill into its supplementary settlement (R344); outside every period, in
+    // «Storico» with a warning.
     const periods = await apartmentPeriods(io.store, apartmentId);
     const period = billPeriod(periods, result.bill, current);
     // Every closed period its months touch; none for a bill out of the conguaglio (review A-M1).
@@ -191,10 +248,20 @@ export async function addBill(
           : closed.length > 1
             ? `I conguagli ${closed.join(' e ')} sono chiusi: la bolletta conta nei loro conguagli supplementari.`
             : '';
-    const text = [done, where, await samePeriodOf(io.store, result.bill)]
+    const text = [
+      done,
+      skippedYearsText(place?.skipped ?? []),
+      where,
+      await samePeriodOf(io.store, result.bill),
+    ]
       .filter((t) => t !== '')
       .join(' ');
-    return { ok: true, text, ...(period === undefined ? {} : { period }) };
+    return {
+      ok: true,
+      text,
+      ...(period === undefined ? {} : { period }),
+      ...(closed.length === 0 ? {} : { closed }),
+    };
   } catch (error) {
     return { ok: false, text: saveErrorMessage(error) };
   }
@@ -226,11 +293,11 @@ export async function linkPdf(
     }
     if (bill.fileHash !== undefined)
       return { ok: false, text: 'Questa bolletta ha già il suo PDF.' };
-    const file = await placeOf(io, apartment, bill, await hashBytes(pdf.bytes));
+    const place = await placeOf(io, apartment, bill, await hashBytes(pdf.bytes));
     const result = await linkBillFile(
       io.store,
       billId,
-      { bytes: pdf.bytes, ...file },
+      { bytes: pdf.bytes, ...place.file },
       io.profileId,
       io.clock,
       io.newId,
@@ -241,8 +308,16 @@ export async function linkPdf(
         text: result.status === 'duplicate' ? TAKEN : 'I dati sono cambiati: riprova.',
       };
     }
-    if (!(await copiedOrUndone(io, apartment, result, pdf))) return { ok: false, text: NOT_COPIED };
-    return { ok: true, text: 'PDF collegato alla bolletta.' };
+    const failed = await copiedOrUndone(io, apartment, result, pdf, place.copies, true);
+    if (failed?.ok === false) return failed;
+    const done =
+      failed === undefined
+        ? 'PDF collegato alla bolletta.'
+        : `PDF collegato alla bolletta, ma ${failed.text}`;
+    return {
+      ok: true,
+      text: [done, skippedYearsText(place.skipped)].filter((t) => t !== '').join(' '),
+    };
   } catch (error) {
     return { ok: false, text: saveErrorMessage(error) };
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPercent, parsePercent, saveErrorMessage } from '../src/view-util';
+import { closedPeriodText, formatPercent, parsePercent, saveErrorMessage } from '../src/view-util';
 
 describe('parsePercent', () => {
   it.each([
@@ -38,13 +38,33 @@ describe('saveErrorMessage', () => {
   });
 });
 
-describe('saveErrorMessage and a closed period (third review, finding 2)', () => {
-  it('shows the Italian message of the core for a closed period or a refused undo', async () => {
+describe('saveErrorMessage and a closed period (third review, finding 2; plan 88, R1-I4)', () => {
+  it('words a closed period and a refused undo for the screen: no id, no path, no command', async () => {
     const { ClosedPeriodError, ClosingUndoError } = await import('@bollette/core');
-    const closed = new ClosedPeriodError('_app/dati/supply/sup-1.json', 'apt', '2025-26');
-    expect(saveErrorMessage(closed)).toBe(closed.message);
-    expect(saveErrorMessage(closed)).toMatch(/riapri il periodo con il motivo/);
-    const undo = new ClosingUndoError('reopen-changed', 'apt', '2025-26');
-    expect(saveErrorMessage(undo)).toBe(undo.message);
+    const closed = new ClosedPeriodError('_app/dati/supply/sup-1.json', 'apt-x', '2025-26');
+    expect(saveErrorMessage(closed)).toBe(
+      'Il conguaglio 2025-26 è chiuso: per questa modifica riaprilo con «Riapri il conguaglio» nella scheda Conguaglio.',
+    );
+    const several = new ClosedPeriodError('_app/dati/apartment/apt-x.json', 'apt-x', '2024-25', [
+      '2025-26',
+    ]);
+    expect(saveErrorMessage(several)).toBe(
+      'I conguagli 2024-25 e 2025-26 sono chiusi: per questa modifica riaprili con «Riapri il conguaglio» nella scheda Conguaglio.',
+    );
+    expect(closedPeriodText(['2025-26'], 'Appartamento Uno')).toBe(
+      'Il conguaglio 2025-26 di Appartamento Uno è chiuso: per questa modifica riaprilo con «Riapri il conguaglio» nella scheda Conguaglio.',
+    );
+    expect(
+      ['closing-changed', 'reopen-changed', 'closing-unknown'].map((reason) =>
+        saveErrorMessage(new ClosingUndoError(reason as 'closing-changed', 'apt-x', '2025-26')),
+      ),
+    ).toEqual([
+      'Il conguaglio 2025-26 è cambiato dopo la chiusura: riaprilo con «Riapri il conguaglio» nella scheda Conguaglio.',
+      'Il conguaglio 2025-26 è cambiato dopo la riapertura: chiudilo di nuovo con «Chiudi il conguaglio» nella scheda Conguaglio.',
+      'Il conguaglio 2025-26 ora non si calcola: correggi prima i dati del periodo.',
+    ]);
+    for (const text of [saveErrorMessage(closed), saveErrorMessage(several)]) {
+      expect(text).not.toMatch(/apt-x|_app|riapri-periodo/);
+    }
   });
 });

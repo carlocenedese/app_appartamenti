@@ -76,7 +76,7 @@ import {
   demoTenants,
 } from './demo-data';
 import { renderBills } from './bills';
-import { billsAdd } from './bill-add';
+import { billsAdd, pickAndLink } from './bill-add';
 import { addBill, linkPdf } from './bill-add-data';
 import {
   billsFolderChoices,
@@ -93,6 +93,7 @@ import {
   loadSettlementData,
   markSent,
   closeSettlement,
+  reopenSettlement,
   markSettled,
   saveMessage,
 } from './settlement-data';
@@ -1076,6 +1077,8 @@ export async function showShellDemo(): Promise<void> {
     return {
       ...(await loadPayments(read ?? io.store, { apartmentId, today })),
       today,
+      conguaglioHref: (label) =>
+        routeHash({ page: 'appartamento', apartmentId, tab: 'conguaglio', period: label }),
       actions: {
         register: (payment) => registerPayment(io, apartmentId, payment, now().today as ISODate),
         correct: (input) => correctRent(io, input),
@@ -1135,6 +1138,8 @@ export async function showShellDemo(): Promise<void> {
   let billsTurn = 0;
   // «Bollette»: the period chosen for each apartment while Robin is open (plan 87, addendum).
   const billsPeriod = new Map<string, string>();
+  // Plan 88: the closed periods the bill just added counts in, said once on the next drawing.
+  const billsLate = new Map<string, string[]>();
   const showBills = (outlet: HTMLElement, apartmentId: string): void => {
     const mine = (billsTurn += 1);
     const io = settlementIo;
@@ -1179,6 +1184,9 @@ export async function showShellDemo(): Promise<void> {
                     if (outcome.ok && outcome.period !== undefined) {
                       billsPeriod.set(apartmentId, outcome.period);
                     }
+                    if (outcome.ok && outcome.closed !== undefined) {
+                      billsLate.set(apartmentId, outcome.closed);
+                    }
                     return outcome;
                   }),
                 link: (billId, pdf) => linkPdf(io, billId, pdf),
@@ -1206,6 +1214,8 @@ export async function showShellDemo(): Promise<void> {
         // A chosen period gone: forgotten, the one in course is shown (review A-M2).
         if (label !== billsPeriod.get(apartmentId)) billsPeriod.delete(apartmentId);
         chosen = label;
+        const late = billsLate.get(apartmentId);
+        billsLate.delete(apartmentId);
         draw(
           result.status === 'loaded'
             ? {
@@ -1219,6 +1229,14 @@ export async function showShellDemo(): Promise<void> {
                   billsPeriod.set(apartmentId, label);
                   reload();
                 },
+                conguaglioHref: (label) =>
+                  routeHash({
+                    page: 'appartamento',
+                    apartmentId,
+                    tab: 'conguaglio',
+                    period: label,
+                  }),
+                ...(late === undefined ? {} : { late }),
               }
             : result.status === 'missing' ||
                 result.status === 'no-period' ||
@@ -1318,6 +1336,10 @@ export async function showShellDemo(): Promise<void> {
             markSent: io === undefined ? none : () => markSent(io, { ...q, on: today }),
             markSettled: io === undefined ? none : (row, on) => markSettled(io, { ...q, row, on }),
             close: io === undefined ? none : () => closeSettlement(io, q),
+            reopen:
+              io === undefined
+                ? none
+                : (reason) => reopenSettlement(io, { ...q, reason, on: today }),
             copy: copyText,
             saveMessage:
               io === undefined
@@ -1689,12 +1711,24 @@ export async function showShellDemo(): Promise<void> {
       outsideBills,
     ]).then(
       ([result, outside]) => {
+        // Plan 88: «Documento» and «Collega il PDF» of a bill opened, inside the app only.
+        const by = opener;
+        const files =
+          io === undefined || by === undefined
+            ? {}
+            : {
+                openDocument: (document: FiledDocument) => opened(by.openFiled(io.store, document)),
+                link: pickAndLink(
+                  { link: (billId, pdf) => linkPdf(io, billId, pdf), toast, reload: retry },
+                  () => import('./pdf-pick-tauri').then((picker) => picker.pickPdf()),
+                ),
+              };
         if (result.status === 'loaded') {
-          draw({ kind: 'ready', apartmentId, rows: result.rows, outOfPeriods: outside });
+          draw({ kind: 'ready', apartmentId, rows: result.rows, outOfPeriods: outside, ...files });
         } else if (result.status === 'not-computable' || result.status === 'missing') {
           draw({ kind: result.status });
         } else if (result.status === 'no-period') {
-          draw({ kind: 'ready', apartmentId, rows: [], outOfPeriods: outside });
+          draw({ kind: 'ready', apartmentId, rows: [], outOfPeriods: outside, ...files });
         } else draw({ kind: 'error', reason: result.status, onRetry: retry });
       },
       () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
@@ -2309,6 +2343,8 @@ export async function showShellDemo(): Promise<void> {
                   },
                 }),
             ...(updates === undefined ? {} : { updates }),
+            conguaglioHref: (apartmentId, label) =>
+              routeHash({ page: 'appartamento', apartmentId, tab: 'conguaglio', period: label }),
           });
           if (from === undefined) return;
           // The keyboard goes on from the first row added.

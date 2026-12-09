@@ -16,6 +16,7 @@ import {
   readFile,
   readTextFile,
   rename,
+  stat,
   writeFile,
   writeTextFile,
 } from '@tauri-apps/plugin-fs';
@@ -35,6 +36,8 @@ export interface FsBackend {
   rename(from: string, to: string): Promise<void>;
   readDir(path: string): Promise<{ name: string; isFile: boolean; isDirectory: boolean }[]>;
   readBytes(path: string): Promise<Uint8Array>;
+  /** R1-N4: the size in bytes, from the file's metadata (an online-only file is not downloaded). */
+  size(path: string): Promise<number>;
   /** Creates the folder and its missing parents. */
   mkdir(path: string): Promise<void>;
   exists(path: string): Promise<boolean>;
@@ -58,6 +61,7 @@ export const tauriFsBackend: FsBackend = {
   rename: (from, to) => rename(from, to),
   readDir: (path) => readDir(path),
   readBytes: (path) => readFile(path),
+  size: async (path) => (await stat(path)).size,
   mkdir: (path) => mkdir(path, { recursive: true }),
   exists: (path) => exists(path),
   // R403: opened with `create_new` (O_EXCL), never over an existing file.
@@ -241,6 +245,12 @@ export class TauriStore implements Store {
   async readBytes(path: string): Promise<Uint8Array> {
     const { file } = await this.locate(path);
     return this.fs.readBytes(file);
+  }
+
+  /** R1-N4: the size in bytes of the file at `path`, without reading it. */
+  async fileSize(path: string): Promise<number> {
+    const { file } = await this.locate(path);
+    return this.fs.size(file);
   }
 
   /**

@@ -58,6 +58,11 @@
   opacity: 0.42;
   cursor: default;
 }
+/* Review I3: turned off by a closed period, still reachable (aria-disabled, closed-note.ts). */
+.shell .is-locked {
+  opacity: 0.42;
+  cursor: default;
+}
 .shell .btn-primary {
   background: var(--accento-base);
   color: var(--accento-su);

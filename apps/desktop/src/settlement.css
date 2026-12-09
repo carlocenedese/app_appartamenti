@@ -268,3 +268,7 @@
 .settlement-close-slot:empty {
   display: none;
 }
+/* «Riapri il conguaglio» under the steps of a closed period (plan 88). */
+.steps + .settlement-close {
+  margin-top: var(--spazio-12);
+}

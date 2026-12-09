@@ -26,6 +26,70 @@ const PERIODS = [
   period('2027-28', '2027-10', '2028-09'),
 ];
 
+describe('Storico, a bill outside every annualità (plan 88)', () => {
+  const bill = {
+    id: 'b1',
+    category: 'elettricita' as const,
+    supplier: 'Fornitore Luce',
+    from: '2023-01' as YearMonth,
+    to: '2023-02' as YearMonth,
+    amount: 4200 as Cents,
+    dueDate: '2023-03-10' as ISODate,
+  };
+  const document = { path: 'Casa/Bollette/b1.pdf', fileHash: 'h1' };
+
+  it('opens on its details, with «Documento» as a secondary button inside', () => {
+    const openDocument = vi.fn();
+    renderHistory(outlet, {
+      kind: 'ready',
+      apartmentId: 'a1',
+      rows: [],
+      outOfPeriods: [{ ...bill, document }],
+      openDocument,
+      link: vi.fn(),
+    });
+    const row = outlet.querySelector<HTMLButtonElement>('.out-of-period-row');
+    const detail = outlet.querySelector<HTMLElement>('.out-of-period-detail');
+    expect(row?.getAttribute('aria-expanded')).toBe('false');
+    expect(detail?.hidden).toBe(true);
+    expect(row?.getAttribute('aria-controls')).toBe(detail?.id);
+    // Nothing on the row itself.
+    expect(row?.querySelector('button')).toBeNull();
+    row?.click();
+    expect(row?.getAttribute('aria-expanded')).toBe('true');
+    expect(detail?.hidden).toBe(false);
+    expect(texts('.out-of-period-detail .settlement-facts span')).toEqual([
+      'Luce',
+      'Scadenza 10/03/2023',
+    ]);
+    expect(texts('.out-of-period-detail button')).toEqual(['Documento']);
+    expect(
+      outlet.querySelector('.out-of-period-detail button')?.classList.contains('btn-outline'),
+    ).toBe(true);
+    outlet.querySelector<HTMLButtonElement>('.out-of-period-detail button')?.click();
+    expect(openDocument).toHaveBeenCalledWith(document);
+    row?.click();
+    expect(detail?.hidden).toBe(true);
+  });
+
+  it('offers «Collega il PDF» on a bill without one, only with the action', () => {
+    const link = vi.fn();
+    const linkable = { ...bill, linkable: true as const };
+    renderHistory(outlet, {
+      kind: 'ready',
+      apartmentId: 'a1',
+      rows: [],
+      outOfPeriods: [linkable],
+      link,
+    });
+    expect(texts('.out-of-period-detail button')).toEqual(['Collega il PDF']);
+    outlet.querySelector<HTMLButtonElement>('.out-of-period-detail button')?.click();
+    expect(link).toHaveBeenCalledWith(linkable);
+    renderHistory(outlet, { kind: 'ready', apartmentId: 'a1', rows: [], outOfPeriods: [linkable] });
+    expect(outlet.querySelectorAll('.out-of-period-detail button')).toHaveLength(0);
+  });
+});
+
 describe('loadHistory', () => {
   it('reads the periods started, newest first, with the figures of «Conguaglio»', async () => {
     const rows = rowsOf(
@@ -201,7 +265,7 @@ describe('renderHistory', () => {
     expect(texts('.out-of-periods .page-note')).toEqual([
       'Attenzione: queste bollette non cadono in nessun periodo di conguaglio, quindi non entrano in nessun conguaglio. Controlla le date o i contratti.',
     ]);
-    expect(texts('.out-of-periods li')).toEqual([
+    expect(texts('.out-of-periods .out-of-period-row')).toEqual([
       'Fornitore Luce · N. 42 · gennaio–febbraio 2023 · € 42,00',
     ]);
     expect(texts('p.muted')).toEqual(['Non c’è ancora un periodo di conguaglio cominciato.']);

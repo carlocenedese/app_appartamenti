@@ -20,7 +20,7 @@ import {
 import type { Cents, ISODate, Store, YearMonth } from '@bollette/core';
 import { CATEGORIES } from './bills';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
-import { monthName } from './view-util';
+import { closedPeriodText, monthName } from './view-util';
 
 export interface TakeoverOptions {
   outTenancyId: string;
@@ -292,7 +292,7 @@ export async function registerTakeover(
     };
   } catch (error) {
     if (error instanceof ClosedPeriodError) {
-      return no('Il subentro cambia un periodo chiuso: va prima riaperto.');
+      return no(closedPeriodText(error.periodLabels));
     }
     if (
       error instanceof NewerDataError ||

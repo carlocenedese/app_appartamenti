@@ -10,7 +10,7 @@ import {
   saveBillsFolder,
 } from '@bollette/core';
 import type { Cents, CloseMissing, ClosePeriodResult, ExcelInput, YearMonth } from '@bollette/core';
-import { undoAutomatic } from '../src/notifications';
+import { recentOperations, renderNotifications, undoAutomatic } from '../src/notifications';
 import {
   closeLines,
   closeOutcome,
@@ -22,6 +22,7 @@ import {
   markSent,
   markSettled,
   namesList,
+  reopenSettlement,
   saveMessage,
   tenantMessage,
 } from '../src/settlement-data';
@@ -246,6 +247,94 @@ describe('loadSettlementData', () => {
     expect(closed.status).toBe('closed');
     expect(await undoAutomatic(store, op.id, io)).toBe('refused-tenant-payment');
     expect(await store.readJson(recordPath('payment', payment.id))).toEqual(payment);
+  });
+
+  it('review I3: «Annulla» is off in Notifiche for what a closing counted, with its line', async () => {
+    const payment = (id: string) => ({
+      id,
+      v: 1,
+      rev: 1,
+      apartmentId: 'a1',
+      tenantId: 't1',
+      date: '2026-10-05',
+      amount: -1000,
+      confirmed: true,
+      kind: 'conguaglio',
+      forMonth: '2026-09',
+      source: 'manual',
+    });
+    // Each operation a second after the other, as the app's clock.
+    let second = 0;
+    const tick = () => `2026-11-13T10:00:${String((second += 1)).padStart(2, '0')}.000Z`;
+    const write = (id: string) =>
+      commitChange(
+        store,
+        {
+          profileId: 'u-1',
+          kind: 'outgoing.tenant',
+          summary: `Uscita ${id}`,
+          changes: [{ path: recordPath('payment', id), before: undefined, after: payment(id) }],
+        },
+        tick,
+        io.newId,
+      );
+    await write('pay-before');
+    const query = { apartmentId: 'a1', periodLabel: '2025-26' };
+    expect((await closePeriod(store, query, 'u-1', tick, io.newId)).status).toBe('closed');
+    // After the closing: new, it counts in the supplementary settlement, and is free.
+    await write('pay-after');
+    const operations = await recentOperations(store);
+    const row = (summary: string) => operations.find((o) => o.summary === summary);
+    expect(row('Uscita pay-before')?.locked).toEqual({
+      apartmentId: 'a1',
+      apartmentName: expect.any(String) as string,
+      label: '2025-26',
+    });
+    expect(row('Uscita pay-after')?.locked).toBeUndefined();
+    // After the closing, a change the core accepts on a counted record (not what it counted).
+    await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'outgoing.tenant',
+        summary: 'Nota pay-before',
+        changes: [
+          {
+            path: recordPath('payment', 'pay-before'),
+            before: payment('pay-before'),
+            after: { ...payment('pay-before'), rev: 2, note: 'nota' },
+          },
+        ],
+      },
+      tick,
+      io.newId,
+    );
+    expect(
+      (await recentOperations(store)).find((o) => o.summary === 'Nota pay-before')?.locked,
+    ).toBeUndefined();
+    const outlet = document.createElement('div');
+    const onUndo = vi.fn();
+    renderNotifications(outlet, {
+      operations,
+      onUndo,
+      toast: vi.fn(),
+      conguaglioHref: (apartmentId, label) => `#/${apartmentId}/conguaglio/${label}`,
+    });
+    const undo = (summary: string) =>
+      outlet.querySelector<HTMLButtonElement>(`button[aria-label="Annulla: ${summary}"]`);
+    expect(undo('Uscita pay-before')?.getAttribute('aria-disabled')).toBe('true');
+    expect(undo('Uscita pay-before')?.getAttribute('aria-describedby')).toBe(
+      'periodo-chiuso-a1-2025-26',
+    );
+    undo('Uscita pay-before')?.click();
+    expect(onUndo).not.toHaveBeenCalled();
+    expect(undo('Uscita pay-after')?.getAttribute('aria-disabled')).toBeNull();
+    const line = outlet.querySelector('#periodo-chiuso-a1-2025-26');
+    expect(line?.textContent).toContain('Il conguaglio 2025-26 di ');
+    expect(line?.textContent).toContain(
+      ' è chiuso: per cambiare quello che contava riaprilo dal Conguaglio 2025-26.',
+    );
+    expect(line?.querySelector('a')?.getAttribute('href')).toBe('#/a1/conguaglio/2025-26');
   });
 
   it('follows the closing: steps and marks; paid and state as the Excel', async () => {
@@ -590,6 +679,59 @@ describe('loadSettlementData', () => {
       ok: false,
       text: 'Il conguaglio è già chiuso.',
     });
+  });
+
+  it('plan 88: «Riapri il conguaglio» reopens a closed period with its reason', async () => {
+    const query = { apartmentId: 'a1', periodLabel: '2025-26' };
+    expect(await reopenSettlement(io, { ...query, reason: 'Bolletta tardiva', on: TODAY })).toEqual(
+      {
+        ok: false,
+        text: 'Il conguaglio non è chiuso: non c’è niente da riaprire.',
+      },
+    );
+    expect((await closeSettlement(io, query)).ok).toBe(true);
+    expect(await reopenSettlement(io, { ...query, reason: '  ', on: TODAY })).toEqual({
+      ok: false,
+      text: 'Scrivi il motivo della riapertura.',
+    });
+    expect(await reopenSettlement(io, { ...query, reason: 'Bolletta tardiva', on: TODAY })).toEqual(
+      {
+        ok: true,
+        text: 'Conguaglio riaperto: il calcolo è di nuovo provvisorio.',
+      },
+    );
+    expect((await load('2025-26')).view.step).toEqual({
+      state: 'provisional',
+      reopenedOn: '2026-12-01',
+    });
+    // A later closing takes a new snapshot (R5).
+    expect(await closeSettlement(io, query)).toEqual({ ok: true, text: 'Conguaglio chiuso.' });
+    expect((await load('2025-26')).view.step.state).toBe('closed');
+  });
+
+  it('plan 88: closing again after a reopening never writes over the Excel already made', async () => {
+    const query = { apartmentId: 'a1', periodLabel: '2025-26' };
+    const input = {
+      apartmentId: 'a1',
+      period: { label: '2025-26', from: '2025-10' as YearMonth },
+      today: TODAY,
+    };
+    expect((await closeSettlement(io, query)).ok).toBe(true);
+    expect((await exportExcel(io, input)).ok).toBe(true);
+    const path = `${ROOT}/Appartamento-Uno/2025-26/Excel/Conguaglio_Appartamento-Uno_2025-26.xlsx`;
+    const first = fs.files.get(path);
+    expect(first).toBeDefined();
+    expect((await reopenSettlement(io, { ...query, reason: 'Correzione', on: TODAY })).ok).toBe(
+      true,
+    );
+    expect((await closeSettlement(io, query)).ok).toBe(true);
+    // Not overwritten, but not kept as a version either: the new one waits for the old to move.
+    expect(await exportExcel(io, input)).toEqual({
+      ok: false,
+      text: "L'Excel di questo periodo c'è già: spostalo o rinominalo per farne uno nuovo.",
+    });
+    expect(fs.files.get(path)).toBe(first);
+    expect([...fs.files.keys()].filter((f) => f.endsWith('.xlsx'))).toEqual([path]);
   });
 
   it('saves the message beside the Excel folder, dated, never over a file', async () => {

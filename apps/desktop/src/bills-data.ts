@@ -23,6 +23,7 @@ import {
   loadExcelInput,
   monthsInPeriod,
 } from '@bollette/core';
+import { closedLocks, lockOf } from './closed-lock';
 import type {
   Bill,
   Cents,
@@ -69,6 +70,13 @@ export interface BillRow {
   document?: FiledDocument;
   /** Plan 87: a bill without a PDF, which «Collega il PDF» may link one to. */
   linkable?: true;
+  /**
+   * Plan 88 (answer 2 of user1): a bill whose months go outside the period, with its share of the
+   * period when the core counts it (`excelItems`, «Bolletta a cavallo»).
+   */
+  crossing?: { inPeriod?: Cents };
+  /** Review M2: the closed period that counted it; read only until that is reopened. */
+  locked?: string;
 }
 
 export interface BillsList {
@@ -81,6 +89,8 @@ export interface BillsList {
   total: { amount: Cents; count: number };
   counted: { amount: Cents; count: number };
   waiting: { amount: Cents; count: number };
+  /** Plan 88: the period is closed now (answer 7 of user1: the bills it counted are read only). */
+  closed?: true;
 }
 
 const month = (date: ISODate): YearMonth => date.slice(0, 7) as YearMonth;
@@ -144,6 +154,10 @@ export function billsList(input: ConguaglioInput, result: ConguaglioResult): Bil
     records.filter((r) => r.deleted !== true && r.apartmentId === apartment.id);
   const billRow = (bill: Bill): BillRow => {
     const pdf = billPdf(apartment, bill);
+    const outside = monthsInPeriod(bill.periodStart, bill.periodEnd).some(
+      (m) => !periodMonths.has(m),
+    );
+    const share = counted.get(key('bill', bill.id))?.inPeriod;
     return {
       itemType: 'bill',
       id: bill.id,
@@ -161,6 +175,7 @@ export function billsList(input: ConguaglioInput, result: ConguaglioResult): Bil
         : bill.fileDocument === undefined
           ? { document: { path: pdf.filed, fileHash: pdf.fileHash } }
           : {}),
+      ...(outside ? { crossing: share === undefined ? {} : { inPeriod: share } } : {}),
     };
   };
   const instalmentRow = (i: Instalment): BillRow => ({
@@ -238,9 +253,19 @@ export async function loadBillsData(
               : 'no-period',
       };
     }
+    const list = billsList(loaded.input, calcConguaglio(loaded.input));
+    const locks = await closedLocks(store);
+    const closed = locks.some(
+      (c) => c.apartmentId === query.apartmentId && c.label === query.periodLabel,
+    );
+    // Review M2: a bill is read only when a live closing counted it, in any period it shows in.
+    const rows = list.rows.map((r) => {
+      const locked = lockOf(locks, query.apartmentId, `bill/${r.id}`, r);
+      return locked === undefined ? r : { ...r, locked };
+    });
     return {
       status: 'loaded',
-      list: billsList(loaded.input, calcConguaglio(loaded.input)),
+      list: closed ? { ...list, rows, closed: true } : { ...list, rows },
       periods: await apartmentPeriods(store, query.apartmentId),
     };
   } catch (error) {
@@ -273,9 +298,10 @@ const touchesPeriod = (p: Pick<PeriodChoice, 'from' | 'to'>, bill: Months) =>
   p.from <= month(bill.periodEnd) && p.to >= month(bill.periodStart);
 
 /**
- * Plan 87, addendum (user1, 8 Dec 2026): the settlement period a bill is shown in. Its months
- * touch it, as `billsList` and the closed-period guard read it: `current` when they touch it,
- * else the latest period they touch; `undefined` outside every period (then it is in Storico).
+ * Plan 87, addendum (user1, 8 Dec 2026): the settlement period Bollette opens after a bill is
+ * added (plan 88: the bill is listed in every period its months touch, as `billsList` and the
+ * closed-period guard read it): `current` when they touch it, else the latest period they touch;
+ * `undefined` outside every period (then it is in Storico).
  */
 export function billPeriod(
   periods: readonly Pick<PeriodChoice, 'label' | 'from' | 'to'>[],
@@ -313,25 +339,42 @@ export async function closedPeriodsOf(
     .map((p) => p.label);
 }
 
-/** A bill outside every settlement period of the apartment, for «Storico». */
+/**
+ * A bill outside every settlement period of the apartment, for «Storico»; plan 88 (answer 3 of
+ * user1): its PDF to open, or «Collega il PDF», as in Bollette.
+ */
 export type OutOfPeriodBill = Pick<
   BillRow,
-  'id' | 'category' | 'supplier' | 'number' | 'from' | 'to' | 'amount'
->;
+  'id' | 'category' | 'supplier' | 'number' | 'from' | 'to' | 'amount' | 'document' | 'linkable'
+> & { dueDate?: ISODate; issueDate?: ISODate };
 
 /** The live bills of the apartment outside every settlement period, oldest first. */
 export async function outOfPeriods(store: Store, apartmentId: string): Promise<OutOfPeriodBill[]> {
   const periods = await apartmentPeriods(store, apartmentId);
+  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === apartmentId,
+  );
   return (await loadAll(store, 'bill', BillSchema)).records
     .filter((b) => b.apartmentId === apartmentId && billPeriod(periods, b) === undefined)
     .sort((a, b) => (a.periodStart < b.periodStart ? -1 : a.periodStart > b.periodStart ? 1 : 0))
-    .map((b) => ({
-      id: b.id,
-      category: b.category,
-      supplier: b.supplier,
-      ...(b.number === undefined ? {} : { number: b.number }),
-      from: month(b.periodStart),
-      to: month(b.periodEnd),
-      amount: b.amount,
-    }));
+    .map((b) => {
+      const pdf = apartment === undefined ? undefined : billPdf(apartment, b);
+      return {
+        id: b.id,
+        category: b.category,
+        supplier: b.supplier,
+        ...(b.number === undefined ? {} : { number: b.number }),
+        ...(b.issueDate === undefined ? {} : { issueDate: b.issueDate }),
+        ...(b.dueDate === undefined ? {} : { dueDate: b.dueDate }),
+        from: month(b.periodStart),
+        to: month(b.periodEnd),
+        amount: b.amount,
+        // As in Bollette: one document of a file with several has nothing filed to open.
+        ...(pdf === undefined
+          ? { linkable: true as const }
+          : b.fileDocument === undefined
+            ? { document: { path: pdf.filed, fileHash: pdf.fileHash } }
+            : {}),
+      };
+    });
 }

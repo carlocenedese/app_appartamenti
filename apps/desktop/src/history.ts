@@ -5,7 +5,9 @@
 import { formatEuro, monthRangeLabel } from '@bollette/core';
 import type { Cents } from '@bollette/core';
 import { legendHeader } from './apartments';
+import { CATEGORIES } from './bills';
 import type { OutOfPeriodBill } from './bills-data';
+import type { FiledDocument } from './open-file';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { periodName } from './settlement';
@@ -13,7 +15,7 @@ import type { PeriodChoice, SettlementData, SettlementView } from './settlement-
 import { routeHash } from './shell';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
-import { day, el, monthName } from './view-util';
+import { button, day, el, monthName } from './view-util';
 
 /** `view` absent: the core cannot compute that period now. */
 export interface HistoryRow {
@@ -62,6 +64,9 @@ export type HistoryState =
       apartmentId: string;
       rows: readonly HistoryRow[];
       outOfPeriods?: readonly OutOfPeriodBill[];
+      /** Plan 88: «Documento» and «Collega il PDF» of a bill opened; absent outside the app. */
+      openDocument?: (document: FiledDocument) => void;
+      link?: (bill: OutOfPeriodBill) => void;
     };
 
 const SIGNS = {
@@ -169,8 +174,61 @@ function table(apartmentId: string, rows: readonly HistoryRow[]): HTMLElement {
   return wrap;
 }
 
+/**
+ * Plan 88 (answer 3 of user1, 9 Dec 2026): a bill of the list opens (click, Enter) on its details,
+ * with «Documento» or «Collega il PDF» as secondary buttons inside, never on the row itself.
+ */
+function outsideRow(
+  b: OutOfPeriodBill,
+  actions: Pick<Extract<HistoryState, { kind: 'ready' }>, 'openDocument' | 'link'>,
+): HTMLElement {
+  const title = b.number === undefined ? b.supplier : `${b.supplier} · N. ${b.number}`;
+  const li = el('li');
+  const row = el(
+    'button',
+    'out-of-period-row',
+    `${title} · ${monthRangeLabel(b.from, b.to)} · ${formatEuro(b.amount)}`,
+  );
+  row.type = 'button';
+  row.setAttribute('aria-expanded', 'false');
+  const detail = el('div', 'out-of-period-detail');
+  detail.id = `fuori-${b.id}`;
+  detail.hidden = true;
+  row.setAttribute('aria-controls', detail.id);
+  const facts = el('p', 'settlement-facts');
+  facts.append(el('span', '', CATEGORIES[b.category][0]));
+  if (b.issueDate !== undefined) facts.append(el('span', '', `Emessa il ${day(b.issueDate)}`));
+  if (b.dueDate !== undefined) facts.append(el('span', '', `Scadenza ${day(b.dueDate)}`));
+  detail.append(facts);
+  const buttons = el('div', 'out-of-period-actions');
+  const { openDocument, link } = actions;
+  const { document } = b;
+  if (document !== undefined && openDocument !== undefined) {
+    const open = button('Documento', () => openDocument(document));
+    open.className = 'btn btn-small btn-outline';
+    open.setAttribute('aria-label', `Documento: ${title}`);
+    buttons.append(open);
+  }
+  if (b.linkable === true && link !== undefined) {
+    const pick = button('Collega il PDF', () => link(b));
+    pick.className = 'btn btn-small btn-outline';
+    pick.setAttribute('aria-label', `Collega il PDF: ${title}`);
+    buttons.append(pick);
+  }
+  if (buttons.childElementCount > 0) detail.append(buttons);
+  row.addEventListener('click', () => {
+    detail.hidden = !detail.hidden;
+    row.setAttribute('aria-expanded', String(!detail.hidden));
+  });
+  li.append(row, detail);
+  return li;
+}
+
 /** The bills no settlement period holds, with a warning; nothing when there are none. */
-function outside(bills: readonly OutOfPeriodBill[] = []): HTMLElement[] {
+function outside(
+  bills: readonly OutOfPeriodBill[] = [],
+  actions: Pick<Extract<HistoryState, { kind: 'ready' }>, 'openDocument' | 'link'> = {},
+): HTMLElement[] {
   if (bills.length === 0) return [];
   const section = el('section', 'out-of-periods');
   const note = el('p', 'page-note');
@@ -180,13 +238,8 @@ function outside(bills: readonly OutOfPeriodBill[] = []): HTMLElement[] {
     glyph,
     'Attenzione: queste bollette non cadono in nessun periodo di conguaglio, quindi non entrano in nessun conguaglio. Controlla le date o i contratti.',
   );
-  const list = el('ul');
-  for (const b of bills) {
-    const title = b.number === undefined ? b.supplier : `${b.supplier} · N. ${b.number}`;
-    list.append(
-      el('li', '', `${title} · ${monthRangeLabel(b.from, b.to)} · ${formatEuro(b.amount)}`),
-    );
-  }
+  const list = el('ul', 'out-of-periods-list');
+  for (const b of bills) list.append(outsideRow(b, actions));
   section.append(el('h2', '', 'Bollette fuori da ogni annualità registrata'), note, list);
   return [section];
 }
@@ -218,7 +271,7 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
   if (state.rows.length === 0) {
     outlet.replaceChildren(
       el('p', 'muted', 'Non c’è ancora un periodo di conguaglio cominciato.'),
-      ...outside(state.outOfPeriods),
+      ...outside(state.outOfPeriods, state),
     );
     return;
   }
@@ -232,6 +285,6 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
   outlet.replaceChildren(
     table(state.apartmentId, state.rows),
     note,
-    ...outside(state.outOfPeriods),
+    ...outside(state.outOfPeriods, state),
   );
 }

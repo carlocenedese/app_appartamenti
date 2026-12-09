@@ -27,6 +27,7 @@ import {
   markPeriodSent,
   markTenantSettled,
   monthsInPeriod,
+  reopenPeriod,
   settlementPeriods,
   settlementStatus,
   refuseNewerData,
@@ -683,6 +684,26 @@ export function closeOutcome(
     text: 'Il conguaglio non si può ancora chiudere:',
     lines: closeLines(result.missing, input),
   };
+}
+
+/**
+ * «Riapri il conguaglio» (plan 88, answers 1 and 7 of user1, 9 Dec 2026): `reopenPeriod` on `on`
+ * for `reason`. The snapshot stays in the history; a later closing takes a new one (R5).
+ */
+export async function reopenSettlement(
+  io: SettlementIo,
+  input: { apartmentId: string; periodLabel: string; reason: string; on: ISODate },
+): Promise<ActionOutcome> {
+  const result = await reopenPeriod(io.store, input, io.profileId, io.clock, io.newId);
+  if (result.status === 'saved') {
+    return { ok: true, text: 'Conguaglio riaperto: il calcolo è di nuovo provvisorio.' };
+  }
+  if (result.status === 'unchanged') return { ok: false, text: STALE };
+  const own: Partial<Record<MarkRefusal, string>> = {
+    'not-closed': 'Il conguaglio non è chiuso: non c’è niente da riaprire.',
+    'missing-reason': 'Scrivi il motivo della riapertura.',
+  };
+  return { ok: false, text: own[result.reason] ?? MARK_REFUSALS[result.reason] };
 }
 
 /** «Segna inviato»: the settlement was sent to the tenants today (F1). */

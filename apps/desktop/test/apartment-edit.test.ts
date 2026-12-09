@@ -507,7 +507,13 @@ describe('«Modifica» of a tenant in a closed settlement period (R493)', () => 
       rent: (choices.value.rent + 100) as Cents,
     });
     expect(out.ok).toBe(false);
-    expect(out.text).toContain('2025-26');
+    // Plan 88, R1-I4: the apartment by its name, never a path or a command of the command line.
+    const name = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.id === 'demo-1',
+    )?.name;
+    expect(out.text).toBe(
+      `Il conguaglio 2025-26 di ${name ?? ''} è chiuso: per questa modifica riaprilo con «Riapri il conguaglio» nella scheda Conguaglio.`,
+    );
     expect(
       (await loadAll(t.store, 'tenant', TenantSchema)).records.find((p) => p.id === stay.tenantId)
         ?.name,

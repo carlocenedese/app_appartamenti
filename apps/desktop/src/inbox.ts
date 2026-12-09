@@ -16,17 +16,31 @@ import {
   isArchived,
   isFileAccessError,
   loadAll,
+  undoOperation,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
 import { samePeriodOf } from './bill-add-data';
-import { billFiling, billsFolderOf, inboxFolders } from './bills-folder-data';
+import {
+  billFiling,
+  billsFolderOf,
+  inboxFolders,
+  skippedYearsText,
+  writeCopies,
+} from './bills-folder-data';
 import type { TauriStore } from './tauri-store';
 import { day } from './view-util';
 
 /** The store of the app, with the two file operations of the reading. */
 export type InboxStore = Pick<
   TauriStore,
-  'list' | 'readBytes' | 'moveFiled' | 'absolutePath' | 'listFolders' | 'makeFolder'
+  | 'list'
+  | 'readBytes'
+  | 'moveFiled'
+  | 'absolutePath'
+  | 'listFolders'
+  | 'makeFolder'
+  | 'writeNewFile'
+  | 'fileSize'
 > &
   Parameters<typeof importBill>[0];
 
@@ -54,6 +68,13 @@ export interface RegisteredByItself {
   emptyFileAt?: string;
   /** Plan 87: a bill of the same type and period was already there. */
   samePeriod?: true;
+  /**
+   * Review I1: a copy for another lease year failed and so did the undo: the bill stays. R1-N2:
+   * the year folder without its copy.
+   */
+  copyMissing?: string;
+  /** Review I2: the lease years left without a copy (no settlement period, no folder). */
+  skippedYears?: string[];
 }
 
 export interface InboxReport {
@@ -61,7 +82,11 @@ export interface InboxReport {
   /** Documents now waiting in «Da rivedere» (each counted once). */
   waiting: number;
   /** PDFs left where they are, by why: never a path in a message. */
-  skipped: { file: string; why: 'unreadable' | 'duplicate' | 'rejected' | 'not-moved' }[];
+  /** `not-copied` (plan 88): a copy for another lease year failed, the registration undone. */
+  skipped: {
+    file: string;
+    why: 'unreadable' | 'duplicate' | 'rejected' | 'not-moved' | 'not-copied';
+  }[];
 }
 
 /**
@@ -138,7 +163,8 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
           report.skipped.push({ file: name, why: 'unreadable' });
           continue;
         }
-        const filing = await billFiling(store, apartment, inbox, result, undefined, { bills });
+        const place = await billFiling(store, apartment, inbox, result, undefined, { bills });
+        const filing = place && { folder: place.folder, dir: place.dir, inbox: place.inbox };
         const imported = await importBill(
           store,
           {
@@ -170,6 +196,35 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
         const bill = (await loadAll(store, 'bill', BillSchema)).records.find((b) =>
           imported.ids.includes(b.id),
         );
+        // Only the whole file of a bill moves (as the command line); a TARI notice stays (R332).
+        const pdf =
+          bill === undefined || bill.fileDocument !== undefined
+            ? undefined
+            : billPdf(apartment, bill);
+        // Plan 88: a copy for each other lease year first, while the PDF is still here; one that
+        // fails undoes the registration (R505), and the PDF waits in Da_smistare for a person.
+        const copyMissing =
+          pdf === undefined || place === undefined || bill?.filePath === undefined
+            ? undefined
+            : await writeCopies(store, place, bill.filePath, bytes, pdf.fileHash);
+        let kept = false;
+        if (copyMissing !== undefined) {
+          try {
+            await undoOperation(
+              store,
+              imported.operationId,
+              input.profileId,
+              input.clock,
+              input.newId,
+            );
+            report.skipped.push({ file: name, why: 'not-copied' });
+            continue;
+          } catch {
+            // Review I1: the undo failed too; the bill stays, filed as usual, and the missing
+            // copy is said.
+            kept = true;
+          }
+        }
         const entry: RegisteredByItself = {
           apartmentName: apartment.name,
           what:
@@ -179,10 +234,12 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
           operationId: imported.operationId,
         };
         if (bill !== undefined && (await samePeriodOf(store, bill)) !== '') entry.samePeriod = true;
+        if (kept && copyMissing !== undefined) entry.copyMissing = copyMissing;
+        if (pdf !== undefined && place !== undefined && place.skipped.length > 0) {
+          entry.skippedYears = place.skipped;
+        }
         report.registered.push(entry);
-        // Only the whole file of a bill moves (as the command line); a TARI notice stays (R332).
-        const pdf = bill === undefined ? undefined : billPdf(apartment, bill);
-        if (pdf === undefined || bill?.fileDocument !== undefined) continue;
+        if (pdf === undefined) continue;
         const { filed } = pdf;
         let moved;
         try {
@@ -201,6 +258,8 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
   }
   return true;
 }
+
+const lowerFirst = (text: string): string => text.charAt(0).toLocaleLowerCase('it') + text.slice(1);
 
 /**
  * The message after the reading, or nothing to say: how many were registered by Robin itself,
@@ -241,6 +300,15 @@ export function inboxMessage(result: InboxResult): string | undefined {
         .map((r) => `${r.what} (${r.apartmentName})`)
         .join(', ')}: controlla in Bollette.`,
     );
+  }
+  for (const r of result.registered) {
+    if (r.copyMissing !== undefined) {
+      sentences.push(
+        `La copia del PDF della ${r.what} (${r.apartmentName}) nella cartella dell’annualità ${r.copyMissing} non è stata fatta: copiala tu.`,
+      );
+    }
+    const text = skippedYearsText(r.skippedYears ?? []);
+    if (text !== '') sentences.push(`Per la ${r.what} (${r.apartmentName}): ${lowerFirst(text)}`);
   }
   if (result.status === 'refused') {
     sentences.push(
