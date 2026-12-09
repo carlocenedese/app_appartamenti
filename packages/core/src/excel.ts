@@ -457,6 +457,23 @@ export function excelFilePath(
   return `${folder}/${label}/Excel/${excelFileName(apartment, period)}`;
 }
 
+/**
+ * Plan 90 (R516): where the old bytes of an Excel Robin made are kept before a new one takes its
+ * place: `_app/excel_versioni/<apartmentId>/<periodo>/<nome senza .xlsx> <ora>.xlsx`. `fileName`
+ * is the name Robin gave the file; `at` is the app's clock (ISO), its `:` and `.` become `-`.
+ */
+export function excelVersionPath(
+  apartmentId: string,
+  periodLabel: string,
+  fileName: string,
+  at: string,
+): string {
+  const apartment = safeWord(apartmentId, 'appartamento', 80);
+  const label = safeWord(periodLabel, 'periodo', 20);
+  const stem = fileName.replace(/\.xlsx$/i, '');
+  return `_app/excel_versioni/${apartment}/${label}/${stem} ${safeWord(at, 'ora', 40)}.xlsx`;
+}
+
 /** A tenant of the period has no live `tenant` record, so no name (question 8). */
 export class ExcelInputError extends Error {
   readonly code = 'missing-tenant';

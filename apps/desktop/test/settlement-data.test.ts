@@ -9,7 +9,14 @@ import {
   reopenPeriod,
   saveBillsFolder,
 } from '@bollette/core';
-import type { Cents, CloseMissing, ClosePeriodResult, ExcelInput, YearMonth } from '@bollette/core';
+import type {
+  Cents,
+  CloseMissing,
+  ClosePeriodResult,
+  ExcelInput,
+  ISODate,
+  YearMonth,
+} from '@bollette/core';
 import { recentOperations, renderNotifications, undoAutomatic } from '../src/notifications';
 import {
   closeLines,
@@ -572,9 +579,7 @@ describe('loadSettlementData', () => {
       false,
       false,
     ]);
-    expect((await writeExcel({ store }, { ...input, owners: false })).text).toContain(
-      'Due contratti',
-    );
+    expect((await writeExcel(io, { ...input, owners: false })).text).toContain('Due contratti');
     // Robin's own choice skips it and opens on the one in course.
     expect((await load()).view.label).toBe('2026-27');
   });
@@ -709,7 +714,7 @@ describe('loadSettlementData', () => {
     expect((await load('2025-26')).view.step.state).toBe('closed');
   });
 
-  it('plan 88: closing again after a reopening never writes over the Excel already made', async () => {
+  it('plan 90: closing again after a reopening keeps the old Excel as a version', async () => {
     const query = { apartmentId: 'a1', periodLabel: '2025-26' };
     const input = {
       apartmentId: 'a1',
@@ -717,21 +722,31 @@ describe('loadSettlementData', () => {
       today: TODAY,
     };
     expect((await closeSettlement(io, query)).ok).toBe(true);
-    expect((await exportExcel(io, input)).ok).toBe(true);
-    const path = `${ROOT}/Appartamento-Uno/2025-26/Excel/Conguaglio_Appartamento-Uno_2025-26.xlsx`;
-    const first = fs.files.get(path);
+    const path = 'Appartamento-Uno/2025-26/Excel/Conguaglio_Appartamento-Uno_2025-26.xlsx';
+    expect(await exportExcel(io, input)).toEqual({ ok: true, text: `Excel salvato in ${path}.` });
+    const first = fs.files.get(`${ROOT}/${path}`);
     expect(first).toBeDefined();
+    // The same Excel again: nothing new to keep.
+    expect(await exportExcel(io, input)).toEqual({
+      ok: true,
+      text: `L'Excel in ${path} è già aggiornato: non c'era niente di nuovo da salvare.`,
+    });
     expect((await reopenSettlement(io, { ...query, reason: 'Correzione', on: TODAY })).ok).toBe(
       true,
     );
     expect((await closeSettlement(io, query)).ok).toBe(true);
-    // Not overwritten, but not kept as a version either: the new one waits for the old to move.
-    expect(await exportExcel(io, input)).toEqual({
-      ok: false,
-      text: "L'Excel di questo periodo c'è già: spostalo o rinominalo per farne uno nuovo.",
+    // Another day: other bytes. The old file goes to _app/excel_versioni, the new one in its place.
+    expect(await exportExcel(io, { ...input, today: '2026-12-09' as ISODate })).toEqual({
+      ok: true,
+      text: `Excel salvato in ${path}. La versione di prima è in _app/excel_versioni.`,
     });
-    expect(fs.files.get(path)).toBe(first);
-    expect([...fs.files.keys()].filter((f) => f.endsWith('.xlsx'))).toEqual([path]);
+    const version = `${ROOT}/_app/excel_versioni/a1/2025-26/Conguaglio_Appartamento-Uno_2025-26 2026-11-13T10-00-00-000Z.xlsx`;
+    expect([...fs.files.keys()].filter((f) => f.endsWith('.xlsx')).sort()).toEqual([
+      `${ROOT}/${path}`,
+      version,
+    ]);
+    expect(fs.files.get(version)).toEqual(first);
+    expect(fs.files.get(`${ROOT}/${path}`)).not.toEqual(first);
   });
 
   it('saves the message beside the Excel folder, dated, never over a file', async () => {
@@ -902,6 +917,13 @@ describe('words of the tab', () => {
     });
     expect(excelText({ status: 'rejected', reason: 'file-exists' }).text).toBe(
       "L'Excel di questo periodo c'è già: spostalo o rinominalo per farne uno nuovo.",
+    );
+    // Plan 90: the old Excel stays as it was, and the person knows why.
+    expect(excelText({ status: 'rejected', reason: 'version-failed' }).text).toBe(
+      "Robin non ha potuto conservare l'Excel di prima in _app/excel_versioni: l'Excel non è stato rifatto ed è rimasto com'era.",
+    );
+    expect(excelText({ status: 'rejected', reason: 'replace-failed' }).text).toBe(
+      "Robin non ha potuto sostituire l'Excel: forse è aperto in un altro programma. Chiudilo e riprova; la versione di prima è già in _app/excel_versioni.",
     );
     expect(excelText({ status: 'rejected', reason: 'bad-periods' }).text).toContain('contratti');
     expect(excelText({ status: 'rejected', reason: 'missing-tenant' }).text).toBe(

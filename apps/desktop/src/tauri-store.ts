@@ -183,6 +183,27 @@ export class TauriStore implements Store {
     await this.fs.mkdir(dir);
     const temp = `${dir}${this.sep}${TEMP_PREFIX}${crypto.randomUUID()}`;
     await this.fs.writeText(temp, `${json}\n`);
+    await this.renameOver(temp, file, rel);
+  }
+
+  /**
+   * Plan 90 (R516): writes `bytes` in place of the file `path` as `writeJsonAtomic` does, through
+   * a new `.tmp-<uuid>` file (`createNew`) renamed over it. Only for an Excel Robin made, once its
+   * old bytes are kept. Fails with `FileAccessError`; a `.tmp-` file may stay (`list` hides it).
+   */
+  async replaceFile(path: string, bytes: Uint8Array): Promise<void> {
+    const { rel, file } = await this.locate(path);
+    const temp = `${file.slice(0, file.lastIndexOf(this.sep))}${this.sep}${TEMP_PREFIX}${crypto.randomUUID()}`;
+    try {
+      await this.fs.writeNew(temp, bytes);
+    } catch (error) {
+      // No `cause`: the plugin's message has the absolute path.
+      throw new FileAccessError(rel, accessCode(error));
+    }
+    await this.renameOver(temp, file, rel);
+  }
+
+  private async renameOver(temp: string, file: string, rel: string): Promise<void> {
     // Windows refuses a rename over a file that Dropbox, an antivirus or Excel holds open: try
     // again a few times over about a second before giving up (revisione 2026-11-18, G8).
     for (let attempt = 0; ; attempt++) {

@@ -3,7 +3,8 @@
  * file), the file for the commercialista and the forms filled from the owners' Word templates,
  * with the same bytes as `pnpm excel` and `pnpm moduli`. The core builds them
  * (`commands/documents.ts`); they go to their default path inside the picked folder, through
- * `TauriStore`, never over an existing file.
+ * `TauriStore`, never over an existing file. The one exception is the Excel of a settlement (plan
+ * 90, R516): its old bytes are kept in `_app/excel_versioni` first, then the new file replaces it.
  *
  * Results carry reason codes and fields, never the command line's `message` (R387, R405).
  */
@@ -14,6 +15,7 @@ import {
   commandRefusal,
   conguaglioExcelCommand,
   docxPlaceholders,
+  excelVersionPath,
   inflateAhead,
   moduleCommand,
   refuseNewerData,
@@ -60,6 +62,9 @@ export const DOCUMENT_REFUSAL_REASONS = [
   'missing-fields',
   'bad-value',
   'no-tenant-folder',
+  // Plan 90: the Excel of a settlement made again.
+  'version-failed',
+  'replace-failed',
 ] as const;
 export type DocumentRefusalReason = (typeof DOCUMENT_REFUSAL_REASONS)[number];
 
@@ -117,10 +122,49 @@ async function writePrepared(store: TauriStore, { path, build }: PreparedDocumen
   return write(store, path, build());
 }
 
+const sameBytes = (a: Uint8Array, b: Uint8Array) =>
+  a.length === b.length && a.every((byte, i) => byte === b[i]);
+
+/**
+ * Plan 90 (R516): the Excel at `path` made again. The same bytes: nothing written (`unchanged`).
+ * Other bytes: the old ones go to `version` first; only once they are there does the new file
+ * replace the old one (`version` in the result). Refused, the old file is left as it was.
+ */
+async function replaceExcel(
+  store: TauriStore,
+  path: string,
+  { bytes, body }: BuiltDocument,
+  version: string,
+) {
+  const done = { ...body, status: 'written' as const, path: path.normalize('NFC') };
+  let old: Uint8Array;
+  try {
+    old = await store.readBytes(path);
+  } catch {
+    throw rejected('version-failed');
+  }
+  if (sameBytes(old, bytes)) return { ...done, unchanged: true };
+  const kept = await store.writeNewFile(version, old).catch(() => undefined);
+  const there =
+    kept === 'written' ||
+    (kept === 'file-exists' &&
+      sameBytes(await store.readBytes(version).catch(() => new Uint8Array()), old));
+  if (!there) throw rejected('version-failed');
+  // shortcut: a change made to the file by another program between the read above and the rename
+  // is lost (kept nowhere); comparing and swapping in one step needs a Rust command.
+  try {
+    await store.replaceFile(path, bytes);
+  } catch {
+    throw rejected('replace-failed');
+  }
+  return { ...done, version: version.normalize('NFC') };
+}
+
 /**
  * The Excel of the settlement of one apartment and one period
  * (`<Appartamento>/<periodo>/Excel/Conguaglio_…xlsx`), or with `owners` the owners' file; `today`
- * (`AAAA-MM-GG`) is the caller's clock, for «Generato il» (R408).
+ * (`AAAA-MM-GG`) is the caller's clock, for «Generato il» (R408), and `at` (ISO) its time, for the
+ * name of the version of an Excel made again (plan 90).
  */
 export function writeConguaglioExcel(
   store: TauriStore,
@@ -129,6 +173,7 @@ export function writeConguaglioExcel(
     periodLabel: string;
     owners?: boolean;
     today: string;
+    at: string;
     /** The tenants' file only: written here instead of the old place (plan 78). */
     path?: string;
   },
@@ -136,11 +181,17 @@ export function writeConguaglioExcel(
   return run(async () => {
     await refuseNewerData(store);
     const prepared = await conguaglioExcelCommand(store, args);
-    const { path } = args;
-    return writePrepared(
-      store,
-      path === undefined || args.owners === true ? prepared : { ...prepared, path },
-    );
+    const path = args.path === undefined || args.owners === true ? prepared.path : args.path;
+    const name = prepared.path.slice(prepared.path.lastIndexOf('/') + 1);
+    // Only a file by the name Robin gives this Excel is ever replaced.
+    if (
+      path.slice(path.lastIndexOf('/') + 1) !== name ||
+      (await store.newFileProblem(path)) !== 'file-exists'
+    ) {
+      return writePrepared(store, { ...prepared, path });
+    }
+    const version = excelVersionPath(args.apartmentId, args.periodLabel, name, args.at);
+    return replaceExcel(store, path, prepared.build(), version);
   });
 }
 

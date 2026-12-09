@@ -9,9 +9,11 @@ import {
   calcConguaglio,
   excelFileName,
   excelFilePath,
+  excelVersionPath,
   settlementPeriodOf,
   settlementStatus,
   cents,
+  assertSafeRelPath,
   isoDate,
   writeXlsx,
   yearMonth,
@@ -646,6 +648,24 @@ describe('excelFilePath (question 7)', () => {
     expect(excelFilePath({ name: 'con' }, period)).toBe(
       'Appartamento_con/2026-27/Excel/Conguaglio_Appartamento_con_2026-27.xlsx',
     );
+  });
+});
+
+describe('excelVersionPath (plan 90, R516)', () => {
+  it('keeps the old Excel under _app/excel_versioni with a safe name from the clock', () => {
+    expect(
+      excelVersionPath(
+        'apt-nord',
+        '2026-27',
+        'Conguaglio_Nord_2026-27.xlsx',
+        '2026-12-09T10:11:12.345Z',
+      ),
+    ).toBe(
+      '_app/excel_versioni/apt-nord/2026-27/Conguaglio_Nord_2026-27 2026-12-09T10-11-12-345Z.xlsx',
+    );
+    const odd = excelVersionPath('à:b', 'x/y?', 'Proprietari_Nord_x-y.xlsx', '');
+    expect(odd).toBe('_app/excel_versioni/a-b/x-y/Proprietari_Nord_x-y ora.xlsx');
+    expect(() => assertSafeRelPath(odd)).not.toThrow();
   });
 });
 

@@ -719,7 +719,15 @@ export async function markSent(
 /** The words of an Excel written or refused (never the core's text). */
 export function excelText(result: DocumentResult): ActionOutcome {
   if (result.status === 'written') {
-    return { ok: true, text: `Excel salvato in ${result.path}.` };
+    if (result.unchanged === true) {
+      return {
+        ok: true,
+        text: `L'Excel in ${result.path} è già aggiornato: non c'era niente di nuovo da salvare.`,
+      };
+    }
+    const kept =
+      result.version === undefined ? '' : ' La versione di prima è in _app/excel_versioni.';
+    return { ok: true, text: `Excel salvato in ${result.path}.${kept}` };
   }
   const reason = result.status === 'failed' ? undefined : result.reason;
   const texts: Partial<Record<DocumentRefusalReason, string>> = {
@@ -734,14 +742,18 @@ export function excelText(result: DocumentResult): ActionOutcome {
       "La cartella dell'Excel non si può usare: controlla che non ci sia un file con lo stesso nome.",
     'write-interrupted':
       "La scrittura dell'Excel si è interrotta: cancella il file a metà nella cartella Excel e riprova.",
+    'version-failed':
+      "Robin non ha potuto conservare l'Excel di prima in _app/excel_versioni: l'Excel non è stato rifatto ed è rimasto com'era.",
+    'replace-failed':
+      "Robin non ha potuto sostituire l'Excel: forse è aperto in un altro programma. Chiudilo e riprova; la versione di prima è già in _app/excel_versioni.",
   };
   const text = reason === undefined ? undefined : texts[reason];
   return { ok: false, text: text ?? "Non è stato possibile creare l'Excel." };
 }
 
 /**
- * «Esporta Excel»: the tenants' file of the period where a new one goes (plan 78), never over an
- * existing one.
+ * «Esporta Excel»: the tenants' file of the period where a new one goes (plan 78); one already
+ * there is kept in `_app/excel_versioni` before the new one takes its place (plan 90).
  */
 export async function exportExcel(
   io: SettlementIo,
@@ -763,6 +775,7 @@ export async function exportExcel(
       apartmentId,
       periodLabel: period.label,
       today,
+      at: io.clock(),
       ...(path === undefined ? {} : { path }),
     }),
   );
