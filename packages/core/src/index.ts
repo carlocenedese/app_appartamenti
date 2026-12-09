@@ -85,6 +85,7 @@ export * from './deposit';
 export * from './payables';
 export * from './payable-store';
 export * from './apartment-store';
+export * from './apartment-create';
 export * from './period-change';
 export * from './condominio';
 export * from './condo-store';
