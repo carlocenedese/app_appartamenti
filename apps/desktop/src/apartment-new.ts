@@ -166,6 +166,44 @@ function sayAt(box: HTMLElement, id: string, text: string): void {
   if (say !== null) say.textContent = text;
 }
 
+/**
+ * Foglio, particella and subalterno of one unit (plan 93; three fields, user1 on 10 Dec 2026):
+ * all three or none, as the forms write them («dati_catastali»). `null` when one is missing.
+ */
+function cadastreFields(
+  prefix: string,
+  value?: { sheet: string; parcel: string; sub: string },
+): { wraps: HTMLElement[]; read: () => NewApartment['cadastre'] | null | undefined } {
+  const sheet = lineField(`${prefix}-foglio`, 'Foglio', {
+    help: 'Dati catastali, facoltativi: tutti e tre o nessuno.',
+    ...(value === undefined ? {} : { value: value.sheet }),
+  });
+  const parcel = lineField(`${prefix}-particella`, 'Particella', {
+    ...(value === undefined ? {} : { value: value.parcel }),
+  });
+  const sub = lineField(`${prefix}-subalterno`, 'Subalterno', {
+    ...(value === undefined ? {} : { value: value.sub }),
+  });
+  const fields = [sheet, parcel, sub];
+  return {
+    wraps: fields.map((f) => f.wrap),
+    read: () => {
+      const [s, p, u] = fields.map((f) => f.read());
+      if (s === undefined && p === undefined && u === undefined) return undefined;
+      if (s == null || p == null || u == null) {
+        // Said under the first empty one.
+        const empty = [s, p, u].findIndex((x) => x == null);
+        sayUnder(
+          fields[empty]?.wrap ?? sheet.wrap,
+          'Scrivi foglio, particella e subalterno, o nessuno.',
+        );
+        return null;
+      }
+      return { sheet: s, parcel: p, sub: u };
+    },
+  };
+}
+
 /** Names compared as the core compares them (`createApartment`). */
 const nameKey = (text: string): string => text.trim().toLocaleLowerCase('it');
 
@@ -393,23 +431,7 @@ export function apartmentPanel(
   const address = lineField('nuovo-indirizzo', 'Indirizzo', {
     help: 'Facoltativo, come è scritto sugli avvisi.',
   });
-  const sheet = lineField('nuovo-foglio', 'Foglio', {
-    help: 'Dati catastali, facoltativi: tutti e tre o nessuno.',
-  });
-  const parcel = lineField('nuovo-particella', 'Particella');
-  const sub = lineField('nuovo-subalterno', 'Subalterno');
-  const readCadastre = (): NewApartment['cadastre'] | null | undefined => {
-    const [s, p, u] = [sheet.read(), parcel.read(), sub.read()];
-    if (s === undefined && p === undefined && u === undefined) return undefined;
-    if (s == null || p == null || u == null) {
-      // The forms write the three together («dati_catastali»): said under the first empty one.
-      const empty = [s, p, u].findIndex((x) => x == null);
-      const wrap = [sheet, parcel, sub][empty]?.wrap ?? sheet.wrap;
-      sayUnder(wrap, 'Scrivi foglio, particella e subalterno, o nessuno.');
-      return null;
-    }
-    return { sheet: s, parcel: p, sub: u };
-  };
+  const cadastre = cadastreFields('nuovo');
   const settlement = choiceField<Contract['settlement']>(
     'nuovo-conguaglio',
     'Periodo di conguaglio',
@@ -582,7 +604,7 @@ export function apartmentPanel(
     const text = <T>(field: Field<T>): T => field.read() as T;
     const bankId = text(bank);
     const ibanText = text(iban);
-    const cadastre = readCadastre();
+    const units = cadastre.read();
     const addressText = text(address);
     const condoMonth = text(condo);
     const rentPath = rentFolder.node.value;
@@ -591,7 +613,7 @@ export function apartmentPanel(
       name: text(name) ?? '',
       locatore: text(locatore) ?? '',
       ...optional('address', addressText),
-      ...optional('cadastre', cadastre),
+      ...optional('cadastre', units),
       rooms: rooms.map((r) => {
         const tenant = r.tenant.read();
         return { name: text(r.name) ?? '', ...optional('tenant', tenant) };
@@ -659,9 +681,7 @@ export function apartmentPanel(
         'Appartamento',
         name.wrap,
         address.wrap,
-        sheet.wrap,
-        parcel.wrap,
-        sub.wrap,
+        ...cadastre.wraps,
         bedsField.wrap,
         names,
         settlement.wrap,
@@ -673,7 +693,7 @@ export function apartmentPanel(
         good([
           name.read(),
           address.read(),
-          readCadastre(),
+          cadastre.read(),
           readBeds(),
           ...rooms.map((r) => r.name.read()),
           settlement.read(),
@@ -935,6 +955,7 @@ export function apartmentEditPanel(
     help: 'Facoltativo, come è scritto sugli avvisi.',
     ...(a.address === undefined ? {} : { value: a.address }),
   });
+  const cadastre = cadastreFields('modifica', a.cadastre);
   const locatore = lineField('modifica-locatore', 'Locatore', {
     error: 'Scrivi il locatore.',
     value: a.locatore,
@@ -1063,7 +1084,7 @@ export function apartmentEditPanel(
     title: 'Modifica appartamento',
     intro: `I dati di ${a.name}, come sono salvati. Il nome resta: dà il nome alla cartella. Gli inquilini si aggiungono da «Inquilini».`,
     fields: [
-      section('Appartamento', address.wrap, bedsField.wrap),
+      section('Appartamento', address.wrap, ...cadastre.wraps, bedsField.wrap),
       section('Locatore', locatore.wrap),
       section('Contratto', type.wrap, start.wrap, end.wrap),
       section('Regole', settlement.wrap, startMonth.wrap, condo.wrap, difference.wrap, confirmBox),
@@ -1073,6 +1094,7 @@ export function apartmentEditPanel(
     run: () => {
       const v = {
         address: address.read(),
+        cadastre: cadastre.read(),
         beds: readBeds(),
         locatore: locatore.read(),
         type: type.read(),
@@ -1086,6 +1108,7 @@ export function apartmentEditPanel(
       const names = rooms.map((r) => r.read());
       const all = names.filter((r): r is string => typeof r === 'string');
       if (v.address === null || v.beds === null || v.locatore == null || v.type == null) return;
+      if (v.cadastre === null) return;
       if (v.start === null || v.end === null || v.settlement == null) return;
       if (v.startMonth == null || v.condo === null || v.difference == null) return;
       if (all.length !== names.length || all.length !== v.beds) return;
@@ -1095,6 +1118,7 @@ export function apartmentEditPanel(
       }
       return reconciled({
         ...(v.address === undefined ? {} : { address: v.address }),
+        ...(v.cadastre === undefined ? {} : { cadastre: v.cadastre }),
         locatore: v.locatore,
         rooms: all,
         startMonth: Number(v.startMonth),

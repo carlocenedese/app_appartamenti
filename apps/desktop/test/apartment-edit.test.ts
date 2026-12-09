@@ -16,6 +16,7 @@ import {
   excelFilePath,
   loadAll,
   recordPath,
+  saveApartment,
   saveTenantRecovery,
   setContractRent,
 } from '@bollette/core';
@@ -351,6 +352,38 @@ describe('changing an apartment after it was made (plan 69)', () => {
       (a) => a.id === id,
     );
     expect(apartment?.address).toBe('Indirizzo vecchio');
+  });
+});
+
+describe('the cadastral data in «Modifica» (plan 93, answer of user1 of 10 Dec 2026)', () => {
+  const cadastreOf = async (t: TrialFolder, id: string) =>
+    (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find((a) => a.id === id)
+      ?.cadastre;
+
+  it('opens with the first unit, changes it in the one operation, keeps the others', async () => {
+    const { t, id } = await withFlat();
+    const units = [
+      { sheet: '00', parcel: '000', sub: '0' },
+      { sheet: '00', parcel: '000', sub: '1' },
+    ];
+    expect(
+      (await saveApartment(t.store, { id, cadastre: units }, t.userId, t.clock, t.newId)).status,
+    ).toBe('updated');
+    expect((await editChoices(t.store, id))?.apartment.cadastre).toEqual(units[0]);
+    const out = await saveApartmentEdit(
+      io(t),
+      id,
+      edit({ cadastre: { sheet: '00', parcel: '000', sub: '2' } }),
+    );
+    expect(out).toMatchObject({ ok: true, undo: [expect.any(String)] });
+    expect(await cadastreOf(t, id)).toEqual([{ sheet: '00', parcel: '000', sub: '2' }, units[1]]);
+    const [op] = await recentOperations(t.store, 1);
+    expect(op).toMatchObject({ summary: 'Appartamento modificato.' });
+    // Emptied: the first unit goes, the others stay; with none left the field goes.
+    await saveApartmentEdit(io(t), id, edit());
+    expect(await cadastreOf(t, id)).toEqual([units[1]]);
+    expect((await saveApartmentEdit(io(t), id, edit())).ok).toBe(true);
+    expect(await cadastreOf(t, id)).toBeUndefined();
   });
 });
 

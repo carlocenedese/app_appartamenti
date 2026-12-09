@@ -687,6 +687,34 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
     });
   });
 
+  it('shows the cadastral data, checks them as the new apartment does, sends them (user1, 10 Dec)', async () => {
+    const saved = { sheet: '00', parcel: '000', sub: '0' };
+    outlet.append(
+      apartmentEditPanel(
+        { ...choices, apartment: { ...choices.apartment, cadastre: saved } },
+        edit,
+        vi.fn(),
+      ),
+    );
+    const value = (id: string) => outlet.querySelector<HTMLInputElement>(`#${id}`)?.value;
+    expect([
+      value('modifica-foglio'),
+      value('modifica-particella'),
+      value('modifica-subalterno'),
+    ]).toEqual(['00', '000', '0']);
+    type('modifica-particella', '');
+    button('Salva le modifiche').click();
+    expect(edit.save).not.toHaveBeenCalled();
+    expect(error('modifica-particella')).toBe('Scrivi foglio, particella e subalterno, o nessuno.');
+    expect(document.activeElement?.id).toBe('modifica-particella');
+    type('modifica-particella', '001');
+    button('Salva le modifiche').click();
+    await vi.waitFor(() => expect(edit.save).toHaveBeenCalled());
+    expect(edit.save.mock.calls[0]?.[0]).toMatchObject({
+      cadastre: { sheet: '00', parcel: '001', sub: '0' },
+    });
+  });
+
   it('asks for the confirmation next to its box when the beds change, before saving', async () => {
     outlet.append(apartmentEditPanel(choices, edit, vi.fn()));
     type('modifica-posti', '3', 'input');
