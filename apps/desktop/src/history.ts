@@ -233,10 +233,14 @@ function periodBills(
   const status = el('p', 'visually-hidden', 'Caricamento delle bollette…');
   status.setAttribute('role', 'status');
   cell.replaceChildren(status);
-  const unread = (): void =>
+  const unread = (): void => {
+    const retry = button('Riprova', () => periodBills(cell, label, load, actions));
+    retry.className = 'btn btn-small btn-outline';
     cell.replaceChildren(
       el('p', 'muted', 'Le bollette di questo periodo non si possono leggere ora.'),
+      retry,
     );
+  };
   load(label).then((data) => {
     // The invented bills of the browser are those of the period in course only.
     if (data.status !== 'loaded' || data.list.label !== label) {
@@ -543,7 +547,11 @@ function sideHead(side: Side): HTMLElement {
       detailOf(`da ${monthName(period.from)} a ${monthName(period.to)}`),
     );
     if (view === undefined) th.append(detailOf(SIGNS.unknown[1]));
-    else if (view.step.state === 'provisional') th.append(detailOf('calcolo provvisorio'));
+    else {
+      // Review I1: what Robin's amount of a kind is, as the Conguaglio tab names it.
+      th.append(detailOf('Per tipologia: bollette incluse nel conguaglio'));
+      if (view.step.state === 'provisional') th.append(detailOf('calcolo provvisorio'));
+    }
     return th;
   }
   th.append(
@@ -560,7 +568,9 @@ function kindCell(side: Side, category: CostCategory): HTMLElement {
   const { robin, past } = side;
   if (robin !== undefined) {
     const c = robin.view?.categories.find((x) => x.category === category);
-    return c === undefined ? cellOf('—') : cellOf(money(c.amount), detailOf(voci(c.count)));
+    return c === undefined
+      ? cellOf('—')
+      : cellOf(money(c.amount), detailOf(`${voci(c.count)} contate`));
   }
   const c = past.byCategory.find((x) => x.category === category);
   if (c === undefined) return cellOf('—');

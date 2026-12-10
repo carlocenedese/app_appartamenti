@@ -458,13 +458,22 @@ describe('Storico, the bills of each period (plan 96)', () => {
     expect(texts('.history-bills-row p.muted')).toEqual([
       'Le bollette di questo periodo non si possono leggere ora.',
     ]);
-    const failing = vi.fn(() => Promise.reject(new Error('x')));
+    const failing = vi
+      .fn<(label: string) => Promise<BillsData>>()
+      .mockRejectedValueOnce(new Error('x'))
+      .mockResolvedValue(listOf(periodOf('2026-27'), [bill()]));
     renderHistory(outlet, await ready({ bills: failing }));
     toggles()[0]?.click();
     await flush();
     expect(texts('.history-bills-row p.muted')).toEqual([
       'Le bollette di questo periodo non si possono leggere ora.',
     ]);
+    // «Riprova» reads it again.
+    expect(texts('.history-bills-row button')).toEqual(['Riprova']);
+    outlet.querySelector<HTMLButtonElement>('.history-bills-row button')?.click();
+    await flush();
+    expect(failing).toHaveBeenCalledTimes(2);
+    expect(outlet.querySelectorAll('.history-bills tbody tr')).toHaveLength(1);
   });
 
   it('counts as many bills as Bollette lists, in the trial folder', async () => {
@@ -596,10 +605,11 @@ describe('Storico, «Confronta due annualità» (plan 96)', () => {
       'Annualità 2025-26',
       'Annualità 2026-27',
     ]);
-    // Periods of different length: each says its months; the one in course says so.
+    // Each says its months and what its kinds are; the one in course says so.
+    const kinds = 'Per tipologia: bollette incluse nel conguaglio';
     expect(heads()).toEqual([
-      ['Annualità 2025-26', 'da ottobre 2025 a settembre 2026'],
-      ['Annualità 2026-27', 'da ottobre 2026 a settembre 2027', 'calcolo provvisorio'],
+      ['Annualità 2025-26', 'da ottobre 2025 a settembre 2026', kinds],
+      ['Annualità 2026-27', 'da ottobre 2026 a settembre 2027', kinds, 'calcolo provvisorio'],
     ]);
     // The status is a sign with its legend, never a word in the cell.
     expect(outlet.querySelectorAll('.compare-table thead th.compare-head [role=img]')).toHaveLength(
@@ -607,10 +617,25 @@ describe('Storico, «Confronta due annualità» (plan 96)', () => {
     );
     expect(outlet.querySelector('.compare-table thead .legend-host')).not.toBeNull();
     expect(line('Costi')).toEqual(['€ 1.935,00', expect.stringMatching(/^€ /)]);
-    expect(line('Luce')?.[0]).toBe('€ 612,406 voci');
+    expect(line('Luce')?.[0]).toBe('€ 612,406 voci contate');
     // No file column beside two periods of Robin, and no difference column.
     expect(line('Importo finale')).toBeUndefined();
     expect(texts('.compare-table thead th')).toHaveLength(3);
+  });
+
+  it('says the months of periods of different length', async () => {
+    const [newest, year] = await yearly();
+    if (newest === undefined || year === undefined) throw new Error('no rows');
+    // A shorter last period, as after a contract that ends early.
+    const short = {
+      ...newest,
+      period: { ...newest.period, from: '2026-10' as YearMonth, to: '2027-03' as YearMonth },
+    };
+    renderHistory(outlet, { kind: 'ready', apartmentId: 'a', rows: [short, year] });
+    expect(heads().map((h) => h[1])).toEqual([
+      'da ottobre 2025 a settembre 2026',
+      'da ottobre 2026 a marzo 2027',
+    ]);
   });
 
   it('redraws when a select changes, with «—» where a figure is not of that side', async () => {

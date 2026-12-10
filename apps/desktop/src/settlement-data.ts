@@ -52,6 +52,8 @@ import type {
   Tenancy,
   YearMonth,
 } from '@bollette/core';
+// shortcut: function-only cycle with bills-data (periodsOf), and every settlement read pays for
+// Storico's count; move billsList to its own module if a top-level use or import/no-cycle appears.
 import { billsList } from './bills-data';
 import { excelPlace } from './bills-folder-data';
 import { day, monthName } from './view-util';
