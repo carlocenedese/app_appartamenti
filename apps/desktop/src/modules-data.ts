@@ -3,6 +3,7 @@
  * documents already in the tenants' folders, and the two steps that write one.
  */
 import {
+  assertSafeRelPath,
   APP_FIELDS,
   ApartmentSchema,
   MODULE_KINDS,
@@ -24,7 +25,7 @@ import {
   saveModuleTemplate,
 } from '@bollette/core';
 import type { ISODate, ModuleKind, YearMonth } from '@bollette/core';
-import { prepareModulo, writeModulo } from './documents';
+import { TEMPLATES_FOLDER, prepareModulo, writeModulo } from './documents';
 import type { DocumentRefusalReason, DocumentResult, PreparedModulo } from './documents';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import type { TauriStore } from './tauri-store';
@@ -231,9 +232,22 @@ export async function createModule(
   return { ok: true, text: `Modulo salvato in ${result.path}.` };
 }
 
-/** The owners' templates: every Word file of the folder but the forms already made. */
+/**
+ * The Word templates: the `.docx` files of Robin's own `Modelli` folder only, never the rest of
+ * the group (R521, answer (b) of user1); hidden, temporary and made forms left out.
+ */
 export async function moduleTemplates(store: TauriStore): Promise<string[]> {
-  return (await store.findDocx()).filter(
-    (path) => moduleFileOf(path.slice(path.lastIndexOf('/') + 1)) === undefined,
-  );
+  const names = await store.list(TEMPLATES_FOLDER).catch(() => [] as string[]);
+  return names
+    .filter((name) => /\.docx$/i.test(name) && !/^[.~]/.test(name))
+    .filter((name) => moduleFileOf(name) === undefined)
+    .flatMap((name) => {
+      const path = `${TEMPLATES_FOLDER}/${name}`;
+      try {
+        assertSafeRelPath(path);
+        return [path];
+      } catch {
+        return [];
+      }
+    });
 }

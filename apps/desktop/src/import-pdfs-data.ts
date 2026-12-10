@@ -20,6 +20,7 @@ import {
 import type { Apartment, Store } from '@bollette/core';
 import type { PickedPdf } from './bill-add-data';
 import { inboxFolder } from './bills-folder-data';
+import { TEMPLATES_FOLDER } from './documents';
 import type { TauriStore } from './tauri-store';
 
 export type ImportStore = Store & Pick<TauriStore, 'list' | 'fileSize' | 'writeNewFile'>;
@@ -87,32 +88,44 @@ export function parsePicked(raw: ArrayBuffer | Uint8Array | number[]): PickedPdf
 const BLOCKED = 'La cartella va controllata: per ora non si può scrivere.';
 const NEWER = 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.';
 
-/** The name of the copy: the one picked, without what Windows forbids, ending in `.pdf`. */
-function copyName(picked: string): string {
+/** Why nothing can be written now, in the words of the other writers; `undefined`: it can. */
+async function refusal(store: Store): Promise<string | undefined> {
+  if (await writesBlocked(store)) return BLOCKED;
+  try {
+    await refuseNewerData(store);
+    return undefined;
+  } catch {
+    return NEWER;
+  }
+}
+
+/** The name of the copy: the one picked, without what Windows forbids, ending in `.<ext>`. */
+function copyName(picked: string, ext = 'pdf', fallback = 'bolletta'): string {
   // Control characters too: Windows forbids them in names.
   // eslint-disable-next-line no-control-regex
   const forbidden = /[<>:"/\\|?*\u0000-\u001f]/g;
   const clean = picked.normalize('NFC').replace(forbidden, '_').trim();
-  const name = /\.pdf$/i.test(clean) ? clean : `${clean}.pdf`;
+  const name = clean.toLowerCase().endsWith(`.${ext}`) ? clean : `${clean}.${ext}`;
   try {
     assertSafeRelPath(name);
     return name;
   } catch {
     // A name Windows changes or reserves (`CON.pdf`, `a .pdf`).
-    return 'bolletta.pdf';
+    return `${fallback}.${ext}`;
   }
 }
 
-/** The same bytes are in `dir` already: only a PDF of the same size is read (as plan 88 did). */
+/** The same bytes are in `dir` already: only a file of the same size is read (as plan 88 did). */
 async function alreadyIn(
   store: ImportStore,
   dir: string,
   names: readonly string[],
   size: number,
   fileHash: string,
+  ext = 'pdf',
 ): Promise<boolean> {
   for (const name of names) {
-    if (!/\.pdf$/i.test(name)) continue;
+    if (!name.toLowerCase().endsWith(`.${ext}`)) continue;
     if ((await store.fileSize(`${dir}/${name}`).catch(() => undefined)) !== size) continue;
     if (await holdsFile(store, `${dir}/${name}`, fileHash)) return true;
   }
@@ -129,12 +142,8 @@ export async function importPdfs(
   picked: readonly PickedPdf[],
 ): Promise<ImportReport> {
   const report: ImportReport = { copied: 0, duplicate: 0, archived: 0, failed: 0 };
-  if (await writesBlocked(store)) return { ...report, refused: BLOCKED };
-  try {
-    await refuseNewerData(store);
-  } catch {
-    return { ...report, refused: NEWER };
-  }
+  const refused = await refusal(store);
+  if (refused !== undefined) return { ...report, refused };
   const inbox = inboxFolder(apartment);
   const stateOf = await inboxIndex(store);
   for (const pdf of picked) {
@@ -168,6 +177,71 @@ export async function importPdfs(
     else report.failed += 1;
   }
   return report;
+}
+
+/**
+ * «Importa modelli» (R521, answer (b) of user1): copies the Word files picked into `Modelli`, the
+ * only folder Robin looks for templates in: never over a file (`(2)` after the name), never a
+ * second copy of the same bytes, never what is not a Word file (a `.docx` is a zip, «PK»).
+ */
+export async function importTemplates(
+  store: ImportStore,
+  picked: readonly PickedPdf[],
+): Promise<ImportReport> {
+  const report: ImportReport = { copied: 0, duplicate: 0, archived: 0, failed: 0 };
+  const refused = await refusal(store);
+  if (refused !== undefined) return { ...report, refused };
+  for (const file of picked) {
+    if (![0x50, 0x4b, 3, 4].every((b, i) => file.bytes[i] === b)) {
+      report.failed += 1;
+      continue;
+    }
+    const names = await store.list(TEMPLATES_FOLDER).catch(() => [] as string[]);
+    const fileHash = await hashBytes(file.bytes);
+    if (await alreadyIn(store, TEMPLATES_FOLDER, names, file.bytes.length, fileHash, 'docx')) {
+      report.duplicate += 1;
+      continue;
+    }
+    const name = freeName(copyName(file.name, 'docx', 'modello'), new Set(names));
+    const written = await store
+      .writeNewFile(`${TEMPLATES_FOLDER}/${name}`, file.bytes)
+      .catch(() => 'failed' as const);
+    if (written === 'written') report.copied += 1;
+    else report.failed += 1;
+  }
+  return report;
+}
+
+/** The message of «Importa modelli»: counts only, never a name or a path. */
+export function templatesMessage(report: ImportReport, unreadable = 0): string {
+  if (report.refused !== undefined) return report.refused;
+  const failed = report.failed + unreadable;
+  return [
+    report.copied === 0
+      ? 'Nessun modello copiato.'
+      : count(
+          report.copied,
+          'Robin ha copiato un modello in Modelli.',
+          'Robin ha copiato # modelli in Modelli.',
+        ),
+    report.duplicate === 0
+      ? ''
+      : count(
+          report.duplicate,
+          'Un modello c’era già: non è stato copiato.',
+          '# modelli c’erano già: non sono stati copiati.',
+        ),
+    failed === 0
+      ? ''
+      : count(
+          failed,
+          'Un file non si è potuto copiare (non è un file Word, non si legge o è troppo grande).',
+          '# file non si sono potuti copiare (non sono file Word, non si leggono o sono troppo grandi).',
+        ),
+    'I file scelti restano dove sono.',
+  ]
+    .filter((t) => t !== '')
+    .join(' ');
 }
 
 /**

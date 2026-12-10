@@ -20,6 +20,8 @@ export interface ModulesActions {
   toast: (text: string) => void;
   /** Reads the tab again; the keyboard goes back to the form of `kind`. */
   reload: (kind: ModuleKind) => void;
+  /** «Importa modelli» (R521 (b)): copies Word files into `Modelli`; inside the app only. */
+  importTemplates?: () => void;
 }
 
 export type ModulesState =
@@ -162,6 +164,8 @@ function choicePanel(
   );
   // The template of this apartment, chosen once (R494): another one here replaces it.
   const remembered = view.templates[form.kind];
+  const howToAdd =
+    actions.importTemplates === undefined ? 'mettilo nella cartella Modelli' : ADD_TEMPLATE;
   const template = selectField(
     'modulo-modello',
     'Modello Word',
@@ -171,12 +175,12 @@ function choicePanel(
       required: true,
       help:
         templates.length === 0
-          ? 'Nella cartella del gruppo non c’è nessun file .docx: mettilo lì e riapri.'
+          ? `Nella cartella Modelli non c’è nessun file .docx: ${howToAdd}, poi riapri.`
           : remembered === undefined
-            ? 'Un vostro file .docx della cartella del gruppo, con i segnaposto come {{inquilino}}. Robin lo ricorda per questo appartamento.'
+            ? 'Un vostro file .docx della cartella Modelli, con i segnaposto come {{inquilino}}. Robin lo ricorda per questo appartamento.'
             : templates.includes(remembered)
               ? 'Il modello usato l’ultima volta per questo appartamento: scegline un altro per cambiarlo.'
-              : `Il modello usato l’ultima volta (${remembered}) non c’è più: scegline un altro.`,
+              : `Il modello usato l’ultima volta (${remembered}) non è nella cartella Modelli: scegline un altro, oppure ${howToAdd}.`,
     },
   );
   let step: HTMLElement | undefined;
@@ -220,6 +224,10 @@ function choicePanel(
 }
 
 /** Draws the tab into `outlet`, replacing what was there. */
+/** How to add a template: Robin looks in `Modelli` only (R521, answer (b) of user1). */
+const ADD_TEMPLATE =
+  'mettilo nella cartella Modelli o copialo con «Importa modelli» in fondo alla pagina';
+
 export function renderModules(outlet: HTMLElement, state: ModulesState): void {
   outlet.classList.add('modules');
   if (state.kind === 'loading') {
@@ -307,6 +315,15 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
       ? 'Per preparare un modulo serve almeno un inquilino in questo appartamento.'
       : 'Il file va nella cartella dell’inquilino, Contratti/<annualità>/Inquilini/<nome>; il contratto in Contratti/<annualità>/Contratto. Solo Word: il PDF si fa da lì.',
   ].map((note) => el('p', 'page-note', note));
+  const add = actions.importTemplates;
+  if (add !== undefined) {
+    const copy = el('button', 'btn btn-secondary', 'Importa modelli');
+    copy.type = 'button';
+    copy.addEventListener('click', add);
+    const line = el('p', 'page-note', 'I modelli Word si cercano solo nella cartella Modelli. ');
+    line.append(copy);
+    notes.push(line);
+  }
   outlet.replaceChildren(slot, list, ...notes);
   back?.focus();
   autoOpen?.click();

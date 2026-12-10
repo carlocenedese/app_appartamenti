@@ -412,40 +412,6 @@ export class TauriStore implements Store {
     return this.fs.moveIfHash(source.file, file, fileHash);
   }
 
-  /**
-   * The `.docx` files of the folder, up to four folders deep (plan 61): paths relative to the root
-   * (NFC), sorted. Left out: the data folder, hidden and temporary files, the names the store does
-   * not accept, and the folders that cannot be read; links are not followed.
-   */
-  async findDocx(): Promise<string[]> {
-    const found = new Set<string>();
-    const walk = async (dir: string, rel: string, depth: number): Promise<void> => {
-      let entries;
-      try {
-        entries = await this.fs.readDir(dir);
-      } catch (error) {
-        if (rel === '') throw new FileAccessError('.', accessCode(error));
-        return;
-      }
-      for (const entry of entries) {
-        if (/^(?:[.~]|_app$)/.test(entry.name)) continue;
-        const path = `${rel}${entry.name.normalize('NFC')}`;
-        if (entry.isDirectory && depth < 4) {
-          await walk(`${dir}${this.sep}${entry.name}`, `${path}/`, depth + 1);
-        } else if (entry.isFile && /\.docx$/i.test(path)) {
-          try {
-            assertSafeRelPath(path);
-          } catch {
-            continue;
-          }
-          found.add(path);
-        }
-      }
-    };
-    await walk(this.root, '', 0);
-    return [...found].sort();
-  }
-
   /** The absolute path of `path`, for the PDF reader (it accepts only paths inside the folder). */
   async absolutePath(path: string): Promise<string> {
     return (await this.locate(path)).file;

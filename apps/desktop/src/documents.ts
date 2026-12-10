@@ -268,8 +268,15 @@ export async function inflateRawStream(
 }
 
 /** The template at `path` (relative to the picked folder), checked and ready to be read. */
+/** Robin's folder of the Word templates, at the top of the group (R521, answer (b) of user1). */
+export const TEMPLATES_FOLDER = 'Modelli';
+
 async function readTemplate(store: TauriStore, path: string) {
-  if (!path.toLowerCase().endsWith('.docx')) throw invalid('bad-template-file');
+  // Never a file outside Modelli, even a template remembered there before (R521 (b)): not read.
+  const inside =
+    path.startsWith(`${TEMPLATES_FOLDER}/`) &&
+    !path.slice(TEMPLATES_FOLDER.length + 1).includes('/');
+  if (!inside || !path.toLowerCase().endsWith('.docx')) throw invalid('bad-template-file');
   let template: Uint8Array;
   try {
     template = await store.readBytes(path);

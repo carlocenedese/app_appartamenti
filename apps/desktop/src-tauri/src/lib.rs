@@ -145,21 +145,28 @@ async fn move_pdf(
 }
 
 /// The PDFs of «Importa da un'altra cartella» (several) and of «Aggiungi bolletta» and «Collega il
-/// PDF» (one) (plan 94): the system dialog, shown from Rust over the window so nothing picked
-/// enters the file scope or persisted-scope; an empty body when nothing is picked, else the names
-/// and bytes of `pick_pdfs::encode_picked`. No path goes back.
+/// PDF» (one) (plan 94), and with `word` the Word templates of «Importa modelli» (R521): the
+/// system dialog, shown from Rust over the window so nothing picked enters the file scope or
+/// persisted-scope; an empty body when nothing is picked, else the names and bytes of
+/// `pick_pdfs::encode_picked`. No path goes back.
 #[tauri::command]
 async fn pick_pdfs(
     window: tauri::WebviewWindow,
     multiple: bool,
+    word: Option<bool>,
 ) -> Result<tauri::ipc::Response, serde_json::Value> {
     use tauri_plugin_dialog::DialogExt;
+    let (filter, extension, head) = if word == Some(true) {
+        ("Word", "docx", pick_pdfs::WORD)
+    } else {
+        ("PDF", "pdf", pick_pdfs::PDF)
+    };
     tauri::async_runtime::spawn_blocking(move || {
         let dialog = window
             .dialog()
             .file()
             .set_parent(&window)
-            .add_filter("PDF", &["pdf"]);
+            .add_filter(filter, &[extension]);
         let picked = if multiple {
             dialog.blocking_pick_files().unwrap_or_default()
         } else {
@@ -172,7 +179,12 @@ async fn pick_pdfs(
         tauri::ipc::Response::new(if paths.is_empty() {
             Vec::new()
         } else {
-            pick_pdfs::encode_picked(&paths, pick_pdfs::MAX_PDF_BYTES, pick_pdfs::MAX_TOTAL_BYTES)
+            pick_pdfs::encode_picked(
+                &paths,
+                pick_pdfs::MAX_PDF_BYTES,
+                pick_pdfs::MAX_TOTAL_BYTES,
+                head,
+            )
         })
     })
     .await

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 const tauri = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: tauri.invoke }));
 
-const { pickPdf, pickPdfs } = await import('../src/pdf-pick-tauri');
+const { pickPdf, pickPdfs, pickTemplates } = await import('../src/pdf-pick-tauri');
 const { pickStatementFile } = await import('../src/statement-reader-tauri');
 const bytes = (text: string) => new TextEncoder().encode(text);
 const u32 = (n: number) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, n >>> 24];
@@ -24,6 +24,12 @@ describe('pickPdf and pickPdfs', () => {
     tauri.invoke.mockResolvedValueOnce([]);
     expect(await pickPdfs()).toBeNull();
     expect(tauri.invoke).toHaveBeenLastCalledWith('pick_pdfs', { multiple: true });
+  });
+
+  it('asks for Word templates with the same command', async () => {
+    tauri.invoke.mockResolvedValueOnce(new ArrayBuffer(0));
+    expect(await pickTemplates()).toBeNull();
+    expect(tauri.invoke).toHaveBeenLastCalledWith('pick_pdfs', { multiple: true, word: true });
   });
 
   it('says a file picked that was not read (not a PDF, too large)', async () => {

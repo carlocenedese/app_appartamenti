@@ -1185,6 +1185,26 @@ export async function showShellDemo(): Promise<void> {
     };
   };
 
+  // «Importa modelli» (R521, answer (b) of user1): Word files copied into Modelli, one pick at a
+  // time; nothing of the pick is kept.
+  const importTemplatesInto = (io: SettlementIo, after: () => void) => (): void => {
+    if (importing) return;
+    importing = true;
+    void (async () => {
+      const picked = await (await import('./pdf-pick-tauri')).pickTemplates();
+      if (picked === null) return;
+      const { importTemplates, templatesMessage } = await import('./import-pdfs-data');
+      toast(templatesMessage(await importTemplates(io.store, picked.files), picked.unreadable));
+      after();
+    })()
+      .catch(() => {
+        toast('Non è stato possibile importare i file. Riprova tra poco.');
+      })
+      .finally(() => {
+        importing = false;
+      });
+  };
+
   // «Bollette»: the settlement period in course of the dashboard (R316), read each time.
   let billsTurn = 0;
   // «Bollette»: the period chosen for each apartment while Robin is open (plan 87, addendum).
@@ -1675,6 +1695,13 @@ export async function showShellDemo(): Promise<void> {
                   : createModule(io, choice, values, today()),
               toast,
               reload: (kind) => showModules(outlet, apartmentId, kind),
+              ...(io === undefined || opener === undefined || reasons.length > 0 || assessFailed
+                ? {}
+                : {
+                    importTemplates: importTemplatesInto(io, () =>
+                      showModules(outlet, apartmentId),
+                    ),
+                  }),
             },
           });
         }

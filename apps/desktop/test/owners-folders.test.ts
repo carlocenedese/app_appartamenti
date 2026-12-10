@@ -77,11 +77,13 @@ describe("plan 94: the owners' folders of old data", () => {
     // Old data: both folders chosen, a PDF in their Da_smistare, an Excel in a year folder.
     fs.put(`${ROOT}/${BILLS}/Da_smistare/luce.pdf`, '%PDF dei proprietari');
     fs.put(`${ROOT}/${BILLS}/01.2025-2026/Conguaglio_Esempio_2025-26.xlsx`, 'x');
+    fs.put(`${ROOT}/${RENT}/Promessa.docx`, 'PK');
     await store.writeJsonAtomic(recordPath('moduleTemplate', FLAT), {
       id: FLAT,
       v: 1,
       rev: 1,
-      templates: {},
+      // A template remembered in the owners' folders before R521 (b): ignored, never read.
+      templates: { promessa: `${RENT}/Promessa.docx` },
       billsFolder: BILLS,
       rentFolder: RENT,
     });
@@ -144,6 +146,11 @@ describe("plan 94: the owners' folders of old data", () => {
       tenancyId: stay.id,
       templatePath: 'Modelli/impegno-canone.docx',
     };
+    // R521 (b): the templates of Modelli only; the one remembered outside is not even read.
+    expect(await moduleTemplates(store)).not.toContain(`${RENT}/Promessa.docx`);
+    expect(
+      (await moduleNeeds(store, { ...c, templatePath: `${RENT}/Promessa.docx` }, today)).ok,
+    ).toBe(false);
     const needs = await moduleNeeds(store, c, today);
     if (!needs.ok) throw new Error(needs.text);
     const values = Object.fromEntries([...needs.needs.asked, ADVANCE_NOTE].map((f) => [f, 'x']));
@@ -215,17 +222,5 @@ describe("plan 94: the owners' folders of old data", () => {
     const again = (await loadReviewDocs(read)).find((d) => d.pendingId === doc.pendingId);
     expect(again?.problem).not.toBe('not-found');
     expect(again?.path).toMatch(/\/Da_smistare\/gas\.pdf$/);
-  });
-
-  // R521 (1)-(2), question (b) of user1: the one exception, left as it is until user1 answers.
-  // «Crea modulo» lists the Word templates of the whole group (`findDocx`), the owners' folders
-  // included, and a template chosen there is read from there. Nothing else reads under them.
-  it('are listed only for the Word templates of «Crea modulo»', async () => {
-    const { fs, store, touched, spy } = await spied();
-    const template = `${ROOT}/${RENT}/Modello contratto.docx`;
-    fs.put(template, 'PK');
-    spy.on = true;
-    expect(await moduleTemplates(store)).toContain(`${RENT}/Modello contratto.docx`);
-    expect(touched.some((p) => p.includes(`/${OWNERS}`))).toBe(true);
   });
 });

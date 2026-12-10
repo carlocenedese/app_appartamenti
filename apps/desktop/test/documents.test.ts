@@ -498,6 +498,18 @@ describe('writeModulo (plan 26)', () => {
     expect(await writeModulo(store, args)).toEqual({ status: 'rejected', reason: 'file-exists' });
   });
 
+  it('never reads a template outside the Modelli folder, even one remembered (R521 (b))', async () => {
+    const outside = 'Esempio [user1]/04.Affitti e contratti/modello.docx';
+    fs.put(`${ROOT}/${outside}`, file('Modelli/promessa.docx') ?? 'x');
+    fs.put(`${ROOT}/promessa.docx`, file('Modelli/promessa.docx') ?? 'x');
+    for (const templatePath of [outside, 'promessa.docx']) {
+      expect(await writeModulo(store, { ...args, templatePath })).toEqual({
+        status: 'invalid',
+        reason: 'bad-template-file',
+      });
+    }
+  });
+
   it('refuses a template path that is not allowed or not a .docx', async () => {
     for (const templatePath of [
       '../fuori.docx',

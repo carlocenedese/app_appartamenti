@@ -5,7 +5,9 @@ import {
   apartmentsWithoutBills,
   importMessage,
   importPdfs,
+  importTemplates,
   parsePicked,
+  templatesMessage,
 } from '../src/import-pdfs-data';
 import { readInbox } from '../src/inbox';
 import { openTrialFolder } from '../src/trial-folder';
@@ -198,5 +200,48 @@ describe('importPdfs (plan 94)', () => {
     expect(parsePicked([...body])).toEqual(parsePicked(body.buffer));
     expect(parsePicked([])).toBeNull();
     expect(() => parsePicked(body.slice(0, 12).buffer)).toThrow(RangeError);
+  });
+});
+
+describe('importTemplates (R521, answer (b) of user1)', () => {
+  const word = (name: string, text: string) => ({
+    name,
+    bytes: new TextEncoder().encode(`PK\u0003\u0004${text}`),
+  });
+
+  it('copies Word files into Modelli, never over a file nor twice, and nothing else', async () => {
+    const t = await openTrialFolder();
+    const files = (t.store as unknown as { fs: MemoryFs }).fs.files;
+    const before = (await t.store.list('Modelli')).length;
+    const report = await importTemplates(t.store, [
+      word('Promessa.docx', 'uno'),
+      word('Promessa.docx', 'due'),
+      word('copia.docx', 'uno'),
+      pdf('finto.docx', '%PDF-1.7'),
+    ]);
+    expect(report).toEqual({ copied: 2, duplicate: 1, archived: 0, failed: 1 });
+    const names = await t.store.list('Modelli');
+    expect(names).toContain('Promessa.docx');
+    expect(names).toContain('Promessa (2).docx');
+    expect(names.length).toBe(before + 2);
+    expect([...files.keys()].some((k) => k.endsWith('/finto.docx'))).toBe(false);
+    expect(templatesMessage(report)).toBe(
+      'Robin ha copiato 2 modelli in Modelli. Un modello c’era già: non è stato copiato. Un file non si è potuto copiare (non è un file Word, non si legge o è troppo grande). I file scelti restano dove sono.',
+    );
+  });
+
+  it('copies nothing while the folder is to check', async () => {
+    const t = await openTrialFolder();
+    const [user] = await t.store.list('_app/dati/user');
+    if (user === undefined) throw new Error('no user');
+    const copy = await t.store.readJson(`_app/dati/user/${user}`);
+    await t.store.writeJsonAtomic(
+      `_app/dati/user/${user.replace('.json', '')} (conflicted copy 2026-12-10).json`,
+      copy,
+    );
+    const report = await importTemplates(t.store, [word('nuovo.docx', 'x')]);
+    expect(report.refused).toBe('La cartella va controllata: per ora non si può scrivere.');
+    expect(templatesMessage(report)).toBe(report.refused);
+    expect(await t.store.list('Modelli')).not.toContain('nuovo.docx');
   });
 });

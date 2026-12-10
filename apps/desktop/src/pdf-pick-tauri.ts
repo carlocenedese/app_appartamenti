@@ -21,3 +21,10 @@ export async function pickPdf(): Promise<PickedPdf | null | undefined> {
   );
   return picked === null ? null : picked.files[0];
 }
+
+/** «Importa modelli» (R521 (b)): Word files, as `pickPdfs`; `null` when nothing was picked. */
+export async function pickTemplates(): Promise<PickedPdfs | null> {
+  return parsePicked(
+    await invoke<ArrayBuffer | number[]>('pick_pdfs', { multiple: true, word: true }),
+  );
+}

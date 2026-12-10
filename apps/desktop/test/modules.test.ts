@@ -201,7 +201,7 @@ describe('the folder and the template of an apartment (R494)', () => {
 });
 
 describe('moduleTemplates', () => {
-  it('lists the Word files of the folder but the forms made, hidden files and deep folders', async () => {
+  it('lists the Word files of the Modelli folder only, without hidden files or subfolders', async () => {
     const fs = new MemoryFs();
     const root = '/Casa';
     for (const path of [
@@ -219,13 +219,9 @@ describe('moduleTemplates', () => {
     ]) {
       fs.put(`${root}/${path}`, 'x');
     }
-    expect(await moduleTemplates(new TauriStore(root, fs))).toEqual([
-      '1/2/3/4/ok.docx',
-      'Casa-Nord/Contratti/Anna/2026-11-16_altro.docx',
-      'Modelli/Promessa.DOCX',
-      'a.docx',
-    ]);
-    await expect(moduleTemplates(new TauriStore('/no', fs))).rejects.toThrow();
+    // R521, answer (b) of user1: Robin's own `Modelli` folder only, nothing else of the group.
+    expect(await moduleTemplates(new TauriStore(root, fs))).toEqual(['Modelli/Promessa.DOCX']);
+    expect(await moduleTemplates(new TauriStore('/no', fs))).toEqual([]);
   });
 });
 
@@ -346,7 +342,42 @@ describe('renderModules', () => {
     await open();
     expect(actions.needs).not.toHaveBeenCalled();
     expect(q('#modulo-modello-errore').textContent).not.toBe('');
-    expect(q('.payable-panel').textContent).toContain('nessun file .docx');
+    expect(q('.payable-panel').textContent).toContain(
+      'Nella cartella Modelli non c’è nessun file .docx',
+    );
+  });
+  it('says a remembered template outside Modelli is missing, and how to add one (R521 (b))', async () => {
+    const actions = {
+      templates: vi.fn(() => Promise.resolve(['Modelli/a.docx'])),
+      needs: vi.fn(),
+      create: vi.fn(),
+      toast: vi.fn(),
+      reload: vi.fn(),
+      importTemplates: vi.fn(),
+    };
+    const outlet = document.createElement('main');
+    document.body.append(outlet);
+    renderModules(outlet, {
+      kind: 'ready',
+      view: { ...view, templates: { promessa: 'Esempio [user1]/promessa.docx' } },
+      actions,
+    });
+    q<HTMLButtonElement>('[aria-label^="Prepara"]').click();
+    await settle();
+    expect(q<HTMLSelectElement>('#modulo-modello').value).toBe('');
+    expect(q('.payable-panel').textContent).toContain(
+      'Il modello usato l’ultima volta (Esempio [user1]/promessa.docx) non è nella cartella Modelli',
+    );
+    const button = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Importa modelli',
+    );
+    button?.click();
+    expect(actions.importTemplates).toHaveBeenCalledTimes(1);
+    document.body.replaceChildren();
+    ready({ filled: [], asked: [], note: false });
+    expect([...document.querySelectorAll('button')].map((b) => b.textContent)).not.toContain(
+      'Importa modelli',
+    );
   });
   it('wants the note when the advance is typed, and says when the folder cannot be read', async () => {
     const actions = ready({ filled: [], asked: ['acconto_spese_mensile'], note: true });

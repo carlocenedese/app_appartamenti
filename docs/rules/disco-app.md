@@ -39,11 +39,11 @@ del plugin serve solo a scegliere la cartella del gruppo. I file scelti prima de
 quella finestra (PDF di «Aggiungi bolletta», XLSX dell'estratto) restano nell'ambito salvato da
 persisted-scope, che non ha una revoca; Robin non li usa più.
 
-Dentro la cartella del gruppo Robin legge e scrive solo la sua struttura, non le cartelle dei
-proprietari (`billsFolder`, `rentFolder`). Unica eccezione, in attesa della domanda (b) di R521:
-«Crea modulo» cerca i modelli Word in tutta la cartella (`findDocx`, usato solo da
-`moduleTemplates`), cartelle dei proprietari comprese, e legge da lì il modello scelto;
-`apps/desktop/test/owners-folders.test.ts` lo fissa come l'unico accesso sotto quelle cartelle.
+Dentro la cartella del gruppo Robin legge e scrive solo la sua struttura, mai le cartelle dei
+proprietari (`billsFolder`, `rentFolder`), nemmeno per i modelli Word: questi si cercano solo in
+`Modelli` (R521, risposta (b)); `apps/desktop/test/owners-folders.test.ts` lo controlla. «Importa
+modelli» usa `pick_pdfs` con `word: true`: filtro `.docx`, solo file che cominciano con
+`PK\x03\x04`, stessi limiti; la copia in `Modelli` la fa la finestra con `writeNewFile`.
 
 Aprire con l'app del sistema (piano 79, R503): il comando proprio `open_path` controlla il percorso
 come `read_bill_pdf` (assoluto, esiste, link risolti, dentro l'ambito del plugin fs) e accetta solo
