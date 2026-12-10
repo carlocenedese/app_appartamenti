@@ -318,6 +318,40 @@
   font-size: var(--tipo-piccolo);
   font-weight: var(--peso-normale);
 }
+/* Plan 96: «Bollette (n)» sits over the stretched link of its row, so it never navigates. */
+.shell .history-bills-toggle {
+  position: relative;
+  z-index: 1;
+  display: block;
+  padding: var(--spazio-4) 0 0;
+  font-size: var(--tipo-piccolo);
+}
+.shell .history-table tbody tr.history-bills-row:hover {
+  background: none;
+}
+.shell .history-bills-row > td {
+  padding: 0 0 var(--spazio-12) var(--spazio-16);
+}
+.history-bills {
+  width: 100%;
+}
+.history-bills .past-missing {
+  color: var(--testo-secondario);
+  font-style: italic;
+}
+.shell .history-bill-open {
+  padding: 0;
+  font-size: inherit;
+  text-align: left;
+}
+.history-bill-actions {
+  display: flex;
+  gap: var(--spazio-8);
+  padding-top: var(--spazio-4);
+}
+.history-bill-actions[hidden] {
+  display: none;
+}
 
 /* Storico, the annualità imported from the old Excel (plan 95), and their review. */
 .past-annualita {

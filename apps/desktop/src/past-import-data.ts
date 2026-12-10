@@ -15,6 +15,7 @@ import {
 import type {
   ImportPastResult,
   PastAnnualita,
+  PastBill,
   PastSummary,
   PastWorkbookRead,
   Store,
@@ -132,6 +133,8 @@ export interface PastRow {
   summary: PastSummary;
   /** «Non nel file: …», when something is missing. */
   missing?: string;
+  /** Plan 96: the rows of the register, as read, for «Bollette (n)». */
+  bills: readonly PastBill[];
 }
 
 const MISSING_WORDS: [keyof PastSummary['missing'], string][] = [
@@ -166,6 +169,7 @@ export async function loadPastRows(store: Store, apartmentId: string): Promise<P
       to: record.to,
       summary,
       ...(missing === undefined ? {} : { missing }),
+      bills: record.bills,
     };
   });
 }

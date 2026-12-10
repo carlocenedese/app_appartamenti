@@ -1798,7 +1798,15 @@ export async function showShellDemo(): Promise<void> {
                   () => import('./pdf-pick-tauri').then((picker) => picker.pickPdf()),
                 ),
               };
-        const ready = { apartmentId, outOfPeriods: outside, past, ...files, ...extra };
+        const ready = {
+          apartmentId,
+          outOfPeriods: outside,
+          past,
+          // Plan 96: the list of a period as Bollette reads it, when its row is opened.
+          bills: (label: string) => bills(apartmentId, label),
+          ...files,
+          ...extra,
+        };
         if (result.status === 'loaded') {
           draw({ kind: 'ready', rows: result.rows, ...ready });
         } else if (result.status === 'not-computable') {

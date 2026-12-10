@@ -5,10 +5,11 @@
  * never enter a settlement, a matching, an Excel, a reopening or any calculation: only «Storico»
  * (`pastSummary`) and the consumption alarm (`pastComparables`, as earlier bills) read them.
  */
+import { CATEGORY_ORDER, type CostCategory } from './conguaglio';
 import type { Comparable } from './consumption';
 import { commitChange, writesBlocked } from './journal';
 import { ApartmentSchema, ContractSchema, PastAnnualitaSchema } from './model';
-import type { PastAnnualita, PastBill, PastSettlement } from './model';
+import type { PastAnnualita, PastBill, PastCategory, PastSettlement } from './model';
 import { cents, type Cents } from './money';
 import { isoDate, lastDayOfMonth, settlementPeriods, type YearMonth } from './period';
 import { loadAll } from './store/load';
@@ -258,6 +259,44 @@ export function pastSummary(record: PastAnnualita): PastSummary {
           },
         }),
   };
+}
+
+/** The kind of Robin's bills an imported kind is: «rifiuti» is the TARI. */
+export const pastCostCategory = (category: PastCategory): CostCategory =>
+  category === 'rifiuti' ? 'tari' : category;
+
+/** Plan 96: «Importo» of one kind, for the comparison of two annualità in «Storico». */
+export interface PastCategoryTotal {
+  category: CostCategory;
+  /** «Importo» of the rows that have one; absent when none has. */
+  amount?: Cents;
+  /** Rows with «Importo». */
+  count: number;
+  /** Rows of this kind without «Importo». */
+  lacking: number;
+}
+
+/**
+ * Plan 96: «Importo» (the field the consumption alarm reads) totalled by kind, in the order of
+ * Bollette, only of the rows that have it. A row of no known kind is in none (Storico says how
+ * many with «Non nel file: il tipo …»).
+ */
+export function pastByCategory(record: Pick<PastAnnualita, 'bills'>): PastCategoryTotal[] {
+  return CATEGORY_ORDER.flatMap((category): PastCategoryTotal[] => {
+    const rows = record.bills.filter(
+      (b) => b.category !== undefined && pastCostCategory(b.category) === category,
+    );
+    if (rows.length === 0) return [];
+    const amounts = rows.flatMap((b) => (b.amount === undefined ? [] : [b.amount]));
+    return [
+      {
+        category,
+        ...(amounts.length === 0 ? {} : { amount: sum(amounts) }),
+        count: amounts.length,
+        lacking: rows.length - amounts.length,
+      },
+    ];
+  });
 }
 
 const ROBIN_KINDS = new Set(['elettricita', 'gas', 'acqua', 'internet']);

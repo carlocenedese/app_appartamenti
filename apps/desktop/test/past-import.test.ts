@@ -300,7 +300,9 @@ describe('the import and Storico (plan 95)', () => {
     expect(outlet.querySelector('.past-annualita')).toBeNull();
     // A Storico that cannot compute its settlements still imports and shows what was imported.
     const summary = { bills: 1, amount: 100 as never, finalAmount: 100 as never, missing: {} };
-    const past = [{ id: 'p', label: '2020', from: ym('2020-01'), to: ym('2020-12'), summary }];
+    const past = [
+      { id: 'p', label: '2020', from: ym('2020-01'), to: ym('2020-12'), summary, bills: [] },
+    ];
     renderHistory(outlet, { kind: 'not-computable', past, importPast });
     expect(outlet.textContent).toContain('I conguagli non si possono calcolare');
     expect(outlet.querySelector('.past-annualita tbody th')?.textContent).toContain('importata');
