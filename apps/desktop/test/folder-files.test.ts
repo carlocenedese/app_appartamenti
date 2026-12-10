@@ -309,6 +309,23 @@ describe("plan 94: a folder of old data in the owners' folders", () => {
     expect(await unsignedStays(t.store, '2026-11' as YearMonth)).toEqual([]);
     expect(list.mock.calls.some(([dir]) => dir.startsWith('Casa file [user1]'))).toBe(false);
   });
+
+  it('refuses «Annulla» of a rename made there before plan 94, leaving the file', async () => {
+    const { t, stay } = await setup();
+    const OLD = 'Casa file [user1]/04.Affitti e contratti/2026-2027/Inquilini/Persona uno';
+    await t.store.writeNewFile(`${OLD}/nuovo.pdf`, bytes);
+    await saveTenantFolder(t.store, { tenancyId: stay.id, path: OLD }, t.userId, t.clock, t.newId);
+    const renamed = await saveTenantFolder(
+      t.store,
+      { tenancyId: stay.id, renamed: { from: 'scan.pdf', to: 'nuovo.pdf' } },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    if (renamed.status !== 'saved') throw new Error(renamed.status);
+    expect(await undoAutomatic(t.store, renamed.operationId, io(t))).toBe('refused-file-owners');
+    expect(await t.store.list(OLD)).toEqual(['nuovo.pdf']);
+  });
 });
 
 describe('suggestions (plan 76)', () => {

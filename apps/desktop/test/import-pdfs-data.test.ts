@@ -123,6 +123,9 @@ describe('importPdfs (plan 94)', () => {
       unreadable: 1,
     });
     expect(parsePicked(new ArrayBuffer(0))).toBeNull();
+    // The postMessage fallback of the ipc gives the bytes as numbers.
+    expect(parsePicked([...body])).toEqual(parsePicked(body.buffer));
+    expect(parsePicked([])).toBeNull();
     expect(() => parsePicked(body.slice(0, 12).buffer)).toThrow(RangeError);
   });
 });

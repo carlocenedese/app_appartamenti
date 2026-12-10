@@ -16,7 +16,7 @@ import type { PickedPdfs } from './import-pdfs-data';
  * when nothing was picked. `unreadable`: the files that were not read (not a PDF, too large).
  */
 export async function pickPdfs(): Promise<PickedPdfs | null> {
-  return parsePicked(await invoke<ArrayBuffer>('pick_pdfs'));
+  return parsePicked(await invoke<ArrayBuffer | number[]>('pick_pdfs'));
 }
 
 /** `null` when nothing was picked; `undefined` when the file cannot be read (no path shown). */

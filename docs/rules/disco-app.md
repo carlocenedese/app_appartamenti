@@ -26,7 +26,9 @@ il file scelto con la finestra «Importa estratto conto» entra nell'ambito dal 
 Importare PDF da un'altra cartella (piano 94, R521): il comando proprio `pick_pdfs` apre da Rust la
 finestra del sistema per più PDF (`DialogExt`, `blocking_pick_files`), legge ogni file scelto (al
 massimo 30 MB, 200 MB in tutto, solo se comincia con `%PDF-`) e dà alla finestra solo nome e byte, in un corpo binario (`tauri::ipc::Response`). Il dialogo
-aperto da Rust non aggiunge niente all'ambito del plugin fs, quindi persisted-scope non salva
+aperto da Rust non aggiunge niente all'ambito del plugin fs (in `tauri-plugin-dialog` 2.8.4
+`allow_file` e `allow_directory` sono chiamati solo dal comando `open` di `src/commands.rs`, non da
+`DialogExt`), quindi persisted-scope non salva
 nessun percorso: la cartella scelta serve una volta e non resta da nessuna parte (dati,
 impostazioni, registro, log). Non scrive, non sposta e non cancella; la copia in `Da_smistare` la
 fa la finestra con `writeNewFile`, mai sopra un altro file. Nessun permesso nuovo.

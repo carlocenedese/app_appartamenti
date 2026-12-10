@@ -9,6 +9,7 @@
  */
 import {
   ApartmentSchema,
+  inApartmentFolder,
   BillMatchSchema,
   BillSchema,
   ClosedPeriodError,
@@ -461,6 +462,8 @@ export type UndoAutomaticResult =
   | 'undone-file'
   /** Not renamed back: its old name is taken, or the file is gone. Nothing was written. */
   | 'refused-file'
+  /** Plan 94: a rename in a folder of the owners, never touched again. Nothing was written. */
+  | 'refused-file-owners'
   /** Not renamed back: the old name was taken with an empty file, and the rename failed. */
   | 'refused-file-empty'
   /** Renamed back, then the core refused and the file could not take the new name again. */
@@ -483,9 +486,10 @@ export type UndoAutomaticResult =
 function renameOf(operation: {
   kind: string;
   changes: readonly { before?: unknown; after?: unknown }[];
-}): { dir: string; from: string; to: string } | undefined {
+}): { dir: string; apartmentId?: string; from: string; to: string } | undefined {
   if (operation.kind !== 'tenant.folder') return undefined;
-  type Side = { path?: string; renamed?: { from: string; to: string }[] } | undefined;
+  type Side =
+    { path?: string; apartmentId?: string; renamed?: { from: string; to: string }[] } | undefined;
   const change = operation.changes[0];
   const before = (change?.before as Side)?.renamed ?? [];
   const after = change?.after as Side;
@@ -494,7 +498,11 @@ function renameOf(operation: {
   if (last === undefined || after?.path === undefined || now.length <= before.length) {
     return undefined;
   }
-  return { dir: after.path, ...last };
+  return {
+    dir: after.path,
+    ...(after.apartmentId === undefined ? {} : { apartmentId: after.apartmentId }),
+    ...last,
+  };
 }
 
 /**
@@ -626,6 +634,13 @@ export async function undoAutomatic(
     let movedBack = false;
     // A rename of a file (plan 76): the file goes back first; refused, nothing is written.
     if (renamedBack !== undefined) {
+      // Plan 94: a file in a folder of the owners is never moved again, not even back.
+      const home = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+        (a) => a.id === renamedBack.apartmentId,
+      );
+      if (home === undefined || !inApartmentFolder(home, renamedBack.dir)) {
+        return 'refused-file-owners';
+      }
       // A folder to check is known before the file moves.
       if (await writesBlocked(store)) return refused;
       const back = await store
@@ -848,6 +863,8 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-file': 'Annullato: il file ha di nuovo il suo nome.',
   'refused-file':
     'Non si può annullare: c’è già un file con il nome di prima, o il file non c’è più.',
+  'refused-file-owners':
+    'Non si può annullare: il file è nella tua cartella di prima, che Robin non usa più. Rinominalo tu, se serve.',
   'refused-file-empty':
     'Non si può annullare: il file non è stato rinominato (forse è aperto in un altro programma). È rimasto un file vuoto con il nome di prima: toglilo tu e riprova.',
   'refused-file-stuck':

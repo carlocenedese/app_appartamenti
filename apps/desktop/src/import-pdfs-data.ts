@@ -43,7 +43,9 @@ export interface PickedPdfs {
  * PDF the length and UTF-8 bytes of its name and the length and bytes of the file, lengths as u32
  * little-endian. Empty: nothing was picked. A body cut short throws.
  */
-export function parsePicked(body: ArrayBuffer): PickedPdfs | null {
+export function parsePicked(raw: ArrayBuffer | Uint8Array | number[]): PickedPdfs | null {
+  // A raw response is an ArrayBuffer over the ipc: protocol; the postMessage fallback gives numbers.
+  const body = raw instanceof ArrayBuffer ? raw : Uint8Array.from(raw).buffer;
   if (body.byteLength === 0) return null;
   const view = new DataView(body);
   let at = 0;
