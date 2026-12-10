@@ -13,8 +13,6 @@ import { MONTH_SIGNS, NOT_DUE } from './rent';
 import { STATES } from './settlement';
 import { toWhom } from './settlement-data';
 import type { ActionOutcome } from './settlement-data';
-import { rentFolderField } from './rent-folder';
-import type { RentFolderActions } from './rent-folder';
 import { routeHash } from './shell';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
@@ -77,8 +75,8 @@ export interface FolderActions {
   markSigned?: (kind: ModuleKind, on: boolean) => Promise<ActionOutcome>;
   /** The files to put in order (plan 76); absent: no box. */
   files?: FileFixActions;
-  /** Where the owners keep the rents of the apartment (plan 74). */
-  rent?: RentFolderActions;
+  /** Plan 94: the folder remembered before in a folder of the owners, no longer read. */
+  ownersPath?: string;
 }
 
 /** «Cartella e moduli»: where the documents of the stay go, and the form of the deposit. */
@@ -88,16 +86,18 @@ function folderCard(folder: FolderActions): HTMLElement {
   title.id = 'cartella-inquilino';
   box.setAttribute('aria-labelledby', title.id);
   box.append(title);
-  if (folder.path === undefined && folder.rent !== undefined && folder.rent.current === undefined) {
-    // Before any folder: where the owners keep the rents of this apartment (plan 74).
-    box.append(
-      el('p', '', 'Dove tieni gli affitti di questo appartamento?'),
-      rentFolderField(folder.rent),
+  if (folder.path === undefined && folder.ownersPath !== undefined) {
+    // Plan 94: Robin no longer reads the owners' folders; «Crea la cartella» makes one of its own.
+    const before = el('p', 'muted', 'La cartella di prima, ');
+    before.append(
+      el('code', '', folder.ownersPath),
+      ', è nelle tue cartelle: Robin non la legge più. Crea la cartella di questa presenza nella cartella dell’appartamento.',
     );
-    return box;
+    box.append(before);
+  } else if (folder.path === undefined) {
+    box.append(el('p', 'muted', 'Robin non ha ancora creato la cartella di questa presenza.'));
   }
   if (folder.path === undefined) {
-    box.append(el('p', 'muted', 'Robin non ha ancora creato la cartella di questa presenza.'));
     const make = button('Crea la cartella', () => {
       make.disabled = true;
       folder.make().then(
@@ -124,7 +124,6 @@ function folderCard(folder: FolderActions): HTMLElement {
       box.append(filesToFix(folder, folder.files));
     }
   }
-  if (folder.rent !== undefined) box.append(rentFolderField(folder.rent));
   return box;
 }
 

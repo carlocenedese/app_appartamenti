@@ -236,9 +236,7 @@ function registrationCard(box: RegistrationBox): HTMLElement {
         el(
           'span',
           'list-detail',
-          line.noRentFolder === true
-            ? 'Scegli la cartella degli affitti per cercare la ricevuta.'
-            : "Registrazione: non ancora trovata. Metti la ricevuta dell'Agenzia delle Entrate nella cartella dell'anno.",
+          "Registrazione: non ancora trovata. Metti la ricevuta dell'Agenzia delle Entrate nella cartella dell'anno, in Contratti.",
         ),
       );
     }

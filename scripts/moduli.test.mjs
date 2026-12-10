@@ -133,6 +133,7 @@ describe('pnpm moduli', () => {
     const file = join(
       data,
       'Casa-Nord',
+      'Contratti',
       '2025-2026',
       'Inquilini',
       'Anna Prova',

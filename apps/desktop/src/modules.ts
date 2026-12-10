@@ -7,8 +7,6 @@ import type { ModuleKind } from '@bollette/core';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { fieldLabel } from './modules-data';
-import { rentFolderField } from './rent-folder';
-import type { RentFolderActions } from './rent-folder';
 import type { ModuleChoice, ModuleNeeds, ModulesView, ModuleStay } from './modules-data';
 import { fieldOf, formPanel, selectField, textInput } from './payables';
 import type { Field } from './payables';
@@ -22,8 +20,6 @@ export interface ModulesActions {
   toast: (text: string) => void;
   /** Reads the tab again; the keyboard goes back to the form of `kind`. */
   reload: (kind: ModuleKind) => void;
-  /** Where the owners keep the rents (plan 74); absent: nothing to choose (fixed data). */
-  rent?: RentFolderActions;
 }
 
 export type ModulesState =
@@ -309,10 +305,9 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
   const notes = [
     view.stays.length === 0
       ? 'Per preparare un modulo serve almeno un inquilino in questo appartamento.'
-      : 'Il file va nella cartella dell’inquilino, <annualità>/Inquilini/<nome>; il contratto in <annualità>/Contratto. Solo Word: il PDF si fa da lì.',
+      : 'Il file va nella cartella dell’inquilino, Contratti/<annualità>/Inquilini/<nome>; il contratto in Contratti/<annualità>/Contratto. Solo Word: il PDF si fa da lì.',
   ].map((note) => el('p', 'page-note', note));
-  const rent = actions.rent === undefined ? [] : [rentFolderField(actions.rent)];
-  outlet.replaceChildren(...rent, slot, list, ...notes);
+  outlet.replaceChildren(slot, list, ...notes);
   back?.focus();
   autoOpen?.click();
 }

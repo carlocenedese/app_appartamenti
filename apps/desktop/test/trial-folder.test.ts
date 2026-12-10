@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { BillSchema, loadAll } from '@bollette/core';
 import type { Cents, ISODate } from '@bollette/core';
 import { loadBalances, recordRepayment } from '../src/balances-data';
 import { loadBillsData } from '../src/bills-data';
-import { billsFolderOf } from '../src/bills-folder-data';
 import {
   DEMO_APARTMENTS,
   DEMO_TODAY,
@@ -129,20 +129,15 @@ describe('the trial folder of the browser (plan 45)', () => {
     expect((await readInbox(io(t))).registered).toEqual([]);
   });
 
-  it('has a bills folder already chosen, and files the invented bill in its year and type folder (plan 78)', async () => {
+  it("files the invented bill in Robin's own Bollette, with no folder of the owners (plan 94)", async () => {
     const t = await openTrialFolder();
-    const bills = 'Esempio [user1]/03.Bollette';
-    expect(await billsFolderOf(t.store, 'demo-1')).toEqual({ path: bills, there: true });
-    expect(await t.store.listFolders(bills)).toEqual(
-      expect.arrayContaining(['01.2026-2027', '99.Old']),
-    );
-    expect(await t.store.listFolders(`${bills}/01.2026-2027`)).toContain('02.Elettricità');
     await readInbox(io(t));
-    // Filed under the name the bill gets from its issue date (2026-11-05).
-    expect(await t.store.list(`${bills}/01.2026-2027/02.Elettricità`)).toEqual([
-      '2026-11-05_Elettricita_Elettra-Energia_20261001-20261031.pdf',
-    ]);
-    expect(await t.store.listFolders(bills)).toContain('Da_smistare');
+    const [bill] = (await loadAll(t.store, 'bill', BillSchema)).records.filter(
+      (b) => b.apartmentId === 'demo-1' && b.filePath?.endsWith('_20261001-20261031.pdf'),
+    );
+    expect(bill?.folder).toBeUndefined();
+    expect(bill?.filePath).toMatch(/^Bollette\//);
+    expect(await t.store.listFolders('Esempio [user1]').catch(() => [])).toEqual([]);
   });
 
   it('confirms the waiting document without a due date and shows it among the bills', async () => {

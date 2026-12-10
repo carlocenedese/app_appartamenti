@@ -1,5 +1,7 @@
 # Piano 78: bollette, Excel e Da_smistare nella cartella bollette dei proprietari
 
+> **Superato dal piano 94 (R521, risposta B di user1 del 10 dicembre 2026):** Robin non legge e non scrive più nelle cartelle dei proprietari; i campi `billsFolder` e `rentFolder` restano nei dati vecchi ma non si usano. Le bollette si importano da un'altra cartella scelta ogni volta («Importa da un'altra cartella»), con una copia in `Da_smistare`.
+
 Scelte di user1 dell'8 dicembre 2026. Nomi di cartelle solo come schemi: nessun indirizzo o nome reale.
 
 ## Perché

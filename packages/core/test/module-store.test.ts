@@ -10,8 +10,6 @@ import {
   readJournal,
   recordPath,
   saveModuleTemplate,
-  saveBillsFolder,
-  saveRentFolder,
   saveTenantFolder,
   writeRecord,
 } from '../src/index';
@@ -309,48 +307,39 @@ describe('the folder of a stay and the templates of an apartment (R494)', () => 
     ).toEqual({ status: 'refused', reason: 'unknown-apartment' });
   });
 
-  it('remembers the rent folder of an apartment beside its templates (plan 74)', async () => {
+  it('loads the folders chosen before plan 94, keeps them and never gives them to a form', async () => {
     const store = await storeWith();
-    const rent = 'Casa uno [user1, user2]/04.Affitti e contratti';
-    const save = (path: string) => saveRentFolder(store, { apartmentId: 'apt-nord', path }, ...who);
-    expect((await save(rent)).status).toBe('saved');
-    expect(await save(rent)).toEqual({ status: 'unchanged' });
-    expect(
-      (
-        await saveModuleTemplate(
-          store,
-          { apartmentId: 'apt-nord', kind: 'subentro', path: 'Modelli/b.docx' },
-          ...who,
-        )
-      ).status,
-    ).toBe('saved');
-    const [record] = (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records;
-    expect(record).toMatchObject({ rentFolder: rent, templates: { subentro: 'Modelli/b.docx' } });
-    const loaded = await loadModuleData(store, { tenancyId: 'pres-1' });
-    expect(loaded.status === 'ok' && loaded.data.rentFolder).toBe(rent);
-    expect(await save('../fuori')).toEqual({ status: 'refused', reason: 'bad-path' });
-    expect(await save('_app/dati')).toEqual({ status: 'refused', reason: 'bad-path' });
-    expect(await saveRentFolder(store, { apartmentId: 'nessuno', path: rent }, ...who)).toEqual({
-      status: 'refused',
-      reason: 'unknown-apartment',
+    // A record written before plan 94: the owners' folders of the rents and of the bills.
+    const before = ModuleTemplateSchema.parse({
+      id: 'apt-nord',
+      v: 1,
+      rev: 1,
+      templates: {},
+      rentFolder: 'Casa uno/04.Affitti',
+      billsFolder: 'Casa uno/03.Bollette',
     });
-  });
-  it('remembers the bills folder beside the rent folder and the templates (plan 78)', async () => {
-    const store = await storeWith();
-    const bills = 'Casa uno/03.Bollette';
-    const save = (path: string) =>
-      saveBillsFolder(store, { apartmentId: 'apt-nord', path }, ...who);
-    expect((await save(bills)).status).toBe('saved');
-    const journal = (await readJournal(store)).operations;
-    expect(journal).toHaveLength(1);
-    expect(journal[0]?.summary).toBe('Cartella delle bollette scelta.');
-    expect(journal[0]?.changes[0]?.after).toMatchObject({ billsFolder: bills });
-    expect(await save(bills)).toEqual({ status: 'unchanged' });
-    expect((await readJournal(store)).operations).toHaveLength(1);
-    for (const path of ['_app/x', '.nascosta', '../fuori']) {
-      expect(await save(path)).toEqual({ status: 'refused', reason: 'bad-path' });
-    }
-    await saveRentFolder(store, { apartmentId: 'apt-nord', path: 'Casa uno/04.Affitti' }, ...who);
+    await commitChange(
+      store,
+      {
+        profileId: 'user1',
+        kind: 'module.template',
+        summary: 'Prima del piano 94.',
+        changes: [{ path: recordPath('moduleTemplate', 'apt-nord'), after: before }],
+      },
+      clock,
+      ids('seed'),
+    );
+    // A folder of the stay remembered in the owners' rent folder: never given to a form.
+    await saveTenantFolder(
+      store,
+      { tenancyId: 'pres-1', path: 'Casa uno/04.Affitti/2025-2026/Inquilini/Anna Prova' },
+      ...who,
+    );
+    const loaded = await loadModuleData(store, { tenancyId: 'pres-1' });
+    expect(loaded.status).toBe('ok');
+    expect(loaded.status === 'ok' && loaded.data.folder).toBeUndefined();
+    expect(loaded.status === 'ok' && 'rentFolder' in loaded.data).toBe(false);
+    // Choosing a template keeps the old fields as they are: nothing of the data is lost.
     await saveModuleTemplate(
       store,
       { apartmentId: 'apt-nord', kind: 'subentro', path: 'Modelli/b.docx' },
@@ -358,20 +347,10 @@ describe('the folder of a stay and the templates of an apartment (R494)', () => 
     );
     const [record] = (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records;
     expect(record).toMatchObject({
-      billsFolder: bills,
       rentFolder: 'Casa uno/04.Affitti',
+      billsFolder: 'Casa uno/03.Bollette',
       templates: { subentro: 'Modelli/b.docx' },
     });
-    expect(await save('Casa due/03.Bollette')).toMatchObject({ status: 'saved' });
-    const [again] = (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records;
-    expect(again?.rentFolder).toBe('Casa uno/04.Affitti');
-    expect(await saveBillsFolder(store, { apartmentId: 'nessuno', path: bills }, ...who)).toEqual({
-      status: 'refused',
-      reason: 'unknown-apartment',
-    });
-    const summaries = (await readJournal(store)).operations.map((o) => o.summary);
-    expect(summaries[0]).toBe('Cartella delle bollette scelta.');
-    expect(summaries.join()).not.toContain('Bollette');
   });
 
   it('accepts folder and inbox of a bill, never empty (plan 78)', () => {

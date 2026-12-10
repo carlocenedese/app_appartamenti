@@ -1,5 +1,7 @@
 # Piano 77: ricevuta di registrazione e finale `_archivio`
 
+> **Piano 94 (R521):** la ricevuta si cerca nella cartella dell'anno in `<Appartamento>/Contratti/<AAAA-AAAA>`, non più nella cartella degli affitti dei proprietari.
+
 Scelte di user1 dell'8 dicembre 2026. Dati di esempio inventati: nessun codice, protocollo, ufficio o nome reale.
 
 ## Perché

@@ -3,13 +3,16 @@
  * signed copy, and the new files with a name Robin does not know. Names only: nothing is opened.
  */
 import {
+  ApartmentSchema,
   MATCH_THRESHOLD,
   MODULE_KINDS,
   MODULE_TITLES,
   SIGNED_KINDS,
+  TenancySchema,
   TenantFolderSchema,
   formStem,
   freeName,
+  inApartmentFolder,
   isArchived,
   loadAll,
   moduleFileOf,
@@ -309,10 +312,22 @@ export async function readSuggestions(
   );
 }
 
+/** The folder of the stay; plan 94: never one in a folder of the owners, which is not read. */
 async function folderOf(io: SettlementIo, tenancyId: string): Promise<TenantFolder | undefined> {
-  return (await loadAll(io.store, 'tenantFolder', TenantFolderSchema)).records.find(
+  const record = (await loadAll(io.store, 'tenantFolder', TenantFolderSchema)).records.find(
     (f) => f.id === tenancyId && f.deleted !== true,
   );
+  const stay = (await loadAll(io.store, 'tenancy', TenancySchema)).records.find(
+    (t) => t.id === tenancyId,
+  );
+  const apartment = (await loadAll(io.store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === stay?.apartmentId,
+  );
+  return record !== undefined &&
+    apartment !== undefined &&
+    inApartmentFolder(apartment, record.path)
+    ? record
+    : undefined;
 }
 
 export type RenameOutcome = 'renamed' | 'missing' | 'taken' | 'failed' | 'empty-left';

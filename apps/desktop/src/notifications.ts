@@ -16,7 +16,6 @@ import {
   MovementClassSchema,
   PaymentSchema,
   TransferSchema,
-  annualitaFolders,
   billPdf,
   cancelAutomaticClass,
   cancelAutomaticMatch,
@@ -374,8 +373,8 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
 
 export type UndoAutomaticResult =
   | 'undone'
-  /** Plan 88: undone, the PDF back in Da_smistare; its copies for other lease years stay. */
-  | 'undone-copies-left'
+  /** Plan 94: undone; the PDF, filed in a folder of the owners before, stays where it is. */
+  | 'undone-owners'
   /** Undone, but the PDF could not go back to Da_smistare (moved by hand, or a file is there). */
   | 'undone-not-moved'
   /** Undone; the PDF stayed in its folder and an empty file of its name is left in Da_smistare. */
@@ -722,22 +721,18 @@ export async function undoAutomatic(
   // An automatic registration always has its PDF; plan 87 bills without one never come here.
   const pdf = billPdf(apartment, bill);
   if (pdf === undefined) return 'undone';
+  // Plan 94: a PDF filed in a folder of the owners (before plan 94) is never read or moved again.
+  if (bill.folder !== undefined) return 'undone-owners';
   const { filed, inbox, fileHash } = pdf;
   try {
     // Only the PDF Robin filed goes back, never a file that had its name first (R502): read and
     // moved in one step (plan 80).
     const moved = await store.moveFiled(filed, inbox, fileHash);
-    // Plan 88: Robin never deletes, so the copies of a bill a cavallo stay where they are.
-    const copies =
-      bill.folder !== undefined &&
-      annualitaFolders(bill.periodStart, bill.periodEnd, apartment.annualitaStart).length > 1;
-    if (moved === 'moved') return copies ? 'undone-copies-left' : 'undone';
+    if (moved === 'moved') return 'undone';
     // Not its PDF there, or nothing, or (R502) another file at the place a bill recorded before
     // plan 80 names: the PDF may never have left Da_smistare.
     if (moved === 'not-the-file' || moved === 'missing' || moved === 'file-exists') {
-      if (!(await holdsFile(store, inbox, fileHash))) return 'undone-not-moved';
-      // Review M6: back in Da_smistare already; its copies stay all the same.
-      return copies ? 'undone-copies-left' : 'undone';
+      return (await holdsFile(store, inbox, fileHash)) ? 'undone' : 'undone-not-moved';
     }
     return moved === 'reserved-left' ? 'undone-empty-left' : 'undone-not-moved';
   } catch {
@@ -814,8 +809,8 @@ export interface NotificationsInput {
 
 const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   undone: 'Registrazione annullata: il PDF è tornato in Da_smistare.',
-  'undone-copies-left':
-    'Registrazione annullata: il PDF è tornato in Da_smistare. Le sue copie nelle cartelle delle altre annualità, se ci sono, restano: toglile tu se non servono.',
+  'undone-owners':
+    'Registrazione annullata. Il PDF resta nella tua cartella delle bollette, dove era archiviato: Robin non la usa più.',
   'undone-not-moved':
     'Registrazione annullata. Il PDF non è tornato in Da_smistare da solo: spostalo tu.',
   'undone-run': 'Annullato: i movimenti tornano in Da rivedere.',
@@ -827,7 +822,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-new': 'Annullato: la voce non c’è più.',
   'undone-dismiss': 'Annullato: il documento torna in Da rivedere.',
   'undone-bill':
-    'Annullato. Le copie del PDF fatte da Robin, se c’erano, restano nella cartella delle bollette: toglile tu se non servono.',
+    'Annullato. Le copie del PDF fatte da Robin, se c’erano, restano nella cartella Bollette dell’appartamento: toglile tu se non servono.',
   'undone-transfer': 'Annullato: la restituzione non c’è più.',
   'undone-giro': 'Annullato: il giroconto torna in Da rivedere.',
   'undone-purpose': 'Annullato: il giroconto ha di nuovo lo scopo di prima.',

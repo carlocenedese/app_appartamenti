@@ -3,7 +3,6 @@ import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import { billTitle, debitText, renderBills } from '../src/bills';
 import type { BillRow, BillsList } from '../src/bills-data';
 import type { BillsState } from '../src/bills';
-import type { RentFolderActions } from '../src/rent-folder';
 
 const c = (n: number) => n as Cents;
 const ym = (m: string) => m as YearMonth;
@@ -418,90 +417,16 @@ describe('renderBills', () => {
     ]);
   });
 
-  describe('«Cartella delle bollette» (plan 78)', () => {
-    const actions = (over: Partial<RentFolderActions> = {}): RentFolderActions => ({
-      choices: () => Promise.resolve(['03.Bollette', 'Esempio/03.Bollette']),
-      choose: () => Promise.resolve({ ok: true, text: 'ok' }),
-      toast: vi.fn(),
-      reload: vi.fn(),
-      ...over,
-    });
-
-    it('comes first in every state but loading, as a chooser when none is chosen', async () => {
-      renderBills(outlet, { kind: 'no-period' }, actions());
-      const first = outlet.firstElementChild;
-      expect(first?.classList.contains('rent-folder')).toBe(true);
-      expect(texts('label')).toEqual(['Cartella delle bollette']);
-      expect(texts('.rent-folder p.muted')[0]).toContain('Robin mette lì le bollette');
-      expect(outlet.children[1]?.textContent).toContain('Nessun periodo di conguaglio in corso');
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(texts('.rent-folder option')).toEqual(['03.Bollette', 'Esempio/03.Bollette']);
-      renderBills(outlet, { kind: 'loading' }, actions());
-      expect(outlet.querySelector('.rent-folder')).toBeNull();
-      renderBills(outlet, { kind: 'error', reason: 'failed', onRetry: vi.fn() }, actions());
-      expect(outlet.firstElementChild?.classList.contains('rent-folder')).toBe(true);
-    });
-
-    it('says the folder chosen, with Cambia', () => {
-      renderBills(
-        outlet,
-        { kind: 'ready', list: list(), annual: true },
-        actions({ current: 'Esempio/03.Bollette' }),
-      );
-      expect(outlet.firstElementChild?.textContent).toBe(
-        'Cartella delle bollette: Esempio/03.Bollette. Cambia',
-      );
-    });
-
-    it('offers another when the folder chosen is gone', async () => {
-      renderBills(
-        outlet,
-        { kind: 'ready', list: list(), annual: true },
-        actions({ current: 'X', missing: true }),
-      );
-      const box = outlet.firstElementChild;
-      expect(box?.querySelector('p')?.textContent).toBe(
-        'La cartella scelta, X, non c’è più: scegline un’altra.',
-      );
-      expect(box?.querySelector('p code')?.textContent).toBe('X');
-      expect(box?.querySelector('select')).not.toBeNull();
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(texts('.rent-folder option')).toEqual(['03.Bollette', 'Esempio/03.Bollette']);
-    });
-
-    it('opens the folder chosen with «Apri», only when it is there (plan 79)', () => {
-      const open = vi.fn();
-      renderBills(
-        outlet,
-        { kind: 'ready', list: list(), annual: true },
-        actions({ current: 'Esempio/03.Bollette', open }),
-      );
-      expect(outlet.firstElementChild?.textContent).toBe(
-        'Cartella delle bollette: Esempio/03.Bollette. Apri Cambia',
-      );
-      const apri = [...outlet.querySelectorAll('button')].find((b) => b.textContent === 'Apri');
-      apri?.click();
-      expect(open).toHaveBeenCalledOnce();
-      renderBills(
-        outlet,
-        { kind: 'ready', list: list(), annual: true },
-        actions({ current: 'X', missing: true, open }),
-      );
-      expect(texts('button')).not.toContain('Apri');
-    });
-
-    it('is not there without actions, as before', () => {
-      renderBills(outlet, { kind: 'ready', list: list(), annual: true });
-      expect(outlet.querySelector('.rent-folder')).toBeNull();
-    });
-
-    it('says there are no bills folders', async () => {
-      renderBills(outlet, { kind: 'missing' }, actions({ choices: () => Promise.resolve([]) }));
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(texts('option')).toEqual(['Nessuna cartella con «Bollette» nel nome']);
-    });
+  it('offers «Importa da un’altra cartella» once loaded, with no folder to choose (plan 94)', () => {
+    const importPdfs = vi.fn();
+    renderBills(outlet, { kind: 'no-period' }, importPdfs);
+    expect(texts('.bills-actions button')).toEqual(['Importa da un’altra cartella']);
+    expect(outlet.querySelector('select')).toBeNull();
+    outlet.querySelector<HTMLButtonElement>('.bills-actions button')?.click();
+    expect(importPdfs).toHaveBeenCalledOnce();
+    renderBills(outlet, { kind: 'loading' }, importPdfs);
+    expect(outlet.querySelector('.bills-actions')).toBeNull();
+    renderBills(outlet, { kind: 'ready', list: list(), annual: true });
+    expect(outlet.querySelector('.bills-actions')).toBeNull();
   });
 });

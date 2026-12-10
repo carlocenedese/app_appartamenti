@@ -17,8 +17,6 @@ import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import type { BillRow, BillState, BillsList } from './bills-data';
 import type { PeriodChoice } from './settlement-data';
-import { billsFolderField } from './rent-folder';
-import type { RentFolderActions } from './rent-folder';
 import type { FiledDocument } from './open-file';
 import { closedNote, closedNotes as lockNotes, lockedButton } from './closed-note';
 import { button, day, el, monthName, monthOnly } from './view-util';
@@ -336,13 +334,14 @@ function closedNotes(state: Extract<BillsState, { kind: 'ready' }>): HTMLElement
 }
 
 /**
- * Draws the tab into `outlet`, replacing what was there; `folder`, the «Cartella delle bollette»
- * (plan 78), comes first once loaded, then «Apri la cartella Da_smistare» with `openInbox`.
+ * Draws the tab into `outlet`, replacing what was there; once loaded, «Aggiungi bolletta»,
+ * «Importa da un’altra cartella» with `importPdfs` (plan 94) and «Apri la cartella Da_smistare».
  */
 export function renderBills(
   outlet: HTMLElement,
   state: BillsState,
-  folder?: RentFolderActions,
+  /** «Importa da un’altra cartella» (plan 94); absent with the fixed data and the trial folder. */
+  importPdfs?: () => void,
   openInbox?: () => void,
   /** «Documento» on a bill (plan 80); absent with the fixed data and the trial folder. */
   openDocument?: OpenDocument,
@@ -363,12 +362,12 @@ export function renderBills(
     );
     return;
   }
-  const field = folder === undefined ? [] : [billsFolderField(folder)];
   if (state.kind === 'error') {
-    outlet.replaceChildren(...field, failure(state));
+    outlet.replaceChildren(failure(state));
     return;
   }
-  if (openInbox !== undefined || add !== undefined) {
+  const field: HTMLElement[] = [];
+  if (openInbox !== undefined || add !== undefined || importPdfs !== undefined) {
     const bar = el('div', 'bills-actions');
     if (add !== undefined) {
       const adding = button('Aggiungi bolletta', () => {
@@ -383,6 +382,11 @@ export function renderBills(
       });
       adding.className = 'btn btn-primary';
       bar.append(adding);
+    }
+    if (importPdfs !== undefined) {
+      const importing = button('Importa da un’altra cartella', importPdfs);
+      importing.className = 'btn btn-secondary';
+      bar.append(importing);
     }
     if (openInbox !== undefined) {
       const open = button('Apri la cartella Da_smistare', openInbox);

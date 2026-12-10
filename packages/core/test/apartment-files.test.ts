@@ -20,22 +20,23 @@ const apartment = (id: string, name: string) => ({
 });
 
 describe('listApartmentFiles', () => {
-  it('lists the files of the own, rent and bills folders of each apartment, read only', async () => {
+  it('lists the files of the own folder of each apartment only, read only (plan 94)', async () => {
     const store = new MemoryStore();
     await put(store, 'apartment', apartment('a1', 'Uno'));
     await put(store, 'apartment', apartment('a2', 'Due'));
+    // Folders of the owners chosen before plan 94: never read again.
     await put(store, 'moduleTemplate', {
       id: 'a1',
       templates: {},
       rentFolder: 'Affitti',
-      billsFolder: 'Uno/Bollette proprietari',
+      billsFolder: 'Bollette proprietari',
     });
-    // The rent folder is shared by the two apartments.
     await put(store, 'moduleTemplate', { id: 'a2', templates: {}, rentFolder: 'Affitti' });
     for (const path of [
       'Uno/Contratti/user2/contratto.pdf',
       'Uno/Da_smistare/luce.pdf',
-      'Uno/Bollette proprietari/2026-2027/gas.pdf',
+      'Uno/Bollette/Gas/2026/gas.pdf',
+      'Bollette proprietari/2026-2027/gas.pdf',
       'Uno/proroga_archivio.pdf',
       'Uno/.DS_Store',
       'Affitti/ricevuta.pdf',
@@ -49,23 +50,10 @@ describe('listApartmentFiles', () => {
     }
     const before = (await store.list('_app/dati/apartment')).length;
     expect(await listApartmentFiles(store)).toEqual([
-      { apartmentId: 'a1', path: 'Affitti/ricevuta.pdf', name: 'ricevuta.pdf', folder: 'rent' },
-      {
-        apartmentId: 'a1',
-        // Under the own folder too: listed once, as its first folder.
-        path: 'Uno/Bollette proprietari/2026-2027/gas.pdf',
-        name: 'gas.pdf',
-        folder: 'own',
-      },
-      {
-        apartmentId: 'a1',
-        path: 'Uno/Contratti/user2/contratto.pdf',
-        name: 'contratto.pdf',
-        folder: 'own',
-      },
-      { apartmentId: 'a1', path: 'Uno/Da_smistare/luce.pdf', name: 'luce.pdf', folder: 'own' },
-      { apartmentId: 'a2', path: 'Affitti/ricevuta.pdf', name: 'ricevuta.pdf', folder: 'rent' },
-      { apartmentId: 'a2', path: 'Due/nota.txt', name: 'nota.txt', folder: 'own' },
+      { apartmentId: 'a1', path: 'Uno/Bollette/Gas/2026/gas.pdf', name: 'gas.pdf' },
+      { apartmentId: 'a1', path: 'Uno/Contratti/user2/contratto.pdf', name: 'contratto.pdf' },
+      { apartmentId: 'a1', path: 'Uno/Da_smistare/luce.pdf', name: 'luce.pdf' },
+      { apartmentId: 'a2', path: 'Due/nota.txt', name: 'nota.txt' },
     ]);
     expect((await store.list('_app/dati/apartment')).length).toBe(before);
   });

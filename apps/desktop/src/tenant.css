@@ -238,18 +238,6 @@ button.month-tile:hover {
   margin-bottom: var(--spazio-8);
 }
 
-/* «Cartella degli affitti» (plan 74), on the tenant card and in «Moduli». */
-.rent-folder {
-  margin-top: var(--spazio-12);
-}
-.rent-folder-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spazio-8);
-  align-items: center;
-  margin-top: var(--spazio-4);
-}
-
 /* The tabs of the page (plan 82), as the tabs of an apartment (shell.css). */
 .tenant-tabs button {
   padding: 10px 0 var(--spazio-8);

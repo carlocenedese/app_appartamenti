@@ -200,6 +200,24 @@ describe('renderHome', () => {
     expect(box.querySelector('button')).toBeNull();
   });
 
+  it('offers at the first start to import the bills of the year in course (plan 94)', () => {
+    const one = vi.fn();
+    render({ kind: 'ready', model: model() }, { firstBills: [{ name: 'Casa', import: one }] });
+    expect(text('.home-first-bills h2')).toBe('Le bollette dell’anno in corso');
+    expect(text('.home-first-bills p')).toContain('Robin non ricorda la cartella');
+    outlet.querySelector<HTMLButtonElement>('.home-first-bills button')?.click();
+    expect(one).toHaveBeenCalledOnce();
+    const two = { name: 'Altra', import: vi.fn() };
+    render({ kind: 'ready', model: model() }, { firstBills: [{ name: 'Casa', import: one }, two] });
+    expect(
+      [...outlet.querySelectorAll('.home-first-bills button')].map((b) => b.textContent),
+    ).toEqual(['Importa per Casa', 'Importa per Altra']);
+    render({ kind: 'ready', model: model() }, { firstBills: [] });
+    expect(outlet.querySelector('.home-first-bills')).toBeNull();
+    render({ kind: 'loading' }, { firstBills: [two] });
+    expect(outlet.querySelector('.home-first-bills')).toBeNull();
+  });
+
   it('says there is no operation yet, and draws no block when none were read', () => {
     render({ kind: 'ready', model: model() }, { recent: [] });
     expect(text('.home-recent .muted')).toBe('Ancora nessuna operazione.');

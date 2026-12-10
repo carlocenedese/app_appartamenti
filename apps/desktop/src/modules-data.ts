@@ -15,7 +15,8 @@ import {
   isFileAccessError,
   loadAll,
   apartmentFolder,
-  leaseYearFolder,
+  inApartmentFolder,
+  leaseYearPath,
   moduleFileOf,
   tenantFolderPath,
   ModuleTemplateSchema,
@@ -44,8 +45,6 @@ export interface ModulesView {
   forms: { kind: ModuleKind; title: string; last?: { on: ISODate; tenant?: string } }[];
   /** The template remembered for each kind of form in this apartment (R494). */
   templates: Partial<Record<ModuleKind, string>>;
-  /** Where the owners keep the rents (plan 74); absent: to choose before writing a form. */
-  rentFolder?: string;
 }
 
 export type ModulesData =
@@ -72,7 +71,6 @@ export async function loadModulesPage(
     const setup = (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records.find(
       (t) => t.id === apartment.id,
     );
-    const rent = setup?.rentFolder;
     const stays: ModuleStay[] = [];
     const last = new Map<string, { on: ISODate; tenant?: string }>();
     const folders = new Map<string, Map<string, string>>();
@@ -86,14 +84,19 @@ export async function loadModulesPage(
         from: t.from,
         ...(t.to === undefined ? {} : { to: t.to }),
       });
-      const folder = made.get(t.id) ?? tenantFolderPath(apartment, t, tenant, rent);
+      // Plan 94: a folder remembered in a folder of the owners is not read.
+      const remembered = made.get(t.id);
+      const folder =
+        remembered !== undefined && inApartmentFolder(apartment, remembered)
+          ? remembered
+          : tenantFolderPath(apartment, t, tenant);
       if (folder === undefined) continue;
       // The forms made before R494 stay in Contratti/<Inquilino>: still counted. The contract of
-      // the lease year is in <anno>/Contratto (plan 74).
+      // the lease year is in Contratti/<anno>/Contratto (plan 74, plan 94).
       for (const where of [
         folder,
         `${apartmentFolder(apartment.name)}/Contratti/${apartmentFolder(tenant.name)}`,
-        `${rent ?? apartmentFolder(apartment.name)}/${leaseYearFolder(apartment, t.from)}/Contratto`,
+        `${leaseYearPath(apartment, t.from)}/Contratto`,
       ]) {
         folders.set(where, (folders.get(where) ?? new Map()).set(tenant.id, tenant.name));
       }
@@ -116,7 +119,6 @@ export async function loadModulesPage(
         apartmentId: apartment.id,
         stays,
         templates,
-        ...(rent === undefined ? {} : { rentFolder: rent }),
         forms: MODULE_KINDS.map((kind) => {
           const made = last.get(kind);
           return {
@@ -210,19 +212,13 @@ export async function createModule(
   values: Record<string, string>,
   today: ISODate,
 ): Promise<ActionOutcome> {
-  // Robin's own folder is only for the command line: here the owners choose theirs first (plan 74).
-  const stayOf = (await loadAll(io.store, 'tenancy', TenancySchema)).records.find(
-    (t) => t.id === choice.tenancyId,
-  );
-  const chosen = (await loadAll(io.store, 'moduleTemplate', ModuleTemplateSchema)).records.some(
-    (t) => t.id === stayOf?.apartmentId && t.rentFolder !== undefined,
-  );
-  if (!chosen)
-    return { ok: false, text: 'Scegli prima la cartella degli affitti dell’appartamento.' };
+  // Plan 94: always in Robin's own folder of the apartment, never one of the owners.
   const result = await writeModulo(io.store, { ...choice, values, today });
   if (result.status !== 'written') return { ok: false, text: refusal(result) };
   // The template used is the one of this apartment from now on (R494); the form is written anyway.
-  const stay = stayOf;
+  const stay = (await loadAll(io.store, 'tenancy', TenancySchema)).records.find(
+    (t) => t.id === choice.tenancyId,
+  );
   if (stay !== undefined && 'profileId' in io) {
     await saveModuleTemplate(
       io.store,

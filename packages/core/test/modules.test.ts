@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { apartmentFolder, inApartmentFolder } from '../src/accounts';
 import { docxPlaceholders, readZip } from '../src/docx';
 import {
   ApartmentSchema,
@@ -323,25 +324,38 @@ describe('starterDocx', () => {
   });
 });
 
-describe('tenantFolderPath and moduleFilePath (R494, plan 74)', () => {
-  const rent = 'Casa uno [user1, user2]/04.Affitti e contratti';
-  it('puts the folder in <rent folder>/<AAAA-AAAA>/Inquilini/<Nome> of the first month', () => {
+describe('tenantFolderPath and moduleFilePath (R494, plan 74, plan 94)', () => {
+  // Plan 94: always Robin's own folder of the apartment, never a folder of the owners.
+  const own = `${apartmentFolder(apartment.name)}/Contratti`;
+  it('puts the folder in <Appartamento>/Contratti/<AAAA-AAAA>/Inquilini/<Nome>', () => {
     // From August 2026 with a start in October: the lease year 2025-2026.
-    expect(tenantFolderPath(apartment, tenancy, tenant, rent)).toBe(
-      `${rent}/2025-2026/Inquilini/Anna Prova`,
+    expect(tenantFolderPath(apartment, tenancy, tenant)).toBe(
+      `${own}/2025-2026/Inquilini/Anna Prova`,
     );
-    expect(tenantFolderPath(apartment, { from: yearMonth('2026-10') }, tenant, rent)).toBe(
-      `${rent}/2026-2027/Inquilini/Anna Prova`,
+    expect(tenantFolderPath(apartment, { from: yearMonth('2026-10') }, tenant)).toBe(
+      `${own}/2026-2027/Inquilini/Anna Prova`,
     );
     // A start in January: still two years, as the Excel folder (R480).
     const january = { ...apartment, annualitaStart: { month: 1, day: 1 } };
-    expect(tenantFolderPath(january, tenancy, tenant, rent)).toBe(
-      `${rent}/2026-2027/Inquilini/Anna Prova`,
+    expect(tenantFolderPath(january, tenancy, tenant)).toBe(
+      `${own}/2026-2027/Inquilini/Anna Prova`,
     );
-    // Without a rent folder (the command line): Robin's own folder of the apartment.
     expect(tenantFolderPath({ ...apartment, name: 'CON' }, tenancy, { name: 'Zoë: è/ok?' })).toBe(
-      'Appartamento_CON/2025-2026/Inquilini/Zoë è ok',
+      'Appartamento_CON/Contratti/2025-2026/Inquilini/Zoë è ok',
     );
+  });
+
+  it('tells a path inside the apartment folder from one outside it (plan 94)', () => {
+    const base = apartmentFolder(apartment.name);
+    expect(inApartmentFolder(apartment, `${base}/Contratti/2025-2026/Inquilini/Anna`)).toBe(true);
+    expect(inApartmentFolder(apartment, base)).toBe(false);
+    expect(inApartmentFolder(apartment, `${base}-due/Contratti`)).toBe(false);
+    expect(inApartmentFolder(apartment, 'Casa uno/04.Affitti/2025-2026/Inquilini/Anna')).toBe(
+      false,
+    );
+    // Compared in NFC: an accent written in two ways is the same folder.
+    const nfd = `${apartmentFolder('Città')}/Contratti`.normalize('NFD');
+    expect(inApartmentFolder({ name: 'Città' }, nfd)).toBe(true);
   });
 
   it('keeps spaces and accents in a person folder, never what Windows forbids', () => {
@@ -355,15 +369,15 @@ describe('tenantFolderPath and moduleFilePath (R494, plan 74)', () => {
   });
 
   it('writes a form as <AAAAMMGG>_<Nome>__<modulo>.docx, the contract in <anno>/Contratto', () => {
-    expect(moduleFilePath({ ...data, rentFolder: rent }, 'conferma-cauzione', today)).toBe(
-      `${rent}/2025-2026/Inquilini/Anna Prova/20261116_Anna Prova__cauzione_conferma.docx`,
+    expect(moduleFilePath(data, 'conferma-cauzione', today)).toBe(
+      `${own}/2025-2026/Inquilini/Anna Prova/20261116_Anna Prova__cauzione_conferma.docx`,
     );
     expect(
-      moduleFilePath({ ...data, folder: `${rent}/X/Inquilini/Anna` }, 'conferma-disdetta', today),
-    ).toBe(`${rent}/X/Inquilini/Anna/20261116_Anna Prova__conferma_disdetta.docx`);
-    expect(
-      moduleFilePath({ ...data, rentFolder: rent, folder: 'altrove' }, 'contratto', today),
-    ).toBe(`${rent}/2025-2026/Contratto/20261116_Anna Prova__contratto.docx`);
+      moduleFilePath({ ...data, folder: `${own}/X/Inquilini/Anna` }, 'conferma-disdetta', today),
+    ).toBe(`${own}/X/Inquilini/Anna/20261116_Anna Prova__conferma_disdetta.docx`);
+    expect(moduleFilePath({ ...data, folder: 'altrove' }, 'contratto', today)).toBe(
+      `${own}/2025-2026/Contratto/20261116_Anna Prova__contratto.docx`,
+    );
   });
 
   it('reads back both styles of file name', () => {

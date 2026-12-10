@@ -766,7 +766,7 @@ export function excelText(result: DocumentResult): ActionOutcome {
 }
 
 /**
- * «Esporta Excel»: the tenants' file of the period where a new one goes (plan 78); one already
+ * «Esporta Excel»: the tenants' file of the period in Robin's own folder (plan 94); one already
  * there is kept in `_app/excel_versioni` before the new one takes its place (plan 90).
  */
 export async function exportExcel(
@@ -774,23 +774,12 @@ export async function exportExcel(
   input: { apartmentId: string; period: { label: string; from: YearMonth }; today: ISODate },
 ): Promise<ActionOutcome> {
   const { apartmentId, period, today } = input;
-  let path: string | undefined;
-  try {
-    const apartment = (await loadAll(io.store, 'apartment', ApartmentSchema)).records.find(
-      (a) => a.id === apartmentId,
-    );
-    path = apartment && (await excelPlace(io.store, apartment, period)).target;
-  } catch {
-    // Never write at Robin's old place when the owners' folder cannot be read.
-    return { ok: false, text: "Non è stato possibile creare l'Excel." };
-  }
   return excelText(
     await writeConguaglioExcel(io.store, {
       apartmentId,
       periodLabel: period.label,
       today,
       at: localStamp(io.clock()),
-      ...(path === undefined ? {} : { path }),
     }),
   );
 }

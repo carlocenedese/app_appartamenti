@@ -162,7 +162,7 @@ describe('moduleCommand (plan 26)', () => {
       '87139f3bb07240ef18d1b88a3eb72aa4f3d50a76f86e1443f5d2ee84e0ce126b',
     );
     expect(result.path).toBe(
-      'Casa-Nord/2025-2026/Inquilini/Anna Prova/20261116_Anna Prova__promessa.docx',
+      'Casa-Nord/Contratti/2025-2026/Inquilini/Anna Prova/20261116_Anna Prova__promessa.docx',
     );
     expect(result.body).toEqual({
       status: 'written',

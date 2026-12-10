@@ -1,5 +1,6 @@
 mod move_pdf;
 mod open_file;
+mod pick_pdfs;
 mod python_reader;
 
 use python_reader::ReadError;
@@ -171,12 +172,39 @@ async fn move_pdf(
     .map_err(|error| error.to_value())
 }
 
+/// «Importa da un'altra cartella» (plan 94): the system dialog for several PDFs, shown from Rust so
+/// nothing picked enters the file scope or persisted-scope; an empty body when nothing is picked,
+/// else the names and bytes of `pick_pdfs::encode_picked`. No path goes back.
+#[tauri::command]
+async fn pick_pdfs(app: tauri::AppHandle) -> Result<tauri::ipc::Response, serde_json::Value> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        let picked = app
+            .dialog()
+            .file()
+            .add_filter("PDF", &["pdf"])
+            .blocking_pick_files()
+            .unwrap_or_default();
+        let paths: Vec<_> = picked
+            .into_iter()
+            .filter_map(|p| p.into_path().ok())
+            .collect();
+        tauri::ipc::Response::new(if paths.is_empty() {
+            Vec::new()
+        } else {
+            pick_pdfs::encode_picked(&paths, pick_pdfs::MAX_PDF_BYTES, pick_pdfs::MAX_TOTAL_BYTES)
+        })
+    })
+    .await
+    .map_err(|_| ReadError::Internal.to_value())
+}
+
 /// Starts the window. The folder dialog adds the picked folder to the file plugin's scope at
 /// runtime and persisted-scope restores it after a restart (docs/rules/disco-app.md); it is
 /// registered after the file plugin, whose scope it reads at setup. The updater checks for a new
 /// version (the app's only network call) and the process plugin restarts after installing it.
-/// `read_bill_pdf` (plan 23), `read_statement_table` (plan 71), `read_file_text` (plan 76) and
-/// `open_path` (plan 79) and `move_pdf` (plan 80) are the app's own commands.
+/// `read_bill_pdf` (plan 23), `read_statement_table` (plan 71), `read_file_text` (plan 76),
+/// `open_path` (plan 79), `move_pdf` (plan 80) and `pick_pdfs` (plan 94) are its own commands.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -190,7 +218,8 @@ pub fn run() {
             read_statement_table,
             read_file_text,
             open_path,
-            move_pdf
+            move_pdf,
+            pick_pdfs
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

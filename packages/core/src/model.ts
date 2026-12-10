@@ -495,9 +495,9 @@ export type TenantFolder = z.infer<typeof TenantFolderSchema>;
  */
 export const ModuleTemplateSchema = RecordBaseSchema.extend({
   templates: z.partialRecord(z.enum(MODULE_KIND_VALUES), NonEmptyString),
-  /** Where the owners keep the rents of the apartment, chosen once (plan 74). */
+  /** Plan 74: the owners' rent folder. Kept so old data loads; unread since plan 94. */
   rentFolder: NonEmptyString.optional(),
-  /** Where the owners keep the bills of the apartment, chosen once (plan 78). */
+  /** Plan 78: the owners' bills folder. Kept so old data loads; unread since plan 94. */
   billsFolder: NonEmptyString.optional(),
 }).meta({
   description:
@@ -591,7 +591,7 @@ export const BillSchema = RecordBaseSchema.extend({
   filePath: NonEmptyString.optional(),
   /** F9 c: the PDF's name before the app filed it, for the undo. */
   originalName: OriginalFileNameSchema.optional(),
-  /** Plan 78: the base folder from the group's folder; `filePath` is relative to it. */
+  /** Plan 78: the base folder (of the owners), `filePath` relative to it; none since plan 94. */
   folder: NonEmptyString.optional(),
   /** Plan 78: the `Da_smistare` folder the file came from. */
   inbox: NonEmptyString.optional(),

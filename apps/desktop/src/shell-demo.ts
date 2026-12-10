@@ -72,12 +72,7 @@ import {
 import { renderBills } from './bills';
 import { billsAdd, pickAndLink } from './bill-add';
 import { addBill, linkPdf } from './bill-add-data';
-import {
-  billsFolderChoices,
-  billsFolderOf,
-  chooseBillsFolder,
-  inboxToOpen,
-} from './bills-folder-data';
+import { inboxToOpen } from './bills-folder-data';
 import type { BillsState } from './bills';
 import { loadBillsData, loadChosenBills, outOfPeriods } from './bills-data';
 import { renderSettlement } from './settlement';
@@ -137,14 +132,7 @@ import {
 import { apartmentEditPanel, tenantAddPanel, tenantEditPanel } from './apartment-new';
 import { depositStatement, loadTakeover, registerTakeover } from './takeover-data';
 import { loadTenantPage } from './tenant-data';
-import {
-  chooseRentFolder,
-  ensureNewFolders,
-  ensureTenantFolder,
-  markSigned,
-  rentFolderChoices,
-  stayFolder,
-} from './tenant-folder-data';
+import { ensureNewFolders, ensureTenantFolder, markSigned, stayFolder } from './tenant-folder-data';
 import {
   dismissFile,
   lookAtFolder,
@@ -154,7 +142,6 @@ import {
 } from './folder-files-data';
 import type { FormLine } from './folder-files-data';
 import type { FileTextBackend } from './file-text-tauri';
-import type { RentFolderActions } from './rent-folder';
 import { readOnce } from './read-cache';
 import type { TenantPageData } from './tenant-data';
 import type { TenantsData } from './tenants-data';
@@ -904,6 +891,14 @@ export async function showShellDemo(): Promise<void> {
         ...(data?.userName === undefined ? {} : { userName: data.userName }),
         state: home,
         ...(recent === undefined ? {} : { recent }),
+        ...(firstStart
+          ? {
+              firstBills: (data?.apartments ?? []).flatMap((a) => {
+                const run = importInto(a.id, () => undefined);
+                return run === undefined ? [] : [{ name: a.name, import: run }];
+              }),
+            }
+          : {}),
       });
     } else if (route.page === 'appartamenti') {
       const io = settlementIo;
@@ -1149,8 +1144,30 @@ export async function showShellDemo(): Promise<void> {
     return io === undefined || by === undefined ? undefined : () => opened(by.open(io.store, path));
   };
 
-  // «Bollette»: the settlement period in course of the dashboard (R316), read each time, with
-  // the «Cartella delle bollette» (plan 78) when the folder is open.
+  // «Importa da un’altra cartella» (plan 94): inside the app only. The PDFs picked are copied into
+  // the Da_smistare of the apartment and read as when Robin opens; nothing of the pick is kept.
+  const importInto = (apartmentId: string, after: () => void): (() => void) | undefined => {
+    const io = settlementIo;
+    const apartment = data?.apartments.find((a) => a.id === apartmentId);
+    if (io === undefined || opener === undefined || apartment === undefined) return undefined;
+    return () => {
+      void (async () => {
+        const picked = await (await import('./pdf-pick-tauri')).pickPdfs();
+        if (picked === null) return;
+        const { importMessage, importPdfs } = await import('./import-pdfs-data');
+        const report = await importPdfs(io.store, apartment, picked.files);
+        const read = report.copied > 0 ? await scan() : undefined;
+        const said = read === undefined ? undefined : inboxMessage(read);
+        toast([importMessage(report, picked.unreadable), said ?? ''].join(' ').trim());
+        load();
+        after();
+      })().catch(() => {
+        toast('Non è stato possibile importare i file. Riprova tra poco.');
+      });
+    };
+  };
+
+  // «Bollette»: the settlement period in course of the dashboard (R316), read each time.
   let billsTurn = 0;
   // «Bollette»: the period chosen for each apartment while Robin is open (plan 87, addendum).
   const billsPeriod = new Map<string, string>();
@@ -1160,32 +1177,21 @@ export async function showShellDemo(): Promise<void> {
     const mine = (billsTurn += 1);
     const io = settlementIo;
     const reload = (): void => showBills(outlet, apartmentId);
-    // A folder that cannot be read leaves the field out rather than offering a new choice.
-    const where =
-      io === undefined
-        ? Promise.resolve(null)
-        : billsFolderOf(io.store, apartmentId).catch(() => null);
     // The Da_smistare to open (plan 79): only inside the app, only one that is there.
     const name = data?.apartments.find((a) => a.id === apartmentId)?.name;
     const inbox =
       io === undefined || opener === undefined || name === undefined
         ? Promise.resolve(undefined)
-        : inboxToOpen(io.store, { id: apartmentId, name }).catch(() => undefined);
+        : inboxToOpen(io.store, { name }).catch(() => undefined);
     const draw = (state: BillsState): void => {
-      void Promise.all([where, inbox]).then(([found, inboxPath]) => {
+      void inbox.then((inboxPath) => {
         if (mine !== billsTurn || !outlet.isConnected) return;
-        const folder =
-          found === null
-            ? undefined
-            : pickFolderActions('bills', apartmentId, found?.path, reload, found?.there === false);
-        // «Apri» on the bills folder chosen, when it is on the disk.
-        const open = found?.there === true ? openAt(found.path) : undefined;
         // «Documento» (plan 80): only the PDF Robin filed, checked by its hash (R502).
         const by = opener;
         renderBills(
           outlet,
           state,
-          folder === undefined || open === undefined ? folder : { ...folder, open },
+          importInto(apartmentId, reload),
           inboxPath === undefined ? undefined : openAt(inboxPath),
           io === undefined || by === undefined
             ? undefined
@@ -1465,6 +1471,9 @@ export async function showShellDemo(): Promise<void> {
                     : {
                         folder: {
                           ...(folder.path === undefined ? {} : { path: folder.path }),
+                          ...(folder.ownersPath === undefined
+                            ? {}
+                            : { ownersPath: folder.ownersPath }),
                           forms: folder.forms,
                           ...(folder.unreachable === true ? { unreachable: true } : {}),
                           markSigned: (kind, on) =>
@@ -1476,15 +1485,6 @@ export async function showShellDemo(): Promise<void> {
                             ),
                           files: fileFixActions(io, folder.tenancyId, unknown),
                           make: () => ensureTenantFolder(io, folder.tenancyId),
-                          ...((): { rent?: RentFolderActions } => {
-                            const rent = pickFolderActions(
-                              'rent',
-                              apartmentId,
-                              folder.rentFolder,
-                              () => load(),
-                            );
-                            return rent === undefined ? {} : { rent };
-                          })(),
                           prepare: () => {
                             moduleToOpen = {
                               apartmentId,
@@ -1595,7 +1595,6 @@ export async function showShellDemo(): Promise<void> {
                       periodLabel: view.label,
                       owners,
                       today: now().today as ISODate,
-                      ...(owners ? {} : { path: view.files.find((f) => !f.owners)?.target }),
                     }),
               // «Apri» (plan 79): inside the app only.
               ...(opener === undefined ? {} : { open: (path: string) => openAt(path)?.() }),
@@ -1620,37 +1619,6 @@ export async function showShellDemo(): Promise<void> {
       },
       () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
     );
-  };
-
-  // «Cartella degli affitti» of an apartment (plan 74), on the tenant card and in «Moduli»;
-  // «Cartella delle bollette» (plan 78) on «Bollette».
-  const pickFolderActions = (
-    kind: 'rent' | 'bills',
-    apartmentId: string,
-    current: string | undefined,
-    reload: () => void,
-    missing = false,
-  ): RentFolderActions | undefined => {
-    const io = settlementIo;
-    if (io === undefined) return undefined;
-    return {
-      ...(current === undefined ? {} : { current }),
-      ...(missing ? { missing: true as const } : {}),
-      choices: () => (kind === 'rent' ? rentFolderChoices : billsFolderChoices)(io.store),
-      choose: (path) =>
-        (kind === 'rent' ? chooseRentFolder : chooseBillsFolder)(io, apartmentId, path),
-      ...(onDisk
-        ? {
-            pick: async () => {
-              const { pickFolder } = await import('./tauri-store');
-              const picked = await pickFolder();
-              return picked === null ? undefined : (io.store.relativePath(picked) ?? '');
-            },
-          }
-        : {}),
-      toast,
-      reload,
-    };
   };
 
   // «Prepara il modulo» on the page of a tenant: the form to open when «Moduli» is drawn (R494).
@@ -1689,12 +1657,6 @@ export async function showShellDemo(): Promise<void> {
                   : createModule(io, choice, values, today()),
               toast,
               reload: (kind) => showModules(outlet, apartmentId, kind),
-              ...((): { rent?: RentFolderActions } => {
-                const rent = pickFolderActions('rent', apartmentId, result.view.rentFolder, () =>
-                  showModules(outlet, apartmentId),
-                );
-                return rent === undefined ? {} : { rent };
-              })(),
             },
           });
         }
@@ -2435,6 +2397,8 @@ export async function showShellDemo(): Promise<void> {
   // When the folder was last read whole, for the error of the Home (plan 85): this visit only.
   let lastLoaded: string | undefined;
   let recent: RecentOperation[] | undefined;
+  // Plan 94: no bill in the group yet (inside the app only).
+  let firstStart = false;
   // True while the data are being read again: the drawings of «Da rivedere» in between keep
   // the intent of the last action (see `afterAction`).
   let loading = false;
@@ -2475,6 +2439,19 @@ export async function showShellDemo(): Promise<void> {
       .then((latest) => {
         if (turn !== loads) return;
         recent = latest;
+        if (parseRoute(location.hash).page === 'home') redraw();
+      });
+    // Plan 94: the first start, no bill yet: the Home offers to import those of the year.
+    const io = settlementIo;
+    void (
+      io === undefined || opener === undefined
+        ? Promise.resolve(false)
+        : import('./import-pdfs-data').then((m) => m.noBillsYet(io.store))
+    )
+      .catch(() => false)
+      .then((none) => {
+        if (turn !== loads || none === firstStart) return;
+        firstStart = none;
         if (parseRoute(location.hash).page === 'home') redraw();
       });
     // Whatever the folder threw counts as unreachable; no detail is shown or logged, it may hold

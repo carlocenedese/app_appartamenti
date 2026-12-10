@@ -1,26 +1,26 @@
 /**
- * The folder of a stay (plan 73, R494): `<Appartamento>/<annualità>/Inquilini/<Inquilino>`, made
- * on the disk and remembered in a `tenantFolder` record, so a renamed tenant keeps it. Making a
- * folder is not in the journal and Robin never deletes: an undo leaves the empty folder.
+ * The folder of a stay (plan 73, R494): `<Appartamento>/Contratti/<annualità>/Inquilini/
+ * <Inquilino>` (plan 94: always in Robin's own folder of the apartment), made on the disk and
+ * remembered in a `tenantFolder` record, so a renamed tenant keeps it. Making a folder is not in the
+ * journal and Robin never deletes: an undo leaves the empty folder. A folder remembered in a folder
+ * of the owners before plan 94 is never read or written again (`inApartmentFolder`).
  */
 import {
   ApartmentSchema,
   ContractSchema,
-  ModuleTemplateSchema,
   TenancySchema,
   TenantFolderSchema,
   TenantSchema,
+  inApartmentFolder,
   isArchived,
   isFileAccessError,
+  leaseYearPath,
   loadAll,
-  leaseYearFolder,
   moduleFileOf,
-  personFolder,
-  saveRentFolder,
+  tenantFolderPath,
 } from '@bollette/core';
 import type {
   Apartment,
-  FolderWriteResult,
   ISODate,
   ModuleKind,
   Store,
@@ -41,54 +41,8 @@ import type { ActionOutcome, SettlementIo } from './settlement-data';
 const NO_NAME =
   'Il nome dell’inquilino non ha lettere né cifre: Robin non sa come chiamare la cartella.';
 const BLOCKED = 'Al posto della cartella c’è un file: spostalo, poi riprova.';
-const NO_RENT = 'Scegli prima la cartella degli affitti di questo appartamento.';
 const OUT_OF_REACH =
   'Robin non può scrivere nella cartella: controlla che Dropbox sia raggiungibile.';
-
-/** «Inquilini», «01.Inquilini», «01 . inquilini». */
-const INQUILINI = /^(\d+\s*\.\s*)?inquilini$/i;
-/** The names of the folders that hold the rents: «04.Affitti e contratti», «03.Contratti». */
-const RENT = /affitt|contratt/i;
-
-/** Where the owners keep the rents of an apartment (plan 74), if chosen. */
-async function rentFolderOf(store: Store, apartmentId: string): Promise<string | undefined> {
-  return (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records.find(
-    (t) => t.id === apartmentId,
-  )?.rentFolder;
-}
-
-/** The one folder in `dir` that passes `test`; none, or two (a guess), give `undefined`. */
-async function onlyFolder(
-  store: SettlementIo['store'],
-  dir: string,
-  test: (name: string) => boolean,
-): Promise<string | undefined> {
-  const found = (await store.listFolders(dir).catch(() => [])).filter(test);
-  return found.length === 1 ? found[0] : undefined;
-}
-
-/**
- * The folders of the group whose name passes `test` (plans 74 and 78): at the top or one level
- * down. Robin's own `_app` and hidden folders are left out.
- */
-export async function folderChoices(
-  store: Pick<SettlementIo['store'], 'listFolders'>,
-  test: RegExp,
-): Promise<string[]> {
-  const out: string[] = [];
-  for (const top of await store.listFolders('').catch(() => [])) {
-    if (top.startsWith('_') || top.startsWith('.')) continue;
-    if (test.test(top)) out.push(top);
-    for (const sub of await store.listFolders(top).catch(() => [])) {
-      if (test.test(sub)) out.push(`${top}/${sub}`);
-    }
-  }
-  return out;
-}
-
-/** The folders that may hold the rents (plan 74): «affitt» or «contratt» in the name. */
-export const rentFolderChoices = (store: SettlementIo['store']): Promise<string[]> =>
-  folderChoices(store, RENT);
 
 /** `path` is a folder on the disk; a reading that fails counts as not there. */
 export const folderThere = (
@@ -102,77 +56,42 @@ export const folderThere = (
     .catch(() => false);
 };
 
-/** Remembers a folder of the group with `save`, if it is there; `label` names it on success. */
-export async function chooseFolder(
-  { store }: SettlementIo,
-  path: string,
-  save: () => Promise<FolderWriteResult>,
-  label: string,
-): Promise<ActionOutcome> {
-  if (path !== '' && !(await folderThere(store, path))) {
-    return { ok: false, text: 'Questa cartella non c’è: scegline una che esiste nel gruppo.' };
-  }
-  const saved = await save();
-  if (saved.status === 'refused') {
-    return {
-      ok: false,
-      text:
-        saved.reason === 'bad-path'
-          ? 'Questa cartella non si può usare: scegline una dentro la cartella del gruppo.'
-          : 'La cartella va controllata: per ora non si può scrivere.',
-    };
-  }
-  return { ok: true, text: `${label}: ${path}.` };
-}
-
-/** Remembers where the owners keep the rents of the apartment (plan 74). */
-export function chooseRentFolder(
-  io: SettlementIo,
-  apartmentId: string,
-  path: string,
-): Promise<ActionOutcome> {
-  const { store, profileId, clock, newId } = io;
-  return chooseFolder(
-    io,
-    path,
-    () => saveRentFolder(store, { apartmentId, path }, profileId, clock, newId),
-    'Cartella degli affitti',
+/** The live apartments by id, for `inApartmentFolder`. */
+async function apartmentsById(store: Store): Promise<Map<string, Apartment>> {
+  return new Map(
+    (await loadAll(store, 'apartment', ApartmentSchema)).records.map((a) => [a.id, a] as const),
   );
 }
 
 /**
  * Makes the folder of the live stay `tenancyId` and remembers it; a folder already remembered is
  * made again if it is not on the disk. A name another tenant's folder already has gets `-2`, `-3`.
+ * Plan 94: one remembered in a folder of the owners is left there and a new one is made.
  */
 export async function ensureTenantFolder(
   io: SettlementIo,
   tenancyId: string,
 ): Promise<ActionOutcome & { path?: string }> {
   const { store } = io;
-  const stay = (await loadAll(store, 'tenancy', TenancySchema)).records.find(
-    (t) => t.id === tenancyId,
+  const tenancies = new Map(
+    (await loadAll(store, 'tenancy', TenancySchema)).records.map((t) => [t.id, t] as const),
   );
-  if (stay === undefined)
+  const stay = tenancies.get(tenancyId);
+  const apartment = stay && (await apartmentsById(store)).get(stay.apartmentId);
+  if (stay === undefined || apartment === undefined) {
     return { ok: false, text: 'Questa presenza non c’è più: ricarica la pagina.' };
+  }
   const folders = (await loadAll(store, 'tenantFolder', TenantFolderSchema)).records;
   let path = folders.find((f) => f.id === tenancyId)?.path;
-  if (path === undefined) {
-    const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
-      (a) => a.id === stay.apartmentId,
-    );
+  if (path === undefined || !inApartmentFolder(apartment, path)) {
     const tenant = (await loadAll(store, 'tenant', TenantSchema)).records.find(
       (t) => t.id === stay.tenantId,
     );
-    if (apartment === undefined || tenant === undefined) {
+    if (tenant === undefined) {
       return { ok: false, text: 'Questa presenza non c’è più: ricarica la pagina.' };
     }
-    const rent = await rentFolderOf(store, stay.apartmentId);
-    if (rent === undefined) return { ok: false, text: NO_RENT };
-    const person = personFolder(tenant.name);
-    if (person === '') return { ok: false, text: NO_NAME };
-    const tenancies = new Map(
-      (await loadAll(store, 'tenancy', TenancySchema)).records.map((t) => [t.id, t] as const),
-    );
+    const base = tenantFolderPath(apartment, stay, tenant);
+    if (base === undefined) return { ok: false, text: NO_NAME };
     // Another person with a name that gives the same folder: a number after it.
     const taken = (candidate: string): boolean =>
       folders.some(
@@ -180,17 +99,7 @@ export async function ensureTenantFolder(
           f.path.toLocaleLowerCase('it') === candidate.toLocaleLowerCase('it') &&
           tenancies.get(f.id)?.tenantId !== stay.tenantId,
       );
-    // The owners' folders already there: «01.Inquilini», «<Nome Cognome>_new».
-    const year = `${rent}/${leaseYearFolder(apartment, stay.from)}`;
-    const people = `${year}/${(await onlyFolder(store, year, (n) => INQUILINI.test(n))) ?? 'Inquilini'}`;
-    const key = person.toLocaleLowerCase('it');
-    const own = await onlyFolder(store, people, (n) => {
-      const name = n.toLocaleLowerCase('it');
-      // «<Nome>», «<Nome>_new», «<Nome> (2025)»: a space and another word is another person.
-      return name.startsWith(key) && /^($|[_\-.(]| \()/.test(name.slice(key.length));
-    });
-    const base = `${people}/${person}`;
-    path = own !== undefined && !taken(`${people}/${own}`) ? `${people}/${own}` : base;
+    path = base;
     for (let n = 2; taken(path); n += 1) path = `${base}-${String(n)}`;
   }
   let made;
@@ -231,9 +140,6 @@ export async function ensureNewFolders(
     const stays = (await loadAll(io.store, 'tenancy', TenancySchema)).records.filter(
       (t) => t.apartmentId === apartmentId && !have.has(t.id) && current(t, month),
     );
-    if (stays.length > 0 && (await rentFolderOf(io.store, apartmentId)) === undefined) {
-      return 'Le cartelle degli inquilini non sono state create: scegli la cartella degli affitti dalla scheda di un inquilino.';
-    }
     let failed = 0;
     for (const stay of stays) if (!(await ensureTenantFolder(io, stay.id)).ok) failed += 1;
     return failed === 0
@@ -247,12 +153,12 @@ export async function ensureNewFolders(
 /** The folder of the latest stay of a tenant in an apartment, for its page. */
 export interface StayFolder {
   tenancyId: string;
-  /** Absent: Robin has not made it yet. */
+  /** Absent: Robin has not made it yet (or, plan 94, it is in a folder of the owners). */
   path?: string;
+  /** Plan 94: the folder remembered before in a folder of the owners, never read again. */
+  ownersPath?: string;
   /** Part of a takeover: the form is «Subentro e cauzione». */
   takeover: boolean;
-  /** Where the owners keep the rents of the apartment (plan 74); absent: to choose. */
-  rentFolder?: string;
   /** The latest form of each kind in the folder, with its signed copy (plan 76). */
   forms: FormLine[];
   /** The folder is not on the disk or cannot be read now: its forms are unknown (plan 76). */
@@ -268,22 +174,23 @@ export async function stayFolder(
     .filter((t) => t.apartmentId === apartmentId && t.tenantId === tenantId)
     .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
     .at(-1);
-  if (stay === undefined) return undefined;
+  const apartment = (await apartmentsById(store)).get(apartmentId);
+  if (stay === undefined || apartment === undefined) return undefined;
   const record = (await loadAll(store, 'tenantFolder', TenantFolderSchema)).records.find(
     (f) => f.id === stay.id,
   );
   const takeover = (await loadAll(store, 'contract', ContractSchema)).records.some((c) =>
     (c.takeovers ?? []).some((t) => t.inTenancyId === stay.id),
   );
-  const rentFolder = await rentFolderOf(store, apartmentId);
-  const rent = rentFolder === undefined ? {} : { rentFolder };
-  if (record === undefined) return { tenancyId: stay.id, takeover, ...rent, forms: [] };
+  if (record === undefined) return { tenancyId: stay.id, takeover, forms: [] };
+  if (!inApartmentFolder(apartment, record.path)) {
+    return { tenancyId: stay.id, ownersPath: record.path, takeover, forms: [] };
+  }
   const names = await namesOnDisk(store, record.path);
   return {
     tenancyId: stay.id,
     path: record.path,
     takeover,
-    ...rent,
     forms: names === undefined ? [] : formLines(names, record),
     ...(names === undefined ? { unreachable: true as const } : {}),
   };
@@ -296,6 +203,7 @@ async function foldersInCourse(
   apartmentId?: string,
 ): Promise<{ stay: Tenancy; record: TenantFolder; names: string[] }[]> {
   const folders = (await loadAll(store, 'tenantFolder', TenantFolderSchema)).records;
+  const apartments = await apartmentsById(store);
   const stays = (await loadAll(store, 'tenancy', TenancySchema)).records.filter(
     (t) =>
       t.deleted !== true &&
@@ -306,7 +214,10 @@ async function foldersInCourse(
   const out = [];
   for (const stay of stays) {
     const record = folders.find((f) => f.id === stay.id && f.deleted !== true);
-    if (record === undefined) continue;
+    const apartment = apartments.get(stay.apartmentId);
+    // Plan 94: a folder in a folder of the owners counts as none.
+    if (record === undefined || apartment === undefined) continue;
+    if (!inApartmentFolder(apartment, record.path)) continue;
     // A folder out of reach shows as empty: no warning from it (plan 76), the page says it.
     out.push({ stay, record, names: await store.list(record.path).catch(() => []) });
   }
@@ -316,8 +227,8 @@ async function foldersInCourse(
 /**
  * The stays in course in `month` with a form that asks for a signature and has no signed copy
  * (plan 75, R497; per form since plan 76): nobody ticked «Firmato ricevuto» and no signed PDF is
- * in the folder. A stay without a folder is not counted: before the rent folder is chosen, every
- * stay would be.
+ * in the folder. A stay without a folder of its own (none yet, or one of plan 94 left in the
+ * owners' folders) is not counted.
  */
 export async function unsignedStays(
   store: Store,
@@ -367,47 +278,45 @@ export async function markSigned(
 /** What the folders say of a stay (plan 82, #15): its forms, and the contract of its year. */
 export interface StayDocuments {
   forms: FormLine[];
-  /** A contract file in `<anno>/Contratto` of the rent folder; absent: not known (no rent folder, unreadable). */
+  /** A contract file in `<Appartamento>/Contratti/<anno>/Contratto`; absent: not known (unreadable). */
   contractFile?: boolean;
 }
 
 /**
  * The documents of each live stay of `stays` that has a folder Robin can read, by stay id. Read
- * only. A stay without a folder, or with one that cannot be read, is left out: nothing is said of it
- * (R497, R499).
+ * only. A stay without a folder (plan 94: or with one in a folder of the owners), or with one that
+ * cannot be read, is left out: nothing is said of it (R497, R499).
  */
 export async function stayDocuments(
   store: Store,
-  apartment: Pick<Apartment, 'id' | 'annualitaStart'>,
+  apartment: Pick<Apartment, 'id' | 'name' | 'annualitaStart'>,
   stays: readonly Tenancy[],
 ): Promise<Map<string, StayDocuments>> {
   const records = (await loadAll(store, 'tenantFolder', TenantFolderSchema)).records;
-  const rent = await rentFolderOf(store, apartment.id);
   const years = new Map<string, Promise<boolean | undefined>>();
-  const contractIn = (year: string): Promise<boolean | undefined> => {
-    const dir = `${rent ?? ''}/${year}`;
+  const contractIn = (dir: string): Promise<boolean | undefined> => {
     const found =
-      years.get(year) ??
+      years.get(dir) ??
       store.list(`${dir}/Contratto`).then(
         // A folder not there lists empty: no contract yet.
         (names) => names.some((n) => !isArchived(n) && moduleFileOf(n)?.kind === 'contratto'),
         () => undefined,
       );
-    years.set(year, found);
+    years.set(dir, found);
     return found;
   };
   const out = new Map<string, StayDocuments>();
   for (const stay of stays) {
     const record = records.find((r) => r.id === stay.id);
     if (record === undefined || stay.deleted === true) continue;
+    if (!inApartmentFolder(apartment, record.path)) continue;
     // A folder not there or not readable says nothing (R499).
     const names =
       'listFolders' in store
         ? await namesOnDisk(store as SettlementIo['store'], record.path)
         : await store.list(record.path).catch(() => undefined);
     if (names === undefined) continue;
-    const contractFile =
-      rent === undefined ? undefined : await contractIn(leaseYearFolder(apartment, stay.from));
+    const contractFile = await contractIn(leaseYearPath(apartment, stay.from));
     out.set(stay.id, {
       forms: formLines(names, record),
       ...(contractFile === undefined ? {} : { contractFile }),

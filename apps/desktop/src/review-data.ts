@@ -14,11 +14,10 @@ import {
   isArchived,
   loadAll,
   pendingDocuments,
-  undoOperation,
 } from '@bollette/core';
 import type { BillCorrections, ExtractionResult, ProposalCheck } from '@bollette/core';
-import { copyMissing, samePeriodOf } from './bill-add-data';
-import { billFiling, inboxFolders, skippedYearsText, writeCopies } from './bills-folder-data';
+import { samePeriodOf } from './bill-add-data';
+import { inboxFolder } from './bills-folder-data';
 import type { InboxStore } from './inbox';
 import { undoOf } from './settlement-data';
 import { isTari } from './review-model';
@@ -58,20 +57,20 @@ export async function loadReviewDocs(io: ReviewIo): Promise<ReviewDoc[]> {
   type Copy = { path: string; name: string; bytes: Uint8Array; apartmentId: string };
   const byHash = new Map<string, Copy[]>();
   for (const apartment of apartments) {
-    for (const inbox of await inboxFolders(store, apartment)) {
-      for (const name of await store.list(inbox)) {
-        if (!name.toLowerCase().endsWith('.pdf') || isArchived(name)) continue;
-        const path = `${inbox}/${name}`;
-        try {
-          const bytes = await store.readBytes(path);
-          const hash = await hashBytes(bytes);
-          byHash.set(hash, [
-            ...(byHash.get(hash) ?? []),
-            { path, name, bytes, apartmentId: apartment.id },
-          ]);
-        } catch {
-          // Held open or gone: its document says «not found» until it can be read.
-        }
+    // Plan 94: Robin's own Da_smistare only.
+    const inbox = inboxFolder(apartment);
+    for (const name of await store.list(inbox)) {
+      if (!name.toLowerCase().endsWith('.pdf') || isArchived(name)) continue;
+      const path = `${inbox}/${name}`;
+      try {
+        const bytes = await store.readBytes(path);
+        const hash = await hashBytes(bytes);
+        byHash.set(hash, [
+          ...(byHash.get(hash) ?? []),
+          { path, name, bytes, apartmentId: apartment.id },
+        ]);
+      } catch {
+        // Held open or gone: its document says «not found» until it can be read.
       }
     }
   }
@@ -163,8 +162,6 @@ export type ConfirmResult =
   /** The core's Italian reason (no path, no command line). */
   | { status: 'rejected'; reason: string }
   | { status: 'duplicate' | 'possible-duplicate' }
-  /** Plan 88: a copy for another lease year failed: nothing is saved, the document waits. */
-  | { status: 'not-copied' }
   | { status: 'refused' };
 
 /** «Conferma la bolletta»: registers it with the corrections, then moves its PDF (R315). */
@@ -185,18 +182,6 @@ export async function confirmDoc(
     Object.keys(input.corrections).length === 0 || isTari(doc.reading)
       ? undefined
       : input.corrections;
-  // Plan 78: filed in the bills folder, and back to the Da_smistare the PDF was in on undo.
-  const place =
-    apartment === undefined
-      ? undefined
-      : await billFiling(
-          store,
-          apartment,
-          doc.path.slice(0, doc.path.lastIndexOf('/')),
-          doc.reading,
-          corrections,
-        );
-  const filing = place && { folder: place.folder, dir: place.dir, inbox: place.inbox };
   const result = await importBill(
     store,
     {
@@ -205,7 +190,6 @@ export async function confirmDoc(
       apartmentId: input.apartmentId,
       mode: 'manual',
       ...(corrections === undefined ? {} : { corrections }),
-      ...(filing === undefined ? {} : { filing }),
     },
     io.profileId,
     io.clock,
@@ -229,21 +213,6 @@ export async function confirmDoc(
   if (pdf === undefined || bill?.fileDocument !== undefined) {
     return { status: 'saved', apartmentName, moved: false, ...said(), ...undoOf(result) };
   }
-  // Plan 88: a copy for each other lease year first; one that fails undoes it all (R505).
-  const year =
-    place === undefined || bill?.filePath === undefined
-      ? undefined
-      : await writeCopies(store, place, bill.filePath, doc.bytes, pdf.fileHash);
-  if (year !== undefined) {
-    try {
-      await undoOperation(store, result.operationId, io.profileId, io.clock, io.newId);
-      return { status: 'not-copied' };
-    } catch {
-      // Review I1: the undo failed too; the bill stays, filed as usual, the missing copy said.
-      warnings.push(`Attenzione: ${copyMissing(year)}`);
-    }
-  }
-  if (place !== undefined) warnings.push(skippedYearsText(place.skipped));
   let moved = false;
   try {
     moved = (await store.moveFiled(doc.path, pdf.filed, pdf.fileHash)) === 'moved';

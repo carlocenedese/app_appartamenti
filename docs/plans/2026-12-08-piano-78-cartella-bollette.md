@@ -1,5 +1,8 @@
 # Piano 78: bollette, Excel e `Da_smistare` nella cartella bollette dei proprietari
 
+> **Superato dal piano 94 (R521, risposta B di user1 del 10 dicembre 2026):** Robin non legge e non scrive più nelle cartelle dei proprietari; i campi `billsFolder` e `rentFolder` restano nei dati vecchi ma non si usano. Le bollette si importano da un'altra cartella scelta ogni volta («Importa da un'altra cartella»), con una copia in `Da_smistare`.
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** con una «Cartella delle bollette» scelta una volta per appartamento (scheda Bollette), Robin archivia i PDF delle bollette nella cartella dell'annualità dei proprietari (e in quella del tipo, se c'è già), legge `Da_smistare` dentro quella cartella oltre alla vecchia, e scrive l'Excel del conguaglio nella cartella dell'annualità.

@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ContractSchema, loadAll, readJournal, saveContract } from '@bollette/core';
+import { ContractSchema, loadAll, readJournal, recordPath, saveContract } from '@bollette/core';
 import type { Cents, YearMonth } from '@bollette/core';
 import { createApartment } from '../src/apartment-new-data';
-import { chooseRentFolder } from '../src/tenant-folder-data';
 import { registrationLines, saveRegistration } from '../src/registration-data';
 import { cachedText } from '../src/folder-files-data';
 import type { FileText, FileTextBackend } from '../src/file-text-tauri';
@@ -25,12 +24,13 @@ const io = (t: TrialFolder) => ({
   clock: t.clock,
   newId: t.newId,
 });
-const R = 'Casa reg [user1]/04.Affitti e contratti';
+// Plan 94: the receipt is looked for in Robin's own folder of the apartment.
+const R = 'Casa-reg/Contratti';
 const Y = `${R}/2026-2027`;
 const bytes = new Uint8Array([1]);
 const period = { from: '2026-10' as YearMonth, to: '2027-09' as YearMonth };
 
-async function setup(opts: { rentFolder?: boolean; registered?: boolean } = {}) {
+async function setup(opts: { registered?: boolean } = {}) {
   const t = await openTrialFolder();
   await createApartment(io(t), {
     name: 'Casa reg',
@@ -59,10 +59,7 @@ async function setup(opts: { rentFolder?: boolean; registered?: boolean } = {}) 
     (c) => !c.apartmentId.startsWith('demo'),
   );
   if (contract === undefined) throw new Error('no contract');
-  if (opts.rentFolder !== false) {
-    await t.store.makeFolder(R);
-    await chooseRentFolder(io(t), contract.apartmentId, R);
-  }
+  await t.store.makeFolder(R);
   if (opts.registered === true) {
     const data = Object.fromEntries(
       Object.entries(contract).filter(
@@ -216,27 +213,21 @@ describe('registration lines (plan 77)', () => {
     expect(lines[0]?.found?.file).toBe('a6.pdf');
   });
 
-  it('no rent folder: marked, nothing read; folder missing on disk: no found, no throw', async () => {
-    const none = await setup({ rentFolder: false });
-    const a = fake({});
-    const [line] = await registrationLines(
-      io(none.t),
-      a.backend,
-      none.contract.apartmentId,
-      period,
-    );
-    expect(line?.noRentFolder).toBe(true);
+  it("never reads the owners' rent folder of old data; a missing folder: no found, no throw", async () => {
+    const { t, contract } = await setup();
+    const OLD = 'Casa reg [user1]/04.Affitti e contratti';
+    await t.store.writeNewFile(`${OLD}/2026-2027/ricevuta.pdf`, bytes);
+    await t.store.writeJsonAtomic(recordPath('moduleTemplate', contract.apartmentId), {
+      id: contract.apartmentId,
+      v: 1,
+      rev: 1,
+      templates: {},
+      rentFolder: OLD,
+    });
+    const a = fake({ 'ricevuta.pdf': pdf });
+    const [line] = await registrationLines(io(t), a.backend, contract.apartmentId, period);
+    expect(line?.found).toBeUndefined();
     expect(a.read).not.toHaveBeenCalled();
-
-    const gone = await setup();
-    const [missing] = await registrationLines(
-      io(gone.t),
-      fake({}).backend,
-      gone.contract.apartmentId,
-      period,
-    );
-    expect(missing?.found).toBeUndefined();
-    expect(missing?.noRentFolder).toBeUndefined();
   });
 
   it('a contract outside the period is not listed', async () => {

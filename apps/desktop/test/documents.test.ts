@@ -336,16 +336,6 @@ describe('the Excel files from the app (plan 26)', () => {
     expect(file(path)).toBe(now);
   });
 
-  it('plan 90 (M4): never replaces a file by that name in another folder', async () => {
-    const other = 'Altro/Conguaglio_Nord_2026-27.xlsx';
-    fs.put(`${ROOT}/${other}`, 'mio');
-    expect(await writeConguaglioExcel(store, { ...query, path: other })).toEqual({
-      status: 'rejected',
-      reason: 'file-exists',
-    });
-    expect(new TextDecoder().decode(file(other))).toBe('mio');
-  });
-
   it('plan 90 (M5): the local time of the clock, safe in a name', () => {
     expect(localStamp('2026-12-09T10:11:12.345Z')).toMatch(/^2026-12-(?:09|10)_\d{2}-11-12-345$/);
     expect(localStamp('non una data')).toBe('non una data');
@@ -493,7 +483,8 @@ describe('writeModulo (plan 26)', () => {
   });
 
   it('fills a deflated template with the bytes of the command line', async () => {
-    const path = 'Casa-Nord/2025-2026/Inquilini/Anna Prova/20261116_Anna Prova__promessa.docx';
+    const path =
+      'Casa-Nord/Contratti/2025-2026/Inquilini/Anna Prova/20261116_Anna Prova__promessa.docx';
     expect(await writeModulo(store, args)).toEqual({
       status: 'written',
       path,

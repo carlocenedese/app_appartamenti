@@ -23,6 +23,14 @@ dall'ambito del plugin fs (`FsExt::try_fs_scope()` e `is_allowed`), cioè dentro
 il file scelto con la finestra «Importa estratto conto» entra nell'ambito dal dialog e, con persisted-scope, ci resta anche dopo un riavvio (solo quel file, non la sua cartella; l'app lo legge e basta). Il comando accetta solo un `.xlsx`. Senza
 `AppManifest` in `build.rs` non hanno voci nei permessi.
 
+Importare PDF da un'altra cartella (piano 94, R521): il comando proprio `pick_pdfs` apre da Rust la
+finestra del sistema per più PDF (`DialogExt`, `blocking_pick_files`), legge ogni file scelto (al
+massimo 30 MB, 200 MB in tutto, solo se comincia con `%PDF-`) e dà alla finestra solo nome e byte, in un corpo binario (`tauri::ipc::Response`). Il dialogo
+aperto da Rust non aggiunge niente all'ambito del plugin fs, quindi persisted-scope non salva
+nessun percorso: la cartella scelta serve una volta e non resta da nessuna parte (dati,
+impostazioni, registro, log). Non scrive, non sposta e non cancella; la copia in `Da_smistare` la
+fa la finestra con `writeNewFile`, mai sopra un altro file. Nessun permesso nuovo.
+
 Aprire con l'app del sistema (piano 79, R503): il comando proprio `open_path` controlla il percorso
 come `read_bill_pdf` (assoluto, esiste, link risolti, dentro l'ambito del plugin fs) e accetta solo
 un `.pdf`, un `.xlsx` o una cartella che non è un pacchetto di macOS (ha `Contents/Info.plist`,

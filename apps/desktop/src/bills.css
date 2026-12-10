@@ -3,9 +3,11 @@
  * movements.css, the «i» of «Stato» from apartments.css. Loaded only with the frame.
  */
 
-/* «Apri la cartella Da_smistare» (plan 79): the panel's own gap separates it. */
+/* «Apri la cartella Da_smistare» (plan 79): the panel's own gap separates it. Also the import
+   buttons of the Home at the first start (plan 94), one per apartment. */
 .bills-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--spazio-12);
 }
 

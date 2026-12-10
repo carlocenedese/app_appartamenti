@@ -4,7 +4,7 @@ import {
   MODULE_KINDS,
   TenancySchema,
   loadAll,
-  saveRentFolder,
+  recordPath,
   starterDocx,
 } from '@bollette/core';
 import type { ISODate } from '@bollette/core';
@@ -30,11 +30,18 @@ const today = DEMO_TODAY as ISODate;
 
 const RENT = 'Casa [user1]/04.Affitti e contratti';
 
-async function trial(rent = true) {
+async function trial() {
   const t = await openTrialFolder();
   const { store } = t;
-  if (rent)
-    await saveRentFolder(store, { apartmentId: FLAT, path: RENT }, t.userId, t.clock, t.newId);
+  // Plan 94: an owners' rent folder chosen before (plan 74) stays in the data, never used.
+  await store.makeFolder(RENT);
+  await store.writeJsonAtomic(recordPath('moduleTemplate', FLAT), {
+    id: FLAT,
+    v: 1,
+    rev: 1,
+    templates: {},
+    rentFolder: RENT,
+  });
   const view = async (): Promise<ModulesView> => {
     const data = await loadModulesPage(store, { apartmentId: FLAT, today });
     if (data.status !== 'loaded') throw new Error(data.status);
@@ -91,7 +98,7 @@ describe('writing a form', () => {
     expect((await createModule({ store }, c, { [ADVANCE_NOTE]: 'x' }, today)).ok).toBe(false);
     const done = await createModule({ store }, c, values, today);
     expect(done.text).toMatch(
-      /^Modulo salvato in Casa \[user1\]\/04\.Affitti e contratti\/\d{4}-\d{4}\/Inquilini\/.+__impegno_canone\.docx\.$/,
+      /^Modulo salvato in [^/[]+\/Contratti\/\d{4}-\d{4}\/Inquilini\/.+__impegno_canone\.docx\.$/,
     );
     expect((await createModule({ store }, c, values, today)).text).toContain('c’è già');
     // Said before anything is typed too.
@@ -101,12 +108,15 @@ describe('writing a form', () => {
     expect(last?.on).toBe(today);
     expect((await view()).stays.map((s) => s.tenant)).toContain(last?.tenant);
   });
-  it('writes nothing before the rent folder of the apartment is chosen (plan 74)', async () => {
-    const { store, choice } = await trial(false);
-    expect(await createModule({ store }, await choice(), {}, today)).toEqual({
-      ok: false,
-      text: 'Scegli prima la cartella degli affitti dell’appartamento.',
-    });
+  it("writes nothing in the owners' rent folder of old data (plan 94)", async () => {
+    const { store, choice } = await trial();
+    const c = await choice();
+    const result = await moduleNeeds(store, c, today);
+    if (!result.ok) throw new Error(result.text);
+    const values = Object.fromEntries([...result.needs.asked, ADVANCE_NOTE].map((f) => [f, 'x']));
+    expect((await createModule({ store }, c, values, today)).ok).toBe(true);
+    expect(await store.list(RENT)).toEqual([]);
+    expect(await store.listFolders(RENT)).toEqual([]);
   });
   it('refuses in words: a file that is no template, a field the form does not know', async () => {
     const { store, choice } = await trial();
@@ -170,7 +180,6 @@ describe('the folder and the template of an apartment (R494)', () => {
     };
     expect((await view()).templates).toEqual({});
     const [stay] = (await view()).stays;
-    await saveRentFolder(t.store, { apartmentId: FLAT, path: RENT }, t.userId, t.clock, t.newId);
     const made = await ensureTenantFolder(io, stay?.tenancyId ?? '');
     if (!made.ok || made.path === undefined) throw new Error(made.text);
     const c = {
@@ -186,7 +195,6 @@ describe('the folder and the template of an apartment (R494)', () => {
       true,
     );
     expect(written.endsWith('__impegno_canone.docx.')).toBe(true);
-    expect((await view()).rentFolder).toBe(RENT);
     expect((await view()).templates).toEqual({ 'impegno-canone': 'Modelli/impegno-canone.docx' });
     expect((await view()).forms.find((f) => f.kind === 'impegno-canone')?.last?.on).toBe(today);
   });

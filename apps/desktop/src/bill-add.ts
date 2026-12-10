@@ -147,7 +147,7 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
       el(
         'p',
         'field-help',
-        'Facoltativo: Robin ne mette una copia nella cartella delle bollette; il file scelto resta dov’è.',
+        'Facoltativo: Robin ne mette una copia nella cartella Bollette dell’appartamento; il file scelto resta dov’è.',
       ),
     );
     fields.push(wrap);

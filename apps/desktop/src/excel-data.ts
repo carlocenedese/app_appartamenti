@@ -16,8 +16,6 @@ export interface ExcelFile {
   /** Relative to the folder of the group. */
   path: string;
   exists: boolean;
-  /** Where the tenants' file is written (plan 78): the year folder of the bills folder. */
-  target?: string;
 }
 
 export interface ExcelView {
@@ -66,8 +64,6 @@ export async function writeExcel(
     periodLabel: string;
     owners: boolean;
     today: ISODate;
-    /** The tenants' file only: where to write it instead of the old place. */
-    path?: string;
   },
 ): Promise<ActionOutcome> {
   return excelText(await writeConguaglioExcel(io.store, { ...input, at: localStamp(io.clock()) }));

@@ -249,13 +249,11 @@ export async function undoBillCommand(
           (a) => a.id === filed.apartmentId,
         );
   let move: { from: string; to: string } | undefined;
-  if (filed?.filePath !== undefined && apartment !== undefined && !left) {
-    const plan = billFileMove(
-      apartment,
-      filed.filePath,
-      filed.originalName,
-      'folder' in filed ? filed : {},
-    );
+  // Plan 94: a PDF filed in a folder of the owners (`folder`, before plan 94) is never read or
+  // moved again: it stays where it is.
+  const owners = filed !== undefined && 'folder' in filed && filed.folder !== undefined;
+  if (filed?.filePath !== undefined && apartment !== undefined && !left && !owners) {
+    const plan = billFileMove(apartment, filed.filePath, filed.originalName);
     // Only the PDF itself goes back: never a file that had the name when the filing was refused.
     if (await holdsFile(store, plan.filed, fileHash)) move = { from: plan.filed, to: plan.inbox };
   }

@@ -86,16 +86,8 @@ function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => voi
     box.append(apri);
   }
   if (file.exists) {
-    // An old-place file with a new target (plan 78) is not replaced: the new one goes there (M1).
-    const moved = file.target !== undefined && file.target !== file.path;
     box.append(
-      el(
-        'p',
-        'list-detail',
-        moved
-          ? "Il nuovo va nella cartella dell'anno delle bollette; quello di prima resta dov'è."
-          : 'Rifacendolo, Robin tiene quello di prima in _app/excel_versioni.',
-      ),
+      el('p', 'list-detail', 'Rifacendolo, Robin tiene quello di prima in _app/excel_versioni.'),
     );
   }
   return box;
