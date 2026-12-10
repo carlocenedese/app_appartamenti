@@ -283,10 +283,31 @@ describe('what Storico and the alarm read of an imported annualità (plan 95)', 
         periodStart: '2023-12-01',
         periodEnd: '2024-01-31',
         amount: 9000,
+        amountOnly: true,
       },
     ]);
     // An undone import is no reference.
     expect(pastComparables([{ ...record, deleted: true }])).toEqual([]);
+    // A period with both dates gives its exact days.
+    const dated = PastAnnualitaSchema.parse({
+      ...base,
+      id: 'y',
+      ...input,
+      bills: [
+        {
+          row: 7,
+          category: 'internet',
+          amount: 2500,
+          from: '2023-10',
+          to: '2023-11',
+          startDate: '2023-10-14',
+          endDate: '2023-11-13',
+        },
+      ],
+    });
+    expect(pastComparables([dated])).toMatchObject([
+      { id: 'y#7', periodStart: '2023-10-14', periodEnd: '2023-11-13', amountOnly: true },
+    ]);
   });
 
   it('compares a bill with the imported bill of the same months a year before', async () => {
@@ -336,9 +357,8 @@ describe('what Storico and the alarm read of an imported annualità (plan 95)', 
     expect(home.status === 'computed' && home.apartments[0]?.counts['consumi:rosso']).toBe(1);
   });
 
-  it('R263 holds: a bill with a consumption compares only with bills of the same unit', async () => {
-    // The imported rows have no consumption, so they are no reference for such a bill: a rule
-    // question for user1 (plan 95), not decided here.
+  it('compares a bill with a consumption with the imported bill by amount per day only', async () => {
+    // Answer (a)/(e) of user1, 10 Dec 2026: «Sì, importo al giorno».
     const store = await storeWithApartment();
     await put(store, 'bill', {
       id: 'b-now',
@@ -353,7 +373,82 @@ describe('what Storico and the alarm read of an imported annualità (plan 95)', 
       sharedWithTenants: true,
     });
     await importPastAnnualita(store, input, 'p1', clock, ids('op'));
+    await saveConsumptionSettings(store, { rosso: { amount: 5000 } }, 'p1', clock, ids('s'));
     const result = await loadConsumption(store, 'b-now');
-    expect(result.status === 'computed' && result.comparison.yearBefore).toBeUndefined();
+    expect(result.status === 'computed' && result.comparison.yearBefore).toEqual({
+      reference: { billIds: ['op-2#2'], days: 62, amount: 9000 },
+      differences: [{ metric: 'amount', differenceBp: 10000, level: 'rosso' }],
+    });
+  });
+
+  it('prefers Robin’s own bills: the imported ones count only where Robin has none', async () => {
+    const store = await storeWithApartment();
+    const gas = (id: string, periodStart: string, periodEnd: string, amount: number, q: string) =>
+      put(store, 'bill', {
+        id,
+        apartmentId: 'nord',
+        supplier: 'Gas Prova',
+        category: 'gas',
+        periodStart,
+        periodEnd,
+        amount,
+        consumption: { quantity: q, unit: 'Smc' },
+        includedInConguaglio: true,
+        sharedWithTenants: true,
+      });
+    await gas('b-now', '2024-12-01', '2025-01-31', 18000, '120');
+    await gas('b-prev', '2024-10-01', '2024-11-30', 6000, '50');
+    await importPastAnnualita(store, input, 'p1', clock, ids('op'));
+    const result = await loadConsumption(store, 'b-now');
+    // The 12 months before have the imported bill and a bill of Robin: only Robin's, with its Smc.
+    expect(result.status === 'computed' && result.comparison.recent?.reference).toEqual({
+      billIds: ['b-prev'],
+      days: 61,
+      amount: 6000,
+      consumption: { quantity: '50', unit: 'Smc' },
+    });
+    // A year before there is only the imported one: compared by amount.
+    expect(result.status === 'computed' && result.comparison.yearBefore?.reference.billIds).toEqual(
+      ['op-2#2'],
+    );
+  });
+
+  it('takes the exact days of a period written with dates: no false red (review I1)', async () => {
+    const store = await storeWithApartment();
+    await put(store, 'bill', {
+      id: 'b-net',
+      apartmentId: 'nord',
+      supplier: 'Rete Prova',
+      category: 'internet',
+      periodStart: '2024-10-14',
+      periodEnd: '2024-11-13',
+      amount: 2500,
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+    });
+    const net: PastBill = {
+      row: 5,
+      type: 'Internet',
+      category: 'internet',
+      amount: 2500 as never,
+      periodText: '14/10/2023 - 13/11/2023',
+      from: ym('2023-10'),
+      to: ym('2023-11'),
+      startDate: '2023-10-14' as never,
+      endDate: '2023-11-13' as never,
+    };
+    await importPastAnnualita(store, { ...input, bills: [net] }, 'p1', clock, ids('op'));
+    await saveConsumptionSettings(
+      store,
+      { giallo: { amount: 1000 }, rosso: { amount: 3000 } },
+      'p1',
+      clock,
+      ids('s'),
+    );
+    const result = await loadConsumption(store, 'b-net');
+    expect(result.status === 'computed' && result.comparison.yearBefore).toEqual({
+      reference: { billIds: ['op-2#5'], days: 31, amount: 2500 },
+      differences: [{ metric: 'amount', differenceBp: 0 }],
+    });
   });
 });

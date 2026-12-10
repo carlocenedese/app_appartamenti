@@ -258,7 +258,9 @@ const ROBIN_KINDS = new Set(['elettricita', 'gas', 'acqua', 'internet']);
 /**
  * The imported bills the consumption alarm compares with (plan 95): of a live import, with a kind
  * Robin has for bills, its months and «Importo». They have no consumption, so they are compared
- * by amount only. Id `<record>#<row>`.
+ * by amount per day only (`amountOnly`), also with a bill that has one (answer of user1, 10 Dec
+ * 2026: «Sì, importo al giorno»): the exact days when the period has both dates, else whole months
+ * from the 1st to the last day. Id `<record>#<row>`.
  */
 export function pastComparables(records: readonly PastAnnualita[]): Comparable[] {
   return records
@@ -276,9 +278,10 @@ export function pastComparables(records: readonly PastAnnualita[]): Comparable[]
                 id: `${r.id}#${String(b.row)}`,
                 apartmentId: r.apartmentId,
                 category: b.category,
-                periodStart: isoDate(`${b.from}-01`),
-                periodEnd: lastDayOfMonth(b.to),
+                periodStart: b.startDate ?? isoDate(`${b.from}-01`),
+                periodEnd: b.endDate ?? lastDayOfMonth(b.to),
                 amount: b.amount,
+                amountOnly: true,
               },
             ],
       ),

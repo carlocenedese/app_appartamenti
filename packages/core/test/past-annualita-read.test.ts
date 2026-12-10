@@ -379,7 +379,6 @@ describe('parsePeriodText', () => {
     ['Ott - Nov 2023', '2023-10', '2023-11'],
     ['Febbraio Marzo 2021', '2021-02', '2021-03'],
     ['Aprile - Maggio 2021', '2021-04', '2021-05'],
-    ['14/10/2021 - 13/11/2021', '2021-10', '2021-11'],
     ['Novembre-24', '2024-11', '2024-11'],
     ['dic feb 2022', '2021-12', '2022-02'],
     ['Set. Ott. 2021', '2021-09', '2021-10'],
@@ -400,6 +399,30 @@ describe('parsePeriodText', () => {
     expect(parsePeriodText(text)).toEqual({ from, to });
   });
 
+  it('keeps the exact days of a period written with two dates', () => {
+    expect(parsePeriodText('14/10/2021 - 13/11/2021')).toEqual({
+      from: '2021-10',
+      to: '2021-11',
+      start: '2021-10-14',
+      end: '2021-11-13',
+    });
+    const read = readPastWorkbook(
+      table({
+        name: 'R',
+        rows: [
+          [s('Tipo bolletta'), s('Importo'), s('Periodo bolletta')],
+          [s('Internet'), n('25'), s('14/10/2021 - 13/11/2021')],
+        ],
+      }),
+    );
+    expect(read.bills[0]).toMatchObject({
+      from: '2021-10',
+      to: '2021-11',
+      startDate: '2021-10-14',
+      endDate: '2021-11-13',
+    });
+  });
+
   it.each([
     'gennaio aprile',
     'saldo 2022',
@@ -413,6 +436,8 @@ describe('parsePeriodText', () => {
     'Gen 2020 - Dic 2025',
     // One full date and one without the year: the first month would be lost.
     'dal 15/01 al 14/02/2023',
+    '31/02/2023 - 13/03/2023',
+    '14/11/2023 - 13/10/2023',
     '14/02/2023',
     // Numerals are not months.
     'otto 2023',

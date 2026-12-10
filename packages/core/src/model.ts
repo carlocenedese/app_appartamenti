@@ -1987,11 +1987,27 @@ export const PastBillSchema = z
     periodText: NonEmptyString.optional(),
     from: YearMonthSchema.optional(),
     to: YearMonthSchema.optional(),
+    /** The exact days, when the period text has both dates (answer of user1, 10 Dec 2026). */
+    startDate: ISODateSchema.optional(),
+    endDate: ISODateSchema.optional(),
     note: NonEmptyString.optional(),
     unread: z.array(PastBillFieldSchema).optional(),
   })
   .refine(fromTo, { message: 'from and to go together, from not after to', path: ['to'] })
-  .meta({ description: 'from and to go together; from is not after to.' });
+  .refine(
+    (b) =>
+      (b.startDate === undefined) === (b.endDate === undefined) &&
+      (b.startDate === undefined ||
+        (b.endDate !== undefined &&
+          b.startDate <= b.endDate &&
+          b.startDate.slice(0, 7) === b.from &&
+          b.endDate.slice(0, 7) === b.to)),
+    { message: 'startDate and endDate go together, in the months from and to', path: ['endDate'] },
+  )
+  .meta({
+    description:
+      'from and to go together; from is not after to. startDate and endDate go together, not backwards, in the months from and to.',
+  });
 export type PastBill = z.infer<typeof PastBillSchema>;
 
 const PastSettlementFieldSchema = z.enum([

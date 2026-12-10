@@ -113,6 +113,18 @@
             "type": "string",
             "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])$"
           },
+          "startDate": {
+            "format": "date",
+            "description": "Calendar date, YYYY-MM-DD. The pattern checks the month and day ranges; that the day exists in the month needs a \"format\": \"date\" check or the consumer's own. Where \"$\" accepts a trailing newline (Python), the consumer must reject one.",
+            "type": "string",
+            "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$"
+          },
+          "endDate": {
+            "format": "date",
+            "description": "Calendar date, YYYY-MM-DD. The pattern checks the month and day ranges; that the day exists in the month needs a \"format\": \"date\" check or the consumer's own. Where \"$\" accepts a trailing newline (Python), the consumer must reject one.",
+            "type": "string",
+            "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$"
+          },
           "note": {
             "type": "string",
             "minLength": 1
@@ -138,7 +150,7 @@
         "required": [
           "row"
         ],
-        "description": "from and to go together; from is not after to."
+        "description": "from and to go together; from is not after to. startDate and endDate go together, not backwards, in the months from and to."
       }
     },
     "settlements": {

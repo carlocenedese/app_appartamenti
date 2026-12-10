@@ -207,13 +207,16 @@ const toMonth = (year: number, month: number): YearMonth =>
  * text names no month, a month has no year, or the span is backwards or longer than three years.
  * Text in brackets is a comment and is left out.
  */
-export function parsePeriodText(text: string): { from: YearMonth; to: YearMonth } | undefined {
+export function parsePeriodText(
+  text: string,
+): { from: YearMonth; to: YearMonth; start?: ISODate; end?: ISODate } | undefined {
   const plain = fold(text).replace(/\([^)]*\)?|\[[^\]]*\]?/g, ' ');
-  type Point = { month: number; year?: number };
+  type Point = { month: number; year?: number; day?: number };
   // Dates are read only when there are at least two and all have the year («dal 15/01 al
   // 14/02/2023» would lose January): no months is better than wrong ones.
   const dates = plain.match(/\d{1,2}\/\d{1,2}(\/\d+)?/g) ?? [];
   let points: Point[] = [...plain.matchAll(/(\d{1,2})\/(\d{1,2})\/(\d{4})/g)].map((m) => ({
+    day: Number(m[1]),
     month: Number(m[2]),
     year: Number(m[3]),
   }));
@@ -256,13 +259,26 @@ export function parsePeriodText(text: string): { from: YearMonth; to: YearMonth 
   if ([first.year, last.year].some((y) => y < 1990 || y > 2099)) return undefined;
   const span = (last.year - first.year) * 12 + last.month - first.month + 1;
   if (span < 1 || span > MAX_SPAN_MONTHS) return undefined;
-  return { from: toMonth(first.year, first.month), to: toMonth(last.year, last.month) };
+  const months = { from: toMonth(first.year, first.month), to: toMonth(last.year, last.month) };
+  if (first.day === undefined || last.day === undefined) return months;
+  // Two dates: the exact days too (answer of user1, 10 Dec 2026), or nothing if one does not exist.
+  const day = (p: Point) => `${toMonth(p.year ?? 0, p.month)}-${String(p.day).padStart(2, '0')}`;
+  try {
+    const [start, end] = [isoDate(day(first)), isoDate(day(last))];
+    return start <= end ? { ...months, start, end } : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A «Periodo» cell: text and its months, or a date Excel made of «Gen 2023» (day 1 only). */
-function readPeriod(
-  cell: StatementCell | undefined,
-): Read<{ periodText?: string; from?: YearMonth; to?: YearMonth }> {
+function readPeriod(cell: StatementCell | undefined): Read<{
+  periodText?: string;
+  from?: YearMonth;
+  to?: YearMonth;
+  startDate?: ISODate;
+  endDate?: ISODate;
+}> {
   const text = textOf(cell);
   if (text === undefined) return 'empty';
   if (cell?.t === 'd') {
@@ -271,7 +287,11 @@ function readPeriod(
     return { value: { from: month, to: month } };
   }
   if (cell?.t !== 's') return 'unread';
-  return { value: { periodText: text, ...parsePeriodText(text) } };
+  const span = parsePeriodText(text);
+  if (span === undefined) return { value: { periodText: text } };
+  const { from, to, start, end } = span;
+  const days = start === undefined || end === undefined ? {} : { startDate: start, endDate: end };
+  return { value: { periodText: text, from, to, ...days } };
 }
 
 function categoryOf(type: string): PastCategory | undefined {
@@ -356,6 +376,8 @@ const BILL_ORDER = [
   'periodText',
   'from',
   'to',
+  'startDate',
+  'endDate',
   'note',
 ];
 const SETTLEMENT_ORDER = [
