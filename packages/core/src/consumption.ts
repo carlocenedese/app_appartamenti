@@ -40,9 +40,20 @@ export function exceeds(current: string, previous: string, percent: number): boo
 export type Comparable = Pick<
   Bill,
   'id' | 'apartmentId' | 'periodStart' | 'periodEnd' | 'amount' | 'consumption'
-> & { category: string; deleted?: boolean };
+> & {
+  category: string;
+  deleted?: boolean;
+  /**
+   * A bill of the owners' old Excel (plan 95): no consumption, compared by amount per day also
+   * with a bill that has one (answer of user1, 10 Dec 2026: «Sì, importo al giorno»).
+   */
+  amountOnly?: boolean;
+};
 
-/** Live bills of the same apartment and category; with a consumption, the same unit (R263). */
+/**
+ * Live bills of the same apartment and category; with a consumption, the same unit (R263) or an
+ * imported bill compared by amount only.
+ */
 function sameKind<T extends Comparable>(bill: Comparable, bills: readonly T[]): T[] {
   const unit = bill.consumption === undefined ? undefined : foldText(bill.consumption.unit);
   return bills.filter(
@@ -53,15 +64,23 @@ function sameKind<T extends Comparable>(bill: Comparable, bills: readonly T[]): 
       b.category === bill.category &&
       b.periodStart <= b.periodEnd &&
       (unit === undefined ||
+        b.amountOnly === true ||
         (b.consumption !== undefined && foldText(b.consumption.unit) === unit)),
   );
 }
 
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+/** Robin's own bills when there are some, else the imported ones (plan 95). */
+function ownFirst<T extends Comparable>(bills: readonly T[]): T[] {
+  const own = bills.filter((b) => b.amountOnly !== true);
+  return own.length > 0 ? own : [...bills];
+}
+
 /**
  * The bill of the same apartment and category whose months are those of `bill` a year before
- * (with the smallest id when several), with the same unit when `bill` has a consumption. The rule
+ * (Robin's own bills before the imported ones of plan 95, then the smallest id), with the same
+ * unit when `bill` has a consumption. The rule
  * of the anomaly check of the proposal (`consumption-anomaly`), shared.
  */
 export function yearBeforeBill<T extends Comparable>(
@@ -71,9 +90,11 @@ export function yearBeforeBill<T extends Comparable>(
   const months = monthsInPeriod(bill.periodStart, bill.periodEnd)
     .map((month) => `${String(Number(month.slice(0, 4)) - 1)}${month.slice(4)}`)
     .join(',');
-  return sameKind(bill, bills)
-    .filter((b) => monthsInPeriod(b.periodStart, b.periodEnd).join(',') === months)
-    .sort(byId)[0];
+  return ownFirst(
+    sameKind(bill, bills).filter(
+      (b) => monthsInPeriod(b.periodStart, b.periodEnd).join(',') === months,
+    ),
+  ).sort(byId)[0];
 }
 
 /** The months of the average of the recent bills (answer of user1, 17 November 2026). */
@@ -122,6 +143,9 @@ function sideOf(bills: readonly Comparable[], withConsumption: boolean): Consump
   const side: ConsumptionSide = { billIds: bills.map((b) => b.id).sort(), days, amount };
   const [first] = bills;
   if (!withConsumption || first?.consumption === undefined) return side;
+  // Defence: with `ownFirst` a side never mixes Robin's bills (all with the unit) and imported
+  // ones (none), so this is not reached; kept so that a mixed side is compared by amount only.
+  if (bills.some((b) => b.consumption === undefined)) return side;
   const quantities = bills.map((b) => b.consumption?.quantity ?? '0');
   const scale = Math.max(...quantities.map(decimals));
   const total = quantities.reduce((sum, q) => sum + scaled(q, scale), 0n);
@@ -240,10 +264,12 @@ export function compareConsumption(
   }
   const first = monthsInPeriod(bill.periodStart, bill.periodEnd)[0] as YearMonth;
   const from = addMonths(first, -recentMonths);
-  const window = sameKind(bill, bills).filter((b) => {
-    const months = monthsInPeriod(b.periodStart, b.periodEnd);
-    return months.every((m) => from <= m && m < first);
-  });
+  const window = ownFirst(
+    sameKind(bill, bills).filter((b) => {
+      const months = monthsInPeriod(b.periodStart, b.periodEnd);
+      return months.every((m) => from <= m && m < first);
+    }),
+  );
   if (window.length > 0) {
     const reference = sideOf(window, withConsumption);
     comparison.recent = { reference, differences: differences(current, reference, thresholds) };

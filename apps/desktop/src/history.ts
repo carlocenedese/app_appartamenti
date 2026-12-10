@@ -7,6 +7,7 @@ import type { Cents } from '@bollette/core';
 import { legendHeader } from './apartments';
 import { CATEGORIES } from './bills';
 import type { OutOfPeriodBill } from './bills-data';
+import type { PastRow } from './past-import-data';
 import type { FiledDocument } from './open-file';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
@@ -56,10 +57,10 @@ export type HistoryState =
   | { kind: 'loading' }
   | Extract<HomeState, { kind: 'error' }>
   /** No settlement can be read: the contracts or the tenants are to look at. */
-  | { kind: 'not-computable' }
+  | ({ kind: 'not-computable' } & PastPart)
   | { kind: 'missing' }
   /** `outOfPeriods`: the bills outside every settlement period (plan 87, addendum). */
-  | {
+  | ({
       kind: 'ready';
       apartmentId: string;
       rows: readonly HistoryRow[];
@@ -67,7 +68,15 @@ export type HistoryState =
       /** Plan 88: «Documento» and «Collega il PDF» of a bill opened; absent outside the app. */
       openDocument?: (document: FiledDocument) => void;
       link?: (bill: OutOfPeriodBill) => void;
-    };
+    } & PastPart);
+
+/** Plan 95: what Storico shows of the annualità imported from the owners' old Excel. */
+interface PastPart {
+  /** Oldest first. */
+  past?: readonly PastRow[];
+  /** «Importa annualità conclusa», inside the app only; the panel goes in `slot`. */
+  importPast?: (slot: HTMLElement, opener: HTMLButtonElement) => void;
+}
 
 const SIGNS = {
   settled: ['ok', 'Saldato da tutti'],
@@ -244,6 +253,88 @@ function outside(
   return [section];
 }
 
+/**
+ * Plan 95: the annualità imported from the old Excel, read only, with the sums of what the file
+ * had under its own column names (they are not Robin's figures) and what it lacks.
+ */
+function pastSection(past: readonly PastRow[] = []): HTMLElement[] {
+  if (past.length === 0) return [];
+  const th = (label: string, className = ''): HTMLElement => {
+    const cell = el('th', className, label);
+    cell.scope = 'col';
+    return cell;
+  };
+  const head = el('tr');
+  head.append(
+    th('Annualità'),
+    th('Bollette', 'num'),
+    th('Importo', 'num'),
+    th('Importo finale', 'num'),
+    th('Forfait versato', 'num'),
+    th('Conguaglio versato', 'num'),
+    th('Da versare', 'num'),
+  );
+  const thead = el('thead');
+  thead.append(head);
+  const body = el('tbody');
+  for (const p of [...past].reverse()) {
+    const which = el('th');
+    which.scope = 'row';
+    which.append(
+      el('span', '', p.label),
+      el('span', 'list-detail', `da ${monthName(p.from)} a ${monthName(p.to)} · importata`),
+    );
+    if (p.missing !== undefined) which.append(el('span', 'list-detail', p.missing));
+    const num = (node: HTMLElement | string): HTMLElement => {
+      const td = el('td', 'num');
+      td.append(node);
+      return td;
+    };
+    const { summary } = p;
+    const settled = summary.settlements;
+    const tr = el('tr');
+    tr.append(
+      which,
+      num(String(summary.bills)),
+      num(money(summary.amount)),
+      num(money(summary.finalAmount)),
+      num(settled === undefined ? '—' : money(settled.forfait)),
+      num(settled === undefined ? '—' : money(settled.paid)),
+      num(settled === undefined ? '—' : money(settled.due)),
+    );
+    body.append(tr);
+  }
+  const table = el('table', 'table apartments-table history-table');
+  table.append(el('caption', 'visually-hidden', 'Annualità importate'), thead, body);
+  const wrap = el('div', 'table-wrap');
+  wrap.append(table);
+  const note = el('p', 'page-note');
+  const glyph = el('span', 'icon icon-info');
+  glyph.setAttribute('aria-hidden', 'true');
+  note.append(
+    glyph,
+    'Importate dai vecchi Excel: chiuse e in sola lettura, non entrano in nessun conguaglio né calcolo. Le somme sono quelle delle colonne del file, solo delle righe che le hanno.',
+  );
+  const section = el('section', 'past-annualita');
+  section.append(el('h2', '', 'Annualità importate'), wrap, note);
+  return [section];
+}
+
+/** Plan 95: the button «Importa annualità conclusa» and the place of its panel. */
+function importBar(state: PastPart): HTMLElement[] {
+  const { importPast } = state;
+  if (importPast === undefined) return [];
+  const slot = el('div', 'payables-slot');
+  const open = el('button', 'btn btn-outline', 'Importa annualità conclusa');
+  open.type = 'button';
+  open.addEventListener('click', () => {
+    if (slot.childElementCount === 0) importPast(slot, open);
+  });
+  const bar = el('div', 'review-actions');
+  bar.append(open);
+  return [bar, slot];
+}
+
 /** Draws the tab into `outlet`, replacing what was there. */
 export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
   if (state.kind === 'loading') {
@@ -264,14 +355,18 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
   }
   if (state.kind === 'not-computable') {
     outlet.replaceChildren(
+      ...importBar(state),
       el('p', 'muted', 'I conguagli non si possono calcolare: controlla contratti e inquilini.'),
+      ...pastSection(state.past),
     );
     return;
   }
   if (state.rows.length === 0) {
     outlet.replaceChildren(
+      ...importBar(state),
       el('p', 'muted', 'Non c’è ancora un periodo di conguaglio cominciato.'),
       ...outside(state.outOfPeriods, state),
+      ...pastSection(state.past),
     );
     return;
   }
@@ -283,8 +378,10 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
     'Gli importi sono quelli della scheda Conguaglio. La cedolare è ripartita: gli affitti incassati del periodo, senza forfait, per l’aliquota del contratto; solo a periodo finito. Affitti incassati e spese della proprietà per annualità non ci sono ancora.',
   );
   outlet.replaceChildren(
+    ...importBar(state),
     table(state.apartmentId, state.rows),
     note,
     ...outside(state.outOfPeriods, state),
+    ...pastSection(state.past),
   );
 }

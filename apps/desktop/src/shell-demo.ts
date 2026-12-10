@@ -1723,11 +1723,69 @@ export async function showShellDemo(): Promise<void> {
     const io = settlementIo;
     const outsideBills =
       io === undefined ? Promise.resolve([]) : outOfPeriods(io.store, apartmentId).catch(() => []);
+    // Plan 95: the annualità imported from the old Excel; none if unreadable.
+    const pastRows =
+      io === undefined
+        ? Promise.resolve([])
+        : import('./past-import-data')
+            .then((data) => data.loadPastRows(io.store, apartmentId))
+            .catch(() => []);
+    // «Importa annualità conclusa»: inside the app only, where the dialog and Python are; not
+    // offered while the folder is read-only (as «Importa da un’altra cartella»).
+    const writer = statementIo;
+    const importPast =
+      writer === undefined || reasons.length > 0 || assessFailed
+        ? undefined
+        : (slot: HTMLElement, opener: HTMLButtonElement): void => {
+            opener.disabled = true;
+            void Promise.all([
+              import('./statement-reader-tauri'),
+              import('./past-import'),
+              import('./past-import-data'),
+            ]).then(
+              async ([reader, view, data]) => {
+                const picked = await reader.pickOldWorkbook();
+                opener.disabled = false;
+                if (picked === null || !slot.isConnected) return;
+                if (picked === undefined) {
+                  toast('Robin non riesce a leggere questo file.');
+                  return;
+                }
+                const file = data.readPastFile(picked.name, picked.table);
+                if (file === undefined) {
+                  toast(
+                    'In questo file Robin non trova il registro delle bollette né il foglio Conguagli.',
+                  );
+                  return;
+                }
+                const panel = view.pastImportPanel(
+                  file,
+                  {
+                    run: (choice) => data.importPastFile(writer, apartmentId, file, choice),
+                    toast,
+                    reload: retry,
+                  },
+                  () => {
+                    slot.replaceChildren();
+                    opener.focus();
+                  },
+                );
+                slot.replaceChildren(panel);
+                panel.querySelector<HTMLElement>('h2')?.focus();
+              },
+              () => {
+                opener.disabled = false;
+                toast('Non è stato possibile leggere la cartella. Riprova tra poco.');
+              },
+            );
+          };
+    const extra = importPast === undefined ? {} : { importPast };
     Promise.all([
       loadHistory((label) => settlement(apartmentId, label), now().today),
       outsideBills,
+      pastRows,
     ]).then(
-      ([result, outside]) => {
+      ([result, outside, past]) => {
         // Plan 88: «Documento» and «Collega il PDF» of a bill opened, inside the app only.
         const by = opener;
         const files =
@@ -1740,12 +1798,15 @@ export async function showShellDemo(): Promise<void> {
                   () => import('./pdf-pick-tauri').then((picker) => picker.pickPdf()),
                 ),
               };
+        const ready = { apartmentId, outOfPeriods: outside, past, ...files, ...extra };
         if (result.status === 'loaded') {
-          draw({ kind: 'ready', apartmentId, rows: result.rows, outOfPeriods: outside, ...files });
-        } else if (result.status === 'not-computable' || result.status === 'missing') {
-          draw({ kind: result.status });
+          draw({ kind: 'ready', rows: result.rows, ...ready });
+        } else if (result.status === 'not-computable') {
+          draw({ kind: 'not-computable', past, ...extra });
+        } else if (result.status === 'missing') {
+          draw({ kind: 'missing' });
         } else if (result.status === 'no-period') {
-          draw({ kind: 'ready', apartmentId, rows: [], outOfPeriods: outside, ...files });
+          draw({ kind: 'ready', rows: [], ...ready });
         } else draw({ kind: 'error', reason: result.status, onRetry: retry });
       },
       () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),

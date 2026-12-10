@@ -63,6 +63,9 @@ const FINGERPRINTS: Record<number, string> = {
   // Plan 89 (answers 4, 8 and 9 of user1, 9 Dec 2026): nameColumn, descriptionDispCode and
   // directDebitFee of a bank profile; answer 4: settlement trimestrale and semestrale.
   13: 'b70243efc81bcaccf77c31f4f3833cd286935cba136d1f958a13714b34e35cb2',
+  // Plan 95 (request of user1, 10 Dec 2026): the pastAnnualita record (imported annualità), with
+  // startDate/endDate of its bills (answer of user1, 10 Dec 2026): recomputed, not released yet.
+  14: '9d9057f005c01727592ffc8cb8be176f28a225dfc5109b6c07c354e4399329fd',
 };
 
 const SCHEMAS_DIR = fileURLToPath(new URL('../../../docs/schemas', import.meta.url));

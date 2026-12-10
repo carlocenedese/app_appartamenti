@@ -59,14 +59,14 @@ function lineField(
 }
 
 /** A month written `10/2026`. */
-function monthField(id: string, label: string, value?: YearMonth): Field<YearMonth>;
-function monthField(
+export function monthField(id: string, label: string, value?: YearMonth): Field<YearMonth>;
+export function monthField(
   id: string,
   label: string,
   value: YearMonth | undefined,
   optional: { help: string },
 ): Field<YearMonth | undefined>;
-function monthField(
+export function monthField(
   id: string,
   label: string,
   value?: YearMonth,

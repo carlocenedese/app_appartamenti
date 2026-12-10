@@ -354,6 +354,20 @@ const validRecords: Record<RecordKind, Record<string, unknown>> = {
     date: '2024-03-31',
     year: '2024',
   },
+  pastAnnualita: {
+    ...base,
+    id: 'pa-1',
+    apartmentId: 'apt-1',
+    label: '2023-24',
+    from: '2023-10',
+    to: '2024-09',
+    fileName: 'Lista bollette e conguagli_2024.xlsx',
+    bills: [
+      { row: 2, type: 'Gas', category: 'gas', amount: 9000, from: '2023-12', to: '2024-01' },
+      { row: 3, amount: 1200, unread: ['issueDate'] },
+    ],
+    settlements: [{ row: 6, tenant: 'Mario Prova', forfait: 30000, due: -450 }],
+  },
   taxConfirmation: {
     ...base,
     id: 'taxc-apt-1-2026-cedolare',
@@ -489,6 +503,7 @@ describe('recordSchemas', () => {
         'taxEstimate',
         'taxPayment',
         'handConfirmation',
+        'pastAnnualita',
         'contact',
         'legalRate',
         'taxConfirmation',

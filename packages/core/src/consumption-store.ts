@@ -11,6 +11,7 @@ import type { ConsumptionSettings } from './model';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
+import { storedPastComparables } from './past-annualita';
 
 /** The thresholds of `apartmentId`: its own settings, else the common ones, else none. */
 export function consumptionThresholdsFor(
@@ -116,7 +117,12 @@ export async function loadConsumption(
   );
   return {
     status: 'computed',
-    comparison: compareConsumption(bill, bills, thresholds === undefined ? {} : { thresholds }),
+    // Plan 95: the bills of the imported annualità are earlier bills too.
+    comparison: compareConsumption(
+      bill,
+      [...bills, ...(await storedPastComparables(store))],
+      thresholds === undefined ? {} : { thresholds },
+    ),
     thresholds: thresholds !== undefined,
   };
 }

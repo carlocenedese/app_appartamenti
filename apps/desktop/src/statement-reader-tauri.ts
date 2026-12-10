@@ -28,3 +28,28 @@ export async function pickStatementFile(): Promise<StatementFile | null | undefi
     return undefined;
   }
 }
+
+/**
+ * «Importa annualità conclusa» (plan 95): one owners' old Excel through the same command (the
+ * dialog says «Excel»), its name and its sheets; the bytes are not kept and no path comes back.
+ * `null` when nothing was picked, `undefined` when the file cannot be read.
+ */
+export async function pickOldWorkbook(): Promise<
+  { name: string; table: unknown } | null | undefined
+> {
+  try {
+    const body = bodyChunks(
+      await invoke<ArrayBuffer | number[]>('pick_statement', { excel: true }),
+    );
+    if (body === null) return null;
+    const [name, table] = body.chunks;
+    if (name === undefined || table === undefined) return undefined;
+    const text = new TextDecoder();
+    return {
+      name: text.decode(name) || 'lista.xlsx',
+      table: JSON.parse(text.decode(table)) as unknown,
+    };
+  } catch {
+    return undefined;
+  }
+}

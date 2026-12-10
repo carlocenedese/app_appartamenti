@@ -148,6 +148,11 @@ const POINTERS: { [K in RecordKind]?: (r: Of<K>) => Pointer[] } = {
   ],
   taxConfirmation: (r) => at('apartmentId', 'apartment', [r.apartmentId]),
   consumptionSettings: (r) => at('apartmentId', 'apartment', [r.apartmentId]),
+  // Plan 95: a later import that skipped rows as already in an earlier one holds its undo.
+  pastAnnualita: (r) => [
+    ...at('apartmentId', 'apartment', [r.apartmentId]),
+    ...at('dedupedAgainst', 'pastAnnualita', r.dedupedAgainst ?? []),
+  ],
   periodClose: (r) => [
     ...at('apartmentId', 'apartment', [r.apartmentId]),
     // F1: the tenants marked as settled and the movements that paid them.

@@ -1933,6 +1933,142 @@ export const HandConfirmationSchema = RecordBaseSchema.extend({
 export type HandConfirmation = z.infer<typeof HandConfirmationSchema>;
 
 /**
+ * Plan 95 (request of user1, 10 Dec 2026): what a bill of an owners' old Excel is, mapped from
+ * «Tipo bolletta». TARI and condominium have no bill category of Robin, so they have their own here.
+ */
+export const PastCategorySchema = z.enum([
+  'elettricita',
+  'gas',
+  'acqua',
+  'internet',
+  'rifiuti',
+  'condominio',
+]);
+export type PastCategory = z.infer<typeof PastCategorySchema>;
+
+const PastBillFieldSchema = z.enum([
+  'code',
+  'type',
+  'amount',
+  'fee',
+  'finalAmount',
+  'dueDate',
+  'issueDate',
+  'period',
+  'note',
+]);
+export type PastBillField = z.infer<typeof PastBillFieldSchema>;
+
+const fromTo = <T extends { from?: string; to?: string }>(r: T): boolean =>
+  (r.from === undefined) === (r.to === undefined) &&
+  (r.from === undefined || r.to === undefined || r.from <= r.to);
+
+/**
+ * A bill row of «RegistroBollette» as read (plan 95). A field absent is «non nel file»; `unread`
+ * lists the fields whose cell had something that could not be read. `from`/`to` are the months
+ * proposed from the period text. The `Link` column is never kept (it holds personal paths).
+ */
+export const PastBillSchema = z
+  .object({
+    /** The row of the sheet, as Excel numbers it. */
+    row: z.int().min(1),
+    code: NonEmptyString.optional(),
+    /** «Tipo bolletta» as written. */
+    type: NonEmptyString.optional(),
+    category: PastCategorySchema.optional(),
+    /** «Importo». */
+    amount: CentsSchema.optional(),
+    /** «Commissione banca». */
+    fee: CentsSchema.optional(),
+    /** «Importo finale». */
+    finalAmount: CentsSchema.optional(),
+    dueDate: ISODateSchema.optional(),
+    issueDate: ISODateSchema.optional(),
+    periodText: NonEmptyString.optional(),
+    from: YearMonthSchema.optional(),
+    to: YearMonthSchema.optional(),
+    /** The exact days, when the period text has both dates (answer of user1, 10 Dec 2026). */
+    startDate: ISODateSchema.optional(),
+    endDate: ISODateSchema.optional(),
+    note: NonEmptyString.optional(),
+    unread: z.array(PastBillFieldSchema).optional(),
+  })
+  .refine(fromTo, { message: 'from and to go together, from not after to', path: ['to'] })
+  .refine(
+    (b) =>
+      (b.startDate === undefined) === (b.endDate === undefined) &&
+      (b.startDate === undefined ||
+        (b.endDate !== undefined &&
+          b.startDate <= b.endDate &&
+          b.startDate.slice(0, 7) === b.from &&
+          b.endDate.slice(0, 7) === b.to)),
+    { message: 'startDate and endDate go together, in the months from and to', path: ['endDate'] },
+  )
+  .meta({
+    description:
+      'from and to go together; from is not after to. startDate and endDate go together, not backwards, in the months from and to.',
+  });
+export type PastBill = z.infer<typeof PastBillSchema>;
+
+const PastSettlementFieldSchema = z.enum([
+  'tenant',
+  'room',
+  'costs',
+  'condoCosts',
+  'period',
+  'months',
+  'forfait',
+  'paid',
+  'due',
+]);
+export type PastSettlementField = z.infer<typeof PastSettlementFieldSchema>;
+
+/** A row of the sheet «Conguagli» as read (plan 95), with the same conventions as `PastBill`. */
+export const PastSettlementSchema = z.object({
+  row: z.int().min(1),
+  /** «Inquilini», the name as written. */
+  tenant: NonEmptyString.optional(),
+  room: NonEmptyString.optional(),
+  /** «Spese di pertinenza». */
+  costs: CentsSchema.optional(),
+  /** «Spese condominiali di pertinenza». */
+  condoCosts: CentsSchema.optional(),
+  /** «Periodo di pertinenza», as written. */
+  periodText: NonEmptyString.optional(),
+  /** «Mesi di pertinenza», as written. */
+  months: NonEmptyString.optional(),
+  /** «Quota forfettaria versata». */
+  forfait: CentsSchema.optional(),
+  /** «Conguaglio versato». */
+  paid: CentsSchema.optional(),
+  /** «Conguaglio da versare». */
+  due: CentsSchema.optional(),
+  unread: z.array(PastSettlementFieldSchema).optional(),
+});
+export type PastSettlement = z.infer<typeof PastSettlementSchema>;
+
+/**
+ * Plan 95 (request of user1, 10 Dec 2026): an annualità concluded before Robin, imported from the
+ * owners' old Excel, closed and read only. It never enters a settlement, a matching, an Excel or
+ * any calculation: only «Storico» and the consumption alarm read it. `dedupedAgainst`: the
+ * earlier imports whose rows this one skipped as already there (their undo waits for this one).
+ */
+export const PastAnnualitaSchema = RecordBaseSchema.extend({
+  apartmentId: NonEmptyString,
+  label: NonEmptyString,
+  from: YearMonthSchema,
+  to: YearMonthSchema,
+  /** The name of the workbook, never its path. */
+  fileName: OriginalFileNameSchema.optional(),
+  bills: z.array(PastBillSchema),
+  settlements: z.array(PastSettlementSchema),
+  dedupedAgainst: z.array(NonEmptyString).optional(),
+})
+  .refine((p) => p.from <= p.to, { message: 'from is after to', path: ['to'] })
+  .meta({ description: 'from is not after to.' });
+export type PastAnnualita = z.infer<typeof PastAnnualitaSchema>;
+
+/**
  * The record schemas by kind. The keys are the folder names under `_app/dati/` and the names
  * of the files in `docs/schemas/`.
  */
@@ -1976,6 +2112,7 @@ export const recordSchemas = {
   workspaceSettings: WorkspaceSettingsSchema,
   periodClose: PeriodCloseSchema,
   handConfirmation: HandConfirmationSchema,
+  pastAnnualita: PastAnnualitaSchema,
 } as const;
 export type RecordKind = keyof typeof recordSchemas;
 
