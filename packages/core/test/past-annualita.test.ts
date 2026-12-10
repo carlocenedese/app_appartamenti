@@ -8,7 +8,9 @@ import {
   loadConsumption,
   loadDashboard,
   loadPastAnnualita,
+  pastByCategory,
   pastComparables,
+  pastCostCategory,
   pastSummary,
   readJournal,
   recordPath,
@@ -320,6 +322,31 @@ describe('what Storico and the alarm read of an imported annualità (plan 95)', 
       settlements: { rows: 1, forfait: 25000, paid: 0, due: 5000 },
     });
     expect(pastSummary({ ...record, settlements: [] }).settlements).toBeUndefined();
+  });
+
+  it('totals «Importo» by kind for the comparison, only of the rows that have it (plan 96)', () => {
+    const record = PastAnnualitaSchema.parse({
+      ...base,
+      id: 'x',
+      ...input,
+      bills: [
+        ...bills,
+        { row: 5, category: 'gas', amount: -500 },
+        { row: 8, category: 'gas', finalAmount: 700 },
+        { row: 9, category: 'rifiuti', type: 'TARI' },
+        { row: 10, category: 'condominio', amount: 12000 },
+      ],
+    });
+    // In the order of Bollette; «rifiuti» is Robin's «tari»; row 4 has no kind, so is in none.
+    expect(pastByCategory(record)).toEqual([
+      { category: 'gas', amount: 8500, count: 2, lacking: 1 },
+      { category: 'internet', amount: 2500, count: 1, lacking: 0 },
+      { category: 'tari', count: 0, lacking: 1 },
+      { category: 'condominio', amount: 12000, count: 1, lacking: 0 },
+    ]);
+    expect(pastByCategory({ bills: [] })).toEqual([]);
+    expect(pastCostCategory('rifiuti')).toBe('tari');
+    expect(pastCostCategory('elettricita')).toBe('elettricita');
   });
 
   it('gives the bills with a known kind, months and amount to the consumption alarm', () => {

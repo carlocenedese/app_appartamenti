@@ -495,6 +495,7 @@ function provisional(f: Flat, period: PeriodChoice): SettlementView {
       const own = counted.filter((r) => r.category === category);
       return { category, amount: c(own.reduce((t, r) => t + r.amount, 0)), count: own.length };
     }),
+    bills: bills.rows.length,
   } as SettlementView;
 }
 
@@ -552,6 +553,7 @@ export function demoSettlement(apartmentId: string, periodLabel?: string): Settl
     difference: c(13500),
     items: 31,
     pending: 0,
+    bills: 31,
     unassigned: c(0),
     toReceive: { amount: c(8075), names: ['Marco T.', 'Sofia B.'] },
     toReturn: { amount: c(5460), names: ['Anna V.'], deposit: ['Anna V.'] },

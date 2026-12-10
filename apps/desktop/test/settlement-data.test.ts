@@ -818,6 +818,7 @@ describe('words of the tab', () => {
     difference: 13300 as Cents,
     items: 31,
     pending: 0,
+    bills: 31,
     unassigned: 0 as Cents,
     toReceive: { amount: 0 as Cents, names: [] },
     toReturn: { amount: 0 as Cents, names: [], deposit: [] },

@@ -52,6 +52,9 @@ import type {
   Tenancy,
   YearMonth,
 } from '@bollette/core';
+// shortcut: function-only cycle with bills-data (periodsOf), and every settlement read pays for
+// Storico's count; move billsList to its own module if a top-level use or import/no-cycle appears.
+import { billsList } from './bills-data';
 import { excelPlace } from './bills-folder-data';
 import { day, monthName } from './view-util';
 import { localStamp, writeConguaglioExcel } from './documents';
@@ -113,6 +116,8 @@ export interface SettlementView {
   toReturn: { amount: Cents; names: string[]; deposit: string[] };
   rows: TenantRow[];
   categories: { category: CostCategory; amount: Cents; count: number }[];
+  /** Plan 96: the rows Bollette lists for the period (`billsList`), for «Bollette (n)» of Storico. */
+  bills: number;
   /** Cedolare on the rents collected (rule 7), for «Storico»; absent without one rate a year. */
   cedolare?: Cents;
 }
@@ -240,6 +245,7 @@ export function settlementView(
     },
     rows,
     categories,
+    bills: billsList(input, result).rows.length,
     ...(cedolare === undefined ? {} : { cedolare }),
   };
 }

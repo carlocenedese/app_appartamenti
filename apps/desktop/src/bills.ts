@@ -148,7 +148,7 @@ export interface BillsAdd {
 }
 
 /** Plan 88: «a cavallo», with the share of this period when the core counts the bill. */
-function crossingText(row: BillRow): string | undefined {
+export function crossingText(row: BillRow): string | undefined {
   const { crossing } = row;
   if (crossing === undefined) return undefined;
   return crossing.inPeriod === undefined

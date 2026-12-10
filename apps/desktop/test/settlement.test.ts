@@ -27,6 +27,7 @@ const view = (over: Partial<SettlementView> = {}): SettlementView => ({
   difference: c(13300),
   items: 31,
   pending: 0,
+  bills: 31,
   unassigned: c(0),
   toReceive: { amount: c(5860), names: ['Marco T.'] },
   toReturn: { amount: c(5460), names: ['Anna V.'], deposit: ['Anna V.'] },
