@@ -319,6 +319,24 @@
   font-weight: var(--peso-normale);
 }
 
+/* Storico, the annualità imported from the old Excel (plan 95), and their review. */
+.past-annualita {
+  margin-top: var(--spazio-24);
+}
+.past-table .past-missing {
+  color: var(--testo-secondario);
+  font-style: italic;
+}
+.past-table .list-detail {
+  display: block;
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}
+.past-sheets {
+  margin: 0;
+  padding-left: var(--spazio-16);
+}
+
 /* Storico, a bill outside every annualità (plan 88): the row opens its details and buttons. */
 .out-of-periods-list {
   list-style: none;

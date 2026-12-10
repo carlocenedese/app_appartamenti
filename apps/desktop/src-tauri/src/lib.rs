@@ -191,7 +191,8 @@ async fn pick_pdfs(
     .map_err(|_| ReadError::Internal.to_value())
 }
 
-/// «Importa estratto conto» (plan 94): the system dialog for one XLSX, shown from Rust so the file
+/// «Importa estratto conto» (plan 94), and with `excel` «Importa annualità conclusa» (plan 95):
+/// the system dialog for one XLSX, shown from Rust so the file
 /// never enters the file scope or persisted-scope, then its sheets as `python -I -m bollette_pdf table`
 /// reads them (plan 71), and its bytes, read again after Python (a file changed meanwhile is refused). An empty
 /// body when nothing is picked, else three chunks (`pick_pdfs::push_chunk`): the name, the table
@@ -200,14 +201,20 @@ async fn pick_pdfs(
 async fn pick_statement(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
+    excel: Option<bool>,
 ) -> Result<tauri::ipc::Response, serde_json::Value> {
     use tauri_plugin_dialog::DialogExt;
+    let filter = if excel == Some(true) {
+        "Excel"
+    } else {
+        "Estratto conto"
+    };
     tauri::async_runtime::spawn_blocking(move || {
         let Some(picked) = window
             .dialog()
             .file()
             .set_parent(&window)
-            .add_filter("Estratto conto", &["xlsx"])
+            .add_filter(filter, &["xlsx"])
             .blocking_pick_file()
         else {
             return Ok(tauri::ipc::Response::new(Vec::new()));

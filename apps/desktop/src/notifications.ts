@@ -131,6 +131,8 @@ const REMOVED = [
   'consumption.settings-remove',
   'legal-rate.remove',
 ];
+/** «Importa annualità conclusa» in «Storico» (plan 95). */
+const PAST_IMPORT = 'annualita.import';
 /** A bill typed in «Bollette», or a PDF linked to it (plan 87). */
 const MANUAL_BILL = ['bill.manual', 'bill.link-file'];
 const SETTINGS = ['settings.save', 'consumption.settings', 'legal-rate.save'];
@@ -171,6 +173,8 @@ const BY_HAND = new Set([
   DISMISS_KIND,
   // The numbers of «Impostazioni» (plan 55).
   ...SETTINGS,
+  // An annualità imported from the old Excel (plan 95).
+  PAST_IMPORT,
   ...REMOVED,
   ...PAYMENTS,
 ]);
@@ -575,7 +579,9 @@ export async function undoAutomatic(
             ? 'refused-giro'
             : operation.kind === CONFIRMED_MATCH
               ? 'refused-match'
-              : NEW_APARTMENT.includes(operation.kind) || CONDO.includes(operation.kind)
+              : NEW_APARTMENT.includes(operation.kind) ||
+                  CONDO.includes(operation.kind) ||
+                  operation.kind === PAST_IMPORT
                 ? 'refused-record'
                 : operation.kind === TENANT_PAYMENT
                   ? 'refused-tenant-payment'
@@ -680,7 +686,11 @@ export async function undoAutomatic(
     if (operation.kind === TENANT_PAYMENT) return 'undone-tenant-payment';
     if (operation.kind === TAKEOVER) return 'undone-takeover';
     if (operation.kind === 'apartment.create') return 'undone-apartment';
-    if (NEW_APARTMENT.includes(operation.kind) || CONDO.includes(operation.kind)) {
+    if (
+      NEW_APARTMENT.includes(operation.kind) ||
+      CONDO.includes(operation.kind) ||
+      operation.kind === PAST_IMPORT
+    ) {
       return 'undone-record';
     }
     if (MANUAL_BILL.includes(operation.kind)) return 'undone-bill';
