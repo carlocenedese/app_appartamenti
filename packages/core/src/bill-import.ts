@@ -45,6 +45,7 @@ import { recordPath } from './store/records';
 import { assertSafeRelPath } from './store/store';
 import type { Store } from './store/store';
 import { undoFile } from './undo-file';
+import { storedPastComparables } from './past-annualita';
 import { BillCorrectionsSchema, correctedFieldNames, correctedReading } from './corrections';
 import type { BillCorrections } from './corrections';
 
@@ -352,7 +353,8 @@ export async function importBill(
   if (proposal.kind === 'bill') {
     const comparison = compareConsumption(
       proposal.bill,
-      bills,
+      // Plan 95: the bills of the imported annualità are earlier bills too.
+      [...bills, ...(await storedPastComparables(store))],
       thresholds === undefined ? {} : { thresholds },
     );
     consumption = { ...comparison, thresholds: thresholds !== undefined };

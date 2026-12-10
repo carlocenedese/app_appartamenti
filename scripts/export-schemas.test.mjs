@@ -40,6 +40,7 @@ describe('writeJsonSchemas', () => {
       'movementRule',
       'note',
       'operation',
+      'pastAnnualita',
       'payable',
       'payer',
       'payment',

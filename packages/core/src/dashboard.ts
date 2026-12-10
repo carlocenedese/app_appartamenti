@@ -7,6 +7,7 @@
 import { pendingDocuments } from './bill-import';
 import { loadCondo } from './condo-store';
 import { compareConsumption, worstLevel } from './consumption';
+import { storedPastComparables } from './past-annualita';
 import { consumptionThresholdsFor } from './consumption-store';
 import { closingOf } from './closing';
 import { calcConguaglio, SettlementInputError } from './conguaglio';
@@ -320,10 +321,12 @@ export async function loadDashboard(
       last.set(key, bill);
     }
   }
+  // Plan 95: the bills of the imported annualità are earlier bills too (never the last one).
+  const earlier = [...bills, ...(await storedPastComparables(store))];
   for (const bill of last.values()) {
     const thresholds = consumptionThresholdsFor(settings, bill.apartmentId);
     if (thresholds === undefined) continue;
-    const level = worstLevel(compareConsumption(bill, bills, { thresholds }));
+    const level = worstLevel(compareConsumption(bill, earlier, { thresholds }));
     if (level !== undefined) add(bill.apartmentId, `consumi:${level}`);
   }
   return {

@@ -120,3 +120,5 @@ export * from './dashboard';
 export * from './valid-from';
 export * from './commands';
 export * from './bills-folder';
+export * from './past-annualita-read';
+export * from './past-annualita';
