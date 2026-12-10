@@ -7,6 +7,7 @@
 import {
   ApartmentSchema,
   BillSchema,
+  PendingDocumentSchema,
   assertSafeRelPath,
   freeName,
   hashBytes,
@@ -14,6 +15,7 @@ import {
   inboxIndex,
   isArchived,
   loadAll,
+  moduleFileOf,
   refuseNewerData,
   writesBlocked,
 } from '@bollette/core';
@@ -146,6 +148,10 @@ export async function importPdfs(
   if (refused !== undefined) return { ...report, refused };
   const inbox = inboxFolder(apartment);
   const stateOf = await inboxIndex(store);
+  // A file registered in part with another part still waiting (re-review m1): its PDF may be gone.
+  const waitingHashes = new Set(
+    (await loadAll(store, 'pendingDocument', PendingDocumentSchema)).records.map((d) => d.fileHash),
+  );
   for (const pdf of picked) {
     if (isArchived(pdf.name)) {
       report.archived += 1;
@@ -158,13 +164,14 @@ export async function importPdfs(
     }
     const fileHash = await hashBytes(pdf.bytes);
     const names = await store.list(inbox).catch(() => [] as string[]);
-    // Registered (whole or by parts) or set aside by a person: reading it again would do nothing
-    // (review M4). A document waiting or undone is copied: its PDF may be gone (one in the owners'
-    // Da_smistare, R521), and the reading finds it again; the same bytes here are skipped below.
+    // Registered (whole, or by parts with none waiting) or set aside by a person: reading it again
+    // would do nothing (review M4). A document waiting or undone is copied: its PDF may be gone
+    // (one in the owners' Da_smistare, R521), and the reading finds it again; the same bytes here
+    // are skipped below.
     const state = stateOf(fileHash);
     if (
       state === 'registered' ||
-      state === 'partial' ||
+      (state === 'partial' && !waitingHashes.has(fileHash)) ||
       state === 'dismissed' ||
       (await alreadyIn(store, inbox, names, pdf.bytes.length, fileHash))
     ) {
@@ -202,7 +209,10 @@ export async function importTemplates(
       report.duplicate += 1;
       continue;
     }
-    const name = freeName(copyName(file.name, 'docx', 'modello'), new Set(names));
+    // A name the list of templates shows: not hidden, not the name of a form made (re-review m6).
+    const plain = copyName(file.name.replace(/^[.~$]+/, ''), 'docx', 'modello');
+    const shown = moduleFileOf(plain) === undefined ? plain : 'modello.docx';
+    const name = freeName(shown, new Set(names));
     const written = await store
       .writeNewFile(`${TEMPLATES_FOLDER}/${name}`, file.bytes)
       .catch(() => 'failed' as const);

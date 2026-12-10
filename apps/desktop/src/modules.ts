@@ -164,8 +164,11 @@ function choicePanel(
   );
   // The template of this apartment, chosen once (R494): another one here replaces it.
   const remembered = view.templates[form.kind];
-  const howToAdd =
-    actions.importTemplates === undefined ? 'mettilo nella cartella Modelli' : ADD_TEMPLATE;
+  // Robin looks in `Modelli` only (R521, answer (b) of user1); the button only inside the app.
+  const viaImport =
+    actions.importTemplates === undefined
+      ? ''
+      : ' o copialo con «Importa modelli» in fondo alla pagina';
   const template = selectField(
     'modulo-modello',
     'Modello Word',
@@ -175,12 +178,12 @@ function choicePanel(
       required: true,
       help:
         templates.length === 0
-          ? `Nella cartella Modelli non c’è nessun file .docx: ${howToAdd}, poi riapri.`
+          ? `La cartella Modelli non ha ancora nessun modello Word (.docx): mettine uno lì${viaImport === '' ? ' e riapri' : viaImport}.`
           : remembered === undefined
             ? 'Un vostro file .docx della cartella Modelli, con i segnaposto come {{inquilino}}. Robin lo ricorda per questo appartamento.'
             : templates.includes(remembered)
               ? 'Il modello usato l’ultima volta per questo appartamento: scegline un altro per cambiarlo.'
-              : `Il modello usato l’ultima volta (${remembered}) non è nella cartella Modelli: scegline un altro, oppure ${howToAdd}.`,
+              : `Il modello usato l’ultima volta (${remembered}) non è nella cartella Modelli: scegline un altro, oppure mettine uno nella cartella Modelli${viaImport}.`,
     },
   );
   let step: HTMLElement | undefined;
@@ -224,10 +227,6 @@ function choicePanel(
 }
 
 /** Draws the tab into `outlet`, replacing what was there. */
-/** How to add a template: Robin looks in `Modelli` only (R521, answer (b) of user1). */
-const ADD_TEMPLATE =
-  'mettilo nella cartella Modelli o copialo con «Importa modelli» in fondo alla pagina';
-
 export function renderModules(outlet: HTMLElement, state: ModulesState): void {
   outlet.classList.add('modules');
   if (state.kind === 'loading') {

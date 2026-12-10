@@ -343,7 +343,7 @@ describe('renderModules', () => {
     expect(actions.needs).not.toHaveBeenCalled();
     expect(q('#modulo-modello-errore').textContent).not.toBe('');
     expect(q('.payable-panel').textContent).toContain(
-      'Nella cartella Modelli non c’è nessun file .docx',
+      'La cartella Modelli non ha ancora nessun modello Word (.docx): mettine uno lì e riapri.',
     );
   });
   it('says a remembered template outside Modelli is missing, and how to add one (R521 (b))', async () => {
@@ -366,7 +366,7 @@ describe('renderModules', () => {
     await settle();
     expect(q<HTMLSelectElement>('#modulo-modello').value).toBe('');
     expect(q('.payable-panel').textContent).toContain(
-      'Il modello usato l’ultima volta (Esempio [user1]/promessa.docx) non è nella cartella Modelli',
+      'Il modello usato l’ultima volta (Esempio [user1]/promessa.docx) non è nella cartella Modelli: scegline un altro, oppure mettine uno nella cartella Modelli o copialo con «Importa modelli» in fondo alla pagina.',
     );
     const button = [...document.querySelectorAll('button')].find(
       (b) => b.textContent === 'Importa modelli',

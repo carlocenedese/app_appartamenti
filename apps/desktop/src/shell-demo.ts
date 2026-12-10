@@ -1163,10 +1163,11 @@ export async function showShellDemo(): Promise<void> {
         const picked = await (await import('./pdf-pick-tauri')).pickPdfs();
         if (picked === null) return;
         const { importMessage, importPdfs } = await import('./import-pdfs-data');
+        // After the reading under way: never a copy while Da_smistare is read (re-review m2).
+        await scanning;
         const report = await importPdfs(io.store, apartment, picked.files);
         let read: InboxResult | undefined;
         if (report.copied > 0) {
-          await scanning;
           const run = scan();
           scanning = run.catch(() => undefined);
           read = await run;
@@ -2135,9 +2136,11 @@ export async function showShellDemo(): Promise<void> {
                 // Plan 94: read at once, the path never reaches the window; the panel gets the name.
                 pick: async () => {
                   const read = await reader.pickStatementFile();
-                  if (read === null) return null;
+                  // Not read: said at once, and nothing shown as picked (re-review m3).
+                  if (read === undefined) toast('Robin non riesce a leggere questo file.');
+                  if (read === null || read === undefined) return null;
                   file = read;
-                  return read?.name ?? 'estratto.xlsx';
+                  return read.name;
                 },
                 run: async (_name, newAccount) => {
                   return file === undefined

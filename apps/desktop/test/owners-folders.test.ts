@@ -222,5 +222,7 @@ describe("plan 94: the owners' folders of old data", () => {
     const again = (await loadReviewDocs(read)).find((d) => d.pendingId === doc.pendingId);
     expect(again?.problem).not.toBe('not-found');
     expect(again?.path).toMatch(/\/Da_smistare\/gas\.pdf$/);
+    // Nor the import nor the reading after it looked under the owners' folders (re-review m7).
+    expect(touched.filter((p) => p.includes(`/${OWNERS}`))).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WORKSPACE_PATH, readJournal } from '@bollette/core';
+import { WORKSPACE_PATH, hashBytes, readJournal } from '@bollette/core';
 import { dismissDoc, loadReviewDocs } from '../src/review-data';
 import {
   apartmentsWithoutBills,
@@ -10,6 +10,7 @@ import {
   templatesMessage,
 } from '../src/import-pdfs-data';
 import { readInbox } from '../src/inbox';
+import { moduleTemplates } from '../src/modules-data';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
 import { MemoryFs } from './helpers/memory-fs';
@@ -127,6 +128,52 @@ describe('importPdfs (plan 94)', () => {
     ).toMatchObject({ copied: 0, duplicate: 1 });
   });
 
+  it('copies a PDF registered in part while its other part waits (re-review m1)', async () => {
+    const t = await openTrialFolder();
+    const read = {
+      store: t.store,
+      readPdf: t.readPdf,
+      profileId: t.userId,
+      clock: t.clock,
+      newId: t.newId,
+    };
+    await readInbox(read);
+    const [doc] = await loadReviewDocs(read);
+    const bills = await t.store.list('_app/dati/bill');
+    const pending = await t.store.list('_app/dati/pendingDocument');
+    if (doc === undefined || bills[0] === undefined || pending[0] === undefined)
+      throw new Error('no data');
+    const twoParts = pdf('due-parti.pdf', '%PDF-1.7 due bollette');
+    const hash = await hashBytes(twoParts.bytes);
+    // Page 1 registered, page 2 waiting: the whole file is `partial` for `inboxIndex`.
+    const bill = (await t.store.readJson(`_app/dati/bill/${bills[0]}`)) as Record<string, unknown>;
+    await t.store.writeJsonAtomic('_app/dati/bill/parte-1.json', {
+      ...bill,
+      id: 'parte-1',
+      fileHash: hash,
+      fileDocument: { pages: [1, 1], documentKind: 'unknown' },
+    });
+    const waiting = (await t.store.readJson(`_app/dati/pendingDocument/${pending[0]}`)) as Record<
+      string,
+      unknown
+    >;
+    const part = { ...waiting, id: 'doc-parte-2', fileHash: hash, pages: [2, 2] };
+    await t.store.writeJsonAtomic('_app/dati/pendingDocument/doc-parte-2.json', part);
+    const flat = (doc.path ?? '').slice(0, (doc.path ?? '').indexOf('/Da_smistare'));
+    const target = { name: flat.replace(/-/g, ' ') };
+    expect(await importPdfs(t.store, target, [twoParts])).toMatchObject({ copied: 1 });
+    // With no part waiting any more, the same file is known: not copied again.
+    await t.store.writeJsonAtomic('_app/dati/pendingDocument/doc-parte-2.json', {
+      ...part,
+      deleted: true,
+    });
+    const again = pdf('altro-nome.pdf', '%PDF-1.7 due bollette');
+    (t.store as unknown as { fs: MemoryFs }).fs.files.forEach((_, k, m) => {
+      if (k.endsWith('/due-parti.pdf')) m.delete(k);
+    });
+    expect(await importPdfs(t.store, target, [again])).toMatchObject({ copied: 0, duplicate: 1 });
+  });
+
   it('leaves out _archivio and what is not a PDF', async () => {
     const t = await openTrialFolder();
     expect(
@@ -228,6 +275,18 @@ describe('importTemplates (R521, answer (b) of user1)', () => {
     expect(templatesMessage(report)).toBe(
       'Robin ha copiato 2 modelli in Modelli. Un modello c’era già: non è stato copiato. Un file non si è potuto copiare (non è un file Word, non si legge o è troppo grande). I file scelti restano dove sono.',
     );
+  });
+
+  it('gives every template copied a name the list shows (re-review m6)', async () => {
+    const t = await openTrialFolder();
+    const before = await moduleTemplates(t.store);
+    const report = await importTemplates(t.store, [
+      word('.nascosto.docx', 'a'),
+      word('~$bozza.docx', 'b'),
+      word('20261116_Anna Prova__promessa.docx', 'c'),
+    ]);
+    expect(report.copied).toBe(3);
+    expect((await moduleTemplates(t.store)).length).toBe(before.length + 3);
   });
 
   it('copies nothing while the folder is to check', async () => {

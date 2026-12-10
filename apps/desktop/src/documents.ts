@@ -267,10 +267,10 @@ export async function inflateRawStream(
   return out;
 }
 
-/** The template at `path` (relative to the picked folder), checked and ready to be read. */
 /** Robin's folder of the Word templates, at the top of the group (R521, answer (b) of user1). */
 export const TEMPLATES_FOLDER = 'Modelli';
 
+/** The template at `path` (relative to the picked folder), checked and ready to be read. */
 async function readTemplate(store: TauriStore, path: string) {
   // Never a file outside Modelli, even a template remembered there before (R521 (b)): not read.
   const inside =
