@@ -414,6 +414,20 @@ describe('Storico, the bills of each period (plan 96)', () => {
     actions[1]?.click();
     expect(openDocument).toHaveBeenCalledWith(document);
     expect(link).toHaveBeenCalledWith(rows[1]);
+    // A closed or sent period only opens: no «Collega il PDF», even on a bill it did not count.
+    const closed = (label: string) => {
+      const data = listOf(periodOf(label), rows);
+      return Promise.resolve(
+        data.status === 'loaded'
+          ? { ...data, list: { ...data.list, closed: true as const } }
+          : data,
+      );
+    };
+    renderHistory(outlet, await ready({ bills: closed, openDocument, link }));
+    toggles()[0]?.click();
+    await flush();
+    for (const o of outlet.querySelectorAll<HTMLButtonElement>('.history-bill-open')) o.click();
+    expect(texts('.history-bill-actions button')).toEqual(['Documento']);
     // Outside the app: the bills are listed with nothing to open.
     renderHistory(outlet, await ready({ bills }));
     toggles()[0]?.click();

@@ -176,7 +176,11 @@ const headCells = (...labels: [string, string?][]): HTMLElement => {
 };
 
 /** A bill of a period: its title opens «Documento» or «Collega il PDF», when there is one. */
-function billTitleCell(row: BillRow, { openDocument, link }: Actions): HTMLElement {
+function billTitleCell(
+  row: BillRow,
+  { openDocument, link }: Actions,
+  closed: boolean,
+): HTMLElement {
   const title = billTitle(row);
   const buttons: HTMLElement[] = [];
   const { document } = row;
@@ -186,8 +190,8 @@ function billTitleCell(row: BillRow, { openDocument, link }: Actions): HTMLEleme
     open.setAttribute('aria-label', `Documento: ${title}`);
     buttons.push(open);
   }
-  // A bill a closing counted stays read only (plan 88, answer 7): only what opens.
-  if (row.linkable === true && row.locked === undefined && link !== undefined) {
+  // A closed or sent period, and a bill a closing counted, stay read only: only what opens.
+  if (row.linkable === true && !closed && row.locked === undefined && link !== undefined) {
     const pick = button('Collega il PDF', () => link(row));
     pick.className = 'btn btn-small btn-outline';
     pick.setAttribute('aria-label', `Collega il PDF: ${title}`);
@@ -251,7 +255,7 @@ function periodBills(
       amount.append(money(row.amount));
       tr.append(
         el('td', 'debit', debitText(row) || '—'),
-        billTitleCell(row, actions),
+        billTitleCell(row, actions, data.list.closed === true),
         el('td', '', monthRangeLabel(row.from, row.to)),
         amount,
       );
@@ -585,7 +589,7 @@ function compareTable(sides: readonly [Side, Side]): HTMLElement {
   const group = (title: string, rows: HTMLElement[]): HTMLElement => {
     const body = el('tbody');
     const th = el('th', 'compare-group', title);
-    th.scope = 'colgroup';
+    th.scope = 'rowgroup';
     th.colSpan = 3;
     const tr = el('tr');
     tr.append(th);

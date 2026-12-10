@@ -329,6 +329,10 @@
   font-size: var(--tipo-piccolo);
   cursor: pointer;
 }
+/* A long «Non nel file: …» wraps, so the imported table and its bills fit at 1024 px. */
+.shell .past-annualita .history-table .list-detail {
+  white-space: normal;
+}
 .shell .history-table tbody tr.history-bills-row:hover {
   background: none;
 }
