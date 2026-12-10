@@ -176,6 +176,14 @@ export function apartmentFolder(name: string): string {
 }
 
 /**
+ * Plan 94 (answer B of user1, 10 Dec 2026): `path` is under Robin's own folder of the apartment.
+ * A path elsewhere (a folder of the owners, chosen before plan 94) is never read or written.
+ */
+export function inApartmentFolder(apartment: { name: string }, path: string): boolean {
+  return path.normalize('NFC').startsWith(`${apartmentFolder(apartment.name).normalize('NFC')}/`);
+}
+
+/**
  * Where the original statement is filed (section 20):
  * `Riservato_proprietari/Estratti_conto/<Appartamento>/<annualità>/AAAA-MM-GG_Estratto_<Banca>_AAAA-MM.<ext>`,
  * with `to` the last day of the period; the month is the one of `to`. Built from the date strings

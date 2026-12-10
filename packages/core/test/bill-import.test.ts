@@ -489,7 +489,7 @@ describe('importBill with filing (plan 78)', () => {
     inbox: 'Casa_Nord/Da_smistare',
   };
 
-  it('files the bill under the folder given and the undo brings it back', async () => {
+  it('files the bill under the folder given; the undo never moves it back (plan 94)', async () => {
     const { store, input, clock } = await setup();
     const result = await importBill(store, { ...input, filing }, 'user1', clock, ids('a'));
     expect(result.status).toBe('registrata-automaticamente');
@@ -499,13 +499,11 @@ describe('importBill with filing (plan 78)', () => {
       inbox: filing.inbox,
       filePath: expect.stringMatching(/^01\.2026-2027\/02\.Elettricità\/[^/]+\.pdf$/u),
     });
-    // The caller moved the PDF there (inbox.ts): the undo brings it back.
+    // Filed in a folder of the owners before plan 94: the PDF is there, the undo leaves it.
     store.putBytes(`${filing.folder}/${bill?.filePath}`, PDF);
     const undone = await undoBillCommand(store, { bytes: PDF }, undoCtx, { details: false });
-    expect(undone.move).toEqual({
-      from: `${filing.folder}/${bill?.filePath}`,
-      to: `${filing.inbox}/${bill?.originalName ?? bill?.filePath?.split('/').pop()}`,
-    });
+    expect(undone.body.status).toBe('undone');
+    expect(undone.move).toBeUndefined();
   });
 
   it('never proposes to move back a file Robin did not put there', async () => {

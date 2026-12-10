@@ -1,5 +1,8 @@
 # Piano 74: la cartella degli affitti dei proprietari (R496)
 
+> **Superato dal piano 94 (R521, risposta B di user1 del 10 dicembre 2026):** Robin non legge e non scrive più nelle cartelle dei proprietari; i campi `billsFolder` e `rentFolder` restano nei dati vecchi ma non si usano. Le bollette si importano da un'altra cartella scelta ogni volta («Importa da un'altra cartella»), con una copia in `Da_smistare`.
+
+
 Richiesta di user1 del 7 dicembre 2026, dopo la prova sulla copia: Robin usa la struttura dei proprietari, non una cartella sua. Scelte di user1: la cartella degli affitti si chiede una volta per appartamento e si può cambiare; il contratto, comune a tutti gli inquilini, va per annualità in `<anno>/Contratto`; i moduli si chiamano come quelli dei proprietari.
 
 ## Cosa cambia

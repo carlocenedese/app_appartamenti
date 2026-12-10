@@ -103,6 +103,9 @@ export function billFileMove(
 /**
  * Plan 87: `billFileMove` of a bill and the hash of its PDF; `undefined` for a bill without a PDF
  * (choice 1 of user1, 8 Dec 2026), which has nothing filed, to open, move or bring back.
+ * Plan 94: for a bill with `folder` (filed before plan 94), `filed` and `inbox` are paths in the
+ * owners' folders: open them only on the user's request («Documento»), never read or move them
+ * by themselves (the undos check `folder` first and leave the PDF where it is).
  */
 export function billPdf(
   apartment: Pick<Apartment, 'name'>,
@@ -192,7 +195,12 @@ export interface ImportBillInput {
    * undone registration (`inboxFileState` `undone`) goes to a person.
    */
   holdForReview?: true;
-  /** Plan 78: file the bill under `folder/dir`, remembering `folder` and `inbox`; not for TARI. */
+  /**
+   * Plan 78: file the bill under `folder/dir`, remembering `folder` and `inbox`; not for TARI.
+   * shortcut: no caller since plan 94 (the app files in Robin's own folders only); kept so the
+   * tests can make a bill filed in the owners' folders as before, for the legacy undo. Delete it
+   * with those tests when no such bill is left in the data.
+   */
   filing?: BillFiling;
 }
 

@@ -296,15 +296,12 @@ describe('«Pagina da completare» (R518, answer 17)', () => {
     const { loadTenantPage } = await import('../src/tenant-data');
     const { loadTenantsData, pageToDo } = await import('../src/tenants-data');
     const { DEMO_TODAY } = await import('../src/demo-data');
-    const { chooseRentFolder, ensureTenantFolder } = await import('../src/tenant-folder-data');
+    const { ensureTenantFolder } = await import('../src/tenant-folder-data');
     const { TenancySchema, loadAll } = await import('@bollette/core');
     const t = await openTrialFolder();
     const { store } = t;
     const io = { store, profileId: t.userId, clock: t.clock, newId: t.newId };
     // A folder for one stay of demo-1, with nothing in it yet: its documents are missing.
-    const rent = 'Affitti di prova';
-    await store.makeFolder(rent);
-    expect((await chooseRentFolder(io, 'demo-1', rent)).ok).toBe(true);
     const stay = (await loadAll(store, 'tenancy', TenancySchema)).records.find(
       (s) => s.apartmentId === 'demo-1' && s.to === undefined,
     );

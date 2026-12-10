@@ -7,7 +7,6 @@ import {
   markTenantSettled,
   recordPath,
   reopenPeriod,
-  saveBillsFolder,
 } from '@bollette/core';
 import type {
   Cents,
@@ -35,7 +34,6 @@ import {
 } from '../src/settlement-data';
 import type { SettlementIo, SettlementView, TenantRow } from '../src/settlement-data';
 import { loadExcelPage, writeExcel } from '../src/excel-data';
-import { excelPlace } from '../src/bills-folder-data';
 import { localStamp } from '../src/documents';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
@@ -771,7 +769,16 @@ describe('loadSettlementData', () => {
     expect((await saveMessage(io, { ...input, apartmentId: 'nessuno' })).ok).toBe(false);
   });
 
-  it('exports the Excel into the year folder of the bills folder, else the old place (plan 78)', async () => {
+  it('exports the Excel and saves the message in the own folder, never in an old bills folder (plan 94)', async () => {
+    await store.writeJsonAtomic(recordPath('moduleTemplate', 'a1'), {
+      id: 'a1',
+      v: 1,
+      rev: 1,
+      templates: {},
+      billsFolder: 'Bollette',
+    });
+    fs.dirs.add(`${ROOT}/Bollette`);
+    fs.dirs.add(`${ROOT}/Bollette/01.2025-2026`);
     const input = {
       apartmentId: 'a1',
       period: { label: '2025-26', from: '2025-10' as YearMonth },
@@ -782,65 +789,10 @@ describe('loadSettlementData', () => {
       ok: true,
       text: `Excel salvato in Appartamento-Uno/2025-26/Excel/${name}.`,
     });
-    await saveBillsFolder(
-      store,
-      { apartmentId: 'a1', path: 'Bollette' },
-      'u-1',
-      io.clock,
-      io.newId,
+    expect((await saveMessage(io, { ...input, text: 'Ciao' })).text).toBe(
+      'Messaggio salvato in Appartamento-Uno/2025-26/Messaggio_conguaglio_Appartamento-Uno_2025-26_2026-12-01.txt.',
     );
-    fs.dirs.add(`${ROOT}/Bollette`);
-    expect(await exportExcel(io, input)).toEqual({
-      ok: true,
-      text: `Excel salvato in Bollette/2025-2026/${name}.`,
-    });
-    expect(fs.files.has(`${ROOT}/Bollette/2025-2026/${name}`)).toBe(true);
-  });
-
-  it('does not write at the old place when the bills folder cannot be read (plan 78)', async () => {
-    await saveBillsFolder(
-      store,
-      { apartmentId: 'a1', path: 'Bollette' },
-      'u-1',
-      io.clock,
-      io.newId,
-    );
-    fs.dirs.add(`${ROOT}/Bollette`);
-    const listFolders = vi.spyOn(store, 'newFileProblem').mockRejectedValue(new Error('denied'));
-    const outcome = await exportExcel(io, {
-      apartmentId: 'a1',
-      period: { label: '2025-26', from: '2025-10' as YearMonth },
-      today: TODAY,
-    });
-    listFolders.mockRestore();
-    expect(outcome).toEqual({ ok: false, text: "Non è stato possibile creare l'Excel." });
-    expect([...fs.files.keys()].some((f) => f.endsWith('.xlsx'))).toBe(false);
-  });
-
-  it('saves the message in the year folder of the bills folder, never by an unusable name (plan 78)', async () => {
-    await saveBillsFolder(
-      store,
-      { apartmentId: 'a1', path: 'Bollette' },
-      'u-1',
-      io.clock,
-      io.newId,
-    );
-    fs.dirs.add(`${ROOT}/Bollette`);
-    fs.dirs.add(`${ROOT}/Bollette/01.2025-2026 `);
-    const period = { label: '2025-26', from: '2025-10' as YearMonth };
-    const place = await excelPlace(
-      store,
-      { id: 'a1', name: 'Appartamento Uno', annualitaStart: { month: 10, day: 1 } },
-      period,
-    );
-    const target = 'Bollette/2025-2026/Conguaglio_Appartamento-Uno_2025-26.xlsx';
-    expect(place).toEqual({ path: target, exists: false, target });
-    expect(
-      await saveMessage(io, { apartmentId: 'a1', period, today: TODAY, text: 'Ciao' }),
-    ).toEqual({
-      ok: true,
-      text: 'Messaggio salvato in Bollette/2025-2026/Messaggio_conguaglio_Appartamento-Uno_2025-26_2026-12-01.txt.',
-    });
+    expect([...fs.files.keys()].filter((f) => f.startsWith(`${ROOT}/Bollette/`))).toEqual([]);
   });
 });
 

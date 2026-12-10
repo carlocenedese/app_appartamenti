@@ -45,7 +45,7 @@ import type {
   YearMonth,
 } from '@bollette/core';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
-import { billsFolderOf, excelPlace } from './bills-folder-data';
+import { excelPlace } from './bills-folder-data';
 import { routeHash } from './shell';
 import { closedPeriodText, day, monthName } from './view-util';
 
@@ -932,13 +932,6 @@ export async function periodChange(
     if (tenants.exists) files.push(tenants.path);
     const owners = ownersFilePath(apartment, period);
     if ((await store.newFileProblem(owners)) === 'file-exists') files.push(owners);
-  }
-  if (input.startMonth !== apartment.annualitaStart.month) {
-    const bills = await billsFolderOf(store, apartmentId);
-    if (bills?.there === true) {
-      const years = (await store.listFolders(bills.path)).filter((n) => /^\d{4}/.test(n)).sort();
-      if (years.length > 0) files.push(...years.map((y) => `${bills.path}/${y}`));
-    }
   }
   if (recoveries.length === 0 && closings.length === 0 && files.length === 0) return undefined;
   return {

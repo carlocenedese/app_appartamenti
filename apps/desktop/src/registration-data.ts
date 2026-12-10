@@ -6,9 +6,8 @@ import {
   COMMAND_MESSAGES,
   ContractSchema,
   MONTH_NAMES,
-  ModuleTemplateSchema,
   isArchived,
-  leaseYearFolder,
+  leaseYearPath,
   loadAll,
   ApartmentSchema,
   receiptContract,
@@ -25,7 +24,6 @@ export interface RegistrationLine {
   months: string;
   registered?: { code?: string; date?: ISODate };
   found?: { file: string; code: string; date: ISODate };
-  noRentFolder?: true;
 }
 
 const label = (m: YearMonth): string =>
@@ -112,9 +110,6 @@ async function scan(
   const all = (await loadAll(store, 'contract', ContractSchema)).records.filter(
     (c) => c.deleted !== true && c.apartmentId === apartmentId,
   );
-  const rent = (await loadAll(store, 'moduleTemplate', ModuleTemplateSchema)).records.find(
-    (t) => t.id === apartment.id,
-  )?.rentFolder;
   const lines: RegistrationLine[] = [];
   for (const c of all
     .filter((c) => c.start <= period.to && c.end >= period.from)
@@ -125,15 +120,9 @@ async function scan(
     };
     if (c.registration !== undefined) line.registered = c.registration;
     if (c.registration?.code !== undefined) lines.push(line);
-    else if (rent === undefined) lines.push({ ...line, noRentFolder: true });
     else {
-      const found = await findReceipt(
-        io,
-        backend,
-        `${rent}/${leaseYearFolder(apartment, c.start)}`,
-        c,
-        all,
-      );
+      // Plan 94: the lease year folder in Robin's own folder of the apartment.
+      const found = await findReceipt(io, backend, leaseYearPath(apartment, c.start), c, all);
       lines.push(found === undefined ? line : { ...line, found });
     }
   }

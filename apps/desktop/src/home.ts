@@ -9,7 +9,7 @@ import { screenDates } from './notifications';
 import type { RecentOperation } from './notifications';
 import type { SignKind } from './signs';
 import { routeHash } from './shell';
-import { el } from './view-util';
+import { button, el } from './view-util';
 
 export type HomeState =
   | { kind: 'loading' }
@@ -36,6 +36,14 @@ export interface HomeInput {
   state: HomeState;
   /** The latest operations of the journal, newest first (plan 85); absent: not read. */
   recent?: readonly RecentOperation[];
+  /** Plan 94: «Importa da un’altra cartella» for each apartment, at the first start only. */
+  firstBills?: readonly FirstBills[];
+}
+
+/** An apartment and the import of its bills (plan 94). */
+export interface FirstBills {
+  name: string;
+  import: () => void;
 }
 
 /** «Operazioni recenti» shows this many: the others, and «Annulla», are in Notifiche. */
@@ -314,8 +322,41 @@ export function renderHome(outlet: HTMLElement, input: HomeInput): void {
       : state.kind === 'error'
         ? [failure(state)]
         : [
+            ...(input.firstBills === undefined || input.firstBills.length === 0
+              ? []
+              : [firstBillsBlock(input.firstBills)]),
             ...ready(state.model),
             ...(input.recent === undefined ? [] : [recentBlock(input.recent)]),
           ]),
   );
+}
+
+/**
+ * Plan 94 (answer B of user1): at the first start, with the apartments and no bill yet, the PDFs
+ * of the bills of the year in course are imported from another folder, picked each time.
+ */
+function firstBillsBlock(apartments: readonly FirstBills[]): HTMLElement {
+  const box = el('section', 'card home-first-bills');
+  const title = el('h2', '', 'Le bollette dell’anno in corso');
+  title.id = 'prime-bollette';
+  box.setAttribute('aria-labelledby', title.id);
+  const row = el('div', 'bills-actions');
+  for (const a of apartments) {
+    const go = button(
+      apartments.length === 1 ? 'Importa da un’altra cartella' : `Importa per ${a.name}`,
+      a.import,
+    );
+    go.className = 'btn btn-secondary';
+    row.append(go);
+  }
+  box.append(
+    title,
+    el(
+      'p',
+      'muted',
+      'Se le bollette dell’anno in corso sono in un’altra cartella, scegli i PDF: Robin ne mette una copia nella cartella Da_smistare dell’appartamento e le legge. I file scelti restano dove sono e Robin non ricorda la cartella.',
+    ),
+    row,
+  );
+  return box;
 }

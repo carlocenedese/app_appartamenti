@@ -1,5 +1,6 @@
 mod move_pdf;
 mod open_file;
+mod pick_pdfs;
 mod python_reader;
 
 use python_reader::ReadError;
@@ -67,34 +68,6 @@ async fn read_bill_pdf(
 ) -> Result<String, serde_json::Value> {
     tauri::async_runtime::spawn_blocking(move || {
         read_bill(&app, &pdf, &profiles, &at, pages.as_deref())
-    })
-    .await
-    .unwrap_or(Err(ReadError::Internal))
-    .map_err(|error| error.to_value())
-}
-
-/// The sheets of one XLSX statement (plan 71): `python -I -m bollette_pdf table`, with the same
-/// checks as a PDF. The file must be in the file scope: the dialog adds the file the user picks.
-#[tauri::command]
-async fn read_statement_table(
-    app: tauri::AppHandle,
-    file: String,
-) -> Result<String, serde_json::Value> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let scope = app.try_fs_scope().ok_or(ReadError::Internal)?;
-        let allowed = |path: &Path| scope.is_allowed(path);
-        let file = python_reader::checked_path(&file, false, &allowed)?;
-        // Only an XLSX: the dialog's filter is not a check.
-        if !python_reader::is_xlsx(&file) {
-            return Err(ReadError::PathForbidden);
-        }
-        let (interpreter, _) = interpreter(&app)?;
-        python_reader::run(
-            &interpreter,
-            &python_reader::table_args(&file),
-            python_reader::TIMEOUT,
-            python_reader::MAX_STDOUT_BYTES,
-        )
     })
     .await
     .unwrap_or(Err(ReadError::Internal))
@@ -171,12 +144,110 @@ async fn move_pdf(
     .map_err(|error| error.to_value())
 }
 
+/// The PDFs of «Importa da un'altra cartella» (several) and of «Aggiungi bolletta» and «Collega il
+/// PDF» (one) (plan 94), and with `word` the Word templates of «Importa modelli» (R521): the
+/// system dialog, shown from Rust over the window so nothing picked enters the file scope or
+/// persisted-scope; an empty body when nothing is picked, else the names and bytes of
+/// `pick_pdfs::encode_picked`. No path goes back.
+#[tauri::command]
+async fn pick_pdfs(
+    window: tauri::WebviewWindow,
+    multiple: bool,
+    word: Option<bool>,
+) -> Result<tauri::ipc::Response, serde_json::Value> {
+    use tauri_plugin_dialog::DialogExt;
+    let (filter, extension, head) = if word == Some(true) {
+        ("Word", "docx", pick_pdfs::WORD)
+    } else {
+        ("PDF", "pdf", pick_pdfs::PDF)
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let dialog = window
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .add_filter(filter, &[extension]);
+        let picked = if multiple {
+            dialog.blocking_pick_files().unwrap_or_default()
+        } else {
+            dialog.blocking_pick_file().into_iter().collect()
+        };
+        let paths: Vec<_> = picked
+            .into_iter()
+            .filter_map(|p| p.into_path().ok())
+            .collect();
+        tauri::ipc::Response::new(if paths.is_empty() {
+            Vec::new()
+        } else {
+            pick_pdfs::encode_picked(
+                &paths,
+                pick_pdfs::MAX_PDF_BYTES,
+                pick_pdfs::MAX_TOTAL_BYTES,
+                head,
+            )
+        })
+    })
+    .await
+    .map_err(|_| ReadError::Internal.to_value())
+}
+
+/// «Importa estratto conto» (plan 94): the system dialog for one XLSX, shown from Rust so the file
+/// never enters the file scope or persisted-scope, then its sheets as `python -I -m bollette_pdf table`
+/// reads them (plan 71), and its bytes, read again after Python (a file changed meanwhile is refused). An empty
+/// body when nothing is picked, else three chunks (`pick_pdfs::push_chunk`): the name, the table
+/// (JSON) and the bytes. No path goes back.
+#[tauri::command]
+async fn pick_statement(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+) -> Result<tauri::ipc::Response, serde_json::Value> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(picked) = window
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .add_filter("Estratto conto", &["xlsx"])
+            .blocking_pick_file()
+        else {
+            return Ok(tauri::ipc::Response::new(Vec::new()));
+        };
+        let raw = picked.into_path().map_err(|_| ReadError::PathForbidden)?;
+        // The path comes from the dialog, not from the window: no scope to check it against.
+        let file = python_reader::checked_path(&raw.to_string_lossy(), false, &|_| true)?;
+        if !python_reader::is_xlsx(&file) {
+            return Err(ReadError::PathForbidden);
+        }
+        let read = || pick_pdfs::read_capped(&file, pick_pdfs::MAX_PDF_BYTES);
+        let bytes = read().ok_or(ReadError::PathForbidden)?;
+        let (interpreter, _) = interpreter(&app)?;
+        let table = python_reader::run(
+            &interpreter,
+            &python_reader::table_args(&file),
+            python_reader::TIMEOUT,
+            python_reader::MAX_STDOUT_BYTES,
+        )?;
+        if read().as_ref() != Some(&bytes) {
+            return Err(ReadError::PathForbidden);
+        }
+        let name = file.file_name().map(|n| n.to_string_lossy().into_owned());
+        let mut body = Vec::new();
+        pick_pdfs::push_chunk(&mut body, name.unwrap_or_default().as_bytes());
+        pick_pdfs::push_chunk(&mut body, table.as_bytes());
+        pick_pdfs::push_chunk(&mut body, &bytes);
+        Ok(tauri::ipc::Response::new(body))
+    })
+    .await
+    .unwrap_or(Err(ReadError::Internal))
+    .map_err(|error| error.to_value())
+}
+
 /// Starts the window. The folder dialog adds the picked folder to the file plugin's scope at
 /// runtime and persisted-scope restores it after a restart (docs/rules/disco-app.md); it is
 /// registered after the file plugin, whose scope it reads at setup. The updater checks for a new
 /// version (the app's only network call) and the process plugin restarts after installing it.
-/// `read_bill_pdf` (plan 23), `read_statement_table` (plan 71), `read_file_text` (plan 76) and
-/// `open_path` (plan 79) and `move_pdf` (plan 80) are the app's own commands.
+/// `read_bill_pdf` (plan 23), `read_file_text` (plan 76), `open_path` (plan 79), `move_pdf`
+/// (plan 80), `pick_pdfs` and `pick_statement` (plan 94) are its own commands.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -187,10 +258,11 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             read_bill_pdf,
-            read_statement_table,
+            pick_statement,
             read_file_text,
             open_path,
-            move_pdf
+            move_pdf,
+            pick_pdfs
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -138,10 +138,8 @@ export interface ModuleData {
   contract?: Contract;
   /** The distinct IBANs of the live accounts of the apartment. */
   ibans: readonly string[];
-  /** The folder Robin made for the stay (R494), if any. */
+  /** The folder Robin made for the stay (R494), if any, inside the apartment folder (plan 94). */
   folder?: string;
-  /** Where the owners keep the rents of the apartment (plan 74), if chosen. */
-  rentFolder?: string;
 }
 
 const day = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
@@ -359,21 +357,29 @@ export function leaseYearFolder(
 }
 
 /**
- * The folder of a stay (R494, plan 74): `<cartella degli affitti>/<AAAA-AAAA>/Inquilini/<Nome>`,
- * of the lease year of its first month. Without a rent folder (the command line) Robin's own folder
- * of the apartment. `undefined` when the name has no letter or digit. It holds the tenant's name:
- * never in a log or an output.
+ * `<Appartamento>/Contratti/<AAAA-AAAA>` of the month `from`: where the contract and the tenants'
+ * folders of a lease year are, always in Robin's own folder of the apartment (plan 94).
+ */
+export function leaseYearPath(
+  apartment: Pick<Apartment, 'name' | 'annualitaStart'>,
+  from: YearMonth,
+): string {
+  return `${apartmentFolder(apartment.name)}/Contratti/${leaseYearFolder(apartment, from)}`;
+}
+
+/**
+ * The folder of a stay (R494, plan 74, plan 94): `<Appartamento>/Contratti/<AAAA-AAAA>/Inquilini/
+ * <Nome>`, of the lease year of its first month. `undefined` when the name has no letter or digit.
+ * It holds the tenant's name: never in a log or an output.
  */
 export function tenantFolderPath(
   apartment: Pick<Apartment, 'name' | 'annualitaStart'>,
   tenancy: Pick<Tenancy, 'from'>,
   tenant: Pick<Tenant, 'name'>,
-  rentFolder?: string,
 ): string | undefined {
   const person = personFolder(tenant.name);
   if (person === '') return undefined;
-  const base = rentFolder ?? apartmentFolder(apartment.name);
-  return `${base}/${leaseYearFolder(apartment, tenancy.from)}/Inquilini/${person}`;
+  return `${leaseYearPath(apartment, tenancy.from)}/Inquilini/${person}`;
 }
 
 /** The word of each kind in a file name, as the owners write it (plan 74). */
@@ -476,12 +482,12 @@ export function textScore(file: string, form: string): number {
 
 /**
  * Where a generated document goes (plan 74): `<cartella>/<AAAAMMGG>_<Nome>__<modulo>.docx`. The
- * contract, one for all the tenants of a lease year, in `<cartella degli affitti>/<AAAA-AAAA>/
- * Contratto`; any other form in the folder Robin made for the stay (R494) or else in the one
- * `tenantFolderPath` gives. `undefined` without a folder name.
+ * contract, one for all the tenants of a lease year, in `<Appartamento>/Contratti/<AAAA-AAAA>/
+ * Contratto` (plan 94); any other form in the folder Robin made for the stay (R494) or else in the
+ * one `tenantFolderPath` gives. `undefined` without a folder name.
  */
 export function moduleFilePath(
-  data: Pick<ModuleData, 'apartment' | 'tenancy' | 'tenant' | 'folder' | 'rentFolder'>,
+  data: Pick<ModuleData, 'apartment' | 'tenancy' | 'tenant' | 'folder'>,
   kind: ModuleKind,
   today: ISODate,
 ): string | undefined {
@@ -489,9 +495,8 @@ export function moduleFilePath(
   if (person === '') return undefined;
   const folder =
     kind === 'contratto'
-      ? `${data.rentFolder ?? apartmentFolder(data.apartment.name)}/${leaseYearFolder(data.apartment, data.tenancy.from)}/Contratto`
-      : (data.folder ??
-        tenantFolderPath(data.apartment, data.tenancy, data.tenant, data.rentFolder));
+      ? `${leaseYearPath(data.apartment, data.tenancy.from)}/Contratto`
+      : (data.folder ?? tenantFolderPath(data.apartment, data.tenancy, data.tenant));
   return folder === undefined
     ? undefined
     : `${folder}/${today.replaceAll('-', '')}_${person}__${FILE_WORDS[kind]}.docx`;

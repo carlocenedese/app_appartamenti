@@ -2,6 +2,7 @@
  * The data of the forms of one tenancy, read from the store (plan 12, R232). Writes nothing.
  */
 import type { ZodType } from 'zod';
+import { inApartmentFolder } from './accounts';
 import { commitChange, writesBlocked } from './journal';
 import {
   AccountSchema,
@@ -17,7 +18,6 @@ import type { ModuleData, ModuleKind } from './modules';
 import { recordPath } from './store/records';
 import type { ISODate } from './period';
 import { loadAll } from './store/load';
-import { assertSafeRelPath } from './store/store';
 import type { Store } from './store/store';
 import { compareText } from './text';
 
@@ -74,11 +74,8 @@ export async function loadModuleData(
   const [contract] = contracts;
   if (contract !== undefined) data.contract = contract;
   const folder = (await live('tenantFolder', TenantFolderSchema)).find((f) => f.id === tenancy.id);
-  if (folder !== undefined) data.folder = folder.path;
-  const rent = (await live('moduleTemplate', ModuleTemplateSchema)).find(
-    (t) => t.id === apartment.id,
-  )?.rentFolder;
-  if (rent !== undefined) data.rentFolder = rent;
+  // Plan 94: a folder remembered in a folder of the owners is never written to again.
+  if (folder !== undefined && inApartmentFolder(apartment, folder.path)) data.folder = folder.path;
   return { status: 'ok', data };
 }
 
@@ -87,7 +84,7 @@ export type FolderWriteResult =
   | { status: 'unchanged' }
   | {
       status: 'refused';
-      reason: 'inconsistent-store' | 'unknown-tenancy' | 'unknown-apartment' | 'bad-path';
+      reason: 'inconsistent-store' | 'unknown-tenancy' | 'unknown-apartment';
     };
 
 function tenantFolderSummary(input: {
@@ -232,87 +229,6 @@ export async function saveModuleTemplate(
       kind: 'module.template',
       apartmentId: input.apartmentId,
       summary: 'Modello del modulo scelto.',
-      changes: [{ path: recordPath('moduleTemplate', after.id), before, after }],
-    },
-    clock,
-    newId,
-  );
-  return { status: 'saved', operationId: operation.id };
-}
-
-/**
- * Remembers where the owners keep the rents of an apartment (plan 74): a folder of the group,
- * chosen once and changed by choosing another. One `module.template` operation; the path is never
- * in the summary.
- */
-export function saveRentFolder(
-  store: Store,
-  input: { apartmentId: string; path: string },
-  profileId: string,
-  clock: () => string,
-  newId: () => string,
-): Promise<FolderWriteResult> {
-  const summary = 'Cartella degli affitti scelta.';
-  return saveFolder(store, 'rentFolder', summary, input, profileId, clock, newId);
-}
-
-/** Same for the bills of an apartment (plan 78). */
-export function saveBillsFolder(
-  store: Store,
-  input: { apartmentId: string; path: string },
-  profileId: string,
-  clock: () => string,
-  newId: () => string,
-): Promise<FolderWriteResult> {
-  const summary = 'Cartella delle bollette scelta.';
-  return saveFolder(store, 'billsFolder', summary, input, profileId, clock, newId);
-}
-
-async function saveFolder(
-  store: Store,
-  field: 'rentFolder' | 'billsFolder',
-  summary: string,
-  input: { apartmentId: string; path: string },
-  profileId: string,
-  clock: () => string,
-  newId: () => string,
-): Promise<FolderWriteResult> {
-  if (await writesBlocked(store)) return { status: 'refused', reason: 'inconsistent-store' };
-  try {
-    assertSafeRelPath(input.path);
-  } catch {
-    return { status: 'refused', reason: 'bad-path' };
-  }
-  // Never inside Robin's own `_app` or a hidden folder.
-  if (/^[_.]/.test(input.path)) return { status: 'refused', reason: 'bad-path' };
-  if (
-    !(await loadAll(store, 'apartment', ApartmentSchema)).records.some(
-      (a) => a.id === input.apartmentId,
-    )
-  ) {
-    return { status: 'refused', reason: 'unknown-apartment' };
-  }
-  const before = (
-    await loadAll(store, 'moduleTemplate', ModuleTemplateSchema, { includeDeleted: true })
-  ).records.find((t) => t.id === input.apartmentId);
-  const live = before?.deleted === true ? undefined : before;
-  if (live?.[field] === input.path) return { status: 'unchanged' };
-  // The live record with only `field` changed, so no other field is dropped.
-  const after = ModuleTemplateSchema.parse({
-    templates: {},
-    ...live,
-    id: input.apartmentId,
-    v: 1,
-    rev: (before?.rev ?? 0) + 1,
-    [field]: input.path,
-  });
-  const operation = await commitChange(
-    store,
-    {
-      profileId,
-      kind: 'module.template',
-      apartmentId: input.apartmentId,
-      summary,
       changes: [{ path: recordPath('moduleTemplate', after.id), before, after }],
     },
     clock,

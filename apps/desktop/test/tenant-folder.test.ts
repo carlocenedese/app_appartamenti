@@ -5,9 +5,7 @@ import { addTenant, createApartment } from '../src/apartment-new-data';
 import type { NewApartment } from '../src/apartment-new-data';
 import {
   ensureNewFolders,
-  chooseRentFolder,
   ensureTenantFolder,
-  rentFolderChoices,
   markSigned,
   stayFolder,
 } from '../src/tenant-folder-data';
@@ -44,10 +42,11 @@ const flat: NewApartment = {
   contract: { type: '1+1', start: month('2026-10'), end: month('2027-09'), settlement: 'annuale' },
 };
 
-const R = 'Casa cartelle [user1]/04.Affitti e contratti';
+// Plan 94: the folders of the stays are in Robin's own folder of the apartment.
+const R = 'Casa-cartelle/Contratti';
 const P = `${R}/2026-2027/Inquilini/Persona uno`;
 
-async function withFlat(rent = true) {
+async function withFlat() {
   const t = await openTrialFolder();
   expect((await createApartment(io(t), flat)).ok).toBe(true);
   const stays = (await loadAll(t.store, 'tenancy', TenancySchema)).records;
@@ -55,10 +54,6 @@ async function withFlat(rent = true) {
     (s) => s.room === 'camera 1' && s.from === '2026-10' && !s.apartmentId.startsWith('demo'),
   );
   if (stay === undefined) throw new Error('no stay');
-  if (rent) {
-    await t.store.makeFolder(R);
-    expect((await chooseRentFolder(io(t), stay.apartmentId, R)).ok).toBe(true);
-  }
   return { t, stay };
 }
 const folders = async (t: TrialFolder) =>
@@ -81,7 +76,6 @@ describe('the folder of a stay (plan 73, R494)', () => {
       tenancyId: stay.id,
       path: P,
       takeover: false,
-      rentFolder: R,
       forms: [],
     });
   });
@@ -190,7 +184,6 @@ describe('the documents of a stay (plan 73b, R495)', () => {
       tenancyId: stay.id,
       path,
       takeover: false,
-      rentFolder: R,
       forms: [
         {
           kind: 'conferma-cauzione',
@@ -225,57 +218,34 @@ describe('the documents of a stay (plan 73b, R495)', () => {
   });
 });
 
-describe('the rent folder of an apartment (plan 74)', () => {
-  it('asks for it before making any folder, and offers the folders of the rents', async () => {
-    const { t, stay } = await withFlat(false);
-    expect(await ensureTenantFolder(io(t), stay.id)).toEqual({
-      ok: false,
-      text: 'Scegli prima la cartella degli affitti di questo appartamento.',
+describe("a folder remembered in the owners' folders (plan 94)", () => {
+  const OLD = 'Esempio [user1]/04.Affitti e contratti/2026-2027/01.Inquilini/Persona uno';
+
+  it('is never read or written: the page shows it, «Crea la cartella» makes a new one', async () => {
+    const { t, stay } = await withFlat();
+    await t.store.makeFolder(OLD);
+    await t.store.writeNewFile(`${OLD}/contratto.pdf`, new Uint8Array([1]));
+    await t.store.writeJsonAtomic(`_app/dati/tenantFolder/${stay.id}.json`, {
+      id: stay.id,
+      v: 1,
+      rev: 1,
+      apartmentId: stay.apartmentId,
+      path: OLD,
+      known: ['contratto.pdf'],
     });
-    expect(await ensureNewFolders(io(t), stay.apartmentId, month('2026-11'))).toBe(
-      'Le cartelle degli inquilini non sono state create: scegli la cartella degli affitti dalla scheda di un inquilino.',
-    );
     expect(await stayFolder(t.store, stay.apartmentId, stay.tenantId)).toEqual({
       tenancyId: stay.id,
+      ownersPath: OLD,
       takeover: false,
       forms: [],
     });
-    await t.store.makeFolder(`${R}/2025-2026`);
-    await t.store.makeFolder('Casa due [user1]/03.Contratti/2024:25'.replace(':', '-'));
-    await t.store.makeFolder('Casa due [user1]/01.Bollette');
-    expect(await rentFolderChoices(t.store)).toEqual([
-      R,
-      'Casa due [user1]/03.Contratti',
-      // Plan 93: the `Contratti` Robin made in the folder of the new apartment.
-      'Casa-cartelle/Contratti',
-      'Esempio [user1]/04.Affitti e contratti',
-    ]);
-    expect(await chooseRentFolder(io(t), stay.apartmentId, '../fuori')).toMatchObject({
-      ok: false,
-    });
-    expect(await chooseRentFolder(io(t), stay.apartmentId, 'Non c’è/04.Affitti')).toEqual({
-      ok: false,
-      text: 'Questa cartella non c’è: scegline una che esiste nel gruppo.',
-    });
-    await t.store.makeFolder('_app/x');
-    expect(await chooseRentFolder(io(t), stay.apartmentId, '_app/x')).toMatchObject({ ok: false });
-  });
-
-  it("uses the owners' folders already there: 01.Inquilini and «<Nome>_new»", async () => {
-    const { t, stay } = await withFlat();
-    await t.store.makeFolder(`${R}/2026-2027/01.Inquilini/Persona Uno_new`);
-    await t.store.makeFolder(`${R}/2026-2027/01.Inquilini/Personale`);
-    await t.store.makeFolder(`${R}/2026-2027/01.Inquilini/Persona uno Rossi`);
-    expect((await ensureTenantFolder(io(t), stay.id)).path).toBe(
-      `${R}/2026-2027/01.Inquilini/Persona Uno_new`,
-    );
-  });
-
-  it("makes a new folder when two of the owners' could be the tenant", async () => {
-    const { t, stay } = await withFlat();
-    await t.store.makeFolder(`${R}/2026-2027/Inquilini/Persona uno_new`);
-    await t.store.makeFolder(`${R}/2026-2027/Inquilini/Persona uno (2025)`);
-    await t.store.makeFolder(`${R}/2026-2027/Inquilini/Persona unoaltro`);
-    expect((await ensureTenantFolder(io(t), stay.id)).path).toBe(P);
+    // After a write, Robin makes the new folder by itself, as for a stay with none (review M5).
+    expect(await ensureNewFolders(io(t), stay.apartmentId, month('2026-11'))).toBeUndefined();
+    expect((await folders(t)).map((f) => f.path)).toEqual([P]);
+    expect(await ensureNewFolders(io(t), stay.apartmentId, month('2026-11'))).toBeUndefined();
+    expect(await ensureTenantFolder(io(t), stay.id)).toMatchObject({ ok: true, path: P });
+    expect((await folders(t)).map((f) => f.path)).toEqual([P]);
+    expect(await t.store.list(OLD)).toEqual(['contratto.pdf']);
+    expect(await stayFolder(t.store, stay.apartmentId, stay.tenantId)).toMatchObject({ path: P });
   });
 });

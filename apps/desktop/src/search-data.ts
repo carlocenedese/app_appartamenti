@@ -187,9 +187,8 @@ export async function movementEntries(store: Store): Promise<SearchEntry[]> {
 
 /** The tab of its apartment that shows what a file is about (plan 85). */
 function fileTab(file: ApartmentFile): 'bollette' | 'inquilini' | 'affitti' {
-  if (file.folder === 'bills' || /\/(Bollette|Da_smistare)\//i.test(`/${file.path}`))
-    return 'bollette';
-  if (file.folder === 'rent' || /\/Contratt/i.test(`/${file.path}`)) return 'inquilini';
+  if (/\/(Bollette|Da_smistare)\//i.test(`/${file.path}`)) return 'bollette';
+  if (/\/Contratt/i.test(`/${file.path}`)) return 'inquilini';
   return 'affitti';
 }
 

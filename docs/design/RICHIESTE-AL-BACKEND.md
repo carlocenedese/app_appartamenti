@@ -289,4 +289,4 @@ Chiesto il 3 dicembre 2026 (piano 59, R452).
 
 ## R-G29 Excel (13)
 
-Scheda fatta (piano 62). Disegnati e senza dati: quando e quale versione di un file è stata generata (oggi nessuna operazione nel registro), le celle cambiate a mano rispetto al calcolo, l'archivio delle versioni, i link alle cartelle condivise. «Apri» e «Apri la cartella» chiedono un permesso nuovo dell'app (fatto, R503: «Apri» su un Excel creato, e sulla cartella delle bollette e su `Da_smistare` in Bollette).
+Scheda fatta (piano 62). Disegnati e senza dati: quando e quale versione di un file è stata generata (oggi nessuna operazione nel registro), le celle cambiate a mano rispetto al calcolo, l'archivio delle versioni, i link alle cartelle condivise. «Apri» e «Apri la cartella» chiedono un permesso nuovo dell'app (fatto, R503: «Apri» su un Excel creato e su `Da_smistare` in Bollette; dal piano 94, R521, non c'è più la cartella delle bollette dei proprietari).

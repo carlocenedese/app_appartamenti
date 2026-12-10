@@ -25,7 +25,6 @@ import type { FileText, FileTextBackend } from '../src/file-text-tauri';
 import { readJournal } from '@bollette/core';
 import { undoAutomatic, undoWrote } from '../src/notifications';
 import {
-  chooseRentFolder,
   ensureTenantFolder,
   markSigned,
   stayFilesToFix,
@@ -41,7 +40,8 @@ const io = (t: TrialFolder) => ({
   clock: t.clock,
   newId: t.newId,
 });
-const R = 'Casa file [user1]/04.Affitti e contratti';
+// Plan 94: in Robin's own folder of the apartment.
+const R = 'Casa-file/Contratti';
 const P = `${R}/2026-2027/Inquilini/Persona uno`;
 const bytes = new Uint8Array([1]);
 
@@ -75,8 +75,6 @@ async function setup(opts: { legacy?: boolean; before?: string[] } = {}) {
     (s) => s.room === 'camera 1' && !s.apartmentId.startsWith('demo'),
   );
   if (stay === undefined) throw new Error('no stay');
-  await t.store.makeFolder(R);
-  await chooseRentFolder(io(t), stay.apartmentId, R);
   if (opts.before !== undefined) await t.store.makeFolder(P);
   for (const name of opts.before ?? []) await t.store.writeNewFile(`${P}/${name}`, bytes);
   if (opts.legacy === true) {
@@ -298,6 +296,37 @@ const line = (kind: ModuleKind, file: string, on = '2026-10-01'): FormLine => ({
 });
 const nameOf = (s: Suggestion): string => ('name' in s ? s.name : '');
 const pdfText = (text: string, source: FileText['source'] = 'pdf'): FileText => ({ text, source });
+
+describe("plan 94: a folder of old data in the owners' folders", () => {
+  it('is never listed, counted or read again', async () => {
+    const { t, stay } = await setup();
+    const OLD = 'Casa file [user1]/04.Affitti e contratti/2026-2027/Inquilini/Persona uno';
+    await t.store.writeNewFile(`${OLD}/scan0099.pdf`, bytes);
+    await saveTenantFolder(t.store, { tenancyId: stay.id, path: OLD }, t.userId, t.clock, t.newId);
+    const list = vi.spyOn(t.store, 'list');
+    expect(await lookAtFolder(io(t), stay.id)).toEqual([]);
+    expect(await stayFilesToFix(t.store, '2026-11' as YearMonth)).toEqual([]);
+    expect(await unsignedStays(t.store, '2026-11' as YearMonth)).toEqual([]);
+    expect(list.mock.calls.some(([dir]) => dir.startsWith('Casa file [user1]'))).toBe(false);
+  });
+
+  it('refuses «Annulla» of a rename made there before plan 94, leaving the file', async () => {
+    const { t, stay } = await setup();
+    const OLD = 'Casa file [user1]/04.Affitti e contratti/2026-2027/Inquilini/Persona uno';
+    await t.store.writeNewFile(`${OLD}/nuovo.pdf`, bytes);
+    await saveTenantFolder(t.store, { tenancyId: stay.id, path: OLD }, t.userId, t.clock, t.newId);
+    const renamed = await saveTenantFolder(
+      t.store,
+      { tenancyId: stay.id, renamed: { from: 'scan.pdf', to: 'nuovo.pdf' } },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    if (renamed.status !== 'saved') throw new Error(renamed.status);
+    expect(await undoAutomatic(t.store, renamed.operationId, io(t))).toBe('refused-file-owners');
+    expect(await t.store.list(OLD)).toEqual(['nuovo.pdf']);
+  });
+});
 
 describe('suggestions (plan 76)', () => {
   const forms = [

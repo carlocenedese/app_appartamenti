@@ -23,7 +23,6 @@ import {
   taxExcelCommand,
 } from '@bollette/core';
 import type { BuiltDocument, ModuleKind, PreparedDocument } from '@bollette/core';
-import { billsFolderOf } from './bills-folder-data';
 import type { TauriStore } from './tauri-store';
 
 /** Why a document was not written. */
@@ -208,30 +207,15 @@ export function writeConguaglioExcel(
     owners?: boolean;
     today: string;
     at: string;
-    /**
-     * The tenants' file only: written here instead of the old place (plan 78). A file already
-     * there is replaced only in the year folder of the apartment's bills folder (`excelPlace`).
-     */
-    path?: string;
   },
 ): Promise<DocumentResult> {
   return run(async () => {
     await refuseNewerData(store);
     const prepared = await conguaglioExcelCommand(store, args);
-    const path = args.path === undefined || args.owners === true ? prepared.path : args.path;
-    const name = prepared.path.slice(prepared.path.lastIndexOf('/') + 1);
-    // Only Robin's own place and name for this Excel are ever replaced (M4).
-    const parts = path.split('/');
-    const bills = path === prepared.path ? undefined : await billsFolderOf(store, args.apartmentId);
-    const ours =
-      path === prepared.path ||
-      (bills !== undefined &&
-        parts.length >= 3 &&
-        parts.at(-1) === name &&
-        parts.slice(0, -2).join('/') === bills.path);
-    if (!ours || (await store.newFileProblem(path)) !== 'file-exists') {
-      return writePrepared(store, { ...prepared, path });
-    }
+    // Plan 94: always Robin's own place and name, the only Excel ever replaced (M4).
+    const { path } = prepared;
+    if ((await store.newFileProblem(path)) !== 'file-exists') return writePrepared(store, prepared);
+    const name = path.slice(path.lastIndexOf('/') + 1);
     const version = excelVersionPath(args.apartmentId, args.periodLabel, name, args.at);
     return replaceExcel(store, path, prepared.build(), version);
   });
@@ -283,9 +267,16 @@ export async function inflateRawStream(
   return out;
 }
 
+/** Robin's folder of the Word templates, at the top of the group (R521, answer (b) of user1). */
+export const TEMPLATES_FOLDER = 'Modelli';
+
 /** The template at `path` (relative to the picked folder), checked and ready to be read. */
 async function readTemplate(store: TauriStore, path: string) {
-  if (!path.toLowerCase().endsWith('.docx')) throw invalid('bad-template-file');
+  // Never a file outside Modelli, even a template remembered there before (R521 (b)): not read.
+  const inside =
+    path.startsWith(`${TEMPLATES_FOLDER}/`) &&
+    !path.slice(TEMPLATES_FOLDER.length + 1).includes('/');
+  if (!inside || !path.toLowerCase().endsWith('.docx')) throw invalid('bad-template-file');
   let template: Uint8Array;
   try {
     template = await store.readBytes(path);

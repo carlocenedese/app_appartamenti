@@ -287,7 +287,6 @@ describe('registration box (plan 77)', () => {
             found: { file: 'r.pdf', code: CODE, date: '2026-10-29' as never },
           },
           { contractId: 'c3', months: 'ott 2027 – set 2028' },
-          { contractId: 'c4', months: 'ott 2028 – set 2029', noRentFolder: true },
         ],
         save: vi.fn(),
         toast: vi.fn(),
@@ -298,8 +297,7 @@ describe('registration box (plan 77)', () => {
     expect(rows()).toEqual([
       `ott 2025 – set 2026Registrato il 29/10/2026 · codice ${CODE}`,
       `ott 2026 – set 2027Trovata la ricevuta r.pdf: codice ${CODE}, registrato il 29/10/2026.Salva nel contratto`,
-      "ott 2027 – set 2028Registrazione: non ancora trovata. Metti la ricevuta dell'Agenzia delle Entrate nella cartella dell'anno.",
-      'ott 2028 – set 2029Scegli la cartella degli affitti per cercare la ricevuta.',
+      "ott 2027 – set 2028Registrazione: non ancora trovata. Metti la ricevuta dell'Agenzia delle Entrate nella cartella dell'anno, in Contratti.",
     ]);
     // Above the list.
     const table = outlet.querySelector('.table-wrap');

@@ -27,7 +27,7 @@ import type {
 import { createApartment, newApartmentChoices } from '../src/apartment-new-data';
 import type { EditChoices, NewApartment, TenantEditChoices } from '../src/apartment-new-data';
 import { renderApartments } from '../src/apartments';
-import { inboxFolders } from '../src/bills-folder-data';
+import { inboxFolder } from '../src/bills-folder-data';
 import { DEMO_TODAY } from '../src/demo-data';
 import { assessFolder } from '../src/folder-data';
 import { loadHomeData } from '../src/home-data';
@@ -150,9 +150,7 @@ describe('a new apartment on the folder (plan 57)', () => {
       'Da_smistare',
     ]);
     // The Da_smistare made is the one Robin reads.
-    expect(await inboxFolders(t.store, made ?? { id: '', name: '' })).toContain(
-      'Casa-nuova/Da_smistare',
-    );
+    expect(inboxFolder(made ?? { name: '' })).toBe('Casa-nuova/Da_smistare');
   });
 
   it('keeps a folder already there, and names one it could not make', async () => {

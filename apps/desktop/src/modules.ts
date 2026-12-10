@@ -7,8 +7,6 @@ import type { ModuleKind } from '@bollette/core';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { fieldLabel } from './modules-data';
-import { rentFolderField } from './rent-folder';
-import type { RentFolderActions } from './rent-folder';
 import type { ModuleChoice, ModuleNeeds, ModulesView, ModuleStay } from './modules-data';
 import { fieldOf, formPanel, selectField, textInput } from './payables';
 import type { Field } from './payables';
@@ -22,8 +20,8 @@ export interface ModulesActions {
   toast: (text: string) => void;
   /** Reads the tab again; the keyboard goes back to the form of `kind`. */
   reload: (kind: ModuleKind) => void;
-  /** Where the owners keep the rents (plan 74); absent: nothing to choose (fixed data). */
-  rent?: RentFolderActions;
+  /** «Importa modelli» (R521 (b)): copies Word files into `Modelli`; inside the app only. */
+  importTemplates?: () => void;
 }
 
 export type ModulesState =
@@ -166,6 +164,11 @@ function choicePanel(
   );
   // The template of this apartment, chosen once (R494): another one here replaces it.
   const remembered = view.templates[form.kind];
+  // Robin looks in `Modelli` only (R521, answer (b) of user1); the button only inside the app.
+  const viaImport =
+    actions.importTemplates === undefined
+      ? ''
+      : ' o copialo con «Importa modelli» in fondo alla pagina';
   const template = selectField(
     'modulo-modello',
     'Modello Word',
@@ -175,12 +178,12 @@ function choicePanel(
       required: true,
       help:
         templates.length === 0
-          ? 'Nella cartella del gruppo non c’è nessun file .docx: mettilo lì e riapri.'
+          ? `La cartella Modelli non ha ancora nessun modello Word (.docx): mettine uno lì${viaImport === '' ? ' e riapri' : viaImport}.`
           : remembered === undefined
-            ? 'Un vostro file .docx della cartella del gruppo, con i segnaposto come {{inquilino}}. Robin lo ricorda per questo appartamento.'
+            ? 'Un vostro file .docx della cartella Modelli, con i segnaposto come {{inquilino}}. Robin lo ricorda per questo appartamento.'
             : templates.includes(remembered)
               ? 'Il modello usato l’ultima volta per questo appartamento: scegline un altro per cambiarlo.'
-              : `Il modello usato l’ultima volta (${remembered}) non c’è più: scegline un altro.`,
+              : `Il modello usato l’ultima volta (${remembered}) non è nella cartella Modelli: scegline un altro, oppure mettine uno nella cartella Modelli${viaImport}.`,
     },
   );
   let step: HTMLElement | undefined;
@@ -309,10 +312,18 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
   const notes = [
     view.stays.length === 0
       ? 'Per preparare un modulo serve almeno un inquilino in questo appartamento.'
-      : 'Il file va nella cartella dell’inquilino, <annualità>/Inquilini/<nome>; il contratto in <annualità>/Contratto. Solo Word: il PDF si fa da lì.',
+      : 'Il file va nella cartella dell’inquilino, Contratti/<annualità>/Inquilini/<nome>; il contratto in Contratti/<annualità>/Contratto. Solo Word: il PDF si fa da lì.',
   ].map((note) => el('p', 'page-note', note));
-  const rent = actions.rent === undefined ? [] : [rentFolderField(actions.rent)];
-  outlet.replaceChildren(...rent, slot, list, ...notes);
+  const add = actions.importTemplates;
+  if (add !== undefined) {
+    const copy = el('button', 'btn btn-secondary', 'Importa modelli');
+    copy.type = 'button';
+    copy.addEventListener('click', add);
+    const line = el('p', 'page-note', 'I modelli Word si cercano solo nella cartella Modelli. ');
+    line.append(copy);
+    notes.push(line);
+  }
+  outlet.replaceChildren(slot, list, ...notes);
   back?.focus();
   autoOpen?.click();
 }

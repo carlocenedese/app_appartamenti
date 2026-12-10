@@ -1,28 +1,62 @@
-// Plan 87: the PDF picked for «Aggiungi bolletta» and «Collega il PDF».
+// Plans 87 and 94: the files picked for «Aggiungi bolletta», «Collega il PDF» and «Importa
+// estratto conto», through the app's own commands: no path ever reaches the window.
 import { describe, expect, it, vi } from 'vitest';
 
-const tauri = vi.hoisted(() => ({ open: vi.fn(), readFile: vi.fn() }));
-vi.mock('@tauri-apps/plugin-dialog', () => ({ open: tauri.open }));
-vi.mock('@tauri-apps/plugin-fs', () => ({ readFile: tauri.readFile }));
+const tauri = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: tauri.invoke }));
 
-const { pickPdf } = await import('../src/pdf-pick-tauri');
+const { pickPdf, pickPdfs, pickTemplates } = await import('../src/pdf-pick-tauri');
+const { pickStatementFile } = await import('../src/statement-reader-tauri');
 const bytes = (text: string) => new TextEncoder().encode(text);
+const u32 = (n: number) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, n >>> 24];
+const chunk = (data: Uint8Array) => [...u32(data.length), ...data];
 
-describe('pickPdf', () => {
-  it('gives the name and the bytes of a PDF, nothing when none is picked', async () => {
-    tauri.open.mockResolvedValueOnce('/Utente/Scaricati/bolletta.pdf');
-    tauri.readFile.mockResolvedValueOnce(bytes('%PDF-1.7 ...'));
-    expect(await pickPdf()).toEqual({ name: 'bolletta.pdf', bytes: bytes('%PDF-1.7 ...') });
-    tauri.open.mockResolvedValueOnce(null);
+describe('pickPdf and pickPdfs', () => {
+  it('asks for one PDF or several, and gives names and bytes, nothing when none is picked', async () => {
+    tauri.invoke.mockResolvedValueOnce(
+      new Uint8Array([...u32(0), ...chunk(bytes('bolletta.pdf')), ...chunk(bytes('%PDF-1.7'))])
+        .buffer,
+    );
+    expect(await pickPdf()).toEqual({ name: 'bolletta.pdf', bytes: bytes('%PDF-1.7') });
+    expect(tauri.invoke).toHaveBeenLastCalledWith('pick_pdfs', { multiple: false });
+    tauri.invoke.mockResolvedValueOnce(new ArrayBuffer(0));
     expect(await pickPdf()).toBeNull();
+    tauri.invoke.mockResolvedValueOnce([]);
+    expect(await pickPdfs()).toBeNull();
+    expect(tauri.invoke).toHaveBeenLastCalledWith('pick_pdfs', { multiple: true });
   });
 
-  it('refuses a file that is not a PDF, whatever its name', async () => {
-    tauri.open.mockResolvedValueOnce('C:\\Utente\\finto.pdf');
-    tauri.readFile.mockResolvedValueOnce(bytes('PK\u0003\u0004 non un pdf'));
+  it('asks for Word templates with the same command', async () => {
+    tauri.invoke.mockResolvedValueOnce(new ArrayBuffer(0));
+    expect(await pickTemplates()).toBeNull();
+    expect(tauri.invoke).toHaveBeenLastCalledWith('pick_pdfs', { multiple: true, word: true });
+  });
+
+  it('says a file picked that was not read (not a PDF, too large)', async () => {
+    tauri.invoke.mockResolvedValueOnce(new Uint8Array(u32(1)).buffer);
     expect(await pickPdf()).toBeUndefined();
-    tauri.open.mockResolvedValueOnce('C:\\Utente\\sparito.pdf');
-    tauri.readFile.mockRejectedValueOnce(new Error('gone'));
-    expect(await pickPdf()).toBeUndefined();
+  });
+});
+
+describe('pickStatementFile', () => {
+  it('gives the name, the bytes and the table, never a path', async () => {
+    const body = [
+      ...chunk(bytes('Lista.xlsx')),
+      ...chunk(bytes('{"sheets":[]}')),
+      ...chunk(bytes('PK')),
+    ];
+    tauri.invoke.mockResolvedValueOnce(body);
+    expect(await pickStatementFile()).toEqual({
+      name: 'Lista.xlsx',
+      bytes: bytes('PK'),
+      table: { sheets: [] },
+    });
+    expect(tauri.invoke).toHaveBeenLastCalledWith('pick_statement');
+    tauri.invoke.mockResolvedValueOnce(new ArrayBuffer(0));
+    expect(await pickStatementFile()).toBeNull();
+    tauri.invoke.mockRejectedValueOnce({ code: 'path-forbidden' });
+    expect(await pickStatementFile()).toBeUndefined();
+    tauri.invoke.mockResolvedValueOnce(body.slice(0, 10));
+    expect(await pickStatementFile()).toBeUndefined();
   });
 });

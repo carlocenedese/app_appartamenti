@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { recordPath, saveBillsFolder } from '@bollette/core';
+import { recordPath } from '@bollette/core';
 import type { ISODate, YearMonth } from '@bollette/core';
 import { DEMO_TODAY, demoExcel } from '../src/demo-data';
 import { renderExcel } from '../src/excel';
@@ -51,10 +51,9 @@ describe('loadExcelPage', () => {
     expect((await writeExcel({ store, clock }, { ...input, owners: false })).ok).toBe(true);
     expect((await view()).files.map((f) => f.exists)).toEqual([true, true]);
   });
-  it('puts the tenants’ Excel in the year folder of the bills folder, an old one found first (plan 78)', async () => {
+  it('puts the tenants’ Excel in the own folder, never in an old bills folder (plan 94)', async () => {
     const t = await openTrialFolder();
     const { store } = t;
-    // The trial folder has a bills folder chosen already: start from none.
     await store.writeJsonAtomic(recordPath('moduleTemplate', FLAT), {
       id: FLAT,
       v: 1,
@@ -72,26 +71,23 @@ describe('loadExcelPage', () => {
     const name = old.split('/').at(-1) ?? '';
     const folder = old.split('/')[0] ?? '';
     expect(old).toBe(`${folder}/2025-26/Excel/${name}`);
-    expect(tenants).toEqual({ owners: false, path: old, exists: false, target: old });
+    expect(tenants).toEqual({ owners: false, path: old, exists: false });
     expect(owners?.path).toBe(
       `Riservato_proprietari/Excel/${folder}/2025-26/Proprietari_${folder}_2025-26.xlsx`,
     );
-    await saveBillsFolder(
-      store,
-      { apartmentId: FLAT, path: 'Esempio/03.Bollette' },
-      t.userId,
-      t.clock,
-      t.newId,
-    );
-    // A bills folder not on the disk counts as not chosen.
-    expect((await page())[0]).toEqual(tenants);
+    // Plan 94: an owners' bills folder in old data, with its year folder, is never used.
     await store.makeFolder('Esempio/03.Bollette/01.2025-2026');
-    const target = `Esempio/03.Bollette/01.2025-2026/${name}`;
-    expect(await page()).toEqual([{ owners: false, path: target, exists: false, target }, owners]);
-    // An Excel written at the old place is found there; the message goes next to it.
+    await store.writeJsonAtomic(recordPath('moduleTemplate', FLAT), {
+      id: FLAT,
+      v: 1,
+      rev: 3,
+      templates: {},
+      billsFolder: 'Esempio/03.Bollette',
+    });
+    expect((await page())[0]).toEqual(tenants);
     const input = { apartmentId: FLAT, periodLabel: '2025-26', owners: false, today };
-    expect((await writeExcel({ store, clock }, input)).ok).toBe(true);
-    expect((await page())[0]).toEqual({ owners: false, path: old, exists: true, target });
+    expect((await writeExcel({ store, clock }, input)).text).toBe(`Excel salvato in ${old}.`);
+    expect((await page())[0]).toEqual({ owners: false, path: old, exists: true });
     const message = {
       apartmentId: FLAT,
       period: { label: '2025-26', from: '2025-10' as YearMonth },
@@ -101,51 +97,7 @@ describe('loadExcelPage', () => {
     expect((await saveMessage(io, message)).text).toBe(
       `Messaggio salvato in ${folder}/2025-26/Messaggio_conguaglio_${folder}_2025-26_${today}.txt.`,
     );
-    // Written at the new place, it is the one found.
-    expect((await writeExcel({ store, clock }, { ...input, path: target })).text).toBe(
-      `Excel salvato in ${target}.`,
-    );
-    expect((await page())[0]).toEqual({ owners: false, path: target, exists: true, target });
-    // Plan 90 (M4): made again there, the one in the year folder of the bills folder is replaced.
-    expect(
-      (
-        await writeExcel(
-          { store, clock },
-          { ...input, today: '2099-01-01' as ISODate, path: target },
-        )
-      ).text,
-    ).toContain('La versione di prima è in _app/excel_versioni.');
-    // The owners' file never leaves Riservato_proprietari.
-    expect(
-      (await writeExcel({ store, clock }, { ...input, owners: true, path: `${target}.x` })).text,
-    ).toBe(`Excel salvato in ${owners?.path ?? ''}.`);
-    expect(await store.newFileProblem(`${target}.x`)).toBeUndefined();
-    expect((await saveMessage(io, message)).text).toBe(
-      `Messaggio salvato in Esempio/03.Bollette/01.2025-2026/Messaggio_conguaglio_${folder}_2025-26_${today}.txt.`,
-    );
-  });
-  it('makes the year folder when the bills folder has none for the period (plan 78)', async () => {
-    const t = await openTrialFolder();
-    const { store } = t;
-    await store.makeFolder('Esempio/03.Bollette');
-    await saveBillsFolder(
-      store,
-      { apartmentId: FLAT, path: 'Esempio/03.Bollette' },
-      t.userId,
-      t.clock,
-      t.newId,
-    );
-    const data = await loadExcelPage(store, { apartmentId: FLAT, today, periodLabel: '2025-26' });
-    if (data.status !== 'loaded') throw new Error(data.status);
-    const tenants = data.view.files[0];
-    const name = tenants?.path.split('/').at(-1) ?? '';
-    expect(tenants?.target).toBe(`Esempio/03.Bollette/2025-2026/${name}`);
-    expect(await store.listFolders('Esempio/03.Bollette')).toEqual([]);
-    const input = { apartmentId: FLAT, periodLabel: '2025-26', owners: false, today };
-    expect((await writeExcel({ store, clock }, { ...input, path: tenants?.target ?? '' })).ok).toBe(
-      true,
-    );
-    expect(await store.listFolders('Esempio/03.Bollette')).toEqual(['2025-2026']);
+    expect(await store.list('Esempio/03.Bollette/01.2025-2026')).toEqual([]);
   });
   it('says which apartment is not there and which folder cannot be read', async () => {
     const { store } = await trial();
@@ -199,20 +151,6 @@ describe('renderExcel', () => {
     await settle();
     expect(actions.toast).toHaveBeenCalledWith('no');
     expect(actions.reload).toHaveBeenCalled();
-    // A file at the old place with another target is not replaced: no word of a version.
-    const data = demoExcel(FLAT);
-    if (data.status !== 'loaded') throw new Error(data.status);
-    const old = { owners: false, path: 'A/x.xlsx', exists: true, target: 'B/x.xlsx' };
-    const other = document.createElement('main');
-    renderExcel(other, {
-      kind: 'ready',
-      view: { ...data.view, files: [old] },
-      actions: { write, period: vi.fn(), toast: vi.fn(), reload: vi.fn() },
-    });
-    expect(other.textContent).not.toContain('excel_versioni');
-    expect(other.textContent).toContain(
-      "Il nuovo va nella cartella dell'anno delle bollette; quello di prima resta dov'è.",
-    );
   });
   it('opens a file that is there with «Apri», and «Crea» alone goes busy (plan 79)', async () => {
     const open = vi.fn();

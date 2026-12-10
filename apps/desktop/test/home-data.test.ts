@@ -89,19 +89,33 @@ describe('loadHomeData', () => {
       });
     };
     const folder = (id: string, extra: Record<string, unknown> = {}) => {
-      fs.dirs.add(`${ROOT}/Affitti/${id}`);
-      put('tenantFolder', { id, apartmentId: 'a1', path: `Affitti/${id}`, ...extra });
+      fs.dirs.add(`${ROOT}/Appartamento-Uno/Affitti/${id}`);
+      put('tenantFolder', {
+        id,
+        apartmentId: 'a1',
+        path: `Appartamento-Uno/Affitti/${id}`,
+        ...extra,
+      });
     };
     stay('n1', '2026-10');
     folder('n1');
-    fs.put(`${ROOT}/Affitti/n1/20261001_Persona n1__cauzione_conferma.docx`, 'doc');
+    fs.put(
+      `${ROOT}/Appartamento-Uno/Affitti/n1/20261001_Persona n1__cauzione_conferma.docx`,
+      'doc',
+    );
     stay('n2', '2026-10');
     folder('n2', { signedOn: '2026-10-05' });
-    fs.put(`${ROOT}/Affitti/n2/20261001_Persona n2__cauzione_conferma.docx`, 'doc');
+    fs.put(
+      `${ROOT}/Appartamento-Uno/Affitti/n2/20261001_Persona n2__cauzione_conferma.docx`,
+      'doc',
+    );
     stay('n3', '2026-10');
     folder('n3');
-    fs.put(`${ROOT}/Affitti/n3/20261001_Persona n3__cauzione_conferma.docx`, 'doc');
-    fs.put(`${ROOT}/Affitti/n3/Modulo firmato.pdf`, 'pdf');
+    fs.put(
+      `${ROOT}/Appartamento-Uno/Affitti/n3/20261001_Persona n3__cauzione_conferma.docx`,
+      'doc',
+    );
+    fs.put(`${ROOT}/Appartamento-Uno/Affitti/n3/Modulo firmato.pdf`, 'pdf');
     // Gone, and without a folder: not counted.
     stay('n4', '2025-10', '2026-09');
     folder('n4');
@@ -136,7 +150,7 @@ describe('loadHomeData', () => {
       JSON.stringify({ v: 1, rev: 1, id: 't1', name: 'Persona n1' }),
     );
     fs.put(`${ROOT}/_app/dati/apartment/a1.json`, record('a1', 'Appartamento Uno'));
-    fs.dirs.add(`${ROOT}/Affitti/n1`);
+    fs.dirs.add(`${ROOT}/Appartamento-Uno/Affitti/n1`);
     fs.put(
       `${ROOT}/_app/dati/tenantFolder/n1.json`,
       JSON.stringify({
@@ -144,13 +158,13 @@ describe('loadHomeData', () => {
         rev: 1,
         id: 'n1',
         apartmentId: 'a1',
-        path: 'Affitti/n1',
+        path: 'Appartamento-Uno/Affitti/n1',
         known: ['vecchio.pdf'],
       }),
     );
-    fs.put(`${ROOT}/Affitti/n1/vecchio.pdf`, 'pdf');
-    fs.put(`${ROOT}/Affitti/n1/scan0012.pdf`, 'pdf');
-    fs.put(`${ROOT}/Affitti/n1/foto.jpg`, 'jpg');
+    fs.put(`${ROOT}/Appartamento-Uno/Affitti/n1/vecchio.pdf`, 'pdf');
+    fs.put(`${ROOT}/Appartamento-Uno/Affitti/n1/scan0012.pdf`, 'pdf');
+    fs.put(`${ROOT}/Appartamento-Uno/Affitti/n1/foto.jpg`, 'jpg');
     const data = await loadHomeData(store, { today: '2026-11-24' });
     if (data.status !== 'loaded') throw new Error(data.status);
     expect(data.dashboard.apartments[0]?.counts['modulo:file-da-sistemare']).toBe(1);

@@ -6,7 +6,6 @@
  */
 import type { BillCorrections } from '@bollette/core';
 import type { PdfRenderer } from './pdf-view';
-import { NOT_ALL_COPIED } from './bill-add-data';
 import type { ConfirmResult, ReviewDoc } from './review-data';
 import {
   CATEGORY_LABELS,
@@ -516,9 +515,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
                   : 'Questa bolletta è già registrata.'
                 : result.status === 'possible-duplicate'
                   ? 'Forse questa bolletta è già registrata: controlla le bollette di questo appartamento.'
-                  : result.status === 'not-copied'
-                    ? NOT_ALL_COPIED
-                    : 'Non è stato possibile salvare: la cartella va controllata.';
+                  : 'Non è stato possibile salvare: la cartella va controllata.';
         },
         () => {
           busy(false);
