@@ -142,8 +142,9 @@ function sideOf(bills: readonly Comparable[], withConsumption: boolean): Consump
   const amount = cents(bills.reduce((sum, b) => sum + b.amount, 0));
   const side: ConsumptionSide = { billIds: bills.map((b) => b.id).sort(), days, amount };
   const [first] = bills;
-  // A side with an imported bill (no consumption) is compared by amount only.
   if (!withConsumption || first?.consumption === undefined) return side;
+  // Defence: with `ownFirst` a side never mixes Robin's bills (all with the unit) and imported
+  // ones (none), so this is not reached; kept so that a mixed side is compared by amount only.
   if (bills.some((b) => b.consumption === undefined)) return side;
   const quantities = bills.map((b) => b.consumption?.quantity ?? '0');
   const scale = Math.max(...quantities.map(decimals));

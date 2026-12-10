@@ -243,7 +243,9 @@ describe('the import and Storico (plan 95)', () => {
       'Questi mesi sono già nei periodi che Robin gestisce (2025-26): scegli mesi che finiscono prima.',
     );
     await importPastFile(io(), 'apt-1', file(), choice());
-    expect((await importPastFile(io(), 'apt-1', file(), choice())).text).toBe(
+    // The water row has no code, issue date nor months: never taken for one imported before.
+    const told = choice({ leaveOut: { bills: new Set([4]), settlements: new Set([3]) } });
+    expect((await importPastFile(io(), 'apt-1', file(), told)).text).toBe(
       'Queste righe sono già tutte importate: niente di nuovo.',
     );
     const leaveAll = { bills: new Set([2, 3, 4]), settlements: new Set([2, 3]) };

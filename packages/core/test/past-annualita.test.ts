@@ -156,16 +156,25 @@ describe('importPastAnnualita (plan 95)', () => {
 
   it('skips the rows already imported and says how many; the earlier import waits for it', async () => {
     const store = await storeWithApartment();
-    await importPastAnnualita(store, input, 'p1', clock, ids('a'));
-    expect(await importPastAnnualita(store, input, 'p1', clock, ids('b'))).toEqual({
+    // Rows that can be told apart (code, issue date or months).
+    const told = { ...input, bills: bills.slice(0, 1) };
+    await importPastAnnualita(store, told, 'p1', clock, ids('a'));
+    expect(await importPastAnnualita(store, told, 'p1', clock, ids('b'))).toEqual({
       status: 'refused',
       reason: 'nothing-new',
     });
     // The same file again with one row more (an overlapping workbook): only that row is new.
-    const more: PastBill = { row: 9, type: 'Gas', category: 'gas', amount: 4200 as never };
+    const more: PastBill = {
+      row: 9,
+      type: 'Gas',
+      category: 'gas',
+      amount: 4200 as never,
+      from: ym('2024-02'),
+      to: ym('2024-03'),
+    };
     const second = await importPastAnnualita(
       store,
-      { ...input, label: '2023-24 bis', bills: [...bills, more] },
+      { ...told, label: '2023-24 bis', bills: [...told.bills, more] },
       'p1',
       clock,
       ids('c'),
@@ -176,7 +185,7 @@ describe('importPastAnnualita (plan 95)', () => {
       recordId: 'c-2',
       bills: 1,
       settlements: 0,
-      skipped: 4,
+      skipped: 2,
     });
     const records = await loadPastAnnualita(store, 'nord');
     expect(records.find((r) => r.id === 'c-2')).toMatchObject({
@@ -208,25 +217,65 @@ describe('importPastAnnualita (plan 95)', () => {
 
   it('keeps the same flat fee of another period, and skips a settlement row imported before', async () => {
     const store = await storeWithApartment();
-    const fee = (row: number, periodText: string): PastBill => ({
+    const fee = (row: number, periodText: string, month: string): PastBill => ({
       row,
       type: 'Internet',
       amount: 2500 as never,
       periodText,
+      from: ym(month),
+      to: ym(month),
     });
-    const year = { ...input, bills: [fee(2, 'Ott 2022'), fee(3, 'Nov 2022')] };
+    const year = {
+      ...input,
+      bills: [fee(2, 'Ott 2022', '2022-10'), fee(3, 'Nov 2022', '2022-11')],
+    };
     await importPastAnnualita(store, year, 'p1', clock, ids('a'));
     // The next year's list: same rows without code and issue date, other months.
     const next = await importPastAnnualita(
       store,
-      { ...input, label: '2023-24 bis', bills: [fee(2, 'Ott 2023'), fee(3, 'Nov 2022')] },
+      {
+        ...input,
+        label: '2023-24 bis',
+        bills: [fee(2, 'Ott 2023', '2023-10'), fee(3, 'Nov 2022', '2022-11')],
+      },
       'p1',
       clock,
       ids('b'),
     );
     expect(next).toMatchObject({ status: 'imported', bills: 1, settlements: 0, skipped: 2 });
     const records = await loadPastAnnualita(store, 'nord');
-    expect(records.find((r) => r.id === 'b-2')?.bills).toEqual([fee(2, 'Ott 2023')]);
+    expect(records.find((r) => r.id === 'b-2')?.bills).toEqual([fee(2, 'Ott 2023', '2023-10')]);
+  });
+
+  it('compares the months when they are read, and never a row with nothing to tell it apart', async () => {
+    const store = await storeWithApartment();
+    const row = (r: number, more: Partial<PastBill>): PastBill => ({
+      row: r,
+      type: 'Gas',
+      amount: 3000 as never,
+      ...more,
+    });
+    const first = [
+      row(2, { periodText: 'Ott-Nov 2023', from: ym('2023-10'), to: ym('2023-11') }),
+      row(3, { periodText: 'gennaio' }),
+    ];
+    await importPastAnnualita(store, { ...input, bills: first }, 'p1', clock, ids('a'));
+    // The same months written another way are the same bill; «gennaio» of another year is not
+    // told apart from the first one by anything, so it is never taken for it.
+    const second = [
+      row(2, { periodText: 'Ott - Nov 2023', from: ym('2023-10'), to: ym('2023-11') }),
+      row(3, { periodText: 'gennaio' }),
+    ];
+    const done = await importPastAnnualita(
+      store,
+      { ...input, label: 'bis', bills: second },
+      'p1',
+      clock,
+      ids('b'),
+    );
+    expect(done).toMatchObject({ status: 'imported', bills: 1, skipped: 2 });
+    const records = await loadPastAnnualita(store, 'nord');
+    expect(records.find((r) => r.id === 'b-2')?.bills).toEqual([second[1]]);
   });
 
   it('accepts the month before a managed period, refuses one month in common', async () => {

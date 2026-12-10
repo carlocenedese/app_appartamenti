@@ -395,6 +395,8 @@ describe('parsePeriodText', () => {
     ['Gennaio - Aprile 2024 (conteggio a parte', '2024-01', '2024-04'],
     ['Apr 24 - Feb 26', '2024-04', '2026-02'],
     ['Gennaio 2021 - Marzo', '2021-01', '2021-03'],
+    // A year written «2023/24» is no date.
+    ['Gen-Dic 2023/24', '2023-01', '2023-12'],
   ])('%s', (text, from, to) => {
     expect(parsePeriodText(text)).toEqual({ from, to });
   });

@@ -64,18 +64,21 @@ export async function loadPastAnnualita(
 
 /**
  * A bill is the same when code, kind, amount, issue date and period are (case and spaces aside):
- * the same flat fee of another period is another bill.
+ * the same flat fee of another period is another bill. The period is its months when read (the
+ * same months written another way are the same), else its text. A row with no code, no issue
+ * date and no months has nothing to tell it from the same fee of another year: never compared
+ * (`undefined`), always kept.
  */
-const billKey = (b: PastBill): string =>
-  JSON.stringify([
-    foldText(b.code ?? ''),
-    foldText(b.type ?? ''),
-    b.amount ?? null,
-    b.issueDate ?? null,
-    foldText(b.periodText ?? ''),
-    b.from ?? null,
-    b.to ?? null,
-  ]);
+const billKey = (b: PastBill): string | undefined =>
+  b.code === undefined && b.issueDate === undefined && b.from === undefined
+    ? undefined
+    : JSON.stringify([
+        foldText(b.code ?? ''),
+        foldText(b.type ?? ''),
+        b.amount ?? null,
+        b.issueDate ?? null,
+        b.from === undefined ? foldText(b.periodText ?? '') : [b.from, b.to],
+      ]);
 const settlementKey = (r: PastSettlement): string => JSON.stringify({ ...r, row: 0 });
 
 /**
@@ -86,17 +89,21 @@ const settlementKey = (r: PastSettlement): string => JSON.stringify({ ...r, row:
 function newRows<T>(
   rows: readonly T[],
   earlier: readonly PastAnnualita[],
-  keyOf: (r: T) => string,
+  keyOf: (r: T) => string | undefined,
   of: (p: PastAnnualita) => readonly T[],
 ) {
   const left = new Map<string, string[]>();
   for (const p of earlier) {
-    for (const r of of(p)) left.set(keyOf(r), [...(left.get(keyOf(r)) ?? []), p.id]);
+    for (const r of of(p)) {
+      const key = keyOf(r);
+      if (key !== undefined) left.set(key, [...(left.get(key) ?? []), p.id]);
+    }
   }
   const kept: T[] = [];
   const from = new Set<string>();
   for (const r of rows) {
-    const holder = left.get(keyOf(r))?.shift();
+    const key = keyOf(r);
+    const holder = key === undefined ? undefined : left.get(key)?.shift();
     if (holder === undefined) kept.push(r);
     else from.add(holder);
   }

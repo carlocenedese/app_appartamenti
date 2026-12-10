@@ -51,7 +51,9 @@ export const OPEN_STAY_CALC_VERSIONS: readonly string[] = ['0.1.0', '0.2.0'];
 // descriptionDispCode and directDebitFee of a bank profile; answer 4: settlement `trimestrale` and
 // `semestrale` of a contract. Not additive: an app of format 12 cannot read such a contract.
 // 14: plan 95 (request of user1, 10 Dec 2026): the pastAnnualita record, an annualità imported
-// from the owners' old Excel. Additive: an app of format 13 reads the folder and goes read-only.
+// from the owners' old Excel, its bills with the exact days `startDate`/`endDate` when the period
+// has two dates (answer of user1, 10 Dec 2026; fingerprint recomputed, not released yet).
+// Additive: an app of format 13 reads the folder and goes read-only.
 export const DATA_FORMAT = 14;
 
 /**

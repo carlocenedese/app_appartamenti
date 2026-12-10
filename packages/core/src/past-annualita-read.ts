@@ -214,7 +214,7 @@ export function parsePeriodText(
   type Point = { month: number; year?: number; day?: number };
   // Dates are read only when there are at least two and all have the year («dal 15/01 al
   // 14/02/2023» would lose January): no months is better than wrong ones.
-  const dates = plain.match(/\d{1,2}\/\d{1,2}(\/\d+)?/g) ?? [];
+  const dates = plain.match(/(?<!\d)\d{1,2}\/\d{1,2}(?:\/\d+)?/g) ?? [];
   let points: Point[] = [...plain.matchAll(/(\d{1,2})\/(\d{1,2})\/(\d{4})/g)].map((m) => ({
     day: Number(m[1]),
     month: Number(m[2]),
