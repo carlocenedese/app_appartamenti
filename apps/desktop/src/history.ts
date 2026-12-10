@@ -2,10 +2,18 @@
  * «Storico» of an apartment (Figma 12, plan 58): one row for each settlement period started, newest
  * first, with the same figures of its page «Conguaglio». It formats, it computes nothing.
  */
-import { formatEuro, monthRangeLabel, pastCostCategory } from '@bollette/core';
-import type { Cents } from '@bollette/core';
+import { CATEGORY_ORDER, formatEuro, monthRangeLabel, pastCostCategory } from '@bollette/core';
+import type { Cents, CostCategory } from '@bollette/core';
 import { legendHeader } from './apartments';
-import { CATEGORIES, billTitle, categoryIcon, crossingText, debitText } from './bills';
+import {
+  CATEGORIES,
+  billTitle,
+  categoryIcon,
+  crossingText,
+  debitText,
+  select,
+  voci,
+} from './bills';
 import type { BillRow, BillsData, OutOfPeriodBill } from './bills-data';
 import type { PastRow } from './past-import-data';
 import type { FiledDocument } from './open-file';
@@ -507,6 +515,217 @@ function pastSection(past: readonly PastRow[] = []): HTMLElement[] {
   return [section];
 }
 
+/** An annualità of «Confronta due annualità»: a period of Robin or one imported. */
+type Side = { from: string; name: string } & (
+  { robin: HistoryRow; past?: undefined } | { past: PastRow; robin?: undefined }
+);
+
+const cellOf = (...nodes: (HTMLElement | string)[]): HTMLElement => {
+  const td = el('td', 'num');
+  td.append(...nodes);
+  return td;
+};
+const detailOf = (text: string): HTMLElement => el('span', 'list-detail', text);
+
+function sideHead(side: Side): HTMLElement {
+  const th = el('th', 'compare-head');
+  th.scope = 'col';
+  const { robin, past } = side;
+  if (robin !== undefined) {
+    const { period, view } = robin;
+    th.append(
+      signOf(situation(robin)),
+      el('span', 'compare-label', side.name),
+      detailOf(`da ${monthName(period.from)} a ${monthName(period.to)}`),
+    );
+    if (view === undefined) th.append(detailOf(SIGNS.unknown[1]));
+    else if (view.step.state === 'provisional') th.append(detailOf('calcolo provvisorio'));
+    return th;
+  }
+  th.append(
+    el('span', 'compare-label', side.name),
+    detailOf(`da ${monthName(past.from)} a ${monthName(past.to)} · importata`),
+    detailOf('Per tipologia: Importo (dal file)'),
+  );
+  if (past.missing !== undefined) th.append(detailOf(past.missing));
+  return th;
+}
+
+/** The cell of a kind: the amount and how many, «—» when that side has none of it. */
+function kindCell(side: Side, category: CostCategory): HTMLElement {
+  const { robin, past } = side;
+  if (robin !== undefined) {
+    const c = robin.view?.categories.find((x) => x.category === category);
+    return c === undefined ? cellOf('—') : cellOf(money(c.amount), detailOf(voci(c.count)));
+  }
+  const c = past.byCategory.find((x) => x.category === category);
+  if (c === undefined) return cellOf('—');
+  const cell = cellOf(c.amount === undefined ? '—' : money(c.amount));
+  if (c.count > 0) cell.append(detailOf(voci(c.count)));
+  if (c.lacking > 0) cell.append(detailOf(`${String(c.lacking)} senza Importo`));
+  return cell;
+}
+
+function compareTable(sides: readonly [Side, Side]): HTMLElement {
+  const head = el('tr');
+  head.append(
+    legendHeader('Voce', 'compare-legend', legendOf(Object.values(SIGNS))),
+    ...sides.map(sideHead),
+  );
+  const thead = el('thead');
+  thead.append(head);
+  const line = (label: string | HTMLElement[], cells: HTMLElement[]): HTMLElement => {
+    const tr = el('tr');
+    const th = el('th');
+    th.scope = 'row';
+    th.append(...(typeof label === 'string' ? [label] : label));
+    tr.append(th, ...cells);
+    return tr;
+  };
+  const group = (title: string, rows: HTMLElement[]): HTMLElement => {
+    const body = el('tbody');
+    const th = el('th', 'compare-group', title);
+    th.scope = 'colgroup';
+    th.colSpan = 3;
+    const tr = el('tr');
+    tr.append(th);
+    body.append(tr, ...rows);
+    return body;
+  };
+  const kinds = CATEGORY_ORDER.filter((category) =>
+    sides.some(({ robin, past }) =>
+      (robin?.view?.categories ?? past?.byCategory ?? []).some((c) => c.category === category),
+    ),
+  );
+  const bodies = [
+    group(
+      'Per tipologia',
+      kinds.map((category) => {
+        const name = el('span', 'list-title-plain', CATEGORIES[category][0]);
+        const label = el('span', 'bill-cell');
+        label.append(categoryIcon(category), name);
+        return line(
+          [label],
+          sides.map((side) => kindCell(side, category)),
+        );
+      }),
+    ),
+  ];
+  // Robin's figures, with the names of the timeline, only in a column of Robin.
+  if (sides.some((s) => s.robin !== undefined)) {
+    const robin = (figure: (view: SettlementView, row: HistoryRow) => Cents | undefined) =>
+      sides.map(({ robin: row }) => {
+        const value = row?.view === undefined ? undefined : figure(row.view, row);
+        return cellOf(value === undefined ? '—' : money(value));
+      });
+    const tax = (view: SettlementView, row: HistoryRow) => (row.over ? view.cedolare : undefined);
+    const rows = [
+      line(
+        'Costi',
+        robin((v) => v.costs),
+      ),
+      line(
+        'Forfait',
+        robin((v) => v.forfait),
+      ),
+      line(
+        'Conguaglio',
+        robin((v) => v.difference),
+      ),
+    ];
+    if (
+      sides.some(({ robin: row }) => row?.view !== undefined && tax(row.view, row) !== undefined)
+    ) {
+      rows.push(line('Cedolare ripartita', robin(tax)));
+    }
+    bodies.push(group('Calcolati da Robin', rows));
+  }
+  // The file's sums, with its names (as «Annualità importate»), only in an imported column.
+  if (sides.some((s) => s.past !== undefined)) {
+    const file = (figure: (p: PastRow) => Cents | undefined) =>
+      sides.map(({ past }) => {
+        const value = past === undefined ? undefined : figure(past);
+        return cellOf(value === undefined ? '—' : money(value));
+      });
+    bodies.push(
+      group('Dal file importato', [
+        line(
+          'Importo',
+          file((p) => p.summary.amount),
+        ),
+        line(
+          'Importo finale',
+          file((p) => p.summary.finalAmount),
+        ),
+        line(
+          'Forfait versato',
+          file((p) => p.summary.settlements?.forfait),
+        ),
+        line(
+          'Conguaglio versato',
+          file((p) => p.summary.settlements?.paid),
+        ),
+        line(
+          'Da versare',
+          file((p) => p.summary.settlements?.due),
+        ),
+      ]),
+    );
+  }
+  const node = el('table', 'table compare-table');
+  node.append(el('caption', 'visually-hidden', 'Confronto di due annualità'), thead, ...bodies);
+  return node;
+}
+
+/**
+ * Plan 96 (user1, 10 Dec 2026: «Fai il confronto fianco a fianco nello Storico»): two annualità,
+ * of Robin or imported, side by side with the figures Storico has; nothing summed or subtracted.
+ */
+function compare(rows: readonly HistoryRow[], past: readonly PastRow[] = []): HTMLElement[] {
+  const sides: Side[] = [
+    ...rows.map((robin) => ({ from: robin.period.from, name: periodName(robin.period), robin })),
+    ...past.map((p) => ({ from: p.from, name: p.label, past: p })),
+  ].sort((a, b) => (a.from < b.from ? 1 : a.from > b.from ? -1 : 0));
+  const [newest, older] = sides;
+  if (newest === undefined || older === undefined) return [];
+  const chosen: [Side, Side] = [older, newest];
+  const wrap = el('div', 'table-wrap');
+  const draw = (): void => {
+    wrap.replaceChildren(compareTable(chosen));
+  };
+  const options = sides.map((s, i): [string, string] => [
+    String(i),
+    s.past === undefined ? s.name : `${s.name} · importata`,
+  ]);
+  const pick = (which: 0 | 1): HTMLElement => {
+    const pill = select(`Annualità ${which === 0 ? 'A' : 'B'}`, options, (value) => {
+      chosen[which] = sides[Number(value)] ?? chosen[which];
+      draw();
+    });
+    const node = pill.querySelector('select');
+    if (node !== null) node.value = String(sides.indexOf(chosen[which]));
+    return pill;
+  };
+  const filters = el('div', 'bills-filters');
+  filters.append(pick(0), pick(1));
+  draw();
+  const note = el('p', 'page-note');
+  const glyph = el('span', 'icon icon-info');
+  glyph.setAttribute('aria-hidden', 'true');
+  note.append(
+    glyph,
+    'Nessuna differenza calcolata: le due colonne si leggono una accanto all’altra.',
+  );
+  if (past.length > 0) {
+    note.append(
+      ' Per le annualità importate le tipologie sono la somma della colonna Importo del file, solo delle righe che la hanno.',
+    );
+  }
+  const section = el('section', 'history-compare');
+  section.append(el('h2', '', 'Confronta due annualità'), filters, wrap, note);
+  return [section];
+}
+
 /** Plan 95: the button «Importa annualità conclusa» and the place of its panel. */
 function importBar(state: PastPart): HTMLElement[] {
   const { importPast } = state;
@@ -545,6 +764,7 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
       ...importBar(state),
       el('p', 'muted', 'I conguagli non si possono calcolare: controlla contratti e inquilini.'),
       ...pastSection(state.past),
+      ...compare([], state.past),
     );
     return;
   }
@@ -554,6 +774,7 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
       el('p', 'muted', 'Non c’è ancora un periodo di conguaglio cominciato.'),
       ...outside(state.outOfPeriods, state),
       ...pastSection(state.past),
+      ...compare([], state.past),
     );
     return;
   }
@@ -568,6 +789,7 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
     ...importBar(state),
     table(state.apartmentId, state.rows, state.bills, state),
     note,
+    ...compare(state.rows, state.past),
     ...outside(state.outOfPeriods, state),
     ...pastSection(state.past),
   );

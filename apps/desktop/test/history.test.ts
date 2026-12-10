@@ -4,7 +4,7 @@ import { DEMO_TODAY, demoSettlement } from '../src/demo-data';
 import { loadBillsData } from '../src/bills-data';
 import type { BillRow, BillsData } from '../src/bills-data';
 import { loadHistory, renderHistory } from '../src/history';
-import type { HistoryData, HistoryState } from '../src/history';
+import type { HistoryData, HistoryRow, HistoryState } from '../src/history';
 import type { PastRow } from '../src/past-import-data';
 import { loadSettlementData } from '../src/settlement-data';
 import type { PeriodChoice, SettlementData } from '../src/settlement-data';
@@ -179,7 +179,7 @@ describe('renderHistory', () => {
     expect(texts('.list-detail', last)[1]).toMatch(
       /^inviato il \d\d\/\d\d\/\d{4}, saldati \d di 6$/,
     );
-    expect(texts('thead th')).toHaveLength(7);
+    expect(texts('.history-table thead th')).toHaveLength(7);
     expect(outlet.textContent).toContain('non ci sono ancora');
   });
 
@@ -485,6 +485,7 @@ describe('Storico, the bills of each period (plan 96)', () => {
       from: '2023-10' as YearMonth,
       to: '2024-09' as YearMonth,
       summary: { bills: 2, amount: 9000 as Cents, finalAmount: 0 as Cents, missing: {} },
+      byCategory: [],
       bills: [
         {
           row: 2,
@@ -514,5 +515,154 @@ describe('Storico, the bills of each period (plan 96)', () => {
       ['non nel file', 'Inverno', 'non nel file', 'non nel file'],
     ]);
     expect(list.querySelectorAll('button')).toHaveLength(0);
+  });
+});
+
+describe('Storico, «Confronta due annualità» (plan 96)', () => {
+  const yearly = async () =>
+    rowsOf(
+      await loadHistory((label) => Promise.resolve(demoSettlement('demo-1', label)), DEMO_TODAY),
+    );
+  const past = (over: Partial<PastRow> = {}): PastRow => ({
+    id: 'p1',
+    label: '2020',
+    from: '2020-01' as YearMonth,
+    to: '2020-06' as YearMonth,
+    summary: { bills: 3, amount: 9000 as Cents, finalAmount: 9100 as Cents, missing: {} },
+    bills: [],
+    byCategory: [
+      { category: 'gas', amount: 9000 as Cents, count: 1, lacking: 0 },
+      { category: 'acqua', count: 0, lacking: 2 },
+    ],
+    ...over,
+  });
+  const box = () => outlet.querySelector('.history-compare');
+  const picks = () => [...outlet.querySelectorAll<HTMLSelectElement>('.history-compare select')];
+  const heads = () =>
+    [...outlet.querySelectorAll('.compare-table thead th.compare-head')].map((th) =>
+      texts('.list-detail, .compare-label', th),
+    );
+  /** The cells of the line `label`, «—» or the amount and its details. */
+  const line = (label: string) => {
+    const tr = [...outlet.querySelectorAll('.compare-table tbody tr')].find(
+      (r) => r.querySelector('th')?.textContent === label,
+    );
+    return tr === undefined ? undefined : texts('td', tr);
+  };
+
+  it('is absent with fewer than two annualità', async () => {
+    const [one] = await yearly();
+    renderHistory(outlet, { kind: 'ready', apartmentId: 'a', rows: [one as HistoryRow] });
+    expect(box()).toBeNull();
+    renderHistory(outlet, { kind: 'ready', apartmentId: 'a', rows: [], past: [past()] });
+    expect(box()).toBeNull();
+    renderHistory(outlet, { kind: 'not-computable', past: [past(), past({ id: 'p2' })] });
+    expect(box()).not.toBeNull();
+  });
+
+  it('puts the two most recent side by side, the older first, newest first in the lists', async () => {
+    renderHistory(outlet, {
+      kind: 'ready',
+      apartmentId: 'demo-1',
+      rows: await yearly(),
+      past: [past()],
+    });
+    expect(texts('.history-compare h2')).toEqual(['Confronta due annualità']);
+    const [a, b] = picks();
+    expect([a?.getAttribute('aria-label'), b?.getAttribute('aria-label')]).toEqual([
+      'Annualità A',
+      'Annualità B',
+    ]);
+    expect([...(a?.options ?? [])].map((o) => o.text)).toEqual([
+      'Annualità 2026-27',
+      'Annualità 2025-26',
+      '2020 · importata',
+    ]);
+    expect([a?.selectedOptions[0]?.text, b?.selectedOptions[0]?.text]).toEqual([
+      'Annualità 2025-26',
+      'Annualità 2026-27',
+    ]);
+    // Periods of different length: each says its months; the one in course says so.
+    expect(heads()).toEqual([
+      ['Annualità 2025-26', 'da ottobre 2025 a settembre 2026'],
+      ['Annualità 2026-27', 'da ottobre 2026 a settembre 2027', 'calcolo provvisorio'],
+    ]);
+    // The status is a sign with its legend, never a word in the cell.
+    expect(outlet.querySelectorAll('.compare-table thead th.compare-head [role=img]')).toHaveLength(
+      2,
+    );
+    expect(outlet.querySelector('.compare-table thead .legend-host')).not.toBeNull();
+    expect(line('Costi')).toEqual(['€ 1.935,00', expect.stringMatching(/^€ /)]);
+    expect(line('Luce')?.[0]).toBe('€ 612,406 voci');
+    // No file column beside two periods of Robin, and no difference column.
+    expect(line('Importo finale')).toBeUndefined();
+    expect(texts('.compare-table thead th')).toHaveLength(3);
+  });
+
+  it('redraws when a select changes, with «—» where a figure is not of that side', async () => {
+    renderHistory(outlet, {
+      kind: 'ready',
+      apartmentId: 'demo-1',
+      rows: await yearly(),
+      past: [past()],
+    });
+    const [a] = picks();
+    if (a === undefined) throw new Error('no select');
+    a.value = [...a.options].find((o) => o.text === '2020 · importata')?.value ?? '';
+    a.dispatchEvent(new Event('change'));
+    expect(heads()[0]).toEqual([
+      '2020',
+      'da gennaio 2020 a giugno 2020 · importata',
+      'Per tipologia: Importo (dal file)',
+    ]);
+    // Robin's figures only in Robin's column, the file's only in the file's.
+    expect(line('Costi')?.[0]).toBe('—');
+    expect(line('Importo')).toEqual(['€ 90,00', '—']);
+    expect(line('Importo finale')).toEqual(['€ 91,00', '—']);
+    // No sheet «Conguagli» in the file.
+    expect(line('Forfait versato')).toEqual(['—', '—']);
+    expect(line('Gas')?.[0]).toBe('€ 90,001 voce');
+    // No «Importo» in its rows: «—», never 0, and how many rows lack it.
+    expect(line('Acqua')?.[0]).toBe('—2 senza Importo');
+    // A kind on one side only.
+    expect(line('Internet')?.[0]).toBe('—');
+  });
+
+  it('says «—» for a period the core cannot compute, with the reason under its name', async () => {
+    const [newest] = await yearly();
+    renderHistory(outlet, {
+      kind: 'ready',
+      apartmentId: 'a',
+      rows: [newest as HistoryRow, { period: PERIODS[0] as PeriodChoice, over: true }],
+      past: [past({ summary: { ...past().summary, settlements: undefined } })],
+    });
+    const [a] = picks();
+    expect(a?.selectedOptions[0]?.text).toBe('Annualità 2025-26');
+    expect(heads()[0]).toEqual([
+      'Annualità 2025-26',
+      'da ottobre 2025 a settembre 2026',
+      'Non si può calcolare ora',
+    ]);
+    for (const label of ['Costi', 'Forfait', 'Conguaglio', 'Luce', 'Internet']) {
+      expect(line(label)?.[0]).toBe('—');
+    }
+  });
+
+  it('shows the cedolare only when a period over has it, in red when negative', async () => {
+    const [, year] = await yearly();
+    const view = year?.view;
+    if (year === undefined || view === undefined) throw new Error('no view');
+    renderHistory(outlet, {
+      kind: 'ready',
+      apartmentId: 'a',
+      rows: [
+        { ...year, view: { ...view, cedolare: 12345 as Cents, difference: -500 as Cents } },
+        year,
+      ],
+    });
+    expect(line('Cedolare ripartita')).toEqual(['—', '€ 123,45']);
+    expect(outlet.querySelector('.compare-table .negative')?.textContent).toBe('- € 5,00');
+    renderHistory(outlet, { kind: 'ready', apartmentId: 'a', rows: [year, year] });
+    expect(line('Cedolare ripartita')).toBeUndefined();
   });
 });
