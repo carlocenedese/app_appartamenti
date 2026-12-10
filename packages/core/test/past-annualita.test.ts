@@ -205,6 +205,59 @@ describe('importPastAnnualita (plan 95)', () => {
     );
     expect(done).toMatchObject({ status: 'imported', bills: 2, skipped: 0 });
   });
+
+  it('keeps the same flat fee of another period, and skips a settlement row imported before', async () => {
+    const store = await storeWithApartment();
+    const fee = (row: number, periodText: string): PastBill => ({
+      row,
+      type: 'Internet',
+      amount: 2500 as never,
+      periodText,
+    });
+    const year = { ...input, bills: [fee(2, 'Ott 2022'), fee(3, 'Nov 2022')] };
+    await importPastAnnualita(store, year, 'p1', clock, ids('a'));
+    // The next year's list: same rows without code and issue date, other months.
+    const next = await importPastAnnualita(
+      store,
+      { ...input, label: '2023-24 bis', bills: [fee(2, 'Ott 2023'), fee(3, 'Nov 2022')] },
+      'p1',
+      clock,
+      ids('b'),
+    );
+    expect(next).toMatchObject({ status: 'imported', bills: 1, settlements: 0, skipped: 2 });
+    const records = await loadPastAnnualita(store, 'nord');
+    expect(records.find((r) => r.id === 'b-2')?.bills).toEqual([fee(2, 'Ott 2023')]);
+  });
+
+  it('accepts the month before a managed period, refuses one month in common', async () => {
+    const store = await storeWithApartment();
+    const months = (to: string) => ({ ...input, label: 'x', from: ym('2024-10'), to: ym(to) });
+    expect(await importPastAnnualita(store, months('2025-10'), 'p1', clock, ids('a'))).toEqual({
+      status: 'refused',
+      reason: 'overlap',
+      periodLabels: ['2025-26'],
+    });
+    expect(
+      (await importPastAnnualita(store, months('2025-09'), 'p1', clock, ids('b'))).status,
+    ).toBe('imported');
+  });
+
+  it('refuses while a contract of the apartment has no periods Robin can read', async () => {
+    const store = await storeWithApartment();
+    await store.writeJsonAtomic(recordPath('apartment', 'nord'), {
+      ...base,
+      id: 'nord',
+      name: 'Nord',
+      locatore: 'user1',
+      posti: 2,
+      annualitaStart: { month: 10, day: 15 },
+    });
+    expect(await importPastAnnualita(store, input, 'p1', clock, ids('op'))).toEqual({
+      status: 'refused',
+      reason: 'contracts',
+    });
+    expect((await readJournal(store)).operations).toEqual([]);
+  });
 });
 
 describe('what Storico and the alarm read of an imported annualità (plan 95)', () => {

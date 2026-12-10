@@ -21,11 +21,19 @@ const NOT_IN_FILE = 'non nel file';
 const NOT_READ = 'non letto';
 
 /** A cell: the value, or «non letto» / «non nel file» marked. */
-function cell<T>(value: T | undefined, unread: boolean, show: (v: T) => string): HTMLElement {
-  if (value !== undefined) return el('td', '', show(value));
-  return el('td', 'past-missing', unread ? NOT_READ : NOT_IN_FILE);
+function cell<T>(
+  value: T | undefined,
+  unread: boolean,
+  show: (v: T) => string | HTMLElement,
+): HTMLElement {
+  if (value === undefined) return el('td', 'past-missing', unread ? NOT_READ : NOT_IN_FILE);
+  const td = el('td');
+  td.append(show(value));
+  return td;
 }
-const money = (v: Cents): string => formatEuro(v);
+/** Negatives in red, as everywhere (27 Nov rules). */
+const money = (v: Cents): HTMLElement =>
+  el('span', v < 0 ? 'amount negative' : 'amount', formatEuro(v));
 const text = (v: string): string => v;
 
 /** A table of rows, each with the tick «Lascia fuori» first. */
@@ -89,12 +97,16 @@ function billCells(b: PastBill, unread: (field: string) => boolean): HTMLElement
     );
     return td;
   };
+  // The bank fee has no column here: when it was there and could not be read, the row says so.
+  const code = cell(b.code, unread('code'), text);
+  if (unread('fee')) code.append(el('span', 'list-detail past-missing', 'non letto: commissione'));
   return [
-    cell(b.code, unread('code'), text),
+    code,
     cell(b.type, unread('type'), text),
     cell(b.amount, unread('amount'), money),
     cell(b.finalAmount, unread('finalAmount'), money),
     cell(b.issueDate, unread('issueDate'), day),
+    cell(b.dueDate, unread('dueDate'), day),
     periodCell(),
   ];
 }
@@ -161,13 +173,23 @@ export function pastImportPanel(
     parts.push(
       rowsTable(
         'Bollette',
-        ['Codice', 'Tipo', 'Importo', 'Importo finale', 'Emessa il', 'Periodo'],
+        ['Codice', 'Tipo', 'Importo', 'Importo finale', 'Emessa il', 'Scadenza', 'Periodo'],
         read.bills,
         billCells,
-        () => false,
+        // A row with neither kind nor code (only amounts) is often a total: left out to start with.
+        (b) => b.type === undefined && b.code === undefined,
         billTicks,
       ),
     );
+    if (read.bills.some((b) => b.type === undefined && b.code === undefined)) {
+      parts.push(
+        el(
+          'p',
+          'field-help',
+          'Le righe senza tipo né codice sono spesso dei totali: sono lasciate fuori, togli la spunta per tenerle.',
+        ),
+      );
+    }
   }
   if (read.settlements.length > 0) {
     parts.push(

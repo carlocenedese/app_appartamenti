@@ -145,6 +145,34 @@ describe('the old Excel read for the review (plan 95)', () => {
     expect([...(sent?.leaveOut.settlements ?? [])]).toEqual([3]);
   });
 
+  it('marks every field not read, shows negatives in red, leaves out a row of only an amount', () => {
+    const odd = readPastFile('x.xlsx', {
+      v: 1,
+      sheets: [
+        {
+          name: 'R',
+          rows: [
+            [s('Tipo bolletta'), s('Importo'), s('Commissione banca'), s('Data scad.')],
+            [s('Gas'), n('-4'), s('molta'), s('da vedere')],
+            [_(), n('115')],
+          ],
+        },
+      ],
+    }) as PastFile;
+    const panel = pastImportPanel(odd, { run: vi.fn(), toast: vi.fn(), reload: vi.fn() }, vi.fn());
+    const heads = [...panel.querySelectorAll('thead th')].map((th) => th.textContent);
+    expect(heads).toContain('Scadenza');
+    const [gas, total] = [...panel.querySelectorAll('tbody tr')];
+    expect(gas?.querySelector('.amount.negative')?.textContent).toBe('- € 4,00');
+    expect(gas?.textContent).toContain('non letto: commissione');
+    const cells = [...(gas?.querySelectorAll('td.past-missing') ?? [])].map((c) => c.textContent);
+    expect(cells).toContain('non letto');
+    // A row with an amount and neither kind nor code is often a total: left out to start with.
+    const ticks = [...panel.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    expect(ticks.map((t) => t.checked)).toEqual([false, true]);
+    expect(total?.textContent).toContain('€ 115,00');
+  });
+
   it('asks the months when it read none, and refuses them backwards', async () => {
     const plain = readPastFile('x.xlsx', {
       v: 1,
@@ -231,6 +259,9 @@ describe('the import and Storico (plan 95)', () => {
       'Controlla il nome e i mesi dell’annualità.',
     );
     expect(pastImportText({ status: 'refused', reason: 'inconsistent-store' }).ok).toBe(false);
+    expect(pastImportText({ status: 'refused', reason: 'contracts' }).text).toBe(
+      'Prima vanno controllati i contratti dell’appartamento: Robin non sa quali mesi gestisce.',
+    );
     expect(
       pastImportText({
         status: 'imported',

@@ -40,7 +40,14 @@ export type ImportPastResult =
     }
   | {
       status: 'refused';
-      reason: 'inconsistent-store' | 'unknown-apartment' | 'invalid' | 'empty' | 'nothing-new';
+      reason:
+        | 'inconsistent-store'
+        | 'unknown-apartment'
+        | 'invalid'
+        | 'empty'
+        | 'nothing-new'
+        /** A contract of the apartment whose periods Robin cannot read: which months it manages is unknown. */
+        | 'contracts';
     }
   /** The months fall in settlement periods Robin manages for the apartment. */
   | { status: 'refused'; reason: 'overlap'; periodLabels: string[] };
@@ -55,13 +62,19 @@ export async function loadPastAnnualita(
     .sort((a, b) => compareText(a.from, b.from) || compareText(a.id, b.id));
 }
 
-/** A bill is the same when code, kind, amount and issue date are (case and spaces aside). */
+/**
+ * A bill is the same when code, kind, amount, issue date and period are (case and spaces aside):
+ * the same flat fee of another period is another bill.
+ */
 const billKey = (b: PastBill): string =>
   JSON.stringify([
     foldText(b.code ?? ''),
     foldText(b.type ?? ''),
     b.amount ?? null,
     b.issueDate ?? null,
+    foldText(b.periodText ?? ''),
+    b.from ?? null,
+    b.to ?? null,
   ]);
 const settlementKey = (r: PastSettlement): string => JSON.stringify({ ...r, row: 0 });
 
@@ -128,17 +141,16 @@ export async function importPastAnnualita(
   if (!shape.success) return refuse('invalid');
   const { from, to } = shape.data;
 
-  const labels = (await loadAll(store, 'contract', ContractSchema)).records
-    .filter((c) => c.apartmentId === input.apartmentId)
-    .flatMap((c) => {
-      try {
-        return settlementPeriods(c, apartment.annualitaStart);
-      } catch {
-        return []; // a contract without settlement periods manages none
-      }
-    })
-    .filter((p) => p.from <= to && from <= p.to)
-    .map((p) => p.label);
+  const periods = [];
+  for (const c of (await loadAll(store, 'contract', ContractSchema)).records) {
+    if (c.apartmentId !== input.apartmentId) continue;
+    try {
+      periods.push(...settlementPeriods(c, apartment.annualitaStart));
+    } catch {
+      return refuse('contracts');
+    }
+  }
+  const labels = periods.filter((p) => p.from <= to && from <= p.to).map((p) => p.label);
   if (labels.length > 0) {
     return {
       status: 'refused',

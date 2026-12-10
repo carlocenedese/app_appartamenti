@@ -28,7 +28,9 @@ PDF» (uno): legge ogni file scelto (al massimo 30 MB, 200 MB in tutto, solo se 
 `%PDF-`) e dà alla finestra solo nome e byte, in un corpo binario (`tauri::ipc::Response`).
 `pick_statement` serve a «Importa estratto conto» (piano 71): accetta solo un `.xlsx`, ne legge i
 byte, fa leggere le righe al lettore Python incluso e rilegge i byte (un file cambiato nel frattempo
-è rifiutato); dà alla finestra nome, tabella e byte. Il dialogo aperto da Rust non aggiunge niente
+è rifiutato); dà alla finestra nome, tabella e byte. Con `excel: true` serve anche a «Importa
+annualità conclusa» (piano 95, R522): stesso controllo, il dialogo dice «Excel» e la finestra riceve
+solo nome e tabella, senza i byte, che Robin non tiene. Il dialogo aperto da Rust non aggiunge niente
 all'ambito del plugin fs (in `tauri-plugin-dialog` 2.8.4 `allow_file` e `allow_directory` sono
 chiamati solo dal comando `open` di `src/commands.rs`, non da `DialogExt`), quindi persisted-scope
 non salva nessun percorso: Robin non salva la cartella scelta da nessuna parte (dati, impostazioni,

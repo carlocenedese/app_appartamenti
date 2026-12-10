@@ -196,7 +196,8 @@ async fn pick_pdfs(
 /// never enters the file scope or persisted-scope, then its sheets as `python -I -m bollette_pdf table`
 /// reads them (plan 71), and its bytes, read again after Python (a file changed meanwhile is refused). An empty
 /// body when nothing is picked, else three chunks (`pick_pdfs::push_chunk`): the name, the table
-/// (JSON) and the bytes. No path goes back.
+/// (JSON) and the bytes. No path goes back. With `excel` («Importa annualità conclusa», plan 95)
+/// the dialog says «Excel» and the bytes are not sent: two chunks.
 #[tauri::command]
 async fn pick_statement(
     app: tauri::AppHandle,
@@ -241,7 +242,9 @@ async fn pick_statement(
         let mut body = Vec::new();
         pick_pdfs::push_chunk(&mut body, name.unwrap_or_default().as_bytes());
         pick_pdfs::push_chunk(&mut body, table.as_bytes());
-        pick_pdfs::push_chunk(&mut body, &bytes);
+        if excel != Some(true) {
+            pick_pdfs::push_chunk(&mut body, &bytes);
+        }
         Ok(tauri::ipc::Response::new(body))
     })
     .await

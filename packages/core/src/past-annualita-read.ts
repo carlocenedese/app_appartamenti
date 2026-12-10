@@ -184,9 +184,14 @@ const MONTHS = [
   ['dicembre', 'december'],
 ];
 
+/** Italian words that start a month name but are numbers or verbs («otto mesi»). */
+const NOT_MONTHS = new Set(['otto', 'sette', 'nove', 'dice']);
+
 /** 1..12 for a word that starts a month name (at least three letters: «sett», «Dec.»), else 0. */
 const monthOf = (word: string): number =>
-  word.length < 3 ? 0 : MONTHS.findIndex((names) => names.some((m) => m.startsWith(word))) + 1;
+  word.length < 3 || NOT_MONTHS.has(word)
+    ? 0
+    : MONTHS.findIndex((names) => names.some((m) => m.startsWith(word))) + 1;
 
 /** A span longer than this is no bill's period: no proposal. */
 const MAX_SPAN_MONTHS = 36;
@@ -205,10 +210,14 @@ const toMonth = (year: number, month: number): YearMonth =>
 export function parsePeriodText(text: string): { from: YearMonth; to: YearMonth } | undefined {
   const plain = fold(text).replace(/\([^)]*\)?|\[[^\]]*\]?/g, ' ');
   type Point = { month: number; year?: number };
+  // Dates are read only when there are at least two and all have the year («dal 15/01 al
+  // 14/02/2023» would lose January): no months is better than wrong ones.
+  const dates = plain.match(/\d{1,2}\/\d{1,2}(\/\d+)?/g) ?? [];
   let points: Point[] = [...plain.matchAll(/(\d{1,2})\/(\d{1,2})\/(\d{4})/g)].map((m) => ({
     month: Number(m[2]),
     year: Number(m[3]),
   }));
+  if (dates.length > 0 && (points.length < 2 || points.length !== dates.length)) return undefined;
   if (points.length === 0) {
     const tokens = plain.match(/[a-z]+|\d+|-/g) ?? [];
     tokens.forEach((token, i) => {

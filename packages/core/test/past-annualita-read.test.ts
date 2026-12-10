@@ -218,14 +218,14 @@ describe('readPastWorkbook: the register of the bills', () => {
         name: 'Registro',
         rows: [
           [s('Tipo bolletta'), s('Importo'), s('Commissione banca'), s('Importo finale')],
-          [s('Gas'), n('48.230000000000004'), n('0.30000000000000004'), n('31.27583333333333')],
-          [s('Gas'), n('-12.345'), n('2.4000000000000004'), n('7')],
+          [s('Gas'), n('48.230000000000004'), n('0.7000000000000001'), n('31.27583333333333')],
+          [s('Gas'), n('-12.345'), n('3.3000000000000003'), n('7')],
         ],
       }),
     );
     expect(read.bills.map((b) => [b.amount, b.fee, b.finalAmount])).toEqual([
-      [4823, 30, 3128],
-      [-1235, 240, 700],
+      [4823, 70, 3128],
+      [-1235, 330, 700],
     ]);
   });
 
@@ -411,6 +411,12 @@ describe('parsePeriodText', () => {
     'Dic 2023 - Gen 2023',
     'Gen 1980',
     'Gen 2020 - Dic 2025',
+    // One full date and one without the year: the first month would be lost.
+    'dal 15/01 al 14/02/2023',
+    '14/02/2023',
+    // Numerals are not months.
+    'otto 2023',
+    'sette - nove 2023',
     '',
   ])('proposes no months for «%s»', (text) => {
     expect(parsePeriodText(text)).toBeUndefined();

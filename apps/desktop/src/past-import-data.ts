@@ -75,6 +75,11 @@ export function pastImportText(result: ImportPastResult): ActionOutcome {
       return { ok: false, text: 'Non resta nessuna riga da importare.' };
     case 'invalid':
       return { ok: false, text: 'Controlla il nome e i mesi dell’annualità.' };
+    case 'contracts':
+      return {
+        ok: false,
+        text: 'Prima vanno controllati i contratti dell’appartamento: Robin non sa quali mesi gestisce.',
+      };
     case 'unknown-apartment':
       return { ok: false, text: 'L’appartamento non c’è più: ricarica la pagina.' };
     case 'inconsistent-store':

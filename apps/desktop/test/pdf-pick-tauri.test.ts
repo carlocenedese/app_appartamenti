@@ -62,12 +62,9 @@ describe('pickStatementFile', () => {
 });
 
 describe('pickOldWorkbook (plan 95)', () => {
-  it('asks for an Excel with the same command, and gives the name and the table only', async () => {
-    const body = [
-      ...chunk(bytes('Lista bollette.xlsx')),
-      ...chunk(bytes('{"sheets":[]}')),
-      ...chunk(bytes('PK')),
-    ];
+  it('asks for an Excel with the same command, and gets the name and the table only', async () => {
+    // No bytes come back for an old workbook (plan 95): two chunks.
+    const body = [...chunk(bytes('Lista bollette.xlsx')), ...chunk(bytes('{"sheets":[]}'))];
     tauri.invoke.mockResolvedValueOnce(body);
     expect(await pickOldWorkbook()).toEqual({ name: 'Lista bollette.xlsx', table: { sheets: [] } });
     expect(tauri.invoke).toHaveBeenLastCalledWith('pick_statement', { excel: true });
