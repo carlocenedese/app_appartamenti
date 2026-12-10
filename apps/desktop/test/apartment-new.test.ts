@@ -4,8 +4,11 @@ import {
   ApartmentSchema,
   ContractSchema,
   TenancySchema,
+  TenantCardSchema,
   TenantSchema,
   loadAll,
+  recordManualPayment,
+  ModuleTemplateSchema,
 } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import type { PeriodChange } from '../src/apartment-new-data';
@@ -24,6 +27,7 @@ import type {
 import { createApartment, newApartmentChoices } from '../src/apartment-new-data';
 import type { EditChoices, NewApartment, TenantEditChoices } from '../src/apartment-new-data';
 import { renderApartments } from '../src/apartments';
+import { inboxFolders } from '../src/bills-folder-data';
 import { DEMO_TODAY } from '../src/demo-data';
 import { assessFolder } from '../src/folder-data';
 import { loadHomeData } from '../src/home-data';
@@ -82,8 +86,9 @@ describe('a new apartment on the folder (plan 57)', () => {
     const before = await counts(t);
     expect(await createApartment(io(t), flat())).toEqual({
       ok: true,
-      text: 'Casa nuova è nel gruppo. Si annulla da Notifiche.',
-      undo: [expect.any(String), expect.any(String), expect.any(String), expect.any(String)],
+      text: 'Casa nuova è nel gruppo.',
+      // Plan 93 (answers 20 and 21 of user1): one operation.
+      undo: [expect.any(String)],
     });
     expect(await counts(t)).toEqual({
       ...before,
@@ -106,22 +111,115 @@ describe('a new apartment on the folder (plan 57)', () => {
     ]);
   });
 
-  it('is taken back from Notifiche, the latest first', async () => {
+  it('writes the personal data and the cadastre, and makes Robin’s folders (plan 93)', async () => {
+    const t = await openTrialFolder();
+    const [room] = flat().rooms;
+    if (room?.tenant === undefined) throw new Error('fixture');
+    const out = await createApartment(
+      io(t),
+      flat({
+        cadastre: { sheet: '00', parcel: '000', sub: '0' },
+        rooms: [
+          {
+            ...room,
+            tenant: { ...room.tenant, who: { name: 'Persona nuova', card: { taxCode: 'CODICE' } } },
+          },
+        ],
+      }),
+    );
+    expect(out.ok).toBe(true);
+    const made = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.name === 'Casa nuova',
+    );
+    expect(made?.cadastre).toEqual([{ sheet: '00', parcel: '000', sub: '0' }]);
+    const person = (await loadAll(t.store, 'tenant', TenantSchema)).records.find(
+      (p) => p.name === 'Persona nuova',
+    );
+    expect((await loadAll(t.store, 'tenantCard', TenantCardSchema)).records).toContainEqual(
+      expect.objectContaining({ id: person?.id, taxCode: 'CODICE' }),
+    );
+    // user1, 10 Dec 2026: only Robin's folders; no owners' folder is set.
+    expect(
+      (await loadAll(t.store, 'moduleTemplate', ModuleTemplateSchema)).records.find(
+        (m) => m.id === made?.id,
+      ),
+    ).toBeUndefined();
+    expect(await t.store.listFolders('Casa-nuova')).toEqual([
+      'Bollette',
+      'Contratti',
+      'Da_smistare',
+    ]);
+    // The Da_smistare made is the one Robin reads.
+    expect(await inboxFolders(t.store, made ?? { id: '', name: '' })).toContain(
+      'Casa-nuova/Da_smistare',
+    );
+  });
+
+  it('keeps a folder already there, and names one it could not make', async () => {
+    const t = await openTrialFolder();
+    await t.store.makeFolder('Casa-nuova/Bollette');
+    await t.store.writeNewFile('Casa-nuova/Bollette/tieni.pdf', new Uint8Array([1]));
+    // A file where a folder goes: the records stay, the message says which folder is missing.
+    await t.store.writeNewFile('Casa-nuova/Da_smistare', new Uint8Array([1]));
+    const out = await createApartment(io(t), flat());
+    expect(out).toEqual({
+      ok: true,
+      text: 'Casa nuova è nel gruppo. La cartella Casa-nuova/Da_smistare non è stata creata: creala tu.',
+      undo: [expect.any(String)],
+    });
+    expect(await t.store.readBytes('Casa-nuova/Bollette/tieni.pdf')).toEqual(new Uint8Array([1]));
+    expect(
+      (await loadAll(t.store, 'apartment', ApartmentSchema)).records.some(
+        (a) => a.name === 'Casa nuova',
+      ),
+    ).toBe(true);
+  });
+
+  it('is taken back whole by one «Annulla» of Notifiche, refused while a payment uses it', async () => {
     const t = await openTrialFolder();
     const before = await counts(t);
-    const journal = (await recentOperations(t.store, 100)).length;
-    await createApartment(io(t), flat());
-    const ops = (await recentOperations(t.store, 100)).slice(0, -journal);
-    expect(ops.every((o) => o.undoable)).toBe(true);
-    // The apartment, while the rest leans on it.
-    const refused = await undoAutomatic(t.store, ops.at(-1)?.id ?? '', io(t));
-    expect(refused).toBe('refused-record');
+    const out = await createApartment(io(t), flat());
+    const [op] = await recentOperations(t.store, 1);
+    expect(op).toMatchObject({
+      id: out.ok ? out.undo?.[0] : '',
+      summary: 'Appartamento aggiunto.',
+      undoable: true,
+    });
+    const made = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.name === 'Casa nuova',
+    );
+    const person = (await loadAll(t.store, 'tenant', TenantSchema)).records.find(
+      (p) => p.name === 'Persona nuova',
+    );
+    const paid = await recordManualPayment(
+      t.store,
+      {
+        apartmentId: made?.id ?? '',
+        tenantId: person?.id ?? '',
+        date: '2026-10-05' as ISODate,
+        amount: euro(40000),
+        forMonth: month('2026-10'),
+        today: DEMO_TODAY as ISODate,
+      },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    expect(paid.status).toBe('recorded');
+    expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('refused-record');
     expect(undoWrote('refused-record')).toBe(false);
-    for (const op of ops) {
-      expect(await undoAutomatic(t.store, op.id, io(t))).toBe('undone-record');
-    }
+    if (paid.status === 'recorded') await undoAutomatic(t.store, paid.operationId, io(t));
+    // Review M5: its own words, which say the folders stay.
+    expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('undone-apartment');
+    expect(undoWrote('undone-apartment')).toBe(true);
     expect(await counts(t)).toEqual(before);
     expect(await assessFolder(t.store)).toEqual([]);
+    // The folders stay: Robin never removes one.
+    expect(await t.store.listFolders('Casa-nuova')).toEqual([
+      'Bollette',
+      'Contratti',
+      'Da_smistare',
+    ]);
   });
 
   it('says what is wrong and leaves nothing written', async () => {
@@ -179,6 +277,22 @@ describe('a new apartment on the folder (plan 57)', () => {
       text: 'La cartella va controllata: per ora non si può scrivere.',
     });
   });
+
+  it('review M3: an error before any write says nothing was written', async () => {
+    const t = await openTrialFolder();
+    const before = await counts(t);
+    const write = t.store.writeJsonAtomic.bind(t.store);
+    // The journal file is the first write of the operation: it fails, nothing is written.
+    vi.spyOn(t.store, 'writeJsonAtomic').mockImplementation((path, value) =>
+      path.startsWith('_app/journal/') ? Promise.reject(new Error('disk')) : write(path, value),
+    );
+    expect(await createApartment(io(t), flat())).toEqual({
+      ok: false,
+      text: 'Non è stato scritto niente: riprova tra poco.',
+    });
+    vi.restoreAllMocks();
+    expect(await counts(t)).toEqual(before);
+  });
 });
 
 const actions = {
@@ -206,11 +320,27 @@ const type = (id: string, value: string, event = 'change') => {
 };
 const error = (id: string) => outlet.querySelector(`#${id}-errore`)?.textContent;
 
-describe('the panel of a new apartment (plan 57)', () => {
+describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     document.body.replaceChildren((outlet = document.createElement('div')));
   });
+  const next = () => button('›').click();
+  const shown = () =>
+    [...outlet.querySelectorAll<HTMLElement>('.new-section')]
+      .filter((s) => !s.hidden && s.closest('[hidden]') === null)
+      .map((s) => s.querySelector('legend')?.textContent)[0];
+  const current = () => outlet.querySelector('[aria-current="step"] .step-text')?.textContent;
+  const open = async () => {
+    outlet.append(apartmentPanel(await actions.choices(), actions, vi.fn()));
+  };
+  const firstStep = () => {
+    type('nuovo-nome', 'Casa nuova');
+    type('nuovo-posti', '2', 'input');
+    type('nuovo-conguaglio', 'semestrale');
+    type('nuovo-annualita', '10');
+    type('nuovo-differenza', 'tenants');
+  };
 
   it('opens from «Appartamenti», also with none yet, and gives the keyboard back', async () => {
     renderApartments(outlet, {
@@ -227,62 +357,119 @@ describe('the panel of a new apartment (plan 57)', () => {
     expect(document.activeElement).toBe(button('Aggiungi appartamento'));
   });
 
-  it('proposes no rule, stops on every required field, and sends what was typed', async () => {
-    outlet.append(apartmentPanel(await actions.choices(), actions, vi.fn()));
-    button('Crea appartamento').click();
-    expect(actions.create).not.toHaveBeenCalled();
+  it('shows one step at a time, with the bar of the steps and the arrows', async () => {
+    await open();
+    expect([...outlet.querySelectorAll('.new-steps .step-text')].map((s) => s.textContent)).toEqual(
+      ['Appartamento', 'Conto', 'Contratto', 'Inquilini', 'Riepilogo'],
+    );
+    expect(outlet.querySelector('.new-steps li')?.getAttribute('title')).toBe(
+      'Nome, camere e regole del conguaglio.',
+    );
+    expect([shown(), current()]).toEqual(['Appartamento', 'Appartamento']);
+    expect(button('‹').hidden).toBe(true);
+    expect(button('›').getAttribute('aria-label')).toBe('Passo successivo');
+    // Every required field of the step says what is missing; the focus goes to the first.
+    next();
     for (const id of [
       'nuovo-nome',
-      'nuovo-locatore',
       'nuovo-posti',
-      'nuovo-contratto',
-      'nuovo-inizio',
-      'nuovo-fine',
       'nuovo-conguaglio',
       'nuovo-annualita',
       'nuovo-differenza',
     ]) {
       expect(error(id), id).not.toBe('');
     }
-    for (const id of ['nuovo-indirizzo', 'nuovo-banca', 'nuovo-iban', 'nuovo-esercizio']) {
-      expect(error(id), id).toBe('');
-    }
-    type('nuovo-nome', 'Casa nuova');
+    expect(error('nuovo-indirizzo')).toBe('');
+    expect(document.activeElement?.id).toBe('nuovo-nome');
+    expect(shown()).toBe('Appartamento');
+    firstStep();
+    next();
+    expect([shown(), current()]).toEqual(['Conto', 'Conto']);
+    expect(document.activeElement?.querySelector('legend')?.textContent).toBe('Conto');
+    expect(outlet.querySelector('.new-steps .step-done .step-text')?.textContent).toBe(
+      'Appartamento',
+    );
+    // From the second step the arrow back takes the place of «Annulla», and keeps what was typed.
+    expect(button('Annulla').hidden).toBe(true);
+    button('‹').click();
+    expect(shown()).toBe('Appartamento');
+    expect(outlet.querySelector<HTMLInputElement>('#nuovo-nome')?.value).toBe('Casa nuova');
+    expect(outlet.querySelector<HTMLInputElement>('#camera-2-nome')?.value).toBe('camera 2');
+    expect(actions.create).not.toHaveBeenCalled();
+  });
+
+  it('proposes no rule, checks each step, and sends what was typed with one «Salva»', async () => {
+    await open();
+    type('nuovo-foglio', '00');
+    firstStep();
+    next();
+    expect(error('nuovo-particella')).toBe('Scrivi foglio, particella e subalterno, o nessuno.');
+    type('nuovo-particella', '000');
+    type('nuovo-subalterno', '0');
+    next();
+    expect(shown()).toBe('Conto');
+    next();
+    expect(error('nuovo-locatore')).not.toBe('');
     type('nuovo-locatore', 'user1');
-    type('nuovo-posti', '99', 'input');
-    expect(outlet.querySelectorAll('.new-rooms fieldset')).toHaveLength(0);
-    type('nuovo-posti', '2', 'input');
-    expect(outlet.querySelectorAll('.new-rooms fieldset')).toHaveLength(2);
     type('nuovo-banca', 'b-1');
+    next();
+    expect(shown()).toBe('Contratto');
     type('nuovo-contratto', '3+2');
     type('nuovo-inizio', '13/2026');
     type('nuovo-fine', '9/2029');
-    type('nuovo-conguaglio', 'annuale');
-    type('nuovo-annualita', '10');
-    type('nuovo-differenza', 'tenants');
+    next();
+    expect(error('nuovo-inizio')).toBe('Scrivi un mese come 10/2026.');
+    type('nuovo-inizio', '10/2029');
+    next();
+    expect(error('nuovo-fine')).toBe('L’ultimo mese viene prima del primo.');
+    type('nuovo-inizio', '10/2026');
+    next();
+    expect(shown()).toBe('Inquilini');
     type('camera-1-chi', ':nuova');
     type('camera-1-affitto', '400,00');
     type('camera-1-forfait', '0');
-    button('Crea appartamento').click();
-    expect(error('nuovo-inizio')).toBe('Scrivi un mese come 10/2026.');
+    next();
     expect(error('camera-1-persona')).toBe('Scrivi il nome dell’inquilino.');
     expect(error('camera-1-da')).toBe('Scrivi un mese come 10/2026.');
-    type('nuovo-inizio', '10/2026');
     type('camera-1-persona', 'Persona nuova');
     type('camera-1-da', '10/2026');
+    type('camera-1-codice-fiscale', 'CODICE');
     type('camera-2-chi', 'p-1');
     type('camera-2-da', '11/2026');
     type('camera-2-affitto', '410,00');
     type('camera-2-forfait', '30,00');
     type('camera-2-caparra', '820,00');
-    button('Crea appartamento').click();
+    // A known person has no personal data here.
+    expect(
+      outlet.querySelector<HTMLElement>('#camera-2-codice-fiscale')?.closest('[hidden]'),
+    ).not.toBeNull();
+    next();
+    // No step «Cartelle» (user1, 10 Dec 2026): the summary names Robin's three folders.
+    expect(shown()).toBe('Riepilogo');
+    expect(outlet.querySelector('#nuovo-cartella-affitti')).toBeNull();
+    expect(outlet.querySelector('.new-summary')?.textContent).toContain(
+      'Casa-nuova: Bollette, Contratti e Da_smistare',
+    );
+    expect(button('Salva').getAttribute('aria-label')).toBeNull();
+    expect(outlet.querySelector('.new-summary')?.textContent).toContain(
+      'Casa nuova, 2 posti letto',
+    );
+    expect(outlet.querySelector('.new-summary')?.textContent).toContain('2 su 2 camere');
+    expect(actions.create).not.toHaveBeenCalled();
+    button('Salva').click();
     expect(actions.create).toHaveBeenCalledWith({
       name: 'Casa nuova',
       locatore: 'user1',
+      cadastre: { sheet: '00', parcel: '000', sub: '0' },
       rooms: [
         {
           name: 'camera 1',
-          tenant: { who: { name: 'Persona nuova' }, from: '2026-10', rent: 40000, forfait: 0 },
+          tenant: {
+            who: { name: 'Persona nuova', card: { taxCode: 'CODICE' } },
+            from: '2026-10',
+            rent: 40000,
+            forfait: 0,
+          },
         },
         {
           name: 'camera 2',
@@ -297,14 +484,112 @@ describe('the panel of a new apartment (plan 57)', () => {
       ],
       startMonth: 10,
       condoDifferenceTo: 'tenants',
-      contract: { type: '3+2', start: '2026-10', end: '2029-09', settlement: 'annuale' },
+      contract: { type: '3+2', start: '2026-10', end: '2029-09', settlement: 'semestrale' },
       account: { bankProfileId: 'b-1' },
     });
     await vi.waitFor(() => expect(actions.reload).toHaveBeenCalled());
   });
 
+  const toTenants = () => {
+    firstStep();
+    next();
+    type('nuovo-locatore', 'user1');
+    next();
+    type('nuovo-contratto', '3+2');
+    type('nuovo-inizio', '10/2026');
+    type('nuovo-fine', '9/2029');
+    next();
+    expect(shown()).toBe('Inquilini');
+  };
+
+  it('review I5: the tenants are checked against the contract and each other before «›»', async () => {
+    await open();
+    toTenants();
+    type('camera-1-chi', 'p-1');
+    type('camera-1-da', '9/2026');
+    type('camera-1-a', '10/2029');
+    type('camera-1-affitto', '400,00');
+    type('camera-1-forfait', '0');
+    type('camera-2-chi', 'p-1');
+    type('camera-2-da', '10/2026');
+    type('camera-2-affitto', '400,00');
+    type('camera-2-forfait', '0');
+    next();
+    expect(shown()).toBe('Inquilini');
+    expect(error('camera-1-da')).toBe('Il primo mese è fuori dai mesi del contratto.');
+    expect(error('camera-1-a')).toBe('L’ultimo mese è dopo la fine del contratto.');
+    expect(error('camera-2-chi')).toBe('Questa persona è già in un’altra camera.');
+    expect(document.activeElement?.id).toBe('camera-1-da');
+    type('camera-1-da', '10/2026');
+    type('camera-1-a', '9/2026');
+    type('camera-2-chi', ':nuova');
+    type('camera-2-persona', ' USER2 ');
+    next();
+    expect(error('camera-1-da')).toBe('');
+    expect(error('camera-1-a')).toBe('L’ultimo mese viene prima del primo.');
+    expect(error('camera-2-persona')).toBe(
+      'C’è già una persona che si chiama USER2: sceglila dall’elenco.',
+    );
+    type('camera-1-a', '');
+    type('camera-2-persona', 'Persona nuova');
+    next();
+    expect(shown()).toBe('Riepilogo');
+  });
+
+  it('review I5 and M5: a refusal of a room goes back to it; ‹ waits for the save', async () => {
+    let answer: (outcome: { ok: false; text: string }) => void = () => undefined;
+    actions.create.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    await open();
+    toTenants();
+    type('camera-2-chi', 'p-1');
+    type('camera-2-da', '10/2026');
+    type('camera-2-affitto', '400,00');
+    type('camera-2-forfait', '0');
+    next();
+    // No required field on «Riepilogo»: no line about «*».
+    const star = [...outlet.querySelectorAll<HTMLElement>('.field-help')].find(
+      (p) => p.textContent === '* Campo obbligatorio',
+    );
+    expect(star?.hidden).toBe(true);
+    button('Salva').click();
+    expect(button('‹').disabled).toBe(true);
+    answer({ ok: false, text: 'camera 2: i posti da ottobre 2026 non bastano.' });
+    await vi.waitFor(() => expect(shown()).toBe('Inquilini'));
+    expect(button('‹').disabled).toBe(false);
+    expect(error('camera-2-chi')).toBe('camera 2: i posti da ottobre 2026 non bastano.');
+    expect(document.activeElement?.id).toBe('camera-2-chi');
+    expect(star?.hidden).toBe(false);
+  });
+
+  it('review M4 and M5: each step says what it is for; a done step says so; the cadastre error', async () => {
+    await open();
+    const box = outlet.querySelector('.new-section');
+    const hint = box?.getAttribute('aria-describedby') ?? '';
+    // Re-review m3: the legend stays the first child, the caption of the fieldset.
+    expect(box?.firstElementChild?.tagName).toBe('LEGEND');
+    expect(outlet.querySelector(`#${hint}`)?.textContent).toBe(
+      'Nome, camere e regole del conguaglio.',
+    );
+    type('nuovo-foglio', '00');
+    type('nuovo-subalterno', '0');
+    firstStep();
+    next();
+    expect(error('nuovo-foglio')).toBe('');
+    expect(error('nuovo-particella')).toBe('Scrivi foglio, particella e subalterno, o nessuno.');
+    type('nuovo-particella', '000');
+    next();
+    expect(outlet.querySelector('.new-steps .step-done')?.textContent).toContain(' (fatto)');
+    button('‹').click();
+    expect(outlet.querySelector('.new-steps')?.textContent).not.toContain('(fatto)');
+  });
+
   it('offers settlements every 3 and every 6 months (R515)', async () => {
-    outlet.append(apartmentPanel(await actions.choices(), actions, vi.fn()));
+    await open();
     const select = outlet.querySelector<HTMLSelectElement>('#nuovo-conguaglio');
     expect([...(select?.options ?? [])].map((o) => [o.value, o.text])).toEqual([
       ['', expect.any(String)],
@@ -316,36 +601,31 @@ describe('the panel of a new apartment (plan 57)', () => {
   });
 
   it('asks for the bank of an IBAN instead of dropping it', async () => {
-    outlet.append(apartmentPanel(await actions.choices(), actions, vi.fn()));
-    type('nuovo-nome', 'Casa nuova');
+    await open();
+    firstStep();
+    next();
     type('nuovo-locatore', 'user1');
-    type('nuovo-posti', '1', 'input');
     type('nuovo-iban', 'IT00');
-    type('nuovo-contratto', '3+2');
-    type('nuovo-inizio', '10/2026');
-    type('nuovo-fine', '9/2029');
-    type('nuovo-conguaglio', 'annuale');
-    type('nuovo-annualita', '10');
-    type('nuovo-differenza', 'tenants');
-    button('Crea appartamento').click();
+    next();
     expect(error('nuovo-iban')).toBe('L’IBAN non è valido: controllalo.');
     type('nuovo-iban', 'GB82 WEST 1234 5698 7654 32');
-    button('Crea appartamento').click();
+    next();
     expect(error('nuovo-iban')).toBe('Per salvare l’IBAN scegli la banca del conto.');
-    expect(actions.create).not.toHaveBeenCalled();
+    expect(shown()).toBe('Conto');
   });
 
-  it('keeps what was typed in a room when the beds change', async () => {
-    outlet.append(apartmentPanel(await actions.choices(), actions, vi.fn()));
+  it('keeps the names of the rooms when the beds change', async () => {
+    await open();
     type('nuovo-posti', '1', 'input');
     type('camera-1-nome', 'mansarda');
     type('nuovo-posti', '3', 'input');
     type('camera-3-nome', 'studio');
     type('nuovo-posti', '1', 'input');
-    expect(outlet.querySelectorAll('.new-rooms fieldset')).toHaveLength(1);
+    expect(outlet.querySelectorAll('.new-room-names input')).toHaveLength(1);
     type('nuovo-posti', '12', 'input');
     expect(outlet.querySelector<HTMLInputElement>('#camera-3-nome')?.value).toBe('studio');
     expect(outlet.querySelector<HTMLInputElement>('#camera-1-nome')?.value).toBe('mansarda');
+    expect(outlet.querySelectorAll('.new-rooms > fieldset')).toHaveLength(12);
   });
 });
 
@@ -400,6 +680,34 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
       condoDifferenceTo: 'owner',
       contract: { type: '1+1', start: '2026-01', end: '2027-09', settlement: 'annuale' },
       confirmed: false,
+    });
+  });
+
+  it('shows the cadastral data, checks them as the new apartment does, sends them (user1, 10 Dec)', async () => {
+    const saved = { sheet: '00', parcel: '000', sub: '0' };
+    outlet.append(
+      apartmentEditPanel(
+        { ...choices, apartment: { ...choices.apartment, cadastre: saved } },
+        edit,
+        vi.fn(),
+      ),
+    );
+    const value = (id: string) => outlet.querySelector<HTMLInputElement>(`#${id}`)?.value;
+    expect([
+      value('modifica-foglio'),
+      value('modifica-particella'),
+      value('modifica-subalterno'),
+    ]).toEqual(['00', '000', '0']);
+    type('modifica-particella', '');
+    button('Salva le modifiche').click();
+    expect(edit.save).not.toHaveBeenCalled();
+    expect(error('modifica-particella')).toBe('Scrivi foglio, particella e subalterno, o nessuno.');
+    expect(document.activeElement?.id).toBe('modifica-particella');
+    type('modifica-particella', '001');
+    button('Salva le modifiche').click();
+    await vi.waitFor(() => expect(edit.save).toHaveBeenCalled());
+    expect(edit.save.mock.calls[0]?.[0]).toMatchObject({
+      cadastre: { sheet: '00', parcel: '001', sub: '0' },
     });
   });
 

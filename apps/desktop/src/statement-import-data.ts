@@ -14,6 +14,7 @@ import {
   counterpartiesToFill,
   fillCounterparties,
   importStatement,
+  importSummary,
   loadAll,
   readStatementTable,
   saveAccount,
@@ -21,7 +22,7 @@ import {
   saveBankProfile,
 } from '@bollette/core';
 import type { ImportResult } from '@bollette/core';
-import { no, undoable } from './apartment-new-data';
+import { no, oneOperation, undoable } from './apartment-new-data';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 
 // The one bank profile Robin knows (R108, R482, R483): written into the group when missing.
@@ -71,7 +72,7 @@ const count = (n: number, one: string, many: string): string =>
 
 /**
  * Imports `file`. Without `newAccount`, into the account whose IBAN the file names; with it, into
- * a new account of that apartment (taken back if the import is refused).
+ * a new account of that apartment, written with the import in one operation (plan 93).
  */
 export async function importStatementFile(
   io: SettlementIo,
@@ -94,12 +95,17 @@ export async function importStatementFile(
   if (declared === undefined) {
     return { ok: false, text: 'L’estratto non dice il suo conto: Robin non può importarlo.' };
   }
-  const { store, profileId, clock, newId } = io;
+  const { profileId, clock, newId } = io;
   let needsAccount = false;
-  const outcome = await undoable(io, async (wrote, started) => {
-    started();
-    const profile = await saveBankProfile(store, BANK_PROFILE, profileId, clock, newId);
-    if (profile !== undefined) wrote(profile.id);
+  let filed: ImportResult | undefined;
+  let into = '';
+  // Plan 93 (answer 20 of user1): the profile, the account and the statement, one operation.
+  const meta: { kind: string; summary: string; apartmentId?: string } = {
+    kind: 'statement.import',
+    summary: importSummary(0, 0),
+  };
+  const outcome = await oneOperation(io, meta, async (store) => {
+    await saveBankProfile(store, BANK_PROFILE, profileId, clock, newId);
 
     const tryInto = async (accountId: string): Promise<ImportResult> => {
       try {
@@ -154,14 +160,15 @@ export async function importStatementFile(
                 : 'L’appartamento non c’è più: ricarica la pagina.',
         );
       }
-      if (account.status === 'saved') wrote(account.operationId);
       result = await tryInto(account.account.id);
+      into = account.account.apartmentId;
     } else {
       const accounts = (await loadAll(store, 'account', AccountSchema)).records.filter(
         (a) => a.iban !== undefined && a.bankProfileId === BANK_PROFILE.id,
       );
       for (const account of accounts) {
         result = await tryInto(account.id);
+        into = account.apartmentId;
         if (result.status !== 'rejected' || result.reason !== 'wrong-account') break;
       }
       if (
@@ -176,27 +183,37 @@ export async function importStatementFile(
     }
     if (result.status === 'rejected') return no(REFUSED[result.reason]);
     if (result.status === 'already-imported') {
-      // A new account made for a file already imported is taken back.
+      // A new account for a file already imported: nothing is written.
       if (newAccount !== undefined) return no('Questo estratto era già stato importato.');
+      // Only a newer bank profile can be left to write: not an import, which Notifiche undoes.
+      Object.assign(meta, { kind: 'bank-profile.save', summary: 'Profilo della banca salvato' });
       return 'Questo estratto era già stato importato.';
     }
-    wrote(result.operationId);
-    const copy = await store.writeNewFile(result.statement.suggestedPath, file.bytes);
-    const kept =
-      copy === 'written'
-        ? ' Il file è in Riservato_proprietari.'
-        : copy === 'file-exists'
-          ? ' In Riservato_proprietari c’è già un file con il suo nome: lì non è stato copiato.'
-          : ' Il file non è stato copiato in Riservato_proprietari: salvalo tu.';
+    filed = result;
+    // The words and the apartment of the import, as `importStatement` writes them alone.
+    Object.assign(meta, {
+      summary: importSummary(result.added, result.held),
+      apartmentId: into,
+    });
     const known =
       result.alreadyKnown === 0
         ? ''
         : `, ${count(result.alreadyKnown, 'già importato', 'già importati')}`;
     const held =
       result.held === 0 ? '' : `, ${count(result.held, 'riga da rivedere', 'righe da rivedere')}`;
-    return `Estratto importato: ${count(result.added, 'movimento nuovo', 'movimenti nuovi')}${known}${held}.${kept} Si annulla da Notifiche.`;
+    return `Estratto importato: ${count(result.added, 'movimento nuovo', 'movimenti nuovi')}${known}${held}.`;
   });
-  return needsAccount ? { ...outcome, needsAccount } : outcome;
+  if (needsAccount) return { ...outcome, needsAccount };
+  if (!outcome.ok || filed?.status !== 'imported') return outcome;
+  // The copy of the file once the operation is written, never for a refused import.
+  const copy = await io.store.writeNewFile(filed.statement.suggestedPath, file.bytes);
+  const kept =
+    copy === 'written'
+      ? ' Il file è in Riservato_proprietari.'
+      : copy === 'file-exists'
+        ? ' In Riservato_proprietari c’è già un file con il suo nome: lì non è stato copiato.'
+        : ' Il file non è stato copiato in Riservato_proprietari: salvalo tu.';
+  return { ...outcome, text: `${outcome.text}${kept} Si annulla da Notifiche.` };
 }
 
 /** How many imported movements would get their payer or payee from the description (R492). */

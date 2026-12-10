@@ -391,6 +391,10 @@ export const RECONCILE_KINDS: readonly string[] = [
   'supply.link',
   'tenant.save',
   'bank-profile.save',
+  // Plan 93 (answer 20 of user1): a save of the desktop is one operation, undone whole here too.
+  'apartment.create',
+  'apartment.edit',
+  'tenant.edit',
   // I3, E4: a condominium instalment typed by user1.
   'condo.instalment',
   // I9: the workspace settings.

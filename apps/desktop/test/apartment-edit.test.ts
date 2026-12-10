@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { apartmentEditPanel } from '../src/apartment-new';
 import {
   ApartmentSchema,
+  ClosedPeriodError,
   ContractSchema,
+  readJournal,
+  refuseClosedPeriodUndo,
   TenancySchema,
   TenantRecoverySchema,
   TenantSchema,
@@ -13,6 +16,7 @@ import {
   excelFilePath,
   loadAll,
   recordPath,
+  saveApartment,
   saveTenantRecovery,
   setContractRent,
 } from '@bollette/core';
@@ -130,7 +134,8 @@ describe('changing an apartment after it was made (plan 69)', () => {
     expect(out).toEqual({
       ok: true,
       text: 'Modifiche salvate. Si annullano da Notifiche.',
-      undo: [expect.any(String), expect.any(String), expect.any(String)],
+      // Plan 93 (answer 20 of user1): the periods, the apartment and the contract, one operation.
+      undo: [expect.any(String)],
     });
     const [after] = await contractOf(t, id);
     expect(after).toMatchObject({ id: before?.id, type: '3+2', start: '2025-10' });
@@ -138,9 +143,14 @@ describe('changing an apartment after it was made (plan 69)', () => {
       (a) => a.id === id,
     );
     expect(apartment?.address).toBe('Indirizzo nuovo');
-    // R518 (answer 26): the writes go with the message; its «Annulla» takes them all back.
-    // The months of the contract (one operation with the moves, R518 I1), the apartment, the rest.
-    expect(out.ok && out.undo?.length).toBe(3);
+    // R518 (answer 26): the write goes with the message; its «Annulla» takes it all back. Plan 93:
+    // the months of the contract with the moves (R518 I1), the apartment and the rest, one
+    // operation, one row of Notifiche.
+    expect(out.ok && out.undo?.length).toBe(1);
+    expect((await recentOperations(t.store, 1))[0]).toMatchObject({
+      summary: 'Appartamento modificato.',
+      undoable: true,
+    });
     const back = await undoAll(
       (op) => undoAutomatic(t.store, op, io(t)),
       out.ok ? (out.undo ?? []) : [],
@@ -312,7 +322,7 @@ describe('changing an apartment after it was made (plan 69)', () => {
     );
   });
 
-  it('takes the apartment back when the contract is refused', async () => {
+  it('writes nothing when the contract is refused', async () => {
     const { t, id } = await withFlat();
     const [contract] = await contractOf(t, id);
     if (contract === undefined) throw new Error('no contract');
@@ -345,6 +355,38 @@ describe('changing an apartment after it was made (plan 69)', () => {
   });
 });
 
+describe('the cadastral data in «Modifica» (plan 93, answer of user1 of 10 Dec 2026)', () => {
+  const cadastreOf = async (t: TrialFolder, id: string) =>
+    (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find((a) => a.id === id)
+      ?.cadastre;
+
+  it('opens with the first unit, changes it in the one operation, keeps the others', async () => {
+    const { t, id } = await withFlat();
+    const units = [
+      { sheet: '00', parcel: '000', sub: '0' },
+      { sheet: '00', parcel: '000', sub: '1' },
+    ];
+    expect(
+      (await saveApartment(t.store, { id, cadastre: units }, t.userId, t.clock, t.newId)).status,
+    ).toBe('updated');
+    expect((await editChoices(t.store, id))?.apartment.cadastre).toEqual(units[0]);
+    const out = await saveApartmentEdit(
+      io(t),
+      id,
+      edit({ cadastre: { sheet: '00', parcel: '000', sub: '2' } }),
+    );
+    expect(out).toMatchObject({ ok: true, undo: [expect.any(String)] });
+    expect(await cadastreOf(t, id)).toEqual([{ sheet: '00', parcel: '000', sub: '2' }, units[1]]);
+    const [op] = await recentOperations(t.store, 1);
+    expect(op).toMatchObject({ summary: 'Appartamento modificato.' });
+    // Emptied: the first unit goes, the others stay; with none left the field goes.
+    await saveApartmentEdit(io(t), id, edit());
+    expect(await cadastreOf(t, id)).toEqual([units[1]]);
+    expect((await saveApartmentEdit(io(t), id, edit())).ok).toBe(true);
+    expect(await cadastreOf(t, id)).toBeUndefined();
+  });
+});
+
 describe('a tenant added to a room (plan 69)', () => {
   const stay = {
     room: 'camera 2',
@@ -360,7 +402,8 @@ describe('a tenant added to a room (plan 69)', () => {
     expect(await addTenant(io(t), id, stay)).toEqual({
       ok: true,
       text: 'Persona due è in camera 2. Si annulla da Notifiche.',
-      undo: [expect.any(String), expect.any(String)],
+      // Plan 93: the person and the stay, one operation.
+      undo: [expect.any(String)],
     });
     const person = (await loadAll(t.store, 'tenant', TenantSchema)).records.find(
       (p) => p.name === 'Persona due',
@@ -463,7 +506,7 @@ describe('«Modifica» on the page of a tenant (plan 72)', () => {
     expect(out).toEqual({
       ok: true,
       text: 'Persona uno bis: modifiche salvate. Si annullano da Notifiche.',
-      undo: [expect.any(String), expect.any(String), expect.any(String)],
+      undo: [expect.any(String)],
     });
     expect(await stayOf(t, tenantId)).toMatchObject({
       room: 'camera 2',
@@ -488,18 +531,18 @@ describe('«Modifica» on the page of a tenant (plan 72)', () => {
     });
   });
 
-  it('is taken back from Notifiche, one operation at a time', async () => {
+  it('is taken back from Notifiche by one «Annulla» (plan 93)', async () => {
     const { t, id, tenantId, choices } = await withTenant();
     await saveTenantEdit(io(t), id, tenantId, {
       ...choices.value,
+      name: 'Persona uno ter',
       rent: euro(41000),
       card: { residence: 'Residenza' },
     });
-    const ops = (await recentOperations(t.store, 2)).filter((o) => o.undoable);
-    expect(ops).toHaveLength(2);
-    for (const op of ops) {
-      expect(undoWrote(await undoAutomatic(t.store, op.id, io(t)))).toBe(true);
-    }
+    const [op] = await recentOperations(t.store, 1);
+    expect(op).toMatchObject({ summary: 'Inquilino modificato.', undoable: true });
+    expect(undoWrote(await undoAutomatic(t.store, op?.id ?? '', io(t)))).toBe(true);
+    expect((await tenantEditChoices(t.store, id, tenantId))?.value.name).toBe('Persona uno');
     expect((await stayOf(t, tenantId))?.monthlyRent).toBe(40000);
     expect((await tenantEditChoices(t.store, id, tenantId))?.value.card).toEqual({});
   });
@@ -541,7 +584,7 @@ describe('«Modifica» on the page of a tenant (plan 72)', () => {
     });
   });
 
-  it('takes the name back when the stay is refused', async () => {
+  it('writes nothing when the stay is refused', async () => {
     const { t, id, tenantId, choices } = await withTenant();
     expect(
       (
@@ -672,6 +715,31 @@ describe('a change of the settlement periods says what depends on them (R518, an
     expect(back.wrote).toBe(true);
     expect(await recoveryLabel(t)).toBe('2026-27');
     expect((await contractOf(t, id))[0]?.settlement).toBe('annuale');
+  });
+
+  it('review M2: the «Annulla» of a change of the periods is refused after a closing', async () => {
+    const t = await openTrialFolder();
+    const choices = await editChoices(t.store, 'demo-1');
+    if (choices?.contract === undefined) throw new Error('no contract');
+    const { type, start, end } = choices.contract;
+    const change = edit({
+      ...choices.apartment,
+      contract: { type, start, end, settlement: 'semestrale' },
+    });
+    const out = await saveApartmentEdit(io(t), 'demo-1', { ...change, confirmed: true });
+    if (!out.ok) throw new Error(out.text);
+    const q = { apartmentId: 'demo-1', periodLabel: '2025-26, 2° semestre' };
+    expect((await closePeriod(t.store, q, t.userId, t.clock, t.newId)).status).toBe('closed');
+    // The closing made since leans on the change (`refused-record`, before the closed-period
+    // guard, which stops it too): nothing is written.
+    const said = await undoAutomatic(t.store, out.undo?.[0] ?? '', io(t));
+    expect(['refused-record', 'refused-closed']).toContain(said);
+    const op = (await readJournal(t.store)).operations.find((o) => o.id === out.undo?.[0]);
+    expect(op?.kind).toBe('apartment.edit');
+    await expect(refuseClosedPeriodUndo(t.store, op === undefined ? [] : [op])).rejects.toThrow(
+      ClosedPeriodError,
+    );
+    expect((await contractOf(t, 'demo-1')).map((c) => c.settlement)).toContain('semestrale');
   });
 
   it('a reopened closing of a period that goes stops the change (R515, review I2)', async () => {

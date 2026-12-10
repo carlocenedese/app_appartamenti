@@ -106,6 +106,11 @@ const NEW_APARTMENT = [
   'module.template',
   // The settlement periods changed with the recoveries moved, in «Modifica» (R518).
   'period.change',
+  // Plan 93 (answer 20 of user1): «Aggiungi appartamento», «Modifica appartamento» and «Modifica»
+  // of a tenant, each one operation.
+  'apartment.create',
+  'apartment.edit',
+  'tenant.edit',
 ];
 /** A statement imported from «Da rivedere · Movimenti» (plan 71): undone with its movements. */
 const STATEMENT_IMPORT = 'statement.import';
@@ -451,6 +456,8 @@ export type UndoAutomaticResult =
   | 'refused-takeover'
   /** A part of a new apartment (plan 57) taken back. */
   | 'undone-record'
+  /** Plan 93 (review M5): a new apartment taken back; its folders stay. */
+  | 'undone-apartment'
   /** A file renamed in the folder of a stay (plan 76) is back under its name. */
   | 'undone-file'
   /** Not renamed back: its old name is taken, or the file is gone. Nothing was written. */
@@ -658,6 +665,7 @@ export async function undoAutomatic(
     if (operation.kind === CONFIRMED_INCOME) return 'undone-income';
     if (operation.kind === TENANT_PAYMENT) return 'undone-tenant-payment';
     if (operation.kind === TAKEOVER) return 'undone-takeover';
+    if (operation.kind === 'apartment.create') return 'undone-apartment';
     if (NEW_APARTMENT.includes(operation.kind) || CONDO.includes(operation.kind)) {
       return 'undone-record';
     }
@@ -850,6 +858,8 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'refused-file-stuck':
     'Non si può annullare: il file ha di nuovo il nome di prima, ma Robin ricorda quello nuovo. Rinominalo tu con il nome nuovo, o riprova più tardi.',
   'undone-record': 'Annullato: i dati sono tornati com’erano prima, o non ci sono più.',
+  'undone-apartment':
+    'Annullato: l’appartamento non c’è più. Le sue cartelle restano, Robin non toglie mai niente: toglile tu se non servono.',
   'undone-statement':
     'Annullato: l’estratto e i suoi movimenti non ci sono più. La copia del file in Riservato_proprietari resta: toglila tu se non serve.',
   'refused-statement':

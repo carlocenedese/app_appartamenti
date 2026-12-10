@@ -1,7 +1,8 @@
 /**
- * «Aggiungi appartamento» (Figma 20, plan 57): writes the apartment, its account, its contract and
- * who is in each room with the commands of the core, one operation each. When one is refused what
- * was written before it is taken back, so nothing is left half done.
+ * «Aggiungi appartamento» (Figma 20, plan 57; plan 93): the apartment, its account, its contract
+ * and who is in each room, written by the core in one operation (`createApartment`); then Robin
+ * makes the folders of the apartment.
+ * Plan 93 (answer 20 of user1): every save here is one operation, so one «Annulla» undoes it.
  */
 import {
   ApartmentSchema,
@@ -13,15 +14,18 @@ import {
   TenancySchema,
   TenantCardSchema,
   TenantRecoverySchema,
+  StaleWriteError,
   TenantSchema,
   UnreadableRecordsError,
   apartmentFolder,
+  commitDraft,
+  createApartment as createInCore,
+  draftStore,
   formatEuro,
   loadAll,
   ownersFilePath,
   changePeriods,
   periodChangeImpact,
-  saveAccount,
   saveApartment,
   saveContract,
   saveTenancy,
@@ -31,7 +35,15 @@ import {
   undoOperation,
   writesBlocked,
 } from '@bollette/core';
-import type { Apartment, Cents, Contract, TenantCard, YearMonth } from '@bollette/core';
+import type {
+  Apartment,
+  Cents,
+  Contract,
+  CreateApartmentResult,
+  Store,
+  TenantCard,
+  YearMonth,
+} from '@bollette/core';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { billsFolderOf, excelPlace } from './bills-folder-data';
 import { routeHash } from './shell';
@@ -41,7 +53,8 @@ export interface NewRoom {
   name: string;
   /** Absent: nobody in the room yet. */
   tenant?: {
-    who: { tenantId: string } | { name: string };
+    /** A new person comes with the personal data typed for the forms (plan 93). */
+    who: { tenantId: string } | { name: string; card?: TenantCardFields };
     from: YearMonth;
     /** Absent: until the end of the contract. */
     to?: YearMonth;
@@ -55,6 +68,8 @@ export interface NewApartment {
   name: string;
   locatore: string;
   address?: string;
+  /** Plan 93: foglio, particella and subalterno of the unit (the apartment's `cadastre`). */
+  cadastre?: { sheet: string; parcel: string; sub: string };
   /** One for each bed, in their order. */
   rooms: NewRoom[];
   /** The month the lease year starts with (its first day). */
@@ -70,7 +85,10 @@ export interface NewApartmentChoices {
   people: { id: string; name: string }[];
 }
 
-/** The banks whose statements Robin reads and the people it knows, by name. */
+/** The folders Robin makes in the folder of a new apartment, when missing (plan 93). */
+export const APARTMENT_FOLDERS = ['Bollette', 'Contratti', 'Da_smistare'] as const;
+
+/** The banks whose statements Robin reads and the people it knows. */
 export async function newApartmentChoices(
   store: SettlementIo['store'],
 ): Promise<NewApartmentChoices> {
@@ -185,154 +203,190 @@ export async function undoable(
   }
 }
 
+/**
+ * Plan 93 (answer 20 of user1): `body` writes with the commands of the core into a draft of the
+ * folder and says what it did; everything is then written as one operation (`meta`), which the
+ * message offers to undo. A refusal (`no`) writes nothing.
+ */
+export async function oneOperation(
+  io: SettlementIo,
+  meta: { kind: string; summary: string; apartmentId?: string },
+  body: (draft: Store) => Promise<string>,
+): Promise<ActionOutcome> {
+  const { store, profileId, clock, newId } = io;
+  let writing = false;
+  try {
+    if (await writesBlocked(store)) return { ok: false, text: CHECK };
+    const draft = draftStore(store);
+    const text = await body(draft);
+    writing = true;
+    const operation = await commitDraft(store, draft, { profileId, ...meta }, clock, newId);
+    return operation === undefined ? { ok: true, text } : { ok: true, text, undo: [operation.id] };
+  } catch (error) {
+    if (error instanceof Refusal) return { ok: false, text: error.message };
+    return { ok: false, text: await failureText(store, error, writing) };
+  }
+}
+
+/** A write that stopped halfway: the journal is ahead of the records, the app offers the repair. */
+const INTERRUPTED =
+  'La scrittura si è interrotta: ricarica la pagina e, prima di riprovare, completa quello che Robin chiede di sistemare.';
+
+/**
+ * The words for an error of a write of the core: a write that stopped halfway when the folder says
+ * so, otherwise what went wrong; any other error is thrown again, unless it came while the
+ * operation was being written (`writing`), when nothing was written.
+ */
+async function failureText(store: Store, error: unknown, writing: boolean): Promise<string> {
+  // Which closed periods to reopen first, by the apartment's name (R1-I4: never the core's text).
+  if (error instanceof ClosedPeriodError) {
+    const name = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.id === error.apartmentId,
+    )?.name;
+    return closedPeriodText(error.periodLabels, name, error.settlement);
+  }
+  if (
+    error instanceof NewerDataError ||
+    error instanceof UnreadableRecordsError ||
+    error instanceof InconsistentRecordError
+  ) {
+    return CHECK;
+  }
+  // Review M3: the folder says whether the write stopped halfway (the journal ahead of a record).
+  const ahead = await writesBlocked(store).catch(() => true);
+  if (ahead) return INTERRUPTED;
+  if (error instanceof StaleWriteError) {
+    return 'Intanto qualcuno ha cambiato questi dati: ricarica la pagina e riprova.';
+  }
+  if (writing) return 'Non è stato scritto niente: riprova tra poco.';
+  throw error;
+}
+
+/** The words of a refusal of `createApartment` of the core. */
+function createRefusal(
+  input: NewApartment,
+  refused: Extract<CreateApartmentResult, { status: 'refused' }>,
+): string {
+  if ('room' in refused) {
+    const { room } = refused;
+    const fresh = input.rooms.find((r) => r.name === room)?.tenant?.who;
+    switch (refused.reason) {
+      case 'stay-outside-contract':
+        return `${room}: l’inquilino entra fuori dai mesi del contratto.`;
+      case 'end-before-start':
+        return `${room}: l’ultimo mese viene prima del primo.`;
+      case 'end-after-contract':
+        return `${room}: l’ultimo mese è dopo la fine del contratto.`;
+      case 'person-name-taken':
+        return `C’è già una persona che si chiama ${fresh !== undefined && 'name' in fresh ? fresh.name : ''}: sceglila dall’elenco.`;
+      case 'beds-conflict':
+        return `${room}: i posti${refused.month === undefined ? '' : ` da ${monthName(refused.month)}`} non bastano.`;
+      case 'unknown-tenant':
+        return `${room}: questa persona non c’è più, ricarica la pagina.`;
+      case 'invalid-card':
+        return `${room}: controlla i dati personali, il documento vuole almeno il numero.`;
+      case 'invalid-tenancy':
+        return `${room}: controlla l’inquilino, Robin non può salvarlo.`;
+    }
+  }
+  switch (refused.reason) {
+    case 'inconsistent-store':
+      return CHECK;
+    case 'name-taken':
+      return 'C’è già un appartamento con questo nome, o con uno che dà la stessa cartella.';
+    case 'contract-months':
+      return 'Il contratto finisce prima di cominciare: controlla i mesi.';
+    case 'same-rooms':
+      return 'Due camere hanno lo stesso nome: cambiane uno.';
+    case 'same-person':
+      return 'La stessa persona è in due camere.';
+    case 'bad-iban':
+      return 'L’IBAN non è valido: controllalo.';
+    case 'iban-in-use':
+      return 'Questo IBAN è già di un altro conto.';
+    case 'unknown-bank-profile':
+      return 'Questa banca non c’è più: ricarica la pagina.';
+    case 'invalid-contract':
+      return 'Controlla i mesi del contratto: Robin non può salvarlo.';
+    case 'invalid-apartment':
+      return 'Controlla i dati dell’appartamento: Robin non può salvarli.';
+  }
+}
+
+/**
+ * «Aggiungi appartamento» (plan 93): everything in one operation of the core, then the folders
+ * `Bollette`, `Contratti` and `Da_smistare` in the folder of the apartment, made when missing and
+ * never removed. A folder that cannot be made leaves the records as they are and is named.
+ */
 export async function createApartment(
   io: SettlementIo,
   input: NewApartment,
 ): Promise<ActionOutcome> {
   const { store, profileId, clock, newId } = io;
-  const who = [profileId, clock, newId] as const;
-  return undoable(io, async (wrote, started) => {
-    const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
-    // The folder of an apartment comes from its name: two must not share it.
-    const folder = key(apartmentFolder(input.name));
-    if (apartments.some((a) => key(apartmentFolder(a.name)) === folder)) {
-      no('C’è già un appartamento con questo nome, o con uno che dà la stessa cartella.');
-    }
-    const annualitaStart = { month: input.startMonth, day: 1 };
-    try {
-      settlementPeriods(input.contract, annualitaStart);
-    } catch (error) {
-      if (!(error instanceof RangeError)) throw error;
-      no('Il contratto finisce prima di cominciare: controlla i mesi.');
-    }
-    sameRooms(input.rooms.map((r) => r.name));
-    for (const { name, tenant } of input.rooms) {
-      if (
-        tenant !== undefined &&
-        (tenant.from < input.contract.start || tenant.from > input.contract.end)
-      ) {
-        no(`${name}: l’inquilino entra fuori dai mesi del contratto.`);
-      }
-      if (tenant?.to !== undefined) lastMonth(name, tenant.from, tenant.to, input.contract.end);
-    }
-    const people = (await loadAll(store, 'tenant', TenantSchema)).records;
-    const seen = new Set<string>();
-    for (const { tenant } of input.rooms) {
-      if (tenant === undefined) continue;
-      const same = 'name' in tenant.who ? key(tenant.who.name) : tenant.who.tenantId;
-      if (seen.has(same)) no('La stessa persona è in due camere.');
-      seen.add(same);
-      if ('name' in tenant.who && people.some((p) => key(p.name) === same)) {
-        no(`C’è già una persona che si chiama ${tenant.who.name}: sceglila dall’elenco.`);
-      }
-    }
-
-    const apartmentId = newId();
-    started();
-    const flat = await saveApartment(
+  let result: CreateApartmentResult;
+  try {
+    result = await createInCore(
       store,
       {
-        id: apartmentId,
         name: input.name,
         locatore: input.locatore,
         ...(input.address === undefined ? {} : { address: input.address }),
-        posti: input.rooms.length,
+        ...(input.cadastre === undefined ? {} : { cadastre: [input.cadastre] }),
         rooms: input.rooms.map((r) => r.name),
-        annualitaStart,
+        annualitaStart: { month: input.startMonth, day: 1 },
         ...(input.condoStartMonth === undefined
           ? {}
           : { condominioStart: { month: input.condoStartMonth, day: 1 } }),
         condoDifferenceTo: input.condoDifferenceTo,
+        ...(input.account === undefined ? {} : { account: input.account }),
+        contract: input.contract,
+        stays: input.rooms.flatMap(({ name, tenant }) =>
+          tenant === undefined
+            ? []
+            : [
+                {
+                  room: name,
+                  who: tenant.who,
+                  from: tenant.from,
+                  ...(tenant.to === undefined ? {} : { to: tenant.to }),
+                  monthlyRent: tenant.rent,
+                  monthlyForfait: tenant.forfait,
+                  ...(tenant.deposit === undefined ? {} : { expectedDeposit: tenant.deposit }),
+                },
+              ],
+        ),
       },
-      ...who,
+      profileId,
+      clock,
+      newId,
     );
-    if (flat.status === 'refused') {
-      return no(
-        flat.reason === 'inconsistent-store'
-          ? CHECK
-          : 'Controlla i dati dell’appartamento: Robin non può salvarli.',
-      );
-    }
-    if (flat.status !== 'unchanged') wrote(flat.operationId);
-
-    if (input.account !== undefined) {
-      const account = await saveAccount(
-        store,
-        { apartmentId, label: input.name, ...input.account },
-        ...who,
-      );
-      if (account.status === 'rejected') {
-        return no(
-          account.reason === 'bad-iban'
-            ? 'L’IBAN non è valido: controllalo.'
-            : account.reason === 'iban-in-use'
-              ? 'Questo IBAN è già di un altro conto.'
-              : 'Questa banca non c’è più: ricarica la pagina.',
-        );
-      }
-      if (account.status === 'saved') wrote(account.operationId);
-    }
-
-    const contractId = newId();
-    const contract = await saveContract(
-      store,
-      { id: contractId, apartmentId, ...input.contract },
-      ...who,
-    );
-    if (contract.status === 'refused') {
-      return no(
-        contract.reason === 'inconsistent-store'
-          ? CHECK
-          : 'Controlla i mesi del contratto: Robin non può salvarlo.',
-      );
-    }
-    if (contract.status === 'saved') wrote(contract.operationId);
-
-    for (const { name: room, tenant } of input.rooms) {
-      if (tenant === undefined) continue;
-      let tenantId: string;
-      if ('tenantId' in tenant.who) tenantId = tenant.who.tenantId;
-      else {
-        tenantId = newId();
-        const made = await saveTenant(store, { id: tenantId, name: tenant.who.name }, ...who);
-        if (made !== undefined) wrote(made.id);
-      }
-      const stay = await saveTenancy(
-        store,
-        {
-          id: newId(),
-          apartmentId,
-          tenantId,
-          room,
-          from: tenant.from,
-          ...(tenant.to === undefined ? {} : { to: tenant.to }),
-          monthlyRent: tenant.rent,
-          monthlyForfait: tenant.forfait,
-          ...(tenant.deposit === undefined ? {} : { expectedDeposit: tenant.deposit }),
-          contractId,
-        },
-        ...who,
-      );
-      if (stay.status === 'refused') {
-        return no(
-          stay.reason === 'beds-conflict'
-            ? `${room}: i posti${stay.month === undefined ? '' : ` da ${monthName(stay.month)}`} non bastano.`
-            : stay.reason === 'unknown-tenant'
-              ? `${room}: questa persona non c’è più, ricarica la pagina.`
-              : stay.reason === 'inconsistent-store'
-                ? CHECK
-                : `${room}: controlla l’inquilino, Robin non può salvarlo.`,
-        );
-      }
-      if (stay.status === 'saved') wrote(stay.operationId);
-    }
-    return `${input.name} è nel gruppo. Si annulla da Notifiche.`;
-  });
+  } catch (error) {
+    return { ok: false, text: await failureText(store, error, true) };
+  }
+  if (result.status === 'refused') return { ok: false, text: createRefusal(input, result) };
+  const folder = apartmentFolder(input.name);
+  // shortcut (review M7): if the app stops between the operation and here, nothing makes these
+  // folders later (the tenant folders make their parents); make them when the apartment page
+  // opens if that ever matters.
+  const missing: string[] = [];
+  for (const name of APARTMENT_FOLDERS) {
+    const made = await store.makeFolder(`${folder}/${name}`).catch(() => 'failed' as const);
+    if (made !== 'made' && made !== 'exists') missing.push(name);
+  }
+  const done = `${input.name} è nel gruppo.`;
+  const said =
+    missing.length === 0
+      ? done
+      : `${done} ${missing.length === 1 ? 'La cartella' : 'Le cartelle'} ${missing.map((m) => `${folder}/${m}`).join(', ')} ${missing.length === 1 ? 'non è stata creata: creala tu.' : 'non sono state create: creale tu.'}`;
+  // The message has its own «Annulla» (answer 26).
+  return { ok: true, text: said, undo: [result.operationId] };
 }
 
 /** What «Modifica» may change (plan 69): the name stays, it names the folder. */
 export interface ApartmentEdit {
   address?: string;
+  /** The first cadastral unit (plan 93, user1 on 10 Dec 2026); the others stay as saved. */
+  cadastre?: { sheet: string; parcel: string; sub: string };
   locatore: string;
   /** One name per bed, in their order. */
   rooms: string[];
@@ -354,7 +408,7 @@ export interface EditChoices extends NewApartmentChoices {
   busyRooms: string[];
 }
 
-const liveContracts = async (store: SettlementIo['store'], apartmentId: string) =>
+const liveContracts = async (store: Store, apartmentId: string) =>
   (await loadAll(store, 'contract', ContractSchema)).records
     .filter((c) => c.apartmentId === apartmentId)
     .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
@@ -381,6 +435,7 @@ export async function editChoices(
       id: a.id,
       name: a.name,
       ...(a.address === undefined ? {} : { address: a.address }),
+      ...(a.cadastre?.[0] === undefined ? {} : { cadastre: a.cadastre[0] }),
       locatore: a.locatore,
       rooms,
       startMonth: a.annualitaStart.month,
@@ -404,18 +459,19 @@ export async function editChoices(
 
 /**
  * Saves «Modifica» (plan 69): the apartment, then its latest contract, from what is stored, so
- * the fields the form does not show stay. A refusal takes back what was written. An emptied
- * address or condominium year is taken away (plan 82).
+ * the fields the form does not show stay; with the change of the periods (R518), all in one
+ * `apartment.edit` operation (plan 93). An emptied address or condominium year is taken away
+ * (plan 82).
  */
 export async function saveApartmentEdit(
   io: SettlementIo,
   apartmentId: string,
   input: ApartmentEdit,
 ): Promise<ActionOutcome> {
-  const { store, profileId, clock, newId } = io;
+  const { profileId, clock, newId } = io;
   const who = [profileId, clock, newId] as const;
-  let changed = false;
-  const out = await undoable(io, async (wrote, started) => {
+  const meta = { kind: 'apartment.edit', summary: 'Appartamento modificato.', apartmentId };
+  const out = await oneOperation(io, meta, async (store) => {
     const annualitaStart = { month: input.startMonth, day: 1 };
     try {
       settlementPeriods(input.contract, annualitaStart);
@@ -425,9 +481,8 @@ export async function saveApartmentEdit(
     }
     sameRooms(input.rooms);
     const stored = (await liveContracts(store, apartmentId)).at(-1);
-    started();
     // R518 (review I1): the start and the months of the contract first, with the recoveries
-    // moved, in one operation; then the rest of the apartment and of the contract.
+    // moved; then the rest of the apartment and of the contract. Plan 93: all one operation.
     const periods = await changePeriods(
       store,
       {
@@ -465,16 +520,18 @@ export async function saveApartmentEdit(
                     : 'Controlla i mesi del contratto: Robin non può salvarlo.',
       );
     }
-    if (periods.status === 'saved') {
-      wrote(periods.operationId);
-      changed = true;
-    }
+    const others =
+      (await loadAll(store, 'apartment', ApartmentSchema)).records
+        .find((a) => a.id === apartmentId)
+        ?.cadastre?.slice(1) ?? [];
+    const cadastre = input.cadastre === undefined ? others : [input.cadastre, ...others];
     const flat = await saveApartment(
       store,
       {
         id: apartmentId,
         locatore: input.locatore,
         address: input.address ?? null,
+        cadastre: cadastre.length === 0 ? null : cadastre,
         posti: input.rooms.length,
         rooms: input.rooms,
         annualitaStart,
@@ -502,10 +559,6 @@ export async function saveApartmentEdit(
                     : 'Controlla i dati dell’appartamento: Robin non può salvarli.',
       );
     }
-    if (flat.status !== 'unchanged') {
-      wrote(flat.operationId);
-      changed = true;
-    }
     // The fields the form does not show stay; the rent history and the takeovers have their own writes.
     const kept = Object.fromEntries(
       Object.entries(stored ?? {}).filter(
@@ -528,16 +581,12 @@ export async function saveApartmentEdit(
               : 'Controlla i mesi del contratto: Robin non può salvarlo.',
       );
     }
-    if (contract.status === 'saved') {
-      wrote(contract.operationId);
-      changed = true;
-    }
     return 'Modifiche salvate. Si annullano da Notifiche.';
   });
-  return out.ok && !changed
-    ? { ok: true, text: 'Niente da salvare: i dati sono già questi.' }
-    : out;
+  return out.ok && out.undo === undefined ? { ok: true, text: NOTHING } : out;
 }
+
+const NOTHING = 'Niente da salvare: i dati sono già questi.';
 
 /** «Aggiungi inquilino» (plan 69): one person into one room, from a month of a contract. */
 export async function addTenant(
@@ -545,9 +594,10 @@ export async function addTenant(
   apartmentId: string,
   stay: { room: string } & NonNullable<NewRoom['tenant']>,
 ): Promise<ActionOutcome> {
-  const { store, profileId, clock, newId } = io;
+  const { profileId, clock, newId } = io;
   const who = [profileId, clock, newId] as const;
-  return undoable(io, async (wrote, started) => {
+  const meta = { kind: 'tenancy.save', summary: 'Presenza salvata.', apartmentId };
+  return oneOperation(io, meta, async (store) => {
     const contract = (await liveContracts(store, apartmentId))
       .filter((c) => c.start <= stay.from && stay.from <= c.end)
       .at(-1);
@@ -558,7 +608,6 @@ export async function addTenant(
     if (fresh !== undefined && people.some((p) => key(p.name) === key(fresh))) {
       no(`C’è già una persona che si chiama ${fresh}: sceglila dall’elenco.`);
     }
-    started();
     let tenantId: string;
     let name: string;
     if ('tenantId' in stay.who) {
@@ -567,8 +616,7 @@ export async function addTenant(
     } else {
       tenantId = newId();
       name = stay.who.name;
-      const made = await saveTenant(store, { id: tenantId, name }, ...who);
-      if (made !== undefined) wrote(made.id);
+      await saveTenant(store, { id: tenantId, name }, ...who);
     }
     const saved = await saveTenancy(
       store,
@@ -597,7 +645,6 @@ export async function addTenant(
               : `${stay.room}: controlla l’inquilino, Robin non può salvarlo.`,
       );
     }
-    if (saved.status === 'saved') wrote(saved.operationId);
     return `${name} è in ${stay.room}. Si annulla da Notifiche.`;
   });
 }
@@ -632,7 +679,7 @@ export interface TenantEditChoices {
 
 /** The saved values of a tenant in an apartment; `undefined` when there is no live stay. */
 export async function tenantEditChoices(
-  store: SettlementIo['store'],
+  store: Store,
   apartmentId: string,
   tenantId: string,
 ): Promise<TenantEditChoices | undefined> {
@@ -688,8 +735,8 @@ const sameCard = (a: TenantCardFields, b: TenantCardFields): boolean =>
 
 /**
  * Saves «Modifica» on the page of a tenant (plan 72): the name, the latest stay in the apartment
- * and the personal data, one operation each, from what is stored so nothing else is lost. A
- * refusal takes back what was written. No personal data of the card goes into a message.
+ * and the personal data, in one `tenant.edit` operation (plan 93), from what is stored so nothing
+ * else is lost. No personal data of the card goes into a message.
  * shortcut: values are compared with what is stored at save time, not when the panel opened, so a
  * change made elsewhere meanwhile is replaced; check the opening values if two people edit at once.
  * shortcut: personal data once saved cannot all be emptied (the core refuses an empty card), so
@@ -701,10 +748,10 @@ export async function saveTenantEdit(
   tenantId: string,
   input: TenantEdit,
 ): Promise<ActionOutcome> {
-  const { store, profileId, clock, newId } = io;
+  const { profileId, clock, newId } = io;
   const who = [profileId, clock, newId] as const;
-  let changed = false;
-  const out = await undoable(io, async (wrote, started) => {
+  const meta = { kind: 'tenant.edit', summary: 'Inquilino modificato.', apartmentId };
+  const out = await oneOperation(io, meta, async (store) => {
     const choices = await tenantEditChoices(store, apartmentId, tenantId);
     if (choices === undefined) {
       return no(
@@ -749,9 +796,8 @@ export async function saveTenantEdit(
     if (emptied && hadCard) {
       no('I dati personali non si possono togliere tutti: lascia almeno un campo.');
     }
-    started();
     if (name !== person.name) {
-      const made = await saveTenant(
+      await saveTenant(
         store,
         {
           id: tenantId,
@@ -760,10 +806,6 @@ export async function saveTenantEdit(
         },
         ...who,
       );
-      if (made !== undefined) {
-        changed = true;
-        wrote(made.id);
-      }
     }
     const saved = await saveTenancy(
       store,
@@ -791,10 +833,6 @@ export async function saveTenantEdit(
               : 'Robin non può salvare questa presenza: controlla i campi.',
       );
     }
-    if (saved.status === 'saved') {
-      changed = true;
-      wrote(saved.operationId);
-    }
     if (!emptied && !sameCard(input.card, before.card)) {
       const card = await saveTenantCard(store, { tenantId, card: input.card }, ...who);
       if (card.status === 'refused') {
@@ -804,16 +842,10 @@ export async function saveTenantEdit(
             : CHECK,
         );
       }
-      if (card.status === 'saved') {
-        changed = true;
-        wrote(card.operationId);
-      }
     }
     return `${name}: modifiche salvate. Si annullano da Notifiche.`;
   });
-  return out.ok && !changed
-    ? { ok: true, text: 'Niente da salvare: i dati sono già questi.' }
-    : out;
+  return out.ok && out.undo === undefined ? { ok: true, text: NOTHING } : out;
 }
 
 /** R518 (answer 25 of user1): what depends on the settlement periods a «Modifica» changes. */

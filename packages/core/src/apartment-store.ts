@@ -20,11 +20,13 @@ import { bedsAt, datedChange } from './valid-from';
 
 type DataFields = Omit<Apartment, 'id' | 'v' | 'rev' | 'deleted'>;
 export type SaveApartmentInput = { id: string } & Partial<
-  Omit<DataFields, 'address' | 'condominioStart'>
+  Omit<DataFields, 'address' | 'condominioStart' | 'cadastre'>
 > & {
     /** Plan 82 (#27): `null` takes the stored one away; absent keeps it. */
     address?: DataFields['address'] | null;
     condominioStart?: DataFields['condominioStart'] | null;
+    /** Plan 93: the cadastral data emptied in «Modifica appartamento». */
+    cadastre?: DataFields['cadastre'] | null;
     /**
      * Plan 22: the month the new `posti` and `rooms` hold from («valido dal»); before it the old
      * ones stay (`earlierBeds`). Without it the change holds from always, as before.
