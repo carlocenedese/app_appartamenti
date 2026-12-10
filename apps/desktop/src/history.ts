@@ -234,7 +234,17 @@ function periodBills(
   status.setAttribute('role', 'status');
   cell.replaceChildren(status);
   const unread = (): void => {
-    const retry = button('Riprova', () => periodBills(cell, label, load, actions));
+    const retry = button('Riprova', () => {
+      // The button goes away: focus to the row's «Bollette (n)», else to the cell itself.
+      const toggle = cell
+        .closest('tr')
+        ?.previousElementSibling?.querySelector<HTMLElement>('.history-bills-toggle');
+      if (toggle === null || toggle === undefined) {
+        cell.tabIndex = -1;
+        cell.focus();
+      } else toggle.focus();
+      periodBills(cell, label, load, actions);
+    });
     retry.className = 'btn btn-small btn-outline';
     cell.replaceChildren(
       el('p', 'muted', 'Le bollette di questo periodo non si possono leggere ora.'),

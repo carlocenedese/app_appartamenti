@@ -468,10 +468,15 @@ describe('Storico, the bills of each period (plan 96)', () => {
     expect(texts('.history-bills-row p.muted')).toEqual([
       'Le bollette di questo periodo non si possono leggere ora.',
     ]);
-    // «Riprova» reads it again.
+    // «Riprova» reads it again, and the focus goes back to the toggle, never to the page.
     expect(texts('.history-bills-row button')).toEqual(['Riprova']);
-    outlet.querySelector<HTMLButtonElement>('.history-bills-row button')?.click();
+    const again = outlet.querySelector<HTMLButtonElement>('.history-bills-row button');
+    again?.focus();
+    again?.click();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(toggles()[0]);
     await flush();
+    expect(document.activeElement).toBe(toggles()[0]);
     expect(failing).toHaveBeenCalledTimes(2);
     expect(outlet.querySelectorAll('.history-bills tbody tr')).toHaveLength(1);
   });
