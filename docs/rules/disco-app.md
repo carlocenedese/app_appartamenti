@@ -16,22 +16,34 @@ Tre plugin ufficiali di Tauri 2, licenza `Apache-2.0 OR MIT` (ammessa):
 `persisted-scope` 2.4.3 (10 novembre 2026) non ha ancora due settimane: si usa 2.4.2.
 
 In `src/lib.rs` i plugin sono solo registrati, nell'ordine fs, dialog, persisted-scope
-(persisted-scope legge l'ambito del plugin fs all'avvio). Due comandi Rust propri: `read_bill_pdf`
+(persisted-scope legge l'ambito del plugin fs all'avvio). Comando Rust proprio `read_bill_pdf`
 (piano 23), che avvia il lettore Python incluso solo su un PDF e una cartella dei profili consentiti
-dall'ambito del plugin fs (`FsExt::try_fs_scope()` e `is_allowed`), cioè dentro la cartella scelta, e
-`read_statement_table` (piano 71), che con gli stessi controlli legge le righe di un estratto XLSX:
-il file scelto con la finestra «Importa estratto conto» entra nell'ambito dal dialog e, con persisted-scope, ci resta anche dopo un riavvio (solo quel file, non la sua cartella; l'app lo legge e basta). Il comando accetta solo un `.xlsx`. Senza
-`AppManifest` in `build.rs` non hanno voci nei permessi.
+dall'ambito del plugin fs (`FsExt::try_fs_scope()` e `is_allowed`), cioè dentro la cartella scelta.
+Senza `AppManifest` in `build.rs` i comandi propri non hanno voci nei permessi.
 
-Importare PDF da un'altra cartella (piano 94, R521): il comando proprio `pick_pdfs` apre da Rust la
-finestra del sistema per più PDF (`DialogExt`, `blocking_pick_files`), legge ogni file scelto (al
-massimo 30 MB, 200 MB in tutto, solo se comincia con `%PDF-`) e dà alla finestra solo nome e byte, in un corpo binario (`tauri::ipc::Response`). Il dialogo
-aperto da Rust non aggiunge niente all'ambito del plugin fs (in `tauri-plugin-dialog` 2.8.4
-`allow_file` e `allow_directory` sono chiamati solo dal comando `open` di `src/commands.rs`, non da
-`DialogExt`), quindi persisted-scope non salva
-nessun percorso: la cartella scelta serve una volta e non resta da nessuna parte (dati,
-impostazioni, registro, log). Non scrive, non sposta e non cancella; la copia in `Da_smistare` la
-fa la finestra con `writeNewFile`, mai sopra un altro file. Nessun permesso nuovo.
+File scelti fuori dalla cartella del gruppo (piano 94, R521): i comandi propri `pick_pdfs` e
+`pick_statement` aprono da Rust la finestra del sistema, sopra la finestra dell'app (`set_parent`).
+`pick_pdfs` serve a «Importa da un'altra cartella» (più PDF) e a «Aggiungi bolletta» e «Collega il
+PDF» (uno): legge ogni file scelto (al massimo 30 MB, 200 MB in tutto, solo se comincia con
+`%PDF-`) e dà alla finestra solo nome e byte, in un corpo binario (`tauri::ipc::Response`).
+`pick_statement` serve a «Importa estratto conto» (piano 71): accetta solo un `.xlsx`, ne legge i
+byte, fa leggere le righe al lettore Python incluso e rilegge i byte (un file cambiato nel frattempo
+è rifiutato); dà alla finestra nome, tabella e byte. Il dialogo aperto da Rust non aggiunge niente
+all'ambito del plugin fs (in `tauri-plugin-dialog` 2.8.4 `allow_file` e `allow_directory` sono
+chiamati solo dal comando `open` di `src/commands.rs`, non da `DialogExt`), quindi persisted-scope
+non salva nessun percorso: Robin non salva la cartella scelta da nessuna parte (dati, impostazioni,
+registro, log). Non scrivono, non spostano e non cancellano; la copia in `Da_smistare` la fa la
+finestra con `writeNewFile`, mai sopra un altro file. Nessun permesso nuovo; il comando
+`read_statement_table`, che leggeva l'estratto dentro l'ambito, non c'è più, e la finestra `open`
+del plugin serve solo a scegliere la cartella del gruppo. I file scelti prima del piano 94 con
+quella finestra (PDF di «Aggiungi bolletta», XLSX dell'estratto) restano nell'ambito salvato da
+persisted-scope, che non ha una revoca; Robin non li usa più.
+
+Dentro la cartella del gruppo Robin legge e scrive solo la sua struttura, non le cartelle dei
+proprietari (`billsFolder`, `rentFolder`). Unica eccezione, in attesa della domanda (b) di R521:
+«Crea modulo» cerca i modelli Word in tutta la cartella (`findDocx`, usato solo da
+`moduleTemplates`), cartelle dei proprietari comprese, e legge da lì il modello scelto;
+`apps/desktop/test/owners-folders.test.ts` lo fissa come l'unico accesso sotto quelle cartelle.
 
 Aprire con l'app del sistema (piano 79, R503): il comando proprio `open_path` controlla il percorso
 come `read_bill_pdf` (assoluto, esiste, link risolti, dentro l'ambito del plugin fs) e accetta solo

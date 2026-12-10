@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { readJournal } from '@bollette/core';
-import { importMessage, importPdfs, noBillsYet, parsePicked } from '../src/import-pdfs-data';
+import { WORKSPACE_PATH, readJournal } from '@bollette/core';
+import { dismissDoc, loadReviewDocs } from '../src/review-data';
+import {
+  apartmentsWithoutBills,
+  importMessage,
+  importPdfs,
+  parsePicked,
+} from '../src/import-pdfs-data';
 import { readInbox } from '../src/inbox';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
@@ -64,6 +70,61 @@ describe('importPdfs (plan 94)', () => {
     ).toMatchObject({ copied: 0, duplicate: 1 });
   });
 
+  it('copies nothing while the folder is to check or has data of a newer Robin', async () => {
+    const t = await openTrialFolder();
+    const one = [pdf('luce.pdf', '%PDF-1.7 luce')];
+    // A conflict copy of a record: nothing is written until a person has looked at it.
+    const [user] = await t.store.list('_app/dati/user');
+    if (user === undefined) throw new Error('no user');
+    const copy = await t.store.readJson(`_app/dati/user/${user}`);
+    await t.store.writeJsonAtomic(
+      `_app/dati/user/${user.replace('.json', '')} (conflicted copy 2026-12-10).json`,
+      copy,
+    );
+    expect(await importPdfs(t.store, apartment, one)).toEqual({
+      copied: 0,
+      duplicate: 0,
+      archived: 0,
+      failed: 0,
+      refused: 'La cartella va controllata: per ora non si può scrivere.',
+    });
+    const fresh = await openTrialFolder();
+    const meta = (await fresh.store.readJson(WORKSPACE_PATH)) as Record<string, unknown>;
+    await fresh.store.writeJsonAtomic(WORKSPACE_PATH, { ...meta, schemaVersion: 999 });
+    const newer = await importPdfs(fresh.store, apartment, one);
+    expect(newer.refused).toBe(
+      'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.',
+    );
+    expect(importMessage(newer)).toBe(newer.refused);
+    expect(await fresh.store.list(INBOX).catch(() => [])).not.toContain('luce.pdf');
+  });
+
+  it('does not copy the PDF of a document set aside («Non è una bolletta»)', async () => {
+    const t = await openTrialFolder();
+    const read = {
+      store: t.store,
+      readPdf: t.readPdf,
+      profileId: t.userId,
+      clock: t.clock,
+      newId: t.newId,
+    };
+    await readInbox(read);
+    const [doc] = await loadReviewDocs(read);
+    if (doc?.bytes === undefined) throw new Error('no doc');
+    expect(await dismissDoc(read, doc)).toBe(true);
+    // Gone from Da_smistare: only its state tells Robin knows it.
+    const path = doc.path ?? '';
+    const files = (t.store as unknown as { fs: MemoryFs }).fs.files;
+    const key = [...files.keys()].find((k) => k.endsWith(`/${path}`));
+    expect(key === undefined || files.delete(key)).toBe(true);
+    const flat = path.slice(0, path.indexOf('/Da_smistare'));
+    expect(
+      await importPdfs(t.store, { name: flat.replace(/-/g, ' ') }, [
+        { name: 'gas.pdf', bytes: doc.bytes },
+      ]),
+    ).toMatchObject({ copied: 0, duplicate: 1 });
+  });
+
   it('leaves out _archivio and what is not a PDF', async () => {
     const t = await openTrialFolder();
     expect(
@@ -78,16 +139,17 @@ describe('importPdfs (plan 94)', () => {
 
   it('says what it did, by counts', () => {
     expect(importMessage({ copied: 2, duplicate: 1, archived: 1, failed: 0 }, 1)).toBe(
-      'Robin ha copiato 2 PDF in Da_smistare. Un PDF c’era già: non è stato copiato di nuovo. Un file finisce con _archivio: lasciato fuori. Un file non si è potuto copiare (non è un PDF o non si legge). I file scelti restano dove sono.',
+      'Robin ha copiato 2 PDF in Da_smistare. Un PDF c’era già o Robin lo conosce già: non è stato copiato. Un file finisce con _archivio: lasciato fuori. Un file non si è potuto copiare (non è un PDF, non si legge o è troppo grande). I file scelti restano dove sono.',
     );
     expect(importMessage({ copied: 0, duplicate: 2, archived: 0, failed: 0 })).toBe(
-      'Nessun PDF copiato. 2 PDF c’erano già: non sono stati copiati di nuovo.',
+      'Nessun PDF copiato. 2 PDF c’erano già o Robin li conosce già: non sono stati copiati.',
     );
   });
 
-  it('knows the first start: no bill at all yet', async () => {
+  it('knows the first start of each apartment: no bill of its own yet, not even one undone', async () => {
     const t = await openTrialFolder();
-    expect(await noBillsYet(t.store)).toBe(true);
+    const ids = (await t.store.list('_app/dati/apartment')).map((f) => f.replace('.json', ''));
+    expect([...(await apartmentsWithoutBills(t.store))].sort()).toEqual(ids.sort());
     await readInbox({
       store: t.store,
       readPdf: t.readPdf,
@@ -95,7 +157,16 @@ describe('importPdfs (plan 94)', () => {
       clock: t.clock,
       newId: t.newId,
     });
-    expect(await noBillsYet(t.store)).toBe(false);
+    const billed = (await t.store.list('_app/dati/bill')).map(
+      async (f) =>
+        ((await t.store.readJson(`_app/dati/bill/${f}`)) as { apartmentId: string }).apartmentId,
+    );
+    const withBills = new Set(await Promise.all(billed));
+    // The trial folder has bills for one apartment only: the other keeps its button.
+    expect(withBills.size).toBe(1);
+    expect([...(await apartmentsWithoutBills(t.store))]).toEqual(
+      ids.filter((id) => !withBills.has(id)),
+    );
   });
 
   it('reads the body of pick_pdfs: names and bytes, the files not read, nothing picked', () => {

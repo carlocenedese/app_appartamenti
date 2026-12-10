@@ -87,6 +87,7 @@ import {
   saveMessage,
 } from './settlement-data';
 import type { ActionOutcome, SettlementData, SettlementIo } from './settlement-data';
+import type { StatementFile } from './statement-import-data';
 import type { BillsData } from './bills-data';
 import { renderBalances } from './balances';
 import type { BalancesState } from './balances';
@@ -544,6 +545,8 @@ export async function showShellDemo(): Promise<void> {
     keep: () => Promise.resolve(),
   };
   let scan = (): Promise<InboxResult | undefined> => Promise.resolve(undefined);
+  // The reading of Da_smistare under way: an import waits for it, never two at once (review M1).
+  let scanning: Promise<unknown> = Promise.resolve();
   let operations: (limit: number) => Promise<RecentOperation[]> = () =>
     Promise.resolve([
       {
@@ -891,10 +894,10 @@ export async function showShellDemo(): Promise<void> {
         ...(data?.userName === undefined ? {} : { userName: data.userName }),
         state: home,
         ...(recent === undefined ? {} : { recent }),
-        ...(firstStart
+        ...(firstStart.size > 0
           ? {
               firstBills: (data?.apartments ?? []).flatMap((a) => {
-                const run = importInto(a.id, () => undefined);
+                const run = firstStart.has(a.id) ? importInto(a.id, () => undefined) : undefined;
                 return run === undefined ? [] : [{ name: a.name, import: run }];
               }),
             }
@@ -1146,24 +1149,39 @@ export async function showShellDemo(): Promise<void> {
 
   // «Importa da un’altra cartella» (plan 94): inside the app only. The PDFs picked are copied into
   // the Da_smistare of the apartment and read as when Robin opens; nothing of the pick is kept.
+  // Not offered while the folder is read-only (review I5); one import at a time (review M1).
+  let importing = false;
   const importInto = (apartmentId: string, after: () => void): (() => void) | undefined => {
     const io = settlementIo;
     const apartment = data?.apartments.find((a) => a.id === apartmentId);
     if (io === undefined || opener === undefined || apartment === undefined) return undefined;
+    if (reasons.length > 0 || assessFailed) return undefined;
     return () => {
+      if (importing) return;
+      importing = true;
       void (async () => {
         const picked = await (await import('./pdf-pick-tauri')).pickPdfs();
         if (picked === null) return;
         const { importMessage, importPdfs } = await import('./import-pdfs-data');
         const report = await importPdfs(io.store, apartment, picked.files);
-        const read = report.copied > 0 ? await scan() : undefined;
+        let read: InboxResult | undefined;
+        if (report.copied > 0) {
+          await scanning;
+          const run = scan();
+          scanning = run.catch(() => undefined);
+          read = await run;
+        }
         const said = read === undefined ? undefined : inboxMessage(read);
         toast([importMessage(report, picked.unreadable), said ?? ''].join(' ').trim());
         load();
         after();
-      })().catch(() => {
-        toast('Non è stato possibile importare i file. Riprova tra poco.');
-      });
+      })()
+        .catch(() => {
+          toast('Non è stato possibile importare i file. Riprova tra poco.');
+        })
+        .finally(() => {
+          importing = false;
+        });
     };
   };
 
@@ -2080,15 +2098,21 @@ export async function showShellDemo(): Promise<void> {
         void Promise.all([import('./statement-import'), import('./statement-import-data')]).then(
           async ([view, data]) => {
             const reader = await import('./statement-reader-tauri');
+            let file: StatementFile | undefined;
             const apartments = await data.importChoices(statements.store);
             open.disabled = false;
             if (!open.isConnected || slot.childElementCount > 0) return;
             const panel = view.statementImportPanel(
               apartments,
               {
-                pick: reader.pickStatement,
-                run: async (path, newAccount) => {
-                  const file = await reader.readStatementFile(path);
+                // Plan 94: read at once, the path never reaches the window; the panel gets the name.
+                pick: async () => {
+                  const read = await reader.pickStatementFile();
+                  if (read === null) return null;
+                  file = read;
+                  return read?.name ?? 'estratto.xlsx';
+                },
+                run: async (_name, newAccount) => {
                   return file === undefined
                     ? { ok: false, text: 'Robin non riesce a leggere questo file.' }
                     : data.importStatementFile(statements, file, newAccount);
@@ -2397,8 +2421,8 @@ export async function showShellDemo(): Promise<void> {
   // When the folder was last read whole, for the error of the Home (plan 85): this visit only.
   let lastLoaded: string | undefined;
   let recent: RecentOperation[] | undefined;
-  // Plan 94: no bill in the group yet (inside the app only).
-  let firstStart = false;
+  // Plan 94: the apartments with no bill yet (inside the app only), each offered the import.
+  let firstStart = new Set<string>();
   // True while the data are being read again: the drawings of «Da rivedere» in between keep
   // the intent of the last action (see `afterAction`).
   let loading = false;
@@ -2445,14 +2469,15 @@ export async function showShellDemo(): Promise<void> {
     const io = settlementIo;
     void (
       io === undefined || opener === undefined
-        ? Promise.resolve(false)
-        : import('./import-pdfs-data').then((m) => m.noBillsYet(io.store))
+        ? Promise.resolve(new Set<string>())
+        : import('./import-pdfs-data').then((m) => m.apartmentsWithoutBills(io.store))
     )
-      .catch(() => false)
+      .catch(() => new Set<string>())
       .then((none) => {
-        if (turn !== loads || none === firstStart) return;
+        if (turn !== loads) return;
+        const same = none.size === firstStart.size && [...none].every((id) => firstStart.has(id));
         firstStart = none;
-        if (parseRoute(location.hash).page === 'home') redraw();
+        if (!same && parseRoute(location.hash).page === 'home') redraw();
       });
     // Whatever the folder threw counts as unreachable; no detail is shown or logged, it may hold
     // paths.
@@ -2506,7 +2531,9 @@ export async function showShellDemo(): Promise<void> {
   let scanned: string | undefined;
   // A folder that stops the reading often stops the reconciliation too: its refusal said once.
   let blocked = false;
-  scan()
+  const firstScan = scan();
+  scanning = firstScan.catch(() => undefined);
+  firstScan
     .then(
       (result) => {
         if (result === undefined) return;

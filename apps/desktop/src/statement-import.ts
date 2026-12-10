@@ -7,9 +7,12 @@ import type { ImportOutcome } from './statement-import-data';
 import { el } from './view-util';
 
 export interface StatementImportActions {
-  /** The system dialog: the path of the file picked, or `null`. */
+  /**
+   * The system dialog: the name of the file picked (plan 94: read at once, its path kept nowhere),
+   * or `null`.
+   */
   pick: () => Promise<string | null>;
-  run: (path: string, newAccount?: { apartmentId: string; iban: string }) => Promise<ImportOutcome>;
+  run: (name: string, newAccount?: { apartmentId: string; iban: string }) => Promise<ImportOutcome>;
   toast: (text: string) => void;
   reload: () => void;
 }

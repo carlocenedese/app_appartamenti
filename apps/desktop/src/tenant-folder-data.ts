@@ -125,7 +125,8 @@ const current = (t: Tenancy, month: YearMonth): boolean => t.to === undefined ||
 
 /**
  * After a write that adds stays («Aggiungi inquilino», a new apartment, a takeover): the folder of
- * each stay of the apartment, in course or to come, that has none yet. Never fails the write it
+ * each stay of the apartment, in course or to come, that has none yet in the apartment folder
+ * (one remembered in the owners' folders before plan 94 counts as none). Never fails the write it
  * follows: what could not be made is said, and the page offers the button.
  */
 export async function ensureNewFolders(
@@ -134,8 +135,12 @@ export async function ensureNewFolders(
   month: YearMonth,
 ): Promise<string | undefined> {
   try {
+    const apartment = (await apartmentsById(io.store)).get(apartmentId);
+    // A folder remembered in the owners' folders counts as none: a new one is made (review M5).
     const have = new Set(
-      (await loadAll(io.store, 'tenantFolder', TenantFolderSchema)).records.map((f) => f.id),
+      (await loadAll(io.store, 'tenantFolder', TenantFolderSchema)).records
+        .filter((f) => apartment !== undefined && inApartmentFolder(apartment, f.path))
+        .map((f) => f.id),
     );
     const stays = (await loadAll(io.store, 'tenancy', TenancySchema)).records.filter(
       (t) => t.apartmentId === apartmentId && !have.has(t.id) && current(t, month),

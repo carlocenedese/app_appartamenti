@@ -239,7 +239,9 @@ describe("a folder remembered in the owners' folders (plan 94)", () => {
       takeover: false,
       forms: [],
     });
-    // A stay with a record (even outside) is not made again by itself after a write.
+    // After a write, Robin makes the new folder by itself, as for a stay with none (review M5).
+    expect(await ensureNewFolders(io(t), stay.apartmentId, month('2026-11'))).toBeUndefined();
+    expect((await folders(t)).map((f) => f.path)).toEqual([P]);
     expect(await ensureNewFolders(io(t), stay.apartmentId, month('2026-11'))).toBeUndefined();
     expect(await ensureTenantFolder(io(t), stay.id)).toMatchObject({ ok: true, path: P });
     expect((await folders(t)).map((f) => f.path)).toEqual([P]);

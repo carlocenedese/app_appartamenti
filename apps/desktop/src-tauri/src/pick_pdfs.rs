@@ -42,16 +42,31 @@ pub fn encode_picked(paths: &[std::path::PathBuf], max_each: u64, max_total: u64
         match read_pdf(path, max_each) {
             Some((name, bytes)) if total + bytes.len() as u64 <= max_total => {
                 total += bytes.len() as u64;
-                body.extend_from_slice(&(name.len() as u32).to_le_bytes());
-                body.extend_from_slice(name.as_bytes());
-                body.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
-                body.extend_from_slice(&bytes);
+                push_chunk(&mut body, name.as_bytes());
+                push_chunk(&mut body, &bytes);
             }
             _ => unreadable += 1,
         }
     }
     body[..4].copy_from_slice(&unreadable.to_le_bytes());
     body
+}
+
+/// Appends `chunk` to `body` after its length, a u32 little-endian (`readChunk` in the window).
+pub fn push_chunk(body: &mut Vec<u8>, chunk: &[u8]) {
+    body.extend_from_slice(&(chunk.len() as u32).to_le_bytes());
+    body.extend_from_slice(chunk);
+}
+
+/// The bytes of a file of at most `max` bytes, read once; `None` when it cannot be read or is larger.
+pub fn read_capped(path: &Path, max: u64) -> Option<Vec<u8>> {
+    let mut bytes = Vec::new();
+    File::open(path)
+        .ok()?
+        .take(max + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    (bytes.len() as u64 <= max).then_some(bytes)
 }
 
 #[cfg(test)]
@@ -85,6 +100,14 @@ mod tests {
         fs::write(&big, b"%PDF-123456").unwrap();
         assert_eq!(read_pdf(&big, 5), None);
         assert_eq!(read_pdf(&d.join("manca.pdf"), MAX_PDF_BYTES), None);
+    }
+
+    #[test]
+    fn reads_a_file_within_the_cap_only() {
+        let p = dir().join("lista.xlsx");
+        fs::write(&p, b"PK123").unwrap();
+        assert_eq!(read_capped(&p, 5), Some(b"PK123".to_vec()));
+        assert_eq!(read_capped(&p, 4), None);
     }
 
     #[test]

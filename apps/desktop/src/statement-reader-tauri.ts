@@ -1,31 +1,29 @@
 /**
- * The file of «Importa estratto conto» inside the app (plan 71): the system dialog, which adds
- * the file picked to the file scope, then its bytes and the table of the bundled Python reader
- * (`read_statement_table`). The bytes are read again after Python: a file changed meanwhile is
- * not imported, as on the command line.
+ * The file of «Importa estratto conto» inside the app (plans 71 and 94): the app's own command
+ * `pick_statement` shows the system dialog from Rust, reads the table with the bundled Python
+ * reader and the bytes again after it (a file changed meanwhile is refused), and gives back the
+ * name, the table and the bytes: no path, so Robin keeps none (answer B of user1, 10 Dec 2026).
  */
 import { invoke } from '@tauri-apps/api/core';
-import { open } from '@tauri-apps/plugin-dialog';
-import { readFile } from '@tauri-apps/plugin-fs';
+import { bodyChunks } from './import-pdfs-data';
 import type { StatementFile } from './statement-import-data';
 
-export async function pickStatement(): Promise<string | null> {
-  const path = await open({
-    multiple: false,
-    directory: false,
-    filters: [{ name: 'Estratto conto', extensions: ['xlsx'] }],
-  });
-  return typeof path === 'string' ? path : null;
-}
-
-/** The file, or `undefined` when it cannot be read (the reason is never shown: it has paths). */
-export async function readStatementFile(path: string): Promise<StatementFile | undefined> {
+/**
+ * `null` when nothing was picked; `undefined` when the file cannot be read (the reason is never
+ * shown: it may have paths).
+ */
+export async function pickStatementFile(): Promise<StatementFile | null | undefined> {
   try {
-    const bytes = await readFile(path);
-    const table: unknown = JSON.parse(await invoke<string>('read_statement_table', { file: path }));
-    const again = await readFile(path);
-    if (again.length !== bytes.length || again.some((b, i) => b !== bytes[i])) return undefined;
-    return { name: path.split(/[\\/]/).at(-1) ?? 'estratto.xlsx', bytes, table };
+    const body = bodyChunks(await invoke<ArrayBuffer | number[]>('pick_statement'));
+    if (body === null) return null;
+    const [name, table, bytes] = body.chunks;
+    if (name === undefined || table === undefined || bytes === undefined) return undefined;
+    const text = new TextDecoder();
+    return {
+      name: text.decode(name) || 'estratto.xlsx',
+      bytes,
+      table: JSON.parse(text.decode(table)) as unknown,
+    };
   } catch {
     return undefined;
   }

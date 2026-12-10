@@ -23,8 +23,9 @@ import { loadExcelPage, writeExcel } from '../src/excel-data';
 import { assessFolder } from '../src/folder-data';
 import { lookAtFolder } from '../src/folder-files-data';
 import { loadHomeData } from '../src/home-data';
+import { importPdfs } from '../src/import-pdfs-data';
 import { readInbox } from '../src/inbox';
-import { createModule, loadModulesPage, moduleNeeds } from '../src/modules-data';
+import { createModule, loadModulesPage, moduleNeeds, moduleTemplates } from '../src/modules-data';
 import { undoAutomatic } from '../src/notifications';
 import { registrationLines } from '../src/registration-data';
 import { loadReviewDocs } from '../src/review-data';
@@ -190,5 +191,41 @@ describe("plan 94: the owners' folders of old data", () => {
     expect([...fs.files.keys()].filter((p) => p.includes(`/${OWNERS}/`))).toEqual(
       [...before.keys()].filter((p) => p.includes(`/${OWNERS}/`)),
     );
+  });
+
+  // R521 (2): a document waiting whose PDF is only in the owners' Da_smistare is «not found»; the
+  // same PDF picked with «Importa da un'altra cartella» is copied and found again.
+  it('leave a document waiting not found, until its PDF is imported again', async () => {
+    const { t, fs, store, touched, spy } = await spied();
+    const read = { store, readPdf: t.readPdf, profileId: t.userId, clock: t.clock, newId: t.newId };
+    await readInbox(read);
+    const [doc] = await loadReviewDocs(read);
+    if (doc?.path === undefined || doc.bytes === undefined) throw new Error('no doc');
+    const key = `${ROOT}/${doc.path}`;
+    expect(fs.files.delete(key)).toBe(true);
+    fs.put(`${ROOT}/${BILLS}/Da_smistare/${doc.fileName ?? 'x.pdf'}`, doc.bytes);
+    spy.on = true;
+    const after = await loadReviewDocs(read);
+    expect(after.find((d) => d.pendingId === doc.pendingId)?.problem).toBe('not-found');
+    expect(touched.filter((p) => p.includes(`/${OWNERS}`))).toEqual([]);
+    const name = after.find((d) => d.pendingId === doc.pendingId)?.apartmentName ?? '';
+    const copied = await importPdfs(store, { name }, [{ name: 'gas.pdf', bytes: doc.bytes }]);
+    expect(copied).toMatchObject({ copied: 1 });
+    await readInbox(read);
+    const again = (await loadReviewDocs(read)).find((d) => d.pendingId === doc.pendingId);
+    expect(again?.problem).not.toBe('not-found');
+    expect(again?.path).toMatch(/\/Da_smistare\/gas\.pdf$/);
+  });
+
+  // R521 (1)-(2), question (b) of user1: the one exception, left as it is until user1 answers.
+  // «Crea modulo» lists the Word templates of the whole group (`findDocx`), the owners' folders
+  // included, and a template chosen there is read from there. Nothing else reads under them.
+  it('are listed only for the Word templates of «Crea modulo»', async () => {
+    const { fs, store, touched, spy } = await spied();
+    const template = `${ROOT}/${RENT}/Modello contratto.docx`;
+    fs.put(template, 'PK');
+    spy.on = true;
+    expect(await moduleTemplates(store)).toContain(`${RENT}/Modello contratto.docx`);
+    expect(touched.some((p) => p.includes(`/${OWNERS}`))).toBe(true);
   });
 });

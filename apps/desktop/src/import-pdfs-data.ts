@@ -5,6 +5,7 @@
  * folder picked is never remembered (only names and bytes come here, never a path).
  */
 import {
+  ApartmentSchema,
   BillSchema,
   assertSafeRelPath,
   freeName,
@@ -13,6 +14,8 @@ import {
   inboxIndex,
   isArchived,
   loadAll,
+  refuseNewerData,
+  writesBlocked,
 } from '@bollette/core';
 import type { Apartment, Store } from '@bollette/core';
 import type { PickedPdf } from './bill-add-data';
@@ -24,12 +27,14 @@ export type ImportStore = Store & Pick<TauriStore, 'list' | 'fileSize' | 'writeN
 /** What became of the PDFs picked, by count: never a name or a path in a message. */
 export interface ImportReport {
   copied: number;
-  /** The same bytes already in Da_smistare, or a bill already registered with them. */
+  /** The same bytes already in Da_smistare, or a file registered or set aside (`inboxIndex`). */
   duplicate: number;
   /** A name ending in `_archivio`, left out as everywhere Robin looks (8 Dec 2026). */
   archived: number;
   /** Not read, not a PDF, or not written. */
   failed: number;
+  /** Plan 94 (review I5): nothing copied, as every other writer refuses: the reason in words. */
+  refused?: string;
 }
 
 /** What `pick_pdfs` gives: the PDFs read, and how many of the files picked were not read. */
@@ -39,31 +44,48 @@ export interface PickedPdfs {
 }
 
 /**
- * The body of `pick_pdfs` (`encode_picked` in Rust): the count of files not read, then for each
- * PDF the length and UTF-8 bytes of its name and the length and bytes of the file, lengths as u32
- * little-endian. Empty: nothing was picked. A body cut short throws.
+ * The chunks of a body of the app's own commands `pick_pdfs` and `pick_statement`, from byte
+ * `from`: each a length (u32, little-endian) and its bytes (`push_chunk` in Rust). Empty: nothing
+ * was picked (`null`). A body cut short throws.
  */
-export function parsePicked(raw: ArrayBuffer | Uint8Array | number[]): PickedPdfs | null {
+export function bodyChunks(
+  raw: ArrayBuffer | Uint8Array | number[],
+  from = 0,
+): { head: DataView; chunks: Uint8Array[] } | null {
   // A raw response is an ArrayBuffer over the ipc: protocol; the postMessage fallback gives numbers.
   const body = raw instanceof ArrayBuffer ? raw : Uint8Array.from(raw).buffer;
   if (body.byteLength === 0) return null;
-  const view = new DataView(body);
-  let at = 0;
-  const chunk = (): Uint8Array => {
-    const length = view.getUint32(at, true);
-    if (at + 4 + length > body.byteLength) throw new RangeError('pick_pdfs: body cut short');
+  const head = new DataView(body);
+  const chunks: Uint8Array[] = [];
+  for (let at = from; at < body.byteLength;) {
+    const length = head.getUint32(at, true);
+    if (at + 4 + length > body.byteLength) throw new RangeError('body cut short');
+    chunks.push(new Uint8Array(body, at + 4, length));
     at += 4 + length;
-    return new Uint8Array(body, at - length, length);
-  };
-  const unreadable = view.getUint32(0, true);
-  at = 4;
-  const files: PickedPdf[] = [];
-  while (at < body.byteLength) {
-    const name = new TextDecoder().decode(chunk());
-    files.push({ name, bytes: chunk() });
   }
-  return { files, unreadable };
+  return { head, chunks };
 }
+
+/**
+ * The body of `pick_pdfs` (`encode_picked` in Rust): the count of files not read (u32), then the
+ * name (UTF-8) and the bytes of each PDF, as chunks. Empty: nothing was picked.
+ */
+export function parsePicked(raw: ArrayBuffer | Uint8Array | number[]): PickedPdfs | null {
+  const body = bodyChunks(raw, 4);
+  if (body === null) return null;
+  const files: PickedPdf[] = [];
+  for (let i = 0; i + 1 < body.chunks.length; i += 2) {
+    const [name, bytes] = [body.chunks[i], body.chunks[i + 1]];
+    if (name !== undefined && bytes !== undefined) {
+      files.push({ name: new TextDecoder().decode(name), bytes });
+    }
+  }
+  if (body.chunks.length % 2 !== 0) throw new RangeError('body cut short');
+  return { files, unreadable: body.head.getUint32(0, true) };
+}
+
+const BLOCKED = 'La cartella va controllata: per ora non si può scrivere.';
+const NEWER = 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.';
 
 /** The name of the copy: the one picked, without what Windows forbids, ending in `.pdf`. */
 function copyName(picked: string): string {
@@ -107,6 +129,12 @@ export async function importPdfs(
   picked: readonly PickedPdf[],
 ): Promise<ImportReport> {
   const report: ImportReport = { copied: 0, duplicate: 0, archived: 0, failed: 0 };
+  if (await writesBlocked(store)) return { ...report, refused: BLOCKED };
+  try {
+    await refuseNewerData(store);
+  } catch {
+    return { ...report, refused: NEWER };
+  }
   const inbox = inboxFolder(apartment);
   const stateOf = await inboxIndex(store);
   for (const pdf of picked) {
@@ -121,8 +149,14 @@ export async function importPdfs(
     }
     const fileHash = await hashBytes(pdf.bytes);
     const names = await store.list(inbox).catch(() => [] as string[]);
+    // Registered (whole or by parts) or set aside by a person: reading it again would do nothing
+    // (review M4). A document waiting or undone is copied: its PDF may be gone (one in the owners'
+    // Da_smistare, R521), and the reading finds it again; the same bytes here are skipped below.
+    const state = stateOf(fileHash);
     if (
-      stateOf(fileHash) === 'registered' ||
+      state === 'registered' ||
+      state === 'partial' ||
+      state === 'dismissed' ||
       (await alreadyIn(store, inbox, names, pdf.bytes.length, fileHash))
     ) {
       report.duplicate += 1;
@@ -136,9 +170,17 @@ export async function importPdfs(
   return report;
 }
 
-/** The first start of plan 94: the group has never had a bill (not even one undone). */
-export async function noBillsYet(store: Store): Promise<boolean> {
-  return (await loadAll(store, 'bill', BillSchema, { includeDeleted: true })).records.length === 0;
+/**
+ * The first start of plan 94, apartment by apartment (review I1): the ids of the apartments that
+ * have never had a bill (not even one undone), so one added later still gets the offer.
+ */
+export async function apartmentsWithoutBills(store: Store): Promise<Set<string>> {
+  const [apartments, bills] = await Promise.all([
+    loadAll(store, 'apartment', ApartmentSchema),
+    loadAll(store, 'bill', BillSchema, { includeDeleted: true }),
+  ]);
+  const billed = new Set(bills.records.map((b) => b.apartmentId));
+  return new Set(apartments.records.map((a) => a.id).filter((id) => !billed.has(id)));
 }
 
 const count = (n: number, one: string, many: string): string =>
@@ -146,6 +188,7 @@ const count = (n: number, one: string, many: string): string =>
 
 /** The message of an import; `unreadable`: the files the dialog gave that could not be read. */
 export function importMessage(report: ImportReport, unreadable = 0): string {
+  if (report.refused !== undefined) return report.refused;
   const failed = report.failed + unreadable;
   const sentences = [
     report.copied === 0
@@ -159,8 +202,8 @@ export function importMessage(report: ImportReport, unreadable = 0): string {
       ? ''
       : count(
           report.duplicate,
-          'Un PDF c’era già: non è stato copiato di nuovo.',
-          '# PDF c’erano già: non sono stati copiati di nuovo.',
+          'Un PDF c’era già o Robin lo conosce già: non è stato copiato.',
+          '# PDF c’erano già o Robin li conosce già: non sono stati copiati.',
         ),
     report.archived === 0
       ? ''
@@ -173,8 +216,8 @@ export function importMessage(report: ImportReport, unreadable = 0): string {
       ? ''
       : count(
           failed,
-          'Un file non si è potuto copiare (non è un PDF o non si legge).',
-          '# file non si sono potuti copiare (non sono PDF o non si leggono).',
+          'Un file non si è potuto copiare (non è un PDF, non si legge o è troppo grande).',
+          '# file non si sono potuti copiare (non sono PDF, non si leggono o sono troppo grandi).',
         ),
     report.copied === 0 ? '' : 'I file scelti restano dove sono.',
   ];
