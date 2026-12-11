@@ -1140,6 +1140,70 @@ describe('renderFirstRun: opening a folder', () => {
     expect(settings().folder).toBeUndefined();
   });
 
+  it('«Chi sei?» at start: «Indietro» twice comes back to it, never to «Crea il gruppo»', async () => {
+    await existingGroup({ folder: ROOT, userId: 'u-gone' });
+    renderFirstRun(root, input());
+    await screen('Chi sei?');
+    buttonNamed('Indietro').click();
+    await screen(JOIN);
+    noCreate();
+    buttonNamed('Indietro').click();
+    await screen('Chi sei?');
+    expect(settings().folder).toBe(ROOT);
+  });
+
+  it("«Cartella troppo ampia» at start: «Scegli un'altra cartella», «Indietro» comes back to it", async () => {
+    saved = JSON.stringify({ folder: '/', userId: 'u-1' });
+    renderFirstRun(root, input());
+    await screen('Cartella troppo ampia');
+    buttonNamed("Scegli un'altra cartella").click();
+    await screen(JOIN);
+    noCreate();
+    buttonNamed('Indietro').click();
+    await screen('Cartella troppo ampia');
+  });
+
+  it('every «Indietro» from every start on a saved folder leads back to it, never to «Crea il gruppo»', async () => {
+    const never = (): void => {
+      expect(heading()).not.toBe(CREATE);
+      expect(buttonNamed(CREATE)).toBeUndefined();
+      expect(buttonNamed('Aprila')).toBeUndefined();
+      expect(root.querySelector('.welcome')).toBeNull();
+      expect(root.textContent).not.toContain('Inizia da zero');
+    };
+    /** A new launch on the saved folder: its first screen, the way out, 01b, every «Indietro». */
+    async function walk(title: string, out: string): Promise<void> {
+      root = document.createElement('div');
+      document.body.replaceChildren(root);
+      renderFirstRun(root, input());
+      await screen(title);
+      never();
+      buttonNamed(out).click();
+      await screen(JOIN);
+      never();
+      buttonNamed('Indietro').click();
+      await screen(title);
+      never();
+    }
+    saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
+    await walk('Non trovo la cartella di Robin', "Scegli un'altra cartella");
+    await existingGroup();
+    const list = store.list.bind(store);
+    store.list = () => Promise.reject(new Error('guasto'));
+    await walk('Cartella non raggiungibile', "Scegli un'altra cartella");
+    store.list = () => Promise.reject(new FileAccessError('_app/workspace.json', 'unknown'));
+    await walk('Sola lettura', "Scegli un'altra cartella");
+    store.list = list;
+    saved = JSON.stringify({ folder: ROOT, userId: 'u-gone' });
+    await walk('Chi sei?', 'Indietro');
+    saved = JSON.stringify({ folder: '/', userId: 'u-1' });
+    await walk('Cartella troppo ampia', "Scegli un'altra cartella");
+    saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
+    const ws = JSON.parse(await fs.readText(`${ROOT}/_app/workspace.json`));
+    fs.put(`${ROOT}/_app/workspace.json`, JSON.stringify({ ...ws, minAppVersion: '99.0.0' }));
+    await walk('Sola lettura', "Scegli un'altra cartella");
+  });
+
   it('the saved folder unplugged (no folder at all): the same message, nothing created', async () => {
     saved = JSON.stringify({ folder: '/Volumes/Disco/Gruppo', userId: 'u-1' });
     renderFirstRun(root, input({ openStore: (folder) => new TauriStore(folder, fs) }));

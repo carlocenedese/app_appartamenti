@@ -173,9 +173,9 @@ export function renderFirstRun<S extends Store>(
   // A double click on «Continua» or «Riprova»: the frame opens once (R1-I1).
   const ready = once(input.onReady);
   /**
-   * Set by «Non trovo la cartella di Robin» and by the saved folder read-only or unreadable at
-   * start: «Riprova» on the saved folder. From then on no
-   * screen offers «Crea il gruppo», and every choice of a folder can go back to it.
+   * Set when the first start begins from a saved folder, whatever its state: the saved folder
+   * opened again from the start. Then no screen offers «Crea il gruppo», «Indietro» leads back to
+   * it, and a folder only looked at never replaces it.
    */
   let recovery: (() => void) | undefined;
   /**
@@ -397,7 +397,6 @@ export function renderFirstRun<S extends Store>(
       'Dropbox sia acceso e sincronizzato su questo computer, poi riprova.',
   ): void {
     const retry = (): void => open(folder, '', true);
-    recovery = retry;
     const again = action(
       'Riprova',
       () => {
@@ -738,8 +737,6 @@ export function renderFirstRun<S extends Store>(
     const settings = await load();
     if (!keepSaved() || auto) await saveFolder(folder);
     if (!assessment.writable) {
-      // The saved folder, read-only at start, is still the folder of before (final review I2).
-      if (auto) recovery = () => open(folder, '', true);
       // In the same box as on 01b, so «Ricontrolla» keeps its own width.
       const notices = el('div', 'folder-notices');
       notices.append(...readOnlyNotices(store, assessment, note, (again) => open(folder, again)));
@@ -1029,9 +1026,13 @@ export function renderFirstRun<S extends Store>(
       else if (input.mode === 'new' || s.pendingWorkspace !== undefined) showCreate();
       else showWelcome();
     } else {
+      // A start from a saved folder, whatever it turns out to be, is recovery: every way back
+      // leads to it, never to «Crea il gruppo» (final review I2 and its two other paths).
+      const saved = s.folder;
+      recovery = () => open(saved, '', true);
       // No screen while the saved folder is read: the frame comes next, most of the times.
       opening();
-      open(s.folder, '', true);
+      recovery();
     }
   });
   // The frame, or the next first start, watches the theme from here on.
