@@ -65,8 +65,8 @@ const READ_ONLY_MESSAGES: Record<ReadOnlyCode, string> = {
   forked:
     'Due persone hanno modificato gli stessi dati in due posti e il registro ha tutte e due le ' +
     "versioni: nessuna viene scelta in automatico, e per ora l'app apre la cartella in sola " +
-    'lettura. Scegli quale tenere con il comando «pnpm estratti scegli-versione --file ' +
-    "<percorso>» (la schermata per sceglierla nell'app arriverà), poi ricontrolla.",
+    'lettura. Scegli quale tenere con «Scegli la versione»: per tenerla Robin deve sapere chi ' +
+    'sei su questo computer.',
   diverged:
     'Alcuni dati non sono come dice il registro: sincronizzazione in corso o incompleta, o un ' +
     'salvataggio interrotto. Aspetta che Dropbox finisca; se il messaggio resta, usa «Ripara».',

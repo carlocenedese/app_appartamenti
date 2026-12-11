@@ -2,8 +2,8 @@
  * The common states of screen 21 that every screen shows above its content: a folder open
  * read-only, with why and the one thing to do; the choice of the version to keep of a record
  * changed in two places. The text is written here from the code of the reason (R386, R387): the
- * long texts of `readOnlyMessage` are for the first start, and the one of `forked` names a
- * command of the command line.
+ * long texts of `readOnlyMessage` are for the first start, whose card offers the same choice of
+ * a version (R529).
  */
 import type { ReadOnlyCode, ReadOnlyReason } from '@bollette/core';
 import { routeHash } from './shell';
@@ -45,6 +45,8 @@ export interface FolderStatusInput {
   actions: FolderActions;
   /** Shows the message that confirms an action. */
   toast: (text: string) => void;
+  /** What the choice of a version says when nobody is chosen on this computer. */
+  unknownUser?: string;
 }
 
 export type Tone = 'neutral' | 'attention' | 'problem';
@@ -164,7 +166,7 @@ function toneButton(label: string, tone: Tone, onClick: () => void): HTMLButtonE
 }
 
 /** The panel to choose one of the versions of `path`, with «Ricontrolla» as the way out. */
-function forkPanel(path: string, input: FolderStatusInput, panel: HTMLElement): void {
+export function forkPanel(path: string, input: FolderStatusInput, panel: HTMLElement): void {
   const { actions } = input;
   const problem = el('p', 'banner-error');
   problem.setAttribute('role', 'alert');
@@ -248,7 +250,8 @@ function forkPanel(path: string, input: FolderStatusInput, panel: HTMLElement): 
               el(
                 'p',
                 'banner-error',
-                'Per scegliere, Robin deve sapere chi sei: scegli il tuo nome al primo avvio.',
+                input.unknownUser ??
+                  'Per scegliere, Robin deve sapere chi sei: scegli il tuo nome al primo avvio.',
               ),
             ]),
         cards,

@@ -7,8 +7,9 @@ import {
   DATA_FORMAT,
   assessWorkspace,
   forkVersions,
+  UserSchema,
   isFileAccessError,
-  liveUsers,
+  loadAll,
   raiseDataFormat,
   repairDiverged,
   resolveFork,
@@ -31,6 +32,14 @@ const isRefusal = (error: unknown): boolean =>
 /** Why the folder is not writable, in the order to fix them; empty when it is writable. */
 export async function assessFolder(store: Store): Promise<ReadOnlyReason[]> {
   return (await assessWorkspace(store, APP)).reasons;
+}
+
+/**
+ * The people of the group for the screens of a read-only folder: a record changed in two places
+ * (a person's own, too) is left out instead of stopping the screen (review round 2, I1).
+ */
+export async function groupUsers(store: Store): Promise<{ id: string; name: string }[]> {
+  return (await loadAll(store, 'user', UserSchema, { tolerant: true })).records;
 }
 
 export function folderActions(
@@ -63,7 +72,7 @@ export function folderActions(
       return failed && refused ? 'both' : failed ? 'failed' : refused ? 'refused' : 'repaired';
     },
     versions: async (path) => {
-      const users = await liveUsers(store);
+      const users = await groupUsers(store);
       return (await forkVersions(store, path)).map((operation) => ({
         opId: operation.id,
         who: users.find((user) => user.id === operation.profileId)?.name ?? "Un'altra persona",

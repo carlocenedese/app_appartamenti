@@ -8,6 +8,9 @@ import {
   liveUsers,
   recordPath,
   repairDiverged,
+  assessWorkspace,
+  forkVersions,
+  resolveFork,
 } from '@bollette/core';
 import { localTime } from '../src/folder-status';
 import { loadHomeData } from '../src/home-data';
@@ -23,7 +26,13 @@ vi.mock('../src/home-data', async (importOriginal) => {
 });
 vi.mock('@bollette/core', async (importOriginal) => {
   const core = await importOriginal<typeof import('@bollette/core')>();
-  return { ...core, repairDiverged: vi.fn(core.repairDiverged) };
+  return {
+    ...core,
+    repairDiverged: vi.fn(core.repairDiverged),
+    assessWorkspace: vi.fn(core.assessWorkspace),
+    forkVersions: vi.fn(core.forkVersions),
+    resolveFork: vi.fn(core.resolveFork),
+  };
 });
 
 const ROOT = '/Dropbox/Gruppo';
@@ -1308,6 +1317,58 @@ describe('renderFirstRun: opening a folder', () => {
     expect(repairDiverged).toHaveBeenCalledTimes(1);
     expect(vi.mocked(repairDiverged).mock.calls[0]?.[1]).toBe('_app/dati/user/u-1.json');
     expect(JSON.parse(await fs.readText(userFile)).name).toBe('Mario');
+  });
+
+  it('a record changed in two places: «Scegli la versione» on the card, kept by the user of this computer (R529)', async () => {
+    await existingGroup();
+    const path = '_app/dati/user/u-1.json';
+    vi.mocked(assessWorkspace).mockResolvedValueOnce({
+      compat: 'ok',
+      sync: 'ok',
+      writable: false,
+      problems: [{ path, reason: 'forked' }],
+      reasons: [{ code: 'forked', paths: [path] }],
+    } as Awaited<ReturnType<typeof assessWorkspace>>);
+    vi.mocked(forkVersions).mockResolvedValueOnce([
+      { id: 'op-a', at: NOW, profileId: 'u-1', summary: 'Modifica di Mario' },
+      { id: 'op-b', at: NOW, profileId: 'u-x', summary: 'Modifica di un altro' },
+    ] as Awaited<ReturnType<typeof forkVersions>>);
+    vi.mocked(resolveFork).mockResolvedValueOnce(undefined as never);
+    renderFirstRun(root, input());
+    await screen('Sola lettura');
+    expect(root.textContent).toContain('«Scegli la versione»');
+    expect(root.textContent).not.toMatch(/pnpm|scegli-versione/);
+    expect(texts('.banner button')).toEqual(['Scegli la versione']);
+
+    buttonNamed('Scegli la versione').click();
+    await vi.waitFor(() => expect(buttonNamed('Tieni questa')).toBeDefined());
+    expect(texts('.fork-who')).toEqual(['MMario', "UUn'altra persona"]);
+    buttonNamed('Tieni questa').click();
+    await screen(READY);
+    expect(vi.mocked(resolveFork).mock.calls[0]?.slice(1, 4)).toEqual([path, 'op-a', 'u-1']);
+  });
+
+  it('a record changed in two places on a computer that does not know its user: the versions, no «Tieni questa»', async () => {
+    await existingGroup({ folder: ROOT, userId: 'u-gone' });
+    const path = '_app/dati/user/u-1.json';
+    vi.mocked(assessWorkspace).mockResolvedValueOnce({
+      compat: 'ok',
+      sync: 'ok',
+      writable: false,
+      problems: [{ path, reason: 'forked' }],
+      reasons: [{ code: 'forked', paths: [path] }],
+    } as Awaited<ReturnType<typeof assessWorkspace>>);
+    vi.mocked(forkVersions).mockResolvedValueOnce([
+      { id: 'op-a', at: NOW, profileId: 'u-1', summary: 'Modifica di Mario' },
+    ] as Awaited<ReturnType<typeof forkVersions>>);
+    renderFirstRun(root, input());
+    await screen('Sola lettura');
+    buttonNamed('Scegli la versione').click();
+    await vi.waitFor(() => expect(texts('.fork-who')).toEqual(['MMario']));
+    expect(buttonNamed('Tieni questa')).toBeUndefined();
+    // «Chi sei?» comes only after the folder opens: the card says who can choose (round 2, I2).
+    expect(root.textContent).not.toContain('scegli il tuo nome al primo avvio');
+    expect(root.textContent).toContain('dal suo computer');
   });
 
   it('a saved or joined folder that is a home or a root: message, nothing read or written', async () => {
