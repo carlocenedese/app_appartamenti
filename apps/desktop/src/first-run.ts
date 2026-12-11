@@ -747,9 +747,10 @@ export function renderFirstRun<S extends Store>(
     // Not on the way straight to the frame, which writes the presence from here on. A folder that
     // does not read that far goes to the Home too, which says why, with «Riprova».
     if (!auto) opening();
-    // In the middle of the steps of «Inizia da zero» 01d comes after them, from the frame.
+    // In the middle of the steps of «Inizia da zero» 01d comes after them, from the frame. Read
+    // after `saveFolder`, which drops the steps for another folder.
     const found =
-      auto || typeof settings.setupStep === 'number'
+      auto || typeof (await load()).setupStep === 'number'
         ? undefined
         : await readyData(store, me.id).catch(() => undefined);
     if (found === undefined) ready({ folder, userId: me.id, store });

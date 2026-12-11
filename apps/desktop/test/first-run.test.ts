@@ -522,6 +522,18 @@ describe('renderFirstRun: «Robin è pronto» (01d)', () => {
     expect(onReady).toHaveBeenCalledOnce();
   });
 
+  it("another folder whose user is this computer's: 01d, and the steps dropped", async () => {
+    await existingGroup({ folder: '/Dropbox/Altro', userId: 'u-1', setupStep: 3 });
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ mode: undefined, otherFolder: { onBack: vi.fn() }, onReady }));
+    await screen(JOIN);
+    await pickJoin();
+    buttonNamed('Avanti').click();
+    await screen(READY);
+    expect(onReady).not.toHaveBeenCalled();
+    expect(settings()).toEqual({ folder: ROOT, userId: 'u-1' });
+  });
+
   it('a new user of a joined group drops the steps too, when its folder is saved last (keepSaved)', async () => {
     await existingGroup({ folder: '/Dropbox/Altro', userId: 'u-x', setupStep: 2 });
     renderFirstRun(root, input({ mode: undefined, otherFolder: { onBack: vi.fn() } }));

@@ -287,6 +287,12 @@ describe('showShellDemo: the steps of «Inizia da zero»', () => {
     await apartment();
     await open(5);
     await vi.waitFor(() => expect(label()).toBe('PASSO 5 DI 5 · BOLLETTE'));
+    // «Lo faccio dopo» on the last step: «Robin è pronto», and done.
+    later().click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('h2')?.textContent).toBe('Robin è pronto'),
+    );
+    await vi.waitFor(() => expect(step()).toBe('done'));
     for (const saved of [undefined, 'done']) {
       document.body.replaceChildren();
       vi.resetModules();

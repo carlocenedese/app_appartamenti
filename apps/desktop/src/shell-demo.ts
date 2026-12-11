@@ -2622,7 +2622,8 @@ export async function showShellDemo(
     saveStep('done');
     strip.box.remove();
     const store = setupStore;
-    const rows = home.kind === 'ready' ? home.model.rows : undefined;
+    // The data last read, also while they are read again; the Home at once if it says why.
+    const rows = home.kind === 'error' || data === undefined ? undefined : homeModel(data).rows;
     if (store === undefined || rows === undefined) {
       leave('#/home');
       return;
