@@ -148,10 +148,12 @@ export function setupStrip(on: { later: () => void; summary: () => void; close: 
     if (text.textContent !== sentence) text.textContent = sentence;
     segments.forEach((s, i) => s.classList.toggle('setup-strip-done', i < reached));
   };
+  let finished = false;
   return {
     box,
     show: (step, view, hash) =>
       apply(() => {
+        finished = false;
         say(view.title, view.text, step);
         go.textContent = view.action.label;
         go.href = view.action.hash;
@@ -168,6 +170,10 @@ export function setupStrip(on: { later: () => void; summary: () => void; close: 
         later.hidden = true;
         summary.hidden = false;
         close.hidden = false;
+        // The last step closes after a save, maybe low on a long page: the strip comes into view
+        // once, not at every drawing of the frame.
+        if (!finished) box.scrollIntoView({ block: 'nearest' });
+        finished = true;
       }),
   };
 }

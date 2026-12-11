@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import shellCss from '../src/shell.css?raw';
 import { SETUP_DONE, settleStep, setupStepView, setupStrip } from '../src/setup-steps';
 import type { SetupFacts } from '../src/setup-steps';
 
@@ -128,5 +129,26 @@ describe('setupStrip', () => {
     expect(on.summary).toHaveBeenCalledOnce();
     expect(on.close).toHaveBeenCalledOnce();
     expect(on.later).not.toHaveBeenCalled();
+  });
+
+  it('done by itself: comes into view once, the page may be scrolled past it (T5b)', async () => {
+    const strip = setupStrip({ later: vi.fn(), summary: vi.fn(), close: vi.fn() });
+    document.body.replaceChildren(strip.box);
+    const scroll = vi.spyOn(strip.box, 'scrollIntoView');
+    const view = setupStepView(5, flat);
+    if (view === 'next') throw new Error('step 5 with an apartment');
+    strip.show(5, view, '#/home');
+    await tick();
+    expect(scroll).not.toHaveBeenCalled();
+    strip.done();
+    expect(scroll).toHaveBeenCalledOnce();
+    expect(scroll.mock.calls[0]?.[0]).toMatchObject({ block: 'nearest' });
+    // Every drawing of the frame says «done» again: the page is not pulled back each time.
+    strip.done();
+    expect(scroll).toHaveBeenCalledOnce();
+    // Scrolled up to it, it stops below the sticky top bar, not under it.
+    expect(shellCss).toMatch(
+      /\.shell \.setup-strip \{[^}]*scroll-margin-top: calc\(64px \+ var\(--spazio-16\)\);/,
+    );
   });
 });

@@ -587,6 +587,8 @@ body:has(.shell) {
   border: 1px solid var(--neutri-filo);
   border-radius: var(--raggio-grande);
   background: var(--neutri-superficie);
+  /* Brought into view when done: below the sticky top bar. */
+  scroll-margin-top: calc(64px + var(--spazio-16));
 }
 .shell .setup-strip[hidden] {
   display: none;
