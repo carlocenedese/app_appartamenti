@@ -22,3 +22,13 @@ export function bootView(input: { dev: boolean; tauri: boolean; hash: string }):
   if (frame && dev) return 'shell';
   return 'first-run';
 }
+
+/** `run` on the first call only: the frame is mounted once, however often `onReady` comes. */
+export function once<A extends unknown[]>(run: (...args: A) => void): (...args: A) => void {
+  let done = false;
+  return (...args) => {
+    if (done) return;
+    done = true;
+    run(...args);
+  };
+}

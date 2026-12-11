@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { bootView } from '../src/boot';
+import { describe, expect, it, vi } from 'vitest';
+import { bootView, once } from '../src/boot';
 
 const view = (dev: boolean, tauri: boolean, hash: string) => bootView({ dev, tauri, hash });
 
@@ -43,5 +43,16 @@ describe('bootView', () => {
     expect(view(true, false, '')).toBe('version');
     expect(view(false, false, '#/home')).toBe('version');
     expect(view(false, false, '')).toBe('version');
+  });
+});
+
+describe('once', () => {
+  it('runs the first call only: the frame is mounted once, whatever calls onReady again', () => {
+    const mount = vi.fn();
+    const frame = once(mount);
+    frame('a');
+    frame('b');
+    expect(mount).toHaveBeenCalledOnce();
+    expect(mount).toHaveBeenCalledWith('a');
   });
 });

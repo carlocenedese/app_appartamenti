@@ -76,7 +76,8 @@ const launches = new WeakMap<UpdateBackend, Promise<CheckResult>>();
 
 /**
  * The check at start (plan 16b, plan 97): once per launch, whether the first start or the frame
- * asks first; the offer stays open. A switch that was off is no answer: once on, it checks.
+ * asks first; the offer stays open. A switch that was off, or a check that failed (Robin opened
+ * before the network), is no answer: the next caller checks.
  */
 export function checkAtLaunch(
   settings: SettingsBackend,
@@ -88,7 +89,9 @@ export function checkAtLaunch(
     known === undefined
       ? checkForUpdate(settings, updater)
       : known.then((result) =>
-          result.kind === 'off' ? checkForUpdate(settings, updater) : result,
+          result.kind === 'off' || result.kind === 'error'
+            ? checkForUpdate(settings, updater)
+            : result,
         );
   launches.set(updater, next);
   return next;
@@ -158,8 +161,9 @@ export async function renderUpdatesPanel(
     const result = atStart
       ? await checkAtLaunch(settings, updater)
       : await checkForUpdate(settings, updater);
-    // The newest answer is the one of this launch, for the panels drawn later.
-    if (!atStart) launches.set(updater, Promise.resolve(result));
+    // The newest answer is the one of this launch, for the panels drawn later; a failure is none.
+    if (!atStart && result.kind !== 'error') launches.set(updater, Promise.resolve(result));
+    else if (!atStart) launches.delete(updater);
     busy(false);
     // The switch is read again after the wait: an offer never outlives it.
     if (result.kind === 'off' || !toggle.checked) {

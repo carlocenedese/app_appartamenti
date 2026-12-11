@@ -280,6 +280,31 @@ describe('checkAtLaunch', () => {
     expect(updater.check).toHaveBeenCalledTimes(2);
   });
 
+  it('an error is no answer either: the next panel asks again', async () => {
+    let fail = true;
+    const updater: UpdateBackend = {
+      check: vi.fn(() =>
+        fail
+          ? Promise.reject(new Error('offline'))
+          : Promise.resolve({ version: '0.2.0', currentVersion: '0.1.0', install, close }),
+      ),
+      restart,
+    };
+    expect((await checkAtLaunch(settings, updater)).kind).toBe('error');
+    fail = false;
+    expect((await checkAtLaunch(settings, updater)).kind).toBe('available');
+    // A failed «Controlla ora» does not stand for the launch: the next panel asks again.
+    await renderUpdatesPanel(root, { settings, updater, checkAtStart: true });
+    fail = true;
+    click('Controlla ora');
+    await flush();
+    fail = false;
+    const later = document.createElement('section');
+    await renderUpdatesPanel(later, { settings, updater, checkAtStart: true });
+    expect(later.textContent).toContain('Installa e riavvia');
+    expect(updater.check).toHaveBeenCalledTimes(4);
+  });
+
   it('a switch that was off is no answer: once it is on, the launch checks', async () => {
     save({ checkUpdates: false });
     const updater = fakeUpdater(null);

@@ -213,7 +213,7 @@ describe('renderFirstRun: «Crea gruppo»', () => {
 });
 
 describe('renderFirstRun: another folder (plan 85)', () => {
-  it('«Torna alla cartella di prima» after a read-only folder: the next start checks it, no onReady', async () => {
+  it('«Torna alla cartella di prima» after a read-only folder: the folder of before, checked again', async () => {
     await existingGroup();
     const B = '/Dropbox/Copia';
     fs.dirs.add(B);
@@ -237,7 +237,8 @@ describe('renderFirstRun: another folder (plan 85)', () => {
     await screen('Unisciti a un gruppo');
     primary().click();
     await screen('Sola lettura');
-    expect(settings().folder).toBe(B);
+    // Not saved: B did not open writable with a known user.
+    expect(settings().folder).toBe(ROOT);
     buttonNamed("Scegli un'altra cartella").click();
     await screen('Unisciti a un gruppo');
     buttonNamed('Torna alla cartella di prima').click();
@@ -246,8 +247,8 @@ describe('renderFirstRun: another folder (plan 85)', () => {
     const onReady = vi.fn();
     const again = document.createElement('div');
     renderFirstRun(again, input({ onReady, openStore }));
-    await vi.waitFor(() => expect(again.querySelector('h2')?.textContent).toBe('Sola lettura'));
-    expect(onReady).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+    expect(onReady.mock.calls[0]?.[0]).toMatchObject({ folder: ROOT, userId: 'u-1' });
   });
 
   it('starts on the choice, never opens the saved folder, and keeps it until another opens', async () => {
@@ -282,7 +283,14 @@ describe('renderFirstRun: another folder (plan 85)', () => {
     pickFolder.mockResolvedValueOnce(OTHER);
     primary().click();
     await screen('Chi sei?');
-    expect(settings().folder).toBe(OTHER);
+    // Saved only once it opens with a user of its own.
+    expect(settings().folder).toBe(ROOT);
+    const select = root.querySelector('select') as HTMLSelectElement;
+    select.value = 'u-2';
+    select.dispatchEvent(new Event('change'));
+    primary().click();
+    await screen('Gruppo pronto');
+    expect(settings()).toMatchObject({ folder: OTHER, userId: 'u-2' });
   });
 });
 
@@ -318,11 +326,102 @@ describe('renderFirstRun: opening a folder', () => {
     await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
   });
 
+  it('from «Non trovo», no path reaches «Crea gruppo», and the saved folder stays until another opens', async () => {
+    saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
+    const EMPTY = '/Dropbox/Vuota';
+    fs.dirs.add(EMPTY);
+    const B = '/Dropbox/Copia';
+    fs.dirs.add(B);
+    let n = 0;
+    await createWorkspace(
+      new TauriStore(B, fs),
+      { workspaceId: 'ws-b', name: 'Copia', user: { id: 'u-9', name: 'Zeno' } },
+      [],
+      () => NOW,
+      () => `b-op-${String(n++)}`,
+    );
+    fs.put(
+      `${B}/_app/dati/user/u-9 (Copia in conflitto di PC 2026-11-18).json`,
+      await fs.readText(`${B}/_app/dati/user/u-9.json`),
+    );
+    const pickFolder = vi.fn<FirstRunInput['pickFolder']>(() => Promise.resolve(EMPTY));
+    renderFirstRun(root, input({ pickFolder, openStore: (f) => new TauriStore(f, fs) }));
+    await screen('Non trovo la cartella di Robin');
+    const noCreate = () => {
+      expect(buttonNamed('Crea gruppo')).toBeUndefined();
+      expect(buttonNamed('Torna alla cartella di prima')).toBeDefined();
+    };
+    buttonNamed("Scegli un'altra cartella").click();
+    await screen('Unisciti a un gruppo');
+    noCreate();
+    // A folder that is not a group, then its «Scegli un'altra cartella».
+    primary().click();
+    await screen('Cartella non valida');
+    buttonNamed("Scegli un'altra cartella").click();
+    await screen('Unisciti a un gruppo');
+    noCreate();
+    // A read-only group, then its «Scegli un'altra cartella».
+    pickFolder.mockResolvedValueOnce(B);
+    primary().click();
+    await screen('Sola lettura');
+    buttonNamed("Scegli un'altra cartella").click();
+    await screen('Unisciti a un gruppo');
+    noCreate();
+    expect(settings().folder).toBe(ROOT);
+    buttonNamed('Torna alla cartella di prima').click();
+    await screen('Non trovo la cartella di Robin');
+  });
+
+  it('a double click on «Riprova» or on «Continua» calls onReady once', async () => {
+    saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ onReady }));
+    await screen('Non trovo la cartella di Robin');
+    await existingGroup();
+    const retry = primary();
+    retry.click();
+    retry.click();
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(onReady).toHaveBeenCalledOnce();
+
+    const ready = vi.fn();
+    const other = document.createElement('div');
+    saved = JSON.stringify({ folder: ROOT, userId: 'u-gone' });
+    renderFirstRun(other, input({ onReady: ready }));
+    await vi.waitFor(() => expect(other.querySelector('h2')?.textContent).toBe('Chi sei?'));
+    const select = other.querySelector('select') as HTMLSelectElement;
+    select.value = 'u-1';
+    select.dispatchEvent(new Event('change'));
+    (other.querySelector('button.primary') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(other.querySelector('h2')?.textContent).toBe('Gruppo pronto'));
+    const go = other.querySelector('button.primary') as HTMLButtonElement;
+    go.click();
+    go.click();
+    expect(ready).toHaveBeenCalledOnce();
+  });
+
+  it('at start, an error of the app is not «Non trovo»: «Cartella non raggiungibile»', async () => {
+    await existingGroup();
+    store.list = () => Promise.reject(new Error('guasto'));
+    renderFirstRun(root, input());
+    await screen('Cartella non raggiungibile');
+  });
+
   it('the saved folder unplugged (no folder at all): the same message, nothing created', async () => {
     saved = JSON.stringify({ folder: '/Volumes/Disco/Gruppo', userId: 'u-1' });
     renderFirstRun(root, input({ openStore: (folder) => new TauriStore(folder, fs) }));
     await screen('Non trovo la cartella di Robin');
     expect(fs.dirs.has('/Volumes')).toBe(false);
+  });
+
+  it('a fresh install (no settings file): no updates panel, no call', async () => {
+    const updater = { check: vi.fn(() => Promise.resolve(null)), restart: vi.fn() };
+    renderFirstRun(root, input({ updater }));
+    await screen('Crea gruppo');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(root.querySelector('.updates')).toBeNull();
+    expect(updater.check).not.toHaveBeenCalled();
   });
 
   it('shows the updates panel under every screen, checking once; none on the automatic path', async () => {

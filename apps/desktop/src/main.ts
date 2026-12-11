@@ -1,7 +1,8 @@
 import { CORE_VERSION } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
-import { bootView } from './boot';
+import { bootView, once } from './boot';
 import type { BootView } from './boot';
+import type { TauriStore } from './tauri-store';
 
 /** The line the window shows: the app name and the version of the calculation engine. */
 export function renderVersion(): string {
@@ -23,6 +24,13 @@ if (typeof document !== 'undefined') {
 const seedFiles = import.meta.glob<unknown>('../../../python/seed-profiles/*.json', {
   eager: true,
   import: 'default',
+});
+
+/** The frame in this page, once: a second `onReady` (a double click) mounts nothing more. */
+const mountFrame = once((store: TauriStore): void => {
+  // An address of the frame (a reload of the window) keeps its page.
+  if (!location.hash.startsWith('#/')) history.replaceState(null, '', '#/home');
+  void import('./shell-demo').then((m) => m.showShellDemo(import.meta.env.DEV, { store }));
 });
 
 /** The first start into `main`; `other`: «Scegli un'altra cartella» of the Home (plan 85). */
@@ -49,11 +57,7 @@ function mountFirstRun(main: HTMLElement, other: boolean): void {
       // there): no reload, so the folder is not read again from the start.
       onReady: ({ store: opened }) => {
         handle.stop();
-        // An address of the frame (a reload of the window) keeps its page.
-        if (!location.hash.startsWith('#/')) history.replaceState(null, '', '#/home');
-        void import('./shell-demo').then((m) =>
-          m.showShellDemo(import.meta.env.DEV, { store: opened }),
-        );
+        mountFrame(opened);
       },
       // «Torna alla cartella di prima»: the saved folder is checked again from the start.
       ...(other

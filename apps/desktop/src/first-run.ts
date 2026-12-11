@@ -24,6 +24,7 @@ import type { Store, User, WorkspaceAssessment } from '@bollette/core';
 import { loadMachineSettings, saveMachineSettings } from './machine-settings';
 import { isTooBroadFolder } from './tauri-store';
 import type { SettingsBackend } from './machine-settings';
+import { once } from './boot';
 import { renderUpdatesPanel } from './updates';
 import type { UpdateBackend } from './updates';
 import { button, el } from './view-util';
@@ -116,24 +117,47 @@ export function renderFirstRun<S extends Store>(
 ): { stop: () => void } {
   let stopPresence = (): void => undefined;
   const load = () => loadMachineSettings(input.settings);
+  // A double click on «Continua» or «Riprova»: the frame opens once (R1-I1).
+  const ready = once(input.onReady);
+  /**
+   * Set by «Non trovo la cartella di Robin»: «Riprova» on the saved folder. From then on no
+   * screen offers «Crea gruppo», and every choice of a folder can go back to it.
+   */
+  let recovery: (() => void) | undefined;
+  /**
+   * Whether another folder is saved only once it opens writable with its user: while a saved folder
+   * is to be kept (recovery, «Scegli un'altra cartella» of the Home), a folder only looked at
+   * never replaces it.
+   */
+  const keepSaved = (): boolean => recovery !== undefined || input.otherFolder !== undefined;
 
   root.classList.add('first-run');
   // The screens, and under them the updates panel once one is shown.
   const page = el('div');
   root.replaceChildren(page);
-  let updates: HTMLElement | undefined;
+  let updatesShown = false;
 
   function show(title: string, ...children: HTMLElement[]): void {
     page.replaceChildren(el('h2', '', title), ...children);
-    if (input.updater !== undefined && updates === undefined) {
-      updates = el('section', 'updates');
-      root.append(updates);
-      void renderUpdatesPanel(updates, {
-        settings: input.settings,
-        updater: input.updater,
-        checkAtStart: true,
-      });
-    }
+    const { updater } = input;
+    if (updater === undefined || updatesShown) return;
+    updatesShown = true;
+    // Not on a fresh install: without the settings file the switch reads off (R286), and the
+    // panel would say «disattivato» on the welcome; it comes once the file is written.
+    input.settings.exists().then(
+      (there) => {
+        if (!there) {
+          updatesShown = false;
+          return;
+        }
+        const updates = el('section', 'updates');
+        root.append(updates);
+        void renderUpdatesPanel(updates, { settings: input.settings, updater, checkAtStart: true });
+      },
+      () => {
+        updatesShown = false;
+      },
+    );
   }
   function errorLine(text = ''): HTMLParagraphElement {
     const p = el('p', 'error', text);
@@ -164,6 +188,15 @@ export function renderFirstRun<S extends Store>(
   /** The saved folder that does not answer at start (disk unplugged, moved): never «Crea gruppo». */
   function notFound(folder: string): void {
     const retry = (): void => open(folder, '', true);
+    recovery = retry;
+    const again = button(
+      'Riprova',
+      () => {
+        again.disabled = true;
+        retry();
+      },
+      true,
+    );
     show(
       'Non trovo la cartella di Robin',
       el(
@@ -172,8 +205,8 @@ export function renderFirstRun<S extends Store>(
         'Robin non raggiunge la cartella del gruppo. Controlla che il disco sia collegato e che ' +
           'Dropbox sia acceso e sincronizzato su questo computer, poi riprova.',
       ),
-      button('Riprova', retry, true),
-      link("Scegli un'altra cartella", () => showJoin(retry, false)),
+      again,
+      link("Scegli un'altra cartella", () => showJoin()),
     );
   }
   /** `auto`: the saved folder at start, which opens the frame at once when nothing is to be asked. */
@@ -182,7 +215,6 @@ export function renderFirstRun<S extends Store>(
       // These errors carry a relative path and say what to do; any other stays generic.
       if (error instanceof FileAccessError || error instanceof UnreadableRecordsError)
         message('Sola lettura', error.message);
-      else if (auto) notFound(folder);
       else message('Cartella non raggiungibile', 'Non è stato possibile leggere la cartella.');
     });
   };
@@ -258,7 +290,10 @@ export function renderFirstRun<S extends Store>(
   }
 
   /** `back`: «Torna alla cartella di prima»; `create: false` leaves «Crea gruppo» out. */
-  function showJoin(back = input.otherFolder?.onBack, create = true): void {
+  function showJoin(
+    back = recovery ?? input.otherFolder?.onBack,
+    create = recovery === undefined,
+  ): void {
     const error = errorLine();
     const choose = button(
       'Scegli la cartella del gruppo',
@@ -300,17 +335,24 @@ export function renderFirstRun<S extends Store>(
       return;
     }
     const settings = await load();
-    if (settings.folder !== folder)
-      await saveMachineSettings(input.settings, { ...settings, folder });
+    const save = async (): Promise<void> => {
+      if (settings.folder !== folder)
+        await saveMachineSettings(input.settings, { ...(await load()), folder });
+    };
+    if (!keepSaved() || auto) await save();
     if (!assessment.writable) {
       showReadOnly(folder, store, assessment, note);
       return;
     }
     const users = await liveUsers(store);
     const me = users.find((u) => u.id === settings.userId);
-    if (me === undefined) showWho(folder, store, users);
+    if (me === undefined) {
+      showWho(folder, store, users);
+      return;
+    }
+    await save();
     // No «Gruppo pronto»: the frame writes the presence from here on.
-    else if (auto) input.onReady({ folder, userId: me.id, store });
+    if (auto) ready({ folder, userId: me.id, store });
     else showReady(folder, store, me.id, users);
   }
 
@@ -422,7 +464,8 @@ export function renderFirstRun<S extends Store>(
                 input.newId,
               );
             }
-            await saveMachineSettings(input.settings, { ...(await load()), userId });
+            // The folder with its user: a folder kept back (`keepSaved`) is saved here.
+            await saveMachineSettings(input.settings, { ...(await load()), folder, userId });
             open(folder);
           } catch {
             error.textContent = 'Non è stato possibile salvare.';
@@ -444,14 +487,17 @@ export function renderFirstRun<S extends Store>(
   }
 
   function showReady(folder: string, store: S, userId: string, users: User[]): void {
+    const continueButton = button(
+      'Continua',
+      () => {
+        continueButton.disabled = true;
+        ready({ folder, userId, store });
+      },
+      true,
+    );
     const notice = el('p', 'presence');
     notice.setAttribute('role', 'status');
-    show(
-      'Gruppo pronto',
-      el('p', '', 'La cartella del gruppo è aperta.'),
-      notice,
-      button('Continua', () => input.onReady({ folder, userId, store }), true),
-    );
+    show('Gruppo pronto', el('p', '', 'La cartella del gruppo è aperta.'), notice, continueButton);
     const names = new Map(users.map((u) => [u.id, u.name]));
     const cancel = startPresence({
       store,
