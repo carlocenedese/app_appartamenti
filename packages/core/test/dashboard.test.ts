@@ -398,15 +398,37 @@ describe('F9 a: a stay without end past its contract (user1, 19 Nov 2026)', () =
 });
 
 describe('groupCounts', () => {
-  it('counts the live apartments and tenants, not the deleted ones', async () => {
+  it('counts the live apartments, and the tenants living there now or due to move in', async () => {
     const s = await store();
     const put = (kind: string, record: { id: string } & Record<string, unknown>) =>
       s.writeJsonAtomic(recordPath(kind, record.id), record);
-    await put('tenant', { ...base, id: 't-1', name: 'Inquilino Uno' });
-    await put('tenant', { ...base, id: 't-2', name: 'Inquilino Due' });
-    await put('tenant', { ...base, id: 't-3', name: 'Inquilino Tre', deleted: true });
-    expect(await groupCounts(s)).toEqual({ apartments: 2, tenants: 2 });
-    expect(await groupCounts(new MemoryStore())).toEqual({ apartments: 0, tenants: 0 });
+    const today = isoDate('2026-11-13');
+    const stay = (id: string, tenantId: string, from: string, extra = {}) => ({
+      ...base,
+      id,
+      apartmentId: 'apt-1',
+      tenantId,
+      from,
+      monthlyRent: 40000,
+      monthlyForfait: 5000,
+      ...extra,
+    });
+    for (const id of ['t-1', 't-2', 't-3', 't-4', 't-5', 't-6'])
+      await put('tenant', { ...base, id, name: `Inquilino ${id}` });
+    // Two stays of the same tenant count once; one ending this month still counts.
+    await put('tenancy', stay('s-1', 't-1', '2025-10', { to: '2026-03' }));
+    await put('tenancy', stay('s-2', 't-1', '2026-04'));
+    await put('tenancy', stay('s-3', 't-2', '2025-10', { to: '2026-11' }));
+    // Due to move in next month: counted.
+    await put('tenancy', stay('s-4', 't-3', '2026-12'));
+    // Left last month, or a stay deleted: not counted.
+    await put('tenancy', stay('s-5', 't-4', '2025-10', { to: '2026-10' }));
+    await put('tenancy', stay('s-6', 't-5', '2025-10', { deleted: true }));
+    // A stay in a deleted apartment: not counted. `t-6` has no stay at all.
+    await put('apartment', { ...apartment('apt-9'), deleted: true });
+    await put('tenancy', stay('s-7', 't-6', '2025-10', { apartmentId: 'apt-9' }));
+    expect(await groupCounts(s, today)).toEqual({ apartments: 2, tenants: 3 });
+    expect(await groupCounts(new MemoryStore(), today)).toEqual({ apartments: 0, tenants: 0 });
   });
 });
 
@@ -457,5 +479,29 @@ describe('historyFrom', () => {
       settlements: [],
     });
     expect(await historyFrom(s, today)).toBe('2022-23');
+    // An imported year names itself: bills of August 2021 in the file of «2021-22» do not make it
+    // «2020-21» (the Storico shows «2021-22»). A label that is no lease year falls back to `from`.
+    await put('pastAnnualita', {
+      ...base,
+      id: 'pa-2',
+      apartmentId: 'apt-1',
+      label: '2021-22',
+      from: '2021-08',
+      to: '2022-09',
+      bills: [],
+      settlements: [],
+    });
+    expect(await historyFrom(s, today)).toBe('2021-22');
+    await put('pastAnnualita', {
+      ...base,
+      id: 'pa-3',
+      apartmentId: 'apt-1',
+      label: 'Anno vecchio',
+      from: '2020-11',
+      to: '2021-07',
+      bills: [],
+      settlements: [],
+    });
+    expect(await historyFrom(s, today)).toBe('2020-21');
   });
 });

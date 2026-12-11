@@ -9,12 +9,17 @@ import {
   repairDiverged,
 } from '@bollette/core';
 import { localTime } from '../src/folder-status';
+import { loadHomeData } from '../src/home-data';
 import { renderFirstRun, startPresence } from '../src/first-run';
 import type { FirstRunInput } from '../src/first-run';
 import type { MachineSettings, SettingsBackend } from '../src/machine-settings';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
+vi.mock('../src/home-data', async (importOriginal) => {
+  const data = await importOriginal<typeof import('../src/home-data')>();
+  return { ...data, loadHomeData: vi.fn(data.loadHomeData) };
+});
 vi.mock('@bollette/core', async (importOriginal) => {
   const core = await importOriginal<typeof import('@bollette/core')>();
   return { ...core, repairDiverged: vi.fn(core.repairDiverged) };
@@ -448,6 +453,14 @@ describe('renderFirstRun: the welcome (01-1…01-5)', () => {
     await screen(CREATE);
   });
 
+  it('has the updates panel under it once this computer has its settings', async () => {
+    saved = JSON.stringify({ updates: false });
+    const updater = { check: vi.fn(() => Promise.resolve(null)), restart: vi.fn() };
+    renderFirstRun(root, input({ mode: undefined, updater }));
+    await vi.waitFor(() => expect(welcome()).toBe('Legge le bollette'));
+    await vi.waitFor(() => expect(root.querySelector('.updates')).not.toBeNull());
+  });
+
   it("never shows with a creation left half done, a saved folder or «Scegli un'altra cartella»", async () => {
     saved = JSON.stringify({
       pendingWorkspace: { folder: ROOT, workspaceId: 'ws-9', userId: 'u-9' },
@@ -501,6 +514,16 @@ describe('renderFirstRun: «Robin è pronto» (01d)', () => {
       { ...base, kind: 'tenant', id: 't-1', name: 'Elena', language: 'it' },
       {
         ...base,
+        kind: 'tenancy',
+        id: 's-1',
+        apartmentId: 'apt-1',
+        tenantId: 't-1',
+        from: '2026-10',
+        monthlyRent: 40000,
+        monthlyForfait: 5000,
+      },
+      {
+        ...base,
         kind: 'pendingDocument',
         id: 'doc-1',
         apartmentId: 'apt-1',
@@ -542,12 +565,62 @@ describe('renderFirstRun: «Robin è pronto» (01d)', () => {
     await chooseMario();
     expect(texts('.ready-list li')[0]).toBe('1 appartamento, 1 inquilino, storico dal 2023-24');
     const rows = [...root.querySelectorAll<HTMLButtonElement>('.ready-list button')];
+    // The stay has no contract: the Home has that row too, in its order.
     expect(rows.map((b) => b.textContent)).toEqual([
       '1 voce da rivedere: 1 documentoApri Da rivedere',
+      'Inquilini e contratti di Bilocale: 1 presenza oltre il contrattoApri gli inquilini',
     ]);
     rows[0]?.click();
     expect(location.hash).toBe('#/da-rivedere');
     expect(onReady).toHaveBeenCalledOnce();
+  });
+
+  it('a folder whose Home does not load: no 01d, the Home at once (it says why)', async () => {
+    await existingGroup({});
+    vi.mocked(loadHomeData).mockResolvedValueOnce({ status: 'inconsistent' });
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ mode: 'join', onReady }));
+    await screen(JOIN);
+    await pickJoin();
+    buttonNamed('Avanti').click();
+    await screen('Chi sei?');
+    choose('u-1');
+    buttonNamed('Apri Robin').click();
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+    expect(heading()).not.toBe(READY);
+  });
+
+  it('says «Apro la cartella…» while what 01d shows is read', async () => {
+    await existingGroup({});
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { loadHomeData: real } =
+      await vi.importActual<typeof import('../src/home-data')>('../src/home-data');
+    vi.mocked(loadHomeData).mockImplementationOnce(async (...args) => {
+      await gate;
+      return real(...args);
+    });
+    renderFirstRun(root, input({ mode: 'join' }));
+    await screen(JOIN);
+    await pickJoin();
+    buttonNamed('Avanti').click();
+    await screen('Chi sei?');
+    choose('u-1');
+    buttonNamed('Apri Robin').click();
+    await vi.waitFor(() =>
+      expect(root.querySelector('.opening')?.textContent).toBe('Apro la cartella…'),
+    );
+    expect(root.querySelector('.opening')?.getAttribute('role')).toBe('status');
+    release();
+    await screen(READY);
+  });
+
+  it('its rows show the hover of the Home (a rule of the first start must not hide it)', () => {
+    expect(firstRunCss).toMatch(
+      /\.shell\.first-run button\.ready-row:hover \{\s*background: var\(--neutri-incavo\);/,
+    );
   });
 });
 
@@ -568,6 +641,23 @@ describe('renderFirstRun: «Apri una cartella di Robin» (01b)', () => {
     });
     put('tenant', { id: 't-1', v: 1, rev: 1, name: 'Inquilino Uno' });
     put('tenant', { id: 't-2', v: 1, rev: 1, name: 'Inquilino Due' });
+    put('tenant', { id: 't-3', v: 1, rev: 1, name: 'Inquilino Tre' });
+    // R525 (6): who lives there now or is due to move in; not who left (t-3).
+    const stay = (id: string, tenantId: string, from: string, to?: string) =>
+      put('tenancy', {
+        id,
+        v: 1,
+        rev: 1,
+        apartmentId: 'apt-1',
+        tenantId,
+        from,
+        ...(to === undefined ? {} : { to }),
+        monthlyRent: 40000,
+        monthlyForfait: 5000,
+      });
+    stay('s-1', 't-1', '2025-10');
+    stay('s-2', 't-2', '2026-12');
+    stay('s-3', 't-3', '2025-10', '2026-10');
     const pickFolder = vi.fn(() => Promise.resolve(ROOT));
     renderFirstRun(root, input({ mode: 'join', pickFolder }));
     await screen(JOIN);
@@ -1138,6 +1228,32 @@ describe('renderFirstRun: opening a folder', () => {
     await screen(READY);
     expect((await liveUsers(store)).filter((u) => u.name === 'Lucia')).toHaveLength(1);
     expect((await liveUsers(store)).find((u) => u.id === settings().userId)?.name).toBe('Lucia');
+  });
+
+  it('the user written before a failed save stays the one of this folder after «Indietro»', async () => {
+    await existingGroup({ folder: ROOT, userId: 'u-gone' });
+    renderFirstRun(root, input());
+    await screen('Chi sei?');
+    choose('');
+    type('me', 'Lucia');
+    const write = settingsBackend.writeText;
+    settingsBackend.writeText = () => Promise.reject(new Error('disco pieno'));
+    primary().click();
+    await vi.waitFor(() => expect(texts('.field-error').join(' ')).toContain('come «Lucia»'));
+    settingsBackend.writeText = write;
+    buttonNamed('Indietro').click();
+    await screen(JOIN);
+    await vi.waitFor(() => expect(buttonNamed('Avanti').disabled).toBe(false));
+    buttonNamed('Avanti').click();
+    await screen('Chi sei?');
+    // Back on 01c: «Sono un'altra persona» is that user, with the name written then.
+    choose('');
+    const field = root.querySelector('input[name="me"]') as HTMLInputElement;
+    expect(field.value).toBe('Lucia');
+    expect(field.readOnly).toBe(true);
+    primary().click();
+    await screen(READY);
+    expect((await liveUsers(store)).filter((u) => u.name === 'Lucia')).toHaveLength(1);
   });
 
   it('creates a new user with a fresh id when asked', async () => {

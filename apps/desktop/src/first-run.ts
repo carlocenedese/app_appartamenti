@@ -174,6 +174,17 @@ export function renderFirstRun<S extends Store>(
    * never replaces it.
    */
   const keepSaved = (): boolean => recovery !== undefined || input.otherFolder !== undefined;
+  /**
+   * The user written on 01c by a try whose settings save failed, by folder: «Sono un'altra
+   * persona» stays that user, even after «Indietro» (no second user).
+   */
+  const usersMade = new Map<string, { id: string; name: string }>();
+  /** The day of this computer, as the Home reads it (shell-demo.ts `clockOf`). */
+  const localDay = (): string => {
+    const at = new Date(input.clock());
+    const two = (n: number): string => String(n).padStart(2, '0');
+    return `${String(at.getFullYear())}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+  };
   /** Where «Indietro» of 01b goes without a folder of before: 01a, or the welcome it came from. */
   let cameFrom: () => void = showCreate;
 
@@ -228,6 +239,12 @@ export function renderFirstRun<S extends Store>(
         updatesShown = false;
       },
     );
+  }
+  /** While a folder is read: one line in the card, announced. */
+  function opening(): void {
+    const line = el('p', 'opening', 'Apro la cartella…');
+    line.setAttribute('role', 'status');
+    page.replaceChildren(line);
   }
   function errorLine(text = ''): HTMLParagraphElement {
     const p = el('p', 'field-error', text);
@@ -651,7 +668,7 @@ export function renderFirstRun<S extends Store>(
     try {
       const group = await loadSettingsPage(store);
       if (group.status !== 'loaded') return [];
-      const counts = await groupCounts(store);
+      const counts = await groupCounts(store, isoDate(localDay()));
       let last: Person | undefined;
       for (const person of group.people) {
         if (person.lastAt !== undefined && person.lastAt > (last?.lastAt ?? '')) last = person;
@@ -712,6 +729,7 @@ export function renderFirstRun<S extends Store>(
     await saveFolder(folder);
     // Not on the way straight to the frame, which writes the presence from here on. A folder that
     // does not read that far goes to the Home too, which says why, with «Riprova».
+    if (!auto) opening();
     const found = auto ? undefined : await readyData(store, me.id).catch(() => undefined);
     if (found === undefined) ready({ folder, userId: me.id, store });
     else showReady(folder, store, me.id, users, found);
@@ -722,18 +740,17 @@ export function renderFirstRun<S extends Store>(
     store: Store,
     userId: string,
   ): Promise<{ summary: ReadySummary; todo: ReturnType<typeof homeModel>['rows'] }> {
-    // The day of this computer, as the Home reads it (shell-demo.ts `clockOf`).
-    const at = new Date(input.clock());
-    const two = (n: number): string => String(n).padStart(2, '0');
-    const today = `${String(at.getFullYear())}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+    const today = localDay();
     const [counts, from, home] = await Promise.all([
-      groupCounts(store),
+      groupCounts(store, isoDate(today)),
       historyFrom(store, isoDate(today)),
       loadHomeData(store, { today, userId }),
     ]);
+    // A Home that does not load would leave 01d saying all is well: the Home says why instead.
+    if (home.status !== 'loaded') throw new Error(home.status);
     return {
       summary: { ...counts, ...(from === undefined ? {} : { historyFrom: from }) },
-      todo: home.status === 'loaded' ? homeModel(home).rows : [],
+      todo: homeModel(home).rows,
     };
   }
 
@@ -855,7 +872,11 @@ export function renderFirstRun<S extends Store>(
      * The user made by a try that failed later (saving the settings): a retry signs as them, with
      * the name written then, which the field no longer changes (no second user).
      */
-    let created: { id: string; name: string } | undefined;
+    let created = usersMade.get(folder);
+    if (created !== undefined) {
+      me.input.value = created.name;
+      me.input.readOnly = true;
+    }
     const go = action(
       'Apri Robin',
       () => {
@@ -881,6 +902,7 @@ export function renderFirstRun<S extends Store>(
               const name = me.input.value.trim();
               await createUser(store, { id: userId, name }, userId, input.clock, input.newId);
               created = { id: userId, name };
+              usersMade.set(folder, created);
             }
             // The folder with its user: a folder kept back (`keepSaved`) is saved here.
             await saveMachineSettings(input.settings, { ...(await load()), folder, userId });
@@ -982,7 +1004,7 @@ export function renderFirstRun<S extends Store>(
       else showWelcome();
     } else {
       // No screen while the saved folder is read: the frame comes next, most of the times.
-      page.replaceChildren(el('p', 'opening', 'Apro la cartella…'));
+      opening();
       open(s.folder, '', true);
     }
   });

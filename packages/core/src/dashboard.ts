@@ -30,13 +30,12 @@ import {
   PastAnnualitaSchema,
   PaymentSchema,
   TenancySchema,
-  TenantSchema,
   TransferSchema,
 } from './model';
 import type { Cents } from './money';
 import { movementUses } from './movements';
 import { loadScadenzario } from './payables';
-import { annualitaOf, settlementPeriods, yearMonth } from './period';
+import { annualitaOf, annualitaRange, settlementPeriods, yearMonth } from './period';
 import type { ISODate, YearMonth } from './period';
 import { loadAll } from './store/load';
 import type { Store } from './store/store';
@@ -116,40 +115,61 @@ async function currentSettlements(
   );
 }
 
-/** How many live apartments and tenants the group has (plan 97: «Trovato il gruppo» of the first start). */
-export async function groupCounts(store: Store): Promise<{ apartments: number; tenants: number }> {
-  return {
-    apartments: (await loadAll(store, 'apartment', ApartmentSchema)).records.length,
-    tenants: (await loadAll(store, 'tenant', TenantSchema)).records.length,
-  };
+/**
+ * How many live apartments and tenants the group has (plan 97: «Trovato il gruppo» and «Robin è
+ * pronto» of the first start). A tenant counts when a live stay of theirs, in a live apartment,
+ * has not ended by the month of `today`: who lives there now or is due to move in, not who left
+ * (ruling of the controller, R525 (6)).
+ */
+export async function groupCounts(
+  store: Store,
+  today: ISODate,
+): Promise<{ apartments: number; tenants: number }> {
+  const month = today.slice(0, 7);
+  const apartments = new Set(
+    (await loadAll(store, 'apartment', ApartmentSchema)).records.map((a) => a.id),
+  );
+  const tenants = new Set(
+    (await loadAll(store, 'tenancy', TenancySchema)).records
+      .filter((t) => apartments.has(t.apartmentId) && (t.to === undefined || t.to >= month))
+      .map((t) => t.tenantId),
+  );
+  return { apartments: apartments.size, tenants: tenants.size };
 }
 
 /**
- * The lease year (`YYYY-YY`, `annualitaOf` with the start of its apartment) of the earliest month
- * of the group's history (plan 97, «storico dal» of 01d): the first month of a live contract or
- * of an imported annualità (plan 95) of a live apartment, started by `today`; none without either.
+ * The first lease year (`YYYY-YY`) of the group's history (plan 97, «storico dal» of 01d), over
+ * the live apartments and what has started by `today`: for a live contract the lease year of its
+ * first month (`annualitaOf` with the start of its apartment); for an imported annualità (plan 95)
+ * its own label, as the Storico shows it, unless that is no lease year, then the one of its first
+ * month. None without either.
  */
 export async function historyFrom(store: Store, today: ISODate): Promise<string | undefined> {
   const month = today.slice(0, 7);
   const apartments = new Map(
     (await loadAll(store, 'apartment', ApartmentSchema)).records.map((a) => [a.id, a]),
   );
-  const starts = [
-    ...(await loadAll(store, 'contract', ContractSchema)).records.map((c) => ({
-      apartmentId: c.apartmentId,
-      from: c.start,
-    })),
-    ...(await loadAll(store, 'pastAnnualita', PastAnnualitaSchema)).records,
-  ];
-  let first: { from: string; label: string } | undefined;
-  for (const { apartmentId, from } of starts) {
+  const labels: string[] = [];
+  const add = (apartmentId: string, from: string, label?: string): void => {
     const apartment = apartments.get(apartmentId);
-    if (apartment === undefined || from > month) continue;
-    const label = annualitaOf(`${from}-01` as ISODate, apartment.annualitaStart);
-    if (first === undefined || from < first.from || (from === first.from && label < first.label))
-      first = { from, label };
-  }
-  return first?.label;
+    if (apartment === undefined || from > month) return;
+    const first = annualitaOf(`${from}-01` as ISODate, apartment.annualitaStart);
+    if (label === undefined) labels.push(first);
+    else {
+      try {
+        annualitaRange(label, apartment.annualitaStart);
+        labels.push(label);
+      } catch {
+        labels.push(first);
+      }
+    }
+  };
+  for (const c of (await loadAll(store, 'contract', ContractSchema)).records)
+    add(c.apartmentId, c.start);
+  for (const p of (await loadAll(store, 'pastAnnualita', PastAnnualitaSchema)).records)
+    add(p.apartmentId, p.from, p.label);
+  // `YYYY-YY` labels sort as their years.
+  return labels.sort()[0];
 }
 
 /**

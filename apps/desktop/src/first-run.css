@@ -322,6 +322,10 @@
   text-align: left;
   cursor: pointer;
 }
+/* The button reset above outweighs `.shell .list-row:hover` (home.css): the hover of the Home again. */
+.shell.first-run button.ready-row:hover {
+  background: var(--neutri-incavo);
+}
 .first-run .ready-text {
   flex: 1;
   min-width: 0;
