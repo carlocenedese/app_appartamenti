@@ -780,6 +780,9 @@ export function apartmentPanel(
     steps.forEach((step, i) => {
       step.box.hidden = i !== at;
       marks[i]?.classList.toggle('step-done', i < at);
+      // Done: the tick alone, as in the settlement; the number would push it out of the dot.
+      const dot = marks[i]?.querySelector('.step-dot');
+      if (dot) dot.textContent = i < at ? '' : String(i + 1);
       const mark = done[i];
       if (mark !== undefined) {
         if (i < at) marks[i]?.append(mark);
