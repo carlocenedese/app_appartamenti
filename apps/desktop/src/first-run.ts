@@ -24,13 +24,16 @@ import type { Store, User, WorkspaceAssessment } from '@bollette/core';
 import { loadMachineSettings, saveMachineSettings } from './machine-settings';
 import { isTooBroadFolder } from './tauri-store';
 import type { SettingsBackend } from './machine-settings';
+import { renderUpdatesPanel } from './updates';
+import type { UpdateBackend } from './updates';
 import { button, el } from './view-util';
 
-export interface FirstRunInput {
+/** `S`: the store of the folder, handed on as it is to `onReady` (the frame needs a `TauriStore`). */
+export interface FirstRunInput<S extends Store = Store> {
   settings: SettingsBackend;
   /** The folder dialog; `null` when the user cancels. */
   pickFolder: () => Promise<string | null>;
-  openStore: (folder: string) => Store;
+  openStore: (folder: string) => S;
   /** The bundled supplier profiles, written once when a group is created. */
   seeds: () => Promise<unknown[]>;
   clock: () => string;
@@ -38,7 +41,7 @@ export interface FirstRunInput {
   /** Calls `tick` every `ms` milliseconds until the returned function is called. */
   schedule: (ms: number, tick: () => void) => () => void;
   /** «Continua» on a writable folder with a known user. */
-  onReady: (ready: { folder: string; userId: string; store: Store }) => void;
+  onReady: (ready: { folder: string; userId: string; store: S }) => void;
   presenceEveryMinutes?: number;
   presenceWindowMinutes?: number;
   /**
@@ -46,6 +49,11 @@ export interface FirstRunInput {
    * opening the saved one; the saved folder changes only when another group folder opens.
    */
   otherFolder?: { onBack: () => void };
+  /**
+   * The updater: its panel, with the check at start, stays under every screen (a folder of a newer
+   * version asks to update the app). Never on the way straight to the frame.
+   */
+  updater?: UpdateBackend;
 }
 
 const APP = { version: CORE_VERSION, schemaVersion: DATA_FORMAT };
@@ -76,6 +84,9 @@ export function startPresence(input: {
   const { store, userId, clock } = input;
   const beat = async (): Promise<void> => {
     try {
+      // A group folder moved, renamed or gone: the write would create it again (and Dropbox would
+      // share the empty copy). That turn is skipped.
+      if ((await store.readJson('_app/workspace.json')) === undefined) return;
       await writePresence(store, userId, clock());
       const others = othersActive(
         clock(),
@@ -92,15 +103,37 @@ export function startPresence(input: {
   return input.schedule((input.everyMinutes ?? 1) * 60_000, () => void beat());
 }
 
+/** «Lucia sta lavorando»: the others of `startPresence`, by name; `''` when nobody else is. */
+export function presenceText(others: string[], names: ReadonlyMap<string, string>): string {
+  const who = others.map((id) => names.get(id) ?? 'Un altro utente').join(', ');
+  return others.length === 0 ? '' : `${who} ${others.length === 1 ? 'sta' : 'stanno'} lavorando`;
+}
+
 /** Draws the first-start screens into `root`; `stop` ends the presence signal. */
-export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop: () => void } {
+export function renderFirstRun<S extends Store>(
+  root: HTMLElement,
+  input: FirstRunInput<S>,
+): { stop: () => void } {
   let stopPresence = (): void => undefined;
   const load = () => loadMachineSettings(input.settings);
 
   root.classList.add('first-run');
+  // The screens, and under them the updates panel once one is shown.
+  const page = el('div');
+  root.replaceChildren(page);
+  let updates: HTMLElement | undefined;
 
   function show(title: string, ...children: HTMLElement[]): void {
-    root.replaceChildren(el('h2', '', title), ...children);
+    page.replaceChildren(el('h2', '', title), ...children);
+    if (input.updater !== undefined && updates === undefined) {
+      updates = el('section', 'updates');
+      root.append(updates);
+      void renderUpdatesPanel(updates, {
+        settings: input.settings,
+        updater: input.updater,
+        checkAtStart: true,
+      });
+    }
   }
   function errorLine(text = ''): HTMLParagraphElement {
     const p = el('p', 'error', text);
@@ -122,16 +155,36 @@ export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop:
     return [box, input];
   }
   function message(title: string, text: string): void {
-    show(title, el('p', '', text), button("Scegli un'altra cartella", showJoin, true));
+    show(
+      title,
+      el('p', '', text),
+      button("Scegli un'altra cartella", () => showJoin(), true),
+    );
+  }
+  /** The saved folder that does not answer at start (disk unplugged, moved): never «Crea gruppo». */
+  function notFound(folder: string): void {
+    const retry = (): void => open(folder, '', true);
+    show(
+      'Non trovo la cartella di Robin',
+      el(
+        'p',
+        '',
+        'Robin non raggiunge la cartella del gruppo. Controlla che il disco sia collegato e che ' +
+          'Dropbox sia acceso e sincronizzato su questo computer, poi riprova.',
+      ),
+      button('Riprova', retry, true),
+      link("Scegli un'altra cartella", () => showJoin(retry, false)),
+    );
   }
   /** `auto`: the saved folder at start, which opens the frame at once when nothing is to be asked. */
   const open = (folder: string, note = '', auto = false): void => {
-    openFolder(folder, note, auto).catch((error: unknown) =>
+    openFolder(folder, note, auto).catch((error: unknown) => {
       // These errors carry a relative path and say what to do; any other stays generic.
-      error instanceof FileAccessError || error instanceof UnreadableRecordsError
-        ? message('Sola lettura', error.message)
-        : message('Cartella non raggiungibile', 'Non è stato possibile leggere la cartella.'),
-    );
+      if (error instanceof FileAccessError || error instanceof UnreadableRecordsError)
+        message('Sola lettura', error.message);
+      else if (auto) notFound(folder);
+      else message('Cartella non raggiungibile', 'Non è stato possibile leggere la cartella.');
+    });
   };
 
   function showCreate(): void {
@@ -200,11 +253,12 @@ export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop:
       meLabel,
       error,
       create,
-      link('Unisciti a un gruppo', showJoin),
+      link('Unisciti a un gruppo', () => showJoin()),
     );
   }
 
-  function showJoin(): void {
+  /** `back`: «Torna alla cartella di prima»; `create: false` leaves «Crea gruppo» out. */
+  function showJoin(back = input.otherFolder?.onBack, create = true): void {
     const error = errorLine();
     const choose = button(
       'Scegli la cartella del gruppo',
@@ -220,17 +274,14 @@ export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop:
       },
       true,
     );
-    const { otherFolder } = input;
     show(
       'Unisciti a un gruppo',
       el('p', '', 'Scegli la cartella condivisa che contiene già il gruppo.'),
       error,
       choose,
-      link('Crea gruppo', showCreate),
+      ...(create ? [link('Crea gruppo', showCreate)] : []),
       // Nothing was changed yet: the folder of before is still the one saved.
-      ...(otherFolder === undefined
-        ? []
-        : [link('Torna alla cartella di prima', otherFolder.onBack)]),
+      ...(back === undefined ? [] : [link('Torna alla cartella di prima', back)]),
     );
   }
 
@@ -243,7 +294,9 @@ export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop:
     const store = input.openStore(folder);
     const assessment = await assessWorkspace(store, APP);
     if (assessment.compat === 'invalid') {
-      message('Cartella non valida', 'Questa cartella non contiene un gruppo valido.');
+      // The saved folder held a group: gone at start, it is not there now (or not yet synchronised).
+      if (auto) notFound(folder);
+      else message('Cartella non valida', 'Questa cartella non contiene un gruppo valido.');
       return;
     }
     const settings = await load();
@@ -325,7 +378,7 @@ export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop:
       errorLine(note),
       ...actions,
       link('Ricontrolla', () => open(folder)),
-      link("Scegli un'altra cartella", showJoin),
+      link("Scegli un'altra cartella", () => showJoin()),
     );
   }
 
@@ -390,7 +443,7 @@ export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop:
     );
   }
 
-  function showReady(folder: string, store: Store, userId: string, users: User[]): void {
+  function showReady(folder: string, store: S, userId: string, users: User[]): void {
     const notice = el('p', 'presence');
     notice.setAttribute('role', 'status');
     show(
@@ -412,9 +465,7 @@ export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop:
         ? {}
         : { windowMinutes: input.presenceWindowMinutes }),
       onOthers: (others) => {
-        const who = others.map((id) => names.get(id) ?? 'Un altro utente').join(', ');
-        notice.textContent =
-          others.length === 0 ? '' : `${who} ${others.length === 1 ? 'sta' : 'stanno'} lavorando`;
+        notice.textContent = presenceText(others, names);
       },
     });
     stopPresence = () => {
@@ -424,6 +475,16 @@ export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop:
   }
 
   if (input.otherFolder !== undefined) showJoin();
-  else void load().then((s) => (s.folder === undefined ? showCreate() : open(s.folder, '', true)));
+  else {
+    void load().then((s) => {
+      if (s.folder === undefined) {
+        showCreate();
+        return;
+      }
+      // No screen while the saved folder is read: the frame comes next, most of the times.
+      page.replaceChildren(el('p', 'opening', 'Apro la cartella…'));
+      open(s.folder, '', true);
+    });
+  }
   return { stop: () => stopPresence() };
 }

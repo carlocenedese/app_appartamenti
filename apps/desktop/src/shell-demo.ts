@@ -22,6 +22,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import { assessFolder, folderActions } from './folder-data';
 import { renderFolderStatus } from './folder-status';
 import type { FolderActions } from './folder-status';
+import type { TauriStore as TauriStoreType } from './tauri-store';
 import { renderApartments } from './apartments';
 import type { ApartmentsView } from './apartments';
 import { renderCondo } from './condo';
@@ -487,13 +488,16 @@ function clockOf(onDisk: boolean): { today: string; hour: number } {
  * in development builds only (`dev`, plan 97): fixed views, or with `?prova` in the address a
  * folder in memory that the same code reads and writes (plan 45). The theme is the real one.
  */
-export async function showShellDemo(dev: boolean): Promise<void> {
+export async function showShellDemo(
+  dev: boolean,
+  ready?: { store: TauriStoreType },
+): Promise<void> {
   const settings = await loadMachineSettings(tauriSettingsBackend);
   const { folder } = settings;
   const onDisk = isTauri() && folder !== undefined;
-  // Every default below is invented: never drawn outside development builds (`bootView` does not
-  // come here without a folder in the installed app).
-  if (!dev && !onDisk) return;
+  // Every default below is invented, and some stay without a user: never drawn outside
+  // development builds (the first start comes here only with a folder and its user).
+  if (!dev && (!onDisk || settings.userId === undefined)) return;
   const theme = watchTheme(
     document.documentElement,
     window.matchMedia('(prefers-color-scheme: dark)'),
@@ -514,6 +518,12 @@ export async function showShellDemo(dev: boolean): Promise<void> {
   let reasons: ReadOnlyReason[] = [];
   let assessFailed = false;
   const toastHost = el('div');
+  // «Lucia sta lavorando» (on a folder with a user), kept over every redraw.
+  const presence = el('p', 'presence');
+  presence.setAttribute('role', 'status');
+  presence.hidden = true;
+  // A newer Robin found by the check at start: said until Robin closes.
+  let updateVersion: string | undefined;
   const showToast = createToaster(toastHost);
   // R518 (answer 26): the message of an operation just made offers «Annulla» for it, with the
   // undo of Notifiche (`undoToast`); only with a folder and a user, where Notifiche can undo.
@@ -624,7 +634,8 @@ export async function showShellDemo(dev: boolean): Promise<void> {
   };
   if (onDisk || trial !== undefined) {
     const { TauriStore, tauriFsBackend } = await import('./tauri-store');
-    const store = trial?.store ?? new TauriStore(folder as string, tauriFsBackend);
+    // The folder the first start has just opened and checked, when it comes from there.
+    const store = trial?.store ?? ready?.store ?? new TauriStore(folder as string, tauriFsBackend);
     // In the trial folder one clock: the day of the invented data, also for what is written.
     const clock = trial?.clock ?? ((): string => new Date().toISOString());
     const newId = trial?.newId ?? ((): string => crypto.randomUUID());
@@ -632,8 +643,26 @@ export async function showShellDemo(dev: boolean): Promise<void> {
     reviewDocs = () => Promise.resolve([]);
     if (trial === undefined && userId !== undefined) {
       // «Who else is using Robin», as at the first start: every minute, until the window goes.
-      const { everyInterval, startPresence } = await import('./first-run');
-      const stop = startPresence({ store, userId, clock, schedule: everyInterval });
+      const { everyInterval, presenceText, startPresence } = await import('./first-run');
+      const { liveUsers } = await import('@bollette/core');
+      const stop = startPresence({
+        store,
+        userId,
+        clock,
+        schedule: everyInterval,
+        // The notice of the first start (R84), over every page.
+        onOthers: (others) => {
+          void (others.length === 0 ? Promise.resolve([]) : liveUsers(store))
+            .then((users) => {
+              presence.textContent = presenceText(
+                others,
+                new Map(users.map((u) => [u.id, u.name])),
+              );
+              presence.hidden = presence.textContent === '';
+            })
+            .catch(() => undefined);
+        },
+      });
       window.addEventListener('pagehide', stop, { once: true });
     }
     const notes = await import('./notifications');
@@ -851,6 +880,19 @@ export async function showShellDemo(dev: boolean): Promise<void> {
     const status = el('div');
     main.prepend(status);
     renderFolderStatus(status, { reasons, assessFailed, actions, toast });
+    if (updateVersion !== undefined) {
+      // The look of the other banners (folder-status.ts); «Aggiorna» leads to the panel.
+      const box = el('section', 'banner banner-neutral');
+      const mark = el('span', 'icon icon-info');
+      mark.setAttribute('aria-hidden', 'true');
+      const text = el('div', 'banner-text');
+      text.append(el('p', 'banner-title', `È disponibile Robin ${updateVersion}`));
+      const go = el('a', 'btn btn-small btn-tone btn-tone-neutral', 'Aggiorna');
+      go.href = routeHash({ page: 'impostazioni' });
+      box.append(mark, text, go);
+      status.append(box);
+    }
+    status.append(presence);
     if (!onDisk) {
       // Invented data, said once over every page, with the way to the other kind: a refused
       // action alone reads as a field left to fill in (R435).
@@ -1035,11 +1077,12 @@ export async function showShellDemo(dev: boolean): Promise<void> {
     if (isTauri()) {
       const updates = el('section', 'card updates');
       extras.unshift({ id: 'aggiornamenti', label: 'Aggiornamenti', card: updates });
+      // The answer of the check at start (no new call): the offer is there to install.
       void Promise.all([import('./updates'), import('./updates-tauri')]).then(([u, t]) =>
         u.renderUpdatesPanel(updates, {
           settings: tauriSettingsBackend,
           updater: t.tauriUpdateBackend,
-          checkAtStart: false,
+          checkAtStart: true,
         }),
       );
     }
@@ -2641,14 +2684,18 @@ export async function showShellDemo(dev: boolean): Promise<void> {
   let scanned: string | undefined;
   // A folder that stops the reading often stops the reconciliation too: its refusal said once.
   let blocked = false;
-  // The check of updates at start (plan 16b), once per launch: here, never at the first start.
-  const updateNote: Promise<string | undefined> = isTauri()
-    ? Promise.all([import('./updates'), import('./updates-tauri')])
-        .then(([u, t]) =>
-          u.checkOncePerLaunch(tauriSettingsBackend, t.tauriUpdateBackend, sessionStorage),
-        )
-        .catch(() => undefined)
-    : Promise.resolve(undefined);
+  // The check of updates at start (plan 16b), once per launch (shared with the first start); in
+  // parallel with the reading of Da_smistare, whose message never waits for it (R422).
+  if (isTauri()) {
+    void Promise.all([import('./updates'), import('./updates-tauri')])
+      .then(([u, t]) => u.checkAtLaunch(tauriSettingsBackend, t.tauriUpdateBackend))
+      .then((result) => {
+        if (result.kind !== 'available') return;
+        updateVersion = result.update.version;
+        redraw();
+      })
+      .catch(() => undefined);
+  }
   const firstScan = scan();
   scanning = firstScan.catch(() => undefined);
   firstScan
@@ -2672,10 +2719,9 @@ export async function showShellDemo(dev: boolean): Promise<void> {
         refused: false,
       })),
     )
-    .then(async (reconciled) => {
-      const update = await updateNote;
+    .then((reconciled) => {
       // What Robin wrote alone is always said (R422).
-      const message = [scanned, blocked && reconciled.refused ? undefined : reconciled.text, update]
+      const message = [scanned, blocked && reconciled.refused ? undefined : reconciled.text]
         .filter((m) => m !== undefined)
         .join(' ');
       if (message !== '') toast(message);

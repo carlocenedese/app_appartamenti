@@ -71,23 +71,27 @@ export async function checkForUpdate(
   }
 }
 
+/** The answer of this launch, per updater (one in the app): shared by every panel and the frame. */
+const launches = new WeakMap<UpdateBackend, Promise<CheckResult>>();
+
 /**
- * The check at start of the frame (plan 97): once per launch, the reload from the first start to
- * the frame included (`session` is the window's sessionStorage). Returns what to say of an offer,
- * which is closed: it is installed from Impostazioni, after «Controlla ora».
+ * The check at start (plan 16b, plan 97): once per launch, whether the first start or the frame
+ * asks first; the offer stays open. A switch that was off is no answer: once on, it checks.
  */
-export async function checkOncePerLaunch(
+export function checkAtLaunch(
   settings: SettingsBackend,
   updater: UpdateBackend,
-  session: Pick<Storage, 'getItem' | 'setItem'>,
-): Promise<string | undefined> {
-  const KEY = 'robin-update-checked';
-  if (session.getItem(KEY) !== null) return undefined;
-  session.setItem(KEY, '1');
-  const result = await checkForUpdate(settings, updater);
-  if (result.kind !== 'available') return undefined;
-  discard(result.update);
-  return `È disponibile la versione ${result.update.version} di Robin: la installi da Impostazioni, Aggiornamenti.`;
+): Promise<CheckResult> {
+  const known = launches.get(updater);
+  // The first caller's answer is everybody's: never two network calls for the same answer.
+  const next =
+    known === undefined
+      ? checkForUpdate(settings, updater)
+      : known.then((result) =>
+          result.kind === 'off' ? checkForUpdate(settings, updater) : result,
+        );
+  launches.set(updater, next);
+  return next;
 }
 
 const TEXT = {
@@ -106,7 +110,7 @@ const TEXT = {
 export interface UpdatesPanelInput {
   settings: SettingsBackend;
   updater: UpdateBackend;
-  /** One check as the panel opens (at app start), if the switch is on. */
+  /** The check at start as the panel opens (`checkAtLaunch`: once per launch), if the switch is on. */
   checkAtStart?: boolean;
 }
 
@@ -147,15 +151,20 @@ export async function renderUpdatesPanel(
     if (installButton !== undefined) installButton.disabled = on;
   };
 
-  async function runCheck(): Promise<void> {
-    dropOffer();
+  async function runCheck(atStart = false): Promise<void> {
+    if (!atStart) dropOffer();
     busy(true);
     show(TEXT.checking);
-    const result = await checkForUpdate(settings, updater);
+    const result = atStart
+      ? await checkAtLaunch(settings, updater)
+      : await checkForUpdate(settings, updater);
+    // The newest answer is the one of this launch, for the panels drawn later.
+    if (!atStart) launches.set(updater, Promise.resolve(result));
     busy(false);
     // The switch is read again after the wait: an offer never outlives it.
     if (result.kind === 'off' || !toggle.checked) {
       if (result.kind === 'available') discard(result.update);
+      launches.delete(updater);
       show(TEXT.off);
       return;
     }
@@ -208,7 +217,10 @@ export async function renderUpdatesPanel(
         status.textContent = TEXT.saveError;
         return;
       }
-      if (!on) dropOffer();
+      if (!on) {
+        dropOffer();
+        launches.delete(updater);
+      }
       busy(false);
       if (!on) show(TEXT.off);
       else if (offered === undefined) show('');
@@ -219,5 +231,5 @@ export async function renderUpdatesPanel(
   toggle.checked = on;
   busy(false);
   show(on ? '' : TEXT.off);
-  if (on && input.checkAtStart === true) await runCheck();
+  if (on && input.checkAtStart === true) await runCheck(true);
 }

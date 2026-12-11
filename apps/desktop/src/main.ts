@@ -27,30 +27,47 @@ const seedFiles = import.meta.glob<unknown>('../../../python/seed-profiles/*.jso
 
 /** The first start into `main`; `other`: «Scegli un'altra cartella» of the Home (plan 85). */
 function mountFirstRun(main: HTMLElement, other: boolean): void {
-  const backHome = (): void => {
-    location.hash = '#/home';
-    location.reload();
-  };
+  const tauri = isTauri();
   void Promise.all([
     import('./first-run'),
     import('./machine-settings'),
     import('./tauri-store'),
-  ]).then(([firstRun, settings, tauri]) => {
-    firstRun.renderFirstRun(main, {
+    tauri ? import('./updates-tauri') : undefined,
+  ]).then(([firstRun, settings, store, updates]) => {
+    const screen = document.createElement('div');
+    main.replaceChildren(screen);
+    const handle = firstRun.renderFirstRun(screen, {
       settings: settings.tauriSettingsBackend,
-      pickFolder: tauri.pickFolder,
-      openStore: (folder) => new tauri.TauriStore(folder, tauri.tauriFsBackend),
+      pickFolder: store.pickFolder,
+      openStore: (folder) => new store.TauriStore(folder, store.tauriFsBackend),
       // The same files the installer bundles (R83), taken from the repository at build time: no network.
       seeds: () => Promise.resolve(Object.values(seedFiles)),
       clock: () => new Date().toISOString(),
       newId: () => crypto.randomUUID(),
       schedule: firstRun.everyInterval,
-      // To the frame, which reads the folder just opened (the presence goes on there).
-      onReady: () => {
-        main.replaceChildren(document.createTextNode('Cartella pronta.'));
-        backHome();
+      // The frame in this page, on the folder just opened and checked (the presence goes on
+      // there): no reload, so the folder is not read again from the start.
+      onReady: ({ store: opened }) => {
+        handle.stop();
+        // An address of the frame (a reload of the window) keeps its page.
+        if (!location.hash.startsWith('#/')) history.replaceState(null, '', '#/home');
+        void import('./shell-demo').then((m) =>
+          m.showShellDemo(import.meta.env.DEV, { store: opened }),
+        );
       },
-      ...(other ? { otherFolder: { onBack: backHome } } : {}),
+      // «Torna alla cartella di prima»: the saved folder is checked again from the start.
+      ...(other
+        ? {
+            otherFolder: {
+              onBack: () => {
+                handle.stop();
+                history.replaceState(null, '', location.pathname);
+                mountFirstRun(main, false);
+              },
+            },
+          }
+        : {}),
+      ...(updates === undefined ? {} : { updater: updates.tauriUpdateBackend }),
     });
   });
 }
@@ -68,14 +85,8 @@ function mount(view: BootView): void {
   }
 }
 
-// The view of this window (plan 97): the installed app opens the first start, which opens the
-// frame on the saved folder. The settings are read inside the app only: outside there is no folder.
+// The view of this window (plan 97): the installed app opens the first start, which checks the
+// saved folder and opens the frame on it.
 if (typeof document !== 'undefined') {
-  const tauri = isTauri();
-  const { hash } = location;
-  void (
-    tauri
-      ? import('./machine-settings').then((m) => m.loadMachineSettings(m.tauriSettingsBackend))
-      : Promise.resolve({ folder: undefined })
-  ).then(({ folder }) => mount(bootView({ dev: import.meta.env.DEV, tauri, hash, folder })));
+  mount(bootView({ dev: import.meta.env.DEV, tauri: isTauri(), hash: location.hash }));
 }

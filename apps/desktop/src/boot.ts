@@ -5,13 +5,8 @@
  */
 export type BootView = 'shell' | 'first-run' | 'first-run-other' | 'utenze-demo' | 'version';
 
-export function bootView(input: {
-  dev: boolean;
-  tauri: boolean;
-  hash: string;
-  folder: string | undefined;
-}): BootView {
-  const { dev, tauri, hash, folder } = input;
+export function bootView(input: { dev: boolean; tauri: boolean; hash: string }): BootView {
+  const { dev, tauri, hash } = input;
   const frame = hash.startsWith('#/');
   if (dev && hash === '#utenze-demo') return 'utenze-demo';
   // «Scegli un'altra cartella» of the Home: also in the installed app.
@@ -22,8 +17,8 @@ export function bootView(input: {
     if (dev && hash === '#primo-avvio') return 'first-run';
     return 'version';
   }
-  // The return from the first start (`onReady`). Without a folder the frame would show invented
-  // data: never in the installed app.
-  if (frame && (folder !== undefined || dev)) return 'shell';
+  // The installed app reaches the frame only through the first start, which checks the folder and
+  // keeps the page of the address (a reload of the window). Development builds go straight there.
+  if (frame && dev) return 'shell';
   return 'first-run';
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createWorkspace } from '@bollette/core';
+import { createUser, createWorkspace } from '@bollette/core';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -8,6 +8,7 @@ const hoisted = vi.hoisted(() => ({
   tauri: false,
   saved: undefined as string | undefined,
   fs: undefined as unknown,
+  check: (): Promise<unknown> => Promise.resolve(null),
 }));
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
@@ -43,21 +44,37 @@ vi.mock('../src/pdf-view', () => ({
   pdfJsRenderer: { render: () => Promise.resolve({ pages: 1 }) },
 }));
 vi.mock('../src/updates-tauri', () => ({
-  tauriUpdateBackend: { check: () => Promise.resolve(null), restart: () => Promise.resolve() },
+  tauriUpdateBackend: { check: () => hoisted.check(), restart: () => Promise.resolve() },
 }));
 
-const { showShellDemo } = await import('../src/shell-demo');
+// A new launch per test (the answer of the update check at start is kept for the launch).
+let showShellDemo: typeof import('../src/shell-demo').showShellDemo;
 
 const ROOT = '/Dropbox/Gruppo';
 let fs: MemoryFs;
 
-beforeEach(() => {
+/** The group in ROOT with the user u-1 «Mario». */
+async function group(): Promise<void> {
+  let n = 0;
+  await createWorkspace(
+    new TauriStore(ROOT, fs),
+    { workspaceId: 'ws-1', name: 'Gruppo', user: { id: 'u-1', name: 'Mario' } },
+    [],
+    () => '2026-11-13T10:00:00.000Z',
+    () => `seed-op-${String(n++)}`,
+  );
+}
+
+beforeEach(async () => {
+  vi.resetModules();
+  ({ showShellDemo } = await import('../src/shell-demo'));
   fs = new MemoryFs();
   fs.dirs.add('/Dropbox');
   fs.dirs.add(ROOT);
   hoisted.fs = fs;
   hoisted.tauri = false;
   hoisted.saved = undefined;
+  hoisted.check = vi.fn(() => Promise.resolve(null));
   document.body.replaceChildren();
 });
 
@@ -76,11 +93,23 @@ const invented = [
 ];
 
 describe('showShellDemo', () => {
-  it('outside development builds ignores ?stati and ?prova and draws no invented data', async () => {
+  it('outside development builds ignores ?stati and ?prova and draws nothing', async () => {
     history.replaceState(null, '', '/?stati&prova#/home');
+    const before = document.createElement('main');
+    document.body.replaceChildren(before);
     await showShellDemo(false);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    for (const text of invented) expect(document.body.textContent).not.toContain(text);
+    expect([...document.body.children]).toEqual([before]);
+    expect(document.body.textContent).toBe('');
+  });
+
+  it('outside development builds, a folder without a user draws nothing either', async () => {
+    await group();
+    hoisted.saved = JSON.stringify({ folder: ROOT });
+    hoisted.tauri = true;
+    const before = document.createElement('main');
+    document.body.replaceChildren(before);
+    await showShellDemo(false);
+    expect([...document.body.children]).toEqual([before]);
   });
 
   it('in development builds, ?stati and ?prova still work in the browser', async () => {
@@ -95,14 +124,7 @@ describe('showShellDemo', () => {
   });
 
   it('on a folder inside the app: writes the presence every minute and stops it on exit', async () => {
-    let n = 0;
-    await createWorkspace(
-      new TauriStore(ROOT, fs),
-      { workspaceId: 'ws-1', name: 'Gruppo', user: { id: 'u-1', name: 'Mario' } },
-      [],
-      () => '2026-11-13T10:00:00.000Z',
-      () => `seed-op-${String(n++)}`,
-    );
+    await group();
     hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
     hoisted.tauri = true;
     history.replaceState(null, '', '/?stati#/home');
@@ -117,5 +139,54 @@ describe('showShellDemo', () => {
     window.dispatchEvent(new Event('pagehide'));
     expect(cleared).toHaveBeenCalledWith(handle);
     for (const text of invented) expect(document.body.textContent).not.toContain(text);
+  });
+
+  it('on the store the first start opened: says who else is working', async () => {
+    await group();
+    const store = new TauriStore(ROOT, fs);
+    let n = 0;
+    await createUser(
+      store,
+      { id: 'u-2', name: 'Lucia' },
+      'u-2',
+      () => '2026-11-13T10:00:00.000Z',
+      () => `x-${String(n++)}`,
+    );
+    fs.put(
+      `${ROOT}/_app/presenza/u-2.json`,
+      JSON.stringify({ userId: 'u-2', at: new Date().toISOString().replace(/\.\d+Z$/, '.000Z') }),
+    );
+    hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
+    hoisted.tauri = true;
+    history.replaceState(null, '', '/#/home');
+    await showShellDemo(false, { store });
+    await vi.waitFor(() =>
+      expect(document.querySelector('.presence')?.textContent).toBe('Lucia sta lavorando'),
+    );
+    expect(document.querySelector<HTMLElement>('.presence')?.hidden).toBe(false);
+  });
+
+  it('a newer Robin found at start: a banner that stays, «Aggiorna» to Impostazioni', async () => {
+    await group();
+    hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
+    hoisted.tauri = true;
+    const close = vi.fn(() => Promise.resolve());
+    const check = vi.fn(() =>
+      Promise.resolve({ version: '0.2.0', currentVersion: '0.1.0', install: vi.fn(), close }),
+    );
+    hoisted.check = check;
+    history.replaceState(null, '', '/#/home');
+    await showShellDemo(false);
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('È disponibile Robin 0.2.0'),
+    );
+    const go = [...document.querySelectorAll('a')].find((a) => a.textContent === 'Aggiorna');
+    expect(go?.getAttribute('href')).toBe('#/impostazioni');
+    // Impostazioni shows the same offer, ready to install, without a second call.
+    location.hash = '#/impostazioni';
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Installa e riavvia'));
+    expect(document.body.textContent).toContain('È disponibile Robin 0.2.0');
+    expect(check).toHaveBeenCalledOnce();
+    expect(close).not.toHaveBeenCalled();
   });
 });
