@@ -15,13 +15,16 @@ import './balances.css';
 import './taxes.css';
 import './search.css';
 import './settings.css';
-import { ExtractionResultSchema, rentParts } from '@bollette/core';
+// «Robin è pronto» (01d) after the steps of «Inizia da zero» is drawn from here.
+import './first-run.css';
+import { ExtractionResultSchema, rentParts, setupCounts } from '@bollette/core';
 import type { ISODate, ModuleKind, Store, TransferPurpose, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
 import { assessFolder, folderActions } from './folder-data';
 import { renderFolderStatus } from './folder-status';
 import type { FolderActions } from './folder-status';
+import type { TauriStore as TauriStoreType } from './tauri-store';
 import { renderApartments } from './apartments';
 import type { ApartmentsView } from './apartments';
 import { renderCondo } from './condo';
@@ -168,6 +171,9 @@ import {
   routeHash,
 } from './shell';
 import type { SidebarControl } from './shell';
+import { readyData, renderReady } from './ready';
+import { settleStep, setupStrip } from './setup-steps';
+import type { SetupFacts, SetupStep, SetupView } from './setup-steps';
 import { goToFound, openSearch } from './search';
 import type { FiledDocument, Opener } from './open-file';
 import { fileEntries, movementEntries, recordEntries, searchIndex } from './search-data';
@@ -482,13 +488,42 @@ function clockOf(onDisk: boolean): { today: string; hour: number } {
 }
 
 /**
- * The frame and the Home for development builds only (R410). Inside the app, with a folder
- * already chosen at the first start, the data are the ones of that folder. Anywhere else (the
- * browser, no folder yet) they are invented: fixed views, or with `?prova` in the address a
+ * The updates panel inside the app, in `box` (Impostazioni, Notifiche, 01d). `atStart`: shows the
+ * answer of the check at start, so an offer is there to install (R524); it asks again after a
+ * failed check, which Notifiche does not (R527(12)).
+ */
+function updatesPanel<T extends HTMLElement>(box: T, atStart = true): T {
+  void Promise.all([import('./updates'), import('./updates-tauri')]).then(([u, t]) =>
+    u.renderUpdatesPanel(box, {
+      settings: tauriSettingsBackend,
+      updater: t.tauriUpdateBackend,
+      checkAtStart: atStart,
+    }),
+  );
+  return box;
+}
+
+/**
+ * The frame and the Home. Inside the app, with a folder already chosen at the first start, the
+ * data are the ones of that folder. Anywhere else (the browser, no folder yet) they are invented,
+ * in development builds only (`dev`, plan 97): fixed views, or with `?prova` in the address a
  * folder in memory that the same code reads and writes (plan 45). The theme is the real one.
  */
-export async function showShellDemo(): Promise<void> {
-  const settings = await loadMachineSettings(tauriSettingsBackend);
+export async function showShellDemo(
+  dev: boolean,
+  ready?: { store: TauriStoreType; folder: string; userId: string },
+): Promise<void> {
+  // The folder and the user the first start has just checked: the settings file may read empty
+  // now (written in place by another save), and the frame would stay blank (final review M5).
+  const settings = {
+    ...(await loadMachineSettings(tauriSettingsBackend)),
+    ...(ready === undefined ? {} : { folder: ready.folder, userId: ready.userId }),
+  };
+  const { folder } = settings;
+  const onDisk = isTauri() && folder !== undefined;
+  // Every default below is invented, and some stay without a user: never drawn outside
+  // development builds (the first start comes here only with a folder and its user).
+  if (!dev && (!onDisk || settings.userId === undefined)) return;
   const theme = watchTheme(
     document.documentElement,
     window.matchMedia('(prefers-color-scheme: dark)'),
@@ -496,32 +531,51 @@ export async function showShellDemo(): Promise<void> {
   theme.set(settings.theme ?? 'light');
   // The size of the side bar, kept for this computer (R478); outside the app it lasts the visit.
   let sidebar = settings.sidebar ?? 'full';
-  // One save after the other, so a quick second click is not lost under the first.
-  let sidebarSaved = Promise.resolve();
+  // One save of this computer's settings after the other (side bar, steps of «Inizia da zero»),
+  // so a quick second click is not lost under the first.
+  let machineSaved = Promise.resolve();
 
-  const { folder } = settings;
-  const onDisk = isTauri() && folder !== undefined;
   const now = (): { today: string; hour: number } => clockOf(onDisk);
+  const query = new URLSearchParams(location.search);
+  // `?prova&passo=2` (development only): the steps of «Inizia da zero» from that step, on an
+  // empty folder in memory, as a new group is (plan 97 Task 4).
+  const tryStep = ([2, 3, 4, 5] as const).find((n) => query.get('passo') === String(n));
   // The «cartella di prova»: invented records in a folder in memory, real reads and writes.
   const trial =
-    !onDisk && new URLSearchParams(location.search).has('prova')
-      ? await (await import('./trial-folder')).openTrialFolder()
+    // `import.meta.env.DEV` too, so a release build leaves the trial folder out (final review M9).
+    import.meta.env.DEV && dev && !onDisk && query.has('prova')
+      ? await (await import('./trial-folder')).openTrialFolder(tryStep !== undefined)
       : undefined;
   const userId = trial?.userId ?? settings.userId;
+  // The step of «Inizia da zero» (R527): on a folder only, never on the fixed data.
+  let setupStep = trial === undefined ? (onDisk ? settings.setupStep : undefined) : tryStep;
+  // The folder the steps count on.
+  let setupStore: Store | undefined;
   let reasons: ReadOnlyReason[] = [];
   let assessFailed = false;
   const toastHost = el('div');
+  // «Lucia sta lavorando» (on a folder with a user), kept over every redraw.
+  const presence = el('p', 'presence');
+  presence.setAttribute('role', 'status');
+  presence.hidden = true;
+  // A newer Robin found by the check at start: said until Robin closes.
+  let updateVersion: string | undefined;
   const showToast = createToaster(toastHost);
   // R518 (answer 26): the message of an operation just made offers «Annulla» for it, with the
   // undo of Notifiche (`undoToast`); only with a folder and a user, where Notifiche can undo.
   let undoInToast: Toast | undefined;
-  const toast: Toast = (text, ids) =>
-    undoInToast === undefined ? showToast(text) : undoInToast(text, ids);
+  const toast: Toast = (text, ids) => {
+    if (undoInToast === undefined) showToast(text);
+    else undoInToast(text, ids);
+    // Every write of the frame says its outcome here: the steps of «Inizia da zero» are checked
+    // again, whatever page wrote (R527, review round 1, I2: «Aggiungi bolletta» reloads its tab only).
+    readSetup(loads);
+  };
   // Assesses the folder and the data again, then redraws (after a repair or a choice).
   const recheck = (): void => load(true);
   let source = (): Promise<HomeData> => Promise.resolve(DEMO);
   let assess = (): Promise<ReadOnlyReason[]> =>
-    Promise.resolve(location.search.includes('stati') ? DEMO_REASONS : []);
+    Promise.resolve(dev && location.search.includes('stati') ? DEMO_REASONS : []);
   let actions: FolderActions = {
     recheck,
     raise: () => Promise.resolve(),
@@ -621,10 +675,38 @@ export async function showShellDemo(): Promise<void> {
   };
   if (onDisk || trial !== undefined) {
     const { TauriStore, tauriFsBackend } = await import('./tauri-store');
-    const store = trial?.store ?? new TauriStore(folder as string, tauriFsBackend);
+    // The folder the first start has just opened and checked, when it comes from there.
+    const store = trial?.store ?? ready?.store ?? new TauriStore(folder as string, tauriFsBackend);
+    setupStore = store;
     // In the trial folder one clock: the day of the invented data, also for what is written.
     const clock = trial?.clock ?? ((): string => new Date().toISOString());
     const newId = trial?.newId ?? ((): string => crypto.randomUUID());
+    // No invented document to review on a folder, even without a user.
+    reviewDocs = () => Promise.resolve([]);
+    if (trial === undefined && userId !== undefined) {
+      // «Who else is using Robin», as at the first start: every minute, until the window goes.
+      const { everyInterval, presenceText, startPresence } = await import('./first-run');
+      const { liveUsers } = await import('@bollette/core');
+      const stop = startPresence({
+        store,
+        userId,
+        clock,
+        schedule: everyInterval,
+        // The notice of the first start (R84), over every page.
+        onOthers: (others) => {
+          void (others.length === 0 ? Promise.resolve([]) : liveUsers(store))
+            .then((users) => {
+              presence.textContent = presenceText(
+                others,
+                new Map(users.map((u) => [u.id, u.name])),
+              );
+              presence.hidden = presence.textContent === '';
+            })
+            .catch(() => undefined);
+        },
+      });
+      window.addEventListener('pagehide', stop, { once: true });
+    }
     const notes = await import('./notifications');
     operations = (limit) => notes.recentOperations(store, limit);
     if (userId !== undefined) {
@@ -776,6 +858,8 @@ export async function showShellDemo(): Promise<void> {
     sidebarControl?.autoIcons(autoIcons);
   });
   document.addEventListener('keydown', (event) => {
+    // «Robin è pronto» over the frame (the steps of «Inizia da zero»): nothing of the frame.
+    if (!root.isConnected) return;
     const held = onMac() ? event.metaKey : event.ctrlKey;
     if (held && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
@@ -819,7 +903,7 @@ export async function showShellDemo(): Promise<void> {
         sidebar = mode;
         // A choice made in a narrow window holds until it widens.
         autoIcons = false;
-        sidebarSaved = sidebarSaved
+        machineSaved = machineSaved
           .then(() => updateMachineSettings(tauriSettingsBackend, { sidebar: mode }))
           .catch(() => {
             // Not saved (outside the app, or the file): the choice lasts until Robin closes.
@@ -840,6 +924,26 @@ export async function showShellDemo(): Promise<void> {
     const status = el('div');
     main.prepend(status);
     renderFolderStatus(status, { reasons, assessFailed, actions, toast });
+    if (updateVersion !== undefined) {
+      // The look of the other banners (folder-status.ts); «Aggiorna» leads to the panel.
+      const box = el('section', 'banner banner-neutral');
+      const mark = el('span', 'icon icon-info');
+      mark.setAttribute('aria-hidden', 'true');
+      const text = el('div', 'banner-text');
+      text.append(el('p', 'banner-title', `È disponibile Robin ${updateVersion}`));
+      const go = el('a', 'btn btn-small btn-tone btn-tone-neutral', 'Aggiorna');
+      go.href = routeHash({ page: 'impostazioni' });
+      box.append(mark, text, go);
+      status.append(box);
+    }
+    status.append(presence);
+    // The steps of «Inizia da zero» under the banners of the folder, over the page (R527).
+    if (typeof setupStep === 'number') {
+      status.after(strip.box);
+      if (setupShown === 'done') strip.done();
+      else if (setupShown !== undefined)
+        strip.show(setupShown.step, setupShown.view, location.hash);
+    }
     if (!onDisk) {
       // Invented data, said once over every page, with the way to the other kind: a refused
       // action alone reads as a field left to fill in (R435).
@@ -1022,15 +1126,8 @@ export async function showShellDemo(): Promise<void> {
     const extras: ExtraCard[] = [{ id: 'aspetto', label: 'Aspetto', card: appearance }];
     // «Aggiorna» of the banners leads here: the updates panel, inside the app only.
     if (isTauri()) {
-      const updates = el('section', 'card updates');
+      const updates = updatesPanel(el('section', 'card updates'));
       extras.unshift({ id: 'aggiornamenti', label: 'Aggiornamenti', card: updates });
-      void Promise.all([import('./updates'), import('./updates-tauri')]).then(([u, t]) =>
-        u.renderUpdatesPanel(updates, {
-          settings: tauriSettingsBackend,
-          updater: t.tauriUpdateBackend,
-          checkAtStart: false,
-        }),
-      );
     }
     const io = settlementIo;
     const none = (): Promise<ActionOutcome> => Promise.resolve({ ok: false, text: DEV_ONLY });
@@ -2421,16 +2518,7 @@ export async function showShellDemo(): Promise<void> {
   // «Notifiche»: the journal, read each time the page is shown; the updates inside the app only.
   const showNotifications = (outlet: HTMLElement): void => {
     outlet.replaceChildren(el('h1', '', 'Notifiche'), el('p', 'muted', 'Carico il registro…'));
-    const updates = isTauri() ? el('div', 'updates') : undefined;
-    if (updates !== undefined) {
-      void Promise.all([import('./updates'), import('./updates-tauri')]).then(([u, t]) =>
-        u.renderUpdatesPanel(updates, {
-          settings: tauriSettingsBackend,
-          updater: t.tauriUpdateBackend,
-          checkAtStart: false,
-        }),
-      );
-    }
+    const updates = isTauri() ? updatesPanel(el('div', 'updates'), false) : undefined;
     const show = (from?: number): void => {
       // One more than shown, to know whether there are others.
       operations(logShown + 1).then(
@@ -2504,18 +2592,147 @@ export async function showShellDemo(): Promise<void> {
         ? undefined
         : `.sidebar a[href="${CSS.escape(href)}"]`;
     const inside = active !== null && root.contains(active);
+    // The strip of the steps is the same element over every drawing: its button keeps the focus.
+    const kept = active instanceof HTMLElement && strip.box.contains(active) ? active : null;
     // A change of apartment still waiting for its `hashchange` keeps its turn.
     const pending = focus;
     focus = 'none';
     const main = draw();
     if (pending === 'selector') focus = pending;
     if (inside || toContent) {
-      const back = same === undefined ? null : root.querySelector<HTMLElement>(same);
+      const back =
+        kept?.isConnected === true && !kept.hidden
+          ? kept
+          : same === undefined
+            ? null
+            : root.querySelector<HTMLElement>(same);
       // `main` without scrolling (it would go under the top bar); a side bar link into view.
       if (back !== null) back.focus();
       else main.focus({ preventScroll: true });
     }
   };
+  // Plan 97 Task 4 (R527): the steps 2–5 of «Inizia da zero», a strip over the pages. What the
+  // group has is read with the data; until then the strip is not shown.
+  let setupShown: { step: SetupStep; view: SetupView } | 'done' | undefined;
+  let setupFacts: SetupFacts | undefined;
+  const saveStep = (step: SetupStep | 'done'): void => {
+    machineSaved = machineSaved
+      .then(() => updateMachineSettings(tauriSettingsBackend, { setupStep: step }))
+      .catch(() => {
+        // Not saved (outside the app, or the file): the step lasts until Robin closes.
+      });
+  };
+  /** Back from «Robin è pronto» to the frame, at `hash`: a new page, as after `hashchange`. */
+  const leave = (hash: string): void => {
+    document.body.replaceChildren(root, toastHost);
+    history.replaceState(null, '', hash);
+    newPage();
+    redraw(true);
+  };
+  /** After the 5th step: «Robin è pronto» (01d), then the Home; the Home at once if it says why. */
+  const finish = (): void => {
+    setupStep = 'done';
+    setupShown = undefined;
+    saveStep('done');
+    strip.box.remove();
+    const store = setupStore;
+    if (store === undefined || userId === undefined) {
+      leave('#/home');
+      return;
+    }
+    // Read now: the last write (a bill) may have reloaded only its tab (final review M4); the
+    // Home at once if it says why.
+    readyData(store, now().today, userId).then(
+      ({ summary, todo: rows }) => {
+        const screen = el('div', 'shell first-run');
+        const card = el('div', 'first-run-card');
+        screen.append(card);
+        document.body.replaceChildren(screen, toastHost);
+        renderReady(card, { summary, todo: rows, onHome: () => leave('#/home'), onOpen: leave });
+        card.append(presence);
+        // Under 01d as under every screen of the first start.
+        if (isTauri()) screen.append(updatesPanel(el('section', 'updates')));
+      },
+      () => leave('#/home'),
+    );
+  };
+  /**
+   * The step to show with what the group has: the ones done are passed and saved. Past the last
+   * one, «Robin è pronto» opens only on a click (`byClick`, «Lo faccio dopo»); done by itself,
+   * the strip says so and the page stays (review round 1, I1). The step on disk stays a number
+   * until the summary is opened or the strip closed.
+   */
+  const settle = (byClick = false): void => {
+    if (typeof setupStep !== 'number' || setupFacts === undefined) return;
+    // The apartment undone during the steps (N1): back to the first of them, never «completati»
+    // on an empty group. Only without a click: «Lo faccio dopo» on step 2 still ends the guide.
+    if (!byClick && setupStep > 2 && setupFacts.apartments === 0) {
+      setupStep = 2;
+      saveStep(2);
+    }
+    const next = settleStep(setupStep, setupFacts);
+    if (next === 'done') {
+      if (byClick) finish();
+      else {
+        setupShown = 'done';
+        strip.done();
+      }
+      return;
+    }
+    if (next.step !== setupStep) saveStep(next.step);
+    setupStep = next.step;
+    setupShown = next;
+    strip.show(next.step, next.view, location.hash);
+  };
+  const strip = setupStrip({
+    later: () => {
+      if (typeof setupStep !== 'number') return;
+      if (setupStep === 5) {
+        finish();
+        return;
+      }
+      setupStep = (setupStep + 1) as SetupStep;
+      saveStep(setupStep);
+      settle(true);
+    },
+    summary: finish,
+    close: () => {
+      setupStep = 'done';
+      setupShown = undefined;
+      saveStep('done');
+      const inside = strip.box.contains(document.activeElement);
+      strip.box.remove();
+      // The keyboard goes on from the content, not from the body.
+      if (inside) root.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
+    },
+  });
+  const readSetup = (turn: number): void => {
+    const store = setupStore;
+    if (typeof setupStep !== 'number' || store === undefined) return;
+    setupCounts(store, now().today as ISODate).then(
+      (counts) => {
+        if (turn !== loads) return;
+        const first = data?.apartments[0]?.id;
+        setupFacts = { ...counts, ...(first === undefined ? {} : { apartmentId: first }) };
+        settle();
+      },
+      () => {
+        // Not read: the step stays where it is, never moved on by a failure.
+      },
+    );
+  };
+  /** Another page: what a page kept of its last drawing goes (hashchange, back from 01d). */
+  function newPage(): void {
+    // The next opening of «Da rivedere» is a first opening.
+    afterAction = false;
+    movementsFocus = false;
+    movementsShown = undefined;
+    movementsScroll = 0;
+    payablesFocus = false;
+    balancesFocus = false;
+    settingsFocus = undefined;
+    logShown = OPERATIONS_STEP;
+  }
   let loads = 0;
   // When the folder was last read whole, for the error of the Home (plan 85): this visit only.
   let lastLoaded: string | undefined;
@@ -2597,6 +2814,7 @@ export async function showShellDemo(): Promise<void> {
           home = { kind: 'ready', model: homeModel(result) };
           data = result;
           lastLoaded = new Date().toISOString();
+          readSetup(turn);
         } else failed(result.status);
         redraw();
       } catch {
@@ -2612,15 +2830,7 @@ export async function showShellDemo(): Promise<void> {
     });
   };
   window.addEventListener('hashchange', () => {
-    // Another page: the next opening of «Da rivedere» is a first opening.
-    afterAction = false;
-    movementsFocus = false;
-    movementsShown = undefined;
-    movementsScroll = 0;
-    payablesFocus = false;
-    balancesFocus = false;
-    settingsFocus = undefined;
-    logShown = OPERATIONS_STEP;
+    newPage();
     void draw();
   });
   load();
@@ -2630,6 +2840,18 @@ export async function showShellDemo(): Promise<void> {
   let scanned: string | undefined;
   // A folder that stops the reading often stops the reconciliation too: its refusal said once.
   let blocked = false;
+  // The check of updates at start (plan 16b), once per launch (shared with the first start); in
+  // parallel with the reading of Da_smistare, whose message never waits for it (R422).
+  if (isTauri()) {
+    void Promise.all([import('./updates'), import('./updates-tauri')])
+      .then(([u, t]) => u.checkAtLaunch(tauriSettingsBackend, t.tauriUpdateBackend))
+      .then((result) => {
+        if (result.kind !== 'available') return;
+        updateVersion = result.update.version;
+        redraw();
+      })
+      .catch(() => undefined);
+  }
   const firstScan = scan();
   scanning = firstScan.catch(() => undefined);
   firstScan

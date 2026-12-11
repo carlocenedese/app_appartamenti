@@ -572,3 +572,57 @@ body:has(.shell) {
   color: var(--testo-secondario);
   cursor: default;
 }
+
+/*
+ * The steps 2–5 of «Inizia da zero» (plan 97 Task 4, R527): the steps bar of the first start over
+ * the pages, with what to do, the way there and «Lo faccio dopo». Classes of its own: `.steps` and
+ * `.step` are taken (first-run.css, «Conguaglio»).
+ */
+.shell .setup-strip {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--spazio-12) var(--spazio-16);
+  padding: var(--spazio-16);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-grande);
+  background: var(--neutri-superficie);
+}
+.shell .setup-strip[hidden] {
+  display: none;
+}
+.setup-strip-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-4);
+}
+.setup-strip-label {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-sovratitolo);
+  font-weight: var(--peso-forte);
+  letter-spacing: 0.6px;
+}
+.setup-strip-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--spazio-4);
+}
+.setup-strip-step {
+  flex: 1;
+  height: 3px;
+  border-radius: var(--raggio-tondo);
+  background: var(--neutri-filo);
+}
+.setup-strip-step.setup-strip-done {
+  background: var(--accento-base);
+}
+.setup-strip-actions {
+  grid-row: 1;
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
+}
+.shell .setup-strip-actions [hidden] {
+  display: none;
+}

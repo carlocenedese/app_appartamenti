@@ -1,5 +1,8 @@
 import { CORE_VERSION } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
+import { bootView, once } from './boot';
+import type { BootView } from './boot';
+import type { TauriStore } from './tauri-store';
 
 /** The line the window shows: the app name and the version of the calculation engine. */
 export function renderVersion(): string {
@@ -18,77 +21,89 @@ if (typeof document !== 'undefined') {
   if (element !== null) showVersion(element);
 }
 
-// Updates panel, inside the app only (plan 16b): one check at start if the switch is on.
-if (typeof document !== 'undefined' && isTauri()) {
-  void Promise.all([import('./updates'), import('./updates-tauri'), import('./machine-settings')])
-    .then(([updates, tauri, settings]) => {
-      const section = document.createElement('section');
-      section.className = 'updates';
-      document.querySelector('main')?.append(section);
-      return updates.renderUpdatesPanel(section, {
-        settings: settings.tauriSettingsBackend,
-        updater: tauri.tauriUpdateBackend,
-        checkAtStart: true,
-      });
-    })
-    .catch(() => {
-      // Only a fixed message: the error may hold paths.
-      console.error('Pannello degli aggiornamenti non disponibile.');
-    });
-}
-
-// Local demo of the two supply screens (invented data), reached only with #utenze-demo in development builds.
-if (import.meta.env.DEV && typeof document !== 'undefined' && location.hash === '#utenze-demo') {
-  void import('./demo').then((m) => m.showDemo(document.querySelector('main') as HTMLElement));
-}
-
-// The frame of the app with invented data, still being built (R410): reached only with an address
-// that starts with #/ (for example #/home) in development builds.
-if (import.meta.env.DEV && typeof document !== 'undefined' && location.hash.startsWith('#/')) {
-  void import('./shell-demo').then((m) => m.showShellDemo());
-}
-
 const seedFiles = import.meta.glob<unknown>('../../../python/seed-profiles/*.json', {
   eager: true,
   import: 'default',
 });
 
-// First start, still being built: reached only with #primo-avvio in development builds.
-// `#primo-avvio-altra`: «Scegli un'altra cartella» of the Home (plan 85), on the choice of a folder.
-const firstRunHash = ['#primo-avvio', '#primo-avvio-altra'];
-if (
-  import.meta.env.DEV &&
-  typeof document !== 'undefined' &&
-  firstRunHash.includes(location.hash)
-) {
-  const backHome = (): void => {
-    location.hash = '#/home';
-    location.reload();
-  };
-  void Promise.all([
+/**
+ * A part of the app that did not load (a dynamic import, the frame failing to start): one fixed
+ * line instead of a window stuck on «Apro la cartella…» (final review M5).
+ */
+function failed(): void {
+  const line = document.createElement('p');
+  line.setAttribute('role', 'alert');
+  line.textContent = "Non è stato possibile aprire Robin. Chiudi e riapri l'app.";
+  (document.querySelector('main') ?? document.body).replaceChildren(line);
+}
+
+/** The frame in this page, once: a second `onReady` (a double click) mounts nothing more. */
+const mountFrame = once((ready: { store: TauriStore; folder: string; userId: string }): void => {
+  // An address of the frame (a reload of the window) keeps its page.
+  if (!location.hash.startsWith('#/')) history.replaceState(null, '', '#/home');
+  import('./shell-demo').then((m) => m.showShellDemo(import.meta.env.DEV, ready)).catch(failed);
+});
+
+/** The first start into `main`; `other`: «Scegli un'altra cartella» of the Home (plan 85). */
+function mountFirstRun(main: HTMLElement, other: boolean): void {
+  const tauri = isTauri();
+  Promise.all([
     import('./first-run'),
     import('./machine-settings'),
     import('./tauri-store'),
-  ]).then(([firstRun, settings, tauri]) => {
-    const main = document.querySelector('main') as HTMLElement;
-    firstRun.renderFirstRun(main, {
-      settings: settings.tauriSettingsBackend,
-      pickFolder: tauri.pickFolder,
-      openStore: (folder) => new tauri.TauriStore(folder, tauri.tauriFsBackend),
-      // The same files the installer bundles (R83), taken from the repository at build time: no network.
-      seeds: () => Promise.resolve(Object.values(seedFiles)),
-      clock: () => new Date().toISOString(),
-      newId: () => crypto.randomUUID(),
-      schedule: (ms, tick) => {
-        const handle = setInterval(tick, ms);
-        return () => clearInterval(handle);
-      },
-      // Back to the frame, which reads the folder just chosen (plan 85, «Scegli un'altra cartella»).
-      onReady: () => {
-        main.replaceChildren(document.createTextNode('Cartella pronta.'));
-        backHome();
-      },
-      ...(location.hash === '#primo-avvio-altra' ? { otherFolder: { onBack: backHome } } : {}),
-    });
-  });
+    tauri ? import('./updates-tauri') : undefined,
+  ])
+    .then(([firstRun, settings, store, updates]) => {
+      const screen = document.createElement('div');
+      main.replaceChildren(screen);
+      const handle = firstRun.renderFirstRun(screen, {
+        settings: settings.tauriSettingsBackend,
+        pickFolder: store.pickFolder,
+        openStore: (folder) => new store.TauriStore(folder, store.tauriFsBackend),
+        // The same files the installer bundles (R83), taken from the repository at build time: no network.
+        seeds: () => Promise.resolve(Object.values(seedFiles)),
+        clock: () => new Date().toISOString(),
+        newId: () => crypto.randomUUID(),
+        schedule: firstRun.everyInterval,
+        // The frame in this page, on the folder just opened and checked (the presence goes on
+        // there): no reload, so the folder is not read again from the start.
+        onReady: (ready) => {
+          handle.stop();
+          mountFrame(ready);
+        },
+        // «Torna alla cartella di prima»: the saved folder is checked again from the start.
+        ...(other
+          ? {
+              otherFolder: {
+                onBack: () => {
+                  handle.stop();
+                  history.replaceState(null, '', location.pathname);
+                  mountFirstRun(main, false);
+                },
+              },
+            }
+          : {}),
+        ...(updates === undefined ? {} : { updater: updates.tauriUpdateBackend }),
+      });
+    })
+    .catch(failed);
+}
+
+/** Shows `view` (boot.ts); the version line is already there. */
+function mount(view: BootView): void {
+  const main = document.querySelector('main') as HTMLElement;
+  // `import.meta.env.DEV` again, so a release build leaves the demo out.
+  if (import.meta.env.DEV && view === 'utenze-demo') {
+    void import('./demo').then((m) => m.showDemo(main));
+  } else if (view === 'shell') {
+    void import('./shell-demo').then((m) => m.showShellDemo(import.meta.env.DEV));
+  } else if (view === 'first-run' || view === 'first-run-other') {
+    mountFirstRun(main, view === 'first-run-other');
+  }
+}
+
+// The view of this window (plan 97): the installed app opens the first start, which checks the
+// saved folder and opens the frame on it.
+if (typeof document !== 'undefined') {
+  mount(bootView({ dev: import.meta.env.DEV, tauri: isTauri(), hash: location.hash }));
 }

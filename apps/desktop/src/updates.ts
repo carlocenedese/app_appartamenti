@@ -71,6 +71,70 @@ export async function checkForUpdate(
   }
 }
 
+/** The answer of this launch, per updater (one in the app): shared by every panel and the frame. */
+const launches = new WeakMap<UpdateBackend, Promise<CheckResult>>();
+/** Per settings file: whether it was missing when this launch first asked (the very first launch). */
+const firstLaunches = new WeakMap<SettingsBackend, Promise<boolean>>();
+
+/**
+ * Whether this is the very first launch: no settings file when it is first asked, which the first
+ * start does before writing anything. Then nothing checks by itself until the next launch, so the
+ * switch can be seen before the app's only network call (R286); «Controlla ora» still checks.
+ */
+export function noteLaunch(settings: SettingsBackend): Promise<boolean> {
+  let first = firstLaunches.get(settings);
+  if (first === undefined) {
+    // A file that cannot be asked about counts as missing: no network.
+    first = settings
+      .exists()
+      .then(
+        (there) => !there,
+        () => true,
+      )
+      .then((missing) => {
+        // A reload of the window («Scegli un'altra cartella» of the Home) is the same launch: the
+        // mark lives in the window's session, which ends when the app closes (R3-M1).
+        if (missing) session((s) => s.setItem(FIRST_LAUNCH, '1'));
+        return missing || session((s) => s.getItem(FIRST_LAUNCH) === '1') === true;
+      });
+    firstLaunches.set(settings, first);
+  }
+  return first;
+}
+
+const FIRST_LAUNCH = 'robin-primissimo-avvio';
+/** `use` on the window's `sessionStorage`; `undefined` where there is none or it refuses. */
+function session<T>(use: (storage: Storage) => T): T | undefined {
+  try {
+    return use(sessionStorage);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The check at start (plan 16b, plan 97): once per launch, whether the first start or the frame
+ * asks first; the offer stays open. A switch that was off, or a check that failed (Robin opened
+ * before the network), is no answer: the next caller checks.
+ */
+export function checkAtLaunch(
+  settings: SettingsBackend,
+  updater: UpdateBackend,
+): Promise<CheckResult> {
+  const known = launches.get(updater);
+  const ask = (): Promise<CheckResult> =>
+    noteLaunch(settings).then((first) =>
+      first ? { kind: 'off' } : checkForUpdate(settings, updater),
+    );
+  // The first caller's answer is everybody's: never two network calls for the same answer.
+  const next =
+    known === undefined
+      ? ask()
+      : known.then((result) => (result.kind === 'off' || result.kind === 'error' ? ask() : result));
+  launches.set(updater, next);
+  return next;
+}
+
 const TEXT = {
   off: 'Controllo degli aggiornamenti disattivato.',
   checking: 'Controllo in corso…',
@@ -87,7 +151,7 @@ const TEXT = {
 export interface UpdatesPanelInput {
   settings: SettingsBackend;
   updater: UpdateBackend;
-  /** One check as the panel opens (at app start), if the switch is on. */
+  /** The check at start as the panel opens (`checkAtLaunch`: once per launch), if the switch is on. */
   checkAtStart?: boolean;
 }
 
@@ -128,15 +192,21 @@ export async function renderUpdatesPanel(
     if (installButton !== undefined) installButton.disabled = on;
   };
 
-  async function runCheck(): Promise<void> {
-    dropOffer();
+  async function runCheck(atStart = false): Promise<void> {
+    if (!atStart) dropOffer();
     busy(true);
     show(TEXT.checking);
-    const result = await checkForUpdate(settings, updater);
+    const result = atStart
+      ? await checkAtLaunch(settings, updater)
+      : await checkForUpdate(settings, updater);
+    // The newest answer is the one of this launch, for the panels drawn later; a failure is none.
+    if (!atStart && result.kind !== 'error') launches.set(updater, Promise.resolve(result));
+    else if (!atStart) launches.delete(updater);
     busy(false);
     // The switch is read again after the wait: an offer never outlives it.
     if (result.kind === 'off' || !toggle.checked) {
       if (result.kind === 'available') discard(result.update);
+      launches.delete(updater);
       show(TEXT.off);
       return;
     }
@@ -189,7 +259,10 @@ export async function renderUpdatesPanel(
         status.textContent = TEXT.saveError;
         return;
       }
-      if (!on) dropOffer();
+      if (!on) {
+        dropOffer();
+        launches.delete(updater);
+      }
       busy(false);
       if (!on) show(TEXT.off);
       else if (offered === undefined) show('');
@@ -200,5 +273,5 @@ export async function renderUpdatesPanel(
   toggle.checked = on;
   busy(false);
   show(on ? '' : TEXT.off);
-  if (on && input.checkAtStart === true) await runCheck();
+  if (on && input.checkAtStart === true && !(await noteLaunch(settings))) await runCheck(true);
 }

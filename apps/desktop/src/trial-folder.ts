@@ -114,8 +114,11 @@ function reading(
   });
 }
 
-/** A new folder in memory, with the invented data in it. Nothing is read or matched yet. */
-export async function openTrialFolder(): Promise<TrialFolder> {
+/**
+ * A new folder in memory, with the invented data in it. Nothing is read or matched yet. `empty`:
+ * the group only, as «Inizia da zero» makes it (to try its steps, plan 97 Task 4).
+ */
+export async function openTrialFolder(empty = false): Promise<TrialFolder> {
   const fs = new MemoryFs();
   fs.dirs.add(ROOT);
   const store = new TauriStore(ROOT, fs);
@@ -132,6 +135,20 @@ export async function openTrialFolder(): Promise<TrialFolder> {
     clock,
     newId,
   );
+  const readings = new Map<string, ExtractionResult>();
+  const folder: TrialFolder = {
+    store,
+    userId: USER,
+    readPdf: (input) => {
+      const read = readings.get(input.pdf);
+      return read === undefined
+        ? Promise.reject(new Error('No reading for this file'))
+        : Promise.resolve(read);
+    },
+    clock,
+    newId,
+  };
+  if (empty) return folder;
   // Each record as the core would accept it from a folder: a mistake here stops the page.
   const put = async (kind: string, value: Loose): Promise<void> => {
     const parsed = recordSchemas[kind as RecordKind].parse({ v: 1, rev: 1, ...value }) as Loose;
@@ -262,7 +279,6 @@ export async function openTrialFolder(): Promise<TrialFolder> {
 
   // Two invented PDFs in «Da_smistare», with what the reader would say of each.
   const inbox = `${ROOT}/${apartmentFolder(nameOf(records, FLAT))}/Da_smistare`;
-  const readings = new Map<string, ExtractionResult>();
   const pdf = async (
     name: string,
     over: Record<string, unknown>,
@@ -311,18 +327,7 @@ export async function openTrialFolder(): Promise<TrialFolder> {
     },
   );
 
-  return {
-    store,
-    userId: USER,
-    readPdf: (input) => {
-      const read = readings.get(input.pdf);
-      return read === undefined
-        ? Promise.reject(new Error('No reading for this file'))
-        : Promise.resolve(read);
-    },
-    clock,
-    newId,
-  };
+  return folder;
 }
 
 const nameOf = (records: Record<string, { id: string }[]>, apartmentId: string): string =>

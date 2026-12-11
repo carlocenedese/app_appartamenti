@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MachineSettings, SettingsBackend } from '../src/machine-settings';
-import { checkForUpdate, renderUpdatesPanel, updatesOn } from '../src/updates';
+import {
+  checkAtLaunch,
+  checkForUpdate,
+  noteLaunch,
+  renderUpdatesPanel,
+  updatesOn,
+} from '../src/updates';
 import type { UpdateBackend } from '../src/updates';
 
 let saved: string | undefined;
@@ -51,6 +57,8 @@ const toggle = () => {
 };
 
 beforeEach(() => {
+  // A new window for each test: the mark of the very first launch is not carried over (R3-M1).
+  sessionStorage.clear();
   // The first start has written the settings file, without the switch.
   saved = '{}';
   close.mockReset().mockResolvedValue(undefined);
@@ -248,5 +256,121 @@ describe('renderUpdatesPanel', () => {
     expect(stored().checkUpdates).toBe(true);
     expect(buttonNamed('Controlla ora')?.disabled).toBe(false);
     expect(updater.check).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('checkAtLaunch', () => {
+  it('checks once per launch for every panel and the frame, and keeps the offer open', async () => {
+    const updater = fakeUpdater({ version: '0.2.0', currentVersion: '0.1.0' });
+    const [first, second] = await Promise.all([
+      checkAtLaunch(settings, updater),
+      checkAtLaunch(settings, updater),
+    ]);
+    expect(first.kind).toBe('available');
+    expect(second).toBe(first);
+    expect(updater.check).toHaveBeenCalledOnce();
+    // Two panels at start (the first start, then Impostazioni): the same offer, no new call.
+    await renderUpdatesPanel(root, { settings, updater, checkAtStart: true });
+    const other = document.createElement('section');
+    await renderUpdatesPanel(other, { settings, updater, checkAtStart: true });
+    expect(status()).toContain('0.2.0');
+    expect(other.textContent).toContain('Installa e riavvia');
+    expect(updater.check).toHaveBeenCalledOnce();
+    expect(close).not.toHaveBeenCalled();
+    // «Controlla ora» replaces the offer (the old one is closed) for every later panel too.
+    click('Controlla ora');
+    await flush();
+    expect(updater.check).toHaveBeenCalledTimes(2);
+    expect(close).toHaveBeenCalledOnce();
+    const third = document.createElement('section');
+    await renderUpdatesPanel(third, { settings, updater, checkAtStart: true });
+    expect(third.textContent).toContain('Installa e riavvia');
+    expect(updater.check).toHaveBeenCalledTimes(2);
+  });
+
+  it('the very first launch (no settings file at boot) never checks by itself (R286)', async () => {
+    let file: string | undefined;
+    const fresh: SettingsBackend = {
+      exists: () => Promise.resolve(file !== undefined),
+      readText: () =>
+        file === undefined ? Promise.reject(new Error('missing')) : Promise.resolve(file),
+      writeText: (text) => {
+        file = text;
+        return Promise.resolve();
+      },
+    };
+    expect(await noteLaunch(fresh)).toBe(true);
+    // The first start writes the file; the switch is on from now on, but not in this launch.
+    file = '{}';
+    const updater = fakeUpdater({ version: '0.2.0', currentVersion: '0.1.0' });
+    expect(await checkAtLaunch(fresh, updater)).toEqual({ kind: 'off' });
+    await renderUpdatesPanel(root, { settings: fresh, updater, checkAtStart: true });
+    expect(updater.check).not.toHaveBeenCalled();
+    expect(toggle().checked).toBe(true);
+    expect(status()).toBe('');
+    click('Controlla ora');
+    await flush();
+    expect(updater.check).toHaveBeenCalledOnce();
+  });
+
+  it('a reload of the window in the very first launch checks nothing by itself either (R3-M1)', async () => {
+    let file: string | undefined;
+    const backend = (): SettingsBackend => ({
+      exists: () => Promise.resolve(file !== undefined),
+      readText: () =>
+        file === undefined ? Promise.reject(new Error('missing')) : Promise.resolve(file),
+      writeText: (text) => {
+        file = text;
+        return Promise.resolve();
+      },
+    });
+    expect(await noteLaunch(backend())).toBe(true);
+    file = '{}';
+    // «Scegli un'altra cartella» of the Home reloads the page: the modules start again, with a
+    // settings file that is there now. Still the same launch.
+    const reloaded = backend();
+    const updater = fakeUpdater({ version: '0.2.0', currentVersion: '0.1.0' });
+    expect(await noteLaunch(reloaded)).toBe(true);
+    expect(await checkAtLaunch(reloaded, updater)).toEqual({ kind: 'off' });
+    expect(updater.check).not.toHaveBeenCalled();
+    // A new launch (a new window): the file is there, the check runs.
+    sessionStorage.clear();
+    const next = backend();
+    expect(await noteLaunch(next)).toBe(false);
+  });
+
+  it('an error is no answer either: the next panel asks again', async () => {
+    let fail = true;
+    const updater: UpdateBackend = {
+      check: vi.fn(() =>
+        fail
+          ? Promise.reject(new Error('offline'))
+          : Promise.resolve({ version: '0.2.0', currentVersion: '0.1.0', install, close }),
+      ),
+      restart,
+    };
+    expect((await checkAtLaunch(settings, updater)).kind).toBe('error');
+    fail = false;
+    expect((await checkAtLaunch(settings, updater)).kind).toBe('available');
+    // A failed «Controlla ora» does not stand for the launch: the next panel asks again.
+    await renderUpdatesPanel(root, { settings, updater, checkAtStart: true });
+    fail = true;
+    click('Controlla ora');
+    await flush();
+    fail = false;
+    const later = document.createElement('section');
+    await renderUpdatesPanel(later, { settings, updater, checkAtStart: true });
+    expect(later.textContent).toContain('Installa e riavvia');
+    expect(updater.check).toHaveBeenCalledTimes(4);
+  });
+
+  it('a switch that was off is no answer: once it is on, the launch checks', async () => {
+    save({ checkUpdates: false });
+    const updater = fakeUpdater(null);
+    expect(await checkAtLaunch(settings, updater)).toEqual({ kind: 'off' });
+    save({});
+    expect(await checkAtLaunch(settings, updater)).toEqual({ kind: 'none' });
+    expect(await checkAtLaunch(settings, updater)).toEqual({ kind: 'none' });
+    expect(updater.check).toHaveBeenCalledOnce();
   });
 });

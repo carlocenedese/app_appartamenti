@@ -82,6 +82,8 @@
   --grafico-condominio: #475569;
   --grafico-imposte: #94a3b8;
   --grafico-straordinarie: #cbd5e1;
+  /* The illustrations of the welcome keep their colours in both themes (REGOLE §2): light ground. */
+  --illustrazione-fondo: #ffffff;
 
   --spazio-2: 2px;
   --spazio-4: 4px;
@@ -204,6 +206,7 @@
   --grafico-condominio: #94a3b8;
   --grafico-imposte: #475569;
   --grafico-straordinarie: #334155;
+  --illustrazione-fondo: #ffffff;
 }
 
 :root[data-theme='light'] {

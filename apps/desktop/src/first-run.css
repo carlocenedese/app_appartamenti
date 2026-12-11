@@ -1,0 +1,369 @@
+/*
+ * First start (Figma 01a–01c, plan 97): a card centred on `neutri/fondo`, 440 wide inside its
+ * padding. The root is also `.shell`, so the components of the frame apply as they are (buttons
+ * in home.css, fields in review.css, band notices in folder-status.css); this sheet gives it its
+ * own layout and the parts only the first start has: the steps bar, the folder row, the people.
+ * Every rule is under `.first-run`: this sheet stays loaded once the frame is mounted, and the
+ * frame has classes of the same names (`.steps`, `.step` of «Conguaglio» and «Nuovo appartamento»).
+ */
+.shell.first-run {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spazio-16);
+  height: auto;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: var(--spazio-32) var(--spazio-16);
+}
+.first-run .first-run-card,
+.first-run .updates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-16);
+  width: 440px;
+  padding: var(--spazio-32) var(--spazio-40);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-grande);
+  background: var(--neutri-superficie);
+}
+.first-run .opening {
+  color: var(--testo-secondario);
+}
+
+.first-run .first-run-head {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+.first-run .first-run-head .symbol {
+  width: 40px;
+  height: 40px;
+}
+.first-run .first-run-titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+/* The title takes the focus at each change of screen to lead the keyboard, as `main` does (R431). */
+.first-run h2:focus-visible {
+  outline: none;
+}
+.first-run .first-run-subtitle {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-etichetta);
+}
+
+/* Steps bar: «PASSO x DI y · …» over one segment per step, the ones reached in indigo. */
+.first-run .steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-8);
+}
+.first-run .steps-label {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-sovratitolo);
+  font-weight: var(--peso-forte);
+  letter-spacing: 0.6px;
+}
+.first-run .steps-bar {
+  display: flex;
+  gap: var(--spazio-4);
+}
+.first-run .step {
+  flex: 1;
+  height: 3px;
+  border-radius: var(--raggio-tondo);
+  background: var(--neutri-filo);
+}
+.first-run .step-done {
+  background: var(--accento-base);
+}
+
+/* The folder: where it is, and «Scegli» or «Cambia» on the right. */
+.first-run .folder-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
+  padding: var(--spazio-8) var(--spazio-8) var(--spazio-8) var(--spazio-12);
+  border-radius: var(--raggio-medio);
+  background: var(--neutri-incavo);
+}
+.first-run .icon-folder {
+  --icon: url('./assets/folder.svg');
+  width: 16px;
+  height: 16px;
+  color: var(--testo-secondario);
+}
+.first-run .folder-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell.first-run .folder-pick {
+  background: var(--neutri-superficie);
+  color: var(--testo-primario);
+  box-shadow: var(--ombra-piccola);
+}
+.first-run .folder-notices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spazio-12);
+}
+.first-run .folder-notices:empty {
+  display: none;
+}
+.first-run .folder-notices .banner {
+  align-self: stretch;
+}
+.first-run .banner-message {
+  font-size: var(--tipo-etichetta);
+  line-height: 1.4;
+}
+.first-run ul.banner-files {
+  margin: 0;
+  padding-left: var(--spazio-20);
+  overflow-wrap: anywhere;
+}
+
+/* «Chi sei?»: one row per person, the chosen one in indigo with the tick. */
+.first-run .people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-8);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.first-run .person {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+  min-height: var(--pulsante-altezza);
+  padding: var(--spazio-8) var(--spazio-12);
+  box-sizing: border-box;
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-medio);
+  cursor: pointer;
+}
+.first-run .person:hover {
+  border-color: var(--neutri-filo-forte);
+}
+.first-run .person:has(:checked) {
+  border-color: var(--accento-base);
+  background: var(--secondario-tenue);
+}
+.first-run .person:has(:focus-visible) {
+  outline: 2px solid var(--fuoco);
+  outline-offset: 2px;
+}
+.first-run .person .avatar {
+  width: 28px;
+  height: 28px;
+  background: var(--secondario-tenue);
+  font-size: var(--tipo-piccolo);
+}
+.first-run .person:has(:checked) .avatar {
+  background: var(--neutri-superficie);
+}
+.first-run .person-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.first-run .person-name {
+  font-size: var(--tipo-etichetta);
+  font-weight: var(--peso-forte);
+}
+.first-run .person-last {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}
+.first-run .person-plus {
+  width: 28px;
+  text-align: center;
+  color: var(--testo-collegamento);
+  font-size: var(--tipo-titolo-2);
+}
+.first-run .person:has(input[value='']) .person-name {
+  color: var(--testo-collegamento);
+  font-weight: var(--peso-normale);
+}
+.first-run .icon-check {
+  --icon: url('./assets/check.svg');
+  width: 16px;
+  height: 16px;
+  color: var(--accento-base);
+  visibility: hidden;
+}
+.first-run .person:has(:checked) .icon-check {
+  visibility: visible;
+}
+
+.first-run .first-run-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spazio-12);
+}
+.first-run .first-run-wide {
+  width: 100%;
+}
+.first-run .first-run-footer {
+  text-align: center;
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}
+/* `.field` is a flex box (review.css): the name field of «Chi sei?» hides only with this. */
+.first-run [hidden],
+.first-run .first-run-footer:empty,
+.first-run .presence:empty {
+  display: none;
+}
+.first-run .link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--testo-collegamento);
+  font: inherit;
+  cursor: pointer;
+}
+.first-run .link:hover {
+  text-decoration: underline;
+}
+
+/* The welcome (01-1…01-5): a wider card, centred, the illustration on its own light ground. */
+.first-run .first-run-card:has(.welcome-art) {
+  width: 480px;
+  align-items: center;
+  text-align: center;
+}
+.first-run .welcome-art {
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+  border-radius: var(--raggio-grande);
+  background: var(--illustrazione-fondo);
+}
+.first-run .welcome-art img {
+  display: block;
+  width: 100%;
+  max-width: 400px;
+  height: auto;
+}
+.shell.first-run .welcome-art + h2 {
+  font-size: var(--tipo-titolo-3);
+}
+.first-run .welcome-text {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-etichetta);
+  line-height: 1.5;
+}
+.first-run .welcome-dots {
+  display: flex;
+  gap: var(--spazio-4);
+}
+.first-run .welcome-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--raggio-tondo);
+  background: var(--neutri-filo-forte);
+}
+.first-run .welcome-dot-on {
+  width: 16px;
+  background: var(--accento-base);
+}
+.first-run .welcome-nav {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--pulsante-altezza);
+}
+.first-run .welcome-nav-end {
+  display: flex;
+  gap: var(--spazio-12);
+}
+.first-run .welcome-choices {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spazio-12);
+}
+.first-run .welcome-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-6);
+}
+.first-run .welcome-choice-note {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+
+/* «Robin è pronto» (01d): one grouped list, the summary first, then the rows of the Home. */
+.first-run .ready-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+  padding: var(--spazio-12) var(--spazio-16);
+  font-size: var(--tipo-etichetta);
+}
+.shell.first-run button.ready-row {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--tipo-etichetta);
+  text-align: left;
+  cursor: pointer;
+}
+/* The button reset above outweighs `.shell .list-row:hover` (home.css): the hover of the Home again. */
+.shell.first-run button.ready-row:hover {
+  background: var(--neutri-incavo);
+}
+.first-run .ready-text {
+  flex: 1;
+  min-width: 0;
+}
+.first-run .first-run-note {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}
+
+/* The updates panel under the card: a card too, its plain buttons in the look of the frame's. */
+.shell.first-run .updates h2 {
+  font-size: var(--tipo-titolo-2);
+}
+.first-run .updates label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spazio-8);
+}
+.first-run .updates p:empty {
+  display: none;
+}
+.first-run .updates button {
+  height: var(--pulsante-altezza-piccolo);
+  margin-right: var(--spazio-8);
+  padding: 0 var(--spazio-16);
+  border: 0;
+  border-radius: var(--raggio-pulsante);
+  background: var(--secondario-tenue);
+  color: var(--testo-collegamento);
+  font: inherit;
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+.first-run .updates button.primary {
+  background: var(--accento-base);
+  color: var(--accento-su);
+}
+.first-run .updates button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}

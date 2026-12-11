@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { commitChange, isoDate, loadDashboard, recordPath, writeRecord } from '../src/index';
+import {
+  commitChange,
+  groupCounts,
+  historyFrom,
+  isoDate,
+  loadDashboard,
+  recordPath,
+  setupCounts,
+  writeRecord,
+} from '../src/index';
 import type { RecordKind } from '../src/index';
 import { fixtureRecords } from './helpers/excel-fixture';
 import type { StoreRecords } from './helpers/excel-fixture';
@@ -386,5 +395,138 @@ describe('F9 a: a stay without end past its contract (user1, 19 Nov 2026)', () =
       monthlyForfait: 3000,
     });
     expect(await count('2026-09-15')).toBe(1);
+  });
+});
+
+describe('groupCounts', () => {
+  it('counts the live apartments, and the tenants living there now or due to move in', async () => {
+    const s = await store();
+    const put = (kind: string, record: { id: string } & Record<string, unknown>) =>
+      s.writeJsonAtomic(recordPath(kind, record.id), record);
+    const today = isoDate('2026-11-13');
+    const stay = (id: string, tenantId: string, from: string, extra = {}) => ({
+      ...base,
+      id,
+      apartmentId: 'apt-1',
+      tenantId,
+      from,
+      monthlyRent: 40000,
+      monthlyForfait: 5000,
+      ...extra,
+    });
+    for (const id of ['t-1', 't-2', 't-3', 't-4', 't-5', 't-6'])
+      await put('tenant', { ...base, id, name: `Inquilino ${id}` });
+    // Two stays of the same tenant count once; one ending this month still counts.
+    await put('tenancy', stay('s-1', 't-1', '2025-10', { to: '2026-03' }));
+    await put('tenancy', stay('s-2', 't-1', '2026-04'));
+    await put('tenancy', stay('s-3', 't-2', '2025-10', { to: '2026-11' }));
+    // Due to move in next month: counted.
+    await put('tenancy', stay('s-4', 't-3', '2026-12'));
+    // Left last month, or a stay deleted: not counted.
+    await put('tenancy', stay('s-5', 't-4', '2025-10', { to: '2026-10' }));
+    await put('tenancy', stay('s-6', 't-5', '2025-10', { deleted: true }));
+    // A stay in a deleted apartment: not counted. `t-6` has no stay at all.
+    await put('apartment', { ...apartment('apt-9'), deleted: true });
+    await put('tenancy', stay('s-7', 't-6', '2025-10', { apartmentId: 'apt-9' }));
+    expect(await groupCounts(s, today)).toEqual({ apartments: 2, tenants: 3 });
+    expect(await groupCounts(new MemoryStore(), today)).toEqual({ apartments: 0, tenants: 0 });
+  });
+});
+
+describe('setupCounts', () => {
+  it('the counts of groupCounts, and the live movements and bills (plan 97, steps 2–5)', async () => {
+    const s = await store();
+    const today = isoDate('2026-11-13');
+    // A bill deleted is no bill: the step of the bills would close on nothing.
+    await s.writeJsonAtomic(recordPath('bill', 'bill-gone'), {
+      ...((await s.readJson(recordPath('bill', 'bill-2'))) as object),
+      id: 'bill-gone',
+      deleted: true,
+    });
+    expect(await setupCounts(s, today)).toEqual({
+      ...(await groupCounts(s, today)),
+      movements: 3,
+      bills: 1,
+    });
+    expect(await setupCounts(new MemoryStore(), today)).toEqual({
+      apartments: 0,
+      tenants: 0,
+      movements: 0,
+      bills: 0,
+    });
+  });
+});
+
+describe('historyFrom', () => {
+  it('the lease year of the earliest month started, over contracts and imported annualità', async () => {
+    const s = new MemoryStore();
+    const put = (kind: string, record: { id: string } & Record<string, unknown>) =>
+      s.writeJsonAtomic(recordPath(kind, record.id), record);
+    const today = isoDate('2026-11-13');
+    expect(await historyFrom(s, today)).toBeUndefined();
+    await put('apartment', apartment('apt-1'));
+    await put('apartment', { ...apartment('apt-2'), annualitaStart: { month: 1, day: 1 } });
+    await put('apartment', { ...apartment('apt-3'), deleted: true });
+    const contract = (id: string, apartmentId: string, start: string, extra = {}) => ({
+      ...base,
+      id,
+      apartmentId,
+      type: '1+1',
+      start,
+      end: '2030-09',
+      settlement: 'trimestrale',
+      ...extra,
+    });
+    // Not started yet: no history.
+    await put('contract', contract('c-future', 'apt-1', '2026-12'));
+    expect(await historyFrom(s, today)).toBeUndefined();
+    // September 2025 is in the lease year 2024-25 of an October start, whatever the settlement.
+    await put('contract', contract('c-1', 'apt-1', '2025-09'));
+    expect(await historyFrom(s, today)).toBe('2024-25');
+    // Earlier, in an apartment of calendar years: its own start names the lease year.
+    await put('contract', contract('c-2', 'apt-2', '2024-03', { settlement: 'intero-contratto' }));
+    expect(await historyFrom(s, today)).toBe('2024-25');
+    await put('contract', contract('c-3', 'apt-2', '2023-08', { settlement: 'annuale' }));
+    expect(await historyFrom(s, today)).toBe('2023-24');
+    // Deleted records, and those of a deleted apartment, are not history.
+    await put('contract', contract('c-old', 'apt-1', '2019-10', { deleted: true }));
+    await put('contract', contract('c-gone', 'apt-3', '2018-10'));
+    expect(await historyFrom(s, today)).toBe('2023-24');
+    // An annualità imported from an old Excel (plan 95) is history too.
+    await put('pastAnnualita', {
+      ...base,
+      id: 'pa-1',
+      apartmentId: 'apt-1',
+      label: '2022-23',
+      from: '2022-10',
+      to: '2023-09',
+      bills: [],
+      settlements: [],
+    });
+    expect(await historyFrom(s, today)).toBe('2022-23');
+    // An imported year names itself: bills of August 2021 in the file of «2021-22» do not make it
+    // «2020-21» (the Storico shows «2021-22»). A label that is no lease year falls back to `from`.
+    await put('pastAnnualita', {
+      ...base,
+      id: 'pa-2',
+      apartmentId: 'apt-1',
+      label: '2021-22',
+      from: '2021-08',
+      to: '2022-09',
+      bills: [],
+      settlements: [],
+    });
+    expect(await historyFrom(s, today)).toBe('2021-22');
+    await put('pastAnnualita', {
+      ...base,
+      id: 'pa-3',
+      apartmentId: 'apt-1',
+      label: 'Anno vecchio',
+      from: '2020-11',
+      to: '2021-07',
+      bills: [],
+      settlements: [],
+    });
+    expect(await historyFrom(s, today)).toBe('2020-21');
   });
 });

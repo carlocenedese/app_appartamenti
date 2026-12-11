@@ -15,30 +15,31 @@ Nel codice non si scrive mai un colore, una distanza o un raggio a mano: si usa 
 
 ### Colori (chiaro | scuro)
 
-| Token                                        | Chiaro                            | Scuro                             | Uso                                                         |
-| -------------------------------------------- | --------------------------------- | --------------------------------- | ----------------------------------------------------------- |
-| `neutri/fondo`                               | `#F5F6F8`                         | `#0B1220`                         | fondo della pagina                                          |
-| `neutri/superficie`                          | `#FFFFFF`                         | `#141C2E`                         | card, tabelle, campi, finestre                              |
-| `neutri/incavo`                              | `#F0F2F5`                         | `#1A2438`                         | intestazione di tabella, riga del totale, avviso neutro     |
-| `neutri/filo`                                | `#E4E7EC`                         | `#243049`                         | bordi e separatori                                          |
-| `neutri/filo-forte`                          | `#C9CED8`                         | `#3A4868`                         | bordo dei campi e dei pulsanti a contorno                   |
-| `testo/primario`                             | `#101828`                         | `#E6E9F0`                         | testo                                                       |
-| `testo/secondario`                           | `#556070`                         | `#9BA5B8`                         | testo di aiuto, intestazioni di colonna, icone delle azioni |
-| `testo/collegamento`                         | `#4338CA`                         | `#A5ABFF`                         | collegamenti, pulsanti Testo e Secondario                   |
-| `accento/base` · `sopra` · `premuto`         | `#4338CA` · `#3B31B2` · `#3730A3` | `#8E95FF` · `#9CA2FF` · `#A9AEFF` | pulsante Primario                                           |
-| `accento/su`                                 | `#FFFFFF`                         | `#0B1220`                         | testo e icona sul Primario                                  |
-| `secondario/tenue` · `tenue-sopra`           | `#E3E4F6` · `#E6E7F7`             | `#1A2440` · `#172038`             | fondo del pulsante Secondario                               |
-| `barra/fondo`                                | `#E9EAF7`                         | `#070C16`                         | barra laterale                                              |
-| `barra/attiva` · `attiva-testo`              | `#D9DBF3` · `#3730A3`             | `#1A2440` · `#FFFFFF`             | voce attiva                                                 |
-| `barra/contatore` · `su-contatore`           | `#4338CA` · `#FFFFFF`             | `#8E95FF` · `#0B1220`             | pallino col numero                                          |
-| `avviso/fondo` · `testo`                     | `#101828` · `#FFFFFF`             | `#E6E9F0` · `#0B1220`             | messaggio a comparsa                                        |
-| `pericolo/base` · `sopra` · `su`             | `#C4271F` · `#AC221B` · `#FFFFFF` | `#F0635A` · `#F2766E` · `#0B1220` | pulsante Pericolo                                           |
-| `stato/in-regola/testo` · `pieno` · `fondo`  | `#16653F` · `#1F8A54` · `#E7F4EC` | `#7BD3A2` · `#4CC38A` · `#12301F` | verde                                                       |
-| `stato/da-fare/testo` · `pieno` · `fondo`    | `#7A4B00` · `#C98500` · `#FBF0D9` | `#F2C66D` · `#E6B24A` · `#332811` | giallo                                                      |
-| `stato/in-ritardo/testo` · `pieno` · `fondo` | `#A3201A` · `#C4271F` · `#FBE7E5` | `#FF8A80` · `#F0635A` · `#3A1917` | rosso                                                       |
-| `stato/rimborso/testo` · `pieno` · `fondo`   | `#3F4A5C` · `#56627A` · `#ECEEF2` | `#B7C2D6` · `#8E9BB5` · `#1F283A` | grigio-blu                                                  |
-| `fuoco`                                      | `#4338CA`                         | `#A5ABFF`                         | anello del fuoco da tastiera                                |
-| `simbolo/inchiostro` · `accento`             | `#4338CA` · `#E05A38`             | `#8E95FF` · `#C43917`             | pettirosso                                                  |
+| Token                                        | Chiaro                            | Scuro                             | Uso                                                           |
+| -------------------------------------------- | --------------------------------- | --------------------------------- | ------------------------------------------------------------- |
+| `neutri/fondo`                               | `#F5F6F8`                         | `#0B1220`                         | fondo della pagina                                            |
+| `neutri/superficie`                          | `#FFFFFF`                         | `#141C2E`                         | card, tabelle, campi, finestre                                |
+| `neutri/incavo`                              | `#F0F2F5`                         | `#1A2438`                         | intestazione di tabella, riga del totale, avviso neutro       |
+| `neutri/filo`                                | `#E4E7EC`                         | `#243049`                         | bordi e separatori                                            |
+| `neutri/filo-forte`                          | `#C9CED8`                         | `#3A4868`                         | bordo dei campi e dei pulsanti a contorno                     |
+| `testo/primario`                             | `#101828`                         | `#E6E9F0`                         | testo                                                         |
+| `testo/secondario`                           | `#556070`                         | `#9BA5B8`                         | testo di aiuto, intestazioni di colonna, icone delle azioni   |
+| `testo/collegamento`                         | `#4338CA`                         | `#A5ABFF`                         | collegamenti, pulsanti Testo e Secondario                     |
+| `accento/base` · `sopra` · `premuto`         | `#4338CA` · `#3B31B2` · `#3730A3` | `#8E95FF` · `#9CA2FF` · `#A9AEFF` | pulsante Primario                                             |
+| `accento/su`                                 | `#FFFFFF`                         | `#0B1220`                         | testo e icona sul Primario                                    |
+| `secondario/tenue` · `tenue-sopra`           | `#E3E4F6` · `#E6E7F7`             | `#1A2440` · `#172038`             | fondo del pulsante Secondario                                 |
+| `barra/fondo`                                | `#E9EAF7`                         | `#070C16`                         | barra laterale                                                |
+| `barra/attiva` · `attiva-testo`              | `#D9DBF3` · `#3730A3`             | `#1A2440` · `#FFFFFF`             | voce attiva                                                   |
+| `barra/contatore` · `su-contatore`           | `#4338CA` · `#FFFFFF`             | `#8E95FF` · `#0B1220`             | pallino col numero                                            |
+| `avviso/fondo` · `testo`                     | `#101828` · `#FFFFFF`             | `#E6E9F0` · `#0B1220`             | messaggio a comparsa                                          |
+| `pericolo/base` · `sopra` · `su`             | `#C4271F` · `#AC221B` · `#FFFFFF` | `#F0635A` · `#F2766E` · `#0B1220` | pulsante Pericolo                                             |
+| `stato/in-regola/testo` · `pieno` · `fondo`  | `#16653F` · `#1F8A54` · `#E7F4EC` | `#7BD3A2` · `#4CC38A` · `#12301F` | verde                                                         |
+| `stato/da-fare/testo` · `pieno` · `fondo`    | `#7A4B00` · `#C98500` · `#FBF0D9` | `#F2C66D` · `#E6B24A` · `#332811` | giallo                                                        |
+| `stato/in-ritardo/testo` · `pieno` · `fondo` | `#A3201A` · `#C4271F` · `#FBE7E5` | `#FF8A80` · `#F0635A` · `#3A1917` | rosso                                                         |
+| `stato/rimborso/testo` · `pieno` · `fondo`   | `#3F4A5C` · `#56627A` · `#ECEEF2` | `#B7C2D6` · `#8E9BB5` · `#1F283A` | grigio-blu                                                    |
+| `fuoco`                                      | `#4338CA`                         | `#A5ABFF`                         | anello del fuoco da tastiera                                  |
+| `simbolo/inchiostro` · `accento`             | `#4338CA` · `#E05A38`             | `#8E95FF` · `#C43917`             | pettirosso                                                    |
+| `illustrazione/fondo`                        | `#FFFFFF`                         | `#FFFFFF`                         | fondo delle illustrazioni del benvenuto (uguale nei due temi) |
 
 Categorie (tondo con icona: fondo | segno):
 
@@ -172,7 +173,7 @@ Una forma per significato, mai il colore da solo, e lo stesso significato in tut
 ### Percorsi a passi
 
 - Con la barra dei passi (subentro 14, nuovo appartamento 20): niente «Passo x di y» scritto. Passando il mouse su un passo compare cosa succede lì (componente «Suggerimento passo · subentro»). Si va avanti e indietro con due pulsanti icona grandi: ‹ a contorno a sinistra, › primario a destra, senza barra dietro. Al primo passo la freccia indietro non c'è.
-- Senza barra dei passi (primo avvio 01a–01c): «Passo x di y» scritto e pulsanti «Indietro» e «Avanti» a parole. Il benvenuto (01-1…01-5) ha i pallini, «Salta», «Indietro» e «Avanti».
+- Primo avvio 01a–01c (piano 97, R525): «PASSO x DI y · NOME» scritto sopra una barra a segmenti (uno per passo, indaco quelli raggiunti, nascosta ai lettori di schermo perché il testo dice già tutto) e pulsanti «Indietro» e «Avanti» a parole. Il benvenuto (01-1…01-5) ha i pallini, «Salta», «Indietro» e «Avanti».
 - «Salva ed esci» sta in alto a destra: un percorso interrotto si riprende dallo stesso passo.
 
 ### Sezioni che si aprono
@@ -190,7 +191,7 @@ Le cose vecchie stanno chiuse: nell'Excel (13) le versioni precedenti sono nella
 
 ## 6. Accessibilità e tastiera
 
-- Tutto si raggiunge e si usa da tastiera, nell'ordine in cui si legge. L'anello del fuoco non si toglie mai dai comandi. Sola eccezione: `main`, che prende il fuoco dopo un cambio di pagina perché la tastiera continui da lì, non lo mostra (non è un comando; R431).
+- Tutto si raggiunge e si usa da tastiera, nell'ordine in cui si legge. L'anello del fuoco non si toglie mai dai comandi. Sole eccezioni: `main`, che prende il fuoco dopo un cambio di pagina perché la tastiera continui da lì, non lo mostra (non è un comando; R431); allo stesso modo il titolo di ogni schermata del primo avvio (R525).
 - Bersagli di almeno 32 px nelle righe e 44 px per le azioni principali.
 - Suggerimenti e legende compaiono anche col fuoco da tastiera, non solo col mouse, e si chiudono con Esc.
 - Finestre e pannelli: il fuoco entra all'apertura, resta dentro e torna al punto di partenza alla chiusura; Esc chiude.

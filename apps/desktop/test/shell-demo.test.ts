@@ -1,0 +1,551 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { commitChange, createUser, createWorkspace, recordPath } from '@bollette/core';
+import { TauriStore } from '../src/tauri-store';
+import { MemoryFs } from './helpers/memory-fs';
+
+// The frame inside the app (plan 97): the folder, the settings and the updater are in memory.
+const hoisted = vi.hoisted(() => ({
+  /** The reading of Da_smistare at start, when a test holds it; the real one otherwise. */
+  inbox: undefined as (() => Promise<unknown>) | undefined,
+  /** The Home data stop loading (a folder detached), from the next reading on. */
+  homeFails: false,
+  tauri: false,
+  saved: undefined as string | undefined,
+  fs: undefined as unknown,
+  check: (): Promise<unknown> => Promise.resolve(null),
+}));
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
+  isTauri: () => hoisted.tauri,
+  invoke: () => Promise.reject(new Error('no Tauri in the tests')),
+}));
+vi.mock('../src/machine-settings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/machine-settings')>()),
+  tauriSettingsBackend: {
+    exists: () => Promise.resolve(hoisted.saved !== undefined),
+    readText: () =>
+      hoisted.saved === undefined
+        ? Promise.reject(new Error('missing'))
+        : Promise.resolve(hoisted.saved),
+    writeText: (text: string) => {
+      hoisted.saved = text;
+      return Promise.resolve();
+    },
+  },
+}));
+vi.mock('../src/tauri-store', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/tauri-store')>();
+  // The real class on the folder in memory of each test.
+  return {
+    ...real,
+    tauriFsBackend: new Proxy(
+      {},
+      { get: (_, key) => Reflect.get(hoisted.fs as object, key, hoisted.fs) },
+    ),
+  };
+});
+vi.mock('../src/inbox', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/inbox')>();
+  return {
+    ...real,
+    readInbox: (input: Parameters<typeof real.readInbox>[0]) =>
+      hoisted.inbox === undefined ? real.readInbox(input) : hoisted.inbox(),
+  };
+});
+vi.mock('../src/home-data', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/home-data')>();
+  return {
+    ...real,
+    loadHomeData: (...args: Parameters<typeof real.loadHomeData>) =>
+      hoisted.homeFails ? Promise.resolve({ status: 'unreachable' }) : real.loadHomeData(...args),
+  };
+});
+vi.mock('../src/pdf-view', () => ({
+  pdfJsRenderer: { render: () => Promise.resolve({ pages: 1 }) },
+}));
+vi.mock('../src/updates-tauri', () => ({
+  tauriUpdateBackend: { check: () => hoisted.check(), restart: () => Promise.resolve() },
+}));
+
+// A new launch per test (the answer of the update check at start is kept for the launch).
+let showShellDemo: typeof import('../src/shell-demo').showShellDemo;
+
+const ROOT = '/Dropbox/Gruppo';
+let fs: MemoryFs;
+
+/** The group in ROOT with the user u-1 «Mario». */
+async function group(): Promise<void> {
+  let n = 0;
+  await createWorkspace(
+    new TauriStore(ROOT, fs),
+    { workspaceId: 'ws-1', name: 'Gruppo', user: { id: 'u-1', name: 'Mario' } },
+    [],
+    () => '2026-11-13T10:00:00.000Z',
+    () => `seed-op-${String(n++)}`,
+  );
+}
+
+beforeEach(async () => {
+  vi.resetModules();
+  ({ showShellDemo } = await import('../src/shell-demo'));
+  fs = new MemoryFs();
+  fs.dirs.add('/Dropbox');
+  fs.dirs.add(ROOT);
+  hoisted.fs = fs;
+  hoisted.tauri = false;
+  hoisted.saved = undefined;
+  hoisted.check = vi.fn(() => Promise.resolve(null));
+  hoisted.inbox = undefined;
+  hoisted.homeFails = false;
+  document.body.replaceChildren();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  history.replaceState(null, '', '/');
+});
+
+const invented = [
+  'Versione di sviluppo',
+  'Cartella di prova',
+  'dati fissi',
+  'Elena',
+  // A banner of `?stati` (DEMO_REASONS).
+  'copia in conflitto',
+];
+
+describe('showShellDemo', () => {
+  it('outside development builds ignores ?stati and ?prova and draws nothing', async () => {
+    history.replaceState(null, '', '/?stati&prova#/home');
+    const before = document.createElement('main');
+    document.body.replaceChildren(before);
+    await showShellDemo(false);
+    expect([...document.body.children]).toEqual([before]);
+    expect(document.body.textContent).toBe('');
+  });
+
+  it('outside development builds, a folder without a user draws nothing either', async () => {
+    await group();
+    hoisted.saved = JSON.stringify({ folder: ROOT });
+    hoisted.tauri = true;
+    const before = document.createElement('main');
+    document.body.replaceChildren(before);
+    await showShellDemo(false);
+    expect([...document.body.children]).toEqual([before]);
+  });
+
+  it('in development builds, ?stati and ?prova still work in the browser', async () => {
+    history.replaceState(null, '', '/?stati#/home');
+    await showShellDemo(true);
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Versione di sviluppo'));
+    // The invented banners of `?stati`, under the one of the fixed data.
+    await vi.waitFor(() => expect(document.querySelectorAll('.banner').length).toBeGreaterThan(1));
+    history.replaceState(null, '', '/?prova#/home');
+    await showShellDemo(true);
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Cartella di prova'));
+  });
+
+  it('on a folder inside the app: writes the presence every minute and stops it on exit', async () => {
+    await group();
+    hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
+    hoisted.tauri = true;
+    history.replaceState(null, '', '/?stati#/home');
+    const every = vi.spyOn(window, 'setInterval');
+    const cleared = vi.spyOn(window, 'clearInterval');
+    await showShellDemo(false);
+    await vi.waitFor(() => expect(fs.names(`${ROOT}/_app/presenza`)).toEqual(['u-1.json']));
+    const minute = every.mock.calls.findIndex(([, ms]) => ms === 60_000);
+    expect(minute).toBeGreaterThanOrEqual(0);
+    const handle = every.mock.results[minute]?.value as number;
+    expect(cleared).not.toHaveBeenCalledWith(handle);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(cleared).toHaveBeenCalledWith(handle);
+    for (const text of invented) expect(document.body.textContent).not.toContain(text);
+  });
+
+  it('on the store the first start opened: says who else is working', async () => {
+    await group();
+    const store = new TauriStore(ROOT, fs);
+    let n = 0;
+    await createUser(
+      store,
+      { id: 'u-2', name: 'Lucia' },
+      'u-2',
+      () => '2026-11-13T10:00:00.000Z',
+      () => `x-${String(n++)}`,
+    );
+    fs.put(
+      `${ROOT}/_app/presenza/u-2.json`,
+      JSON.stringify({ userId: 'u-2', at: new Date().toISOString().replace(/\.\d+Z$/, '.000Z') }),
+    );
+    hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
+    hoisted.tauri = true;
+    history.replaceState(null, '', '/#/home');
+    await showShellDemo(false, { store, folder: ROOT, userId: 'u-1' });
+    await vi.waitFor(() =>
+      expect(document.querySelector('.presence')?.textContent).toBe('Lucia sta lavorando'),
+    );
+    expect(document.querySelector<HTMLElement>('.presence')?.hidden).toBe(false);
+  });
+
+  it('on the store the first start opened: its folder and user, even if the settings file no longer says them (final review M5)', async () => {
+    await group();
+    const store = new TauriStore(ROOT, fs);
+    // A settings file that reads empty (half written by another save): the first start has just
+    // checked the folder and the user.
+    hoisted.saved = '{"folder": ';
+    hoisted.tauri = true;
+    history.replaceState(null, '', '/#/home');
+    await showShellDemo(false, { store, folder: ROOT, userId: 'u-1' });
+    await vi.waitFor(() => expect(document.querySelector('main')).not.toBeNull());
+  });
+
+  it('a newer Robin found at start: a banner that stays, «Aggiorna» to Impostazioni', async () => {
+    await group();
+    hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
+    hoisted.tauri = true;
+    const close = vi.fn(() => Promise.resolve());
+    const check = vi.fn(() =>
+      Promise.resolve({ version: '0.2.0', currentVersion: '0.1.0', install: vi.fn(), close }),
+    );
+    hoisted.check = check;
+    history.replaceState(null, '', '/#/home');
+    await showShellDemo(false);
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('È disponibile Robin 0.2.0'),
+    );
+    const go = [...document.querySelectorAll('a')].find((a) => a.textContent === 'Aggiorna');
+    expect(go?.getAttribute('href')).toBe('#/impostazioni');
+    // Impostazioni shows the same offer, ready to install, without a second call.
+    location.hash = '#/impostazioni';
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Installa e riavvia'));
+    expect(document.body.textContent).toContain('È disponibile Robin 0.2.0');
+    expect(check).toHaveBeenCalledOnce();
+    expect(close).not.toHaveBeenCalled();
+  });
+});
+
+// Plan 97 Task 4: the steps 2–5 of «Inizia da zero», a strip over the pages of the frame.
+describe('showShellDemo: the steps of «Inizia da zero»', () => {
+  const label = () => document.querySelector('.setup-strip-label')?.textContent;
+  const later = () =>
+    [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Lo faccio dopo',
+    ) as HTMLButtonElement;
+  const step = () => (JSON.parse(hoisted.saved ?? '{}') as { setupStep?: unknown }).setupStep;
+  /** A first apartment in the group, as «Aggiungi appartamento» writes it. */
+  async function apartment(): Promise<void> {
+    await commitChange(
+      new TauriStore(ROOT, fs),
+      {
+        profileId: 'u-1',
+        kind: 'test',
+        summary: 'Prova',
+        changes: [
+          {
+            path: recordPath('apartment', 'apt-1'),
+            before: undefined,
+            after: {
+              v: 1,
+              rev: 1,
+              id: 'apt-1',
+              name: 'Bilocale',
+              locatore: 'user1',
+              posti: 2,
+              annualitaStart: { month: 10, day: 1 },
+            },
+          },
+        ],
+      },
+      () => '2026-11-13T10:00:00.000Z',
+      () => 'op-apt',
+    );
+  }
+  let ops = 0;
+  /** A bill of the apartment apt-1, as the reading of a PDF or «Aggiungi bolletta» writes it. */
+  async function bill(): Promise<void> {
+    await commitChange(
+      new TauriStore(ROOT, fs),
+      {
+        profileId: 'u-1',
+        kind: 'test',
+        summary: 'Prova',
+        changes: [
+          {
+            path: recordPath('bill', 'bill-1'),
+            before: undefined,
+            after: {
+              v: 1,
+              rev: 1,
+              id: 'bill-1',
+              apartmentId: 'apt-1',
+              category: 'gas',
+              supplier: 'Fornitore Gas',
+              periodStart: '2026-10-01',
+              periodEnd: '2026-10-31',
+              amount: 5000,
+              includedInConguaglio: true,
+              sharedWithTenants: true,
+            },
+          },
+        ],
+      },
+      () => '2026-11-13T10:00:00.000Z',
+      () => `op-bill-${String(ops++)}`,
+    );
+  }
+  /** Holds the reading of Da_smistare at start; `release` ends it saying one PDF is waiting. */
+  function holdInbox(): { release: () => void } {
+    let release = (): void => undefined;
+    const held = new Promise<unknown>((resolve) => {
+      release = () => resolve({ status: 'read', registered: [], waiting: 1, skipped: [] });
+    });
+    hoisted.inbox = () => held;
+    return { release: () => release() };
+  }
+  const named = (text: string) =>
+    [...document.querySelectorAll('button')].find((b) => b.textContent === text) as
+      HTMLButtonElement | undefined;
+  const ready = () => document.querySelector('h2')?.textContent === 'Robin è pronto';
+  async function open(setupStep?: unknown): Promise<void> {
+    hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1', setupStep });
+    hoisted.tauri = true;
+    history.replaceState(null, '', '/#/home');
+    await showShellDemo(false);
+  }
+
+  it('step 2 on a new group; «Lo faccio dopo» with no apartment passes 3–5: 01d, then the Home', async () => {
+    await group();
+    await open(2);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 2 DI 5 · APPARTAMENTO'));
+    const strip = document.querySelector('.setup-strip') as HTMLElement;
+    expect(strip.closest('main')).not.toBeNull();
+    expect(strip.querySelector('a')?.getAttribute('href')).toBe('#/appartamenti');
+    later().click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('h2')?.textContent).toBe('Robin è pronto'),
+    );
+    expect(document.querySelector('.ready-list li')?.textContent).toBe(
+      '0 appartamenti, 0 inquilini',
+    );
+    expect(document.activeElement).toBe(document.querySelector('h2'));
+    await vi.waitFor(() => expect(step()).toBe('done'));
+    const home = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Vai alla Home',
+    ) as HTMLButtonElement;
+    home.click();
+    await vi.waitFor(() => expect(document.querySelector('main')).not.toBeNull());
+    expect(location.hash).toBe('#/home');
+    expect(document.querySelector('.setup-strip')).toBeNull();
+    expect(document.querySelector('.first-run')).toBeNull();
+  });
+
+  it('a step already done is passed and saved; «Lo faccio dopo» goes on, the focus kept', async () => {
+    await group();
+    await apartment();
+    await open(2);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 3 DI 5 · INQUILINI'));
+    await vi.waitFor(() => expect(step()).toBe(3));
+    const strip = document.querySelector('.setup-strip') as HTMLElement;
+    expect(strip.querySelector('a')?.getAttribute('href')).toBe('#/appartamenti/apt-1/inquilini');
+    const button = later();
+    button.focus();
+    button.click();
+    await vi.waitFor(() => expect(label()).toBe('PASSO 4 DI 5 · ESTRATTO CONTO'));
+    await vi.waitFor(() => expect(step()).toBe(4));
+    expect(document.activeElement).toBe(button);
+    // On another page the strip is the same, over the content.
+    location.hash = '#/scadenze';
+    await vi.waitFor(() =>
+      expect(document.querySelector('main h1')?.textContent).toContain('Scadenze'),
+    );
+    expect(label()).toBe('PASSO 4 DI 5 · ESTRATTO CONTO');
+  });
+
+  it('at a restart the step saved goes on; without a step, or done, no strip', async () => {
+    await group();
+    await apartment();
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 5 DI 5 · BOLLETTE'));
+    // «Lo faccio dopo» on the last step: «Robin è pronto», and done.
+    later().click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('h2')?.textContent).toBe('Robin è pronto'),
+    );
+    await vi.waitFor(() => expect(step()).toBe('done'));
+    for (const saved of [undefined, 'done']) {
+      document.body.replaceChildren();
+      vi.resetModules();
+      ({ showShellDemo } = await import('../src/shell-demo'));
+      await open(saved);
+      await vi.waitFor(() => expect(document.querySelector('main')).not.toBeNull());
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(document.querySelector('.setup-strip')).toBeNull();
+    }
+  });
+
+  it('in the browser only with ?prova and a step in the address, on an empty folder in memory', async () => {
+    history.replaceState(null, '', '/?prova#/home');
+    await showShellDemo(true);
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Cartella di prova'));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(document.querySelector('.setup-strip')).toBeNull();
+    document.body.replaceChildren();
+    vi.resetModules();
+    ({ showShellDemo } = await import('../src/shell-demo'));
+    history.replaceState(null, '', '/?prova&passo=2#/home');
+    await showShellDemo(true);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 2 DI 5 · APPARTAMENTO'));
+    // Never in a release build.
+    document.body.replaceChildren();
+    await showShellDemo(false);
+    expect(document.body.textContent).toBe('');
+  });
+
+  it('the last step done by itself: the page stays, the strip says so, the summary on a click', async () => {
+    await group();
+    await apartment();
+    const inbox = holdInbox();
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 5 DI 5 · BOLLETTE'));
+    const main = document.querySelector('main') as HTMLElement;
+    main.focus();
+    // The reading of Da_smistare registers a bill while the person is on the Home.
+    await bill();
+    inbox.release();
+    await vi.waitFor(() => expect(label()).toBe('PRIMI PASSI COMPLETATI'));
+    expect(ready()).toBe(false);
+    expect(document.querySelector('.first-run')).toBeNull();
+    expect(document.activeElement?.tagName).toBe('MAIN');
+    expect(named('Lo faccio dopo')?.hidden).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    // Not done until the person opens the summary or closes the strip.
+    expect(step()).toBe(5);
+    named('Vedi il riepilogo')?.click();
+    await vi.waitFor(() => expect(ready()).toBe(true));
+    await vi.waitFor(() => expect(step()).toBe('done'));
+  });
+
+  it('done before a restart: the strip says so again; «Chiudi» ends it with no summary', async () => {
+    await group();
+    await apartment();
+    await bill();
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PRIMI PASSI COMPLETATI'));
+    named('Chiudi')?.focus();
+    named('Chiudi')?.click();
+    await vi.waitFor(() => expect(step()).toBe('done'));
+    expect(document.querySelector('.setup-strip')).toBeNull();
+    expect(ready()).toBe(false);
+    expect(document.activeElement?.tagName).toBe('MAIN');
+  });
+
+  it('«Aggiungi bolletta» in Bollette closes the step of the bills (review round 1, I2)', async () => {
+    await group();
+    await apartment();
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 5 DI 5 · BOLLETTE'));
+    location.hash = '#/appartamenti/apt-1/bollette';
+    await vi.waitFor(() => expect(named('Aggiungi bolletta')).toBeDefined());
+    named('Aggiungi bolletta')?.click();
+    const type = (id: string, value: string) => {
+      const input = document.getElementById(id) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    type('bolletta-fornitore', 'Fornitore Gas');
+    type('bolletta-dal', '01/10/2026');
+    type('bolletta-al', '31/10/2026');
+    type('bolletta-importo', '50,00');
+    const kind = document.getElementById('bolletta-tipo') as HTMLSelectElement;
+    kind.value = 'gas';
+    (document.querySelector('.bill-add-panel button[type="submit"]') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(label()).toBe('PRIMI PASSI COMPLETATI'));
+    expect(location.hash).toBe('#/appartamenti/apt-1/bollette');
+    expect(ready()).toBe(false);
+  });
+
+  it('the apartment undone during the steps: back to step 2, never «completati» on an empty group (N1)', async () => {
+    await group();
+    await apartment();
+    const inbox = holdInbox();
+    await open(3);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 3 DI 5 · INQUILINI'));
+    // «Annulla» of the new apartment: the record deleted, then the data read again.
+    const store = new TauriStore(ROOT, fs);
+    const before = (await store.readJson(recordPath('apartment', 'apt-1'))) as Record<
+      string,
+      unknown
+    >;
+    await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'test',
+        summary: 'Annullata',
+        changes: [
+          {
+            path: recordPath('apartment', 'apt-1'),
+            before,
+            after: { ...before, rev: 2, deleted: true },
+          },
+        ],
+      },
+      () => '2026-11-13T10:00:00.000Z',
+      () => 'op-undo',
+    );
+    inbox.release();
+    await vi.waitFor(() => expect(label()).toBe('PASSO 2 DI 5 · APPARTAMENTO'));
+    await vi.waitFor(() => expect(step()).toBe(2));
+    expect(ready()).toBe(false);
+  });
+
+  it('the Home that stops loading: «Lo faccio dopo» on the last step goes to the Home, no 01d (R526 3)', async () => {
+    await group();
+    await apartment();
+    const inbox = holdInbox();
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 5 DI 5 · BOLLETTE'));
+    // The folder detached: the next reading of the data fails.
+    hoisted.homeFails = true;
+    inbox.release();
+    await vi.waitFor(() => expect(named('Riprova')).toBeDefined());
+    later().click();
+    await vi.waitFor(() => expect(step()).toBe('done'));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(ready()).toBe(false);
+    expect(document.querySelector('main')).not.toBeNull();
+    expect(location.hash).toBe('#/home');
+  });
+
+  it('01d at the end of the steps reads the Home again, not the data of before (final review M4)', async () => {
+    await group();
+    await apartment();
+    const inbox = holdInbox();
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 5 DI 5 · BOLLETTE'));
+    await bill();
+    inbox.release();
+    await vi.waitFor(() => expect(label()).toBe('PRIMI PASSI COMPLETATI'));
+    // The folder stops answering after the last reading: 01d would show rows it cannot have.
+    hoisted.homeFails = true;
+    named('Vedi il riepilogo')?.click();
+    await vi.waitFor(() => expect(step()).toBe('done'));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(ready()).toBe(false);
+    expect(location.hash).toBe('#/home');
+  });
+
+  it('back from 01d to the page of a row: a new page, the keyboard on its content (M3)', async () => {
+    await group();
+    await apartment();
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 5 DI 5 · BOLLETTE'));
+    later().click();
+    await vi.waitFor(() => expect(ready()).toBe(true));
+    named('Vai alla Home')?.click();
+    await vi.waitFor(() => expect(document.querySelector('main')).not.toBeNull());
+    expect(document.activeElement?.tagName).toBe('MAIN');
+    expect(location.hash).toBe('#/home');
+  });
+});

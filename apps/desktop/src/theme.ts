@@ -13,12 +13,15 @@ export type ThemeChoice = NonNullable<MachineSettings['theme']>;
 export interface DarkSchemeQuery {
   readonly matches: boolean;
   addEventListener(type: 'change', listener: () => void): void;
+  removeEventListener(type: 'change', listener: () => void): void;
 }
 
 export interface ThemeWatch {
   /** The choice in force, not the theme it resolves to. */
   readonly choice: ThemeChoice;
   set(choice: ThemeChoice): void;
+  /** No longer follows the computer: a screen that goes away leaves the theme to the next one. */
+  stop(): void;
 }
 
 /** Keeps `data-theme` of `root` on the chosen theme; with `system` also when the computer changes. */
@@ -35,6 +38,9 @@ export function watchTheme(root: HTMLElement, media: DarkSchemeQuery): ThemeWatc
     set(next) {
       choice = next;
       apply();
+    },
+    stop() {
+      media.removeEventListener('change', apply);
     },
   };
 }

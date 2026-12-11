@@ -28,6 +28,14 @@
 .banner-problem {
   background: var(--stato-in-ritardo-fondo);
 }
+/* «Tutto bene» (REGOLE §4): the happy robin, at the size of the other tones. */
+.banner-ok {
+  background: var(--stato-in-regola-fondo);
+}
+.banner .robin-ok {
+  width: 40px;
+  height: 40px;
+}
 .robin-attention,
 .robin-problem.robin-problem {
   flex: none;

@@ -24,6 +24,14 @@ const MachineSettingsSchema = z.looseObject({
   checkUpdates: z.boolean().optional(),
   /** The side bar: full, icons only or hidden (R478); missing or unknown means full. */
   sidebar: z.enum(['full', 'icons', 'hidden']).optional().catch(undefined),
+  /**
+   * The step of «Inizia da zero» the guide strip of the frame is at (plan 97 Task 4, R527);
+   * missing (who has Robin already, who joined a group) or unknown means no strip.
+   */
+  setupStep: z
+    .union([z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal('done')])
+    .optional()
+    .catch(undefined),
   /** Ids fixed by «Crea gruppo» before writing, reused by a retry on the same folder. */
   pendingWorkspace: z
     .looseObject({

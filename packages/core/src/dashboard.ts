@@ -27,6 +27,7 @@ import {
   ConsumptionSettingsSchema,
   ContractSchema,
   MovementClassSchema,
+  PastAnnualitaSchema,
   PaymentSchema,
   TenancySchema,
   TransferSchema,
@@ -34,7 +35,7 @@ import {
 import type { Cents } from './money';
 import { movementUses } from './movements';
 import { loadScadenzario } from './payables';
-import { settlementPeriods, yearMonth } from './period';
+import { annualitaOf, annualitaRange, settlementPeriods, yearMonth } from './period';
 import type { ISODate, YearMonth } from './period';
 import { loadAll } from './store/load';
 import type { Store } from './store/store';
@@ -112,6 +113,79 @@ async function currentSettlements(
     (a, b) =>
       compareText(a.apartmentId, b.apartmentId) || compareText(a.periodLabel, b.periodLabel),
   );
+}
+
+/**
+ * How many live apartments and tenants the group has (plan 97: «Trovato il gruppo» and «Robin è
+ * pronto» of the first start). A tenant counts when a live stay of theirs, in a live apartment,
+ * has not ended by the month of `today`: who lives there now or is due to move in, not who left
+ * (ruling of the controller, R525 (6)).
+ */
+export async function groupCounts(
+  store: Store,
+  today: ISODate,
+): Promise<{ apartments: number; tenants: number }> {
+  const month = today.slice(0, 7);
+  const apartments = new Set(
+    (await loadAll(store, 'apartment', ApartmentSchema)).records.map((a) => a.id),
+  );
+  const tenants = new Set(
+    (await loadAll(store, 'tenancy', TenancySchema)).records
+      .filter((t) => apartments.has(t.apartmentId) && (t.to === undefined || t.to >= month))
+      .map((t) => t.tenantId),
+  );
+  return { apartments: apartments.size, tenants: tenants.size };
+}
+
+/**
+ * What closes the steps 2–5 of «Inizia da zero» by itself (plan 97, R527): the counts of
+ * `groupCounts`, and the live movements and bills of the group.
+ */
+export async function setupCounts(
+  store: Store,
+  today: ISODate,
+): Promise<{ apartments: number; tenants: number; movements: number; bills: number }> {
+  const [counts, movements, bills] = await Promise.all([
+    groupCounts(store, today),
+    loadAll(store, 'transaction', BankTransactionSchema),
+    loadAll(store, 'bill', BillSchema),
+  ]);
+  return { ...counts, movements: movements.records.length, bills: bills.records.length };
+}
+
+/**
+ * The first lease year (`YYYY-YY`) of the group's history (plan 97, «storico dal» of 01d), over
+ * the live apartments and what has started by `today`: for a live contract the lease year of its
+ * first month (`annualitaOf` with the start of its apartment); for an imported annualità (plan 95)
+ * its own label, as the Storico shows it, unless that is no lease year, then the one of its first
+ * month. None without either.
+ */
+export async function historyFrom(store: Store, today: ISODate): Promise<string | undefined> {
+  const month = today.slice(0, 7);
+  const apartments = new Map(
+    (await loadAll(store, 'apartment', ApartmentSchema)).records.map((a) => [a.id, a]),
+  );
+  const labels: string[] = [];
+  const add = (apartmentId: string, from: string, label?: string): void => {
+    const apartment = apartments.get(apartmentId);
+    if (apartment === undefined || from > month) return;
+    const first = annualitaOf(`${from}-01` as ISODate, apartment.annualitaStart);
+    if (label === undefined) labels.push(first);
+    else {
+      try {
+        annualitaRange(label, apartment.annualitaStart);
+        labels.push(label);
+      } catch {
+        labels.push(first);
+      }
+    }
+  };
+  for (const c of (await loadAll(store, 'contract', ContractSchema)).records)
+    add(c.apartmentId, c.start);
+  for (const p of (await loadAll(store, 'pastAnnualita', PastAnnualitaSchema)).records)
+    add(p.apartmentId, p.from, p.label);
+  // `YYYY-YY` labels sort as their years.
+  return labels.sort()[0];
 }
 
 /**
