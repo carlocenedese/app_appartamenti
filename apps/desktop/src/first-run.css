@@ -120,6 +120,15 @@
 .first-run .folder-notices .banner {
   align-self: stretch;
 }
+/* The card is too narrow for text and button side by side: the button goes under the text. */
+.first-run .banner {
+  display: grid;
+  grid-template-columns: auto 1fr;
+}
+.first-run .banner > .btn {
+  grid-column: 2;
+  justify-self: start;
+}
 .first-run .banner-message {
   font-size: var(--tipo-etichetta);
   line-height: 1.4;

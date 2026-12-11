@@ -323,7 +323,7 @@ describe('«Pagina da completare» (R518, answer 17)', () => {
     }
     // The trial folder has pages to complete: the test is not empty.
     expect(marked).toBeGreaterThan(0);
-  });
+  }, 30_000); // reads every tenant page of the trial folder: past 5 s on slow Windows runners
 
   it('counts the files to put in order, and not a deposit never set once gone (review M8)', async () => {
     const { pageToDo } = await import('../src/tenants-data');
