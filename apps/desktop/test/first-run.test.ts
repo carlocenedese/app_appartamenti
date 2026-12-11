@@ -4,6 +4,7 @@ import {
   commitChange,
   createUser,
   createWorkspace,
+  FileAccessError,
   liveUsers,
   recordPath,
   repairDiverged,
@@ -1052,6 +1053,93 @@ describe('renderFirstRun: opening a folder', () => {
     await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
   });
 
+  it("the saved folder read-only at start: «Scegli un'altra cartella» never reaches «Crea il gruppo» and never replaces it (final review I2)", async () => {
+    await existingGroup();
+    const ws = JSON.parse(await fs.readText(`${ROOT}/_app/workspace.json`));
+    fs.put(`${ROOT}/_app/workspace.json`, JSON.stringify({ ...ws, minAppVersion: '99.0.0' }));
+    const OTHER = '/Dropbox/Altro';
+    fs.dirs.add(OTHER);
+    let n = 0;
+    await createWorkspace(
+      new TauriStore(OTHER, fs),
+      { workspaceId: 'ws-2', name: 'Altro', user: { id: 'u-2', name: 'user2' } },
+      [],
+      () => NOW,
+      () => `other-op-${String(n++)}`,
+    );
+    const pickFolder = vi.fn<FirstRunInput['pickFolder']>(() => Promise.resolve(OTHER));
+    renderFirstRun(root, input({ pickFolder, openStore: (f) => new TauriStore(f, fs) }));
+    await screen('Sola lettura');
+    buttonNamed("Scegli un'altra cartella").click();
+    await screen(JOIN);
+    noCreate();
+    // Another group, only looked at: the saved folder stays.
+    await pickJoin();
+    expect(found()).toContain('Trovato il gruppo «Altro»');
+    expect(settings().folder).toBe(ROOT);
+    // «Indietro»: the saved folder again, still read-only.
+    buttonNamed('Indietro').click();
+    await screen('Sola lettura');
+    expect(settings().folder).toBe(ROOT);
+  });
+
+  it('the saved folder unreadable at start: «Sola lettura» with «Riprova», in recovery (final review I2)', async () => {
+    await existingGroup();
+    const list = store.list.bind(store);
+    store.list = () => Promise.reject(new FileAccessError('_app/workspace.json', 'unknown'));
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ onReady }));
+    await screen('Sola lettura');
+    expect(root.textContent).toContain('il file non si può usare ora');
+    expect(primary().textContent).toBe('Riprova');
+    buttonNamed("Scegli un'altra cartella").click();
+    await screen(JOIN);
+    noCreate();
+    buttonNamed('Indietro').click();
+    await screen('Sola lettura');
+    store.list = list;
+    primary().click();
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+  });
+
+  it('a fresh install: a folder of a newer Robin on 01b shows the updates panel, which checks only on a click (final review I1)', async () => {
+    await existingGroup({});
+    saved = undefined;
+    const ws = JSON.parse(await fs.readText(`${ROOT}/_app/workspace.json`));
+    fs.put(`${ROOT}/_app/workspace.json`, JSON.stringify({ ...ws, minAppVersion: '99.0.0' }));
+    const updater = { check: vi.fn(() => Promise.resolve(null)), restart: vi.fn() };
+    renderFirstRun(root, input({ updater, mode: 'join' }));
+    await screen(JOIN);
+    await pickJoin();
+    expect(root.textContent).toContain("aggiorna l'app");
+    await vi.waitFor(() => expect(root.querySelector('.updates')).not.toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(updater.check).not.toHaveBeenCalled();
+    // Without the settings file the switch reads off (R286): the user turns it on, then checks.
+    const toggle = root.querySelector('.updates input[type="checkbox"]') as HTMLInputElement;
+    await vi.waitFor(() => expect(buttonNamed('Controlla ora')).toBeDefined());
+    expect(toggle.checked).toBe(false);
+    expect(buttonNamed('Controlla ora').disabled).toBe(true);
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(buttonNamed('Controlla ora').disabled).toBe(false));
+    expect(updater.check).not.toHaveBeenCalled();
+    buttonNamed('Controlla ora').click();
+    await vi.waitFor(() => expect(updater.check).toHaveBeenCalledOnce());
+    // The switch is saved; the folder only looked at is not (M3).
+    expect(settings()).toEqual({ checkUpdates: true });
+  });
+
+  it('a fresh install: a folder only looked at on 01b is not saved (final review M3)', async () => {
+    await existingGroup({});
+    saved = undefined;
+    renderFirstRun(root, input({ mode: 'join' }));
+    await screen(JOIN);
+    await pickJoin();
+    expect(found()).toContain('Trovato il gruppo');
+    expect(settings().folder).toBeUndefined();
+  });
+
   it('the saved folder unplugged (no folder at all): the same message, nothing created', async () => {
     saved = JSON.stringify({ folder: '/Volumes/Disco/Gruppo', userId: 'u-1' });
     renderFirstRun(root, input({ openStore: (folder) => new TauriStore(folder, fs) }));
@@ -1063,8 +1151,8 @@ describe('renderFirstRun: opening a folder', () => {
     await existingGroup({});
     saved = undefined;
     const updater = { check: vi.fn(() => Promise.resolve(null)), restart: vi.fn() };
-    // «Inizia da zero» goes on in the frame (plan 97 Task 4): 01b and 01c are the screens drawn
-    // after the settings are written.
+    // «Inizia da zero» goes on in the frame (plan 97 Task 4): 01c is the screen drawn after the
+    // settings are written («Avanti» of 01b writes them).
     renderFirstRun(root, input({ updater, mode: 'join' }));
     await screen(JOIN);
     await pickJoin();

@@ -32,8 +32,6 @@ import {
 } from '@bollette/core';
 import type { Store, User, WorkspaceAssessment } from '@bollette/core';
 import { localTime, readOnlyTone } from './folder-status';
-import { loadHomeData } from './home-data';
-import { homeModel } from './home-model';
 import { loadMachineSettings, saveMachineSettings } from './machine-settings';
 import type { MachineSettings } from './machine-settings';
 import { loadSettingsPage } from './settings-data';
@@ -44,8 +42,7 @@ import { once } from './boot';
 import { watchTheme } from './theme';
 import { noteLaunch, renderUpdatesPanel } from './updates';
 import type { UpdateBackend } from './updates';
-import { firstRunHead, readySummary, renderReady } from './ready';
-import type { ReadySummary } from './ready';
+import { count, firstRunHead, readyData, renderReady } from './ready';
 import { button, el } from './view-util';
 import { renderWelcome } from './welcome';
 
@@ -142,8 +139,9 @@ function shortPath(folder: string): string {
   return folder.split(/[\\/]/).filter(Boolean).slice(-2).join(' › ') || folder;
 }
 
-const count = (n: number, one: string, many: string): string =>
-  `${String(n)} ${n === 1 ? one : many}`;
+/** Whether the folder says «aggiorna l'app»: the updates panel must be there to do it. */
+const needsNewerApp = (assessment: WorkspaceAssessment): boolean =>
+  assessment.reasons.some(({ code }) => code === 'newer-format' || code === 'newer-data');
 
 /**
  * The settings with `folder` saved: another folder is another group, which never takes on the
@@ -175,7 +173,8 @@ export function renderFirstRun<S extends Store>(
   // A double click on «Continua» or «Riprova»: the frame opens once (R1-I1).
   const ready = once(input.onReady);
   /**
-   * Set by «Non trovo la cartella di Robin»: «Riprova» on the saved folder. From then on no
+   * Set by «Non trovo la cartella di Robin» and by the saved folder read-only or unreadable at
+   * start: «Riprova» on the saved folder. From then on no
    * screen offers «Crea il gruppo», and every choice of a folder can go back to it.
    */
   let recovery: (() => void) | undefined;
@@ -205,7 +204,9 @@ export function renderFirstRun<S extends Store>(
   // The screens, and under them the updates panel once one is shown.
   const page = el('div', 'first-run-card');
   root.replaceChildren(page);
-  let updatesShown = false;
+  /** The updates panel, once drawn; `asking` while it waits to know whether the settings exist. */
+  let updatesBox: HTMLElement | undefined;
+  let asking = false;
   // Light unless this computer chose otherwise (REGOLE §7), as the frame does.
   const theme = watchTheme(
     document.documentElement,
@@ -229,25 +230,38 @@ export function renderFirstRun<S extends Store>(
     focus();
     updatesPanel();
   }
-  /** The updates panel under the card, from the first screen drawn on. */
-  function updatesPanel(): void {
+  /**
+   * The updates panel under the card, from the first screen drawn on. Not on a fresh install:
+   * without the settings file the switch reads off (R286), and the panel would say «disattivato»
+   * on the welcome; it comes once the file is written, or at once (`always`) where a screen says
+   * «aggiorna l'app» (final review I1).
+   */
+  function updatesPanel(always = false): void {
     const { updater } = input;
-    if (updater === undefined || updatesShown) return;
-    updatesShown = true;
-    // Not on a fresh install: without the settings file the switch reads off (R286), and the
-    // panel would say «disattivato» on the welcome; it comes once the file is written.
+    if (updater === undefined || updatesBox !== undefined) return;
+    const draw = (): void => {
+      if (updatesBox !== undefined) return;
+      updatesBox = el('section', 'updates');
+      root.append(updatesBox);
+      void renderUpdatesPanel(updatesBox, {
+        settings: input.settings,
+        updater,
+        checkAtStart: true,
+      });
+    };
+    if (always) {
+      draw();
+      return;
+    }
+    if (asking) return;
+    asking = true;
     input.settings.exists().then(
       (there) => {
-        if (!there) {
-          updatesShown = false;
-          return;
-        }
-        const updates = el('section', 'updates');
-        root.append(updates);
-        void renderUpdatesPanel(updates, { settings: input.settings, updater, checkAtStart: true });
+        asking = false;
+        if (there) draw();
       },
       () => {
-        updatesShown = false;
+        asking = false;
       },
     );
   }
@@ -405,9 +419,11 @@ export function renderFirstRun<S extends Store>(
   /** `auto`: the saved folder at start, which opens the frame at once when nothing is to be asked. */
   const open = (folder: string, note = '', auto = false): void => {
     openFolder(folder, note, auto).catch((error: unknown) => {
-      // These errors carry a relative path and say what to do; any other stays generic.
-      if (error instanceof FileAccessError || error instanceof UnreadableRecordsError)
-        message('Sola lettura', error.message);
+      // These errors carry a relative path and say what to do; any other stays generic. At start
+      // the saved folder is kept, with «Riprova», as when it is not found (final review I2).
+      const known = error instanceof FileAccessError || error instanceof UnreadableRecordsError;
+      if (known && auto) notFound(folder, 'Sola lettura', error.message);
+      else if (known) message('Sola lettura', error.message);
       else if (auto)
         notFound(
           folder,
@@ -423,14 +439,6 @@ export function renderFirstRun<S extends Store>(
     cameFrom = () => showWelcome(5);
     renderWelcome(page, { start: showCreate, open: () => showJoin() }, first);
     updatesPanel();
-  }
-
-  /**
-   * After 01a, the group written with `setupStep: 2`: the frame, whose guide strip leads the steps
-   * 2–5 of «Inizia da zero» and then shows «Robin è pronto» (plan 97 Task 4, R527).
-   */
-  function afterCreate(folder: string): void {
-    open(folder);
   }
 
   /** 01a: the names and the folder, then «Avanti» creates the group. */
@@ -510,7 +518,9 @@ export function renderFirstRun<S extends Store>(
         };
         delete done.pendingWorkspace;
         await saveMachineSettings(input.settings, done);
-        afterCreate(chosen);
+        // The group written with `setupStep: 2`: the frame, whose guide strip leads the steps 2–5
+        // of «Inizia da zero» and then shows «Robin è pronto» (plan 97 Task 4, R527).
+        open(chosen);
       } catch (e) {
         if (e instanceof RangeError) {
           // Ruling: a refusal is not an interrupted creation, so its ids are dropped (the same
@@ -661,7 +671,9 @@ export function renderFirstRun<S extends Store>(
             notice('problem', el('p', 'banner-title', readOnlyMessage('invalid-workspace'))),
           ],
         };
-      if (!keepSaved()) await saveFolder(folder);
+      // Saved only by «Avanti» (`openFolder`): a folder only looked at is not this computer's
+      // group (final review M3).
+      if (needsNewerApp(assessment)) updatesPanel(true);
       const found = await foundNotice(store);
       if (assessment.writable) return { usable: true, notices: found };
       return {
@@ -726,6 +738,8 @@ export function renderFirstRun<S extends Store>(
     const settings = await load();
     if (!keepSaved() || auto) await saveFolder(folder);
     if (!assessment.writable) {
+      // The saved folder, read-only at start, is still the folder of before (final review I2).
+      if (auto) recovery = () => open(folder, '', true);
       // In the same box as on 01b, so «Ricontrolla» keeps its own width.
       const notices = el('div', 'folder-notices');
       notices.append(...readOnlyNotices(store, assessment, note, (again) => open(folder, again)));
@@ -735,6 +749,7 @@ export function renderFirstRun<S extends Store>(
         notices,
         actions(action("Scegli un'altra cartella", () => showJoin())),
       );
+      if (needsNewerApp(assessment)) updatesPanel(true);
       return;
     }
     const users = await liveUsers(store);
@@ -752,24 +767,9 @@ export function renderFirstRun<S extends Store>(
     const found =
       auto || typeof (await load()).setupStep === 'number'
         ? undefined
-        : await readyData(store, me.id).catch(() => undefined);
+        : await readyData(store, localDay(), me.id).catch(() => undefined);
     if (found === undefined) ready({ folder, userId: me.id, store });
     else showReady(folder, store, me.id, users, found);
-  }
-
-  /** What 01d shows: the counts and the first lease year of the core, the first rows of the Home. */
-  async function readyData(
-    store: Store,
-    userId: string,
-  ): Promise<{ summary: ReadySummary; todo: ReturnType<typeof homeModel>['rows'] }> {
-    const today = localDay();
-    const [summary, home] = await Promise.all([
-      readySummary(store, today),
-      loadHomeData(store, { today, userId }),
-    ]);
-    // A Home that does not load would leave 01d saying all is well: the Home says why instead.
-    if (home.status !== 'loaded') throw new Error(home.status);
-    return { summary, todo: homeModel(home).rows };
   }
 
   /**

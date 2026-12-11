@@ -6,6 +6,8 @@
 import { groupCounts, historyFrom, isoDate } from '@bollette/core';
 import type { Store } from '@bollette/core';
 import { sign } from './home';
+import { loadHomeData } from './home-data';
+import { homeModel } from './home-model';
 import type { HomeRow } from './home-model';
 import { button, el } from './view-util';
 
@@ -25,10 +27,27 @@ export async function readySummary(store: Store, today: string): Promise<ReadySu
   return { ...counts, ...(from === undefined ? {} : { historyFrom: from }) };
 }
 
+/**
+ * What 01d shows, read now: the counts and the first lease year, the rows of the Home. A Home that
+ * does not load would leave 01d saying all is well: it throws, and the Home says why instead.
+ */
+export async function readyData(
+  store: Store,
+  today: string,
+  userId: string,
+): Promise<{ summary: ReadySummary; todo: HomeRow[] }> {
+  const [summary, home] = await Promise.all([
+    readySummary(store, today),
+    loadHomeData(store, { today, userId }),
+  ]);
+  if (home.status !== 'loaded') throw new Error(home.status);
+  return { summary, todo: homeModel(home).rows };
+}
+
 /** 01d shows this many rows of «Cose da fare»; the others are on the Home. */
 export const READY_ROWS = 3;
 
-const count = (n: number, one: string, many: string): string =>
+export const count = (n: number, one: string, many: string): string =>
   `${String(n)} ${n === 1 ? one : many}`;
 
 /**

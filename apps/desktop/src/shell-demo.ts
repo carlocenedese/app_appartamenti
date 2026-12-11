@@ -15,6 +15,8 @@ import './balances.css';
 import './taxes.css';
 import './search.css';
 import './settings.css';
+// «Robin è pronto» (01d) after the steps of «Inizia da zero» is drawn from here.
+import './first-run.css';
 import { ExtractionResultSchema, rentParts, setupCounts } from '@bollette/core';
 import type { ISODate, ModuleKind, Store, TransferPurpose, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
@@ -169,7 +171,7 @@ import {
   routeHash,
 } from './shell';
 import type { SidebarControl } from './shell';
-import { readySummary, renderReady } from './ready';
+import { readyData, renderReady } from './ready';
 import { settleStep, setupStrip } from './setup-steps';
 import type { SetupFacts, SetupStep, SetupView } from './setup-steps';
 import { goToFound, openSearch } from './search';
@@ -486,6 +488,22 @@ function clockOf(onDisk: boolean): { today: string; hour: number } {
 }
 
 /**
+ * The updates panel inside the app, in `box` (Impostazioni, Notifiche, 01d). `atStart`: shows the
+ * answer of the check at start, so an offer is there to install (R524); it asks again after a
+ * failed check, which Notifiche does not (R527(12)).
+ */
+function updatesPanel<T extends HTMLElement>(box: T, atStart = true): T {
+  void Promise.all([import('./updates'), import('./updates-tauri')]).then(([u, t]) =>
+    u.renderUpdatesPanel(box, {
+      settings: tauriSettingsBackend,
+      updater: t.tauriUpdateBackend,
+      checkAtStart: atStart,
+    }),
+  );
+  return box;
+}
+
+/**
  * The frame and the Home. Inside the app, with a folder already chosen at the first start, the
  * data are the ones of that folder. Anywhere else (the browser, no folder yet) they are invented,
  * in development builds only (`dev`, plan 97): fixed views, or with `?prova` in the address a
@@ -493,9 +511,14 @@ function clockOf(onDisk: boolean): { today: string; hour: number } {
  */
 export async function showShellDemo(
   dev: boolean,
-  ready?: { store: TauriStoreType },
+  ready?: { store: TauriStoreType; folder: string; userId: string },
 ): Promise<void> {
-  const settings = await loadMachineSettings(tauriSettingsBackend);
+  // The folder and the user the first start has just checked: the settings file may read empty
+  // now (written in place by another save), and the frame would stay blank (final review M5).
+  const settings = {
+    ...(await loadMachineSettings(tauriSettingsBackend)),
+    ...(ready === undefined ? {} : { folder: ready.folder, userId: ready.userId }),
+  };
   const { folder } = settings;
   const onDisk = isTauri() && folder !== undefined;
   // Every default below is invented, and some stay without a user: never drawn outside
@@ -519,7 +542,8 @@ export async function showShellDemo(
   const tryStep = ([2, 3, 4, 5] as const).find((n) => query.get('passo') === String(n));
   // The «cartella di prova»: invented records in a folder in memory, real reads and writes.
   const trial =
-    dev && !onDisk && query.has('prova')
+    // `import.meta.env.DEV` too, so a release build leaves the trial folder out (final review M9).
+    import.meta.env.DEV && dev && !onDisk && query.has('prova')
       ? await (await import('./trial-folder')).openTrialFolder(tryStep !== undefined)
       : undefined;
   const userId = trial?.userId ?? settings.userId;
@@ -1102,16 +1126,8 @@ export async function showShellDemo(
     const extras: ExtraCard[] = [{ id: 'aspetto', label: 'Aspetto', card: appearance }];
     // «Aggiorna» of the banners leads here: the updates panel, inside the app only.
     if (isTauri()) {
-      const updates = el('section', 'card updates');
+      const updates = updatesPanel(el('section', 'card updates'));
       extras.unshift({ id: 'aggiornamenti', label: 'Aggiornamenti', card: updates });
-      // The answer of the check at start (no new call): the offer is there to install.
-      void Promise.all([import('./updates'), import('./updates-tauri')]).then(([u, t]) =>
-        u.renderUpdatesPanel(updates, {
-          settings: tauriSettingsBackend,
-          updater: t.tauriUpdateBackend,
-          checkAtStart: true,
-        }),
-      );
     }
     const io = settlementIo;
     const none = (): Promise<ActionOutcome> => Promise.resolve({ ok: false, text: DEV_ONLY });
@@ -2502,16 +2518,7 @@ export async function showShellDemo(
   // «Notifiche»: the journal, read each time the page is shown; the updates inside the app only.
   const showNotifications = (outlet: HTMLElement): void => {
     outlet.replaceChildren(el('h1', '', 'Notifiche'), el('p', 'muted', 'Carico il registro…'));
-    const updates = isTauri() ? el('div', 'updates') : undefined;
-    if (updates !== undefined) {
-      void Promise.all([import('./updates'), import('./updates-tauri')]).then(([u, t]) =>
-        u.renderUpdatesPanel(updates, {
-          settings: tauriSettingsBackend,
-          updater: t.tauriUpdateBackend,
-          checkAtStart: false,
-        }),
-      );
-    }
+    const updates = isTauri() ? updatesPanel(el('div', 'updates'), false) : undefined;
     const show = (from?: number): void => {
       // One more than shown, to know whether there are others.
       operations(logShown + 1).then(
@@ -2629,32 +2636,22 @@ export async function showShellDemo(
     saveStep('done');
     strip.box.remove();
     const store = setupStore;
-    // The data last read, also while they are read again; the Home at once if it says why.
-    const rows = home.kind === 'error' || data === undefined ? undefined : homeModel(data).rows;
-    if (store === undefined || rows === undefined) {
+    if (store === undefined || userId === undefined) {
       leave('#/home');
       return;
     }
-    readySummary(store, now().today).then(
-      (summary) => {
+    // Read now: the last write (a bill) may have reloaded only its tab (final review M4); the
+    // Home at once if it says why.
+    readyData(store, now().today, userId).then(
+      ({ summary, todo: rows }) => {
         const screen = el('div', 'shell first-run');
         const card = el('div', 'first-run-card');
         screen.append(card);
         document.body.replaceChildren(screen, toastHost);
         renderReady(card, { summary, todo: rows, onHome: () => leave('#/home'), onOpen: leave });
         card.append(presence);
-        if (isTauri()) {
-          // Under 01d as under every screen of the first start.
-          const updates = el('section', 'updates');
-          screen.append(updates);
-          void Promise.all([import('./updates'), import('./updates-tauri')]).then(([u, t]) =>
-            u.renderUpdatesPanel(updates, {
-              settings: tauriSettingsBackend,
-              updater: t.tauriUpdateBackend,
-              checkAtStart: true,
-            }),
-          );
-        }
+        // Under 01d as under every screen of the first start.
+        if (isTauri()) screen.append(updatesPanel(el('section', 'updates')));
       },
       () => leave('#/home'),
     );

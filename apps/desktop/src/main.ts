@@ -26,54 +26,67 @@ const seedFiles = import.meta.glob<unknown>('../../../python/seed-profiles/*.jso
   import: 'default',
 });
 
+/**
+ * A part of the app that did not load (a dynamic import, the frame failing to start): one fixed
+ * line instead of a window stuck on «Apro la cartella…» (final review M5).
+ */
+function failed(): void {
+  const line = document.createElement('p');
+  line.setAttribute('role', 'alert');
+  line.textContent = "Non è stato possibile aprire Robin. Chiudi e riapri l'app.";
+  (document.querySelector('main') ?? document.body).replaceChildren(line);
+}
+
 /** The frame in this page, once: a second `onReady` (a double click) mounts nothing more. */
-const mountFrame = once((store: TauriStore): void => {
+const mountFrame = once((ready: { store: TauriStore; folder: string; userId: string }): void => {
   // An address of the frame (a reload of the window) keeps its page.
   if (!location.hash.startsWith('#/')) history.replaceState(null, '', '#/home');
-  void import('./shell-demo').then((m) => m.showShellDemo(import.meta.env.DEV, { store }));
+  import('./shell-demo').then((m) => m.showShellDemo(import.meta.env.DEV, ready)).catch(failed);
 });
 
 /** The first start into `main`; `other`: «Scegli un'altra cartella» of the Home (plan 85). */
 function mountFirstRun(main: HTMLElement, other: boolean): void {
   const tauri = isTauri();
-  void Promise.all([
+  Promise.all([
     import('./first-run'),
     import('./machine-settings'),
     import('./tauri-store'),
     tauri ? import('./updates-tauri') : undefined,
-  ]).then(([firstRun, settings, store, updates]) => {
-    const screen = document.createElement('div');
-    main.replaceChildren(screen);
-    const handle = firstRun.renderFirstRun(screen, {
-      settings: settings.tauriSettingsBackend,
-      pickFolder: store.pickFolder,
-      openStore: (folder) => new store.TauriStore(folder, store.tauriFsBackend),
-      // The same files the installer bundles (R83), taken from the repository at build time: no network.
-      seeds: () => Promise.resolve(Object.values(seedFiles)),
-      clock: () => new Date().toISOString(),
-      newId: () => crypto.randomUUID(),
-      schedule: firstRun.everyInterval,
-      // The frame in this page, on the folder just opened and checked (the presence goes on
-      // there): no reload, so the folder is not read again from the start.
-      onReady: ({ store: opened }) => {
-        handle.stop();
-        mountFrame(opened);
-      },
-      // «Torna alla cartella di prima»: the saved folder is checked again from the start.
-      ...(other
-        ? {
-            otherFolder: {
-              onBack: () => {
-                handle.stop();
-                history.replaceState(null, '', location.pathname);
-                mountFirstRun(main, false);
+  ])
+    .then(([firstRun, settings, store, updates]) => {
+      const screen = document.createElement('div');
+      main.replaceChildren(screen);
+      const handle = firstRun.renderFirstRun(screen, {
+        settings: settings.tauriSettingsBackend,
+        pickFolder: store.pickFolder,
+        openStore: (folder) => new store.TauriStore(folder, store.tauriFsBackend),
+        // The same files the installer bundles (R83), taken from the repository at build time: no network.
+        seeds: () => Promise.resolve(Object.values(seedFiles)),
+        clock: () => new Date().toISOString(),
+        newId: () => crypto.randomUUID(),
+        schedule: firstRun.everyInterval,
+        // The frame in this page, on the folder just opened and checked (the presence goes on
+        // there): no reload, so the folder is not read again from the start.
+        onReady: (ready) => {
+          handle.stop();
+          mountFrame(ready);
+        },
+        // «Torna alla cartella di prima»: the saved folder is checked again from the start.
+        ...(other
+          ? {
+              otherFolder: {
+                onBack: () => {
+                  handle.stop();
+                  history.replaceState(null, '', location.pathname);
+                  mountFirstRun(main, false);
+                },
               },
-            },
-          }
-        : {}),
-      ...(updates === undefined ? {} : { updater: updates.tauriUpdateBackend }),
-    });
-  });
+            }
+          : {}),
+        ...(updates === undefined ? {} : { updater: updates.tauriUpdateBackend }),
+      });
+    })
+    .catch(failed);
 }
 
 /** Shows `view` (boot.ts); the version line is already there. */

@@ -4,7 +4,6 @@
  * are already. A step closes by itself once its thing exists; the counts come from the core
  * (`setupCounts`), the strip only compares them with zero.
  */
-import './first-run.css';
 import { el } from './view-util';
 
 export type SetupStep = 2 | 3 | 4 | 5;

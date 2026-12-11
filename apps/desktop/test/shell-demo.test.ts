@@ -181,11 +181,23 @@ describe('showShellDemo', () => {
     hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
     hoisted.tauri = true;
     history.replaceState(null, '', '/#/home');
-    await showShellDemo(false, { store });
+    await showShellDemo(false, { store, folder: ROOT, userId: 'u-1' });
     await vi.waitFor(() =>
       expect(document.querySelector('.presence')?.textContent).toBe('Lucia sta lavorando'),
     );
     expect(document.querySelector<HTMLElement>('.presence')?.hidden).toBe(false);
+  });
+
+  it('on the store the first start opened: its folder and user, even if the settings file no longer says them (final review M5)', async () => {
+    await group();
+    const store = new TauriStore(ROOT, fs);
+    // A settings file that reads empty (half written by another save): the first start has just
+    // checked the folder and the user.
+    hoisted.saved = '{"folder": ';
+    hoisted.tauri = true;
+    history.replaceState(null, '', '/#/home');
+    await showShellDemo(false, { store, folder: ROOT, userId: 'u-1' });
+    await vi.waitFor(() => expect(document.querySelector('main')).not.toBeNull());
   });
 
   it('a newer Robin found at start: a banner that stays, «Aggiorna» to Impostazioni', async () => {
@@ -503,6 +515,24 @@ describe('showShellDemo: the steps of «Inizia da zero»', () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(ready()).toBe(false);
     expect(document.querySelector('main')).not.toBeNull();
+    expect(location.hash).toBe('#/home');
+  });
+
+  it('01d at the end of the steps reads the Home again, not the data of before (final review M4)', async () => {
+    await group();
+    await apartment();
+    const inbox = holdInbox();
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 5 DI 5 · BOLLETTE'));
+    await bill();
+    inbox.release();
+    await vi.waitFor(() => expect(label()).toBe('PRIMI PASSI COMPLETATI'));
+    // The folder stops answering after the last reading: 01d would show rows it cannot have.
+    hoisted.homeFails = true;
+    named('Vedi il riepilogo')?.click();
+    await vi.waitFor(() => expect(step()).toBe('done'));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(ready()).toBe(false);
     expect(location.hash).toBe('#/home');
   });
 
