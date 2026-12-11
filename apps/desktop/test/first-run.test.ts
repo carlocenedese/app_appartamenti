@@ -426,6 +426,13 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
     expect(selectors.length).toBeGreaterThan(30);
     for (const selector of selectors) expect(selector).toMatch(/^(\.shell)?\.first-run([ .:[]|$)/);
   });
+
+  it('puts the button of a notice under its text: the card is too narrow for both (T5c)', () => {
+    expect(firstRunCss).toMatch(
+      /\.first-run \.banner \{\s*display: grid;\s*grid-template-columns: auto 1fr;/,
+    );
+    expect(firstRunCss).toMatch(/\.first-run \.banner > \.btn \{\s*grid-column: 2;/);
+  });
 });
 
 describe('renderFirstRun: the welcome (01-1…01-5)', () => {
