@@ -623,6 +623,6 @@ body:has(.shell) {
   align-items: center;
   gap: var(--spazio-8);
 }
-.shell .setup-strip-actions a[hidden] {
+.shell .setup-strip-actions [hidden] {
   display: none;
 }

@@ -5,6 +5,10 @@ import { MemoryFs } from './helpers/memory-fs';
 
 // The frame inside the app (plan 97): the folder, the settings and the updater are in memory.
 const hoisted = vi.hoisted(() => ({
+  /** The reading of Da_smistare at start, when a test holds it; the real one otherwise. */
+  inbox: undefined as (() => Promise<unknown>) | undefined,
+  /** The Home data stop loading (a folder detached), from the next reading on. */
+  homeFails: false,
   tauri: false,
   saved: undefined as string | undefined,
   fs: undefined as unknown,
@@ -38,6 +42,22 @@ vi.mock('../src/tauri-store', async (importOriginal) => {
       {},
       { get: (_, key) => Reflect.get(hoisted.fs as object, key, hoisted.fs) },
     ),
+  };
+});
+vi.mock('../src/inbox', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/inbox')>();
+  return {
+    ...real,
+    readInbox: (input: Parameters<typeof real.readInbox>[0]) =>
+      hoisted.inbox === undefined ? real.readInbox(input) : hoisted.inbox(),
+  };
+});
+vi.mock('../src/home-data', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/home-data')>();
+  return {
+    ...real,
+    loadHomeData: (...args: Parameters<typeof real.loadHomeData>) =>
+      hoisted.homeFails ? Promise.resolve({ status: 'unreachable' }) : real.loadHomeData(...args),
   };
 });
 vi.mock('../src/pdf-view', () => ({
@@ -75,6 +95,8 @@ beforeEach(async () => {
   hoisted.tauri = false;
   hoisted.saved = undefined;
   hoisted.check = vi.fn(() => Promise.resolve(null));
+  hoisted.inbox = undefined;
+  hoisted.homeFails = false;
   document.body.replaceChildren();
 });
 
@@ -227,6 +249,52 @@ describe('showShellDemo: the steps of «Inizia da zero»', () => {
       () => 'op-apt',
     );
   }
+  let ops = 0;
+  /** A bill of the apartment apt-1, as the reading of a PDF or «Aggiungi bolletta» writes it. */
+  async function bill(): Promise<void> {
+    await commitChange(
+      new TauriStore(ROOT, fs),
+      {
+        profileId: 'u-1',
+        kind: 'test',
+        summary: 'Prova',
+        changes: [
+          {
+            path: recordPath('bill', 'bill-1'),
+            before: undefined,
+            after: {
+              v: 1,
+              rev: 1,
+              id: 'bill-1',
+              apartmentId: 'apt-1',
+              category: 'gas',
+              supplier: 'Fornitore Gas',
+              periodStart: '2026-10-01',
+              periodEnd: '2026-10-31',
+              amount: 5000,
+              includedInConguaglio: true,
+              sharedWithTenants: true,
+            },
+          },
+        ],
+      },
+      () => '2026-11-13T10:00:00.000Z',
+      () => `op-bill-${String(ops++)}`,
+    );
+  }
+  /** Holds the reading of Da_smistare at start; `release` ends it saying one PDF is waiting. */
+  function holdInbox(): { release: () => void } {
+    let release = (): void => undefined;
+    const held = new Promise<unknown>((resolve) => {
+      release = () => resolve({ status: 'read', registered: [], waiting: 1, skipped: [] });
+    });
+    hoisted.inbox = () => held;
+    return { release: () => release() };
+  }
+  const named = (text: string) =>
+    [...document.querySelectorAll('button')].find((b) => b.textContent === text) as
+      HTMLButtonElement | undefined;
+  const ready = () => document.querySelector('h2')?.textContent === 'Robin è pronto';
   async function open(setupStep?: unknown): Promise<void> {
     hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1', setupStep });
     hoisted.tauri = true;
@@ -320,5 +388,99 @@ describe('showShellDemo: the steps of «Inizia da zero»', () => {
     document.body.replaceChildren();
     await showShellDemo(false);
     expect(document.body.textContent).toBe('');
+  });
+
+  it('the last step done by itself: the page stays, the strip says so, the summary on a click', async () => {
+    await group();
+    await apartment();
+    const inbox = holdInbox();
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 5 DI 5 · BOLLETTE'));
+    const main = document.querySelector('main') as HTMLElement;
+    main.focus();
+    // The reading of Da_smistare registers a bill while the person is on the Home.
+    await bill();
+    inbox.release();
+    await vi.waitFor(() => expect(label()).toBe('PRIMI PASSI COMPLETATI'));
+    expect(ready()).toBe(false);
+    expect(document.querySelector('.first-run')).toBeNull();
+    expect(document.activeElement?.tagName).toBe('MAIN');
+    expect(named('Lo faccio dopo')?.hidden).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    // Not done until the person opens the summary or closes the strip.
+    expect(step()).toBe(5);
+    named('Vedi il riepilogo')?.click();
+    await vi.waitFor(() => expect(ready()).toBe(true));
+    await vi.waitFor(() => expect(step()).toBe('done'));
+  });
+
+  it('done before a restart: the strip says so again; «Chiudi» ends it with no summary', async () => {
+    await group();
+    await apartment();
+    await bill();
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PRIMI PASSI COMPLETATI'));
+    named('Chiudi')?.focus();
+    named('Chiudi')?.click();
+    await vi.waitFor(() => expect(step()).toBe('done'));
+    expect(document.querySelector('.setup-strip')).toBeNull();
+    expect(ready()).toBe(false);
+    expect(document.activeElement?.tagName).toBe('MAIN');
+  });
+
+  it('«Aggiungi bolletta» in Bollette closes the step of the bills (review round 1, I2)', async () => {
+    await group();
+    await apartment();
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 5 DI 5 · BOLLETTE'));
+    location.hash = '#/appartamenti/apt-1/bollette';
+    await vi.waitFor(() => expect(named('Aggiungi bolletta')).toBeDefined());
+    named('Aggiungi bolletta')?.click();
+    const type = (id: string, value: string) => {
+      const input = document.getElementById(id) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    type('bolletta-fornitore', 'Fornitore Gas');
+    type('bolletta-dal', '01/10/2026');
+    type('bolletta-al', '31/10/2026');
+    type('bolletta-importo', '50,00');
+    const kind = document.getElementById('bolletta-tipo') as HTMLSelectElement;
+    kind.value = 'gas';
+    (document.querySelector('.bill-add-panel button[type="submit"]') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(label()).toBe('PRIMI PASSI COMPLETATI'));
+    expect(location.hash).toBe('#/appartamenti/apt-1/bollette');
+    expect(ready()).toBe(false);
+  });
+
+  it('the Home that stops loading: «Lo faccio dopo» on the last step goes to the Home, no 01d (R526 3)', async () => {
+    await group();
+    await apartment();
+    const inbox = holdInbox();
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 5 DI 5 · BOLLETTE'));
+    // The folder detached: the next reading of the data fails.
+    hoisted.homeFails = true;
+    inbox.release();
+    await vi.waitFor(() => expect(named('Riprova')).toBeDefined());
+    later().click();
+    await vi.waitFor(() => expect(step()).toBe('done'));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(ready()).toBe(false);
+    expect(document.querySelector('main')).not.toBeNull();
+    expect(location.hash).toBe('#/home');
+  });
+
+  it('back from 01d to the page of a row: a new page, the keyboard on its content (M3)', async () => {
+    await group();
+    await apartment();
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 5 DI 5 · BOLLETTE'));
+    later().click();
+    await vi.waitFor(() => expect(ready()).toBe(true));
+    named('Vai alla Home')?.click();
+    await vi.waitFor(() => expect(document.querySelector('main')).not.toBeNull());
+    expect(document.activeElement?.tagName).toBe('MAIN');
+    expect(location.hash).toBe('#/home');
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { settleStep, setupStepView, setupStrip } from '../src/setup-steps';
+import { SETUP_DONE, settleStep, setupStepView, setupStrip } from '../src/setup-steps';
 import type { SetupFacts } from '../src/setup-steps';
 
 // A new group: nothing in it yet.
@@ -54,15 +54,27 @@ describe('settleStep', () => {
 });
 
 describe('setupStrip', () => {
-  it('announces the step politely, keeps its buttons and their focus, and hides the way to the page one is on', () => {
+  const named = (box: HTMLElement, text: string) =>
+    [...box.querySelectorAll('button')].find((b) => b.textContent === text) as HTMLButtonElement;
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('announces the step politely, keeps its buttons and their focus, and hides the way to the page one is on', async () => {
     const onLater = vi.fn();
-    const strip = setupStrip(onLater);
+    const strip = setupStrip({ later: onLater, summary: vi.fn(), close: vi.fn() });
     document.body.replaceChildren(strip.box);
+    expect(strip.box.hidden).toBe(true);
     const view = setupStepView(2, none);
     if (view === 'next') throw new Error('step 2 of an empty group');
     strip.show(2, view, '#/home');
     const live = strip.box.querySelector('[aria-live="polite"]');
+    // The region is on screen empty first, then filled: the first step is announced too (M2).
+    expect(strip.box.hidden).toBe(false);
+    expect(live?.textContent).toBe('');
+    await tick();
     expect(live?.textContent).toContain('PASSO 2 DI 5 · APPARTAMENTO');
+    expect(live?.textContent).toContain('Senza un appartamento gli altri passi si saltano.');
+    expect(named(strip.box, 'Vedi il riepilogo').hidden).toBe(true);
+    expect(named(strip.box, 'Chiudi').hidden).toBe(true);
     // Only the words are announced: the buttons stay out of the live region.
     expect(live?.querySelector('a, button')).toBeNull();
     const go = strip.box.querySelector('a') as HTMLAnchorElement;
@@ -87,5 +99,30 @@ describe('setupStrip', () => {
     // Already on the page of the step: no link to it.
     strip.show(2, view, '#/appartamenti');
     expect(go.hidden).toBe(true);
+  });
+
+  it('done by itself: says so, with «Vedi il riepilogo» and «Chiudi», and keeps the focus in the strip', async () => {
+    const on = { later: vi.fn(), summary: vi.fn(), close: vi.fn() };
+    const strip = setupStrip(on);
+    document.body.replaceChildren(strip.box);
+    const view = setupStepView(5, flat);
+    if (view === 'next') throw new Error('step 5 with an apartment');
+    strip.show(5, view, '#/home');
+    await tick();
+    named(strip.box, 'Lo faccio dopo').focus();
+    strip.done();
+    const live = strip.box.querySelector('[aria-live="polite"]');
+    expect(live?.textContent).toBe(`${SETUP_DONE.title}${SETUP_DONE.text}`);
+    expect(SETUP_DONE.title).toBe('PRIMI PASSI COMPLETATI');
+    expect(strip.box.querySelector('a')?.hidden).toBe(true);
+    expect(named(strip.box, 'Lo faccio dopo').hidden).toBe(true);
+    expect(strip.box.querySelectorAll('.setup-strip-done')).toHaveLength(5);
+    // The button under the focus went: the focus goes to the first one left.
+    expect(document.activeElement).toBe(named(strip.box, 'Vedi il riepilogo'));
+    named(strip.box, 'Vedi il riepilogo').click();
+    named(strip.box, 'Chiudi').click();
+    expect(on.summary).toHaveBeenCalledOnce();
+    expect(on.close).toHaveBeenCalledOnce();
+    expect(on.later).not.toHaveBeenCalled();
   });
 });

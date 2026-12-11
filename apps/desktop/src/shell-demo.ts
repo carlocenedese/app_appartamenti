@@ -540,8 +540,13 @@ export async function showShellDemo(
   // R518 (answer 26): the message of an operation just made offers «Annulla» for it, with the
   // undo of Notifiche (`undoToast`); only with a folder and a user, where Notifiche can undo.
   let undoInToast: Toast | undefined;
-  const toast: Toast = (text, ids) =>
-    undoInToast === undefined ? showToast(text) : undoInToast(text, ids);
+  const toast: Toast = (text, ids) => {
+    if (undoInToast === undefined) showToast(text);
+    else undoInToast(text, ids);
+    // Every write of the frame says its outcome here: the steps of «Inizia da zero» are checked
+    // again, whatever page wrote (R527, review round 1, I2: «Aggiungi bolletta» reloads its tab only).
+    readSetup(loads);
+  };
   // Assesses the folder and the data again, then redraws (after a repair or a choice).
   const recheck = (): void => load(true);
   let source = (): Promise<HomeData> => Promise.resolve(DEMO);
@@ -911,8 +916,9 @@ export async function showShellDemo(
     // The steps of «Inizia da zero» under the banners of the folder, over the page (R527).
     if (typeof setupStep === 'number') {
       status.after(strip.box);
-      strip.box.hidden = setupShown === undefined;
-      if (setupShown !== undefined) strip.show(setupShown.step, setupShown.view, location.hash);
+      if (setupShown === 'done') strip.done();
+      else if (setupShown !== undefined)
+        strip.show(setupShown.step, setupShown.view, location.hash);
     }
     if (!onDisk) {
       // Invented data, said once over every page, with the way to the other kind: a refused
@@ -2600,7 +2606,7 @@ export async function showShellDemo(
   };
   // Plan 97 Task 4 (R527): the steps 2–5 of «Inizia da zero», a strip over the pages. What the
   // group has is read with the data; until then the strip is not shown.
-  let setupShown: { step: SetupStep; view: SetupView } | undefined;
+  let setupShown: { step: SetupStep; view: SetupView } | 'done' | undefined;
   let setupFacts: SetupFacts | undefined;
   const saveStep = (step: SetupStep | 'done'): void => {
     machineSaved = machineSaved
@@ -2609,10 +2615,11 @@ export async function showShellDemo(
         // Not saved (outside the app, or the file): the step lasts until Robin closes.
       });
   };
-  /** Back from «Robin è pronto» to the frame, at `hash`. */
+  /** Back from «Robin è pronto» to the frame, at `hash`: a new page, as after `hashchange`. */
   const leave = (hash: string): void => {
     document.body.replaceChildren(root, toastHost);
     history.replaceState(null, '', hash);
+    newPage();
     redraw(true);
   };
   /** After the 5th step: «Robin è pronto» (01d), then the Home; the Home at once if it says why. */
@@ -2652,29 +2659,49 @@ export async function showShellDemo(
       () => leave('#/home'),
     );
   };
-  /** The step to show with what the group has: the ones done are passed and saved. */
-  const settle = (): void => {
+  /**
+   * The step to show with what the group has: the ones done are passed and saved. Past the last
+   * one, «Robin è pronto» opens only on a click (`byClick`, «Lo faccio dopo»); done by itself,
+   * the strip says so and the page stays (review round 1, I1). The step on disk stays a number
+   * until the summary is opened or the strip closed.
+   */
+  const settle = (byClick = false): void => {
     if (typeof setupStep !== 'number' || setupFacts === undefined) return;
     const next = settleStep(setupStep, setupFacts);
     if (next === 'done') {
-      finish();
+      if (byClick) finish();
+      else {
+        setupShown = 'done';
+        strip.done();
+      }
       return;
     }
     if (next.step !== setupStep) saveStep(next.step);
     setupStep = next.step;
     setupShown = next;
     strip.show(next.step, next.view, location.hash);
-    strip.box.hidden = false;
   };
-  const strip = setupStrip(() => {
-    if (typeof setupStep !== 'number') return;
-    if (setupStep === 5) {
-      finish();
-      return;
-    }
-    setupStep = (setupStep + 1) as SetupStep;
-    saveStep(setupStep);
-    settle();
+  const strip = setupStrip({
+    later: () => {
+      if (typeof setupStep !== 'number') return;
+      if (setupStep === 5) {
+        finish();
+        return;
+      }
+      setupStep = (setupStep + 1) as SetupStep;
+      saveStep(setupStep);
+      settle(true);
+    },
+    summary: finish,
+    close: () => {
+      setupStep = 'done';
+      setupShown = undefined;
+      saveStep('done');
+      const inside = strip.box.contains(document.activeElement);
+      strip.box.remove();
+      // The keyboard goes on from the content, not from the body.
+      if (inside) root.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
+    },
   });
   const readSetup = (turn: number): void => {
     const store = setupStore;
@@ -2691,6 +2718,18 @@ export async function showShellDemo(
       },
     );
   };
+  /** Another page: what a page kept of its last drawing goes (hashchange, back from 01d). */
+  function newPage(): void {
+    // The next opening of «Da rivedere» is a first opening.
+    afterAction = false;
+    movementsFocus = false;
+    movementsShown = undefined;
+    movementsScroll = 0;
+    payablesFocus = false;
+    balancesFocus = false;
+    settingsFocus = undefined;
+    logShown = OPERATIONS_STEP;
+  }
   let loads = 0;
   // When the folder was last read whole, for the error of the Home (plan 85): this visit only.
   let lastLoaded: string | undefined;
@@ -2788,15 +2827,7 @@ export async function showShellDemo(
     });
   };
   window.addEventListener('hashchange', () => {
-    // Another page: the next opening of «Da rivedere» is a first opening.
-    afterAction = false;
-    movementsFocus = false;
-    movementsShown = undefined;
-    movementsScroll = 0;
-    payablesFocus = false;
-    balancesFocus = false;
-    settingsFocus = undefined;
-    logShown = OPERATIONS_STEP;
+    newPage();
     void draw();
   });
   load();

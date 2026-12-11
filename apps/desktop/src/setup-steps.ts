@@ -38,7 +38,7 @@ export function setupStepView(step: SetupStep, facts: SetupFacts): SetupView | '
   if (step === 2)
     return {
       title,
-      text: 'Aggiungi il primo appartamento: in Appartamenti, «Aggiungi appartamento».',
+      text: 'Aggiungi il primo appartamento: in Appartamenti, «Aggiungi appartamento». Senza un appartamento gli altri passi si saltano.',
       action: { label: 'Vai ad Appartamenti', hash: '#/appartamenti' },
     };
   if (step === 3)
@@ -75,17 +75,28 @@ export function settleStep(
   return 'done';
 }
 
+/** What the strip says once the steps are done by themselves (R527, review round 1, I1). */
+export const SETUP_DONE = {
+  title: 'PRIMI PASSI COMPLETATI',
+  text: 'Robin è pronto: il riepilogo dice cosa ha trovato nella cartella.',
+};
+
 /**
  * The strip, made once and kept over every drawing of the frame: its words change in a polite
  * live region, its buttons stay the same elements, so the focus is never taken from the page or
- * lost from «Lo faccio dopo».
+ * lost from «Lo faccio dopo». `done` is the state after the last step closed by itself: Robin
+ * never leaves the page on its own, the person opens the summary or closes the strip.
  */
-export function setupStrip(onLater: () => void): {
+export function setupStrip(on: { later: () => void; summary: () => void; close: () => void }): {
   box: HTMLElement;
   show: (step: SetupStep, view: SetupView, hash: string) => void;
+  done: () => void;
 } {
   const box = el('section', 'setup-strip');
   box.setAttribute('aria-label', 'Primi passi');
+  // Shown with its live region empty, the words come a moment later: a region that appears
+  // already full is not read (review round 1, M2).
+  box.hidden = true;
   const words = el('div', 'setup-strip-text');
   words.setAttribute('aria-live', 'polite');
   const label = el('p', 'setup-strip-label');
@@ -96,26 +107,66 @@ export function setupStrip(onLater: () => void): {
   const segments = [1, 2, 3, 4, 5].map(() => el('span', 'setup-strip-step'));
   bar.append(...segments);
   const go = el('a', 'btn btn-secondary btn-small');
-  const later = el('button', 'btn btn-link btn-small', 'Lo faccio dopo');
-  later.type = 'button';
-  later.addEventListener('click', (event) => {
-    // A double click is one «Lo faccio dopo», not two steps.
-    if (event.detail <= 1) onLater();
-  });
+  const press = (label: string, className: string, run: () => void): HTMLButtonElement => {
+    const b = el('button', `btn ${className} btn-small`, label);
+    b.type = 'button';
+    b.addEventListener('click', (event) => {
+      // A double click is one click, not two steps.
+      if (event.detail <= 1) run();
+    });
+    return b;
+  };
+  const later = press('Lo faccio dopo', 'btn-link', on.later);
+  const summary = press('Vedi il riepilogo', 'btn-secondary', on.summary);
+  const close = press('Chiudi', 'btn-link', on.close);
   const actions = el('div', 'setup-strip-actions');
-  actions.append(go, later);
+  actions.append(go, later, summary, close);
   box.append(words, bar, actions);
+  let latest = (): void => undefined;
+  const apply = (fill: () => void): void => {
+    latest = () => {
+      const had = document.activeElement;
+      fill();
+      // A button gone from under the focus hands it to the first one left.
+      if (had instanceof HTMLElement && actions.contains(had) && had.hidden) {
+        [...actions.children]
+          .find((b): b is HTMLElement => b instanceof HTMLElement && !b.hidden)
+          ?.focus();
+      }
+    };
+    if (!box.hidden) {
+      latest();
+      return;
+    }
+    box.hidden = false;
+    setTimeout(() => latest(), 0);
+  };
+  const say = (title: string, sentence: string, reached: number): void => {
+    // Set only when they change: the same words again would be read again.
+    if (label.textContent !== title) label.textContent = title;
+    if (text.textContent !== sentence) text.textContent = sentence;
+    segments.forEach((s, i) => s.classList.toggle('setup-strip-done', i < reached));
+  };
   return {
     box,
-    show: (step, view, hash) => {
-      // Set only when they change: the same words again would be read again.
-      if (label.textContent !== view.title) label.textContent = view.title;
-      if (text.textContent !== view.text) text.textContent = view.text;
-      segments.forEach((s, i) => s.classList.toggle('setup-strip-done', i < step));
-      go.textContent = view.action.label;
-      go.href = view.action.hash;
-      // On the page of the step already: nothing to go to.
-      go.hidden = hash === view.action.hash;
-    },
+    show: (step, view, hash) =>
+      apply(() => {
+        say(view.title, view.text, step);
+        go.textContent = view.action.label;
+        go.href = view.action.hash;
+        // On the page of the step already: nothing to go to.
+        go.hidden = hash === view.action.hash;
+        later.hidden = false;
+        summary.hidden = true;
+        close.hidden = true;
+      }),
+    done: () =>
+      apply(() => {
+        say(SETUP_DONE.title, SETUP_DONE.text, 5);
+        go.hidden = true;
+        later.hidden = true;
+        summary.hidden = false;
+        close.hidden = false;
+      }),
   };
 }
