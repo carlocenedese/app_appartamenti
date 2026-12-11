@@ -88,6 +88,16 @@ function type(name: string, text: string): void {
 }
 const screen = (title: string) => vi.waitFor(() => expect(heading()).toBe(title));
 
+/** «Chi sei?» → Mario → «Gruppo pronto»: the saved user alone would open the frame at once. */
+async function chooseMario(): Promise<void> {
+  await screen('Chi sei?');
+  const select = root.querySelector('select') as HTMLSelectElement;
+  select.value = 'u-1';
+  select.dispatchEvent(new Event('change'));
+  primary().click();
+  await screen('Gruppo pronto');
+}
+
 /** A workspace in ROOT with the user u-1 «Mario»; the machine is u-1 unless said otherwise. */
 async function existingGroup(machine: MachineSettings = { folder: ROOT, userId: 'u-1' }) {
   let n = 0;
@@ -240,6 +250,25 @@ describe('renderFirstRun: another folder (plan 85)', () => {
 });
 
 describe('renderFirstRun: opening a folder', () => {
+  it('the saved folder, writable, with the machine user: onReady at once, no screen, no presence', async () => {
+    await existingGroup();
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ onReady }));
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+    expect(onReady.mock.calls[0]?.[0]).toMatchObject({ folder: ROOT, userId: 'u-1', store });
+    expect(root.childElementCount).toBe(0);
+    expect(ticks).toHaveLength(0);
+    expect(fs.names(`${ROOT}/_app`)).not.toContain('presenza');
+  });
+
+  it('the saved folder without the machine user: «Chi sei?», no onReady', async () => {
+    await existingGroup({ folder: ROOT, userId: 'u-gone' });
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ onReady }));
+    await screen('Chi sei?');
+    expect(onReady).not.toHaveBeenCalled();
+  });
+
   it('with sync behind: read-only message, no write, and «Ripara» repairs once, only on click', async () => {
     await existingGroup();
     // The record is not as the journal says (cut short: a half-synchronised folder). A record at
@@ -361,7 +390,7 @@ describe('renderFirstRun: opening a folder', () => {
   });
 
   it('writes presence every minute, names the other active user, and stops', async () => {
-    await existingGroup();
+    await existingGroup({ folder: ROOT, userId: 'u-gone' });
     let n = 0;
     await createUser(
       store,
@@ -375,7 +404,7 @@ describe('renderFirstRun: opening a folder', () => {
       JSON.stringify({ userId: 'u-2', at: '2026-11-13T09:59:00.000Z' }),
     );
     const handle = renderFirstRun(root, input());
-    await screen('Gruppo pronto');
+    await chooseMario();
     await vi.waitFor(() =>
       expect(root.querySelector('.presence')?.textContent).toBe('Lucia sta lavorando'),
     );
@@ -387,7 +416,7 @@ describe('renderFirstRun: opening a folder', () => {
   });
 
   it('a tick rewrites the presence and updates the notice', async () => {
-    await existingGroup();
+    await existingGroup({ folder: ROOT, userId: 'u-gone' });
     let n = 0;
     await createUser(
       store,
@@ -398,7 +427,7 @@ describe('renderFirstRun: opening a folder', () => {
     );
     let now = NOW;
     renderFirstRun(root, input({ clock: () => now }));
-    await screen('Gruppo pronto');
+    await chooseMario();
     await vi.waitFor(() => expect(fs.names(`${ROOT}/_app/presenza`)).toEqual(['u-1.json']));
     expect(root.querySelector('.presence')?.textContent).toBe('');
     now = '2026-11-13T10:01:00.000Z';
@@ -411,9 +440,9 @@ describe('renderFirstRun: opening a folder', () => {
   });
 
   it('shows no notice when nobody else is active', async () => {
-    await existingGroup();
+    await existingGroup({ folder: ROOT, userId: 'u-gone' });
     renderFirstRun(root, input());
-    await screen('Gruppo pronto');
+    await chooseMario();
     await vi.waitFor(() => expect(fs.names(`${ROOT}/_app/presenza`)).toEqual(['u-1.json']));
     expect(root.querySelector('.presence')?.textContent).toBe('');
   });

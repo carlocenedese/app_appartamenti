@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MachineSettings, SettingsBackend } from '../src/machine-settings';
-import { checkForUpdate, renderUpdatesPanel, updatesOn } from '../src/updates';
+import { checkForUpdate, checkOncePerLaunch, renderUpdatesPanel, updatesOn } from '../src/updates';
 import type { UpdateBackend } from '../src/updates';
 
 let saved: string | undefined;
@@ -248,5 +248,38 @@ describe('renderUpdatesPanel', () => {
     expect(stored().checkUpdates).toBe(true);
     expect(buttonNamed('Controlla ora')?.disabled).toBe(false);
     expect(updater.check).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('checkOncePerLaunch', () => {
+  /** The storage of this launch: kept over the reloads of the window (first start → frame). */
+  function session(): Pick<Storage, 'getItem' | 'setItem'> {
+    const items = new Map<string, string>();
+    return {
+      getItem: (key) => items.get(key) ?? null,
+      setItem: (key, value) => void items.set(key, value),
+    };
+  }
+
+  it('checks once per launch and says the offer, closing it', async () => {
+    const updater = fakeUpdater({ version: '0.2.0', currentVersion: '0.1.0' });
+    const launch = session();
+    const said = await checkOncePerLaunch(settings, updater, launch);
+    expect(said).toContain('0.2.0');
+    expect(said).toContain('Impostazioni');
+    expect(close).toHaveBeenCalledOnce();
+    expect(await checkOncePerLaunch(settings, updater, launch)).toBeUndefined();
+    expect(updater.check).toHaveBeenCalledOnce();
+  });
+
+  it('says nothing when there is nothing newer, the check fails or the switch is off', async () => {
+    expect(await checkOncePerLaunch(settings, fakeUpdater(null), session())).toBeUndefined();
+    expect(
+      await checkOncePerLaunch(settings, fakeUpdater(new Error('rete')), session()),
+    ).toBeUndefined();
+    save({ checkUpdates: false });
+    const updater = fakeUpdater({ version: '0.2.0', currentVersion: '0.1.0' });
+    expect(await checkOncePerLaunch(settings, updater, session())).toBeUndefined();
+    expect(updater.check).not.toHaveBeenCalled();
   });
 });

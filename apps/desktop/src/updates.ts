@@ -71,6 +71,25 @@ export async function checkForUpdate(
   }
 }
 
+/**
+ * The check at start of the frame (plan 97): once per launch, the reload from the first start to
+ * the frame included (`session` is the window's sessionStorage). Returns what to say of an offer,
+ * which is closed: it is installed from Impostazioni, after «Controlla ora».
+ */
+export async function checkOncePerLaunch(
+  settings: SettingsBackend,
+  updater: UpdateBackend,
+  session: Pick<Storage, 'getItem' | 'setItem'>,
+): Promise<string | undefined> {
+  const KEY = 'robin-update-checked';
+  if (session.getItem(KEY) !== null) return undefined;
+  session.setItem(KEY, '1');
+  const result = await checkForUpdate(settings, updater);
+  if (result.kind !== 'available') return undefined;
+  discard(result.update);
+  return `È disponibile la versione ${result.update.version} di Robin: la installi da Impostazioni, Aggiornamenti.`;
+}
+
 const TEXT = {
   off: 'Controllo degli aggiornamenti disattivato.',
   checking: 'Controllo in corso…',

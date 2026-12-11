@@ -482,13 +482,18 @@ function clockOf(onDisk: boolean): { today: string; hour: number } {
 }
 
 /**
- * The frame and the Home for development builds only (R410). Inside the app, with a folder
- * already chosen at the first start, the data are the ones of that folder. Anywhere else (the
- * browser, no folder yet) they are invented: fixed views, or with `?prova` in the address a
+ * The frame and the Home. Inside the app, with a folder already chosen at the first start, the
+ * data are the ones of that folder. Anywhere else (the browser, no folder yet) they are invented,
+ * in development builds only (`dev`, plan 97): fixed views, or with `?prova` in the address a
  * folder in memory that the same code reads and writes (plan 45). The theme is the real one.
  */
-export async function showShellDemo(): Promise<void> {
+export async function showShellDemo(dev: boolean): Promise<void> {
   const settings = await loadMachineSettings(tauriSettingsBackend);
+  const { folder } = settings;
+  const onDisk = isTauri() && folder !== undefined;
+  // Every default below is invented: never drawn outside development builds (`bootView` does not
+  // come here without a folder in the installed app).
+  if (!dev && !onDisk) return;
   const theme = watchTheme(
     document.documentElement,
     window.matchMedia('(prefers-color-scheme: dark)'),
@@ -499,12 +504,10 @@ export async function showShellDemo(): Promise<void> {
   // One save after the other, so a quick second click is not lost under the first.
   let sidebarSaved = Promise.resolve();
 
-  const { folder } = settings;
-  const onDisk = isTauri() && folder !== undefined;
   const now = (): { today: string; hour: number } => clockOf(onDisk);
   // The «cartella di prova»: invented records in a folder in memory, real reads and writes.
   const trial =
-    !onDisk && new URLSearchParams(location.search).has('prova')
+    dev && !onDisk && new URLSearchParams(location.search).has('prova')
       ? await (await import('./trial-folder')).openTrialFolder()
       : undefined;
   const userId = trial?.userId ?? settings.userId;
@@ -521,7 +524,7 @@ export async function showShellDemo(): Promise<void> {
   const recheck = (): void => load(true);
   let source = (): Promise<HomeData> => Promise.resolve(DEMO);
   let assess = (): Promise<ReadOnlyReason[]> =>
-    Promise.resolve(location.search.includes('stati') ? DEMO_REASONS : []);
+    Promise.resolve(dev && location.search.includes('stati') ? DEMO_REASONS : []);
   let actions: FolderActions = {
     recheck,
     raise: () => Promise.resolve(),
@@ -625,6 +628,14 @@ export async function showShellDemo(): Promise<void> {
     // In the trial folder one clock: the day of the invented data, also for what is written.
     const clock = trial?.clock ?? ((): string => new Date().toISOString());
     const newId = trial?.newId ?? ((): string => crypto.randomUUID());
+    // No invented document to review on a folder, even without a user.
+    reviewDocs = () => Promise.resolve([]);
+    if (trial === undefined && userId !== undefined) {
+      // «Who else is using Robin», as at the first start: every minute, until the window goes.
+      const { everyInterval, startPresence } = await import('./first-run');
+      const stop = startPresence({ store, userId, clock, schedule: everyInterval });
+      window.addEventListener('pagehide', stop, { once: true });
+    }
     const notes = await import('./notifications');
     operations = (limit) => notes.recentOperations(store, limit);
     if (userId !== undefined) {
@@ -2630,6 +2641,14 @@ export async function showShellDemo(): Promise<void> {
   let scanned: string | undefined;
   // A folder that stops the reading often stops the reconciliation too: its refusal said once.
   let blocked = false;
+  // The check of updates at start (plan 16b), once per launch: here, never at the first start.
+  const updateNote: Promise<string | undefined> = isTauri()
+    ? Promise.all([import('./updates'), import('./updates-tauri')])
+        .then(([u, t]) =>
+          u.checkOncePerLaunch(tauriSettingsBackend, t.tauriUpdateBackend, sessionStorage),
+        )
+        .catch(() => undefined)
+    : Promise.resolve(undefined);
   const firstScan = scan();
   scanning = firstScan.catch(() => undefined);
   firstScan
@@ -2653,9 +2672,10 @@ export async function showShellDemo(): Promise<void> {
         refused: false,
       })),
     )
-    .then((reconciled) => {
+    .then(async (reconciled) => {
+      const update = await updateNote;
       // What Robin wrote alone is always said (R422).
-      const message = [scanned, blocked && reconciled.refused ? undefined : reconciled.text]
+      const message = [scanned, blocked && reconciled.refused ? undefined : reconciled.text, update]
         .filter((m) => m !== undefined)
         .join(' ');
       if (message !== '') toast(message);

@@ -53,10 +53,47 @@ const TOO_BROAD =
   'La cartella scelta è troppo ampia (la cartella principale del disco o la cartella home): ' +
   "l'app avrebbe accesso a tutti i file che contiene. Scegli una cartella dentro, per esempio in Dropbox.";
 
+/** `schedule` on the clock of the window. */
+export const everyInterval: FirstRunInput['schedule'] = (ms, tick) => {
+  const handle = setInterval(tick, ms);
+  return () => clearInterval(handle);
+};
+
+/**
+ * The presence signal («who else is using Robin»): writes it now and every `everyMinutes`, then
+ * tells `onOthers` who else wrote theirs in the last `windowMinutes`. Returns the stop. Shared by
+ * the first start and the frame on a folder (plan 97).
+ */
+export function startPresence(input: {
+  store: Store;
+  userId: string;
+  clock: () => string;
+  schedule: FirstRunInput['schedule'];
+  everyMinutes?: number;
+  windowMinutes?: number;
+  onOthers?: (userIds: string[]) => void;
+}): () => void {
+  const { store, userId, clock } = input;
+  const beat = async (): Promise<void> => {
+    try {
+      await writePresence(store, userId, clock());
+      const others = othersActive(
+        clock(),
+        await readPresence(store),
+        userId,
+        input.windowMinutes ?? 3,
+      );
+      input.onOthers?.(others);
+    } catch {
+      // Presence is only a hint: a failed signal is tried again at the next tick.
+    }
+  };
+  void beat();
+  return input.schedule((input.everyMinutes ?? 1) * 60_000, () => void beat());
+}
+
 /** Draws the first-start screens into `root`; `stop` ends the presence signal. */
 export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop: () => void } {
-  const everyMinutes = input.presenceEveryMinutes ?? 1;
-  const windowMinutes = input.presenceWindowMinutes ?? 3;
   let stopPresence = (): void => undefined;
   const load = () => loadMachineSettings(input.settings);
 
@@ -87,8 +124,9 @@ export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop:
   function message(title: string, text: string): void {
     show(title, el('p', '', text), button("Scegli un'altra cartella", showJoin, true));
   }
-  const open = (folder: string, note = ''): void => {
-    openFolder(folder, note).catch((error: unknown) =>
+  /** `auto`: the saved folder at start, which opens the frame at once when nothing is to be asked. */
+  const open = (folder: string, note = '', auto = false): void => {
+    openFolder(folder, note, auto).catch((error: unknown) =>
       // These errors carry a relative path and say what to do; any other stays generic.
       error instanceof FileAccessError || error instanceof UnreadableRecordsError
         ? message('Sola lettura', error.message)
@@ -196,7 +234,7 @@ export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop:
     );
   }
 
-  async function openFolder(folder: string, note: string): Promise<void> {
+  async function openFolder(folder: string, note: string, auto: boolean): Promise<void> {
     stopPresence();
     if (isTooBroadFolder(folder)) {
       message('Cartella troppo ampia', TOO_BROAD);
@@ -218,6 +256,8 @@ export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop:
     const users = await liveUsers(store);
     const me = users.find((u) => u.id === settings.userId);
     if (me === undefined) showWho(folder, store, users);
+    // No «Gruppo pronto»: the frame writes the presence from here on.
+    else if (auto) input.onReady({ folder, userId: me.id, store });
     else showReady(folder, store, me.id, users);
   }
 
@@ -360,24 +400,23 @@ export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop:
       button('Continua', () => input.onReady({ folder, userId, store }), true),
     );
     const names = new Map(users.map((u) => [u.id, u.name]));
-    const beat = async (): Promise<void> => {
-      try {
-        await writePresence(store, userId, input.clock());
-        const others = othersActive(
-          input.clock(),
-          await readPresence(store),
-          userId,
-          windowMinutes,
-        );
+    const cancel = startPresence({
+      store,
+      userId,
+      clock: input.clock,
+      schedule: input.schedule,
+      ...(input.presenceEveryMinutes === undefined
+        ? {}
+        : { everyMinutes: input.presenceEveryMinutes }),
+      ...(input.presenceWindowMinutes === undefined
+        ? {}
+        : { windowMinutes: input.presenceWindowMinutes }),
+      onOthers: (others) => {
         const who = others.map((id) => names.get(id) ?? 'Un altro utente').join(', ');
         notice.textContent =
           others.length === 0 ? '' : `${who} ${others.length === 1 ? 'sta' : 'stanno'} lavorando`;
-      } catch {
-        // Presence is only a hint: a failed signal is tried again at the next tick.
-      }
-    };
-    void beat();
-    const cancel = input.schedule(everyMinutes * 60_000, () => void beat());
+      },
+    });
     stopPresence = () => {
       cancel();
       stopPresence = () => undefined;
@@ -385,6 +424,6 @@ export function renderFirstRun(root: HTMLElement, input: FirstRunInput): { stop:
   }
 
   if (input.otherFolder !== undefined) showJoin();
-  else void load().then((s) => (s.folder === undefined ? showCreate() : open(s.folder)));
+  else void load().then((s) => (s.folder === undefined ? showCreate() : open(s.folder, '', true)));
   return { stop: () => stopPresence() };
 }
