@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   commitChange,
   groupCounts,
+  historyFrom,
   isoDate,
   loadDashboard,
   recordPath,
@@ -406,5 +407,55 @@ describe('groupCounts', () => {
     await put('tenant', { ...base, id: 't-3', name: 'Inquilino Tre', deleted: true });
     expect(await groupCounts(s)).toEqual({ apartments: 2, tenants: 2 });
     expect(await groupCounts(new MemoryStore())).toEqual({ apartments: 0, tenants: 0 });
+  });
+});
+
+describe('historyFrom', () => {
+  it('the lease year of the earliest month started, over contracts and imported annualità', async () => {
+    const s = new MemoryStore();
+    const put = (kind: string, record: { id: string } & Record<string, unknown>) =>
+      s.writeJsonAtomic(recordPath(kind, record.id), record);
+    const today = isoDate('2026-11-13');
+    expect(await historyFrom(s, today)).toBeUndefined();
+    await put('apartment', apartment('apt-1'));
+    await put('apartment', { ...apartment('apt-2'), annualitaStart: { month: 1, day: 1 } });
+    await put('apartment', { ...apartment('apt-3'), deleted: true });
+    const contract = (id: string, apartmentId: string, start: string, extra = {}) => ({
+      ...base,
+      id,
+      apartmentId,
+      type: '1+1',
+      start,
+      end: '2030-09',
+      settlement: 'trimestrale',
+      ...extra,
+    });
+    // Not started yet: no history.
+    await put('contract', contract('c-future', 'apt-1', '2026-12'));
+    expect(await historyFrom(s, today)).toBeUndefined();
+    // September 2025 is in the lease year 2024-25 of an October start, whatever the settlement.
+    await put('contract', contract('c-1', 'apt-1', '2025-09'));
+    expect(await historyFrom(s, today)).toBe('2024-25');
+    // Earlier, in an apartment of calendar years: its own start names the lease year.
+    await put('contract', contract('c-2', 'apt-2', '2024-03', { settlement: 'intero-contratto' }));
+    expect(await historyFrom(s, today)).toBe('2024-25');
+    await put('contract', contract('c-3', 'apt-2', '2023-08', { settlement: 'annuale' }));
+    expect(await historyFrom(s, today)).toBe('2023-24');
+    // Deleted records, and those of a deleted apartment, are not history.
+    await put('contract', contract('c-old', 'apt-1', '2019-10', { deleted: true }));
+    await put('contract', contract('c-gone', 'apt-3', '2018-10'));
+    expect(await historyFrom(s, today)).toBe('2023-24');
+    // An annualità imported from an old Excel (plan 95) is history too.
+    await put('pastAnnualita', {
+      ...base,
+      id: 'pa-1',
+      apartmentId: 'apt-1',
+      label: '2022-23',
+      from: '2022-10',
+      to: '2023-09',
+      bills: [],
+      settlements: [],
+    });
+    expect(await historyFrom(s, today)).toBe('2022-23');
   });
 });

@@ -27,6 +27,7 @@ import {
   ConsumptionSettingsSchema,
   ContractSchema,
   MovementClassSchema,
+  PastAnnualitaSchema,
   PaymentSchema,
   TenancySchema,
   TenantSchema,
@@ -35,7 +36,7 @@ import {
 import type { Cents } from './money';
 import { movementUses } from './movements';
 import { loadScadenzario } from './payables';
-import { settlementPeriods, yearMonth } from './period';
+import { annualitaOf, settlementPeriods, yearMonth } from './period';
 import type { ISODate, YearMonth } from './period';
 import { loadAll } from './store/load';
 import type { Store } from './store/store';
@@ -121,6 +122,34 @@ export async function groupCounts(store: Store): Promise<{ apartments: number; t
     apartments: (await loadAll(store, 'apartment', ApartmentSchema)).records.length,
     tenants: (await loadAll(store, 'tenant', TenantSchema)).records.length,
   };
+}
+
+/**
+ * The lease year (`YYYY-YY`, `annualitaOf` with the start of its apartment) of the earliest month
+ * of the group's history (plan 97, «storico dal» of 01d): the first month of a live contract or
+ * of an imported annualità (plan 95) of a live apartment, started by `today`; none without either.
+ */
+export async function historyFrom(store: Store, today: ISODate): Promise<string | undefined> {
+  const month = today.slice(0, 7);
+  const apartments = new Map(
+    (await loadAll(store, 'apartment', ApartmentSchema)).records.map((a) => [a.id, a]),
+  );
+  const starts = [
+    ...(await loadAll(store, 'contract', ContractSchema)).records.map((c) => ({
+      apartmentId: c.apartmentId,
+      from: c.start,
+    })),
+    ...(await loadAll(store, 'pastAnnualita', PastAnnualitaSchema)).records,
+  ];
+  let first: { from: string; label: string } | undefined;
+  for (const { apartmentId, from } of starts) {
+    const apartment = apartments.get(apartmentId);
+    if (apartment === undefined || from > month) continue;
+    const label = annualitaOf(`${from}-01` as ISODate, apartment.annualitaStart);
+    if (first === undefined || from < first.from || (from === first.from && label < first.label))
+      first = { from, label };
+  }
+  return first?.label;
 }
 
 /**

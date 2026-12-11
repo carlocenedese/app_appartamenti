@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import firstRunCss from '../src/first-run.css?raw';
-import { createUser, createWorkspace, liveUsers, recordPath, repairDiverged } from '@bollette/core';
+import {
+  commitChange,
+  createUser,
+  createWorkspace,
+  liveUsers,
+  recordPath,
+  repairDiverged,
+} from '@bollette/core';
 import { localTime } from '../src/folder-status';
 import { renderFirstRun, startPresence } from '../src/first-run';
 import type { FirstRunInput } from '../src/first-run';
@@ -63,6 +70,8 @@ function input(over: Partial<FirstRunInput> = {}): FirstRunInput {
       return stop;
     },
     onReady: vi.fn(),
+    // Past the welcome, which has tests of its own below.
+    mode: 'new',
     ...over,
   };
 }
@@ -87,6 +96,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   document.body.replaceChildren();
+  // «Apri …» of 01d sets the address of the frame.
+  history.replaceState(null, '', location.pathname);
 });
 
 const heading = () => root.querySelector('h2')?.textContent;
@@ -107,6 +118,7 @@ function type(name: string, text: string): void {
 }
 const screen = (title: string) => vi.waitFor(() => expect(heading()).toBe(title));
 const CREATE = 'Crea il gruppo';
+const READY = 'Robin è pronto';
 const JOIN = 'Apri una cartella di Robin';
 
 /** 01a with its two names and the folder chosen with «Scegli». */
@@ -140,12 +152,12 @@ function noCreate(): void {
   expect(buttonNamed('Indietro')).toBeDefined();
 }
 
-/** «Chi sei?» → Mario → «Gruppo pronto»: the saved user alone would open the frame at once. */
+/** «Chi sei?» → Mario → «Robin è pronto»: the saved user alone would open the frame at once. */
 async function chooseMario(): Promise<void> {
   await screen('Chi sei?');
   choose('u-1');
   buttonNamed('Apri Robin').click();
-  await screen('Gruppo pronto');
+  await screen(READY);
 }
 
 /** A workspace in ROOT with the user u-1 «Mario»; the machine is u-1 unless said otherwise. */
@@ -221,7 +233,7 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
     // Choosing writes nothing: the group is made by «Avanti».
     expect(fs.names(ROOT)).toEqual([]);
     buttonNamed('Avanti').click();
-    await screen('Gruppo pronto');
+    await screen(READY);
     expect(pickFolder).toHaveBeenCalledOnce();
   });
 
@@ -231,7 +243,7 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
     const next = buttonNamed('Avanti');
     next.click();
     next.click();
-    await screen('Gruppo pronto');
+    await screen(READY);
     expect((await liveUsers(store)).map((u) => u.id)).toEqual(['id-1']);
     expect(JSON.parse(await fs.readText(`${ROOT}/_app/workspace.json`)).workspaceId).toBe('id-0');
   });
@@ -245,7 +257,7 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const made = ids;
     next.click();
-    await screen('Gruppo pronto');
+    await screen(READY);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(ids).toBe(made);
     expect(errors()).toBe('');
@@ -285,7 +297,7 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
     expect(settings().folder).toBeUndefined();
 
     primary().click();
-    await screen('Gruppo pronto');
+    await screen(READY);
     const workspace = JSON.parse(await fs.readText(`${ROOT}/_app/workspace.json`));
     expect(workspace.workspaceId).toBe('id-0');
     expect((await liveUsers(store)).map((u) => u.id)).toEqual(['id-1']);
@@ -332,7 +344,7 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
     renderFirstRun(root, input());
     await fillCreate();
     primary().click();
-    await screen('Gruppo pronto');
+    await screen(READY);
     expect(settings().userId).not.toBe('old-u');
     expect((await liveUsers(store)).map((u) => u.id)).toEqual([settings().userId]);
   });
@@ -404,6 +416,134 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
       .filter((selector) => selector !== '' && !selector.startsWith('@'));
     expect(selectors.length).toBeGreaterThan(30);
     for (const selector of selectors) expect(selector).toMatch(/^(\.shell)?\.first-run([ .:[]|$)/);
+  });
+});
+
+describe('renderFirstRun: the welcome (01-1…01-5)', () => {
+  const welcome = () => root.querySelector('h2')?.firstChild?.textContent;
+
+  it('opens the very first start on page 1; «Inizia da zero» goes to 01a', async () => {
+    renderFirstRun(root, input({ mode: undefined }));
+    await vi.waitFor(() => expect(welcome()).toBe('Legge le bollette'));
+    expect(document.activeElement).toBe(root.querySelector('h2'));
+    buttonNamed('Salta').click();
+    buttonNamed('Inizia da zero').click();
+    await screen(CREATE);
+    expect(document.activeElement).toBe(root.querySelector('h2'));
+  });
+
+  it('«Apri una cartella di Robin» goes to 01b, whose «Indietro» comes back to page 5', async () => {
+    renderFirstRun(root, input({ mode: undefined }));
+    await vi.waitFor(() => expect(welcome()).toBe('Legge le bollette'));
+    buttonNamed('Salta').click();
+    buttonNamed('Apri una cartella di Robin').click();
+    await screen(JOIN);
+    buttonNamed('Indietro').click();
+    expect(welcome()).toBe('Lavorate insieme, sulla stessa cartella');
+    // From 01a, «Aprila» and «Indietro» come back to 01a as before.
+    buttonNamed('Inizia da zero').click();
+    buttonNamed('Aprila').click();
+    await screen(JOIN);
+    buttonNamed('Indietro').click();
+    await screen(CREATE);
+  });
+
+  it("never shows with a creation left half done, a saved folder or «Scegli un'altra cartella»", async () => {
+    saved = JSON.stringify({
+      pendingWorkspace: { folder: ROOT, workspaceId: 'ws-9', userId: 'u-9' },
+    });
+    renderFirstRun(root, input({ mode: undefined }));
+    await screen(CREATE);
+
+    root = document.createElement('div');
+    document.body.replaceChildren(root);
+    saved = JSON.stringify({ folder: '/Dropbox/Altrove', userId: 'u-1' });
+    renderFirstRun(root, input({ mode: undefined }));
+    await screen('Non trovo la cartella di Robin');
+
+    root = document.createElement('div');
+    document.body.replaceChildren(root);
+    saved = undefined;
+    renderFirstRun(root, input({ mode: undefined, otherFolder: { onBack: vi.fn() } }));
+    await screen(JOIN);
+  });
+});
+
+describe('renderFirstRun: «Robin è pronto» (01d)', () => {
+  it('after a new group: «0 appartamenti, 0 inquilini», nothing to do, «Vai alla Home» opens the frame', async () => {
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ onReady }));
+    await fillCreate();
+    primary().click();
+    await screen(READY);
+    expect(document.activeElement).toBe(root.querySelector('h2'));
+    expect(texts('.ready-list li')).toEqual(['0 appartamenti, 0 inquilini']);
+    expect(texts('button')).toEqual(['Vai alla Home']);
+    buttonNamed('Vai alla Home').click();
+    expect(onReady).toHaveBeenCalledWith(expect.objectContaining({ folder: ROOT }));
+  });
+
+  it('a group with data: its counts and history from the core, and the rows of the Home that open their page', async () => {
+    await existingGroup({});
+    const base = { v: 1, rev: 1 };
+    const records = [
+      {
+        ...base,
+        kind: 'apartment',
+        id: 'apt-1',
+        name: 'Bilocale',
+        locatore: 'user1',
+        posti: 2,
+        annualitaStart: { month: 10, day: 1 },
+      },
+      { ...base, kind: 'tenant', id: 't-1', name: 'Elena', language: 'it' },
+      {
+        ...base,
+        kind: 'pendingDocument',
+        id: 'doc-1',
+        apartmentId: 'apt-1',
+        fileHash: 'H1',
+        documentKind: 'bill',
+      },
+      {
+        ...base,
+        kind: 'pastAnnualita',
+        id: 'pa-1',
+        apartmentId: 'apt-1',
+        label: '2023-24',
+        from: '2023-10',
+        to: '2024-09',
+        bills: [],
+        settlements: [],
+      },
+    ];
+    await commitChange(
+      new TauriStore(ROOT, fs),
+      {
+        profileId: 'u-1',
+        kind: 'test',
+        summary: 'Prova',
+        changes: records.map(({ kind, ...after }) => ({
+          path: recordPath(kind, after.id),
+          before: undefined,
+          after,
+        })),
+      },
+      () => NOW,
+      () => 'op-data',
+    );
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ mode: 'join', onReady }));
+    await screen(JOIN);
+    await pickJoin();
+    buttonNamed('Avanti').click();
+    await chooseMario();
+    expect(texts('.ready-list li')[0]).toBe('1 appartamento, 1 inquilino, storico dal 2023-24');
+    const rows = [...root.querySelectorAll<HTMLButtonElement>('.ready-list button')];
+    expect(rows.map((b) => b.textContent)).toEqual(['1 voce da rivedere: 1 documentoRivedi']);
+    rows[0]?.click();
+    expect(location.hash).toBe('#/da-rivedere');
+    expect(onReady).toHaveBeenCalledOnce();
   });
 });
 
@@ -487,7 +627,7 @@ describe('renderFirstRun: «Apri una cartella di Robin» (01b)', () => {
     const next = buttonNamed('Avanti');
     next.click();
     next.click();
-    await screen('Gruppo pronto');
+    await screen(READY);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(ticks).toHaveLength(1);
   });
@@ -504,6 +644,12 @@ describe('renderFirstRun: «Apri una cartella di Robin» (01b)', () => {
     expect(root.textContent).toContain(copy);
     expect(buttonNamed('Avanti').disabled).toBe(true);
     expect(buttonNamed('Ricontrolla')).toBeDefined();
+    // The live region says the titles and texts once: no buttons, no files, no alert inside.
+    const live = root.querySelector('[role="status"]') as HTMLElement;
+    expect(live.textContent).toContain('Trovato il gruppo «Gruppo»');
+    expect(live.textContent).toContain('copie in conflitto');
+    expect(live.textContent).not.toContain(copy);
+    expect(live.querySelector('button, [role="alert"]')).toBeNull();
     // The copy moved away: «Ricontrolla» reads again and «Avanti» goes on.
     fs.files.delete(`${ROOT}/${copy}`);
     const before = Number((root.querySelector('.folder-notices') as HTMLElement).dataset.checks);
@@ -643,7 +789,7 @@ describe('renderFirstRun: another folder (plan 85)', () => {
     expect(settings().folder).toBe(ROOT);
     choose('u-2');
     buttonNamed('Apri Robin').click();
-    await screen('Gruppo pronto');
+    await screen(READY);
     expect(settings()).toMatchObject({ folder: OTHER, userId: 'u-2' });
   });
 });
@@ -721,7 +867,7 @@ describe('renderFirstRun: opening a folder', () => {
     await screen('Non trovo la cartella di Robin');
   });
 
-  it('a double click on «Riprova» or on «Continua» calls onReady once', async () => {
+  it('a double click on «Riprova» or on «Vai alla Home» calls onReady once', async () => {
     saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
     const onReady = vi.fn();
     renderFirstRun(root, input({ onReady }));
@@ -741,7 +887,7 @@ describe('renderFirstRun: opening a folder', () => {
     await vi.waitFor(() => expect(other.querySelector('h2')?.textContent).toBe('Chi sei?'));
     (other.querySelector('input[name="who"][value="u-1"]') as HTMLInputElement).click();
     (other.querySelector('button.btn-primary') as HTMLButtonElement).click();
-    await vi.waitFor(() => expect(other.querySelector('h2')?.textContent).toBe('Gruppo pronto'));
+    await vi.waitFor(() => expect(other.querySelector('h2')?.textContent).toBe(READY));
     const go = other.querySelector('button.btn-primary') as HTMLButtonElement;
     go.click();
     go.click();
@@ -778,7 +924,7 @@ describe('renderFirstRun: opening a folder', () => {
     renderFirstRun(root, input({ updater }));
     await fillCreate();
     primary().click();
-    await screen('Gruppo pronto');
+    await screen(READY);
     await vi.waitFor(() => expect(root.querySelector('.updates')).not.toBeNull());
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(updater.check).not.toHaveBeenCalled();
@@ -854,7 +1000,7 @@ describe('renderFirstRun: opening a folder', () => {
     expect(fs.names(`${ROOT}/_app`)).not.toContain('presenza');
 
     buttonNamed('Ripara').click();
-    await screen('Gruppo pronto');
+    await screen(READY);
     expect(repairDiverged).toHaveBeenCalledTimes(1);
     expect(vi.mocked(repairDiverged).mock.calls[0]?.[1]).toBe('_app/dati/user/u-1.json');
     expect(JSON.parse(await fs.readText(userFile)).name).toBe('Mario');
@@ -900,7 +1046,7 @@ describe('renderFirstRun: opening a folder', () => {
     expect(texts('.person-name')).toEqual(['Mario', "Sono un'altra persona"]);
     choose('u-1');
     primary().click();
-    await screen('Gruppo pronto');
+    await screen(READY);
     expect(settings().userId).toBe('u-1');
   });
 
@@ -913,7 +1059,7 @@ describe('renderFirstRun: opening a folder', () => {
     const go = primary();
     go.click();
     go.click();
-    await screen('Gruppo pronto');
+    await screen(READY);
     expect((await liveUsers(store)).filter((u) => u.name === 'Lucia')).toHaveLength(1);
   });
 
@@ -966,9 +1112,28 @@ describe('renderFirstRun: opening a folder', () => {
     expect(heading()).toBe('Chi sei?');
     go.click();
     release();
-    await screen('Gruppo pronto');
+    await screen(READY);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect((await liveUsers(store)).filter((u) => u.name === 'Lucia')).toHaveLength(1);
+  });
+
+  it('a failed save after the new user is written: says under which name, and the retry keeps it', async () => {
+    await existingGroup({ folder: ROOT, userId: 'u-gone' });
+    renderFirstRun(root, input());
+    await screen('Chi sei?');
+    choose('');
+    type('me', 'Lucia');
+    const write = settingsBackend.writeText;
+    settingsBackend.writeText = () => Promise.reject(new Error('disco pieno'));
+    primary().click();
+    await vi.waitFor(() => expect(texts('.field-error').join(' ')).toContain('come «Lucia»'));
+    const field = root.querySelector('input[name="me"]') as HTMLInputElement;
+    expect(field.readOnly).toBe(true);
+    settingsBackend.writeText = write;
+    primary().click();
+    await screen(READY);
+    expect((await liveUsers(store)).filter((u) => u.name === 'Lucia')).toHaveLength(1);
+    expect((await liveUsers(store)).find((u) => u.id === settings().userId)?.name).toBe('Lucia');
   });
 
   it('creates a new user with a fresh id when asked', async () => {
@@ -978,7 +1143,7 @@ describe('renderFirstRun: opening a folder', () => {
     choose('');
     type('me', 'Lucia');
     primary().click();
-    await screen('Gruppo pronto');
+    await screen(READY);
     const me = settings().userId;
     expect(me).toMatch(/^id-/);
     expect((await liveUsers(store)).find((u) => u.id === me)?.name).toBe('Lucia');

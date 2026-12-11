@@ -1,6 +1,7 @@
 /**
- * First start (plan 6, look of plan 97: Figma 01a, 01b, 01c): «Crea il gruppo», «Apri una cartella
- * di Robin», «Chi sei?», the read-only messages and the presence notice. A thin view over the core:
+ * First start (plan 6, look of plan 97: Figma 01-1…01-5, 01a–01d): the welcome, «Crea il gruppo»,
+ * «Apri una cartella di Robin», «Chi sei?», «Robin è pronto», the read-only messages and the
+ * presence notice. A thin view over the core:
  * what may be written comes from `assessWorkspace`, who exists from `liveUsers`, who is active from
  * `othersActive`, the counts of a group from `groupCounts`. User names are shown on screen only,
  * never logged.
@@ -20,6 +21,8 @@ import {
   UnreadableRecordsError,
   createWorkspace,
   groupCounts,
+  historyFrom,
+  isoDate,
   liveUsers,
   othersActive,
   raiseDataFormat,
@@ -30,6 +33,8 @@ import {
 } from '@bollette/core';
 import type { Store, User, WorkspaceAssessment } from '@bollette/core';
 import { localTime, readOnlyTone } from './folder-status';
+import { loadHomeData } from './home-data';
+import { homeModel } from './home-model';
 import { loadMachineSettings, saveMachineSettings } from './machine-settings';
 import { loadSettingsPage } from './settings-data';
 import type { Person } from './settings-data';
@@ -39,7 +44,10 @@ import { once } from './boot';
 import { watchTheme } from './theme';
 import { noteLaunch, renderUpdatesPanel } from './updates';
 import type { UpdateBackend } from './updates';
+import { firstRunHead, renderReady } from './ready';
+import type { ReadySummary } from './ready';
 import { button, el } from './view-util';
+import { renderWelcome } from './welcome';
 
 /** `S`: the store of the folder, handed on as it is to `onReady` (the frame needs a `TauriStore`). */
 export interface FirstRunInput<S extends Store = Store> {
@@ -67,7 +75,10 @@ export interface FirstRunInput<S extends Store = Store> {
    * version asks to update the app). Never on the way straight to the frame.
    */
   updater?: UpdateBackend;
-  /** From the welcome (plan 97): without a saved folder, `join` starts on «Apri una cartella». */
+  /**
+   * Without a saved folder: absent, the welcome (01-1…01-5); `new` starts on «Crea il gruppo»,
+   * `join` on «Apri una cartella di Robin».
+   */
   mode?: 'new' | 'join';
 }
 
@@ -163,6 +174,8 @@ export function renderFirstRun<S extends Store>(
    * never replaces it.
    */
   const keepSaved = (): boolean => recovery !== undefined || input.otherFolder !== undefined;
+  /** Where «Indietro» of 01b goes without a folder of before: 01a, or the welcome it came from. */
+  let cameFrom: () => void = showCreate;
 
   // The components of the frame are scoped to `.shell` (shell.css): the first start is drawn in
   // the same scope, with its own layout (first-run.css).
@@ -178,16 +191,7 @@ export function renderFirstRun<S extends Store>(
   );
 
   function show(title: string, top: Top, ...children: HTMLElement[]): void {
-    const head = el('header', 'first-run-head');
-    const mark = el('span', 'symbol');
-    mark.setAttribute('aria-hidden', 'true');
-    const titles = el('div', 'first-run-titles');
-    const h2 = el('h2', '', title);
-    // The focus goes to the title at each change of screen (REGOLE §6).
-    h2.tabIndex = -1;
-    titles.append(h2);
-    if (top.subtitle !== undefined) titles.append(el('p', 'first-run-subtitle', top.subtitle));
-    head.append(mark, titles);
+    const { head, focus } = firstRunHead(title, top.subtitle);
     const parts: HTMLElement[] = [head];
     if (top.step !== undefined) {
       const [n, of, name] = top.step;
@@ -199,7 +203,12 @@ export function renderFirstRun<S extends Store>(
       parts.push(steps);
     }
     page.replaceChildren(...parts, ...children);
-    h2.focus();
+    // The focus goes to the title at each change of screen (REGOLE §6).
+    focus();
+    updatesPanel();
+  }
+  /** The updates panel under the card, from the first screen drawn on. */
+  function updatesPanel(): void {
     const { updater } = input;
     if (updater === undefined || updatesShown) return;
     updatesShown = true;
@@ -380,8 +389,24 @@ export function renderFirstRun<S extends Store>(
     });
   };
 
+  /** 01-1…01-5, from page `first`: «Inizia da zero» goes to 01a, «Apri una cartella» to 01b. */
+  function showWelcome(first = 1): void {
+    cameFrom = () => showWelcome(5);
+    renderWelcome(page, { start: showCreate, open: () => showJoin() }, first);
+    updatesPanel();
+  }
+
+  /**
+   * After 01a, the group written: «Robin è pronto». Plan 97 Task 4 puts the guide strip (steps
+   * 2–5 of «Inizia da zero») here, before it.
+   */
+  function afterCreate(folder: string): void {
+    open(folder);
+  }
+
   /** 01a: the names and the folder, then «Avanti» creates the group. */
   function showCreate(): void {
+    cameFrom = showCreate;
     const group = field('group', 'Nome del gruppo');
     const me = field('me', 'Il tuo nome', 'Lo vedono gli altri nel registro delle modifiche.');
     let folder: string | undefined;
@@ -451,7 +476,7 @@ export function renderFirstRun<S extends Store>(
         const done = { ...(await load()), folder: chosen, userId: pending.userId };
         delete done.pendingWorkspace;
         await saveMachineSettings(input.settings, done);
-        open(chosen);
+        afterCreate(chosen);
       } catch (e) {
         if (e instanceof RangeError) {
           // Ruling: a refusal is not an interrupted creation, so its ids are dropped (the same
@@ -498,7 +523,7 @@ export function renderFirstRun<S extends Store>(
    */
   function showJoin(folder?: string): void {
     // «Indietro»: the folder of before (recovery, the Home), else the creation of a group.
-    const back = recovery ?? input.otherFolder?.onBack ?? showCreate;
+    const back = recovery ?? input.otherFolder?.onBack ?? cameFrom;
     let chosen: string | undefined;
     let usable = false;
     let turn = 0;
@@ -507,11 +532,11 @@ export function renderFirstRun<S extends Store>(
     const notices = el('div', 'folder-notices');
     // How many readings ended: what the tests wait for (only a counter, nothing on screen).
     notices.dataset.checks = '0';
-    // Always there, so the result of a reading is announced where the focus stays (on «Cambia»).
-    const result = el('div', 'folder-result');
+    // Always there, so the result of a reading is announced where the focus stays (on «Cambia»):
+    // the titles and texts of the notices only, once; their buttons, files and alerts stay out.
+    const result = el('p', 'visually-hidden');
     result.setAttribute('role', 'status');
     result.setAttribute('aria-live', 'polite');
-    result.append(notices);
     const where = folderField('Cartella', 'Scegli', () => {
       input.pickFolder().then(
         (picked) => {
@@ -546,6 +571,7 @@ export function renderFirstRun<S extends Store>(
       where.set(picked);
       where.say('');
       notices.replaceChildren();
+      result.textContent = '';
       notices.setAttribute('aria-busy', 'true');
       sync();
       const seen = await look(picked, note, (again) => void check(picked, again));
@@ -554,6 +580,11 @@ export function renderFirstRun<S extends Store>(
       usable = seen.usable;
       where.say(seen.fieldError ?? '');
       notices.replaceChildren(...seen.notices);
+      result.textContent = [
+        ...notices.querySelectorAll('.banner-title, .banner-detail, .banner-message'),
+      ]
+        .map((line) => line.textContent)
+        .join(' ');
       notices.removeAttribute('aria-busy');
       notices.dataset.checks = String(Number(notices.dataset.checks) + 1);
       sync();
@@ -572,6 +603,7 @@ export function renderFirstRun<S extends Store>(
       ),
       where.box,
       result,
+      notices,
       actions(action('Indietro', back), next),
       ...(create ? [footer] : []),
     );
@@ -678,9 +710,31 @@ export function renderFirstRun<S extends Store>(
       return;
     }
     await saveFolder(folder);
-    // No «Gruppo pronto»: the frame writes the presence from here on.
-    if (auto) ready({ folder, userId: me.id, store });
-    else showReady(folder, store, me.id, users);
+    // Not on the way straight to the frame, which writes the presence from here on. A folder that
+    // does not read that far goes to the Home too, which says why, with «Riprova».
+    const found = auto ? undefined : await readyData(store, me.id).catch(() => undefined);
+    if (found === undefined) ready({ folder, userId: me.id, store });
+    else showReady(folder, store, me.id, users, found);
+  }
+
+  /** What 01d shows: the counts and the first lease year of the core, the first rows of the Home. */
+  async function readyData(
+    store: Store,
+    userId: string,
+  ): Promise<{ summary: ReadySummary; todo: ReturnType<typeof homeModel>['rows'] }> {
+    // The day of this computer, as the Home reads it (shell-demo.ts `clockOf`).
+    const at = new Date(input.clock());
+    const two = (n: number): string => String(n).padStart(2, '0');
+    const today = `${String(at.getFullYear())}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+    const [counts, from, home] = await Promise.all([
+      groupCounts(store),
+      historyFrom(store, isoDate(today)),
+      loadHomeData(store, { today, userId }),
+    ]);
+    return {
+      summary: { ...counts, ...(from === undefined ? {} : { historyFrom: from }) },
+      todo: home.status === 'loaded' ? homeModel(home).rows : [],
+    };
   }
 
   /**
@@ -797,8 +851,11 @@ export function renderFirstRun<S extends Store>(
     const problem = errorLine();
     /** From the click to a failure: a click while the folder opens does nothing (one user only). */
     let busy = false;
-    /** The user made by a try that failed later (saving the settings): a retry signs as them. */
-    let created: string | undefined;
+    /**
+     * The user made by a try that failed later (saving the settings): a retry signs as them, with
+     * the name written then, which the field no longer changes (no second user).
+     */
+    let created: { id: string; name: string } | undefined;
     const go = action(
       'Apri Robin',
       () => {
@@ -818,24 +875,25 @@ export function renderFirstRun<S extends Store>(
         go.disabled = true;
         void (async () => {
           try {
-            if (userId === '' && created !== undefined) userId = created;
+            if (userId === '' && created !== undefined) userId = created.id;
             else if (userId === '') {
               userId = input.newId();
-              await createUser(
-                store,
-                { id: userId, name: me.input.value.trim() },
-                userId,
-                input.clock,
-                input.newId,
-              );
-              created = userId;
+              const name = me.input.value.trim();
+              await createUser(store, { id: userId, name }, userId, input.clock, input.newId);
+              created = { id: userId, name };
             }
             // The folder with its user: a folder kept back (`keepSaved`) is saved here.
             await saveMachineSettings(input.settings, { ...(await load()), folder, userId });
             // Not enabled again: `open` replaces this screen whatever it finds.
             open(folder);
           } catch {
-            problem.textContent = 'Non è stato possibile salvare.';
+            if (created === undefined) problem.textContent = 'Non è stato possibile salvare.';
+            else {
+              me.input.readOnly = true;
+              problem.textContent =
+                `Non è stato possibile salvare. Sei già nel gruppo come «${created.name}»: ` +
+                'riprova con «Apri Robin».';
+            }
             busy = false;
             go.disabled = false;
           }
@@ -864,26 +922,30 @@ export function renderFirstRun<S extends Store>(
     );
   }
 
-  function showReady(folder: string, store: S, userId: string, users: User[]): void {
+  /** 01d «Robin è pronto»: what the folder holds, then the Home or the page of a row. */
+  function showReady(
+    folder: string,
+    store: S,
+    userId: string,
+    users: User[],
+    found: Awaited<ReturnType<typeof readyData>>,
+  ): void {
     // Two opens at once (a double click) would leave the first signal running.
     stopPresence();
-    const continueButton = action(
-      'Continua',
-      () => {
-        continueButton.disabled = true;
-        ready({ folder, userId, store });
+    const go = (): void => ready({ folder, userId, store });
+    renderReady(page, {
+      ...found,
+      onHome: go,
+      onOpen: (hash) => {
+        // The frame keeps an address of its own (main.ts `mountFrame`).
+        history.replaceState(null, '', hash);
+        go();
       },
-      'primary',
-    );
+    });
     const notice = el('p', 'presence');
     notice.setAttribute('role', 'status');
-    show(
-      'Gruppo pronto',
-      {},
-      el('p', '', 'La cartella del gruppo è aperta.'),
-      notice,
-      actions(continueButton),
-    );
+    page.append(notice);
+    updatesPanel();
     const names = new Map(users.map((u) => [u.id, u.name]));
     const cancel = startPresence({
       store,
@@ -911,7 +973,9 @@ export function renderFirstRun<S extends Store>(
     if (input.otherFolder !== undefined) showJoin();
     else if (s.folder === undefined) {
       if (input.mode === 'join') showJoin();
-      else showCreate();
+      // A creation left half done resumes on 01a, past the welcome already seen.
+      else if (input.mode === 'new' || s.pendingWorkspace !== undefined) showCreate();
+      else showWelcome();
     } else {
       // No screen while the saved folder is read: the frame comes next, most of the times.
       page.replaceChildren(el('p', 'opening', 'Apro la cartella…'));

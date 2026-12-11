@@ -236,6 +236,101 @@
   text-decoration: underline;
 }
 
+/* The welcome (01-1…01-5): a wider card, centred, the illustration on its own light ground. */
+.first-run .first-run-card:has(.welcome-art) {
+  width: 480px;
+  align-items: center;
+  text-align: center;
+}
+.first-run .welcome-art {
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+  border-radius: var(--raggio-grande);
+  background: var(--illustrazione-fondo);
+}
+.first-run .welcome-art img {
+  display: block;
+  width: 100%;
+  max-width: 400px;
+  height: auto;
+}
+.shell.first-run .welcome-art + h2 {
+  font-size: var(--tipo-titolo-3);
+}
+.first-run .welcome-text {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-etichetta);
+  line-height: 1.5;
+}
+.first-run .welcome-dots {
+  display: flex;
+  gap: var(--spazio-4);
+}
+.first-run .welcome-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--raggio-tondo);
+  background: var(--neutri-filo-forte);
+}
+.first-run .welcome-dot-on {
+  width: 16px;
+  background: var(--accento-base);
+}
+.first-run .welcome-nav {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--pulsante-altezza);
+}
+.first-run .welcome-nav-end {
+  display: flex;
+  gap: var(--spazio-12);
+}
+.first-run .welcome-choices {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spazio-12);
+}
+.first-run .welcome-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-6);
+}
+.first-run .welcome-choice-note {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+  line-height: 1.4;
+}
+
+/* «Robin è pronto» (01d): one grouped list, the summary first, then the rows of the Home. */
+.first-run .ready-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+  padding: var(--spazio-12) var(--spazio-16);
+  font-size: var(--tipo-etichetta);
+}
+.shell.first-run button.ready-row {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--tipo-etichetta);
+  text-align: left;
+  cursor: pointer;
+}
+.first-run .ready-text {
+  flex: 1;
+  min-width: 0;
+}
+.first-run .first-run-note {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}
+
 /* The updates panel under the card: a card too, its plain buttons in the look of the frame's. */
 .shell.first-run .updates h2 {
   font-size: var(--tipo-titolo-2);
