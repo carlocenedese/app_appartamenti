@@ -6,6 +6,7 @@ import {
   isoDate,
   loadDashboard,
   recordPath,
+  setupCounts,
   writeRecord,
 } from '../src/index';
 import type { RecordKind } from '../src/index';
@@ -429,6 +430,30 @@ describe('groupCounts', () => {
     await put('tenancy', stay('s-7', 't-6', '2025-10', { apartmentId: 'apt-9' }));
     expect(await groupCounts(s, today)).toEqual({ apartments: 2, tenants: 3 });
     expect(await groupCounts(new MemoryStore(), today)).toEqual({ apartments: 0, tenants: 0 });
+  });
+});
+
+describe('setupCounts', () => {
+  it('the counts of groupCounts, and the live movements and bills (plan 97, steps 2–5)', async () => {
+    const s = await store();
+    const today = isoDate('2026-11-13');
+    // A bill deleted is no bill: the step of the bills would close on nothing.
+    await s.writeJsonAtomic(recordPath('bill', 'bill-gone'), {
+      ...((await s.readJson(recordPath('bill', 'bill-2'))) as object),
+      id: 'bill-gone',
+      deleted: true,
+    });
+    expect(await setupCounts(s, today)).toEqual({
+      ...(await groupCounts(s, today)),
+      movements: 3,
+      bills: 1,
+    });
+    expect(await setupCounts(new MemoryStore(), today)).toEqual({
+      apartments: 0,
+      tenants: 0,
+      movements: 0,
+      bills: 0,
+    });
   });
 });
 

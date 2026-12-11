@@ -138,6 +138,22 @@ export async function groupCounts(
 }
 
 /**
+ * What closes the steps 2–5 of «Inizia da zero» by itself (plan 97, R527): the counts of
+ * `groupCounts`, and the live movements and bills of the group.
+ */
+export async function setupCounts(
+  store: Store,
+  today: ISODate,
+): Promise<{ apartments: number; tenants: number; movements: number; bills: number }> {
+  const [counts, movements, bills] = await Promise.all([
+    groupCounts(store, today),
+    loadAll(store, 'transaction', BankTransactionSchema),
+    loadAll(store, 'bill', BillSchema),
+  ]);
+  return { ...counts, movements: movements.records.length, bills: bills.records.length };
+}
+
+/**
  * The first lease year (`YYYY-YY`) of the group's history (plan 97, «storico dal» of 01d), over
  * the live apartments and what has started by `today`: for a live contract the lease year of its
  * first month (`annualitaOf` with the start of its apartment); for an imported annualità (plan 95)

@@ -231,30 +231,33 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
 
   it('the folder is chosen with «Scegli» before «Avanti», and shown in its row', async () => {
     const pickFolder = vi.fn(() => Promise.resolve(ROOT));
-    renderFirstRun(root, input({ pickFolder }));
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ pickFolder, onReady }));
     await fillCreate();
     expect(pickFolder).toHaveBeenCalledOnce();
     expect(folderShown()).toBe('Dropbox › Gruppo');
     // Choosing writes nothing: the group is made by «Avanti».
     expect(fs.names(ROOT)).toEqual([]);
     buttonNamed('Avanti').click();
-    await screen(READY);
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
     expect(pickFolder).toHaveBeenCalledOnce();
   });
 
   it('a double click on «Avanti» makes one group with one user', async () => {
-    renderFirstRun(root, input());
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ onReady }));
     await fillCreate();
     const next = buttonNamed('Avanti');
     next.click();
     next.click();
-    await screen(READY);
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
     expect((await liveUsers(store)).map((u) => u.id)).toEqual(['id-1']);
     expect(JSON.parse(await fs.readText(`${ROOT}/_app/workspace.json`)).workspaceId).toBe('id-0');
   });
 
   it('a second «Avanti» while the new group opens does nothing (no new ids, no refusal)', async () => {
-    renderFirstRun(root, input());
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ onReady }));
     await fillCreate();
     const next = buttonNamed('Avanti');
     next.click();
@@ -262,7 +265,7 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const made = ids;
     next.click();
-    await screen(READY);
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(ids).toBe(made);
     expect(errors()).toBe('');
@@ -302,11 +305,11 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
     expect(settings().folder).toBeUndefined();
 
     primary().click();
-    await screen(READY);
+    await vi.waitFor(() => expect(settings().setupStep).toBe(2));
     const workspace = JSON.parse(await fs.readText(`${ROOT}/_app/workspace.json`));
     expect(workspace.workspaceId).toBe('id-0');
     expect((await liveUsers(store)).map((u) => u.id)).toEqual(['id-1']);
-    expect(settings()).toEqual({ folder: ROOT, userId: 'id-1' });
+    expect(settings()).toEqual({ folder: ROOT, userId: 'id-1', setupStep: 2 });
   });
 
   it('refuses a folder that already holds data of a group, with a message and no pending ids', async () => {
@@ -349,7 +352,7 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
     renderFirstRun(root, input());
     await fillCreate();
     primary().click();
-    await screen(READY);
+    await vi.waitFor(() => expect(settings().setupStep).toBe(2));
     expect(settings().userId).not.toBe('old-u');
     expect((await liveUsers(store)).map((u) => u.id)).toEqual([settings().userId]);
   });
@@ -483,19 +486,50 @@ describe('renderFirstRun: the welcome (01-1…01-5)', () => {
 });
 
 describe('renderFirstRun: «Robin è pronto» (01d)', () => {
-  it('after a new group: «0 appartamenti, 0 inquilini», nothing to do, «Vai alla Home» opens the frame', async () => {
+  it('after a new group: no 01d yet, the frame with the steps 2–5 (setupStep 2, plan 97 Task 4)', async () => {
     const onReady = vi.fn();
     renderFirstRun(root, input({ onReady }));
     await fillCreate();
     primary().click();
-    await screen(READY);
-    expect(document.activeElement).toBe(root.querySelector('h2'));
-    expect(texts('.ready-list li')).toEqual(['0 appartamenti, 0 inquilini']);
-    expect(texts('button')).toEqual(['Vai alla Home']);
-    history.replaceState(null, '', '#/appartamenti');
+    await vi.waitFor(() =>
+      expect(onReady).toHaveBeenCalledWith(
+        expect.objectContaining({ folder: ROOT, userId: 'id-1' }),
+      ),
+    );
+    expect(heading()).not.toBe(READY);
+    expect(settings()).toMatchObject({ folder: ROOT, userId: 'id-1', setupStep: 2 });
+    expect(settings().pendingWorkspace).toBeUndefined();
+  });
+
+  it('the saved folder in the middle of the steps opens the frame at once, the step kept', async () => {
+    await existingGroup({ folder: ROOT, userId: 'u-1', setupStep: 4 });
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ mode: undefined, onReady }));
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+    expect(settings().setupStep).toBe(4);
+  });
+
+  it('who joins a group never gets the steps of «Inizia da zero», even left on this computer', async () => {
+    await existingGroup({ setupStep: 3 });
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ mode: 'join', onReady }));
+    await screen(JOIN);
+    await pickJoin();
+    buttonNamed('Avanti').click();
+    await chooseMario();
+    expect(settings()).toEqual({ folder: ROOT, userId: 'u-1' });
     buttonNamed('Vai alla Home').click();
-    expect(onReady).toHaveBeenCalledWith(expect.objectContaining({ folder: ROOT }));
-    expect(location.hash).toBe('#/home');
+    expect(onReady).toHaveBeenCalledOnce();
+  });
+
+  it('a new user of a joined group drops the steps too, when its folder is saved last (keepSaved)', async () => {
+    await existingGroup({ folder: '/Dropbox/Altro', userId: 'u-x', setupStep: 2 });
+    renderFirstRun(root, input({ mode: undefined, otherFolder: { onBack: vi.fn() } }));
+    await screen(JOIN);
+    await pickJoin();
+    buttonNamed('Avanti').click();
+    await chooseMario();
+    expect(settings()).toEqual({ folder: ROOT, userId: 'u-1' });
   });
 
   it('a group with data: its counts and history from the core, and the rows of the Home that open their page', async () => {
@@ -1014,11 +1048,16 @@ describe('renderFirstRun: opening a folder', () => {
   });
 
   it('the very first launch (R286): no automatic check, even once the settings are written', async () => {
+    await existingGroup({});
+    saved = undefined;
     const updater = { check: vi.fn(() => Promise.resolve(null)), restart: vi.fn() };
-    renderFirstRun(root, input({ updater }));
-    await fillCreate();
-    primary().click();
-    await screen(READY);
+    // «Inizia da zero» goes on in the frame (plan 97 Task 4): 01b and 01c are the screens drawn
+    // after the settings are written.
+    renderFirstRun(root, input({ updater, mode: 'join' }));
+    await screen(JOIN);
+    await pickJoin();
+    buttonNamed('Avanti').click();
+    await screen('Chi sei?');
     await vi.waitFor(() => expect(root.querySelector('.updates')).not.toBeNull());
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(updater.check).not.toHaveBeenCalled();
@@ -1251,6 +1290,10 @@ describe('renderFirstRun: opening a folder', () => {
     const field = root.querySelector('input[name="me"]') as HTMLInputElement;
     expect(field.value).toBe('Lucia');
     expect(field.readOnly).toBe(true);
+    // Read-only with its reason, read with the field (M5 of the review of Task 3).
+    const help = root.querySelector('#first-run-me-made') as HTMLElement;
+    expect(help.textContent).toBe('Sei già nel gruppo come «Lucia».');
+    expect(field.getAttribute('aria-describedby')?.split(' ')).toContain(help.id);
     primary().click();
     await screen(READY);
     expect((await liveUsers(store)).filter((u) => u.name === 'Lucia')).toHaveLength(1);

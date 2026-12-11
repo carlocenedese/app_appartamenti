@@ -50,6 +50,17 @@ describe('machine settings', () => {
     expect(await loadMachineSettings(memoryBackend('{"sidebar":"wide"}'))).toEqual({});
   });
 
+  it('keeps the step of «Inizia da zero» and reads an unknown one as no step (plan 97)', async () => {
+    for (const step of [2, 3, 4, 5, 'done'])
+      expect(await loadMachineSettings(memoryBackend(JSON.stringify({ setupStep: step })))).toEqual(
+        { setupStep: step },
+      );
+    for (const step of [1, 6, '2', 'fatto'])
+      expect(
+        await loadMachineSettings(memoryBackend(JSON.stringify({ folder: '/D', setupStep: step }))),
+      ).toEqual({ folder: '/D' });
+  });
+
   it('refuses to save settings of the wrong shape', async () => {
     const backend = memoryBackend();
     await expect(

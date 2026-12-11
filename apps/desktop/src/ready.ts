@@ -3,6 +3,8 @@
  * It formats only: the counts and the first lease year come from the core (`groupCounts`,
  * `historyFrom`), the rows are the first ones of «Cose da fare» of the Home (`homeModel`).
  */
+import { groupCounts, historyFrom, isoDate } from '@bollette/core';
+import type { Store } from '@bollette/core';
 import { sign } from './home';
 import type { HomeRow } from './home-model';
 import { button, el } from './view-util';
@@ -12,6 +14,15 @@ export interface ReadySummary {
   tenants: number;
   /** The first lease year of the history, `YYYY-YY`; absent when there is none. */
   historyFrom?: string;
+}
+
+/** The line of 01d from the core, on the day `today` of this computer. */
+export async function readySummary(store: Store, today: string): Promise<ReadySummary> {
+  const [counts, from] = await Promise.all([
+    groupCounts(store, isoDate(today)),
+    historyFrom(store, isoDate(today)),
+  ]);
+  return { ...counts, ...(from === undefined ? {} : { historyFrom: from }) };
 }
 
 /** 01d shows this many rows of «Cose da fare»; the others are on the Home. */

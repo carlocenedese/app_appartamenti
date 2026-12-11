@@ -21,7 +21,6 @@ import {
   UnreadableRecordsError,
   createWorkspace,
   groupCounts,
-  historyFrom,
   isoDate,
   liveUsers,
   othersActive,
@@ -36,6 +35,7 @@ import { localTime, readOnlyTone } from './folder-status';
 import { loadHomeData } from './home-data';
 import { homeModel } from './home-model';
 import { loadMachineSettings, saveMachineSettings } from './machine-settings';
+import type { MachineSettings } from './machine-settings';
 import { loadSettingsPage } from './settings-data';
 import type { Person } from './settings-data';
 import { isTooBroadFolder } from './tauri-store';
@@ -44,7 +44,7 @@ import { once } from './boot';
 import { watchTheme } from './theme';
 import { noteLaunch, renderUpdatesPanel } from './updates';
 import type { UpdateBackend } from './updates';
-import { firstRunHead, renderReady } from './ready';
+import { firstRunHead, readySummary, renderReady } from './ready';
 import type { ReadySummary } from './ready';
 import { button, el } from './view-util';
 import { renderWelcome } from './welcome';
@@ -144,6 +144,17 @@ function shortPath(folder: string): string {
 
 const count = (n: number, one: string, many: string): string =>
   `${String(n)} ${n === 1 ? one : many}`;
+
+/**
+ * The settings with `folder` saved: another folder is another group, which never takes on the
+ * steps of «Inizia da zero» left on this computer (plan 97 Task 4: who joins sees no strip).
+ */
+function moved(settings: MachineSettings, folder: string): MachineSettings {
+  if (settings.folder === folder) return settings;
+  const rest = { ...settings, folder };
+  delete rest.setupStep;
+  return rest;
+}
 
 /** What a screen has above its content: the title, and for the steps of 01a–01c the bar. */
 interface Top {
@@ -349,8 +360,9 @@ export function renderFirstRun<S extends Store>(
     return box;
   }
   async function saveFolder(folder: string): Promise<void> {
-    if ((await load()).folder !== folder)
-      await saveMachineSettings(input.settings, { ...(await load()), folder });
+    const settings = await load();
+    if (settings.folder !== folder)
+      await saveMachineSettings(input.settings, moved(settings, folder));
   }
   function message(title: string, text: string): void {
     show(
@@ -414,8 +426,8 @@ export function renderFirstRun<S extends Store>(
   }
 
   /**
-   * After 01a, the group written: «Robin è pronto». Plan 97 Task 4 puts the guide strip (steps
-   * 2–5 of «Inizia da zero») here, before it.
+   * After 01a, the group written with `setupStep: 2`: the frame, whose guide strip leads the steps
+   * 2–5 of «Inizia da zero» and then shows «Robin è pronto» (plan 97 Task 4, R527).
    */
   function afterCreate(folder: string): void {
     open(folder);
@@ -490,7 +502,12 @@ export function renderFirstRun<S extends Store>(
           input.newId,
         );
         // Read again: the updates switch may have been saved while the group was being created.
-        const done = { ...(await load()), folder: chosen, userId: pending.userId };
+        const done: MachineSettings = {
+          ...(await load()),
+          folder: chosen,
+          userId: pending.userId,
+          setupStep: 2,
+        };
         delete done.pendingWorkspace;
         await saveMachineSettings(input.settings, done);
         afterCreate(chosen);
@@ -730,7 +747,11 @@ export function renderFirstRun<S extends Store>(
     // Not on the way straight to the frame, which writes the presence from here on. A folder that
     // does not read that far goes to the Home too, which says why, with «Riprova».
     if (!auto) opening();
-    const found = auto ? undefined : await readyData(store, me.id).catch(() => undefined);
+    // In the middle of the steps of «Inizia da zero» 01d comes after them, from the frame.
+    const found =
+      auto || typeof settings.setupStep === 'number'
+        ? undefined
+        : await readyData(store, me.id).catch(() => undefined);
     if (found === undefined) ready({ folder, userId: me.id, store });
     else showReady(folder, store, me.id, users, found);
   }
@@ -741,17 +762,13 @@ export function renderFirstRun<S extends Store>(
     userId: string,
   ): Promise<{ summary: ReadySummary; todo: ReturnType<typeof homeModel>['rows'] }> {
     const today = localDay();
-    const [counts, from, home] = await Promise.all([
-      groupCounts(store, isoDate(today)),
-      historyFrom(store, isoDate(today)),
+    const [summary, home] = await Promise.all([
+      readySummary(store, today),
       loadHomeData(store, { today, userId }),
     ]);
     // A Home that does not load would leave 01d saying all is well: the Home says why instead.
     if (home.status !== 'loaded') throw new Error(home.status);
-    return {
-      summary: { ...counts, ...(from === undefined ? {} : { historyFrom: from }) },
-      todo: homeModel(home).rows,
-    };
+    return { summary, todo: homeModel(home).rows };
   }
 
   /**
@@ -876,6 +893,14 @@ export function renderFirstRun<S extends Store>(
     if (created !== undefined) {
       me.input.value = created.name;
       me.input.readOnly = true;
+      // Why the field does not change (M5 of the review of Task 3).
+      const why = el('p', 'field-help', `Sei già nel gruppo come «${created.name}».`);
+      why.id = 'first-run-me-made';
+      me.input.setAttribute(
+        'aria-describedby',
+        `${why.id} ${me.input.getAttribute('aria-describedby') ?? ''}`.trim(),
+      );
+      me.input.after(why);
     }
     const go = action(
       'Apri Robin',
@@ -905,7 +930,7 @@ export function renderFirstRun<S extends Store>(
               usersMade.set(folder, created);
             }
             // The folder with its user: a folder kept back (`keepSaved`) is saved here.
-            await saveMachineSettings(input.settings, { ...(await load()), folder, userId });
+            await saveMachineSettings(input.settings, { ...moved(await load(), folder), userId });
             // Not enabled again: `open` replaces this screen whatever it finds.
             open(folder);
           } catch {

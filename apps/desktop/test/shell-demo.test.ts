@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createUser, createWorkspace } from '@bollette/core';
+import { commitChange, createUser, createWorkspace, recordPath } from '@bollette/core';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -188,5 +188,131 @@ describe('showShellDemo', () => {
     expect(document.body.textContent).toContain('È disponibile Robin 0.2.0');
     expect(check).toHaveBeenCalledOnce();
     expect(close).not.toHaveBeenCalled();
+  });
+});
+
+// Plan 97 Task 4: the steps 2–5 of «Inizia da zero», a strip over the pages of the frame.
+describe('showShellDemo: the steps of «Inizia da zero»', () => {
+  const label = () => document.querySelector('.setup-strip-label')?.textContent;
+  const later = () =>
+    [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Lo faccio dopo',
+    ) as HTMLButtonElement;
+  const step = () => (JSON.parse(hoisted.saved ?? '{}') as { setupStep?: unknown }).setupStep;
+  /** A first apartment in the group, as «Aggiungi appartamento» writes it. */
+  async function apartment(): Promise<void> {
+    await commitChange(
+      new TauriStore(ROOT, fs),
+      {
+        profileId: 'u-1',
+        kind: 'test',
+        summary: 'Prova',
+        changes: [
+          {
+            path: recordPath('apartment', 'apt-1'),
+            before: undefined,
+            after: {
+              v: 1,
+              rev: 1,
+              id: 'apt-1',
+              name: 'Bilocale',
+              locatore: 'user1',
+              posti: 2,
+              annualitaStart: { month: 10, day: 1 },
+            },
+          },
+        ],
+      },
+      () => '2026-11-13T10:00:00.000Z',
+      () => 'op-apt',
+    );
+  }
+  async function open(setupStep?: unknown): Promise<void> {
+    hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1', setupStep });
+    hoisted.tauri = true;
+    history.replaceState(null, '', '/#/home');
+    await showShellDemo(false);
+  }
+
+  it('step 2 on a new group; «Lo faccio dopo» with no apartment passes 3–5: 01d, then the Home', async () => {
+    await group();
+    await open(2);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 2 DI 5 · APPARTAMENTO'));
+    const strip = document.querySelector('.setup-strip') as HTMLElement;
+    expect(strip.closest('main')).not.toBeNull();
+    expect(strip.querySelector('a')?.getAttribute('href')).toBe('#/appartamenti');
+    later().click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('h2')?.textContent).toBe('Robin è pronto'),
+    );
+    expect(document.querySelector('.ready-list li')?.textContent).toBe(
+      '0 appartamenti, 0 inquilini',
+    );
+    expect(document.activeElement).toBe(document.querySelector('h2'));
+    await vi.waitFor(() => expect(step()).toBe('done'));
+    const home = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Vai alla Home',
+    ) as HTMLButtonElement;
+    home.click();
+    await vi.waitFor(() => expect(document.querySelector('main')).not.toBeNull());
+    expect(location.hash).toBe('#/home');
+    expect(document.querySelector('.setup-strip')).toBeNull();
+    expect(document.querySelector('.first-run')).toBeNull();
+  });
+
+  it('a step already done is passed and saved; «Lo faccio dopo» goes on, the focus kept', async () => {
+    await group();
+    await apartment();
+    await open(2);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 3 DI 5 · INQUILINI'));
+    await vi.waitFor(() => expect(step()).toBe(3));
+    const strip = document.querySelector('.setup-strip') as HTMLElement;
+    expect(strip.querySelector('a')?.getAttribute('href')).toBe('#/appartamenti/apt-1/inquilini');
+    const button = later();
+    button.focus();
+    button.click();
+    await vi.waitFor(() => expect(label()).toBe('PASSO 4 DI 5 · ESTRATTO CONTO'));
+    await vi.waitFor(() => expect(step()).toBe(4));
+    expect(document.activeElement).toBe(button);
+    // On another page the strip is the same, over the content.
+    location.hash = '#/scadenze';
+    await vi.waitFor(() =>
+      expect(document.querySelector('main h1')?.textContent).toContain('Scadenze'),
+    );
+    expect(label()).toBe('PASSO 4 DI 5 · ESTRATTO CONTO');
+  });
+
+  it('at a restart the step saved goes on; without a step, or done, no strip', async () => {
+    await group();
+    await apartment();
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 5 DI 5 · BOLLETTE'));
+    for (const saved of [undefined, 'done']) {
+      document.body.replaceChildren();
+      vi.resetModules();
+      ({ showShellDemo } = await import('../src/shell-demo'));
+      await open(saved);
+      await vi.waitFor(() => expect(document.querySelector('main')).not.toBeNull());
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(document.querySelector('.setup-strip')).toBeNull();
+    }
+  });
+
+  it('in the browser only with ?prova and a step in the address, on an empty folder in memory', async () => {
+    history.replaceState(null, '', '/?prova#/home');
+    await showShellDemo(true);
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Cartella di prova'));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(document.querySelector('.setup-strip')).toBeNull();
+    document.body.replaceChildren();
+    vi.resetModules();
+    ({ showShellDemo } = await import('../src/shell-demo'));
+    history.replaceState(null, '', '/?prova&passo=2#/home');
+    await showShellDemo(true);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 2 DI 5 · APPARTAMENTO'));
+    // Never in a release build.
+    document.body.replaceChildren();
+    await showShellDemo(false);
+    expect(document.body.textContent).toBe('');
   });
 });
