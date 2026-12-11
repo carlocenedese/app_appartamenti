@@ -3,6 +3,8 @@
  * padding. The root is also `.shell`, so the components of the frame apply as they are (buttons
  * in home.css, fields in review.css, band notices in folder-status.css); this sheet gives it its
  * own layout and the parts only the first start has: the steps bar, the folder row, the people.
+ * Every rule is under `.first-run`: this sheet stays loaded once the frame is mounted, and the
+ * frame has classes of the same names (`.steps`, `.step` of «Conguaglio» and «Nuovo appartamento»).
  */
 .shell.first-run {
   display: flex;
@@ -15,7 +17,7 @@
   box-sizing: border-box;
   padding: var(--spazio-32) var(--spazio-16);
 }
-.first-run-card,
+.first-run .first-run-card,
 .first-run .updates {
   display: flex;
   flex-direction: column;
@@ -30,16 +32,16 @@
   color: var(--testo-secondario);
 }
 
-.first-run-head {
+.first-run .first-run-head {
   display: flex;
   align-items: center;
   gap: var(--spazio-12);
 }
-.first-run-head .symbol {
+.first-run .first-run-head .symbol {
   width: 40px;
   height: 40px;
 }
-.first-run-titles {
+.first-run .first-run-titles {
   display: flex;
   flex-direction: column;
   gap: var(--spazio-2);
@@ -48,39 +50,39 @@
 .first-run h2:focus-visible {
   outline: none;
 }
-.shell .first-run-subtitle {
+.first-run .first-run-subtitle {
   color: var(--testo-secondario);
   font-size: var(--tipo-etichetta);
 }
 
 /* Steps bar: «PASSO x DI y · …» over one segment per step, the ones reached in indigo. */
-.steps {
+.first-run .steps {
   display: flex;
   flex-direction: column;
   gap: var(--spazio-8);
 }
-.shell .steps-label {
+.first-run .steps-label {
   color: var(--testo-secondario);
   font-size: var(--tipo-sovratitolo);
   font-weight: var(--peso-forte);
   letter-spacing: 0.6px;
 }
-.steps-bar {
+.first-run .steps-bar {
   display: flex;
   gap: var(--spazio-4);
 }
-.step {
+.first-run .step {
   flex: 1;
   height: 3px;
   border-radius: var(--raggio-tondo);
   background: var(--neutri-filo);
 }
-.step-done {
+.first-run .step-done {
   background: var(--accento-base);
 }
 
 /* The folder: where it is, and «Scegli» or «Cambia» on the right. */
-.folder-row {
+.first-run .folder-row {
   display: flex;
   align-items: center;
   gap: var(--spazio-8);
@@ -88,37 +90,37 @@
   border-radius: var(--raggio-medio);
   background: var(--neutri-incavo);
 }
-.icon-folder {
+.first-run .icon-folder {
   --icon: url('./assets/folder.svg');
   width: 16px;
   height: 16px;
   color: var(--testo-secondario);
 }
-.folder-path {
+.first-run .folder-path {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.shell .folder-pick {
+.shell.first-run .folder-pick {
   background: var(--neutri-superficie);
   color: var(--testo-primario);
   box-shadow: var(--ombra-piccola);
 }
-.folder-notices {
+.first-run .folder-notices {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--spazio-12);
 }
-.folder-notices:empty {
+.first-run .folder-notices:empty {
   display: none;
 }
-.folder-notices .banner {
+.first-run .folder-notices .banner {
   align-self: stretch;
 }
-.shell .banner-message {
+.first-run .banner-message {
   font-size: var(--tipo-etichetta);
   line-height: 1.4;
 }
@@ -129,7 +131,7 @@
 }
 
 /* «Chi sei?»: one row per person, the chosen one in indigo with the tick. */
-.people {
+.first-run .people {
   display: flex;
   flex-direction: column;
   gap: var(--spazio-8);
@@ -137,7 +139,7 @@
   padding: 0;
   border: 0;
 }
-.person {
+.first-run .person {
   display: flex;
   align-items: center;
   gap: var(--spazio-12);
@@ -148,77 +150,77 @@
   border-radius: var(--raggio-medio);
   cursor: pointer;
 }
-.person:hover {
+.first-run .person:hover {
   border-color: var(--neutri-filo-forte);
 }
-.person:has(:checked) {
+.first-run .person:has(:checked) {
   border-color: var(--accento-base);
   background: var(--secondario-tenue);
 }
-.person:has(:focus-visible) {
+.first-run .person:has(:focus-visible) {
   outline: 2px solid var(--fuoco);
   outline-offset: 2px;
 }
-.person .avatar {
+.first-run .person .avatar {
   width: 28px;
   height: 28px;
   background: var(--secondario-tenue);
   font-size: var(--tipo-piccolo);
 }
-.person:has(:checked) .avatar {
+.first-run .person:has(:checked) .avatar {
   background: var(--neutri-superficie);
 }
-.person-text {
+.first-run .person-text {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
-.person-name {
+.first-run .person-name {
   font-size: var(--tipo-etichetta);
   font-weight: var(--peso-forte);
 }
-.person-last {
+.first-run .person-last {
   color: var(--testo-secondario);
   font-size: var(--tipo-piccolo);
 }
-.person-plus {
+.first-run .person-plus {
   width: 28px;
   text-align: center;
   color: var(--testo-collegamento);
   font-size: var(--tipo-titolo-2);
 }
-.person:has(input[value='']) .person-name {
+.first-run .person:has(input[value='']) .person-name {
   color: var(--testo-collegamento);
   font-weight: var(--peso-normale);
 }
-.icon-check {
+.first-run .icon-check {
   --icon: url('./assets/check.svg');
   width: 16px;
   height: 16px;
   color: var(--accento-base);
   visibility: hidden;
 }
-.person:has(:checked) .icon-check {
+.first-run .person:has(:checked) .icon-check {
   visibility: visible;
 }
 
-.first-run-actions {
+.first-run .first-run-actions {
   display: flex;
   justify-content: flex-end;
   gap: var(--spazio-12);
 }
-.shell .first-run-wide {
+.first-run .first-run-wide {
   width: 100%;
 }
-.shell .first-run-footer {
+.first-run .first-run-footer {
   text-align: center;
   color: var(--testo-secondario);
   font-size: var(--tipo-piccolo);
 }
 /* `.field` is a flex box (review.css): the name field of «Chi sei?» hides only with this. */
 .first-run [hidden],
-.first-run-footer:empty,
+.first-run .first-run-footer:empty,
 .first-run .presence:empty {
   display: none;
 }

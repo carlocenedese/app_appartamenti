@@ -255,6 +255,7 @@ export function renderFirstRun<S extends Store>(
     input.name = name;
     input.type = 'text';
     input.maxLength = 200;
+    input.setAttribute('aria-required', 'true');
     const error = el('p', 'field-error');
     error.id = `${id}-error`;
     box.append(caption, input);
@@ -288,6 +289,8 @@ export function renderFirstRun<S extends Store>(
     pick.classList.add('btn-small', 'folder-pick');
     const error = el('p', 'field-error');
     error.id = `${caption.id}-error`;
+    // The focus stays on «Scegli» or «Cambia» while the folder is read: the message is announced.
+    error.setAttribute('role', 'alert');
     pick.setAttribute('aria-describedby', `${caption.id} ${error.id}`);
     row.append(icon, path, pick);
     box.append(caption, row);
@@ -402,7 +405,10 @@ export function renderFirstRun<S extends Store>(
     const problem = errorLine();
     const next = action('Avanti', () => void run(), 'primary');
     next.classList.add('first-run-wide');
+    /** Set from the first write on; cleared only by a failure (the screen goes on otherwise). */
+    let creating = false;
     async function run(): Promise<void> {
+      if (creating) return;
       problem.textContent = '';
       const name = group.input.value.trim();
       const userName = me.input.value.trim();
@@ -418,7 +424,14 @@ export function renderFirstRun<S extends Store>(
         return;
       }
       const chosen = folder;
+      creating = true;
       next.disabled = true;
+      // A second click while the folder is opened would make new ids for a group already there.
+      const failed = (text: string): void => {
+        problem.textContent = text;
+        creating = false;
+        next.disabled = false;
+      };
       try {
         const settings = await load();
         // The ids are fixed once and saved before any write, so a retry on the same folder resumes.
@@ -446,17 +459,17 @@ export function renderFirstRun<S extends Store>(
           const current = await load();
           delete current.pendingWorkspace;
           await saveMachineSettings(input.settings, current).catch(() => undefined);
-          problem.textContent =
+          failed(
             'Questa cartella contiene già dei dati di un gruppo. Per entrarci usa «Apri una ' +
-            'cartella di Robin»; per crearne uno nuovo scegli una cartella vuota.';
+              'cartella di Robin»; per crearne uno nuovo scegli una cartella vuota.',
+          );
           return;
         }
-        problem.textContent =
+        failed(
           'Non è stato possibile creare il gruppo. Se la cartella contiene già un gruppo, usa ' +
-          '«Apri una cartella di Robin»; altrimenti riprova con la stessa cartella: il lavoro ' +
-          'fatto non si perde.';
-      } finally {
-        next.disabled = false;
+            '«Apri una cartella di Robin»; altrimenti riprova con la stessa cartella: il lavoro ' +
+            'fatto non si perde.',
+        );
       }
     }
     const footer = el('p', 'first-run-footer', 'Hai già una cartella di Robin? ');
@@ -489,8 +502,16 @@ export function renderFirstRun<S extends Store>(
     let chosen: string | undefined;
     let usable = false;
     let turn = 0;
+    /** «Avanti» clicked: the folder is being opened, and the screen goes on from there. */
+    let leaving = false;
     const notices = el('div', 'folder-notices');
+    // How many readings ended: what the tests wait for (only a counter, nothing on screen).
     notices.dataset.checks = '0';
+    // Always there, so the result of a reading is announced where the focus stays (on «Cambia»).
+    const result = el('div', 'folder-result');
+    result.setAttribute('role', 'status');
+    result.setAttribute('aria-live', 'polite');
+    result.append(notices);
     const where = folderField('Cartella', 'Scegli', () => {
       input.pickFolder().then(
         (picked) => {
@@ -502,13 +523,20 @@ export function renderFirstRun<S extends Store>(
     const next = action(
       'Avanti',
       () => {
-        if (chosen === undefined) where.say(NO_FOLDER);
-        else open(chosen);
+        if (chosen === undefined) {
+          where.say(NO_FOLDER);
+          where.pick.focus();
+          return;
+        }
+        // Every outcome of `open` replaces this screen: «Avanti» stays off (one open, one presence).
+        leaving = true;
+        next.disabled = true;
+        open(chosen);
       },
       'primary',
     );
     const sync = (): void => {
-      next.disabled = chosen !== undefined && !usable;
+      next.disabled = leaving || (chosen !== undefined && !usable);
       where.pick.textContent = chosen === undefined ? 'Scegli' : 'Cambia';
     };
     async function check(picked: string, note = ''): Promise<void> {
@@ -543,7 +571,7 @@ export function renderFirstRun<S extends Store>(
         'Indica la cartella di Robin, anche se è condivisa su Dropbox. Robin la riconosce da sola.',
       ),
       where.box,
-      notices,
+      result,
       actions(action('Indietro', back), next),
       ...(create ? [footer] : []),
     );
@@ -757,6 +785,8 @@ export function renderFirstRun<S extends Store>(
     other.append(el('span', 'person-name', "Sono un'altra persona"));
     list.append(row('', plus, other));
     const me = field('me', 'Il tuo nome');
+    // Only for another person, so with the name field (REGOLE §4 «Campi»).
+    me.box.append(el('p', 'field-help', '* Campo obbligatorio'));
     const picked = (): string | undefined =>
       list.querySelector<HTMLInputElement>('input:checked')?.value;
     const sync = (): void => {
@@ -765,9 +795,14 @@ export function renderFirstRun<S extends Store>(
     list.addEventListener('change', sync);
     sync();
     const problem = errorLine();
+    /** From the click to a failure: a click while the folder opens does nothing (one user only). */
+    let busy = false;
+    /** The user made by a try that failed later (saving the settings): a retry signs as them. */
+    let created: string | undefined;
     const go = action(
       'Apri Robin',
       () => {
+        if (busy) return;
         problem.textContent = '';
         let userId = picked();
         if (userId === undefined) {
@@ -779,10 +814,12 @@ export function renderFirstRun<S extends Store>(
           me.input.focus();
           return;
         }
+        busy = true;
         go.disabled = true;
         void (async () => {
           try {
-            if (userId === '') {
+            if (userId === '' && created !== undefined) userId = created;
+            else if (userId === '') {
               userId = input.newId();
               await createUser(
                 store,
@@ -791,13 +828,15 @@ export function renderFirstRun<S extends Store>(
                 input.clock,
                 input.newId,
               );
+              created = userId;
             }
             // The folder with its user: a folder kept back (`keepSaved`) is saved here.
             await saveMachineSettings(input.settings, { ...(await load()), folder, userId });
+            // Not enabled again: `open` replaces this screen whatever it finds.
             open(folder);
           } catch {
             problem.textContent = 'Non è stato possibile salvare.';
-          } finally {
+            busy = false;
             go.disabled = false;
           }
         })();
@@ -826,6 +865,8 @@ export function renderFirstRun<S extends Store>(
   }
 
   function showReady(folder: string, store: S, userId: string, users: User[]): void {
+    // Two opens at once (a double click) would leave the first signal running.
+    stopPresence();
     const continueButton = action(
       'Continua',
       () => {
@@ -877,5 +918,11 @@ export function renderFirstRun<S extends Store>(
       open(s.folder, '', true);
     }
   });
-  return { stop: () => stopPresence() };
+  // The frame, or the next first start, watches the theme from here on.
+  return {
+    stop: () => {
+      stopPresence();
+      theme.stop();
+    },
+  };
 }

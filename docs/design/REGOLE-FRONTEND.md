@@ -172,7 +172,7 @@ Una forma per significato, mai il colore da solo, e lo stesso significato in tut
 ### Percorsi a passi
 
 - Con la barra dei passi (subentro 14, nuovo appartamento 20): niente «Passo x di y» scritto. Passando il mouse su un passo compare cosa succede lì (componente «Suggerimento passo · subentro»). Si va avanti e indietro con due pulsanti icona grandi: ‹ a contorno a sinistra, › primario a destra, senza barra dietro. Al primo passo la freccia indietro non c'è.
-- Senza barra dei passi (primo avvio 01a–01c): «Passo x di y» scritto e pulsanti «Indietro» e «Avanti» a parole. Il benvenuto (01-1…01-5) ha i pallini, «Salta», «Indietro» e «Avanti».
+- Primo avvio 01a–01c (piano 97, R525): «PASSO x DI y · NOME» scritto sopra una barra a segmenti (uno per passo, indaco quelli raggiunti, nascosta ai lettori di schermo perché il testo dice già tutto) e pulsanti «Indietro» e «Avanti» a parole. Il benvenuto (01-1…01-5) ha i pallini, «Salta», «Indietro» e «Avanti».
 - «Salva ed esci» sta in alto a destra: un percorso interrotto si riprende dallo stesso passo.
 
 ### Sezioni che si aprono
@@ -190,7 +190,7 @@ Le cose vecchie stanno chiuse: nell'Excel (13) le versioni precedenti sono nella
 
 ## 6. Accessibilità e tastiera
 
-- Tutto si raggiunge e si usa da tastiera, nell'ordine in cui si legge. L'anello del fuoco non si toglie mai dai comandi. Sola eccezione: `main`, che prende il fuoco dopo un cambio di pagina perché la tastiera continui da lì, non lo mostra (non è un comando; R431).
+- Tutto si raggiunge e si usa da tastiera, nell'ordine in cui si legge. L'anello del fuoco non si toglie mai dai comandi. Sole eccezioni: `main`, che prende il fuoco dopo un cambio di pagina perché la tastiera continui da lì, non lo mostra (non è un comando; R431); allo stesso modo il titolo di ogni schermata del primo avvio (R525).
 - Bersagli di almeno 32 px nelle righe e 44 px per le azioni principali.
 - Suggerimenti e legende compaiono anche col fuoco da tastiera, non solo col mouse, e si chiudono con Esc.
 - Finestre e pannelli: il fuoco entra all'apertura, resta dentro e torna al punto di partenza alla chiusura; Esc chiude.

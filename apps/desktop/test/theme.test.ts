@@ -3,10 +3,13 @@ import type { SettingsBackend } from '../src/machine-settings';
 import { loadTheme, renderAppearanceCard, watchTheme } from '../src/theme';
 
 function fakeMedia(matches: boolean) {
-  const listeners: (() => void)[] = [];
+  let listeners: (() => void)[] = [];
   return {
     matches,
     addEventListener: (_type: 'change', listener: () => void) => void listeners.push(listener),
+    removeEventListener: (_type: 'change', listener: () => void) => {
+      listeners = listeners.filter((known) => known !== listener);
+    },
     change(next: boolean) {
       this.matches = next;
       for (const listener of listeners) listener();
@@ -55,6 +58,16 @@ describe('watchTheme', () => {
     theme.set('dark');
     media.change(false);
     expect(root.dataset.theme).toBe('dark');
+  });
+
+  it('stops following the computer once stopped', () => {
+    const media = fakeMedia(true);
+    const theme = watchTheme(root, media);
+    theme.set('system');
+    theme.stop();
+    root.dataset.theme = 'light';
+    media.change(true);
+    expect(root.dataset.theme).toBe('light');
   });
 });
 

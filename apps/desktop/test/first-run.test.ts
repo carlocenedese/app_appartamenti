@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import firstRunCss from '../src/first-run.css?raw';
 import { createUser, createWorkspace, liveUsers, recordPath, repairDiverged } from '@bollette/core';
 import { localTime } from '../src/folder-status';
 import { renderFirstRun, startPresence } from '../src/first-run';
@@ -81,6 +82,11 @@ beforeEach(() => {
   sessionStorage.clear();
   delete document.documentElement.dataset.theme;
   root = document.createElement('div');
+  // In the document, so where the focus goes can be checked.
+  document.body.replaceChildren(root);
+});
+afterEach(() => {
+  document.body.replaceChildren();
 });
 
 const heading = () => root.querySelector('h2')?.textContent;
@@ -230,6 +236,36 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
     expect(JSON.parse(await fs.readText(`${ROOT}/_app/workspace.json`)).workspaceId).toBe('id-0');
   });
 
+  it('a second «Avanti» while the new group opens does nothing (no new ids, no refusal)', async () => {
+    renderFirstRun(root, input());
+    await fillCreate();
+    const next = buttonNamed('Avanti');
+    next.click();
+    await vi.waitFor(() => expect(settings().folder).toBe(ROOT));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const made = ids;
+    next.click();
+    await screen('Gruppo pronto');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(ids).toBe(made);
+    expect(errors()).toBe('');
+    expect(settings().pendingWorkspace).toBeUndefined();
+  });
+
+  it('marks the required fields for screen readers and focuses the title of each screen', async () => {
+    renderFirstRun(root, input());
+    await screen(CREATE);
+    expect(document.activeElement).toBe(root.querySelector('h2'));
+    for (const name of ['group', 'me']) {
+      expect(root.querySelector(`input[name="${name}"]`)?.getAttribute('aria-required')).toBe(
+        'true',
+      );
+    }
+    buttonNamed('Aprila').click();
+    await screen(JOIN);
+    expect(document.activeElement).toBe(root.querySelector('h2'));
+  });
+
   it('saves pendingWorkspace before writing and reuses its ids on a retry with the same folder', async () => {
     renderFirstRun(root, input());
     await fillCreate();
@@ -335,6 +371,40 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
     await screen(CREATE);
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
+
+  it('«Come il computer» follows the computer, until the first start is stopped', async () => {
+    const listeners: (() => void)[] = [];
+    const media = {
+      matches: true,
+      addEventListener: (_type: string, listener: () => void) => void listeners.push(listener),
+      removeEventListener: (_type: string, listener: () => void) =>
+        void listeners.splice(listeners.indexOf(listener), 1),
+    };
+    const real = window.matchMedia;
+    window.matchMedia = (() => media) as unknown as typeof window.matchMedia;
+    try {
+      saved = JSON.stringify({ theme: 'system' });
+      const handle = renderFirstRun(root, input());
+      await screen(CREATE);
+      expect(document.documentElement.dataset.theme).toBe('dark');
+      media.matches = false;
+      for (const listener of listeners) listener();
+      expect(document.documentElement.dataset.theme).toBe('light');
+      handle.stop();
+      expect(listeners).toHaveLength(0);
+    } finally {
+      window.matchMedia = real;
+    }
+  });
+
+  it('keeps every rule of its stylesheet inside the first start (the frame has .steps too)', () => {
+    const selectors = [...firstRunCss.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)]
+      .flatMap((m) => (m[1] ?? '').split(','))
+      .map((selector) => selector.trim())
+      .filter((selector) => selector !== '' && !selector.startsWith('@'));
+    expect(selectors.length).toBeGreaterThan(30);
+    for (const selector of selectors) expect(selector).toMatch(/^(\.shell)?\.first-run([ .:[]|$)/);
+  });
 });
 
 describe('renderFirstRun: «Apri una cartella di Robin» (01b)', () => {
@@ -383,6 +453,43 @@ describe('renderFirstRun: «Apri una cartella di Robin» (01b)', () => {
     await pickJoin('Cambia');
     expect(pickFolder).toHaveBeenCalledTimes(2);
     expect(found()).toContain('Trovato il gruppo «Gruppo»');
+  });
+
+  it('announces what it found in a live region, and the folder errors as alerts', async () => {
+    await existingGroup({});
+    renderFirstRun(root, input({ mode: 'join', pickFolder: () => Promise.resolve('/') }));
+    await screen(JOIN);
+    const live = root.querySelector('[role="status"][aria-live="polite"]') as HTMLElement;
+    expect(live).not.toBeNull();
+    expect(root.querySelector('.field-error')?.getAttribute('role')).toBe('alert');
+    buttonNamed('Avanti').click();
+    expect(document.activeElement).toBe(buttonNamed('Scegli'));
+    await pickJoin();
+    expect(errors()).toContain('troppo ampia');
+    // Another folder: the group, said in the live region.
+    root.replaceChildren();
+    const again = document.createElement('div');
+    document.body.replaceChildren(again);
+    root = again;
+    renderFirstRun(root, input({ mode: 'join' }));
+    await screen(JOIN);
+    await pickJoin();
+    expect(root.querySelector('[role="status"]')?.textContent).toContain(
+      'Trovato il gruppo «Gruppo»',
+    );
+  });
+
+  it('a double click on «Avanti» opens the folder once (one presence signal)', async () => {
+    await existingGroup();
+    renderFirstRun(root, input({ otherFolder: { onBack: vi.fn() } }));
+    await screen(JOIN);
+    await pickJoin();
+    const next = buttonNamed('Avanti');
+    next.click();
+    next.click();
+    await screen('Gruppo pronto');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(ticks).toHaveLength(1);
   });
 
   it('a read-only folder: the group found, its notices in the tones of R417, no «Avanti»', async () => {
@@ -443,6 +550,8 @@ describe('renderFirstRun: «Chi sei?» (01c)', () => {
     choose('');
     expect(name().hidden).toBe(false);
     expect(texts('.field-label')).toEqual(['Il tuo nome *']);
+    expect(name().textContent).toContain('* Campo obbligatorio');
+    expect(root.querySelector('input[name="me"]')?.getAttribute('aria-required')).toBe('true');
     buttonNamed('Apri Robin').click();
     await vi.waitFor(() => expect(errors()).toBe('Scrivi il tuo nome.'));
     choose('u-1');
@@ -832,6 +941,34 @@ describe('renderFirstRun: opening a folder', () => {
     buttonNamed('Ricontrolla').click();
     await vi.waitFor(() => expect(heading()).toBe('Sola lettura'));
     expect(repairDiverged).not.toHaveBeenCalled();
+  });
+
+  it('a second «Apri Robin» while the folder opens creates no second user', async () => {
+    await existingGroup({ folder: ROOT, userId: 'u-gone' });
+    renderFirstRun(root, input());
+    await screen('Chi sei?');
+    choose('');
+    type('me', 'Lucia');
+    // Once the new user is saved on this computer, reading the folder waits: a slow Dropbox.
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const list = store.list.bind(store);
+    store.list = async (path) => {
+      if (settings().userId?.startsWith('id-') === true) await gate;
+      return list(path);
+    };
+    const go = buttonNamed('Apri Robin');
+    go.click();
+    await vi.waitFor(() => expect(settings().userId).toMatch(/^id-/));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(heading()).toBe('Chi sei?');
+    go.click();
+    release();
+    await screen('Gruppo pronto');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect((await liveUsers(store)).filter((u) => u.name === 'Lucia')).toHaveLength(1);
   });
 
   it('creates a new user with a fresh id when asked', async () => {
