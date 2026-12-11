@@ -387,11 +387,14 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     expect(outlet.querySelector('.new-steps .step-done .step-text')?.textContent).toBe(
       'Appartamento',
     );
+    // A step done shows the tick alone: its number would push the tick out of the dot (T5b).
+    expect(outlet.querySelector('.new-steps .step-done .step-dot')?.textContent).toBe('');
     // From the second step the arrow back takes the place of «Annulla», and keeps what was typed.
     expect(button('Annulla').hidden).toBe(true);
     button('‹').click();
     expect(shown()).toBe('Appartamento');
     expect(outlet.querySelector<HTMLInputElement>('#nuovo-nome')?.value).toBe('Casa nuova');
+    expect(outlet.querySelector('.new-steps .step .step-dot')?.textContent).toBe('1');
     expect(outlet.querySelector<HTMLInputElement>('#camera-2-nome')?.value).toBe('camera 2');
     expect(actions.create).not.toHaveBeenCalled();
   });
