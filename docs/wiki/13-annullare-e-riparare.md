@@ -1,70 +1,95 @@
+<!-- ARGOMENTO: Strumenti -->
+
 # Annullare e riparare
 
-Robin non cancella mai nulla dal disco. Ogni operazione resta nel registro (`_app/journal/`) e si può annullare. Anche l'annullo è un'operazione.
+Robin non cancella mai nulla dal disco. Ogni cosa che scrive resta nel registro delle modifiche e quasi tutto si può annullare. Anche l'annullo è una modifica. Se la cartella ha un problema, Robin lo dice in cima alla schermata e ti dà il pulsante per sistemarlo.
 
-**Oggi:** riga di comando.
+## Annullare subito, dal messaggio
 
-## Annullare un'operazione
+Quando serve: hai appena fatto qualcosa e ti sei accorto di un errore.
 
-Ogni comando che scrive risponde con un `operationId`. Per annullarla:
+Dopo la maggior parte delle azioni compare un messaggio in basso, con il pulsante «Annulla». Il messaggio resta pochi secondi; si ferma se ci passi sopra con il mouse o se ci sei con la tastiera. Se premi «Annulla» la cosa si toglie e un nuovo messaggio dice com'è andata. Se il messaggio dice «Si annulla da Notifiche» o «Si annulla anche da Notifiche», puoi annullare dopo, dalla pagina «Notifiche».
 
-```bash
-pnpm estratti annulla-riconciliazione --cartella "$CARTELLA" --operazione op-20260420-0001
-```
+## Annullare dopo, da Notifiche
 
-`annulla-incassi` è lo stesso comando con un altro nome.
+Quando serve: vuoi annullare qualcosa fatto prima, da te, da user2 o da Robin da solo.
 
-Se altri dati dipendono da ciò che l'operazione ha creato, Robin rifiuta con `has-dependents` e dice quanti record per tipo. Annulla prima quelli, in ordine inverso.
+1. Nel menu a sinistra apri «Notifiche». La pagina dice «Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, dalla più recente.»
+2. Sotto «Registro delle modifiche» ogni riga dice che cos'è stato fatto (con le date come `gg/mm/aaaa`), da chi («Robin, da solo» oppure il nome di chi l'ha fatto), quando e per quale appartamento.
+3. Sulla riga da togliere premi «Annulla». Se non vedi tutto, premi «Mostra altre».
 
-**Esempio.** Hai collegato `UTENZA-A` all'appartamento sbagliato:
+Cosa succede dopo: un messaggio dice che cosa è tornato com'era. Per esempio:
 
-1. Trovi l'`operationId` nella risposta di `utenza`.
-2. `annulla-riconciliazione --operazione …`.
-3. Rifai `utenza` con l'appartamento giusto.
+- una bolletta registrata da Robin: «Registrazione annullata: il PDF è tornato in Da_smistare.»;
+- un incasso o un abbinamento: «Annullato: i movimenti tornano in Da rivedere.»;
+- un documento messo da parte: «Annullato: il documento torna in Da rivedere.»;
+- un'importazione: «Annullato: l’estratto e i suoi movimenti non ci sono più.»;
+- un appartamento: «Annullato: l’appartamento non c’è più. Le sue cartelle restano, Robin non toglie mai niente: toglile tu se non servono.»
 
-<!-- IMMAGINE: 13-annullare/01-registro.png | Il registro delle operazioni con il pulsante Annulla -->
+Robin non toglie mai i file. Dopo un annullo i file creati (copie di PDF, un estratto copiato in `Riservato_proprietari`, le cartelle di un appartamento) restano dove sono: toglili tu se non servono.
 
-## Annulli con un comando proprio
+Se una riga non ha il pulsante «Annulla», quella cosa non si annulla da qui. Una chiusura o una riapertura del conguaglio non si annullano da Notifiche: si riapre con «Riapri il conguaglio» (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md)).
 
-| Cosa                            | Comando                                                                             |
-| ------------------------------- | ----------------------------------------------------------------------------------- |
-| Un estratto conto               | `annulla --estratto <id>` (vedi [Conti ed estratti conto](04-conti-ed-estratti.md)) |
-| Una bolletta                    | `annulla-bolletta <file.pdf>` (vedi [Bollette](05-bollette.md))                     |
-| Un pagamento automatico         | `annulla-pagamento --pagamento <id>`                                                |
-| La classificazione di un'uscita | `annulla-uscita --movimento <id>`                                                   |
-| Un periodo chiuso               | `riapri-periodo` (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md))            |
+## Quando Robin rifiuta di annullare
+
+Robin rifiuta con una frase che dice perché, sotto la riga e senza cambiare niente. I motivi più comuni:
+
+- «Non si può annullare: è già stato annullato.»
+- Altri dati dipendono da quello che vuoi togliere (per esempio un pagamento collegato a una bolletta, o movimenti già confermati di un estratto). Annulla prima quelli, dal più recente: «prima vanno annullate le modifiche fatte dopo su questa voce».
+- La cosa è cambiata dopo (qualcuno ha modificato lo stesso dato).
+- Il periodo di conguaglio è chiuso: «Non si può annullare: cambierebbe un periodo di conguaglio chiuso. Prima va riaperto in «Conguaglio».» Sotto il Registro compare anche «Il conguaglio 2025-26 di Appartamento A è chiuso: per cambiare quello che contava riaprilo dal Conguaglio 2025-26.», con il collegamento alla scheda Conguaglio, dove c'è «Riapri il conguaglio». Il pulsante «Annulla» di quelle righe è spento.
+- La cartella ha un problema: «Non si può annullare: la cartella va controllata. Guarda lo stato della cartella, poi riprova.»
+
+Se un'operazione ha toccato più cose, l'annullo può riuscire in parte: «Annullato in parte: quello che è cambiato dopo, da cui dipendono altri dati o che è in un periodo chiuso resta com’è.»
+
+**Esempio.** Hai collegato `UTENZA-A` all'appartamento sbagliato. In «Notifiche» trovi la riga e premi «Annulla»; poi la ricolleghi all'appartamento giusto (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)).
+
+## Dove si annulla ogni cosa
+
+| Che cosa                                                                          | Dove                                                                                                       |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Un estratto conto importato                                                       | «Notifiche», riga «Importato un estratto conto…» (vedi [Conti ed estratti conto](04-conti-ed-estratti.md)) |
+| Una bolletta registrata o aggiunta a mano, un PDF collegato                       | «Notifiche», o «Annulla» nel messaggio (vedi [Bollette](05-bollette.md))                                   |
+| Un incasso, un abbinamento, un pagamento automatico                               | «Notifiche» (vedi [Riconciliazione](06-riconciliazione.md))                                                |
+| La classificazione di un'uscita, un giroconto confermato, una restituzione a mano | «Notifiche» (vedi [Uscite e giroconti](07-uscite-e-giroconti.md))                                          |
+| Lo scopo di un giroconto                                                          | «Cambia lo scopo» in «Notifiche»                                                                           |
+| Un movimento escluso                                                              | «Notifiche», oppure «Riporta in Da rivedere» aprendolo da Cerca                                            |
+| Un conguaglio chiuso                                                              | «Riapri il conguaglio» nella scheda Conguaglio (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md))     |
+
+## Un avviso in cima alla schermata
+
+Quando la cartella ha un problema, Robin lo scrive in un riquadro sopra il contenuto di ogni schermata, con il pulsante per risolverlo. Finché c'è un problema la cartella può essere in sola lettura: puoi guardare ma non modificare. L'avviso «Sola lettura» e il pulsante «Aggiorna i dati» sono spiegati in [Primo avvio](01-primo-avvio.md).
+
+### Operazione interrotta
+
+Se il computer si spegne o Dropbox si ferma a metà di una modifica, il riquadro dice «Alcuni dati non sono ancora come dice il registro.» Di solito Dropbox sta ancora sincronizzando: aspetta qualche minuto. Se il riquadro resta, premi «Ripara».
+
+Cosa succede dopo: «Cartella riparata.» Se alcuni dati non si possono riparare da soli, Robin lo dice («aspetta che Dropbox finisca e riprova; se resta, serve sistemarli a mano»). Se dice che non è riuscito a completare alcune riparazioni, controlla che Dropbox sia acceso e che ci sia spazio sul disco, poi riprova.
+
+### Due versioni dello stesso dato
+
+Se user1 e user2 cambiano lo stesso dato mentre Dropbox non sincronizza, ci sono due versioni. Il riquadro dice «Alcuni dati sono stati cambiati su due computer quasi insieme.» e finché non scegli la cartella è in sola lettura.
+
+1. Premi «Scegli la versione». Si apre «Scegli la versione da tenere».
+2. Per ogni versione vedi chi l'ha salvata, quando e che cosa ha scritto (una riga del registro).
+3. Sulla versione giusta premi «Tieni questa».
+
+Cosa succede dopo: «Versione tenuta.» Se ci sono più dati da scegliere, li scegli uno alla volta. Le altre versioni restano nel registro delle modifiche, non si perdono. Per scegliere Robin deve sapere chi sei: se non lo sa, dice «scegli il tuo nome al primo avvio». Se la scelta non riesce (forse è già stata fatta sull'altro computer), usa «Ricontrolla».
+
+### File che non si possono usare
+
+Altri riquadri dicono «Alcuni file della cartella non si possono usare.», «Dropbox ha creato delle copie in conflitto.» o «Un file del registro delle modifiche è vuoto o rovinato.» Il pulsante è «Ricontrolla»; «Mostra i file» elenca quali sono.
+
+- Chiudi i programmi che possono tenere aperti i file (Excel, l'antivirus), aspetta che Dropbox finisca e premi «Ricontrolla».
+- Un file rovinato si ripristina dalla cronologia delle versioni di Dropbox, senza cancellarlo.
+- Una copia in conflitto va confrontata con il file originale e, se non serve, spostata fuori dalla cartella `_app`. Robin non sceglie da solo.
 
 ## Riferimenti mancanti
 
-Elenca i record che puntano a un record mancante o cancellato:
+Robin sa elencare i dati che puntano a un dato mancante, ma questa operazione oggi non ha una schermata: chiedi a chi gestisce Robin.
 
-```bash
-pnpm estratti riferimenti --cartella "$CARTELLA"
-```
+## Voci correlate
 
-Una risposta vuota vuol dire che è tutto a posto.
-
-## Operazione interrotta
-
-Se il computer si spegne o Dropbox si ferma a metà di un'operazione, Robin lo vede al comando dopo. Per sistemare:
-
-```bash
-pnpm estratti ripara --cartella "$CARTELLA"
-```
-
-## Due versioni dello stesso record
-
-Se user1 e user2 cambiano lo stesso record mentre Dropbox non sincronizza, ci sono due versioni. Prima le guardi:
-
-```bash
-pnpm estratti scegli-versione --cartella "$CARTELLA" --file _app/dati/tenant/t-uno.json --dettagli
-```
-
-La risposta elenca le versioni, ognuna con l'operazione che l'ha scritta, l'ora e chi l'ha fatta. Poi tieni quella giusta indicando la sua operazione:
-
-```bash
-pnpm estratti scegli-versione --cartella "$CARTELLA" --file _app/dati/tenant/t-uno.json \
-  --operazione op-20260420-0003
-```
-
-<!-- IMMAGINE: 13-annullare/02-due-versioni.png | Le due versioni di un record a confronto -->
+- [Primo avvio](01-primo-avvio.md)
+- [Riconciliazione](06-riconciliazione.md)
+- [Conguaglio ed Excel](10-conguaglio-ed-excel.md)

@@ -1,65 +1,131 @@
+<!-- ARGOMENTO: Bollette e banca -->
+
 # Bollette
 
-Robin legge i PDF delle bollette (luce, gas, acqua, internet, TARI), ne ricava fornitore, periodo, scadenza e importo e li archivia nella cartella giusta.
+Robin legge i PDF delle bollette (luce, gas, acqua, internet, TARI), ne ricava fornitore, periodo, scadenza e importo, li archivia nella cartella giusta e li mette nel conguaglio. Se una bolletta non ha il PDF, la scrivi a mano.
 
-**Oggi:** riga di comando, in due passi: prima si legge il PDF, poi si registra la lettura. Le schermate di revisione verranno dopo.
+## Dove trovi le bollette
 
-## 1. Inserire la bolletta
+Quando serve: per vedere tutte le bollette di un appartamento.
 
-1. Metti il PDF nella cartella `Da_smistare` dell'appartamento, per esempio `Appartamento A/Da_smistare/`.
+1. Nel menu a sinistra apri «Appartamenti» e scegli l'appartamento.
+2. Apri la scheda «Bollette».
+
+La scheda mostra tre riquadri («Bollette del periodo», «Contano nel conguaglio», «In attesa di pagamento») e l'elenco, dalla più recente. Ogni riga ha il fornitore, i mesi coperti, l'importo, l'addebito e uno stato: «Pagata», «In attesa di pagamento», «Importo diverso», «Da verificare», «Da controllare», «Fuori conguaglio». Passa il mouse sulla colonna «Stato» per vedere la legenda. Con i filtri «Tipologia» e «Stato» restringi l'elenco. Se l'appartamento ha più periodi, il selettore «Periodo» sceglie quello da guardare: le annualità passate le trovi anche in [Storico](15-home-ricerca-storico.md).
+
+Un importo negativo, in rosso, è una nota di credito.
+
+## Far leggere una bolletta a Robin
+
+Quando serve: hai il PDF della bolletta e vuoi che Robin legga i dati.
+
+1. Metti il PDF nella cartella `Da_smistare` dell'appartamento, dentro la cartella del gruppo. La cartella dell'appartamento ha il suo nome senza spazi, per esempio `Appartamento-A`:
+
+```text
+Appartamento-A/
+  Da_smistare/
+    gas-a.pdf
+```
+
 2. Aspetta che Dropbox finisca di sincronizzare.
+3. Apri Robin. Robin legge i PDF nuovi di ogni `Da_smistare` ogni volta che si apre.
 
-<!-- IMMAGINE: 05-bollette/01-da-smistare.png | La cartella Da_smistare con un PDF appena inserito -->
+Per aprire la cartella, nella scheda «Bollette» di un appartamento c'è il pulsante «Apri la cartella Da_smistare». Il pulsante c'è solo nell'app, e solo se la cartella esiste già.
 
-## 2. Leggere il PDF
+Cosa succede dopo, due casi:
 
-Il lettore scrive la lettura in un file JSON. Non registra nulla.
+- La lettura passa tutti i controlli e i codici dell'appartamento tornano: Robin registra la bolletta da solo e sposta il PDF nella cartella `Bollette` dell'appartamento, in una sottocartella per tipo e anno di emissione, per esempio `Bollette/Gas/2026/`. Un messaggio dice «Robin ha registrato da solo una bolletta e spostato il PDF: le trovi in Notifiche.» Da lì si annulla (vedi sotto).
+- Qualcosa non torna: la bolletta aspetta in «Da rivedere · Documenti» (vedi sotto).
 
-```bash
-node scripts/python.mjs -I -m bollette_pdf extract \
-  --pdf "$CARTELLA/Appartamento A/Da_smistare/gas-a.pdf" \
-  --profiles "$CARTELLA/_app/dati/supplierProfile" \
-  --at 2026-04-20 > lettura-gas-a.json
-```
+Lo stesso PDF messo due volte è riconosciuto e non si registra di nuovo. Un file il cui nome finisce con `_archivio` Robin non lo legge mai. Per far tornare i codici scrivi i codici POD e PDR dell'appartamento (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)).
 
-`--at` è la data di oggi. Un PDF scansionato si legge con l'OCR (solo su macOS). Con `--pages 3-4` leggi solo alcune pagine.
+## Rivedere un documento
 
-## 3. Registrare la lettura
+Quando serve: Robin non è sicuro di quello che ha letto, e la voce aspetta la tua conferma. Finché non la confermi, non entra nei dati.
 
-```bash
-pnpm estratti bolletta --cartella "$CARTELLA" --appartamento apt-a \
-  --lettura lettura-gas-a.json "$CARTELLA/Appartamento A/Da_smistare/gas-a.pdf"
-```
+1. Nel menu a sinistra apri «Da rivedere». La scheda «Documenti» è la prima. In cima c'è una frase come «Una voce aspetta la tua conferma: finché non la confermi, non entra nei dati.»
+2. A sinistra vedi il PDF. Sopra ci sono «Precedente», «Successivo» e «Documento 1 di 3». Con i pulsanti «Pagina precedente», «Pagina successiva», «Riduci» e «Ingrandisci» guardi tutta la bolletta; quando scegli un campo, il PDF evidenzia dove Robin l'ha letto.
+3. A destra, sotto «Da controllare prima di confermare», ci sono i motivi per cui il documento aspetta. Poi i campi: prima quelli sotto «Da controllare», poi quelli sotto «Letti con sicurezza». I campi sono «Tipo», «Fornitore», «Numero fattura», «Data di emissione», «Scadenza», «Inizio del periodo», «Fine del periodo», «Importo». Le date si scrivono `gg/mm/aaaa`, gli importi come `€ 46,20`.
+4. Correggi quello che non va. Scegli l'«Appartamento» (di solito è quello della cartella `Da_smistare` in cui era il PDF).
+5. Premi «Conferma la bolletta».
 
-Due risposte possibili:
+Altre scelte:
 
-- `registrata-automaticamente`: la lettura ha passato tutti i controlli e i codici dell'appartamento tornano;
-- `da-rivedere`: qualcosa non torna. `reasons` dice cosa, per esempio «Nessun codice dell'appartamento noto: la lettura va controllata».
+- «Salta per ora» passa al documento dopo, senza decidere. Quello che hai scritto resta lì.
+- «Non è una bolletta» mette da parte il documento («Documento messo da parte: non è una bolletta.»). Se ti sei sbagliato, lo riporti in «Da rivedere» con «Annulla» da Notifiche.
+- Per un avviso TARI i dati non si cambiano: scegli solo l'appartamento e premi «Conferma l'avviso».
 
-<!-- IMMAGINE: 05-bollette/02-da-rivedere.png | Una bolletta da rivedere, con i campi letti accanto al PDF -->
+Cosa succede dopo: un messaggio dice «Bolletta salvata in Appartamento A.» con «Annulla». Il PDF va nella cartella dell'archivio; se non si è potuto spostare, il messaggio dice «il PDF è rimasto in Da_smistare». Quando non resta niente, la pagina dice «Niente da rivedere». Se non trovi il PDF, Robin dice «Non trovo il PDF di questo documento in Da_smistare: forse è stato spostato o rinominato a mano.»
 
-Se è da rivedere, aggiungi `--dettagli` per vedere i campi letti e confrontali con il PDF. Se sono giusti, registra con `--conferma`:
+Se la bolletta c'è già, Robin lo dice sotto i pulsanti: «Questa bolletta è già registrata.» oppure «Forse questa bolletta è già registrata: controlla le bollette di questo appartamento.»
 
-```bash
-pnpm estratti bolletta --cartella "$CARTELLA" --appartamento apt-a --conferma \
-  --lettura lettura-gas-a.json "$CARTELLA/Appartamento A/Da_smistare/gas-a.pdf"
-```
+## Aggiungere una bolletta a mano, con o senza PDF
 
-Registrata la bolletta, Robin sposta il PDF nella cartella dell'annualità, per esempio `Appartamento A/2025-26/Gas/2025-11-28_Gas_….pdf`. Lo stesso PDF inserito una seconda volta è riconosciuto e non si registra di nuovo.
+Quando serve: la bolletta non ha un PDF, o Robin non riesce a leggerla. Conta nel conguaglio come una bolletta letta da Robin.
 
-Per non ricevere più `da-rivedere` per i codici, scrivi i codici POD e PDR dell'appartamento (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)).
+1. Nella scheda «Bollette» dell'appartamento premi «Aggiungi bolletta». Sopra l'elenco si apre il pannello «Aggiungi bolletta».
+2. Scegli il «Tipo» (Luce, Gas, Acqua, Internet, Altro) e scrivi il «Fornitore».
+3. Scrivi «Inizio del periodo», «Fine del periodo» e «Importo». Se il periodo finisce prima di cominciare, Robin dice «Il periodo finisce prima di cominciare.»
+4. Se vuoi, scrivi «Numero», «Data di emissione» e «Scadenza».
+5. Sotto «Opzioni» spunta quello che serve: «Fuori conguaglio», «Non condivisa con gli inquilini», «Nota di credito». Una nota di credito si scrive con l'importo positivo: Robin lo conta in meno.
+6. Se hai il PDF, premi «Scegli il PDF…» e scegli il file. Robin ne mette una copia nella cartella `Bollette` dell'appartamento, in una sottocartella per tipo e anno (per esempio `Bollette/Gas/2026/`); il file scelto resta dov'è. Senza PDF, lascia stare.
+7. Premi «Aggiungi bolletta».
+
+Cosa succede dopo: il messaggio è «Bolletta aggiunta.» o «Bolletta aggiunta con il suo PDF.», con «Annulla». Se la bolletta cade fuori da ogni annualità, Robin lo dice («la trovi nello Storico»).
+
+Se c'è già una bolletta con lo stesso fornitore, numero, periodo e importo, Robin non aggiunge e dice «Se è la stessa bolletta senza PDF, usa «Collega il PDF» nella sua riga.» Se il PDF è già di un'altra bolletta: «Questo PDF è già di un’altra bolletta.»
+
+## Collegare il PDF a una bolletta senza PDF
+
+Quando serve: hai scritto una bolletta a mano e ora hai il PDF.
+
+1. Nella scheda «Bollette» trova la riga della bolletta e premi «Collega il PDF».
+2. Scegli il file PDF.
+
+Cosa succede dopo: il messaggio è «PDF collegato alla bolletta.» con «Annulla», e la riga ha il pulsante «Documento». Una bolletta che ha già il PDF non si può ricollegare.
+
+## Aprire il PDF di una bolletta
+
+Nella riga di una bolletta che ha il PDF c'è il pulsante «Documento»: apre il file con il programma del computer. Se il file è stato spostato o rinominato, Robin non lo trova.
+
+## Importare le bollette da un'altra cartella
+
+Quando serve: le bollette dell'anno in corso sono già in un'altra cartella del tuo computer, per esempio quella dei proprietari. Robin non legge né scrive mai nelle cartelle dei proprietari: i file li scegli tu, ogni volta.
+
+1. Nella scheda «Bollette» dell'appartamento premi «Importa da un’altra cartella». Lo stesso pulsante è nella Home, nel riquadro «Le bollette dell’anno in corso», finché un appartamento non ha ancora nessuna bolletta (con più appartamenti c'è un pulsante per ciascuno, «Importa per Appartamento A»).
+2. Scegli uno o più PDF.
+
+Cosa succede dopo: Robin copia i PDF nella `Da_smistare` dell'appartamento e li legge come all'apertura. I file scelti restano dove sono e Robin non ricorda la cartella. Il messaggio dice solo quanti: «Robin ha copiato 3 PDF in Da_smistare.» Dice anche quanti c'erano già («Un PDF c’era già o Robin lo conosce già: non è stato copiato.»), quanti finiscono con `_archivio` e quanti non si sono potuti copiare (non sono PDF, non si leggono o sono troppo grandi). Il pulsante c'è solo nell'app, e non quando la cartella è in sola lettura.
+
+## Bollette a cavallo di due periodi
+
+Quando serve: una bolletta copre mesi di due periodi di conguaglio.
+
+La bolletta compare in ogni periodo che tocca. La riga dice «A cavallo: € 31,00 in questo periodo», cioè la parte di quel periodo, oppure «A cavallo con un altro periodo» se non è ancora contata. Il PDF è uno solo, nella cartella `Bollette` dell'appartamento (per esempio `Bollette/Gas/2026/`): non ce n'è una copia per periodo.
+
+Se la bolletta tocca un periodo già chiuso, la bolletta si salva lo stesso e conta nel conguaglio supplementare. Sotto il periodo compare «Il conguaglio 2025-26 è chiuso: la bolletta aggiunta conta nel suo conguaglio supplementare. Per riaprirlo: Conguaglio 2025-26.» Il collegamento porta al Conguaglio, dove c'è «Riapri il conguaglio» (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md)). In un periodo chiuso «Collega il PDF» è spento sulle bollette che la chiusura ha già contato, e in cima c'è «Periodo chiuso: per cambiarlo riaprilo dal Conguaglio.»
+
+## Avviso di doppione
+
+Quando una bolletta ha lo stesso tipo e gli stessi mesi di inizio e fine di un'altra, Robin lo dice, ma salva lo stesso. Il messaggio è «Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo: …». Compare dopo «Aggiungi bolletta», dopo «Conferma la bolletta» e nel messaggio dell'apertura («controlla in Bollette»). Una bolletta di conguaglio su un periodo più lungo non dà l'avviso. Se è davvero un doppione, annullala (vedi sotto).
 
 ## Avviso TARI condiviso
 
-Un avviso TARI per due appartamenti si mette nella `Da_smistare` di uno dei due. Le utenze sull'avviso devono essere collegate agli appartamenti (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)). Robin crea una rata per appartamento con la sua parte.
+Un avviso TARI per due appartamenti si mette nella `Da_smistare` di uno dei due. Le utenze sull'avviso devono essere collegate agli appartamenti (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)). Robin crea una rata per ogni appartamento, con la sua parte (più rate se l'avviso è diviso in tratti di mesi). Se l'avviso aspetta in «Da rivedere», scegli l'appartamento e premi «Conferma l'avviso». Il PDF di un avviso TARI resta in `Da_smistare`.
 
-**Esempio.** Avviso di gennaio–aprile 2026 da 186,00 €, con `UTENZA-A` a 100,75 € e `UTENZA-B` a 84,71 €. Inserito in `Appartamento A/Da_smistare/` e registrato con `--appartamento apt-a`, dà una rata per A e una per B.
+**Esempio.** Avviso di gennaio–aprile 2026 da 186,00 €, con `UTENZA-A` a 100,75 € e `UTENZA-B` a 85,25 €. Dà una rata per Appartamento A e una per Appartamento B.
 
 ## Annullare una bolletta
 
-```bash
-pnpm estratti annulla-bolletta --cartella "$CARTELLA" \
-  "$CARTELLA/Appartamento A/2025-26/Gas/2025-11-28_Gas_INV-0001.pdf"
-```
+Quando serve: Robin ha registrato una bolletta sbagliata, o hai aggiunto per errore una bolletta a mano.
 
-Robin toglie ciò che il PDF aveva creato e lo rimette in `Da_smistare`. Se il file contiene più documenti, con `--pagine 3-4` ne annulli uno solo.
+1. Apri «Notifiche» nel menu a sinistra.
+2. Trova la riga della bolletta e premi «Annulla». Subito dopo la registrazione puoi premere «Annulla» anche nel messaggio.
+
+Cosa succede dopo: per una bolletta letta da Robin il PDF torna in `Da_smistare` («Registrazione annullata: il PDF è tornato in Da_smistare.»). Se non torna da solo, il messaggio dice «spostalo tu». Per una bolletta scritta a mano le copie del PDF fatte da Robin restano nella cartella Bollette dell'appartamento: toglile tu se non servono. Se un pagamento è già collegato alla bolletta, Robin rifiuta. Se la bolletta conta in un periodo chiuso, prima riapri il periodo. Altri annulli sono in [Annullare e riparare](13-annullare-e-riparare.md).
+
+## Voci correlate
+
+- [Conti ed estratti conto](04-conti-ed-estratti.md)
+- [Riconciliazione](06-riconciliazione.md)
+- [Conguaglio ed Excel](10-conguaglio-ed-excel.md)

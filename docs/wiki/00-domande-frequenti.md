@@ -1,0 +1,102 @@
+# Domande frequenti
+
+Le domande che di solito ci si fa usando Robin, con una risposta breve e la pagina che spiega tutto.
+
+## Dove metto il PDF di una bolletta?
+
+Mettilo nella cartella `Da_smistare` dell'appartamento, dentro la cartella del gruppo, e aspetta che Dropbox finisca di sincronizzare. Robin legge i PDF nuovi ogni volta che si apre. Se non sei sicuro dei dati letti, la bolletta aspetta in «Da rivedere · Documenti». Vedi [Bollette](05-bollette.md).
+
+## Non ho il PDF della bolletta: come la registro?
+
+Nella scheda «Bollette» dell'appartamento premi «Aggiungi bolletta» e scrivi i dati a mano. Conta nel conguaglio come una letta da Robin. Quando hai il PDF, premi «Collega il PDF» nella sua riga. Vedi [Bollette](05-bollette.md).
+
+## Dove importo l'estratto conto della banca?
+
+In «Da rivedere», scheda «Movimenti», premi «Importa estratto conto» e scegli la «Lista operazioni» in formato XLSX scaricata dalla banca. Robin non legge altri formati. Se non conosce il conto, ti chiede l'appartamento e l'IBAN, una volta sola. Vedi [Conti ed estratti conto](04-conti-ed-estratti.md).
+
+## Posso aggiungere un appartamento senza avere ancora una banca?
+
+Sì. Nel passo «Conto» puoi scegliere «Nessun conto per ora»; se Robin non conosce banche, il passo dice che il conto si collega dopo. Il conto nasce con il primo estratto importato. Vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md).
+
+## Perché un bonifico non si abbina da solo?
+
+Robin abbina da solo solo ciò che è sicuro. Se per esempio il pagante non l'ha mai visto, il bonifico resta in «Da rivedere · Movimenti» con scritto il motivo. Premi «Scegli i mesi» e poi «Conferma la proposta». Vedi [Riconciliazione](06-riconciliazione.md).
+
+## Come faccio a non vedere più un movimento che non conta?
+
+Spunta la riga in «Da rivedere · Movimenti», scegli il «Motivo» (per esempio «Privato» o «Doppione») e premi «Escludi con motivo». Se ti sei sbagliato, premi «Annulla» nel messaggio oppure usa «Riporta in Da rivedere» aprendo il movimento da Cerca. Vedi [Riconciliazione](06-riconciliazione.md).
+
+## Come annullo qualcosa che ho fatto per errore?
+
+Subito dopo l'azione premi «Annulla» nel messaggio in basso. Più tardi apri «Notifiche» e premi «Annulla» sulla riga giusta: vale anche per ciò che Robin ha fatto da solo. Robin non cancella mai niente dal disco. Vedi [Annullare e riparare](13-annullare-e-riparare.md).
+
+## Perché Robin rifiuta di annullare?
+
+Il motivo è scritto sotto la riga. Di solito altri dati dipendono da quello che vuoi togliere (annulla prima quelli, dal più recente), oppure il periodo di conguaglio è chiuso e va prima riaperto. Vedi [Annullare e riparare](13-annullare-e-riparare.md).
+
+## Robin dice «Sola lettura»: cosa devo fare?
+
+Vuol dire che Robin può leggere la cartella ma non modificarla. Per ogni motivo l'avviso dice cosa fare, per esempio aggiornare l'app o i dati, o chiudere i programmi che tengono aperti dei file. Poi premi «Ricontrolla». Vedi [Primo avvio](01-primo-avvio.md).
+
+## Come lavoro su due computer o con un'altra persona?
+
+Condividi la cartella del gruppo, per esempio con Dropbox. Sull'altro computer aspetta che sia sincronizzata, apri Robin, scegli «Apri una cartella di Robin» e poi il tuo nome. Non servono password. Vedi [Primo avvio](01-primo-avvio.md).
+
+## Cosa succede se due persone cambiano lo stesso dato?
+
+Se Dropbox non ha sincronizzato, ci sono due versioni dello stesso dato. Robin lo dice in cima alla schermata e resta in sola lettura finché non premi «Scegli la versione» e «Tieni questa» sulla versione giusta. Le altre non si perdono. Vedi [Annullare e riparare](13-annullare-e-riparare.md).
+
+## Robin dice «Non trovo la cartella di Robin»: cosa faccio?
+
+La cartella non è raggiungibile: il disco è staccato, la cartella è stata spostata, oppure Dropbox è spento o non ha finito di sincronizzare. Controlla e premi «Riprova», oppure «Scegli un'altra cartella». Vedi [Primo avvio](01-primo-avvio.md).
+
+## Come chiudo il conguaglio?
+
+Quando il periodo è finito e sono arrivati tutti i pagamenti, apri «Conguaglio», scegli il «Periodo» e premi «Chiudi il conguaglio». Se manca qualcosa, Robin non chiude e ti dice cosa manca, con un collegamento per sistemarlo. Vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md).
+
+## Il periodo è chiuso e devo cambiare un dato: come faccio?
+
+Apri «Conguaglio», scegli il periodo e premi «Riapri il conguaglio». Scrivi il «Motivo», che resta nel registro delle modifiche. Poi i dati si possono cambiare di nuovo. Vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md).
+
+## Come preparo l'Excel per gli inquilini?
+
+Apri l'appartamento, premi «Excel», scegli il «Periodo» e premi «Crea» su «Excel per gli inquilini». Se lo rifai, il pulsante diventa «Crea di nuovo» e Robin tiene il file di prima. Quello che cambi a mano nell'Excel Robin non lo legge. Vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md).
+
+## Robin manda lui i messaggi agli inquilini?
+
+No. Robin prepara solo il testo, per esempio il sollecito o il messaggio del conguaglio, e l'invio lo fai tu. Premi «Copia il testo» e incollalo dove vuoi mandarlo. Vedi [Inquilini e contratti](03-inquilini-e-contratti.md).
+
+## Come prepara Robin un modulo Word?
+
+Metti i modelli Word nella cartella `Modelli` con «Importa modelli». Poi, nella scheda «Moduli» dell'appartamento, premi «Prepara» sul modulo che ti serve, scegli l'inquilino e il modello e premi «Crea il modulo». Vedi [Caparra e moduli Word](11-caparra-e-moduli.md).
+
+## Come vedo quanto restituire della caparra a chi esce?
+
+Apri la pagina dell'inquilino che esce e premi «Vedi il prospetto». Nella scheda «Pagamenti» leggi il «Prospetto della caparra» e puoi aggiungere una trattenuta, che serve solo a quel prospetto. Vedi [Caparra e moduli Word](11-caparra-e-moduli.md).
+
+## Come trovo una bolletta o un inquilino?
+
+Premi ⌘ K su Mac, Ctrl K su Windows, e scrivi un nome, un fornitore, una data o un importo. I risultati sono in gruppi e si aprono con Invio. Vedi [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md).
+
+## Dove vedo gli anni passati di un appartamento?
+
+Apri l'appartamento e premi «Storico»: ha una riga per ogni periodo di conguaglio, con il suo stato. Con «Confronta due annualità» metti due anni uno accanto all'altro. Vedi [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md).
+
+## Come so quando una scadenza o una tassa è in ritardo?
+
+La Home elenca le «Cose da fare», prima quelle in ritardo. Le scadenze dei proprietari sono in «Scadenze e pagamenti», dove ogni voce ha il suo stato. Vedi [Scadenze e tasse](09-tasse-e-scadenze.md).
+
+## Come aggiorno Robin?
+
+Apri «Impostazioni», scheda «Aggiornamenti», premi «Controlla ora» e, se c'è una versione nuova, «Installa e riavvia». I tuoi dati restano, perché sono nella cartella del gruppo. Vedi [Aggiornamenti dell'app](14-aggiornamenti.md).
+
+## Posso cambiare i codici delle utenze o la rubrica dall'app?
+
+No, oggi queste operazioni non hanno una schermata: chiedi a chi gestisce Robin. La rubrica si vede solo nella scheda «Condominio». Vedi [Rubrica e allarme consumi](12-rubrica-e-consumi.md).
+
+## Voci correlate
+
+- [Primo avvio](01-primo-avvio.md)
+- [Bollette](05-bollette.md)
+- [Annullare e riparare](13-annullare-e-riparare.md)
+- [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md)

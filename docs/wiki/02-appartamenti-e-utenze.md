@@ -1,85 +1,72 @@
+<!-- ARGOMENTO: Primi passi -->
+
 # Appartamenti e utenze
 
-## Creare un appartamento
+Un appartamento è il punto di partenza di tutto: inquilini, contratto, conto, bollette e conguagli appartengono sempre a un appartamento. Qui impari a elencarli, aggiungerne uno e correggerlo.
 
-Serve una volta per appartamento, prima di inquilini, bollette e conti.
+## L'elenco degli appartamenti
 
-**Oggi:** riga di comando.
+Quando serve: vuoi vedere tutti gli appartamenti del gruppo e il loro stato.
 
-```bash
-pnpm estratti appartamento --cartella "$CARTELLA" --utente user1 \
-  --id apt-a --nome "Appartamento A" --locatore "Locatore Esempio" \
-  --posti 2 --annualita 10-01 --esercizio-condominio 10-01 \
-  --differenza-condominio inquilini
-```
+1. Nella barra laterale premi **Appartamenti**.
+2. Scegli come vederli con la Vista: **Card** o **Tabella**.
+3. Premi un appartamento per aprirlo.
 
-| Opzione                   | Significato                                                                       |
-| ------------------------- | --------------------------------------------------------------------------------- |
-| `--id`                    | L'identificativo che userai negli altri comandi (`apt-a`)                         |
-| `--nome`                  | Il nome della cartella e dei documenti («Appartamento A»)                         |
-| `--locatore`              | Chi affitta, come compare nei moduli                                              |
-| `--posti`                 | Quanti posti letto ci sono                                                        |
-| `--annualita`             | Giorno e mese di inizio del periodo di conguaglio (`10-01` = dal 1° ottobre)      |
-| `--esercizio-condominio`  | Giorno e mese di inizio dell'esercizio del condominio                             |
-| `--differenza-condominio` | Chi paga la differenza del consuntivo condominiale (`inquilini` o `proprietario`) |
+Per ogni appartamento vedi il periodo in corso, quanti inquilini ci sono sui posti disponibili (per esempio «2/3»), il locatore e un segno di stato. Nella tabella la colonna **Stato** ha il pulsante con la legenda dei segni.
 
-<!-- IMMAGINE: 02-appartamenti/01-nuovo-appartamento.png | La schermata per creare un appartamento -->
+Cosa succede dopo: dentro l'appartamento trovi le sezioni **Affitti e pagamenti**, **Bollette**, **Conguaglio**, **Inquilini**, **Condominio**, **Moduli**, **Excel** e **Storico**. Se il gruppo è nuovo, la pagina dice «Non ci sono ancora appartamenti nel gruppo.».
 
-## Cambiare un appartamento
+## Aggiungere un appartamento
 
-Lo stesso comando, con lo stesso `--id`, cambia solo i campi che scrivi. Se il cambio tocca i conguagli già fatti, l'app rifiuta con `needs-confirmation`: ripeti il comando con `--modifica` per confermare.
+Quando serve: è la prima cosa da fare in un gruppo nuovo, e ogni volta che affitti un altro appartamento. Robin chiede tutto in cinque passi e salva solo alla fine.
 
-**Dare un nome ai posti:**
+1. In **Appartamenti** premi **Aggiungi appartamento**. Si apre un pannello con una barra dei passi in alto.
+2. Passo **Appartamento**. Scrivi il **Nome**, come lo chiamate voi: dà il nome alla sua cartella. Se vuoi, scrivi l'**Indirizzo** come sta scritto sugli avvisi. Se vuoi, scrivi **Foglio**, **Particella** e **Subalterno** (i dati catastali): o tutti e tre, o nessuno. Scrivi i **Posti letto**: Robin ti chiede un nome per ogni camera: **Nome della camera 1**, **Nome della camera 2** e così via.
+3. Sempre nel passo **Appartamento** scegli il **Periodo di conguaglio**: **Ogni anno**, **Ogni 6 mesi**, **Ogni 3 mesi** o **Tutto il contratto**. Poi scegli il mese in cui **L'annualità comincia a**, il mese in cui **L'esercizio del condominio comincia a** (oppure «Nessun condominio, o non so») e **Differenza del condominio a carico di**: **Inquilini** o **Proprietà**. Robin non propone nessuna regola: le scegli tu.
+4. Premi **›** per passare al passo **Conto**. Scrivi il **Locatore**. Se Robin conosce già delle banche, scegli la **Banca del conto** (oppure «Nessun conto per ora») e, se vuoi, scrivi l'**IBAN**. Se non conosce banche, il passo lo dice: il conto si collega dopo, quando importi il primo estratto conto (vedi [Conti ed estratti](04-conti-ed-estratti.md)).
+5. Passo **Contratto**. Scegli il **Tipo di contratto** (**1+1**, **3+2**, **4+4** o **Altro**), il **Primo mese del contratto** e l'**Ultimo mese del contratto**. I mesi si scrivono come `10/2026`.
+6. Passo **Inquilini**. Per ogni camera scegli l'**Inquilino**: una persona già nel gruppo, **Una persona nuova…** oppure **Nessuno**. Per una persona nuova scrivi **Nome dell'inquilino**, **Primo mese**, **Ultimo mese** (facoltativo), **Affitto al mese**, **Forfait spese al mese** e, se vuoi, la **Caparra attesa**. I **Dati personali** sono facoltativi: Robin li usa per compilare i moduli e restano riservati. Puoi anche lasciare le camere vuote e aggiungere gli inquilini dopo.
+7. Passo **Riepilogo**. Controlla le righe e premi **Salva**.
 
-```bash
-pnpm estratti appartamento --cartella "$CARTELLA" --id apt-a --modifica \
-  --posti-nomi stanza-1,stanza-2
-```
+Per tornare a un passo prima premi **‹**: tutto quello che hai scritto resta. Nel primo passo, al posto di **‹**, c'è **Annulla**. Con **×** o con il tasto Esc chiudi il pannello in qualsiasi momento, senza salvare.
 
-**Aggiungere un posto da un certo mese:** `--posti 3 --dal 2026-10`. I mesi prima restano con i posti di prima.
+Ad ogni **›** Robin controlla il passo: se qualcosa non va, lo scrive sotto il campo e ti porta sul primo campo da sistemare. Un asterisco accanto a un campo vuol dire che è obbligatorio.
 
-**Codici POD e PDR** (luce e gas), per riconoscere le bollette dell'appartamento:
+Cosa succede dopo: compare un messaggio con il nome dell'appartamento. Robin crea nella sua cartella tre cartelle, `Bollette`, `Contratti` e `Da_smistare`, solo se mancano, e non toglie mai niente. Se una cartella non si riesce a creare, il messaggio la nomina: creala tu. Il messaggio ha il pulsante **Annulla**, che toglie l'appartamento appena aggiunto (le sue cartelle restano). Si può annullare anche da Notifiche, finché niente di nuovo ha usato quello che hai creato (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
 
-```bash
-pnpm estratti appartamento --cartella "$CARTELLA" --id apt-a --modifica \
-  --codici POD-ESEMPIO-A,PDR-ESEMPIO-A
-```
+Esempio: aggiungi «Appartamento A» con 2 posti letto, camere «Camera 1» e «Camera 2», conguaglio **Ogni anno**, annualità da ottobre, contratto **4+4** da `10/2025` a `09/2033`. Nel passo **Inquilini** metti «Inquilino Uno» nella Camera 1 e lasci la Camera 2 senza nessuno. Il riepilogo dirà «1 su 2 camere».
 
-Un posto con presenze non si può togliere: l'app rifiuta con il nome della presenza.
+## Correggere un appartamento
 
-## Collegare un'utenza a uno o più appartamenti
+Quando serve: hai sbagliato qualcosa, oppure è cambiato il contratto o una regola.
 
-Serve per un avviso che vale per più appartamenti, come la TARI condivisa. Ogni utenza ha il codice scritto sull'avviso e dice quale parte va a ogni appartamento.
+1. Apri l'appartamento da **Appartamenti**.
+2. In alto, accanto al nome, premi **Modifica**. Si apre il pannello **Modifica appartamento**.
+3. Cambia quello che serve. Il pannello ha cinque parti. **Appartamento**: **Indirizzo**, **Foglio**, **Particella**, **Subalterno** e **Posti letto**. **Locatore**. **Contratto**: **Tipo di contratto**, **Primo mese del contratto** e **Ultimo mese del contratto**. **Regole**: **Periodo di conguaglio**, **L'annualità comincia a**, **L'esercizio del condominio comincia a** e **Differenza del condominio a carico di**. **Camere**: il nome di ogni camera.
+4. Premi **Salva le modifiche**.
 
-**Dalla schermata.** Quando una bolletta da rivedere ha un'utenza sconosciuta:
+Il nome dell'appartamento non si cambia: dà il nome alla sua cartella. Il nome di una camera con un inquilino resta quello. Per svuotare un campo facoltativo (indirizzo, dati catastali, inizio dell'esercizio del condominio) basta cancellarlo.
 
-1. Robin mostra il codice dell'utenza e propone gli appartamenti.
-2. Per ogni riga scegli **Appartamento** e scrivi la **Percentuale**. Con **+ Aggiungi appartamento** ne aggiungi uno.
-3. Il **Totale** in basso deve fare 100%.
-4. Se vuoi, scrivi una **Nota**.
-5. Premi **Collega e continua**.
+Se cambi i **Posti letto** o l'inizio dell'annualità, cambia ogni conguaglio: Robin ti chiede di spuntare **Confermo: posti letto e inizio dell'annualità cambiano ogni conguaglio**. Il pulsante di conferma serve solo se li cambi.
 
-<!-- IMMAGINE: 02-appartamenti/02-collega-utenza.png | La schermata di collegamento con due appartamenti al 60% e 40% -->
+Se i nuovi periodi cambiano le date dei conguagli, Robin ti mostra cosa dipende dai periodi di prima: per ogni spesa da recuperare scegli **Resta in …** oppure **Sposta in …**, oppure il periodo nuovo se il vecchio non c'è più. I file già salvati restano dove sono, e Robin ti chiede di spuntare **Confermo: quello che resta va bene così**. Un conguaglio già chiuso e poi riaperto tiene il suo periodo: in quel caso il cambio non si può fare, e Robin ti porta al conguaglio con il collegamento **Apri il conguaglio …**.
 
-Nell'elenco delle utenze, ogni utenza ha i pulsanti **Modifica**, **Rimuovi** e **Aggiungi nota**.
+Cosa succede dopo: compare «Modifiche salvate. Si annullano da Notifiche.». Se non hai cambiato niente, Robin dice «Niente da salvare: i dati sono già questi.». Un posto che ha ancora un inquilino non si può togliere: Robin lo rifiuta e non scrive niente.
 
-<!-- IMMAGINE: 02-appartamenti/03-elenco-utenze.png | L'elenco delle utenze collegate -->
+## Aggiungere un inquilino a un appartamento
 
-**Dalla riga di comando.** Un'utenza tutta di un appartamento:
+Gli inquilini si aggiungono dalla sezione **Inquilini** dell'appartamento, con **Aggiungi inquilino**: vedi [Inquilini e contratti](03-inquilini-e-contratti.md).
 
-```bash
-pnpm estratti utenza --cartella "$CARTELLA" --etichetta UTENZA-A --appartamento apt-a
-```
+## Utenze, codici POD e PDR, TARI
 
-Un'utenza divisa tra due appartamenti:
+Quando serve: avvisi che valgono per più appartamenti, come la TARI condivisa, oppure i codici delle utenze luce e gas (POD e PDR) con cui Robin riconosce le bollette di un appartamento.
 
-```bash
-pnpm estratti utenza --cartella "$CARTELLA" --etichetta UTENZA-AB \
-  --ripartizione "apt-a:60;apt-b:40"
-```
+Questa operazione oggi non ha una schermata: chiedi a chi gestisce Robin.
 
-Con `--dal 2026-10` le percentuali nuove valgono da quel mese.
+Nell'app, quindi, non c'è una pagina **Utenze** né un campo per scrivere i codici. Le bollette che Robin non riconosce arrivano tra le cose da rivedere (vedi [Bollette](05-bollette.md)).
 
-**Esempio.** L'avviso TARI di gennaio–aprile 2026 vale 186,00 € e ha due utenze: `UTENZA-A` con 100,75 € e `UTENZA-B` con 84,71 €. Collegate ognuna al suo appartamento, la riconciliazione divide l'addebito in 101,04 € per A e 84,96 € per B, in proporzione.
+## Voci correlate
 
-Dalla riga di comando un collegamento non si cambia: si annulla con `annulla-riconciliazione` e si rifà (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
+- [Inquilini e contratti](03-inquilini-e-contratti.md)
+- [Conti ed estratti conto](04-conti-ed-estratti.md)
+- [Condominio](08-condominio.md)

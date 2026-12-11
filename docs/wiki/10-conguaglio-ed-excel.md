@@ -1,93 +1,120 @@
+<!-- ARGOMENTO: Conguaglio e documenti -->
+
 # Conguaglio ed Excel
 
-Il conguaglio confronta, per ogni inquilino, le spese del periodo con gli acconti versati. Il periodo si scrive `AAAA-AA`, per esempio `2025-26`, e comincia nel mese scritto nell'appartamento (`--annualita`).
+Il conguaglio confronta, per ogni inquilino, le spese del periodo con quello che ha versato. Qui vedi il calcolo, lo chiudi, segni l'invio e i saldi, e prepari i file Excel.
 
-**Oggi:** riga di comando.
+Il conguaglio si trova nella sezione «Conguaglio» di ogni appartamento, i file Excel nella sezione «Excel». Il periodo (per esempio «Annualità 2025-26») comincia nel mese scritto nei dati dell'appartamento; lo scegli dal selettore «Periodo».
 
-## Il cruscotto
+## Guardare il conguaglio
 
-```bash
-pnpm estratti cruscotto --cartella "$CARTELLA" --oggi 2026-10-20
-pnpm estratti cruscotto --cartella "$CARTELLA" --oggi 2026-10-20 \
-  --periodo-conguaglio apt-a:2025-26 --periodo-conguaglio apt-b:2025-26 --dettagli
-```
+Quando serve: vuoi sapere quanto deve ogni inquilino.
 
-Mostra, per appartamento, cosa è da rivedere, le scadenze vicine e lo stato del conguaglio (`provvisorio` o `chiuso`).
+1. Apri «Appartamenti», scegli l'appartamento e premi «Conguaglio».
+2. Scegli il «Periodo».
+3. Leggi i riquadri in alto: «Costi del periodo» (o «Costi dell'annualità»), «Forfait incassato», «Differenza» (costi meno forfait incassato), «Da ricevere» e «Da restituire».
+4. Sotto, la tabella «Inquilini» ha una riga per ognuno: «Dovuto», «Versato», «Residuo» e «Stato». Premi su una riga per aprire il dettaglio: mesi di presenza, «Quota costi», «Forfait incassato» e il collegamento «Vedi le bollette».
 
-<!-- IMMAGINE: 10-conguaglio/01-cruscotto.png | Il cruscotto con i conteggi per appartamento -->
+Gli stati sono «Saldato», «Parziale», «Da pagare», «Versato in più», «Da restituire» e «Si restituisce con la caparra». Il «—» nel totale dei residui è voluto: i residui non si sommano.
 
-## Il file Excel per gli inquilini
+Più in basso trovi «Bollette incluse, per tipologia» e il «Messaggio agli inquilini», pronto da mandare: «Copia il testo» lo copia, «Salva come .txt» lo salva. L'invio lo fai tu: Robin prepara solo il testo.
 
-```bash
-pnpm excel --cartella "$CARTELLA" --appartamento apt-a --periodo 2025-26
-```
+Nel conguaglio entrano solo le voci trovate nell'estratto conto. «Saldato» lo segni tu: Robin non lo segna da solo.
 
-Il file va nella cartella `Excel` dell'annualità dell'appartamento. La risposta dice il percorso; con `--uscita file.xlsx` lo scegli tu. In basso a ogni foglio c'è «Generato il» con la data di oggi, o con quella di `--oggi`.
+Finché ci sono voci in attesa (per esempio una bolletta non ancora addebitata) il calcolo è provvisorio: una nota in alto dice «Conguaglio provvisorio: il periodo non è ancora chiuso.» con il numero di voci in attesa.
 
-Finché ci sono voci in attesa (una bolletta non ancora addebitata, per esempio), la prima riga dice «Conguaglio provvisorio: voci in attesa N».
+La Home ti segnala quando c'è qualcosa da fare sul conguaglio (vedi [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md)).
 
-<!-- IMMAGINE: 10-conguaglio/02-excel-inquilini.png | Il foglio «Conguagli» dell'Excel per gli inquilini -->
+<!-- IMMAGINE: 10-conguaglio/01-cruscotto.png | La scheda Conguaglio con i riquadri e la tabella degli inquilini -->
 
-## Il file dei proprietari e quello del commercialista
+## Chiudere il conguaglio
 
-```bash
-pnpm excel --cartella "$CARTELLA" --appartamento apt-a --periodo 2025-26 --proprietari
-pnpm excel --cartella "$CARTELLA" --tasse 2026
-```
+Quando serve: il periodo è finito (l'ultimo mese è passato) e sono arrivati tutti i pagamenti. Su un periodo ancora in corso il pulsante non c'è.
 
-Il primo è riservato ai proprietari, con tutti gli importi. Il secondo è per il commercialista: le tasse dell'anno, senza appartamento e periodo.
+1. Apri «Conguaglio» e scegli il «Periodo».
+2. Premi «Chiudi il conguaglio».
+3. Leggi la conferma «Chiudere il conguaglio · Annualità 2025-26?». Dice che Robin fissa il calcolo di oggi: gli importi non cambiano più, presenze, contratti, bollette, rate e pagamenti del periodo (tranne la caparra) non si possono più modificare né cancellare, e le bollette e le rate che arrivano dopo vanno nel conguaglio supplementare.
+4. Premi «Chiudi il conguaglio», oppure «Annulla».
 
-## Chiudere il periodo
+Cosa succede dopo: il messaggio dice «Conguaglio chiuso.». Se c'è un canone non incassato, resta nel conguaglio come «Canone non incassato»; se ci sono affitti pagati in più, il messaggio dice che vanno decisi in «Da rivedere».
 
-Si chiude quando sono incassati tutti gli affitti e i forfait e non c'è nessuna voce in attesa.
+Se manca qualcosa, Robin non chiude e scrive «Il conguaglio non si può ancora chiudere:» con una riga per ogni cosa che manca. Per esempio: un affitto o un forfait di un mese di un inquilino con la cifra che manca; una bolletta con fornitore, importo e date, «in attesa di pagamento», «da verificare» o «importo diverso»; una rata del condominio o della TARI. Quasi ogni riga è un collegamento: ti porta dove si sistema (la scheda dell'inquilino, «Bollette», «Condominio» o «Scadenze e pagamenti»). Se l'appartamento ha una TARI condivisa, serve anche l'addebito dell'avviso di dicembre: «Avviso TARI di dicembre: in attesa di pagamento.»
 
-```bash
-pnpm estratti chiudi-periodo --cartella "$CARTELLA" --appartamento apt-a --periodo 2025-26
-```
+## Periodo chiuso: sola lettura
 
-Se manca qualcosa, Robin rifiuta con `cannot-close` e l'elenco di cosa manca: inquilino, mese, tipo o voce. Con `--dettagli` vedi anche gli importi. Se l'appartamento ha una TARI condivisa, serve anche l'addebito della rata TARI di dicembre.
+Quando un periodo è chiuso, quello che il conguaglio contava non si cambia. Le schede dell'appartamento mostrano una nota, per esempio «Il conguaglio 2025-26 è chiuso: per cambiare quello che contava riaprilo dal Conguaglio 2025-26.» (in «Bollette» dice «Periodo chiuso: per cambiarlo riaprilo dal Conguaglio.»), con un collegamento alla scheda, e i pulsanti che cambierebbero quei dati sono spenti. Una bolletta o un pagamento arrivati dopo la chiusura restano invece liberi, e vanno nel conguaglio supplementare.
 
-Alla chiusura Robin salva un'istantanea del conguaglio. L'Excel dice allora «Conguaglio chiuso il GG/MM/AAAA».
+In «Conguaglio» la nota dice «Periodo chiuso: per cambiarlo riaprilo con «Riapri il conguaglio».» e un periodo chiuso mostra tre passi: «Chiuso il 05/12/2026», «Da inviare» (poi «Inviato il …») e «Saldato: 0/2».
 
-## Dopo la chiusura
+## Segnare l'invio
 
-**Segnare l'invio agli inquilini:**
+Quando serve: hai mandato il conguaglio agli inquilini.
 
-```bash
-pnpm estratti invia-conguaglio --cartella "$CARTELLA" --appartamento apt-a --periodo 2025-26 --data 2026-11-20
-```
+1. Nel periodo chiuso, accanto a «Da inviare» premi «Segna inviato».
 
-**Segnare saldato il conguaglio di un inquilino**, con il movimento se c'è:
+Cosa succede dopo: il passo diventa «Inviato il …» e il messaggio dice «Conguaglio segnato come inviato.».
 
-```bash
-pnpm estratti conguaglio-saldato --cartella "$CARTELLA" --appartamento apt-a --periodo 2025-26 \
-  --inquilino t-uno --data 2026-12-01 --movimento tx-0120
-```
+## Segnare un saldo
 
-**Il forfait «da verificare» di un inquilino.** L'esito è `rimborso`, `credito` o `stessi-soldi`:
+Quando serve: un inquilino ha pagato quello che doveva, o hai restituito quello che gli spettava.
 
-```bash
-pnpm estratti forfait-verificato --cartella "$CARTELLA" --appartamento apt-a --periodo 2025-26 \
-  --inquilino t-uno --data 2026-12-01 --esito credito
-```
+1. Nel periodo chiuso premi «Segna un saldo».
+2. Scegli l'«Inquilino» (l'elenco dice quanto resta da saldare o da restituire).
+3. Scrivi la «Data» (gg/mm/aaaa, non dopo oggi).
+4. Premi «Segna saldato».
 
-## Conguaglio supplementare
-
-Se dopo la chiusura arriva una bolletta tardiva o cambia un costo, serve un conguaglio supplementare. Robin lo segnala nel cruscotto e nell'Excel.
-
-```bash
-pnpm estratti conguaglio-supplementare --cartella "$CARTELLA" --appartamento apt-a --periodo 2025-26 --dettagli
-```
-
-Per ogni inquilino dice l'azione: `nessuna`, `da-pagare`, `da-rimborsare` o `da-trattenere-o-richiedere` (chi è già partito). Il saldo si segna con `conguaglio-saldato --supplementare`.
-
-**Esempio.** Alla chiusura ad A toccavano 120,00 € di spese. Arriva una bolletta della luce da 90,00 € per luglio–settembre: il supplementare dice a ogni inquilino quanto della differenza gli tocca.
+Cosa succede dopo: il messaggio dice «Saldo di … segnato.», lo stato dell'inquilino diventa «Saldato» e il passo «Saldato» conta uno in più. Se, dopo la chiusura, è arrivato un conguaglio supplementare, il segno chiude anche quello. Si annulla da «Notifiche» (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
 
 ## Riaprire un periodo chiuso
 
-```bash
-pnpm estratti riapri-periodo --cartella "$CARTELLA" --appartamento apt-a --periodo 2025-26 \
-  --data 2026-12-05 --motivo "Bolletta del gas corretta dal fornitore"
-```
+Quando serve: un dato è sbagliato, o una bolletta è cambiata, e il periodo è già chiuso.
 
-L'istantanea resta nello storico. Dopo una riapertura, un canone che manca si segna con `canone-non-incassato`, con esito `richiesto`, `saldato` o `non-recuperabile`.
+1. Apri «Conguaglio», scegli il periodo e premi «Riapri il conguaglio».
+2. Scrivi il «Motivo»: è obbligatorio e va nel registro delle modifiche con la data di oggi.
+3. Premi «Riapri il conguaglio».
+
+Cosa succede dopo: il messaggio dice «Conguaglio riaperto: il calcolo è di nuovo provvisorio.». I dati si possono cambiare di nuovo. La chiusura di prima resta nello storico, con i segni di invio e di saldo. Quando chiudi di nuovo, Robin fissa un calcolo nuovo. Un periodo riaperto compare nello Storico come «Riaperto, da chiudere di nuovo».
+
+## Il conguaglio supplementare
+
+Quando serve: dopo la chiusura arriva una bolletta tardiva o cambia un costo.
+
+La nota «dopo la chiusura c'è un conguaglio supplementare» compare nella riga in alto dell'Excel, e la Home segnala i conguagli supplementari da fare. Per segnare il saldo si usa lo stesso «Segna un saldo» di sopra. Nell'elenco del pannello vedi, per ogni inquilino, quanto resta da saldare o da restituire.
+
+## Forfait da verificare e canone non incassato
+
+La Home conta i «forfait da verificare» e i «canoni non incassati». Segnare l'esito di un forfait da verificare oggi non ha una schermata: chiedi a chi gestisce Robin.
+
+## I file Excel
+
+Quando serve: vuoi il file da mandare agli inquilini o quello riservato ai proprietari.
+
+1. Apri «Appartamenti», scegli l'appartamento e premi «Excel».
+2. Scegli il «Periodo».
+3. Premi «Crea» sulla scheda «Excel per gli inquilini» o su «File riservato ai proprietari». I fogli dell'Excel per gli inquilini sono «Bollette», «Conguagli», «Affitti versati» e «Versamenti conguaglio».
+4. Il messaggio dice «Excel salvato in …». Con «Apri» apri il file nel programma del computer.
+
+Il file per gli inquilini è anche nel pulsante «Esporta Excel» della scheda «Conguaglio». Il file riservato ai proprietari sta in `Riservato_proprietari` e non va mai agli inquilini.
+
+Finché ci sono voci in attesa, la prima riga di ogni foglio dice «Conguaglio provvisorio: voci in attesa 2». A periodo chiuso dice «Conguaglio chiuso il 05/12/2026», seguito da invio e saldi. In fondo a ogni foglio c'è «Generato il» con la data di oggi.
+
+Il file per il commercialista, con le tasse dell'anno, è un'altra cosa: si crea dalla pagina «Tasse e stime» (vedi [Scadenze e tasse](09-tasse-e-scadenze.md)).
+
+<!-- IMMAGINE: 10-conguaglio/02-excel-inquilini.png | La scheda Excel con le due schede dei file -->
+
+## Rifare un Excel: le versioni
+
+Se rifai un Excel che esiste già, il pulsante diventa «Crea di nuovo». Robin tiene il file di prima in `_app/excel_versioni` e scrive quello nuovo al suo posto. Il messaggio dice «Excel salvato in …. La versione di prima è in _app/excel_versioni. Se l'Excel era aperto, chiudilo senza salvare e riaprilo.» Le versioni non si cancellano mai.
+
+Se non c'è niente di nuovo, il messaggio dice «L'Excel in … è già aggiornato: non c'era niente di nuovo da salvare.» e non cambia nulla.
+
+Se Robin non riesce a sostituire il file, di solito perché è aperto in un altro programma, lo dice: chiudilo e riprova. La versione di prima è già al sicuro.
+
+Le correzioni si fanno in Robin: quello che cambi a mano nell'Excel Robin non lo legge.
+
+## Voci correlate
+
+- [Bollette](05-bollette.md)
+- [Scadenze e tasse](09-tasse-e-scadenze.md)
+- [Caparra e moduli Word](11-caparra-e-moduli.md)
+- [Annullare e riparare](13-annullare-e-riparare.md)

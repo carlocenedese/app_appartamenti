@@ -1,87 +1,134 @@
-# Tasse e scadenze
+<!-- ARGOMENTO: Proprietà e tasse -->
 
-Robin non contiene aliquote o tassi: li scrivi tu, una volta l'anno.
+# Scadenze e tasse
 
-**Oggi:** riga di comando.
+Due pagine della barra laterale, nel gruppo «Banca e fisco»: «Scadenze e pagamenti» elenca le scadenze dei proprietari per tutti gli appartamenti, «Tasse e stime» confronta quello che pensavi di pagare con quello che hai pagato. Robin non contiene aliquote o tassi e non compila l'F24: tiene traccia delle scadenze e cerca il pagamento negli estratti conto.
 
-## IMU
+## Scadenze e pagamenti
 
-**1. L'IMU attesa.** Per ogni appartamento e anno, le rate con importo e scadenza (`numero:importo:data`). Il gruppo unisce gli appartamenti pagati con lo stesso F24.
+La pagina elenca imposte, rate e altre voci dei proprietari. Una voce risulta pagata quando il suo addebito è abbinato nell'estratto conto, o quando la segni pagata a mano.
 
-```bash
-pnpm estratti imu-atteso --cartella "$CARTELLA" --appartamento apt-a --anno 2026 \
-  --gruppo gruppo-ab --rata 1:600,00:2026-06-16 --rata 2:600,00:2026-12-16
-```
+In alto scegli cosa vedere: «Da fare», «Pagate» o «Tutte», e il «Tipo» (per esempio «IMU», «Condominio», «TARI», «Imposta di registro», «Imposta di bollo», «Cedolare secca», «F24», «Altra voce»). Le colonne sono «Voce», «Scadenza», «Importo», «Stato», «Pagamento».
 
-**2. L'F24 pagato.** Dopo la riconciliazione, assegna l'addebito dell'F24 alla rata:
+Gli stati sono: «Pagata», «In ritardo», «Importo diverso», «Da riconciliare», «In scadenza», «Importo da inserire» e «Programmata». Un «—» al posto dell'importo significa che l'importo non c'è ancora. Una voce in ritardo compare anche nella Home.
 
-```bash
-pnpm estratti imu-f24 --cartella "$CARTELLA" --movimento tx-0080 \
-  --gruppo gruppo-ab --anno 2026 --rata 1
-```
+Le rate del condominio e gli avvisi della TARI arrivano dai loro documenti: non si scrivono qui. L'IMU si scrive con «IMU dell’anno». Tutto il resto si scrive a mano con «Aggiungi voce».
 
-**3. Il controllo.**
+### Aggiungere una voce a mano
 
-```bash
-pnpm estratti imu --cartella "$CARTELLA" --anno 2026 --dettagli
-```
+Quando serve: una scadenza che Robin non conosce, come il saldo della cedolare o l'imposta di registro.
 
-Una differenza piccola tra atteso e pagato è tollerata. La tolleranza predefinita è l'1%; si cambia con `impostazioni --tolleranza-imu 1,5`, o si riporta al valore predefinito con `impostazioni --tolleranza-imu predefinita`.
+1. Apri «Scadenze e pagamenti» e premi «Aggiungi voce».
+2. Scegli l'«Appartamento» e il «Tipo»: registro, bollo, cedolare, F24 o altro.
+3. Scrivi la «Scadenza» (gg/mm/aaaa).
+4. Scrivi l'«Importo», se lo sai: è facoltativo e lo puoi inserire dopo.
+5. Se vuoi, scrivi l'«Anno di riferimento».
+6. Per cedolare e registro puoi scegliere la «Voce nella tabella delle tasse»: dove contare la voce in «Tasse e stime».
+7. Se la voce torna ogni anno, spunta «Si ripete ogni anno». Robin non crea da solo la voce dell'anno dopo: la aggiungi tu con «Ripeti».
+8. Premi «Aggiungi voce».
 
-<!-- IMMAGINE: 09-tasse/01-imu.png | Il controllo delle rate IMU di un anno -->
+Esempio: il saldo della cedolare di Appartamento A, 300,00 € entro il 30/06/2026, anno di riferimento 2026.
 
-## Stime e tabella delle tasse
+Cosa succede dopo: la voce compare in «Da fare». La modifica va nel registro delle modifiche e si annulla da «Notifiche» (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
 
-Le voci sono `cedolare`, `imu`, `registro`, `tari` e `condominio`.
+### Cosa fare su una riga
 
-```bash
-pnpm estratti tasse-stima --cartella "$CARTELLA" --appartamento apt-a --anno 2026 --voce imu --importo 1200,00
-pnpm estratti tasse-copia --cartella "$CARTELLA" --appartamento apt-a --anno 2027
-pnpm estratti tasse --cartella "$CARTELLA" --anno 2026 --dettagli
-```
+Su una riga trovi il pulsante che serve in quel momento, e il menu «⋯» (nome «Azioni») con gli altri:
 
-`tasse-copia` copia nel 2027 le stime del 2026. `tasse` mostra la tabella per contribuente.
+- «Inserisci importo»: quando la voce non ha l'importo. Premi «Salva importo».
+- «Segna pagata»: scrivi la «Data del pagamento» (non può essere dopo oggi) e premi «Segna pagata».
+- «Modifica»: cambia i campi della voce; «Togli la voce» la toglie, se non è già pagata.
+- «Ripeti»: crea la voce dell'anno dopo. Scrivi tu «Scadenza», importo e anno: Robin non li calcola.
 
-Un addebito di cedolare o registro si assegna con `--parte voce:anno:importo`:
+Le rate del condominio e gli avvisi della TARI non hanno «Modifica»: arrivano dai loro documenti. L'IMU ha «Modifica l’IMU».
 
-```bash
-pnpm estratti tasse-assegna --cartella "$CARTELLA" --movimento tx-0090 --parte cedolare:2026:300,00
-```
+### IMU dell’anno
 
-Una differenza che sai spiegare si conferma con una nota, e non avvisa più:
+Quando serve: hai le rate dell'IMU di un appartamento per un anno, come le leggi sull'F24 o dal commercialista. Robin non le calcola.
 
-```bash
-pnpm estratti tasse-conferma --cartella "$CARTELLA" --appartamento apt-a --anno 2026 \
-  --voce cedolare --note "Acconto pagato in due volte"
-```
+1. Premi «IMU dell’anno».
+2. Scegli l'«Appartamento» e scrivi l'«Anno».
+3. Se un F24 paga l'IMU di più appartamenti, scegli «Pagato con» lo stesso F24 dell'altro appartamento: avranno le stesse rate.
+4. Per ogni rata scrivi «importo atteso» e «scadenza». Con «Aggiungi una rata» e «Togli l’ultima rata» cambi il numero di rate.
+5. Se conosci solo il totale, scrivi il «Totale dell’anno»: Robin non lo divide tra le rate.
+6. Premi «Salva».
 
-## Tasso legale
+Cosa succede dopo: le rate compaiono tra le scadenze come «IMU · rata 1/2 2026». «Togli l’IMU dell’anno» la toglie. Si annulla da «Notifiche».
 
-Serve per gli interessi sulla caparra. Uno per anno:
+### Assegnare l'F24 pagato a una rata
 
-```bash
-pnpm estratti tasso-legale --cartella "$CARTELLA" --anno 2026 --tasso 1,6
-```
+Quando serve: hai pagato l'F24 e il suo addebito è nell'estratto conto.
 
-## Scadenze della proprietà
+1. Nella riga della rata IMU apri il menu «⋯» e scegli «Assegna F24».
+2. Scegli l'F24 (giorno, importo e conto da cui è stato addebitato). Se ce n'è più d'uno, Robin non ne sceglie uno per te.
+3. Premi «Assegna».
 
-`scadenze` elenca le scadenze della proprietà. Quelle che Robin non conosce dai dati si scrivono a mano. Il tipo è `registro`, `bollo`, `cedolare`, `f24` o `altro`.
+Cosa succede dopo: se l'importo corrisponde all'atteso, la rata risulta pagata; altrimenti resta da pagare e la riga dice perché («addebito di importo diverso», «F24 diverso dall'atteso», «F24 trovato, manca l'importo atteso»). Una piccola differenza è tollerata: la tolleranza si cambia in [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md). Dal menu «⋯» puoi anche scegliere «Modifica l’IMU».
 
-**Esempio.** Il saldo della cedolare di Appartamento A, 300,00 € entro il 30 giugno 2026:
+<!-- IMMAGINE: 09-tasse/02-scadenze.png | L'elenco delle scadenze con quelle in ritardo in evidenza -->
 
-```bash
-pnpm estratti scadenza-nuova --cartella "$CARTELLA" --appartamento apt-a --tipo cedolare \
-  --scadenza 2026-06-30 --importo 300,00 --anno-riferimento 2026
-```
+## Tasse e stime
 
-Con `--ogni-anno` la scadenza si ripete. La risposta dà l'id della scadenza, che serve ai comandi qui sotto.
+La pagina confronta, per ogni contribuente e per un anno, la stima di inizio anno con quello che hai pagato e con quello che è ancora previsto. Non compila nulla e non calcola nessuna tassa.
 
-```bash
-pnpm estratti scadenze --cartella "$CARTELLA" --oggi 2026-10-05 --entro 2026-12-31
-pnpm estratti scadenza-pagata --cartella "$CARTELLA" --id pay-0003 --data 2026-06-30
-pnpm estratti scadenza-ripeti --cartella "$CARTELLA" --id pay-0003 --scadenza 2027-06-30
-```
+In alto scegli l'«Anno». Se i contribuenti sono più d'uno, scegli il «Contribuente»: sotto compaiono i suoi appartamenti. Il pulsante principale è «Esporta per il commercialista».
 
-`scadenza-pagata` accetta il movimento (`--movimento`) o la data. `scadenza-ripeti` crea la stessa scadenza l'anno dopo, con la data che scrivi.
+La tabella ha una riga per voce: «Cedolare secca», «IMU», «Imposta di registro e proroghe», «TARI», «Condominio, quota proprietario». Le colonne sono «Voce», «Stima di inizio anno», «Pagato finora», «Ancora previsto», «Differenza» e «Stato». La differenza si legge così: pagato più ancora previsto, meno la stima. Il pagato viene dall'estratto conto e da quello che hai segnato pagato a mano; l'ancora previsto da «Scadenze e pagamenti».
 
-<!-- IMMAGINE: 09-tasse/02-scadenze.png | L'elenco delle scadenze con quelle in arrivo in evidenza -->
+Gli stati sono «In linea», «Discrepanza», «Differenza confermata» e «Da verificare». Sotto il nome di una voce «Da verificare» Robin scrive perché non può confrontarla (per esempio «manca la stima di inizio anno di almeno un appartamento»).
+
+### Scrivere la stima di inizio anno
+
+Quando serve: a inizio anno, per ogni voce.
+
+1. Apri «Tasse e stime» e scegli l'«Anno» e il «Contribuente».
+2. Nella riga della voce premi «Stima».
+3. Per ogni appartamento scrivi quanto pensi di pagare nell'anno (anche 0,00: zero è una stima). Vuoto vuol dire nessuna stima. A volte i contratti propongono una cifra: la scrivi tu, se ti torna.
+4. Premi «Salva».
+
+Cosa succede dopo: la riga si ricalcola. Per confrontare una voce serve la stima di ogni appartamento. Si annulla da «Notifiche».
+
+### Copiare le stime dell'anno prima
+
+Quando serve: le stime sono simili a quelle dell'anno scorso.
+
+1. Sopra la tabella trovi il pulsante «Copia le stime del 2025» (l'anno prima di quello scelto). Compare solo se l'anno prima ha delle stime per gli appartamenti del contribuente. Se per l'anno in corso non c'è nessuna stima, il pulsante sta dentro un avviso che lo dice.
+2. Premilo. Se per qualche appartamento ci sono già delle stime, Robin lo dice e chiede conferma con «Copia e sostituisci».
+
+Cosa succede dopo: le stime dell'anno prima prendono il posto di quelle dell'anno. Una voce senza stima nell'anno prima resta com'è. Si annulla da «Notifiche».
+
+### Una discrepanza
+
+Quando una voce è in «Discrepanza», sopra la tabella compare un riquadro che mette in fila stima, pagato e ancora previsto, e chiede: «Va bene così, o c’è da cambiare qualcosa?» Hai tre strade:
+
+- «Va bene così»: scrivi una nota che spiega perché la differenza ti torna e premi «Conferma la differenza». La riga diventa «Differenza confermata» e l'avviso sparisce. Se la differenza cambia, Robin avvisa di nuovo. Con «Cambia la nota» correggi la nota.
+- «Cambia la stima»: apre lo stesso pannello di «Stima».
+- «Cambia l’IMU dell’anno»: porta a «Scadenze e pagamenti», dove si scrivono le rate dell'IMU.
+
+### Assegnare le uscite «Tasse»
+
+Quando serve: un addebito è stato riconosciuto come tassa, ma Robin non sa a quale voce va.
+
+1. Sotto la tabella trovi l'elenco `Uscite «Tasse» del 2026`, con giorno, movimento, importo e «Assegnata a». Finché una uscita è «da assegnare», Robin non sa a quale voce va: cedolare secca, IMU e imposta di registro restano «Da verificare».
+2. Premi «Assegna» (o «Dividi» per un F24 che paga anche una rata IMU, «Cambia» per una scelta già fatta).
+3. Scegli «Che cosa paga»: «Cedolare secca o imposta di registro» oppure «Altro» (in questo caso scrivi in breve che cos'è, per esempio «bollo»).
+4. Per ogni parte scegli la voce, l'anno della tassa e l'importo. Con «Aggiungi una parte» e «Togli l’ultima parte» cambi il numero delle parti: insieme devono fare l'importo dell'uscita.
+5. Premi «Salva».
+
+Cosa succede dopo: Robin conta ogni parte nel «Pagato finora» della sua voce e del suo anno. «Togli l’assegnazione» la toglie. Si annulla da «Notifiche».
+
+### Il file per il commercialista
+
+Premi «Esporta per il commercialista». Robin salva il file delle tasse dell'anno e un messaggio dice dove: «File per il commercialista salvato in …». Il file non sostituisce mai uno già esistente.
+
+<!-- IMMAGINE: 09-tasse/01-imu.png | La tabella di Tasse e stime con una discrepanza -->
+
+## Tasso legale e tolleranza dell'F24
+
+Il tasso legale serve agli interessi della caparra; la tolleranza dell'F24 dell'IMU dice quanto un F24 può scostarsi dalla rata attesa e valere lo stesso. Entrambi si scrivono in «Impostazioni»: vedi [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md). Robin non cerca il tasso da solo: lo scrivi tu, un anno per volta.
+
+## Voci correlate
+
+- [Condominio](08-condominio.md)
+- [Conguaglio ed Excel](10-conguaglio-ed-excel.md)
+- [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md)

@@ -1,46 +1,47 @@
-# Rubrica e consumi
+<!-- ARGOMENTO: Strumenti -->
 
-**Oggi:** riga di comando.
+# Rubrica e allarme consumi
+
+Questa pagina dice dove si vedono gli amministratori di condominio e come si regolano le soglie dell'allarme sui consumi delle bollette.
 
 ## Rubrica
 
-Amministratori di condominio e fornitori, con i loro recapiti. Il ruolo è `amministratore` o `fornitore`.
+La rubrica tiene amministratori di condominio e fornitori, con i loro recapiti. Oggi Robin la mostra in un solo punto: nella scheda «Condominio» di un appartamento, nel riquadro «Amministratore», con nome, telefono ed e-mail (vedi [Condominio](08-condominio.md)). Se il contatto non c'è, il riquadro dice «Non è ancora nella rubrica.».
 
-```bash
-pnpm estratti contatto --cartella "$CARTELLA" --id ctc-1 --ruolo amministratore \
-  --nome "Amministratore Esempio" --telefono "+39 000 000 0000" \
-  --email amministratore@example.test --appartamenti apt-a,apt-b
-```
+Aggiungere o cambiare un contatto della rubrica oggi non ha una schermata: chiedi a chi gestisce Robin.
 
-Per un fornitore puoi aggiungere `--utenze` e `--categorie`; per tutti, `--note`. Lo stesso comando con lo stesso `--id` sostituisce il contatto.
-
-```bash
-pnpm estratti contatti --cartella "$CARTELLA" --appartamento apt-b --dettagli
-```
-
-Senza `--dettagli` l'elenco non mostra nomi e recapiti.
-
-<!-- IMMAGINE: 12-rubrica/01-contatti.png | La rubrica con amministratori e fornitori -->
+<!-- IMMAGINE: 12-rubrica/01-contatti.png | Il riquadro Amministratore nella scheda Condominio -->
 
 ## Allarme consumi
 
-Robin confronta ogni bolletta con lo stesso periodo dell'anno prima e avvisa se la differenza supera le soglie. Le soglie le scegli tu, in percentuale, per `consumi`, `importo` o `prezzo`:
+Robin confronta ogni bolletta con le precedenti e avvisa quando si scosta, in più o in meno, oltre le soglie che hai scelto. Ci sono due livelli:
 
-- **giallo**: da controllare;
-- **rosso**: anomalo.
+- giallo: «consumo sopra la media», da controllare;
+- rosso: «consumo molto sopra la media».
 
-```bash
-pnpm estratti soglie-consumi --cartella "$CARTELLA" --giallo consumi:30 --rosso consumi:50,importo:80
-```
+Le soglie sono in percentuale e si scrivono per tre misure: «Consumo», «Importo» e «Prezzo unitario».
 
-Con `--appartamento apt-a` le soglie valgono solo per quell'appartamento.
+### Regolare le soglie
 
-**Controllare una bolletta:**
+Quando serve: vuoi più o meno avvisi.
 
-```bash
-pnpm estratti consumi --cartella "$CARTELLA" --bolletta bill-0003 --dettagli
-```
+1. Apri «Impostazioni» dalla riga in basso della barra laterale.
+2. Nell'elenco a sinistra scegli «Soglie dei consumi».
+3. Trovi una riga «Tutti gli appartamenti» e una per ogni appartamento. Ognuna dice, per esempio, «Giallo: consumo 20,00%. Rosso: consumo 50,00%.», oppure «Non impostate: nessun allarme per gli appartamenti senza soglie proprie.»
+4. Premi «Modifica» sulla riga che vuoi cambiare.
+5. Nel pannello scrivi le percentuali, come 20,00, per «Giallo · Consumo», «Giallo · Importo», «Giallo · Prezzo unitario» e le tre del rosso. Vuoto vuol dire nessuna soglia.
+6. Premi «Salva».
 
-**Esempio.** Con giallo a 30% e rosso a 50%, una bolletta del gas con il 60% di consumi in più dell'anno prima è rossa. Nella Home il cruscotto la conta tra le cose da fare, in giallo: il rosso è solo per ciò che ha la data passata (R476).
+Esempio: con giallo a 30,00% sul consumo e rosso a 50,00%, una bolletta che supera il 50,00% è rossa.
 
-<!-- IMMAGINE: 12-consumi/01-allarme.png | Una bolletta con l'allarme rosso sui consumi -->
+Cosa succede dopo: le soglie di «Tutti gli appartamenti» valgono per gli appartamenti che non ne hanno di proprie. Se salvi le soglie di un appartamento, quell'appartamento non usa più quelle comuni, anche se lasci tutto vuoto. Con «Togli le soglie proprie» l'appartamento torna a usare quelle comuni. Si annulla da «Notifiche» (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
+
+### Dove si vede l'allarme
+
+Nella Home, tra le «Cose da fare», compare una riga «Consumi di Appartamento A» con «1 consumo sopra la media» (giallo) o «1 consumo molto sopra la media» (rosso) e il pulsante «Apri le bollette». Una riga così conta come cosa da fare, ma non è «in ritardo»: il ritardo è solo per quello che ha la data passata (vedi [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md)).
+
+## Voci correlate
+
+- [Condominio](08-condominio.md)
+- [Bollette](05-bollette.md)
+- [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md)

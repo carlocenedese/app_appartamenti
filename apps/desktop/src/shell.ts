@@ -5,6 +5,7 @@
  * a count, a name or a search the caller does not have are left out, never invented.
  */
 import { button, el } from './view-util';
+import { GUIDE_SLUG } from './guide-markdown';
 
 export const APARTMENT_TABS = [
   ['affitti', 'Affitti e pagamenti'],
@@ -27,6 +28,7 @@ const PAGES = {
   impostazioni: 'Impostazioni',
   notifiche: 'Notifiche',
   movimenti: 'Da rivedere',
+  guida: 'Guida',
 } as const;
 
 export type ApartmentTab = (typeof APARTMENT_TABS)[number][0];
@@ -35,6 +37,8 @@ export type Route =
   | { page: Page }
   /** R518 (answer 30, review I4): «Da rivedere · Movimenti» showing one excluded movement. */
   | { page: 'movimenti'; movement: string }
+  /** R528: one page of the guide (`05-bollette`); without it, the guide's first page. */
+  | { page: 'guida'; slug: string }
   /**
    * `period`: the settlement period a link to «Conguaglio» names (Home, plan 41). `tenant`: the
    * page of a tenant, under «Inquilini» (plan 42).
@@ -59,6 +63,11 @@ export function parseRoute(hash: string): Route {
       return home;
     }
   }
+  if (parts[0] === 'guida' && parts.length > 1) {
+    // A name that can't be a page of the guide opens the guide, not the Home.
+    const slug = parts.slice(1).join('/');
+    return GUIDE_SLUG.test(slug) ? { page: 'guida', slug } : { page: 'guida' };
+  }
   const [first, id, tab = 'affitti', more, ...rest] = hash.slice(2).replace(/\/$/, '').split('/');
   if (id === undefined)
     return first !== undefined && Object.hasOwn(PAGES, first) ? { page: first as Page } : home;
@@ -81,6 +90,7 @@ export function parseRoute(hash: string): Route {
 
 export function routeHash(route: Route): string {
   if ('movement' in route) return `#/movimenti/${encodeURIComponent(route.movement)}`;
+  if ('slug' in route) return `#/guida/${route.slug}`;
   return route.page === 'appartamento'
     ? `#/appartamenti/${encodeURIComponent(route.apartmentId)}/${route.tab}${
         route.tab === 'conguaglio' && route.period !== undefined
@@ -268,7 +278,8 @@ function sidebar(input: ShellInput): HTMLElement {
   }
   account.append(icon('settings'));
 
-  nav.append(brand, list, account);
+  // R528: the guide over the account row, apart from the pages of the work.
+  nav.append(brand, list, item('guida', 'guide'), account);
   return nav;
 }
 

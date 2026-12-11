@@ -1,105 +1,133 @@
+<!-- ARGOMENTO: Primi passi -->
+
 # Inquilini e contratti
 
-L'ordine è: inquilino, contratto, canone del contratto, presenza dell'inquilino nell'appartamento.
+Chi abita in ogni appartamento, da quando e a quali condizioni. Qui trovi l'elenco degli inquilini, come aggiungerne uno, correggerlo, registrare un subentro, preparare un sollecito e leggere la pagina di un inquilino.
 
-**Oggi:** riga di comando.
+## Chi sta pagando: Affitti e pagamenti
 
-## Creare un inquilino
+Quando serve: vuoi sapere a colpo d'occhio se gli inquilini di un appartamento sono in regola.
 
-```bash
-pnpm estratti inquilino --cartella "$CARTELLA" --id t-uno --nome "Tizio Fittizio" --lingua it
-```
+1. Apri l'appartamento da **Appartamenti**.
+2. Resta nella sezione **Affitti e pagamenti**.
 
-`--lingua` è la lingua dei moduli e dei messaggi per l'inquilino. Lo stesso comando con lo stesso `--id` aggiorna nome o lingua.
+Vedi il titolo **Gli inquilini sono in regola?** con l'annualità, quattro cifre (**Incassato da …**, **Atteso fino a …**, **Da ricevere**, **Caparre**) e una tabella con un inquilino per riga e un mese per colonna. Ogni mese ha un segno: **Incassato**, **Parziale**, **Non incassato**, **Da verificare** oppure **Non ancora dovuto**. La legenda sta sotto la tabella.
 
-<!-- IMMAGINE: 03-inquilini/01-nuovo-inquilino.png | La schermata per creare un inquilino -->
+Cosa succede dopo: un mese diventa **Incassato** quando Robin trova l'affitto nell'estratto conto (vedi [Riconciliazione](06-riconciliazione.md)). In fondo alla pagina **Registra un pagamento** serve per un affitto che gli estratti conto non mostrano: se il bonifico arriva con un estratto, confermalo invece in Da rivedere, perché registrarlo anche qui lo conterebbe due volte.
 
-I dati personali (codice fiscale, documento) vanno nella scheda riservata: vedi [Caparra e moduli Word](11-caparra-e-moduli.md).
+## L'elenco degli inquilini
 
-## Creare un contratto
+Quando serve: vuoi vedere tutte le presenze di un appartamento in un periodo.
 
-```bash
-pnpm estratti contratto --cartella "$CARTELLA" --id ctr-apt-a --appartamento apt-a \
-  --tipo 1+1 --inizio 2025-10 --fine 2026-09 --conguaglio annuale \
-  --regime cedolare --aliquota-cedolare 21
-```
+1. Apri l'appartamento e premi **Inquilini**.
+2. In alto scegli il **Periodo**: Robin mostra gli inquilini presenti in quel periodo di conguaglio.
 
-| Opzione              | Valori                                                                              |
-| -------------------- | ----------------------------------------------------------------------------------- |
-| `--tipo`             | `1+1`, `3+2`, `4+4`, `altro`                                                        |
-| `--inizio`, `--fine` | primo e ultimo mese del contratto                                                   |
-| `--conguaglio`       | `annuale` oppure `intero-contratto`                                                 |
-| `--regime`           | `cedolare` oppure `ordinario`                                                       |
-| facoltative          | `--concordato`, `--studenti`, `--firmato`, `--registrato`, `--codice-registrazione` |
+La tabella ha queste colonne: **Inquilino** (con la camera), **Situazione**, **Presenza**, **Affitto + forfait**, **Caparra**, **Documenti**, **Note** e un pulsante per aprire la pagina. Un inquilino con qualcosa da sistemare ha il segno **Pagina da completare** accanto al nome.
 
-Lo stesso comando con lo stesso `--id` sostituisce il contratto.
+La **Situazione** può essere **Normale**, **Cessionario** (è subentrato a qualcuno), **In uscita** o **Uscito**. I segni della colonna **Documenti** sono **Documenti a posto**, **Firma mancante**, **Documenti incompleti** e **Cartella non creata o non leggibile**: passando il mouse sopra il segno vedi cosa manca. Per i segni e i moduli vedi [Caparra e moduli Word](11-caparra-e-moduli.md).
 
-## Fissare il canone del contratto
+Quando un inquilino sta per essere sostituito, in alto compare un avviso: «Inquilino Uno esce il 30 settembre: Inquilino Due subentra dal 1° ottobre.» (con i nomi e le date veri). Sotto l'elenco ricorda che i dati personali restano nella parte riservata ai proprietari e non finiscono negli Excel né nei messaggi.
 
-```bash
-pnpm estratti contratto-canone --cartella "$CARTELLA" --contratto ctr-apt-a \
-  --dal 2025-10 --canone 700,00 --acconto 100,00
-```
+Cosa succede dopo: premi il nome o la freccia in fondo alla riga per aprire la pagina dell'inquilino. Se il periodo non ha inquilini, la pagina lo dice. Se l'appartamento non ha ancora un periodo, serve prima un contratto: vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md).
 
-`--canone` è l'affitto totale del contratto, `--acconto` l'acconto mensile delle spese. Per un aumento aggiungi un'altra voce con il mese da cui vale: `--dal 2026-10 --canone 720,00`. La storia resta.
+## Aggiungere un inquilino
 
-## Registrare l'arrivo di un inquilino (presenza)
+Quando serve: una persona entra in una camera dell'appartamento, per esempio dopo il primo avvio o perché hai lasciato una camera vuota.
 
-```bash
-pnpm estratti presenza --cartella "$CARTELLA" --id tcy-uno --appartamento apt-a \
-  --inquilino t-uno --contratto ctr-apt-a --posto stanza-1 --dal 2025-10 \
-  --affitto 350,00 --forfait 50,00 --caparra-attesa 500,00
-```
+1. Apri l'appartamento, premi **Inquilini** e poi **Aggiungi inquilino**. Si apre il pannello **Aggiungi inquilino**.
+2. Scegli la **Camera**.
+3. Scegli l'**Inquilino**: una persona già nel gruppo oppure **Una persona nuova…**. Per una persona nuova scrivi il **Nome dell'inquilino**.
+4. Scrivi il **Primo mese** e, se lo sai, l'**Ultimo mese** (vuoto: resta fino alla fine del contratto). I mesi si scrivono come `10/2026`: il mese deve stare dentro un contratto.
+5. Scrivi **Affitto al mese**, **Forfait spese al mese** (anche 0,00) e, se vuoi, **Caparra attesa**. Gli importi sono in euro, per esempio `450,00`.
+6. Premi **Aggiungi inquilino**.
 
-`--affitto` e `--forfait` sono la parte mensile di questo inquilino. `--caparra-attesa` è la caparra che deve versare. Con `--al` indichi già il mese di uscita, se lo sai.
+I **Dati personali** (facoltativi, servono ai moduli) qui non si chiedono: si scrivono dopo, dalla pagina dell'inquilino con **Modifica**.
 
-<!-- IMMAGINE: 03-inquilini/02-presenza.png | La schermata di arrivo di un inquilino con posto, affitto e forfait -->
+I campi con l'asterisco sono obbligatori. Robin controlla prima di salvare: i mesi devono stare nel contratto, una persona non può stare in due camere insieme, e non puoi scrivere due persone con lo stesso nome.
 
-## Registrare l'uscita
+Cosa succede dopo: la persona compare nell'elenco, e un messaggio dice per esempio «Inquilino Uno è in Camera 1. Si annulla da Notifiche.». Il messaggio ha un pulsante **Annulla**, e l'operazione si può annullare anche da Notifiche (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
 
-```bash
-pnpm estratti fine-presenza --cartella "$CARTELLA" --presenza tcy-uno --mese 2026-06
-```
+## Correggere un inquilino
 
-`--mese` è l'ultimo mese in cui l'inquilino c'è.
+Quando serve: hai sbagliato un nome o un importo, oppure vuoi dire quando finisce la presenza.
 
-## Subentro: un inquilino lascia il posto a un altro
+1. Apri la pagina dell'inquilino.
+2. In alto, a destra del nome, premi **Modifica**. Si apre il pannello **Modifica** con il nome dell'inquilino.
+3. Cambia quello che serve. **Inquilino**: **Nome**, **Camera**, **Primo mese** e **Ultimo mese**. **Affitto**: **Affitto al mese**, **Forfait spese al mese** e **Caparra attesa**. **Dati personali**: codice fiscale, luogo e data di nascita, residenza, documento (tutti facoltativi).
+4. Premi **Salva le modifiche**.
 
-**Esempio.** `t-due` esce dopo marzo 2026 e `t-tre` entra ad aprile nello stesso posto, con un affitto di 360,00 €.
+Quello che cambi vale per tutta la presenza, anche per i mesi passati. Per far finire una presenza scrivi l'**Ultimo mese**.
 
-```bash
-pnpm estratti subentro --cartella "$CARTELLA" --presenza tcy-due --mese 2026-03 \
-  --id tcy-tre --inquilino t-tre --affitto 360,00 --forfait 50,00 --caparra-attesa 500,00
-```
+Cosa succede dopo: Robin dice per esempio «Inquilino Uno: modifiche salvate. Si annullano da Notifiche.». Se non hai cambiato niente, dice «Niente da salvare: i dati sono già questi.». Il messaggio ha **Annulla**, e Notifiche ha una riga sola per l'operazione. Quando una persona esce, in alto compare «In uscita il …», e poi «Uscito il …».
 
-`--mese` è l'ultimo mese di chi esce. La presenza nuova parte dal mese dopo. Con `--al 2026-09` finisce quel mese; serve se chi esce ha già un'uscita scritta.
+## Registrare un subentro
 
-## Scambio di camera
+Quando serve: un'altra persona prende il posto di un inquilino prima della fine del contratto. Il riquadro **Subentro** compare solo quando la presenza lo permette: se non lo vedi, per quella presenza il subentro non si può registrare da qui.
 
-Due inquilini dello stesso contratto si scambiano il posto da un certo mese.
+1. Apri la pagina di chi esce e, nella scheda **Pagamenti**, cerca il riquadro **Subentro**.
+2. Premi **Registra un subentro**.
+3. Scegli l'**Ultimo mese di** chi esce: chi entra comincia dal mese dopo, con la stessa camera.
+4. Scegli l'**Ultimo mese di chi entra** (al massimo la fine del contratto; se per ora non c'è, **Nessuna fine per ora**).
+5. In **Chi entra** scegli la persona dall'elenco oppure **Una persona nuova…** e scrivi il **Nome di chi entra**.
+6. Scrivi **Affitto al mese**, **Forfait spese al mese** e, se vuoi, **Caparra attesa**. Sotto i campi Robin ti ricorda quanto pagava chi esce.
+7. Premi **Registra il subentro**.
 
-```bash
-pnpm estratti scambio-camera --cartella "$CARTELLA" --appartamento apt-a \
-  --presenza-a tcy-uno --presenza-b tcy-tre --mese 2026-05
-```
+Cosa succede dopo: Robin chiude la presenza di chi esce e apre quella di chi entra, nello stesso contratto, in una sola operazione. Compare «Subentro registrato. Si annulla da Notifiche.». Se annulli, chi esce è di nuovo presente come prima, e anche la persona nuova scritta insieme al subentro viene tolta (una persona scelta dall'elenco resta). L'annullamento non si può fare se la persona nuova ha già dei pagamenti. Robin rifiuta il subentro se chi entra ha già un posto nello stesso periodo o se una spesa da recuperare è divisa anche con chi esce.
 
-Con `--canone-a` e `--canone-b` dai l'affitto nuovo di ciascuno, se cambia.
+La pagina di chi esce mostra anche **All'uscita, il …** con il totale tra caparra e conguagli, e **Vedi il prospetto**, che porta al prospetto della caparra (vedi [Caparra e moduli Word](11-caparra-e-moduli.md)).
 
-## Controllare contratti e presenze
+## Preparare un sollecito
 
-```bash
-pnpm estratti contratti --cartella "$CARTELLA"
-pnpm estratti stato-contratti --cartella "$CARTELLA" --appartamento apt-a --dettagli
-```
+Quando serve: un inquilino non ha ancora pagato l'affitto di uno o più mesi.
 
-`stato-contratti` mostra presenze, subentri, caparre e controlli, per esempio una presenza fuori dal periodo del contratto o un posto occupato due volte.
+Il pulsante compare solo se Robin trova mesi non incassati per quell'inquilino.
 
-<!-- IMMAGINE: 03-inquilini/03-stato-contratti.png | Lo stato dei contratti con i controlli -->
+1. Apri la pagina dell'inquilino.
+2. In alto premi **Prepara messaggio**. Si apre il pannello **Sollecito · affitto di …**, con il testo già scritto.
+3. Leggi il testo: per ogni mese c'è l'importo, e se i mesi sono più di uno c'è anche il totale.
+4. Premi **Copia il testo**: il pulsante diventa **Testo copiato**.
+5. Incolla il testo dove vuoi mandarlo. Poi premi **Chiudi** (o Esc).
 
-## Affitti dell'anno per la cedolare
+Cosa succede dopo: Robin non invia niente: prepara solo il testo, l'invio lo fai tu. Un mese pagato solo in parte non è nel messaggio.
 
-Per stimare la cedolare, salva il totale degli affitti di un appartamento in un anno:
+Prima di mandare un sollecito controlla se sotto il nome compare un avviso come «Un bonifico di € 960,00 del 05/11/2026 potrebbe essere di Inquilino Uno.»: vuol dire che c'è un bonifico non ancora abbinato che potrebbe essere proprio quell'affitto. Premi **Controllalo in Da rivedere** (vedi [Riconciliazione](06-riconciliazione.md)).
 
-```bash
-pnpm estratti affitti-anno --cartella "$CARTELLA" --appartamento apt-a --anno 2026 --totale 8400,00
-```
+## La pagina dell'inquilino
+
+Quando serve: vuoi vedere tutto di una persona in un appartamento.
+
+Dall'elenco degli inquilini premi un nome. In alto vedi il nome, la situazione, il periodo («da ott 2025»), l'affitto con il forfait e il pulsante **Modifica**. Se c'è qualcosa da sistemare compare **Pagina da completare**: manca una firma, manca un documento, c'è un file da sistemare nella cartella oppure la caparra non è stata impostata. Sotto ci sono quattro schede. Si cambiano con un clic oppure con le frecce destra e sinistra, e Robin ricorda quale avevi aperto.
+
+| Scheda        | Cosa c'è                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pagamenti** | **Mesi di** con il nome: un riquadro per ogni mese, con il segno (**Incassato**, **Parziale**, **Non incassato**, **Da verificare**) e una legenda; clicca un mese con un pagamento per correggerlo. Poi la tabella **Conguagli** con **Periodo**, **Dovuto**, **Versato**, **Residuo** e **Stato**. Per chi esce c'è anche il riquadro **Subentro** e il prospetto della caparra. |
+| **Documenti** | **Cartella e moduli**: dove stanno i documenti dell'inquilino e i moduli da preparare. Vedi [Caparra e moduli Word](11-caparra-e-moduli.md).                                                                                                                                                                                                                                       |
+| **Note**      | Le note scritte sulla presenza, con chi le ha scritte e il giorno. Il numero accanto a **Note** dice quante sono. Oggi le note si leggono ma non si scrivono da qui.                                                                                                                                                                                                               |
+| **Dati**      | **Nome**, **Lingua dei moduli** e i dati personali salvati (**Codice fiscale**, **Luogo di nascita**, **Data di nascita**, **Residenza**, **Documento**). Si cambiano con **Modifica**.                                                                                                                                                                                            |
+
+Cosa succede dopo: dalla tabella **Conguagli** premi un periodo per aprire il suo conguaglio (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md)). Se un conguaglio non si può calcolare ora, la riga lo dice. In alto, sopra le schede, il percorso **Appartamenti** e il nome dell'appartamento ti riportano indietro.
+
+## Registrare il contratto
+
+Quando serve: il contratto è registrato all'Agenzia delle Entrate e vuoi che Robin ne ricordi il codice.
+
+Nella sezione **Inquilini** dell'appartamento, il riquadro **Registrazione del contratto** ha una riga per ogni contratto del periodo. Ci sono tre casi:
+
+- Il contratto è già registrato: la riga dice «Registrato il … · codice …».
+- Robin ha trovato la ricevuta nella cartella: la riga dice quale file ha trovato, con codice e data. Premi **Salva nel contratto** per tenerli.
+- Robin non l'ha trovata: la riga dice «Registrazione: non ancora trovata.». Metti la ricevuta dell'Agenzia delle Entrate nella cartella dell'anno, dentro `Contratti`, e riapri la pagina.
+
+Cosa succede dopo: la registrazione resta salvata nel contratto.
+
+## Cose che oggi non hanno una schermata
+
+- Scrivere una nota sulla presenza di un inquilino, o fissarla in alto: oggi le note si leggono nella scheda **Note** ma non si scrivono da qui. Questa operazione oggi non ha una schermata: chiedi a chi gestisce Robin.
+- Telefono ed email dell'inquilino: Robin non li conserva.
+- Cambiare l'affitto da un mese in poi, restando nella stessa presenza: **Modifica** cambia l'importo per tutta la presenza, anche per i mesi passati. Come gestire un affitto che cambia non è ancora deciso.
+
+## Voci correlate
+
+- [Appartamenti e utenze](02-appartamenti-e-utenze.md)
+- [Riconciliazione](06-riconciliazione.md)
+- [Conguaglio ed Excel](10-conguaglio-ed-excel.md)
+- [Caparra e moduli Word](11-caparra-e-moduli.md)

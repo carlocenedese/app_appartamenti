@@ -15,6 +15,7 @@ import './balances.css';
 import './taxes.css';
 import './search.css';
 import './settings.css';
+import './guide.css';
 // «Robin è pronto» (01d) after the steps of «Inizia da zero» is drawn from here.
 import './first-run.css';
 import { ExtractionResultSchema, rentParts, setupCounts } from '@bollette/core';
@@ -49,6 +50,8 @@ import { homeModel } from './home-model';
 import { inboxMessage } from './inbox';
 import type { InboxResult } from './inbox';
 import { OPERATIONS_STEP, renderNotifications, undoText, undoWrote } from './notifications';
+import { renderGuide } from './guide';
+import { guidePages } from './guide-data';
 import type { PdfRenderer } from './pdf-view';
 import { excludedCard, renderMovements } from './movements';
 import type { MovementRow, MovementsIo } from './movements-data';
@@ -978,7 +981,9 @@ export async function showShellDemo(
       box.append(mark, text, other);
       status.append(box);
     }
-    if (route.page === 'notifiche') {
+    if (route.page === 'guida') {
+      showGuide(outlet, 'slug' in route ? route.slug : undefined);
+    } else if (route.page === 'notifiche') {
       showNotifications(outlet);
     } else if (route.page === 'impostazioni') {
       showSettings(outlet);
@@ -2516,6 +2521,25 @@ export async function showShellDemo(
   // Kept over the redraws of an undo, until another page.
   let logShown = OPERATIONS_STEP;
   // «Notifiche»: the journal, read each time the page is shown; the updates inside the app only.
+  // «Guida» (R528): the pages of docs/wiki, loaded the first time the guide is opened.
+  const showGuide = (outlet: HTMLElement, slug: string | undefined): void => {
+    outlet.replaceChildren(el('h1', '', 'Guida'), el('p', 'muted', 'Carico la guida…'));
+    const hash = location.hash;
+    guidePages().then(
+      (pages) => {
+        // Another page opened meanwhile: this one is not drawn over it.
+        if (location.hash === hash) renderGuide(outlet, slug, pages);
+      },
+      () => {
+        if (location.hash === hash) {
+          outlet.replaceChildren(
+            el('h1', '', 'Guida'),
+            el('p', 'muted', 'Robin non riesce a caricare la guida.'),
+          );
+        }
+      },
+    );
+  };
   const showNotifications = (outlet: HTMLElement): void => {
     outlet.replaceChildren(el('h1', '', 'Notifiche'), el('p', 'muted', 'Carico il registro…'));
     const updates = isTauri() ? updatesPanel(el('div', 'updates'), false) : undefined;
