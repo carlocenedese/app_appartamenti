@@ -31,6 +31,9 @@ describe('routes', () => {
       { page: 'appartamento', apartmentId: 'a 2', tab: 'conguaglio' },
       // R518 (review I4): one excluded movement, opened from Cerca.
       { page: 'movimenti', movement: 'tx 1' },
+      // R528: the guide, its index and one page.
+      { page: 'guida' },
+      { page: 'guida', slug: '05-bollette' },
     ];
     for (const route of routes) expect(parseRoute(routeHash(route))).toEqual(route);
     expect(routeHash({ page: 'movimenti', movement: 'tx 1' })).toBe('#/movimenti/tx%201');
@@ -80,6 +83,10 @@ describe('routes', () => {
     expect(parseRoute('')).toEqual({ page: 'home' });
     expect(parseRoute('#primo-avvio')).toEqual({ page: 'home' });
     expect(parseRoute('#/appartamenti/%E0%A4%A')).toEqual({ page: 'home' });
+    // A page of the guide that can't be one opens the guide, not the Home.
+    expect(parseRoute('#/guida/../x')).toEqual({ page: 'guida' });
+    expect(parseRoute('#/guida/Bollette')).toEqual({ page: 'guida' });
+    expect(routeHash({ page: 'guida', slug: '05-bollette' })).toBe('#/guida/05-bollette');
   });
 });
 
@@ -96,11 +103,22 @@ describe('renderShell', () => {
       '#/scadenze',
       '#/saldo-tra-conti',
       '#/tasse',
+      '#/guida',
     ]);
+    // The guide sits over the account row, apart from the two groups (R528).
+    expect(nav.querySelector('.account')?.previousElementSibling?.getAttribute('href')).toBe(
+      '#/guida',
+    );
+    expect(nav.querySelector('a[href="#/guida"]')?.textContent).toBe('Guida');
     expect(nav.querySelector('.nav-group')?.textContent).toBe('Banca e fisco');
     expect(current('nav.sidebar')).toEqual(['Scadenze e pagamenti']);
     expect(nav.querySelector('.brand-name')?.textContent).toBe('Robin');
     expect(nav.querySelector('.brand-note')?.textContent).toBe('Due appartamenti');
+  });
+
+  it('keeps «Guida» current on a page of the guide (R528)', () => {
+    render({ page: 'guida', slug: '05-bollette' });
+    expect(current('nav.sidebar')).toEqual(['Guida']);
   });
 
   it('keeps «Appartamenti» current inside an apartment', () => {

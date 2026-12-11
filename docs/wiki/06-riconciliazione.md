@@ -1,99 +1,106 @@
+<!-- ARGOMENTO: Bollette e banca -->
+
 # Riconciliazione
 
-La riconciliazione mette insieme i movimenti del conto con ciò che Robin sa: affitti e caparre attesi, bollette, rate, uscite e giroconti. Abbina da sola ciò che è sicuro e propone il resto.
+La riconciliazione mette insieme i movimenti dei conti con ciò che Robin sa: affitti e caparre attesi, bollette, rate, uscite e giroconti. Abbina da sola ciò che è sicuro e ti propone il resto in «Da rivedere · Movimenti».
 
-**Oggi:** riga di comando.
+## Che cosa fa Robin da solo
 
-## Prova senza scrivere
+Ogni volta che si apre, Robin abbina da solo gli addebiti delle bollette e delle rate, registra gli affitti che riconosce, classifica le uscite di cui ricorda la regola e riconosce i giroconti già confermati altre volte. Poi lo dice con un messaggio, per esempio «Robin ha abbinato un addebito e registrato un affitto da solo: li trovi in Notifiche.»
 
-```bash
-pnpm estratti riconcilia --cartella "$CARTELLA" --prova
-```
+Se non ci riesce, il messaggio è «Robin non ha potuto riconciliare i movimenti: guarda lo stato della cartella.» Vedi [Annullare e riparare](13-annullare-e-riparare.md).
 
-Dice quante proposte ci sono, cosa manca e quali uscite sono da classificare. Non cambia nulla.
+Quello che Robin fa da solo si annulla (vedi sotto). Quello che non è sicuro aspetta la tua conferma, e non entra nei dati finché non la dai.
 
-## Eseguire la riconciliazione
+## Guardare i movimenti da rivedere
 
-```bash
-pnpm estratti riconcilia --cartella "$CARTELLA" --utente user1 --dettagli
-```
+Quando serve: hai importato un estratto (vedi [Conti ed estratti conto](04-conti-ed-estratti.md)) e vuoi sapere che cosa aspetta.
 
-Con `--dettagli` la risposta mostra le proposte con causale, data e importo. Ogni proposta ha un `id`.
+1. Nel menu a sinistra apri «Da rivedere» e poi la scheda «Movimenti».
+2. Leggi l'elenco. Le colonne sono «Data», «Movimento», «Importo» e «Proposta di Robin». Sotto il nome c'è il conto («Conto Appartamento A»).
 
-<!-- IMMAGINE: 06-riconciliazione/01-proposte.png | L'elenco delle proposte d'incasso da confermare -->
+Ogni riga ha uno stato e, di solito, un pulsante:
+
+| Stato             | Che cosa vuol dire                                                                           | Pulsante                                     |
+| ----------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| «Da confermare»   | Un incasso, un abbinamento a una bolletta o a una rata, o un giroconto che aspetta il tuo sì | «Scegli i mesi», «Abbina», «Conferma»        |
+| «Importo diverso» | L'addebito non è quello atteso della bolletta                                                | «Abbina»                                     |
+| «Da classificare» | Un'uscita o un'entrata di cui Robin non sa che cos'è                                         | «Classifica»                                 |
+| «Da escludere»    | Un estratto più recente non riporta il movimento                                             | nessuno: si esclude con «Escludi con motivo» |
+
+Sotto lo stato Robin scrive perché la riga aspetta, per esempio «pagante mai visto», «il mese è già pagato» oppure «il fornitore non è nella causale». Se non ci sono movimenti, la pagina dice «Nessun movimento da rivedere qui.» Robin non guarda le categorie della banca («Affitti incassati», «Bonifici ricevuti»): conta solo quello che confermi tu.
+
+In cima possono comparire due avvisi senza pulsanti. «Documento mancante» elenca le uscite classificate «Utenze» o «Condominio» che non hanno ancora la loro bolletta o rata: non contano nel conguaglio finché il documento non arriva ed è abbinato. «Commissioni di periodi chiusi» elenca le commissioni di bollette di un periodo chiuso, che non sono contate.
 
 ## Confermare un incasso
 
-Per ogni proposta, dici di quale inquilino è e a cosa serve. Ogni `--parte` ha la forma `tipo:mese:importo`, con tipo `canone`, `conguaglio`, `caparra` o `altro`.
+Quando serve: arriva un bonifico di un inquilino e Robin non è sicuro di quali mesi paga.
 
-**Esempio.** Un bonifico di 410,00 € di `t-tre` per l'affitto di aprile 2026:
+1. Nella riga del bonifico premi «Scegli i mesi». Sotto la riga si apre il pannello «Effetto della conferma».
+2. Se Robin non sa chi ha pagato, il pannello dice «Robin non sa chi ha pagato: né il nome né l’importo portano a un inquilino.» Scegli l'inquilino dalla lista. Se non c'è, aggiungilo prima nell'appartamento (vedi [Inquilini e contratti](03-inquilini-e-contratti.md)).
+3. Robin propone i mesi scoperti, dal più vecchio, come pulsanti con il nome del mese (per esempio «aprile 2026»). Un mese già pagato è spento («· già pagato»). Premi un mese per toglierlo o aggiungerlo.
+4. Leggi la riga che riassume, per esempio «€ 410,00 = 1 mese di affitto e forfait di Inquilino Uno». Se restano degli euro, dice «restano € 50,00: scegli un altro mese.» Un bonifico che paga due mesi si divide scegliendo due mesi.
+5. Se il pagante è nuovo, c'è la casella «Ricorda questo pagante per Inquilino Uno: i prossimi bonifici uguali si registrano da soli, con Annulla.» È già spuntata se Robin aveva indovinato l'inquilino (toglila se non vuoi che Robin ricordi chi paga); se l'inquilino l'hai scelto tu, non è spuntata: spuntala se vuoi che Robin ricordi chi paga.
+6. Premi «Conferma la proposta». «Annulla» chiude il pannello senza scrivere.
 
-```bash
-pnpm estratti conferma --cartella "$CARTELLA" --proposta prop-0007 \
-  --inquilino t-tre --parte canone:2026-04:410,00
-```
+Cosa succede dopo: il messaggio dice «Bonifico registrato per Inquilino Uno.» con «Annulla». Se un mese risulta già pagato o l'inquilino non era presente, il messaggio aggiunge «Controlla aprile 2026: risulta già pagato.» Il bonifico sparisce dall'elenco. Una conferma può cambiare le altre proposte: l'elenco si rilegge da solo.
 
-Un bonifico che paga due cose si divide con due `--parte`:
+**Esempio.** Un bonifico di 410,00 € di Inquilino Due. Robin propone aprile 2026. Premi «Scegli i mesi», controlli che «aprile 2026» sia scelto e premi «Conferma la proposta». La volta dopo, lo stesso pagante si abbina da solo.
 
-```bash
-pnpm estratti conferma --cartella "$CARTELLA" --proposta prop-0008 --inquilino t-uno \
-  --parte caparra:2025-10:500,00 --parte canone:2025-10:350,00
-```
+Un incasso che non è un affitto (per esempio un fornitore che ti restituisce dei soldi) ha anche il pulsante «Classifica»: vedi [Uscite e giroconti](07-uscite-e-giroconti.md).
 
-Robin ricorda chi paga, così la volta dopo propone lo stesso inquilino. Con `--solo-questa-volta` non lo ricorda.
+## Abbinare un addebito a una bolletta o a una rata
 
-Una conferma cambia le altre proposte: dopo ogni conferma, rilancia `riconcilia`.
+Quando serve: Robin ha trovato nell'estratto l'addebito di una bolletta, ma non è sicuro.
 
-## Canone versato in più
+1. Nella riga leggi la proposta: il nome della bolletta o della rata, l'importo atteso e la differenza, se c'è (per esempio «(+ € 0,80)»), e il motivo.
+2. Se è giusta, premi «Abbina».
 
-Se un inquilino ha pagato un mese in più, `riconcilia` lo propone. Lo assegni al mese che manca con:
+Cosa succede dopo: il messaggio è «Abbinato a» seguito dal nome della bolletta e da «Si annulla da Notifiche.» e l'addebito si vede nella scheda «Bollette» dell'appartamento. Se Robin dice «abbinando, la classificazione data a mano viene tolta», l'uscita era già stata classificata e ora diventa un abbinamento. Una rata di importo diverso non si abbina: la riga non ha il pulsante «Abbina».
 
-```bash
-pnpm estratti eccedenza-canone --cartella "$CARTELLA" --proposta ecc-0001
-```
-
-## Abbinare a mano bollette e rate a un addebito
-
-Quando Robin non trova da solo l'addebito di una bolletta o di una rata, lo abbini tu. `--parte` ha la forma `bill:<bolletta>:<movimento>:<importo>` oppure `instalment:<rata>:<movimento>:<importo>`. Con `:commissione` alla fine, l'importo è la commissione della banca.
-
-```bash
-pnpm estratti abbina --cartella "$CARTELLA" --parte bill:bill-0003:tx-0042:84,50
-```
+Se Robin non propone un abbinamento, oggi non puoi scegliere tu a mano un movimento per una bolletta da questa schermata. Questa operazione non ha una schermata: chiedi a chi gestisce Robin.
 
 ## Escludere un movimento
 
-Un movimento che non va contato si esclude, con un motivo: `doppione`, `non-contabilizzato`, `non-reale` o `privato`.
+Quando serve: un movimento non va contato, per esempio un prelievo privato o un doppione.
 
-```bash
-pnpm estratti escludi --cartella "$CARTELLA" --movimento tx-0050 --motivo doppione
-```
+1. Spunta la casella all'inizio della riga (anche più righe).
+2. In alto, sopra l'elenco, il testo dice quanti movimenti hai scelto. Scegli il «Motivo»: «Doppione», «Non contabilizzato», «Non reale» o «Privato». Se la riga ha lo stato «Da escludere», il motivo proposto è già scelto.
+3. Premi «Escludi con motivo».
 
-## Annullare un pagamento automatico
+Cosa succede dopo: il messaggio è «Movimento escluso.» (o «3 movimenti esclusi.») con «Annulla». Se qualche movimento non si può escludere (forse è già usato altrove), resta nell'elenco e il messaggio lo dice. Un movimento escluso non conta nei dati. Per riportarlo indietro: «Annulla» nel messaggio, oppure da Notifiche, oppure apri il movimento con Cerca (⌘K su Mac, Ctrl K su Windows), dove c'è il pulsante «Riporta in Da rivedere».
 
-Se Robin ha abbinato da solo un pagamento sbagliato:
+## Annullare un incasso o un abbinamento
 
-```bash
-pnpm estratti annulla-pagamento --cartella "$CARTELLA" --pagamento pay-0012
-```
+Quando serve: Robin ha abbinato da solo un pagamento sbagliato, o hai confermato un incasso per errore.
 
-Il movimento torna da rivedere alla prossima `riconcilia`.
+1. Apri «Notifiche» nel menu a sinistra.
+2. Trova la riga («Riconciliati gli incassi…», «Abbinate le voci…», «Classificate le uscite…», «Riconciliati i giroconti…», oppure quella che hai scritto tu) e premi «Annulla».
 
-## Chiudere un anno passato
+Cosa succede dopo: i movimenti tornano in «Da rivedere · Movimenti». Per i pagamenti l'annullo dice «Annullato: i movimenti tornano in Da rivedere.» Se alcune cose sono cambiate dopo, dice «Annullato in parte» e quelle restano come sono. Robin può rifiutare: per esempio altri dati dipendono dal movimento (annulla prima quelle righe), il periodo è chiuso (riaprilo prima) o la cartella va controllata. Il pagante che avevi fatto ricordare con la conferma è tolto.
 
-Le voci di un anno passato ancora «da verificare», che sai già pagate, si confermano tutte insieme:
+## Registrare un pagamento che l'estratto non mostra
 
-```bash
-pnpm estratti conferma-anno --cartella "$CARTELLA" --anno 2025
-```
+Quando serve: un affitto che non passa dal conto (per esempio contanti). Se il bonifico arriva con un estratto, confermalo in «Da rivedere»: registrarlo anche qui lo conterebbe due volte.
 
-È una sola operazione, che si annulla in un colpo (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
+1. Nella scheda «Affitti e pagamenti» dell'appartamento, o nella pagina dell'inquilino, premi «Registra un pagamento».
+2. Scegli l'«Inquilino», il «Mese», scrivi la «Data del pagamento» e l'importo. La «Nota» è facoltativa.
+3. Premi «Registra il pagamento».
+
+Per cambiare mese o togliere un pagamento, nella pagina dell'inquilino apri il mese del pagamento: si apre «Correggi un pagamento». Scrivi il «Motivo» (resta nel registro), cambia il mese ed eventualmente un «Secondo mese», e premi «Salva la correzione». Per un pagamento nato da un bonifico il pulsante è «Stacca dal movimento»: toglie tutti i pagamenti dello stesso bonifico e il bonifico torna in «Da rivedere». Più dettagli in [Inquilini e contratti](03-inquilini-e-contratti.md).
 
 ## Esempio di un giro completo
 
-1. `importa` gli estratti dei due conti (vedi [Conti ed estratti conto](04-conti-ed-estratti.md)).
-2. `riconcilia --prova` per vedere quante proposte ci sono.
-3. `riconcilia --dettagli`, poi `conferma` per le caparre di ottobre e il primo affitto di ogni inquilino.
-4. Di nuovo `riconcilia`: ora i pagamenti degli stessi inquilini si abbinano da soli.
-5. Classifica le uscite rimaste e conferma i giroconti (vedi [Uscite e giroconti](07-uscite-e-giroconti.md)).
-6. `escludi` il prelievo privato.
-7. Un'ultima `riconcilia`: non resta nulla da proporre.
+1. Importi l'estratto di Appartamento A e quello di Appartamento B (vedi [Conti ed estratti conto](04-conti-ed-estratti.md)).
+2. Apri «Da rivedere · Movimenti». Robin ha già abbinato alcune bollette da solo.
+3. Per ogni caparra e per il primo affitto di ogni inquilino premi «Scegli i mesi» e «Conferma la proposta».
+4. Alla prossima apertura di Robin i pagamenti degli stessi inquilini si abbinano da soli.
+5. Classifichi le uscite rimaste e confermi i giroconti (vedi [Uscite e giroconti](07-uscite-e-giroconti.md)).
+6. Spunti il prelievo privato e premi «Escludi con motivo» con il motivo «Privato».
+7. L'elenco dice «Nessun movimento da rivedere qui.»
+
+## Voci correlate
+
+- [Conti ed estratti conto](04-conti-ed-estratti.md)
+- [Uscite e giroconti](07-uscite-e-giroconti.md)
+- [Annullare e riparare](13-annullare-e-riparare.md)

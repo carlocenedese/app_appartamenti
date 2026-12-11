@@ -1,63 +1,88 @@
+<!-- ARGOMENTO: Bollette e banca -->
+
 # Conti ed estratti conto
 
-Ogni appartamento ha il suo conto in banca. Robin legge gli estratti conto (CSV o XLSX) e trova incassi e addebiti.
-
-**Oggi:** riga di comando.
-
-## Profilo della banca
-
-Il profilo dice a Robin come leggere il file della banca: colonne, formato delle date, segno degli importi. Si salva una volta per banca, da un file JSON:
-
-```bash
-pnpm estratti profilo --cartella "$CARTELLA" profilo-banca.json
-```
-
-## Registrare il conto di un appartamento
-
-```bash
-pnpm estratti conto --cartella "$CARTELLA" --appartamento apt-a \
-  --profilo bp-esempio --etichetta "Conto A" --iban "<IBAN del conto>"
-```
-
-L'IBAN è facoltativo. La risposta dà l'identificativo del conto, che serve per importare.
+Ogni appartamento ha il suo conto in banca. Robin legge l'estratto conto che scarichi dalla banca e ne ricava incassi e addebiti, che poi trovi in «Da rivedere · Movimenti».
 
 ## Importare un estratto conto
 
-1. Scarica l'estratto dal sito della banca, in CSV o XLSX.
-2. Importalo sul conto:
+Quando serve: all'inizio e poi ogni volta che vuoi che Robin veda i movimenti nuovi di un conto.
 
-```bash
-pnpm estratti importa --cartella "$CARTELLA" --conto acc-apt-a \
-  --dal 2025-10-01 --al 2026-09-30 estratto-a.csv
+1. Scarica dal sito della banca la «Lista operazioni» in formato XLSX. Robin non legge altri formati di file.
+2. Nel menu a sinistra apri «Da rivedere» e poi la scheda «Movimenti».
+3. Premi «Importa estratto conto». Si apre un pannello con lo stesso titolo.
+4. Premi «Scegli il file…» e scegli il file XLSX. Sotto il pulsante compare il nome del file. Il periodo e il conto si leggono dal file: non li scrivi tu.
+5. Premi «Importa».
+
+Cosa succede dopo: un messaggio dice quanti movimenti sono nuovi, quanti c'erano già e quante righe sono da rivedere, per esempio «Estratto importato: 12 movimenti nuovi, 3 già importati.» I movimenti nuovi compaiono nell'elenco di «Da rivedere · Movimenti». Robin ne abbina da solo una parte, e il resto lo confermi tu (vedi [Riconciliazione](06-riconciliazione.md)). Una copia del file va nella cartella `Riservato_proprietari`, in una sottocartella con il nome dell'appartamento (senza spazi, per esempio `Appartamento-A`) e poi una con l'annualità, così:
+
+```text
+Riservato_proprietari/
+  Estratti_conto/
+    Appartamento-A/
+      2025-26/
+        2026-09-30_Estratto_NomeBanca_2026-09.xlsx
 ```
 
-`--dal` e `--al` servono solo se il file non dice il periodo. L'originale va in `Riservato_proprietari/Estratti_conto/`.
+Un movimento già importato da un estratto precedente non si registra due volte. Se importi due volte lo stesso file, Robin dice «Questo estratto era già stato importato.»
 
-<!-- IMMAGINE: 04-conti/01-importa.png | La schermata di importazione con il file scelto e il periodo -->
+Il pulsante «Importa estratto conto» c'è solo nell'app, non nella versione di prova nel browser.
 
-Un movimento già importato da un estratto precedente non si registra due volte.
+## Il conto nasce col primo estratto
 
-## Righe in sospeso
+Quando serve: la prima volta che importi l'estratto di un conto che Robin non conosce, anche in un gruppo che non ha ancora nessuna banca.
 
-Una riga ancora «prenotata» (non contabilizzata) resta in sospeso: la risposta la elenca in `heldRows`. Decidi tu se tenerla o escluderla:
+Robin riconosce il conto dal numero scritto nel file. Se non lo conosce, il pannello mostra due campi in più e il messaggio «Robin non conosce ancora il conto di questo estratto: scegli l’appartamento e scrivi il suo IBAN.»
 
-```bash
-pnpm estratti decidi --cartella "$CARTELLA" --estratto st-0001 --riga 12 --escludi
-pnpm estratti decidi --cartella "$CARTELLA" --estratto st-0001 --riga 12 --tieni
-```
+1. Scegli l'«Appartamento» a cui appartiene il conto.
+2. Scrivi l'«IBAN del conto». L'IBAN ha questa forma: `GB82 WEST 1234 5698 7654 32` (esempio).
+3. Premi di nuovo «Importa».
+
+Cosa succede dopo: Robin crea il conto, salva il formato della banca e importa l'estratto in una sola operazione. Lo IBAN lo chiede una volta sola: dalla prossima volta Robin riconosce il conto da solo. Se l'appartamento aveva già un conto senza IBAN, Robin gli aggiunge l'IBAN e non ne crea un secondo.
+
+Se hai appena creato un appartamento, il suo conto si collega proprio qui, con il primo estratto: vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md).
+
+## Quando l'importazione si rifiuta
+
+Robin non importa e lo dice in una frase. I casi più comuni:
+
+- «Il file non è una «Lista operazioni» della banca che Robin sa leggere.» Hai scelto un altro tipo di file: scarica di nuovo la «Lista operazioni».
+- «L’estratto non dice il suo conto: Robin non può importarlo.» e «Il numero di conto nell’estratto è nascosto: scarica di nuovo l’estratto con il conto in chiaro.»
+- «L’IBAN non è quello del conto scritto nell’estratto: controllalo.»
+- «L’estratto non dice il suo periodo: Robin non può importarlo.»
+- «Una riga è fuori dal periodo scritto nell’estratto: il file sembra modificato.» Non modificare il file scaricato.
+- «L’IBAN non è valido: controllalo.» e «Questo IBAN è già di un altro conto, e non è quello dell’estratto: controllalo.»
+- «La cartella va controllata: per ora non si può scrivere.» Vedi [Annullare e riparare](13-annullare-e-riparare.md).
+
+## Leggere i nomi dei movimenti già importati
+
+Quando serve: hai importato estratti con una versione più vecchia di Robin e i movimenti non hanno il nome di chi ha pagato o ricevuto.
+
+In cima a «Da rivedere · Movimenti» compare la frase «Un movimento importato prima non ha il nome di chi ha pagato o ricevuto: Robin può leggerlo dalla descrizione.» (con il numero, se sono più d'uno). Premi «Leggi i nomi».
+
+Cosa succede dopo: Robin scrive il nome nei movimenti e lo dice con un messaggio con «Annulla». I movimenti che stanno in un periodo di conguaglio chiuso restano senza nome. Se non vedi la frase, non c'è niente da leggere.
+
+## Righe ancora prenotate
+
+Una riga che la banca segna ancora come prenotata (non contabilizzata), o che sembra un doppione di un movimento che Robin ha già, non viene registrata. Il messaggio dell'importazione le conta come «righe da rivedere».
+
+Questa operazione oggi non ha una schermata: chiedi a chi gestisce Robin.
 
 ## Annullare un'importazione
 
-```bash
-pnpm estratti annulla --cartella "$CARTELLA" --estratto st-0001
-```
+Quando serve: hai importato il file sbagliato.
 
-Si tolgono i movimenti dell'estratto e anche le decisioni prese sulle sue righe.
+1. Apri «Notifiche» nel menu a sinistra.
+2. Trova la riga «Importato un estratto conto: …» e premi «Annulla». Puoi premere «Annulla» anche nel messaggio che compare subito dopo l'importazione, entro pochi secondi.
 
-## Esempio completo
+Cosa succede dopo: i movimenti dell'estratto non ci sono più, e il messaggio dice «Annullato: l’estratto e i suoi movimenti non ci sono più.» La copia del file in `Riservato_proprietari` resta: toglila tu se non serve. Robin rifiuta se qualche movimento dell'estratto è già stato confermato (prima annulla quelle conferme, dalla più recente) o se un altro estratto ha gli stessi movimenti. Altri modi di annullare sono in [Annullare e riparare](13-annullare-e-riparare.md).
 
-1. `conto` per `apt-a`, con il profilo della sua banca.
-2. `importa` dell'estratto da ottobre 2025 a settembre 2026.
-3. La risposta dice una riga in sospeso, la 12: un incasso prenotato.
-4. `decidi --riga 12 --escludi`: l'incasso arriverà nell'estratto successivo.
-5. Si passa alla [riconciliazione](06-riconciliazione.md).
+## Esempio
+
+`user1` scarica la «Lista operazioni» di Appartamento A da ottobre 2025 a settembre 2026. In «Da rivedere · Movimenti» preme «Importa estratto conto», sceglie il file e preme «Importa». Robin non conosce il conto: `user1` sceglie «Appartamento A», scrive l'IBAN e preme di nuovo «Importa». Poi passa alla [riconciliazione](06-riconciliazione.md).
+
+## Voci correlate
+
+- [Bollette](05-bollette.md)
+- [Riconciliazione](06-riconciliazione.md)
+- [Annullare e riparare](13-annullare-e-riparare.md)

@@ -1,46 +1,40 @@
 # Wiki di Robin
 
-Istruzioni passo passo per tutte le operazioni dell'app. Ogni pagina spiega quando serve un'operazione, come si fa e cosa succede dopo, con un esempio.
+Istruzioni passo passo per le operazioni dell'app. Le pagine `NN-nome.md` sono la **Guida** dentro Robin: la voce sopra la riga dell'utente, nella barra laterale (R528). Questo file non si vede nell'app: è per chi scrive la guida.
 
-Gli esempi usano solo dati inventati: «Appartamento A» (`apt-a`), «Appartamento B» (`apt-b`) e gli inquilini `t-uno`, `t-due` e `t-tre`. Gli importi sono di fantasia.
+## Come è ordinata
 
-## Pagine
+- `00-domande-frequenti.md`: le domande più comuni, con una risposta breve e il collegamento alla pagina che spiega. Nell'app è la prima cosa che si vede.
+- `01`–`15`: come si fanno le cose. Nell'app sono raggruppate per argomento: la prima riga di ogni pagina dice il suo, `<!-- ARGOMENTO: Bollette e banca -->`. Le pagine dello stesso argomento hanno numeri vicini.
+- Ogni pagina finisce con `## Voci correlate` e un elenco di collegamenti ad altre pagine.
 
-| Pagina                                               | Cosa contiene                                                                 |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------- |
-| [Come leggere la wiki](00-come-leggere.md)           | Schermate e riga di comando, cartella dei dati, formato di date e importi     |
-| [Primo avvio](01-primo-avvio.md)                     | Creare un gruppo o unirsi a uno esistente                                     |
-| [Appartamenti e utenze](02-appartamenti-e-utenze.md) | Creare un appartamento, i posti, i codici POD e PDR, la TARI condivisa        |
-| [Inquilini e contratti](03-inquilini-e-contratti.md) | Inquilini, contratti, canone, presenze, subentri, scambi di camera, uscite    |
-| [Conti ed estratti conto](04-conti-ed-estratti.md)   | Profilo della banca, conto, importare un estratto, righe in sospeso           |
-| [Bollette](05-bollette.md)                           | Inserire un PDF, controllare la lettura, registrarlo, annullarlo              |
-| [Riconciliazione](06-riconciliazione.md)             | Abbinare incassi e addebiti, confermare le proposte, escludere movimenti      |
-| [Uscite e giroconti](07-uscite-e-giroconti.md)       | Classificare le uscite, rimborsi agli inquilini, movimenti tra conti, saldi   |
-| [Condominio](08-condominio.md)                       | Rate, preventivo e consuntivo, stima, spese da recuperare                     |
-| [Tasse e scadenze](09-tasse-e-scadenze.md)           | IMU, cedolare, registro, tasso legale, scadenze della proprietà               |
-| [Conguaglio ed Excel](10-conguaglio-ed-excel.md)     | Cruscotto, chiusura del periodo, invio, saldo, supplementare, file Excel      |
-| [Caparra e moduli Word](11-caparra-e-moduli.md)      | Restituzione della caparra, scheda dell'inquilino, moduli da modello Word     |
-| [Rubrica e consumi](12-rubrica-e-consumi.md)         | Amministratori e fornitori, soglie dell'allarme consumi                       |
-| [Annullare e riparare](13-annullare-e-riparare.md)   | Annullare un'operazione, riparare un'interruzione, scegliere tra due versioni |
-| [Aggiornamenti dell'app](14-aggiornamenti.md)        | Controllo e installazione delle versioni nuove                                |
+| Argomento              | Pagine                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| Primi passi            | 01 Primo avvio, 02 Appartamenti e utenze, 03 Inquilini e contratti                               |
+| Bollette e banca       | 04 Conti ed estratti conto, 05 Bollette, 06 Riconciliazione, 07 Uscite e giroconti               |
+| Proprietà e tasse      | 08 Condominio, 09 Scadenze e tasse                                                               |
+| Conguaglio e documenti | 10 Conguaglio ed Excel, 11 Caparra e moduli Word                                                 |
+| Strumenti              | 12 Rubrica e allarme consumi, 13 Annullare e riparare, 14 Aggiornamenti, 15 Home, Cerca, Storico |
+
+## Regole per scrivere
+
+- Descrivere l'app com'è: ogni etichetta tra «» (pulsante, titolo, messaggio) deve esistere così nel codice (`apps/desktop/src`, `packages/core/src`). Niente comandi da terminale.
+- Le regole di calcolo ancora da decidere con user1 non si scrivono come decise.
+- Solo dati inventati: «Appartamento A», «Inquilino Uno», `user1`, l'IBAN d'esempio `GB82 WEST 1234 5698 7654 32`, importi di fantasia. Niente nomi, indirizzi o dati catastali veri.
+- Solo questa sintassi, l'unica che la Guida mostra (un test lo controlla, `apps/desktop/test/guide.test.ts`): titoli `#`, `##`, `###`; paragrafi; elenchi `- ` e `1. ` su un livello; tabelle a barre; `**grassetto**`; `` `codice` ``; blocchi ` ```text ` per gli alberi di cartelle; collegamenti solo ad altre pagine, `[Bollette](05-bollette.md)`. Niente immagini, HTML, citazioni, corsivo, indirizzi web o `#ancore`.
 
 ## Immagini
 
-Le immagini arrivano quando lo stile grafico sarà scelto. Ogni pagina ha già i punti dove vanno, scritti come commento HTML:
+Le immagini non ci sono ancora. Ogni pagina ha i punti dove andranno, scritti come commento HTML, che non si vede:
 
 ```markdown
 <!-- IMMAGINE: 05-bollette/01-da-smistare.png | La cartella Da_smistare con un PDF appena inserito -->
 ```
 
-Il commento non si vede nella pagina. Quando l'immagine è pronta:
-
-1. salvarla in `docs/wiki/immagini/` con il percorso scritto nel commento;
-2. sostituire il commento con `![La cartella Da_smistare con un PDF appena inserito](immagini/05-bollette/01-da-smistare.png)`.
-
-Per vedere tutte le immagini ancora da fare:
+Per mostrarle, la Guida dovrà prima imparare a disegnarle: oggi un `![…](…)` fa fallire il test. Per vederle tutte:
 
 ```bash
 grep -rn "IMMAGINE:" docs/wiki
 ```
 
-Nelle immagini, solo dati inventati come quelli degli esempi: niente nomi, indirizzi, IBAN o importi veri.
+Nelle immagini, solo dati inventati come quelli degli esempi.

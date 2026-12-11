@@ -1,70 +1,97 @@
+<!-- ARGOMENTO: Bollette e banca -->
+
 # Uscite e giroconti
 
-Dopo la riconciliazione restano le uscite che Robin non sa classificare e i movimenti tra i conti degli appartamenti. Le trovi in `riconcilia --dettagli`, sotto `outgoing` e `transfers`.
-
-**Oggi:** riga di comando.
+Dopo la riconciliazione restano le uscite che Robin non sa classificare e i movimenti tra i conti degli appartamenti. Li trovi in «Da rivedere · Movimenti» (vedi [Riconciliazione](06-riconciliazione.md)). Il «Saldo tra conti» dice poi quanto un appartamento deve a un altro.
 
 ## Classificare un'uscita
 
-La categoria è `utenze`, `tasse`, `condominio` o `altro`.
+Quando serve: una riga ha lo stato «Da classificare» e il pulsante «Classifica». Per esempio una spesa in ferramenta di 40,00 € sul conto di Appartamento A.
 
-**Esempio.** Una spesa in ferramenta di 40,00 € per Appartamento A:
+1. Premi «Classifica» nella riga. Sotto la riga si apre il pannello «Classifica il movimento».
+2. Scegli il «Tipo»: «Utenze», «Tasse», «Condominio» o «Altro». Robin mette in cima quello che propone.
+3. Scegli l'«Appartamento» di cui è la spesa. Sotto il campo Robin dice che effetto ha: «Non tocca il saldo tra conti.» se è l'appartamento del conto, altrimenti «Entra in «Saldo tra conti»: Appartamento A deve questo importo a Appartamento B.»
+4. Se è il pagamento di un F24 spunta «È un F24». Un F24 è sempre «Tasse» e si conferma ogni volta: non si ricorda. Se paga l'IMU, confermalo per l'appartamento del conto; poi, se l'IMU dell'anno è inserita, lo assegni alla sua rata in «Scadenze e pagamenti» (vedi [Scadenze e tasse](09-tasse-e-scadenze.md)).
+5. La casella «Ricorda questa controparte» è spuntata. Vuol dire che le altre uscite uguali sullo stesso conto si classificano da sole così (quelle già in elenco alla prossima apertura di Robin, e le prossime). Toglila se vale solo questa volta.
+6. Premi «Classifica il movimento». «Annulla» chiude il pannello senza scrivere.
 
-```bash
-pnpm estratti uscita --cartella "$CARTELLA" --proposta out-0004 --categoria altro --appartamento apt-a
-```
+Cosa succede dopo: il messaggio è «Movimento classificato. Si annulla da Notifiche.» (o «Movimento classificato e controparte ricordata. Si annulla da Notifiche.»). La classificazione dice solo che cos'è la spesa: non crea un costo nel conguaglio e non registra un pagamento. Se è l'addebito di una bolletta o di una rata che Robin non ha ancora, puoi aspettare il documento: quando arriva, Robin propone di abbinarlo al posto della classificazione. Nel frattempo la riga compare in «Documento mancante».
 
-Per un F24 aggiungi `--f24`. Con `--solo-questa-volta` Robin non ricorda il beneficiario per le volte dopo.
+Un'entrata di un nuovo pagante può essere un fornitore che restituisce dei soldi: la sua riga ha sia «Scegli i mesi» sia «Classifica». Con «Classifica» il verso del saldo è girato («Appartamento A deve questo importo a Appartamento B» dove A è l'appartamento del conto).
 
-<!-- IMMAGINE: 07-uscite/01-classifica.png | Un'uscita da classificare con la scelta della categoria -->
-
-Per togliere la classificazione:
-
-```bash
-pnpm estratti annulla-uscita --cartella "$CARTELLA" --movimento tx-0061
-```
-
-Se la spesa va ripagata dagli inquilini, registrala anche come recupero (vedi [Condominio](08-condominio.md#spese-da-recuperare)).
+Per togliere la classificazione: «Annulla» nel messaggio, oppure da Notifiche, sulla riga «Classificate le uscite…» o su quella del movimento. L'annullo torna al movimento in «Da rivedere» e rimette com'erano le regole ricordate. Robin rifiuta se l'uscita paga una voce di «Scadenze e pagamenti», è la spesa di un recupero, o è assegnata a una tassa: prima va tolto quel collegamento. Se la spesa va ripagata dagli inquilini, vedi [Condominio](08-condominio.md).
 
 ## Un'uscita verso un inquilino
 
-Il tipo è `caparra`, `conguaglio` o `altro`. `--mese` è il mese a cui si riferisce.
+Quando serve: hai restituito soldi a un inquilino (una caparra, un conguaglio, un affitto pagato in più).
 
-**Esempio.** La restituzione della caparra a `t-due`, uscito a marzo:
+1. Nella riga dell'uscita premi «Classifica» e poi «È un pagamento a un inquilino». Il pulsante c'è solo se l'appartamento del conto ha inquilini. Si apre il pannello «Pagamento a un inquilino».
+2. Scegli l'«Inquilino».
+3. Scegli «Che cosa»: «Caparra restituita», «Conguaglio restituito», «Caparra e conguaglio insieme», «Rimborso di affitto pagato in più» oppure «Altro».
+4. Sotto la scelta Robin dice che effetto ha. Per un conguaglio, un rimborso o «insieme» scegli anche il «Mese». Per «insieme» scrivi «Caparra restituita» e «Conguaglio restituito»: devono fare insieme l'importo del movimento.
+5. Se il rimborso supera il credito di quel mese, Robin avvisa («Attenzione: il movimento supera il credito di …») e chiede una «Nota» con il motivo.
+6. Premi «Registra il pagamento». «È una spesa» torna alla scelta del tipo.
 
-```bash
-pnpm estratti uscita-inquilino --cartella "$CARTELLA" --proposta out-0009 \
-  --inquilino t-due --tipo caparra --mese 2026-04
-```
+Cosa succede dopo: il messaggio è «Pagamento all’inquilino registrato. Si annulla da Notifiche.» Questo pagamento non si ricorda: lo confermi ogni volta. Se il conguaglio restituito cade in un periodo chiuso, il saldo va segnato anche in «Conguaglio» (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md)).
 
-Per restituire un canone versato in più, al posto di `--tipo` usa `--rimborso-canone` con il mese del canone. Se il rimborso supera il credito di quel mese serve anche `--note` con il motivo.
+Se la controparte è un conto da cui paga un inquilino, la riga dice «Attenzione: la controparte è un conto da cui paga un inquilino.» Se è una restituzione di caparra o di conguaglio, non classificarla come spesa.
 
 ## Giroconto tra due conti
 
-Quando un conto manda soldi a un altro, Robin propone di unire le due «gambe» del movimento. Lo scopo è `saldo`, `mutuo` o `altro`.
+Quando serve: un conto manda soldi a un altro conto del gruppo. Robin vede un movimento in uscita sull'uno e uno in entrata sull'altro, e li unisce in un giroconto, cioè un solo passaggio di denaro.
 
-```bash
-pnpm estratti giroconto --cartella "$CARTELLA" --proposta gir-0001 --scopo saldo \
-  --gambe tx-0070,tx-0102
-```
+Come lo riconosce: se l'estratto riporta l'IBAN di un altro conto del gruppo, oppure se sull'altro conto c'è un movimento di importo opposto a pochi giorni di distanza e i nomi sono dei proprietari. Per questo conviene importare gli estratti di tutti i conti prima di classificare le uscite verso un proprietario.
 
-Se il movimento sembra l'altra gamba, arrivata tardi, di un giroconto già scritto, la proposta completa quello; con `--nuovo` diventa invece un giroconto a sé.
+Una riga con il testo «Giroconto da Appartamento A a Appartamento B» ha lo stato «Da confermare» e il pulsante «Conferma».
 
-Un passaggio senza movimento in banca (per esempio contanti) si registra a mano.
+1. Premi «Conferma». Si apre il pannello «Conferma il giroconto».
+2. Scegli lo «Scopo»: «Restituzione tra conti» (conta in «Saldo tra conti» come restituzione dal primo conto al secondo), «Mutuo» o «Altro» (non toccano il saldo). Lo scopo lo dici tu: Robin non lo inventa. Se i due conti sono dello stesso appartamento, nessuno scopo tocca il saldo.
+3. Se più movimenti sull'altro conto possono essere l'altra parte, scegli il «Movimento sull’altro conto».
+4. Se la riga è l'altra parte arrivata tardi di un giroconto già registrato, scegli in «Questo movimento»: «È l’altro movimento del giroconto del …» oppure «È un altro giroconto».
+5. Per i giroconti futuri tra gli stessi due conti c'è la casella «Ricorda questi due conti»: gli altri giroconti tra loro, finché hanno un solo scopo, si registrano da soli con quello scopo.
+6. Premi «Conferma il giroconto».
 
-**Esempio.** A dà 50,00 € a B il 1° agosto 2026:
+Cosa succede dopo: il messaggio è «Giroconto confermato. Si annulla da Notifiche.» Se tra gli stessi due conti c'è già una restituzione registrata a mano dello stesso importo, il pannello avvisa: se è lo stesso passaggio, annullala da Notifiche prima di confermare, oppure confermalo come «Altro» senza «Ricorda questi due conti», altrimenti conterebbe due volte.
 
-```bash
-pnpm estratti giroconto-manuale --cartella "$CARTELLA" --da acc-apt-a --a acc-apt-b \
-  --importo 50,00 --data 2026-08-01 --scopo saldo
-```
+Se il movimento è una falsa proposta (non è un giroconto), toglila con «Escludi con motivo», di solito «Privato».
 
-## Saldo tra i conti
+### Cambiare lo scopo di un giroconto
 
-```bash
-pnpm estratti saldi --cartella "$CARTELLA" --dettagli
-```
+Quando serve: hai confermato uno scopo sbagliato.
 
-Mostra quanto ogni appartamento deve agli altri, dopo spese comuni e giroconti.
+1. Apri «Notifiche».
+2. Sulla riga più recente del giroconto confermato scegli lo scopo nel menu e premi «Cambia lo scopo».
 
-<!-- IMMAGINE: 07-uscite/02-saldi.png | Il saldo tra i conti degli appartamenti -->
+Cosa succede dopo: «Scopo cambiato.» e «Si annulla da qui.» Cambia solo quel giroconto. Se avevi ricordato i due conti, anche i prossimi giroconti prendono lo scopo nuovo; quelli già registrati da Robin restano con lo scopo di prima. Se il giroconto ha già l'altra parte collegata, «Annulla» è rifiutato: usa «Cambia lo scopo».
+
+## Una restituzione che non passa da un estratto
+
+Quando serve: un passaggio senza movimento in banca, per esempio in contanti.
+
+1. Nel menu a sinistra apri «Saldo tra conti».
+2. Premi «Registra restituzione». Il pulsante c'è solo se i conti sono di almeno due appartamenti.
+3. Scegli il conto «Dal conto» (di chi restituisce) e «Al conto» (quello che aveva pagato). Se scegli due conti dello stesso appartamento Robin dice «I due conti sono dello stesso appartamento: nessun saldo cambierebbe.»
+4. Scrivi l'«Importo» e la «Data».
+5. Premi «Registra restituzione».
+
+Cosa succede dopo: il messaggio è «Restituzione registrata. Si annulla da Notifiche.» e il saldo si riduce subito. Un giroconto letto da un estratto si conferma in «Da rivedere»: registrato anche qui conterebbe due volte.
+
+**Esempio.** `user1` dà 50,00 € in contanti: «Dal conto» di Appartamento A, «Al conto» di Appartamento B, «Importo» 50,00, «Data» 01/08/2026.
+
+## Saldo tra conti
+
+Quando serve: vuoi sapere quanto un appartamento deve a un altro, dopo le spese comuni e i giroconti.
+
+1. Nel menu a sinistra apri «Saldo tra conti».
+2. Ogni scheda è una coppia di appartamenti. Il titolo dice chi deve a chi, per esempio «Appartamento B deve a Appartamento A», con l'importo. Sotto, le voci che lo compongono: ogni riga ha la data, che cos'è e l'importo. Sulle bollette c'è il pulsante «Documento».
+3. A saldo zero la scheda dice l'ultimo giroconto o l'ultima restituzione, e non elenca le voci.
+
+Se qualcosa non è ancora chiaro, in alto c'è la frase «N voci ancora da chiarire: il saldo può cambiare.» Vuol dire per esempio un F24 non ancora diviso tra gli appartamenti. Con un solo appartamento la pagina dice «Servono almeno due appartamenti per avere un saldo tra conti.»
+
+Il saldo conta le spese abbinate o riconosciute negli estratti, i giroconti registrati come restituzione e le restituzioni registrate a mano.
+
+## Voci correlate
+
+- [Riconciliazione](06-riconciliazione.md)
+- [Conguaglio ed Excel](10-conguaglio-ed-excel.md)
+- [Annullare e riparare](13-annullare-e-riparare.md)

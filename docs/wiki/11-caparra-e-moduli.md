@@ -1,77 +1,90 @@
+<!-- ARGOMENTO: Conguaglio e documenti -->
+
 # Caparra e moduli Word
 
-**Oggi:** riga di comando.
+Qui trovi il prospetto di restituzione della caparra quando un inquilino esce, e i moduli (promessa, subentro, disdetta, contratto…) che Robin prepara dai tuoi modelli Word.
 
-## Prospetto di restituzione della caparra
+## Il prospetto della caparra
 
-Quando un inquilino esce, Robin prepara il prospetto della caparra: versato, interessi al tasso legale (vedi [Tasse e scadenze](09-tasse-e-scadenze.md#tasso-legale)), conguaglio e addebiti.
+Quando serve: un inquilino esce e vuoi sapere quanto restituirgli o quanto chiedergli.
 
-```bash
-pnpm estratti caparra-restituzione --cartella "$CARTELLA" --appartamento apt-a --inquilino t-due --dettagli
-```
+1. Apri «Appartamenti», scegli l'appartamento, poi «Inquilini» e la pagina dell'inquilino che esce.
+2. Se l'uscita è nota, in alto c'è il riquadro «All'uscita, il 30/09/2026» con la cifra e la frase «da ricevere da…» o «da bonificare a…». Premi «Vedi il prospetto».
+3. Nella scheda «Pagamenti» leggi «Prospetto della caparra», riga per riga, con il «Saldo, da bonificare» o «Saldo, da ricevere» in fondo.
+4. Per togliere dalla somma una spesa che non è nei dati (per esempio una pulizia finale) premi «Aggiungi una trattenuta». Scrivi la «Voce» e l'«Importo» e premi «Aggiungi».
+5. Con «Togli le trattenute aggiunte» torni al calcolo di partenza.
 
-Il conguaglio arriva dal calcolo; con `--conguaglio 35,00` lo scrivi tu. Un addebito in più si aggiunge con `--addebito descrizione:importo`, anche più volte:
+Esempio: caparra versata 300,00 €, «Pulizia finale» 60,00 €: il prospetto ricalcola il saldo. Una trattenuta aggiunta non viene salvata: serve solo a questo prospetto.
 
-```bash
-pnpm estratti caparra-restituzione --cartella "$CARTELLA" --appartamento apt-a --inquilino t-due \
-  --addebito "Pulizia finale:60,00" --dettagli
-```
+Cosa succede dopo: il prospetto non scrive niente nei dati. Il messaggio dice «Prospetto aggiornato.». Gli interessi usano il tasso legale dell'anno: se manca, il prospetto lo dice e il collegamento «Scrivilo in Impostazioni» ti porta a scriverlo (vedi [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md)).
+
+La restituzione vera, il bonifico, si registra come uscita verso l'inquilino (vedi [Uscite e giroconti](07-uscite-e-giroconti.md)).
+
+Il prospetto non si può calcolare in alcuni casi, e Robin dice perché:
+
+- nessuna caparra versata e confermata;
+- l'uscita non è ancora nota: manca l'ultimo mese di presenza;
+- manca il tasso legale di un anno della presenza;
+- un periodo dell'inquilino è riaperto: il prospetto si calcola quando è di nuovo chiuso;
+- la caparra è già stata restituita, o restituita in parte (in questo caso Robin non calcola quello che resta);
+- ci sono più presenze separate nello stesso appartamento: Robin non sa di quale è la caparra.
+
+Se il prospetto è calcolato ma ci sono mesi senza bolletta nel conto, dice «Conguaglio provvisorio»: la bolletta che arriva dopo si chiede a parte. Una spesa da recuperare non ancora pagata non è nel saldo, e le voci «Da verificare, non nel saldo» sono elencate a parte.
 
 <!-- IMMAGINE: 11-caparra/01-prospetto.png | Il prospetto di restituzione della caparra -->
 
-La restituzione vera si registra come uscita verso l'inquilino (vedi [Uscite e giroconti](07-uscite-e-giroconti.md#unuscita-verso-un-inquilino)).
+## I dati personali dell'inquilino
 
-## Scheda riservata dell'inquilino
-
-Codice fiscale e documento servono ai moduli e non compaiono mai nelle risposte. Si salvano da un file JSON:
-
-```json
-{
-  "codice_fiscale": "XXXINVENTATO",
-  "documento_numero": "DOC-INVENTATO-1",
-  "documento_ente": "Comune Esempio",
-  "documento_rilascio": "2020-01-01",
-  "documento_scadenza": "2030-01-01"
-}
-```
-
-```bash
-pnpm estratti scheda-inquilino --cartella "$CARTELLA" --inquilino t-uno --valori scheda-t-uno.json
-```
-
-Cancella il file JSON dopo averlo salvato.
+Codice fiscale, luogo e data di nascita, residenza e documento servono ai moduli. Si vedono nella scheda «Dati» della pagina dell'inquilino e si cambiano con «Modifica» (vedi [Inquilini e contratti](03-inquilini-e-contratti.md)). Restano nella parte riservata ai proprietari: non finiscono negli Excel né nei messaggi.
 
 ## Moduli da modello Word
 
-I tipi sono: `promessa`, `subentro`, `conferma-cauzione`, `impegno-canone`, `aumento-prezzi`, `conferma-disdetta`, `restituzione` e `contratto`.
+Quando serve: devi preparare un documento per un inquilino partendo dal vostro file Word.
 
-**1. Il modello.** La prima volta, fatti dare il modello vuoto del tipo:
+I moduli sono:
 
-```bash
-pnpm moduli --vuoto --tipo promessa --uscita modello-promessa.docx
-```
+| Modulo                                     | Quando si usa                                                    |
+| ------------------------------------------ | ---------------------------------------------------------------- |
+| Cauzione e impegno (promessa di contratto) | Un nuovo inquilino ferma la camera, prima della firma            |
+| Subentro e cauzione                        | Un nuovo inquilino prende il posto di chi esce                   |
+| Cauzione o conferma                        | Un nuovo inquilino versa la caparra, o in un rinnovo la conferma |
+| Impegno canone                             | Rinnovo: canone massimo della camera per l'anno dopo             |
+| Comunicazione aumento prezzi               | Rinnovo con canoni nuovi                                         |
+| Conferma disdetta                          | Un inquilino esce prima della scadenza                           |
+| Restituzione cauzione e consegna chiavi    | Uscita di un inquilino                                           |
+| Contratto di locazione per studenti        | Nuovo contratto o proroga                                        |
 
-Aprilo in Word e scrivi il testo come vuoi. I campi sono segnaposto come `{{nome}}`: Robin li sostituisce.
+### Mettere i modelli nella cartella Modelli
+
+Robin cerca i modelli solo nella cartella `Modelli` del gruppo. Ogni modello è un file Word (`.docx`) scritto da voi, con i campi tra doppie graffe, come `{{inquilino}}`: Robin li sostituisce con i dati. Il testo del modello non cambia.
+
+1. Apri la scheda «Moduli» dell'appartamento.
+2. In fondo alla pagina premi «Importa modelli» e scegli i file Word da copiare nella cartella `Modelli`.
+
+Il pulsante «Importa modelli» c'è solo nell'app. Un modello vuoto di prova da cui partire oggi non ha una schermata: chiedi a chi gestisce Robin.
+
+### Preparare un modulo
+
+1. Apri «Appartamenti», scegli l'appartamento e premi «Moduli».
+2. Nella riga del modulo premi «Prepara». Ogni riga dice anche l'«Ultimo» modulo fatto, con data e inquilino.
+3. Scegli l'«Inquilino» (con il periodo di presenza) e il «Modello Word». Robin ricorda per questo appartamento l'ultimo modello usato.
+4. Premi «Continua». Robin legge il modello e dice quanti dati mancano: «Modello letto: non manca niente.», «Modello letto: un dato da scrivere.» o «Modello letto: 3 dati da scrivere.»
+5. Nel secondo passo l'elenco «Dalle schede» dice cosa Robin ha già. Scrivi i dati che mancano, come la decorrenza o la durata, per questo documento soltanto; scrivi «—» se un dato non c'è.
+6. Se il modello stampa l'acconto spese del contratto, puoi scrivere un «Acconto spese diverso dal contratto» e una «Nota sull’acconto».
+7. Premi «Crea il modulo».
+
+Esempio: per una promessa servono tra l'altro la decorrenza (2025-10-01), la durata del contratto in mesi (12) e la data entro cui firmare.
+
+Cosa succede dopo: il messaggio dice «Modulo salvato in …». Il file va nella cartella dell'inquilino, `Contratti/<annualità>/Inquilini/<nome>`; il contratto in `Contratti/<annualità>/Contratto`. Robin fa solo il file Word: il PDF lo fai da lì.
+
+Se un modulo di oggi c'è già, Robin non lo sostituisce: spostalo o rinominalo per farne uno nuovo. Se il modello ha un segnaposto scritto male o non chiuso con `}}`, Robin lo dice e non crea il file.
+
+Dalla pagina di un inquilino, nella scheda «Documenti», il pulsante «Prepara il modulo caparra» ti porta alla scheda «Moduli» con il modulo «Cauzione o conferma» (o «Subentro e cauzione», per chi subentra) già aperto per quell'inquilino.
 
 <!-- IMMAGINE: 11-moduli/01-modello-word.png | Il modello Word con i segnaposto tra doppie graffe -->
 
-**2. Il modulo di un inquilino.**
+## Voci correlate
 
-```bash
-pnpm moduli --cartella "$CARTELLA" --tipo promessa --presenza tcy-uno \
-  --modello modello-promessa.docx --valori valori-promessa.json --oggi 2026-10-20
-```
-
-Robin riempie ciò che sa dai dati (inquilino, appartamento, canone, scheda) e salva il file nella cartella `Contratti` dell'appartamento, nella sottocartella dell'inquilino. I campi che non conosce, come la decorrenza o la durata, li prende da `--valori`. Se ne manca uno, la risposta dice quale.
-
-**Esempio di `valori-promessa.json`:**
-
-```json
-{
-  "decorrenza": "2025-10-01",
-  "durata_contratto_mesi": "12",
-  "firma_entro": "2025-09-20",
-  "tipo_promessa": "nuovo",
-  "uscita_prevista": "2026-09-30"
-}
-```
+- [Inquilini e contratti](03-inquilini-e-contratti.md)
+- [Conguaglio ed Excel](10-conguaglio-ed-excel.md)
+- [Uscite e giroconti](07-uscite-e-giroconti.md)

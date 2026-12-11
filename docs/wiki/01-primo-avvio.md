@@ -1,45 +1,135 @@
+<!-- ARGOMENTO: Primi passi -->
+
 # Primo avvio
 
-Al primo avvio, Robin chiede la cartella del gruppo. Il gruppo è la cartella condivisa da chi gestisce gli appartamenti, per esempio user1 e user2. Ci sono due strade: crearne uno nuovo o unirsi a uno che esiste già.
+Quando apri Robin per la prima volta, ti chiede la cartella del gruppo. Il gruppo è la cartella condivisa in cui Robin salva tutto: chi la condivide con te vede gli stessi dati. Puoi crearne una nuova oppure aprirne una che esiste già.
 
-**Oggi:** schermata dell'app.
+## Il benvenuto
 
-## Creare un gruppo
+Quando serve: la prima volta che apri Robin su un computer, senza una cartella già scelta.
 
-Lo fa una persona sola, la prima volta. Robin si apre su questa schermata.
+Il benvenuto ha cinque pagine. Le prime quattro dicono cosa sa fare Robin: **Legge le bollette**, **Ti dice chi ha pagato**, **Prepara il conguaglio**, **Ricorda le scadenze**. La quinta, **Lavorate insieme, sulla stessa cartella**, ti fa scegliere da dove partire.
 
-1. Nella cartella condivisa (per esempio in Dropbox), crea una cartella vuota, per esempio `App Bollette`.
-2. In Robin scrivi **Nome del gruppo** e **Il tuo nome**.
-3. Premi **Crea gruppo** e scegli la cartella vuota.
+1. Premi **Avanti** per passare alla pagina dopo, **Indietro** per tornare alla pagina prima.
+2. Se hai fretta, premi **Salta**: vai subito alla quinta pagina.
+3. Nella quinta pagina scegli **Inizia da zero** se è la prima volta e il gruppo non esiste ancora. Scegli **Apri una cartella di Robin** se il gruppo c'è già (per esempio lo ha creato user1 e tu sei user2).
 
-<!-- IMMAGINE: 01-primo-avvio/01-crea-gruppo.png | La schermata «Crea gruppo» con il nome del gruppo e il nome dell'utente -->
+Cosa succede dopo: **Inizia da zero** porta a «Crea il gruppo». **Apri una cartella di Robin** porta alla scelta della cartella. Il benvenuto non si ripete: compare solo finché non hai scelto una cartella.
 
-Robin scrive `_app/workspace.json` e i profili dei fornitori già pronti (quelli che servono a leggere le bollette), poi apre la cartella.
+## Creare il gruppo
 
-**Esempio.** user1 crea la cartella `App Bollette` in Dropbox, scrive «Appartamenti» come gruppo e «user1» come nome, preme **Crea gruppo** e sceglie la cartella.
+Quando serve: lo fa una persona sola, la prima volta, scegliendo **Inizia da zero**.
 
-Se la creazione si interrompe, riprova con la stessa cartella: il lavoro fatto non si perde.
+1. Nella cartella condivisa (per esempio in Dropbox) crea una cartella vuota, per esempio `App Bollette`.
+2. In Robin, nella schermata **Crea il gruppo**, scrivi **Nome del gruppo**, per esempio «Appartamenti».
+3. Scrivi **Il tuo nome**. Lo vedono gli altri nel registro delle modifiche.
+4. Accanto a **Cartella del gruppo** premi **Scegli** e scegli la cartella vuota.
+5. Premi **Avanti**.
 
-## Unirsi a un gruppo
+I campi con l'asterisco sono obbligatori. Se ne lasci uno vuoto, Robin lo segnala e non va avanti.
 
-Lo fa chi entra in un gruppo già creato, su un altro computer.
+Cosa succede dopo: Robin crea la sottocartella `_app` dentro la cartella che hai scelto, e solo quella. Poi apre Robin e compare la striscia dei primi passi (vedi sotto). Se la creazione si interrompe, riprova con la stessa cartella: il lavoro già fatto non si perde.
+
+Esempio: user1 crea la cartella `App Bollette` in Dropbox, scrive «Appartamenti» come gruppo e «user1» come nome, sceglie la cartella e preme **Avanti**.
+
+Robin rifiuta due scelte. Se scegli la cartella principale del disco o la tua cartella home, ti dice che la cartella è troppo ampia: scegline una dentro la cartella condivisa. Se la cartella contiene già i dati di un gruppo, ti dice di usare **Apri una cartella di Robin**, oppure di scegliere una cartella vuota per un gruppo nuovo.
+
+## Aprire un gruppo che esiste già
+
+Quando serve: entri in un gruppo creato da un'altra persona, o riapri il tuo gruppo su un altro computer.
 
 1. Aspetta che la cartella condivisa sia sincronizzata sul tuo computer.
-2. In Robin premi il collegamento **Unisciti a un gruppo**.
-3. Premi **Scegli la cartella del gruppo** e scegli la cartella condivisa.
-4. Nella schermata **Chi sei?** scegli il tuo nome tra gli utenti del gruppo, oppure **Nuovo utente** e scrivi il tuo nome.
-5. Premi **Continua**.
+2. Nella schermata **Apri una cartella di Robin** premi **Scegli** e scegli la cartella del gruppo.
+3. Robin la legge e te lo dice. Se va bene compare **Trovato il gruppo**, con il nome del gruppo, quanti appartamenti e inquilini ci sono e chi l'ha cambiato per ultimo.
+4. Premi **Avanti**. Per tornare alla schermata prima premi **Indietro**. Per scegliere un'altra cartella premi **Cambia**.
+5. Nella schermata **Chi sei?** scegli il tuo nome tra le persone del gruppo. Se non ci sei, scegli **Sono un'altra persona** e scrivi **Il tuo nome**.
+6. Premi **Apri Robin**.
 
-<!-- IMMAGINE: 01-primo-avvio/02-unisciti.png | La schermata «Unisciti a un gruppo» -->
-<!-- IMMAGINE: 01-primo-avvio/03-chi-sei.png | La schermata «Chi sei?» con l'elenco degli utenti -->
+Nessun nome è scelto in partenza: Robin non firma mai al posto di qualcuno. Se non scegli nessuno, ti dice «Scegli chi sei.». Il nome serve solo a firmare le modifiche nel registro. Non è un account e non c'è nessuna password.
 
-**Esempio.** user2 riceve da user1 la cartella `App Bollette` condivisa in Dropbox, la sceglie e indica «user2».
+Cosa succede dopo: Robin apre la cartella. Se la cartella è un gruppo che stai vedendo per la prima volta, vedi **Robin è pronto** (vedi sotto). Dai prossimi avvii Robin si apre direttamente sulla Home, senza mostrare queste schermate.
 
-## Messaggi che puoi vedere
+Esempio: user2 riceve da user1 la cartella `App Bollette` condivisa in Dropbox, la sceglie, nella schermata **Chi sei?** sceglie «Sono un'altra persona» e scrive «user2».
 
-| Messaggio                                          | Cosa fare                                                                                                      |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| La cartella scelta è troppo ampia                  | Hai scelto la cartella principale del disco o la tua cartella home. Scegline una dentro la cartella condivisa. |
-| Questa cartella contiene già dei dati di un gruppo | Usa **Unisciti a un gruppo**, oppure scegli una cartella vuota per un gruppo nuovo.                            |
-| Questa cartella non contiene un gruppo valido      | La cartella non ha `_app/workspace.json`: forse non è ancora sincronizzata, o è quella sbagliata.              |
-| Aggiorna i dati della cartella                     | La cartella è di una versione precedente. Robin chiede il consenso prima di aggiornarla.                       |
+## Se Robin non apre la cartella
+
+Quando serve: la cartella che Robin ricorda non risponde, oppure quella che hai scelto non va bene.
+
+Robin non fa mai niente da solo: ti dice cosa non va e ti lascia scegliere.
+
+| Cosa vedi                          | Cosa fare                                                                                                                                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Non trovo la cartella di Robin** | La cartella non è raggiungibile: il disco è staccato, la cartella è stata spostata, oppure Dropbox è spento o non ha ancora finito di sincronizzare. Controlla e premi **Riprova**, oppure premi **Scegli un'altra cartella**. |
+| **Cartella non raggiungibile**     | Robin non è riuscito a leggere la cartella. Premi **Riprova** se c'è, oppure **Scegli un'altra cartella**.                                                                                                                     |
+| **Cartella troppo ampia**          | Hai scelto la cartella principale del disco o la tua cartella home. Scegline una dentro la cartella condivisa.                                                                                                                 |
+| **Cartella non valida**            | La cartella non contiene un gruppo di Robin: forse non è ancora sincronizzata, o è quella sbagliata.                                                                                                                           |
+| **Sola lettura**                   | Robin apre la cartella, ma non può modificarla. Vedi la sezione qui sotto.                                                                                                                                                     |
+
+Per tornare indietro usa sempre **Indietro**: da queste schermate non si arriva mai a «Crea il gruppo», così non si crea per sbaglio un secondo gruppo.
+
+## Sola lettura
+
+Quando serve: la cartella ha qualcosa che va sistemato prima di poterla modificare. Robin la apre per leggerla, e per ogni motivo mostra un avviso con quello che c'è da fare.
+
+Sotto gli avvisi c'è sempre **Ricontrolla**: premilo dopo aver sistemato qualcosa, per far rileggere la cartella.
+
+| Il motivo                                                | Cosa fare                                                                                                                                                                                                  |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| La cartella è scritta da una versione più nuova di Robin | Aggiorna l'app (vedi [Aggiornamenti dell'app](14-aggiornamenti.md)).                                                                                                                                       |
+| I dati sono di una versione precedente                   | Premi **Aggiorna i dati della cartella**. Premere il pulsante è il tuo consenso: i dati vengono portati alla versione nuova. Dopo, le versioni più vecchie di Robin apriranno la cartella in sola lettura. |
+| Alcuni dati sono più nuovi della tua app                 | Aggiorna l'app.                                                                                                                                                                                            |
+| Alcuni file non si possono usare                         | Chiudi i programmi che possono tenerli aperti (Excel, l'antivirus), aspetta che Dropbox finisca e premi **Ricontrolla**. Un file rovinato si ripristina dalla cronologia delle versioni di Dropbox.        |
+| Dropbox ha creato delle copie in conflitto               | Confronta ogni copia con il file originale e, se la copia non serve, spostala fuori dalla cartella `_app`. Robin non sceglie da solo.                                                                      |
+| Alcuni dati non sono ancora come dice il registro        | Di solito Dropbox sta ancora sincronizzando: aspetta qualche minuto e premi **Ricontrolla**. Se l'avviso resta, premi **Ripara**.                                                                          |
+| Un file del registro è vuoto o rovinato                  | Aspetta che Dropbox finisca e premi **Ricontrolla**. Se resta, ripristina il file dalla cronologia delle versioni di Dropbox, senza cancellarlo.                                                           |
+| Due persone hanno cambiato gli stessi dati quasi insieme | Questa operazione, al primo avvio, oggi non ha una schermata: chiedi a chi gestisce Robin.                                                                                                                 |
+
+Cosa succede dopo: quando tutto è sistemato, la cartella si apre e puoi modificarla. Se non riesci a sistemare l'avviso, premi **Scegli un'altra cartella**.
+
+## I primi passi
+
+Quando serve: hai appena creato un gruppo con **Inizia da zero**. In cima a ogni pagina di Robin compare una striscia che ti accompagna nei primi passi. Il passo 1 è la creazione del gruppo, che hai appena fatto.
+
+La striscia non ha schermate sue: ti porta alle schermate che ci sono già. Ogni passo si chiude da solo quando la cosa esiste.
+
+| Passo                   | Cosa fare                                                                                                                                               | Dove porta il pulsante  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| 2 di 5 · Appartamento   | Aggiungi il primo appartamento (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)).                                                             | **Vai ad Appartamenti** |
+| 3 di 5 · Inquilini      | Aggiungi chi abita nell'appartamento (vedi [Inquilini e contratti](03-inquilini-e-contratti.md)).                                                       | **Vai agli inquilini**  |
+| 4 di 5 · Estratto conto | Importa l'estratto conto della banca (vedi [Conti ed estratti](04-conti-ed-estratti.md)).                                                               | **Vai ai movimenti**    |
+| 5 di 5 · Bollette       | Importa le bollette dell'anno in corso dalla Home, oppure metti i PDF nella cartella `Da_smistare` dell'appartamento (vedi [Bollette](05-bollette.md)). | **Vai alla Home**       |
+
+1. Premi il pulsante della striscia per andare alla pagina del passo. Se sei già sulla pagina giusta, il pulsante non compare.
+2. Fai la cosa che la striscia ti chiede.
+3. Quando la cosa è fatta, la striscia passa da sola al passo dopo.
+
+Se non vuoi fare un passo adesso, premi **Lo faccio dopo**: la striscia passa al passo successivo. Se l'appartamento non c'è, gli altri passi si saltano, perché inquilino, conto e bolletta appartengono sempre a un appartamento.
+
+Cosa succede dopo: quando l'ultimo passo è fatto, la striscia dice **PRIMI PASSI COMPLETATI** e ti lascia due scelte. **Vedi il riepilogo** apre **Robin è pronto**. **Chiudi** toglie la striscia. Se chiudi Robin a metà, alla riapertura la striscia riprende dal passo in cui eri. Chi si unisce a un gruppo non vede la striscia.
+
+## Robin è pronto
+
+Quando serve: ti dice cosa ha trovato nella cartella. Lo vedi dopo aver aperto un gruppo che già esiste, e alla fine dei primi passi.
+
+La prima riga riassume la cartella, per esempio «2 appartamenti, 3 inquilini, storico dal 2025-26». Sotto ci sono fino a tre cose da fare, le stesse che trovi nella Home in «Cose da fare».
+
+1. Premi **Vai alla Home** per entrare in Robin.
+2. Oppure premi una delle righe: ti porta direttamente alla pagina giusta.
+
+Cosa succede dopo: Robin si apre. Le stesse cose le ritrovi sulla Home. Le impostazioni della cartella sono in Impostazioni. Sotto **Vai alla Home** può comparire una riga come «user2 sta lavorando», che dice che un'altra persona del gruppo ha Robin aperto in questo momento.
+
+## Usare un'altra cartella
+
+Quando serve: vuoi aprire un gruppo diverso da quello di questo computer.
+
+1. Nella Home premi **Scegli un'altra cartella**.
+2. Segui «Aprire un gruppo che esiste già». Da qui, in fondo alla schermata, puoi anche scegliere **Crea il gruppo** per farne uno nuovo.
+
+Cosa succede dopo: la cartella cambia solo quando ne apri un'altra senza problemi. Se guardi una cartella e poi ci ripensi, questo computer resta sul gruppo di prima.
+
+## Voci correlate
+
+- [Appartamenti e utenze](02-appartamenti-e-utenze.md)
+- [Annullare e riparare](13-annullare-e-riparare.md)
+- [Aggiornamenti dell'app](14-aggiornamenti.md)
+- [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md)

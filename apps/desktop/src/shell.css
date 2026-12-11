@@ -112,6 +112,10 @@ body:has(.shell) {
 .icon-sidebar {
   --icon: url('./assets/sidebar.svg');
 }
+/* R528: not drawn in Figma; a book in the stroke of the other entries. */
+.icon-guide {
+  --icon: url('./assets/nav-guide.svg');
+}
 .icon-info {
   --icon: url('./assets/info.svg');
   width: 20px;

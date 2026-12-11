@@ -1,0 +1,151 @@
+<!-- ARGOMENTO: Strumenti -->
+
+# Home, Cerca, Storico e Impostazioni
+
+Queste sono le pagine che usi ogni giorno per orientarti: la Home dice cosa c'è da fare, «Cerca» trova bollette, inquilini e importi, «Storico» mostra gli anni passati di un appartamento, «Impostazioni» raccoglie le scelte del gruppo e di questo computer.
+
+## La Home
+
+È la prima pagina quando apri Robin. Si apre anche con «Home» nella barra laterale.
+
+In alto trovi la data, un saluto con il tuo nome («Buongiorno, user1.»; nel pomeriggio «Buon pomeriggio», la sera «Buonasera») e una frase che riassume la giornata: «Niente da fare: è tutto a posto.» oppure, per esempio, «Tre cose da fare. Una è in ritardo.». Se ci sono documenti o movimenti da guardare, compare il pulsante «Rivedi (3)»: porta a «Da rivedere» (vedi [Riconciliazione](06-riconciliazione.md)).
+
+### Cose da fare
+
+La lista «Cose da fare» mostra al massimo quattro righe, prima quelle in ritardo. Ogni riga ha un segno («in ritardo» o «da fare»), un titolo, un dettaglio e un pulsante che ti porta dove si sistema:
+
+| Riga                                          | Pulsante             |
+| --------------------------------------------- | -------------------- |
+| Scadenze di Appartamento A                    | «Apri le scadenze»   |
+| Conguaglio 2025-26 di Appartamento A          | «Apri il conguaglio» |
+| Inquilini e contratti di Appartamento A       | «Apri gli inquilini» |
+| Condominio di Appartamento A                  | «Apri il condominio» |
+| Tasse e stime di Appartamento A               | «Apri le tasse»      |
+| Consumi di Appartamento A                     | «Apri le bollette»   |
+| 3 voci da rivedere: 2 documenti e 1 movimento | «Rivedi»             |
+
+Una cosa è «in ritardo» solo quando ha la data passata; il resto è «da fare». Se le righe sono più di quattro, sotto trovi «Ci sono altre 2 cose da fare» e dove cercarle: in «Da rivedere», in «Scadenze e pagamenti» e nelle schede degli appartamenti.
+
+### Gli appartamenti
+
+Sotto «Cose da fare» c'è una scheda per ogni appartamento, con «Tutto a posto», oppure il numero di cose da fare («2 cose da fare», «In ritardo · 2 cose da fare»). Tutta la scheda è un collegamento: premila per aprire l'appartamento. Sopra le schede, se ci sono affitti, trovi «Affitti: 3 su 4 in regola»: è un collegamento: con un solo appartamento porta alla sua sezione «Affitti e pagamenti», altrimenti alla pagina «Appartamenti».
+
+### Operazioni recenti
+
+In fondo, «Operazioni recenti» elenca le ultime cinque operazioni con chi le ha fatte, quando e dove. «Tutte le operazioni, e «Annulla», in Notifiche» apre la pagina «Notifiche», dove si annulla un'operazione (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
+
+### Le bollette dell'anno in corso
+
+Al primo avvio, se hai già gli appartamenti ma nessuna bolletta, la Home mostra il riquadro «Le bollette dell’anno in corso». Premi «Importa da un’altra cartella» (con più appartamenti, «Importa per Appartamento A») e scegli i PDF: Robin ne mette una copia nella cartella `Da_smistare` dell'appartamento e li legge. I file scelti restano dove sono. Vedi [Bollette](05-bollette.md).
+
+### Se la Home non si apre
+
+Se la cartella non si raggiunge, la Home dice «Non trovo la cartella di Robin»: controlla che Dropbox sia acceso e sincronizzato, poi premi «Riprova». Altri messaggi: «La cartella va riparata» e «Alcuni dati non si leggono». Con «Scegli un'altra cartella» riparti dal primo avvio. Vedi [Primo avvio](01-primo-avvio.md) e [Annullare e riparare](13-annullare-e-riparare.md).
+
+<!-- IMMAGINE: 15-home/01-home.png | La Home con le cose da fare e le schede degli appartamenti -->
+
+## La barra laterale
+
+A sinistra la barra ha, in ordine: «Home», «Da rivedere» (con il numero delle voci), «Appartamenti», «Notifiche», e nel gruppo «Banca e fisco» «Scadenze e pagamenti», «Saldo tra conti» e «Tasse e stime». In basso c'è «Guida», e sotto la riga con il tuo nome, che apre «Impostazioni».
+
+In alto, il selettore «Appartamento» ti fa passare a un appartamento o a «Tutti gli appartamenti».
+
+Il pulsante in alto nella barra ne cambia la grandezza: «Riduci a icone», poi «Nascondi la barra», poi «Mostra la barra». Lo stesso passo si fa con la scorciatoia: ⌃⌘S su Mac, Ctrl \ su Windows. Quando la finestra è stretta, la barra piena si mostra a sole icone; i nomi compaiono al passaggio del mouse. La scelta resta salvata su questo computer.
+
+## Cerca
+
+Quando serve: cerchi una bolletta, un inquilino, un importo, una data.
+
+1. Premi ⌘ K su Mac, Ctrl K su Windows, oppure il campo «Cerca bollette, inquilini, importi» in alto.
+2. Scrivi un nome, un fornitore, una data o un importo. Più parole restringono il risultato.
+3. I risultati sono in gruppi: «Appartamenti», «Inquilini», «Bollette», «Scadenze», «Saldo tra conti», «Movimenti» e «File». Con le frecce su e giù scegli, con Invio apri, con Esc chiudi.
+
+Cosa succede dopo: un risultato apre la sua pagina. Un PDF trovato in «File» si apre con il programma del computer, quando Robin può. Di ogni gruppo si vedono sei risultati: gli altri sono contati («Altri 4: aggiungi una parola per restringere.»). Se la ricerca dice «Sto ancora leggendo i file delle cartelle.», aspetta un momento: i file arrivano per ultimi. «Una parte della cartella non si legge: può mancare qualcosa.» vuol dire che il risultato può essere incompleto.
+
+## Storico
+
+Quando serve: vuoi vedere come sono andati gli anni passati di un appartamento.
+
+1. Apri «Appartamenti», scegli l'appartamento e premi «Storico».
+2. La tabella ha una riga per ogni periodo di conguaglio cominciato, il più recente per primo: «Periodo», «Stato», «Inquilini», «Costi», «Forfait», «Conguaglio» e «Cedolare ripartita». Gli importi sono quelli della scheda «Conguaglio»; la cedolare compare solo a periodo finito. Il nome del periodo è un collegamento alla sua scheda «Conguaglio».
+3. Lo stato dice a che punto è: «Saldato da tutti», «Saldato, resta un conguaglio supplementare», «Inviato, saldi da ricevere o da rendere», «Chiuso, da inviare», «Finito, da chiudere», «Riaperto, da chiudere di nuovo», «In corso, calcolo provvisorio».
+4. Premi «Bollette (4)» sotto il periodo per vedere le sue bollette, con le colonne «Data», «Bolletta», «Mesi» e «Importo». Premi il titolo di una bolletta per vedere «Documento» (apre il PDF) e «Collega il PDF» (vedi [Bollette](05-bollette.md)). In un periodo chiuso «Collega il PDF» non c'è.
+
+In fondo, se ci sono bollette che non cadono in nessun periodo, la sezione «Bollette fuori da ogni annualità registrata» avvisa: non entrano in nessun conguaglio, controlla le date o i contratti.
+
+### Confrontare due annualità
+
+Quando serve: vuoi mettere due anni uno accanto all'altro.
+
+1. Nella sezione «Confronta due annualità» scegli «Annualità A» e «Annualità B».
+2. Leggi le due colonne: «Per tipologia» (luce, gas, acqua…), poi «Calcolati da Robin» (Costi, Forfait, Conguaglio) e, per le annualità importate, «Dal file importato».
+
+Robin non calcola nessuna differenza: le due colonne si leggono una accanto all'altra.
+
+### Importare un'annualità conclusa
+
+Quando serve: hai un vecchio file Excel di un anno già concluso e vuoi tenerne traccia in Robin.
+
+1. Nello «Storico» premi «Importa annualità conclusa» (il pulsante c'è solo nell'app, con la cartella scrivibile).
+2. Scegli il vecchio file Excel. Se Robin non trova il registro delle bollette né il foglio Conguagli, lo dice.
+3. Nel pannello leggi cosa Robin ha letto in ogni foglio. Scrivi o correggi il nome dell'«Annualità» (per esempio 2023-24), «Dal mese» e «Al mese».
+4. Nelle tabelle «Bollette» e «Conguagli» spunta «Lascia fuori» per le righe che non vuoi. Le righe senza tipo né codice, o senza inquilino, sono spesso dei totali: sono già lasciate fuori.
+5. Premi «Importa».
+
+Cosa succede dopo: l'annualità compare in «Annualità importate», chiusa e in sola lettura: non entra in nessun conguaglio né calcolo. Le somme sono quelle delle colonne del file. Si annulla da «Notifiche».
+
+## Impostazioni
+
+Apri «Impostazioni» dalla riga con il tuo nome, in basso nella barra laterale. A sinistra c'è l'elenco delle sezioni:
+
+| Sezione            | Cosa contiene                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| Cartella e utenti  | «Cartella del gruppo» (dove sta la cartella su questo computer) e «Persone del gruppo»             |
+| Regole e controlli | «Tolleranza dell’F24 dell’IMU»                                                                     |
+| Soglie dei consumi | le soglie dell'allarme (vedi [Rubrica e allarme consumi](12-rubrica-e-consumi.md))                 |
+| Tasso legale       | un tasso per anno, per gli interessi della caparra                                                 |
+| Regole ricordate   | le regole imparate in «Da rivedere · Movimenti», con «Togli»                                       |
+| Aggiornamenti      | controllo delle versioni nuove, solo nell'app (vedi [Aggiornamenti dell'app](14-aggiornamenti.md)) |
+| Aspetto            | il tema                                                                                            |
+
+Salvo l'aspetto, gli aggiornamenti e la cartella locale, che sono di questo computer, le impostazioni valgono per tutto il gruppo.
+
+### Persone del gruppo
+
+L'elenco dice chi c'è e quando ha fatto l'ultima modifica; «Sei tu» segna questo computer. Per aggiungere una persona, condividi la cartella del gruppo: aprendo Robin sceglierà «Apri una cartella di Robin». Non servono password.
+
+### Tolleranza dell'F24 dell'IMU
+
+Quanto un F24 può scostarsi dalla rata attesa (o dal totale dell'anno, se c'è solo quello) e valere lo stesso. La riga dice il valore e, se non l'hai cambiato, «(valore di partenza)».
+
+1. Premi «Modifica» accanto a «Tolleranza dell’F24 dell’IMU».
+2. Scrivi la percentuale, come 1,00. Vuota: il valore di partenza.
+3. Premi «Salva».
+
+Vale per tutto il gruppo, anche per gli F24 già assegnati alle rate.
+
+### Tasso legale
+
+Serve agli interessi della caparra. Lo scrivi tu: Robin non lo cerca.
+
+1. Premi «Aggiungi un tasso».
+2. Scrivi l'«Anno» (come 2026) e il «Tasso» (in percentuale, come 2,50).
+3. Premi «Salva».
+
+Un tasso già scritto per lo stesso anno viene sostituito. «Modifica» lo cambia, «Togli» lo toglie. Senza il tasso, gli interessi della caparra non si calcolano.
+
+### Regole ricordate
+
+Quando in «Da rivedere · Movimenti» classifichi un'uscita e chiedi di ricordare la regola, la regola compare qui. «Togli» fa sì che Robin non la usi più: le uscite già classificate restano come sono.
+
+### Aspetto
+
+Sotto «Tema» scegli «Chiaro», «Scuro» o «Come il computer» (segue il tema di macOS o Windows). Il cambio è immediato e vale solo per questo computer.
+
+Le operazioni di «Impostazioni» (soglie, tasso, regole) si annullano da «Notifiche».
+
+## Voci correlate
+
+- [Primo avvio](01-primo-avvio.md)
+- [Bollette](05-bollette.md)
+- [Annullare e riparare](13-annullare-e-riparare.md)

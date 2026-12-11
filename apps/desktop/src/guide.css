@@ -1,0 +1,112 @@
+/*
+ * «Guida» (guide.ts, R528): the pages of docs/wiki in the app. Not drawn in Figma: the type and
+ * colours of the other pages, a reading width, the table of «Movimenti» (movements.css).
+ */
+.shell .guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+  max-width: 760px;
+  line-height: 1.55;
+}
+.shell .guide + .guide {
+  margin-top: var(--spazio-32);
+}
+.shell .guide :is(h2, h3, h4) {
+  margin: var(--spazio-16) 0 0;
+}
+.shell .guide h3 {
+  font-size: var(--tipo-titolo-2);
+  font-weight: var(--peso-forte);
+  line-height: 1.25;
+}
+.shell .guide h4 {
+  font-size: var(--tipo-corpo);
+  font-weight: var(--peso-forte);
+}
+.shell .guide :is(ul, ol) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-4);
+  margin: 0;
+  padding-left: var(--spazio-24);
+}
+.shell .guide :is(code, pre) {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.92em;
+}
+.shell .guide :not(pre) > code {
+  padding: 1px var(--spazio-4);
+  border-radius: var(--raggio-piccolo);
+  background: var(--neutri-incavo);
+}
+.shell .guide pre {
+  margin: 0;
+  padding: var(--spazio-12) var(--spazio-16);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-medio);
+  background: var(--neutri-incavo);
+  overflow-x: auto;
+}
+.shell .guide .guide-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--spazio-12);
+  padding: 0;
+  list-style: none;
+}
+.shell .guide-pages a {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-4);
+  height: 100%;
+  padding: var(--spazio-16);
+  box-sizing: border-box;
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-grande);
+  background: var(--neutri-superficie);
+  color: var(--testo-primario);
+}
+.shell .guide-pages a:hover {
+  border-color: var(--accento-base);
+}
+.guide-page-title {
+  font-weight: var(--peso-forte);
+}
+.guide-page-note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--testo-secondario);
+  font-size: var(--tipo-etichetta);
+}
+/* The questions closed, the answer under its question when opened. */
+.shell .guide-question {
+  border-bottom: 1px solid var(--neutri-filo);
+}
+.shell .guide-question summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spazio-12);
+  list-style: none;
+  min-height: 44px;
+  padding: var(--spazio-8) 0;
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+.shell .guide-question summary::-webkit-details-marker {
+  display: none;
+}
+.shell .guide-question[open] .icon-chevron-down {
+  transform: rotate(180deg);
+}
+.shell .guide-question > :not(summary) {
+  margin-bottom: var(--spazio-12);
+}
+.shell .guide-topic {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-8);
+}
