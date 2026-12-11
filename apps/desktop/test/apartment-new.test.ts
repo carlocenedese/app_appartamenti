@@ -615,6 +615,21 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     expect(shown()).toBe('Conto');
   });
 
+  it('with no bank known yet, says where the account comes from instead of asking for it', async () => {
+    actions.choices.mockResolvedValueOnce({ banks: [], people: [] });
+    await open();
+    expect(outlet.querySelector('#nuovo-banca')).toBeNull();
+    expect(outlet.querySelector('#nuovo-iban')).toBeNull();
+    expect(outlet.querySelector('.new-no-bank')?.textContent).toBe(
+      'Il conto si collega dopo, quando importi il primo estratto conto: Da rivedere · Movimenti, «Importa estratto conto».',
+    );
+    firstStep();
+    next();
+    type('nuovo-locatore', 'user1');
+    next();
+    expect(shown()).toBe('Contratto');
+  });
+
   it('keeps the names of the rooms when the beds change', async () => {
     await open();
     type('nuovo-posti', '1', 'input');

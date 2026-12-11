@@ -498,10 +498,7 @@ export function apartmentPanel(
     choices.banks.map((b) => [b.id, b.name] as const),
     {
       none: 'Nessun conto per ora',
-      help:
-        choices.banks.length === 0
-          ? 'Robin non conosce ancora nessuna banca.'
-          : 'Facoltativa: il conto di cui Robin legge gli estratti.',
+      help: 'Facoltativa: il conto di cui Robin legge gli estratti.',
     },
   );
   const iban = lineField('nuovo-iban', 'IBAN', {
@@ -680,7 +677,19 @@ export function apartmentPanel(
     {
       title: 'Conto',
       hint: 'Il locatore e il conto di cui Robin legge gli estratti.',
-      box: section('Conto', locatore.wrap, bank.wrap, iban.wrap),
+      // No bank yet: the account is made by the first statement, which also brings its IBAN.
+      box:
+        choices.banks.length === 0
+          ? section(
+              'Conto',
+              locatore.wrap,
+              el(
+                'p',
+                'field-help new-no-bank',
+                'Il conto si collega dopo, quando importi il primo estratto conto: Da rivedere · Movimenti, «Importa estratto conto».',
+              ),
+            )
+          : section('Conto', locatore.wrap, bank.wrap, iban.wrap),
       ok: () => good([locatore.read(), bank.read(), iban.read()]),
     },
     {
