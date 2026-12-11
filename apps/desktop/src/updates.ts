@@ -73,6 +73,26 @@ export async function checkForUpdate(
 
 /** The answer of this launch, per updater (one in the app): shared by every panel and the frame. */
 const launches = new WeakMap<UpdateBackend, Promise<CheckResult>>();
+/** Per settings file: whether it was missing when this launch first asked (the very first launch). */
+const firstLaunches = new WeakMap<SettingsBackend, Promise<boolean>>();
+
+/**
+ * Whether this is the very first launch: no settings file when it is first asked, which the first
+ * start does before writing anything. Then nothing checks by itself until the next launch, so the
+ * switch can be seen before the app's only network call (R286); «Controlla ora» still checks.
+ */
+export function noteLaunch(settings: SettingsBackend): Promise<boolean> {
+  let first = firstLaunches.get(settings);
+  if (first === undefined) {
+    // A file that cannot be asked about counts as missing: no network.
+    first = settings.exists().then(
+      (there) => !there,
+      () => true,
+    );
+    firstLaunches.set(settings, first);
+  }
+  return first;
+}
 
 /**
  * The check at start (plan 16b, plan 97): once per launch, whether the first start or the frame
@@ -84,15 +104,15 @@ export function checkAtLaunch(
   updater: UpdateBackend,
 ): Promise<CheckResult> {
   const known = launches.get(updater);
+  const ask = (): Promise<CheckResult> =>
+    noteLaunch(settings).then((first) =>
+      first ? { kind: 'off' } : checkForUpdate(settings, updater),
+    );
   // The first caller's answer is everybody's: never two network calls for the same answer.
   const next =
     known === undefined
-      ? checkForUpdate(settings, updater)
-      : known.then((result) =>
-          result.kind === 'off' || result.kind === 'error'
-            ? checkForUpdate(settings, updater)
-            : result,
-        );
+      ? ask()
+      : known.then((result) => (result.kind === 'off' || result.kind === 'error' ? ask() : result));
   launches.set(updater, next);
   return next;
 }
@@ -235,5 +255,5 @@ export async function renderUpdatesPanel(
   toggle.checked = on;
   busy(false);
   show(on ? '' : TEXT.off);
-  if (on && input.checkAtStart === true) await runCheck(true);
+  if (on && input.checkAtStart === true && !(await noteLaunch(settings))) await runCheck(true);
 }

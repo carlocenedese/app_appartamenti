@@ -25,7 +25,7 @@ import { loadMachineSettings, saveMachineSettings } from './machine-settings';
 import { isTooBroadFolder } from './tauri-store';
 import type { SettingsBackend } from './machine-settings';
 import { once } from './boot';
-import { renderUpdatesPanel } from './updates';
+import { noteLaunch, renderUpdatesPanel } from './updates';
 import type { UpdateBackend } from './updates';
 import { button, el } from './view-util';
 
@@ -117,6 +117,8 @@ export function renderFirstRun<S extends Store>(
 ): { stop: () => void } {
   let stopPresence = (): void => undefined;
   const load = () => loadMachineSettings(input.settings);
+  // Before anything is written: a launch without the settings file checks no update (R286).
+  void noteLaunch(input.settings);
   // A double click on «Continua» or «Riprova»: the frame opens once (R1-I1).
   const ready = once(input.onReady);
   /**
@@ -185,8 +187,16 @@ export function renderFirstRun<S extends Store>(
       button("Scegli un'altra cartella", () => showJoin(), true),
     );
   }
-  /** The saved folder that does not answer at start (disk unplugged, moved): never «Crea gruppo». */
-  function notFound(folder: string): void {
+  /**
+   * The saved folder that does not answer at start (disk unplugged, moved; or an error reading
+   * it): «Riprova», and never «Crea gruppo» (recovery).
+   */
+  function notFound(
+    folder: string,
+    title = 'Non trovo la cartella di Robin',
+    text = 'Robin non raggiunge la cartella del gruppo. Controlla che il disco sia collegato e che ' +
+      'Dropbox sia acceso e sincronizzato su questo computer, poi riprova.',
+  ): void {
     const retry = (): void => open(folder, '', true);
     recovery = retry;
     const again = button(
@@ -198,13 +208,8 @@ export function renderFirstRun<S extends Store>(
       true,
     );
     show(
-      'Non trovo la cartella di Robin',
-      el(
-        'p',
-        '',
-        'Robin non raggiunge la cartella del gruppo. Controlla che il disco sia collegato e che ' +
-          'Dropbox sia acceso e sincronizzato su questo computer, poi riprova.',
-      ),
+      title,
+      el('p', '', text),
       again,
       link("Scegli un'altra cartella", () => showJoin()),
     );
@@ -215,6 +220,12 @@ export function renderFirstRun<S extends Store>(
       // These errors carry a relative path and say what to do; any other stays generic.
       if (error instanceof FileAccessError || error instanceof UnreadableRecordsError)
         message('Sola lettura', error.message);
+      else if (auto)
+        notFound(
+          folder,
+          'Cartella non raggiungibile',
+          'Non è stato possibile leggere la cartella.',
+        );
       else message('Cartella non raggiungibile', 'Non è stato possibile leggere la cartella.');
     });
   };

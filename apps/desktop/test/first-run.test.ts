@@ -34,7 +34,9 @@ let ids: number;
 const ticks: { ms: number; tick: () => void }[] = [];
 const stop = vi.fn();
 
-const settingsBackend: SettingsBackend = {
+/** A new one per test: each test is a launch of its own (the very first launch is per backend). */
+let settingsBackend: SettingsBackend;
+const newSettingsBackend = (): SettingsBackend => ({
   exists: () => Promise.resolve(saved !== undefined),
   readText: () =>
     saved === undefined ? Promise.reject(new Error('missing')) : Promise.resolve(saved),
@@ -42,7 +44,7 @@ const settingsBackend: SettingsBackend = {
     saved = text;
     return Promise.resolve();
   },
-};
+});
 const settings = (): MachineSettings => (saved === undefined ? {} : JSON.parse(saved));
 const newId = () => `id-${String(ids++)}`;
 
@@ -69,6 +71,7 @@ beforeEach(() => {
   fs.dirs.add(ROOT);
   store = new FlakyStore(ROOT, fs);
   saved = undefined;
+  settingsBackend = newSettingsBackend();
   ids = 0;
   ticks.length = 0;
   stop.mockReset();
@@ -401,11 +404,22 @@ describe('renderFirstRun: opening a folder', () => {
     expect(ready).toHaveBeenCalledOnce();
   });
 
-  it('at start, an error of the app is not «Non trovo»: «Cartella non raggiungibile»', async () => {
+  it('at start, an error of the app is not «Non trovo»: «Cartella non raggiungibile», with «Riprova» and no «Crea gruppo»', async () => {
     await existingGroup();
+    const list = store.list.bind(store);
     store.list = () => Promise.reject(new Error('guasto'));
-    renderFirstRun(root, input());
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ onReady }));
     await screen('Cartella non raggiungibile');
+    expect(primary().textContent).toBe('Riprova');
+    buttonNamed("Scegli un'altra cartella").click();
+    await screen('Unisciti a un gruppo');
+    expect(buttonNamed('Crea gruppo')).toBeUndefined();
+    buttonNamed('Torna alla cartella di prima').click();
+    await screen('Cartella non raggiungibile');
+    store.list = list;
+    primary().click();
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
   });
 
   it('the saved folder unplugged (no folder at all): the same message, nothing created', async () => {
@@ -413,6 +427,22 @@ describe('renderFirstRun: opening a folder', () => {
     renderFirstRun(root, input({ openStore: (folder) => new TauriStore(folder, fs) }));
     await screen('Non trovo la cartella di Robin');
     expect(fs.dirs.has('/Volumes')).toBe(false);
+  });
+
+  it('the very first launch (R286): no automatic check, even once the settings are written', async () => {
+    const updater = { check: vi.fn(() => Promise.resolve(null)), restart: vi.fn() };
+    renderFirstRun(root, input({ updater }));
+    await screen('Crea gruppo');
+    type('group', 'Casa al mare');
+    type('me', 'Mario');
+    primary().click();
+    await screen('Gruppo pronto');
+    await vi.waitFor(() => expect(root.querySelector('.updates')).not.toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(updater.check).not.toHaveBeenCalled();
+    // «Controlla ora» is a click: it checks.
+    buttonNamed('Controlla ora').click();
+    await vi.waitFor(() => expect(updater.check).toHaveBeenCalledOnce());
   });
 
   it('a fresh install (no settings file): no updates panel, no call', async () => {

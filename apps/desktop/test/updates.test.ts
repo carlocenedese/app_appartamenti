@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MachineSettings, SettingsBackend } from '../src/machine-settings';
-import { checkAtLaunch, checkForUpdate, renderUpdatesPanel, updatesOn } from '../src/updates';
+import {
+  checkAtLaunch,
+  checkForUpdate,
+  noteLaunch,
+  renderUpdatesPanel,
+  updatesOn,
+} from '../src/updates';
 import type { UpdateBackend } from '../src/updates';
 
 let saved: string | undefined;
@@ -278,6 +284,31 @@ describe('checkAtLaunch', () => {
     await renderUpdatesPanel(third, { settings, updater, checkAtStart: true });
     expect(third.textContent).toContain('Installa e riavvia');
     expect(updater.check).toHaveBeenCalledTimes(2);
+  });
+
+  it('the very first launch (no settings file at boot) never checks by itself (R286)', async () => {
+    let file: string | undefined;
+    const fresh: SettingsBackend = {
+      exists: () => Promise.resolve(file !== undefined),
+      readText: () =>
+        file === undefined ? Promise.reject(new Error('missing')) : Promise.resolve(file),
+      writeText: (text) => {
+        file = text;
+        return Promise.resolve();
+      },
+    };
+    expect(await noteLaunch(fresh)).toBe(true);
+    // The first start writes the file; the switch is on from now on, but not in this launch.
+    file = '{}';
+    const updater = fakeUpdater({ version: '0.2.0', currentVersion: '0.1.0' });
+    expect(await checkAtLaunch(fresh, updater)).toEqual({ kind: 'off' });
+    await renderUpdatesPanel(root, { settings: fresh, updater, checkAtStart: true });
+    expect(updater.check).not.toHaveBeenCalled();
+    expect(toggle().checked).toBe(true);
+    expect(status()).toBe('');
+    click('Controlla ora');
+    await flush();
+    expect(updater.check).toHaveBeenCalledOnce();
   });
 
   it('an error is no answer either: the next panel asks again', async () => {
