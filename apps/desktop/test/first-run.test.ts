@@ -479,8 +479,10 @@ describe('renderFirstRun: «Robin è pronto» (01d)', () => {
     expect(document.activeElement).toBe(root.querySelector('h2'));
     expect(texts('.ready-list li')).toEqual(['0 appartamenti, 0 inquilini']);
     expect(texts('button')).toEqual(['Vai alla Home']);
+    history.replaceState(null, '', '#/appartamenti');
     buttonNamed('Vai alla Home').click();
     expect(onReady).toHaveBeenCalledWith(expect.objectContaining({ folder: ROOT }));
+    expect(location.hash).toBe('#/home');
   });
 
   it('a group with data: its counts and history from the core, and the rows of the Home that open their page', async () => {
@@ -540,7 +542,9 @@ describe('renderFirstRun: «Robin è pronto» (01d)', () => {
     await chooseMario();
     expect(texts('.ready-list li')[0]).toBe('1 appartamento, 1 inquilino, storico dal 2023-24');
     const rows = [...root.querySelectorAll<HTMLButtonElement>('.ready-list button')];
-    expect(rows.map((b) => b.textContent)).toEqual(['1 voce da rivedere: 1 documentoRivedi']);
+    expect(rows.map((b) => b.textContent)).toEqual([
+      '1 voce da rivedere: 1 documentoApri Da rivedere',
+    ]);
     rows[0]?.click();
     expect(location.hash).toBe('#/da-rivedere');
     expect(onReady).toHaveBeenCalledOnce();

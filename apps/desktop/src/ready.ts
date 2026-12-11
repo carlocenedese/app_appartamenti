@@ -85,7 +85,8 @@ export function renderReady(
     go.append(
       sign(row.level),
       el('span', 'ready-text', row.detail === '' ? row.title : `${row.title}: ${row.detail}`),
-      el('span', 'list-action', row.action),
+      // «Apri …» as in Figma: the Home's actions say it already, but for «Rivedi».
+      el('span', 'list-action', row.icon === 'review' ? 'Apri Da rivedere' : row.action),
     );
     const item = el('li');
     item.append(go);

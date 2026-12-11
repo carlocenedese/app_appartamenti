@@ -935,7 +935,11 @@ export function renderFirstRun<S extends Store>(
     const go = (): void => ready({ folder, userId, store });
     renderReady(page, {
       ...found,
-      onHome: go,
+      onHome: () => {
+        // The Home, even when the window was reloaded on another page of the frame.
+        history.replaceState(null, '', '#/home');
+        go();
+      },
       onOpen: (hash) => {
         // The frame keeps an address of its own (main.ts `mountFrame`).
         history.replaceState(null, '', hash);

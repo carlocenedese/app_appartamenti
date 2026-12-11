@@ -54,6 +54,18 @@ describe('renderReady (01d)', () => {
     expect(texts('.ready-list li')).toEqual(['0 appartamenti, 0 inquilini']);
   });
 
+  it('the row of «Da rivedere» says «Apri Da rivedere», as in Figma', () => {
+    renderReady(root, {
+      summary: { apartments: 1, tenants: 0 },
+      todo: [
+        { ...row(1), icon: 'review', title: '2 voci da rivedere: 2 documenti', action: 'Rivedi' },
+      ],
+      onHome: vi.fn(),
+      onOpen: vi.fn(),
+    });
+    expect(texts('.ready-list .list-action')).toEqual(['Apri Da rivedere']);
+  });
+
   it('at most three rows of the Home, with the sign of their level, each opening its address', () => {
     const onOpen = vi.fn();
     const onHome = vi.fn();
