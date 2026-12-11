@@ -22,6 +22,12 @@ body:has(.shell) {
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
 }
+/* Only the content scrolls: absolutely placed hidden elements (legends, radio inputs) stay inside the
+   frame, otherwise they make the document taller than the window and a click scrolls the whole page. */
+.shell:not(.first-run) {
+  position: relative;
+  overflow: clip;
+}
 .shell :focus-visible {
   outline: 2px solid var(--fuoco);
   outline-offset: 2px;

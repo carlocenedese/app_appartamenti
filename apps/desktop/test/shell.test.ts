@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isSidebarKey, parseRoute, plainHash, renderShell, routeHash } from '../src/shell';
 import type { Route, ShellInput } from '../src/shell';
+import shellCss from '../src/shell.css?raw';
 
 const apartments = [
   { id: 'a1', name: 'Appartamento Uno' },
@@ -379,5 +380,16 @@ describe('renderShell', () => {
       expect(isSidebarKey(key('\\', { ctrlKey: false }), false)).toBe(false);
       expect(isSidebarKey(key('s', { metaKey: true }), false)).toBe(false);
     });
+  });
+});
+
+describe('the window does not scroll as a whole', () => {
+  it('keeps hidden absolute elements inside the frame, so only the content scrolls', () => {
+    // Visually hidden legends and radio inputs deep in a long screen are positioned absolutely:
+    // with the viewport as their containing block they made the document taller than the window,
+    // and a click on a side bar entry scrolled the whole page, leaving a white band.
+    expect(shellCss).toMatch(
+      /\.shell:not\(\.first-run\) \{[^}]*position: relative;[^}]*overflow: clip;/,
+    );
   });
 });
