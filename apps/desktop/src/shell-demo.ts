@@ -2667,6 +2667,12 @@ export async function showShellDemo(
    */
   const settle = (byClick = false): void => {
     if (typeof setupStep !== 'number' || setupFacts === undefined) return;
+    // The apartment undone during the steps (N1): back to the first of them, never «completati»
+    // on an empty group. Only without a click: «Lo faccio dopo» on step 2 still ends the guide.
+    if (!byClick && setupStep > 2 && setupFacts.apartments === 0) {
+      setupStep = 2;
+      saveStep(2);
+    }
     const next = settleStep(setupStep, setupFacts);
     if (next === 'done') {
       if (byClick) finish();

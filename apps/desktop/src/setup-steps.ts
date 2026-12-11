@@ -121,6 +121,8 @@ export function setupStrip(on: { later: () => void; summary: () => void; close: 
   const close = press('Chiudi', 'btn-link', on.close);
   const actions = el('div', 'setup-strip-actions');
   actions.append(go, later, summary, close);
+  // Each state shows its own buttons when its words come: none before (no empty flash, N2).
+  for (const b of [go, later, summary, close]) b.hidden = true;
   box.append(words, bar, actions);
   let latest = (): void => undefined;
   const apply = (fill: () => void): void => {

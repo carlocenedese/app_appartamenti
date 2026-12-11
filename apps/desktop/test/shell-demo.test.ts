@@ -453,6 +453,41 @@ describe('showShellDemo: the steps of «Inizia da zero»', () => {
     expect(ready()).toBe(false);
   });
 
+  it('the apartment undone during the steps: back to step 2, never «completati» on an empty group (N1)', async () => {
+    await group();
+    await apartment();
+    const inbox = holdInbox();
+    await open(3);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 3 DI 5 · INQUILINI'));
+    // «Annulla» of the new apartment: the record deleted, then the data read again.
+    const store = new TauriStore(ROOT, fs);
+    const before = (await store.readJson(recordPath('apartment', 'apt-1'))) as Record<
+      string,
+      unknown
+    >;
+    await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'test',
+        summary: 'Annullata',
+        changes: [
+          {
+            path: recordPath('apartment', 'apt-1'),
+            before,
+            after: { ...before, rev: 2, deleted: true },
+          },
+        ],
+      },
+      () => '2026-11-13T10:00:00.000Z',
+      () => 'op-undo',
+    );
+    inbox.release();
+    await vi.waitFor(() => expect(label()).toBe('PASSO 2 DI 5 · APPARTAMENTO'));
+    await vi.waitFor(() => expect(step()).toBe(2));
+    expect(ready()).toBe(false);
+  });
+
   it('the Home that stops loading: «Lo faccio dopo» on the last step goes to the Home, no 01d (R526 3)', async () => {
     await group();
     await apartment();

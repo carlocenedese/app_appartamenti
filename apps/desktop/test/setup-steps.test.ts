@@ -70,6 +70,10 @@ describe('setupStrip', () => {
     // The region is on screen empty first, then filled: the first step is announced too (M2).
     expect(strip.box.hidden).toBe(false);
     expect(live?.textContent).toBe('');
+    // Until the words come, no button shows either: nothing flashes empty (N2).
+    expect(
+      [...strip.box.querySelectorAll('a, button')].every((b) => (b as HTMLElement).hidden),
+    ).toBe(true);
     await tick();
     expect(live?.textContent).toContain('PASSO 2 DI 5 · APPARTAMENTO');
     expect(live?.textContent).toContain('Senza un appartamento gli altri passi si saltano.');
