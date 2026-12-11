@@ -1,9 +1,16 @@
 /**
- * First start (design of plan 6): «Crea gruppo», «Unisciti a un gruppo», «Chi sei?», the read-only
- * messages and the presence notice. A thin view over the core: what may be written comes from
- * `assessWorkspace`, who exists from `liveUsers`, who is active from `othersActive`.
- * User names are shown on screen only, never logged.
+ * First start (plan 6, look of plan 97: Figma 01a, 01b, 01c): «Crea il gruppo», «Apri una cartella
+ * di Robin», «Chi sei?», the read-only messages and the presence notice. A thin view over the core:
+ * what may be written comes from `assessWorkspace`, who exists from `liveUsers`, who is active from
+ * `othersActive`, the counts of a group from `groupCounts`. User names are shown on screen only,
+ * never logged.
  */
+import './tokens.css';
+import './shell.css';
+import './home.css';
+import './folder-status.css';
+import './review.css';
+import './first-run.css';
 import {
   CORE_VERSION,
   DATA_FORMAT,
@@ -12,6 +19,7 @@ import {
   FileAccessError,
   UnreadableRecordsError,
   createWorkspace,
+  groupCounts,
   liveUsers,
   othersActive,
   raiseDataFormat,
@@ -21,10 +29,14 @@ import {
   writePresence,
 } from '@bollette/core';
 import type { Store, User, WorkspaceAssessment } from '@bollette/core';
+import { localTime, readOnlyTone } from './folder-status';
 import { loadMachineSettings, saveMachineSettings } from './machine-settings';
+import { loadSettingsPage } from './settings-data';
+import type { Person } from './settings-data';
 import { isTooBroadFolder } from './tauri-store';
 import type { SettingsBackend } from './machine-settings';
 import { once } from './boot';
+import { watchTheme } from './theme';
 import { noteLaunch, renderUpdatesPanel } from './updates';
 import type { UpdateBackend } from './updates';
 import { button, el } from './view-util';
@@ -55,12 +67,16 @@ export interface FirstRunInput<S extends Store = Store> {
    * version asks to update the app). Never on the way straight to the frame.
    */
   updater?: UpdateBackend;
+  /** From the welcome (plan 97): without a saved folder, `join` starts on «Apri una cartella». */
+  mode?: 'new' | 'join';
 }
 
 const APP = { version: CORE_VERSION, schemaVersion: DATA_FORMAT };
 const TOO_BROAD =
   'La cartella scelta è troppo ampia (la cartella principale del disco o la cartella home): ' +
   "l'app avrebbe accesso a tutti i file che contiene. Scegli una cartella dentro, per esempio in Dropbox.";
+const NO_FOLDER = 'Scegli la cartella del gruppo.';
+const NO_PICKER = 'Non è stato possibile aprire la scelta della cartella.';
 
 /** `schedule` on the clock of the window. */
 export const everyInterval: FirstRunInput['schedule'] = (ms, tick) => {
@@ -110,6 +126,21 @@ export function presenceText(others: string[], names: ReadonlyMap<string, string
   return others.length === 0 ? '' : `${who} ${others.length === 1 ? 'sta' : 'stanno'} lavorando`;
 }
 
+/** «Dropbox › Gruppo»: the last two names of the path, as in Figma; the whole path is its title. */
+function shortPath(folder: string): string {
+  return folder.split(/[\\/]/).filter(Boolean).slice(-2).join(' › ') || folder;
+}
+
+const count = (n: number, one: string, many: string): string =>
+  `${String(n)} ${n === 1 ? one : many}`;
+
+/** What a screen has above its content: the title, and for the steps of 01a–01c the bar. */
+interface Top {
+  subtitle?: string;
+  /** [this step, of how many, its name in capitals]. */
+  step?: [number, number, string];
+}
+
 /** Draws the first-start screens into `root`; `stop` ends the presence signal. */
 export function renderFirstRun<S extends Store>(
   root: HTMLElement,
@@ -123,7 +154,7 @@ export function renderFirstRun<S extends Store>(
   const ready = once(input.onReady);
   /**
    * Set by «Non trovo la cartella di Robin»: «Riprova» on the saved folder. From then on no
-   * screen offers «Crea gruppo», and every choice of a folder can go back to it.
+   * screen offers «Crea il gruppo», and every choice of a folder can go back to it.
    */
   let recovery: (() => void) | undefined;
   /**
@@ -133,14 +164,42 @@ export function renderFirstRun<S extends Store>(
    */
   const keepSaved = (): boolean => recovery !== undefined || input.otherFolder !== undefined;
 
-  root.classList.add('first-run');
+  // The components of the frame are scoped to `.shell` (shell.css): the first start is drawn in
+  // the same scope, with its own layout (first-run.css).
+  root.classList.add('shell', 'first-run');
   // The screens, and under them the updates panel once one is shown.
-  const page = el('div');
+  const page = el('div', 'first-run-card');
   root.replaceChildren(page);
   let updatesShown = false;
+  // Light unless this computer chose otherwise (REGOLE §7), as the frame does.
+  const theme = watchTheme(
+    document.documentElement,
+    window.matchMedia('(prefers-color-scheme: dark)'),
+  );
 
-  function show(title: string, ...children: HTMLElement[]): void {
-    page.replaceChildren(el('h2', '', title), ...children);
+  function show(title: string, top: Top, ...children: HTMLElement[]): void {
+    const head = el('header', 'first-run-head');
+    const mark = el('span', 'symbol');
+    mark.setAttribute('aria-hidden', 'true');
+    const titles = el('div', 'first-run-titles');
+    const h2 = el('h2', '', title);
+    // The focus goes to the title at each change of screen (REGOLE §6).
+    h2.tabIndex = -1;
+    titles.append(h2);
+    if (top.subtitle !== undefined) titles.append(el('p', 'first-run-subtitle', top.subtitle));
+    head.append(mark, titles);
+    const parts: HTMLElement[] = [head];
+    if (top.step !== undefined) {
+      const [n, of, name] = top.step;
+      const steps = el('div', 'steps');
+      const bar = el('div', 'steps-bar');
+      bar.setAttribute('aria-hidden', 'true');
+      for (let i = 1; i <= of; i++) bar.append(el('span', i <= n ? 'step step-done' : 'step'));
+      steps.append(el('p', 'steps-label', `PASSO ${String(n)} DI ${String(of)} · ${name}`), bar);
+      parts.push(steps);
+    }
+    page.replaceChildren(...parts, ...children);
+    h2.focus();
     const { updater } = input;
     if (updater === undefined || updatesShown) return;
     updatesShown = true;
@@ -162,34 +221,119 @@ export function renderFirstRun<S extends Store>(
     );
   }
   function errorLine(text = ''): HTMLParagraphElement {
-    const p = el('p', 'error', text);
+    const p = el('p', 'field-error', text);
     p.setAttribute('role', 'alert');
     return p;
+  }
+  function action(
+    label: string,
+    onClick: () => void,
+    kind: 'primary' | 'secondary' = 'secondary',
+  ): HTMLButtonElement {
+    const b = button(label, onClick);
+    b.className = `btn btn-${kind}`;
+    return b;
   }
   function link(label: string, onClick: () => void): HTMLButtonElement {
     const b = button(label, onClick);
     b.className = 'link';
     return b;
   }
-  function field(name: string, label: string): [HTMLLabelElement, HTMLInputElement] {
-    const box = el('label', 'field');
-    const input = el('input');
+  function actions(...buttons: HTMLElement[]): HTMLElement {
+    const row = el('div', 'first-run-actions');
+    row.append(...buttons);
+    return row;
+  }
+  /** A field with its label, its help and its error, which marks the input (REGOLE §4 «Campi»). */
+  function field(name: string, label: string, help?: string) {
+    const box = el('div', 'field');
+    const id = `first-run-${name}`;
+    const caption = el('label', 'field-label', `${label} *`);
+    caption.htmlFor = id;
+    const input = el('input', 'field-input');
+    input.id = id;
     input.name = name;
     input.type = 'text';
     input.maxLength = 200;
-    box.append(el('span', '', label), input);
-    return [box, input];
+    const error = el('p', 'field-error');
+    error.id = `${id}-error`;
+    box.append(caption, input);
+    const described = [error.id];
+    if (help !== undefined) {
+      const note = el('p', 'field-help', help);
+      note.id = `${id}-help`;
+      described.unshift(note.id);
+      box.append(note);
+    }
+    input.setAttribute('aria-describedby', described.join(' '));
+    box.append(error);
+    const say = (text: string): boolean => {
+      error.textContent = text;
+      if (text === '') input.removeAttribute('aria-invalid');
+      else input.setAttribute('aria-invalid', 'true');
+      return text !== '';
+    };
+    return { box, input, say };
+  }
+  /** The row of a folder (01a, 01b): where it is, and the button that opens the choice. */
+  function folderField(label: string, pickLabel: string, onPick: () => void, help?: string) {
+    const box = el('div', 'field');
+    const caption = el('p', 'field-label', label);
+    caption.id = 'first-run-folder';
+    const row = el('div', 'folder-row');
+    const icon = el('span', 'icon icon-folder');
+    icon.setAttribute('aria-hidden', 'true');
+    const path = el('span', 'folder-path', 'Nessuna cartella scelta');
+    const pick = action(pickLabel, onPick);
+    pick.classList.add('btn-small', 'folder-pick');
+    const error = el('p', 'field-error');
+    error.id = `${caption.id}-error`;
+    pick.setAttribute('aria-describedby', `${caption.id} ${error.id}`);
+    row.append(icon, path, pick);
+    box.append(caption, row);
+    if (help !== undefined) box.append(el('p', 'field-help', help));
+    box.append(error);
+    return {
+      box,
+      pick,
+      set(folder: string | undefined): void {
+        path.textContent = folder === undefined ? 'Nessuna cartella scelta' : shortPath(folder);
+        path.title = folder ?? '';
+      },
+      say(text: string): void {
+        error.textContent = text;
+      },
+    };
+  }
+  /** A band notice (REGOLE §4 «Avvisi», R417): the robin of its tone, or the «i» when neutral. */
+  function notice(
+    tone: 'ok' | 'neutral' | 'attention' | 'problem',
+    ...parts: HTMLElement[]
+  ): HTMLElement {
+    const box = el('section', `banner banner-${tone}`);
+    const mark = el('span', tone === 'neutral' ? 'icon icon-info' : `robin-${tone}`);
+    mark.setAttribute('aria-hidden', 'true');
+    const text = el('div', 'banner-text');
+    // The texts in the middle; the one button on the right.
+    text.append(...parts.filter((part) => !(part instanceof HTMLButtonElement)));
+    box.append(mark, text, ...parts.filter((part) => part instanceof HTMLButtonElement));
+    return box;
+  }
+  async function saveFolder(folder: string): Promise<void> {
+    if ((await load()).folder !== folder)
+      await saveMachineSettings(input.settings, { ...(await load()), folder });
   }
   function message(title: string, text: string): void {
     show(
       title,
+      {},
       el('p', '', text),
-      button("Scegli un'altra cartella", () => showJoin(), true),
+      actions(action("Scegli un'altra cartella", () => showJoin(), 'primary')),
     );
   }
   /**
    * The saved folder that does not answer at start (disk unplugged, moved; or an error reading
-   * it): «Riprova», and never «Crea gruppo» (recovery).
+   * it): «Riprova», and never «Crea il gruppo» (recovery).
    */
   function notFound(
     folder: string,
@@ -199,19 +343,22 @@ export function renderFirstRun<S extends Store>(
   ): void {
     const retry = (): void => open(folder, '', true);
     recovery = retry;
-    const again = button(
+    const again = action(
       'Riprova',
       () => {
         again.disabled = true;
         retry();
       },
-      true,
+      'primary',
     );
     show(
       title,
+      {},
       el('p', '', text),
-      again,
-      link("Scegli un'altra cartella", () => showJoin()),
+      actions(
+        action("Scegli un'altra cartella", () => showJoin()),
+        again,
+      ),
     );
   }
   /** `auto`: the saved folder at start, which opens the frame at once when nothing is to be asked. */
@@ -230,46 +377,68 @@ export function renderFirstRun<S extends Store>(
     });
   };
 
+  /** 01a: the names and the folder, then «Avanti» creates the group. */
   function showCreate(): void {
-    const [groupLabel, group] = field('group', 'Nome del gruppo');
-    const [meLabel, me] = field('me', 'Il tuo nome');
-    const error = errorLine();
-    const create = button('Crea gruppo', () => void run(), true);
+    const group = field('group', 'Nome del gruppo');
+    const me = field('me', 'Il tuo nome', 'Lo vedono gli altri nel registro delle modifiche.');
+    let folder: string | undefined;
+    const where = folderField(
+      'Cartella del gruppo *',
+      'Scegli',
+      () => {
+        input.pickFolder().then(
+          (picked) => {
+            if (picked === null) return;
+            // Refused before anything is read or written.
+            folder = isTooBroadFolder(picked) ? undefined : picked;
+            where.set(folder);
+            where.say(folder === undefined ? TOO_BROAD : '');
+          },
+          () => where.say(NO_PICKER),
+        );
+      },
+      'Scegli una cartella vuota dentro la cartella condivisa. Robin ci crea solo la sottocartella _app.',
+    );
+    const problem = errorLine();
+    const next = action('Avanti', () => void run(), 'primary');
+    next.classList.add('first-run-wide');
     async function run(): Promise<void> {
-      error.textContent = '';
-      const name = group.value.trim();
-      const userName = me.value.trim();
-      if (name === '' || userName === '') {
-        error.textContent = 'Scrivi il nome del gruppo e il tuo nome.';
+      problem.textContent = '';
+      const name = group.input.value.trim();
+      const userName = me.input.value.trim();
+      where.say(folder === undefined ? NO_FOLDER : '');
+      // Every field says what is wrong; the keyboard goes to the first of them.
+      const first = [
+        group.say(name === '' ? 'Scrivi il nome del gruppo.' : '') ? group.input : undefined,
+        me.say(userName === '' ? 'Scrivi il tuo nome.' : '') ? me.input : undefined,
+        folder === undefined ? where.pick : undefined,
+      ].find((x) => x !== undefined);
+      if (first !== undefined || folder === undefined) {
+        first?.focus();
         return;
       }
-      create.disabled = true;
+      const chosen = folder;
+      next.disabled = true;
       try {
-        const folder = await input.pickFolder();
-        if (folder === null) return;
-        if (isTooBroadFolder(folder)) {
-          error.textContent = TOO_BROAD;
-          return;
-        }
         const settings = await load();
         // The ids are fixed once and saved before any write, so a retry on the same folder resumes.
         const pending =
-          settings.pendingWorkspace?.folder === folder
+          settings.pendingWorkspace?.folder === chosen
             ? settings.pendingWorkspace
-            : { folder, workspaceId: input.newId(), userId: input.newId() };
+            : { folder: chosen, workspaceId: input.newId(), userId: input.newId() };
         await saveMachineSettings(input.settings, { ...settings, pendingWorkspace: pending });
         await createWorkspace(
-          input.openStore(folder),
+          input.openStore(chosen),
           { workspaceId: pending.workspaceId, name, user: { id: pending.userId, name: userName } },
           await input.seeds(),
           input.clock,
           input.newId,
         );
         // Read again: the updates switch may have been saved while the group was being created.
-        const done = { ...(await load()), folder, userId: pending.userId };
+        const done = { ...(await load()), folder: chosen, userId: pending.userId };
         delete done.pendingWorkspace;
         await saveMachineSettings(input.settings, done);
-        open(folder);
+        open(chosen);
       } catch (e) {
         if (e instanceof RangeError) {
           // Ruling: a refusal is not an interrupted creation, so its ids are dropped (the same
@@ -277,58 +446,173 @@ export function renderFirstRun<S extends Store>(
           const current = await load();
           delete current.pendingWorkspace;
           await saveMachineSettings(input.settings, current).catch(() => undefined);
-          error.textContent =
-            'Questa cartella contiene già dei dati di un gruppo. Per entrarci usa «Unisciti a un ' +
-            'gruppo»; per crearne uno nuovo scegli una cartella vuota.';
+          problem.textContent =
+            'Questa cartella contiene già dei dati di un gruppo. Per entrarci usa «Apri una ' +
+            'cartella di Robin»; per crearne uno nuovo scegli una cartella vuota.';
           return;
         }
-        error.textContent =
+        problem.textContent =
           'Non è stato possibile creare il gruppo. Se la cartella contiene già un gruppo, usa ' +
-          '«Unisciti a un gruppo»; altrimenti riprova con la stessa cartella: il lavoro fatto non si perde.';
+          '«Apri una cartella di Robin»; altrimenti riprova con la stessa cartella: il lavoro ' +
+          'fatto non si perde.';
       } finally {
-        create.disabled = false;
+        next.disabled = false;
       }
     }
+    const footer = el('p', 'first-run-footer', 'Hai già una cartella di Robin? ');
+    footer.append(link('Aprila', () => showJoin()));
     show(
-      'Crea gruppo',
-      el('p', '', 'Scegli una cartella vuota nella cartella condivisa (per esempio in Dropbox).'),
-      groupLabel,
-      meLabel,
-      error,
-      create,
-      link('Unisciti a un gruppo', () => showJoin()),
+      'Crea il gruppo',
+      { subtitle: 'Prima volta con Robin', step: [1, 5, 'GRUPPO E CARTELLA'] },
+      el(
+        'p',
+        '',
+        'Il gruppo è la cartella dove Robin salva tutto. Chi la condivide con te ne fa parte e vede gli stessi dati.',
+      ),
+      group.box,
+      me.box,
+      where.box,
+      el('p', 'field-help', '* Campo obbligatorio'),
+      problem,
+      next,
+      footer,
     );
   }
 
-  /** `back`: «Torna alla cartella di prima»; `create: false` leaves «Crea gruppo» out. */
-  function showJoin(
-    back = recovery ?? input.otherFolder?.onBack,
-    create = recovery === undefined,
-  ): void {
-    const error = errorLine();
-    const choose = button(
-      'Scegli la cartella del gruppo',
+  /**
+   * 01b: the folder is chosen and read here («Trovato il gruppo», or why it cannot be opened);
+   * «Avanti» opens it. `folder`: shown and read at once («Indietro» of «Chi sei?»).
+   */
+  function showJoin(folder?: string): void {
+    // «Indietro»: the folder of before (recovery, the Home), else the creation of a group.
+    const back = recovery ?? input.otherFolder?.onBack ?? showCreate;
+    let chosen: string | undefined;
+    let usable = false;
+    let turn = 0;
+    const notices = el('div', 'folder-notices');
+    notices.dataset.checks = '0';
+    const where = folderField('Cartella', 'Scegli', () => {
+      input.pickFolder().then(
+        (picked) => {
+          if (picked !== null) void check(picked);
+        },
+        () => where.say(NO_PICKER),
+      );
+    });
+    const next = action(
+      'Avanti',
       () => {
-        input.pickFolder().then(
-          (folder) => {
-            if (folder !== null) open(folder);
-          },
-          () => {
-            error.textContent = 'Non è stato possibile aprire la scelta della cartella.';
-          },
-        );
+        if (chosen === undefined) where.say(NO_FOLDER);
+        else open(chosen);
       },
-      true,
+      'primary',
     );
+    const sync = (): void => {
+      next.disabled = chosen !== undefined && !usable;
+      where.pick.textContent = chosen === undefined ? 'Scegli' : 'Cambia';
+    };
+    async function check(picked: string, note = ''): Promise<void> {
+      const mine = ++turn;
+      chosen = picked;
+      usable = false;
+      where.set(picked);
+      where.say('');
+      notices.replaceChildren();
+      notices.setAttribute('aria-busy', 'true');
+      sync();
+      const seen = await look(picked, note, (again) => void check(picked, again));
+      // A later choice wins over this reading.
+      if (mine !== turn) return;
+      usable = seen.usable;
+      where.say(seen.fieldError ?? '');
+      notices.replaceChildren(...seen.notices);
+      notices.removeAttribute('aria-busy');
+      notices.dataset.checks = String(Number(notices.dataset.checks) + 1);
+      sync();
+    }
+    const create = recovery === undefined && input.otherFolder !== undefined;
+    const footer = el('p', 'first-run-footer');
+    // From «Scegli un'altra cartella» of the Home a new group can still be made (plan 85).
+    if (create) footer.append(link('Crea il gruppo', showCreate));
     show(
-      'Unisciti a un gruppo',
-      el('p', '', 'Scegli la cartella condivisa che contiene già il gruppo.'),
-      error,
-      choose,
-      ...(create ? [link('Crea gruppo', showCreate)] : []),
-      // Nothing was changed yet: the folder of before is still the one saved.
-      ...(back === undefined ? [] : [link('Torna alla cartella di prima', back)]),
+      'Apri una cartella di Robin',
+      { subtitle: 'Ritrovi appartamenti, inquilini, bollette e storico', step: [1, 2, 'CARTELLA'] },
+      el(
+        'p',
+        '',
+        'Indica la cartella di Robin, anche se è condivisa su Dropbox. Robin la riconosce da sola.',
+      ),
+      where.box,
+      notices,
+      actions(action('Indietro', back), next),
+      ...(create ? [footer] : []),
     );
+    if (folder !== undefined) void check(folder);
+  }
+
+  /** What 01b says of a folder: whether «Avanti» can open it, and why not. Never throws. */
+  async function look(
+    folder: string,
+    note: string,
+    recheck: (note: string) => void,
+  ): Promise<{ usable: boolean; notices: HTMLElement[]; fieldError?: string }> {
+    if (isTooBroadFolder(folder)) return { usable: false, notices: [], fieldError: TOO_BROAD };
+    try {
+      const store = input.openStore(folder);
+      const assessment = await assessWorkspace(store, APP);
+      if (assessment.compat === 'invalid')
+        return {
+          usable: false,
+          notices: [
+            notice('problem', el('p', 'banner-title', readOnlyMessage('invalid-workspace'))),
+          ],
+        };
+      if (!keepSaved()) await saveFolder(folder);
+      const found = await foundNotice(store);
+      if (assessment.writable) return { usable: true, notices: found };
+      return {
+        usable: false,
+        notices: [...found, ...readOnlyNotices(store, assessment, note, recheck)],
+      };
+    } catch (error) {
+      const text =
+        error instanceof FileAccessError || error instanceof UnreadableRecordsError
+          ? error.message
+          : 'Non è stato possibile leggere la cartella.';
+      return { usable: false, notices: [notice('problem', el('p', 'banner-title', text))] };
+    }
+  }
+
+  /**
+   * «Trovato il gruppo «…»», with its apartments and tenants (`groupCounts`) and who changed it
+   * last (the people of «Impostazioni»). Nothing when the folder does not read that far.
+   */
+  async function foundNotice(store: Store): Promise<HTMLElement[]> {
+    try {
+      const group = await loadSettingsPage(store);
+      if (group.status !== 'loaded') return [];
+      const counts = await groupCounts(store);
+      let last: Person | undefined;
+      for (const person of group.people) {
+        if (person.lastAt !== undefined && person.lastAt > (last?.lastAt ?? '')) last = person;
+      }
+      const line = [
+        count(counts.apartments, 'appartamento', 'appartamenti'),
+        count(counts.tenants, 'inquilino', 'inquilini'),
+        ...(last?.lastAt === undefined
+          ? []
+          : [`aggiornato da ${last.name} il ${localTime(last.lastAt)}`]),
+      ].join(' · ');
+      return [
+        notice(
+          'ok',
+          el('p', 'banner-title', `Trovato il gruppo «${group.groupName}»`),
+          el('p', 'banner-detail', line),
+        ),
+      ];
+    } catch {
+      return [];
+    }
   }
 
   async function openFolder(folder: string, note: string, auto: boolean): Promise<void> {
@@ -346,65 +630,64 @@ export function renderFirstRun<S extends Store>(
       return;
     }
     const settings = await load();
-    const save = async (): Promise<void> => {
-      if (settings.folder !== folder)
-        await saveMachineSettings(input.settings, { ...(await load()), folder });
-    };
-    if (!keepSaved() || auto) await save();
+    if (!keepSaved() || auto) await saveFolder(folder);
     if (!assessment.writable) {
-      showReadOnly(folder, store, assessment, note);
+      show(
+        'Sola lettura',
+        {},
+        ...readOnlyNotices(store, assessment, note, (again) => open(folder, again)),
+        actions(action("Scegli un'altra cartella", () => showJoin())),
+      );
       return;
     }
     const users = await liveUsers(store);
     const me = users.find((u) => u.id === settings.userId);
     if (me === undefined) {
-      showWho(folder, store, users);
+      showWho(folder, store, users, await loadSettingsPage(store).catch(() => undefined));
       return;
     }
-    await save();
+    await saveFolder(folder);
     // No «Gruppo pronto»: the frame writes the presence from here on.
     if (auto) ready({ folder, userId: me.id, store });
     else showReady(folder, store, me.id, users);
   }
 
-  function showReadOnly(
-    folder: string,
+  /**
+   * One notice for each reason of a read-only folder, with the texts of `readOnlyMessage` (for the
+   * first start, R417 point 1) in the tone of the frame's banners, its files, and the one action
+   * the core allows; then «Ricontrolla». `after` reads the folder again, with what went wrong.
+   */
+  function readOnlyNotices(
     store: Store,
     assessment: WorkspaceAssessment,
     note: string,
-  ): void {
-    // Every reason with what to do and its files (paths relative to the folder: on screen only).
-    const reasons = assessment.reasons.map(({ code, paths }) => {
-      const box = el('div', 'reason');
-      box.append(el('p', '', readOnlyMessage(code)));
+    after: (note: string) => void,
+  ): HTMLElement[] {
+    const tone = (code: Parameters<typeof readOnlyTone>[0]): string =>
+      `btn btn-small btn-tone btn-tone-${readOnlyTone(code)}`;
+    const only = assessment.reasons.length === 1;
+    const banners = assessment.reasons.map(({ code, paths }) => {
+      const extra: HTMLElement[] = [];
+      // Every reason with what to do and its files (paths relative to the folder: on screen only).
       if (!paths.every((path) => path === '_app/workspace.json')) {
-        const list = el('ul');
+        const list = el('ul', 'banner-files');
         for (const path of paths) list.append(el('li', '', path));
-        box.append(list);
+        extra.push(list);
       }
-      return box;
-    });
-    const has = (code: string) => assessment.reasons.some((reason) => reason.code === code);
-    const actions: HTMLElement[] = [];
-    if (has('older-format') && assessment.reasons.length === 1) {
-      const raise = button(
-        'Aggiorna i dati della cartella',
-        () => {
+      if (code === 'older-format' && only) {
+        const raise = button('Aggiorna i dati della cartella', () => {
           raise.disabled = true;
           raiseDataFormat(store).then(
-            () => open(folder),
-            () => open(folder, 'Non è stato possibile aggiornare i dati della cartella.'),
+            () => after(''),
+            () => after('Non è stato possibile aggiornare i dati della cartella.'),
           );
-        },
-        true,
-      );
-      actions.push(raise);
-    }
-    if (has('diverged')) {
-      // Only a diverged record is repaired, and only when the user asks; the rest is reported.
-      const repair = button(
-        'Ripara',
-        () => {
+        });
+        raise.className = tone(code);
+        extra.push(raise);
+      }
+      if (code === 'diverged') {
+        // Only a diverged record is repaired, and only when the user asks; the rest is reported.
+        const repair = button('Ripara', () => {
           repair.disabled = true;
           void (async () => {
             let failed = '';
@@ -418,58 +701,89 @@ export function renderFirstRun<S extends Store>(
                   'ricontrolla; se resta, serve scegliere a mano.';
               }
             }
-            open(folder, failed);
+            after(failed);
           })();
-        },
-        true,
-      );
-      actions.push(repair);
-    }
-    show(
-      'Sola lettura',
-      ...reasons,
-      errorLine(note),
-      ...actions,
-      link('Ricontrolla', () => open(folder)),
-      link("Scegli un'altra cartella", () => showJoin()),
-    );
+        });
+        repair.className = tone(code);
+        extra.push(repair);
+      }
+      return notice(readOnlyTone(code), el('p', 'banner-message', readOnlyMessage(code)), ...extra);
+    });
+    const recheck = action('Ricontrolla', () => after(''));
+    recheck.classList.add('btn-small');
+    return [...banners, errorLine(note), recheck];
   }
 
-  function showWho(folder: string, store: Store, users: User[]): void {
-    const select = el('select');
-    select.setAttribute('aria-label', 'Utente');
-    for (const u of users) {
-      const o = el('option', '', u.name);
-      o.value = u.id;
-      select.append(o);
-    }
-    const fresh = el('option', '', 'Nuovo utente');
-    fresh.value = '';
-    select.append(fresh);
-    const [meLabel, me] = field('me', 'Il tuo nome');
-    const sync = () => {
-      meLabel.hidden = select.value !== '';
+  /** 01c: who is using this computer, among the people of the group, or someone new. */
+  function showWho(
+    folder: string,
+    store: Store,
+    users: User[],
+    group?: Awaited<ReturnType<typeof loadSettingsPage>>,
+  ): void {
+    const loaded = group?.status === 'loaded' ? group : undefined;
+    const people: Pick<Person, 'id' | 'name' | 'lastAt'>[] = loaded?.people ?? users;
+    const list = el('fieldset', 'people');
+    list.append(el('legend', 'visually-hidden', 'Chi sei?'));
+    const row = (value: string, ...parts: HTMLElement[]): HTMLLabelElement => {
+      const label = el('label', 'person');
+      const radio = el('input', 'visually-hidden');
+      radio.type = 'radio';
+      radio.name = 'who';
+      radio.value = value;
+      const tick = el('span', 'icon icon-check');
+      tick.setAttribute('aria-hidden', 'true');
+      label.append(radio, ...parts, tick);
+      return label;
     };
-    select.addEventListener('change', sync);
+    for (const person of people) {
+      const avatar = el('span', 'avatar', ([...person.name][0] ?? '').toLocaleUpperCase('it'));
+      avatar.setAttribute('aria-hidden', 'true');
+      const text = el('span', 'person-text');
+      // As «Persone del gruppo» of «Impostazioni» says it (settings.ts).
+      const last =
+        person.lastAt === undefined
+          ? 'nessuna modifica'
+          : `ultima modifica ${localTime(person.lastAt)}`;
+      text.append(el('span', 'person-name', person.name), el('span', 'person-last', last));
+      list.append(row(person.id, avatar, text));
+    }
+    const plus = el('span', 'person-plus', '+');
+    plus.setAttribute('aria-hidden', 'true');
+    const other = el('span', 'person-text');
+    other.append(el('span', 'person-name', "Sono un'altra persona"));
+    list.append(row('', plus, other));
+    const me = field('me', 'Il tuo nome');
+    const picked = (): string | undefined =>
+      list.querySelector<HTMLInputElement>('input:checked')?.value;
+    const sync = (): void => {
+      me.box.hidden = picked() !== '';
+    };
+    list.addEventListener('change', sync);
     sync();
-    const error = errorLine();
-    const go = button(
-      'Continua',
+    const problem = errorLine();
+    const go = action(
+      'Apri Robin',
       () => {
+        problem.textContent = '';
+        let userId = picked();
+        if (userId === undefined) {
+          // Robin never signs for someone by itself.
+          problem.textContent = 'Scegli chi sei.';
+          return;
+        }
+        if (userId === '' && me.say(me.input.value.trim() === '' ? 'Scrivi il tuo nome.' : '')) {
+          me.input.focus();
+          return;
+        }
         go.disabled = true;
         void (async () => {
-          error.textContent = '';
-          let userId = select.value;
           try {
             if (userId === '') {
-              if (me.value.trim() === '') {
-                error.textContent = 'Scrivi il tuo nome.';
-                return;
-              }
               userId = input.newId();
               await createUser(
                 store,
-                { id: userId, name: me.value.trim() },
+                { id: userId, name: me.input.value.trim() },
                 userId,
                 input.clock,
                 input.newId,
@@ -479,36 +793,53 @@ export function renderFirstRun<S extends Store>(
             await saveMachineSettings(input.settings, { ...(await load()), folder, userId });
             open(folder);
           } catch {
-            error.textContent = 'Non è stato possibile salvare.';
+            problem.textContent = 'Non è stato possibile salvare.';
           } finally {
             go.disabled = false;
           }
         })();
       },
-      true,
+      'primary',
     );
     show(
       'Chi sei?',
-      el('p', '', 'Scegli il tuo nome tra gli utenti del gruppo, o aggiungilo.'),
-      select,
-      meLabel,
-      error,
-      go,
+      {
+        ...(loaded === undefined ? {} : { subtitle: `Gruppo «${loaded.groupName}»` }),
+        step: [2, 2, 'CHI SEI'],
+      },
+      el(
+        'p',
+        '',
+        "Serve per firmare le modifiche nel registro. Non è un account e non c'è password.",
+      ),
+      list,
+      me.box,
+      problem,
+      actions(
+        action('Indietro', () => showJoin(folder)),
+        go,
+      ),
     );
   }
 
   function showReady(folder: string, store: S, userId: string, users: User[]): void {
-    const continueButton = button(
+    const continueButton = action(
       'Continua',
       () => {
         continueButton.disabled = true;
         ready({ folder, userId, store });
       },
-      true,
+      'primary',
     );
     const notice = el('p', 'presence');
     notice.setAttribute('role', 'status');
-    show('Gruppo pronto', el('p', '', 'La cartella del gruppo è aperta.'), notice, continueButton);
+    show(
+      'Gruppo pronto',
+      {},
+      el('p', '', 'La cartella del gruppo è aperta.'),
+      notice,
+      actions(continueButton),
+    );
     const names = new Map(users.map((u) => [u.id, u.name]));
     const cancel = startPresence({
       store,
@@ -531,17 +862,17 @@ export function renderFirstRun<S extends Store>(
     };
   }
 
-  if (input.otherFolder !== undefined) showJoin();
-  else {
-    void load().then((s) => {
-      if (s.folder === undefined) {
-        showCreate();
-        return;
-      }
+  void load().then((s) => {
+    theme.set(s.theme ?? 'light');
+    if (input.otherFolder !== undefined) showJoin();
+    else if (s.folder === undefined) {
+      if (input.mode === 'join') showJoin();
+      else showCreate();
+    } else {
       // No screen while the saved folder is read: the frame comes next, most of the times.
       page.replaceChildren(el('p', 'opening', 'Apro la cartella…'));
       open(s.folder, '', true);
-    });
-  }
+    }
+  });
   return { stop: () => stopPresence() };
 }

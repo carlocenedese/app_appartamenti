@@ -85,13 +85,31 @@ export function noteLaunch(settings: SettingsBackend): Promise<boolean> {
   let first = firstLaunches.get(settings);
   if (first === undefined) {
     // A file that cannot be asked about counts as missing: no network.
-    first = settings.exists().then(
-      (there) => !there,
-      () => true,
-    );
+    first = settings
+      .exists()
+      .then(
+        (there) => !there,
+        () => true,
+      )
+      .then((missing) => {
+        // A reload of the window («Scegli un'altra cartella» of the Home) is the same launch: the
+        // mark lives in the window's session, which ends when the app closes (R3-M1).
+        if (missing) session((s) => s.setItem(FIRST_LAUNCH, '1'));
+        return missing || session((s) => s.getItem(FIRST_LAUNCH) === '1') === true;
+      });
     firstLaunches.set(settings, first);
   }
   return first;
+}
+
+const FIRST_LAUNCH = 'robin-primissimo-avvio';
+/** `use` on the window's `sessionStorage`; `undefined` where there is none or it refuses. */
+function session<T>(use: (storage: Storage) => T): T | undefined {
+  try {
+    return use(sessionStorage);
+  } catch {
+    return undefined;
+  }
 }
 
 /**

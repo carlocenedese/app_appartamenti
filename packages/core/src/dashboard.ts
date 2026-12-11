@@ -29,6 +29,7 @@ import {
   MovementClassSchema,
   PaymentSchema,
   TenancySchema,
+  TenantSchema,
   TransferSchema,
 } from './model';
 import type { Cents } from './money';
@@ -112,6 +113,14 @@ async function currentSettlements(
     (a, b) =>
       compareText(a.apartmentId, b.apartmentId) || compareText(a.periodLabel, b.periodLabel),
   );
+}
+
+/** How many live apartments and tenants the group has (plan 97: «Trovato il gruppo» of the first start). */
+export async function groupCounts(store: Store): Promise<{ apartments: number; tenants: number }> {
+  return {
+    apartments: (await loadAll(store, 'apartment', ApartmentSchema)).records.length,
+    tenants: (await loadAll(store, 'tenant', TenantSchema)).records.length,
+  };
 }
 
 /**

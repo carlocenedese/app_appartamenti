@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createUser, createWorkspace, liveUsers, repairDiverged } from '@bollette/core';
+import { createUser, createWorkspace, liveUsers, recordPath, repairDiverged } from '@bollette/core';
+import { localTime } from '../src/folder-status';
 import { renderFirstRun, startPresence } from '../src/first-run';
 import type { FirstRunInput } from '../src/first-run';
 import type { MachineSettings, SettingsBackend } from '../src/machine-settings';
@@ -76,28 +77,68 @@ beforeEach(() => {
   ticks.length = 0;
   stop.mockReset();
   vi.mocked(repairDiverged).mockClear();
+  // A new window for each test: the very first launch is not carried over (R3-M1), nor the theme.
+  sessionStorage.clear();
+  delete document.documentElement.dataset.theme;
   root = document.createElement('div');
 });
 
 const heading = () => root.querySelector('h2')?.textContent;
-const primaries = () => root.querySelectorAll('button.primary');
+const primaries = () => root.querySelectorAll('button.btn-primary');
 const primary = () => primaries()[0] as HTMLButtonElement;
 const buttonNamed = (text: string) =>
   [...root.querySelectorAll('button')].find((b) => b.textContent === text) as HTMLButtonElement;
+const texts = (selector: string) =>
+  [...root.querySelectorAll(selector)].map((node) => node.textContent ?? '');
+/** Every message under a field or a form, in the order of the screen. */
+const errors = () => texts('.field-error').filter(Boolean).join(' ');
+const folderShown = () => root.querySelector('.folder-path')?.textContent;
+const found = () => root.querySelector('.banner-ok')?.textContent ?? '';
 function type(name: string, text: string): void {
   const field = root.querySelector(`input[name="${name}"]`) as HTMLInputElement;
   field.value = text;
   field.dispatchEvent(new Event('input', { bubbles: true }));
 }
 const screen = (title: string) => vi.waitFor(() => expect(heading()).toBe(title));
+const CREATE = 'Crea il gruppo';
+const JOIN = 'Apri una cartella di Robin';
+
+/** 01a with its two names and the folder chosen with «Scegli». */
+async function fillCreate(): Promise<void> {
+  await screen(CREATE);
+  type('group', 'Casa al mare');
+  type('me', 'Mario');
+  buttonNamed('Scegli').click();
+  await vi.waitFor(() => expect(folderShown()).not.toBe('Nessuna cartella scelta'));
+}
+/** «Scegli» or «Cambia» of 01b, then what Robin says of the folder (each reading is counted). */
+async function pickJoin(label: 'Scegli' | 'Cambia' = 'Scegli'): Promise<void> {
+  const checks = () =>
+    Number((root.querySelector('.folder-notices') as HTMLElement).dataset.checks);
+  const before = checks();
+  buttonNamed(label).click();
+  await vi.waitFor(() => expect(checks()).toBe(before + 1));
+}
+/** One of the people of 01c, or `''`: «Sono un'altra persona». */
+function choose(id: string): void {
+  const radio = root.querySelector(`input[name="who"][value="${id}"]`) as HTMLInputElement;
+  radio.click();
+  // happy-dom checks the radio on a click but sends no «change», which a browser does.
+  radio.dispatchEvent(new Event('change', { bubbles: true }));
+}
+/** On 01b the first start never offers the creation of a group, by any button. */
+function noCreate(): void {
+  expect(heading()).toBe(JOIN);
+  expect(buttonNamed('Aprila')).toBeUndefined();
+  expect(buttonNamed(CREATE)).toBeUndefined();
+  expect(buttonNamed('Indietro')).toBeDefined();
+}
 
 /** «Chi sei?» → Mario → «Gruppo pronto»: the saved user alone would open the frame at once. */
 async function chooseMario(): Promise<void> {
   await screen('Chi sei?');
-  const select = root.querySelector('select') as HTMLSelectElement;
-  select.value = 'u-1';
-  select.dispatchEvent(new Event('change'));
-  primary().click();
+  choose('u-1');
+  buttonNamed('Apri Robin').click();
   await screen('Gruppo pronto');
 }
 
@@ -114,12 +155,84 @@ async function existingGroup(machine: MachineSettings = { folder: ROOT, userId: 
   saved = JSON.stringify(machine);
 }
 
-describe('renderFirstRun: «Crea gruppo»', () => {
-  it('saves pendingWorkspace before writing and reuses its ids on a retry with the same folder', async () => {
+describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
+  it('shows the texts of Figma: steps bar, fields with their help, «Scegli», «Avanti», «Aprila»', async () => {
     renderFirstRun(root, input());
-    await screen('Crea gruppo');
+    await screen(CREATE);
+    expect(texts('.first-run-subtitle')).toEqual(['Prima volta con Robin']);
+    expect(texts('.steps-label')).toEqual(['PASSO 1 DI 5 · GRUPPO E CARTELLA']);
+    expect(root.querySelectorAll('.step')).toHaveLength(5);
+    expect(root.querySelectorAll('.step-done')).toHaveLength(1);
+    expect(root.textContent).toContain(
+      'Il gruppo è la cartella dove Robin salva tutto. Chi la condivide con te ne fa parte e vede gli stessi dati.',
+    );
+    expect(texts('.field-label')).toEqual([
+      'Nome del gruppo *',
+      'Il tuo nome *',
+      'Cartella del gruppo *',
+    ]);
+    expect(texts('.field-help')).toEqual([
+      'Lo vedono gli altri nel registro delle modifiche.',
+      'Scegli una cartella vuota dentro la cartella condivisa. Robin ci crea solo la sottocartella _app.',
+      '* Campo obbligatorio',
+    ]);
+    expect(folderShown()).toBe('Nessuna cartella scelta');
+    expect(texts('button')).toEqual(['Scegli', 'Avanti', 'Aprila']);
+    expect(texts('.first-run-footer')).toEqual(['Hai già una cartella di Robin? Aprila']);
+    expect(document.documentElement.dataset.theme).toBe('light');
+  });
+
+  it('«Avanti» with nothing filled: an error under each field, nothing asked or written', async () => {
+    const pickFolder = vi.fn(() => Promise.resolve(ROOT));
+    renderFirstRun(root, input({ pickFolder }));
+    await screen(CREATE);
+    buttonNamed('Avanti').click();
+    await vi.waitFor(() => expect(errors()).not.toBe(''));
+    expect(texts('.field-error')).toEqual([
+      'Scrivi il nome del gruppo.',
+      'Scrivi il tuo nome.',
+      'Scegli la cartella del gruppo.',
+      '',
+    ]);
+    expect(root.querySelector('input[name="group"]')?.getAttribute('aria-invalid')).toBe('true');
+    expect(pickFolder).not.toHaveBeenCalled();
+    expect(saved).toBeUndefined();
+    // The names typed, still no folder: only its error is left.
     type('group', 'Casa al mare');
     type('me', 'Mario');
+    buttonNamed('Avanti').click();
+    expect(texts('.field-error')).toEqual(['', '', 'Scegli la cartella del gruppo.', '']);
+    expect(root.querySelector('input[name="group"]')?.hasAttribute('aria-invalid')).toBe(false);
+    expect(saved).toBeUndefined();
+  });
+
+  it('the folder is chosen with «Scegli» before «Avanti», and shown in its row', async () => {
+    const pickFolder = vi.fn(() => Promise.resolve(ROOT));
+    renderFirstRun(root, input({ pickFolder }));
+    await fillCreate();
+    expect(pickFolder).toHaveBeenCalledOnce();
+    expect(folderShown()).toBe('Dropbox › Gruppo');
+    // Choosing writes nothing: the group is made by «Avanti».
+    expect(fs.names(ROOT)).toEqual([]);
+    buttonNamed('Avanti').click();
+    await screen('Gruppo pronto');
+    expect(pickFolder).toHaveBeenCalledOnce();
+  });
+
+  it('a double click on «Avanti» makes one group with one user', async () => {
+    renderFirstRun(root, input());
+    await fillCreate();
+    const next = buttonNamed('Avanti');
+    next.click();
+    next.click();
+    await screen('Gruppo pronto');
+    expect((await liveUsers(store)).map((u) => u.id)).toEqual(['id-1']);
+    expect(JSON.parse(await fs.readText(`${ROOT}/_app/workspace.json`)).workspaceId).toBe('id-0');
+  });
+
+  it('saves pendingWorkspace before writing and reuses its ids on a retry with the same folder', async () => {
+    renderFirstRun(root, input());
+    await fillCreate();
 
     let pendingAtFirstWrite: unknown;
     const write = store.writeJsonAtomic.bind(store);
@@ -129,7 +242,7 @@ describe('renderFirstRun: «Crea gruppo»', () => {
     };
     store.failOn = '_app/workspace.json';
     primary().click();
-    await vi.waitFor(() => expect(root.querySelector('.error')?.textContent).not.toBe(''));
+    await vi.waitFor(() => expect(errors()).not.toBe(''));
     const pending = settings().pendingWorkspace;
     expect(pending).toEqual({ folder: ROOT, workspaceId: 'id-0', userId: 'id-1' });
     expect(pendingAtFirstWrite).toEqual(pending);
@@ -154,13 +267,10 @@ describe('renderFirstRun: «Crea gruppo»', () => {
       () => `z-${String(n++)}`,
     );
     renderFirstRun(root, input());
-    await screen('Crea gruppo');
-    type('group', 'Casa al mare');
-    type('me', 'Mario');
+    await fillCreate();
     primary().click();
-    await vi.waitFor(() =>
-      expect(root.querySelector('.error')?.textContent).toContain('già dei dati'),
-    );
+    await vi.waitFor(() => expect(errors()).toContain('già dei dati'));
+    expect(errors()).toContain('«Apri una cartella di Robin»');
     expect(fs.names(`${ROOT}/_app`)).not.toContain('workspace.json');
     expect((await liveUsers(store)).map((u) => u.id)).toEqual(['u-9']);
     expect(settings().pendingWorkspace).toBeUndefined();
@@ -168,13 +278,14 @@ describe('renderFirstRun: «Crea gruppo»', () => {
 
   it('refuses a home folder or a root before writing anything', async () => {
     renderFirstRun(root, input({ pickFolder: () => Promise.resolve('/Users/user2') }));
-    await screen('Crea gruppo');
+    await screen(CREATE);
     type('group', 'Casa al mare');
     type('me', 'Mario');
+    buttonNamed('Scegli').click();
+    await vi.waitFor(() => expect(errors()).toContain('troppo ampia'));
+    expect(folderShown()).toBe('Nessuna cartella scelta');
     primary().click();
-    await vi.waitFor(() =>
-      expect(root.querySelector('.error')?.textContent).toContain('troppo ampia'),
-    );
+    await vi.waitFor(() => expect(errors()).toContain('Scegli la cartella del gruppo.'));
     expect(saved).toBeUndefined();
   });
 
@@ -183,40 +294,168 @@ describe('renderFirstRun: «Crea gruppo»', () => {
       pendingWorkspace: { folder: '/Dropbox/Altro', workspaceId: 'old-ws', userId: 'old-u' },
     });
     renderFirstRun(root, input());
-    await screen('Crea gruppo');
-    type('group', 'Casa al mare');
-    type('me', 'Mario');
+    await fillCreate();
     primary().click();
     await screen('Gruppo pronto');
     expect(settings().userId).not.toBe('old-u');
     expect((await liveUsers(store)).map((u) => u.id)).toEqual([settings().userId]);
   });
 
-  it('switches to «Unisciti a un gruppo» and back', async () => {
+  it('«Aprila» goes to «Apri una cartella di Robin», and «Indietro» back', async () => {
     renderFirstRun(root, input());
-    await screen('Crea gruppo');
-    buttonNamed('Unisciti a un gruppo').click();
-    await screen('Unisciti a un gruppo');
+    await screen(CREATE);
+    buttonNamed('Aprila').click();
+    await screen(JOIN);
     expect(primaries()).toHaveLength(1);
-    buttonNamed('Crea gruppo').click();
-    await screen('Crea gruppo');
+    buttonNamed('Indietro').click();
+    await screen(CREATE);
     expect(primaries()).toHaveLength(1);
   });
 
   it('joins a valid group folder and asks who the user is', async () => {
     await existingGroup({});
     renderFirstRun(root, input());
-    await screen('Crea gruppo');
-    buttonNamed('Unisciti a un gruppo').click();
-    await screen('Unisciti a un gruppo');
-    primary().click();
+    await screen(CREATE);
+    buttonNamed('Aprila').click();
+    await screen(JOIN);
+    await pickJoin();
+    buttonNamed('Avanti').click();
     await screen('Chi sei?');
     expect(settings().folder).toBe(ROOT);
+  });
+
+  it('starts on «Apri una cartella di Robin» when the welcome says so (mode join)', async () => {
+    renderFirstRun(root, input({ mode: 'join' }));
+    await screen(JOIN);
+  });
+
+  it('applies the theme of this computer, dark included', async () => {
+    saved = JSON.stringify({ theme: 'dark' });
+    renderFirstRun(root, input());
+    await screen(CREATE);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+});
+
+describe('renderFirstRun: «Apri una cartella di Robin» (01b)', () => {
+  it('shows the texts of Figma and the green notice with the counts of the core', async () => {
+    await existingGroup({});
+    const put = (kind: string, record: Record<string, unknown> & { id: string }) => {
+      fs.put(`${ROOT}/${recordPath(kind, record.id)}`, JSON.stringify(record));
+    };
+    put('apartment', {
+      id: 'apt-1',
+      v: 1,
+      rev: 1,
+      name: 'Appartamento A',
+      locatore: 'user1',
+      posti: 2,
+      annualitaStart: { month: 10, day: 1 },
+    });
+    put('tenant', { id: 't-1', v: 1, rev: 1, name: 'Inquilino Uno' });
+    put('tenant', { id: 't-2', v: 1, rev: 1, name: 'Inquilino Due' });
+    const pickFolder = vi.fn(() => Promise.resolve(ROOT));
+    renderFirstRun(root, input({ mode: 'join', pickFolder }));
+    await screen(JOIN);
+    expect(texts('.first-run-subtitle')).toEqual([
+      'Ritrovi appartamenti, inquilini, bollette e storico',
+    ]);
+    expect(texts('.steps-label')).toEqual(['PASSO 1 DI 2 · CARTELLA']);
+    expect(root.querySelectorAll('.step')).toHaveLength(2);
+    expect(root.textContent).toContain(
+      'Indica la cartella di Robin, anche se è condivisa su Dropbox. Robin la riconosce da sola.',
+    );
+    expect(texts('.field-label')).toEqual(['Cartella']);
+    expect(texts('button')).toEqual(['Scegli', 'Indietro', 'Avanti']);
+    // «Avanti» before a folder: the same message as on 01a.
+    buttonNamed('Avanti').click();
+    expect(errors()).toBe('Scegli la cartella del gruppo.');
+
+    await pickJoin();
+    expect(folderShown()).toBe('Dropbox › Gruppo');
+    expect(texts('.banner-ok .banner-title')).toEqual(['Trovato il gruppo «Gruppo»']);
+    expect(texts('.banner-ok .banner-detail')).toEqual([
+      `1 appartamento · 2 inquilini · aggiornato da Mario il ${localTime(NOW)}`,
+    ]);
+    expect(errors()).toBe('');
+    // «Cambia» opens the choice again.
+    expect(texts('button')).toEqual(['Cambia', 'Indietro', 'Avanti']);
+    await pickJoin('Cambia');
+    expect(pickFolder).toHaveBeenCalledTimes(2);
+    expect(found()).toContain('Trovato il gruppo «Gruppo»');
+  });
+
+  it('a read-only folder: the group found, its notices in the tones of R417, no «Avanti»', async () => {
+    await existingGroup({});
+    const copy = '_app/dati/user/u-1 (Copia in conflitto di PC 2026-11-18).json';
+    fs.put(`${ROOT}/${copy}`, await fs.readText(`${ROOT}/_app/dati/user/u-1.json`));
+    renderFirstRun(root, input({ mode: 'join' }));
+    await screen(JOIN);
+    await pickJoin();
+    expect(root.querySelector('.banner-problem .robin-problem')).not.toBeNull();
+    expect(texts('.banner-problem')[0]).toContain('copie in conflitto');
+    expect(root.textContent).toContain(copy);
+    expect(buttonNamed('Avanti').disabled).toBe(true);
+    expect(buttonNamed('Ricontrolla')).toBeDefined();
+    // The copy moved away: «Ricontrolla» reads again and «Avanti» goes on.
+    fs.files.delete(`${ROOT}/${copy}`);
+    const before = Number((root.querySelector('.folder-notices') as HTMLElement).dataset.checks);
+    buttonNamed('Ricontrolla').click();
+    await vi.waitFor(() =>
+      expect(
+        Number((root.querySelector('.folder-notices') as HTMLElement).dataset.checks),
+      ).toBeGreaterThan(before),
+    );
+    expect(root.querySelector('.banner-problem')).toBeNull();
+    expect(buttonNamed('Avanti').disabled).toBe(false);
+  });
+
+  it('from another folder of the Home, «Crea il gruppo» stays reachable', async () => {
+    await existingGroup();
+    renderFirstRun(root, input({ otherFolder: { onBack: vi.fn() } }));
+    await screen(JOIN);
+    buttonNamed(CREATE).click();
+    await screen(CREATE);
+  });
+});
+
+describe('renderFirstRun: «Chi sei?» (01c)', () => {
+  it('shows the people with their last change, one chosen with the tick, and «Indietro» to 01b', async () => {
+    await existingGroup({ folder: ROOT, userId: 'u-gone' });
+    renderFirstRun(root, input());
+    await screen('Chi sei?');
+    expect(texts('.first-run-subtitle')).toEqual(['Gruppo «Gruppo»']);
+    expect(texts('.steps-label')).toEqual(['PASSO 2 DI 2 · CHI SEI']);
+    expect(root.querySelectorAll('.step-done')).toHaveLength(2);
+    expect(root.textContent).toContain(
+      "Serve per firmare le modifiche nel registro. Non è un account e non c'è password.",
+    );
+    expect(texts('.person-name')).toEqual(['Mario', "Sono un'altra persona"]);
+    expect(texts('.person-last')).toEqual([`ultima modifica ${localTime(NOW)}`]);
+    expect(texts('.avatar')).toEqual(['M']);
+    expect(texts('button')).toEqual(['Indietro', 'Apri Robin']);
+    // The name field only for another person.
+    const name = () => root.querySelector('input[name="me"]')?.closest('.field') as HTMLElement;
+    expect(name().hidden).toBe(true);
+    // Nobody chosen yet: Robin never signs for someone by itself.
+    buttonNamed('Apri Robin').click();
+    expect(errors()).toBe('Scegli chi sei.');
+    choose('');
+    expect(name().hidden).toBe(false);
+    expect(texts('.field-label')).toEqual(['Il tuo nome *']);
+    buttonNamed('Apri Robin').click();
+    await vi.waitFor(() => expect(errors()).toBe('Scrivi il tuo nome.'));
+    choose('u-1');
+    expect(root.querySelector('.person:has(:checked) .person-name')?.textContent).toBe('Mario');
+    buttonNamed('Indietro').click();
+    await screen(JOIN);
+    await vi.waitFor(() => expect(found()).toContain('Trovato il gruppo «Gruppo»'));
+    expect(folderShown()).toBe('Dropbox › Gruppo');
   });
 });
 
 describe('renderFirstRun: another folder (plan 85)', () => {
-  it('«Torna alla cartella di prima» after a read-only folder: the folder of before, checked again', async () => {
+  it('«Indietro» after a read-only folder: the folder of before, checked again', async () => {
     await existingGroup();
     const B = '/Dropbox/Copia';
     fs.dirs.add(B);
@@ -237,14 +476,15 @@ describe('renderFirstRun: another folder (plan 85)', () => {
       root,
       input({ otherFolder: { onBack }, openStore, pickFolder: () => Promise.resolve(B) }),
     );
-    await screen('Unisciti a un gruppo');
-    primary().click();
-    await screen('Sola lettura');
+    await screen(JOIN);
+    await pickJoin();
+    expect(root.textContent).toContain('copie in conflitto');
+    expect(buttonNamed('Avanti').disabled).toBe(true);
     // Not saved: B did not open writable with a known user.
     expect(settings().folder).toBe(ROOT);
-    buttonNamed("Scegli un'altra cartella").click();
-    await screen('Unisciti a un gruppo');
-    buttonNamed('Torna alla cartella di prima').click();
+    await pickJoin('Cambia');
+    expect(heading()).toBe(JOIN);
+    buttonNamed('Indietro').click();
     expect(onBack).toHaveBeenCalledOnce();
     // What main.ts does on «Torna»: the first start again, which checks the saved folder.
     const onReady = vi.fn();
@@ -272,26 +512,28 @@ describe('renderFirstRun: another folder (plan 85)', () => {
       folder === ROOT ? store : new TauriStore(folder, fs),
     );
     renderFirstRun(root, input({ otherFolder: { onBack }, pickFolder, openStore }));
-    await screen('Unisciti a un gruppo');
+    await screen(JOIN);
     expect(openStore).not.toHaveBeenCalled();
     // Cancelled: the folder of before stays.
-    primary().click();
+    buttonNamed('Scegli').click();
     await vi.waitFor(() => expect(pickFolder).toHaveBeenCalledOnce());
-    expect(heading()).toBe('Unisciti a un gruppo');
+    expect(heading()).toBe(JOIN);
+    expect(folderShown()).toBe('Nessuna cartella scelta');
     expect(settings().folder).toBe(ROOT);
-    buttonNamed('Torna alla cartella di prima').click();
+    buttonNamed('Indietro').click();
     expect(onBack).toHaveBeenCalledOnce();
     expect(settings().folder).toBe(ROOT);
     // Another group folder: saved once it opens.
     pickFolder.mockResolvedValueOnce(OTHER);
-    primary().click();
+    await pickJoin();
+    expect(found()).toContain('Trovato il gruppo «Altro»');
+    expect(settings().folder).toBe(ROOT);
+    buttonNamed('Avanti').click();
     await screen('Chi sei?');
     // Saved only once it opens with a user of its own.
     expect(settings().folder).toBe(ROOT);
-    const select = root.querySelector('select') as HTMLSelectElement;
-    select.value = 'u-2';
-    select.dispatchEvent(new Event('change'));
-    primary().click();
+    choose('u-2');
+    buttonNamed('Apri Robin').click();
     await screen('Gruppo pronto');
     expect(settings()).toMatchObject({ folder: OTHER, userId: 'u-2' });
   });
@@ -311,7 +553,7 @@ describe('renderFirstRun: opening a folder', () => {
     expect(fs.names(`${ROOT}/_app`)).not.toContain('presenza');
   });
 
-  it('the saved folder that is not there: «Non trovo la cartella di Robin», «Riprova», never «Crea gruppo»', async () => {
+  it('the saved folder that is not there: «Non trovo la cartella di Robin», «Riprova», never «Crea il gruppo»', async () => {
     saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
     const onReady = vi.fn();
     renderFirstRun(root, input({ onReady }));
@@ -319,9 +561,9 @@ describe('renderFirstRun: opening a folder', () => {
     expect(primary().textContent).toBe('Riprova');
     expect(fs.names(ROOT)).toEqual([]);
     buttonNamed("Scegli un'altra cartella").click();
-    await screen('Unisciti a un gruppo');
-    expect(buttonNamed('Crea gruppo')).toBeUndefined();
-    buttonNamed('Torna alla cartella di prima').click();
+    await screen(JOIN);
+    noCreate();
+    buttonNamed('Indietro').click();
     await screen('Non trovo la cartella di Robin');
     // The disk is back: «Riprova» opens it.
     await existingGroup();
@@ -329,7 +571,7 @@ describe('renderFirstRun: opening a folder', () => {
     await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
   });
 
-  it('from «Non trovo», no path reaches «Crea gruppo», and the saved folder stays until another opens', async () => {
+  it('from «Non trovo», no path reaches «Crea il gruppo», and the saved folder stays until another opens', async () => {
     saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
     const EMPTY = '/Dropbox/Vuota';
     fs.dirs.add(EMPTY);
@@ -350,28 +592,23 @@ describe('renderFirstRun: opening a folder', () => {
     const pickFolder = vi.fn<FirstRunInput['pickFolder']>(() => Promise.resolve(EMPTY));
     renderFirstRun(root, input({ pickFolder, openStore: (f) => new TauriStore(f, fs) }));
     await screen('Non trovo la cartella di Robin');
-    const noCreate = () => {
-      expect(buttonNamed('Crea gruppo')).toBeUndefined();
-      expect(buttonNamed('Torna alla cartella di prima')).toBeDefined();
-    };
     buttonNamed("Scegli un'altra cartella").click();
-    await screen('Unisciti a un gruppo');
+    await screen(JOIN);
     noCreate();
-    // A folder that is not a group, then its «Scegli un'altra cartella».
-    primary().click();
-    await screen('Cartella non valida');
-    buttonNamed("Scegli un'altra cartella").click();
-    await screen('Unisciti a un gruppo');
+    // A folder that is not a group: its notice, and «Cambia».
+    await pickJoin();
+    expect(texts('.banner-problem .banner-title')).toEqual([
+      'Questa cartella non contiene un gruppo valido.',
+    ]);
+    expect(buttonNamed('Avanti').disabled).toBe(true);
     noCreate();
-    // A read-only group, then its «Scegli un'altra cartella».
+    // A read-only group, chosen with «Cambia».
     pickFolder.mockResolvedValueOnce(B);
-    primary().click();
-    await screen('Sola lettura');
-    buttonNamed("Scegli un'altra cartella").click();
-    await screen('Unisciti a un gruppo');
+    await pickJoin('Cambia');
+    expect(root.textContent).toContain('copie in conflitto');
     noCreate();
     expect(settings().folder).toBe(ROOT);
-    buttonNamed('Torna alla cartella di prima').click();
+    buttonNamed('Indietro').click();
     await screen('Non trovo la cartella di Robin');
   });
 
@@ -393,18 +630,16 @@ describe('renderFirstRun: opening a folder', () => {
     saved = JSON.stringify({ folder: ROOT, userId: 'u-gone' });
     renderFirstRun(other, input({ onReady: ready }));
     await vi.waitFor(() => expect(other.querySelector('h2')?.textContent).toBe('Chi sei?'));
-    const select = other.querySelector('select') as HTMLSelectElement;
-    select.value = 'u-1';
-    select.dispatchEvent(new Event('change'));
-    (other.querySelector('button.primary') as HTMLButtonElement).click();
+    (other.querySelector('input[name="who"][value="u-1"]') as HTMLInputElement).click();
+    (other.querySelector('button.btn-primary') as HTMLButtonElement).click();
     await vi.waitFor(() => expect(other.querySelector('h2')?.textContent).toBe('Gruppo pronto'));
-    const go = other.querySelector('button.primary') as HTMLButtonElement;
+    const go = other.querySelector('button.btn-primary') as HTMLButtonElement;
     go.click();
     go.click();
     expect(ready).toHaveBeenCalledOnce();
   });
 
-  it('at start, an error of the app is not «Non trovo»: «Cartella non raggiungibile», with «Riprova» and no «Crea gruppo»', async () => {
+  it('at start, an error of the app is not «Non trovo»: «Cartella non raggiungibile», with «Riprova» and no «Crea il gruppo»', async () => {
     await existingGroup();
     const list = store.list.bind(store);
     store.list = () => Promise.reject(new Error('guasto'));
@@ -413,9 +648,9 @@ describe('renderFirstRun: opening a folder', () => {
     await screen('Cartella non raggiungibile');
     expect(primary().textContent).toBe('Riprova');
     buttonNamed("Scegli un'altra cartella").click();
-    await screen('Unisciti a un gruppo');
-    expect(buttonNamed('Crea gruppo')).toBeUndefined();
-    buttonNamed('Torna alla cartella di prima').click();
+    await screen(JOIN);
+    noCreate();
+    buttonNamed('Indietro').click();
     await screen('Cartella non raggiungibile');
     store.list = list;
     primary().click();
@@ -432,9 +667,7 @@ describe('renderFirstRun: opening a folder', () => {
   it('the very first launch (R286): no automatic check, even once the settings are written', async () => {
     const updater = { check: vi.fn(() => Promise.resolve(null)), restart: vi.fn() };
     renderFirstRun(root, input({ updater }));
-    await screen('Crea gruppo');
-    type('group', 'Casa al mare');
-    type('me', 'Mario');
+    await fillCreate();
     primary().click();
     await screen('Gruppo pronto');
     await vi.waitFor(() => expect(root.querySelector('.updates')).not.toBeNull());
@@ -448,7 +681,7 @@ describe('renderFirstRun: opening a folder', () => {
   it('a fresh install (no settings file): no updates panel, no call', async () => {
     const updater = { check: vi.fn(() => Promise.resolve(null)), restart: vi.fn() };
     renderFirstRun(root, input({ updater }));
-    await screen('Crea gruppo');
+    await screen(CREATE);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(root.querySelector('.updates')).toBeNull();
     expect(updater.check).not.toHaveBeenCalled();
@@ -503,13 +736,15 @@ describe('renderFirstRun: opening a folder', () => {
     renderFirstRun(root, input());
     await screen('Sola lettura');
     expect(root.textContent).toContain('sincronizzazione in corso o incompleta');
-    expect(primaries()).toHaveLength(1);
-    expect(primary().textContent).toBe('Ripara');
+    // R417: «Ripara» is the one button of its notice, in the tone of the notice.
+    expect(texts('.banner button')).toEqual(['Ripara']);
+    expect(root.querySelector('.banner-attention .robin-attention')).not.toBeNull();
+    expect(primaries()).toHaveLength(0);
     expect(root.querySelectorAll('input')).toHaveLength(0);
     expect(repairDiverged).not.toHaveBeenCalled();
     expect(fs.names(`${ROOT}/_app`)).not.toContain('presenza');
 
-    primary().click();
+    buttonNamed('Ripara').click();
     await screen('Gruppo pronto');
     expect(repairDiverged).toHaveBeenCalledTimes(1);
     expect(vi.mocked(repairDiverged).mock.calls[0]?.[1]).toBe('_app/dati/user/u-1.json');
@@ -528,11 +763,13 @@ describe('renderFirstRun: opening a folder', () => {
   it('a folder without a group: message and no write action', async () => {
     saved = JSON.stringify({ folder: '/Dropbox/Altro', userId: 'u-1' });
     renderFirstRun(root, input({ otherFolder: { onBack: vi.fn() } }));
-    await screen('Unisciti a un gruppo');
-    primary().click();
-    await screen('Cartella non valida');
-    expect(primaries()).toHaveLength(1);
-    expect(primary().textContent).toBe("Scegli un'altra cartella");
+    await screen(JOIN);
+    await pickJoin();
+    expect(texts('.banner-problem .banner-title')).toEqual([
+      'Questa cartella non contiene un gruppo valido.',
+    ]);
+    expect(found()).toBe('');
+    expect(buttonNamed('Avanti').disabled).toBe(true);
     expect(fs.names(ROOT)).toEqual([]);
   });
 
@@ -551,22 +788,18 @@ describe('renderFirstRun: opening a folder', () => {
     renderFirstRun(root, input());
     await screen('Chi sei?');
     expect(primaries()).toHaveLength(1);
-    const select = root.querySelector('select') as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual(['Mario', 'Nuovo utente']);
-    select.value = 'u-1';
-    select.dispatchEvent(new Event('change'));
+    expect(texts('.person-name')).toEqual(['Mario', "Sono un'altra persona"]);
+    choose('u-1');
     primary().click();
     await screen('Gruppo pronto');
     expect(settings().userId).toBe('u-1');
   });
 
-  it('a double click on «Continua» creates one user only', async () => {
+  it('a double click on «Apri Robin» creates one user only', async () => {
     await existingGroup({ folder: ROOT, userId: 'u-gone' });
     renderFirstRun(root, input());
     await screen('Chi sei?');
-    const select = root.querySelector('select') as HTMLSelectElement;
-    select.value = '';
-    select.dispatchEvent(new Event('change'));
+    choose('');
     type('me', 'Lucia');
     const go = primary();
     go.click();
@@ -605,9 +838,7 @@ describe('renderFirstRun: opening a folder', () => {
     await existingGroup({ folder: ROOT, userId: 'u-gone' });
     renderFirstRun(root, input());
     await screen('Chi sei?');
-    const select = root.querySelector('select') as HTMLSelectElement;
-    select.value = '';
-    select.dispatchEvent(new Event('change'));
+    choose('');
     type('me', 'Lucia');
     primary().click();
     await screen('Gruppo pronto');

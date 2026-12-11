@@ -246,7 +246,7 @@ function peopleCard(state: Ready): HTMLElement {
     el(
       'p',
       'setting-help',
-      'Per aggiungere una persona, condividi la cartella del gruppo: aprendo Robin sceglierà «Unisciti a un gruppo». Non servono password.',
+      'Per aggiungere una persona, condividi la cartella del gruppo: aprendo Robin sceglierà «Apri una cartella di Robin». Non servono password.',
     ),
   );
   return card;

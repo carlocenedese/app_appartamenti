@@ -47,7 +47,7 @@ export interface FolderStatusInput {
   toast: (text: string) => void;
 }
 
-type Tone = 'neutral' | 'attention' | 'problem';
+export type Tone = 'neutral' | 'attention' | 'problem';
 type Action = 'update-app' | 'raise' | 'repair' | 'choose' | 'recheck' | undefined;
 
 const files = (n: number): string => (n === 1 ? '1 file' : `${String(n)} file`);
@@ -128,6 +128,11 @@ const TEXTS: Record<
     action: 'repair',
   },
 };
+
+/** The tone of the banner of a reason (R417), also for the first start, which keeps its own texts. */
+export function readOnlyTone(code: ReadOnlyCode): Tone {
+  return TEXTS[code].tone;
+}
 
 const LABELS: Record<NonNullable<Action>, string> = {
   'update-app': 'Aggiorna',

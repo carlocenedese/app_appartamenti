@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { commitChange, isoDate, loadDashboard, recordPath, writeRecord } from '../src/index';
+import {
+  commitChange,
+  groupCounts,
+  isoDate,
+  loadDashboard,
+  recordPath,
+  writeRecord,
+} from '../src/index';
 import type { RecordKind } from '../src/index';
 import { fixtureRecords } from './helpers/excel-fixture';
 import type { StoreRecords } from './helpers/excel-fixture';
@@ -386,5 +393,18 @@ describe('F9 a: a stay without end past its contract (user1, 19 Nov 2026)', () =
       monthlyForfait: 3000,
     });
     expect(await count('2026-09-15')).toBe(1);
+  });
+});
+
+describe('groupCounts', () => {
+  it('counts the live apartments and tenants, not the deleted ones', async () => {
+    const s = await store();
+    const put = (kind: string, record: { id: string } & Record<string, unknown>) =>
+      s.writeJsonAtomic(recordPath(kind, record.id), record);
+    await put('tenant', { ...base, id: 't-1', name: 'Inquilino Uno' });
+    await put('tenant', { ...base, id: 't-2', name: 'Inquilino Due' });
+    await put('tenant', { ...base, id: 't-3', name: 'Inquilino Tre', deleted: true });
+    expect(await groupCounts(s)).toEqual({ apartments: 2, tenants: 2 });
+    expect(await groupCounts(new MemoryStore())).toEqual({ apartments: 0, tenants: 0 });
   });
 });

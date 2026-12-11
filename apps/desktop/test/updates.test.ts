@@ -57,6 +57,8 @@ const toggle = () => {
 };
 
 beforeEach(() => {
+  // A new window for each test: the mark of the very first launch is not carried over (R3-M1).
+  sessionStorage.clear();
   // The first start has written the settings file, without the switch.
   saved = '{}';
   close.mockReset().mockResolvedValue(undefined);
@@ -309,6 +311,32 @@ describe('checkAtLaunch', () => {
     click('Controlla ora');
     await flush();
     expect(updater.check).toHaveBeenCalledOnce();
+  });
+
+  it('a reload of the window in the very first launch checks nothing by itself either (R3-M1)', async () => {
+    let file: string | undefined;
+    const backend = (): SettingsBackend => ({
+      exists: () => Promise.resolve(file !== undefined),
+      readText: () =>
+        file === undefined ? Promise.reject(new Error('missing')) : Promise.resolve(file),
+      writeText: (text) => {
+        file = text;
+        return Promise.resolve();
+      },
+    });
+    expect(await noteLaunch(backend())).toBe(true);
+    file = '{}';
+    // «Scegli un'altra cartella» of the Home reloads the page: the modules start again, with a
+    // settings file that is there now. Still the same launch.
+    const reloaded = backend();
+    const updater = fakeUpdater({ version: '0.2.0', currentVersion: '0.1.0' });
+    expect(await noteLaunch(reloaded)).toBe(true);
+    expect(await checkAtLaunch(reloaded, updater)).toEqual({ kind: 'off' });
+    expect(updater.check).not.toHaveBeenCalled();
+    // A new launch (a new window): the file is there, the check runs.
+    sessionStorage.clear();
+    const next = backend();
+    expect(await noteLaunch(next)).toBe(false);
   });
 
   it('an error is no answer either: the next panel asks again', async () => {

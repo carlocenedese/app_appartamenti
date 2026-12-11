@@ -1,0 +1,266 @@
+/*
+ * First start (Figma 01a–01c, plan 97): a card centred on `neutri/fondo`, 440 wide inside its
+ * padding. The root is also `.shell`, so the components of the frame apply as they are (buttons
+ * in home.css, fields in review.css, band notices in folder-status.css); this sheet gives it its
+ * own layout and the parts only the first start has: the steps bar, the folder row, the people.
+ */
+.shell.first-run {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spazio-16);
+  height: auto;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: var(--spazio-32) var(--spazio-16);
+}
+.first-run-card,
+.first-run .updates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-16);
+  width: 440px;
+  padding: var(--spazio-32) var(--spazio-40);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-grande);
+  background: var(--neutri-superficie);
+}
+.first-run .opening {
+  color: var(--testo-secondario);
+}
+
+.first-run-head {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+.first-run-head .symbol {
+  width: 40px;
+  height: 40px;
+}
+.first-run-titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+/* The title takes the focus at each change of screen to lead the keyboard, as `main` does (R431). */
+.first-run h2:focus-visible {
+  outline: none;
+}
+.shell .first-run-subtitle {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-etichetta);
+}
+
+/* Steps bar: «PASSO x DI y · …» over one segment per step, the ones reached in indigo. */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-8);
+}
+.shell .steps-label {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-sovratitolo);
+  font-weight: var(--peso-forte);
+  letter-spacing: 0.6px;
+}
+.steps-bar {
+  display: flex;
+  gap: var(--spazio-4);
+}
+.step {
+  flex: 1;
+  height: 3px;
+  border-radius: var(--raggio-tondo);
+  background: var(--neutri-filo);
+}
+.step-done {
+  background: var(--accento-base);
+}
+
+/* The folder: where it is, and «Scegli» or «Cambia» on the right. */
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
+  padding: var(--spazio-8) var(--spazio-8) var(--spazio-8) var(--spazio-12);
+  border-radius: var(--raggio-medio);
+  background: var(--neutri-incavo);
+}
+.icon-folder {
+  --icon: url('./assets/folder.svg');
+  width: 16px;
+  height: 16px;
+  color: var(--testo-secondario);
+}
+.folder-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell .folder-pick {
+  background: var(--neutri-superficie);
+  color: var(--testo-primario);
+  box-shadow: var(--ombra-piccola);
+}
+.folder-notices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spazio-12);
+}
+.folder-notices:empty {
+  display: none;
+}
+.folder-notices .banner {
+  align-self: stretch;
+}
+.shell .banner-message {
+  font-size: var(--tipo-etichetta);
+  line-height: 1.4;
+}
+.first-run ul.banner-files {
+  margin: 0;
+  padding-left: var(--spazio-20);
+  overflow-wrap: anywhere;
+}
+
+/* «Chi sei?»: one row per person, the chosen one in indigo with the tick. */
+.people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-8);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+  min-height: var(--pulsante-altezza);
+  padding: var(--spazio-8) var(--spazio-12);
+  box-sizing: border-box;
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-medio);
+  cursor: pointer;
+}
+.person:hover {
+  border-color: var(--neutri-filo-forte);
+}
+.person:has(:checked) {
+  border-color: var(--accento-base);
+  background: var(--secondario-tenue);
+}
+.person:has(:focus-visible) {
+  outline: 2px solid var(--fuoco);
+  outline-offset: 2px;
+}
+.person .avatar {
+  width: 28px;
+  height: 28px;
+  background: var(--secondario-tenue);
+  font-size: var(--tipo-piccolo);
+}
+.person:has(:checked) .avatar {
+  background: var(--neutri-superficie);
+}
+.person-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.person-name {
+  font-size: var(--tipo-etichetta);
+  font-weight: var(--peso-forte);
+}
+.person-last {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}
+.person-plus {
+  width: 28px;
+  text-align: center;
+  color: var(--testo-collegamento);
+  font-size: var(--tipo-titolo-2);
+}
+.person:has(input[value='']) .person-name {
+  color: var(--testo-collegamento);
+  font-weight: var(--peso-normale);
+}
+.icon-check {
+  --icon: url('./assets/check.svg');
+  width: 16px;
+  height: 16px;
+  color: var(--accento-base);
+  visibility: hidden;
+}
+.person:has(:checked) .icon-check {
+  visibility: visible;
+}
+
+.first-run-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spazio-12);
+}
+.shell .first-run-wide {
+  width: 100%;
+}
+.shell .first-run-footer {
+  text-align: center;
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}
+.first-run-footer:empty,
+.first-run .presence:empty {
+  display: none;
+}
+.first-run .link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--testo-collegamento);
+  font: inherit;
+  cursor: pointer;
+}
+.first-run .link:hover {
+  text-decoration: underline;
+}
+
+/* The updates panel under the card: a card too, its plain buttons in the look of the frame's. */
+.shell.first-run .updates h2 {
+  font-size: var(--tipo-titolo-2);
+}
+.first-run .updates label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spazio-8);
+}
+.first-run .updates p:empty {
+  display: none;
+}
+.first-run .updates button {
+  height: var(--pulsante-altezza-piccolo);
+  margin-right: var(--spazio-8);
+  padding: 0 var(--spazio-16);
+  border: 0;
+  border-radius: var(--raggio-pulsante);
+  background: var(--secondario-tenue);
+  color: var(--testo-collegamento);
+  font: inherit;
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+.first-run .updates button.primary {
+  background: var(--accento-base);
+  color: var(--accento-su);
+}
+.first-run .updates button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
