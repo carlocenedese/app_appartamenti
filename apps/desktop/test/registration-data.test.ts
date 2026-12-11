@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ContractSchema, loadAll, readJournal, recordPath, saveContract } from '@bollette/core';
 import type { Cents, YearMonth } from '@bollette/core';
 import { createApartment } from '../src/apartment-new-data';
-import { registrationLines, saveRegistration } from '../src/registration-data';
+import { refusalText, registrationLines, saveRegistration } from '../src/registration-data';
 import { cachedText } from '../src/folder-files-data';
 import type { FileText, FileTextBackend } from '../src/file-text-tauri';
 import { openTrialFolder } from '../src/trial-folder';
@@ -261,6 +261,16 @@ describe('saveRegistration (plan 77)', () => {
     expect(after?.tenancyIds?.length).toBeGreaterThan(0);
     const last = (await readJournal(t.store)).operations.at(-1);
     expect(last?.summary).toBe('Contratto salvato.');
+  });
+
+  it('never shows the wording of the command line (R387, R529)', () => {
+    for (const reason of ['inconsistent-store', 'takeover-unlinked', 'swap-unlinked', 'nope']) {
+      expect(refusalText(reason)).not.toMatch(/pnpm|--|eseguire/);
+    }
+    expect(refusalText('inconsistent-store')).toBe(
+      'La cartella va controllata: per ora non si può scrivere.',
+    );
+    expect(refusalText('unknown-contract')).toBe('Rifiutato: contratto sconosciuto o cancellato.');
   });
 
   it('refuses an unknown contract in words', async () => {

@@ -348,3 +348,12 @@ describe('records the calculations cannot use (revisione 2026-11-18, point 4)', 
     ]);
   });
 });
+
+describe('readOnlyMessage of a record changed in two places (R529)', () => {
+  it('leads to the button of the first-start card, never to a command of the terminal', async () => {
+    const { readOnlyMessage } = await import('../src/index');
+    const text = readOnlyMessage('forked');
+    expect(text).not.toMatch(/pnpm|scegli-versione/);
+    expect(text).toContain('«Scegli la versione»');
+  });
+});

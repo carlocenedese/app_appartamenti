@@ -82,7 +82,7 @@ Sotto gli avvisi c'è sempre **Ricontrolla**: premilo dopo aver sistemato qualco
 | Dropbox ha creato delle copie in conflitto               | Confronta ogni copia con il file originale e, se la copia non serve, spostala fuori dalla cartella `_app`. Robin non sceglie da solo.                                                                      |
 | Alcuni dati non sono ancora come dice il registro        | Di solito Dropbox sta ancora sincronizzando: aspetta qualche minuto e premi **Ricontrolla**. Se l'avviso resta, premi **Ripara**.                                                                          |
 | Un file del registro è vuoto o rovinato                  | Aspetta che Dropbox finisca e premi **Ricontrolla**. Se resta, ripristina il file dalla cronologia delle versioni di Dropbox, senza cancellarlo.                                                           |
-| Due persone hanno cambiato gli stessi dati quasi insieme | Questa operazione, al primo avvio, oggi non ha una schermata: chiedi a chi gestisce Robin.                                                                                                                 |
+| Due persone hanno cambiato gli stessi dati quasi insieme | Premi **Scegli la versione**, poi **Tieni questa** sulla versione giusta (vedi [Annullare e riparare](13-annullare-e-riparare.md)). Per tenerla Robin deve sapere chi sei su questo computer.              |
 
 Cosa succede dopo: quando tutto è sistemato, la cartella si apre e puoi modificarla. Se non riesci a sistemare l'avviso, premi **Scegli un'altra cartella**.
 

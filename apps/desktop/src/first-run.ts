@@ -27,11 +27,13 @@ import {
   raiseDataFormat,
   readOnlyMessage,
   readPresence,
+  recordPath,
   repairDiverged,
   writePresence,
 } from '@bollette/core';
 import type { Store, User, WorkspaceAssessment } from '@bollette/core';
-import { localTime, readOnlyTone } from './folder-status';
+import { folderActions, groupUsers } from './folder-data';
+import { forkPanel, localTime, readOnlyTone } from './folder-status';
 import { loadMachineSettings, saveMachineSettings } from './machine-settings';
 import type { MachineSettings } from './machine-settings';
 import { loadSettingsPage } from './settings-data';
@@ -823,6 +825,50 @@ export function renderFirstRun<S extends Store>(
         });
         repair.className = tone(code);
         extra.push(repair);
+      }
+      const [forked] = paths;
+      if (code === 'forked' && forked !== undefined) {
+        // R529: the choice of the frame, here too; only a user of this group signs it.
+        const panel = el('div', 'fork-panel');
+        const choose = button('Scegli la versione', () => {
+          choose.disabled = true;
+          (async () => {
+            const { userId } = await load();
+            const users = await groupUsers(store).catch(() => []);
+            // A user of this group, also when the record changed in two places is their own.
+            const known =
+              userId !== undefined &&
+              (users.some((user) => user.id === userId) || forked === recordPath('user', userId))
+                ? userId
+                : undefined;
+            const actions = folderActions(store, {
+              userId: known,
+              clock: input.clock,
+              newId: input.newId,
+              recheck: () => after(''),
+            });
+            choose.remove();
+            forkPanel(
+              forked,
+              {
+                reasons: assessment.reasons,
+                actions,
+                toast: () => {},
+                // «Chi sei?» comes only once the folder can be written.
+                unknownUser:
+                  'Su questo computer Robin non sa ancora chi sei, e finché la cartella è in sola ' +
+                  'lettura non te lo può chiedere: la versione la tiene chi usa già Robin con ' +
+                  'questo gruppo, dal suo computer.',
+              },
+              panel,
+            );
+          })().catch(() => {
+            // The folder or the settings did not read: the button stays, to try again.
+            choose.disabled = false;
+          });
+        });
+        choose.className = tone(code);
+        extra.push(choose, panel);
       }
       return notice(readOnlyTone(code), el('p', 'banner-message', readOnlyMessage(code)), ...extra);
     });

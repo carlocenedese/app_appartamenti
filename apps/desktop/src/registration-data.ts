@@ -147,13 +147,25 @@ async function findReceipt(
   return undefined;
 }
 
+const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';
+
+/**
+ * The words of a refusal of `saveContract`. The core's texts are the command line's (R387): the
+ * ones that name a command or an option never reach the screen (R529).
+ */
+export function refusalText(reason: string): string {
+  if (reason === 'inconsistent-store')
+    return 'La cartella va controllata: per ora non si può scrivere.';
+  const text = COMMAND_MESSAGES[reason];
+  return text === undefined || /pnpm|--/.test(text) ? AGAIN : text;
+}
+
 /** Saves the code and the date of the registration; every other field of the contract stays. */
 export async function saveRegistration(
   io: SettlementIo,
   contractId: string,
   registration: { code: string; date: ISODate },
 ): Promise<ActionOutcome> {
-  const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';
   const before = (await loadAll(io.store, 'contract', ContractSchema)).records.find(
     (c) => c.id === contractId && c.deleted !== true,
   );
@@ -172,6 +184,6 @@ export async function saveRegistration(
     io.newId,
   );
   return saved.status === 'refused'
-    ? { ok: false, text: COMMAND_MESSAGES[saved.reason] ?? AGAIN }
+    ? { ok: false, text: refusalText(saved.reason) }
     : { ok: true, text: 'Registrazione salvata.' };
 }
