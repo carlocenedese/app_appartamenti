@@ -216,6 +216,8 @@
   color: var(--testo-secondario);
   font-size: var(--tipo-piccolo);
 }
+/* `.field` is a flex box (review.css): the name field of «Chi sei?» hides only with this. */
+.first-run [hidden],
 .first-run-footer:empty,
 .first-run .presence:empty {
   display: none;

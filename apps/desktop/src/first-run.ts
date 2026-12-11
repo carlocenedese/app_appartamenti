@@ -632,10 +632,13 @@ export function renderFirstRun<S extends Store>(
     const settings = await load();
     if (!keepSaved() || auto) await saveFolder(folder);
     if (!assessment.writable) {
+      // In the same box as on 01b, so «Ricontrolla» keeps its own width.
+      const notices = el('div', 'folder-notices');
+      notices.append(...readOnlyNotices(store, assessment, note, (again) => open(folder, again)));
       show(
         'Sola lettura',
         {},
-        ...readOnlyNotices(store, assessment, note, (again) => open(folder, again)),
+        notices,
         actions(action("Scegli un'altra cartella", () => showJoin())),
       );
       return;
