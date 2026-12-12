@@ -739,14 +739,21 @@ export function renderFirstRun<S extends Store>(
     const settings = await load();
     if (!keepSaved() || auto) await saveFolder(folder);
     if (!assessment.writable) {
-      // In the same box as on 01b, so «Ricontrolla» keeps its own width.
+      // In the same box as on 01b; «Ricontrolla», last, goes in the row of the card's buttons.
       const notices = el('div', 'folder-notices');
-      notices.append(...readOnlyNotices(store, assessment, note, (again) => open(folder, again)));
+      const parts = readOnlyNotices(store, assessment, note, (again) => open(folder, again));
+      // `readOnlyNotices` ends with «Ricontrolla».
+      const recheck = parts.pop() as HTMLElement;
+      recheck.classList.remove('btn-small');
+      notices.append(...parts);
       show(
         'Sola lettura',
         {},
         notices,
-        actions(action("Scegli un'altra cartella", () => showJoin())),
+        actions(
+          action("Scegli un'altra cartella", () => showJoin()),
+          recheck,
+        ),
       );
       if (needsNewerApp(assessment)) updatesPanel(true);
       return;

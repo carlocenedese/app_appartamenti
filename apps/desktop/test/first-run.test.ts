@@ -1099,6 +1099,22 @@ describe('renderFirstRun: opening a folder', () => {
     expect(settings().folder).toBe(ROOT);
   });
 
+  it("«Sola lettura» at start: «Ricontrolla» in the row of «Scegli un'altra cartella», same size", async () => {
+    await existingGroup();
+    const ws = JSON.parse(await fs.readText(`${ROOT}/_app/workspace.json`));
+    fs.put(`${ROOT}/_app/workspace.json`, JSON.stringify({ ...ws, minAppVersion: '99.0.0' }));
+    renderFirstRun(root, input());
+    await screen('Sola lettura');
+    const row = root.querySelector('.first-run-actions');
+    expect([...(row?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual([
+      "Scegli un'altra cartella",
+      'Ricontrolla',
+    ]);
+    expect(buttonNamed('Ricontrolla').className).toBe(
+      buttonNamed("Scegli un'altra cartella").className,
+    );
+  });
+
   it('the saved folder unreadable at start: «Sola lettura» with «Riprova», in recovery (final review I2)', async () => {
     await existingGroup();
     const list = store.list.bind(store);
