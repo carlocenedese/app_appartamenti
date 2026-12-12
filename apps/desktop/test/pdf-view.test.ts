@@ -53,3 +53,29 @@ describe('the preview of a scan (prova app)', () => {
     expect(next).toHaveBeenCalledOnce();
   });
 });
+
+describe('the same PDF, field after field (R533)', () => {
+  it('opens the file once while it stays the same, and closes it for another one', async () => {
+    const destroy = vi.fn(() => Promise.resolve());
+    const page = {
+      getViewport: () => ({ width: 100, height: 140 }),
+      render: () => ({ promise: Promise.resolve() }),
+    };
+    getDocument.mockImplementation(() => ({
+      promise: Promise.resolve({ numPages: 2, getPage: () => Promise.resolve(page) }),
+      destroy,
+    }));
+    getDocument.mockClear();
+    const { pdfJsRenderer } = await import('../src/pdf-view');
+    const bytes = new Uint8Array([1, 2]);
+    const box = document.createElement('div');
+    await pdfJsRenderer.render(box, bytes, 1, [1, 2, 3, 4]);
+    await pdfJsRenderer.render(box, bytes, 2);
+    await pdfJsRenderer.render(box, bytes, 1, [5, 6, 7, 8], 2);
+    expect(getDocument).toHaveBeenCalledTimes(1);
+    expect(destroy).not.toHaveBeenCalled();
+    await pdfJsRenderer.render(box, new Uint8Array([3]), 1);
+    expect(getDocument).toHaveBeenCalledTimes(2);
+    expect(destroy).toHaveBeenCalledOnce();
+  });
+});

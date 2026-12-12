@@ -19,6 +19,7 @@ import './guide.css';
 // «Robin è pronto» (01d) after the steps of «Inizia da zero» is drawn from here.
 import './first-run.css';
 import { ExtractionResultSchema, rentParts, setupCounts } from '@bollette/core';
+import type { ExtractionResult } from '@bollette/core';
 import type { ISODate, ModuleKind, Store, TransferPurpose, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
@@ -620,7 +621,8 @@ export async function showShellDemo(
   // «Cambia lo scopo» of a confirmed transfer (R-G9): a folder and a profile only.
   let purpose: NotificationsInput['onPurpose'];
   // «Da rivedere · Documenti»: invented in the browser (no PDF), the folder inside the app.
-  let reviewDocs = (): Promise<ReviewDoc[]> => Promise.resolve(DEMO_REVIEW);
+  // `onlyRead`: only the readings, in the background at start (R533).
+  let reviewDocs: (onlyRead?: boolean) => Promise<ReviewDoc[]> = () => Promise.resolve(DEMO_REVIEW);
   let confirm: ReviewInput['onConfirm'] = () =>
     Promise.resolve<ConfirmResult>({ status: 'rejected', reason: DEV_ONLY });
   let dismiss: ReviewInput['onDismiss'] = () => Promise.resolve(false);
@@ -739,10 +741,12 @@ export async function showShellDemo(
       // The Python reader inside the app; in the trial folder, what it would read.
       const readPdf: ReviewIo['readPdf'] =
         trial?.readPdf ?? (await import('./pdf-reader-tauri')).readBillPdf;
+      // R533: a reading is kept for the session (a scan read by OCR takes seconds).
+      const readings = new Map<string, Promise<ExtractionResult>>();
       // When Robin opens (choice of user1): read the new PDFs of every Da_smistare.
-      scan = () => readInbox({ store, readPdf, ...who });
-      const io = { store, readPdf, ...who };
-      reviewDocs = () => review.loadReviewDocs(io);
+      scan = () => readInbox({ store, readPdf, ...who, readings });
+      const io = { store, readPdf, ...who, readings };
+      reviewDocs = (onlyRead) => review.loadReviewDocs(io, onlyRead);
       confirm = (doc: ReviewDoc, choice: Parameters<typeof review.confirmDoc>[2]) =>
         review.confirmDoc(io, doc, choice);
       dismiss = (doc: ReviewDoc) => review.dismissDoc(io, doc);
@@ -2915,8 +2919,11 @@ export async function showShellDemo(
         .filter((m) => m !== undefined)
         .join(' ');
       if (message !== '') toast(message);
+      // R533: the documents waiting are read now, in the background, so «Da rivedere» opens at
+      // once; the readings are kept for the session.
+      return reviewDocs(true);
     })
     .catch(() => {
-      // Nothing to add: each step says its own mistake.
+      // Nothing to add: each step says its own mistake; «Da rivedere» reads again when opened.
     });
 }

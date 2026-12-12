@@ -19,6 +19,7 @@ import type { BillCorrections, ExtractionResult, ProposalCheck } from '@bollette
 import { samePeriodOf } from './bill-add-data';
 import { inboxFolder } from './bills-folder-data';
 import type { InboxStore } from './inbox';
+import { profilesKey, rememberedReading } from './inbox';
 import { undoOf } from './settlement-data';
 import { isTari } from './review-model';
 
@@ -44,10 +45,16 @@ export interface ReviewIo {
   profileId: string;
   clock: () => string;
   newId: () => string;
+  /** R533: the readings of this session, shared with the reading of Da_smistare (inbox.ts). */
+  readings?: Map<string, Promise<ExtractionResult>>;
 }
 
-/** Every document waiting, oldest first, each with its PDF read again when it is found. */
-export async function loadReviewDocs(io: ReviewIo): Promise<ReviewDoc[]> {
+/**
+ * Every document waiting, oldest first, each with its PDF read again when it is found.
+ * `onlyRead` (R533, in the background at start): the PDFs are read into `io.readings` and
+ * nothing is written, so a document dismissed meanwhile does not come back.
+ */
+export async function loadReviewDocs(io: ReviewIo, onlyRead = false): Promise<ReviewDoc[]> {
   const { store } = io;
   const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
   const waiting = await pendingDocuments(store);
@@ -75,6 +82,7 @@ export async function loadReviewDocs(io: ReviewIo): Promise<ReviewDoc[]> {
     }
   }
   const profiles = await store.absolutePath('_app/dati/supplierProfile');
+  const known = io.readings === undefined ? '' : await profilesKey(store);
   const docs: ReviewDoc[] = [];
   for (const doc of waiting) {
     const apartment = apartments.find((a) => a.id === doc.apartmentId);
@@ -96,15 +104,16 @@ export async function loadReviewDocs(io: ReviewIo): Promise<ReviewDoc[]> {
     const found = { ...base, path: file.path, fileName: file.name, bytes: file.bytes };
     let reading: ExtractionResult;
     try {
-      reading = await io.readPdf({
-        pdf: await store.absolutePath(file.path),
-        profiles,
-        at: io.clock(),
-      });
+      const at = io.clock();
+      const key = { fileHash: doc.fileHash, path: file.path, at, profiles: known };
+      reading = await rememberedReading(io.readings, key, async () =>
+        io.readPdf({ pdf: await store.absolutePath(file.path), profiles, at }),
+      );
     } catch {
       docs.push({ ...found, problem: 'unreadable' });
       continue;
     }
+    if (onlyRead) continue;
     // The same call as the reading of Da_smistare, held: it writes nothing for a document that
     // waits already (same file, apartment and pages), and gives why it waits. When the new reading
     // covers other pages it would write a second document: then no call, and no reasons.
@@ -146,7 +155,7 @@ export async function loadReviewDocs(io: ReviewIo): Promise<ReviewDoc[]> {
       checks: 'checks' in why ? why.checks : [],
     });
   }
-  return docs;
+  return onlyRead ? [] : docs;
 }
 
 export type ConfirmResult =

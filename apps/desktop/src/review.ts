@@ -264,12 +264,17 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         () => {
           if (turn !== renders) return;
           page.replaceChildren(...target.childNodes);
-          if (turned) left.scrollTop = 0;
-          // Zoomed in, the box of the field in focus may be out of sight.
-          if (zoom > 0)
-            page
-              .querySelector('.pdf-highlight')
-              ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          if (turned) page.scrollTop = 0;
+          // The box of the field in focus may be out of sight: only the page scrolls to it, never
+          // the window (its offsets are from the frame, at the top left of the page).
+          const mark = page.querySelector<HTMLElement>('.pdf-highlight');
+          if (mark !== null) {
+            const { offsetTop: y, offsetLeft: x, offsetHeight: h, offsetWidth: w } = mark;
+            if (y < page.scrollTop || y + h > page.scrollTop + page.clientHeight)
+              page.scrollTop = Math.max(0, y - page.clientHeight / 3);
+            if (x < page.scrollLeft || x + w > page.scrollLeft + page.clientWidth)
+              page.scrollLeft = Math.max(0, x - page.clientWidth / 3);
+          }
         },
         () => {
           if (turn === renders) {

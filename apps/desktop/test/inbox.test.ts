@@ -535,6 +535,44 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     expect((await readJournal(store)).operations).toHaveLength(before);
   });
 
+  it('keeps a reading for the session: the same file, day and profiles are not read again (R533)', async () => {
+    // A scan read by OCR takes seconds: «Da rivedere» read every waiting PDF at every opening.
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await run();
+    const readings = new Map();
+    readPdf.mockClear();
+    const first = await loadReviewDocs({ ...io(), readings });
+    const again = await loadReviewDocs({ ...io(), readings });
+    expect(readPdf).toHaveBeenCalledTimes(1);
+    expect(again[0]?.reading).toEqual(first[0]?.reading);
+    // A profile of a supplier that changes reads it again.
+    await store.writeJsonAtomic('_app/dati/supplierProfile/p-nuovo.json', {
+      id: 'p-nuovo',
+      rev: 1,
+    });
+    await loadReviewDocs({ ...io(), readings });
+    expect(readPdf).toHaveBeenCalledTimes(2);
+    // A file that is not a profile, or does not read, does not stop «Da rivedere».
+    await store.writeJsonAtomic('_app/dati/supplierProfile/.DS_Store', {});
+    fs.put(
+      `${ROOT}/_app/dati/supplierProfile/rovinato.json`,
+      new TextEncoder().encode('{ non json'),
+    );
+    expect(await loadReviewDocs({ ...io(), readings })).toHaveLength(1);
+  });
+
+  it('reads at start what the reading of Da_smistare read, and the warm-up writes nothing (R533)', async () => {
+    const readings = new Map();
+    await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
+    await readInbox({ store, readPdf, profileId: 'u-1', clock, newId, readings });
+    readPdf.mockClear();
+    const before = (await readJournal(store)).operations.length;
+    expect(await loadReviewDocs({ ...io(), readings }, true)).toEqual([]);
+    expect((await readJournal(store)).operations).toHaveLength(before);
+    await loadReviewDocs({ ...io(), readings });
+    expect(readPdf).not.toHaveBeenCalled();
+  });
+
   it('says each reason of an unknown document once (prova app)', async () => {
     await putPdf('ignoto.pdf', '%PDF ignoto', 'non-riconosciuta');
     await run();
