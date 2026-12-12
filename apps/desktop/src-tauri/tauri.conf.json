@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "App Bollette",
+  "productName": "Robin",
   "version": "0.1.0",
   "identifier": "it.bollette.desktop",
   "build": {

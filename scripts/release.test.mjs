@@ -202,11 +202,11 @@ describe('verifyUpdateSignature', () => {
 });
 
 const COMPLETE = [
-  'App-Bollette_1.2.3_x64-setup.exe',
-  'App-Bollette_1.2.3_x64-setup.exe.sig',
-  'App-Bollette_1.2.3_universal.app.tar.gz',
-  'App-Bollette_1.2.3_universal.app.tar.gz.sig',
-  'App-Bollette_1.2.3_universal.dmg',
+  'Robin_1.2.3_x64-setup.exe',
+  'Robin_1.2.3_x64-setup.exe.sig',
+  'Robin_1.2.3_universal.app.tar.gz',
+  'Robin_1.2.3_universal.app.tar.gz.sig',
+  'Robin_1.2.3_universal.dmg',
 ];
 const BASE = 'https://github.com/proprietario/repository/releases/download/v1.2.3';
 const KEYS = minisignKeys();
@@ -231,15 +231,15 @@ describe('buildRelease', () => {
     expect(JSON.parse(readFileSync(join(out, 'latest.json'), 'utf8'))).toEqual(manifest);
     expect(manifest).toEqual({
       version: '1.2.3',
-      notes: 'App Bollette 1.2.3',
+      notes: 'Robin 1.2.3',
       platforms: {
         'windows-x86_64': {
           signature: readFileSync(join(out, COMPLETE[1]), 'utf8'),
-          url: `${BASE}/App-Bollette_1.2.3_x64-setup.exe`,
+          url: `${BASE}/Robin_1.2.3_x64-setup.exe`,
         },
         'darwin-aarch64': {
           signature: readFileSync(join(out, COMPLETE[3]), 'utf8'),
-          url: `${BASE}/App-Bollette_1.2.3_universal.app.tar.gz`,
+          url: `${BASE}/Robin_1.2.3_universal.app.tar.gz`,
         },
       },
     });
