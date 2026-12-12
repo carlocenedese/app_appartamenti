@@ -35,7 +35,7 @@ della build Tauri. Senza la cartella `tauri build` e `tauri dev` si fermano, per
   elenco). Alla fine controlla `python -I -m bollette_pdf --version`, che `tkinter` non ci sia più,
   e stampa la dimensione (circa 76 MB su macOS).
 - Dopo la build, `build.yml` avvia `python -I -m bollette_pdf --version` dall'app installata
-  (Windows, in `%LOCALAPPDATA%\App Bollette`, un percorso con spazi) e dall'app costruita (macOS).
+  (Windows, installata in `%LOCALAPPDATA%\Prova Robin`, un percorso con spazi) e dall'app costruita (macOS).
 - Per aggiornare l'interprete: si sceglie una release di python-build-standalone pubblicata da
   almeno due settimane, si copiano in `python/runtime.json` gli indirizzi dei due file
   `cpython-3.13.*-{x86_64-pc-windows-msvc,aarch64-apple-darwin}-install_only.tar.gz` e le loro
@@ -57,7 +57,7 @@ costano dieci volte quelli Linux):
 3. Gli installer sono nella pagina dell'esecuzione, in fondo, sotto "Artifacts", oppure con
    `gh run download <id-esecuzione>`:
    - `bollette-windows`: il `.msi` e il programma di installazione `.exe` (NSIS).
-   - `bollette-macos`: il `.dmg` e l'app in `App-Bollette.app.tar.gz` (universale: Apple Silicon e
+   - `bollette-macos`: il `.dmg` e l'app in `Robin.app.tar.gz` (universale: Apple Silicon e
      Intel).
 
 Gli installer non sono firmati:

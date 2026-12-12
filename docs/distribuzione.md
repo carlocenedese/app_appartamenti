@@ -118,7 +118,7 @@ Per una prova senza pubblicare: su GitHub, Actions, Build, «Run workflow» (o `
 
 ## Cosa fa user2 (da mandargli)
 
-1. Aprire il link della pagina della release e scaricare `App-Bollette_<versione>_x64-setup.exe`.
+1. Aprire il link della pagina della release e scaricare `Robin_<versione>_x64-setup.exe`.
 2. Aprirlo. Windows mostra «Windows ha protetto il PC»: scegliere **«Maggiori informazioni»**, poi **«Esegui comunque»**. Succede solo alla prima installazione (l'app non ha un certificato di firma, decisione del 6 novembre 2026).
 3. L'installazione non chiede la password di amministratore.
 4. Al primo avvio: «Unisciti a un gruppo», scegliere la cartella Dropbox condivisa «App Bollette» (in Dropbox deve essere «Disponibile offline» / «sempre su questo dispositivo»), poi il proprio profilo. Non ci sono account né password.

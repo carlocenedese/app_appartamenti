@@ -230,8 +230,8 @@ export function verifyUpdateSignature(bytes, signature, publicKey) {
 
 /**
  * Checks the files of `folder` and writes latest.json and SHA256SUMS there; returns the
- * manifest. Names as build.yml writes them: App-Bollette_<version>_x64-setup.exe and
- * App-Bollette_<version>_universal.app.tar.gz, each with its .sig.
+ * manifest. Names as build.yml writes them: Robin_<version>_x64-setup.exe and
+ * Robin_<version>_universal.app.tar.gz, each with its .sig.
  */
 export function buildRelease(folder, tag, baseUrl, publicKey, maxBytes = MAX_FILE_BYTES) {
   const match = TAG.exec(tag);
@@ -239,8 +239,8 @@ export function buildRelease(folder, tag, baseUrl, publicKey, maxBytes = MAX_FIL
   const version = match[1];
   // Ruling R271: only these two; macOS Intel has no Python (open question 5).
   const updates = {
-    'windows-x86_64': `App-Bollette_${version}_x64-setup.exe`,
-    'darwin-aarch64': `App-Bollette_${version}_universal.app.tar.gz`,
+    'windows-x86_64': `Robin_${version}_x64-setup.exe`,
+    'darwin-aarch64': `Robin_${version}_universal.app.tar.gz`,
   };
   const missing = Object.values(updates)
     .flatMap((name) => [name, `${name}.sig`])
@@ -258,7 +258,7 @@ export function buildRelease(folder, tag, baseUrl, publicKey, maxBytes = MAX_FIL
     console.log(`${name}: ${(size / 1024 / 1024).toFixed(1)} MB`);
   }
 
-  const manifest = { version, notes: `App Bollette ${version}`, platforms: {} };
+  const manifest = { version, notes: `Robin ${version}`, platforms: {} };
   for (const [platform, name] of Object.entries(updates)) {
     const signature = readFileSync(join(folder, `${name}.sig`), 'utf8').trim();
     if (signature === '') throw new Error(`${name}.sig è vuoto.`);
