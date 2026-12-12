@@ -44,7 +44,7 @@ Lo stesso PDF messo due volte è riconosciuto e non si registra di nuovo. Un fil
 Quando serve: Robin non è sicuro di quello che ha letto, e la voce aspetta la tua conferma. Finché non la confermi, non entra nei dati.
 
 1. Nel menu a sinistra apri «Da rivedere». La scheda «Documenti» è la prima. In cima c'è una frase come «Una voce aspetta la tua conferma: finché non la confermi, non entra nei dati.»
-2. A sinistra vedi il PDF. Sopra ci sono «Precedente», «Successivo» e «Documento 1 di 3». Con i pulsanti «Pagina precedente», «Pagina successiva», «Riduci» e «Ingrandisci» guardi tutta la bolletta; quando scegli un campo, il PDF evidenzia dove Robin l'ha letto.
+2. A sinistra vedi il PDF. Sopra ci sono «Precedente», «Successivo» e «Documento 1 di 3». Con i pulsanti «Pagina precedente», «Pagina successiva», «Riduci» e «Ingrandisci» guardi tutta la bolletta; quando scegli un campo, il PDF evidenzia dove Robin l'ha letto. Il riquadro del PDF è alto quanto la finestra: anche ingrandito, i pulsanti restano in alto e scorre solo la pagina, che si sposta da sola sul punto evidenziato.
 3. A destra, sotto «Da controllare prima di confermare», ci sono i motivi per cui il documento aspetta. Poi i campi: prima quelli sotto «Da controllare», poi quelli sotto «Letti con sicurezza». I campi sono «Tipo», «Fornitore», «Numero fattura», «Data di emissione», «Scadenza», «Inizio del periodo», «Fine del periodo», «Importo». Le date si scrivono `gg/mm/aaaa`, gli importi come `€ 46,20`.
 4. Correggi quello che non va. Scegli l'«Appartamento» (di solito è quello della cartella `Da_smistare` in cui era il PDF).
 5. Premi «Conferma la bolletta».
