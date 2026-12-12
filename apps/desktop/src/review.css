@@ -26,9 +26,12 @@
   align-items: flex-start;
   gap: var(--spazio-24);
 }
+/* With a preview, as high as the window under the top bar (64), whatever the zoom: the tools
+   stay, only the page scrolls (R533). Sticky, so it stays in view while the fields scroll. */
 .review-pdf {
   flex: 1 1 0;
   min-width: 0;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: var(--spazio-12);
@@ -36,10 +39,23 @@
   border: 1px solid var(--neutri-filo);
   border-radius: var(--raggio-grande);
   background: var(--neutri-superficie);
+  overflow-wrap: anywhere;
+}
+.review-pdf:has(.pdf-page) {
+  position: sticky;
+  top: calc(64px + var(--spazio-24));
+  height: calc(100vh - 64px - var(--spazio-24) - var(--spazio-40));
+  min-height: 320px;
+  overflow: hidden;
+}
+.pdf-page {
+  flex: 1 1 0;
+  min-height: 0;
   overflow: auto;
 }
 .pdf-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--spazio-8);
 }

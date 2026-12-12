@@ -44,6 +44,50 @@ export interface InboxInput {
   profileId: string;
   clock: () => string;
   newId: () => string;
+  /**
+   * R533: the readings of this session (`readingKey`): a scan read by OCR takes seconds, and the
+   * same file was read again at the start and at every opening of «Da rivedere».
+   */
+  readings?: Map<string, Promise<ExtractionResult>>;
+}
+
+/**
+ * What a reading depends on besides the file and the day: the profiles of the suppliers, by name
+ * and rev. Like the reader, only `.json` files, and one that does not read counts as unknown.
+ */
+export async function profilesKey(store: InboxStore): Promise<string> {
+  const dir = PROFILES;
+  const parts: string[] = [];
+  for (const name of await store.list(dir)) {
+    if (!name.endsWith('.json')) continue;
+    const rev = await store.readJson(`${dir}/${name}`).then(
+      (record) => String((record as { rev?: unknown } | undefined)?.rev),
+      () => '?',
+    );
+    parts.push(`${name}:${rev}`);
+  }
+  return parts.join(',');
+}
+
+/**
+ * The reading of the PDF at `path` (its name goes into the bill), kept in `readings` by file,
+ * path, day (`--at` counts only for its day) and profiles; one that fails is tried again later.
+ */
+export function rememberedReading(
+  readings: Map<string, Promise<ExtractionResult>> | undefined,
+  key: { fileHash: string; path: string; at: string; profiles: string },
+  read: () => Promise<ExtractionResult>,
+): Promise<ExtractionResult> {
+  if (readings === undefined) return read();
+  const id = [key.fileHash, key.path, key.at.slice(0, 10), key.profiles].join('|');
+  let found = readings.get(id);
+  if (found === undefined) {
+    found = read();
+    readings.set(id, found);
+    found.catch(() => readings.delete(id));
+  }
+  // A copy for each caller: one that changes its reading does not change it for the others.
+  return found.then((reading) => structuredClone(reading));
 }
 
 /** What the core registered by itself, and where its PDF went. */
@@ -105,6 +149,7 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
   const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
   const stateOf = await inboxIndex(store);
   const profiles = await store.absolutePath(PROFILES);
+  let known: string | undefined;
 
   for (const apartment of apartments) {
     // Plan 94: only Robin's own Da_smistare, never one in a folder of the owners.
@@ -119,13 +164,15 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
       let state;
       try {
         bytes = await store.readBytes(path);
-        state = stateOf(await hashBytes(bytes));
+        const fileHash = await hashBytes(bytes);
+        state = stateOf(fileHash);
         if (state !== 'new' && state !== 'undone') continue;
-        result = await input.readPdf({
-          pdf: await store.absolutePath(path),
-          profiles,
-          at: input.clock(),
-        });
+        const at = input.clock();
+        known ??= input.readings === undefined ? '' : await profilesKey(store);
+        const key = { fileHash, path, at, profiles: known };
+        result = await rememberedReading(input.readings, key, async () =>
+          input.readPdf({ pdf: await store.absolutePath(path), profiles, at }),
+        );
       } catch {
         // Gone, held open, or not read: it stays and is read again next time. No detail: the
         // reader's message never holds a path, but nothing of it is needed here.

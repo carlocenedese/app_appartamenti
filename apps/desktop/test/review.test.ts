@@ -3,6 +3,7 @@ import { ExtractionResultSchema } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
 import type { PdfRenderer } from '../src/pdf-view';
 import { renderReview } from '../src/review';
+import reviewCss from '../src/review.css?raw';
 import type { ReviewInput } from '../src/review';
 import type { ConfirmResult, ReviewDoc } from '../src/review-data';
 
@@ -161,6 +162,26 @@ describe('renderReview', () => {
     expect(tool('Ingrandisci')?.disabled).toBe(true);
     for (let i = 0; i < 3; i += 1) tool('Riduci')?.click();
     expect(tool('Riduci')?.disabled).toBe(true);
+  });
+
+  it('keeps the tools still and the box as high as the window: only the page scrolls (R533)', async () => {
+    // A zoomed page used to scroll the tools away and make the box taller.
+    expect(reviewCss).toMatch(
+      /\.review-pdf:has\(\.pdf-page\) \{[^}]*position: sticky;[^}]*height: calc\(100vh[^}]*overflow: hidden;/,
+    );
+    expect(reviewCss).toMatch(
+      /\.pdf-page \{[^}]*flex: 1 1 0;[^}]*min-height: 0;[^}]*overflow: auto;/,
+    );
+    draw();
+    await flush();
+    const page = outlet.querySelector<HTMLElement>('.pdf-page');
+    if (page === null) throw new Error('no page');
+    page.scrollTop = 200;
+    outlet
+      .querySelector<HTMLButtonElement>('.pdf-tools button[aria-label="Pagina successiva"]')
+      ?.click();
+    await flush();
+    expect(page.scrollTop).toBe(0);
   });
 
   it('checks a field when the person leaves it', () => {
