@@ -576,8 +576,9 @@ export async function showShellDemo(
   };
   // Assesses the folder and the data again, then redraws (after a repair or a choice).
   const recheck = (): void => load(true);
-  let source = (): Promise<HomeData> => Promise.resolve(DEMO);
-  let assess = (): Promise<ReadOnlyReason[]> =>
+  // `read`: one store read once for the whole load (read-cache.ts), inside the app.
+  let source: (read?: Store) => Promise<HomeData> = () => Promise.resolve(DEMO);
+  let assess: (read?: Store) => Promise<ReadOnlyReason[]> = () =>
     Promise.resolve(dev && location.search.includes('stati') ? DEMO_REASONS : []);
   let actions: FolderActions = {
     recheck,
@@ -604,7 +605,7 @@ export async function showShellDemo(
   let scan = (): Promise<InboxResult | undefined> => Promise.resolve(undefined);
   // The reading of Da_smistare under way: an import waits for it, never two at once (review M1).
   let scanning: Promise<unknown> = Promise.resolve();
-  let operations: (limit: number) => Promise<RecentOperation[]> = () =>
+  let operations: (limit: number, read?: Store) => Promise<RecentOperation[]> = () =>
     Promise.resolve([
       {
         id: 'demo-op',
@@ -634,7 +635,11 @@ export async function showShellDemo(
   let bills: (apartmentId: string, periodLabel: string) => Promise<BillsData> = (apartmentId) =>
     Promise.resolve(demoBills(apartmentId));
   // «Conguaglio» (08): invented in the browser, the folder inside the app.
-  let settlement = (apartmentId: string, periodLabel?: string): Promise<SettlementData> =>
+  let settlement: (
+    apartmentId: string,
+    periodLabel?: string,
+    read?: Store,
+  ) => Promise<SettlementData> = (apartmentId, periodLabel) =>
     Promise.resolve(demoSettlement(apartmentId, periodLabel));
   let settlementIo: SettlementIo | undefined;
   // «Inquilini» (09): invented in the browser, the folder inside the app.
@@ -711,7 +716,7 @@ export async function showShellDemo(
       window.addEventListener('pagehide', stop, { once: true });
     }
     const notes = await import('./notifications');
-    operations = (limit) => notes.recentOperations(store, limit);
+    operations = (limit, read = store) => notes.recentOperations(read, limit);
     if (userId !== undefined) {
       const who = { profileId: userId, clock, newId };
       undo = (id) => notes.undoAutomatic(store, id, who);
@@ -758,44 +763,45 @@ export async function showShellDemo(
         return { ...(text === undefined ? {} : { text }), refused: report === 'refused' };
       };
     }
-    rent = (apartmentId) => loadRentData(store, { apartmentId, today: now().today });
-    bills = (apartmentId, periodLabel) => loadBillsData(store, { apartmentId, periodLabel });
-    settlement = (apartmentId, periodLabel) =>
-      loadSettlementData(store, {
+    rent = (apartmentId) => loadRentData(readOnce(store), { apartmentId, today: now().today });
+    bills = (apartmentId, periodLabel) =>
+      loadBillsData(readOnce(store), { apartmentId, periodLabel });
+    settlement = (apartmentId, periodLabel, read = readOnce(store)) =>
+      loadSettlementData(read, {
         apartmentId,
         today: now().today as ISODate,
         ...(periodLabel === undefined ? {} : { periodLabel }),
       });
     tenants = (apartmentId, periodLabel) =>
-      loadTenantsData(store, {
+      loadTenantsData(readOnce(store), {
         apartmentId,
         today: now().today as ISODate,
         ...(periodLabel === undefined ? {} : { periodLabel }),
       });
-    tenantOf = (apartmentId, tenantId, read = store) =>
+    tenantOf = (apartmentId, tenantId, read = readOnce(store)) =>
       loadTenantPage(read, { apartmentId, tenantId, today: now().today as ISODate });
     condo = (apartmentId, esercizio) =>
-      loadCondoPage(store, {
+      loadCondoPage(readOnce(store), {
         apartmentId,
         today: now().today as ISODate,
         ...(esercizio === undefined ? {} : { esercizio }),
       });
     excel = (apartmentId, periodLabel) =>
-      loadExcelPage(store, {
+      loadExcelPage(readOnce(store), {
         apartmentId,
         today: now().today as ISODate,
         ...(periodLabel === undefined ? {} : { periodLabel }),
       });
     modules = (apartmentId) =>
-      loadModulesPage(store, { apartmentId, today: now().today as ISODate });
-    payables = () => loadPayables(store, { today: now().today as ISODate });
-    balances = () => loadBalances(store);
+      loadModulesPage(readOnce(store), { apartmentId, today: now().today as ISODate });
+    payables = () => loadPayables(readOnce(store), { today: now().today as ISODate });
+    balances = () => loadBalances(readOnce(store));
     taxes = (year) =>
-      loadTaxes(store, {
+      loadTaxes(readOnce(store), {
         today: now().today as ISODate,
         ...(year === undefined ? {} : { year }),
       });
-    settingsPage = () => loadSettingsPage(store, userId);
+    settingsPage = () => loadSettingsPage(readOnce(store), userId);
     records = () => recordEntries(store, now().today as ISODate);
     movementsFound = () => movementEntries(store);
     // The walk of the folders is kept while Robin is open, until the data are read again.
@@ -804,9 +810,9 @@ export async function showShellDemo(
         filesRead = undefined;
         throw error;
       }));
-    source = () =>
-      loadHomeData(store, { today: now().today, ...(userId === undefined ? {} : { userId }) });
-    assess = () => assessFolder(store);
+    source = (read = readOnce(store)) =>
+      loadHomeData(read, { today: now().today, ...(userId === undefined ? {} : { userId }) });
+    assess = (read = readOnce(store)) => assessFolder(read);
     actions = folderActions(store, {
       ...(userId === undefined ? {} : { userId }),
       clock,
@@ -1882,8 +1888,10 @@ export async function showShellDemo(
             );
           };
     const extra = importPast === undefined ? {} : { importPast };
+    const history = setupStore === undefined ? undefined : readOnce(setupStore);
     Promise.all([
-      loadHistory((label) => settlement(apartmentId, label), now().today),
+      // All the periods of the history from one reading of the folder (read-cache.ts).
+      loadHistory((label) => settlement(apartmentId, label, history), now().today),
       outsideBills,
       pastRows,
     ]).then(
@@ -2796,9 +2804,11 @@ export async function showShellDemo(
       throw error;
     }
     loading = true;
+    // One reading of the folder for the whole load, each file once (read-cache.ts).
+    const read = setupStore === undefined ? undefined : readOnce(setupStore);
     // «Operazioni recenti» of the Home (plan 85): the Home does not wait for the journal; the
     // block comes when it is read. A journal that does not read: no block.
-    void operations(RECENT_SHOWN)
+    void operations(RECENT_SHOWN, read)
       .catch(() => undefined)
       .then((latest) => {
         if (turn !== loads) return;
@@ -2810,7 +2820,7 @@ export async function showShellDemo(
     void (
       io === undefined || opener === undefined
         ? Promise.resolve(new Set<string>())
-        : import('./import-pdfs-data').then((m) => m.apartmentsWithoutBills(io.store))
+        : import('./import-pdfs-data').then((m) => m.apartmentsWithoutBills(read ?? io.store))
     )
       .catch(() => new Set<string>())
       .then((none) => {
@@ -2823,8 +2833,8 @@ export async function showShellDemo(
     // paths.
     // A folder that cannot be assessed gets a banner that says so; the Home says what it read.
     void Promise.all([
-      source().catch((): HomeData => ({ status: 'unreachable' })),
-      assess().then(
+      source(read).catch((): HomeData => ({ status: 'unreachable' })),
+      assess(read).then(
         (found): ReadOnlyReason[] | undefined => found,
         () => undefined,
       ),
