@@ -71,7 +71,7 @@ Per tornare indietro usa sempre **Indietro**: da queste schermate non si arriva 
 
 Quando serve: la cartella ha qualcosa che va sistemato prima di poterla modificare. Robin la apre per leggerla, e per ogni motivo mostra un avviso con quello che c'è da fare.
 
-Sotto gli avvisi c'è sempre **Ricontrolla**: premilo dopo aver sistemato qualcosa, per far rileggere la cartella.
+C'è sempre **Ricontrolla**: premilo dopo aver sistemato qualcosa, per far rileggere la cartella. All'avvio sta in basso a destra, accanto a **Scegli un'altra cartella**; quando scegli una cartella nuova sta sotto gli avvisi.
 
 | Il motivo                                                | Cosa fare                                                                                                                                                                                                  |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
