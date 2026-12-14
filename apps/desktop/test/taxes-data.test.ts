@@ -186,6 +186,49 @@ describe('taxesView', () => {
   });
 });
 
+describe('taxesView: the source of the estimate (#52)', () => {
+  const row = (voce: string, estimate?: number) =>
+    ({
+      voce,
+      state: 'in-linea',
+      reasons: [],
+      ...(estimate === undefined ? {} : { estimate }),
+    }) as never;
+  const est = (apartmentId: string, voce: string) =>
+    ({ apartmentId, year: '2026', voce, amount: 100 }) as never;
+  const sourceOf = (voce: string, sources?: ReadonlyMap<string, 'typed' | 'copied'>) =>
+    taxesView({
+      apartments: APARTMENTS,
+      year: '2026',
+      estimates: [est('a1', 'imu'), est('a2', 'imu'), est('a1', 'tari'), est('a2', 'tari')],
+      tables: [table({ rows: [row('imu', 200), row('tari', 200), row('cedolare')] })],
+      ...(sources === undefined ? {} : { sources }),
+    })[0]?.rows.find((r) => r.voce === voce)?.source;
+
+  it('is typed, copied or mixed, and absent without estimate or without source', () => {
+    const sources = new Map([
+      ['tax-a1-2026-imu', 'copied'],
+      ['tax-a2-2026-imu', 'copied'],
+      ['tax-a1-2026-tari', 'copied'],
+      ['tax-a2-2026-tari', 'typed'],
+    ] as const);
+    expect(sourceOf('imu', sources)).toBe('copied');
+    expect(sourceOf('tari', sources)).toBe('mixed');
+    expect(
+      sourceOf(
+        'imu',
+        new Map([
+          ['tax-a1-2026-imu', 'typed'],
+          ['tax-a2-2026-imu', 'typed'],
+        ]),
+      ),
+    ).toBe('typed');
+    expect(sourceOf('cedolare', sources)).toBeUndefined();
+    expect(sourceOf('imu')).toBeUndefined();
+    expect(sourceOf('imu', new Map([['tax-a1-2026-imu', 'typed']]))).toBeUndefined();
+  });
+});
+
 describe('loadTaxes', () => {
   const ROOT = '/Dropbox/Gruppo';
   const TODAY = isoDate('2026-11-24');
@@ -313,6 +356,32 @@ describe('loadTaxes', () => {
     expect((await tari(0))?.estimates).toEqual({ a1: 0 });
     expect(await undoAutomatic(store, ops[1]?.id ?? '', io())).toBe('undone-estimate');
     expect((await tari(0))?.estimates).toEqual({});
+  });
+
+  it('says where the estimate comes from, from the journal (#52)', async () => {
+    estimate('a1', '2025', 'tari', 9000);
+    estimate('a1', '2026', 'imu', 5000);
+    const sourceOf = async (voce: string, year?: string) => {
+      const data = await loadTaxes(store, {
+        today: TODAY,
+        ...(year === undefined ? {} : { year }),
+      });
+      if (data.status !== 'loaded') throw new Error(data.status);
+      return data.tables[0]?.rows.find((r) => r.voce === voce)?.source;
+    };
+    // Files put by hand have no operation: no source.
+    expect(await sourceOf('imu')).toBeUndefined();
+    await saveEstimates(io(), {
+      year: '2026',
+      voce: 'imu',
+      changes: [{ ...A1, amount: 6000 as never }],
+    });
+    expect(await sourceOf('imu')).toBe('typed');
+    await copyEstimates(io(), {
+      year: '2027',
+      apartments: [{ id: 'a1', name: 'Appartamento Uno' }],
+    });
+    expect(await sourceOf('imu', '2027')).toBe('copied');
   });
 
   it('takes an estimate away, once, and Notifiche brings it back (plan 63)', async () => {

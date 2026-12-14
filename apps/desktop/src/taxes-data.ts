@@ -15,15 +15,18 @@ import {
   commitChange,
   confirmTaxDiscrepancy,
   copyPreviousTaxYear,
+  estimateSources,
   formatEuro,
   loadAll,
   loadTaxTable,
+  readJournal,
   TAX_VOICES,
   setTaxEstimates,
   taxTotals,
 } from '@bollette/core';
 import type {
   Cents,
+  EstimateSource,
   ISODate,
   LoadedTaxpayerTable,
   Store,
@@ -61,6 +64,8 @@ export interface TaxLine {
   proposals: { apartmentId: string; apartment: string; amount: Cents }[];
   /** The estimate each apartment has for the voce and year, by apartment id. */
   estimates: Record<string, Cents>;
+  /** #52: where the estimate comes from; `mixed` when the apartments differ. Absent: unknown. */
+  source?: 'typed' | 'copied' | 'mixed';
 }
 
 /** A part of a «Tasse» debit: the voce and the year it pays (`TaxPayment.parts`). */
@@ -111,9 +116,23 @@ export function taxesView(input: {
   /** The year of the tables, and the live estimates (of any year). */
   year: string;
   estimates: readonly { apartmentId: string; year: string; voce: TaxVoice; amount: Cents }[];
+  /** #52: the source of each estimate by id (`estimateSources`); absent: no label. */
+  sources?: ReadonlyMap<string, EstimateSource>;
 }): TaxpayerView[] {
   const nameOf = new Map(input.apartments.map((a) => [a.id, a.name]));
   const name = (id: string): string => nameOf.get(id) ?? '';
+  const sourceOf = (table: LoadedTaxpayerTable, voce: TaxVoice): TaxLine['source'] => {
+    const found = input.estimates
+      .filter(
+        (e) =>
+          e.year === input.year && e.voce === voce && table.apartmentIds.includes(e.apartmentId),
+      )
+      .map((e) => input.sources?.get(`tax-${e.apartmentId}-${e.year}-${e.voce}`));
+    // One apartment without a source (unreadable journal) leaves the whole row without a label.
+    const [first] = found;
+    if (first === undefined || found.some((f) => f === undefined)) return undefined;
+    return found.every((f) => f === first) ? first : 'mixed';
+  };
   return input.tables.map((table) => ({
     taxpayer: table.taxpayer,
     apartments: table.apartmentIds
@@ -125,6 +144,9 @@ export function taxesView(input: {
       state: row.state,
       reasons: row.reasons,
       ...(row.estimate === undefined ? {} : { estimate: row.estimate }),
+      ...(row.estimate === undefined || sourceOf(table, row.voce) === undefined
+        ? {}
+        : { source: sourceOf(table, row.voce) }),
       ...(row.paid === undefined ? {} : { paid: row.paid }),
       ...(row.expected === undefined ? {} : { expected: row.expected }),
       ...(row.difference === undefined ? {} : { difference: row.difference }),
@@ -177,6 +199,8 @@ export async function loadTaxes(
     // A year that is no year is never asked from the screen: the years come from the list.
     if (result.status === 'refused') return { status: 'inconsistent' };
     const estimates = (await loadAll(store, 'taxEstimate', TaxEstimateSchema)).records;
+    // An unreadable journal file gives no label, never an error (#52).
+    const sources = estimateSources((await readJournal(store)).operations, estimates);
     return {
       status: 'loaded',
       year,
@@ -187,6 +211,7 @@ export async function loadTaxes(
         apartments: (await loadAll(store, 'apartment', ApartmentSchema)).records,
         year,
         estimates,
+        sources,
       }),
     };
   } catch (error) {

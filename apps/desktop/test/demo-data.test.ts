@@ -6,6 +6,7 @@ import {
   demoPeriods,
   demoRent,
   demoSettlement,
+  demoTaxes,
   demoTenants,
 } from '../src/demo-data';
 
@@ -15,6 +16,13 @@ const loaded = <T extends { status: string }>(data: T): Extract<T, { status: 'lo
 };
 
 describe('the invented data of the browser', () => {
+  it('says where each estimate comes from: one voce copied from 2025, the others typed (#52)', () => {
+    const rows = loaded(demoTaxes()).tables.flatMap((t) => t.rows);
+    const sources = (voce: string) => rows.filter((r) => r.voce === voce).map((r) => r.source);
+    expect(new Set(sources('condominio'))).toEqual(new Set(['copied']));
+    expect(new Set(sources('tari'))).toEqual(new Set(['typed']));
+  });
+
   it.each(DEMO_APARTMENTS)('tells one story in every tab of $name', ({ id, name }) => {
     const current = demoPeriods(id).at(-1);
     if (current === undefined) throw new Error('no period');

@@ -598,8 +598,16 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
 /** Opens a panel of a row under the table; closing it gives the keyboard back to its button. */
 type Open = (panelOf: (onClose: () => void) => HTMLElement, opener: HTMLElement) => void;
 
+/** #52: «stimata dal condominio» is not here: that estimate does not exist yet. */
+const SOURCES = {
+  typed: () => 'stima tua',
+  copied: (year: string) => `copiata dal ${year}`,
+  mixed: (year: string) => `in parte copiata dal ${year}`,
+};
+
 function rowOf(
   row: TaxLine,
+  year: string,
   onEstimate: (opener: HTMLElement) => void,
   onNote: (opener: HTMLElement) => void,
 ): HTMLElement {
@@ -620,6 +628,9 @@ function rowOf(
     // Undefined only with `missing-estimate`.
     row.estimate === undefined ? el('span', 'muted', 'da inserire') : amount(row.estimate),
   );
+  if (row.estimate !== undefined && row.source !== undefined) {
+    estimate.append(el('span', 'list-detail', SOURCES[row.source](year)));
+  }
   const paid = el('td', 'num');
   paid.append(amount(row.paid));
   const expected = el('td', 'num');
@@ -694,6 +705,7 @@ function tableOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
     ...view.rows.map((row) =>
       rowOf(
         row,
+        String(Number(year) - 1),
         (opener) => open((onClose) => estimatePanel(state, view, row, onClose), opener),
         (opener) => open((onClose) => confirmPanel(state, view, row, onClose), opener),
       ),

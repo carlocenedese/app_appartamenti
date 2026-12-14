@@ -5,7 +5,8 @@
  * journal, nothing written while `checkConsistency` reports a problem (R113), nothing for the
  * same request on the same state, no amount or name in a summary.
  */
-import { commitChange, writesBlocked } from './journal';
+import { commitChange, operationsInForce, writesBlocked } from './journal';
+import type { Operation } from './journal';
 import { payableExpectedItems } from './payables';
 import { compareText } from './text';
 import {
@@ -33,7 +34,7 @@ import {
   TenantRecoverySchema,
   YearSchema,
 } from './model';
-import type { Apartment, Contract, TaxPayment, TaxVoice } from './model';
+import type { Apartment, Contract, TaxEstimate, TaxPayment, TaxVoice } from './model';
 import type { Cents } from './money';
 import { parseOrThrow } from './parse';
 import type { ISODate } from './period';
@@ -52,6 +53,35 @@ export async function taxPaymentsUsing(
     .filter((p) => transactionIds.includes(p.transactionId))
     .map((p) => p.id)
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+export type EstimateSource = 'typed' | 'copied';
+
+/**
+ * #52: for each live estimate id, the kind of the last operation on its file (highest `rev`) that
+ * is no undo and is not undone: `tax.copy` is `copied` (from the year before), any other `typed`;
+ * none found (unreadable journal): absent. Read-only, nothing is written.
+ */
+export function estimateSources(
+  operations: readonly Operation[],
+  estimates: readonly TaxEstimate[],
+): Map<string, EstimateSource> {
+  const sources = new Map<string, EstimateSource>();
+  const inForce = operationsInForce(operations);
+  for (const { id } of estimates) {
+    const path = recordPath('taxEstimate', id);
+    let top = 0;
+    for (const operation of inForce) {
+      for (const change of operation.changes) {
+        const rev = change.path === path ? TaxEstimateSchema.safeParse(change.after) : undefined;
+        if (rev?.success === true && rev.data.rev > top) {
+          top = rev.data.rev;
+          sources.set(id, operation.kind === 'tax.copy' ? 'copied' : 'typed');
+        }
+      }
+    }
+  }
+  return sources;
 }
 
 export interface SetTaxEstimateInput {

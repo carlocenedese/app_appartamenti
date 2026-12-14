@@ -246,6 +246,23 @@ describe('«Tasse e stime» (plan 49)', () => {
     expect(outlet.querySelector('tfoot')).toBeNull();
   });
 
+  it('says under the estimate where it comes from, and nothing without estimate (#52)', () => {
+    const label = (source: string, over: Record<string, unknown> = {}) => {
+      renderTaxes(
+        outlet,
+        ready({
+          tables: [{ ...ELENA, rows: [line({ voce: 'tari', estimate: 100, source, ...over })] }],
+        }),
+      );
+      return outlet.querySelector('tbody td.num .list-detail')?.textContent;
+    };
+    expect(label('typed')).toBe('stima tua');
+    expect(label('copied')).toBe('copiata dal 2025');
+    expect(label('mixed')).toBe('in parte copiata dal 2025');
+    expect(label('copied', { estimate: undefined })).toBeUndefined();
+    expect(label('x', { source: undefined })).toBeUndefined();
+  });
+
   it('draws the five voci of the first taxpayer with the state of the core', () => {
     renderTaxes(outlet, ready());
     expect(outlet.querySelector('h1')?.textContent).toBe('Tasse e stime');

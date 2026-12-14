@@ -382,7 +382,10 @@ describe('the trial folder of the browser (plan 45)', () => {
     const t = await opened();
     const data = loaded(await loadTaxes(t.store, { today }));
     // Nothing was lost on the way to the folder.
-    expect(data).toEqual(demoTaxes());
+    // The invented data say a source by hand; the trial folder has no journal of its estimates.
+    const noSource = (value: unknown): unknown =>
+      JSON.parse(JSON.stringify(value, (k, v: unknown) => (k === 'source' ? undefined : v)));
+    expect(noSource(data)).toEqual(noSource(demoTaxes()));
     expect([data.year, data.years]).toEqual(['2026', ['2026']]);
     expect(
       data.tables.map((table) => [

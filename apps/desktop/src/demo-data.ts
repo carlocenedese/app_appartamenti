@@ -1031,6 +1031,10 @@ export function demoTaxes(year = DEMO_TODAY.slice(0, 4)): TaxesData {
       apartments: DEMO_APARTMENTS,
       year,
       estimates: tax.estimates,
+      // No journal here: the condominio estimates are the invented copies from 2025 (#52).
+      sources: new Map(
+        tax.estimates.map((e) => [e.id, e.voce === 'condominio' ? 'copied' : 'typed'] as const),
+      ),
     }),
   };
 }
