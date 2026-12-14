@@ -164,10 +164,11 @@ describe('renderSettlement', () => {
       ...outlet.querySelectorAll<HTMLTableRowElement>('tbody tr:not(.settlement-detail)'),
     ];
     expect(rows.map((r) => r.querySelector('[role=img]')?.getAttribute('aria-label'))).toEqual([
-      'Da pagare',
+      'Da incassare',
       'Si restituisce con la caparra',
       'Saldato',
     ]);
+    expect(outlet.textContent).toContain('Da incassare');
     expect(rows[1]?.querySelector('.amount.negative')?.textContent).toBe('- € 54,60');
     expect(rows[1]?.textContent).toContain('Si restituisce con la caparra');
     expect(rows[0]?.textContent).toContain('—');

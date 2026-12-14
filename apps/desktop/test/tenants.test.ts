@@ -26,7 +26,7 @@ const VIEW: TenantsView = {
     line({
       tenantId: 't2',
       name: 'Luca P.',
-      situation: 'cessionario',
+      situation: 'arrivo',
       stay: { from: '2025-12' } as TenantLine['stay'],
       deposit: { state: 'mancante', amount: c(50000) },
       notes: 2,
@@ -106,11 +106,15 @@ describe('renderTenants', () => {
     ).toEqual(['', '', '', 'Pagina da completare', '']);
     expect(rows.map((r) => r.querySelector('td [role=img]')?.getAttribute('aria-label'))).toEqual([
       'Normale',
-      'Cessionario',
+      'In arrivo',
       'In uscita',
       'Normale',
       'Uscito',
     ]);
+    const situations = outlet.querySelector('#tenants-legend');
+    expect(situations?.textContent).toContain('In arrivo · In uscita');
+    expect(situations?.querySelector('.sign-soon')).not.toBeNull();
+    expect(situations?.textContent).not.toContain('Normale · Cessionario');
     const cells = (r: Element) =>
       [...r.querySelectorAll('td:not(.action)')].map((td) =>
         td.textContent?.replace(/\u00a0/g, ' '),
@@ -137,8 +141,8 @@ describe('renderTenants', () => {
     expect(unset?.className).toBe('sign sign-todo');
     expect(unset?.title).toBe('Caparra non impostata');
     expect(unset?.getAttribute('aria-hidden')).toBe('true');
-    // «Cessionario» is in order with something of its own: the soft tick, not the ring.
-    expect(rows[1]?.querySelector('[role=img]')?.className).toBe('sign sign-ok-soft');
+    // «In arrivo» is awaited: the empty ring.
+    expect(rows[1]?.querySelector('[role=img]')?.className).toBe('sign sign-soon');
     // One shape, one entry in each legend (signs.ts); the notes of «Documenti» have none.
     for (const legend of outlet.querySelectorAll('.legend')) {
       const shapes = [...legend.querySelectorAll('.legend-item > *:first-child')]
@@ -161,7 +165,7 @@ describe('renderTenants', () => {
           line({
             tenantId: 't5',
             name: 'Sofia B.',
-            situation: 'cessionario',
+            situation: 'arrivo',
             documents: ['modulo'],
           }),
           line({ tenantId: 't6', name: 'Marta R.', documents: ['firmato', 'registrazione'] }),

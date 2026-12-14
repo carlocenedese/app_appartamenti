@@ -77,7 +77,7 @@ export type SettlementState =
 export const STATES: Record<TenantState, Signed> = {
   saldato: ['ok', 'Saldato'],
   parziale: ['partial', 'Parziale'],
-  'da-pagare': ['todo', 'Da pagare'],
+  'da-pagare': ['todo', 'Da incassare'],
   // A sign each (signs.ts): in order with more than due; awaited, with the deposit.
   'versato-in-piu': ['ok-soft', 'Versato in più'],
   'da-restituire': ['refund', 'Da restituire'],

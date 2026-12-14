@@ -37,9 +37,10 @@ import type { StayDocuments } from './tenant-folder-data';
 
 /**
  * `uscita`: the stay ends in the period, `uscito` once that month is over (choice of user1, R429);
- * `cessionario`: it began with a takeover (spec §31).
+ * `cessionario`: it began with a takeover (spec §31); `arrivo`: that takeover is of a month after
+ * today's (as `handovers`).
  */
-export type Situation = 'normale' | 'cessionario' | 'uscita' | 'uscito';
+export type Situation = 'normale' | 'cessionario' | 'arrivo' | 'uscita' | 'uscito';
 
 export type DepositLine =
   | { state: 'versata'; amount: Cents; on: ISODate }
@@ -161,6 +162,9 @@ export function tenantsView(input: {
   const exits = depositTenancies(live, contracts, input.today);
   const takeovers = contracts.flatMap((c) => c.takeovers ?? []);
   const entering = new Set(takeovers.map((t) => t.inTenancyId));
+  const arriving = new Set(
+    takeovers.filter((t) => t.month > input.month).map((t) => t.inTenancyId),
+  );
   const nameOf = (tenantId: string): string =>
     input.tenants.find((t) => t.id === tenantId && t.deleted !== true)?.name ??
     'Inquilino senza scheda';
@@ -220,9 +224,11 @@ export function tenantsView(input: {
         ? (exit?.to ?? '') < input.month
           ? 'uscito'
           : 'uscita'
-        : first !== undefined && entering.has(first.id)
-          ? 'cessionario'
-          : 'normale',
+        : first !== undefined && arriving.has(first.id)
+          ? 'arrivo'
+          : first !== undefined && entering.has(first.id)
+            ? 'cessionario'
+            : 'normale',
       stay,
       rent: latest.monthlyRent,
       forfait: latest.monthlyForfait,
