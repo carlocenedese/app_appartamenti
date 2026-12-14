@@ -1,7 +1,7 @@
 /**
  * «Tasse e stime» (Figma 17, plan 49): for one taxpayer and one year, the five voci with estimate,
  * paid, still expected, difference and state. A view over `taxesView`: it formats, the state and
- * the difference are the core's. No total (the core gives none). The writes (plan 50): the
+ * the difference are the core's. The «Totale» row (#51) sums what the core gives (`totals`). The writes (plan 50): the
  * estimate of a voce, the copy of the year before, the confirmation of a discrepancy, the file for
  * the commercialista; each is one action of the frame, said by a toast. Under the table (plan 53)
  * the «Tasse» debits of the year, each assigned to cedolare or registro in parts.
