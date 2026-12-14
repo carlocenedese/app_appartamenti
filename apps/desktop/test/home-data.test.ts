@@ -299,4 +299,10 @@ describe('«Affitti: n su m in regola» (R518)', () => {
     const data = await loadHomeData(store, { today: '2026-11-24' });
     expect(data).toMatchObject({ status: 'loaded', cash: { a1: -6300 } });
   });
+
+  it('is inconsistent, with no cash figure, while the store must be checked (#35)', async () => {
+    // A save cut short: a record is not the one its operation in the journal left.
+    fs.put(`${ROOT}/_app/dati/user/u-1.json`, '{"id":"u-1"}');
+    expect(await loadHomeData(store, { today: '2026-11-24' })).toEqual({ status: 'inconsistent' });
+  });
 });

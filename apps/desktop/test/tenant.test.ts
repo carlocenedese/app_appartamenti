@@ -430,6 +430,9 @@ describe('renderTenant', () => {
     );
     expect(new Set(shapes).size).toBe(shapes.length);
     expect(outlet.querySelector('#tenant-legend')?.textContent).toContain('Provvisorio');
+    // #68: the state of a settlement still to be collected says «Da incassare».
+    expect(outlet.querySelector('#tenant-legend')?.textContent).toContain('Da incassare');
+    expect(outlet.querySelector('#tenant-legend')?.textContent).not.toContain('Da pagare');
     expect(outlet.querySelector('.tenant-settlements')?.getAttribute('aria-labelledby')).toBe(
       'conguagli-inquilino',
     );

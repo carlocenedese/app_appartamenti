@@ -625,6 +625,13 @@ describe('cashBalances (#35, D2 = A)', () => {
     expect(cashBalances(i).get('a1')).toBe(137000);
   });
 
+  it('leaves out a deleted transaction', () => {
+    const i = input();
+    i.transactions.push(tx('gone', 'c1', 9000, { deleted: true }));
+    i.payments.push(pay('p5', 'gone', 'canone'));
+    expect(cashBalances(i).get('a1')).toBe(137000);
+  });
+
   it('loads the live records, and is refused while the store is inconsistent', async () => {
     const store = new MemoryStore();
     const i = input();

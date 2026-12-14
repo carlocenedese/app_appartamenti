@@ -152,6 +152,15 @@ describe('«Saldo tra conti» (plan 46)', () => {
       'Voci dal pareggio del 10/03/2026',
     );
     expect(cardDetail(whole as unknown as BalanceCard)).toBe('2 voci tra i due conti');
+    // Just brought to zero by a transfer: still «ultimo giroconto», not «nessuna spesa in comune».
+    const even = card({
+      amount: 0,
+      lines: [{ date: '2026-03-10', title: 'Giroconto', amount: -12000 }],
+      evenOn: '2026-03-10',
+      carried: 0,
+      last: { amount: 12000, date: '2026-03-10', manual: false },
+    });
+    expect(cardDetail(even)).toBe('ultimo giroconto € 120,00 il 10/03/2026');
     // Never even: all of them, no heading.
     renderBalances(
       outlet,

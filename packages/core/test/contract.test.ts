@@ -5,12 +5,12 @@ import {
   TenancySchema,
   cedolareExpected,
   cedolareOnRents,
-  rentsCollected,
   cedolareRateForYear,
   cents,
   contractChecks,
-  withContractEnds,
   rentForMonth,
+  rentsCollected,
+  withContractEnds,
   yearMonth,
 } from '../src/index';
 import type { Contract, Payment, Tenancy } from '../src/index';
@@ -539,6 +539,17 @@ describe('cedolare estimate (user1, question 1 of plan 7, R182)', () => {
         paid('5', '2026-02', 50000, { kind: 'caparra' }),
         paid('6', '2026-02', 9000, { apartmentId: 'app-b' }),
       ]),
+    ).toBe(0);
+    // A late rent counts in the annualità of its forMonth, whatever the date; the deposit never.
+    const late = paid('7', '2026-02', 33333, { date: '2026-04-20' });
+    expect(rentOf([late])).toBe(33333);
+    expect(
+      rentsCollected({
+        apartmentId: 'app-a',
+        tenancies: [stay],
+        payments: [late, paid('8', '2026-02', 50000, { kind: 'caparra', date: '2026-04-20' })],
+        months: ['2026-03', '2026-04'].map(yearMonth),
+      }),
     ).toBe(0);
   });
 

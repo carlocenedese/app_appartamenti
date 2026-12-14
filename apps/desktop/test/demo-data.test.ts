@@ -47,6 +47,10 @@ describe('the invented data of the browser', () => {
       const line = tenants.rows.find((t) => t.name === row.name);
       expect(row.forfait).toBe(paid(row.name) * (line?.forfait ?? -1));
     }
+    // #69: «Incassato» is the rent of the months paid in «Affitti», the flat charge left out.
+    expect(settlement.view.rentsCollected).toBe(
+      tenants.rows.reduce((t, line) => t + paid(line.name) * line.rent, 0),
+    );
     expect(settlement.view.difference).toBe(settlement.view.rows.reduce((t, r) => t + r.due, 0));
     expect(settlement.view.toReceive.amount - settlement.view.toReturn.amount).toBe(
       settlement.view.difference,
@@ -72,6 +76,8 @@ describe('the invented data of the browser', () => {
     expect(closed.rows.reduce((t, r) => t + r.forfait, 0)).toBe(closed.forfait);
     expect(closed.categories.reduce((t, k) => t + k.amount, 0)).toBe(closed.costs);
     expect(closed.difference).toBe(closed.costs - closed.forfait);
+    // #69: the rent of each tenant for the months of its row, as the settlement says them.
+    expect(closed.rentsCollected).toBe(2700000);
     expect(closed.toReceive.amount).toBe(
       closed.rows.filter((r) => r.remaining > 0).reduce((t, r) => t + r.remaining, 0),
     );
