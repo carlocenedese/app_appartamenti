@@ -316,6 +316,22 @@ export function accountBalances(input: BalanceInput): AccountBalances {
   return { pairs, toSplit, unverified, mixedF24 };
 }
 
+/**
+ * #47 (R535): the last «pareggio» of a pair (D3 = A): the last day on which the running balance,
+ * summed from the oldest item, is back to exactly 0, read at the end of that day (items of one
+ * day are in no meaningful order). `carried` is what the items up to that day leave: 0 with this
+ * rule, kept for the shape agreed. `undefined`: none, every item is listed.
+ */
+export function lastEven(pair: BalancePair): { on: ISODate; carried: Cents } | undefined {
+  let sum = 0;
+  let on: ISODate | undefined;
+  pair.items.forEach((item, n) => {
+    sum += item.payerApartmentId === pair.creditorApartmentId ? item.amount : -item.amount;
+    if (sum === 0 && pair.items[n + 1]?.date !== item.date) on = item.date;
+  });
+  return on === undefined ? undefined : { on, carried: cents(0) };
+}
+
 /** One thing «Saldo tra conti» leaves out until a person settles it (R-G18), with its kind. */
 export type WaitingItem =
   | ({ kind: 'to-split' } & ToSplit)

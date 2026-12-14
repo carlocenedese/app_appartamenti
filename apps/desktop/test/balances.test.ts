@@ -134,6 +134,33 @@ describe('«Saldo tra conti» (plan 46)', () => {
     );
   });
 
+  it('lists only the items after the last even day, with a line saying since when (#47)', () => {
+    const lines = [
+      { date: '2026-05-02', title: 'Bolletta', amount: 3000 },
+      { date: '2026-04-20', title: 'Giroconto', amount: -15000 },
+      { date: '2026-03-10', title: 'Giroconto', amount: -12000 },
+      { date: '2026-03-01', title: 'Bolletta', amount: 12000 },
+    ];
+    const whole = card({ amount: 3000, lines, evenOn: '2026-03-10', carried: 0 });
+    renderBalances(outlet, ready({ cards: [whole as unknown as BalanceCard] }));
+    expect(
+      [...outlet.querySelectorAll('.balance-line')].map(
+        (r) => r.querySelector('.balance-date')?.textContent,
+      ),
+    ).toEqual(['02/05/2026', '20/04/2026']);
+    expect(outlet.querySelector('.balance-since')?.textContent).toBe(
+      'Voci dal pareggio del 10/03/2026',
+    );
+    expect(cardDetail(whole as unknown as BalanceCard)).toBe('2 voci tra i due conti');
+    // Never even: all of them, no heading.
+    renderBalances(
+      outlet,
+      ready({ cards: [{ ...whole, evenOn: undefined } as unknown as BalanceCard] }),
+    );
+    expect(outlet.querySelectorAll('.balance-line')).toHaveLength(4);
+    expect(outlet.querySelector('.balance-since')).toBeNull();
+  });
+
   it('an item the other way is negative, in the colour of every negative', () => {
     renderBalances(
       outlet,
