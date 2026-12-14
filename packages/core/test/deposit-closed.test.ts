@@ -1265,13 +1265,13 @@ describe('#31: the marks the return of the deposit writes (E5, E8, D1 = A, D3 = 
   const marks = async (
     store: MemoryStore,
     pool: number,
-    extra: { transferred?: number; paid?: number; excessMoved?: number } = {},
+    extra: { transferred?: number; paid?: number; excessMoved?: number; others?: number } = {},
   ) => {
     const { close, now } = await seen(store);
     return depositMarks(close, 't-a', {
       now: { ...now, excessMoved: now.excessMoved + (extra.excessMoved ?? 0) },
       paid: cents(extra.paid ?? 0),
-      parts: parts(pool, extra.transferred),
+      parts: parts(pool, extra.transferred, extra.others),
       on: isoDate('2026-12-01'),
     });
   };
@@ -1373,11 +1373,12 @@ describe('#31: the marks the return of the deposit writes (E5, E8, D1 = A, D3 = 
     ]);
     expect(all?.fields.supplementarySettled).toEqual([{ ...entry, amount: -5000 }]);
     expect(all?.left).toEqual({ main: 0, supplementary: 0 });
-    // Not covered together: the main takes what there is, nothing is hidden in `left`.
+    // Not covered: the kept money covers the net 500 first; the credit is marked whole and
+    // adds to the main: 400 + 50.
     const less = await marks(store, 40000, { excessMoved: 5000 });
-    expect(less?.fields.settled).toEqual([{ ...entry, amount: 40000, partial: true }]);
-    expect(less?.fields.supplementarySettled).toBeUndefined();
-    expect(less?.left).toEqual({ main: 15000, supplementary: -5000 });
+    expect(less?.fields.settled).toEqual([{ ...entry, amount: 45000, partial: true }]);
+    expect(less?.fields.supplementarySettled).toEqual([{ ...entry, amount: -5000 }]);
+    expect(less?.left).toEqual({ main: 10000, supplementary: 0 });
   });
 
   it('M1: a main with nothing left, not marked yet, gets its full mark of 0', async () => {
@@ -1447,5 +1448,54 @@ describe('#31: the marks the return of the deposit writes (E5, E8, D1 = A, D3 = 
       expect.arrayContaining(['Conguaglio già versato', 'Conguaglio supplementare 2025-26']),
     );
     expect(await ask()).toMatchObject({ others: 0, transferred: 0 });
+  });
+
+  it('R2-2: the credit offsets the debt: marked whole, the debt by what is covered plus it', async () => {
+    const store = await setUp('2026-08', 55000, '2026-09');
+    // Main 550,00, supplementary -50,00, caparra 400,00, charges 30,00 still to ask.
+    const a = await marks(store, 40000, { excessMoved: 5000, others: 3000 });
+    expect(a?.fields.settled).toEqual([{ ...entry, amount: 45000, partial: true }]);
+    expect(a?.fields.supplementarySettled).toEqual([{ ...entry, amount: -5000 }]);
+    expect(a?.left).toEqual({ main: 10000, supplementary: 0 });
+    // Kept money is 40,00 of a net 50,00.
+    const small = await setUp('2026-08', 10000, '2026-09');
+    const b = await marks(small, 100000, { excessMoved: 5000, transferred: 96000, others: 3000 });
+    expect(b?.fields.settled).toEqual([{ ...entry, amount: 9000, partial: true }]);
+    expect(b?.fields.supplementarySettled).toEqual([{ ...entry, amount: -5000 }]);
+    expect(b?.left).toEqual({ main: 1000, supplementary: 0 });
+    // The mirror: a credit in the main, a debt in the supplementary.
+    const mirror = await setUp('2026-08', -5000, '2026-09');
+    const c = await marks(mirror, 100000, {
+      excessMoved: -10000,
+      transferred: 96000,
+      others: 3000,
+    });
+    expect(c?.fields.settled).toEqual([
+      { ...entry, amount: -5000, flatCollected: expect.any(Number) },
+    ]);
+    expect(c?.fields.supplementarySettled).toEqual([{ ...entry, amount: 9000 }]);
+    expect(c?.left).toEqual({ main: 0, supplementary: 1000 });
+  });
+
+  it('R2-1: a short transfer is not marked; the flat charge missing is not in `others`', async () => {
+    const credit = await setUp('2026-08', -20000, '2026-09');
+    const a = await marks(credit, 100000, { excessMoved: -5000, transferred: 112000 });
+    expect(a?.fields.settled).toEqual([{ ...entry, amount: -12000, partial: true }]);
+    expect(a?.fields.supplementarySettled).toBeUndefined();
+    expect(a?.left).toEqual({ main: -8000, supplementary: 5000 });
+    const debt = await setUp('2026-08', 55000, '2026-09');
+    const b = await marks(debt, 105000, { excessMoved: 60000, transferred: 102000 });
+    expect(b?.fields.settled).toEqual([{ ...entry, amount: 3000, partial: true }]);
+    expect(b?.fields.supplementarySettled).toBeUndefined();
+    // From a store: the statement shows «Forfait non incassato», yet `others` is 0.
+    const store = await reclosed();
+    expect((await statement(store)).map((l) => l.label)).toContain('Forfait non incassato 2025-26');
+    expect(
+      await depositParts(store, {
+        apartmentId: 'apt',
+        tenantId: 't-a',
+        today: isoDate('2026-12-01'),
+      }),
+    ).toMatchObject({ others: 0 });
   });
 });

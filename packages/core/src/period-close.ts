@@ -602,8 +602,9 @@ export function markTenantSettled(
  * paid under the rule of the statement (`paymentsStillCount`, D4). A part the deposit covers is
  * marked whole (0 included, M1: a main with nothing left still gets its mark), else the main gets
  * a partial mark of what is covered plus those payments. When the main and the supplementary have
- * opposite signs they net, as the statement total does («la caparra copre tutto», R535): covered
- * together, both are marked whole. A credit uses up the money transferred (D2). `left` is what
+ * opposite signs they net, as the statement does (R535): the kept money covers the net first (E5),
+ * the credit part is marked whole and the debt part by what is covered plus that credit; a net
+ * credit covered by the transfer marks both whole. A credit uses up the money transferred (D2). `left` is what
  * stays to mark, per part (signed). `undefined`: nothing to mark, or a deposit mark already on the
  * period (history included). Pure; writes nothing.
  */
@@ -647,33 +648,54 @@ export function depositMarks(
   const mainOwed = mainOpen ? ledger.mainRemaining - paid : 0;
   const supLeft = ledger.supplementary - ledger.supplementarySettled;
   const net = mainOwed + supLeft;
-  const together = mainOwed * supLeft < 0 && covers(parts.pool, net) === net;
-  let pool: number = parts.pool;
-  let fields: Pick<PeriodClose, 'settled' | 'supplementarySettled'> = {};
-  let main = 0;
-  if (mainOpen) {
-    const covered = together ? mainOwed : covers(pool, mainOwed);
-    if (covered === mainOwed) {
-      main = ledger.mainRemaining;
-      fields = markFields('main', close.settled ?? [], entry, cents(main), { flatCollected });
-    } else if (covered !== 0) {
-      main = covered + paid;
-      fields = markFields('main', close.settled ?? [], entry, cents(main), { partial: true });
+  const mixed = mainOwed * supLeft < 0;
+  // What the main mark declares (`partial` or whole) and what the supplementary mark adds.
+  let main: { amount: number; partial: boolean } | undefined;
+  let sup: number;
+  if (mixed && net > 0) {
+    // The statement nets a credit of one part against the debt of the other: the kept money
+    // covers that net (E5); the credit is marked whole, the debt part by what is covered plus it.
+    const covered = covers(parts.pool, net);
+    const full = covered === net;
+    if (mainOwed > 0) {
+      main = full
+        ? { amount: ledger.mainRemaining, partial: false }
+        : { amount: covered - supLeft + paid, partial: true };
+      sup = supLeft;
+    } else {
+      main = { amount: ledger.mainRemaining, partial: false };
+      sup = full ? supLeft : covered - mainOwed;
     }
-    pool -= covered;
+  } else {
+    const together = mixed && covers(parts.pool, net) === net;
+    let pool: number = parts.pool;
+    if (mainOpen) {
+      const covered = together ? mainOwed : covers(pool, mainOwed);
+      if (covered === mainOwed) main = { amount: ledger.mainRemaining, partial: false };
+      else if (covered !== 0) main = { amount: covered + paid, partial: true };
+      pool -= covered;
+    }
+    sup = supLeft === 0 ? 0 : together ? supLeft : covers(pool, supLeft);
   }
-  const sup = supLeft === 0 ? 0 : together ? supLeft : covers(pool, supLeft);
-  if (sup !== 0) {
-    fields = {
-      ...fields,
-      ...markFields('supplementary', close.supplementarySettled ?? [], entry, cents(sup)),
-    };
-  }
-  if (fields.settled === undefined && sup === 0) return undefined;
+  const fields = {
+    ...(main === undefined
+      ? {}
+      : markFields(
+          'main',
+          close.settled ?? [],
+          entry,
+          cents(main.amount),
+          main.partial ? { partial: true } : { flatCollected },
+        )),
+    ...(sup === 0
+      ? {}
+      : markFields('supplementary', close.supplementarySettled ?? [], entry, cents(sup))),
+  };
+  if (main === undefined && sup === 0) return undefined;
   return {
     fields,
     left: {
-      main: cents(mainOpen ? ledger.mainRemaining - main : 0),
+      main: cents(mainOpen ? ledger.mainRemaining - (main?.amount ?? 0) : 0),
       supplementary: cents(supLeft - sup),
     },
   };

@@ -503,7 +503,7 @@ async function depositReturn(
   // its supplementary (those three are settled by D3, not "others").
   out.others = cents(
     [
-      ...(closed.exit?.lines.filter((l) => l.part !== 'supplementary') ?? []),
+      ...(closed.exit?.lines.filter((l) => l.part === undefined) ?? []),
       ...closed.lines,
       ...credits,
       ...recoveries.withheld,
@@ -569,8 +569,9 @@ export async function depositParts(
   };
 }
 
-/** `part`: the line is the supplementary settlement of the period (D3). */
-type Line = { label: string; amount: Cents; part?: 'supplementary' };
+/** `part`: the line only shows what the ledger already holds: the supplementary settlement (D3), or
+ * the flat charge missing (`fniLeft` of the main plus `lost` of the supplementary). */
+type Line = { label: string; amount: Cents; part?: 'supplementary' | 'forfait' };
 
 /**
  * B4, F10 and the answers C, D, G, H of user1 (18 Nov 2026): what the closed periods of the
@@ -656,7 +657,15 @@ async function closedPeriodLines(
     // settlement), less what user1 marked `saldato` or `non-recuperabile` (answer 2).
     const rent = rentOf(close, loaded.input).get(input.tenantId)?.open ?? 0;
     const later: Line[] = [
-      ...(forfait > 0 ? [{ label: `Forfait non incassato ${label}`, amount: cents(forfait) }] : []),
+      ...(forfait > 0
+        ? [
+            {
+              label: `Forfait non incassato ${label}`,
+              amount: cents(forfait),
+              part: 'forfait' as const,
+            },
+          ]
+        : []),
       ...(rent > 0 ? [{ label: `Canone non incassato ${label}`, amount: cents(rent) }] : []),
       ...(supLeft - lost !== 0
         ? [
