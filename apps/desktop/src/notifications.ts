@@ -90,8 +90,8 @@ const EXCLUDED = 'movement.exclude';
 const PAYMENTS = ['payment.manual', 'payment.correct', 'payment.detach'];
 /** An incoming transfer shared over months in «Da rivedere · Movimenti» (plan 34), with its payer. */
 const CONFIRMED_INCOME = 'income.confirm';
-/** An outgoing registered as paid to a tenant (plan 54). */
-const TENANT_PAYMENT = 'outgoing.tenant';
+/** An outgoing registered as paid to a tenant (plan 54), and the deposit kept whole (#31, E6). */
+const TENANT_PAYMENT = ['outgoing.tenant', 'deposit.keep'];
 /** An apartment added, with its account, contract and tenants (plan 57). */
 const NEW_APARTMENT = [
   'apartment.save',
@@ -164,7 +164,7 @@ const BY_HAND = new Set([
   'imu.assign',
   // A «Tasse» debit assigned to cedolare or registro (plan 53).
   'tax.assign',
-  TENANT_PAYMENT,
+  ...TENANT_PAYMENT,
   TAKEOVER,
   // A balance marked in «Conguaglio» (plan 99): the main and the supplementary are two operations.
   'period.settle',
@@ -195,7 +195,7 @@ const correctsInstalment = (operation: Operation): boolean =>
 const CLOSED_SAID = [
   ...PAYMENTS,
   CONFIRMED_INCOME,
-  TENANT_PAYMENT,
+  ...TENANT_PAYMENT,
   CONFIRMED_MATCH,
   TAKEOVER,
   ...NEW_APARTMENT,
@@ -585,7 +585,7 @@ export async function undoAutomatic(
                   CONDO.includes(operation.kind) ||
                   operation.kind === PAST_IMPORT
                 ? 'refused-record'
-                : operation.kind === TENANT_PAYMENT
+                : TENANT_PAYMENT.includes(operation.kind)
                   ? 'refused-tenant-payment'
                   : operation.kind === TAKEOVER
                     ? 'refused-takeover'
@@ -685,7 +685,7 @@ export async function undoAutomatic(
     if (operation.kind === EXCLUDED) return 'undone-exclusion';
     if (operation.kind === CONFIRMED_MATCH) return 'undone-match';
     if (operation.kind === CONFIRMED_INCOME) return 'undone-income';
-    if (operation.kind === TENANT_PAYMENT) return 'undone-tenant-payment';
+    if (TENANT_PAYMENT.includes(operation.kind)) return 'undone-tenant-payment';
     if (operation.kind === TAKEOVER) return 'undone-takeover';
     if (operation.kind === 'apartment.create') return 'undone-apartment';
     if (

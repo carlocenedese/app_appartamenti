@@ -3,8 +3,8 @@
  * place, and the statement of the deposit of who leaves, with the charges typed by the person.
  */
 import { formatEuro } from '@bollette/core';
-import type { Cents, YearMonth } from '@bollette/core';
-import { amountField, fieldOf, formPanel, selectField, textInput } from './payables';
+import type { Cents, ISODate, YearMonth } from '@bollette/core';
+import { amountField, dateField, fieldOf, formPanel, selectField, textInput } from './payables';
 import type { Field } from './payables';
 import type { ActionOutcome } from './settlement-data';
 import { routeHash } from './shell';
@@ -15,13 +15,17 @@ import type {
   TakeoverForm,
   TakeoverOptions,
 } from './takeover-data';
-import { button, el, monthName } from './view-util';
+import type { Toast } from './toast';
+import { button, day, el, monthName } from './view-util';
 
 export interface TakeoverActions {
   register: (form: TakeoverForm) => Promise<ActionOutcome>;
   /** The statement again, with these charges. */
   statement: (extraCharges: readonly ExtraCharge[]) => Promise<DepositStatement>;
-  toast: (text: string) => void;
+  /** «Caparra trattenuta» (#31, E6): the return at € 0 and the mark it covers, on this day. */
+  keepDeposit: (on: ISODate) => Promise<ActionOutcome>;
+  today: ISODate;
+  toast: Toast;
   reload: () => void;
 }
 
@@ -239,6 +243,25 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
     slot.replaceChildren(panel);
     panel.querySelector<HTMLElement>('h2')?.focus();
   };
+  const openKeep = (): void => {
+    closePanels();
+    const on = dateField('trattenuta-data', 'Data', day(actions.today), actions.today);
+    const panel = formPanel({
+      title: 'Caparra trattenuta',
+      intro:
+        'Robin registra la caparra come restituita a € 0,00 e segna il conguaglio per la parte che copre. Si può annullare.',
+      fields: [on.wrap],
+      submit: 'Registra',
+      run: () => {
+        const date = on.read();
+        return date === null ? undefined : actions.keepDeposit(date);
+      },
+      actions,
+      onClose: close,
+    });
+    slot.replaceChildren(panel);
+    panel.querySelector<HTMLElement>('h2')?.focus();
+  };
   const draw = (statement: DepositStatement): void => {
     const parts: HTMLElement[] = [];
     if (statement.state === 'refused') {
@@ -297,6 +320,12 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
       const add = button('Aggiungi una trattenuta', openCharge);
       add.className = 'btn btn-outline';
       buttons.append(add);
+      // Only when nothing is owed to who leaves: the deposit is kept whole (E6).
+      if (statement.total <= 0) {
+        const keep = button('Caparra trattenuta', openKeep);
+        keep.className = 'btn btn-outline';
+        buttons.append(keep);
+      }
     }
     if (charges.length > 0) {
       const remove = button('Togli le trattenute aggiunte', () => {

@@ -359,6 +359,7 @@ export const RECONCILE_KINDS: readonly string[] = [
   'outgoing.confirm',
   'outgoing.cancel-auto',
   'outgoing.tenant',
+  'deposit.keep',
   'transfer.reconcile',
   'transfer.confirm',
   'transfer.manual',

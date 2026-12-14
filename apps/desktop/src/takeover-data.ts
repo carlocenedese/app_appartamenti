@@ -12,6 +12,7 @@ import {
   TenantSchema,
   UnreadableRecordsError,
   addMonths,
+  keepDeposit,
   loadAll,
   loadDepositReturn,
   recordTakeover,
@@ -20,6 +21,7 @@ import {
 import type { Cents, ISODate, Store, YearMonth } from '@bollette/core';
 import { CATEGORIES } from './bills';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
+import { settlementMessage } from './movements-data';
 import { closedPeriodText, monthName } from './view-util';
 
 export interface TakeoverOptions {
@@ -181,6 +183,47 @@ export async function depositStatement(
       return refused('settlement-error');
     }
     if (error instanceof UnreadableRecordsError) return refused('inconsistent-store');
+    throw error;
+  }
+}
+
+const KEEP_REFUSED: Record<string, string> = {
+  'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
+  'no-deposit': REFUSED['no-deposit'] as string,
+  'already-returned': REFUSED['already-returned'] as string,
+  'future-date': 'La data non può essere dopo oggi.',
+};
+
+/**
+ * «Caparra trattenuta» (#31, E6): the return at € 0,00 and the mark of what the deposit covers,
+ * one operation, so «Annulla» takes both.
+ */
+export async function keepDepositOn(
+  io: SettlementIo,
+  query: { apartmentId: string; tenantId: string; today: ISODate },
+  on: ISODate,
+): Promise<ActionOutcome> {
+  try {
+    const result = await keepDeposit(io.store, { ...query, on }, io.profileId, io.clock, io.newId);
+    if (result.status === 'refused') {
+      return { ok: false, text: KEEP_REFUSED[result.reason] ?? 'Non si può registrare ora.' };
+    }
+    const said = 'Caparra registrata come restituita a € 0,00.';
+    return {
+      ok: true,
+      text: `${said}${result.settlement === undefined ? '' : ` ${settlementMessage(result.settlement)}`} Si annulla da Notifiche.`,
+      undo: [result.operationId],
+    };
+  } catch (error) {
+    if (error instanceof ClosedPeriodError)
+      return { ok: false, text: closedPeriodText(error.periodLabels) };
+    if (
+      error instanceof NewerDataError ||
+      error instanceof UnreadableRecordsError ||
+      error instanceof InconsistentRecordError
+    ) {
+      return { ok: false, text: CHECK };
+    }
     throw error;
   }
 }

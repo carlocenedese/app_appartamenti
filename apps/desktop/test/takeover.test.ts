@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import {
+  PaymentSchema,
   TenancySchema,
   TenantSchema,
   commitChange,
@@ -12,7 +13,12 @@ import { assessFolder } from '../src/folder-data';
 import { recentOperations, undoAutomatic, undoWrote } from '../src/notifications';
 import { depositCard, takeoverCard, takeoverCards } from '../src/takeover';
 import type { TakeoverActions } from '../src/takeover';
-import { depositStatement, loadTakeover, registerTakeover } from '../src/takeover-data';
+import {
+  depositStatement,
+  keepDepositOn,
+  loadTakeover,
+  registerTakeover,
+} from '../src/takeover-data';
 import type { DepositStatement, TakeoverForm, TakeoverOptions } from '../src/takeover-data';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
@@ -252,6 +258,42 @@ describe('the takeover on the folder (plan 56)', () => {
   });
 });
 
+describe('«Caparra trattenuta» on the folder (#31, E6)', () => {
+  it('records the return at 0, says what is marked, and refuses a second time', async () => {
+    const t = await openTrialFolder();
+    const query = { apartmentId: FLAT, tenantId: 't4', today };
+    const first = await keepDepositOn(io(t), query, today);
+    if (!first.ok) throw new Error(first.text);
+    expect(first.text).toContain('Caparra registrata come restituita a € 0,00.');
+    expect(first.text).toContain('Si annulla da Notifiche.');
+    expect(first.undo).toHaveLength(1);
+    const kept = (await loadAll(t.store, 'payment', PaymentSchema)).records.find(
+      (p) => p.id === 'pay-trattenuta-t4',
+    );
+    expect(kept).toMatchObject({ amount: 0, kind: 'caparra', date: today });
+    expect(await keepDepositOn(io(t), query, today)).toEqual({
+      ok: false,
+      text: 'La caparra è già stata restituita.',
+    });
+    expect(await depositStatement(t.store, { ...query, extraCharges: [] })).toMatchObject({
+      state: 'refused',
+      text: 'La caparra è già stata restituita.',
+    });
+    expect(await keepDepositOn(io(t), { ...query, tenantId: 'nobody' }, today)).toMatchObject({
+      ok: false,
+    });
+    // Notifiche takes it back, like a payment to a tenant.
+    const op = (await recentOperations(t.store)).find((o) => o.id === first.undo?.[0]);
+    expect(op?.undoable).toBe(true);
+    expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('undone-tenant-payment');
+    expect(
+      (await loadAll(t.store, 'payment', PaymentSchema)).records.some(
+        (p) => p.id === 'pay-trattenuta-t4',
+      ),
+    ).toBe(false);
+  });
+});
+
 const options: TakeoverOptions = {
   outTenancyId: 'ten-1',
   outName: 'user1',
@@ -280,6 +322,10 @@ const actions = {
   statement: vi.fn<TakeoverActions['statement']>((list) =>
     Promise.resolve(computed(list.reduce((sum, c) => sum + c.amount, 0))),
   ),
+  keepDeposit: vi.fn<TakeoverActions['keepDeposit']>(() =>
+    Promise.resolve({ ok: true as const, text: 'Registrata.', undo: ['op-keep'] }),
+  ),
+  today: '2026-12-02' as ISODate,
   toast: vi.fn(),
   reload: vi.fn(),
 };
@@ -436,6 +482,29 @@ describe('the takeover on the page (plan 56)', () => {
     expect(outlet.textContent).toContain('non stimati');
     expect(outlet.querySelector('li')?.textContent).toBe('Luce: novembre 2025');
     expect(outlet.textContent).toContain('Da verificare, non nel saldo');
+  });
+
+  it('«Caparra trattenuta» (E6): only when nothing is owed to who leaves; panel, date, undo', async () => {
+    outlet.append(depositCard(computed(), actions));
+    // 900,00 are owed to who leaves: no button.
+    expect(() => button('Caparra trattenuta')).toThrow();
+    outlet.replaceChildren();
+    const debt = { ...computed(), total: euro(-5000) } as DepositStatement;
+    outlet.append(depositCard(debt, actions));
+    button('Caparra trattenuta').click();
+    expect(outlet.textContent).toContain(
+      'Robin registra la caparra come restituita a € 0,00 e segna il conguaglio per la parte che copre. Si può annullare.',
+    );
+    expect(field('trattenuta-data').value).toBe('02/12/2026');
+    type('trattenuta-data', '03/12/2026');
+    button('Registra').click();
+    expect(error('trattenuta-data')).toBe('La data non può essere dopo oggi.');
+    expect(actions.keepDeposit).not.toHaveBeenCalled();
+    type('trattenuta-data', '01/12/2026');
+    button('Registra').click();
+    await vi.waitFor(() => expect(actions.keepDeposit).toHaveBeenCalledWith('2026-12-01'));
+    await vi.waitFor(() => expect(actions.toast).toHaveBeenCalledWith('Registrata.', ['op-keep']));
+    expect(actions.reload).toHaveBeenCalled();
   });
 
   it('shows the statement only to who leaves', () => {

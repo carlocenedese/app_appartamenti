@@ -479,6 +479,14 @@ describe('tenantsView', () => {
     ]);
   });
 
+  it('a deposit kept whole (E6) is «trattenuta», not «da restituire»', () => {
+    const { rows } = make({
+      tenancies: [stay('n1', 't1', '2025-10', { to: '2026-10' })],
+      payments: [pay('p1', 't1', 50000), pay('p2', 't1', 0, { date: '2026-11-10' })],
+    });
+    expect(rows.map((r) => r.deposit)).toEqual([{ state: 'trattenuta' }]);
+  });
+
   it('keeps the last stay of the period and drops a takeover without its stays', () => {
     const { rows, handovers } = make({
       tenancies: [

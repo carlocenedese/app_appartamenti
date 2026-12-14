@@ -584,6 +584,8 @@ describe('renderTenant', () => {
       actions: {
         register: vi.fn(),
         statement: vi.fn(),
+        keepDeposit: vi.fn(),
+        today: '2026-12-02' as ISODate,
         toast: vi.fn(),
         reload: vi.fn(),
       },

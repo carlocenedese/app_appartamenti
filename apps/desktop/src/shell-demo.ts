@@ -138,7 +138,7 @@ import {
   tenantEditChoices,
 } from './apartment-new-data';
 import { apartmentEditPanel, tenantAddPanel, tenantEditPanel } from './apartment-new';
-import { depositStatement, loadTakeover, registerTakeover } from './takeover-data';
+import { depositStatement, keepDepositOn, loadTakeover, registerTakeover } from './takeover-data';
 import { loadTenantPage } from './tenant-data';
 import { ensureNewFolders, ensureTenantFolder, markSigned, stayFolder } from './tenant-folder-data';
 import {
@@ -1667,6 +1667,8 @@ export async function showShellDemo(
                               ),
                             statement: (extraCharges) =>
                               depositStatement(io.store, { ...query, extraCharges }),
+                            keepDeposit: (on) => keepDepositOn(io, query, on),
+                            today: query.today,
                             toast,
                             reload: () => load(),
                           },
