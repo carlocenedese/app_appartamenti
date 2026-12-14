@@ -707,11 +707,13 @@ export function depositMarks(
       transferred: parts.transferred,
       owed: cents(owed),
     });
-  // E2: a mark never goes beyond what remains: a payment past it stays a payment (M6).
+  // E2: a mark never goes beyond what remains in all (main and supplementary, as the statement
+  // nets them): a payment past that stays a payment (M6).
+  const total = ledger.mainRemaining + (ledger.supplementary - ledger.supplementarySettled);
   const paid = paymentsStillCount(close, tenantId, ledger)
-    ? ledger.mainRemaining < 0
-      ? Math.max(input.paid, ledger.mainRemaining)
-      : Math.min(input.paid, ledger.mainRemaining)
+    ? total < 0
+      ? Math.max(input.paid, total)
+      : Math.min(input.paid, total)
     : 0;
   const mainOpen = ledger.status !== 'saldato';
   const mainOwed = mainOpen ? ledger.mainRemaining - paid : 0;

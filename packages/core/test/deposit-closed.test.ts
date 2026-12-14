@@ -1337,6 +1337,28 @@ describe('#31: the marks the return of the deposit writes (E5, E8, D1 = A, D3 = 
     expect(result?.left).toEqual({ main: 25000, supplementary: 0 });
   });
 
+  it('E2 (round 2): a payment for main and supplementary together marks both, never more than the total', async () => {
+    const whole = (amount: number) => [{ ...entry, amount, flatCollected: expect.any(Number) }];
+    const debt = await setUp('2026-08', 30000, '2026-09');
+    await lateBill(debt, 5000);
+    for (const paid of [35000, 40000]) {
+      const result = await marks(debt, 0, { paid });
+      expect(result?.fields.settled).toEqual(whole(30000));
+      expect(result?.fields.supplementarySettled).toEqual([{ ...entry, amount: 5000 }]);
+      expect(result?.left).toEqual({ main: 0, supplementary: 0 });
+    }
+    const credit = await setUp('2026-08', -20000, '2026-09');
+    const both = await marks(credit, 0, { paid: -25000, excessMoved: 5000 });
+    expect(both?.fields.settled).toEqual(whole(-20000));
+    expect(both?.fields.supplementarySettled).toEqual([{ ...entry, amount: -5000 }]);
+    expect(both?.left).toEqual({ main: 0, supplementary: 0 });
+    // M6: no supplementary, 250 given back on a credit of 200: the whole credit, the rest a payment.
+    const only = await marks(credit, 0, { paid: -25000 });
+    expect(only?.fields.settled).toEqual(whole(-20000));
+    expect(only?.fields.supplementarySettled).toBeUndefined();
+    expect(only?.left).toEqual({ main: 0, supplementary: 0 });
+  });
+
   it('D3 = B: the main first, then the supplementary of the exit period', async () => {
     const store = await setUp('2026-08', 40000, '2026-09');
     await lateBill(store, 5000);
