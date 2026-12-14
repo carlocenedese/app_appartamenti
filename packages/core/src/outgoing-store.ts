@@ -4,6 +4,7 @@
  * Nothing is written while `checkConsistency` reports a problem (R113). Summaries carry counts.
  */
 import { z } from 'zod';
+import { depositReturnMark } from './period-close';
 import { planIncome } from './income-store';
 import { commitChange, latestOperationByPath, readJournal, writesBlocked } from './journal';
 import {
@@ -387,10 +388,24 @@ export interface ConfirmTenantOutgoingInput {
    * settlement.
    */
   split?: { caparra: Cents; conguaglio: Cents };
+  /** The day for the exit of a stay without end (`depositParts`); the movement's date when absent. */
+  today?: ISODate;
 }
 
+/** #31: the settlement mark written with the return, see `depositReturnMark`. */
+export type DepositSettlement =
+  | { periodLabel: string; left: { main: Cents; supplementary: Cents } }
+  /** E7: the exit period is not closed; Task 7 writes the mark when it closes. */
+  | { periodLabel: string; atClosing: true };
+
 export type ConfirmTenantOutgoingResult =
-  | { status: 'confirmed'; operationId: string; paymentId: string }
+  | {
+      status: 'confirmed';
+      operationId: string;
+      paymentId: string;
+      /** #31: only a first return of the deposit; `left` 0 and 0 is settled. */
+      settlement?: DepositSettlement;
+    }
   | {
       status: 'refused';
       reason:
@@ -513,6 +528,18 @@ export async function confirmTenantOutgoing(
     ),
   );
   const stored = (await loadAll(store, 'payment', PaymentSchema, { includeDeleted: true })).records;
+  // #31: a first return of the deposit marks the settlement it covers, in the same operation.
+  const gives = split !== undefined || (input.kind === 'caparra' && input.rentRefund !== true);
+  const mark = gives
+    ? await depositReturnMark(store, {
+        apartmentId,
+        tenantId: input.tenantId,
+        today: input.today ?? (tx.date as ISODate),
+        on: tx.date as ISODate,
+        transferred: cents(split === undefined ? -tx.amount : split.caparra),
+        ...(split === undefined ? {} : { extraPaid: -split.conguaglio }),
+      })
+    : undefined;
   const operation = await commitChange(
     store,
     {
@@ -520,16 +547,29 @@ export async function confirmTenantOutgoing(
       kind: 'outgoing.tenant',
       apartmentId,
       summary: "Registrata un'uscita verso un inquilino.",
-      changes: payments.map((after) => ({
-        path: recordPath('payment', after.id),
-        before: stored.find((p) => p.id === after.id),
-        after,
-      })),
+      changes: [
+        ...payments.map((after) => ({
+          path: recordPath('payment', after.id),
+          before: stored.find((p) => p.id === after.id) as unknown,
+          after: after as unknown,
+        })),
+        ...(mark !== undefined && 'change' in mark ? [mark.change] : []),
+      ],
     },
     clock,
     newId,
   );
-  return { status: 'confirmed', operationId: operation.id, paymentId: `pay-${tx.id}-1` };
+  return {
+    status: 'confirmed',
+    operationId: operation.id,
+    paymentId: `pay-${tx.id}-1`,
+    ...(mark === undefined
+      ? {}
+      : {
+          settlement:
+            'atClosing' in mark ? mark : { periodLabel: mark.periodLabel, left: mark.left },
+        }),
+  };
 }
 
 export type CancelClassResult =

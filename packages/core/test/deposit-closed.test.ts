@@ -9,6 +9,7 @@ import {
   buildOwnersWorkbook,
   calcConguaglio,
   closePeriod,
+  confirmTenantOutgoing,
   depositMarks,
   depositParts,
   commitChange,
@@ -1543,5 +1544,147 @@ describe('#31: the marks the return of the deposit writes (E5, E8, D1 = A, D3 = 
     });
     expect(mAll?.fields.supplementarySettled).toEqual([{ ...entry, amount: -20000 }]);
     expect(mAll?.left).toEqual({ main: 0, supplementary: 0 });
+  });
+});
+
+describe('#31: the return from the bank writes the mark in the same operation (Task 5)', () => {
+  const give = async (
+    store: MemoryStore,
+    id: string,
+    amount: number,
+    extra: { kind?: 'caparra' | 'altro'; split?: { caparra: number; conguaglio: number } } = {},
+  ) => {
+    await put(store, 'transaction', {
+      id,
+      v: 1,
+      rev: 1,
+      apartmentId: 'apt',
+      accountId: 'acc-apt',
+      date: '2026-12-01',
+      amount,
+      description: 'BONIFICO INVENTATO',
+      statementHash: 's',
+      counterparty: { name: 'Nome Inventato' },
+    });
+    const split = extra.split;
+    return confirmTenantOutgoing(
+      store,
+      {
+        proposalId: `p-uscita-${id}`,
+        tenantId: 't-a',
+        kind: extra.kind ?? 'caparra',
+        forMonth: yearMonth('2026-08'),
+        ...(split === undefined
+          ? {}
+          : { split: { caparra: cents(split.caparra), conguaglio: cents(split.conguaglio) } }),
+      },
+      'p1',
+      later,
+      ids(`o-${id}`),
+    );
+  };
+  const withAccount = async (debt: number, close = true) => {
+    const store = await setUp('2026-08', debt, '2026-09', close);
+    await put(store, 'account', {
+      id: 'acc-apt',
+      v: 1,
+      rev: 1,
+      apartmentId: 'apt',
+      label: 'Conto',
+      bankProfileId: 'bp',
+    });
+    const parts = await depositParts(store, {
+      apartmentId: 'apt',
+      tenantId: 't-a',
+      today: isoDate('2026-12-01'),
+    });
+    return { store, pool: parts?.pool ?? 0 };
+  };
+  const closeOf = async (store: MemoryStore) =>
+    (await loadAll(store, 'periodClose', PeriodCloseSchema)).records[0] as PeriodClose;
+
+  it('the deposit covers all: the whole mark with the payment, two changes; the undo takes both', async () => {
+    const { store, pool } = await withAccount(30000);
+    const before = await closeOf(store);
+    const result = await give(store, 'x', -(pool - 30000));
+    expect(result).toMatchObject({
+      status: 'confirmed',
+      settlement: { periodLabel: '2025-26', left: { main: 0, supplementary: 0 } },
+    });
+    if (result.status !== 'confirmed') throw new Error('refused');
+    const op = (await readJournal(store)).operations.find((o) => o.id === result.operationId);
+    expect(op?.changes).toHaveLength(2);
+    expect((await closeOf(store)).settled).toEqual([
+      {
+        tenantId: 't-a',
+        on: '2026-12-01',
+        deposit: true,
+        amount: 30000,
+        flatCollected: expect.any(Number) as number,
+      },
+    ]);
+    await undoOperation(store, result.operationId, 'p1', later, ids('u'));
+    expect(await closeOf(store)).toEqual({ ...before, rev: expect.any(Number) as number });
+    expect((await closeOf(store)).settled).toBeUndefined();
+    expect(
+      (await loadAll(store, 'payment', PaymentSchema)).records.some((p) => p.id === 'pay-x-1'),
+    ).toBe(false);
+  });
+
+  it('the deposit does not cover: a partial mark; a second transfer or another kind marks nothing', async () => {
+    const { store, pool } = await withAccount(55000);
+    const result = await give(store, 'x', -100);
+    expect(result).toMatchObject({
+      status: 'confirmed',
+      settlement: {
+        periodLabel: '2025-26',
+        left: { main: 55000 - (pool - 100), supplementary: 0 },
+      },
+    });
+    expect((await closeOf(store)).settled).toEqual([
+      { tenantId: 't-a', on: '2026-12-01', deposit: true, amount: pool - 100, partial: true },
+    ]);
+    const again = await give(store, 'y', -200);
+    expect(again.status === 'confirmed' && again.settlement).toBeUndefined();
+    const other = await withAccount(55000);
+    const altro = await give(other.store, 'z', -100, { kind: 'altro' });
+    expect(altro.status === 'confirmed' && altro.settlement).toBeUndefined();
+    expect((await closeOf(other.store)).settled).toBeUndefined();
+  });
+
+  it('a credit paid with a split: the whole credit is marked with the deposit flag', async () => {
+    const { store } = await withAccount(-20000);
+    const result = await give(store, 'x', -70000, { split: { caparra: 50000, conguaglio: 20000 } });
+    expect(result).toMatchObject({ status: 'confirmed', settlement: { left: { main: 0 } } });
+    expect((await closeOf(store)).settled).toMatchObject([{ amount: -20000, deposit: true }]);
+    if (result.status !== 'confirmed') throw new Error('refused');
+    await undoOperation(store, result.operationId, 'p1', later, ids('u'));
+    expect((await closeOf(store)).settled).toBeUndefined();
+  });
+
+  it('the exit period not closed: no mark, settlement.atClosing (E7, Task 7)', async () => {
+    const { store } = await withAccount(30000, false);
+    const result = await give(store, 'x', -40000);
+    expect(result).toMatchObject({
+      status: 'confirmed',
+      settlement: { periodLabel: '2025-26', atClosing: true },
+    });
+    if (result.status !== 'confirmed') throw new Error('refused');
+    const op = (await readJournal(store)).operations.find((o) => o.id === result.operationId);
+    expect(op?.changes).toHaveLength(1);
+  });
+
+  it('a later operation on the closing is a dependent; with cascade both go', async () => {
+    const { store, pool } = await withAccount(30000);
+    const result = await give(store, 'x', -(pool - 30000));
+    if (result.status !== 'confirmed') throw new Error('refused');
+    await markPeriodSent(store, { ...QUERY, on: '2026-12-02' }, 'p1', later, ids('s'));
+    await expect(
+      undoOperation(store, result.operationId, 'p1', later, ids('u')),
+    ).rejects.toMatchObject({ reason: 'has-dependents' });
+    await undoOperation(store, result.operationId, 'p1', later, ids('u2'), { cascade: true });
+    const close = await closeOf(store);
+    expect(close.settled).toBeUndefined();
+    expect(close.sentOn).toBeUndefined();
   });
 });

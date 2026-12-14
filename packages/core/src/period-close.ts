@@ -21,6 +21,7 @@ import type { CloseMissing, ConguaglioResult, SettlementInputErrorCode } from '.
 import { loadExcelInput } from './excel-store';
 import { rentCredits } from './income';
 import { loadRentExcesses } from './income-store';
+import { inSettlement } from './excel';
 import type { ExcelInput } from './excel';
 import { commitChange, writesBlocked } from './journal';
 import { BankTransactionSchema, PeriodCloseSchema, SupplySchema } from './model';
@@ -28,6 +29,7 @@ import type { PeriodClose } from './model';
 import { isoDate, monthsInPeriod } from './period';
 import type { ISODate } from './period';
 import { depositCovers } from './caparra';
+import { depositParts } from './deposit';
 import type { DepositParts } from './deposit';
 import { cents } from './money';
 import type { Cents } from './money';
@@ -465,6 +467,66 @@ function markFields(
 ) {
   const next = [...list, { ...entry, amount, ...main }].sort(byTenant);
   return kind === 'main' ? { settled: next } : { supplementarySettled: next };
+}
+
+/**
+ * #31 (E5, E8): the change of the exit closing that a first return of the deposit writes, to go
+ * in the SAME operation as the return so that one undo takes both. `transferred` is the money
+ * of this return, `extraPaid` a conguaglio payment written with it (a `split`, D4). `undefined`
+ * when nothing is to mark (statement refused, a return or a retention before, a mark already
+ * there, or nothing owed); `atClosing`: the exit period is not closed, so no mark is written here
+ * (E7, Task 7 writes it when the period closes).
+ */
+export async function depositReturnMark(
+  store: Store,
+  input: {
+    apartmentId: string;
+    tenantId: string;
+    today: ISODate;
+    on: ISODate;
+    transferred: Cents;
+    extraPaid?: number;
+  },
+): Promise<
+  | {
+      change: { path: string; before: PeriodClose; after: PeriodClose };
+      periodLabel: string;
+      left: { main: Cents; supplementary: Cents };
+    }
+  | { atClosing: true; periodLabel: string }
+  | undefined
+> {
+  const parts = await depositParts(store, input);
+  if (parts === undefined || parts.transferred !== 0 || parts.kept) return undefined;
+  const query = { apartmentId: input.apartmentId, periodLabel: parts.exit.label };
+  const close = await liveClose(store, query);
+  if (close === undefined) return { atClosing: true, periodLabel: query.periodLabel };
+  const calc = await computed(store, query);
+  if (calc.status === 'refused') return undefined;
+  const paid = calc.input.payments
+    .filter(
+      (p) =>
+        p.deleted !== true &&
+        p.confirmed &&
+        p.kind === 'conguaglio' &&
+        p.tenantId === input.tenantId &&
+        inSettlement(p, close, calc.input.periods ?? [close]),
+    )
+    .reduce((sum, p) => sum + p.amount, input.extraPaid ?? 0);
+  const marks = depositMarks(close, input.tenantId, {
+    now: tenantNow(calc.input, calc.result, close, input.tenantId),
+    paid: cents(paid),
+    parts: { ...parts, transferred: input.transferred },
+    on: input.on,
+  });
+  if (marks === undefined) return undefined;
+  const after = PeriodCloseSchema.safeParse({ ...close, ...marks.fields });
+  if (!after.success) return undefined;
+  return {
+    change: { path: recordPath('periodClose', close.id), before: close, after: after.data },
+    periodLabel: query.periodLabel,
+    left: marks.left,
+  };
 }
 
 /**

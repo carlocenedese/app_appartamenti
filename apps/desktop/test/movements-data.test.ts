@@ -26,6 +26,7 @@ import {
   loadMovementsPage,
   monthsFor,
   reconcileMessage,
+  settlementMessage,
 } from '../src/movements-data';
 import {
   changeTransferPurpose,
@@ -1321,5 +1322,22 @@ describe('an outgoing to classify (plan 48)', () => {
         f24: false,
       }),
     ).toEqual({ status: 'refused', reason: 'not-outgoing' });
+  });
+});
+
+describe('settlementMessage (#31)', () => {
+  const left = (main: number, supplementary = 0) => ({
+    periodLabel: '2025-26',
+    left: { main: main as Cents, supplementary: supplementary as Cents },
+  });
+  it('says settled, partly (each part apart) or at closing', () => {
+    expect(settlementMessage(left(0))).toBe('Conguaglio 2025-26 segnato saldato con la caparra.');
+    expect(settlementMessage(left(4900))).toBe(
+      'Conguaglio 2025-26 segnato in parte con la caparra: restano € 49,00 da segnare in «Conguaglio».',
+    );
+    expect(settlementMessage(left(4900, -500))).toContain('€ 49,00 e - € 5,00 di supplementare');
+    expect(settlementMessage({ periodLabel: '2025-26', atClosing: true })).toBe(
+      'Il saldo del conguaglio si segna da solo quando chiudi il periodo.',
+    );
   });
 });

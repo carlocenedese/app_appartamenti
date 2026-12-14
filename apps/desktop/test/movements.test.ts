@@ -1077,6 +1077,9 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     expect(effect().querySelector('#pagamento-effetto')?.textContent).toContain(
       'Robin la conta restituita',
     );
+    expect(effect().querySelector('#pagamento-effetto')?.textContent).toContain(
+      'segna da solo la parte che la caparra copre',
+    );
     choose('pagamento-tipo', 'conguaglio');
     expect([confirm().disabled, monthShown()]).toEqual([true, true]);
     // No month of presence: no settlement to choose.
