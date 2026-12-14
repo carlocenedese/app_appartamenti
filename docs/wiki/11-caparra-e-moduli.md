@@ -34,6 +34,10 @@ Se chi esce ha un credito, Robin segna fino a quanto hai bonificato davvero. Que
 
 Se il periodo di uscita non è ancora chiuso, il messaggio dice «Il saldo del conguaglio si segna da solo quando chiudi il periodo.»: il saldo si scrive alla chiusura, e il messaggio della chiusura aggiunge «Il saldo di … è segnato con la caparra.». Dopo una chiusura così, la restituzione non si annulla più: Robin dice «La caparra ha già segnato il conguaglio alla chiusura: questa restituzione non si annulla più.»
 
+Un solo «Annulla» vale finché sul conguaglio chiuso non fai altro. Se dopo la restituzione hai premuto «Riapri il conguaglio», hai chiuso di nuovo, segnato «inviato» o controllato il forfait o l'affitto di quel periodo, la restituzione non si annulla più da Notifiche (Robin dice che altri dati dipendono da quel pagamento): per ora non c'è un annullo di queste operazioni nell'app.
+
+Se il periodo di uscita è stato riaperto quando registri la restituzione, il messaggio non dice nulla del saldo: si scrive da solo alla chiusura successiva, come sopra.
+
 ## Caparra trattenuta
 
 Quando serve: tieni tutta la caparra e non c'è nessun bonifico da fare.

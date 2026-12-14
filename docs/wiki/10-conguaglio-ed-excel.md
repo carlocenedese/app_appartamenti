@@ -72,6 +72,7 @@ Cose da sapere:
 
 - Un importo più grande di quello che resta Robin lo rifiuta: «L'importo è più di quanto resta (€ 250,00): un pagamento in più si registra come pagamento, non come saldo.» Se il campo è vuoto o a zero dice «Scrivi un importo più di zero.».
 - Vale anche per i crediti dell'inquilino: se glieli restituisci a rate, segni ogni rata.
+- Se l'inquilino ha un debito e un credito supplementare (di segno opposto) e il credito è più grande del debito, o uguale, si segna solo tutto l'importo: una parte è rifiutata con «Con un credito più grande del debito si segna solo tutto l'importo (€ X); per un rimborso in parte segna un pagamento.» Se il debito e il credito si annullano, «Segna saldato» li segna senza importo.
 - «Saldato: n/m» nei passi conta solo chi è segnato del tutto.
 - Il «Residuo» della tabella non cambia con i saldi segnati: è sempre il dovuto meno i pagamenti di conguaglio. Quello che resta da segnare lo vedi nel pannello.
 - Se un inquilino ha una parte da pagare e una da ricevere (conguaglio e supplementare di segno opposto), un importo uguale alla differenza le segna tutte e due; un importo più piccolo va solo al conguaglio, e il messaggio dice quanto resta di ognuna; più del conguaglio è rifiutato.

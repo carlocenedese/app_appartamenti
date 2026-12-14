@@ -80,7 +80,7 @@ Nel periodo chiuso premi «Segna un saldo», scegli l'inquilino e scrivi in «Im
 
 ## Ho tenuto tutta la caparra: cosa faccio?
 
-Apri la pagina di chi esce, premi «Vedi il prospetto» e poi «Caparra trattenuta». Robin registra la restituzione a 0,00 € e segna il conguaglio per la parte che la caparra copre; un solo «Annulla» toglie tutto. Vedi [Caparra e moduli Word](11-caparra-e-moduli.md).
+Apri la pagina di chi esce, premi «Vedi il prospetto» e poi «Caparra trattenuta». Robin registra la restituzione a 0,00 € e segna il conguaglio per la parte che la caparra copre; un solo «Annulla» toglie tutto. Il pulsante c'è solo quando il saldo è zero o da ricevere. Vedi [Caparra e moduli Word](11-caparra-e-moduli.md).
 
 ## Come trovo una bolletta o un inquilino?
 
