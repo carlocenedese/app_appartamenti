@@ -31,6 +31,8 @@ export interface ClosingRow extends Omit<SupplementaryRow, 'action'> {
   remaining: Cents;
   /** What is left of the main settlement (0 once marked on this closing). */
   mainRemaining: Cents;
+  /** #29: the partial main marks of this closing (signed); 0 once the main is settled. */
+  mainMarked: Cents;
   /** Plan 22: of `toCheck`, what user1 checked as a credit of the tenant (still to check). */
   flatCredit: Cents;
   /** Of the flat charge missing at the closing (H), what is paid since: it reduces the main due. */
@@ -118,8 +120,11 @@ function marksOf(close: PeriodClose, tenantId: string) {
   let prior = 0;
   return closings.map((c) => {
     const own = c.snapshot.tenants.find((t) => t.tenantId === tenantId);
-    const entry = (c.settled ?? []).find((s) => s.tenantId === tenantId);
-    const supEntry = (c.supplementarySettled ?? []).find((s) => s.tenantId === tenantId);
+    const entries = (c.settled ?? []).filter((s) => s.tenantId === tenantId);
+    const entry = entries.find((s) => s.partial !== true);
+    // Plan 99 (#29): the partial marks of the main, signed, several per closing.
+    const part = entries.reduce((sum, s) => sum + (s.partial === true ? (s.amount ?? 0) : 0), 0);
+    const supEntries = (c.supplementarySettled ?? []).filter((s) => s.tenantId === tenantId);
     // A main mark written before the fifth round has no amount: it declared the snapshot's due,
     // as a level, so its amount is that due less what earlier closings declared; its flat charge is
     // the snapshot's. Only earlier commits of this branch wrote such marks (nothing is in main).
@@ -134,10 +139,10 @@ function marksOf(close: PeriodClose, tenantId: string) {
                 ? {}
                 : { flat: own.forfaitIncassato }),
           };
-    const sup = supEntry?.amount ?? 0;
+    const sup = supEntries.reduce((sum, s) => sum + s.amount, 0);
     const before = prior;
-    prior += (main?.amount ?? 0) + sup;
-    return { own, main, sup, prior: before, hasSup: supEntry !== undefined };
+    prior += part + (main?.amount ?? 0) + sup;
+    return { own, main, part, sup, prior: before, hasSup: supEntries.length > 0 };
   });
 }
 
@@ -151,6 +156,8 @@ export interface TenantLedger {
   remaining: Cents;
   /** What a main mark would declare now; 0 once marked on this closing. */
   mainRemaining: Cents;
+  /** #29: the partial main marks of this closing (signed); 0 once the main is settled. */
+  mainMarked: Cents;
   /** Of `mainRemaining`, the flat charge missing at this closing still unpaid (H). */
   fniLeft: Cents;
   /** What a supplementary mark would declare now (the supplementary level). */
@@ -173,6 +180,24 @@ export interface TenantLedger {
    * tenant, in the supplementary settlement (it lowers `remaining`).
    */
   flatCredit: Cents;
+}
+
+/**
+ * D4 (plan 99): the conguaglio payments of the period count as «già versato» only while no mark,
+ * not even a partial or a supplementary one, exists: the statement and the marks of the deposit
+ * return read this one rule.
+ */
+export function paymentsStillCount(
+  close: PeriodClose,
+  tenantId: string,
+  ledger: TenantLedger,
+): boolean {
+  return (
+    ledger.status === 'da-saldare' &&
+    ledger.mainMarked === 0 &&
+    ledger.supplementarySettled === 0 &&
+    !(close.supplementarySettled ?? []).some((s) => s.tenantId === tenantId)
+  );
 }
 
 /** A flat-charge payment of the tenant, as a check keeps it (answer 7). */
@@ -231,7 +256,9 @@ export function tenantBalance(
     .map((m) => m.main)
     .filter((m) => m !== undefined)
     .at(-1);
-  const anyEarlier = marks.slice(0, -1).some((m) => m.main !== undefined || m.hasSup);
+  const anyEarlier = marks
+    .slice(0, -1)
+    .some((m) => m.main !== undefined || m.hasSup || m.part !== 0);
   const own = current.own;
   const snapshot = own === undefined ? 0 : snapshotDue(own);
   const flatThen = own?.forfaitIncassato ?? 0;
@@ -246,7 +273,8 @@ export function tenantBalance(
     lastFlat === undefined
       ? Math.max(0, now.forfaitIncassato - flatThen - fni)
       : Math.max(0, now.forfaitIncassato - lastFlat);
-  const owed = now.due + toCheck - current.prior - (current.main?.amount ?? 0) - current.sup;
+  const owed =
+    now.due + toCheck - current.prior - current.part - (current.main?.amount ?? 0) - current.sup;
   // Plan 22: the checks of user1 on every closing. Answer 7: a check holds only while each payment
   // it was made on is still there with the same amount (a payment taken away and a new one of the
   // same amount is to check again); capped by today's extra, in the order they were made.
@@ -267,7 +295,9 @@ export function tenantBalance(
   }
   const remaining = owed - flatCredit - (now.excessMoved ?? 0);
   const mainRemaining =
-    current.main !== undefined ? 0 : snapshot + extraInSnapshot - forfaitPaid - current.prior;
+    current.main !== undefined
+      ? 0
+      : snapshot + extraInSnapshot - forfaitPaid - current.prior - current.part;
   // The flat charge still missing, as far as the main still holds it.
   const fniLeft =
     current.main !== undefined
@@ -278,6 +308,7 @@ export function tenantBalance(
     due: cents(now.due),
     remaining: cents(remaining),
     mainRemaining: cents(mainRemaining),
+    mainMarked: cents(current.main === undefined ? current.part : 0),
     fniLeft: cents(fniLeft),
     supplementary: cents(remaining - mainRemaining + current.sup),
     supplementarySettled: cents(current.sup),
@@ -304,8 +335,8 @@ export function closeMarks(close: PeriodClose): {
 } {
   return {
     ...(close.sentOn === undefined ? {} : { sentOn: close.sentOn }),
-    settled: (close.settled ?? []).map((s) => s.tenantId),
-    supplementarySettled: (close.supplementarySettled ?? []).map((s) => s.tenantId),
+    settled: [...new Set((close.settled ?? []).map((s) => s.tenantId))],
+    supplementarySettled: [...new Set((close.supplementarySettled ?? []).map((s) => s.tenantId))],
     flatChecked: (close.flatChecked ?? []).map((f) => f.tenantId),
     rentMarks: (close.rentMarks ?? []).map((f) => f.tenantId),
     ...(close.reopened === undefined ? {} : { reopenedOn: close.reopened.on }),
@@ -428,6 +459,7 @@ export function closingOf(
       total: ledger.supplementary,
       remaining: ledger.remaining,
       mainRemaining: ledger.mainRemaining,
+      mainMarked: ledger.mainMarked,
       forfaitPaid: ledger.forfaitPaid,
       toCheck: ledger.toCheck,
       flatCredit: ledger.flatCredit,

@@ -90,8 +90,8 @@ const EXCLUDED = 'movement.exclude';
 const PAYMENTS = ['payment.manual', 'payment.correct', 'payment.detach'];
 /** An incoming transfer shared over months in «Da rivedere · Movimenti» (plan 34), with its payer. */
 const CONFIRMED_INCOME = 'income.confirm';
-/** An outgoing registered as paid to a tenant (plan 54). */
-const TENANT_PAYMENT = 'outgoing.tenant';
+/** An outgoing registered as paid to a tenant (plan 54), and the deposit kept whole (#31, E6). */
+const TENANT_PAYMENT = ['outgoing.tenant', 'deposit.keep'];
 /** An apartment added, with its account, contract and tenants (plan 57). */
 const NEW_APARTMENT = [
   'apartment.save',
@@ -164,8 +164,10 @@ const BY_HAND = new Set([
   'imu.assign',
   // A «Tasse» debit assigned to cedolare or registro (plan 53).
   'tax.assign',
-  TENANT_PAYMENT,
+  ...TENANT_PAYMENT,
   TAKEOVER,
+  // A balance marked in «Conguaglio» (plan 99): the main and the supplementary are two operations.
+  'period.settle',
   ...NEW_APARTMENT,
   ...CONDO,
   ...MANUAL_BILL,
@@ -193,7 +195,7 @@ const correctsInstalment = (operation: Operation): boolean =>
 const CLOSED_SAID = [
   ...PAYMENTS,
   CONFIRMED_INCOME,
-  TENANT_PAYMENT,
+  ...TENANT_PAYMENT,
   CONFIRMED_MATCH,
   TAKEOVER,
   ...NEW_APARTMENT,
@@ -448,7 +450,12 @@ export type UndoAutomaticResult =
   | 'refused-tax-payment'
   /** A payment to a tenant (plan 54). */
   | 'undone-tenant-payment'
+  /** #31 (E6): a deposit kept whole taken back, with or without the mark it wrote. */
+  | 'undone-keep'
+  | 'undone-keep-mark'
   | 'refused-tenant-payment'
+  /** E7: the closing marked the settlement with this return. */
+  | 'refused-deposit-marked'
   /** The numbers of «Impostazioni» (plan 55). */
   | 'undone-settings'
   | 'refused-settings'
@@ -508,6 +515,12 @@ function renameOf(operation: {
     ...last,
   };
 }
+
+/** #31 (E6): the sentence for a `deposit.keep` undone: with the mark only if it wrote one. */
+export const keepUndone = (
+  changes: readonly { path: string }[],
+): 'undone-keep' | 'undone-keep-mark' =>
+  changes.some((c) => c.path.includes('/periodClose/')) ? 'undone-keep-mark' : 'undone-keep';
 
 /**
  * Undoes `operationId`: a registration made by itself (its PDF goes back), the payments of an
@@ -583,7 +596,7 @@ export async function undoAutomatic(
                   CONDO.includes(operation.kind) ||
                   operation.kind === PAST_IMPORT
                 ? 'refused-record'
-                : operation.kind === TENANT_PAYMENT
+                : TENANT_PAYMENT.includes(operation.kind)
                   ? 'refused-tenant-payment'
                   : operation.kind === TAKEOVER
                     ? 'refused-takeover'
@@ -614,6 +627,9 @@ export async function undoAutomatic(
             : all('tenantRecovery')
               ? 'refused-class-recovery'
               : 'refused-class';
+      }
+      if (why.reason === 'deposit-marked' && TENANT_PAYMENT.includes(operation.kind)) {
+        return 'refused-deposit-marked';
       }
       // A payment of a closed period is undone only once the period is open again (F5); for the
       // other kinds a closed period is no refusal of theirs, and the page says it failed.
@@ -683,7 +699,8 @@ export async function undoAutomatic(
     if (operation.kind === EXCLUDED) return 'undone-exclusion';
     if (operation.kind === CONFIRMED_MATCH) return 'undone-match';
     if (operation.kind === CONFIRMED_INCOME) return 'undone-income';
-    if (operation.kind === TENANT_PAYMENT) return 'undone-tenant-payment';
+    if (operation.kind === 'deposit.keep') return keepUndone(operation.changes);
+    if (TENANT_PAYMENT.includes(operation.kind)) return 'undone-tenant-payment';
     if (operation.kind === TAKEOVER) return 'undone-takeover';
     if (operation.kind === 'apartment.create') return 'undone-apartment';
     if (
@@ -893,8 +910,13 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'refused-record':
     'Non si può annullare: è già stato annullato, altri dati dipendono da questo (prima vanno annullati quelli, dal più recente), è cambiato dopo, un periodo è chiuso, o la cartella va controllata.',
   'undone-tenant-payment': 'Annullato: il pagamento all’inquilino non c’è più.',
+  'undone-keep': 'Annullato: la caparra non risulta più trattenuta.',
+  'undone-keep-mark':
+    'Annullato: la caparra non risulta più trattenuta, e il saldo segnato con lei è tolto.',
   'refused-tenant-payment':
     'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso (prima va riaperto), o la cartella va controllata.',
+  'refused-deposit-marked':
+    'La caparra ha già segnato il conguaglio alla chiusura: questa restituzione non si annulla più.',
   'undone-tax-payment': 'Annullato: l’uscita è assegnata come prima.',
   'undone-tax-payment-new': 'Annullato: l’uscita è senza assegnazione.',
   'refused-tax-payment':

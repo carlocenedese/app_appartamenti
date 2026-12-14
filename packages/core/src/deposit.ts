@@ -7,7 +7,7 @@
 import { caparraReturn } from './caparra';
 import type { CaparraReturn } from './caparra';
 import { SettlementInputError, calcConguaglio, isPresent, settlementPeriodOf } from './conguaglio';
-import { flatPaymentsOf, rentOf, tenantBalance } from './closing';
+import { flatPaymentsOf, paymentsStillCount, rentOf, tenantBalance } from './closing';
 import { recoverableMovements } from './condominio';
 import { withContractEnds } from './contract';
 import { inSettlement } from './excel';
@@ -28,12 +28,14 @@ import {
   TenancySchema,
   TenantRecoverySchema,
 } from './model';
-import type { Bill, Payment, Tenancy, TenantRecovery } from './model';
+import type { Bill, Payment, PeriodClose, Tenancy, TenantRecovery } from './model';
 import { cents } from './money';
 import type { Cents } from './money';
 import { addMonths, isoDate, lastDayOfMonth, monthsInPeriod, settlementPeriods } from './period';
 import type { ISODate, YearMonth } from './period';
 import { loadPaidMatches } from './match-store';
+import { parseOrThrow } from './parse';
+import { depositReturnMark } from './period-close';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
@@ -50,6 +52,8 @@ export interface DepositCheck {
   paid: Cents;
   /** The returns: live confirmed `caparra` payments with a negative amount, as a positive sum. */
   returned: Cents;
+  /** #31 (E6): a live confirmed `caparra` payment of 0: the deposit was kept, nothing transferred. */
+  kept: boolean;
   status: DepositStatus;
 }
 
@@ -82,6 +86,7 @@ export function depositChecks(input: {
             p.tenantId === tenantId,
         )
         .map((p) => p.amount);
+      const kept = amounts.some((a) => a === 0);
       const paid = cents(amounts.filter((a) => a > 0).reduce((s, a) => s + a, 0));
       const returned = cents(-amounts.filter((a) => a < 0).reduce((s, a) => s + a, 0));
       const status: DepositStatus =
@@ -98,6 +103,7 @@ export function depositChecks(input: {
         ...(expected === undefined ? {} : { expected }),
         paid,
         returned,
+        kept,
         status,
       };
     })
@@ -275,9 +281,28 @@ export type DepositReturnResult =
  * Read only. Other refusals: `inconsistent-store`, `no-deposit`, `no-exit`, `missing-rate`,
  * `no-period`, `ambiguous-period`, `settlement-error`.
  */
-export async function loadDepositReturn(
+export function loadDepositReturn(
   store: Store,
   input: DepositReturnInput,
+): Promise<DepositReturnResult> {
+  return depositReturn(store, input, false, {});
+}
+
+/**
+ * The statement as before any return (`whole`: the deposit paid, not what is held) and the parts
+ * `depositParts` reads, left in `out`.
+ */
+async function depositReturn(
+  store: Store,
+  input: DepositReturnInput,
+  whole: boolean,
+  out: {
+    check?: DepositCheck;
+    exit?: DepositParts['exit'];
+    others?: Cents;
+    /** E7: the closing being written, read in place of the stored record of its period. */
+    closing?: PeriodClose;
+  },
 ): Promise<DepositReturnResult> {
   const refuse = (
     reason: Exclude<
@@ -306,7 +331,8 @@ export async function loadDepositReturn(
     payments: (await loadAll(store, 'payment', PaymentSchema)).records,
   }).find((c) => c.tenantId === input.tenantId);
   if (check === undefined || check.paid === 0) return refuse('no-deposit');
-  const held = cents(check.paid - check.returned);
+  out.check = check;
+  const held = cents(whole ? check.paid : check.paid - check.returned);
   const stays = continuousStays(tenancies.filter((t) => t.tenantId === input.tenantId));
   const stay = stays.at(-1);
 
@@ -326,11 +352,14 @@ export async function loadDepositReturn(
   const spans = [...new Map(periods.map((p) => [`${p.from}/${p.to}`, p])).values()];
   const holding = (month: YearMonth) => spans.filter((p) => p.from <= month && month <= p.to);
   const exitHome = stay?.to === undefined ? [] : holding(stay.to);
+  const home = exitHome.length === 1 ? exitHome[0] : undefined;
+  if (home !== undefined) out.exit = { label: home.label, from: home.from, to: home.to };
   const closed = await closedPeriodLines(store, {
     apartmentId: input.apartmentId,
     tenantId: input.tenantId,
     exitLabel: exitHome.length === 1 ? exitHome[0]?.label : undefined,
     spans,
+    closing: out.closing,
   });
   if (typeof closed === 'string') return refuse(closed);
   // B5 (c), decided by user1 on 19 Nov 2026: rent paid in excess that covers no month is a credit
@@ -342,7 +371,7 @@ export async function loadDepositReturn(
       ? [{ label: `Canone versato in più ${p.label} (da rimborsare)`, amount: cents(-credit) }]
       : [];
   });
-  if (held <= 0) {
+  if (!whole && (held <= 0 || check.kept)) {
     // The statement is already made: what the closed periods add is asked apart (F10).
     // I: the past statement is not stored, so the exit period's due at the closing and what is
     // paid on it are listed «da verificare» for user1 to compare. Signs as in a statement (8):
@@ -380,7 +409,7 @@ export async function loadDepositReturn(
   }
   // Prudent until user1 answers (R302): which deposit belongs to which stay, and what a partial
   // return leaves, are not decided.
-  if (check.returned > 0) return refuse('partial-return');
+  if (!whole && check.returned > 0) return refuse('partial-return');
   if (stays.length > 1) return refuse('several-stays');
   if (stay?.to === undefined) return refuse('no-exit');
   const exit = stay.to;
@@ -479,6 +508,16 @@ export async function loadDepositReturn(
         .map((m) => m.itemId),
     ),
   });
+  // #31: the deductions Robin computes, less the exit period's conguaglio, what is paid on it and
+  // its supplementary (those three are settled by D3, not "others").
+  out.others = cents(
+    [
+      ...(closed.exit?.lines.filter((l) => l.part === undefined) ?? []),
+      ...closed.lines,
+      ...credits,
+      ...recoveries.withheld,
+    ].reduce((sum, l) => sum + l.amount, 0),
+  );
   return {
     status: 'computed',
     statement: caparraReturn({
@@ -499,7 +538,52 @@ export async function loadDepositReturn(
   };
 }
 
-type Line = { label: string; amount: Cents };
+/** The statement before any return, for the marks of #31: see `depositMarks`. */
+export interface DepositParts {
+  /** Caparra paid plus legal interest (lines 1 and 2), as before any return. */
+  pool: Cents;
+  /**
+   * Every other line Robin computes (closed periods, recoveries, rent credits), less the
+   * conguaglio of the exit period, its supplementary and «Conguaglio già versato»: deductions
+   * positive. The charges typed in the prospetto are not stored, so not here (R535 #20, D2).
+   */
+  others: Cents;
+  /** The negative `caparra` payments, as a positive sum. */
+  transferred: Cents;
+  kept: boolean;
+  exit: { label: string; from: YearMonth; to: YearMonth };
+}
+
+/**
+ * #31: what the marks of the return need, from the statement as before any return. `undefined`
+ * when it is refused (no deposit, several stays, no exit, missing rate, a reopened period, no
+ * single exit period, …): then nothing is marked automatically.
+ */
+export async function depositParts(
+  store: Store,
+  input: { apartmentId: string; tenantId: string; today: ISODate },
+  closing?: PeriodClose,
+): Promise<DepositParts | undefined> {
+  const out: Parameters<typeof depositReturn>[3] = {
+    ...(closing === undefined ? {} : { closing }),
+  };
+  const result = await depositReturn(store, { ...input, extraCharges: [] }, true, out);
+  if (result.status !== 'computed' || out.check === undefined || out.exit === undefined) {
+    return undefined;
+  }
+  const [caparra, interest] = result.statement.lines;
+  return {
+    pool: cents((caparra?.amount ?? 0) + (interest?.amount ?? 0)),
+    others: out.others ?? cents(0),
+    transferred: out.check.returned,
+    kept: out.check.kept,
+    exit: out.exit,
+  };
+}
+
+/** `part`: the line only shows what the ledger already holds: the supplementary settlement (D3), or
+ * the flat charge missing (`fniLeft` of the main plus `lost` of the supplementary). */
+type Line = { label: string; amount: Cents; part?: 'supplementary' | 'forfait' };
 
 /**
  * B4, F10 and the answers C, D, G, H of user1 (18 Nov 2026): what the closed periods of the
@@ -525,6 +609,7 @@ async function closedPeriodLines(
     tenantId: string;
     exitLabel: string | undefined;
     spans: readonly { label: string; from: YearMonth; to: YearMonth }[];
+    closing?: PeriodClose | undefined;
   },
 ): Promise<
   | {
@@ -536,7 +621,11 @@ async function closedPeriodLines(
   | 'period-reopened'
   | 'settlement-error'
 > {
-  const closes = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records
+  const stored = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records;
+  const closes = [
+    ...stored.filter((c) => c.id !== input.closing?.id),
+    ...(input.closing ? [input.closing] : []),
+  ]
     .filter((c) => c.apartmentId === input.apartmentId)
     .filter((c) => c.snapshot.tenants.some((t) => t.tenantId === input.tenantId))
     .sort((a, b) => compareText(a.from, b.from));
@@ -585,7 +674,15 @@ async function closedPeriodLines(
     // settlement), less what user1 marked `saldato` or `non-recuperabile` (answer 2).
     const rent = rentOf(close, loaded.input).get(input.tenantId)?.open ?? 0;
     const later: Line[] = [
-      ...(forfait > 0 ? [{ label: `Forfait non incassato ${label}`, amount: cents(forfait) }] : []),
+      ...(forfait > 0
+        ? [
+            {
+              label: `Forfait non incassato ${label}`,
+              amount: cents(forfait),
+              part: 'forfait' as const,
+            },
+          ]
+        : []),
       ...(rent > 0 ? [{ label: `Canone non incassato ${label}`, amount: cents(rent) }] : []),
       ...(supLeft - lost !== 0
         ? [
@@ -594,25 +691,25 @@ async function closedPeriodLines(
                 ? `Conguaglio supplementare ${label} da saldare`
                 : `Conguaglio supplementare ${label}`,
               amount: cents(supLeft - lost),
+              part: 'supplementary' as const,
             },
           ]
         : []),
     ];
     const left = cents(balance.mainRemaining - balance.fniLeft);
     if (label === input.exitLabel) {
-      const paid =
-        balance.status !== 'da-saldare' || marked
-          ? 0
-          : loaded.input.payments
-              .filter(
-                (p) =>
-                  p.deleted !== true &&
-                  p.confirmed &&
-                  p.kind === 'conguaglio' &&
-                  p.tenantId === input.tenantId &&
-                  inSettlement(p, close, loaded.input.periods ?? input.spans),
-              )
-              .reduce((sum, p) => sum + p.amount, 0);
+      const paid = !paymentsStillCount(close, input.tenantId, balance)
+        ? 0
+        : loaded.input.payments
+            .filter(
+              (p) =>
+                p.deleted !== true &&
+                p.confirmed &&
+                p.kind === 'conguaglio' &&
+                p.tenantId === input.tenantId &&
+                inSettlement(p, close, loaded.input.periods ?? input.spans),
+            )
+            .reduce((sum, p) => sum + p.amount, 0);
       exit = { label, due: left, paid: cents(paid), lines: later };
       continue;
     }
@@ -665,5 +762,104 @@ export function withheldRecoveries(input: {
           .map((s) => ({ label: `Recupero ${r.id}`, amount: s.amount })),
       ),
     waiting: candidates.filter((r) => !paid(r)).length,
+  };
+}
+
+export type KeepDepositResult =
+  | {
+      status: 'kept';
+      operationId: string;
+      paymentId: string;
+      /** The mark the deposit covers; `left` is a pair, never summed. Absent: nothing to mark. */
+      settlement?:
+        | { periodLabel: string; left: { main: Cents; supplementary: Cents } }
+        | { periodLabel: string; atClosing: true };
+    }
+  | {
+      status: 'refused';
+      reason: 'inconsistent-store' | 'no-deposit' | 'already-returned' | 'future-date';
+    };
+
+/**
+ * #31 (E6): the deposit of `tenantId` kept whole: a `caparra` payment of 0 (`pay-trattenuta-<id>`,
+ * `source` `manual`, note «Caparra trattenuta», the id with the apartment: a tenant can have a deposit
+ * in two) on `on`, and the marks it covers (`transferred` 0,
+ * as `depositReturnMark`; none while the exit period is open, E7), in one `deposit.keep`
+ * operation: one undo takes both. The caller offers it only on a computed statement with nothing
+ * owed to the tenant: the core does not check the total, because the trattenute typed in the
+ * prospetto are not saved (R535 #20).
+ */
+export async function keepDeposit(
+  store: Store,
+  input: { apartmentId: string; tenantId: string; on: ISODate; today: ISODate },
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<KeepDepositResult> {
+  const refuse = (reason: Extract<KeepDepositResult, { status: 'refused' }>['reason']) =>
+    ({ status: 'refused', reason }) as const;
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
+  if (input.on > input.today) return refuse('future-date');
+  const stored = (await loadAll(store, 'payment', PaymentSchema, { includeDeleted: true })).records;
+  const check = depositChecks({
+    tenancies: (await loadAll(store, 'tenancy', TenancySchema)).records.filter(
+      (t) => t.apartmentId === input.apartmentId,
+    ),
+    payments: stored,
+  }).find((c) => c.tenantId === input.tenantId);
+  if (check === undefined || check.paid === 0) return refuse('no-deposit');
+  if (check.kept || check.returned > 0) return refuse('already-returned');
+  const id = `pay-trattenuta-${input.apartmentId}-${input.tenantId}`;
+  const payment = parseOrThrow(
+    PaymentSchema,
+    {
+      id,
+      v: 1,
+      rev: (stored.find((p) => p.id === id)?.rev ?? 0) + 1,
+      apartmentId: input.apartmentId,
+      tenantId: input.tenantId,
+      date: input.on,
+      amount: 0,
+      confirmed: true,
+      kind: 'caparra',
+      source: 'manual',
+      note: 'Caparra trattenuta',
+    },
+    'payment',
+  );
+  const mark = await depositReturnMark(store, {
+    ...input,
+    transferred: cents(0),
+    written: [payment],
+  });
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'deposit.keep',
+      apartmentId: input.apartmentId,
+      summary: 'Caparra trattenuta: restituzione registrata a € 0,00.',
+      changes: [
+        {
+          path: recordPath('payment', id),
+          before: stored.find((p) => p.id === id) as unknown,
+          after: payment as unknown,
+        },
+        ...(mark !== undefined && 'change' in mark ? [mark.change] : []),
+      ],
+    },
+    clock,
+    newId,
+  );
+  return {
+    status: 'kept',
+    operationId: operation.id,
+    paymentId: id,
+    ...(mark === undefined
+      ? {}
+      : {
+          settlement:
+            'atClosing' in mark ? mark : { periodLabel: mark.periodLabel, left: mark.left },
+        }),
   };
 }

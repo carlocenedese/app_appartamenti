@@ -3,7 +3,7 @@
  * stands, a row for each tenant and the bills by kind, read from the core (`calcConguaglio`, and
  * `closingOf` through `loadPeriodClosing` when the period is closed), plus the actions of the tab.
  * Choices of user1 of 1 December 2026 (R428): the tab opens on the latest period over and not yet
- * settled, else on the one in course; a settlement is marked whole (no partial amount); an open
+ * settled, else on the one in course; a settlement is marked with the amount received (#29, whole by default); an open
  * period shows its provisional calculation only; the message to the tenants is a text of the app.
  */
 import {
@@ -90,7 +90,11 @@ export interface TenantRow {
    * the supplementary left. Absent when the period is not closed, nothing is left, or the tenant
    * leaves in the period (settled with the deposit, choice of user1).
    */
-  settle?: { main: Cents; supplementary: Cents };
+  settle?: {
+    main: Cents;
+    supplementary: Cents;
+    /** #29: partial main marks already made. */ marked?: Cents;
+  };
 }
 
 export type SettlementStep =
@@ -182,10 +186,18 @@ export function settlementView(
     const state: TenantState = leaves && t.due - paid < 0 ? 'deposit' : STATE_OF[status];
     // What a mark would declare: the main and the supplementary still left in the closing.
     const ledger = live?.tenants.find((r) => r.tenantId === t.tenantId);
+    // D2 (plan 99): the deposit already given back, what is left of a credit is marked from here.
+    const given = input.payments.some(
+      (p) =>
+        p.deleted !== true &&
+        p.confirmed &&
+        p.apartmentId === input.apartment.id &&
+        p.tenantId === t.tenantId &&
+        p.kind === 'caparra' &&
+        p.amount <= 0,
+    );
     const main = ledger?.mainRemaining ?? (0 as Cents);
-    // shortcut: `markTenantSettled` leaves out the rent excess moved after the closing, which
-    // `closingOf` counts (R-G13); offered as the mark would write it until the core agrees.
-    const supplementary = ((ledger?.remaining ?? 0) - main + (ledger?.excessMoved ?? 0)) as Cents;
+    const supplementary = ((ledger?.remaining ?? 0) - main) as Cents;
     return {
       tenantId: t.tenantId,
       name: input.tenants.find((n) => n.id === t.tenantId)?.name ?? 'Inquilino senza scheda',
@@ -196,10 +208,19 @@ export function settlementView(
       ...(mine.length === 0 ? {} : { paid }),
       remaining: (t.due - paid) as Cents,
       state,
-      // Choice 6 of user1: who gets money back with the deposit is not marked from here.
-      ...(ledger === undefined || state === 'deposit' || (main === 0 && supplementary === 0)
+      // Choice 6 of user1: who gets money back with the deposit is not marked from here, until the
+      // deposit is given back (D2).
+      ...(ledger === undefined ||
+      (state === 'deposit' && !given) ||
+      (main === 0 && supplementary === 0)
         ? {}
-        : { settle: { main, supplementary } }),
+        : {
+            settle: {
+              main,
+              supplementary,
+              ...(ledger.mainMarked === 0 ? {} : { marked: ledger.mainMarked }),
+            },
+          }),
     };
   });
   const owe = rows.filter((r) => r.remaining > 0);
@@ -518,18 +539,31 @@ const MARK_REFUSALS: Record<MarkRefusal, string> = {
   'nothing-to-mark': STALE,
   'invalid-input': STALE,
   'use-supplementary': STALE,
+  'invalid-amount': 'Scrivi un importo più di zero.',
+  'over-remaining': "L'importo è più di quanto resta.",
 };
+
+const overText = (left: Cents): string =>
+  `L'importo è più di quanto resta (${formatEuro(left)}): un pagamento in più si registra come pagamento, non come saldo.`;
+/** The words of a refused mark; `over-remaining` says how much is left (E2). */
+const markRefusal = (result: Extract<MarkCloseResult, { status: 'refused' }>): string =>
+  result.reason === 'over-remaining'
+    ? overText(Math.abs(result.left) as Cents)
+    : MARK_REFUSALS[result.reason];
 
 /**
  * «Segna saldato» (P4a, choice 2): the whole of what is left, so the main settlement and then,
- * if one is left too, the supplementary.
+ * if one is left too, the supplementary. #29: with `amount` (positive) only that much, to the main
+ * first and then to the supplementary (proposal, as R428); a main and a supplementary of opposite
+ * sign take the amount of the main alone, or their net balance, which marks both. `undo` lists the
+ * operations written, oldest first.
  */
 export async function markSettled(
   io: SettlementIo,
-  input: { apartmentId: string; periodLabel: string; row: TenantRow; on: ISODate },
+  input: { apartmentId: string; periodLabel: string; row: TenantRow; on: ISODate; amount?: Cents },
 ): Promise<ActionOutcome> {
   const { row } = input;
-  const mark = (supplementary: boolean) =>
+  const mark = (supplementary: boolean, amount?: number) =>
     markTenantSettled(
       io.store,
       {
@@ -538,6 +572,7 @@ export async function markSettled(
         tenantId: row.tenantId,
         on: input.on,
         ...(supplementary ? { supplementary: true } : {}),
+        ...(amount === undefined ? {} : { amount: amount as Cents }),
       },
       io.profileId,
       io.clock,
@@ -545,24 +580,63 @@ export async function markSettled(
     );
   const settle = row.settle;
   if (settle === undefined) return { ok: false, text: MARK_REFUSALS['no-supplementary'] };
-  if (settle.main !== 0) {
-    const main = await mark(false);
-    if (main.status === 'refused') return { ok: false, text: MARK_REFUSALS[main.reason] };
+  const [m, s] = [Math.abs(settle.main), Math.abs(settle.supplementary)];
+  const opposite = m !== 0 && s !== 0 && Math.sign(settle.main) !== Math.sign(settle.supplementary);
+  // Interim (final review I1, Q2 with user1): a credit as large as the debt takes only the whole.
+  const creditWins = opposite && s >= m;
+  if (creditWins && input.amount !== undefined && input.amount !== s - m) {
+    return {
+      ok: false,
+      text: `Quando il supplementare va nel verso opposto ed è grande quanto il conguaglio o di più, si segna solo tutto l'importo (${formatEuro((s - m) as Cents)}); per una parte registra un pagamento.`,
+    };
   }
-  if (settle.supplementary !== 0) {
-    const sup = await mark(true);
+  const asked = creditWins ? undefined : input.amount;
+  // What the amount can reach: both, or only the main when they cancel each other out.
+  const limit = opposite ? m : m + s;
+  if (asked !== undefined && asked > limit) return { ok: false, text: overText(limit as Cents) };
+  const net = opposite && m > s ? m - s : undefined;
+  const mainPart = asked === undefined ? m : net === asked ? m : Math.min(asked, m);
+  const supPart =
+    asked === undefined ? s : net === asked ? s : opposite ? 0 : Math.max(asked - m, 0);
+  const rest = asked === undefined || net === asked ? 0 : limit - asked;
+  const undo: string[] = [];
+  const written = (result: object) => undo.push(...(undoOf(result).undo ?? []));
+  const outcome = (text: string): ActionOutcome => ({
+    ok: true,
+    text,
+    ...(undo.length === 0 ? {} : { undo }),
+  });
+  if (mainPart !== 0) {
+    const main = await mark(false, asked === undefined ? undefined : mainPart);
+    if (main.status === 'refused') return { ok: false, text: markRefusal(main) };
+    written(main);
+  }
+  if (supPart !== 0) {
+    const sup = await mark(true, asked === undefined ? undefined : supPart);
     // Nothing written: what the screen offered is not what the core would mark.
-    if (sup.status === 'unchanged' && settle.main === 0) return { ok: false, text: STALE };
+    if (sup.status === 'unchanged' && mainPart === 0) return { ok: false, text: STALE };
     if (sup.status === 'refused') {
-      return settle.main === 0
-        ? { ok: false, text: MARK_REFUSALS[sup.reason] }
-        : {
-            ok: true,
-            text: `Saldo di ${row.name} segnato; il conguaglio supplementare non si è potuto segnare: riprova.`,
-          };
+      return mainPart === 0
+        ? { ok: false, text: markRefusal(sup) }
+        : outcome(
+            `Saldo di ${row.name} segnato; il conguaglio supplementare non si è potuto segnare: riprova.`,
+          );
     }
+    written(sup);
   }
-  return { ok: true, text: `Saldo di ${row.name} segnato.` };
+  if (opposite && net !== asked && asked !== undefined) {
+    // What is left of each, signed as the panel shows it: no amount stays hidden in the text.
+    const main = (settle.main > 0 ? 1 : -1) * (m - asked);
+    const left = [main, settle.supplementary]
+      .filter((n) => n !== 0)
+      .map((n) => formatEuro(n as Cents));
+    return outcome(`Saldo parziale di ${row.name} segnato: resta da segnare ${left.join(' e ')}.`);
+  }
+  return outcome(
+    rest > 0
+      ? `Saldo parziale di ${row.name} segnato: restano ${formatEuro(rest as Cents)}.`
+      : `Saldo di ${row.name} segnato.`,
+  );
 }
 
 /** A line of a refused closing, and where it is fixed when that page exists (plan 83). */
@@ -657,9 +731,27 @@ export async function closeSettlement(
   query: { apartmentId: string; periodLabel: string },
 ): Promise<CloseOutcome> {
   const result = await closePeriod(io.store, query, io.profileId, io.clock, io.newId);
-  if (result.status !== 'refused' || result.reason !== 'cannot-close') return closeOutcome(result);
+  const named =
+    result.status === 'refused'
+      ? result.reason === 'cannot-close'
+      : result.depositSettled !== undefined;
+  if (!named) return closeOutcome(result);
   const loaded = await loadExcelInput(io.store, query);
   return closeOutcome(result, loaded.status === 'ok' ? loaded.input : undefined);
+}
+
+/** E7: the returned deposit marked the settlement of these tenants in the closing. */
+function depositSentence(ids: readonly string[] | undefined, input?: Pick<ExcelInput, 'tenants'>) {
+  if (ids === undefined || ids.length === 0) return [];
+  const names = ids.map(
+    (id) => input?.tenants.find((t) => t.id === id)?.name ?? 'Inquilino senza scheda',
+  );
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names.at(-1)}` : names[0];
+  return [
+    names.length > 1
+      ? `I saldi di ${list} sono segnati con la caparra.`
+      : `Il saldo di ${list} è segnato con la caparra.`,
+  ];
 }
 
 /**
@@ -684,6 +776,7 @@ export function closeOutcome(
         ...(result.rentExcesses === undefined || result.rentExcesses.length === 0
           ? []
           : ['Ci sono affitti pagati in più da decidere in Da rivedere.']),
+        ...depositSentence(result.depositSettled, input),
       ].join(' '),
     };
   }
@@ -726,7 +819,7 @@ export async function reopenSettlement(
     'not-closed': 'Il conguaglio non è chiuso: non c’è niente da riaprire.',
     'missing-reason': 'Scrivi il motivo della riapertura.',
   };
-  return { ok: false, text: own[result.reason] ?? MARK_REFUSALS[result.reason] };
+  return { ok: false, text: own[result.reason] ?? markRefusal(result) };
 }
 
 /** «Segna inviato»: the settlement was sent to the tenants today (F1). */
@@ -735,7 +828,7 @@ export async function markSent(
   input: { apartmentId: string; periodLabel: string; on: ISODate },
 ): Promise<ActionOutcome> {
   const result = await markPeriodSent(io.store, input, io.profileId, io.clock, io.newId);
-  if (result.status === 'refused') return { ok: false, text: MARK_REFUSALS[result.reason] };
+  if (result.status === 'refused') return { ok: false, text: markRefusal(result) };
   return { ok: true, text: 'Conguaglio segnato come inviato.' };
 }
 

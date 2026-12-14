@@ -55,13 +55,14 @@ describe('saveErrorMessage and a closed period (third review, finding 2; plan 88
       'Il conguaglio 2025-26 di Appartamento Uno è chiuso: per questa modifica riaprilo con «Riapri il conguaglio» nella scheda Conguaglio.',
     );
     expect(
-      ['closing-changed', 'reopen-changed', 'closing-unknown'].map((reason) =>
+      ['closing-changed', 'reopen-changed', 'closing-unknown', 'deposit-marked'].map((reason) =>
         saveErrorMessage(new ClosingUndoError(reason as 'closing-changed', 'apt-x', '2025-26')),
       ),
     ).toEqual([
       'Il conguaglio 2025-26 è cambiato dopo la chiusura: riaprilo con «Riapri il conguaglio» nella scheda Conguaglio.',
       'Il conguaglio 2025-26 è cambiato dopo la riapertura: chiudilo di nuovo con «Chiudi il conguaglio» nella scheda Conguaglio.',
       'Il conguaglio 2025-26 ora non si calcola: correggi prima i dati del periodo.',
+      'La caparra ha già segnato il conguaglio alla chiusura: questa restituzione non si annulla più.',
     ]);
     // Re-review 1, N1: a settlement change is never told to reopen (the closing keeps its period).
     const settlement = new ClosedPeriodError(

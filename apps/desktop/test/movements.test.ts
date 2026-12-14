@@ -1077,6 +1077,9 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     expect(effect().querySelector('#pagamento-effetto')?.textContent).toContain(
       'Robin la conta restituita',
     );
+    expect(effect().querySelector('#pagamento-effetto')?.textContent).toContain(
+      'segna da solo la parte che la caparra copre',
+    );
     choose('pagamento-tipo', 'conguaglio');
     expect([confirm().disabled, monthShown()]).toEqual([true, true]);
     // No month of presence: no settlement to choose.
@@ -1147,6 +1150,23 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
       month: '2026-10',
     });
     await Promise.resolve();
+  });
+
+  it('#31: the toast after a deposit return says what was marked and offers Annulla', async () => {
+    open();
+    choose('pagamento-inquilino', 't2');
+    choose('pagamento-tipo', 'caparra');
+    input.onConfirmTenant.mockResolvedValueOnce({
+      status: 'done',
+      undo: ['op-caparra'],
+      settlement: { periodLabel: '2025-26', left: { main: 4900, supplementary: 0 } },
+    });
+    confirm().click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(input.toast).toHaveBeenCalledExactlyOnceWith(
+      'Pagamento all’inquilino registrato. Conguaglio 2025-26 segnato in parte con la caparra: restano € 49,00 da segnare in «Conguaglio». Si annulla da Notifiche.',
+      ['op-caparra'],
+    );
   });
 
   it('drops a refund of rent when the tenant has no credit, sends no month with a deposit', async () => {

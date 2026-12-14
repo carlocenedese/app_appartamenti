@@ -106,14 +106,14 @@ Formato di ogni voce:
   - che la restituzione della caparra (prospetto e subentro) segni anche il saldo del conguaglio di chi esce e riceve soldi: dalla 08 non si segna (scelta di user1), e finché non è segnato il periodo non arriva a «saldato».
 - Perché: la schermata 08 (piano 39) e le scelte di user1 del 1° dicembre 2026 (R428).
 - Priorità: media
-- Risposta del coordinatore: (fatto in parte, R508: la seconda voce, «Chiudi il conguaglio» con i rifiuti di `closePeriod` riga per riga e il motivo di ogni voce in attesa; restano il saldo segnato in parte e il saldo di chi esce.)
+- Risposta del coordinatore: (fatto in parte, R508: la seconda voce, «Chiudi il conguaglio» con i rifiuti di `closePeriod` riga per riga e il motivo di ogni voce in attesa; fatte anche le altre due, R537: il saldo segnato in parte e il saldo di chi esce, con la restituzione della caparra.)
 
 ## R-G13 Conguaglio supplementare: l'eccedenza d'affitto spostata nel saldo
 
 - Vorrei: che `markTenantSettled({ supplementary: true })` conti l'eccedenza d'affitto spostata nei mesi chiusi dopo la chiusura (`excessMoved`, B5 a), come fanno `closingOf` e `tenantBalance` quando la ricevono. Oggi il segno la lascia fuori: un credito che è solo eccedenza spostata viene rifiutato con `no-supplementary`, e uno insieme ad altro supplementare non si chiude mai.
 - Perché: la schermata 08 (piano 39) offre in «Segna un saldo» quello che il segno scrive davvero, togliendo l'eccedenza a mano (scorciatoia segnata nel codice); va tolta quando il core è d'accordo con sé stesso.
 - Priorità: media
-- Risposta del coordinatore:
+- Risposta del coordinatore: (fatto, R537: il segno del supplementare conta l'eccedenza spostata, e un supplementare fatto solo di eccedenza si segna.)
 
 ## R-G14 Inquilini (09): documenti richiesti e passi del subentro
 

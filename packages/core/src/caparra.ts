@@ -44,3 +44,23 @@ export function caparraReturn(input: CaparraReturnInput): CaparraReturn {
   const total = lines.reduce((sum, { amount }) => cents(sum + amount), cents(0));
   return { total, lines };
 }
+
+/**
+ * #31 (E5, E8, D1 = A, D2 = A): the part of `owed` (positive a debt of the tenant, negative a
+ * credit) that the return settles. A debt: what Robin keeps (`pool` less what was `transferred`)
+ * pays it first, before any charge (E5). A credit: never more than was transferred, after the
+ * deductions Robin computes itself (`others`; the ones typed in the statement are not stored).
+ */
+export function depositCovers(input: {
+  pool: Cents;
+  others: Cents;
+  transferred: Cents;
+  owed: Cents;
+}): Cents {
+  const { pool, others, transferred, owed } = input;
+  return cents(
+    owed > 0
+      ? Math.min(owed, Math.max(0, pool - transferred))
+      : Math.max(owed, Math.min(0, pool - others - transferred)),
+  );
+}

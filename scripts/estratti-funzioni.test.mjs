@@ -661,6 +661,34 @@ describe('chiudi-periodo e conguaglio-supplementare (I2, R5)', () => {
     expect(r.json.message).toMatch(/^Rifiutato: /);
   });
 
+  it('#29: --importo segna una parte, il periodo non è saldato finché non resta niente', async () => {
+    await closable();
+    await cli('chiudi-periodo', ...args);
+    await cli('invia-conguaglio', ...args, '--data', '2026-11-20');
+    const mark = (...extra) =>
+      cli('conguaglio-saldato', ...args, '--inquilino', 't-x', '--data', '2026-12-01', ...extra);
+    const part = await mark('--importo', '1,00');
+    expect(part.code, part.out).toBe(0);
+    expect(part.json.status).toBe('saved');
+    const open = await cli('conguaglio-supplementare', ...args);
+    expect(open.json).toMatchObject({
+      state: 'inviato',
+      tenants: [{ tenantId: 't-x', settled: false }],
+    });
+    const over = await mark('--importo', '99999,00');
+    expect(over.json).toMatchObject({ status: 'rejected', reason: 'over-remaining' });
+    expect(over.json.message).toMatch(
+      /^Rifiutato: l’importo è più di quanto resta da segnare \(€ /,
+    );
+    expect((await mark('--importo', '0,00')).json.reason).toBe('invalid-amount');
+    expect((await mark('--importo', 'abc')).code).toBe(2);
+    expect((await mark()).code).toBe(0);
+    expect((await cli('conguaglio-supplementare', ...args)).json).toMatchObject({
+      state: 'saldato',
+      tenants: [{ tenantId: 't-x', settled: true }],
+    });
+  }, 60_000);
+
   it('F1, F3: inviato, saldato per inquilino, riaperto con il motivo e chiuso di nuovo', async () => {
     await closable();
     await cli('chiudi-periodo', ...args);

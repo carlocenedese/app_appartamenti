@@ -62,6 +62,23 @@ beforeEach(() => {
 const texts = (selector: string) =>
   [...outlet.querySelectorAll(selector)].map((n) => n.textContent?.trim() ?? '');
 
+describe('«Trattenuta» (#31, E6)', () => {
+  it('shows «—» and «trattenuta» where the amount would be', () => {
+    const view = { ...VIEW, rows: [line({ deposit: { state: 'trattenuta' } })], handovers: [] };
+    renderTenants(outlet, {
+      kind: 'ready',
+      view,
+      periods: PERIODS,
+      apartmentId: 'a1',
+      onPeriod: () => undefined,
+    });
+    const cell = outlet.querySelectorAll('tbody tr td')[3];
+    expect(cell?.textContent).toContain('trattenuta');
+    expect(cell?.textContent).not.toContain('€');
+    expect(cell?.querySelector('[aria-hidden=true]')).not.toBeNull();
+  });
+});
+
 describe('renderTenants', () => {
   it('shows the period, the takeover to come and a row for each tenant', () => {
     const onPeriod = vi.fn();

@@ -210,6 +210,17 @@ describe('rentGrid', () => {
     expect(grid.deposits).toEqual({ versate: 1, of: 4, paid: 80000 });
   });
 
+  it('a deposit kept whole (E6) reads like one returned: still paid, nothing more to ask', () => {
+    const base = input();
+    const grid = rentGrid({
+      ...base,
+      payments: [...base.payments, pay('k1', 't1', 0, '2026-12', { kind: 'caparra' })],
+    });
+    const uno = grid.rows.find((r) => r.name === 'Inquilino Uno');
+    expect(uno?.deposit).toEqual({ status: 'versata', amount: 50000 });
+    expect(grid.deposits).toEqual({ versate: 1, of: 4, paid: 80000 });
+  });
+
   it('gives each row its room and the monthly due of today', () => {
     const grid = rentGrid(input());
     const one = rowOf(grid, 'Inquilino Uno');

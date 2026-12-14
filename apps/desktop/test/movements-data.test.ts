@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MovementClassSchema,
   MovementRuleSchema,
@@ -14,6 +14,14 @@ import {
   undoOperation,
 } from '@bollette/core';
 import type { Cents, ISODate } from '@bollette/core';
+
+// Pass-through by default; one test gives the core's answer to see that the data layer keeps it.
+const { confirmTenantOutgoing } = vi.hoisted(() => ({ confirmTenantOutgoing: vi.fn() }));
+vi.mock('@bollette/core', async (importOriginal) => {
+  const core = await importOriginal<typeof import('@bollette/core')>();
+  confirmTenantOutgoing.mockImplementation(core.confirmTenantOutgoing);
+  return { ...core, confirmTenantOutgoing };
+});
 import {
   autoReconcile,
   confirmBill,
@@ -26,6 +34,7 @@ import {
   loadMovementsPage,
   monthsFor,
   reconcileMessage,
+  settlementMessage,
 } from '../src/movements-data';
 import {
   changeTransferPurpose,
@@ -1321,5 +1330,41 @@ describe('an outgoing to classify (plan 48)', () => {
         f24: false,
       }),
     ).toEqual({ status: 'refused', reason: 'not-outgoing' });
+  });
+});
+
+describe('confirmTenantPayment keeps the settlement of the return (#31)', () => {
+  it('passes the settlement of the core to the screen, with the undo', async () => {
+    const settlement = { periodLabel: '2025-26', left: { main: 4900, supplementary: 0 } };
+    confirmTenantOutgoing.mockResolvedValueOnce({
+      status: 'confirmed',
+      operationId: 'op-1',
+      paymentId: 'pay-1',
+      settlement,
+    });
+    const row = { date: '2026-12-01', proposal: { kind: 'outgoing', id: 'p-uscita-x' } } as never;
+    const io = { store: {}, profileId: 'p1', clock: () => '', newId: () => '' } as never;
+    expect(await confirmTenantPayment(io, row, { tenantId: 't-1', kind: 'caparra' })).toEqual({
+      status: 'done',
+      undo: ['op-1'],
+      settlement,
+    });
+  });
+});
+
+describe('settlementMessage (#31)', () => {
+  const left = (main: number, supplementary = 0) => ({
+    periodLabel: '2025-26',
+    left: { main: main as Cents, supplementary: supplementary as Cents },
+  });
+  it('says settled, partly (each part apart) or at closing', () => {
+    expect(settlementMessage(left(0))).toBe('Conguaglio 2025-26 segnato saldato con la caparra.');
+    expect(settlementMessage(left(4900))).toBe(
+      'Conguaglio 2025-26 segnato in parte con la caparra: restano € 49,00 da segnare in «Conguaglio».',
+    );
+    expect(settlementMessage(left(4900, -500))).toContain('€ 49,00 e - € 5,00 di supplementare');
+    expect(settlementMessage({ periodLabel: '2025-26', atClosing: true })).toBe(
+      'Il saldo del conguaglio si segna da solo quando chiudi il periodo.',
+    );
   });
 });

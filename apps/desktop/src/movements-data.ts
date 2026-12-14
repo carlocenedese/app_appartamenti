@@ -27,6 +27,7 @@ import {
   excludeMovement,
   expectedDebit,
   firstPresenceDay,
+  formatEuro,
   loadAll,
   loadRentExcesses,
   listMovements,
@@ -40,6 +41,7 @@ import {
 } from '@bollette/core';
 import type {
   Cents,
+  DepositSettlement,
   ExcludeReason,
   ISODate,
   IncomeProposal,
@@ -532,8 +534,27 @@ export type ConfirmResult =
       remembered?: true;
       /** R518: the operation written, for «Annulla» in its message. */
       undo?: readonly string[];
+      /** #31: the settlement the return of the deposit marked (or will mark at closing). */
+      settlement?: DepositSettlement;
     }
   | { status: 'refused'; reason: string };
+
+/** #31: what the toast says of the settlement marked together with the return of the deposit. */
+export function settlementMessage(settlement: DepositSettlement): string {
+  if ('atClosing' in settlement) {
+    return 'Il saldo del conguaglio si segna da solo quando chiudi il periodo.';
+  }
+  const { main, supplementary } = settlement.left;
+  if (main === 0 && supplementary === 0) {
+    return `Conguaglio ${settlement.periodLabel} segnato saldato con la caparra.`;
+  }
+  // Each part on its own: a debt on one and a credit on the other are never added up.
+  const left = [
+    ...(main === 0 ? [] : [formatEuro(main)]),
+    ...(supplementary === 0 ? [] : [`${formatEuro(supplementary)} di supplementare`]),
+  ].join(' e ');
+  return `Conguaglio ${settlement.periodLabel} segnato in parte con la caparra: restano ${left} da segnare in «Conguaglio».`;
+}
 
 /**
  * A transfer shared over the chosen months; the payer remembered when asked. The months are read
@@ -686,7 +707,11 @@ export async function confirmTenantPayment(
     io.newId,
   );
   return result.status === 'confirmed'
-    ? { status: 'done', ...undoOf(result) }
+    ? {
+        status: 'done',
+        ...undoOf(result),
+        ...(result.settlement === undefined ? {} : { settlement: result.settlement }),
+      }
     : { status: 'refused', reason: result.reason };
 }
 

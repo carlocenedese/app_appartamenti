@@ -5,6 +5,7 @@ import {
   commitChange,
   continuousStays,
   depositChecks,
+  depositParts,
   loadContractStatus,
   loadDepositReturn,
   recordPath,
@@ -75,6 +76,7 @@ describe('depositChecks (plan 11, task 3)', () => {
         expected: 50000,
         paid: 50000,
         returned: 50000,
+        kept: false,
         status: 'versata',
       },
       {
@@ -83,6 +85,7 @@ describe('depositChecks (plan 11, task 3)', () => {
         expected: 50000,
         paid: 30000,
         returned: 0,
+        kept: false,
         status: 'diversa',
       },
       {
@@ -91,6 +94,7 @@ describe('depositChecks (plan 11, task 3)', () => {
         expected: 50000,
         paid: 0,
         returned: 0,
+        kept: false,
         status: 'mancante',
       },
       {
@@ -98,6 +102,7 @@ describe('depositChecks (plan 11, task 3)', () => {
         tenantId: 'ten-dario',
         paid: 0,
         returned: 0,
+        kept: false,
         status: 'non-impostata',
       },
     ]);
@@ -115,6 +120,7 @@ describe('depositChecks (plan 11, task 3)', () => {
         expected: 60000,
         paid: 50000,
         returned: 0,
+        kept: false,
         status: 'diversa',
       },
     ]);
@@ -593,5 +599,79 @@ describe('withheldRecoveries (plan 17, R300)', () => {
       withheld: [{ label: 'Recupero rec-w', amount: 1000 }],
       waiting: 0,
     });
+  });
+});
+
+describe('depositParts (#31: what the marks of the return need)', () => {
+  const ask = (store: MemoryStore, tenantId = 'ten-anna') =>
+    depositParts(store, { apartmentId: 'app-c', tenantId, today: isoDate('2026-12-01') });
+
+  it('the pool is the caparra plus interest as before any return; the transfer is counted apart', async () => {
+    const store = await depositStore();
+    // 500,00 at 2% for October 2025..February 2026: 4,17.
+    expect(await ask(store)).toMatchObject({
+      pool: 50417,
+      others: 0,
+      transferred: 0,
+      kept: false,
+      exit: { from: '2025-10', to: '2026-09' },
+    });
+    await seed(store, [['payment', payment('p-back', { amount: -42200, date: '2026-03-05' })]]);
+    expect(await ask(store)).toMatchObject({ pool: 50417, transferred: 42200, kept: false });
+    // `loadDepositReturn` is as before: a partial return is refused.
+    expect(await loadDepositReturn(store, returnInput())).toEqual({
+      status: 'refused',
+      reason: 'partial-return',
+    });
+  });
+
+  it('a caparra payment of 0 is «trattenuta»: nothing returned, already-returned', async () => {
+    const store = await depositStore([
+      ['payment', payment('p-kept', { amount: 0, date: '2026-03-05' })],
+    ]);
+    expect(await ask(store)).toMatchObject({ pool: 50417, transferred: 0, kept: true });
+    expect(await loadDepositReturn(store, returnInput())).toMatchObject({
+      status: 'refused',
+      reason: 'already-returned',
+    });
+    expect(
+      depositChecks({
+        tenancies: [tenancy('t-anna')],
+        payments: [payment('p-anna'), payment('p-kept', { amount: 0 })],
+      })[0],
+    ).toMatchObject({ kept: true, returned: 0 });
+  });
+
+  it('every other line of the statement is in `others`, the conguaglio lines are not', async () => {
+    const store = await depositStore([
+      [
+        'tenantRecovery',
+        {
+          ...base,
+          id: 'rec-1',
+          apartmentId: 'app-c',
+          amount: -700,
+          shares: [{ tenantId: 'ten-anna', amount: -700 }],
+          status: 'da-recuperare',
+          date: '2027-11-15',
+        },
+      ],
+      ['contract', contractRecord('ctr-2', '2026-10', '2028-09', [])],
+    ]);
+    // A credit of 7,00 kept for the tenant (a deduction of -7,00).
+    expect(await ask(store)).toMatchObject({ others: -700 });
+  });
+
+  it('undefined when the statement is refused: two separate stays, a missing rate', async () => {
+    const store = await depositStore([
+      ['tenancy', tenancy('t-anna-2', { from: '2026-06', to: '2026-08' })],
+      [
+        'tenancy',
+        tenancy('t-dario', { tenantId: 'ten-dario', room: 'B', from: '2027-01', to: '2027-02' }),
+      ],
+      ['payment', payment('p-dario', { tenantId: 'ten-dario' })],
+    ]);
+    expect(await ask(store)).toBeUndefined();
+    expect(await ask(store, 'ten-dario')).toBeUndefined();
   });
 });

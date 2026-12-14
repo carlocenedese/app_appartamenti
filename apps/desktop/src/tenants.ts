@@ -104,7 +104,7 @@ function documentsSign(line: TenantLine): Signed {
 }
 
 const DEPOSIT_DETAIL: Record<
-  Exclude<DepositLine['state'], 'non-impostata' | 'versata' | 'diversa'>,
+  Exclude<DepositLine['state'], 'non-impostata' | 'trattenuta' | 'versata' | 'diversa'>,
   string
 > = {
   restituita: 'restituita',
@@ -164,6 +164,11 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
     const todo = signOf(['todo', 'Caparra non impostata']);
     todo.setAttribute('aria-hidden', 'true');
     deposit.append(todo, el('span', 'list-detail', 'non impostata'));
+  } else if (d.state === 'trattenuta') {
+    // Nothing given back (#31, E6): «—» where the amount would be, not «da restituire».
+    const dash = signOf(['dash', 'Caparra trattenuta']);
+    dash.setAttribute('aria-hidden', 'true');
+    deposit.append(dash, el('span', 'list-detail', 'trattenuta'));
   } else {
     deposit.append(
       el('span', 'list-title-plain', nbsp(formatEuro(d.amount))),

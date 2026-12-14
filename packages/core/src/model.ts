@@ -1651,12 +1651,16 @@ const PeriodSettledSchema = z.array(
     transactionId: NonEmptyString.optional(),
     amount: CentsSchema.optional(),
     flatCollected: CentsSchema.optional(),
+    /** Plan 99 (#29, E3): part of the main; the entry without it settles the main. */
+    partial: z.literal(true).optional(),
+    /** Plan 99 (#31): written by the return of the deposit. */
+    deposit: z.literal(true).optional(),
   }),
 );
 
 /**
  * D: supplementary settlements marked settled by user1: the tenant, the date, the movement if any
- * and the amount of the supplementary settled then (a later difference is still due).
+ * and the amount that mark settled (plan 99: several per tenant, summed; before, the level, replaced).
  */
 const SupplementarySettledSchema = z.array(
   z.object({
@@ -1664,6 +1668,8 @@ const SupplementarySettledSchema = z.array(
     on: ISODateSchema,
     transactionId: NonEmptyString.optional(),
     amount: CentsSchema,
+    /** Plan 99 (#31): written by the return of the deposit. */
+    deposit: z.literal(true).optional(),
   }),
 );
 

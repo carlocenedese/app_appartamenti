@@ -14,7 +14,7 @@ import type { HomeState } from './home';
 import { fieldOf, textInput } from './payables';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
-import { parseDate, screenDate } from './review-model';
+import { parseAmount, parseDate, screenDate } from './review-model';
 import { routeHash } from './shell';
 import { namesList, tenantMessage, toWhom } from './settlement-data';
 import type {
@@ -33,7 +33,8 @@ export interface SettlementActions {
   period: (label: string) => void;
   exportExcel: () => Promise<ActionOutcome>;
   markSent: () => Promise<ActionOutcome>;
-  markSettled: (row: TenantRow, on: ISODate) => Promise<ActionOutcome>;
+  /** #29: `amount` (cents) only for a part; absent, all that is left. */
+  markSettled: (row: TenantRow, on: ISODate, amount?: Cents) => Promise<ActionOutcome>;
   /** «Chiudi il conguaglio» (plan 83): a refusal brings the lines of what is missing. */
   close: () => Promise<CloseOutcome>;
   /** «Riapri il conguaglio» (plan 88), with the reason typed. */
@@ -41,7 +42,7 @@ export interface SettlementActions {
   copy: (text: string) => Promise<ActionOutcome>;
   saveMessage: (text: string) => Promise<ActionOutcome>;
   /** The words of an outcome, in the toast. */
-  toast: (text: string) => void;
+  toast: (text: string, undo?: readonly string[]) => void;
   /** After an action that changed the data: read them again. */
   reload: () => void;
 }
@@ -632,6 +633,9 @@ function message(
   return [el('h2', '', 'Messaggio agli inquilini'), card, note];
 }
 
+/** What is left to mark of a tenant: the main and the supplementary left, signed. */
+const leftOf = (r: TenantRow): number => (r.settle?.main ?? 0) + (r.settle?.supplementary ?? 0);
+
 /** The panel «Segna un saldo» (P4a): whom, which day, and the word of the owner. */
 function settlePanel(
   state: Extract<SettlementState, { kind: 'ready' }>,
@@ -667,7 +671,11 @@ function settlePanel(
   const who = el('select', 'field-input');
   who.id = 'saldo-inquilino';
   for (const r of open) {
-    const left = (r.settle?.main ?? 0) + (r.settle?.supplementary ?? 0);
+    const left = leftOf(r);
+    const marked =
+      (r.settle?.marked ?? 0) !== 0
+        ? `, segnati ${formatEuro(Math.abs(r.settle?.marked ?? 0) as Cents)}`
+        : '';
     // The mark closes what the closing holds, which does not count the settlement payments: with
     // a payment, both amounts (testing of 2 December).
     const paid = (r.paid ?? 0) > 0 ? `, già versati ${formatEuro(r.paid as Cents)}` : '';
@@ -675,12 +683,36 @@ function settlePanel(
       'option',
       '',
       left < 0
-        ? `${r.name} · da restituire ${formatEuro(-left as Cents)}${paid}`
-        : `${r.name} · ${paid === '' ? 'da saldare' : 'conguaglio'} ${formatEuro(left as Cents)}${paid}`,
+        ? `${r.name} · da restituire ${formatEuro(-left as Cents)}${paid}${marked}`
+        : `${r.name} · ${paid === '' ? 'da saldare' : 'conguaglio'} ${formatEuro(left as Cents)}${paid}${marked}`,
     );
     option.value = r.tenantId;
     who.append(option);
   }
+  const sum = el('input', 'field-input');
+  sum.id = 'saldo-importo';
+  sum.type = 'text';
+  sum.inputMode = 'decimal';
+  sum.setAttribute('aria-required', 'true');
+  const sumError = el('p', 'field-error');
+  sumError.id = 'saldo-importo-errore';
+  sumError.setAttribute('role', 'alert');
+  sum.setAttribute('aria-describedby', sumError.id);
+  const rest = el('p', 'field-help settle-left');
+  /** What is left of the chosen tenant, as the whole: the amount starts there. */
+  const whole = (): Cents | undefined => {
+    const r = open.find((x) => x.tenantId === who.value);
+    return r === undefined ? undefined : (Math.abs(leftOf(r)) as Cents);
+  };
+  const showLeft = (): void => {
+    const all = whole();
+    sum.value = all === undefined ? '' : formatEuro(all);
+    rest.textContent = all === undefined ? '' : `Resta da segnare ${formatEuro(all)}`;
+    sumError.textContent = '';
+    sum.removeAttribute('aria-invalid');
+  };
+  who.addEventListener('change', showLeft);
+  showLeft();
   const date = el('input', 'field-input');
   date.id = 'saldo-data';
   date.type = 'text';
@@ -711,20 +743,34 @@ function settlePanel(
   confirm.type = 'submit';
   const buttons = el('div', 'review-actions');
   buttons.append(cancel, confirm);
-  form.append(field('Inquilino', who), dateField, buttons);
+  const sumField = field('Importo *', sum);
+  sumField.append(sumError, rest);
+  form.append(field('Inquilino', who), sumField, dateField, buttons);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const on = check();
-    if (on === undefined) {
-      date.focus();
+    const asked = parseAmount(sum.value);
+    // The parts cancel out (#28): nothing to type, the mark is sent without an amount.
+    const bad = whole() !== 0 && (asked === undefined || asked <= 0);
+    sumError.textContent = bad ? 'Scrivi un importo più di zero.' : '';
+    if (bad) sum.setAttribute('aria-invalid', 'true');
+    else sum.removeAttribute('aria-invalid');
+    if (on === undefined || bad) {
+      (on === undefined ? date : sum).focus();
       return;
     }
     const row = open.find((r) => r.tenantId === who.value);
     if (row === undefined) return;
     confirm.disabled = cancel.disabled = true;
-    void actions.markSettled(row, on).then(
+    // The whole is sent as before (nothing to split); only a part carries its amount.
+    const run =
+      asked === whole() || asked === undefined
+        ? actions.markSettled(row, on)
+        : actions.markSettled(row, on, asked as Cents);
+    void run.then(
       (outcome) => {
-        actions.toast(outcome.text);
+        if (outcome.ok && outcome.undo !== undefined) actions.toast(outcome.text, outcome.undo);
+        else actions.toast(outcome.text);
         if (outcome.ok) actions.reload();
         else confirm.disabled = cancel.disabled = false;
       },

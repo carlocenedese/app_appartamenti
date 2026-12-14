@@ -398,6 +398,114 @@ describe('renderSettlement', () => {
     );
   });
 
+  describe('the amount of a mark (#29)', () => {
+    const open = (rows: TenantRow[]) => {
+      draw({ rows });
+      button('Segna un saldo').click();
+    };
+    const amount = () => outlet.querySelector<HTMLInputElement>('#saldo-importo');
+    const type = (value: string) => {
+      const input = amount();
+      if (input === null) throw new Error('no amount');
+      input.value = value;
+    };
+    const left = () => outlet.querySelector('.settle-left')?.textContent;
+
+    it('asks for the amount, written with what is left, which follows the tenant', () => {
+      open([
+        row({
+          tenantId: 't1',
+          name: 'Inquilino Uno',
+          settle: { main: c(55000), supplementary: c(0) },
+        }),
+        row({
+          tenantId: 't2',
+          name: 'Inquilino Due',
+          settle: { main: c(-15000), supplementary: c(0), marked: c(-5000) },
+        }),
+      ]);
+      expect(outlet.querySelector('label[for="saldo-importo"]')?.textContent).toBe('Importo *');
+      expect(amount()?.value).toBe('€ 550,00');
+      expect(left()).toBe('Resta da segnare € 550,00');
+      const who = outlet.querySelector<HTMLSelectElement>('#saldo-inquilino');
+      expect([...(who?.options ?? [])].map((o) => o.text)).toEqual([
+        'Inquilino Uno · da saldare € 550,00',
+        'Inquilino Due · da restituire € 150,00, segnati € 50,00',
+      ]);
+      if (who === null) throw new Error('no select');
+      who.value = 't2';
+      who.dispatchEvent(new Event('change'));
+      expect(amount()?.value).toBe('€ 150,00');
+      expect(left()).toBe('Resta da segnare € 150,00');
+      expect(button('Segna saldato')).toBeDefined();
+    });
+
+    it('says what was already marked', () => {
+      open([
+        row({
+          name: 'Inquilino Uno',
+          settle: { main: c(25000), supplementary: c(0), marked: c(30000) },
+        }),
+      ]);
+      expect(texts('#saldo-inquilino option')).toEqual([
+        'Inquilino Uno · da saldare € 250,00, segnati € 300,00',
+      ]);
+    });
+
+    it('refuses an empty or zero amount, and sends the whole without an amount', async () => {
+      open([row({ tenantId: 't1', settle: { main: c(55000), supplementary: c(0) } })]);
+      for (const bad of ['', '0', '0,00', 'dieci']) {
+        type(bad);
+        button('Segna saldato').click();
+        expect(outlet.querySelector('#saldo-importo-errore')?.textContent).toBe(
+          'Scrivi un importo più di zero.',
+        );
+        expect(amount()?.getAttribute('aria-invalid')).toBe('true');
+      }
+      expect(actions.markSettled).not.toHaveBeenCalled();
+      type('€ 550,00');
+      button('Segna saldato').click();
+      await flush();
+      expect(actions.markSettled).toHaveBeenCalledWith(
+        expect.objectContaining({ tenantId: 't1' }),
+        '2026-11-24',
+      );
+    });
+
+    it('sends the mark without an amount when main and supplementary cancel out (final review I2)', async () => {
+      open([row({ tenantId: 't1', settle: { main: c(4000), supplementary: c(-4000) } })]);
+      expect(amount()?.value).toBe('€ 0,00');
+      button('Segna saldato').click();
+      await flush();
+      expect(outlet.querySelector('#saldo-importo-errore')?.textContent).toBe('');
+      expect(actions.markSettled).toHaveBeenCalledWith(
+        expect.objectContaining({ tenantId: 't1' }),
+        '2026-11-24',
+      );
+    });
+
+    it('sends a part of it, and the message offers «Annulla»', async () => {
+      actions.markSettled.mockResolvedValueOnce({
+        ok: true,
+        text: 'Saldo parziale di Marco T. segnato: restano € 250,00.',
+        undo: ['op-1'],
+      });
+      open([row({ tenantId: 't1', settle: { main: c(55000), supplementary: c(0) } })]);
+      type('300');
+      button('Segna saldato').click();
+      await flush();
+      expect(actions.markSettled).toHaveBeenCalledWith(
+        expect.objectContaining({ tenantId: 't1' }),
+        '2026-11-24',
+        30000,
+      );
+      expect(actions.toast).toHaveBeenCalledWith(
+        'Saldo parziale di Marco T. segnato: restano € 250,00.',
+        ['op-1'],
+      );
+    });
+  });
+
   it('shows a provisional period without marks, and changes period', () => {
     draw({
       step: { state: 'provisional' },

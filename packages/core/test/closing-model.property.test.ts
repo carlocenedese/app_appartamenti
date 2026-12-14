@@ -865,4 +865,52 @@ describe('the closing against a ledger of the owner (fifth round, the gate of R3
     expect(stats.checked).toBeGreaterThan(SEEDS);
     expect(report).toEqual([]);
   }, 3_600_000);
+
+  it('#29: remaining = due + toCheck − the marks, for any run of partial marks; settled only at the total', async () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const r = generator(seed);
+      const run = new Run();
+      await run.setUp();
+      const row = async () => {
+        const c = await loadPeriodClosing(run.store, QUERY, isoDate('2026-12-02'));
+        if (!('tenants' in c)) throw new Error(c.status);
+        const t = c.tenants.find((x) => x.tenantId === 't-a');
+        if (t === undefined) throw new Error('row');
+        return { t, unsettled: c.unsettled.includes('t-a') };
+      };
+      const start = (await row()).t;
+      const total = Math.abs(start.mainRemaining);
+      expect(total).toBeGreaterThan(1);
+      const sign = Math.sign(start.mainRemaining);
+      let marked = 0;
+      while (marked < total) {
+        const left = total - marked;
+        // Mostly parts, now and then all that is left.
+        const amount = r.int(4) === 0 ? left : 1 + r.int(left);
+        const result = await markTenantSettled(
+          run.store,
+          { ...QUERY, tenantId: 't-a', on: '2026-12-02', amount: amount as never },
+          'p1',
+          run.clock,
+          run.newId,
+        );
+        expect(result.status).toBe('saved');
+        marked += amount;
+        const { t, unsettled } = await row();
+        expect(t.mainRemaining).toBe(sign * (total - marked));
+        expect(t.remaining).toBe(start.remaining - sign * marked);
+        expect(unsettled).toBe(marked < total);
+      }
+      // E2: nothing more can be marked.
+      expect(
+        await markTenantSettled(
+          run.store,
+          { ...QUERY, tenantId: 't-a', on: '2026-12-02', amount: 1 as never },
+          'p1',
+          run.clock,
+          run.newId,
+        ),
+      ).toMatchObject({ status: 'refused', reason: 'over-remaining' });
+    }
+  }, 60_000); // many seeds of partial marks: past 5 s on slow CI runners
 });

@@ -112,6 +112,7 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
   'unknown-movement-in-close': 'Rifiutato: il movimento non esiste.',
   'missing-reason': 'Rifiutato: per riaprire il periodo serve il motivo (--motivo).',
   'no-supplementary': 'Rifiutato: l’inquilino non ha un conguaglio supplementare da saldare.',
+  'invalid-mark-amount': 'Rifiutato: l’importo deve essere più di zero.',
   'nothing-to-mark':
     'Rifiutato: l’inquilino non ha un canone non incassato aperto per questo esito su questa chiusura.',
   'nothing-to-check':
@@ -137,6 +138,8 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
     'Rifiutato: l’appartamento è nell’avviso TARI comune e il periodo si chiude solo dopo l’addebito dell’avviso TARI del dicembre che sta dentro il periodo («month», R3): registrarlo e abbinarlo, poi chiudere.',
   'closed-period-changed':
     'Attenzione: questa scrittura cambia un periodo di conguaglio già chiuso («closedPeriods»): serve un conguaglio supplementare (conguaglio-supplementare).',
+  'deposit-marked':
+    'Rifiutato: la caparra ha già segnato il conguaglio alla chiusura del periodo: questa restituzione non si annulla più.',
   'closing-unknown':
     'Rifiutato: il conguaglio del periodo ora non si calcola, quindi non si sa se annullare la chiusura perderebbe un conguaglio supplementare: correggere prima i dati del periodo.',
   'already-closed':
@@ -358,6 +361,7 @@ export const RECONCILE_KINDS: readonly string[] = [
   'outgoing.confirm',
   'outgoing.cancel-auto',
   'outgoing.tenant',
+  'deposit.keep',
   'transfer.reconcile',
   'transfer.confirm',
   'transfer.manual',

@@ -340,6 +340,15 @@ function parseMatchPart(text) {
   }
 }
 
+/** `--importo` of `conguaglio-saldato`: euro as `parseEuro` reads it; zero or less is handed on and refused. */
+function markAmount(text) {
+  try {
+    return parseEuro(text);
+  } catch {
+    throw invalid('bad-arguments');
+  }
+}
+
 /** `<tipo>:<AAAA-MM>:<importo>` (the amount as `parseEuro` reads it, e.g. `850,00`). */
 function parsePart(text) {
   const pieces = text.split(':');
@@ -1582,6 +1591,8 @@ async function command(name, values, positionals, store, who, clock, newId) {
           ...optional('transactionId', values.movimento),
           // D: the supplementary settlement instead of the closing's.
           ...(values.supplementare === true ? { supplementary: true } : {}),
+          // Plan 99 (#29): part of what is left, in euro.
+          ...(values.importo === undefined ? {} : { amount: markAmount(values.importo) }),
         },
         ctx,
       );
@@ -1978,6 +1989,7 @@ export async function main(argv, io = { now: () => new Date().toISOString(), new
       da: ['giroconto-manuale'],
       a: ['giroconto-manuale'],
       importo: [
+        'conguaglio-saldato',
         'giroconto-manuale',
         'scadenza-nuova',
         'scadenza-ripeti',

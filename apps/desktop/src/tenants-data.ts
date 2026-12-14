@@ -48,6 +48,8 @@ export type DepositLine =
   | { state: 'diversa'; amount: Cents; expected: Cents }
   /** `restituita`: the amount given back; the others: paid or expected. */
   | { state: 'restituita' | 'da-restituire' | 'mancante'; amount: Cents }
+  /** #31 (E6): kept whole, nothing given back: «Trattenuta». */
+  | { state: 'trattenuta' }
   | { state: 'non-impostata' };
 
 export interface TenantLine {
@@ -209,12 +211,14 @@ export function tenantsView(input: {
           : { state: 'mancante', amount: expected }
         : check.returned > 0
           ? { state: 'restituita', amount: check.returned }
-          : leaves
-            ? { state: 'da-restituire', amount: check.paid }
-            : check.status === 'diversa' && expected !== undefined
-              ? { state: 'diversa', amount: check.paid, expected }
-              : // A positive confirmed `caparra` payment has a date: `paid` > 0 means one exists.
-                { state: 'versata', amount: check.paid, on: paid as ISODate };
+          : check.kept
+            ? { state: 'trattenuta' }
+            : leaves
+              ? { state: 'da-restituire', amount: check.paid }
+              : check.status === 'diversa' && expected !== undefined
+                ? { state: 'diversa', amount: check.paid, expected }
+                : // A positive confirmed `caparra` payment has a date: `paid` > 0 means one exists.
+                  { state: 'versata', amount: check.paid, on: paid as ISODate };
     const ids = new Set(mine(live).map((t) => t.id));
     rows.push({
       tenantId,

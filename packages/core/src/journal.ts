@@ -903,6 +903,8 @@ export async function undoOperation(
     );
   }
   await refuseIfDiverged(store, operations, [target, ...dependents]);
+  // E7: a deposit return whose cover a closing marked is not undone; its word wins over F5's.
+  (await import('./period-close')).refuseDepositUndo([target, ...dependents], operations);
   // F5: refused before the first undo of a cascade, so that none is left half done.
   await refuseClosedPeriodUndo(store, [target, ...dependents], operations);
   // Finding 9: no undo closes a period without a new snapshot. Imported here, when needed, because

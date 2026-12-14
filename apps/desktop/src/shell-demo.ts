@@ -138,7 +138,7 @@ import {
   tenantEditChoices,
 } from './apartment-new-data';
 import { apartmentEditPanel, tenantAddPanel, tenantEditPanel } from './apartment-new';
-import { depositStatement, loadTakeover, registerTakeover } from './takeover-data';
+import { depositStatement, keepDepositOn, loadTakeover, registerTakeover } from './takeover-data';
 import { loadTenantPage } from './tenant-data';
 import { ensureNewFolders, ensureTenantFolder, markSigned, stayFolder } from './tenant-folder-data';
 import {
@@ -1506,7 +1506,11 @@ export async function showShellDemo(
                         today,
                       }),
             markSent: io === undefined ? none : () => markSent(io, { ...q, on: today }),
-            markSettled: io === undefined ? none : (row, on) => markSettled(io, { ...q, row, on }),
+            markSettled:
+              io === undefined
+                ? none
+                : (row, on, amount) =>
+                    markSettled(io, { ...q, row, on, ...(amount === undefined ? {} : { amount }) }),
             close: io === undefined ? none : () => closeSettlement(io, q),
             reopen:
               io === undefined
@@ -1663,6 +1667,8 @@ export async function showShellDemo(
                               ),
                             statement: (extraCharges) =>
                               depositStatement(io.store, { ...query, extraCharges }),
+                            keepDeposit: (on) => keepDepositOn(io, query, on),
+                            today: query.today,
                             toast,
                             reload: () => load(),
                           },

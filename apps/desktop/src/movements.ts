@@ -27,6 +27,7 @@ import type {
   TenantPaymentChoice,
   TenantPaymentKind,
 } from './movements-data';
+import { settlementMessage } from './movements-data';
 import { amountField, fieldOf, textInput } from './payables';
 import type { ExcludedMovement } from './movements-data';
 import type { SignKind } from './signs';
@@ -139,7 +140,7 @@ export const OUTGOING_KINDS: Record<OutgoingKind, string> = {
 const TENANT_KINDS: Record<TenantPaymentKind, [label: string, effect: string]> = {
   caparra: [
     'Caparra restituita',
-    'Se il versamento della caparra è registrato, Robin la conta restituita per l’importo del movimento e non ne ricalcola più il prospetto.',
+    'Se il versamento della caparra è registrato, Robin la conta restituita per l’importo del movimento e non ne ricalcola più il prospetto. Se il conguaglio del periodo di uscita è chiuso, Robin segna da solo la parte che la caparra copre.',
   ],
   conguaglio: [
     'Conguaglio restituito',
@@ -147,7 +148,7 @@ const TENANT_KINDS: Record<TenantPaymentKind, [label: string, effect: string]> =
   ],
   insieme: [
     'Caparra e conguaglio insieme',
-    'Due pagamenti: la caparra restituita e il conguaglio restituito, per gli importi scritti qui. Il conguaglio conta nel periodo che comprende il mese scelto; se è già chiuso, il saldo va segnato anche in «Conguaglio».',
+    'Due pagamenti: la caparra restituita e il conguaglio restituito, per gli importi scritti qui. Il conguaglio conta nel periodo che comprende il mese scelto. Robin segna da solo la parte che la caparra copre del conguaglio di uscita, se chiuso.',
   ],
   rimborso: [
     'Rimborso di affitto pagato in più',
@@ -1027,7 +1028,9 @@ function openTenantPayment(
         if (result.status === 'done') {
           told(
             input.toast,
-            'Pagamento all’inquilino registrato. Si annulla da Notifiche.',
+            result.settlement === undefined
+              ? 'Pagamento all’inquilino registrato. Si annulla da Notifiche.'
+              : `Pagamento all’inquilino registrato. ${settlementMessage(result.settlement)} Si annulla da Notifiche.`,
             result.undo,
           );
           input.onDone();
