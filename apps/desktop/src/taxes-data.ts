@@ -200,8 +200,12 @@ export async function loadTaxes(
     // A year that is no year is never asked from the screen: the years come from the list.
     if (result.status === 'refused') return { status: 'inconsistent' };
     const estimates = (await loadAll(store, 'taxEstimate', TaxEstimateSchema)).records;
-    // An unreadable journal file gives no label, never an error (#52).
-    const sources = estimateSources((await readJournal(store)).operations, estimates);
+    // A journal with a file that cannot be used gives no label, never an error (#52).
+    const journal = await readJournal(store).catch(() => undefined);
+    const sources =
+      journal === undefined || journal.problems.length > 0
+        ? undefined
+        : estimateSources(journal.operations, estimates);
     return {
       status: 'loaded',
       year,

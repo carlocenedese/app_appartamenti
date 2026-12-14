@@ -384,6 +384,19 @@ describe('loadTaxes', () => {
     expect(await sourceOf('imu', '2027')).toBe('copied');
   });
 
+  it('an unreadable journal file gives no label and the page still loads (#52)', async () => {
+    estimate('a1', '2026', 'imu', 5000);
+    await saveEstimates(io(), {
+      year: '2026',
+      voce: 'imu',
+      changes: [{ ...A1, amount: 6000 as never }],
+    });
+    fs.put(`${ROOT}/_app/journal/rotto.json`, '{ not json');
+    const data = await loadTaxes(store, { today: TODAY });
+    if (data.status !== 'loaded') throw new Error(data.status);
+    expect(data.tables[0]?.rows.find((r) => r.voce === 'imu')?.source).toBeUndefined();
+  });
+
   it('takes an estimate away, once, and Notifiche brings it back (plan 63)', async () => {
     const write = (amount?: number) =>
       saveEstimates(io(), {
