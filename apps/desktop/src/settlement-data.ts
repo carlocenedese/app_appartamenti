@@ -580,9 +580,17 @@ export async function markSettled(
     );
   const settle = row.settle;
   if (settle === undefined) return { ok: false, text: MARK_REFUSALS['no-supplementary'] };
-  const asked = input.amount;
   const [m, s] = [Math.abs(settle.main), Math.abs(settle.supplementary)];
   const opposite = m !== 0 && s !== 0 && Math.sign(settle.main) !== Math.sign(settle.supplementary);
+  // Interim (final review I1, Q2 with user1): a credit as large as the debt takes only the whole.
+  const creditWins = opposite && s >= m;
+  if (creditWins && input.amount !== undefined && input.amount !== s - m) {
+    return {
+      ok: false,
+      text: `Con un credito più grande del debito si segna solo tutto l'importo (${formatEuro((s - m) as Cents)}); per un rimborso in parte segna un pagamento.`,
+    };
+  }
+  const asked = creditWins ? undefined : input.amount;
   // What the amount can reach: both, or only the main when they cancel each other out.
   const limit = opposite ? m : m + s;
   if (asked !== undefined && asked > limit) return { ok: false, text: overText(limit as Cents) };

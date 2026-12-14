@@ -760,6 +760,21 @@ describe('loadSettlementData', () => {
       expect(rowOf((await load('2025-26')).view, 't1').settle).toBeUndefined();
     });
 
+    it('with a credit larger than the debt accepts only the whole (final review I1, Q2 open)', async () => {
+      await closeWithExcessMoved();
+      lateBill(-1000);
+      const uno = rowOf((await load('2025-26')).view, 't1');
+      expect(uno.settle).toEqual({ main: 4000, supplementary: -5000 });
+      const before = await operations();
+      expect(await mark(uno, 500 as Cents)).toEqual({
+        ok: false,
+        text: "Con un credito più grande del debito si segna solo tutto l'importo (€ 10,00); per un rimborso in parte segna un pagamento.",
+      });
+      expect(await operations()).toBe(before);
+      expect(await mark(uno)).toMatchObject({ ok: true, text: 'Saldo di Marco Uno segnato.' });
+      expect(rowOf((await load('2025-26')).view, 't1').settle).toBeUndefined();
+    });
+
     it('says the supplementary left when the whole main is marked (I2)', async () => {
       await closeWithExcessMoved();
       lateBill(1000);

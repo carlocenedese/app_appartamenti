@@ -525,13 +525,6 @@ async function withDepositMarks(
   let close = after;
   const settled: string[] = [];
   for (const { tenantId } of after.snapshot.tenants) {
-    const parts = await depositParts(
-      store,
-      { apartmentId: after.apartmentId, tenantId, today },
-      close,
-    );
-    if (parts === undefined || parts.exit.label !== after.periodLabel) continue;
-    if (parts.transferred === 0 && !parts.kept) continue;
     const returns = payments.filter(
       (p) =>
         p.apartmentId === after.apartmentId &&
@@ -544,7 +537,15 @@ async function withDepositMarks(
       .map((p) => p.date)
       .sort()
       .at(-1);
+    // Most closings have no return: the statement is computed only for who has one.
     if (on === undefined) continue;
+    const parts = await depositParts(
+      store,
+      { apartmentId: after.apartmentId, tenantId, today },
+      close,
+    );
+    if (parts === undefined || parts.exit.label !== after.periodLabel) continue;
+    if (parts.transferred === 0 && !parts.kept) continue;
     const marks = marksOfReturn(calc, close, tenantId, { parts, on, written: [] });
     const next = PeriodCloseSchema.safeParse({ ...close, ...marks?.fields });
     if (marks === undefined || !next.success) continue;
@@ -860,15 +861,14 @@ export function depositMarks(
       : { amount: covered - supLeft + paid, partial: true };
     sup = supWhole ? supLeft : covered - mainOwed;
   } else {
-    const together = mixed && covers(parts.pool, net) === net;
     let pool: number = parts.pool;
     if (mainOpen) {
-      const covered = together ? mainOwed : covers(pool, mainOwed);
+      const covered = covers(pool, mainOwed);
       if (covered === mainOwed) main = { amount: ledger.mainRemaining, partial: false };
       else if (covered !== 0) main = { amount: covered + paid, partial: true };
       pool -= covered;
     }
-    sup = supLeft === 0 ? 0 : together ? supLeft : covers(pool, supLeft);
+    sup = supLeft === 0 ? 0 : covers(pool, supLeft);
   }
   const fields = {
     ...(main === undefined

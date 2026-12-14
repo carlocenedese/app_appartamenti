@@ -1327,6 +1327,19 @@ describe('#31: the marks the return of the deposit writes (E5, E8, D1 = A, D3 = 
     ]);
   });
 
+  it('opposite signs with payments counted: the credit is marked whole, the main by cover plus offset (final review, minor 9)', async () => {
+    const store = await setUp('2026-08', 55000, '2026-09');
+    const part = await marks(store, 30000, { paid: 10000, excessMoved: 2000 });
+    expect(part?.fields.settled).toEqual([{ ...entry, amount: 42000, partial: true }]);
+    expect(part?.fields.supplementarySettled).toEqual([{ ...entry, amount: -2000 }]);
+    expect(part?.left).toEqual({ main: 13000, supplementary: 0 });
+    const all = await marks(store, 43000, { paid: 10000, excessMoved: 2000 });
+    expect(all?.fields.settled).toEqual([
+      { ...entry, amount: 55000, flatCollected: expect.any(Number) },
+    ]);
+    expect(all?.left).toEqual({ main: 0, supplementary: 0 });
+  });
+
   it('I1: once a supplementary mark exists the payments stop counting, as in the statement', async () => {
     const store = await setUp('2026-08', 55000, '2026-09');
     await lateBill(store, 5000);

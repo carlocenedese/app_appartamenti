@@ -673,7 +673,9 @@ function settlePanel(
   for (const r of open) {
     const left = leftOf(r);
     const marked =
-      (r.settle?.marked ?? 0) > 0 ? `, segnati ${formatEuro(r.settle?.marked as Cents)}` : '';
+      (r.settle?.marked ?? 0) !== 0
+        ? `, segnati ${formatEuro(Math.abs(r.settle?.marked ?? 0) as Cents)}`
+        : '';
     // The mark closes what the closing holds, which does not count the settlement payments: with
     // a payment, both amounts (testing of 2 December).
     const paid = (r.paid ?? 0) > 0 ? `, già versati ${formatEuro(r.paid as Cents)}` : '';
@@ -748,7 +750,8 @@ function settlePanel(
     event.preventDefault();
     const on = check();
     const asked = parseAmount(sum.value);
-    const bad = asked === undefined || asked <= 0;
+    // The parts cancel out (#28): nothing to type, the mark is sent without an amount.
+    const bad = whole() !== 0 && (asked === undefined || asked <= 0);
     sumError.textContent = bad ? 'Scrivi un importo più di zero.' : '';
     if (bad) sum.setAttribute('aria-invalid', 'true');
     else sum.removeAttribute('aria-invalid');
@@ -761,7 +764,7 @@ function settlePanel(
     confirm.disabled = cancel.disabled = true;
     // The whole is sent as before (nothing to split); only a part carries its amount.
     const run =
-      asked === whole()
+      asked === whole() || asked === undefined
         ? actions.markSettled(row, on)
         : actions.markSettled(row, on, asked as Cents);
     void run.then(

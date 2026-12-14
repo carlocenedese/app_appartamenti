@@ -421,7 +421,7 @@ describe('renderSettlement', () => {
         row({
           tenantId: 't2',
           name: 'Inquilino Due',
-          settle: { main: c(-15000), supplementary: c(0), marked: c(5000) },
+          settle: { main: c(-15000), supplementary: c(0), marked: c(-5000) },
         }),
       ]);
       expect(outlet.querySelector('label[for="saldo-importo"]')?.textContent).toBe('Importo *');
@@ -466,6 +466,18 @@ describe('renderSettlement', () => {
       type('€ 550,00');
       button('Segna saldato').click();
       await flush();
+      expect(actions.markSettled).toHaveBeenCalledWith(
+        expect.objectContaining({ tenantId: 't1' }),
+        '2026-11-24',
+      );
+    });
+
+    it('sends the mark without an amount when main and supplementary cancel out (final review I2)', async () => {
+      open([row({ tenantId: 't1', settle: { main: c(4000), supplementary: c(-4000) } })]);
+      expect(amount()?.value).toBe('€ 0,00');
+      button('Segna saldato').click();
+      await flush();
+      expect(outlet.querySelector('#saldo-importo-errore')?.textContent).toBe('');
       expect(actions.markSettled).toHaveBeenCalledWith(
         expect.objectContaining({ tenantId: 't1' }),
         '2026-11-24',
