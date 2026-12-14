@@ -143,7 +143,7 @@ Chiesto il 2 dicembre 2026 (piano 43, R436).
 - **Nome dell'amministratore** sotto la rata di condominio: non è nella voce (`PayableItem`).
 - **Rate dell'IMU**: la voce non dice quante rate ha l'anno; la schermata le conta dall'elenco. I nomi «acconto» e «saldo» sono fiscali: se si vogliono, li dia il core o la configurazione.
 - Priorità: media
-- Risposta del coordinatore:
+- Risposta del coordinatore: (voci previste senza data né importo: non si fanno, R535 #62. L'app costruita non le mostra: nessuna voce «attesa» e nessuna riga come «TARI · 1° avviso 2027». Le righe vere senza importo, come «Importo da inserire», restano.)
 
 ## R-G17 Scadenze e pagamenti (15), scritture: cancellare, pagare con un movimento, annullare
 
@@ -255,7 +255,7 @@ Chiesto il 3 dicembre 2026 (piano 53, R446).
 - Vorrei: (1) cambiare cartella dall'app installata, con i controlli del primo avvio; (2) cartelle condivise e link per appartamento; (3) lo stato del backup e della sincronizzazione; (4) togliere le soglie proprie di un appartamento (oggi un salvataggio vuoto vale «nessuna soglia», non «come gli altri»), un tasso legale e una regola ricordata, con un elenco delle regole; (5) le impostazioni dell'appartamento (periodo di conguaglio, esercizio condominiale) in modifica.
 - Perché: la schermata 18 (piano 55) le disegna o le nomina. Oggi non ci sono: le voci sono nascoste.
 - Priorità: media
-- Risposta del coordinatore: (fatto in parte, R510: (4) «Togli le soglie proprie» di un appartamento, che torna a quelle comuni, e «Togli» di un tasso legale, con `removeRecord`, annullabili da Notifiche; (5) periodo ed esercizio si cambiano in «Modifica appartamento»: l'esercizio del condominio non si cambia più, oltre a non togliersi, finché ci sono rate del condominio vive. Restano (1), (2), (3) e il cambio dell'annualità quando ci sono dati che lo usano, domanda a user1.)
+- Risposta del coordinatore: (fatto in parte, R510: (4) «Togli le soglie proprie» di un appartamento, che torna a quelle comuni, e «Togli» di un tasso legale, con `removeRecord`, annullabili da Notifiche; (5) periodo ed esercizio si cambiano in «Modifica appartamento»: l'esercizio del condominio non si cambia più, oltre a non togliersi, finché ci sono rate del condominio vive. (3) lo stato del backup e della sincronizzazione non si fa, R535 #70: le Impostazioni non lo mostrano. Restano (1), (2) e il cambio dell'annualità quando ci sono dati che lo usano, domanda a user1.)
 
 ## R-G26 Subentro (14)
 
