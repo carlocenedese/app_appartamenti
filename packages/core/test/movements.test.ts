@@ -618,6 +618,13 @@ describe('cashBalances (#35, D2 = A)', () => {
     expect(balances.has('a3')).toBe(false);
   });
 
+  it('leaves out a movement whose only use is an unconfirmed payment', () => {
+    const i = input();
+    i.transactions.push(tx('proposed', 'c1', 6000));
+    i.payments.push(PaymentSchema.parse({ ...pay('p4', 'proposed', 'canone'), confirmed: false }));
+    expect(cashBalances(i).get('a1')).toBe(137000);
+  });
+
   it('loads the live records, and is refused while the store is inconsistent', async () => {
     const store = new MemoryStore();
     const i = input();

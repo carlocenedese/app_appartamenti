@@ -712,7 +712,8 @@ export function cashBalances(input: {
 }): Map<string, Cents> {
   const uses = movementUses({
     classes: [...input.classes],
-    payments: [...input.payments],
+    // D2: only confirmed uses count; `movementUses` alone also takes an unconfirmed payment.
+    payments: input.payments.filter((p) => p.confirmed),
     matches: [...input.matches],
     transfers: [...input.transfers],
   });
