@@ -225,6 +225,22 @@ describe('showShellDemo', () => {
   });
 });
 
+describe('showShellDemo: the top selector (#67)', () => {
+  it('keeps the open tab of the apartment chosen', async () => {
+    history.replaceState(null, '', '/?prova#/appartamenti/demo-1/bollette');
+    await showShellDemo(true);
+    const select = await vi.waitFor(() => {
+      const found = document.querySelector('select');
+      if (found === null || !found.querySelector('option[value="demo-2"]'))
+        throw new Error('no selector');
+      return found;
+    });
+    select.value = 'demo-2';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(location.hash).toBe('#/appartamenti/demo-2/bollette');
+  });
+});
+
 // Plan 97 Task 4: the steps 2–5 of «Inizia da zero», a strip over the pages of the frame.
 describe('showShellDemo: the steps of «Inizia da zero»', () => {
   const label = () => document.querySelector('.setup-strip-label')?.textContent;

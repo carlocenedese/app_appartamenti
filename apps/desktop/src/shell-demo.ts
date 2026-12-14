@@ -170,6 +170,7 @@ import {
   onMac,
   pageTitle,
   parseRoute,
+  selectorTarget,
   plainHash,
   renderShell,
   routeHash,
@@ -923,11 +924,7 @@ export async function showShellDemo(
           });
       },
       onApartment: (id) => {
-        const target = routeHash(
-          id === null
-            ? { page: 'appartamenti' }
-            : { page: 'appartamento', apartmentId: id, tab: 'affitti' },
-        );
+        const target = routeHash(selectorTarget(route, id));
         if (location.hash === target) return;
         focus = 'selector';
         location.hash = target;

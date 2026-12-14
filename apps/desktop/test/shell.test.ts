@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { isSidebarKey, parseRoute, plainHash, renderShell, routeHash } from '../src/shell';
+import {
+  isSidebarKey,
+  parseRoute,
+  plainHash,
+  renderShell,
+  routeHash,
+  selectorTarget,
+} from '../src/shell';
 import type { Route, ShellInput } from '../src/shell';
 import shellCss from '../src/shell.css?raw';
 
@@ -391,5 +398,32 @@ describe('the window does not scroll as a whole', () => {
     expect(shellCss).toMatch(
       /\.shell:not\(\.first-run\) \{[^}]*position: relative;[^}]*overflow: clip;/,
     );
+  });
+});
+
+describe('selectorTarget (#67)', () => {
+  it('keeps the tab inside an apartment, drops tenant and period, falls back to Affitti elsewhere', () => {
+    const at = (route: Route) => selectorTarget(route, 'a2');
+    expect(at({ page: 'appartamento', apartmentId: 'a1', tab: 'bollette' })).toEqual({
+      page: 'appartamento',
+      apartmentId: 'a2',
+      tab: 'bollette',
+    });
+    expect(
+      at({ page: 'appartamento', apartmentId: 'a1', tab: 'conguaglio', period: '2025-26' }),
+    ).toEqual({ page: 'appartamento', apartmentId: 'a2', tab: 'conguaglio' });
+    expect(at({ page: 'appartamento', apartmentId: 'a1', tab: 'inquilini', tenant: 't1' })).toEqual(
+      { page: 'appartamento', apartmentId: 'a2', tab: 'inquilini' },
+    );
+    expect(at({ page: 'home' })).toEqual({
+      page: 'appartamento',
+      apartmentId: 'a2',
+      tab: 'affitti',
+    });
+    expect(
+      selectorTarget({ page: 'appartamento', apartmentId: 'a1', tab: 'bollette' }, null),
+    ).toEqual({
+      page: 'appartamenti',
+    });
   });
 });
