@@ -45,7 +45,7 @@ function closingUndoText(error: ClosingUndoError): string {
     return `Il conguaglio ${label} ora non si calcola: correggi prima i dati del periodo.`;
   }
   if (error.reason === 'deposit-marked') {
-    return 'La caparra ha già segnato il conguaglio alla chiusura: questa restituzione non si annulla più.';
+    return 'La caparra ha già segnato il conguaglio alla chiusura: annulla prima in Notifiche la chiusura e quello che è venuto dopo, poi la restituzione.';
   }
   return error.reason === 'reopen-changed'
     ? `Il conguaglio ${label} è cambiato dopo la riapertura: chiudilo di nuovo con «Chiudi il conguaglio» nella scheda Conguaglio.`

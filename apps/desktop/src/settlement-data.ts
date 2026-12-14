@@ -555,8 +555,9 @@ const markRefusal = (result: Extract<MarkCloseResult, { status: 'refused' }>): s
  * «Segna saldato» (P4a, choice 2): the whole of what is left, so the main settlement and then,
  * if one is left too, the supplementary. #29: with `amount` (positive) only that much, to the main
  * first and then to the supplementary (proposal, as R428); a main and a supplementary of opposite
- * sign take the amount of the main alone, or their net balance, which marks both. `undo` lists the
- * operations written, oldest first.
+ * sign net: the amount reduces the net, the smaller part is marked whole and the larger by the
+ * amount plus the smaller (Q2 A, R538, as `depositMarks`). `undo` lists the operations written,
+ * oldest first.
  */
 export async function markSettled(
   io: SettlementIo,
@@ -582,23 +583,20 @@ export async function markSettled(
   if (settle === undefined) return { ok: false, text: MARK_REFUSALS['no-supplementary'] };
   const [m, s] = [Math.abs(settle.main), Math.abs(settle.supplementary)];
   const opposite = m !== 0 && s !== 0 && Math.sign(settle.main) !== Math.sign(settle.supplementary);
-  // Interim (final review I1, Q2 with user1): a credit as large as the debt takes only the whole.
-  const creditWins = opposite && s >= m;
-  if (creditWins && input.amount !== undefined && input.amount !== s - m) {
-    return {
-      ok: false,
-      text: `Quando il supplementare va nel verso opposto ed è grande quanto il conguaglio o di più, si segna solo tutto l'importo (${formatEuro((s - m) as Cents)}); per una parte registra un pagamento.`,
-    };
+  // What the amount can reach: both parts together, or their net when the signs differ (Q2 A).
+  const limit = opposite ? Math.abs(m - s) : m + s;
+  if (input.amount !== undefined && input.amount > limit) {
+    return { ok: false, text: overText(limit as Cents) };
   }
-  const asked = creditWins ? undefined : input.amount;
-  // What the amount can reach: both, or only the main when they cancel each other out.
-  const limit = opposite ? m : m + s;
-  if (asked !== undefined && asked > limit) return { ok: false, text: overText(limit as Cents) };
-  const net = opposite && m > s ? m - s : undefined;
-  const mainPart = asked === undefined ? m : net === asked ? m : Math.min(asked, m);
+  // Opposite signs: the whole net, or no amount, marks both parts whole.
+  const asked = opposite && input.amount === limit ? undefined : input.amount;
+  const mainBig = m > s;
+  // Opposite: the smaller part is marked whole, the larger by the amount plus the smaller (R538).
+  const mainPart =
+    asked === undefined ? m : opposite ? (mainBig ? asked + s : m) : Math.min(asked, m);
   const supPart =
-    asked === undefined ? s : net === asked ? s : opposite ? 0 : Math.max(asked - m, 0);
-  const rest = asked === undefined || net === asked ? 0 : limit - asked;
+    asked === undefined ? s : opposite ? (mainBig ? s : asked + m) : Math.max(asked - m, 0);
+  const rest = asked === undefined ? 0 : limit - asked;
   const undo: string[] = [];
   const written = (result: object) => undo.push(...(undoOf(result).undo ?? []));
   const outcome = (text: string): ActionOutcome => ({
@@ -624,13 +622,11 @@ export async function markSettled(
     }
     written(sup);
   }
-  if (opposite && net !== asked && asked !== undefined) {
+  if (opposite && asked !== undefined) {
     // What is left of each, signed as the panel shows it: no amount stays hidden in the text.
-    const main = (settle.main > 0 ? 1 : -1) * (m - asked);
-    const left = [main, settle.supplementary]
-      .filter((n) => n !== 0)
-      .map((n) => formatEuro(n as Cents));
-    return outcome(`Saldo parziale di ${row.name} segnato: resta da segnare ${left.join(' e ')}.`);
+    const larger = mainBig ? settle.main : settle.supplementary;
+    const left = formatEuro(((larger > 0 ? 1 : -1) * rest) as Cents);
+    return outcome(`Saldo parziale di ${row.name} segnato: resta da segnare ${left}.`);
   }
   return outcome(
     rest > 0

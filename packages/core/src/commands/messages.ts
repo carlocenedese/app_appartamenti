@@ -139,7 +139,7 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
   'closed-period-changed':
     'Attenzione: questa scrittura cambia un periodo di conguaglio già chiuso («closedPeriods»): serve un conguaglio supplementare (conguaglio-supplementare).',
   'deposit-marked':
-    'Rifiutato: la caparra ha già segnato il conguaglio alla chiusura del periodo: questa restituzione non si annulla più.',
+    'Rifiutato: la caparra ha già segnato il conguaglio alla chiusura del periodo: annulla prima la chiusura e quello che è venuto dopo, poi la restituzione.',
   'closing-unknown':
     'Rifiutato: il conguaglio del periodo ora non si calcola, quindi non si sa se annullare la chiusura perderebbe un conguaglio supplementare: correggere prima i dati del periodo.',
   'already-closed':
