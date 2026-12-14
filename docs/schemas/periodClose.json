@@ -150,6 +150,14 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "partial": {
+            "type": "boolean",
+            "const": true
+          },
+          "deposit": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -181,6 +189,10 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "deposit": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -456,6 +468,14 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                },
+                "partial": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "deposit": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [
@@ -487,6 +507,10 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                },
+                "deposit": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [

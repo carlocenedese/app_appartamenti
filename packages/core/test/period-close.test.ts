@@ -894,3 +894,228 @@ describe('F9 a: a period closed before F9 a keeps its stays as written', () => {
     ]);
   });
 });
+
+describe('#29 saldi parziali', () => {
+  const sent = { ...QUERY, on: '2026-11-20' };
+  const settle = { ...QUERY, tenantId: 't-a', on: '2026-12-01' };
+  // A tenant who owes 550,00: bills of 910,00 against 360,00 of flat charge.
+  async function debtor() {
+    const store = await setUp();
+    const big = bill('b-grande', '2026-07-01', '2026-09-30', 82000, {
+      dueDate: isoDate('2026-10-10'),
+    });
+    await put(store, 'bill', big);
+    await put(store, 'match', match(big, 82000));
+    await closePeriod(store, QUERY, 'p1', clock, ids('c'));
+    await markPeriodSent(store, sent, 'p1', clock, ids('s'));
+    return store;
+  }
+  async function view(store: MemoryStore) {
+    const c = await loadPeriodClosing(store, QUERY, isoDate('2026-12-02'));
+    if (!('tenants' in c)) throw new Error(c.status);
+    const row = c.tenants.find((t) => t.tenantId === 't-a');
+    if (row === undefined) throw new Error('row');
+    return { c, row };
+  }
+  const record = async (store: MemoryStore) =>
+    (await loadAll(store, 'periodClose', PeriodCloseSchema)).records[0];
+  let n = 0;
+  const mark = (
+    store: MemoryStore,
+    extra: { amount?: number; supplementary?: boolean },
+    on = '2026-12-01',
+  ) =>
+    markTenantSettled(
+      store,
+      {
+        ...settle,
+        on,
+        ...(extra.amount === undefined ? {} : { amount: extra.amount as ReturnType<typeof cents> }),
+        ...(extra.supplementary === true ? { supplementary: true } : {}),
+      },
+      'p1',
+      clock,
+      ids(`m${String((n += 1))}`),
+    );
+
+  it('partial marks add up to the total, then the period is settled', async () => {
+    const store = await debtor();
+    expect(await view(store)).toMatchObject({ row: { mainRemaining: 55000 } });
+    expect(await mark(store, { amount: 30000 })).toMatchObject({ status: 'saved' });
+    const first = await view(store);
+    expect(first.row).toMatchObject({ mainRemaining: 25000, mainMarked: 30000, remaining: 25000 });
+    expect(first.c.status === 'closed' && first.c.unsettled).toEqual(['t-a']);
+    expect(first.c.state).toBe('inviato');
+    expect((await record(store))?.settled).toEqual([
+      { tenantId: 't-a', on: '2026-12-01', amount: 30000, partial: true },
+    ]);
+    // E2: more than what is left is refused, and nothing changes.
+    const before = JSON.stringify(await record(store));
+    expect(await mark(store, { amount: 30000 })).toEqual({
+      status: 'refused',
+      reason: 'over-remaining',
+      left: 25000,
+    });
+    expect(await mark(store, { amount: 0 })).toEqual({
+      status: 'refused',
+      reason: 'invalid-amount',
+    });
+    expect(await mark(store, { amount: 12.5 })).toEqual({
+      status: 'refused',
+      reason: 'invalid-amount',
+    });
+    expect(JSON.stringify(await record(store))).toBe(before);
+    expect(await mark(store, { amount: 25000 })).toMatchObject({ status: 'saved' });
+    const done = await view(store);
+    expect(done.row).toMatchObject({ mainRemaining: 0, mainMarked: 0 });
+    expect(done.c.state).toBe('saldato');
+    const settled = (await record(store))?.settled ?? [];
+    expect(settled).toHaveLength(2);
+    expect(settled[0]).toMatchObject({ amount: 30000, partial: true });
+    expect(settled[1]).toMatchObject({ amount: 25000, flatCollected: expect.any(Number) });
+    expect(settled[1]).not.toHaveProperty('partial');
+  });
+
+  it('a mark without an amount settles what is left of a partial', async () => {
+    const store = await debtor();
+    await mark(store, { amount: 30000 });
+    await mark(store, {});
+    expect((await view(store)).row).toMatchObject({ mainRemaining: 0, mainMarked: 0 });
+    expect((await record(store))?.settled?.[1]).toMatchObject({ amount: 25000 });
+  });
+
+  it('a credit of the tenant is returned in instalments (E3)', async () => {
+    const store = await setUp();
+    await closePeriod(store, QUERY, 'p1', clock, ids('c'));
+    await markPeriodSent(store, sent, 'p1', clock, ids('s'));
+    expect((await view(store)).row.mainRemaining).toBe(-27000);
+    expect(await mark(store, { amount: 5000 })).toMatchObject({ status: 'saved' });
+    expect((await record(store))?.settled).toEqual([
+      { tenantId: 't-a', on: '2026-12-01', amount: -5000, partial: true },
+    ]);
+    expect((await view(store)).row.mainRemaining).toBe(-22000);
+    expect(await mark(store, { amount: 23000 })).toEqual({
+      status: 'refused',
+      reason: 'over-remaining',
+      left: -22000,
+    });
+    expect(await mark(store, { amount: 22000 })).toMatchObject({ status: 'saved' });
+    expect((await view(store)).c.state).toBe('saldato');
+  });
+
+  it('a main already settled refuses an amount, with nothing left', async () => {
+    const store = await debtor();
+    await mark(store, {});
+    expect(await mark(store, { amount: 100 })).toEqual({
+      status: 'refused',
+      reason: 'over-remaining',
+      left: 0,
+    });
+  });
+
+  it('the supplementary is settled in instalments, each mark adding what it settled', async () => {
+    const store = await setUp();
+    await put(store, 'contract', { ...contract, id: 'ctr-2', start: '2026-10', end: '2027-09' });
+    await closePeriod(store, QUERY, 'p1', clock, ids('c'));
+    await markPeriodSent(store, sent, 'p1', clock, ids('s'));
+    await mark(store, {});
+    const late = bill('b-tardiva', '2026-07-01', '2026-09-30', 5000, {
+      dueDate: isoDate('2026-11-10'),
+    });
+    await put(store, 'bill', late);
+    await put(store, 'match', match(late, 5000));
+    expect((await view(store)).row).toMatchObject({ total: 5000 });
+    expect(await mark(store, { supplementary: true, amount: 2000 })).toMatchObject({
+      status: 'saved',
+    });
+    expect((await record(store))?.supplementarySettled).toEqual([
+      { tenantId: 't-a', on: '2026-12-01', amount: 2000 },
+    ]);
+    expect(await mark(store, { supplementary: true, amount: 4000 })).toEqual({
+      status: 'refused',
+      reason: 'over-remaining',
+      left: 3000,
+    });
+    expect(await mark(store, { supplementary: true })).toMatchObject({ status: 'saved' });
+    expect((await record(store))?.supplementarySettled?.map((s) => s.amount)).toEqual([2000, 3000]);
+    expect(await mark(store, { supplementary: true })).toEqual({
+      status: 'refused',
+      reason: 'no-supplementary',
+    });
+  });
+
+  it('an old record with one supplementary mark (the level) reads as before', async () => {
+    const store = await setUp();
+    await put(store, 'contract', { ...contract, id: 'ctr-2', start: '2026-10', end: '2027-09' });
+    await closePeriod(store, QUERY, 'p1', clock, ids('c'));
+    const late = bill('b-tardiva', '2026-07-01', '2026-09-30', 5000, {
+      dueDate: isoDate('2026-11-10'),
+    });
+    await put(store, 'bill', late);
+    await put(store, 'match', match(late, 5000));
+    const now = await record(store);
+    if (now === undefined) throw new Error('record');
+    await commitChange(
+      store,
+      {
+        profileId: 'p1',
+        kind: 'test.seed',
+        summary: 'x',
+        changes: [
+          {
+            path: recordPath('periodClose', now.id),
+            before: now,
+            after: {
+              ...now,
+              supplementarySettled: [{ tenantId: 't-a', on: '2026-12-01', amount: 5000 }],
+            },
+          },
+        ],
+      },
+      clock,
+      ids('old'),
+    );
+    expect((await view(store)).row).toMatchObject({ total: 5000, remaining: -27000 });
+  });
+
+  it('a reopened period counts the partial marks of the first closing as prior', async () => {
+    for (const extra of [0, 1000]) {
+      const store = await debtor();
+      n = 0;
+      await mark(store, { amount: 30000 });
+      await reopenPeriod(
+        store,
+        { ...QUERY, on: '2026-12-05', reason: 'Correzione' },
+        'p1',
+        clock,
+        ids('r'),
+      );
+      if (extra > 0) {
+        const more = bill('b-piu', '2026-07-01', '2026-09-30', extra, {
+          dueDate: isoDate('2026-10-10'),
+        });
+        await put(store, 'bill', more);
+        await put(store, 'match', match(more, extra));
+      }
+      await closePeriod(store, QUERY, 'p1', clock, ids('c2'));
+      const { c, row } = await view(store);
+      expect(row.mainRemaining).toBe(25000 + extra);
+      expect(c.status === 'closed' && c.unsettled).toEqual(['t-a']);
+    }
+  });
+
+  it('undo of a mark brings back the earlier state', async () => {
+    const store = await debtor();
+    const saved = async (amount: number) => {
+      const r = await mark(store, { amount });
+      if (r.status !== 'saved') throw new Error(r.status);
+      return r.operationId;
+    };
+    const first = await saved(30000);
+    const second = await saved(25000);
+    await undoOperation(store, second, 'p1', clock, ids('u1'));
+    expect((await view(store)).row).toMatchObject({ mainRemaining: 25000, mainMarked: 30000 });
+    await undoOperation(store, first, 'p1', clock, ids('u2'));
+    expect((await view(store)).row).toMatchObject({ mainRemaining: 55000, mainMarked: 0 });
+  });
+});

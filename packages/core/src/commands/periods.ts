@@ -100,7 +100,7 @@ export async function periodClosingCommand(
     });
   }
   if (result.status === 'open') return { status: 'open' };
-  const settledIds = new Set(result.settled.map((s) => s.tenantId));
+  const unsettledIds = new Set(result.unsettled);
   return {
     status: result.status,
     // F1, F3: the step of the closing.
@@ -128,7 +128,7 @@ export async function periodClosingCommand(
         ...t
       }) => ({
         ...t,
-        settled: settledIds.has(t.tenantId),
+        settled: !unsettledIds.has(t.tenantId),
         // B5 (a): rent paid in excess moved into the closed months, a line of the supplementary.
         ...(excessMoved === 0 ? {} : { excessMoved: details ? excessMoved : true }),
         // B5 (c): rent paid in excess that covers no month, «da rimborsare».
@@ -174,11 +174,17 @@ const SETTLE_MESSAGES: Record<string, string> = {
   'unknown-movement': 'unknown-movement-in-close',
   'no-supplementary': 'no-supplementary',
   'invalid-input': 'invalid-close-input',
+  'invalid-amount': 'invalid-mark-amount',
 };
 
 /** F1, F3: `invia-conguaglio`, `conguaglio-saldato`, `riapri-periodo` (refusals and result). */
 function settleOutcome<R extends { status: string }>(result: R): R {
-  const refused = result as unknown as { status: string; reason: string; amount?: Cents };
+  const refused = result as unknown as {
+    status: string;
+    reason: string;
+    amount?: Cents;
+    left?: Cents;
+  };
   if (refused.status === 'refused' && refused.reason === 'use-supplementary') {
     // The main is already settled and a supplementary is left: the amount, in euro.
     if (refused.amount === undefined) throw new Error('use-supplementary without an amount');
@@ -188,6 +194,13 @@ function settleOutcome<R extends { status: string }>(result: R): R {
         refused.amount < 0
           ? `Il conguaglio di questa chiusura è già segnato saldato; resta un conguaglio supplementare a favore dell’inquilino di ${amount}: usa --supplementare.`
           : `Il conguaglio di questa chiusura è già segnato saldato; resta un conguaglio supplementare di ${amount}: usa --supplementare.`,
+    });
+  }
+  if (refused.status === 'refused' && refused.reason === 'over-remaining') {
+    // E2: more than what is left to mark; a payment beyond is recorded as a payment.
+    const left = formatEuro(Math.abs(refused.left ?? 0) as Cents);
+    throw new Stop('rejected', refused.reason, {
+      message: `Rifiutato: l’importo è più di quanto resta da segnare (${left}); un pagamento in più si registra come pagamento.`,
     });
   }
   if (refused.status === 'refused') refuseMark(refused, SETTLE_MESSAGES);

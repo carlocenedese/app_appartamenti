@@ -518,6 +518,9 @@ const MARK_REFUSALS: Record<MarkRefusal, string> = {
   'nothing-to-mark': STALE,
   'invalid-input': STALE,
   'use-supplementary': STALE,
+  // Plan 99: the panel gives no amount yet (a later task).
+  'invalid-amount': AGAIN,
+  'over-remaining': STALE,
 };
 
 /**

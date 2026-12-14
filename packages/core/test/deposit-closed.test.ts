@@ -635,6 +635,33 @@ describe('deposit statement and closed periods (B4, F10)', () => {
     });
   });
 
+  it('#29: a partial mark leaves only what is left on the line, of an older and of the exit period', async () => {
+    const partial = (store: MemoryStore) =>
+      markTenantSettled(
+        store,
+        {
+          apartmentId: 'apt',
+          periodLabel: '2025-26',
+          tenantId: 't-a',
+          on: '2026-12-01',
+          amount: 30000 as never,
+        },
+        'p1',
+        later,
+        ids('p'),
+      );
+    const older = await setUp('2027-03', 55000);
+    await partial(older);
+    expect(await statement(older)).toContainEqual({
+      label: 'Conguaglio 2025-26 non saldato',
+      amount: -25000,
+    });
+    const exit = await setUp('2026-08', 55000, '2026-09');
+    expect(await statement(exit)).toContainEqual({ label: 'Conguaglio bollette', amount: -55000 });
+    await partial(exit);
+    expect(await statement(exit)).toContainEqual({ label: 'Conguaglio bollette', amount: -25000 });
+  });
+
   it('C: the whole due is withheld until marked settled, payments do not offset it; a credit is added', async () => {
     const store = await setUp('2027-03', 12000);
     await put(

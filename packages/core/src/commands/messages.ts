@@ -112,6 +112,7 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
   'unknown-movement-in-close': 'Rifiutato: il movimento non esiste.',
   'missing-reason': 'Rifiutato: per riaprire il periodo serve il motivo (--motivo).',
   'no-supplementary': 'Rifiutato: l’inquilino non ha un conguaglio supplementare da saldare.',
+  'invalid-mark-amount': 'Rifiutato: l’importo deve essere più di zero.',
   'nothing-to-mark':
     'Rifiutato: l’inquilino non ha un canone non incassato aperto per questo esito su questa chiusura.',
   'nothing-to-check':

@@ -54,7 +54,10 @@ export const OPEN_STAY_CALC_VERSIONS: readonly string[] = ['0.1.0', '0.2.0'];
 // from the owners' old Excel, its bills with the exact days `startDate`/`endDate` when the period
 // has two dates (answer of user1, 10 Dec 2026; fingerprint recomputed, not released yet).
 // Additive: an app of format 13 reads the folder and goes read-only.
-export const DATA_FORMAT = 14;
+// 15: plan 99 (R535 #29, #31, answers of user1 of 14 Dec 2026): partial and deposit of a settled
+// mark, several marks per tenant. Not additive in meaning: an app of format 14 would read a
+// partial mark as a full one; it reads the folder and goes read-only.
+export const DATA_FORMAT = 15;
 
 /**
  * A plain `MAJOR.MINOR.PATCH` version: three numbers without leading zeros, digits `0-9` only

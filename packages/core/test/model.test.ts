@@ -28,6 +28,7 @@ import {
   PayableSchema,
   PendingDocumentSchema,
   PaymentSchema,
+  PeriodCloseSchema,
   SupplierProfileSchema,
   SupplySchema,
   UserSchema,
@@ -539,6 +540,25 @@ describe('recordSchemas', () => {
     expect(recordSchemas.taxEstimate).toBe(TaxEstimateSchema);
     expect(recordSchemas.taxPayment).toBe(TaxPaymentSchema);
     expect(recordSchemas.contact).toBe(ContactSchema);
+  });
+});
+
+describe('plan 99: several marks of one tenant on a closing', () => {
+  const close = validRecords.periodClose as Record<string, unknown>;
+  const mark = { tenantId: 'ten-1', on: '2026-12-01', amount: 30000 };
+  it('accepts a partial mark beside the one that settles, and a deposit mark', () => {
+    const settled = [
+      { ...mark, partial: true },
+      { ...mark, on: '2026-12-02', amount: 25000, deposit: true },
+    ];
+    expect(PeriodCloseSchema.safeParse({ ...close, settled }).success).toBe(true);
+    const two = [{ ...mark }, { ...mark, amount: 2000, deposit: true }];
+    expect(PeriodCloseSchema.safeParse({ ...close, supplementarySettled: two }).success).toBe(true);
+  });
+  it('refuses partial: false', () => {
+    expect(
+      PeriodCloseSchema.safeParse({ ...close, settled: [{ ...mark, partial: false }] }).success,
+    ).toBe(false);
   });
 });
 

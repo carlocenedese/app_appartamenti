@@ -324,8 +324,12 @@ export type MarkCloseResult =
         | 'nothing-to-check'
         /** Plan 22: no rent not collected left for that outcome. */
         | 'nothing-to-mark'
-        | 'invalid-input';
+        | 'invalid-input'
+        /** Plan 99 (#29): the amount is not a safe integer above 0. */
+        | 'invalid-amount';
     }
+  /** Plan 99 (E2): more than what is left to mark (`left`, signed). */
+  | { status: 'refused'; reason: 'over-remaining'; left: Cents }
   /**
    * The main settlement of this closing is already marked and a supplementary is left (`amount`,
    * positive owed by the tenant): marking the main again would settle nothing, so it is refused.
@@ -411,6 +415,8 @@ export function markTenantSettled(
     transactionId?: string;
     /** D: the supplementary settlement of the tenant, as it is today, instead of the closing's. */
     supplementary?: boolean;
+    /** #29: what was received or given back, positive; absent: all that is left. */
+    amount?: Cents;
   },
   profileId: string,
   clock: () => string,
@@ -450,48 +456,84 @@ export function markTenantSettled(
         forfaitIncassato: today?.forfaitIncassato ?? 0,
         payments: flatPaymentsOf(calc.input.payments, input.tenantId, close.from, close.to),
       };
-      const others = (close.settled ?? []).filter((s) => s.tenantId !== input.tenantId);
+      const byTenant = (a: { tenantId: string }, b: { tenantId: string }) =>
+        a.tenantId < b.tenantId ? -1 : a.tenantId > b.tenantId ? 1 : 0;
       // Flat charge «da verificare» never blocks a mark (final review) and no mark changes it: the
       // supplementary already leaves the extra out, and a main mark keeps the flat charge of the
       // last main mark, so the extra stays to check, never credited nor folded in.
       const ledger = tenantBalance(close, input.tenantId, now);
+      // Plan 99 (#29, E2): a partial amount, positive; more than what is left is refused.
+      const asked = input.amount;
+      if (asked !== undefined && !(Number.isSafeInteger(asked) && asked > 0)) {
+        return { status: 'refused', reason: 'invalid-amount' } as const;
+      }
+      /** What a mark of `asked` settles out of `left` (signed); `partial` when it is not all. */
+      const part = (left: number) =>
+        asked === undefined || asked === Math.abs(left)
+          ? { amount: left, partial: false }
+          : { amount: Math.sign(left) * asked, partial: true };
       if (input.supplementary === true) {
-        // The supplementary of today: a later difference is still due.
-        const amount = ledger.supplementary;
-        if (amount === 0) return { status: 'refused', reason: 'no-supplementary' } as const;
-        const rest = (close.supplementarySettled ?? []).filter(
-          (s) => s.tenantId !== input.tenantId,
-        );
+        const left = ledger.supplementary - ledger.supplementarySettled;
+        if (left === 0) return { status: 'refused', reason: 'no-supplementary' } as const;
+        if (asked !== undefined && asked > Math.abs(left)) {
+          return { status: 'refused', reason: 'over-remaining', left: cents(left) } as const;
+        }
+        // Each mark adds what it settled (never `partial`: the supplementary decides no state).
         return {
           fields: {
-            supplementarySettled: [...rest, { ...entry, amount }].sort((a, b) =>
-              a.tenantId < b.tenantId ? -1 : 1,
-            ),
+            supplementarySettled: [
+              ...(close.supplementarySettled ?? []),
+              { ...entry, amount: cents(part(left).amount) },
+            ].sort(byTenant),
           },
         };
       }
-      // Marked again on this closing: the date and movement change, never what it declared.
-      const again = (close.settled ?? []).find((s) => s.tenantId === input.tenantId);
+      const mine = (close.settled ?? []).filter((s) => s.tenantId === input.tenantId);
+      const again = mine.find((s) => s.partial !== true);
+      const keep = (close.settled ?? []).filter((s) => s !== again);
       // Marked again with something left of the supplementary: the owner would believe he settled
       // it, but this mark changes no amount (final review): refused, pointing at --supplementare.
-      const left = ledger.supplementary - ledger.supplementarySettled;
-      if (again?.amount !== undefined && again.flatCollected !== undefined && left !== 0) {
-        return { status: 'refused', reason: 'use-supplementary', amount: cents(left) } as const;
+      const supLeft = ledger.supplementary - ledger.supplementarySettled;
+      const complete = again?.amount !== undefined && again.flatCollected !== undefined;
+      if (complete && supLeft !== 0) {
+        return { status: 'refused', reason: 'use-supplementary', amount: cents(supLeft) } as const;
       }
-      const declared =
-        again?.amount !== undefined && again.flatCollected !== undefined
-          ? { amount: again.amount, flatCollected: again.flatCollected }
-          : {
-              amount: tenantBalance({ ...close, settled: others }, input.tenantId, now)
-                .mainRemaining,
-              // The flat charge to check before user1's checks (plan 22), so they stay valid.
-              flatCollected: cents(now.forfaitIncassato - ledger.toCheck - ledger.flatCleared),
-            };
+      if (complete && asked !== undefined) {
+        return { status: 'refused', reason: 'over-remaining', left: cents(0) } as const;
+      }
+      if (complete) {
+        // Marked again on this closing: the date and movement change, never what it declared.
+        return {
+          fields: {
+            settled: [
+              ...keep,
+              { ...entry, amount: again.amount, flatCollected: again.flatCollected },
+            ].sort(byTenant),
+          },
+        };
+      }
+      // A mark of the fifth round's first commits (no amount) is declared again from the snapshot.
+      const left =
+        again === undefined
+          ? ledger.mainRemaining
+          : tenantBalance({ ...close, settled: keep }, input.tenantId, now).mainRemaining;
+      if (asked !== undefined && (left === 0 || asked > Math.abs(left))) {
+        return { status: 'refused', reason: 'over-remaining', left: cents(left) } as const;
+      }
+      const { amount, partial } = part(left);
+      const declared = partial
+        ? { amount: cents(amount), partial: true as const }
+        : {
+            amount: cents(amount),
+            // The flat charge to check before user1's checks (plan 22), so they stay valid.
+            flatCollected: cents(now.forfaitIncassato - ledger.toCheck - ledger.flatCleared),
+          };
       return {
         fields: {
-          settled: [...others, { ...entry, ...declared }].sort((a, b) =>
-            a.tenantId < b.tenantId ? -1 : 1,
-          ),
+          settled: [
+            ...(again === undefined ? (close.settled ?? []) : keep),
+            { ...entry, ...declared },
+          ].sort(byTenant),
         },
       };
     },
