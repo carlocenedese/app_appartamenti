@@ -78,6 +78,12 @@ describe('taxesView', () => {
         }),
       ],
     });
+    expect(view?.totals).toEqual({
+      estimate: { amount: 180000, missing: 1 },
+      paid: { amount: 100208, missing: 0 },
+      expected: { amount: 86700, missing: 1 },
+      difference: { amount: 6908, missing: 1 },
+    });
     expect([view?.taxpayer, view?.apartments, view?.noEstimates]).toEqual([
       'Elena',
       // By name, as the Home lists them.

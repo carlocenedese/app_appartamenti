@@ -20,6 +20,7 @@ import {
   loadTaxTable,
   TAX_VOICES,
   setTaxEstimates,
+  taxTotals,
 } from '@bollette/core';
 import type {
   Cents,
@@ -31,6 +32,7 @@ import type {
   TaxPayment,
   TaxReason,
   TaxRowState,
+  TaxTotals,
   TaxVoice,
 } from '@bollette/core';
 import { writeTaxExcel } from './documents';
@@ -78,6 +80,8 @@ export interface TaxpayerView {
   /** Its apartments, by name as the Home lists them. */
   apartments: { id: string; name: string }[];
   rows: TaxLine[];
+  /** The «Totale» row (#51): each column over the rows that have it. Absent: no row. */
+  totals?: TaxTotals;
   /** The start-of-year warning of the core: no estimate at all in the year of today. */
   noEstimates: boolean;
   /** With that warning: the year before has estimates to copy (the core says so). */
@@ -115,6 +119,7 @@ export function taxesView(input: {
     apartments: table.apartmentIds
       .map((id) => ({ id, name: name(id) }))
       .sort((a, b) => a.name.localeCompare(b.name, 'it')),
+    totals: taxTotals(table.rows),
     rows: table.rows.map((row): TaxLine => ({
       voce: row.voce,
       state: row.state,

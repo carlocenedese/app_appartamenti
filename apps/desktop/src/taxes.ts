@@ -9,7 +9,7 @@
 import { told } from './toast';
 import type { Toast } from './toast';
 import { formatEuro } from '@bollette/core';
-import type { Cents, TaxReason, TaxRowState, TaxVoice } from '@bollette/core';
+import type { Cents, TaxColumnTotal, TaxReason, TaxRowState, TaxVoice } from '@bollette/core';
 import { legendHeader } from './apartments';
 import { select } from './bills';
 import { dash, failure, placeholder } from './home';
@@ -642,6 +642,30 @@ function rowOf(
   return tr;
 }
 
+/** A cell of the «Totale» row: the sum (or «—» with no amount at all) and how many are missing. */
+function totalCell(total: TaxColumnTotal, rows: number, isDifference = false): HTMLElement {
+  const td = el('td', 'num');
+  td.append(
+    rows > 0 && total.missing === rows
+      ? dash('Nessun importo')
+      : el(
+          'span',
+          isDifference && total.amount < 0 ? 'amount negative' : 'amount',
+          isDifference ? signed(total.amount) : formatEuro(total.amount),
+        ),
+  );
+  if (total.missing > 0) {
+    td.append(
+      el(
+        'span',
+        'muted total-missing',
+        total.missing === 1 ? 'manca 1 importo' : `mancano ${total.missing} importi`,
+      ),
+    );
+  }
+  return td;
+}
+
 function tableOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
   const year = state.year;
   const table = el('table', 'table taxes-table');
@@ -676,6 +700,25 @@ function tableOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
     ),
   );
   table.append(head, body);
+  const totals = view.totals;
+  if (totals !== undefined) {
+    const foot = el('tfoot');
+    const row = el('tr');
+    const label = el('th', 'voce', 'Totale');
+    label.scope = 'row';
+    const n = view.rows.length;
+    row.append(
+      label,
+      totalCell(totals.estimate, n),
+      totalCell(totals.paid, n),
+      totalCell(totals.expected, n),
+      totalCell(totals.difference, n, true),
+      el('td'),
+      el('td'),
+    );
+    foot.append(row);
+    table.append(foot);
+  }
   const wrap = el('div', 'table-wrap');
   wrap.append(table);
   return wrap;
