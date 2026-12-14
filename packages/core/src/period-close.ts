@@ -14,7 +14,7 @@ import {
   tenantBalance,
 } from './closing';
 import { ClosingUndoError, periodInputs } from './closed-period-guard';
-import type { PeriodClosed } from './closing';
+import type { PeriodClosed, TenantLedger } from './closing';
 import { SettlementInputError, calcConguaglio, canClosePeriod } from './conguaglio';
 import type { CloseMissing, ConguaglioResult, SettlementInputErrorCode } from './conguaglio';
 import { loadExcelInput } from './excel-store';
@@ -26,6 +26,8 @@ import { BankTransactionSchema, PeriodCloseSchema, SupplySchema } from './model'
 import type { PeriodClose } from './model';
 import { isoDate, monthsInPeriod } from './period';
 import type { ISODate } from './period';
+import { depositCovers } from './caparra';
+import type { DepositParts } from './deposit';
 import { cents } from './money';
 import type { Cents } from './money';
 import { loadAll } from './store/load';
@@ -402,6 +404,9 @@ export function markPeriodSent(
   );
 }
 
+const byTenant = (a: { tenantId: string }, b: { tenantId: string }) =>
+  a.tenantId < b.tenantId ? -1 : a.tenantId > b.tenantId ? 1 : 0;
+
 /**
  * F1: user1 marks the settlement of `tenantId` as settled on `on`, with the bank movement that
  * paid it if he gives one. Never set by the app on its own. Refused: a tenant who is not in the
@@ -461,8 +466,6 @@ export function markTenantSettled(
           .filter((m) => m.tenantId === input.tenantId)
           .reduce((sum, m) => sum + m.amount, 0),
       };
-      const byTenant = (a: { tenantId: string }, b: { tenantId: string }) =>
-        a.tenantId < b.tenantId ? -1 : a.tenantId > b.tenantId ? 1 : 0;
       // Flat charge «da verificare» never blocks a mark (final review) and no mark changes it: the
       // supplementary already leaves the extra out, and a main mark keeps the flat charge of the
       // last main mark, so the extra stays to check, never credited nor folded in.
@@ -546,6 +549,78 @@ export function markTenantSettled(
     clock,
     newId,
   );
+}
+
+/**
+ * #31 (E5, E8, D1 to D4 = A): the marks the return of the deposit writes on the exit closing for
+ * `tenantId`, each `deposit: true`: the main first, then the supplementary (D3). `paid` are the
+ * conguaglio payments of the period, which count as already paid only while no mark exists (D4);
+ * a mark that covers the rest is a full one (0 included), else a partial main mark of what is
+ * covered plus those payments. `left` is what stays to mark. `undefined`: nothing left, nothing
+ * covered, or a deposit mark already on the period (history included). Pure; writes nothing.
+ * shortcut: the rules of `markTenantSettled` are repeated here, not shared; with a third caller.
+ */
+export function depositMarks(
+  close: PeriodClose,
+  tenantId: string,
+  input: {
+    ledger: TenantLedger;
+    paid: Cents;
+    parts: DepositParts;
+    transferred: Cents;
+    on: ISODate;
+    flatCollected: Cents;
+  },
+): { fields: Pick<PeriodClose, 'settled' | 'supplementarySettled'>; left: Cents } | undefined {
+  const { ledger, parts, transferred } = input;
+  const own = (e: { tenantId: string; deposit?: true }) =>
+    e.tenantId === tenantId && e.deposit === true;
+  if (
+    [close, ...(close.history ?? [])].some(
+      (c) => (c.settled ?? []).some(own) || (c.supplementarySettled ?? []).some(own),
+    )
+  ) {
+    return undefined;
+  }
+  const entry = { tenantId, on: input.on, deposit: true as const };
+  const covers = (pool: number, owed: number) =>
+    depositCovers({ pool: cents(pool), others: parts.others, transferred, owed: cents(owed) });
+  const paid = ledger.status === 'da-saldare' && ledger.mainMarked === 0 ? input.paid : 0;
+  let pool: number = parts.pool;
+  let marked = 0;
+  let settled: PeriodClose['settled'];
+  if (ledger.mainRemaining !== 0) {
+    const owed = ledger.mainRemaining - paid;
+    const covered = covers(pool, owed);
+    if (covered === owed) {
+      marked = ledger.mainRemaining;
+      settled = [
+        ...(close.settled ?? []),
+        { ...entry, amount: ledger.mainRemaining, flatCollected: input.flatCollected },
+      ];
+    } else if (covered !== 0) {
+      marked = covered + paid;
+      settled = [...(close.settled ?? []), { ...entry, amount: cents(marked), partial: true }];
+    }
+    pool -= Math.max(0, covered);
+  }
+  const supLeft = ledger.supplementary - ledger.supplementarySettled;
+  const supCovered = supLeft === 0 ? 0 : covers(pool, supLeft);
+  if (settled === undefined && supCovered === 0) return undefined;
+  return {
+    fields: {
+      ...(settled === undefined ? {} : { settled: settled.sort(byTenant) }),
+      ...(supCovered === 0
+        ? {}
+        : {
+            supplementarySettled: [
+              ...(close.supplementarySettled ?? []),
+              { ...entry, amount: supCovered },
+            ].sort(byTenant),
+          }),
+    },
+    left: cents(ledger.mainRemaining - marked + supLeft - supCovered),
+  };
 }
 
 /**

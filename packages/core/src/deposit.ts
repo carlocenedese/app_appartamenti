@@ -5,7 +5,7 @@
  * never in the code; the interest dates come from the stay, the conguaglio from the settlement.
  */
 import { caparraReturn } from './caparra';
-import type { CaparraReturn } from './caparra';
+import type { CaparraLine, CaparraReturn } from './caparra';
 import { SettlementInputError, calcConguaglio, isPresent, settlementPeriodOf } from './conguaglio';
 import { flatPaymentsOf, rentOf, tenantBalance } from './closing';
 import { recoverableMovements } from './condominio';
@@ -50,6 +50,8 @@ export interface DepositCheck {
   paid: Cents;
   /** The returns: live confirmed `caparra` payments with a negative amount, as a positive sum. */
   returned: Cents;
+  /** #31 (E6): a live confirmed `caparra` payment of 0: the deposit was kept, nothing transferred. */
+  kept: boolean;
   status: DepositStatus;
 }
 
@@ -82,6 +84,7 @@ export function depositChecks(input: {
             p.tenantId === tenantId,
         )
         .map((p) => p.amount);
+      const kept = amounts.some((a) => a === 0);
       const paid = cents(amounts.filter((a) => a > 0).reduce((s, a) => s + a, 0));
       const returned = cents(-amounts.filter((a) => a < 0).reduce((s, a) => s + a, 0));
       const status: DepositStatus =
@@ -98,6 +101,7 @@ export function depositChecks(input: {
         ...(expected === undefined ? {} : { expected }),
         paid,
         returned,
+        kept,
         status,
       };
     })
@@ -275,9 +279,22 @@ export type DepositReturnResult =
  * Read only. Other refusals: `inconsistent-store`, `no-deposit`, `no-exit`, `missing-rate`,
  * `no-period`, `ambiguous-period`, `settlement-error`.
  */
-export async function loadDepositReturn(
+export function loadDepositReturn(
   store: Store,
   input: DepositReturnInput,
+): Promise<DepositReturnResult> {
+  return depositReturn(store, input, false, {});
+}
+
+/**
+ * The statement as before any return (`whole`: the deposit paid, not what is held) and the parts
+ * `depositParts` reads, left in `out`.
+ */
+async function depositReturn(
+  store: Store,
+  input: DepositReturnInput,
+  whole: boolean,
+  out: { check?: DepositCheck; exit?: DepositParts['exit'] },
 ): Promise<DepositReturnResult> {
   const refuse = (
     reason: Exclude<
@@ -306,7 +323,8 @@ export async function loadDepositReturn(
     payments: (await loadAll(store, 'payment', PaymentSchema)).records,
   }).find((c) => c.tenantId === input.tenantId);
   if (check === undefined || check.paid === 0) return refuse('no-deposit');
-  const held = cents(check.paid - check.returned);
+  out.check = check;
+  const held = cents(whole ? check.paid : check.paid - check.returned);
   const stays = continuousStays(tenancies.filter((t) => t.tenantId === input.tenantId));
   const stay = stays.at(-1);
 
@@ -326,6 +344,8 @@ export async function loadDepositReturn(
   const spans = [...new Map(periods.map((p) => [`${p.from}/${p.to}`, p])).values()];
   const holding = (month: YearMonth) => spans.filter((p) => p.from <= month && month <= p.to);
   const exitHome = stay?.to === undefined ? [] : holding(stay.to);
+  const home = exitHome.length === 1 ? exitHome[0] : undefined;
+  if (home !== undefined) out.exit = { label: home.label, from: home.from, to: home.to };
   const closed = await closedPeriodLines(store, {
     apartmentId: input.apartmentId,
     tenantId: input.tenantId,
@@ -342,7 +362,7 @@ export async function loadDepositReturn(
       ? [{ label: `Canone versato in più ${p.label} (da rimborsare)`, amount: cents(-credit) }]
       : [];
   });
-  if (held <= 0) {
+  if (!whole && (held <= 0 || check.kept)) {
     // The statement is already made: what the closed periods add is asked apart (F10).
     // I: the past statement is not stored, so the exit period's due at the closing and what is
     // paid on it are listed «da verificare» for user1 to compare. Signs as in a statement (8):
@@ -380,7 +400,7 @@ export async function loadDepositReturn(
   }
   // Prudent until user1 answers (R302): which deposit belongs to which stay, and what a partial
   // return leaves, are not decided.
-  if (check.returned > 0) return refuse('partial-return');
+  if (!whole && check.returned > 0) return refuse('partial-return');
   if (stays.length > 1) return refuse('several-stays');
   if (stay?.to === undefined) return refuse('no-exit');
   const exit = stay.to;
@@ -496,6 +516,49 @@ export async function loadDepositReturn(
     recoveriesWaiting: recoveries.waiting,
     toCheck: closed.toCheck,
     missing,
+  };
+}
+
+/** The statement before any return, for the marks of #31: see `depositMarks`. */
+export interface DepositParts {
+  /** Caparra paid plus legal interest (lines 1 and 2), as before any return. */
+  pool: Cents;
+  /**
+   * Every other line Robin computes (closed periods, recoveries, rent credits), less the
+   * conguaglio of the exit period, its supplementary and «Conguaglio già versato»: deductions
+   * positive. The charges typed in the prospetto are not stored, so not here (R535 #20, D2).
+   */
+  others: Cents;
+  /** The negative `caparra` payments, as a positive sum. */
+  transferred: Cents;
+  kept: boolean;
+  exit: { label: string; from: YearMonth; to: YearMonth };
+}
+
+/**
+ * #31: what the marks of the return need, from the statement as before any return. `undefined`
+ * when it is refused (no deposit, several stays, no exit, missing rate, a reopened period, no
+ * single exit period, …): then nothing is marked automatically.
+ */
+export async function depositParts(
+  store: Store,
+  input: { apartmentId: string; tenantId: string; today: ISODate },
+): Promise<DepositParts | undefined> {
+  const out: Parameters<typeof depositReturn>[3] = {};
+  const result = await depositReturn(store, { ...input, extraCharges: [] }, true, out);
+  if (result.status !== 'computed' || out.check === undefined || out.exit === undefined) {
+    return undefined;
+  }
+  const [caparra, interest, , ...rest] = result.statement.lines;
+  const mine = (l: CaparraLine) =>
+    l.label !== 'Conguaglio già versato' &&
+    !l.label.startsWith(`Conguaglio supplementare ${out.exit?.label}`);
+  return {
+    pool: cents((caparra?.amount ?? 0) + (interest?.amount ?? 0)),
+    others: cents(-rest.filter(mine).reduce((sum, l) => sum + l.amount, 0)),
+    transferred: out.check.returned,
+    kept: out.check.kept,
+    exit: out.exit,
   };
 }
 

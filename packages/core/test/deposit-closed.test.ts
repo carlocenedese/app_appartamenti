@@ -7,7 +7,9 @@ import {
   PaymentSchema,
   PeriodCloseSchema,
   buildOwnersWorkbook,
+  calcConguaglio,
   closePeriod,
+  depositMarks,
   commitChange,
   loadAll,
   loadDashboard,
@@ -24,8 +26,10 @@ import {
   readJournal,
   tenantBalance,
   undoOperation,
+  yearMonth,
 } from '../src/index';
-import type { PeriodClose, RecordKind } from '../src/index';
+import type { DepositParts, PeriodClose, RecordKind } from '../src/index';
+import { cents } from '../src/money';
 import { isoDate } from '../src/period';
 import { apartment, bill, match, payment, tenancy } from './helpers/conguaglio-builders';
 import { clock, ids } from './helpers/income-year';
@@ -1230,5 +1234,138 @@ describe('deposit statement and closed periods (B4, F10)', () => {
         ids('m3'),
       ),
     ).toMatchObject({ status: 'saved' });
+  });
+});
+
+describe('#31: the marks the return of the deposit writes (E5, E8, D1 = A, D3 = B, D4 = A)', () => {
+  /** The exit closing and the ledger of t-a as the return would see them. */
+  const seen = async (store: MemoryStore) => {
+    const close = (await loadAll(store, 'periodClose', PeriodCloseSchema))
+      .records[0] as PeriodClose;
+    const loaded = await loadExcelInput(store, QUERY);
+    if (loaded.status !== 'ok') throw new Error(loaded.reason);
+    const today = calcConguaglio(loaded.input).tenants.find((t) => t.tenantId === 't-a');
+    const ledger = tenantBalance(close, 't-a', {
+      due: today?.due ?? 0,
+      forfaitIncassato: today?.forfaitIncassato ?? 0,
+    });
+    return { close, ledger };
+  };
+  const parts = (pool: number, others = 0): DepositParts => ({
+    pool: cents(pool),
+    others: cents(others),
+    transferred: cents(0),
+    kept: false,
+    exit: { label: '2025-26', from: yearMonth('2025-10'), to: yearMonth('2026-09') },
+  });
+  const marks = async (
+    store: MemoryStore,
+    pool: number,
+    extra: { transferred?: number; paid?: number } = {},
+  ) => {
+    const { close, ledger } = await seen(store);
+    const transferred = cents(extra.transferred ?? 0);
+    return depositMarks(close, 't-a', {
+      ledger,
+      paid: cents(extra.paid ?? 0),
+      parts: { ...parts(pool), transferred },
+      transferred,
+      on: isoDate('2026-12-01'),
+      flatCollected: cents(123),
+    });
+  };
+  const entry = { tenantId: 't-a', on: isoDate('2026-12-01'), deposit: true as const };
+
+  it('E5: 502 of 550 is a partial mark of the main; 48 are left', async () => {
+    const store = await setUp('2026-08', 55000, '2026-09');
+    const result = await marks(store, 50200);
+    expect(result?.fields.settled).toEqual([{ ...entry, amount: 50200, partial: true }]);
+    expect(result?.left).toBe(4800);
+  });
+
+  it('the deposit covers all: a full mark with the flat charge, the transfer counted', async () => {
+    const store = await setUp('2026-08', 55000, '2026-09');
+    const result = await marks(store, 100200, { transferred: 42200 });
+    expect(result?.fields.settled).toEqual([{ ...entry, amount: 55000, flatCollected: 123 }]);
+    expect(result?.left).toBe(0);
+  });
+
+  it('D4 = A: 100,00 paid before count with the deposit: 400,00 marked, 150,00 left', async () => {
+    const store = await setUp('2026-08', 55000, '2026-09');
+    const result = await marks(store, 30000, { paid: 10000 });
+    expect(result?.fields.settled).toEqual([{ ...entry, amount: 40000, partial: true }]);
+    expect(result?.left).toBe(15000);
+    // The deposit covers the 450 owed net: the mark is the whole of it.
+    const all = await marks(store, 45000, { paid: 10000 });
+    expect(all?.fields.settled).toEqual([{ ...entry, amount: 55000, flatCollected: 123 }]);
+  });
+
+  it('D3 = B: the main first, then the supplementary of the exit period', async () => {
+    const store = await setUp('2026-08', 40000, '2026-09');
+    const late = bill('b-tardiva', '2026-07-01', '2026-07-31', 5000, {
+      dueDate: isoDate('2026-11-10'),
+    });
+    await put(store, 'bill', late, later);
+    await put(store, 'match', match(late, 5000), later);
+    const both = await marks(store, 50000);
+    expect(both?.fields.settled).toEqual([{ ...entry, amount: 40000, flatCollected: 123 }]);
+    expect(both?.fields.supplementarySettled).toEqual([{ ...entry, amount: 5000 }]);
+    expect(both?.left).toBe(0);
+    const some = await marks(store, 42000);
+    expect(some?.fields.settled).toEqual([{ ...entry, amount: 40000, flatCollected: 123 }]);
+    expect(some?.fields.supplementarySettled).toEqual([{ ...entry, amount: 2000 }]);
+    expect(some?.left).toBe(3000);
+  });
+
+  it('a credit of the tenant: never more than was transferred', async () => {
+    const store = await setUp('2026-08', -20000, '2026-09');
+    const half = await marks(store, 100000, { transferred: 107000 });
+    expect(half?.fields.settled).toEqual([{ ...entry, amount: -7000, partial: true }]);
+    expect(half?.left).toBe(-13000);
+    expect(await marks(store, 100000, { transferred: 100000 })).toBeUndefined();
+  });
+
+  it('undefined: nothing covered, nothing left, or a deposit mark already there (history too)', async () => {
+    const store = await setUp('2026-08', 55000, '2026-09');
+    expect(await marks(store, 0)).toBeUndefined();
+    expect(await marks(store, 50000, { transferred: 50000 })).toBeUndefined();
+    const { close, ledger } = await seen(store);
+    const input = {
+      ledger,
+      paid: cents(0),
+      parts: parts(50200),
+      transferred: cents(0),
+      on: isoDate('2026-12-01'),
+      flatCollected: cents(0),
+    };
+    const done = { ...entry, amount: cents(50200), partial: true as const };
+    expect(depositMarks({ ...close, settled: [done] }, 't-a', input)).toBeUndefined();
+    expect(
+      depositMarks(
+        {
+          ...close,
+          history: [
+            {
+              closedAt: close.closedAt,
+              engineVersion: close.engineVersion,
+              snapshot: close.snapshot,
+              settled: [done],
+              reopened: { on: isoDate('2026-12-02'), reason: 'x' },
+            },
+          ],
+        },
+        't-a',
+        input,
+      ),
+    ).toBeUndefined();
+    // A closing with nothing left to mark: marked all by user1.
+    await markTenantSettled(
+      store,
+      { ...QUERY, tenantId: 't-a', on: '2026-12-01' },
+      'p1',
+      later,
+      ids('m'),
+    );
+    expect(await marks(store, 50200)).toBeUndefined();
   });
 });

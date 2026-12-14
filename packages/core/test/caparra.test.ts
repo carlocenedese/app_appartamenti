@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caparraReturn } from '../src/caparra';
+import { caparraReturn, depositCovers } from '../src/caparra';
 import type { CaparraReturnInput } from '../src/caparra';
 import { cents } from '../src/money';
 
@@ -96,5 +96,39 @@ describe('caparraReturn', () => {
 
   it('throws when the total is not a safe integer', () => {
     expect(() => caparraReturn(input(Number.MAX_SAFE_INTEGER, 1, 0))).toThrow(RangeError);
+  });
+});
+
+describe('depositCovers (#31: E5, E8, D1 = A, D2 = A)', () => {
+  const covers = (pool: number, others: number, transferred: number, owed: number) =>
+    depositCovers({
+      pool: cents(pool),
+      others: cents(others),
+      transferred: cents(transferred),
+      owed: cents(owed),
+    });
+
+  it('a debt: what is kept pays the conguaglio first (E5: 500 + 2 on 550, 30 of charges)', () => {
+    expect(covers(50200, 3000, 0, 55000)).toBe(50200);
+  });
+
+  it('R535: 500 of deposit on a debt of 550 covers 500', () => {
+    expect(covers(50000, 0, 0, 55000)).toBe(50000);
+  });
+
+  it('the whole debt when the kept money is enough; the transfer counts, not the statement total', () => {
+    expect(covers(100200, 3000, 42200, 55000)).toBe(55000);
+    expect(covers(100200, 3000, 50000, 55000)).toBe(50200);
+  });
+
+  it('a credit: never more than was transferred, charges of Robin counted', () => {
+    expect(covers(100000, 0, 117000, -20000)).toBe(-17000);
+    expect(covers(100000, 0, 120000, -20000)).toBe(-20000);
+    expect(covers(100000, 0, 100000, -20000)).toBe(0);
+    expect(covers(100000, 0, 115000, -15000)).toBe(-15000);
+  });
+
+  it('nothing owed, nothing covered', () => {
+    expect(covers(50000, 0, 0, 0)).toBe(0);
   });
 });
