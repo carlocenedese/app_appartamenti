@@ -74,6 +74,14 @@ Metti i modelli Word nella cartella `Modelli` con «Importa modelli». Poi, nell
 
 Apri la pagina dell'inquilino che esce e premi «Vedi il prospetto». Nella scheda «Pagamenti» leggi il «Prospetto della caparra» e puoi aggiungere una trattenuta, che serve solo a quel prospetto. Vedi [Caparra e moduli Word](11-caparra-e-moduli.md).
 
+## Ho ricevuto solo una parte del conguaglio: come la segno?
+
+Nel periodo chiuso premi «Segna un saldo», scegli l'inquilino e scrivi in «Importo» quanto hai ricevuto. Robin dice quanto resta; il periodo è saldato solo quando arriva il totale. Più di quanto resta non si segna: va registrato come pagamento. Vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md).
+
+## Ho tenuto tutta la caparra: cosa faccio?
+
+Apri la pagina di chi esce, premi «Vedi il prospetto» e poi «Caparra trattenuta». Robin registra la restituzione a 0,00 € e segna il conguaglio per la parte che la caparra copre; un solo «Annulla» toglie tutto. Vedi [Caparra e moduli Word](11-caparra-e-moduli.md).
+
 ## Come trovo una bolletta o un inquilino?
 
 Premi ⌘ K su Mac, Ctrl K su Windows, e scrivi un nome, un fornitore, una data o un importo. I risultati sono in gruppi e si aprono con Invio. Vedi [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md).

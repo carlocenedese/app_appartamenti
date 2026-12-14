@@ -74,6 +74,8 @@ Quando serve: un'altra persona prende il posto di un inquilino prima della fine 
 
 Cosa succede dopo: Robin chiude la presenza di chi esce e apre quella di chi entra, nello stesso contratto, in una sola operazione. Compare «Subentro registrato. Si annulla da Notifiche.». Se annulli, chi esce è di nuovo presente come prima, e anche la persona nuova scritta insieme al subentro viene tolta (una persona scelta dall'elenco resta). L'annullamento non si può fare se la persona nuova ha già dei pagamenti. Robin rifiuta il subentro se chi entra ha già un posto nello stesso periodo o se una spesa da recuperare è divisa anche con chi esce.
 
+Nell'elenco, la colonna **Caparra** di chi ha lasciato tutta la caparra a te dice **trattenuta**, con il segno «—» al posto dell'importo (vedi [Caparra e moduli Word](11-caparra-e-moduli.md)).
+
 La pagina di chi esce mostra anche **All'uscita, il …** con il totale tra caparra e conguagli, e **Vedi il prospetto**, che porta al prospetto della caparra (vedi [Caparra e moduli Word](11-caparra-e-moduli.md)).
 
 ## Preparare un sollecito

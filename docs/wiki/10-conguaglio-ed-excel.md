@@ -56,14 +56,26 @@ Cosa succede dopo: il passo diventa «Inviato il …» e il messaggio dice «Con
 
 ## Segnare un saldo
 
-Quando serve: un inquilino ha pagato quello che doveva, o hai restituito quello che gli spettava.
+Quando serve: un inquilino ha pagato quello che doveva (tutto o una parte), o hai restituito quello che gli spettava (tutto o a rate).
 
 1. Nel periodo chiuso premi «Segna un saldo».
-2. Scegli l'«Inquilino» (l'elenco dice quanto resta da saldare o da restituire).
-3. Scrivi la «Data» (gg/mm/aaaa, non dopo oggi).
-4. Premi «Segna saldato».
+2. Scegli l'«Inquilino». L'elenco dice quanto resta da saldare o da restituire e, se c'è già un saldo in parte, anche quanto è «segnati».
+3. In «Importo» Robin scrive tutto quello che resta, e sotto dice «Resta da segnare € 550,00». Per un saldo in parte scrivi l'importo ricevuto o restituito.
+4. Scrivi la «Data» (gg/mm/aaaa, non dopo oggi).
+5. Premi «Segna saldato».
 
-Cosa succede dopo: il messaggio dice «Saldo di … segnato.», lo stato dell'inquilino diventa «Saldato» e il passo «Saldato» conta uno in più. Se, dopo la chiusura, è arrivato un conguaglio supplementare, il segno chiude anche quello. Si annulla da «Notifiche» (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
+Esempio: Inquilino Uno deve 550,00 € e ne ha dati 300,00. Scrivi 300,00 in «Importo».
+
+Cosa succede dopo: con l'importo intero il messaggio dice «Saldo di … segnato.», lo stato dell'inquilino diventa «Saldato» e il passo «Saldato» conta uno in più. Con una parte il messaggio dice «Saldo parziale di … segnato: restano € 250,00.» e l'inquilino resta nell'elenco con quello che resta. Puoi segnare altri saldi, uno dopo l'altro: si sommano fino al totale, e il periodo è saldato solo quando il totale è raggiunto. Se, dopo la chiusura, è arrivato un conguaglio supplementare, l'importo paga prima il conguaglio e poi il supplementare. Si annulla da «Notifiche» o con «Annulla» nel messaggio (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
+
+Cose da sapere:
+
+- Un importo più grande di quello che resta Robin lo rifiuta: «L'importo è più di quanto resta (€ 250,00): un pagamento in più si registra come pagamento, non come saldo.» Se il campo è vuoto o a zero dice «Scrivi un importo più di zero.».
+- Vale anche per i crediti dell'inquilino: se glieli restituisci a rate, segni ogni rata.
+- «Saldato: n/m» nei passi conta solo chi è segnato del tutto.
+- Il «Residuo» della tabella non cambia con i saldi segnati: è sempre il dovuto meno i pagamenti di conguaglio. Quello che resta da segnare lo vedi nel pannello.
+- Se un inquilino ha una parte da pagare e una da ricevere (conguaglio e supplementare di segno opposto), un importo uguale alla differenza le segna tutte e due; un importo più piccolo va solo al conguaglio, e il messaggio dice quanto resta di ognuna; più del conguaglio è rifiutato.
+- Chi esce con un credito non compare nel pannello finché la caparra non è restituita. Dopo la restituzione compare, con quello che resta da segnare.
 
 ## Riaprire un periodo chiuso
 
@@ -79,7 +91,9 @@ Cosa succede dopo: il messaggio dice «Conguaglio riaperto: il calcolo è di nuo
 
 Quando serve: dopo la chiusura arriva una bolletta tardiva o cambia un costo.
 
-La nota «dopo la chiusura c'è un conguaglio supplementare» compare nella riga in alto dell'Excel, e la Home segnala i conguagli supplementari da fare. Per segnare il saldo si usa lo stesso «Segna un saldo» di sopra. Nell'elenco del pannello vedi, per ogni inquilino, quanto resta da saldare o da restituire.
+La nota «dopo la chiusura c'è un conguaglio supplementare» compare nella riga in alto dell'Excel, e la Home segnala i conguagli supplementari da fare. Per segnare il saldo si usa lo stesso «Segna un saldo» di sopra, anche in parte. Nell'elenco del pannello vedi, per ogni inquilino, quanto resta da saldare o da restituire.
+
+Se il supplementare è fatto solo di affitto pagato in più e spostato nei mesi chiusi (un credito dell'inquilino), si segna come ogni altro supplementare: prima Robin lo rifiutava.
 
 ## Forfait da verificare e canone non incassato
 

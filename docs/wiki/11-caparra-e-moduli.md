@@ -20,6 +20,30 @@ Cosa succede dopo: il prospetto non scrive niente nei dati. Il messaggio dice «
 
 La restituzione vera, il bonifico, si registra come uscita verso l'inquilino (vedi [Uscite e giroconti](07-uscite-e-giroconti.md)).
 
+## La restituzione segna il conguaglio
+
+Quando serve: hai registrato la restituzione della caparra e il conguaglio di chi esce è già chiuso.
+
+Robin segna da solo il conguaglio per la parte che la caparra copre, nella stessa operazione della restituzione: un solo «Annulla» toglie tutte e due. La caparra e gli interessi legali pagano prima il conguaglio (e il suo supplementare), poi le trattenute. I soldi che hai già bonificato davvero si tolgono dalla caparra.
+
+Esempio: caparra 500,00 €, interessi 2,00 €, conguaglio 550,00 €, una trattenuta di 30,00 €, nessun bonifico. Sono coperti 502,00 € del conguaglio; restano 48,00 € di conguaglio e 30,00 € di trattenute.
+
+Cosa succede dopo: se la caparra copre tutto, il messaggio dice «Conguaglio 2025-26 segnato saldato con la caparra.». Se copre solo una parte, dice «Conguaglio 2025-26 segnato in parte con la caparra: restano € 48,00 da segnare in «Conguaglio».», e la differenza resta da versare. I pagamenti di conguaglio già arrivati continuano a contare.
+
+Se chi esce ha un credito, Robin segna fino a quanto hai bonificato davvero. Quello che resta, per esempio una trattenuta che hai scritto solo nel prospetto, lo segni tu con «Segna un saldo»: dopo la restituzione l'inquilino torna nell'elenco con quello che resta.
+
+Se il periodo di uscita non è ancora chiuso, il messaggio dice «Il saldo del conguaglio si segna da solo quando chiudi il periodo.»: il saldo si scrive alla chiusura, e il messaggio della chiusura aggiunge «Il saldo di … è segnato con la caparra.». Dopo una chiusura così, la restituzione non si annulla più: Robin dice «La caparra ha già segnato il conguaglio alla chiusura: questa restituzione non si annulla più.»
+
+## Caparra trattenuta
+
+Quando serve: tieni tutta la caparra e non c'è nessun bonifico da fare.
+
+1. Nel prospetto premi «Caparra trattenuta». Il pulsante c'è solo quando il saldo è zero o da ricevere (non quando devi restituire soldi all'inquilino).
+2. Controlla la «Data» (oggi, non dopo oggi).
+3. Premi «Registra».
+
+Cosa succede dopo: il messaggio dice «Caparra registrata come restituita a € 0,00.», con il conguaglio segnato per la parte che la caparra copre, come sopra. Si annulla da «Notifiche», e un solo «Annulla» toglie la restituzione e il saldo segnato. Nella pagina degli Inquilini la caparra risulta «trattenuta».
+
 Il prospetto non si può calcolare in alcuni casi, e Robin dice perché:
 
 - nessuna caparra versata e confermata;
