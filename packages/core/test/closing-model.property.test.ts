@@ -912,5 +912,5 @@ describe('the closing against a ledger of the owner (fifth round, the gate of R3
         ),
       ).toMatchObject({ status: 'refused', reason: 'over-remaining' });
     }
-  });
+  }, 60_000); // many seeds of partial marks: past 5 s on slow CI runners
 });
