@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   closePeriod,
   commitChange,
+  confirmRentExcess,
   createWorkspace,
   isoDate,
   markTenantSettled,
@@ -445,6 +446,69 @@ describe('loadSettlementData', () => {
     ({ view } = await load('2025-26'));
     expect(rowOf(view, 't1').settle).toBeUndefined();
     expect(view.step).toMatchObject({ settled: 1 });
+  });
+
+  it('offers the rent excess moved into the closed months as the supplementary (#28)', async () => {
+    // January is paid short by 40,00 while the period is reopened; the October payment of 450,00
+    // covers it after the second closing.
+    const query = { apartmentId: 'a1', periodLabel: '2025-26' };
+    expect((await closePeriod(store, query, 'u-1', io.clock, io.newId)).status).toBe('closed');
+    await reopenPeriod(
+      store,
+      { ...query, on: TODAY, reason: 'Correzione' },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    const full = {
+      id: 'p-t1-2026-01',
+      v: 1,
+      rev: 1,
+      apartmentId: 'a1',
+      tenantId: 't1',
+      date: '2026-01-03',
+      amount: 41000,
+      confirmed: true,
+      kind: 'canone',
+      forMonth: '2026-01',
+      source: 'manual',
+    };
+    await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'test.seed',
+        summary: 'x',
+        changes: [
+          {
+            path: recordPath('payment', full.id),
+            before: full as never,
+            after: { ...full, rev: 2, amount: 37000 } as never,
+          },
+        ],
+      },
+      io.clock,
+      io.newId,
+    );
+    expect((await closePeriod(store, query, 'u-1', io.clock, io.newId)).status).toBe('closed');
+    put('payment', {
+      id: 'p-t1-2026-10',
+      apartmentId: 'a1',
+      tenantId: 't1',
+      date: '2026-10-03',
+      amount: 45000,
+      confirmed: true,
+      kind: 'canone',
+      forMonth: '2026-10',
+      source: 'manual',
+    });
+    expect(
+      (await confirmRentExcess(store, 'p-eccedenza-p-t1-2026-10', 'u-1', io.clock, io.newId))
+        .status,
+    ).toBe('confirmed');
+    const { view } = await load('2025-26');
+    expect(rowOf(view, 't1').settle?.supplementary).toBe(-4000);
+    expect(rowOf(view, 't2').settle?.supplementary ?? 0).toBe(0);
   });
 
   it('offers only the supplementary once the main is marked, and a part refund as deposit', async () => {

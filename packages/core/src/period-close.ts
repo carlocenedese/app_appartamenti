@@ -455,6 +455,11 @@ export function markTenantSettled(
         due: today?.due ?? 0,
         forfaitIncassato: today?.forfaitIncassato ?? 0,
         payments: flatPaymentsOf(calc.input.payments, input.tenantId, close.from, close.to),
+        // Plan 99 (#28, E1): the rent excess moved into the closed months is a credit of the
+        // supplementary, as `closingOf` counts it, so the mark declares the same level.
+        excessMoved: (calc.input.excessMoved ?? [])
+          .filter((m) => m.tenantId === input.tenantId)
+          .reduce((sum, m) => sum + m.amount, 0),
       };
       const byTenant = (a: { tenantId: string }, b: { tenantId: string }) =>
         a.tenantId < b.tenantId ? -1 : a.tenantId > b.tenantId ? 1 : 0;

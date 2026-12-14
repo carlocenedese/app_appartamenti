@@ -183,9 +183,7 @@ export function settlementView(
     // What a mark would declare: the main and the supplementary still left in the closing.
     const ledger = live?.tenants.find((r) => r.tenantId === t.tenantId);
     const main = ledger?.mainRemaining ?? (0 as Cents);
-    // shortcut: `markTenantSettled` leaves out the rent excess moved after the closing, which
-    // `closingOf` counts (R-G13); offered as the mark would write it until the core agrees.
-    const supplementary = ((ledger?.remaining ?? 0) - main + (ledger?.excessMoved ?? 0)) as Cents;
+    const supplementary = ((ledger?.remaining ?? 0) - main) as Cents;
     return {
       tenantId: t.tenantId,
       name: input.tenants.find((n) => n.id === t.tenantId)?.name ?? 'Inquilino senza scheda',
