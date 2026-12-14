@@ -28,7 +28,7 @@ Una cosa è «in ritardo» solo quando ha la data passata; il resto è «da fare
 
 ### Gli appartamenti
 
-Sotto «Cose da fare» c'è una scheda per ogni appartamento, con «Tutto a posto», oppure il numero di cose da fare («2 cose da fare», «In ritardo · 2 cose da fare»). Tutta la scheda è un collegamento: premila per aprire l'appartamento. Sopra le schede, se ci sono affitti, trovi «Affitti: 3 su 4 in regola»: è un collegamento: con un solo appartamento porta alla sua sezione «Affitti e pagamenti», altrimenti alla pagina «Appartamenti».
+Sotto «Cose da fare» c'è una scheda per ogni appartamento, con «Tutto a posto», oppure il numero di cose da fare («2 cose da fare», «In ritardo · 2 cose da fare»). Su ogni scheda c'è anche il «Saldo di cassa» (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)). Tutta la scheda è un collegamento: premila per aprire l'appartamento. Sopra le schede, se ci sono affitti, trovi «Affitti: 3 su 4 in regola»: è un collegamento: con un solo appartamento porta alla sua sezione «Affitti e pagamenti», altrimenti alla pagina «Appartamenti».
 
 ### Operazioni recenti
 
@@ -48,7 +48,7 @@ Se la cartella non si raggiunge, la Home dice «Non trovo la cartella di Robin»
 
 A sinistra la barra ha, in ordine: «Home», «Da rivedere» (con il numero delle voci), «Appartamenti», «Notifiche», e nel gruppo «Banca e fisco» «Scadenze e pagamenti», «Saldo tra conti» e «Tasse e stime». In basso c'è «Guida», e sotto la riga con il tuo nome, che apre «Impostazioni».
 
-In alto, il selettore «Appartamento» ti fa passare a un appartamento o a «Tutti gli appartamenti».
+In alto, il selettore «Appartamento» ti fa passare a un appartamento o a «Tutti gli appartamenti». Se sei già dentro un appartamento, resti nella stessa pagina (per esempio «Conguaglio»). Se sei in Home o in «Scadenze e pagamenti», scegliere un appartamento apre i suoi «Affitti e pagamenti». L'annualità si sceglie invece nel selettore «Periodo» di ogni sezione.
 
 Il pulsante in alto nella barra ne cambia la grandezza: «Riduci a icone», poi «Nascondi la barra», poi «Mostra la barra». Lo stesso passo si fa con la scorciatoia: ⌃⌘S su Mac, Ctrl \ su Windows. Quando la finestra è stretta, la barra piena si mostra a sole icone; i nomi compaiono al passaggio del mouse. La scelta resta salvata su questo computer.
 
@@ -67,7 +67,7 @@ Cosa succede dopo: un risultato apre la sua pagina. Un PDF trovato in «File» s
 Quando serve: vuoi vedere come sono andati gli anni passati di un appartamento.
 
 1. Apri «Appartamenti», scegli l'appartamento e premi «Storico».
-2. La tabella ha una riga per ogni periodo di conguaglio cominciato, il più recente per primo: «Periodo», «Stato», «Inquilini», «Costi», «Forfait», «Conguaglio» e «Cedolare ripartita». Gli importi sono quelli della scheda «Conguaglio»; la cedolare compare solo a periodo finito. Il nome del periodo è un collegamento alla sua scheda «Conguaglio».
+2. La tabella ha una riga per ogni periodo di conguaglio cominciato, il più recente per primo: «Periodo», «Stato», «Inquilini», «Costi», «Forfait», «Incassato», «Conguaglio» e «Cedolare ripartita». Gli importi sono quelli della scheda «Conguaglio»; la cedolare compare solo a periodo finito. «Incassato» conta solo gli affitti, come la cedolare: niente forfait e mai la caparra, e ogni affitto va nel mese a cui si riferisce. Per questo può essere diverso dall'«Incassato» della pagina «Affitti e pagamenti», che comprende anche il forfait. Il nome del periodo è un collegamento alla sua scheda «Conguaglio».
 3. Lo stato dice a che punto è: «Saldato da tutti», «Saldato, resta un conguaglio supplementare», «Inviato, saldi da ricevere o da rendere», «Chiuso, da inviare», «Finito, da chiudere», «Riaperto, da chiudere di nuovo», «In corso, calcolo provvisorio».
 4. Premi «Bollette (4)» sotto il periodo per vedere le sue bollette, con le colonne «Data», «Bolletta», «Mesi» e «Importo». Premi il titolo di una bolletta per vedere «Documento» (apre il PDF) e «Collega il PDF» (vedi [Bollette](05-bollette.md)). In un periodo chiuso «Collega il PDF» non c'è.
 

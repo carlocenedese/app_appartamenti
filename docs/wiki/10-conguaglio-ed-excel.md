@@ -15,7 +15,7 @@ Quando serve: vuoi sapere quanto deve ogni inquilino.
 3. Leggi i riquadri in alto: «Costi del periodo» (o «Costi dell'annualità»), «Forfait incassato», «Differenza» (costi meno forfait incassato), «Da ricevere» e «Da restituire».
 4. Sotto, la tabella «Inquilini» ha una riga per ognuno: «Dovuto», «Versato», «Residuo» e «Stato». Premi su una riga per aprire il dettaglio: mesi di presenza, «Quota costi», «Forfait incassato» e il collegamento «Vedi le bollette».
 
-Gli stati sono «Saldato», «Parziale», «Da pagare», «Versato in più», «Da restituire» e «Si restituisce con la caparra». Il «—» nel totale dei residui è voluto: i residui non si sommano.
+Gli stati sono «Saldato», «Parziale», «Da incassare» (l'inquilino deve ancora versare), «Versato in più», «Da restituire» e «Si restituisce con la caparra». Il «—» nel totale dei residui è voluto: i residui non si sommano.
 
 Più in basso trovi «Bollette incluse, per tipologia» e il «Messaggio agli inquilini», pronto da mandare: «Copia il testo» lo copia, «Salva come .txt» lo salva. L'invio lo fai tu: Robin prepara solo il testo.
 
