@@ -4,8 +4,14 @@ import {
   BankTransactionSchema,
   BillMatchSchema,
   MovementClassSchema,
+  cashBalances,
   cents,
   commitChange,
+  isoDate,
+  loadCashBalances,
+  PaymentSchema,
+  recordManualTransfer,
+  TransferSchema,
   confirmIncome,
   excludeMovement,
   excludedIds,
@@ -508,5 +514,142 @@ describe('undoByHand (R-G17)', () => {
     if (done.status !== 'undone') throw new Error('not undone');
     await undoOperation(store, done.operationId, 'p1', clock, ids('r'));
     expect(await undoRefusal(store, second.id)).toEqual({ reason: 'redone' });
+  });
+});
+
+describe('cashBalances (#35, D2 = A)', () => {
+  const base = { v: 1 as const, rev: 1 };
+  const acc = (id: string, apartmentId: string, extra: Record<string, unknown> = {}) =>
+    AccountSchema.parse({
+      ...base,
+      id,
+      apartmentId,
+      label: 'Conto',
+      bankProfileId: 'bp',
+      ...extra,
+    });
+  const tx = (id: string, accountId: string, amount: number, extra: Record<string, unknown> = {}) =>
+    BankTransactionSchema.parse({
+      ...base,
+      id,
+      apartmentId: 'a1',
+      accountId,
+      date: '2027-01-05',
+      amount,
+      description: 'X',
+      statementHash: 's',
+      ...extra,
+    });
+  const cls = (transactionId: string, extra: Record<string, unknown>) =>
+    MovementClassSchema.parse({ ...base, id: `mc-${transactionId}`, transactionId, ...extra });
+  const pay = (id: string, transactionId: string, kind: string) =>
+    PaymentSchema.parse({
+      ...base,
+      id,
+      apartmentId: 'a1',
+      tenantId: 't',
+      date: '2027-01-05',
+      amount: 1,
+      confirmed: true,
+      kind,
+      source: 'csv',
+      transactionId,
+    });
+  const input = () => ({
+    accounts: [acc('c1', 'a1'), acc('c1-old', 'a1', { deleted: true }), acc('c2', 'a2')],
+    transactions: [
+      tx('rent', 'c1', 100000),
+      tx('dep', 'c1', 80000),
+      tx('bill', 'c1', -12000),
+      tx('giro', 'c1', -30000),
+      tx('priv', 'c1', -5000),
+      tx('none', 'c1', -7000),
+      tx('wait', 'c1', 4000, { booked: false }),
+      tx('old', 'c1-old', 1000),
+      tx('other', 'c1', -2000),
+      tx('b-rent', 'c2', 500),
+      tx('loose', 'c1', 900, { accountId: undefined }),
+    ],
+    classes: [
+      cls('priv', { kind: 'escluso', excludeReason: 'privato' }),
+      cls('other', { kind: 'utenze', apartmentId: 'a2' }),
+      cls('old', { kind: 'altro', apartmentId: 'a1' }),
+    ],
+    payments: [
+      pay('p1', 'rent', 'canone'),
+      pay('p2', 'dep', 'caparra'),
+      pay('p3', 'wait', 'canone'),
+    ],
+    matches: [
+      BillMatchSchema.parse({
+        ...base,
+        id: 'm1',
+        itemType: 'bill',
+        itemId: 'b1',
+        transactionId: 'bill',
+        transactionDate: '2027-01-05',
+        amount: 12000,
+        part: 'amount',
+        confirmed: true,
+        by: 'auto',
+      }),
+    ],
+    transfers: [
+      TransferSchema.parse({
+        ...base,
+        id: 'g1',
+        fromAccountId: 'c1',
+        toAccountId: 'c2',
+        amount: 30000,
+        date: '2027-01-05',
+        outTransactionId: 'giro',
+        purpose: 'saldo',
+        source: 'confirmed',
+      }),
+    ],
+  });
+
+  it('counts the confirmed uses of the account movements of each apartment', () => {
+    const balances = cashBalances(input());
+    // 138000 (the example), + 1000 (deleted account), - 2000 (class of a2 on an account of a1)
+    expect(balances.get('a1')).toBe(137000);
+    // Its only movement has no use; an apartment without an account is absent.
+    expect(balances.get('a2')).toBe(0);
+    expect(balances.has('a3')).toBe(false);
+  });
+
+  it('loads the live records, and is refused while the store is inconsistent', async () => {
+    const store = new MemoryStore();
+    const i = input();
+    for (const a of i.accounts) await store.writeJsonAtomic(recordPath('account', a.id), a);
+    for (const t of i.transactions) await store.writeJsonAtomic(recordPath('transaction', t.id), t);
+    const manual = await recordManualTransfer(
+      store,
+      {
+        fromAccountId: 'c2',
+        toAccountId: 'c1',
+        amount: cents(20000),
+        date: isoDate('2027-04-20'),
+        purpose: 'saldo',
+      },
+      'p1',
+      clock,
+      ids('t'),
+    );
+    expect(manual.status).toBe('recorded');
+    // The loose and unused rows count for nothing; the transfer legs are in no transaction file.
+    expect(await loadCashBalances(store)).toEqual({
+      status: 'computed',
+      balances: new Map([
+        ['a1', 0],
+        ['a2', 0],
+      ]),
+    });
+    const [path] = (await store.list('_app/dati/transfer')).map((n) => `_app/dati/transfer/${n}`);
+    store.putRaw(path as string, (store.getRaw(path as string) ?? '').replace('20000', '19000'));
+    expect(await loadCashBalances(store)).toEqual({
+      status: 'refused',
+      reason: 'inconsistent-store',
+    });
   });
 });
