@@ -40,6 +40,8 @@ E8 preso alla lettera (trattenute prima) dà nell'esempio di E5 500 + 2 − 30 �
 
 ## Domande per user1 prima di partire
 
+**Risposte di user1 del 14 dicembre 2026: D1–D5 tutte A** (il consiglio di ogni domanda). I task che aspettavano partono con l'opzione A.
+
 **D1 (#31) Debito dell'inquilino: E5 ed E8 insieme.** Tre casi, conguaglio € 550, interessi € 2, «Zanzariera» € 30.
 1. Caparra € 500, nessun bonifico (il tuo esempio di E5).
 2. Caparra € 500, deve € 550, niente interessi né trattenute, nessun bonifico (il tuo esempio di R535).
@@ -173,7 +175,7 @@ export async function markSettled(
 - [ ] Codice: `settlementView` mette `marked` da `ClosingRow.mainMarked`; `markSettled` divide l'importo e porta `undo` (oggi mancava); `demoSettlement` ha un inquilino con un parziale (`marked`) e `demo-data.test.ts` lo controlla; l'intestazione di `settlement-data.ts` non dice più «no partial amount».
 - [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test`; commit `feat(desktop): «Segna un saldo» takes the amount received (#29)`.
 
-### Task 4: quanto copre la caparra (#31; E5, E8) — Aspetta D1–D4
+### Task 4: quanto copre la caparra (#31; E5, E8)
 
 **Files:** `packages/core/src/caparra.ts`, `deposit.ts`, `period-close.ts`; test `packages/core/test/caparra.test.ts`, `deposit.test.ts`, `deposit-closed.test.ts`.
 
@@ -227,7 +229,7 @@ export function depositMarks(
 - [ ] Codice: `depositParts` esce da `loadDepositReturn` (le righe si calcolano una volta; l'uscita di `loadDepositReturn` non cambia, i suoi test restano verdi); `depositMarks` usa `markTenantSettled`'s regole del Task 1 (una funzione interna comune `markFields`, senza scrivere).
 - [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test`; commit `feat(core): what the deposit covers of the settlement (#31, E5, E8)`.
 
-### Task 5: la restituzione dal bonifico segna il saldo (#31) — Aspetta D1–D4
+### Task 5: la restituzione dal bonifico segna il saldo (#31)
 
 **Files:** `packages/core/src/outgoing-store.ts`; `apps/desktop/src/movements-data.ts`, `movements.ts`; test `packages/core/test/outgoing-store.test.ts`, `apps/desktop/test/movements-data.test.ts`, `movements.test.ts`.
 
@@ -248,7 +250,7 @@ export type ConfirmTenantOutgoingResult =
 - [ ] Test (desktop): il messaggio dopo la conferma dice «Conguaglio 2025-26 segnato saldato con la caparra.», oppure «Conguaglio 2025-26 segnato in parte con la caparra: restano € 49,00 da segnare in «Conguaglio».», oppure «Il saldo del conguaglio si segna da solo quando chiudi il periodo.», sempre con «Annulla»; il testo di `TENANT_KINDS.caparra` e `insieme` in `movements.ts:140-150` dice che Robin segna da solo la parte coperta (niente più «il saldo va segnato anche in «Conguaglio»» per la caparra; resta per `conguaglio`).
 - [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test`; commit `feat(core): the deposit return marks the settlement it covers (#31)`.
 
-### Task 6: «Caparra trattenuta» (#31; E6) — Aspetta D1–D4
+### Task 6: «Caparra trattenuta» (#31; E6)
 
 **Files:** `packages/core/src/deposit.ts`, `index.ts`, `commands/messages.ts`; `apps/desktop/src/takeover-data.ts`, `takeover.ts`, `tenants-data.ts`, `tenants.ts`, `rent-data.ts`, `tenant-data.ts`, `shell-demo.ts`, `notifications.ts`; `docs/design/REGOLE-FRONTEND.md` («Stati»: «Trattenuta»); test `packages/core/test/deposit.test.ts`, `apps/desktop/test/takeover-data.test.ts`, `takeover.test.ts`, `tenants-data.test.ts`, `rent-data.test.ts`, `tenant-data.test.ts`.
 
@@ -279,7 +281,7 @@ type DepositLine = /* … */ | { state: 'trattenuta' }; // «Trattenuta» (propo
 - [ ] Test (desktop): nel prospetto calcolato c'è «Caparra trattenuta» (proposta: sempre, anche con «Saldo, da bonificare»); apre un pannello con «Data» (oggi) e il testo «Robin registra la caparra come restituita a € 0,00 e segna il conguaglio per la parte che copre. Si può annullare.»; il messaggio dice quanto è segnato come al Task 5, con «Annulla»; un rifiuto ha la sua frase (`already-returned` come oggi). Gli Inquilini mostrano «Trattenuta» col segno «—» al posto di «Da restituire» (proposta); negli Affitti la caparra di chi ha `kept` non è più «da restituire»; `notifications.ts` conta `deposit.keep` con le uscite verso inquilini; `messages.ts` elenca `deposit.keep`.
 - [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test`; commit `feat(deposit): «Caparra trattenuta» records the return at € 0 (#31, E6)`.
 
-### Task 7: il saldo coperto alla chiusura (#31; E7) — Aspetta D1–D4
+### Task 7: il saldo coperto alla chiusura (#31; E7)
 
 **Files:** `packages/core/src/period-close.ts`, `journal.ts`, `closed-period-guard.ts` (`ClosingUndoError` con il motivo `deposit-marked`), `commands/messages.ts`; `apps/desktop/src/settlement-data.ts`, `view-util.ts` (`closingUndoText`); test `packages/core/test/period-close.test.ts`, `deposit-closed.test.ts`, `apps/desktop/test/settlement-data.test.ts`.
 
