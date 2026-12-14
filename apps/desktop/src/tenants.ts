@@ -52,7 +52,8 @@ const SITUATIONS: Record<Situation, Signed> = {
   normale: ['ok', 'Normale'],
   // In order, with something of its own (signs.ts): not the ring of what is awaited.
   cessionario: ['ok-soft', 'Cessionario'],
-  uscita: ['todo', 'In uscita'],
+  arrivo: ['soon', 'In arrivo'],
+  uscita: ['soon', 'In uscita'],
   uscito: ['dash', 'Uscito'],
 };
 
@@ -88,7 +89,9 @@ function documentsSign(line: TenantLine): Signed {
   const gaps = (line.documents ?? [])
     .filter((g) => !(unsigned && g === 'firmato'))
     .map((g) =>
-      g === 'modulo' && line.situation === 'cessionario' ? 'il modulo di subentro' : GAPS[g],
+      g === 'modulo' && (line.situation === 'cessionario' || line.situation === 'arrivo')
+        ? 'il modulo di subentro'
+        : GAPS[g],
     );
   const missing = gaps.length === 0 ? '' : `manca ${gaps.join(', ')}`;
   if (unsigned) {

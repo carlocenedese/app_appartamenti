@@ -15,6 +15,7 @@ import {
   UnreadableRecordsError,
   calcConguaglio,
   cedolareOnRents,
+  rentsCollected,
   closePeriod,
   continuousStays,
   excelItems,
@@ -120,6 +121,8 @@ export interface SettlementView {
   bills: number;
   /** Cedolare on the rents collected (rule 7), for «Storico»; absent without one rate a year. */
   cedolare?: Cents;
+  /** #69: the rents collected in the period (no forfait, no caparra), for «Storico». */
+  rentsCollected?: Cents;
 }
 
 const sum = (values: readonly number[]): Cents =>
@@ -247,6 +250,12 @@ export function settlementView(
     categories,
     bills: billsList(input, result).rows.length,
     ...(cedolare === undefined ? {} : { cedolare }),
+    rentsCollected: rentsCollected({
+      apartmentId: input.apartment.id,
+      tenancies: input.tenancies,
+      payments: input.payments,
+      months,
+    }),
   };
 }
 

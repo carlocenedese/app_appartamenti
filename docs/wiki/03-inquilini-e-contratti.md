@@ -24,7 +24,7 @@ Quando serve: vuoi vedere tutte le presenze di un appartamento in un periodo.
 
 La tabella ha queste colonne: **Inquilino** (con la camera), **Situazione**, **Presenza**, **Affitto + forfait**, **Caparra**, **Documenti**, **Note** e un pulsante per aprire la pagina. Un inquilino con qualcosa da sistemare ha il segno **Pagina da completare** accanto al nome.
 
-La **Situazione** può essere **Normale**, **Cessionario** (è subentrato a qualcuno), **In uscita** o **Uscito**. I segni della colonna **Documenti** sono **Documenti a posto**, **Firma mancante**, **Documenti incompleti** e **Cartella non creata o non leggibile**: passando il mouse sopra il segno vedi cosa manca. Per i segni e i moduli vedi [Caparra e moduli Word](11-caparra-e-moduli.md).
+La **Situazione** può essere **Normale**, **In arrivo** (entra con un subentro che non è ancora avvenuto), **Cessionario** (è già subentrato a qualcuno), **In uscita** (esce, ma c'è ancora) o **Uscito**. **In arrivo** e **In uscita** hanno il tondo vuoto, perché non sono un problema: sono cose che stanno per succedere. Il rosso resta per ciò che va sistemato. I segni della colonna **Documenti** sono **Documenti a posto**, **Firma mancante**, **Documenti incompleti** e **Cartella non creata o non leggibile**: passando il mouse sopra il segno vedi cosa manca. Per i segni e i moduli vedi [Caparra e moduli Word](11-caparra-e-moduli.md).
 
 Quando un inquilino sta per essere sostituito, in alto compare un avviso: «Inquilino Uno esce il 30 settembre: Inquilino Due subentra dal 1° ottobre.» (con i nomi e le date veri). Sotto l'elenco ricorda che i dati personali restano nella parte riservata ai proprietari e non finiscono negli Excel né nei messaggi.
 
@@ -58,7 +58,7 @@ Quando serve: hai sbagliato un nome o un importo, oppure vuoi dire quando finisc
 
 Quello che cambi vale per tutta la presenza, anche per i mesi passati. Per far finire una presenza scrivi l'**Ultimo mese**.
 
-Cosa succede dopo: Robin dice per esempio «Inquilino Uno: modifiche salvate. Si annullano da Notifiche.». Se non hai cambiato niente, dice «Niente da salvare: i dati sono già questi.». Il messaggio ha **Annulla**, e Notifiche ha una riga sola per l'operazione. Quando una persona esce, in alto compare «In uscita il …», e poi «Uscito il …».
+Cosa succede dopo: Robin dice per esempio «Inquilino Uno: modifiche salvate. Si annullano da Notifiche.». Se non hai cambiato niente, dice «Niente da salvare: i dati sono già questi.». Il messaggio ha **Annulla**, e Notifiche ha una riga sola per l'operazione. Quando una persona esce, in alto compare «In uscita il …» (con il tondo vuoto), e poi «Uscito il …». Chi entra al posto di un altro, prima del subentro, ha «In arrivo».
 
 ## Registrare un subentro
 

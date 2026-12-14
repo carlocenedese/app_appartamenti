@@ -43,6 +43,38 @@ export function cedolareRateForYear(
   return others.length === 0 ? rate : undefined;
 }
 
+/** The rents of `months` per calendar year: each month up to what was due, no forfait, no excess. */
+function rentsByYear(input: {
+  apartmentId: string;
+  tenancies: readonly Tenancy[];
+  payments: readonly Payment[];
+  months: YearMonth[];
+}): Map<string, number> {
+  const own = <T extends { apartmentId: string }>(list: readonly T[]): T[] =>
+    list.filter((r) => r.apartmentId === input.apartmentId);
+  const rents = new Map<string, number>();
+  for (const row of collectedForfait({
+    tenancies: own(input.tenancies),
+    payments: own(input.payments),
+    months: input.months,
+  })) {
+    const year = row.month.slice(0, 4);
+    const rent = Math.min(Math.max(row.paid, 0), row.rentDue);
+    rents.set(year, (rents.get(year) ?? 0) + rent);
+  }
+  return rents;
+}
+
+/** #69 (R535, D1 = A): the rent collected for `months` of `apartmentId`, the base of `cedolareOnRents`. */
+export function rentsCollected(input: {
+  apartmentId: string;
+  tenancies: readonly Tenancy[];
+  payments: readonly Payment[];
+  months: YearMonth[];
+}): Cents {
+  return cents([...rentsByYear(input).values()].reduce((a, b) => a + b, 0));
+}
+
 /**
  * Rule 7 of 4 Dec 2026: the cedolare of an apartment «ripartita» on the rents collected for
  * `months` (the rent of each month up to what was due, without the flat charge nor the excess, as
@@ -56,18 +88,7 @@ export function cedolareOnRents(input: {
   payments: readonly Payment[];
   months: YearMonth[];
 }): Cents | undefined {
-  const own = <T extends { apartmentId: string }>(list: readonly T[]): T[] =>
-    list.filter((r) => r.apartmentId === input.apartmentId);
-  const rents = new Map<string, number>();
-  for (const row of collectedForfait({
-    tenancies: own(input.tenancies),
-    payments: own(input.payments),
-    months: input.months,
-  })) {
-    const year = row.month.slice(0, 4);
-    const rent = Math.min(Math.max(row.paid, 0), row.rentDue);
-    rents.set(year, (rents.get(year) ?? 0) + rent);
-  }
+  const rents = rentsByYear(input);
   let total = 0;
   for (const [year, rent] of rents) {
     if (rent === 0) continue;

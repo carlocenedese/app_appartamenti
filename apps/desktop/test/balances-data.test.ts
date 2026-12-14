@@ -44,6 +44,30 @@ const view = (pairs: BalancePair[], over: Partial<BalancesInput> = {}) =>
   });
 
 describe('balancesView', () => {
+  it('gives the last even day of the pair; the lines stay every item (#47)', () => {
+    const items = [
+      item({ date: isoDate('2026-03-01'), kind: 'bolletta', refId: 'b1', amount: 12000 as Cents }),
+      item({
+        date: isoDate('2026-03-10'),
+        kind: 'giroconto',
+        refId: 't1',
+        amount: -12000 as Cents,
+      }),
+      item({ date: isoDate('2026-04-05'), kind: 'rata', refId: 'i1', amount: 20000 as Cents }),
+      item({
+        date: isoDate('2026-04-20'),
+        kind: 'giroconto',
+        refId: 't2',
+        amount: -15000 as Cents,
+      }),
+      item({ date: isoDate('2026-05-02'), kind: 'bolletta', refId: 'b2', amount: 3000 as Cents }),
+    ];
+    const [card] = view([pair(8000, items)]).cards;
+    expect([card?.evenOn, card?.carried, card?.lines.length]).toEqual(['2026-03-10', 0, 5]);
+    expect(card?.last?.date).toBe('2026-04-20');
+    expect(view([pair(100, [items[0] as BalanceItem])]).cards[0]?.evenOn).toBeUndefined();
+  });
+
   it('names each item from its record, newest first, signed for who owes', () => {
     const items = [
       item({ date: isoDate('2026-03-01'), kind: 'bolletta', refId: 'b1', amount: 4000 as Cents }),

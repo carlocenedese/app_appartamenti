@@ -62,6 +62,8 @@ import { DATA_DIR } from './store/store';
 import type { Store } from './store/store';
 import { compareText } from './text';
 import { compareByTime } from './time';
+import { cents } from './money';
+import type { Cents } from './money';
 
 /** A movement as the statement gave it, with the apartment of its account (`listMovements`). */
 export interface MovementListItem {
@@ -690,4 +692,58 @@ export async function listExclusionProposals(store: Store): Promise<ExclusionPro
     transactions: (await loadAll(store, 'transaction', BankTransactionSchema)).records,
     classes: (await loadAll(store, 'movementClass', MovementClassSchema)).records,
   });
+}
+
+/**
+ * #35 (R535, D2 = A): incomes less outgoings of the booked movements of each apartment's
+ * accounts (deleted ones too) that have a confirmed use other than `escluso`, all time. Hand
+ * payments with no movement, movements without a use and rows still pending at the bank (the
+ * plan's proposal: not counted until booked, so as not to count them twice) never count. The
+ * apartment is that of the account, whatever apartment a class names. Every apartment with an
+ * account is there; rows with no `accountId` belong to no account and are skipped.
+ */
+export function cashBalances(input: {
+  accounts: readonly Account[];
+  transactions: readonly BankTransaction[];
+  classes: readonly MovementClass[];
+  payments: readonly Payment[];
+  matches: readonly BillMatch[];
+  transfers: readonly Transfer[];
+}): Map<string, Cents> {
+  const uses = movementUses({
+    classes: [...input.classes],
+    // D2: only confirmed uses count; `movementUses` alone also takes an unconfirmed payment.
+    payments: input.payments.filter((p) => p.confirmed),
+    matches: [...input.matches],
+    transfers: [...input.transfers],
+  });
+  const apartmentOf = new Map(input.accounts.map((a) => [a.id, a.apartmentId]));
+  const totals = new Map<string, number>([...apartmentOf.values()].map((id) => [id, 0]));
+  for (const t of input.transactions) {
+    const apartmentId = t.accountId === undefined ? undefined : apartmentOf.get(t.accountId);
+    const own = uses.get(t.id);
+    if (apartmentId === undefined || t.deleted === true || t.booked === false) continue;
+    if (own === undefined || own.includes('escluso')) continue;
+    totals.set(apartmentId, (totals.get(apartmentId) ?? 0) + t.amount);
+  }
+  return new Map([...totals].map(([id, sum]) => [id, cents(sum)]));
+}
+
+export type LoadCashBalancesResult =
+  | { status: 'computed'; balances: Map<string, Cents> }
+  | { status: 'refused'; reason: 'inconsistent-store' };
+
+/** `cashBalances` on the records of the store; refused while `checkConsistency` reports a problem. */
+export async function loadCashBalances(store: Store): Promise<LoadCashBalancesResult> {
+  if (await writesBlocked(store)) return { status: 'refused', reason: 'inconsistent-store' };
+  const all = { includeDeleted: true };
+  const balances = cashBalances({
+    accounts: (await loadAll(store, 'account', AccountSchema, all)).records,
+    transactions: (await loadAll(store, 'transaction', BankTransactionSchema)).records,
+    classes: (await loadAll(store, 'movementClass', MovementClassSchema)).records,
+    payments: (await loadAll(store, 'payment', PaymentSchema)).records,
+    matches: (await loadAll(store, 'match', BillMatchSchema)).records,
+    transfers: (await loadAll(store, 'transfer', TransferSchema)).records,
+  });
+  return { status: 'computed', balances };
 }

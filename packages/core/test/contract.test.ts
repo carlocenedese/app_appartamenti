@@ -8,8 +8,9 @@ import {
   cedolareRateForYear,
   cents,
   contractChecks,
-  withContractEnds,
   rentForMonth,
+  rentsCollected,
+  withContractEnds,
   yearMonth,
 } from '../src/index';
 import type { Contract, Payment, Tenancy } from '../src/index';
@@ -497,6 +498,13 @@ describe('cedolare estimate (user1, question 1 of plan 7, R182)', () => {
         source: 'manual',
         ...extra,
       });
+    const rentOf = (payments: ReturnType<typeof paid>[]) =>
+      rentsCollected({
+        apartmentId: 'app-a',
+        tenancies: [stay],
+        payments,
+        months: ['2025-12', '2026-01', '2026-02'].map(yearMonth),
+      });
     const share = (over: Record<string, unknown> = {}) =>
       cedolareOnRents({
         apartmentId: 'app-a',
@@ -520,6 +528,29 @@ describe('cedolare estimate (user1, question 1 of plan 7, R182)', () => {
     expect(share({ contracts: [makeContract('a', { taxRegime: 'ordinario' })] })).toBeUndefined();
     // Nothing collected: nothing, whatever the rate.
     expect(share({ contracts: [], payments: [] })).toBe(0);
+    // #69: the same base without the rate. Rent 333,33, flat charge 30,00: 400 counts 333,33, a
+    // part counts as paid, the deposit, an unconfirmed payment and another apartment never.
+    expect(rentOf([paid('1', '2025-12', 40000)])).toBe(33333);
+    expect(
+      rentOf([paid('3', '2026-02', 10000), paid('4', '2026-02', 5000, { confirmed: false })]),
+    ).toBe(10000);
+    expect(
+      rentOf([
+        paid('5', '2026-02', 50000, { kind: 'caparra' }),
+        paid('6', '2026-02', 9000, { apartmentId: 'app-b' }),
+      ]),
+    ).toBe(0);
+    // A late rent counts in the annualità of its forMonth, whatever the date; the deposit never.
+    const late = paid('7', '2026-02', 33333, { date: '2026-04-20' });
+    expect(rentOf([late])).toBe(33333);
+    expect(
+      rentsCollected({
+        apartmentId: 'app-a',
+        tenancies: [stay],
+        payments: [late, paid('8', '2026-02', 50000, { kind: 'caparra', date: '2026-04-20' })],
+        months: ['2026-03', '2026-04'].map(yearMonth),
+      }),
+    ).toBe(0);
   });
 
   it('a mixed year gives no estimate: ordinario or no rate on any live contract (R182)', () => {

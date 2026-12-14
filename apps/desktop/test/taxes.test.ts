@@ -221,6 +221,48 @@ describe('«Tasse e stime» (plan 49)', () => {
     );
   });
 
+  it('draws the «Totale» row with the missing amounts, only when the view has totals', () => {
+    const t = (amount: number, missing: number) => ({ amount, missing });
+    const totals = {
+      estimate: t(130000, 1),
+      paid: t(70000, 1),
+      expected: t(60000, 1),
+      difference: t(-20000, 1),
+    };
+    renderTaxes(outlet, ready({ tables: [{ ...ELENA, totals }] }));
+    const cells = [...outlet.querySelectorAll('tfoot td, tfoot th')].map((c) => c.textContent);
+    expect(cells[0]).toBe('Totale');
+    expect(cells.slice(1, 5)).toEqual([
+      '€ 1.300,00manca 1 importo',
+      '€ 700,00manca 1 importo',
+      '€ 600,00manca 1 importo',
+      '- € 200,00manca 1 importo',
+    ]);
+    expect(outlet.querySelector('tfoot .negative')).not.toBeNull();
+    const none = { amount: 0, missing: 5 };
+    renderTaxes(outlet, ready({ tables: [{ ...ELENA, totals: { ...totals, estimate: none } }] }));
+    expect(outlet.querySelector('tfoot td:nth-child(2)')?.textContent).toBe('—mancano 5 importi');
+    renderTaxes(outlet, ready());
+    expect(outlet.querySelector('tfoot')).toBeNull();
+  });
+
+  it('says under the estimate where it comes from, and nothing without estimate (#52)', () => {
+    const label = (source: string, over: Record<string, unknown> = {}) => {
+      renderTaxes(
+        outlet,
+        ready({
+          tables: [{ ...ELENA, rows: [line({ voce: 'tari', estimate: 100, source, ...over })] }],
+        }),
+      );
+      return outlet.querySelector('tbody td.num .list-detail')?.textContent;
+    };
+    expect(label('typed')).toBe('stima tua');
+    expect(label('copied')).toBe('copiata dal 2025');
+    expect(label('mixed')).toBe('in parte copiata dal 2025');
+    expect(label('copied', { estimate: undefined })).toBeUndefined();
+    expect(label('x', { source: undefined })).toBeUndefined();
+  });
+
   it('draws the five voci of the first taxpayer with the state of the core', () => {
     renderTaxes(outlet, ready());
     expect(outlet.querySelector('h1')?.textContent).toBe('Tasse e stime');

@@ -1,7 +1,7 @@
 /**
  * «Tasse e stime» (Figma 17, plan 49): for one taxpayer and one year, the five voci with estimate,
  * paid, still expected, difference and state. A view over `taxesView`: it formats, the state and
- * the difference are the core's. No total (the core gives none). The writes (plan 50): the
+ * the difference are the core's. The «Totale» row (#51) sums what the core gives (`totals`). The writes (plan 50): the
  * estimate of a voce, the copy of the year before, the confirmation of a discrepancy, the file for
  * the commercialista; each is one action of the frame, said by a toast. Under the table (plan 53)
  * the «Tasse» debits of the year, each assigned to cedolare or registro in parts.
@@ -9,7 +9,7 @@
 import { told } from './toast';
 import type { Toast } from './toast';
 import { formatEuro } from '@bollette/core';
-import type { Cents, TaxReason, TaxRowState, TaxVoice } from '@bollette/core';
+import type { Cents, TaxColumnTotal, TaxReason, TaxRowState, TaxVoice } from '@bollette/core';
 import { legendHeader } from './apartments';
 import { select } from './bills';
 import { dash, failure, placeholder } from './home';
@@ -598,8 +598,16 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
 /** Opens a panel of a row under the table; closing it gives the keyboard back to its button. */
 type Open = (panelOf: (onClose: () => void) => HTMLElement, opener: HTMLElement) => void;
 
+/** #52: «stimata dal condominio» is not here: that estimate does not exist yet. */
+const SOURCES = {
+  typed: () => 'stima tua',
+  copied: (year: string) => `copiata dal ${year}`,
+  mixed: (year: string) => `in parte copiata dal ${year}`,
+};
+
 function rowOf(
   row: TaxLine,
+  year: string,
   onEstimate: (opener: HTMLElement) => void,
   onNote: (opener: HTMLElement) => void,
 ): HTMLElement {
@@ -620,6 +628,9 @@ function rowOf(
     // Undefined only with `missing-estimate`.
     row.estimate === undefined ? el('span', 'muted', 'da inserire') : amount(row.estimate),
   );
+  if (row.estimate !== undefined && row.source !== undefined) {
+    estimate.append(el('span', 'list-detail', SOURCES[row.source](year)));
+  }
   const paid = el('td', 'num');
   paid.append(amount(row.paid));
   const expected = el('td', 'num');
@@ -640,6 +651,30 @@ function rowOf(
   action.append(edit);
   tr.append(what, estimate, paid, expected, difference, state, action);
   return tr;
+}
+
+/** A cell of the «Totale» row: the sum (or «—» with no amount at all) and how many are missing. */
+function totalCell(total: TaxColumnTotal, rows: number, isDifference = false): HTMLElement {
+  const td = el('td', 'num');
+  td.append(
+    rows > 0 && total.missing === rows
+      ? dash('Nessun importo')
+      : el(
+          'span',
+          isDifference && total.amount < 0 ? 'amount negative' : 'amount',
+          isDifference ? signed(total.amount) : formatEuro(total.amount),
+        ),
+  );
+  if (total.missing > 0) {
+    td.append(
+      el(
+        'span',
+        'muted total-missing',
+        total.missing === 1 ? 'manca 1 importo' : `mancano ${total.missing} importi`,
+      ),
+    );
+  }
+  return td;
 }
 
 function tableOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
@@ -670,12 +705,32 @@ function tableOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
     ...view.rows.map((row) =>
       rowOf(
         row,
+        String(Number(year) - 1),
         (opener) => open((onClose) => estimatePanel(state, view, row, onClose), opener),
         (opener) => open((onClose) => confirmPanel(state, view, row, onClose), opener),
       ),
     ),
   );
   table.append(head, body);
+  const totals = view.totals;
+  if (totals !== undefined) {
+    const foot = el('tfoot');
+    const row = el('tr');
+    const label = el('th', 'voce', 'Totale');
+    label.scope = 'row';
+    const n = view.rows.length;
+    row.append(
+      label,
+      totalCell(totals.estimate, n),
+      totalCell(totals.paid, n),
+      totalCell(totals.expected, n),
+      totalCell(totals.difference, n, true),
+      el('td'),
+      el('td'),
+    );
+    foot.append(row);
+    table.append(foot);
+  }
   const wrap = el('div', 'table-wrap');
   wrap.append(table);
   return wrap;

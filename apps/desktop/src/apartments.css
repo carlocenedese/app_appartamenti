@@ -444,3 +444,7 @@
   display: flex;
   gap: var(--spazio-8);
 }
+
+.shell .apartment-facts dd.card-cash .amount.negative {
+  color: var(--stato-in-ritardo-testo);
+}

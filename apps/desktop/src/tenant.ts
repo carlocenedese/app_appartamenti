@@ -314,18 +314,26 @@ function head(page: TenantPage, onEdit?: () => void): HTMLElement {
   const title = el('div', 'tenant-title');
   title.append(el('h1', '', page.name));
   // The situation beside the name, with its word: outside a table a sign has its word (REGOLE).
-  const chip = (kind: 'todo' | 'ok-soft', text: string): void => {
-    const node = el('span', kind === 'todo' ? 'status status-todo' : 'status status-ok');
+  const chip = (kind: 'todo' | 'ok-soft' | 'soon', text: string): void => {
+    const node = el(
+      'span',
+      kind === 'todo'
+        ? 'status status-todo'
+        : kind === 'soon'
+          ? 'status status-none'
+          : 'status status-ok',
+    );
     const sign = el('span', `sign sign-${kind}`);
     sign.setAttribute('aria-hidden', 'true');
     node.append(sign, text);
     title.append(node);
   };
   if (page.situation === 'uscita' && page.exit !== undefined) {
-    chip('todo', `In uscita il ${day(page.exit)}`);
+    chip('soon', `In uscita il ${day(page.exit)}`);
   } else if (page.situation === 'uscito' && page.exit !== undefined) {
     title.append(el('span', 'status status-none', `Uscito il ${day(page.exit)}`));
-  } else if (page.situation === 'cessionario') chip('ok-soft', 'Cessionario');
+  } else if (page.situation === 'arrivo') chip('soon', 'In arrivo');
+  else if (page.situation === 'cessionario') chip('ok-soft', 'Cessionario');
   // R518 (answer 17): no warning in the Home, only here and in the list.
   if (page.incomplete === true) chip('todo', PAGE_TODO[1]);
   const text = el('div', 'tenant-head-text');

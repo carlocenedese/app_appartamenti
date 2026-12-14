@@ -19,7 +19,7 @@ import './guide.css';
 // «Robin è pronto» (01d) after the steps of «Inizia da zero» is drawn from here.
 import './first-run.css';
 import { ExtractionResultSchema, rentParts, setupCounts } from '@bollette/core';
-import type { ExtractionResult } from '@bollette/core';
+import type { Cents, ExtractionResult } from '@bollette/core';
 import type { ISODate, ModuleKind, Store, TransferPurpose, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
@@ -170,6 +170,7 @@ import {
   onMac,
   pageTitle,
   parseRoute,
+  selectorTarget,
   plainHash,
   renderShell,
   routeHash,
@@ -245,6 +246,8 @@ const DEMO: Loaded = {
       periods: demoPeriods('demo-3').slice(-1),
     },
   ],
+  // #35: the cash balance of each invented apartment (one negative, one at zero).
+  cash: { 'demo-1': 138000 as Cents, 'demo-2': -6300 as Cents, 'demo-3': 0 as Cents },
   // As the Home of the group: the counts of «Affitti» of the demo apartments, summed (R518).
   rents: DEMO_APARTMENTS.reduce(
     (sum, { id }) => {
@@ -923,11 +926,7 @@ export async function showShellDemo(
           });
       },
       onApartment: (id) => {
-        const target = routeHash(
-          id === null
-            ? { page: 'appartamenti' }
-            : { page: 'appartamento', apartmentId: id, tab: 'affitti' },
-        );
+        const target = routeHash(selectorTarget(route, id));
         if (location.hash === target) return;
         focus = 'selector';
         location.hash = target;

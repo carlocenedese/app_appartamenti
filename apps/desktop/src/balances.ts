@@ -6,7 +6,7 @@
 import { formatEuro } from '@bollette/core';
 import type { ISODate } from '@bollette/core';
 import { SAME_ACCOUNT } from './balances-data';
-import type { BalanceAccount, BalanceCard, RepaymentFields } from './balances-data';
+import type { BalanceAccount, BalanceCard, BalanceLine, RepaymentFields } from './balances-data';
 import type { FiledDocument } from './open-file';
 import { categoryTile, voci } from './bills';
 import { failure, placeholder } from './home';
@@ -36,9 +36,13 @@ type Ready = {
 };
 export type BalancesState = { kind: 'loading' } | Extract<HomeState, { kind: 'error' }> | Ready;
 
+/** #47: the lines of an open balance are the ones after the last «pareggio». */
+const shown = ({ lines, evenOn }: BalanceCard): BalanceLine[] =>
+  evenOn === undefined ? lines : lines.filter((l) => l.date > evenOn);
+
 /** Under the names of a pair: what is behind its balance. */
 export function cardDetail(card: BalanceCard): string {
-  const n = card.lines.length;
+  const n = card.amount > 0 ? shown(card).length : card.lines.length;
   if (card.amount > 0) {
     return card.oneWay
       ? `${voci(n)} ${n === 1 ? 'pagata' : 'pagate'} dal conto di ${card.creditor}`
@@ -76,8 +80,11 @@ function cardOf(card: BalanceCard, openDocument?: (document: FiledDocument) => v
   box.append(head);
   // At zero nothing is owed: the items behind it are not listed (Figma 16).
   if (!open) return box;
+  if (card.evenOn !== undefined) {
+    box.append(el('p', 'list-detail balance-since', `Voci dal pareggio del ${day(card.evenOn)}`));
+  }
   const list = el('ul', 'balance-lines');
-  for (const line of card.lines) {
+  for (const line of shown(card)) {
     const row = el('li', 'balance-line');
     const what = el('span', 'balance-what');
     what.append(el('span', 'list-title-plain', line.title));

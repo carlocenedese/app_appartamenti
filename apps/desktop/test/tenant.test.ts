@@ -34,6 +34,7 @@ describe('renderTenant', () => {
     expect(crumbs?.querySelector('[aria-current="page"]')?.textContent).toBe('Anna V.');
     expect(outlet.querySelector('h1')?.textContent).toBe('Anna V.');
     expect(texts('.tenant-title .status')).toEqual(['In uscita il 31/12/2026']);
+    expect(outlet.querySelector('.tenant-title .sign-soon')).not.toBeNull();
     expect(texts('.tenant-head-text .muted').map((t) => t.replace(/\u00a0/g, ' '))).toEqual([
       'Camera 4 · Via dei Tigli 4 · da ottobre 2025 · affitto € 450,00 + forfait € 30,00',
     ]);
@@ -429,6 +430,9 @@ describe('renderTenant', () => {
     );
     expect(new Set(shapes).size).toBe(shapes.length);
     expect(outlet.querySelector('#tenant-legend')?.textContent).toContain('Provvisorio');
+    // #68: the state of a settlement still to be collected says «Da incassare».
+    expect(outlet.querySelector('#tenant-legend')?.textContent).toContain('Da incassare');
+    expect(outlet.querySelector('#tenant-legend')?.textContent).not.toContain('Da pagare');
     expect(outlet.querySelector('.tenant-settlements')?.getAttribute('aria-labelledby')).toBe(
       'conguagli-inquilino',
     );
@@ -451,6 +455,9 @@ describe('renderTenant', () => {
     expect(texts('.tenant-title .status')).toEqual(['Uscito il 30/11/2025']);
     renderTenant(outlet, { kind: 'ready', page: page('t3') });
     expect(texts('.tenant-title .status')).toEqual(['Cessionario']);
+    renderTenant(outlet, { kind: 'ready', page: { ...page('t3'), situation: 'arrivo' } });
+    expect(texts('.tenant-title .status')).toEqual(['In arrivo']);
+    expect(outlet.querySelector('.tenant-title .sign-soon')).not.toBeNull();
   });
 
   it('says which movements may be the tenant’s, with the way to them (plan 82, #23)', () => {

@@ -1,13 +1,13 @@
 /**
  * «Appartamenti» (Figma 05 cards, 05b table; plan 35): each apartment with its state, the period
  * in course, tenants over beds and the locatore. A view over the card of the Home (state, link)
- * and the facts of `loadHomeData`: it formats, it computes nothing. The cash balance is not drawn:
- * the core does not compute it yet (R-G2).
+ * and the facts of `loadHomeData`: it formats, it computes nothing. The cash balance (#35) comes
+ * with the card.
  */
 import { lastDayOfMonth } from '@bollette/core';
 import { apartmentPanel } from './apartment-new';
 import type { ApartmentNewActions } from './apartment-new';
-import { LEVEL_WORDS, failure, placeholder, sign } from './home';
+import { CASH_HINT, LEVEL_WORDS, cashAmount, failure, placeholder, sign } from './home';
 import type { HomeState } from './home';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
@@ -119,6 +119,12 @@ function cardOf(card: HomeCard, facts: ApartmentFacts | undefined): HTMLElement 
       row.append(el('dt', '', term), el('dd', '', value));
       list.append(row);
     }
+    const cash = el('dd', 'card-cash');
+    cash.title = CASH_HINT;
+    cash.append(cashAmount(card.cash));
+    const row = el('div');
+    row.append(el('dt', '', 'Saldo di cassa'), cash);
+    list.append(row);
     a.append(el('span', 'card-rule'), list);
   }
   return a;
@@ -225,10 +231,13 @@ function tableOf(cards: readonly HomeCard[], facts: readonly ApartmentFacts[]): 
     th.scope = 'col';
     headRow.append(th);
   }
+  const cashHead = el('th', 'num', 'Saldo di cassa');
+  cashHead.scope = 'col';
+  cashHead.title = CASH_HINT;
   const open = el('th');
   open.scope = 'col';
   open.append(el('span', 'visually-hidden', 'Apri'));
-  headRow.append(stateHeader(), open);
+  headRow.append(cashHead, stateHeader(), open);
   head.append(headRow);
 
   const body = el('tbody');
@@ -253,6 +262,8 @@ function tableOf(cards: readonly HomeCard[], facts: readonly ApartmentFacts[]): 
         if (detail !== '') period.append(el('span', 'list-detail', detail));
       }
     }
+    const money = el('td', 'num');
+    money.append(cashAmount(card.cash));
     const state = el('td', 'state');
     // The reason on the sign, on hover too.
     state.append(signOf([card.level, card.label]));
@@ -265,6 +276,7 @@ function tableOf(cards: readonly HomeCard[], facts: readonly ApartmentFacts[]): 
       period,
       el('td', '', own === undefined ? '' : `${String(own.tenants)}/${String(own.posti)}`),
       el('td', '', own?.locatore ?? ''),
+      money,
       state,
       chevron,
     );

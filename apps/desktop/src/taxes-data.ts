@@ -15,14 +15,18 @@ import {
   commitChange,
   confirmTaxDiscrepancy,
   copyPreviousTaxYear,
+  estimateSources,
   formatEuro,
   loadAll,
   loadTaxTable,
+  readJournal,
   TAX_VOICES,
   setTaxEstimates,
+  taxTotals,
 } from '@bollette/core';
 import type {
   Cents,
+  EstimateSource,
   ISODate,
   LoadedTaxpayerTable,
   Store,
@@ -31,6 +35,7 @@ import type {
   TaxPayment,
   TaxReason,
   TaxRowState,
+  TaxTotals,
   TaxVoice,
 } from '@bollette/core';
 import { writeTaxExcel } from './documents';
@@ -59,6 +64,8 @@ export interface TaxLine {
   proposals: { apartmentId: string; apartment: string; amount: Cents }[];
   /** The estimate each apartment has for the voce and year, by apartment id. */
   estimates: Record<string, Cents>;
+  /** #52: where the estimate comes from; `mixed` when the apartments differ. Absent: unknown. */
+  source?: 'typed' | 'copied' | 'mixed';
 }
 
 /** A part of a «Tasse» debit: the voce and the year it pays (`TaxPayment.parts`). */
@@ -78,6 +85,8 @@ export interface TaxpayerView {
   /** Its apartments, by name as the Home lists them. */
   apartments: { id: string; name: string }[];
   rows: TaxLine[];
+  /** The «Totale» row (#51): each column over the rows that have it. Absent: no row. */
+  totals?: TaxTotals;
   /** The start-of-year warning of the core: no estimate at all in the year of today. */
   noEstimates: boolean;
   /** With that warning: the year before has estimates to copy (the core says so). */
@@ -107,43 +116,62 @@ export function taxesView(input: {
   /** The year of the tables, and the live estimates (of any year). */
   year: string;
   estimates: readonly { apartmentId: string; year: string; voce: TaxVoice; amount: Cents }[];
+  /** #52: the source of each estimate by id (`estimateSources`); absent: no label. */
+  sources?: ReadonlyMap<string, EstimateSource>;
 }): TaxpayerView[] {
   const nameOf = new Map(input.apartments.map((a) => [a.id, a.name]));
   const name = (id: string): string => nameOf.get(id) ?? '';
+  const sourceOf = (table: LoadedTaxpayerTable, voce: TaxVoice): TaxLine['source'] => {
+    const found = input.estimates
+      .filter(
+        (e) =>
+          e.year === input.year && e.voce === voce && table.apartmentIds.includes(e.apartmentId),
+      )
+      .map((e) => input.sources?.get(`tax-${e.apartmentId}-${e.year}-${e.voce}`));
+    // One apartment without a source (unreadable journal) leaves the whole row without a label.
+    const [first] = found;
+    if (first === undefined || found.some((f) => f === undefined)) return undefined;
+    return found.every((f) => f === first) ? first : 'mixed';
+  };
   return input.tables.map((table) => ({
     taxpayer: table.taxpayer,
     apartments: table.apartmentIds
       .map((id) => ({ id, name: name(id) }))
       .sort((a, b) => a.name.localeCompare(b.name, 'it')),
-    rows: table.rows.map((row): TaxLine => ({
-      voce: row.voce,
-      state: row.state,
-      reasons: row.reasons,
-      ...(row.estimate === undefined ? {} : { estimate: row.estimate }),
-      ...(row.paid === undefined ? {} : { paid: row.paid }),
-      ...(row.expected === undefined ? {} : { expected: row.expected }),
-      ...(row.difference === undefined ? {} : { difference: row.difference }),
-      ...(row.annualDifference === undefined ? {} : { annualDifference: row.annualDifference }),
-      ...(row.discrepancyCauses === undefined ? {} : { causes: row.discrepancyCauses }),
-      ...(row.confirmationNote === undefined ? {} : { note: row.confirmationNote }),
-      proposals: (row.cedolareProposals ?? [])
-        .map((p) => ({
-          apartmentId: p.apartmentId,
-          apartment: name(p.apartmentId),
-          amount: p.amount,
-        }))
-        .sort((a, b) => a.apartment.localeCompare(b.apartment, 'it')),
-      estimates: Object.fromEntries(
-        input.estimates
-          .filter(
-            (e) =>
-              e.year === input.year &&
-              e.voce === row.voce &&
-              table.apartmentIds.includes(e.apartmentId),
-          )
-          .map((e) => [e.apartmentId, e.amount]),
-      ),
-    })),
+    totals: taxTotals(table.rows),
+    rows: table.rows.map((row): TaxLine => {
+      const source = row.estimate === undefined ? undefined : sourceOf(table, row.voce);
+      return {
+        voce: row.voce,
+        state: row.state,
+        reasons: row.reasons,
+        ...(row.estimate === undefined ? {} : { estimate: row.estimate }),
+        ...(source === undefined ? {} : { source }),
+        ...(row.paid === undefined ? {} : { paid: row.paid }),
+        ...(row.expected === undefined ? {} : { expected: row.expected }),
+        ...(row.difference === undefined ? {} : { difference: row.difference }),
+        ...(row.annualDifference === undefined ? {} : { annualDifference: row.annualDifference }),
+        ...(row.discrepancyCauses === undefined ? {} : { causes: row.discrepancyCauses }),
+        ...(row.confirmationNote === undefined ? {} : { note: row.confirmationNote }),
+        proposals: (row.cedolareProposals ?? [])
+          .map((p) => ({
+            apartmentId: p.apartmentId,
+            apartment: name(p.apartmentId),
+            amount: p.amount,
+          }))
+          .sort((a, b) => a.apartment.localeCompare(b.apartment, 'it')),
+        estimates: Object.fromEntries(
+          input.estimates
+            .filter(
+              (e) =>
+                e.year === input.year &&
+                e.voce === row.voce &&
+                table.apartmentIds.includes(e.apartmentId),
+            )
+            .map((e) => [e.apartmentId, e.amount]),
+        ),
+      };
+    }),
     noEstimates: table.startOfYear !== undefined,
     canCopy: table.startOfYear?.canCopy === true,
     copyFrom: input.estimates.some(
@@ -172,6 +200,12 @@ export async function loadTaxes(
     // A year that is no year is never asked from the screen: the years come from the list.
     if (result.status === 'refused') return { status: 'inconsistent' };
     const estimates = (await loadAll(store, 'taxEstimate', TaxEstimateSchema)).records;
+    // A journal with a file that cannot be used gives no label, never an error (#52).
+    const journal = await readJournal(store).catch(() => undefined);
+    const sources =
+      journal === undefined || journal.problems.length > 0
+        ? undefined
+        : estimateSources(journal.operations, estimates);
     return {
       status: 'loaded',
       year,
@@ -182,6 +216,7 @@ export async function loadTaxes(
         apartments: (await loadAll(store, 'apartment', ApartmentSchema)).records,
         year,
         estimates,
+        sources,
       }),
     };
   } catch (error) {

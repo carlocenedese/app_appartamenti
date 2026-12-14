@@ -637,6 +637,12 @@ function undoState(operations: readonly Operation[]): {
   return { undoers, isEffective };
 }
 
+/** The operations in force that are no undo (not undone, or brought back by a redo). */
+export function operationsInForce(operations: readonly Operation[]): Operation[] {
+  const { isEffective } = undoState(operations);
+  return operations.filter((o) => o.undoes === undefined && isEffective(o.id));
+}
+
 /**
  * What to undo to take `operation` back: `operation` itself when it is in force and was never
  * undone, the redo in force when it was undone and brought back, `undefined` when it is not in

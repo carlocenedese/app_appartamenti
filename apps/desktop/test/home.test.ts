@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { longDate, renderHome } from '../src/home';
 import type { HomeInput } from '../src/home';
 import type { HomeModel, HomeRow } from '../src/home-model';
+import type { Cents } from '@bollette/core';
 import type { RecentOperation } from '../src/notifications';
 
 const row = (n: number, level: HomeRow['level'] = 'todo'): HomeRow => ({
@@ -259,5 +260,29 @@ describe('«Affitti: n su m in regola» in the Home (R518)', () => {
     expect(link?.getAttribute('href')).toBe('#/appartamenti');
     render({ kind: 'ready', model: model() });
     expect(outlet.querySelector('.home-rents')).toBeNull();
+  });
+});
+
+describe('the cash balance on the cards (#35)', () => {
+  const cash = (value: number | undefined): HomeModel => {
+    const [card] = model().cards;
+    if (card === undefined) throw new Error('no card');
+    return model({
+      cards: [{ ...card, ...(value === undefined ? {} : { cash: value as Cents }) }],
+    });
+  };
+  const line = () => text('.card-cash');
+  it('says «Saldo di cassa» with the amount, red when negative, «—» without movements', () => {
+    render({ kind: 'ready', model: cash(138000) });
+    expect(line()).toBe('Saldo di cassa € 1.380,00');
+    expect(outlet.querySelector('.card-cash .amount.negative')).toBeNull();
+    expect(outlet.querySelector('.card-cash')?.getAttribute('title')).toBe(
+      'Entrate meno uscite riconciliate del conto, da sempre',
+    );
+    render({ kind: 'ready', model: cash(-6300) });
+    expect(line()).toBe('Saldo di cassa - € 63,00');
+    expect(outlet.querySelector('.card-cash .amount.negative')).not.toBeNull();
+    render({ kind: 'ready', model: cash(undefined) });
+    expect(line()).toBe('Saldo di cassa —');
   });
 });

@@ -55,7 +55,8 @@
   width: 40%;
 }
 /* A row header that reads like a cell (as settlement.css). */
-.shell .taxes-table tbody th {
+.shell .taxes-table tbody th,
+.shell .taxes-table tfoot th {
   background: none;
   color: var(--testo-primario);
   font-size: var(--tipo-corpo);
@@ -110,4 +111,16 @@
 }
 .tax-part > :first-child {
   grid-column: 1 / -1;
+}
+
+/* The «Totale» row (#51): the sum, and under it how many amounts are missing. */
+.shell .taxes-table tfoot th,
+.shell .taxes-table tfoot td {
+  border-top: 1px solid var(--neutri-filo);
+  font-weight: var(--peso-forte);
+}
+.shell .taxes-table .total-missing {
+  display: block;
+  font-size: var(--tipo-piccolo);
+  font-weight: var(--peso-normale);
 }

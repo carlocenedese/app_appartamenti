@@ -7,6 +7,7 @@ import {
   commitChange,
   confirmTaxDiscrepancy,
   copyPreviousTaxYear,
+  estimateSources,
   isoDate,
   loadAll,
   loadTaxTable,
@@ -884,5 +885,65 @@ describe('plan 17: confirmed discrepancies (R304) and mixed F24 (R307)', () => {
       ids('a'),
     );
     expect(result).toMatchObject({ status: 'assigned', taxPaymentId: 'taxp-tx-imu' });
+  });
+});
+
+describe('estimateSources (#52)', () => {
+  const sourcesOf = async (store: Awaited<ReturnType<typeof fixtureStore>>) =>
+    Object.fromEntries(
+      estimateSources(
+        (await readJournal(store)).operations,
+        (await loadAll(store, 'taxEstimate', TaxEstimateSchema)).records,
+      ),
+    );
+  const set = (store: Awaited<ReturnType<typeof fixtureStore>>, amount: number, tag: string) =>
+    setTaxEstimate(
+      store,
+      { apartmentId: 'nord', year: '2026', voce: 'imu', amount: cents(amount) },
+      'p1',
+      clock,
+      ids(tag),
+    );
+
+  it('typed, copied, copied then changed, and the change undone', async () => {
+    const store = await fixtureStore();
+    await set(store, 7, 'a');
+    await seed(
+      store,
+      'taxEstimate',
+      [
+        {
+          ...base,
+          id: 'tax-sud-2025-tari',
+          apartmentId: 'sud',
+          year: '2025',
+          voce: 'tari',
+          amount: 9,
+        },
+      ],
+      's5',
+    );
+    await copyPreviousTaxYear(store, { year: '2026', apartmentId: 'sud' }, 'p1', clock, ids('c'));
+    expect(await sourcesOf(store)).toMatchObject({
+      'tax-nord-2026-imu': 'typed',
+      'tax-sud-2026-tari': 'copied',
+    });
+    await setTaxEstimate(
+      store,
+      { apartmentId: 'sud', year: '2026', voce: 'tari', amount: cents(11) },
+      'p1',
+      clock,
+      ids('d'),
+    );
+    expect((await sourcesOf(store))['tax-sud-2026-tari']).toBe('typed');
+    await undoOperation(store, 'd-1', 'p1', clock, ids('u'));
+    expect((await sourcesOf(store))['tax-sud-2026-tari']).toBe('copied');
+  });
+
+  it('has no source for an estimate no operation wrote (unreadable journal)', async () => {
+    const store = await fixtureStore();
+    await set(store, 7, 'a');
+    const records = (await loadAll(store, 'taxEstimate', TaxEstimateSchema)).records;
+    expect(estimateSources([], records).size).toBe(0);
   });
 });

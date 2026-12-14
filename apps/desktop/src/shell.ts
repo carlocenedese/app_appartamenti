@@ -102,6 +102,16 @@ export function routeHash(route: Route): string {
     : `#/${route.page}`;
 }
 
+/** #67: where the top-bar selector leads. Inside an apartment, the same tab of the one chosen (no tenant, no period); elsewhere its «Affitti» (proposta); `null` the list. */
+export function selectorTarget(route: Route, apartmentId: string | null): Route {
+  if (apartmentId === null) return { page: 'appartamenti' };
+  return {
+    page: 'appartamento',
+    apartmentId,
+    tab: route.page === 'appartamento' ? route.tab : 'affitti',
+  };
+}
+
 /**
  * The address the frame keeps for a route: the period a link names is taken once, then the choice
  * made in the tab stays (R428, R431).

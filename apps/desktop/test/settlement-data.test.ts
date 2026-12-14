@@ -209,6 +209,8 @@ describe('loadSettlementData', () => {
 
   it('rule 7: the cedolare on the rents collected, only with the rate of the contract', async () => {
     expect((await load()).view.cedolare).toBeUndefined();
+    // #69: the same rents, with no contract and no flat charge.
+    expect((await load()).view.rentsCollected).toBe(720000);
     put('contract', {
       id: 'c1',
       apartmentId: 'a1',

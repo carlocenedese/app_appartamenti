@@ -20,9 +20,9 @@ Formato di ogni voce:
 
 - Vorrei: per ogni appartamento, il totale delle entrate e delle uscite riconciliate di ciascuno degli ultimi sei mesi, più il saldo di cassa a fine mese.
 - Perché: la veste «Banca moderna» mostra un grafico del flusso di cassa e una linea di andamento per appartamento. In `docs/design/vesti/` sono disegnati come esempio, non come dato.
-- Anche la schermata 05 (Appartamenti, piano 35) mostra il saldo di cassa di oggi in ogni card e nella tabella: finché il core non lo dà, non si vede.
+- Anche la schermata 05 (Appartamenti, piano 35) mostra il saldo di cassa di oggi in ogni card e nella tabella: fatto con il piano 98 (R536, #35): il saldo di cassa di oggi è in card, tabella e Home.
 - Priorità: bassa
-- Risposta del coordinatore:
+- Risposta del coordinatore: (fatto in parte, R536, #35: il saldo di cassa di oggi, `cashBalances`, cioè la somma dei movimenti del conto dell'appartamento con un uso confermato, da sempre, in Home e in Appartamenti. Resta il flusso di cassa per mese degli ultimi sei mesi.)
 
 ## R-G3 Livelli del cruscotto
 
@@ -60,7 +60,7 @@ Formato di ogni voce:
 - Perché: lo Storico (schermate 12 e 12b) li mostra in barre divise per voce, con un menu che si apre al passaggio del mouse. user1 vuole la cedolare tra i costi (24 novembre 2026).
 - Da decidere con user1: la cedolare si calcola per contribuente e per anno solare. Nel disegno è attribuita all'appartamento in proporzione ai canoni dell'annualità (aliquota dalla configurazione). Questa ipotesi va confermata: è una regola di calcolo. (Fatto per la cedolare, R471: colonna «Cedolare ripartita» nello Storico.)
 - Priorità: bassa
-- Risposta del coordinatore:
+- Risposta del coordinatore: (fatto in parte, R536, #69: «Incassato» per annualità nello Storico, solo canoni, senza forfait né caparra, nel mese a cui l'affitto si riferisce, come la base della cedolare (`rentsByYear`). Restano le bollette pagate dagli inquilini e i costi del proprietario per annualità.)
 
 ## R-G8 Larghezza minima della finestra
 
@@ -143,7 +143,7 @@ Chiesto il 2 dicembre 2026 (piano 43, R436).
 - **Nome dell'amministratore** sotto la rata di condominio: non è nella voce (`PayableItem`).
 - **Rate dell'IMU**: la voce non dice quante rate ha l'anno; la schermata le conta dall'elenco. I nomi «acconto» e «saldo» sono fiscali: se si vogliono, li dia il core o la configurazione.
 - Priorità: media
-- Risposta del coordinatore:
+- Risposta del coordinatore: (voci previste senza data né importo: non si fanno, R535 #62. L'app costruita non le mostra: nessuna voce «attesa» e nessuna riga come «TARI · 1° avviso 2027». Le righe vere senza importo, come «Importo da inserire», restano.)
 
 ## R-G17 Scadenze e pagamenti (15), scritture: cancellare, pagare con un movimento, annullare
 
@@ -172,7 +172,7 @@ Chiesto il 3 dicembre 2026 (piano 46, R439).
 - **Testo dell'operazione** (fatto, R506): «Registrata una restituzione a mano.» non porta importo, data né appartamenti, e in Notifiche due restituzioni si distinguono solo dall'ora e dalla persona. Serve un testo con quei dati, scritto dal core.
 - **F24 propri in `toSplit`**: ogni F24 che un appartamento paga per sé e che non è una rata IMU ripartita resta in `toSplit` per sempre, e la riga «voci ancora da chiarire» non se ne va. Serve dire quali aspettano davvero una persona.
 - Priorità: media
-- Risposta del coordinatore:
+- Risposta del coordinatore: (fatto in parte, R536, #47: **voci dall'ultimo pareggio**, cioè l'ultimo giorno in cui il saldo della coppia torna a € 0,00, letto a fine giornata (user1, D3 = A); l'elenco mostra solo le voci dopo quel giorno, con il titolo «Voci dal pareggio del …». Il resto resta com'era.)
 
 ## R-G19 Uscite da confermare (Da rivedere · Movimenti)
 
@@ -203,7 +203,7 @@ Chiesto il 3 dicembre 2026 (piano 49, R442).
 - **Anni con dati**: la schermata li ricava dalle stime e dagli anni IMU. Servirebbe l'elenco dal core.
 - **Dove assegnare un F24 a una rata dell'IMU** (`assignImuF24`): né la 17 né la 15 lo disegnano. Va deciso con user1 e con la grafica.
 - Priorità: media
-- Risposta del coordinatore: (fatto in parte, R509: la causa di una discrepanza come codice, `discrepancyCauses`, cioè quale confronto supera la soglia; l'avviso di inizio anno sulla tabella del contribuente, `startOfYear`; gli anni con dati, `years`; il condominio con `owner-share-to-check`, «sempre da verificare» della §42. Restano la riga «Totale», la fonte della stima, la causa dedotta di Figma (domanda a user1) e dove assegnare un F24 alla rata.)
+- Risposta del coordinatore: (fatto in parte, R509: la causa di una discrepanza come codice, `discrepancyCauses`, cioè quale confronto supera la soglia; l'avviso di inizio anno sulla tabella del contribuente, `startOfYear`; gli anni con dati, `years`; il condominio con `owner-share-to-check`, «sempre da verificare» della §42. R536: la riga «Totale» (#51, `taxTotals`; la «Differenza» del Totale somma le differenze delle righe, user1 D5 = A) e la fonte della stima (#52, letta dal registro: «stima tua», «copiata dal …», «in parte copiata dal …»; «stimata dal condominio» non c'è, l'estrapolazione del condominio non esiste). Restano la causa dedotta di Figma (domanda a user1) e dove assegnare un F24 alla rata.)
 
 ## R-G21 Tasse e stime, le scritture
 
@@ -255,7 +255,7 @@ Chiesto il 3 dicembre 2026 (piano 53, R446).
 - Vorrei: (1) cambiare cartella dall'app installata, con i controlli del primo avvio; (2) cartelle condivise e link per appartamento; (3) lo stato del backup e della sincronizzazione; (4) togliere le soglie proprie di un appartamento (oggi un salvataggio vuoto vale «nessuna soglia», non «come gli altri»), un tasso legale e una regola ricordata, con un elenco delle regole; (5) le impostazioni dell'appartamento (periodo di conguaglio, esercizio condominiale) in modifica.
 - Perché: la schermata 18 (piano 55) le disegna o le nomina. Oggi non ci sono: le voci sono nascoste.
 - Priorità: media
-- Risposta del coordinatore: (fatto in parte, R510: (4) «Togli le soglie proprie» di un appartamento, che torna a quelle comuni, e «Togli» di un tasso legale, con `removeRecord`, annullabili da Notifiche; (5) periodo ed esercizio si cambiano in «Modifica appartamento»: l'esercizio del condominio non si cambia più, oltre a non togliersi, finché ci sono rate del condominio vive. Restano (1), (2), (3) e il cambio dell'annualità quando ci sono dati che lo usano, domanda a user1.)
+- Risposta del coordinatore: (fatto in parte, R510: (4) «Togli le soglie proprie» di un appartamento, che torna a quelle comuni, e «Togli» di un tasso legale, con `removeRecord`, annullabili da Notifiche; (5) periodo ed esercizio si cambiano in «Modifica appartamento»: l'esercizio del condominio non si cambia più, oltre a non togliersi, finché ci sono rate del condominio vive. (3) lo stato del backup e della sincronizzazione non si fa, R535 #70: le Impostazioni non lo mostrano. Restano (1), (2) e il cambio dell'annualità quando ci sono dati che lo usano, domanda a user1.)
 
 ## R-G26 Subentro (14)
 

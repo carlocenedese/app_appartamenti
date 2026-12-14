@@ -48,6 +48,7 @@ describe('loadHomeData', () => {
       dashboard: { apartments: [], settlements: [] },
       facts: [],
       rents: { n: 0, of: 0 },
+      cash: {},
     });
     const other = await loadHomeData(store, { today: '2026-11-24', userId: 'u-9' });
     expect(other.status === 'loaded' && 'userName' in other).toBe(false);
@@ -262,5 +263,46 @@ describe('«Affitti: n su m in regola» (R518)', () => {
     }
     expect(of).toBeGreaterThan(0);
     expect(data.rents).toEqual({ n, of });
+  });
+
+  it('gives the cash balance of each apartment with an account (#35), 0 when nothing counts', async () => {
+    fs.put(`${ROOT}/_app/dati/apartment/a1.json`, record('a1', 'Appartamento Uno'));
+    fs.put(`${ROOT}/_app/dati/apartment/a2.json`, record('a2', 'Appartamento Due'));
+    const base = { v: 1, rev: 1 };
+    fs.put(
+      `${ROOT}/_app/dati/account/c1.json`,
+      JSON.stringify({ ...base, id: 'c1', apartmentId: 'a1', label: 'Conto', bankProfileId: 'p' }),
+    );
+    fs.put(
+      `${ROOT}/_app/dati/transaction/t1.json`,
+      JSON.stringify({
+        ...base,
+        id: 't1',
+        apartmentId: 'a1',
+        accountId: 'c1',
+        date: '2026-11-02',
+        amount: -6300,
+        description: 'Spesa',
+        statementHash: 'h',
+      }),
+    );
+    fs.put(
+      `${ROOT}/_app/dati/movementClass/mc-t1.json`,
+      JSON.stringify({
+        ...base,
+        id: 'mc-t1',
+        transactionId: 't1',
+        kind: 'altro',
+        apartmentId: 'a1',
+      }),
+    );
+    const data = await loadHomeData(store, { today: '2026-11-24' });
+    expect(data).toMatchObject({ status: 'loaded', cash: { a1: -6300 } });
+  });
+
+  it('is inconsistent, with no cash figure, while the store must be checked (#35)', async () => {
+    // A save cut short: a record is not the one its operation in the journal left.
+    fs.put(`${ROOT}/_app/dati/user/u-1.json`, '{"id":"u-1"}');
+    expect(await loadHomeData(store, { today: '2026-11-24' })).toEqual({ status: 'inconsistent' });
   });
 });

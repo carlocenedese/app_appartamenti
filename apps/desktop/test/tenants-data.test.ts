@@ -113,7 +113,7 @@ describe('loadTenantsData', () => {
     expect(label).toBe('2026-27');
     expect(rows.map((r) => [r.name, r.room, r.situation])).toEqual([
       ['Anna Due', 'camera 1', 'uscita'],
-      ['Chiara Quattro', 'camera 1', 'cessionario'],
+      ['Chiara Quattro', 'camera 1', 'arrivo'],
       ['Marco Uno', 'camera 2', 'normale'],
       ['Luca Tre', 'camera 3', 'normale'],
     ]);
@@ -234,6 +234,13 @@ describe('loadTenantsData', () => {
       await loadTenantsData(store, { apartmentId: 'a1', today: isoDate('2027-02-01') }),
     );
     expect(handovers).toEqual([]);
+    expect(rows.find((r) => r.name === 'Chiara Quattro')?.situation).toBe('cessionario');
+  });
+
+  it('marks a takeover of the same month «cessionario», one of a later month «arrivo»', async () => {
+    const { rows } = view(
+      await loadTenantsData(store, { apartmentId: 'a1', today: isoDate('2027-01-15') }),
+    );
     expect(rows.find((r) => r.name === 'Chiara Quattro')?.situation).toBe('cessionario');
   });
 

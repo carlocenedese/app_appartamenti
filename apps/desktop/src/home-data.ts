@@ -12,12 +12,14 @@ import {
   isoDate,
   liveUsers,
   loadAll,
+  loadCashBalances,
   loadDashboard,
   settlementPeriods,
 } from '@bollette/core';
 import type {
   Apartment,
   ApartmentDashboard,
+  Cents,
   Contract,
   SettlementStatusRow,
   Store,
@@ -63,6 +65,8 @@ export type HomeData =
       facts: ApartmentFacts[];
       /** R518: «n su m in regola» of «Affitti» (`grid.regular`), summed over the apartments. */
       rents: { n: number; of: number };
+      /** #35: the cash balance of each apartment with an account, by id; none for the others. */
+      cash?: Record<string, Cents>;
     }
   /**
    * `unreachable`: no group in the folder (not synchronised, moved); `inconsistent`: an operation
@@ -80,6 +84,8 @@ export async function loadHomeData(
     // the day it is created), so the Home would never be in order. They stay on «Tasse e stime» (R416).
     const dashboard = await loadDashboard(store, { today: isoDate(input.today) });
     if (dashboard.status === 'refused') return { status: 'inconsistent' };
+    const balances = await loadCashBalances(store);
+    if (balances.status === 'refused') return { status: 'inconsistent' };
     const records = (await loadAll(store, 'apartment', ApartmentSchema)).records.sort(
       (a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1),
     );
@@ -118,6 +124,7 @@ export async function loadHomeData(
       dashboard: { apartments: dashboard.apartments, settlements: dashboard.settlements },
       facts,
       rents,
+      cash: Object.fromEntries(balances.balances),
     };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };

@@ -105,6 +105,37 @@ export interface TaxpayerTable {
   rows: TaxRow[];
 }
 
+export interface TaxColumnTotal {
+  amount: Cents;
+  missing: number;
+}
+
+export interface TaxTotals {
+  estimate: TaxColumnTotal;
+  paid: TaxColumnTotal;
+  expected: TaxColumnTotal;
+  difference: TaxColumnTotal;
+}
+
+/** #51 (R535): each column summed over the rows that have the amount, with how many have none. */
+export function taxTotals(
+  rows: readonly Pick<TaxRow, 'estimate' | 'paid' | 'expected' | 'difference'>[],
+): TaxTotals {
+  const total = (column: 'estimate' | 'paid' | 'expected' | 'difference'): TaxColumnTotal => {
+    const values = rows.flatMap((r) => (r[column] === undefined ? [] : [r[column]]));
+    return {
+      amount: cents(values.reduce((sum, v) => sum + v, 0)),
+      missing: rows.length - values.length,
+    };
+  };
+  return {
+    estimate: total('estimate'),
+    paid: total('paid'),
+    expected: total('expected'),
+    difference: total('difference'),
+  };
+}
+
 export interface TaxTableInput {
   year: string;
   /** Whole cents ≥ 0; a difference above it is a `discrepanza`. */

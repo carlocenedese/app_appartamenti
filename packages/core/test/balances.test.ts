@@ -10,6 +10,7 @@ import {
   MovementClassSchema,
   TransferSchema,
   accountBalances,
+  lastEven,
   waitingItems,
   inBalance,
   cents,
@@ -21,6 +22,8 @@ import {
 } from '../src/index';
 import type {
   Account,
+  BalanceItem,
+  BalancePair,
   BankTransaction,
   Bill,
   BillMatch,
@@ -832,5 +835,56 @@ describe('waitingItems (R-G18)', () => {
       { kind: 'mixed-f24', ...mixed },
     ]);
     expect(waitingItems({ toSplit: [], unverified: [], mixedF24: [] })).toEqual([]);
+  });
+});
+
+describe('lastEven (#47, D3 = A)', () => {
+  const it_ = (date: string, amount: number, payer = 'a1'): BalanceItem => ({
+    date: isoDate(date),
+    kind: 'bolletta',
+    payerApartmentId: payer,
+    forApartmentId: payer === 'a1' ? 'a2' : 'a1',
+    amount: cents(amount),
+    refId: date,
+  });
+  const pairOf = (amount: number, items: BalanceItem[]): BalancePair => ({
+    creditorApartmentId: 'a1',
+    debtorApartmentId: 'a2',
+    amount: cents(amount),
+    items,
+  });
+  // The example of D3: B owes 80 at the end.
+  const example = [
+    it_('2026-03-01', 12000),
+    it_('2026-03-10', -12000),
+    it_('2026-04-05', 20000),
+    it_('2026-04-20', -15000),
+    it_('2026-05-02', 3000),
+  ];
+
+  it('is the last day the running balance is back to exactly zero', () => {
+    expect(lastEven(pairOf(8000, example))).toEqual({ on: '2026-03-10', carried: 0 });
+  });
+
+  it('reads at the end of the day: two items of one day that zero it only together', () => {
+    const items = [it_('2026-03-01', 500), it_('2026-03-05', -800), it_('2026-03-05', 300)];
+    expect(lastEven(pairOf(0, items))).toEqual({ on: '2026-03-05', carried: 0 });
+    expect(lastEven(pairOf(0, items.slice(0, 2)))).toBeUndefined();
+  });
+
+  it('follows the sign of the creditor when the debt goes the other way', () => {
+    const items = [
+      it_('2026-03-01', 500, 'a2'),
+      it_('2026-03-02', -500, 'a2'),
+      it_('2026-03-03', 100),
+    ];
+    expect(lastEven(pairOf(100, items))).toEqual({ on: '2026-03-02', carried: 0 });
+  });
+
+  it('has none when the balance never came back to zero', () => {
+    expect(
+      lastEven(pairOf(300, [it_('2026-03-01', 500), it_('2026-03-05', -200)])),
+    ).toBeUndefined();
+    expect(lastEven(pairOf(0, []))).toBeUndefined();
   });
 });

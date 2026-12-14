@@ -15,6 +15,7 @@ import {
   UnreadableRecordsError,
   billPdf,
   loadAccountBalances,
+  lastEven,
   loadAll,
   recordManualTransfer,
   waitingItems,
@@ -62,6 +63,10 @@ export interface BalanceCard {
    * of the core's pair, whatever the order of the names: the screen lists none then.
    */
   lines: BalanceLine[];
+  /** #47: the last «pareggio» (D3); the screen lists the lines dated after it. */
+  evenOn?: ISODate;
+  /** What the items up to `evenOn` leave (always 0 with D3). */
+  carried?: Cents;
   /** The latest transfer between the two («ultimo giroconto»). */
   last?: { amount: Cents; date: ISODate; manual: boolean };
 }
@@ -166,6 +171,7 @@ export function balancesView(input: BalancesInput): BalancesView {
     const [creditorId, debtorId] = [pair.creditorApartmentId, pair.debtorApartmentId];
     // At zero the core puts first the smaller id: the screen writes the names in their order.
     const swap = pair.amount === 0 && byName(name(creditorId), name(debtorId)) > 0;
+    const even = lastEven(pair);
     const transfer = [...pair.items].reverse().find((i) => i.kind === 'giroconto');
     return {
       creditorId: swap ? debtorId : creditorId,
@@ -174,6 +180,7 @@ export function balancesView(input: BalancesInput): BalancesView {
       debtor: name(swap ? creditorId : debtorId),
       amount: pair.amount,
       oneWay: pair.items.every((i) => i.forApartmentId === debtorId && i.amount > 0),
+      ...(even === undefined ? {} : { evenOn: even.on, carried: even.carried }),
       // The core lists them oldest first.
       lines: pair.items
         .map((i): BalanceLine => {

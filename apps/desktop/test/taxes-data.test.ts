@@ -78,6 +78,12 @@ describe('taxesView', () => {
         }),
       ],
     });
+    expect(view?.totals).toEqual({
+      estimate: { amount: 180000, missing: 1 },
+      paid: { amount: 100208, missing: 0 },
+      expected: { amount: 86700, missing: 1 },
+      difference: { amount: 6908, missing: 1 },
+    });
     expect([view?.taxpayer, view?.apartments, view?.noEstimates]).toEqual([
       'Elena',
       // By name, as the Home lists them.
@@ -177,6 +183,49 @@ describe('taxesView', () => {
   it('offers the year of today and every year with data, newest first, each once', () => {
     expect(taxYears('2026', ['2025', '2027', '2026', '2025'])).toEqual(['2027', '2026', '2025']);
     expect(taxYears('2026', [])).toEqual(['2026']);
+  });
+});
+
+describe('taxesView: the source of the estimate (#52)', () => {
+  const row = (voce: string, estimate?: number) =>
+    ({
+      voce,
+      state: 'in-linea',
+      reasons: [],
+      ...(estimate === undefined ? {} : { estimate }),
+    }) as never;
+  const est = (apartmentId: string, voce: string) =>
+    ({ apartmentId, year: '2026', voce, amount: 100 }) as never;
+  const sourceOf = (voce: string, sources?: ReadonlyMap<string, 'typed' | 'copied'>) =>
+    taxesView({
+      apartments: APARTMENTS,
+      year: '2026',
+      estimates: [est('a1', 'imu'), est('a2', 'imu'), est('a1', 'tari'), est('a2', 'tari')],
+      tables: [table({ rows: [row('imu', 200), row('tari', 200), row('cedolare')] })],
+      ...(sources === undefined ? {} : { sources }),
+    })[0]?.rows.find((r) => r.voce === voce)?.source;
+
+  it('is typed, copied or mixed, and absent without estimate or without source', () => {
+    const sources = new Map([
+      ['tax-a1-2026-imu', 'copied'],
+      ['tax-a2-2026-imu', 'copied'],
+      ['tax-a1-2026-tari', 'copied'],
+      ['tax-a2-2026-tari', 'typed'],
+    ] as const);
+    expect(sourceOf('imu', sources)).toBe('copied');
+    expect(sourceOf('tari', sources)).toBe('mixed');
+    expect(
+      sourceOf(
+        'imu',
+        new Map([
+          ['tax-a1-2026-imu', 'typed'],
+          ['tax-a2-2026-imu', 'typed'],
+        ]),
+      ),
+    ).toBe('typed');
+    expect(sourceOf('cedolare', sources)).toBeUndefined();
+    expect(sourceOf('imu')).toBeUndefined();
+    expect(sourceOf('imu', new Map([['tax-a1-2026-imu', 'typed']]))).toBeUndefined();
   });
 });
 
@@ -307,6 +356,45 @@ describe('loadTaxes', () => {
     expect((await tari(0))?.estimates).toEqual({ a1: 0 });
     expect(await undoAutomatic(store, ops[1]?.id ?? '', io())).toBe('undone-estimate');
     expect((await tari(0))?.estimates).toEqual({});
+  });
+
+  it('says where the estimate comes from, from the journal (#52)', async () => {
+    estimate('a1', '2025', 'tari', 9000);
+    estimate('a1', '2026', 'imu', 5000);
+    const sourceOf = async (voce: string, year?: string) => {
+      const data = await loadTaxes(store, {
+        today: TODAY,
+        ...(year === undefined ? {} : { year }),
+      });
+      if (data.status !== 'loaded') throw new Error(data.status);
+      return data.tables[0]?.rows.find((r) => r.voce === voce)?.source;
+    };
+    // Files put by hand have no operation: no source.
+    expect(await sourceOf('imu')).toBeUndefined();
+    await saveEstimates(io(), {
+      year: '2026',
+      voce: 'imu',
+      changes: [{ ...A1, amount: 6000 as never }],
+    });
+    expect(await sourceOf('imu')).toBe('typed');
+    await copyEstimates(io(), {
+      year: '2027',
+      apartments: [{ id: 'a1', name: 'Appartamento Uno' }],
+    });
+    expect(await sourceOf('imu', '2027')).toBe('copied');
+  });
+
+  it('an unreadable journal file gives no label and the page still loads (#52)', async () => {
+    estimate('a1', '2026', 'imu', 5000);
+    await saveEstimates(io(), {
+      year: '2026',
+      voce: 'imu',
+      changes: [{ ...A1, amount: 6000 as never }],
+    });
+    fs.put(`${ROOT}/_app/journal/rotto.json`, '{ not json');
+    const data = await loadTaxes(store, { today: TODAY });
+    if (data.status !== 'loaded') throw new Error(data.status);
+    expect(data.tables[0]?.rows.find((r) => r.voce === 'imu')?.source).toBeUndefined();
   });
 
   it('takes an estimate away, once, and Notifiche brings it back (plan 63)', async () => {

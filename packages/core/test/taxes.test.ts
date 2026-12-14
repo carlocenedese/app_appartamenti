@@ -7,6 +7,7 @@ import {
   recordSchemas,
   taxDebits,
   taxTable,
+  taxTotals,
   taxYearWarnings,
 } from '../src/index';
 import type { RecordKind, TaxTableInput } from '../src/index';
@@ -1163,5 +1164,32 @@ describe('taxDebits (plan 53, in the core since plan 84, R-G24)', () => {
     ]);
     expect(debits(movements, '2027').map((d) => d.transactionId)).toEqual(['t-late']);
     expect(debits(movements, '2025')).toEqual([]);
+  });
+});
+
+describe('taxTotals (plan 98, #51)', () => {
+  it('sums each column over the rows that have the amount, and counts the others', () => {
+    expect(
+      taxTotals([
+        { estimate: 100000, paid: 50000, expected: 50000, difference: 0 },
+        { paid: 20000 },
+        { estimate: 30000, expected: 10000, difference: -20000 },
+      ] as never),
+    ).toEqual({
+      estimate: { amount: 130000, missing: 1 },
+      paid: { amount: 70000, missing: 1 },
+      expected: { amount: 60000, missing: 1 },
+      difference: { amount: -20000, missing: 1 },
+    });
+  });
+
+  it('is all zero with no rows', () => {
+    const zero = { amount: 0, missing: 0 };
+    expect(taxTotals([])).toEqual({
+      estimate: zero,
+      paid: zero,
+      expected: zero,
+      difference: zero,
+    });
   });
 });

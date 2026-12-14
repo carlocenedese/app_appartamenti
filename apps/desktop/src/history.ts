@@ -338,6 +338,7 @@ function table(
     th('Periodo'),
     legendHeader('Stato', 'history-legend', legendOf(Object.values(SIGNS))),
     th('Inquilini', 'num'),
+    th('Incassato', 'num'),
     th('Costi', 'num'),
     th('Forfait', 'num'),
     th('Conguaglio', 'num'),
@@ -367,7 +368,7 @@ function table(
     if (more !== undefined) which.append(el('span', 'list-detail', more));
     if (view !== undefined && load !== undefined) {
       which.append(
-        billsToggle(tr, view.bills, 7, (cell) => periodBills(cell, period.label, load, actions)),
+        billsToggle(tr, view.bills, 8, (cell) => periodBills(cell, period.label, load, actions)),
       );
     }
     const state = el('td', 'state');
@@ -381,6 +382,7 @@ function table(
       which,
       state,
       num(view === undefined ? '—' : String(view.rows.length)),
+      num(view?.rentsCollected === undefined ? '—' : money(view.rentsCollected)),
       num(view === undefined ? '—' : money(view.costs)),
       num(view === undefined ? '—' : money(view.forfait)),
       num(view === undefined ? '—' : money(view.difference)),
@@ -645,6 +647,10 @@ function compareTable(sides: readonly [Side, Side]): HTMLElement {
     const tax = (view: SettlementView, row: HistoryRow) => (row.over ? view.cedolare : undefined);
     const rows = [
       line(
+        'Incassato',
+        robin((v) => v.rentsCollected),
+      ),
+      line(
         'Costi',
         robin((v) => v.costs),
       ),
@@ -807,7 +813,7 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
   glyph.setAttribute('aria-hidden', 'true');
   note.append(
     glyph,
-    'Gli importi sono quelli della scheda Conguaglio. La cedolare è ripartita: gli affitti incassati del periodo, senza forfait, per l’aliquota del contratto; solo a periodo finito. Affitti incassati e spese della proprietà per annualità non ci sono ancora.',
+    'Gli importi sono quelli della scheda Conguaglio. La cedolare è ripartita: gli affitti incassati del periodo, senza forfait, per l’aliquota del contratto; solo a periodo finito. Le spese della proprietà per annualità non ci sono ancora.',
   );
   outlet.replaceChildren(
     ...importBar(state),

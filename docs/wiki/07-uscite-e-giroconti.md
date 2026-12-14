@@ -84,7 +84,8 @@ Quando serve: vuoi sapere quanto un appartamento deve a un altro, dopo le spese 
 
 1. Nel menu a sinistra apri «Saldo tra conti».
 2. Ogni scheda è una coppia di appartamenti. Il titolo dice chi deve a chi, per esempio «Appartamento B deve a Appartamento A», con l'importo. Sotto, le voci che lo compongono: ogni riga ha la data, che cos'è e l'importo. Sulle bollette c'è il pulsante «Documento».
-3. A saldo zero la scheda dice l'ultimo giroconto o l'ultima restituzione, e non elenca le voci.
+3. L'elenco parte dall'ultimo **pareggio**, cioè l'ultimo giorno in cui il saldo è tornato esattamente a 0,00 (letto a fine giornata). Sopra le voci la scheda scrive «Voci dal pareggio del …»: le voci più vecchie non sono più elencate, ma il saldo le conta già. Se il saldo non è mai tornato a zero, le voci sono tutte.
+4. A saldo zero la scheda dice l'ultimo giroconto o l'ultima restituzione, e non elenca le voci.
 
 Se qualcosa non è ancora chiaro, in alto c'è la frase «N voci ancora da chiarire: il saldo può cambiare.» Vuol dire per esempio un F24 non ancora diviso tra gli appartamenti. Con un solo appartamento la pagina dice «Servono almeno due appartamenti per avere un saldo tra conti.»
 
