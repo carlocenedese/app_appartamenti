@@ -603,8 +603,9 @@ export function markTenantSettled(
  * marked whole (0 included, M1: a main with nothing left still gets its mark), else the main gets
  * a partial mark of what is covered plus those payments. When the main and the supplementary have
  * opposite signs they net, as the statement does (R535): the kept money covers the net first (E5),
- * the credit part is marked whole and the debt part by what is covered plus that credit; a net
- * credit covered by the transfer marks both whole. A credit uses up the money transferred (D2). `left` is what
+ * the credit part is marked whole and the debt part by what is covered plus that credit. A net
+ * credit is paid by the transfer (E8, never more, D2): the debt part is marked whole, the credit
+ * part by what was paid plus that debt. A credit uses up the money transferred (D2). `left` is what
  * stays to mark, per part (signed). `undefined`: nothing to mark, or a deposit mark already on the
  * period (history included). Pure; writes nothing.
  */
@@ -652,20 +653,19 @@ export function depositMarks(
   // What the main mark declares (`partial` or whole) and what the supplementary mark adds.
   let main: { amount: number; partial: boolean } | undefined;
   let sup: number;
-  if (mixed && net > 0) {
-    // The statement nets a credit of one part against the debt of the other: the kept money
-    // covers that net (E5); the credit is marked whole, the debt part by what is covered plus it.
+  if (mixed) {
+    // The statement nets the credit of one part against the debt of the other. The kept money
+    // covers a net debt (E5); a net credit is paid by the transfer, never more (D2, E8). The part
+    // that offsets is marked whole; the other by what is covered plus what offset it.
     const covered = covers(parts.pool, net);
     const full = covered === net;
-    if (mainOwed > 0) {
-      main = full
-        ? { amount: ledger.mainRemaining, partial: false }
-        : { amount: covered - supLeft + paid, partial: true };
-      sup = supLeft;
-    } else {
-      main = { amount: ledger.mainRemaining, partial: false };
-      sup = full ? supLeft : covered - mainOwed;
-    }
+    const debtMain = mainOwed > 0;
+    const mainWhole = full || (debtMain ? net <= 0 : net > 0);
+    const supWhole = full || (debtMain ? net > 0 : net <= 0);
+    main = mainWhole
+      ? { amount: ledger.mainRemaining, partial: false }
+      : { amount: covered - supLeft + paid, partial: true };
+    sup = supWhole ? supLeft : covered - mainOwed;
   } else {
     const together = mixed && covers(parts.pool, net) === net;
     let pool: number = parts.pool;
