@@ -587,7 +587,7 @@ export async function markSettled(
   if (creditWins && input.amount !== undefined && input.amount !== s - m) {
     return {
       ok: false,
-      text: `Con un credito più grande del debito si segna solo tutto l'importo (${formatEuro((s - m) as Cents)}); per un rimborso in parte segna un pagamento.`,
+      text: `Quando il supplementare va nel verso opposto ed è grande quanto il conguaglio o di più, si segna solo tutto l'importo (${formatEuro((s - m) as Cents)}); per una parte registra un pagamento.`,
     };
   }
   const asked = creditWins ? undefined : input.amount;

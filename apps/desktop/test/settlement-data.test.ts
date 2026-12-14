@@ -768,7 +768,7 @@ describe('loadSettlementData', () => {
       const before = await operations();
       expect(await mark(uno, 500 as Cents)).toEqual({
         ok: false,
-        text: "Con un credito più grande del debito si segna solo tutto l'importo (€ 10,00); per un rimborso in parte segna un pagamento.",
+        text: "Quando il supplementare va nel verso opposto ed è grande quanto il conguaglio o di più, si segna solo tutto l'importo (€ 10,00); per una parte registra un pagamento.",
       });
       expect(await operations()).toBe(before);
       expect(await mark(uno)).toMatchObject({ ok: true, text: 'Saldo di Marco Uno segnato.' });
