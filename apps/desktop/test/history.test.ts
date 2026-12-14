@@ -179,7 +179,8 @@ describe('renderHistory', () => {
     expect(texts('.list-detail', last)[1]).toMatch(
       /^inviato il \d\d\/\d\d\/\d{4}, saldati \d di 6$/,
     );
-    expect(texts('.history-table thead th')).toHaveLength(7);
+    expect(texts('.history-table thead th')).toHaveLength(8);
+    expect(outlet.textContent).not.toContain('Affitti incassati');
     expect(outlet.textContent).toContain('non ci sono ancora');
   });
 
@@ -223,13 +224,34 @@ describe('renderHistory', () => {
     expect(word(true, settled, true)).toBe('Saldato, resta un conguaglio supplementare');
   });
 
+  it('#69: «Incassato» comes after «Inquilini», «—» without the field', async () => {
+    const [, year] = await rows();
+    const view = year?.view;
+    if (year === undefined || view === undefined) throw new Error('no view');
+    const incassato = (v: typeof view): string[] => {
+      renderHistory(outlet, {
+        kind: 'ready',
+        apartmentId: 'a',
+        rows: [{ ...year, view: v }],
+      });
+      return [texts('.history-table thead th')[3] ?? '', texts('tbody td.num')[1] ?? ''];
+    };
+    expect(incassato({ ...view, rentsCollected: 50000 as Cents })).toEqual([
+      'Incassato',
+      '€ 500,00',
+    ]);
+    const without = { ...view };
+    delete without.rentsCollected;
+    expect(incassato(without)).toEqual(['Incassato', '—']);
+  });
+
   it('says what cannot be computed with «—» and no figure', () => {
     renderHistory(outlet, {
       kind: 'ready',
       apartmentId: 'a',
       rows: [{ period: PERIODS[0] as PeriodChoice, over: true }],
     });
-    expect(texts('tbody td.num')).toEqual(['—', '—', '—', '—', '—']);
+    expect(texts('tbody td.num')).toEqual(['—', '—', '—', '—', '—', '—']);
     expect(outlet.querySelector('tbody [role=img]')?.getAttribute('aria-label')).toBe(
       'Non si può calcolare ora',
     );
@@ -362,8 +384,8 @@ describe('Storico, the bills of each period (plan 96)', () => {
     expect(outlet.querySelector<HTMLElement>('.history-bills-row')?.hidden).toBe(true);
     newer?.click();
     expect(bills).toHaveBeenCalledTimes(2);
-    // The table of the periods keeps its seven headers.
-    expect(texts('.history-table > thead th')).toHaveLength(7);
+    // The table of the periods keeps its eight headers.
+    expect(texts('.history-table > thead th')).toHaveLength(8);
   });
 
   it('never follows the row link from the toggle, with the mouse or the keyboard', async () => {
@@ -661,6 +683,7 @@ describe('Storico, «Confronta due annualità» (plan 96)', () => {
     ]);
     // Robin's figures only in Robin's column, the file's only in the file's.
     expect(line('Costi')?.[0]).toBe('—');
+    expect(line('Incassato')?.[1]).toMatch(/^€ /);
     expect(line('Importo')).toEqual(['€ 90,00', '—']);
     expect(line('Importo finale')).toEqual(['€ 91,00', '—']);
     // No sheet «Conguagli» in the file.
@@ -687,7 +710,7 @@ describe('Storico, «Confronta due annualità» (plan 96)', () => {
       'da ottobre 2025 a settembre 2026',
       'Non si può calcolare ora',
     ]);
-    for (const label of ['Costi', 'Forfait', 'Conguaglio', 'Luce', 'Internet']) {
+    for (const label of ['Incassato', 'Costi', 'Forfait', 'Conguaglio', 'Luce', 'Internet']) {
       expect(line(label)?.[0]).toBe('—');
     }
   });

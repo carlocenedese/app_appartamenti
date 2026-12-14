@@ -496,6 +496,10 @@ function provisional(f: Flat, period: PeriodChoice): SettlementView {
       return { category, amount: c(own.reduce((t, r) => t + r.amount, 0)), count: own.length };
     }),
     bills: bills.rows.length,
+    // The rents collected: the flat charge left out, as in «Affitti».
+    rentsCollected: c(
+      present.reduce((t, { p }) => t + BILLED.filter((m) => hasPaid(f, p, m)).length * p.rent, 0),
+    ),
   } as SettlementView;
 }
 
@@ -565,6 +569,13 @@ export function demoSettlement(apartmentId: string, periodLabel?: string): Settl
       { category: 'internet', amount: c(33480), count: 12 },
       { category: 'tari', amount: c(21300), count: 3 },
     ],
+    // Rent of each tenant for the months of the row, the flat charge left out.
+    rentsCollected: c(
+      rows.reduce(
+        (t, r) => t + r.months * (f.people.find((p) => p.id === r.tenantId)?.rent ?? 0),
+        0,
+      ),
+    ),
   } as SettlementView);
 }
 
