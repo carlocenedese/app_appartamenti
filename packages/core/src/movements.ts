@@ -485,6 +485,8 @@ export interface UndoRefusal {
     | 'period-closing'
     /** A closing marked the settlement with this deposit return (E7). */
     | 'deposit-marked';
+  /** `period-closing`: which of the three refusals of the closing guard (finding 9). */
+  closing?: ClosingUndoError['reason'];
   /** The kind of a blocker is absent when no record folder, or more than one, holds its id. */
   blockers?: { id: string; type?: RecordKind }[];
 }
@@ -566,7 +568,9 @@ export async function undoByHand(
     }
     if (error instanceof ClosedPeriodError) return refuse('closed-period');
     if (error instanceof ClosingUndoError) {
-      return refuse(error.reason === 'deposit-marked' ? 'deposit-marked' : 'period-closing');
+      return error.reason === 'deposit-marked'
+        ? refuse('deposit-marked')
+        : ({ ...refuse('period-closing'), closing: error.reason } as const);
     }
     if (error instanceof UnreadableRecordsError) return refuse('folder-to-check');
     throw error;

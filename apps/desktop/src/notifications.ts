@@ -391,7 +391,11 @@ export const undoWrote = (result: UndoAutomaticResult): boolean =>
   result !== 'refused-imu-f24' &&
   result !== 'refused-statement' &&
   result !== 'refused-deposit-marked' &&
-  result !== 'refused-period' &&
+  result !== 'refused-closing-changed' &&
+  result !== 'refused-closing-changed-deposit' &&
+  result !== 'refused-reopen-changed' &&
+  result !== 'refused-closing-unknown' &&
+  result !== 'refused-file-owners' &&
   result !== 'refused-period-later';
 
 export type UndoAutomaticResult =
@@ -481,7 +485,10 @@ export type UndoAutomaticResult =
   | 'undone-period-rent-mark'
   /** A newer operation is on the same closing: it goes first. */
   | 'refused-period-later'
-  | 'refused-period'
+  | 'refused-closing-changed'
+  | 'refused-closing-changed-deposit'
+  | 'refused-reopen-changed'
+  | 'refused-closing-unknown'
   /** The numbers of «Impostazioni» (plan 55). */
   | 'undone-settings'
   | 'refused-settings'
@@ -542,7 +549,13 @@ function renameOf(operation: {
   };
 }
 
-/** #31 (E6): the sentence for a `deposit.keep` undone: with the mark only if it wrote one. */
+/** What the undo of each mark of a period says; the closing has `closeUndone`. */
+const PERIOD_UNDONE: Record<string, UndoAutomaticResult> = {
+  'period.reopen': 'undone-period-reopen',
+  'period.send': 'undone-period-send',
+  'period.flat-check': 'undone-period-flat-check',
+  'period.rent-mark': 'undone-period-rent-mark',
+};
 /** A closing undone says it when it carried a deposit mark (Q1 A). */
 const closeUndone = (
   changes: readonly { after?: unknown }[],
@@ -555,6 +568,7 @@ const closeUndone = (
     ? 'undone-period-close-mark'
     : 'undone-period-close';
 
+/** #31 (E6): the sentence for a `deposit.keep` undone: with the mark only if it wrote one. */
 export const keepUndone = (
   changes: readonly { path: string }[],
 ): 'undone-keep' | 'undone-keep-mark' =>
@@ -653,10 +667,19 @@ export async function undoAutomatic(
     // The refusals of the core, each with the words of this kind of operation.
     const said = (why: UndoRefusal): UndoAutomaticResult => {
       if (PERIOD.includes(operation.kind)) {
-        if (why.reason === 'changed-since') return 'refused-period-later';
         if (why.reason === 'already-undone') return 'refused-already';
         if (why.reason === 'folder-to-check') return 'refused-folder';
-        return 'refused-period';
+        if (why.reason === 'period-closing') {
+          if (why.closing === 'closing-unknown') return 'refused-closing-unknown';
+          if (why.closing === 'reopen-changed') return 'refused-reopen-changed';
+          // A closing with a deposit mark is not freed by «Riapri»: only the later changes go.
+          return operation.kind === 'period.close' &&
+            closeUndone(operation.changes) === 'undone-period-close-mark'
+            ? 'refused-closing-changed-deposit'
+            : 'refused-closing-changed';
+        }
+        // changed-since, and what is blocked or redone: another operation comes first.
+        return 'refused-period-later';
       }
       if (why.reason === 'blocked') {
         // A classification with its rule is held by the outgoings the rule classified since:
@@ -747,9 +770,8 @@ export async function undoAutomatic(
     if (TENANT_PAYMENT.includes(operation.kind)) return 'undone-tenant-payment';
     if (operation.kind === TAKEOVER) return 'undone-takeover';
     if (operation.kind === 'period.close') return closeUndone(operation.changes);
-    if (PERIOD.includes(operation.kind)) {
-      return `undone-${operation.kind.replace('.', '-')}` as UndoAutomaticResult;
-    }
+    const periodUndone = PERIOD_UNDONE[operation.kind];
+    if (periodUndone !== undefined) return periodUndone;
     if (operation.kind === 'apartment.create') return 'undone-apartment';
     if (
       NEW_APARTMENT.includes(operation.kind) ||
@@ -974,8 +996,14 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'undone-period-rent-mark': 'Annullato: il canone non incassato non è più segnato.',
   'refused-period-later':
     'Non si può annullare: dopo è stata fatta un’altra operazione su questo conguaglio. Annulla prima quella, dalla più recente.',
-  'refused-period':
-    'Non si può annullare: i costi o i dati del periodo sono cambiati dopo, o il conguaglio ora non si calcola. Controlla i dati del periodo, poi riprova.',
+  'refused-closing-changed':
+    'Non si può annullare: i dati del periodo sono cambiati dopo la chiusura. Annulla prima in Notifiche le modifiche fatte dopo, dalla più recente, oppure riapri il conguaglio con «Riapri il conguaglio».',
+  'refused-closing-changed-deposit':
+    'Non si può annullare: i dati del periodo sono cambiati dopo la chiusura. Annulla prima in Notifiche le modifiche fatte dopo, dalla più recente.',
+  'refused-reopen-changed':
+    'Non si può annullare: i dati del periodo sono cambiati dopo la riapertura, e per questo non si richiude da qui. Annulla prima le modifiche fatte dopo, oppure chiudi di nuovo il conguaglio con «Chiudi il conguaglio».',
+  'refused-closing-unknown':
+    'Non si può annullare: il conguaglio ora non si calcola. Controlla i dati del periodo, poi riprova.',
   'undone-tax-payment': 'Annullato: l’uscita è assegnata come prima.',
   'undone-tax-payment-new': 'Annullato: l’uscita è senza assegnazione.',
   'refused-tax-payment':

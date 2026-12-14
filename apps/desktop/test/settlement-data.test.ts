@@ -23,6 +23,7 @@ import {
   recentOperations,
   renderNotifications,
   undoAutomatic,
+  undoText,
   undoToast,
 } from '../src/notifications';
 import {
@@ -417,6 +418,123 @@ describe('loadSettlementData', () => {
     expect(await undoAutomatic(store, op.id, io)).toBe('refused-deposit-marked');
     expect(await undoAutomatic(store, marked.id, io)).toBe('undone-period-close-mark');
     expect(await undoAutomatic(store, op.id, io)).toBe('undone-tenant-payment');
+  });
+
+  describe('Q1 A: a closing or a reopening undo refused after the data changed says why (review I1)', () => {
+    const query = { apartmentId: 'a1', periodLabel: '2025-26' };
+    let second = 0;
+    const tickIo = () => ({
+      ...io,
+      clock: () => `2026-11-13T10:00:${String((second += 1)).padStart(2, '0')}.000Z`,
+    });
+    const lastOf = async (kind: string) =>
+      (await readJournal(store)).operations.filter((o) => o.kind === kind).at(-1)?.id as string;
+    /** A late gas bill of the period: it moves the supplementary settlement. */
+    const lateBill = () => {
+      put('bill', {
+        id: 'b2',
+        apartmentId: 'a1',
+        category: 'gas',
+        supplier: 'Fornitore Gas',
+        periodStart: '2026-05-01',
+        periodEnd: '2026-05-31',
+        dueDate: '2026-06-10',
+        amount: 4000,
+        includedInConguaglio: true,
+        sharedWithTenants: true,
+        fileHash: 'hash-b2',
+        filePath: 'Appartamento Uno/Bollette/b2.pdf',
+      });
+      put('match', {
+        id: 'm2',
+        itemType: 'bill',
+        itemId: 'b2',
+        transactionId: 'tx-2',
+        transactionDate: '2026-06-12',
+        amount: 4000,
+        part: 'amount',
+        confirmed: true,
+        by: 'manual',
+      });
+    };
+
+    it('closing-changed: the way out is to undo the later changes, or «Riapri»', async () => {
+      second = 0;
+      const t = tickIo();
+      await closeSettlement(t, query);
+      lateBill();
+      expect(await undoAutomatic(store, await lastOf('period.close'), t)).toBe(
+        'refused-closing-changed',
+      );
+      expect(undoText('refused-closing-changed')).toContain('«Riapri il conguaglio»');
+    });
+
+    it('closing-changed with a deposit mark: «Riapri» is not offered, it would loop', async () => {
+      second = 0;
+      const t = tickIo();
+      await closeSettlement(t, query);
+      const path = recordPath('periodClose', 'chiusura-a1-2025-26');
+      const close = (await store.readJson(path)) as { rev: number };
+      await commitChange(
+        store,
+        {
+          profileId: 'u-1',
+          kind: 'period.close',
+          summary: 'Chiusura',
+          changes: [
+            {
+              path,
+              before: close,
+              after: {
+                ...close,
+                rev: close.rev + 1,
+                settled: [
+                  { tenantId: 't1', on: '2026-10-05', deposit: true, amount: 1000, partial: true },
+                ],
+              },
+            },
+          ],
+        },
+        () => '2026-11-14T10:00:00.000Z',
+        io.newId,
+      );
+      lateBill();
+      expect(await undoAutomatic(store, await lastOf('period.close'), t)).toBe(
+        'refused-closing-changed-deposit',
+      );
+      expect(undoText('refused-closing-changed-deposit')).not.toContain('Riapri');
+    });
+
+    it('reopen-changed: the way out is «Chiudi il conguaglio»', async () => {
+      second = 0;
+      const t = tickIo();
+      await closeSettlement(t, query);
+      await reopenSettlement(t, { ...query, reason: 'Prova', on: TODAY });
+      lateBill();
+      expect(await undoAutomatic(store, await lastOf('period.reopen'), t)).toBe(
+        'refused-reopen-changed',
+      );
+      expect(undoText('refused-reopen-changed')).toContain('«Chiudi il conguaglio»');
+    });
+
+    it('closing-unknown: the settlement cannot be computed now', async () => {
+      second = 0;
+      const t = tickIo();
+      await closeSettlement(t, query);
+      // A second contract gives the period other dates: the core cannot compute it.
+      put('contract', {
+        id: 'c2',
+        apartmentId: 'a1',
+        type: 'altro',
+        start: '2025-11',
+        end: '2026-09',
+        settlement: 'intero-contratto',
+      });
+      expect(await undoAutomatic(store, await lastOf('period.close'), t)).toBe(
+        'refused-closing-unknown',
+      );
+      expect(undoText('refused-closing-unknown')).toContain('Controlla i dati del periodo');
+    });
   });
 
   it('review I3: «Annulla» is off in Notifiche for what a closing counted, with its line', async () => {
