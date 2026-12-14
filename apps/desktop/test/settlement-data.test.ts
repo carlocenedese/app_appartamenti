@@ -265,6 +265,62 @@ describe('loadSettlementData', () => {
     expect(await store.readJson(recordPath('payment', payment.id))).toEqual(payment);
   });
 
+  it('E7: the return a closing marked from is not taken back, with its own sentence', async () => {
+    const payment = {
+      id: 'pay-tx-9-1',
+      v: 1,
+      rev: 1,
+      apartmentId: 'a1',
+      tenantId: 't1',
+      date: '2026-10-05',
+      amount: -1000,
+      confirmed: true,
+      kind: 'caparra',
+      forMonth: '2026-09',
+      source: 'manual',
+    };
+    const op = await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'outgoing.tenant',
+        summary: 'Uscita',
+        changes: [{ path: recordPath('payment', payment.id), before: undefined, after: payment }],
+      },
+      io.clock,
+      io.newId,
+    );
+    const query = { apartmentId: 'a1', periodLabel: '2025-26' };
+    await closePeriod(store, query, 'u-1', () => '2026-11-14T10:00:00.000Z', io.newId);
+    const path = recordPath('periodClose', 'chiusura-a1-2025-26');
+    const close = (await store.readJson(path)) as { rev: number };
+    // What the closing writes when the deposit covers part of the settlement (E7).
+    await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'period.close',
+        summary: 'Chiusura',
+        changes: [
+          {
+            path,
+            before: close,
+            after: {
+              ...close,
+              rev: close.rev + 1,
+              settled: [
+                { tenantId: 't1', on: '2026-10-05', deposit: true, amount: 1000, partial: true },
+              ],
+            },
+          },
+        ],
+      },
+      () => '2026-11-15T10:00:00.000Z',
+      io.newId,
+    );
+    expect(await undoAutomatic(store, op.id, io)).toBe('refused-deposit-marked');
+  });
+
   it('review I3: «Annulla» is off in Notifiche for what a closing counted, with its line', async () => {
     const payment = (id: string) => ({
       id,

@@ -482,7 +482,9 @@ export interface UndoRefusal {
     /** It would change what a closed period counted (F5). */
     | 'closed-period'
     /** It would close a period without a new snapshot (finding 9). */
-    | 'period-closing';
+    | 'period-closing'
+    /** A closing marked the settlement with this deposit return (E7). */
+    | 'deposit-marked';
   /** The kind of a blocker is absent when no record folder, or more than one, holds its id. */
   blockers?: { id: string; type?: RecordKind }[];
 }
@@ -563,7 +565,9 @@ export async function undoByHand(
       );
     }
     if (error instanceof ClosedPeriodError) return refuse('closed-period');
-    if (error instanceof ClosingUndoError) return refuse('period-closing');
+    if (error instanceof ClosingUndoError) {
+      return refuse(error.reason === 'deposit-marked' ? 'deposit-marked' : 'period-closing');
+    }
     if (error instanceof UnreadableRecordsError) return refuse('folder-to-check');
     throw error;
   }

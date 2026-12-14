@@ -93,7 +93,7 @@ export class ClosingUndoError extends Error {
         ? `Il conguaglio del periodo ${periodLabel} dell'appartamento ${apartmentId} ora non si ` +
             'calcola: correggere prima i dati del periodo.'
         : reason === 'deposit-marked'
-          ? 'La caparra ha già segnato il conguaglio alla chiusura: annulla prima la chiusura o riapri il periodo.'
+          ? 'La caparra ha già segnato il conguaglio alla chiusura: questa restituzione non si annulla più.'
           : `Il periodo ${periodLabel} dell'appartamento ${apartmentId} è cambiato dopo la ` +
             (reason === 'reopen-changed'
               ? 'riapertura: chiuderlo di nuovo con «chiudi-periodo».'

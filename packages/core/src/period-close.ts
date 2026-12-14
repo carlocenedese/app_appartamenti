@@ -23,7 +23,7 @@ import { rentCredits } from './income';
 import { loadRentExcesses } from './income-store';
 import { inSettlement } from './excel';
 import type { ExcelInput } from './excel';
-import { commitChange, operationsInForce, readJournal, writesBlocked } from './journal';
+import { commitChange, operationsInForce, writesBlocked } from './journal';
 import type { Operation } from './journal';
 import { BankTransactionSchema, PaymentSchema, PeriodCloseSchema, SupplySchema } from './model';
 import type { PeriodClose, Payment } from './model';
@@ -559,13 +559,19 @@ async function withDepositMarks(
  * closing marked (E7): the closing, not the return, wrote that mark. The undo of the closing
  * itself, or of a return whose mark is in its own operation, passes. Called by `undoOperation`.
  */
-export async function refuseDepositUndo(store: Store, toUndo: readonly Operation[]): Promise<void> {
+export function refuseDepositUndo(
+  toUndo: readonly Operation[],
+  journal: readonly Operation[],
+): void {
   const returns = toUndo.filter((o) => o.kind === 'outgoing.tenant' || o.kind === 'deposit.keep');
   if (returns.length === 0) return;
   const going = new Set(toUndo.map((o) => o.id));
-  const closings = operationsInForce((await readJournal(store)).operations).filter(
-    (o) => o.kind === 'period.close' && !going.has(o.id),
-  );
+  const inForce = new Set(operationsInForce(journal).map((o) => o.id));
+  // Only a closing written after the return can have marked from it.
+  const closingsAfter = (returned: Operation) =>
+    journal
+      .slice(journal.findIndex((o) => o.id === returned.id) + 1)
+      .filter((o) => o.kind === 'period.close' && inForce.has(o.id) && !going.has(o.id));
   const marked = (c: PeriodClose | undefined, tenantId: string) =>
     [c, ...(c?.history ?? [])].some((x) =>
       [...(x?.settled ?? []), ...(x?.supplementarySettled ?? [])].some(
@@ -576,7 +582,7 @@ export async function refuseDepositUndo(store: Store, toUndo: readonly Operation
     for (const change of operation.changes) {
       const payment = PaymentSchema.safeParse(change.after);
       if (!payment.success || payment.data.kind !== 'caparra' || payment.data.amount > 0) continue;
-      for (const closing of closings) {
+      for (const closing of closingsAfter(operation)) {
         const c = closing.changes[0];
         const after = PeriodCloseSchema.safeParse(c?.after);
         if (!after.success || after.data.apartmentId !== payment.data.apartmentId) continue;

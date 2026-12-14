@@ -4,6 +4,7 @@
 // apartment, flat charge 30,00 a month (360,00 a year), deposit 500,00.
 import { describe, expect, it } from 'vitest';
 import {
+  LegalRateSchema,
   PaymentSchema,
   PeriodCloseSchema,
   TenancySchema,
@@ -1939,7 +1940,7 @@ describe('#31: «Caparra trattenuta» records the return at 0 and the mark (E6, 
 });
 
 describe('#31: the returned deposit marks the settlement at the closing (E7, Task 7)', () => {
-  const give = async (store: MemoryStore, id: string, amount: number) => {
+  const give = async (store: MemoryStore, id: string, amount: number, when = later) => {
     await put(store, 'transaction', {
       id,
       v: 1,
@@ -1961,10 +1962,12 @@ describe('#31: the returned deposit marks the settlement at the closing (E7, Tas
         forMonth: yearMonth('2026-08'),
       },
       'p1',
-      later,
+      when,
       ids(`o-${id}`),
     );
   };
+  // The journal orders by time: the closing comes after the first return, before the later one.
+  const afterwards = () => '2027-05-03T09:00:00.000Z';
   const open = async (debt: number) => {
     const store = await setUp('2026-08', debt, '2026-09', false);
     await put(store, 'account', {
@@ -1978,7 +1981,7 @@ describe('#31: the returned deposit marks the settlement at the closing (E7, Tas
     return store;
   };
   const close = (store: MemoryStore, tag = 'cl') =>
-    closePeriod(store, QUERY, 'p1', later, ids(tag));
+    closePeriod(store, QUERY, 'p1', afterwards, ids(tag));
   const closeOf = async (store: MemoryStore) =>
     (await loadAll(store, 'periodClose', PeriodCloseSchema)).records[0] as PeriodClose;
   const keep = (store: MemoryStore) =>
@@ -2113,5 +2116,48 @@ describe('#31: the returned deposit marks the settlement at the closing (E7, Tas
     const freeKept = await keep(free);
     if (freeKept.status !== 'kept') throw new Error('refused');
     await undoOperation(free, freeKept.operationId, 'p1', later, ids('uf'));
+  });
+
+  it('a return made after the closing is undone: only the return the closing marked from is refused (probe C)', async () => {
+    const store = await open(55000);
+    const first = await give(store, 'x', -100);
+    if (first.status !== 'confirmed') throw new Error('refused');
+    expect(await close(store)).toMatchObject({ depositSettled: ['t-a'] });
+    const second = await give(store, 'y', -20000, () => '2027-05-04T09:00:00.000Z');
+    if (second.status !== 'confirmed') throw new Error('refused');
+    expect(second.settlement).toBeUndefined();
+    await undoOperation(store, second.operationId, 'p1', later, ids('u2'));
+    await expect(
+      undoOperation(store, first.operationId, 'p1', later, ids('u1')),
+    ).rejects.toMatchObject({ reason: 'deposit-marked' });
+  });
+
+  it('a statement that cannot be computed at the closing: no mark, the closing succeeds', async () => {
+    const store = await open(55000);
+    await give(store, 'x', -100);
+    // No legal rate: the interest of the statement cannot be computed.
+    for (const r of (await loadAll(store, 'legalRate', LegalRateSchema)).records) {
+      await commitChange(
+        store,
+        {
+          profileId: 'p1',
+          kind: 'test.seed',
+          summary: 'x',
+          changes: [
+            {
+              path: recordPath('legalRate', r.id),
+              before: r,
+              after: { ...r, rev: r.rev + 1, deleted: true },
+            },
+          ],
+        },
+        clock,
+        ids(`norate-${r.id}`),
+      );
+    }
+    const result = await close(store);
+    expect(result.status).toBe('closed');
+    expect(result.status === 'closed' && result.depositSettled).toBeUndefined();
+    expect((await closeOf(store)).settled).toBeUndefined();
   });
 });

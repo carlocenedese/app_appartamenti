@@ -454,6 +454,8 @@ export type UndoAutomaticResult =
   | 'undone-keep'
   | 'undone-keep-mark'
   | 'refused-tenant-payment'
+  /** E7: the closing marked the settlement with this return. */
+  | 'refused-deposit-marked'
   /** The numbers of «Impostazioni» (plan 55). */
   | 'undone-settings'
   | 'refused-settings'
@@ -625,6 +627,9 @@ export async function undoAutomatic(
             : all('tenantRecovery')
               ? 'refused-class-recovery'
               : 'refused-class';
+      }
+      if (why.reason === 'deposit-marked' && TENANT_PAYMENT.includes(operation.kind)) {
+        return 'refused-deposit-marked';
       }
       // A payment of a closed period is undone only once the period is open again (F5); for the
       // other kinds a closed period is no refusal of theirs, and the page says it failed.
@@ -910,6 +915,8 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Annullato: la caparra non risulta più trattenuta, e il saldo segnato con lei è tolto.',
   'refused-tenant-payment':
     'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso (prima va riaperto), o la cartella va controllata.',
+  'refused-deposit-marked':
+    'La caparra ha già segnato il conguaglio alla chiusura: questa restituzione non si annulla più.',
   'undone-tax-payment': 'Annullato: l’uscita è assegnata come prima.',
   'undone-tax-payment-new': 'Annullato: l’uscita è senza assegnazione.',
   'refused-tax-payment':
