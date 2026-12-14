@@ -139,38 +139,39 @@ export function taxesView(input: {
       .map((id) => ({ id, name: name(id) }))
       .sort((a, b) => a.name.localeCompare(b.name, 'it')),
     totals: taxTotals(table.rows),
-    rows: table.rows.map((row): TaxLine => ({
-      voce: row.voce,
-      state: row.state,
-      reasons: row.reasons,
-      ...(row.estimate === undefined ? {} : { estimate: row.estimate }),
-      ...(row.estimate === undefined || sourceOf(table, row.voce) === undefined
-        ? {}
-        : { source: sourceOf(table, row.voce) }),
-      ...(row.paid === undefined ? {} : { paid: row.paid }),
-      ...(row.expected === undefined ? {} : { expected: row.expected }),
-      ...(row.difference === undefined ? {} : { difference: row.difference }),
-      ...(row.annualDifference === undefined ? {} : { annualDifference: row.annualDifference }),
-      ...(row.discrepancyCauses === undefined ? {} : { causes: row.discrepancyCauses }),
-      ...(row.confirmationNote === undefined ? {} : { note: row.confirmationNote }),
-      proposals: (row.cedolareProposals ?? [])
-        .map((p) => ({
-          apartmentId: p.apartmentId,
-          apartment: name(p.apartmentId),
-          amount: p.amount,
-        }))
-        .sort((a, b) => a.apartment.localeCompare(b.apartment, 'it')),
-      estimates: Object.fromEntries(
-        input.estimates
-          .filter(
-            (e) =>
-              e.year === input.year &&
-              e.voce === row.voce &&
-              table.apartmentIds.includes(e.apartmentId),
-          )
-          .map((e) => [e.apartmentId, e.amount]),
-      ),
-    })),
+    rows: table.rows.map((row): TaxLine => {
+      const source = row.estimate === undefined ? undefined : sourceOf(table, row.voce);
+      return {
+        voce: row.voce,
+        state: row.state,
+        reasons: row.reasons,
+        ...(row.estimate === undefined ? {} : { estimate: row.estimate }),
+        ...(source === undefined ? {} : { source }),
+        ...(row.paid === undefined ? {} : { paid: row.paid }),
+        ...(row.expected === undefined ? {} : { expected: row.expected }),
+        ...(row.difference === undefined ? {} : { difference: row.difference }),
+        ...(row.annualDifference === undefined ? {} : { annualDifference: row.annualDifference }),
+        ...(row.discrepancyCauses === undefined ? {} : { causes: row.discrepancyCauses }),
+        ...(row.confirmationNote === undefined ? {} : { note: row.confirmationNote }),
+        proposals: (row.cedolareProposals ?? [])
+          .map((p) => ({
+            apartmentId: p.apartmentId,
+            apartment: name(p.apartmentId),
+            amount: p.amount,
+          }))
+          .sort((a, b) => a.apartment.localeCompare(b.apartment, 'it')),
+        estimates: Object.fromEntries(
+          input.estimates
+            .filter(
+              (e) =>
+                e.year === input.year &&
+                e.voce === row.voce &&
+                table.apartmentIds.includes(e.apartmentId),
+            )
+            .map((e) => [e.apartmentId, e.amount]),
+        ),
+      };
+    }),
     noEstimates: table.startOfYear !== undefined,
     canCopy: table.startOfYear?.canCopy === true,
     copyFrom: input.estimates.some(

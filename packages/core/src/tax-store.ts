@@ -67,17 +67,15 @@ export function estimateSources(
   estimates: readonly TaxEstimate[],
 ): Map<string, EstimateSource> {
   const sources = new Map<string, EstimateSource>();
-  const inForce = operationsInForce(operations);
-  for (const { id } of estimates) {
-    const path = recordPath('taxEstimate', id);
-    let top = 0;
-    for (const operation of inForce) {
-      for (const change of operation.changes) {
-        const rev = change.path === path ? TaxEstimateSchema.safeParse(change.after) : undefined;
-        if (rev?.success === true && rev.data.rev > top) {
-          top = rev.data.rev;
-          sources.set(id, operation.kind === 'tax.copy' ? 'copied' : 'typed');
-        }
+  const top = new Map<string, number>();
+  const idOf = new Map(estimates.map((e) => [recordPath('taxEstimate', e.id), e.id]));
+  for (const operation of operationsInForce(operations)) {
+    for (const change of operation.changes) {
+      const id = idOf.get(change.path);
+      const rev = id === undefined ? undefined : TaxEstimateSchema.safeParse(change.after);
+      if (id !== undefined && rev?.success === true && rev.data.rev > (top.get(id) ?? 0)) {
+        top.set(id, rev.data.rev);
+        sources.set(id, operation.kind === 'tax.copy' ? 'copied' : 'typed');
       }
     }
   }
