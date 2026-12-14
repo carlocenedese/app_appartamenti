@@ -881,6 +881,59 @@ describe('deposit statement and closed periods (B4, F10)', () => {
     });
   });
 
+  it('#29 D5 = A: the due drops after a partial mark: the main stays open with the rest to give back', async () => {
+    const store = await reclosed();
+    const row = async () => {
+      const c = await loadPeriodClosing(store, QUERY, isoDate('2026-12-10'));
+      if (!('tenants' in c)) throw new Error(c.status);
+      return { t: c.tenants[0], unsettled: c.unsettled };
+    };
+    expect((await row()).t).toMatchObject({ mainRemaining: 3000, mainMarked: 0 });
+    await markTenantSettled(
+      store,
+      { ...QUERY, tenantId: 't-a', on: '2026-12-01', amount: 2000 as never },
+      'p1',
+      later,
+      ids('p'),
+    );
+    expect((await row()).t).toMatchObject({ mainRemaining: 1000, mainMarked: 2000 });
+    await paysLate(store);
+    const after = await row();
+    expect(after.t).toMatchObject({ mainRemaining: -2000, mainMarked: 2000 });
+    expect(after.unsettled).toEqual(['t-a']);
+    // Marked: the 20,00 to give back are settled and the period is saldato.
+    await markTenantSettled(
+      store,
+      { ...QUERY, tenantId: 't-a', on: '2026-12-02' },
+      'p1',
+      later,
+      ids('q'),
+    );
+    expect((await row()).unsettled).toEqual([]);
+  });
+
+  it('#29 D4 = A: a partial mark counts as «già versato»: the conguaglio payments stop being subtracted', async () => {
+    const store = await setUp('2026-08', 55000, '2026-09');
+    await put(
+      store,
+      'payment',
+      payment('t-a', '2026-09', 30000, { kind: 'conguaglio', date: isoDate('2026-11-15') }),
+      later,
+    );
+    const before = await statement(store);
+    expect(before.map((l) => l.label)).toContain('Conguaglio già versato');
+    await markTenantSettled(
+      store,
+      { ...QUERY, tenantId: 't-a', on: '2026-12-01', amount: 30000 as never },
+      'p1',
+      later,
+      ids('p'),
+    );
+    const after = await statement(store);
+    expect(after).toContainEqual({ label: 'Conguaglio bollette', amount: -25000 });
+    expect(after.map((l) => l.label)).not.toContain('Conguaglio già versato');
+  });
+
   it('D: a supplementary marked settled is not withheld; a later difference is', async () => {
     const store = await setUp('2026-08', 0, '2026-09');
     const late = bill('b-tardiva', '2026-07-01', '2026-07-31', 1200, {

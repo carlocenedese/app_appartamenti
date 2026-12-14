@@ -601,7 +601,7 @@ async function closedPeriodLines(
     const left = cents(balance.mainRemaining - balance.fniLeft);
     if (label === input.exitLabel) {
       const paid =
-        balance.status !== 'da-saldare' || marked
+        balance.status !== 'da-saldare' || balance.mainMarked !== 0 || marked
           ? 0
           : loaded.input.payments
               .filter(
