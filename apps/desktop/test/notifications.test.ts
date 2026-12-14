@@ -160,6 +160,44 @@ describe('renderNotifications', () => {
     outlet.remove();
   });
 
+  it('Q1 A: says what the undo of a closing, a reopening and a mark did, and why one was refused (R538)', async () => {
+    document.body.append(outlet);
+    for (const [result, text] of [
+      ['undone-period-close', 'Annullato: il conguaglio è di nuovo provvisorio.'],
+      [
+        'undone-period-close-mark',
+        'Annullato: il conguaglio è di nuovo provvisorio; il saldo segnato con la caparra è tolto.',
+      ],
+      ['undone-period-reopen', 'Annullato: il periodo è di nuovo chiuso.'],
+      ['undone-period-send', 'Annullato: il conguaglio risulta di nuovo da inviare.'],
+      ['undone-period-flat-check', 'Annullato: il forfait da verificare è di nuovo da verificare.'],
+      ['undone-period-rent-mark', 'Annullato: il canone non incassato non è più segnato.'],
+    ] as const) {
+      render([op({ undoable: true, summary: 'Chiusura' })], Promise.resolve(result));
+      expect(undoButton()?.getAttribute('aria-label')).toBe('Annulla: Chiusura');
+      undoButton()?.click();
+      await flush();
+      expect(toast).toHaveBeenCalledWith(text);
+    }
+    for (const [result, text] of [
+      [
+        'refused-period-later',
+        'Non si può annullare: dopo è stata fatta un’altra operazione su questo conguaglio. Annulla prima quella, dalla più recente.',
+      ],
+      [
+        'refused-deposit-marked',
+        'La caparra ha già segnato il conguaglio alla chiusura: annulla prima in Notifiche la chiusura e quello che è venuto dopo, poi la restituzione.',
+      ],
+    ] as const) {
+      render([op({ undoable: true })], Promise.resolve(result));
+      undoButton()?.click();
+      await flush();
+      expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(text);
+      expect(undoButton()?.disabled).toBe(false);
+    }
+    outlet.remove();
+  });
+
   it('cancels the payments of an automatic run, and says when only some or none could be', async () => {
     document.body.append(outlet);
     render([op({ automatic: true, undoable: true })], Promise.resolve('partial-run'));

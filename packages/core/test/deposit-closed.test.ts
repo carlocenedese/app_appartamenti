@@ -2131,6 +2131,29 @@ describe('#31: the returned deposit marks the settlement at the closing (E7, Tas
     await undoOperation(free, freeKept.operationId, 'p1', later, ids('uf'));
   });
 
+  it('Q1 A: the closing and what came after it are undone newest first, then the return', async () => {
+    const store = await open(55000);
+    const sent = await give(store, 'x', -100);
+    if (sent.status !== 'confirmed') throw new Error('refused');
+    const result = await close(store);
+    if (result.status !== 'closed') throw new Error('refused');
+    const mark = await markPeriodSent(store, { ...QUERY, on: '2026-12-02' }, 'p1', later, ids('s'));
+    if (mark.status !== 'saved') throw new Error('refused');
+    await expect(
+      undoOperation(store, sent.operationId, 'p1', later, ids('u1')),
+    ).rejects.toMatchObject({ reason: 'deposit-marked' });
+    await expect(
+      undoOperation(store, result.operationId, 'p1', later, ids('u2')),
+    ).rejects.toMatchObject({ reason: 'has-dependents' });
+    await undoOperation(store, mark.operationId, 'p1', later, ids('u3'));
+    await undoOperation(store, result.operationId, 'p1', later, ids('u4'));
+    await undoOperation(store, sent.operationId, 'p1', later, ids('u5'));
+    expect((await loadAll(store, 'periodClose', PeriodCloseSchema)).records).toHaveLength(0);
+    expect(
+      (await loadAll(store, 'payment', PaymentSchema)).records.some((p) => p.id.includes('x')),
+    ).toBe(false);
+  });
+
   it('a return made after the closing is undone: only the return the closing marked from is refused (probe C)', async () => {
     const store = await open(55000);
     const first = await give(store, 'x', -100);

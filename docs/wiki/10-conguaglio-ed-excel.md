@@ -87,6 +87,8 @@ Quando serve: un dato è sbagliato, o una bolletta è cambiata, e il periodo è 
 
 Cosa succede dopo: il messaggio dice «Conguaglio riaperto: il calcolo è di nuovo provvisorio.». I dati si possono cambiare di nuovo. La chiusura di prima resta nello storico, con i segni di invio e di saldo. Quando chiudi di nuovo, Robin fissa un calcolo nuovo. Un periodo riaperto compare nello Storico come «Riaperto, da chiudere di nuovo».
 
+Una chiusura si toglie anche con «Annulla» in Notifiche, se dopo non è cambiato niente: il conguaglio torna provvisorio. Prima si annullano le operazioni venute dopo (per esempio «Segna inviato»), dalla più recente.
+
 ## Il conguaglio supplementare
 
 Quando serve: dopo la chiusura arriva una bolletta tardiva o cambia un costo.

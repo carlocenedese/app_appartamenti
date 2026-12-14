@@ -321,6 +321,104 @@ describe('loadSettlementData', () => {
     expect(await undoAutomatic(store, op.id, io)).toBe('refused-deposit-marked');
   });
 
+  it('Q1 A: the closing, the sending and the reopening are undone from Notifiche, newest first', async () => {
+    const query = { apartmentId: 'a1', periodLabel: '2025-26' };
+    let second = 0;
+    const tickIo = {
+      ...io,
+      clock: () => `2026-11-13T10:00:${String((second += 1)).padStart(2, '0')}.000Z`,
+    };
+    expect((await closeSettlement(tickIo, query)).ok).toBe(true);
+    expect((await markSent(tickIo, { ...query, on: TODAY })).ok).toBe(true);
+    const rows = async () => (await recentOperations(store)).filter((o) => o.undoable);
+    const byKind = async (kind: string) => {
+      const { operations } = await readJournal(store);
+      return operations.filter((o) => o.kind === kind).at(-1)?.id as string;
+    };
+    expect((await rows()).map((o) => o.summary)).toEqual(
+      expect.arrayContaining(['Conguaglio segnato come inviato.']),
+    );
+    const closeId = await byKind('period.close');
+    const sendId = await byKind('period.send');
+    expect((await rows()).map((o) => o.id)).toEqual(expect.arrayContaining([closeId, sendId]));
+    // A newer operation on the same file: it goes first, no cascade.
+    expect(await undoAutomatic(store, closeId, tickIo)).toBe('refused-period-later');
+    expect(await undoAutomatic(store, sendId, tickIo)).toBe('undone-period-send');
+    expect(await undoAutomatic(store, closeId, tickIo)).toBe('undone-period-close');
+    expect((await load('2025-26')).view.step).toEqual({ state: 'provisional' });
+    // A reopening is undone too: the period is closed again.
+    expect((await closeSettlement(tickIo, query)).ok).toBe(true);
+    expect((await reopenSettlement(tickIo, { ...query, reason: 'Prova', on: TODAY })).ok).toBe(
+      true,
+    );
+    const reopenId = await byKind('period.reopen');
+    expect((await rows()).map((o) => o.id)).toContain(reopenId);
+    expect(await undoAutomatic(store, reopenId, tickIo)).toBe('undone-period-reopen');
+    expect((await load('2025-26')).view.step.state).toBe('closed');
+  });
+
+  it('Q1 A: undoing the closing takes the deposit mark with it, then the return goes back', async () => {
+    const payment = {
+      id: 'pay-tx-9-1',
+      v: 1,
+      rev: 1,
+      apartmentId: 'a1',
+      tenantId: 't1',
+      date: '2026-10-05',
+      amount: -1000,
+      confirmed: true,
+      kind: 'caparra',
+      forMonth: '2026-09',
+      source: 'manual',
+    };
+    const op = await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'outgoing.tenant',
+        summary: 'Uscita',
+        changes: [{ path: recordPath('payment', payment.id), before: undefined, after: payment }],
+      },
+      io.clock,
+      io.newId,
+    );
+    await closePeriod(
+      store,
+      { apartmentId: 'a1', periodLabel: '2025-26' },
+      'u-1',
+      () => '2026-11-14T10:00:00.000Z',
+      io.newId,
+    );
+    const path = recordPath('periodClose', 'chiusura-a1-2025-26');
+    const close = (await store.readJson(path)) as { rev: number };
+    const marked = await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'period.close',
+        summary: 'Chiusura',
+        changes: [
+          {
+            path,
+            before: close,
+            after: {
+              ...close,
+              rev: close.rev + 1,
+              settled: [
+                { tenantId: 't1', on: '2026-10-05', deposit: true, amount: 1000, partial: true },
+              ],
+            },
+          },
+        ],
+      },
+      () => '2026-11-15T10:00:00.000Z',
+      io.newId,
+    );
+    expect(await undoAutomatic(store, op.id, io)).toBe('refused-deposit-marked');
+    expect(await undoAutomatic(store, marked.id, io)).toBe('undone-period-close-mark');
+    expect(await undoAutomatic(store, op.id, io)).toBe('undone-tenant-payment');
+  });
+
   it('review I3: «Annulla» is off in Notifiche for what a closing counted, with its line', async () => {
     const payment = (id: string) => ({
       id,
@@ -802,6 +900,76 @@ describe('loadSettlementData', () => {
         const uno = rowOf((await load('2025-26')).view, 't1');
         expect(await mark(uno)).toMatchObject({ ok: true, text: 'Saldo di Marco Uno segnato.' });
         expect(rowOf((await load('2025-26')).view, 't1').settle).toBeUndefined();
+      });
+
+      /** Anna leaves with a credit: the deposit returned, a January bill after the closing. */
+      const creditAndDebt = async (bill: number) => {
+        await close();
+        put('payment', {
+          id: 'pd1',
+          apartmentId: 'a1',
+          tenantId: 't2',
+          date: '2026-10-20',
+          amount: -60000,
+          confirmed: true,
+          kind: 'caparra',
+          forMonth: '2026-03',
+          source: 'csv',
+        });
+        put('bill', {
+          id: 'b9',
+          apartmentId: 'a1',
+          category: 'gas',
+          supplier: 'Fornitore Gas',
+          periodStart: '2026-01-01',
+          periodEnd: '2026-01-31',
+          dueDate: '2026-02-10',
+          amount: bill,
+          includedInConguaglio: true,
+          sharedWithTenants: true,
+          fileHash: 'hash-b9',
+          filePath: 'Appartamento Uno/Bollette/b9.pdf',
+        });
+        put('match', {
+          id: 'm9',
+          itemType: 'bill',
+          itemId: 'b9',
+          transactionId: 'tx-9',
+          transactionDate: '2026-02-12',
+          amount: bill,
+          part: 'amount',
+          confirmed: true,
+          by: 'manual',
+        });
+        return rowOf((await load('2025-26')).view, 't2');
+      };
+
+      it('row 5: a negative main and a positive supplementary, the partial reduces the net', async () => {
+        const anna = await creditAndDebt(20000);
+        expect(anna.settle).toEqual({ main: -3000, supplementary: 10000 });
+        const out = await mark(anna, 5000 as Cents);
+        expect(out).toMatchObject({
+          ok: true,
+          text: 'Saldo parziale di Anna Due segnato: resta da segnare € 20,00.',
+        });
+        // The main (the smaller) is marked whole, the supplementary by 50,00 plus 30,00.
+        expect(rowOf((await load('2025-26')).view, 't2').settle).toMatchObject({
+          main: 0,
+          supplementary: 2000,
+        });
+      });
+
+      it('N = 0, the parts cancel: the whole is marked with no amount, an amount is refused', async () => {
+        const anna = await creditAndDebt(6000);
+        expect(anna.settle).toEqual({ main: -3000, supplementary: 3000 });
+        const before = await operations();
+        expect(await mark(anna, 100 as Cents)).toEqual({
+          ok: false,
+          text: "L'importo è più di quanto resta (€ 0,00): un pagamento in più si registra come pagamento, non come saldo.",
+        });
+        expect(await operations()).toBe(before);
+        expect(await mark(anna)).toMatchObject({ ok: true, text: 'Saldo di Anna Due segnato.' });
+        expect(rowOf((await load('2025-26')).view, 't2').settle).toBeUndefined();
       });
 
       it('undoes a partial mark on opposite signs, both entries with one «Annulla»', async () => {

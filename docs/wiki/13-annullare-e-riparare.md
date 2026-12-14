@@ -28,7 +28,7 @@ Cosa succede dopo: un messaggio dice che cosa è tornato com'era. Per esempio:
 
 Robin non toglie mai i file. Dopo un annullo i file creati (copie di PDF, un estratto copiato in `Riservato_proprietari`, le cartelle di un appartamento) restano dove sono: toglili tu se non servono.
 
-Se una riga non ha il pulsante «Annulla», quella cosa non si annulla da qui. Una chiusura o una riapertura del conguaglio non si annullano da Notifiche: si riapre con «Riapri il conguaglio» (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md)).
+Se una riga non ha il pulsante «Annulla», quella cosa non si annulla da qui. La chiusura, la riapertura, «Segna inviato» e i segni del periodo si annullano da Notifiche, dalla più recente, se dopo non è cambiato niente: altrimenti Robin dice di annullare prima quello che è venuto dopo. Una chiusura si toglie anche con «Riapri il conguaglio» (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md)).
 
 ## Quando Robin rifiuta di annullare
 
