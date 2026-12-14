@@ -40,7 +40,7 @@ E8 preso alla lettera (trattenute prima) dà nell'esempio di E5 500 + 2 − 30 �
 
 ## Domande per user1 prima di partire
 
-**Risposte di user1 del 14 dicembre 2026: D1–D5 tutte A** (il consiglio di ogni domanda). I task che aspettavano partono con l'opzione A.
+**Risposte di user1 del 14 dicembre 2026: tutte il consiglio di ogni domanda** (D1 A, D2 A, D3 B «uscita e poi il suo supplementare», D4 A, D5 A). I task che aspettavano partono con l'opzione A.
 
 **D1 (#31) Debito dell'inquilino: E5 ed E8 insieme.** Tre casi, conguaglio € 550, interessi € 2, «Zanzariera» € 30.
 1. Caparra € 500, nessun bonifico (il tuo esempio di E5).
