@@ -73,7 +73,7 @@ La pagina confronta, per ogni contribuente e per un anno, la stima di inizio ann
 
 In alto scegli l'«Anno». Se i contribuenti sono più d'uno, scegli il «Contribuente»: sotto compaiono i suoi appartamenti. Il pulsante principale è «Esporta per il commercialista».
 
-La tabella ha una riga per voce: «Cedolare secca», «IMU», «Imposta di registro e proroghe», «TARI», «Condominio, quota proprietario». Le colonne sono «Voce», «Stima di inizio anno», «Pagato finora», «Ancora previsto», «Differenza» e «Stato». La differenza si legge così: pagato più ancora previsto, meno la stima. Sotto le righe c'è la riga **Totale**: somma, colonna per colonna, le voci che hanno un importo. Se per qualche voce un importo manca, sotto la cifra Robin scrive «manca 1 importo» oppure «mancano 3 importi»; se non ce n'è nessuno, la cella dice «Nessun importo». La «Differenza» del Totale è la somma delle differenze delle righe che ce l'hanno. Il pagato viene dall'estratto conto e da quello che hai segnato pagato a mano; l'ancora previsto da «Scadenze e pagamenti».
+La tabella ha una riga per voce: «Cedolare secca», «IMU», «Imposta di registro e proroghe», «TARI», «Condominio, quota proprietario». Le colonne sono «Voce», «Stima di inizio anno», «Pagato finora», «Ancora previsto», «Differenza» e «Stato». La differenza si legge così: pagato più ancora previsto, meno la stima. Sotto le righe c'è la riga **Totale**: somma, colonna per colonna, le voci che hanno un importo. Se per qualche voce un importo manca, sotto la cifra Robin scrive «manca 1 importo» oppure «mancano 3 importi»; se non ce n'è nessuno, la cella ha «—». La «Differenza» del Totale è la somma delle differenze delle righe che ce l'hanno. Il pagato viene dall'estratto conto e da quello che hai segnato pagato a mano; l'ancora previsto da «Scadenze e pagamenti». Sotto la stima di ogni riga Robin dice da dove viene: «stima tua», «copiata dal 2025» (presa con «Copia») oppure «in parte copiata dal 2025» se solo alcuni appartamenti vengono dall'anno prima. Un limite: se scrivi a mano una stima uguale a quella dell'anno prima, resta «stima tua» anche dopo «Copia», perché Robin non riscrive una cifra che non cambia.
 
 Gli stati sono «In linea», «Discrepanza», «Differenza confermata» e «Da verificare». Sotto il nome di una voce «Da verificare» Robin scrive perché non può confrontarla (per esempio «manca la stima di inizio anno di almeno un appartamento»).
 
@@ -83,7 +83,7 @@ Quando serve: a inizio anno, per ogni voce.
 
 1. Apri «Tasse e stime» e scegli l'«Anno» e il «Contribuente».
 2. Nella riga della voce premi «Stima».
-3. Per ogni appartamento scrivi quanto pensi di pagare nell'anno (anche 0,00: zero è una stima). Vuoto vuol dire nessuna stima. A volte i contratti propongono una cifra: la scrivi tu, se ti torna. Accanto a ogni stima Robin dice da dove viene: «stima tua» (scritta da te) oppure «copiata dal 2025» (presa con «Copia»; «in parte copiata dal 2025» se solo alcuni appartamenti vengono dall'anno prima). Se riscrivi a mano la stessa cifra dopo una copia, resta «stima tua».
+3. Per ogni appartamento scrivi quanto pensi di pagare nell'anno (anche 0,00: zero è una stima). Vuoto vuol dire nessuna stima. A volte i contratti propongono una cifra: la scrivi tu, se ti torna.
 4. Premi «Salva».
 
 Cosa succede dopo: la riga si ricalcola. Per confrontare una voce serve la stima di ogni appartamento. Si annulla da «Notifiche».
