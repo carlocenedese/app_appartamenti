@@ -450,6 +450,9 @@ export type UndoAutomaticResult =
   | 'refused-tax-payment'
   /** A payment to a tenant (plan 54). */
   | 'undone-tenant-payment'
+  /** #31 (E6): a deposit kept whole taken back, with or without the mark it wrote. */
+  | 'undone-keep'
+  | 'undone-keep-mark'
   | 'refused-tenant-payment'
   /** The numbers of «Impostazioni» (plan 55). */
   | 'undone-settings'
@@ -510,6 +513,12 @@ function renameOf(operation: {
     ...last,
   };
 }
+
+/** #31 (E6): the sentence for a `deposit.keep` undone: with the mark only if it wrote one. */
+export const keepUndone = (
+  changes: readonly { path: string }[],
+): 'undone-keep' | 'undone-keep-mark' =>
+  changes.some((c) => c.path.includes('/periodClose/')) ? 'undone-keep-mark' : 'undone-keep';
 
 /**
  * Undoes `operationId`: a registration made by itself (its PDF goes back), the payments of an
@@ -685,6 +694,7 @@ export async function undoAutomatic(
     if (operation.kind === EXCLUDED) return 'undone-exclusion';
     if (operation.kind === CONFIRMED_MATCH) return 'undone-match';
     if (operation.kind === CONFIRMED_INCOME) return 'undone-income';
+    if (operation.kind === 'deposit.keep') return keepUndone(operation.changes);
     if (TENANT_PAYMENT.includes(operation.kind)) return 'undone-tenant-payment';
     if (operation.kind === TAKEOVER) return 'undone-takeover';
     if (operation.kind === 'apartment.create') return 'undone-apartment';
@@ -895,6 +905,9 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'refused-record':
     'Non si può annullare: è già stato annullato, altri dati dipendono da questo (prima vanno annullati quelli, dal più recente), è cambiato dopo, un periodo è chiuso, o la cartella va controllata.',
   'undone-tenant-payment': 'Annullato: il pagamento all’inquilino non c’è più.',
+  'undone-keep': 'Annullato: la caparra non risulta più trattenuta.',
+  'undone-keep-mark':
+    'Annullato: la caparra non risulta più trattenuta, e il saldo segnato con lei è tolto.',
   'refused-tenant-payment':
     'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso (prima va riaperto), o la cartella va controllata.',
   'undone-tax-payment': 'Annullato: l’uscita è assegnata come prima.',

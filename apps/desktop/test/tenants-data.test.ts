@@ -277,6 +277,28 @@ describe('loadTenantsData', () => {
 });
 
 describe('loadTenantPage', () => {
+  it('the figure of the exit disappears once the deposit is kept whole (E6)', async () => {
+    for (const year of ['2025', '2026'])
+      put('legalRate', { id: `tasso-${year}`, year, rateBp: 200 });
+    const query = { apartmentId: 'a1', tenantId: 't2', today: TODAY };
+    const before = await loadTenantPage(store, query);
+    if (before.status !== 'loaded') throw new Error(before.status);
+    expect(before.page.exitTotal).toBeTypeOf('number');
+    put('payment', {
+      id: 'pay-trattenuta-a1-t2',
+      apartmentId: 'a1',
+      tenantId: 't2',
+      date: '2026-12-02',
+      amount: 0,
+      confirmed: true,
+      kind: 'caparra',
+      source: 'manual',
+    });
+    const after = await loadTenantPage(store, query);
+    if (after.status !== 'loaded') throw new Error(after.status);
+    expect(after.page.exitTotal).toBeUndefined();
+  });
+
   it('reads the page of a tenant from the folder: head, years, who takes over', async () => {
     put('payment', {
       id: 'r1',

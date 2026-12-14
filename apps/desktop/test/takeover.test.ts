@@ -10,7 +10,7 @@ import {
   saveLegalRate,
 } from '@bollette/core';
 import { assessFolder } from '../src/folder-data';
-import { recentOperations, undoAutomatic, undoWrote } from '../src/notifications';
+import { keepUndone, recentOperations, undoAutomatic, undoWrote } from '../src/notifications';
 import { depositCard, takeoverCard, takeoverCards } from '../src/takeover';
 import type { TakeoverActions } from '../src/takeover';
 import {
@@ -262,13 +262,19 @@ describe('«Caparra trattenuta» on the folder (#31, E6)', () => {
   it('records the return at 0, says what is marked, and refuses a second time', async () => {
     const t = await openTrialFolder();
     const query = { apartmentId: FLAT, tenantId: 't4', today };
+    for (const year of ['2025', '2026']) {
+      await saveLegalRate(t.store, { year, rateBp: 200 }, t.userId, t.clock, t.newId);
+    }
     const first = await keepDepositOn(io(t), query, today);
     if (!first.ok) throw new Error(first.text);
     expect(first.text).toContain('Caparra registrata come restituita a € 0,00.');
+    expect(first.text).toContain(
+      'Il saldo del conguaglio si segna da solo quando chiudi il periodo.',
+    );
     expect(first.text).toContain('Si annulla da Notifiche.');
     expect(first.undo).toHaveLength(1);
     const kept = (await loadAll(t.store, 'payment', PaymentSchema)).records.find(
-      (p) => p.id === 'pay-trattenuta-t4',
+      (p) => p.id === 'pay-trattenuta-demo-1-t4',
     );
     expect(kept).toMatchObject({ amount: 0, kind: 'caparra', date: today });
     expect(await keepDepositOn(io(t), query, today)).toEqual({
@@ -285,12 +291,21 @@ describe('«Caparra trattenuta» on the folder (#31, E6)', () => {
     // Notifiche takes it back, like a payment to a tenant.
     const op = (await recentOperations(t.store)).find((o) => o.id === first.undo?.[0]);
     expect(op?.undoable).toBe(true);
-    expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('undone-tenant-payment');
+    expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('undone-keep');
     expect(
       (await loadAll(t.store, 'payment', PaymentSchema)).records.some(
-        (p) => p.id === 'pay-trattenuta-t4',
+        (p) => p.id === 'pay-trattenuta-demo-1-t4',
       ),
     ).toBe(false);
+  });
+});
+
+describe('undoing «Caparra trattenuta» says what went (#31, E6)', () => {
+  it('the long sentence only when the operation also changed a closing', () => {
+    const payment = { path: '_app/dati/payment/pay-x.json' };
+    const close = { path: '_app/dati/periodClose/pc-x.json' };
+    expect(keepUndone([payment])).toBe('undone-keep');
+    expect(keepUndone([payment, close])).toBe('undone-keep-mark');
   });
 });
 

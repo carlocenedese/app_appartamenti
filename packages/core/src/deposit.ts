@@ -767,9 +767,12 @@ export type KeepDepositResult =
 
 /**
  * #31 (E6): the deposit of `tenantId` kept whole: a `caparra` payment of 0 (`pay-trattenuta-<id>`,
- * `source` `manual`, note «Caparra trattenuta») on `on`, and the marks it covers (`transferred` 0,
+ * `source` `manual`, note «Caparra trattenuta», the id with the apartment: a tenant can have a deposit
+ * in two) on `on`, and the marks it covers (`transferred` 0,
  * as `depositReturnMark`; none while the exit period is open, E7), in one `deposit.keep`
- * operation: one undo takes both.
+ * operation: one undo takes both. The caller offers it only on a computed statement with nothing
+ * owed to the tenant: the core does not check the total, because the trattenute typed in the
+ * prospetto are not saved (R535 #20).
  */
 export async function keepDeposit(
   store: Store,
@@ -791,7 +794,7 @@ export async function keepDeposit(
   }).find((c) => c.tenantId === input.tenantId);
   if (check === undefined || check.paid === 0) return refuse('no-deposit');
   if (check.kept || check.returned > 0) return refuse('already-returned');
-  const id = `pay-trattenuta-${input.tenantId}`;
+  const id = `pay-trattenuta-${input.apartmentId}-${input.tenantId}`;
   const payment = parseOrThrow(
     PaymentSchema,
     {

@@ -1813,11 +1813,11 @@ describe('#31: «Caparra trattenuta» records the return at 0 and the mark (E6, 
     const result = await keep(store);
     expect(result).toMatchObject({
       status: 'kept',
-      paymentId: 'pay-trattenuta-t-a',
+      paymentId: 'pay-trattenuta-apt-t-a',
       settlement: { periodLabel: '2025-26', left: { main: 4083, supplementary: 0 } },
     });
     if (result.status !== 'kept') throw new Error('refused');
-    expect((await paymentsOf(store)).find((p) => p.id === 'pay-trattenuta-t-a')).toMatchObject({
+    expect((await paymentsOf(store)).find((p) => p.id === 'pay-trattenuta-apt-t-a')).toMatchObject({
       amount: 0,
       kind: 'caparra',
       source: 'manual',
@@ -1843,7 +1843,7 @@ describe('#31: «Caparra trattenuta» records the return at 0 and the mark (E6, 
     ).toMatchObject({ status: 'refused', reason: 'already-returned' });
     await undoOperation(store, result.operationId, 'p1', later, ids('u'));
     expect(await closeOf(store)).toEqual({ ...before, rev: expect.any(Number) as number });
-    expect((await paymentsOf(store)).some((p) => p.id === 'pay-trattenuta-t-a')).toBe(false);
+    expect((await paymentsOf(store)).some((p) => p.id === 'pay-trattenuta-apt-t-a')).toBe(false);
     expect((await checkOf(store))?.kept).toBe(false);
     const again = await loadDepositReturn(store, {
       apartmentId: 'apt',
@@ -1890,6 +1890,37 @@ describe('#31: «Caparra trattenuta» records the return at 0 and the mark (E6, 
         ids('none'),
       ),
     ).toEqual({ status: 'refused', reason: 'no-deposit' });
+  });
+
+  it('the same tenant with a deposit in two apartments: both keeps stay (the id has the apartment)', async () => {
+    const store = await setUp('2026-08', 30000, '2026-09');
+    await put(store, 'tenancy', {
+      ...tenancy('t-a', '2025-10', '2026-08'),
+      id: 'tcy-b',
+      apartmentId: 'apt-b',
+    });
+    await put(store, 'payment', {
+      ...depositBack('2025-09-25'),
+      id: 'dep-b',
+      apartmentId: 'apt-b',
+      amount: 50000,
+    });
+    const input = (apartmentId: string) => ({
+      apartmentId,
+      tenantId: 't-a',
+      on: isoDate('2026-12-01'),
+      today: isoDate('2026-12-02'),
+    });
+    expect((await keepDeposit(store, input('apt'), 'p1', later, ids('ka'))).status).toBe('kept');
+    expect((await keepDeposit(store, input('apt-b'), 'p1', later, ids('kb'))).status).toBe('kept');
+    const checks = depositChecks({
+      tenancies: (await loadAll(store, 'tenancy', TenancySchema)).records,
+      payments: await paymentsOf(store),
+    });
+    expect(checks.map((c) => [c.apartmentId, c.kept])).toEqual([
+      ['apt', true],
+      ['apt-b', true],
+    ]);
   });
 
   it('the exit period not closed: the return at 0 is recorded, no mark (E7, Task 7)', async () => {
