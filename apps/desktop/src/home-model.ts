@@ -5,7 +5,7 @@
  * (variant A, R476): late only for what is past its date, to do for the rest, in order when there
  * is nothing.
  */
-import type { ApartmentDashboard, SettlementStatusRow } from '@bollette/core';
+import type { ApartmentDashboard, Cents, SettlementStatusRow } from '@bollette/core';
 import { routeHash } from './shell';
 import type { ApartmentTab } from './shell';
 
@@ -27,6 +27,8 @@ export interface HomeCard {
   level: Level;
   label: string;
   href: string;
+  /** #35: the cash balance of the apartment's account; absent without an account. */
+  cash?: Cents;
 }
 
 export interface HomeModel {
@@ -225,6 +227,7 @@ export function homeModel(input: {
   apartments: readonly { id: string; name: string }[];
   dashboard: { apartments: ApartmentDashboard[]; settlements: SettlementStatusRow[] };
   rents?: { n: number; of: number };
+  cash?: Readonly<Record<string, Cents>>;
 }): HomeModel {
   const { dashboard } = input;
   const rows: HomeRow[] = [];
@@ -272,6 +275,7 @@ export function homeModel(input: {
       level: things === 0 ? 'ok' : late ? 'late' : 'todo',
       label: things === 0 ? 'Tutto a posto' : late ? `In ritardo · ${todo}` : todo,
       href: routeHash({ page: 'appartamento', apartmentId: apartment.id, tab: 'affitti' }),
+      ...(input.cash?.[apartment.id] === undefined ? {} : { cash: input.cash[apartment.id] }),
     });
   }
 

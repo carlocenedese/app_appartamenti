@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ApartmentDashboard, SettlementStatusRow } from '@bollette/core';
+import type { ApartmentDashboard, Cents, SettlementStatusRow } from '@bollette/core';
 import { codeLevel, homeModel } from '../src/home-model';
 
 const apartments = [
@@ -273,5 +273,16 @@ describe('«Affitti: n su m in regola» (R518, R510 d: «Inquilini»)', () => {
         rents: { n: 0, of: 0 },
       }).rents,
     ).toBeUndefined();
+  });
+});
+
+describe('the cash balance of a card (#35)', () => {
+  it('copies the balance of each apartment onto its card; absent stays absent', () => {
+    const home = homeModel({
+      apartments,
+      dashboard: { apartments: [], settlements: [] },
+      cash: { a1: 138000 as Cents },
+    });
+    expect(home.cards.map((c) => c.cash)).toEqual([138000, undefined]);
   });
 });

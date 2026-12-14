@@ -145,6 +145,18 @@ describe('showShellDemo', () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain('Cartella di prova'));
   });
 
+  it('the invented Home shows a cash balance on every card (#35)', async () => {
+    history.replaceState(null, '', '/?stati#/home');
+    await showShellDemo(true);
+    await vi.waitFor(() =>
+      expect([...document.querySelectorAll('.card-cash')].map((n) => n.textContent)).toEqual([
+        'Saldo di cassa € 1.380,00',
+        'Saldo di cassa - € 63,00',
+        'Saldo di cassa € 0,00',
+      ]),
+    );
+  });
+
   it('on a folder inside the app: writes the presence every minute and stops it on exit', async () => {
     await group();
     hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });

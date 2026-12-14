@@ -308,3 +308,16 @@
   height: 71px;
   background: var(--robin-problema) center / contain no-repeat;
 }
+
+/* #35: the cash balance, under the state of the card. */
+.shell .card-cash {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}
+.shell .card-cash .amount {
+  color: var(--testo-primario);
+  font-weight: var(--peso-forte);
+}
+.shell .card-cash .amount.negative {
+  color: var(--stato-in-ritardo-testo);
+}

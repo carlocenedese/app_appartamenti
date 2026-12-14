@@ -1,8 +1,11 @@
 /**
  * The Home (Figma 02, 02c, 02d): date and greeting, «Cose da fare», the apartments as cards.
  * A view over `homeModel`: it formats and links, it computes nothing. What the core does not give
- * yet (cash balance, «Per me») is not drawn (plan 28); the recent operations since plan 85.
+ * yet («Per me») is not drawn (plan 28); the recent operations since plan 85; the cash balance
+ * since #35.
  */
+import { formatEuro } from '@bollette/core';
+import type { Cents } from '@bollette/core';
 import { localTime } from './folder-status';
 import type { HomeModel, Level } from './home-model';
 import { screenDates } from './notifications';
@@ -283,12 +286,23 @@ function ready(model: HomeModel): HTMLElement[] {
       // The label says the level in words already.
       mark.setAttribute('aria-hidden', 'true');
       label.append(mark, card.label);
-      a.append(head, label);
+      const cash = el('span', 'card-cash', 'Saldo di cassa ');
+      cash.title = CASH_HINT;
+      cash.append(cashAmount(card.cash));
+      a.append(head, label, cash);
       cards.append(a);
     }
     apartments.append(cards);
   }
   return [todo, apartments];
+}
+
+export const CASH_HINT = 'Entrate meno uscite riconciliate del conto, da sempre';
+
+/** The cash balance (#35): the amount, red when negative; «—» when the apartment has no account. */
+export function cashAmount(cash: Cents | undefined): Node {
+  if (cash === undefined) return document.createTextNode('—');
+  return el('span', cash < 0 ? 'amount negative' : 'amount', formatEuro(cash));
 }
 
 /** Draws the Home into `outlet`, replacing what was there. */

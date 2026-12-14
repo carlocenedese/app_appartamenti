@@ -3,7 +3,7 @@ import { periodCell, periodText, renderApartments, subtitle } from '../src/apart
 import type { ApartmentsInput } from '../src/apartments';
 import type { ApartmentFacts } from '../src/home-data';
 import type { HomeModel } from '../src/home-model';
-import type { YearMonth } from '@bollette/core';
+import type { Cents, YearMonth } from '@bollette/core';
 
 const ym = (month: string) => month as YearMonth;
 
@@ -116,16 +116,16 @@ describe('renderApartments', () => {
       'Periodo in corso',
       'Inquilini',
       'Locatore',
+      'Saldo di cassa',
     ]);
     expect([...(first?.querySelectorAll('dd') ?? [])].map((n) => n.textContent)).toEqual([
       '2026-27 · ottobre – settembre',
       '4/5',
       'Utente Uno',
+      '—',
     ]);
     // No facts for it: the name and the state only, nothing invented.
     expect(second?.querySelector('dl')).toBeNull();
-    // The cash balance is not computed by the core yet: not drawn.
-    expect(outlet.textContent).not.toContain('Saldo di cassa');
   });
 
   it('shows the table, one link for each row and the state as a sign with its legend', () => {
@@ -134,7 +134,15 @@ describe('renderApartments', () => {
     // The «Stato» header holds its legend too: only its own words here.
     expect(
       [...outlet.querySelectorAll('thead th')].map((th) => th.firstChild?.textContent),
-    ).toEqual(['Appartamento', 'Periodo in corso', 'Inquilini', 'Locatore', 'Stato', 'Apri']);
+    ).toEqual([
+      'Appartamento',
+      'Periodo in corso',
+      'Inquilini',
+      'Locatore',
+      'Saldo di cassa',
+      'Stato',
+      'Apri',
+    ]);
     const rows = [...outlet.querySelectorAll('tbody tr')];
     expect(rows).toHaveLength(2);
     const first = rows[0];
@@ -211,5 +219,33 @@ describe('renderApartments', () => {
     );
     outlet.querySelector<HTMLButtonElement>('.page-error button')?.click();
     expect(onRetry).toHaveBeenCalled();
+  });
+});
+
+describe('the cash balance (#35)', () => {
+  const withCash = (): HomeModel => {
+    const m = model();
+    return {
+      ...m,
+      cards: m.cards.map((c, i) => (i === 0 ? { ...c, cash: -6300 as Cents } : c)),
+    };
+  };
+  it('is on the card, in red when negative, «—» without movements', () => {
+    render({ state: { kind: 'ready', model: withCash() }, facts: [facts(), facts({ id: 'a2' })] });
+    expect(texts('.apartment-facts dt')).toContain('Saldo di cassa');
+    expect(texts('.card-cash')).toEqual(['- € 63,00', '—']);
+    expect(outlet.querySelectorAll('.card-cash .amount.negative')).toHaveLength(1);
+  });
+  it('is a column of the table', () => {
+    render({
+      state: { kind: 'ready', model: withCash() },
+      facts: [facts(), facts({ id: 'a2' })],
+      view: 'tabella',
+    });
+    expect(texts('thead th')).toContain('Saldo di cassa');
+    expect(texts('td.num')).toEqual(['- € 63,00', '—']);
+    expect(outlet.querySelector('th.num')?.getAttribute('title')).toBe(
+      'Entrate meno uscite riconciliate del conto, da sempre',
+    );
   });
 });
