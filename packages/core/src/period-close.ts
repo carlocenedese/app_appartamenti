@@ -25,7 +25,7 @@ import { inSettlement } from './excel';
 import type { ExcelInput } from './excel';
 import { commitChange, writesBlocked } from './journal';
 import { BankTransactionSchema, PeriodCloseSchema, SupplySchema } from './model';
-import type { PeriodClose } from './model';
+import type { PeriodClose, Payment } from './model';
 import { isoDate, monthsInPeriod } from './period';
 import type { ISODate } from './period';
 import { depositCovers } from './caparra';
@@ -485,7 +485,8 @@ export async function depositReturnMark(
     today: ISODate;
     on: ISODate;
     transferred: Cents;
-    extraPaid?: number;
+    /** The payments written with the return: the conguaglio ones count like the stored ones (I2). */
+    written?: readonly Payment[];
   },
 ): Promise<
   | {
@@ -503,7 +504,7 @@ export async function depositReturnMark(
   if (close === undefined) return { atClosing: true, periodLabel: query.periodLabel };
   const calc = await computed(store, query);
   if (calc.status === 'refused') return undefined;
-  const paid = calc.input.payments
+  const paid = [...calc.input.payments, ...(input.written ?? [])]
     .filter(
       (p) =>
         p.deleted !== true &&
@@ -512,7 +513,7 @@ export async function depositReturnMark(
         p.tenantId === input.tenantId &&
         inSettlement(p, close, calc.input.periods ?? [close]),
     )
-    .reduce((sum, p) => sum + p.amount, input.extraPaid ?? 0);
+    .reduce((sum, p) => sum + p.amount, 0);
   const marks = depositMarks(close, input.tenantId, {
     now: tenantNow(calc.input, calc.result, close, input.tenantId),
     paid: cents(paid),
@@ -706,7 +707,12 @@ export function depositMarks(
       transferred: parts.transferred,
       owed: cents(owed),
     });
-  const paid = paymentsStillCount(close, tenantId, ledger) ? input.paid : 0;
+  // E2: a mark never goes beyond what remains: a payment past it stays a payment (M6).
+  const paid = paymentsStillCount(close, tenantId, ledger)
+    ? ledger.mainRemaining < 0
+      ? Math.max(input.paid, ledger.mainRemaining)
+      : Math.min(input.paid, ledger.mainRemaining)
+    : 0;
   const mainOpen = ledger.status !== 'saldato';
   const mainOwed = mainOpen ? ledger.mainRemaining - paid : 0;
   const supLeft = ledger.supplementary - ledger.supplementarySettled;

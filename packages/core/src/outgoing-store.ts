@@ -43,7 +43,7 @@ import type { MovementClassDraft, OutgoingProposal } from './outgoing';
 import { loadRentExcesses } from './income-store';
 import { parseOrThrow } from './parse';
 import { firstPresenceDay } from './payers';
-import { addDays } from './period';
+import { addDays, isoDate } from './period';
 import type { ISODate, YearMonth } from './period';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
@@ -388,7 +388,7 @@ export interface ConfirmTenantOutgoingInput {
    * settlement.
    */
   split?: { caparra: Cents; conguaglio: Cents };
-  /** The day for the exit of a stay without end (`depositParts`); the movement's date when absent. */
+  /** The day for the exit of a stay without end (`depositParts`); the clock's date when absent. */
   today?: ISODate;
 }
 
@@ -534,10 +534,10 @@ export async function confirmTenantOutgoing(
     ? await depositReturnMark(store, {
         apartmentId,
         tenantId: input.tenantId,
-        today: input.today ?? (tx.date as ISODate),
+        today: input.today ?? isoDate(clock().slice(0, 10)),
         on: tx.date as ISODate,
         transferred: cents(split === undefined ? -tx.amount : split.caparra),
-        ...(split === undefined ? {} : { extraPaid: -split.conguaglio }),
+        written: payments,
       })
     : undefined;
   const operation = await commitChange(

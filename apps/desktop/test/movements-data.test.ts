@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MovementClassSchema,
   MovementRuleSchema,
@@ -14,6 +14,14 @@ import {
   undoOperation,
 } from '@bollette/core';
 import type { Cents, ISODate } from '@bollette/core';
+
+// Pass-through by default; one test gives the core's answer to see that the data layer keeps it.
+const { confirmTenantOutgoing } = vi.hoisted(() => ({ confirmTenantOutgoing: vi.fn() }));
+vi.mock('@bollette/core', async (importOriginal) => {
+  const core = await importOriginal<typeof import('@bollette/core')>();
+  confirmTenantOutgoing.mockImplementation(core.confirmTenantOutgoing);
+  return { ...core, confirmTenantOutgoing };
+});
 import {
   autoReconcile,
   confirmBill,
@@ -1322,6 +1330,25 @@ describe('an outgoing to classify (plan 48)', () => {
         f24: false,
       }),
     ).toEqual({ status: 'refused', reason: 'not-outgoing' });
+  });
+});
+
+describe('confirmTenantPayment keeps the settlement of the return (#31)', () => {
+  it('passes the settlement of the core to the screen, with the undo', async () => {
+    const settlement = { periodLabel: '2025-26', left: { main: 4900, supplementary: 0 } };
+    confirmTenantOutgoing.mockResolvedValueOnce({
+      status: 'confirmed',
+      operationId: 'op-1',
+      paymentId: 'pay-1',
+      settlement,
+    });
+    const row = { date: '2026-12-01', proposal: { kind: 'outgoing', id: 'p-uscita-x' } } as never;
+    const io = { store: {}, profileId: 'p1', clock: () => '', newId: () => '' } as never;
+    expect(await confirmTenantPayment(io, row, { tenantId: 't-1', kind: 'caparra' })).toEqual({
+      status: 'done',
+      undo: ['op-1'],
+      settlement,
+    });
   });
 });
 
