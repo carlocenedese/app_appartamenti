@@ -5,9 +5,9 @@
  * never in the code; the interest dates come from the stay, the conguaglio from the settlement.
  */
 import { caparraReturn } from './caparra';
-import type { CaparraLine, CaparraReturn } from './caparra';
+import type { CaparraReturn } from './caparra';
 import { SettlementInputError, calcConguaglio, isPresent, settlementPeriodOf } from './conguaglio';
-import { flatPaymentsOf, rentOf, tenantBalance } from './closing';
+import { flatPaymentsOf, paymentsStillCount, rentOf, tenantBalance } from './closing';
 import { recoverableMovements } from './condominio';
 import { withContractEnds } from './contract';
 import { inSettlement } from './excel';
@@ -294,7 +294,7 @@ async function depositReturn(
   store: Store,
   input: DepositReturnInput,
   whole: boolean,
-  out: { check?: DepositCheck; exit?: DepositParts['exit'] },
+  out: { check?: DepositCheck; exit?: DepositParts['exit']; others?: Cents },
 ): Promise<DepositReturnResult> {
   const refuse = (
     reason: Exclude<
@@ -499,6 +499,16 @@ async function depositReturn(
         .map((m) => m.itemId),
     ),
   });
+  // #31: the deductions Robin computes, less the exit period's conguaglio, what is paid on it and
+  // its supplementary (those three are settled by D3, not "others").
+  out.others = cents(
+    [
+      ...(closed.exit?.lines.filter((l) => l.part !== 'supplementary') ?? []),
+      ...closed.lines,
+      ...credits,
+      ...recoveries.withheld,
+    ].reduce((sum, l) => sum + l.amount, 0),
+  );
   return {
     status: 'computed',
     statement: caparraReturn({
@@ -549,20 +559,18 @@ export async function depositParts(
   if (result.status !== 'computed' || out.check === undefined || out.exit === undefined) {
     return undefined;
   }
-  const [caparra, interest, , ...rest] = result.statement.lines;
-  const mine = (l: CaparraLine) =>
-    l.label !== 'Conguaglio già versato' &&
-    !l.label.startsWith(`Conguaglio supplementare ${out.exit?.label}`);
+  const [caparra, interest] = result.statement.lines;
   return {
     pool: cents((caparra?.amount ?? 0) + (interest?.amount ?? 0)),
-    others: cents(-rest.filter(mine).reduce((sum, l) => sum + l.amount, 0)),
+    others: out.others ?? cents(0),
     transferred: out.check.returned,
     kept: out.check.kept,
     exit: out.exit,
   };
 }
 
-type Line = { label: string; amount: Cents };
+/** `part`: the line is the supplementary settlement of the period (D3). */
+type Line = { label: string; amount: Cents; part?: 'supplementary' };
 
 /**
  * B4, F10 and the answers C, D, G, H of user1 (18 Nov 2026): what the closed periods of the
@@ -657,25 +665,25 @@ async function closedPeriodLines(
                 ? `Conguaglio supplementare ${label} da saldare`
                 : `Conguaglio supplementare ${label}`,
               amount: cents(supLeft - lost),
+              part: 'supplementary' as const,
             },
           ]
         : []),
     ];
     const left = cents(balance.mainRemaining - balance.fniLeft);
     if (label === input.exitLabel) {
-      const paid =
-        balance.status !== 'da-saldare' || balance.mainMarked !== 0 || marked
-          ? 0
-          : loaded.input.payments
-              .filter(
-                (p) =>
-                  p.deleted !== true &&
-                  p.confirmed &&
-                  p.kind === 'conguaglio' &&
-                  p.tenantId === input.tenantId &&
-                  inSettlement(p, close, loaded.input.periods ?? input.spans),
-              )
-              .reduce((sum, p) => sum + p.amount, 0);
+      const paid = !paymentsStillCount(close, input.tenantId, balance)
+        ? 0
+        : loaded.input.payments
+            .filter(
+              (p) =>
+                p.deleted !== true &&
+                p.confirmed &&
+                p.kind === 'conguaglio' &&
+                p.tenantId === input.tenantId &&
+                inSettlement(p, close, loaded.input.periods ?? input.spans),
+            )
+            .reduce((sum, p) => sum + p.amount, 0);
       exit = { label, due: left, paid: cents(paid), lines: later };
       continue;
     }

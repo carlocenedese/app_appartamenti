@@ -10,6 +10,7 @@ import {
   calcConguaglio,
   closePeriod,
   depositMarks,
+  depositParts,
   commitChange,
   loadAll,
   loadDashboard,
@@ -25,6 +26,7 @@ import {
   saveLegalRate,
   readJournal,
   tenantBalance,
+  tenantNow,
   undoOperation,
   yearMonth,
 } from '../src/index';
@@ -1238,40 +1240,39 @@ describe('deposit statement and closed periods (B4, F10)', () => {
 });
 
 describe('#31: the marks the return of the deposit writes (E5, E8, D1 = A, D3 = B, D4 = A)', () => {
-  /** The exit closing and the ledger of t-a as the return would see them. */
+  const lateBill = async (store: MemoryStore, amount: number) => {
+    const late = bill('b-tardiva', '2026-07-01', '2026-07-31', amount, {
+      dueDate: isoDate('2026-11-10'),
+    });
+    await put(store, 'bill', late, later);
+    await put(store, 'match', match(late, amount), later);
+  };
+  const parts = (pool: number, transferred = 0, others = 0): DepositParts => ({
+    pool: cents(pool),
+    others: cents(others),
+    transferred: cents(transferred),
+    kept: false,
+    exit: { label: '2025-26', from: yearMonth('2025-10'), to: yearMonth('2026-09') },
+  });
+  /** The exit closing and today's calculation of t-a, as the return would read them. */
   const seen = async (store: MemoryStore) => {
     const close = (await loadAll(store, 'periodClose', PeriodCloseSchema))
       .records[0] as PeriodClose;
     const loaded = await loadExcelInput(store, QUERY);
     if (loaded.status !== 'ok') throw new Error(loaded.reason);
-    const today = calcConguaglio(loaded.input).tenants.find((t) => t.tenantId === 't-a');
-    const ledger = tenantBalance(close, 't-a', {
-      due: today?.due ?? 0,
-      forfaitIncassato: today?.forfaitIncassato ?? 0,
-    });
-    return { close, ledger };
+    return { close, now: tenantNow(loaded.input, calcConguaglio(loaded.input), close, 't-a') };
   };
-  const parts = (pool: number, others = 0): DepositParts => ({
-    pool: cents(pool),
-    others: cents(others),
-    transferred: cents(0),
-    kept: false,
-    exit: { label: '2025-26', from: yearMonth('2025-10'), to: yearMonth('2026-09') },
-  });
   const marks = async (
     store: MemoryStore,
     pool: number,
-    extra: { transferred?: number; paid?: number } = {},
+    extra: { transferred?: number; paid?: number; excessMoved?: number } = {},
   ) => {
-    const { close, ledger } = await seen(store);
-    const transferred = cents(extra.transferred ?? 0);
+    const { close, now } = await seen(store);
     return depositMarks(close, 't-a', {
-      ledger,
+      now: { ...now, excessMoved: now.excessMoved + (extra.excessMoved ?? 0) },
       paid: cents(extra.paid ?? 0),
-      parts: { ...parts(pool), transferred },
-      transferred,
+      parts: parts(pool, extra.transferred),
       on: isoDate('2026-12-01'),
-      flatCollected: cents(123),
     });
   };
   const entry = { tenantId: 't-a', on: isoDate('2026-12-01'), deposit: true as const };
@@ -1280,63 +1281,123 @@ describe('#31: the marks the return of the deposit writes (E5, E8, D1 = A, D3 = 
     const store = await setUp('2026-08', 55000, '2026-09');
     const result = await marks(store, 50200);
     expect(result?.fields.settled).toEqual([{ ...entry, amount: 50200, partial: true }]);
-    expect(result?.left).toBe(4800);
+    expect(result?.left).toEqual({ main: 4800, supplementary: 0 });
   });
 
-  it('the deposit covers all: a full mark with the flat charge, the transfer counted', async () => {
+  it('the deposit covers all: the full mark is the one markTenantSettled writes', async () => {
     const store = await setUp('2026-08', 55000, '2026-09');
     const result = await marks(store, 100200, { transferred: 42200 });
-    expect(result?.fields.settled).toEqual([{ ...entry, amount: 55000, flatCollected: 123 }]);
-    expect(result?.left).toBe(0);
+    expect(result?.left).toEqual({ main: 0, supplementary: 0 });
+    await markTenantSettled(
+      store,
+      { ...QUERY, tenantId: 't-a', on: '2026-12-01' },
+      'p1',
+      later,
+      ids('m'),
+    );
+    const written = (await seen(store)).close.settled;
+    expect(result?.fields.settled).toEqual([
+      { ...entry, amount: 55000, flatCollected: expect.any(Number) },
+    ]);
+    expect(result?.fields.settled?.[0]?.flatCollected).toBe(written?.[0]?.flatCollected);
   });
 
   it('D4 = A: 100,00 paid before count with the deposit: 400,00 marked, 150,00 left', async () => {
     const store = await setUp('2026-08', 55000, '2026-09');
     const result = await marks(store, 30000, { paid: 10000 });
     expect(result?.fields.settled).toEqual([{ ...entry, amount: 40000, partial: true }]);
-    expect(result?.left).toBe(15000);
+    expect(result?.left).toEqual({ main: 15000, supplementary: 0 });
     // The deposit covers the 450 owed net: the mark is the whole of it.
     const all = await marks(store, 45000, { paid: 10000 });
-    expect(all?.fields.settled).toEqual([{ ...entry, amount: 55000, flatCollected: 123 }]);
+    expect(all?.fields.settled).toEqual([
+      { ...entry, amount: 55000, flatCollected: expect.any(Number) },
+    ]);
+  });
+
+  it('I1: once a supplementary mark exists the payments stop counting, as in the statement', async () => {
+    const store = await setUp('2026-08', 55000, '2026-09');
+    await lateBill(store, 5000);
+    await markTenantSettled(
+      store,
+      { ...QUERY, tenantId: 't-a', on: '2026-11-30', supplementary: true },
+      'p1',
+      later,
+      ids('s'),
+    );
+    const result = await marks(store, 30000, { paid: 10000 });
+    expect(result?.fields.settled).toEqual([{ ...entry, amount: 30000, partial: true }]);
+    expect(result?.left).toEqual({ main: 25000, supplementary: 0 });
   });
 
   it('D3 = B: the main first, then the supplementary of the exit period', async () => {
     const store = await setUp('2026-08', 40000, '2026-09');
-    const late = bill('b-tardiva', '2026-07-01', '2026-07-31', 5000, {
-      dueDate: isoDate('2026-11-10'),
-    });
-    await put(store, 'bill', late, later);
-    await put(store, 'match', match(late, 5000), later);
+    await lateBill(store, 5000);
     const both = await marks(store, 50000);
-    expect(both?.fields.settled).toEqual([{ ...entry, amount: 40000, flatCollected: 123 }]);
+    expect(both?.fields.settled).toEqual([
+      { ...entry, amount: 40000, flatCollected: expect.any(Number) },
+    ]);
     expect(both?.fields.supplementarySettled).toEqual([{ ...entry, amount: 5000 }]);
-    expect(both?.left).toBe(0);
+    expect(both?.left).toEqual({ main: 0, supplementary: 0 });
     const some = await marks(store, 42000);
-    expect(some?.fields.settled).toEqual([{ ...entry, amount: 40000, flatCollected: 123 }]);
     expect(some?.fields.supplementarySettled).toEqual([{ ...entry, amount: 2000 }]);
-    expect(some?.left).toBe(3000);
+    expect(some?.left).toEqual({ main: 0, supplementary: 3000 });
   });
 
   it('a credit of the tenant: never more than was transferred', async () => {
     const store = await setUp('2026-08', -20000, '2026-09');
     const half = await marks(store, 100000, { transferred: 107000 });
     expect(half?.fields.settled).toEqual([{ ...entry, amount: -7000, partial: true }]);
-    expect(half?.left).toBe(-13000);
+    expect(half?.left).toEqual({ main: -13000, supplementary: 0 });
     expect(await marks(store, 100000, { transferred: 100000 })).toBeUndefined();
+  });
+
+  it('C1: a credit in the main and one in the supplementary share the one transfer', async () => {
+    const store = await setUp('2026-08', -20000, '2026-09');
+    // The supplementary credit of 50,00 (rent excess moved into the closed months).
+    const result = await marks(store, 100000, { transferred: 120000, excessMoved: 5000 });
+    expect(result?.fields.settled).toEqual([
+      { ...entry, amount: -20000, flatCollected: expect.any(Number) },
+    ]);
+    expect(result?.fields.supplementarySettled).toBeUndefined();
+    expect(result?.left).toEqual({ main: 0, supplementary: -5000 });
+    const more = await marks(store, 100000, { transferred: 125000, excessMoved: 5000 });
+    expect(more?.fields.supplementarySettled).toEqual([{ ...entry, amount: -5000 }]);
+  });
+
+  it('I2: a debt and a credit net as the statement total: covered together, both are marked', async () => {
+    const store = await setUp('2026-08', 55000, '2026-09');
+    // Main 550,00 owed, supplementary 50,00 credit, caparra 500,00: the statement total is 0.
+    const all = await marks(store, 50000, { excessMoved: 5000 });
+    expect(all?.fields.settled).toEqual([
+      { ...entry, amount: 55000, flatCollected: expect.any(Number) },
+    ]);
+    expect(all?.fields.supplementarySettled).toEqual([{ ...entry, amount: -5000 }]);
+    expect(all?.left).toEqual({ main: 0, supplementary: 0 });
+    // Not covered together: the main takes what there is, nothing is hidden in `left`.
+    const less = await marks(store, 40000, { excessMoved: 5000 });
+    expect(less?.fields.settled).toEqual([{ ...entry, amount: 40000, partial: true }]);
+    expect(less?.fields.supplementarySettled).toBeUndefined();
+    expect(less?.left).toEqual({ main: 15000, supplementary: -5000 });
+  });
+
+  it('M1: a main with nothing left, not marked yet, gets its full mark of 0', async () => {
+    const store = await setUp('2026-08', 0, '2026-09');
+    const result = await marks(store, 50000);
+    expect(result?.fields.settled).toEqual([
+      { ...entry, amount: 0, flatCollected: expect.any(Number) },
+    ]);
   });
 
   it('undefined: nothing covered, nothing left, or a deposit mark already there (history too)', async () => {
     const store = await setUp('2026-08', 55000, '2026-09');
     expect(await marks(store, 0)).toBeUndefined();
     expect(await marks(store, 50000, { transferred: 50000 })).toBeUndefined();
-    const { close, ledger } = await seen(store);
+    const { close, now } = await seen(store);
     const input = {
-      ledger,
+      now,
       paid: cents(0),
       parts: parts(50200),
-      transferred: cents(0),
       on: isoDate('2026-12-01'),
-      flatCollected: cents(0),
     };
     const done = { ...entry, amount: cents(50200), partial: true as const };
     expect(depositMarks({ ...close, settled: [done] }, 't-a', input)).toBeUndefined();
@@ -1367,5 +1428,24 @@ describe('#31: the marks the return of the deposit writes (E5, E8, D1 = A, D3 = 
       ids('m'),
     );
     expect(await marks(store, 50200)).toBeUndefined();
+  });
+
+  it('I3: `others` leaves out the conguaglio payments and the exit supplementary, from the data', async () => {
+    const store = await setUp('2026-08', 55000, '2026-09');
+    await put(
+      store,
+      'payment',
+      payment('t-a', '2026-09', 30000, { kind: 'conguaglio', date: isoDate('2026-11-15') }),
+      later,
+    );
+    await lateBill(store, 1200);
+    const ask = () =>
+      depositParts(store, { apartmentId: 'apt', tenantId: 't-a', today: isoDate('2026-12-01') });
+    // The statement does carry both lines; neither is an «altro».
+    const lines = await statement(store);
+    expect(lines.map((l) => l.label)).toEqual(
+      expect.arrayContaining(['Conguaglio già versato', 'Conguaglio supplementare 2025-26']),
+    );
+    expect(await ask()).toMatchObject({ others: 0, transferred: 0 });
   });
 });

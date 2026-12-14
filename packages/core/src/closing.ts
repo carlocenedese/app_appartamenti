@@ -182,6 +182,24 @@ export interface TenantLedger {
   flatCredit: Cents;
 }
 
+/**
+ * D4 (plan 99): the conguaglio payments of the period count as «già versato» only while no mark,
+ * not even a partial or a supplementary one, exists: the statement and the marks of the deposit
+ * return read this one rule.
+ */
+export function paymentsStillCount(
+  close: PeriodClose,
+  tenantId: string,
+  ledger: TenantLedger,
+): boolean {
+  return (
+    ledger.status === 'da-saldare' &&
+    ledger.mainMarked === 0 &&
+    ledger.supplementarySettled === 0 &&
+    !(close.supplementarySettled ?? []).some((s) => s.tenantId === tenantId)
+  );
+}
+
 /** A flat-charge payment of the tenant, as a check keeps it (answer 7). */
 export type FlatPayment = { id: string; amount: number };
 
