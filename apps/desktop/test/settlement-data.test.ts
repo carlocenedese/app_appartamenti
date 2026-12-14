@@ -6,8 +6,10 @@ import {
   createWorkspace,
   isoDate,
   markTenantSettled,
+  readJournal,
   recordPath,
   reopenPeriod,
+  undoOperation,
 } from '@bollette/core';
 import type {
   Cents,
@@ -368,7 +370,7 @@ describe('loadSettlementData', () => {
     });
     expect(
       await markSettled(io, { apartmentId: 'a1', periodLabel: '2025-26', row: uno, on: TODAY }),
-    ).toEqual({ ok: true, text: 'Saldo di Marco Uno segnato.' });
+    ).toMatchObject({ ok: true, text: 'Saldo di Marco Uno segnato.' });
     ({ view } = await load('2025-26'));
     expect(view.step).toMatchObject({ state: 'sent', sentOn: '2026-12-01', settled: 1 });
     // Marked, but no settlement payment yet: the columns are the Excel's.
@@ -442,13 +444,14 @@ describe('loadSettlementData', () => {
     expect(uno.settle?.supplementary).toBe(4000);
     expect(
       await markSettled(io, { apartmentId: 'a1', periodLabel: '2025-26', row: uno, on: TODAY }),
-    ).toEqual({ ok: true, text: 'Saldo di Marco Uno segnato.' });
+    ).toMatchObject({ ok: true, text: 'Saldo di Marco Uno segnato.' });
     ({ view } = await load('2025-26'));
     expect(rowOf(view, 't1').settle).toBeUndefined();
     expect(view.step).toMatchObject({ settled: 1 });
   });
 
-  it('offers the rent excess moved into the closed months as the supplementary (#28)', async () => {
+  /** January paid short while reopened, covered by the October payment after the second closing (#28). */
+  async function closeWithExcessMoved() {
     // January is paid short by 40,00 while the period is reopened; the October payment of 450,00
     // covers it after the second closing.
     const query = { apartmentId: 'a1', periodLabel: '2025-26' };
@@ -506,9 +509,169 @@ describe('loadSettlementData', () => {
       (await confirmRentExcess(store, 'p-eccedenza-p-t1-2026-10', 'u-1', io.clock, io.newId))
         .status,
     ).toBe('confirmed');
+  }
+
+  it('offers the rent excess moved into the closed months as the supplementary (#28)', async () => {
+    await closeWithExcessMoved();
     const { view } = await load('2025-26');
     expect(rowOf(view, 't1').settle?.supplementary).toBe(-4000);
     expect(rowOf(view, 't2').settle?.supplementary ?? 0).toBe(0);
+  });
+
+  describe('marks with an amount (#29, E2, E3)', () => {
+    const query = { apartmentId: 'a1', periodLabel: '2025-26' };
+    const close = () => closePeriod(store, query, 'u-1', io.clock, io.newId);
+    /** A late gas bill of 40,00 after the closing: the supplementary of both tenants present. */
+    const lateBill = (amount = 4000) => {
+      put('bill', {
+        id: 'b2',
+        apartmentId: 'a1',
+        category: 'gas',
+        supplier: 'Fornitore Gas',
+        periodStart: '2026-05-01',
+        periodEnd: '2026-05-31',
+        dueDate: '2026-06-10',
+        amount,
+        includedInConguaglio: true,
+        sharedWithTenants: true,
+        fileHash: 'hash-b2',
+        filePath: 'Appartamento Uno/Bollette/b2.pdf',
+      });
+      put('match', {
+        id: 'm2',
+        itemType: 'bill',
+        itemId: 'b2',
+        transactionId: 'tx-2',
+        transactionDate: '2026-06-12',
+        amount,
+        part: 'amount',
+        confirmed: true,
+        by: 'manual',
+      });
+    };
+    const mark = (row: TenantRow, amount?: Cents) =>
+      markSettled(io, {
+        ...query,
+        row,
+        on: TODAY,
+        ...(amount === undefined ? {} : { amount }),
+      });
+    const operations = async () => (await readJournal(store)).operations.length;
+
+    it('writes a partial main mark, undoable, and leaves the Residuo column alone (E4)', async () => {
+      await close();
+      let { view } = await load();
+      const uno = rowOf(view, 't1');
+      expect(uno.settle).toEqual({ main: 3000, supplementary: 0 });
+      const out = await mark(uno, 1000 as Cents);
+      expect(out).toMatchObject({
+        ok: true,
+        text: 'Saldo parziale di Marco Uno segnato: restano € 20,00.',
+      });
+      if (!out.ok || out.undo === undefined) throw new Error('no undo');
+      expect(out.undo).toHaveLength(1);
+      ({ view } = await load('2025-26'));
+      expect(rowOf(view, 't1').settle).toEqual({ main: 2000, supplementary: 0, marked: 1000 });
+      // E4: Residuo, paid and state do not follow the marks; «Saldato» counts whole marks only.
+      expect(rowOf(view, 't1')).toMatchObject({ remaining: 3000, state: 'da-pagare' });
+      expect(view.step).toMatchObject({ state: 'closed', settled: 0 });
+      // A second mark adds up to the whole.
+      expect(await mark(rowOf(view, 't1'), 2000 as Cents)).toMatchObject({
+        ok: true,
+        text: 'Saldo di Marco Uno segnato.',
+      });
+      ({ view } = await load('2025-26'));
+      expect(rowOf(view, 't1').settle).toBeUndefined();
+      expect(view.step).toMatchObject({ settled: 1 });
+    });
+
+    it('undoes a partial mark', async () => {
+      await close();
+      const uno = rowOf((await load()).view, 't1');
+      const out = await mark(uno, 1000 as Cents);
+      if (!out.ok || out.undo === undefined) throw new Error('no undo');
+      expect(
+        (await undoOperation(store, out.undo[0] as string, 'u-1', io.clock, io.newId)).kind,
+      ).toBe('undo');
+      expect(rowOf((await load('2025-26')).view, 't1').settle).toEqual({
+        main: 3000,
+        supplementary: 0,
+      });
+    });
+
+    it('marks the whole with the whole amount, and refuses more than what is left (E2)', async () => {
+      await close();
+      const uno = rowOf((await load()).view, 't1');
+      const before = await operations();
+      expect(await mark(uno, 3001 as Cents)).toEqual({
+        ok: false,
+        text: "L'importo è più di quanto resta (€ 30,00): un pagamento in più si registra come pagamento, non come saldo.",
+      });
+      expect(await operations()).toBe(before);
+      expect(await mark(uno, 3000 as Cents)).toMatchObject({
+        ok: true,
+        text: 'Saldo di Marco Uno segnato.',
+      });
+    });
+
+    it('goes to the main first and then to the supplementary, in two operations', async () => {
+      await close();
+      lateBill();
+      const uno = rowOf((await load()).view, 't1');
+      expect(uno.settle).toEqual({ main: 3000, supplementary: 4000 });
+      const before = await operations();
+      expect(await mark(uno, 7001 as Cents)).toMatchObject({
+        ok: false,
+        text: expect.stringContaining('(€ 70,00)') as string,
+      });
+      expect(await operations()).toBe(before);
+      const out = await mark(uno, 5000 as Cents);
+      expect(out).toMatchObject({
+        ok: true,
+        text: 'Saldo parziale di Marco Uno segnato: restano € 20,00.',
+      });
+      if (!out.ok || out.undo === undefined) throw new Error('no undo');
+      expect(out.undo).toHaveLength(2);
+      const { view } = await load('2025-26');
+      expect(rowOf(view, 't1').settle).toEqual({ main: 0, supplementary: 2000 });
+      // Only the supplementary is left: the amount goes to it.
+      expect(await mark(rowOf(view, 't1'), 2000 as Cents)).toMatchObject({ ok: true });
+      expect(rowOf((await load('2025-26')).view, 't1').settle).toBeUndefined();
+    });
+
+    it('takes main and supplementary of opposite sign as one balance (proposal)', async () => {
+      await closeWithExcessMoved();
+      lateBill(1000);
+      const uno = rowOf((await load('2025-26')).view, 't1');
+      expect(uno.settle).toEqual({ main: 4000, supplementary: -3000 });
+      // Above the main: refused, with the main as what is left.
+      expect(await mark(uno, 4001 as Cents)).toMatchObject({
+        ok: false,
+        text: expect.stringContaining('(€ 40,00)') as string,
+      });
+      // The net balance marks both.
+      expect(await mark(uno, 1000 as Cents)).toMatchObject({
+        ok: true,
+        text: 'Saldo di Marco Uno segnato.',
+      });
+      expect(rowOf((await load('2025-26')).view, 't1').settle).toBeUndefined();
+    });
+
+    it('sends a smaller amount to the main only when the signs differ (proposal)', async () => {
+      await closeWithExcessMoved();
+      lateBill(1000);
+      const uno = rowOf((await load('2025-26')).view, 't1');
+      const out = await mark(uno, 900 as Cents);
+      expect(out).toMatchObject({
+        ok: true,
+        text: 'Saldo parziale di Marco Uno segnato: restano € 31,00.',
+      });
+      expect(rowOf((await load('2025-26')).view, 't1').settle).toEqual({
+        main: 3100,
+        supplementary: -3000,
+        marked: 900,
+      });
+    });
   });
 
   it('offers only the supplementary once the main is marked, and a part refund as deposit', async () => {
@@ -570,9 +733,47 @@ describe('loadSettlementData', () => {
     expect(rowOf(view, 't2').settle).toBeUndefined();
     expect(
       await markSettled(io, { apartmentId: 'a1', periodLabel: '2025-26', row: uno, on: TODAY }),
-    ).toEqual({ ok: true, text: 'Saldo di Marco Uno segnato.' });
+    ).toMatchObject({ ok: true, text: 'Saldo di Marco Uno segnato.' });
     ({ view } = await load('2025-26'));
     expect(rowOf(view, 't1').settle).toBeUndefined();
+  });
+
+  it('offers who leaves with a credit only once the deposit is given back (D2, R428 (6))', async () => {
+    await closePeriod(
+      store,
+      { apartmentId: 'a1', periodLabel: '2025-26' },
+      'u-1',
+      io.clock,
+      io.newId,
+    );
+    put('payment', {
+      id: 'pc2',
+      apartmentId: 'a1',
+      tenantId: 't2',
+      date: '2026-10-05',
+      amount: -1000,
+      confirmed: true,
+      kind: 'conguaglio',
+      forMonth: '2026-09',
+      source: 'csv',
+    });
+    expect(rowOf((await load('2025-26')).view, 't2')).toMatchObject({ state: 'deposit' });
+    expect(rowOf((await load('2025-26')).view, 't2').settle).toBeUndefined();
+    // The deposit goes back: from then on what is left is marked here.
+    put('payment', {
+      id: 'pd1',
+      apartmentId: 'a1',
+      tenantId: 't2',
+      date: '2026-10-20',
+      amount: -60000,
+      confirmed: true,
+      kind: 'caparra',
+      forMonth: '2026-03',
+      source: 'csv',
+    });
+    const anna = rowOf((await load('2025-26')).view, 't2');
+    expect(anna.state).toBe('deposit');
+    expect(anna.settle?.main).toBeLessThan(0);
   });
 
   it('shows a reopened period as provisional, with the day, and nothing to mark', async () => {

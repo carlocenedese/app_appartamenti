@@ -23,6 +23,15 @@ describe('the invented data of the browser', () => {
     expect(new Set(sources('tari'))).toEqual(new Set(['typed']));
   });
 
+  it('has a tenant with a partial mark, left to mark (#29)', () => {
+    const { view } = loaded(demoSettlement('demo-1', '2025-26'));
+    const partial = view.rows.filter((r) => (r.settle?.marked ?? 0) > 0);
+    expect(partial.map((r) => r.name)).toHaveLength(1);
+    const settle = partial[0]?.settle;
+    // What is left plus what was marked is the whole of the due, whatever was paid (E4).
+    expect((settle?.main ?? 0) + (settle?.marked ?? 0)).toBe(partial[0]?.due);
+  });
+
   it.each(DEMO_APARTMENTS)('tells one story in every tab of $name', ({ id, name }) => {
     const current = demoPeriods(id).at(-1);
     if (current === undefined) throw new Error('no period');

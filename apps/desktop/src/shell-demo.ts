@@ -1506,7 +1506,11 @@ export async function showShellDemo(
                         today,
                       }),
             markSent: io === undefined ? none : () => markSent(io, { ...q, on: today }),
-            markSettled: io === undefined ? none : (row, on) => markSettled(io, { ...q, row, on }),
+            markSettled:
+              io === undefined
+                ? none
+                : (row, on, amount) =>
+                    markSettled(io, { ...q, row, on, ...(amount === undefined ? {} : { amount }) }),
             close: io === undefined ? none : () => closeSettlement(io, q),
             reopen:
               io === undefined

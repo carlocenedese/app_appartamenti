@@ -522,6 +522,7 @@ export function demoSettlement(apartmentId: string, periodLabel?: string): Settl
     costs: number,
     paid: number | undefined,
     state: TenantRow['state'],
+    marked = 0,
   ): TenantRow => {
     const forfait = months * FORFAIT;
     return {
@@ -536,12 +537,19 @@ export function demoSettlement(apartmentId: string, periodLabel?: string): Settl
       state,
       ...(state === 'saldato' || state === 'deposit'
         ? {}
-        : { settle: { main: c(costs - forfait), supplementary: c(0) } }),
+        : {
+            settle: {
+              main: c(costs - forfait - marked),
+              supplementary: c(0),
+              ...(marked === 0 ? {} : { marked: c(marked) }),
+            },
+          }),
     };
   };
   const rows = [
     row('t1', 12, 41860, undefined, 'da-pagare'),
-    row('t2', 12, 40215, 2000, 'parziale'),
+    // A partial mark of 100,00 already made (#29).
+    row('t2', 12, 40215, 2000, 'parziale', 10000),
     row('t7', 2, 6200, 200, 'saldato'),
     row('t3', 10, 30000, undefined, 'saldato'),
     row('t4', 12, 30540, undefined, 'deposit'),
