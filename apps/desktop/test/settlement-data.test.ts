@@ -19,7 +19,12 @@ import type {
   ISODate,
   YearMonth,
 } from '@bollette/core';
-import { recentOperations, renderNotifications, undoAutomatic } from '../src/notifications';
+import {
+  recentOperations,
+  renderNotifications,
+  undoAutomatic,
+  undoToast,
+} from '../src/notifications';
 import {
   closeLines,
   closeOutcome,
@@ -639,6 +644,48 @@ describe('loadSettlementData', () => {
       expect(rowOf((await load('2025-26')).view, 't1').settle).toBeUndefined();
     });
 
+    it('takes back a two-operation mark with one «Annulla» of the message (I1)', async () => {
+      await close();
+      lateBill();
+      const uno = rowOf((await load()).view, 't1');
+      const out = await mark(uno, 5000 as Cents);
+      if (!out.ok || out.undo === undefined) throw new Error('no undo');
+      expect(out.undo).toHaveLength(2);
+      const show = vi.fn();
+      const reload = vi.fn();
+      const toast = undoToast({
+        show,
+        store,
+        undo: (op) =>
+          undoAutomatic(store, op, { profileId: 'u-1', clock: io.clock, newId: io.newId }),
+        reload,
+        focus: vi.fn(),
+      });
+      toast(out.text, out.undo);
+      await vi.waitFor(() =>
+        expect(show).toHaveBeenLastCalledWith(
+          expect.stringContaining('Si annulla anche da Notifiche'),
+          {
+            label: 'Annulla',
+            ariaLabel: 'Annulla l’operazione appena fatta',
+            run: expect.any(Function),
+          },
+        ),
+      );
+      expect(rowOf((await load('2025-26')).view, 't1').settle).toEqual({
+        main: 0,
+        supplementary: 2000,
+      });
+      (show.mock.lastCall?.[1] as { run: () => void }).run();
+      await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+      expect(show).toHaveBeenLastCalledWith(expect.stringMatching(/^Annullato/));
+      // Both entries are gone: the whole is to mark again.
+      expect(rowOf((await load('2025-26')).view, 't1').settle).toEqual({
+        main: 3000,
+        supplementary: 4000,
+      });
+    });
+
     it('takes main and supplementary of opposite sign as one balance (proposal)', async () => {
       await closeWithExcessMoved();
       lateBill(1000);
@@ -657,6 +704,20 @@ describe('loadSettlementData', () => {
       expect(rowOf((await load('2025-26')).view, 't1').settle).toBeUndefined();
     });
 
+    it('says the supplementary left when the whole main is marked (I2)', async () => {
+      await closeWithExcessMoved();
+      lateBill(1000);
+      const uno = rowOf((await load('2025-26')).view, 't1');
+      expect(await mark(uno, 4000 as Cents)).toMatchObject({
+        ok: true,
+        text: 'Saldo parziale di Marco Uno segnato: resta da segnare - € 30,00.',
+      });
+      expect(rowOf((await load('2025-26')).view, 't1').settle).toEqual({
+        main: 0,
+        supplementary: -3000,
+      });
+    });
+
     it('sends a smaller amount to the main only when the signs differ (proposal)', async () => {
       await closeWithExcessMoved();
       lateBill(1000);
@@ -664,7 +725,7 @@ describe('loadSettlementData', () => {
       const out = await mark(uno, 900 as Cents);
       expect(out).toMatchObject({
         ok: true,
-        text: 'Saldo parziale di Marco Uno segnato: restano € 31,00.',
+        text: 'Saldo parziale di Marco Uno segnato: resta da segnare € 31,00 e - € 30,00.',
       });
       expect(rowOf((await load('2025-26')).view, 't1').settle).toEqual({
         main: 3100,

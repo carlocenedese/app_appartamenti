@@ -616,6 +616,14 @@ export async function markSettled(
     }
     written(sup);
   }
+  if (opposite && net !== asked && asked !== undefined) {
+    // What is left of each, signed as the panel shows it: no amount stays hidden in the text.
+    const main = (settle.main > 0 ? 1 : -1) * (m - asked);
+    const left = [main, settle.supplementary]
+      .filter((n) => n !== 0)
+      .map((n) => formatEuro(n as Cents));
+    return outcome(`Saldo parziale di ${row.name} segnato: resta da segnare ${left.join(' e ')}.`);
+  }
   return outcome(
     rest > 0
       ? `Saldo parziale di ${row.name} segnato: restano ${formatEuro(rest as Cents)}.`

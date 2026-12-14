@@ -166,6 +166,8 @@ const BY_HAND = new Set([
   'tax.assign',
   TENANT_PAYMENT,
   TAKEOVER,
+  // A balance marked in «Conguaglio» (plan 99): the main and the supplementary are two operations.
+  'period.settle',
   ...NEW_APARTMENT,
   ...CONDO,
   ...MANUAL_BILL,
