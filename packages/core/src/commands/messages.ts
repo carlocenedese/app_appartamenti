@@ -138,6 +138,8 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
     'Rifiutato: l’appartamento è nell’avviso TARI comune e il periodo si chiude solo dopo l’addebito dell’avviso TARI del dicembre che sta dentro il periodo («month», R3): registrarlo e abbinarlo, poi chiudere.',
   'closed-period-changed':
     'Attenzione: questa scrittura cambia un periodo di conguaglio già chiuso («closedPeriods»): serve un conguaglio supplementare (conguaglio-supplementare).',
+  'deposit-marked':
+    'Rifiutato: la caparra ha già segnato il conguaglio alla chiusura del periodo: annullare prima la chiusura o riaprire il periodo.',
   'closing-unknown':
     'Rifiutato: il conguaglio del periodo ora non si calcola, quindi non si sa se annullare la chiusura perderebbe un conguaglio supplementare: correggere prima i dati del periodo.',
   'already-closed':

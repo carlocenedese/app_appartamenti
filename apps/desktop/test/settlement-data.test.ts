@@ -1004,6 +1004,25 @@ describe('loadSettlementData', () => {
     });
   });
 
+  it('E7: the closing says whose settlement the returned deposit marked', () => {
+    const closed = { status: 'closed', operationId: 'o', closeId: 'c' } as const;
+    const input = {
+      tenants: [
+        { id: 't1', name: 'Inquilino Uno' },
+        { id: 't2', name: 'Inquilino Due' },
+      ],
+      bills: [],
+      instalments: [],
+    } as unknown as Parameters<typeof closeOutcome>[1];
+    expect(closeOutcome({ ...closed, depositSettled: ['t1'] }, input)).toEqual({
+      ok: true,
+      text: 'Conguaglio chiuso. Il saldo di Inquilino Uno è segnato con la caparra.',
+    });
+    expect(closeOutcome({ ...closed, depositSettled: ['t1', 't2'] }, input).text).toContain(
+      'I saldi di Inquilino Uno e Inquilino Due sono segnati con la caparra.',
+    );
+  });
+
   it('plan 83: «Chiudi il conguaglio» closes, then says it is closed already', async () => {
     const query = { apartmentId: 'a1', periodLabel: '2025-26' };
     expect(await closeSettlement(io, query)).toEqual({ ok: true, text: 'Conguaglio chiuso.' });

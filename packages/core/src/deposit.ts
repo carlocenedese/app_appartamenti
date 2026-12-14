@@ -28,7 +28,7 @@ import {
   TenancySchema,
   TenantRecoverySchema,
 } from './model';
-import type { Bill, Payment, Tenancy, TenantRecovery } from './model';
+import type { Bill, Payment, PeriodClose, Tenancy, TenantRecovery } from './model';
 import { cents } from './money';
 import type { Cents } from './money';
 import { addMonths, isoDate, lastDayOfMonth, monthsInPeriod, settlementPeriods } from './period';
@@ -296,7 +296,13 @@ async function depositReturn(
   store: Store,
   input: DepositReturnInput,
   whole: boolean,
-  out: { check?: DepositCheck; exit?: DepositParts['exit']; others?: Cents },
+  out: {
+    check?: DepositCheck;
+    exit?: DepositParts['exit'];
+    others?: Cents;
+    /** E7: the closing being written, read in place of the stored record of its period. */
+    closing?: PeriodClose;
+  },
 ): Promise<DepositReturnResult> {
   const refuse = (
     reason: Exclude<
@@ -353,6 +359,7 @@ async function depositReturn(
     tenantId: input.tenantId,
     exitLabel: exitHome.length === 1 ? exitHome[0]?.label : undefined,
     spans,
+    closing: out.closing,
   });
   if (typeof closed === 'string') return refuse(closed);
   // B5 (c), decided by user1 on 19 Nov 2026: rent paid in excess that covers no month is a credit
@@ -555,8 +562,11 @@ export interface DepositParts {
 export async function depositParts(
   store: Store,
   input: { apartmentId: string; tenantId: string; today: ISODate },
+  closing?: PeriodClose,
 ): Promise<DepositParts | undefined> {
-  const out: Parameters<typeof depositReturn>[3] = {};
+  const out: Parameters<typeof depositReturn>[3] = {
+    ...(closing === undefined ? {} : { closing }),
+  };
   const result = await depositReturn(store, { ...input, extraCharges: [] }, true, out);
   if (result.status !== 'computed' || out.check === undefined || out.exit === undefined) {
     return undefined;
@@ -599,6 +609,7 @@ async function closedPeriodLines(
     tenantId: string;
     exitLabel: string | undefined;
     spans: readonly { label: string; from: YearMonth; to: YearMonth }[];
+    closing?: PeriodClose | undefined;
   },
 ): Promise<
   | {
@@ -610,7 +621,11 @@ async function closedPeriodLines(
   | 'period-reopened'
   | 'settlement-error'
 > {
-  const closes = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records
+  const stored = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records;
+  const closes = [
+    ...stored.filter((c) => c.id !== input.closing?.id),
+    ...(input.closing ? [input.closing] : []),
+  ]
     .filter((c) => c.apartmentId === input.apartmentId)
     .filter((c) => c.snapshot.tenants.some((t) => t.tenantId === input.tenantId))
     .sort((a, b) => compareText(a.from, b.from));

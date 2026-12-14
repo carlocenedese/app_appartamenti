@@ -750,7 +750,8 @@ describe('deposit statement and closed periods (B4, F10)', () => {
     expect(r).toEqual({
       status: 'refused',
       reason: 'already-returned',
-      toRequest: [{ label: 'Conguaglio 2025-26 alla chiusura (da verificare)', amount: -13000 }],
+      // E7: the 9,17 of interest Robin kept (the transfer was the 500,00) mark the closing.
+      toRequest: [{ label: 'Conguaglio 2025-26 alla chiusura (da verificare)', amount: -12083 }],
     });
   });
 
@@ -1934,5 +1935,183 @@ describe('#31: «Caparra trattenuta» records the return at 0 and the mark (E6, 
     const op = (await readJournal(store)).operations.find((o) => o.id === result.operationId);
     expect(op?.changes).toHaveLength(1);
     expect((await checkOf(store))?.kept).toBe(true);
+  });
+});
+
+describe('#31: the returned deposit marks the settlement at the closing (E7, Task 7)', () => {
+  const give = async (store: MemoryStore, id: string, amount: number) => {
+    await put(store, 'transaction', {
+      id,
+      v: 1,
+      rev: 1,
+      apartmentId: 'apt',
+      accountId: 'acc-apt',
+      date: '2026-12-01',
+      amount,
+      description: 'BONIFICO INVENTATO',
+      statementHash: 's',
+      counterparty: { name: 'Nome Inventato' },
+    });
+    return confirmTenantOutgoing(
+      store,
+      {
+        proposalId: `p-uscita-${id}`,
+        tenantId: 't-a',
+        kind: 'caparra',
+        forMonth: yearMonth('2026-08'),
+      },
+      'p1',
+      later,
+      ids(`o-${id}`),
+    );
+  };
+  const open = async (debt: number) => {
+    const store = await setUp('2026-08', debt, '2026-09', false);
+    await put(store, 'account', {
+      id: 'acc-apt',
+      v: 1,
+      rev: 1,
+      apartmentId: 'apt',
+      label: 'Conto',
+      bankProfileId: 'bp',
+    });
+    return store;
+  };
+  const close = (store: MemoryStore, tag = 'cl') =>
+    closePeriod(store, QUERY, 'p1', later, ids(tag));
+  const closeOf = async (store: MemoryStore) =>
+    (await loadAll(store, 'periodClose', PeriodCloseSchema)).records[0] as PeriodClose;
+  const keep = (store: MemoryStore) =>
+    keepDeposit(
+      store,
+      {
+        apartmentId: 'apt',
+        tenantId: 't-a',
+        on: isoDate('2026-12-01'),
+        today: isoDate('2026-12-02'),
+      },
+      'p1',
+      later,
+      ids('keep'),
+    );
+
+  it('a transfer at an open period: the closing writes the partial mark in its own change; one undo takes both', async () => {
+    const store = await open(55000);
+    const sent = await give(store, 'x', -100);
+    expect(sent.status === 'confirmed' && sent.settlement).toMatchObject({ atClosing: true });
+    const result = await close(store);
+    expect(result).toMatchObject({ status: 'closed', depositSettled: ['t-a'] });
+    if (result.status !== 'closed') throw new Error('refused');
+    expect((await closeOf(store)).settled).toEqual([
+      { tenantId: 't-a', on: '2026-12-01', deposit: true, amount: 50817, partial: true },
+    ]);
+    const op = (await readJournal(store)).operations.find((o) => o.id === result.operationId);
+    expect(op?.kind).toBe('period.close');
+    expect(op?.changes).toHaveLength(1);
+    await undoOperation(store, result.operationId, 'p1', later, ids('u'));
+    expect((await loadAll(store, 'periodClose', PeriodCloseSchema)).records).toHaveLength(0);
+    // Closing again brings the mark back.
+    expect(await close(store, 'cl2')).toMatchObject({ status: 'closed', depositSettled: ['t-a'] });
+    expect((await closeOf(store)).settled).toMatchObject([{ amount: 50817, deposit: true }]);
+  });
+
+  it('a transfer that covers all: the whole mark', async () => {
+    const store = await open(30000);
+    await give(store, 'x', -20917);
+    expect(await close(store)).toMatchObject({ status: 'closed', depositSettled: ['t-a'] });
+    expect((await closeOf(store)).settled).toMatchObject([
+      {
+        tenantId: 't-a',
+        amount: 30000,
+        deposit: true,
+        flatCollected: expect.any(Number) as number,
+      },
+    ]);
+  });
+
+  it('«Caparra trattenuta» at an open period: the closing marks the pool', async () => {
+    const store = await open(55000);
+    await keep(store);
+    expect(await close(store)).toMatchObject({ status: 'closed', depositSettled: ['t-a'] });
+    expect((await closeOf(store)).settled).toEqual([
+      { tenantId: 't-a', on: '2026-12-01', deposit: true, amount: 50917, partial: true },
+    ]);
+  });
+
+  it('no return, or a return that is not the deposit: no mark, no depositSettled', async () => {
+    const store = await open(55000);
+    const result = await close(store);
+    expect(result.status === 'closed' && result.depositSettled).toBeUndefined();
+    expect((await closeOf(store)).settled).toBeUndefined();
+  });
+
+  it('a return made while the period is reopened: the closing after the reopening writes the mark once', async () => {
+    const store = await setUp('2026-08', 55000, '2026-09');
+    await put(store, 'account', {
+      id: 'acc-apt',
+      v: 1,
+      rev: 1,
+      apartmentId: 'apt',
+      label: 'Conto',
+      bankProfileId: 'bp',
+    });
+    await reopenPeriod(
+      store,
+      { ...QUERY, on: '2026-11-20', reason: 'Prova' },
+      'p1',
+      later,
+      ids('r'),
+    );
+    await give(store, 'x', -100);
+    expect((await closeOf(store)).settled).toBeUndefined();
+    expect(await close(store, 'cl2')).toMatchObject({ status: 'closed', depositSettled: ['t-a'] });
+    expect((await closeOf(store)).settled).toMatchObject([{ amount: 50817, deposit: true }]);
+    // Reopened and closed again: the mark is not written twice.
+    await reopenPeriod(
+      store,
+      { ...QUERY, on: '2026-11-21', reason: 'Ancora' },
+      'p1',
+      later,
+      ids('r2'),
+    );
+    const again = await close(store, 'cl3');
+    expect(again.status === 'closed' && again.depositSettled).toBeUndefined();
+    expect((await closeOf(store)).settled ?? []).toHaveLength(0);
+    expect((await closeOf(store)).history?.at(-1)?.settled).toHaveLength(1);
+  });
+
+  it('the undo of the return is refused once the closing marked from it; without the closing it passes', async () => {
+    const store = await open(55000);
+    const sent = await give(store, 'x', -100);
+    if (sent.status !== 'confirmed') throw new Error('refused');
+    const result = await close(store);
+    if (result.status !== 'closed') throw new Error('refused');
+    await expect(
+      undoOperation(store, sent.operationId, 'p1', later, ids('u')),
+    ).rejects.toMatchObject({
+      name: 'ClosingUndoError',
+      reason: 'deposit-marked',
+    });
+    // The closing undone first: the return goes back.
+    await undoOperation(store, result.operationId, 'p1', later, ids('u2'));
+    await undoOperation(store, sent.operationId, 'p1', later, ids('u3'));
+    expect(
+      (await loadAll(store, 'payment', PaymentSchema)).records.some((p) => p.id.includes('x')),
+    ).toBe(false);
+
+    const other = await open(55000);
+    const kept = await keep(other);
+    if (kept.status !== 'kept') throw new Error('refused');
+    const closed = await close(other);
+    if (closed.status !== 'closed') throw new Error('refused');
+    await expect(
+      undoOperation(other, kept.operationId, 'p1', later, ids('uk')),
+    ).rejects.toMatchObject({
+      reason: 'deposit-marked',
+    });
+    const free = await open(55000);
+    const freeKept = await keep(free);
+    if (freeKept.status !== 'kept') throw new Error('refused');
+    await undoOperation(free, freeKept.operationId, 'p1', later, ids('uf'));
   });
 });

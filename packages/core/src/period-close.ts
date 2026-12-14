@@ -23,8 +23,9 @@ import { rentCredits } from './income';
 import { loadRentExcesses } from './income-store';
 import { inSettlement } from './excel';
 import type { ExcelInput } from './excel';
-import { commitChange, writesBlocked } from './journal';
-import { BankTransactionSchema, PeriodCloseSchema, SupplySchema } from './model';
+import { commitChange, operationsInForce, readJournal, writesBlocked } from './journal';
+import type { Operation } from './journal';
+import { BankTransactionSchema, PaymentSchema, PeriodCloseSchema, SupplySchema } from './model';
 import type { PeriodClose, Payment } from './model';
 import { isoDate, monthsInPeriod } from './period';
 import type { ISODate } from './period';
@@ -57,6 +58,8 @@ export type ClosePeriodResult =
        * rent paid in excess (`p-eccedenza-…`) whose month or a month they would cover is here.
        */
       rentExcesses?: string[];
+      /** E7: tenants whose settlement the returned deposit marked in this closing. */
+      depositSettled?: string[];
     }
   | { status: 'refused'; reason: LoadRefusal | 'already-closed' }
   /** R3: the December TARI notice (`month`) of an apartment of the shared notice is not debited. */
@@ -227,7 +230,7 @@ export async function closePeriod(
           },
         ]
       : (before?.history ?? []);
-  const after = PeriodCloseSchema.parse({
+  const closed = PeriodCloseSchema.parse({
     id,
     v: 1,
     rev: (before?.rev ?? 0) + 1,
@@ -253,6 +256,13 @@ export async function closePeriod(
       to: input.period.to,
     }),
   });
+  // E7: the deposit returned while the period was open marks the settlement here, in this change.
+  const { close: after, settled: depositSettled } = await withDepositMarks(
+    store,
+    calc,
+    closed,
+    isoDate(clock().slice(0, 10)),
+  );
   const operation = await commitChange(
     store,
     {
@@ -281,6 +291,7 @@ export async function closePeriod(
     closeId: id,
     ...(rentMissing.length === 0 ? {} : { rentMissing }),
     ...(open.length === 0 ? {} : { rentExcesses: open }),
+    ...(depositSettled.length === 0 ? {} : { depositSettled }),
   };
 }
 
@@ -470,6 +481,123 @@ function markFields(
 }
 
 /**
+ * The one way a return of the deposit becomes marks, at the return and at the closing (E7): the
+ * conguaglio payments of the tenant in the settlement (`written`: those written with the return,
+ * I2) are what is already paid (D4), then `depositMarks`.
+ */
+function marksOfReturn(
+  calc: { input: ExcelInput; result: ConguaglioResult },
+  close: PeriodClose,
+  tenantId: string,
+  input: { parts: DepositParts; on: ISODate; written: readonly Payment[] },
+) {
+  const paid = [...calc.input.payments, ...input.written]
+    .filter(
+      (p) =>
+        p.deleted !== true &&
+        p.confirmed &&
+        p.kind === 'conguaglio' &&
+        p.tenantId === tenantId &&
+        inSettlement(p, close, calc.input.periods ?? [close]),
+    )
+    .reduce((sum, p) => sum + p.amount, 0);
+  return depositMarks(close, tenantId, {
+    now: tenantNow(calc.input, calc.result, close, tenantId),
+    paid: cents(paid),
+    parts: input.parts,
+    on: input.on,
+  });
+}
+
+/**
+ * E7: the closing `after` of the period with the marks the returned deposit writes, for every
+ * tenant whose exit is in this period and who got a return (a transfer, or «Caparra trattenuta»).
+ * The date of the mark is that of the latest return payment. A statement that cannot be computed
+ * marks nothing: the closing goes on.
+ */
+async function withDepositMarks(
+  store: Store,
+  calc: { input: ExcelInput; result: ConguaglioResult },
+  after: PeriodClose,
+  today: ISODate,
+): Promise<{ close: PeriodClose; settled: string[] }> {
+  const payments = (await loadAll(store, 'payment', PaymentSchema)).records;
+  let close = after;
+  const settled: string[] = [];
+  for (const { tenantId } of after.snapshot.tenants) {
+    const parts = await depositParts(
+      store,
+      { apartmentId: after.apartmentId, tenantId, today },
+      close,
+    );
+    if (parts === undefined || parts.exit.label !== after.periodLabel) continue;
+    if (parts.transferred === 0 && !parts.kept) continue;
+    const returns = payments.filter(
+      (p) =>
+        p.apartmentId === after.apartmentId &&
+        p.tenantId === tenantId &&
+        p.kind === 'caparra' &&
+        p.confirmed &&
+        p.amount <= 0,
+    );
+    const on = returns
+      .map((p) => p.date)
+      .sort()
+      .at(-1);
+    if (on === undefined) continue;
+    const marks = marksOfReturn(calc, close, tenantId, { parts, on, written: [] });
+    const next = PeriodCloseSchema.safeParse({ ...close, ...marks?.fields });
+    if (marks === undefined || !next.success) continue;
+    close = next.data;
+    settled.push(tenantId);
+  }
+  return { close, settled };
+}
+
+/**
+ * Refuses (`ClosingUndoError` `deposit-marked`) the undo of a deposit return whose cover a later
+ * closing marked (E7): the closing, not the return, wrote that mark. The undo of the closing
+ * itself, or of a return whose mark is in its own operation, passes. Called by `undoOperation`.
+ */
+export async function refuseDepositUndo(store: Store, toUndo: readonly Operation[]): Promise<void> {
+  const returns = toUndo.filter((o) => o.kind === 'outgoing.tenant' || o.kind === 'deposit.keep');
+  if (returns.length === 0) return;
+  const going = new Set(toUndo.map((o) => o.id));
+  const closings = operationsInForce((await readJournal(store)).operations).filter(
+    (o) => o.kind === 'period.close' && !going.has(o.id),
+  );
+  const marked = (c: PeriodClose | undefined, tenantId: string) =>
+    [c, ...(c?.history ?? [])].some((x) =>
+      [...(x?.settled ?? []), ...(x?.supplementarySettled ?? [])].some(
+        (e) => e.tenantId === tenantId && e.deposit === true,
+      ),
+    );
+  for (const operation of returns) {
+    for (const change of operation.changes) {
+      const payment = PaymentSchema.safeParse(change.after);
+      if (!payment.success || payment.data.kind !== 'caparra' || payment.data.amount > 0) continue;
+      for (const closing of closings) {
+        const c = closing.changes[0];
+        const after = PeriodCloseSchema.safeParse(c?.after);
+        if (!after.success || after.data.apartmentId !== payment.data.apartmentId) continue;
+        const before = PeriodCloseSchema.safeParse(c?.before);
+        const tenantId = payment.data.tenantId;
+        if (
+          marked(after.data, tenantId) &&
+          !marked(before.success ? before.data : undefined, tenantId)
+        ) {
+          throw new ClosingUndoError(
+            'deposit-marked',
+            after.data.apartmentId,
+            after.data.periodLabel,
+          );
+        }
+      }
+    }
+  }
+}
+
+/**
  * #31 (E5, E8): the change of the exit closing that a first return of the deposit writes, to go
  * in the SAME operation as the return so that one undo takes both. `transferred` is the money
  * of this return, `extraPaid` a conguaglio payment written with it (a `split`, D4). `undefined`
@@ -504,21 +632,10 @@ export async function depositReturnMark(
   if (close === undefined) return { atClosing: true, periodLabel: query.periodLabel };
   const calc = await computed(store, query);
   if (calc.status === 'refused') return undefined;
-  const paid = [...calc.input.payments, ...(input.written ?? [])]
-    .filter(
-      (p) =>
-        p.deleted !== true &&
-        p.confirmed &&
-        p.kind === 'conguaglio' &&
-        p.tenantId === input.tenantId &&
-        inSettlement(p, close, calc.input.periods ?? [close]),
-    )
-    .reduce((sum, p) => sum + p.amount, 0);
-  const marks = depositMarks(close, input.tenantId, {
-    now: tenantNow(calc.input, calc.result, close, input.tenantId),
-    paid: cents(paid),
+  const marks = marksOfReturn(calc, close, input.tenantId, {
     parts: { ...parts, transferred: input.transferred },
     on: input.on,
+    written: input.written ?? [],
   });
   if (marks === undefined) return undefined;
   const after = PeriodCloseSchema.safeParse({ ...close, ...marks.fields });

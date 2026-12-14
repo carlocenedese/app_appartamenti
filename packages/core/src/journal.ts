@@ -916,6 +916,9 @@ export async function undoOperation(
     await refuseClosingUndo(store, [target, ...dependents], isoDate(clock().slice(0, 10)));
   }
 
+  // E7: a deposit return whose cover a closing marked is undone only after that closing.
+  await (await import('./period-close')).refuseDepositUndo(store, [target, ...dependents]);
+
   // Each round undoes one dependent that nothing else depends on, then looks again with the new
   // undo in the journal, so a dependent that was brought back by a redo is handled like the rest.
   let journal = operations;

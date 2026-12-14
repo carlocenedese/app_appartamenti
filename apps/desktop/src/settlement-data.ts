@@ -723,9 +723,27 @@ export async function closeSettlement(
   query: { apartmentId: string; periodLabel: string },
 ): Promise<CloseOutcome> {
   const result = await closePeriod(io.store, query, io.profileId, io.clock, io.newId);
-  if (result.status !== 'refused' || result.reason !== 'cannot-close') return closeOutcome(result);
+  const named =
+    result.status === 'refused'
+      ? result.reason === 'cannot-close'
+      : result.depositSettled !== undefined;
+  if (!named) return closeOutcome(result);
   const loaded = await loadExcelInput(io.store, query);
   return closeOutcome(result, loaded.status === 'ok' ? loaded.input : undefined);
+}
+
+/** E7: the returned deposit marked the settlement of these tenants in the closing. */
+function depositSentence(ids: readonly string[] | undefined, input?: Pick<ExcelInput, 'tenants'>) {
+  if (ids === undefined || ids.length === 0) return [];
+  const names = ids.map(
+    (id) => input?.tenants.find((t) => t.id === id)?.name ?? 'Inquilino senza scheda',
+  );
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names.at(-1)}` : names[0];
+  return [
+    names.length > 1
+      ? `I saldi di ${list} sono segnati con la caparra.`
+      : `Il saldo di ${list} è segnato con la caparra.`,
+  ];
 }
 
 /**
@@ -750,6 +768,7 @@ export function closeOutcome(
         ...(result.rentExcesses === undefined || result.rentExcesses.length === 0
           ? []
           : ['Ci sono affitti pagati in più da decidere in Da rivedere.']),
+        ...depositSentence(result.depositSettled, input),
       ].join(' '),
     };
   }

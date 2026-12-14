@@ -84,7 +84,7 @@ export class ClosedPeriodError extends Error {
  */
 export class ClosingUndoError extends Error {
   constructor(
-    readonly reason: 'closing-changed' | 'reopen-changed' | 'closing-unknown',
+    readonly reason: 'closing-changed' | 'reopen-changed' | 'closing-unknown' | 'deposit-marked',
     readonly apartmentId: string,
     readonly periodLabel: string,
   ) {
@@ -92,7 +92,9 @@ export class ClosingUndoError extends Error {
       reason === 'closing-unknown'
         ? `Il conguaglio del periodo ${periodLabel} dell'appartamento ${apartmentId} ora non si ` +
             'calcola: correggere prima i dati del periodo.'
-        : `Il periodo ${periodLabel} dell'appartamento ${apartmentId} è cambiato dopo la ` +
+        : reason === 'deposit-marked'
+          ? 'La caparra ha già segnato il conguaglio alla chiusura: annulla prima la chiusura o riapri il periodo.'
+          : `Il periodo ${periodLabel} dell'appartamento ${apartmentId} è cambiato dopo la ` +
             (reason === 'reopen-changed'
               ? 'riapertura: chiuderlo di nuovo con «chiudi-periodo».'
               : 'chiusura: riaprirlo con il motivo («riapri-periodo»).'),
