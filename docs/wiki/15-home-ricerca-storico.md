@@ -48,7 +48,7 @@ Se la cartella non si raggiunge, la Home dice «Non trovo la cartella di Robin»
 
 A sinistra la barra ha, in ordine: «Home», «Da rivedere» (con il numero delle voci), «Appartamenti», «Notifiche», e nel gruppo «Banca e fisco» «Scadenze e pagamenti», «Saldo tra conti» e «Tasse e stime». In basso c'è «Guida», e sotto la riga con il tuo nome, che apre «Impostazioni».
 
-In alto, il selettore «Appartamento» ti fa passare a un appartamento o a «Tutti gli appartamenti». Se sei già dentro un appartamento, resti nella stessa pagina (per esempio «Conguaglio»). Se sei in Home o in «Scadenze e pagamenti», scegliere un appartamento apre i suoi «Affitti e pagamenti». L'annualità si sceglie invece nel selettore «Periodo» di ogni sezione.
+In alto, il selettore «Appartamento» ti fa passare a un appartamento o a «Tutti gli appartamenti». Se sei già dentro un appartamento, resti nella stessa sezione (per esempio «Conguaglio»). Se sei in Home o in «Scadenze e pagamenti», scegliere un appartamento apre i suoi «Affitti e pagamenti». L'annualità si sceglie invece nel selettore «Periodo» di ogni sezione.
 
 Il pulsante in alto nella barra ne cambia la grandezza: «Riduci a icone», poi «Nascondi la barra», poi «Mostra la barra». Lo stesso passo si fa con la scorciatoia: ⌃⌘S su Mac, Ctrl \ su Windows. Quando la finestra è stretta, la barra piena si mostra a sole icone; i nomi compaiono al passaggio del mouse. La scelta resta salvata su questo computer.
 
