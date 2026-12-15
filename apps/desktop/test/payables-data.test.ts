@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PayableSchema, createWorkspace, isoDate, loadAll } from '@bollette/core';
+import {
+  PayableSchema,
+  commitChange,
+  createWorkspace,
+  isoDate,
+  loadAll,
+  recordPath,
+} from '@bollette/core';
 import type { Cents, Instalment, PayableItem } from '@bollette/core';
 import {
   addPayable,
@@ -589,14 +596,33 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     expect(await saveImuYear(io, rate('a2', 'Beta', 30000))).toMatchObject({ ok: true });
     // No F24 on the rate yet: nothing to say.
     expect(await previewImuYear(io, rate('a3', 'Gamma', 20000))).toEqual([]);
-    put('movementClass', {
-      id: 'mc-tx-1',
-      transactionId: 'tx-1',
-      kind: 'tasse',
-      apartmentId: 'a1',
-      f24: true,
-      imu: { f24Group: 'a1', year: '2027', rateIndex: 1 },
-    });
+    // Written through the journal, before the entry: the undo reads when it was assigned.
+    await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'imu.assign',
+        summary: 'Assegnato un F24 a una rata IMU.',
+        changes: [
+          {
+            path: recordPath('movementClass', 'mc-tx-1'),
+            before: undefined,
+            after: {
+              id: 'mc-tx-1',
+              v: 1,
+              rev: 1,
+              transactionId: 'tx-1',
+              kind: 'tasse',
+              apartmentId: 'a1',
+              f24: true,
+              imu: { f24Group: 'a1', year: '2027', rateIndex: 1 },
+            },
+          },
+        ],
+      },
+      () => '2026-11-12T10:00:00.000Z',
+      () => 'op-earlier',
+    );
     expect(await previewImuYear(io, rate('a3', 'Gamma', 20000))).toEqual([
       'La rata 1 del 2027 ha già il suo F24 (€ 800,00): l’atteso passa da € 800,00 a € 1.000,00 e la rata diventa «da riconciliare» (prima «pagata»).',
       'Saldo tra conti: Alfa e Beta sono pari (prima Beta deve € 300,00 ad Alfa).',

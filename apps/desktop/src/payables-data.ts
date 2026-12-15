@@ -415,9 +415,7 @@ export async function previewImuYear(io: PayablesIo, fields: ImuYearFields): Pro
     }),
     ...balance.map(
       (c) =>
-        `Saldo tra conti: ${owing(names, c.first, c.second, c.after)} (prima ${
-          c.before === 0 ? formatEuro(c.before) : owing(names, c.first, c.second, c.before)
-        }).`,
+        `Saldo tra conti: ${owing(names, c.first, c.second, c.after)} (prima ${owing(names, c.first, c.second, c.before)}).`,
     ),
   ];
 }

@@ -414,11 +414,12 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
         return entered
           ? all.filter((id) => {
               const last = latest.get(recordPath('movementClass', id));
-              // The same instant counts as after: when in doubt the undo stays refused.
+              // The same instant counts as after, and so does no touch at all: when in doubt the
+              // undo stays refused. shortcut: clock order across computers, upgrade to recorded
+              // class revs if skew shows up (R540).
               return (
-                last !== undefined &&
-                last.id !== operation.id &&
-                compareTimestamps(last.at, operation.at) >= 0
+                last === undefined ||
+                (last.id !== operation.id && compareTimestamps(last.at, operation.at) >= 0)
               );
             })
           : all;

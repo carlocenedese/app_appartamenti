@@ -829,6 +829,14 @@ const imuPanel: PanelOf = (state, row, onClose) => {
     actions: state.actions,
     onClose,
   });
+  // An edit after the warning takes it back: the next press asks again.
+  panel.addEventListener('input', () => {
+    if (warned === undefined) return;
+    warned = undefined;
+    effects.hidden = true;
+    const submitButton = panel.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (submitButton !== null) submitButton.textContent = 'Salva';
+  });
   take = panel.querySelector('.form-remove');
   fill();
   return panel;

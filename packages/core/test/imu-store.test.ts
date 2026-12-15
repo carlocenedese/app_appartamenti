@@ -790,7 +790,7 @@ describe('assignImuF24 (plan 3d, task 2)', () => {
       });
     });
 
-    it('refused when the F24 came after the entry, and for a change of the number of rates', async () => {
+    it('refused when the F24 came after the entry', async () => {
       const store = await f24Store();
       await put(store, 'imuYear', [rated('app-a', 50000), rated('app-b', 30000)]);
       await put(store, 'transaction', [f24('f', '2026-06-14', -100000)]);
@@ -799,6 +799,18 @@ describe('assignImuF24 (plan 3d, task 2)', () => {
         await assignImuF24(store, { transactionId: 'f', ...rate1 }, 'p1', later, ids('k')),
       ).toMatchObject({ status: 'assigned' });
       expect(await undoBlockedBy(store, 'j-1')).toEqual(['mc-f']);
+    });
+
+    it('the undo of a change in the number of rates stays refused with an F24 on the group', async () => {
+      const store = await f24Store();
+      await put(store, 'imuYear', [{ ...imuYear('app-b'), deleted: true }]);
+      expect(await saveLater(store, aptA({ rates: [{ index: 1 }] }), 'n')).toMatchObject({
+        operationId: 'n-1',
+      });
+      expect(
+        await assignImuF24(store, { transactionId: 'f', ...rate1 }, 'p1', later, ids('o')),
+      ).toMatchObject({ status: 'assigned' });
+      expect(await undoBlockedBy(store, 'n-1')).toEqual(['mc-f']);
     });
   });
 });

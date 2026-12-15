@@ -211,6 +211,7 @@ export async function imuYearEffects(
   const after = new Map(imuRates(rateInput(replaced)).map((r) => [imuRateKey(r), r]));
   const changedRates = imuRates(rateInput(balanceInput)).flatMap((was) => {
     const is = after.get(imuRateKey(was));
+    // A rate on one side only is skipped: leaving a group or changing its rates with an F24 is refused upstream.
     if (was.paid === undefined || is === undefined) return [];
     if (is.status === was.status && is.expected === was.expected) return [];
     return [
