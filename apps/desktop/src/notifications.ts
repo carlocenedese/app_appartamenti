@@ -84,6 +84,8 @@ const TRANSFER_PURPOSE = 'transfer.purpose';
 const CONFIRMED_CLASS = 'outgoing.confirm';
 /** A debit matched by a person (plan 65). */
 const CONFIRMED_MATCH = 'match.confirm';
+/** A proposed bill set aside for a movement, «Non è questa bolletta» (#39). */
+const REJECTED_MATCH = 'match.reject';
 /** A movement excluded with its reason (R518, answer 30: Cerca leads here to take it back). */
 const EXCLUDED = 'movement.exclude';
 /** Rents recorded, corrected or taken off by hand (plan 66). */
@@ -165,6 +167,7 @@ const BY_HAND = new Set([
   TRANSFER_PURPOSE,
   CONFIRMED_CLASS,
   CONFIRMED_MATCH,
+  REJECTED_MATCH,
   CONFIRMED_INCOME,
   // «Tasse e stime» (plan 50).
   'tax.estimate',
@@ -431,6 +434,8 @@ export type UndoAutomaticResult =
   | 'refused-class'
   /** A match confirmed by a person taken back, or held by what came after. */
   | 'undone-match'
+  /** A bill set aside for a movement taken back: it is proposed again (#39). */
+  | 'undone-reject'
   | 'refused-match'
   /** A rent written by hand taken back: as before, or not (changed or used since). */
   | 'undone-payment'
@@ -765,6 +770,7 @@ export async function undoAutomatic(
     if (operation.kind === CONFIRMED_CLASS) return 'undone-class';
     if (operation.kind === EXCLUDED) return 'undone-exclusion';
     if (operation.kind === CONFIRMED_MATCH) return 'undone-match';
+    if (operation.kind === REJECTED_MATCH) return 'undone-reject';
     if (operation.kind === CONFIRMED_INCOME) return 'undone-income';
     if (operation.kind === 'deposit.keep') return keepUndone(operation.changes);
     if (TENANT_PAYMENT.includes(operation.kind)) return 'undone-tenant-payment';
@@ -1010,6 +1016,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Non si può annullare: è già stato annullato, l’assegnazione è stata cambiata dopo, o la cartella va controllata.',
   'undone-match':
     'Annullato: il movimento torna in Da rivedere, o con la classificazione che aveva.',
+  'undone-reject': 'Annullato: la bolletta torna proposta per questo movimento.',
   'refused-match':
     'Non si può annullare: è già stato annullato, il movimento o la sua commissione sono stati usati dopo (annulla prima quelle righe: annullare «Abbinate le voci» toglie tutti gli abbinamenti di quell’apertura), il periodo è chiuso, o la cartella va controllata.',
   'undone-payment': 'Annullato: i pagamenti sono tornati com’erano prima.',

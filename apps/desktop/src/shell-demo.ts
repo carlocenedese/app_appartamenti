@@ -471,6 +471,11 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
     partsOf: (all, chosen, amount) => rentParts(all, chosen, amount),
     onConfirmMonths: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onConfirmBill: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
+    onRejectBill: (row) =>
+      Promise.resolve({
+        ok: true,
+        text: `${row.proposal.kind === 'match' ? row.proposal.what : 'La bolletta'} non sarà più proposta per questo movimento: ora si classifica come un'uscita.`,
+      }),
     onConfirmTransfer: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onConfirmExpense: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onConfirmTenant: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
@@ -2470,6 +2475,7 @@ export async function showShellDemo(
         partsOf: (months, chosen, amount) => core.rentParts(months, chosen, amount),
         onConfirmMonths: (row, choice) => m.confirmMonths(io, row, choice),
         onConfirmBill: (row) => m.confirmBill(io, row),
+        onRejectBill: (row) => m.rejectBill(io, row),
         onConfirmTransfer: (row, choice) => m.confirmGiro(io, row, choice),
         onConfirmExpense: (row, choice) => m.confirmExpense(io, row, choice),
         onConfirmTenant: (row, choice) => m.confirmTenantPayment(io, row, choice),

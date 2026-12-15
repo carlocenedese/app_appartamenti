@@ -357,6 +357,7 @@ export const RECONCILE_KINDS: readonly string[] = [
   'match.confirm',
   'match.hand-confirm',
   'match.cancel-auto',
+  'match.reject',
   'outgoing.reconcile',
   'outgoing.confirm',
   'outgoing.cancel-auto',

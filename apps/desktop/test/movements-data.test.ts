@@ -34,6 +34,7 @@ import {
   loadMovementsPage,
   monthsFor,
   reconcileMessage,
+  rejectBill,
   settlementMessage,
 } from '../src/movements-data';
 import {
@@ -1277,6 +1278,47 @@ describe('an outgoing to classify (plan 48)', () => {
       dry.outgoing.proposals.map((p) => p.transactionId),
     ]).toEqual([['tx-luce'], ['tx-luce', 'tx-out']]);
     expect((await rowOf('tx-luce'))?.proposal.kind).toBe('match');
+  });
+
+  it('«Non è questa bolletta» frees the movement, and «Annulla» proposes the bill again (#39)', async () => {
+    await put('bill', {
+      id: 'b-1',
+      apartmentId: 'apt-1',
+      category: 'elettricita',
+      supplier: 'Fornitore Luce',
+      periodStart: '2026-10-01',
+      periodEnd: '2026-10-31',
+      dueDate: '2026-11-10',
+      amount: 5000,
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+      fileHash: 'hash-b-1',
+      filePath: 'Appartamento Uno/Bollette/b-1.pdf',
+    });
+    await debit('tx-luce', '2026-11-10', -5000, { description: 'ADDEBITO GENERICO' });
+    const row = await rowOf('tx-luce');
+    if (row === undefined) throw new Error('no row');
+    expect(row.proposal.kind).toBe('match');
+    const done = await rejectBill(io(), row);
+    expect(done).toEqual({
+      ok: true,
+      text: "Bolletta Fornitore Luce · ottobre 2026 non sarà più proposta per questo movimento: ora si classifica come un'uscita.",
+      undo: [expect.any(String)],
+    });
+    expect((await rowOf('tx-luce'))?.proposal.kind).toBe('outgoing');
+    // Not a proposal any more: the same row again is refused, nothing written.
+    expect(await rejectBill(io(), row)).toMatchObject({ ok: false });
+    const [rejected] = (await recentOperations(store)).filter((o) => o.undoable);
+    expect(rejected?.id).toBe(done.undo?.[0]);
+    expect(await undoAutomatic(store, rejected?.id ?? '', who())).toBe('undone-reject');
+    expect((await rowOf('tx-luce'))?.proposal).toMatchObject({
+      kind: 'match',
+      reason: 'no-supplier',
+    });
+    // A row that is not a bill proposal is not rejected.
+    const other = await rowOf('tx-out');
+    if (other === undefined) throw new Error('no row');
+    expect(await rejectBill(io(), other)).toMatchObject({ ok: false });
   });
 
   it('an automatic one something depends on is not taken back', async () => {
