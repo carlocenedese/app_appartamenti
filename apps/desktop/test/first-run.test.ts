@@ -1708,7 +1708,7 @@ describe('renderFirstRun: the list of group folders (plan 104)', () => {
     const OTHER = entry({ folder: '/Dropbox/Gruppo B', workspaceId: 'ws-b', name: 'Gruppo B' });
     await existingGroup({
       folder: ROOT,
-      userId: 'u-1',
+      userId: 'u-gone',
       groups: [entry({ userId: 'u-gone' }), OTHER],
     });
     const onReady = vi.fn();
@@ -1726,13 +1726,35 @@ describe('renderFirstRun: the list of group folders (plan 104)', () => {
     expect(other).toEqual(OTHER);
   });
 
-  it('a listed folder chosen again opens with the user of its entry, no «Chi sei?»', async () => {
+  it('a listed folder chosen again opens with the user of its entry, no «Chi sei?»; both saved', async () => {
     await existingGroup({ folder: '/Dropbox/Altro', userId: 'u-x', groups: [entry()] });
-    renderFirstRun(root, input({ mode: undefined, otherFolder: { onBack: vi.fn() } }));
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ mode: undefined, otherFolder: { onBack: vi.fn() }, onReady }));
     await screen(JOIN);
     await pickJoin();
     buttonNamed('Avanti').click();
     await screen(READY);
+    buttonNamed('Vai alla Home').click();
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+    expect(settings()).toMatchObject({ folder: ROOT, userId: 'u-1' });
+  });
+
+  it('the saved folder: its own user wins over the one of its entry (an older Robin asked)', async () => {
+    await existingGroup({ folder: ROOT, userId: 'u-1', groups: [entry({ userId: 'u-2' })] });
+    let n = 0;
+    await createUser(
+      store,
+      { id: 'u-2', name: 'Lucia' },
+      'u-2',
+      () => NOW,
+      () => `x-${String(n++)}`,
+    );
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ onReady }));
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+    expect(onReady.mock.calls[0]?.[0]).toMatchObject({ folder: ROOT, userId: 'u-1' });
+    expect(settings()).toMatchObject({ folder: ROOT, userId: 'u-1' });
+    expect(settings().groups?.[0]?.userId).toBe('u-1');
   });
 });
 

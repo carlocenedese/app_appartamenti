@@ -380,10 +380,12 @@ export function renderFirstRun<S extends Store>(
     box.append(mark, text, ...parts.filter((part) => part instanceof HTMLButtonElement));
     return box;
   }
-  async function saveFolder(folder: string): Promise<void> {
+  /** `folder` as the open group, with its person `userId` when known, in one write. */
+  async function saveFolder(folder: string, userId?: string): Promise<void> {
     const settings = await load();
-    if (settings.folder !== folder)
-      await saveMachineSettings(input.settings, moved(settings, folder));
+    const next = { ...moved(settings, folder), ...(userId === undefined ? {} : { userId }) };
+    if (settings.folder !== folder || settings.userId !== next.userId)
+      await saveMachineSettings(input.settings, next);
   }
   function message(title: string, text: string): void {
     show(
@@ -880,12 +882,15 @@ export function renderFirstRun<S extends Store>(
       return;
     }
     const users = await liveUsers(store);
-    const me = users.find((u) => u.id === (groupAt(settings, folder)?.userId ?? settings.userId));
+    // The person of the saved folder is its own `userId`; an entry speaks only for another folder.
+    const isSaved = settings.folder !== undefined && sameFolder(settings.folder, folder);
+    const myId = isSaved ? settings.userId : (groupAt(settings, folder)?.userId ?? settings.userId);
+    const me = users.find((u) => u.id === myId);
     if (me === undefined) {
       showWho(folder, store, users, await loadSettingsPage(store).catch(() => undefined));
       return;
     }
-    await saveFolder(folder);
+    await saveFolder(folder, me.id);
     // Not on the way straight to the frame, which writes the presence from here on. A folder that
     // does not read that far goes to the Home too, which says why, with «Riprova».
     if (!auto) opening();
