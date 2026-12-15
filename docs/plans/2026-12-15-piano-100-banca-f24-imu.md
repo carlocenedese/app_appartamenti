@@ -28,7 +28,7 @@
 ## Global Constraints
 
 - Nessuna regola di calcolo oltre R535. I task o i passi segnati «Aspetta Dn» partono dopo la risposta di user1; le asserzioni sono scritte qui con l'opzione consigliata.
-- Le parti segnate «(proposta)» sono scelte d'interfaccia o di comportamento non dette da user1: vanno nel Ruling R539.
+- Le parti segnate «(proposta)» sono scelte d'interfaccia o di comportamento non dette da user1: vanno nel Ruling R540.
 - Metodo del progetto: test che falliscono con valori scritti a mano, `pnpm lint`, `pnpm typecheck`, `pnpm test` da solo (con `PYTHON=…`), commit per task; i file di test toccati anche con `TZ=America/Los_Angeles` e `TZ=Pacific/Auckland`. Revisore distinto per task, fino a 5 giri.
 - Dati inventati soltanto: `user1`, `user2`, «Appartamento A/B/C» (`app-a`, `app-b`, `app-c`), conti `acc-app-a`, `acc-app-b`. Nessun IBAN nuovo nei test: si usano le fixture dei file di test, e dove serve un IBAN scritto a mano solo GB82 WEST 1234 5698 7654 32.
 - Importi nei test in centesimi: 30000 è € 300,00.
@@ -292,7 +292,7 @@ export async function assignF24(
 
 ### Task 9: registro e prova
 
-- [ ] R539 in `docs/progress.md`: le sette risposte di R535, le risposte a D1–D5, le scelte «(proposta)» di questo piano, i limiti (sotto), `DATA_FORMAT` invariato (15) con il perché. Risposte del coordinatore in `RICHIESTE-AL-BACKEND.md`: R-G18 (restituzione a mano, F24 propri), R-G19 («Non è questa bolletta», le uscite di una sola regola, F24 confermato per un altro appartamento), R-G22 (entrare in un gruppo con una rata pagata), R-G23 («Ricorda»). `git add`, `pnpm data:check`; commit `docs: R539, plan 100`.
+- [ ] R540 in `docs/progress.md`: le sette risposte di R535, le risposte a D1–D5, le scelte «(proposta)» di questo piano, i limiti (sotto), `DATA_FORMAT` invariato (15) con il perché. Risposte del coordinatore in `RICHIESTE-AL-BACKEND.md`: R-G18 (restituzione a mano, F24 propri), R-G19 («Non è questa bolletta», le uscite di una sola regola, F24 confermato per un altro appartamento), R-G22 (entrare in un gruppo con una rata pagata), R-G23 («Ricorda»). `git add`, `pnpm data:check`; commit `docs: R540, plan 100`.
 - [ ] Prova sulla copia `robin-prova` con un estratto di prova: una bolletta scartata, una conferma con «Ricorda» annullata, una restituzione a mano collegata, un F24 riassegnato, l'avviso IMU, un F24 riconosciuto; esito nella pagina di avanzamento.
 
 ## Review Focus
@@ -304,7 +304,7 @@ export async function assignF24(
 - **Saldo tra conti dopo una riassegnazione o un ingresso IMU (#63, #56):** l'anteprima e il risultato scritto dicono le stesse cifre (`changes` uguale all'anteprima, test dei Task 5 e 6); il limite dell'1% sui due lati (F24 −80800 con atteso 80000 resta `pagata`).
 - **TZ:** le date dei test sono quelle dei movimenti e dei record, mai l'orologio locale; `TRANSFER_LEG_DAYS` con `daysBetween` intero.
 
-## Limiti (da scrivere in R539)
+## Limiti (da scrivere in R540)
 
 - Un'app senza il piano 100 sull'altro computer ripropone le bollette scartate e non collega le restituzioni, finché non si aggiorna (nessun dato rotto).
 - Con più gambe possibili la restituzione a mano non si collega da sola: il pannello del giroconto avvisa come oggi.
