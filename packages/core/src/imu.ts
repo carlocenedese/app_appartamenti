@@ -50,6 +50,17 @@ export interface ImuRate {
   annual?: { expected: Cents; paid?: Cents };
 }
 
+/** #56: a rate with its F24 that a change of an IMU year moves (`imuYearEffects`). */
+export interface ImuRateChange {
+  f24Group: string;
+  year: string;
+  rateIndex: number;
+  /** The F24 on the rate. */
+  paid: Cents;
+  before: { status: ImuRateStatus; expected?: Cents };
+  after: { status: ImuRateStatus; expected?: Cents };
+}
+
 /** Integers only; the expected is the base, the tolerance exactly included (question 11). */
 const withinTolerance = (paid: number, expected: number, toleranceBp: number): boolean =>
   10000 * Math.abs(paid - expected) <= toleranceBp * expected;

@@ -109,6 +109,7 @@ import {
   markPayablePaid,
   assignF24,
   repeatPayableItem,
+  previewImuYear,
   saveImuYear,
   setPayableAmount,
 } from './payables-data';
@@ -2140,6 +2141,7 @@ export async function showShellDemo(
             paid: io === undefined ? none : (id, on) => markPayablePaid(io, id, on),
             repeat: io === undefined ? none : (id, next) => repeatPayableItem(io, id, next),
             imu: io === undefined ? none : (fields) => saveImuYear(io, fields),
+            ...(io === undefined ? {} : { imuEffects: (fields) => previewImuYear(io, fields) }),
             f24: io === undefined ? none : (input) => assignF24(io, input),
             remove: io === undefined ? none : (kind, id) => removeItem(io, kind, id),
             toast,

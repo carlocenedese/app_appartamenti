@@ -11,6 +11,8 @@ import {
   PayableSchema,
   UnreadableRecordsError,
   assignImuF24,
+  formatEuro,
+  imuYearEffects,
   loadAll,
   loadImuF24sToAssign,
   loadScadenzario,
@@ -35,6 +37,7 @@ import type {
   SetPayablePaidResult,
   Store,
 } from '@bollette/core';
+import { owing } from './taxes-data';
 import { undoOf } from './settlement-data';
 import type { ActionOutcome } from './settlement-data';
 
@@ -374,27 +377,64 @@ export interface ImuYearFields {
   rates: { expected?: Cents; dueDate?: ISODate }[];
 }
 
+const IMU_INPUT = (fields: ImuYearFields) => ({
+  apartmentId: fields.apartmentId,
+  year: fields.year,
+  f24Group: fields.group,
+  ...(fields.annualTotal === undefined ? {} : { annualTotal: fields.annualTotal }),
+  rates: fields.rates.map((r, i) => ({ index: i + 1, ...r })),
+});
+
+const RATE_WORDS = {
+  attesa: 'in attesa',
+  'importo-mancante': 'senza importo atteso',
+  pagata: 'pagata',
+  'da-riconciliare': 'da riconciliare',
+} as const;
+
+/** What a save would move in rates with an F24 and in the balance, in words (#56); nothing written. */
+export async function previewImuYear(io: PayablesIo, fields: ImuYearFields): Promise<string[]> {
+  const { rates, balance } = await imuYearEffects(io.store, IMU_INPUT(fields));
+  if (rates.length === 0 && balance.length === 0) return [];
+  const names = new Map(
+    (await loadAll(io.store, 'apartment', ApartmentSchema)).records.map((a) => [a.id, a.name]),
+  );
+  const expected = (e: Cents | undefined) => (e === undefined ? 'senza importo' : formatEuro(e));
+  return [
+    ...rates.map((r) => {
+      const [b, a] = [r.before, r.after];
+      const moved =
+        b.expected === a.expected
+          ? []
+          : [`l’atteso passa da ${expected(b.expected)} a ${expected(a.expected)}`];
+      const state =
+        b.status === a.status
+          ? `la rata resta «${RATE_WORDS[a.status]}»`
+          : `la rata diventa «${RATE_WORDS[a.status]}» (prima «${RATE_WORDS[b.status]}»)`;
+      return `La rata ${String(r.rateIndex)} del ${r.year} ha già il suo F24 (${formatEuro(r.paid)}): ${[...moved, state].join(' e ')}.`;
+    }),
+    ...balance.map(
+      (c) =>
+        `Saldo tra conti: ${owing(names, c.first, c.second, c.after)} (prima ${
+          c.before === 0 ? formatEuro(c.before) : owing(names, c.first, c.second, c.before)
+        }).`,
+    ),
+  ];
+}
+
 /**
  * «Salva» of «IMU dell'anno». The fields have checked year, dates and amounts: the core does not
  * refuse them all by name.
  */
 export async function saveImuYear(io: PayablesIo, fields: ImuYearFields): Promise<ActionOutcome> {
-  const result = await setImuYear(
-    io.store,
-    {
-      apartmentId: fields.apartmentId,
-      year: fields.year,
-      f24Group: fields.group,
-      ...(fields.annualTotal === undefined ? {} : { annualTotal: fields.annualTotal }),
-      rates: fields.rates.map((r, i) => ({ index: i + 1, ...r })),
-    },
-    ...who(io),
-  );
+  const result = await setImuYear(io.store, IMU_INPUT(fields), ...who(io));
   if (result.status === 'saved') {
+    // With an F24 on a rate the core refuses an undo that changes group or rates, but accepts one
+    // of what it just moved (#56, D5): `changed` is only there then.
     return {
       ok: true,
-      // Not «si annulla»: with an F24 on a rate the core refuses an undo that changes group or rates.
-      text: `IMU del ${fields.year} salvata per ${fields.apartment}.`,
+      text: `IMU del ${fields.year} salvata per ${fields.apartment}.${result.changed === undefined ? '' : ' Si annulla da Notifiche.'}`,
+      ...(result.changed === undefined ? {} : undoOf(result)),
     };
   }
   if (result.status === 'unchanged') {

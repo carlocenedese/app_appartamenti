@@ -3,7 +3,10 @@
  * assignment of an F24 to a rate by hand (`assignImuF24`), each write one operation of the journal, nothing written while `checkConsistency` reports a problem
  * (R113), and nothing for the same request on the same state. No amount or name in a summary.
  */
-import { imuDependents } from './imu';
+import { imuDependents, imuRateKey, imuRates } from './imu';
+import type { ImuRateChange } from './imu';
+import { accountBalances, balanceChanges, loadBalanceInput } from './balances';
+import type { PairChange } from './balances';
 import { commitChange, writesBlocked } from './journal';
 import {
   AccountSchema,
@@ -40,7 +43,13 @@ export interface SetImuYearInput {
 }
 
 export type SetImuYearResult =
-  | { status: 'saved'; operationId: string; imuYearId: string }
+  | {
+      status: 'saved';
+      operationId: string;
+      imuYearId: string;
+      /** #56: what the save moved in rates with their F24 and in the balance; only when not empty. */
+      changed?: { rates: ImuRateChange[]; balance: PairChange[] };
+    }
   | { status: 'unchanged'; imuYearId: string }
   | {
       status: 'refused';
@@ -131,6 +140,7 @@ export async function setImuYear(
   if (taxpayers.some((a) => taxpayerOf(a) !== taxpayerOf(apartment))) {
     return refuse('mixed-taxpayers');
   }
+  const changed = await imuYearEffects(store, input);
   const operation = await commitChange(
     store,
     {
@@ -149,7 +159,81 @@ export async function setImuYear(
     clock,
     newId,
   );
-  return { status: 'saved', operationId: operation.id, imuYearId: id };
+  return {
+    status: 'saved',
+    operationId: operation.id,
+    imuYearId: id,
+    ...(changed.rates.length === 0 && changed.balance.length === 0 ? {} : { changed }),
+  };
+}
+
+/**
+ * #56: what `setImuYear(input)` would change in the rates that have their F24 (expected or
+ * status) and in Saldo tra conti (`balanceChanges`), computed with the year replaced in memory.
+ * Writes nothing; both empty when nothing changes (or the input is one `setImuYear` refuses).
+ */
+export async function imuYearEffects(
+  store: Store,
+  input: SetImuYearInput,
+): Promise<{ rates: ImuRateChange[]; balance: PairChange[] }> {
+  const none = { rates: [], balance: [] };
+  const { rates, annualTotal } = input;
+  if (rates.length === 0 || (await writesBlocked(store))) return none;
+  const balanceInput = await loadBalanceInput(store);
+  const id = `imu-${input.apartmentId}-${input.year}`;
+  const now = balanceInput.imuYears.find((y) => y.id === id);
+  const next = ImuYearSchema.safeParse({
+    id,
+    v: 1,
+    rev: (now?.rev ?? 0) + 1,
+    apartmentId: input.apartmentId,
+    year: input.year,
+    f24Group: input.f24Group,
+    ...(annualTotal === undefined ? {} : { annualTotal }),
+    rates: rates.map(({ index, expected, dueDate }) => ({
+      index,
+      ...(expected === undefined ? {} : { expected }),
+      ...(dueDate === undefined ? {} : { dueDate }),
+    })),
+  });
+  if (!next.success) return none;
+  const replaced = {
+    ...balanceInput,
+    imuYears: [...balanceInput.imuYears.filter((y) => y.id !== id), next.data],
+  };
+  const rateInput = (b: typeof balanceInput) => ({
+    years: b.imuYears,
+    classes: b.classes,
+    transactions: b.transactions,
+    taxPayments: b.taxPayments,
+    toleranceBp: b.imuToleranceBp,
+  });
+  const after = new Map(imuRates(rateInput(replaced)).map((r) => [imuRateKey(r), r]));
+  const changedRates = imuRates(rateInput(balanceInput)).flatMap((was) => {
+    const is = after.get(imuRateKey(was));
+    if (was.paid === undefined || is === undefined) return [];
+    if (is.status === was.status && is.expected === was.expected) return [];
+    return [
+      {
+        f24Group: was.f24Group,
+        year: was.year,
+        rateIndex: was.rateIndex,
+        paid: was.paid,
+        before: {
+          status: was.status,
+          ...(was.expected === undefined ? {} : { expected: was.expected }),
+        },
+        after: {
+          status: is.status,
+          ...(is.expected === undefined ? {} : { expected: is.expected }),
+        },
+      },
+    ];
+  });
+  return {
+    rates: changedRates,
+    balance: balanceChanges(accountBalances(balanceInput), accountBalances(replaced)),
+  };
 }
 
 /**

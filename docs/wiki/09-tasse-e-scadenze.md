@@ -51,9 +51,9 @@ Quando serve: hai le rate dell'IMU di un appartamento per un anno, come le leggi
 3. Se un F24 paga l'IMU di più appartamenti, scegli «Pagato con» lo stesso F24 dell'altro appartamento: avranno le stesse rate.
 4. Per ogni rata scrivi «importo atteso» e «scadenza». Con «Aggiungi una rata» e «Togli l’ultima rata» cambi il numero di rate.
 5. Se conosci solo il totale, scrivi il «Totale dell’anno»: Robin non lo divide tra le rate.
-6. Premi «Salva».
+6. Premi «Salva». Se un appartamento entra in un F24 la cui rata è già pagata, Robin lo dice prima: l'importo atteso e il saldo tra conti cambiano, e premi «Salva lo stesso».
 
-Cosa succede dopo: le rate compaiono tra le scadenze come «IMU · rata 1/2 2026». «Togli l’IMU dell’anno» la toglie. Si annulla da «Notifiche».
+Cosa succede dopo: le rate compaiono tra le scadenze come «IMU · rata 1/2 2026». «Togli l’IMU dell’anno» la toglie. Si annulla da «Notifiche»; anche l'ingresso in un F24 con la rata già pagata, se l'F24 era sulla rata prima.
 
 ### Assegnare l'F24 pagato a una rata
 

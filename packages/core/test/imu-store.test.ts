@@ -5,6 +5,7 @@ import {
   MovementClassSchema,
   assignImuF24,
   confirmOutgoing,
+  imuYearEffects,
   excludeMovement,
   loadAll,
   loadImuF24sToAssign,
@@ -680,6 +681,124 @@ describe('assignImuF24 (plan 3d, task 2)', () => {
       expect(await undoBlockedBy(store, 'z-1')).toEqual([]);
       await undoOperation(store, 'a-1', 'p1', clock, ids('u'));
       expect(await undoBlockedBy(store, 'y-1')).toEqual([]);
+    });
+  });
+
+  describe('an apartment joins a group with a rate paid (#56, R-G22)', () => {
+    const rated = (apartmentId: string, expected: number, f24Group = 'app-a-app-b') => ({
+      ...imuYear(apartmentId, f24Group),
+      rates: [{ index: 1, expected }],
+    });
+    const joinC = (expected = 20000): SetImuYearInput => ({
+      apartmentId: 'app-c',
+      year: '2026',
+      f24Group: 'app-a-app-b',
+      rates: [{ index: 1, expected: cents(expected) }],
+    });
+    async function paidStore(amount = -80000) {
+      const store = await f24Store();
+      await put(store, 'imuYear', [rated('app-a', 50000), rated('app-b', 30000)]);
+      await put(store, 'imuYear', [{ ...imuYear('app-c', 'app-c'), deleted: true }]);
+      await put(store, 'transaction', [f24('f', '2026-06-14', amount)]);
+      expect(
+        await assignImuF24(store, { transactionId: 'f', ...rate1 }, 'p1', later, ids('a')),
+      ).toMatchObject({ status: 'assigned' });
+      return store;
+    }
+    const rate = (status: string, expected: number) => ({ status, expected });
+    // A later instant for each write: the journal tells what came before what by time.
+    let tick = 0;
+    const later = () => new Date(Date.UTC(2026, 10, 14, 9, 0, 0, tick++)).toISOString();
+    const saveLater = (store: MemoryStore, input: SetImuYearInput, prefix: string) =>
+      setImuYear(store, input, 'p1', later, ids(prefix));
+
+    it('says what changes in the rate and in the balance; setImuYear saves with the same', async () => {
+      const store = await paidStore();
+      const changed = {
+        rates: [
+          {
+            ...rate1,
+            paid: 80000,
+            before: rate('pagata', 80000),
+            after: rate('da-riconciliare', 100000),
+          },
+        ],
+        balance: [{ first: 'app-a', second: 'app-b', before: 30000, after: 0 }],
+      };
+      const snap = await snapshot(store);
+      expect(await imuYearEffects(store, joinC())).toEqual(changed);
+      expect(await snapshot(store)).toEqual(snap);
+      expect(await saveLater(store, joinC(), 'j')).toEqual({
+        status: 'saved',
+        operationId: 'j-1',
+        imuYearId: 'imu-app-c-2026',
+        changed,
+      });
+    });
+
+    it('an F24 that paid for C too: the rate becomes pagata and C owes', async () => {
+      const store = await paidStore(-100000);
+      expect(await imuYearEffects(store, joinC())).toEqual({
+        rates: [
+          {
+            ...rate1,
+            paid: 100000,
+            before: rate('da-riconciliare', 80000),
+            after: rate('pagata', 100000),
+          },
+        ],
+        balance: [
+          { first: 'app-a', second: 'app-b', before: 0, after: 30000 },
+          { first: 'app-a', second: 'app-c', before: 0, after: 20000 },
+        ],
+      });
+    });
+
+    it('the 1% of R135: 80800 against 80000 is pagata before the entry, 80801 is not', async () => {
+      const before = async (amount: number) =>
+        (await imuYearEffects(await paidStore(-amount), joinC())).rates[0]?.before.status;
+      expect(await before(80800)).toBe('pagata');
+      expect(await before(80801)).toBe('da-riconciliare');
+    });
+
+    it('no F24 on the rate: nothing changed; a changed amount on a rate with its F24 is said', async () => {
+      const store = await f24Store();
+      await put(store, 'imuYear', [rated('app-a', 50000), rated('app-b', 30000)]);
+      expect(await imuYearEffects(store, joinC())).toEqual({ rates: [], balance: [] });
+      expect(await save(store, joinC(), 'j')).not.toHaveProperty('changed');
+      const paid = await paidStore();
+      const more = aptA({ rates: [{ index: 1, expected: cents(60000) }] });
+      expect((await imuYearEffects(paid, more)).rates).toEqual([
+        {
+          ...rate1,
+          paid: 80000,
+          before: rate('pagata', 80000),
+          after: rate('da-riconciliare', 90000),
+        },
+      ]);
+    });
+
+    it('the undo of the entry is accepted when the F24 was on the rate before (D5 A)', async () => {
+      const store = await paidStore();
+      expect(await saveLater(store, joinC(), 'j')).toMatchObject({ operationId: 'j-1' });
+      expect(await undoBlockedBy(store, 'j-1')).toEqual([]);
+      await undoOperation(store, 'j-1', 'p1', later, ids('u'));
+      const rates = await loadImuRates(store);
+      expect(rates).toMatchObject({
+        status: 'computed',
+        rates: [{ rateIndex: 1, status: 'pagata', expected: 80000, paid: 80000 }],
+      });
+    });
+
+    it('refused when the F24 came after the entry, and for a change of the number of rates', async () => {
+      const store = await f24Store();
+      await put(store, 'imuYear', [rated('app-a', 50000), rated('app-b', 30000)]);
+      await put(store, 'transaction', [f24('f', '2026-06-14', -100000)]);
+      expect(await saveLater(store, joinC(), 'j')).toMatchObject({ operationId: 'j-1' });
+      expect(
+        await assignImuF24(store, { transactionId: 'f', ...rate1 }, 'p1', later, ids('k')),
+      ).toMatchObject({ status: 'assigned' });
+      expect(await undoBlockedBy(store, 'j-1')).toEqual(['mc-f']);
     });
   });
 });

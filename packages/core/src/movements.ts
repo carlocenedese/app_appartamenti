@@ -10,6 +10,7 @@ import {
   UndoRefusedError,
   commitChange,
   dependentsOf,
+  latestOperationByPath,
   readJournal,
   undoOperation,
   undoTargetOf,
@@ -61,7 +62,7 @@ import { recordPath } from './store/records';
 import { DATA_DIR } from './store/store';
 import type { Store } from './store/store';
 import { compareText } from './text';
-import { compareByTime } from './time';
+import { compareByTime, compareTimestamps } from './time';
 import { cents } from './money';
 import type { Cents } from './money';
 
@@ -377,7 +378,8 @@ async function payerUndoBlockers(store: Store, operation: Operation): Promise<st
 }
 
 export async function undoBlockedBy(store: Store, operationId: string): Promise<string[]> {
-  const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
+  const { operations } = await readJournal(store);
+  const operation = operations.find((o) => o.id === operationId);
   // Plan 11: an undo that would take away the only stay of a tenant with payments or recoveries.
   const stays = await tenancyUndoBlockers(store, operation?.changes ?? []);
   if (stays.length > 0) return stays;
@@ -394,8 +396,33 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
     // The undo puts `before` back in place of `after` (plan 3d, answer of user1, 16 Nov 2026).
     const classes = (await loadAll(store, 'movementClass', MovementClassSchema)).records;
     const year = (r: unknown) => (r === undefined ? undefined : ImuYearSchema.parse(r));
+    const latest = latestOperationByPath(operations);
     return operation.changes
-      .flatMap((c) => imuDependents(classes, year(c.after), year(c.before)))
+      .flatMap((c) => {
+        const [now, was] = [year(c.after), year(c.before)];
+        // #56 (D5 A): an entry into a group (another group or year, or a record that was not
+        // there) blocks only for an F24 put on the group's rates after it; the state before the
+        // entry had the F24 paid and comes back as it was.
+        const entered =
+          now !== undefined &&
+          now.deleted !== true &&
+          (was === undefined ||
+            was.deleted === true ||
+            was.f24Group !== now.f24Group ||
+            was.year !== now.year);
+        const all = imuDependents(classes, now, was);
+        return entered
+          ? all.filter((id) => {
+              const last = latest.get(recordPath('movementClass', id));
+              // The same instant counts as after: when in doubt the undo stays refused.
+              return (
+                last !== undefined &&
+                last.id !== operation.id &&
+                compareTimestamps(last.at, operation.at) >= 0
+              );
+            })
+          : all;
+      })
       .sort(compareText);
   }
   // Plan 9: an undo that would take away or change a class whose movement pays a payable.

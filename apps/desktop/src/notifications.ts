@@ -1056,7 +1056,7 @@ const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number
   'refused-imu-f24':
     'Non si può annullare: è già stato annullato, il movimento o la regola ricordata sono cambiati dopo (una regola tolta va prima rimessa da qui), paga ora anche un’altra voce, o la cartella va controllata.',
   'refused-imu':
-    'Non si può annullare: è già stato annullato, l’IMU di quell’anno è stata cambiata dopo, una sua rata ha già l’F24, o la cartella va controllata.',
+    'Non si può annullare: è già stato annullato, l’IMU di quell’anno è stata cambiata dopo, un F24 è stato messo sulle sue rate dopo, o la cartella va controllata.',
   'refused-tax':
     'Non si può annullare: è già stato annullato, prima va annullato quello che è stato scritto dopo sulle stesse stime o sulla stessa conferma, o la cartella va controllata.',
   'undone-empty-left':

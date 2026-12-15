@@ -6,6 +6,7 @@ import {
   editPayable,
   loadPayables,
   markPayablePaid,
+  previewImuYear,
   payableRows,
   assignF24,
   repeatPayableItem,
@@ -557,6 +558,58 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     await saveImuYear(io, IMU);
     const [again] = (await recentOperations(store)).filter((o) => o.undoable);
     expect(await undoAutomatic(store, again?.id ?? '', io)).toBe('undone-imu-new');
+  });
+
+  it('an apartment joins a group whose rate is paid: said before, saved, taken back (#56, D5 A)', async () => {
+    const rate = (apartmentId: string, apartment: string, expected: number): ImuYearFields => ({
+      apartmentId,
+      apartment,
+      year: '2027',
+      group: 'a1',
+      rates: [{ expected: expected as Cents }],
+    });
+    put('apartment', {
+      id: 'a3',
+      name: 'Gamma',
+      locatore: 'Elena',
+      posti: 3,
+      annualitaStart: { month: 10, day: 1 },
+    });
+    put('account', { id: 'acc-1', apartmentId: 'a1', label: 'Conto', bankProfileId: 'bp-1' });
+    put('transaction', {
+      id: 'tx-1',
+      apartmentId: 'a1',
+      accountId: 'acc-1',
+      date: '2027-06-16',
+      amount: -80000,
+      description: 'DELEGA F24',
+      statementHash: 'st-1',
+    });
+    expect(await saveImuYear(io, rate('a1', 'Alfa', 50000))).toMatchObject({ ok: true });
+    expect(await saveImuYear(io, rate('a2', 'Beta', 30000))).toMatchObject({ ok: true });
+    // No F24 on the rate yet: nothing to say.
+    expect(await previewImuYear(io, rate('a3', 'Gamma', 20000))).toEqual([]);
+    put('movementClass', {
+      id: 'mc-tx-1',
+      transactionId: 'tx-1',
+      kind: 'tasse',
+      apartmentId: 'a1',
+      f24: true,
+      imu: { f24Group: 'a1', year: '2027', rateIndex: 1 },
+    });
+    expect(await previewImuYear(io, rate('a3', 'Gamma', 20000))).toEqual([
+      'La rata 1 del 2027 ha già il suo F24 (€ 800,00): l’atteso passa da € 800,00 a € 1.000,00 e la rata diventa «da riconciliare» (prima «pagata»).',
+      'Saldo tra conti: Alfa e Beta sono pari (prima Beta deve € 300,00 ad Alfa).',
+    ]);
+    const saved = await saveImuYear(io, rate('a3', 'Gamma', 20000));
+    expect(saved).toEqual({
+      ok: true,
+      text: 'IMU del 2027 salvata per Gamma. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
+    });
+    const [entry] = (await recentOperations(store)).filter((o) => o.undoable);
+    expect(await undoAutomatic(store, entry?.id ?? '', io)).toBe('undone-imu-new');
+    expect(await previewImuYear(io, rate('a3', 'Gamma', 20000))).toHaveLength(2);
   });
 
   it('«Assegna F24»: only the F24s the core takes wait for a rate (plan 52)', async () => {

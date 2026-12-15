@@ -491,12 +491,12 @@ const REASSIGN_REFUSALS: Record<F24Refusal, string> = {
   'recovery-linked': 'Questo F24 è nel recupero dagli inquilini: annulla prima il recupero.',
 };
 
-type Names = ReadonlyMap<string, string>;
+export type Names = ReadonlyMap<string, string>;
 const nameOf = (names: Names, id: string): string => names.get(id) ?? id;
 const to = (name: string): string => (/^[aeiou]/i.test(name) ? `ad ${name}` : `a ${name}`);
 
 /** Who owes whom for a pair, as the balance says it (`second` owes `first` when positive). */
-function owing(names: Names, first: string, second: string, signed: Cents): string {
+export function owing(names: Names, first: string, second: string, signed: Cents): string {
   const [a, b] = [nameOf(names, first), nameOf(names, second)];
   return signed === 0
     ? `${a} e ${b} sono pari`

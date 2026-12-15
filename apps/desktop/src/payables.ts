@@ -45,6 +45,8 @@ export interface PayableActions {
   ) => Promise<ActionOutcome>;
   /** «IMU dell'anno» (plan 51). */
   imu: (fields: ImuYearFields) => Promise<ActionOutcome>;
+  /** #56: what saving would move in a rate with its F24 and in the balance; absent: nothing is said first. */
+  imuEffects?: (fields: ImuYearFields) => Promise<string[]>;
   /** «Togli» (plan 63): an item typed by hand, or the IMU of an apartment and year. */
   remove: (kind: 'payable' | 'imuYear', id: string) => Promise<ActionOutcome>;
   /** «Assegna F24» on an IMU rate (plan 52). */
@@ -332,7 +334,7 @@ export function formPanel(input: {
   fields: readonly HTMLElement[];
   submit: string;
   /** The write, or `undefined` when a field stops it (the field has said why). */
-  run: () => Promise<ActionOutcome> | undefined;
+  run: () => Promise<ActionOutcome | undefined> | undefined;
   actions: Pick<PayableActions, 'toast' | 'reload'>;
   onClose: () => void;
   /** No field is required: no line about «*». */
@@ -370,10 +372,15 @@ export function formPanel(input: {
   const busy = (on: boolean): void => {
     for (const button of all) button.disabled = on;
   };
-  const carry = (write: Promise<ActionOutcome>): void => {
+  const carry = (write: Promise<ActionOutcome | undefined>): void => {
     busy(true);
     void write.then(
       (outcome) => {
+        // Nothing written, nothing to say: the panel said what it had to.
+        if (outcome === undefined) {
+          busy(false);
+          return;
+        }
         told(input.actions.toast, outcome.text, outcome.ok ? outcome.undo : undefined);
         if (outcome.ok) input.actions.reload();
         else busy(false);
@@ -385,7 +392,7 @@ export function formPanel(input: {
     );
   };
   // A field stops it: the focus goes there.
-  const attempt = (write: Promise<ActionOutcome> | undefined): void => {
+  const attempt = (write: Promise<ActionOutcome | undefined> | undefined): void => {
     if (write !== undefined) carry(write);
     else {
       [...form.querySelectorAll<HTMLElement>('[aria-invalid]')]
@@ -678,6 +685,11 @@ const imuPanel: PanelOf = (state, row, onClose) => {
     // The button turns itself off at one rate: the focus goes to the one that stays.
     if (remove.disabled && focused) add.focus();
   });
+  // #56: what a save would move in a rate with its F24; the fields it was said for.
+  const effects = el('ul', 'imu-effects');
+  effects.setAttribute('aria-live', 'polite');
+  effects.hidden = true;
+  let warned: string | undefined;
   // The record whose rates and total the fields show; `null` before the first fill.
   let shown: ImuYearView | undefined | null = null;
   let take: HTMLButtonElement | null = null;
@@ -755,8 +767,8 @@ const imuPanel: PanelOf = (state, row, onClose) => {
   const panel = formPanel({
     title: 'IMU dell’anno',
     intro:
-      'Gli importi dell’IMU di un appartamento per un anno, come li leggi sull’F24 o dal commercialista: Robin non li calcola. Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Notifiche; con un F24 già assegnato alle rate, solo se non cambia il numero di rate né con chi è pagata.',
-    fields: [flat.wrap, yearWrap, body],
+      'Gli importi dell’IMU di un appartamento per un anno, come li leggi sull’F24 o dal commercialista: Robin non li calcola. Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Notifiche; con un F24 già assegnato alle rate, non si annulla un cambio del numero di rate né di con chi è pagata, salvo l’ingresso in un gruppo la cui rata era già pagata prima.',
+    fields: [flat.wrap, yearWrap, body, effects],
     remove: {
       label: 'Togli l’IMU dell’anno',
       run: () =>
@@ -782,7 +794,7 @@ const imuPanel: PanelOf = (state, row, onClose) => {
       const isNew = !state.imuYears.some(
         (y) => y.apartmentId === flat.node.value && y.year === year,
       );
-      const write = state.actions.imu({
+      const fields: ImuYearFields = {
         apartmentId: flat.node.value,
         apartment: nameOf.get(flat.node.value) ?? '',
         year,
@@ -792,9 +804,27 @@ const imuPanel: PanelOf = (state, row, onClose) => {
           ...(r.expected === undefined || r.expected === null ? {} : { expected: r.expected }),
           ...(r.dueDate === undefined || r.dueDate === null ? {} : { dueDate: r.dueDate }),
         })),
+      };
+      const send = (): Promise<ActionOutcome> => {
+        const write = state.actions.imu(fields);
+        // New rates are not paid: the list goes where they show.
+        return isNew ? showNew(state, write) : write;
+      };
+      const { imuEffects } = state.actions;
+      const key = JSON.stringify(fields);
+      if (imuEffects === undefined || warned === key) return send();
+      // #56: a rate with its F24 that this save moves is said first; the second press writes.
+      return imuEffects(fields).then((lines) => {
+        effects.replaceChildren(...lines.map((line) => el('li', '', line)));
+        effects.hidden = lines.length === 0;
+        const submitButton = panel.querySelector<HTMLButtonElement>('button[type="submit"]');
+        if (submitButton !== null) {
+          submitButton.textContent = lines.length === 0 ? 'Salva' : 'Salva lo stesso';
+        }
+        if (lines.length === 0) return send();
+        warned = key;
+        return undefined;
       });
-      // New rates are not paid: the list goes where they show.
-      return isNew ? showNew(state, write) : write;
     },
     actions: state.actions,
     onClose,

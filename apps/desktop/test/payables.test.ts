@@ -921,6 +921,45 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(onView).not.toHaveBeenCalled();
   });
 
+  it('«Salva» of the IMU first says what a paid rate changes; «Salva lo stesso» writes (#56)', async () => {
+    const actions = {
+      ...actionsOf('IMU salvata.'),
+      imuEffects: vi.fn<NonNullable<PayableActions['imuEffects']>>(() =>
+        Promise.resolve(['La rata 1 del 2026 ha già il suo F24.', 'Saldo tra conti: pari.']),
+      ),
+    };
+    renderPayables(outlet, ready(ROWS, { actions }));
+    press('Tutte');
+    choose('IMU · rata 2/2 2026', 'Modifica l’IMU');
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+    await submit();
+    await settle();
+    expect(actions.imuEffects).toHaveBeenCalledOnce();
+    expect(actions.imu).not.toHaveBeenCalled();
+    expect(texts('.imu-effects li')).toEqual([
+      'La rata 1 del 2026 ha già il suo F24.',
+      'Saldo tra conti: pari.',
+    ]);
+    expect(pressable('Salva lo stesso')).toBeDefined();
+    await submit();
+    expect(actions.imu).toHaveBeenCalledOnce();
+    expect(actions.imuEffects).toHaveBeenCalledOnce();
+  });
+
+  it('«Salva» with nothing to say writes at the first press (#56)', async () => {
+    const actions = {
+      ...actionsOf('IMU salvata.'),
+      imuEffects: vi.fn<NonNullable<PayableActions['imuEffects']>>(() => Promise.resolve([])),
+    };
+    renderPayables(outlet, ready(ROWS, { actions }));
+    press('Tutte');
+    choose('IMU · rata 2/2 2026', 'Modifica l’IMU');
+    await submit();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(actions.imu).toHaveBeenCalledOnce();
+    expect(outlet.querySelector<HTMLElement>('.imu-effects')?.hidden).toBe(true);
+  });
+
   it('«IMU dell’anno» starts from one empty rate; rates are added and taken away (plan 51)', async () => {
     const actions = actionsOf();
     const onView = vi.fn();
