@@ -10,6 +10,9 @@ const hoisted = vi.hoisted(() => ({
   /** The Home data stop loading (a folder detached), from the next reading on. */
   homeFails: false,
   tauri: false,
+  /** The folder the dialog gives, or null when it is cancelled (plan 104). */
+  pick: null as string | null,
+  reload: (() => undefined) as () => void,
   saved: undefined as string | undefined,
   fs: undefined as unknown,
   check: (): Promise<unknown> => Promise.resolve(null),
@@ -38,12 +41,17 @@ vi.mock('../src/tauri-store', async (importOriginal) => {
   // The real class on the folder in memory of each test.
   return {
     ...real,
+    pickFolder: () => Promise.resolve(hoisted.pick),
     tauriFsBackend: new Proxy(
       {},
       { get: (_, key) => Reflect.get(hoisted.fs as object, key, hoisted.fs) },
     ),
   };
 });
+vi.mock('../src/group-folders', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/group-folders')>()),
+  reloadWindow: () => hoisted.reload(),
+}));
 vi.mock('../src/inbox', async (importOriginal) => {
   const real = await importOriginal<typeof import('../src/inbox')>();
   return {
@@ -93,6 +101,8 @@ beforeEach(async () => {
   fs.dirs.add(ROOT);
   hoisted.fs = fs;
   hoisted.tauri = false;
+  hoisted.pick = null;
+  hoisted.reload = vi.fn();
   hoisted.saved = undefined;
   hoisted.check = vi.fn(() => Promise.resolve(null));
   hoisted.inbox = undefined;
@@ -575,5 +585,168 @@ describe('showShellDemo: the steps of «Inizia da zero»', () => {
     await vi.waitFor(() => expect(document.querySelector('main')).not.toBeNull());
     expect(document.activeElement?.tagName).toBe('MAIN');
     expect(location.hash).toBe('#/home');
+  });
+});
+
+// Plan 104 Task 3: «Cartelle dei gruppi» in Impostazioni, inside the app.
+describe('showShellDemo: «Cartelle dei gruppi»', () => {
+  const B = '/Dropbox/Gruppo B';
+  const COPY = '/Volumes/Disco/Gruppo';
+  const made = async (root: string, workspaceId: string, name: string, id: string, who: string) => {
+    fs.dirs.add(root);
+    let n = 0;
+    await createWorkspace(
+      new TauriStore(root, fs),
+      { workspaceId, name, user: { id, name: who } },
+      [],
+      () => '2026-11-13T10:00:00.000Z',
+      () => `seed-${workspaceId}-${String(n++)}`,
+    );
+  };
+  const entry = (
+    folder: string,
+    workspaceId: string,
+    name: string,
+    userId: string,
+    userName: string,
+  ) => ({
+    folder,
+    workspaceId,
+    name,
+    userId,
+    userName,
+  });
+  const saved = () => JSON.parse(hoisted.saved ?? '{}') as Record<string, unknown>;
+  const start = async () => {
+    await made(ROOT, 'ws-1', 'Gruppo A', 'u-1', 'user1');
+    await made(B, 'ws-2', 'Gruppo B', 'u-2', 'user2');
+    hoisted.saved = JSON.stringify({
+      folder: ROOT,
+      userId: 'u-1',
+      setupStep: 3,
+      groups: [
+        entry(ROOT, 'ws-1', 'Gruppo A', 'u-1', 'user1'),
+        entry(B, 'ws-2', 'Gruppo B', 'u-2', 'user2'),
+      ],
+    });
+    hoisted.tauri = true;
+    history.replaceState(null, '', '/#/impostazioni');
+    await showShellDemo(false);
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Cartelle dei gruppi'));
+  };
+  const rowOf = (name: string) =>
+    [...document.querySelectorAll('.settings .setting')].find(
+      (r) => r.querySelector('.setting-name')?.textContent === name,
+    ) as HTMLElement;
+  const press = (row: string, label: string) =>
+    [...rowOf(row).querySelectorAll('button')].find((b) => b.textContent === label)?.click();
+  const toastText = () => document.querySelector('.toast-region')?.textContent ?? '';
+
+  it('«Apri»: the other group opens and the window reloads', async () => {
+    await start();
+    press('Gruppo B', 'Apri');
+    await vi.waitFor(() => expect(hoisted.reload).toHaveBeenCalledOnce());
+    expect(saved()).toMatchObject({ folder: B, userId: 'u-2' });
+    expect(saved()).not.toHaveProperty('setupStep');
+    expect(saved().groups).toHaveLength(2);
+  });
+
+  it('«Apri» of a folder that is not there: says why, nothing changes', async () => {
+    await start();
+    for (const key of [...fs.files.keys()]) if (key.startsWith(B)) fs.files.delete(key);
+    for (const key of [...fs.dirs]) if (key.startsWith(B)) fs.dirs.delete(key);
+    press('Gruppo B', 'Apri');
+    await vi.waitFor(() =>
+      expect(toastText()).toContain('Robin non raggiunge la cartella di «Gruppo B»'),
+    );
+    expect(saved()).toMatchObject({ folder: ROOT, userId: 'u-1' });
+    expect(hoisted.reload).not.toHaveBeenCalled();
+  });
+
+  it('«Cambia posizione» of the open group, to a copy of the same group: saved and reloaded', async () => {
+    await start();
+    await made(COPY, 'ws-1', 'Gruppo A', 'u-1', 'user1');
+    hoisted.pick = COPY;
+    press('Gruppo A', 'Cambia posizione');
+    await vi.waitFor(() => expect(hoisted.reload).toHaveBeenCalledOnce());
+    expect(saved().folder).toBe(COPY);
+    expect((saved().groups as { folder: string }[]).map((g) => g.folder)).toEqual([COPY, B]);
+  });
+
+  it('«Cambia posizione» to the folder of another group: refused, nothing saved', async () => {
+    await start();
+    const before = hoisted.saved;
+    hoisted.pick = B;
+    press('Gruppo A', 'Cambia posizione');
+    await vi.waitFor(() =>
+      expect(toastText()).toContain(
+        "Questa cartella è già nell'elenco come «Gruppo B»: aprila da lì.",
+      ),
+    );
+    expect(hoisted.saved).toBe(before);
+    expect(hoisted.reload).not.toHaveBeenCalled();
+  });
+
+  it('«Cambia posizione» to a folder that holds another group, not listed: refused', async () => {
+    await start();
+    await made('/Dropbox/Altro', 'ws-9', 'Gruppo B', 'u-9', 'user2');
+    const before = hoisted.saved;
+    hoisted.pick = '/Dropbox/Altro';
+    press('Gruppo A', 'Cambia posizione');
+    await vi.waitFor(() =>
+      expect(toastText()).toContain(
+        'Questa cartella contiene un altro gruppo («Gruppo B»). Scegli la cartella di «Gruppo A».',
+      ),
+    );
+    expect(hoisted.saved).toBe(before);
+  });
+
+  it('«Cambia posizione» with the dialog cancelled: nothing happens', async () => {
+    await start();
+    const before = hoisted.saved;
+    press('Gruppo A', 'Cambia posizione');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(hoisted.saved).toBe(before);
+    expect(toastText()).toBe('');
+    expect(hoisted.reload).not.toHaveBeenCalled();
+  });
+
+  it('«Cambia posizione» of another group: saved for it, no reload', async () => {
+    await start();
+    await made(COPY, 'ws-2', 'Gruppo B', 'u-2', 'user2');
+    hoisted.pick = COPY;
+    press('Gruppo B', 'Cambia posizione');
+    await vi.waitFor(() =>
+      expect(toastText()).toContain('Nuova posizione salvata per «Gruppo B».'),
+    );
+    expect(saved().folder).toBe(ROOT);
+    expect((saved().groups as { folder: string }[]).map((g) => g.folder)).toEqual([ROOT, COPY]);
+    expect(hoisted.reload).not.toHaveBeenCalled();
+  });
+
+  it("«Togli dall'elenco»: the entry goes, the folder of the group is not touched", async () => {
+    await start();
+    const files = [...fs.files.keys()].filter((k) => k.startsWith(B)).length;
+    press('Gruppo B', "Togli dall'elenco");
+    [...document.querySelectorAll<HTMLButtonElement>('.payables-slot button')]
+      .find((b) => b.textContent === "Togli dall'elenco")
+      ?.click();
+    await vi.waitFor(() =>
+      expect(toastText()).toContain("Cartella tolta dall'elenco: i file restano dove sono."),
+    );
+    expect(saved()).toMatchObject({ folder: ROOT, userId: 'u-1' });
+    expect((saved().groups as { folder: string }[]).map((g) => g.folder)).toEqual([ROOT]);
+    expect([...fs.files.keys()].filter((k) => k.startsWith(B)).length).toBe(files);
+  });
+
+  it('«Aggiungi cartella»: the first start, in the other-folder form, after a reload', async () => {
+    await start();
+    const reload = vi.fn();
+    vi.spyOn(location, 'reload').mockImplementation(reload);
+    [...document.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Aggiungi cartella')
+      ?.click();
+    expect(location.hash).toBe('#primo-avvio-altra');
+    expect(reload).toHaveBeenCalledOnce();
   });
 });
