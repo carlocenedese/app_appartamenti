@@ -23,11 +23,11 @@ const A = { folder: '/Dropbox/Gruppo', workspaceId: 'ws-1', name: 'Gruppo A', us
 const NOW = '2026-12-15T10:00:00.000Z';
 
 describe('the list of group folders', () => {
-  it('adds to an empty list, and replaces the same folder in NFD with one entry in NFC', () => {
+  it('adds to an empty list, and keeps the path as picked, and the same folder in NFD or NFC is one entry', () => {
     const one = rememberGroup({ folder: A.folder }, A);
     expect(one.groups).toEqual([A]);
     const city = rememberGroup({}, { ...A, folder: '/Dropbox/Citta\u0300' });
-    expect(city.groups?.[0]?.folder).toBe('/Dropbox/Città');
+    expect(city.groups?.[0]?.folder).toBe('/Dropbox/Citta\u0300');
     const again = rememberGroup(city, {
       folder: '/Dropbox/Città',
       workspaceId: 'ws-2',
@@ -144,11 +144,34 @@ describe('checkGroupFolder', () => {
   }
   const open = (fs: MemoryFs) => (folder: string) => new TauriStore(folder, fs);
 
-  it('the expected group is the same, also in NFD', async () => {
+  /** macOS: NFC and NFD name the same folder. */
+  const mac = (fs: MemoryFs) => (folder: string) => new TauriStore(folder.normalize('NFC'), fs);
+
+  it('the expected group is the same, also in NFD on macOS', async () => {
     const fs = await disk();
-    const check = (f: string) => checkGroupFolder(open(fs), f, { workspaceId: 'ws-1' }, []);
+    const check = (f: string) => checkGroupFolder(mac(fs), f, { workspaceId: 'ws-1' }, []);
     expect(await check('/Dropbox/Città')).toEqual({ kind: 'same' });
     expect(await check('/Dropbox/Citta\u0300')).toEqual({ kind: 'same' });
+  });
+
+  it('opens the store with the path as picked (Windows: exact match)', async () => {
+    const fs = new MemoryFs();
+    const nfd = '/Dropbox/Citta\u0300';
+    fs.dirs.add('/Dropbox');
+    fs.dirs.add(nfd);
+    let n = 0;
+    await createWorkspace(
+      new TauriStore(nfd, fs),
+      { workspaceId: 'ws-1', name: 'Gruppo A', user: { id: 'u-1', name: 'user1' } },
+      [],
+      () => NOW,
+      () => `op-${String(n++)}`,
+    );
+    const openStore = vi.fn(open(fs));
+    expect(await checkGroupFolder(openStore, nfd, { workspaceId: 'ws-1' }, [])).toEqual({
+      kind: 'same',
+    });
+    expect(openStore).toHaveBeenCalledWith(nfd);
   });
 
   it('another group, an empty folder and a broken one', async () => {
@@ -217,6 +240,22 @@ describe('changing the list', () => {
     expect(next.folder).toBe('/Volumes/Disco/Gruppo');
     expect(next.setupStep).toBe(3);
     expect(next.groups).toEqual([{ ...A, folder: '/Volumes/Disco/Gruppo' }, B]);
+  });
+
+  it('relocateGroup keeps the path as picked, finds the entry from NFD, writes no empty list', () => {
+    const nfd = '/Dropbox/Citta\u0300';
+    const next = relocateGroup(settings, A.folder, nfd);
+    expect(next.folder).toBe(nfd);
+    expect(next.groups?.[0]?.folder).toBe(nfd);
+    const from = relocateGroup(
+      { ...settings, folder: nfd, groups: [{ ...A, folder: nfd }] },
+      '/Dropbox/Città',
+      '/X/Y',
+    );
+    expect(from.folder).toBe('/X/Y');
+    expect(from.groups).toEqual([{ ...A, folder: '/X/Y' }]);
+    const bare = relocateGroup({ folder: A.folder, userId: 'u-1' }, A.folder, '/X/Y');
+    expect(bare).toStrictEqual({ folder: '/X/Y', userId: 'u-1' });
   });
 
   it('relocateGroup of an entry not open leaves folder', () => {

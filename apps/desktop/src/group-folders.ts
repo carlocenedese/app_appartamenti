@@ -9,9 +9,9 @@ import { loadMachineSettings, moved, sameFolder, updateMachineSettings } from '.
 import { isTooBroadFolder } from './tauri-store';
 import type { KnownGroup, MachineSettings, SettingsBackend } from './machine-settings';
 
-/** The entry of `group.folder` (by `sameFolder`) replaced, or `group` appended; folder saved in NFC. */
+/** The entry of `group.folder` (by `sameFolder`) replaced, or `group` appended; the path is saved as the OS gave it (NTFS may need NFD), compared in NFC. */
 export function rememberGroup(settings: MachineSettings, group: KnownGroup): MachineSettings {
-  const entry = { ...group, folder: group.folder.normalize('NFC') };
+  const entry = group;
   const groups = settings.groups ?? [];
   const at = groups.findIndex((g) => sameFolder(g.folder, entry.folder));
   return {
@@ -84,7 +84,8 @@ export type FolderCheck =
 
 /**
  * What `folder` holds, in this order: too broad (nothing opened); one of `others` (nothing read);
- * then `findWorkspace(openStore(folder))`. No `expected.workspaceId` means any group is `found`.
+ * then `findWorkspace(openStore(folder))`, with the path as picked. `others` must not hold the group's
+ * own entry (a move to its own place would be `listed`). No `expected.workspaceId` means any group is `found`.
  * Never throws.
  */
 export async function checkGroupFolder(
@@ -97,7 +98,7 @@ export async function checkGroupFolder(
   const listed = others.find((g) => sameFolder(g.folder, folder));
   if (listed !== undefined) return { kind: 'listed', name: listed.name };
   try {
-    const workspace = await findWorkspace(openStore(folder.normalize('NFC')));
+    const workspace = await findWorkspace(openStore(folder));
     if (workspace === undefined) return { kind: 'no-group' };
     if (expected.workspaceId === undefined)
       return { kind: 'found', workspaceId: workspace.workspaceId, name: workspace.name };
@@ -136,16 +137,18 @@ export function refusalText(
 const reach = (name: string): string =>
   `Robin non raggiunge la cartella di «${name}». Controlla che il disco sia collegato e che Dropbox sia acceso, oppure usa «Cambia posizione».`;
 
-/** The entry of `from` moves to `to` (NFC); if `from` is the open folder, `folder` too. `setupStep` stays: same group. */
+/** The entry of `from` moves to `to` (as picked); if `from` is the open folder, `folder` too. `setupStep` stays: same group. */
 export function relocateGroup(
   settings: MachineSettings,
   from: string,
   to: string,
 ): MachineSettings {
-  const folder = to.normalize('NFC');
+  const folder = to;
   const next: MachineSettings = {
     ...settings,
-    groups: settings.groups?.map((g) => (sameFolder(g.folder, from) ? { ...g, folder } : g)),
+    ...(settings.groups && {
+      groups: settings.groups.map((g) => (sameFolder(g.folder, from) ? { ...g, folder } : g)),
+    }),
   };
   if (settings.folder !== undefined && sameFolder(settings.folder, from)) next.folder = folder;
   return next;
