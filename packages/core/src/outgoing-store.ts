@@ -716,7 +716,8 @@ async function planF24Reassign(store: Store, input: F24ReassignInput) {
     ),
     imuAssignable: input.apartmentId === payer,
   };
-  return { status: 'planned', before, after, tx, changes } as const;
+  const name = (id: string) => apartments.find((a) => a.id === id)?.name ?? id;
+  return { status: 'planned', before, after, tx, changes, name } as const;
 }
 
 /** #63: what `reassignF24` would change, nothing written. */
@@ -750,14 +751,14 @@ export async function reassignF24(
 > {
   const plan = await planF24Reassign(store, input);
   if (plan.status !== 'planned') return plan;
-  const { before, after, tx, changes } = plan;
+  const { before, after, tx, changes, name } = plan;
   const operation = await commitChange(
     store,
     {
       profileId,
       kind: 'f24.reassign',
       apartmentId: input.apartmentId,
-      summary: `Riassegnato un F24 di ${formatEuro(cents(-tx.amount))} del ${tx.date} da ${changes.from} a ${changes.to}.`,
+      summary: `Riassegnato un F24 di ${formatEuro(cents(-tx.amount))} del ${tx.date} da ${name(changes.from)} a ${name(changes.to)}.`,
       changes: [{ path: recordPath('movementClass', before.id), before, after }],
     },
     clock,

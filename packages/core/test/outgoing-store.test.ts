@@ -1456,7 +1456,10 @@ describe('reassignF24 (#63, R540)', () => {
   });
   async function f24Store(confirmedFor = 'app-a', extra = {}) {
     const store = new MemoryStore();
-    await put(store, 'apartment', [apartment('app-a'), apartment('app-b')]);
+    await put(store, 'apartment', [
+      { ...apartment('app-a'), name: 'Appartamento A' },
+      { ...apartment('app-b'), name: 'Appartamento B' },
+    ]);
     await put(store, 'account', [account('app-a', APT_A), account('app-b', IBAN_B)]);
     await put(store, 'imuYear', [imuYear('app-a'), imuYear('app-b')]);
     await put(store, 'transaction', [f24('f'), f24('free', 'app-b')]);
@@ -1500,7 +1503,7 @@ describe('reassignF24 (#63, R540)', () => {
     expect(ops).toHaveLength(1);
     expect(ops[0]).toMatchObject({
       kind: 'f24.reassign',
-      summary: 'Riassegnato un F24 di € 600,00 del 2026-06-16 da app-a a app-b.',
+      summary: 'Riassegnato un F24 di € 600,00 del 2026-06-16 da Appartamento A a Appartamento B.',
     });
   });
 
@@ -1525,6 +1528,7 @@ describe('reassignF24 (#63, R540)', () => {
       },
     });
     await reassign(store, 'app-a');
+    expect(await pairsOf(store)).toEqual([]);
     expect(
       await assignImuF24(
         store,
@@ -1574,6 +1578,27 @@ describe('reassignF24 (#63, R540)', () => {
     const store = await f24Store();
     const snap = await snapshot(store);
     expect(await reassign(store, 'app-a')).toEqual({ status: 'unchanged' });
+    expect(await snapshot(store)).toEqual(snap);
+  });
+
+  it('refuses a recovery from tenants on the movement', async () => {
+    const store = await f24Store();
+    await put(store, 'tenantRecovery', [
+      {
+        ...base,
+        id: 'rec-1',
+        apartmentId: 'app-a',
+        transactionId: 'f',
+        amount: 60000,
+        shares: [{ tenantId: 't-1', amount: 60000 }],
+        status: 'da-recuperare',
+      },
+    ]);
+    const snap = await snapshot(store);
+    expect(await reassign(store, 'app-b')).toEqual({
+      status: 'refused',
+      reason: 'recovery-linked',
+    });
     expect(await snapshot(store)).toEqual(snap);
   });
 

@@ -771,5 +771,20 @@ describe('loadTaxes', () => {
         text: 'Questo F24 è su una rata dell’IMU: toglilo prima dalla rata (Notifiche).',
       });
     });
+
+    it('says why a recovery from tenants holds the F24', async () => {
+      put('tenantRecovery', {
+        id: 'rec-1',
+        apartmentId: 'a1',
+        transactionId: 't-f24',
+        amount: 60000,
+        shares: [{ tenantId: 't-1', amount: 60000 }],
+        status: 'da-recuperare',
+      });
+      expect(await reassignF24Debit(io(), ask)).toEqual({
+        ok: false,
+        text: 'Questo F24 è nel recupero dagli inquilini: annulla prima il recupero.',
+      });
+    });
   });
 });
