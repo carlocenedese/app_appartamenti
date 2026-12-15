@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createWorkspace, isoDate } from '@bollette/core';
+import { createWorkspace, isoDate, runTransfers } from '@bollette/core';
 import type { BalanceItem, BalancePair, Cents } from '@bollette/core';
 import { balancesView, loadBalances, recordRepayment } from '../src/balances-data';
 import type { BalancesIo, BalancesInput } from '../src/balances-data';
@@ -479,6 +479,37 @@ describe('the balance of a folder and a repayment by hand (plan 46)', () => {
     // Not offered twice.
     expect((await recentOperations(store)).filter((o) => o.undoable)).toEqual([]);
     expect(await undoAutomatic(store, op.id, io)).toBe('refused-change');
+  });
+
+  it('#43: «Annulla» on a run of the transfers unlinks the repayment, it stays written by hand', async () => {
+    await recordRepayment(io, REPAY);
+    // The same € 386,00 on both statements the day after, without IBAN, both to the landlord (R517).
+    for (const [id, accountId, amount] of [
+      ['tx-o', 'acc-a2', -38600],
+      ['tx-i', 'acc-a1', 38600],
+    ] as const) {
+      put('transaction', {
+        id,
+        apartmentId: accountId.replace('acc-', ''),
+        accountId,
+        date: '2026-11-21',
+        amount,
+        description: 'BONIFICO',
+        statementHash: 'st-2',
+        counterparty: { name: 'Elena' },
+      });
+    }
+    expect(await runTransfers(store, io.profileId, io.clock, io.newId)).toMatchObject({
+      completed: 1,
+    });
+    const title = async () =>
+      (await loaded()).cards[0]?.lines.find((l) => l.date === '2026-11-20')?.title;
+    expect(await title()).toBe('Giroconto');
+    const run = (await recentOperations(store)).find((o) => o.summary.startsWith('Riconciliati'));
+    if (run === undefined) throw new Error('no run');
+    expect(await undoAutomatic(store, run.id, io)).toBe('undone-run');
+    expect(await title()).toBe('Restituzione registrata a mano');
+    expect((await loaded()).cards[0]?.amount).toBe(0);
   });
 
   it('a failed write is not swallowed', async () => {

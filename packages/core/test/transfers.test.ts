@@ -78,6 +78,7 @@ describe('reconcileTransfers: the legs (plan 3c, task 5)', () => {
     expect(TRANSFER_LEG_DAYS).toBe(5);
     expect(run([out(), inn('2027-04-07')])).toEqual({
       transfers: [],
+      dropped: [],
       completed: [],
       proposals: [
         {
@@ -170,12 +171,13 @@ describe('reconcileTransfers: the legs (plan 3c, task 5)', () => {
       tx('zero', 'acc-app-b', '2027-04-02', 0, APT_A),
       inn('2027-04-03'),
     ]);
-    expect(result).toEqual({ transfers: [], completed: [], proposals: [] });
+    expect(result).toEqual({ transfers: [], completed: [], dropped: [], proposals: [] });
   });
 
   it('skips deleted or used movements, movements without a live account and deleted accounts', () => {
     expect(run([out('2027-04-02', 'gone')].map((t) => ({ ...t, deleted: true })))).toEqual({
       transfers: [],
+      dropped: [],
       completed: [],
       proposals: [],
     });
@@ -212,6 +214,7 @@ describe('reconcileTransfers: completing a transfer with one leg (fix round 1)',
   it('the missing outgoing completes it: no new transfer, no proposal', () => {
     expect(later([out('2027-04-02')])).toEqual({
       transfers: [],
+      dropped: [],
       completed: [
         {
           id: 'tr-i',
@@ -338,6 +341,7 @@ describe('reconcileTransfers: automatic after the first confirmation (question 4
         },
       ],
       completed: [],
+      dropped: [],
       proposals: [],
     });
   });
@@ -386,6 +390,7 @@ describe('reconcileTransfers: automatic after the first confirmation (question 4
     const extra = tx('i2b', 'acc-app-a', '2027-05-06', 15000);
     expect(run([...may, extra], [transfer('tr-o')])).toEqual({
       transfers: [],
+      dropped: [],
       completed: [],
       proposals: [expect.objectContaining({ reason: 'several-legs', purpose: 'saldo' })],
     });
@@ -446,6 +451,7 @@ describe('reconcileTransfers: without the IBAN, by amount, days and holder (R517
     expect(NAME_LEG_DAYS).toBe(4);
     expect(byName([in2(), out2()])).toEqual({
       transfers: [],
+      dropped: [],
       completed: [],
       proposals: [
         {
@@ -501,6 +507,7 @@ describe('reconcileTransfers: without the IBAN, by amount, days and holder (R517
     const toC = named('ic', 'acc-app-c', '2027-04-03', 20000, 'Locatore Due');
     expect(byName([out2(), in2(), toC], [], { accounts: three })).toEqual({
       transfers: [],
+      dropped: [],
       completed: [],
       proposals: [],
     });
@@ -551,6 +558,7 @@ describe('reconcileTransfers: without the IBAN, by amount, days and holder (R517
     const supplier = named('o', 'acc-app-b', '2027-04-02', -20000, 'Fornitore Inventato');
     expect(byName([supplier, rent], [transfer('tr-x')])).toEqual({
       transfers: [],
+      dropped: [],
       completed: [],
       proposals: [],
     });
@@ -562,6 +570,202 @@ describe('reconcileTransfers: without the IBAN, by amount, days and holder (R517
       counterparty: { name: 'Locatore Uno', iban: SUPPLIER },
     });
     expect(byName([paid, in2()]).proposals).toEqual([]);
+  });
+});
+
+describe('reconcileTransfers: a repayment recorded by hand takes its statement transfer (#43)', () => {
+  // € 300,00 from Appartamento B to Appartamento A, written by hand on 3 March 2026.
+  const manual = (id = 'tr-m', date = '2026-03-03', extra: Record<string, unknown> = {}) =>
+    TransferSchema.parse({
+      ...base,
+      id,
+      fromAccountId: 'acc-app-b',
+      toAccountId: 'acc-app-a',
+      amount: 30000,
+      date,
+      purpose: 'saldo',
+      source: 'manual',
+      ...extra,
+    });
+  const out3 = (date = '2026-03-05', id = 'o') => tx(id, 'acc-app-b', date, -30000, APT_A);
+  const in3 = (date = '2026-03-05', id = 'i', iban?: string) =>
+    tx(id, 'acc-app-a', date, 30000, iban);
+  // The pair is remembered: a confirmed transfer of January.
+  const remembered = (purpose = 'saldo') =>
+    transfer('tr-old', { date: '2026-01-10', outTransactionId: 'old', purpose });
+  const link = (
+    transactions: BankTransaction[],
+    transfers: Transfer[],
+    extra: { used?: string[]; undone?: string[]; byHand?: string[] } = {},
+  ) =>
+    reconcileTransfers({
+      accounts,
+      transactions,
+      transfers,
+      used: new Set(extra.used ?? []),
+      undone: new Set(extra.undone ?? []),
+      byHand: new Set(extra.byHand ?? []),
+    });
+  const linked = (extra: Record<string, unknown>): Transfer => ({
+    ...manual(),
+    ...extra,
+    source: 'auto',
+  });
+
+  it.each([
+    ['a remembered pair', [remembered()]],
+    ['a pair never seen', []],
+  ])('%s: the repayment takes both legs, its date and purpose stay', (_, known) => {
+    expect(link([out3(), in3()], [manual(), ...known])).toEqual({
+      transfers: [],
+      completed: [
+        {
+          ...manual(),
+          outTransactionId: 'o',
+          inTransactionId: 'i',
+          source: 'auto',
+          date: '2026-03-03',
+        },
+      ],
+      dropped: [],
+      proposals: [],
+    });
+  });
+
+  it('D1 A: 5 days either way, the nearest by date, never a movement taken back', () => {
+    // On 20 March: as before, a new transfer to confirm.
+    const late = link([out3('2026-03-20'), in3('2026-03-20')], [manual()]);
+    expect(late.completed).toEqual([]);
+    expect(late.proposals).toMatchObject([{ transactionId: 'o', reason: 'new-pair' }]);
+    expect(link([out3('2026-02-26'), in3('2026-02-26')], [manual()]).completed).toEqual([
+      linked({ outTransactionId: 'o', inTransactionId: 'i' }),
+    ]);
+    // Two repayments: the one of 4 March, nearer to the 5th.
+    const two = link([out3(), in3()], [manual(), manual('tr-m2', '2026-03-04')]);
+    expect(two.completed).toEqual([
+      {
+        ...manual('tr-m2', '2026-03-04'),
+        outTransactionId: 'o',
+        inTransactionId: 'i',
+        source: 'auto',
+      },
+    ]);
+    // On the same day, the first by id.
+    expect(
+      link([out3(), in3()], [manual('tr-z'), manual('tr-b')]).completed.map((t) => t.id),
+    ).toEqual(['tr-b']);
+    // Taken back by hand, the movement or its leg: to confirm, never linked again.
+    for (const undone of [['o'], ['i']]) {
+      const back = link([out3(), in3()], [manual()], { undone });
+      expect(back.completed).toEqual([]);
+      expect(back.proposals).toMatchObject([{ transactionId: 'o', reason: 'undone' }]);
+    }
+  });
+
+  it('two legs possible: the several-legs proposal of today, nothing linked', () => {
+    const result = link([out3(), in3(), in3('2026-03-06', 'i2')], [manual()]);
+    expect(result.completed).toEqual([]);
+    expect(result.proposals).toMatchObject([
+      { transactionId: 'o', legIds: ['i', 'i2'], reason: 'several-legs' },
+    ]);
+  });
+
+  it('only the statement of Appartamento A: linked by its incoming, completed by the outgoing later', () => {
+    const first = link([in3('2026-03-05', 'i', APT_B)], [manual()]);
+    expect(first).toEqual({
+      transfers: [],
+      completed: [linked({ inTransactionId: 'i' })],
+      dropped: [],
+      proposals: [],
+    });
+    const stored = TransferSchema.parse(first.completed[0]);
+    const next = link([in3('2026-03-05', 'i', APT_B), out3()], [stored], {
+      used: ['i'],
+      byHand: ['tr-m'],
+    });
+    expect(next).toEqual({
+      transfers: [],
+      completed: [{ ...stored, outTransactionId: 'o' }],
+      dropped: [],
+      proposals: [],
+    });
+  });
+
+  it('D3 A: a pair remembered as mutuo links too, with the purpose written by hand', () => {
+    expect(link([out3(), in3()], [manual(), remembered('mutuo')]).completed).toEqual([
+      linked({ outTransactionId: 'o', inTransactionId: 'i', purpose: 'saldo' }),
+    ]);
+  });
+
+  it('without the IBAN (R517): the name of user1 on both sides links both legs; one statement does not', () => {
+    const apartments = [
+      { id: 'app-a', locatore: 'user1' },
+      { id: 'app-b', locatore: 'user1' },
+    ];
+    const named = (id: string, accountId: string, date: string, amount: number) =>
+      tx(id, accountId, date, amount, undefined, { counterparty: { name: 'USER1' } });
+    const legs = [
+      named('o', 'acc-app-b', '2026-03-04', -30000),
+      named('i', 'acc-app-a', '2026-03-05', 30000),
+    ];
+    const byName = (transactions: BankTransaction[]) =>
+      reconcileTransfers({
+        accounts,
+        apartments,
+        transactions,
+        transfers: [manual()],
+        used: new Set(),
+      });
+    expect(byName(legs).completed).toEqual([
+      linked({ outTransactionId: 'o', inTransactionId: 'i' }),
+    ]);
+    // Limit: one statement only, nothing tells where the money went.
+    expect(byName(legs.slice(0, 1))).toEqual({
+      transfers: [],
+      completed: [],
+      dropped: [],
+      proposals: [],
+    });
+  });
+
+  describe('D2 B: the doubles already recorded', () => {
+    const auto = (source = 'auto') =>
+      transfer('tr-x', {
+        amount: 30000,
+        date: '2026-03-04',
+        outTransactionId: 'o',
+        inTransactionId: 'i',
+        source,
+      });
+
+    it('an automatic transfer: the repayment takes its legs and it is dropped', () => {
+      expect(link([out3('2026-03-04'), in3()], [manual(), auto()], { used: ['o', 'i'] })).toEqual({
+        transfers: [],
+        completed: [linked({ outTransactionId: 'o', inTransactionId: 'i' })],
+        dropped: [auto()],
+        proposals: [],
+      });
+    });
+
+    it('a confirmed transfer, or one more than 5 days off, is left as it is', () => {
+      const confirmed = link([out3('2026-03-04'), in3()], [manual(), auto('confirmed')], {
+        used: ['o', 'i'],
+      });
+      expect([confirmed.completed, confirmed.dropped]).toEqual([[], []]);
+      const far = link([out3('2026-03-04'), in3()], [manual('tr-m', '2026-02-26'), auto()], {
+        used: ['o', 'i'],
+      });
+      expect([far.completed, far.dropped]).toEqual([[], []]);
+    });
+
+    it('a repayment linked already is no automatic transfer: a second repayment changes nothing', () => {
+      const done = linked({ outTransactionId: 'o', inTransactionId: 'i' });
+      const result = link([out3(), in3()], [done, manual('tr-m2', '2026-03-04')], {
+        used: ['o', 'i'],
+        byHand: ['tr-m'],
+      });
+      expect([result.completed, result.dropped, result.transfers]).toEqual([[], [], []]);
+    });
   });
 });
 

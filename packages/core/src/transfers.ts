@@ -8,6 +8,7 @@ import type { Account, Apartment, BankTransaction, Transfer, TransferPurpose } f
 import { cents } from './money';
 import { nameInText } from './payers';
 import { daysBetween } from './period';
+import type { ISODate } from './period';
 import { compareText } from './text';
 
 /** The two legs of a transfer are at most this many days apart, either way. */
@@ -60,6 +61,13 @@ export type TransferDraft = Omit<Transfer, 'v' | 'rev'>;
  * one; otherwise Robin cannot tell where the money went and it is no transfer. Such a movement
  * with no leg left is skipped. A leg with several name legs of its own is never automatic
  * (`several-legs`, review I1).
+ *
+ * #43 (R535): a candidate with at most one leg, none taken back, is the money of a live repayment
+ * written by hand without movements (`source: 'manual'`) of the same pair, direction and amount
+ * within `TRANSFER_LEG_DAYS` of its date (D1 A; the nearest, then by `id`): that repayment takes
+ * the movement and its leg in `completed`, as `source: 'auto'`, with its own date and purpose
+ * (D3 A). Before all that, an automatic transfer not in `byHand` takes the same way its legs to
+ * such a repayment, and goes in `dropped` (D2 B: the doubles recorded before).
  */
 export function reconcileTransfers(input: {
   accounts: Account[];
@@ -75,7 +83,15 @@ export function reconcileTransfers(input: {
    * it holds over the purposes of its confirmed transfers.
    */
   pairPurposes?: ReadonlyMap<string, TransferPurpose>;
-}): { transfers: TransferDraft[]; completed: Transfer[]; proposals: TransferProposal[] } {
+  /** The transfers a `transfer.manual` created (`byHandIds`): written by hand, linked or not. */
+  byHand?: ReadonlySet<string>;
+}): {
+  transfers: TransferDraft[];
+  completed: Transfer[];
+  proposals: TransferProposal[];
+  /** D2 B: automatic transfers whose money a repayment written by hand now holds: deleted. */
+  dropped: Transfer[];
+} {
   const accounts = input.accounts.filter((a) => a.deleted !== true);
   const ids = new Set(accounts.map((a) => a.id));
   const taken = new Set(input.used);
@@ -146,16 +162,65 @@ export function reconcileTransfers(input: {
         compareText(a.id, b.id),
     );
 
-  // A transfer with one leg only (never a manual one): the other statement may come in later.
-  const halves = input.transfers
-    .filter((t) => t.deleted !== true && t.source !== 'manual')
-    .filter((t) => t.outTransactionId === undefined || t.inTransactionId === undefined)
-    .sort((a, b) => compareText(a.id, b.id));
-
   const transfers: TransferDraft[] = [];
   const completed: Transfer[] = [];
   const proposals: TransferProposal[] = [];
+  const dropped: Transfer[] = [];
   const deferred = new Set<string>();
+
+  // #43: the repayments written by hand without movements, each taken once.
+  const unlinked = input.transfers.filter((t) => t.deleted !== true && t.source === 'manual');
+  const linkedIds = new Set<string>();
+  /** The nearest repayment of the pair and amount within `TRANSFER_LEG_DAYS` (D1 A), then by id. */
+  const repaymentFor = (
+    pair: { fromAccountId: string; toAccountId: string },
+    amount: number,
+    date: ISODate,
+  ): Transfer | undefined =>
+    unlinked
+      .filter(
+        (t) =>
+          !linkedIds.has(t.id) &&
+          t.fromAccountId === pair.fromAccountId &&
+          t.toAccountId === pair.toAccountId &&
+          t.amount === amount &&
+          Math.abs(daysBetween(t.date, date)) <= TRANSFER_LEG_DAYS,
+      )
+      .sort(
+        (a, b) =>
+          Math.abs(daysBetween(a.date, date)) - Math.abs(daysBetween(b.date, date)) ||
+          compareText(a.id, b.id),
+      )[0];
+  /** The repayment with these legs: its own date and purpose (D3 A), never a remembered pair. */
+  const take = (
+    repayment: Transfer,
+    legs: Pick<Transfer, 'outTransactionId' | 'inTransactionId'>,
+  ) => {
+    linkedIds.add(repayment.id);
+    completed.push({ ...repayment, ...legs, source: 'auto' });
+  };
+
+  // D2 B: a double recorded before, written by Robin, gives its legs to the repayment.
+  const doubles = input.transfers
+    .filter((t) => t.deleted !== true && t.source === 'auto' && input.byHand?.has(t.id) !== true)
+    .sort((a, b) => compareText(a.date, b.date) || compareText(a.id, b.id));
+  for (const double of doubles) {
+    const repayment = repaymentFor(double, double.amount, double.date);
+    if (repayment === undefined) continue;
+    take(repayment, {
+      ...(double.outTransactionId === undefined
+        ? {}
+        : { outTransactionId: double.outTransactionId }),
+      ...(double.inTransactionId === undefined ? {} : { inTransactionId: double.inTransactionId }),
+    });
+    dropped.push(double);
+  }
+
+  // A transfer with one leg only (never a manual one): the other statement may come in later.
+  const halves = input.transfers
+    .filter((t) => t.deleted !== true && t.source !== 'manual' && !dropped.includes(t))
+    .filter((t) => t.outTransactionId === undefined || t.inTransactionId === undefined)
+    .sort((a, b) => compareText(a.id, b.id));
   for (const tx of candidates) {
     if (!free(tx)) continue;
     const named = byIban(tx) === undefined;
@@ -214,6 +279,21 @@ export function reconcileTransfers(input: {
     // the person chooses (review I1).
     const crowded =
       named && nameLegs(tx).some((l) => legIds.includes(l.id) && nameLegs(l).length > 1);
+    // #43: a repayment written by hand is this money: it takes the movement and its one leg.
+    const repayment =
+      legIds.length <= 1 &&
+      !crowded &&
+      ![tx.id, ...legIds].some((id) => input.undone?.has(id) === true)
+        ? repaymentFor({ fromAccountId, toAccountId }, Math.abs(tx.amount), tx.date)
+        : undefined;
+    if (repayment !== undefined) {
+      const [legId] = legIds;
+      const other = outgoing ? 'inTransactionId' : 'outTransactionId';
+      take(repayment, { [side]: tx.id, ...(legId === undefined ? {} : { [other]: legId }) });
+      taken.add(tx.id);
+      if (legId !== undefined) taken.add(legId);
+      continue;
+    }
     // Its own leg is there: it is no other leg.
     const [late] = legIds.length > 0 ? [] : [...open].sort((a, b) => daysOff(a) - daysOff(b));
     // Looked at last: a movement in time may complete that half first.
@@ -288,7 +368,7 @@ export function reconcileTransfers(input: {
       ...(purposes.length === 1 && purpose !== undefined ? { purpose } : {}),
     });
   }
-  return { transfers, completed, proposals };
+  return { transfers, completed, proposals, dropped };
 }
 
 /**

@@ -8,6 +8,7 @@ import {
   confirmTransfer,
   excludeMovement,
   isoDate,
+  loadAccountBalances,
   loadAll,
   movementUses,
   readJournal,
@@ -782,5 +783,143 @@ describe('recordManualTransfer (plan 3c, task 5; section 24)', () => {
     const store = await storeWith();
     expect(await manual(store, extra)).toEqual({ status: 'refused', reason });
     expect(await snapshot(store)).toEqual(await snapshot(await storeWith()));
+  });
+});
+
+describe('a repayment recorded by hand takes its statement transfer (#43)', () => {
+  // € 300,00 from Appartamento B to Appartamento A, written by hand on 3 March 2026.
+  const repay = (store: MemoryStore) =>
+    recordManualTransfer(
+      store,
+      {
+        fromAccountId: 'acc-app-b',
+        toAccountId: 'acc-app-a',
+        amount: cents(30000),
+        date: isoDate('2026-03-03'),
+        purpose: 'saldo',
+      },
+      'p1',
+      clock,
+      ids('m'),
+    );
+  const o = tx('o', 'acc-app-b', '2026-03-05', -30000, APT_A);
+  const i = tx('i', 'acc-app-a', '2026-03-05', 30000);
+  const written = {
+    id: 'tr-m-1',
+    v: 1,
+    fromAccountId: 'acc-app-b',
+    toAccountId: 'acc-app-a',
+    amount: 30000,
+    date: '2026-03-03',
+    purpose: 'saldo',
+  };
+  /** The «giroconto» items of March in «Saldo tra conti». */
+  const march = async (store: MemoryStore) => {
+    const balances = await loadAccountBalances(store);
+    if (balances.status !== 'computed') throw new Error(balances.status);
+    return balances.pairs
+      .flatMap((p) => p.items)
+      .filter((item) => item.kind === 'giroconto' && item.date.startsWith('2026-03'))
+      .map((item) => [item.refId, item.amount]);
+  };
+
+  it('links in a transfer.reconcile; undone, cancelled and cancelled back as the person says', async () => {
+    const store = await storeWith();
+    await repay(store);
+    await put(store, 'transaction', [o, i]);
+    expect(await run(store)).toEqual({
+      status: 'reconciled',
+      written: 0,
+      completed: 1,
+      proposals: [],
+      operationId: 'r-1',
+    });
+    const linked = {
+      ...written,
+      rev: 2,
+      outTransactionId: 'o',
+      inTransactionId: 'i',
+      source: 'auto',
+    };
+    expect(await transfers(store)).toEqual([linked]);
+    expect((await readJournal(store)).operations.at(-1)?.kind).toBe('transfer.reconcile');
+    expect(await march(store)).toEqual([['tr-m-1', -30000]]);
+    const once = await snapshot(store);
+    expect(await run(store, 's')).toMatchObject({ written: 0, completed: 0, proposals: [] });
+    expect(await snapshot(store)).toEqual(once);
+
+    // Undone, the repayment is written by hand again, without movements.
+    await undoOperation(store, 'r-1', 'p1', clock, ids('u'));
+    expect(await transfers(store)).toEqual([{ ...written, rev: 3, source: 'manual' }]);
+    // As after any run undone whole, the next one links it again.
+    expect(await run(store, 'r2')).toMatchObject({ completed: 1 });
+
+    // Cancelled from «Notifiche»: unlinked, never deleted; the movement is to confirm.
+    expect(await cancelAutomaticTransfer(store, 'tr-m-1', 'p1', clock, ids('k'))).toEqual({
+      status: 'cancelled',
+      operationId: 'k-1',
+    });
+    expect(await transfers(store)).toEqual([{ ...written, rev: 5, source: 'manual' }]);
+    expect((await readJournal(store)).operations.find((op) => op.id === 'k-1')).toMatchObject({
+      kind: 'transfer.cancel-auto',
+      summary: "Scollegata una restituzione a mano dai movimenti dell'estratto.",
+    });
+    expect(await run(store, 'r3', true)).toMatchObject({
+      proposals: [{ transactionId: 'o', reason: 'undone' }],
+    });
+    // Its undo links it again.
+    await undoOperation(store, 'k-1', 'p1', clock, ids('w'));
+    expect(await transfers(store)).toEqual([{ ...linked, rev: 6 }]);
+  });
+
+  it('linked by the incoming, completed by the outgoing a run later, then cancelled: by hand again', async () => {
+    const store = await storeWith();
+    await repay(store);
+    await put(store, 'transaction', [tx('i', 'acc-app-a', '2026-03-05', 30000, APT_B)]);
+    expect(await run(store)).toMatchObject({ written: 0, completed: 1 });
+    await put(store, 'transaction', [o]);
+    expect(await run(store, 's')).toMatchObject({ written: 0, completed: 1, proposals: [] });
+    expect(await transfers(store)).toEqual([
+      { ...written, rev: 3, outTransactionId: 'o', inTransactionId: 'i', source: 'auto' },
+    ]);
+    expect(await cancelAutomaticTransfer(store, 'tr-m-1', 'p1', clock, ids('k'))).toMatchObject({
+      status: 'cancelled',
+    });
+    expect(await transfers(store)).toEqual([{ ...written, rev: 4, source: 'manual' }]);
+  });
+
+  it('D2 B: an automatic double recorded before is dropped in the same operation, undone with it', async () => {
+    // January confirmed once: March is automatic, then the same money is written by hand.
+    const store = await storeWith(
+      tx('jo', 'acc-app-b', '2026-01-10', -10000, APT_A),
+      tx('ji', 'acc-app-a', '2026-01-10', 10000),
+    );
+    await confirm(store, 'p-giro-jo');
+    await put(store, 'transaction', [o, i]);
+    expect(await run(store, 'a')).toMatchObject({ written: 1, operationId: 'a-1' });
+    await repay(store);
+    expect(await march(store)).toEqual([
+      ['tr-m-1', -30000],
+      ['tr-o', -30000],
+    ]);
+    expect(await run(store)).toMatchObject({ written: 0, completed: 1, operationId: 'r-1' });
+    expect((await readJournal(store)).operations.at(-1)?.changes.map((c) => c.path)).toEqual([
+      recordPath('transfer', 'tr-m-1'),
+      recordPath('transfer', 'tr-o'),
+    ]);
+    expect(await march(store)).toEqual([['tr-m-1', -30000]]);
+    const all = await transfers(store);
+    expect(all.find((t) => t.id === 'tr-m-1')).toMatchObject({
+      outTransactionId: 'o',
+      inTransactionId: 'i',
+      source: 'auto',
+    });
+    expect(all.find((t) => t.id === 'tr-o')).toMatchObject({ deleted: true });
+
+    await undoOperation(store, 'r-1', 'p1', clock, ids('u'));
+    const back = await transfers(store);
+    expect(back.find((t) => t.id === 'tr-m-1')).toMatchObject({ source: 'manual' });
+    expect(back.find((t) => t.id === 'tr-m-1')).not.toHaveProperty('outTransactionId');
+    expect(back.find((t) => t.id === 'tr-o')).not.toHaveProperty('deleted');
   });
 });

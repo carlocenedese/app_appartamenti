@@ -569,7 +569,8 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
           fromAccountId,
           toAccountId,
           amount: amount as Cents,
-          date: '2026-11-17' as ISODate,
+          // More than 5 days off: within them it takes the movement (#43).
+          date: '2026-11-10' as ISODate,
           purpose: 'saldo',
         },
         'u-1',
@@ -587,14 +588,14 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
         fromAccountId: 'acc-2',
         toAccountId: 'acc-1',
         amount: 36200 as Cents,
-        date: '2026-11-16' as ISODate,
+        date: '2026-11-10' as ISODate,
         purpose: 'altro',
       },
       'u-1',
       io().clock,
       io().newId,
     );
-    expect((await giro()).proposal.manual).toEqual(['2026-11-17']);
+    expect((await giro()).proposal.manual).toEqual(['2026-11-10']);
   });
 
   it('refuses a proposal that changed since the page was drawn', async () => {

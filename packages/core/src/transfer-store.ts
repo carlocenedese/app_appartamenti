@@ -60,8 +60,27 @@ async function loadTransferState(store: Store, alsoUsed: ReadonlySet<string> = n
     used: new Set([...alsoUsed, ...uses.keys()]),
     undone: takenBack(operations).movements,
     pairPurposes: changedPurposes(operations, transfers),
+    byHand: byHandIds(operations),
   };
   return { ...state, result: reconcileTransfers(state) };
+}
+
+/**
+ * The transfers whose path a `transfer.manual` in force created: «scritte a mano», linked to their
+ * statement movements or not (#43). Never read from `source`: a linked one is `auto`.
+ */
+export function byHandIds(operations: readonly Operation[]): Set<string> {
+  const ids = new Set<string>();
+  for (const o of operations) {
+    if (o.kind !== 'transfer.manual' || undoTargetOf(operations, o) === undefined) continue;
+    for (const c of o.changes) {
+      const id = (c.after as { id?: string } | undefined)?.id;
+      if (c.before === undefined && id !== undefined && c.path === recordPath('transfer', id)) {
+        ids.add(id);
+      }
+    }
+  }
+  return ids;
 }
 
 /**
@@ -144,7 +163,7 @@ export async function runTransfers(
     return { status: 'refused', reason: 'inconsistent-store' };
   }
   const state = await loadTransferState(store, options.alsoUsed);
-  const { transfers, completed, proposals } = state.result;
+  const { transfers, completed, proposals, dropped } = state.result;
   const writes = [...transfers, ...completed];
   const result = {
     status: 'reconciled' as const,
@@ -159,7 +178,15 @@ export async function runTransfers(
       profileId,
       kind: 'transfer.reconcile',
       summary: `Riconciliati i giroconti: ${plural(writes.length, 'automatico', 'automatici')}, ${String(proposals.length)} da rivedere.`,
-      changes: writes.map((t) => changeOf(state.transfers, t)),
+      // D2 B: the doubles a repayment by hand took the legs of go in the same operation.
+      changes: [
+        ...writes.map((t) => changeOf(state.transfers, t)),
+        ...dropped.map((t) => ({
+          path: recordPath('transfer', t.id),
+          before: t,
+          after: undefined,
+        })),
+      ],
     },
     clock,
     newId,
@@ -282,10 +309,18 @@ export async function cancelAutomaticTransfer(
   );
   if (transfer === undefined) return refuse('unknown-transfer');
   const path = recordPath('transfer', id);
-  const by = latestOperationByPath((await readJournal(store)).operations).get(path);
+  const { operations } = await readJournal(store);
+  const by = latestOperationByPath(operations).get(path);
   if (by?.kind !== 'transfer.reconcile') return refuse('not-automatic');
   let after: Transfer | undefined;
-  if (transfer.source === 'confirmed') {
+  const byHand = byHandIds(operations).has(id);
+  if (byHand) {
+    // #43: written by hand, it only loses the movements, whatever run tied them.
+    const rest: Transfer = { ...transfer, source: 'manual' };
+    delete rest.outTransactionId;
+    delete rest.inTransactionId;
+    after = parseOrThrow(TransferSchema, rest, 'transfer');
+  } else if (transfer.source === 'confirmed') {
     const was = TransferSchema.parse(by.changes.find((c) => c.path === path)?.before);
     const rest = { ...transfer };
     delete rest.outTransactionId;
@@ -305,8 +340,9 @@ export async function cancelAutomaticTransfer(
     {
       profileId,
       kind: 'transfer.cancel-auto',
-      summary:
-        after === undefined
+      summary: byHand
+        ? "Scollegata una restituzione a mano dai movimenti dell'estratto."
+        : after === undefined
           ? 'Annullato un giroconto automatico.'
           : 'Scollegato il secondo movimento di un giroconto.',
       changes: [{ path, before: transfer, after }],
