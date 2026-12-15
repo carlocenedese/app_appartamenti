@@ -194,6 +194,9 @@ body:has(.shell) {
   font-size: var(--tipo-piccolo);
   line-height: 1.4;
 }
+.group-pill {
+  margin: 0 0 var(--spazio-16);
+}
 .nav-list {
   flex: 1;
   display: flex;
@@ -320,6 +323,9 @@ body:has(.shell) {
   flex-direction: column;
   gap: var(--spazio-8);
   padding: 0 0 var(--spazio-16);
+}
+.shell[data-sidebar='icons'] .group-pill {
+  display: none;
 }
 .shell[data-sidebar='icons'] .sidebar-toggle {
   margin-left: 0;

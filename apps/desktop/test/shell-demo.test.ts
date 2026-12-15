@@ -657,6 +657,46 @@ describe('showShellDemo: «Cartelle dei gruppi»', () => {
     expect(saved().groups).toHaveLength(2);
   });
 
+  const groupSelect = () =>
+    document.querySelector<HTMLSelectElement>('.sidebar .group-pill select');
+  const choose = (folder: string) => {
+    const select = groupSelect() ?? expect.fail('no group selector');
+    select.value = folder;
+    select.dispatchEvent(new Event('change'));
+  };
+
+  it('the side bar selector: choosing «Gruppo B» opens it and reloads', async () => {
+    await start();
+    expect(groupSelect()?.value).toBe(ROOT);
+    choose(B);
+    await vi.waitFor(() => expect(hoisted.reload).toHaveBeenCalledOnce());
+    expect(saved()).toMatchObject({ folder: B, userId: 'u-2' });
+  });
+
+  it('the side bar selector: a folder that is gone says why and stays on «Gruppo A»', async () => {
+    await start();
+    for (const key of [...fs.files.keys()]) if (key.startsWith(B)) fs.files.delete(key);
+    for (const key of [...fs.dirs]) if (key.startsWith(B)) fs.dirs.delete(key);
+    choose(B);
+    await vi.waitFor(() =>
+      expect(toastText()).toContain('Robin non raggiunge la cartella di «Gruppo B»'),
+    );
+    expect(hoisted.reload).not.toHaveBeenCalled();
+    expect(saved()).toMatchObject({ folder: ROOT, userId: 'u-1' });
+    await vi.waitFor(() => expect(document.activeElement).toBe(groupSelect()));
+    expect(groupSelect()?.value).toBe(ROOT);
+  });
+
+  it("the side bar selector goes after «Togli dall'elenco» of the other group", async () => {
+    await start();
+    expect(groupSelect()).not.toBeNull();
+    press('Gruppo B', "Togli dall'elenco");
+    [...document.querySelectorAll<HTMLButtonElement>('.payables-slot button')]
+      .find((b) => b.textContent === "Togli dall'elenco")
+      ?.click();
+    await vi.waitFor(() => expect(groupSelect()).toBeNull());
+  });
+
   it('«Apri» of a folder that is not there: says why, nothing changes', async () => {
     await start();
     for (const key of [...fs.files.keys()]) if (key.startsWith(B)) fs.files.delete(key);

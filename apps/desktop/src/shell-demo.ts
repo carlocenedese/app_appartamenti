@@ -862,6 +862,12 @@ export async function showShellDemo(
 
   // Where the keyboard continues after a redraw: nowhere (first draw), the new content (change
   // of page), or the selector that caused it (the old one is gone with the frame).
+  // The groups of this computer for the side bar selector; read again after «Togli» and «Cambia posizione».
+  let knownGroups = settings.groups ?? [];
+  const readGroups = async (): Promise<void> => {
+    knownGroups = (await loadMachineSettings(tauriSettingsBackend)).groups ?? [];
+    redraw();
+  };
   let focus: 'none' | 'main' | 'selector' = 'none';
   // One reading at a time: closing and opening again waits for the same one.
   let indexing: Promise<SearchIndex> | undefined;
@@ -950,6 +956,23 @@ export async function showShellDemo(
             // Not saved (outside the app, or the file): the choice lasts until Robin closes.
           });
       },
+      ...(onDisk && knownGroups.length > 1
+        ? {
+            groups: knownGroups.map((g) => ({
+              folder: g.folder,
+              label: groupLabel(g, knownGroups),
+              current: sameFolder(g.folder, folder),
+            })),
+            onGroup: (target: string) => {
+              void groupActions.open(target).then((outcome) => {
+                if (outcome.ok) return;
+                toast(outcome.text);
+                redraw();
+                root.querySelector<HTMLElement>('.group-pill select')?.focus();
+              });
+            },
+          }
+        : {}),
       onApartment: (id) => {
         const target = routeHash(selectorTarget(route, id));
         if (location.hash === target) return;
@@ -1244,6 +1267,7 @@ export async function showShellDemo(
         reloadWindow();
         return { ok: true, text: '' };
       }
+      await readGroups();
       return { ok: true, text: `Nuova posizione salvata per «${entry.name}».` };
     },
     forget: async (target) => {
@@ -1254,6 +1278,7 @@ export async function showShellDemo(
         await saveChanges(before, next);
         return true;
       });
+      if (done) await readGroups();
       return done
         ? { ok: true, text: "Cartella tolta dall'elenco: i file restano dove sono." }
         : { ok: false, text: 'Il gruppo aperto non si toglie: apri prima un altro gruppo.' };
@@ -2816,9 +2841,11 @@ export async function showShellDemo(
     const href = active?.closest('.sidebar') ? active.getAttribute('href') : null;
     const same = active?.closest('.topbar select')
       ? '.topbar select'
-      : href === null
-        ? undefined
-        : `.sidebar a[href="${CSS.escape(href)}"]`;
+      : active?.closest('.group-pill select')
+        ? '.group-pill select'
+        : href === null
+          ? undefined
+          : `.sidebar a[href="${CSS.escape(href)}"]`;
     const inside = active !== null && root.contains(active);
     // The strip of the steps is the same element over every drawing: its button keeps the focus.
     const kept = active instanceof HTMLElement && strip.box.contains(active) ? active : null;
