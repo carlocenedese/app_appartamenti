@@ -10,7 +10,9 @@
  * - `uscita` / `f24`: a class that passes `inBalance` on a movement of an account of X with an
  *   `apartmentId` Y ≠ X, for `-tx.amount` (a refund lowers the debt); an F24 of X itself is
  *   listed in `toSplit`, with no amount (decision 9, question 5), and with the reason of its IMU
- *   rate when it has one;
+ *   rate when it has one; with no rate it is listed only while it may still pay the IMU of
+ *   others (R540, D4 B): X has IMU in the year of the F24 in a group with another live
+ *   apartment, and the F24 is on no tax payment and pays no payable. Otherwise it is X's own;
  * - `imu`: an F24 of X assigned to a `pagata` IMU rate of a group with X (plan 3d, task 4):
  *   the share (`imuShares`) of each other apartment Y of the group, and no `toSplit`;
  * - `giroconto`: a live «saldo» transfer from an account of F to one of T, for `-amount` owed by F
@@ -32,6 +34,7 @@ import {
   ImuYearSchema,
   InstalmentSchema,
   MovementClassSchema,
+  PayableSchema,
   TaxPaymentSchema,
   TransferSchema,
 } from './model';
@@ -43,6 +46,7 @@ import type {
   ImuYear,
   Instalment,
   MovementClass,
+  Payable,
   TaxPayment,
   Transfer,
 } from './model';
@@ -86,6 +90,8 @@ export interface BalanceInput {
   imuYears: ImuYear[];
   /** The other voci of a mixed F24 (plan 17, R307); absent: none. */
   taxPayments?: TaxPayment[];
+  /** The payables: an F24 that paid one is no longer open to an IMU rate (R540); absent: none. */
+  payables?: Pick<Payable, 'paid' | 'deleted'>[];
   /** The IMU tolerance of the workspace settings (I9); the default when absent. */
   imuToleranceBp?: number;
 }
@@ -155,6 +161,21 @@ export function accountBalances(input: BalanceInput): AccountBalances {
   );
   const sharesOf = new Map(live(input.taxPayments ?? []).map((p) => [p.transactionId, p.shares]));
   const mixedF24: AccountBalances['mixedF24'] = [];
+  const paysPayable = new Set(
+    live(input.payables ?? []).flatMap((p) => (p.paid?.transactionId ?? []) as string[]),
+  );
+  /** An F24 of X with no rate may still pay the IMU of a group of X with others (R540, D4 B). */
+  const mayPayGroup = (tx: BankTransaction, payer: string): boolean => {
+    if (otherVoci.has(tx.id) || paysPayable.has(tx.id)) return false;
+    const year = tx.date.slice(0, 4);
+    const mine = live(input.imuYears).find((y) => y.apartmentId === payer && y.year === year);
+    return (
+      mine !== undefined &&
+      live(input.imuYears).some(
+        (y) => y.year === year && y.f24Group === mine.f24Group && y.apartmentId !== payer,
+      )
+    );
+  };
   /** A rate gone (its year undone) has no expected either. */
   const reasonOf = (rate: ImuRate | undefined): ImuSplitReason =>
     rate?.status === 'pagata'
@@ -225,6 +246,7 @@ export function accountBalances(input: BalanceInput): AccountBalances {
         }
         continue;
       }
+      if (c.imu === undefined && !mayPayGroup(tx, payer)) continue;
       const reason: ImuSplitReason =
         rate !== undefined && !own ? 'imu-da-riconciliare' : reasonOf(rate);
       const imu = c.imu === undefined ? {} : { imu: { ...c.imu, reason } };
@@ -376,6 +398,7 @@ export async function loadAccountBalances(store: Store): Promise<LoadAccountBala
     transfers: (await loadAll(store, 'transfer', TransferSchema, all)).records,
     imuYears: (await loadAll(store, 'imuYear', ImuYearSchema, all)).records,
     taxPayments: (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records,
+    payables: (await loadAll(store, 'payable', PayableSchema)).records,
     imuToleranceBp: (await loadSettings(store)).imuToleranceBp.value,
   });
   return { status: 'computed', ...balances };

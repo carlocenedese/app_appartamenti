@@ -9,6 +9,7 @@ import {
   confirmTenantOutgoing,
   dependentsOf,
   excludeMovement,
+  loadAccountBalances,
   loadAll,
   loadRentExcesses,
   planIncome,
@@ -903,6 +904,29 @@ describe('F24 (plan 3c, task 7, decision 5, question 5)', () => {
     const [cls] = await classes(wrong);
     expect(cls).toMatchObject({ kind: 'altro', apartmentId: 'app-b' });
     expect(cls).not.toHaveProperty('f24');
+  });
+
+  it('an F24 confirmed for its own apartment is no item to clear; the undo makes it a proposal again (#46)', async () => {
+    const store = await f24Store('^PAGAMENTO F24\\b');
+    const own = await confirmOutgoing(
+      store,
+      {
+        proposalId: 'p-f24-f',
+        kind: 'tasse',
+        apartmentId: 'app-a',
+        rememberRule: false,
+        f24: true,
+      },
+      'p1',
+      clock,
+      ids('c'),
+    );
+    expect(own).toMatchObject({ status: 'confirmed', classId: 'mc-f' });
+    expect(await loadAccountBalances(store)).toMatchObject({ status: 'computed', toSplit: [] });
+    await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    expect((await classes(store)).map((c) => c.deleted)).toEqual([true]);
+    expect((await run(store, 'r2')).proposals).toMatchObject([{ id: 'p-f24-f' }]);
+    expect(await loadAccountBalances(store)).toMatchObject({ status: 'computed', toSplit: [] });
   });
 
   it('an undone movement recognised later as an F24 is a p-f24- proposal', async () => {

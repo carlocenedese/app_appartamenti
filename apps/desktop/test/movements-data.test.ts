@@ -833,7 +833,7 @@ describe('an outgoing to classify (plan 48)', () => {
     ).toEqual([['apt-2', 'apt-1', 12000]]);
   });
 
-  it('an F24 of its own apartment waits to be split; of another it counts in full', async () => {
+  it('an F24 of its own apartment is no item to clear (#46); of another it counts in full', async () => {
     await debit('tx-f24', '2026-06-16', -80000, FIRM);
     // Whatever kind and «ricorda» the panel held: an F24 is `tasse`, and leaves no rule.
     expect(
@@ -845,7 +845,7 @@ describe('an outgoing to classify (plan 48)', () => {
       }),
     ).toEqual({ status: 'done', undo: [expect.any(String)] });
     const own = await balances();
-    expect([own.pairs, own.toSplit.map((t) => t.transactionId)]).toEqual([[], ['tx-out']]);
+    expect([own.pairs, own.toSplit.map((t) => t.transactionId)]).toEqual([[], []]);
     expect(
       await confirmExpense(io(), await expense('tx-f24'), {
         kind: 'tasse',

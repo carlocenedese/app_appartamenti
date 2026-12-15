@@ -269,9 +269,8 @@ describe('accountBalances (plan 3c, task 9)', () => {
       amount: 6700,
       refId: 't-f24-l',
     });
-    expect(result.toSplit).toEqual([
-      { transactionId: 't-f24-b', apartmentId: 'app-a', date: '2027-06-16' },
-    ]);
+    // No IMU of app-a that year: its own F24 is no item to clear (R540, D4 B).
+    expect(result.toSplit).toEqual([]);
   });
 
   it('counts the automatic classes too and a refund lowers the debt (user1, 15 November)', () => {
@@ -580,14 +579,16 @@ describe('accountBalances with the IMU (plan 3d, task 3, Review Focus 4)', () =>
         imuYears,
       }),
     );
-  const split = (reason: string, rateIndex = 1) => [
+  const f24Open = { transactionId: 't-f24', apartmentId: 'app-a', date: '2027-06-16' };
+  /** `own`: the own F24 with no rate stays too (app-a is in a group with app-b, D4 B). */
+  const split = (reason: string, rateIndex = 1, own = true) => [
     {
       transactionId: 't-imu',
       apartmentId: 'app-a',
       date: '2027-06-14',
       imu: { f24Group: 'app-a-app-b', year: '2027', rateIndex, reason },
     },
-    { transactionId: 't-f24', apartmentId: 'app-a', date: '2027-06-16' },
+    ...(own ? [f24Open] : []),
   ];
 
   it('an F24 out of the 1% or without the expected stays in toSplit, never in the net', () => {
@@ -595,7 +596,7 @@ describe('accountBalances with the IMU (plan 3d, task 3, Review Focus 4)', () =>
     expect(run(101001).pairs).toEqual(accountBalances(example).pairs);
     expect(run(100000, 2).toSplit).toEqual(split('imu-importo-mancante', 2));
     // Its rate gone (the expected undone): no expected known.
-    expect(run(100000, 1, []).toSplit).toEqual(split('imu-importo-mancante'));
+    expect(run(100000, 1, []).toSplit).toEqual(split('imu-importo-mancante', 1, false));
     expect(run(100000, 1, []).pairs).toEqual(accountBalances(example).pairs);
   });
 
@@ -718,7 +719,70 @@ describe('accountBalances with the IMU (plan 3d, task 3, Review Focus 4)', () =>
     ]);
     // The payer outside the group of the rate (possible only by hand-edited data): no split.
     const others = [imuYear('app-b', 60000), imuYear('app-c', 40000)];
-    expect(run(100000, 1, others).toSplit).toEqual(split('imu-da-ripartire'));
+    expect(run(100000, 1, others).toSplit).toEqual(split('imu-da-ripartire', 1, false));
+  });
+});
+
+describe('an own F24 with no rate (#46, R540, D4 B)', () => {
+  const imuYear = (apartmentId: string, year: string, f24Group: string) =>
+    ImuYearSchema.parse({
+      ...base,
+      id: `imu-${apartmentId}-${year}`,
+      apartmentId,
+      year,
+      f24Group,
+      rates: [{ index: 1, expected: 50000 }],
+    });
+  const group26 = [imuYear('app-a', '2026', 'g'), imuYear('app-b', '2026', 'g')];
+  const run = (
+    extra: Partial<Input> & { payables?: Input['payables'] } = {},
+    date = '2026-06-16',
+  ) => {
+    const { payables, ...rest } = extra;
+    return accountBalances({
+      ...withExtra({
+        transactions: [tx('t-f24', 'acc-app-a', date, -80000)],
+        classes: [cls('t-f24', { kind: 'tasse', f24: true, apartmentId: 'app-a' })],
+        imuYears: group26,
+        ...rest,
+      }),
+      ...(payables === undefined ? {} : { payables }),
+    }).toSplit;
+  };
+  const open = [{ transactionId: 't-f24', apartmentId: 'app-a', date: '2026-06-16' }];
+  const taxPayment = TaxPaymentSchema.parse({
+    ...base,
+    id: 'taxp-t-f24',
+    transactionId: 't-f24',
+    parts: [{ voce: 'cedolare', year: '2026', amount: 45000 }],
+  });
+
+  it('stays to clear while app-a shares an IMU group of that year with another', () => {
+    expect(run()).toEqual(open);
+  });
+
+  it('leaves at once when assigned in Tasse or used to pay a payable', () => {
+    expect(run({ taxPayments: [taxPayment] })).toEqual([]);
+    const paidWith = (transactionId: string) => ({
+      paid: { date: isoDate('2026-06-16'), transactionId },
+    });
+    const paid = paidWith('t-f24');
+    expect(run({ payables: [paid] })).toEqual([]);
+    // A deleted payable or one paid with another movement does not count.
+    expect(run({ payables: [{ ...paid, deleted: true }] })).toEqual(open);
+    expect(run({ payables: [paidWith('x')] })).toEqual(open);
+  });
+
+  it('leaves at once when alone in its group, with no IMU, or the group is of another year', () => {
+    expect(run({ imuYears: [group26[0] as ImuYear] })).toEqual([]);
+    expect(run({ imuYears: [group26[1] as ImuYear] })).toEqual([]);
+    expect(
+      run({ imuYears: [group26[0] as ImuYear, { ...group26[1], deleted: true } as ImuYear] }),
+    ).toEqual([]);
+    expect(run({ imuYears: [group26[0] as ImuYear, imuYear('app-b', '2026', 'other')] })).toEqual(
+      [],
+    );
+    expect(run({}, '2025-06-16')).toEqual([]);
   });
 });
 
