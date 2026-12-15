@@ -846,6 +846,8 @@ describe('a repayment recorded by hand takes its statement transfer (#43)', () =
     expect(await march(store)).toEqual([['tr-m-1', -30000]]);
     const once = await snapshot(store);
     expect(await run(store, 's')).toMatchObject({ written: 0, completed: 0, proposals: [] });
+    // Written again by hand, linked, it is the same repayment (E2).
+    expect(await repay(store)).toEqual({ status: 'unchanged', transferId: 'tr-m-1' });
     expect(await snapshot(store)).toEqual(once);
 
     // Undone, the repayment is written by hand again, without movements.
@@ -915,6 +917,11 @@ describe('a repayment recorded by hand takes its statement transfer (#43)', () =
       source: 'auto',
     });
     expect(all.find((t) => t.id === 'tr-o')).toMatchObject({ deleted: true });
+    // Gone: «Annulla» of the run in «Notifiche» skips it.
+    expect(await cancelAutomaticTransfer(store, 'tr-o', 'p1', clock, ids('k'))).toEqual({
+      status: 'refused',
+      reason: 'unknown-transfer',
+    });
 
     await undoOperation(store, 'r-1', 'p1', clock, ids('u'));
     const back = await transfers(store);

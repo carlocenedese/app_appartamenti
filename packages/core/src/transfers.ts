@@ -240,7 +240,20 @@ export function reconcileTransfers(input: {
         t.amount === Math.abs(tx.amount),
     );
     const daysOff = (t: Transfer) => Math.abs(daysBetween(t.date, tx.date));
-    const half = open.find((t) => daysOff(t) <= TRANSFER_LEG_DAYS);
+    // #43: a repayment taken earlier in this run with this side missing is a half too.
+    const linkedHalf =
+      input.undone?.has(tx.id) === true
+        ? undefined
+        : completed.find(
+            (t) =>
+              linkedIds.has(t.id) &&
+              t.fromAccountId === fromAccountId &&
+              t.toAccountId === toAccountId &&
+              t[side] === undefined &&
+              t.amount === Math.abs(tx.amount) &&
+              daysOff(t) <= TRANSFER_LEG_DAYS,
+          );
+    const half = open.find((t) => daysOff(t) <= TRANSFER_LEG_DAYS) ?? linkedHalf;
     if (half !== undefined && input.undone?.has(tx.id) === true) {
       // Taken off by hand: to confirm again, never a second transfer.
       proposals.push({
@@ -258,7 +271,9 @@ export function reconcileTransfers(input: {
     }
     if (half !== undefined) {
       // The stored record with its other leg; the write gives it the next rev.
-      completed.push({ ...half, [side]: tx.id });
+      const at = completed.indexOf(half);
+      if (at === -1) completed.push({ ...half, [side]: tx.id });
+      else completed[at] = { ...half, [side]: tx.id };
       taken.add(tx.id);
       continue;
     }

@@ -505,11 +505,17 @@ describe('the balance of a folder and a repayment by hand (plan 46)', () => {
     const title = async () =>
       (await loaded()).cards[0]?.lines.find((l) => l.date === '2026-11-20')?.title;
     expect(await title()).toBe('Giroconto');
-    const run = (await recentOperations(store)).find((o) => o.summary.startsWith('Riconciliati'));
-    if (run === undefined) throw new Error('no run');
+    const offered = (await recentOperations(store)).filter((o) => o.undoable);
+    const run = offered.find((o) => o.summary.startsWith('Riconciliati'));
+    const byHand = offered.find((o) => o.summary.startsWith('Registrata'));
+    if (run === undefined || byHand === undefined) throw new Error('no operation');
+    // Linked, the repayment is no longer as written: its own row is refused (proposta).
+    expect(await undoAutomatic(store, byHand.id, io)).toBe('refused-change');
     expect(await undoAutomatic(store, run.id, io)).toBe('undone-run');
     expect(await title()).toBe('Restituzione registrata a mano');
     expect((await loaded()).cards[0]?.amount).toBe(0);
+    // Unlinked, it is not the record written by that row either: still refused.
+    expect(await undoAutomatic(store, byHand.id, io)).toBe('refused-change');
   });
 
   it('a failed write is not swallowed', async () => {

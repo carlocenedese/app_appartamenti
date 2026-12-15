@@ -435,8 +435,8 @@ export type ManualTransferResult =
 /**
  * Records by hand a repayment between two live accounts without movements (section 24):
  * `tr-<newId()>` (or `id`), `source: 'manual'`, in one `transfer.manual` operation. A rerun is
- * `unchanged` (E2): without `id`, a live manual transfer with the same accounts, amount, date and
- * purpose; with `id`, the same transfer under that id. An `id` already used otherwise (deleted
+ * `unchanged` (E2): without `id`, a live transfer written by hand (linked to its movements too,
+ * #43) with the same accounts, amount, date and purpose; with `id`, the same transfer under that id. An `id` already used otherwise (deleted
  * records included) is `id-in-use`. Two identical transfers on one day need an `id` each.
  */
 export async function recordManualTransfer(
@@ -464,9 +464,11 @@ export async function recordManualTransfer(
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) return refuse('invalid-amount');
   const transfers = (await loadAll(store, 'transfer', TransferSchema, { includeDeleted: true }))
     .records;
+  // Linked to its statement movements it is `auto`, still the one written by hand (#43).
+  const byHand = byHandIds((await readJournal(store)).operations);
   const sameAs = (t: (typeof transfers)[number]) =>
     t.deleted !== true &&
-    t.source === 'manual' &&
+    (t.source === 'manual' || byHand.has(t.id)) &&
     t.fromAccountId === input.fromAccountId &&
     t.toAccountId === input.toAccountId &&
     t.amount === input.amount &&

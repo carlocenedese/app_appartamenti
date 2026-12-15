@@ -691,6 +691,18 @@ describe('reconcileTransfers: a repayment recorded by hand takes its statement t
     });
   });
 
+  it('both legs in one run, more than 5 days apart: each within 5 days of the repayment', () => {
+    // Outgoings come first: the one of 28 February takes the repayment, the incoming of 8 March completes it.
+    expect(
+      link([in3('2026-03-08', 'i', APT_B), out3('2026-02-28')], [manual(), remembered()]),
+    ).toEqual({
+      transfers: [],
+      completed: [linked({ outTransactionId: 'o', inTransactionId: 'i' })],
+      dropped: [],
+      proposals: [],
+    });
+  });
+
   it('D3 A: a pair remembered as mutuo links too, with the purpose written by hand', () => {
     expect(link([out3(), in3()], [manual(), remembered('mutuo')]).completed).toEqual([
       linked({ outTransactionId: 'o', inTransactionId: 'i', purpose: 'saldo' }),
@@ -743,6 +755,22 @@ describe('reconcileTransfers: a repayment recorded by hand takes its statement t
         transfers: [],
         completed: [linked({ outTransactionId: 'o', inTransactionId: 'i' })],
         dropped: [auto()],
+        proposals: [],
+      });
+    });
+
+    it('a double with one leg: the other leg, come in the same run, completes the repayment', () => {
+      const half = transfer('tr-x', {
+        amount: 30000,
+        date: '2026-03-05',
+        outTransactionId: undefined,
+        inTransactionId: 'i',
+        source: 'auto',
+      });
+      expect(link([in3(), out3()], [manual(), remembered(), half], { used: ['i'] })).toEqual({
+        transfers: [],
+        completed: [linked({ outTransactionId: 'o', inTransactionId: 'i' })],
+        dropped: [half],
         proposals: [],
       });
     });
