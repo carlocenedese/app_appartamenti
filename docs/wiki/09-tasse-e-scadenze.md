@@ -51,7 +51,7 @@ Quando serve: hai le rate dell'IMU di un appartamento per un anno, come le leggi
 3. Se un F24 paga l'IMU di più appartamenti, scegli «Pagato con» lo stesso F24 dell'altro appartamento: avranno le stesse rate.
 4. Per ogni rata scrivi «importo atteso» e «scadenza». Con «Aggiungi una rata» e «Togli l’ultima rata» cambi il numero di rate.
 5. Se conosci solo il totale, scrivi il «Totale dell’anno»: Robin non lo divide tra le rate.
-6. Premi «Salva». Se un appartamento entra in un F24 la cui rata è già pagata, Robin lo dice prima: l'importo atteso e il saldo tra conti cambiano, e premi «Salva lo stesso».
+6. Premi «Salva». Se un appartamento entra in un F24 la cui rata è già pagata, Robin lo dice prima, riga per riga: l'importo atteso passa da un valore a un altro, la rata può tornare «da riconciliare» e il saldo tra conti cambia. Per scrivere premi «Salva lo stesso»; se cambi un campo, Robin avvisa di nuovo.
 
 Cosa succede dopo: le rate compaiono tra le scadenze come «IMU · rata 1/2 2026». «Togli l’IMU dell’anno» la toglie. Si annulla da «Notifiche»; anche l'ingresso in un F24 con la rata già pagata, se l'F24 era sulla rata prima.
 
@@ -62,6 +62,10 @@ Quando serve: hai pagato l'F24 e il suo addebito è nell'estratto conto.
 1. Nella riga della rata IMU apri il menu «⋯» e scegli «Assegna F24».
 2. Scegli l'F24 (giorno, importo e conto da cui è stato addebitato). Se ce n'è più d'uno, Robin non ne sceglie uno per te.
 3. Premi «Assegna».
+
+4. La casella «Ricorda il gruppo» è già spuntata: i prossimi F24 di quel conto con la stessa controparte saranno proposti per questa rata, sempre da confermare. Toglila se vale solo questa volta. La regola si toglie da «Impostazioni».
+
+Quando Robin riconosce un F24 grazie a una regola ricordata, nella lista lo scrive: «… · riconosciuto da Robin». Se ce n'è uno solo per quella rata, è già scelto per te; se ce n'è più d'uno scegli tu.
 
 Cosa succede dopo: se l'importo corrisponde all'atteso, la rata risulta pagata; altrimenti resta da pagare e la riga dice perché («addebito di importo diverso», «F24 diverso dall'atteso», «F24 trovato, manca l'importo atteso»). Una piccola differenza è tollerata: la tolleranza si cambia in [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md). Dal menu «⋯» puoi anche scegliere «Modifica l’IMU».
 
@@ -116,6 +120,23 @@ Quando serve: un addebito è stato riconosciuto come tassa, ma Robin non sa a qu
 5. Premi «Salva».
 
 Cosa succede dopo: Robin conta ogni parte nel «Pagato finora» della sua voce e del suo anno. «Togli l’assegnazione» la toglie. Si annulla da «Notifiche».
+
+### Un F24 confermato per l'appartamento sbagliato
+
+Quando serve: hai confermato un F24 per Appartamento A, ma lo aveva pagato per Appartamento B.
+
+1. In «Tasse e stime», nell'elenco `Uscite «Tasse»`, trova la riga dell'F24 e premi «Cambia appartamento». Il pulsante c'è sugli F24 che non sono ancora su una rata IMU e non hanno parti.
+2. Scegli l'«Appartamento».
+3. Leggi «Che cosa cambia»: Robin dice, prima di scrivere, come cambia il saldo tra conti tra i due appartamenti.
+4. Premi «Cambia».
+
+Cosa succede dopo: il messaggio è «F24 passato ad Appartamento B. Si annulla da Notifiche.» Se l'F24 è già su una rata IMU, è assegnato come tassa o paga una voce di «Scadenze e pagamenti», Robin non lo cambia e dice perché: prima togli quel collegamento.
+
+### Un F24 pagato per sé
+
+Un F24 che un appartamento paga per sé, dal proprio conto, non conta tra le voci «da chiarire» del «Saldo tra conti» e non sposta soldi tra gli appartamenti. C'è un'eccezione: se quell'appartamento ha l'IMU di quell'anno nello stesso gruppo F24 di altri appartamenti, quell'F24 potrebbe pagare anche la loro parte. Finché non lo assegni a una rata in «Scadenze e pagamenti», resta tra le voci da chiarire e il saldo dice «il saldo può cambiare». Esce subito anche un F24 che hai già detto che cosa paga (assegnato in «Tasse», o usato per pagare una voce di «Scadenze e pagamenti»).
+
+**Esempio.** L'F24 di 800,00 € del conto di Appartamento A paga l'IMU di Appartamento A (500,00 €) e di Appartamento B (300,00 €). Finché non è sulla rata, il saldo A–B non è chiuso. Quando lo assegni, Appartamento B deve 300,00 € ad Appartamento A.
 
 ### Il file per il commercialista
 
