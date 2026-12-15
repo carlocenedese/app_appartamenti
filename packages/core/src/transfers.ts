@@ -11,6 +11,9 @@ import { daysBetween } from './period';
 import type { ISODate } from './period';
 import { compareText } from './text';
 
+const legsOf = (t: Transfer): string[] =>
+  [t.outTransactionId, t.inTransactionId].filter((id) => id !== undefined);
+
 /** The two legs of a transfer are at most this many days apart, either way. */
 export const TRANSFER_LEG_DAYS = 5;
 
@@ -84,7 +87,7 @@ export function reconcileTransfers(input: {
    */
   pairPurposes?: ReadonlyMap<string, TransferPurpose>;
   /** The transfers a `transfer.manual` created (`byHandIds`): written by hand, linked or not. */
-  byHand?: ReadonlySet<string>;
+  byHand: ReadonlySet<string>;
 }): {
   transfers: TransferDraft[];
   completed: Transfer[];
@@ -200,19 +203,37 @@ export function reconcileTransfers(input: {
     completed.push({ ...repayment, ...legs, source: 'auto' });
   };
 
-  // D2 B: a double recorded before, written by Robin, gives its legs to the repayment.
+  // D2 B: a double recorded before, written by Robin, gives its legs to the repayment; never one
+  // whose legs a person took back (the merge undone from «Notifiche», M3).
   const doubles = input.transfers
-    .filter((t) => t.deleted !== true && t.source === 'auto' && input.byHand?.has(t.id) !== true)
+    .filter(
+      (t) =>
+        t.deleted !== true &&
+        t.source === 'auto' &&
+        !input.byHand.has(t.id) &&
+        !legsOf(t).some((id) => input.undone?.has(id) === true),
+    )
     .sort((a, b) => compareText(a.date, b.date) || compareText(a.id, b.id));
   for (const double of doubles) {
-    const repayment = repaymentFor(double, double.amount, double.date);
-    if (repayment === undefined) continue;
-    take(repayment, {
+    const legs = {
       ...(double.outTransactionId === undefined
         ? {}
         : { outTransactionId: double.outTransactionId }),
       ...(double.inTransactionId === undefined ? {} : { inTransactionId: double.inTransactionId }),
-    });
+    };
+    // M5: the other half of the same money completes a repayment this pass gave one leg.
+    const at = completed.findIndex(
+      (t) =>
+        t.fromAccountId === double.fromAccountId &&
+        t.toAccountId === double.toAccountId &&
+        t.amount === double.amount &&
+        Math.abs(daysBetween(t.date, double.date)) <= TRANSFER_LEG_DAYS &&
+        (Object.keys(legs) as (keyof typeof legs)[]).every((side) => t[side] === undefined),
+    );
+    const repayment = at === -1 ? repaymentFor(double, double.amount, double.date) : undefined;
+    if (at !== -1) completed[at] = { ...(completed[at] as Transfer), ...legs };
+    else if (repayment !== undefined) take(repayment, legs);
+    else continue;
     dropped.push(double);
   }
 

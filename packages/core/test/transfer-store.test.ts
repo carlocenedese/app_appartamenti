@@ -923,10 +923,105 @@ describe('a repayment recorded by hand takes its statement transfer (#43)', () =
       reason: 'unknown-transfer',
     });
 
-    await undoOperation(store, 'r-1', 'p1', clock, ids('u'));
+    // M3: «Annulla» of the run from «Notifiche» unlinks the repayment and brings the double back.
+    expect(await cancelAutomaticTransfer(store, 'tr-m-1', 'p1', clock, ids('n'))).toMatchObject({
+      status: 'cancelled',
+    });
+    expect(await march(store)).toEqual([
+      ['tr-m-1', -30000],
+      ['tr-o', -30000],
+    ]);
+    expect((await transfers(store)).find((t) => t.id === 'tr-o')).toMatchObject({
+      outTransactionId: 'o',
+      inTransactionId: 'i',
+      source: 'auto',
+    });
+    expect(await transfers(store)).not.toContainEqual(expect.objectContaining({ deleted: true }));
+    // The person took the merge back: the next opening does not make it again.
+    expect(await run(store, 'q')).toMatchObject({ written: 0, completed: 0 });
+    // Its undo merges again, in one operation.
+    await undoOperation(store, 'n-1', 'p1', clock, ids('v'));
+    expect(await march(store)).toEqual([['tr-m-1', -30000]]);
+    await undoOperation(store, 'v-1', 'p1', clock, ids('x'));
+
+    await undoOperation(store, 'r-1', 'p1', clock, ids('u'), { cascade: true });
     const back = await transfers(store);
     expect(back.find((t) => t.id === 'tr-m-1')).toMatchObject({ source: 'manual' });
     expect(back.find((t) => t.id === 'tr-m-1')).not.toHaveProperty('outTransactionId');
     expect(back.find((t) => t.id === 'tr-o')).not.toHaveProperty('deleted');
+  });
+});
+
+describe('a repayment by hand stays removable after Robin linked it (#43, I1)', () => {
+  const repay = () =>
+    recordManualTransfer(
+      store,
+      {
+        fromAccountId: 'acc-app-b',
+        toAccountId: 'acc-app-a',
+        amount: cents(30000),
+        date: isoDate('2026-03-03'),
+        purpose: 'saldo',
+      },
+      'p1',
+      clock,
+      ids('m'),
+    );
+  let store: MemoryStore;
+  const live = async () => (await loadAll(store, 'transfer', TransferSchema)).records;
+
+  it('linked: its undo deletes it, the statement transfer is free again; the redo brings it back', async () => {
+    store = await storeWith();
+    await repay();
+    await put(store, 'transaction', [
+      tx('o', 'acc-app-b', '2026-03-05', -30000, APT_A),
+      tx('i', 'acc-app-a', '2026-03-05', 30000),
+    ]);
+    await run(store);
+    expect(await undoBlockedBy(store, 'm-2')).toEqual([]);
+    const undo = await undoOperation(store, 'm-2', 'p1', clock, ids('u'));
+    expect(undo.changes).toHaveLength(1);
+    expect(await live()).toEqual([]);
+    // As with no repayment: a pair never seen is a transfer to confirm.
+    expect(await run(store, 's', true)).toMatchObject({
+      written: 0,
+      completed: 0,
+      proposals: [{ transactionId: 'o', legIds: ['i'], reason: 'new-pair' }],
+    });
+    await undoOperation(store, undo.id, 'p1', clock, ids('w'));
+    expect(await live()).toMatchObject([
+      { id: 'tr-m-1', outTransactionId: 'o', inTransactionId: 'i', source: 'auto' },
+    ]);
+  });
+
+  it('unlinked from «Notifiche»: its undo deletes it too', async () => {
+    store = await storeWith();
+    await repay();
+    await put(store, 'transaction', [tx('o', 'acc-app-b', '2026-03-05', -30000, APT_A)]);
+    await run(store);
+    await cancelAutomaticTransfer(store, 'tr-m-1', 'p1', clock, ids('k'));
+    await undoOperation(store, 'm-2', 'p1', clock, ids('u'));
+    expect(await live()).toEqual([]);
+  });
+
+  it('changed by a person since (its purpose is no run): still refused', async () => {
+    store = await storeWith();
+    await repay();
+    const path = recordPath('transfer', 'tr-m-1');
+    const before = TransferSchema.parse(await store.readJson(path));
+    await commitChange(
+      store,
+      {
+        profileId: 'p1',
+        kind: 'transfer.purpose',
+        summary: 'x',
+        changes: [{ path, before, after: { ...before, purpose: 'altro' } }],
+      },
+      clock,
+      ids('h'),
+    );
+    await expect(undoOperation(store, 'm-2', 'p1', clock, ids('u'))).rejects.toThrow(
+      'later operation',
+    );
   });
 });

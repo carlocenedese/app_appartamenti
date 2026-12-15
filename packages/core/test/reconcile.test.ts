@@ -151,7 +151,7 @@ function phases(s: PureState) {
         [...uses].filter(([, list]) => list.some((u) => u !== 'pagamento')).map(([id]) => id),
       ),
     }),
-    transfers: reconcileTransfers({ ...s, used }),
+    transfers: reconcileTransfers({ ...s, used, byHand: new Set() }),
     outgoing: reconcileOutgoing({ ...s, used }),
   };
 }

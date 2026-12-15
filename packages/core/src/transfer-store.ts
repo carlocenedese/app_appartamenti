@@ -313,6 +313,7 @@ export async function cancelAutomaticTransfer(
   const by = latestOperationByPath(operations).get(path);
   if (by?.kind !== 'transfer.reconcile') return refuse('not-automatic');
   let after: Transfer | undefined;
+  const restored: { path: string; before: Transfer; after: Transfer }[] = [];
   const byHand = byHandIds(operations).has(id);
   if (byHand) {
     // #43: written by hand, it only loses the movements, whatever run tied them.
@@ -320,6 +321,31 @@ export async function cancelAutomaticTransfer(
     delete rest.outTransactionId;
     delete rest.inTransactionId;
     after = parseOrThrow(TransferSchema, rest, 'transfer');
+    // M3 (D2 B): the doubles a run deleted to give their legs to it come back, still deleted.
+    const latest = latestOperationByPath(operations);
+    const legs = [transfer.outTransactionId, transfer.inTransactionId];
+    const stored = (await loadAll(store, 'transfer', TransferSchema, { includeDeleted: true }))
+      .records;
+    for (const o of operations) {
+      if (o.kind !== 'transfer.reconcile' || !o.changes.some((c) => c.path === path)) continue;
+      for (const c of o.changes) {
+        const double = TransferSchema.safeParse(c.before);
+        const now = stored.find((t) => t.id === double.data?.id);
+        if (
+          // The journal keeps a deletion as the record marked `deleted`.
+          (c.after as { deleted?: boolean } | undefined)?.deleted !== true ||
+          !double.success ||
+          latest.get(c.path) !== o ||
+          now?.deleted !== true ||
+          ![double.data.outTransactionId, double.data.inTransactionId].every(
+            (leg) => leg === undefined || legs.includes(leg),
+          )
+        ) {
+          continue;
+        }
+        restored.push({ path: c.path, before: now, after: double.data });
+      }
+    }
   } else if (transfer.source === 'confirmed') {
     const was = TransferSchema.parse(by.changes.find((c) => c.path === path)?.before);
     const rest = { ...transfer };
@@ -345,7 +371,7 @@ export async function cancelAutomaticTransfer(
         : after === undefined
           ? 'Annullato un giroconto automatico.'
           : 'Scollegato il secondo movimento di un giroconto.',
-      changes: [{ path, before: transfer, after }],
+      changes: [{ path, before: transfer, after }, ...restored],
     },
     clock,
     newId,

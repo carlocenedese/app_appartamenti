@@ -682,6 +682,9 @@ function locate(operations: readonly Operation[], opId: string): Operation {
  * operations, which cancel the operation they undo (a redo brings that operation back into force,
  * and then it counts).
  */
+/** What Robin writes on a repayment by hand: its link to the statement and the unlink (#43). */
+const ROBIN_LINKS = ['transfer.reconcile', 'transfer.cancel-auto'];
+
 function dependentsAfter(operations: readonly Operation[], target: Operation): Operation[] {
   const { isEffective } = undoState(operations);
   const byPath = touchesByPath(
@@ -690,6 +693,18 @@ function dependentsAfter(operations: readonly Operation[], target: Operation): O
         operation === target || (operation.undoes === undefined && isEffective(operation.id)),
     ),
   );
+  // #43 (I1): a repayment by hand that Robin only linked or unlinked since stays removable; the
+  // undo deletes it as it is now, and its statement movements are free again.
+  if (
+    target.kind === 'transfer.manual' &&
+    target.changes.every(({ path }) => {
+      const touches = byPath.get(path) ?? [];
+      const own = touches.findIndex((touch) => touch.operation === target);
+      return touches.slice(own + 1).every(({ operation }) => ROBIN_LINKS.includes(operation.kind));
+    })
+  ) {
+    return [];
+  }
   const reached = new Set<Operation>([target]);
   const pending = [target];
   for (let operation = pending.pop(); operation !== undefined; operation = pending.pop()) {

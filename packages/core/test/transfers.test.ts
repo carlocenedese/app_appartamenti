@@ -66,7 +66,7 @@ const transfer = (id: string, extra: Record<string, unknown> = {}): Transfer =>
   });
 
 const run = (transactions: BankTransaction[], transfers: Transfer[] = [], used: string[] = []) =>
-  reconcileTransfers({ accounts, transactions, transfers, used: new Set(used) });
+  reconcileTransfers({ byHand: new Set(), accounts, transactions, transfers, used: new Set(used) });
 
 // −200,00 € from the account of Appartamento B, the IBAN of Appartamento A written with spaces and small letters.
 const out = (date = '2027-04-02', id = 'o') =>
@@ -190,6 +190,7 @@ describe('reconcileTransfers: the legs (plan 3c, task 5)', () => {
     const closed = [accounts[0] as Account, { ...(accounts[1] as Account), deleted: true }];
     expect(
       reconcileTransfers({
+        byHand: new Set(),
         accounts: closed,
         transactions: [out(), tx('to-closed', 'acc-app-a', '2027-04-02', -100, APT_B)],
         transfers: [],
@@ -284,6 +285,7 @@ describe('reconcileTransfers: completing a transfer with one leg (fix round 1)',
     expect(two.proposals).toMatchObject([{ transactionId: 'early', reason: 'late-leg' }]);
     // The one in time was taken off by hand: both are asked.
     const undone = reconcileTransfers({
+      byHand: new Set(),
       accounts,
       transactions: [early, out('2027-03-21')],
       transfers: [remembered, far],
@@ -439,6 +441,7 @@ describe('reconcileTransfers: without the IBAN, by amount, days and holder (R517
     } = {},
   ) =>
     reconcileTransfers({
+      byHand: new Set(),
       accounts: extra.accounts ?? accounts,
       apartments: extra.apartments ?? apartments,
       transactions,
@@ -722,6 +725,7 @@ describe('reconcileTransfers: a repayment recorded by hand takes its statement t
     ];
     const byName = (transactions: BankTransaction[]) =>
       reconcileTransfers({
+        byHand: new Set(),
         accounts,
         apartments,
         transactions,
@@ -773,6 +777,38 @@ describe('reconcileTransfers: a repayment recorded by hand takes its statement t
         dropped: [half],
         proposals: [],
       });
+    });
+
+    it('two automatic halves of the same money: the repayment takes both legs, both dropped (M5)', () => {
+      const outHalf = transfer('tr-x', {
+        amount: 30000,
+        date: '2026-03-04',
+        outTransactionId: 'o',
+        source: 'auto',
+      });
+      const inHalf = transfer('tr-y', {
+        amount: 30000,
+        date: '2026-03-05',
+        outTransactionId: undefined,
+        inTransactionId: 'i',
+        source: 'auto',
+      });
+      expect(
+        link([out3('2026-03-04'), in3()], [manual(), outHalf, inHalf], { used: ['o', 'i'] }),
+      ).toEqual({
+        transfers: [],
+        completed: [linked({ outTransactionId: 'o', inTransactionId: 'i' })],
+        dropped: [outHalf, inHalf],
+        proposals: [],
+      });
+    });
+
+    it('a merge the person took back (its legs undone) is not made again (M3)', () => {
+      const result = link([out3('2026-03-04'), in3()], [manual(), auto()], {
+        used: ['o', 'i'],
+        undone: ['o', 'i'],
+      });
+      expect([result.completed, result.dropped]).toEqual([[], []]);
     });
 
     it('a confirmed transfer, or one more than 5 days off, is left as it is', () => {

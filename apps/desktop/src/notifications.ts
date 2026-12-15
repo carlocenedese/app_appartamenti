@@ -235,8 +235,12 @@ const CLOSED = { status: 'refused', reason: 'closed-period' } as const;
 /** The ids of the records of `kind` an automatic run wrote. */
 function runRecords(operation: Operation, kind: RunKind): string[] {
   return operation.changes.flatMap((c) => {
-    const id = (c.after as { id?: string } | undefined)?.id;
-    return id !== undefined && c.path === recordPath(kind, id) ? [id] : [];
+    const after = c.after as { id?: string; deleted?: boolean } | undefined;
+    const id = after?.id;
+    // A double a repayment by hand took the legs of (#43, D2 B) comes back with that repayment.
+    return id !== undefined && after?.deleted !== true && c.path === recordPath(kind, id)
+      ? [id]
+      : [];
   });
 }
 
