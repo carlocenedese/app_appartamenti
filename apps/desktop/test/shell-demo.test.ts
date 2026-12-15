@@ -12,6 +12,8 @@ const hoisted = vi.hoisted(() => ({
   tauri: false,
   /** The folder the dialog gives, or null when it is cancelled (plan 104). */
   pick: null as string | null,
+  /** Runs when the dialog answers, to change the world under the move. */
+  onPick: undefined as (() => void) | undefined,
   reload: (() => undefined) as () => void,
   saved: undefined as string | undefined,
   fs: undefined as unknown,
@@ -41,7 +43,10 @@ vi.mock('../src/tauri-store', async (importOriginal) => {
   // The real class on the folder in memory of each test.
   return {
     ...real,
-    pickFolder: () => Promise.resolve(hoisted.pick),
+    pickFolder: () => {
+      hoisted.onPick?.();
+      return Promise.resolve(hoisted.pick);
+    },
     tauriFsBackend: new Proxy(
       {},
       { get: (_, key) => Reflect.get(hoisted.fs as object, key, hoisted.fs) },
@@ -102,6 +107,7 @@ beforeEach(async () => {
   hoisted.fs = fs;
   hoisted.tauri = false;
   hoisted.pick = null;
+  hoisted.onPick = undefined;
   hoisted.reload = vi.fn();
   hoisted.saved = undefined;
   hoisted.check = vi.fn(() => Promise.resolve(null));
@@ -748,5 +754,39 @@ describe('showShellDemo: «Cartelle dei gruppi»', () => {
       ?.click();
     expect(location.hash).toBe('#primo-avvio-altra');
     expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('«Cambia posizione» of a group that went from the list meanwhile: says so, saves nothing new', async () => {
+    await start();
+    await made(COPY, 'ws-2', 'Gruppo B', 'u-2', 'user2');
+    hoisted.pick = COPY;
+    hoisted.onPick = () => {
+      const now = saved();
+      hoisted.saved = JSON.stringify({
+        ...now,
+        groups: (now.groups as { folder: string }[]).filter((g) => g.folder !== B),
+      });
+    };
+    press('Gruppo B', 'Cambia posizione');
+    await vi.waitFor(() => expect(toastText()).toContain("non è più nell'elenco"));
+    expect(toastText()).not.toContain('Nuova posizione salvata');
+  });
+
+  it('two open-group twins are told apart by the short path', async () => {
+    await start();
+    await made(COPY, 'ws-2', 'Gruppo A', 'u-2', 'user2');
+    const now = saved();
+    hoisted.saved = JSON.stringify({
+      ...now,
+      groups: [...(now.groups as object[]), entry(COPY, 'ws-9', 'Gruppo A', 'u-2', 'user2')],
+    });
+    location.hash = '#/home';
+    location.hash = '#/impostazioni';
+    await vi.waitFor(() =>
+      expect(
+        [...document.querySelectorAll('.settings .setting-name')].map((n) => n.textContent),
+      ).toContain('Gruppo A (Disco › Gruppo)'),
+    );
+    expect(rowOf('Gruppo A (Dropbox › Gruppo)')).toBeDefined();
   });
 });

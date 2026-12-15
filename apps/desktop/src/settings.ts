@@ -236,6 +236,7 @@ function groupButton(
     run().then(
       (outcome) => {
         button.disabled = false;
+        button.focus();
         if (outcome === undefined) return;
         // A good «Apri» reloads the window: nothing to say.
         if (!(quiet && outcome.ok)) toast(outcome.text);
@@ -244,6 +245,7 @@ function groupButton(
       () => {
         toast('Non è stato possibile: riprova.');
         button.disabled = false;
+        button.focus();
       },
     );
   });

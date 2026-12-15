@@ -1235,9 +1235,11 @@ export async function showShellDemo(
       }
       const wasOpen = await changeSettings(async () => {
         const now = await loadMachineSettings(tauriSettingsBackend);
+        if (groupAt(now, from) === undefined) return 'gone';
         await saveChanges(now, relocateGroup(now, from, picked));
         return now.folder !== undefined && sameFolder(now.folder, from);
       });
+      if (wasOpen === 'gone') return { ok: false, text: GONE };
       if (wasOpen) {
         reloadWindow();
         return { ok: true, text: '' };

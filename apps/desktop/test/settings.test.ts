@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderSettings } from '../src/settings';
 import type { GroupActions, GroupRow, SettingsActions, SettingsState } from '../src/settings';
-import { groupLabel } from '../src/group-folders';
 
 let outlet: HTMLElement;
 const done = () => Promise.resolve({ ok: true, text: 'Fatto.' });
@@ -381,12 +380,45 @@ describe('«Cartelle dei gruppi» (plan 104)', () => {
   });
 
   it('two groups with the same name are told apart by the short path, never by an id', () => {
-    const twins = [
-      { folder: '/Dropbox/Gruppo', name: 'Gruppo A' },
-      { folder: '/Volumes/Disco/Gruppo', name: 'Gruppo A' },
-    ];
-    const [a, b] = twins.map((g) => groupLabel(g, twins));
-    expect(a).not.toBe(b);
-    expect(b).toBe('Gruppo A (Disco › Gruppo)');
+    draw(
+      withGroups([
+        {
+          folder: '/Dropbox/Gruppo',
+          label: 'Gruppo A (Dropbox › Gruppo)',
+          userName: 'user1',
+          current: true,
+        },
+        {
+          folder: '/Volumes/Disco/Gruppo',
+          label: 'Gruppo A (Disco › Gruppo)',
+          userName: 'user1',
+          current: false,
+        },
+      ]),
+    );
+    const names = [...card().querySelectorAll('.setting-name')].map((n) => n.textContent);
+    expect(names).toEqual(['Gruppo A (Dropbox › Gruppo)', 'Gruppo A (Disco › Gruppo)']);
+    const aria = [...card().querySelectorAll('button')].map((x) => x.getAttribute('aria-label'));
+    expect(aria).toContain('Cambia posizione: Gruppo A (Dropbox › Gruppo)');
+    expect(aria).toContain('Apri: Gruppo A (Disco › Gruppo)');
+    expect(aria).toContain('Cambia posizione: Gruppo A (Disco › Gruppo)');
+    expect(new Set(aria.filter((x) => x !== null)).size).toBe(
+      aria.filter((x) => x !== null).length,
+    );
+    expect(card().innerHTML).not.toMatch(/ws-|u-1|workspaceId|userId/);
+  });
+
+  it('gives the keyboard back to the button after a refusal or an error', async () => {
+    groupActions.open.mockResolvedValueOnce({ ok: false, text: 'No.' });
+    draw(withGroups());
+    const open = rowOf('Gruppo B').querySelectorAll('button')[0] as HTMLButtonElement;
+    open.focus();
+    open.click();
+    await tick();
+    expect(document.activeElement).toBe(open);
+    groupActions.open.mockRejectedValueOnce(new Error('x'));
+    open.click();
+    await tick();
+    expect(document.activeElement).toBe(open);
   });
 });
