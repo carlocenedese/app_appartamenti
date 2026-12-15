@@ -34,8 +34,9 @@ import {
 import type { Store, User, WorkspaceAssessment } from '@bollette/core';
 import { folderActions, groupUsers } from './folder-data';
 import { forkPanel, localTime, readOnlyTone } from './folder-status';
-import { loadMachineSettings, saveMachineSettings } from './machine-settings';
+import { loadMachineSettings, moved, saveMachineSettings } from './machine-settings';
 import type { MachineSettings } from './machine-settings';
+import { groupAt, recordOpenGroup, rememberGroup, shortPath } from './group-folders';
 import { loadSettingsPage } from './settings-data';
 import type { Person } from './settings-data';
 import { isTooBroadFolder } from './tauri-store';
@@ -136,25 +137,9 @@ export function presenceText(others: string[], names: ReadonlyMap<string, string
   return others.length === 0 ? '' : `${who} ${others.length === 1 ? 'sta' : 'stanno'} lavorando`;
 }
 
-/** «Dropbox › Gruppo»: the last two names of the path, as in Figma; the whole path is its title. */
-function shortPath(folder: string): string {
-  return folder.split(/[\\/]/).filter(Boolean).slice(-2).join(' › ') || folder;
-}
-
 /** Whether the folder says «aggiorna l'app»: the updates panel must be there to do it. */
 const needsNewerApp = (assessment: WorkspaceAssessment): boolean =>
   assessment.reasons.some(({ code }) => code === 'newer-format' || code === 'newer-data');
-
-/**
- * The settings with `folder` saved: another folder is another group, which never takes on the
- * steps of «Inizia da zero» left on this computer (plan 97 Task 4: who joins sees no strip).
- */
-function moved(settings: MachineSettings, folder: string): MachineSettings {
-  if (settings.folder === folder) return settings;
-  const rest = { ...settings, folder };
-  delete rest.setupStep;
-  return rest;
-}
 
 /** What a screen has above its content: the title, and for the steps of 01a–01c the bar. */
 interface Top {
@@ -173,7 +158,10 @@ export function renderFirstRun<S extends Store>(
   // Before anything is written: a launch without the settings file checks no update (R286).
   void noteLaunch(input.settings);
   // A double click on «Continua» or «Riprova»: the frame opens once (R1-I1).
-  const ready = once(input.onReady);
+  // The list of group folders is written before the frame reads the settings.
+  const ready = once((r: Parameters<typeof input.onReady>[0]) => {
+    void recordOpenGroup(input.settings, r).then(() => input.onReady(r));
+  });
   /**
    * Set when the first start begins from a saved folder, whatever its state: the saved folder
    * opened again from the start. Then no screen offers «Crea il gruppo», «Indietro» leads back to
@@ -759,7 +747,7 @@ export function renderFirstRun<S extends Store>(
       return;
     }
     const users = await liveUsers(store);
-    const me = users.find((u) => u.id === settings.userId);
+    const me = users.find((u) => u.id === (groupAt(settings, folder)?.userId ?? settings.userId));
     if (me === undefined) {
       showWho(folder, store, users, await loadSettingsPage(store).catch(() => undefined));
       return;
@@ -981,7 +969,13 @@ export function renderFirstRun<S extends Store>(
               usersMade.set(folder, created);
             }
             // The folder with its user: a folder kept back (`keepSaved`) is saved here.
-            await saveMachineSettings(input.settings, { ...moved(await load(), folder), userId });
+            const next = { ...moved(await load(), folder), userId };
+            // The listed entry of this folder follows, or `openFolder` would read the old user.
+            const listed = groupAt(next, folder);
+            await saveMachineSettings(
+              input.settings,
+              listed === undefined ? next : rememberGroup(next, { ...listed, userId }),
+            );
             // Not enabled again: `open` replaces this screen whatever it finds.
             open(folder);
           } catch {

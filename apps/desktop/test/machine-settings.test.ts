@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { loadMachineSettings, saveMachineSettings } from '../src/machine-settings';
+import {
+  loadMachineSettings,
+  moved,
+  sameFolder,
+  saveMachineSettings,
+} from '../src/machine-settings';
 import type { SettingsBackend } from '../src/machine-settings';
 
 /** One text file in memory; reading a missing file fails like the file plugin does. */
@@ -67,5 +72,56 @@ describe('machine settings', () => {
       saveMachineSettings(backend, { pendingWorkspace: { workspaceId: '' } } as never),
     ).rejects.toThrow();
     expect(backend.text).toBeUndefined();
+  });
+
+  const entry = (folder: string, name: string) => ({
+    folder,
+    workspaceId: `ws-${name}`,
+    name,
+    userId: 'u-1',
+  });
+
+  it('reads back the list of group folders, and a file without it as before (plan 104)', async () => {
+    const backend = memoryBackend();
+    const groups = [entry('/Dropbox/Gruppo', 'Gruppo A'), entry('/Dropbox/Gruppo B', 'Gruppo B')];
+    await saveMachineSettings(backend, { folder: '/Dropbox/Gruppo', groups });
+    expect(await loadMachineSettings(backend)).toEqual({ folder: '/Dropbox/Gruppo', groups });
+    expect(await loadMachineSettings(memoryBackend('{"folder":"/D","userId":"u-1"}'))).toEqual({
+      folder: '/D',
+      userId: 'u-1',
+    });
+  });
+
+  it('drops a bad entry of the list, or a list that is no list, never the folder', async () => {
+    const good = entry('/Dropbox/Gruppo', 'Gruppo A');
+    const bad = { folder: '/Dropbox/Gruppo B', name: 'Gruppo B', userId: 'u-1' };
+    const text = JSON.stringify({ folder: '/D', userId: 'u-1', groups: [bad, good] });
+    expect(await loadMachineSettings(memoryBackend(text))).toEqual({
+      folder: '/D',
+      userId: 'u-1',
+      groups: [good],
+    });
+    const seven = await loadMachineSettings(memoryBackend('{"folder":"/D","groups":7}'));
+    expect(seven).toEqual({ folder: '/D' });
+    expect(seven.groups).toBeUndefined();
+  });
+
+  it('keeps a field of a newer version in an entry', async () => {
+    const group = { ...entry('/Dropbox/Gruppo', 'Gruppo A'), color: 'blu' };
+    const back = await loadMachineSettings(memoryBackend(JSON.stringify({ groups: [group] })));
+    expect(back.groups).toEqual([group]);
+  });
+
+  it('sameFolder: NFC on both, Windows paths also without case', () => {
+    expect(sameFolder('/Dropbox/Città', '/Dropbox/Citta\u0300')).toBe(true);
+    expect(sameFolder('C:\\Dropbox\\Gruppo', 'c:\\dropbox\\gruppo')).toBe(true);
+    expect(sameFolder('/Dropbox/Gruppo', '/dropbox/gruppo')).toBe(false);
+  });
+
+  it('moved: the same folder in NFD keeps the steps, another folder drops them', () => {
+    const here = { folder: '/Dropbox/Città', setupStep: 3 as const };
+    expect(moved(here, '/Dropbox/Citta\u0300')).toBe(here);
+    expect(moved(here, '/Dropbox/Altra')).toEqual({ folder: '/Dropbox/Altra' });
+    expect(moved({}, '/Dropbox/Altra')).toEqual({ folder: '/Dropbox/Altra' });
   });
 });
