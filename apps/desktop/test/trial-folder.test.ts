@@ -534,7 +534,13 @@ describe('the trial folder of the browser (plan 45)', () => {
         description: 'BONIFICO TERMOIDRAULICA ALFA',
       },
     ]);
-    const input = { transactionId: 'tx-idraulico', group: 'demo-1', year: '2026', index: 2 };
+    const input = {
+      transactionId: 'tx-idraulico',
+      group: 'demo-1',
+      year: '2026',
+      index: 2,
+      remember: false,
+    };
     // From the account of another apartment: not of the group of that rate.
     expect(await assignF24(io(t), { ...input, group: 'demo-2' })).toEqual({
       ok: false,

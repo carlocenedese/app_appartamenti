@@ -1115,7 +1115,11 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(menuOf('IMU · rata 2/2 2026')).toEqual(['Assegna F24', 'Modifica l’IMU']);
     choose('IMU · rata 2/2 2026', 'Assegna F24');
     expect(panelTitle()).toBe('Assegna F24 · IMU · rata 2/2 2026');
-    expect(labels()).toEqual(['F24 *']);
+    expect(labels()).toEqual([
+      'F24 *',
+      'Ricorda il gruppo: i prossimi F24 di questo conto con la stessa controparte saranno proposti per questa rata, sempre da confermare. Si toglie da Impostazioni.',
+    ]);
+    expect((input('f24-ricorda') as HTMLInputElement).checked).toBe(true);
     expect(
       options('f24-movimento').map(([key, text]) => [key, text?.replace(/\u00a0/g, ' ')]),
     ).toEqual([
@@ -1139,14 +1143,53 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       group: 'g',
       year: '2026',
       index: 2,
+      remember: true,
     });
     expect(actions.toast).toHaveBeenCalledWith('F24 assegnato.');
     expect(actions.reload).toHaveBeenCalledOnce();
+    // Unticked: «solo questa volta».
+    choose('IMU · rata 2/2 2026', 'Assegna F24');
+    type('f24-movimento', 't-new');
+    (input('f24-ricorda') as HTMLInputElement).checked = false;
+    await submit();
+    expect(actions.f24).toHaveBeenLastCalledWith({
+      transactionId: 't-new',
+      group: 'g',
+      year: '2026',
+      index: 2,
+      remember: false,
+    });
     // One only: it is the one.
     renderPayables(outlet, ready(ROWS, { f24s: f24s.slice(0, 1) }));
     press('Tutte');
     choose('IMU · rata 2/2 2026', 'Assegna F24');
     expect(options('f24-movimento').map(([key]) => key)).toEqual(['t-new']);
     expect(input('f24-movimento').value).toBe('t-new');
+  });
+
+  it('«Assegna F24» chooses the F24 a learnt rule suggests for this rate, only if it is one (#58)', () => {
+    const f24 = (transactionId: string, rateIndex: number, apartmentId = 'a1') =>
+      ({
+        transactionId,
+        date: '2026-12-15',
+        amount: 80000,
+        apartmentId,
+        description: 'DELEGA F24',
+        suggested: { f24Group: 'g', year: '2026', rateIndex },
+      }) as F24View;
+    const open = (f24s: F24View[]) => {
+      renderPayables(outlet, ready(ROWS, { actions: actionsOf('x'), f24s }));
+      press('Tutte');
+      choose('IMU · rata 2/2 2026', 'Assegna F24');
+    };
+    // One suggested for this rate (index 2), one for another rate.
+    open([f24('t-a', 2), f24('t-b', 1)]);
+    expect(input('f24-movimento').value).toBe('t-a');
+    expect(
+      options('f24-movimento').map(([, text]) => text?.includes('riconosciuto da Robin')),
+    ).toEqual([false, true, false]);
+    // Two suggested: none is chosen.
+    open([f24('t-a', 2), f24('t-c', 2)]);
+    expect(input('f24-movimento').value).toBe('');
   });
 });

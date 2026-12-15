@@ -686,7 +686,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
       apartmentId: 'a1',
       description: 'DELEGA F24',
     });
-    const rate = { group: 'a1', year: '2027' };
+    const rate = { group: 'a1', year: '2027', remember: false };
     expect(await assignF24(io, { ...rate, transactionId: 'tx-3', index: 1 })).toEqual({
       ok: false,
       text: STALE,
@@ -721,6 +721,54 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
       ok: false,
       text: 'La cartella va controllata: per ora non si può scrivere.',
     });
+  });
+
+  it('«Assegna F24» with «Ricorda» sends the rule, suggests the next F24 and is undone with it (#58)', async () => {
+    await saveImuYear(io, { ...IMU, rates: [{}, {}] });
+    put('account', { id: 'acc-1', apartmentId: 'a1', label: 'Conto', bankProfileId: 'bp-1' });
+    for (const [id, date] of [
+      ['tx-1', '2027-06-10'],
+      ['tx-2', '2027-12-10'],
+    ] as const) {
+      put('transaction', {
+        id,
+        apartmentId: 'a1',
+        accountId: 'acc-1',
+        date,
+        amount: -50000,
+        description: 'DELEGA F24',
+        statementHash: 'st-1',
+      });
+      put('movementClass', {
+        id: `mc-${id}`,
+        transactionId: id,
+        kind: 'tasse',
+        apartmentId: 'a1',
+        f24: true,
+      });
+    }
+    const rate = { group: 'a1', year: '2027', index: 1 };
+    // Another group already remembered from the same day: its own sentence.
+    put('imuRule', {
+      id: 'imur-x',
+      accountId: 'acc-1',
+      f24Group: 'other',
+      validFrom: '2027-06-10',
+    });
+    expect(await assignF24(io, { ...rate, transactionId: 'tx-1', remember: true })).toEqual({
+      ok: false,
+      text: 'Per questo conto è già ricordato un altro gruppo da una data uguale o successiva: togli la spunta «Ricorda» e assegna solo questo F24.',
+    });
+    fs.files.delete(`${ROOT}/_app/dati/imuRule/imur-x.json`);
+    const done = await assignF24(io, { ...rate, transactionId: 'tx-1', remember: true });
+    expect(done).toMatchObject({ ok: true });
+    const suggested = async () =>
+      (await rowsOf()).f24s.find((f) => f.transactionId === 'tx-2')?.suggested;
+    expect(await suggested()).toEqual({ f24Group: 'a1', year: '2027', rateIndex: 2 });
+    const [assigned] = (await recentOperations(store)).filter((o) => o.undoable);
+    if (assigned === undefined) throw new Error('no operation');
+    expect(await undoAutomatic(store, assigned.id, io)).toBe('undone-imu-f24');
+    expect(await suggested()).toBeUndefined();
   });
 
   it('a record that cannot be read refuses the undo: trying again would not help', async () => {

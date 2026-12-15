@@ -23,6 +23,7 @@ import type { Cents } from './money';
 import { payablesUsing } from './payable-store';
 import { taxPaymentsUsing } from './tax-store';
 import { payerKeyOf } from './payers';
+import { imuSuggestionOf } from './outgoing';
 import { planOutgoing } from './outgoing-store';
 import { addDays } from './period';
 import { parseOrThrow } from './parse';
@@ -257,6 +258,8 @@ export interface ImuF24ToAssign {
   apartmentId: string;
   /** The words of the bank. */
   description: string;
+  /** #58: the group (and open rate) a learnt IMU rule suggests (`imuSuggestionOf`). */
+  suggested?: { f24Group: string; year?: string; rateIndex?: number };
 }
 
 export type LoadImuF24sToAssignResult =
@@ -283,6 +286,9 @@ export async function loadImuF24sToAssign(store: Store): Promise<LoadImuF24sToAs
     (await planOutgoing(store)).proposals.filter((p) => p.step === 'f24').map((p) => p.id),
   );
   const transactions = (await loadAll(store, 'transaction', BankTransactionSchema)).records;
+  const imuRules = (await loadAll(store, 'imuRule', ImuRuleSchema)).records;
+  const imuYears = (await loadAll(store, 'imuYear', ImuYearSchema)).records;
+  const classes = [...classOf.values()];
   // The same uses `assignImuF24` refuses (`payable-linked`, `tax-assigned`).
   const used = new Set([
     ...(await loadAll(store, 'payable', PayableSchema)).records.flatMap(
@@ -299,17 +305,23 @@ export async function loadImuF24sToAssign(store: Store): Promise<LoadImuF24sToAs
         const waiting =
           proposed.has(`p-f24-${t.id}`) ||
           (cls !== undefined && cls.imu === undefined && confirmedF24(cls, apartmentId));
-        return apartmentId === undefined || used.has(t.id) || !waiting
-          ? []
-          : [
-              {
-                transactionId: t.id,
-                date: t.date as ISODate,
-                amount: cents(-t.amount),
-                apartmentId,
-                description: t.description,
-              },
-            ];
+        if (apartmentId === undefined || used.has(t.id) || !waiting) return [];
+        const suggested = imuSuggestionOf(t, payerKeyOf(t.counterparty), {
+          imuRules,
+          imuYears,
+          classes,
+          transactions,
+        });
+        return [
+          {
+            transactionId: t.id,
+            date: t.date as ISODate,
+            amount: cents(-t.amount),
+            apartmentId,
+            description: t.description,
+            ...(suggested === undefined ? {} : { suggested }),
+          },
+        ];
       })
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
   };

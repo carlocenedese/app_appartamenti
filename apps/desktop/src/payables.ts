@@ -55,6 +55,8 @@ export interface PayableActions {
     group: string;
     year: string;
     index: number;
+    /** #58: learn the group for the next F24s of the account. */
+    remember: boolean;
   }) => Promise<ActionOutcome>;
   toast: Toast;
   /** Reads the page again after a write. */
@@ -548,6 +550,13 @@ const f24sOf = (f24s: readonly F24View[], row: PayableRow): F24View[] =>
 const f24Panel: PanelOf = (state, row, onClose) => {
   const nameOf = new Map(state.apartments.map((a) => [a.id, a.name]));
   const list_ = row === undefined ? [] : f24sOf(state.f24s, row);
+  // #58: the F24s a learnt rule sends to this rate; one only is chosen for the person.
+  const known = list_.filter(
+    (f) =>
+      row?.imu !== undefined &&
+      f.suggested?.f24Group === row.imu.group &&
+      (f.suggested.rateIndex === undefined || f.suggested.rateIndex === row.imu.index),
+  );
   const choice = selectField(
     'f24-movimento',
     'F24',
@@ -563,23 +572,40 @@ const f24Panel: PanelOf = (state, row, onClose) => {
               formatEuro(f.amount),
               f.description.trim(),
               `dal conto di ${nameOf.get(f.apartmentId) ?? 'un appartamento non più nel gruppo'}`,
+              known.includes(f) ? 'riconosciuto da Robin' : '',
             ]
               .filter((part) => part !== '')
               .join(' · '),
           ] as const,
       ),
     ],
-    list_.length === 1 ? (list_[0]?.transactionId ?? '') : '',
+    list_.length === 1
+      ? (list_[0]?.transactionId ?? '')
+      : known.length === 1
+        ? (known[0]?.transactionId ?? '')
+        : '',
     {
       required: true,
       help: 'Gli addebiti riconosciuti come F24, o confermati come F24 in «Da rivedere», dai conti degli appartamenti di questa rata.',
     },
   );
   choice.node.addEventListener('change', () => choice.say(''));
+  const remember = el('input');
+  remember.type = 'checkbox';
+  remember.id = 'f24-ricorda';
+  remember.checked = true;
+  const rememberLabel = el(
+    'label',
+    '',
+    'Ricorda il gruppo: i prossimi F24 di questo conto con la stessa controparte saranno proposti per questa rata, sempre da confermare. Si toglie da Impostazioni.',
+  );
+  rememberLabel.htmlFor = remember.id;
+  const rememberRow = el('div', 'check-row');
+  rememberRow.append(remember, rememberLabel);
   return formPanel({
     title: `Assegna F24 · ${row === undefined ? '' : payableTitle(row)}`,
     intro: `${row === undefined ? '' : where(row)}. Se l’importo corrisponde all’atteso la rata risulta pagata; altrimenti resta da pagare e la riga dice perché. Va nel registro delle modifiche: si annulla da Notifiche.`,
-    fields: [choice.wrap],
+    fields: [choice.wrap, rememberRow],
     submit: 'Assegna',
     run: () =>
       row?.imu === undefined || !choice.say(choice.node.value === '' ? 'Scegli un F24.' : '')
@@ -589,6 +615,7 @@ const f24Panel: PanelOf = (state, row, onClose) => {
             group: row.imu.group,
             year: row.imu.year,
             index: row.imu.index,
+            remember: remember.checked,
           }),
     actions: state.actions,
     onClose,

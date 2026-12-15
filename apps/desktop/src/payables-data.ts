@@ -458,7 +458,13 @@ export async function saveImuYear(io: PayablesIo, fields: ImuYearFields): Promis
 /** «Assegna» of «Assegna F24»: one movement to one rate, one operation. */
 export async function assignF24(
   io: PayablesIo,
-  input: { transactionId: string; group: string; year: string; index: number },
+  input: {
+    transactionId: string;
+    group: string;
+    year: string;
+    index: number;
+    remember: boolean;
+  },
 ): Promise<ActionOutcome> {
   const result = await assignImuF24(
     io.store,
@@ -467,6 +473,7 @@ export async function assignF24(
       f24Group: input.group,
       year: input.year,
       rateIndex: input.index,
+      rememberRule: input.remember,
     },
     ...who(io),
   );
@@ -491,8 +498,8 @@ export async function assignF24(
     'rate-already-paid': 'Questa rata ha già il suo F24: riapri «Scadenze e pagamenti».',
     'payable-linked': used,
     'tax-assigned': used,
-    // Only with a rule to remember, which this panel never asks for.
-    'rule-conflict-dates': AGAIN,
+    'rule-conflict-dates':
+      'Per questo conto è già ricordato un altro gruppo da una data uguale o successiva: togli la spunta «Ricorda» e assegna solo questo F24.',
   };
   return { ok: false, text: texts[result.reason] };
 }

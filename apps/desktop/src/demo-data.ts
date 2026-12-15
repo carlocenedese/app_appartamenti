@@ -726,8 +726,20 @@ export function demoPayables(): PayablesData {
     }),
     apartments: [...DEMO_APARTMENTS].sort((a, b) => a.name.localeCompare(b.name, 'it')),
     imuYears: imuYearsView(r.imuYears),
-    // The F24s of the fixed data are all on their rate.
-    f24s: [],
+    // The F24s of the fixed data are on their rate, but one that waits for the second (#58).
+    f24s:
+      FLATS[0] === undefined
+        ? []
+        : [
+            {
+              transactionId: 'tx-imu-attesa',
+              date: '2026-11-20' as ISODate,
+              amount: (OWNERS[FLATS[0].id]?.[1] ?? 0) as Cents,
+              apartmentId: FLATS[0].id,
+              description: 'PAGAMENTO F24',
+              suggested: { f24Group: FLATS[0].id, year: '2026', rateIndex: 2 },
+            },
+          ],
   };
 }
 

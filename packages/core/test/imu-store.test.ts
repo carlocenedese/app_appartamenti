@@ -400,6 +400,33 @@ describe('assignImuF24 (plan 3d, task 2)', () => {
     expect((await waiting()).map((f) => f.transactionId)).toEqual(['g']);
   });
 
+  it('a learnt rule suggests its group and open rate for the next F24 of the account; the undo takes it back (#58)', async () => {
+    const store = await f24Store();
+    await put(store, 'transaction', [f24('h', '2026-12-16', -100000)]);
+    const suggestedOf = async (id: string) => {
+      const result = await loadImuF24sToAssign(store);
+      return result.status === 'computed'
+        ? result.f24s.find((f) => f.transactionId === id)
+        : undefined;
+    };
+    // No rule: nothing suggested.
+    expect(await suggestedOf('h')).not.toHaveProperty('suggested');
+    expect(await assign(store, { transactionId: 'f', rememberRule: true } as never)).toMatchObject({
+      status: 'assigned',
+      ruleId: 'imur-f',
+    });
+    expect((await suggestedOf('h'))?.suggested).toEqual({
+      f24Group: 'app-a-app-b',
+      year: '2026',
+      rateIndex: 2,
+    });
+    await undoOperation(store, 'a-1', 'p1', clock, ids('u'));
+    expect(await suggestedOf('h')).not.toHaveProperty('suggested');
+    expect((await classes(store)).find((c) => c.id === 'mc-f')?.deleted).toBe(true);
+    const rules = await loadAll(store, 'imuRule', ImuRuleSchema, { includeDeleted: true });
+    expect(rules.records.find((r) => r.id === 'imur-f')?.deleted).toBe(true);
+  });
+
   it('a rate whose F24 movement is gone is no longer paid: another F24 goes on it (plan 84, R-G23)', async () => {
     const store = await f24Store();
     await assign(store);
