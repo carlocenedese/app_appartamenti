@@ -730,6 +730,28 @@ describe('showShellDemo: «Cartelle dei gruppi»', () => {
     expect(hoisted.reload).not.toHaveBeenCalled();
   });
 
+  it('the Home that does not read: «Cerca la cartella spostata» opens the dialog and moves the open group', async () => {
+    hoisted.homeFails = true;
+    await start();
+    location.hash = '#/home';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    const search = () =>
+      [...document.querySelectorAll('.page-error button')].find(
+        (b) => b.textContent === 'Cerca la cartella spostata',
+      ) as HTMLButtonElement | undefined;
+    await vi.waitFor(() => expect(search(), document.body.textContent ?? '').toBeDefined());
+    // Refused: a folder that holds another group is said in a toast.
+    hoisted.pick = B;
+    search()?.click();
+    await vi.waitFor(() => expect(toastText()).toContain('già nell'));
+    expect(hoisted.reload).not.toHaveBeenCalled();
+    await made(COPY, 'ws-1', 'Gruppo A', 'u-1', 'user1');
+    hoisted.pick = COPY;
+    search()?.click();
+    await vi.waitFor(() => expect(hoisted.reload).toHaveBeenCalledOnce());
+    expect(saved().folder).toBe(COPY);
+  });
+
   it("«Togli dall'elenco»: the entry goes, the folder of the group is not touched", async () => {
     await start();
     const files = [...fs.files.keys()].filter((k) => k.startsWith(B)).length;

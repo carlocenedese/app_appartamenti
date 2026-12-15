@@ -2980,6 +2980,18 @@ export async function showShellDemo(
         ...(lastLoaded === undefined ? {} : { lastLoaded }),
         // The first start again, where a folder is chosen (plan 85): inside the app only.
         ...(onDisk ? { onOtherFolder: addGroupFolder } : {}),
+        // Plan 104: the same «Cambia posizione» of the open group; a refusal is said in a toast.
+        ...(onDisk && folder !== undefined
+          ? {
+              onMovedFolder: () =>
+                void groupActions.relocate(folder).then(
+                  (o) => {
+                    if (o !== undefined && !o.ok) toast(o.text);
+                  },
+                  () => toast('Non è stato possibile cambiare la posizione. Riprova.'),
+                ),
+            }
+          : {}),
       };
     };
     home = { kind: 'loading' };

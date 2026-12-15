@@ -34,15 +34,26 @@ import {
 import type { Store, User, WorkspaceAssessment } from '@bollette/core';
 import { folderActions, groupUsers } from './folder-data';
 import { forkPanel, localTime, readOnlyTone } from './folder-status';
-import { loadMachineSettings, moved, saveMachineSettings } from './machine-settings';
+import {
+  loadMachineSettings,
+  moved,
+  saveMachineSettings,
+  sameFolder,
+  updateMachineSettings,
+} from './machine-settings';
 import type { MachineSettings } from './machine-settings';
 import {
   NOT_REACHED,
   TOO_BROAD,
+  checkGroupFolder,
   groupAt,
+  groupLabel,
   recordOpenGroup,
+  refusalText,
+  relocateGroup,
   rememberGroup,
   shortPath,
+  switchGroup,
 } from './group-folders';
 import { loadSettingsPage } from './settings-data';
 import type { Person } from './settings-data';
@@ -91,6 +102,8 @@ export interface FirstRunInput<S extends Store = Store> {
 
 const APP = { version: CORE_VERSION, schemaVersion: DATA_FORMAT };
 const NO_FOLDER = 'Scegli la cartella del gruppo.';
+const NOT_FOUND = 'Non trovo la cartella di Robin';
+const NOT_SAVED = 'Non è stato possibile salvare. Riprova.';
 const NO_PICKER = 'Non è stato possibile aprire la scelta della cartella.';
 
 /** `schedule` on the clock of the window. */
@@ -384,10 +397,31 @@ export function renderFirstRun<S extends Store>(
    * The saved folder that does not answer at start (disk unplugged, moved; or an error reading
    * it): «Riprova», and never «Crea il gruppo» (recovery).
    */
-  function notFound(
+  function notFound(folder: string, title = NOT_FOUND, text = NOT_REACHED): void {
+    // The list is read first, so the buttons of the other groups come with the screen.
+    load().then(
+      (s) => drawNotFound(folder, title, text, s),
+      () => drawNotFound(folder, title, text, {}),
+    );
+  }
+  /** What a «Cerca…» or «Apri…» changes in the settings, the other keys kept (`undefined` removes). */
+  const saveNext = (next: MachineSettings): Promise<void> =>
+    updateMachineSettings(input.settings, {
+      folder: next.folder,
+      userId: next.userId,
+      groups: next.groups,
+      setupStep: next.setupStep,
+    });
+  /** Settings saved, then the folder opens in place (no reload): the way back is the new folder. */
+  function reopen(folder: string): void {
+    recovery = () => open(folder, '', true);
+    recovery();
+  }
+  function drawNotFound(
     folder: string,
-    title = 'Non trovo la cartella di Robin',
-    text = NOT_REACHED,
+    title: string,
+    text: string,
+    settings: MachineSettings,
   ): void {
     const retry = (): void => open(folder, '', true);
     const again = action(
@@ -398,14 +432,110 @@ export function renderFirstRun<S extends Store>(
       },
       'primary',
     );
+    const problem = errorLine();
+    /**
+     * Runs `work` with the button off; it answers the refusal to show, `''` for nothing to say
+     * (dialog cancelled), `undefined` once the folder opens. After a refusal the focus returns.
+     */
+    const attempt = (b: HTMLButtonElement, work: () => Promise<string | undefined>): void => {
+      b.disabled = true;
+      problem.textContent = '';
+      work()
+        .catch(() => NOT_SAVED)
+        .then((said) => {
+          if (said === undefined) return;
+          problem.textContent = said;
+          b.disabled = false;
+          b.focus();
+        });
+    };
+    const all = settings.groups ?? [];
+    const entry = groupAt(settings, folder);
+    const others = all.filter((g) => !sameFolder(g.folder, folder));
+    const buttons: HTMLElement[] = [];
+    if (title === NOT_FOUND) {
+      const search = action('Cerca la cartella spostata', () =>
+        attempt(search, async () => {
+          const picked = await input.pickFolder();
+          if (picked === null) return '';
+          const check = await checkGroupFolder(
+            input.openStore,
+            picked,
+            entry === undefined ? {} : { workspaceId: entry.workspaceId },
+            others,
+          );
+          if (check.kind === 'found') {
+            confirmMoved(folder, picked, check.name);
+            return undefined;
+          }
+          if (check.kind !== 'same') return refusalText(check, entry?.name ?? '', 'move');
+          const now = await load();
+          await saveNext(relocateGroup(now, folder, picked));
+          reopen(picked);
+          return undefined;
+        }),
+      );
+      buttons.push(search);
+    }
+    for (const g of others) {
+      const go = action(`Apri «${groupLabel(g, all)}»`, () =>
+        attempt(go, async () => {
+          const check = await checkGroupFolder(
+            input.openStore,
+            g.folder,
+            { workspaceId: g.workspaceId },
+            [],
+          );
+          if (check.kind !== 'same')
+            return check.kind === 'found' ? NOT_SAVED : refusalText(check, g.name, 'open');
+          const next = switchGroup(await load(), g.folder);
+          if (next === undefined) return NOT_SAVED;
+          await saveNext(next);
+          reopen(g.folder);
+          return undefined;
+        }),
+      );
+      buttons.push(go);
+    }
     show(
       title,
       {},
       el('p', '', text),
       actions(
+        ...buttons,
         action("Scegli un'altra cartella", () => showJoin()),
         again,
       ),
+      problem,
+    );
+  }
+  /** A saved folder with no entry: any group found there is asked about before it replaces the folder. */
+  function confirmMoved(from: string, picked: string, name: string): void {
+    const problem = errorLine();
+    const yes = action(
+      'Sì, aprila',
+      () => {
+        yes.disabled = true;
+        load()
+          .then((s) => saveNext(moved(s, picked)))
+          .then(() => reopen(picked))
+          .catch(() => {
+            problem.textContent = NOT_SAVED;
+            yes.disabled = false;
+            yes.focus();
+          });
+      },
+      'primary',
+    );
+    show(
+      'È la cartella spostata?',
+      {},
+      el('p', '', `Ho trovato il gruppo «${name}». È la cartella spostata?`),
+      actions(
+        action('Indietro', () => notFound(from)),
+        yes,
+      ),
+      problem,
     );
   }
   /** `auto`: the saved folder at start, which opens the frame at once when nothing is to be asked. */
