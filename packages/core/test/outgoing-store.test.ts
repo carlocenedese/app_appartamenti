@@ -4,6 +4,7 @@ import {
   MovementRuleSchema,
   PaymentSchema,
   cancelAutomaticClass,
+  commitChange,
   confirmOutgoing,
   confirmTenantOutgoing,
   dependentsOf,
@@ -1359,12 +1360,36 @@ describe('one undo for a remembered confirmation and the classes of its rule (#4
     expect(await undoBlockedBy(store2, 'c-1')).toEqual(['taxp-t3']);
   });
 
+  it('a rule class changed by hand after the run is not taken and still blocks', async () => {
+    const store = await remembered();
+    const cls = (await classes(store)).find((c) => c.id === 'mc-t2');
+    await commitChange(
+      store,
+      {
+        profileId: 'p1',
+        kind: 'x',
+        summary: 'Cambiata a mano.',
+        changes: [
+          {
+            path: recordPath('movementClass', 'mc-t2'),
+            before: cls,
+            after: { ...cls, kind: 'tasse' },
+          },
+        ],
+      },
+      clock,
+      ids('h'),
+    );
+    expect((await ruleClassesOf(store, 'c-1')).map((c) => c.id)).toEqual(['mc-t3']);
+    expect(await undoBlockedBy(store, 'c-1')).toEqual(['mc-t2']);
+  });
+
   it('a class cancelled by itself is not taken again and stays cancelled', async () => {
     const store = await remembered();
     await cancelAutomaticClass(store, 't2', 'p1', clock, ids('k'));
     expect((await ruleClassesOf(store, 'c-1')).map((c) => c.id)).toEqual(['mc-t3']);
     const undo = await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
-    expect(undo.summary).toContain('Tornano da classificare 1 uscite');
+    expect(undo.summary).toContain('Torna da classificare 1 uscita della sua regola');
     expect(undo.changes.map((c) => c.path.split('/').at(-1))).not.toContain('mc-t2.json');
     expect((await classes(store)).find((c) => c.id === 'mc-t2')?.deleted).toBe(true);
   });

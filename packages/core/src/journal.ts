@@ -758,7 +758,9 @@ async function undoOne(
       summary:
         `Annullata: ${operation.summary}` +
         (ruleClasses.length > 0
-          ? ` Tornano da classificare ${String(ruleClasses.length)} uscite della sua regola.`
+          ? ruleClasses.length === 1
+            ? ' Torna da classificare 1 uscita della sua regola.'
+            : ` Tornano da classificare ${String(ruleClasses.length)} uscite della sua regola.`
           : ''),
       changes,
       undoes: operation.id,
@@ -938,6 +940,8 @@ export async function undoOperation(
     if (next === undefined) break;
     journal = [...journal, await undoOne(store, next, profileId, clock, newId)];
   }
+  // Only the target: a confirmation undone as a cascade dependent is refused first by `undoBlockedBy`
+  // (its rule's classes are then live records pointing at it).
   const { ruleClassesOf } = await import('./outgoing-store');
   return undoOne(store, target, profileId, clock, newId, await ruleClassesOf(store, opId));
 }
