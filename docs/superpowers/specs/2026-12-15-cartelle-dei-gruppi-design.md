@@ -50,7 +50,7 @@ Oggi ogni computer ricorda una sola cartella del gruppo (`folder` e `userId` in 
 
 - `folder` e `userId` restano **il gruppo aperto** (come oggi).
 - Ogni volta che un gruppo si apre (l'`onReady` del primo avvio), Robin aggiorna o aggiunge la sua voce: chiave **il percorso** (`folder`), con `workspaceId`, `name` (dal gruppo) e `userId` aggiornati. Così un file senza `groups` (oggi) si riempie da solo al primo avvio, senza migrazione a parte.
-- Due voci possono avere lo stesso `workspaceId` (una copia della cartella, come una cartella di prova): restano due voci, distinte dal percorso. *(Scelta mia: con la chiave `workspaceId` una copia di prova sostituirebbe la cartella vera.)*
+- Due voci possono avere lo stesso `workspaceId` (una copia della cartella, come una cartella di prova): restano due voci, distinte dal percorso. _(Scelta mia: con la chiave `workspaceId` una copia di prova sostituirebbe la cartella vera.)_
 - `setupStep` resta legato al gruppo aperto: cambiare gruppo lo toglie, come oggi `moved()`.
 
 ### Impostazioni › «Cartella e utenti» › «Cartelle dei gruppi»
@@ -75,13 +75,13 @@ Cartella leggibile e scrivibile · formato dei dati 15   (riga di stato di oggi,
   - un altro gruppo: «Questa cartella contiene un altro gruppo («Nome»). Scegli la cartella di «Nome della voce».»
   - nessun gruppo: «Questa cartella non contiene un gruppo di Robin. Scegli la cartella spostata di «Nome della voce».»
   - non leggibile: il messaggio di oggi di «Non trovo la cartella».
-  Accettata: aggiorna il percorso della voce; se è il gruppo aperto aggiorna anche `folder` e ricarica la finestra.
+    Accettata: aggiorna il percorso della voce; se è il gruppo aperto aggiorna anche `folder` e ricarica la finestra.
 - **Togli dall'elenco**: solo per un gruppo non aperto; chiede conferma («Robin dimentica questa cartella su questo computer. I file restano dove sono.»). Il gruppo aperto non si toglie: si apre prima un altro.
 - Il pulsante «Aggiungi cartella» c'è anche con un solo gruppo; «Apri» e «Togli» solo con più di uno.
 
 ### Selettore del gruppo nella barra laterale
 
-Con più di un gruppo nell'elenco, sotto il marchio della barra laterale compare il nome del gruppo aperto con un menu dei gruppi noti (stessa veste dei selettori in alto, regola del 27 novembre: menu ⋯/selettori). Sceglierne un altro = «Apri». Con la barra solo icone o nascosta il selettore non si vede: resta Impostazioni. *(Scelta mia: posizione e forma; da rivedere in Figma se user1 vuole.)*
+Con più di un gruppo nell'elenco, sotto il marchio della barra laterale compare il nome del gruppo aperto con un menu dei gruppi noti (stessa veste dei selettori in alto, regola del 27 novembre: menu ⋯/selettori). Sceglierne un altro = «Apri». Con la barra solo icone o nascosta il selettore non si vede: resta Impostazioni. _(Scelta mia: posizione e forma; da rivedere in Figma se user1 vuole.)_
 
 ### «Non trovo la cartella di Robin»
 
