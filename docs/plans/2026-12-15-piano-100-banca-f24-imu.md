@@ -39,6 +39,8 @@
 
 ## Domande per user1 prima di partire
 
+**Risposte di user1 del 15 dicembre 2026: D1 A, D2 B, D3 A, D4 B, D5 A (tutte le opzioni consigliate).** Nessun task aspetta più.
+
 **D1 (#43) Quanti giorni di distanza valgono ancora «uguale».** Restituzione a mano di € 300,00 da Appartamento B ad Appartamento A, scritta con la data 3 marzo. Nell'estratto arriva un bonifico di € 300,00 tra gli stessi conti, nello stesso verso.
 - A. Entro 5 giorni dalla data scritta a mano, prima o dopo, come le due gambe di un giroconto: un bonifico del 5 marzo si collega da solo; uno del 20 marzo no (resta come oggi: giroconto nuovo, con l'avviso nel pannello).
 - B. Fino a 31 giorni dopo la data scritta a mano: si collegano sia il 5 sia il 20 marzo; uno del 28 febbraio no.
