@@ -126,6 +126,7 @@ Messaggi di rifiuto di **Apri** e **Cambia posizione** (non salvano niente):
 
 - «Questa cartella contiene un altro gruppo («Nome»). Scegli la cartella di «Nome del gruppo».»
 - «Questa cartella non contiene un gruppo di Robin. Scegli la cartella spostata di «Nome del gruppo».»
+- «Non è stato possibile salvare. Riprova tra poco.»: il file delle impostazioni di questo computer non si è potuto scrivere; il gruppo aperto non cambia.
 - «Questa cartella è già nell'elenco come «Nome»: aprila da lì.»
 - «Nella cartella di «Nome del gruppo» adesso c'è un altro gruppo («Nome»): usa «Cambia posizione».» (da **Apri**)
 - «Robin non raggiunge la cartella di «Nome del gruppo». Controlla che il disco sia collegato e che Dropbox sia acceso, oppure usa «Cambia posizione».» (da **Apri**)
