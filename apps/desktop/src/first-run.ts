@@ -36,7 +36,14 @@ import { folderActions, groupUsers } from './folder-data';
 import { forkPanel, localTime, readOnlyTone } from './folder-status';
 import { loadMachineSettings, moved, saveMachineSettings } from './machine-settings';
 import type { MachineSettings } from './machine-settings';
-import { groupAt, recordOpenGroup, rememberGroup, shortPath } from './group-folders';
+import {
+  NOT_REACHED,
+  TOO_BROAD,
+  groupAt,
+  recordOpenGroup,
+  rememberGroup,
+  shortPath,
+} from './group-folders';
 import { loadSettingsPage } from './settings-data';
 import type { Person } from './settings-data';
 import { isTooBroadFolder } from './tauri-store';
@@ -83,9 +90,6 @@ export interface FirstRunInput<S extends Store = Store> {
 }
 
 const APP = { version: CORE_VERSION, schemaVersion: DATA_FORMAT };
-const TOO_BROAD =
-  'La cartella scelta è troppo ampia (la cartella principale del disco o la cartella home): ' +
-  "l'app avrebbe accesso a tutti i file che contiene. Scegli una cartella dentro, per esempio in Dropbox.";
 const NO_FOLDER = 'Scegli la cartella del gruppo.';
 const NO_PICKER = 'Non è stato possibile aprire la scelta della cartella.';
 
@@ -383,8 +387,7 @@ export function renderFirstRun<S extends Store>(
   function notFound(
     folder: string,
     title = 'Non trovo la cartella di Robin',
-    text = 'Robin non raggiunge la cartella del gruppo. Controlla che il disco sia collegato e che ' +
-      'Dropbox sia acceso e sincronizzato su questo computer, poi riprova.',
+    text = NOT_REACHED,
   ): void {
     const retry = (): void => open(folder, '', true);
     const again = action(

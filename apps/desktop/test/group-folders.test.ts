@@ -1,8 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWorkspace } from '@bollette/core';
 import {
+  NOT_REACHED,
+  TOO_BROAD,
+  checkGroupFolder,
+  forgetGroup,
   groupAt,
   groupLabel,
+  refusalText,
+  relocateGroup,
+  reloadWindow,
+  switchGroup,
   recordOpenGroup,
   rememberGroup,
   shortPath,
@@ -105,5 +113,142 @@ describe('recordOpenGroup', () => {
     const store = new TauriStore('/Dropbox/Vuota', new MemoryFs());
     await recordOpenGroup(b, { folder: '/Dropbox/Vuota', userId: 'u-1', store });
     expect(b.text).toBeUndefined();
+  });
+});
+
+const B = { folder: '/Dropbox/Gruppo B', workspaceId: 'ws-2', name: 'Gruppo B', userId: 'u-2' };
+
+describe('checkGroupFolder', () => {
+  async function disk() {
+    const fs = new MemoryFs();
+    for (const g of [
+      { ...A, folder: '/Dropbox/Città' },
+      { ...B, userId: 'u-2' },
+    ]) {
+      fs.dirs.add('/Dropbox');
+      fs.dirs.add(g.folder);
+      let n = 0;
+      await createWorkspace(
+        new TauriStore(g.folder, fs),
+        { workspaceId: g.workspaceId, name: g.name, user: { id: g.userId, name: 'user1' } },
+        [],
+        () => NOW,
+        () => `${g.workspaceId}-op-${String(n++)}`,
+      );
+    }
+    fs.dirs.add('/Dropbox/Vuota');
+    fs.dirs.add('/Dropbox/Rotta');
+    fs.dirs.add('/Dropbox/Rotta/_app');
+    await fs.writeText('/Dropbox/Rotta/_app/workspace.json', 'not json');
+    return fs;
+  }
+  const open = (fs: MemoryFs) => (folder: string) => new TauriStore(folder, fs);
+
+  it('the expected group is the same, also in NFD', async () => {
+    const fs = await disk();
+    const check = (f: string) => checkGroupFolder(open(fs), f, { workspaceId: 'ws-1' }, []);
+    expect(await check('/Dropbox/Città')).toEqual({ kind: 'same' });
+    expect(await check('/Dropbox/Citta\u0300')).toEqual({ kind: 'same' });
+  });
+
+  it('another group, an empty folder and a broken one', async () => {
+    const fs = await disk();
+    const check = (f: string) => checkGroupFolder(open(fs), f, { workspaceId: 'ws-1' }, []);
+    expect(await check(B.folder)).toEqual({ kind: 'other-group', name: 'Gruppo B' });
+    expect(await check('/Dropbox/Vuota')).toEqual({ kind: 'no-group' });
+    expect(await check('/Dropbox/Rotta')).toEqual({ kind: 'unreadable' });
+  });
+
+  it('too broad opens nothing; a listed folder reads nothing', async () => {
+    const fs = await disk();
+    const openStore = vi.fn(open(fs));
+    expect(await checkGroupFolder(openStore, '/Users/user1', {}, [])).toEqual({
+      kind: 'too-broad',
+    });
+    const copy = { ...B, folder: '/Dropbox/Copia' };
+    expect(await checkGroupFolder(openStore, '/Dropbox/Copia', {}, [copy])).toEqual({
+      kind: 'listed',
+      name: 'Gruppo B',
+    });
+    expect(openStore).not.toHaveBeenCalled();
+  });
+
+  it('without an expected id any group is found', async () => {
+    const fs = await disk();
+    expect(await checkGroupFolder(open(fs), B.folder, {}, [])).toEqual({
+      kind: 'found',
+      workspaceId: 'ws-2',
+      name: 'Gruppo B',
+    });
+    expect(await checkGroupFolder(open(fs), '/Dropbox/Vuota', {}, [])).toEqual({
+      kind: 'no-group',
+    });
+  });
+});
+
+describe('refusalText', () => {
+  it('says why, for a move and for «Apri»', () => {
+    expect(refusalText({ kind: 'other-group', name: 'B' }, 'A', 'move')).toBe(
+      'Questa cartella contiene un altro gruppo («B»). Scegli la cartella di «A».',
+    );
+    expect(refusalText({ kind: 'no-group' }, 'A', 'move')).toBe(
+      'Questa cartella non contiene un gruppo di Robin. Scegli la cartella spostata di «A».',
+    );
+    expect(refusalText({ kind: 'unreadable' }, 'A', 'move')).toBe(NOT_REACHED);
+    expect(refusalText({ kind: 'too-broad' }, 'A', 'move')).toBe(TOO_BROAD);
+    expect(refusalText({ kind: 'listed', name: 'B' }, 'A', 'move')).toBe(
+      "Questa cartella è già nell'elenco come «B»: aprila da lì.",
+    );
+    const reach =
+      'Robin non raggiunge la cartella di «A». Controlla che il disco sia collegato e che Dropbox sia acceso, oppure usa «Cambia posizione».';
+    expect(refusalText({ kind: 'unreadable' }, 'A', 'open')).toBe(reach);
+    expect(refusalText({ kind: 'no-group' }, 'A', 'open')).toBe(reach);
+    expect(refusalText({ kind: 'other-group', name: 'B' }, 'A', 'open')).toBe(
+      "Nella cartella di «A» adesso c'è un altro gruppo («B»): usa «Cambia posizione».",
+    );
+  });
+});
+
+describe('changing the list', () => {
+  const settings = { folder: A.folder, userId: 'u-1', setupStep: 3 as const, groups: [A, B] };
+
+  it('relocateGroup moves the open entry and folder, keeps setupStep', () => {
+    const next = relocateGroup(settings, A.folder, '/Volumes/Disco/Gruppo');
+    expect(next.folder).toBe('/Volumes/Disco/Gruppo');
+    expect(next.setupStep).toBe(3);
+    expect(next.groups).toEqual([{ ...A, folder: '/Volumes/Disco/Gruppo' }, B]);
+  });
+
+  it('relocateGroup of an entry not open leaves folder', () => {
+    const next = relocateGroup(settings, B.folder, '/Dropbox/Copia');
+    expect(next.folder).toBe(A.folder);
+    expect(next.groups).toEqual([A, { ...B, folder: '/Dropbox/Copia' }]);
+  });
+
+  it('switchGroup opens the entry and drops setupStep; unknown folder is undefined', () => {
+    const next = switchGroup(settings, B.folder);
+    expect(next).toMatchObject({ folder: B.folder, userId: 'u-2' });
+    expect(next?.setupStep).toBeUndefined();
+    expect(switchGroup(settings, '/Dropbox/Copia')).toBeUndefined();
+  });
+
+  it('forgetGroup refuses the open group and an unknown folder', () => {
+    expect(forgetGroup(settings, A.folder)).toBeUndefined();
+    expect(forgetGroup(settings, '/Dropbox/Copia')).toBeUndefined();
+    expect(forgetGroup(settings, B.folder)).toEqual({ ...settings, groups: [A] });
+  });
+});
+
+describe('reloadWindow', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    location.hash = '';
+  });
+  it('clears the address, then reloads once', () => {
+    const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined);
+    location.hash = '#/appartamento/app-a';
+    reloadWindow();
+    expect(location.hash).toBe('');
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
