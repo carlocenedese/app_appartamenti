@@ -109,7 +109,7 @@ describe('renderNotifications', () => {
     await flush();
     // The way out, and what it costs.
     expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
-      'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
+      'Non si può annullare: un’uscita che Robin aveva classificato con la regola ricordata qui è stata cambiata dopo (per esempio con «Cambia appartamento»). Annulla prima quella modifica da Notifiche, poi riprova.',
     );
     outlet.remove();
   });

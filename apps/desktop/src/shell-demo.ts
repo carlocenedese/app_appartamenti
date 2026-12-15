@@ -482,7 +482,7 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
     onRejectBill: (row) =>
       Promise.resolve({
         ok: true,
-        text: `${row.proposal.kind === 'match' ? row.proposal.what : 'La bolletta'} non sarà più proposta per questo movimento: ora si classifica come un'uscita.`,
+        text: `${row.proposal.kind === 'match' ? row.proposal.what : 'La bolletta'} non sarà più proposta per questo movimento.`,
       }),
     onConfirmTransfer: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onConfirmExpense: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),

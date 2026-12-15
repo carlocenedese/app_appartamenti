@@ -644,6 +644,7 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
       if (
         reassign !== undefined &&
         debit.f24 &&
+        !debit.imu &&
         debit.parts.length === 0 &&
         debit.other === undefined
       ) {

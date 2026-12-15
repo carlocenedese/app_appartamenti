@@ -4,6 +4,7 @@ import {
   ImuYearSchema,
   MovementClassSchema,
   assignImuF24,
+  commitChange,
   confirmOutgoing,
   imuYearEffects,
   excludeMovement,
@@ -837,6 +838,28 @@ describe('assignImuF24 (plan 3d, task 2)', () => {
       expect(
         await assignImuF24(store, { transactionId: 'f', ...rate1 }, 'p1', later, ids('o')),
       ).toMatchObject({ status: 'assigned' });
+      expect(await undoBlockedBy(store, 'n-1')).toEqual(['mc-f']);
+    });
+
+    it('in the same group, the undo of a change in the number of rates stays refused, even for an F24 put on the rate before (plan Task 6)', async () => {
+      const store = await paidStore();
+      // Written past setImuYear, which refuses it with an F24 on the rate: the undo must still say no.
+      const path = recordPath('imuYear', 'imu-app-a-2026');
+      const before = ImuYearSchema.parse(await store.readJson(path));
+      const after = {
+        ...before,
+        rev: before.rev + 1,
+        rates: [
+          { index: 1, expected: 25000 },
+          { index: 2, expected: 25000 },
+        ],
+      };
+      await commitChange(
+        store,
+        { profileId: 'p1', kind: 'imu.expected', summary: 'x', changes: [{ path, before, after }] },
+        later,
+        ids('n'),
+      );
       expect(await undoBlockedBy(store, 'n-1')).toEqual(['mc-f']);
     });
   });

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MovementClassSchema,
   MovementRuleSchema,
+  commitChange,
   PayerSchema,
   PaymentSchema,
   loadAccountBalances,
@@ -16,11 +17,15 @@ import {
 import type { Cents, ISODate } from '@bollette/core';
 
 // Pass-through by default; one test gives the core's answer to see that the data layer keeps it.
-const { confirmTenantOutgoing } = vi.hoisted(() => ({ confirmTenantOutgoing: vi.fn() }));
+const { confirmTenantOutgoing, undoByHand } = vi.hoisted(() => ({
+  confirmTenantOutgoing: vi.fn(),
+  undoByHand: vi.fn(),
+}));
 vi.mock('@bollette/core', async (importOriginal) => {
   const core = await importOriginal<typeof import('@bollette/core')>();
   confirmTenantOutgoing.mockImplementation(core.confirmTenantOutgoing);
-  return { ...core, confirmTenantOutgoing };
+  undoByHand.mockImplementation(core.undoByHand);
+  return { ...core, confirmTenantOutgoing, undoByHand };
 });
 import {
   autoReconcile,
@@ -968,6 +973,54 @@ describe('an outgoing to classify (plan 48)', () => {
     expect((await balances()).pairs).toEqual([]);
   });
 
+  it('a rule class changed by hand since holds the confirmation: the text points at that change (final review I1)', async () => {
+    await debit('tx-firm', '2026-11-13', -12000, FIRM);
+    await confirmExpense(io(), await expense('tx-firm'), {
+      kind: 'altro',
+      apartmentId: 'apt-2',
+      rememberRule: true,
+      f24: false,
+    });
+    const [confirmed] = (await recentOperations(store)).filter((o) => o.undoable);
+    await debit('tx-firm-2', '2026-11-20', -3000, FIRM);
+    await autoReconcile(io());
+    const cls = (await loadAll(store, 'movementClass', MovementClassSchema)).records.find(
+      (c) => c.transactionId === 'tx-firm-2',
+    );
+    if (confirmed === undefined || cls === undefined) throw new Error('no data');
+    const path = recordPath('movementClass', cls.id);
+    await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'f24.reassign',
+        summary: 'x',
+        changes: [{ path, before: cls, after: { ...cls, apartmentId: 'apt-1', rev: cls.rev + 1 } }],
+      },
+      io().clock,
+      io().newId,
+    );
+    const said = await undoAutomatic(store, confirmed.id, who());
+    expect(said).toBe('refused-class');
+    expect(undoText(said)).toBe(
+      'Non si può annullare: un’uscita che Robin aveva classificato con la regola ricordata qui è stata cambiata dopo (per esempio con «Cambia appartamento»). Annulla prima quella modifica da Notifiche, poi riprova.',
+    );
+  });
+
+  it('a confirmation or a rejection whose undo would change a closed period says so (final review M2)', async () => {
+    await debit('tx-firm', '2026-11-13', -12000, FIRM);
+    await confirmExpense(io(), await expense('tx-firm'), {
+      kind: 'altro',
+      apartmentId: 'apt-2',
+      rememberRule: true,
+      f24: false,
+    });
+    const [confirmed] = (await recentOperations(store)).filter((o) => o.undoable);
+    if (confirmed === undefined) throw new Error('no operation');
+    undoByHand.mockResolvedValueOnce({ status: 'refused', reason: 'closed-period' });
+    expect(await undoAutomatic(store, confirmed.id, who())).toBe('refused-closed');
+  });
+
   describe('paid to a tenant (plan 54)', () => {
     const payments = async () =>
       (await loadAll(store, 'payment', PaymentSchema)).records.filter(
@@ -1305,7 +1358,7 @@ describe('an outgoing to classify (plan 48)', () => {
     const done = await rejectBill(io(), row);
     expect(done).toEqual({
       ok: true,
-      text: "Bolletta Fornitore Luce · ottobre 2026 non sarà più proposta per questo movimento: ora si classifica come un'uscita.",
+      text: 'Bolletta Fornitore Luce · ottobre 2026 non sarà più proposta per questo movimento.',
       undo: [expect.any(String)],
     });
     expect((await rowOf('tx-luce'))?.proposal.kind).toBe('outgoing');
@@ -1313,6 +1366,9 @@ describe('an outgoing to classify (plan 48)', () => {
     expect(await rejectBill(io(), row)).toMatchObject({ ok: false });
     const [rejected] = (await recentOperations(store)).filter((o) => o.undoable);
     expect(rejected?.id).toBe(done.undo?.[0]);
+    // Final review M2: a closed period is said, not a bare failure.
+    undoByHand.mockResolvedValueOnce({ status: 'refused', reason: 'closed-period' });
+    expect(await undoAutomatic(store, rejected?.id ?? '', who())).toBe('refused-closed');
     expect(await undoAutomatic(store, rejected?.id ?? '', who())).toBe('undone-reject');
     expect((await rowOf('tx-luce'))?.proposal).toMatchObject({
       kind: 'match',

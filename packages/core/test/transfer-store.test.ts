@@ -1004,6 +1004,21 @@ describe('a repayment by hand stays removable after Robin linked it (#43, I1)', 
     expect(await live()).toEqual([]);
   });
 
+  it('deleted with its own undo: the old link or unlink cannot bring it back (final review M1)', async () => {
+    store = await storeWith();
+    await repay();
+    await put(store, 'transaction', [tx('o', 'acc-app-b', '2026-03-05', -30000, APT_A)]);
+    await run(store);
+    await cancelAutomaticTransfer(store, 'tr-m-1', 'p1', clock, ids('k'));
+    await undoOperation(store, 'm-2', 'p1', clock, ids('u'));
+    const { operations } = await readJournal(store);
+    for (const kind of ['transfer.reconcile', 'transfer.cancel-auto']) {
+      const id = operations.find((o) => o.kind === kind)?.id ?? '';
+      await expect(undoOperation(store, id, 'p1', clock, ids('z'))).rejects.toThrow('depend on it');
+    }
+    expect(await live()).toEqual([]);
+  });
+
   it('changed by a person since (its purpose is no run): still refused', async () => {
     store = await storeWith();
     await repay();

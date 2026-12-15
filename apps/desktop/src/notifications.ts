@@ -695,8 +695,8 @@ export async function undoAutomatic(
         return 'refused-period-later';
       }
       if (why.reason === 'blocked') {
-        // A classification with its rule is held by the outgoings the rule classified since:
-        // those go first, each run from its own row. The parts of a tax, an item paid with its
+        // A classification with its rule is held by an outgoing of the rule changed by hand since
+        // (#41: the others go with it): that change goes first. The parts of a tax, an item paid with its
         // movement or a recovery of it hold it too: the kind of the blockers says which (plan 84).
         if (operation.kind !== CONFIRMED_CLASS) return refused;
         const all = (type: string) => (why.blockers ?? []).every((b) => b.type === type);
@@ -716,6 +716,13 @@ export async function undoAutomatic(
       if (
         OWN_WORDS.has(operation.kind) &&
         (why.reason === 'closed-period' || why.reason === 'period-closing')
+      ) {
+        return 'refused-closed';
+      }
+      // Final review M2: the classes a confirmation or a rejection takes back may be in a closed period.
+      if (
+        why.reason === 'closed-period' &&
+        (operation.kind === CONFIRMED_CLASS || operation.kind === REJECTED_MATCH)
       ) {
         return 'refused-closed';
       }
@@ -960,7 +967,7 @@ const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number
     'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
   'undone-exclusion': 'Annullato: il movimento non è più escluso e torna in Da rivedere.',
   'refused-class':
-    'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
+    'Non si può annullare: un’uscita che Robin aveva classificato con la regola ricordata qui è stata cambiata dopo (per esempio con «Cambia appartamento»). Annulla prima quella modifica da Notifiche, poi riprova.',
   'refused-class-change':
     'Non si può annullare: è già stato annullato, o l’uscita o la regola ricordata qui sono cambiate dopo. Una regola tolta va prima rimessa da qui.',
   'refused-class-payable':

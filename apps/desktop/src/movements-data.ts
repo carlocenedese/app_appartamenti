@@ -619,8 +619,8 @@ export async function confirmBill(io: MovementsIo, row: MovementRow): Promise<Co
 
 /**
  * «Non è questa bolletta» (#39, R535): the bill proposed on the row is set aside for this movement
- * (the core keeps the pair out of every later proposal); the row comes back as an outgoing to
- * classify. `text` is the toast when `ok`, the reason otherwise.
+ * (the core keeps the pair out of every later proposal); a movement not yet classified comes back
+ * as an outgoing to classify. `text` is the toast when `ok`, the reason otherwise.
  */
 export async function rejectBill(
   io: MovementsIo,
@@ -642,7 +642,7 @@ export async function rejectBill(
   return result.status === 'rejected'
     ? {
         ok: true,
-        text: `${row.proposal.what} non sarà più proposta per questo movimento: ora si classifica come un'uscita.`,
+        text: `${row.proposal.what} non sarà più proposta per questo movimento.`,
         ...undoOf(result),
       }
     : {

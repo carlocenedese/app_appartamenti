@@ -674,6 +674,9 @@ function locate(operations: readonly Operation[], opId: string): Operation {
   return operation;
 }
 
+/** What Robin writes on a repayment by hand: its link to the statement and the unlink (#43). */
+const ROBIN_LINKS = ['transfer.reconcile', 'transfer.cancel-auto'];
+
 /**
  * The operations that depend on `target`, by time. A later change to a record `target` changed
  * depends on it, and so does a later change to a record that a dependent changed. "Later" is
@@ -682,8 +685,6 @@ function locate(operations: readonly Operation[], opId: string): Operation {
  * operations, which cancel the operation they undo (a redo brings that operation back into force,
  * and then it counts).
  */
-/** What Robin writes on a repayment by hand: its link to the statement and the unlink (#43). */
-const ROBIN_LINKS = ['transfer.reconcile', 'transfer.cancel-auto'];
 
 function dependentsAfter(operations: readonly Operation[], target: Operation): Operation[] {
   const { isEffective } = undoState(operations);
@@ -706,6 +707,16 @@ function dependentsAfter(operations: readonly Operation[], target: Operation): O
     return [];
   }
   const reached = new Set<Operation>([target]);
+  // M1: a repayment by hand deleted by the undo of its own `transfer.manual` does not come back
+  // through the undo of an older link or unlink of Robin: that deletion depends on it.
+  if (ROBIN_LINKS.includes(target.kind)) {
+    const latest = latestOperationByPath(operations);
+    for (const { path } of target.changes) {
+      const last = latest.get(path);
+      const undone = operations.find((operation) => operation.id === last?.undoes);
+      if (last !== undefined && undone?.kind === 'transfer.manual') reached.add(last);
+    }
+  }
   const pending = [target];
   for (let operation = pending.pop(); operation !== undefined; operation = pending.pop()) {
     for (const { path } of operation.changes) {

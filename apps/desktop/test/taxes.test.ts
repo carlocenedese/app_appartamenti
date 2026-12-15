@@ -717,6 +717,8 @@ describe('«Tasse e stime» (plan 49)', () => {
           debit({ ...own, transactionId: 'tx-3', parts: part }),
           debit({ ...own, transactionId: 'tx-4', other: 'bollo' }),
           debit({ transactionId: 'tx-5' }),
+          // Final review M3: an F24 already on an IMU rate.
+          debit({ ...own, transactionId: 'tx-6', imu: true }),
         ],
         actions({ reassign: reassign() }),
       );
@@ -730,6 +732,7 @@ describe('«Tasse e stime» (plan 49)', () => {
         ['Cambia'],
         ['Cambia'],
         ['Assegna'],
+        ['Dividi'],
       ]);
     });
 
