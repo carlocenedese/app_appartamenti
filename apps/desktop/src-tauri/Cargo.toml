@@ -12,16 +12,16 @@ name = "app_bollette_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 # Exact versions (`=`): a build never moves to a newer Tauri without a commit that says so.
-# tauri-build 2.7.4 and tauri 2.12.5 are released together and agree on tauri-utils 2.10.x.
+# tauri-build 2.8.0 and tauri 2.13.0 are released together (28 Nov 2026); dialog 2.9.0 matches their gtk 0.19.
 [build-dependencies]
-tauri-build = { version = "=2.7.6", features = [] }
+tauri-build = { version = "=2.8.0", features = [] }
 
 [dependencies]
-tauri = { version = "=2.12.7", features = [] }
+tauri = { version = "=2.13.0", features = [] }
 # Official plugins (Apache-2.0 OR MIT): files, the folder dialog, and persisted-scope, which keeps
 # the picked folder in the file scope across restarts (docs/rules/disco-app.md).
-tauri-plugin-fs = "=2.7.1"
-tauri-plugin-dialog = "=2.8.4"
+tauri-plugin-fs = "=2.8.0"
+tauri-plugin-dialog = "=2.9.0"
 tauri-plugin-persisted-scope = "=2.4.3"
 # Updates (plan 16b): the check, download and signature verification, and the restart after it.
 # Same versions as the npm packages @tauri-apps/plugin-updater and @tauri-apps/plugin-process.
@@ -32,7 +32,7 @@ tauri-plugin-process = "=2.4.0"
 tauri-plugin-opener = "=2.7.3"
 # The SHA-256 of a PDF moved by `move_pdf` (plan 80), as the core's `hashBytes`; MIT OR
 # Apache-2.0, the version already in Cargo.lock (no new crate).
-sha2 = "=0.10.9"
+sha2 = "=0.11.3"
 # Needed by the code `tauri::generate_context!` writes for the `plugins` section of tauri.conf.json.
 serde_json = "=1.0.157"
 
