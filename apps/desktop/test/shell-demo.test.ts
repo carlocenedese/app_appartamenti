@@ -687,6 +687,23 @@ describe('showShellDemo: «Cartelle dei gruppi»', () => {
     expect(groupSelect()?.value).toBe(ROOT);
   });
 
+  it('the side bar selector: a settings file that does not write says so and stays on «Gruppo A»', async () => {
+    await start();
+    const { tauriSettingsBackend } = await import('../src/machine-settings');
+    const write = vi
+      .spyOn(tauriSettingsBackend, 'writeText')
+      .mockRejectedValue(new Error('read-only'));
+    choose(B);
+    await vi.waitFor(() =>
+      expect(toastText()).toContain('Non è stato possibile salvare. Riprova tra poco.'),
+    );
+    write.mockRestore();
+    expect(hoisted.reload).not.toHaveBeenCalled();
+    expect(saved()).toMatchObject({ folder: ROOT, userId: 'u-1' });
+    await vi.waitFor(() => expect(document.activeElement).toBe(groupSelect()));
+    expect(groupSelect()?.value).toBe(ROOT);
+  });
+
   it("the side bar selector goes after «Togli dall'elenco» of the other group", async () => {
     await start();
     expect(groupSelect()).not.toBeNull();

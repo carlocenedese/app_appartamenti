@@ -295,7 +295,7 @@ function sidebar(input: ShellInput): HTMLElement {
   // R528: the guide over the account row, apart from the pages of the work.
   nav.append(brand);
   const { groups, onGroup } = input;
-  if (groups !== undefined && groups.length > 1) {
+  if (groups !== undefined && groups.length > 1 && onGroup !== undefined) {
     const pill = el('span', 'select-pill group-pill');
     const select = el('select');
     select.setAttribute('aria-label', 'Gruppo');
@@ -305,7 +305,7 @@ function sidebar(input: ShellInput): HTMLElement {
       select.append(node);
     }
     select.value = groups.find((g) => g.current)?.folder ?? '';
-    select.addEventListener('change', () => onGroup?.(select.value));
+    select.addEventListener('change', () => onGroup(select.value));
     pill.append(select, icon('chevron-down'));
     nav.append(pill);
   }

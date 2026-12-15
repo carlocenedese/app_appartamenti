@@ -326,6 +326,7 @@ function demoFolder(
 }
 
 const DEV_ONLY = 'Con i dati fissi non si salva: apri la cartella di prova dall’avviso in alto.';
+const NOT_SAVED = 'Non è stato possibile salvare. Riprova tra poco.';
 
 /** «Registrazione del contratto» with the fixed data: one receipt found, one contract registered. */
 const DEMO_REGISTRATION: RegistrationLine[] = [
@@ -860,14 +861,14 @@ export async function showShellDemo(
   // «Card | Tabella» of «Appartamenti»: kept while Robin is open, over every redraw.
   let apartmentsView: ApartmentsView = 'card';
 
-  // Where the keyboard continues after a redraw: nowhere (first draw), the new content (change
-  // of page), or the selector that caused it (the old one is gone with the frame).
   // The groups of this computer for the side bar selector; read again after «Togli» and «Cambia posizione».
   let knownGroups = settings.groups ?? [];
   const readGroups = async (): Promise<void> => {
     knownGroups = (await loadMachineSettings(tauriSettingsBackend)).groups ?? [];
     redraw();
   };
+  // Where the keyboard continues after a redraw: nowhere (first draw), the new content (change
+  // of page), or the selector that caused it (the old one is gone with the frame).
   let focus: 'none' | 'main' | 'selector' = 'none';
   // One reading at a time: closing and opening again waits for the same one.
   let indexing: Promise<SearchIndex> | undefined;
@@ -964,12 +965,18 @@ export async function showShellDemo(
               current: sameFolder(g.folder, folder),
             })),
             onGroup: (target: string) => {
-              void groupActions.open(target).then((outcome) => {
-                if (outcome.ok) return;
-                toast(outcome.text);
+              // A refusal or a failed write: said, and the open group stays selected.
+              const refused = (text: string): void => {
+                toast(text);
                 redraw();
                 root.querySelector<HTMLElement>('.group-pill select')?.focus();
-              });
+              };
+              void groupActions.open(target).then(
+                (outcome) => {
+                  if (!outcome.ok) refused(outcome.text);
+                },
+                () => refused(NOT_SAVED),
+              );
             },
           }
         : {}),
@@ -1767,7 +1774,7 @@ export async function showShellDemo(
     dismiss: async (file) =>
       (await dismissFile(io, tenancyId, file)).ok
         ? { ok: true, text: 'Fatto: il file non verrà più segnalato.' }
-        : { ok: false, text: 'Non è stato possibile salvare. Riprova tra poco.' },
+        : { ok: false, text: NOT_SAVED },
   });
 
   // «Scheda inquilino»: read each time.
@@ -3015,7 +3022,7 @@ export async function showShellDemo(
                   (o) => {
                     if (o !== undefined && !o.ok) toast(o.text);
                   },
-                  () => toast('Non è stato possibile cambiare la posizione. Riprova.'),
+                  () => toast(NOT_SAVED),
                 ),
             }
           : {}),

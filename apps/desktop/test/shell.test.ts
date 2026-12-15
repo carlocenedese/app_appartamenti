@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   isSidebarKey,
   parseRoute,
@@ -449,10 +449,13 @@ describe('group selector', () => {
     expect(chosen).toEqual(['/Dropbox/Gruppo B']);
   });
 
-  it('is not there with one group or none', () => {
-    render({ page: 'home' }, { groups: groups.slice(0, 1) });
+  it('is not there with one group or none, nor without a way to choose', () => {
+    const onGroup = vi.fn();
+    render({ page: 'home' }, { groups: groups.slice(0, 1), onGroup });
     expect(pick()).toBeNull();
-    render({ page: 'home' });
+    render({ page: 'home' }, { onGroup });
+    expect(pick()).toBeNull();
+    render({ page: 'home' }, { groups });
     expect(pick()).toBeNull();
   });
 
@@ -461,7 +464,7 @@ describe('group selector', () => {
       { folder: '/Dropbox/Gruppo', label: 'Gruppo A (Dropbox › Gruppo)', current: true },
       { folder: '/Dropbox/Copia', label: 'Gruppo A (Dropbox › Copia)', current: false },
     ];
-    render({ page: 'home' }, { groups: twins });
+    render({ page: 'home' }, { groups: twins, onGroup: vi.fn() });
     expect([...need().options].map((o) => o.textContent)).toEqual(twins.map((t) => t.label));
     expect(shellCss).toMatch(/\.shell\[data-sidebar='icons'\] \.group-pill\s*\{\s*display: none/);
   });
