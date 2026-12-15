@@ -40,7 +40,7 @@ Al primo avvio, se hai già gli appartamenti ma nessuna bolletta, la Home mostra
 
 ### Se la Home non si apre
 
-Se la cartella non si raggiunge, la Home dice «Non trovo la cartella di Robin»: controlla che Dropbox sia acceso e sincronizzato, poi premi «Riprova». Altri messaggi: «La cartella va riparata» e «Alcuni dati non si leggono». Con «Scegli un'altra cartella» riparti dal primo avvio. Vedi [Primo avvio](01-primo-avvio.md) e [Annullare e riparare](13-annullare-e-riparare.md).
+Se la cartella non si raggiunge, la Home dice «Non trovo la cartella di Robin»: controlla che Dropbox sia acceso e sincronizzato, poi premi «Riprova». Se la cartella è stata spostata, premi «Cerca la cartella spostata» e scegli il suo posto nuovo (accetta solo la cartella dello stesso gruppo; se non va, un messaggio dice perché). Altri messaggi: «La cartella va riparata» e «Alcuni dati non si leggono». Con «Scegli un'altra cartella» riparti dal primo avvio. Vedi [Primo avvio](01-primo-avvio.md) e [Annullare e riparare](13-annullare-e-riparare.md).
 
 <!-- IMMAGINE: 15-home/01-home.png | La Home con le cose da fare e le schede degli appartamenti -->
 
@@ -49,6 +49,8 @@ Se la cartella non si raggiunge, la Home dice «Non trovo la cartella di Robin»
 A sinistra la barra ha, in ordine: «Home», «Da rivedere» (con il numero delle voci), «Appartamenti», «Notifiche», e nel gruppo «Banca e fisco» «Scadenze e pagamenti», «Saldo tra conti» e «Tasse e stime». In basso c'è «Guida», e sotto la riga con il tuo nome, che apre «Impostazioni».
 
 In alto, il selettore «Appartamento» ti fa passare a un appartamento o a «Tutti gli appartamenti». Se sei già dentro un appartamento, resti nella stessa sezione (per esempio «Conguaglio»). Se sei in un'altra pagina (Home, «Scadenze e pagamenti», «Tasse e stime» e così via), scegliere un appartamento apre i suoi «Affitti e pagamenti». L'annualità si sceglie invece nel selettore «Periodo» di ogni sezione.
+
+Se questo computer conosce due o più gruppi (vedi «Cartelle dei gruppi» in Impostazioni), sotto il marchio c'è il selettore «Gruppo» con il nome del gruppo aperto. Sceglierne un altro è come premere «Apri»: Robin controlla la cartella e, se va bene, si riapre su quel gruppo. Se non va, un messaggio dice perché e il gruppo aperto resta lo stesso. Con la barra a sole icone o nascosta il selettore non si vede: usa Impostazioni.
 
 Il pulsante in alto nella barra ne cambia la grandezza: «Riduci a icone», poi «Nascondi la barra», poi «Mostra la barra». Lo stesso passo si fa con la scorciatoia: ⌃⌘S su Mac, Ctrl \ su Windows. Quando la finestra è stretta, la barra piena si mostra a sole icone; i nomi compaiono al passaggio del mouse. La scelta resta salvata su questo computer.
 
@@ -100,7 +102,7 @@ Apri «Impostazioni» dalla riga con il tuo nome, in basso nella barra laterale.
 
 | Sezione            | Cosa contiene                                                                                      |
 | ------------------ | -------------------------------------------------------------------------------------------------- |
-| Cartella e utenti  | «Cartella del gruppo» (dove sta la cartella su questo computer) e «Persone del gruppo»             |
+| Cartella e utenti  | «Cartelle dei gruppi» (le cartelle dei gruppi su questo computer) e «Persone del gruppo»           |
 | Regole e controlli | «Tolleranza dell’F24 dell’IMU»                                                                     |
 | Soglie dei consumi | le soglie dell'allarme (vedi [Rubrica e allarme consumi](12-rubrica-e-consumi.md))                 |
 | Tasso legale       | un tasso per anno, per gli interessi della caparra                                                 |
@@ -109,6 +111,30 @@ Apri «Impostazioni» dalla riga con il tuo nome, in basso nella barra laterale.
 | Aspetto            | il tema                                                                                            |
 
 Salvo l'aspetto, gli aggiornamenti e la cartella locale, che sono di questo computer, le impostazioni valgono per tutto il gruppo.
+
+### Cartelle dei gruppi
+
+Questa scheda elenca i gruppi che questo computer conosce, uno per riga: il nome, il percorso della cartella e «tu sei» con il tuo nome in quel gruppo. Robin apre un gruppo alla volta; la riga di stato sotto l'elenco («Cartella leggibile e scrivibile · formato dei dati 15») è quella del gruppo aperto. Nei gruppi con lo stesso nome (per esempio una copia della cartella) il nome è seguito dalle ultime due cartelle del percorso. L'elenco è solo di questo computer: non è nella cartella condivisa.
+
+- **In uso**: segna il gruppo aperto.
+- **Apri**: apre un altro gruppo (c'è solo con due o più gruppi). Robin prima controlla la cartella; se va bene si riapre su quel gruppo, e se la persona di quel gruppo non è nota chiede «Chi sei?».
+- **Cambia posizione**: per una cartella spostata, rinominata o su un altro disco. Scegli la nuova cartella: Robin la accetta solo se contiene lo stesso gruppo e salva il nuovo percorso (se è il gruppo aperto si riapre; altrimenti dice «Nuova posizione salvata per «Nome».»).
+- **Togli dall'elenco**: solo per un gruppo non aperto, con due o più gruppi. Chiede conferma: «Robin dimentica questa cartella su questo computer. I file restano dove sono.» Il permesso che il sistema ha dato a Robin su quella cartella non si toglie.
+- **Aggiungi cartella**: apre un altro gruppo o ne crea uno nuovo; vedi [Primo avvio](01-primo-avvio.md).
+
+Messaggi di rifiuto di **Apri** e **Cambia posizione** (non salvano niente):
+
+- «Questa cartella contiene un altro gruppo («Nome»). Scegli la cartella di «Nome del gruppo».»
+- «Questa cartella non contiene un gruppo di Robin. Scegli la cartella spostata di «Nome del gruppo».»
+- «Non è stato possibile salvare. Riprova tra poco.»: il file delle impostazioni di questo computer non si è potuto scrivere; il gruppo aperto non cambia.
+- «Questa cartella è già nell'elenco come «Nome»: aprila da lì.»
+- «Nella cartella di «Nome del gruppo» adesso c'è un altro gruppo («Nome»): usa «Cambia posizione».» (da **Apri**)
+- «Robin non raggiunge la cartella di «Nome del gruppo». Controlla che il disco sia collegato e che Dropbox sia acceso, oppure usa «Cambia posizione».» (da **Apri**)
+- «Robin non raggiunge la cartella del gruppo. Controlla che il disco sia collegato e che Dropbox sia acceso e sincronizzato su questo computer, poi riprova.» (da **Cambia posizione**)
+- «La cartella scelta è troppo ampia…»: scegli una cartella dentro quella principale del disco o della tua cartella home.
+- «Il gruppo aperto non si toglie: apri prima un altro gruppo.»
+
+L'elenco si aggiorna solo con le azioni di Robin: se cambi a mano la cartella o il file delle impostazioni, riapri Robin.
 
 ### Persone del gruppo
 

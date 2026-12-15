@@ -57,15 +57,17 @@ Quando serve: la cartella che Robin ricorda non risponde, oppure quella che hai 
 
 Robin non fa mai niente da solo: ti dice cosa non va e ti lascia scegliere.
 
-| Cosa vedi                          | Cosa fare                                                                                                                                                                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Non trovo la cartella di Robin** | La cartella non è raggiungibile: il disco è staccato, la cartella è stata spostata, oppure Dropbox è spento o non ha ancora finito di sincronizzare. Controlla e premi **Riprova**, oppure premi **Scegli un'altra cartella**. |
-| **Cartella non raggiungibile**     | Robin non è riuscito a leggere la cartella. Premi **Riprova** se c'è, oppure **Scegli un'altra cartella**.                                                                                                                     |
-| **Cartella troppo ampia**          | Hai scelto la cartella principale del disco o la tua cartella home. Scegline una dentro la cartella condivisa.                                                                                                                 |
-| **Cartella non valida**            | La cartella non contiene un gruppo di Robin: forse non è ancora sincronizzata, o è quella sbagliata.                                                                                                                           |
-| **Sola lettura**                   | Robin apre la cartella, ma non può modificarla. Vedi la sezione qui sotto.                                                                                                                                                     |
+| Cosa vedi                          | Cosa fare                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Non trovo la cartella di Robin** | La cartella non è raggiungibile: il disco è staccato, la cartella è stata spostata, oppure Dropbox è spento o non ha ancora finito di sincronizzare. Controlla e premi **Riprova**. Se la cartella è stata spostata, premi **Cerca la cartella spostata** e scegli il suo posto nuovo: Robin accetta solo la cartella dello stesso gruppo. Se questo computer conosce altri gruppi, c'è una riga **Apri «Nome del gruppo»** per ciascuno. Oppure premi **Scegli un'altra cartella**. |
+| **Cartella non raggiungibile**     | Robin non è riuscito a leggere la cartella. Premi **Riprova** se c'è, apri un altro gruppo con **Apri «Nome del gruppo»** se c'è la riga, oppure premi **Scegli un'altra cartella**.                                                                                                                                                                                                                                                                                                 |
+| **Cartella troppo ampia**          | Hai scelto la cartella principale del disco o la tua cartella home. Scegline una dentro la cartella condivisa.                                                                                                                                                                                                                                                                                                                                                                       |
+| **Cartella non valida**            | La cartella non contiene un gruppo di Robin: forse non è ancora sincronizzata, o è quella sbagliata.                                                                                                                                                                                                                                                                                                                                                                                 |
+| **Sola lettura**                   | Robin apre la cartella, ma non può modificarla. Vedi la sezione qui sotto.                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 Per tornare indietro usa sempre **Indietro**: da queste schermate non si arriva mai a «Crea il gruppo», così non si crea per sbaglio un secondo gruppo.
+
+**Cerca la cartella spostata** funziona così: scegli la cartella e Robin legge che gruppo contiene. Se è lo stesso gruppo, la nuova posizione è salvata e Robin si apre. Se contiene un altro gruppo, Robin dice «Questa cartella contiene un altro gruppo («Nome»). Scegli la cartella di «Nome del gruppo».». Se non contiene nessun gruppo, dice «Questa cartella non contiene un gruppo di Robin. Scegli la cartella spostata di «Nome del gruppo».» (se questo computer non ricorda ancora il gruppo: «…Scegli la cartella spostata del gruppo.»). Se la cartella è già nell'elenco con un altro nome, dice «Questa cartella è già nell'elenco come «Nome»: aprila da lì.». In ogni caso non salva niente. Se questo computer non ricorda ancora il gruppo (per esempio un file di impostazioni di prima), Robin chiede «Ho trovato il gruppo «Nome». È la cartella spostata?» e la apre solo con **Sì, aprila**; **Indietro** torna alla schermata prima.
 
 ## Sola lettura
 
@@ -126,6 +128,25 @@ Quando serve: vuoi aprire un gruppo diverso da quello di questo computer.
 2. Segui «Aprire un gruppo che esiste già». Da qui, in fondo alla schermata, puoi anche scegliere **Crea il gruppo** per farne uno nuovo.
 
 Cosa succede dopo: la cartella cambia solo quando ne apri un'altra senza problemi. Se guardi una cartella e poi ci ripensi, questo computer resta sul gruppo di prima.
+
+## Aggiungere un'altra cartella di gruppo
+
+Quando serve: hai appartamenti condivisi in cartelle diverse, con persone diverse, e vuoi usarle entrambe da questo computer. Robin ne apre una alla volta.
+
+1. Apri **Impostazioni**, sezione **Cartella e utenti**, scheda **Cartelle dei gruppi**.
+2. Premi **Aggiungi cartella**.
+3. Segui «Aprire un gruppo che esiste già» (**Apri una cartella di Robin**, **Chi sei?**), oppure in fondo alla schermata premi **Crea il gruppo** per farne uno nuovo. **Indietro** torna al gruppo di prima.
+
+Cosa succede dopo: il gruppo scelto o creato si apre e entra nell'elenco; quello di prima resta nell'elenco. Per passare dall'uno all'altro vedi [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md).
+
+## Ho scelto la cartella sbagliata all'inizio
+
+Quando serve: la cartella scelta o creata al primo avvio non è quella giusta.
+
+1. In **Impostazioni › Cartella e utenti › Cartelle dei gruppi** premi **Aggiungi cartella** e scegli la cartella giusta.
+2. Quando la cartella giusta è aperta, nella riga di quella sbagliata premi **Togli dall'elenco** e conferma con **Togli dall'elenco**.
+
+Cosa succede dopo: la cartella sbagliata non è più nell'elenco di questo computer. Robin non cancella niente dal disco, nemmeno la sottocartella `_app` che aveva creato in quella cartella. Se quella cartella non doveva diventare un gruppo, chiudi Robin e cancella `_app` a mano, dal Finder o da Esplora file. Robin non toglie al sistema il permesso di leggere la cartella: resta come prima.
 
 ## Voci correlate
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   isSidebarKey,
   parseRoute,
@@ -425,5 +425,47 @@ describe('selectorTarget (#67)', () => {
     ).toEqual({
       page: 'appartamenti',
     });
+  });
+});
+
+// Plan 104 Task 5: the group selector under the brand.
+describe('group selector', () => {
+  const groups = [
+    { folder: '/Dropbox/Gruppo', label: 'Gruppo A', current: true },
+    { folder: '/Dropbox/Gruppo B', label: 'Gruppo B', current: false },
+  ];
+  const pick = () => root.querySelector<HTMLSelectElement>('.sidebar .group-pill select');
+  const need = () => pick() ?? expect.fail('no group selector');
+
+  it('shows the labels and the open group, and tells which one was chosen', () => {
+    const chosen: string[] = [];
+    render({ page: 'home' }, { groups, onGroup: (f) => chosen.push(f) });
+    const select = need();
+    expect(select.getAttribute('aria-label')).toBe('Gruppo');
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Gruppo A', 'Gruppo B']);
+    expect(select.value).toBe('/Dropbox/Gruppo');
+    select.value = '/Dropbox/Gruppo B';
+    select.dispatchEvent(new Event('change'));
+    expect(chosen).toEqual(['/Dropbox/Gruppo B']);
+  });
+
+  it('is not there with one group or none, nor without a way to choose', () => {
+    const onGroup = vi.fn();
+    render({ page: 'home' }, { groups: groups.slice(0, 1), onGroup });
+    expect(pick()).toBeNull();
+    render({ page: 'home' }, { onGroup });
+    expect(pick()).toBeNull();
+    render({ page: 'home' }, { groups });
+    expect(pick()).toBeNull();
+  });
+
+  it('keeps the labels it is given, twins included, and hides with the icons-only bar', () => {
+    const twins = [
+      { folder: '/Dropbox/Gruppo', label: 'Gruppo A (Dropbox › Gruppo)', current: true },
+      { folder: '/Dropbox/Copia', label: 'Gruppo A (Dropbox › Copia)', current: false },
+    ];
+    render({ page: 'home' }, { groups: twins, onGroup: vi.fn() });
+    expect([...need().options].map((o) => o.textContent)).toEqual(twins.map((t) => t.label));
+    expect(shellCss).toMatch(/\.shell\[data-sidebar='icons'\] \.group-pill\s*\{\s*display: none/);
   });
 });

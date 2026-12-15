@@ -31,6 +31,25 @@ export interface SettingsActions {
   toast: (text: string) => void;
   /** Something of `section` was written. */
   reload: (section: string) => void;
+  /** The group folders of this computer (plan 104); absent with invented data. */
+  groups?: GroupActions;
+}
+
+export interface GroupRow {
+  folder: string;
+  /** `groupLabel` of the entry; for the open group the name read now (`view.groupName`). */
+  label: string;
+  userName?: string;
+  current: boolean;
+}
+export interface GroupActions {
+  /** Checks, saves and reloads (`switchGroup` + `reloadWindow`); a refusal comes back as its text. */
+  open: (folder: string) => Promise<ActionOutcome>;
+  /** The dialog, `checkGroupFolder`, `relocateGroup`; `undefined` when the dialog is cancelled. */
+  relocate: (folder: string) => Promise<ActionOutcome | undefined>;
+  forget: (folder: string) => Promise<ActionOutcome>;
+  /** «Aggiungi cartella»: `#primo-avvio-altra` and a reload, as `onOtherFolder` of the Home. */
+  add: () => void;
 }
 
 interface Ready {
@@ -38,6 +57,8 @@ interface Ready {
   view: SettingsView;
   /** Where the folder is on this computer; absent with invented data. */
   folder?: string;
+  /** The groups this computer knows, the open one included; absent with invented data. */
+  groups?: readonly GroupRow[];
   /** Nothing keeps the folder from being written. */
   writable: boolean;
   actions: SettingsActions;
@@ -198,6 +219,39 @@ export function renderSettings(
   focusSection();
 }
 
+/** A small button that runs `run` and tells its outcome; a good one draws the section again. */
+function groupButton(
+  state: Ready,
+  label: string,
+  name: string,
+  run: () => Promise<ActionOutcome | undefined>,
+  quiet = false,
+): HTMLButtonElement {
+  const button = el('button', 'btn btn-small btn-outline', label);
+  button.type = 'button';
+  button.setAttribute('aria-label', `${label}: ${name}`);
+  const { toast, reload } = panelActions(state, 'cartella');
+  button.addEventListener('click', () => {
+    button.disabled = true;
+    run().then(
+      (outcome) => {
+        button.disabled = false;
+        button.focus();
+        if (outcome === undefined) return;
+        // A good «Apri» reloads the window: nothing to say.
+        if (!(quiet && outcome.ok)) toast(outcome.text);
+        if (outcome.ok && !quiet) reload();
+      },
+      () => {
+        toast('Non è stato possibile: riprova.');
+        button.disabled = false;
+        button.focus();
+      },
+    );
+  });
+  return button;
+}
+
 function folderCard(state: Ready): HTMLElement {
   const card = el('section', 'card');
   const status = el('p', 'settings-status');
@@ -210,17 +264,88 @@ function folderCard(state: Ready): HTMLElement {
       `${state.writable ? 'Cartella leggibile e scrivibile' : 'Cartella da controllare'} · formato dei dati ${String(state.view.dataFormat)}`,
     ),
   );
-  card.append(
-    el('h2', '', 'Cartella del gruppo'),
-    settingRow(
-      state.view.groupName,
-      state.folder === undefined
-        ? 'Dati inventati: nessuna cartella su questo computer.'
-        : `${state.folder} · percorso di questo computer. Dropbox deve tenere i file «sempre su questo dispositivo».`,
-    ),
-    status,
-  );
+  card.append(el('h2', '', 'Cartelle dei gruppi'));
+  const group = state.actions.groups;
+  if (state.groups === undefined || group === undefined) {
+    card.append(
+      settingRow(
+        state.view.groupName,
+        state.folder === undefined
+          ? 'Dati inventati: nessuna cartella su questo computer.'
+          : `${state.folder} · percorso di questo computer. Dropbox deve tenere i file «sempre su questo dispositivo».`,
+      ),
+      status,
+    );
+    return card;
+  }
+  const slot = el('div', 'payables-slot');
+  const rows = [...state.groups].sort((a, b) => Number(b.current) - Number(a.current));
+  for (const row of rows) {
+    const buttons = el('div', 'setting-actions');
+    if (row.current) {
+      const inUse = el('span', 'settings-you');
+      inUse.append(signOf(['ok', 'In uso']), el('span', '', 'In uso'));
+      buttons.append(inUse);
+    } else if (rows.length > 1) {
+      buttons.append(groupButton(state, 'Apri', row.label, () => group.open(row.folder), true));
+    }
+    buttons.append(
+      groupButton(state, 'Cambia posizione', row.label, () => group.relocate(row.folder)),
+    );
+    if (!row.current && rows.length > 1) {
+      buttons.append(
+        opener("Togli dall'elenco", row.label, slot, (close) =>
+          forgetPanel(state, row, group, close),
+        ),
+      );
+    }
+    card.append(
+      settingRow(
+        row.label,
+        row.userName === undefined ? row.folder : `${row.folder} · tu sei ${row.userName}`,
+        buttons,
+      ),
+    );
+  }
+  const add = el('button', 'btn btn-small btn-outline', 'Aggiungi cartella');
+  add.type = 'button';
+  add.addEventListener('click', group.add);
+  card.append(add, slot, status);
   return card;
+}
+
+/** «Togli dall'elenco»: asks first; the files stay where they are. */
+function forgetPanel(
+  state: Ready,
+  row: GroupRow,
+  group: GroupActions,
+  close: () => void,
+): HTMLElement {
+  const panel = el('section', 'card settle-panel');
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-labelledby', 'togli-titolo');
+  const title = el('h2', '', `Togli «${row.label}» dall'elenco`);
+  title.id = 'togli-titolo';
+  title.tabIndex = -1;
+  const cancel = el('button', 'btn btn-secondary', 'Annulla');
+  cancel.type = 'button';
+  cancel.addEventListener('click', close);
+  const take = groupButton(state, "Togli dall'elenco", row.label, () => group.forget(row.folder));
+  take.className = 'btn btn-danger';
+  take.textContent = "Togli dall'elenco";
+  take.removeAttribute('aria-label');
+  const buttons = el('div', 'review-actions');
+  buttons.append(cancel, take);
+  panel.append(
+    title,
+    el(
+      'p',
+      'setting-help',
+      'Robin dimentica questa cartella su questo computer. I file restano dove sono.',
+    ),
+    buttons,
+  );
+  return panel;
 }
 
 function peopleCard(state: Ready): HTMLElement {

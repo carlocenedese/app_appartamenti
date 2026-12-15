@@ -28,6 +28,8 @@ export type HomeState =
       lastLoaded?: string;
       /** «Scegli un'altra cartella»: the first start again (plan 85); absent outside the app. */
       onOtherFolder?: () => void;
+      /** «Cerca la cartella spostata» (plan 104): for an unreachable folder only; absent outside the app. */
+      onMovedFolder?: () => void;
     }
   | { kind: 'ready'; model: HomeModel };
 
@@ -169,7 +171,13 @@ export function failure(state: Extract<HomeState, { kind: 'error' }>): HTMLEleme
     );
   }
   box.append(robin, message);
-  const { onOtherFolder } = state;
+  const { onOtherFolder, onMovedFolder } = state;
+  if (onMovedFolder !== undefined && state.reason === 'unreachable') {
+    const moved = el('button', 'btn btn-secondary', 'Cerca la cartella spostata');
+    moved.type = 'button';
+    moved.addEventListener('click', onMovedFolder);
+    box.append(moved);
+  }
   if (onOtherFolder !== undefined) {
     const other = el('button', 'btn btn-secondary', "Scegli un'altra cartella");
     other.type = 'button';

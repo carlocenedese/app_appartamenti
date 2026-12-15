@@ -7,6 +7,16 @@ import { appConfigDir, join } from '@tauri-apps/api/path';
 import { exists, mkdir, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { z } from 'zod';
 
+/** A group folder this computer opened (plan 104): the list lives here only. */
+export const KnownGroupSchema = z.looseObject({
+  folder: z.string().min(1),
+  workspaceId: z.string().min(1),
+  name: z.string().min(1),
+  userId: z.string().min(1),
+  userName: z.string().min(1).optional(),
+});
+export type KnownGroup = z.infer<typeof KnownGroupSchema>;
+
 // Loose: a field written by a newer version is kept by every writer, not dropped.
 const MachineSettingsSchema = z.looseObject({
   folder: z.string().min(1).optional(),
@@ -32,6 +42,20 @@ const MachineSettingsSchema = z.looseObject({
     .union([z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal('done')])
     .optional()
     .catch(undefined),
+  /**
+   * The group folders this computer knows. An entry that does not parse is dropped (a newer or
+   * hand-written one), never the file; a `groups` that is not a list reads as missing.
+   */
+  groups: z
+    .array(z.unknown())
+    .transform((entries) =>
+      entries.flatMap((entry) => {
+        const parsed = KnownGroupSchema.safeParse(entry);
+        return parsed.success ? [parsed.data] : [];
+      }),
+    )
+    .optional()
+    .catch(undefined),
   /** Ids fixed by «Crea gruppo» before writing, reused by a retry on the same folder. */
   pendingWorkspace: z
     .looseObject({
@@ -43,6 +67,24 @@ const MachineSettingsSchema = z.looseObject({
 });
 
 export type MachineSettings = z.infer<typeof MachineSettingsSchema>;
+
+/** Same folder: NFC on both; a Windows path (drive letter or `\\`) also without case. */
+export function sameFolder(a: string, b: string): boolean {
+  const x = a.normalize('NFC');
+  const y = b.normalize('NFC');
+  return /^([a-zA-Z]:|\\\\)/.test(x) ? x.toLowerCase() === y.toLowerCase() : x === y;
+}
+
+/**
+ * The settings with `folder` saved: another folder is another group, which never takes on the
+ * steps of «Inizia da zero» left on this computer (plan 97 Task 4: who joins sees no strip).
+ */
+export function moved(settings: MachineSettings, folder: string): MachineSettings {
+  if (settings.folder !== undefined && sameFolder(settings.folder, folder)) return settings;
+  const rest = { ...settings, folder };
+  delete rest.setupStep;
+  return rest;
+}
 
 /** The one settings file, read and written whole. */
 export interface SettingsBackend {

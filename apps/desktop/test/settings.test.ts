@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderSettings } from '../src/settings';
-import type { SettingsActions, SettingsState } from '../src/settings';
+import type { GroupActions, GroupRow, SettingsActions, SettingsState } from '../src/settings';
 
 let outlet: HTMLElement;
 const done = () => Promise.resolve({ ok: true, text: 'Fatto.' });
@@ -259,5 +259,166 @@ describe('«Impostazioni» (plan 55)', () => {
     expect(actions.rate).toHaveBeenLastCalledWith({ year: '2026', bp: 175 });
     button('Chiudi').click();
     expect(document.activeElement).toBe(button('Modifica: tasso del 2026'));
+  });
+});
+
+describe('«Cartelle dei gruppi» (plan 104)', () => {
+  const groupActions = {
+    open: vi.fn<GroupActions['open']>(done),
+    relocate: vi.fn<GroupActions['relocate']>(done),
+    forget: vi.fn<GroupActions['forget']>(done),
+    add: vi.fn(),
+  };
+  const rows = [
+    { folder: '/Dropbox/Gruppo', label: 'Gruppo A', userName: 'user1', current: true },
+    { folder: '/Dropbox/Gruppo B', label: 'Gruppo B', userName: 'user2', current: false },
+  ];
+  const withGroups = (list: readonly GroupRow[] = rows) =>
+    ready({
+      folder: '/Dropbox/Gruppo',
+      groups: list,
+      actions: { ...actions, groups: groupActions },
+    });
+  const card = () =>
+    [...outlet.querySelectorAll('section.card')].find(
+      (c) => c.querySelector('h2')?.textContent === 'Cartelle dei gruppi',
+    ) as HTMLElement;
+  const rowOf = (name: string) =>
+    [...card().querySelectorAll('.setting')].find(
+      (r) => r.querySelector('.setting-name')?.textContent === name,
+    ) as HTMLElement;
+  const labels = (el: Element) => [...el.querySelectorAll('button')].map((b) => b.textContent);
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it('lists the groups, the open one first and in use, the others with their actions', () => {
+    draw(withGroups());
+    expect(card().textContent).toContain('/Dropbox/Gruppo · tu sei user1');
+    expect(card().textContent).toContain('/Dropbox/Gruppo B · tu sei user2');
+    expect(rowOf('Gruppo A').textContent).toContain('In uso');
+    expect(labels(rowOf('Gruppo A'))).toEqual(['Cambia posizione']);
+    expect(labels(rowOf('Gruppo B'))).toEqual(['Apri', 'Cambia posizione', "Togli dall'elenco"]);
+    expect(labels(card())).toContain('Aggiungi cartella');
+    expect(card().textContent).toContain('Cartella leggibile e scrivibile');
+    expect(card().textContent).not.toMatch(/ws-|u-1|workspaceId|userId/);
+  });
+
+  it('puts the open group first, and says nothing of the person when the name is missing', () => {
+    draw(
+      withGroups([
+        { folder: '/Dropbox/Gruppo B', label: 'Gruppo B', current: false },
+        { folder: '/Dropbox/Gruppo', label: 'Gruppo A', userName: 'user1', current: true },
+      ]),
+    );
+    expect(card().querySelector('.setting-name')?.textContent).toBe('Gruppo A');
+    expect(rowOf('Gruppo B').textContent).not.toContain('tu sei');
+  });
+
+  it('with one group there is no «Apri» and no «Togli»', () => {
+    draw(withGroups(rows.slice(0, 1)));
+    expect(labels(card())).toEqual(['Cambia posizione', 'Aggiungi cartella']);
+  });
+
+  it('without the list the card is the one of today', () => {
+    draw(ready({ folder: '/Dropbox/Gruppo' }));
+    expect(card().textContent).toContain('/Dropbox/Gruppo · percorso di questo computer');
+    expect(labels(card())).toEqual([]);
+  });
+
+  it('«Apri»: a refusal is said in a message and nothing is drawn again', async () => {
+    groupActions.open.mockResolvedValueOnce({ ok: false, text: 'Non raggiungo la cartella.' });
+    draw(withGroups());
+    const before = outlet.querySelector('.settings-body');
+    rowOf('Gruppo B').querySelectorAll('button')[0]?.click();
+    await tick();
+    expect(groupActions.open).toHaveBeenCalledWith('/Dropbox/Gruppo B');
+    expect(actions.toast).toHaveBeenCalledWith('Non raggiungo la cartella.');
+    expect(actions.reload).not.toHaveBeenCalled();
+    expect(outlet.querySelector('.settings-body')).toBe(before);
+  });
+
+  it('«Cambia posizione»: cancelled says nothing; done says it and draws the section again', async () => {
+    groupActions.relocate.mockResolvedValueOnce(undefined);
+    draw(withGroups());
+    rowOf('Gruppo B').querySelectorAll('button')[1]?.click();
+    await tick();
+    expect(groupActions.relocate).toHaveBeenCalledWith('/Dropbox/Gruppo B');
+    expect(actions.toast).not.toHaveBeenCalled();
+    groupActions.relocate.mockResolvedValueOnce({ ok: true, text: 'Nuova posizione salvata.' });
+    rowOf('Gruppo B').querySelectorAll('button')[1]?.click();
+    await tick();
+    expect(actions.toast).toHaveBeenCalledWith('Nuova posizione salvata.');
+    expect(actions.reload).toHaveBeenCalledWith('cartella');
+  });
+
+  it('«Togli» asks first: «Annulla» does nothing, the second button forgets', async () => {
+    draw(withGroups());
+    rowOf('Gruppo B').querySelectorAll('button')[2]?.click();
+    const panel = card().querySelector('.payables-slot') as HTMLElement;
+    expect(panel.textContent).toContain("Togli «Gruppo B» dall'elenco");
+    expect(panel.textContent).toContain(
+      'Robin dimentica questa cartella su questo computer. I file restano dove sono.',
+    );
+    [...panel.querySelectorAll('button')].find((b) => b.textContent === 'Annulla')?.click();
+    expect(groupActions.forget).not.toHaveBeenCalled();
+    expect(panel.textContent).toBe('');
+    rowOf('Gruppo B').querySelectorAll('button')[2]?.click();
+    [...panel.querySelectorAll('button')]
+      .find((b) => b.textContent === "Togli dall'elenco")
+      ?.click();
+    await tick();
+    expect(groupActions.forget).toHaveBeenCalledExactlyOnceWith('/Dropbox/Gruppo B');
+    expect(actions.toast).toHaveBeenCalledWith('Fatto.');
+    expect(actions.reload).toHaveBeenCalledWith('cartella');
+  });
+
+  it('«Aggiungi cartella» leads to the first start', () => {
+    draw(withGroups());
+    [...card().querySelectorAll('button')]
+      .find((b) => b.textContent === 'Aggiungi cartella')
+      ?.click();
+    expect(groupActions.add).toHaveBeenCalledOnce();
+  });
+
+  it('two groups with the same name are told apart by the short path, never by an id', () => {
+    draw(
+      withGroups([
+        {
+          folder: '/Dropbox/Gruppo',
+          label: 'Gruppo A (Dropbox › Gruppo)',
+          userName: 'user1',
+          current: true,
+        },
+        {
+          folder: '/Volumes/Disco/Gruppo',
+          label: 'Gruppo A (Disco › Gruppo)',
+          userName: 'user1',
+          current: false,
+        },
+      ]),
+    );
+    const names = [...card().querySelectorAll('.setting-name')].map((n) => n.textContent);
+    expect(names).toEqual(['Gruppo A (Dropbox › Gruppo)', 'Gruppo A (Disco › Gruppo)']);
+    const aria = [...card().querySelectorAll('button')].map((x) => x.getAttribute('aria-label'));
+    expect(aria).toContain('Cambia posizione: Gruppo A (Dropbox › Gruppo)');
+    expect(aria).toContain('Apri: Gruppo A (Disco › Gruppo)');
+    expect(aria).toContain('Cambia posizione: Gruppo A (Disco › Gruppo)');
+    expect(new Set(aria.filter((x) => x !== null)).size).toBe(
+      aria.filter((x) => x !== null).length,
+    );
+    expect(card().innerHTML).not.toMatch(/ws-|u-1|workspaceId|userId/);
+  });
+
+  it('gives the keyboard back to the button after a refusal or an error', async () => {
+    groupActions.open.mockResolvedValueOnce({ ok: false, text: 'No.' });
+    draw(withGroups());
+    const open = rowOf('Gruppo B').querySelectorAll('button')[0] as HTMLButtonElement;
+    open.focus();
+    open.click();
+    await tick();
+    expect(document.activeElement).toBe(open);
+    groupActions.open.mockRejectedValueOnce(new Error('x'));
+    open.click();
+    await tick();
+    expect(document.activeElement).toBe(open);
   });
 });

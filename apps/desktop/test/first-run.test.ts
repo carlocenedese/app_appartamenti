@@ -315,11 +315,11 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
     expect(settings().folder).toBeUndefined();
 
     primary().click();
-    await vi.waitFor(() => expect(settings().setupStep).toBe(2));
+    await vi.waitFor(() => expect(settings().groups).toHaveLength(1));
     const workspace = JSON.parse(await fs.readText(`${ROOT}/_app/workspace.json`));
     expect(workspace.workspaceId).toBe('id-0');
     expect((await liveUsers(store)).map((u) => u.id)).toEqual(['id-1']);
-    expect(settings()).toEqual({ folder: ROOT, userId: 'id-1', setupStep: 2 });
+    expect(settings()).toMatchObject({ folder: ROOT, userId: 'id-1', setupStep: 2 });
   });
 
   it('refuses a folder that already holds data of a group, with a message and no pending ids', async () => {
@@ -536,7 +536,7 @@ describe('renderFirstRun: «Robin è pronto» (01d)', () => {
     await chooseMario();
     expect(settings()).toEqual({ folder: ROOT, userId: 'u-1' });
     buttonNamed('Vai alla Home').click();
-    expect(onReady).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
   });
 
   it("another folder whose user is this computer's: 01d, and the steps dropped", async () => {
@@ -635,7 +635,7 @@ describe('renderFirstRun: «Robin è pronto» (01d)', () => {
     ]);
     rows[0]?.click();
     expect(location.hash).toBe('#/da-rivedere');
-    expect(onReady).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
   });
 
   it('a folder whose Home does not load: no 01d, the Home at once (it says why)', async () => {
@@ -1048,6 +1048,8 @@ describe('renderFirstRun: opening a folder', () => {
     const go = other.querySelector('button.btn-primary') as HTMLButtonElement;
     go.click();
     go.click();
+    await vi.waitFor(() => expect(ready).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(ready).toHaveBeenCalledOnce();
   });
 
@@ -1647,4 +1649,314 @@ describe('startPresence', () => {
     expect(fs.names(ROOT)).toEqual([]);
     expect(onOthers).not.toHaveBeenCalled();
   });
+});
+
+describe('renderFirstRun: the list of group folders (plan 104)', () => {
+  const entry = (over: object = {}) => ({
+    folder: ROOT,
+    workspaceId: 'ws-1',
+    name: 'Gruppo',
+    userId: 'u-1',
+    userName: 'Mario',
+    ...over,
+  });
+
+  it('a new group is listed when it opens, before onReady, which is called once', async () => {
+    let listedAtReady: unknown;
+    const onReady = vi.fn(() => {
+      listedAtReady = settings().groups;
+    });
+    renderFirstRun(root, input({ onReady }));
+    await fillCreate();
+    primary().click();
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+    const want = [
+      {
+        folder: ROOT,
+        workspaceId: 'id-0',
+        name: 'Casa al mare',
+        userId: 'id-1',
+        userName: 'Mario',
+      },
+    ];
+    expect(settings().groups).toEqual(want);
+    expect(listedAtReady).toEqual(want);
+  });
+
+  it('a file of before (folder and user, no list) fills the entry by itself', async () => {
+    await existingGroup();
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ onReady }));
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+    expect(settings().groups).toEqual([entry()]);
+  });
+
+  it('an older Robin: the list holds A and the folder is B, which is not listed: both after', async () => {
+    const A = '/Dropbox/Gruppo A';
+    await existingGroup({
+      folder: ROOT,
+      userId: 'u-1',
+      groups: [entry({ folder: A, workspaceId: 'ws-a', name: 'Gruppo A' })],
+    });
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ onReady }));
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+    expect(settings().groups?.map((g) => g.folder)).toEqual([A, ROOT]);
+  });
+
+  it("«Sono un'altra persona»: the entry of that folder has the new user, the others stay", async () => {
+    const OTHER = entry({ folder: '/Dropbox/Gruppo B', workspaceId: 'ws-b', name: 'Gruppo B' });
+    await existingGroup({
+      folder: ROOT,
+      userId: 'u-gone',
+      groups: [entry({ userId: 'u-gone' }), OTHER],
+    });
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ onReady }));
+    await screen('Chi sei?');
+    choose('');
+    type('me', 'user2');
+    buttonNamed('Apri Robin').click();
+    await screen(READY);
+    buttonNamed('Vai alla Home').click();
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+    const [mine, other] = settings().groups ?? [];
+    expect(mine).toMatchObject({ folder: ROOT, userName: 'user2' });
+    expect(mine?.userId).not.toBe('u-gone');
+    expect(other).toEqual(OTHER);
+  });
+
+  it('a listed folder chosen again opens with the user of its entry, no «Chi sei?»; both saved', async () => {
+    await existingGroup({ folder: '/Dropbox/Altro', userId: 'u-x', groups: [entry()] });
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ mode: undefined, otherFolder: { onBack: vi.fn() }, onReady }));
+    await screen(JOIN);
+    await pickJoin();
+    buttonNamed('Avanti').click();
+    await screen(READY);
+    buttonNamed('Vai alla Home').click();
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+    expect(settings()).toMatchObject({ folder: ROOT, userId: 'u-1' });
+  });
+
+  it('the saved folder: its own user wins over the one of its entry (an older Robin asked)', async () => {
+    await existingGroup({ folder: ROOT, userId: 'u-1', groups: [entry({ userId: 'u-2' })] });
+    let n = 0;
+    await createUser(
+      store,
+      { id: 'u-2', name: 'Lucia' },
+      'u-2',
+      () => NOW,
+      () => `x-${String(n++)}`,
+    );
+    const onReady = vi.fn();
+    renderFirstRun(root, input({ onReady }));
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+    expect(onReady.mock.calls[0]?.[0]).toMatchObject({ folder: ROOT, userId: 'u-1' });
+    expect(settings()).toMatchObject({ folder: ROOT, userId: 'u-1' });
+    expect(settings().groups?.[0]?.userId).toBe('u-1');
+  });
+});
+
+// Plan 104 Task 4: «Cerca la cartella spostata» and «Apri «Nome»» on «Non trovo la cartella di Robin».
+describe('renderFirstRun: «Non trovo» and the known groups (plan 104)', () => {
+  const NEW = '/Volumes/Disco/Gruppo';
+  const B = '/Dropbox/Gruppo B';
+  const COPIA = '/Dropbox/Copia';
+  const NOT_FOUND = 'Non trovo la cartella di Robin';
+  const made = async (dir: string, workspaceId: string, name: string, id: string, who: string) => {
+    fs.dirs.add(dir);
+    let n = 0;
+    await createWorkspace(
+      new TauriStore(dir, fs),
+      { workspaceId, name, user: { id, name: who } },
+      [],
+      () => NOW,
+      () => `seed-${workspaceId}-${String(n++)}`,
+    );
+  };
+  const entry = (
+    folder: string,
+    workspaceId: string,
+    name: string,
+    userId: string,
+    who: string,
+  ) => ({
+    folder,
+    workspaceId,
+    name,
+    userId,
+    userName: who,
+  });
+  const A = entry(ROOT, 'ws-a', 'Gruppo A', 'u-1', 'user1');
+  const start = async (machine: MachineSettings, pick: string | null = null) => {
+    saved = JSON.stringify(machine);
+    const onReady = vi.fn();
+    const pickFolder = vi.fn<FirstRunInput['pickFolder']>(() => Promise.resolve(pick));
+    renderFirstRun(root, input({ onReady, pickFolder, openStore: (f) => new TauriStore(f, fs) }));
+    await screen(NOT_FOUND);
+    return { onReady, pickFolder };
+  };
+  const alert = () => root.querySelector('.field-error')?.textContent;
+
+  it('«Cerca la cartella spostata» on the same group: opens there, entry and folder move, setupStep stays', async () => {
+    await made(NEW, 'ws-a', 'Gruppo A', 'u-1', 'user1');
+    const { onReady } = await start(
+      { folder: ROOT, userId: 'u-1', setupStep: 3, groups: [A] },
+      NEW,
+    );
+    buttonNamed('Cerca la cartella spostata').click();
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+    expect(onReady.mock.calls[0]?.[0]).toMatchObject({ folder: NEW, userId: 'u-1' });
+    expect(settings()).toMatchObject({ folder: NEW, setupStep: 3 });
+    expect(settings().groups?.map((g) => g.folder)).toEqual([NEW]);
+  });
+
+  it('«Cerca la cartella spostata» refuses another group, an empty folder and a listed one; nothing saved', async () => {
+    await made('/Dropbox/Altro', 'ws-b', 'Gruppo B', 'u-2', 'user2');
+    await made(COPIA, 'ws-c', 'Gruppo C', 'u-3', 'user3');
+    fs.dirs.add('/Dropbox/Vuota');
+    const { pickFolder } = await start({
+      folder: ROOT,
+      userId: 'u-1',
+      groups: [A, entry(COPIA, 'ws-c', 'Gruppo C', 'u-3', 'user3')],
+    });
+    const before = saved;
+    const search = buttonNamed('Cerca la cartella spostata');
+    const tries: [string, string][] = [
+      [
+        '/Dropbox/Altro',
+        'Questa cartella contiene un altro gruppo («Gruppo B»). Scegli la cartella di «Gruppo A».',
+      ],
+      [
+        '/Dropbox/Vuota',
+        'Questa cartella non contiene un gruppo di Robin. Scegli la cartella spostata di «Gruppo A».',
+      ],
+      [COPIA, "Questa cartella è già nell'elenco come «Gruppo C»: aprila da lì."],
+    ];
+    for (const [pick, text] of tries) {
+      pickFolder.mockResolvedValueOnce(pick);
+      search.click();
+      await vi.waitFor(() => expect(alert()).toBe(text));
+      expect(search.disabled).toBe(false);
+      expect(document.activeElement).toBe(search);
+    }
+    expect(saved).toBe(before);
+    expect(heading()).toBe(NOT_FOUND);
+  });
+
+  it('without an entry: a group found is asked about; «Indietro» saves nothing, «Sì, aprila» opens it', async () => {
+    await made(B, 'ws-b', 'Gruppo B', 'u-2', 'user2');
+    fs.dirs.add('/Dropbox/Vuota');
+    const { onReady, pickFolder } = await start({ folder: ROOT, userId: 'u-1' }, B);
+    const before = saved;
+    buttonNamed('Cerca la cartella spostata').click();
+    await screen('È la cartella spostata?');
+    expect(root.textContent).toContain('Ho trovato il gruppo «Gruppo B». È la cartella spostata?');
+    buttonNamed('Indietro').click();
+    await screen(NOT_FOUND);
+    expect(saved).toBe(before);
+    pickFolder.mockResolvedValueOnce('/Dropbox/Vuota');
+    buttonNamed('Cerca la cartella spostata').click();
+    await vi.waitFor(() =>
+      expect(alert()).toBe(
+        'Questa cartella non contiene un gruppo di Robin. Scegli la cartella spostata del gruppo.',
+      ),
+    );
+    buttonNamed('Cerca la cartella spostata').click();
+    await screen('È la cartella spostata?');
+    buttonNamed('Sì, aprila').click();
+    // The user of before is not in B: «Chi sei?», with only the people of B (T4-M3).
+    await screen('Chi sei?');
+    const people = [...root.querySelectorAll<HTMLInputElement>('input[name="who"]')];
+    expect(people.map((p) => p.value)).toEqual(['u-2', '']);
+    expect(settings().folder).toBe(B);
+    expect(onReady).not.toHaveBeenCalled();
+  });
+
+  it('without an entry, the same group moved: «Sì, aprila» opens it with the user of before, listed at the new place', async () => {
+    await made(NEW, 'ws-a', 'Gruppo A', 'u-1', 'user1');
+    const { onReady } = await start({ folder: ROOT, userId: 'u-1' }, NEW);
+    buttonNamed('Cerca la cartella spostata').click();
+    await screen('È la cartella spostata?');
+    buttonNamed('Sì, aprila').click();
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+    expect(heading()).not.toBe('Chi sei?');
+    expect(onReady.mock.calls[0]?.[0]).toMatchObject({ folder: NEW, userId: 'u-1' });
+    expect(settings()).toMatchObject({ folder: NEW, userId: 'u-1' });
+    expect(settings().groups).toEqual([entry(NEW, 'ws-a', 'Gruppo A', 'u-1', 'user1')]);
+  });
+
+  it('a settings file that does not write, or a dialog that does not open: each says its own text', async () => {
+    await made(NEW, 'ws-a', 'Gruppo A', 'u-1', 'user1');
+    const { onReady, pickFolder } = await start({ folder: ROOT, userId: 'u-1', groups: [A] }, NEW);
+    const before = saved;
+    settingsBackend.writeText = () => Promise.reject(new Error('read-only'));
+    const search = buttonNamed('Cerca la cartella spostata');
+    search.click();
+    await vi.waitFor(() =>
+      expect(alert()).toBe('Non è stato possibile salvare. Riprova tra poco.'),
+    );
+    expect(search.disabled).toBe(false);
+    expect(document.activeElement).toBe(search);
+    pickFolder.mockRejectedValueOnce(new Error('no dialog'));
+    search.click();
+    await vi.waitFor(() =>
+      expect(alert()).toBe('Non è stato possibile aprire la scelta della cartella.'),
+    );
+    expect(document.activeElement).toBe(search);
+    expect(saved).toBe(before);
+    expect(onReady).not.toHaveBeenCalled();
+  });
+
+  it('«Apri «Gruppo B»» opens B with the user of its entry; B gone: the text of «open», nothing changed', async () => {
+    await made(B, 'ws-b', 'Gruppo B', 'u-2', 'user2');
+    const { onReady } = await start({
+      folder: ROOT,
+      userId: 'u-1',
+      groups: [A, entry(B, 'ws-b', 'Gruppo B', 'u-2', 'user2')],
+    });
+    expect(buttonNamed('Apri «Gruppo A»')).toBeUndefined();
+    const before = saved;
+    for (const key of [...fs.files.keys()]) if (key.startsWith(B)) fs.files.delete(key);
+    buttonNamed('Apri «Gruppo B»').click();
+    await vi.waitFor(() =>
+      expect(alert()).toContain('Robin non raggiunge la cartella di «Gruppo B»'),
+    );
+    expect(saved).toBe(before);
+    await made(B, 'ws-b', 'Gruppo B', 'u-2', 'user2');
+    buttonNamed('Apri «Gruppo B»').click();
+    await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+    expect(onReady.mock.calls[0]?.[0]).toMatchObject({ folder: B, userId: 'u-2' });
+    expect(settings()).toMatchObject({ folder: B, userId: 'u-2' });
+  });
+
+  it.each([
+    [NOT_FOUND, undefined],
+    ['Sola lettura', new FileAccessError('_app/workspace.json', 'unknown')],
+    ['Cartella non raggiungibile', new Error('disco')],
+  ])(
+    'under «%s» at start: «Apri «Gruppo B»» opens B; no «Crea il gruppo»',
+    async (title, error) => {
+      await made(B, 'ws-b', 'Gruppo B', 'u-2', 'user2');
+      saved = JSON.stringify({
+        folder: ROOT,
+        userId: 'u-1',
+        groups: [A, entry(B, 'ws-b', 'Gruppo B', 'u-2', 'user2')],
+      });
+      if (error !== undefined) {
+        await existingGroup(settings());
+        store.list = () => Promise.reject(error);
+      }
+      const onReady = vi.fn();
+      const openStore = (f: string) => (f === ROOT ? store : new TauriStore(f, fs));
+      renderFirstRun(root, input({ onReady, openStore }));
+      await screen(title);
+      expect(buttonNamed('Cerca la cartella spostata') === undefined).toBe(title !== NOT_FOUND);
+      expect(buttonNamed(CREATE)).toBeUndefined();
+      buttonNamed('Apri «Gruppo B»').click();
+      await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+      expect(onReady.mock.calls[0]?.[0]).toMatchObject({ folder: B, userId: 'u-2' });
+    },
+  );
 });

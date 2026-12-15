@@ -34,8 +34,27 @@ import {
 import type { Store, User, WorkspaceAssessment } from '@bollette/core';
 import { folderActions, groupUsers } from './folder-data';
 import { forkPanel, localTime, readOnlyTone } from './folder-status';
-import { loadMachineSettings, saveMachineSettings } from './machine-settings';
+import {
+  loadMachineSettings,
+  moved,
+  saveMachineSettings,
+  sameFolder,
+  updateMachineSettings,
+} from './machine-settings';
 import type { MachineSettings } from './machine-settings';
+import {
+  NOT_REACHED,
+  TOO_BROAD,
+  checkGroupFolder,
+  groupAt,
+  groupLabel,
+  recordOpenGroup,
+  refusalText,
+  relocateGroup,
+  rememberGroup,
+  shortPath,
+  switchGroup,
+} from './group-folders';
 import { loadSettingsPage } from './settings-data';
 import type { Person } from './settings-data';
 import { isTooBroadFolder } from './tauri-store';
@@ -82,10 +101,9 @@ export interface FirstRunInput<S extends Store = Store> {
 }
 
 const APP = { version: CORE_VERSION, schemaVersion: DATA_FORMAT };
-const TOO_BROAD =
-  'La cartella scelta è troppo ampia (la cartella principale del disco o la cartella home): ' +
-  "l'app avrebbe accesso a tutti i file che contiene. Scegli una cartella dentro, per esempio in Dropbox.";
 const NO_FOLDER = 'Scegli la cartella del gruppo.';
+const NOT_FOUND = 'Non trovo la cartella di Robin';
+const NOT_SAVED = 'Non è stato possibile salvare. Riprova tra poco.';
 const NO_PICKER = 'Non è stato possibile aprire la scelta della cartella.';
 
 /** `schedule` on the clock of the window. */
@@ -136,25 +154,9 @@ export function presenceText(others: string[], names: ReadonlyMap<string, string
   return others.length === 0 ? '' : `${who} ${others.length === 1 ? 'sta' : 'stanno'} lavorando`;
 }
 
-/** «Dropbox › Gruppo»: the last two names of the path, as in Figma; the whole path is its title. */
-function shortPath(folder: string): string {
-  return folder.split(/[\\/]/).filter(Boolean).slice(-2).join(' › ') || folder;
-}
-
 /** Whether the folder says «aggiorna l'app»: the updates panel must be there to do it. */
 const needsNewerApp = (assessment: WorkspaceAssessment): boolean =>
   assessment.reasons.some(({ code }) => code === 'newer-format' || code === 'newer-data');
-
-/**
- * The settings with `folder` saved: another folder is another group, which never takes on the
- * steps of «Inizia da zero» left on this computer (plan 97 Task 4: who joins sees no strip).
- */
-function moved(settings: MachineSettings, folder: string): MachineSettings {
-  if (settings.folder === folder) return settings;
-  const rest = { ...settings, folder };
-  delete rest.setupStep;
-  return rest;
-}
 
 /** What a screen has above its content: the title, and for the steps of 01a–01c the bar. */
 interface Top {
@@ -173,7 +175,10 @@ export function renderFirstRun<S extends Store>(
   // Before anything is written: a launch without the settings file checks no update (R286).
   void noteLaunch(input.settings);
   // A double click on «Continua» or «Riprova»: the frame opens once (R1-I1).
-  const ready = once(input.onReady);
+  // The list of group folders is written before the frame reads the settings.
+  const ready = once((r: Parameters<typeof input.onReady>[0]) => {
+    void recordOpenGroup(input.settings, r).then(() => input.onReady(r));
+  });
   /**
    * Set when the first start begins from a saved folder, whatever its state: the saved folder
    * opened again from the start. Then no screen offers «Crea il gruppo», «Indietro» leads back to
@@ -375,10 +380,12 @@ export function renderFirstRun<S extends Store>(
     box.append(mark, text, ...parts.filter((part) => part instanceof HTMLButtonElement));
     return box;
   }
-  async function saveFolder(folder: string): Promise<void> {
+  /** `folder` as the open group, with its person `userId` when known, in one write. */
+  async function saveFolder(folder: string, userId?: string): Promise<void> {
     const settings = await load();
-    if (settings.folder !== folder)
-      await saveMachineSettings(input.settings, moved(settings, folder));
+    const next = { ...moved(settings, folder), ...(userId === undefined ? {} : { userId }) };
+    if (settings.folder !== folder || settings.userId !== next.userId)
+      await saveMachineSettings(input.settings, next);
   }
   function message(title: string, text: string): void {
     show(
@@ -392,11 +399,37 @@ export function renderFirstRun<S extends Store>(
    * The saved folder that does not answer at start (disk unplugged, moved; or an error reading
    * it): «Riprova», and never «Crea il gruppo» (recovery).
    */
-  function notFound(
+  function notFound(folder: string, title = NOT_FOUND, text = NOT_REACHED): void {
+    // The list is read first, so the buttons of the other groups come with the screen.
+    load().then(
+      (s) => drawNotFound(folder, title, text, s),
+      () => drawNotFound(folder, title, text, {}),
+    );
+  }
+  /** What a «Cerca…» or «Apri…» changes in the settings, the other keys kept (`undefined` removes). */
+  const saveNext = (next: MachineSettings): Promise<void> =>
+    updateMachineSettings(input.settings, {
+      folder: next.folder,
+      userId: next.userId,
+      groups: next.groups,
+      setupStep: next.setupStep,
+    });
+  /** `saveNext`, false when the file does not write. */
+  const saved = (next: MachineSettings): Promise<boolean> =>
+    saveNext(next).then(
+      () => true,
+      () => false,
+    );
+  /** Settings saved, then the folder opens in place (no reload): the way back is the new folder. */
+  function reopen(folder: string): void {
+    recovery = () => open(folder, '', true);
+    recovery();
+  }
+  function drawNotFound(
     folder: string,
-    title = 'Non trovo la cartella di Robin',
-    text = 'Robin non raggiunge la cartella del gruppo. Controlla che il disco sia collegato e che ' +
-      'Dropbox sia acceso e sincronizzato su questo computer, poi riprova.',
+    title: string,
+    text: string,
+    settings: MachineSettings,
   ): void {
     const retry = (): void => open(folder, '', true);
     const again = action(
@@ -407,14 +440,111 @@ export function renderFirstRun<S extends Store>(
       },
       'primary',
     );
+    const problem = errorLine();
+    /**
+     * Runs `work` with the button off; it answers the refusal to show, `''` for nothing to say
+     * (dialog cancelled), `undefined` once the folder opens. After a refusal the focus returns.
+     */
+    const attempt = (b: HTMLButtonElement, work: () => Promise<string | undefined>): void => {
+      b.disabled = true;
+      problem.textContent = '';
+      // Each step says its own failure; nothing else throws, and the button comes back anyway.
+      work()
+        .catch(() => '')
+        .then((said) => {
+          if (said === undefined) return;
+          problem.textContent = said;
+          b.disabled = false;
+          b.focus();
+        });
+    };
+    const all = settings.groups ?? [];
+    const entry = groupAt(settings, folder);
+    const others = all.filter((g) => !sameFolder(g.folder, folder));
+    const buttons: HTMLElement[] = [];
+    if (title === NOT_FOUND) {
+      const search = action('Cerca la cartella spostata', () =>
+        attempt(search, async () => {
+          const picked = await input.pickFolder().catch(() => undefined);
+          if (picked === undefined) return NO_PICKER;
+          if (picked === null) return '';
+          const check = await checkGroupFolder(
+            input.openStore,
+            picked,
+            entry === undefined ? {} : { workspaceId: entry.workspaceId },
+            others,
+          );
+          if (check.kind === 'found') {
+            confirmMoved(folder, picked, check.name);
+            return undefined;
+          }
+          if (check.kind !== 'same') return refusalText(check, entry?.name ?? '', 'move');
+          if (!(await saved(relocateGroup(await load(), folder, picked)))) return NOT_SAVED;
+          reopen(picked);
+          return undefined;
+        }),
+      );
+      buttons.push(search);
+    }
+    for (const g of others) {
+      const go = action(`Apri «${groupLabel(g, all)}»`, () =>
+        attempt(go, async () => {
+          const check = await checkGroupFolder(
+            input.openStore,
+            g.folder,
+            { workspaceId: g.workspaceId },
+            [],
+          );
+          // `found` comes only without a workspaceId, which an entry always has: not reached.
+          if (check.kind === 'found') return refusalText({ kind: 'unreadable' }, g.name, 'open');
+          if (check.kind !== 'same') return refusalText(check, g.name, 'open');
+          const next = switchGroup(await load(), g.folder);
+          if (next === undefined || !(await saved(next))) return NOT_SAVED;
+          reopen(g.folder);
+          return undefined;
+        }),
+      );
+      buttons.push(go);
+    }
     show(
       title,
       {},
       el('p', '', text),
       actions(
+        ...buttons,
         action("Scegli un'altra cartella", () => showJoin()),
         again,
       ),
+      problem,
+    );
+  }
+  /** A saved folder with no entry: any group found there is asked about before it replaces the folder. */
+  function confirmMoved(from: string, picked: string, name: string): void {
+    const problem = errorLine();
+    const yes = action(
+      'Sì, aprila',
+      () => {
+        yes.disabled = true;
+        load()
+          .then((s) => saveNext(moved(s, picked)))
+          .then(() => reopen(picked))
+          .catch(() => {
+            problem.textContent = NOT_SAVED;
+            yes.disabled = false;
+            yes.focus();
+          });
+      },
+      'primary',
+    );
+    show(
+      'È la cartella spostata?',
+      {},
+      el('p', '', `Ho trovato il gruppo «${name}». È la cartella spostata?`),
+      actions(
+        action('Indietro', () => notFound(from)),
+        yes,
+      ),
+      problem,
     );
   }
   /** `auto`: the saved folder at start, which opens the frame at once when nothing is to be asked. */
@@ -759,12 +889,15 @@ export function renderFirstRun<S extends Store>(
       return;
     }
     const users = await liveUsers(store);
-    const me = users.find((u) => u.id === settings.userId);
+    // The person of the saved folder is its own `userId`; an entry speaks only for another folder.
+    const isSaved = settings.folder !== undefined && sameFolder(settings.folder, folder);
+    const myId = isSaved ? settings.userId : (groupAt(settings, folder)?.userId ?? settings.userId);
+    const me = users.find((u) => u.id === myId);
     if (me === undefined) {
       showWho(folder, store, users, await loadSettingsPage(store).catch(() => undefined));
       return;
     }
-    await saveFolder(folder);
+    await saveFolder(folder, me.id);
     // Not on the way straight to the frame, which writes the presence from here on. A folder that
     // does not read that far goes to the Home too, which says why, with «Riprova».
     if (!auto) opening();
@@ -981,7 +1114,13 @@ export function renderFirstRun<S extends Store>(
               usersMade.set(folder, created);
             }
             // The folder with its user: a folder kept back (`keepSaved`) is saved here.
-            await saveMachineSettings(input.settings, { ...moved(await load(), folder), userId });
+            const next = { ...moved(await load(), folder), userId };
+            // The listed entry of this folder follows, or `openFolder` would read the old user.
+            const listed = groupAt(next, folder);
+            await saveMachineSettings(
+              input.settings,
+              listed === undefined ? next : rememberGroup(next, { ...listed, userId }),
+            );
             // Not enabled again: `open` replaces this screen whatever it finds.
             open(folder);
           } catch {

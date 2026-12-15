@@ -156,6 +156,10 @@ export interface ShellInput {
   autoIcons?: boolean;
   /** «Modifica» in the head of an apartment (R479); absent: no button. */
   onEdit?: (apartmentId: string) => void;
+  /** The known groups (R541): with two or more, a selector under the brand. */
+  groups?: readonly { folder: string; label: string; current: boolean }[];
+  /** Another group chosen in the selector. */
+  onGroup?: (folder: string) => void;
 }
 
 export type SidebarMode = 'full' | 'icons' | 'hidden';
@@ -289,7 +293,23 @@ function sidebar(input: ShellInput): HTMLElement {
   account.append(icon('settings'));
 
   // R528: the guide over the account row, apart from the pages of the work.
-  nav.append(brand, list, item('guida', 'guide'), account);
+  nav.append(brand);
+  const { groups, onGroup } = input;
+  if (groups !== undefined && groups.length > 1 && onGroup !== undefined) {
+    const pill = el('span', 'select-pill group-pill');
+    const select = el('select');
+    select.setAttribute('aria-label', 'Gruppo');
+    for (const g of groups) {
+      const node = el('option', '', g.label);
+      node.value = g.folder;
+      select.append(node);
+    }
+    select.value = groups.find((g) => g.current)?.folder ?? '';
+    select.addEventListener('change', () => onGroup(select.value));
+    pill.append(select, icon('chevron-down'));
+    nav.append(pill);
+  }
+  nav.append(list, item('guida', 'guide'), account);
   return nav;
 }
 

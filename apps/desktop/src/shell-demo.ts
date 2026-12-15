@@ -170,9 +170,21 @@ import type { ConfirmResult, ReviewDoc, ReviewIo } from './review-data';
 import type { NotificationsInput, RecentOperation, UndoAutomaticResult } from './notifications';
 import {
   loadMachineSettings,
+  sameFolder,
   tauriSettingsBackend,
   updateMachineSettings,
 } from './machine-settings';
+import type { MachineSettings } from './machine-settings';
+import {
+  checkGroupFolder,
+  forgetGroup,
+  groupAt,
+  groupLabel,
+  refusalText,
+  relocateGroup,
+  reloadWindow,
+  switchGroup,
+} from './group-folders';
 import {
   isSidebarKey,
   onMac,
@@ -193,7 +205,7 @@ import { fileEntries, movementEntries, recordEntries, searchIndex } from './sear
 import type { SearchEntry, SearchIndex } from './search-data';
 import { removeItem } from './removals-data';
 import { renderSettings } from './settings';
-import type { ExtraCard, SettingsState } from './settings';
+import type { ExtraCard, GroupActions, GroupRow, SettingsState } from './settings';
 import { loadSettingsPage, saveImuTolerance, saveRate, saveThresholds } from './settings-data';
 import type { SettingsData } from './settings-data';
 import { renderAppearanceCard, watchTheme } from './theme';
@@ -314,6 +326,7 @@ function demoFolder(
 }
 
 const DEV_ONLY = 'Con i dati fissi non si salva: apri la cartella di prova dall’avviso in alto.';
+const NOT_SAVED = 'Non è stato possibile salvare. Riprova tra poco.';
 
 /** «Registrazione del contratto» with the fixed data: one receipt found, one contract registered. */
 const DEMO_REGISTRATION: RegistrationLine[] = [
@@ -848,6 +861,12 @@ export async function showShellDemo(
   // «Card | Tabella» of «Appartamenti»: kept while Robin is open, over every redraw.
   let apartmentsView: ApartmentsView = 'card';
 
+  // The groups of this computer for the side bar selector; read again after «Togli» and «Cambia posizione».
+  let knownGroups = settings.groups ?? [];
+  const readGroups = async (): Promise<void> => {
+    knownGroups = (await loadMachineSettings(tauriSettingsBackend)).groups ?? [];
+    redraw();
+  };
   // Where the keyboard continues after a redraw: nowhere (first draw), the new content (change
   // of page), or the selector that caused it (the old one is gone with the frame).
   let focus: 'none' | 'main' | 'selector' = 'none';
@@ -938,6 +957,29 @@ export async function showShellDemo(
             // Not saved (outside the app, or the file): the choice lasts until Robin closes.
           });
       },
+      ...(onDisk && knownGroups.length > 1
+        ? {
+            groups: knownGroups.map((g) => ({
+              folder: g.folder,
+              label: groupLabel(g, knownGroups),
+              current: sameFolder(g.folder, folder),
+            })),
+            onGroup: (target: string) => {
+              // A refusal or a failed write: said, and the open group stays selected.
+              const refused = (text: string): void => {
+                toast(text);
+                redraw();
+                root.querySelector<HTMLElement>('.group-pill select')?.focus();
+              };
+              void groupActions.open(target).then(
+                (outcome) => {
+                  if (!outcome.ok) refused(outcome.text);
+                },
+                () => refused(NOT_SAVED),
+              );
+            },
+          }
+        : {}),
       onApartment: (id) => {
         const target = routeHash(selectorTarget(route, id));
         if (location.hash === target) return;
@@ -1143,6 +1185,143 @@ export async function showShellDemo(
     return nav;
   };
 
+  // Plan 104: the group folders of this computer. The list is read fresh at each use and written
+  // through `updateMachineSettings` in the queue of `machineSaved`, never from a snapshot.
+  const addGroupFolder = (): void => {
+    location.hash = '#primo-avvio-altra';
+    location.reload();
+  };
+  const changeSettings = async <T>(change: () => Promise<T>): Promise<T> => {
+    let result!: T;
+    const run = machineSaved.then(async () => {
+      result = await change();
+    });
+    machineSaved = run.catch(() => undefined);
+    await run;
+    return result;
+  };
+  /** Saves what `next` changes of `before`; a key that goes away is written as `undefined`. */
+  const saveChanges = (before: MachineSettings, next: MachineSettings): Promise<void> => {
+    const patch: Record<string, unknown> = {};
+    for (const key of new Set([...Object.keys(before), ...Object.keys(next)])) {
+      const [was, now] = [before, next].map((x) =>
+        JSON.stringify((x as Record<string, unknown>)[key]),
+      );
+      if (was !== now) patch[key] = (next as Record<string, unknown>)[key];
+    }
+    return updateMachineSettings(tauriSettingsBackend, patch);
+  };
+  const GONE = "Questo gruppo non è più nell'elenco di questo computer.";
+  const openFrom = async (): Promise<(f: string) => TauriStoreType> => {
+    const { TauriStore, tauriFsBackend } = await import('./tauri-store');
+    return (f) => new TauriStore(f, tauriFsBackend);
+  };
+  const groupActions: GroupActions = {
+    open: async (target) => {
+      const entry = groupAt(await loadMachineSettings(tauriSettingsBackend), target);
+      if (entry === undefined) return { ok: false, text: GONE };
+      const check = await checkGroupFolder(
+        await openFrom(),
+        entry.folder,
+        { workspaceId: entry.workspaceId },
+        [],
+      );
+      if (check.kind !== 'same') {
+        return {
+          ok: false,
+          text: check.kind === 'found' ? GONE : refusalText(check, entry.name, 'open'),
+        };
+      }
+      const done = await changeSettings(async () => {
+        const before = await loadMachineSettings(tauriSettingsBackend);
+        const next = switchGroup(before, target);
+        if (next === undefined) return false;
+        await saveChanges(before, next);
+        return true;
+      });
+      if (!done) return { ok: false, text: GONE };
+      reloadWindow();
+      return { ok: true, text: '' };
+    },
+    relocate: async (from) => {
+      const before = await loadMachineSettings(tauriSettingsBackend);
+      const entry = groupAt(before, from);
+      if (entry === undefined) return { ok: false, text: GONE };
+      const { pickFolder } = await import('./tauri-store');
+      const picked = await pickFolder();
+      if (picked === null) return undefined;
+      const others = (before.groups ?? []).filter((g) => !sameFolder(g.folder, from));
+      const check = await checkGroupFolder(
+        await openFrom(),
+        picked,
+        { workspaceId: entry.workspaceId },
+        others,
+      );
+      if (check.kind !== 'same') {
+        return {
+          ok: false,
+          text: check.kind === 'found' ? GONE : refusalText(check, entry.name, 'move'),
+        };
+      }
+      const wasOpen = await changeSettings(async () => {
+        const now = await loadMachineSettings(tauriSettingsBackend);
+        if (groupAt(now, from) === undefined) return 'gone';
+        await saveChanges(now, relocateGroup(now, from, picked));
+        return now.folder !== undefined && sameFolder(now.folder, from);
+      });
+      if (wasOpen === 'gone') return { ok: false, text: GONE };
+      if (wasOpen) {
+        reloadWindow();
+        return { ok: true, text: '' };
+      }
+      await readGroups();
+      return { ok: true, text: `Nuova posizione salvata per «${entry.name}».` };
+    },
+    forget: async (target) => {
+      const done = await changeSettings(async () => {
+        const before = await loadMachineSettings(tauriSettingsBackend);
+        const next = forgetGroup(before, target);
+        if (next === undefined) return false;
+        await saveChanges(before, next);
+        return true;
+      });
+      if (done) await readGroups();
+      return done
+        ? { ok: true, text: "Cartella tolta dall'elenco: i file restano dove sono." }
+        : { ok: false, text: 'Il gruppo aperto non si toglie: apri prima un altro gruppo.' };
+    },
+    add: addGroupFolder,
+  };
+  /** The rows of the card, from the list read now; the open group even when the list is empty. */
+  const groupRows = async (
+    view: Extract<SettingsData, { status: 'loaded' }>,
+  ): Promise<GroupRow[] | undefined> => {
+    if (!onDisk) return undefined;
+    const listed = (await loadMachineSettings(tauriSettingsBackend)).groups ?? [];
+    const open = listed.find((g) => sameFolder(g.folder, folder));
+    const all =
+      open === undefined
+        ? listed
+        : listed.map((g) => (g === open ? { ...g, name: view.groupName } : g));
+    const rows = all.map((g) => ({
+      folder: g.folder,
+      label: groupLabel(g, all),
+      ...(g.userName === undefined ? {} : { userName: g.userName }),
+      current: sameFolder(g.folder, folder),
+    }));
+    if (open !== undefined) return rows;
+    const you = view.people.find((p) => p.you)?.name;
+    return [
+      {
+        folder,
+        label: view.groupName,
+        ...(you === undefined ? {} : { userName: you }),
+        current: true,
+      },
+      ...rows,
+    ];
+  };
+
   // «Impostazioni»: what belongs to this computer does not wait for the folder.
   let settingsTurn = 0;
   let settingsFocus: string | undefined;
@@ -1163,8 +1342,14 @@ export async function showShellDemo(
     };
     renderSettings(outlet, { kind: 'loading' }, extras);
     const retry = (): void => showSettings(outlet);
-    settingsPage().then(
-      (result) => {
+    const read = async () => {
+      const result = await settingsPage();
+      const groups =
+        result.status === 'loaded' ? await groupRows(result).catch(() => undefined) : undefined;
+      return [result, groups] as const;
+    };
+    read().then(
+      ([result, groups]) => {
         if (result.status !== 'loaded') {
           draw({ kind: 'error', reason: result.status, onRetry: retry });
           return;
@@ -1178,8 +1363,10 @@ export async function showShellDemo(
           view: result,
           ...(focusNow === undefined ? {} : { focus: focusNow }),
           ...(onDisk ? { folder } : {}),
+          ...(groups === undefined ? {} : { groups }),
           writable: reasons.length === 0 && !assessFailed,
           actions: {
+            ...(groups === undefined ? {} : { groups: groupActions }),
             tolerance: io === undefined ? none : (bp) => saveImuTolerance(io, bp),
             thresholds: io === undefined ? none : (input) => saveThresholds(io, input),
             rate: io === undefined ? none : (input) => saveRate(io, input),
@@ -1587,7 +1774,7 @@ export async function showShellDemo(
     dismiss: async (file) =>
       (await dismissFile(io, tenancyId, file)).ok
         ? { ok: true, text: 'Fatto: il file non verrà più segnalato.' }
-        : { ok: false, text: 'Non è stato possibile salvare. Riprova tra poco.' },
+        : { ok: false, text: NOT_SAVED },
   });
 
   // «Scheda inquilino»: read each time.
@@ -2661,9 +2848,11 @@ export async function showShellDemo(
     const href = active?.closest('.sidebar') ? active.getAttribute('href') : null;
     const same = active?.closest('.topbar select')
       ? '.topbar select'
-      : href === null
-        ? undefined
-        : `.sidebar a[href="${CSS.escape(href)}"]`;
+      : active?.closest('.group-pill select')
+        ? '.group-pill select'
+        : href === null
+          ? undefined
+          : `.sidebar a[href="${CSS.escape(href)}"]`;
     const inside = active !== null && root.contains(active);
     // The strip of the steps is the same element over every drawing: its button keeps the focus.
     const kept = active instanceof HTMLElement && strip.box.contains(active) ? active : null;
@@ -2824,12 +3013,17 @@ export async function showShellDemo(
         onRetry: () => load(true),
         ...(lastLoaded === undefined ? {} : { lastLoaded }),
         // The first start again, where a folder is chosen (plan 85): inside the app only.
-        ...(onDisk
+        ...(onDisk ? { onOtherFolder: addGroupFolder } : {}),
+        // Plan 104: the same «Cambia posizione» of the open group; a refusal is said in a toast.
+        ...(onDisk && folder !== undefined
           ? {
-              onOtherFolder: () => {
-                location.hash = '#primo-avvio-altra';
-                location.reload();
-              },
+              onMovedFolder: () =>
+                void groupActions.relocate(folder).then(
+                  (o) => {
+                    if (o !== undefined && !o.ok) toast(o.text);
+                  },
+                  () => toast(NOT_SAVED),
+                ),
             }
           : {}),
       };

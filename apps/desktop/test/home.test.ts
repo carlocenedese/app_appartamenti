@@ -247,6 +247,18 @@ describe('renderHome', () => {
     expect(outlet.querySelector('.page-error-last')).toBeNull();
     expect(outlet.querySelectorAll('.page-error button')).toHaveLength(1);
   });
+
+  it('offers «Cerca la cartella spostata» for an unreachable folder only (plan 104)', () => {
+    const onMovedFolder = vi.fn();
+    const labels = () =>
+      [...outlet.querySelectorAll('.page-error button')].map((b) => b.textContent);
+    render({ kind: 'error', reason: 'unreachable', onRetry: () => undefined, onMovedFolder });
+    expect(labels()).toEqual(['Cerca la cartella spostata', 'Riprova']);
+    (outlet.querySelector('.page-error button') as HTMLButtonElement).click();
+    expect(onMovedFolder).toHaveBeenCalledOnce();
+    render({ kind: 'error', reason: 'unreadable', onRetry: () => undefined, onMovedFolder });
+    expect(labels()).toEqual(['Riprova']);
+  });
 });
 
 describe('«Affitti: n su m in regola» in the Home (R518)', () => {

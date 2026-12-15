@@ -78,3 +78,9 @@
   gap: var(--spazio-12);
   min-width: 0;
 }
+.setting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-8);
+}
