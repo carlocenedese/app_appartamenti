@@ -60,6 +60,14 @@ export interface TaxActions {
   ) => Promise<ActionOutcome>;
   /** «Togli» (plan 63): the debit is to assign again. */
   unassign: (debit: TaxDebit) => Promise<ActionOutcome>;
+  /** «Cambia appartamento» (#63): what changes, read before the write; absent: no button. */
+  reassign?: {
+    preview: (
+      debit: TaxDebit,
+      apartmentId: string,
+    ) => Promise<{ ok: true; lines: readonly string[] } | { ok: false; text: string }>;
+    run: (debit: TaxDebit, apartmentId: string) => Promise<ActionOutcome>;
+  };
   exportFile: () => Promise<ActionOutcome>;
   toast: Toast;
   /** Reads the page again after a write. */
@@ -507,6 +515,54 @@ function assignPanel(
   });
 }
 
+/** «Cambia appartamento» (#63): the apartment of a confirmed F24, and what the change does first. */
+function reassignPanel(
+  state: Ready,
+  debit: TaxDebit,
+  reassign: NonNullable<TaxActions['reassign']>,
+  onClose: () => void,
+): HTMLElement {
+  const others = new Map(
+    state.tables.flatMap((t) => t.apartments.map((a) => [a.id, a.name] as const)),
+  );
+  others.delete(debit.apartmentId);
+  const choice = selectField(
+    'f24-appartamento',
+    'Appartamento',
+    [['', 'Scegli l’appartamento'], ...others],
+    '',
+    { required: true },
+  );
+  const changes = el('div', 'f24-changes');
+  changes.setAttribute('aria-live', 'polite');
+  let asked = 0;
+  choice.node.addEventListener('change', () => {
+    const turn = ++asked;
+    const id = choice.node.value;
+    choice.say('');
+    changes.replaceChildren();
+    if (id === '') return;
+    void reassign.preview(debit, id).then((said) => {
+      // Only the last choice is shown.
+      if (turn === asked) changes.textContent = said.ok ? said.lines.join(' ') : said.text;
+    });
+  });
+  const heading = el('h3', '', 'Che cosa cambia');
+  return formPanel({
+    title: `Cambia appartamento all’F24 del ${screenDate(debit.date)}, ${formatEuro(debit.amount)}`,
+    intro:
+      'L’F24 passa nelle tasse dell’altro appartamento e il saldo tra conti si ricalcola. Robin lo dice qui sotto prima di scrivere. Va nel registro delle modifiche: si annulla da Notifiche.',
+    fields: [choice.wrap, heading, changes],
+    submit: 'Cambia',
+    run: () =>
+      choice.say(choice.node.value === '' ? 'Scegli l’appartamento.' : '')
+        ? reassign.run(debit, choice.node.value)
+        : undefined,
+    actions: state.actions,
+    onClose,
+  });
+}
+
 /** «Uscite «Tasse» dell'anno»: the debits of the taxpayer and what each is assigned to. */
 function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
   const section = el('section', 'taxes-debits');
@@ -584,6 +640,24 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
         open((onClose) => assignPanel(state, view, debit, onClose), button),
       );
       action.append(button);
+      const { reassign } = state.actions;
+      if (
+        reassign !== undefined &&
+        debit.f24 &&
+        debit.parts.length === 0 &&
+        debit.other === undefined
+      ) {
+        const other = el('button', 'btn-link row-action', 'Cambia appartamento');
+        other.type = 'button';
+        other.setAttribute(
+          'aria-label',
+          `Cambia appartamento: F24 del ${screenDate(debit.date)}, ${formatEuro(debit.amount)}, ${debit.apartment}`,
+        );
+        other.addEventListener('click', () =>
+          open((onClose) => reassignPanel(state, debit, reassign, onClose), other),
+        );
+        action.append(other);
+      }
     }
     tr.append(el('td', '', screenDate(debit.date)), what, money, assigned, action);
     body.append(tr);

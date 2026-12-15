@@ -18,6 +18,8 @@ import {
   estimateSources,
   formatEuro,
   loadAll,
+  previewF24Reassign,
+  reassignF24,
   loadTaxTable,
   readJournal,
   TAX_VOICES,
@@ -27,6 +29,8 @@ import {
 import type {
   Cents,
   EstimateSource,
+  F24Reassign,
+  F24Refusal,
   ISODate,
   LoadedTaxpayerTable,
   Store,
@@ -475,6 +479,79 @@ export async function assignTaxParts(
         text: 'Questa uscita non è più un’uscita «Tasse» da assegnare: la pagina è aggiornata.',
       };
   }
+}
+
+const REASSIGN_REFUSALS: Record<F24Refusal, string> = {
+  'inconsistent-store': BLOCKED,
+  'unknown-f24': 'Questa uscita non è più un F24 confermato: la pagina è aggiornata.',
+  'unknown-apartment': 'Questo appartamento non c’è più: la pagina è aggiornata.',
+  'imu-assigned': 'Questo F24 è su una rata dell’IMU: toglilo prima dalla rata (Notifiche).',
+  'tax-assigned': 'Questo F24 è assegnato a una tassa: togli prima l’assegnazione in «Tasse».',
+  'payable-linked': 'Questo F24 paga una voce di «Scadenze e pagamenti»: toglilo prima da lì.',
+  'recovery-linked': 'Questo F24 è nel recupero dagli inquilini: annulla prima il recupero.',
+};
+
+type Names = ReadonlyMap<string, string>;
+const nameOf = (names: Names, id: string): string => names.get(id) ?? id;
+const to = (name: string): string => (/^[aeiou]/i.test(name) ? `ad ${name}` : `a ${name}`);
+
+/** Who owes whom for a pair, as the balance says it (`second` owes `first` when positive). */
+function owing(names: Names, first: string, second: string, signed: Cents): string {
+  const [a, b] = [nameOf(names, first), nameOf(names, second)];
+  return signed === 0
+    ? `${a} e ${b} sono pari`
+    : signed > 0
+      ? `${b} deve ${formatEuro(signed)} ${to(a)}`
+      : `${a} deve ${formatEuro(-signed as Cents)} ${to(b)}`;
+}
+
+/** What `reassignF24` changes, in the words of the panel: one line for each thing. */
+const changeLines = (changes: F24Reassign, names: Names): string[] => [
+  ...changes.balance.map(
+    (c) =>
+      `Saldo tra conti: ${owing(names, c.first, c.second, c.after)} (prima ${
+        c.before === 0 ? formatEuro(c.before) : owing(names, c.first, c.second, c.before)
+      }).`,
+  ),
+  `L’F24 passa nelle tasse di ${nameOf(names, changes.to)}.`,
+  ...(changes.imuAssignable
+    ? ['Potrà essere assegnato a una rata dell’IMU in «Scadenze e pagamenti».']
+    : []),
+];
+
+/** «Che cosa cambia» of the panel «Cambia appartamento», read from the core; nothing written. */
+export async function previewReassign(
+  io: SettlementIo,
+  input: { transactionId: string; apartmentId: string; names: Names },
+): Promise<{ ok: true; lines: string[] } | { ok: false; text: string }> {
+  const result = await previewF24Reassign(io.store, input);
+  if (result.status === 'refused') return { ok: false, text: REASSIGN_REFUSALS[result.reason] };
+  return {
+    ok: true,
+    lines: result.status === 'preview' ? changeLines(result.changes, input.names) : [],
+  };
+}
+
+/** «Cambia» of the panel: the F24 goes to another apartment, in one operation Notifiche undoes. */
+export async function reassignF24Debit(
+  io: SettlementIo,
+  input: { transactionId: string; apartmentId: string; names: Names },
+): Promise<ActionOutcome> {
+  const result = await reassignF24(
+    io.store,
+    { transactionId: input.transactionId, apartmentId: input.apartmentId },
+    io.profileId,
+    io.clock,
+    io.newId,
+  );
+  const name = nameOf(input.names, input.apartmentId);
+  if (result.status === 'refused') return { ok: false, text: REASSIGN_REFUSALS[result.reason] };
+  if (result.status === 'unchanged') return { ok: true, text: `Questo F24 è già di ${name}.` };
+  return {
+    ok: true,
+    text: `F24 passato ${to(name)}. Si annulla da Notifiche.`,
+    ...undoOf(result),
+  };
 }
 
 /** «Esporta per il commercialista»: the file of `year`, never over an existing one. */

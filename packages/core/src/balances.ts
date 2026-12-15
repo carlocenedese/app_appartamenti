@@ -386,8 +386,13 @@ export async function loadAccountBalances(store: Store): Promise<LoadAccountBala
   if (await writesBlocked(store)) {
     return { status: 'refused', reason: 'inconsistent-store' };
   }
+  return { status: 'computed', ...accountBalances(await loadBalanceInput(store)) };
+}
+
+/** The records `accountBalances` reads (deleted ones included, as the balance does). Read only. */
+export async function loadBalanceInput(store: Store): Promise<BalanceInput> {
   const all = { includeDeleted: true };
-  const balances = accountBalances({
+  return {
     accounts: (await loadAll(store, 'account', AccountSchema, all)).records,
     bills: (await loadAll(store, 'bill', BillSchema, all)).records,
     instalments: (await loadAll(store, 'instalment', InstalmentSchema, all)).records,
@@ -400,6 +405,37 @@ export async function loadAccountBalances(store: Store): Promise<LoadAccountBala
     taxPayments: (await loadAll(store, 'taxPayment', TaxPaymentSchema)).records,
     payables: (await loadAll(store, 'payable', PayableSchema)).records,
     imuToleranceBp: (await loadSettings(store)).imuToleranceBp.value,
-  });
-  return { status: 'computed', ...balances };
+  };
+}
+
+/** What `second` owes `first` (ids by compareText); negative when `first` owes. */
+export interface PairChange {
+  first: string;
+  second: string;
+  before: Cents;
+  after: Cents;
+}
+
+/** #63: the pairs whose signed amount differs between two balances (absent: 0), sorted. */
+export function balanceChanges(before: AccountBalances, after: AccountBalances): PairChange[] {
+  const signed = (b: AccountBalances) =>
+    new Map(
+      b.pairs.map((p) => {
+        const [first, second] = [p.creditorApartmentId, p.debtorApartmentId].sort(compareText) as [
+          string,
+          string,
+        ];
+        return [
+          `${first}\u0000${second}`,
+          { first, second, amount: p.creditorApartmentId === first ? p.amount : -p.amount },
+        ] as const;
+      }),
+    );
+  const [was, now] = [signed(before), signed(after)];
+  return [...new Map([...was, ...now]).entries()]
+    .flatMap(([key, { first, second }]) => {
+      const [b, a] = [was.get(key)?.amount ?? 0, now.get(key)?.amount ?? 0];
+      return b === a ? [] : [{ first, second, before: cents(b), after: cents(a) }];
+    })
+    .sort((x, y) => compareText(x.first, y.first) || compareText(x.second, y.second));
 }

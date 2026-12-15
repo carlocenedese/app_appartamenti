@@ -10,6 +10,8 @@ import {
   copyEstimates,
   exportTaxes,
   loadTaxes,
+  previewReassign,
+  reassignF24Debit,
   saveEstimates,
   taxActions,
   taxYears,
@@ -679,5 +681,95 @@ describe('loadTaxes', () => {
         imu: false,
       }),
     ).toEqual({ ok: false, text: 'La cartella va controllata: per ora non si può scrivere.' });
+  });
+
+  describe('reassigning a confirmed F24 (#63, R540)', () => {
+    const names = new Map([
+      ['a1', 'Appartamento Uno'],
+      ['a2', 'Appartamento Due'],
+    ]);
+    beforeEach(() => {
+      put('account', {
+        id: 'acc-a1',
+        apartmentId: 'a1',
+        label: 'Conto',
+        bankProfileId: 'bp',
+        iban: 'GB82WEST12345698765432',
+      });
+      put('transaction', {
+        id: 't-f24',
+        apartmentId: 'a1',
+        accountId: 'acc-a1',
+        date: '2026-06-16',
+        amount: -60000,
+        description: 'DELEGA F24',
+        statementHash: 's',
+      });
+      put('movementClass', {
+        id: 'mc-t-f24',
+        transactionId: 't-f24',
+        kind: 'tasse',
+        apartmentId: 'a1',
+        f24: true,
+      });
+    });
+    const ask = { transactionId: 't-f24', apartmentId: 'a2', names };
+
+    it('says what changes before, writes it once, and Notifiche takes it back', async () => {
+      expect(await previewReassign(io(), ask)).toEqual({
+        ok: true,
+        lines: [
+          'Saldo tra conti: Appartamento Due deve € 600,00 ad Appartamento Uno (prima € 0,00).',
+          'L’F24 passa nelle tasse di Appartamento Due.',
+        ],
+      });
+      expect((await recentOperations(store)).filter((o) => o.undoable)).toEqual([]);
+      const done = await reassignF24Debit(io(), ask);
+      expect(done).toEqual({
+        ok: true,
+        text: 'F24 passato ad Appartamento Due. Si annulla da Notifiche.',
+        undo: [expect.any(String)],
+      });
+      // Back to the payer: the debt goes, and the rate may take it.
+      expect(await previewReassign(io(), { ...ask, apartmentId: 'a1' })).toEqual({
+        ok: true,
+        lines: [
+          'Saldo tra conti: Appartamento Uno e Appartamento Due sono pari (prima Appartamento Due deve € 600,00 ad Appartamento Uno).',
+          'L’F24 passa nelle tasse di Appartamento Uno.',
+          'Potrà essere assegnato a una rata dell’IMU in «Scadenze e pagamenti».',
+        ],
+      });
+      const [op] = (await recentOperations(store)).filter((o) => o.undoable);
+      expect(await undoAutomatic(store, op?.id ?? '', io())).toBe('undone-change');
+      expect(await previewReassign(io(), ask)).toMatchObject({ ok: true });
+    });
+
+    it('has a sentence for each refusal and for the same apartment', async () => {
+      expect(await previewReassign(io(), { ...ask, apartmentId: 'a1' })).toEqual({
+        ok: true,
+        lines: [],
+      });
+      expect(await reassignF24Debit(io(), { ...ask, apartmentId: 'a1' })).toEqual({
+        ok: true,
+        text: 'Questo F24 è già di Appartamento Uno.',
+      });
+      expect(await previewReassign(io(), { ...ask, transactionId: 'nope' })).toEqual({
+        ok: false,
+        text: 'Questa uscita non è più un F24 confermato: la pagina è aggiornata.',
+      });
+      put('movementClass', {
+        id: 'mc-t-f24',
+        rev: 2,
+        transactionId: 't-f24',
+        kind: 'tasse',
+        apartmentId: 'a1',
+        f24: true,
+        imu: { f24Group: 'g', year: '2026', rateIndex: 1 },
+      });
+      expect(await reassignF24Debit(io(), ask)).toEqual({
+        ok: false,
+        text: 'Questo F24 è su una rata dell’IMU: toglilo prima dalla rata (Notifiche).',
+      });
+    });
   });
 });

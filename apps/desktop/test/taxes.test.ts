@@ -691,6 +691,107 @@ describe('«Tasse e stime» (plan 49)', () => {
     expect(outlet.querySelector('.taxes-debits')).toBeNull();
   });
 
+  describe('«Cambia appartamento» (#63, R540)', () => {
+    const reassign = () => ({
+      preview: vi.fn((_debit: TaxDebit, apartmentId: string) =>
+        Promise.resolve({
+          ok: true as const,
+          lines:
+            apartmentId === 'demo-3'
+              ? [
+                  'Saldo tra conti: Vicolo del Pozzo 7 deve € 300,00 a Via dei Tigli 4 (prima € 0,00).',
+                ]
+              : ['L’F24 passa nelle tasse di Corte degli Olmi 2.'],
+        }),
+      ),
+      run: vi.fn(() => Promise.resolve({ ok: true, text: 'Passato.', undo: ['op-1'] })),
+    });
+    const own = { f24: true, apartmentId: 'demo-1' };
+
+    it('is a second button only on an F24 with no rate and no parts', () => {
+      const part = [{ voce: 'cedolare', year: '2026', amount: 30000 }];
+      withDebits(
+        [
+          debit(own),
+          debit({ ...own, transactionId: 'tx-2', imu: true, f24: false }),
+          debit({ ...own, transactionId: 'tx-3', parts: part }),
+          debit({ ...own, transactionId: 'tx-4', other: 'bollo' }),
+          debit({ transactionId: 'tx-5' }),
+        ],
+        actions({ reassign: reassign() }),
+      );
+      expect(
+        [...outlet.querySelectorAll('.taxes-debits-table tbody tr')].map((tr) =>
+          [...tr.querySelectorAll('button')].map((b) => b.textContent),
+        ),
+      ).toEqual([
+        ['Assegna', 'Cambia appartamento'],
+        ['Dividi'],
+        ['Cambia'],
+        ['Cambia'],
+        ['Assegna'],
+      ]);
+    });
+
+    it('reads «Che cosa cambia» again at each choice, and sends the choice', async () => {
+      const re = reassign();
+      const act = actions({ reassign: re });
+      const one = debit(own);
+      withDebits([one], act);
+      button('Cambia appartamento')?.click();
+      const dialog = outlet.querySelector('[role=dialog]');
+      expect(dialog?.querySelector('h2')?.textContent).toBe(
+        'Cambia appartamento all’F24 del 16/06/2026, € 300,00',
+      );
+      const choice = outlet.querySelector<HTMLSelectElement>('#f24-appartamento');
+      // The apartment it is of is no choice; the others of every taxpayer are.
+      expect([...(choice?.options ?? [])].map((o) => o.value)).toEqual(['', 'demo-2', 'demo-3']);
+      expect(dialog?.textContent).toContain('Che cosa cambia');
+      // Nothing chosen: nothing sent.
+      submit();
+      expect(re.run).not.toHaveBeenCalled();
+      expect(outlet.querySelector('#f24-appartamento-errore')?.textContent).toBe(
+        'Scegli l’appartamento.',
+      );
+      const said = () => outlet.querySelector('.f24-changes')?.textContent;
+      for (const [id, text] of [
+        [
+          'demo-3',
+          'Saldo tra conti: Vicolo del Pozzo 7 deve € 300,00 a Via dei Tigli 4 (prima € 0,00).',
+        ],
+        ['demo-2', 'L’F24 passa nelle tasse di Corte degli Olmi 2.'],
+      ] as const) {
+        if (choice === null) throw new Error('no choice');
+        choice.value = id;
+        choice.dispatchEvent(new Event('change'));
+        await settled();
+        expect(said()).toBe(text);
+      }
+      expect(re.preview).toHaveBeenLastCalledWith(one, 'demo-2');
+      submit();
+      await settled();
+      expect(re.run).toHaveBeenCalledExactlyOnceWith(one, 'demo-2');
+      expect(act.toast).toHaveBeenCalledWith('Passato.', ['op-1']);
+      expect(act.reload).toHaveBeenCalled();
+    });
+
+    it('says a refusal of the preview, and does not send what was refused', async () => {
+      const re = reassign();
+      re.preview.mockResolvedValue({
+        ok: false as never,
+        text: 'Tolto prima dalla rata.',
+      } as never);
+      withDebits([debit(own)], actions({ reassign: re }));
+      button('Cambia appartamento')?.click();
+      const choice = outlet.querySelector<HTMLSelectElement>('#f24-appartamento');
+      if (choice === null) throw new Error('no choice');
+      choice.value = 'demo-2';
+      choice.dispatchEvent(new Event('change'));
+      await settled();
+      expect(outlet.querySelector('.f24-changes')?.textContent).toBe('Tolto prima dalla rata.');
+    });
+  });
+
   it('«Assegna» asks voce and year, proposes nothing, and sends the parts', () => {
     const act = actions();
     const one = debit();

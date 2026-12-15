@@ -10,6 +10,7 @@ import {
   MovementClassSchema,
   TransferSchema,
   accountBalances,
+  balanceChanges,
   lastEven,
   waitingItems,
   inBalance,
@@ -950,5 +951,33 @@ describe('lastEven (#47, D3 = A)', () => {
       lastEven(pairOf(300, [it_('2026-03-01', 500), it_('2026-03-05', -200)])),
     ).toBeUndefined();
     expect(lastEven(pairOf(0, []))).toBeUndefined();
+  });
+});
+
+describe('balanceChanges (#63, R540)', () => {
+  const pair = (creditor: string, debtor: string, amount: number): BalancePair => ({
+    creditorApartmentId: creditor,
+    debtorApartmentId: debtor,
+    amount: cents(amount),
+    items: [],
+  });
+  const of = (...pairs: BalancePair[]) => ({ pairs, toSplit: [], unverified: [], mixedF24: [] });
+
+  it('lists only the pairs that differ, signed as what the second owes the first', () => {
+    const before = of(
+      pair('app-a', 'app-b', 1000), // unchanged
+      pair('app-a', 'app-c', 500), // gone
+      pair('app-b', 'app-c', 300), // changes direction: c owes b 300 -> b owes c 200
+    );
+    const after = of(
+      pair('app-a', 'app-b', 1000),
+      pair('app-c', 'app-b', 200),
+      pair('app-d', 'app-e', 700), // new
+    );
+    expect(balanceChanges(before, after)).toEqual([
+      { first: 'app-a', second: 'app-c', before: 500, after: 0 },
+      { first: 'app-b', second: 'app-c', before: 300, after: -200 },
+      { first: 'app-d', second: 'app-e', before: 0, after: 700 },
+    ]);
   });
 });

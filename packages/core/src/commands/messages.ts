@@ -369,6 +369,7 @@ export const RECONCILE_KINDS: readonly string[] = [
   'transfer.cancel-auto',
   'imu.expected',
   'imu.assign',
+  'f24.reassign',
   'contract.save',
   'contract.rent',
   'apartment.save',

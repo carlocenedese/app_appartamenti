@@ -14,6 +14,9 @@ import {
   loadRentExcesses,
   planIncome,
   planOutgoing,
+  previewF24Reassign,
+  reassignF24,
+  assignImuF24,
   readJournal,
   recordPath,
   recordSchemas,
@@ -1425,5 +1428,191 @@ describe('one undo for a remembered confirmation and the classes of its rule (#4
     expect(undo.summary).not.toContain('Tornano');
     expect(undo.changes).toHaveLength(1);
     expect(await ruleClassesOf(store, 'nessuna')).toEqual([]);
+  });
+});
+
+describe('reassignF24 (#63, R540)', () => {
+  const IBAN_B = 'IT09X0542811101000000000311';
+  const f24 = (id: string, where = 'app-a') => ({
+    ...tx(id, '2026-06-16', -60000, undefined, where),
+    description: 'PAGAMENTO F24 DELEGA 0001',
+  });
+  const cls = (transactionId: string, apartmentId: string, extra = {}) => ({
+    ...base,
+    id: `mc-${transactionId}`,
+    transactionId,
+    kind: 'tasse',
+    apartmentId,
+    f24: true,
+    ...extra,
+  });
+  const imuYear = (apartmentId: string) => ({
+    ...base,
+    id: `imu-${apartmentId}-2026`,
+    apartmentId,
+    year: '2026',
+    f24Group: 'g',
+    rates: [{ index: 1 }],
+  });
+  async function f24Store(confirmedFor = 'app-a', extra = {}) {
+    const store = new MemoryStore();
+    await put(store, 'apartment', [apartment('app-a'), apartment('app-b')]);
+    await put(store, 'account', [account('app-a', APT_A), account('app-b', IBAN_B)]);
+    await put(store, 'imuYear', [imuYear('app-a'), imuYear('app-b')]);
+    await put(store, 'transaction', [f24('f'), f24('free', 'app-b')]);
+    await put(store, 'movementClass', [cls('f', confirmedFor, extra)]);
+    return store;
+  }
+  const input = (apartmentId: string, transactionId = 'f') => ({ transactionId, apartmentId });
+  const reassign = (store: MemoryStore, apartmentId: string, transactionId = 'f') =>
+    reassignF24(store, input(apartmentId, transactionId), 'p1', clock, ids('r'));
+  const pairsOf = async (store: MemoryStore) => {
+    const b = await loadAccountBalances(store);
+    return b.status === 'computed'
+      ? b.pairs.map((p) => [p.creditorApartmentId, p.debtorApartmentId, p.amount])
+      : [];
+  };
+  const classOf = async (store: MemoryStore, id = 'mc-f') =>
+    (await loadAll(store, 'movementClass', MovementClassSchema)).records.find((c) => c.id === id);
+
+  it('shows what changes, writes nothing, then writes the same in one operation', async () => {
+    const store = await f24Store();
+    const before = await snapshot(store);
+    const changes = {
+      from: 'app-a',
+      to: 'app-b',
+      balance: [{ first: 'app-a', second: 'app-b', before: 0, after: 60000 }],
+      imuAssignable: false,
+    };
+    expect(await previewF24Reassign(store, input('app-b'))).toEqual({
+      status: 'preview',
+      changes,
+    });
+    expect(await snapshot(store)).toEqual(before);
+    expect(await reassign(store, 'app-b')).toEqual({
+      status: 'reassigned',
+      operationId: 'r-1',
+      changes,
+    });
+    expect(await classOf(store)).toMatchObject({ kind: 'tasse', f24: true, apartmentId: 'app-b' });
+    expect(await pairsOf(store)).toEqual([['app-a', 'app-b', 60000]]);
+    const ops = (await readJournal(store)).operations;
+    expect(ops).toHaveLength(1);
+    expect(ops[0]).toMatchObject({
+      kind: 'f24.reassign',
+      summary: 'Riassegnato un F24 di € 600,00 del 2026-06-16 da app-a a app-b.',
+    });
+  });
+
+  it('back to the payer: the debt goes, and it can take an IMU rate', async () => {
+    const store = await f24Store('app-b');
+    expect(await pairsOf(store)).toEqual([['app-a', 'app-b', 60000]]);
+    const assignBefore = await assignImuF24(
+      store,
+      { transactionId: 'f', f24Group: 'g', year: '2026', rateIndex: 1 },
+      'p1',
+      clock,
+      ids('x'),
+    );
+    expect(assignBefore).toEqual({ status: 'refused', reason: 'not-imu-candidate' });
+    expect(await previewF24Reassign(store, input('app-a'))).toMatchObject({
+      status: 'preview',
+      changes: {
+        from: 'app-b',
+        to: 'app-a',
+        balance: [{ first: 'app-a', second: 'app-b', before: 60000, after: 0 }],
+        imuAssignable: true,
+      },
+    });
+    await reassign(store, 'app-a');
+    expect(
+      await assignImuF24(
+        store,
+        { transactionId: 'f', f24Group: 'g', year: '2026', rateIndex: 1 },
+        'p1',
+        clock,
+        ids('y'),
+      ),
+    ).toMatchObject({ status: 'assigned' });
+  });
+
+  it('refuses without writing, and says unchanged for the same apartment', async () => {
+    const refused = (reason: string) => ({ status: 'refused', reason });
+    const imuStore = await f24Store('app-a', {
+      imu: { f24Group: 'g', year: '2026', rateIndex: 1 },
+    });
+    const plain = await f24Store();
+    await put(plain, 'taxPayment', [
+      {
+        ...base,
+        id: 'taxp-f',
+        transactionId: 'f',
+        parts: [{ voce: 'cedolare', year: '2026', amount: 60000 }],
+      },
+    ]);
+    const cases: [MemoryStore, string, string, string][] = [
+      [imuStore, 'f', 'app-b', 'imu-assigned'],
+      [plain, 'f', 'app-b', 'tax-assigned'],
+      [plain, 'nothing', 'app-b', 'unknown-f24'],
+      [plain, 'free', 'app-a', 'unknown-f24'],
+      [await f24Store(), 'f', 'app-zz', 'unknown-apartment'],
+    ];
+    for (const [store, transactionId, apartmentId, reason] of cases) {
+      const snap = await snapshot(store);
+      expect([reason, await reassign(store, apartmentId, transactionId)]).toEqual([
+        reason,
+        refused(reason),
+      ]);
+      expect(await previewF24Reassign(store, input(apartmentId, transactionId))).toEqual(
+        refused(reason),
+      );
+      expect(await snapshot(store)).toEqual(snap);
+    }
+    // A class that is no F24.
+    const notF24 = await f24Store('app-a', { f24: undefined });
+    expect(await reassign(notF24, 'app-b')).toEqual(refused('unknown-f24'));
+    const store = await f24Store();
+    const snap = await snapshot(store);
+    expect(await reassign(store, 'app-a')).toEqual({ status: 'unchanged' });
+    expect(await snapshot(store)).toEqual(snap);
+  });
+
+  it('refuses a payable that the movement pays', async () => {
+    const store = await f24Store();
+    await put(store, 'payable', [
+      {
+        ...base,
+        id: 'scad-1',
+        apartmentId: 'app-a',
+        kind: 'altro',
+        expected: 60000,
+        dueDate: '2026-06-16',
+        paid: { transactionId: 'f', date: '2026-06-16' },
+      },
+    ]);
+    expect(await reassign(store, 'app-b')).toEqual({
+      status: 'refused',
+      reason: 'payable-linked',
+    });
+  });
+
+  it('undo puts the apartment back; after an IMU assignment it has dependents', async () => {
+    const store = await f24Store('app-b');
+    await reassign(store, 'app-a');
+    await undoOperation(store, 'r-1', 'p1', clock, ids('u'));
+    expect(await classOf(store)).toMatchObject({ apartmentId: 'app-b' });
+    expect(await pairsOf(store)).toEqual([['app-a', 'app-b', 60000]]);
+
+    await reassignF24(store, input('app-a'), 'p1', clock, ids('s'));
+    await assignImuF24(
+      store,
+      { transactionId: 'f', f24Group: 'g', year: '2026', rateIndex: 1 },
+      'p1',
+      clock,
+      ids('x'),
+    );
+    await expect(undoOperation(store, 's-1', 'p1', clock, ids('v'))).rejects.toThrow(
+      /depend on it/,
+    );
   });
 });

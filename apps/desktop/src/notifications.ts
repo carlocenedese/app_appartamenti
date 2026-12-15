@@ -177,6 +177,7 @@ const BY_HAND = new Set([
   // «IMU dell'anno» (plan 51).
   'imu.expected',
   'imu.assign',
+  'f24.reassign',
   // A «Tasse» debit assigned to cedolare or registro (plan 53).
   'tax.assign',
   ...TENANT_PAYMENT,
