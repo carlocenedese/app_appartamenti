@@ -56,7 +56,11 @@ Se Dropbox non ha sincronizzato, ci sono due versioni dello stesso dato. Robin l
 
 ## Robin dice «Non trovo la cartella di Robin»: cosa faccio?
 
-La cartella non è raggiungibile: il disco è staccato, la cartella è stata spostata, oppure Dropbox è spento o non ha finito di sincronizzare. Controlla e premi «Riprova», oppure «Scegli un'altra cartella». Vedi [Primo avvio](01-primo-avvio.md).
+La cartella non è raggiungibile: il disco è staccato, la cartella è stata spostata, oppure Dropbox è spento o non ha finito di sincronizzare. Controlla e premi «Riprova». Se la cartella è stata spostata, premi «Cerca la cartella spostata» e scegli il suo posto nuovo (vale solo la cartella dello stesso gruppo). Oppure «Scegli un'altra cartella». Vedi [Primo avvio](01-primo-avvio.md).
+
+## Ho appartamenti in due cartelle condivise con persone diverse: come faccio?
+
+Robin apre un gruppo alla volta, ma ne ricorda quanti vuoi. In Impostazioni, «Cartella e utenti», premi «Aggiungi cartella» e segui i passi di «Apri una cartella di Robin». Poi passi da un gruppo all'altro con il selettore «Gruppo» sotto il marchio nella barra laterale (c'è con due o più gruppi e non con la barra a icone), oppure con «Apri» in Impostazioni. Ogni gruppo ha i suoi dati: Home, Tasse e stime e Saldo tra conti non si sommano tra gruppi. Vedi [Primo avvio](01-primo-avvio.md) e [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md).
 
 ## Come chiudo il conguaglio?
 
