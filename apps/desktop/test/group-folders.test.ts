@@ -217,6 +217,10 @@ describe('refusalText', () => {
     expect(refusalText({ kind: 'no-group' }, 'A', 'move')).toBe(
       'Questa cartella non contiene un gruppo di Robin. Scegli la cartella spostata di «A».',
     );
+    // No entry, so no name (a settings file of before): a sentence without «».
+    expect(refusalText({ kind: 'no-group' }, '', 'move')).toBe(
+      'Questa cartella non contiene un gruppo di Robin. Scegli la cartella spostata del gruppo.',
+    );
     expect(refusalText({ kind: 'unreadable' }, 'A', 'move')).toBe(NOT_REACHED);
     expect(refusalText({ kind: 'too-broad' }, 'A', 'move')).toBe(TOO_BROAD);
     expect(refusalText({ kind: 'listed', name: 'B' }, 'A', 'move')).toBe(

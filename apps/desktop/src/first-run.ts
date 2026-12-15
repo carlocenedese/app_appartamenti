@@ -103,7 +103,7 @@ export interface FirstRunInput<S extends Store = Store> {
 const APP = { version: CORE_VERSION, schemaVersion: DATA_FORMAT };
 const NO_FOLDER = 'Scegli la cartella del gruppo.';
 const NOT_FOUND = 'Non trovo la cartella di Robin';
-const NOT_SAVED = 'Non è stato possibile salvare. Riprova.';
+const NOT_SAVED = 'Non è stato possibile salvare. Riprova tra poco.';
 const NO_PICKER = 'Non è stato possibile aprire la scelta della cartella.';
 
 /** `schedule` on the clock of the window. */
@@ -414,6 +414,12 @@ export function renderFirstRun<S extends Store>(
       groups: next.groups,
       setupStep: next.setupStep,
     });
+  /** `saveNext`, false when the file does not write. */
+  const saved = (next: MachineSettings): Promise<boolean> =>
+    saveNext(next).then(
+      () => true,
+      () => false,
+    );
   /** Settings saved, then the folder opens in place (no reload): the way back is the new folder. */
   function reopen(folder: string): void {
     recovery = () => open(folder, '', true);
@@ -442,8 +448,9 @@ export function renderFirstRun<S extends Store>(
     const attempt = (b: HTMLButtonElement, work: () => Promise<string | undefined>): void => {
       b.disabled = true;
       problem.textContent = '';
+      // Each step says its own failure; nothing else throws, and the button comes back anyway.
       work()
-        .catch(() => NOT_SAVED)
+        .catch(() => '')
         .then((said) => {
           if (said === undefined) return;
           problem.textContent = said;
@@ -458,7 +465,8 @@ export function renderFirstRun<S extends Store>(
     if (title === NOT_FOUND) {
       const search = action('Cerca la cartella spostata', () =>
         attempt(search, async () => {
-          const picked = await input.pickFolder();
+          const picked = await input.pickFolder().catch(() => undefined);
+          if (picked === undefined) return NO_PICKER;
           if (picked === null) return '';
           const check = await checkGroupFolder(
             input.openStore,
@@ -471,8 +479,7 @@ export function renderFirstRun<S extends Store>(
             return undefined;
           }
           if (check.kind !== 'same') return refusalText(check, entry?.name ?? '', 'move');
-          const now = await load();
-          await saveNext(relocateGroup(now, folder, picked));
+          if (!(await saved(relocateGroup(await load(), folder, picked)))) return NOT_SAVED;
           reopen(picked);
           return undefined;
         }),
@@ -488,11 +495,11 @@ export function renderFirstRun<S extends Store>(
             { workspaceId: g.workspaceId },
             [],
           );
-          if (check.kind !== 'same')
-            return check.kind === 'found' ? NOT_SAVED : refusalText(check, g.name, 'open');
+          // `found` comes only without a workspaceId, which an entry always has: not reached.
+          if (check.kind === 'found') return refusalText({ kind: 'unreadable' }, g.name, 'open');
+          if (check.kind !== 'same') return refusalText(check, g.name, 'open');
           const next = switchGroup(await load(), g.folder);
-          if (next === undefined) return NOT_SAVED;
-          await saveNext(next);
+          if (next === undefined || !(await saved(next))) return NOT_SAVED;
           reopen(g.folder);
           return undefined;
         }),

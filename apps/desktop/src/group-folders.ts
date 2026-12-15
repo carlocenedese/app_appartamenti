@@ -110,7 +110,7 @@ export async function checkGroupFolder(
   }
 }
 
-/** Why `check` is refused, for the group named `name`; `open`: said by «Apri». */
+/** Why `check` is refused, for the group named `name` (`''`: no entry); `open`: said by «Apri». */
 export function refusalText(
   check: Exclude<FolderCheck, { kind: 'same' | 'found' }>,
   name: string,
@@ -127,7 +127,7 @@ export function refusalText(
         : `Nella cartella di «${name}» adesso c'è un altro gruppo («${check.name}»): usa «Cambia posizione».`;
     case 'no-group':
       return mode === 'move'
-        ? `Questa cartella non contiene un gruppo di Robin. Scegli la cartella spostata di «${name}».`
+        ? `Questa cartella non contiene un gruppo di Robin. Scegli la cartella spostata ${name === '' ? 'del gruppo' : `di «${name}»`}.`
         : reach(name);
     case 'unreadable':
       return mode === 'move' ? NOT_REACHED : reach(name);
