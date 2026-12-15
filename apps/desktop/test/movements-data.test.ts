@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MovementClassSchema,
   MovementRuleSchema,
+  commitChange,
   PayerSchema,
   PaymentSchema,
   loadAccountBalances,
@@ -16,11 +17,15 @@ import {
 import type { Cents, ISODate } from '@bollette/core';
 
 // Pass-through by default; one test gives the core's answer to see that the data layer keeps it.
-const { confirmTenantOutgoing } = vi.hoisted(() => ({ confirmTenantOutgoing: vi.fn() }));
+const { confirmTenantOutgoing, undoByHand } = vi.hoisted(() => ({
+  confirmTenantOutgoing: vi.fn(),
+  undoByHand: vi.fn(),
+}));
 vi.mock('@bollette/core', async (importOriginal) => {
   const core = await importOriginal<typeof import('@bollette/core')>();
   confirmTenantOutgoing.mockImplementation(core.confirmTenantOutgoing);
-  return { ...core, confirmTenantOutgoing };
+  undoByHand.mockImplementation(core.undoByHand);
+  return { ...core, confirmTenantOutgoing, undoByHand };
 });
 import {
   autoReconcile,
@@ -34,12 +39,14 @@ import {
   loadMovementsPage,
   monthsFor,
   reconcileMessage,
+  rejectBill,
   settlementMessage,
 } from '../src/movements-data';
 import {
   changeTransferPurpose,
   recentOperations,
   undoAutomatic,
+  undoText,
   undoWrote,
 } from '../src/notifications';
 import { TauriStore } from '../src/tauri-store';
@@ -567,7 +574,8 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
           fromAccountId,
           toAccountId,
           amount: amount as Cents,
-          date: '2026-11-17' as ISODate,
+          // More than 5 days off: within them it takes the movement (#43).
+          date: '2026-11-10' as ISODate,
           purpose: 'saldo',
         },
         'u-1',
@@ -585,14 +593,14 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
         fromAccountId: 'acc-2',
         toAccountId: 'acc-1',
         amount: 36200 as Cents,
-        date: '2026-11-16' as ISODate,
+        date: '2026-11-10' as ISODate,
         purpose: 'altro',
       },
       'u-1',
       io().clock,
       io().newId,
     );
-    expect((await giro()).proposal.manual).toEqual(['2026-11-17']);
+    expect((await giro()).proposal.manual).toEqual(['2026-11-10']);
   });
 
   it('refuses a proposal that changed since the page was drawn', async () => {
@@ -830,7 +838,7 @@ describe('an outgoing to classify (plan 48)', () => {
     ).toEqual([['apt-2', 'apt-1', 12000]]);
   });
 
-  it('an F24 of its own apartment waits to be split; of another it counts in full', async () => {
+  it('an F24 of its own apartment is no item to clear (#46); of another it counts in full', async () => {
     await debit('tx-f24', '2026-06-16', -80000, FIRM);
     // Whatever kind and «ricorda» the panel held: an F24 is `tasse`, and leaves no rule.
     expect(
@@ -842,7 +850,7 @@ describe('an outgoing to classify (plan 48)', () => {
       }),
     ).toEqual({ status: 'done', undo: [expect.any(String)] });
     const own = await balances();
-    expect([own.pairs, own.toSplit.map((t) => t.transactionId)]).toEqual([[], ['tx-out']]);
+    expect([own.pairs, own.toSplit.map((t) => t.transactionId)]).toEqual([[], []]);
     expect(
       await confirmExpense(io(), await expense('tx-f24'), {
         kind: 'tasse',
@@ -941,7 +949,31 @@ describe('an outgoing to classify (plan 48)', () => {
     expect(await undoAutomatic(store, confirmed.id, who())).toBe('refused-class-recovery');
   });
 
-  it('a classification whose rule worked since is taken back only after what the rule wrote', async () => {
+  it('a classification whose rule worked since is taken back with what the rule wrote, in one click (#41)', async () => {
+    await debit('tx-firm', '2026-11-13', -12000, FIRM);
+    await confirmExpense(io(), await expense('tx-firm'), {
+      kind: 'altro',
+      apartmentId: 'apt-2',
+      rememberRule: true,
+      f24: false,
+    });
+    const [confirmed] = (await recentOperations(store)).filter((o) => o.undoable);
+    await debit('tx-firm-2', '2026-11-20', -3000, FIRM);
+    await debit('tx-firm-3', '2026-11-21', -3100, FIRM);
+    await autoReconcile(io());
+    if (confirmed === undefined) throw new Error('no operations');
+    const said = await undoAutomatic(store, confirmed.id, who());
+    expect(said).toBe('undone-class-rule-2');
+    expect(undoWrote(said)).toBe(true);
+    expect(undoText(said)).toContain('Tornano da classificare anche le 2 uscite');
+    expect(await undoAutomatic(store, confirmed.id, who())).toBe('refused-class-change');
+    expect((await loadAll(store, 'movementRule', MovementRuleSchema)).records).toEqual([]);
+    expect((await loadAll(store, 'movementClass', MovementClassSchema)).records).toEqual([]);
+    expect((await expense('tx-firm-2')).proposal.reason).toBe('new-counterparty');
+    expect((await balances()).pairs).toEqual([]);
+  });
+
+  it('a rule class changed by hand since holds the confirmation: the text points at that change (final review I1)', async () => {
     await debit('tx-firm', '2026-11-13', -12000, FIRM);
     await confirmExpense(io(), await expense('tx-firm'), {
       kind: 'altro',
@@ -952,16 +984,41 @@ describe('an outgoing to classify (plan 48)', () => {
     const [confirmed] = (await recentOperations(store)).filter((o) => o.undoable);
     await debit('tx-firm-2', '2026-11-20', -3000, FIRM);
     await autoReconcile(io());
-    const run = (await recentOperations(store)).find((o) => o.automatic && o.undoable);
-    if (confirmed === undefined || run === undefined) throw new Error('no operations');
-    // The class Robin wrote points at the rule: the core holds the confirmation.
-    expect(await undoAutomatic(store, confirmed.id, who())).toBe('refused-class');
-    expect(undoWrote('refused-class')).toBe(false);
-    expect(await undoAutomatic(store, run.id, who())).toBe('undone-run');
-    expect(await undoAutomatic(store, confirmed.id, who())).toBe('undone-class');
-    expect(await undoAutomatic(store, confirmed.id, who())).toBe('refused-class-change');
-    expect((await loadAll(store, 'movementRule', MovementRuleSchema)).records).toEqual([]);
-    expect((await balances()).pairs).toEqual([]);
+    const cls = (await loadAll(store, 'movementClass', MovementClassSchema)).records.find(
+      (c) => c.transactionId === 'tx-firm-2',
+    );
+    if (confirmed === undefined || cls === undefined) throw new Error('no data');
+    const path = recordPath('movementClass', cls.id);
+    await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'f24.reassign',
+        summary: 'x',
+        changes: [{ path, before: cls, after: { ...cls, apartmentId: 'apt-1', rev: cls.rev + 1 } }],
+      },
+      io().clock,
+      io().newId,
+    );
+    const said = await undoAutomatic(store, confirmed.id, who());
+    expect(said).toBe('refused-class');
+    expect(undoText(said)).toBe(
+      'Non si può annullare: un’uscita che Robin aveva classificato con la regola ricordata qui è stata cambiata dopo (per esempio con «Cambia appartamento»). Annulla prima quella modifica da Notifiche, poi riprova.',
+    );
+  });
+
+  it('a confirmation or a rejection whose undo would change a closed period says so (final review M2)', async () => {
+    await debit('tx-firm', '2026-11-13', -12000, FIRM);
+    await confirmExpense(io(), await expense('tx-firm'), {
+      kind: 'altro',
+      apartmentId: 'apt-2',
+      rememberRule: true,
+      f24: false,
+    });
+    const [confirmed] = (await recentOperations(store)).filter((o) => o.undoable);
+    if (confirmed === undefined) throw new Error('no operation');
+    undoByHand.mockResolvedValueOnce({ status: 'refused', reason: 'closed-period' });
+    expect(await undoAutomatic(store, confirmed.id, who())).toBe('refused-closed');
   });
 
   describe('paid to a tenant (plan 54)', () => {
@@ -1277,6 +1334,50 @@ describe('an outgoing to classify (plan 48)', () => {
       dry.outgoing.proposals.map((p) => p.transactionId),
     ]).toEqual([['tx-luce'], ['tx-luce', 'tx-out']]);
     expect((await rowOf('tx-luce'))?.proposal.kind).toBe('match');
+  });
+
+  it('«Non è questa bolletta» frees the movement, and «Annulla» proposes the bill again (#39)', async () => {
+    await put('bill', {
+      id: 'b-1',
+      apartmentId: 'apt-1',
+      category: 'elettricita',
+      supplier: 'Fornitore Luce',
+      periodStart: '2026-10-01',
+      periodEnd: '2026-10-31',
+      dueDate: '2026-11-10',
+      amount: 5000,
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+      fileHash: 'hash-b-1',
+      filePath: 'Appartamento Uno/Bollette/b-1.pdf',
+    });
+    await debit('tx-luce', '2026-11-10', -5000, { description: 'ADDEBITO GENERICO' });
+    const row = await rowOf('tx-luce');
+    if (row === undefined) throw new Error('no row');
+    expect(row.proposal.kind).toBe('match');
+    const done = await rejectBill(io(), row);
+    expect(done).toEqual({
+      ok: true,
+      text: 'Bolletta Fornitore Luce · ottobre 2026 non sarà più proposta per questo movimento.',
+      undo: [expect.any(String)],
+    });
+    expect((await rowOf('tx-luce'))?.proposal.kind).toBe('outgoing');
+    // Not a proposal any more: the same row again is refused, nothing written.
+    expect(await rejectBill(io(), row)).toMatchObject({ ok: false });
+    const [rejected] = (await recentOperations(store)).filter((o) => o.undoable);
+    expect(rejected?.id).toBe(done.undo?.[0]);
+    // Final review M2: a closed period is said, not a bare failure.
+    undoByHand.mockResolvedValueOnce({ status: 'refused', reason: 'closed-period' });
+    expect(await undoAutomatic(store, rejected?.id ?? '', who())).toBe('refused-closed');
+    expect(await undoAutomatic(store, rejected?.id ?? '', who())).toBe('undone-reject');
+    expect((await rowOf('tx-luce'))?.proposal).toMatchObject({
+      kind: 'match',
+      reason: 'no-supplier',
+    });
+    // A row that is not a bill proposal is not rejected.
+    const other = await rowOf('tx-out');
+    if (other === undefined) throw new Error('no row');
+    expect(await rejectBill(io(), other)).toMatchObject({ ok: false });
   });
 
   it('an automatic one something depends on is not taken back', async () => {

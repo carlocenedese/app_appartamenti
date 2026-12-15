@@ -26,6 +26,14 @@ Robin abbina da solo solo ciò che è sicuro. Se per esempio il pagante non l'ha
 
 Spunta la riga in «Da rivedere · Movimenti», scegli il «Motivo» (per esempio «Privato» o «Doppione») e premi «Escludi con motivo». Se ti sei sbagliato, premi «Annulla» nel messaggio oppure usa «Riporta in Da rivedere» aprendo il movimento da Cerca. Vedi [Riconciliazione](06-riconciliazione.md).
 
+## Robin mi propone la bolletta sbagliata: cosa faccio?
+
+Nella riga del movimento in «Da rivedere · Movimenti» premi «Non è questa bolletta». Quella bolletta non sarà più proposta per quel movimento, che torna in «Da classificare». Se ti sei sbagliato, «Annulla» nel messaggio. Vedi [Riconciliazione](06-riconciliazione.md).
+
+## Ho registrato a mano una restituzione e poi è arrivato l'estratto: conta due volte?
+
+No. Se il bonifico è tra gli stessi conti, nello stesso verso, dello stesso importo e a non più di 5 giorni dalla data che hai scritto, Robin lo collega da solo alla tua restituzione e il denaro conta una volta. Vedi [Uscite e giroconti](07-uscite-e-giroconti.md).
+
 ## Come annullo qualcosa che ho fatto per errore?
 
 Subito dopo l'azione premi «Annulla» nel messaggio in basso. Più tardi apri «Notifiche» e premi «Annulla» sulla riga giusta: vale anche per ciò che Robin ha fatto da solo. Robin non cancella mai niente dal disco. Vedi [Annullare e riparare](13-annullare-e-riparare.md).

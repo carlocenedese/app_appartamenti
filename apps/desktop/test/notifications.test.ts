@@ -98,12 +98,18 @@ describe('renderNotifications', () => {
     expect(toast).toHaveBeenCalledWith(
       'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
     );
+    render([op({ undoable: true })], Promise.resolve('undone-class-rule-2'));
+    undoButton()?.click();
+    await flush();
+    expect(toast).toHaveBeenLastCalledWith(
+      'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima. Tornano da classificare anche le 2 uscite che Robin aveva classificato con questa regola.',
+    );
     render([op({ undoable: true })], Promise.resolve('refused-class'));
     undoButton()?.click();
     await flush();
     // The way out, and what it costs.
     expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
-      'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
+      'Non si può annullare: un’uscita che Robin aveva classificato con la regola ricordata qui è stata cambiata dopo (per esempio con «Cambia appartamento»). Annulla prima quella modifica da Notifiche, poi riprova.',
     );
     outlet.remove();
   });

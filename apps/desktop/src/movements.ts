@@ -62,6 +62,10 @@ export interface MovementsInput {
     input: { tenantId: string; chosen: readonly YearMonth[]; rememberPayer: boolean },
   ) => Promise<ConfirmResult>;
   onConfirmBill: (row: MovementRow) => Promise<ConfirmResult>;
+  /** «Non è questa bolletta» (#39): the proposed bill is set aside; `text` is the toast or the reason. */
+  onRejectBill: (
+    row: MovementRow,
+  ) => Promise<{ ok: boolean; text: string; undo?: readonly string[] }>;
   /** A transfer between two accounts, with the purpose the person chose (plan 47). */
   onConfirmTransfer: (
     row: MovementRow,
@@ -477,6 +481,32 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         );
       });
       if (canMatch) action.append(match);
+      // «Non è questa bolletta» (#39): on every proposal, also when «Abbina» is not offered.
+      const reject = el('button', 'btn btn-small btn-secondary', 'Non è questa bolletta');
+      reject.type = 'button';
+      reject.setAttribute('aria-label', `Non è questa bolletta: ${p.what}`);
+      reject.addEventListener('click', () => {
+        reject.disabled = true;
+        problem.textContent = '';
+        input.onRejectBill(row).then(
+          (result) => {
+            if (result.ok) {
+              told(input.toast, result.text, result.undo);
+              input.onDone();
+            } else {
+              reject.disabled = false;
+              reject.focus();
+              problem.textContent = result.text;
+            }
+          },
+          () => {
+            reject.disabled = false;
+            reject.focus();
+            problem.textContent = 'Non è stato possibile salvare. Riprova tra poco.';
+          },
+        );
+      });
+      action.append(reject);
     } else if (p.kind === 'transfer') {
       proposal.append(
         status('Da confermare'),
@@ -724,7 +754,7 @@ function openExpense(
   const remember = p.canRemember
     ? checkRow(
         'spesa-ricorda',
-        `Ricorda questa controparte: le altre ${incoming ? 'entrate' : 'uscite'} uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Si annullano da Notifiche, tutte quelle di un’apertura insieme, anche di altre controparti: poi si classificano a mano.${
+        `Ricorda questa controparte: le altre ${incoming ? 'entrate' : 'uscite'} uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Annullando da Notifiche questa classificazione, tornano da classificare anche quelle.${
           // A rule may already be there (one cancelled, or several in conflict): a different one
           // is closed by the new one, which then starts on this movement.
           p.reason === 'rule-conflict' || p.reason === 'undone'

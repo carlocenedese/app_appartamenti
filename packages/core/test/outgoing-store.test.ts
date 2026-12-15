@@ -4,17 +4,27 @@ import {
   MovementRuleSchema,
   PaymentSchema,
   cancelAutomaticClass,
+  commitChange,
   confirmOutgoing,
   confirmTenantOutgoing,
+  dependentsOf,
   excludeMovement,
+  loadAccountBalances,
   loadAll,
   loadRentExcesses,
   planIncome,
+  planOutgoing,
+  previewF24Reassign,
+  reassignF24,
+  assignImuF24,
   readJournal,
   recordPath,
   recordSchemas,
   runOutgoing,
+  ruleClassesOf,
   runReconciliation,
+  undoBlockedBy,
+  undoDependents,
   undoOperation,
 } from '../src/index';
 import type { OutgoingKind, RecordKind } from '../src/index';
@@ -899,6 +909,29 @@ describe('F24 (plan 3c, task 7, decision 5, question 5)', () => {
     expect(cls).not.toHaveProperty('f24');
   });
 
+  it('an F24 confirmed for its own apartment is no item to clear; the undo makes it a proposal again (#46)', async () => {
+    const store = await f24Store('^PAGAMENTO F24\\b');
+    const own = await confirmOutgoing(
+      store,
+      {
+        proposalId: 'p-f24-f',
+        kind: 'tasse',
+        apartmentId: 'app-a',
+        rememberRule: false,
+        f24: true,
+      },
+      'p1',
+      clock,
+      ids('c'),
+    );
+    expect(own).toMatchObject({ status: 'confirmed', classId: 'mc-f' });
+    expect(await loadAccountBalances(store)).toMatchObject({ status: 'computed', toSplit: [] });
+    await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    expect((await classes(store)).map((c) => c.deleted)).toEqual([true]);
+    expect((await run(store, 'r2')).proposals).toMatchObject([{ id: 'p-f24-f' }]);
+    expect(await loadAccountBalances(store)).toMatchObject({ status: 'computed', toSplit: [] });
+  });
+
   it('an undone movement recognised later as an F24 is a p-f24- proposal', async () => {
     const store = await f24Store();
     await put(store, 'movementRule', [
@@ -1239,4 +1272,372 @@ describe('uscite verso gli inquilini (plan 3c, task 8, question 9)', () => {
     await diverge(store, 'x');
     return store;
   }
+});
+
+describe('one undo for a remembered confirmation and the classes of its rule (#41, R535)', () => {
+  const OTHER = TENANT;
+  const other = { name: 'Altro Fornitore Inventato', iban: OTHER };
+  const otherRule = {
+    ...base,
+    id: 'rule-other',
+    direction: 'out',
+    accountId: 'acc-app-a',
+    key: `iban:${OTHER}`,
+    kind: 'utenze',
+    apartmentId: 'app-a',
+    validFrom: '2027-01-01',
+  };
+  /** t1 confirmed with «Ricorda» (c-1); one run (r-1) classifies t2, t3 (rule-t1) and t9 (rule-other). */
+  async function remembered(remember = true) {
+    const store = await storeWith(tx('t1', '2027-02-10', -4000, supplier));
+    await put(store, 'movementRule', [otherRule]);
+    await confirm(store, 'p-uscita-t1', 'altro', { rememberRule: remember });
+    await put(store, 'transaction', [
+      tx('t2', '2027-03-10', -4100, supplier),
+      tx('t3', '2027-04-10', -4200, supplier),
+      tx('t9', '2027-03-12', -900, other),
+    ]);
+    await run(store, 'r');
+    return store;
+  }
+  const liveIds = async (store: MemoryStore) =>
+    (await loadAll(store, 'movementClass', MovementClassSchema)).records.map((c) => c.id);
+
+  it('ruleClassesOf, undoBlockedBy and undoDependents: the classes of the rule only, not blockers', async () => {
+    const store = await remembered();
+    expect((await ruleClassesOf(store, 'c-1')).map((c) => c.id)).toEqual(['mc-t2', 'mc-t3']);
+    expect(await undoBlockedBy(store, 'c-1')).toEqual([]);
+    expect(await undoDependents(store, 'c-1')).toEqual([]);
+    expect(await ruleClassesOf(store, 'r-1')).toEqual([]);
+  });
+
+  it('one undo takes back the confirmation, the rule and its classes; mc-t9 stays', async () => {
+    const store = await remembered();
+    const undo = await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    expect(undo.changes.map((c) => c.path.split('/').at(-1)).sort()).toEqual([
+      'mc-t1.json',
+      'mc-t2.json',
+      'mc-t3.json',
+      'rule-t1.json',
+    ]);
+    expect(undo.summary).toMatch(/ Tornano da classificare 2 uscite della sua regola\.$/);
+    expect(await liveIds(store)).toEqual(['mc-t9']);
+    const plan = await planOutgoing(store);
+    expect(plan.proposals.map((p) => [p.id, p.reason])).toEqual([
+      ['p-uscita-t1', 'new-counterparty'],
+      ['p-uscita-t2', 'new-counterparty'],
+      ['p-uscita-t3', 'new-counterparty'],
+    ]);
+    expect(await run(store, 'again')).toMatchObject({ written: 0 });
+  });
+
+  it('the undo of the undo puts all of them back', async () => {
+    const store = await remembered();
+    const undo = await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    await undoOperation(store, undo.id, 'p1', clock, ids('v'));
+    expect(await liveIds(store)).toEqual(['mc-t1', 'mc-t2', 'mc-t3', 'mc-t9']);
+  });
+
+  it('afterwards the run is still undone by itself: the undo is no dependent of it', async () => {
+    const store = await remembered();
+    await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    expect(await dependentsOf(store, 'r-1')).toEqual([]);
+    await undoOperation(store, 'r-1', 'p1', clock, ids('w'));
+    expect(await liveIds(store)).toEqual([]);
+  });
+
+  it('a rule closed by the confirmation is back as it was in the same undo', async () => {
+    const store = await storeWith(
+      tx('x', '2027-02-10', -4000, supplier),
+      tx('w', '2027-03-10', -4000, supplier),
+    );
+    await confirm(store, 'p-uscita-x', 'altro');
+    await run(store, 'a');
+    await cancelAutomaticClass(store, 'w', 'p1', clock, ids('k'));
+    await confirm(store, 'p-uscita-w', 'utenze', {}, 'h');
+    expect((await rules(store)).find((r) => r.id === 'rule-x')?.validTo).toBe('2027-03-09');
+    const undo = await undoOperation(store, 'h-1', 'p1', clock, ids('u'));
+    expect(undo.summary).not.toContain('Tornano');
+    const back = (await rules(store)).find((r) => r.id === 'rule-x');
+    expect(back?.validTo).toBeUndefined();
+  });
+
+  it('a voice paid by the movement of mc-t2 blocks all, with its id; a tax payment on t3 too', async () => {
+    const store = await remembered();
+    await put(store, 'payable', [
+      {
+        ...base,
+        id: 'scad-1',
+        apartmentId: 'app-a',
+        kind: 'registro',
+        dueDate: '2027-03-15',
+        paid: { date: '2027-03-10', transactionId: 't2' },
+      },
+    ]);
+    expect(await undoBlockedBy(store, 'c-1')).toEqual(['scad-1']);
+    const store2 = await remembered();
+    await put(store2, 'taxPayment', [
+      {
+        ...base,
+        id: 'taxp-t3',
+        transactionId: 't3',
+        parts: [{ voce: 'registro', year: '2027', amount: 4200 }],
+      },
+    ]);
+    expect(await undoBlockedBy(store2, 'c-1')).toEqual(['taxp-t3']);
+  });
+
+  it('a rule class changed by hand after the run is not taken and still blocks', async () => {
+    const store = await remembered();
+    const cls = (await classes(store)).find((c) => c.id === 'mc-t2');
+    await commitChange(
+      store,
+      {
+        profileId: 'p1',
+        kind: 'x',
+        summary: 'Cambiata a mano.',
+        changes: [
+          {
+            path: recordPath('movementClass', 'mc-t2'),
+            before: cls,
+            after: { ...cls, kind: 'tasse' },
+          },
+        ],
+      },
+      clock,
+      ids('h'),
+    );
+    expect((await ruleClassesOf(store, 'c-1')).map((c) => c.id)).toEqual(['mc-t3']);
+    expect(await undoBlockedBy(store, 'c-1')).toEqual(['mc-t2']);
+  });
+
+  it('a class cancelled by itself is not taken again and stays cancelled', async () => {
+    const store = await remembered();
+    await cancelAutomaticClass(store, 't2', 'p1', clock, ids('k'));
+    expect((await ruleClassesOf(store, 'c-1')).map((c) => c.id)).toEqual(['mc-t3']);
+    const undo = await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    expect(undo.summary).toContain('Torna da classificare 1 uscita della sua regola');
+    expect(undo.changes.map((c) => c.path.split('/').at(-1))).not.toContain('mc-t2.json');
+    expect((await classes(store)).find((c) => c.id === 'mc-t2')?.deleted).toBe(true);
+  });
+
+  it('without «Ricorda» nothing changes; another kind of operation neither', async () => {
+    const store = await remembered(false);
+    expect(await ruleClassesOf(store, 'c-1')).toEqual([]);
+    const undo = await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    expect(undo.summary).not.toContain('Tornano');
+    expect(undo.changes).toHaveLength(1);
+    expect(await ruleClassesOf(store, 'nessuna')).toEqual([]);
+  });
+});
+
+describe('reassignF24 (#63, R540)', () => {
+  const IBAN_B = 'IT09X0542811101000000000311';
+  const f24 = (id: string, where = 'app-a') => ({
+    ...tx(id, '2026-06-16', -60000, undefined, where),
+    description: 'PAGAMENTO F24 DELEGA 0001',
+  });
+  const cls = (transactionId: string, apartmentId: string, extra = {}) => ({
+    ...base,
+    id: `mc-${transactionId}`,
+    transactionId,
+    kind: 'tasse',
+    apartmentId,
+    f24: true,
+    ...extra,
+  });
+  const imuYear = (apartmentId: string) => ({
+    ...base,
+    id: `imu-${apartmentId}-2026`,
+    apartmentId,
+    year: '2026',
+    f24Group: 'g',
+    rates: [{ index: 1 }],
+  });
+  async function f24Store(confirmedFor = 'app-a', extra = {}) {
+    const store = new MemoryStore();
+    await put(store, 'apartment', [
+      { ...apartment('app-a'), name: 'Appartamento A' },
+      { ...apartment('app-b'), name: 'Appartamento B' },
+    ]);
+    await put(store, 'account', [account('app-a', APT_A), account('app-b', IBAN_B)]);
+    await put(store, 'imuYear', [imuYear('app-a'), imuYear('app-b')]);
+    await put(store, 'transaction', [f24('f'), f24('free', 'app-b')]);
+    await put(store, 'movementClass', [cls('f', confirmedFor, extra)]);
+    return store;
+  }
+  const input = (apartmentId: string, transactionId = 'f') => ({ transactionId, apartmentId });
+  const reassign = (store: MemoryStore, apartmentId: string, transactionId = 'f') =>
+    reassignF24(store, input(apartmentId, transactionId), 'p1', clock, ids('r'));
+  const pairsOf = async (store: MemoryStore) => {
+    const b = await loadAccountBalances(store);
+    return b.status === 'computed'
+      ? b.pairs.map((p) => [p.creditorApartmentId, p.debtorApartmentId, p.amount])
+      : [];
+  };
+  const classOf = async (store: MemoryStore, id = 'mc-f') =>
+    (await loadAll(store, 'movementClass', MovementClassSchema)).records.find((c) => c.id === id);
+
+  it('shows what changes, writes nothing, then writes the same in one operation', async () => {
+    const store = await f24Store();
+    const before = await snapshot(store);
+    const changes = {
+      from: 'app-a',
+      to: 'app-b',
+      balance: [{ first: 'app-a', second: 'app-b', before: 0, after: 60000 }],
+      imuAssignable: false,
+    };
+    expect(await previewF24Reassign(store, input('app-b'))).toEqual({
+      status: 'preview',
+      changes,
+    });
+    expect(await snapshot(store)).toEqual(before);
+    expect(await reassign(store, 'app-b')).toEqual({
+      status: 'reassigned',
+      operationId: 'r-1',
+      changes,
+    });
+    expect(await classOf(store)).toMatchObject({ kind: 'tasse', f24: true, apartmentId: 'app-b' });
+    expect(await pairsOf(store)).toEqual([['app-a', 'app-b', 60000]]);
+    const ops = (await readJournal(store)).operations;
+    expect(ops).toHaveLength(1);
+    expect(ops[0]).toMatchObject({
+      kind: 'f24.reassign',
+      summary: 'Riassegnato un F24 di € 600,00 del 2026-06-16 da Appartamento A a Appartamento B.',
+    });
+  });
+
+  it('back to the payer: the debt goes, and it can take an IMU rate', async () => {
+    const store = await f24Store('app-b');
+    expect(await pairsOf(store)).toEqual([['app-a', 'app-b', 60000]]);
+    const assignBefore = await assignImuF24(
+      store,
+      { transactionId: 'f', f24Group: 'g', year: '2026', rateIndex: 1 },
+      'p1',
+      clock,
+      ids('x'),
+    );
+    expect(assignBefore).toEqual({ status: 'refused', reason: 'not-imu-candidate' });
+    expect(await previewF24Reassign(store, input('app-a'))).toMatchObject({
+      status: 'preview',
+      changes: {
+        from: 'app-b',
+        to: 'app-a',
+        balance: [{ first: 'app-a', second: 'app-b', before: 60000, after: 0 }],
+        imuAssignable: true,
+      },
+    });
+    await reassign(store, 'app-a');
+    expect(await pairsOf(store)).toEqual([]);
+    expect(
+      await assignImuF24(
+        store,
+        { transactionId: 'f', f24Group: 'g', year: '2026', rateIndex: 1 },
+        'p1',
+        clock,
+        ids('y'),
+      ),
+    ).toMatchObject({ status: 'assigned' });
+  });
+
+  it('refuses without writing, and says unchanged for the same apartment', async () => {
+    const refused = (reason: string) => ({ status: 'refused', reason });
+    const imuStore = await f24Store('app-a', {
+      imu: { f24Group: 'g', year: '2026', rateIndex: 1 },
+    });
+    const plain = await f24Store();
+    await put(plain, 'taxPayment', [
+      {
+        ...base,
+        id: 'taxp-f',
+        transactionId: 'f',
+        parts: [{ voce: 'cedolare', year: '2026', amount: 60000 }],
+      },
+    ]);
+    const cases: [MemoryStore, string, string, string][] = [
+      [imuStore, 'f', 'app-b', 'imu-assigned'],
+      [plain, 'f', 'app-b', 'tax-assigned'],
+      [plain, 'nothing', 'app-b', 'unknown-f24'],
+      [plain, 'free', 'app-a', 'unknown-f24'],
+      [await f24Store(), 'f', 'app-zz', 'unknown-apartment'],
+    ];
+    for (const [store, transactionId, apartmentId, reason] of cases) {
+      const snap = await snapshot(store);
+      expect([reason, await reassign(store, apartmentId, transactionId)]).toEqual([
+        reason,
+        refused(reason),
+      ]);
+      expect(await previewF24Reassign(store, input(apartmentId, transactionId))).toEqual(
+        refused(reason),
+      );
+      expect(await snapshot(store)).toEqual(snap);
+    }
+    // A class that is no F24.
+    const notF24 = await f24Store('app-a', { f24: undefined });
+    expect(await reassign(notF24, 'app-b')).toEqual(refused('unknown-f24'));
+    const store = await f24Store();
+    const snap = await snapshot(store);
+    expect(await reassign(store, 'app-a')).toEqual({ status: 'unchanged' });
+    expect(await snapshot(store)).toEqual(snap);
+  });
+
+  it('refuses a recovery from tenants on the movement', async () => {
+    const store = await f24Store();
+    await put(store, 'tenantRecovery', [
+      {
+        ...base,
+        id: 'rec-1',
+        apartmentId: 'app-a',
+        transactionId: 'f',
+        amount: 60000,
+        shares: [{ tenantId: 't-1', amount: 60000 }],
+        status: 'da-recuperare',
+      },
+    ]);
+    const snap = await snapshot(store);
+    expect(await reassign(store, 'app-b')).toEqual({
+      status: 'refused',
+      reason: 'recovery-linked',
+    });
+    expect(await snapshot(store)).toEqual(snap);
+  });
+
+  it('refuses a payable that the movement pays', async () => {
+    const store = await f24Store();
+    await put(store, 'payable', [
+      {
+        ...base,
+        id: 'scad-1',
+        apartmentId: 'app-a',
+        kind: 'altro',
+        expected: 60000,
+        dueDate: '2026-06-16',
+        paid: { transactionId: 'f', date: '2026-06-16' },
+      },
+    ]);
+    expect(await reassign(store, 'app-b')).toEqual({
+      status: 'refused',
+      reason: 'payable-linked',
+    });
+  });
+
+  it('undo puts the apartment back; after an IMU assignment it has dependents', async () => {
+    const store = await f24Store('app-b');
+    await reassign(store, 'app-a');
+    await undoOperation(store, 'r-1', 'p1', clock, ids('u'));
+    expect(await classOf(store)).toMatchObject({ apartmentId: 'app-b' });
+    expect(await pairsOf(store)).toEqual([['app-a', 'app-b', 60000]]);
+
+    await reassignF24(store, input('app-a'), 'p1', clock, ids('s'));
+    await assignImuF24(
+      store,
+      { transactionId: 'f', f24Group: 'g', year: '2026', rateIndex: 1 },
+      'p1',
+      clock,
+      ids('x'),
+    );
+    await expect(undoOperation(store, 's-1', 'p1', clock, ids('v'))).rejects.toThrow(
+      /depend on it/,
+    );
+  });
 });

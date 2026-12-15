@@ -19,7 +19,7 @@ Cosa succede dopo: il messaggio è «Movimento classificato. Si annulla da Notif
 
 Un'entrata di un nuovo pagante può essere un fornitore che restituisce dei soldi: la sua riga ha sia «Scegli i mesi» sia «Classifica». Con «Classifica» il verso del saldo è girato («Appartamento A deve questo importo a Appartamento B» dove A è l'appartamento del conto).
 
-Per togliere la classificazione: «Annulla» nel messaggio, oppure da Notifiche, sulla riga «Classificate le uscite…» o su quella del movimento. L'annullo torna al movimento in «Da rivedere» e rimette com'erano le regole ricordate. Robin rifiuta se l'uscita paga una voce di «Scadenze e pagamenti», è la spesa di un recupero, o è assegnata a una tassa: prima va tolto quel collegamento. Se la spesa va ripagata dagli inquilini, vedi [Condominio](08-condominio.md).
+Per togliere la classificazione: «Annulla» nel messaggio, oppure da Notifiche, sulla riga «Classificate le uscite…» o su quella del movimento. L'annullo torna al movimento in «Da rivedere» e rimette com'erano le regole ricordate; se la classificazione aveva «Ricorda», con lo stesso «Annulla» tornano da classificare anche le uscite che Robin aveva classificato da solo con quella regola. Robin rifiuta se l'uscita paga una voce di «Scadenze e pagamenti», è la spesa di un recupero, o è assegnata a una tassa: prima va tolto quel collegamento. Se una di quelle uscite l'hai cambiata dopo (per esempio con «Cambia appartamento»), Robin rifiuta e lo dice: annulla prima quella modifica da Notifiche, poi riprova. Se la spesa va ripagata dagli inquilini, vedi [Condominio](08-condominio.md).
 
 ## Un'uscita verso un inquilino
 
@@ -53,7 +53,7 @@ Una riga con il testo «Giroconto da Appartamento A a Appartamento B» ha lo sta
 5. Per i giroconti futuri tra gli stessi due conti c'è la casella «Ricorda questi due conti»: gli altri giroconti tra loro, finché hanno un solo scopo, si registrano da soli con quello scopo.
 6. Premi «Conferma il giroconto».
 
-Cosa succede dopo: il messaggio è «Giroconto confermato. Si annulla da Notifiche.» Se tra gli stessi due conti c'è già una restituzione registrata a mano dello stesso importo, il pannello avvisa: se è lo stesso passaggio, annullala da Notifiche prima di confermare, oppure confermalo come «Altro» senza «Ricorda questi due conti», altrimenti conterebbe due volte.
+Cosa succede dopo: il messaggio è «Giroconto confermato. Si annulla da Notifiche.» Se tra gli stessi due conti c'è già una restituzione registrata a mano dello stesso importo, e la sua data non è a più di 5 giorni da questa, il pannello avvisa: se è lo stesso passaggio, annullala da Notifiche prima di confermare, oppure confermalo come «Altro» senza «Ricorda questi due conti», altrimenti conterebbe due volte.
 
 Se il movimento è una falsa proposta (non è un giroconto), toglila con «Escludi con motivo», di solito «Privato».
 
@@ -80,6 +80,16 @@ Cosa succede dopo: il messaggio è «Restituzione registrata. Si annulla da Noti
 
 **Esempio.** `user1` dà 50,00 € in contanti: «Dal conto» di Appartamento A, «Al conto» di Appartamento B, «Importo» 50,00, «Data» 01/08/2026.
 
+### Se la restituzione l'avevi scritta a mano e poi arriva l'estratto
+
+Quando serve: hai registrato a mano una restituzione di 300,00 € da Appartamento B ad Appartamento A (per esempio il 3 marzo) e poi l'estratto porta il bonifico vero.
+
+Non devi fare niente. Alla prossima apertura Robin collega da solo il bonifico alla tua restituzione, se è tra gli stessi conti, nello stesso verso, dello stesso importo e a non più di 5 giorni dalla data che hai scritto (un bonifico del 5 marzo si collega, uno del 20 marzo no). Il denaro conta una volta sola. La restituzione tiene la sua data e il suo scopo: se avevi scelto «Restituzione tra conti» e per quella coppia era ricordato «Mutuo», vale quello che hai scritto tu. Se l'estratto ha più bonifici possibili, Robin non sceglie: resta la proposta di giroconto, con l'avviso.
+
+Se prima del collegamento c'erano già una tua restituzione e un giroconto che Robin aveva registrato da solo per lo stesso bonifico (il saldo contava 600,00 € invece di 300,00 €), alla prossima apertura Robin li unisce: il giroconto doppio sparisce e il saldo torna a 300,00 €. Un giroconto che hai confermato tu non si tocca.
+
+Per scollegare: in «Notifiche» premi «Annulla» sulla riga «Riconciliati i giroconti…». La restituzione torna a mano, senza i movimenti, e quelli tornano in «Da rivedere». Per togliere del tutto la restituzione, premi «Annulla» sulla sua riga.
+
 ## Saldo tra conti
 
 Quando serve: vuoi sapere quanto un appartamento deve a un altro, dopo le spese comuni e i giroconti.
@@ -89,7 +99,7 @@ Quando serve: vuoi sapere quanto un appartamento deve a un altro, dopo le spese 
 3. L'elenco parte dall'ultimo **pareggio**, cioè l'ultimo giorno in cui il saldo è tornato esattamente a 0,00 (letto a fine giornata). Sopra le voci la scheda scrive «Voci dal pareggio del …»: le voci più vecchie non sono più elencate, ma il saldo le conta già. Se il saldo non è mai tornato a zero, le voci sono tutte.
 4. A saldo zero la scheda dice l'ultimo giroconto o l'ultima restituzione, e non elenca le voci.
 
-Se qualcosa non è ancora chiaro, in alto c'è la frase «N voci ancora da chiarire: il saldo può cambiare.» Vuol dire per esempio un F24 non ancora diviso tra gli appartamenti. Con un solo appartamento la pagina dice «Servono almeno due appartamenti per avere un saldo tra conti.»
+Se qualcosa non è ancora chiaro, in alto c'è la frase «N voci ancora da chiarire: il saldo può cambiare.» Vuol dire per esempio un F24 non ancora diviso tra gli appartamenti, oppure un F24 che un appartamento ha pagato per sé ma che potrebbe pagare anche l'IMU di un altro (vedi [Scadenze e tasse](09-tasse-e-scadenze.md)). Con un solo appartamento la pagina dice «Servono almeno due appartamenti per avere un saldo tra conti.»
 
 Il saldo conta le spese abbinate o riconosciute negli estratti, i giroconti registrati come restituzione e le restituzioni registrate a mano.
 

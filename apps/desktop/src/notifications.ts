@@ -32,6 +32,7 @@ import {
   DISMISS_KIND,
   setTransferPurpose,
   undoBillImport,
+  ruleClassesOf,
   undoByHand,
   undoImport,
   undoRefusal,
@@ -84,6 +85,8 @@ const TRANSFER_PURPOSE = 'transfer.purpose';
 const CONFIRMED_CLASS = 'outgoing.confirm';
 /** A debit matched by a person (plan 65). */
 const CONFIRMED_MATCH = 'match.confirm';
+/** A proposed bill set aside for a movement, «Non è questa bolletta» (#39). */
+const REJECTED_MATCH = 'match.reject';
 /** A movement excluded with its reason (R518, answer 30: Cerca leads here to take it back). */
 const EXCLUDED = 'movement.exclude';
 /** Rents recorded, corrected or taken off by hand (plan 66). */
@@ -165,6 +168,7 @@ const BY_HAND = new Set([
   TRANSFER_PURPOSE,
   CONFIRMED_CLASS,
   CONFIRMED_MATCH,
+  REJECTED_MATCH,
   CONFIRMED_INCOME,
   // «Tasse e stime» (plan 50).
   'tax.estimate',
@@ -173,6 +177,7 @@ const BY_HAND = new Set([
   // «IMU dell'anno» (plan 51).
   'imu.expected',
   'imu.assign',
+  'f24.reassign',
   // A «Tasse» debit assigned to cedolare or registro (plan 53).
   'tax.assign',
   ...TENANT_PAYMENT,
@@ -231,8 +236,12 @@ const CLOSED = { status: 'refused', reason: 'closed-period' } as const;
 /** The ids of the records of `kind` an automatic run wrote. */
 function runRecords(operation: Operation, kind: RunKind): string[] {
   return operation.changes.flatMap((c) => {
-    const id = (c.after as { id?: string } | undefined)?.id;
-    return id !== undefined && c.path === recordPath(kind, id) ? [id] : [];
+    const after = c.after as { id?: string; deleted?: boolean } | undefined;
+    const id = after?.id;
+    // A double a repayment by hand took the legs of (#43, D2 B) comes back with that repayment.
+    return id !== undefined && after?.deleted !== true && c.path === recordPath(kind, id)
+      ? [id]
+      : [];
   });
 }
 
@@ -425,12 +434,16 @@ export type UndoAutomaticResult =
   | 'undone-transfer'
   /** An outgoing classified in «Da rivedere» taken back, with its rule: it is to classify again. */
   | 'undone-class'
+  /** The same, with the N classes its rule had written by itself taken back in the same undo (#41). */
+  | `undone-class-rule-${number}`
   /** An exclusion taken back (R518): the movement is to review again. */
   | 'undone-exclusion'
   /** Not taken back: something live points at what it wrote (the classes of its rule). */
   | 'refused-class'
   /** A match confirmed by a person taken back, or held by what came after. */
   | 'undone-match'
+  /** A bill set aside for a movement taken back: it is proposed again (#39). */
+  | 'undone-reject'
   | 'refused-match'
   /** A rent written by hand taken back: as before, or not (changed or used since). */
   | 'undone-payment'
@@ -682,8 +695,8 @@ export async function undoAutomatic(
         return 'refused-period-later';
       }
       if (why.reason === 'blocked') {
-        // A classification with its rule is held by the outgoings the rule classified since:
-        // those go first, each run from its own row. The parts of a tax, an item paid with its
+        // A classification with its rule is held by an outgoing of the rule changed by hand since
+        // (#41: the others go with it): that change goes first. The parts of a tax, an item paid with its
         // movement or a recovery of it hold it too: the kind of the blockers says which (plan 84).
         if (operation.kind !== CONFIRMED_CLASS) return refused;
         const all = (type: string) => (why.blockers ?? []).every((b) => b.type === type);
@@ -703,6 +716,13 @@ export async function undoAutomatic(
       if (
         OWN_WORDS.has(operation.kind) &&
         (why.reason === 'closed-period' || why.reason === 'period-closing')
+      ) {
+        return 'refused-closed';
+      }
+      // Final review M2: the classes a confirmation or a rejection takes back may be in a closed period.
+      if (
+        why.reason === 'closed-period' &&
+        (operation.kind === CONFIRMED_CLASS || operation.kind === REJECTED_MATCH)
       ) {
         return 'refused-closed';
       }
@@ -745,6 +765,8 @@ export async function undoAutomatic(
       (await store
         .moveFile(`${renamedBack.dir}/${renamedBack.from}`, `${renamedBack.dir}/${renamedBack.to}`)
         .catch(() => 'missing' as const)) === 'moved';
+    // #41: the classes its rule wrote by itself go with the confirmation; counted before they go.
+    const ruleClasses = (await ruleClassesOf(store, operation.id)).length;
     let done: Awaited<ReturnType<typeof undoByHand>>;
     try {
       done = await undoByHand(store, operation.id, who.profileId, who.clock, who.newId);
@@ -762,9 +784,12 @@ export async function undoAutomatic(
     if (operation.kind === MANUAL_TRANSFER) return 'undone-transfer';
     if (operation.kind === CONFIRMED_TRANSFER) return 'undone-giro';
     if (operation.kind === TRANSFER_PURPOSE) return 'undone-purpose';
-    if (operation.kind === CONFIRMED_CLASS) return 'undone-class';
+    if (operation.kind === CONFIRMED_CLASS) {
+      return ruleClasses > 0 ? `undone-class-rule-${ruleClasses}` : 'undone-class';
+    }
     if (operation.kind === EXCLUDED) return 'undone-exclusion';
     if (operation.kind === CONFIRMED_MATCH) return 'undone-match';
+    if (operation.kind === REJECTED_MATCH) return 'undone-reject';
     if (operation.kind === CONFIRMED_INCOME) return 'undone-income';
     if (operation.kind === 'deposit.keep') return keepUndone(operation.changes);
     if (TENANT_PAYMENT.includes(operation.kind)) return 'undone-tenant-payment';
@@ -919,7 +944,7 @@ export interface NotificationsInput {
   updates?: HTMLElement;
 }
 
-const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
+const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number}`>, string> = {
   undone: 'Registrazione annullata: il PDF è tornato in Da_smistare.',
   'undone-owners':
     'Registrazione annullata. Il PDF resta nella tua cartella delle bollette, dove era archiviato: Robin non la usa più.',
@@ -942,7 +967,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
   'undone-exclusion': 'Annullato: il movimento non è più escluso e torna in Da rivedere.',
   'refused-class':
-    'Non si può annullare: Robin ha classificato altre uscite con la regola ricordata qui. Vanno annullate prima le righe «Classificate le uscite»: così tornano da classificare a mano tutte le uscite di quell’apertura, anche di altre controparti.',
+    'Non si può annullare: un’uscita che Robin aveva classificato con la regola ricordata qui è stata cambiata dopo (per esempio con «Cambia appartamento»). Annulla prima quella modifica da Notifiche, poi riprova.',
   'refused-class-change':
     'Non si può annullare: è già stato annullato, o l’uscita o la regola ricordata qui sono cambiate dopo. Una regola tolta va prima rimessa da qui.',
   'refused-class-payable':
@@ -1010,6 +1035,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
     'Non si può annullare: è già stato annullato, l’assegnazione è stata cambiata dopo, o la cartella va controllata.',
   'undone-match':
     'Annullato: il movimento torna in Da rivedere, o con la classificazione che aveva.',
+  'undone-reject': 'Annullato: la bolletta torna proposta per questo movimento.',
   'refused-match':
     'Non si può annullare: è già stato annullato, il movimento o la sua commissione sono stati usati dopo (annulla prima quelle righe: annullare «Abbinate le voci» toglie tutti gli abbinamenti di quell’apertura), il periodo è chiuso, o la cartella va controllata.',
   'undone-payment': 'Annullato: i pagamenti sono tornati com’erano prima.',
@@ -1037,7 +1063,7 @@ const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
   'refused-imu-f24':
     'Non si può annullare: è già stato annullato, il movimento o la regola ricordata sono cambiati dopo (una regola tolta va prima rimessa da qui), paga ora anche un’altra voce, o la cartella va controllata.',
   'refused-imu':
-    'Non si può annullare: è già stato annullato, l’IMU di quell’anno è stata cambiata dopo, una sua rata ha già l’F24, o la cartella va controllata.',
+    'Non si può annullare: è già stato annullato, l’IMU di quell’anno è stata cambiata dopo, un F24 è stato messo sulle sue rate dopo, o la cartella va controllata.',
   'refused-tax':
     'Non si può annullare: è già stato annullato, prima va annullato quello che è stato scritto dopo sulle stesse stime o sulla stessa conferma, o la cartella va controllata.',
   'undone-empty-left':
@@ -1061,16 +1087,24 @@ export async function undoAll(
     said = await undo(id);
     if (!undoWrote(said)) {
       // Review M4: the newest went back, an older one did not; the page has changed anyway.
-      if (wrote) return { text: `Annullato in parte. ${UNDO_TEXT[said]}`, wrote };
+      if (wrote) return { text: `Annullato in parte. ${undoText(said)}`, wrote };
       break;
     }
     wrote = true;
   }
-  return { text: UNDO_TEXT[said], wrote };
+  return { text: undoText(said), wrote };
 }
 
 /** What an undo says, in Notifiche and wherever else it is asked (R518). */
-export const undoText = (result: UndoAutomaticResult): string => UNDO_TEXT[result];
+export function undoText(result: UndoAutomaticResult): string {
+  const many = /^undone-class-rule-(\d+)$/.exec(result)?.[1];
+  if (many === undefined) return UNDO_TEXT[result as keyof typeof UNDO_TEXT];
+  return `${UNDO_TEXT['undone-class']} ${
+    many === '1'
+      ? 'Torna da classificare anche l’uscita che Robin aveva classificato con questa regola.'
+      : `Tornano da classificare anche le ${many} uscite che Robin aveva classificato con questa regola.`
+  }`;
+}
 
 /** Whether Notifiche can undo `ids` now: their newest, the first «Annulla» takes back (R518 I1). */
 export async function canUndo(store: Store, ids: readonly string[]): Promise<boolean> {
@@ -1196,9 +1230,9 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
               if (!undoWrote(result)) {
                 undo.disabled = false;
                 undo.focus();
-                problem.textContent = UNDO_TEXT[result];
+                problem.textContent = undoText(result);
               } else {
-                input.toast(UNDO_TEXT[result]);
+                input.toast(undoText(result));
               }
             },
             () => {

@@ -94,6 +94,7 @@ let outlet: HTMLElement;
 let input: MovementsInput & {
   onConfirmMonths: ReturnType<typeof vi.fn>;
   onConfirmBill: ReturnType<typeof vi.fn>;
+  onRejectBill: ReturnType<typeof vi.fn>;
   onConfirmTransfer: ReturnType<typeof vi.fn>;
   onConfirmExpense: ReturnType<typeof vi.fn>;
   onConfirmTenant: ReturnType<typeof vi.fn>;
@@ -111,6 +112,7 @@ beforeEach(() => {
     partsOf: (all, chosen, amount) => rentParts(all, chosen, amount),
     onConfirmMonths: vi.fn(() => Promise.resolve({ status: 'done' as const })),
     onConfirmBill: vi.fn(() => Promise.resolve({ status: 'done' as const })),
+    onRejectBill: vi.fn(() => Promise.resolve({ ok: true, text: 'Tolta.', undo: ['op-1'] })),
     onConfirmTransfer: vi.fn(() => Promise.resolve({ status: 'done' as const })),
     onConfirmExpense: vi.fn(() => Promise.resolve({ status: 'done' as const })),
     onConfirmTenant: vi.fn(() => Promise.resolve({ status: 'done' as const })),
@@ -190,7 +192,8 @@ describe('renderMovements', () => {
       'sign sign-todo',
       'sign sign-partial',
     ]);
-    expect(rows.map((r) => r.querySelectorAll('td.action button').length)).toEqual([1, 1]);
+    // The match row has «Abbina» and «Non è questa bolletta» (#39).
+    expect(rows.map((r) => r.querySelectorAll('td.action button').length)).toEqual([1, 2]);
   });
 
   it('says before matching that the class given by hand goes away', () => {
@@ -213,6 +216,37 @@ describe('renderMovements', () => {
       'Abbinato a Bolletta Fibra · ottobre 2026. Si annulla da Notifiche.',
     );
     expect(input.onDone).toHaveBeenCalledOnce();
+  });
+
+  it('sets a proposed bill aside with «Non è questa bolletta» (#39)', async () => {
+    draw();
+    const set = button('Non è questa bolletta');
+    expect(set.getAttribute('aria-label')).toBe(
+      'Non è questa bolletta: Bolletta Fibra · ottobre 2026',
+    );
+    expect(outlet.querySelectorAll('button[aria-label^="Non è questa bolletta"]')).toHaveLength(1);
+    set.click();
+    await flush();
+    expect(input.onRejectBill).toHaveBeenCalledWith(debit);
+    expect(input.toast).toHaveBeenCalledWith('Tolta.', ['op-1']);
+    expect(input.onDone).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the row and says why when the bill could not be set aside', async () => {
+    input.onRejectBill.mockResolvedValueOnce({ ok: false, text: 'La proposta non c’è più.' });
+    draw();
+    button('Non è questa bolletta').click();
+    await flush();
+    expect(outlet.querySelector('[role="alert"]')?.textContent).toBe('La proposta non c’è più.');
+    expect(input.onDone).not.toHaveBeenCalled();
+  });
+
+  it('offers it on every match row, a classified one too, and on no other', () => {
+    const matchRow = (reason: string): MovementRow =>
+      ({ ...debit, proposal: { ...debit.proposal, reason } }) as MovementRow;
+    input.rows = [matchRow('classified'), matchRow('has-dependents'), income];
+    draw();
+    expect(outlet.querySelectorAll('button[aria-label^="Non è questa bolletta"]')).toHaveLength(2);
   });
 
   it('proposes the months from the oldest, shows the effect and confirms with the payer', async () => {
@@ -772,7 +806,7 @@ describe('an outgoing to classify (plan 48)', () => {
     choose('spesa-tipo', 'altro');
     expect((field('spesa-ricorda') as HTMLInputElement).checked).toBe(true);
     expect(effect().querySelector('label[for=spesa-ricorda]')?.textContent).toBe(
-      'Ricorda questa controparte: le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Si annullano da Notifiche, tutte quelle di un’apertura insieme, anche di altre controparti: poi si classificano a mano.',
+      'Ricorda questa controparte: le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Annullando da Notifiche questa classificazione, tornano da classificare anche quelle.',
     );
     button('Classifica il movimento').click();
     await flush();

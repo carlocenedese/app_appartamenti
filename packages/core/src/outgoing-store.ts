@@ -26,11 +26,14 @@ import {
   TenantSchema,
   TransferSchema,
 } from './model';
-import type { OutgoingKind, Payment } from './model';
+import type { MovementClass, OutgoingKind, Payment } from './model';
 import { cents, formatEuro } from './money';
 import type { Cents } from './money';
 import { movementUses } from './movements';
+import { accountBalances, balanceChanges, loadBalanceInput } from './balances';
+import type { PairChange } from './balances';
 import { recoveriesUsing } from './condo-store';
+import { payablesUsing } from './payable-store';
 import { taxPaymentsUsing } from './tax-store';
 import {
   isPayerIban,
@@ -621,4 +624,145 @@ export async function cancelAutomaticClass(
     newId,
   );
   return { status: 'cancelled', operationId: operation.id };
+}
+
+/**
+ * #41 (R535): the live classes written by itself (latest change on their path an
+ * `outgoing.reconcile`) with the `ruleId` of a rule the `outgoing.confirm` `operationId` created
+ * (`after` live, `before` absent or deleted); sorted by id. [] for any other operation.
+ */
+export async function ruleClassesOf(store: Store, operationId: string): Promise<MovementClass[]> {
+  const { operations } = await readJournal(store);
+  const operation = operations.find((o) => o.id === operationId);
+  if (operation?.kind !== 'outgoing.confirm') return [];
+  const live = (r: unknown) => r !== undefined && (r as { deleted?: unknown }).deleted !== true;
+  const ruleIds = new Set(
+    operation.changes.flatMap(({ path, before, after }) => {
+      const rule = path.includes('/movementRule/')
+        ? MovementRuleSchema.safeParse(after)
+        : undefined;
+      return rule?.success === true && live(after) && !live(before) ? [rule.data.id] : [];
+    }),
+  );
+  if (ruleIds.size === 0) return [];
+  const latest = latestOperationByPath(operations);
+  return (await loadAll(store, 'movementClass', MovementClassSchema)).records
+    .filter(
+      (c) =>
+        c.ruleId !== undefined &&
+        ruleIds.has(c.ruleId) &&
+        latest.get(recordPath('movementClass', c.id))?.kind === 'outgoing.reconcile',
+    )
+    .sort((a, b) => compareText(a.id, b.id));
+}
+
+export interface F24Reassign {
+  /** The apartments of the class, before and after. */
+  from: string;
+  to: string;
+  /** `accountBalances` with the class changed in memory. */
+  balance: PairChange[];
+  /** It is then the payer's own: `assignImuF24` takes it. */
+  imuAssignable: boolean;
+}
+
+export type F24Refusal =
+  | 'inconsistent-store'
+  | 'unknown-f24'
+  | 'unknown-apartment'
+  | 'imu-assigned'
+  | 'tax-assigned'
+  | 'payable-linked'
+  | 'recovery-linked';
+
+type F24ReassignInput = { transactionId: string; apartmentId: string };
+
+/** Everything `previewF24Reassign` and `reassignF24` share; nothing is written. */
+async function planF24Reassign(store: Store, input: F24ReassignInput) {
+  const refuse = (reason: F24Refusal) => ({ status: 'refused', reason }) as const;
+  if (await writesBlocked(store)) return refuse('inconsistent-store');
+  const before = (await loadAll(store, 'movementClass', MovementClassSchema)).records.find(
+    (c) => c.id === `mc-${input.transactionId}`,
+  );
+  const balanceInput = await loadBalanceInput(store);
+  const tx = balanceInput.transactions.find(
+    (t) => t.id === input.transactionId && t.deleted !== true,
+  );
+  if (before?.f24 !== true || tx === undefined) return refuse('unknown-f24');
+  const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
+  if (!apartments.some((a) => a.id === input.apartmentId)) return refuse('unknown-apartment');
+  if (before.apartmentId === input.apartmentId) return { status: 'unchanged' } as const;
+  const ids = [input.transactionId];
+  if (before.imu !== undefined) return refuse('imu-assigned');
+  if ((await taxPaymentsUsing(store, ids)).length > 0) return refuse('tax-assigned');
+  if ((await payablesUsing(store, ids)).length > 0) return refuse('payable-linked');
+  if ((await recoveriesUsing(store, ids)).length > 0) return refuse('recovery-linked');
+  const after = parseOrThrow(
+    MovementClassSchema,
+    { ...before, apartmentId: input.apartmentId },
+    'movementClass',
+  );
+  const payer =
+    balanceInput.accounts.find((a) => a.id === tx.accountId)?.apartmentId ?? tx.apartmentId;
+  const changes: F24Reassign = {
+    from: before.apartmentId ?? '',
+    to: input.apartmentId,
+    balance: balanceChanges(
+      accountBalances(balanceInput),
+      accountBalances({
+        ...balanceInput,
+        classes: balanceInput.classes.map((c) => (c.id === after.id ? after : c)),
+      }),
+    ),
+    imuAssignable: input.apartmentId === payer,
+  };
+  const name = (id: string) => apartments.find((a) => a.id === id)?.name ?? id;
+  return { status: 'planned', before, after, tx, changes, name } as const;
+}
+
+/** #63: what `reassignF24` would change, nothing written. */
+export async function previewF24Reassign(
+  store: Store,
+  input: F24ReassignInput,
+): Promise<
+  | { status: 'preview'; changes: F24Reassign }
+  | { status: 'unchanged' }
+  | { status: 'refused'; reason: F24Refusal }
+> {
+  const plan = await planF24Reassign(store, input);
+  return plan.status === 'planned' ? { status: 'preview', changes: plan.changes } : plan;
+}
+
+/**
+ * #63: `mc-<transactionId>` (a live class `f24`) with `apartmentId`, in one `f24.reassign`
+ * operation, which `undoOperation` takes back. Refused, nothing written, when the class is on an
+ * IMU rate, a tax payment, a payable or a recovery (undo those first).
+ */
+export async function reassignF24(
+  store: Store,
+  input: F24ReassignInput,
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<
+  | { status: 'reassigned'; operationId: string; changes: F24Reassign }
+  | { status: 'unchanged' }
+  | { status: 'refused'; reason: F24Refusal }
+> {
+  const plan = await planF24Reassign(store, input);
+  if (plan.status !== 'planned') return plan;
+  const { before, after, tx, changes, name } = plan;
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'f24.reassign',
+      apartmentId: input.apartmentId,
+      summary: `Riassegnato un F24 di ${formatEuro(cents(-tx.amount))} del ${tx.date} da ${name(changes.from)} a ${name(changes.to)}.`,
+      changes: [{ path: recordPath('movementClass', before.id), before, after }],
+    },
+    clock,
+    newId,
+  );
+  return { status: 'reassigned', operationId: operation.id, changes };
 }

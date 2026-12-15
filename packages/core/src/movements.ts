@@ -10,6 +10,7 @@ import {
   UndoRefusedError,
   commitChange,
   dependentsOf,
+  latestOperationByPath,
   readJournal,
   undoOperation,
   undoTargetOf,
@@ -61,7 +62,7 @@ import { recordPath } from './store/records';
 import { DATA_DIR } from './store/store';
 import type { Store } from './store/store';
 import { compareText } from './text';
-import { compareByTime } from './time';
+import { compareByTime, compareTimestamps } from './time';
 import { cents } from './money';
 import type { Cents } from './money';
 
@@ -273,6 +274,10 @@ function createdRecords(changes: Operation['changes']): RecordRef[] {
 /** The live records on other paths pointing at a record `operation` created (see `undoDependents`). */
 async function createdDependents(store: Store, operation: Operation): Promise<RecordRef[]> {
   const own = new Set(operation.changes.map((c) => c.path));
+  // #41: the classes its rule wrote by itself go with the confirmation's undo, they do not block it.
+  const { ruleClassesOf } = await import('./outgoing-store');
+  for (const c of await ruleClassesOf(store, operation.id))
+    own.add(recordPath('movementClass', c.id));
   return (await recordDependents(store, createdRecords(operation.changes))).filter(
     (r) => !own.has(recordPath(r.type, r.id)),
   );
@@ -373,7 +378,8 @@ async function payerUndoBlockers(store: Store, operation: Operation): Promise<st
 }
 
 export async function undoBlockedBy(store: Store, operationId: string): Promise<string[]> {
-  const operation = (await readJournal(store)).operations.find((o) => o.id === operationId);
+  const { operations } = await readJournal(store);
+  const operation = operations.find((o) => o.id === operationId);
   // Plan 11: an undo that would take away the only stay of a tenant with payments or recoveries.
   const stays = await tenancyUndoBlockers(store, operation?.changes ?? []);
   if (stays.length > 0) return stays;
@@ -390,8 +396,34 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
     // The undo puts `before` back in place of `after` (plan 3d, answer of user1, 16 Nov 2026).
     const classes = (await loadAll(store, 'movementClass', MovementClassSchema)).records;
     const year = (r: unknown) => (r === undefined ? undefined : ImuYearSchema.parse(r));
+    const latest = latestOperationByPath(operations);
     return operation.changes
-      .flatMap((c) => imuDependents(classes, year(c.after), year(c.before)))
+      .flatMap((c) => {
+        const [now, was] = [year(c.after), year(c.before)];
+        // #56 (D5 A): an entry into a group (another group or year, or a record that was not
+        // there) blocks only for an F24 put on the group's rates after it; the state before the
+        // entry had the F24 paid and comes back as it was.
+        const entered =
+          now !== undefined &&
+          now.deleted !== true &&
+          (was === undefined ||
+            was.deleted === true ||
+            was.f24Group !== now.f24Group ||
+            was.year !== now.year);
+        const all = imuDependents(classes, now, was);
+        return entered
+          ? all.filter((id) => {
+              const last = latest.get(recordPath('movementClass', id));
+              // The same instant counts as after, and so does no touch at all: when in doubt the
+              // undo stays refused. shortcut: clock order across computers, upgrade to recorded
+              // class revs if skew shows up (R540).
+              return (
+                last === undefined ||
+                (last.id !== operation.id && compareTimestamps(last.at, operation.at) >= 0)
+              );
+            })
+          : all;
+      })
       .sort(compareText);
   }
   // Plan 9: an undo that would take away or change a class whose movement pays a payable.
@@ -403,6 +435,9 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
       ? [parsed.data.transactionId]
       : [];
   });
+  // #41: the undo of a confirmation also takes back the classes of its rule: what rests on them blocks.
+  const { ruleClassesOf } = await import('./outgoing-store');
+  classed.push(...(await ruleClassesOf(store, operationId)).map((c) => c.transactionId));
   const linked = await payablesUsing(store, classed);
   if (linked.length > 0) return linked;
   // Plan 10: a class whose movement is assigned to a tax (`taxPayment`).

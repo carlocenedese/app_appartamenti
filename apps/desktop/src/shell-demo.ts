@@ -109,13 +109,21 @@ import {
   markPayablePaid,
   assignF24,
   repeatPayableItem,
+  previewImuYear,
   saveImuYear,
   setPayableAmount,
 } from './payables-data';
 import type { PayablesData } from './payables-data';
 import { renderTaxes } from './taxes';
 import type { TaxesState } from './taxes';
-import { assignTaxParts, exportTaxes, loadTaxes, taxActions } from './taxes-data';
+import {
+  assignTaxParts,
+  exportTaxes,
+  loadTaxes,
+  previewReassign,
+  reassignF24Debit,
+  taxActions,
+} from './taxes-data';
 import type { TaxesData } from './taxes-data';
 import { correctRent, detachRent, loadPayments, registerPayment } from './payment-data';
 import type { PaymentsInput } from './payment-panel';
@@ -471,6 +479,11 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
     partsOf: (all, chosen, amount) => rentParts(all, chosen, amount),
     onConfirmMonths: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onConfirmBill: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
+    onRejectBill: (row) =>
+      Promise.resolve({
+        ok: true,
+        text: `${row.proposal.kind === 'match' ? row.proposal.what : 'La bolletta'} non sarà più proposta per questo movimento.`,
+      }),
     onConfirmTransfer: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onConfirmExpense: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onConfirmTenant: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
@@ -2128,6 +2141,7 @@ export async function showShellDemo(
             paid: io === undefined ? none : (id, on) => markPayablePaid(io, id, on),
             repeat: io === undefined ? none : (id, next) => repeatPayableItem(io, id, next),
             imu: io === undefined ? none : (fields) => saveImuYear(io, fields),
+            ...(io === undefined ? {} : { imuEffects: (fields) => previewImuYear(io, fields) }),
             f24: io === undefined ? none : (input) => assignF24(io, input),
             remove: io === undefined ? none : (kind, id) => removeItem(io, kind, id),
             toast,
@@ -2166,6 +2180,9 @@ export async function showShellDemo(
           return;
         }
         const { year } = result;
+        const apartmentNames = new Map(
+          result.tables.flatMap((t) => t.apartments.map((a) => [a.id, a.name] as const)),
+        );
         // Only the last drawing of a reload takes the focus (as the payables).
         const focusTitle = taxesFocus && !loading && mine === taxesTurn;
         if (focusTitle) taxesFocus = false;
@@ -2199,6 +2216,20 @@ export async function showShellDemo(
                       imu: debit.imu,
                     }),
                   unassign: (debit) => removeItem(io, 'taxPayment', `taxp-${debit.transactionId}`),
+                  reassign: {
+                    preview: (debit, apartmentId) =>
+                      previewReassign(io, {
+                        transactionId: debit.transactionId,
+                        apartmentId,
+                        names: apartmentNames,
+                      }),
+                    run: (debit, apartmentId) =>
+                      reassignF24Debit(io, {
+                        transactionId: debit.transactionId,
+                        apartmentId,
+                        names: apartmentNames,
+                      }),
+                  },
                   exportFile: () => exportTaxes(io, { year, today: now().today as ISODate }),
                   toast,
                   reload: () => {
@@ -2470,6 +2501,7 @@ export async function showShellDemo(
         partsOf: (months, chosen, amount) => core.rentParts(months, chosen, amount),
         onConfirmMonths: (row, choice) => m.confirmMonths(io, row, choice),
         onConfirmBill: (row) => m.confirmBill(io, row),
+        onRejectBill: (row) => m.rejectBill(io, row),
         onConfirmTransfer: (row, choice) => m.confirmGiro(io, row, choice),
         onConfirmExpense: (row, choice) => m.confirmExpense(io, row, choice),
         onConfirmTenant: (row, choice) => m.confirmTenantPayment(io, row, choice),

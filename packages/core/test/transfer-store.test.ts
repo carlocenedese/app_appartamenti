@@ -8,6 +8,7 @@ import {
   confirmTransfer,
   excludeMovement,
   isoDate,
+  loadAccountBalances,
   loadAll,
   movementUses,
   readJournal,
@@ -782,5 +783,260 @@ describe('recordManualTransfer (plan 3c, task 5; section 24)', () => {
     const store = await storeWith();
     expect(await manual(store, extra)).toEqual({ status: 'refused', reason });
     expect(await snapshot(store)).toEqual(await snapshot(await storeWith()));
+  });
+});
+
+describe('a repayment recorded by hand takes its statement transfer (#43)', () => {
+  // € 300,00 from Appartamento B to Appartamento A, written by hand on 3 March 2026.
+  const repay = (store: MemoryStore) =>
+    recordManualTransfer(
+      store,
+      {
+        fromAccountId: 'acc-app-b',
+        toAccountId: 'acc-app-a',
+        amount: cents(30000),
+        date: isoDate('2026-03-03'),
+        purpose: 'saldo',
+      },
+      'p1',
+      clock,
+      ids('m'),
+    );
+  const o = tx('o', 'acc-app-b', '2026-03-05', -30000, APT_A);
+  const i = tx('i', 'acc-app-a', '2026-03-05', 30000);
+  const written = {
+    id: 'tr-m-1',
+    v: 1,
+    fromAccountId: 'acc-app-b',
+    toAccountId: 'acc-app-a',
+    amount: 30000,
+    date: '2026-03-03',
+    purpose: 'saldo',
+  };
+  /** The «giroconto» items of March in «Saldo tra conti». */
+  const march = async (store: MemoryStore) => {
+    const balances = await loadAccountBalances(store);
+    if (balances.status !== 'computed') throw new Error(balances.status);
+    return balances.pairs
+      .flatMap((p) => p.items)
+      .filter((item) => item.kind === 'giroconto' && item.date.startsWith('2026-03'))
+      .map((item) => [item.refId, item.amount]);
+  };
+
+  it('links in a transfer.reconcile; undone, cancelled and cancelled back as the person says', async () => {
+    const store = await storeWith();
+    await repay(store);
+    await put(store, 'transaction', [o, i]);
+    expect(await run(store)).toEqual({
+      status: 'reconciled',
+      written: 0,
+      completed: 1,
+      proposals: [],
+      operationId: 'r-1',
+    });
+    const linked = {
+      ...written,
+      rev: 2,
+      outTransactionId: 'o',
+      inTransactionId: 'i',
+      source: 'auto',
+    };
+    expect(await transfers(store)).toEqual([linked]);
+    expect((await readJournal(store)).operations.at(-1)?.kind).toBe('transfer.reconcile');
+    expect(await march(store)).toEqual([['tr-m-1', -30000]]);
+    const once = await snapshot(store);
+    expect(await run(store, 's')).toMatchObject({ written: 0, completed: 0, proposals: [] });
+    // Written again by hand, linked, it is the same repayment (E2).
+    expect(await repay(store)).toEqual({ status: 'unchanged', transferId: 'tr-m-1' });
+    expect(await snapshot(store)).toEqual(once);
+
+    // Undone, the repayment is written by hand again, without movements.
+    await undoOperation(store, 'r-1', 'p1', clock, ids('u'));
+    expect(await transfers(store)).toEqual([{ ...written, rev: 3, source: 'manual' }]);
+    // As after any run undone whole, the next one links it again.
+    expect(await run(store, 'r2')).toMatchObject({ completed: 1 });
+
+    // Cancelled from «Notifiche»: unlinked, never deleted; the movement is to confirm.
+    expect(await cancelAutomaticTransfer(store, 'tr-m-1', 'p1', clock, ids('k'))).toEqual({
+      status: 'cancelled',
+      operationId: 'k-1',
+    });
+    expect(await transfers(store)).toEqual([{ ...written, rev: 5, source: 'manual' }]);
+    expect((await readJournal(store)).operations.find((op) => op.id === 'k-1')).toMatchObject({
+      kind: 'transfer.cancel-auto',
+      summary: "Scollegata una restituzione a mano dai movimenti dell'estratto.",
+    });
+    expect(await run(store, 'r3', true)).toMatchObject({
+      proposals: [{ transactionId: 'o', reason: 'undone' }],
+    });
+    // Its undo links it again.
+    await undoOperation(store, 'k-1', 'p1', clock, ids('w'));
+    expect(await transfers(store)).toEqual([{ ...linked, rev: 6 }]);
+  });
+
+  it('linked by the incoming, completed by the outgoing a run later, then cancelled: by hand again', async () => {
+    const store = await storeWith();
+    await repay(store);
+    await put(store, 'transaction', [tx('i', 'acc-app-a', '2026-03-05', 30000, APT_B)]);
+    expect(await run(store)).toMatchObject({ written: 0, completed: 1 });
+    await put(store, 'transaction', [o]);
+    expect(await run(store, 's')).toMatchObject({ written: 0, completed: 1, proposals: [] });
+    expect(await transfers(store)).toEqual([
+      { ...written, rev: 3, outTransactionId: 'o', inTransactionId: 'i', source: 'auto' },
+    ]);
+    expect(await cancelAutomaticTransfer(store, 'tr-m-1', 'p1', clock, ids('k'))).toMatchObject({
+      status: 'cancelled',
+    });
+    expect(await transfers(store)).toEqual([{ ...written, rev: 4, source: 'manual' }]);
+  });
+
+  it('D2 B: an automatic double recorded before is dropped in the same operation, undone with it', async () => {
+    // January confirmed once: March is automatic, then the same money is written by hand.
+    const store = await storeWith(
+      tx('jo', 'acc-app-b', '2026-01-10', -10000, APT_A),
+      tx('ji', 'acc-app-a', '2026-01-10', 10000),
+    );
+    await confirm(store, 'p-giro-jo');
+    await put(store, 'transaction', [o, i]);
+    expect(await run(store, 'a')).toMatchObject({ written: 1, operationId: 'a-1' });
+    await repay(store);
+    expect(await march(store)).toEqual([
+      ['tr-m-1', -30000],
+      ['tr-o', -30000],
+    ]);
+    expect(await run(store)).toMatchObject({ written: 0, completed: 1, operationId: 'r-1' });
+    expect((await readJournal(store)).operations.at(-1)?.changes.map((c) => c.path)).toEqual([
+      recordPath('transfer', 'tr-m-1'),
+      recordPath('transfer', 'tr-o'),
+    ]);
+    expect(await march(store)).toEqual([['tr-m-1', -30000]]);
+    const all = await transfers(store);
+    expect(all.find((t) => t.id === 'tr-m-1')).toMatchObject({
+      outTransactionId: 'o',
+      inTransactionId: 'i',
+      source: 'auto',
+    });
+    expect(all.find((t) => t.id === 'tr-o')).toMatchObject({ deleted: true });
+    // Gone: «Annulla» of the run in «Notifiche» skips it.
+    expect(await cancelAutomaticTransfer(store, 'tr-o', 'p1', clock, ids('k'))).toEqual({
+      status: 'refused',
+      reason: 'unknown-transfer',
+    });
+
+    // M3: «Annulla» of the run from «Notifiche» unlinks the repayment and brings the double back.
+    expect(await cancelAutomaticTransfer(store, 'tr-m-1', 'p1', clock, ids('n'))).toMatchObject({
+      status: 'cancelled',
+    });
+    expect(await march(store)).toEqual([
+      ['tr-m-1', -30000],
+      ['tr-o', -30000],
+    ]);
+    expect((await transfers(store)).find((t) => t.id === 'tr-o')).toMatchObject({
+      outTransactionId: 'o',
+      inTransactionId: 'i',
+      source: 'auto',
+    });
+    expect(await transfers(store)).not.toContainEqual(expect.objectContaining({ deleted: true }));
+    // The person took the merge back: the next opening does not make it again.
+    expect(await run(store, 'q')).toMatchObject({ written: 0, completed: 0 });
+    // Its undo merges again, in one operation.
+    await undoOperation(store, 'n-1', 'p1', clock, ids('v'));
+    expect(await march(store)).toEqual([['tr-m-1', -30000]]);
+    await undoOperation(store, 'v-1', 'p1', clock, ids('x'));
+
+    await undoOperation(store, 'r-1', 'p1', clock, ids('u'), { cascade: true });
+    const back = await transfers(store);
+    expect(back.find((t) => t.id === 'tr-m-1')).toMatchObject({ source: 'manual' });
+    expect(back.find((t) => t.id === 'tr-m-1')).not.toHaveProperty('outTransactionId');
+    expect(back.find((t) => t.id === 'tr-o')).not.toHaveProperty('deleted');
+  });
+});
+
+describe('a repayment by hand stays removable after Robin linked it (#43, I1)', () => {
+  const repay = () =>
+    recordManualTransfer(
+      store,
+      {
+        fromAccountId: 'acc-app-b',
+        toAccountId: 'acc-app-a',
+        amount: cents(30000),
+        date: isoDate('2026-03-03'),
+        purpose: 'saldo',
+      },
+      'p1',
+      clock,
+      ids('m'),
+    );
+  let store: MemoryStore;
+  const live = async () => (await loadAll(store, 'transfer', TransferSchema)).records;
+
+  it('linked: its undo deletes it, the statement transfer is free again; the redo brings it back', async () => {
+    store = await storeWith();
+    await repay();
+    await put(store, 'transaction', [
+      tx('o', 'acc-app-b', '2026-03-05', -30000, APT_A),
+      tx('i', 'acc-app-a', '2026-03-05', 30000),
+    ]);
+    await run(store);
+    expect(await undoBlockedBy(store, 'm-2')).toEqual([]);
+    const undo = await undoOperation(store, 'm-2', 'p1', clock, ids('u'));
+    expect(undo.changes).toHaveLength(1);
+    expect(await live()).toEqual([]);
+    // As with no repayment: a pair never seen is a transfer to confirm.
+    expect(await run(store, 's', true)).toMatchObject({
+      written: 0,
+      completed: 0,
+      proposals: [{ transactionId: 'o', legIds: ['i'], reason: 'new-pair' }],
+    });
+    await undoOperation(store, undo.id, 'p1', clock, ids('w'));
+    expect(await live()).toMatchObject([
+      { id: 'tr-m-1', outTransactionId: 'o', inTransactionId: 'i', source: 'auto' },
+    ]);
+  });
+
+  it('unlinked from «Notifiche»: its undo deletes it too', async () => {
+    store = await storeWith();
+    await repay();
+    await put(store, 'transaction', [tx('o', 'acc-app-b', '2026-03-05', -30000, APT_A)]);
+    await run(store);
+    await cancelAutomaticTransfer(store, 'tr-m-1', 'p1', clock, ids('k'));
+    await undoOperation(store, 'm-2', 'p1', clock, ids('u'));
+    expect(await live()).toEqual([]);
+  });
+
+  it('deleted with its own undo: the old link or unlink cannot bring it back (final review M1)', async () => {
+    store = await storeWith();
+    await repay();
+    await put(store, 'transaction', [tx('o', 'acc-app-b', '2026-03-05', -30000, APT_A)]);
+    await run(store);
+    await cancelAutomaticTransfer(store, 'tr-m-1', 'p1', clock, ids('k'));
+    await undoOperation(store, 'm-2', 'p1', clock, ids('u'));
+    const { operations } = await readJournal(store);
+    for (const kind of ['transfer.reconcile', 'transfer.cancel-auto']) {
+      const id = operations.find((o) => o.kind === kind)?.id ?? '';
+      await expect(undoOperation(store, id, 'p1', clock, ids('z'))).rejects.toThrow('depend on it');
+    }
+    expect(await live()).toEqual([]);
+  });
+
+  it('changed by a person since (its purpose is no run): still refused', async () => {
+    store = await storeWith();
+    await repay();
+    const path = recordPath('transfer', 'tr-m-1');
+    const before = TransferSchema.parse(await store.readJson(path));
+    await commitChange(
+      store,
+      {
+        profileId: 'p1',
+        kind: 'transfer.purpose',
+        summary: 'x',
+        changes: [{ path, before, after: { ...before, purpose: 'altro' } }],
+      },
+      clock,
+      ids('h'),
+    );
+    await expect(undoOperation(store, 'm-2', 'p1', clock, ids('u'))).rejects.toThrow(
+      'later operation',
+    );
   });
 });

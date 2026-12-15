@@ -25,7 +25,7 @@ import {
   noteForkedPaths,
 } from './store/load';
 import type { ConflictNameRule } from './store/load';
-import { StaleWriteError, currentRev, writeRecord } from './store/records';
+import { StaleWriteError, currentRev, recordPath, writeRecord } from './store/records';
 import {
   DATA_DIR,
   MalformedJsonError,
@@ -674,6 +674,9 @@ function locate(operations: readonly Operation[], opId: string): Operation {
   return operation;
 }
 
+/** What Robin writes on a repayment by hand: its link to the statement and the unlink (#43). */
+const ROBIN_LINKS = ['transfer.reconcile', 'transfer.cancel-auto'];
+
 /**
  * The operations that depend on `target`, by time. A later change to a record `target` changed
  * depends on it, and so does a later change to a record that a dependent changed. "Later" is
@@ -682,6 +685,7 @@ function locate(operations: readonly Operation[], opId: string): Operation {
  * operations, which cancel the operation they undo (a redo brings that operation back into force,
  * and then it counts).
  */
+
 function dependentsAfter(operations: readonly Operation[], target: Operation): Operation[] {
   const { isEffective } = undoState(operations);
   const byPath = touchesByPath(
@@ -690,7 +694,29 @@ function dependentsAfter(operations: readonly Operation[], target: Operation): O
         operation === target || (operation.undoes === undefined && isEffective(operation.id)),
     ),
   );
+  // #43 (I1): a repayment by hand that Robin only linked or unlinked since stays removable; the
+  // undo deletes it as it is now, and its statement movements are free again.
+  if (
+    target.kind === 'transfer.manual' &&
+    target.changes.every(({ path }) => {
+      const touches = byPath.get(path) ?? [];
+      const own = touches.findIndex((touch) => touch.operation === target);
+      return touches.slice(own + 1).every(({ operation }) => ROBIN_LINKS.includes(operation.kind));
+    })
+  ) {
+    return [];
+  }
   const reached = new Set<Operation>([target]);
+  // M1: a repayment by hand deleted by the undo of its own `transfer.manual` does not come back
+  // through the undo of an older link or unlink of Robin: that deletion depends on it.
+  if (ROBIN_LINKS.includes(target.kind)) {
+    const latest = latestOperationByPath(operations);
+    for (const { path } of target.changes) {
+      const last = latest.get(path);
+      const undone = operations.find((operation) => operation.id === last?.undoes);
+      if (last !== undefined && undone?.kind === 'transfer.manual') reached.add(last);
+    }
+  }
   const pending = [target];
   for (let operation = pending.pop(); operation !== undefined; operation = pending.pop()) {
     for (const { path } of operation.changes) {
@@ -734,6 +760,7 @@ async function undoOne(
   profileId: string,
   clock: () => string,
   newId: () => string,
+  ruleClasses: readonly { id: string }[] = [],
 ): Promise<Operation> {
   const changes: Change[] = [];
   for (const change of operation.changes) {
@@ -743,13 +770,24 @@ async function undoOne(
       after: change.before,
     });
   }
+  // #41 (R535): the automatic classes of the rule the confirmation created go in the same undo.
+  for (const { id } of ruleClasses) {
+    const path = recordPath('movementClass', id);
+    changes.push({ path, before: await store.readJson(path), after: undefined });
+  }
   return commitChange(
     store,
     {
       profileId,
       kind: 'undo',
       ...(operation.apartmentId === undefined ? {} : { apartmentId: operation.apartmentId }),
-      summary: `Annullata: ${operation.summary}`,
+      summary:
+        `Annullata: ${operation.summary}` +
+        (ruleClasses.length > 0
+          ? ruleClasses.length === 1
+            ? ' Torna da classificare 1 uscita della sua regola.'
+            : ` Tornano da classificare ${String(ruleClasses.length)} uscite della sua regola.`
+          : ''),
       changes,
       undoes: operation.id,
     },
@@ -928,7 +966,10 @@ export async function undoOperation(
     if (next === undefined) break;
     journal = [...journal, await undoOne(store, next, profileId, clock, newId)];
   }
-  return undoOne(store, target, profileId, clock, newId);
+  // Only the target: a confirmation undone as a cascade dependent is refused first by `undoBlockedBy`
+  // (its rule's classes are then live records pointing at it).
+  const { ruleClassesOf } = await import('./outgoing-store');
+  return undoOne(store, target, profileId, clock, newId, await ruleClassesOf(store, opId));
 }
 
 // --- Consistency -----------------------------------------------------------------------------

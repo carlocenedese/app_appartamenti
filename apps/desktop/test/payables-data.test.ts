@@ -1,11 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PayableSchema, createWorkspace, isoDate, loadAll } from '@bollette/core';
+import {
+  PayableSchema,
+  commitChange,
+  createWorkspace,
+  isoDate,
+  loadAll,
+  recordPath,
+} from '@bollette/core';
 import type { Cents, Instalment, PayableItem } from '@bollette/core';
 import {
   addPayable,
   editPayable,
   loadPayables,
   markPayablePaid,
+  previewImuYear,
   payableRows,
   assignF24,
   repeatPayableItem,
@@ -559,6 +567,77 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     expect(await undoAutomatic(store, again?.id ?? '', io)).toBe('undone-imu-new');
   });
 
+  it('an apartment joins a group whose rate is paid: said before, saved, taken back (#56, D5 A)', async () => {
+    const rate = (apartmentId: string, apartment: string, expected: number): ImuYearFields => ({
+      apartmentId,
+      apartment,
+      year: '2027',
+      group: 'a1',
+      rates: [{ expected: expected as Cents }],
+    });
+    put('apartment', {
+      id: 'a3',
+      name: 'Gamma',
+      locatore: 'Elena',
+      posti: 3,
+      annualitaStart: { month: 10, day: 1 },
+    });
+    put('account', { id: 'acc-1', apartmentId: 'a1', label: 'Conto', bankProfileId: 'bp-1' });
+    put('transaction', {
+      id: 'tx-1',
+      apartmentId: 'a1',
+      accountId: 'acc-1',
+      date: '2027-06-16',
+      amount: -80000,
+      description: 'DELEGA F24',
+      statementHash: 'st-1',
+    });
+    expect(await saveImuYear(io, rate('a1', 'Alfa', 50000))).toMatchObject({ ok: true });
+    expect(await saveImuYear(io, rate('a2', 'Beta', 30000))).toMatchObject({ ok: true });
+    // No F24 on the rate yet: nothing to say.
+    expect(await previewImuYear(io, rate('a3', 'Gamma', 20000))).toEqual([]);
+    // Written through the journal, before the entry: the undo reads when it was assigned.
+    await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'imu.assign',
+        summary: 'Assegnato un F24 a una rata IMU.',
+        changes: [
+          {
+            path: recordPath('movementClass', 'mc-tx-1'),
+            before: undefined,
+            after: {
+              id: 'mc-tx-1',
+              v: 1,
+              rev: 1,
+              transactionId: 'tx-1',
+              kind: 'tasse',
+              apartmentId: 'a1',
+              f24: true,
+              imu: { f24Group: 'a1', year: '2027', rateIndex: 1 },
+            },
+          },
+        ],
+      },
+      () => '2026-11-12T10:00:00.000Z',
+      () => 'op-earlier',
+    );
+    expect(await previewImuYear(io, rate('a3', 'Gamma', 20000))).toEqual([
+      'La rata 1 del 2027 ha già il suo F24 (€ 800,00): l’atteso passa da € 800,00 a € 1.000,00 e la rata diventa «da riconciliare» (prima «pagata»).',
+      'Saldo tra conti: Alfa e Beta sono pari (prima Beta deve € 300,00 ad Alfa).',
+    ]);
+    const saved = await saveImuYear(io, rate('a3', 'Gamma', 20000));
+    expect(saved).toEqual({
+      ok: true,
+      text: 'IMU del 2027 salvata per Gamma. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
+    });
+    const [entry] = (await recentOperations(store)).filter((o) => o.undoable);
+    expect(await undoAutomatic(store, entry?.id ?? '', io)).toBe('undone-imu-new');
+    expect(await previewImuYear(io, rate('a3', 'Gamma', 20000))).toHaveLength(2);
+  });
+
   it('«Assegna F24»: only the F24s the core takes wait for a rate (plan 52)', async () => {
     await saveImuYear(io, { ...IMU, rates: [{}, {}] });
     put('account', { id: 'acc-1', apartmentId: 'a1', label: 'Conto', bankProfileId: 'bp-1' });
@@ -607,7 +686,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
       apartmentId: 'a1',
       description: 'DELEGA F24',
     });
-    const rate = { group: 'a1', year: '2027' };
+    const rate = { group: 'a1', year: '2027', remember: false };
     expect(await assignF24(io, { ...rate, transactionId: 'tx-3', index: 1 })).toEqual({
       ok: false,
       text: STALE,
@@ -642,6 +721,54 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
       ok: false,
       text: 'La cartella va controllata: per ora non si può scrivere.',
     });
+  });
+
+  it('«Assegna F24» with «Ricorda» sends the rule, suggests the next F24 and is undone with it (#58)', async () => {
+    await saveImuYear(io, { ...IMU, rates: [{}, {}] });
+    put('account', { id: 'acc-1', apartmentId: 'a1', label: 'Conto', bankProfileId: 'bp-1' });
+    for (const [id, date] of [
+      ['tx-1', '2027-06-10'],
+      ['tx-2', '2027-12-10'],
+    ] as const) {
+      put('transaction', {
+        id,
+        apartmentId: 'a1',
+        accountId: 'acc-1',
+        date,
+        amount: -50000,
+        description: 'DELEGA F24',
+        statementHash: 'st-1',
+      });
+      put('movementClass', {
+        id: `mc-${id}`,
+        transactionId: id,
+        kind: 'tasse',
+        apartmentId: 'a1',
+        f24: true,
+      });
+    }
+    const rate = { group: 'a1', year: '2027', index: 1 };
+    // Another group already remembered from the same day: its own sentence.
+    put('imuRule', {
+      id: 'imur-x',
+      accountId: 'acc-1',
+      f24Group: 'other',
+      validFrom: '2027-06-10',
+    });
+    expect(await assignF24(io, { ...rate, transactionId: 'tx-1', remember: true })).toEqual({
+      ok: false,
+      text: 'Per questo conto è già ricordato un altro gruppo da una data uguale o successiva: togli la spunta «Ricorda» e assegna solo questo F24.',
+    });
+    fs.files.delete(`${ROOT}/_app/dati/imuRule/imur-x.json`);
+    const done = await assignF24(io, { ...rate, transactionId: 'tx-1', remember: true });
+    expect(done).toMatchObject({ ok: true });
+    const suggested = async () =>
+      (await rowsOf()).f24s.find((f) => f.transactionId === 'tx-2')?.suggested;
+    expect(await suggested()).toEqual({ f24Group: 'a1', year: '2027', rateIndex: 2 });
+    const [assigned] = (await recentOperations(store)).filter((o) => o.undoable);
+    if (assigned === undefined) throw new Error('no operation');
+    expect(await undoAutomatic(store, assigned.id, io)).toBe('undone-imu-f24');
+    expect(await suggested()).toBeUndefined();
   });
 
   it('a record that cannot be read refuses the undo: trying again would not help', async () => {

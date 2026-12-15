@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createWorkspace, isoDate } from '@bollette/core';
+import { confirmTransfer, createWorkspace, isoDate, runTransfers } from '@bollette/core';
 import type { BalanceItem, BalancePair, Cents } from '@bollette/core';
 import { balancesView, loadBalances, recordRepayment } from '../src/balances-data';
 import type { BalancesIo, BalancesInput } from '../src/balances-data';
@@ -479,6 +479,93 @@ describe('the balance of a folder and a repayment by hand (plan 46)', () => {
     // Not offered twice.
     expect((await recentOperations(store)).filter((o) => o.undoable)).toEqual([]);
     expect(await undoAutomatic(store, op.id, io)).toBe('refused-change');
+  });
+
+  /** The same money on both statements, without IBAN, both to the landlord (R517). */
+  const statement = (date: string, amount: number, suffix = '') => {
+    for (const [id, accountId, signed] of [
+      [`tx-o${suffix}`, 'acc-a2', -amount],
+      [`tx-i${suffix}`, 'acc-a1', amount],
+    ] as const) {
+      put('transaction', {
+        id,
+        apartmentId: accountId.replace('acc-', ''),
+        accountId,
+        date,
+        amount: signed,
+        description: 'BONIFICO',
+        statementHash: `st-${date}`,
+        counterparty: { name: 'Elena' },
+      });
+    }
+  };
+  const runGiro = () => runTransfers(store, io.profileId, io.clock, io.newId);
+  const novemberTitles = async () =>
+    (await loaded()).cards[0]?.lines
+      .filter((l) => l.date.startsWith('2026-11-2'))
+      .map((l) => l.title);
+  /** The newest row «Annulla» is offered on whose summary starts so. */
+  const row = async (start: string) => {
+    const found = (await recentOperations(store)).find(
+      (o) => o.undoable && o.summary.startsWith(start),
+    );
+    if (found === undefined) throw new Error(`no ${start}`);
+    return found;
+  };
+
+  it('#43: «Annulla» on a run of the transfers unlinks the repayment, it stays written by hand', async () => {
+    await recordRepayment(io, REPAY);
+    // The same € 386,00 on both statements the day after.
+    statement('2026-11-21', 38600);
+    expect(await runGiro()).toMatchObject({ completed: 1 });
+    expect(await novemberTitles()).toEqual(['Giroconto']);
+    const byHand = await row('Registrata');
+    expect(await undoAutomatic(store, (await row('Riconciliati')).id, io)).toBe('undone-run');
+    expect(await novemberTitles()).toEqual(['Restituzione registrata a mano']);
+    expect((await loaded()).cards[0]?.amount).toBe(0);
+    // I1: unlinked, its own row still takes it away.
+    expect(await undoAutomatic(store, byHand.id, io)).toBe('undone-transfer');
+    expect((await loaded()).cards[0]?.amount).toBe(38600);
+  });
+
+  it('#43 I1: linked, its own row takes it away; the statement transfer is as with no repayment', async () => {
+    await recordRepayment(io, REPAY);
+    statement('2026-11-21', 38600);
+    await runGiro();
+    expect(await undoAutomatic(store, (await row('Registrata')).id, io)).toBe('undone-transfer');
+    expect(await novemberTitles()).toEqual([]);
+    // A pair never confirmed: the transfer is to confirm in «Da rivedere», counted once then.
+    expect(await runGiro()).toMatchObject({
+      written: 0,
+      completed: 0,
+      proposals: [{ reason: 'new-pair' }],
+    });
+    expect((await loaded()).cards[0]?.amount).toBe(38600);
+  });
+
+  it('#43 M3: «Annulla» on the run that merged an old double brings the double back', async () => {
+    // October confirmed once: November is automatic.
+    statement('2026-10-20', 5000, '-oct');
+    await runGiro();
+    expect(
+      await confirmTransfer(
+        store,
+        { proposalId: 'p-giro-tx-o-oct', purpose: 'saldo', rememberPair: true },
+        io.profileId,
+        io.clock,
+        io.newId,
+      ),
+    ).toMatchObject({ status: 'confirmed' });
+    statement('2026-11-21', 38600);
+    expect(await runGiro()).toMatchObject({ written: 1 });
+    await recordRepayment(io, REPAY);
+    expect(await novemberTitles()).toEqual(['Giroconto', 'Restituzione registrata a mano']);
+    expect(await runGiro()).toMatchObject({ completed: 1 });
+    expect(await novemberTitles()).toEqual(['Giroconto']);
+    expect(await undoAutomatic(store, (await row('Riconciliati')).id, io)).toBe('undone-run');
+    expect(await novemberTitles()).toEqual(['Giroconto', 'Restituzione registrata a mano']);
+    // Taken back by the person: the next opening does not merge them again.
+    expect(await runGiro()).toMatchObject({ written: 0, completed: 0 });
   });
 
   it('a failed write is not swallowed', async () => {

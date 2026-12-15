@@ -56,6 +56,8 @@ Quando serve: Robin ha trovato nell'estratto l'addebito di una bolletta, ma non 
 1. Nella riga leggi la proposta: il nome della bolletta o della rata, l'importo atteso e la differenza, se c'è (per esempio «(+ € 0,80)»), e il motivo.
 2. Se è giusta, premi «Abbina».
 
+Se la bolletta proposta non è quella giusta, premi «Non è questa bolletta» (c'è su ogni riga con una proposta, anche quando «Abbina» non c'è). Il messaggio dice che quella bolletta non sarà più proposta per questo movimento; se il movimento non era ancora classificato, la riga torna in «Da classificare» come un'uscita. «Annulla» nel messaggio, o in Notifiche, la rimette come proposta.
+
 Cosa succede dopo: il messaggio è «Abbinato a» seguito dal nome della bolletta e da «Si annulla da Notifiche.» e l'addebito si vede nella scheda «Bollette» dell'appartamento. Se Robin dice «abbinando, la classificazione data a mano viene tolta», l'uscita era già stata classificata e ora diventa un abbinamento. Una rata di importo diverso non si abbina: la riga non ha il pulsante «Abbina».
 
 Se Robin non propone un abbinamento, oggi non puoi scegliere tu a mano un movimento per una bolletta da questa schermata. Questa operazione non ha una schermata: chiedi a chi gestisce Robin.

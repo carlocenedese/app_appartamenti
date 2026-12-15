@@ -172,7 +172,7 @@ Chiesto il 3 dicembre 2026 (piano 46, R439).
 - **Testo dell'operazione** (fatto, R506): «Registrata una restituzione a mano.» non porta importo, data né appartamenti, e in Notifiche due restituzioni si distinguono solo dall'ora e dalla persona. Serve un testo con quei dati, scritto dal core.
 - **F24 propri in `toSplit`**: ogni F24 che un appartamento paga per sé e che non è una rata IMU ripartita resta in `toSplit` per sempre, e la riga «voci ancora da chiarire» non se ne va. Serve dire quali aspettano davvero una persona.
 - Priorità: media
-- Risposta del coordinatore: (fatto in parte, R536, #47: **voci dall'ultimo pareggio**, cioè l'ultimo giorno in cui il saldo della coppia torna a € 0,00, letto a fine giornata (user1, D3 = A); l'elenco mostra solo le voci dopo quel giorno, con il titolo «Voci dal pareggio del …». Il resto resta com'era.)
+- Risposta del coordinatore: (fatto in parte, R536, #47: **voci dall'ultimo pareggio**, cioè l'ultimo giorno in cui il saldo della coppia torna a € 0,00, letto a fine giornata (user1, D3 = A); l'elenco mostra solo le voci dopo quel giorno, con il titolo «Voci dal pareggio del …». Il resto resta com'era. R540, piano 100: **restituzione a mano e giroconto dello stesso estratto** fatto, cioè la restituzione si collega da sola al giroconto uguale entro 5 giorni (D1 A) e prende i movimenti, il doppio automatico si toglie (D2 B), vince lo scopo scritto a mano (D3 A), il denaro conta una volta (#43); **F24 propri in `toSplit`** fatto, cioè un F24 pagato da un appartamento per sé esce dalle voci da chiarire (#46, D4 B: resta da chiarire se è in un gruppo IMU condiviso senza rata, a meno che sia assegnato in Tasse o paghi una voce prevista).)
 
 ## R-G19 Uscite da confermare (Da rivedere · Movimenti)
 
@@ -189,7 +189,7 @@ Chiesto il 3 dicembre 2026 (piano 48, R441).
 - **Togliere una regola ricordata** (fatto, R457): l'annullo di `outgoing.confirm` è rifiutato finché restano classi automatiche di quella regola, e Notifiche elenca solo le ultime trenta operazioni. Oltre, una regola non si toglie né si cambia dall'app. Serve un elenco delle regole con «togli» (schermata Impostazioni).
 - **Testo dell'operazione** (fatto, R506): «Classificato un movimento.» non dice quale, e in Notifiche due classificazioni si distinguono solo dall'ora.
 - Priorità: media
-- Risposta del coordinatore:
+- Risposta del coordinatore: (fatto in parte, R540, piano 100: **addebito con una bolletta proposta**, «Non è questa bolletta» (`rejectMatchProposal`, `match.reject`): l'addebito torna da classificare, la proposta non ricompare e l'annullo la ripropone (#39); **annullare le uscite di una sola regola**, l'annullo di una conferma con «Ricorda» toglie con un solo «Annulla» anche le classi automatiche della regola (#41); **F24 confermato per un altro appartamento**, si riassegna da «Tasse» con «Cambia appartamento», dopo aver detto che cosa cambia nel Saldo tra conti (#63, `f24.reassign`). Restano la lettura degli inquilini e dei mesi ammessi e una riga di comando per «Non è questa bolletta» e «Cambia appartamento». La restituzione già registrata a mano è ora un collegamento, vedi R-G18.)
 
 ## R-G20 Tasse e stime (17)
 
@@ -228,6 +228,7 @@ Chiesto il 3 dicembre 2026 (piano 51, R444).
 - **Entrare in un gruppo con una rata pagata**: `setImuYear` lascia entrare un appartamento nuovo in un gruppo una cui rata ha già il suo F24 (`imuDependents` non guarda il gruppo di arrivo). L'atteso di una rata pagata cambia, e l'annullo di quella scrittura è poi rifiutato. È una regola del core: da decidere lì.
 - **Annullo e numero di rate del gruppo**: l'annullo di `imu.expected` controlla solo gli F24 assegnati, non `rates-mismatch`. Esempio: due appartamenti nello stesso gruppo con due rate; il primo esce e passa a una rata; il secondo, rimasto solo, passa a tre; l'annullo dell'uscita del primo lo riporta nel gruppo con due rate accanto a tre. Servirebbe lo stesso controllo di `setImuYear` nell'annullo.
 - **Un F24 comune tra contribuenti diversi** (rifiutato, R463): `setImuYear` accetta nello stesso gruppo appartamenti di contribuenti diversi, e il pannello li offre tutti («Lo stesso F24 di …»). Un F24 è di un contribuente: da decidere nel core se rifiutarlo, o dare al pannello il contribuente per non offrirlo.
+- Risposta del coordinatore: (fatto in parte, R540, piano 100, #56 e D5 A: **entrare in un gruppo con una rata pagata** è permesso e Robin dice prima che l'atteso della rata cambia (`imuYearEffects`: da quanto a quanto, lo stato della rata, il Saldo tra conti), con «Salva lo stesso»; l'annullo dell'ingresso è permesso, con l'avviso, solo se nessun F24 è stato messo sulle rate dopo l'ingresso, altrimenti resta rifiutato. Restano le altre voci di questa richiesta, tra cui l'annullo che non controlla `rates-mismatch`.)
 
 ## R-G23 L'F24 sulla rata dell'IMU
 
@@ -237,7 +238,7 @@ Chiesto il 3 dicembre 2026 (piano 52, R445).
 - **«Ricorda»**: `rememberRule` e `imuSuggestion` non sono usati. Da decidere con user1 se e come proporli.
 - **F24 confermato per un altro appartamento**: un F24 confermato per un appartamento diverso da quello del conto non è più assegnabile; va annullata la conferma. Il pannello di «Da rivedere» lo dice prima, ma non lo impedisce.
 - **Rata «già pagata» senza F24 in riga**: `assignImuF24` conta una classe viva con quella rata anche se il suo movimento è cancellato; `imuRates` la salta. La riga resterebbe in attesa mentre il comando rifiuta `rate-already-paid`.
-- Risposta del coordinatore: (fatto in parte, R509: la lettura `loadImuF24sToAssign` e la rata «già pagata» allineata a `imuRates`. Restano «Ricorda» e l'F24 confermato per un altro appartamento.)
+- Risposta del coordinatore: (fatto in parte, R509: la lettura `loadImuF24sToAssign` e la rata «già pagata» allineata a `imuRates`. Restavano «Ricorda» e l'F24 confermato per un altro appartamento. R540, piano 100: fatto **«Ricorda»** (#58): il pannello «Assegna F24» ha la spunta accesa, la regola `imur-<tx>` si scrive con l'assegnazione e l'F24 che la regola riconosce (`suggested`, `imuSuggestionOf`) è preselezionato e segnato «riconosciuto da Robin»; fatto **F24 confermato per un altro appartamento** (#63): non va più annullato e riconfermato, si riassegna da «Tasse».)
 
 ## R-G24 Le uscite «Tasse» assegnate a cedolare o registro
 

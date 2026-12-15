@@ -8,11 +8,14 @@ import {
   excludeMovement,
   loadAll,
   payerKeyOf,
+  planMatch,
   planOutgoing,
   readJournal,
   recordPath,
   recordSchemas,
+  rejectMatchProposal,
   runMatch,
+  runOutgoing,
   undoBlockedBy,
   undoOperation,
 } from '../src/index';
@@ -908,5 +911,190 @@ describe('cancelAutomaticMatch (plan 64, R-G9)', () => {
     await cancel(store, first);
     const plan = await planOutgoing(store);
     expect(plan.proposals).toMatchObject([{ transactionId: 'tx-jan', reason: 'undone' }]);
+  });
+});
+
+describe('#39 non è questa bolletta', () => {
+  const reject = (store: MemoryStore, itemId: string, transactionId: string, prefix = 'j') =>
+    rejectMatchProposal(
+      store,
+      { itemType: 'bill', itemId, transactionId },
+      'p1',
+      clock,
+      ids(prefix),
+    );
+  const named = (amount: number, description = 'ADDEBITO HERA SPA') => ({
+    ...tx('tx-1', '2027-01-22', amount, description),
+    counterparty: { name: 'Ente' },
+  });
+  const proposed = (extra: Partial<Record<RecordKind, Rec[]>> = {}) =>
+    build({
+      bill: [bill('b-1', 4500, '2027-01-20')],
+      transaction: [named(-4500, 'ADDEBITO GENERICO')],
+      ...extra,
+    });
+
+  it('no-supplier: the proposal is gone, the movement is free', async () => {
+    const store = await proposed();
+    expect((await planMatch(store)).run.proposals).toMatchObject([
+      { id: 'p-abb-b-1', reason: 'no-supplier' },
+    ]);
+    expect(await reject(store, 'b-1', 'tx-1')).toEqual({ status: 'rejected', operationId: 'j-1' });
+    const after = await planMatch(store);
+    expect(after.run.proposals).toEqual([]);
+    expect(after.run.written).toBe(0);
+    expect(after.run.pending).toMatchObject([{ itemId: 'b-1' }]);
+    expect((await planOutgoing(store)).proposals).toMatchObject([
+      { id: 'p-uscita-tx-1', reason: 'new-counterparty' },
+    ]);
+    const op = (await readJournal(store)).operations.find((o) => o.kind === 'match.reject');
+    expect(op?.summary).toBe(
+      "Tolta la proposta di una bolletta su un'uscita di € 45,00 del 2027-01-22.",
+    );
+    expect(op?.changes).toHaveLength(1);
+    expect(op?.changes[0]?.after).toMatchObject({
+      id: 'm-bill-b-1-amount-tx-1',
+      deleted: true,
+      confirmed: false,
+      by: 'manual',
+      amount: 4500,
+    });
+  });
+
+  it('amount-differs: the same', async () => {
+    const store = await proposed({ transaction: [named(-4700)] });
+    expect((await planMatch(store)).run.proposals).toMatchObject([
+      { id: 'p-abb-b-1', reason: 'amount-differs' },
+    ]);
+    await reject(store, 'b-1', 'tx-1');
+    expect((await planMatch(store)).run.proposals).toEqual([]);
+    expect((await planOutgoing(store)).proposals).toMatchObject([{ reason: 'new-counterparty' }]);
+  });
+
+  it('only the pair is set aside: another bill with the supplier in the text is matched', async () => {
+    const store = await proposed({ transaction: [named(-4500)] });
+    // The supplier is in the text: this would be matched by itself, so propose with another bill.
+    await store.writeJsonAtomic(
+      recordPath('bill', 'b-1'),
+      recordSchemas.bill.parse(bill('b-1', 4500, '2027-01-20', 'Altro')),
+    );
+    expect((await planMatch(store)).run.proposals).toMatchObject([{ reason: 'no-supplier' }]);
+    await reject(store, 'b-1', 'tx-1');
+    expect(await run(store, 'r')).toMatchObject({ written: 0, proposals: [] });
+    await store.writeJsonAtomic(
+      recordPath('bill', 'b-2'),
+      recordSchemas.bill.parse({ ...bill('b-2', 4500, '2027-01-21'), fileHash: 'h2' }),
+    );
+    expect(await run(store, 's')).toMatchObject({ written: 1 });
+    expect((await matches(store)).filter((m) => m.deleted !== true)).toMatchObject([
+      { itemId: 'b-2', transactionId: 'tx-1' },
+    ]);
+  });
+
+  it('a remembered rule classifies the movement after the reject', async () => {
+    const store = await proposed({
+      apartment: [apartment],
+    });
+    await store.writeJsonAtomic(
+      recordPath('movementRule', 'rule-1'),
+      recordSchemas.movementRule.parse({
+        ...base,
+        id: 'rule-1',
+        direction: 'out',
+        accountId: 'acc-b',
+        key: payerKeyOf({ name: 'Ente' }),
+        kind: 'utenze',
+        apartmentId: 'app-a',
+      }),
+    );
+    await reject(store, 'b-1', 'tx-1');
+    expect(await runOutgoing(store, 'p1', clock, ids('o'))).toMatchObject({ status: 'reconciled' });
+    expect((await classes(store)).filter((c) => c.deleted !== true)).toMatchObject([
+      { id: 'mc-tx-1', ruleId: 'rule-1' },
+    ]);
+  });
+
+  it('a shared notice: the pair goes for both rates, the class stays', async () => {
+    const shared = { shared: { groupId: 'g', groupTotal: 15000, weight: 1 } };
+    const store = await build({
+      instalment: [
+        instalment('i-a', '2027-01-20', 7500, shared),
+        instalment('i-b', '2027-01-20', 7500, shared),
+      ],
+      transaction: [tx('tx-1', '2027-01-22', -15000)],
+      movementClass: [
+        { ...base, id: 'mc-tx-1', transactionId: 'tx-1', kind: 'altro', apartmentId: 'app-a' },
+      ],
+    });
+    expect((await planMatch(store)).run.proposals).toMatchObject([
+      { id: 'p-abb-i-a', reason: 'classified' },
+      { id: 'p-abb-i-b', reason: 'classified' },
+    ]);
+    expect(
+      await rejectMatchProposal(
+        store,
+        { itemType: 'instalment', itemId: 'i-a', transactionId: 'tx-1' },
+        'p1',
+        clock,
+        ids('j'),
+      ),
+    ).toMatchObject({ status: 'rejected' });
+    expect((await planMatch(store)).run.proposals).toEqual([]);
+    expect((await classes(store)).filter((c) => c.deleted !== true)).toHaveLength(1);
+  });
+
+  it('refuses what is not proposed any more, and a blocked store', async () => {
+    const store = await proposed();
+    expect(await reject(store, 'b-1', 'tx-nope')).toEqual({
+      status: 'refused',
+      reason: 'unknown-proposal',
+    });
+    expect(await reject(store, 'b-nope', 'tx-1')).toEqual({
+      status: 'refused',
+      reason: 'unknown-proposal',
+    });
+    await confirmMatch(
+      store,
+      {
+        parts: [
+          {
+            itemType: 'bill',
+            itemId: 'b-1',
+            transactionId: 'tx-1',
+            amount: cents(4500),
+            part: 'amount',
+          },
+        ],
+      },
+      'p1',
+      clock,
+      ids('k'),
+    );
+    expect(await reject(store, 'b-1', 'tx-1')).toEqual({
+      status: 'refused',
+      reason: 'unknown-proposal',
+    });
+    expect((await readJournal(store)).operations.map((o) => o.kind)).toEqual(['match.confirm']);
+    const blocked = await proposed({
+      instalment: [instalment('i-jan', '2027-01-20')],
+      transaction: [named(-4500), tx('tx-jan', '2027-01-22', -15000)],
+    });
+    await run(blocked);
+    const path = recordPath('match', 'm-instalment-i-jan-amount-tx-jan');
+    blocked.putRaw(path, (blocked.getRaw(path) ?? '').replace('15000', '14000'));
+    expect(await reject(blocked, 'b-1', 'tx-1')).toEqual({
+      status: 'refused',
+      reason: 'inconsistent-store',
+    });
+  });
+
+  it('undone, the pair is proposed again with the same id and reason', async () => {
+    const store = await proposed();
+    await reject(store, 'b-1', 'tx-1');
+    expect(await undoBlockedBy(store, 'j-1')).toEqual([]);
+    await undoOperation(store, 'j-1', 'p1', clock, ids('u'));
+    expect((await planMatch(store)).run.proposals).toMatchObject([
+      { id: 'p-abb-b-1', transactionId: 'tx-1', reason: 'no-supplier' },
+    ]);
   });
 });

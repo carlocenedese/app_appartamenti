@@ -48,7 +48,7 @@ import type {
 import { recoveriesUsing } from './condo-store';
 import { payablesUsing } from './payable-store';
 import { taxPaymentsUsing } from './tax-store';
-import { cents } from './money';
+import { cents, formatEuro } from './money';
 import type { Cents } from './money';
 import { excludedIds, legsOf } from './movements';
 import { parseOrThrow } from './parse';
@@ -636,6 +636,76 @@ export async function cancelAutomaticMatch(
     newId,
   );
   return { status: 'cancelled', operationId: operation.id };
+}
+
+export type RejectMatchResult =
+  | { status: 'rejected'; operationId: string }
+  | { status: 'refused'; reason: 'inconsistent-store' | 'unknown-proposal' };
+
+/**
+ * #39 (R535): the proposal of `itemType/itemId` on `transactionId`, recomputed by `planMatch`
+ * (gone: `unknown-proposal`), is set aside in one `match.reject` operation: the pair
+ * `matchId(item, 'amount', transactionId)` written as a deleted, unconfirmed `by: 'manual'` match
+ * (`before`: the stored one, if any). `takenBack` reads it: the pair is never proposed or matched
+ * again. The movement is free: its outgoing proposal shows, a rule may classify it.
+ */
+export async function rejectMatchProposal(
+  store: Store,
+  input: { itemType: MatchItemType; itemId: string; transactionId: string },
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<RejectMatchResult> {
+  if (await writesBlocked(store)) return { status: 'refused', reason: 'inconsistent-store' };
+  const { run } = await planMatch(store);
+  const proposal = run.proposals.find(
+    (p) =>
+      p.itemType === input.itemType &&
+      p.itemId === input.itemId &&
+      p.transactionId === input.transactionId,
+  );
+  const state = await loadMatchState(store);
+  const transaction = live(state.transactions).find((t) => t.id === input.transactionId);
+  if (proposal === undefined || transaction === undefined) {
+    return { status: 'refused', reason: 'unknown-proposal' };
+  }
+  const id = matchId(input, 'amount', transaction.id);
+  const record = parseOrThrow(
+    BillMatchSchema,
+    {
+      id,
+      v: 1,
+      rev: 1,
+      ...ref(input),
+      transactionId: transaction.id,
+      transactionDate: transaction.date,
+      amount: -transaction.amount,
+      part: 'amount',
+      confirmed: false,
+      by: 'manual',
+      deleted: true,
+    },
+    'match',
+  );
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'match.reject',
+      ...(transaction.apartmentId === undefined ? {} : { apartmentId: transaction.apartmentId }),
+      summary: `Tolta la proposta di una bolletta su un'uscita di ${formatEuro(cents(-transaction.amount))} del ${transaction.date}.`,
+      changes: [
+        {
+          path: recordPath('match', id),
+          before: state.matches.find((m) => m.id === id),
+          after: record,
+        },
+      ],
+    },
+    clock,
+    newId,
+  );
+  return { status: 'rejected', operationId: operation.id };
 }
 
 export type ConfirmPastYearResult =

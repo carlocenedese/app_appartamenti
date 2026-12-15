@@ -33,6 +33,7 @@ import {
   listMovements,
   readJournal,
   recordPath,
+  rejectMatchProposal,
   proposedRentMonths,
   rentMonths,
   rentParts,
@@ -614,6 +615,43 @@ export async function confirmBill(io: MovementsIo, row: MovementRow): Promise<Co
   return result.status === 'confirmed'
     ? { status: 'done', ...undoOf(result) }
     : { status: 'refused', reason: result.reason };
+}
+
+/**
+ * «Non è questa bolletta» (#39, R535): the bill proposed on the row is set aside for this movement
+ * (the core keeps the pair out of every later proposal); a movement not yet classified comes back
+ * as an outgoing to classify. `text` is the toast when `ok`, the reason otherwise.
+ */
+export async function rejectBill(
+  io: MovementsIo,
+  row: MovementRow,
+): Promise<{ ok: boolean; text: string; undo?: readonly string[] }> {
+  if (row.proposal.kind !== 'match')
+    return { ok: false, text: 'Questa riga non ha una bolletta proposta.' };
+  const result = await rejectMatchProposal(
+    io.store,
+    {
+      itemType: row.proposal.itemType,
+      itemId: row.proposal.itemId,
+      transactionId: row.transactionId,
+    },
+    io.profileId,
+    io.clock,
+    io.newId,
+  );
+  return result.status === 'rejected'
+    ? {
+        ok: true,
+        text: `${row.proposal.what} non sarà più proposta per questo movimento.`,
+        ...undoOf(result),
+      }
+    : {
+        ok: false,
+        text:
+          result.reason === 'unknown-proposal'
+            ? 'La proposta non c’è più: la pagina si aggiorna.'
+            : 'Non è stato possibile salvare. Riprova tra poco.',
+      };
 }
 
 /**
