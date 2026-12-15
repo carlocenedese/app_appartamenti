@@ -806,6 +806,20 @@ describe('assignImuF24 (plan 3d, task 2)', () => {
       ]);
     });
 
+    it('a change setImuYear refuses says nothing: no warning before a refusal', async () => {
+      const store = await paidStore();
+      const leave = aptA({ f24Group: 'altro', rates: [{ index: 1, expected: cents(60000) }] });
+      const twoRates = aptA({
+        rates: [{ index: 1, expected: cents(60000) }, { index: 2 }],
+      });
+      await put(store, 'apartment', [{ ...apartment('app-c'), locatore: 'Altro locatore' }]);
+      const unknown = { ...joinC(), apartmentId: 'app-x' };
+      for (const input of [leave, twoRates, joinC(), unknown]) {
+        expect(await save(store, input, 'r')).toMatchObject({ status: 'refused' });
+        expect(await imuYearEffects(store, input)).toEqual({ rates: [], balance: [] });
+      }
+    });
+
     it('the undo of the entry is accepted when the F24 was on the rate before (D5 A)', async () => {
       const store = await paidStore();
       expect(await saveLater(store, joinC(), 'j')).toMatchObject({ operationId: 'j-1' });

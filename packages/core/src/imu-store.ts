@@ -171,7 +171,8 @@ export async function setImuYear(
 /**
  * #56: what `setImuYear(input)` would change in the rates that have their F24 (expected or
  * status) and in Saldo tra conti (`balanceChanges`), computed with the year replaced in memory.
- * Writes nothing; both empty when nothing changes (or the input is one `setImuYear` refuses).
+ * Writes nothing; both empty when nothing changes or when `setImuYear` would refuse the input
+ * (`unknown-apartment`, `rates-mismatch`, `mixed-taxpayers`, `has-dependents`).
  */
 export async function imuYearEffects(
   store: Store,
@@ -182,6 +183,25 @@ export async function imuYearEffects(
   if (rates.length === 0 || (await writesBlocked(store))) return none;
   const balanceInput = await loadBalanceInput(store);
   const id = `imu-${input.apartmentId}-${input.year}`;
+  // What setImuYear refuses moves nothing: no warning before its refusal.
+  const years = (await loadAll(store, 'imuYear', ImuYearSchema, { includeDeleted: true })).records;
+  const others = years.filter(
+    (y) =>
+      y.id !== id && y.deleted !== true && y.f24Group === input.f24Group && y.year === input.year,
+  );
+  const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
+  const taxpayer = (apartmentId: string) =>
+    apartments.filter((a) => a.id === apartmentId).map((a) => taxpayerOf(a));
+  const own = taxpayer(input.apartmentId)[0];
+  const mismatch =
+    own === undefined ||
+    others.some((y) => y.rates.length !== rates.length) ||
+    others.some((y) => taxpayer(y.apartmentId).some((t) => t !== own));
+  const classes = (
+    await loadAll(store, 'movementClass', MovementClassSchema, { includeDeleted: true })
+  ).records;
+  const before = years.find((y) => y.id === id);
+  if (mismatch || imuDependents(classes, before, input).length > 0) return none;
   const now = balanceInput.imuYears.find((y) => y.id === id);
   const next = ImuYearSchema.safeParse({
     id,
