@@ -161,17 +161,13 @@ describe('undo of a creation with live records pointing at it', () => {
     expect(await undoBlockedBy(store, op)).toEqual([]);
     await put(store, 'transaction', [tx('y', '2028-02-10', -4200)]);
     await runOutgoing(store, 'p1', clock, ids('r'));
-    expect(await undoBlockedBy(store, op)).toEqual(['mc-y']);
-    expect(countByType(await undoDependents(store, op))).toEqual({ movementClass: 1 });
-    // Once the class of `y` is undone, the confirmation can go.
-    const { operations } = await import('../src/index').then((m) => m.readJournal(store));
-    const reconcile = operations.at(-1);
-    if (reconcile === undefined) throw new Error('no operation');
-    await undoOperation(store, reconcile.id, 'p1', clock, ids('u'));
+    // #41 (R535): the class of `y` is the rule's own, written by the run: it goes with the undo.
     expect(await undoBlockedBy(store, op)).toEqual([]);
+    expect(countByType(await undoDependents(store, op))).toEqual({});
+    await undoOperation(store, op, 'p1', clock, ids('u'));
     expect(
       (await loadAll(store, 'movementClass', MovementClassSchema)).records.map((c) => c.id),
-    ).toEqual(['mc-x']);
+    ).toEqual([]);
   });
 });
 

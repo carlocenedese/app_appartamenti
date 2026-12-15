@@ -6,15 +6,20 @@ import {
   cancelAutomaticClass,
   confirmOutgoing,
   confirmTenantOutgoing,
+  dependentsOf,
   excludeMovement,
   loadAll,
   loadRentExcesses,
   planIncome,
+  planOutgoing,
   readJournal,
   recordPath,
   recordSchemas,
   runOutgoing,
+  ruleClassesOf,
   runReconciliation,
+  undoBlockedBy,
+  undoDependents,
   undoOperation,
 } from '../src/index';
 import type { OutgoingKind, RecordKind } from '../src/index';
@@ -1239,4 +1244,137 @@ describe('uscite verso gli inquilini (plan 3c, task 8, question 9)', () => {
     await diverge(store, 'x');
     return store;
   }
+});
+
+describe('one undo for a remembered confirmation and the classes of its rule (#41, R535)', () => {
+  const OTHER = TENANT;
+  const other = { name: 'Altro Fornitore Inventato', iban: OTHER };
+  const otherRule = {
+    ...base,
+    id: 'rule-other',
+    direction: 'out',
+    accountId: 'acc-app-a',
+    key: `iban:${OTHER}`,
+    kind: 'utenze',
+    apartmentId: 'app-a',
+    validFrom: '2027-01-01',
+  };
+  /** t1 confirmed with «Ricorda» (c-1); one run (r-1) classifies t2, t3 (rule-t1) and t9 (rule-other). */
+  async function remembered(remember = true) {
+    const store = await storeWith(tx('t1', '2027-02-10', -4000, supplier));
+    await put(store, 'movementRule', [otherRule]);
+    await confirm(store, 'p-uscita-t1', 'altro', { rememberRule: remember });
+    await put(store, 'transaction', [
+      tx('t2', '2027-03-10', -4100, supplier),
+      tx('t3', '2027-04-10', -4200, supplier),
+      tx('t9', '2027-03-12', -900, other),
+    ]);
+    await run(store, 'r');
+    return store;
+  }
+  const liveIds = async (store: MemoryStore) =>
+    (await loadAll(store, 'movementClass', MovementClassSchema)).records.map((c) => c.id);
+
+  it('ruleClassesOf, undoBlockedBy and undoDependents: the classes of the rule only, not blockers', async () => {
+    const store = await remembered();
+    expect((await ruleClassesOf(store, 'c-1')).map((c) => c.id)).toEqual(['mc-t2', 'mc-t3']);
+    expect(await undoBlockedBy(store, 'c-1')).toEqual([]);
+    expect(await undoDependents(store, 'c-1')).toEqual([]);
+    expect(await ruleClassesOf(store, 'r-1')).toEqual([]);
+  });
+
+  it('one undo takes back the confirmation, the rule and its classes; mc-t9 stays', async () => {
+    const store = await remembered();
+    const undo = await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    expect(undo.changes.map((c) => c.path.split('/').at(-1)).sort()).toEqual([
+      'mc-t1.json',
+      'mc-t2.json',
+      'mc-t3.json',
+      'rule-t1.json',
+    ]);
+    expect(undo.summary).toMatch(/ Tornano da classificare 2 uscite della sua regola\.$/);
+    expect(await liveIds(store)).toEqual(['mc-t9']);
+    const plan = await planOutgoing(store);
+    expect(plan.proposals.map((p) => [p.id, p.reason])).toEqual([
+      ['p-uscita-t1', 'new-counterparty'],
+      ['p-uscita-t2', 'new-counterparty'],
+      ['p-uscita-t3', 'new-counterparty'],
+    ]);
+    expect(await run(store, 'again')).toMatchObject({ written: 0 });
+  });
+
+  it('the undo of the undo puts all of them back', async () => {
+    const store = await remembered();
+    const undo = await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    await undoOperation(store, undo.id, 'p1', clock, ids('v'));
+    expect(await liveIds(store)).toEqual(['mc-t1', 'mc-t2', 'mc-t3', 'mc-t9']);
+  });
+
+  it('afterwards the run is still undone by itself: the undo is no dependent of it', async () => {
+    const store = await remembered();
+    await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    expect(await dependentsOf(store, 'r-1')).toEqual([]);
+    await undoOperation(store, 'r-1', 'p1', clock, ids('w'));
+    expect(await liveIds(store)).toEqual([]);
+  });
+
+  it('a rule closed by the confirmation is back as it was in the same undo', async () => {
+    const store = await storeWith(
+      tx('x', '2027-02-10', -4000, supplier),
+      tx('w', '2027-03-10', -4000, supplier),
+    );
+    await confirm(store, 'p-uscita-x', 'altro');
+    await run(store, 'a');
+    await cancelAutomaticClass(store, 'w', 'p1', clock, ids('k'));
+    await confirm(store, 'p-uscita-w', 'utenze', {}, 'h');
+    expect((await rules(store)).find((r) => r.id === 'rule-x')?.validTo).toBe('2027-03-09');
+    const undo = await undoOperation(store, 'h-1', 'p1', clock, ids('u'));
+    expect(undo.summary).not.toContain('Tornano');
+    const back = (await rules(store)).find((r) => r.id === 'rule-x');
+    expect(back?.validTo).toBeUndefined();
+  });
+
+  it('a voice paid by the movement of mc-t2 blocks all, with its id; a tax payment on t3 too', async () => {
+    const store = await remembered();
+    await put(store, 'payable', [
+      {
+        ...base,
+        id: 'scad-1',
+        apartmentId: 'app-a',
+        kind: 'registro',
+        dueDate: '2027-03-15',
+        paid: { date: '2027-03-10', transactionId: 't2' },
+      },
+    ]);
+    expect(await undoBlockedBy(store, 'c-1')).toEqual(['scad-1']);
+    const store2 = await remembered();
+    await put(store2, 'taxPayment', [
+      {
+        ...base,
+        id: 'taxp-t3',
+        transactionId: 't3',
+        parts: [{ voce: 'registro', year: '2027', amount: 4200 }],
+      },
+    ]);
+    expect(await undoBlockedBy(store2, 'c-1')).toEqual(['taxp-t3']);
+  });
+
+  it('a class cancelled by itself is not taken again and stays cancelled', async () => {
+    const store = await remembered();
+    await cancelAutomaticClass(store, 't2', 'p1', clock, ids('k'));
+    expect((await ruleClassesOf(store, 'c-1')).map((c) => c.id)).toEqual(['mc-t3']);
+    const undo = await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    expect(undo.summary).toContain('Tornano da classificare 1 uscite');
+    expect(undo.changes.map((c) => c.path.split('/').at(-1))).not.toContain('mc-t2.json');
+    expect((await classes(store)).find((c) => c.id === 'mc-t2')?.deleted).toBe(true);
+  });
+
+  it('without «Ricorda» nothing changes; another kind of operation neither', async () => {
+    const store = await remembered(false);
+    expect(await ruleClassesOf(store, 'c-1')).toEqual([]);
+    const undo = await undoOperation(store, 'c-1', 'p1', clock, ids('u'));
+    expect(undo.summary).not.toContain('Tornano');
+    expect(undo.changes).toHaveLength(1);
+    expect(await ruleClassesOf(store, 'nessuna')).toEqual([]);
+  });
 });

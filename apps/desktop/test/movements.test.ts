@@ -806,7 +806,7 @@ describe('an outgoing to classify (plan 48)', () => {
     choose('spesa-tipo', 'altro');
     expect((field('spesa-ricorda') as HTMLInputElement).checked).toBe(true);
     expect(effect().querySelector('label[for=spesa-ricorda]')?.textContent).toBe(
-      'Ricorda questa controparte: le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Si annullano da Notifiche, tutte quelle di un’apertura insieme, anche di altre controparti: poi si classificano a mano.',
+      'Ricorda questa controparte: le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Annullando da Notifiche questa classificazione, tornano da classificare anche quelle.',
     );
     button('Classifica il movimento').click();
     await flush();

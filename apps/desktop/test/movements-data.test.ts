@@ -41,6 +41,7 @@ import {
   changeTransferPurpose,
   recentOperations,
   undoAutomatic,
+  undoText,
   undoWrote,
 } from '../src/notifications';
 import { TauriStore } from '../src/tauri-store';
@@ -942,7 +943,7 @@ describe('an outgoing to classify (plan 48)', () => {
     expect(await undoAutomatic(store, confirmed.id, who())).toBe('refused-class-recovery');
   });
 
-  it('a classification whose rule worked since is taken back only after what the rule wrote', async () => {
+  it('a classification whose rule worked since is taken back with what the rule wrote, in one click (#41)', async () => {
     await debit('tx-firm', '2026-11-13', -12000, FIRM);
     await confirmExpense(io(), await expense('tx-firm'), {
       kind: 'altro',
@@ -952,16 +953,17 @@ describe('an outgoing to classify (plan 48)', () => {
     });
     const [confirmed] = (await recentOperations(store)).filter((o) => o.undoable);
     await debit('tx-firm-2', '2026-11-20', -3000, FIRM);
+    await debit('tx-firm-3', '2026-11-21', -3100, FIRM);
     await autoReconcile(io());
-    const run = (await recentOperations(store)).find((o) => o.automatic && o.undoable);
-    if (confirmed === undefined || run === undefined) throw new Error('no operations');
-    // The class Robin wrote points at the rule: the core holds the confirmation.
-    expect(await undoAutomatic(store, confirmed.id, who())).toBe('refused-class');
-    expect(undoWrote('refused-class')).toBe(false);
-    expect(await undoAutomatic(store, run.id, who())).toBe('undone-run');
-    expect(await undoAutomatic(store, confirmed.id, who())).toBe('undone-class');
+    if (confirmed === undefined) throw new Error('no operations');
+    const said = await undoAutomatic(store, confirmed.id, who());
+    expect(said).toBe('undone-class-rule-2');
+    expect(undoWrote(said)).toBe(true);
+    expect(undoText(said)).toContain('Tornano da classificare anche le 2 uscite');
     expect(await undoAutomatic(store, confirmed.id, who())).toBe('refused-class-change');
     expect((await loadAll(store, 'movementRule', MovementRuleSchema)).records).toEqual([]);
+    expect((await loadAll(store, 'movementClass', MovementClassSchema)).records).toEqual([]);
+    expect((await expense('tx-firm-2')).proposal.reason).toBe('new-counterparty');
     expect((await balances()).pairs).toEqual([]);
   });
 

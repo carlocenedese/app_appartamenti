@@ -26,7 +26,7 @@ import {
   TenantSchema,
   TransferSchema,
 } from './model';
-import type { OutgoingKind, Payment } from './model';
+import type { MovementClass, OutgoingKind, Payment } from './model';
 import { cents, formatEuro } from './money';
 import type { Cents } from './money';
 import { movementUses } from './movements';
@@ -621,4 +621,34 @@ export async function cancelAutomaticClass(
     newId,
   );
   return { status: 'cancelled', operationId: operation.id };
+}
+
+/**
+ * #41 (R535): the live classes written by itself (latest change on their path an
+ * `outgoing.reconcile`) with the `ruleId` of a rule the `outgoing.confirm` `operationId` created
+ * (`after` live, `before` absent or deleted); sorted by id. [] for any other operation.
+ */
+export async function ruleClassesOf(store: Store, operationId: string): Promise<MovementClass[]> {
+  const { operations } = await readJournal(store);
+  const operation = operations.find((o) => o.id === operationId);
+  if (operation?.kind !== 'outgoing.confirm') return [];
+  const live = (r: unknown) => r !== undefined && (r as { deleted?: unknown }).deleted !== true;
+  const ruleIds = new Set(
+    operation.changes.flatMap(({ path, before, after }) => {
+      const rule = path.includes('/movementRule/')
+        ? MovementRuleSchema.safeParse(after)
+        : undefined;
+      return rule?.success === true && live(after) && !live(before) ? [rule.data.id] : [];
+    }),
+  );
+  if (ruleIds.size === 0) return [];
+  const latest = latestOperationByPath(operations);
+  return (await loadAll(store, 'movementClass', MovementClassSchema)).records
+    .filter(
+      (c) =>
+        c.ruleId !== undefined &&
+        ruleIds.has(c.ruleId) &&
+        latest.get(recordPath('movementClass', c.id))?.kind === 'outgoing.reconcile',
+    )
+    .sort((a, b) => compareText(a.id, b.id));
 }

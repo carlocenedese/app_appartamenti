@@ -25,7 +25,7 @@ import {
   noteForkedPaths,
 } from './store/load';
 import type { ConflictNameRule } from './store/load';
-import { StaleWriteError, currentRev, writeRecord } from './store/records';
+import { StaleWriteError, currentRev, recordPath, writeRecord } from './store/records';
 import {
   DATA_DIR,
   MalformedJsonError,
@@ -734,6 +734,7 @@ async function undoOne(
   profileId: string,
   clock: () => string,
   newId: () => string,
+  ruleClasses: readonly { id: string }[] = [],
 ): Promise<Operation> {
   const changes: Change[] = [];
   for (const change of operation.changes) {
@@ -743,13 +744,22 @@ async function undoOne(
       after: change.before,
     });
   }
+  // #41 (R535): the automatic classes of the rule the confirmation created go in the same undo.
+  for (const { id } of ruleClasses) {
+    const path = recordPath('movementClass', id);
+    changes.push({ path, before: await store.readJson(path), after: undefined });
+  }
   return commitChange(
     store,
     {
       profileId,
       kind: 'undo',
       ...(operation.apartmentId === undefined ? {} : { apartmentId: operation.apartmentId }),
-      summary: `Annullata: ${operation.summary}`,
+      summary:
+        `Annullata: ${operation.summary}` +
+        (ruleClasses.length > 0
+          ? ` Tornano da classificare ${String(ruleClasses.length)} uscite della sua regola.`
+          : ''),
       changes,
       undoes: operation.id,
     },
@@ -928,7 +938,8 @@ export async function undoOperation(
     if (next === undefined) break;
     journal = [...journal, await undoOne(store, next, profileId, clock, newId)];
   }
-  return undoOne(store, target, profileId, clock, newId);
+  const { ruleClassesOf } = await import('./outgoing-store');
+  return undoOne(store, target, profileId, clock, newId, await ruleClassesOf(store, opId));
 }
 
 // --- Consistency -----------------------------------------------------------------------------

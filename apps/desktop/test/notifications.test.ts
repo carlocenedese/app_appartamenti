@@ -98,6 +98,12 @@ describe('renderNotifications', () => {
     expect(toast).toHaveBeenCalledWith(
       'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
     );
+    render([op({ undoable: true })], Promise.resolve('undone-class-rule-2'));
+    undoButton()?.click();
+    await flush();
+    expect(toast).toHaveBeenLastCalledWith(
+      'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima. Tornano da classificare anche le 2 uscite che Robin aveva classificato con questa regola.',
+    );
     render([op({ undoable: true })], Promise.resolve('refused-class'));
     undoButton()?.click();
     await flush();

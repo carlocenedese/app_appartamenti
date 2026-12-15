@@ -32,6 +32,7 @@ import {
   DISMISS_KIND,
   setTransferPurpose,
   undoBillImport,
+  ruleClassesOf,
   undoByHand,
   undoImport,
   undoRefusal,
@@ -428,6 +429,8 @@ export type UndoAutomaticResult =
   | 'undone-transfer'
   /** An outgoing classified in «Da rivedere» taken back, with its rule: it is to classify again. */
   | 'undone-class'
+  /** The same, with the N classes its rule had written by itself taken back in the same undo (#41). */
+  | `undone-class-rule-${number}`
   /** An exclusion taken back (R518): the movement is to review again. */
   | 'undone-exclusion'
   /** Not taken back: something live points at what it wrote (the classes of its rule). */
@@ -750,6 +753,8 @@ export async function undoAutomatic(
       (await store
         .moveFile(`${renamedBack.dir}/${renamedBack.from}`, `${renamedBack.dir}/${renamedBack.to}`)
         .catch(() => 'missing' as const)) === 'moved';
+    // #41: the classes its rule wrote by itself go with the confirmation; counted before they go.
+    const ruleClasses = (await ruleClassesOf(store, operation.id)).length;
     let done: Awaited<ReturnType<typeof undoByHand>>;
     try {
       done = await undoByHand(store, operation.id, who.profileId, who.clock, who.newId);
@@ -767,7 +772,9 @@ export async function undoAutomatic(
     if (operation.kind === MANUAL_TRANSFER) return 'undone-transfer';
     if (operation.kind === CONFIRMED_TRANSFER) return 'undone-giro';
     if (operation.kind === TRANSFER_PURPOSE) return 'undone-purpose';
-    if (operation.kind === CONFIRMED_CLASS) return 'undone-class';
+    if (operation.kind === CONFIRMED_CLASS) {
+      return ruleClasses > 0 ? `undone-class-rule-${ruleClasses}` : 'undone-class';
+    }
     if (operation.kind === EXCLUDED) return 'undone-exclusion';
     if (operation.kind === CONFIRMED_MATCH) return 'undone-match';
     if (operation.kind === REJECTED_MATCH) return 'undone-reject';
@@ -925,7 +932,7 @@ export interface NotificationsInput {
   updates?: HTMLElement;
 }
 
-const UNDO_TEXT: Record<UndoAutomaticResult, string> = {
+const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number}`>, string> = {
   undone: 'Registrazione annullata: il PDF è tornato in Da_smistare.',
   'undone-owners':
     'Registrazione annullata. Il PDF resta nella tua cartella delle bollette, dove era archiviato: Robin non la usa più.',
@@ -1068,16 +1075,24 @@ export async function undoAll(
     said = await undo(id);
     if (!undoWrote(said)) {
       // Review M4: the newest went back, an older one did not; the page has changed anyway.
-      if (wrote) return { text: `Annullato in parte. ${UNDO_TEXT[said]}`, wrote };
+      if (wrote) return { text: `Annullato in parte. ${undoText(said)}`, wrote };
       break;
     }
     wrote = true;
   }
-  return { text: UNDO_TEXT[said], wrote };
+  return { text: undoText(said), wrote };
 }
 
 /** What an undo says, in Notifiche and wherever else it is asked (R518). */
-export const undoText = (result: UndoAutomaticResult): string => UNDO_TEXT[result];
+export function undoText(result: UndoAutomaticResult): string {
+  const many = /^undone-class-rule-(\d+)$/.exec(result)?.[1];
+  if (many === undefined) return UNDO_TEXT[result as keyof typeof UNDO_TEXT];
+  return `${UNDO_TEXT['undone-class']} ${
+    many === '1'
+      ? 'Torna da classificare anche l’uscita che Robin aveva classificato con questa regola.'
+      : `Tornano da classificare anche le ${many} uscite che Robin aveva classificato con questa regola.`
+  }`;
+}
 
 /** Whether Notifiche can undo `ids` now: their newest, the first «Annulla» takes back (R518 I1). */
 export async function canUndo(store: Store, ids: readonly string[]): Promise<boolean> {
@@ -1203,9 +1218,9 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
               if (!undoWrote(result)) {
                 undo.disabled = false;
                 undo.focus();
-                problem.textContent = UNDO_TEXT[result];
+                problem.textContent = undoText(result);
               } else {
-                input.toast(UNDO_TEXT[result]);
+                input.toast(undoText(result));
               }
             },
             () => {

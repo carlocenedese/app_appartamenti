@@ -273,6 +273,10 @@ function createdRecords(changes: Operation['changes']): RecordRef[] {
 /** The live records on other paths pointing at a record `operation` created (see `undoDependents`). */
 async function createdDependents(store: Store, operation: Operation): Promise<RecordRef[]> {
   const own = new Set(operation.changes.map((c) => c.path));
+  // #41: the classes its rule wrote by itself go with the confirmation's undo, they do not block it.
+  const { ruleClassesOf } = await import('./outgoing-store');
+  for (const c of await ruleClassesOf(store, operation.id))
+    own.add(recordPath('movementClass', c.id));
   return (await recordDependents(store, createdRecords(operation.changes))).filter(
     (r) => !own.has(recordPath(r.type, r.id)),
   );
@@ -403,6 +407,9 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
       ? [parsed.data.transactionId]
       : [];
   });
+  // #41: the undo of a confirmation also takes back the classes of its rule: what rests on them blocks.
+  const { ruleClassesOf } = await import('./outgoing-store');
+  classed.push(...(await ruleClassesOf(store, operationId)).map((c) => c.transactionId));
   const linked = await payablesUsing(store, classed);
   if (linked.length > 0) return linked;
   // Plan 10: a class whose movement is assigned to a tax (`taxPayment`).
