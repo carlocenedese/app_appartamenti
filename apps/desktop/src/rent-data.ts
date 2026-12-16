@@ -7,11 +7,13 @@
 import {
   AccountSchema,
   ApartmentSchema,
+  ContractSchema,
   PaymentSchema,
   StatementSchema,
   TenancySchema,
   TenantSchema,
   UnreadableRecordsError,
+  addDays,
   addMonths,
   annualitaOf,
   annualitaRange,
@@ -19,6 +21,7 @@ import {
   depositChecks,
   isPresent,
   isoDate,
+  lastDayOfMonth,
   loadAll,
   rentArrears,
 } from '@bollette/core';
@@ -216,8 +219,35 @@ export function rentGrid(input: RentInput): RentGrid {
   };
 }
 
+/**
+ * R549: the lease years «Affitti» offers, oldest first as the periods of «Bollette»: from the first
+ * month of the first contract to the last month of the last, and today's, always there.
+ */
+export function rentYears(
+  contracts: readonly { start: YearMonth; end: YearMonth }[],
+  start: Apartment['annualitaStart'],
+  today: ISODate,
+): string[] {
+  const labels = new Set([annualitaOf(today, start)]);
+  const first = contracts.map((c) => c.start).sort()[0];
+  const last = contracts
+    .map((c) => c.end)
+    .sort()
+    .at(-1);
+  if (first !== undefined && last !== undefined) {
+    // The month as `rentGrid` places it: in the lease year of its last day.
+    const end = annualitaOf(lastDayOfMonth(last), start);
+    let label = annualitaOf(lastDayOfMonth(first), start);
+    while (label <= end) {
+      labels.add(label);
+      label = annualitaOf(addDays(annualitaRange(label, start).to, 1), start);
+    }
+  }
+  return [...labels].sort();
+}
+
 export type RentData =
-  | { status: 'loaded'; grid: RentGrid }
+  | { status: 'loaded'; grid: RentGrid; years?: string[] }
   /** As the Home (`HomeData`), plus `missing`: no live apartment with that id. */
   | { status: 'unreachable' | 'unreadable' | 'missing' };
 
@@ -244,7 +274,7 @@ export async function rentRecords(
 /** Reads the records of the group for `rentGrid`. Any other failure throws. */
 export async function loadRentData(
   store: Store,
-  input: { apartmentId: string; today: string },
+  input: { apartmentId: string; today: string; label?: string },
 ): Promise<RentData> {
   if (!(await store.list('_app')).includes('workspace.json')) return { status: 'unreachable' };
   try {
@@ -253,9 +283,16 @@ export async function loadRentData(
     );
     if (apartment === undefined) return { status: 'missing' };
     const records = await rentRecords(store);
+    const today = isoDate(input.today);
+    const contracts = (await loadAll(store, 'contract', ContractSchema)).records.filter(
+      (c) => c.apartmentId === apartment.id,
+    );
+    const years = rentYears(contracts, apartment.annualitaStart, today);
     const grid = rentGrid({
       apartment,
-      today: isoDate(input.today),
+      today,
+      // A year no longer offered (a contract changed): today's (R549).
+      ...(input.label !== undefined && years.includes(input.label) ? { label: input.label } : {}),
       ...records,
       // Only here: the Home reads the records of every apartment and needs no folder (review M7).
       // A folder record that cannot be read leaves the outlined sign, never the tab (review R548).
@@ -265,7 +302,7 @@ export async function loadRentData(
         records.tenancies.filter((t) => t.apartmentId === apartment.id),
       ).catch(() => undefined),
     });
-    return { status: 'loaded', grid };
+    return { status: 'loaded', grid, years };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };
     throw error;

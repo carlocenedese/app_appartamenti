@@ -8,8 +8,9 @@ import type {
   Statement,
   Tenancy,
   Tenant,
+  YearMonth,
 } from '@bollette/core';
-import { loadRentData, rentGrid } from '../src/rent-data';
+import { loadRentData, rentGrid, rentYears } from '../src/rent-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -229,6 +230,82 @@ describe('rentGrid', () => {
   });
 });
 
+describe('rentYears (R549)', () => {
+  const october = { month: 10, day: 1 };
+  const today = '2026-11-24' as ISODate;
+  const contract = (start: string, end: string) =>
+    ({ start, end }) as { start: YearMonth; end: YearMonth };
+
+  it('gives the five lease years of a 3+2, oldest first, today’s among them', () => {
+    expect(rentYears([contract('2024-10', '2029-09')], october, today)).toEqual([
+      '2024-25',
+      '2025-26',
+      '2026-27',
+      '2027-28',
+      '2028-29',
+    ]);
+  });
+
+  it('goes from the first month of the first contract to the last of the last', () => {
+    // A 3+2 from April, then a 4+4: the year cut by the change is there once.
+    expect(
+      rentYears([contract('2027-04', '2035-03'), contract('2022-04', '2027-03')], october, today),
+    ).toEqual([
+      '2021-22',
+      '2022-23',
+      '2023-24',
+      '2024-25',
+      '2025-26',
+      '2026-27',
+      '2027-28',
+      '2028-29',
+      '2029-30',
+      '2030-31',
+      '2031-32',
+      '2032-33',
+      '2033-34',
+      '2034-35',
+    ]);
+  });
+
+  it('always has today’s, alone without a contract', () => {
+    expect(rentYears([], october, today)).toEqual(['2026-27']);
+    expect(rentYears([contract('2020-10', '2022-09')], october, today)).toEqual([
+      '2020-21',
+      '2021-22',
+      '2026-27',
+    ]);
+    // A lease year from January: the calendar year.
+    expect(rentYears([contract('2025-01', '2026-12')], { month: 1, day: 1 }, today)).toEqual([
+      '2025-26',
+      '2026-27',
+    ]);
+  });
+});
+
+describe('rentGrid of another lease year (R549)', () => {
+  it('expects a past year whole, with the months up to today', () => {
+    const grid = rentGrid({ ...input(), label: '2025-26' });
+    expect(grid.months[0]).toBe('2025-10');
+    expect(grid.months.at(-1)).toBe('2026-09');
+    // Due n2 and Quattro from October to August, Due in September and Cinque in September.
+    expect(grid.expected).toBe(45000 * 12 + 45000 * 11 + 45000);
+    expect(grid.monthCounts.every((m) => m !== null)).toBe(true);
+    expect(grid.toReceive).toBe(grid.expected - grid.collected);
+  });
+
+  it('expects nothing yet of a future year', () => {
+    const grid = rentGrid({ ...input(), label: '2027-28' });
+    expect(grid.months[0]).toBe('2027-10');
+    expect(grid.expected).toBe(0);
+    expect(grid.collected).toBe(0);
+    expect(grid.toReceive).toBe(0);
+    expect(grid.monthCounts.every((m) => m === null)).toBe(true);
+    expect(grid.regular).toEqual({ n: 0, of: 0 });
+    expect(new Set(grid.rows.flatMap((r) => r.months))).toEqual(new Set(['not-due']));
+  });
+});
+
 describe('loadRentData', () => {
   const ROOT = '/Dropbox/Gruppo';
   let fs: MemoryFs;
@@ -267,6 +344,41 @@ describe('loadRentData', () => {
     fs.put(`${ROOT}/_app/dati/tenantFolder/f1.json`, '{"id":"f1"}');
     const data = await loadRentData(store, { apartmentId: 'a1', today: '2026-11-24' });
     expect(data.status).toBe('loaded');
+  });
+
+  it('gives the lease years of the contracts and the one chosen, today’s for one gone (R549)', async () => {
+    put('apartment', apartment);
+    put('tenant', tenant('t1', 'Inquilino Uno'));
+    put('tenancy', stay('n1', 't1', '2024-10', undefined, 43000));
+    const contract = {
+      id: 'c1',
+      v: 1,
+      rev: 1,
+      apartmentId: 'a1',
+      type: '3+2',
+      start: '2024-10',
+      end: '2029-09',
+      settlement: 'annuale',
+    };
+    put('contract', contract);
+    const data = await loadRentData(store, { apartmentId: 'a1', today: '2026-11-24' });
+    if (data.status !== 'loaded') throw new Error(data.status);
+    expect(data.years).toEqual(['2024-25', '2025-26', '2026-27', '2027-28', '2028-29']);
+    expect(data.grid.label).toBe('2026-27');
+    const past = await loadRentData(store, {
+      apartmentId: 'a1',
+      today: '2026-11-24',
+      label: '2024-25',
+    });
+    if (past.status !== 'loaded') throw new Error(past.status);
+    expect(past.grid.months[0]).toBe('2024-10');
+    const gone = await loadRentData(store, {
+      apartmentId: 'a1',
+      today: '2026-11-24',
+      label: '2019-20',
+    });
+    if (gone.status !== 'loaded') throw new Error(gone.status);
+    expect(gone.grid.label).toBe('2026-27');
   });
 
   it('says so for an apartment that is not there, a folder with no group, records that do not read', async () => {

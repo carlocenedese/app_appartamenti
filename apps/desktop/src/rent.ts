@@ -6,7 +6,7 @@
  * A view over `rentGrid`: it formats, it computes nothing.
  * Left out until the core has them: reminder, the transfer to check (plan 36).
  */
-import { formatEuro } from '@bollette/core';
+import { addMonths, formatEuro } from '@bollette/core';
 import type { DepositStatus, YearMonth } from '@bollette/core';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
@@ -17,6 +17,7 @@ import type { Signed } from './signs';
 import type { MonthState, RentGrid } from './rent-data';
 import { registerButton } from './payment-panel';
 import { shownLabel } from './period-title';
+import { select } from './bills';
 import type { PaymentsInput } from './payment-panel';
 import { el, monthName, monthOnly } from './view-util';
 
@@ -25,7 +26,17 @@ export type RentState =
   | Extract<HomeState, { kind: 'error' }>
   | { kind: 'missing' }
   /** `payments`: absent with the fixed invented data. */
-  | { kind: 'ready'; grid: RentGrid; payments?: PaymentsInput };
+  /**
+   * `years` and `onYear` (R549): the lease years of the contracts to choose from, oldest first;
+   * without them, or with one only, the year is a chip.
+   */
+  | {
+      kind: 'ready';
+      grid: RentGrid;
+      payments?: PaymentsInput;
+      years?: string[];
+      onYear?: (label: string) => void;
+    };
 
 /** The sign and the word of each state; `not-due` is a dash, `absent` nothing. */
 export const MONTH_SIGNS: Partial<Record<MonthState, Signed>> = {
@@ -57,11 +68,14 @@ function figure(label: string, value: string, late = false): HTMLElement {
 }
 
 function box(grid: RentGrid): HTMLElement {
+  const last = grid.months.at(-1) ?? grid.current;
+  const upTo = grid.current < last ? grid.current : last;
   const section = el('section', 'rent-box');
   section.setAttribute('aria-label', 'Riepilogo');
   section.append(
     figure(`Incassato da ${monthOnly(grid.months[0] ?? grid.current)}`, formatEuro(grid.collected)),
-    figure(`Atteso fino a ${monthOnly(grid.current)}`, formatEuro(grid.expected)),
+    // A past year is expected whole, to its last month (R549).
+    figure(`Atteso fino a ${monthOnly(upTo)}`, formatEuro(grid.expected)),
     figure('Da ricevere', formatEuro(grid.toReceive), grid.toReceive > 0),
     figure('Caparre', `${String(grid.deposits.versate)}/${String(grid.deposits.of)}`),
   );
@@ -225,7 +239,22 @@ export function renderRent(outlet: HTMLElement, state: RentState): void {
   }
   const { grid } = state;
   const label = shownLabel(grid.label, grid.months[0] ?? '', grid.months.at(-1) ?? '');
-  const period = el('p', 'period-chip', `Annualità ${label}`);
+  const { years = [], onYear } = state;
+  let period: HTMLElement = el('p', 'period-chip', `Annualità ${label}`);
+  if (years.length > 1 && onYear !== undefined) {
+    // Each year shown as the chip would show it, from the first month of the lease year.
+    const month = (grid.months[0] ?? grid.current).slice(4);
+    period = select(
+      'Annualità',
+      years.map((y): [string, string] => {
+        const from = `${y.slice(0, 4)}${month}` as YearMonth;
+        return [y, `Annualità ${shownLabel(y, from, addMonths(from, 11))}`];
+      }),
+      onYear,
+    );
+    const chosen = period.querySelector('select');
+    if (chosen !== null) chosen.value = grid.label;
+  }
   const title = el('h2', '', 'Gli inquilini sono in regola?');
   if (grid.rows.length === 0) {
     outlet.replaceChildren(
