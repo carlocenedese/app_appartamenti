@@ -174,8 +174,8 @@ body:has(.shell) {
 }
 .symbol {
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   background: var(--simbolo-immagine) center / contain no-repeat;
 }
 .brand-text {
@@ -190,9 +190,16 @@ body:has(.shell) {
   letter-spacing: -0.3px;
 }
 .brand-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--testo-secondario);
   font-size: var(--tipo-piccolo);
   line-height: 1.4;
+}
+.brand-note .icon {
+  width: 14px;
+  height: 14px;
 }
 .group-pill {
   margin: 0 0 var(--spazio-16);
