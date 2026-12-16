@@ -952,7 +952,6 @@ function openTenantPayment(
   const settles = (k: TenantPaymentKind | ''): boolean => k === 'conguaglio' || k === 'insieme';
   const deposit = amountField('pagamento-caparra', true, undefined, {
     label: 'Caparra restituita',
-    help: 'In euro, come 600,00.',
   });
   const settlement = amountField('pagamento-conguaglio', true, undefined, {
     label: 'Conguaglio restituito',

@@ -69,7 +69,7 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
     { required: true },
   );
   const supplier = lineField('bolletta-fornitore', 'Fornitore', 'Scrivi il fornitore.');
-  const number = lineField('bolletta-numero', 'Numero', undefined, 'Facoltativo.');
+  const number = lineField('bolletta-numero', 'Numero');
   const start = dateField('bolletta-dal', 'Inizio del periodo', '');
   const end = dateField('bolletta-al', 'Fine del periodo', '');
   const amount = amountField('bolletta-importo', true);
@@ -147,7 +147,7 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
       el(
         'p',
         'field-help',
-        'Facoltativo: Robin ne mette una copia nella cartella Bollette dell’appartamento; il file scelto resta dov’è.',
+        'Robin ne mette una copia nella cartella Bollette dell’appartamento; il file scelto resta dov’è.',
       ),
     );
     fields.push(wrap);

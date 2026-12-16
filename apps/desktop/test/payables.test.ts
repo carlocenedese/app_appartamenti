@@ -579,6 +579,18 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       'Voce nella tabella delle tasse',
       'Si ripete ogni anno',
     ]);
+    // R543: no hint that only says a field is optional; examples as placeholders.
+    expect(
+      [...outlet.querySelectorAll('.payable-panel .field .field-help')].map((p) => p.textContent),
+    ).toEqual([
+      'Dove contarla in «Tasse e stime».',
+      'Robin non crea da solo la voce dell’anno dopo: la aggiungi tu con «Ripeti».',
+    ]);
+    expect([input('voce-importo').placeholder, input('voce-anno').placeholder]).toEqual([
+      '0,00',
+      '2026',
+    ]);
+    expect(input('voce-anno').getAttribute('aria-describedby')).toBe('voce-anno-errore');
     // A registro is its own voce of the tax table: nothing to choose.
     expect(input('voce-tipo').value).toBe('registro');
     expect(input('voce-tasse').closest('.field')?.hasAttribute('hidden')).toBe(true);
@@ -915,11 +927,23 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     // What it changes and what cannot be undone stay in sight; the rest is in the «i» (R542).
     const imu = outlet.querySelector<HTMLElement>('.payable-panel') ?? outlet;
     expect(imu.querySelector(':scope > .field-help')?.textContent).toBe(
-      'Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Notifiche; con un F24 già assegnato alle rate, non si annulla un cambio del numero di rate né di con chi è pagata, salvo l’ingresso in un gruppo la cui rata era già pagata prima.',
+      'Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Notifiche.',
     );
+    // R543: the limit of the undo is in the «i».
     expect(infoText(imu, 'Informazioni su IMU dell’anno')).toBe(
-      'Gli importi dell’IMU di un appartamento per un anno, come li leggi sull’F24 o dal commercialista: Robin non li calcola.',
+      'Gli importi dell’IMU di un appartamento per un anno, come li leggi sull’F24 o dal commercialista: Robin non li calcola.\nCon un F24 già assegnato alle rate, non si annulla un cambio del numero di rate né di con chi è pagata, salvo l’ingresso in un gruppo la cui rata era già pagata prima.',
     );
+    // R543: «Totale dell’anno» keeps a short hint; how it is compared is in an «i» beside it.
+    expect(imu.querySelector('#imu-totale-aiuto')?.textContent).toBe('Se conosci solo il totale.');
+    expect(infoText(imu, 'Informazioni su Totale dell’anno')).toBe(
+      'Robin non lo divide tra le rate: lo confronta con la somma degli F24 solo se nessuna rata ha un importo (con un F24 comune: di nessun appartamento, e ognuno ha il suo totale).',
+    );
+    // No hint that only says a field is optional, or how an amount is written (R543).
+    expect(imu.querySelector('#imu-rata-1-importo-aiuto')).toBeNull();
+    expect(input('imu-rata-1-importo').getAttribute('aria-describedby')).toBe(
+      'imu-rata-1-importo-errore',
+    );
+    expect(input('imu-rata-1-importo').placeholder).toBe('0,00');
     expect(labels()).toEqual([
       'Appartamento *',
       'Anno *',

@@ -24,7 +24,7 @@ import { parseAmount, parseDate, screenDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
-import { withInfo } from './info-tip';
+import { infoTip, withInfo } from './info-tip';
 import { day, el, list } from './view-util';
 
 /** The filters, kept by the frame over a redraw: a write reads the page again. */
@@ -162,7 +162,8 @@ export function fieldOf(
   id: string,
   label: string,
   control: HTMLInputElement | HTMLSelectElement,
-  options: { required?: boolean; help?: string } = {},
+  /** `info`: what the field means beyond its hint, in an «i» beside the label (R543). */
+  options: { required?: boolean; help?: string; info?: string } = {},
 ): { wrap: HTMLElement; say: (error: string) => boolean } {
   control.id = id;
   control.classList.add('field-input');
@@ -173,7 +174,12 @@ export function fieldOf(
   const error = el('p', 'field-error');
   error.id = `${id}-errore`;
   error.setAttribute('role', 'alert');
-  wrap.append(name, control);
+  if (options.info === undefined) wrap.append(name, control);
+  else {
+    const head = el('div', 'title-info');
+    head.append(name, infoTip(`Informazioni su ${label}`, `${id}-info`, [options.info]));
+    wrap.append(head, control);
+  }
   if (options.help !== undefined) {
     const help = el('p', 'field-help', options.help);
     help.id = `${id}-aiuto`;
@@ -239,7 +245,7 @@ export function amountField(
   required: boolean,
   value?: Cents,
   /** Another label and help; `zero`: nothing is an amount too (plan 50); `below`: it is less. */
-  more: { label?: string; help?: string; zero?: boolean; below?: Cents } = {},
+  more: { label?: string; help?: string; info?: string; zero?: boolean; below?: Cents } = {},
 ): Field<Cents | undefined> {
   const read = (): Cents | undefined | null => {
     const text = input.value.trim();
@@ -272,9 +278,12 @@ export function amountField(
   };
   const input = textInput(value === undefined ? '' : formatEuro(value).replace(/[€\s]/g, ''), read);
   input.inputMode = 'decimal';
+  // How an amount is written is shown in the field, not said under it (R543).
+  input.placeholder = '0,00';
   const { wrap, say } = fieldOf(id, more.label ?? 'Importo', input, {
     required,
-    help: more.help ?? (required ? 'In euro, come 67,00.' : 'Facoltativo: puoi inserirlo dopo.'),
+    ...(more.help === undefined ? {} : { help: more.help }),
+    ...(more.info === undefined ? {} : { info: more.info }),
   });
   return { wrap, read };
 }
@@ -306,8 +315,9 @@ export function yearField(
   };
   const input = textInput(value === undefined ? '' : String(value), read);
   input.inputMode = 'numeric';
+  input.placeholder = '2026';
   const { wrap, say } = fieldOf(id, more.label ?? 'Anno di riferimento', input, {
-    help: more.help ?? 'Facoltativo: l’anno a cui si riferisce, come 2026.',
+    ...(more.help === undefined ? {} : { help: more.help }),
     ...(more.required === true ? { required: true } : {}),
   });
   return { wrap, read };
@@ -472,7 +482,7 @@ const itemPanel: PanelOf = (state, row, onClose) => {
       ['registro', 'Imposta di registro'],
     ],
     now?.taxVoice ?? '',
-    { help: 'Facoltativa: dove contarla in «Tasse e stime».' },
+    { help: 'Dove contarla in «Tasse e stime».' },
   );
   const showVoice = (): void => {
     voice.wrap.hidden = ownVoice(kind.node.value);
@@ -540,7 +550,7 @@ export function dueField(id: string, label: string, value?: ISODate): Field<ISOD
   };
   const input = textInput(value === undefined ? '' : screenDate(value), read);
   input.placeholder = 'gg/mm/aaaa';
-  const { wrap, say } = fieldOf(id, label, input, { help: 'Facoltativa.' });
+  const { wrap, say } = fieldOf(id, label, input);
   return { wrap, read };
 }
 
@@ -668,7 +678,6 @@ const imuPanel: PanelOf = (state, row, onClose) => {
     const n = String(index + 1);
     const amount = amountField(`imu-rata-${n}-importo`, false, now?.expected, {
       label: `Rata ${n}: importo atteso`,
-      help: 'Facoltativo: in euro, come 800,00.',
     });
     const due = dueField(`imu-rata-${n}-scadenza`, `Rata ${n}: scadenza`, now?.dueDate);
     const line = el('div', 'imu-rate');
@@ -783,7 +792,8 @@ const imuPanel: PanelOf = (state, row, onClose) => {
     if (shown === null || record !== shown) {
       total = amountField('imu-totale', false, record?.annualTotal, {
         label: 'Totale dell’anno',
-        help: 'Facoltativo: se conosci solo il totale. Robin non lo divide tra le rate: lo confronta con la somma degli F24 solo se nessuna rata ha un importo (con un F24 comune: di nessun appartamento, e ognuno ha il suo totale).',
+        help: 'Se conosci solo il totale.',
+        info: 'Robin non lo divide tra le rate: lo confronta con la somma degli F24 solo se nessuna rata ha un importo (con un F24 comune: di nessun appartamento, e ognuno ha il suo totale).',
       });
       totalSlot.replaceChildren(total.wrap);
       rates = [];
@@ -802,9 +812,11 @@ const imuPanel: PanelOf = (state, row, onClose) => {
     title: 'IMU dell’anno',
     // What it overwrites and what cannot be undone stay in sight (R542).
     intro:
-      'Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Notifiche; con un F24 già assegnato alle rate, non si annulla un cambio del numero di rate né di con chi è pagata, salvo l’ingresso in un gruppo la cui rata era già pagata prima.',
+      'Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Notifiche.',
     about: [
       'Gli importi dell’IMU di un appartamento per un anno, come li leggi sull’F24 o dal commercialista: Robin non li calcola.',
+      // The limit of the undo (R543).
+      'Con un F24 già assegnato alle rate, non si annulla un cambio del numero di rate né di con chi è pagata, salvo l’ingresso in un gruppo la cui rata era già pagata prima.',
     ],
     fields: [flat.wrap, yearWrap, body, effects],
     remove: {

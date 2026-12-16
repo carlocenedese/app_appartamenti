@@ -233,7 +233,6 @@ function estimatePanel(
         label: flat.name,
         zero: true,
         help: [
-          'In euro, come 67,00.',
           has === undefined
             ? 'Vuoto: nessuna stima per questo appartamento.'
             : 'Vuoto: la stima si toglie. Zero è una stima.',
@@ -372,7 +371,6 @@ function assignPanel(
     });
     const field = amountField(`parte-${n}-importo`, true, now?.amount, {
       label: `Parte ${n}: importo`,
-      help: 'In euro, come 67,00.',
     });
     const line = el('div', 'tax-part');
     line.append(voce.wrap, year.wrap, field.wrap);
@@ -419,7 +417,7 @@ function assignPanel(
           `quota-${String(i + 1)}`,
           false,
           debit.shares.find((s) => s.apartmentId === a.id)?.amount,
-          { label: `Parte non IMU di ${a.name}`, help: 'Facoltativa, in euro.' },
+          { label: `Parte non IMU di ${a.name}` },
         ),
       }));
   const wrong = el('p', 'field-error');

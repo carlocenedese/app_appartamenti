@@ -282,12 +282,11 @@ const documentPanel: Panel = (view, actions, onClose) => {
   const year = esercizioField(view.esercizio);
   const total = amountField('condo-totale', true, undefined, {
     label: 'Totale dell’unità',
-    help: 'In euro, come 1.240,00.',
     zero: true,
   });
   const tenants = amountField('condo-conduttore', false, undefined, {
     label: 'Quota conduttore',
-    help: 'Facoltativa, se il documento la dà.',
+    help: 'Se il documento la dà.',
     zero: true,
   });
   return formPanel({
@@ -370,7 +369,7 @@ const ratePanel: Panel = (view, actions, onClose) => {
   const previous = signedField(
     'condo-conguaglio',
     'Conguaglio dell’anno prima',
-    'Facoltativo. Con il meno se è un credito.',
+    'Con il meno se è un credito.',
   );
   return formPanel({
     title: 'Aggiungi rata',

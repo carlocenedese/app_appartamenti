@@ -463,7 +463,7 @@ describe('«Tasse e stime» (plan 49)', () => {
       [...outlet.querySelectorAll<HTMLInputElement>('[role=dialog] input')].map((i) => i.value),
     ).toEqual(['', '']);
     expect(outlet.querySelector('#stima-1-aiuto')?.textContent).toBe(
-      'In euro, come 67,00. Vuoto: nessuna stima per questo appartamento. I contratti propongono € 2.160,00: scrivilo tu, se ti torna.',
+      'Vuoto: nessuna stima per questo appartamento. I contratti propongono € 2.160,00: scrivilo tu, se ti torna.',
     );
     // No required field: no line about «*».
     expect(outlet.querySelector('[role=dialog]')?.textContent).not.toContain('obbligatorio');

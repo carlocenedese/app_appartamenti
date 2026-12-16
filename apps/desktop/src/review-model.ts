@@ -108,14 +108,9 @@ export function reviewFields(result: ExtractionResult): ReviewField[] {
       ...(field?.source === undefined || field.source === null
         ? {}
         : { source: { page: field.source.page, box: field.source.box } }),
-      // Empty and not required: said, or «Da controllare» reads as «to fill in».
-      ...(value === null && !REQUIRED.has(name)
-        ? {
-            help:
-              name === 'number'
-                ? 'Facoltativo: se manca, Robin usa un identificativo interno.'
-                : 'Facoltativa: puoi confermare anche senza.',
-          }
+      // An empty number: what Robin does without it (the asterisk marks what is required, R543).
+      ...(value === null && name === 'number'
+        ? { help: 'Se manca, Robin usa un identificativo interno.' }
         : {}),
     };
   });
