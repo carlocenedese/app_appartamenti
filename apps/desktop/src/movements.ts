@@ -33,6 +33,7 @@ import type { ExcludedMovement } from './movements-data';
 import type { SignKind } from './signs';
 import { told } from './toast';
 import type { Toast } from './toast';
+import { infoTip } from './info-tip';
 import { day, el, monthName } from './view-util';
 
 export interface MovementsInput {
@@ -126,12 +127,13 @@ const PURPOSES: Record<TransferPurpose, [label: string, effect: string]> = {
   mutuo: ['Mutuo', 'Non tocca il saldo tra conti.'],
   altro: ['Altro', 'Non tocca il saldo tra conti.'],
 };
-const OUTGOING_REASONS: Record<OutgoingProposal['reason'], string> = {
-  'new-counterparty': 'Uscita · nessuna regola ricordata per questa controparte su questo conto',
-  'no-counterparty': 'Uscita · senza controparte',
-  'rule-conflict': 'Uscita · regole diverse ricordate per questa controparte',
-  undone: 'Uscita · un collegamento automatico è stato annullato',
-  f24: 'F24 · sempre da confermare',
+/** What is in sight, and the reason in the tip of the state (R543). */
+const OUTGOING_REASONS: Record<OutgoingProposal['reason'], [shown: string, reason: string]> = {
+  'new-counterparty': ['Uscita', 'nessuna regola ricordata per questa controparte su questo conto'],
+  'no-counterparty': ['Uscita', 'senza controparte'],
+  'rule-conflict': ['Uscita', 'regole diverse ricordate per questa controparte'],
+  undone: ['Uscita', 'un collegamento automatico è stato annullato'],
+  f24: ['F24', 'sempre da confermare'],
 };
 /** The kinds of an outgoing, in the order of the choice. */
 export const OUTGOING_KINDS: Record<OutgoingKind, string> = {
@@ -207,6 +209,16 @@ function status(label: string, kind: Exclude<SignKind, 'dash'> = 'todo'): HTMLEl
   mark.setAttribute('aria-hidden', 'true');
   node.append(mark, label);
   return node;
+}
+
+/** The state of a row as the button of its reasons, shown on hover and on focus (R543). */
+function statusWhy(
+  label: string,
+  id: string,
+  reasons: readonly string[],
+  kind: Exclude<SignKind, 'dash'> = 'todo',
+): HTMLElement {
+  return infoTip(label, id, reasons, 'below', status(label, kind));
 }
 
 /** A list of movements to read with what it means; nothing to do here. */
@@ -384,15 +396,14 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
     const proposal = el('td');
     const action = el('td', 'action');
     const p = row.proposal;
+    const whyId = `perche-${row.transactionId}`;
     if (p.kind === 'income') {
       const who = p.noGuess ? '' : p.tenants.map((t) => t.name).join(' o ');
+      // Past two names the row says to choose; the names are in the tip (R543).
+      const many = !p.noGuess && p.tenants.length > 2;
       proposal.append(
-        status('Da confermare'),
-        el(
-          'span',
-          'list-detail',
-          `${who === '' ? 'Inquilino da scegliere' : who} · ${INCOME_REASONS[p.reason]}`,
-        ),
+        statusWhy('Da confermare', whyId, [...(many ? [who] : []), INCOME_REASONS[p.reason]]),
+        el('span', 'list-detail', who === '' || many ? 'Inquilino da scegliere' : who),
       );
       if (row.amount > 0 && p.tenants.length > 0) {
         const choose = el('button', 'btn btn-small btn-secondary', 'Scegli i mesi');
@@ -446,12 +457,13 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
       proposal.append(
         // Other than expected: the same shape as in «Bollette» (signs.ts).
         p.reason === 'amount-differs' || (p.reason === 'undone' && diff !== 0)
-          ? status('Importo diverso', 'partial')
-          : status('Da confermare'),
+          ? statusWhy('Importo diverso', whyId, [MATCH_REASONS[p.reason]], 'partial')
+          : statusWhy('Da confermare', whyId, [MATCH_REASONS[p.reason]]),
+        // What matching does stays in sight, as the warnings of the moment of acting (R542).
         el(
           'span',
           'list-detail',
-          `${p.what} · ${formatEuro(p.expected)}${diff === 0 ? '' : ` (${diff > 0 ? '+' : '-'} ${formatEuro(Math.abs(diff) as Cents)})`} · ${MATCH_REASONS[p.reason]}${p.replacesClass === true ? '; abbinando, la classificazione data a mano viene tolta' : ''}`,
+          `${p.what} · ${formatEuro(p.expected)}${diff === 0 ? '' : ` (${diff > 0 ? '+' : '-'} ${formatEuro(Math.abs(diff) as Cents)})`}${p.replacesClass === true ? '; abbinando, la classificazione data a mano viene tolta' : ''}`,
         ),
       );
       // An instalment of another amount is never confirmed (the core refuses): no action.
@@ -509,12 +521,8 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
       action.append(reject);
     } else if (p.kind === 'transfer') {
       proposal.append(
-        status('Da confermare'),
-        el(
-          'span',
-          'list-detail',
-          `Giroconto da ${p.from} a ${p.to} · ${TRANSFER_REASONS[p.reason]}`,
-        ),
+        statusWhy('Da confermare', whyId, [TRANSFER_REASONS[p.reason]]),
+        el('span', 'list-detail', `Giroconto da ${p.from} a ${p.to}`),
       );
       // A short word, as «Abbina»: the row says it is a transfer, the full name is for a screen reader.
       const confirm = el('button', 'btn btn-small btn-secondary', 'Conferma');
@@ -536,8 +544,8 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
       action.append(confirm);
     } else if (p.kind === 'outgoing') {
       proposal.append(
-        status('Da classificare'),
-        el('span', 'list-detail', OUTGOING_REASONS[p.reason]),
+        statusWhy('Da classificare', whyId, [OUTGOING_REASONS[p.reason][1]]),
+        el('span', 'list-detail', OUTGOING_REASONS[p.reason][0]),
       );
       const classify = el('button', 'btn btn-small btn-secondary', 'Classifica');
       classify.type = 'button';
@@ -583,18 +591,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
   const wrap = el('div', 'table-wrap');
   wrap.append(table);
 
-  outlet.replaceChildren(
-    ...notice,
-    bar,
-    problem,
-    wrap,
-    effect,
-    el(
-      'p',
-      'small muted',
-      'Robin ignora le categorie della banca («Affitti incassati», «Bonifici ricevuti») e usa solo la classificazione che confermi.',
-    ),
-  );
+  outlet.replaceChildren(...notice, bar, problem, wrap, effect);
 }
 
 /**
@@ -952,7 +949,6 @@ function openTenantPayment(
   const settles = (k: TenantPaymentKind | ''): boolean => k === 'conguaglio' || k === 'insieme';
   const deposit = amountField('pagamento-caparra', true, undefined, {
     label: 'Caparra restituita',
-    help: 'In euro, come 600,00.',
   });
   const settlement = amountField('pagamento-conguaglio', true, undefined, {
     label: 'Conguaglio restituito',

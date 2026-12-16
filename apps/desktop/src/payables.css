@@ -57,7 +57,11 @@
   align-items: center;
   gap: var(--spazio-12);
 }
-.payables-slot:empty {
+/* Empty slots take no gap of the page: in «Da rivedere · Movimenti» the tabs stay where they are
+   in «Documenti» (R543). */
+.payables-slot:empty,
+.names-fill:empty,
+.excluded-slot:empty {
   display: none;
 }
 /* «IMU dell'anno» (plan 51): the amount and the due date of a rate side by side. */

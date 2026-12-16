@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ExtractionResultSchema } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
-import { correctionsFrom, parseAmount, parseDate, reviewFields } from '../src/review-model';
+import {
+  bannerLines,
+  correctionsFrom,
+  parseAmount,
+  parseDate,
+  reviewFields,
+} from '../src/review-model';
 
 const source = { page: 1, box: [10, 20, 110, 40] as [number, number, number, number], text: 't' };
 const field = (value: unknown, confidence = 'high') => ({ value, confidence, source });
@@ -55,11 +61,11 @@ describe('reviewFields', () => {
       page: 1,
       box: [10, 20, 110, 40],
     });
-    expect(fields.find((f) => f.name === 'number')?.help).toMatch(/^Facoltativo/);
-    // An empty field under «Da controllare» without the mark of a required one says it is not.
-    expect(fields.find((f) => f.name === 'issueDate')?.help).toBe(
-      'Facoltativa: puoi confermare anche senza.',
+    expect(fields.find((f) => f.name === 'number')?.help).toBe(
+      'Se manca, Robin usa un identificativo interno.',
     );
+    // The asterisk marks the required fields: no hint says a field is optional (R543).
+    expect(fields.find((f) => f.name === 'issueDate')?.help).toBeUndefined();
     expect(fields.find((f) => f.name === 'dueDate')?.help).toBeUndefined();
   });
 });
@@ -152,5 +158,36 @@ describe('correctionsFrom', () => {
       corrections: {},
       errors: [{ name: 'category', message: 'Valore non accettato.' }],
     });
+  });
+});
+
+describe('bannerLines (R543)', () => {
+  const STATUS = 'Lettura da confermare: fornitore nuovo o cambiato, o campi dubbi.';
+  const RAW = 'La lettura è «da-confermare», non «riconosciuta».';
+  const unread = (label: string) => `Il campo «${label}» non è stato letto.`;
+
+  it('says the status once, and the fields not read in one line', () => {
+    expect(bannerLines([RAW, unread('numero'), STATUS])).toEqual({
+      shown: ['1 campo non letto: numero', STATUS],
+      more: [],
+    });
+    // Without the line that says it in words, the status stays.
+    expect(bannerLines([RAW])).toEqual({ shown: [RAW], more: [] });
+    expect(bannerLines([unread('numero'), unread('scadenza'), unread('consumo')]).shown).toEqual([
+      '3 campi non letti: numero, scadenza e consumo',
+    ]);
+  });
+
+  it('past three lines shows the fields line, or the first, and keeps the others', () => {
+    const others = ['Uno.', 'Due.', 'Tre.'];
+    expect(bannerLines([...others, unread('numero'), unread('scadenza')])).toEqual({
+      shown: ['2 campi non letti: numero e scadenza'],
+      more: others,
+    });
+    expect(bannerLines([...others, 'Quattro.'])).toEqual({
+      shown: ['Uno.'],
+      more: ['Due.', 'Tre.', 'Quattro.'],
+    });
+    expect(bannerLines(others)).toEqual({ shown: others, more: [] });
   });
 });

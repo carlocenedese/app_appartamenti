@@ -124,7 +124,7 @@ function extractionChecks(result: ExtractionResult): ProposalCheck[] {
 
 function statusCheck(result: ExtractionResult): ProposalCheck[] {
   return result.status === 'da-confermare'
-    ? [warn('status', 'Lettura da confermare: profilo nuovo, cambiato o con campi dubbi.')]
+    ? [warn('status', 'Lettura da confermare: fornitore nuovo o cambiato, o campi dubbi.')]
     : [];
 }
 

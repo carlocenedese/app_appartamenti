@@ -96,7 +96,7 @@ function valuesPanel(
     'modulo-acconto',
     'Acconto spese diverso dal contratto',
     false,
-    'Facoltativo. Vuoto: vale quello del contratto.',
+    'Vuoto: vale quello del contratto.',
   );
   // An advance the contract does not have is typed above: then the note is always due.
   const typed = needs.asked.includes(ADVANCE);

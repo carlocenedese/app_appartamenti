@@ -488,3 +488,19 @@
 .shell .apartment-facts dd.card-cash .amount.negative {
   color: var(--stato-in-ritardo-testo);
 }
+/* A state that tells why, in place of the «i» (R543): where the state alone would be. */
+.shell .table td > .legend-host:first-child {
+  margin-left: 0;
+}
+.shell .info-button:has(> .status) {
+  width: auto;
+  height: auto;
+  margin: 0 0 var(--spazio-4);
+  border-radius: var(--raggio-piccolo);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.shell .table td .info-button > .status {
+  margin-bottom: 0;
+}

@@ -110,8 +110,18 @@ describe('renderReview', () => {
     expect(movements.classList.contains('review-head')).toBe(true);
     const heading = document.createElement('h1');
     heading.textContent = 'Da rivedere';
-    expect(infoText(movementsHead(heading), 'Informazioni su Da rivedere')).toBe(
+    // Like Documenti, the line on what waits is in sight; only the fixed note is in the «i».
+    const head = movementsHead(heading);
+    expect(head.querySelector('.page-head-text > p.muted')?.textContent).toBe(
       'I movimenti che aspettano la tua conferma: finché non li confermi, non entrano nei dati.',
+    );
+    expect(infoText(head, 'Informazioni su Da rivedere')).toBe(
+      'Robin ignora le categorie della banca («Affitti incassati», «Bonifici ricevuti») e usa solo la classificazione che confermi.',
+    );
+    expect(documents?.querySelector('.page-head-text > p.muted')).not.toBeNull();
+    // An example in a field reads as an example, not as a value (R543).
+    expect(reviewCss).toMatch(
+      /\.field-input::placeholder \{[^}]*color: var\(--testo-secondario\);[^}]*opacity: 1;/,
     );
     // Its height is the one of the head of Documenti, a title and a line (review.css).
     expect(reviewCss).toMatch(/\.review-head \.page-head-text \{[^}]*min-height/);
@@ -146,6 +156,45 @@ describe('renderReview', () => {
     expect(field('amount').value).toBe('€ 46,20');
     expect(outlet.textContent).toContain('* Campo obbligatorio');
     expect(outlet.querySelector('.banner-attention')?.textContent).toContain('Allarme consumi');
+  });
+
+  it('says the reasons in few lines, and opens the others past three (R543)', () => {
+    input.docs = [
+      doc({
+        reasons: [
+          'Prima bolletta di questo fornitore: va confermata a mano.',
+          'La lettura è «da-confermare», non «riconosciuta».',
+          'Il campo «numero» non è stato letto.',
+          'Il campo «data di emissione» non è stato letto.',
+          'Lettura da confermare: fornitore nuovo o cambiato, o campi dubbi.',
+        ],
+      }),
+    ];
+    draw();
+    const box = outlet.querySelector<HTMLElement>('.banner-attention') ?? outlet;
+    const lines = () =>
+      [...box.querySelectorAll<HTMLElement>('.banner-detail')]
+        .filter((p) => p.closest('[hidden]') === null)
+        .map((p) => p.textContent);
+    expect(lines()).toEqual(['2 campi non letti: numero e data di emissione']);
+    expect(box.textContent).not.toContain('«da-confermare»');
+    const more = box.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    expect(more?.textContent).toBe('Perché va confermata');
+    expect(more?.getAttribute('aria-expanded')).toBe('false');
+    const list = document.getElementById(more?.getAttribute('aria-controls') ?? '');
+    expect(list?.hidden).toBe(true);
+    more?.click();
+    expect(more?.getAttribute('aria-expanded')).toBe('true');
+    expect(lines()).toEqual([
+      '2 campi non letti: numero e data di emissione',
+      'Prima bolletta di questo fornitore: va confermata a mano.',
+      'Lettura da confermare: fornitore nuovo o cambiato, o campi dubbi.',
+      'Allarme consumi: importo +38,00 %.',
+    ]);
+    // Three or fewer: all in sight, nothing to open.
+    input.docs = [doc()];
+    draw();
+    expect(outlet.querySelector('.banner-attention button')).toBeNull();
   });
 
   it('shows the page of the field in focus, with its box', async () => {

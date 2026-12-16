@@ -110,7 +110,6 @@ function takeoverPanel(
   });
   const deposit = amountField('subentro-caparra', false, undefined, {
     label: 'Caparra attesa',
-    help: 'Facoltativa, in euro.',
   });
   return formPanel({
     title: 'Registra un subentro',

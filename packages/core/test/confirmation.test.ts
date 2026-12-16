@@ -296,7 +296,8 @@ describe('decideRegistration', () => {
     const { result, proposal } = await billCase();
     const draft = decideRegistration({ proposal, result, profile: profile({ status: 'bozza' }) });
     expect(draft.action).toBe('review');
-    expect(draft.reasons.join(' ')).toMatch(/bozza/);
+    expect(draft.reasons).toContain('Prima bolletta di questo fornitore: va confermata a mano.');
+    expect(draft.codes).toContain('profile');
     const always = decideRegistration({
       proposal,
       result,
@@ -490,7 +491,7 @@ describe('registerProposal: bills', () => {
         'draft',
         await withProfiles(new MemoryStore(), profile({ status: 'bozza' })),
         result,
-        /bozza/,
+        /Prima bolletta di questo fornitore/,
       ],
       [
         'autoRegister false',

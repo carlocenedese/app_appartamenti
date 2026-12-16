@@ -256,9 +256,7 @@ function cardFields(
     docIssued.wrap,
     docExpires.wrap,
   );
-  box.append(
-    el('p', 'list-detail', 'Facoltativi: Robin li usa per compilare i moduli. Restano riservati.'),
-  );
+  box.append(el('p', 'list-detail', 'Robin li usa per compilare i moduli. Restano riservati.'));
   return {
     box,
     read: () => {
@@ -323,11 +321,10 @@ function tenantFields(
   });
   const from = monthField(id('da'), 'Primo mese');
   const to = monthField(id('a'), 'Ultimo mese', undefined, {
-    help: 'Facoltativo: vuoto, resta fino alla fine del contratto.',
+    help: 'Vuoto: resta fino alla fine del contratto.',
   });
   const rent = amountField(id('affitto'), true, undefined, {
     label: 'Affitto al mese',
-    help: 'In euro, come 450,00.',
     zero: true,
   });
   const forfait = amountField(id('forfait'), true, undefined, {
@@ -337,7 +334,6 @@ function tenantFields(
   });
   const deposit = amountField(id('caparra'), false, undefined, {
     label: 'Caparra attesa',
-    help: 'Facoltativa, in euro.',
   });
   const personal = card ? cardFields(id) : undefined;
   const more = el('div', 'new-room-tenant');
@@ -430,7 +426,7 @@ export function apartmentPanel(
     help: 'Come lo chiamate. Dà il nome alla sua cartella.',
   });
   const address = lineField('nuovo-indirizzo', 'Indirizzo', {
-    help: 'Facoltativo, come è scritto sugli avvisi.',
+    help: 'Come è scritto sugli avvisi.',
   });
   const cadastre = cadastreFields('nuovo');
   const settlement = choiceField<Contract['settlement']>(
@@ -498,11 +494,11 @@ export function apartmentPanel(
     choices.banks.map((b) => [b.id, b.name] as const),
     {
       none: 'Nessun conto per ora',
-      help: 'Facoltativa: il conto di cui Robin legge gli estratti.',
+      help: 'Il conto di cui Robin legge gli estratti.',
     },
   );
   const iban = lineField('nuovo-iban', 'IBAN', {
-    help: 'Facoltativo, del conto della banca scelta.',
+    help: 'Del conto della banca scelta.',
     check: (text) =>
       normaliseIban(text) === undefined
         ? 'L’IBAN non è valido: controllalo.'
@@ -935,7 +931,7 @@ export function apartmentEditPanel(
   const a = choices.apartment;
   const c = choices.contract;
   const address = lineField('modifica-indirizzo', 'Indirizzo', {
-    help: 'Facoltativo, come è scritto sugli avvisi.',
+    help: 'Come è scritto sugli avvisi.',
     ...(a.address === undefined ? {} : { value: a.address }),
   });
   const cadastre = cadastreFields('modifica', a.cadastre);
@@ -1246,7 +1242,7 @@ export function tenantEditPanel(
   );
   const from = monthField(id('da'), 'Primo mese', value.from);
   const to = monthField(id('a'), 'Ultimo mese', value.to, {
-    help: 'Facoltativo: vuoto, resta fino alla fine del contratto.',
+    help: 'Vuoto: resta fino alla fine del contratto.',
   });
   const rent = amountField(id('affitto'), true, value.rent, {
     label: 'Affitto al mese',
@@ -1260,7 +1256,6 @@ export function tenantEditPanel(
   });
   const deposit = amountField(id('caparra'), false, value.deposit, {
     label: 'Caparra attesa',
-    help: 'Facoltativa, in euro.',
   });
   const personal = cardFields(id, value.card);
   return formPanel({

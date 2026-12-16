@@ -124,7 +124,7 @@ export function decideRegistration(input: {
     add('Nessun profilo di fornitore confermato: la prima lettura va confermata a mano.');
   } else {
     if (profile.status !== 'confermato') {
-      add('Il profilo del fornitore è in bozza: va confermato con la prima lettura.');
+      add('Prima bolletta di questo fornitore: va confermata a mano.');
     }
     if (!profile.autoRegister) add('Per questo fornitore è impostato «conferma sempre».');
     if (result.profileId !== profile.id) {

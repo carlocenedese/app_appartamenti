@@ -4,19 +4,20 @@ import { el } from './view-util';
  * An «i» with its tooltip, shown on hover and on focus (decisions of 27 November 2026 and R542).
  * `label` names what it explains; `id` names the tooltip for `aria-describedby`. A string of
  * `content` is a paragraph. The tooltip opens on the left of the «i» (`'left'`, a column header)
- * or under it, kept inside the window (`'below'`, a title).
+ * or under it, kept inside the window (`'below'`, a title). `glyph` takes the place of the «i»: a
+ * state sign that tells why (R543); then `label` names the state.
  */
 export function infoTip(
   label: string,
   id: string,
   content: readonly (string | HTMLElement)[],
   side: 'left' | 'below' = 'below',
+  glyph: HTMLElement = el('span', 'icon icon-info'),
 ): HTMLElement {
   const host = el('span', 'legend-host');
   const info = el('button', 'info-button');
   info.type = 'button';
   info.setAttribute('aria-label', label);
-  const glyph = el('span', 'icon icon-info');
   glyph.setAttribute('aria-hidden', 'true');
   info.append(glyph);
   const tip = el('span', 'legend');

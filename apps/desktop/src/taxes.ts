@@ -124,8 +124,7 @@ const REASONS: Record<TaxReason, string> = {
   'assumed-payment': 'un pagamento è solo presunto: manca l’estratto che lo conferma',
   'stale-assignment': 'un pagamento assegnato a questa voce non è più valido',
   'unassigned-tax-movement': 'un’uscita «Tasse» dell’anno non è assegnata a una voce',
-  'no-expected-source':
-    'in Scadenze e pagamenti non c’è una voce per l’anno scelto, o ce n’è una senza anno',
+  'no-expected-source': 'nessuna scadenza con questo anno in Scadenze e pagamenti',
   'expected-amount-missing': 'una voce di Scadenze e pagamenti non ha l’importo',
   'payable-paid-outside': 'una scadenza risulta pagata con un movimento assegnato altrove',
   'payable-and-payment':
@@ -136,14 +135,18 @@ const REASONS: Record<TaxReason, string> = {
 /** A difference with its sign: «+ € 67,00», «- € 63,00», «€ 0,00». */
 export const signed = (amount: Cents): string => `${amount > 0 ? '+ ' : ''}${formatEuro(amount)}`;
 
-/** Under the name of a voce: why it is to verify, and what the core gives beside the columns. */
+/** By the state sign of a voce, on hover and on focus (R543): why it is to verify. */
+export function stateReasons(row: TaxLine): string[] {
+  return row.reasons.map((r) => REASONS[r]);
+}
+
+/** Under the name of a voce: what the core gives with an amount, and the note (R543). */
 export function lineDetail(row: TaxLine): string[] {
   const lines: string[] = [];
-  if (row.reasons.length > 0) lines.push(row.reasons.map((r) => REASONS[r]).join('; '));
   if (row.annualDifference !== undefined) {
     lines.push(`F24 dell’anno rispetto al totale annuo atteso: ${signed(row.annualDifference)}`);
   }
-  if (row.note !== undefined) lines.push(`nota della conferma: ${row.note}`);
+  if (row.note !== undefined) lines.push(`Nota: ${row.note}`);
   if (row.proposals.length > 0) {
     lines.push(
       `stima proposta dai contratti, da confermare: ${row.proposals
@@ -233,7 +236,6 @@ function estimatePanel(
         label: flat.name,
         zero: true,
         help: [
-          'In euro, come 67,00.',
           has === undefined
             ? 'Vuoto: nessuna stima per questo appartamento.'
             : 'Vuoto: la stima si toglie. Zero è una stima.',
@@ -372,7 +374,6 @@ function assignPanel(
     });
     const field = amountField(`parte-${n}-importo`, true, now?.amount, {
       label: `Parte ${n}: importo`,
-      help: 'In euro, come 67,00.',
     });
     const line = el('div', 'tax-part');
     line.append(voce.wrap, year.wrap, field.wrap);
@@ -419,7 +420,7 @@ function assignPanel(
           `quota-${String(i + 1)}`,
           false,
           debit.shares.find((s) => s.apartmentId === a.id)?.amount,
-          { label: `Parte non IMU di ${a.name}`, help: 'Facoltativa, in euro.' },
+          { label: `Parte non IMU di ${a.name}` },
         ),
       }));
   const wrong = el('p', 'field-error');
@@ -731,7 +732,15 @@ function rowOf(
       : el('span', row.difference < 0 ? 'amount negative' : 'amount', signed(row.difference)),
   );
   const state = el('td', 'state');
-  state.append(signOf(STATES[row.state]));
+  const why = stateReasons(row);
+  if (why.length === 0) state.append(signOf(STATES[row.state]));
+  else {
+    // The sign is the button: named by the state, described by why (R543).
+    const [kind, word] = STATES[row.state];
+    state.append(
+      infoTip(word, `taxes-why-${row.voce}`, why, 'left', el('span', `sign sign-${kind}`)),
+    );
+  }
   const action = el('td', 'action');
   const edit = el('button', 'btn-link row-action', 'Stima');
   edit.type = 'button';

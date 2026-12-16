@@ -20,7 +20,7 @@ Sì. Nel passo «Conto» puoi scegliere «Nessun conto per ora»; se Robin non c
 
 ## Perché un bonifico non si abbina da solo?
 
-Robin abbina da solo solo ciò che è sicuro. Se per esempio il pagante non l'ha mai visto, il bonifico resta in «Da rivedere · Movimenti» con scritto il motivo. Premi «Scegli i mesi» e poi «Conferma la proposta». Vedi [Riconciliazione](06-riconciliazione.md).
+Robin abbina da solo solo ciò che è sicuro. Se per esempio il pagante non l'ha mai visto, il bonifico resta in «Da rivedere · Movimenti»: il motivo lo leggi passando il mouse sullo stato della riga. Premi «Scegli i mesi» e poi «Conferma la proposta». Vedi [Riconciliazione](06-riconciliazione.md).
 
 ## Come faccio a non vedere più un movimento che non conta?
 

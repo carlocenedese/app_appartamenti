@@ -108,7 +108,7 @@ export function newPaymentPanel(
   const date = dateField('pagamento-data', 'Data del pagamento', '', input.today);
   const amount = amountField('pagamento-importo', true);
   const note = textInput('', () => undefined);
-  const noteField = fieldOf('pagamento-nota', 'Nota', note, { help: 'Facoltativa.' });
+  const noteField = fieldOf('pagamento-nota', 'Nota', note);
   return formPanel({
     title: 'Registra un pagamento',
     // Only the warning against counting it twice stays in sight (R542).

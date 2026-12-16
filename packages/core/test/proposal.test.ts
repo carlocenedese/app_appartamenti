@@ -381,6 +381,9 @@ describe('proposalFromExtraction: bill', () => {
     });
     expect(check(proposal, 'duplicate-number')).toBeUndefined();
     expect(check(proposal, 'status')?.severity).toBe('warn');
+    expect(check(proposal, 'status')?.message).toBe(
+      'Lettura da confermare: fornitore nuovo o cambiato, o campi dubbi.',
+    );
   });
 
   it('names the file after the end of the period when the issue date is missing', () => {

@@ -28,7 +28,7 @@ Ogni riga ha uno stato e, di solito, un pulsante:
 | «Da classificare» | Un'uscita o un'entrata di cui Robin non sa che cos'è                                         | «Classifica»                                 |
 | «Da escludere»    | Un estratto più recente non riporta il movimento                                             | nessuno: si esclude con «Escludi con motivo» |
 
-Sotto lo stato Robin scrive perché la riga aspetta, per esempio «pagante mai visto», «il mese è già pagato» oppure «il fornitore non è nella causale». Se non ci sono movimenti, la pagina dice «Nessun movimento da rivedere qui.» Robin non guarda le categorie della banca («Affitti incassati», «Bonifici ricevuti»): conta solo quello che confermi tu.
+Sotto lo stato Robin scrive la proposta, per esempio l'inquilino, «Uscita» o «Giroconto da … a …»; con più di due inquilini possibili scrive «Inquilino da scegliere». Perché la riga aspetta lo leggi passando il mouse sullo stato («Da confermare», «Da classificare»), o arrivandoci con Tab: per esempio «pagante mai visto», «il mese è già pagato» oppure «il fornitore non è nella causale», e i nomi degli inquilini possibili. Se non ci sono movimenti, la pagina dice «Nessun movimento da rivedere qui.» Robin non guarda le categorie della banca («Affitti incassati», «Bonifici ricevuti»): conta solo quello che confermi tu (lo ricorda la «i» accanto al titolo).
 
 In cima possono comparire due avvisi senza pulsanti. «Documento mancante» elenca le uscite classificate «Utenze» o «Condominio» che non hanno ancora la loro bolletta o rata: non contano nel conguaglio finché il documento non arriva ed è abbinato. «Commissioni di periodi chiusi» elenca le commissioni di bollette di un periodo chiuso, che non sono contate.
 
