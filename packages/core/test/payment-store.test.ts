@@ -6,6 +6,7 @@ import {
   TenancySchema,
   closePeriod,
   correctPayment,
+  depositChecks,
   detachPayment,
   loadAll,
   readJournal,
@@ -102,6 +103,70 @@ describe('recordManualPayment', () => {
     expect(
       await recordManualPayment(store, { ...manual, tenantId: 't-new' }, 'p1', clock, ids('o')),
     ).toEqual({ status: 'refused', reason: 'no-presence' });
+  });
+});
+
+describe('recordManualPayment of a deposit (R548)', () => {
+  const deposit = { ...manual, kind: 'caparra' as const, amount: euro(150000) };
+
+  it('records a confirmed deposit of the month of its day, read as paid; its undo takes it away', async () => {
+    const store = await yearStore();
+    // Without a month: a deposit takes the one of its day.
+    const result = await recordManualPayment(
+      store,
+      { ...deposit, forMonth: undefined },
+      'p1',
+      clock,
+      ids('m'),
+    );
+    if (result.status !== 'recorded') throw new Error(result.reason);
+    const made = (await payments(store)).find((p) => p.id === result.paymentId);
+    expect(made).toMatchObject({
+      kind: 'caparra',
+      confirmed: true,
+      source: 'manual',
+      amount: 150000,
+      forMonth: '2026-03',
+    });
+    expect(made?.transactionId).toBeUndefined();
+    const operation = (await readJournal(store)).operations.find(
+      (o) => o.id === result.operationId,
+    );
+    expect(operation).toMatchObject({
+      kind: 'payment.manual',
+      summary: 'Registrata una caparra a mano.',
+    });
+    const check = depositChecks({
+      tenancies: (await loadAll(store, 'tenancy', TenancySchema)).records,
+      payments: await payments(store),
+    }).find((c) => c.tenantId === 't-anna');
+    expect(check?.paid).toBe(150000);
+    expect(await undoBlockedBy(store, result.operationId)).toEqual([]);
+    await undoOperation(store, result.operationId, 'p1', clock, ids('u'));
+    expect((await payments(store)).some((p) => p.id === result.paymentId)).toBe(false);
+  });
+
+  it('refuses a second deposit of the tenant, by hand or not', async () => {
+    const store = await yearStore();
+    await recordManualPayment(store, deposit, 'p1', clock, ids('m'));
+    expect(
+      await recordManualPayment(
+        store,
+        { ...deposit, amount: euro(10), date: '2026-04-01' as ISODate },
+        'p1',
+        clock,
+        ids('n'),
+      ),
+    ).toEqual({ status: 'refused', reason: 'deposit-recorded' });
+    // A rent by hand of the same day and amount is still another thing.
+    const rent = await recordManualPayment(
+      store,
+      { ...deposit, kind: 'canone' },
+      'p1',
+      clock,
+      ids('o'),
+    );
+    expect(rent.status).toBe('recorded');
   });
 });
 

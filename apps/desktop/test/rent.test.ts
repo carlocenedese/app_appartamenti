@@ -88,7 +88,8 @@ describe('renderRent', () => {
     expect(wrap?.tabIndex).toBe(0);
     expect(wrap?.getAttribute('role')).toBe('region');
     expect(wrap?.getAttribute('aria-label')).toBe('Mesi degli affitti');
-    const heads = [...outlet.querySelectorAll('thead th')].map((th) => th.textContent);
+    // The title alone, without its legend.
+    const heads = [...outlet.querySelectorAll('thead th')].map((th) => th.firstChild?.textContent);
     expect(heads).toEqual([
       'Inquilino',
       'Caparra',
@@ -116,7 +117,7 @@ describe('renderRent', () => {
         .map((td) => td.querySelector('[role=img]')?.getAttribute('aria-label') ?? '');
     expect(labels(one)).toEqual(['Incassato', 'Non incassato', 'Non ancora dovuto']);
     expect(labels(two)).toEqual(['Da verificare', 'Parziale', '']);
-    // The exact word on hover too: the legend says only «versata» under «Caparra:».
+    // The exact word on hover too.
     expect(one?.querySelector<HTMLElement>('.deposit [role=img]')?.title).toBe(
       one?.querySelector('.deposit [role=img]')?.getAttribute('aria-label'),
     );
@@ -128,50 +129,72 @@ describe('renderRent', () => {
     expect(text(one?.querySelector('td.num'))).toBe('€ 480,00');
   });
 
-  it('closes the table with the totals and shows the legend', () => {
+  it('closes the table with the totals; the legends are behind the «i» of the titles (R548)', () => {
     renderRent(outlet, { kind: 'ready', grid: grid() });
     const cells = [...outlet.querySelectorAll('tfoot tr > *')].map((n) => n.textContent);
     expect(cells.slice(0, 5)).toEqual(['Totale', '€ 500,00', '1/2', '0/2', '']);
     expect(cells.at(-1)).toBe('€ 680,00');
-    // Two labelled groups, each state with its own sign beside its own word (16 Dec 2026).
-    // The whole is named «Legenda», as before.
-    const legendBox = outlet.querySelector('.rent-legend-groups');
-    expect(legendBox?.getAttribute('role')).toBe('group');
-    expect(legendBox?.getAttribute('aria-label')).toBe('Legenda');
-    const groups = [...outlet.querySelectorAll('.rent-legend-group')].map((g) => {
-      const list = g.querySelector('ul.rent-legend');
-      const label = g.querySelector('.rent-legend-label');
-      // Each list named without the colon, which a reader would say aloud.
-      expect(list?.getAttribute('aria-label')).toBe(text(label).replace(/:$/, ''));
-      return [
-        text(label),
-        [...(list?.querySelectorAll('li') ?? [])].map((li) => [
-          li.firstElementChild?.className,
-          text(li),
-        ]),
-      ];
-    });
-    expect(groups).toEqual([
-      [
-        'Mesi:',
-        [
-          ['sign sign-ok', 'Incassato'],
-          ['sign sign-partial', 'Parziale'],
-          ['sign sign-late', 'Non incassato'],
-          ['sign sign-todo', 'Da verificare'],
-          ['dash', '— Non ancora dovuto'],
-        ],
-      ],
-      [
-        'Caparra:',
-        [
-          ['sign sign-ok-soft', 'versata'],
-          ['sign sign-partial', 'diversa da quella attesa'],
-          ['sign sign-late', 'non versata'],
-          ['sign sign-todo', 'non impostata'],
-        ],
-      ],
+    // No legend in view under the table any more.
+    expect(outlet.querySelector('.rent-legend, .rent-legend-groups')).toBeNull();
+    const entries = (id: string) =>
+      [...(document.getElementById(id)?.querySelectorAll('.legend-item') ?? [])].map((item) => [
+        item.firstElementChild?.className,
+        text(item),
+      ]);
+    expect(entries('rent-deposit-legend')).toEqual([
+      ['sign sign-ok', 'Caparra versata, documenti a posto'],
+      ['sign sign-ok-soft', 'Caparra versata'],
+      ['sign sign-partial', 'Caparra diversa da quella attesa'],
+      ['sign sign-late', 'Caparra non versata'],
+      ['sign sign-todo', 'Caparra non impostata'],
     ]);
+    expect(entries('rent-months-legend')).toEqual([
+      ['sign sign-ok', 'Incassato'],
+      ['sign sign-partial', 'Parziale'],
+      ['sign sign-late', 'Non incassato'],
+      ['sign sign-todo', 'Da verificare'],
+      ['dash', '— Non ancora dovuto'],
+    ]);
+    // The «i» of «Caparra» in its header; the one of the months beside the title of the table,
+    // which a month header of 34 px has no room for.
+    const heads = [...outlet.querySelectorAll('thead th')];
+    expect(heads[1]?.querySelector('#rent-deposit-legend')).not.toBeNull();
+    expect(outlet.querySelectorAll('thead .info-button')).toHaveLength(1);
+    const title = outlet.querySelector('.title-info');
+    expect(title?.querySelector('h2')?.textContent).toBe('Gli inquilini sono in regola?');
+    expect(title?.querySelector('#rent-months-legend')).not.toBeNull();
+    expect(
+      [...outlet.querySelectorAll('.info-button')].map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Legenda dei mesi', 'Legenda della caparra']);
+    // The hover of any month title opens it.
+    heads[7]?.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(title?.querySelector('.legend-host')?.classList.contains('legend-open')).toBe(true);
+  });
+
+  it('a click on a sign of the body opens the legend of its column (R548)', () => {
+    renderRent(outlet, { kind: 'ready', grid: grid() });
+    const info = (id: string) =>
+      document.querySelector(`[aria-describedby="${id}"]`) as HTMLElement | null;
+    const [one] = [...outlet.querySelectorAll('tbody tr')];
+    one?.querySelectorAll<HTMLElement>('td.month [role=img]')[1]?.click();
+    expect(document.activeElement).toBe(info('rent-months-legend'));
+    expect(info('rent-months-legend')?.parentElement?.classList.contains('legend-open')).toBe(true);
+    one?.querySelector<HTMLElement>('.deposit [role=img]')?.click();
+    expect(document.activeElement).toBe(info('rent-deposit-legend'));
+    // The signs keep their names.
+    expect(one?.querySelector('.deposit [role=img]')?.getAttribute('aria-label')).toBe(
+      'Caparra versata',
+    );
+  });
+
+  it('a deposit paid with its documents in order has the full sign (R548)', () => {
+    const g = grid();
+    const [first] = g.rows;
+    if (first !== undefined) first.deposit = { ...first.deposit, papers: true };
+    renderRent(outlet, { kind: 'ready', grid: g });
+    const sign = outlet.querySelector('tbody .deposit [role=img]');
+    expect(sign?.className).toBe('sign sign-ok');
+    expect(sign?.getAttribute('aria-label')).toBe('Caparra versata, documenti a posto');
   });
 
   it('says so when the year has no tenant', () => {

@@ -4,6 +4,7 @@ import type { Contract, Note, Payment, Tenancy, Tenant, YearMonth } from '@bolle
 import { loadTenantsData, tenantsView } from '../src/tenants-data';
 import type { TenantsData, TenantsView } from '../src/tenants-data';
 import { loadTenantPage } from '../src/tenant-data';
+import { loadRentData } from '../src/rent-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -190,6 +191,32 @@ describe('loadTenantsData', () => {
     docs = await rows();
     expect(docs.get('t1')).toEqual([]);
     expect(docs.get('t3')).toEqual(['modulo']);
+  });
+
+  it('R548: a deposit paid with its form and the signed copy has its papers, in the list and in «Affitti»', async () => {
+    const dir = `${ROOT}/Appartamento-Uno/Affitti/n1`;
+    const papers = async () => {
+      const marco = view(
+        await loadTenantsData(store, { apartmentId: 'a1', today: TODAY }),
+      ).rows.find((r) => r.tenantId === 't1');
+      const rent = await loadRentData(store, { apartmentId: 'a1', today: TODAY });
+      if (rent.status !== 'loaded') throw new Error(rent.status);
+      const row = rent.grid.rows.find((r) => r.tenantId === 't1');
+      expect(row?.deposit.status).toBe('versata');
+      return [
+        marco?.deposit.state === 'versata' && marco.deposit.papers === true,
+        row?.deposit.papers === true,
+      ];
+    };
+    // No folder: the documents are not known, the deposit is only paid.
+    expect(await papers()).toEqual([false, false]);
+    fs.dirs.add(dir);
+    put('tenantFolder', { id: 'n1', apartmentId: 'a1', path: 'Appartamento-Uno/Affitti/n1' });
+    fs.put(`${dir}/20251001_Marco__cauzione_conferma.docx`, 'doc');
+    expect(await papers()).toEqual([false, false]);
+    fs.put(`${dir}/20251001_Marco__cauzione_conferma_firmato.pdf`, 'pdf');
+    // The contract file and the registration are not the deposit's documents.
+    expect(await papers()).toEqual([true, true]);
   });
 
   it('marks the stays in course whose signed deposit form is missing (plan 75)', async () => {

@@ -63,6 +63,45 @@ beforeEach(() => {
 const texts = (selector: string) =>
   [...outlet.querySelectorAll(selector)].map((n) => n.textContent?.trim() ?? '');
 
+describe('the deposit sign (R548)', () => {
+  it('a deposit paid is the outlined check; with its form and the signed copy, the full one', () => {
+    const view = {
+      ...VIEW,
+      rows: [
+        line({ tenantId: 't1' }),
+        line({
+          tenantId: 't2',
+          name: 'Luca P.',
+          deposit: { state: 'versata', amount: c(50000), on: '2025-09-22', papers: true },
+        } as Partial<TenantLine>),
+      ],
+      handovers: [],
+    };
+    renderTenants(outlet, {
+      kind: 'ready',
+      view,
+      periods: PERIODS,
+      apartmentId: 'a1',
+      onPeriod: () => undefined,
+    });
+    const signs = [...outlet.querySelectorAll('tbody tr')].map((r) => {
+      const sign = r.querySelectorAll('td')[3]?.querySelector('[role=img]');
+      return [sign?.className, sign?.getAttribute('aria-label')];
+    });
+    expect(signs).toEqual([
+      ['sign sign-ok-soft', 'Caparra versata'],
+      ['sign sign-ok', 'Caparra versata, documenti a posto'],
+    ]);
+    // Its legend in the «i» of the title.
+    expect(
+      [
+        ...(document.getElementById('tenants-deposit-legend')?.querySelectorAll('.legend-item') ??
+          []),
+      ].map((i) => i.textContent),
+    ).toEqual(['Caparra versata, documenti a posto', 'Caparra versata']);
+  });
+});
+
 describe('«Trattenuta» (#31, E6)', () => {
   it('shows «—» and «trattenuta» where the amount would be', () => {
     const view = { ...VIEW, rows: [line({ deposit: { state: 'trattenuta' } })], handovers: [] };

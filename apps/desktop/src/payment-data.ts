@@ -26,6 +26,8 @@ export interface Payer {
   months: YearMonth[];
   /** Rent plus forfait of the stay of each month: what «Registra un pagamento» proposes. */
   due?: Partial<Record<YearMonth, Cents>>;
+  /** R548: the deposit expected from them («Caparra attesa» of the latest stay that has one). */
+  deposit?: Cents;
 }
 
 /** A confirmed rent received. */
@@ -61,8 +63,13 @@ export async function loadPayments(
   const payers = tenants.records.flatMap((t): Payer[] => {
     const months = new Set<YearMonth>();
     const due: Partial<Record<YearMonth, Cents>> = {};
+    let deposit: { from: YearMonth; amount: Cents } | undefined;
     for (const s of tenancies.records) {
       if (s.tenantId !== t.id || s.apartmentId !== query.apartmentId) continue;
+      // As `depositChecks`: the latest stay that says it.
+      if (s.expectedDeposit !== undefined && (deposit === undefined || s.from > deposit.from)) {
+        deposit = { from: s.from, amount: s.expectedDeposit };
+      }
       const end = s.to !== undefined && s.to < far ? s.to : far;
       for (let m = s.from; m <= end; m = addMonths(m, 1)) {
         months.add(m);
@@ -72,7 +79,15 @@ export async function loadPayments(
     }
     return months.size === 0
       ? []
-      : [{ id: t.id, name: t.name, months: [...months].sort().reverse(), due }];
+      : [
+          {
+            id: t.id,
+            name: t.name,
+            months: [...months].sort().reverse(),
+            due,
+            ...(deposit === undefined ? {} : { deposit: deposit.amount }),
+          },
+        ];
   });
   return {
     payers: payers.sort((a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1)),
@@ -101,13 +116,13 @@ export async function loadPayments(
   };
 }
 
-export interface NewPayment {
+/** A rent of `forMonth`, or (R548) with `kind` `caparra` the deposit, of no month. */
+export type NewPayment = {
   tenantId: string;
   date: ISODate;
   amount: Cents;
-  forMonth: YearMonth;
   note?: string;
-}
+} & ({ forMonth: YearMonth; kind?: never } | { kind: 'caparra'; forMonth?: never });
 
 export interface PaymentCorrection {
   paymentId: string;
@@ -154,22 +169,32 @@ async function outcome(
   }
 }
 
-export const registerPayment = (
+export async function registerPayment(
   io: SettlementIo,
   apartmentId: string,
   payment: NewPayment,
   today: ISODate,
-): Promise<ActionOutcome> =>
-  outcome(
-    recordManualPayment(
-      io.store,
-      { ...payment, apartmentId, today },
-      io.profileId,
-      io.clock,
-      io.newId,
-    ),
-    'Pagamento registrato.',
+): Promise<ActionOutcome> {
+  const write = recordManualPayment(
+    io.store,
+    { ...payment, apartmentId, today },
+    io.profileId,
+    io.clock,
+    io.newId,
   );
+  const done = await outcome(
+    write,
+    payment.kind === 'caparra' ? 'Caparra registrata.' : 'Pagamento registrato.',
+  );
+  if (done.ok) return done;
+  // A write that threw has its words from `outcome` already.
+  const result = await write.catch(() => undefined);
+  if (result?.status !== 'refused' || result.reason !== 'deposit-recorded') return done;
+  const name = (await loadAll(io.store, 'tenant', TenantSchema)).records.find(
+    (t) => t.id === payment.tenantId,
+  )?.name;
+  return { ok: false, text: `La caparra di ${name ?? 'questo inquilino'} è già registrata.` };
+}
 
 export const correctRent = (io: SettlementIo, input: PaymentCorrection): Promise<ActionOutcome> =>
   outcome(correctPayment(io.store, input, io.profileId, io.clock, io.newId), 'Pagamento corretto.');

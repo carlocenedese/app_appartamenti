@@ -129,6 +129,25 @@ describe('infoTip', () => {
     expect(tip.style.right).toBe('716px');
   });
 
+  it('R548: opens on the hover of a header around it, and on a click of the «i»', () => {
+    const th = document.createElement('th');
+    const host = infoTip('Legenda', 'prova-legenda', ['Testo.'], 'left', undefined, [th]);
+    th.append('Caparra', host);
+    document.body.append(th);
+    const open = () => host.classList.contains('legend-open');
+    th.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(open()).toBe(true);
+    // Into the «i» and out of it, still on the header: it stays open.
+    host.dispatchEvent(new MouseEvent('mouseenter'));
+    host.dispatchEvent(new MouseEvent('mouseleave'));
+    expect(open()).toBe(true);
+    th.dispatchEvent(new MouseEvent('mouseleave'));
+    expect(open()).toBe(false);
+    parts(host).info.click();
+    expect(document.activeElement).toBe(parts(host).info);
+    expect(open()).toBe(true);
+  });
+
   it('keeps its paragraphs apart in its text, as a description is read', () => {
     const host = infoTip('Informazioni su Prova', 'prova-info', ['Prima frase.', 'Seconda frase.']);
     expect(parts2(host).textContent).toBe('Prima frase. Seconda frase.');

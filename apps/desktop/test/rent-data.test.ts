@@ -260,6 +260,15 @@ describe('loadRentData', () => {
     expect(data.grid.rows.map((r) => r.months.slice(0, 2))).toEqual([['paid', 'not-due']]);
   });
 
+  it('still loads when a tenant folder record does not read (review R548)', async () => {
+    put('apartment', apartment);
+    put('tenant', tenant('t1', 'Inquilino Uno'));
+    put('tenancy', stay('n1', 't1', '2026-10', undefined, 43000));
+    fs.put(`${ROOT}/_app/dati/tenantFolder/f1.json`, '{"id":"f1"}');
+    const data = await loadRentData(store, { apartmentId: 'a1', today: '2026-11-24' });
+    expect(data.status).toBe('loaded');
+  });
+
   it('says so for an apartment that is not there, a folder with no group, records that do not read', async () => {
     expect(await loadRentData(store, { apartmentId: 'a9', today: '2026-11-24' })).toEqual({
       status: 'missing',

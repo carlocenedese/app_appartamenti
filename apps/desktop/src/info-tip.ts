@@ -5,7 +5,9 @@ import { el } from './view-util';
  * `label` names what it explains; `id` names the tooltip for `aria-describedby`. A string of
  * `content` is a paragraph. The tooltip opens on the left of the «i» (`'left'`, a column header)
  * or under it, kept inside the window (`'below'`, a title). `glyph` takes the place of the «i»: a
- * state sign that tells why (R543); then `label` names the state.
+ * state sign that tells why (R543); then `label` names the state. `hoverOn`: more places whose
+ * hover opens it too, such as the title of its column (R548); a click on the «i» focuses it, so it
+ * opens where a click does not focus a button (WebKit), and a caller opens it by focusing it.
  */
 export function infoTip(
   label: string,
@@ -13,6 +15,7 @@ export function infoTip(
   content: readonly (string | HTMLElement)[],
   side: 'left' | 'below' = 'below',
   glyph: HTMLElement = el('span', 'icon icon-info'),
+  hoverOn: readonly HTMLElement[] = [],
 ): HTMLElement {
   const host = el('span', 'legend-host');
   const info = el('button', 'info-button');
@@ -52,7 +55,7 @@ export function infoTip(
     event.stopPropagation();
   };
   info.addEventListener('blur', reopen);
-  host.addEventListener('mouseleave', reopen);
+  info.addEventListener('click', () => info.focus());
   // Out of the scrolling box, placed wherever the page or the table scrolls while it is open;
   // again after the browser has scrolled a focused «i» into view. Shown by `legend-open` before it
   // is measured, so its size is real on the first hover; then kept 8 px inside the window.
@@ -76,7 +79,8 @@ export function infoTip(
     tip.style.top = `${String(inside(top, h, height))}px`;
     tip.style.left = `${String(inside(at.left, w, width))}px`;
   };
-  let hovered = false;
+  // How many of the places it opens on hold the pointer: one may be inside another (a header).
+  let hovered = 0;
   let focused = false;
   const follow = (on: boolean): void => {
     const method = on ? 'addEventListener' : 'removeEventListener';
@@ -88,30 +92,33 @@ export function infoTip(
   // stops listening to the window by itself.
   const gone = (): boolean => {
     if (host.isConnected) return false;
-    hovered = false;
+    hovered = 0;
     focused = false;
     follow(false);
     host.classList.remove('legend-open');
     return true;
   };
   const open = (): void => {
-    if (!hovered && !focused) follow(true);
+    if (hovered === 0 && !focused) follow(true);
     place();
     requestAnimationFrame(place);
   };
   const close = (): void => {
-    if (hovered || focused) return;
+    if (hovered > 0 || focused) return;
     follow(false);
     host.classList.remove('legend-open');
   };
-  host.addEventListener('mouseenter', () => {
-    open();
-    hovered = true;
-  });
-  host.addEventListener('mouseleave', () => {
-    hovered = false;
-    close();
-  });
+  for (const area of [host, ...hoverOn]) {
+    area.addEventListener('mouseenter', () => {
+      open();
+      hovered += 1;
+    });
+    area.addEventListener('mouseleave', () => {
+      hovered = Math.max(hovered - 1, 0);
+      reopen();
+      close();
+    });
+  }
   info.addEventListener('focus', () => {
     open();
     focused = true;

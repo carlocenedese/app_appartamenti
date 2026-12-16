@@ -392,8 +392,15 @@ describe('renderTenant', () => {
     // Who takes the room: the first name in the tile, the whole name on hover.
     expect(tell(tiles[3])).toEqual(['gen', "Dopo l'uscita", 'Chiara']);
     expect(tiles[3]?.querySelector('.month-detail')?.getAttribute('title')).toBe('Chiara M.');
-    // The signs have no word beside them: their legend under the months, one entry a shape.
-    const legend = [...outlet.querySelectorAll('.tenant-months .rent-legend li')];
+    // The signs have no word beside them: their legend in the «i» of the title (R548), one entry
+    // a shape; nothing in view under the months.
+    expect(outlet.querySelector('.tenant-months .rent-legend')).toBeNull();
+    const title = outlet.querySelector('.tenant-months .title-info');
+    expect(title?.querySelector('h2')?.textContent).toBe('Mesi di Anna V.');
+    expect(title?.querySelector('.info-button')?.getAttribute('aria-label')).toBe(
+      'Legenda dei mesi',
+    );
+    const legend = [...(title?.querySelectorAll('#tenant-months-legend .legend-item') ?? [])];
     expect(legend.map((li) => li.textContent)).toEqual([
       'Incassato',
       'Parziale',

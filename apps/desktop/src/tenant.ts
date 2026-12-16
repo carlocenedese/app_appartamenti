@@ -6,7 +6,8 @@
 import { MODULE_TITLES, formatEuro } from '@bollette/core';
 import type { Cents, ModuleKind } from '@bollette/core';
 import type { FormLine, Suggestion } from './folder-files-data';
-import { legendHeader } from './apartments';
+import { legendHeader, legendItems } from './apartments';
+import { infoTip } from './info-tip';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { MONTH_SIGNS, NOT_DUE } from './rent';
@@ -449,7 +450,28 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
   const title = el('h2', '', `Mesi di ${page.name}`);
   title.id = 'mesi-inquilino';
   card.setAttribute('aria-labelledby', title.id);
-  card.append(title);
+  // The signs have no word beside them here: their legend in the «i» of the title, opened by its
+  // hover too (R548, as the titles of «Affitti»).
+  const head = el('div', 'title-info');
+  head.append(
+    title,
+    infoTip(
+      'Legenda dei mesi',
+      'tenant-months-legend',
+      legendItems(
+        legendOf([
+          ...Object.values(MONTH_SIGNS),
+          ['dash', NOT_DUE],
+          ['dash', AFTER],
+          ['dash', ABSENT],
+        ]),
+      ),
+      'below',
+      undefined,
+      [title],
+    ),
+  );
+  card.append(head);
   // Review I3: the closed periods that counted rents shown here, each with its line.
   const shown = new Set(page.years.flatMap((y) => y.months.map((m) => m.month)));
   card.append(
@@ -486,21 +508,6 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
     row.append(label, list);
     card.append(row);
   }
-  // The signs have no word beside them here: their legend, as under the grid of «Affitti».
-  const legend = el('ul', 'rent-legend');
-  legend.setAttribute('aria-label', 'Legenda');
-  for (const { sign, word } of legendOf([
-    ...Object.values(MONTH_SIGNS),
-    ['dash', NOT_DUE],
-    ['dash', AFTER],
-    ['dash', ABSENT],
-  ])) {
-    const item = el('li');
-    sign.setAttribute('aria-hidden', 'true');
-    item.append(sign, word);
-    legend.append(item);
-  }
-  card.append(legend);
   if (payments !== undefined) {
     const mine = payments.payers.some((p) => p.id === page.tenantId) ? page.tenantId : '';
     const way = registerButton(payments, mine);

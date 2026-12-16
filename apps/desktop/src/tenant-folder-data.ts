@@ -30,6 +30,7 @@ import type {
 } from '@bollette/core';
 import {
   DEPOSIT_KINDS,
+  depositLine,
   formLines,
   namesOnDisk,
   saveFolder,
@@ -285,6 +286,16 @@ export interface StayDocuments {
   forms: FormLine[];
   /** A contract file in `<Appartamento>/Contratti/<anno>/Contratto`; absent: not known (unreadable). */
   contractFile?: boolean;
+}
+
+/**
+ * R548: the deposit form of the stay is there and signed (its signed file, or «Firmato ricevuto»):
+ * the documents of the deposit are in order. Never when the folder is not known. The rule of the
+ * deposit sign in «Affitti» and in «Inquilini».
+ */
+export function depositPapers(docs: StayDocuments | undefined): boolean {
+  const form = docs === undefined ? undefined : depositLine(docs.forms);
+  return form?.signedFile !== undefined || form?.signedOn !== undefined;
 }
 
 /**

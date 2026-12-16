@@ -94,6 +94,10 @@ No. Robin prepara solo il testo, per esempio il sollecito o il messaggio del con
 
 Metti i modelli Word nella cartella `Modelli` con «Importa modelli». Poi, nella scheda «Moduli» dell'appartamento, premi «Prepara» sul modulo che ti serve, scegli l'inquilino e il modello e premi «Crea il modulo». Vedi [Caparra e moduli Word](11-caparra-e-moduli.md).
 
+### Posso registrare la caparra a mano?
+
+Sì, se non passa dal conto: premi «Registra un pagamento», in «Cosa» scegli «Caparra», poi l'inquilino. Robin propone la data di oggi e la «Caparra attesa». Si registra una volta sola per inquilino e si annulla da Notifiche. Vedi [Riconciliazione](06-riconciliazione.md).
+
 ### Come vedo quanto restituire della caparra a chi esce?
 
 Apri la pagina dell'inquilino che esce e premi «Vedi il prospetto». Nella scheda «Pagamenti» leggi il «Prospetto della caparra» e puoi aggiungere una trattenuta, che serve solo a quel prospetto. Vedi [Caparra e moduli Word](11-caparra-e-moduli.md).

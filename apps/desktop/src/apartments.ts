@@ -133,9 +133,21 @@ function cardOf(card: HomeCard, facts: ApartmentFacts | undefined): HTMLElement 
 
 const LEGEND: readonly Level[] = ['ok', 'todo', 'late'];
 
+/** The lines of a legend: each sign, hidden from readers, beside its word. */
+export const legendItems = (
+  entries: readonly { sign: HTMLElement; word: string }[],
+): HTMLElement[] =>
+  entries.map(({ sign: mark, word }) => {
+    const item = el('span', 'legend-item');
+    mark.setAttribute('aria-hidden', 'true');
+    item.append(mark, word);
+    return item;
+  });
+
 /**
  * A column header `label` with its «i»: the legend of `entries` (a sign and its word) shows on
- * hover and on focus (decision of 27 November 2026). `id` names the legend for `aria-describedby`.
+ * hover of the whole header (R548) and on focus (decision of 27 November 2026). `id` names the
+ * legend for `aria-describedby`.
  */
 export function legendHeader(
   label: string,
@@ -144,13 +156,7 @@ export function legendHeader(
 ): HTMLElement {
   const th = el('th', 'state');
   th.scope = 'col';
-  const items = entries.map(({ sign: mark, word }) => {
-    const item = el('span', 'legend-item');
-    mark.setAttribute('aria-hidden', 'true');
-    item.append(mark, word);
-    return item;
-  });
-  const host = infoTip('Legenda degli stati', id, items, 'left');
+  const host = infoTip('Legenda degli stati', id, legendItems(entries), 'left', undefined, [th]);
   th.append(label, host);
   return th;
 }

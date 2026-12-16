@@ -58,12 +58,16 @@ export type ManualPaymentResult =
       | 'invalid-amount'
       | 'future-date'
       | 'already-recorded'
+      | 'deposit-recorded'
     >;
 
 /**
  * Records a rent payment that no statement shows (`payment.manual`, `source: 'manual'`): confirmed,
  * of `forMonth`. The tenant must have a presence in the apartment, in any month. The same one
  * twice (tenant, day, amount, month) is `already-recorded`; a day after `today` is `future-date`.
+ * R548: `kind` `caparra` records the deposit instead, of the month of its day (as a deposit
+ * classified from a movement); a tenant with a confirmed deposit paid in the apartment is
+ * `deposit-recorded`.
  */
 export async function recordManualPayment(
   store: Store,
@@ -72,7 +76,9 @@ export async function recordManualPayment(
     tenantId: string;
     date: ISODate;
     amount: Cents;
-    forMonth: YearMonth;
+    /** Required for a rent; a deposit takes the month of `date`. */
+    forMonth?: YearMonth;
+    kind?: 'canone' | 'caparra';
     note?: string;
     today: ISODate;
   },
@@ -80,13 +86,28 @@ export async function recordManualPayment(
   clock: () => string,
   newId: () => string,
 ): Promise<ManualPaymentResult> {
+  const deposit = input.kind === 'caparra';
   if (await writesBlocked(store)) return refuse('inconsistent-store');
   if (!isAmount(input.amount)) return refuse('invalid-amount');
   if (input.date > input.today) return refuse('future-date');
   const problem = await tenantProblem(store, input.apartmentId, input.tenantId);
   if (problem !== undefined) return refuse(problem);
-  const same = (await loadAll(store, 'payment', PaymentSchema)).records.some(
+  const stored = (await loadAll(store, 'payment', PaymentSchema)).records;
+  const paidDeposit = stored.some(
     (p) =>
+      p.kind === 'caparra' &&
+      p.confirmed &&
+      p.amount > 0 &&
+      p.apartmentId === input.apartmentId &&
+      p.tenantId === input.tenantId,
+  );
+  if (deposit && paidDeposit) return refuse('deposit-recorded');
+  const forMonth = deposit
+    ? (input.date.slice(0, 7) as YearMonth)
+    : (input.forMonth ?? (input.date.slice(0, 7) as YearMonth));
+  const same = stored.some(
+    (p) =>
+      !deposit &&
       p.source === 'manual' &&
       p.kind === 'canone' &&
       p.transactionId === undefined &&
@@ -94,7 +115,7 @@ export async function recordManualPayment(
       p.tenantId === input.tenantId &&
       p.date === input.date &&
       p.amount === input.amount &&
-      p.forMonth === input.forMonth,
+      p.forMonth === forMonth,
   );
   if (same) return refuse('already-recorded');
   const note = input.note?.trim() ?? '';
@@ -109,8 +130,8 @@ export async function recordManualPayment(
       date: input.date,
       amount: input.amount,
       confirmed: true,
-      kind: 'canone',
-      forMonth: input.forMonth,
+      kind: deposit ? 'caparra' : 'canone',
+      forMonth,
       source: 'manual',
       ...(note === '' ? {} : { note }),
     },
@@ -122,7 +143,7 @@ export async function recordManualPayment(
       profileId,
       kind: 'payment.manual',
       apartmentId: input.apartmentId,
-      summary: 'Registrato un pagamento a mano.',
+      summary: deposit ? 'Registrata una caparra a mano.' : 'Registrato un pagamento a mano.',
       changes: [{ path: recordPath('payment', payment.id), before: undefined, after: payment }],
     },
     clock,

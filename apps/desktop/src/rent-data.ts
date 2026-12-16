@@ -35,6 +35,8 @@ import type {
   Tenant,
   YearMonth,
 } from '@bollette/core';
+import { depositPapers, stayDocuments } from './tenant-folder-data';
+import type { StayDocuments } from './tenant-folder-data';
 
 /** The state of a month of a tenant, in the order it is decided (plan 36). */
 export type MonthState = 'absent' | 'paid' | 'partial' | 'not-due' | 'unpaid' | 'unchecked';
@@ -45,8 +47,11 @@ export interface RentRow {
   room?: string;
   /** Rent plus flat charge of the stay of today's month, else of the latest stay of the year. */
   monthly: Cents;
-  /** `amount`: what was paid, else what is expected; absent when neither. */
-  deposit: { status: DepositStatus; amount?: Cents };
+  /**
+   * `amount`: what was paid, else what is expected; absent when neither. `papers`: paid, with the
+   * deposit form and its signed copy in the folder of the latest stay (R548, `depositPapers`).
+   */
+  deposit: { status: DepositStatus; amount?: Cents; papers?: true };
   months: MonthState[];
   /** Confirmed rent of the months up to today's. */
   collected: Cents;
@@ -83,6 +88,8 @@ export interface RentInput {
   payments: readonly Payment[];
   accounts: readonly Account[];
   statements: readonly Statement[];
+  /** The documents of the stays with a readable folder, by id (R548): absent, none is known. */
+  documents?: ReadonlyMap<string, StayDocuments>;
 }
 
 const due = (t: Tenancy): number => t.monthlyRent + t.monthlyForfait;
@@ -156,6 +163,9 @@ export function rentGrid(input: RentInput): RentGrid {
       deposit: {
         status: deposit?.status ?? 'non-impostata',
         ...(amount === 0 ? {} : { amount: cents(amount) }),
+        ...(deposit?.status === 'versata' && depositPapers(input.documents?.get(latest?.id ?? ''))
+          ? { papers: true as const }
+          : {}),
       },
       months: states,
       collected: cents(collected),
@@ -242,10 +252,18 @@ export async function loadRentData(
       (a) => a.id === input.apartmentId,
     );
     if (apartment === undefined) return { status: 'missing' };
+    const records = await rentRecords(store);
     const grid = rentGrid({
       apartment,
       today: isoDate(input.today),
-      ...(await rentRecords(store)),
+      ...records,
+      // Only here: the Home reads the records of every apartment and needs no folder (review M7).
+      // A folder record that cannot be read leaves the outlined sign, never the tab (review R548).
+      documents: await stayDocuments(
+        store,
+        apartment,
+        records.tenancies.filter((t) => t.apartmentId === apartment.id),
+      ).catch(() => undefined),
     });
     return { status: 'loaded', grid };
   } catch (error) {
