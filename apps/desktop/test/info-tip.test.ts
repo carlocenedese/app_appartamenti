@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { infoTip, withInfo } from '../src/info-tip';
+import { formPanel } from '../src/payables';
 
 const parts = (host: HTMLElement) => {
   const info = host.querySelector<HTMLButtonElement>('button.info-button');
@@ -131,6 +132,44 @@ describe('infoTip', () => {
     // Closed, it no longer listens.
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(host.classList.contains('legend-closed')).toBe(false);
+  });
+
+  it('taken off the page while open, stops listening to the window', () => {
+    const host = infoTip('Informazioni su Prova', 'prova-info', ['Testo.']);
+    document.body.append(host);
+    const off = vi.spyOn(window, 'removeEventListener');
+    host.dispatchEvent(new MouseEvent('mouseenter'));
+    // A redraw takes it away: no mouseleave, no blur.
+    host.remove();
+    window.dispatchEvent(new Event('scroll'));
+    expect(off.mock.calls.map(([type]) => type).sort()).toEqual(['keydown', 'resize', 'scroll']);
+    off.mockClear();
+    window.dispatchEvent(new Event('scroll'));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(off).not.toHaveBeenCalled();
+  });
+
+  it('opened by the pointer in a panel, the first Escape is its own, the second the panel’s', () => {
+    const onClose = vi.fn();
+    const panel = formPanel({
+      title: 'Prova',
+      about: ['Testo.'],
+      fields: [document.createElement('input')],
+      submit: 'Salva',
+      run: () => undefined,
+      actions: { toast: vi.fn(), reload: vi.fn() },
+      onClose,
+    });
+    document.body.append(panel);
+    const host = panel.querySelector<HTMLElement>('.legend-host');
+    if (host === null) throw new Error('no «i»');
+    host.dispatchEvent(new MouseEvent('mouseenter'));
+    const field = panel.querySelector('input');
+    field?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(host.classList.contains('legend-closed')).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
+    field?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('closes on Escape until the focus or the pointer leave, without closing what holds it', () => {

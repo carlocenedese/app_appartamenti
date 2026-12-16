@@ -42,11 +42,13 @@ export function infoTip(
     event.stopPropagation();
   });
   const reopen = (): void => host.classList.remove('legend-closed');
-  // Opened by the pointer alone, Escape closes it wherever the focus is (WCAG 1.4.13).
+  // Opened by the pointer alone, Escape closes it wherever the focus is (WCAG 1.4.13): caught on
+  // the way down, before a panel around it, which closes on the next one.
   const dismiss = (event: Event): void => {
-    if (event instanceof KeyboardEvent && event.key === 'Escape') {
-      host.classList.add('legend-closed');
-    }
+    if (gone() || !(event instanceof KeyboardEvent) || event.key !== 'Escape') return;
+    if (host.classList.contains('legend-closed')) return;
+    host.classList.add('legend-closed');
+    event.stopPropagation();
   };
   info.addEventListener('blur', reopen);
   host.addEventListener('mouseleave', reopen);
@@ -54,6 +56,7 @@ export function infoTip(
   // again after the browser has scrolled a focused «i» into view. Shown by `legend-open` before it
   // is measured, so its size is real on the first hover; then kept 8 px inside the window.
   const place = (): void => {
+    if (gone()) return;
     host.classList.add('legend-open');
     const at = host.getBoundingClientRect();
     const width = document.documentElement.clientWidth;
@@ -78,7 +81,17 @@ export function infoTip(
     const method = on ? 'addEventListener' : 'removeEventListener';
     window[method]('scroll', place, true);
     window[method]('resize', place);
-    window[method]('keydown', dismiss);
+    window[method]('keydown', dismiss, true);
+  };
+  // Taken off the page while open (a redraw, a panel closed), it gets no mouseleave or blur: it
+  // stops listening to the window by itself.
+  const gone = (): boolean => {
+    if (host.isConnected) return false;
+    hovered = false;
+    focused = false;
+    follow(false);
+    host.classList.remove('legend-open');
+    return true;
   };
   const open = (): void => {
     if (!hovered && !focused) follow(true);
