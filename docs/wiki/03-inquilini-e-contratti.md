@@ -26,7 +26,7 @@ La tabella ha queste colonne: **Inquilino** (con la camera), **Situazione**, **P
 
 La **Situazione** può essere **Normale**, **In arrivo** (entra con un subentro che non è ancora avvenuto), **Cessionario** (è già subentrato a qualcuno), **In uscita** (esce, ma c'è ancora) o **Uscito**. **In arrivo** e **In uscita** hanno il tondo vuoto, perché non sono un problema: sono cose che stanno per succedere. Il rosso resta per ciò che va sistemato. I segni della colonna **Documenti** sono **Documenti a posto**, **Firma mancante**, **Documenti incompleti** e **Cartella non creata o non leggibile**: passando il mouse sopra il segno vedi cosa manca. Per i segni e i moduli vedi [Caparra e moduli Word](11-caparra-e-moduli.md).
 
-Quando un inquilino sta per essere sostituito, in alto compare un avviso: «Inquilino Uno esce il 30 settembre: Inquilino Due subentra dal 1° ottobre.» (con i nomi e le date veri). Sotto l'elenco ricorda che i dati personali restano nella parte riservata ai proprietari e non finiscono negli Excel né nei messaggi.
+Quando un inquilino sta per essere sostituito, in alto compare un avviso: «Inquilino Uno esce il 30 settembre: Inquilino Due subentra dal 1° ottobre.» (con i nomi e le date veri). La «i» prima del periodo ricorda che i dati personali restano nella parte riservata ai proprietari e non finiscono negli Excel né nei messaggi.
 
 Cosa succede dopo: premi il nome o la freccia in fondo alla riga per aprire la pagina dell'inquilino. Se il periodo non ha inquilini, la pagina lo dice. Se l'appartamento non ha ancora un periodo, serve prima un contratto: vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md).
 
