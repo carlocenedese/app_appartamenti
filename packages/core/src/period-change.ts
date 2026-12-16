@@ -13,8 +13,8 @@ import {
   TenantRecoverySchema,
   rentHistoryValid,
 } from './model';
-import type { Contract } from './model';
-import { settlementPeriods } from './period';
+import { contractPeriods } from './contract';
+import type { Contract, Tenancy } from './model';
 import type { AnnualitaStart, YearMonth } from './period';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
@@ -41,14 +41,15 @@ export interface PeriodChangeImpact {
 
 /**
  * The impact of `change` on the live apartment `apartmentId`: a new `annualitaStart`, and/or
- * `contract` in place of the live contract with its id (or added). Labels only matter for the
+ * `contract` in place of the live contract with its id (or added), and/or `tenancies` in place of
+ * the stays with their ids (or added; R550). Labels only matter for the
  * records (a period that keeps its label keeps its records); a contract without computable
  * periods counts none. An unknown apartment has no impact.
  */
 export async function periodChangeImpact(
   store: Store,
   apartmentId: string,
-  change: { annualitaStart?: AnnualitaStart; contract?: Contract },
+  change: { annualitaStart?: AnnualitaStart; contract?: Contract; tenancies?: Tenancy[] },
 ): Promise<PeriodChangeImpact> {
   const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
     (a) => a.id === apartmentId,
@@ -69,23 +70,25 @@ export async function periodChangeImpact(
     change.contract === undefined
       ? live
       : [...live.filter((c) => c.id !== change.contract?.id), change.contract];
-  const spans = (contracts: Contract[], start: AnnualitaStart) => {
+  const stays = (await loadAll(store, 'tenancy', TenancySchema)).records.filter(
+    (t) => t.apartmentId === apartmentId,
+  );
+  const written = new Set((change.tenancies ?? []).map((t) => t.id));
+  const nextStays = [...stays.filter((t) => !written.has(t.id)), ...(change.tenancies ?? [])];
+  const spans = (contracts: Contract[], start: AnnualitaStart, tenancies: Tenancy[]) => {
     const out = new Map<string, string>();
-    const periods: PeriodChangeImpact['periods'] = [];
-    for (const c of contracts) {
-      try {
-        for (const p of settlementPeriods(c, start)) {
-          out.set(p.label, `${p.from}..${p.to}`);
-          periods.push({ label: p.label, from: p.from, to: p.to });
-        }
-      } catch {
-        // A contract without settlement periods (its checks say so).
-      }
+    // R550: the periods depend on the stays too (a change of tenants splits a period).
+    const periods = contractPeriods(contracts, start, tenancies, { skipUnreadable: true }).map(
+      (p) => ({ label: p.label, from: p.from, to: p.to }),
+    );
+    for (const p of periods) {
+      const known = out.get(p.label);
+      out.set(p.label, `${known === undefined ? '' : `${known},`}${p.from}..${p.to}`);
     }
     return { out, periods };
   };
-  const had = spans(live, apartment.annualitaStart).out;
-  const after = spans(next, change.annualitaStart ?? apartment.annualitaStart);
+  const had = spans(live, apartment.annualitaStart, stays).out;
+  const after = spans(next, change.annualitaStart ?? apartment.annualitaStart, nextStays);
   const has = after.out;
   const lost = (r: { apartmentId: string; periodLabel?: string | undefined }): boolean =>
     r.apartmentId === apartmentId &&
@@ -104,9 +107,26 @@ export async function periodChangeImpact(
         changed.includes(r.periodLabel),
     )
     .map((r) => ({ id: r.id, periodLabel: r.periodLabel as string, lost: lost(r) }));
-  // A closing not reopened is the guard's (F5); a reopened one keeps its snapshot and history.
+  // A reopened closing keeps its snapshot and history, so its label must stay. A closing not
+  // reopened is the guard's (F5) for what changes inside its months (the start of the lease year,
+  // a contract's months or settlement there); R550: one whose months change from outside them (a
+  // new contract or a stay that lengthens, merges or splits its period) is refused here.
+  const startChanged =
+    change.annualitaStart !== undefined &&
+    JSON.stringify(change.annualitaStart) !== JSON.stringify(apartment.annualitaStart);
+  const stored = live.find((c) => c.id === change.contract?.id);
+  const seen = (k: { from: string; to: string }, c: Contract | undefined): string =>
+    c === undefined || c.start > k.to || c.end < k.from
+      ? ''
+      : `${c.settlement} ${c.start > k.from ? c.start : k.from} ${c.end < k.to ? c.end : k.to}`;
+  const guarded = (k: { from: string; to: string }): boolean =>
+    startChanged || seen(k, stored) !== seen(k, change.contract);
   const closings = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records
-    .filter((c) => c.reopened !== undefined && lost(c))
+    .filter((c) =>
+      c.reopened !== undefined
+        ? lost(c)
+        : c.apartmentId === apartmentId && changed.includes(c.periodLabel) && !guarded(c),
+    )
     .map((c) => ({ id: c.id, periodLabel: c.periodLabel }));
   const found = [
     ...recoveries

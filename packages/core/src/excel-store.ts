@@ -1,6 +1,6 @@
 /**
  * The data of the Excel of one apartment and one period, read from the store (plan 5, R155).
- * The period comes from the apartment's contracts (`settlementPeriods`); the matches are the
+ * The period comes from the apartment's contracts (`contractPeriods`); the matches are the
  * saved ones: an item with no statement is never taken as paid, the items `planMatch` leaves to
  * verify are pending «da verificare» (B1). Writes nothing.
  */
@@ -27,8 +27,7 @@ import {
 } from './model';
 import { isLiveClose, periodCloseId } from './closing';
 import { splitOfClosing, stayEndsOfClosing } from './conguaglio';
-import { withContractEnds } from './contract';
-import { settlementPeriods } from './period';
+import { contractPeriods, withContractEnds } from './contract';
 import type { Payment } from './model';
 import type { Cents } from './money';
 import { loadAll } from './store/load';
@@ -45,9 +44,10 @@ export type LoadExcelInputResult =
 
 /**
  * The `ExcelInput` of `query.apartmentId` and the period labelled `query.periodLabel` among the
- * settlement periods of its live contracts. Refused while `checkConsistency` reports a problem,
- * for an apartment that is not live, for a label of no period, and for one label with two
- * different spans of months.
+ * settlement periods of its live contracts (`contractPeriods`, R550). Refused while
+ * `checkConsistency` reports a problem, for an apartment that is not live, for a label of no
+ * period, and for one label with two different spans of months (overlapping contracts, or two
+ * contracts settled differently).
  */
 export async function loadExcelInput(
   store: Store,
@@ -66,9 +66,9 @@ export async function loadExcelInput(
     list.filter((r) => r.apartmentId === apartment.id);
 
   const contracts = own(await records('contract', ContractSchema));
-  const all = contracts.flatMap((contract) =>
-    settlementPeriods(contract, apartment.annualitaStart),
-  );
+  const tenancies = own(await records('tenancy', TenancySchema));
+  // R550: a period cut by a change of contract is one, unless the tenants change there.
+  const all = contractPeriods(contracts, apartment.annualitaStart, tenancies);
   const periods = all.filter((p) => p.label === query.periodLabel);
   const [period] = periods;
   if (period === undefined) return refuse('unknown-period');
@@ -87,7 +87,6 @@ export async function loadExcelInput(
   const closing = (await records('periodClose', PeriodCloseSchema)).find(
     (c) => c.id === periodCloseId(apartment.id, period.label) && isLiveClose(c),
   );
-  const tenancies = own(await records('tenancy', TenancySchema));
   // B5 (a): payments moved into the closed months by `income.excess` after the closing.
   const payments = own(await records('payment', PaymentSchema));
   const moved =

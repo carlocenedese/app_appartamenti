@@ -21,7 +21,9 @@ import {
 import type { Apartment, Contract, Tenancy } from './model';
 import type { Cents } from './money';
 import { parseOrThrow } from './parse';
-import { addMonths, monthsInPeriod, isoDate, settlementPeriods } from './period';
+import { contractPeriods } from './contract';
+import { addMonths, monthsInPeriod, isoDate } from './period';
+import { periodChangeImpact } from './period-change';
 import type { YearMonth } from './period';
 import { recordDependents } from './references';
 import { loadAll } from './store/load';
@@ -45,7 +47,9 @@ export type TenancyRefusal =
   | 'end-required'
   | 'beds-conflict'
   | 'has-recoveries'
-  | 'tenancy-in-use';
+  | 'tenancy-in-use'
+  /** R550: the stays would split, merge or change a period that a closing or a recovery names. */
+  | 'period-in-use';
 
 export type TenancyWriteResult =
   | { status: 'saved'; operationId: string; tenancyId: string }
@@ -56,7 +60,10 @@ export type TenancyWriteResult =
       /** `beds-conflict`: what `calcConguaglio` would throw, and the first month it would. */
       code?: SettlementInputErrorCode;
       month?: YearMonth;
-      /** `tenancy-in-use`: the payments, recoveries and contracts that lean on the stay, sorted. */
+      /**
+       * `tenancy-in-use`: the payments, recoveries and contracts that lean on the stay, sorted;
+       * `period-in-use`: the closings and recoveries of the period (`periodChangeImpact`).
+       */
       recordIds?: string[];
     };
 
@@ -179,15 +186,13 @@ function leavesRecovery(
 ): boolean {
   const ids = new Set(written.map((t) => t.id));
   const after = [...state.tenancies.filter((t) => isLive(t) && !ids.has(t.id)), ...written];
-  const periods = state.contracts
-    .filter((c) => isLive(c) && c.apartmentId === apartment.id)
-    .flatMap((c) => {
-      try {
-        return settlementPeriods(c, apartment.annualitaStart);
-      } catch {
-        return []; // not a period calcConguaglio can compute either
-      }
-    });
+  // A contract calcConguaglio cannot compute either is left out.
+  const periods = contractPeriods(
+    state.contracts.filter((c) => isLive(c) && c.apartmentId === apartment.id),
+    apartment.annualitaStart,
+    after,
+    { skipUnreadable: true },
+  );
   return state.recoveries.some(
     (r) =>
       r.apartmentId === apartment.id &&
@@ -209,6 +214,26 @@ function leavesRecovery(
             }),
       ),
   );
+}
+
+/**
+ * R550: a refusal when the written stays (and `contract`, linking them) would split, merge or
+ * otherwise change a period that a closing or a live recovery names (`periodChangeImpact`): the
+ * tenants at a change of contract decide whether its period is one.
+ */
+async function periodsInUse(
+  store: Store,
+  apartmentId: string,
+  tenancies: Tenancy[],
+  contract?: Contract,
+): Promise<TenancyWriteResult | undefined> {
+  const { recordIds } = await periodChangeImpact(store, apartmentId, {
+    tenancies,
+    ...(contract === undefined ? {} : { contract }),
+  });
+  return recordIds.length === 0
+    ? undefined
+    : { status: 'refused', reason: 'period-in-use', recordIds };
 }
 
 /** `after` with the `rev` that follows `before` (1 for a new record). */
@@ -327,6 +352,13 @@ export async function saveTenancy(
   ) {
     return refuse('has-recoveries');
   }
+  const inUse = await periodsInUse(
+    store,
+    apartment.id,
+    [record],
+    isLive(contract) ? linked(contract, record.id) : undefined,
+  );
+  if (inUse !== undefined) return inUse;
   return write(
     store,
     record.id,
@@ -376,6 +408,8 @@ export async function endTenancy(
   if (apartment !== undefined && leavesRecovery(state, apartment, [after])) {
     return refuse('has-recoveries');
   }
+  const inUse = await periodsInUse(store, before.apartmentId, [after]);
+  if (inUse !== undefined) return inUse;
   return write(
     store,
     before.id,
@@ -502,6 +536,8 @@ export async function recordTakeover(
     { ...linked(contract, record.id), takeovers },
     'contract',
   );
+  const inUse = await periodsInUse(store, out.apartmentId, [ended, record], after);
+  if (inUse !== undefined) return inUse;
   return write(
     store,
     record.id,

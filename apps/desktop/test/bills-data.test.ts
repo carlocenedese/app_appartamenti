@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { RECOVERY_WAITING, UNVERIFIED, createWorkspace } from '@bollette/core';
 import type { BillMatch, ConguaglioInput, ConguaglioResult, Instalment } from '@bollette/core';
-import { billPeriod, billsList, leaseYearList, loadBillsData } from '../src/bills-data';
+import { billPeriod, billsList, leaseYearList, leaseYears, loadBillsData } from '../src/bills-data';
 import type { BillRow, BillsList } from '../src/bills-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
@@ -355,6 +355,53 @@ describe('loadBillsData', () => {
     expect(await loadBillsData(store, { apartmentId: 'a1', periodLabel: '2026-27' })).toEqual({
       status: 'unreadable',
     });
+  });
+});
+
+describe('a lease year cut by a change of contract and of tenants (R550)', () => {
+  it('lists its two parts and groups them in their lease year', async () => {
+    put('contract', {
+      id: 'c1',
+      apartmentId: 'a1',
+      type: '3+2',
+      start: '2026-10',
+      end: '2027-03',
+      settlement: 'annuale',
+      tenancyIds: ['n1'],
+    });
+    put('contract', {
+      id: 'c2',
+      apartmentId: 'a1',
+      type: '4+4',
+      start: '2027-04',
+      end: '2031-03',
+      settlement: 'annuale',
+    });
+    bill('b1', { dueDate: '2026-12-10' });
+    bill('b2', { periodStart: '2027-04-01', periodEnd: '2027-05-31', dueDate: '2027-06-10' });
+    const data = await loadBillsData(store, {
+      apartmentId: 'a1',
+      periodLabel: 'annualita:2026-27',
+    });
+    if (data.status !== 'loaded') throw new Error(data.status);
+    expect(data.periods.slice(0, 2)).toEqual([
+      { label: '2026-27, fino a marzo', from: '2026-10', to: '2027-03', settlement: 'annuale' },
+      { label: '2026-27, da aprile', from: '2027-04', to: '2027-09', settlement: 'annuale' },
+    ]);
+    expect(leaseYears(data.periods)[0]).toEqual({
+      label: '2026-27',
+      from: '2026-10',
+      to: '2027-09',
+      periods: ['2026-27, fino a marzo', '2026-27, da aprile'],
+    });
+    expect(data.list).toMatchObject({ label: 'annualita:2026-27', from: '2026-10', to: '2027-09' });
+    expect(data.list.rows.map((r) => r.id).sort()).toEqual(['b1', 'b2']);
+    const part = await loadBillsData(store, {
+      apartmentId: 'a1',
+      periodLabel: '2026-27, da aprile',
+    });
+    if (part.status !== 'loaded') throw new Error(part.status);
+    expect(part.list.rows.map((r) => r.id)).toEqual(['b2']);
   });
 });
 

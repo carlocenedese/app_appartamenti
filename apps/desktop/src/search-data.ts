@@ -87,6 +87,7 @@ export async function recordEntries(store: Store, today: ISODate): Promise<Searc
     const periods = periodsOf(
       contracts.filter((c) => c.apartmentId === apartment.id),
       apartment.annualitaStart,
+      tenancies,
     );
     // The one of its last month; else the latest it touches (a contract that ended before it).
     const period =

@@ -1013,7 +1013,7 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
     button('Salva le modifiche').click();
     await vi.waitFor(() =>
       expect(edit.toast).toHaveBeenLastCalledWith(
-        'Una chiusura riaperta tiene il suo periodo: con questi periodi la modifica non si può salvare.',
+        'Una chiusura tiene il suo periodo: con questi periodi la modifica non si può salvare.',
       ),
     );
     expect(edit.save).not.toHaveBeenCalled();

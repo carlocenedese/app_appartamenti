@@ -247,6 +247,34 @@ describe('renderBills', () => {
     ]);
   });
 
+  it('offers a lease year cut by a change of tenants whole, before its parts (R550)', () => {
+    const part = (label: string, from: string, to: string) => ({
+      label,
+      from: ym(from),
+      to: ym(to),
+      settlement: 'annuale' as const,
+    });
+    renderBills(outlet, {
+      kind: 'ready',
+      list: { ...list(), label: '2026-27, da aprile', from: ym('2027-04'), to: ym('2027-09') },
+      annual: true,
+      periods: [
+        part('2025-26', '2025-10', '2026-09'),
+        part('2026-27, fino a marzo', '2026-10', '2027-03'),
+        part('2026-27, da aprile', '2027-04', '2027-09'),
+      ],
+      onPeriod: vi.fn(),
+    });
+    const choice = outlet.querySelector<HTMLSelectElement>('select[aria-label="Periodo"]');
+    expect([...(choice?.options ?? [])].map((o) => [o.value, o.text])).toEqual([
+      ['2025-26', 'Annualità 2025-26'],
+      ['annualita:2026-27', 'Annualità 2026-27'],
+      ['2026-27, fino a marzo', 'Annualità 2026-27, fino a marzo'],
+      ['2026-27, da aprile', 'Annualità 2026-27, da aprile'],
+    ]);
+    expect(choice?.value).toBe('2026-27, da aprile');
+  });
+
   it('offers each lease year of quarters whole, before its quarters (user1, 16 Dec 2026)', () => {
     const onPeriod = vi.fn();
     const q = (label: string, from: string, to: string) => ({

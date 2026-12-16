@@ -442,12 +442,19 @@ const SOURCE_LABELS: Record<Payment['source'], string> = {
   excel: 'Excel',
 };
 
+/**
+ * The longest period label in a file name: the generated labels are at most 20 characters there,
+ * except the parts of a period cut by a change of tenants (R550, «2026-27, 3° trimestre, da
+ * maggio 2027»), which must not share a name.
+ */
+export const PERIOD_WORD = 64;
+
 /** The file name of the Excel of a period: `Conguaglio_<Appartamento>_<periodo>.xlsx`. */
 export function excelFileName(
   apartment: Pick<Apartment, 'name'>,
   period: Pick<ConguaglioInput['period'], 'label'>,
 ): string {
-  return `Conguaglio_${apartmentFolder(apartment.name)}_${safeWord(period.label, 'periodo', 20)}.xlsx`;
+  return `Conguaglio_${apartmentFolder(apartment.name)}_${safeWord(period.label, 'periodo', PERIOD_WORD)}.xlsx`;
 }
 
 /**
@@ -460,7 +467,7 @@ export function excelFilePath(
   period: Pick<ConguaglioInput['period'], 'label'>,
 ): string {
   const folder = apartmentFolder(apartment.name);
-  const label = safeWord(period.label, 'periodo', 20);
+  const label = safeWord(period.label, 'periodo', PERIOD_WORD);
   return `${folder}/${label}/Excel/${excelFileName(apartment, period)}`;
 }
 
@@ -477,7 +484,7 @@ export function excelVersionPath(
   at: string,
 ): string {
   const apartment = safeWord(apartmentId, 'appartamento', 80);
-  const label = safeWord(periodLabel, 'periodo', 20);
+  const label = safeWord(periodLabel, 'periodo', PERIOD_WORD);
   const stem = fileName.replace(/\.xlsx$/i, '');
   const stamp = at
     .replace(/[^A-Za-z0-9_]+/g, '-')

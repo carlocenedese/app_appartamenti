@@ -8,10 +8,11 @@
 import { CATEGORY_ORDER, type CostCategory } from './conguaglio';
 import type { Comparable } from './consumption';
 import { commitChange, writesBlocked } from './journal';
-import { ApartmentSchema, ContractSchema, PastAnnualitaSchema } from './model';
+import { contractPeriods } from './contract';
+import { ApartmentSchema, ContractSchema, PastAnnualitaSchema, TenancySchema } from './model';
 import type { PastAnnualita, PastBill, PastCategory, PastSettlement } from './model';
 import { cents, type Cents } from './money';
-import { isoDate, lastDayOfMonth, settlementPeriods, type YearMonth } from './period';
+import { isoDate, lastDayOfMonth, type YearMonth } from './period';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
@@ -149,14 +150,18 @@ export async function importPastAnnualita(
   if (!shape.success) return refuse('invalid');
   const { from, to } = shape.data;
 
-  const periods = [];
-  for (const c of (await loadAll(store, 'contract', ContractSchema)).records) {
-    if (c.apartmentId !== input.apartmentId) continue;
-    try {
-      periods.push(...settlementPeriods(c, apartment.annualitaStart));
-    } catch {
-      return refuse('contracts');
-    }
+  let periods;
+  try {
+    periods = contractPeriods(
+      (await loadAll(store, 'contract', ContractSchema)).records.filter(
+        (c) => c.apartmentId === input.apartmentId,
+      ),
+      apartment.annualitaStart,
+      (await loadAll(store, 'tenancy', TenancySchema)).records,
+    );
+  } catch (error) {
+    if (error instanceof RangeError) return refuse('contracts');
+    throw error;
   }
   const labels = periods.filter((p) => p.from <= to && from <= p.to).map((p) => p.label);
   if (labels.length > 0) {

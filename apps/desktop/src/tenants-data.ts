@@ -303,6 +303,7 @@ export async function loadTenantsData(
     const periods = periodsOf(
       contracts.filter((c) => c.apartmentId === apartment.id && c.deleted !== true),
       apartment.annualitaStart,
+      (await loadAll(store, 'tenancy', TenancySchema)).records,
     );
     const month = query.today.slice(0, 7) as YearMonth;
     const period =
