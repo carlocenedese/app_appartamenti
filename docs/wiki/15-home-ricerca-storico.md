@@ -111,7 +111,7 @@ Apri «Impostazioni» dalla riga con il tuo nome, in basso nella barra laterale.
 | Aggiornamenti       | controllo delle versioni nuove, solo nell'app (vedi [Aggiornamenti dell'app](14-aggiornamenti.md)) |
 | Aspetto             | il tema                                                                                            |
 
-Gli aggiornamenti sono solo qui: «Aggiorna» negli avvisi porta a questa scheda.
+Gli aggiornamenti sono solo qui: «Aggiorna» negli avvisi apre Impostazioni direttamente sulla scheda «Aggiornamenti».
 
 Salvo l'aspetto, gli aggiornamenti e la cartella locale, che sono di questo computer, le impostazioni valgono per tutto il gruppo.
 

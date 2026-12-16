@@ -19,7 +19,6 @@ const ready = (over: Record<string, unknown> = {}): SettingsState => ({
   kind: 'ready',
   view: {
     groupName: 'Gruppo di prova',
-    dataFormat: 6,
     people: [
       { id: 'u-1', name: 'user1', you: true, lastAt: '2026-11-24T08:00:00.000Z' },
       { id: 'u-2', name: 'user2', you: false },
@@ -354,13 +353,14 @@ describe('«Cartelle dei gruppi» (plan 104)', () => {
   it('«Apri»: a refusal is said in a message and nothing is drawn again', async () => {
     groupActions.open.mockResolvedValueOnce({ ok: false, text: 'Non raggiungo la cartella.' });
     draw(withGroups());
-    const before = outlet.querySelector('.settings-body');
+    const before = outlet.querySelector('.settings-cards');
+    expect(before).not.toBeNull();
     rowOf('Gruppo B').querySelectorAll('button')[0]?.click();
     await tick();
     expect(groupActions.open).toHaveBeenCalledWith('/Dropbox/Gruppo B');
     expect(actions.toast).toHaveBeenCalledWith('Non raggiungo la cartella.');
     expect(actions.reload).not.toHaveBeenCalled();
-    expect(outlet.querySelector('.settings-body')).toBe(before);
+    expect(outlet.querySelector('.settings-cards')).toBe(before);
   });
 
   it('«Cambia posizione»: cancelled says nothing; done says it and draws the section again', async () => {

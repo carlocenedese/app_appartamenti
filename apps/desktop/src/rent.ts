@@ -148,12 +148,13 @@ function table(grid: RentGrid): HTMLElement {
 }
 
 /** One group of the legend: its label, then each state with its sign (16 Dec 2026). */
-function legendGroup(id: string, label: string, states: readonly Signed[]): HTMLElement {
+function legendGroup(label: string, states: readonly Signed[]): HTMLElement {
   const group = el('div', 'rent-legend-group');
-  const name = el('span', 'rent-legend-label', label);
-  name.id = id;
+  const name = el('span', 'rent-legend-label', `${label}:`);
+  // The list is named without the colon, which a reader would say aloud.
+  name.setAttribute('aria-hidden', 'true');
   const list = el('ul', 'rent-legend');
-  list.setAttribute('aria-labelledby', id);
+  list.setAttribute('aria-label', label);
   for (const state of states) {
     const item = el('li');
     const sign = signOf(state);
@@ -167,15 +168,13 @@ function legendGroup(id: string, label: string, states: readonly Signed[]): HTML
 
 function legend(): HTMLElement {
   const box = el('div', 'rent-legend-groups');
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Legenda');
   box.append(
-    legendGroup('affitti-legenda-mesi', 'Mesi:', [
-      ...Object.values(MONTH_SIGNS),
-      ['dash', NOT_DUE],
-    ]),
+    legendGroup('Mesi', [...Object.values(MONTH_SIGNS), ['dash', NOT_DUE]]),
     // The words without «Caparra», which the label says.
     legendGroup(
-      'affitti-legenda-caparra',
-      'Caparra:',
+      'Caparra',
       Object.values(DEPOSIT_SIGNS).map(([kind, word]): Signed => [
         kind,
         word.replace(/^Caparra /, ''),

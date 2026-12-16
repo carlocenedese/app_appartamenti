@@ -124,7 +124,7 @@ La Home elenca le «Cose da fare», prima quelle in ritardo. Le scadenze dei pro
 
 ### Come aggiorno Robin?
 
-Apri «Impostazioni», scheda «Aggiornamenti», premi «Controlla ora» e, se c'è una versione nuova, «Installa e riavvia». I tuoi dati restano, perché sono nella cartella del gruppo. Vedi [Aggiornamenti dell'app](14-aggiornamenti.md).
+Premi «Aggiorna» nell'avviso, oppure apri «Impostazioni» e scorri fino alla scheda «Aggiornamenti»; premi «Controlla ora» e, se c'è una versione nuova, «Installa e riavvia». I tuoi dati restano, perché sono nella cartella del gruppo. Vedi [Aggiornamenti dell'app](14-aggiornamenti.md).
 
 ## Voci correlate
 

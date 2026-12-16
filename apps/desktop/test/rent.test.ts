@@ -134,10 +134,15 @@ describe('renderRent', () => {
     expect(cells.slice(0, 5)).toEqual(['Totale', '€ 500,00', '1/2', '0/2', '']);
     expect(cells.at(-1)).toBe('€ 680,00');
     // Two labelled groups, each state with its own sign beside its own word (16 Dec 2026).
+    // The whole is named «Legenda», as before.
+    const legendBox = outlet.querySelector('.rent-legend-groups');
+    expect(legendBox?.getAttribute('role')).toBe('group');
+    expect(legendBox?.getAttribute('aria-label')).toBe('Legenda');
     const groups = [...outlet.querySelectorAll('.rent-legend-group')].map((g) => {
       const list = g.querySelector('ul.rent-legend');
       const label = g.querySelector('.rent-legend-label');
-      expect(list?.getAttribute('aria-labelledby')).toBe(label?.id);
+      // Each list named without the colon, which a reader would say aloud.
+      expect(list?.getAttribute('aria-label')).toBe(text(label).replace(/:$/, ''));
       return [
         text(label),
         [...(list?.querySelectorAll('li') ?? [])].map((li) => [

@@ -244,9 +244,15 @@ describe('showShellDemo', () => {
     );
     const go = [...document.querySelectorAll('a')].find((a) => a.textContent === 'Aggiorna');
     expect(go?.getAttribute('href')).toBe('#/impostazioni');
-    // Impostazioni shows the same offer, ready to install, without a second call.
-    location.hash = '#/impostazioni';
+    // Impostazioni opens on its updates card, title focused (16 Dec 2026: no side menu), with
+    // the same offer, ready to install, without a second call.
+    go?.click();
     await vi.waitFor(() => expect(document.body.textContent).toContain('Installa e riavvia'));
+    expect(location.hash).toBe('#/impostazioni');
+    await vi.waitFor(() => {
+      expect(document.activeElement?.tagName).toBe('H2');
+      expect(document.activeElement?.textContent).toBe('Aggiornamenti');
+    });
     expect(document.body.textContent).toContain('È disponibile Robin 0.2.0');
     expect(check).toHaveBeenCalledOnce();
     expect(close).not.toHaveBeenCalled();

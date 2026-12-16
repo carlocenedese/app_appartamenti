@@ -1000,6 +1000,13 @@ export async function showShellDemo(
       text.append(el('p', 'banner-title', `È disponibile Robin ${updateVersion}`));
       const go = el('a', 'btn btn-small btn-tone btn-tone-neutral', 'Aggiorna');
       go.href = routeHash({ page: 'impostazioni' });
+      // Impostazioni has no side menu (16 Dec 2026): the page opens on its updates card.
+      go.addEventListener('click', (event) => {
+        event.preventDefault();
+        nextSettingsFocus = 'aggiornamenti';
+        if (location.hash === go.hash) window.dispatchEvent(new HashChangeEvent('hashchange'));
+        else location.hash = go.hash;
+      });
       box.append(mark, text, go);
       status.append(box);
     }
@@ -1325,6 +1332,8 @@ export async function showShellDemo(
   // «Impostazioni»: what belongs to this computer does not wait for the folder.
   let settingsTurn = 0;
   let settingsFocus: string | undefined;
+  // The section the next page of Impostazioni opens on («Aggiorna»): kept over `newPage`.
+  let nextSettingsFocus: string | undefined;
   const showSettings = (outlet: HTMLElement): void => {
     const mine = (settingsTurn += 1);
     const appearance = el('section');
@@ -2980,7 +2989,8 @@ export async function showShellDemo(
     movementsScroll = 0;
     payablesFocus = false;
     balancesFocus = false;
-    settingsFocus = undefined;
+    settingsFocus = nextSettingsFocus;
+    nextSettingsFocus = undefined;
     logShown = OPERATIONS_STEP;
   }
   let loads = 0;

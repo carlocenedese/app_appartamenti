@@ -4,7 +4,6 @@
  * same story. The names and the cases are those of the Figma screens.
  */
 import {
-  DATA_FORMAT,
   DEFAULT_IMU_TOLERANCE_BP,
   MODULE_KINDS,
   MODULE_TITLES,
@@ -1090,7 +1089,6 @@ export function demoSettings(): SettingsData {
   return {
     status: 'loaded',
     groupName: 'Gruppo di prova',
-    dataFormat: DATA_FORMAT,
     people: [
       { id: 'u-1', name: 'Elena', you: true, lastAt: '2026-11-24T08:00:00.000Z' },
       { id: 'u-2', name: 'Paolo', you: false, lastAt: '2026-11-23T17:10:00.000Z' },
