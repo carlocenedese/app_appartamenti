@@ -98,6 +98,10 @@ Metti i modelli Word nella cartella `Modelli` con «Importa modelli». Poi, nell
 
 Sì, se non passa dal conto: premi «Registra un pagamento», in «Cosa» scegli «Caparra», poi l'inquilino. Robin propone la data di oggi e la «Caparra attesa». Si registra una volta sola per inquilino e si annulla da Notifiche. Vedi [Riconciliazione](06-riconciliazione.md).
 
+### Il contratto è scaduto: ne posso fare uno nuovo con un'altra durata?
+
+Sì. Apri l'appartamento e premi «Nuovo contratto» accanto a «Modifica». Scegli il tipo (anche diverso da quello di prima), controlla il primo mese, che Robin propone dopo la fine dell'ultimo contratto, e scrivi l'ultimo. Il contratto di prima resta com'è. Vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md).
+
 ### Come vedo quanto restituire della caparra a chi esce?
 
 Apri la pagina dell'inquilino che esce e premi «Vedi il prospetto». Nella scheda «Pagamenti» leggi il «Prospetto della caparra» e puoi aggiungere una trattenuta, che serve solo a quel prospetto. Vedi [Caparra e moduli Word](11-caparra-e-moduli.md).

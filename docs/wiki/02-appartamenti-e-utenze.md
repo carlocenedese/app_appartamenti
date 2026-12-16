@@ -55,6 +55,25 @@ Se i nuovi periodi cambiano le date dei conguagli, Robin ti mostra cosa dipende 
 
 Cosa succede dopo: compare «Modifiche salvate. Si annullano da Notifiche.». Se non hai cambiato niente, Robin dice «Niente da salvare: i dati sono già questi.». Un posto che ha ancora un inquilino non si può togliere: Robin lo rifiuta e non scrive niente.
 
+## Un nuovo contratto alla scadenza
+
+Quando serve: il contratto è finito e ne fai un altro, anche di un tipo diverso (per esempio un 4+4 dopo un 3+2).
+
+1. Apri l'appartamento da **Appartamenti**.
+2. In alto, accanto al nome, premi **Nuovo contratto**. Si apre il pannello **Nuovo contratto**, con il nome dell'appartamento.
+3. Scegli il **Tipo di contratto** (1+1, 3+2, 4+4 o Altro).
+4. Controlla il **Primo mese del contratto**: Robin propone il mese dopo la fine dell'ultimo contratto.
+5. Scrivi l'**Ultimo mese del contratto**.
+6. Premi **Aggiungi contratto**.
+
+Il contratto di prima resta com'è. Il periodo di conguaglio è quello dell'appartamento, preso dall'ultimo contratto. Un contratto che ha anche un solo mese in comune con un altro non si aggiunge: Robin dice con quale si sovrappone e dopo quale mese deve cominciare.
+
+Cosa succede dopo: compare «Contratto aggiunto. Si annulla da Notifiche.». Da qui in poi **Modifica** corregge il contratto nuovo, che è l'ultimo, e in **Affitti e pagamenti** il selettore **Annualità** ha anche le sue annualità.
+
+Esempio: «Appartamento A» ha un contratto **3+2** da `10/2021` a `09/2026`, annualità da ottobre. Premi **Nuovo contratto**, scegli **4+4**, lasci `10/2026` come primo mese e scrivi `09/2034` come ultimo. Se scrivessi `09/2026` come primo mese, Robin direbbe «Il contratto si sovrappone a quello dal 10/2021 al 09/2026: il primo mese deve essere dopo 09/2026.».
+
+Se il nuovo contratto non comincia con un'annualità (per esempio a aprile con l'annualità da ottobre), l'annualità a cavallo dei due contratti oggi non ha il conguaglio: Robin dice che non si può calcolare.
+
 ## Aggiungere un inquilino a un appartamento
 
 Gli inquilini si aggiungono dalla sezione **Inquilini** dell'appartamento, con **Aggiungi inquilino**: vedi [Inquilini e contratti](03-inquilini-e-contratti.md).
