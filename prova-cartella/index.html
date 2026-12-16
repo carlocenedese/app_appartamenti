@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>Robin: prova della cartella</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        max-width: 720px;
+        margin: 40px auto;
+        padding: 0 20px;
+        color: #1c1b2e;
+      }
+      h1 {
+        font-size: 24px;
+      }
+      button {
+        font: inherit;
+        padding: 10px 16px;
+        border-radius: 8px;
+        border: 1px solid #4338ca;
+        background: #4338ca;
+        color: #fff;
+        cursor: pointer;
+        margin: 4px 8px 4px 0;
+      }
+      button.quiet {
+        background: #fff;
+        color: #4338ca;
+      }
+      button:focus-visible {
+        outline: 3px solid #a5b4fc;
+        outline-offset: 2px;
+      }
+      ol {
+        padding-left: 20px;
+      }
+      #out {
+        white-space: pre-wrap;
+        background: #f4f4f8;
+        border-radius: 8px;
+        padding: 16px;
+        min-height: 60px;
+        font:
+          14px/1.5 ui-monospace,
+          Consolas,
+          monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Robin: prova della cartella</h1>
+    <p>
+      Questa pagina controlla se il browser di questo computer può leggere e scrivere in una
+      cartella. Non manda nulla in rete: il risultato resta su questo schermo.
+    </p>
+    <ol>
+      <li>
+        In Esplora file crea una cartella vuota dentro Dropbox, per esempio «Prova Robin». Non
+        usare la cartella del gruppo.
+      </li>
+      <li>Premi «Scegli la cartella», scegli quella cartella e consenti la modifica.</li>
+      <li>
+        Chiudi del tutto il browser, riapri questa pagina e premi «Riapri la cartella di prima».
+      </li>
+      <li>Premi «Copia il risultato» e mandalo a chi ti ha dato questo indirizzo.</li>
+    </ol>
+    <p>
+      <button id="pick" type="button">Scegli la cartella</button>
+      <button id="again" type="button" class="quiet" hidden>Riapri la cartella di prima</button>
+      <button id="copy" type="button" class="quiet">Copia il risultato</button>
+    </p>
+    <div id="out" role="status" aria-live="polite"></div>
+    <p>Alla fine puoi cancellare la cartella di prova da Esplora file.</p>
+    <script>
+      const out = document.getElementById('out');
+      const lines = [];
+      const say = (line) => {
+        lines.push(line);
+        out.textContent = lines.join('\n');
+      };
+      const SUB = 'robin-prova-browser';
+      const text = async (handle) => (await handle.getFile()).text();
+      const names = async (dir) => {
+        const list = [];
+        for await (const name of dir.keys()) list.push(name);
+        return list.sort();
+      };
+      const write = async (dir, name, body) => {
+        const file = await dir.getFileHandle(name, { create: true });
+        const stream = await file.createWritable();
+        await stream.write(body);
+        await stream.close();
+        return file;
+      };
+      /** Runs one step and writes «sì» or «NO» with the error name; never throws. */
+      const step = async (label, run) => {
+        try {
+          const note = await run();
+          say(`sì  ${label}${note ? ` (${note})` : ''}`);
+          return true;
+        } catch (error) {
+          say(`NO  ${label}: ${error?.name ?? 'errore'}`);
+          return false;
+        }
+      };
+
+      const db = () =>
+        new Promise((resolve, reject) => {
+          const open = indexedDB.open('robin-prova', 1);
+          open.onupgradeneeded = () => open.result.createObjectStore('h');
+          open.onsuccess = () => resolve(open.result);
+          open.onerror = () => reject(open.error);
+        });
+      const keep = async (handle) => {
+        const tx = (await db()).transaction('h', 'readwrite');
+        tx.objectStore('h').put(handle, 'dir');
+        await new Promise((resolve, reject) => {
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      };
+      const kept = async () => {
+        const request = (await db()).transaction('h').objectStore('h').get('dir');
+        return new Promise((resolve) => {
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => resolve(undefined);
+        });
+      };
+
+      async function run(root) {
+        let dir;
+        if (!(await step('creare una sottocartella', async () => {
+          dir = await root.getDirectoryHandle(SUB, { create: true });
+        }))) return;
+        await dir.removeEntry('c.pdf').catch(() => {}); // a second run starts clean
+        await step('scrivere un file e rileggerlo', async () => {
+          await write(dir, 'a.json', '{"v":1}');
+          if ((await text(await dir.getFileHandle('a.json'))) !== '{"v":1}') throw new Error();
+        });
+        await step('sostituire il file', async () => {
+          const file = await dir.getFileHandle('a.json');
+          const stream = await file.createWritable();
+          await stream.write('{"v":2,"testo":"àèìòù €"}');
+          const during = (await names(dir)).filter((name) => name !== 'a.json');
+          const before = await text(file);
+          await stream.close();
+          if ((await text(file)) !== '{"v":2,"testo":"àèìòù €"}') throw new Error();
+          return `durante la scrittura il file aveva ancora ${before === '{"v":1}' ? 'il vecchio contenuto' : 'ALTRO contenuto'}; altri file visibili: ${during.length === 0 ? 'nessuno' : during.join(', ')}`;
+        });
+        await step('leggere la dimensione', async () => {
+          const size = (await (await dir.getFileHandle('a.json')).getFile()).size;
+          if (size !== new TextEncoder().encode('{"v":2,"testo":"àèìòù €"}').length) throw new Error();
+          return `${size} byte`;
+        });
+        await step('accorgersi che un file non c’è', async () => {
+          try {
+            await dir.getFileHandle('manca.json');
+          } catch (error) {
+            if (error.name === 'NotFoundError') return;
+            throw error;
+          }
+          throw new Error();
+        });
+        await step('scrivere un file binario di 2 MB e rileggerlo', async () => {
+          const bytes = new Uint8Array(2 * 1024 * 1024).map((_, i) => i % 251);
+          await write(dir, 'b.pdf', bytes);
+          const back = new Uint8Array(await (await (await dir.getFileHandle('b.pdf')).getFile()).arrayBuffer());
+          if (back.length !== bytes.length || back[1000] !== bytes[1000]) throw new Error();
+        });
+        await step('creare una cartella dentro la cartella ed elencare', async () => {
+          const inner = await dir.getDirectoryHandle('Bollette', { create: true });
+          await write(inner, '2026-12 Gas.txt', 'x');
+          return (await names(dir)).join(', ');
+        });
+        await step('spostare un file (facoltativo)', async () => {
+          const file = await dir.getFileHandle('b.pdf');
+          if (typeof file.move !== 'function') throw new DOMException('', 'NonDisponibile');
+          await file.move('c.pdf');
+        });
+        await step('rimuovere un file', async () => {
+          await dir.removeEntry('a.json');
+          if ((await names(dir)).includes('a.json')) throw new Error();
+        });
+        await step('ricordare la cartella per la prossima volta', () => keep(root));
+        say('');
+        say('Prima parte finita. Ora chiudi del tutto il browser, riapri questa pagina e premi «Riapri la cartella di prima».');
+      }
+
+      const header = () => {
+        lines.length = 0;
+        say(`Robin, prova della cartella, ${new Date().toISOString().slice(0, 16)}`);
+        say(navigator.userAgent);
+        say('');
+      };
+
+      document.getElementById('pick').addEventListener('click', async () => {
+        header();
+        if (location.search === '?opfs') return run(await navigator.storage.getDirectory());
+        if (typeof window.showDirectoryPicker !== 'function') {
+          say('NO  questo browser non sa scegliere una cartella. Serve Chrome o Edge.');
+          return;
+        }
+        let root;
+        if (!(await step('scegliere una cartella con il permesso di modifica', async () => {
+          root = await window.showDirectoryPicker({ mode: 'readwrite' });
+        }))) return;
+        await run(root);
+      });
+
+      document.getElementById('again').addEventListener('click', async () => {
+        header();
+        const root = await kept();
+        if (root === undefined) return say('NO  la cartella di prima non è stata ricordata.');
+        let state;
+        await step('chiedere di nuovo il permesso', async () => {
+          state = await root.queryPermission({ mode: 'readwrite' });
+          const first = state;
+          if (state !== 'granted') state = await root.requestPermission({ mode: 'readwrite' });
+          if (state !== 'granted') throw new DOMException('', 'PermessoNegato');
+          return first === 'granted' ? 'era già dato, senza chiedere' : 'dato dopo la richiesta';
+        });
+        if (state !== 'granted') return;
+        await step('ritrovare i file scritti prima', async () => {
+          const dir = await root.getDirectoryHandle(SUB);
+          return (await names(dir)).join(', ');
+        });
+        say('');
+        say('Seconda parte finita. Premi «Copia il risultato».');
+      });
+
+      document.getElementById('copy').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(lines.join('\n'));
+          say('(copiato)');
+        } catch {
+          say('(non copiato: seleziona il testo e copialo a mano)');
+        }
+      });
+
+      kept().then((handle) => {
+        if (handle !== undefined) document.getElementById('again').hidden = false;
+      });
+    </script>
+  </body>
+</html>
