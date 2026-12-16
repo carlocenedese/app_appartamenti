@@ -204,9 +204,9 @@ describe('«Tasse e stime» (plan 49)', () => {
     );
     // Section 42, 4 December 2026: decided, never «not decided yet».
     expect(said[12]).toBe('l’importo della quota del proprietario resta sempre da verificare');
-    // A confirmed difference shows its note (plan 84, #55), by its state since R543.
-    expect(stateReasons(ELENA.rows[3] as TaxLine)).toEqual(['Nota: Arrotondamento della TARI']);
-    expect(lineDetail(ELENA.rows[3] as TaxLine)).toEqual([]);
+    // A confirmed difference shows its note under the name (plan 84, #55; «Nota: …» since R543).
+    expect(stateReasons(ELENA.rows[3] as TaxLine)).toEqual([]);
+    expect(lineDetail(ELENA.rows[3] as TaxLine)).toEqual(['Nota: Arrotondamento della TARI']);
   });
 
   it('says what a discrepancy is, above or under the estimate', () => {
@@ -340,6 +340,12 @@ describe('«Tasse e stime» (plan 49)', () => {
     ]);
     // A state with nothing to explain stays a plain sign.
     expect(outlet.querySelectorAll('tbody tr')[1]?.querySelector('.state button')).toBeNull();
+    // A confirmed difference keeps its plain sign: its note is in sight under the name.
+    const confirmed = outlet.querySelectorAll('tbody tr')[3];
+    expect(confirmed?.querySelector('.state button')).toBeNull();
+    expect(confirmed?.querySelector('.voce .list-detail')?.textContent).toBe(
+      'Nota: Arrotondamento della TARI',
+    );
     // Only the discrepancy still open is a warning: the confirmed one is not.
     expect(notices()).toEqual([discrepancyText(ELENA.rows[2] as TaxLine)]);
     // Nothing the core does not give.

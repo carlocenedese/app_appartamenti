@@ -105,6 +105,11 @@
   align-items: center;
   gap: var(--spazio-16);
 }
+/* An example in a field (R543): lighter than what is typed, never a value. */
+.shell .field-input::placeholder {
+  color: var(--testo-secondario);
+  opacity: 1;
+}
 .shell .field-input {
   flex: 1;
   min-width: 0;
@@ -182,4 +187,10 @@
    them stay where they are. */
 .review-head .page-head-text {
   min-height: calc(var(--tipo-titolo-1) * 1.08 + var(--spazio-4) + var(--tipo-corpo) * 1.45);
+}
+/* «Perché va confermata» (R543): a quiet link under the lines, as wide as its words. */
+.banner-text .btn-link {
+  align-self: flex-start;
+  font-size: var(--tipo-piccolo);
+  text-align: left;
 }

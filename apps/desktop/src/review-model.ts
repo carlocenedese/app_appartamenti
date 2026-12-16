@@ -132,9 +132,11 @@ export function bannerLines(lines: readonly string[]): { shown: string[]; more: 
   );
   const unread = kept.flatMap((l) => UNREAD.exec(l)?.[1] ?? []);
   const fields =
-    unread.length === 1
-      ? `1 campo non letto: ${list(unread)}`
-      : `${String(unread.length)} campi non letti: ${list(unread)}`;
+    unread.length === 0
+      ? ''
+      : unread.length === 1
+        ? `1 campo non letto: ${list(unread)}`
+        : `${String(unread.length)} campi non letti: ${list(unread)}`;
   const joined = kept.flatMap((l, i) =>
     !UNREAD.test(l) ? [l] : kept.findIndex((k) => UNREAD.test(k)) === i ? [fields] : [],
   );

@@ -135,20 +135,18 @@ const REASONS: Record<TaxReason, string> = {
 /** A difference with its sign: «+ € 67,00», «- € 63,00», «€ 0,00». */
 export const signed = (amount: Cents): string => `${amount > 0 ? '+ ' : ''}${formatEuro(amount)}`;
 
-/** By the state sign of a voce, on hover and on focus (R543): why it is to verify, and its note. */
+/** By the state sign of a voce, on hover and on focus (R543): why it is to verify. */
 export function stateReasons(row: TaxLine): string[] {
-  return [
-    ...row.reasons.map((r) => REASONS[r]),
-    ...(row.note === undefined ? [] : [`Nota: ${row.note}`]),
-  ];
+  return row.reasons.map((r) => REASONS[r]);
 }
 
-/** Under the name of a voce: only what the core gives with an amount (R543). */
+/** Under the name of a voce: what the core gives with an amount, and the note (R543). */
 export function lineDetail(row: TaxLine): string[] {
   const lines: string[] = [];
   if (row.annualDifference !== undefined) {
     lines.push(`F24 dell’anno rispetto al totale annuo atteso: ${signed(row.annualDifference)}`);
   }
+  if (row.note !== undefined) lines.push(`Nota: ${row.note}`);
   if (row.proposals.length > 0) {
     lines.push(
       `stima proposta dai contratti, da confermare: ${row.proposals

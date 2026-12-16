@@ -110,8 +110,18 @@ describe('renderReview', () => {
     expect(movements.classList.contains('review-head')).toBe(true);
     const heading = document.createElement('h1');
     heading.textContent = 'Da rivedere';
-    expect(infoText(movementsHead(heading), 'Informazioni su Da rivedere')).toBe(
-      'I movimenti che aspettano la tua conferma: finché non li confermi, non entrano nei dati.\nRobin ignora le categorie della banca («Affitti incassati», «Bonifici ricevuti») e usa solo la classificazione che confermi.',
+    // Like Documenti, the line on what waits is in sight; only the fixed note is in the «i».
+    const head = movementsHead(heading);
+    expect(head.querySelector('.page-head-text > p.muted')?.textContent).toBe(
+      'I movimenti che aspettano la tua conferma: finché non li confermi, non entrano nei dati.',
+    );
+    expect(infoText(head, 'Informazioni su Da rivedere')).toBe(
+      'Robin ignora le categorie della banca («Affitti incassati», «Bonifici ricevuti») e usa solo la classificazione che confermi.',
+    );
+    expect(documents?.querySelector('.page-head-text > p.muted')).not.toBeNull();
+    // An example in a field reads as an example, not as a value (R543).
+    expect(reviewCss).toMatch(
+      /\.field-input::placeholder \{[^}]*color: var\(--testo-secondario\);[^}]*opacity: 1;/,
     );
     // Its height is the one of the head of Documenti, a title and a line (review.css).
     expect(reviewCss).toMatch(/\.review-head \.page-head-text \{[^}]*min-height/);
