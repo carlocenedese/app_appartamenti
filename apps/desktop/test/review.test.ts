@@ -148,6 +148,45 @@ describe('renderReview', () => {
     expect(outlet.querySelector('.banner-attention')?.textContent).toContain('Allarme consumi');
   });
 
+  it('says the reasons in few lines, and opens the others past three (R543)', () => {
+    input.docs = [
+      doc({
+        reasons: [
+          'Prima bolletta di questo fornitore: va confermata a mano.',
+          'La lettura è «da-confermare», non «riconosciuta».',
+          'Il campo «numero» non è stato letto.',
+          'Il campo «data di emissione» non è stato letto.',
+          'Lettura da confermare: fornitore nuovo o cambiato, o campi dubbi.',
+        ],
+      }),
+    ];
+    draw();
+    const box = outlet.querySelector<HTMLElement>('.banner-attention') ?? outlet;
+    const lines = () =>
+      [...box.querySelectorAll<HTMLElement>('.banner-detail')]
+        .filter((p) => p.closest('[hidden]') === null)
+        .map((p) => p.textContent);
+    expect(lines()).toEqual(['2 campi non letti: numero e data di emissione']);
+    expect(box.textContent).not.toContain('«da-confermare»');
+    const more = box.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    expect(more?.textContent).toBe('Perché va confermata');
+    expect(more?.getAttribute('aria-expanded')).toBe('false');
+    const list = document.getElementById(more?.getAttribute('aria-controls') ?? '');
+    expect(list?.hidden).toBe(true);
+    more?.click();
+    expect(more?.getAttribute('aria-expanded')).toBe('true');
+    expect(lines()).toEqual([
+      '2 campi non letti: numero e data di emissione',
+      'Prima bolletta di questo fornitore: va confermata a mano.',
+      'Lettura da confermare: fornitore nuovo o cambiato, o campi dubbi.',
+      'Allarme consumi: importo +38,00 %.',
+    ]);
+    // Three or fewer: all in sight, nothing to open.
+    input.docs = [doc()];
+    draw();
+    expect(outlet.querySelector('.banner-attention button')).toBeNull();
+  });
+
   it('shows the page of the field in focus, with its box', async () => {
     draw();
     await flush();

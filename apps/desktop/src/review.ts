@@ -8,6 +8,7 @@ import type { BillCorrections } from '@bollette/core';
 import type { PdfRenderer } from './pdf-view';
 import type { ConfirmResult, ReviewDoc } from './review-data';
 import {
+  bannerLines,
   CATEGORY_LABELS,
   correctionsFrom,
   isTari,
@@ -318,14 +319,30 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         .filter((c) => c.severity !== 'ok' && !doc.reasons.some((r) => r.includes(c.message)))
         .map((c) => c.message),
     ];
-    const unique = [...new Set(warnings)];
-    if (unique.length > 0) {
+    const { shown: said, more: unsaid } = bannerLines([...new Set(warnings)]);
+    if (said.length > 0) {
       const box = el('section', 'banner banner-attention');
       const robin = el('span', 'robin-attention');
       robin.setAttribute('aria-hidden', 'true');
       const text = el('div', 'banner-text');
       text.append(el('p', 'banner-title', 'Da controllare prima di confermare'));
-      for (const line of unique) text.append(el('p', 'banner-detail', line));
+      for (const line of said) text.append(el('p', 'banner-detail', line));
+      // Past three reasons, the others behind a disclosure (R543).
+      if (unsaid.length > 0) {
+        const others = el('div');
+        others.id = 'review-reasons';
+        others.hidden = true;
+        for (const line of unsaid) others.append(el('p', 'banner-detail', line));
+        const open = el('button', 'btn-link', 'Perché va confermata');
+        open.type = 'button';
+        open.setAttribute('aria-expanded', 'false');
+        open.setAttribute('aria-controls', others.id);
+        open.addEventListener('click', () => {
+          others.hidden = !others.hidden;
+          open.setAttribute('aria-expanded', String(!others.hidden));
+        });
+        text.append(open, others);
+      }
       box.append(robin, text);
       right.append(box);
     }

@@ -6,6 +6,7 @@
  */
 import { BillCorrectionsSchema, formatEuro } from '@bollette/core';
 import type { BillCorrections, ExtractionResult } from '@bollette/core';
+import { list } from './view-util';
 
 export type FieldName =
   | 'category'
@@ -114,6 +115,32 @@ export function reviewFields(result: ExtractionResult): ReviewField[] {
         : {}),
     };
   });
+}
+
+const UNREAD = /^Il campo «(.+)» non è stato letto\.$/;
+
+/**
+ * The lines of «Da controllare prima di confermare» (R543), from the sentences of the core: the
+ * status by its name goes when «Lettura da confermare…» says it in words; the fields not read are
+ * one line, where the first was. Past three lines only that line (or the first) is `shown`, the
+ * others are `more`.
+ */
+export function bannerLines(lines: readonly string[]): { shown: string[]; more: string[] } {
+  const worded = lines.some((l) => l.startsWith('Lettura da confermare:'));
+  const kept = lines.filter(
+    (l) => !(worded && /^La lettura è «.+», non «riconosciuta»\.$/.test(l)),
+  );
+  const unread = kept.flatMap((l) => UNREAD.exec(l)?.[1] ?? []);
+  const fields =
+    unread.length === 1
+      ? `1 campo non letto: ${list(unread)}`
+      : `${String(unread.length)} campi non letti: ${list(unread)}`;
+  const joined = kept.flatMap((l, i) =>
+    !UNREAD.test(l) ? [l] : kept.findIndex((k) => UNREAD.test(k)) === i ? [fields] : [],
+  );
+  if (joined.length <= 3) return { shown: joined, more: [] };
+  const first = unread.length > 0 ? fields : (joined[0] ?? '');
+  return { shown: [first], more: joined.filter((l) => l !== first) };
 }
 
 /** `€ 1.234,56`, `1234,56`, `-63` → cents; `undefined` when it is not an amount. */
