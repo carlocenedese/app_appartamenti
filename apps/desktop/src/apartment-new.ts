@@ -1347,9 +1347,18 @@ export function contractNewPanel(
     box.checked = true;
     box.value = stay.tenancyId;
     const label = el('label', 'field-check');
+    // R552 review: a last month written on the stay is said, the box still ticked.
+    const out =
+      stay.lastMonth === undefined
+        ? []
+        : [`esce ${stay.lastMonth.slice(5, 7)}/${stay.lastMonth.slice(0, 4)}`];
     label.append(
       box,
-      el('span', '', stay.room === undefined ? stay.name : `${stay.name} · ${stay.room}`),
+      el(
+        'span',
+        '',
+        [stay.name, ...(stay.room === undefined ? [] : [stay.room]), ...out].join(' · '),
+      ),
     );
     return { box, label };
   });

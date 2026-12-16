@@ -90,10 +90,16 @@ function gapsOf(
   docs: StayDocuments,
   contract: Contract | undefined,
   leaves: boolean,
+  /** R552 review: the deposit form signed in an earlier stay of the tenant in the apartment. */
+  papers: boolean,
 ): DocumentGap[] {
   const deposit = depositLine(docs.forms);
   return [
-    ...(deposit === undefined ? ['modulo' as const] : signed(deposit) ? [] : ['firmato' as const]),
+    ...(papers || (deposit !== undefined && signed(deposit))
+      ? []
+      : deposit === undefined
+        ? ['modulo' as const]
+        : ['firmato' as const]),
     ...(docs.contractFile === false ? ['contratto' as const] : []),
     ...(contract?.registration?.code === undefined ? ['registrazione' as const] : []),
     ...(leaves && !signed(docs.forms.find((f) => f.kind === 'restituzione'))
@@ -205,6 +211,8 @@ export function tenantsView(input: {
     // shortcut: the deposit is the tenant's in the apartment, over every stay (as `depositChecks`
     // counts it); a tenant back after a returned deposit reads «restituita». Upgrade with the core.
     const expected = check?.expected;
+    // R552 review: the deposit papers are the tenant's in the apartment, over every stay.
+    const papers = mine(live).some((t) => depositPapers(input.documents?.get(t.id)));
     const deposit: DepositLine =
       check === undefined || check.paid === 0
         ? expected === undefined
@@ -223,7 +231,8 @@ export function tenantsView(input: {
                     state: 'versata',
                     amount: check.paid,
                     on: paid as ISODate,
-                    ...(depositPapers(input.documents?.get(latest.id)) ? { papers: true } : {}),
+                    // R552 review: the tenant's papers in the apartment, over every stay.
+                    ...(papers ? { papers: true } : {}),
                   };
     const ids = new Set(mine(live).map((t) => t.id));
     rows.push({
@@ -254,7 +263,7 @@ export function tenantsView(input: {
       ...((): { documents?: DocumentGap[] } => {
         const docs = input.documents?.get(latest.id);
         const contract = contracts.find((c) => (c.tenancyIds ?? []).includes(latest.id));
-        return docs === undefined ? {} : { documents: gapsOf(docs, contract, leaves) };
+        return docs === undefined ? {} : { documents: gapsOf(docs, contract, leaves, papers) };
       })(),
     });
   }
@@ -322,12 +331,8 @@ export async function loadTenantsData(
     const documents = await stayDocuments(
       store,
       apartment,
-      tenancies.records.filter(
-        (t) =>
-          t.apartmentId === apartment.id &&
-          t.from <= period.to &&
-          (t.to === undefined || t.to >= period.from),
-      ),
+      // Every stay of the apartment: the deposit papers of an earlier stay count (R552 review).
+      tenancies.records.filter((t) => t.apartmentId === apartment.id),
     );
     return {
       status: 'loaded',

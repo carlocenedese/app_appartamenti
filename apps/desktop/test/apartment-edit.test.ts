@@ -708,6 +708,33 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
       ),
     );
     expect(outlet.textContent).not.toContain('Chi resta');
+    // R552 review: a last month written on the stay is said, still ticked.
+    const [first] = choices.staying;
+    if (first === undefined) throw new Error('nobody stays');
+    outlet.replaceChildren(
+      contractNewPanel(
+        { ...choices, staying: [{ ...first, lastMonth: month('2027-03') }] },
+        { add, toast: vi.fn(), reload: vi.fn() },
+        vi.fn(),
+      ),
+    );
+    const ticked = outlet.querySelector<HTMLInputElement>('.field-check input');
+    expect([ticked?.parentElement?.textContent, ticked?.checked]).toEqual([
+      'Persona uno · camera 1 · esce 03/2027',
+      true,
+    ]);
+  });
+
+  it('a contract before the latest has nobody who stays (R552 review)', async () => {
+    const { t, id } = await threeTwo();
+    const [stay] = (await editChoices(t.store, id))?.staying ?? [];
+    const out = await addContract(io(t), id, {
+      type: '1+1',
+      start: month('2020-01'),
+      end: month('2021-12'),
+      continuing: [stay?.tenancyId ?? ''],
+    });
+    expect(out).toMatchObject({ ok: true, text: 'Contratto aggiunto. Si annulla da Notifiche.' });
   });
 
   it('who stays goes into the new contract: one lease year, one «Annulla» (R552)', async () => {

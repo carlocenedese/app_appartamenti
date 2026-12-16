@@ -5,7 +5,7 @@
  * every refusal of those commands holds and one undo takes everything back.
  */
 import { isPresent } from './conguaglio';
-import { contractEndOf, withContractEnds } from './contract';
+import { withContractEnds } from './contract';
 import { saveContract } from './contract-store';
 import type { SaveContractResult } from './contract-store';
 import { commitDraft, draftStore } from './draft';
@@ -54,15 +54,17 @@ export type RenewContractResult =
 /**
  * Adds the contract of `input` (a new id) and, for each continuing stay, a new stay of the same
  * tenant from the contract's first month: same room, rent, flat charge and expected deposit,
- * without last month (or the planned one of the stay, when it was after the end of its contract).
+ * without last month (or the planned one of the stay, when after the end of its contract, at most
+ * the end of the new one).
  * The stay continued ends with its contract: its `to` is written as that contract's last month,
  * since a stay without `to` would last until the tenant's latest contract, the new one (F9 a).
  * Order in the draft (R552): the old stays end, the new stays are saved, then the contract linking
  * them, so the periods are checked (`period-in-use`) on the final state, not on one where nobody
  * stays. Refused without writing: `inconsistent-store`; `not-staying` (a continuing stay that is
- * not among `stayingTenancies` of the latest contract starting before the new one, or the new
- * contract starts within its stays); then whatever a command refuses on the draft. A closed period
- * throws `ClosedPeriodError` (F5), writing nothing.
+ * not among `stayingTenancies` of the latest contract starting before the new one, the new
+ * contract starts within its months, or the stay's planned last month falls between the two);
+ * then whatever a command refuses on the draft. A closed period throws `ClosedPeriodError` (F5),
+ * writing nothing.
  */
 export async function renewContract(
   store: Store,
@@ -89,15 +91,21 @@ export async function renewContract(
   const stays: Tenancy[] = [];
   for (const id of new Set(input.continuing)) {
     const stay = staying.find((t) => t.id === id);
-    if (stay === undefined) return { status: 'refused', reason: 'not-staying', tenancyId: id };
+    // R552 review: a planned exit in the months between the contracts is kept, not continued.
+    if (
+      stay === undefined ||
+      (stay.to !== undefined && stay.to < contract.start && stay.to > (before as Contract).end)
+    ) {
+      return { status: 'refused', reason: 'not-staying', tenancyId: id };
+    }
     stays.push(stay);
   }
 
   const draft = draftStore(store);
   const newIds: string[] = [];
   for (const stay of stays) {
-    // `before` is defined: `staying` is empty without it.
-    const end = contractEndOf(stay, tenancies, contracts) ?? (before as Contract).end;
+    // `before` is defined: `staying` is empty without it. The stay is there in its last month.
+    const { end } = before as Contract;
     const planned = stay.to !== undefined && stay.to > end ? stay.to : undefined;
     if (stay.to === undefined || planned !== undefined) {
       const ended = await endTenancy(draft, { tenancyId: stay.id, lastMonth: end }, ...who);
@@ -112,9 +120,7 @@ export async function renewContract(
         tenantId: stay.tenantId,
         ...(stay.room === undefined ? {} : { room: stay.room }),
         from: contract.start,
-        ...(planned === undefined || planned < contract.start
-          ? {}
-          : { to: planned > contract.end ? contract.end : planned }),
+        ...(planned === undefined ? {} : { to: planned > contract.end ? contract.end : planned }),
         monthlyRent: stay.monthlyRent,
         monthlyForfait: stay.monthlyForfait,
         ...(stay.expectedDeposit === undefined ? {} : { expectedDeposit: stay.expectedDeposit }),

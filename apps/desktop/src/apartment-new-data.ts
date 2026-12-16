@@ -451,7 +451,7 @@ export interface EditChoices extends NewApartmentChoices {
   /** Rooms with a stay: they stay, with their name. */
   busyRooms: string[];
   /** R552 «Chi resta»: the stays present in the last month of `contract`, by name. */
-  staying: { tenancyId: string; name: string; room?: string }[];
+  staying: { tenancyId: string; name: string; room?: string; lastMonth?: YearMonth }[];
 }
 
 const liveContracts = async (store: Store, apartmentId: string) =>
@@ -481,6 +481,8 @@ export async function editChoices(
       tenancyId: t.id,
       name: people.find((p) => p.id === t.tenantId)?.name ?? 'Inquilino senza scheda',
       ...(t.room === undefined ? {} : { room: t.room }),
+      // R552 review: a last month written on the stay is shown («esce»).
+      ...(t.to === undefined ? {} : { lastMonth: t.to }),
     }));
   return {
     ...(await newApartmentChoices(store)),
@@ -673,7 +675,8 @@ export async function addContract(
       {
         apartmentId,
         contract: { type, start, end, settlement: latest.settlement },
-        continuing: input.continuing ?? [],
+        // R552 review: a contract before the latest has nobody who stays.
+        continuing: start > latest.end ? (input.continuing ?? []) : [],
       },
       profileId,
       clock,

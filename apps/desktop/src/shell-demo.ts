@@ -2241,7 +2241,13 @@ export async function showShellDemo(
       (choices, io, close) =>
         contractNewPanel(
           choices,
-          { add: (input) => addContract(io, apartmentId, input), toast, reload: () => load() },
+          {
+            // R552 review: who stays gets the folder of the new stay, as «Aggiungi inquilino».
+            add: (input) =>
+              addContract(io, apartmentId, input).then((out) => withFolders(io, out, apartmentId)),
+            toast,
+            reload: () => load(),
+          },
           close,
         ),
     );

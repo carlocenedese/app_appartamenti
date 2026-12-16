@@ -217,6 +217,36 @@ describe('loadTenantsData', () => {
     fs.put(`${dir}/20251001_Marco__cauzione_conferma_firmato.pdf`, 'pdf');
     // The contract file and the registration are not the deposit's documents.
     expect(await papers()).toEqual([true, true]);
+    // R552 review: Marco stays on in a new stay with a folder of its own, still empty: the
+    // papers of his first stay are still his, and no deposit form is asked again.
+    put('tenancy', {
+      id: 'n1',
+      apartmentId: 'a1',
+      tenantId: 't1',
+      room: 'camera 2',
+      from: '2025-10',
+      to: '2026-09',
+      monthlyRent: 45000,
+      monthlyForfait: 3000,
+      expectedDeposit: 50000,
+    });
+    put('tenancy', {
+      id: 'n9',
+      apartmentId: 'a1',
+      tenantId: 't1',
+      room: 'camera 2',
+      from: '2026-10',
+      monthlyRent: 45000,
+      monthlyForfait: 3000,
+      expectedDeposit: 50000,
+    });
+    fs.dirs.add(`${ROOT}/Appartamento-Uno/Affitti/n9`);
+    put('tenantFolder', { id: 'n9', apartmentId: 'a1', path: 'Appartamento-Uno/Affitti/n9' });
+    expect(await papers()).toEqual([true, true]);
+    const marco = view(await loadTenantsData(store, { apartmentId: 'a1', today: TODAY })).rows.find(
+      (r) => r.tenantId === 't1',
+    );
+    expect(marco?.documents).not.toContain('modulo');
   });
 
   it('marks the stays in course whose signed deposit form is missing (plan 75)', async () => {
