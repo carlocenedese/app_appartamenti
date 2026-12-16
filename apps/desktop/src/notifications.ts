@@ -3,7 +3,8 @@
  * did by itself and the latest changes of the group, from the journal, with «Annulla» on a bill
  * registered by itself (its PDF goes back to Da_smistare) and on what a person wrote in
  * «Scadenze e pagamenti» (plan 44), «Saldo tra conti» (plan 46) or confirmed in «Da rivedere»
- * (a transfer, plan 47; an outgoing, plan 48), and the updates of the app.
+ * (a transfer, plan 47; an outgoing, plan 48). The updates of the app are in Impostazioni alone
+ * (16 Dec 2026).
  * A view and its data: the journal lines are the core's Italian summaries, never command-line
  * text.
  */
@@ -941,8 +942,6 @@ export interface NotificationsInput {
   onMore?: () => void;
   /** Review I3: the address of «Conguaglio» of an apartment on a period, for a closed one. */
   conguaglioHref?: (apartmentId: string, label: string) => string;
-  /** Where the updates of the app go (inside the app only). */
-  updates?: HTMLElement;
 }
 
 const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number}`>, string> = {
@@ -1206,7 +1205,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         el(
           'span',
           'list-detail',
-          [op.automatic ? 'Robin, da solo' : op.who, localTime(op.at), op.apartmentName]
+          [op.automatic ? 'Automatico' : op.who, localTime(op.at), op.apartmentName]
             .filter((part) => part !== undefined)
             .join(' · '),
         ),
@@ -1302,12 +1301,5 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
     }
   }
 
-  const parts: HTMLElement[] = [head];
-  if (input.updates !== undefined) {
-    const updates = el('section', 'home-todo');
-    updates.append(el('h2', '', 'Aggiornamenti'), input.updates);
-    parts.push(updates);
-  }
-  parts.push(section);
-  outlet.replaceChildren(...parts);
+  outlet.replaceChildren(head, section);
 }

@@ -30,6 +30,8 @@ Poi c'è la tabella «Rate dell’esercizio», con una riga per ogni rata e il �
 | Addebito atteso  | quanto Robin si aspetta di trovare nell'estratto conto           |
 | Stato            | un segno, con la legenda al passaggio del mouse                  |
 
+Le colonne «di cui proprietà» e «Conguaglio» compaiono solo se almeno una rata ha un valore.
+
 Gli stati di una rata sono: «Pagata», «Importo diverso», «Da verificare», «Addebitata due volte», «Scaduta senza addebito» e «In programma». Una rata entra nel conguaglio quando il suo addebito è nell'estratto conto.
 
 Sotto la tabella, «Dettagli voce per voce» elenca le voci del documento, ciascuna con la sua quota conduttore. In fondo ci sono due riquadri: «Amministratore» (nome e recapiti, se sono nella rubrica) e «Consuntivo» dell'esercizio.

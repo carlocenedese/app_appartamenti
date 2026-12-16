@@ -168,7 +168,7 @@ describe('runMatch (plan 3c, task 3)', () => {
     ]);
     const { operations } = await readJournal(store);
     expect(operations.map((o) => [o.kind, o.summary, o.apartmentId])).toEqual([
-      ['match.reconcile', 'Abbinate le voci: 1 automatica, 0 da rivedere.', 'app-a'],
+      ['match.reconcile', 'Abbinate le voci: 1 automatica.', 'app-a'],
     ]);
   });
 
@@ -224,6 +224,21 @@ describe('runMatch (plan 3c, task 3)', () => {
       proposals: [{ id: 'p-abb-b-hera', transactionId: 'tx-hera', reason: 'amount-differs' }],
     });
     expect(await matches(other)).toEqual([]);
+  });
+
+  it('the summary names the proposals only when there are some', async () => {
+    const store = await build({
+      bill: [bill('b-hera', 6300, '2027-03-10'), bill('b-enel', 4000, '2027-03-10', 'Enel')],
+      transaction: [
+        tx('tx-hera', '2027-03-12', -6300, 'ADDEBITO SDD HERA COMM'),
+        tx('tx-enel', '2027-03-12', -4200, 'ADDEBITO SDD ENEL ENERGIA'),
+      ],
+    });
+    expect(await run(store)).toMatchObject({ written: 1, proposals: [{ itemId: 'b-enel' }] });
+    const { operations } = await readJournal(store);
+    expect(operations.map((o) => o.summary)).toEqual([
+      'Abbinate le voci: 1 automatica, 1 da rivedere.',
+    ]);
   });
 
   it('question 6: an automatic class yields to the bill in the same operation, undone together', async () => {

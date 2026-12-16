@@ -85,13 +85,16 @@ function ratesTable(view: CondoView): HTMLElement {
     cell.scope = 'col';
     return cell;
   };
+  // A column with every row empty («—») is not shown (16 Dec 2026).
+  const owner = view.rates.some((r) => r.owner !== 0);
+  const previous = view.rates.some((r) => r.previous !== 0);
   const headRow = el('tr');
   headRow.append(
     th('Rata'),
     th('Scadenza'),
     th('Importo rata', 'num'),
-    th('di cui proprietà', 'num'),
-    th('Conguaglio', 'num'),
+    ...(owner ? [th('di cui proprietà', 'num')] : []),
+    ...(previous ? [th('Conguaglio', 'num')] : []),
     th('Addebito atteso', 'num'),
     legendHeader('Stato', 'condo-legend', legendOf(Object.values(STATES))),
   );
@@ -120,8 +123,8 @@ function ratesTable(view: CondoView): HTMLElement {
       which,
       el('td', '', day(r.dueDate)),
       num(r.rata),
-      num(r.owner),
-      num(r.previous),
+      ...(owner ? [num(r.owner)] : []),
+      ...(previous ? [num(r.previous)] : []),
       num(r.expected),
       state,
     );
@@ -134,8 +137,8 @@ function ratesTable(view: CondoView): HTMLElement {
     name,
     el('td'),
     num(view.totals.rata),
-    num(view.totals.owner),
-    num(view.totals.previous),
+    ...(owner ? [num(view.totals.owner)] : []),
+    ...(previous ? [num(view.totals.previous)] : []),
     num(view.totals.expected),
     el('td'),
   );

@@ -859,7 +859,7 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
   heading.tabIndex = -1;
   text.append(
     withInfo(heading, 'tasse-info', [
-      'La stima di inizio anno contro quanto hai pagato e quanto è ancora previsto, per contribuente. Robin non compila nulla e non calcola nessuna tassa.',
+      'La stima di inizio anno contro quanto hai pagato e quanto è ancora previsto, per contribuente.',
     ]),
   );
   head.append(text);

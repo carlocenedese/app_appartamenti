@@ -810,7 +810,7 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
     return;
   }
   const info = tabInfo('Storico', 'history-info', [
-    'Gli importi sono quelli della scheda Conguaglio. La cedolare è ripartita: gli affitti incassati del periodo, senza forfait, per l’aliquota del contratto; solo a periodo finito. Le spese della proprietà per annualità non ci sono ancora.',
+    'Gli importi sono quelli della scheda Conguaglio. La cedolare è ripartita: gli affitti incassati del periodo, senza forfait, per l’aliquota del contratto; solo a periodo finito.',
   ]);
   outlet.replaceChildren(
     ...importBar(state, info),

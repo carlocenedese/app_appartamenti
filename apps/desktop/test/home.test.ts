@@ -193,7 +193,7 @@ describe('renderHome', () => {
     expect(rows[0]?.querySelector('.list-detail')?.textContent).toMatch(
       /^user2 · 23\/11\/2026 \d\d:\d\d · appartamento Uno$/,
     );
-    expect(rows[1]?.querySelector('.list-detail')?.textContent).toMatch(/^Robin, da solo · /);
+    expect(rows[1]?.querySelector('.list-detail')?.textContent).toMatch(/^Automatico · /);
     const all = box.querySelector('a') as HTMLAnchorElement;
     expect(all.textContent).toBe('Tutte le operazioni, e «Annulla», in Notifiche');
     expect(all.getAttribute('href')).toBe('#/notifiche');

@@ -49,13 +49,13 @@ export function renderGuide(
   const questions = pages.find((p) => p.slug.startsWith(QUESTIONS));
   if (questions !== undefined) {
     const box = el('section', 'guide');
-    // Its own title is the section's; each question closed, its answer opens under it, up to the
-    // related pages, which stay open at the end.
+    // Its own title is the section's; its groups (`##`, 16 Dec 2026) are headings, each question
+    // (`###`) closed with its answer opening under it, up to the related pages, open at the end.
     let open: HTMLElement = box;
     for (const node of renderMarkdown(questions.text, linkTo)) {
       if (node.tagName === 'H1') {
         box.append(el('h2', '', node.textContent ?? ''));
-      } else if (node.tagName === 'H2' && node.textContent !== RELATED) {
+      } else if (node.tagName === 'H3') {
         const question = el('details', 'guide-question');
         // An accordion (user1, «Fai accordion per le FAQ»): opening one closes the open one.
         question.setAttribute('name', 'domande');
@@ -67,7 +67,9 @@ export function renderGuide(
         box.append(question);
         open = question;
       } else if (node.tagName === 'H2') {
-        box.append(el('h3', '', node.textContent ?? ''));
+        box.append(
+          el('h3', node.textContent === RELATED ? '' : 'guide-group', node.textContent ?? ''),
+        );
         open = box;
       } else {
         open.append(node);

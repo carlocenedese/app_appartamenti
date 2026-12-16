@@ -8,7 +8,7 @@ import { formatEuro } from '@bollette/core';
 import type { DepositStatus, YearMonth } from '@bollette/core';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
-import { legendOf, signOf } from './signs';
+import { signOf } from './signs';
 import type { Signed } from './signs';
 import type { MonthState, RentGrid } from './rent-data';
 import { registerButton } from './payment-panel';
@@ -147,22 +147,42 @@ function table(grid: RentGrid): HTMLElement {
   return wrap;
 }
 
-function legend(): HTMLElement {
+/** One group of the legend: its label, then each state with its sign (16 Dec 2026). */
+function legendGroup(id: string, label: string, states: readonly Signed[]): HTMLElement {
+  const group = el('div', 'rent-legend-group');
+  const name = el('span', 'rent-legend-label', label);
+  name.id = id;
   const list = el('ul', 'rent-legend');
-  list.setAttribute('aria-label', 'Legenda');
-  // One entry for each shape: the column «Caparra» shares two with the months.
-  const entries = legendOf([
-    ...Object.values(MONTH_SIGNS),
-    ['dash', NOT_DUE],
-    ...Object.values(DEPOSIT_SIGNS),
-  ]);
-  for (const { sign, word } of entries) {
+  list.setAttribute('aria-labelledby', id);
+  for (const state of states) {
     const item = el('li');
+    const sign = signOf(state);
     sign.setAttribute('aria-hidden', 'true');
-    item.append(sign, word);
+    item.append(sign, state[1]);
     list.append(item);
   }
-  return list;
+  group.append(name, list);
+  return group;
+}
+
+function legend(): HTMLElement {
+  const box = el('div', 'rent-legend-groups');
+  box.append(
+    legendGroup('affitti-legenda-mesi', 'Mesi:', [
+      ...Object.values(MONTH_SIGNS),
+      ['dash', NOT_DUE],
+    ]),
+    // The words without «Caparra», which the label says.
+    legendGroup(
+      'affitti-legenda-caparra',
+      'Caparra:',
+      Object.values(DEPOSIT_SIGNS).map(([kind, word]): Signed => [
+        kind,
+        word.replace(/^Caparra /, ''),
+      ]),
+    ),
+  );
+  return box;
 }
 
 /** Draws the tab into `outlet`, replacing what was there. */

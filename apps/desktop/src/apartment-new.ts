@@ -733,7 +733,6 @@ export function apartmentPanel(
     // That it is all saved at the end stays in sight (R542).
     intro:
       'L’appartamento, il suo conto, il contratto e chi c’è in ogni camera: Robin salva tutto insieme alla fine e crea le cartelle dell’appartamento.',
-    about: ['Non propone regole: le scegli tu.'],
     fields: [bar, ...steps.map((s) => s.box)],
     submit: 'Salva',
     run: () => {
@@ -1018,20 +1017,22 @@ export function apartmentEditPanel(
     confirm.removeAttribute('aria-invalid');
   });
 
-  // The rooms: one name per bed; one with a tenant keeps its name.
+  // The rooms: one name per bed; one with a tenant keeps its name, said once over the rooms.
   const busy = new Set(choices.busyRooms);
+  const note = el('p', 'field-help', 'Le camere con un inquilino non si rinominano.');
+  note.id = 'modifica-camere-nota';
   const drawn: Field<string | undefined>[] = [];
   const roomName = (at: number): Field<string | undefined> => {
     const saved = a.rooms[at - 1];
     const field = lineField(`modifica-camera-${String(at)}`, `Camera ${String(at)}`, {
       error: 'Scrivi il nome della camera.',
       value: saved ?? `camera ${String(at)}`,
-      ...(saved !== undefined && busy.has(saved)
-        ? { help: 'Ha un inquilino: il nome resta questo.' }
-        : {}),
     });
-    if (saved !== undefined && busy.has(saved)) {
-      field.wrap.querySelector('input')?.setAttribute('readonly', '');
+    const input = field.wrap.querySelector('input');
+    if (saved !== undefined && busy.has(saved) && input !== null) {
+      input.setAttribute('readonly', '');
+      const by = input.getAttribute('aria-describedby');
+      input.setAttribute('aria-describedby', by === null ? note.id : `${note.id} ${by}`);
     }
     return field;
   };
@@ -1069,7 +1070,7 @@ export function apartmentEditPanel(
       section('Locatore', locatore.wrap),
       section('Contratto', type.wrap, start.wrap, end.wrap),
       section('Regole', settlement.wrap, startMonth.wrap, condo.wrap, difference.wrap, confirmBox),
-      section('Camere', list),
+      section('Camere', ...(a.rooms.some((r) => busy.has(r)) ? [note] : []), list),
     ],
     submit: 'Salva le modifiche',
     run: () => {

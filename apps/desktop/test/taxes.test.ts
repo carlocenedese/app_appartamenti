@@ -369,7 +369,7 @@ describe('«Tasse e stime» (plan 49)', () => {
       'Differenza = pagato + ancora previsto − stima. Il pagato viene dall’estratto conto e da quello che hai segnato come pagato a mano, l’ancora previsto da Scadenze e pagamenti.',
     );
     expect(infoText(outlet, 'Informazioni su Tasse e stime')).toBe(
-      'La stima di inizio anno contro quanto hai pagato e quanto è ancora previsto, per contribuente. Robin non compila nulla e non calcola nessuna tassa.',
+      'La stima di inizio anno contro quanto hai pagato e quanto è ancora previsto, per contribuente.',
     );
   });
 

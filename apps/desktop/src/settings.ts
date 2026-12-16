@@ -1,6 +1,6 @@
 /**
- * «Impostazioni» (Figma 18, plan 55): one page, with the list of its sections at the side; each
- * entry leads to its card. The numbers are changed in the house panel, inside their card.
+ * «Impostazioni» (Figma 18, plan 55): one page, its cards one after the other in a single column
+ * (no side menu since 16 Dec 2026). The numbers are changed in the house panel, inside their card.
  */
 import { localTime } from './folder-status';
 import { failure, placeholder } from './home';
@@ -71,7 +71,6 @@ export type SettingsState = { kind: 'loading' } | Extract<HomeState, { kind: 'er
 /** A card of the page that is not read from the folder (updates, appearance). */
 export interface ExtraCard {
   id: string;
-  label: string;
   card: HTMLElement;
 }
 
@@ -129,7 +128,7 @@ const thresholdText = (row: ThresholdRow): string =>
   row.limits === undefined
     ? row.apartmentId === undefined
       ? 'Non impostate: nessun allarme per gli appartamenti senza soglie proprie.'
-      : 'Come «Tutti gli appartamenti».'
+      : 'Come tutti'
     : `Giallo: ${levelText(row.limits.giallo)}. Rosso: ${levelText(row.limits.rosso)}.`;
 
 function settingRow(name: string, help: string, ...more: HTMLElement[]): HTMLElement {
@@ -147,7 +146,6 @@ export function renderSettings(
 ): void {
   // The cards of this computer stay usable while the folder is read: the focus stays with them.
   const held = outlet.contains(document.activeElement) ? document.activeElement : null;
-  const heldLink = held?.classList.contains('settings-link') === true ? held.textContent : null;
   outlet.classList.add('settings');
   if (state.kind === 'loading') outlet.setAttribute('aria-busy', 'true');
   else outlet.removeAttribute('aria-busy');
@@ -163,7 +161,7 @@ export function renderSettings(
   );
   head.append(headText);
 
-  const sections: { id: string; label: string; cards: HTMLElement[] }[] = [];
+  const sections: { id: string; cards: HTMLElement[] }[] = [];
   const cards = el('div', 'settings-cards');
   if (state.kind === 'loading') {
     const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
@@ -174,47 +172,25 @@ export function renderSettings(
     cards.append(failure(state));
   } else {
     sections.push(
-      { id: 'cartella', label: 'Cartella e utenti', cards: [folderCard(state), peopleCard(state)] },
-      { id: 'regole', label: 'Regole e controlli', cards: [toleranceCard(state)] },
-      { id: 'soglie', label: 'Soglie dei consumi', cards: [thresholdsCard(state)] },
-      { id: 'tassi', label: 'Tasso legale', cards: [ratesCard(state)] },
-      { id: 'ricordate', label: 'Regole ricordate', cards: [rulesCard(state)] },
+      { id: 'cartella', cards: [folderCard(state), peopleCard(state)] },
+      { id: 'regole', cards: [toleranceCard(state)] },
+      { id: 'soglie', cards: [thresholdsCard(state)] },
+      { id: 'tassi', cards: [ratesCard(state)] },
+      { id: 'ricordate', cards: [rulesCard(state)] },
     );
   }
-  for (const { id, label, card } of extras) sections.push({ id, label, cards: [card] });
-
-  let focusSection = (): void => undefined;
-  const nav = el('nav', 'card settings-nav');
-  nav.setAttribute('aria-label', 'Sezioni delle impostazioni');
-  for (const section of sections) {
-    const [first] = section.cards;
-    const button = el('button', 'settings-link', section.label);
-    button.type = 'button';
-    // A button, not a link: the address of the page is the one of the frame.
-    const go = (): void => {
-      for (const other of nav.children) other.removeAttribute('aria-current');
-      button.setAttribute('aria-current', 'true');
-      const title = first?.querySelector<HTMLElement>('h2');
-      if (title === null || title === undefined) return;
-      title.tabIndex = -1;
-      title.focus({ preventScroll: true });
-      first?.scrollIntoView({ block: 'start' });
-    };
-    button.addEventListener('click', go);
-    if (state.kind === 'ready' && state.focus === section.id) focusSection = go;
-    if (nav.childElementCount === 0) button.setAttribute('aria-current', 'true');
-    nav.append(button);
-    cards.append(...section.cards);
-  }
-  const body = el('div', 'settings-body');
-  body.append(nav, cards);
-  outlet.replaceChildren(head, body);
-  if (heldLink !== null) {
-    for (const link of nav.querySelectorAll('button')) {
-      if (link.textContent === heldLink) link.focus({ preventScroll: true });
-    }
-  } else if (held instanceof HTMLElement && held.isConnected) held.focus({ preventScroll: true });
-  focusSection();
+  for (const { id, card } of extras) sections.push({ id, cards: [card] });
+  for (const section of sections) cards.append(...section.cards);
+  outlet.replaceChildren(head, cards);
+  if (held instanceof HTMLElement && held.isConnected) held.focus({ preventScroll: true });
+  // Opened for a section (after a save, or from the «Aggiorna» banner): its card, title focused.
+  const focus = state.kind === 'ready' ? state.focus : undefined;
+  const first = sections.find((section) => section.id === focus)?.cards[0];
+  const title = first?.querySelector<HTMLElement>('h2');
+  if (first === undefined || title === null || title === undefined) return;
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
+  first.scrollIntoView({ block: 'start' });
 }
 
 /** A small button that runs `run` and tells its outcome; a good one draws the section again. */
@@ -256,11 +232,7 @@ function folderCard(state: Ready): HTMLElement {
   // A folder that needs something says what in the band at the top of the page.
   status.append(
     signOf(state.writable ? ['ok', 'In regola'] : ['todo', 'Da controllare']),
-    el(
-      'span',
-      '',
-      `${state.writable ? 'Cartella leggibile e scrivibile' : 'Cartella da controllare'} · formato dei dati ${String(state.view.dataFormat)}`,
-    ),
+    el('span', '', state.writable ? 'Cartella leggibile e scrivibile' : 'Cartella da controllare'),
   );
   card.append(el('h2', '', 'Cartelle dei gruppi'));
   const group = state.actions.groups;
@@ -489,61 +461,68 @@ function thresholdsCard(state: Ready): HTMLElement {
   );
   const slot = el('div', 'payables-slot');
   for (const row of state.view.thresholds) {
-    const button = opener('Modifica', `soglie di ${row.name}`, slot, (close) => {
-      const levels = (['giallo', 'rosso'] as const).map((level) => ({
-        level,
-        fields: METRICS.map(
-          ([key, label]) =>
-            [
-              key,
-              percentField(
-                `soglia-${level}-${key}`,
-                `${level === 'giallo' ? 'Giallo' : 'Rosso'} · ${label}`,
-                row.limits?.[level][key],
-              ),
-            ] as const,
-        ),
-      }));
-      const read = (at: number): MetricLimits | null => {
-        const out: MetricLimits = {};
-        let good = true;
-        for (const [key, field] of levels[at]?.fields ?? []) {
-          const bp = field.read();
-          if (bp === null) good = false;
-          else if (bp !== undefined) out[key] = bp;
+    // An apartment on the common ones gets its own with «Soglie proprie» (16 Dec 2026).
+    const own = row.apartmentId === undefined || row.limits !== undefined;
+    const button = opener(
+      own ? 'Modifica' : 'Soglie proprie',
+      `soglie di ${row.name}`,
+      slot,
+      (close) => {
+        const levels = (['giallo', 'rosso'] as const).map((level) => ({
+          level,
+          fields: METRICS.map(
+            ([key, label]) =>
+              [
+                key,
+                percentField(
+                  `soglia-${level}-${key}`,
+                  `${level === 'giallo' ? 'Giallo' : 'Rosso'} · ${label}`,
+                  row.limits?.[level][key],
+                ),
+              ] as const,
+          ),
+        }));
+        const read = (at: number): MetricLimits | null => {
+          const out: MetricLimits = {};
+          let good = true;
+          for (const [key, field] of levels[at]?.fields ?? []) {
+            const bp = field.read();
+            if (bp === null) good = false;
+            else if (bp !== undefined) out[key] = bp;
+          }
+          return good ? out : null;
+        };
+        const grid = el('div', 'settings-levels');
+        for (const { fields } of levels) {
+          const column = el('div', 'settings-level');
+          column.append(...fields.map(([, field]) => field.wrap));
+          grid.append(column);
         }
-        return good ? out : null;
-      };
-      const grid = el('div', 'settings-levels');
-      for (const { fields } of levels) {
-        const column = el('div', 'settings-level');
-        column.append(...fields.map(([, field]) => field.wrap));
-        grid.append(column);
-      }
-      return formPanel({
-        title: `Soglie dei consumi · ${row.name}`,
-        intro:
-          row.apartmentId === undefined
-            ? 'In percentuale, come 20,00. Vuota: nessuna soglia. Valgono per gli appartamenti senza soglie proprie.'
-            : 'In percentuale, come 20,00. Vuota: nessuna soglia. Salvando, questo appartamento non usa più le soglie comuni, anche se lasci tutto vuoto.',
-        fields: [grid],
-        submit: 'Salva',
-        allOptional: true,
-        run: () => {
-          const giallo = read(0);
-          const rosso = read(1);
-          return giallo === null || rosso === null
-            ? undefined
-            : state.actions.thresholds({
-                ...(row.apartmentId === undefined ? {} : { apartmentId: row.apartmentId }),
-                giallo,
-                rosso,
-              });
-        },
-        actions: panelActions(state, 'soglie'),
-        onClose: close,
-      });
-    });
+        return formPanel({
+          title: `Soglie dei consumi · ${row.name}`,
+          intro:
+            row.apartmentId === undefined
+              ? 'In percentuale, come 20,00. Vuota: nessuna soglia. Valgono per gli appartamenti senza soglie proprie.'
+              : 'In percentuale, come 20,00. Vuota: nessuna soglia. Salvando, questo appartamento non usa più le soglie comuni, anche se lasci tutto vuoto.',
+          fields: [grid],
+          submit: 'Salva',
+          allOptional: true,
+          run: () => {
+            const giallo = read(0);
+            const rosso = read(1);
+            return giallo === null || rosso === null
+              ? undefined
+              : state.actions.thresholds({
+                  ...(row.apartmentId === undefined ? {} : { apartmentId: row.apartmentId }),
+                  giallo,
+                  rosso,
+                });
+          },
+          actions: panelActions(state, 'soglie'),
+          onClose: close,
+        });
+      },
+    );
     const { apartmentId } = row;
     card.append(
       settingRow(

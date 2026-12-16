@@ -185,7 +185,7 @@ describe('renderHistory', () => {
     // How the figures are made is in the «i» of the tab, first on the page (R542).
     expect(outlet.firstElementChild?.querySelector('.info-button')).not.toBeNull();
     expect(infoText(outlet.firstElementChild ?? outlet, 'Informazioni su Storico')).toBe(
-      'Gli importi sono quelli della scheda Conguaglio. La cedolare è ripartita: gli affitti incassati del periodo, senza forfait, per l’aliquota del contratto; solo a periodo finito. Le spese della proprietà per annualità non ci sono ancora.',
+      'Gli importi sono quelli della scheda Conguaglio. La cedolare è ripartita: gli affitti incassati del periodo, senza forfait, per l’aliquota del contratto; solo a periodo finito.',
     );
     expect(outlet.querySelector('.page-note')).toBeNull();
   });

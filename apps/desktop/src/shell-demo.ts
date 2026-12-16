@@ -521,16 +521,16 @@ function clockOf(onDisk: boolean): { today: string; hour: number } {
 }
 
 /**
- * The updates panel inside the app, in `box` (Impostazioni, Notifiche, 01d). `atStart`: shows the
- * answer of the check at start, so an offer is there to install (R524); it asks again after a
- * failed check, which Notifiche does not (R527(12)).
+ * The updates panel inside the app, in `box` (Impostazioni, 01d; not in Notifiche since 16 Dec
+ * 2026). It shows the answer of the check at start, so an offer is there to install (R524), and
+ * asks again after a failed check.
  */
-function updatesPanel<T extends HTMLElement>(box: T, atStart = true): T {
+function updatesPanel<T extends HTMLElement>(box: T): T {
   void Promise.all([import('./updates'), import('./updates-tauri')]).then(([u, t]) =>
     u.renderUpdatesPanel(box, {
       settings: tauriSettingsBackend,
       updater: t.tauriUpdateBackend,
-      checkAtStart: atStart,
+      checkAtStart: true,
     }),
   );
   return box;
@@ -1329,11 +1329,11 @@ export async function showShellDemo(
     const mine = (settingsTurn += 1);
     const appearance = el('section');
     renderAppearanceCard(appearance, { settings: tauriSettingsBackend, theme });
-    const extras: ExtraCard[] = [{ id: 'aspetto', label: 'Aspetto', card: appearance }];
+    const extras: ExtraCard[] = [{ id: 'aspetto', card: appearance }];
     // «Aggiorna» of the banners leads here: the updates panel, inside the app only.
     if (isTauri()) {
       const updates = updatesPanel(el('section', 'card updates'));
-      extras.unshift({ id: 'aggiornamenti', label: 'Aggiornamenti', card: updates });
+      extras.unshift({ id: 'aggiornamenti', card: updates });
     }
     const io = settlementIo;
     const none = (): Promise<ActionOutcome> => Promise.resolve({ ok: false, text: DEV_ONLY });
@@ -2746,7 +2746,7 @@ export async function showShellDemo(
 
   // Kept over the redraws of an undo, until another page.
   let logShown = OPERATIONS_STEP;
-  // «Notifiche»: the journal, read each time the page is shown; the updates inside the app only.
+  // «Notifiche»: the journal, read each time the page is shown.
   // «Guida» (R528): the pages of docs/wiki, loaded the first time the guide is opened.
   const showGuide = (outlet: HTMLElement, slug: string | undefined): void => {
     outlet.replaceChildren(el('h1', '', 'Guida'), el('p', 'muted', 'Carico la guida…'));
@@ -2768,7 +2768,6 @@ export async function showShellDemo(
   };
   const showNotifications = (outlet: HTMLElement): void => {
     outlet.replaceChildren(el('h1', '', 'Notifiche'), el('p', 'muted', 'Carico il registro…'));
-    const updates = isTauri() ? updatesPanel(el('div', 'updates'), false) : undefined;
     const show = (from?: number): void => {
       // One more than shown, to know whether there are others.
       operations(logShown + 1).then(
@@ -2798,7 +2797,6 @@ export async function showShellDemo(
                     show(logShown - OPERATIONS_STEP);
                   },
                 }),
-            ...(updates === undefined ? {} : { updates }),
             conguaglioHref: (apartmentId, label) =>
               routeHash({ page: 'appartamento', apartmentId, tab: 'conguaglio', period: label }),
           });

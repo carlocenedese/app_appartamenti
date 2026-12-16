@@ -61,7 +61,7 @@ describe('renderNotifications', () => {
     expect(outlet.querySelector('.page-head p')).toBeNull();
     const details = [...outlet.querySelectorAll('.list-detail')].map((d) => d.textContent);
     expect(details[0]).toMatch(/^Elena · 30\/11\/2026 /);
-    expect(details[1]).toMatch(/^Robin, da solo · .+ · Via Uno$/);
+    expect(details[1]).toMatch(/^Automatico · .+ · Via Uno$/);
     expect(undoButton()).toBeNull();
     expect(outlet.querySelector('.list-title')?.textContent).toBe(
       'Registrata bolletta Fornitore Luce 01/10/2026–31/10/2026',
@@ -285,12 +285,9 @@ describe('renderNotifications', () => {
     expect(outlet.querySelector('.log-purpose')).toBeNull();
   });
 
-  it('puts the updates of the app on the page when given', () => {
-    const updates = document.createElement('div');
-    updates.textContent = 'pannello';
-    renderNotifications(outlet, { operations: [], onUndo: vi.fn(), toast, updates });
+  it('has no updates of the app: they are in Impostazioni alone (16 Dec 2026)', () => {
+    renderNotifications(outlet, { operations: [], onUndo: vi.fn(), toast });
     expect([...outlet.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
-      'Aggiornamenti',
       'Registro delle modifiche',
     ]);
   });

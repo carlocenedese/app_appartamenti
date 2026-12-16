@@ -204,7 +204,7 @@ function recentBlock(operations: readonly RecentOperation[]): HTMLElement {
         el(
           'span',
           'list-detail',
-          [op.automatic ? 'Robin, da solo' : op.who, localTime(op.at), op.apartmentName]
+          [op.automatic ? 'Automatico' : op.who, localTime(op.at), op.apartmentName]
             .filter((part) => part !== undefined)
             .join(' · '),
         ),

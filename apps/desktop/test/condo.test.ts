@@ -234,6 +234,26 @@ describe('renderCondo', () => {
     ).toBe('Una rata entra nel conguaglio quando l’addebito è nell’estratto conto.');
   });
 
+  it('hides «di cui proprietà» and «Conguaglio» when no rate has one (16 Dec 2026)', () => {
+    // The last one, «Stato», has its legend inside.
+    const heads = () =>
+      [...outlet.querySelectorAll('thead th')].map((th) => th.textContent).slice(0, -1);
+    const widths = () =>
+      [...outlet.querySelectorAll('tbody tr, tfoot tr')].map((tr) => tr.children.length);
+    const view = demo();
+    const rates = view.rates.map((r) => ({ ...r, owner: cents(0), previous: cents(0) }));
+    const totals = { ...view.totals, owner: cents(0), previous: cents(0) };
+    show({ ...view, rates, totals });
+    expect(heads()).toEqual(['Rata', 'Scadenza', 'Importo rata', 'Addebito atteso']);
+    expect(new Set(widths())).toEqual(new Set([5]));
+    // One rate with a value: the column is there, the empty rows say «—».
+    const one = rates.map((r, i) => (i === 0 ? { ...r, previous: cents(-4800) } : r));
+    show({ ...view, rates: one, totals: { ...totals, previous: cents(-4800) } });
+    expect(heads()).toEqual(['Rata', 'Scadenza', 'Importo rata', 'Conguaglio', 'Addebito atteso']);
+    expect(new Set(widths())).toEqual(new Set([6]));
+    expect(outlet.querySelectorAll('tbody tr')[1]?.children[3]?.textContent).toBe('—');
+  });
+
   it('is empty without documents and rates, and says why no rate can be added', () => {
     const view = { ...demo(), esercizi: [], rates: [], canAddRate: false, administrators: [] };
     delete view.esercizio;
