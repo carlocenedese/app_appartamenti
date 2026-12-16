@@ -119,7 +119,7 @@ function box(list: BillsList, annual: boolean): HTMLElement {
     figure(
       'Contano nel conguaglio',
       formatEuro(list.counted.amount),
-      "pagate e trovate nell'estratto conto",
+      "pagate: nell'estratto conto o segnate a mano",
     ),
     figure(
       'In attesa di pagamento',

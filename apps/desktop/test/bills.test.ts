@@ -140,7 +140,7 @@ describe('renderBills', () => {
       "Bollette dell'annualità",
       '3 voci da ottobre',
       'Contano nel conguaglio',
-      "pagate e trovate nell'estratto conto",
+      "pagate: nell'estratto conto o segnate a mano",
       'In attesa di pagamento',
       "1 voce: fuori dal conguaglio finché non c'è l'addebito",
     ]);
