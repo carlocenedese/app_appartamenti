@@ -23,7 +23,7 @@ import type { Cents } from './money';
 import { parseOrThrow } from './parse';
 import { contractPeriods } from './contract';
 import { addMonths, monthsInPeriod, isoDate } from './period';
-import { periodChangeImpact, recoveryMoves } from './period-change';
+import { periodChangeImpact, periodMoves } from './period-change';
 import type { YearMonth } from './period';
 import { recordDependents } from './references';
 import { loadAll } from './store/load';
@@ -251,7 +251,7 @@ async function periodsInUse(
     ),
     ...tenancies,
   ];
-  const moving = await recoveryMoves(store, apartmentId, impact, moves, stays);
+  const moving = await periodMoves(store, apartmentId, impact, moves, stays);
   if (moving.status === 'refused') return { refused: refuse(moving.reason) };
   const left = impact.recordIds.filter((id) => !moving.moved.has(id));
   return left.length === 0

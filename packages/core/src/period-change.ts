@@ -13,6 +13,7 @@ import {
   TenantRecoverySchema,
   rentHistoryValid,
 } from './model';
+import { periodCloseId } from './closing';
 import { contractPeriods } from './contract';
 import type { Contract, Tenancy } from './model';
 import type { AnnualitaStart, YearMonth } from './period';
@@ -33,6 +34,11 @@ export interface PeriodChangeImpact {
   recoveries: { id: string; periodLabel: string; lost: boolean }[];
   /** The reopened closings of a label that goes: a closing keeps its period (R515). */
   closings: { id: string; periodLabel: string }[];
+  /**
+   * R554: the closings (closed or reopened) whose label goes while exactly one new period has
+   * their months: a writer renames them (`periodMoves`); they stay in `closings` until it does.
+   */
+  relabels: { closeId: string; from: string; to: string }[];
   /** Every label whose months change or that goes, sorted: what was done for it may not fit. */
   changed: string[];
   /** The periods after the change, in order. */
@@ -65,6 +71,7 @@ export async function periodChangeImpact(
     recordIds: [],
     recoveries: [],
     closings: [],
+    relabels: [],
     changed: [],
     periods: [],
   };
@@ -135,11 +142,22 @@ export async function periodChangeImpact(
           live.find((x) => x.id === c.id),
         ) !== seen(k, c),
     );
-  const closings = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records
-    .filter((c) =>
-      c.reopened !== undefined
-        ? lost(c)
-        : c.apartmentId === apartmentId && changed.includes(c.periodLabel) && !guarded(c),
+  const unique = new Map(after.periods.map((p) => [p.label, p]));
+  const stored = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records;
+  // R554: same months under one new label; never with a new start of the lease year.
+  const relabels = stored.flatMap((c) => {
+    const same = [...unique.values()].filter((p) => p.from === c.from && p.to === c.to);
+    return !startChanged && lost(c) && same.length === 1 && same[0] !== undefined
+      ? [{ closeId: c.id, from: c.periodLabel, to: same[0].label }]
+      : [];
+  });
+  const closings = stored
+    .filter(
+      (c) =>
+        relabels.some((r) => r.closeId === c.id) ||
+        (c.reopened !== undefined
+          ? lost(c)
+          : c.apartmentId === apartmentId && changed.includes(c.periodLabel) && !guarded(c)),
     )
     .map((c) => ({ id: c.id, periodLabel: c.periodLabel }));
   const found = [
@@ -149,12 +167,12 @@ export async function periodChangeImpact(
     ...closings.map((c) => ({ label: c.periodLabel, id: `periodClose/${c.id}` })),
   ];
   const byId = (a: { id: string }, b: { id: string }) => compareText(a.id, b.id);
-  const unique = new Map(after.periods.map((p) => [p.label, p]));
   return {
     periodLabels: [...new Set(found.map((f) => f.label))].sort(compareText),
     recordIds: found.map((f) => f.id).sort(compareText),
     recoveries: recoveries.sort(byId),
     closings: closings.sort(byId),
+    relabels: relabels.sort((a, b) => compareText(a.closeId, b.closeId)),
     changed,
     periods: [...unique.values()].sort((a, b) => compareText(a.from, b.from)),
   };
@@ -253,7 +271,7 @@ export async function changePeriods(
   const tenancies = (await loadAll(store, 'tenancy', TenancySchema)).records.filter(
     (t) => t.apartmentId === input.apartmentId,
   );
-  const moving = await recoveryMoves(store, input.apartmentId, impact, input.moves, tenancies);
+  const moving = await periodMoves(store, input.apartmentId, impact, input.moves, tenancies);
   if (moving.status === 'refused') return refuse(moving.reason);
   const { moved } = moving;
   changes.push(...moving.changes);
@@ -288,11 +306,12 @@ export async function changePeriods(
 
 /**
  * The recoveries of `moves` written with their new period (R518), checked against `impact` and
- * the stays after the change (R550: a stay write moves them too): `moved` are the
- * `tenantRecovery/<id>` that no longer block. Refused on an unknown recovery or period, or a
- * tenant absent from the new period (`calcConguaglio` would refuse it).
+ * the stays after the change (R550: a stay write moves them too), and the closings of
+ * `impact.relabels` renamed (R554): `moved` are the `<kind>/<id>` that no longer block. A lost
+ * recovery of a renamed closing goes with it unless `moves` says otherwise. Refused on an unknown
+ * recovery or period, or a tenant absent from the new period (`calcConguaglio` would refuse it).
  */
-export async function recoveryMoves(
+export async function periodMoves(
   store: Store,
   apartmentId: string,
   impact: PeriodChangeImpact,
@@ -310,9 +329,42 @@ export async function recoveryMoves(
     ({ status: 'refused', reason }) as const;
   const moved = new Set<string>();
   const changes: { path: string; before: unknown; after: unknown }[] = [];
-  if (moves === undefined || moves.length === 0) return { status: 'ok', moved, changes };
+  const all = await loadAll(store, 'periodClose', PeriodCloseSchema, { includeDeleted: true });
+  for (const r of impact.relabels) {
+    const before = all.records.find((c) => c.id === r.closeId && c.deleted !== true);
+    const id = periodCloseId(apartmentId, r.to);
+    const target = all.records.find((c) => c.id === id);
+    // A live closing already under the new label: it stays a refusal.
+    if (before === undefined || (target !== undefined && target.deleted !== true)) continue;
+    changes.push(
+      {
+        path: recordPath('periodClose', id),
+        before: target,
+        after: PeriodCloseSchema.parse({
+          ...before,
+          id,
+          periodLabel: r.to,
+          rev: (target?.rev ?? 0) + 1,
+        }),
+      },
+      {
+        path: recordPath('periodClose', before.id),
+        before,
+        after: { ...before, deleted: true, rev: before.rev + 1 },
+      },
+    );
+    moved.add(`periodClose/${before.id}`);
+  }
+  const carried = impact.recoveries.flatMap((r) => {
+    const to = impact.relabels.find((x) => x.from === r.periodLabel)?.to;
+    return r.lost && to !== undefined && !(moves ?? []).some((m) => m.recoveryId === r.id)
+      ? [{ recoveryId: r.id, periodLabel: to }]
+      : [];
+  });
+  const every = [...(moves ?? []), ...carried];
+  if (every.length === 0) return { status: 'ok', moved, changes };
   const recoveries = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
-  for (const move of moves) {
+  for (const move of every) {
     const before = recoveries.find(
       (r) => r.id === move.recoveryId && r.apartmentId === apartmentId,
     );

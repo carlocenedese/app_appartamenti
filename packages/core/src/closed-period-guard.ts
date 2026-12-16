@@ -106,7 +106,10 @@ type Json = Record<string, unknown>;
 type Change = { path: string; before?: unknown; after?: unknown };
 type Close = { apartmentId: string; periodLabel: string; from: string; to: string } & Partial<
   Pick<PeriodClose, 'closedAt' | 'inputs' | 'engineVersion'>
->;
+> & {
+    /** R554: the label the same changes rename the closing to (same months): the same period. */
+    alias?: string;
+  };
 type Span = { from: YearMonth; to: YearMonth };
 
 /** The kinds a closed period guards, in the order `periodInputs` reads them. */
@@ -401,17 +404,11 @@ async function viewIn(
       const own =
         value.periodLabel === undefined
           ? value.date !== undefined && (await home(str(value.date).slice(0, 7)))
-          : value.periodLabel === close.periodLabel;
+          : value.periodLabel === close.periodLabel || value.periodLabel === close.alias;
       if (!own) break;
       view = {
-        ...pick(value, [
-          'instalmentId',
-          'transactionId',
-          'amount',
-          'shares',
-          'periodLabel',
-          'date',
-        ]),
+        ...pick(value, ['instalmentId', 'transactionId', 'amount', 'shares', 'date']),
+        ...(value.periodLabel === undefined ? {} : { periodLabel: close.periodLabel }),
         // Only `non-recuperabile` changes the settlement.
         lost: value.status === 'non-recuperabile',
       };
@@ -554,8 +551,27 @@ export async function refuseClosedPeriodChanges(
 ): Promise<void> {
   const guarded = changes.filter((c) => GUARDED.includes(kindOf(c.path) ?? ''));
   if (guarded.length === 0) return;
-  const { closes, blocking } = await guardedCloses(store, forked);
-  if (closes.length === 0 && blocking.length === 0) return;
+  const { closes: found, blocking } = await guardedCloses(store, forked);
+  if (found.length === 0 && blocking.length === 0) return;
+  // R554: a closing renamed by the same changes (deleted here, live under another label there).
+  const closes = found.map((close) => {
+    const path = `_app/dati/periodClose/chiusura-${close.apartmentId}-${close.periodLabel}.json`;
+    const gone = changes.some((c) => c.path === path && !isLive(c.after));
+    const renamed = changes
+      .map((c) => (kindOf(c.path) === 'periodClose' ? PeriodCloseSchema.safeParse(c.after) : null))
+      .find(
+        (p) =>
+          p?.success === true &&
+          isLive(p.data) &&
+          p.data.apartmentId === close.apartmentId &&
+          p.data.from === close.from &&
+          p.data.to === close.to &&
+          p.data.periodLabel !== close.periodLabel,
+      );
+    return gone && renamed?.success === true
+      ? { ...close, alias: renamed.data.periodLabel }
+      : close;
+  });
   const ctx = new Context(store);
   for (const change of guarded) {
     const kind = kindOf(change.path) ?? '';

@@ -999,6 +999,8 @@ export interface PeriodChange {
   }[];
   /** Reopened closings of a period that goes: they keep it, so they stop the change. */
   closings: { periodLabel: string; href: string }[];
+  /** R554: closings renamed with the change, same months: «La chiusura di «X» diventa «Y»». */
+  relabels?: { from: string; to: string }[];
   /** Files made for the old periods, and year folders of the bills: they stay where they are. */
   files: string[];
 }
@@ -1043,15 +1045,18 @@ export async function periodChange(
       choices: impact.periods.map((p) => p.label).filter((label) => label !== r.periodLabel),
     };
   });
-  const closings = impact.closings.map((c) => ({
-    periodLabel: c.periodLabel,
-    href: routeHash({
-      page: 'appartamento',
-      apartmentId,
-      tab: 'conguaglio',
-      period: c.periodLabel,
-    }),
-  }));
+  const relabels = impact.relabels.map(({ from, to }) => ({ from, to }));
+  const closings = impact.closings
+    .filter((c) => !impact.relabels.some((r) => r.closeId === c.id))
+    .map((c) => ({
+      periodLabel: c.periodLabel,
+      href: routeHash({
+        page: 'appartamento',
+        apartmentId,
+        tab: 'conguaglio',
+        period: c.periodLabel,
+      }),
+    }));
   const files: string[] = [];
   const before = contractPeriods(
     await liveContracts(store, apartmentId),
@@ -1065,11 +1070,19 @@ export async function periodChange(
     const owners = ownersFilePath(apartment, period);
     if ((await store.newFileProblem(owners)) === 'file-exists') files.push(owners);
   }
-  if (recoveries.length === 0 && closings.length === 0 && files.length === 0) return undefined;
+  if (
+    recoveries.length === 0 &&
+    closings.length === 0 &&
+    relabels.length === 0 &&
+    files.length === 0
+  ) {
+    return undefined;
+  }
   return {
     blocking: closings.length > 0,
     recoveries,
     closings,
+    ...(relabels.length === 0 ? {} : { relabels }),
     files,
   };
 }

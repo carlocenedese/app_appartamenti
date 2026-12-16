@@ -1029,6 +1029,9 @@ function periodChangeBox(
     li.append(a);
     items.push(li);
   }
+  for (const r of change.relabels ?? []) {
+    items.push(el('li', '', `La chiusura di «${r.from}» diventa «${r.to}»: stessi mesi.`));
+  }
   if (change.files.length > 0) {
     items.push(
       el('li', '', `Restano dove sono, non vengono spostati: ${change.files.join(', ')}.`),

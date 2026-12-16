@@ -1066,6 +1066,20 @@ export function reopenPeriod(
   );
 }
 
+/** R554: `change` makes the closing `back` live under another label, same months and snapshot. */
+function renamedTo(back: PeriodClose, change: { path: string; after?: unknown }): boolean {
+  const other = PeriodCloseSchema.safeParse(change.after);
+  return (
+    other.success &&
+    isLiveClose(other.data) &&
+    other.data.id !== back.id &&
+    other.data.apartmentId === back.apartmentId &&
+    other.data.from === back.from &&
+    other.data.to === back.to &&
+    JSON.stringify(other.data.snapshot) === JSON.stringify(back.snapshot)
+  );
+}
+
 /**
  * Finding 9: an undo that would close a period without a new snapshot is refused in the core,
  * whoever calls `undoOperation`: undoing a closing (`closing-changed`) or a reopening
@@ -1090,6 +1104,9 @@ export async function refuseClosingUndo(
       // Already closed now (the undo of a mark, sent or settled): nothing closes again.
       const now = PeriodCloseSchema.safeParse(await store.readJson(change.path));
       if (now.success && isLiveClose(now.data)) continue;
+      // R554: the undo of a rename gives back the label of a closing live now under the other,
+      // same months and snapshot; its label does not exist yet before the undo.
+      if (operation.changes.some((c) => renamedTo(back.data, c))) continue;
       const query = { apartmentId: back.data.apartmentId, periodLabel: back.data.periodLabel };
       const calc = await computed(store, query);
       if (calc.status === 'refused') {

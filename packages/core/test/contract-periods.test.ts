@@ -6,6 +6,7 @@ import {
   BillSchema,
   ClosedPeriodError,
   ContractSchema,
+  PeriodCloseSchema,
   TenancySchema,
   TenantRecoverySchema,
   buildConguaglioWorkbook,
@@ -19,6 +20,7 @@ import {
   loadDashboard,
   loadExcelInput,
   loadPeriodClosing,
+  readJournal,
   recordPath,
   reopenPeriod,
   saveContract,
@@ -396,7 +398,7 @@ describe('closing a part (R550)', () => {
       recordIds: ['periodClose/chiusura-apt-2026-27, fino a marzo'],
     };
     expect(await longer()).toMatchObject(refused);
-    // A reopened closing keeps its label (R515): still refused (a question for user1).
+    // A reopened closing keeps its label (R515): a merge is still refused (R554 limit).
     await reopenPeriod(
       store,
       { ...PART_ONE, on: isoDate('2027-05-01'), reason: 'Prova' },
@@ -440,12 +442,70 @@ describe('closing a part (R550)', () => {
     expect(await renew()).toMatchObject({ status: 'saved' });
   });
 
-  it('a tenant leaves at the change: a new contract cannot split a closed lease year', async () => {
-    const { renew, reopen } = await closedBeforeRenewal(true);
-    expect(await renew()).toMatchObject(inUse);
-    // Reopened, the closing still keeps its label (R515): a question for user1.
+  it('a tenant leaves at the change: the closing becomes the part of its months (R554)', async () => {
+    const { store, renew } = await closedBeforeRenewal(true);
+    expect(await renew()).toMatchObject({ status: 'saved' });
+    const all = (await loadAll(store, 'periodClose', PeriodCloseSchema, { includeDeleted: true }))
+      .records;
+    expect(all.map((c) => [c.periodLabel, c.from, c.to, c.deleted === true])).toEqual([
+      ['2026-27', '2026-10', '2027-03', true],
+      ['2026-27, fino a marzo', '2026-10', '2027-03', false],
+    ]);
+    expect(await loadPeriodClosing(store, PART_ONE, isoDate('2027-10-01'))).toMatchObject({
+      status: 'closed',
+      changed: false,
+      dataChanged: false,
+    });
+  });
+
+  it('a stay that splits off exactly a reopened closing renames it (R554)', async () => {
+    // Reopened, the lease year is lengthened by the renewal (R550); the stay ends at March.
+    const { store, renew, reopen } = await closedBeforeRenewal(false);
     await reopen();
-    expect(await renew()).toMatchObject(inUse);
+    expect(await renew()).toMatchObject({ status: 'saved' });
+    const [stay] = (await loadAll(store, 'tenancy', TenancySchema)).records;
+    if (stay === undefined) throw new Error('no stay');
+    const saved = await endTenancy(
+      store,
+      { tenancyId: stay.id, lastMonth: yearMonth('2027-03') },
+      'p1',
+      later,
+      ids('e'),
+    );
+    expect(saved).toMatchObject({ status: 'saved' });
+    const live = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records;
+    expect(live.map((c) => [c.periodLabel, c.reopened !== undefined])).toEqual([
+      ['2026-27, fino a marzo', true],
+    ]);
+    if (saved.status !== 'saved') throw new Error(saved.status);
+    expect(await undoBlockedBy(store, saved.operationId)).toEqual([]);
+  });
+
+  it('a split that cuts inside the closed months is refused, reopened too', async () => {
+    // The whole lease year 2026-27 closed with both contracts; an exit at March cuts it.
+    const store = await twoContracts(false);
+    expect((await closePeriod(store, YEAR, 'p1', clock, ids('c'))).status).toBe('closed');
+    const [stay] = (await loadAll(store, 'tenancy', TenancySchema)).records;
+    if (stay === undefined) throw new Error('no stay');
+    const exit = () =>
+      endTenancy(
+        store,
+        { tenancyId: stay.id, lastMonth: yearMonth('2027-03') },
+        'p1',
+        later,
+        ids('e'),
+      );
+    const operations = (await readJournal(store)).operations.length;
+    expect(await exit()).toMatchObject({ status: 'refused', reason: 'period-in-use' });
+    await reopenPeriod(
+      store,
+      { ...YEAR, on: isoDate('2027-10-05'), reason: 'Prova' },
+      'p1',
+      later,
+      ids('r'),
+    );
+    expect(await exit()).toMatchObject({ status: 'refused', reason: 'period-in-use' });
+    expect((await readJournal(store)).operations).toHaveLength(operations + 1);
   });
 
   it('one contract: lengthening it past a closed, cut last period is refused too', async () => {
