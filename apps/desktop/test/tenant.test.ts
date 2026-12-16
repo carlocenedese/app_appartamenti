@@ -398,7 +398,7 @@ describe('renderTenant', () => {
     const title = outlet.querySelector('.tenant-months .title-info');
     expect(title?.querySelector('h2')?.textContent).toBe('Mesi di Anna V.');
     expect(title?.querySelector('.info-button')?.getAttribute('aria-label')).toBe(
-      'Legenda degli stati',
+      'Legenda dei mesi',
     );
     const legend = [...(title?.querySelectorAll('#tenant-months-legend .legend-item') ?? [])];
     expect(legend.map((li) => li.textContent)).toEqual([

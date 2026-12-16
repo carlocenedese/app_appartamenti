@@ -1,7 +1,8 @@
 /**
  * «Affitti e pagamenti» of an apartment (Figma 06, plan 36): the box with the amounts up to
  * today, then «Gli inquilini sono in regola?» with a month for each column. The legends are in
- * the «i» of the titles «Caparra» and of the first month, opened by a click on a sign too (R548).
+ * the «i» of «Caparra» and of the title of the table (the months), opened by the hover of their
+ * column titles and by a click on a sign too (R548).
  * A view over `rentGrid`: it formats, it computes nothing.
  * Left out until the core has them: reminder, the transfer to check (plan 36).
  */
@@ -76,32 +77,49 @@ function monthHead(month: YearMonth): HTMLElement {
   return th;
 }
 
-/** The «i» of a legend in a title, opened by the hover of `titles` too (R548). */
-const legendTip = (id: string, states: readonly Signed[], titles: readonly HTMLElement[]) =>
-  infoTip('Legenda degli stati', id, legendItems(legendOf(states)), 'left', undefined, titles);
+/** The «i» of a legend, opened by the hover of `titles` too (R548). */
+const legendTip = (
+  label: string,
+  id: string,
+  states: readonly Signed[],
+  side: 'left' | 'below',
+  titles: readonly HTMLElement[],
+) => infoTip(label, id, legendItems(legendOf(states)), side, undefined, titles);
 
-function table(grid: RentGrid): HTMLElement {
+/** The grid, and the «i» of the legend of its months, for the title above it. */
+function table(grid: RentGrid): { node: HTMLElement; monthsLegend: HTMLElement } {
   const head = el('tr');
   const th = (label: string, className = ''): HTMLElement => {
     const cell = el('th', className, label);
     cell.scope = 'col';
     return cell;
   };
-  // R548 (user1, 16 Dec 2026): the legends on the titles, not in view under the table. One «i»
-  // for the months, in the first: twelve would crowd the narrow columns; any month title opens it.
+  // R548 (user1, 16 Dec 2026): the legends on the titles, not in view under the table. The «i»
+  // of the months goes beside the title of the table: in a month header of 34 px it does not fit,
+  // and twelve would crowd the row; the hover of any month title opens it.
   const deposits = th('Caparra');
   deposits.append(
-    legendTip('rent-deposit-legend', [DEPOSIT_PAPERS, ...Object.values(DEPOSIT_SIGNS)], [deposits]),
+    legendTip(
+      'Legenda della caparra',
+      'rent-deposit-legend',
+      [DEPOSIT_PAPERS, ...Object.values(DEPOSIT_SIGNS)],
+      'left',
+      [deposits],
+    ),
   );
   const monthHeads = grid.months.map(monthHead);
-  monthHeads[0]?.append(
-    legendTip('rent-months-legend', [...Object.values(MONTH_SIGNS), ['dash', NOT_DUE]], monthHeads),
+  const monthsLegend = legendTip(
+    'Legenda dei mesi',
+    'rent-months-legend',
+    [...Object.values(MONTH_SIGNS), ['dash', NOT_DUE]],
+    'below',
+    monthHeads,
   );
   head.append(th('Inquilino'), deposits, ...monthHeads, th('Incassato', 'num'));
-  const infoOf = (cell: HTMLElement | undefined) =>
-    cell?.querySelector<HTMLElement>('.info-button') ?? undefined;
+  const infoOf = (node: HTMLElement) =>
+    node.querySelector<HTMLElement>('.info-button') ?? undefined;
   const depositInfo = infoOf(deposits);
-  const monthsInfo = infoOf(monthHeads[0]);
+  const monthsInfo = infoOf(monthsLegend);
 
   const body = el('tbody');
   for (const row of grid.rows) {
@@ -178,7 +196,7 @@ function table(grid: RentGrid): HTMLElement {
   wrap.setAttribute('role', 'region');
   wrap.setAttribute('aria-label', 'Mesi degli affitti');
   wrap.append(t);
-  return wrap;
+  return { node: wrap, monthsLegend };
 }
 
 /** Draws the tab into `outlet`, replacing what was there. */
@@ -220,10 +238,13 @@ export function renderRent(outlet: HTMLElement, state: RentState): void {
   const way = state.payments === undefined ? undefined : registerButton(state.payments);
   const actions = el('div');
   if (way !== undefined) actions.append(way.open);
+  const { node, monthsLegend } = table(grid);
+  const heading = el('div', 'title-info');
+  heading.append(title, monthsLegend);
   outlet.replaceChildren(
     period,
     box(grid),
-    title,
+    heading,
     ...(grid.regular.of === 0
       ? []
       : [
@@ -233,7 +254,7 @@ export function renderRent(outlet: HTMLElement, state: RentState): void {
             `${String(grid.regular.n)} su ${String(grid.regular.of)} in regola: ogni mese fino a oggi pagato per intero.`,
           ),
         ]),
-    table(grid),
+    node,
     ...(way === undefined ? [] : [actions, way.slot]),
   );
 }

@@ -155,11 +155,20 @@ describe('renderRent', () => {
       ['sign sign-todo', 'Da verificare'],
       ['dash', '— Non ancora dovuto'],
     ]);
-    // The «i» of «Caparra» in its header; the one of the months in the first month only.
+    // The «i» of «Caparra» in its header; the one of the months beside the title of the table,
+    // which a month header of 34 px has no room for.
     const heads = [...outlet.querySelectorAll('thead th')];
     expect(heads[1]?.querySelector('#rent-deposit-legend')).not.toBeNull();
-    expect(heads[2]?.querySelector('#rent-months-legend')).not.toBeNull();
-    expect(outlet.querySelectorAll('thead .info-button')).toHaveLength(2);
+    expect(outlet.querySelectorAll('thead .info-button')).toHaveLength(1);
+    const title = outlet.querySelector('.title-info');
+    expect(title?.querySelector('h2')?.textContent).toBe('Gli inquilini sono in regola?');
+    expect(title?.querySelector('#rent-months-legend')).not.toBeNull();
+    expect(
+      [...outlet.querySelectorAll('.info-button')].map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Legenda dei mesi', 'Legenda della caparra']);
+    // The hover of any month title opens it.
+    heads[7]?.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(title?.querySelector('.legend-host')?.classList.contains('legend-open')).toBe(true);
   });
 
   it('a click on a sign of the body opens the legend of its column (R548)', () => {

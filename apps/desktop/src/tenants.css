@@ -96,3 +96,8 @@
   flex: 1;
   color: var(--testo-secondario);
 }
+
+/* R548: the sign of a deposit paid, before its amount. */
+.tenants-table .list-title-plain > .sign {
+  margin-right: var(--spazio-6);
+}

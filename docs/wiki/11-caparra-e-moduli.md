@@ -4,6 +4,10 @@
 
 Qui trovi il prospetto di restituzione della caparra quando un inquilino esce, e i moduli (promessa, subentro, disdetta, contratto…) che Robin prepara dai tuoi modelli Word.
 
+## La caparra ricevuta
+
+La caparra di un inquilino si registra in due modi: confermando il bonifico in «Da rivedere», oppure, se non passa dal conto, con «Registra un pagamento» e «Cosa: Caparra» (vedi [Riconciliazione](06-riconciliazione.md)). Una sola per inquilino. Nella colonna **Caparra** di «Affitti e pagamenti» e dell'elenco degli inquilini la caparra versata ha il segno verde vuoto (**Caparra versata**); diventa verde pieno (**Caparra versata, documenti a posto**) quando nella cartella dell'inquilino ci sono il modulo caparra e la sua copia firmata (o «Firmato ricevuto»). Se la cartella non c'è o non si legge, resta il segno vuoto.
+
 ## Il prospetto della caparra
 
 Quando serve: un inquilino esce e vuoi sapere quanto restituirgli o quanto chiedergli.

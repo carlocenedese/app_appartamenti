@@ -456,7 +456,7 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
   head.append(
     title,
     infoTip(
-      'Legenda degli stati',
+      'Legenda dei mesi',
       'tenant-months-legend',
       legendItems(
         legendOf([

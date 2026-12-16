@@ -174,10 +174,12 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
     dash.setAttribute('aria-hidden', 'true');
     deposit.append(dash, el('span', 'list-detail', 'trattenuta'));
   } else {
-    // R548: a deposit paid has its sign, full with its documents in order (as in «Affitti»).
-    if (d.state === 'versata') deposit.append(signOf(d.papers === true ? DEPOSIT_PAPERS : PAID));
+    const amount = el('span', 'list-title-plain', nbsp(formatEuro(d.amount)));
+    // R548: a deposit paid has its sign before the amount, full with its documents in order (as
+    // in «Affitti»).
+    if (d.state === 'versata') amount.prepend(signOf(d.papers === true ? DEPOSIT_PAPERS : PAID));
     deposit.append(
-      el('span', 'list-title-plain', nbsp(formatEuro(d.amount))),
+      amount,
       el(
         'span',
         'list-detail',
