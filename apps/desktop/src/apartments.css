@@ -520,6 +520,6 @@
   color: var(--testo-secondario);
 }
 .new-room-close {
+  grid-column: 1 / -1;
   justify-self: start;
-  align-self: end;
 }
