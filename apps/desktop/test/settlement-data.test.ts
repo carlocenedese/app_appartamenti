@@ -1172,6 +1172,44 @@ describe('loadSettlementData', () => {
     expect(rowOf(view, 't1').settle).toBeUndefined();
   });
 
+  it('R554: who stays across months without a contract does not leave with the deposit', async () => {
+    // Uno's contract ends in September 2026 and a new one starts in December: Uno stays.
+    const contract = (id: string, start: string, end: string) =>
+      put('contract', { id, apartmentId: 'a1', type: '1+1', start, end, settlement: 'annuale' });
+    contract('c1', '2025-10', '2026-09');
+    contract('c2', '2026-12', '2030-11');
+    put('tenancy', {
+      id: 'n1',
+      apartmentId: 'a1',
+      tenantId: 't1',
+      from: '2025-10',
+      to: '2026-09',
+      monthlyRent: 40000,
+      monthlyForfait: 1000,
+    });
+    put('tenancy', {
+      id: 'n3',
+      apartmentId: 'a1',
+      tenantId: 't1',
+      from: '2026-12',
+      monthlyRent: 40000,
+      monthlyForfait: 1000,
+    });
+    // Uno paid more than due: money to get back, not with the deposit.
+    put('payment', {
+      id: 'pc-uno',
+      apartmentId: 'a1',
+      tenantId: 't1',
+      date: '2026-10-05',
+      amount: 100000,
+      confirmed: true,
+      kind: 'conguaglio',
+      forMonth: '2026-09',
+      source: 'manual',
+    });
+    expect(rowOf((await load('2025-26')).view, 't1').state).toBe('versato-in-piu');
+  });
+
   it('offers who leaves with a credit only once the deposit is given back (D2, R428 (6))', async () => {
     await closePeriod(
       store,

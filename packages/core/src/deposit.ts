@@ -28,7 +28,7 @@ import {
   TenancySchema,
   TenantRecoverySchema,
 } from './model';
-import type { Bill, Payment, PeriodClose, Tenancy, TenantRecovery } from './model';
+import type { Bill, Contract, Payment, PeriodClose, Tenancy, TenantRecovery } from './model';
 import { cents } from './money';
 import type { Cents } from './money';
 import { addMonths, isoDate, lastDayOfMonth, monthsInPeriod } from './period';
@@ -167,17 +167,29 @@ export async function saveLegalRate(
 /**
  * The continuous stays of one tenant in one apartment (plan 17, R302): the live tenancies sorted by
  * `from`, joined when one starts the month after the other ends. The deposit follows the stay, not
- * the contract.
+ * the contract. R554: given the contracts, also joined when no live contract of the apartment
+ * covers a month between them (the apartment stood empty, no other tenancy came in between).
  */
 export function continuousStays(
   tenancies: readonly Tenancy[],
+  contracts?: readonly Contract[],
 ): { from: YearMonth; to?: YearMonth }[] {
   const stays: { from: YearMonth; to?: YearMonth }[] = [];
+  // No contract covers a month after `to` and before `t.from`.
+  const emptyGap = (to: YearMonth, t: Tenancy) =>
+    contracts !== undefined &&
+    !contracts.some(
+      (c) =>
+        c.deleted !== true && c.apartmentId === t.apartmentId && c.start < t.from && c.end > to,
+    );
   for (const t of [...tenancies]
     .filter((t) => t.deleted !== true)
     .sort((a, b) => compareText(a.from, b.from))) {
     const last = stays.at(-1);
-    if (last !== undefined && (last.to === undefined || addMonths(last.to, 1) >= t.from)) {
+    if (
+      last !== undefined &&
+      (last.to === undefined || addMonths(last.to, 1) >= t.from || emptyGap(last.to, t))
+    ) {
       if (last.to !== undefined && (t.to === undefined || t.to > last.to)) {
         if (t.to === undefined) delete last.to;
         else last.to = t.to;
@@ -319,10 +331,8 @@ async function depositReturn(
   // running is no exit yet).
   const written = (await loadAll(store, 'tenancy', TenancySchema)).records;
   const now = input.today?.slice(0, 7);
-  const tenancies = withContractEnds(
-    written,
-    (await loadAll(store, 'contract', ContractSchema)).records,
-  )
+  const contracts = (await loadAll(store, 'contract', ContractSchema)).records;
+  const tenancies = withContractEnds(written, contracts)
     .map((t, i) =>
       written[i]?.to === undefined && t.to !== undefined && (now === undefined || t.to >= now)
         ? (written[i] as Tenancy)
@@ -336,7 +346,10 @@ async function depositReturn(
   if (check === undefined || check.paid === 0) return refuse('no-deposit');
   out.check = check;
   const held = cents(whole ? check.paid : check.paid - check.returned);
-  const stays = continuousStays(tenancies.filter((t) => t.tenantId === input.tenantId));
+  const stays = continuousStays(
+    tenancies.filter((t) => t.tenantId === input.tenantId),
+    contracts,
+  );
   const stay = stays.at(-1);
 
   const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
@@ -347,9 +360,7 @@ async function depositReturn(
     apartment === undefined
       ? []
       : contractPeriods(
-          (await loadAll(store, 'contract', ContractSchema)).records.filter(
-            (c) => c.apartmentId === input.apartmentId,
-          ),
+          contracts.filter((c) => c.apartmentId === input.apartmentId),
           apartment.annualitaStart,
           written,
           { skipUnreadable: true },

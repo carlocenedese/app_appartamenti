@@ -542,6 +542,36 @@ describe('tenantsView', () => {
     ]);
   });
 
+  it('R554: who stays across months without a contract is not leaving; with a contract between, as before', () => {
+    // The old contract ends with the lease year 2026-27, the new one starts in December 2027.
+    const old = contract({ end: '2027-09', tenancyIds: ['n1', 'n3'] });
+    const renewed = contract({ id: 'c2', start: '2027-12', end: '2031-11', tenancyIds: ['n2'] });
+    const view = (contracts: Contract[], today: string) =>
+      make({
+        tenancies: [
+          stay('n1', 't1', '2025-10', { to: '2027-09' }),
+          stay('n2', 't1', '2027-12'),
+          stay('n3', 't2', '2025-10', { room: 'camera 2' }),
+        ],
+        contracts,
+        payments: [pay('p1', 't1', 80000), pay('p2', 't2', 80000)],
+        today,
+      }).rows.map((r) => [r.tenantId, r.situation, r.deposit.state]);
+    // October and November 2027 without a contract: t1 stays, in the gap and after.
+    for (const today of ['2027-10-10', '2028-01-10']) {
+      expect(view([old, renewed], today)).toEqual([
+        ['t1', 'normale', 'versata'],
+        ['t2', 'uscito', 'da-restituire'],
+      ]);
+    }
+    // Another contract in the gap: t1 left at the end of September, as before.
+    const between = contract({ id: 'c3', start: '2027-10', end: '2027-11', tenancyIds: [] });
+    expect(view([old, between, renewed], '2027-10-10')).toEqual([
+      ['t1', 'uscito', 'da-restituire'],
+      ['t2', 'uscito', 'da-restituire'],
+    ]);
+  });
+
   it('reads only this apartment and live records', () => {
     const { rows } = make({
       tenancies: [

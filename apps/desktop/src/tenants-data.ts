@@ -182,11 +182,12 @@ export function tenantsView(input: {
   const rows: TenantLine[] = [];
   for (const tenantId of new Set(live.map((t) => t.tenantId))) {
     const mine = (list: Tenancy[]) => list.filter((t) => t.tenantId === tenantId);
-    const stay = continuousStays(mine(shown))
+    // R554: a stay goes on across months when the apartment had no contract.
+    const stay = continuousStays(mine(shown), contracts)
       .filter((s) => touches(s, period))
       .at(-1);
     if (stay === undefined) continue;
-    const exit = continuousStays(mine(exits)).find((s) => s.from === stay.from);
+    const exit = continuousStays(mine(exits), contracts).find((s) => s.from === stay.from);
     const leaves = exit?.to !== undefined && exit.to >= period.from && exit.to <= period.to;
     const first = mine(live).find((t) => t.from === stay.from);
     const latest = mine(shown)
