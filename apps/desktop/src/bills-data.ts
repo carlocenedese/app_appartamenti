@@ -77,6 +77,8 @@ export interface BillRow {
   crossing?: { inPeriod?: Cents };
   /** Review M2: the closed period that counted it; read only until that is reopened. */
   locked?: string;
+  /** R547: a bill counted as marked paid by hand (no debit matched to it), with its note. */
+  byHand?: { date: ISODate; note?: string };
 }
 
 export interface BillsList {
@@ -176,6 +178,11 @@ export function billsList(input: ConguaglioInput, result: ConguaglioResult): Bil
           ? { document: { path: pdf.filed, fileHash: pdf.fileHash } }
           : {}),
       ...(outside ? { crossing: share === undefined ? {} : { inPeriod: share } } : {}),
+      ...(bill.paidByHand !== undefined &&
+      counted.has(key('bill', bill.id)) &&
+      !debited.has(key('bill', bill.id))
+        ? { byHand: bill.paidByHand }
+        : {}),
     };
   };
   const instalmentRow = (i: Instalment): BillRow => ({

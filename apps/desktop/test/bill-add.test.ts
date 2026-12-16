@@ -1,6 +1,6 @@
 // Plan 87: «Aggiungi bolletta» and «Collega il PDF» in «Bollette».
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Cents, YearMonth } from '@bollette/core';
+import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import { billsAdd } from '../src/bill-add';
 import type { BillAddActions } from '../src/bill-add';
 import { renderBills } from '../src/bills';
@@ -246,5 +246,103 @@ describe('«Collega il PDF»', () => {
     expect(actions.link).toHaveBeenCalledWith('b1', pdf);
     expect(actions.toast).toHaveBeenCalledWith('PDF collegato alla bolletta.');
     expect(actions.reload).toHaveBeenCalled();
+  });
+});
+
+describe('«Segna pagata» on a bill (R547)', () => {
+  const rows = (): BillsList => ({
+    ...list(),
+    rows: [
+      row({ id: 'b1', dueDate: '2026-12-10' as ISODate }),
+      row({ id: 'b2', supplier: 'Gas', state: 'unchecked', dueDate: '2026-11-05' as ISODate }),
+      row({ id: 'b3', supplier: 'Rete', state: 'check' }),
+      row({ id: 'b4', supplier: 'Pagata', state: 'paid' }),
+      row({ id: 'b5', supplier: 'Chiusa', locked: '2025-26' }),
+      row({ id: 'b6', supplier: 'Fuori', state: 'excluded' }),
+      row({ id: 'b7', supplier: 'Diversa', state: 'different' }),
+      row({
+        id: 'i1',
+        itemType: 'instalment',
+        category: 'tari',
+        instalment: { index: 1, count: 3, esercizio: '2026' },
+      }),
+    ],
+  });
+  const draw = () =>
+    renderBills(
+      outlet,
+      { kind: 'ready', list: rows(), annual: true },
+      undefined,
+      undefined,
+      undefined,
+      billsAdd(actions),
+    );
+  const marks = () => [
+    ...outlet.querySelectorAll<HTMLButtonElement>('button[aria-label^="Segna pagata"]'),
+  ];
+  const paid = vi.fn(() =>
+    Promise.resolve({
+      ok: true as const,
+      text: 'Bolletta segnata pagata a mano. Si annulla da Notifiche.',
+    }),
+  );
+
+  it('is offered only on a bill waiting, to verify or to check, not locked', () => {
+    draw();
+    expect(buttons('Segna pagata')).toHaveLength(0);
+    Object.assign(actions, { paid, today: '2026-11-20' });
+    draw();
+    expect(
+      [...outlet.querySelectorAll('button[aria-label^="Segna pagata"]')].map((b) =>
+        b.getAttribute('aria-label'),
+      ),
+    ).toEqual(['Segna pagata: Fornitore Luce', 'Segna pagata: Gas', 'Segna pagata: Rete']);
+  });
+
+  it('proposes the due date, never a day after today, and sends date and note', async () => {
+    Object.assign(actions, { paid, today: '2026-11-20' });
+    draw();
+    marks()[1]?.click();
+    const panel = outlet.querySelector('.bill-paid-panel');
+    expect(panel?.querySelector('h2')?.textContent).toBe('Segna pagata · Gas');
+    expect(outlet.querySelector<HTMLInputElement>('#bolletta-pagata-data')?.value).toBe(
+      '05/11/2026',
+    );
+    // One panel at a time: another row replaces it.
+    marks()[0]?.click();
+    expect(outlet.querySelectorAll('.bill-paid-panel')).toHaveLength(1);
+    expect(outlet.querySelector('.bill-paid-panel h2')?.textContent).toBe(
+      'Segna pagata · Fornitore Luce',
+    );
+    // Due after today: today is proposed.
+    expect(outlet.querySelector<HTMLInputElement>('#bolletta-pagata-data')?.value).toBe(
+      '20/11/2026',
+    );
+    type('bolletta-pagata-data', '21/11/2026');
+    submit();
+    await flush();
+    expect(paid).not.toHaveBeenCalled();
+    expect(outlet.querySelector('#bolletta-pagata-data-errore')?.textContent).toBe(
+      'La data non può essere dopo oggi.',
+    );
+    type('bolletta-pagata-data', '18/11/2026');
+    type('bolletta-pagata-nota', ' In posta ');
+    submit();
+    await flush();
+    expect(paid).toHaveBeenCalledWith('b1', { date: '2026-11-18', note: 'In posta' });
+    expect(actions.toast).toHaveBeenCalledWith(
+      'Bolletta segnata pagata a mano. Si annulla da Notifiche.',
+    );
+    expect(actions.reload).toHaveBeenCalled();
+  });
+
+  it('sends no note when none is typed', async () => {
+    paid.mockClear();
+    Object.assign(actions, { paid, today: '2026-11-20' });
+    draw();
+    marks()[2]?.click();
+    submit();
+    await flush();
+    expect(paid).toHaveBeenCalledWith('b3', { date: '2026-11-20' });
   });
 });

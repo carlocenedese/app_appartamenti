@@ -78,7 +78,7 @@ import {
 } from './demo-data';
 import { renderBills } from './bills';
 import { billsAdd, pickAndLink } from './bill-add';
-import { addBill, linkPdf } from './bill-add-data';
+import { addBill, linkPdf, markBillPaid } from './bill-add-data';
 import { inboxToOpen } from './bills-folder-data';
 import type { BillsState } from './bills';
 import { loadBillsData, loadChosenBills, outOfPeriods } from './bills-data';
@@ -1542,6 +1542,7 @@ export async function showShellDemo(
       io === undefined || opener === undefined || name === undefined
         ? Promise.resolve(undefined)
         : inboxToOpen(io.store, { name }).catch(() => undefined);
+    const today = now().today as ISODate;
     const draw = (state: BillsState): void => {
       void inbox.then((inboxPath) => {
         if (mine !== billsTurn || !outlet.isConnected) return;
@@ -1571,6 +1572,9 @@ export async function showShellDemo(
                     return outcome;
                   }),
                 link: (billId, pdf) => linkPdf(io, billId, pdf),
+                // R547: «Segna pagata» by hand on a bill without its debit.
+                paid: (billId, mark) => markBillPaid(io, billId, mark, today),
+                today,
                 ...(by === undefined
                   ? {}
                   : {

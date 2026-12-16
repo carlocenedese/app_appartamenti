@@ -15,6 +15,7 @@ import {
   holdsFile,
   linkBillFile,
   loadAll,
+  markBillPaid as markPaid,
   monthRangeLabel,
   registerBill,
   samePeriodBills,
@@ -246,6 +247,42 @@ export async function linkPdf(
     const failed = await copiedOrUndone(io, apartment, result, pdf, true);
     if (failed !== undefined) return failed;
     return { ok: true, text: 'PDF collegato alla bolletta.', undo: [result.operationId] };
+  } catch (error) {
+    return { ok: false, text: saveErrorMessage(error) };
+  }
+}
+
+/** R547: «Segna pagata» by hand on a bill, with an optional note; one operation `bill.paid`. */
+export async function markBillPaid(
+  io: SettlementIo,
+  billId: string,
+  mark: { date: ISODate; note?: string },
+  today: ISODate,
+): Promise<ActionOutcome> {
+  try {
+    const result = await markPaid(
+      io.store,
+      { billId, ...mark, today },
+      io.profileId,
+      io.clock,
+      io.newId,
+    );
+    if (result.status === 'saved') {
+      return {
+        ok: true,
+        text: 'Bolletta segnata pagata a mano. Si annulla da Notifiche.',
+        undo: [result.operationId],
+      };
+    }
+    return {
+      ok: false,
+      text: {
+        'inconsistent-store': BLOCKED,
+        'unknown-bill': 'Questa bolletta non c’è più.',
+        'already-paid': 'Questa bolletta risulta già pagata.',
+        'future-date': 'La data non può essere dopo oggi.',
+      }[result.reason],
+    };
   } catch (error) {
     return { ok: false, text: saveErrorMessage(error) };
   }

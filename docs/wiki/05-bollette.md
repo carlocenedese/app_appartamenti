@@ -84,6 +84,17 @@ Quando serve: hai scritto una bolletta a mano e ora hai il PDF.
 
 Cosa succede dopo: il messaggio è «PDF collegato alla bolletta.» con «Annulla», e la riga ha il pulsante «Documento». Una bolletta che ha già il PDF non si può ricollegare.
 
+## Segnare una bolletta pagata a mano
+
+Quando serve: hai pagato una bolletta ma l'addebito non è nell'estratto conto (per esempio l'hai pagata in posta). Segnata pagata, conta nel conguaglio per il suo importo finché non trovi l'addebito: da allora conta l'addebito.
+
+1. Nella scheda «Bollette» trova la riga della bolletta («In attesa di pagamento», «Da verificare» o «Da controllare») e premi «Segna pagata».
+2. Controlla la «Data del pagamento»: Robin propone la scadenza, o oggi se scade più avanti. Non può essere dopo oggi.
+3. Se vuoi, scrivi una «Nota».
+4. Premi «Segna pagata».
+
+Cosa succede dopo: il messaggio è «Bolletta segnata pagata a mano. Si annulla da Notifiche.»; la riga è «Pagata», nella colonna dell'addebito c'è «Pagata a mano il» e la data, e la nota è sotto il nome. Una bolletta contata da un periodo chiuso non si segna.
+
 ## Aprire il PDF di una bolletta
 
 Nella riga di una bolletta che ha il PDF c'è il pulsante «Documento»: apre il file con il programma del computer. Se il file è stato spostato o rinominato, Robin non lo trova.

@@ -83,6 +83,7 @@ export function billTitle(row: BillRow): string {
 
 /** The debit column: when it was debited (and how much, when different), else when it is due. */
 export function debitText(row: BillRow): string {
+  if (row.byHand !== undefined) return `Pagata a mano il ${day(row.byHand.date)}`;
   if (row.debitDates.length > 0) {
     const dates = row.debitDates.map(day).join(' e ');
     return row.debited === undefined
@@ -143,11 +144,21 @@ export const categoryIcon = (category: CostCategory): HTMLElement =>
 
 type OpenDocument = (document: FiledDocument) => void;
 
-/** Plan 87: the panel of «Aggiungi bolletta», and «Collega il PDF» of a bill without one. */
+/**
+ * Plan 87: the panel of «Aggiungi bolletta», and «Collega il PDF» of a bill without one; R547: the
+ * panel «Segna pagata» of a bill without its debit.
+ */
 export interface BillsAdd {
   panel: (onClose: () => void) => HTMLElement;
   link?: (row: Pick<BillRow, 'id'>) => void;
+  paid?: (row: BillRow, onClose: () => void) => HTMLElement;
 }
+
+/** R547: the states of a bill that may be marked paid by hand. */
+const UNPAID: readonly BillState[] = ['waiting', 'unchecked', 'check'];
+
+/** Opens a panel of a row above the table, in place of the one open (with what opened it). */
+type OpenPanel = (make: (onClose: () => void) => HTMLElement, opener: HTMLElement) => void;
 
 /** Plan 88: «a cavallo», with the share of this period when the core counts the bill. */
 export function crossingText(row: BillRow): string | undefined {
@@ -158,7 +169,12 @@ export function crossingText(row: BillRow): string | undefined {
     : `A cavallo: ${formatEuro(crossing.inPeriod)} in questo periodo`;
 }
 
-function rowOf(row: BillRow, openDocument?: OpenDocument, add?: BillsAdd): HTMLElement {
+function rowOf(
+  row: BillRow,
+  openDocument?: OpenDocument,
+  add?: BillsAdd,
+  open?: OpenPanel,
+): HTMLElement {
   const tr = el('tr');
   const what = el('td');
   const cell = el('span', 'bill-cell');
@@ -169,6 +185,8 @@ function rowOf(row: BillRow, openDocument?: OpenDocument, add?: BillsAdd): HTMLE
   );
   const crossing = crossingText(row);
   if (crossing !== undefined) text.append(el('span', 'list-detail bill-crossing', crossing));
+  const note = row.byHand?.note;
+  if (note !== undefined) text.append(el('span', 'list-detail bill-hand-note', note));
   const { document } = row;
   if (document !== undefined && openDocument !== undefined) {
     const show = button('Documento', () => openDocument(document));
@@ -183,6 +201,19 @@ function rowOf(row: BillRow, openDocument?: OpenDocument, add?: BillsAdd): HTMLE
     pick.setAttribute('aria-label', `Collega il PDF: ${billTitle(row)}`);
     // Plan 88 (answer 7), review M2: what a closing counted is read only until it is reopened.
     text.append(row.locked === undefined ? pick : lockedButton(pick, row.locked));
+  }
+  const paid = add?.paid;
+  if (
+    paid !== undefined &&
+    open !== undefined &&
+    row.itemType === 'bill' &&
+    row.locked === undefined &&
+    UNPAID.includes(row.state)
+  ) {
+    const mark = button('Segna pagata', () => open((onClose) => paid(row, onClose), mark));
+    mark.className = 'btn-link';
+    mark.setAttribute('aria-label', `Segna pagata: ${billTitle(row)}`);
+    text.append(mark);
   }
   cell.append(categoryIcon(row.category), text);
   what.append(cell);
@@ -227,11 +258,21 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   const empty = el('p', 'muted', 'Nessuna bolletta con questi filtri.');
   const table = el('table', 'table bills-table');
   const wrap = el('div', 'table-wrap');
+  const slot = el('div');
+  const open: OpenPanel = (make, opener) => {
+    const panel = make(() => {
+      panel.remove();
+      opener.focus();
+    });
+    panel.classList.add('bill-paid-panel');
+    slot.replaceChildren(panel);
+    panel.querySelector<HTMLElement>('h2')?.focus();
+  };
   const draw = (): void => {
     const rows = list.rows.filter(
       (r) => (category === '' || r.category === category) && (state === '' || r.state === state),
     );
-    body.replaceChildren(...rows.map((r) => rowOf(r, openDocument, add)));
+    body.replaceChildren(...rows.map((r) => rowOf(r, openDocument, add, open)));
     shown.textContent = count(rows.length);
     wrap.hidden = rows.length === 0;
     empty.hidden = rows.length > 0;
@@ -296,7 +337,7 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   table.append(thead, body);
   wrap.append(table);
   draw();
-  return [filters, wrap, empty];
+  return [filters, slot, wrap, empty];
 }
 
 /**

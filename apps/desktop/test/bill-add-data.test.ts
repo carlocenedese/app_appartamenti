@@ -10,7 +10,7 @@ import {
   readJournal,
   recordPath,
 } from '@bollette/core';
-import { addBill, linkPdf, samePeriodWarning } from '../src/bill-add-data';
+import { addBill, linkPdf, markBillPaid, samePeriodWarning } from '../src/bill-add-data';
 import type { ManualBill } from '../src/bill-add-data';
 import { recentOperations, undoAutomatic } from '../src/notifications';
 import { TauriStore } from '../src/tauri-store';
@@ -229,6 +229,41 @@ describe('«Annulla» in Notifiche', () => {
     expect(fs.files.has(`${ROOT}/${FOLDER}/${linked?.filePath ?? ''}`)).toBe(true);
     expect(await undoAutomatic(store, added?.id ?? '', who)).toBe('undone-bill');
     expect(await bills()).toEqual([]);
+  });
+});
+
+describe('«Segna pagata» by hand (R547)', () => {
+  it('marks the bill, says how to undo it, and Notifiche takes it back', async () => {
+    await addBill(io(), 'apt-1', fields);
+    const [bill] = await bills();
+    const id = bill?.id ?? '';
+    const today = isoDate('2026-12-08');
+    expect(await markBillPaid(io(), id, { date: isoDate('2026-12-09') }, today)).toEqual({
+      ok: false,
+      text: 'La data non può essere dopo oggi.',
+    });
+    const done = await markBillPaid(io(), id, { date: today, note: 'In posta' }, today);
+    expect(done).toEqual({
+      ok: true,
+      text: 'Bolletta segnata pagata a mano. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
+    });
+    expect((await bills())[0]?.paidByHand).toEqual({ date: today, note: 'In posta' });
+    expect((await markBillPaid(io(), id, { date: today }, today)).text).toBe(
+      'Questa bolletta risulta già pagata.',
+    );
+    expect((await markBillPaid(io(), 'nessuna', { date: today }, today)).text).toBe(
+      'Questa bolletta non c’è più.',
+    );
+    const [first] = await recentOperations(store);
+    expect([first?.summary, first?.undoable]).toEqual([
+      'Bolletta segnata pagata a mano: In posta',
+      true,
+    ]);
+    const who = { profileId: 'u-1', clock, newId };
+    if (!done.ok) throw new Error(done.text);
+    expect(await undoAutomatic(store, done.undo?.[0] ?? '', who)).toBe('undone-change');
+    expect((await bills())[0]?.paidByHand).toBeUndefined();
   });
 });
 

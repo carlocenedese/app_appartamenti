@@ -17,13 +17,18 @@ import {
   selectField,
   textInput,
 } from './payables';
-import { CATEGORY_LABELS, PERIOD_ORDER, parseDate } from './review-model';
+import { CATEGORY_LABELS, PERIOD_ORDER, parseDate, screenDate } from './review-model';
+import { billTitle } from './bills';
+import type { ISODate } from '@bollette/core';
 import type { ActionOutcome } from './settlement-data';
 import { el } from './view-util';
 
 export interface BillAddActions {
   add: (fields: ManualBill, pdf?: PickedPdf) => Promise<ActionOutcome>;
   link: (billId: string, pdf: PickedPdf) => Promise<ActionOutcome>;
+  /** R547: «Segna pagata» by hand, with `today` (the date cannot be after it). */
+  paid?: (billId: string, mark: { date: ISODate; note?: string }) => Promise<ActionOutcome>;
+  today?: ISODate;
   /** The system dialog: `null` when nothing was picked, `undefined` when it cannot be read. */
   pick?: () => Promise<PickedPdf | null | undefined>;
   toast: Toast;
@@ -221,11 +226,43 @@ export function pickAndLink(
   };
 }
 
-/** What «Bollette» needs: the panel, and «Collega il PDF» when a PDF can be picked. */
+/** R547: «Segna pagata» of a bill: the day (the due date, never after today) and a note. */
+function paidPanel(
+  actions: BillAddActions,
+  paid: NonNullable<BillAddActions['paid']>,
+  today: ISODate,
+  row: BillRow,
+  onClose: () => void,
+): HTMLElement {
+  const proposed = row.dueDate !== undefined && row.dueDate <= today ? row.dueDate : today;
+  const on = dateField('bolletta-pagata-data', 'Data del pagamento', screenDate(proposed), today);
+  const note = lineField('bolletta-pagata-nota', 'Nota');
+  return formPanel({
+    title: `Segna pagata · ${billTitle(row)}`,
+    about: ['Conta nel conguaglio finché non si abbina un addebito. Si annulla da Notifiche.'],
+    fields: [on.wrap, note.wrap],
+    submit: 'Segna pagata',
+    run: () => {
+      const [date, text] = [on.read(), note.read()];
+      if (date === null || text === null) return undefined;
+      return paid(row.id, { date, ...(text === undefined ? {} : { note: text }) });
+    },
+    actions,
+    onClose,
+  });
+}
+
+/**
+ * What «Bollette» needs: the panel, «Collega il PDF» when a PDF can be picked, and «Segna pagata»
+ * when the action is given (R547).
+ */
 export function billsAdd(actions: BillAddActions): BillsAdd {
-  const { pick } = actions;
+  const { pick, paid, today } = actions;
   return {
     panel: (onClose) => panelOf(actions, onClose),
     ...(pick === undefined ? {} : { link: pickAndLink(actions, pick) }),
+    ...(paid === undefined || today === undefined
+      ? {}
+      : { paid: (row, onClose) => paidPanel(actions, paid, today, row, onClose) }),
   };
 }
