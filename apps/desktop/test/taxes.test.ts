@@ -8,7 +8,6 @@ import {
   signed,
   stateReasons,
 } from '../src/taxes';
-import { infoText } from './helpers/info';
 import type { TaxActions, TaxesState } from '../src/taxes';
 import type { TaxDebit, TaxLine, TaxpayerView } from '../src/taxes-data';
 import { infoText } from './helpers/info';

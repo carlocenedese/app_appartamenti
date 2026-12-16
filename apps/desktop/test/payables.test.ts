@@ -586,10 +586,9 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       'Dove contarla in «Tasse e stime».',
       'Robin non crea da solo la voce dell’anno dopo: la aggiungi tu con «Ripeti».',
     ]);
-    expect([input('voce-importo').placeholder, input('voce-anno').placeholder]).toEqual([
-      '0,00',
-      '2026',
-    ]);
+    expect(
+      ['voce-importo', 'voce-anno'].map((id) => (input(id) as HTMLInputElement).placeholder),
+    ).toEqual(['0,00', '2026']);
     expect(input('voce-anno').getAttribute('aria-describedby')).toBe('voce-anno-errore');
     // A registro is its own voce of the tax table: nothing to choose.
     expect(input('voce-tipo').value).toBe('registro');
@@ -943,7 +942,7 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(input('imu-rata-1-importo').getAttribute('aria-describedby')).toBe(
       'imu-rata-1-importo-errore',
     );
-    expect(input('imu-rata-1-importo').placeholder).toBe('0,00');
+    expect((input('imu-rata-1-importo') as HTMLInputElement).placeholder).toBe('0,00');
     expect(labels()).toEqual([
       'Appartamento *',
       'Anno *',
