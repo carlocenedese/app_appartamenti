@@ -26,6 +26,7 @@ export type { ConflictNameRule } from './store/load';
 export * from './journal';
 export * from './draft';
 export * from './notes';
+export * from './bill-paid';
 export * from './dedupe';
 export * from './match';
 export * from './split';

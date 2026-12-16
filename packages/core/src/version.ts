@@ -57,7 +57,9 @@ export const OPEN_STAY_CALC_VERSIONS: readonly string[] = ['0.1.0', '0.2.0'];
 // 15: plan 99 (R535 #29, #31, answers of user1 of 14 Dec 2026): partial and deposit of a settled
 // mark, several marks per tenant. Not additive in meaning: an app of format 14 would read a
 // partial mark as a full one; it reads the folder and goes read-only.
-export const DATA_FORMAT = 15;
+// 16: R547 (user1, 16 Dec 2026): paidByHand of a bill. Additive, not in meaning: an app of format
+// 15 would leave such a bill waiting; it reads the folder and goes read-only.
+export const DATA_FORMAT = 16;
 
 /**
  * A plain `MAJOR.MINOR.PATCH` version: three numbers without leading zeros, digits `0-9` only

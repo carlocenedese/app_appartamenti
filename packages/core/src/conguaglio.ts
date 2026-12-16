@@ -736,8 +736,15 @@ export function calcConguaglio(input: ConguaglioInput): ConguaglioResult {
   for (const bill of [...own(input.bills)].sort((a, b) => compareText(a.id, b.id))) {
     if (!bill.includedInConguaglio || !bill.sharedWithTenants) continue;
     if (!touchesPeriod(monthsInPeriod(bill.periodStart, bill.periodEnd))) continue;
-    const paid = matched.get(`bill\u0000${bill.id}`);
-    if (paid === undefined || !paid.hasAmount) {
+    const matchedPaid = matched.get(`bill\u0000${bill.id}`);
+    // R547: marked paid by hand, it counts for its amount until a debit is matched (that wins).
+    const paid =
+      matchedPaid?.hasAmount === true
+        ? matchedPaid
+        : bill.paidByHand === undefined
+          ? undefined
+          : { amount: expectedDebit(bill), commission: matchedPaid?.commission ?? 0 };
+    if (paid === undefined) {
       pending.push(waitingFor('bill', bill.id));
       continue;
     }

@@ -323,6 +323,8 @@ async function viewIn(
         'periodEnd',
         'includedInConguaglio',
         'sharedWithTenants',
+        // R547: a mark by hand changes what the settlement counts.
+        'paidByHand',
       ]);
       break;
     case 'instalment':

@@ -29,6 +29,7 @@ import type {
   Tenancy,
   Tenant,
 } from './model';
+import { expectedDebit } from './match';
 import { cents, formatEuro, splitCents } from './money';
 import type { Cents } from './money';
 import { esercizioRange, isoDate, lastDayOfMonth, monthsInPeriod } from './period';
@@ -106,7 +107,12 @@ export function excelItems(input: ConguaglioInput, result: ConguaglioResult): Ex
   };
 
   const billItem = (bill: Bill): ExcelItem => {
-    const { amount, commission, debitDates } = debits('bill', bill.id);
+    const debited = debits('bill', bill.id);
+    const { commission } = debited;
+    // R547: no debit of its amount, the bill counts as paid by hand on that day.
+    const byHand = debited.debitDates.length === 0 ? bill.paidByHand : undefined;
+    const amount = byHand === undefined ? debited.amount : expectedDebit(bill);
+    const debitDates = byHand === undefined ? debited.debitDates : [byHand.date];
     const amounts = allocateBillToMonths(bill, amount);
     const commissions = allocateBillToMonths(bill, commission);
     const shares = amounts.map((share, i) => ({
