@@ -450,6 +450,65 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
     expect(await contractOf(t, id)).toHaveLength(1);
   });
 
+  it('over a later contract says only the months in common (review R549)', async () => {
+    const { t, id } = await threeTwo();
+    expect((await addContract(io(t), id, fourFour)).ok).toBe(true);
+    // Before the first contract and into it: the months in common, not «dopo».
+    expect(
+      await addContract(io(t), id, { type: '1+1', start: month('2021-04'), end: month('2022-06') }),
+    ).toEqual({
+      ok: false,
+      text: 'Il contratto si sovrappone a quello dal 04/2022 al 03/2027 nei mesi dal 04/2022 al 06/2022.',
+    });
+    expect(await contractOf(t, id)).toHaveLength(2);
+  });
+
+  it('refuses one in the months of a closed period, the closing as it was (review R549)', async () => {
+    const t = await openTrialFolder();
+    const q = { apartmentId: 'demo-1', periodLabel: '2025-26' };
+    expect((await closePeriod(t.store, q, t.userId, t.clock, t.newId)).status).toBe('closed');
+    const before = await contractOf(t, 'demo-1');
+    expect(
+      await addContract(io(t), 'demo-1', {
+        type: '1+1',
+        start: month('2026-01'),
+        end: month('2026-06'),
+      }),
+    ).toEqual({
+      ok: false,
+      text: 'Il contratto si sovrappone a quello dal 10/2025 al 09/2027: il primo mese deve essere dopo 09/2027.',
+    });
+    expect(await contractOf(t, 'demo-1')).toEqual(before);
+    const settlement = await loadSettlementData(t.store, {
+      apartmentId: 'demo-1',
+      today: '2026-12-16' as ISODate,
+      periodLabel: '2025-26',
+    });
+    expect(settlement.status).toBe('loaded');
+  });
+
+  it('«Modifica» never moves the latest contract onto the one before (review R549)', async () => {
+    const { t, id } = await threeTwo();
+    expect((await addContract(io(t), id, fourFour)).ok).toBe(true);
+    const out = await saveApartmentEdit(
+      io(t),
+      id,
+      edit({ contract: { ...fourFour, start: month('2027-01'), settlement: 'annuale' } }),
+    );
+    expect(out).toEqual({
+      ok: false,
+      text: 'Il contratto si sovrappone a quello dal 04/2022 al 03/2027: il primo mese deve essere dopo 03/2027.',
+    });
+    expect((await editChoices(t.store, id))?.contract).toMatchObject(fourFour);
+    // Its own months may still change.
+    const later = await saveApartmentEdit(
+      io(t),
+      id,
+      edit({ contract: { ...fourFour, end: month('2031-03'), settlement: 'annuale' } }),
+    );
+    expect(later.ok).toBe(true);
+  });
+
   it('keeps periods, settlement and lease years whole across two consecutive contracts', async () => {
     const { t, id } = await threeTwo();
     expect((await addContract(io(t), id, fourFour)).ok).toBe(true);
@@ -482,6 +541,17 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
     if (rent.status !== 'loaded') throw new Error(rent.status);
     expect(rent.years).toHaveLength(14);
     expect(rent.grid.label).toBe('2026-27');
+    // The stay of the first contract, without a last month, ends with it (review R549).
+    const row = rent.grid.rows.find((r) => r.name === 'Persona uno');
+    expect(row?.months.slice(0, 6)).not.toContain('absent');
+    expect(row?.months.slice(6)).toEqual(Array(6).fill('absent'));
+    const later = await loadRentData(t.store, {
+      apartmentId: id,
+      today: '2026-12-16',
+      label: '2030-31',
+    });
+    if (later.status !== 'loaded') throw new Error(later.status);
+    expect(later.grid.rows).toEqual([]);
   });
 
   it('computes every year when the new contract starts with a lease year', async () => {

@@ -24,11 +24,13 @@ import {
   lastDayOfMonth,
   loadAll,
   rentArrears,
+  withContractEnds,
 } from '@bollette/core';
 import type {
   Account,
   Apartment,
   Cents,
+  Contract,
   DepositStatus,
   ISODate,
   Payment,
@@ -88,6 +90,11 @@ export interface RentInput {
   label?: string;
   tenants: readonly Tenant[];
   tenancies: readonly Tenancy[];
+  /**
+   * R549 (review): a stay without a last month ends with its contract, as the settlement reads it
+   * (`withContractEnds`); absent, the stays as written.
+   */
+  contracts?: readonly Contract[];
   payments: readonly Payment[];
   accounts: readonly Account[];
   statements: readonly Statement[];
@@ -106,7 +113,11 @@ export function rentGrid(input: RentInput): RentGrid {
 
   const tenants = new Map(input.tenants.filter((t) => t.deleted !== true).map((t) => [t.id, t]));
   // Oldest first: the stay of a month is the first present, the latest the last (as `rentMonths`).
-  const stays = input.tenancies
+  const written =
+    input.contracts === undefined
+      ? input.tenancies
+      : withContractEnds([...input.tenancies], input.contracts);
+  const stays = written
     .filter((t) => t.deleted !== true && t.apartmentId === apartment.id && tenants.has(t.tenantId))
     .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
   const payments = input.payments.filter(
@@ -255,9 +266,10 @@ export type RentData =
 export async function rentRecords(
   store: Store,
 ): Promise<Omit<RentInput, 'apartment' | 'today' | 'label'>> {
-  const [tenants, tenancies, payments, accounts, statements] = await Promise.all([
+  const [tenants, tenancies, contracts, payments, accounts, statements] = await Promise.all([
     loadAll(store, 'tenant', TenantSchema),
     loadAll(store, 'tenancy', TenancySchema),
+    loadAll(store, 'contract', ContractSchema),
     loadAll(store, 'payment', PaymentSchema),
     loadAll(store, 'account', AccountSchema),
     loadAll(store, 'statement', StatementSchema),
@@ -265,6 +277,7 @@ export async function rentRecords(
   return {
     tenants: tenants.records,
     tenancies: tenancies.records,
+    contracts: contracts.records,
     payments: payments.records,
     accounts: accounts.records,
     statements: statements.records,
@@ -284,9 +297,7 @@ export async function loadRentData(
     if (apartment === undefined) return { status: 'missing' };
     const records = await rentRecords(store);
     const today = isoDate(input.today);
-    const contracts = (await loadAll(store, 'contract', ContractSchema)).records.filter(
-      (c) => c.apartmentId === apartment.id,
-    );
+    const contracts = (records.contracts ?? []).filter((c) => c.apartmentId === apartment.id);
     const years = rentYears(contracts, apartment.annualitaStart, today);
     const grid = rentGrid({
       apartment,
