@@ -191,6 +191,7 @@
         });
         await step('ricordare la cartella per la prossima volta', () => keep(root));
         say('');
+        localStorage.setItem('robin-prova-prima', lines.join('\n'));
         say('Prima parte finita. Ora chiudi del tutto il browser, riapri questa pagina e premi «Riapri la cartella di prima».');
       }
 
@@ -217,6 +218,12 @@
 
       document.getElementById('again').addEventListener('click', async () => {
         header();
+        const first = localStorage.getItem('robin-prova-prima');
+        if (first !== null) {
+          lines.length = 0;
+          say(first);
+          say(`Seconda parte, ${new Date().toISOString().slice(0, 16)}`);
+        }
         const root = await kept();
         if (root === undefined) return say('NO  la cartella di prima non è stata ricordata.');
         let state;
