@@ -360,7 +360,7 @@ describe('the cadastral data in «Modifica» (plan 93, answer of user1 of 10 Dec
     (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find((a) => a.id === id)
       ?.cadastre;
 
-  it('opens with the first unit, changes it in the one operation, keeps the others', async () => {
+  it('opens with every unit and saves them all in the one operation (user1, 16 Dec 2026)', async () => {
     const { t, id } = await withFlat();
     const units = [
       { sheet: '00', parcel: '000', sub: '0' },
@@ -369,19 +369,14 @@ describe('the cadastral data in «Modifica» (plan 93, answer of user1 of 10 Dec
     expect(
       (await saveApartment(t.store, { id, cadastre: units }, t.userId, t.clock, t.newId)).status,
     ).toBe('updated');
-    expect((await editChoices(t.store, id))?.apartment.cadastre).toEqual(units[0]);
-    const out = await saveApartmentEdit(
-      io(t),
-      id,
-      edit({ cadastre: { sheet: '00', parcel: '000', sub: '2' } }),
-    );
+    expect((await editChoices(t.store, id))?.apartment.cadastre).toEqual(units);
+    const changed = [{ sheet: '00', parcel: '000', sub: '2' }, units[1], units[0]];
+    const out = await saveApartmentEdit(io(t), id, edit({ cadastre: changed as never }));
     expect(out).toMatchObject({ ok: true, undo: [expect.any(String)] });
-    expect(await cadastreOf(t, id)).toEqual([{ sheet: '00', parcel: '000', sub: '2' }, units[1]]);
+    expect(await cadastreOf(t, id)).toEqual(changed);
     const [op] = await recentOperations(t.store, 1);
     expect(op).toMatchObject({ summary: 'Appartamento modificato.' });
-    // Emptied: the first unit goes, the others stay; with none left the field goes.
-    await saveApartmentEdit(io(t), id, edit());
-    expect(await cadastreOf(t, id)).toEqual([units[1]]);
+    // Emptied: the field goes.
     expect((await saveApartmentEdit(io(t), id, edit())).ok).toBe(true);
     expect(await cadastreOf(t, id)).toBeUndefined();
   });

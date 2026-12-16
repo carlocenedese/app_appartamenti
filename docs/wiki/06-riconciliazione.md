@@ -86,7 +86,7 @@ Cosa succede dopo: i movimenti tornano in «Da rivedere · Movimenti». Per i pa
 Quando serve: un affitto che non passa dal conto (per esempio contanti). Se il bonifico arriva con un estratto, confermalo in «Da rivedere»: registrarlo anche qui lo conterebbe due volte.
 
 1. Nella scheda «Affitti e pagamenti» dell'appartamento, o nella pagina dell'inquilino, premi «Registra un pagamento».
-2. Scegli l'«Inquilino», il «Mese», scrivi la «Data del pagamento» e l'importo. La «Nota» è facoltativa.
+2. Scegli l'«Inquilino» e il «Mese»: Robin propone come data il 5 del mese (oggi, se il 5 non è ancora arrivato) e come importo l'affitto più il forfait di quel mese. Cambiali se il pagamento è diverso. La «Nota» è facoltativa.
 3. Premi «Registra il pagamento».
 
 Per cambiare mese o togliere un pagamento, nella pagina dell'inquilino apri il mese del pagamento: si apre «Correggi un pagamento». Scrivi il «Motivo» (resta nel registro), cambia il mese ed eventualmente un «Secondo mese», e premi «Salva la correzione». Per un pagamento nato da un bonifico il pulsante è «Stacca dal movimento»: toglie tutti i pagamenti dello stesso bonifico e il bonifico torna in «Da rivedere». Più dettagli in [Inquilini e contratti](03-inquilini-e-contratti.md).

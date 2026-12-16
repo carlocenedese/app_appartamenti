@@ -64,12 +64,19 @@ export interface NewRoom {
   };
 }
 
+/** Foglio, particella and subalterno of one unit (the apartment, or a pertinenza). */
+export interface CadastralUnit {
+  sheet: string;
+  parcel: string;
+  sub: string;
+}
+
 export interface NewApartment {
   name: string;
   locatore: string;
   address?: string;
-  /** Plan 93: foglio, particella and subalterno of the unit (the apartment's `cadastre`). */
-  cadastre?: { sheet: string; parcel: string; sub: string };
+  /** Plan 93: foglio, particella and subalterno, the apartment first, then its pertinenze. */
+  cadastre?: CadastralUnit[];
   /** One for each bed, in their order. */
   rooms: NewRoom[];
   /** The month the lease year starts with (its first day). */
@@ -331,7 +338,7 @@ export async function createApartment(
         name: input.name,
         locatore: input.locatore,
         ...(input.address === undefined ? {} : { address: input.address }),
-        ...(input.cadastre === undefined ? {} : { cadastre: [input.cadastre] }),
+        ...(input.cadastre === undefined ? {} : { cadastre: input.cadastre }),
         rooms: input.rooms.map((r) => r.name),
         annualitaStart: { month: input.startMonth, day: 1 },
         ...(input.condoStartMonth === undefined
@@ -385,8 +392,8 @@ export async function createApartment(
 /** What «Modifica» may change (plan 69): the name stays, it names the folder. */
 export interface ApartmentEdit {
   address?: string;
-  /** The first cadastral unit (plan 93, user1 on 10 Dec 2026); the others stay as saved. */
-  cadastre?: { sheet: string; parcel: string; sub: string };
+  /** Every cadastral unit, the apartment first, then its pertinenze (user1, 16 Dec 2026). */
+  cadastre?: CadastralUnit[];
   locatore: string;
   /** One name per bed, in their order. */
   rooms: string[];
@@ -435,7 +442,7 @@ export async function editChoices(
       id: a.id,
       name: a.name,
       ...(a.address === undefined ? {} : { address: a.address }),
-      ...(a.cadastre?.[0] === undefined ? {} : { cadastre: a.cadastre[0] }),
+      ...(a.cadastre === undefined ? {} : { cadastre: a.cadastre }),
       locatore: a.locatore,
       rooms,
       startMonth: a.annualitaStart.month,
@@ -520,11 +527,7 @@ export async function saveApartmentEdit(
                     : 'Controlla i mesi del contratto: Robin non può salvarlo.',
       );
     }
-    const others =
-      (await loadAll(store, 'apartment', ApartmentSchema)).records
-        .find((a) => a.id === apartmentId)
-        ?.cadastre?.slice(1) ?? [];
-    const cadastre = input.cadastre === undefined ? others : [input.cadastre, ...others];
+    const cadastre = input.cadastre ?? [];
     const flat = await saveApartment(
       store,
       {

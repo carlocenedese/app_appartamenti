@@ -24,6 +24,8 @@ export interface Payer {
   id: string;
   name: string;
   months: YearMonth[];
+  /** Rent plus forfait of the stay of each month: what «Registra un pagamento» proposes. */
+  due?: Partial<Record<YearMonth, Cents>>;
 }
 
 /** A confirmed rent received. */
@@ -58,14 +60,19 @@ export async function loadPayments(
   const far = addMonths(query.today.slice(0, 7) as YearMonth, 12);
   const payers = tenants.records.flatMap((t): Payer[] => {
     const months = new Set<YearMonth>();
+    const due: Partial<Record<YearMonth, Cents>> = {};
     for (const s of tenancies.records) {
       if (s.tenantId !== t.id || s.apartmentId !== query.apartmentId) continue;
       const end = s.to !== undefined && s.to < far ? s.to : far;
-      for (let m = s.from; m <= end; m = addMonths(m, 1)) months.add(m);
+      for (let m = s.from; m <= end; m = addMonths(m, 1)) {
+        months.add(m);
+        // One stay per month: a room changed within a month is not paid twice.
+        due[m] ??= (s.monthlyRent + s.monthlyForfait) as Cents;
+      }
     }
     return months.size === 0
       ? []
-      : [{ id: t.id, name: t.name, months: [...months].sort().reverse() }];
+      : [{ id: t.id, name: t.name, months: [...months].sort().reverse(), due }];
   });
   return {
     payers: payers.sort((a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1)),
