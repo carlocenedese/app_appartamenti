@@ -11,7 +11,7 @@ import type { ConguaglioInput } from './conguaglio';
 import { expectedDebit } from './match';
 import { apartmentFolder } from './accounts';
 import type { Apartment, Instalment, PeriodClose, TenantRecovery } from './model';
-import { closingFlags, settlementStateText } from './excel';
+import { PERIOD_WORD, closingFlags, settlementStateText } from './excel';
 import { safeWord } from './proposal';
 import { cents } from './money';
 import type { Cents } from './money';
@@ -290,6 +290,6 @@ export function ownersFilePath(
   period: Pick<ConguaglioInput['period'], 'label'>,
 ): string {
   const folder = apartmentFolder(apartment.name);
-  const label = safeWord(period.label, 'periodo', 20);
+  const label = safeWord(period.label, 'periodo', PERIOD_WORD);
   return `Riservato_proprietari/Excel/${folder}/${label}/Proprietari_${folder}_${label}.xlsx`;
 }

@@ -17,11 +17,10 @@
  * clocks. Imports nothing that imports `journal.ts`: `journal.ts` calls it.
  */
 import { settlementPeriodOf, stayEndsOfClosing } from './conguaglio';
-import { withContractEnds } from './contract';
+import { contractPeriods, withContractEnds } from './contract';
 import type { Operation } from './journal';
-import { ApartmentSchema, ContractSchema, PeriodCloseSchema } from './model';
+import { ApartmentSchema, ContractSchema, PeriodCloseSchema, TenancySchema } from './model';
 import type { Apartment, Contract, PeriodClose, Supply, Tenancy } from './model';
-import { settlementPeriods } from './period';
 import type { YearMonth } from './period';
 import { loadAll } from './store/load';
 import type { Store } from './store/store';
@@ -170,16 +169,18 @@ class Context {
     const apartment = (await loadAll(this.store, 'apartment', ApartmentSchema)).records.find(
       (a) => a.id === apartmentId,
     );
-    const spans = (await loadAll(this.store, 'contract', ContractSchema)).records
-      .filter((c) => c.apartmentId === apartmentId)
-      .flatMap((c) => {
-        if (apartment === undefined) return [];
-        try {
-          return settlementPeriods(c, apartment.annualitaStart);
-        } catch {
-          return []; // a contract without settlement periods (its checks say so)
-        }
-      });
+    // A contract without settlement periods is left out (its checks say so).
+    const spans =
+      apartment === undefined
+        ? []
+        : contractPeriods(
+            (await loadAll(this.store, 'contract', ContractSchema)).records.filter(
+              (c) => c.apartmentId === apartmentId,
+            ),
+            apartment.annualitaStart,
+            (await loadAll(this.store, 'tenancy', TenancySchema)).records,
+            { skipUnreadable: true },
+          );
     this.spans.set(apartmentId, spans);
     return spans;
   }

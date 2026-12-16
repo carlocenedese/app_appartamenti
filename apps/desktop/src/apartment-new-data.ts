@@ -31,6 +31,7 @@ import {
   saveTenancy,
   saveTenant,
   saveTenantCard,
+  contractPeriods,
   settlementPeriods,
   undoOperation,
   writesBlocked,
@@ -116,7 +117,17 @@ class Refusal extends Error {}
 
 export const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
 
-/** R515 (review I5): the recoveries and reopened closings that name a period the change takes away. */
+/**
+ * R550: a stay that would split, merge or change a closed period, or one with a recovery. Short
+ * («meno testo»): it is a toast, which has no «i»; the why is in the guide (Conguaglio ed Excel).
+ */
+export const PERIOD_OF_STAYS =
+  'Con questi mesi cambierebbe un periodo chiuso o con un recupero: vedi la Guida, «Conguaglio ed Excel».';
+
+/**
+ * R515 (review I5): the recoveries and closings that name a period the change takes away, or
+ * whose months it changes for a closing (R550).
+ */
 export function periodInUseText(labels: string[], recordIds: string[]): string {
   const count = (kind: string) => recordIds.filter((id) => id.startsWith(`${kind}/`)).length;
   const [recoveries, closings] = [count('tenantRecovery'), count('periodClose')];
@@ -124,12 +135,13 @@ export function periodInUseText(labels: string[], recordIds: string[]): string {
     ...(recoveries === 0
       ? []
       : [recoveries === 1 ? 'un recupero' : `${String(recoveries)} recuperi`]),
-    ...(closings === 0
-      ? []
-      : [closings === 1 ? 'una chiusura riaperta' : `${String(closings)} chiusure riaperte`]),
+    ...(closings === 0 ? [] : [closings === 1 ? 'una chiusura' : `${String(closings)} chiusure`]),
   ].join(' e ');
   const named = labels.map((l) => `«${l}»`).join(', ');
-  const gone = labels.length === 1 ? 'quel periodo non esiste' : 'quei periodi non esistono';
+  const gone =
+    labels.length === 1
+      ? 'quel periodo cambia o non esiste'
+      : 'quei periodi cambiano o non esistono';
   const tied = recordIds.length === 1 ? 'è legato' : 'sono legati';
   const advice = [
     ...(recoveries === 0 ? [] : ['Scegli per i recuperi uno dei periodi nuovi.']),
@@ -709,9 +721,11 @@ export async function addTenant(
           ? `${stay.room}: i posti${saved.month === undefined ? '' : ` da ${monthName(saved.month)}`} non bastano.`
           : saved.reason === 'unknown-tenant'
             ? `${stay.room}: questa persona non c’è più, ricarica la pagina.`
-            : saved.reason === 'inconsistent-store'
-              ? CHECK
-              : `${stay.room}: controlla l’inquilino, Robin non può salvarlo.`,
+            : saved.reason === 'period-in-use'
+              ? PERIOD_OF_STAYS
+              : saved.reason === 'inconsistent-store'
+                ? CHECK
+                : `${stay.room}: controlla l’inquilino, Robin non può salvarlo.`,
       );
     }
     return `${name} è in ${stay.room}. Si annulla da Notifiche.`;
@@ -897,9 +911,11 @@ export async function saveTenantEdit(
           ? `I posti${saved.month === undefined ? '' : ` di ${monthName(saved.month)}`} non bastano per questa camera.`
           : saved.reason === 'has-recoveries'
             ? 'Con questi mesi un recupero di spese resterebbe senza questo inquilino: cambia prima il recupero.'
-            : saved.reason === 'inconsistent-store'
-              ? CHECK
-              : 'Robin non può salvare questa presenza: controlla i campi.',
+            : saved.reason === 'period-in-use'
+              ? PERIOD_OF_STAYS
+              : saved.reason === 'inconsistent-store'
+                ? CHECK
+                : 'Robin non può salvare questa presenza: controlla i campi.',
       );
     }
     if (!emptied && !sameCard(input.card, before.card)) {
@@ -989,13 +1005,12 @@ export async function periodChange(
     }),
   }));
   const files: string[] = [];
-  const before = (await liveContracts(store, apartmentId)).flatMap((c) => {
-    try {
-      return settlementPeriods(c, apartment.annualitaStart);
-    } catch {
-      return [];
-    }
-  });
+  const before = contractPeriods(
+    await liveContracts(store, apartmentId),
+    apartment.annualitaStart,
+    (await loadAll(store, 'tenancy', TenancySchema)).records,
+    { skipUnreadable: true },
+  );
   for (const period of before.filter((p) => impact.changed.includes(p.label))) {
     const tenants = await excelPlace(store, apartment, period);
     if (tenants.exists) files.push(tenants.path);

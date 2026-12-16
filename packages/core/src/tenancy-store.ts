@@ -21,7 +21,9 @@ import {
 import type { Apartment, Contract, Tenancy } from './model';
 import type { Cents } from './money';
 import { parseOrThrow } from './parse';
-import { addMonths, monthsInPeriod, isoDate, settlementPeriods } from './period';
+import { contractPeriods } from './contract';
+import { addMonths, monthsInPeriod, isoDate } from './period';
+import { periodChangeImpact, recoveryMoves } from './period-change';
 import type { YearMonth } from './period';
 import { recordDependents } from './references';
 import { loadAll } from './store/load';
@@ -45,7 +47,15 @@ export type TenancyRefusal =
   | 'end-required'
   | 'beds-conflict'
   | 'has-recoveries'
-  | 'tenancy-in-use';
+  | 'tenancy-in-use'
+  /** R550: the stays would split, merge or change a period that a closing or a recovery names. */
+  | 'period-in-use'
+  /** R550 review: a recovery to move that is not a live one of the apartment. */
+  | 'unknown-recovery'
+  /** A move to a label that the periods after the write do not have. */
+  | 'unknown-period'
+  /** A tenant of a moved recovery has no stay in its new period. */
+  | 'recovery-tenant-absent';
 
 export type TenancyWriteResult =
   | { status: 'saved'; operationId: string; tenancyId: string }
@@ -56,7 +66,10 @@ export type TenancyWriteResult =
       /** `beds-conflict`: what `calcConguaglio` would throw, and the first month it would. */
       code?: SettlementInputErrorCode;
       month?: YearMonth;
-      /** `tenancy-in-use`: the payments, recoveries and contracts that lean on the stay, sorted. */
+      /**
+       * `tenancy-in-use`: the payments, recoveries and contracts that lean on the stay, sorted;
+       * `period-in-use`: the closings and recoveries of the period (`periodChangeImpact`).
+       */
       recordIds?: string[];
     };
 
@@ -72,6 +85,8 @@ export interface SaveTenancyInput {
   expectedDeposit?: Cents;
   /** A live contract of the same apartment the tenancy is added to (`tenancyIds`). */
   contractId?: string;
+  /** R550 review: recoveries moved to a period the stay makes (`changePeriods` moves). */
+  moves?: { recoveryId: string; periodLabel: string }[];
 }
 
 export interface TakeoverInput {
@@ -96,6 +111,8 @@ export interface TakeoverInput {
      */
     newTenant?: { name: string };
   };
+  /** R550 review: recoveries moved to a period the takeover makes (`changePeriods` moves). */
+  moves?: RecoveryMove[];
 }
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -179,15 +196,13 @@ function leavesRecovery(
 ): boolean {
   const ids = new Set(written.map((t) => t.id));
   const after = [...state.tenancies.filter((t) => isLive(t) && !ids.has(t.id)), ...written];
-  const periods = state.contracts
-    .filter((c) => isLive(c) && c.apartmentId === apartment.id)
-    .flatMap((c) => {
-      try {
-        return settlementPeriods(c, apartment.annualitaStart);
-      } catch {
-        return []; // not a period calcConguaglio can compute either
-      }
-    });
+  // A contract calcConguaglio cannot compute either is left out.
+  const periods = contractPeriods(
+    state.contracts.filter((c) => isLive(c) && c.apartmentId === apartment.id),
+    apartment.annualitaStart,
+    after,
+    { skipUnreadable: true },
+  );
   return state.recoveries.some(
     (r) =>
       r.apartmentId === apartment.id &&
@@ -210,6 +225,42 @@ function leavesRecovery(
       ),
   );
 }
+
+/**
+ * R550: a refusal when the written stays (and `contract`, linking them) would split, merge or
+ * otherwise change a period that a closing or a live recovery names (`periodChangeImpact`): the
+ * tenants at a change of contract decide whether its period is one.
+ */
+async function periodsInUse(
+  store: Store,
+  apartmentId: string,
+  tenancies: Tenancy[],
+  contract: Contract | undefined,
+  moves: readonly RecoveryMove[] | undefined,
+): Promise<{ refused: TenancyWriteResult } | { changes: RecoveryChange[] }> {
+  const impact = await periodChangeImpact(store, apartmentId, {
+    tenancies,
+    ...(contract === undefined ? {} : { contract }),
+  });
+  // Review R550: the recoveries of a period the stays split or merge move with them, as with
+  // `changePeriods`; the stays after the write say who is present.
+  const ids = new Set(tenancies.map((t) => t.id));
+  const stays = [
+    ...(await loadAll(store, 'tenancy', TenancySchema)).records.filter(
+      (t) => t.apartmentId === apartmentId && !ids.has(t.id),
+    ),
+    ...tenancies,
+  ];
+  const moving = await recoveryMoves(store, apartmentId, impact, moves, stays);
+  if (moving.status === 'refused') return { refused: refuse(moving.reason) };
+  const left = impact.recordIds.filter((id) => !moving.moved.has(id));
+  return left.length === 0
+    ? { changes: moving.changes as RecoveryChange[] }
+    : { refused: { status: 'refused', reason: 'period-in-use', recordIds: left } };
+}
+
+type RecoveryMove = { recoveryId: string; periodLabel: string };
+type RecoveryChange = { path: string; before: { rev: number }; after: { rev: number } };
 
 /** `after` with the `rev` that follows `before` (1 for a new record). */
 const nextRev = <T extends { rev: number }>(before: { rev: number } | undefined, after: T): T => ({
@@ -281,7 +332,7 @@ export async function saveTenancy(
   newId: () => string,
 ): Promise<TenancyWriteResult> {
   if (await writesBlocked(store)) return refuse('inconsistent-store');
-  const { contractId, ...fields } = input;
+  const { contractId, moves, ...fields } = input;
   const record = ID.test(input.id) ? tenancyRecord({ ...fields, rev: 1 }) : undefined;
   if (record === undefined) return refuse('invalid-tenancy');
   const state = await loadState(store);
@@ -327,6 +378,14 @@ export async function saveTenancy(
   ) {
     return refuse('has-recoveries');
   }
+  const inUse = await periodsInUse(
+    store,
+    apartment.id,
+    [record],
+    isLive(contract) ? linked(contract, record.id) : undefined,
+    moves,
+  );
+  if ('refused' in inUse) return inUse.refused;
   return write(
     store,
     record.id,
@@ -341,6 +400,7 @@ export async function saveTenancy(
             },
           ]
         : []),
+      ...inUse.changes,
     ],
     { kind: 'tenancy.save', summary: 'Presenza salvata.', apartmentId: apartment.id, profileId },
     clock,
@@ -358,7 +418,7 @@ export async function saveTenancy(
  */
 export async function endTenancy(
   store: Store,
-  input: { tenancyId: string; lastMonth: YearMonth },
+  input: { tenancyId: string; lastMonth: YearMonth; moves?: RecoveryMove[] },
   profileId: string,
   clock: () => string,
   newId: () => string,
@@ -376,10 +436,12 @@ export async function endTenancy(
   if (apartment !== undefined && leavesRecovery(state, apartment, [after])) {
     return refuse('has-recoveries');
   }
+  const inUse = await periodsInUse(store, before.apartmentId, [after], undefined, input.moves);
+  if ('refused' in inUse) return inUse.refused;
   return write(
     store,
     before.id,
-    [{ path: recordPath('tenancy', before.id), before, after }],
+    [{ path: recordPath('tenancy', before.id), before, after }, ...inUse.changes],
     {
       kind: 'tenancy.end',
       summary: 'Uscita registrata.',
@@ -502,6 +564,8 @@ export async function recordTakeover(
     { ...linked(contract, record.id), takeovers },
     'contract',
   );
+  const inUse = await periodsInUse(store, out.apartmentId, [ended, record], after, input.moves);
+  if ('refused' in inUse) return inUse.refused;
   return write(
     store,
     record.id,
@@ -521,6 +585,7 @@ export async function recordTakeover(
           ]),
       { path: recordPath('tenancy', record.id), before: stored, after: record },
       { path: recordPath('contract', contract.id), before: contract, after },
+      ...inUse.changes,
     ],
     {
       kind: 'tenancy.takeover',

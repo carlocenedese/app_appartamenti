@@ -10,6 +10,7 @@ import {
   BillSchema,
   ContractSchema,
   PeriodCloseSchema,
+  TenancySchema,
   RECOVERY_WAITING,
   SettlementInputError,
   UNVERIFIED,
@@ -236,7 +237,10 @@ export function billsList(input: ConguaglioInput, result: ConguaglioResult): Bil
  */
 export const LEASE_YEAR = 'annualita:';
 
-/** The lease years made of shorter periods, oldest first, each with the months it covers. */
+/**
+ * The lease years made of shorter periods, oldest first, each with the months it covers: quarters,
+ * halves, and the parts of a lease year cut by a change of tenants (R550).
+ */
 export function leaseYears(
   periods: readonly PeriodChoice[],
 ): { label: string; from: YearMonth; to: YearMonth; periods: string[] }[] {
@@ -245,7 +249,7 @@ export function leaseYears(
     { label: string; from: YearMonth; to: YearMonth; periods: string[] }
   >();
   for (const p of periods) {
-    if (p.settlement !== 'semestrale' && p.settlement !== 'trimestrale') continue;
+    if (p.settlement === 'intero-contratto' || !p.label.includes(', ')) continue;
     const year = p.label.split(', ')[0] ?? p.label;
     const known = out.get(year);
     out.set(year, {
@@ -425,7 +429,11 @@ export async function apartmentPeriods(store: Store, apartmentId: string): Promi
   const contracts = (await loadAll(store, 'contract', ContractSchema)).records.filter(
     (c) => c.apartmentId === apartmentId,
   );
-  return periodsOf(contracts, apartment.annualitaStart);
+  return periodsOf(
+    contracts,
+    apartment.annualitaStart,
+    (await loadAll(store, 'tenancy', TenancySchema)).records,
+  );
 }
 
 /** The settlement periods of the apartment touched by the months of `bill` and closed now. */

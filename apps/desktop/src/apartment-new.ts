@@ -1022,7 +1022,7 @@ function periodChangeBox(
     const li = el(
       'li',
       '',
-      `Chiusura riaperta del periodo «${c.periodLabel}»: tiene il periodo con cui è stata fatta, quindi finché c’è il cambio non si può fare. Lascia i periodi come sono. `,
+      `Chiusura del periodo «${c.periodLabel}»: tiene il periodo con cui è stata fatta, quindi finché c’è il cambio non si può fare. Lascia i periodi come sono. `,
     );
     const a = el('a', '', `Apri il conguaglio ${c.periodLabel}`);
     a.href = c.href;
@@ -1279,7 +1279,7 @@ export function apartmentEditPanel(
     if (change.blocking) {
       return {
         ok: false,
-        text: 'Una chiusura riaperta tiene il suo periodo: con questi periodi la modifica non si può salvare.',
+        text: 'Una chiusura tiene il suo periodo: con questi periodi la modifica non si può salvare.',
       };
     }
     const chosen = change.recoveries.flatMap((r) => {

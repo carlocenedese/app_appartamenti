@@ -19,6 +19,7 @@ import {
   writesBlocked,
 } from '@bollette/core';
 import type { Cents, ISODate, Store, YearMonth } from '@bollette/core';
+import { PERIOD_OF_STAYS } from './apartment-new-data';
 import { CATEGORIES } from './bills';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { settlementMessage } from './movements-data';
@@ -323,6 +324,7 @@ export async function registerTakeover(
             : `I posti${month} non bastano, o la camera è di un altro inquilino.`,
         'has-recoveries':
           'Una spesa da recuperare è divisa anche con chi esce, in un periodo in cui non ci sarebbe più: va prima cambiata la spesa.',
+        'period-in-use': PERIOD_OF_STAYS,
       };
       return no(texts[result.reason] ?? 'Controlla i mesi e gli importi: Robin non può salvarli.');
     }

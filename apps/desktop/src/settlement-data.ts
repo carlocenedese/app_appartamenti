@@ -18,6 +18,7 @@ import {
   rentsCollected,
   closePeriod,
   continuousStays,
+  contractPeriods,
   excelItems,
   formatEuro,
   inSettlement,
@@ -379,29 +380,26 @@ export function depositTenancies(
   );
 }
 
-/** Every settlement period of the live contracts of the apartment, oldest first, once each. */
+/**
+ * Every settlement period of the live contracts of the apartment, oldest first, once each, as the
+ * core reads them (`contractPeriods`, R550: a period cut by a change of contract is one, or two
+ * parts when the tenants change there). A contract the settlement cannot read is left out (the
+ * Home says why); a label the core refuses (`ambiguous-period`) is listed once over its months.
+ */
 export function periodsOf(
-  contracts: readonly { start: YearMonth; end: YearMonth; settlement: SettlementMode }[],
+  contracts: readonly Contract[],
   annualitaStart: Parameters<typeof settlementPeriods>[1],
+  tenancies: readonly Tenancy[],
 ): PeriodChoice[] {
   const byLabel = new Map<string, PeriodChoice>();
-  for (const contract of contracts) {
-    let periods;
-    try {
-      periods = settlementPeriods(contract, annualitaStart);
-    } catch {
-      // A contract the settlement cannot read: its periods are left out (the Home says why).
-      continue;
-    }
-    for (const p of periods) {
-      const known = byLabel.get(p.label);
-      byLabel.set(p.label, {
-        label: p.label,
-        from: known === undefined || p.from < known.from ? p.from : known.from,
-        to: known === undefined || p.to > known.to ? p.to : known.to,
-        settlement: known?.settlement ?? contract.settlement,
-      });
-    }
+  for (const p of contractPeriods(contracts, annualitaStart, tenancies, { skipUnreadable: true })) {
+    const known = byLabel.get(p.label);
+    byLabel.set(p.label, {
+      label: p.label,
+      from: known === undefined || p.from < known.from ? p.from : known.from,
+      to: known === undefined || p.to > known.to ? p.to : known.to,
+      settlement: known?.settlement ?? p.settlement,
+    });
   }
   return [...byLabel.values()].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
 }
@@ -424,7 +422,11 @@ export async function loadSettlementData(
     const contracts = allContracts.filter(
       (c) => c.apartmentId === apartment.id && c.deleted !== true,
     );
-    const periods = periodsOf(contracts, apartment.annualitaStart);
+    const periods = periodsOf(
+      contracts,
+      apartment.annualitaStart,
+      (await loadAll(store, 'tenancy', TenancySchema)).records,
+    );
     const month = query.today.slice(0, 7) as YearMonth;
     const closingOfPeriod = (label: string) =>
       loadPeriodClosing(store, { apartmentId: apartment.id, periodLabel: label }, query.today);

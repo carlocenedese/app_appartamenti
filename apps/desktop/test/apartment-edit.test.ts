@@ -18,6 +18,7 @@ import {
   recordPath,
   saveApartment,
   saveTenantRecovery,
+  endTenancy,
   setContractRent,
 } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
@@ -309,7 +310,7 @@ describe('changing an apartment after it was made (plan 69)', () => {
     const quarters = { ...edit().contract, settlement: 'trimestrale' as const };
     expect(await saveApartmentEdit(io(t), id, edit({ contract: quarters }))).toEqual({
       ok: false,
-      text: 'Un recupero è legato a «2026-27»: con questa modifica quel periodo non esiste più. Scegli per i recuperi uno dei periodi nuovi.',
+      text: 'Un recupero è legato a «2026-27»: con questa modifica quel periodo cambia o non esiste più. Scegli per i recuperi uno dei periodi nuovi.',
     });
     expect((await contractOf(t, id))[0]?.settlement).toBe('annuale');
   });
@@ -321,7 +322,7 @@ describe('changing an apartment after it was made (plan 69)', () => {
         ['periodClose/chiusura-x-2025-26', 'tenantRecovery/a', 'tenantRecovery/b'],
       ),
     ).toBe(
-      '2 recuperi e una chiusura riaperta sono legati a «2025-26», «2026-27»: con questa modifica quei periodi non esistono più. Scegli per i recuperi uno dei periodi nuovi. Una chiusura tiene il periodo con cui è stata fatta: finché c’è, i periodi di conguaglio restano questi.',
+      '2 recuperi e una chiusura sono legati a «2025-26», «2026-27»: con questa modifica quei periodi cambiano o non esistono più. Scegli per i recuperi uno dei periodi nuovi. Una chiusura tiene il periodo con cui è stata fatta: finché c’è, i periodi di conguaglio restano questi.',
     );
   });
 
@@ -509,34 +510,85 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
     expect(later.ok).toBe(true);
   });
 
-  it('keeps periods, settlement and lease years whole across two consecutive contracts', async () => {
+  it('splits the lease year at the change of contract when the tenants change (R550)', async () => {
     const { t, id } = await threeTwo();
     expect((await addContract(io(t), id, fourFour)).ok).toBe(true);
     const contracts = await contractOf(t, id);
-    const periods = periodsOf(contracts, { month: 10, day: 1 });
-    // 2026-27 once, from the first contract into the second; the labels follow each other.
-    expect(periods.filter((p) => p.label === '2026-27')).toEqual([
-      { label: '2026-27', from: '2026-10', to: '2027-09', settlement: 'annuale' },
+    const tenancies = (await loadAll(t.store, 'tenancy', TenancySchema)).records;
+    const periods = periodsOf(contracts, { month: 10, day: 1 }, tenancies);
+    // Persona uno's stay ends with the first contract, nobody is in April: two parts.
+    expect(periods.filter((p) => p.label.startsWith('2026-27'))).toEqual([
+      {
+        label: '2026-27, fino a marzo',
+        from: '2026-10',
+        to: '2027-03',
+        settlement: 'annuale',
+      },
+      { label: '2026-27, da aprile', from: '2027-04', to: '2027-09', settlement: 'annuale' },
     ]);
     expect(periods[0]?.label).toBe('2021-22');
     expect(periods.at(-1)?.label).toBe('2034-35');
-    // The core refuses the conguaglio of a lease year cut by the change of contract: two spans
-    // of months under one label (`ambiguous-period`). A calculation rule: asked to user1 (R549).
-    const cut = await loadSettlementData(t.store, {
-      apartmentId: id,
-      today: '2026-12-16' as ISODate,
-      periodLabel: '2026-27',
-    });
-    expect(cut).toMatchObject({ status: 'period-refused', reason: 'ambiguous', label: '2026-27' });
-    // The years of one contract only are computed as before.
-    for (const periodLabel of ['2025-26', '2027-28']) {
-      const one = await loadSettlementData(t.store, {
+    for (const periodLabel of ['2026-27, fino a marzo', '2026-27, da aprile']) {
+      const part = await loadSettlementData(t.store, {
         apartmentId: id,
         today: '2026-12-16' as ISODate,
         periodLabel,
       });
-      expect(one.status).toBe('loaded');
+      expect(part.status).toBe('loaded');
+      if (part.status !== 'loaded') throw new Error(part.status);
+      // The Conguaglio select offers both parts.
+      expect(part.periods.map((p) => p.label)).toContain('2026-27, da aprile');
+      expect(part.periods.map((p) => p.label)).not.toContain('2026-27');
     }
+    // Persona uno stays on: the stay of the old contract ends in March, a new one starts in April
+    // with «Aggiungi inquilino». The tenants do not change, the lease year is one again (R550).
+    const stay = tenancies.find((x) => x.apartmentId === id);
+    if (stay === undefined) throw new Error('no stay');
+    expect(
+      await endTenancy(
+        t.store,
+        { tenancyId: stay.id, lastMonth: month('2027-03') },
+        t.userId,
+        t.clock,
+        t.newId,
+      ),
+    ).toMatchObject({ status: 'saved' });
+    const again = await addTenant(io(t), id, {
+      room: 'camera 1',
+      who: { tenantId: stay.tenantId },
+      from: month('2027-04'),
+      rent: euro(40000),
+      forfait: euro(0),
+    });
+    expect(again.ok).toBe(true);
+    const one = periodsOf(
+      await contractOf(t, id),
+      { month: 10, day: 1 },
+      (await loadAll(t.store, 'tenancy', TenancySchema)).records,
+    );
+    expect(one.filter((p) => p.label.startsWith('2026-27'))).toEqual([
+      { label: '2026-27', from: '2026-10', to: '2027-09', settlement: 'annuale' },
+    ]);
+    const whole = await loadSettlementData(t.store, {
+      apartmentId: id,
+      today: '2026-12-16' as ISODate,
+      periodLabel: '2026-27',
+    });
+    expect(whole.status).toBe('loaded');
+    // The years of one contract only are computed as before.
+    for (const periodLabel of ['2025-26', '2027-28']) {
+      const other = await loadSettlementData(t.store, {
+        apartmentId: id,
+        today: '2026-12-16' as ISODate,
+        periodLabel,
+      });
+      expect(other.status).toBe('loaded');
+    }
+  });
+
+  it('keeps the lease years of Affitti whole across two consecutive contracts', async () => {
+    const { t, id } = await threeTwo();
+    expect((await addContract(io(t), id, fourFour)).ok).toBe(true);
     const rent = await loadRentData(t.store, { apartmentId: id, today: '2026-12-16' });
     if (rent.status !== 'loaded') throw new Error(rent.status);
     expect(rent.years).toHaveLength(14);

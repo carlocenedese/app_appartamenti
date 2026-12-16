@@ -9,7 +9,7 @@ import type { CaparraReturn } from './caparra';
 import { SettlementInputError, calcConguaglio, isPresent, settlementPeriodOf } from './conguaglio';
 import { flatPaymentsOf, paymentsStillCount, rentOf, tenantBalance } from './closing';
 import { recoverableMovements } from './condominio';
-import { withContractEnds } from './contract';
+import { contractPeriods, withContractEnds } from './contract';
 import { inSettlement } from './excel';
 import { loadExcelInput } from './excel-store';
 import { rentCredits } from './income';
@@ -31,7 +31,7 @@ import {
 import type { Bill, Payment, PeriodClose, Tenancy, TenantRecovery } from './model';
 import { cents } from './money';
 import type { Cents } from './money';
-import { addMonths, isoDate, lastDayOfMonth, monthsInPeriod, settlementPeriods } from './period';
+import { addMonths, isoDate, lastDayOfMonth, monthsInPeriod } from './period';
 import type { ISODate, YearMonth } from './period';
 import { loadPaidMatches } from './match-store';
 import { parseOrThrow } from './parse';
@@ -342,16 +342,18 @@ async function depositReturn(
   const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
     (a) => a.id === input.apartmentId,
   );
-  const periods = (await loadAll(store, 'contract', ContractSchema)).records
-    .filter((c) => c.apartmentId === input.apartmentId)
-    .flatMap((c) => {
-      if (apartment === undefined) return [];
-      try {
-        return settlementPeriods(c, apartment.annualitaStart);
-      } catch {
-        return []; // a contract without settlement periods (its checks say so)
-      }
-    });
+  // A contract without settlement periods is left out (its checks say so).
+  const periods =
+    apartment === undefined
+      ? []
+      : contractPeriods(
+          (await loadAll(store, 'contract', ContractSchema)).records.filter(
+            (c) => c.apartmentId === input.apartmentId,
+          ),
+          apartment.annualitaStart,
+          written,
+          { skipUnreadable: true },
+        );
   const spans = [...new Map(periods.map((p) => [`${p.from}/${p.to}`, p])).values()];
   const holding = (month: YearMonth) => spans.filter((p) => p.from <= month && month <= p.to);
   const exitHome = stay?.to === undefined ? [] : holding(stay.to);

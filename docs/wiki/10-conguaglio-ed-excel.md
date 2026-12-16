@@ -27,6 +27,21 @@ La Home ti segnala quando c'è qualcosa da fare sul conguaglio (vedi [Home, Cerc
 
 <!-- IMMAGINE: 10-conguaglio/01-cruscotto.png | La scheda Conguaglio con i riquadri e la tabella degli inquilini -->
 
+## Un'annualità a cavallo di due contratti
+
+Quando un contratto finisce a metà annualità e il nuovo comincia subito dopo (o qualche mese dopo), l'annualità ha un solo conguaglio, con i mesi di tutti e due i contratti, purché gli inquilini restino gli stessi. Se al cambio di contratto gli inquilini cambiano (qualcuno esce o entra proprio in quel mese), l'annualità si divide in due periodi, uno per parte, e nel selettore «Periodo» trovi tutti e due. Vale lo stesso per un trimestre o un semestre.
+
+Esempio: «Appartamento A», annualità da ottobre, un 3+2 fino a `03/2027` e un 4+4 da `04/2027`.
+
+- Mario Rossi e Lucia Bianchi abitano lì a marzo e ad aprile: c'è un solo periodo, «Annualità 2026-27», da ottobre a settembre.
+- Lucia Bianchi esce a marzo: ci sono «Annualità 2026-27, fino a marzo» (da ottobre a marzo) e «Annualità 2026-27, da aprile» (da aprile a settembre). Ognuno si chiude per conto suo e ha il suo Excel; chiudere il primo non chiude il secondo.
+
+Robin guarda chi c'è nell'ultimo mese del vecchio contratto e nel primo del nuovo. Una presenza senza **Ultimo mese** finisce con il suo contratto: se l'inquilino resta con il nuovo contratto, scrivi l'**Ultimo mese** della sua presenza (`03/2027`) e aggiungilo di nuovo con **Aggiungi inquilino** dal primo mese del nuovo (`04/2027`); altrimenti Robin lo conta come uscito e divide l'annualità. In «Bollette» le due parti stanno anche insieme, sotto «Annualità 2026-27».
+
+Se tra i due contratti restano mesi senza contratto, stanno nel periodo unico; se l'annualità si divide, stanno nella parte prima (per esempio «fino a maggio» se il nuovo contratto comincia a giugno). Una parte di un solo mese si chiama, per esempio, «solo aprile».
+
+Una presenza, un contratto o un annullamento da Notifiche che cambierebbe i mesi di un periodo già chiuso, o con un recupero di spese, non si salva («Con questi mesi cambierebbe un periodo chiuso o con un recupero»). Un periodo chiuso che si allunga si può cambiare dopo averlo riaperto; uno che si dividerebbe in parti, o una parte chiusa che si unirebbe all'altra, no, nemmeno riaperto, perché la chiusura tiene il nome del suo periodo.
+
 ## Chiudere il conguaglio
 
 Quando serve: il periodo è finito (l'ultimo mese è passato) e sono arrivati tutti i pagamenti. Su un periodo ancora in corso il pulsante non c'è.

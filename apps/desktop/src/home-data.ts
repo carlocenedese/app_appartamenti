@@ -14,7 +14,7 @@ import {
   loadAll,
   loadCashBalances,
   loadDashboard,
-  settlementPeriods,
+  contractPeriods,
 } from '@bollette/core';
 import type {
   Apartment,
@@ -144,20 +144,12 @@ async function apartmentFacts(
     from <= month && (to === undefined || month <= to);
   return apartments.map((apartment) => {
     const own = contracts.filter((c) => c.apartmentId === apartment.id);
+    // A contract the settlement cannot read is left out: the dashboard says it already.
+    const all = contractPeriods(own, apartment.annualitaStart, tenancies, { skipUnreadable: true });
     const periods = settlements
       .filter((s) => s.apartmentId === apartment.id)
       .map(({ periodLabel }): ApartmentFacts['periods'][number] => {
-        const found = own.flatMap((contract) => {
-          try {
-            return settlementPeriods(contract, apartment.annualitaStart)
-              .filter((p) => p.label === periodLabel)
-              .map((p) => ({ ...p, settlement: contract.settlement }));
-          } catch {
-            // A contract the settlement cannot read: the dashboard says it already. Not reached
-            // today: `loadDashboard` throws first on such a contract (`loadExcelInput`).
-            return [];
-          }
-        });
+        const found = all.filter((p) => p.label === periodLabel);
         const [first] = found;
         // Not reached today (the dashboard takes its labels from the same contracts): kept so a
         // label is never dropped.

@@ -323,6 +323,7 @@ export async function loadTenantPage(
       periods: periodsOf(
         contracts.records.filter((c) => c.apartmentId === apartment.id && c.deleted !== true),
         apartment.annualitaStart,
+        tenancies.records,
       ),
       tenants: tenants.records,
       tenancies: tenancies.records,

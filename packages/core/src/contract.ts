@@ -6,8 +6,10 @@ import { collectedForfait, isPresent } from './conguaglio';
 import type { Contract, ContractRent, Payment, Tenancy } from './model';
 import { cents } from './money';
 import type { Cents } from './money';
-import { addMonths } from './period';
-import type { YearMonth } from './period';
+import { addMonths, settlementPeriods } from './period';
+import type { AnnualitaStart, SettlementMode, SettlementPeriod, YearMonth } from './period';
+import { MONTH_NAMES } from './tari-note';
+import { compareText } from './text';
 
 /**
  * The cedolare ESTIMATE (R182): `totalRent × rateBp / 10000`, one rounding to the cent, half up.
@@ -115,6 +117,104 @@ export function withContractEnds(tenancies: Tenancy[], contracts: readonly Contr
     const end = contractEndOf(t, tenancies, live);
     return end === undefined || end < t.from ? t : { ...t, to: end };
   });
+}
+
+/** A settlement period of an apartment, with the settlement of the contract it starts in. */
+export type ApartmentPeriod = SettlementPeriod & { settlement: SettlementMode };
+
+// A lease year, a half or a quarter has each month once: its name is enough, and a label ending
+// in a space and a number would read as an iCloud copy of the record of its closing.
+const monthWords = (month: YearMonth): string => MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? '';
+/** «a marzo», «ad aprile». */
+const toMonth = (month: YearMonth): string =>
+  `${/^[ao]/.test(monthWords(month)) ? 'ad' : 'a'} ${monthWords(month)}`;
+
+/**
+ * R550 (user1, 16 Dec 2026): the settlement periods of the live contracts of an apartment, oldest
+ * first. A period that two consecutive contracts both touch (a lease year, quarter or half cut by
+ * the change of contract, gap included) is one period with its label, over the months of both,
+ * «unico a meno di cambio inquilini»: when the tenants with a stay in the last month of the old
+ * contract are not those with a stay in the first month of the new one (by `tenantId`, stays
+ * ended as `withContractEnds` ends them), it is split there, each part labelled by the names of
+ * its months: «2026-27, fino a marzo» (or «fino ad aprile»), «2026-27, da aprile», a middle part
+ * «2026-27, da aprile a giugno», of one month «2026-27, solo maggio». The months of a gap between
+ * the contracts stay inside the period; in a split, in the part before the gap. Spans of one label that overlap (overlapping contracts) or come from contracts settled
+ * differently (an `intero-contratto` 2026-27 and a lease year 2026-27) are left apart: the
+ * settlement refuses them (`ambiguous-period`). A contract the settlement cannot read
+ * (`settlementPeriods` throws) throws, or is left out with `skipUnreadable`.
+ */
+export function contractPeriods(
+  contracts: readonly Contract[],
+  annualitaStart: AnnualitaStart,
+  tenancies: readonly Tenancy[],
+  options: { skipUnreadable?: boolean } = {},
+): ApartmentPeriod[] {
+  const live = contracts.filter((c) => c.deleted !== true);
+  const byLabel = new Map<string, ApartmentPeriod[]>();
+  for (const contract of live) {
+    let periods;
+    try {
+      periods = settlementPeriods(contract, annualitaStart);
+    } catch (error) {
+      if (options.skipUnreadable === true && error instanceof RangeError) continue;
+      throw error;
+    }
+    for (const p of periods) {
+      byLabel.set(p.label, [
+        ...(byLabel.get(p.label) ?? []),
+        { ...p, settlement: contract.settlement },
+      ]);
+    }
+  }
+  const homes = new Set(live.map((c) => c.apartmentId));
+  const stays = withContractEnds(
+    tenancies.filter((t) => t.deleted !== true && homes.has(t.apartmentId)),
+    live,
+  );
+  const tenantsIn = (month: YearMonth): string =>
+    [...new Set(stays.filter((t) => isPresent(t, month)).map((t) => t.tenantId))]
+      .sort(compareText)
+      .join('\u0000');
+  const byMonths = (a: ApartmentPeriod, b: ApartmentPeriod): number =>
+    compareText(a.from, b.from) || compareText(a.to, b.to);
+  const out: ApartmentPeriod[] = [];
+  for (const [label, spans] of byLabel) {
+    spans.sort(byMonths);
+    const apart = spans.some(
+      (p, i) =>
+        i > 0 &&
+        (p.from <= (spans[i - 1] as ApartmentPeriod).to || p.settlement !== spans[0]?.settlement),
+    );
+    if (apart) {
+      out.push(...spans);
+      continue;
+    }
+    const parts: ApartmentPeriod[] = [];
+    for (const p of spans) {
+      const last = parts.at(-1);
+      if (last !== undefined && tenantsIn(last.to) === tenantsIn(p.from)) last.to = p.to;
+      else {
+        // Review R550: the months between two contracts belong to the part before them.
+        if (last !== undefined) last.to = addMonths(p.from, -1);
+        parts.push({ ...p });
+      }
+    }
+    out.push(
+      ...parts.map((p, i) => {
+        if (parts.length === 1) return p;
+        const part =
+          i === 0
+            ? `fino ${toMonth(p.to)}`
+            : i === parts.length - 1
+              ? `da ${monthWords(p.from)}`
+              : p.from === p.to
+                ? `solo ${monthWords(p.from)}`
+                : `da ${monthWords(p.from)} ${toMonth(p.to)}`;
+        return { ...p, label: `${label}, ${part}` };
+      }),
+    );
+  }
+  return out.sort(byMonths);
 }
 
 /** The end `withContractEnds` gives a stay without `to`, `undefined` when none. */

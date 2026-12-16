@@ -11,7 +11,7 @@ import { storedPastComparables } from './past-annualita';
 import { consumptionThresholdsFor } from './consumption-store';
 import { closingOf } from './closing';
 import { calcConguaglio, SettlementInputError } from './conguaglio';
-import { contractEndOf } from './contract';
+import { contractEndOf, contractPeriods } from './contract';
 import { loadContractChecks, loadContractStatus } from './contract-store';
 import { rentCredits } from './income';
 import { loadRentExcesses } from './income-store';
@@ -35,7 +35,7 @@ import {
 import type { Cents } from './money';
 import { movementUses } from './movements';
 import { loadScadenzario } from './payables';
-import { annualitaOf, annualitaRange, settlementPeriods, yearMonth } from './period';
+import { annualitaOf, annualitaRange, yearMonth } from './period';
 import type { ISODate, YearMonth } from './period';
 import { loadAll } from './store/load';
 import type { Store } from './store/store';
@@ -92,21 +92,21 @@ async function currentSettlements(
   month: YearMonth,
 ): Promise<{ apartmentId: string; periodLabel: string }[]> {
   const contracts = (await loadAll(store, 'contract', ContractSchema)).records;
+  const tenancies = (await loadAll(store, 'tenancy', TenancySchema)).records;
   const rows = new Map<string, { apartmentId: string; periodLabel: string }>();
   for (const apartment of (await loadAll(store, 'apartment', ApartmentSchema)).records) {
-    for (const contract of contracts.filter((c) => c.apartmentId === apartment.id)) {
-      let periods;
-      try {
-        periods = settlementPeriods(contract, apartment.annualitaStart);
-      } catch {
-        continue; // a contract the settlement cannot read: «contratto:» says it already
-      }
-      for (const p of periods.filter((p) => p.from <= month && month <= p.to)) {
-        rows.set(`${apartment.id}\u0000${p.label}`, {
-          apartmentId: apartment.id,
-          periodLabel: p.label,
-        });
-      }
+    // A contract the settlement cannot read is left out: «contratto:» says it already.
+    const periods = contractPeriods(
+      contracts.filter((c) => c.apartmentId === apartment.id),
+      apartment.annualitaStart,
+      tenancies,
+      { skipUnreadable: true },
+    );
+    for (const p of periods.filter((p) => p.from <= month && month <= p.to)) {
+      rows.set(`${apartment.id}\u0000${p.label}`, {
+        apartmentId: apartment.id,
+        periodLabel: p.label,
+      });
     }
   }
   return [...rows.values()].sort(
