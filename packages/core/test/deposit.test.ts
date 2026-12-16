@@ -108,6 +108,12 @@ describe('depositChecks (plan 11, task 3)', () => {
     ]);
   });
 
+  it('a deposit paid with no expected one is paid (user1, 16 Dec 2026, R551)', () => {
+    const tenancies = [tenancy('t-1', { expectedDeposit: undefined })];
+    expect(depositChecks({ tenancies, payments: [payment('p')] })[0]?.status).toBe('versata');
+    expect(depositChecks({ tenancies, payments: [] })[0]?.status).toBe('non-impostata');
+  });
+
   it('a renewal uses the expected deposit of the latest tenancy, and one deposit', () => {
     const tenancies = [
       tenancy('t-2', { from: '2026-10', to: '2027-09', expectedDeposit: 60000 }),
