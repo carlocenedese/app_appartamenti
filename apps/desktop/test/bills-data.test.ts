@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { RECOVERY_WAITING, UNVERIFIED, createWorkspace } from '@bollette/core';
 import type { BillMatch, ConguaglioInput, ConguaglioResult, Instalment } from '@bollette/core';
-import { billsList, loadBillsData } from '../src/bills-data';
-import type { BillsList } from '../src/bills-data';
+import { billPeriod, billsList, leaseYearList, loadBillsData } from '../src/bills-data';
+import type { BillRow, BillsList } from '../src/bills-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -371,6 +371,51 @@ describe('a lease year of quarters, whole (user1, 16 Dec 2026)', () => {
     expect(
       (await loadBillsData(store, { apartmentId: 'a1', periodLabel: 'annualita:2030-31' })).status,
     ).toBe('no-period');
+    // A bill added from the year stays in its view; another year's opens its own period.
+    const periods = data.periods;
+    const months = (from: string, to: string) => ({
+      periodStart: `${from}-01` as never,
+      periodEnd: `${to}-28` as never,
+    });
+    expect(billPeriod(periods, months('2027-01', '2027-02'), 'annualita:2026-27')).toBe(
+      'annualita:2026-27',
+    );
+    expect(billPeriod(periods, months('2027-01', '2027-02'), '2026-27, 1° trimestre')).toBe(
+      '2026-27, 2° trimestre',
+    );
+  });
+
+  it('shows an instalment beyond the year as it is, never a cavallo', () => {
+    const row = (over: Partial<BillRow>): BillRow => ({
+      itemType: 'bill',
+      id: 'x',
+      category: 'tari',
+      from: '2026-09' as never,
+      to: '2026-12' as never,
+      amount: 100 as never,
+      debitDates: [],
+      state: 'waiting',
+      ...over,
+    });
+    const quarter = (rows: BillRow[]): BillsList => ({
+      label: 'q',
+      from: '2026-10' as never,
+      to: '2026-12' as never,
+      rows,
+      total: { amount: 0 as never, count: 0 },
+      counted: { amount: 0 as never, count: 0 },
+      waiting: { amount: 0 as never, count: 0 },
+    });
+    const year = { label: '2026-27', from: '2026-10' as never, to: '2027-09' as never };
+    const list = leaseYearList(year, [
+      quarter([row({ id: 'i', itemType: 'instalment' }), row({ id: 'b', state: 'excluded' })]),
+      quarter([row({ id: 'b', crossing: { inPeriod: 50 as never } })]),
+    ]);
+    expect(list.rows.map((r) => [r.id, r.state, r.crossing])).toEqual([
+      ['b', 'waiting', {}],
+      ['i', 'waiting', undefined],
+    ]);
+    expect([list.total.count, list.waiting.count, list.counted.count]).toEqual([2, 2, 0]);
   });
 });
 

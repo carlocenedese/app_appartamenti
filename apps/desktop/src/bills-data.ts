@@ -273,7 +273,8 @@ export function leaseYearList(
     // A share of one period says nothing of the year: a bill across it shows only that.
     const whole: BillRow = { ...r };
     delete whole.crossing;
-    const across = r.from < year.from || r.to > year.to;
+    // As `billsList`: only a bill is a cavallo, never an instalment.
+    const across = r.itemType === 'bill' && (r.from < year.from || r.to > year.to);
     rows.set(key(r), across ? { ...whole, crossing: {} } : whole);
   }
   const all = [...rows.values()];
@@ -326,9 +327,12 @@ export async function loadBillsData(
     const lists: BillsList[] = [];
     for (const label of year.periods) {
       const one = await loadBillsData(store, { ...query, periodLabel: label });
+      // A period the settlement cannot find (two contracts with it) leaves the others to show.
+      if (one.status === 'no-period') continue;
       if (one.status !== 'loaded') return one;
       lists.push(one.list);
     }
+    if (lists.length === 0) return { status: 'no-period' };
     return { status: 'loaded', list: leaseYearList(year, lists), periods };
   }
   try {
@@ -399,6 +403,9 @@ export function billPeriod(
   current?: string,
 ): string | undefined {
   const touched = periods.filter((p) => touchesPeriod(p, bill));
+  // The lease year shown whole stays when the bill is in one of its periods (review R546).
+  const year = current?.startsWith(LEASE_YEAR) ? current.slice(LEASE_YEAR.length) : undefined;
+  if (year !== undefined && touched.some((p) => p.label.split(', ')[0] === year)) return current;
   return (touched.find((p) => p.label === current) ?? touched.at(-1))?.label;
 }
 

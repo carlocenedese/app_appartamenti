@@ -463,7 +463,7 @@ export function renderBills(
       el(
         'p',
         'muted',
-        `Nessuna bolletta nel periodo ${label}. Quelle dei periodi passati ${
+        `Nessuna bolletta ${list.label.startsWith(LEASE_YEAR) ? 'nell’annualità' : 'nel periodo'} ${label}. Quelle dei periodi passati ${
           choosing ? 'si scelgono nel periodo' : 'sono nella scheda «Storico»'
         }.`,
       ),

@@ -256,7 +256,7 @@ describe('renderBills', () => {
       periods,
       onPeriod,
     });
-    expect(texts('p.muted')[0]).toContain('Nessuna bolletta nel periodo 2024-25.');
+    expect(texts('p.muted')[0]).toContain('Nessuna bolletta nell’annualità 2024-25.');
   });
 
   it('shows loading, the error with Riprova, an empty period and each state without a list', () => {
