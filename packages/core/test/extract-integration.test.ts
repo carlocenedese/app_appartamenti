@@ -157,7 +157,7 @@ describe.skipIf(!availability.available)('core and the Python reader', () => {
       expect(marchProposal.checks.filter((c) => c.severity !== 'ok')).toEqual([]);
       const first = decideRegistration({ proposal: marchProposal, result: march, profile: draft });
       expect(first.action).toBe('review');
-      expect(first.reasons.join(' ')).toMatch(/bozza/);
+      expect(first.reasons.join(' ')).toMatch(/Prima bolletta di questo fornitore/);
       expect(first.reasons.join(' ')).toMatch(/conferma sempre/);
       const manual = await registerProposal(
         store,
