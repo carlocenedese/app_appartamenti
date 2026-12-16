@@ -14,9 +14,11 @@ import {
   contractPeriods,
   excelFileName,
   loadAll,
+  loadDashboard,
   loadExcelInput,
   loadPeriodClosing,
   recordPath,
+  reopenPeriod,
   saveContract,
   saveTenancy,
   writeRecord,
@@ -291,6 +293,15 @@ const PART_ONE = { apartmentId: 'apt', periodLabel: '2026-27, fino a marzo' };
 const PART_TWO = { apartmentId: 'apt', periodLabel: '2026-27, da aprile' };
 
 describe('closing a part (R550)', () => {
+  it('the Home looks at the part in course, computed', async () => {
+    const store = await twoContracts(true);
+    const home = await loadDashboard(store, { today: isoDate('2027-05-10') });
+    if (home.status !== 'computed') throw new Error(home.status);
+    expect(home.settlements.map((r) => [r.periodLabel, 'problem' in r])).toEqual([
+      ['2026-27, da aprile', false],
+    ]);
+  });
+
   it('closing one part does not lock the other', async () => {
     const store = await twoContracts(true);
     expect((await closePeriod(store, PART_ONE, 'p1', clock, ids('c'))).status).toBe('closed');
@@ -309,43 +320,80 @@ describe('closing a part (R550)', () => {
     ).rejects.toThrow(ClosedPeriodError);
   });
 
-  it('refuses a stay that would join a closed part to the next one', async () => {
+  it('refuses a stay that would join a closed part to the next one, reopened too', async () => {
     const store = await twoContracts(true);
     expect((await closePeriod(store, PART_ONE, 'p1', clock, ids('c'))).status).toBe('closed');
     const [stay] = (await loadAll(store, 'tenancy', TenancySchema)).records;
     if (stay === undefined) throw new Error('no stay');
     // Lengthening t-a's stay into April makes the tenants the same: the closed part would go.
-    const longer = await saveTenancy(
-      store,
-      { ...stay, to: yearMonth('2027-09') },
-      'p1',
-      later,
-      ids('t'),
-    );
-    expect(longer).toMatchObject({
+    const longer = () =>
+      saveTenancy(store, { ...stay, to: yearMonth('2027-09') }, 'p1', later, ids('t'));
+    const refused = {
       status: 'refused',
       reason: 'period-in-use',
       recordIds: ['periodClose/chiusura-apt-2026-27, fino a marzo'],
-    });
+    };
+    expect(await longer()).toMatchObject(refused);
+    // A reopened closing keeps its label (R515): still refused (a question for user1).
+    await reopenPeriod(
+      store,
+      { ...PART_ONE, on: isoDate('2027-05-01'), reason: 'Prova' },
+      'p1',
+      later,
+      ids('r'),
+    );
+    expect(await longer()).toMatchObject(refused);
   });
 
-  it('refuses a new contract that would change the months of a closed lease year', async () => {
-    const store = await twoContracts(false);
-    const [, renewed] = (await loadAll(store, 'contract', ContractSchema)).records;
+  /** The store with only the 3+2, its lease year 2026-27 (October to March) closed. */
+  async function closedBeforeRenewal(leaves: boolean) {
+    const store = await twoContracts(leaves);
+    const renewed = (await loadAll(store, 'contract', ContractSchema)).records.find(
+      (c) => c.id === NEW.id,
+    );
     if (renewed === undefined) throw new Error('no contract');
-    // Without the second contract, 2026-27 ends in March: close it so.
     await write(store, 'contract', { ...renewed, deleted: true, rev: 2 }, renewed);
-    const ended = { apartmentId: 'apt', periodLabel: '2026-27' };
-    const closed = await closePeriod(store, ended, 'p1', clock, ids('c'));
+    const closed = await closePeriod(store, YEAR, 'p1', clock, ids('c'));
     expect(closed.status).toBe('closed');
     const input: Partial<typeof renewed> = { ...renewed };
     delete input.rent;
-    expect(await saveContract(store, input as typeof renewed, 'p1', later, ids('k'))).toMatchObject(
-      {
-        status: 'refused',
-        reason: 'period-in-use',
-        periodLabels: ['2026-27'],
-      },
+    const renew = () => saveContract(store, input as typeof renewed, 'p1', later, ids('k'));
+    const reopen = () =>
+      reopenPeriod(
+        store,
+        { ...YEAR, on: isoDate('2027-05-01'), reason: 'Prova' },
+        'p1',
+        later,
+        ids('r'),
+      );
+    return { store, renew, reopen };
+  }
+  const YEAR = { apartmentId: 'apt', periodLabel: '2026-27' };
+  const inUse = { status: 'refused', reason: 'period-in-use', periodLabels: ['2026-27'] };
+
+  it('the same tenants: a new contract lengthens a closed lease year only once reopened', async () => {
+    const { renew, reopen } = await closedBeforeRenewal(false);
+    expect(await renew()).toMatchObject(inUse);
+    await reopen();
+    expect(await renew()).toMatchObject({ status: 'saved' });
+  });
+
+  it('a tenant leaves at the change: a new contract cannot split a closed lease year', async () => {
+    const { renew, reopen } = await closedBeforeRenewal(true);
+    expect(await renew()).toMatchObject(inUse);
+    // Reopened, the closing still keeps its label (R515): a question for user1.
+    await reopen();
+    expect(await renew()).toMatchObject(inUse);
+  });
+
+  it('one contract: lengthening it past a closed, cut last period is refused too', async () => {
+    const { store } = await closedBeforeRenewal(false);
+    const [old] = (await loadAll(store, 'contract', ContractSchema)).records;
+    if (old?.id !== OLD.id) throw new Error('no contract');
+    const input: Partial<typeof old> = { ...old, end: yearMonth('2027-09') };
+    delete input.rent;
+    expect(await saveContract(store, input as typeof old, 'p1', later, ids('e'))).toMatchObject(
+      inUse,
     );
   });
 });

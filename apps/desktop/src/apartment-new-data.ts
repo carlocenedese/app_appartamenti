@@ -119,7 +119,7 @@ export const CHECK = 'La cartella va controllata: per ora non si può scrivere.'
 
 /** R550: a stay that would split, merge or change a closed period, or one with a recovery. */
 export const PERIOD_OF_STAYS =
-  'Con questi mesi cambierebbe un periodo di conguaglio chiuso o con un recupero: riapri prima il periodo o sposta il recupero.';
+  'Con questi mesi un periodo di conguaglio chiuso, o con un recupero, cambierebbe: sposta prima il recupero o riapri il periodo. Se il periodo cambierebbe nome (diviso in parti o unito a un altro), la chiusura lo tiene com’è anche riaperta.';
 
 /**
  * R515 (review I5): the recoveries and closings that name a period the change takes away, or
@@ -718,9 +718,11 @@ export async function addTenant(
           ? `${stay.room}: i posti${saved.month === undefined ? '' : ` da ${monthName(saved.month)}`} non bastano.`
           : saved.reason === 'unknown-tenant'
             ? `${stay.room}: questa persona non c’è più, ricarica la pagina.`
-            : saved.reason === 'inconsistent-store'
-              ? CHECK
-              : `${stay.room}: controlla l’inquilino, Robin non può salvarlo.`,
+            : saved.reason === 'period-in-use'
+              ? PERIOD_OF_STAYS
+              : saved.reason === 'inconsistent-store'
+                ? CHECK
+                : `${stay.room}: controlla l’inquilino, Robin non può salvarlo.`,
       );
     }
     return `${name} è in ${stay.room}. Si annulla da Notifiche.`;
