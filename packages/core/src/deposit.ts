@@ -91,7 +91,10 @@ export function depositChecks(input: {
       const returned = cents(-amounts.filter((a) => a < 0).reduce((s, a) => s + a, 0));
       const status: DepositStatus =
         expected === undefined
-          ? 'non-impostata'
+          ? // R551 (user1, 16 Dec 2026): a deposit paid with none expected is paid.
+            paid > 0
+            ? 'versata'
+            : 'non-impostata'
           : paid === 0
             ? 'mancante'
             : paid === expected
