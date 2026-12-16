@@ -14,7 +14,7 @@ Dopo la maggior parte delle azioni compare un messaggio in basso, con il pulsant
 
 Quando serve: vuoi annullare qualcosa fatto prima, da te, da user2 o da Robin da solo.
 
-1. Nel menu a sinistra apri «Notifiche». La pagina dice «Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, dalla più recente.»
+1. Nel menu a sinistra apri «Notifiche». La «i» accanto al titolo dice «Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, dalla più recente.»
 2. Sotto «Registro delle modifiche» ogni riga dice che cos'è stato fatto (con le date come `gg/mm/aaaa`), da chi («Robin, da solo» oppure il nome di chi l'ha fatto), quando e per quale appartamento.
 3. Sulla riga da togliere premi «Annulla». Se non vedi tutto, premi «Mostra altre».
 

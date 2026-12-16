@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderSettings } from '../src/settings';
 import type { GroupActions, GroupRow, SettingsActions, SettingsState } from '../src/settings';
+import { infoText } from './helpers/info';
 
 let outlet: HTMLElement;
 const done = () => Promise.resolve({ ok: true, text: 'Fatto.' });
@@ -63,6 +64,12 @@ beforeEach(() => {
 describe('«Impostazioni» (plan 55)', () => {
   it('shows the folder, the people and the sections, each leading to its card', () => {
     draw(ready({ folder: '/Dropbox/Gruppo' }));
+    // What the page is goes in the «i» beside its title (R542).
+    expect(
+      infoText(outlet.querySelector('.title-info') ?? outlet, 'Informazioni su Impostazioni'),
+    ).toBe(
+      'Valgono per tutto il gruppo, salvo aspetto, aggiornamenti e cartella locale, che sono di questo computer.',
+    );
     const text = outlet.textContent;
     expect(text).toContain('/Dropbox/Gruppo');
     expect(text).toContain('Cartella leggibile e scrivibile · formato dei dati 6');
@@ -180,6 +187,12 @@ describe('«Impostazioni» (plan 55)', () => {
   it('an empty tolerance goes back to the start, a typed one is sent, a wrong one stops', async () => {
     draw();
     button('Modifica: Tolleranza dell’F24 dell’IMU').click();
+    // Its reach, for the whole group, is said where the change is made (R542): no «i».
+    const tolerance = outlet.querySelector<HTMLElement>('[role=dialog]') ?? outlet;
+    expect(tolerance.querySelector(':scope > .field-help')?.textContent).toBe(
+      'Vale per tutto il gruppo, anche per gli F24 già assegnati alle rate.',
+    );
+    expect(tolerance.querySelector('.info-button')).toBeNull();
     save();
     expect(actions.tolerance).toHaveBeenLastCalledWith(null);
     await Promise.resolve();
@@ -224,6 +237,14 @@ describe('«Impostazioni» (plan 55)', () => {
   it('thresholds of an apartment name it; every wrong box is said; one panel at a time', () => {
     draw();
     button('Aggiungi un tasso: tasso legale').click();
+    // What it overwrites stays in sight; the rest is in the «i» (R542).
+    const rate = outlet.querySelector<HTMLElement>('[role=dialog]') ?? outlet;
+    expect(rate.querySelector(':scope > .field-help')?.textContent).toBe(
+      'Un tasso già scritto per lo stesso anno viene sostituito.',
+    );
+    expect(infoText(rate, 'Informazioni su Aggiungi un tasso legale')).toBe(
+      'Serve agli interessi della caparra. Lo scrivi tu: Robin non lo cerca e non lo conosce.',
+    );
     button('Modifica: soglie di Alfa').click();
     expect(outlet.querySelectorAll('.settle-panel')).toHaveLength(1);
     expect(document.activeElement?.textContent).toBe('Soglie dei consumi · Alfa');

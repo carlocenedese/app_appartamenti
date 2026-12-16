@@ -133,7 +133,7 @@
   white-space: nowrap;
 }
 
-/* The «i» of «Stato»: the legend on hover and on focus. */
+/* The «i» of «Stato», and of a title (R542): its tooltip on hover and on focus. */
 .legend-host {
   position: relative;
   display: inline-flex;
@@ -179,11 +179,51 @@
   white-space: nowrap;
 }
 .legend-host:hover .legend,
-.legend-host:focus-within .legend {
+.legend-host:focus-within .legend,
+.legend-host.legend-open .legend {
   display: flex;
 }
 .legend-host.legend-closed .legend {
   display: none;
+}
+/* The pointer reaches the tooltip across the gap from the «i» without closing it (WCAG 1.4.13). */
+.legend::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: -6px;
+  bottom: 0;
+  width: 6px;
+}
+/* Text (R542): wrapped lines of a readable width, paragraphs spaced. */
+.legend.legend-text {
+  gap: var(--spazio-8);
+  /* Its own width, not what is left right of the «i»: then it is moved inside the window. */
+  width: max-content;
+  /* 100vw counts a scrollbar too. */
+  max-width: min(40ch, calc(100vw - 32px));
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  line-height: 1.45;
+  white-space: normal;
+}
+.legend-below::before {
+  top: -6px;
+  right: 0;
+  left: 0;
+  width: auto;
+  height: 6px;
+}
+/* A title with its «i» beside it. */
+.title-info {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-4);
+  min-width: 0;
+}
+.title-info .legend-host,
+.legend-host.tab-info {
+  margin-left: 0;
 }
 .legend-item {
   display: flex;

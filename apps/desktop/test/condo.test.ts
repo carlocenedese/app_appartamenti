@@ -8,6 +8,7 @@ import type { CondoView, NewCondoRate } from '../src/condo-data';
 import { DEMO_TODAY, demoCondo } from '../src/demo-data';
 import { recentOperations, undoAutomatic } from '../src/notifications';
 import { openTrialFolder } from '../src/trial-folder';
+import { infoText } from './helpers/info';
 
 const FLAT = 'demo-1';
 const today = DEMO_TODAY as ISODate;
@@ -223,6 +224,14 @@ describe('renderCondo', () => {
     expect(outlet.querySelectorAll('tbody tr')).toHaveLength(3);
     expect(text).toContain('Studio Ferri');
     expect(text).toContain('Non ancora arrivato');
+    // When a rate counts is in the «i» beside the title of the rates (R542).
+    expect(outlet.querySelector('.condo-heading p')).toBeNull();
+    expect(
+      infoText(
+        outlet.querySelector('.condo-heading') ?? outlet,
+        'Informazioni su Rate dell’esercizio',
+      ),
+    ).toBe('Una rata entra nel conguaglio quando l’addebito è nell’estratto conto.');
   });
 
   it('is empty without documents and rates, and says why no rate can be added', () => {
@@ -240,6 +249,12 @@ describe('renderCondo', () => {
   it('adds a document and goes to its year; a wrong year stops the write', async () => {
     const a = show(demo());
     press('Aggiungi documento');
+    expect(
+      infoText(
+        outlet.querySelector('[role=dialog]') ?? outlet,
+        'Informazioni su Aggiungi documento',
+      ),
+    ).toBe('Gli importi di un preventivo o di un consuntivo, come li scrive l’amministratore.');
     type('condo-tipo', 'consuntivo');
     type('condo-esercizio', '2026-28');
     type('condo-totale', '1.300,00');
@@ -260,6 +275,9 @@ describe('renderCondo', () => {
   it('adds an instalment, and refuses one past the number of the year', async () => {
     const a = show(demo());
     press('Aggiungi rata');
+    expect(
+      infoText(outlet.querySelector('[role=dialog]') ?? outlet, 'Informazioni su Aggiungi rata'),
+    ).toBe('Una rata alla volta, come nel piano dell’amministratore.');
     type('condo-genere', 'ordinaria');
     type('condo-rate', '3');
     type('condo-rata', '4');

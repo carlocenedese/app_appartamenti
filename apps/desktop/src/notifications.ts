@@ -46,6 +46,7 @@ import type { Store } from '@bollette/core';
 import { localTime } from './folder-status';
 import type { TauriStore } from './tauri-store';
 import type { Toast, ToastAction } from './toast';
+import { withInfo } from './info-tip';
 import { el } from './view-util';
 
 /** The kinds of the operations of what the core registered by itself. */
@@ -1168,12 +1169,9 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
   const head = el('header', 'page-head');
   const text = el('div', 'page-head-text');
   text.append(
-    el('h1', '', 'Notifiche'),
-    el(
-      'p',
-      'muted',
+    withInfo(el('h1', '', 'Notifiche'), 'notifiche-info', [
       'Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, dalla più recente.',
-    ),
+    ]),
   );
   head.append(text);
 

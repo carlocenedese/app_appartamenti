@@ -26,6 +26,7 @@ import type {
   TenantRow,
   TenantState,
 } from './settlement-data';
+import { tabInfo, withInfo } from './info-tip';
 import { day, el } from './view-util';
 
 export interface SettlementActions {
@@ -626,11 +627,12 @@ function message(
   const row = el('div', 'message-actions');
   row.append(copy, save);
   card.append(el('p', 'message-text', text), row);
-  const note = el('p', 'page-note');
-  const glyph = el('span', 'icon icon-info');
-  glyph.setAttribute('aria-hidden', 'true');
-  note.append(glyph, "L'invio lo fai tu: Robin prepara solo il testo.");
-  return [el('h2', '', 'Messaggio agli inquilini'), card, note];
+  return [
+    withInfo(el('h2', '', 'Messaggio agli inquilini'), 'message-info', [
+      "L'invio lo fai tu: Robin prepara solo il testo.",
+    ]),
+    card,
+  ];
 }
 
 /** What is left to mark of a tenant: the main and the supplementary left, signed. */
@@ -865,7 +867,15 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
   if (chosen !== null) chosen.value = view.label;
   const excel = btn('Esporta Excel', 'btn-outline');
   act(excel, actions, actions.exportExcel);
-  bar.append(choice, el('span', 'spacer'), excel);
+  // The «i» of the tab before the period (R542).
+  bar.append(
+    tabInfo('Conguaglio', 'settlement-info', [
+      "Nel conguaglio entrano solo le voci trovate nell'estratto conto. «Saldato» lo segni tu: Robin non lo segna da solo.",
+    ]),
+    choice,
+    el('span', 'spacer'),
+    excel,
+  );
   const slot = el('div');
   if (view.rows.some((r) => r.settle !== undefined)) {
     const settle = btn('Segna un saldo', 'btn-primary');
@@ -909,14 +919,6 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
   }
   parts.push(...categories(view, bills));
   if (view.rows.length > 0) parts.push(...message(view, apartmentName, actions));
-  const foot = el('p', 'page-note');
-  const glyph = el('span', 'icon icon-info');
-  glyph.setAttribute('aria-hidden', 'true');
-  foot.append(
-    glyph,
-    "Nel conguaglio entrano solo le voci trovate nell'estratto conto. «Saldato» lo segni tu: Robin non lo segna da solo.",
-  );
-  parts.push(foot);
   outlet.replaceChildren(...parts);
   if (state.focusPeriod === true) chosen?.focus();
 }

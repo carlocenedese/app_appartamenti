@@ -23,6 +23,7 @@ import type { DepositStatement, TakeoverForm, TakeoverOptions } from '../src/tak
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
 import { DEMO_TODAY } from '../src/demo-data';
+import { infoText } from './helpers/info';
 
 const today = DEMO_TODAY as ISODate;
 const FLAT = 'demo-1';
@@ -425,6 +426,14 @@ describe('the takeover on the page (plan 56)', () => {
     outlet.append(depositCard(computed(), actions));
     expect(outlet.textContent).toContain('Saldo, da bonificare€ 900,00');
     button('Aggiungi una trattenuta').click();
+    // That it is not saved stays in sight; the rest is in the «i» (R542).
+    const charge = outlet.querySelector<HTMLElement>('[role=dialog]') ?? outlet;
+    expect(charge.querySelector(':scope > .field-help')?.textContent).toBe(
+      'Non viene salvata: serve a questo prospetto.',
+    );
+    expect(infoText(charge, 'Informazioni su Aggiungi una trattenuta')).toBe(
+      'Si toglie da quello che torna a chi esce.',
+    );
     button('Aggiungi').click();
     expect(error('trattenuta-voce')).toBe('Scrivi di che cosa si tratta.');
     type('trattenuta-voce', 'Pulizia');

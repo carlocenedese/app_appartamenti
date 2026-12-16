@@ -18,6 +18,7 @@ import type { FieldName, ReviewField } from './review-model';
 import { told } from './toast';
 import type { Toast } from './toast';
 import { el } from './view-util';
+import { withInfo } from './info-tip';
 
 export interface ReviewInput {
   docs: readonly ReviewDoc[];
@@ -52,7 +53,8 @@ const COUNT = [
 ];
 
 function heading(count: number): HTMLElement {
-  const head = el('header', 'page-head');
+  // The height of the head of «Movimenti» too (review-head): the tabs do not move (R542).
+  const head = el('header', 'page-head review-head');
   const text = el('div', 'page-head-text');
   text.append(el('h1', '', 'Da rivedere'));
   text.append(
@@ -65,6 +67,22 @@ function heading(count: number): HTMLElement {
           ? 'Una voce aspetta la tua conferma: finché non la confermi, non entra nei dati.'
           : `${COUNT[count - 2] ?? `${String(count)} voci aspettano`} la tua conferma: finché non confermi, non entrano nei dati.`,
     ),
+  );
+  head.append(text);
+  return head;
+}
+
+/**
+ * The head of «Da rivedere · Movimenti»: its title with the «i» of the page (R542), as high as the
+ * head of «Documenti», which keeps a line with its count, so the tabs under them do not move.
+ */
+export function movementsHead(title: HTMLElement): HTMLElement {
+  const head = el('header', 'page-head review-head');
+  const text = el('div', 'page-head-text');
+  text.append(
+    withInfo(title, 'movimenti-info', [
+      'I movimenti che aspettano la tua conferma: finché non li confermi, non entrano nei dati.',
+    ]),
   );
   head.append(text);
   return head;

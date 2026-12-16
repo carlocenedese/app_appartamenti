@@ -3,6 +3,7 @@ import type { TaxReason } from '@bollette/core';
 import { assignedText, discrepancyText, lineDetail, renderTaxes, signed } from '../src/taxes';
 import type { TaxActions, TaxesState } from '../src/taxes';
 import type { TaxDebit, TaxLine, TaxpayerView } from '../src/taxes-data';
+import { infoText } from './helpers/info';
 
 // Amounts as plain numbers: the brand is of the core.
 const line = (over: Record<string, unknown>): TaxLine =>
@@ -327,8 +328,18 @@ describe('«Tasse e stime» (plan 49)', () => {
       'row',
       'row',
     ]);
-    expect(outlet.querySelector('.page-note')?.textContent).toBe(
+    // How the difference is made is in the «i» of its column (R542).
+    expect(outlet.querySelector('.page-note')).toBeNull();
+    const difference = [...outlet.querySelectorAll('thead th')].find((th) =>
+      th.textContent?.startsWith('Differenza'),
+    );
+    expect(
+      difference === undefined ? undefined : infoText(difference, 'Informazioni su Differenza'),
+    ).toBe(
       'Differenza = pagato + ancora previsto − stima. Il pagato viene dall’estratto conto e da quello che hai segnato come pagato a mano, l’ancora previsto da Scadenze e pagamenti.',
+    );
+    expect(infoText(outlet, 'Informazioni su Tasse e stime')).toBe(
+      'La stima di inizio anno contro quanto hai pagato e quanto è ancora previsto, per contribuente. Robin non compila nulla e non calcola nessuna tassa.',
     );
   });
 
@@ -402,6 +413,14 @@ describe('«Tasse e stime» (plan 49)', () => {
     imu?.click();
     expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(
       'Stima di inizio anno: IMU, 2026',
+    );
+    expect(
+      infoText(
+        outlet.querySelector('[role=dialog]') ?? outlet,
+        'Informazioni su Stima di inizio anno: IMU, 2026',
+      ),
+    ).toBe(
+      'Quanto pensi di pagare nell’anno per questa voce, appartamento per appartamento: Robin lo confronta con quanto hai pagato e quanto è ancora previsto. Per confrontare la voce serve la stima di ogni appartamento; zero è una stima. Va nel registro delle modifiche: si annulla da Notifiche.',
     );
     expect(document.activeElement).toBe(outlet.querySelector('[role=dialog] h2'));
     // The estimate each apartment has.
@@ -481,6 +500,19 @@ describe('«Tasse e stime» (plan 49)', () => {
     expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(
       'Conferma la differenza: Imposta di registro e proroghe, 2026',
     );
+    // What confirming does stays in sight; the rest is in the «i» (R542).
+    const confirm = outlet.querySelector<HTMLElement>('[role=dialog]') ?? outlet;
+    expect(confirm.querySelector(':scope > .field-help')?.textContent).toBe(
+      'Dici che questa differenza la conosci: la riga diventa «Differenza confermata» e l’avviso sparisce.',
+    );
+    expect(
+      infoText(
+        confirm,
+        'Informazioni su Conferma la differenza: Imposta di registro e proroghe, 2026',
+      ),
+    ).toBe(
+      'Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Notifiche.',
+    );
     submit();
     expect(act.confirm).not.toHaveBeenCalled();
     expect(outlet.querySelector('#conferma-nota-errore')?.textContent).toBe('Scrivi una nota.');
@@ -499,6 +531,14 @@ describe('«Tasse e stime» (plan 49)', () => {
     button('Cambia la nota')?.click();
     expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(
       'Cambia la nota: TARI, 2026',
+    );
+    expect(
+      infoText(
+        outlet.querySelector('[role=dialog]') ?? outlet,
+        'Informazioni su Cambia la nota: TARI, 2026',
+      ),
+    ).toBe(
+      'La nota resta con la conferma della differenza. Va nel registro delle modifiche: si annulla da Notifiche.',
     );
     expect(outlet.querySelector<HTMLInputElement>('#conferma-nota')?.value).toBe(
       'Arrotondamento della TARI',
@@ -745,6 +785,18 @@ describe('«Tasse e stime» (plan 49)', () => {
       const dialog = outlet.querySelector('[role=dialog]');
       expect(dialog?.querySelector('h2')?.textContent).toBe(
         'Cambia appartamento all’F24 del 16/06/2026, € 300,00',
+      );
+      // Where the F24 goes stays in sight; the rest is in the «i» (R542).
+      expect(dialog?.querySelector(':scope > .field-help')?.textContent).toBe(
+        'L’F24 passa nelle tasse dell’altro appartamento e il saldo tra conti si ricalcola.',
+      );
+      expect(
+        infoText(
+          dialog ?? outlet,
+          'Informazioni su Cambia appartamento all’F24 del 16/06/2026, € 300,00',
+        ),
+      ).toBe(
+        'Robin lo dice qui sotto prima di scrivere. Va nel registro delle modifiche: si annulla da Notifiche.',
       );
       const choice = outlet.querySelector<HTMLSelectElement>('#f24-appartamento');
       // The apartment it is of is no choice; the others of every taxpayer are.

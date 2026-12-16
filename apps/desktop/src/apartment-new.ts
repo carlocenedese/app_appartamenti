@@ -734,8 +734,10 @@ export function apartmentPanel(
   let moved = false;
   const panel = formPanel({
     title: 'Aggiungi appartamento',
+    // That it is all saved at the end stays in sight (R542).
     intro:
-      'L’appartamento, il suo conto, il contratto e chi c’è in ogni camera: Robin salva tutto insieme alla fine e crea le cartelle dell’appartamento. Non propone regole: le scegli tu.',
+      'L’appartamento, il suo conto, il contratto e chi c’è in ogni camera: Robin salva tutto insieme alla fine e crea le cartelle dell’appartamento.',
+    about: ['Non propone regole: le scegli tu.'],
     fields: [bar, ...steps.map((s) => s.box)],
     submit: 'Salva',
     run: () => {
@@ -1063,7 +1065,9 @@ export function apartmentEditPanel(
 
   const panel = formPanel({
     title: 'Modifica appartamento',
-    intro: `I dati di ${a.name}, come sono salvati. Il nome resta: dà il nome alla cartella. Gli inquilini si aggiungono da «Inquilini».`,
+    // That the name cannot change is said where it is edited (R542).
+    intro: 'Il nome resta: dà il nome alla cartella.',
+    about: [`I dati di ${a.name}, come sono salvati. Gli inquilini si aggiungono da «Inquilini».`],
     fields: [
       section('Appartamento', address.wrap, ...cadastre.wraps, bedsField.wrap),
       section('Locatore', locatore.wrap),
@@ -1191,7 +1195,7 @@ export function tenantAddPanel(
   const tenant = tenantFields((what) => `nuovo-inquilino-${what}`, choices.people, true);
   return formPanel({
     title: 'Aggiungi inquilino',
-    intro: 'Chi entra, in quale camera e da quale mese: il mese deve stare dentro un contratto.',
+    about: ['Chi entra, in quale camera e da quale mese: il mese deve stare dentro un contratto.'],
     fields: [room.wrap, tenant.who, tenant.more],
     submit: 'Aggiungi inquilino',
     run: () => {

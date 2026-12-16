@@ -3,6 +3,7 @@ import type { Cents } from '@bollette/core';
 import { addRegistration, renderTenants } from '../src/tenants';
 import type { PeriodChoice } from '../src/settlement-data';
 import type { TenantLine, TenantsView } from '../src/tenants-data';
+import { infoText } from './helpers/info';
 
 const c = (n: number) => n as Cents;
 const line = (over: Partial<TenantLine>): TenantLine => ({
@@ -144,7 +145,12 @@ describe('renderTenants', () => {
       ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', 'non impostata', '—', '—'],
       ['—', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 200,00attesa € 500,00', '—', '—'],
     ]);
-    expect(texts('.page-note')[0]).toMatch(/^Dati personali/);
+    expect(texts('.page-note')).toEqual([]);
+    expect(
+      infoText(outlet.querySelector('.settlement-bar') ?? outlet, 'Informazioni su Inquilini'),
+    ).toBe(
+      'Dati personali (documento, codice fiscale, residenza) restano nella parte riservata ai proprietari: non finiscono negli Excel né nei messaggi.',
+    );
     // The row opens the page of its tenant, by the link of the name.
     const open = rows[0]?.querySelector<HTMLAnchorElement>('a.row-open');
     expect(open?.getAttribute('href')).toMatch(/^#\/appartamenti\/a1\/inquilini\/.+/);

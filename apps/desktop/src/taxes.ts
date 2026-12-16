@@ -37,6 +37,7 @@ import type {
   TaxpayerView,
 } from './taxes-data';
 import type { CopyOutcome } from './taxes-data';
+import { infoTip, withInfo } from './info-tip';
 import { el, list } from './view-util';
 
 /** The writes of the page: the frame knows the year shown and the day. */
@@ -248,8 +249,9 @@ function estimatePanel(
   return formPanel({
     allOptional: true,
     title: `Stima di inizio anno: ${VOCI[row.voce]}, ${state.year}`,
-    intro:
+    about: [
       'Quanto pensi di pagare nell’anno per questa voce, appartamento per appartamento: Robin lo confronta con quanto hai pagato e quanto è ancora previsto. Per confrontare la voce serve la stima di ogni appartamento; zero è una stima. Va nel registro delle modifiche: si annulla da Notifiche.',
+    ],
     fields: fields.map((f) => f.field.wrap),
     submit: 'Salva',
     run: () => {
@@ -296,9 +298,18 @@ function confirmPanel(
   );
   return formPanel({
     title: `${change ? 'Cambia la nota' : 'Conferma la differenza'}: ${VOCI[row.voce]}, ${state.year}`,
-    intro: change
-      ? 'La nota resta con la conferma della differenza. Va nel registro delle modifiche: si annulla da Notifiche.'
-      : 'Dici che questa differenza la conosci: la riga diventa «Differenza confermata» e l’avviso sparisce. Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Notifiche.',
+    // What confirming does stays in sight (R542).
+    ...(change
+      ? {}
+      : {
+          intro:
+            'Dici che questa differenza la conosci: la riga diventa «Differenza confermata» e l’avviso sparisce.',
+        }),
+    about: [
+      change
+        ? 'La nota resta con la conferma della differenza. Va nel registro delle modifiche: si annulla da Notifiche.'
+        : 'Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Notifiche.',
+    ],
     fields: [note.wrap],
     submit: change ? 'Salva la nota' : 'Conferma la differenza',
     run: () => {
@@ -550,8 +561,11 @@ function reassignPanel(
   const heading = el('h3', '', 'Che cosa cambia');
   return formPanel({
     title: `Cambia appartamento all’F24 del ${screenDate(debit.date)}, ${formatEuro(debit.amount)}`,
-    intro:
-      'L’F24 passa nelle tasse dell’altro appartamento e il saldo tra conti si ricalcola. Robin lo dice qui sotto prima di scrivere. Va nel registro delle modifiche: si annulla da Notifiche.',
+    // Where the F24 goes stays in sight (R542).
+    intro: 'L’F24 passa nelle tasse dell’altro appartamento e il saldo tra conti si ricalcola.',
+    about: [
+      'Robin lo dice qui sotto prima di scrivere. Va nel registro delle modifiche: si annulla da Notifiche.',
+    ],
     fields: [choice.wrap, heading, changes],
     submit: 'Cambia',
     run: () =>
@@ -767,6 +781,19 @@ function tableOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
   ] as const) {
     const th = el('th', cls, label);
     th.scope = 'col';
+    // How the difference is made (R542): in the «i» of its column.
+    if (label === 'Differenza') {
+      th.append(
+        infoTip(
+          'Informazioni su Differenza',
+          'taxes-difference-info',
+          [
+            'Differenza = pagato + ancora previsto − stima. Il pagato viene dall’estratto conto e da quello che hai segnato come pagato a mano, l’ancora previsto da Scadenze e pagamenti.',
+          ],
+          'left',
+        ),
+      );
+    }
     headRow.append(th);
   }
   headRow.append(legendHeader('Stato', 'taxes-legend', legendOf(Object.values(STATES))));
@@ -822,12 +849,9 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
   const heading = el('h1', '', 'Tasse e stime');
   heading.tabIndex = -1;
   text.append(
-    heading,
-    el(
-      'p',
-      'muted',
+    withInfo(heading, 'tasse-info', [
       'La stima di inizio anno contro quanto hai pagato e quanto è ancora previsto, per contribuente. Robin non compila nulla e non calcola nessuna tassa.',
-    ),
+    ]),
   );
   head.append(text);
 
@@ -1016,14 +1040,7 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
   who.append(flats);
   show(first);
 
-  const note = el('p', 'page-note');
-  const glyph = el('span', 'icon icon-info');
-  glyph.setAttribute('aria-hidden', 'true');
-  note.append(
-    glyph,
-    'Differenza = pagato + ancora previsto − stima. Il pagato viene dall’estratto conto e da quello che hai segnato come pagato a mano, l’ancora previsto da Scadenze e pagamenti.',
-  );
-  outlet.replaceChildren(head, who, body, note);
+  outlet.replaceChildren(head, who, body);
   if (state.focusYear === true) yearNode?.focus();
   else if (state.focusTitle === true) heading.focus();
 }

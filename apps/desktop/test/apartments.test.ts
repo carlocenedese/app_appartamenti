@@ -4,6 +4,7 @@ import type { ApartmentsInput } from '../src/apartments';
 import type { ApartmentFacts } from '../src/home-data';
 import type { HomeModel } from '../src/home-model';
 import type { Cents, YearMonth } from '@bollette/core';
+import { infoText } from './helpers/info';
 
 const ym = (month: string) => month as YearMonth;
 
@@ -103,6 +104,13 @@ describe('renderApartments', () => {
   it('shows one card for each apartment, the whole card a link', () => {
     render();
     expect(texts('h1')).toEqual(['Appartamenti']);
+    // The description and the note of the page are in the «i» beside the title (R542).
+    expect(
+      infoText(outlet.querySelector('.title-info') ?? outlet, 'Informazioni su Appartamenti'),
+    ).toBe(
+      'Ogni appartamento ha il suo conto, le sue regole e il suo periodo di conguaglio.\nPer correggere un appartamento aprilo e premi «Modifica»; gli inquilini si aggiungono da «Inquilini».',
+    );
+    expect(outlet.querySelector('.page-note, .page-head p')).toBeNull();
     const cards = [...outlet.querySelectorAll<HTMLAnchorElement>('a.apartment-card')];
     expect(cards.map((a) => a.getAttribute('href'))).toEqual([
       '#/appartamenti/a1/affitti',

@@ -214,8 +214,9 @@ export function pastImportPanel(
 
   return formPanel({
     title: 'Importa annualità conclusa',
-    intro:
+    about: [
       'Robin la tiene chiusa e in sola lettura: non entra in nessun conguaglio né calcolo, solo nello Storico e nel confronto dei consumi. Si annulla da Notifiche.',
+    ],
     fields: parts,
     submit: 'Importa',
     run: () => {

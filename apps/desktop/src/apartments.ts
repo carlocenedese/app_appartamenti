@@ -9,6 +9,7 @@ import { apartmentPanel } from './apartment-new';
 import type { ApartmentNewActions } from './apartment-new';
 import { CASH_HINT, LEVEL_WORDS, cashAmount, failure, placeholder, sign } from './home';
 import type { HomeState } from './home';
+import { infoTip, withInfo } from './info-tip';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import { shownLabel } from './period-title';
@@ -143,69 +144,13 @@ export function legendHeader(
 ): HTMLElement {
   const th = el('th', 'state');
   th.scope = 'col';
-  const host = el('span', 'legend-host');
-  const info = el('button', 'info-button');
-  info.type = 'button';
-  info.setAttribute('aria-label', 'Legenda degli stati');
-  const glyph = el('span', 'icon icon-info');
-  glyph.setAttribute('aria-hidden', 'true');
-  info.append(glyph);
-  const legend = el('span', 'legend');
-  legend.id = id;
-  legend.setAttribute('role', 'tooltip');
-  for (const { sign: mark, word } of entries) {
+  const items = entries.map(({ sign: mark, word }) => {
     const item = el('span', 'legend-item');
     mark.setAttribute('aria-hidden', 'true');
     item.append(mark, word);
-    legend.append(item);
-  }
-  info.setAttribute('aria-describedby', legend.id);
-  // Escape closes it until the pointer or the focus leave (WCAG 1.4.13).
-  info.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') host.classList.add('legend-closed');
+    return item;
   });
-  const reopen = (): void => host.classList.remove('legend-closed');
-  info.addEventListener('blur', reopen);
-  host.addEventListener('mouseleave', reopen);
-  // Beside the «i», on its left (touching its target), wherever the page or the table scrolls
-  // while it is open; again after the browser has scrolled a focused «i» into view.
-  const place = (): void => {
-    const at = host.getBoundingClientRect();
-    legend.style.top = `${String(at.top)}px`;
-    legend.style.right = `${String(document.documentElement.clientWidth - at.left + 4)}px`;
-  };
-  let hovered = false;
-  let focused = false;
-  const follow = (on: boolean): void => {
-    const method = on ? 'addEventListener' : 'removeEventListener';
-    window[method]('scroll', place, true);
-    window[method]('resize', place);
-  };
-  const open = (): void => {
-    if (!hovered && !focused) follow(true);
-    place();
-    requestAnimationFrame(place);
-  };
-  const close = (): void => {
-    if (!hovered && !focused) follow(false);
-  };
-  host.addEventListener('mouseenter', () => {
-    open();
-    hovered = true;
-  });
-  host.addEventListener('mouseleave', () => {
-    hovered = false;
-    close();
-  });
-  info.addEventListener('focus', () => {
-    open();
-    focused = true;
-  });
-  info.addEventListener('blur', () => {
-    focused = false;
-    close();
-  });
-  host.append(info, legend);
+  const host = infoTip('Legenda degli stati', id, items, 'left');
   th.append(label, host);
   return th;
 }
@@ -319,12 +264,10 @@ export function renderApartments(outlet: HTMLElement, input: ApartmentsInput): v
   const head = el('header', 'page-head');
   const text = el('div', 'page-head-text');
   text.append(
-    el('h1', '', 'Appartamenti'),
-    el(
-      'p',
-      'muted',
+    withInfo(el('h1', '', 'Appartamenti'), 'appartamenti-info', [
       'Ogni appartamento ha il suo conto, le sue regole e il suo periodo di conguaglio.',
-    ),
+      'Per correggere un appartamento aprilo e premi «Modifica»; gli inquilini si aggiungono da «Inquilini».',
+    ]),
   );
   head.append(text);
 
@@ -403,12 +346,5 @@ export function renderApartments(outlet: HTMLElement, input: ApartmentsInput): v
   );
   drawList(input.view);
 
-  const note = el('p', 'page-note');
-  const glyph = el('span', 'icon icon-info');
-  glyph.setAttribute('aria-hidden', 'true');
-  note.append(
-    glyph,
-    'Per correggere un appartamento aprilo e premi «Modifica»; gli inquilini si aggiungono da «Inquilini».',
-  );
-  outlet.replaceChildren(head, slot, list, note);
+  outlet.replaceChildren(head, slot, list);
 }

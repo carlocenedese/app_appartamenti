@@ -164,7 +164,7 @@ import type { TenantsData } from './tenants-data';
 import type { RentState } from './rent';
 import { loadRentData } from './rent-data';
 import type { RentData } from './rent-data';
-import { renderReview } from './review';
+import { movementsHead, renderReview } from './review';
 import type { ReviewInput } from './review';
 import type { ConfirmResult, ReviewDoc, ReviewIo } from './review-data';
 import type { NotificationsInput, RecentOperation, UndoAutomaticResult } from './notifications';
@@ -2508,18 +2508,8 @@ export async function showShellDemo(
     movementsShown = content;
     const heading = el('h1', '', 'Da rivedere');
     heading.tabIndex = -1;
-    // The same head as «Documenti»: the tabs do not jump from one to the other.
-    const head = el('header', 'page-head');
-    const text = el('div', 'page-head-text');
-    text.append(
-      heading,
-      el(
-        'p',
-        'muted',
-        'I movimenti che aspettano la tua conferma: finché non li confermi, non entrano nei dati.',
-      ),
-    );
-    head.append(text);
+    // The same height as the head of «Documenti»: the tabs do not jump from one to the other.
+    const head = movementsHead(heading);
     const slot = el('div', 'payables-slot');
     const names = el('div', 'names-fill');
     const statements = statementIo;

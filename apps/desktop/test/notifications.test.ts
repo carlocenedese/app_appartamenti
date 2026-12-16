@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderNotifications } from '../src/notifications';
 import type { RecentOperation, UndoAutomaticResult } from '../src/notifications';
+import { infoText } from './helpers/info';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const op = (over: Partial<RecentOperation> = {}): RecentOperation => ({
@@ -27,7 +28,8 @@ function render(
   renderNotifications(outlet, { operations, onUndo, toast });
   return onUndo;
 }
-const undoButton = () => outlet.querySelector('button') as HTMLButtonElement | null;
+const undoButton = () =>
+  outlet.querySelector('button:not(.info-button)') as HTMLButtonElement | null;
 
 describe('renderNotifications', () => {
   it('«Mostra altre» asks for more, and is there only when there are (R453, 21)', () => {
@@ -50,6 +52,13 @@ describe('renderNotifications', () => {
   it('lists the changes with who and when, and Robin for what it did by itself', () => {
     render([op(), op({ id: 'op-2', automatic: true, who: 'Elena', apartmentName: 'Via Uno' })]);
     expect(outlet.querySelector('h1')?.textContent).toBe('Notifiche');
+    // What the page is goes in the «i» beside the title (R542).
+    expect(
+      infoText(outlet.querySelector('.title-info') ?? outlet, 'Informazioni su Notifiche'),
+    ).toBe(
+      'Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, dalla più recente.',
+    );
+    expect(outlet.querySelector('.page-head p')).toBeNull();
     const details = [...outlet.querySelectorAll('.list-detail')].map((d) => d.textContent);
     expect(details[0]).toMatch(/^Elena · 30\/11\/2026 /);
     expect(details[1]).toMatch(/^Robin, da solo · .+ · Via Uno$/);

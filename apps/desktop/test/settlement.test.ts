@@ -3,6 +3,7 @@ import type { Cents, ISODate } from '@bollette/core';
 import { renderSettlement } from '../src/settlement';
 import type { SettlementActions, SettlementState } from '../src/settlement';
 import type { PeriodChoice, SettlementView, TenantRow } from '../src/settlement-data';
+import { infoText } from './helpers/info';
 
 const c = (n: number) => n as Cents;
 const row = (over: Partial<TenantRow>): TenantRow => ({
@@ -187,6 +188,16 @@ describe('renderSettlement', () => {
     draw();
     expect(texts('.category-row .list-detail')).toEqual(['6 bollette', '3 avvisi']);
     expect(texts('.message-text')[0]).toMatch(/^Ciao a tutti, ecco il conguaglio 2025-26/);
+    // The notes are in the «i» of the message and of the tab (R542), not on the page.
+    expect(texts('.page-note').join()).not.toMatch(/L'invio|Nel conguaglio entrano/);
+    expect(infoText(outlet, 'Informazioni su Messaggio agli inquilini')).toBe(
+      "L'invio lo fai tu: Robin prepara solo il testo.",
+    );
+    expect(
+      infoText(outlet.querySelector('.settlement-bar') ?? outlet, 'Informazioni su Conguaglio'),
+    ).toBe(
+      "Nel conguaglio entrano solo le voci trovate nell'estratto conto. «Saldato» lo segni tu: Robin non lo segna da solo.",
+    );
     button('Copia il testo').click();
     await flush();
     expect(actions.copy).toHaveBeenCalledWith(expect.stringContaining('Da pagare: Marco'));

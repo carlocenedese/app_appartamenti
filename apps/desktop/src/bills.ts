@@ -19,6 +19,7 @@ import type { BillRow, BillState, BillsList } from './bills-data';
 import type { PeriodChoice } from './settlement-data';
 import type { FiledDocument } from './open-file';
 import { closedNote, closedNotes as lockNotes, lockedButton } from './closed-note';
+import { tabInfo } from './info-tip';
 import { button, day, el, monthName, monthOnly } from './view-util';
 
 export type BillsState =
@@ -425,10 +426,22 @@ export function renderBills(
     const chosen = chip.querySelector('select');
     if (chosen !== null) chosen.value = list.label;
   }
+  // The «i» of the tab before the period (R542).
+  const top = el('div', 'condo-bar');
+  top.append(
+    tabInfo('Bollette', 'bills-info', [
+      !annual
+        ? 'Ordinate dalla più recente.'
+        : choosing
+          ? 'Ordinate dalla più recente. Le annualità precedenti si scelgono nel periodo.'
+          : 'Ordinate dalla più recente. Le annualità precedenti sono nello Storico.',
+    ]),
+    chip,
+  );
   if (list.rows.length === 0) {
     outlet.replaceChildren(
       ...field,
-      chip,
+      top,
       ...closedNotes(state),
       el(
         'p',
@@ -440,23 +453,11 @@ export function renderBills(
     );
     return;
   }
-  const note = el('p', 'page-note');
-  const glyph = el('span', 'icon icon-info');
-  glyph.setAttribute('aria-hidden', 'true');
-  note.append(
-    glyph,
-    !annual
-      ? 'Ordinate dalla più recente.'
-      : choosing
-        ? 'Ordinate dalla più recente. Le annualità precedenti si scelgono nel periodo.'
-        : 'Ordinate dalla più recente. Le annualità precedenti sono nello Storico.',
-  );
   outlet.replaceChildren(
     ...field,
-    chip,
+    top,
     ...closedNotes(state),
     box(list, annual),
     ...listOf(list, openDocument, add),
-    note,
   );
 }

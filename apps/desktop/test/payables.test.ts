@@ -3,6 +3,7 @@ import type { Cents, ISODate } from '@bollette/core';
 import { payableSign, payableTitle, paymentText, renderPayables } from '../src/payables';
 import type { PayableActions, PayablesState } from '../src/payables';
 import type { F24View, ImuYearView, PayableRow } from '../src/payables-data';
+import { infoText } from './helpers/info';
 
 // Dates and amounts as plain strings and numbers: the brands are of the core.
 const row = (over: Record<string, unknown>): PayableRow =>
@@ -297,7 +298,12 @@ describe('renderPayables', () => {
     expect(
       [...(rows[3]?.querySelectorAll('.dash') ?? [])].map((d) => d.getAttribute('aria-label')),
     ).toEqual(['Senza importo']);
-    expect(texts('.page-note')[0]).toMatch(/^Robin non compila l'F24/);
+    // The page says how it works in the «i» of its title (R542): no notes on the page.
+    expect(texts('.page-note')).toEqual([]);
+    expect(infoText(outlet, 'Informazioni su Scadenze e pagamenti')).toBe(
+      "Imposte, rate e altre voci dei proprietari, per tutti gli appartamenti. Una voce risulta pagata quando il suo addebito è abbinato nell’estratto conto, o quando è segnata pagata a mano.\nRobin non compila l'F24: tiene traccia delle scadenze e cerca il pagamento negli estratti conto. Se non lo trova, la voce resta in ritardo qui e sulla Home.",
+    );
+    expect(outlet.querySelector('.page-head p')).toBeNull();
   });
 
   it('shows what was paid, the latest first, and everything', () => {
@@ -543,6 +549,9 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(menu.hidden).toBe(true);
     expect(panelTitle()).toBe('Ripeti · F24');
     expect(document.activeElement?.textContent).toBe('Ripeti · F24');
+    expect(infoText(outlet, 'Informazioni su Ripeti · F24')).toBe(
+      'La voce dell’anno dopo: Robin non calcola data né importo, li scrivi tu.',
+    );
   });
 
   it('«Aggiungi voce» sends what was typed, and says what is missing first', async () => {
@@ -550,6 +559,17 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     renderPayables(outlet, ready(ROWS, { actions }));
     add()?.click();
     expect(panelTitle()).toBe('Aggiungi voce');
+    // The introduction is in the «i» beside the title (R542); Escape on it closes only the tooltip.
+    const panel = outlet.querySelector<HTMLElement>('.payable-panel');
+    expect(panel?.querySelector('.settle-head .title-info h2 + .legend-host')).not.toBeNull();
+    expect(panel?.querySelector(':scope > .field-help')).toBeNull();
+    expect(infoText(panel ?? outlet, 'Informazioni su Aggiungi voce')).toBe(
+      'Una voce scritta a mano: registro, bollo, cedolare, F24 o altro. Condominio e TARI arrivano dai loro documenti; l’IMU si inserisce con «IMU dell’anno».',
+    );
+    panel
+      ?.querySelector('.info-button')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(outlet.querySelector('.payable-panel')).not.toBeNull();
     expect([...outlet.querySelectorAll('.payable-panel label')].map((l) => l.textContent)).toEqual([
       'Appartamento *',
       'Tipo *',
@@ -711,6 +731,9 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     renderPayables(outlet, ready(ROWS, { actions }));
     rowOf('F24').querySelector<HTMLButtonElement>('.row-action')?.click();
     expect(panelTitle()).toBe('Inserisci importo · F24');
+    expect(infoText(outlet, 'Informazioni su Inserisci importo · F24')).toBe(
+      'L’importo atteso, come lo leggi sul documento.',
+    );
     expect(outlet.querySelector('.payable-panel label')?.textContent).toBe('Importo *');
     for (const wrong of ['', '0', '-5']) {
       type('voce-importo', wrong);
@@ -733,9 +756,16 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     renderPayables(outlet, ready(ROWS, { actions }));
     rowOf('Imposta di registro').querySelector<HTMLButtonElement>('.row-action')?.click();
     expect(panelTitle()).toBe('Segna pagata · Imposta di registro');
+    // What it acts on stays in sight; how it works is in the «i» (R542).
     expect(outlet.querySelector('.payable-panel .field-help')?.textContent).toMatch(
-      /^Vicolo del Pozzo 7\./,
+      /^Vicolo del Pozzo 7\.$/,
     );
+    expect(
+      infoText(
+        outlet.querySelector('.payable-panel') ?? outlet,
+        'Informazioni su Segna pagata · Imposta di registro',
+      ),
+    ).toBe('Va nel registro delle modifiche: si annulla da Notifiche.');
     expect(input('voce-data').value).toBe('24/11/2026');
     type('voce-data', '25/11/2026');
     await submit();
@@ -882,6 +912,14 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     onView.mockClear();
     choose('IMU · rata 2/2 2026', 'Modifica l’IMU');
     expect(panelTitle()).toBe('IMU dell’anno');
+    // What it changes and what cannot be undone stay in sight; the rest is in the «i» (R542).
+    const imu = outlet.querySelector<HTMLElement>('.payable-panel') ?? outlet;
+    expect(imu.querySelector(':scope > .field-help')?.textContent).toBe(
+      'Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Notifiche; con un F24 già assegnato alle rate, non si annulla un cambio del numero di rate né di con chi è pagata, salvo l’ingresso in un gruppo la cui rata era già pagata prima.',
+    );
+    expect(infoText(imu, 'Informazioni su IMU dell’anno')).toBe(
+      'Gli importi dell’IMU di un appartamento per un anno, come li leggi sull’F24 o dal commercialista: Robin non li calcola.',
+    );
     expect(labels()).toEqual([
       'Appartamento *',
       'Anno *',
@@ -1115,6 +1153,14 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(menuOf('IMU · rata 2/2 2026')).toEqual(['Assegna F24', 'Modifica l’IMU']);
     choose('IMU · rata 2/2 2026', 'Assegna F24');
     expect(panelTitle()).toBe('Assegna F24 · IMU · rata 2/2 2026');
+    // The outcome of the write stays in sight; the register line is in the «i» (R542).
+    const assign = outlet.querySelector<HTMLElement>('.payable-panel') ?? outlet;
+    expect(assign.querySelector(':scope > .field-help')?.textContent).toMatch(
+      /\. Se l’importo corrisponde all’atteso la rata risulta pagata; altrimenti resta da pagare e la riga dice perché\.$/,
+    );
+    expect(infoText(assign, 'Informazioni su Assegna F24 · IMU · rata 2/2 2026')).toBe(
+      'Va nel registro delle modifiche: si annulla da Notifiche.',
+    );
     expect(labels()).toEqual([
       'F24 *',
       'Ricorda il gruppo: i prossimi F24 di questo conto con la stessa controparte saranno proposti per questa rata, sempre da confermare. Si toglie da Impostazioni.',

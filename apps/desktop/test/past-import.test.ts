@@ -15,6 +15,7 @@ import {
 import type { PastChoice, PastFile } from '../src/past-import-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
+import { infoText } from './helpers/info';
 
 const s = (v: string): StatementCell => ({ t: 's', v });
 const n = (v: string): StatementCell => ({ t: 'n', v });
@@ -120,6 +121,9 @@ describe('the old Excel read for the review (plan 95)', () => {
     );
     const panel = pastImportPanel(file(), { run, toast: vi.fn(), reload: vi.fn() }, vi.fn());
     document.body.append(panel);
+    expect(infoText(panel, 'Informazioni su Importa annualità conclusa')).toBe(
+      'Robin la tiene chiusa e in sola lettura: non entra in nessun conguaglio né calcolo, solo nello Storico e nel confronto dei consumi. Si annulla da Notifiche.',
+    );
     const sheets = [...panel.querySelectorAll('.past-sheets li')].map((li) => li.textContent);
     expect(sheets).toEqual([
       'RegistroBollette 2022-2023: 3 bollette lette',

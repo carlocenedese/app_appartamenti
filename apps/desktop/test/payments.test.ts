@@ -13,6 +13,7 @@ import { renderTenant } from '../src/tenant';
 import { loadTenantPage } from '../src/tenant-data';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
+import { infoText } from './helpers/info';
 
 const today = DEMO_TODAY as ISODate;
 const FLAT = 'demo-1';
@@ -229,6 +230,14 @@ describe('the panels (plan 66)', () => {
       .find((b) => b.textContent === 'Registra un pagamento')
       ?.click();
     expect(outlet.querySelectorAll('.settle-panel')).toHaveLength(1);
+    // Only the warning against counting twice stays in sight; the rest is in the «i» (R542).
+    const panel = outlet.querySelector('.settle-panel') ?? outlet;
+    expect(panel.querySelector(':scope > .field-help')?.textContent).toBe(
+      'Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte.',
+    );
+    expect(infoText(panel, 'Informazioni su Registra un pagamento')).toBe(
+      'Un affitto che gli estratti conto non mostrano. In un mese di un conguaglio chiuso conta nel supplementare.',
+    );
     // Without a folder: nothing to open.
     renderTenant(outlet, { kind: 'ready', page: page.page });
     expect(outlet.querySelector('button.month-tile')).toBeNull();

@@ -16,6 +16,7 @@ import type { RegistrationLine } from './registration-data';
 import type { ActionOutcome, PeriodChoice } from './settlement-data';
 import { pageToDo } from './tenants-data';
 import type { DepositLine, DocumentGap, Situation, TenantLine, TenantsView } from './tenants-data';
+import { tabInfo } from './info-tip';
 import { button, day, el, monthOnly } from './view-util';
 
 export type TenantsState =
@@ -345,7 +346,13 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
   const chosen = choice.querySelector('select');
   if (chosen !== null) chosen.value = view.label;
   const bar = el('div', 'settlement-bar');
-  bar.append(choice);
+  // The «i» of the tab before the period (R542).
+  bar.append(
+    tabInfo('Inquilini', 'tenants-info', [
+      'Dati personali (documento, codice fiscale, residenza) restano nella parte riservata ai proprietari: non finiscono negli Excel né nei messaggi.',
+    ]),
+    choice,
+  );
   if (state.onAdd !== undefined) {
     const add = button('Aggiungi inquilino', state.onAdd);
     add.className = 'btn btn-secondary btn-small';
@@ -377,14 +384,6 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
       ? el('p', 'muted', `Nessun inquilino nel periodo ${period}.`)
       : table(view, period, state.apartmentId),
   );
-  const foot = el('p', 'page-note');
-  const glyph = el('span', 'icon icon-info');
-  glyph.setAttribute('aria-hidden', 'true');
-  foot.append(
-    glyph,
-    'Dati personali (documento, codice fiscale, residenza) restano nella parte riservata ai proprietari: non finiscono negli Excel né nei messaggi.',
-  );
-  parts.push(foot);
   outlet.replaceChildren(...parts);
   if (state.focusPeriod === true) chosen?.focus();
 }
