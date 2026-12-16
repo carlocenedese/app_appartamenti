@@ -223,6 +223,85 @@ export function billsList(input: ConguaglioInput, result: ConguaglioResult): Bil
   };
 }
 
+/**
+ * The lease year as a whole, in Bollette, for a contract settled every 3 or 6 months (user1,
+ * 16 Dec 2026): the value of its choice is this prefix and the lease year (`annualita:2024-25`).
+ */
+export const LEASE_YEAR = 'annualita:';
+
+/** The lease years made of shorter periods, oldest first, each with the months it covers. */
+export function leaseYears(
+  periods: readonly PeriodChoice[],
+): { label: string; from: YearMonth; to: YearMonth; periods: string[] }[] {
+  const out = new Map<
+    string,
+    { label: string; from: YearMonth; to: YearMonth; periods: string[] }
+  >();
+  for (const p of periods) {
+    if (p.settlement !== 'semestrale' && p.settlement !== 'trimestrale') continue;
+    const year = p.label.split(', ')[0] ?? p.label;
+    const known = out.get(year);
+    out.set(year, {
+      label: year,
+      from: known === undefined || p.from < known.from ? p.from : known.from,
+      to: known === undefined || p.to > known.to ? p.to : known.to,
+      periods: [...(known?.periods ?? []), p.label],
+    });
+  }
+  return [...out.values()];
+}
+
+/** Counted by the core in its period: paid, or paid with another amount (`debited`). */
+const countedRow = (r: BillRow): boolean =>
+  r.state === 'paid' || (r.state === 'different' && r.debited !== undefined);
+
+/**
+ * The bills of a lease year from the lists of its periods: a bill across two periods once, as
+ * counted when a period counts it; the figures add each bill once, as `billsList` adds them.
+ */
+export function leaseYearList(
+  year: { label: string; from: YearMonth; to: YearMonth },
+  lists: readonly BillsList[],
+): BillsList {
+  const key = (r: BillRow): string => `${r.itemType}\u0000${r.id}`;
+  // Of the periods of a bill, the one that counts it; else the one that waits for it.
+  const rank = (r: BillRow): number => (countedRow(r) ? 2 : r.state === 'excluded' ? 0 : 1);
+  const rows = new Map<string, BillRow>();
+  for (const r of lists.flatMap((l) => l.rows)) {
+    const known = rows.get(key(r));
+    if (known !== undefined && rank(known) >= rank(r)) continue;
+    // A share of one period says nothing of the year: a bill across it shows only that.
+    const whole: BillRow = { ...r };
+    delete whole.crossing;
+    // As `billsList`: only a bill is a cavallo, never an instalment.
+    const across = r.itemType === 'bill' && (r.from < year.from || r.to > year.to);
+    rows.set(key(r), across ? { ...whole, crossing: {} } : whole);
+  }
+  const all = [...rows.values()];
+  const when = (r: BillRow): string => r.dueDate ?? r.debitDates.at(-1) ?? `${r.to}-99`;
+  all.sort((x, y) =>
+    when(x) !== when(y)
+      ? when(x) > when(y)
+        ? -1
+        : 1
+      : key(x) < key(y)
+        ? -1
+        : key(x) > key(y)
+          ? 1
+          : 0,
+  );
+  const inside = all.filter((r) => r.state !== 'excluded');
+  return {
+    label: `${LEASE_YEAR}${year.label}`,
+    from: year.from,
+    to: year.to,
+    rows: all,
+    total: sum(inside),
+    counted: sum(inside.filter(countedRow)),
+    waiting: sum(inside.filter((r) => !countedRow(r))),
+  };
+}
+
 export type BillsData =
   /** `periods`: every settlement period of the apartment, oldest first (plan 87, addendum). */
   | { status: 'loaded'; list: BillsList; periods: PeriodChoice[] }
@@ -241,6 +320,21 @@ export async function loadBillsData(
   query: { apartmentId: string; periodLabel: string },
 ): Promise<BillsData> {
   if (!(await store.list('_app')).includes('workspace.json')) return { status: 'unreachable' };
+  if (query.periodLabel.startsWith(LEASE_YEAR)) {
+    const periods = await apartmentPeriods(store, query.apartmentId);
+    const year = leaseYears(periods).find((y) => `${LEASE_YEAR}${y.label}` === query.periodLabel);
+    if (year === undefined) return { status: 'no-period' };
+    const lists: BillsList[] = [];
+    for (const label of year.periods) {
+      const one = await loadBillsData(store, { ...query, periodLabel: label });
+      // A period the settlement cannot find (two contracts with it) leaves the others to show.
+      if (one.status === 'no-period') continue;
+      if (one.status !== 'loaded') return one;
+      lists.push(one.list);
+    }
+    if (lists.length === 0) return { status: 'no-period' };
+    return { status: 'loaded', list: leaseYearList(year, lists), periods };
+  }
   try {
     const loaded = await loadExcelInput(store, query);
     if (loaded.status === 'refused') {
@@ -309,6 +403,9 @@ export function billPeriod(
   current?: string,
 ): string | undefined {
   const touched = periods.filter((p) => touchesPeriod(p, bill));
+  // The lease year shown whole stays when the bill is in one of its periods (review R546).
+  const year = current?.startsWith(LEASE_YEAR) ? current.slice(LEASE_YEAR.length) : undefined;
+  if (year !== undefined && touched.some((p) => p.label.split(', ')[0] === year)) return current;
   return (touched.find((p) => p.label === current) ?? touched.at(-1))?.label;
 }
 
