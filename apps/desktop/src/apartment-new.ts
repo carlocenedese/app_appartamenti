@@ -1306,17 +1306,20 @@ export function apartmentEditPanel(
 }
 
 export interface ContractNewActions {
-  add: (input: Pick<Contract, 'type' | 'start' | 'end'>) => Promise<ActionOutcome>;
+  add: (
+    input: Pick<Contract, 'type' | 'start' | 'end'> & { continuing: string[] },
+  ) => Promise<ActionOutcome>;
   toast: (text: string) => void;
   reload: () => void;
 }
 
 /**
  * «Nuovo contratto» (R549): a contract after the latest, which stays as it is; the first month is
- * proposed the month after its end, the last is typed, as in «Aggiungi appartamento».
+ * proposed the month after its end, the last is typed, as in «Aggiungi appartamento». R552: «Chi
+ * resta», the tenants there at the end of the latest, ticked: who stays goes into the new one.
  */
 export function contractNewPanel(
-  choices: Pick<EditChoices, 'apartment' | 'contract'>,
+  choices: Pick<EditChoices, 'apartment' | 'contract' | 'staying'>,
   actions: ContractNewActions,
   onClose: () => void,
 ): HTMLElement {
@@ -1338,6 +1341,27 @@ export function contractNewPanel(
     latest === undefined ? undefined : addMonths(latest.end, 1),
   );
   const end = monthField('altro-contratto-fine', 'Ultimo mese del contratto');
+  const stays = choices.staying.map((stay) => {
+    const box = el('input');
+    box.type = 'checkbox';
+    box.checked = true;
+    box.value = stay.tenancyId;
+    const label = el('label', 'field-check');
+    // R552 review: a last month written on the stay is said, the box still ticked.
+    const out =
+      stay.lastMonth === undefined
+        ? []
+        : [`esce ${stay.lastMonth.slice(5, 7)}/${stay.lastMonth.slice(0, 4)}`];
+    label.append(
+      box,
+      el(
+        'span',
+        '',
+        [stay.name, ...(stay.room === undefined ? [] : [stay.room]), ...out].join(' · '),
+      ),
+    );
+    return { box, label };
+  });
   const panel = formPanel({
     title: `Nuovo contratto · ${choices.apartment.name}`,
     about: [
@@ -1345,7 +1369,10 @@ export function contractNewPanel(
         ? 'Un contratto nuovo dell’appartamento.'
         : `Il contratto da ${monthName(latest.start)} a ${monthName(latest.end)} resta com’è. Il conguaglio segue la regola dell’appartamento.`,
     ],
-    fields: [section('Contratto', type.wrap, start.wrap, end.wrap)],
+    fields: [
+      section('Contratto', type.wrap, start.wrap, end.wrap),
+      ...(stays.length === 0 ? [] : [section('Chi resta', ...stays.map((s) => s.label))]),
+    ],
     submit: 'Aggiungi contratto',
     run: () => {
       const [kind, first, last] = [type.read(), start.read(), end.read()];
@@ -1354,7 +1381,8 @@ export function contractNewPanel(
         sayUnder(end.wrap, 'L’ultimo mese viene prima del primo.');
         return;
       }
-      return actions.add({ type: kind, start: first, end: last });
+      const continuing = stays.filter((s) => s.box.checked).map((s) => s.box.value);
+      return actions.add({ type: kind, start: first, end: last, continuing });
     },
     actions,
     onClose,

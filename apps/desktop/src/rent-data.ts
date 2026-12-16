@@ -54,7 +54,7 @@ export interface RentRow {
   monthly: Cents;
   /**
    * `amount`: what was paid, else what is expected; absent when neither. `papers`: paid, with the
-   * deposit form and its signed copy in the folder of the latest stay (R548, `depositPapers`).
+   * deposit form and its signed copy in the folder of a stay of the tenant (R548, R552, `depositPapers`).
    */
   deposit: { status: DepositStatus; amount?: Cents; papers?: true };
   months: MonthState[];
@@ -177,7 +177,9 @@ export function rentGrid(input: RentInput): RentGrid {
       deposit: {
         status: deposit?.status ?? 'non-impostata',
         ...(amount === 0 ? {} : { amount: cents(amount) }),
-        ...(deposit?.status === 'versata' && depositPapers(input.documents?.get(latest?.id ?? ''))
+        // R552 review: the papers are the tenant's in the apartment, over every stay (as the deposit).
+        ...(deposit?.status === 'versata' &&
+        own.some((t) => depositPapers(input.documents?.get(t.id)))
           ? { papers: true as const }
           : {}),
       },

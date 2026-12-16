@@ -1,0 +1,338 @@
+// R552 (user1, 16 Dec 2026): «Chi resta» in «Nuovo contratto». Invented data: a two-room
+// apartment, a 3+2 until March 2027 renewed from April 2027, lease year from October.
+import { describe, expect, it } from 'vitest';
+import {
+  ContractSchema,
+  TenancySchema,
+  closePeriod,
+  commitChange,
+  continuousStays,
+  contractPeriods,
+  depositChecks,
+  loadAll,
+  readJournal,
+  recordPath,
+  renewContract,
+  stayingTenancies,
+  undoOperation,
+} from '../src/index';
+import type { Contract, RecordKind, Tenancy } from '../src/index';
+import { addMonths, yearMonth } from '../src/period';
+import { apartment, payment, tenancy } from './helpers/conguaglio-builders';
+import { clock, ids } from './helpers/income-year';
+import { MemoryStore } from './helpers/memory-store';
+
+const OCTOBER = { month: 10, day: 1 };
+const later = () => '2026-11-20T09:00:00.000Z';
+const write = (store: MemoryStore, kind: RecordKind, after: { id: string; rev: number }) =>
+  commitChange(
+    store,
+    {
+      profileId: 'p1',
+      kind: 'test.seed',
+      summary: 'x',
+      changes: [{ path: recordPath(kind, after.id), after }],
+    },
+    clock,
+    ids(`w-${kind}-${after.id}`),
+  );
+
+const A = tenancy('t-a', '2025-10', undefined, {
+  room: 'camera 1',
+  monthlyRent: 47000 as Tenancy['monthlyRent'],
+  expectedDeposit: 94000 as NonNullable<Tenancy['expectedDeposit']>,
+});
+const B = tenancy('t-b', '2026-02', undefined, { room: 'camera 2' });
+// Left before the end of the contract: not among who can stay.
+const C = tenancy('t-c', '2025-10', '2026-01', { room: 'camera 2' });
+const OLD = {
+  id: 'ctr-old',
+  v: 1,
+  rev: 1,
+  apartmentId: 'apt',
+  type: '3+2',
+  start: yearMonth('2025-10'),
+  end: yearMonth('2027-03'),
+  settlement: 'annuale',
+  tenancyIds: [A.id, B.id, C.id],
+} as Contract;
+const NEXT = {
+  type: '4+4' as const,
+  start: yearMonth('2027-04'),
+  end: yearMonth('2031-03'),
+  settlement: 'annuale' as const,
+};
+
+async function ready(old: Contract = OLD, a: Tenancy = A) {
+  const store = new MemoryStore();
+  await write(store, 'apartment', apartment({ posti: 2, rooms: ['camera 1', 'camera 2'] }));
+  for (const [id, name] of [
+    ['t-a', 'Nome Inventato'],
+    ['t-b', 'Altro Nome'],
+    ['t-c', 'Terzo Nome'],
+  ]) {
+    await write(store, 'tenant', { id: id as string, v: 1, rev: 1, name } as never);
+  }
+  for (const t of [a, B, C]) await write(store, 'tenancy', t);
+  await write(store, 'contract', old);
+  return store;
+}
+/** Every rent from October 2025 to March 2027 paid, so a lease year can be closed. */
+async function paid(store: MemoryStore) {
+  for (let m = yearMonth('2025-10'); m <= '2027-03'; m = addMonths(m, 1)) {
+    for (const t of [A, B, C]) {
+      if (t.from <= m && (t.to === undefined || m <= t.to)) {
+        await write(store, 'payment', payment(t.tenantId, m, t.monthlyRent + t.monthlyForfait));
+      }
+    }
+  }
+}
+const renew = (store: MemoryStore, continuing: string[]) =>
+  renewContract(store, { apartmentId: 'apt', contract: NEXT, continuing }, 'p1', later, ids('r'));
+const state = async (store: MemoryStore) => ({
+  contracts: (await loadAll(store, 'contract', ContractSchema)).records,
+  tenancies: (await loadAll(store, 'tenancy', TenancySchema)).records,
+});
+const around = (contracts: Contract[], tenancies: Tenancy[]) =>
+  contractPeriods(contracts, OCTOBER, tenancies)
+    .filter((p) => p.label.startsWith('2026-27'))
+    .map(({ label, from, to }) => ({ label, from, to }));
+
+describe('stayingTenancies (R552)', () => {
+  it('the stays present in the last month of the contract, ended as the settlement ends them', () => {
+    expect(stayingTenancies(OLD, [OLD], [A, B, C]).map((t) => t.id)).toEqual([A.id, B.id]);
+  });
+});
+
+describe('renewContract (R552)', () => {
+  it('everybody stays: new stays in the new contract, one operation, one lease year', async () => {
+    const store = await ready();
+    const operations = (await readJournal(store)).operations.length;
+    const saved = await renew(store, [A.id, B.id]);
+    if (saved.status !== 'saved') throw new Error(saved.status);
+    const journal = (await readJournal(store)).operations;
+    expect(journal).toHaveLength(operations + 1);
+    expect(journal.at(-1)).toMatchObject({ kind: 'contract.save', summary: 'Contratto aggiunto.' });
+    const { contracts, tenancies } = await state(store);
+    const added = contracts.find((c) => c.id === saved.contractId);
+    expect(added).toMatchObject({ ...NEXT, tenancyIds: saved.tenancyIds });
+    const fresh = tenancies.filter((t) => saved.tenancyIds.includes(t.id));
+    expect(
+      fresh.map(({ tenantId, room, from, to, monthlyRent, monthlyForfait, expectedDeposit }) => ({
+        tenantId,
+        room,
+        from,
+        to,
+        monthlyRent,
+        monthlyForfait,
+        expectedDeposit,
+      })),
+    ).toEqual([
+      {
+        tenantId: 't-a',
+        room: 'camera 1',
+        from: '2027-04',
+        to: undefined,
+        monthlyRent: 47000,
+        monthlyForfait: 3000,
+        expectedDeposit: 94000,
+      },
+      {
+        tenantId: 't-b',
+        room: 'camera 2',
+        from: '2027-04',
+        to: undefined,
+        monthlyRent: 45000,
+        monthlyForfait: 3000,
+        expectedDeposit: undefined,
+      },
+    ]);
+    // The stays continued end with their contract, written: otherwise they would last until the
+    // tenant's latest contract, the new one.
+    expect(tenancies.filter((t) => [A.id, B.id].includes(t.id)).map((t) => t.to)).toEqual([
+      '2027-03',
+      '2027-03',
+    ]);
+    expect(around(contracts, tenancies)).toEqual([
+      { label: '2026-27', from: '2026-10', to: '2027-09' },
+    ]);
+    // The deposit stays the tenant's: one stay without end, the same expected deposit.
+    const mine = tenancies.filter((t) => t.tenantId === 't-a');
+    expect(continuousStays(mine)).toEqual([{ from: '2025-10' }]);
+    expect(depositChecks({ tenancies, payments: [] })[0]).toMatchObject({
+      tenantId: 't-a',
+      expected: 94000,
+    });
+    // One undo takes everything back.
+    await undoOperation(store, saved.operationId, 'p1', later, ids('u'));
+    const back = await state(store);
+    expect(back.contracts.map((c) => c.id)).toEqual([OLD.id]);
+    const norev = (list: Tenancy[]) => list.map((t) => ({ ...t, rev: 0 }));
+    expect(norev(back.tenancies)).toEqual(norev((await state(await ready())).tenancies));
+  });
+
+  it('one does not stay: only the other continues, and the lease year splits', async () => {
+    const store = await ready();
+    const saved = await renew(store, [A.id]);
+    if (saved.status !== 'saved') throw new Error(saved.status);
+    expect(saved.tenancyIds).toHaveLength(1);
+    const { contracts, tenancies } = await state(store);
+    expect(tenancies.find((t) => t.id === B.id)?.to).toBeUndefined();
+    expect(around(contracts, tenancies).map((p) => p.label)).toEqual([
+      '2026-27, fino a marzo',
+      '2026-27, da aprile',
+    ]);
+  });
+
+  it('nobody stays: the contract alone, as before R552', async () => {
+    const store = await ready();
+    const saved = await renew(store, []);
+    expect(saved).toMatchObject({ status: 'saved', tenancyIds: [] });
+    const { contracts } = await state(store);
+    expect(contracts.find((c) => c.type === '4+4')?.tenancyIds).toBeUndefined();
+  });
+
+  it('refuses, writing nothing, a stay that is not there at the end of the contract', async () => {
+    const store = await ready();
+    const operations = (await readJournal(store)).operations.length;
+    expect(await renew(store, [A.id, C.id])).toEqual({
+      status: 'refused',
+      reason: 'not-staying',
+      tenancyId: C.id,
+    });
+    // A contract that does not come after the one before: nobody to continue.
+    expect(
+      await renewContract(
+        store,
+        {
+          apartmentId: 'apt',
+          contract: { ...NEXT, start: yearMonth('2027-03') },
+          continuing: [A.id],
+        },
+        'p1',
+        later,
+        ids('r'),
+      ),
+    ).toMatchObject({ reason: 'not-staying' });
+    expect((await readJournal(store)).operations).toHaveLength(operations);
+  });
+
+  it('a recovery of the lease year: everybody stays saves, one leaving is refused', async () => {
+    const store = await ready();
+    await write(store, 'tenantRecovery', {
+      id: 'rec-1',
+      v: 1,
+      rev: 1,
+      apartmentId: 'apt',
+      amount: -5000,
+      shares: [{ tenantId: 't-a', amount: -5000 }],
+      status: 'da-recuperare',
+      periodLabel: '2026-27',
+      date: '2027-02-10',
+    } as never);
+    const operations = (await readJournal(store)).operations.length;
+    expect(await renew(store, [A.id])).toMatchObject({
+      status: 'refused',
+      reason: 'period-in-use',
+      recordIds: ['tenantRecovery/rec-1'],
+    });
+    expect((await readJournal(store)).operations).toHaveLength(operations);
+    expect(await renew(store, [A.id, B.id])).toMatchObject({ status: 'saved' });
+  });
+
+  it('an earlier closed lease year does not stop the renewal', async () => {
+    const store = await ready();
+    await paid(store);
+    const closed = await closePeriod(
+      store,
+      { apartmentId: 'apt', periodLabel: '2025-26' },
+      'p1',
+      clock,
+      ids('c'),
+    );
+    expect(closed).toMatchObject({ status: 'closed' });
+    expect(await renew(store, [A.id, B.id])).toMatchObject({ status: 'saved' });
+  });
+
+  it('the closed lease year the change cuts: refused, nothing written', async () => {
+    const store = await ready();
+    await paid(store);
+    const closed = await closePeriod(
+      store,
+      { apartmentId: 'apt', periodLabel: '2026-27' },
+      'p1',
+      clock,
+      ids('c'),
+    );
+    expect(closed).toMatchObject({ status: 'closed' });
+    const operations = (await readJournal(store)).operations.length;
+    const out = await renew(store, [A.id, B.id]).catch((error: unknown) => error);
+    expect(out).toMatchObject({ status: 'refused', reason: 'period-in-use' });
+    expect((await readJournal(store)).operations).toHaveLength(operations);
+  });
+
+  it('the usual renewal: the closed lease year ends with the contract, the deposit carried', async () => {
+    const old = { ...OLD, end: yearMonth('2026-09') };
+    const store = await ready(old);
+    await paid(store);
+    const closed = await closePeriod(
+      store,
+      { apartmentId: 'apt', periodLabel: '2025-26' },
+      'p1',
+      clock,
+      ids('c'),
+    );
+    expect(closed).toMatchObject({ status: 'closed' });
+    const saved = await renewContract(
+      store,
+      {
+        apartmentId: 'apt',
+        contract: { ...NEXT, start: yearMonth('2026-10'), end: yearMonth('2030-09') },
+        continuing: [A.id, B.id],
+      },
+      'p1',
+      later,
+      ids('r'),
+    );
+    if (saved.status !== 'saved') throw new Error(saved.status);
+    const { tenancies } = await state(store);
+    expect(tenancies.find((t) => t.id === saved.tenancyIds[0])).toMatchObject({
+      tenantId: 't-a',
+      from: '2026-10',
+      expectedDeposit: 94000,
+    });
+    expect(tenancies.find((t) => t.id === A.id)?.to).toBe('2026-09');
+  });
+
+  it('a planned exit after the old end is kept on the new stay, at most its end', async () => {
+    for (const [planned, kept] of [
+      ['2027-06', '2027-06'],
+      ['2032-01', '2031-03'],
+    ] as const) {
+      const store = await ready(OLD, { ...A, to: yearMonth(planned) });
+      const saved = await renew(store, [A.id]);
+      if (saved.status !== 'saved') throw new Error(saved.status);
+      const { tenancies } = await state(store);
+      expect(tenancies.find((t) => t.id === A.id)?.to).toBe('2027-03');
+      expect(tenancies.find((t) => t.id === saved.tenancyIds[0])?.to).toBe(kept);
+    }
+  });
+
+  it('a planned exit between the two contracts is kept: refused, nothing written', async () => {
+    const store = await ready(OLD, { ...A, to: yearMonth('2027-04') });
+    const operations = (await readJournal(store)).operations.length;
+    const out = await renewContract(
+      store,
+      {
+        apartmentId: 'apt',
+        contract: { ...NEXT, start: yearMonth('2027-06') },
+        continuing: [A.id],
+      },
+      'p1',
+      later,
+      ids('r'),
+    );
+    expect(out).toEqual({ status: 'refused', reason: 'not-staying', tenancyId: A.id });
+    expect((await readJournal(store)).operations).toHaveLength(operations);
+  });
+});

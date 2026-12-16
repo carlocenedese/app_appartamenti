@@ -64,15 +64,16 @@ Quando serve: il contratto è finito e ne fai un altro, anche di un tipo diverso
 3. Scegli il **Tipo di contratto** (1+1, 3+2, 4+4 o Altro).
 4. Controlla il **Primo mese del contratto**: Robin propone il mese dopo la fine dell'ultimo contratto.
 5. Scrivi l'**Ultimo mese del contratto**.
-6. Premi **Aggiungi contratto**.
+6. In **Chi resta** trovi gli inquilini che ci sono nell'ultimo mese del contratto di prima, con nome e camera (e «esce» con il mese, se la sua uscita è già scritta), già spuntati. Togli la spunta a chi non resta.
+7. Premi **Aggiungi contratto**.
 
-Il contratto di prima resta com'è. Il periodo di conguaglio è quello dell'appartamento, preso dall'ultimo contratto. Un contratto che ha anche un solo mese in comune con un altro non si aggiunge: Robin dice con quale si sovrappone e dopo quale mese deve cominciare.
+Il contratto di prima resta com'è. Chi resta entra nel contratto nuovo dal suo primo mese, nella stessa camera, con lo stesso affitto, forfait e caparra; la presenza di prima finisce con l'ultimo mese del contratto di prima. Se l'affitto cambia, lo correggi dopo con **Modifica** sulla scheda dell'inquilino. Chi non è spuntato finisce con il contratto di prima. Contratto e presenze si annullano insieme, con un solo «Annulla» da Notifiche. Robin crea la cartella della presenza nuova di chi resta; il modulo della caparra firmato nella cartella di prima vale ancora. Il periodo di conguaglio è quello dell'appartamento, preso dall'ultimo contratto. Un contratto che ha anche un solo mese in comune con un altro non si aggiunge: Robin dice con quale si sovrappone e dopo quale mese deve cominciare.
 
-Cosa succede dopo: compare «Contratto aggiunto. Si annulla da Notifiche.». Da qui in poi **Modifica** corregge il contratto nuovo, che è l'ultimo, e in **Affitti e pagamenti** il selettore **Annualità** ha anche le sue annualità.
+Cosa succede dopo: compare «Contratto aggiunto, con 2 inquilini che restano. Si annulla da Notifiche.» (con uno solo «con 1 inquilino che resta»; se non resta nessuno, «Contratto aggiunto. Si annulla da Notifiche.»). Da qui in poi **Modifica** corregge il contratto nuovo, che è l'ultimo, e in **Affitti e pagamenti** il selettore **Annualità** ha anche le sue annualità.
 
 Esempio: «Appartamento A» ha un contratto **3+2** da `10/2021` a `09/2026`, annualità da ottobre. Premi **Nuovo contratto**, scegli **4+4**, lasci `10/2026` come primo mese e scrivi `09/2034` come ultimo. Se scrivessi `09/2026` come primo mese, Robin direbbe «Il contratto si sovrappone a quello dal 10/2021 al 09/2026: il primo mese deve essere dopo 09/2026.».
 
-Se il nuovo contratto non comincia con un'annualità (per esempio ad aprile con l'annualità da ottobre), l'annualità a cavallo dei due contratti ha un solo conguaglio se gli inquilini restano gli stessi, e due («fino a marzo» e «da aprile») se cambiano proprio al cambio di contratto. Chi resta va aggiunto di nuovo con **Aggiungi inquilino** dal primo mese del nuovo contratto, dopo aver scritto l'ultimo mese della presenza di prima: vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md).
+Se il nuovo contratto non comincia con un'annualità (per esempio ad aprile con l'annualità da ottobre), l'annualità a cavallo dei due contratti ha un solo conguaglio se gli inquilini restano gli stessi, e due («fino a marzo» e «da aprile») se cambiano proprio al cambio di contratto. Gli inquilini restano gli stessi quando sono tutti spuntati in **Chi resta**: vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md).
 
 ## Aggiungere un inquilino a un appartamento
 
