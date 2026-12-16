@@ -121,7 +121,10 @@ describe('renderShell', () => {
     expect(nav.querySelector('.nav-group')?.textContent).toBe('Banca e fisco');
     expect(current('nav.sidebar')).toEqual(['Scadenze e pagamenti']);
     expect(nav.querySelector('.brand-name')?.textContent).toBe('Robin');
-    expect(nav.querySelector('.brand-note')?.textContent).toBe('Due appartamenti');
+    const note = nav.querySelector('.brand-note');
+    expect(note?.textContent).toBe('2');
+    expect(note?.getAttribute('aria-label')).toBe('2 appartamenti');
+    expect(note?.querySelector('.icon-home')).not.toBeNull();
   });
 
   it('keeps «Guida» current on a page of the guide (R528)', () => {

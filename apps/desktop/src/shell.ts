@@ -194,19 +194,6 @@ const SIDEBAR_NEXT = {
   hidden: 'Mostra la barra',
 } as const;
 
-const COUNT_WORDS = [
-  'Un',
-  'Due',
-  'Tre',
-  'Quattro',
-  'Cinque',
-  'Sei',
-  'Sette',
-  'Otto',
-  'Nove',
-  'Dieci',
-];
-
 function icon(name: string): HTMLElement {
   const node = el('span', `icon icon-${name}`);
   node.setAttribute('aria-hidden', 'true');
@@ -243,10 +230,15 @@ function sidebar(input: ShellInput): HTMLElement {
   brandText.append(el('span', 'brand-name', 'Robin'));
   const count = input.apartments.length;
   if (count > 0) {
-    const word = COUNT_WORDS[count - 1] ?? String(count);
-    brandText.append(
-      el('span', 'brand-note', `${word} ${count === 1 ? 'appartamento' : 'appartamenti'}`),
+    // user1, 16 Dec 2026 (R553): the number, then a house; the words for screen readers.
+    const note = el('span', 'brand-note');
+    note.setAttribute('role', 'img');
+    note.setAttribute(
+      'aria-label',
+      `${String(count)} ${count === 1 ? 'appartamento' : 'appartamenti'}`,
     );
+    note.append(el('span', '', String(count)), icon('home'));
+    brandText.append(note);
   }
   const symbol = el('span', 'symbol');
   symbol.setAttribute('aria-hidden', 'true');
