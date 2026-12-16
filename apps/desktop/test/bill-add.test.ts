@@ -260,6 +260,7 @@ describe('«Segna pagata» on a bill (R547)', () => {
       row({ id: 'b5', supplier: 'Chiusa', locked: '2025-26' }),
       row({ id: 'b6', supplier: 'Fuori', state: 'excluded' }),
       row({ id: 'b7', supplier: 'Diversa', state: 'different' }),
+      row({ id: 'b8', supplier: 'Nota', amount: -500 as never }),
       row({
         id: 'i1',
         itemType: 'instalment',
@@ -290,7 +291,7 @@ describe('«Segna pagata» on a bill (R547)', () => {
   it('is offered only on a bill waiting, to verify or to check, not locked', () => {
     draw();
     expect(buttons('Segna pagata')).toHaveLength(0);
-    Object.assign(actions, { paid, today: '2026-11-20' });
+    Object.assign(actions, { paid, today: () => '2026-11-20' });
     draw();
     expect(
       [...outlet.querySelectorAll('button[aria-label^="Segna pagata"]')].map((b) =>
@@ -300,7 +301,7 @@ describe('«Segna pagata» on a bill (R547)', () => {
   });
 
   it('proposes the due date, never a day after today, and sends date and note', async () => {
-    Object.assign(actions, { paid, today: '2026-11-20' });
+    Object.assign(actions, { paid, today: () => '2026-11-20' });
     draw();
     marks()[1]?.click();
     const panel = outlet.querySelector('.bill-paid-panel');
@@ -338,7 +339,7 @@ describe('«Segna pagata» on a bill (R547)', () => {
 
   it('sends no note when none is typed', async () => {
     paid.mockClear();
-    Object.assign(actions, { paid, today: '2026-11-20' });
+    Object.assign(actions, { paid, today: () => '2026-11-20' });
     draw();
     marks()[2]?.click();
     submit();

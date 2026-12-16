@@ -207,6 +207,8 @@ function rowOf(
     paid !== undefined &&
     open !== undefined &&
     row.itemType === 'bill' &&
+    // A credit note is money back: not «paid» (review R547).
+    row.amount >= 0 &&
     row.locked === undefined &&
     UNPAID.includes(row.state)
   ) {

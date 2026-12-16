@@ -28,7 +28,8 @@ export interface BillAddActions {
   link: (billId: string, pdf: PickedPdf) => Promise<ActionOutcome>;
   /** R547: «Segna pagata» by hand, with `today` (the date cannot be after it). */
   paid?: (billId: string, mark: { date: ISODate; note?: string }) => Promise<ActionOutcome>;
-  today?: ISODate;
+  /** Read when the panel opens: a page left open past midnight keeps the right day. */
+  today?: () => ISODate;
   /** The system dialog: `null` when nothing was picked, `undefined` when it cannot be read. */
   pick?: () => Promise<PickedPdf | null | undefined>;
   toast: Toast;
@@ -263,6 +264,6 @@ export function billsAdd(actions: BillAddActions): BillsAdd {
     ...(pick === undefined ? {} : { link: pickAndLink(actions, pick) }),
     ...(paid === undefined || today === undefined
       ? {}
-      : { paid: (row, onClose) => paidPanel(actions, paid, today, row, onClose) }),
+      : { paid: (row, onClose) => paidPanel(actions, paid, today(), row, onClose) }),
   };
 }
