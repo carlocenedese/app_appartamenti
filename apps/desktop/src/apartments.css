@@ -197,7 +197,9 @@
 /* Text (R542): wrapped lines of a readable width, paragraphs spaced. */
 .legend.legend-text {
   gap: var(--spazio-8);
-  max-width: 40ch;
+  /* Its own width, not what is left right of the «i»: then it is moved inside the window. */
+  width: max-content;
+  max-width: min(40ch, calc(100vw - 16px));
   line-height: 1.45;
   white-space: normal;
 }
