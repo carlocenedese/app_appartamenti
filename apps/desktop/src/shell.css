@@ -180,7 +180,8 @@ body:has(.shell) {
 }
 .brand-text {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  gap: var(--spazio-8);
   min-width: 0;
 }
 .brand-name {
@@ -192,7 +193,7 @@ body:has(.shell) {
 .brand-note {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 1px;
   color: var(--testo-secondario);
   font-size: var(--tipo-piccolo);
   line-height: 1.4;
