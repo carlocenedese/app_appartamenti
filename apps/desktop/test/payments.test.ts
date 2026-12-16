@@ -11,6 +11,7 @@ import { renderRent } from '../src/rent';
 import { loadRentData } from '../src/rent-data';
 import { renderTenant } from '../src/tenant';
 import { loadTenantPage } from '../src/tenant-data';
+import { loadTenantsData } from '../src/tenants-data';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
 import { infoText } from './helpers/info';
@@ -59,6 +60,47 @@ describe('the rents by hand on the folder (plan 66)', () => {
     });
     expect(await count(t)).toBe(before);
     expect(undoWrote('refused-payment')).toBe(false);
+  });
+
+  it('R548: records a deposit by hand, once, read as paid in «Affitti» and «Inquilini»; undone from «Notifiche»', async () => {
+    const t = await openTrialFolder();
+    // Chiara M. comes in January: her deposit is expected, not paid.
+    const chiara = (await read(t)).payers.find((p) => p.name === 'Chiara M.');
+    expect(chiara?.deposit).toBeGreaterThan(0);
+    const status = async () => {
+      const rent = await loadRentData(t.store, { apartmentId: FLAT, today });
+      if (rent.status !== 'loaded') throw new Error(rent.status);
+      const tenants = await loadTenantsData(t.store, { apartmentId: FLAT, today });
+      if (tenants.status !== 'loaded') throw new Error(tenants.status);
+      return [
+        rent.grid.rows.find((r) => r.tenantId === chiara?.id)?.deposit.status,
+        tenants.view.rows.find((r) => r.tenantId === chiara?.id)?.deposit.state,
+      ];
+    };
+    expect(await status()).toEqual(['mancante', 'mancante']);
+    const deposit = {
+      tenantId: chiara?.id ?? '',
+      kind: 'caparra' as const,
+      date: today,
+      amount: chiara?.deposit ?? (0 as Cents),
+    };
+    expect(await registerPayment(ioOf(t), FLAT, deposit, today)).toEqual({
+      ok: true,
+      text: 'Caparra registrata. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
+    });
+    expect(await status()).toEqual(['versata', 'versata']);
+    // Not a rent: the list of the rents to correct does not show it.
+    expect((await read(t)).payments.some((p) => p.tenantId === chiara?.id)).toBe(false);
+    expect(await registerPayment(ioOf(t), FLAT, deposit, today)).toEqual({
+      ok: false,
+      text: 'La caparra di Chiara M. è già registrata.',
+    });
+    expect(await undoLatest(t)).toMatchObject({
+      latest: { undoable: true, summary: 'Registrata una caparra a mano.' },
+      result: 'undone-payment',
+    });
+    expect(await status()).toEqual(['mancante', 'mancante']);
   });
 
   it('proposes one stay a month, also when a room changes within it (review R545)', async () => {
@@ -207,6 +249,44 @@ describe('the panels (plan 66)', () => {
       date: '2026-10-05',
       amount: 40000,
     });
+  });
+
+  it('R548: «Caparra» hides the month, proposes the expected deposit and today, and sends a deposit', () => {
+    input.payers = [
+      {
+        id: 't1',
+        name: 'Anna V.',
+        months: ['2026-11', '2026-10'] as YearMonth[],
+        deposit: 150000 as Cents,
+      },
+    ];
+    document.body.append(newPaymentPanel(input, 't1', vi.fn()));
+    const value = (id: string) => q<HTMLInputElement>(id).value;
+    const month = q('pagamento-mese').closest<HTMLElement>('.field');
+    expect(q<HTMLSelectElement>('pagamento-cosa').value).toBe('canone');
+    expect([...q<HTMLSelectElement>('pagamento-cosa').options].map((o) => o.text)).toEqual([
+      'Affitto',
+      'Caparra',
+    ]);
+    expect(month?.hidden).toBe(false);
+    set('pagamento-cosa', 'caparra');
+    expect(month?.hidden).toBe(true);
+    expect([value('pagamento-data'), value('pagamento-importo')]).toEqual([
+      '30/11/2026',
+      '1.500,00',
+    ]);
+    set('pagamento-data', '20/11/2026');
+    submit();
+    expect(register).toHaveBeenCalledWith({
+      tenantId: 't1',
+      kind: 'caparra',
+      date: '2026-11-20',
+      amount: 150000,
+    });
+    // Back to a rent: the month again, the proposals of the deposit taken away.
+    set('pagamento-cosa', 'canone');
+    expect(month?.hidden).toBe(false);
+    expect(value('pagamento-importo')).toBe('');
   });
 
   it('a correction wants a reason, and splits on two months without changing the sum', () => {

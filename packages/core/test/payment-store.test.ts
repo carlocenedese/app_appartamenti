@@ -111,8 +111,14 @@ describe('recordManualPayment of a deposit (R548)', () => {
 
   it('records a confirmed deposit of the month of its day, read as paid; its undo takes it away', async () => {
     const store = await yearStore();
-    const { forMonth: _ignored, ...noMonth } = deposit;
-    const result = await recordManualPayment(store, noMonth, 'p1', clock, ids('m'));
+    // Without a month: a deposit takes the one of its day.
+    const result = await recordManualPayment(
+      store,
+      { ...deposit, forMonth: undefined },
+      'p1',
+      clock,
+      ids('m'),
+    );
     if (result.status !== 'recorded') throw new Error(result.reason);
     const made = (await payments(store)).find((p) => p.id === result.paymentId);
     expect(made).toMatchObject({
@@ -123,7 +129,9 @@ describe('recordManualPayment of a deposit (R548)', () => {
       forMonth: '2026-03',
     });
     expect(made?.transactionId).toBeUndefined();
-    const operation = (await readJournal(store)).operations.find((o) => o.id === result.operationId);
+    const operation = (await readJournal(store)).operations.find(
+      (o) => o.id === result.operationId,
+    );
     expect(operation).toMatchObject({
       kind: 'payment.manual',
       summary: 'Registrata una caparra a mano.',

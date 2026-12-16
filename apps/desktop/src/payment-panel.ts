@@ -76,9 +76,10 @@ function whoAndMonth(
   who.node.addEventListener('change', () => fill(which.node.value));
   return {
     wraps: [who.wrap, which.wrap],
-    read: (): { tenantId: string; month: YearMonth } | null => {
+    /** Without `withMonth` (a deposit, R548) the month is not asked. */
+    read: (withMonth = true): { tenantId: string; month: YearMonth } | null => {
       const goodWho = who.say(who.node.value === '' ? 'Scegli l’inquilino.' : '');
-      const goodMonth = which.say(which.node.value === '' ? 'Scegli il mese.' : '');
+      const goodMonth = which.say(withMonth && which.node.value === '' ? 'Scegli il mese.' : '');
       return goodWho && goodMonth
         ? { tenantId: who.node.value, month: which.node.value as YearMonth }
         : null;
@@ -104,23 +105,41 @@ export function newPaymentPanel(
   tenantId: string,
   onClose: () => void,
 ): HTMLElement {
+  // R548 (user1, 16 Dec 2026): the deposit too, of no month.
+  const what = selectField(
+    'pagamento-cosa',
+    'Cosa',
+    [
+      ['canone', 'Affitto'],
+      ['caparra', 'Caparra'],
+    ],
+    'canone',
+  );
+  const deposit = (): boolean => what.node.value === 'caparra';
   const who = whoAndMonth(input.payers, tenantId);
+  const [, monthWrap] = who.wraps;
   const date = dateField('pagamento-data', 'Data del pagamento', '', input.today);
   const amount = amountField('pagamento-importo', true);
   const note = textInput('', () => undefined);
   const noteField = fieldOf('pagamento-nota', 'Nota', note);
   // The 5th of the month and its rent plus forfait are proposed, over a field left empty or
-  // still holding the last proposal: never over what was typed (user1, 16 Dec 2026).
+  // still holding the last proposal: never over what was typed (user1, 16 Dec 2026). A deposit:
+  // today and the deposit expected (R548).
   const proposed = { date: '', amount: '' };
+  const euro = (amount: Cents | undefined): string =>
+    amount === undefined ? '' : formatEuro(amount).replace(/[€\s]/g, '');
   const propose = (): void => {
     const tenant = who.wraps[0]?.querySelector('select')?.value ?? '';
-    const month = (who.wraps[1]?.querySelector('select')?.value ?? '') as YearMonth | '';
-    const due = month === '' ? undefined : input.payers.find((p) => p.id === tenant)?.due?.[month];
+    const month = (monthWrap?.querySelector('select')?.value ?? '') as YearMonth | '';
+    const payer = input.payers.find((p) => p.id === tenant);
+    if (monthWrap !== undefined) monthWrap.hidden = deposit();
     const fifth = month === '' ? '' : `${month}-05`;
-    const next = {
-      date: fifth === '' ? '' : day((fifth > input.today ? input.today : fifth) as ISODate),
-      amount: due === undefined ? '' : formatEuro(due).replace(/[€\s]/g, ''),
-    };
+    const next = deposit()
+      ? { date: day(input.today), amount: euro(payer?.deposit) }
+      : {
+          date: fifth === '' ? '' : day((fifth > input.today ? input.today : fifth) as ISODate),
+          amount: euro(month === '' ? undefined : payer?.due?.[month]),
+        };
     for (const [key, wrap] of [
       ['date', date.wrap],
       ['amount', amount.wrap],
@@ -132,6 +151,7 @@ export function newPaymentPanel(
     }
   };
   for (const wrap of who.wraps) wrap.querySelector('select')?.addEventListener('change', propose);
+  what.node.addEventListener('change', propose);
   const panel = formPanel({
     title: 'Registra un pagamento',
     // Only the warning against counting it twice stays in sight (R542).
@@ -140,17 +160,17 @@ export function newPaymentPanel(
     about: [
       'Un affitto che gli estratti conto non mostrano. In un mese di un conguaglio chiuso conta nel supplementare.',
     ],
-    fields: [...who.wraps, date.wrap, amount.wrap, noteField.wrap],
+    fields: [what.wrap, ...who.wraps, date.wrap, amount.wrap, noteField.wrap],
     submit: 'Registra il pagamento',
     run: () => {
-      const w = who.read();
+      const w = who.read(!deposit());
       const d = date.read();
       const a = amount.read();
       if (w === null || d === null || a === null || a === undefined) return undefined;
       const text = note.value.trim();
       return input.actions.register({
         tenantId: w.tenantId,
-        forMonth: w.month,
+        ...(deposit() ? { kind: 'caparra' as const } : { forMonth: w.month }),
         date: d,
         amount: a,
         ...(text === '' ? {} : { note: text }),

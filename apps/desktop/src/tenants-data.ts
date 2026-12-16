@@ -32,7 +32,7 @@ import type {
 import { depositTenancies, periodsOf } from './settlement-data';
 import type { PeriodChoice } from './settlement-data';
 import { depositLine } from './folder-files-data';
-import { stayDocuments, stayFilesToFix, unsignedStays } from './tenant-folder-data';
+import { depositPapers, stayDocuments, stayFilesToFix, unsignedStays } from './tenant-folder-data';
 import type { StayDocuments } from './tenant-folder-data';
 
 /**
@@ -43,7 +43,8 @@ import type { StayDocuments } from './tenant-folder-data';
 export type Situation = 'normale' | 'cessionario' | 'arrivo' | 'uscita' | 'uscito';
 
 export type DepositLine =
-  | { state: 'versata'; amount: Cents; on: ISODate }
+  /** `papers`: the deposit form and its signed copy are there (R548, `depositPapers`). */
+  | { state: 'versata'; amount: Cents; on: ISODate; papers?: true }
   /** Paid, but not what was expected (the core's `diversa`, a warning of the Home). */
   | { state: 'diversa'; amount: Cents; expected: Cents }
   /** `restituita`: the amount given back; the others: paid or expected. */
@@ -218,7 +219,12 @@ export function tenantsView(input: {
               : check.status === 'diversa' && expected !== undefined
                 ? { state: 'diversa', amount: check.paid, expected }
                 : // A positive confirmed `caparra` payment has a date: `paid` > 0 means one exists.
-                  { state: 'versata', amount: check.paid, on: paid as ISODate };
+                  {
+                    state: 'versata',
+                    amount: check.paid,
+                    on: paid as ISODate,
+                    ...(depositPapers(input.documents?.get(latest.id)) ? { papers: true } : {}),
+                  };
     const ids = new Set(mine(live).map((t) => t.id));
     rows.push({
       tenantId,

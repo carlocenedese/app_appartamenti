@@ -106,37 +106,10 @@
   background: var(--neutri-incavo);
 }
 
-.rent-legend-groups {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spazio-8);
-}
-.rent-legend-group {
-  display: flex;
-  align-items: baseline;
-  gap: var(--spazio-12);
-  color: var(--testo-secondario);
-  font-size: var(--tipo-piccolo);
-}
-.rent-legend-label {
-  flex: none;
-  font-weight: var(--peso-forte);
-}
-.rent-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spazio-8) var(--spazio-24);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--testo-secondario);
-  font-size: var(--tipo-piccolo);
-  line-height: 1.4;
-}
-.rent-legend li {
-  display: flex;
-  align-items: center;
-  gap: var(--spazio-6);
+/* R548: a sign of the body opens the legend of its column. */
+.rent-table tbody td.month,
+.rent-table tbody td.deposit {
+  cursor: help;
 }
 
 .placeholder-table {

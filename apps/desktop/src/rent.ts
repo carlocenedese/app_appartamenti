@@ -1,14 +1,17 @@
 /**
  * «Affitti e pagamenti» of an apartment (Figma 06, plan 36): the box with the amounts up to
- * today, then «Gli inquilini sono in regola?» with a month for each column and the legend in view
- * (README of the screens, line 91). A view over `rentGrid`: it formats, it computes nothing.
+ * today, then «Gli inquilini sono in regola?» with a month for each column. The legends are in
+ * the «i» of the titles «Caparra» and of the first month, opened by a click on a sign too (R548).
+ * A view over `rentGrid`: it formats, it computes nothing.
  * Left out until the core has them: reminder, the transfer to check (plan 36).
  */
 import { formatEuro } from '@bollette/core';
 import type { DepositStatus, YearMonth } from '@bollette/core';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
-import { signOf } from './signs';
+import { legendItems } from './apartments';
+import { infoTip } from './info-tip';
+import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import type { MonthState, RentGrid } from './rent-data';
 import { registerButton } from './payment-panel';
@@ -32,7 +35,10 @@ export const MONTH_SIGNS: Partial<Record<MonthState, Signed>> = {
 };
 export const NOT_DUE = 'Non ancora dovuto';
 
-const DEPOSIT_SIGNS: Record<DepositStatus, Signed> = {
+/** R548: paid, and the deposit form and its signed copy there (`depositPapers`). */
+export const DEPOSIT_PAPERS: Signed = ['ok', 'Caparra versata, documenti a posto'];
+
+export const DEPOSIT_SIGNS: Record<DepositStatus, Signed> = {
   versata: ['ok-soft', 'Caparra versata'],
   diversa: ['partial', 'Caparra diversa da quella attesa'],
   mancante: ['late', 'Caparra non versata'],
@@ -70,6 +76,10 @@ function monthHead(month: YearMonth): HTMLElement {
   return th;
 }
 
+/** The «i» of a legend in a title, opened by the hover of `titles` too (R548). */
+const legendTip = (id: string, states: readonly Signed[], titles: readonly HTMLElement[]) =>
+  infoTip('Legenda degli stati', id, legendItems(legendOf(states)), 'left', undefined, titles);
+
 function table(grid: RentGrid): HTMLElement {
   const head = el('tr');
   const th = (label: string, className = ''): HTMLElement => {
@@ -77,12 +87,21 @@ function table(grid: RentGrid): HTMLElement {
     cell.scope = 'col';
     return cell;
   };
-  head.append(
-    th('Inquilino'),
-    th('Caparra'),
-    ...grid.months.map(monthHead),
-    th('Incassato', 'num'),
+  // R548 (user1, 16 Dec 2026): the legends on the titles, not in view under the table. One «i»
+  // for the months, in the first: twelve would crowd the narrow columns; any month title opens it.
+  const deposits = th('Caparra');
+  deposits.append(
+    legendTip('rent-deposit-legend', [DEPOSIT_PAPERS, ...Object.values(DEPOSIT_SIGNS)], [deposits]),
   );
+  const monthHeads = grid.months.map(monthHead);
+  monthHeads[0]?.append(
+    legendTip('rent-months-legend', [...Object.values(MONTH_SIGNS), ['dash', NOT_DUE]], monthHeads),
+  );
+  head.append(th('Inquilino'), deposits, ...monthHeads, th('Incassato', 'num'));
+  const infoOf = (cell: HTMLElement | undefined) =>
+    cell?.querySelector<HTMLElement>('.info-button') ?? undefined;
+  const depositInfo = infoOf(deposits);
+  const monthsInfo = infoOf(monthHeads[0]);
 
   const body = el('tbody');
   for (const row of grid.rows) {
@@ -95,7 +114,11 @@ function table(grid: RentGrid): HTMLElement {
       el('span', 'list-detail', row.room === undefined ? detail : `${row.room} · ${detail}`),
     );
     const deposit = el('td', 'deposit');
-    const sign = signOf(DEPOSIT_SIGNS[row.deposit.status]);
+    const sign = signOf(
+      row.deposit.status === 'versata' && row.deposit.papers === true
+        ? DEPOSIT_PAPERS
+        : DEPOSIT_SIGNS[row.deposit.status],
+    );
     deposit.append(sign);
     // With its word beside it, the sign is not read twice.
     if (row.deposit.status === 'non-impostata') {
@@ -116,6 +139,17 @@ function table(grid: RentGrid): HTMLElement {
     tr.append(el('td', 'num strong', formatEuro(row.collected)));
     body.append(tr);
   }
+  // R548: a click on a cell of the deposit or of a month opens the legend of its column, by the
+  // focus of its «i» (the keyboard reaches it there). The cells have no other action.
+  body.addEventListener('click', (event) => {
+    const cell = event.target instanceof Element ? event.target.closest('td') : null;
+    const info = cell?.classList.contains('deposit')
+      ? depositInfo
+      : cell?.classList.contains('month')
+        ? monthsInfo
+        : undefined;
+    info?.focus({ preventScroll: true });
+  });
 
   const total = el('tr', 'total');
   const name = el('th', '', 'Totale');
@@ -145,43 +179,6 @@ function table(grid: RentGrid): HTMLElement {
   wrap.setAttribute('aria-label', 'Mesi degli affitti');
   wrap.append(t);
   return wrap;
-}
-
-/** One group of the legend: its label, then each state with its sign (16 Dec 2026). */
-function legendGroup(label: string, states: readonly Signed[]): HTMLElement {
-  const group = el('div', 'rent-legend-group');
-  const name = el('span', 'rent-legend-label', `${label}:`);
-  // The list is named without the colon, which a reader would say aloud.
-  name.setAttribute('aria-hidden', 'true');
-  const list = el('ul', 'rent-legend');
-  list.setAttribute('aria-label', label);
-  for (const state of states) {
-    const item = el('li');
-    const sign = signOf(state);
-    sign.setAttribute('aria-hidden', 'true');
-    item.append(sign, state[1]);
-    list.append(item);
-  }
-  group.append(name, list);
-  return group;
-}
-
-function legend(): HTMLElement {
-  const box = el('div', 'rent-legend-groups');
-  box.setAttribute('role', 'group');
-  box.setAttribute('aria-label', 'Legenda');
-  box.append(
-    legendGroup('Mesi', [...Object.values(MONTH_SIGNS), ['dash', NOT_DUE]]),
-    // The words without «Caparra», which the label says.
-    legendGroup(
-      'Caparra',
-      Object.values(DEPOSIT_SIGNS).map(([kind, word]): Signed => [
-        kind,
-        word.replace(/^Caparra /, ''),
-      ]),
-    ),
-  );
-  return box;
 }
 
 /** Draws the tab into `outlet`, replacing what was there. */
@@ -237,7 +234,6 @@ export function renderRent(outlet: HTMLElement, state: RentState): void {
           ),
         ]),
     table(grid),
-    legend(),
     ...(way === undefined ? [] : [actions, way.slot]),
   );
 }

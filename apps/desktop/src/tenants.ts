@@ -14,6 +14,7 @@ import { periodName } from './settlement';
 import { routeHash } from './shell';
 import type { RegistrationLine } from './registration-data';
 import type { ActionOutcome, PeriodChoice } from './settlement-data';
+import { DEPOSIT_PAPERS, DEPOSIT_SIGNS } from './rent';
 import { pageToDo } from './tenants-data';
 import type { DepositLine, DocumentGap, Situation, TenantLine, TenantsView } from './tenants-data';
 import { tabInfo } from './info-tip';
@@ -80,6 +81,8 @@ const DOCUMENT_SIGNS = {
   partial: ['partial', 'Documenti incompleti'],
   none: ['dash', 'Cartella non creata o non leggibile'],
 } as const satisfies Record<string, Signed>;
+
+const PAID = DEPOSIT_SIGNS.versata;
 
 /** R518 (answer 17): beside the name, the page of the tenant has things to do. */
 export const PAGE_TODO: Signed = ['todo', 'Pagina da completare'];
@@ -171,6 +174,8 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
     dash.setAttribute('aria-hidden', 'true');
     deposit.append(dash, el('span', 'list-detail', 'trattenuta'));
   } else {
+    // R548: a deposit paid has its sign, full with its documents in order (as in «Affitti»).
+    if (d.state === 'versata') deposit.append(signOf(d.papers === true ? DEPOSIT_PAPERS : PAID));
     deposit.append(
       el('span', 'list-title-plain', nbsp(formatEuro(d.amount))),
       el(
@@ -273,7 +278,7 @@ function table(view: TenantsView, period: string, apartmentId: string): HTMLElem
     legendHeader('Situazione', 'tenants-legend', legendOf(Object.values(SITUATIONS))),
     th('Presenza'),
     th('Affitto + forfait', 'num'),
-    th('Caparra'),
+    legendHeader('Caparra', 'tenants-deposit-legend', legendOf([DEPOSIT_PAPERS, PAID])),
     legendHeader('Documenti', 'tenants-documents-legend', [
       ...legendOf(Object.values(DOCUMENT_SIGNS)),
       // Not a sign: what changes for these two (spec §31).
