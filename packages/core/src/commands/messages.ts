@@ -379,6 +379,8 @@ export const RECONCILE_KINDS: readonly string[] = [
   'payable.save',
   'payable.repeat',
   'payable.paid',
+  // R547: a bill marked paid by hand.
+  'bill.paid',
   'tenancy.save',
   'tenancy.end',
   'tenancy.takeover',

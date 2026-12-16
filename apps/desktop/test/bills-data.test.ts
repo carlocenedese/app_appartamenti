@@ -101,6 +101,27 @@ const loaded = async (): Promise<BillsList> => {
 };
 
 describe('loadBillsData', () => {
+  it('a bill paid by hand is paid on the day of the mark, with its note; a debit wins (R547)', async () => {
+    bill('b1', { dueDate: '2026-12-10', paidByHand: { date: '2026-12-05', note: 'In posta' } });
+    bill('b2', { dueDate: '2026-11-10', paidByHand: { date: '2026-11-08' } });
+    match('m2', 'b2', 14280, '2026-11-12');
+    const list = await loaded();
+    expect(list.rows.find((r) => r.id === 'b1')).toMatchObject({
+      state: 'paid',
+      debitDates: ['2026-12-05'],
+      byHand: { date: '2026-12-05', note: 'In posta' },
+    });
+    const b2 = list.rows.find((r) => r.id === 'b2');
+    expect(b2).toMatchObject({ state: 'paid', debitDates: ['2026-11-12'] });
+    expect(b2?.byHand).toBeUndefined();
+    expect(list.counted).toEqual({ amount: 28560, count: 2 });
+    const year = leaseYearList({ label: '2026-27', from: list.from, to: list.to }, [list]);
+    expect(year.rows.find((r) => r.id === 'b1')?.byHand).toEqual({
+      date: '2026-12-05',
+      note: 'In posta',
+    });
+  });
+
   it('gives each bill the state the settlement gives it, most recent first', async () => {
     bill('b1', { dueDate: '2026-12-10' });
     bill('b2', {

@@ -99,10 +99,39 @@ describe('words of a row', () => {
     expect(debitText(row({ debitDates: [d('2026-10-10'), d('2026-11-10')], state: 'paid' }))).toBe(
       'Addebito 10/10/2026 e 10/11/2026',
     );
+    // R547: a bill counted as paid by hand.
+    expect(
+      debitText(
+        row({ debitDates: [d('2025-01-05')], state: 'paid', byHand: { date: d('2025-01-05') } }),
+      ),
+    ).toBe('Pagata a mano il 05/01/2025');
   });
 });
 
 describe('renderBills', () => {
+  it('shows the note of a bill paid by hand under its title (R547)', () => {
+    const one = list();
+    one.rows = [
+      row({
+        state: 'paid',
+        debitDates: [d('2026-11-18')],
+        byHand: { date: d('2026-11-18'), note: 'In posta' },
+      }),
+      row({
+        id: 'b2',
+        state: 'paid',
+        debitDates: [d('2026-11-18')],
+        byHand: { date: d('2026-11-18') },
+      }),
+    ];
+    renderBills(outlet, { kind: 'ready', list: one, annual: true });
+    expect(texts('.bill-hand-note')).toEqual(['In posta']);
+    expect(texts('td.debit')).toEqual([
+      'Pagata a mano il 18/11/2026',
+      'Pagata a mano il 18/11/2026',
+    ]);
+  });
+
   it('shows the period, the box and a row for each item with its named sign', () => {
     renderBills(outlet, { kind: 'ready', list: list(), annual: true });
     expect(texts('.period-chip')).toEqual(['Annualità 2026-27']);
@@ -111,7 +140,7 @@ describe('renderBills', () => {
       "Bollette dell'annualità",
       '3 voci da ottobre',
       'Contano nel conguaglio',
-      "pagate e trovate nell'estratto conto",
+      "pagate: nell'estratto conto o segnate a mano",
       'In attesa di pagamento',
       "1 voce: fuori dal conguaglio finché non c'è l'addebito",
     ]);

@@ -23,6 +23,7 @@ import {
   commitChange,
   forkVersions,
   loadAll,
+  markBillPaid,
   markPeriodSent,
   markTenantSettled,
   readJournal,
@@ -261,6 +262,24 @@ describe('closed period guard (F5)', () => {
     // Its match is dated after the period but pays a bill of it: refused too.
     const paid = await one(store, 'match', BillMatchSchema, 'm-b-lug-amount-tx');
     await expect(write(store, 'match', undefined, paid, later, 'del')).rejects.toThrow(
+      ClosedPeriodError,
+    );
+  });
+
+  it('a bill paid by hand counts in the closing: its mark cannot be undone (R547)', async () => {
+    const waiting = bill('b-attesa', '2026-07-01', '2026-09-30', 3000);
+    let operationId = '';
+    const store = await closed([['bill', waiting]], 'annuale', QUERY, async (s) => {
+      const done = await markBillPaid(
+        s,
+        { billId: 'b-attesa', date: isoDate('2026-10-05'), today: isoDate('2026-10-05') },
+        'p1',
+        clock,
+        ids('h'),
+      );
+      if (done.status === 'saved') operationId = done.operationId;
+    });
+    await expect(undoOperation(store, operationId, 'p1', later, ids('u'))).rejects.toThrow(
       ClosedPeriodError,
     );
   });

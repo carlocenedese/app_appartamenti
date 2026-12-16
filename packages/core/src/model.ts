@@ -596,6 +596,11 @@ export const BillSchema = RecordBaseSchema.extend({
   /** Plan 78: the `Da_smistare` folder the file came from. */
   inbox: NonEmptyString.optional(),
   fileDocument: FileDocumentSchema.optional(),
+  /**
+   * R547 (user1, 16 Dec 2026): marked paid by hand on `date`; it counts in the settlement for its
+   * amount until a debit is matched to it (the match wins, the mark stays as history).
+   */
+  paidByHand: z.object({ date: ISODateSchema, note: NonEmptyString.optional() }).optional(),
 })
   .refine((bill) => notAfter(bill.periodStart, bill.periodEnd), {
     message: 'The billing period ends before it starts',

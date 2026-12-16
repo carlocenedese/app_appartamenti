@@ -68,6 +68,8 @@ const FINGERPRINTS: Record<number, string> = {
   14: '9d9057f005c01727592ffc8cb8be176f28a225dfc5109b6c07c354e4399329fd',
   // Plan 99 (R535 #29, #31, answers of user1, 14 Dec 2026): partial and deposit of a settled mark.
   15: '8c512f5011bb23b8a25643faa9c853f22e98026940a3763326bcd5f1eb865faa',
+  // R547 (user1, 16 Dec 2026): paidByHand of a bill (marked paid by hand, with a note).
+  16: 'bc2c8abe14e3cb3a1255d077df806e8d14ff2698e5ddb7a5c98653f32bd12935',
 };
 
 const SCHEMAS_DIR = fileURLToPath(new URL('../../../docs/schemas', import.meta.url));

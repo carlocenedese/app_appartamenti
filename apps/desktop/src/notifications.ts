@@ -165,6 +165,8 @@ const BY_HAND = new Set([
   'payable.save',
   'payable.repeat',
   'payable.paid',
+  // R547: a bill marked paid by hand in «Bollette».
+  'bill.paid',
   MANUAL_TRANSFER,
   CONFIRMED_TRANSFER,
   TRANSFER_PURPOSE,
@@ -228,6 +230,7 @@ const OWN_WORDS = new Set([
   'payable.save',
   'payable.repeat',
   'payable.paid',
+  'bill.paid',
   CONFIRMED_TRANSFER,
   TRANSFER_PURPOSE,
 ]);
