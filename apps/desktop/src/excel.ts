@@ -7,7 +7,7 @@ import type { HomeState } from './home';
 import { periodName } from './settlement';
 import type { ActionOutcome } from './settlement-data';
 import { signOf } from './signs';
-import { tabInfo } from './info-tip';
+import { infoTip, tabInfo } from './info-tip';
 import { el } from './view-util';
 
 export interface ExcelActions {
@@ -65,9 +65,16 @@ function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => voi
       },
     );
   });
+  // The file name in sight; its folder in the «i» beside it (16 Dec 2026).
+  const cut = file.path.lastIndexOf('/');
+  const name = file.path.slice(cut + 1);
+  const where = el('p', 'list-detail excel-path', name);
+  if (cut > 0) {
+    where.append(infoTip(`Cartella di ${name}`, `${title.id}-cartella`, [file.path.slice(0, cut)]));
+  }
   box.append(
     title,
-    el('p', 'list-detail excel-path', file.path),
+    where,
     el(
       'p',
       'list-detail',

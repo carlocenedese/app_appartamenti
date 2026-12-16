@@ -98,23 +98,26 @@ Cosa succede dopo: l'annualità compare in «Annualità importate», chiusa e in
 
 ## Impostazioni
 
-Apri «Impostazioni» dalla riga con il tuo nome, in basso nella barra laterale. A sinistra c'è l'elenco delle sezioni:
+Apri «Impostazioni» dalla riga con il tuo nome, in basso nella barra laterale. Le schede sono una sotto l'altra, in una sola colonna:
 
-| Sezione            | Cosa contiene                                                                                      |
-| ------------------ | -------------------------------------------------------------------------------------------------- |
-| Cartella e utenti  | «Cartelle dei gruppi» (le cartelle dei gruppi su questo computer) e «Persone del gruppo»           |
-| Regole e controlli | «Tolleranza dell’F24 dell’IMU»                                                                     |
-| Soglie dei consumi | le soglie dell'allarme (vedi [Rubrica e allarme consumi](12-rubrica-e-consumi.md))                 |
-| Tasso legale       | un tasso per anno, per gli interessi della caparra                                                 |
-| Regole ricordate   | le regole imparate in «Da rivedere · Movimenti», con «Togli»                                       |
-| Aggiornamenti      | controllo delle versioni nuove, solo nell'app (vedi [Aggiornamenti dell'app](14-aggiornamenti.md)) |
-| Aspetto            | il tema                                                                                            |
+| Scheda              | Cosa contiene                                                                                      |
+| ------------------- | -------------------------------------------------------------------------------------------------- |
+| Cartelle dei gruppi | le cartelle dei gruppi su questo computer                                                          |
+| Persone del gruppo  | chi usa Robin in questo gruppo                                                                     |
+| Regole e controlli  | «Tolleranza dell’F24 dell’IMU»                                                                     |
+| Soglie dei consumi  | le soglie dell'allarme (vedi [Rubrica e allarme consumi](12-rubrica-e-consumi.md))                 |
+| Tasso legale        | un tasso per anno, per gli interessi della caparra                                                 |
+| Regole ricordate    | le regole imparate in «Da rivedere · Movimenti», con «Togli»                                       |
+| Aggiornamenti       | controllo delle versioni nuove, solo nell'app (vedi [Aggiornamenti dell'app](14-aggiornamenti.md)) |
+| Aspetto             | il tema                                                                                            |
+
+Gli aggiornamenti sono solo qui: «Aggiorna» negli avvisi apre Impostazioni direttamente sulla scheda «Aggiornamenti».
 
 Salvo l'aspetto, gli aggiornamenti e la cartella locale, che sono di questo computer, le impostazioni valgono per tutto il gruppo.
 
 ### Cartelle dei gruppi
 
-Questa scheda elenca i gruppi che questo computer conosce, uno per riga: il nome, il percorso della cartella e «tu sei» con il tuo nome in quel gruppo. Robin apre un gruppo alla volta; la riga di stato sotto l'elenco («Cartella leggibile e scrivibile · formato dei dati 15») è quella del gruppo aperto. Nei gruppi con lo stesso nome (per esempio una copia della cartella) il nome è seguito dalle ultime due cartelle del percorso. L'elenco è solo di questo computer: non è nella cartella condivisa.
+Questa scheda elenca i gruppi che questo computer conosce, uno per riga: il nome, il percorso della cartella e «tu sei» con il tuo nome in quel gruppo. Robin apre un gruppo alla volta; la riga di stato sotto l'elenco («Cartella leggibile e scrivibile») è quella del gruppo aperto. Nei gruppi con lo stesso nome (per esempio una copia della cartella) il nome è seguito dalle ultime due cartelle del percorso. L'elenco è solo di questo computer: non è nella cartella condivisa.
 
 - **In uso**: segna il gruppo aperto.
 - **Apri**: apre un altro gruppo (c'è solo con due o più gruppi). Robin prima controlla la cartella; se va bene si riapre su quel gruppo, e se la persona di quel gruppo non è nota chiede «Chi sei?».

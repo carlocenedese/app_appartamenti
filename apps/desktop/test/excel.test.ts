@@ -180,6 +180,26 @@ describe('renderExcel', () => {
       'Crea di nuovo',
     ]);
   });
+  it('shows the file name; its folder is in the «i» beside it, reached by Tab', () => {
+    const { outlet } = draw([false, false]);
+    const data = demoExcel(FLAT);
+    if (data.status !== 'loaded') throw new Error(data.status);
+    const paths = data.view.files.map((f) => f.path);
+    const names = [...outlet.querySelectorAll('.excel-path')];
+    expect(names.map((p) => p.firstChild?.textContent)).toEqual(
+      paths.map((p) => p.split('/').at(-1)),
+    );
+    for (const [i, path] of paths.entries()) {
+      const name = path.split('/').at(-1) ?? '';
+      expect(outlet.textContent).not.toContain(path);
+      const info = names[i]?.querySelector<HTMLButtonElement>('button.info-button');
+      expect(info?.getAttribute('aria-label')).toBe(`Cartella di ${name}`);
+      expect(info?.tabIndex).toBe(0);
+      expect(infoText(names[i] as HTMLElement, `Cartella di ${name}`)).toBe(
+        path.slice(0, -name.length - 1),
+      );
+    }
+  });
   it('changes the period, and keeps the keyboard on it', () => {
     const { actions, outlet } = draw([false, false]);
     const node = outlet.querySelector('select');

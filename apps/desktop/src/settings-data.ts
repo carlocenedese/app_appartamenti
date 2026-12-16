@@ -64,7 +64,6 @@ export interface RuleRow {
 
 export interface SettingsView {
   groupName: string;
-  dataFormat: number;
   people: Person[];
   imuTolerance: { bp: number; isDefault: boolean };
   /** The common ones first, then one row for each apartment, by name. */
@@ -118,7 +117,6 @@ export async function loadSettingsPage(store: Store, userId?: string): Promise<S
     return {
       status: 'loaded',
       groupName: workspace.data.name,
-      dataFormat: workspace.data.schemaVersion,
       people,
       imuTolerance: { bp: imuToleranceBp.value, isDefault: imuToleranceBp.isDefault },
       thresholds: [

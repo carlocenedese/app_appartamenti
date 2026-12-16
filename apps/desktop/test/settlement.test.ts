@@ -190,13 +190,12 @@ describe('renderSettlement', () => {
     expect(texts('.message-text')[0]).toMatch(/^Ciao a tutti, ecco il conguaglio 2025-26/);
     // The notes are in the «i» of the message and of the tab (R542), not on the page.
     expect(texts('.page-note').join()).not.toMatch(/L'invio|Nel conguaglio entrano/);
-    expect(infoText(outlet, 'Informazioni su Messaggio agli inquilini')).toBe(
-      "L'invio lo fai tu: Robin prepara solo il testo.",
-    );
+    // Its «i» said only what Robin does not do: gone (16 Dec 2026).
+    expect(infoText(outlet, 'Informazioni su Messaggio agli inquilini')).toBeUndefined();
     expect(
       infoText(outlet.querySelector('.settlement-bar') ?? outlet, 'Informazioni su Conguaglio'),
     ).toBe(
-      "Nel conguaglio entrano solo le voci trovate nell'estratto conto. «Saldato» lo segni tu: Robin non lo segna da solo.",
+      "Nel conguaglio entrano solo le voci trovate nell'estratto conto. «Saldato» lo segni tu.",
     );
     button('Copia il testo').click();
     await flush();
@@ -547,9 +546,12 @@ describe('renderSettlement', () => {
     expect(actions.close).not.toHaveBeenCalled();
     expect(texts('.close-panel h2')).toEqual(['Chiudere il conguaglio · Annualità 2025-26?']);
     expect(texts('.close-panel p')).toEqual([
-      'Robin fissa il calcolo di oggi: gli importi di questo conguaglio non cambiano più. Presenze, contratti, bollette, rate e pagamenti del periodo (tranne la caparra) che ci sono già non si possono più modificare né cancellare; le bollette e le rate che arrivano dopo vanno nel conguaglio supplementare.',
-      'Se serve, la chiusura si annulla con «Riapri il conguaglio»: il calcolo torna provvisorio e la chiusura di oggi resta nello storico.',
+      'Gli importi di questo conguaglio non cambieranno più. Presenze, contratti, bollette, rate e pagamenti del periodo non si potranno più modificare (la caparra sì); quello che arriva dopo va nel conguaglio supplementare.',
+      'Si annulla con «Riapri il conguaglio».',
     ]);
+    expect(outlet.querySelector('.close-panel .close-panel-warning')?.textContent).toBe(
+      'Si annulla con «Riapri il conguaglio».',
+    );
     expect(texts('.close-panel button')).toEqual(['Annulla', 'Chiudi il conguaglio']);
     expect(document.activeElement).toBe(outlet.querySelector('.close-panel h2'));
     outlet

@@ -356,9 +356,7 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     expect(panel.querySelector(':scope > .field-help')?.textContent).toBe(
       'L’appartamento, il suo conto, il contratto e chi c’è in ogni camera: Robin salva tutto insieme alla fine e crea le cartelle dell’appartamento.',
     );
-    expect(infoText(panel, 'Informazioni su Aggiungi appartamento')).toBe(
-      'Non propone regole: le scegli tu.',
-    );
+    expect(panel.querySelector('.info-button')).toBeNull();
     button('Annulla').click();
     expect(outlet.querySelector('.new-apartment')).toBeNull();
     expect(document.activeElement).toBe(button('Aggiungi appartamento'));
@@ -687,6 +685,12 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
     busyRooms: ['camera 1'],
   };
 
+  it('says nothing about renaming when no room has a tenant', () => {
+    outlet.append(apartmentEditPanel({ ...choices, busyRooms: [] }, edit, vi.fn()));
+    expect(outlet.querySelector('#modifica-camere-nota')).toBeNull();
+    expect(outlet.querySelector('#modifica-camera-1')?.hasAttribute('readonly')).toBe(false);
+  });
+
   it('opens with what is saved, keeps a busy room, and sends the change', async () => {
     outlet.append(apartmentEditPanel(choices, edit, vi.fn()));
     const value = (id: string) => outlet.querySelector<HTMLInputElement>(`#${id}`)?.value;
@@ -694,6 +698,15 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
     expect(value('modifica-inizio')).toBe('10/2026');
     expect(outlet.querySelector('#modifica-camera-1')?.hasAttribute('readonly')).toBe(true);
     expect(outlet.querySelector('#modifica-camera-2')?.hasAttribute('readonly')).toBe(false);
+    // One line over the rooms says why, none under each room (16 Dec 2026).
+    expect(outlet.textContent).not.toContain('Ha un inquilino');
+    const note = outlet.querySelector('#modifica-camere-nota');
+    expect(note?.textContent).toBe('Le camere con un inquilino non si rinominano.');
+    expect(note?.parentElement?.querySelector('legend')?.textContent).toBe('Camere');
+    expect(note?.nextElementSibling?.className).toBe('new-rooms');
+    expect(outlet.querySelector('#modifica-camera-1')?.getAttribute('aria-describedby')).toContain(
+      'modifica-camere-nota',
+    );
     type('modifica-inizio', '1/2026');
     button('Salva le modifiche').click();
     await vi.waitFor(() => expect(edit.save).toHaveBeenCalled());

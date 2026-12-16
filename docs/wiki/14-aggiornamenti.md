@@ -9,7 +9,7 @@ Robin controlla se c'è una versione nuova e la installa quando glielo chiedi. �
 Quando serve: vuoi controllare a mano, accendere o spegnere il controllo automatico.
 
 1. Nella barra laterale premi **Impostazioni**.
-2. Cerca la scheda **Aggiornamenti**.
+2. Scorri fino alla scheda **Aggiornamenti**, verso il fondo della pagina.
 
 Gli aggiornamenti sono una scelta di questo computer, non del gruppo: ognuno decide per il suo. Lo stesso riquadro compare anche sotto le schermate del primo avvio, per esempio quando la cartella è di una versione più nuova della tua (vedi [Primo avvio](01-primo-avvio.md)).
 
@@ -30,7 +30,7 @@ La primissima volta che apri Robin su un computer il controllo automatico non pa
 
 Quando serve: vuoi sapere se c'è una versione nuova, o hai visto l'avviso «È disponibile Robin».
 
-1. Premi **Aggiorna** nell'avviso: ti porta alle Impostazioni. Oppure vai tu in **Impostazioni**, scheda **Aggiornamenti**.
+1. Premi **Aggiorna** nell'avviso: Impostazioni si apre direttamente sulla scheda **Aggiornamenti**. Oppure vai tu in **Impostazioni** e scorri fino alla scheda **Aggiornamenti**.
 2. Premi **Controlla ora**.
 3. Se c'è una versione nuova compare «È disponibile la versione …», con la versione nuova e quella che stai usando.
 4. Premi **Installa e riavvia**. Robin scarica e installa la versione, poi si riapre da solo.

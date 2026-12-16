@@ -17,9 +17,9 @@ Quando serve: vuoi sapere quanto deve ogni inquilino.
 
 Gli stati sono «Saldato», «Parziale», «Da incassare» (l'inquilino deve ancora versare), «Versato in più», «Da restituire» e «Si restituisce con la caparra». Il «—» nel totale dei residui è voluto: i residui non si sommano.
 
-Più in basso trovi «Bollette incluse, per tipologia» e il «Messaggio agli inquilini», pronto da mandare: «Copia il testo» lo copia, «Salva come .txt» lo salva. L'invio lo fai tu: Robin prepara solo il testo.
+Più in basso trovi «Bollette incluse, per tipologia» e il «Messaggio agli inquilini», pronto da mandare: «Copia il testo» lo copia, «Salva come .txt» lo salva. L'invio lo fai tu.
 
-Nel conguaglio entrano solo le voci trovate nell'estratto conto. «Saldato» lo segni tu: Robin non lo segna da solo.
+Nel conguaglio entrano solo le voci trovate nell'estratto conto. «Saldato» lo segni tu.
 
 Finché ci sono voci in attesa (per esempio una bolletta non ancora addebitata) il calcolo è provvisorio: una nota in alto dice «Conguaglio provvisorio: il periodo non è ancora chiuso.» con il numero di voci in attesa.
 
@@ -33,7 +33,7 @@ Quando serve: il periodo è finito (l'ultimo mese è passato) e sono arrivati tu
 
 1. Apri «Conguaglio» e scegli il «Periodo».
 2. Premi «Chiudi il conguaglio».
-3. Leggi la conferma «Chiudere il conguaglio · Annualità 2025-26?». Dice che Robin fissa il calcolo di oggi: gli importi non cambiano più, presenze, contratti, bollette, rate e pagamenti del periodo (tranne la caparra) non si possono più modificare né cancellare, e le bollette e le rate che arrivano dopo vanno nel conguaglio supplementare.
+3. Leggi la conferma «Chiudere il conguaglio · Annualità 2025-26?». Dice che gli importi non cambieranno più, che presenze, contratti, bollette, rate e pagamenti del periodo non si potranno più modificare (la caparra sì), che quello che arriva dopo va nel conguaglio supplementare e che si annulla con «Riapri il conguaglio».
 4. Premi «Chiudi il conguaglio», oppure «Annulla».
 
 Cosa succede dopo: il messaggio dice «Conguaglio chiuso.». Se c'è un canone non incassato, resta nel conguaglio come «Canone non incassato»; se ci sono affitti pagati in più, il messaggio dice che vanno decisi in «Da rivedere».
@@ -109,6 +109,8 @@ Quando serve: vuoi il file da mandare agli inquilini o quello riservato ai propr
 2. Scegli il «Periodo».
 3. Premi «Crea» sulla scheda «Excel per gli inquilini» o su «File riservato ai proprietari». I fogli dell'Excel per gli inquilini sono «Bollette», «Conguagli», «Affitti versati» e «Versamenti conguaglio».
 4. Il messaggio dice «Excel salvato in …». Con «Apri» apri il file nel programma del computer.
+
+Ogni scheda mostra il nome del file; la cartella in cui si trova è nella «i» accanto al nome.
 
 Il file per gli inquilini è anche nel pulsante «Esporta Excel» della scheda «Conguaglio». Il file riservato ai proprietari sta in `Riservato_proprietari` e non va mai agli inquilini.
 

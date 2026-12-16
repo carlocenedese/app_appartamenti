@@ -11,7 +11,7 @@ Quando serve: vuoi sapere a colpo d'occhio se gli inquilini di un appartamento s
 1. Apri l'appartamento da **Appartamenti**.
 2. Resta nella sezione **Affitti e pagamenti**.
 
-Vedi il titolo **Gli inquilini sono in regola?** con l'annualità, quattro cifre (**Incassato da …**, **Atteso fino a …**, **Da ricevere**, **Caparre**) e una tabella con un inquilino per riga e un mese per colonna. Ogni mese ha un segno: **Incassato**, **Parziale**, **Non incassato**, **Da verificare** oppure **Non ancora dovuto**. La legenda sta sotto la tabella.
+Vedi il titolo **Gli inquilini sono in regola?** con l'annualità, quattro cifre (**Incassato da …**, **Atteso fino a …**, **Da ricevere**, **Caparre**) e una tabella con un inquilino per riga e un mese per colonna. Ogni mese ha un segno: **Incassato**, **Parziale**, **Non incassato**, **Da verificare** oppure **Non ancora dovuto**. La legenda sta sotto la tabella, in due gruppi: **Mesi:** con i segni dei mesi e **Caparra:** con quelli della caparra (versata, diversa da quella attesa, non versata, non impostata).
 
 Cosa succede dopo: un mese diventa **Incassato** quando Robin trova l'affitto nell'estratto conto (vedi [Riconciliazione](06-riconciliazione.md)). In fondo alla pagina **Registra un pagamento** serve per un affitto che gli estratti conto non mostrano: se il bonifico arriva con un estratto, confermalo invece in Da rivedere, perché registrarlo anche qui lo conterebbe due volte.
 

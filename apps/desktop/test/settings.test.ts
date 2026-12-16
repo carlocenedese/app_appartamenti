@@ -19,7 +19,6 @@ const ready = (over: Record<string, unknown> = {}): SettingsState => ({
   kind: 'ready',
   view: {
     groupName: 'Gruppo di prova',
-    dataFormat: 6,
     people: [
       { id: 'u-1', name: 'user1', you: true, lastAt: '2026-11-24T08:00:00.000Z' },
       { id: 'u-2', name: 'user2', you: false },
@@ -39,7 +38,7 @@ const ready = (over: Record<string, unknown> = {}): SettingsState => ({
 const draw = (state: SettingsState = ready()) => {
   const card = document.createElement('section');
   card.append(document.createElement('h2'));
-  renderSettings(outlet, state, [{ id: 'aspetto', label: 'Aspetto', card }]);
+  renderSettings(outlet, state, [{ id: 'aspetto', card }]);
 };
 const button = (label: string) => {
   const b = [...outlet.querySelectorAll('button')].find(
@@ -62,7 +61,7 @@ beforeEach(() => {
 });
 
 describe('«Impostazioni» (plan 55)', () => {
-  it('shows the folder, the people and the sections, each leading to its card', () => {
+  it('shows the folder, the people and the cards in one column, and goes to the card of a section', () => {
     draw(ready({ folder: '/Dropbox/Gruppo' }));
     // What the page is goes in the «i» beside its title (R542).
     expect(
@@ -72,24 +71,34 @@ describe('«Impostazioni» (plan 55)', () => {
     );
     const text = outlet.textContent;
     expect(text).toContain('/Dropbox/Gruppo');
-    expect(text).toContain('Cartella leggibile e scrivibile · formato dei dati 6');
+    expect(text).toContain('Cartella leggibile e scrivibile');
+    expect(text).not.toContain('formato dei dati');
     expect(text).toContain('questo computer · ultima modifica 24/11/2026');
     expect(text).toContain('nessuna modifica');
     expect(text).toContain('Giallo: importo 20,00%. Rosso: nessuna soglia.');
-    expect(text).toContain('Come «Tutti gli appartamenti».');
-    expect([...outlet.querySelectorAll('.settings-link')].map((b) => b.textContent)).toEqual([
-      'Cartella e utenti',
+    // An apartment without its own thresholds: «Come tutti», and its button «Soglie proprie».
+    expect(text).toContain('Come tutti');
+    expect(button('Soglie proprie: soglie di Alfa').textContent).toBe('Soglie proprie');
+    // No side menu (16 Dec 2026): the cards one after the other.
+    expect(outlet.querySelector('nav')).toBeNull();
+    expect(
+      [...outlet.querySelectorAll('.settings-cards > section > h2')].map((h) => h.textContent),
+    ).toEqual([
+      'Cartelle dei gruppi',
+      'Persone del gruppo',
       'Regole e controlli',
       'Soglie dei consumi',
       'Tasso legale',
       'Regole ricordate',
-      'Aspetto',
+      '',
     ]);
-    button('Tasso legale').click();
+    // Opened for a section, the page goes to its card.
+    draw(ready({ focus: 'tassi' }));
+    expect(document.activeElement?.tagName).toBe('H2');
     expect(document.activeElement?.textContent).toBe('Tasso legale');
-    expect(outlet.querySelector('[aria-current]')?.textContent).toBe('Tasso legale');
     draw(ready({ writable: false }));
     expect(outlet.textContent).toContain('Cartella da controllare');
+    expect(outlet.textContent).not.toContain('formato dei dati');
     expect(outlet.textContent).toContain('Dati inventati: nessuna cartella');
   });
 
@@ -97,21 +106,17 @@ describe('«Impostazioni» (plan 55)', () => {
     const card = document.createElement('section');
     const inside = document.createElement('button');
     card.append(inside);
-    const extras = [{ id: 'aspetto', label: 'Aspetto', card }];
+    const extras = [{ id: 'aspetto', card }];
     renderSettings(outlet, { kind: 'loading' }, extras);
     inside.focus();
     renderSettings(outlet, ready(), extras);
     expect(document.activeElement).toBe(inside);
-    button('Aspetto').focus();
-    renderSettings(outlet, ready(), extras);
-    expect(document.activeElement).toBe(button('Aspetto'));
   });
 
   it('keeps the cards of this computer when the folder does not read', () => {
     draw({ kind: 'error', reason: 'unreadable', onRetry: vi.fn() });
-    expect([...outlet.querySelectorAll('.settings-link')].map((b) => b.textContent)).toEqual([
-      'Aspetto',
-    ]);
+    expect(outlet.querySelector('.settings-cards > section > h2')).not.toBeNull();
+    expect(outlet.querySelector('nav')).toBeNull();
   });
 
   it('lists the remembered rules, and takes one away', async () => {
@@ -245,7 +250,7 @@ describe('«Impostazioni» (plan 55)', () => {
     expect(infoText(rate, 'Informazioni su Aggiungi un tasso legale')).toBe(
       'Serve agli interessi della caparra. Lo scrivi tu: Robin non lo cerca e non lo conosce.',
     );
-    button('Modifica: soglie di Alfa').click();
+    button('Soglie proprie: soglie di Alfa').click();
     expect(outlet.querySelectorAll('.settle-panel')).toHaveLength(1);
     expect(document.activeElement?.textContent).toBe('Soglie dei consumi · Alfa');
     type('soglia-giallo-amount', 'x');
@@ -348,13 +353,14 @@ describe('«Cartelle dei gruppi» (plan 104)', () => {
   it('«Apri»: a refusal is said in a message and nothing is drawn again', async () => {
     groupActions.open.mockResolvedValueOnce({ ok: false, text: 'Non raggiungo la cartella.' });
     draw(withGroups());
-    const before = outlet.querySelector('.settings-body');
+    const before = outlet.querySelector('.settings-cards');
+    expect(before).not.toBeNull();
     rowOf('Gruppo B').querySelectorAll('button')[0]?.click();
     await tick();
     expect(groupActions.open).toHaveBeenCalledWith('/Dropbox/Gruppo B');
     expect(actions.toast).toHaveBeenCalledWith('Non raggiungo la cartella.');
     expect(actions.reload).not.toHaveBeenCalled();
-    expect(outlet.querySelector('.settings-body')).toBe(before);
+    expect(outlet.querySelector('.settings-cards')).toBe(before);
   });
 
   it('«Cambia posizione»: cancelled says nothing; done says it and draws the section again', async () => {

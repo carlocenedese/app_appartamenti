@@ -4,7 +4,7 @@ Istruzioni passo passo per le operazioni dell'app. Le pagine `NN-nome.md` sono l
 
 ## Come è ordinata
 
-- `00-domande-frequenti.md`: le domande più comuni, con una risposta breve e il collegamento alla pagina che spiega. Nell'app è la prima cosa che si vede.
+- `00-domande-frequenti.md`: le domande più comuni, in gruppi per argomento (`##` il gruppo, `###` la domanda), con una risposta breve e il collegamento alla pagina che spiega. Nell'app è la prima cosa che si vede.
 - `01`–`15`: come si fanno le cose. Nell'app sono raggruppate per argomento: la prima riga di ogni pagina dice il suo, `<!-- ARGOMENTO: Bollette e banca -->`. Le pagine dello stesso argomento hanno numeri vicini.
 - Ogni pagina finisce con `## Voci correlate` e un elenco di collegamenti ad altre pagine.
 

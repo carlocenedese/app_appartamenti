@@ -10,7 +10,7 @@ const pages: GuidePage[] = [
     slug: '00-domande-frequenti',
     title: 'Domande frequenti',
     topic: '',
-    text: '# Domande frequenti\n\n## Dove metto una bolletta?\n\nIn [Bollette](05-bollette.md).\n',
+    text: '# Domande frequenti\n\n## Bollette\n\n### Dove metto una bolletta?\n\nIn [Bollette](05-bollette.md).\n\n## Aggiornamenti\n\n### Come aggiorno?\n\nDa Impostazioni.\n\n## Voci correlate\n\n- [Bollette](05-bollette.md)\n',
   },
   {
     slug: '05-bollette',
@@ -30,6 +30,22 @@ describe('renderGuide (R528)', () => {
     expect([...outlet.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
       'Domande frequenti',
       'Come si fa',
+    ]);
+    // The questions in groups: each group a real heading, its questions as accordions under it
+    // (16 Dec 2026); the related pages last.
+    const faq = outlet.querySelector('section.guide');
+    expect(
+      [...(faq?.children ?? [])].map(
+        (n) => `${n.tagName} ${n.querySelector('summary')?.textContent ?? n.textContent}`,
+      ),
+    ).toEqual([
+      'H2 Domande frequenti',
+      'H3 Bollette',
+      'DETAILS Dove metto una bolletta?',
+      'H3 Aggiornamenti',
+      'DETAILS Come aggiorno?',
+      'H3 Voci correlate',
+      'UL Bollette',
     ]);
     // Each question closed, its answer inside it.
     const question = outlet.querySelector('details.guide-question');
@@ -70,6 +86,21 @@ describe('the pages of docs/wiki, as the app shows them', () => {
     expect(slugs[0]).toBe('00-domande-frequenti');
     expect(slugs).toEqual([...slugs].sort());
     expect(all.length).toBeGreaterThan(10);
+    // The questions: no intro, 28 of them under 7 groups, in this order (16 Dec 2026).
+    const faq = all[0]?.text ?? '';
+    expect(faq).not.toContain('Le domande che di solito');
+    expect([...faq.matchAll(/^## (.+)$/gm)].map((m) => m[1])).toEqual([
+      'Bollette',
+      'Banca e movimenti',
+      'Annullare e correggere',
+      'Cartelle e persone',
+      'Conguaglio e inquilini',
+      'Ricerca e storico',
+      'Aggiornamenti',
+      'Voci correlate',
+    ]);
+    expect([...faq.matchAll(/^### /gm)]).toHaveLength(28);
+    expect(faq).toMatch(/^# Domande frequenti\n\n## Bollette\n/);
     for (const page of all) {
       expect(page.title, page.slug).not.toBe('');
       expect(outsideSubset(page.text), page.slug).toEqual([]);

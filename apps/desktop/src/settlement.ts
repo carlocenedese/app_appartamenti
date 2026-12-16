@@ -26,7 +26,7 @@ import type {
   TenantRow,
   TenantState,
 } from './settlement-data';
-import { tabInfo, withInfo } from './info-tip';
+import { tabInfo } from './info-tip';
 import { day, el } from './view-util';
 
 export interface SettlementActions {
@@ -234,13 +234,9 @@ function closePanel(state: Ready, onConfirm: () => void, onCancel: () => void): 
     el(
       'p',
       '',
-      'Robin fissa il calcolo di oggi: gli importi di questo conguaglio non cambiano più. Presenze, contratti, bollette, rate e pagamenti del periodo (tranne la caparra) che ci sono già non si possono più modificare né cancellare; le bollette e le rate che arrivano dopo vanno nel conguaglio supplementare.',
+      'Gli importi di questo conguaglio non cambieranno più. Presenze, contratti, bollette, rate e pagamenti del periodo non si potranno più modificare (la caparra sì); quello che arriva dopo va nel conguaglio supplementare.',
     ),
-    el(
-      'p',
-      'close-panel-warning',
-      'Se serve, la chiusura si annulla con «Riapri il conguaglio»: il calcolo torna provvisorio e la chiusura di oggi resta nello storico.',
-    ),
+    el('p', 'close-panel-warning', 'Si annulla con «Riapri il conguaglio».'),
   );
   const cancel = btn('Annulla', 'btn-secondary');
   cancel.addEventListener('click', onCancel);
@@ -627,12 +623,7 @@ function message(
   const row = el('div', 'message-actions');
   row.append(copy, save);
   card.append(el('p', 'message-text', text), row);
-  return [
-    withInfo(el('h2', '', 'Messaggio agli inquilini'), 'message-info', [
-      "L'invio lo fai tu: Robin prepara solo il testo.",
-    ]),
-    card,
-  ];
+  return [el('h2', '', 'Messaggio agli inquilini'), card];
 }
 
 /** What is left to mark of a tenant: the main and the supplementary left, signed. */
@@ -870,7 +861,7 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
   // The «i» of the tab before the period (R542).
   bar.append(
     tabInfo('Conguaglio', 'settlement-info', [
-      "Nel conguaglio entrano solo le voci trovate nell'estratto conto. «Saldato» lo segni tu: Robin non lo segna da solo.",
+      "Nel conguaglio entrano solo le voci trovate nell'estratto conto. «Saldato» lo segni tu.",
     ]),
     choice,
     el('span', 'spacer'),

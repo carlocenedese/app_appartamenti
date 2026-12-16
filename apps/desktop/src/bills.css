@@ -157,6 +157,9 @@
   margin: 0;
 }
 .excel-path {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-4);
   overflow-wrap: anywhere;
 }
 .excel-state {

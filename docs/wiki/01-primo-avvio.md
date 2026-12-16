@@ -133,7 +133,7 @@ Cosa succede dopo: la cartella cambia solo quando ne apri un'altra senza problem
 
 Quando serve: hai appartamenti condivisi in cartelle diverse, con persone diverse, e vuoi usarle entrambe da questo computer. Robin ne apre una alla volta.
 
-1. Apri **Impostazioni**, sezione **Cartella e utenti**, scheda **Cartelle dei gruppi**.
+1. Apri **Impostazioni**, scheda **Cartelle dei gruppi**.
 2. Premi **Aggiungi cartella**.
 3. Segui «Aprire un gruppo che esiste già» (**Apri una cartella di Robin**, **Chi sei?**), oppure in fondo alla schermata premi **Crea il gruppo** per farne uno nuovo. **Indietro** torna al gruppo di prima.
 
@@ -143,7 +143,7 @@ Cosa succede dopo: il gruppo scelto o creato si apre e entra nell'elenco; quello
 
 Quando serve: la cartella scelta o creata al primo avvio non è quella giusta.
 
-1. In **Impostazioni › Cartella e utenti › Cartelle dei gruppi** premi **Aggiungi cartella** e scegli la cartella giusta.
+1. In **Impostazioni › Cartelle dei gruppi** premi **Aggiungi cartella** e scegli la cartella giusta.
 2. Quando la cartella giusta è aperta, nella riga di quella sbagliata premi **Togli dall'elenco** e conferma con **Togli dall'elenco**.
 
 Cosa succede dopo: la cartella sbagliata non è più nell'elenco di questo computer. Robin non cancella niente dal disco, nemmeno la sottocartella `_app` che aveva creato in quella cartella. Se quella cartella non doveva diventare un gruppo, chiudi Robin e cancella `_app` a mano, dal Finder o da Esplora file. Robin non toglie al sistema il permesso di leggere la cartella: resta come prima.

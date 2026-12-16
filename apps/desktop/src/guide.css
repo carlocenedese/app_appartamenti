@@ -81,6 +81,10 @@
   color: var(--testo-secondario);
   font-size: var(--tipo-etichetta);
 }
+/* A group of questions: its title over them, with room above it. */
+.shell .guide-group {
+  margin-top: var(--spazio-16);
+}
 /* The questions closed, the answer under its question when opened. */
 .shell .guide-question {
   border-bottom: 1px solid var(--neutri-filo);

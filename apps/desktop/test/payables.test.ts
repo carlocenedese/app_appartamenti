@@ -301,7 +301,7 @@ describe('renderPayables', () => {
     // The page says how it works in the «i» of its title (R542): no notes on the page.
     expect(texts('.page-note')).toEqual([]);
     expect(infoText(outlet, 'Informazioni su Scadenze e pagamenti')).toBe(
-      "Imposte, rate e altre voci dei proprietari, per tutti gli appartamenti. Una voce risulta pagata quando il suo addebito è abbinato nell’estratto conto, o quando è segnata pagata a mano.\nRobin non compila l'F24: tiene traccia delle scadenze e cerca il pagamento negli estratti conto. Se non lo trova, la voce resta in ritardo qui e sulla Home.",
+      'Imposte, rate e altre voci dei proprietari, per tutti gli appartamenti. Una voce risulta pagata quando il suo addebito è abbinato nell’estratto conto, o quando è segnata pagata a mano.\nRobin tiene traccia delle scadenze e cerca il pagamento negli estratti conto. Se non lo trova, la voce resta in ritardo qui e sulla Home.',
     );
     expect(outlet.querySelector('.page-head p')).toBeNull();
   });

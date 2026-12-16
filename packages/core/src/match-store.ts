@@ -263,7 +263,7 @@ export async function runMatch(
       profileId,
       kind: 'match.reconcile',
       ...where,
-      summary: `Abbinate le voci: ${plural(written.length, 'automatica', 'automatiche')}, ${String(run.proposals.length)} da rivedere.`,
+      summary: `Abbinate le voci: ${plural(written.length, 'automatica', 'automatiche')}${run.proposals.length > 0 ? `, ${String(run.proposals.length)} da rivedere` : ''}.`,
       changes,
     },
     clock,
