@@ -62,7 +62,7 @@ beforeEach(() => {
 });
 
 describe('«Impostazioni» (plan 55)', () => {
-  it('shows the folder, the people and the sections, each leading to its card', () => {
+  it('shows the folder, the people and the cards in one column, and goes to the card of a section', () => {
     draw(ready({ folder: '/Dropbox/Gruppo' }));
     // What the page is goes in the «i» beside its title (R542).
     expect(

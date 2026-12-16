@@ -1070,7 +1070,7 @@ export function apartmentEditPanel(
       section('Locatore', locatore.wrap),
       section('Contratto', type.wrap, start.wrap, end.wrap),
       section('Regole', settlement.wrap, startMonth.wrap, condo.wrap, difference.wrap, confirmBox),
-      section('Camere', ...(a.rooms.some((r) => busy.has(r)) ? [note] : []), list),
+      section('Camere', list),
     ],
     submit: 'Salva le modifiche',
     run: () => {
@@ -1118,6 +1118,8 @@ export function apartmentEditPanel(
   const changeBox = el('div', 'field period-change');
   changeBox.setAttribute('aria-live', 'polite');
   panel.querySelector('.new-rooms')?.closest('fieldset, section, div')?.before(changeBox);
+  // Right over the rooms, after the box of R518.
+  if (a.rooms.some((r) => busy.has(r))) list.before(note);
   const yes = el('input');
   yes.type = 'checkbox';
   yes.id = 'modifica-periodi-conferma';

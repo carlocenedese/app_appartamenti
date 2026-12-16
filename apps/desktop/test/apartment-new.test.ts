@@ -702,11 +702,8 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
     expect(outlet.textContent).not.toContain('Ha un inquilino');
     const note = outlet.querySelector('#modifica-camere-nota');
     expect(note?.textContent).toBe('Le camere con un inquilino non si rinominano.');
-    const roomList = note?.parentElement?.querySelector(':scope > .new-rooms');
     expect(note?.parentElement?.querySelector('legend')?.textContent).toBe('Camere');
-    expect(roomList && note?.compareDocumentPosition(roomList)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+    expect(note?.nextElementSibling?.className).toBe('new-rooms');
     expect(outlet.querySelector('#modifica-camera-1')?.getAttribute('aria-describedby')).toContain(
       'modifica-camere-nota',
     );
