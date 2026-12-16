@@ -109,7 +109,30 @@ export function newPaymentPanel(
   const amount = amountField('pagamento-importo', true);
   const note = textInput('', () => undefined);
   const noteField = fieldOf('pagamento-nota', 'Nota', note);
-  return formPanel({
+  // The 5th of the month and its rent plus forfait are proposed, over a field left empty or
+  // still holding the last proposal: never over what was typed (user1, 16 Dec 2026).
+  const proposed = { date: '', amount: '' };
+  const propose = (): void => {
+    const tenant = who.wraps[0]?.querySelector('select')?.value ?? '';
+    const month = (who.wraps[1]?.querySelector('select')?.value ?? '') as YearMonth | '';
+    const due = month === '' ? undefined : input.payers.find((p) => p.id === tenant)?.due?.[month];
+    const fifth = month === '' ? '' : `${month}-05`;
+    const next = {
+      date: fifth === '' ? '' : day((fifth > input.today ? input.today : fifth) as ISODate),
+      amount: due === undefined ? '' : formatEuro(due).replace(/[€\s]/g, ''),
+    };
+    for (const [key, wrap] of [
+      ['date', date.wrap],
+      ['amount', amount.wrap],
+    ] as const) {
+      const field = wrap.querySelector('input');
+      if (field === null || (field.value !== '' && field.value !== proposed[key])) continue;
+      field.value = next[key];
+      proposed[key] = next[key];
+    }
+  };
+  for (const wrap of who.wraps) wrap.querySelector('select')?.addEventListener('change', propose);
+  const panel = formPanel({
     title: 'Registra un pagamento',
     // Only the warning against counting it twice stays in sight (R542).
     intro:
@@ -136,6 +159,8 @@ export function newPaymentPanel(
     actions: input.actions,
     onClose,
   });
+  propose();
+  return panel;
 }
 
 export function correctionPanel(

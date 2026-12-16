@@ -504,3 +504,22 @@
 .shell .table td .info-button > .status {
   margin-bottom: 0;
 }
+
+/* A tenant of a new apartment written in full: one line and its pencil (user1, 16 Dec 2026). */
+.new-room-edit:not([hidden]) {
+  display: contents;
+}
+.new-room-done:not([hidden]) {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-8) var(--spazio-12);
+}
+.new-room-said {
+  color: var(--testo-secondario);
+}
+.new-room-close {
+  justify-self: start;
+  align-self: end;
+}

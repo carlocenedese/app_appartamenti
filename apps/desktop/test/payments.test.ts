@@ -37,6 +37,9 @@ describe('the rents by hand on the folder (plan 66)', () => {
     const t = await openTrialFolder();
     const before = await count(t);
     const [payer] = (await read(t)).payers;
+    // What a month asks, rent plus forfait of its stay: what the panel proposes.
+    const due = payer?.due?.[payer.months.at(-1) as YearMonth] ?? 0;
+    expect(due).toBeGreaterThan(0);
     const payment = {
       tenantId: payer?.id ?? '',
       date: today,
@@ -150,6 +153,39 @@ describe('the panels (plan 66)', () => {
       forMonth: '2026-11',
       date: '2026-11-05',
       amount: 45000,
+    });
+  });
+
+  it('proposes the 5th and rent plus forfait of the month, never over what was typed (user1, 16 Dec 2026)', () => {
+    input.payers = [
+      {
+        id: 't1',
+        name: 'Anna V.',
+        months: ['2026-12', '2026-11', '2026-10'] as YearMonth[],
+        due: { '2026-10': 46000, '2026-11': 46000, '2026-12': 46000 } as Partial<
+          Record<YearMonth, Cents>
+        >,
+      },
+    ];
+    document.body.append(newPaymentPanel(input, 't1', vi.fn()));
+    const value = (id: string) => q<HTMLInputElement>(id).value;
+    expect([value('pagamento-data'), value('pagamento-importo')]).toEqual(['', '']);
+    set('pagamento-mese', '2026-10');
+    expect([value('pagamento-data'), value('pagamento-importo')]).toEqual(['05/10/2026', '460,00']);
+    set('pagamento-mese', '2026-11');
+    expect(value('pagamento-data')).toBe('05/11/2026');
+    // A month whose 5th is after today: today.
+    set('pagamento-mese', '2026-12');
+    expect(value('pagamento-data')).toBe('30/11/2026');
+    set('pagamento-importo', '400,00');
+    set('pagamento-mese', '2026-10');
+    expect([value('pagamento-data'), value('pagamento-importo')]).toEqual(['05/10/2026', '400,00']);
+    submit();
+    expect(register).toHaveBeenCalledWith({
+      tenantId: 't1',
+      forMonth: '2026-10',
+      date: '2026-10-05',
+      amount: 40000,
     });
   });
 

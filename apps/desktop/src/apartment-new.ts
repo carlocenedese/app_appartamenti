@@ -3,10 +3,11 @@
  * summary, saved together at the end): nothing is proposed, every figure and rule is typed or
  * chosen. Also the panels to change an apartment and to add or change a tenant.
  */
-import { apartmentFolder, normaliseIban } from '@bollette/core';
+import { apartmentFolder, formatEuro, normaliseIban } from '@bollette/core';
 import type { Contract, ISODate, YearMonth } from '@bollette/core';
 import type {
   ApartmentEdit,
+  CadastralUnit,
   EditChoices,
   NewApartment,
   NewApartmentChoices,
@@ -21,7 +22,7 @@ import type { Field } from './payables';
 import { parseDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
 import type { Toast } from './toast';
-import { day, el, monthName, monthOnly } from './view-util';
+import { button, day, el, monthName, monthOnly } from './view-util';
 
 export interface ApartmentNewActions {
   choices: () => Promise<NewApartmentChoices>;
@@ -166,16 +167,17 @@ function sayAt(box: HTMLElement, id: string, text: string): void {
   if (say !== null) say.textContent = text;
 }
 
-/**
- * Foglio, particella and subalterno of one unit (plan 93; three fields, user1 on 10 Dec 2026):
- * all three or none, as the forms write them («dati_catastali»). `null` when one is missing.
- */
-function cadastreFields(
+/** No field said it is wrong (`null`). */
+const good = (values: readonly unknown[]): boolean => values.every((v) => v !== null);
+
+/** Foglio, particella and subalterno of one unit: `undefined` when all three are empty. */
+function unitFields(
   prefix: string,
-  value?: { sheet: string; parcel: string; sub: string },
-): { wraps: HTMLElement[]; read: () => NewApartment['cadastre'] | null | undefined } {
+  value?: CadastralUnit,
+  help?: string,
+): { wraps: HTMLElement[]; read: (required: boolean) => CadastralUnit | null | undefined } {
   const sheet = lineField(`${prefix}-foglio`, 'Foglio', {
-    help: 'Dati catastali, facoltativi: tutti e tre o nessuno.',
+    ...(help === undefined ? {} : { help }),
     ...(value === undefined ? {} : { value: value.sheet }),
   });
   const parcel = lineField(`${prefix}-particella`, 'Particella', {
@@ -187,19 +189,80 @@ function cadastreFields(
   const fields = [sheet, parcel, sub];
   return {
     wraps: fields.map((f) => f.wrap),
-    read: () => {
+    read: (required) => {
       const [s, p, u] = fields.map((f) => f.read());
-      if (s === undefined && p === undefined && u === undefined) return undefined;
+      if (s === undefined && p === undefined && u === undefined && !required) return undefined;
       if (s == null || p == null || u == null) {
         // Said under the first empty one.
         const empty = [s, p, u].findIndex((x) => x == null);
         sayUnder(
           fields[empty]?.wrap ?? sheet.wrap,
-          'Scrivi foglio, particella e subalterno, o nessuno.',
+          required
+            ? 'Scrivi foglio, particella e subalterno della pertinenza.'
+            : 'Scrivi foglio, particella e subalterno, o nessuno.',
         );
         return null;
       }
       return { sheet: s, parcel: p, sub: u };
+    },
+  };
+}
+
+/** More pertinenze than this is a typing mistake. */
+const MOST_UNITS = 9;
+
+/**
+ * The cadastral data (plan 93, the forms' «dati_catastali»): the apartment's foglio, particella
+ * and subalterno, all three or none, then how many pertinenze (a mansarda, a cantina) and the
+ * same three of each (user1, 16 Dec 2026). The apartment comes first in what is saved.
+ */
+function cadastreFields(
+  prefix: string,
+  values: readonly CadastralUnit[] = [],
+): { wraps: HTMLElement[]; read: () => CadastralUnit[] | null | undefined } {
+  const own = unitFields(prefix, values[0], 'Dati catastali, facoltativi: tutti e tre o nessuno.');
+  const count = (): number | undefined => {
+    const text = howMany.value.trim();
+    if (text === '') return 0;
+    return /^\d$/.test(text) && Number(text) <= MOST_UNITS ? Number(text) : undefined;
+  };
+  const readCount = (): number | null => {
+    const n = count();
+    return countField.say(n === undefined ? `Scrivi un numero da 0 a ${String(MOST_UNITS)}.` : '')
+      ? (n ?? 0)
+      : null;
+  };
+  const howMany = textInput(values.length > 1 ? String(values.length - 1) : '', readCount);
+  howMany.inputMode = 'numeric';
+  const countField = fieldOf(`${prefix}-pertinenze`, 'Pertinenze', howMany, {
+    help: 'Mansarda, cantina, box: ognuna con i suoi dati catastali.',
+  });
+  const box = el('div', 'new-rooms');
+  // Every pertinenza drawn so far: a lower number keeps what was typed in the others.
+  const drawn: { box: HTMLElement; unit: ReturnType<typeof unitFields> }[] = [];
+  const draw = (): void => {
+    const n = count() ?? 0;
+    while (drawn.length < n) {
+      const at = drawn.length + 1;
+      const unit = unitFields(`${prefix}-pertinenza-${String(at)}`, values[at]);
+      drawn.push({ box: section(`Pertinenza ${String(at)}`, ...unit.wraps), unit });
+    }
+    box.replaceChildren(...drawn.slice(0, n).map((d) => d.box));
+  };
+  howMany.addEventListener('input', draw);
+  draw();
+  return {
+    wraps: [...own.wraps, countField.wrap, box],
+    read: () => {
+      const first = own.read(false);
+      const n = readCount();
+      const others = drawn.slice(0, n ?? 0).map((d) => d.unit.read(true));
+      if (first === null || n === null || !good(others)) return null;
+      if (first === undefined && n > 0) {
+        sayUnder(own.wraps[0] ?? box, 'Scrivi prima i dati catastali dell’appartamento.');
+        return null;
+      }
+      return first === undefined ? undefined : [first, ...(others as CadastralUnit[])];
     },
   };
 }
@@ -384,6 +447,10 @@ interface RoomFields {
   name: Field<string | undefined>;
   tenant: TenantFields;
   tenantBox: HTMLElement;
+  /** Entering the fourth step: the room's name on its box, the contract's first month proposed. */
+  enter: (start: YearMonth | null | undefined) => void;
+  /** Opens the room again, as its pencil does: to show a field that is wrong. */
+  open: () => void;
 }
 
 function roomFields(at: number, people: NewApartmentChoices['people']): RoomFields {
@@ -393,11 +460,60 @@ function roomFields(at: number, people: NewApartmentChoices['people']): RoomFiel
     value: `camera ${String(at)}`,
   });
   const tenant = tenantFields(id, people, false, true);
-  return { name, tenant, tenantBox: section(`Camera ${String(at)}`, tenant.who, tenant.more) };
+  // A tenant written in full closes to one line with a pencil, to keep the rooms in sight
+  // (user1, 16 Dec 2026).
+  const edit = el('div', 'new-room-edit');
+  const done = el('div', 'new-room-done');
+  const said = el('span', 'new-room-said');
+  const reopen = button('Modifica', () => {
+    open();
+    tenantBox.querySelector<HTMLElement>(`#${id('chi')}`)?.focus();
+  });
+  reopen.className = 'btn btn-secondary btn-small';
+  const pencil = el('span', 'icon icon-pencil');
+  pencil.setAttribute('aria-hidden', 'true');
+  reopen.prepend(pencil);
+  done.append(said, reopen);
+  done.hidden = true;
+  const close = button('Fatto', () => {
+    const stay = tenant.read();
+    if (stay == null) return;
+    const { who } = stay;
+    const person = 'name' in who ? who.name : people.find((p) => p.id === who.tenantId)?.name;
+    said.textContent = [
+      person ?? '',
+      `da ${monthName(stay.from)}${stay.to === undefined ? '' : ` a ${monthName(stay.to)}`}`,
+      `affitto ${formatEuro(stay.rent)}, forfait ${formatEuro(stay.forfait)}`,
+    ].join(' · ');
+    edit.hidden = true;
+    done.hidden = false;
+    reopen.focus();
+  });
+  close.className = 'btn btn-outline btn-small new-room-close';
+  tenant.more.append(close);
+  edit.append(tenant.who, tenant.more);
+  const tenantBox = section(`Camera ${String(at)}`, done, edit);
+  const open = (): void => {
+    edit.hidden = false;
+    done.hidden = true;
+  };
+  return {
+    name,
+    tenant,
+    tenantBox,
+    enter: (start) => {
+      const title = name.wrap.querySelector('input')?.value.trim() || `Camera ${String(at)}`;
+      const legend = tenantBox.querySelector('legend');
+      if (legend !== null) legend.textContent = title;
+      reopen.setAttribute('aria-label', `Modifica ${title}`);
+      const from = tenantBox.querySelector<HTMLInputElement>(`#${id('da')}`);
+      if (start != null && from !== null && from.value.trim() === '') {
+        from.value = `${start.slice(5, 7)}/${start.slice(0, 4)}`;
+      }
+    },
+    open,
+  };
 }
-
-/** No field said it is wrong (`null`). */
-const good = (values: readonly unknown[]): boolean => values.every((v) => v !== null);
 
 /** A step of «Aggiungi appartamento»: its name, what happens there, its fields. */
 interface Step {
@@ -533,8 +649,17 @@ export function apartmentPanel(
 
   // 4 · Inquilini: what the core would refuse at «Salva», said here under its field (review I5).
   const tenantsGood = (): boolean => {
+    // A closed room with a wrong field opens again, to show it.
+    const openWrong = (): void => {
+      for (const r of rooms) {
+        if (r.tenantBox.querySelector('[aria-invalid="true"]') !== null) r.open();
+      }
+    };
     const stays = rooms.map((r) => r.tenant.read());
-    if (!good(stays)) return false;
+    if (!good(stays)) {
+      openWrong();
+      return false;
+    }
     const first = start.read();
     const last = end.read();
     const known = new Set(choices.people.map((p) => nameKey(p.name)));
@@ -566,6 +691,7 @@ export function apartmentPanel(
       }
       seen.add(same);
     });
+    openWrong();
     return ok;
   };
 
@@ -799,6 +925,10 @@ export function apartmentPanel(
     });
     const last = at === steps.length - 1;
     if (last) fill();
+    if (steps[at]?.title === 'Inquilini') {
+      const first = start.read();
+      for (const r of rooms) r.enter(first);
+    }
     if (next !== null) {
       next.textContent = last ? 'Salva' : '›';
       next.classList.toggle('btn-step', !last);
