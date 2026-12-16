@@ -117,9 +117,12 @@ class Refusal extends Error {}
 
 export const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
 
-/** R550: a stay that would split, merge or change a closed period, or one with a recovery. */
+/**
+ * R550: a stay that would split, merge or change a closed period, or one with a recovery. Short
+ * («meno testo»): it is a toast, which has no «i»; the why is in the guide (Conguaglio ed Excel).
+ */
 export const PERIOD_OF_STAYS =
-  'Con questi mesi un periodo di conguaglio chiuso, o con un recupero, cambierebbe: sposta prima il recupero o riapri il periodo. Se il periodo cambierebbe nome (diviso in parti o unito a un altro), la chiusura lo tiene com’è anche riaperta.';
+  'Con questi mesi cambierebbe un periodo chiuso o con un recupero: vedi la Guida, «Conguaglio ed Excel».';
 
 /**
  * R515 (review I5): the recoveries and closings that name a period the change takes away, or

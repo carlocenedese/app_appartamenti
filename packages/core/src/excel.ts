@@ -444,8 +444,8 @@ const SOURCE_LABELS: Record<Payment['source'], string> = {
 
 /**
  * The longest period label in a file name: the generated labels are at most 20 characters there,
- * except the parts of a period cut by a change of tenants (R550, «2026-27, 3° trimestre, da
- * maggio 2027»), which must not share a name.
+ * except the parts of a period cut by a change of tenants (R550, «2026-27, 3° trimestre,
+ * fino ad aprile»), which must not share a name.
  */
 export const PERIOD_WORD = 64;
 

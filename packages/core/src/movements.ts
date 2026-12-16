@@ -2,6 +2,7 @@
  * The class of a movement (plan 3c): its exclusion, by hand and with a confirmation only (the
  * call is the confirmation: no exclusion is born anywhere else), undone with `undoOperation`.
  */
+import { periodUndoBlockers } from './period-change';
 import { removalUndoBlockers } from './removals';
 import { tenancyUndoBlockers } from './tenancy-store';
 import { imuDependents } from './imu';
@@ -383,6 +384,10 @@ export async function undoBlockedBy(store: Store, operationId: string): Promise<
   // Plan 11: an undo that would take away the only stay of a tenant with payments or recoveries.
   const stays = await tenancyUndoBlockers(store, operation?.changes ?? []);
   if (stays.length > 0) return stays;
+  // R550: an undo of stays or contracts that would split, merge or change a period a closing or a
+  // recovery names, as the write itself would be refused.
+  const periods = await periodUndoBlockers(store, operation?.changes ?? []);
+  if (periods.length > 0) return periods;
   // F12: an undo that would break the codes of a supply against its apartments.
   const codes = await codesUndoBlockers(store, operation?.changes ?? []);
   if (codes.length > 0) return codes;

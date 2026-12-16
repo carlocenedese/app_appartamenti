@@ -49,7 +49,13 @@ export interface PeriodChangeImpact {
 export async function periodChangeImpact(
   store: Store,
   apartmentId: string,
-  change: { annualitaStart?: AnnualitaStart; contract?: Contract; tenancies?: Tenancy[] },
+  change: {
+    annualitaStart?: AnnualitaStart;
+    contract?: Contract;
+    /** Contracts in place of the live ones with their ids (or added; deleted ones go). */
+    contracts?: Contract[];
+    tenancies?: Tenancy[];
+  },
 ): Promise<PeriodChangeImpact> {
   const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
     (a) => a.id === apartmentId,
@@ -66,10 +72,12 @@ export async function periodChangeImpact(
   const live = (await loadAll(store, 'contract', ContractSchema)).records.filter(
     (c) => c.apartmentId === apartmentId,
   );
-  const next =
-    change.contract === undefined
-      ? live
-      : [...live.filter((c) => c.id !== change.contract?.id), change.contract];
+  const replaced = [
+    ...(change.contracts ?? []),
+    ...(change.contract === undefined ? [] : [change.contract]),
+  ];
+  const ids = new Set(replaced.map((c) => c.id));
+  const next = [...live.filter((c) => !ids.has(c.id)), ...replaced];
   const stays = (await loadAll(store, 'tenancy', TenancySchema)).records.filter(
     (t) => t.apartmentId === apartmentId,
   );
@@ -114,13 +122,19 @@ export async function periodChangeImpact(
   const startChanged =
     change.annualitaStart !== undefined &&
     JSON.stringify(change.annualitaStart) !== JSON.stringify(apartment.annualitaStart);
-  const stored = live.find((c) => c.id === change.contract?.id);
   const seen = (k: { from: string; to: string }, c: Contract | undefined): string =>
-    c === undefined || c.start > k.to || c.end < k.from
+    c === undefined || c.deleted === true || c.start > k.to || c.end < k.from
       ? ''
       : `${c.settlement} ${c.start > k.from ? c.start : k.from} ${c.end < k.to ? c.end : k.to}`;
   const guarded = (k: { from: string; to: string }): boolean =>
-    startChanged || seen(k, stored) !== seen(k, change.contract);
+    startChanged ||
+    replaced.some(
+      (c) =>
+        seen(
+          k,
+          live.find((x) => x.id === c.id),
+        ) !== seen(k, c),
+    );
   const closings = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records
     .filter((c) =>
       c.reopened !== undefined
@@ -236,38 +250,13 @@ export async function changePeriods(
     ...(input.annualitaStart === undefined ? {} : { annualitaStart: input.annualitaStart }),
     ...(contract === undefined ? {} : { contract }),
   });
-  const recoveries = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
   const tenancies = (await loadAll(store, 'tenancy', TenancySchema)).records.filter(
     (t) => t.apartmentId === input.apartmentId,
   );
-  const moved = new Set<string>();
-  for (const move of input.moves ?? []) {
-    const before = recoveries.find(
-      (r) => r.id === move.recoveryId && r.apartmentId === input.apartmentId,
-    );
-    if (before === undefined) return refuse('unknown-recovery');
-    const period = impact.periods.find((p) => p.label === move.periodLabel);
-    if (period === undefined) return refuse('unknown-period');
-    // The settlement refuses a recovery of a tenant absent from its period (`calcConguaglio`).
-    const present = (tenantId: string) =>
-      tenancies.some(
-        (t) => t.tenantId === tenantId && t.from <= period.to && (t.to ?? period.to) >= period.from,
-      );
-    if (!before.shares.every((share) => present(share.tenantId))) {
-      return refuse('recovery-tenant-absent');
-    }
-    moved.add(`tenantRecovery/${before.id}`);
-    if (before.periodLabel === move.periodLabel) continue;
-    changes.push({
-      path: recordPath('tenantRecovery', before.id),
-      before,
-      after: TenantRecoverySchema.parse({
-        ...before,
-        periodLabel: move.periodLabel,
-        rev: before.rev + 1,
-      }),
-    });
-  }
+  const moving = await recoveryMoves(store, input.apartmentId, impact, input.moves, tenancies);
+  if (moving.status === 'refused') return refuse(moving.reason);
+  const { moved } = moving;
+  changes.push(...moving.changes);
   const left = impact.recordIds.filter((id) => !moved.has(id));
   if (left.length > 0) {
     const labels = [
@@ -295,4 +284,102 @@ export async function changePeriods(
     newId,
   );
   return { status: 'saved', operationId: operation.id };
+}
+
+/**
+ * The recoveries of `moves` written with their new period (R518), checked against `impact` and
+ * the stays after the change (R550: a stay write moves them too): `moved` are the
+ * `tenantRecovery/<id>` that no longer block. Refused on an unknown recovery or period, or a
+ * tenant absent from the new period (`calcConguaglio` would refuse it).
+ */
+export async function recoveryMoves(
+  store: Store,
+  apartmentId: string,
+  impact: PeriodChangeImpact,
+  moves: readonly { recoveryId: string; periodLabel: string }[] | undefined,
+  tenancies: readonly Tenancy[],
+): Promise<
+  | {
+      status: 'ok';
+      moved: Set<string>;
+      changes: { path: string; before: unknown; after: unknown }[];
+    }
+  | { status: 'refused'; reason: 'unknown-recovery' | 'unknown-period' | 'recovery-tenant-absent' }
+> {
+  const refuse = (reason: 'unknown-recovery' | 'unknown-period' | 'recovery-tenant-absent') =>
+    ({ status: 'refused', reason }) as const;
+  const moved = new Set<string>();
+  const changes: { path: string; before: unknown; after: unknown }[] = [];
+  if (moves === undefined || moves.length === 0) return { status: 'ok', moved, changes };
+  const recoveries = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
+  for (const move of moves) {
+    const before = recoveries.find(
+      (r) => r.id === move.recoveryId && r.apartmentId === apartmentId,
+    );
+    if (before === undefined) return refuse('unknown-recovery');
+    const period = impact.periods.find((p) => p.label === move.periodLabel);
+    if (period === undefined) return refuse('unknown-period');
+    // The settlement refuses a recovery of a tenant absent from its period (`calcConguaglio`).
+    const present = (tenantId: string) =>
+      tenancies.some(
+        (t) =>
+          t.deleted !== true &&
+          t.tenantId === tenantId &&
+          t.from <= period.to &&
+          (t.to ?? period.to) >= period.from,
+      );
+    if (!before.shares.every((share) => present(share.tenantId))) {
+      return refuse('recovery-tenant-absent');
+    }
+    moved.add(`tenantRecovery/${before.id}`);
+    if (before.periodLabel === move.periodLabel) continue;
+    changes.push({
+      path: recordPath('tenantRecovery', before.id),
+      before,
+      after: TenantRecoverySchema.parse({
+        ...before,
+        periodLabel: move.periodLabel,
+        rev: before.rev + 1,
+      }),
+    });
+  }
+  return { status: 'ok', moved, changes };
+}
+
+/**
+ * R550 (review): what an undo of `changes` would put back of stays and contracts, as
+ * `periodChangeImpact` sees it per apartment: the closings and recoveries whose period it would
+ * split, merge or change (`<kind>/<id>`, sorted), except those the undo puts back too. A
+ * record the operation created comes back deleted.
+ */
+export async function periodUndoBlockers(
+  store: Store,
+  changes: readonly { path: string; before?: unknown; after?: unknown }[],
+): Promise<string[]> {
+  const back = <T extends { apartmentId: string }>(
+    kind: string,
+    schema: { safeParse: (v: unknown) => { success: boolean; data?: T } },
+  ): T[] =>
+    changes.flatMap(({ path, before, after }) => {
+      if (!path.includes(`/${kind}/`)) return [];
+      const value = before ?? (after === undefined ? undefined : { ...after, deleted: true });
+      const parsed = schema.safeParse(value);
+      return parsed.success && parsed.data !== undefined ? [parsed.data] : [];
+    });
+  const tenancies = back<Tenancy>('tenancy', TenancySchema);
+  const contracts = back<Contract>('contract', ContractSchema);
+  const apartments = new Set([...tenancies, ...contracts].map((r) => r.apartmentId));
+  const ids: string[] = [];
+  for (const apartmentId of apartments) {
+    const impact = await periodChangeImpact(store, apartmentId, {
+      tenancies: tenancies.filter((t) => t.apartmentId === apartmentId),
+      contracts: contracts.filter((c) => c.apartmentId === apartmentId),
+    });
+    ids.push(...impact.recordIds);
+  }
+  // A recovery or closing the undo puts back as well goes back with its own period.
+  const restored = new Set(
+    changes.map((c) => c.path.replace(/^_app\/dati\//, '').replace(/\.json$/, '')),
+  );
+  return [...new Set(ids)].filter((id) => !restored.has(id)).sort(compareText);
 }

@@ -135,10 +135,10 @@ const toMonth = (month: YearMonth): string =>
  * the change of contract, gap included) is one period with its label, over the months of both,
  * «unico a meno di cambio inquilini»: when the tenants with a stay in the last month of the old
  * contract are not those with a stay in the first month of the new one (by `tenantId`, stays
- * ended as `withContractEnds` ends them), it is split there, each part labelled with the months
- * it covers by the names of its months: «2026-27, fino a marzo» (or «fino ad aprile»), «2026-27, da
- * aprile» (a middle part «2026-27, da aprile a giugno»). A gap between the contracts stays inside the
- * period. Spans of one label that overlap (overlapping contracts) or come from contracts settled
+ * ended as `withContractEnds` ends them), it is split there, each part labelled by the names of
+ * its months: «2026-27, fino a marzo» (or «fino ad aprile»), «2026-27, da aprile», a middle part
+ * «2026-27, da aprile a giugno», of one month «2026-27, solo maggio». The months of a gap between
+ * the contracts stay inside the period; in a split, in the part before the gap. Spans of one label that overlap (overlapping contracts) or come from contracts settled
  * differently (an `intero-contratto` 2026-27 and a lease year 2026-27) are left apart: the
  * settlement refuses them (`ambiguous-period`). A contract the settlement cannot read
  * (`settlementPeriods` throws) throws, or is left out with `skipUnreadable`.
@@ -193,7 +193,11 @@ export function contractPeriods(
     for (const p of spans) {
       const last = parts.at(-1);
       if (last !== undefined && tenantsIn(last.to) === tenantsIn(p.from)) last.to = p.to;
-      else parts.push({ ...p });
+      else {
+        // Review R550: the months between two contracts belong to the part before them.
+        if (last !== undefined) last.to = addMonths(p.from, -1);
+        parts.push({ ...p });
+      }
     }
     out.push(
       ...parts.map((p, i) => {
@@ -203,7 +207,9 @@ export function contractPeriods(
             ? `fino ${toMonth(p.to)}`
             : i === parts.length - 1
               ? `da ${monthWords(p.from)}`
-              : `da ${monthWords(p.from)} ${toMonth(p.to)}`;
+              : p.from === p.to
+                ? `solo ${monthWords(p.from)}`
+                : `da ${monthWords(p.from)} ${toMonth(p.to)}`;
         return { ...p, label: `${label}, ${part}` };
       }),
     );

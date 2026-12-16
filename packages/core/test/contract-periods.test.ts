@@ -7,11 +7,13 @@ import {
   ClosedPeriodError,
   ContractSchema,
   TenancySchema,
+  TenantRecoverySchema,
   buildConguaglioWorkbook,
   calcConguaglio,
   closePeriod,
   commitChange,
   contractPeriods,
+  endTenancy,
   excelFileName,
   loadAll,
   loadDashboard,
@@ -21,6 +23,7 @@ import {
   reopenPeriod,
   saveContract,
   saveTenancy,
+  undoBlockedBy,
   writeRecord,
   writeXlsx,
 } from '../src/index';
@@ -110,7 +113,7 @@ describe('contractPeriods (R550)', () => {
     ]);
   });
 
-  it('keeps a gap between the contracts inside the period, and names a middle part', () => {
+  it('keeps a gap inside the period; split, in the part before it', () => {
     const later = contract('ctr-gap', '2027-06', '2027-07');
     const last = contract('ctr-last', '2027-08', '2031-07');
     const stays = [tenancy('t-a', '2025-10', undefined)];
@@ -122,10 +125,69 @@ describe('contractPeriods (R550)', () => {
       tenancy('t-b', '2027-06', '2027-07'),
       tenancy('t-c', '2027-08', undefined),
     ];
-    expect(around(contractPeriods([OLD, later, last], OCTOBER, moves))).toEqual([
-      { label: '2026-27, fino a marzo', from: '2026-10', to: '2027-03' },
+    const split = contractPeriods([OLD, later, last], OCTOBER, moves);
+    expect(around(split)).toEqual([
+      { label: '2026-27, fino a maggio', from: '2026-10', to: '2027-05' },
       { label: '2026-27, da giugno a luglio', from: '2027-06', to: '2027-07' },
       { label: '2026-27, da agosto', from: '2027-08', to: '2027-09' },
+    ]);
+    // A bill or payment of April (no contract) goes to the part before the gap, once.
+    const april = yearMonth('2027-04');
+    expect(split.filter((p) => p.from <= april && april <= p.to).map((p) => p.label)).toEqual([
+      '2026-27, fino a maggio',
+    ]);
+  });
+
+  it('names a middle part of one month «solo»', () => {
+    const one = contract('ctr-one', '2027-04', '2027-04');
+    const last = contract('ctr-last', '2027-05', '2031-04');
+    const moves = [
+      tenancy('t-a', '2025-10', '2027-03'),
+      tenancy('t-b', '2027-04', '2027-04'),
+      tenancy('t-c', '2027-05', undefined),
+    ];
+    expect(around(contractPeriods([OLD, one, last], OCTOBER, moves)).map((p) => p.label)).toEqual([
+      '2026-27, fino a marzo',
+      '2026-27, solo aprile',
+      '2026-27, da maggio',
+    ]);
+    expect(excelFileName({ name: 'Casa' }, { label: '2026-27, solo aprile' })).toBe(
+      'Conguaglio_Casa_2026-27-solo-aprile.xlsx',
+    );
+  });
+
+  it('reads who is there, not where: room changes and changes away from the boundary', () => {
+    // The same tenant changes room at the change of contract: one period.
+    const room = [
+      tenancy('t-a', '2025-10', '2027-03', { room: 'A' }),
+      { ...tenancy('t-a', '2027-04', undefined, { room: 'B' }), id: 'tcy-a-b' },
+    ];
+    expect(around(contractPeriods([OLD, NEW], OCTOBER, room)).map((p) => p.label)).toEqual([
+      '2026-27',
+    ]);
+    // One leaves and another arrives at the change: two parts.
+    const swap = [
+      tenancy('t-a', '2025-10', undefined),
+      tenancy('t-b', '2026-01', '2027-03'),
+      tenancy('t-c', '2027-04', undefined),
+    ];
+    expect(around(contractPeriods([OLD, NEW], OCTOBER, swap)).map((p) => p.label)).toEqual([
+      '2026-27, fino a marzo',
+      '2026-27, da aprile',
+    ]);
+    // A change of tenants in December, away from the change of contract: one period.
+    const december = [
+      tenancy('t-a', '2025-10', undefined),
+      tenancy('t-b', '2026-01', '2026-12'),
+      tenancy('t-c', '2027-01', '2027-02'),
+    ];
+    expect(around(contractPeriods([OLD, NEW], OCTOBER, december)).map((p) => p.label)).toEqual([
+      '2026-27',
+    ]);
+    // Nobody in March nor in April: the same (empty) tenants, one period.
+    const empty = [tenancy('t-a', '2025-10', '2027-01'), tenancy('t-b', '2027-06', undefined)];
+    expect(around(contractPeriods([OLD, NEW], OCTOBER, empty)).map((p) => p.label)).toEqual([
+      '2026-27',
     ]);
   });
 
@@ -395,5 +457,107 @@ describe('closing a part (R550)', () => {
     expect(await saveContract(store, input as typeof old, 'p1', later, ids('e'))).toMatchObject(
       inUse,
     );
+  });
+});
+
+describe('recoveries of a period a stay splits (R550 review)', () => {
+  async function withRecovery() {
+    const store = await twoContracts(false);
+    await write(store, 'tenantRecovery', {
+      id: 'rec-1',
+      v: 1,
+      rev: 1,
+      apartmentId: 'apt',
+      // Negative: the tenant paid for the owners (no expense to point at).
+      amount: -5000,
+      shares: [{ tenantId: 't-a', amount: -5000 }],
+      status: 'da-recuperare',
+      periodLabel: '2026-27',
+      date: '2027-02-10',
+    });
+    const [stay] = (await loadAll(store, 'tenancy', TenancySchema)).records;
+    if (stay === undefined) throw new Error('no stay');
+    return { store, stay };
+  }
+  const exit = { lastMonth: yearMonth('2027-03') };
+
+  it('an exit at the change moves the recovery with it, in one operation', async () => {
+    const { store, stay } = await withRecovery();
+    // Without a move the recovery would lose its period.
+    expect(
+      await endTenancy(store, { tenancyId: stay.id, ...exit }, 'p1', later, ids('e')),
+    ).toMatchObject({
+      status: 'refused',
+      reason: 'period-in-use',
+      recordIds: ['tenantRecovery/rec-1'],
+    });
+    // A move to a period the exit does not make, or where the tenant is absent, is refused.
+    const to = (periodLabel: string) => [{ recoveryId: 'rec-1', periodLabel }];
+    expect(
+      await endTenancy(
+        store,
+        { tenancyId: stay.id, ...exit, moves: to('2026-27') },
+        'p1',
+        later,
+        ids('e'),
+      ),
+    ).toMatchObject({ status: 'refused', reason: 'unknown-period' });
+    expect(
+      await endTenancy(
+        store,
+        { tenancyId: stay.id, ...exit, moves: to('2026-27, da aprile') },
+        'p1',
+        later,
+        ids('e'),
+      ),
+    ).toMatchObject({ status: 'refused', reason: 'recovery-tenant-absent' });
+    const saved = await endTenancy(
+      store,
+      { tenancyId: stay.id, ...exit, moves: to('2026-27, fino a marzo') },
+      'p1',
+      later,
+      ids('e'),
+    );
+    expect(saved).toMatchObject({ status: 'saved' });
+    const [recovery] = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
+    expect(recovery?.periodLabel).toBe('2026-27, fino a marzo');
+    // Its undo puts the recovery back with the stay: nothing is left without its period.
+    if (saved.status !== 'saved') throw new Error(saved.status);
+    expect(await undoBlockedBy(store, saved.operationId)).toEqual([]);
+  });
+
+  it('the undo of an exit that would join a closed part to the next one is blocked', async () => {
+    const store = await twoContracts(false);
+    const [stay] = (await loadAll(store, 'tenancy', TenancySchema)).records;
+    if (stay === undefined) throw new Error('no stay');
+    const saved = await endTenancy(store, { tenancyId: stay.id, ...exit }, 'p1', later, ids('e'));
+    if (saved.status !== 'saved') throw new Error(saved.status);
+    expect((await closePeriod(store, PART_ONE, 'p1', later, ids('c'))).status).toBe('closed');
+    expect(await undoBlockedBy(store, saved.operationId)).toEqual([
+      'periodClose/chiusura-apt-2026-27, fino a marzo',
+    ]);
+  });
+
+  it('a stay saved with a move does the same, and refuses an unknown recovery', async () => {
+    const { store, stay } = await withRecovery();
+    const shorter = { ...stay, to: yearMonth('2027-03') };
+    expect(
+      await saveTenancy(
+        store,
+        { ...shorter, moves: [{ recoveryId: 'rec-9', periodLabel: '2026-27, fino a marzo' }] },
+        'p1',
+        later,
+        ids('s'),
+      ),
+    ).toMatchObject({ status: 'refused', reason: 'unknown-recovery' });
+    expect(
+      await saveTenancy(
+        store,
+        { ...shorter, moves: [{ recoveryId: 'rec-1', periodLabel: '2026-27, fino a marzo' }] },
+        'p1',
+        later,
+        ids('s'),
+      ),
+    ).toMatchObject({ status: 'saved' });
   });
 });

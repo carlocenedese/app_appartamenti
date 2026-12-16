@@ -38,7 +38,9 @@ Esempio: «Appartamento A», annualità da ottobre, un 3+2 fino a `03/2027` e un
 
 Robin guarda chi c'è nell'ultimo mese del vecchio contratto e nel primo del nuovo. Una presenza senza **Ultimo mese** finisce con il suo contratto: se l'inquilino resta con il nuovo contratto, scrivi l'**Ultimo mese** della sua presenza (`03/2027`) e aggiungilo di nuovo con **Aggiungi inquilino** dal primo mese del nuovo (`04/2027`); altrimenti Robin lo conta come uscito e divide l'annualità. In «Bollette» le due parti stanno anche insieme, sotto «Annualità 2026-27».
 
-Una presenza o un contratto che unirebbe o dividerebbe un periodo già chiuso, o con un recupero di spese, non si salva: riapri prima il periodo o sposta il recupero.
+Se tra i due contratti restano mesi senza contratto, stanno nel periodo unico; se l'annualità si divide, stanno nella parte prima (per esempio «fino a maggio» se il nuovo contratto comincia a giugno). Una parte di un solo mese si chiama, per esempio, «solo aprile».
+
+Una presenza, un contratto o un annullamento da Notifiche che cambierebbe i mesi di un periodo già chiuso, o con un recupero di spese, non si salva («Con questi mesi cambierebbe un periodo chiuso o con un recupero»). Un periodo chiuso che si allunga si può cambiare dopo averlo riaperto; uno che si dividerebbe in parti, o una parte chiusa che si unirebbe all'altra, no, nemmeno riaperto, perché la chiusura tiene il nome del suo periodo.
 
 ## Chiudere il conguaglio
 
