@@ -793,6 +793,7 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
       settlement: 'annuale',
     },
     busyRooms: ['camera 1'],
+    staying: [],
   };
 
   it('says nothing about renaming when no room has a tenant', () => {

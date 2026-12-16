@@ -36,7 +36,7 @@ Esempio: «Appartamento A», annualità da ottobre, un 3+2 fino a `03/2027` e un
 - Mario Rossi e Lucia Bianchi abitano lì a marzo e ad aprile: c'è un solo periodo, «Annualità 2026-27», da ottobre a settembre.
 - Lucia Bianchi esce a marzo: ci sono «Annualità 2026-27, fino a marzo» (da ottobre a marzo) e «Annualità 2026-27, da aprile» (da aprile a settembre). Ognuno si chiude per conto suo e ha il suo Excel; chiudere il primo non chiude il secondo.
 
-Robin guarda chi c'è nell'ultimo mese del vecchio contratto e nel primo del nuovo. Una presenza senza **Ultimo mese** finisce con il suo contratto: se l'inquilino resta con il nuovo contratto, scrivi l'**Ultimo mese** della sua presenza (`03/2027`) e aggiungilo di nuovo con **Aggiungi inquilino** dal primo mese del nuovo (`04/2027`); altrimenti Robin lo conta come uscito e divide l'annualità. In «Bollette» le due parti stanno anche insieme, sotto «Annualità 2026-27».
+Robin guarda chi c'è nell'ultimo mese del vecchio contratto e nel primo del nuovo. Una presenza senza **Ultimo mese** finisce con il suo contratto: chi resta lo spunti in **Chi resta** quando premi **Nuovo contratto** (sono già tutti spuntati), e Robin lo porta nel contratto nuovo da `04/2027`; chi non è spuntato Robin lo conta come uscito e divide l'annualità. In «Bollette» le due parti stanno anche insieme, sotto «Annualità 2026-27».
 
 Se tra i due contratti restano mesi senza contratto, stanno nel periodo unico; se l'annualità si divide, stanno nella parte prima (per esempio «fino a maggio» se il nuovo contratto comincia a giugno). Una parte di un solo mese si chiama, per esempio, «solo aprile».
 

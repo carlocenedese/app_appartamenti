@@ -32,6 +32,8 @@ import {
   saveTenant,
   saveTenantCard,
   contractPeriods,
+  renewContract,
+  stayingTenancies,
   settlementPeriods,
   undoOperation,
   writesBlocked,
@@ -41,6 +43,7 @@ import type {
   Cents,
   Contract,
   CreateApartmentResult,
+  RenewContractResult,
   Store,
   TenantCard,
   YearMonth,
@@ -447,6 +450,8 @@ export interface EditChoices extends NewApartmentChoices {
   contract?: Pick<Contract, 'id' | 'type' | 'start' | 'end' | 'settlement'>;
   /** Rooms with a stay: they stay, with their name. */
   busyRooms: string[];
+  /** R552 «Chi resta»: the stays present in the last month of `contract`, by name. */
+  staying: { tenancyId: string; name: string; room?: string }[];
 }
 
 const liveContracts = async (store: Store, apartmentId: string) =>
@@ -463,13 +468,20 @@ export async function editChoices(
     (x) => x.id === apartmentId,
   );
   if (a === undefined) return undefined;
-  const contract = (await liveContracts(store, apartmentId)).at(-1);
+  const contracts = await liveContracts(store, apartmentId);
+  const contract = contracts.at(-1);
   const rooms = a.rooms ?? Array.from({ length: a.posti }, (_, i) => `camera ${String(i + 1)}`);
-  const busy = new Set(
-    (await loadAll(store, 'tenancy', TenancySchema)).records
-      .filter((t) => t.apartmentId === apartmentId)
-      .map((t) => t.room),
-  );
+  const tenancies = (await loadAll(store, 'tenancy', TenancySchema)).records;
+  const busy = new Set(tenancies.filter((t) => t.apartmentId === apartmentId).map((t) => t.room));
+  const people = (await loadAll(store, 'tenant', TenantSchema)).records;
+  // In the order of the rooms, as the form lists them.
+  const staying = (contract === undefined ? [] : stayingTenancies(contract, contracts, tenancies))
+    .sort((x, y) => rooms.indexOf(x.room ?? '') - rooms.indexOf(y.room ?? ''))
+    .map((t) => ({
+      tenancyId: t.id,
+      name: people.find((p) => p.id === t.tenantId)?.name ?? 'Inquilino senza scheda',
+      ...(t.room === undefined ? {} : { room: t.room }),
+    }));
   return {
     ...(await newApartmentChoices(store)),
     apartment: {
@@ -495,6 +507,7 @@ export async function editChoices(
           },
         }),
     busyRooms: rooms.filter((r) => busy.has(r)),
+    staying,
   };
 }
 
@@ -635,38 +648,70 @@ const NOTHING = 'Niente da salvare: i dati sono già questi.';
  * «Nuovo contratto» (R549): a contract beside the others, which stay as they are, with the
  * settlement rule of the latest (the rule is the apartment's). One that shares a month with a
  * live contract is refused: two rents for one month (the core only warns, `contract-overlap`).
+ * R552: with «Chi resta» (`continuing`, stays of `EditChoices.staying`), each in the new contract
+ * with the same room and amounts, in the same operation (`renewContract` of the core).
  */
 export async function addContract(
   io: SettlementIo,
   apartmentId: string,
-  input: Pick<Contract, 'type' | 'start' | 'end'>,
+  input: Pick<Contract, 'type' | 'start' | 'end'> & { continuing?: string[] },
 ): Promise<ActionOutcome> {
-  const { profileId, clock, newId } = io;
-  const meta = { kind: 'contract.save', summary: 'Contratto aggiunto.', apartmentId };
-  return oneOperation(io, meta, async (store) => {
-    if (input.end < input.start) return no('L’ultimo mese viene prima del primo.');
+  const { store, profileId, clock, newId } = io;
+  let saved: RenewContractResult;
+  try {
+    if (await writesBlocked(store)) return { ok: false, text: CHECK };
+    if (input.end < input.start) no('L’ultimo mese viene prima del primo.');
     const contracts = await liveContracts(store, apartmentId);
     const latest = contracts.at(-1);
     if (latest === undefined) {
       return no('Questo appartamento non ha ancora un contratto: aggiungilo da «Modifica».');
     }
     overlap(contracts, input);
-    const saved = await saveContract(
+    const { type, start, end } = input;
+    saved = await renewContract(
       store,
-      { id: newId(), apartmentId, ...input, settlement: latest.settlement },
+      {
+        apartmentId,
+        contract: { type, start, end, settlement: latest.settlement },
+        continuing: input.continuing ?? [],
+      },
       profileId,
       clock,
       newId,
     );
-    if (saved.status === 'refused') {
-      return no(
+  } catch (error) {
+    if (error instanceof Refusal) return { ok: false, text: error.message };
+    return { ok: false, text: await failureText(store, error, true) };
+  }
+  if (saved.status === 'refused') {
+    return {
+      ok: false,
+      text:
         saved.reason === 'inconsistent-store'
           ? CHECK
-          : 'Controlla i mesi del contratto: Robin non può salvarlo.',
-      );
-    }
-    return 'Contratto aggiunto. Si annulla da Notifiche.';
-  });
+          : saved.reason === 'not-staying'
+            ? 'Chi resta è cambiato intanto: riapri «Nuovo contratto».'
+            : saved.reason === 'period-in-use'
+              ? 'periodLabels' in saved
+                ? periodInUseText(saved.periodLabels, saved.recordIds)
+                : PERIOD_OF_STAYS
+              : saved.reason === 'beds-conflict'
+                ? `I posti${saved.month === undefined ? '' : ` da ${monthName(saved.month)}`} non bastano per chi resta.`
+                : 'Controlla i mesi del contratto: Robin non può salvarlo.',
+    };
+  }
+  const n = saved.tenancyIds.length;
+  const staying =
+    n === 0
+      ? ''
+      : n === 1
+        ? ', con 1 inquilino che resta'
+        : `, con ${String(n)} inquilini che restano`;
+  return {
+    ok: true,
+    text: `Contratto aggiunto${staying}. Si annulla da Notifiche.`,
+    undo: [saved.operationId],
+  };
 }
 
 /** «Aggiungi inquilino» (plan 69): one person into one room, from a month of a contract. */

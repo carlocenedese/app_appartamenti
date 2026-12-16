@@ -493,6 +493,25 @@ describe('tenantsView', () => {
     expect(marked(['n2', 'n3'])).toEqual(['t1', 't2']);
   });
 
+  it('who stays into a new contract (R552) is not leaving; who does not, is', () => {
+    const old = contract({ end: '2027-03', tenancyIds: ['n1', 'n3'] });
+    const renewed = contract({ id: 'c2', start: '2027-04', end: '2031-03', tenancyIds: ['n2'] });
+    const { rows } = make({
+      tenancies: [
+        stay('n1', 't1', '2025-10', { to: '2027-03' }),
+        stay('n2', 't1', '2027-04'),
+        stay('n3', 't2', '2025-10', { room: 'camera 2' }),
+      ],
+      contracts: [old, renewed],
+      payments: [pay('p1', 't1', 80000), pay('p2', 't2', 80000)],
+      today: '2027-05-10',
+    });
+    expect(rows.map((r) => [r.tenantId, r.situation, r.deposit.state])).toEqual([
+      ['t1', 'normale', 'versata'],
+      ['t2', 'uscito', 'da-restituire'],
+    ]);
+  });
+
   it('reads only this apartment and live records', () => {
     const { rows } = make({
       tenancies: [

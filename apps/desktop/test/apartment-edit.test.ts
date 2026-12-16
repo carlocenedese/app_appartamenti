@@ -664,12 +664,146 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
     expect(add).not.toHaveBeenCalled();
     last.value = '03/2035';
     save();
+    // R552: «Chi resta», Persona uno ticked; untouched, she goes into the new contract.
+    const chi = [...outlet.querySelectorAll('legend')].find((l) => l.textContent === 'Chi resta');
+    const boxes = [...(chi?.parentElement?.querySelectorAll('input') ?? [])];
+    expect(boxes.map((b) => [b.parentElement?.textContent, b.checked])).toEqual([
+      ['Persona uno · camera 1', true],
+    ]);
+    save();
     await vi.waitFor(() =>
-      expect(toast).toHaveBeenLastCalledWith('Contratto aggiunto. Si annulla da Notifiche.', [
-        expect.any(String),
-      ]),
+      expect(toast).toHaveBeenLastCalledWith(
+        'Contratto aggiunto, con 1 inquilino che resta. Si annulla da Notifiche.',
+        [expect.any(String)],
+      ),
     );
-    expect(add).toHaveBeenCalledWith(fourFour);
+    expect(add).toHaveBeenCalledWith({ ...fourFour, continuing: [choices.staying[0]?.tenancyId] });
+  });
+
+  it('«Chi resta» unticked sends nobody; no tenant, no «Chi resta» (R552)', async () => {
+    const { t, id } = await threeTwo();
+    const choices = await editChoices(t.store, id);
+    if (choices === undefined) throw new Error('no choices');
+    const add = vi.fn(() => Promise.resolve({ ok: true as const, text: 'Fatto.' }));
+    const outlet = document.createElement('div');
+    document.body.replaceChildren(outlet);
+    outlet.append(contractNewPanel(choices, { add, toast: vi.fn(), reload: vi.fn() }, vi.fn()));
+    const type = outlet.querySelector<HTMLSelectElement>('#altro-contratto');
+    const last = outlet.querySelector<HTMLInputElement>('#altro-contratto-fine');
+    if (type === null || last === null) throw new Error('no fields');
+    type.value = '4+4';
+    last.value = '03/2035';
+    const box = outlet.querySelector<HTMLInputElement>('.field-check input');
+    if (box === null) throw new Error('no box');
+    box.checked = false;
+    [...outlet.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Aggiungi contratto')
+      ?.click();
+    await vi.waitFor(() => expect(add).toHaveBeenCalledWith({ ...fourFour, continuing: [] }));
+    outlet.replaceChildren(
+      contractNewPanel(
+        { ...choices, staying: [] },
+        { add, toast: vi.fn(), reload: vi.fn() },
+        vi.fn(),
+      ),
+    );
+    expect(outlet.textContent).not.toContain('Chi resta');
+  });
+
+  it('who stays goes into the new contract: one lease year, one «Annulla» (R552)', async () => {
+    const { t, id } = await threeTwo();
+    // A second tenant in camera 2, there at the end too.
+    expect(
+      (
+        await addTenant(io(t), id, {
+          room: 'camera 2',
+          who: { name: 'Persona due' },
+          from: month('2026-01'),
+          rent: euro(35000),
+          forfait: euro(2000),
+        })
+      ).ok,
+    ).toBe(true);
+    const before = (await loadAll(t.store, 'tenancy', TenancySchema)).records;
+    const staying = (await editChoices(t.store, id))?.staying ?? [];
+    expect(staying.map((s) => [s.name, s.room])).toEqual([
+      ['Persona uno', 'camera 1'],
+      ['Persona due', 'camera 2'],
+    ]);
+    const all = staying.map((s) => s.tenancyId);
+    const out = await addContract(io(t), id, { ...fourFour, continuing: all });
+    expect(out).toEqual({
+      ok: true,
+      text: 'Contratto aggiunto, con 2 inquilini che restano. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
+    });
+    const tenancies = (await loadAll(t.store, 'tenancy', TenancySchema)).records;
+    const fresh = tenancies.filter((x) => x.from === '2027-04');
+    expect(fresh.map((x) => [x.room, x.monthlyRent, x.monthlyForfait, x.to])).toEqual([
+      ['camera 1', 40000, 0, undefined],
+      ['camera 2', 35000, 2000, undefined],
+    ]);
+    const contracts = await contractOf(t, id);
+    expect(contracts.find((c) => c.type === '4+4')?.tenancyIds).toEqual(fresh.map((x) => x.id));
+    expect(
+      periodsOf(contracts, { month: 10, day: 1 }, tenancies).filter((p) =>
+        p.label.startsWith('2026-27'),
+      ),
+    ).toEqual([{ label: '2026-27', from: '2026-10', to: '2027-09', settlement: 'annuale' }]);
+    const whole = await loadSettlementData(t.store, {
+      apartmentId: id,
+      today: '2026-12-16' as ISODate,
+      periodLabel: '2026-27',
+    });
+    expect(whole.status).toBe('loaded');
+    // One «Annulla» takes back the contract and the stays.
+    const back = await undoAll(
+      (op) => undoAutomatic(t.store, op, io(t)),
+      out.ok ? (out.undo ?? []) : [],
+    );
+    expect(back.wrote).toBe(true);
+    expect(await contractOf(t, id)).toHaveLength(1);
+    const again = (await loadAll(t.store, 'tenancy', TenancySchema)).records;
+    expect(again.map(({ id: i, to }) => [i, to])).toEqual(before.map(({ id: i, to }) => [i, to]));
+  });
+
+  it('one who does not stay splits the lease year (R552)', async () => {
+    const { t, id } = await threeTwo();
+    await addTenant(io(t), id, {
+      room: 'camera 2',
+      who: { name: 'Persona due' },
+      from: month('2026-01'),
+      rent: euro(35000),
+      forfait: euro(2000),
+    });
+    const [first] = (await editChoices(t.store, id))?.staying ?? [];
+    const out = await addContract(io(t), id, { ...fourFour, continuing: [first?.tenancyId ?? ''] });
+    expect(out).toMatchObject({
+      ok: true,
+      text: 'Contratto aggiunto, con 1 inquilino che resta. Si annulla da Notifiche.',
+    });
+    const periods = periodsOf(
+      await contractOf(t, id),
+      { month: 10, day: 1 },
+      (await loadAll(t.store, 'tenancy', TenancySchema)).records,
+    );
+    expect(periods.filter((p) => p.label.startsWith('2026-27')).map((p) => p.label)).toEqual([
+      '2026-27, fino a marzo',
+      '2026-27, da aprile',
+    ]);
+    // A stay that is not there at the end is refused, nothing written.
+    expect(
+      await addContract(io(t), id, {
+        ...fourFour,
+        start: month('2035-04'),
+        end: month('2036-03'),
+        continuing: ['nessuno'],
+      }),
+    ).toEqual({
+      ok: false,
+      text: 'Chi resta è cambiato intanto: riapri «Nuovo contratto».',
+    });
+    expect(await contractOf(t, id)).toHaveLength(2);
   });
 
   it('sends an apartment without a contract to «Modifica»', async () => {
