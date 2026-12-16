@@ -1172,7 +1172,9 @@ describe('loadSettlementData', () => {
     expect(rowOf(view, 't1').settle).toBeUndefined();
   });
 
-  it('R554: who stays across months without a contract does not leave with the deposit', async () => {
+  it('R554 guard: who stays across months without a contract does not leave with the deposit', async () => {
+    // The view reads only the end of the last stay: it never told the gap apart, it must not start.
+
     // Uno's contract ends in September 2026 and a new one starts in December: Uno stays.
     const contract = (id: string, start: string, end: string) =>
       put('contract', { id, apartmentId: 'a1', type: '1+1', start, end, settlement: 'annuale' });
