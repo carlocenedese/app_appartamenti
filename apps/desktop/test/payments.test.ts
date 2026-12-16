@@ -372,7 +372,7 @@ describe('the panels (plan 66)', () => {
       'Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte.',
     );
     expect(infoText(panel, 'Informazioni su Registra un pagamento')).toBe(
-      'Un affitto che gli estratti conto non mostrano. In un mese di un conguaglio chiuso conta nel supplementare.',
+      'Un affitto o una caparra che gli estratti conto non mostrano. In un mese di un conguaglio chiuso conta nel supplementare.',
     );
     // Without a folder: nothing to open.
     renderTenant(outlet, { kind: 'ready', page: page.page });

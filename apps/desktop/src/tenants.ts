@@ -275,12 +275,19 @@ function table(view: TenantsView, period: string, apartmentId: string): HTMLElem
   // Review M12: the mark beside the name is explained on its own column.
   const nameHead = legendHeader('Inquilino', 'tenants-name-legend', legendOf([PAGE_TODO]));
   nameHead.classList.remove('state');
+  // Left-aligned as its cells, which hold the amount (review R548).
+  const depositHead = legendHeader(
+    'Caparra',
+    'tenants-deposit-legend',
+    legendOf([DEPOSIT_PAPERS, PAID]),
+  );
+  depositHead.classList.remove('state');
   head.append(
     nameHead,
     legendHeader('Situazione', 'tenants-legend', legendOf(Object.values(SITUATIONS))),
     th('Presenza'),
     th('Affitto + forfait', 'num'),
-    legendHeader('Caparra', 'tenants-deposit-legend', legendOf([DEPOSIT_PAPERS, PAID])),
+    depositHead,
     legendHeader('Documenti', 'tenants-documents-legend', [
       ...legendOf(Object.values(DOCUMENT_SIGNS)),
       // Not a sign: what changes for these two (spec §31).

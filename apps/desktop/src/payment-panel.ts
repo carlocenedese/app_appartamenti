@@ -158,7 +158,7 @@ export function newPaymentPanel(
     intro:
       'Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte.',
     about: [
-      'Un affitto che gli estratti conto non mostrano. In un mese di un conguaglio chiuso conta nel supplementare.',
+      'Un affitto o una caparra che gli estratti conto non mostrano. In un mese di un conguaglio chiuso conta nel supplementare.',
     ],
     fields: [what.wrap, ...who.wraps, date.wrap, amount.wrap, noteField.wrap],
     submit: 'Registra il pagamento',

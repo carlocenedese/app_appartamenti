@@ -258,11 +258,12 @@ export async function loadRentData(
       today: isoDate(input.today),
       ...records,
       // Only here: the Home reads the records of every apartment and needs no folder (review M7).
+      // A folder record that cannot be read leaves the outlined sign, never the tab (review R548).
       documents: await stayDocuments(
         store,
         apartment,
         records.tenancies.filter((t) => t.apartmentId === apartment.id),
-      ),
+      ).catch(() => undefined),
     });
     return { status: 'loaded', grid };
   } catch (error) {
