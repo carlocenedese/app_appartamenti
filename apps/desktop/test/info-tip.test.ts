@@ -38,6 +38,19 @@ describe('infoTip', () => {
     expect(info.querySelector('.icon-info')?.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('shows another sign in place of the «i», hidden from screen readers (R543)', () => {
+    const sign = document.createElement('span');
+    sign.className = 'sign sign-todo';
+    const host = infoTip('Da verificare', 'perche', ['Un motivo.'], 'left', sign);
+    document.body.append(host);
+    const { info, tip } = parts(host);
+    expect(info.getAttribute('aria-label')).toBe('Da verificare');
+    expect(info.querySelector('.icon-info')).toBeNull();
+    expect(info.firstElementChild).toBe(sign);
+    expect(sign.getAttribute('aria-hidden')).toBe('true');
+    expect(tip.textContent).toBe('Un motivo.');
+  });
+
   it('opens under the «i», inside the window, on hover and on focus, and follows a scroll', () => {
     const host = infoTip('Informazioni su Prova', 'prova-info', ['Testo.']);
     document.body.append(host);

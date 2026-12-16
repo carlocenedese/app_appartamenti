@@ -488,3 +488,8 @@
 .shell .apartment-facts dd.card-cash .amount.negative {
   color: var(--stato-in-ritardo-testo);
 }
+/* A state sign that tells why, in place of the «i» (R543): where the sign alone would be. */
+td > .legend-host:only-child,
+.status > .legend-host {
+  margin-left: 0;
+}

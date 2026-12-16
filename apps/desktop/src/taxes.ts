@@ -124,8 +124,7 @@ const REASONS: Record<TaxReason, string> = {
   'assumed-payment': 'un pagamento è solo presunto: manca l’estratto che lo conferma',
   'stale-assignment': 'un pagamento assegnato a questa voce non è più valido',
   'unassigned-tax-movement': 'un’uscita «Tasse» dell’anno non è assegnata a una voce',
-  'no-expected-source':
-    'in Scadenze e pagamenti non c’è una voce per l’anno scelto, o ce n’è una senza anno',
+  'no-expected-source': 'nessuna scadenza con questo anno in Scadenze e pagamenti',
   'expected-amount-missing': 'una voce di Scadenze e pagamenti non ha l’importo',
   'payable-paid-outside': 'una scadenza risulta pagata con un movimento assegnato altrove',
   'payable-and-payment':
@@ -136,14 +135,20 @@ const REASONS: Record<TaxReason, string> = {
 /** A difference with its sign: «+ € 67,00», «- € 63,00», «€ 0,00». */
 export const signed = (amount: Cents): string => `${amount > 0 ? '+ ' : ''}${formatEuro(amount)}`;
 
-/** Under the name of a voce: why it is to verify, and what the core gives beside the columns. */
+/** By the state sign of a voce, on hover and on focus (R543): why it is to verify, and its note. */
+export function stateReasons(row: TaxLine): string[] {
+  return [
+    ...row.reasons.map((r) => REASONS[r]),
+    ...(row.note === undefined ? [] : [`Nota: ${row.note}`]),
+  ];
+}
+
+/** Under the name of a voce: only what the core gives with an amount (R543). */
 export function lineDetail(row: TaxLine): string[] {
   const lines: string[] = [];
-  if (row.reasons.length > 0) lines.push(row.reasons.map((r) => REASONS[r]).join('; '));
   if (row.annualDifference !== undefined) {
     lines.push(`F24 dell’anno rispetto al totale annuo atteso: ${signed(row.annualDifference)}`);
   }
-  if (row.note !== undefined) lines.push(`nota della conferma: ${row.note}`);
   if (row.proposals.length > 0) {
     lines.push(
       `stima proposta dai contratti, da confermare: ${row.proposals
@@ -729,7 +734,15 @@ function rowOf(
       : el('span', row.difference < 0 ? 'amount negative' : 'amount', signed(row.difference)),
   );
   const state = el('td', 'state');
-  state.append(signOf(STATES[row.state]));
+  const why = stateReasons(row);
+  if (why.length === 0) state.append(signOf(STATES[row.state]));
+  else {
+    // The sign is the button: named by the state, described by why (R543).
+    const [kind, word] = STATES[row.state];
+    state.append(
+      infoTip(word, `taxes-why-${row.voce}`, why, 'left', el('span', `sign sign-${kind}`)),
+    );
+  }
   const action = el('td', 'action');
   const edit = el('button', 'btn-link row-action', 'Stima');
   edit.type = 'button';

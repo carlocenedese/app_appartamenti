@@ -50,7 +50,7 @@ Quando serve: hai le rate dell'IMU di un appartamento per un anno, come le leggi
 2. Scegli l'«Appartamento» e scrivi l'«Anno».
 3. Se un F24 paga l'IMU di più appartamenti, scegli «Pagato con» lo stesso F24 dell'altro appartamento: avranno le stesse rate.
 4. Per ogni rata scrivi «importo atteso» e «scadenza». Con «Aggiungi una rata» e «Togli l’ultima rata» cambi il numero di rate.
-5. Se conosci solo il totale, scrivi il «Totale dell’anno»: Robin non lo divide tra le rate.
+5. Se conosci solo il totale, scrivi il «Totale dell’anno»: Robin non lo divide tra le rate (la «i» accanto al campo dice quando lo confronta con gli F24).
 6. Premi «Salva». Se un appartamento entra in un F24 la cui rata è già pagata, Robin lo dice prima, riga per riga: l'importo atteso passa da un valore a un altro, la rata può tornare «da riconciliare» e il saldo tra conti cambia. Per scrivere premi «Salva lo stesso»; se cambi un campo, Robin avvisa di nuovo.
 
 Cosa succede dopo: le rate compaiono tra le scadenze come «IMU · rata 1/2 2026». «Togli l’IMU dell’anno» la toglie. Si annulla da «Notifiche»; anche l'ingresso in un F24 con la rata già pagata, se l'F24 era sulla rata prima.
@@ -79,7 +79,7 @@ In alto scegli l'«Anno». Se i contribuenti sono più d'uno, scegli il «Contri
 
 La tabella ha una riga per voce: «Cedolare secca», «IMU», «Imposta di registro e proroghe», «TARI», «Condominio, quota proprietario». Le colonne sono «Voce», «Stima di inizio anno», «Pagato finora», «Ancora previsto», «Differenza» e «Stato». La differenza si legge così: pagato più ancora previsto, meno la stima. Sotto le righe c'è la riga **Totale**: somma, colonna per colonna, le voci che hanno un importo. Se per qualche voce un importo manca, sotto la cifra Robin scrive «manca 1 importo» oppure «mancano 3 importi»; se non ce n'è nessuno, la cella ha «—». La «Differenza» del Totale è la somma delle differenze delle righe che ce l'hanno. Il pagato viene dall'estratto conto e da quello che hai segnato pagato a mano; l'ancora previsto da «Scadenze e pagamenti». Sotto la stima di ogni riga Robin dice da dove viene: «stima tua», «copiata dal 2025» (presa con «Copia») oppure «in parte copiata dal 2025» se solo alcuni appartamenti vengono dall'anno prima. Un limite: se scrivi a mano una stima uguale a quella dell'anno prima, resta «stima tua» anche dopo «Copia», perché Robin non riscrive una cifra che non cambia.
 
-Gli stati sono «In linea», «Discrepanza», «Differenza confermata» e «Da verificare». Sotto il nome di una voce «Da verificare» Robin scrive perché non può confrontarla (per esempio «manca la stima di inizio anno di almeno un appartamento»).
+Gli stati sono «In linea», «Discrepanza», «Differenza confermata» e «Da verificare». Per sapere perché Robin non può confrontare una voce «Da verificare», passa il mouse sul suo segno nella colonna «Stato», o arrivaci con Tab: compare un motivo per riga (per esempio «manca la stima di inizio anno di almeno un appartamento»). Sullo stesso segno di una «Differenza confermata» leggi la nota («Nota: …»). Sotto il nome della voce restano solo le righe con un importo e «Cambia la nota».
 
 ### Scrivere la stima di inizio anno
 

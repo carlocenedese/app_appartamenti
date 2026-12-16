@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaxReason } from '@bollette/core';
-import { assignedText, discrepancyText, lineDetail, renderTaxes, signed } from '../src/taxes';
+import {
+  assignedText,
+  discrepancyText,
+  lineDetail,
+  renderTaxes,
+  signed,
+  stateReasons,
+} from '../src/taxes';
+import { infoText } from './helpers/info';
 import type { TaxActions, TaxesState } from '../src/taxes';
 import type { TaxDebit, TaxLine, TaxpayerView } from '../src/taxes-data';
 import { infoText } from './helpers/info';
@@ -128,7 +136,7 @@ const cells = () =>
   [...outlet.querySelectorAll('tbody tr')].map((tr) =>
     [...tr.children].map((td) =>
       td.classList.contains('state')
-        ? (td.querySelector('[role=img]')?.getAttribute('aria-label') ?? '')
+        ? (td.querySelector('[role=img], button')?.getAttribute('aria-label') ?? '')
         : td.classList.contains('voce')
           ? (td.querySelector('.list-title-plain')?.textContent ?? '')
           : td.textContent,
@@ -171,12 +179,17 @@ describe('«Tasse e stime» (plan 49)', () => {
       'payable-and-payment',
       'owner-share-to-check',
     ];
-    const said = reasons.map((r) => lineDetail(line({ reasons: [r] }))[0] ?? '');
+    const said = reasons.map((r) => stateReasons(line({ reasons: [r] }))[0] ?? '');
+    // R543: the reasons are no longer under the name of the voce.
+    expect(reasons.every((r) => lineDetail(line({ reasons: [r] })).length === 0)).toBe(true);
     expect(new Set(said).size).toBe(reasons.length);
     expect(said.every((text) => text.length > 10 && !text.includes('undefined'))).toBe(true);
-    // Several reasons on a row: all of them, in the order of the core.
+    // Several reasons on a row: all of them, one per line, in the order of the core.
+    expect(stateReasons(ELENA.rows[0] as TaxLine)).toEqual([
+      'manca la stima di inizio anno di almeno un appartamento',
+      'nessuna scadenza con questo anno in Scadenze e pagamenti',
+    ]);
     expect(lineDetail(ELENA.rows[0] as TaxLine)).toEqual([
-      'manca la stima di inizio anno di almeno un appartamento; in Scadenze e pagamenti non c’è una voce per l’anno scelto, o ce n’è una senza anno',
       // What the contracts suggest: beside, never in the column of the estimate.
       'stima proposta dai contratti, da confermare: Via dei Tigli 4 € 2.160,00, Corte degli Olmi 2 € 1.440,00',
     ]);
@@ -192,10 +205,9 @@ describe('«Tasse e stime» (plan 49)', () => {
     );
     // Section 42, 4 December 2026: decided, never «not decided yet».
     expect(said[12]).toBe('l’importo della quota del proprietario resta sempre da verificare');
-    // A confirmed difference shows its note (plan 84, #55).
-    expect(lineDetail(ELENA.rows[3] as TaxLine)).toEqual([
-      'nota della conferma: Arrotondamento della TARI',
-    ]);
+    // A confirmed difference shows its note (plan 84, #55), by its state since R543.
+    expect(stateReasons(ELENA.rows[3] as TaxLine)).toEqual(['Nota: Arrotondamento della TARI']);
+    expect(lineDetail(ELENA.rows[3] as TaxLine)).toEqual([]);
   });
 
   it('says what a discrepancy is, above or under the estimate', () => {
@@ -304,18 +316,31 @@ describe('«Tasse e stime» (plan 49)', () => {
       ],
     ]);
     // One shape for each meaning: other than expected is the half circle, not the triangle.
-    expect([...outlet.querySelectorAll('tbody .state [role=img]')].map((s) => s.className)).toEqual(
-      [
-        'sign sign-todo',
-        'sign sign-ok',
-        'sign sign-partial',
-        'sign sign-ok-soft',
-        'sign sign-todo',
-      ],
-    );
+    expect([...outlet.querySelectorAll('tbody .state .sign')].map((s) => s.className)).toEqual([
+      'sign sign-todo',
+      'sign sign-ok',
+      'sign sign-partial',
+      'sign sign-ok-soft',
+      'sign sign-todo',
+    ]);
     expect(outlet.querySelector('.taxes-who .muted')?.textContent).toBe(
       'Corte degli Olmi 2 e Via dei Tigli 4',
     );
+    // R543: why a voce is to verify is told by its state sign, a button named by the state,
+    // on hover and on focus; under the name stay only amounts and actions.
+    const first = outlet.querySelector<HTMLElement>('tbody tr') ?? outlet;
+    const why = first.querySelector<HTMLButtonElement>('.state button.info-button');
+    expect(why?.getAttribute('aria-label')).toBe('Da verificare');
+    expect(why?.querySelector('.sign-todo')?.getAttribute('aria-hidden')).toBe('true');
+    expect(why?.querySelector('.sign-todo')?.getAttribute('title')).toBeNull();
+    expect(infoText(first, 'Da verificare')).toBe(
+      'manca la stima di inizio anno di almeno un appartamento\nnessuna scadenza con questo anno in Scadenze e pagamenti',
+    );
+    expect([...first.querySelectorAll('.voce .list-detail')].map((d) => d.textContent)).toEqual([
+      'stima proposta dai contratti, da confermare: Via dei Tigli 4 € 2.160,00, Corte degli Olmi 2 € 1.440,00',
+    ]);
+    // A state with nothing to explain stays a plain sign.
+    expect(outlet.querySelectorAll('tbody tr')[1]?.querySelector('.state button')).toBeNull();
     // Only the discrepancy still open is a warning: the confirmed one is not.
     expect(notices()).toEqual([discrepancyText(ELENA.rows[2] as TaxLine)]);
     // Nothing the core does not give.
