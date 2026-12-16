@@ -3,6 +3,7 @@ import type { Cents, ISODate } from '@bollette/core';
 import { payableSign, payableTitle, paymentText, renderPayables } from '../src/payables';
 import type { PayableActions, PayablesState } from '../src/payables';
 import type { F24View, ImuYearView, PayableRow } from '../src/payables-data';
+import { infoText } from './helpers/info';
 
 // Dates and amounts as plain strings and numbers: the brands are of the core.
 const row = (over: Record<string, unknown>): PayableRow =>
@@ -297,7 +298,12 @@ describe('renderPayables', () => {
     expect(
       [...(rows[3]?.querySelectorAll('.dash') ?? [])].map((d) => d.getAttribute('aria-label')),
     ).toEqual(['Senza importo']);
-    expect(texts('.page-note')[0]).toMatch(/^Robin non compila l'F24/);
+    // The page says how it works in the «i» of its title (R542): no notes on the page.
+    expect(texts('.page-note')).toEqual([]);
+    expect(infoText(outlet, 'Informazioni su Scadenze e pagamenti')).toBe(
+      "Imposte, rate e altre voci dei proprietari, per tutti gli appartamenti. Una voce risulta pagata quando il suo addebito è abbinato nell’estratto conto, o quando è segnata pagata a mano.\nRobin non compila l'F24: tiene traccia delle scadenze e cerca il pagamento negli estratti conto. Se non lo trova, la voce resta in ritardo qui e sulla Home.",
+    );
+    expect(outlet.querySelector('.page-head p')).toBeNull();
   });
 
   it('shows what was paid, the latest first, and everything', () => {
@@ -550,6 +556,17 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     renderPayables(outlet, ready(ROWS, { actions }));
     add()?.click();
     expect(panelTitle()).toBe('Aggiungi voce');
+    // The introduction is in the «i» beside the title (R542); Escape on it closes only the tooltip.
+    const panel = outlet.querySelector<HTMLElement>('.payable-panel');
+    expect(panel?.querySelector('.settle-head .title-info h2 + .legend-host')).not.toBeNull();
+    expect(panel?.querySelector(':scope > .field-help')).toBeNull();
+    expect(infoText(panel ?? outlet, 'Informazioni su Aggiungi voce')).toBe(
+      'Una voce scritta a mano: registro, bollo, cedolare, F24 o altro. Condominio e TARI arrivano dai loro documenti; l’IMU si inserisce con «IMU dell’anno».',
+    );
+    panel
+      ?.querySelector('.info-button')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(outlet.querySelector('.payable-panel')).not.toBeNull();
     expect([...outlet.querySelectorAll('.payable-panel label')].map((l) => l.textContent)).toEqual([
       'Appartamento *',
       'Tipo *',
@@ -733,9 +750,16 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     renderPayables(outlet, ready(ROWS, { actions }));
     rowOf('Imposta di registro').querySelector<HTMLButtonElement>('.row-action')?.click();
     expect(panelTitle()).toBe('Segna pagata · Imposta di registro');
+    // What it acts on stays in sight; how it works is in the «i» (R542).
     expect(outlet.querySelector('.payable-panel .field-help')?.textContent).toMatch(
-      /^Vicolo del Pozzo 7\./,
+      /^Vicolo del Pozzo 7\.$/,
     );
+    expect(
+      infoText(
+        outlet.querySelector('.payable-panel') ?? outlet,
+        'Informazioni su Segna pagata · Imposta di registro',
+      ),
+    ).toBe('Va nel registro delle modifiche: si annulla da Notifiche.');
     expect(input('voce-data').value).toBe('24/11/2026');
     type('voce-data', '25/11/2026');
     await submit();

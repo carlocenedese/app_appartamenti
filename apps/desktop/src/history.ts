@@ -24,6 +24,7 @@ import type { PeriodChoice, SettlementData, SettlementView } from './settlement-
 import { routeHash } from './shell';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
+import { tabInfo, withInfo } from './info-tip';
 import { button, day, el, monthName } from './view-util';
 
 /** `view` absent: the core cannot compute that period now. */
@@ -523,15 +524,13 @@ function pastSection(past: readonly PastRow[] = []): HTMLElement[] {
   table.append(el('caption', 'visually-hidden', 'Annualità importate'), thead, body);
   const wrap = el('div', 'table-wrap');
   wrap.append(table);
-  const note = el('p', 'page-note');
-  const glyph = el('span', 'icon icon-info');
-  glyph.setAttribute('aria-hidden', 'true');
-  note.append(
-    glyph,
-    'Importate dai vecchi Excel: chiuse e in sola lettura, non entrano in nessun conguaglio né calcolo. Le somme sono quelle delle colonne del file, solo delle righe che le hanno.',
-  );
   const section = el('section', 'past-annualita');
-  section.append(el('h2', '', 'Annualità importate'), wrap, note);
+  section.append(
+    withInfo(el('h2', '', 'Annualità importate'), 'past-info', [
+      'Importate dai vecchi Excel: chiuse e in sola lettura, non entrano in nessun conguaglio né calcolo. Le somme sono quelle delle colonne del file, solo delle righe che le hanno.',
+    ]),
+    wrap,
+  );
   return [section];
 }
 
@@ -739,34 +738,36 @@ function compare(rows: readonly HistoryRow[], past: readonly PastRow[] = []): HT
   const filters = el('div', 'bills-filters');
   filters.append(pick(0), pick(1));
   draw();
-  const note = el('p', 'page-note');
-  const glyph = el('span', 'icon icon-info');
-  glyph.setAttribute('aria-hidden', 'true');
-  note.append(
-    glyph,
-    'Nessuna differenza calcolata: le due colonne si leggono una accanto all’altra.',
-  );
-  if (past.length > 0) {
-    note.append(
-      ' Per le annualità importate le tipologie sono la somma della colonna Importo del file, solo delle righe che la hanno.',
-    );
-  }
   const section = el('section', 'history-compare');
-  section.append(el('h2', '', 'Confronta due annualità'), filters, wrap, note);
+  section.append(
+    withInfo(el('h2', '', 'Confronta due annualità'), 'compare-info', [
+      `Nessuna differenza calcolata: le due colonne si leggono una accanto all’altra.${
+        past.length > 0
+          ? ' Per le annualità importate le tipologie sono la somma della colonna Importo del file, solo delle righe che la hanno.'
+          : ''
+      }`,
+    ]),
+    filters,
+    wrap,
+  );
   return [section];
 }
 
-/** Plan 95: the button «Importa annualità conclusa» and the place of its panel. */
-function importBar(state: PastPart): HTMLElement[] {
+/**
+ * Plan 95: the button «Importa annualità conclusa» and the place of its panel; first in the row,
+ * the «i» of the tab (R542) when there is one.
+ */
+function importBar(state: PastPart, info?: HTMLElement): HTMLElement[] {
+  const bar = el('div', 'review-actions');
+  if (info !== undefined) bar.append(info);
   const { importPast } = state;
-  if (importPast === undefined) return [];
+  if (importPast === undefined) return info === undefined ? [] : [bar];
   const slot = el('div', 'payables-slot');
   const open = el('button', 'btn btn-outline', 'Importa annualità conclusa');
   open.type = 'button';
   open.addEventListener('click', () => {
     if (slot.childElementCount === 0) importPast(slot, open);
   });
-  const bar = el('div', 'review-actions');
   bar.append(open);
   return [bar, slot];
 }
@@ -808,17 +809,12 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
     );
     return;
   }
-  const note = el('p', 'page-note');
-  const glyph = el('span', 'icon icon-info');
-  glyph.setAttribute('aria-hidden', 'true');
-  note.append(
-    glyph,
+  const info = tabInfo('Storico', 'history-info', [
     'Gli importi sono quelli della scheda Conguaglio. La cedolare è ripartita: gli affitti incassati del periodo, senza forfait, per l’aliquota del contratto; solo a periodo finito. Le spese della proprietà per annualità non ci sono ancora.',
-  );
+  ]);
   outlet.replaceChildren(
-    ...importBar(state),
+    ...importBar(state, info),
     table(state.apartmentId, state.rows, state.bills, state),
-    note,
     ...compare(state.rows, state.past),
     ...outside(state.outOfPeriods, state),
     ...pastSection(state.past),

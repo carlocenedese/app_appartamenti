@@ -13,6 +13,7 @@ import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { amountField, dateField, formPanel, selectField } from './payables';
 import type { ActionOutcome } from './settlement-data';
+import { withInfo } from './info-tip';
 import { button, day, el } from './view-util';
 
 export interface BalanceActions {
@@ -146,8 +147,12 @@ function repayPanel(state: Ready, onClose: () => void): HTMLElement {
   const on = dateField('restituzione-data', 'Data', day(state.today), state.today);
   return formPanel({
     title: 'Registra restituzione',
+    // Only the warning against counting it twice stays in sight (R542).
     intro:
-      'Per una restituzione che non passa da un estratto conto: dal conto di chi deve riduce subito il saldo. Un giroconto letto da un estratto si conferma in Da rivedere: registrato anche qui conterebbe due volte. Va nel registro delle modifiche: si annulla da Notifiche.',
+      'Un giroconto letto da un estratto si conferma in Da rivedere: registrato anche qui conterebbe due volte.',
+    about: [
+      'Per una restituzione che non passa da un estratto conto: dal conto di chi deve riduce subito il saldo. Va nel registro delle modifiche: si annulla da Notifiche.',
+    ],
     fields: [from.wrap, to.wrap, amount.wrap, on.wrap],
     submit: 'Registra restituzione',
     run: () => {
@@ -177,12 +182,10 @@ export function renderBalances(outlet: HTMLElement, state: BalancesState): void 
   const heading = el('h1', '', 'Saldo tra conti');
   heading.tabIndex = -1;
   text.append(
-    heading,
-    el(
-      'p',
-      'muted',
+    withInfo(heading, 'saldo-info', [
       'Quando un conto paga una spesa di un altro appartamento, qui vedi quanto deve tornare e da quali voci nasce.',
-    ),
+      'Il saldo conta le spese abbinate o riconosciute negli estratti conto, i giroconti registrati come restituzione (confermati in Da rivedere, o riconosciuti poi da Robin) e le restituzioni registrate qui.',
+    ]),
   );
   head.append(text);
 
@@ -225,14 +228,6 @@ export function renderBalances(outlet: HTMLElement, state: BalancesState): void 
     parts.push(el('p', 'muted', 'Servono almeno due appartamenti per avere un saldo tra conti.'));
   } else {
     parts.push(...state.cards.map((c) => cardOf(c, state.actions.open)));
-    const note = el('p', 'page-note');
-    const glyph = el('span', 'icon icon-info');
-    glyph.setAttribute('aria-hidden', 'true');
-    note.append(
-      glyph,
-      'Il saldo conta le spese abbinate o riconosciute negli estratti conto, i giroconti registrati come restituzione (confermati in Da rivedere, o riconosciuti poi da Robin) e le restituzioni registrate qui.',
-    );
-    parts.push(note);
   }
   outlet.replaceChildren(head, slot, ...parts);
   if (state.focusTitle === true) heading.focus();

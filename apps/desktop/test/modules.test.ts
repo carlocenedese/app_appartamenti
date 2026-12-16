@@ -24,6 +24,7 @@ import { TauriStore } from '../src/tauri-store';
 import { ensureTenantFolder } from '../src/tenant-folder-data';
 import { openTrialFolder } from '../src/trial-folder';
 import { MemoryFs } from './helpers/memory-fs';
+import { infoText } from './helpers/info';
 
 const FLAT = 'demo-1';
 const today = DEMO_TODAY as ISODate;
@@ -406,6 +407,12 @@ describe('renderModules', () => {
       focus: 'subentro',
     });
     expect(document.activeElement?.getAttribute('aria-label')).toContain('Subentro');
+    // Where the file goes is in the «i» of the tab, first on the page (R542).
+    expect(outlet.firstElementChild?.querySelector('.info-button')).not.toBeNull();
+    expect(infoText(outlet, 'Informazioni su Moduli')).toMatch(
+      /^Il file va nella cartella dell’inquilino, Contratti\/<annualità>\/Inquilini\/<nome>;/,
+    );
+    expect(outlet.querySelector('.page-note')).toBeNull();
   });
   it('does not open the second step over a panel closed meanwhile', async () => {
     let answer: (v: ModuleNeeds) => void = () => undefined;
@@ -448,6 +455,7 @@ describe('renderModules', () => {
     renderModules(outlet, { kind: 'ready', view: data.view, actions: {} as ModulesActions });
     expect(outlet.querySelector('button')).toBeNull();
     expect(outlet.textContent).toContain('almeno un inquilino');
+    expect(outlet.querySelector('.info-button')).toBeNull();
     expect(fieldLabel('canone_massimo')).toBe('Canone massimo');
   });
 });

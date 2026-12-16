@@ -211,6 +211,7 @@ import type { SettingsData } from './settings-data';
 import { renderAppearanceCard, watchTheme } from './theme';
 import { createToaster } from './toast';
 import type { Toast } from './toast';
+import { withInfo } from './info-tip';
 import { el } from './view-util';
 
 type Loaded = Extract<HomeData, { status: 'loaded' }>;
@@ -2512,12 +2513,9 @@ export async function showShellDemo(
     const head = el('header', 'page-head');
     const text = el('div', 'page-head-text');
     text.append(
-      heading,
-      el(
-        'p',
-        'muted',
+      withInfo(heading, 'movimenti-info', [
         'I movimenti che aspettano la tua conferma: finché non li confermi, non entrano nei dati.',
-      ),
+      ]),
     );
     head.append(text);
     const slot = el('div', 'payables-slot');

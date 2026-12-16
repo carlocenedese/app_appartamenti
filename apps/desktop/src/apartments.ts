@@ -9,7 +9,7 @@ import { apartmentPanel } from './apartment-new';
 import type { ApartmentNewActions } from './apartment-new';
 import { CASH_HINT, LEVEL_WORDS, cashAmount, failure, placeholder, sign } from './home';
 import type { HomeState } from './home';
-import { infoTip } from './info-tip';
+import { infoTip, withInfo } from './info-tip';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import { shownLabel } from './period-title';
@@ -264,12 +264,10 @@ export function renderApartments(outlet: HTMLElement, input: ApartmentsInput): v
   const head = el('header', 'page-head');
   const text = el('div', 'page-head-text');
   text.append(
-    el('h1', '', 'Appartamenti'),
-    el(
-      'p',
-      'muted',
+    withInfo(el('h1', '', 'Appartamenti'), 'appartamenti-info', [
       'Ogni appartamento ha il suo conto, le sue regole e il suo periodo di conguaglio.',
-    ),
+      'Per correggere un appartamento aprilo e premi «Modifica»; gli inquilini si aggiungono da «Inquilini».',
+    ]),
   );
   head.append(text);
 
@@ -348,12 +346,5 @@ export function renderApartments(outlet: HTMLElement, input: ApartmentsInput): v
   );
   drawList(input.view);
 
-  const note = el('p', 'page-note');
-  const glyph = el('span', 'icon icon-info');
-  glyph.setAttribute('aria-hidden', 'true');
-  note.append(
-    glyph,
-    'Per correggere un appartamento aprilo e premi «Modifica»; gli inquilini si aggiungono da «Inquilini».',
-  );
-  outlet.replaceChildren(head, slot, list, note);
+  outlet.replaceChildren(head, slot, list);
 }

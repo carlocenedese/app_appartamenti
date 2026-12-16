@@ -24,6 +24,7 @@ import { parseAmount, parseDate, screenDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
+import { withInfo } from './info-tip';
 import { day, el, list } from './view-util';
 
 /** The filters, kept by the frame over a redraw: a write reads the page again. */
@@ -332,7 +333,10 @@ export function selectField(
 /** The house panel: a title, «×», the fields, «Annulla» and the write. Esc closes it. */
 export function formPanel(input: {
   title: string;
-  intro: string;
+  /** Shown under the title: what the panel acts on, or a warning for the moment of acting. */
+  intro?: string;
+  /** How it works, in the «i» beside the title (R542). */
+  about?: readonly string[];
   fields: readonly HTMLElement[];
   submit: string;
   /** The write, or `undefined` when a field stops it (the field has said why). */
@@ -355,7 +359,7 @@ export function formPanel(input: {
   close.setAttribute('aria-label', 'Chiudi');
   close.addEventListener('click', input.onClose);
   const top = el('div', 'settle-head');
-  top.append(title, close);
+  top.append(input.about === undefined ? title : withInfo(title, 'voce-info', input.about), close);
   const cancel = el('button', 'btn btn-secondary', 'Annulla');
   cancel.type = 'button';
   cancel.addEventListener('click', input.onClose);
@@ -415,7 +419,7 @@ export function formPanel(input: {
   panel.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') input.onClose();
   });
-  panel.append(top, el('p', 'field-help', input.intro), form);
+  panel.append(top, ...(input.intro ? [el('p', 'field-help', input.intro)] : []), form);
   return panel;
 }
 
@@ -494,8 +498,9 @@ const itemPanel: PanelOf = (state, row, onClose) => {
   repeatWrap.append(repeatRow, repeatHelp);
   return formPanel({
     title: row === undefined ? 'Aggiungi voce' : `Modifica · ${payableTitle(row)}`,
-    intro:
+    about: [
       'Una voce scritta a mano: registro, bollo, cedolare, F24 o altro. Condominio e TARI arrivano dai loro documenti; l’IMU si inserisce con «IMU dell’anno».',
+    ],
     fields: [flat.wrap, kind.wrap, due.wrap, amount.wrap, year.wrap, voice.wrap, repeatWrap],
     // The core takes away no item that is paid.
     ...(row === undefined || row.paidOn !== undefined
@@ -604,7 +609,10 @@ const f24Panel: PanelOf = (state, row, onClose) => {
   rememberRow.append(remember, rememberLabel);
   return formPanel({
     title: `Assegna F24 · ${row === undefined ? '' : payableTitle(row)}`,
-    intro: `${row === undefined ? '' : where(row)}. Se l’importo corrisponde all’atteso la rata risulta pagata; altrimenti resta da pagare e la riga dice perché. Va nel registro delle modifiche: si annulla da Notifiche.`,
+    intro: `${row === undefined ? '' : where(row)}.`,
+    about: [
+      'Se l’importo corrisponde all’atteso la rata risulta pagata; altrimenti resta da pagare e la riga dice perché. Va nel registro delle modifiche: si annulla da Notifiche.',
+    ],
     fields: [choice.wrap, rememberRow],
     submit: 'Assegna',
     run: () =>
@@ -793,8 +801,9 @@ const imuPanel: PanelOf = (state, row, onClose) => {
 
   const panel = formPanel({
     title: 'IMU dell’anno',
-    intro:
+    about: [
       'Gli importi dell’IMU di un appartamento per un anno, come li leggi sull’F24 o dal commercialista: Robin non li calcola. Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Notifiche; con un F24 già assegnato alle rate, non si annulla un cambio del numero di rate né di con chi è pagata, salvo l’ingresso in un gruppo la cui rata era già pagata prima.',
+    ],
     fields: [flat.wrap, yearWrap, body, effects],
     remove: {
       label: 'Togli l’IMU dell’anno',
@@ -874,7 +883,8 @@ const amountPanel: PanelOf = (state, row, onClose) => {
   const amount = amountField('voce-importo', true, row.expected);
   return formPanel({
     title: `Inserisci importo · ${payableTitle(row)}`,
-    intro: `${where(row)}. L’importo atteso, come lo leggi sul documento.`,
+    intro: `${where(row)}.`,
+    about: ['L’importo atteso, come lo leggi sul documento.'],
     fields: [amount.wrap],
     submit: 'Salva importo',
     run: () => {
@@ -893,7 +903,8 @@ const paidPanel: PanelOf = (state, row, onClose) => {
   const on = dateField('voce-data', 'Data del pagamento', screenDate(state.today), state.today);
   return formPanel({
     title: `Segna pagata · ${payableTitle(row)}`,
-    intro: `${where(row)}. Va nel registro delle modifiche: si annulla da Notifiche.`,
+    intro: `${where(row)}.`,
+    about: ['Va nel registro delle modifiche: si annulla da Notifiche.'],
     fields: [on.wrap],
     submit: 'Segna pagata',
     run: () => {
@@ -913,7 +924,8 @@ const repeatPanel: PanelOf = (state, row, onClose) => {
   const year = yearField('voce-anno');
   return formPanel({
     title: `Ripeti · ${payableTitle(row)}`,
-    intro: `${where(row)}. La voce dell’anno dopo: Robin non calcola data né importo, li scrivi tu.`,
+    intro: `${where(row)}.`,
+    about: ['La voce dell’anno dopo: Robin non calcola data né importo, li scrivi tu.'],
     fields: [due.wrap, amount.wrap, year.wrap],
     submit: 'Ripeti',
     run: () => {
@@ -1236,12 +1248,10 @@ export function renderPayables(outlet: HTMLElement, state: PayablesState): void 
   const heading = el('h1', '', 'Scadenze e pagamenti');
   heading.tabIndex = -1;
   text.append(
-    heading,
-    el(
-      'p',
-      'muted',
+    withInfo(heading, 'scadenze-info', [
       'Imposte, rate e altre voci dei proprietari, per tutti gli appartamenti. Una voce risulta pagata quando il suo addebito è abbinato nell’estratto conto, o quando è segnata pagata a mano.',
-    ),
+      "Robin non compila l'F24: tiene traccia delle scadenze e cerca il pagamento negli estratti conto. Se non lo trova, la voce resta in ritardo qui e sulla Home.",
+    ]),
   );
   head.append(text);
 
@@ -1299,14 +1309,6 @@ export function renderPayables(outlet: HTMLElement, state: PayablesState): void 
         tools.append(pill);
       }),
     );
-    const note = el('p', 'page-note');
-    const glyph = el('span', 'icon icon-info');
-    glyph.setAttribute('aria-hidden', 'true');
-    note.append(
-      glyph,
-      "Robin non compila l'F24: tiene traccia delle scadenze e cerca il pagamento negli estratti conto. Se non lo trova, la voce resta in ritardo qui e sulla Home.",
-    );
-    parts.push(note);
   }
   // An item belongs to an apartment: without one there is nothing to add.
   if (state.apartments.length > 0) {

@@ -3,6 +3,7 @@ import type { TaxReason } from '@bollette/core';
 import { assignedText, discrepancyText, lineDetail, renderTaxes, signed } from '../src/taxes';
 import type { TaxActions, TaxesState } from '../src/taxes';
 import type { TaxDebit, TaxLine, TaxpayerView } from '../src/taxes-data';
+import { infoText } from './helpers/info';
 
 // Amounts as plain numbers: the brand is of the core.
 const line = (over: Record<string, unknown>): TaxLine =>
@@ -327,8 +328,18 @@ describe('«Tasse e stime» (plan 49)', () => {
       'row',
       'row',
     ]);
-    expect(outlet.querySelector('.page-note')?.textContent).toBe(
+    // How the difference is made is in the «i» of its column (R542).
+    expect(outlet.querySelector('.page-note')).toBeNull();
+    const difference = [...outlet.querySelectorAll('thead th')].find((th) =>
+      th.textContent?.startsWith('Differenza'),
+    );
+    expect(
+      difference === undefined ? undefined : infoText(difference, 'Informazioni su Differenza'),
+    ).toBe(
       'Differenza = pagato + ancora previsto − stima. Il pagato viene dall’estratto conto e da quello che hai segnato come pagato a mano, l’ancora previsto da Scadenze e pagamenti.',
+    );
+    expect(infoText(outlet, 'Informazioni su Tasse e stime')).toBe(
+      'La stima di inizio anno contro quanto hai pagato e quanto è ancora previsto, per contribuente. Robin non compila nulla e non calcola nessuna tassa.',
     );
   });
 

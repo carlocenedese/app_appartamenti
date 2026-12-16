@@ -155,8 +155,9 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
 
   return formPanel({
     title: 'Aggiungi bolletta',
-    intro:
+    about: [
       'Una bolletta scritta a mano, con o senza PDF: conta nel conguaglio come una bolletta letta da Robin.',
+    ],
     fields,
     submit: 'Aggiungi bolletta',
     run: () => {

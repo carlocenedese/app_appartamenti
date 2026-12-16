@@ -7,6 +7,7 @@ import type { HomeState } from './home';
 import { periodName } from './settlement';
 import type { ActionOutcome } from './settlement-data';
 import { signOf } from './signs';
+import { tabInfo } from './info-tip';
 import { el } from './view-util';
 
 export interface ExcelActions {
@@ -121,7 +122,14 @@ export function renderExcel(outlet: HTMLElement, state: ExcelState): void {
   );
   const node = pill.querySelector('select');
   if (node !== null) node.value = view.label;
-  bar.append(pill);
+  // The «i» of the tab before the period (R542).
+  bar.append(
+    tabInfo('Excel', 'excel-info', [
+      'Due file per periodo: uno per gli inquilini, uno riservato ai proprietari.',
+      'Le correzioni si fanno in Robin: quello che si cambia a mano nell’Excel Robin non lo legge.',
+    ]),
+    pill,
+  );
   const cards = el('div', 'condo-cards');
   // One file at a time.
   const busy = (on: boolean): void => {
@@ -130,15 +138,6 @@ export function renderExcel(outlet: HTMLElement, state: ExcelState): void {
     }
   };
   cards.append(...view.files.map((file) => card(file, actions, busy)));
-  outlet.replaceChildren(
-    bar,
-    el('p', 'muted', 'Due file per periodo: uno per gli inquilini, uno riservato ai proprietari.'),
-    cards,
-    el(
-      'p',
-      'page-note',
-      'Le correzioni si fanno in Robin: quello che si cambia a mano nell’Excel Robin non lo legge.',
-    ),
-  );
+  outlet.replaceChildren(bar, cards);
   if (state.focusPeriod === true) node?.focus();
 }

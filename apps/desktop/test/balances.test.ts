@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISODate } from '@bollette/core';
 import { cardDetail, renderBalances } from '../src/balances';
+import { infoText } from './helpers/info';
 import type { BalanceActions, BalancesState } from '../src/balances';
 import type { BalanceAccount, BalanceCard } from '../src/balances-data';
 
@@ -129,7 +130,8 @@ describe('«Saldo tra conti» (plan 46)', () => {
       [...outlet.querySelectorAll('.bill-bank')].map((t) => t.getAttribute('aria-hidden')),
     ).toEqual(['true', 'true', 'true']);
     expect(outlet.querySelector('.balance-pending')).toBeNull();
-    expect(outlet.querySelector('.page-note')?.textContent).toContain(
+    expect(outlet.querySelector('.page-note')).toBeNull();
+    expect(infoText(outlet, 'Informazioni su Saldo tra conti')).toContain(
       'i giroconti registrati come restituzione (confermati in Da rivedere',
     );
   });
@@ -235,7 +237,7 @@ describe('«Saldo tra conti» (plan 46)', () => {
     expect(outlet.querySelector('.balance-card')).toBeNull();
     expect(outlet.textContent).toContain('Servono almeno due appartamenti');
     // Two accounts of one apartment: no repayment between them.
-    expect(outlet.querySelector('.page-head button')).toBeNull();
+    expect(outlet.querySelector('.page-head .btn')).toBeNull();
   });
 
   it('shows loading and the error with Riprova', () => {
@@ -274,7 +276,7 @@ describe('«Registra restituzione» (plan 46)', () => {
     await Promise.resolve();
   };
   const errorOf = (id: string) => outlet.querySelector(`#${id}-errore`)?.textContent ?? '';
-  const opener = () => outlet.querySelector<HTMLButtonElement>('.page-head button');
+  const opener = () => outlet.querySelector<HTMLButtonElement>('.page-head .btn');
 
   it('opens on the first pair with a balance: from who owes to who waits', () => {
     renderBalances(outlet, ready());
@@ -298,8 +300,13 @@ describe('«Registra restituzione» (plan 46)', () => {
     expect(
       [...input('restituzione-da').querySelectorAll('option')].map((o) => o.textContent),
     ).toEqual(ACCOUNTS.map((a) => a.name));
-    expect(outlet.querySelector('.payable-panel')?.textContent).toContain(
-      'si conferma in Da rivedere: registrato anche qui conterebbe due volte',
+    // Only the warning against counting twice stays in sight; the rest is in the «i» (R542).
+    const panel = outlet.querySelector('.payable-panel') ?? outlet;
+    expect(panel.querySelector(':scope > .field-help')?.textContent).toBe(
+      'Un giroconto letto da un estratto si conferma in Da rivedere: registrato anche qui conterebbe due volte.',
+    );
+    expect(infoText(panel, 'Informazioni su Registra restituzione')).toBe(
+      'Per una restituzione che non passa da un estratto conto: dal conto di chi deve riduce subito il saldo. Va nel registro delle modifiche: si annulla da Notifiche.',
     );
   });
 

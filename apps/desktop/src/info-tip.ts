@@ -19,7 +19,12 @@ export function infoTip(
   const glyph = el('span', 'icon icon-info');
   glyph.setAttribute('aria-hidden', 'true');
   info.append(glyph);
-  const tip = el('span', side === 'below' ? 'legend legend-text' : 'legend');
+  const tip = el('span', 'legend');
+  tip.classList.toggle('legend-below', side === 'below');
+  tip.classList.toggle(
+    'legend-text',
+    content.some((c) => typeof c === 'string'),
+  );
   tip.id = id;
   tip.setAttribute('role', 'tooltip');
   tip.append(
@@ -84,9 +89,23 @@ export function infoTip(
   return host;
 }
 
-/** A heading with its «i» beside it: the «i» stays out of the heading's name. */
-export function withInfo(heading: HTMLElement, tip: HTMLElement): HTMLElement {
+/**
+ * A heading with the «i» of `paragraphs` beside it (R542), named after the heading; the «i»
+ * stays out of the heading's own name.
+ */
+export function withInfo(
+  heading: HTMLElement,
+  id: string,
+  paragraphs: readonly string[],
+): HTMLElement {
   const row = el('div', 'title-info');
-  row.append(heading, tip);
+  row.append(heading, infoTip(`Informazioni su ${heading.textContent ?? ''}`, id, paragraphs));
   return row;
+}
+
+/** The «i» of an apartment tab (R542), first in the tab's top row: how the tab works. */
+export function tabInfo(tab: string, id: string, paragraphs: readonly string[]): HTMLElement {
+  const host = infoTip(`Informazioni su ${tab}`, id, paragraphs);
+  host.classList.add('tab-info');
+  return host;
 }

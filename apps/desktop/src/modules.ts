@@ -11,6 +11,7 @@ import type { ModuleChoice, ModuleNeeds, ModulesView, ModuleStay } from './modul
 import { fieldOf, formPanel, selectField, textInput } from './payables';
 import type { Field } from './payables';
 import type { ActionOutcome } from './settlement-data';
+import { tabInfo } from './info-tip';
 import { day, el, monthName } from './view-util';
 
 export interface ModulesActions {
@@ -309,11 +310,27 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
     }
     list.append(row);
   }
-  const notes = [
-    view.stays.length === 0
-      ? 'Per preparare un modulo serve almeno un inquilino in questo appartamento.'
-      : 'Il file va nella cartella dell’inquilino, Contratti/<annualità>/Inquilini/<nome>; il contratto in Contratti/<annualità>/Contratto. Solo Word: il PDF si fa da lì.',
-  ].map((note) => el('p', 'page-note', note));
+  // Without a tenant the note says what is missing; otherwise how it works goes in the «i» of the
+  // tab (R542), in a row of its own: the tab has no other.
+  const notes: HTMLElement[] = [];
+  const top: HTMLElement[] = [];
+  if (view.stays.length === 0) {
+    notes.push(
+      el(
+        'p',
+        'page-note',
+        'Per preparare un modulo serve almeno un inquilino in questo appartamento.',
+      ),
+    );
+  } else {
+    const bar = el('div', 'condo-bar');
+    bar.append(
+      tabInfo('Moduli', 'modules-info', [
+        'Il file va nella cartella dell’inquilino, Contratti/<annualità>/Inquilini/<nome>; il contratto in Contratti/<annualità>/Contratto. Solo Word: il PDF si fa da lì.',
+      ]),
+    );
+    top.push(bar);
+  }
   const add = actions.importTemplates;
   if (add !== undefined) {
     const copy = el('button', 'btn btn-secondary', 'Importa modelli');
@@ -323,7 +340,7 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
     line.append(copy);
     notes.push(line);
   }
-  outlet.replaceChildren(slot, list, ...notes);
+  outlet.replaceChildren(...top, slot, list, ...notes);
   back?.focus();
   autoOpen?.click();
 }

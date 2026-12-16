@@ -3,6 +3,7 @@ import { recordPath } from '@bollette/core';
 import type { ISODate, YearMonth } from '@bollette/core';
 import { DEMO_TODAY, demoExcel } from '../src/demo-data';
 import { renderExcel } from '../src/excel';
+import { infoText } from './helpers/info';
 import type { ExcelActions } from '../src/excel';
 import { loadExcelPage, writeExcel } from '../src/excel-data';
 import type { ExcelView } from '../src/excel-data';
@@ -125,12 +126,21 @@ describe('renderExcel', () => {
     const outlet = document.createElement('main');
     document.body.append(outlet);
     renderExcel(outlet, { kind: 'ready', view: { ...data.view, files }, actions });
-    return { actions, buttons: [...outlet.querySelectorAll('button')], outlet };
+    return {
+      actions,
+      buttons: [...outlet.querySelectorAll<HTMLButtonElement>('button:not(.info-button)')],
+      outlet,
+    };
   };
   const settle = () => new Promise((done) => setTimeout(done));
 
   it('creates the file of its card and reads the page again', async () => {
-    const { actions, buttons } = draw([false, false]);
+    const { actions, buttons, outlet } = draw([false, false]);
+    // How the tab works is in its «i» (R542), not on the page.
+    expect(infoText(outlet, 'Informazioni su Excel')).toBe(
+      'Due file per periodo: uno per gli inquilini, uno riservato ai proprietari.\nLe correzioni si fanno in Robin: quello che si cambia a mano nell’Excel Robin non lo legge.',
+    );
+    expect(outlet.querySelector('.page-note')).toBeNull();
     buttons[1]?.click();
     expect(buttons.map((b) => b.disabled)).toEqual([true, true]);
     await settle();
@@ -163,7 +173,7 @@ describe('renderExcel', () => {
     buttons[2]?.click();
     expect(buttons.map((b) => b.disabled)).toEqual([true, false, true]);
     await settle();
-    expect(outlet.querySelectorAll('button')).toHaveLength(3);
+    expect(outlet.querySelectorAll('button:not(.info-button)')).toHaveLength(3);
     // Without the action (the fixed data, the trial folder) there is no «Apri».
     expect(draw([true, true]).buttons.map((b) => b.textContent)).toEqual([
       'Crea di nuovo',

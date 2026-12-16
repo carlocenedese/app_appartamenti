@@ -9,6 +9,7 @@ import type { PastRow } from '../src/past-import-data';
 import { loadSettlementData } from '../src/settlement-data';
 import type { PeriodChoice, SettlementData } from '../src/settlement-data';
 import { openTrialFolder } from '../src/trial-folder';
+import { infoText } from './helpers/info';
 
 let outlet: HTMLElement;
 beforeEach(() => {
@@ -181,7 +182,10 @@ describe('renderHistory', () => {
     );
     expect(texts('.history-table thead th')).toHaveLength(8);
     expect(outlet.textContent).not.toContain('Affitti incassati');
-    expect(outlet.textContent).toContain('non ci sono ancora');
+    // How the figures are made is in the «i» of the tab, first on the page (R542).
+    expect(outlet.firstElementChild?.querySelector('.info-button')).not.toBeNull();
+    expect(infoText(outlet, 'Informazioni su Storico')).toContain('non ci sono ancora');
+    expect(outlet.querySelector('.page-note')).toBeNull();
   });
 
   it('tells a period to close, one reopened, one in course and a supplementary left', async () => {
@@ -618,6 +622,14 @@ describe('Storico, «Confronta due annualità» (plan 96)', () => {
       past: [past()],
     });
     expect(texts('.history-compare h2')).toEqual(['Confronta due annualità']);
+    expect(
+      infoText(
+        outlet.querySelector('.history-compare') ?? outlet,
+        'Informazioni su Confronta due annualità',
+      ),
+    ).toBe(
+      'Nessuna differenza calcolata: le due colonne si leggono una accanto all’altra. Per le annualità importate le tipologie sono la somma della colonna Importo del file, solo delle righe che la hanno.',
+    );
     const [a, b] = picks();
     expect([a?.getAttribute('aria-label'), b?.getAttribute('aria-label')]).toEqual([
       'Annualità A',

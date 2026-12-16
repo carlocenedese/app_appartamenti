@@ -111,8 +111,12 @@ export function newPaymentPanel(
   const noteField = fieldOf('pagamento-nota', 'Nota', note, { help: 'Facoltativa.' });
   return formPanel({
     title: 'Registra un pagamento',
+    // Only the warning against counting it twice stays in sight (R542).
     intro:
-      'Un affitto che gli estratti conto non mostrano. Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte. In un mese di un conguaglio chiuso conta nel supplementare.',
+      'Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte.',
+    about: [
+      'Un affitto che gli estratti conto non mostrano. In un mese di un conguaglio chiuso conta nel supplementare.',
+    ],
     fields: [...who.wraps, date.wrap, amount.wrap, noteField.wrap],
     submit: 'Registra il pagamento',
     run: () => {

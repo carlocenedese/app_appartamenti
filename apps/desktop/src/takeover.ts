@@ -226,8 +226,9 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
     const amount = amountField('trattenuta-importo', true);
     const panel = formPanel({
       title: 'Aggiungi una trattenuta',
-      intro:
+      about: [
         'Si toglie da quello che torna a chi esce. Non viene salvata: serve a questo prospetto.',
+      ],
       fields: [label.wrap, amount.wrap],
       submit: 'Aggiungi',
       run: () => {

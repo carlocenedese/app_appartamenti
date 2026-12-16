@@ -15,6 +15,7 @@ import { parseAmount } from './review-model';
 import type { ActionOutcome } from './settlement-data';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
+import { withInfo } from './info-tip';
 import { day, el, monthName } from './view-util';
 
 export interface CondoActions {
@@ -291,7 +292,7 @@ const documentPanel: Panel = (view, actions, onClose) => {
   });
   return formPanel({
     title: 'Aggiungi documento',
-    intro: 'Gli importi di un preventivo o di un consuntivo, come li scrive l’amministratore.',
+    about: ['Gli importi di un preventivo o di un consuntivo, come li scrive l’amministratore.'],
     fields: [kind.wrap, year.wrap, total.wrap, tenants.wrap],
     submit: 'Aggiungi documento',
     run: () => {
@@ -373,7 +374,7 @@ const ratePanel: Panel = (view, actions, onClose) => {
   );
   return formPanel({
     title: 'Aggiungi rata',
-    intro: 'Una rata alla volta, come nel piano dell’amministratore.',
+    about: ['Una rata alla volta, come nel piano dell’amministratore.'],
     fields: [
       year.wrap,
       kind.wrap,
@@ -478,8 +479,9 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
   } else {
     const heading = el('div', 'condo-heading');
     heading.append(
-      el('h2', '', 'Rate dell’esercizio'),
-      el('p', 'muted', 'Una rata entra nel conguaglio quando l’addebito è nell’estratto conto.'),
+      withInfo(el('h2', '', 'Rate dell’esercizio'), 'condo-rates-info', [
+        'Una rata entra nel conguaglio quando l’addebito è nell’estratto conto.',
+      ]),
     );
     body.push(box(view), heading);
     body.push(

@@ -85,7 +85,7 @@ export function statementImportPanel(
 
   return formPanel({
     title: 'Importa estratto conto',
-    intro: 'I movimenti del file compaiono qui sotto, da confermare. Si annulla da Notifiche.',
+    about: ['I movimenti del file compaiono qui sotto, da confermare. Si annulla da Notifiche.'],
     fields: [fileRow, account],
     submit: 'Importa',
     run: () => {

@@ -12,6 +12,7 @@ import type { ActionOutcome } from './settlement-data';
 import type { MetricLimits, RuleRow, SettingsView, ThresholdRow } from './settings-data';
 import { signOf } from './signs';
 import { screenDate } from './review-model';
+import { withInfo } from './info-tip';
 import { el, formatPercent } from './view-util';
 
 export interface SettingsActions {
@@ -156,12 +157,9 @@ export function renderSettings(
   const heading = el('h1', '', 'Impostazioni');
   heading.tabIndex = -1;
   headText.append(
-    heading,
-    el(
-      'p',
-      'muted',
+    withInfo(heading, 'impostazioni-info', [
       'Valgono per tutto il gruppo, salvo aspetto, aggiornamenti e cartella locale, che sono di questo computer.',
-    ),
+    ]),
   );
   head.append(headText);
 
@@ -454,7 +452,7 @@ function toleranceCard(state: Ready): HTMLElement {
     );
     return formPanel({
       title: 'Tolleranza dell’F24 dell’IMU',
-      intro: 'Vale per tutto il gruppo, anche per gli F24 già assegnati alle rate.',
+      about: ['Vale per tutto il gruppo, anche per gli F24 già assegnati alle rate.'],
       fields: [field.wrap],
       submit: 'Salva',
       allOptional: true,
@@ -585,8 +583,9 @@ function ratesCard(state: Ready): HTMLElement {
     });
     return formPanel({
       title: row === undefined ? 'Aggiungi un tasso legale' : `Tasso legale del ${row.year}`,
-      intro:
+      about: [
         'Serve agli interessi della caparra. Lo scrivi tu: Robin non lo cerca e non lo conosce. Un tasso già scritto per lo stesso anno viene sostituito.',
+      ],
       fields: [...(year === undefined ? [] : [year.wrap]), rate.wrap],
       submit: 'Salva',
       run: () => {

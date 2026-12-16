@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import { billTitle, debitText, renderBills } from '../src/bills';
+import { infoText } from './helpers/info';
 import type { BillRow, BillsList } from '../src/bills-data';
 import type { BillsState } from '../src/bills';
 
@@ -179,7 +180,8 @@ describe('renderBills', () => {
       'Bollette del periodo',
       '3 voci da ottobre 2026',
     ]);
-    expect(texts('.page-note')).toEqual(['Ordinate dalla più recente.']);
+    expect(texts('.page-note')).toEqual([]);
+    expect(infoText(outlet, 'Informazioni su Bollette')).toBe('Ordinate dalla più recente.');
   });
 
   it('lets a past annualità be chosen when there is more than one (plan 87, addendum)', () => {
@@ -196,9 +198,9 @@ describe('renderBills', () => {
       'Annualità 2026-27',
       'Annualità 2025-26',
     ]);
-    expect(texts('.page-note')).toEqual([
+    expect(infoText(outlet, 'Informazioni su Bollette')).toBe(
       'Ordinate dalla più recente. Le annualità precedenti si scelgono nel periodo.',
-    ]);
+    );
     if (choice !== null) {
       choice.value = '2025-26';
       choice.dispatchEvent(new Event('change'));

@@ -78,10 +78,12 @@ describe('infoTip', () => {
   it('puts the «i» beside a heading, out of its name', () => {
     const h1 = document.createElement('h1');
     h1.textContent = 'Titolo';
-    const row = withInfo(h1, infoTip('Informazioni su Titolo', 'titolo-info', ['Testo.']));
+    const row = withInfo(h1, 'titolo-info', ['Testo.']);
     expect(row.className).toBe('title-info');
     expect(row.firstElementChild).toBe(h1);
     expect(h1.textContent).toBe('Titolo');
-    expect(row.querySelector('h1 + .legend-host button')).not.toBeNull();
+    expect(row.querySelector('h1 + .legend-host button')?.getAttribute('aria-label')).toBe(
+      'Informazioni su Titolo',
+    );
   });
 });

@@ -194,14 +194,14 @@
   bottom: 0;
   width: 6px;
 }
-/* Text (R542): wrapped lines of a readable width, paragraphs spaced, under the «i». */
+/* Text (R542): wrapped lines of a readable width, paragraphs spaced. */
 .legend.legend-text {
   gap: var(--spazio-8);
   max-width: 40ch;
   line-height: 1.45;
   white-space: normal;
 }
-.legend-text::before {
+.legend-below::before {
   top: -6px;
   right: 0;
   left: 0;
@@ -215,7 +215,8 @@
   gap: var(--spazio-4);
   min-width: 0;
 }
-.title-info .legend-host {
+.title-info .legend-host,
+.legend-host.tab-info {
   margin-left: 0;
 }
 .legend-item {
