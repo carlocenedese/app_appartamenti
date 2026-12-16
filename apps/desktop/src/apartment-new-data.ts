@@ -591,6 +591,52 @@ export async function saveApartmentEdit(
 
 const NOTHING = 'Niente da salvare: i dati sono già questi.';
 
+/** `2026-04` as `04/2026`, as the month fields write it. */
+const typed = (m: YearMonth): string => `${m.slice(5, 7)}/${m.slice(0, 4)}`;
+
+/**
+ * «Nuovo contratto» (R549): a contract beside the others, which stay as they are, with the
+ * settlement rule of the latest (the rule is the apartment's). One that shares a month with a
+ * live contract is refused: two rents for one month (the core only warns, `contract-overlap`).
+ */
+export async function addContract(
+  io: SettlementIo,
+  apartmentId: string,
+  input: Pick<Contract, 'type' | 'start' | 'end'>,
+): Promise<ActionOutcome> {
+  const { profileId, clock, newId } = io;
+  const meta = { kind: 'contract.save', summary: 'Contratto aggiunto.', apartmentId };
+  return oneOperation(io, meta, async (store) => {
+    if (input.end < input.start) return no('L’ultimo mese viene prima del primo.');
+    const contracts = await liveContracts(store, apartmentId);
+    const latest = contracts.at(-1);
+    if (latest === undefined) {
+      return no('Questo appartamento non ha ancora un contratto: aggiungilo da «Modifica».');
+    }
+    const over = contracts.filter((c) => c.start <= input.end && input.start <= c.end).at(-1);
+    if (over !== undefined) {
+      return no(
+        `Il contratto si sovrappone a quello dal ${typed(over.start)} al ${typed(over.end)}: il primo mese deve essere dopo ${typed(over.end)}.`,
+      );
+    }
+    const saved = await saveContract(
+      store,
+      { id: newId(), apartmentId, ...input, settlement: latest.settlement },
+      profileId,
+      clock,
+      newId,
+    );
+    if (saved.status === 'refused') {
+      return no(
+        saved.reason === 'inconsistent-store'
+          ? CHECK
+          : 'Controlla i mesi del contratto: Robin non può salvarlo.',
+      );
+    }
+    return 'Contratto aggiunto. Si annulla da Notifiche.';
+  });
+}
+
 /** «Aggiungi inquilino» (plan 69): one person into one room, from a month of a contract. */
 export async function addTenant(
   io: SettlementIo,

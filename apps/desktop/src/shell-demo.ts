@@ -137,6 +137,7 @@ import { renderTenant } from './tenant';
 import type { FileFixActions, TenantState } from './tenant';
 import { tauriFileTextBackend } from './file-text-tauri';
 import {
+  addContract,
   addTenant,
   createApartment,
   editChoices,
@@ -145,7 +146,12 @@ import {
   saveTenantEdit,
   tenantEditChoices,
 } from './apartment-new-data';
-import { apartmentEditPanel, tenantAddPanel, tenantEditPanel } from './apartment-new';
+import {
+  apartmentEditPanel,
+  contractNewPanel,
+  tenantAddPanel,
+  tenantEditPanel,
+} from './apartment-new';
 import { depositStatement, keepDepositOn, loadTakeover, registerTakeover } from './takeover-data';
 import { loadTenantPage } from './tenant-data';
 import { ensureNewFolders, ensureTenantFolder, markSigned, stayFolder } from './tenant-folder-data';
@@ -951,7 +957,12 @@ export async function showShellDemo(
       ...(home.kind === 'ready' ? { reviewCount: home.model.reviewCount } : {}),
       ...(data?.userName === undefined ? {} : { userName: data.userName }),
       onSearch: search,
-      ...(settlementIo === undefined ? {} : { onEdit: (id) => editApartment(outlet, id) }),
+      ...(settlementIo === undefined
+        ? {}
+        : {
+            onEdit: (id) => editApartment(outlet, id),
+            onNewContract: (id) => newContract(outlet, id),
+          }),
       sidebar,
       autoIcons,
       onSidebar: (mode) => {
@@ -2220,6 +2231,17 @@ export async function showShellDemo(
             toast,
             reload: () => load(),
           },
+          close,
+        ),
+    );
+  const newContract = (outlet: HTMLElement, apartmentId: string): void =>
+    openOver(
+      outlet,
+      (store) => editChoices(store, apartmentId),
+      (choices, io, close) =>
+        contractNewPanel(
+          choices,
+          { add: (input) => addContract(io, apartmentId, input), toast, reload: () => load() },
           close,
         ),
     );

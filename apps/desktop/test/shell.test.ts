@@ -273,6 +273,19 @@ describe('renderShell', () => {
     expect(root.querySelector('.apartment-head button')).toBeNull();
   });
 
+  it('puts «Nuovo contratto» before «Modifica», when a contract can be added (R549)', () => {
+    const added: string[] = [];
+    render(
+      { page: 'appartamento', apartmentId: 'a1', tab: 'affitti' },
+      { onEdit: () => undefined, onNewContract: (id) => added.push(id) },
+    );
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('.apartment-head button')];
+    expect(buttons.map((b) => b.textContent)).toEqual(['Nuovo contratto', 'Modifica']);
+    expect(buttons[0]?.getAttribute('aria-label')).toBe('Nuovo contratto di Appartamento Uno');
+    buttons[0]?.click();
+    expect(added).toEqual(['a1']);
+  });
+
   describe('side bar size (R478)', () => {
     const toggle = () => root.querySelector('nav.sidebar .sidebar-toggle') as HTMLButtonElement;
     const show = () => root.querySelector('.topbar .sidebar-show') as HTMLButtonElement;

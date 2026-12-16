@@ -3,7 +3,7 @@
  * summary, saved together at the end): nothing is proposed, every figure and rule is typed or
  * chosen. Also the panels to change an apartment and to add or change a tenant.
  */
-import { apartmentFolder, formatEuro, normaliseIban } from '@bollette/core';
+import { addMonths, apartmentFolder, formatEuro, normaliseIban } from '@bollette/core';
 import type { Contract, ISODate, YearMonth } from '@bollette/core';
 import type {
   ApartmentEdit,
@@ -1302,6 +1302,64 @@ export function apartmentEditPanel(
     }
     return actions.save(chosen.length === 0 ? input : { ...input, moves: chosen });
   }
+  return panel;
+}
+
+export interface ContractNewActions {
+  add: (input: Pick<Contract, 'type' | 'start' | 'end'>) => Promise<ActionOutcome>;
+  toast: (text: string) => void;
+  reload: () => void;
+}
+
+/**
+ * «Nuovo contratto» (R549): a contract after the latest, which stays as it is; the first month is
+ * proposed the month after its end, the last is typed, as in «Aggiungi appartamento».
+ */
+export function contractNewPanel(
+  choices: Pick<EditChoices, 'apartment' | 'contract'>,
+  actions: ContractNewActions,
+  onClose: () => void,
+): HTMLElement {
+  const latest = choices.contract;
+  const type = choiceField<Contract['type']>(
+    'altro-contratto',
+    'Tipo di contratto',
+    [
+      ['1+1', '1+1'],
+      ['3+2', '3+2'],
+      ['4+4', '4+4'],
+      ['altro', 'Altro'],
+    ],
+    { error: 'Scegli il tipo di contratto.' },
+  );
+  const start = monthField(
+    'altro-contratto-inizio',
+    'Primo mese del contratto',
+    latest === undefined ? undefined : addMonths(latest.end, 1),
+  );
+  const end = monthField('altro-contratto-fine', 'Ultimo mese del contratto');
+  const panel = formPanel({
+    title: `Nuovo contratto · ${choices.apartment.name}`,
+    about: [
+      latest === undefined
+        ? 'Un contratto nuovo dell’appartamento.'
+        : `Il contratto da ${monthName(latest.start)} a ${monthName(latest.end)} resta com’è. Il conguaglio segue la regola dell’appartamento.`,
+    ],
+    fields: [section('Contratto', type.wrap, start.wrap, end.wrap)],
+    submit: 'Aggiungi contratto',
+    run: () => {
+      const [kind, first, last] = [type.read(), start.read(), end.read()];
+      if (kind == null || first === null || last === null) return;
+      if (last < first) {
+        sayUnder(end.wrap, 'L’ultimo mese viene prima del primo.');
+        return;
+      }
+      return actions.add({ type: kind, start: first, end: last });
+    },
+    actions,
+    onClose,
+  });
+  panel.classList.add('new-apartment');
   return panel;
 }
 

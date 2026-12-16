@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { apartmentEditPanel } from '../src/apartment-new';
+import { apartmentEditPanel, contractNewPanel } from '../src/apartment-new';
 import {
   ApartmentSchema,
   ClosedPeriodError,
@@ -22,6 +22,7 @@ import {
 } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import {
+  addContract,
   addTenant,
   createApartment,
   apartmentEditActions,
@@ -41,6 +42,8 @@ import {
 } from '../src/notifications';
 import type { ApartmentEdit, NewApartment } from '../src/apartment-new-data';
 import { openTrialFolder } from '../src/trial-folder';
+import { loadSettlementData, periodsOf } from '../src/settlement-data';
+import { loadRentData } from '../src/rent-data';
 import type { TrialFolder } from '../src/trial-folder';
 
 const io = (t: TrialFolder) => ({
@@ -379,6 +382,198 @@ describe('the cadastral data in «Modifica» (plan 93, answer of user1 of 10 Dec
     // Emptied: the field goes.
     expect((await saveApartmentEdit(io(t), id, edit())).ok).toBe(true);
     expect(await cadastreOf(t, id)).toBeUndefined();
+  });
+});
+
+describe('«Nuovo contratto» after the end of the latest (R549)', () => {
+  // A 3+2 from April: its end cuts the lease year 2026-27, from October.
+  const threeTwo = async () => {
+    const t = await openTrialFolder();
+    const input: NewApartment = {
+      ...flat,
+      contract: {
+        type: '3+2',
+        start: month('2022-04'),
+        end: month('2027-03'),
+        settlement: 'annuale',
+      },
+    };
+    expect((await createApartment(io(t), input)).ok).toBe(true);
+    const id = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.name === flat.name,
+    )?.id;
+    if (id === undefined) throw new Error('not created');
+    return { t, id };
+  };
+  const fourFour = { type: '4+4' as const, start: month('2027-04'), end: month('2035-03') };
+
+  it('adds it with the settlement of the latest, the old one as it was, undone from Notifiche', async () => {
+    const { t, id } = await threeTwo();
+    const [old] = await contractOf(t, id);
+    const out = await addContract(io(t), id, fourFour);
+    expect(out).toEqual({
+      ok: true,
+      text: 'Contratto aggiunto. Si annulla da Notifiche.',
+      undo: [expect.any(String)],
+    });
+    const both = await contractOf(t, id);
+    expect(both).toHaveLength(2);
+    expect(both.find((c) => c.id === old?.id)).toEqual(old);
+    expect(both.find((c) => c.id !== old?.id)).toMatchObject({
+      ...fourFour,
+      settlement: 'annuale',
+    });
+    expect((await recentOperations(t.store, 1))[0]).toMatchObject({
+      summary: 'Contratto aggiunto.',
+      undoable: true,
+    });
+    // «Modifica» corrects the new one, the latest.
+    expect((await editChoices(t.store, id))?.contract).toMatchObject(fourFour);
+    const back = await undoAll(
+      (op) => undoAutomatic(t.store, op, io(t)),
+      out.ok ? (out.undo ?? []) : [],
+    );
+    expect(back.wrote).toBe(true);
+    expect(await contractOf(t, id)).toEqual([old]);
+    expect((await editChoices(t.store, id))?.contract?.id).toBe(old?.id);
+  });
+
+  it('refuses one sharing a month with a contract, and one out of order, writing nothing', async () => {
+    const { t, id } = await threeTwo();
+    expect(await addContract(io(t), id, { ...fourFour, start: month('2027-03') })).toEqual({
+      ok: false,
+      text: 'Il contratto si sovrappone a quello dal 04/2022 al 03/2027: il primo mese deve essere dopo 03/2027.',
+    });
+    expect(
+      await addContract(io(t), id, { ...fourFour, start: month('2028-04'), end: month('2028-03') }),
+    ).toEqual({ ok: false, text: 'L’ultimo mese viene prima del primo.' });
+    expect(await contractOf(t, id)).toHaveLength(1);
+  });
+
+  it('keeps periods, settlement and lease years whole across two consecutive contracts', async () => {
+    const { t, id } = await threeTwo();
+    expect((await addContract(io(t), id, fourFour)).ok).toBe(true);
+    const contracts = await contractOf(t, id);
+    const periods = periodsOf(contracts, { month: 10, day: 1 });
+    // 2026-27 once, from the first contract into the second; the labels follow each other.
+    expect(periods.filter((p) => p.label === '2026-27')).toEqual([
+      { label: '2026-27', from: '2026-10', to: '2027-09', settlement: 'annuale' },
+    ]);
+    expect(periods[0]?.label).toBe('2021-22');
+    expect(periods.at(-1)?.label).toBe('2034-35');
+    // The core refuses the conguaglio of a lease year cut by the change of contract: two spans
+    // of months under one label (`ambiguous-period`). A calculation rule: asked to user1 (R549).
+    const cut = await loadSettlementData(t.store, {
+      apartmentId: id,
+      today: '2026-12-16' as ISODate,
+      periodLabel: '2026-27',
+    });
+    expect(cut).toMatchObject({ status: 'period-refused', reason: 'ambiguous', label: '2026-27' });
+    // The years of one contract only are computed as before.
+    for (const periodLabel of ['2025-26', '2027-28']) {
+      const one = await loadSettlementData(t.store, {
+        apartmentId: id,
+        today: '2026-12-16' as ISODate,
+        periodLabel,
+      });
+      expect(one.status).toBe('loaded');
+    }
+    const rent = await loadRentData(t.store, { apartmentId: id, today: '2026-12-16' });
+    if (rent.status !== 'loaded') throw new Error(rent.status);
+    expect(rent.years).toHaveLength(14);
+    expect(rent.grid.label).toBe('2026-27');
+  });
+
+  it('computes every year when the new contract starts with a lease year', async () => {
+    const t = await openTrialFolder();
+    const input: NewApartment = {
+      ...flat,
+      rooms: [{ name: 'camera 1' }, { name: 'camera 2' }],
+      contract: {
+        type: '3+2',
+        start: month('2021-10'),
+        end: month('2026-09'),
+        settlement: 'annuale',
+      },
+    };
+    expect((await createApartment(io(t), input)).ok).toBe(true);
+    const id =
+      (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(
+        (a) => a.name === flat.name,
+      )?.id ?? '';
+    const next = { type: '4+4' as const, start: month('2026-10'), end: month('2034-09') };
+    expect((await addContract(io(t), id, next)).ok).toBe(true);
+    for (const periodLabel of ['2025-26', '2026-27']) {
+      const data = await loadSettlementData(t.store, {
+        apartmentId: id,
+        today: '2026-12-16' as ISODate,
+        periodLabel,
+      });
+      expect(data.status).toBe('loaded');
+    }
+  });
+
+  it('the panel proposes the month after the end, and adds what is typed (R549)', async () => {
+    const { t, id } = await threeTwo();
+    const choices = await editChoices(t.store, id);
+    if (choices === undefined) throw new Error('no choices');
+    const toast = vi.fn();
+    const add = vi.fn((input: Parameters<typeof addContract>[2]) => addContract(io(t), id, input));
+    const outlet = document.createElement('div');
+    document.body.replaceChildren(outlet);
+    outlet.append(contractNewPanel(choices, { add, toast, reload: vi.fn() }, vi.fn()));
+    expect(outlet.querySelector('h2')?.textContent).toBe('Nuovo contratto · Casa da correggere');
+    const field = (sel: string) => outlet.querySelector<HTMLInputElement>(sel);
+    expect(field('#altro-contratto-inizio')?.value).toBe('04/2027');
+    expect(field('#altro-contratto-fine')?.value).toBe('');
+    const type = outlet.querySelector<HTMLSelectElement>('#altro-contratto');
+    if (type === null) throw new Error('no type');
+    expect(type.value).toBe('');
+    const save = () =>
+      [...outlet.querySelectorAll('button')]
+        .find((b) => b.textContent === 'Aggiungi contratto')
+        ?.click();
+    type.value = '4+4';
+    const last = field('#altro-contratto-fine');
+    if (last === null) throw new Error('no end');
+    last.value = '03/2027';
+    save();
+    expect(outlet.textContent).toContain('L’ultimo mese viene prima del primo.');
+    expect(add).not.toHaveBeenCalled();
+    last.value = '03/2035';
+    save();
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenLastCalledWith('Contratto aggiunto. Si annulla da Notifiche.', [
+        expect.any(String),
+      ]),
+    );
+    expect(add).toHaveBeenCalledWith(fourFour);
+  });
+
+  it('sends an apartment without a contract to «Modifica»', async () => {
+    const { t, id } = await withFlat();
+    const [only] = await contractOf(t, id);
+    await commitChange(
+      t.store,
+      {
+        profileId: t.userId,
+        kind: 'contract.save',
+        summary: 'x',
+        changes: [
+          {
+            path: recordPath('contract', only?.id ?? ''),
+            before: only,
+            after: { ...only, rev: (only?.rev ?? 0) + 1, deleted: true },
+          },
+        ],
+      },
+      t.clock,
+      t.newId,
+    );
+    expect(await addContract(io(t), id, fourFour)).toEqual({
+      ok: false,
+      text: 'Questo appartamento non ha ancora un contratto: aggiungilo da «Modifica».',
+    });
   });
 });
 
