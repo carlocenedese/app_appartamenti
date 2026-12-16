@@ -111,7 +111,7 @@ describe('renderReview', () => {
     const heading = document.createElement('h1');
     heading.textContent = 'Da rivedere';
     expect(infoText(movementsHead(heading), 'Informazioni su Da rivedere')).toBe(
-      'I movimenti che aspettano la tua conferma: finché non li confermi, non entrano nei dati.',
+      'I movimenti che aspettano la tua conferma: finché non li confermi, non entrano nei dati.\nRobin ignora le categorie della banca («Affitti incassati», «Bonifici ricevuti») e usa solo la classificazione che confermi.',
     );
     // Its height is the one of the head of Documenti, a title and a line (review.css).
     expect(reviewCss).toMatch(/\.review-head \.page-head-text \{[^}]*min-height/);

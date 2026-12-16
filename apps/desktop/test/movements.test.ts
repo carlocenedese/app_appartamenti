@@ -5,6 +5,16 @@ import { renderMovements } from '../src/movements';
 import type { MovementsInput } from '../src/movements';
 import type { MovementRow } from '../src/movements-data';
 
+/** The cell «Proposta di Robin» of row `n`: what is in sight, and the reason in its tip (R543). */
+const proposalCell = (n = 0): HTMLElement =>
+  document.querySelectorAll('tbody tr')[n]?.querySelectorAll('td')[4] ?? document.body;
+const seen = (n = 0): string | null | undefined =>
+  proposalCell(n).querySelector('.list-detail')?.textContent;
+const why = (n = 0): string =>
+  [...proposalCell(n).querySelectorAll('[role=tooltip] .legend-paragraph')]
+    .map((p) => p.textContent)
+    .join('\n');
+
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const income: MovementRow = {
   transactionId: 'tx-1',
@@ -183,7 +193,18 @@ describe('renderMovements', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]?.querySelector('.date')?.textContent).toBe('05/11/2026');
     expect(rows[0]?.textContent).toContain('Conto Appartamento Uno');
-    expect(rows[0]?.textContent).toContain('Giulia R. · pagante mai visto');
+    expect([seen(0), why(0)]).toEqual(['Giulia R.', 'pagante mai visto']);
+    // The state is the button of the reason, named by the state, hidden in no other way.
+    const state = proposalCell(0).querySelector('button.info-button');
+    expect(state?.getAttribute('aria-label')).toBe('Da confermare');
+    expect(state?.textContent).toBe('Da confermare');
+    expect(proposalCell(0).querySelector('[role=tooltip]')?.id).toBe(
+      state?.getAttribute('aria-describedby'),
+    );
+    expect(proposalCell(1).querySelector('button.info-button')?.getAttribute('aria-label')).toBe(
+      'Importo diverso',
+    );
+    expect(why(1)).toBe('importo diverso');
     expect(rows[1]?.querySelector('.amount')?.textContent).toBe('- € 29,90');
     expect(rows[1]?.querySelector('.amount')?.classList.contains('negative')).toBe(true);
     expect(rows[1]?.textContent).toContain('€ 27,90 (+ € 2,00)');
@@ -194,6 +215,24 @@ describe('renderMovements', () => {
     ]);
     // The match row has «Abbina» and «Non è questa bolletta» (#39).
     expect(rows.map((r) => r.querySelectorAll('td.action button').length)).toEqual([1, 2]);
+  });
+
+  it('names up to two tenants, past two says to choose and names them in the tip (R543)', () => {
+    const many = (names: string[]): MovementRow => ({
+      ...income,
+      proposal: {
+        ...income.proposal,
+        tenants: names.map((name, i) => ({ id: `t-${String(i)}`, name })),
+      } as MovementRow['proposal'],
+    });
+    input.rows = [many(['A', 'B'])];
+    draw();
+    expect([seen(), why()]).toEqual(['A o B', 'pagante mai visto']);
+    input.rows = [many(['A', 'B', 'C'])];
+    draw();
+    expect([seen(), why()]).toEqual(['Inquilino da scegliere', 'A o B o C\npagante mai visto']);
+    // The note on the bank's categories is in the «i» of the page, not under the table.
+    expect(outlet.textContent).not.toContain('Robin ignora');
   });
 
   it('says before matching that the class given by hand goes away', () => {
@@ -283,9 +322,7 @@ describe('renderMovements', () => {
     const monthsFor = vi.fn(input.monthsFor);
     input.monthsFor = monthsFor;
     draw();
-    expect(outlet.querySelector('tbody')?.textContent).toContain(
-      'Inquilino da scegliere · pagante mai visto',
-    );
+    expect([seen(), why()]).toEqual(['Inquilino da scegliere', 'pagante mai visto']);
     button('Scegli i mesi').click();
     await flush();
     expect(monthsFor).not.toHaveBeenCalled();
@@ -525,10 +562,10 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
   it('is a row with the two accounts, the reason and one action', () => {
     input.rows = [giro];
     draw();
-    const cells = [...outlet.querySelectorAll('tbody tr td')].map((td) => td.textContent);
-    expect(cells[4]).toBe(
-      'Da confermareGiroconto da Appartamento Due · Conto a Appartamento Uno · Conto · nessuno scopo ricordato tra questi due conti in questo verso',
-    );
+    expect([seen(), why()]).toEqual([
+      'Giroconto da Appartamento Due · Conto a Appartamento Uno · Conto',
+      'nessuno scopo ricordato tra questi due conti in questo verso',
+    ]);
     expect(button('Conferma').getAttribute('aria-label')).toBe(
       'Conferma il giroconto del 18/11/2026 di - € 362,00',
     );
@@ -538,7 +575,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     ] as const) {
       input.rows = [giroWith({ reason })];
       draw();
-      expect(outlet.querySelectorAll('tbody tr td')[4]?.textContent).toContain(words);
+      expect(why()).toBe(words);
     }
   });
 
@@ -762,21 +799,22 @@ describe('an outgoing to classify (plan 48)', () => {
   it('is a row with its reason and one action', () => {
     input.rows = [expense];
     draw();
-    expect(outlet.querySelectorAll('tbody tr td')[4]?.textContent).toBe(
-      'Da classificareUscita · nessuna regola ricordata per questa controparte su questo conto',
-    );
+    expect([seen(), why()]).toEqual([
+      'Uscita',
+      'nessuna regola ricordata per questa controparte su questo conto',
+    ]);
     expect(button('Classifica').getAttribute('aria-label')).toBe(
       'Classifica il movimento del 13/11/2026 di - € 120,00',
     );
     for (const [over, words] of [
-      [{ reason: 'no-counterparty' }, 'Uscita · senza controparte'],
-      [{ reason: 'rule-conflict' }, 'Uscita · regole diverse ricordate per questa controparte'],
-      [{ reason: 'undone' }, 'Uscita · un collegamento automatico è stato annullato'],
-      [{ reason: 'f24', f24: true }, 'F24 · sempre da confermare'],
+      [{ reason: 'no-counterparty' }, ['Uscita', 'senza controparte']],
+      [{ reason: 'rule-conflict' }, ['Uscita', 'regole diverse ricordate per questa controparte']],
+      [{ reason: 'undone' }, ['Uscita', 'un collegamento automatico è stato annullato']],
+      [{ reason: 'f24', f24: true }, ['F24', 'sempre da confermare']],
     ] as const) {
       input.rows = [expenseWith(over)];
       draw();
-      expect(outlet.querySelectorAll('tbody tr td')[4]?.textContent).toContain(words);
+      expect([seen(), why()]).toEqual(words);
     }
   });
 

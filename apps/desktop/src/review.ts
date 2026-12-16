@@ -83,6 +83,7 @@ export function movementsHead(title: HTMLElement): HTMLElement {
   text.append(
     withInfo(title, 'movimenti-info', [
       'I movimenti che aspettano la tua conferma: finché non li confermi, non entrano nei dati.',
+      'Robin ignora le categorie della banca («Affitti incassati», «Bonifici ricevuti») e usa solo la classificazione che confermi.',
     ]),
   );
   head.append(text);
