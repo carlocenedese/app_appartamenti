@@ -72,7 +72,7 @@ Cosa succede dopo: compare «Contratto aggiunto. Si annulla da Notifiche.». Da 
 
 Esempio: «Appartamento A» ha un contratto **3+2** da `10/2021` a `09/2026`, annualità da ottobre. Premi **Nuovo contratto**, scegli **4+4**, lasci `10/2026` come primo mese e scrivi `09/2034` come ultimo. Se scrivessi `09/2026` come primo mese, Robin direbbe «Il contratto si sovrappone a quello dal 10/2021 al 09/2026: il primo mese deve essere dopo 09/2026.».
 
-Se il nuovo contratto non comincia con un'annualità (per esempio a aprile con l'annualità da ottobre), l'annualità a cavallo dei due contratti oggi non ha il conguaglio: Robin dice che non si può calcolare.
+Se il nuovo contratto non comincia con un'annualità (per esempio ad aprile con l'annualità da ottobre), l'annualità a cavallo dei due contratti ha un solo conguaglio se gli inquilini restano gli stessi, e due («fino a marzo» e «da aprile») se cambiano proprio al cambio di contratto. Chi resta va aggiunto di nuovo con **Aggiungi inquilino** dal primo mese del nuovo contratto, dopo aver scritto l'ultimo mese della presenza di prima: vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md).
 
 ## Aggiungere un inquilino a un appartamento
 

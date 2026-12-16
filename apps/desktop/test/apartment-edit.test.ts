@@ -18,7 +18,7 @@ import {
   recordPath,
   saveApartment,
   saveTenantRecovery,
-  saveTenancy,
+  endTenancy,
   setContractRent,
 } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
@@ -540,13 +540,27 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
       expect(part.periods.map((p) => p.label)).toContain('2026-27, da aprile');
       expect(part.periods.map((p) => p.label)).not.toContain('2026-27');
     }
-    // Persona uno stays on with the new contract: the lease year is one again (R550).
+    // Persona uno stays on: the stay of the old contract ends in March, a new one starts in April
+    // with «Aggiungi inquilino». The tenants do not change, the lease year is one again (R550).
     const stay = tenancies.find((x) => x.apartmentId === id);
-    const renewed = contracts.find((c) => c.start === '2027-04');
-    if (stay === undefined || renewed === undefined) throw new Error('no stay');
+    if (stay === undefined) throw new Error('no stay');
     expect(
-      await saveTenancy(t.store, { ...stay, contractId: renewed.id }, t.userId, t.clock, t.newId),
+      await endTenancy(
+        t.store,
+        { tenancyId: stay.id, lastMonth: month('2027-03') },
+        t.userId,
+        t.clock,
+        t.newId,
+      ),
     ).toMatchObject({ status: 'saved' });
+    const again = await addTenant(io(t), id, {
+      room: 'camera 1',
+      who: { tenantId: stay.tenantId },
+      from: month('2027-04'),
+      rent: euro(40000),
+      forfait: euro(0),
+    });
+    expect(again.ok).toBe(true);
     const one = periodsOf(
       await contractOf(t, id),
       { month: 10, day: 1 },

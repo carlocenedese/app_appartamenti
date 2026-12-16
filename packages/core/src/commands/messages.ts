@@ -258,7 +258,7 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
     'Nota: i due posti hanno affitti diversi e almeno uno resta quello di prima: indicare --canone-a e --canone-b se cambiano.',
   'swap-forfait-unchanged': 'Nota: i due forfait sono diversi e ciascuno tiene il proprio.',
   'period-in-use':
-    'Rifiutato: dei recuperi sono assegnati a periodi che con questa modifica non esisterebbero più: spostarli prima in un altro periodo.',
+    'Rifiutato: dei recuperi o delle chiusure sono legati a periodi che con questa modifica cambierebbero o non esisterebbero più: spostare prima i recuperi o riaprire il periodo.',
   'has-recoveries':
     'Rifiutato: l’inquilino ha un recupero in un periodo in cui non sarebbe più presente: correggere prima il recupero.',
   'deposit-check': 'Caparra mancante o diversa da quella attesa: controllare i versamenti.',
