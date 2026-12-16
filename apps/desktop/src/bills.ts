@@ -16,6 +16,7 @@ import type { HomeState } from './home';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import type { BillRow, BillState, BillsList } from './bills-data';
+import { LEASE_YEAR, leaseYears } from './bills-data';
 import type { PeriodChoice } from './settlement-data';
 import type { FiledDocument } from './open-file';
 import { closedNote, closedNotes as lockNotes, lockedButton } from './closed-note';
@@ -407,8 +408,9 @@ export function renderBills(
     outlet.replaceChildren(...field, el('p', 'muted', notes[state.kind]));
     return;
   }
-  const { list, annual } = state;
-  const label = shownLabel(list.label, list.from, list.to);
+  const { list } = state;
+  const annual = state.annual || list.label.startsWith(LEASE_YEAR);
+  const label = shownLabel(list.label.replace(LEASE_YEAR, ''), list.from, list.to);
   const { periods = [], onPeriod } = state;
   const choosing = periods.length > 1 && onPeriod !== undefined;
   const current = periods.find((p) => p.label === list.label);
@@ -418,9 +420,24 @@ export function renderBills(
     current === undefined ? `${annual ? 'Annualità' : 'Contratto'} ${label}` : periodName(current),
   );
   if (choosing) {
+    // A lease year of shorter periods is offered whole too, before its periods (user1, 16 Dec 2026).
+    const years = leaseYears(periods);
     chip = select(
       'Periodo',
-      periods.map((p): [string, string] => [p.label, periodName(p)]),
+      periods.flatMap((p): [string, string][] => {
+        const year = years.find((y) => y.periods[0] === p.label);
+        return [
+          ...(year === undefined
+            ? []
+            : [
+                [
+                  `${LEASE_YEAR}${year.label}`,
+                  `Annualità ${shownLabel(year.label, year.from, year.to)}`,
+                ] as [string, string],
+              ]),
+          [p.label, periodName(p)],
+        ];
+      }),
       onPeriod,
     );
     const chosen = chip.querySelector('select');

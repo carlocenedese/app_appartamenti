@@ -218,6 +218,47 @@ describe('renderBills', () => {
     ]);
   });
 
+  it('offers each lease year of quarters whole, before its quarters (user1, 16 Dec 2026)', () => {
+    const onPeriod = vi.fn();
+    const q = (label: string, from: string, to: string) => ({
+      label,
+      from: ym(from),
+      to: ym(to),
+      settlement: 'trimestrale' as const,
+    });
+    const periods = [
+      q('2024-25, 1° trimestre', '2024-10', '2024-12'),
+      q('2024-25, 2° trimestre', '2025-01', '2025-03'),
+      q('2025-26, 1° trimestre', '2025-10', '2025-12'),
+    ];
+    renderBills(outlet, {
+      kind: 'ready',
+      list: { ...list(), label: 'annualita:2024-25', from: ym('2024-10'), to: ym('2025-09') },
+      annual: false,
+      periods,
+      onPeriod,
+    });
+    const choice = outlet.querySelector<HTMLSelectElement>('select[aria-label="Periodo"]');
+    expect([...(choice?.options ?? [])].map((o) => [o.value, o.text])).toEqual([
+      ['annualita:2024-25', 'Annualità 2024-25'],
+      ['2024-25, 1° trimestre', '2024-25, 1° trimestre'],
+      ['2024-25, 2° trimestre', '2024-25, 2° trimestre'],
+      // Its months all in 2025: the year alone, as an annualità shows it.
+      ['annualita:2025-26', 'Annualità 2025'],
+      ['2025-26, 1° trimestre', '2025-26, 1° trimestre'],
+    ]);
+    expect(choice?.value).toBe('annualita:2024-25');
+    expect(texts('.figure-label')[0]).toBe("Bollette dell'annualità");
+    renderBills(outlet, {
+      kind: 'ready',
+      list: { ...list(), label: 'annualita:2024-25', rows: [] },
+      annual: false,
+      periods,
+      onPeriod,
+    });
+    expect(texts('p.muted')[0]).toContain('Nessuna bolletta nel periodo 2024-25.');
+  });
+
   it('shows loading, the error with Riprova, an empty period and each state without a list', () => {
     renderBills(outlet, { kind: 'loading' });
     expect(outlet.getAttribute('aria-busy')).toBe('true');

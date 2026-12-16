@@ -11,7 +11,7 @@ Quando serve: per vedere tutte le bollette di un appartamento.
 1. Nel menu a sinistra apri «Appartamenti» e scegli l'appartamento.
 2. Apri la scheda «Bollette».
 
-La scheda mostra tre riquadri («Bollette del periodo», «Contano nel conguaglio», «In attesa di pagamento») e l'elenco, dalla più recente. Ogni riga ha il fornitore, i mesi coperti, l'importo, l'addebito e uno stato: «Pagata», «In attesa di pagamento», «Importo diverso», «Da verificare», «Da controllare», «Fuori conguaglio». Passa il mouse sulla colonna «Stato» per vedere la legenda. Con i filtri «Tipologia» e «Stato» restringi l'elenco. Se l'appartamento ha più periodi, il selettore «Periodo» sceglie quello da guardare: le annualità passate le trovi anche in [Storico](15-home-ricerca-storico.md).
+La scheda mostra tre riquadri («Bollette del periodo», «Contano nel conguaglio», «In attesa di pagamento») e l'elenco, dalla più recente. Ogni riga ha il fornitore, i mesi coperti, l'importo, l'addebito e uno stato: «Pagata», «In attesa di pagamento», «Importo diverso», «Da verificare», «Da controllare», «Fuori conguaglio». Passa il mouse sulla colonna «Stato» per vedere la legenda. Con i filtri «Tipologia» e «Stato» restringi l'elenco. Se l'appartamento ha più periodi, il selettore «Periodo» sceglie quello da guardare: le annualità passate le trovi anche in [Storico](15-home-ricerca-storico.md). Con un conguaglio ogni 3 o ogni 6 mesi il selettore offre anche l'annualità intera («Annualità 2024-25», prima dei suoi trimestri o semestri): l'elenco mette insieme le bollette dei suoi periodi, una volta sola anche quelle a cavallo, e i riquadri le sommano una volta sola.
 
 Un importo negativo, in rosso, è una nota di credito.
 

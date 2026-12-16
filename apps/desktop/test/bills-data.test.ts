@@ -337,6 +337,43 @@ describe('loadBillsData', () => {
   });
 });
 
+describe('a lease year of quarters, whole (user1, 16 Dec 2026)', () => {
+  it('lists every bill of its quarters once, a bill across two as counted, with the figures', async () => {
+    put('contract', {
+      id: 'c1',
+      apartmentId: 'a1',
+      type: '1+1',
+      start: '2026-10',
+      end: '2027-09',
+      settlement: 'trimestrale',
+    });
+    bill('b1', { periodStart: '2026-12-01', periodEnd: '2027-01-31', dueDate: '2027-02-10' });
+    match('m1', 'b1', 14280, '2026-12-20');
+    bill('b2', { amount: 1000, dueDate: '2026-12-01' });
+    bill('b3', { periodStart: '2027-02-01', periodEnd: '2027-03-31', amount: 2000 });
+    const data = await loadBillsData(store, {
+      apartmentId: 'a1',
+      periodLabel: 'annualita:2026-27',
+    });
+    if (data.status !== 'loaded') throw new Error(data.status);
+    const { list } = data;
+    expect(list).toMatchObject({ label: 'annualita:2026-27', from: '2026-10', to: '2027-09' });
+    expect(list.rows.map((r) => [r.id, r.state, r.crossing])).toEqual([
+      ['b3', 'unchecked', undefined],
+      ['b1', 'paid', undefined],
+      ['b2', 'waiting', undefined],
+    ]);
+    expect([list.total, list.counted, list.waiting]).toEqual([
+      { amount: 17280, count: 3 },
+      { amount: 14280, count: 1 },
+      { amount: 3000, count: 2 },
+    ]);
+    expect(
+      (await loadBillsData(store, { apartmentId: 'a1', periodLabel: 'annualita:2030-31' })).status,
+    ).toBe('no-period');
+  });
+});
+
 describe('billsList', () => {
   const instalment = (id: string, extra: Record<string, unknown> = {}): Instalment =>
     ({
