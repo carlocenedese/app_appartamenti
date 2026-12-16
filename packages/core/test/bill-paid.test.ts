@@ -66,6 +66,26 @@ describe('a bill paid by hand in the settlement', () => {
     expect(calcConguaglio(input)).toEqual(calcConguaglio(plain));
   });
 
+  it('takes no commission, even one matched without the amount', () => {
+    const plain = handPaid(fixtureInput(), 'bill-acqua');
+    const input = handPaid(fixtureInput(), 'bill-acqua');
+    input.matches.push({
+      id: 'm-comm',
+      v: 1,
+      rev: 1,
+      itemType: 'bill',
+      itemId: 'bill-acqua',
+      transactionId: 'tx-comm',
+      transactionDate: isoDate('2027-07-20'),
+      amount: cents(80),
+      part: 'commission',
+      confirmed: true,
+      by: 'manual',
+    });
+    expect(item(input, 'bill-acqua')?.commission).toBe(0);
+    expect(calcConguaglio(input)).toEqual(calcConguaglio(plain));
+  });
+
   it('an assumed match (before B1) does not stop the mark', () => {
     const input = handPaid(fixtureInput(), 'bill-acqua');
     const assumed: BillMatch = {

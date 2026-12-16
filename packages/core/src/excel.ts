@@ -108,11 +108,12 @@ export function excelItems(input: ConguaglioInput, result: ConguaglioResult): Ex
 
   const billItem = (bill: Bill): ExcelItem => {
     const debited = debits('bill', bill.id);
-    const { commission } = debited;
-    // R547: no debit of its amount, the bill counts as paid by hand on that day.
+    // R547: no debit of its amount, the bill counts as paid by hand on that day, no commission.
     const byHand = debited.debitDates.length === 0 ? bill.paidByHand : undefined;
-    const amount = byHand === undefined ? debited.amount : expectedDebit(bill);
-    const debitDates = byHand === undefined ? debited.debitDates : [byHand.date];
+    const { amount, commission, debitDates } =
+      byHand === undefined
+        ? debited
+        : { amount: expectedDebit(bill), commission: cents(0), debitDates: [byHand.date] };
     const amounts = allocateBillToMonths(bill, amount);
     const commissions = allocateBillToMonths(bill, commission);
     const shares = amounts.map((share, i) => ({

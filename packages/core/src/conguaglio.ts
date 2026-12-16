@@ -743,7 +743,7 @@ export function calcConguaglio(input: ConguaglioInput): ConguaglioResult {
         ? matchedPaid
         : bill.paidByHand === undefined
           ? undefined
-          : { amount: expectedDebit(bill), commission: matchedPaid?.commission ?? 0 };
+          : { amount: expectedDebit(bill), commission: 0 };
     if (paid === undefined) {
       pending.push(waitingFor('bill', bill.id));
       continue;
