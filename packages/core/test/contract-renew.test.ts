@@ -424,10 +424,17 @@ describe('a closed lease year a renewal splits (R554)', () => {
       ids('o'),
     );
     const [reopened] = await closings(store);
-    expect(await renew(store, [A.id])).toMatchObject({ status: 'saved' });
+    const saved = await renew(store, [A.id]);
+    if (saved.status !== 'saved') throw new Error(saved.status);
     const renamed = (await closings(store)).find((c) => c.id === NEW_ID);
     expect(renamed?.reopened).toEqual(reopened?.reopened);
     expect(renamed?.snapshot).toEqual(reopened?.snapshot);
+    expect(await undoByHand(store, saved.operationId, 'p1', later, ids('u'))).toMatchObject({
+      status: 'undone',
+    });
+    const back = (await closings(store)).find((c) => c.id === OLD_ID);
+    expect(back?.deleted).toBeUndefined();
+    expect(back?.reopened).toEqual(reopened?.reopened);
   });
 
   it('a recovery of the closed lease year goes with it to the new label', async () => {

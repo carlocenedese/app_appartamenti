@@ -1022,6 +1022,27 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
     edit.check.mockResolvedValue(undefined);
   });
 
+  it('R554: a renamed closing is said in the box and does not stop the change', async () => {
+    edit.check.mockResolvedValue({
+      blocking: false,
+      recoveries: [],
+      closings: [],
+      relabels: [{ from: '2026-27', to: '2026-27, fino a marzo' }],
+      files: [],
+    });
+    outlet.append(apartmentEditPanel(choices, edit, vi.fn()));
+    button('Salva le modifiche').click();
+    await vi.waitFor(() => expect(outlet.querySelector('.period-change li')).not.toBeNull());
+    expect(outlet.querySelector('.period-change li')?.textContent).toBe(
+      'La chiusura di «2026-27» diventa «2026-27, fino a marzo»: stessi mesi.',
+    );
+    expect(outlet.querySelector('#modifica-periodi-conferma')).toBeNull();
+    button('Salva le modifiche').click();
+    await vi.waitFor(() => expect(edit.save).toHaveBeenCalled());
+    edit.check.mockReset();
+    edit.check.mockResolvedValue(undefined);
+  });
+
   it('marks the rooms with a tenant and takes an optional last month', async () => {
     const add = vi.fn<TenantAddActions['add']>(() => Promise.resolve({ ok: true, text: 'Fatto.' }));
     outlet.append(
