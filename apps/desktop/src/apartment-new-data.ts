@@ -389,6 +389,28 @@ export async function createApartment(
   return { ok: true, text: said, undo: [result.operationId] };
 }
 
+/** `2026-04` as `04/2026`, as the month fields write it. */
+const typed = (m: YearMonth): string => `${m.slice(5, 7)}/${m.slice(0, 4)}`;
+
+/**
+ * R549: refuses `contract` when it shares a month with one of `others` (live contracts of the
+ * apartment): two rents for one month; the core only warns (`contract-overlap`). Over a later
+ * contract only the months in common are said: a first month after it would not help.
+ */
+function overlap(
+  others: readonly Pick<Contract, 'start' | 'end'>[],
+  contract: Pick<Contract, 'start' | 'end'>,
+): void {
+  const over = others.filter((c) => c.start <= contract.end && contract.start <= c.end).at(-1);
+  if (over === undefined) return;
+  const said = `Il contratto si sovrappone a quello dal ${typed(over.start)} al ${typed(over.end)}`;
+  if (over.start <= contract.start) {
+    no(`${said}: il primo mese deve essere dopo ${typed(over.end)}.`);
+  }
+  const to = over.end < contract.end ? over.end : contract.end;
+  no(`${said} nei mesi dal ${typed(over.start)} al ${typed(to)}.`);
+}
+
 /** What «Modifica» may change (plan 69): the name stays, it names the folder. */
 export interface ApartmentEdit {
   address?: string;
@@ -487,7 +509,13 @@ export async function saveApartmentEdit(
       no('Il contratto finisce prima di cominciare: controlla i mesi.');
     }
     sameRooms(input.rooms);
-    const stored = (await liveContracts(store, apartmentId)).at(-1);
+    const contracts = await liveContracts(store, apartmentId);
+    const stored = contracts.at(-1);
+    // R549 (review): the latest contract never moves onto another.
+    overlap(
+      contracts.filter((c) => c !== stored),
+      input.contract,
+    );
     // R518 (review I1): the start and the months of the contract first, with the recoveries
     // moved; then the rest of the apartment and of the contract. Plan 93: all one operation.
     const periods = await changePeriods(
@@ -590,6 +618,44 @@ export async function saveApartmentEdit(
 }
 
 const NOTHING = 'Niente da salvare: i dati sono già questi.';
+
+/**
+ * «Nuovo contratto» (R549): a contract beside the others, which stay as they are, with the
+ * settlement rule of the latest (the rule is the apartment's). One that shares a month with a
+ * live contract is refused: two rents for one month (the core only warns, `contract-overlap`).
+ */
+export async function addContract(
+  io: SettlementIo,
+  apartmentId: string,
+  input: Pick<Contract, 'type' | 'start' | 'end'>,
+): Promise<ActionOutcome> {
+  const { profileId, clock, newId } = io;
+  const meta = { kind: 'contract.save', summary: 'Contratto aggiunto.', apartmentId };
+  return oneOperation(io, meta, async (store) => {
+    if (input.end < input.start) return no('L’ultimo mese viene prima del primo.');
+    const contracts = await liveContracts(store, apartmentId);
+    const latest = contracts.at(-1);
+    if (latest === undefined) {
+      return no('Questo appartamento non ha ancora un contratto: aggiungilo da «Modifica».');
+    }
+    overlap(contracts, input);
+    const saved = await saveContract(
+      store,
+      { id: newId(), apartmentId, ...input, settlement: latest.settlement },
+      profileId,
+      clock,
+      newId,
+    );
+    if (saved.status === 'refused') {
+      return no(
+        saved.reason === 'inconsistent-store'
+          ? CHECK
+          : 'Controlla i mesi del contratto: Robin non può salvarlo.',
+      );
+    }
+    return 'Contratto aggiunto. Si annulla da Notifiche.';
+  });
+}
 
 /** «Aggiungi inquilino» (plan 69): one person into one room, from a month of a contract. */
 export async function addTenant(

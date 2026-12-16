@@ -48,7 +48,7 @@ Se la cartella non si raggiunge, la Home dice «Non trovo la cartella di Robin»
 
 A sinistra la barra ha, in ordine: «Home», «Da rivedere» (con il numero delle voci), «Appartamenti», «Notifiche», e nel gruppo «Banca e fisco» «Scadenze e pagamenti», «Saldo tra conti» e «Tasse e stime». In basso c'è «Guida», e sotto la riga con il tuo nome, che apre «Impostazioni».
 
-In alto, il selettore «Appartamento» ti fa passare a un appartamento o a «Tutti gli appartamenti». Se sei già dentro un appartamento, resti nella stessa sezione (per esempio «Conguaglio»). Se sei in un'altra pagina (Home, «Scadenze e pagamenti», «Tasse e stime» e così via), scegliere un appartamento apre i suoi «Affitti e pagamenti». L'annualità si sceglie invece nel selettore «Periodo» di ogni sezione.
+In alto, il selettore «Appartamento» ti fa passare a un appartamento o a «Tutti gli appartamenti». Se sei già dentro un appartamento, resti nella stessa sezione (per esempio «Conguaglio»). Se sei in un'altra pagina (Home, «Scadenze e pagamenti», «Tasse e stime» e così via), scegliere un appartamento apre i suoi «Affitti e pagamenti». L'annualità si sceglie invece nel selettore «Periodo» di ogni sezione; in «Affitti e pagamenti» nel selettore «Annualità».
 
 Se questo computer conosce due o più gruppi (vedi «Cartelle dei gruppi» in Impostazioni), sotto il marchio c'è il selettore «Gruppo» con il nome del gruppo aperto. Sceglierne un altro è come premere «Apri»: Robin controlla la cartella e, se va bene, si riapre su quel gruppo. Se non va, un messaggio dice perché e il gruppo aperto resta lo stesso. Con la barra a sole icone o nascosta il selettore non si vede: usa Impostazioni.
 

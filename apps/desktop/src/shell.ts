@@ -156,6 +156,8 @@ export interface ShellInput {
   autoIcons?: boolean;
   /** «Modifica» in the head of an apartment (R479); absent: no button. */
   onEdit?: (apartmentId: string) => void;
+  /** «Nuovo contratto» beside «Modifica» (R549); absent: no button. */
+  onNewContract?: (apartmentId: string) => void;
   /** The known groups (R541): with two or more, a selector under the brand. */
   groups?: readonly { folder: string; label: string; current: boolean }[];
   /** Another group chosen in the selector. */
@@ -423,6 +425,7 @@ function apartmentHead(
   apartment: { id: string; name: string },
   tab: ApartmentTab,
   onEdit?: (apartmentId: string) => void,
+  onNewContract?: (apartmentId: string) => void,
 ): HTMLElement[] {
   const crumbs = el('nav', 'breadcrumbs');
   crumbs.setAttribute('aria-label', 'Percorso');
@@ -434,6 +437,12 @@ function apartmentHead(
 
   const head = el('div', 'apartment-head');
   head.append(avatar(apartment.name), el('h1', '', apartment.name));
+  if (onNewContract !== undefined) {
+    const add = button('Nuovo contratto', () => onNewContract(apartment.id));
+    add.className = 'btn btn-secondary btn-small apartment-edit';
+    add.setAttribute('aria-label', `Nuovo contratto di ${apartment.name}`);
+    head.append(add);
+  }
   if (onEdit !== undefined) {
     const edit = button('Modifica', () => onEdit(apartment.id));
     edit.className = 'btn btn-secondary btn-small apartment-edit';
@@ -472,7 +481,7 @@ export function renderShell(
   if (apartment !== undefined && route.page === 'appartamento') {
     // The page of a tenant has its own breadcrumbs and head (Figma 10).
     if (route.tenant === undefined)
-      main.append(...apartmentHead(apartment, route.tab, input.onEdit));
+      main.append(...apartmentHead(apartment, route.tab, input.onEdit, input.onNewContract));
   } else if (route.page === 'appartamento' && input.apartments.length > 0) {
     // An address of an apartment the group does not have (removed, or typed by hand).
     const back = link('', { page: 'appartamenti' }, false);

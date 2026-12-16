@@ -10,8 +10,11 @@ Quando serve: vuoi sapere a colpo d'occhio se gli inquilini di un appartamento s
 
 1. Apri l'appartamento da **Appartamenti**.
 2. Resta nella sezione **Affitti e pagamenti**.
+3. Per guardare un'altra annualità sceglila nel selettore **Annualità** in alto: ci sono tutte quelle dei contratti dell'appartamento, dal primo mese del primo contratto all'ultimo mese dell'ultimo (un 3+2 ne ha cinque). Robin apre su quella di oggi e ricorda la scelta finché resta aperto.
 
-Vedi il titolo **Gli inquilini sono in regola?** con l'annualità, quattro cifre (**Incassato da …**, **Atteso fino a …**, **Da ricevere**, **Caparre**) e una tabella con un inquilino per riga e un mese per colonna. Ogni mese ha un segno: **Incassato**, **Parziale**, **Non incassato**, **Da verificare** oppure **Non ancora dovuto**. La legenda è dietro la «i» dei titoli: quella della caparra accanto a **Caparra**, quella dei mesi accanto al titolo **Gli inquilini sono in regola?**. Si apre passando il mouse sul titolo della colonna, premendo la «i» oppure cliccando un segno della colonna. La caparra versata ha il segno verde vuoto; quando nella cartella dell'inquilino ci sono anche il modulo caparra e il modulo firmato, il segno è verde pieno (**Caparra versata, documenti a posto**).
+Vedi l'annualità, il titolo **Gli inquilini sono in regola?**, quattro cifre (**Incassato da …**, **Atteso fino a …**, **Da ricevere**, **Caparre**) e una tabella con un inquilino per riga e un mese per colonna. Ogni mese ha un segno: **Incassato**, **Parziale**, **Non incassato**, **Da verificare** oppure **Non ancora dovuto**. La legenda è dietro la «i» dei titoli: quella della caparra accanto a **Caparra**, quella dei mesi accanto al titolo **Gli inquilini sono in regola?**. Si apre passando il mouse sul titolo della colonna, premendo la «i» oppure cliccando un segno della colonna. La caparra versata ha il segno verde vuoto; quando nella cartella dell'inquilino ci sono anche il modulo caparra e il modulo firmato, il segno è verde pieno (**Caparra versata, documenti a posto**).
+
+In un'annualità passata **Atteso fino a …** arriva all'ultimo mese dell'annualità; in una futura non c'è ancora niente di atteso.
 
 Cosa succede dopo: un mese diventa **Incassato** quando Robin trova l'affitto nell'estratto conto (vedi [Riconciliazione](06-riconciliazione.md)). In fondo alla pagina **Registra un pagamento** serve per un affitto che gli estratti conto non mostrano: se il bonifico arriva con un estratto, confermalo invece in Da rivedere, perché registrarlo anche qui lo conterebbe due volte.
 

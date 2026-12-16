@@ -137,6 +137,7 @@ import { renderTenant } from './tenant';
 import type { FileFixActions, TenantState } from './tenant';
 import { tauriFileTextBackend } from './file-text-tauri';
 import {
+  addContract,
   addTenant,
   createApartment,
   editChoices,
@@ -145,7 +146,12 @@ import {
   saveTenantEdit,
   tenantEditChoices,
 } from './apartment-new-data';
-import { apartmentEditPanel, tenantAddPanel, tenantEditPanel } from './apartment-new';
+import {
+  apartmentEditPanel,
+  contractNewPanel,
+  tenantAddPanel,
+  tenantEditPanel,
+} from './apartment-new';
 import { depositStatement, keepDepositOn, loadTakeover, registerTakeover } from './takeover-data';
 import { loadTenantPage } from './tenant-data';
 import { ensureNewFolders, ensureTenantFolder, markSigned, stayFolder } from './tenant-folder-data';
@@ -661,7 +667,9 @@ export async function showShellDemo(
   let statementIo: SettlementIo | undefined;
   let opener: Opener | undefined;
   // «Affitti e pagamenti» (06): invented in the browser, the folder inside the app.
-  let rent = (apartmentId: string): Promise<RentData> => Promise.resolve(demoRent(apartmentId));
+  // The fixed data have one lease year: the one chosen is not read.
+  let rent: (apartmentId: string, label?: string) => Promise<RentData> = (apartmentId) =>
+    Promise.resolve(demoRent(apartmentId));
   // «Bollette» (07): invented in the browser, the folder inside the app.
   let bills: (apartmentId: string, periodLabel: string) => Promise<BillsData> = (apartmentId) =>
     Promise.resolve(demoBills(apartmentId));
@@ -796,7 +804,12 @@ export async function showShellDemo(
         return { ...(text === undefined ? {} : { text }), refused: report === 'refused' };
       };
     }
-    rent = (apartmentId) => loadRentData(readOnce(store), { apartmentId, today: now().today });
+    rent = (apartmentId, label) =>
+      loadRentData(readOnce(store), {
+        apartmentId,
+        today: now().today,
+        ...(label === undefined ? {} : { label }),
+      });
     bills = (apartmentId, periodLabel) =>
       loadBillsData(readOnce(store), { apartmentId, periodLabel });
     settlement = (apartmentId, periodLabel, read = readOnce(store)) =>
@@ -944,7 +957,12 @@ export async function showShellDemo(
       ...(home.kind === 'ready' ? { reviewCount: home.model.reviewCount } : {}),
       ...(data?.userName === undefined ? {} : { userName: data.userName }),
       onSearch: search,
-      ...(settlementIo === undefined ? {} : { onEdit: (id) => editApartment(outlet, id) }),
+      ...(settlementIo === undefined
+        ? {}
+        : {
+            onEdit: (id) => editApartment(outlet, id),
+            onNewContract: (id) => newContract(outlet, id),
+          }),
       sidebar,
       autoIcons,
       onSidebar: (mode) => {
@@ -1425,6 +1443,8 @@ export async function showShellDemo(
 
   // «Affitti e pagamenti»: read again each time the tab is shown; only the latest reading draws.
   let rentTurn = 0;
+  // R549: the lease year chosen for each apartment while Robin is open, as `billsPeriod`.
+  const rentYear = new Map<string, string>();
   const showRent = (outlet: HTMLElement, apartment: { id: string; name: string }): void => {
     const mine = (rentTurn += 1);
     const draw = (state: RentState): void => {
@@ -1433,21 +1453,35 @@ export async function showShellDemo(
     renderRent(outlet, { kind: 'loading' });
     const retry = (): void => showRent(outlet, apartment);
     const read = async () => {
-      const result = await rent(apartment.id);
+      const result = await rent(apartment.id, rentYear.get(apartment.id));
       return [
         result,
         result.status === 'loaded' ? await paymentsOf(apartment.id) : undefined,
       ] as const;
     };
     read().then(
-      ([result, payments]) =>
+      ([result, payments]) => {
+        // A chosen year gone (a contract changed): forgotten, today's is shown.
+        if (result.status === 'loaded' && result.grid.label !== rentYear.get(apartment.id)) {
+          rentYear.delete(apartment.id);
+        }
         draw(
           result.status === 'loaded'
-            ? { kind: 'ready', grid: result.grid, ...(payments === undefined ? {} : { payments }) }
+            ? {
+                kind: 'ready',
+                grid: result.grid,
+                ...(payments === undefined ? {} : { payments }),
+                ...(result.years === undefined ? {} : { years: result.years }),
+                onYear: (label) => {
+                  rentYear.set(apartment.id, label);
+                  retry();
+                },
+              }
             : result.status === 'missing'
               ? { kind: 'missing' }
               : { kind: 'error', reason: result.status, onRetry: retry },
-        ),
+        );
+      },
       () => draw({ kind: 'error', reason: 'failed', onRetry: retry }),
     );
   };
@@ -2197,6 +2231,17 @@ export async function showShellDemo(
             toast,
             reload: () => load(),
           },
+          close,
+        ),
+    );
+  const newContract = (outlet: HTMLElement, apartmentId: string): void =>
+    openOver(
+      outlet,
+      (store) => editChoices(store, apartmentId),
+      (choices, io, close) =>
+        contractNewPanel(
+          choices,
+          { add: (input) => addContract(io, apartmentId, input), toast, reload: () => load() },
           close,
         ),
     );

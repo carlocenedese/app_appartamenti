@@ -18,6 +18,11 @@
   font-weight: var(--peso-medio);
 }
 
+/* The lease year to choose (R549): as wide as its name, like the chip. */
+.shell .rent > .select-pill {
+  align-self: flex-start;
+}
+
 /* Four figures side by side, one under the other when there is no room. */
 .rent-box {
   display: flex;

@@ -197,6 +197,59 @@ describe('renderRent', () => {
     expect(sign?.getAttribute('aria-label')).toBe('Caparra versata, documenti a posto');
   });
 
+  it('offers the lease years of the contracts to choose, on the one shown (R549)', () => {
+    const onYear = vi.fn();
+    renderRent(outlet, {
+      kind: 'ready',
+      grid: grid(),
+      years: ['2024-25', '2025-26', '2026-27', '2027-28', '2028-29'],
+      onYear,
+    });
+    expect(outlet.querySelector('.period-chip')).toBeNull();
+    const choice = outlet.querySelector<HTMLSelectElement>('.select-pill select');
+    expect(choice?.getAttribute('aria-label')).toBe('Annualità');
+    expect([...(choice?.options ?? [])].map((o) => o.text)).toEqual([
+      'Annualità 2024-25',
+      'Annualità 2025-26',
+      'Annualità 2026-27',
+      'Annualità 2027-28',
+      'Annualità 2028-29',
+    ]);
+    expect(choice?.value).toBe('2026-27');
+    if (choice === null) throw new Error('select');
+    choice.value = '2025-26';
+    choice.dispatchEvent(new Event('change'));
+    expect(onYear).toHaveBeenCalledWith('2025-26');
+  });
+
+  it('names a lease year from January by its year, and keeps the chip with one year (R549)', () => {
+    const january = months.map((m, i) => `2026-${String(i + 1).padStart(2, '0')}` as YearMonth);
+    renderRent(outlet, {
+      kind: 'ready',
+      grid: { ...grid(), months: january },
+      years: ['2025-26', '2026-27'],
+      onYear: vi.fn(),
+    });
+    expect([...outlet.querySelectorAll('.select-pill option')].map((o) => o.textContent)).toEqual([
+      'Annualità 2025',
+      'Annualità 2026',
+    ]);
+    renderRent(outlet, { kind: 'ready', grid: grid(), years: ['2026-27'], onYear: vi.fn() });
+    expect(text(outlet.querySelector('.period-chip'))).toBe('Annualità 2026-27');
+  });
+
+  it('expects a past year up to its last month (R549)', () => {
+    const past = months.map(
+      (m) => `${String(Number(m.slice(0, 4)) - 1)}${m.slice(4)}` as YearMonth,
+    );
+    renderRent(outlet, { kind: 'ready', grid: { ...grid(), label: '2025-26', months: past } });
+    const figures = [...outlet.querySelectorAll('.rent-box .figure')].map(text);
+    expect(figures.slice(0, 2)).toEqual([
+      'Incassato da ottobre € 680,00',
+      'Atteso fino a settembre € 1.860,00',
+    ]);
+  });
+
   it('says so when the year has no tenant', () => {
     renderRent(outlet, { kind: 'ready', grid: { ...grid(), rows: [] } });
     expect(outlet.querySelector('table')).toBeNull();
