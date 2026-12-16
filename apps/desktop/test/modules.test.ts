@@ -409,8 +409,8 @@ describe('renderModules', () => {
     expect(document.activeElement?.getAttribute('aria-label')).toContain('Subentro');
     // Where the file goes is in the «i» of the tab, first on the page (R542).
     expect(outlet.firstElementChild?.querySelector('.info-button')).not.toBeNull();
-    expect(infoText(outlet, 'Informazioni su Moduli')).toMatch(
-      /^Il file va nella cartella dell’inquilino, Contratti\/<annualità>\/Inquilini\/<nome>;/,
+    expect(infoText(outlet, 'Informazioni su Moduli')).toBe(
+      'Il file va nella cartella dell’inquilino, Contratti/<annualità>/Inquilini/<nome>; il contratto in Contratti/<annualità>/Contratto. Solo Word: il PDF si fa da lì.',
     );
     expect(outlet.querySelector('.page-note')).toBeNull();
   });

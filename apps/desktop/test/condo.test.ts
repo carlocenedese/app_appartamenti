@@ -249,6 +249,12 @@ describe('renderCondo', () => {
   it('adds a document and goes to its year; a wrong year stops the write', async () => {
     const a = show(demo());
     press('Aggiungi documento');
+    expect(
+      infoText(
+        outlet.querySelector('[role=dialog]') ?? outlet,
+        'Informazioni su Aggiungi documento',
+      ),
+    ).toBe('Gli importi di un preventivo o di un consuntivo, come li scrive l’amministratore.');
     type('condo-tipo', 'consuntivo');
     type('condo-esercizio', '2026-28');
     type('condo-totale', '1.300,00');
@@ -269,6 +275,9 @@ describe('renderCondo', () => {
   it('adds an instalment, and refuses one past the number of the year', async () => {
     const a = show(demo());
     press('Aggiungi rata');
+    expect(
+      infoText(outlet.querySelector('[role=dialog]') ?? outlet, 'Informazioni su Aggiungi rata'),
+    ).toBe('Una rata alla volta, come nel piano dell’amministratore.');
     type('condo-genere', 'ordinaria');
     type('condo-rate', '3');
     type('condo-rata', '4');

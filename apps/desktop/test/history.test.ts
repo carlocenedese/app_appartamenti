@@ -184,7 +184,9 @@ describe('renderHistory', () => {
     expect(outlet.textContent).not.toContain('Affitti incassati');
     // How the figures are made is in the «i» of the tab, first on the page (R542).
     expect(outlet.firstElementChild?.querySelector('.info-button')).not.toBeNull();
-    expect(infoText(outlet, 'Informazioni su Storico')).toContain('non ci sono ancora');
+    expect(infoText(outlet.firstElementChild ?? outlet, 'Informazioni su Storico')).toBe(
+      'Gli importi sono quelli della scheda Conguaglio. La cedolare è ripartita: gli affitti incassati del periodo, senza forfait, per l’aliquota del contratto; solo a periodo finito. Le spese della proprietà per annualità non ci sono ancora.',
+    );
     expect(outlet.querySelector('.page-note')).toBeNull();
   });
 
@@ -561,6 +563,14 @@ describe('Storico, the bills of each period (plan 96)', () => {
       link: vi.fn(),
     });
     expect(texts('.past-annualita .history-bills-toggle')).toEqual(['Bollette (2)']);
+    expect(
+      infoText(
+        outlet.querySelector('.past-annualita') ?? outlet,
+        'Informazioni su Annualità importate',
+      ),
+    ).toBe(
+      'Importate dai vecchi Excel: chiuse e in sola lettura, non entrano in nessun conguaglio né calcolo. Le somme sono quelle delle colonne del file, solo delle righe che le hanno.',
+    );
     toggles()[0]?.click();
     const list = outlet.querySelector('.history-bills') as Element;
     expect(texts('thead th', list)).toEqual(['Tipo', 'Mesi', 'Importo', 'Importo finale']);

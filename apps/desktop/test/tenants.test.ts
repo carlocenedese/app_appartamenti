@@ -148,7 +148,9 @@ describe('renderTenants', () => {
     expect(texts('.page-note')).toEqual([]);
     expect(
       infoText(outlet.querySelector('.settlement-bar') ?? outlet, 'Informazioni su Inquilini'),
-    ).toMatch(/^Dati personali/);
+    ).toBe(
+      'Dati personali (documento, codice fiscale, residenza) restano nella parte riservata ai proprietari: non finiscono negli Excel né nei messaggi.',
+    );
     // The row opens the page of its tenant, by the link of the name.
     const open = rows[0]?.querySelector<HTMLAnchorElement>('a.row-open');
     expect(open?.getAttribute('href')).toMatch(/^#\/appartamenti\/a1\/inquilini\/.+/);

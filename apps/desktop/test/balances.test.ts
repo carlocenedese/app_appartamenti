@@ -131,8 +131,10 @@ describe('«Saldo tra conti» (plan 46)', () => {
     ).toEqual(['true', 'true', 'true']);
     expect(outlet.querySelector('.balance-pending')).toBeNull();
     expect(outlet.querySelector('.page-note')).toBeNull();
-    expect(infoText(outlet, 'Informazioni su Saldo tra conti')).toContain(
-      'i giroconti registrati come restituzione (confermati in Da rivedere',
+    expect(
+      infoText(outlet.querySelector('.title-info') ?? outlet, 'Informazioni su Saldo tra conti'),
+    ).toBe(
+      'Quando un conto paga una spesa di un altro appartamento, qui vedi quanto deve tornare e da quali voci nasce.\nIl saldo conta le spese abbinate o riconosciute negli estratti conto, i giroconti registrati come restituzione (confermati in Da rivedere, o riconosciuti poi da Robin) e le restituzioni registrate qui.',
     );
   });
 

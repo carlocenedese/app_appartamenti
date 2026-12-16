@@ -177,3 +177,9 @@
 [aria-invalid='true'] + .sign-ok {
   visibility: hidden;
 }
+
+/* The heads of «Documenti» and «Movimenti» are as high as a title and a line (R542): the tabs under
+   them stay where they are. */
+.review-head .page-head-text {
+  min-height: calc(var(--tipo-titolo-1) * 1.08 + var(--spazio-4) + var(--tipo-corpo) * 1.45);
+}

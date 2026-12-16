@@ -179,7 +179,8 @@
   white-space: nowrap;
 }
 .legend-host:hover .legend,
-.legend-host:focus-within .legend {
+.legend-host:focus-within .legend,
+.legend-host.legend-open .legend {
   display: flex;
 }
 .legend-host.legend-closed .legend {
@@ -199,7 +200,10 @@
   gap: var(--spazio-8);
   /* Its own width, not what is left right of the «i»: then it is moved inside the window. */
   width: max-content;
-  max-width: min(40ch, calc(100vw - 16px));
+  /* 100vw counts a scrollbar too. */
+  max-width: min(40ch, calc(100vw - 32px));
+  max-height: calc(100vh - 16px);
+  overflow: auto;
   line-height: 1.45;
   white-space: normal;
 }

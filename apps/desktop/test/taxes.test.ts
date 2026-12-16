@@ -414,6 +414,14 @@ describe('«Tasse e stime» (plan 49)', () => {
     expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(
       'Stima di inizio anno: IMU, 2026',
     );
+    expect(
+      infoText(
+        outlet.querySelector('[role=dialog]') ?? outlet,
+        'Informazioni su Stima di inizio anno: IMU, 2026',
+      ),
+    ).toBe(
+      'Quanto pensi di pagare nell’anno per questa voce, appartamento per appartamento: Robin lo confronta con quanto hai pagato e quanto è ancora previsto. Per confrontare la voce serve la stima di ogni appartamento; zero è una stima. Va nel registro delle modifiche: si annulla da Notifiche.',
+    );
     expect(document.activeElement).toBe(outlet.querySelector('[role=dialog] h2'));
     // The estimate each apartment has.
     expect(
@@ -492,6 +500,19 @@ describe('«Tasse e stime» (plan 49)', () => {
     expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(
       'Conferma la differenza: Imposta di registro e proroghe, 2026',
     );
+    // What confirming does stays in sight; the rest is in the «i» (R542).
+    const confirm = outlet.querySelector<HTMLElement>('[role=dialog]') ?? outlet;
+    expect(confirm.querySelector(':scope > .field-help')?.textContent).toBe(
+      'Dici che questa differenza la conosci: la riga diventa «Differenza confermata» e l’avviso sparisce.',
+    );
+    expect(
+      infoText(
+        confirm,
+        'Informazioni su Conferma la differenza: Imposta di registro e proroghe, 2026',
+      ),
+    ).toBe(
+      'Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Notifiche.',
+    );
     submit();
     expect(act.confirm).not.toHaveBeenCalled();
     expect(outlet.querySelector('#conferma-nota-errore')?.textContent).toBe('Scrivi una nota.');
@@ -510,6 +531,14 @@ describe('«Tasse e stime» (plan 49)', () => {
     button('Cambia la nota')?.click();
     expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(
       'Cambia la nota: TARI, 2026',
+    );
+    expect(
+      infoText(
+        outlet.querySelector('[role=dialog]') ?? outlet,
+        'Informazioni su Cambia la nota: TARI, 2026',
+      ),
+    ).toBe(
+      'La nota resta con la conferma della differenza. Va nel registro delle modifiche: si annulla da Notifiche.',
     );
     expect(outlet.querySelector<HTMLInputElement>('#conferma-nota')?.value).toBe(
       'Arrotondamento della TARI',
@@ -756,6 +785,18 @@ describe('«Tasse e stime» (plan 49)', () => {
       const dialog = outlet.querySelector('[role=dialog]');
       expect(dialog?.querySelector('h2')?.textContent).toBe(
         'Cambia appartamento all’F24 del 16/06/2026, € 300,00',
+      );
+      // Where the F24 goes stays in sight; the rest is in the «i» (R542).
+      expect(dialog?.querySelector(':scope > .field-help')?.textContent).toBe(
+        'L’F24 passa nelle tasse dell’altro appartamento e il saldo tra conti si ricalcola.',
+      );
+      expect(
+        infoText(
+          dialog ?? outlet,
+          'Informazioni su Cambia appartamento all’F24 del 16/06/2026, € 300,00',
+        ),
+      ).toBe(
+        'Robin lo dice qui sotto prima di scrivere. Va nel registro delle modifiche: si annulla da Notifiche.',
       );
       const choice = outlet.querySelector<HTMLSelectElement>('#f24-appartamento');
       // The apartment it is of is no choice; the others of every taxpayer are.

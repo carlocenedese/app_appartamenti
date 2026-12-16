@@ -298,10 +298,17 @@ function confirmPanel(
   );
   return formPanel({
     title: `${change ? 'Cambia la nota' : 'Conferma la differenza'}: ${VOCI[row.voce]}, ${state.year}`,
+    // What confirming does stays in sight (R542).
+    ...(change
+      ? {}
+      : {
+          intro:
+            'Dici che questa differenza la conosci: la riga diventa «Differenza confermata» e l’avviso sparisce.',
+        }),
     about: [
       change
         ? 'La nota resta con la conferma della differenza. Va nel registro delle modifiche: si annulla da Notifiche.'
-        : 'Dici che questa differenza la conosci: la riga diventa «Differenza confermata» e l’avviso sparisce. Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Notifiche.',
+        : 'Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Notifiche.',
     ],
     fields: [note.wrap],
     submit: change ? 'Salva la nota' : 'Conferma la differenza',
@@ -554,8 +561,10 @@ function reassignPanel(
   const heading = el('h3', '', 'Che cosa cambia');
   return formPanel({
     title: `Cambia appartamento all’F24 del ${screenDate(debit.date)}, ${formatEuro(debit.amount)}`,
+    // Where the F24 goes stays in sight (R542).
+    intro: 'L’F24 passa nelle tasse dell’altro appartamento e il saldo tra conti si ricalcola.',
     about: [
-      'L’F24 passa nelle tasse dell’altro appartamento e il saldo tra conti si ricalcola. Robin lo dice qui sotto prima di scrivere. Va nel registro delle modifiche: si annulla da Notifiche.',
+      'Robin lo dice qui sotto prima di scrivere. Va nel registro delle modifiche: si annulla da Notifiche.',
     ],
     fields: [choice.wrap, heading, changes],
     submit: 'Cambia',

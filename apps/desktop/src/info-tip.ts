@@ -27,9 +27,12 @@ export function infoTip(
   );
   tip.id = id;
   tip.setAttribute('role', 'tooltip');
-  tip.append(
-    ...content.map((c) => (typeof c === 'string' ? el('span', 'legend-paragraph', c) : c)),
-  );
+  // A space between paragraphs: the description read aloud (built from the text of a hidden
+  // tooltip) does not run «frase.Seconda» together.
+  content.forEach((c, i) => {
+    if (i > 0) tip.append(' ');
+    tip.append(typeof c === 'string' ? el('span', 'legend-paragraph', c) : c);
+  });
   info.setAttribute('aria-describedby', tip.id);
   // Escape closes it until the pointer or the focus leave (WCAG 1.4.13); the panel around it
   // closes on the next one.
@@ -39,20 +42,35 @@ export function infoTip(
     event.stopPropagation();
   });
   const reopen = (): void => host.classList.remove('legend-closed');
+  // Opened by the pointer alone, Escape closes it wherever the focus is (WCAG 1.4.13).
+  const dismiss = (event: Event): void => {
+    if (event instanceof KeyboardEvent && event.key === 'Escape') {
+      host.classList.add('legend-closed');
+    }
+  };
   info.addEventListener('blur', reopen);
   host.addEventListener('mouseleave', reopen);
   // Out of the scrolling box, placed wherever the page or the table scrolls while it is open;
-  // again after the browser has scrolled a focused «i» into view.
+  // again after the browser has scrolled a focused «i» into view. Shown by `legend-open` before it
+  // is measured, so its size is real on the first hover; then kept 8 px inside the window.
   const place = (): void => {
+    host.classList.add('legend-open');
     const at = host.getBoundingClientRect();
     const width = document.documentElement.clientWidth;
+    const height = window.innerHeight;
+    const [w, h] = [tip.offsetWidth, tip.offsetHeight];
+    const inside = (at: number, size: number, room: number): number =>
+      Math.max(8, Math.min(at, room - size - 8));
     if (side === 'left') {
-      tip.style.top = `${String(at.top)}px`;
-      tip.style.right = `${String(width - at.left + 4)}px`;
+      tip.style.top = `${String(inside(at.top, h, height))}px`;
+      tip.style.right = `${String(Math.min(width - at.left + 4, width - w - 8))}px`;
       return;
     }
-    tip.style.top = `${String(at.bottom + 4)}px`;
-    tip.style.left = `${String(Math.max(8, Math.min(at.left, width - tip.offsetWidth - 8)))}px`;
+    // Under the «i»; above it when there is no room below.
+    const below = at.bottom + 4;
+    const top = below + h > height - 8 ? at.top - 4 - h : below;
+    tip.style.top = `${String(inside(top, h, height))}px`;
+    tip.style.left = `${String(inside(at.left, w, width))}px`;
   };
   let hovered = false;
   let focused = false;
@@ -60,6 +78,7 @@ export function infoTip(
     const method = on ? 'addEventListener' : 'removeEventListener';
     window[method]('scroll', place, true);
     window[method]('resize', place);
+    window[method]('keydown', dismiss);
   };
   const open = (): void => {
     if (!hovered && !focused) follow(true);
@@ -67,7 +86,9 @@ export function infoTip(
     requestAnimationFrame(place);
   };
   const close = (): void => {
-    if (!hovered && !focused) follow(false);
+    if (hovered || focused) return;
+    follow(false);
+    host.classList.remove('legend-open');
   };
   host.addEventListener('mouseenter', () => {
     open();

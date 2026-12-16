@@ -23,6 +23,7 @@ import {
 } from '../src/statement-import-data';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
+import { infoText } from './helpers/info';
 
 const io = (t: TrialFolder) => ({
   store: t.store,
@@ -353,6 +354,9 @@ describe('the panel «Importa estratto conto» (plan 71)', () => {
       reload: vi.fn(),
     };
     outlet.append(statementImportPanel([{ id: 'a-1', name: 'Casa' }], actions, vi.fn()));
+    expect(infoText(outlet, 'Informazioni su Importa estratto conto')).toBe(
+      'I movimenti del file compaiono qui sotto, da confermare. Si annulla da Notifiche.',
+    );
     const account = outlet
       .querySelector<HTMLElement>('#estratto-iban')
       ?.closest<HTMLElement>('.new-section');

@@ -609,10 +609,9 @@ const f24Panel: PanelOf = (state, row, onClose) => {
   rememberRow.append(remember, rememberLabel);
   return formPanel({
     title: `Assegna F24 · ${row === undefined ? '' : payableTitle(row)}`,
-    intro: `${row === undefined ? '' : where(row)}.`,
-    about: [
-      'Se l’importo corrisponde all’atteso la rata risulta pagata; altrimenti resta da pagare e la riga dice perché. Va nel registro delle modifiche: si annulla da Notifiche.',
-    ],
+    // The outcome of the write stays in sight (R542).
+    intro: `${row === undefined ? '' : `${where(row)}. `}Se l’importo corrisponde all’atteso la rata risulta pagata; altrimenti resta da pagare e la riga dice perché.`,
+    about: ['Va nel registro delle modifiche: si annulla da Notifiche.'],
     fields: [choice.wrap, rememberRow],
     submit: 'Assegna',
     run: () =>
@@ -801,8 +800,11 @@ const imuPanel: PanelOf = (state, row, onClose) => {
 
   const panel = formPanel({
     title: 'IMU dell’anno',
+    // What it overwrites and what cannot be undone stay in sight (R542).
+    intro:
+      'Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Notifiche; con un F24 già assegnato alle rate, non si annulla un cambio del numero di rate né di con chi è pagata, salvo l’ingresso in un gruppo la cui rata era già pagata prima.',
     about: [
-      'Gli importi dell’IMU di un appartamento per un anno, come li leggi sull’F24 o dal commercialista: Robin non li calcola. Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Notifiche; con un F24 già assegnato alle rate, non si annulla un cambio del numero di rate né di con chi è pagata, salvo l’ingresso in un gruppo la cui rata era già pagata prima.',
+      'Gli importi dell’IMU di un appartamento per un anno, come li leggi sull’F24 o dal commercialista: Robin non li calcola.',
     ],
     fields: [flat.wrap, yearWrap, body, effects],
     remove: {

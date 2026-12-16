@@ -5,6 +5,7 @@ import { billsAdd } from '../src/bill-add';
 import type { BillAddActions } from '../src/bill-add';
 import { renderBills } from '../src/bills';
 import type { BillRow, BillsList } from '../src/bills-data';
+import { infoText } from './helpers/info';
 
 const row = (over: Partial<BillRow>): BillRow => ({
   itemType: 'bill',
@@ -73,6 +74,14 @@ describe('«Aggiungi bolletta»', () => {
     buttons('Aggiungi bolletta')[0]?.click();
     buttons('Aggiungi bolletta')[0]?.click();
     expect(outlet.querySelectorAll('.bill-add-panel')).toHaveLength(1);
+    expect(
+      infoText(
+        outlet.querySelector('.bill-add-panel') ?? outlet,
+        'Informazioni su Aggiungi bolletta',
+      ),
+    ).toBe(
+      'Una bolletta scritta a mano, con o senza PDF: conta nel conguaglio come una bolletta letta da Robin.',
+    );
     // No PDF to pick outside the app.
     expect(buttons('Scegli il PDF…')).toHaveLength(0);
     submit();

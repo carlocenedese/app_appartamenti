@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExtractionResultSchema } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
 import type { PdfRenderer } from '../src/pdf-view';
-import { renderReview } from '../src/review';
+import { movementsHead, renderReview } from '../src/review';
 import reviewCss from '../src/review.css?raw';
 import type { ReviewInput } from '../src/review';
 import type { ConfirmResult, ReviewDoc } from '../src/review-data';
+import { infoText } from './helpers/info';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const source = (page: number) => ({
@@ -101,6 +102,21 @@ const field = (name: string) =>
   outlet.querySelector<HTMLInputElement>(`#campo-${name}`) as HTMLInputElement;
 
 describe('renderReview', () => {
+  it('gives Documenti and Movimenti one head, so the tabs stay where they are (R542)', () => {
+    draw();
+    const documents = outlet.querySelector('.page-head');
+    const movements = movementsHead(document.createElement('h1'));
+    expect(documents?.classList.contains('review-head')).toBe(true);
+    expect(movements.classList.contains('review-head')).toBe(true);
+    const heading = document.createElement('h1');
+    heading.textContent = 'Da rivedere';
+    expect(infoText(movementsHead(heading), 'Informazioni su Da rivedere')).toBe(
+      'I movimenti che aspettano la tua conferma: finché non li confermi, non entrano nei dati.',
+    );
+    // Its height is the one of the head of Documenti, a title and a line (review.css).
+    expect(reviewCss).toMatch(/\.review-head \.page-head-text \{[^}]*min-height/);
+  });
+
   it('says there is nothing to review', () => {
     input.docs = [];
     draw();

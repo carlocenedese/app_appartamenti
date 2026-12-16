@@ -549,6 +549,9 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(menu.hidden).toBe(true);
     expect(panelTitle()).toBe('Ripeti · F24');
     expect(document.activeElement?.textContent).toBe('Ripeti · F24');
+    expect(infoText(outlet, 'Informazioni su Ripeti · F24')).toBe(
+      'La voce dell’anno dopo: Robin non calcola data né importo, li scrivi tu.',
+    );
   });
 
   it('«Aggiungi voce» sends what was typed, and says what is missing first', async () => {
@@ -728,6 +731,9 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     renderPayables(outlet, ready(ROWS, { actions }));
     rowOf('F24').querySelector<HTMLButtonElement>('.row-action')?.click();
     expect(panelTitle()).toBe('Inserisci importo · F24');
+    expect(infoText(outlet, 'Informazioni su Inserisci importo · F24')).toBe(
+      'L’importo atteso, come lo leggi sul documento.',
+    );
     expect(outlet.querySelector('.payable-panel label')?.textContent).toBe('Importo *');
     for (const wrong of ['', '0', '-5']) {
       type('voce-importo', wrong);
@@ -906,6 +912,14 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     onView.mockClear();
     choose('IMU · rata 2/2 2026', 'Modifica l’IMU');
     expect(panelTitle()).toBe('IMU dell’anno');
+    // What it changes and what cannot be undone stay in sight; the rest is in the «i» (R542).
+    const imu = outlet.querySelector<HTMLElement>('.payable-panel') ?? outlet;
+    expect(imu.querySelector(':scope > .field-help')?.textContent).toBe(
+      'Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Notifiche; con un F24 già assegnato alle rate, non si annulla un cambio del numero di rate né di con chi è pagata, salvo l’ingresso in un gruppo la cui rata era già pagata prima.',
+    );
+    expect(infoText(imu, 'Informazioni su IMU dell’anno')).toBe(
+      'Gli importi dell’IMU di un appartamento per un anno, come li leggi sull’F24 o dal commercialista: Robin non li calcola.',
+    );
     expect(labels()).toEqual([
       'Appartamento *',
       'Anno *',
@@ -1139,6 +1153,14 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(menuOf('IMU · rata 2/2 2026')).toEqual(['Assegna F24', 'Modifica l’IMU']);
     choose('IMU · rata 2/2 2026', 'Assegna F24');
     expect(panelTitle()).toBe('Assegna F24 · IMU · rata 2/2 2026');
+    // The outcome of the write stays in sight; the register line is in the «i» (R542).
+    const assign = outlet.querySelector<HTMLElement>('.payable-panel') ?? outlet;
+    expect(assign.querySelector(':scope > .field-help')?.textContent).toMatch(
+      /\. Se l’importo corrisponde all’atteso la rata risulta pagata; altrimenti resta da pagare e la riga dice perché\.$/,
+    );
+    expect(infoText(assign, 'Informazioni su Assegna F24 · IMU · rata 2/2 2026')).toBe(
+      'Va nel registro delle modifiche: si annulla da Notifiche.',
+    );
     expect(labels()).toEqual([
       'F24 *',
       'Ricorda il gruppo: i prossimi F24 di questo conto con la stessa controparte saranno proposti per questa rata, sempre da confermare. Si toglie da Impostazioni.',

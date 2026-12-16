@@ -452,7 +452,8 @@ function toleranceCard(state: Ready): HTMLElement {
     );
     return formPanel({
       title: 'Tolleranza dell’F24 dell’IMU',
-      about: ['Vale per tutto il gruppo, anche per gli F24 già assegnati alle rate.'],
+      // Its reach is said where the change is made (R542).
+      intro: 'Vale per tutto il gruppo, anche per gli F24 già assegnati alle rate.',
       fields: [field.wrap],
       submit: 'Salva',
       allOptional: true,
@@ -583,8 +584,10 @@ function ratesCard(state: Ready): HTMLElement {
     });
     return formPanel({
       title: row === undefined ? 'Aggiungi un tasso legale' : `Tasso legale del ${row.year}`,
+      // What it overwrites stays in sight (R542).
+      intro: 'Un tasso già scritto per lo stesso anno viene sostituito.',
       about: [
-        'Serve agli interessi della caparra. Lo scrivi tu: Robin non lo cerca e non lo conosce. Un tasso già scritto per lo stesso anno viene sostituito.',
+        'Serve agli interessi della caparra. Lo scrivi tu: Robin non lo cerca e non lo conosce.',
       ],
       fields: [...(year === undefined ? [] : [year.wrap]), rate.wrap],
       submit: 'Salva',

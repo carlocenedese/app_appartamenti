@@ -35,6 +35,7 @@ import { recentOperations, undoAutomatic, undoWrote } from '../src/notifications
 import { loadTenantsData } from '../src/tenants-data';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
+import { infoText } from './helpers/info';
 
 const io = (t: TrialFolder) => ({
   store: t.store,
@@ -350,6 +351,14 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     });
     button('Aggiungi appartamento').click();
     await vi.waitFor(() => expect(outlet.querySelector('.new-apartment')).not.toBeNull());
+    // That it is all saved at the end stays in sight; the rest is in the «i» (R542).
+    const panel = outlet.querySelector<HTMLElement>('.new-apartment') ?? outlet;
+    expect(panel.querySelector(':scope > .field-help')?.textContent).toBe(
+      'L’appartamento, il suo conto, il contratto e chi c’è in ogni camera: Robin salva tutto insieme alla fine e crea le cartelle dell’appartamento.',
+    );
+    expect(infoText(panel, 'Informazioni su Aggiungi appartamento')).toBe(
+      'Non propone regole: le scegli tu.',
+    );
     button('Annulla').click();
     expect(outlet.querySelector('.new-apartment')).toBeNull();
     expect(document.activeElement).toBe(button('Aggiungi appartamento'));
@@ -819,6 +828,14 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
       files: [],
     });
     outlet.append(apartmentEditPanel(choices, edit, vi.fn()));
+    // That the name stays is said where it is edited; the rest is in the «i» (R542).
+    const panel = outlet.querySelector<HTMLElement>('[role=dialog]') ?? outlet;
+    expect(panel.querySelector(':scope > .field-help')?.textContent).toBe(
+      'Il nome resta: dà il nome alla cartella.',
+    );
+    expect(infoText(panel, 'Informazioni su Modifica appartamento')).toBe(
+      'I dati di Casa, come sono salvati. Gli inquilini si aggiungono da «Inquilini».',
+    );
     button('Salva le modifiche').click();
     await vi.waitFor(() => expect(outlet.querySelector('.period-change li')).not.toBeNull());
     const box = outlet.querySelector('.period-change');
@@ -847,6 +864,12 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
         vi.fn(),
       ),
     );
+    expect(
+      infoText(
+        outlet.querySelector('[role=dialog]') ?? outlet,
+        'Informazioni su Aggiungi inquilino',
+      ),
+    ).toBe('Chi entra, in quale camera e da quale mese: il mese deve stare dentro un contratto.');
     const labels = [...outlet.querySelectorAll('#nuovo-inquilino-camera option')].map(
       (o) => o.textContent,
     );
