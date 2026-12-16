@@ -224,7 +224,9 @@ function cadastreFields(
   const count = (): number | undefined => {
     const text = howMany.value.trim();
     if (text === '') return 0;
-    return /^\d$/.test(text) && Number(text) <= MOST_UNITS ? Number(text) : undefined;
+    // A folder saved with more keeps its number.
+    const most = Math.max(MOST_UNITS, values.length - 1);
+    return /^\d{1,2}$/.test(text) && Number(text) <= most ? Number(text) : undefined;
   };
   const readCount = (): number | null => {
     const n = count();
@@ -237,7 +239,7 @@ function cadastreFields(
   const countField = fieldOf(`${prefix}-pertinenze`, 'Pertinenze', howMany, {
     help: 'Mansarda, cantina, box: ognuna con i suoi dati catastali.',
   });
-  const box = el('div', 'new-rooms');
+  const box = el('div', 'new-units');
   // Every pertinenza drawn so far: a lower number keeps what was typed in the others.
   const drawn: { box: HTMLElement; unit: ReturnType<typeof unitFields> }[] = [];
   const draw = (): void => {
@@ -493,6 +495,7 @@ function roomFields(at: number, people: NewApartmentChoices['people']): RoomFiel
   tenant.more.append(close);
   edit.append(tenant.who, tenant.more);
   const tenantBox = section(`Camera ${String(at)}`, done, edit);
+  let proposed = '';
   const open = (): void => {
     edit.hidden = false;
     done.hidden = true;
@@ -507,8 +510,10 @@ function roomFields(at: number, people: NewApartmentChoices['people']): RoomFiel
       if (legend !== null) legend.textContent = title;
       reopen.setAttribute('aria-label', `Modifica ${title}`);
       const from = tenantBox.querySelector<HTMLInputElement>(`#${id('da')}`);
-      if (start != null && from !== null && from.value.trim() === '') {
+      // Over an empty field or the last proposal only: a month typed stays.
+      if (start != null && from !== null && [proposed, ''].includes(from.value.trim())) {
         from.value = `${start.slice(5, 7)}/${start.slice(0, 4)}`;
+        proposed = from.value;
       }
     },
     open,

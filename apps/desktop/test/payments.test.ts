@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PaymentSchema, closePeriod, loadAll } from '@bollette/core';
+import { PaymentSchema, closePeriod, loadAll, recordPath } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import { apartmentPeriods } from '../src/bills-data';
 import { DEMO_TODAY } from '../src/demo-data';
@@ -59,6 +59,26 @@ describe('the rents by hand on the folder (plan 66)', () => {
     });
     expect(await count(t)).toBe(before);
     expect(undoWrote('refused-payment')).toBe(false);
+  });
+
+  it('proposes one stay a month, also when a room changes within it (review R545)', async () => {
+    const t = await openTrialFolder();
+    const [payer] = (await read(t)).payers;
+    const m = payer?.months.at(-1) as YearMonth;
+    const before = payer?.due?.[m];
+    await t.store.writeJsonAtomic(recordPath('tenancy', 'zz-second'), {
+      v: 1,
+      rev: 1,
+      id: 'zz-second',
+      apartmentId: FLAT,
+      tenantId: payer?.id,
+      from: m,
+      to: m,
+      monthlyRent: 99900,
+      monthlyForfait: 0,
+    });
+    const [after] = (await read(t)).payers;
+    expect([before, after?.due?.[m]]).toEqual([expect.any(Number), before]);
   });
 
   it('corrects one with its reason in «Notifiche»; an older one waits for what came after', async () => {

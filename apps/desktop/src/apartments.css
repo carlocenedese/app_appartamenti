@@ -275,10 +275,12 @@
 }
 .new-section > .field-help,
 .new-rooms,
+.new-units,
 .new-room-tenant {
   grid-column: 1 / -1;
 }
-.new-rooms {
+.new-rooms,
+.new-units {
   display: flex;
   flex-direction: column;
   gap: var(--spazio-16);

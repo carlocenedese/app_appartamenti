@@ -725,6 +725,16 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     button('‹').click();
     next();
     expect(outlet.querySelector<HTMLInputElement>('#camera-1-da')?.value).toBe('11/2026');
+    // A proposal left as it is follows a contract changed in the step before.
+    expect(outlet.querySelector<HTMLInputElement>('#camera-2-da')?.value).toBe('10/2026');
+    button('‹').click();
+    type('nuovo-inizio', '12/2026');
+    next();
+    expect(outlet.querySelector<HTMLInputElement>('#camera-2-da')?.value).toBe('12/2026');
+    expect(outlet.querySelector<HTMLInputElement>('#camera-1-da')?.value).toBe('11/2026');
+    button('‹').click();
+    type('nuovo-inizio', '10/2026');
+    next();
     const room = outlet.querySelector<HTMLElement>('.new-rooms > fieldset') ?? outlet;
     const fatto = room.querySelector<HTMLButtonElement>('.new-room-close');
     fatto?.click();
@@ -847,6 +857,25 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
     expect(edit.save.mock.calls[0]?.[0]).toMatchObject({
       cadastre: [{ sheet: '00', parcel: '001', sub: '0' }],
     });
+  });
+
+  it('keeps more than nine pertinenze saved (review R545)', async () => {
+    const units = Array.from({ length: 12 }, (_, i) => ({
+      sheet: '00',
+      parcel: '000',
+      sub: String(i),
+    }));
+    outlet.append(
+      apartmentEditPanel(
+        { ...choices, apartment: { ...choices.apartment, cadastre: units } },
+        edit,
+        vi.fn(),
+      ),
+    );
+    expect(outlet.querySelector<HTMLInputElement>('#modifica-pertinenze')?.value).toBe('11');
+    button('Salva le modifiche').click();
+    await vi.waitFor(() => expect(edit.save).toHaveBeenCalled());
+    expect(edit.save.mock.calls[0]?.[0].cadastre).toEqual(units);
   });
 
   it('opens with the pertinenze saved and sends every unit back (user1, 16 Dec 2026)', async () => {

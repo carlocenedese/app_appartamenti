@@ -66,7 +66,8 @@ export async function loadPayments(
       const end = s.to !== undefined && s.to < far ? s.to : far;
       for (let m = s.from; m <= end; m = addMonths(m, 1)) {
         months.add(m);
-        due[m] = ((due[m] ?? 0) + s.monthlyRent + s.monthlyForfait) as Cents;
+        // One stay per month: a room changed within a month is not paid twice.
+        due[m] ??= (s.monthlyRent + s.monthlyForfait) as Cents;
       }
     }
     return months.size === 0
