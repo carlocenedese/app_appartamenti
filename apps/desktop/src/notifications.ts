@@ -1185,12 +1185,78 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       d.open,
     ]),
   );
-  const section = el('section', 'home-todo');
+  const section = el('section', 'home-todo log-history');
   const title = el('h2', 'log-title');
   const clock = el('span', 'icon icon-history');
   clock.setAttribute('aria-hidden', 'true');
   title.append(clock, 'Registro delle modifiche');
-  section.append(title);
+  const top = el('div', 'log-head');
+  top.append(title);
+  section.append(top);
+  // One «Seleziona» for the whole history, as in Foto and Mail of the Mac (17 Dec 2026): the
+  // rows that can be undone get a box, and the chosen ones are undone together.
+  const chosen = new Set<string>();
+  const select = el('button', 'btn-link log-action log-select', 'Seleziona');
+  const undoChosen = el('button', 'btn-link log-action log-undo', 'Annulla le modifiche');
+  const done = el('button', 'btn-link log-action log-done', 'Fine');
+  for (const b of [select, undoChosen, done]) b.type = 'button';
+  const problem = el('p', 'field-error log-problem');
+  problem.setAttribute('role', 'alert');
+  const count = (): void => {
+    const n = chosen.size;
+    undoChosen.textContent =
+      n === 0
+        ? 'Annulla le modifiche'
+        : n === 1
+          ? 'Annulla 1 modifica'
+          : `Annulla ${String(n)} modifiche`;
+    undoChosen.disabled = n === 0;
+  };
+  const selecting = (on: boolean): void => {
+    section.classList.toggle('is-selecting', on);
+    select.hidden = on;
+    undoChosen.hidden = !on;
+    done.hidden = !on;
+    if (!on) {
+      chosen.clear();
+      for (const box of section.querySelectorAll<HTMLInputElement>('.log-check')) {
+        box.checked = false;
+      }
+      problem.textContent = '';
+    }
+    count();
+  };
+  select.addEventListener('click', () => {
+    selecting(true);
+    undoChosen.focus();
+  });
+  done.addEventListener('click', () => {
+    selecting(false);
+    select.focus();
+  });
+  undoChosen.addEventListener('click', () => {
+    // As they are shown, newest first; `undoAll` takes them oldest first.
+    const ids = input.operations.filter((o) => chosen.has(o.id)).map((o) => o.id);
+    undoChosen.disabled = true;
+    problem.textContent = '';
+    undoAll(input.onUndo, ids.reverse()).then(
+      ({ text, wrote }) => {
+        // Something changed: the page is drawn again, the message says how it went.
+        if (wrote) {
+          input.toast(text);
+          return;
+        }
+        undoChosen.disabled = false;
+        undoChosen.focus();
+        problem.textContent = text;
+      },
+      () => {
+        undoChosen.disabled = false;
+        undoChosen.focus();
+        problem.textContent = 'Non è stato possibile annullare. Riprova tra poco.';
+      },
+    );
+  });
   if (input.operations.length === 0) {
     section.append(el('p', 'muted', 'Ancora nessuna modifica.'));
   } else {
@@ -1251,38 +1317,22 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       );
       row.append(body);
       if (op.undoable) {
-        const undo = el('button', 'btn btn-small btn-secondary', 'Annulla');
-        undo.type = 'button';
-        undo.setAttribute('aria-label', `Annulla: ${screenDates(op.summary)}`);
-        // The refusal is said in its row, beside the button, not above the whole list.
-        const problem = el('span', 'field-error');
-        problem.setAttribute('role', 'alert');
-        body.append(problem);
-        undo.addEventListener('click', () => {
-          undo.disabled = true;
-          problem.textContent = '';
-          input.onUndo(op.id).then(
-            (result) => {
-              if (!undoWrote(result)) {
-                undo.disabled = false;
-                undo.focus();
-                problem.textContent = undoText(result);
-              } else {
-                input.toast(undoText(result));
-              }
-            },
-            () => {
-              undo.disabled = false;
-              undo.focus();
-              problem.textContent = 'Non è stato possibile annullare. Riprova tra poco.';
-            },
-          );
-        });
-        row.append(
-          op.locked === undefined
-            ? undo
-            : lockedButton(undo, op.locked.label, op.locked.apartmentId),
-        );
+        const box = el('input', 'log-check');
+        box.type = 'checkbox';
+        box.setAttribute('aria-label', `Scegli: ${screenDates(op.summary)}`);
+        if (op.locked === undefined) {
+          box.addEventListener('click', () => {
+            if (box.checked) chosen.add(op.id);
+            else chosen.delete(op.id);
+            count();
+          });
+          row.prepend(box);
+        } else {
+          // Held by a closed period: reachable and described by its line, never ticked.
+          const off = lockedButton(box, op.locked.label, op.locked.apartmentId);
+          off.addEventListener('click', (event) => event.preventDefault());
+          row.prepend(off);
+        }
       }
       const { onPurpose } = input;
       if (op.transfer !== undefined && onPurpose !== undefined) {
@@ -1331,6 +1381,13 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       const n = box.querySelectorAll('li').length;
       const count = box.querySelector('.log-day-count');
       if (count !== null) count.textContent = n === 1 ? '1 modifica' : `${String(n)} modifiche`;
+    }
+    if (input.operations.some((o) => o.undoable)) {
+      const actions = el('span', 'log-actions');
+      actions.append(select, undoChosen, done);
+      top.append(actions);
+      top.after(problem);
+      selecting(false);
     }
     const { onMore } = input;
     if (onMore !== undefined) {

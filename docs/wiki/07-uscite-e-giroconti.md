@@ -19,7 +19,7 @@ Cosa succede dopo: il messaggio è «Movimento classificato. Si annulla da Notif
 
 Un'entrata di un nuovo pagante può essere un fornitore che restituisce dei soldi: la sua riga ha sia «Scegli i mesi» sia «Classifica». Con «Classifica» il verso del saldo è girato («Appartamento A deve questo importo a Appartamento B» dove A è l'appartamento del conto).
 
-Per togliere la classificazione: «Annulla» nel messaggio, oppure da Notifiche, sulla riga «Classificate le uscite…» o su quella del movimento. L'annullo torna al movimento in «Da rivedere» e rimette com'erano le regole ricordate; se la classificazione aveva «Ricorda», con lo stesso «Annulla» tornano da classificare anche le uscite che Robin aveva classificato da solo con quella regola. Robin rifiuta se l'uscita paga una voce di «Scadenze e pagamenti», è la spesa di un recupero, o è assegnata a una tassa: prima va tolto quel collegamento. Se una di quelle uscite l'hai cambiata dopo (per esempio con «Cambia appartamento»), Robin rifiuta e lo dice: annulla prima quella modifica da Notifiche, poi riprova. Se la spesa va ripagata dagli inquilini, vedi [Condominio](08-condominio.md).
+Per togliere la classificazione: «Annulla» nel messaggio, oppure da Notifiche («Seleziona»), spuntando la riga «Classificate le uscite…» o quella del movimento. L'annullo torna al movimento in «Da rivedere» e rimette com'erano le regole ricordate; se la classificazione aveva «Ricorda», con lo stesso «Annulla» tornano da classificare anche le uscite che Robin aveva classificato da solo con quella regola. Robin rifiuta se l'uscita paga una voce di «Scadenze e pagamenti», è la spesa di un recupero, o è assegnata a una tassa: prima va tolto quel collegamento. Se una di quelle uscite l'hai cambiata dopo (per esempio con «Cambia appartamento»), Robin rifiuta e lo dice: annulla prima quella modifica da Notifiche, poi riprova. Se la spesa va ripagata dagli inquilini, vedi [Condominio](08-condominio.md).
 
 ## Un'uscita verso un inquilino
 
@@ -88,7 +88,7 @@ Non devi fare niente. Alla prossima apertura Robin collega da solo il bonifico a
 
 Se prima del collegamento c'erano già una tua restituzione e un giroconto che Robin aveva registrato da solo per lo stesso bonifico (il saldo contava 600,00 € invece di 300,00 €), alla prossima apertura Robin li unisce: il giroconto doppio sparisce e il saldo torna a 300,00 €. Un giroconto che hai confermato tu non si tocca.
 
-Per scollegare: in «Notifiche» premi «Annulla» sulla riga «Riconciliati i giroconti…». La restituzione torna a mano, senza i movimenti, e quelli tornano in «Da rivedere». Per togliere del tutto la restituzione, premi «Annulla» sulla sua riga.
+Per scollegare: in «Notifiche» premi «Seleziona», spunta la riga «Riconciliati i giroconti…» e premi «Annulla 1 modifica». La restituzione torna a mano, senza i movimenti, e quelli tornano in «Da rivedere». Per togliere del tutto la restituzione, premi «Annulla» sulla sua riga.
 
 ## Saldo tra conti
 

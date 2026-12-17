@@ -44,7 +44,7 @@ No. Se il bonifico è tra gli stessi conti, nello stesso verso, dello stesso imp
 
 ### Come annullo qualcosa che ho fatto per errore?
 
-Subito dopo l'azione premi «Annulla» nel messaggio in basso. Più tardi apri «Notifiche» e premi «Annulla» sulla riga giusta: vale anche per ciò che Robin ha fatto da solo. Robin non cancella mai niente dal disco. Vedi [Annullare e riparare](13-annullare-e-riparare.md).
+Subito dopo l'azione premi «Annulla» nel messaggio in basso. Più tardi apri «Notifiche», premi «Seleziona», spunta la riga giusta e premi «Annulla 1 modifica»: vale anche per ciò che Robin ha fatto da solo. Robin non cancella mai niente dal disco. Vedi [Annullare e riparare](13-annullare-e-riparare.md).
 
 ### Perché Robin rifiuta di annullare?
 
