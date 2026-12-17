@@ -92,6 +92,8 @@ Quando serve: un affitto o una caparra che non passano dal conto (per esempio co
 
 Cosa succede dopo: il messaggio è «Pagamento registrato. Si annulla da Notifiche.» oppure «Caparra registrata. Si annulla da Notifiche.». La caparra conta come quella arrivata con un bonifico: nella tabella degli affitti, nell'elenco degli inquilini e nel prospetto. Una seconda caparra per lo stesso inquilino non si registra: Robin dice «La caparra di … è già registrata.»
 
+Più in fretta, per un affitto: nella pagina dell'inquilino clicca un mese **Non incassato** o **Da verificare**. Si apre «Pagamento di» con il mese, già compilato con la data del 5 e l'affitto più il forfait di quel mese; cambiali se serve e premi «Conferma il pagamento». È la stessa registrazione, con lo stesso messaggio, e si annulla da Notifiche. I mesi con «—», e quelli di cui Robin non conosce l'affitto, non si aprono; in un mese di un conguaglio chiuso il pagamento conta nel supplementare.
+
 Per cambiare mese o togliere un pagamento, nella pagina dell'inquilino apri il mese del pagamento: si apre «Correggi un pagamento». Scrivi il «Motivo» (resta nel registro), cambia il mese ed eventualmente un «Secondo mese», e premi «Salva la correzione». Per un pagamento nato da un bonifico il pulsante è «Stacca dal movimento»: toglie tutti i pagamenti dello stesso bonifico e il bonifico torna in «Da rivedere». Più dettagli in [Inquilini e contratti](03-inquilini-e-contratti.md).
 
 ## Esempio di un giro completo
