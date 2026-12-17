@@ -167,6 +167,65 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
     expect(await operations(t)).toBe(before + 1);
   });
 
+  it('an exit («Ultimo mese» in «Modifica») that joins the two parts moves the recovery', async () => {
+    const t = await openTrialFolder();
+    expect((await createApartment(io(t), flat)).ok).toBe(true);
+    const id = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.name === flat.name,
+    )?.id;
+    if (id === undefined) throw new Error('not created');
+    expect(
+      (
+        await addTenant(io(t), id, {
+          room: 'camera 2',
+          who: { name: 'Persona due' },
+          from: month('2026-11'),
+          rent: euro(40000),
+          forfait: euro(0),
+        })
+      ).ok,
+    ).toBe(true);
+    const people = (await loadAll(t.store, 'tenant', TenantSchema)).records;
+    const uno = people.find((p) => p.name === 'Persona uno')?.id;
+    const due = people.find((p) => p.name === 'Persona due')?.id;
+    if (uno === undefined || due === undefined) throw new Error('no tenants');
+    // Only uno stays in the 4+4: the lease year is split at the change of contract.
+    const staying = (await editChoices(t.store, id))?.staying.filter(
+      (x) => x.name === 'Persona uno',
+    );
+    const continuing = staying?.map((x) => x.tenancyId) ?? [];
+    expect((await addContract(io(t), id, { ...fourFour, continuing })).ok).toBe(true);
+    await recoveryIn(t, id, uno, '2026-27, fino a marzo');
+    const choices = await tenantEditChoices(t.store, id, due);
+    if (choices === undefined) throw new Error('no choices');
+    const s = screen();
+    s.outlet.append(
+      tenantEditPanel(
+        choices,
+        {
+          save: (input) => saveTenantEdit(io(t), id, due, input),
+          check: (input) => tenantEditCheck(io(t), id, due, input),
+          toast: s.toast,
+          reload: vi.fn(),
+        },
+        vi.fn(),
+      ),
+    );
+    // Persona due leaves in February: in March and April only uno, the lease year is one.
+    s.type('modifica-inquilino-a', '02/2027');
+    const before = await operations(t);
+    s.click('Salva le modifiche');
+    await s.said(LOOK);
+    s.click('Salva le modifiche');
+    await s.said(CHOOSE);
+    expect(await operations(t)).toBe(before);
+    s.move('2026-27');
+    s.click('Salva le modifiche');
+    await s.said('Persona due: modifiche salvate. Si annullano da Notifiche.');
+    expect(await recoveryLabel(t)).toBe('2026-27');
+    expect(await operations(t)).toBe(before + 1);
+  });
+
   it('«Aggiungi inquilino» that joins the two parts moves the recovery to the lease year', async () => {
     const { t, id, uno, stay } = await twoContracts(false);
     // The stay of the 3+2 ends with it; uno comes back in the 4+4 with «Aggiungi inquilino».

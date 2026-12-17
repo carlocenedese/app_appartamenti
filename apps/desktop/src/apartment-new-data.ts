@@ -759,7 +759,8 @@ export async function addTenantCheck(
   stay: NewStay,
 ): Promise<PeriodChange | undefined> {
   const contract = await contractFor(io.store, apartmentId, stay.from);
-  if (contract === undefined) return undefined; // the save says why
+  // The save says why.
+  if (contract === undefined || (stay.to !== undefined && stay.to < stay.from)) return undefined;
   const tenantId = 'tenantId' in stay.who ? stay.who.tenantId : UNWRITTEN;
   const record = {
     v: 1 as const,
