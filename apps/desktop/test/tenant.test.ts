@@ -6,6 +6,7 @@ import { forgetChosenTabs, renderTenant } from '../src/tenant';
 import type { FileFixActions } from '../src/tenant';
 import type { FormLine } from '../src/folder-files-data';
 import type { TenantPage } from '../src/tenant-data';
+import { infoText } from './helpers/info';
 
 let outlet: HTMLElement;
 beforeEach(() => {
@@ -720,6 +721,9 @@ describe('quick confirmation of a month not paid (R556)', () => {
     const panel = outlet.querySelector('.settle-panel');
     expect(panel?.querySelector('h2')?.textContent).toBe('Pagamento di novembre 2026');
     expect(outlet.querySelector('#pagamento-chi')).toBeNull();
+    expect(infoText(panel ?? outlet, 'Informazioni su Pagamento di novembre 2026')).toBe(
+      'In un mese di un conguaglio chiuso conta nel supplementare.',
+    );
     expect([value('pagamento-data'), value('pagamento-importo')]).toEqual(['05/11/2026', '480,00']);
     panel?.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(register).toHaveBeenCalledWith({

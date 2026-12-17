@@ -128,6 +128,7 @@ export function monthPaymentPanel(
     title: `Pagamento di ${monthName(month)}`,
     intro:
       'Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte.',
+    about: ['In un mese di un conguaglio chiuso conta nel supplementare.'],
     fields: [date.wrap, sum.wrap],
     submit: 'Conferma il pagamento',
     run: () => {
