@@ -341,9 +341,10 @@ async function depositReturn(
         : t,
     )
     .filter((t) => t.apartmentId === input.apartmentId);
+  const payments = (await loadAll(store, 'payment', PaymentSchema)).records;
   const check = depositChecks({
     tenancies,
-    payments: (await loadAll(store, 'payment', PaymentSchema)).records,
+    payments,
   }).find((c) => c.tenantId === input.tenantId);
   if (check === undefined || check.paid === 0) return refuse('no-deposit');
   out.check = check;
@@ -435,28 +436,25 @@ async function depositReturn(
     year: Number(r.year),
     rateBp: r.rateBp,
   }));
+  // R555 (user1, 17 Dec 2026): interest only on the months of a running contract in which the
+  // rent was paid. A month the statements cover with no rent paid (an arrear, R117) is left
+  // out; a month the statements do not cover counts (payment unknown, presumed paid).
+  const covered = coveredMonths(
+    {
+      accounts: (await loadAll(store, 'account', AccountSchema)).records,
+      statements: (await loadAll(store, 'statement', StatementSchema)).records,
+    },
+    input.apartmentId,
+  );
+  const paid = paidKeys(payments, input.apartmentId);
+  const mine = tenancies.filter((t) => t.tenantId === input.tenantId && t.deleted !== true);
+  const months = monthsInPeriod(isoDate(`${stay.from}-01`), isoDate(`${exit}-01`)).filter(
+    (m) =>
+      mine.some((t) => isPresent(t, m)) &&
+      !(covered.has(m) && !paid.has(`${input.tenantId}\u0000${m}`)),
+  );
   let interest: Cents;
   try {
-    // R555 (user1, 17 Dec 2026): interest only on the months of a running contract in which the
-    // rent was paid. A month the statements cover with no rent paid (an arrear, R117) is left
-    // out; a month the statements do not cover counts (payment unknown, presumed paid).
-    const covered = coveredMonths(
-      {
-        accounts: (await loadAll(store, 'account', AccountSchema)).records,
-        statements: (await loadAll(store, 'statement', StatementSchema)).records,
-      },
-      input.apartmentId,
-    );
-    const paid = paidKeys(
-      (await loadAll(store, 'payment', PaymentSchema)).records,
-      input.apartmentId,
-    );
-    const mine = tenancies.filter((t) => t.tenantId === input.tenantId && t.deleted !== true);
-    const months = monthsInPeriod(isoDate(`${stay.from}-01`), isoDate(`${exit}-01`)).filter(
-      (m) =>
-        mine.some((t) => isPresent(t, m)) &&
-        !(covered.has(m) && !paid.has(`${input.tenantId}\u0000${m}`)),
-    );
     interest = legalInterestOnMonths(held, rates, months);
   } catch (error) {
     if (error instanceof RangeError) return refuse('missing-rate');
