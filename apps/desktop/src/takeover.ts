@@ -6,6 +6,9 @@ import { formatEuro } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import { amountField, dateField, fieldOf, formPanel, selectField, textInput } from './payables';
 import type { Field } from './payables';
+import type { PeriodChange } from './apartment-new-data';
+import { PERIOD_OF_STAYS } from './apartment-new-data';
+import { periodChangeGuard } from './period-change-box';
 import type { ActionOutcome } from './settlement-data';
 import { routeHash } from './shell';
 import type {
@@ -20,6 +23,8 @@ import { button, day, el, monthName } from './view-util';
 
 export interface TakeoverActions {
   register: (form: TakeoverForm) => Promise<ActionOutcome>;
+  /** R554: what depends on the periods the takeover makes different, read before saving. */
+  check: (form: TakeoverForm) => Promise<PeriodChange | undefined>;
   /** The statement again, with these charges. */
   statement: (extraCharges: readonly ExtraCharge[]) => Promise<DepositStatement>;
   /** «Caparra trattenuta» (#31, E6): the return at € 0 and the mark it covers, on this day. */
@@ -111,10 +116,25 @@ function takeoverPanel(
   const deposit = amountField('subentro-caparra', false, undefined, {
     label: 'Caparra attesa',
   });
+  const guard = periodChangeGuard({
+    yesId: 'subentro-periodi-conferma',
+    check: actions.check,
+    save: actions.register,
+    blocked: PERIOD_OF_STAYS,
+  });
   return formPanel({
     title: 'Registra un subentro',
     intro: `${options.outName} esce${options.room === undefined ? '' : ` da ${options.room}`} e un’altra persona prende il posto, nello stesso contratto. Robin chiude la presenza di chi esce e apre quella di chi entra.`,
-    fields: [month.wrap, end.wrap, who.wrap, name.wrap, rent.wrap, forfait.wrap, deposit.wrap],
+    fields: [
+      month.wrap,
+      end.wrap,
+      who.wrap,
+      name.wrap,
+      rent.wrap,
+      forfait.wrap,
+      deposit.wrap,
+      guard.box,
+    ],
     submit: 'Registra il subentro',
     run: () => {
       const goodMonth = month.say(month.node.value === '' ? 'Scegli il mese.' : '');
@@ -129,7 +149,7 @@ function takeoverPanel(
       if (r === null || r === undefined || f === null || f === undefined || d === null) {
         return undefined;
       }
-      return actions.register({
+      return guard.run({
         outTenancyId: options.outTenancyId,
         lastMonth: month.node.value as YearMonth,
         who: newName === undefined ? { tenantId: who.node.value } : { name: newName },
