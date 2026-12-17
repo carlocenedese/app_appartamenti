@@ -6,20 +6,25 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   ApartmentSchema,
+  ContractSchema,
+  addMonths,
+  closePeriod,
   TenancySchema,
   TenantRecoverySchema,
   TenantSchema,
   endTenancy,
   loadAll,
   readJournal,
+  recordManualPayment,
   saveTenantRecovery,
 } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
-import { tenantAddPanel, tenantEditPanel } from '../src/apartment-new';
+import { contractNewPanel, tenantAddPanel, tenantEditPanel } from '../src/apartment-new';
 import {
   addContract,
   addTenant,
   addTenantCheck,
+  contractNewCheck,
   createApartment,
   editChoices,
   saveTenantEdit,
@@ -27,6 +32,7 @@ import {
   tenantEditChoices,
 } from '../src/apartment-new-data';
 import type { NewApartment } from '../src/apartment-new-data';
+import { recentOperations, undoAll, undoAutomatic } from '../src/notifications';
 import { takeoverCard } from '../src/takeover';
 import { loadTakeover, registerTakeover, takeoverCheck } from '../src/takeover-data';
 import { openTrialFolder } from '../src/trial-folder';
@@ -353,5 +359,115 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
     await s.said('Persona due è in camera 2. Si annulla da Notifiche.');
     expect(s.outlet.querySelector('.period-change')?.childElementCount).toBe(0);
     expect(await recoveryLabel(t)).toBe('2026-27');
+  });
+
+  /** The 3+2 with uno and due, «Nuovo contratto» open on the 4+4 with due unticked. */
+  async function renewal() {
+    const t = await openTrialFolder();
+    expect((await createApartment(io(t), flat)).ok).toBe(true);
+    const id = (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.name === flat.name,
+    )?.id;
+    if (id === undefined) throw new Error('not created');
+    expect(
+      (
+        await addTenant(io(t), id, {
+          room: 'camera 2',
+          who: { name: 'Persona due' },
+          from: month('2026-10'),
+          rent: euro(40000),
+          forfait: euro(0),
+        })
+      ).ok,
+    ).toBe(true);
+    const uno = (await loadAll(t.store, 'tenant', TenantSchema)).records.find(
+      (p) => p.name === 'Persona uno',
+    )?.id;
+    const choices = await editChoices(t.store, id);
+    if (uno === undefined || choices === undefined) throw new Error('no choices');
+    const s = screen();
+    const open = () => {
+      s.outlet.replaceChildren(
+        contractNewPanel(
+          choices,
+          {
+            add: (input) => addContract(io(t), id, input),
+            check: (input) => contractNewCheck(io(t), id, input),
+            toast: s.toast,
+            reload: vi.fn(),
+          },
+          vi.fn(),
+        ),
+      );
+      s.type('altro-contratto', '4+4');
+      s.type('altro-contratto-fine', '03/2035');
+      const due = [...s.outlet.querySelectorAll<HTMLInputElement>('.field-check input')].find(
+        (b) => b.parentElement?.textContent?.startsWith('Persona due') === true,
+      );
+      if (due === undefined) throw new Error('no box');
+      due.checked = false;
+    };
+    return { t, id, uno, s, open };
+  }
+
+  it('«Nuovo contratto» with one unticked splits the lease year: the recovery moves, one undo', async () => {
+    const { t, id, uno, s, open } = await renewal();
+    await recoveryIn(t, id, uno, '2026-27');
+    open();
+    const before = await operations(t);
+    s.click('Aggiungi contratto');
+    await s.said(LOOK);
+    s.click('Aggiungi contratto');
+    await s.said(CHOOSE);
+    expect(await operations(t)).toBe(before);
+    s.move('2026-27, fino a marzo');
+    s.click('Aggiungi contratto');
+    await s.said('Contratto aggiunto, con 1 inquilino che resta. Si annulla da Notifiche.');
+    expect(await recoveryLabel(t)).toBe('2026-27, fino a marzo');
+    expect(await operations(t)).toBe(before + 1);
+    const [last] = await recentOperations(t.store, 1);
+    const back = await undoAll((op) => undoAutomatic(t.store, op, io(t)), [last?.id ?? '']);
+    expect(back.wrote).toBe(true);
+    expect(await recoveryLabel(t)).toBe('2026-27');
+    expect(
+      (await loadAll(t.store, 'contract', ContractSchema)).records.filter(
+        (c) => c.apartmentId === id,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('«Nuovo contratto» says the closing renamed when its months are a part', async () => {
+    const { t, id, s, open } = await renewal();
+    // Every rent of the lease year paid, so it can be closed.
+    const stays = (await loadAll(t.store, 'tenancy', TenancySchema)).records;
+    for (const p of stays.filter((x) => x.apartmentId === id)) {
+      for (let m = month('2026-10'); m <= '2027-03'; m = addMonths(m, 1)) {
+        const paid = await recordManualPayment(
+          t.store,
+          {
+            apartmentId: id,
+            tenantId: p.tenantId,
+            date: `${m}-05` as ISODate,
+            amount: euro(40000),
+            forMonth: m,
+            today: '2027-04-01' as ISODate,
+          },
+          t.userId,
+          t.clock,
+          t.newId,
+        );
+        expect(paid.status).toBe('recorded');
+      }
+    }
+    const q = { apartmentId: id, periodLabel: '2026-27' };
+    expect((await closePeriod(t.store, q, t.userId, t.clock, t.newId)).status).toBe('closed');
+    open();
+    s.click('Aggiungi contratto');
+    await s.said(LOOK);
+    expect(s.outlet.querySelector('.period-change')?.textContent).toContain(
+      'La chiusura di «2026-27» diventa «2026-27, fino a marzo»: stessi mesi.',
+    );
+    s.click('Aggiungi contratto');
+    await s.said('Contratto aggiunto, con 1 inquilino che resta. Si annulla da Notifiche.');
   });
 });

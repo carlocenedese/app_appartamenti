@@ -16,6 +16,7 @@ import {
   readJournal,
   recordPath,
   renewContract,
+  renewalImpact,
   reopenPeriod,
   stayingTenancies,
   undoBlockedBy,
@@ -244,6 +245,41 @@ describe('renewContract (R552)', () => {
     });
     expect((await readJournal(store)).operations).toHaveLength(operations);
     expect(await renew(store, [A.id, B.id])).toMatchObject({ status: 'saved' });
+  });
+
+  it('R554: one leaving with a recovery of the lease year: moved in the same operation', async () => {
+    const store = await ready();
+    await write(store, 'tenantRecovery', {
+      id: 'rec-1',
+      v: 1,
+      rev: 1,
+      apartmentId: 'apt',
+      amount: -5000,
+      shares: [{ tenantId: 't-a', amount: -5000 }],
+      status: 'da-recuperare',
+      periodLabel: '2026-27',
+      date: '2027-02-10',
+    } as never);
+    const input = { apartmentId: 'apt', contract: NEXT, continuing: [A.id] };
+    const impact = await renewalImpact(store, input, 'x');
+    expect(impact?.recoveries).toMatchObject([{ id: 'rec-1', lost: true }]);
+    expect(impact?.periods.map((p) => p.label)).toContain('2026-27, fino a marzo');
+    // A stay that is not there: nothing to say, the save refuses it.
+    expect(await renewalImpact(store, { ...input, continuing: ['nessuna'] }, 'x')).toBeUndefined();
+    const operations = (await readJournal(store)).operations.length;
+    const saved = await renewContract(
+      store,
+      { ...input, moves: [{ recoveryId: 'rec-1', periodLabel: '2026-27, fino a marzo' }] },
+      'p1',
+      later,
+      ids('r'),
+    );
+    expect(saved).toMatchObject({ status: 'saved' });
+    expect((await readJournal(store)).operations).toHaveLength(operations + 1);
+    const [recovery] = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
+    expect(recovery?.periodLabel).toBe('2026-27, fino a marzo');
+    if (saved.status !== 'saved') throw new Error(saved.status);
+    expect(await undoBlockedBy(store, saved.operationId)).toEqual([]);
   });
 
   it('an earlier closed lease year does not stop the renewal', async () => {

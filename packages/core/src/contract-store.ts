@@ -135,6 +135,8 @@ export async function saveContract(
   profileId: string,
   clock: () => string,
   newId: () => string,
+  /** R554: recoveries moved to a period the change makes, as `changePeriods` takes them. */
+  moves?: readonly { recoveryId: string; periodLabel: string }[],
 ): Promise<SaveContractResult> {
   const refuse = (
     reason: Exclude<Extract<SaveContractResult, { status: 'refused' }>['reason'], 'period-in-use'>,
@@ -207,7 +209,7 @@ export async function saveContract(
     store,
     after.apartmentId,
     impact,
-    [],
+    moves ?? [],
     tenancies.filter((t) => t.apartmentId === after.apartmentId),
   );
   const moved = moving.status === 'ok' ? moving.moved : new Set<string>();

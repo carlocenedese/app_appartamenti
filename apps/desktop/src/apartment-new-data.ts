@@ -33,6 +33,7 @@ import {
   saveTenantCard,
   contractPeriods,
   renewContract,
+  renewalImpact,
   stayingTenancies,
   settlementPeriods,
   undoOperation,
@@ -135,6 +136,9 @@ export const MOVE_TEXTS: Partial<Record<string, string>> = {
   'recovery-tenant-absent':
     'Un recupero va in un periodo in cui il suo inquilino non c’è: scegli un altro periodo.',
 };
+
+// Never the id of a record: a stay, a person or a contract not written yet, in a check.
+const UNWRITTEN = 'non-ancora-scritto';
 
 /** What a panel that writes stays sends: R554, the recoveries moved with it. */
 type Moves = { moves?: { recoveryId: string; periodLabel: string }[] };
@@ -665,10 +669,56 @@ const NOTHING = 'Niente da salvare: i dati sono già questi.';
  * R552: with «Chi resta» (`continuing`, stays of `EditChoices.staying`), each in the new contract
  * with the same room and amounts, in the same operation (`renewContract` of the core).
  */
+export type NewContract = Pick<Contract, 'type' | 'start' | 'end'> & {
+  continuing?: string[];
+} & Moves;
+
+/** What `renewContract` gets from «Nuovo contratto»; `undefined` when the save refuses it. */
+async function renewalInput(store: Store, apartmentId: string, input: NewContract) {
+  const latest = (await liveContracts(store, apartmentId)).at(-1);
+  if (latest === undefined || input.end < input.start) return undefined;
+  const { type, start, end } = input;
+  return {
+    apartmentId,
+    contract: { type, start, end, settlement: latest.settlement },
+    // R552 review: a contract before the latest has nobody who stays.
+    continuing: start > latest.end ? (input.continuing ?? []) : [],
+    ...(input.moves === undefined ? {} : { moves: input.moves }),
+  };
+}
+
+/** R554: what «Nuovo contratto» changes in the periods, read before saving. */
+export async function contractNewCheck(
+  io: Pick<SettlementIo, 'store'>,
+  apartmentId: string,
+  input: NewContract,
+): Promise<PeriodChange | undefined> {
+  const { store } = io;
+  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === apartmentId,
+  );
+  const renewal = await renewalInput(store, apartmentId, input);
+  if (apartment === undefined || renewal === undefined) return undefined;
+  try {
+    overlap(await liveContracts(store, apartmentId), input);
+  } catch (error) {
+    if (error instanceof Refusal) return undefined; // the save says why
+    throw error;
+  }
+  let impact;
+  try {
+    impact = await renewalImpact(store, renewal, UNWRITTEN);
+  } catch (error) {
+    if (error instanceof RangeError) return undefined;
+    throw error;
+  }
+  return impact === undefined ? undefined : describeImpact(store, apartment, impact);
+}
+
 export async function addContract(
   io: SettlementIo,
   apartmentId: string,
-  input: Pick<Contract, 'type' | 'start' | 'end'> & { continuing?: string[] },
+  input: NewContract,
 ): Promise<ActionOutcome> {
   const { store, profileId, clock, newId } = io;
   let saved: RenewContractResult;
@@ -681,19 +731,9 @@ export async function addContract(
       return no('Questo appartamento non ha ancora un contratto: aggiungilo da «Modifica».');
     }
     overlap(contracts, input);
-    const { type, start, end } = input;
-    saved = await renewContract(
-      store,
-      {
-        apartmentId,
-        contract: { type, start, end, settlement: latest.settlement },
-        // R552 review: a contract before the latest has nobody who stays.
-        continuing: start > latest.end ? (input.continuing ?? []) : [],
-      },
-      profileId,
-      clock,
-      newId,
-    );
+    const renewal = await renewalInput(store, apartmentId, input);
+    if (renewal === undefined) return no(CHECK);
+    saved = await renewContract(store, renewal, profileId, clock, newId);
   } catch (error) {
     if (error instanceof Refusal) return { ok: false, text: error.message };
     return { ok: false, text: await failureText(store, error, true) };
@@ -748,9 +788,6 @@ const newStayFields = (apartmentId: string, stay: NewStay, id: string, tenantId:
   monthlyForfait: stay.forfait,
   ...(stay.deposit === undefined ? {} : { expectedDeposit: stay.deposit }),
 });
-
-// Never the id of a record: a stay or a person not written yet, in a check.
-const UNWRITTEN = 'non-ancora-scritto';
 
 /** R554: what «Aggiungi inquilino» changes in the periods, read before saving. */
 export async function addTenantCheck(

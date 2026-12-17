@@ -11,6 +11,7 @@ import type {
   EditChoices,
   NewApartment,
   NewApartmentChoices,
+  NewContract,
   NewRoom,
   NewStay,
   PeriodChange,
@@ -1189,9 +1190,9 @@ export function apartmentEditPanel(
 }
 
 export interface ContractNewActions {
-  add: (
-    input: Pick<Contract, 'type' | 'start' | 'end'> & { continuing: string[] },
-  ) => Promise<ActionOutcome>;
+  add: (input: NewContract & { continuing: string[] }) => Promise<ActionOutcome>;
+  /** R554: what depends on the periods the new contract makes different, read before saving. */
+  check: (input: NewContract & { continuing: string[] }) => Promise<PeriodChange | undefined>;
   toast: (text: string) => void;
   reload: () => void;
 }
@@ -1245,6 +1246,12 @@ export function contractNewPanel(
     );
     return { box, label };
   });
+  const guard = periodChangeGuard({
+    yesId: 'nuovo-contratto-periodi-conferma',
+    check: actions.check,
+    save: actions.add,
+    blocked: PERIOD_OF_STAYS,
+  });
   const panel = formPanel({
     title: `Nuovo contratto · ${choices.apartment.name}`,
     about: [
@@ -1255,6 +1262,7 @@ export function contractNewPanel(
     fields: [
       section('Contratto', type.wrap, start.wrap, end.wrap),
       ...(stays.length === 0 ? [] : [section('Chi resta', ...stays.map((s) => s.label))]),
+      guard.box,
     ],
     submit: 'Aggiungi contratto',
     run: () => {
@@ -1265,7 +1273,7 @@ export function contractNewPanel(
         return;
       }
       const continuing = stays.filter((s) => s.box.checked).map((s) => s.box.value);
-      return actions.add({ type: kind, start: first, end: last, continuing });
+      return guard.run({ type: kind, start: first, end: last, continuing });
     },
     actions,
     onClose,

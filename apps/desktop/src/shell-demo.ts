@@ -139,6 +139,7 @@ import { tauriFileTextBackend } from './file-text-tauri';
 import {
   addContract,
   addTenant,
+  contractNewCheck,
   addTenantCheck,
   createApartment,
   editChoices,
@@ -2254,6 +2255,7 @@ export async function showShellDemo(
             // R552 review: who stays gets the folder of the new stay, as «Aggiungi inquilino».
             add: (input) =>
               addContract(io, apartmentId, input).then((out) => withFolders(io, out, apartmentId)),
+            check: (input) => contractNewCheck(io, apartmentId, input),
             toast,
             reload: () => load(),
           },
