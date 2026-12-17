@@ -60,12 +60,50 @@ describe('renderNotifications', () => {
     );
     expect(outlet.querySelector('.page-head p')).toBeNull();
     const details = [...outlet.querySelectorAll('.list-detail')].map((d) => d.textContent);
-    expect(details[0]).toMatch(/^Elena · 30\/11\/2026 /);
+    // The day is the group's: a row says the hour alone.
+    expect(details[0]).toMatch(/^Elena · \d\d:\d\d$/);
     expect(details[1]).toMatch(/^Automatico · .+ · Via Uno$/);
     expect(undoButton()).toBeNull();
     expect(outlet.querySelector('.list-title')?.textContent).toBe(
       'Registrata bolletta Fornitore Luce 01/10/2026–31/10/2026',
     );
+  });
+
+  it('groups the changes by day, newest first, each day an accordion (17 Dec 2026)', () => {
+    // 10:00 and 10:30 UTC fall on the same day from Auckland to Los Angeles.
+    render([
+      op({ id: 'a', at: '2026-11-30T10:30:00.000Z' }),
+      op({ id: 'b', at: '2026-11-30T10:00:00.000Z' }),
+      op({ id: 'c', at: '2026-11-28T10:00:00.000Z' }),
+    ]);
+    const days = [...outlet.querySelectorAll<HTMLDetailsElement>('details.log-day')];
+    expect(days.map((d) => d.querySelector('.log-day-date')?.textContent)).toEqual([
+      'lunedì 30/11/2026',
+      'sabato 28/11/2026',
+    ]);
+    expect(days.map((d) => d.querySelector('.log-day-count')?.textContent)).toEqual([
+      '2 modifiche',
+      '1 modifica',
+    ]);
+    expect(days.map((d) => d.querySelectorAll('li').length)).toEqual([2, 1]);
+    // The newest day open, the others closed.
+    expect(days.map((d) => d.open)).toEqual([true, false]);
+  });
+
+  it('keeps the days opened or closed by hand when the page is drawn again', () => {
+    const ops = [
+      op({ id: 'a', at: '2026-11-30T10:00:00.000Z' }),
+      op({ id: 'c', at: '2026-11-28T10:00:00.000Z' }),
+      op({ id: 'd', at: '2026-11-27T10:00:00.000Z' }),
+    ];
+    render(ops);
+    const days = () => [...outlet.querySelectorAll<HTMLDetailsElement>('details.log-day')];
+    const [first, second] = days();
+    if (first === undefined || second === undefined) throw new Error('no days');
+    first.open = false;
+    second.open = true;
+    render([...ops, op({ id: 'e', at: '2026-11-20T10:00:00.000Z' })]);
+    expect(days().map((d) => d.open)).toEqual([false, true, false, false]);
   });
 
   it('says when there is nothing yet', () => {
@@ -290,5 +328,7 @@ describe('renderNotifications', () => {
     expect([...outlet.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
       'Registro delle modifiche',
     ]);
+    // The clock turning back, beside the title of the history (17 Dec 2026).
+    expect(outlet.querySelector('h2 .icon-history')?.getAttribute('aria-hidden')).toBe('true');
   });
 });

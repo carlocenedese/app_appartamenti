@@ -1177,12 +1177,23 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
   );
   head.append(text);
 
+  // The days opened or closed by hand stay so when the page is drawn again (an undo, «Mostra
+  // altre»); a day not seen yet: the newest open, the others closed.
+  const wasOpen = new Map(
+    [...outlet.querySelectorAll<HTMLDetailsElement>('details.log-day')].map((d) => [
+      d.dataset.day ?? '',
+      d.open,
+    ]),
+  );
   const section = el('section', 'home-todo');
-  section.append(el('h2', '', 'Registro delle modifiche'));
+  const title = el('h2', 'log-title');
+  const clock = el('span', 'icon icon-history');
+  clock.setAttribute('aria-hidden', 'true');
+  title.append(clock, 'Registro delle modifiche');
+  section.append(title);
   if (input.operations.length === 0) {
     section.append(el('p', 'muted', 'Ancora nessuna modifica.'));
   } else {
-    const list = el('ul', 'list');
     // Review I3: the line of each closed period whose «Annulla» is off, once.
     const seen = new Set<string>();
     for (const op of input.operations) {
@@ -1200,7 +1211,31 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         ),
       );
     }
+    // By day of the computer, newest first as the operations come (17 Dec 2026).
+    const days = new Map<string, HTMLUListElement>();
     for (const op of input.operations) {
+      const day = localTime(op.at).slice(0, 10);
+      let list = days.get(day);
+      if (list === undefined) {
+        list = el('ul', 'list');
+        days.set(day, list);
+        const box = el('details', 'log-day');
+        box.dataset.day = day;
+        box.open = wasOpen.get(day) ?? days.size === 1;
+        const summary = el('summary');
+        const weekday = new Intl.DateTimeFormat('it-IT', { weekday: 'long' }).format(
+          new Date(op.at),
+        );
+        const mark = el('span', 'icon icon-chevron-down');
+        mark.setAttribute('aria-hidden', 'true');
+        summary.append(
+          el('span', 'log-day-date', `${weekday} ${day}`),
+          el('span', 'log-day-count'),
+          mark,
+        );
+        box.append(summary, list);
+        section.append(box);
+      }
       const row = el('li', 'list-row log-row');
       const body = el('span', 'list-text');
       body.append(
@@ -1208,7 +1243,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         el(
           'span',
           'list-detail',
-          [op.automatic ? 'Automatico' : op.who, localTime(op.at), op.apartmentName]
+          [op.automatic ? 'Automatico' : op.who, localTime(op.at).slice(11), op.apartmentName]
             .filter((part) => part !== undefined)
             .join(' · '),
         ),
@@ -1291,7 +1326,11 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       }
       list.append(row);
     }
-    section.append(list);
+    for (const box of section.querySelectorAll('details.log-day')) {
+      const n = box.querySelectorAll('li').length;
+      const count = box.querySelector('.log-day-count');
+      if (count !== null) count.textContent = n === 1 ? '1 modifica' : `${String(n)} modifiche`;
+    }
     const { onMore } = input;
     if (onMore !== undefined) {
       const more = el('button', 'btn btn-secondary log-more', 'Mostra altre');

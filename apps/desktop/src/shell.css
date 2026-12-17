@@ -133,6 +133,9 @@ body:has(.shell) {
   height: 18px;
   color: inherit;
 }
+.icon-history {
+  --icon: url('./assets/history.svg');
+}
 .icon-chevron-down,
 .icon-chevron-right {
   width: 12px;
@@ -585,6 +588,43 @@ body:has(.shell) {
   display: flex;
   gap: var(--spazio-8);
   align-items: center;
+}
+
+/* The history of Notifiche (17 Dec 2026): its clock beside the title, one accordion a day. */
+.log-title {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
+}
+.log-title .icon-history {
+  color: var(--testo-secondario);
+}
+.log-day {
+  border-bottom: 1px solid var(--neutri-filo);
+}
+.log-day summary {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+  list-style: none;
+  min-height: 44px;
+  padding: var(--spazio-8) 0;
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+.log-day summary::-webkit-details-marker {
+  display: none;
+}
+.log-day-date::first-letter {
+  text-transform: uppercase;
+}
+.log-day-count {
+  margin-left: auto;
+  font-weight: normal;
+  color: var(--testo-secondario);
+}
+.log-day[open] .icon-chevron-down {
+  transform: rotate(180deg);
 }
 
 /* «Mostra altre» of Notifiche. */

@@ -1,15 +1,13 @@
 /**
  * The Home (Figma 02, 02c, 02d): date and greeting, «Cose da fare», the apartments as cards.
  * A view over `homeModel`: it formats and links, it computes nothing. What the core does not give
- * yet («Per me») is not drawn (plan 28); the recent operations since plan 85; the cash balance
+ * yet («Per me») is not drawn (plan 28); the history of the operations is in Notifiche alone (17 Dec 2026); the cash balance
  * since #35.
  */
 import { formatEuro } from '@bollette/core';
 import type { Cents } from '@bollette/core';
 import { localTime } from './folder-status';
 import type { HomeModel, Level } from './home-model';
-import { screenDates } from './notifications';
-import type { RecentOperation } from './notifications';
 import type { SignKind } from './signs';
 import { routeHash } from './shell';
 import { button, el } from './view-util';
@@ -39,8 +37,6 @@ export interface HomeInput {
   hour: number;
   userName?: string;
   state: HomeState;
-  /** The latest operations of the journal, newest first (plan 85); absent: not read. */
-  recent?: readonly RecentOperation[];
   /** Plan 94: «Importa da un’altra cartella» for each apartment, at the first start only. */
   firstBills?: readonly FirstBills[];
 }
@@ -50,9 +46,6 @@ export interface FirstBills {
   name: string;
   import: () => void;
 }
-
-/** «Operazioni recenti» shows this many: the others, and «Annulla», are in Notifiche. */
-export const RECENT_SHOWN = 5;
 
 /** «Cose da fare» shows at most this many rows (README of the screens); the cards count the rest. */
 export const MAX_ROWS = 4;
@@ -188,39 +181,6 @@ export function failure(state: Extract<HomeState, { kind: 'error' }>): HTMLEleme
   return box;
 }
 
-/** «Operazioni recenti» (Figma 02, R-G5): who, when, what; «Annulla» stays in Notifiche. */
-function recentBlock(operations: readonly RecentOperation[]): HTMLElement {
-  const box = el('section', 'home-todo home-recent');
-  box.append(el('h2', '', 'Operazioni recenti'));
-  if (operations.length === 0) {
-    box.append(el('p', 'muted', 'Ancora nessuna operazione.'));
-  } else {
-    const list = el('ul', 'list');
-    for (const op of operations.slice(0, RECENT_SHOWN)) {
-      const item = el('li', 'list-row');
-      const body = el('span', 'list-text');
-      body.append(
-        el('span', 'list-title', screenDates(op.summary)),
-        el(
-          'span',
-          'list-detail',
-          [op.automatic ? 'Automatico' : op.who, localTime(op.at), op.apartmentName]
-            .filter((part) => part !== undefined)
-            .join(' · '),
-        ),
-      );
-      item.append(body);
-      list.append(item);
-    }
-    box.append(list);
-  }
-  const all = el('a', '', 'Tutte le operazioni, e «Annulla», in Notifiche');
-  all.href = routeHash({ page: 'notifiche' });
-  box.append(el('p', 'muted'));
-  box.lastElementChild?.append(all);
-  return box;
-}
-
 function ready(model: HomeModel): HTMLElement[] {
   const todo = el('section', 'home-todo');
   todo.append(el('h2', '', 'Cose da fare'));
@@ -348,7 +308,6 @@ export function renderHome(outlet: HTMLElement, input: HomeInput): void {
               ? []
               : [firstBillsBlock(input.firstBills)]),
             ...ready(state.model),
-            ...(input.recent === undefined ? [] : [recentBlock(input.recent)]),
           ]),
   );
 }

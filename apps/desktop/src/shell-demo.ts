@@ -43,7 +43,7 @@ import { createModule, loadModulesPage, moduleNeeds, moduleTemplates } from './m
 import type { ModulesData } from './modules-data';
 import { loadHistory, renderHistory } from './history';
 import type { HistoryState } from './history';
-import { RECENT_SHOWN, renderHome } from './home';
+import { renderHome } from './home';
 import type { HomeState } from './home';
 import { loadHomeData } from './home-data';
 import type { HomeData } from './home-data';
@@ -1100,7 +1100,6 @@ export async function showShellDemo(
         ...now(),
         ...(data?.userName === undefined ? {} : { userName: data.userName }),
         state: home,
-        ...(recent === undefined ? {} : { recent }),
         ...(firstStart.size > 0
           ? {
               firstBills: (data?.apartments ?? []).flatMap((a) => {
@@ -3063,7 +3062,6 @@ export async function showShellDemo(
   let loads = 0;
   // When the folder was last read whole, for the error of the Home (plan 85): this visit only.
   let lastLoaded: string | undefined;
-  let recent: RecentOperation[] | undefined;
   // Plan 94: the apartments with no bill yet (inside the app only), each offered the import.
   let firstStart = new Set<string>();
   // True while the data are being read again: the drawings of «Da rivedere» in between keep
@@ -3106,15 +3104,6 @@ export async function showShellDemo(
     loading = true;
     // One reading of the folder for the whole load, each file once (read-cache.ts).
     const read = setupStore === undefined ? undefined : readOnce(setupStore);
-    // «Operazioni recenti» of the Home (plan 85): the Home does not wait for the journal; the
-    // block comes when it is read. A journal that does not read: no block.
-    void operations(RECENT_SHOWN, read)
-      .catch(() => undefined)
-      .then((latest) => {
-        if (turn !== loads) return;
-        recent = latest;
-        if (parseRoute(location.hash).page === 'home') redraw();
-      });
     // Plan 94: the first start, no bill yet: the Home offers to import those of the year.
     const io = settlementIo;
     void (
