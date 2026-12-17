@@ -21,7 +21,7 @@ import { takeoverCards } from './takeover';
 import type { TakeoverActions } from './takeover';
 import type { TakeoverData } from './takeover-data';
 import { closedNotes, lockedButton } from './closed-note';
-import { correctionPanel, openIn, registerButton } from './payment-panel';
+import { correctionPanel, monthPaymentPanel, openIn, registerButton } from './payment-panel';
 import type { PaymentsInput } from './payment-panel';
 import { reminderText } from './tenant-data';
 import { PAGE_TODO } from './tenants';
@@ -373,7 +373,12 @@ function head(page: TenantPage, onEdit?: () => void): HTMLElement {
  * `open`: the month has rents to correct; `locked` (review I3): the closed period that counted
  * them, so the tile is off and says it.
  */
-function tile(t: MonthTile, open?: (from: HTMLElement) => void, locked?: string): HTMLElement {
+function tile(
+  t: MonthTile,
+  open?: (from: HTMLElement) => void,
+  locked?: string,
+  verb = 'correggi',
+): HTMLElement {
   const item = el('li');
   const li = el(open === undefined ? 'div' : 'button', `month-tile month-${t.state}`);
   if (open !== undefined) {
@@ -382,7 +387,7 @@ function tile(t: MonthTile, open?: (from: HTMLElement) => void, locked?: string)
     const said = t.state === 'after' || t.state === 'absent' ? undefined : MONTH_SIGNS[t.state];
     li.setAttribute(
       'aria-label',
-      `${monthName(t.month)}${said === undefined ? '' : `, ${said[1]}`}${t.paidOn === undefined ? '' : `, ${day(t.paidOn)}`}: correggi`,
+      `${monthName(t.month)}${said === undefined ? '' : `, ${said[1]}`}${t.paidOn === undefined ? '' : `, ${day(t.paidOn)}`}: ${verb}`,
     );
   }
   li.append(el('span', 'month-name', monthOnly(t.month).slice(0, 3)));
@@ -500,9 +505,21 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
         // Off when every rent of the month was counted by a closing.
         const [first] = own;
         const locked = own.every((p) => p.locked !== undefined) ? first?.locked : undefined;
-        return payments === undefined || own.length === 0
-          ? tile(t)
-          : tile(t, (from) => monthPanel(payments, own, slot, from), locked);
+        // R556: a month due with nothing paid, confirmed with what «Registra un pagamento» proposes.
+        const due = payments?.payers.find((p) => p.id === page.tenantId)?.due?.[t.month];
+        if (payments === undefined) return tile(t);
+        if (own.length > 0) return tile(t, (from) => monthPanel(payments, own, slot, from), locked);
+        return (t.state === 'unpaid' || t.state === 'unchecked') && due !== undefined
+          ? tile(
+              t,
+              (from) =>
+                openIn(slot, from, (close) =>
+                  monthPaymentPanel(payments, page.tenantId, t.month, due, close),
+                ),
+              undefined,
+              'conferma il pagamento',
+            )
+          : tile(t);
       }),
     );
     row.append(label, list);
@@ -514,7 +531,7 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
     const actions = el('div');
     actions.append(way.open);
     card.append(
-      el('p', 'field-help', 'Clicca un mese con un pagamento per correggerlo.'),
+      el('p', 'field-help', 'Clicca un mese per registrarne o correggerne il pagamento.'),
       actions,
       way.slot,
     );

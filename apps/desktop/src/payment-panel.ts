@@ -100,6 +100,47 @@ function reasonField(): { wrap: HTMLElement; read: () => string | null } {
   return { wrap, read };
 }
 
+/** The 5th of the month, or today when that is later (user1, 16 Dec 2026). */
+const fifthOf = (month: YearMonth, today: ISODate): ISODate => {
+  const fifth = `${month}-05` as ISODate;
+  return fifth > today ? today : fifth;
+};
+
+/**
+ * R556: a month not paid, confirmed from its tile: what «Registra un pagamento» proposes for it,
+ * the 5th and rent plus forfait, and the same operation.
+ */
+export function monthPaymentPanel(
+  input: PaymentsInput,
+  tenantId: string,
+  month: YearMonth,
+  amount: Cents,
+  onClose: () => void,
+): HTMLElement {
+  const date = dateField(
+    'pagamento-data',
+    'Data del pagamento',
+    day(fifthOf(month, input.today)),
+    input.today,
+  );
+  const sum = amountField('pagamento-importo', true, amount);
+  return formPanel({
+    title: `Pagamento di ${monthName(month)}`,
+    intro:
+      'Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte.',
+    fields: [date.wrap, sum.wrap],
+    submit: 'Conferma il pagamento',
+    run: () => {
+      const d = date.read();
+      const a = sum.read();
+      if (d === null || a === null || a === undefined) return undefined;
+      return input.actions.register({ tenantId, forMonth: month, date: d, amount: a });
+    },
+    actions: input.actions,
+    onClose,
+  });
+}
+
 export function newPaymentPanel(
   input: PaymentsInput,
   tenantId: string,
@@ -133,11 +174,10 @@ export function newPaymentPanel(
     const month = (monthWrap?.querySelector('select')?.value ?? '') as YearMonth | '';
     const payer = input.payers.find((p) => p.id === tenant);
     if (monthWrap !== undefined) monthWrap.hidden = deposit();
-    const fifth = month === '' ? '' : `${month}-05`;
     const next = deposit()
       ? { date: day(input.today), amount: euro(payer?.deposit) }
       : {
-          date: fifth === '' ? '' : day((fifth > input.today ? input.today : fifth) as ISODate),
+          date: month === '' ? '' : day(fifthOf(month, input.today)),
           amount: euro(month === '' ? undefined : payer?.due?.[month]),
         };
     for (const [key, wrap] of [

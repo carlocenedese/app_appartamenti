@@ -640,3 +640,118 @@ describe('«Pagina da completare» (R518, answer 17)', () => {
     expect(outlet.querySelector('.tenant-title .status-todo:last-child .sign-todo')).not.toBeNull();
   });
 });
+
+describe('quick confirmation of a month not paid (R556)', () => {
+  const register = vi.fn(() => Promise.resolve({ ok: true, text: 'Pagamento registrato.' }));
+  const grid = (): TenantPage => {
+    const base = page('t4');
+    return {
+      ...base,
+      years: [
+        {
+          label: '2026-27',
+          monthly: 48000 as Cents,
+          months: [
+            { month: '2026-08' as YearMonth, state: 'unchecked' },
+            { month: '2026-09' as YearMonth, state: 'unchecked' },
+            { month: '2026-10' as YearMonth, state: 'paid', paidOn: '2026-10-03' as ISODate },
+            { month: '2026-11' as YearMonth, state: 'unpaid' },
+            { month: '2026-12' as YearMonth, state: 'not-due' },
+            { month: '2027-01' as YearMonth, state: 'absent' },
+          ],
+        },
+      ],
+    };
+  };
+  const draw = (): TenantPage => {
+    const p = grid();
+    register.mockClear();
+    renderTenant(outlet, {
+      kind: 'ready',
+      page: p,
+      payments: {
+        payers: [
+          {
+            id: p.tenantId,
+            name: p.name,
+            months: ['2026-12', '2026-11', '2026-10', '2026-09', '2026-08'] as YearMonth[],
+            // No due for August: nothing to propose, so no quick confirmation.
+            due: { '2026-09': 46000, '2026-10': 46000, '2026-11': 48000 } as Partial<
+              Record<YearMonth, Cents>
+            >,
+          },
+        ],
+        payments: [
+          {
+            id: 'p1',
+            tenantId: p.tenantId,
+            month: '2026-10' as YearMonth,
+            date: '2026-10-03' as ISODate,
+            amount: 46000 as Cents,
+            onMovement: false,
+          },
+        ],
+        today: '2026-11-30' as ISODate,
+        actions: {
+          register,
+          correct: vi.fn(),
+          detach: vi.fn(),
+          toast: vi.fn(),
+          reload: vi.fn(),
+        },
+      },
+    });
+    return p;
+  };
+  const tileOf = (name: string) =>
+    [...outlet.querySelectorAll<HTMLElement>('.month-tile')].find(
+      (t) => t.querySelector('.month-name')?.textContent === name,
+    );
+  const value = (id: string) => outlet.querySelector<HTMLInputElement>(`#${id}`)?.value;
+
+  it('a month not paid opens the confirmation with rent plus forfait and the 5th', () => {
+    const p = draw();
+    const nov = tileOf('nov');
+    expect(nov?.tagName).toBe('BUTTON');
+    expect(nov?.getAttribute('aria-label')).toBe(
+      'novembre 2026, Non incassato: conferma il pagamento',
+    );
+    nov?.click();
+    const panel = outlet.querySelector('.settle-panel');
+    expect(panel?.querySelector('h2')?.textContent).toBe('Pagamento di novembre 2026');
+    expect(outlet.querySelector('#pagamento-chi')).toBeNull();
+    expect([value('pagamento-data'), value('pagamento-importo')]).toEqual(['05/11/2026', '480,00']);
+    panel?.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(register).toHaveBeenCalledWith({
+      tenantId: p.tenantId,
+      forMonth: '2026-11',
+      date: '2026-11-05',
+      amount: 48000,
+    });
+  });
+
+  it('a month to check too; the amount can be changed before confirming', () => {
+    const p = draw();
+    tileOf('set')?.click();
+    expect([value('pagamento-data'), value('pagamento-importo')]).toEqual(['05/09/2026', '460,00']);
+    const amount = outlet.querySelector<HTMLInputElement>('#pagamento-importo');
+    if (amount !== null) amount.value = '400,00';
+    outlet.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(register).toHaveBeenCalledWith({
+      tenantId: p.tenantId,
+      forMonth: '2026-09',
+      date: '2026-09-05',
+      amount: 40000,
+    });
+  });
+
+  it('a paid month still opens the correction; «—» and a month with no rent known do nothing', () => {
+    draw();
+    tileOf('ott')?.click();
+    expect(outlet.querySelector('#pagamento-motivo')).not.toBeNull();
+    for (const name of ['ago', 'dic', 'gen']) expect(tileOf(name)?.tagName).toBe('DIV');
+    expect(texts('.tenant-months > .field-help')).toEqual([
+      'Clicca un mese per registrarne o correggerne il pagamento.',
+    ]);
+  });
+});
