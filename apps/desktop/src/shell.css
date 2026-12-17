@@ -133,6 +133,9 @@ body:has(.shell) {
   height: 18px;
   color: inherit;
 }
+.icon-history {
+  --icon: url('./assets/history.svg');
+}
 .icon-chevron-down,
 .icon-chevron-right {
   width: 12px;
@@ -585,6 +588,81 @@ body:has(.shell) {
   display: flex;
   gap: var(--spazio-8);
   align-items: center;
+}
+
+/* The history of Notifiche (17 Dec 2026): its clock beside the title, one accordion a day;
+   «Seleziona» in words on the right, grey (user1: «Stile 2 grigio»), as in Foto of the Mac. */
+.log-head {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+}
+.log-actions {
+  display: flex;
+  gap: var(--spazio-16);
+  margin-left: auto;
+}
+.shell .log-head .log-action {
+  color: var(--testo-secondario);
+  font-weight: normal;
+  cursor: pointer;
+}
+.shell .log-head .log-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.log-problem:empty {
+  display: none;
+}
+.log-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accento-base);
+}
+.log-history:not(.is-selecting) .log-check {
+  display: none;
+}
+.log-title {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
+}
+.log-title .icon-history {
+  color: var(--testo-secondario);
+}
+.log-day {
+  border-bottom: 1px solid var(--neutri-filo);
+}
+.log-day summary {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+  list-style: none;
+  min-height: 44px;
+  padding: var(--spazio-8) 0;
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+.log-day summary::-webkit-details-marker {
+  display: none;
+}
+.log-day-date {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.log-day-date::first-letter {
+  text-transform: uppercase;
+}
+.log-day-count {
+  margin-left: auto;
+  font-weight: normal;
+  color: var(--testo-secondario);
+}
+.log-day[open] .icon-chevron-down {
+  transform: rotate(180deg);
 }
 
 /* «Mostra altre» of Notifiche. */

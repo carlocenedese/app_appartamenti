@@ -30,10 +30,6 @@ Una cosa è «in ritardo» solo quando ha la data passata; il resto è «da fare
 
 Sotto «Cose da fare» c'è una scheda per ogni appartamento, con «Tutto a posto», oppure il numero di cose da fare («2 cose da fare», «In ritardo · 2 cose da fare»). Su ogni scheda c'è anche il «Saldo di cassa» (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)). Tutta la scheda è un collegamento: premila per aprire l'appartamento. Sopra le schede, se ci sono affitti, trovi «Affitti: 3 su 4 in regola»: è un collegamento: con un solo appartamento porta alla sua sezione «Affitti e pagamenti», altrimenti alla pagina «Appartamenti».
 
-### Operazioni recenti
-
-In fondo, «Operazioni recenti» elenca le ultime cinque operazioni con chi le ha fatte, quando e dove. «Tutte le operazioni, e «Annulla», in Notifiche» apre la pagina «Notifiche», dove si annulla un'operazione (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
-
 ### Le bollette dell'anno in corso
 
 Al primo avvio, se hai già gli appartamenti ma nessuna bolletta, la Home mostra il riquadro «Le bollette dell’anno in corso». Premi «Importa da un’altra cartella» (con più appartamenti, «Importa per Appartamento A») e scegli i PDF: Robin ne mette una copia nella cartella `Da_smistare` dell'appartamento e li legge. I file scelti restano dove sono. Vedi [Bollette](05-bollette.md).
