@@ -611,6 +611,9 @@ body:has(.shell) {
   opacity: 0.5;
   cursor: default;
 }
+.log-problem:empty {
+  display: none;
+}
 .log-check {
   flex: none;
   width: 16px;

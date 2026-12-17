@@ -1,6 +1,7 @@
 /**
  * «Notifiche» (plan 31, asked by user1 on 30 November 2026; not drawn in Figma yet): what Robin
- * did by itself and the latest changes of the group, from the journal, with «Annulla» on a bill
+ * did by itself and the latest changes of the group, from the journal, by day; «Seleziona» undoes
+ * the chosen rows together (17 Dec 2026): a bill
  * registered by itself (its PDF goes back to Da_smistare) and on what a person wrote in
  * «Scadenze e pagamenti» (plan 44), «Saldo tra conti» (plan 46) or confirmed in «Da rivedere»
  * (a transfer, plan 47; an outgoing, plan 48). The updates of the app are in Impostazioni alone
@@ -1167,6 +1168,14 @@ export const screenDates = (text: string): string =>
     (_m, y: string, mo: string, d: string) => `${d}/${mo}/${y}`,
   );
 
+/**
+ * The days opened or closed by hand, while the app is open: the page is drawn again after a
+ * «Carico il registro…» (an undo, «Mostra altre»), so its old drawing is gone by then.
+ */
+const dayOpen = new Map<string, boolean>();
+/** The undo of the chosen rows under way: the page is drawn again after each, its «Seleziona» off. */
+let undoing: Promise<unknown> | undefined;
+
 export function renderNotifications(outlet: HTMLElement, input: NotificationsInput): void {
   const head = el('header', 'page-head');
   const text = el('div', 'page-head-text');
@@ -1177,14 +1186,6 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
   );
   head.append(text);
 
-  // The days opened or closed by hand stay so when the page is drawn again (an undo, «Mostra
-  // altre»); a day not seen yet: the newest open, the others closed.
-  const wasOpen = new Map(
-    [...outlet.querySelectorAll<HTMLDetailsElement>('details.log-day')].map((d) => [
-      d.dataset.day ?? '',
-      d.open,
-    ]),
-  );
   const section = el('section', 'home-todo log-history');
   const title = el('h2', 'log-title');
   const clock = el('span', 'icon icon-history');
@@ -1228,7 +1229,8 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
   };
   select.addEventListener('click', () => {
     selecting(true);
-    undoChosen.focus();
+    // «Seleziona» is gone: the keyboard goes on from the first box.
+    (section.querySelector<HTMLElement>('.log-check:not(.is-locked)') ?? done).focus();
   });
   done.addEventListener('click', () => {
     selecting(false);
@@ -1239,23 +1241,41 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
     const ids = input.operations.filter((o) => chosen.has(o.id)).map((o) => o.id);
     undoChosen.disabled = true;
     problem.textContent = '';
-    undoAll(input.onUndo, ids.reverse()).then(
-      ({ text, wrote }) => {
-        // Something changed: the page is drawn again, the message says how it went.
-        if (wrote) {
-          input.toast(text);
-          return;
-        }
-        undoChosen.disabled = false;
-        undoChosen.focus();
-        problem.textContent = text;
-      },
-      () => {
-        undoChosen.disabled = false;
-        undoChosen.focus();
-        problem.textContent = 'Non è stato possibile annullare. Riprova tra poco.';
-      },
+    let undone = 0;
+    const run = undoAll(
+      (id) => input.onUndo(id).then((r) => ((undone += undoWrote(r) ? 1 : 0), r)),
+      [...ids].reverse(),
     );
+    undoing = run;
+    run
+      .then(
+        ({ text, wrote }) => {
+          // Something changed: the page is drawn again, the message says how it went.
+          if (wrote) {
+            input.toast(
+              undone === ids.length && undone > 1 ? `Annullate ${String(undone)} modifiche.` : text,
+            );
+            return;
+          }
+          undoChosen.disabled = false;
+          undoChosen.focus();
+          problem.textContent = text;
+        },
+        () => {
+          const again = 'Non è stato possibile annullare. Riprova tra poco.';
+          // Some went back before the failure: the page is drawn again, so a message says it.
+          if (undone > 0) {
+            input.toast(`Annullato in parte. ${again}`);
+            return;
+          }
+          undoChosen.disabled = false;
+          undoChosen.focus();
+          problem.textContent = again;
+        },
+      )
+      .finally(() => {
+        if (undoing === run) undoing = undefined;
+      });
   });
   if (input.operations.length === 0) {
     section.append(el('p', 'muted', 'Ancora nessuna modifica.'));
@@ -1288,7 +1308,8 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         days.set(day, list);
         const box = el('details', 'log-day');
         box.dataset.day = day;
-        box.open = wasOpen.get(day) ?? days.size === 1;
+        box.open = dayOpen.get(day) ?? days.size === 1;
+        box.addEventListener('toggle', () => dayOpen.set(day, box.open));
         const summary = el('summary');
         const weekday = new Intl.DateTimeFormat('it-IT', { weekday: 'long' }).format(
           new Date(op.at),
@@ -1379,8 +1400,8 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
     }
     for (const box of section.querySelectorAll('details.log-day')) {
       const n = box.querySelectorAll('li').length;
-      const count = box.querySelector('.log-day-count');
-      if (count !== null) count.textContent = n === 1 ? '1 modifica' : `${String(n)} modifiche`;
+      const counter = box.querySelector('.log-day-count');
+      if (counter !== null) counter.textContent = n === 1 ? '1 modifica' : `${String(n)} modifiche`;
     }
     if (input.operations.some((o) => o.undoable)) {
       const actions = el('span', 'log-actions');
@@ -1388,6 +1409,15 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       top.append(actions);
       top.after(problem);
       selecting(false);
+      // Drawn again while the chosen ones are being undone: not a second undo at the same time.
+      const running = undoing;
+      if (running !== undefined) {
+        select.disabled = true;
+        const again = (): void => {
+          select.disabled = false;
+        };
+        running.then(again, again);
+      }
     }
     const { onMore } = input;
     if (onMore !== undefined) {

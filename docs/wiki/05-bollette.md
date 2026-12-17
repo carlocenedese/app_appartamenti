@@ -131,7 +131,7 @@ Un avviso TARI per due appartamenti si mette nella `Da_smistare` di uno dei due.
 Quando serve: Robin ha registrato una bolletta sbagliata, o hai aggiunto per errore una bolletta a mano.
 
 1. Apri «Notifiche» nel menu a sinistra.
-2. Trova la riga della bolletta e premi «Annulla». Subito dopo la registrazione puoi premere «Annulla» anche nel messaggio.
+2. Trova la riga della bolletta: premi «Seleziona», spunta la riga e premi «Annulla 1 modifica». Subito dopo la registrazione puoi premere «Annulla» anche nel messaggio.
 
 Cosa succede dopo: per una bolletta letta da Robin il PDF torna in `Da_smistare` («Registrazione annullata: il PDF è tornato in Da_smistare.»). Se non torna da solo, il messaggio dice «spostalo tu». Per una bolletta scritta a mano le copie del PDF fatte da Robin restano nella cartella Bollette dell'appartamento: toglile tu se non servono. Se un pagamento è già collegato alla bolletta, Robin rifiuta. Se la bolletta conta in un periodo chiuso, prima riapri il periodo. Altri annulli sono in [Annullare e riparare](13-annullare-e-riparare.md).
 

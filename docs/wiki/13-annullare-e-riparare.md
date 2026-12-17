@@ -34,7 +34,7 @@ Se una riga non ha la casella, quella cosa non si annulla da qui; se la casella 
 
 ## Quando Robin rifiuta di annullare
 
-Robin rifiuta con una frase che dice perché, sotto la riga e senza cambiare niente. I motivi più comuni:
+Robin rifiuta con una frase che dice perché, sotto il titolo e senza cambiare niente; le righe restano spuntate, per riprovare. I motivi più comuni:
 
 - «Non si può annullare: è già stato annullato.»
 - Altri dati dipendono da quello che vuoi togliere (per esempio un pagamento collegato a una bolletta, o movimenti già confermati di un estratto). Annulla prima quelli, dal più recente: «prima vanno annullate le modifiche fatte dopo su questa voce».

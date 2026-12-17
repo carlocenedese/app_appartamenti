@@ -73,7 +73,7 @@ Questa operazione oggi non ha una schermata: chiedi a chi gestisce Robin.
 Quando serve: hai importato il file sbagliato.
 
 1. Apri «Notifiche» nel menu a sinistra.
-2. Trova la riga «Importato un estratto conto: …» e premi «Annulla». Puoi premere «Annulla» anche nel messaggio che compare subito dopo l'importazione, entro pochi secondi.
+2. Trova la riga «Importato un estratto conto: …»: premi «Seleziona», spunta la riga e premi «Annulla 1 modifica». Puoi premere «Annulla» anche nel messaggio che compare subito dopo l'importazione, entro pochi secondi.
 
 Cosa succede dopo: i movimenti dell'estratto non ci sono più, e il messaggio dice «Annullato: l’estratto e i suoi movimenti non ci sono più.» La copia del file in `Riservato_proprietari` resta: toglila tu se non serve. Robin rifiuta se qualche movimento dell'estratto è già stato confermato (prima annulla quelle conferme, dalla più recente) o se un altro estratto ha gli stessi movimenti. Altri modi di annullare sono in [Annullare e riparare](13-annullare-e-riparare.md).
 

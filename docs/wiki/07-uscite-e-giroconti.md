@@ -88,7 +88,7 @@ Non devi fare niente. Alla prossima apertura Robin collega da solo il bonifico a
 
 Se prima del collegamento c'erano già una tua restituzione e un giroconto che Robin aveva registrato da solo per lo stesso bonifico (il saldo contava 600,00 € invece di 300,00 €), alla prossima apertura Robin li unisce: il giroconto doppio sparisce e il saldo torna a 300,00 €. Un giroconto che hai confermato tu non si tocca.
 
-Per scollegare: in «Notifiche» premi «Seleziona», spunta la riga «Riconciliati i giroconti…» e premi «Annulla 1 modifica». La restituzione torna a mano, senza i movimenti, e quelli tornano in «Da rivedere». Per togliere del tutto la restituzione, premi «Annulla» sulla sua riga.
+Per scollegare: in «Notifiche» premi «Seleziona», spunta la riga «Riconciliati i giroconti…» e premi «Annulla 1 modifica». La restituzione torna a mano, senza i movimenti, e quelli tornano in «Da rivedere». Per togliere del tutto la restituzione, annulla allo stesso modo la sua riga.
 
 ## Saldo tra conti
 

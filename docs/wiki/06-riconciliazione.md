@@ -77,7 +77,7 @@ Cosa succede dopo: il messaggio è «Movimento escluso.» (o «3 movimenti esclu
 Quando serve: Robin ha abbinato da solo un pagamento sbagliato, o hai confermato un incasso per errore.
 
 1. Apri «Notifiche» nel menu a sinistra.
-2. Trova la riga («Riconciliati gli incassi…», «Abbinate le voci…», «Classificate le uscite…», «Riconciliati i giroconti…», oppure quella che hai scritto tu) e premi «Annulla».
+2. Trova la riga («Riconciliati gli incassi…», «Abbinate le voci…», «Classificate le uscite…», «Riconciliati i giroconti…», oppure quella che hai scritto tu): premi «Seleziona», spunta la riga e premi «Annulla 1 modifica».
 
 Cosa succede dopo: i movimenti tornano in «Da rivedere · Movimenti». Per i pagamenti l'annullo dice «Annullato: i movimenti tornano in Da rivedere.» Se alcune cose sono cambiate dopo, dice «Annullato in parte» e quelle restano come sono. Robin può rifiutare: per esempio altri dati dipendono dal movimento (annulla prima quelle righe), il periodo è chiuso (riaprilo prima) o la cartella va controllata. Il pagante che avevi fatto ricordare con la conferma è tolto.
 

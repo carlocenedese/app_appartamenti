@@ -186,7 +186,28 @@ describe('renderNotifications', () => {
     undoChosen().click();
     await flush();
     expect(onUndo.mock.calls.map(([id]) => id)).toEqual(['new', 'mid']);
-    expect(toast).toHaveBeenLastCalledWith('Annullato: la voce è tornata com’era prima.');
+    // All of them: how many.
+    expect(toast).toHaveBeenLastCalledWith('Annullate 2 modifiche.');
+    // One went back, then the undo failed: the page is drawn again, so a message says it.
+    const failing = vi
+      .fn<(id: string) => Promise<UndoAutomaticResult>>()
+      .mockResolvedValueOnce('undone-change')
+      .mockRejectedValueOnce(new Error('disk'));
+    renderNotifications(outlet, { operations: ops, onUndo: failing, toast });
+    selectButton()?.click();
+    // The keyboard goes on from the first box.
+    expect(document.activeElement === checks()[0] || !outlet.isConnected).toBe(true);
+    checks()[0]?.click();
+    checks()[1]?.click();
+    undoChosen().click();
+    // Drawn again meanwhile: no second undo at the same time.
+    renderNotifications(outlet, { operations: ops, onUndo: failing, toast });
+    expect(selectButton()?.disabled).toBe(true);
+    await flush();
+    expect(toast).toHaveBeenLastCalledWith(
+      'Annullato in parte. Non è stato possibile annullare. Riprova tra poco.',
+    );
+    expect(selectButton()?.disabled).toBe(false);
   });
 
   it('keeps the box of a row held by a closed period from being ticked', () => {

@@ -608,13 +608,15 @@ describe('loadSettlementData', () => {
       toast: vi.fn(),
       conguaglioHref: (apartmentId, label) => `#/${apartmentId}/conguaglio/${label}`,
     });
+    // The box of «Seleziona» (17 Dec 2026): reachable, described by its line, never ticked.
     const undo = (summary: string) =>
-      outlet.querySelector<HTMLButtonElement>(`button[aria-label="Annulla: ${summary}"]`);
+      outlet.querySelector<HTMLInputElement>(`input[aria-label="Scegli: ${summary}"]`);
     expect(undo('Uscita pay-before')?.getAttribute('aria-disabled')).toBe('true');
     expect(undo('Uscita pay-before')?.getAttribute('aria-describedby')).toBe(
       'periodo-chiuso-a1-2025-26',
     );
     undo('Uscita pay-before')?.click();
+    expect(undo('Uscita pay-before')?.checked).toBe(false);
     expect(onUndo).not.toHaveBeenCalled();
     expect(undo('Uscita pay-after')?.getAttribute('aria-disabled')).toBeNull();
     const line = outlet.querySelector('#periodo-chiuso-a1-2025-26');
