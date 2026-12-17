@@ -1,7 +1,7 @@
 import { cents } from './money';
 import type { Cents } from './money';
 import { addDays, monthsInPeriod } from './period';
-import type { ISODate } from './period';
+import type { ISODate, YearMonth } from './period';
 
 /**
  * The legal interest rate of one calendar year, in basis points (200 means 2%). The values come
@@ -32,21 +32,17 @@ function assertRates(rates: readonly RatePeriod[]): Map<number, number> {
   return rateByYear;
 }
 
-/** The calendar months fully inside `from`..`to` (both days included), counted per year. */
-function wholeMonthsPerYear(from: ISODate, to: ISODate): Map<number, number> {
+/** The calendar months fully inside `from`..`to` (both days included). */
+function wholeMonths(from: ISODate, to: ISODate): YearMonth[] {
   const touched = monthsInPeriod(from, to);
   // Only the first and the last touched month can be partial. `to` closes its month when the next
   // day opens a new one.
   const firstIsWhole = from.slice(8) === '01';
   const lastIsWhole = addDays(to, 1).slice(8) === '01';
-  const monthsPerYear = new Map<number, number>();
-  touched.forEach((month, index) => {
-    if (index === 0 && !firstIsWhole) return;
-    if (index === touched.length - 1 && !lastIsWhole) return;
-    const year = Number(month.slice(0, 4));
-    monthsPerYear.set(year, (monthsPerYear.get(year) ?? 0) + 1);
-  });
-  return monthsPerYear;
+  return touched.filter(
+    (_, index) =>
+      !(index === 0 && !firstIsWhole) && !(index === touched.length - 1 && !lastIsWhole),
+  );
 }
 
 /**
@@ -69,19 +65,36 @@ export function legalInterest(
   from: ISODate,
   to: ISODate,
 ): Cents {
+  return legalInterestOnMonths(principal, rates, wholeMonths(from, to));
+}
+
+/**
+ * Legal interest on a deposit for exactly the given calendar months (a month listed twice counts
+ * once), with the same arithmetic, rounding and `RangeError`s as `legalInterest`: a rate is needed
+ * only for the years that have a counted month.
+ */
+export function legalInterestOnMonths(
+  principal: Cents,
+  rates: readonly RatePeriod[],
+  months: readonly YearMonth[],
+): Cents {
   if (!Number.isSafeInteger(principal) || principal < 0) {
     throw new RangeError(`Principal must be a non-negative amount in cents, got ${principal}`);
   }
   const rateByYear = assertRates(rates);
-  const monthsPerYear = wholeMonthsPerYear(from, to);
+  const monthsPerYear = new Map<number, number>();
+  for (const month of new Set(months)) {
+    const year = Number(month.slice(0, 4));
+    monthsPerYear.set(year, (monthsPerYear.get(year) ?? 0) + 1);
+  }
 
   let numerator = 0n;
-  for (const [year, months] of monthsPerYear) {
+  for (const [year, count] of monthsPerYear) {
     const rateBp = rateByYear.get(year);
     if (rateBp === undefined) {
       throw new RangeError(`Missing legal interest rate for year ${year}`);
     }
-    numerator += BigInt(principal) * BigInt(rateBp) * BigInt(months);
+    numerator += BigInt(principal) * BigInt(rateBp) * BigInt(count);
   }
   // Half up: add half the denominator before the (floor) division, all values being non-negative.
   const rounded = (2n * numerator + DENOMINATOR) / (2n * DENOMINATOR);
