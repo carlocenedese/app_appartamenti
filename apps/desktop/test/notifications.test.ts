@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderNotifications } from '../src/notifications';
 import type { RecentOperation, UndoAutomaticResult } from '../src/notifications';
+import { localTime } from '../src/folder-status';
 import { infoText } from './helpers/info';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -88,6 +89,17 @@ describe('renderNotifications', () => {
     expect(days.map((d) => d.querySelectorAll('li').length)).toEqual([2, 1]);
     // The newest day open, the others closed.
     expect(days.map((d) => d.open)).toEqual([true, false]);
+    // A day heading for each, to jump from day to day.
+    expect(outlet.querySelectorAll('details.log-day summary h3')).toHaveLength(2);
+  });
+
+  it('takes the day of the computer, not of UTC', () => {
+    // 23:30 UTC: the 30th in Auckland, the 29th in Los Angeles.
+    const at = '2026-11-29T23:30:00.000Z';
+    render([op({ at })]);
+    expect(outlet.querySelector('.log-day-date')?.textContent).toMatch(
+      new RegExp(`^\\S+ ${localTime(at).slice(0, 10)}$`),
+    );
   });
 
   it('keeps the days opened or closed by hand when the page is drawn again', () => {

@@ -21,7 +21,7 @@ App desktop multipiattaforma (Mac e Windows) per organizzare le bollette e le sp
 
 ## 4. Navigazione e schermate
 
-1. **Home**: cosa fare adesso. Pulsante "Rivedi (n)", al massimo sei cose da fare, filtro "Tutti | Per me", operazioni recenti con l'autore. Nessun pulsante "Aggiungi appartamento" (vedi sezione 29).
+1. **Home**: cosa fare adesso. Pulsante "Rivedi (n)", al massimo sei cose da fare, filtro "Tutti | Per me". Lo storico delle operazioni è solo in Notifiche (R557). Nessun pulsante "Aggiungi appartamento" (vedi sezione 29).
 2. **Da rivedere**: un'unica casella con le schede Documenti e Movimenti (sezione 30).
 3. **Appartamenti**: elenco degli appartamenti e unico pulsante "Aggiungi appartamento", che apre la procedura guidata. Ogni appartamento ha le schede Affitti e pagamenti, Bollette, Conguaglio, Inquilini, Condominio, Moduli, Excel, Storico.
 4. **Banca e fisco**: Scadenze e pagamenti, Saldo tra conti, Tasse e stime.
@@ -365,7 +365,7 @@ Dalla cartella "99.Modulistica aggiornata" di Appartamento A risultano gli stess
 - **Barra laterale**: Home; Da rivedere (con contatore); Appartamenti; gruppo "Banca e fisco" (Scadenze e pagamenti, Saldo tra conti, Tasse e stime); Impostazioni in fondo.
 - **Doppio selettore** in alto: appartamento e annualità. Le annualità offerte dipendono dall'appartamento scelto. Nelle viste globali "Tutti" e "In corso (ciascuno)". Condominio usa "Esercizio" (1 maggio-30 aprile).
 - **Ricerca globale** (Ctrl K): appartamenti, inquilini, bollette, scadenze, movimenti, file.
-- **Home**: pulsante "Rivedi (n)", al massimo quattro cose da fare, filtro "Tutti | Per me", operazioni recenti con l'autore. "Aggiungi appartamento" non è più in Home: c'è solo in Appartamenti e apre la procedura guidata (popup o pagina).
+- **Home**: pulsante "Rivedi (n)", al massimo quattro cose da fare, filtro "Tutti | Per me"; lo storico delle operazioni è solo in Notifiche, diviso per giorno (R557). "Aggiungi appartamento" non è più in Home: c'è solo in Appartamenti e apre la procedura guidata (popup o pagina).
 - **Scheda appartamento**: schede Affitti e pagamenti, Bollette, Conguaglio, Inquilini, Condominio, Moduli, Excel, Storico. "Avvia subentro" parte dalla scheda.
 - **Subentro**: procedura a passi, uno per volta, con barra di avanzamento che mostra passi fatti e da fare.
 - **Bollette**: solo l'annualità selezionata; le precedenti si consultano nello Storico. Escludere dal conguaglio, nascondere agli inquilini e spostare di annualità sono azioni nel dettaglio.

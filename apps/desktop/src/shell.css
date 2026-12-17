@@ -615,6 +615,11 @@ body:has(.shell) {
 .log-day summary::-webkit-details-marker {
   display: none;
 }
+.log-day-date {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
 .log-day-date::first-letter {
   text-transform: uppercase;
 }

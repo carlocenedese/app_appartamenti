@@ -1,7 +1,7 @@
 /**
  * The Home (Figma 02, 02c, 02d): date and greeting, «Cose da fare», the apartments as cards.
  * A view over `homeModel`: it formats and links, it computes nothing. What the core does not give
- * yet («Per me») is not drawn (plan 28); the history of the operations is in Notifiche alone (17 Dec 2026); the cash balance
+ * yet («Per me») is not drawn (plan 28); the history is in Notifiche alone (17 Dec 2026); the cash balance
  * since #35.
  */
 import { formatEuro } from '@bollette/core';

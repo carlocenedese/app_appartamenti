@@ -1211,7 +1211,8 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         ),
       );
     }
-    // By day of the computer, newest first as the operations come (17 Dec 2026).
+    // By day of the computer, in the order of the operations, which come newest first (17 Dec
+    // 2026); the weekday in lower case, capitalised by the style sheet.
     const days = new Map<string, HTMLUListElement>();
     for (const op of input.operations) {
       const day = localTime(op.at).slice(0, 10);
@@ -1229,7 +1230,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         const mark = el('span', 'icon icon-chevron-down');
         mark.setAttribute('aria-hidden', 'true');
         summary.append(
-          el('span', 'log-day-date', `${weekday} ${day}`),
+          el('h3', 'log-day-date', `${weekday} ${day}`),
           el('span', 'log-day-count'),
           mark,
         );
