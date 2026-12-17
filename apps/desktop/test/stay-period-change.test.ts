@@ -280,6 +280,42 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
     expect(await operations(t)).toBe(before + 1);
   });
 
+  it('«Aggiungi inquilino» that splits the lease year moves the recovery to a part', async () => {
+    const { t, id, uno } = await twoContracts(true);
+    await recoveryIn(t, id, uno, '2026-27');
+    const s = screen();
+    s.outlet.append(
+      tenantAddPanel(
+        { people: [], rooms: ['camera 1', 'camera 2'] },
+        {
+          add: (input) => addTenant(io(t), id, input),
+          check: (input) => addTenantCheck(io(t), id, input),
+          toast: s.toast,
+          reload: vi.fn(),
+        },
+        vi.fn(),
+      ),
+    );
+    // Persona due comes in with the 4+4: the tenants change at the change of contract.
+    s.type('nuovo-inquilino-camera', 'camera 2');
+    s.type('nuovo-inquilino-chi', NEW_PERSON);
+    s.type('nuovo-inquilino-persona', 'Persona due');
+    s.type('nuovo-inquilino-da', '04/2027');
+    s.type('nuovo-inquilino-affitto', '400');
+    s.type('nuovo-inquilino-forfait', '0');
+    const before = await operations(t);
+    s.click('Aggiungi inquilino');
+    await s.said(LOOK);
+    s.click('Aggiungi inquilino');
+    await s.said(CHOOSE);
+    expect(await operations(t)).toBe(before);
+    s.move('2026-27, fino a marzo');
+    s.click('Aggiungi inquilino');
+    await s.said('Persona due è in camera 2. Si annulla da Notifiche.');
+    expect(await recoveryLabel(t)).toBe('2026-27, fino a marzo');
+    expect(await operations(t)).toBe(before + 1);
+  });
+
   it('a takeover that joins the two parts moves the recovery to the lease year', async () => {
     const { t, id, uno } = await twoContracts(false);
     // Persona due is in the 4+4 from April; she takes uno's place in March: the same tenants.
@@ -325,11 +361,21 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
     await s.said(LOOK);
     s.click('Registra il subentro');
     await s.said(CHOOSE);
+    expect(await operations(t)).toBe(before);
     s.move('2026-27');
     s.click('Registra il subentro');
     await s.said('Subentro registrato. Si annulla da Notifiche.');
     expect(await recoveryLabel(t)).toBe('2026-27');
     expect(await operations(t)).toBe(before + 1);
+    // Review Minor 8: the months of a takeover stay do not change, so no box before the refusal.
+    const choices = await tenantEditChoices(t.store, id, uno);
+    if (choices === undefined) throw new Error('no choices');
+    expect(choices.takeover).toBe(true);
+    const later = { ...choices.value, to: month('2027-03') };
+    expect(await tenantEditCheck(io(t), id, uno, later)).toBeUndefined();
+    expect((await saveTenantEdit(io(t), id, uno, later)).text).toBe(
+      'Questa presenza è in un subentro: camera, primo e ultimo mese restano quelli del subentro.',
+    );
   });
 
   it('no box when nothing depends on the periods', async () => {
@@ -436,9 +482,8 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
     ).toHaveLength(1);
   });
 
-  it('«Nuovo contratto» says the closing renamed when its months are a part', async () => {
-    const { t, id, s, open } = await renewal();
-    // Every rent of the lease year paid, so it can be closed.
+  /** Every rent of the lease year paid, then «2026-27» closed. */
+  async function closeYear(t: TrialFolder, id: string) {
     const stays = (await loadAll(t.store, 'tenancy', TenancySchema)).records;
     for (const p of stays.filter((x) => x.apartmentId === id)) {
       for (let m = month('2026-10'); m <= '2027-03'; m = addMonths(m, 1)) {
@@ -461,6 +506,11 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
     }
     const q = { apartmentId: id, periodLabel: '2026-27' };
     expect((await closePeriod(t.store, q, t.userId, t.clock, t.newId)).status).toBe('closed');
+  }
+
+  it('«Nuovo contratto» says the closing renamed when its months are a part', async () => {
+    const { t, id, s, open } = await renewal();
+    await closeYear(t, id);
     open();
     s.click('Aggiungi contratto');
     await s.said(LOOK);
@@ -469,5 +519,22 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
     );
     s.click('Aggiungi contratto');
     await s.said('Contratto aggiunto, con 1 inquilino che resta. Si annulla da Notifiche.');
+  });
+
+  it('a recovery of the renamed closing follows it, with no choice (review Important 1)', async () => {
+    const { t, id, uno, s, open } = await renewal();
+    await recoveryIn(t, id, uno, '2026-27');
+    await closeYear(t, id);
+    open();
+    s.click('Aggiungi contratto');
+    await s.said(LOOK);
+    const box = s.outlet.querySelector('.period-change');
+    expect(box?.textContent).toContain(
+      'Recupero di - € 50,00 del 15/11/2026, nel periodo «2026-27» · segue la chiusura in «2026-27, fino a marzo»',
+    );
+    expect(box?.querySelector('select')).toBeNull();
+    s.click('Aggiungi contratto');
+    await s.said('Contratto aggiunto, con 1 inquilino che resta. Si annulla da Notifiche.');
+    expect(await recoveryLabel(t)).toBe('2026-27, fino a marzo');
   });
 });

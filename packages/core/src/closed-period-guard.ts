@@ -16,6 +16,7 @@
  * record existed at the closing is read from the closing's `inputs` (`periodInputs`), not from the
  * clocks. Imports nothing that imports `journal.ts`: `journal.ts` calls it.
  */
+import { periodCloseId } from './closing';
 import { settlementPeriodOf, stayEndsOfClosing } from './conguaglio';
 import { contractPeriods, withContractEnds } from './contract';
 import type { Operation } from './journal';
@@ -23,6 +24,7 @@ import { ApartmentSchema, ContractSchema, PeriodCloseSchema, TenancySchema } fro
 import type { Apartment, Contract, PeriodClose, Supply, Tenancy } from './model';
 import type { YearMonth } from './period';
 import { loadAll } from './store/load';
+import { recordPath } from './store/records';
 import type { Store } from './store/store';
 import { compareText } from './text';
 import { compareTimestamps } from './time';
@@ -555,7 +557,7 @@ export async function refuseClosedPeriodChanges(
   if (found.length === 0 && blocking.length === 0) return;
   // R554: a closing renamed by the same changes (deleted here, live under another label there).
   const closes = found.map((close) => {
-    const path = `_app/dati/periodClose/chiusura-${close.apartmentId}-${close.periodLabel}.json`;
+    const path = recordPath('periodClose', periodCloseId(close.apartmentId, close.periodLabel));
     const gone = changes.some((c) => c.path === path && !isLive(c.after));
     const renamed = changes
       .map((c) => (kindOf(c.path) === 'periodClose' ? PeriodCloseSchema.safeParse(c.after) : null))

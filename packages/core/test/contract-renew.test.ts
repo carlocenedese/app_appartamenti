@@ -491,6 +491,52 @@ describe('a closed lease year a renewal splits (R554)', () => {
     expect(back?.periodLabel).toBe('2026-27');
   });
 
+  it('undoing the closing after the rename waits for the renewal, then takes both files', async () => {
+    const { store } = await closedYear();
+    const close = (await readJournal(store)).operations.find((o) => o.kind === 'period.close');
+    const saved = await renew(store, [A.id]);
+    if (saved.status !== 'saved' || close === undefined) throw new Error('setup');
+    const files = async () =>
+      (await closings(store)).map((c) => [c.id, c.deleted === true] as const);
+    const renamed = await files();
+    // The renewal wrote the old closing file: it depends on the closing, which waits for it
+    // (no record of the closing is left half-undone, nothing is written).
+    expect(await undoByHand(store, close.id, 'p1', later, ids('u'))).toEqual({
+      status: 'refused',
+      reason: 'changed-since',
+    });
+    expect(await files()).toEqual(renamed);
+    expect((await loadAll(store, 'contract', ContractSchema)).records).toHaveLength(2);
+    // The renewal undone first, the closing goes: both files deleted, no closing left.
+    expect(await undoByHand(store, saved.operationId, 'p1', later, ids('v'))).toMatchObject({
+      status: 'undone',
+    });
+    expect(await undoByHand(store, close.id, 'p1', later, ids('w'))).toMatchObject({
+      status: 'undone',
+    });
+    expect(await files()).toEqual([
+      [OLD_ID, true],
+      [NEW_ID, true],
+    ]);
+  });
+
+  it('a live closing already under the new label: no rename offered, a refusal', async () => {
+    const { store, before } = await closedYear();
+    await write(store, 'periodClose', {
+      ...before,
+      id: NEW_ID,
+      periodLabel: PART.periodLabel,
+    } as never);
+    const input = { apartmentId: 'apt', contract: NEXT, continuing: [A.id] };
+    const impact = await renewalImpact(store, input, 'x');
+    expect(impact?.relabels).toEqual([]);
+    expect(impact?.closings.map((c) => c.id)).toContain(OLD_ID);
+    expect(await renew(store, [A.id])).toMatchObject({
+      status: 'refused',
+      reason: 'period-in-use',
+    });
+  });
+
   it('an undo that would rename a closing is blocked: it does not rename', async () => {
     const store = await ready();
     await paid(store);

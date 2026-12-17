@@ -9,15 +9,15 @@ import { el } from './view-util';
 
 export type RecoveryMove = { recoveryId: string; periodLabel: string };
 
-/**
- * What depends on the old periods, each with what to do: a recovery gets its new period here
- * (written with the change), a reopened closing stops the change (it keeps its period, R515),
- * files stay where they are (a yes).
- */
 /** What stays as it is, without a choice here, asks a yes: files, recoveries keeping a label. */
 export const askYes = (change: PeriodChange): boolean =>
   !change.blocking && (change.files.length > 0 || change.recoveries.some((r) => !r.lost));
 
+/**
+ * What depends on the old periods, each with what to do: a recovery gets its new period here
+ * (written with the change), or follows its renamed closing (R554); a reopened closing stops the
+ * change (it keeps its period, R515); files stay where they are (a yes).
+ */
 export function periodChangeBox(
   change: PeriodChange,
   moves: Map<string, HTMLSelectElement>,
@@ -26,6 +26,10 @@ export function periodChangeBox(
   moves.clear();
   const items: HTMLElement[] = [];
   for (const r of change.recoveries) {
+    if (r.follows !== undefined) {
+      items.push(el('li', '', `${r.text} · segue la chiusura in «${r.follows}»`));
+      continue;
+    }
     const choice = el('select');
     choice.setAttribute('aria-label', `Nuovo periodo per: ${r.text}`);
     const first = el(
@@ -125,12 +129,14 @@ export function periodChangeGuard<T extends { moves?: RecoveryMove[] }>(options:
       return { ok: false, text: 'Guarda cosa dipende dai periodi di prima, poi salva di nuovo.' };
     }
     if (change.blocking) return { ok: false, text: options.blocked };
+    // A recovery that follows its renamed closing is the core's to move (R554): no move sent.
     const chosen = change.recoveries.flatMap((r) => {
+      if (r.follows !== undefined) return [];
       const label = moves.get(r.id)?.value ?? '';
       return label === '' ? [] : [{ recoveryId: r.id, periodLabel: label }];
     });
     const missing = change.recoveries.find(
-      (r) => r.lost && !chosen.some((m) => m.recoveryId === r.id),
+      (r) => r.lost && r.follows === undefined && !chosen.some((m) => m.recoveryId === r.id),
     );
     if (missing !== undefined) {
       moves.get(missing.id)?.focus();

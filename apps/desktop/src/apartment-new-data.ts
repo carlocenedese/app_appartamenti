@@ -984,6 +984,10 @@ export async function tenantEditCheck(
     (t) => t.id === choices?.tenancyId,
   );
   if (stay === undefined || (input.to !== undefined && input.to < input.from)) return undefined;
+  // Review Minor 8: the save refuses new months or room of a takeover stay; no box before it.
+  const was = choices?.value;
+  const moved = input.from !== was?.from || input.to !== was.to || input.room !== was.room;
+  if (choices?.takeover === true && moved) return undefined;
   return stayPeriodChange(io.store, apartmentId, {
     tenancies: [{ v: stay.v, rev: stay.rev, ...editedStayFields(stay, input) }],
   });
@@ -1106,6 +1110,8 @@ export interface PeriodChange {
     lost: boolean;
     months?: string;
     choices: string[];
+    /** R554: a lost recovery of a renamed closing goes with it to this label: no choice. */
+    follows?: string;
   }[];
   /** Reopened closings of a period that goes: they keep it, so they stop the change. */
   closings: { periodLabel: string; href: string }[];
@@ -1181,11 +1187,13 @@ async function describeImpact(
     const record = records.find((x) => x.id === r.id);
     const when = record?.date === undefined ? '' : ` del ${day(record.date)}`;
     const now = impact.periods.find((p) => p.label === r.periodLabel);
+    const follows = r.lost ? impact.relabels.find((x) => x.from === r.periodLabel)?.to : undefined;
     return {
       ...r,
       text: `Recupero di ${formatEuro(record?.amount ?? (0 as Cents))}${when}, nel periodo «${r.periodLabel}»`,
       ...(now === undefined ? {} : { months: `da ${monthName(now.from)} a ${monthName(now.to)}` }),
       choices: impact.periods.map((p) => p.label).filter((label) => label !== r.periodLabel),
+      ...(follows === undefined ? {} : { follows }),
     };
   });
   const relabels = impact.relabels.map(({ from, to }) => ({ from, to }));

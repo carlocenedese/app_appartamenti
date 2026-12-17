@@ -144,12 +144,22 @@ export async function periodChangeImpact(
     );
   const unique = new Map(after.periods.map((p) => [p.label, p]));
   const stored = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records;
-  // R554: same months under one new label; never with a new start of the lease year.
+  const everyClose = (
+    await loadAll(store, 'periodClose', PeriodCloseSchema, { includeDeleted: true })
+  ).records;
+  // R554: same months under one new label (all its spans, review Minor 1); never with a new start
+  // of the lease year, nor onto a live closing already there (it stays a refusal, Minor 3).
   const relabels = stored.flatMap((c) => {
-    const same = [...unique.values()].filter((p) => p.from === c.from && p.to === c.to);
-    return !startChanged && lost(c) && same.length === 1 && same[0] !== undefined
-      ? [{ closeId: c.id, from: c.periodLabel, to: same[0].label }]
-      : [];
+    if (startChanged || !lost(c)) return [];
+    const same = [...has]
+      .filter(([label, span]) => span === `${c.from}..${c.to}` && !had.has(label))
+      .map(([label]) => label);
+    const [to] = same;
+    if (same.length !== 1 || to === undefined) return [];
+    const target = everyClose.find((x) => x.id === periodCloseId(apartmentId, to));
+    return target !== undefined && target.deleted !== true
+      ? []
+      : [{ closeId: c.id, from: c.periodLabel, to }];
   });
   const closings = stored
     .filter(
