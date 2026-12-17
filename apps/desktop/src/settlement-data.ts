@@ -155,6 +155,8 @@ export function settlementView(
    * contract still running is no exit yet. Without them, the tenancies of the input.
    */
   exits: readonly Tenancy[] = input.tenancies,
+  /** R554: the contracts of the apartment, so a stay goes on across months without any. */
+  contracts?: readonly Contract[],
 ): SettlementView {
   const { period } = input;
   const months = monthsInPeriod(isoDate(`${period.from}-01`), isoDate(`${period.to}-01`));
@@ -181,6 +183,7 @@ export function settlementView(
     // The stay ends in the period: what is given back goes with the deposit (as deposit.ts).
     const stay = continuousStays(
       exits.filter((x) => x.apartmentId === input.apartment.id && x.tenantId === t.tenantId),
+      contracts,
     ).at(-1);
     const leaves = stay?.to !== undefined && period.from <= stay.to && stay.to <= period.to;
     // Choice 6: leaving and getting money back, whatever the status says (part paid, paid more).
@@ -498,6 +501,7 @@ export async function loadSettlementData(
         result,
         closed,
         depositTenancies(written, allContracts, query.today),
+        allContracts,
       ),
       periods,
       apartmentName: apartment.name,

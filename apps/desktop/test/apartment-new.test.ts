@@ -45,6 +45,7 @@ const io = (t: TrialFolder) => ({
   newId: t.newId,
 });
 const euro = (n: number) => n as Cents;
+const noChange = () => Promise.resolve<PeriodChange | undefined>(undefined);
 const month = (m: string) => m as YearMonth;
 const flat = (over: Partial<NewApartment> = {}): NewApartment => ({
   name: 'Casa nuova',
@@ -1022,12 +1023,33 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
     edit.check.mockResolvedValue(undefined);
   });
 
+  it('R554: a renamed closing is said in the box and does not stop the change', async () => {
+    edit.check.mockResolvedValue({
+      blocking: false,
+      recoveries: [],
+      closings: [],
+      relabels: [{ from: '2026-27', to: '2026-27, fino a marzo' }],
+      files: [],
+    });
+    outlet.append(apartmentEditPanel(choices, edit, vi.fn()));
+    button('Salva le modifiche').click();
+    await vi.waitFor(() => expect(outlet.querySelector('.period-change li')).not.toBeNull());
+    expect(outlet.querySelector('.period-change li')?.textContent).toBe(
+      'La chiusura di «2026-27» diventa «2026-27, fino a marzo»: stessi mesi.',
+    );
+    expect(outlet.querySelector('#modifica-periodi-conferma')).toBeNull();
+    button('Salva le modifiche').click();
+    await vi.waitFor(() => expect(edit.save).toHaveBeenCalled());
+    edit.check.mockReset();
+    edit.check.mockResolvedValue(undefined);
+  });
+
   it('marks the rooms with a tenant and takes an optional last month', async () => {
     const add = vi.fn<TenantAddActions['add']>(() => Promise.resolve({ ok: true, text: 'Fatto.' }));
     outlet.append(
       tenantAddPanel(
         { people: choices.people, rooms: ['camera 1', 'camera 2'], busyRooms: ['camera 1'] },
-        { add, toast: vi.fn(), reload: vi.fn() },
+        { add, check: noChange, toast: vi.fn(), reload: vi.fn() },
         vi.fn(),
       ),
     );
@@ -1062,7 +1084,7 @@ describe('the panels to change an apartment and add a tenant (plan 69)', () => {
     outlet.append(
       tenantAddPanel(
         { people: choices.people, rooms: ['camera 1', 'camera 2'], room: 'camera 2' },
-        { add, toast: vi.fn(), reload: vi.fn() },
+        { add, check: noChange, toast: vi.fn(), reload: vi.fn() },
         vi.fn(),
       ),
     );
@@ -1111,7 +1133,9 @@ describe('the panel of «Modifica» on the page of a tenant (plan 72)', () => {
   const id = (what: string) => `modifica-inquilino-${what}`;
 
   it('opens with what is saved and sends it back unchanged', async () => {
-    outlet.append(tenantEditPanel(choices, { save, toast: vi.fn(), reload: vi.fn() }, vi.fn()));
+    outlet.append(
+      tenantEditPanel(choices, { save, check: noChange, toast: vi.fn(), reload: vi.fn() }, vi.fn()),
+    );
     const value = (x: string) => outlet.querySelector<HTMLInputElement>(`#${id(x)}`)?.value;
     expect(value('nome')).toBe('user2');
     expect(value('da')).toBe('10/2026');
@@ -1127,7 +1151,9 @@ describe('the panel of «Modifica» on the page of a tenant (plan 72)', () => {
   });
 
   it('stops on a wrong day and on document fields without the number', async () => {
-    outlet.append(tenantEditPanel(choices, { save, toast: vi.fn(), reload: vi.fn() }, vi.fn()));
+    outlet.append(
+      tenantEditPanel(choices, { save, check: noChange, toast: vi.fn(), reload: vi.fn() }, vi.fn()),
+    );
     type(id('data-nascita'), '31/02/2000');
     button('Salva le modifiche').click();
     expect(save).not.toHaveBeenCalled();
@@ -1157,7 +1183,7 @@ describe('the panel of «Modifica» on the page of a tenant (plan 72)', () => {
     outlet.append(
       tenantEditPanel(
         { ...choices, takeover: true },
-        { save, toast: vi.fn(), reload: vi.fn() },
+        { save, check: noChange, toast: vi.fn(), reload: vi.fn() },
         vi.fn(),
       ),
     );

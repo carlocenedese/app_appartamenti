@@ -33,6 +33,7 @@ import {
   saveTenantCard,
   contractPeriods,
   renewContract,
+  renewalImpact,
   stayingTenancies,
   settlementPeriods,
   undoOperation,
@@ -45,6 +46,7 @@ import type {
   CreateApartmentResult,
   RenewContractResult,
   Store,
+  Tenancy,
   TenantCard,
   YearMonth,
 } from '@bollette/core';
@@ -126,6 +128,20 @@ export const CHECK = 'La cartella va controllata: per ora non si può scrivere.'
  */
 export const PERIOD_OF_STAYS =
   'Con questi mesi cambierebbe un periodo chiuso o con un recupero: vedi la Guida, «Conguaglio ed Excel».';
+
+/** R554: a recovery moved with a change of the stays that the core refuses. */
+export const MOVE_TEXTS: Partial<Record<string, string>> = {
+  'unknown-period': 'I periodi sono cambiati intanto: riapri il pannello e scegli di nuovo.',
+  'unknown-recovery': 'I periodi sono cambiati intanto: riapri il pannello e scegli di nuovo.',
+  'recovery-tenant-absent':
+    'Un recupero va in un periodo in cui il suo inquilino non c’è: scegli un altro periodo.',
+};
+
+// Never the id of a record: a stay, a person or a contract not written yet, in a check.
+const UNWRITTEN = 'non-ancora-scritto';
+
+/** What a panel that writes stays sends: R554, the recoveries moved with it. */
+type Moves = { moves?: { recoveryId: string; periodLabel: string }[] };
 
 /**
  * R515 (review I5): the recoveries and closings that name a period the change takes away, or
@@ -653,10 +669,56 @@ const NOTHING = 'Niente da salvare: i dati sono già questi.';
  * R552: with «Chi resta» (`continuing`, stays of `EditChoices.staying`), each in the new contract
  * with the same room and amounts, in the same operation (`renewContract` of the core).
  */
+export type NewContract = Pick<Contract, 'type' | 'start' | 'end'> & {
+  continuing?: string[];
+} & Moves;
+
+/** What `renewContract` gets from «Nuovo contratto»; `undefined` when the save refuses it. */
+async function renewalInput(store: Store, apartmentId: string, input: NewContract) {
+  const latest = (await liveContracts(store, apartmentId)).at(-1);
+  if (latest === undefined || input.end < input.start) return undefined;
+  const { type, start, end } = input;
+  return {
+    apartmentId,
+    contract: { type, start, end, settlement: latest.settlement },
+    // R552 review: a contract before the latest has nobody who stays.
+    continuing: start > latest.end ? (input.continuing ?? []) : [],
+    ...(input.moves === undefined ? {} : { moves: input.moves }),
+  };
+}
+
+/** R554: what «Nuovo contratto» changes in the periods, read before saving. */
+export async function contractNewCheck(
+  io: Pick<SettlementIo, 'store'>,
+  apartmentId: string,
+  input: NewContract,
+): Promise<PeriodChange | undefined> {
+  const { store } = io;
+  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === apartmentId,
+  );
+  const renewal = await renewalInput(store, apartmentId, input);
+  if (apartment === undefined || renewal === undefined) return undefined;
+  try {
+    overlap(await liveContracts(store, apartmentId), input);
+  } catch (error) {
+    if (error instanceof Refusal) return undefined; // the save says why
+    throw error;
+  }
+  let impact;
+  try {
+    impact = await renewalImpact(store, renewal, UNWRITTEN);
+  } catch (error) {
+    if (error instanceof RangeError) return undefined;
+    throw error;
+  }
+  return impact === undefined ? undefined : describeImpact(store, apartment, impact);
+}
+
 export async function addContract(
   io: SettlementIo,
   apartmentId: string,
-  input: Pick<Contract, 'type' | 'start' | 'end'> & { continuing?: string[] },
+  input: NewContract,
 ): Promise<ActionOutcome> {
   const { store, profileId, clock, newId } = io;
   let saved: RenewContractResult;
@@ -669,19 +731,9 @@ export async function addContract(
       return no('Questo appartamento non ha ancora un contratto: aggiungilo da «Modifica».');
     }
     overlap(contracts, input);
-    const { type, start, end } = input;
-    saved = await renewContract(
-      store,
-      {
-        apartmentId,
-        contract: { type, start, end, settlement: latest.settlement },
-        // R552 review: a contract before the latest has nobody who stays.
-        continuing: start > latest.end ? (input.continuing ?? []) : [],
-      },
-      profileId,
-      clock,
-      newId,
-    );
+    const renewal = await renewalInput(store, apartmentId, input);
+    if (renewal === undefined) return no(CHECK);
+    saved = await renewContract(store, renewal, profileId, clock, newId);
   } catch (error) {
     if (error instanceof Refusal) return { ok: false, text: error.message };
     return { ok: false, text: await failureText(store, error, true) };
@@ -718,18 +770,56 @@ export async function addContract(
 }
 
 /** «Aggiungi inquilino» (plan 69): one person into one room, from a month of a contract. */
+export type NewStay = { room: string } & NonNullable<NewRoom['tenant']> & Moves;
+
+/** The contract a new stay from `from` joins: the latest that has the month. */
+const contractFor = async (store: Store, apartmentId: string, from: YearMonth) =>
+  (await liveContracts(store, apartmentId)).filter((c) => c.start <= from && from <= c.end).at(-1);
+
+/** The stay «Aggiungi inquilino» writes, as `saveTenancy` takes it. */
+const newStayFields = (apartmentId: string, stay: NewStay, id: string, tenantId: string) => ({
+  id,
+  apartmentId,
+  tenantId,
+  room: stay.room,
+  from: stay.from,
+  ...(stay.to === undefined ? {} : { to: stay.to }),
+  monthlyRent: stay.rent,
+  monthlyForfait: stay.forfait,
+  ...(stay.deposit === undefined ? {} : { expectedDeposit: stay.deposit }),
+});
+
+/** R554: what «Aggiungi inquilino» changes in the periods, read before saving. */
+export async function addTenantCheck(
+  io: Pick<SettlementIo, 'store'>,
+  apartmentId: string,
+  stay: NewStay,
+): Promise<PeriodChange | undefined> {
+  const contract = await contractFor(io.store, apartmentId, stay.from);
+  // The save says why.
+  if (contract === undefined || (stay.to !== undefined && stay.to < stay.from)) return undefined;
+  const tenantId = 'tenantId' in stay.who ? stay.who.tenantId : UNWRITTEN;
+  const record = {
+    v: 1 as const,
+    rev: 1,
+    ...newStayFields(apartmentId, stay, UNWRITTEN, tenantId),
+  };
+  return stayPeriodChange(io.store, apartmentId, {
+    tenancies: [record],
+    contract: { ...contract, tenancyIds: [...(contract.tenancyIds ?? []), UNWRITTEN] },
+  });
+}
+
 export async function addTenant(
   io: SettlementIo,
   apartmentId: string,
-  stay: { room: string } & NonNullable<NewRoom['tenant']>,
+  stay: NewStay,
 ): Promise<ActionOutcome> {
   const { profileId, clock, newId } = io;
   const who = [profileId, clock, newId] as const;
   const meta = { kind: 'tenancy.save', summary: 'Presenza salvata.', apartmentId };
   return oneOperation(io, meta, async (store) => {
-    const contract = (await liveContracts(store, apartmentId))
-      .filter((c) => c.start <= stay.from && stay.from <= c.end)
-      .at(-1);
+    const contract = await contractFor(store, apartmentId, stay.from);
     if (contract === undefined) return no('Il primo mese è fuori dai contratti dell’appartamento.');
     if (stay.to !== undefined) lastMonth(stay.room, stay.from, stay.to, contract.end);
     const people = (await loadAll(store, 'tenant', TenantSchema)).records;
@@ -750,30 +840,24 @@ export async function addTenant(
     const saved = await saveTenancy(
       store,
       {
-        id: newId(),
-        apartmentId,
-        tenantId,
-        room: stay.room,
-        from: stay.from,
-        ...(stay.to === undefined ? {} : { to: stay.to }),
-        monthlyRent: stay.rent,
-        monthlyForfait: stay.forfait,
-        ...(stay.deposit === undefined ? {} : { expectedDeposit: stay.deposit }),
+        ...newStayFields(apartmentId, stay, newId(), tenantId),
         contractId: contract.id,
+        ...(stay.moves === undefined ? {} : { moves: stay.moves }),
       },
       ...who,
     );
     if (saved.status === 'refused') {
       return no(
-        saved.reason === 'beds-conflict'
-          ? `${stay.room}: i posti${saved.month === undefined ? '' : ` da ${monthName(saved.month)}`} non bastano.`
-          : saved.reason === 'unknown-tenant'
-            ? `${stay.room}: questa persona non c’è più, ricarica la pagina.`
-            : saved.reason === 'period-in-use'
-              ? PERIOD_OF_STAYS
-              : saved.reason === 'inconsistent-store'
-                ? CHECK
-                : `${stay.room}: controlla l’inquilino, Robin non può salvarlo.`,
+        MOVE_TEXTS[saved.reason] ??
+          (saved.reason === 'beds-conflict'
+            ? `${stay.room}: i posti${saved.month === undefined ? '' : ` da ${monthName(saved.month)}`} non bastano.`
+            : saved.reason === 'unknown-tenant'
+              ? `${stay.room}: questa persona non c’è più, ricarica la pagina.`
+              : saved.reason === 'period-in-use'
+                ? PERIOD_OF_STAYS
+                : saved.reason === 'inconsistent-store'
+                  ? CHECK
+                  : `${stay.room}: controlla l’inquilino, Robin non può salvarlo.`),
       );
     }
     return `${name} è in ${stay.room}. Si annulla da Notifiche.`;
@@ -794,6 +878,8 @@ export interface TenantEdit {
   forfait: Cents;
   deposit?: Cents;
   card: TenantCardFields;
+  /** R554: recoveries to a period the new months make, written with them. */
+  moves?: { recoveryId: string; periodLabel: string }[];
 }
 
 export interface TenantEditChoices {
@@ -873,6 +959,40 @@ const sameCard = (a: TenantCardFields, b: TenantCardFields): boolean =>
  * shortcut: personal data once saved cannot all be emptied (the core refuses an empty card), so
  * that is refused; add a way to remove the card when someone needs it.
  */
+/** The stay «Modifica» writes, as `saveTenancy` takes it. */
+const editedStayFields = (stay: Tenancy, input: TenantEdit) => ({
+  id: stay.id,
+  apartmentId: stay.apartmentId,
+  tenantId: stay.tenantId,
+  ...(input.room === undefined ? {} : { room: input.room }),
+  from: input.from,
+  ...(input.to === undefined ? {} : { to: input.to }),
+  monthlyRent: input.rent,
+  monthlyForfait: input.forfait,
+  ...(input.deposit === undefined ? {} : { expectedDeposit: input.deposit }),
+});
+
+/** R554: what «Modifica» of a tenant changes in the periods, read before saving. */
+export async function tenantEditCheck(
+  io: Pick<SettlementIo, 'store'>,
+  apartmentId: string,
+  tenantId: string,
+  input: TenantEdit,
+): Promise<PeriodChange | undefined> {
+  const choices = await tenantEditChoices(io.store, apartmentId, tenantId);
+  const stay = (await loadAll(io.store, 'tenancy', TenancySchema)).records.find(
+    (t) => t.id === choices?.tenancyId,
+  );
+  if (stay === undefined || (input.to !== undefined && input.to < input.from)) return undefined;
+  // Review Minor 8: the save refuses new months or room of a takeover stay; no box before it.
+  const was = choices?.value;
+  const moved = input.from !== was?.from || input.to !== was.to || input.room !== was.room;
+  if (choices?.takeover === true && moved) return undefined;
+  return stayPeriodChange(io.store, apartmentId, {
+    tenancies: [{ v: stay.v, rev: stay.rev, ...editedStayFields(stay, input) }],
+  });
+}
+
 export async function saveTenantEdit(
   io: SettlementIo,
   apartmentId: string,
@@ -941,29 +1061,23 @@ export async function saveTenantEdit(
     const saved = await saveTenancy(
       store,
       {
-        id: stay.id,
-        apartmentId,
-        tenantId,
-        ...(input.room === undefined ? {} : { room: input.room }),
-        from: input.from,
-        ...(input.to === undefined ? {} : { to: input.to }),
-        monthlyRent: input.rent,
-        monthlyForfait: input.forfait,
-        ...(input.deposit === undefined ? {} : { expectedDeposit: input.deposit }),
+        ...editedStayFields(stay, input),
+        ...(input.moves === undefined ? {} : { moves: input.moves }),
       },
       ...who,
     );
     if (saved.status === 'refused') {
       return no(
-        saved.reason === 'beds-conflict'
-          ? `I posti${saved.month === undefined ? '' : ` di ${monthName(saved.month)}`} non bastano per questa camera.`
-          : saved.reason === 'has-recoveries'
-            ? 'Con questi mesi un recupero di spese resterebbe senza questo inquilino: cambia prima il recupero.'
-            : saved.reason === 'period-in-use'
-              ? PERIOD_OF_STAYS
-              : saved.reason === 'inconsistent-store'
-                ? CHECK
-                : 'Robin non può salvare questa presenza: controlla i campi.',
+        MOVE_TEXTS[saved.reason] ??
+          (saved.reason === 'beds-conflict'
+            ? `I posti${saved.month === undefined ? '' : ` di ${monthName(saved.month)}`} non bastano per questa camera.`
+            : saved.reason === 'has-recoveries'
+              ? 'Con questi mesi un recupero di spese resterebbe senza questo inquilino: cambia prima il recupero.'
+              : saved.reason === 'period-in-use'
+                ? PERIOD_OF_STAYS
+                : saved.reason === 'inconsistent-store'
+                  ? CHECK
+                  : 'Robin non può salvare questa presenza: controlla i campi.'),
       );
     }
     if (!emptied && !sameCard(input.card, before.card)) {
@@ -996,9 +1110,13 @@ export interface PeriodChange {
     lost: boolean;
     months?: string;
     choices: string[];
+    /** R554: a lost recovery of a renamed closing goes with it to this label: no choice. */
+    follows?: string;
   }[];
   /** Reopened closings of a period that goes: they keep it, so they stop the change. */
   closings: { periodLabel: string; href: string }[];
+  /** R554: closings renamed with the change, same months: «La chiusura di «X» diventa «Y»». */
+  relabels?: { from: string; to: string }[];
   /** Files made for the old periods, and year folders of the bills: they stay where they are. */
   files: string[];
 }
@@ -1030,28 +1148,66 @@ export async function periodChange(
     if (error instanceof RangeError) return undefined; // the save says why
     throw error;
   }
+  return describeImpact(store, apartment, impact);
+}
+
+/**
+ * R554: what the stays written by a panel (and the contract linking them) change in the periods,
+ * as the core reads it before the write (`periodsInUse`); nothing written.
+ */
+export async function stayPeriodChange(
+  store: SettlementIo['store'],
+  apartmentId: string,
+  change: { tenancies: Tenancy[]; contract?: Contract },
+): Promise<PeriodChange | undefined> {
+  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === apartmentId,
+  );
+  if (apartment === undefined) return undefined;
+  let impact;
+  try {
+    impact = await periodChangeImpact(store, apartmentId, change);
+  } catch (error) {
+    if (error instanceof RangeError) return undefined; // the save says why
+    throw error;
+  }
+  return describeImpact(store, apartment, impact);
+}
+
+/** The impact of the core as the box of the panel says it (R518). */
+async function describeImpact(
+  store: SettlementIo['store'],
+  apartment: Apartment,
+  impact: Awaited<ReturnType<typeof periodChangeImpact>>,
+): Promise<PeriodChange | undefined> {
+  const apartmentId = apartment.id;
   if (impact.changed.length === 0) return undefined;
   const records = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
   const recoveries = impact.recoveries.map((r) => {
     const record = records.find((x) => x.id === r.id);
     const when = record?.date === undefined ? '' : ` del ${day(record.date)}`;
     const now = impact.periods.find((p) => p.label === r.periodLabel);
+    const follows = r.lost ? impact.relabels.find((x) => x.from === r.periodLabel)?.to : undefined;
     return {
       ...r,
       text: `Recupero di ${formatEuro(record?.amount ?? (0 as Cents))}${when}, nel periodo «${r.periodLabel}»`,
       ...(now === undefined ? {} : { months: `da ${monthName(now.from)} a ${monthName(now.to)}` }),
       choices: impact.periods.map((p) => p.label).filter((label) => label !== r.periodLabel),
+      ...(follows === undefined ? {} : { follows }),
     };
   });
-  const closings = impact.closings.map((c) => ({
-    periodLabel: c.periodLabel,
-    href: routeHash({
-      page: 'appartamento',
-      apartmentId,
-      tab: 'conguaglio',
-      period: c.periodLabel,
-    }),
-  }));
+  const relabels = impact.relabels.map(({ from, to }) => ({ from, to }));
+  const closings = impact.closings
+    .filter((c) => !impact.relabels.some((r) => r.closeId === c.id))
+    .map((c) => ({
+      periodLabel: c.periodLabel,
+      href: routeHash({
+        page: 'appartamento',
+        apartmentId,
+        tab: 'conguaglio',
+        period: c.periodLabel,
+      }),
+    }));
   const files: string[] = [];
   const before = contractPeriods(
     await liveContracts(store, apartmentId),
@@ -1065,11 +1221,19 @@ export async function periodChange(
     const owners = ownersFilePath(apartment, period);
     if ((await store.newFileProblem(owners)) === 'file-exists') files.push(owners);
   }
-  if (recoveries.length === 0 && closings.length === 0 && files.length === 0) return undefined;
+  if (
+    recoveries.length === 0 &&
+    closings.length === 0 &&
+    relabels.length === 0 &&
+    files.length === 0
+  ) {
+    return undefined;
+  }
   return {
     blocking: closings.length > 0,
     recoveries,
     closings,
+    ...(relabels.length === 0 ? {} : { relabels }),
     files,
   };
 }

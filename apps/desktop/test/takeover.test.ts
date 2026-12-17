@@ -335,6 +335,7 @@ const computed = (extra = 0): DepositStatement => ({
 });
 const actions = {
   register: vi.fn<TakeoverActions['register']>(done),
+  check: vi.fn<TakeoverActions['check']>(() => Promise.resolve(undefined)),
   statement: vi.fn<TakeoverActions['statement']>((list) =>
     Promise.resolve(computed(list.reduce((sum, c) => sum + c.amount, 0))),
   ),
@@ -393,14 +394,16 @@ describe('the takeover on the page (plan 56)', () => {
     expect(error('subentro-nome')).toBe('Scrivi il nome di chi entra.');
     type('subentro-nome', 'Persona nuova');
     button('Registra il subentro').click();
-    expect(actions.register).toHaveBeenCalledWith({
-      outTenancyId: 'ten-1',
-      lastMonth: '2027-02',
-      who: { name: 'Persona nuova' },
-      rent: 40000,
-      forfait: 0,
-      end: '2027-03',
-    });
+    await vi.waitFor(() =>
+      expect(actions.register).toHaveBeenCalledWith({
+        outTenancyId: 'ten-1',
+        lastMonth: '2027-02',
+        who: { name: 'Persona nuova' },
+        rent: 40000,
+        forfait: 0,
+        end: '2027-03',
+      }),
+    );
     await vi.waitFor(() => expect(actions.reload).toHaveBeenCalled());
     button('Registra un subentro').click();
     type('subentro-mese', '2027-01');
@@ -410,8 +413,10 @@ describe('the takeover on the page (plan 56)', () => {
     type('subentro-forfait', '30,00');
     type('subentro-caparra', '800,00');
     button('Registra il subentro').click();
-    expect(actions.register).toHaveBeenLastCalledWith(
-      expect.objectContaining({ who: { tenantId: 'p-2' }, deposit: 80000 }),
+    await vi.waitFor(() =>
+      expect(actions.register).toHaveBeenLastCalledWith(
+        expect.objectContaining({ who: { tenantId: 'p-2' }, deposit: 80000 }),
+      ),
     );
   });
 

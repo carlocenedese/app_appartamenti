@@ -3,21 +3,28 @@
 import { describe, expect, it } from 'vitest';
 import {
   ContractSchema,
+  PeriodCloseSchema,
   TenancySchema,
+  TenantRecoverySchema,
   closePeriod,
   commitChange,
   continuousStays,
   contractPeriods,
   depositChecks,
   loadAll,
+  loadPeriodClosing,
   readJournal,
   recordPath,
   renewContract,
+  renewalImpact,
+  reopenPeriod,
   stayingTenancies,
+  undoBlockedBy,
+  undoByHand,
   undoOperation,
 } from '../src/index';
 import type { Contract, RecordKind, Tenancy } from '../src/index';
-import { addMonths, yearMonth } from '../src/period';
+import { addMonths, isoDate, yearMonth } from '../src/period';
 import { apartment, payment, tenancy } from './helpers/conguaglio-builders';
 import { clock, ids } from './helpers/income-year';
 import { MemoryStore } from './helpers/memory-store';
@@ -240,6 +247,41 @@ describe('renewContract (R552)', () => {
     expect(await renew(store, [A.id, B.id])).toMatchObject({ status: 'saved' });
   });
 
+  it('R554: one leaving with a recovery of the lease year: moved in the same operation', async () => {
+    const store = await ready();
+    await write(store, 'tenantRecovery', {
+      id: 'rec-1',
+      v: 1,
+      rev: 1,
+      apartmentId: 'apt',
+      amount: -5000,
+      shares: [{ tenantId: 't-a', amount: -5000 }],
+      status: 'da-recuperare',
+      periodLabel: '2026-27',
+      date: '2027-02-10',
+    } as never);
+    const input = { apartmentId: 'apt', contract: NEXT, continuing: [A.id] };
+    const impact = await renewalImpact(store, input, 'x');
+    expect(impact?.recoveries).toMatchObject([{ id: 'rec-1', lost: true }]);
+    expect(impact?.periods.map((p) => p.label)).toContain('2026-27, fino a marzo');
+    // A stay that is not there: nothing to say, the save refuses it.
+    expect(await renewalImpact(store, { ...input, continuing: ['nessuna'] }, 'x')).toBeUndefined();
+    const operations = (await readJournal(store)).operations.length;
+    const saved = await renewContract(
+      store,
+      { ...input, moves: [{ recoveryId: 'rec-1', periodLabel: '2026-27, fino a marzo' }] },
+      'p1',
+      later,
+      ids('r'),
+    );
+    expect(saved).toMatchObject({ status: 'saved' });
+    expect((await readJournal(store)).operations).toHaveLength(operations + 1);
+    const [recovery] = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
+    expect(recovery?.periodLabel).toBe('2026-27, fino a marzo');
+    if (saved.status !== 'saved') throw new Error(saved.status);
+    expect(await undoBlockedBy(store, saved.operationId)).toEqual([]);
+  });
+
   it('an earlier closed lease year does not stop the renewal', async () => {
     const store = await ready();
     await paid(store);
@@ -334,5 +376,173 @@ describe('renewContract (R552)', () => {
     );
     expect(out).toEqual({ status: 'refused', reason: 'not-staying', tenancyId: A.id });
     expect((await readJournal(store)).operations).toHaveLength(operations);
+  });
+});
+
+// R554: a closing whose label a change takes away, with a new period of exactly its months, is
+// renamed to that period in the same operation: same months, snapshot and marks.
+describe('a closed lease year a renewal splits (R554)', () => {
+  const YEAR = { apartmentId: 'apt', periodLabel: '2026-27' };
+  const PART = { apartmentId: 'apt', periodLabel: '2026-27, fino a marzo' };
+  const OLD_ID = 'chiusura-apt-2026-27';
+  const NEW_ID = 'chiusura-apt-2026-27, fino a marzo';
+  const closings = async (store: MemoryStore) =>
+    (await loadAll(store, 'periodClose', PeriodCloseSchema, { includeDeleted: true })).records;
+  async function closedYear(recovery = false) {
+    const store = await ready();
+    await paid(store);
+    if (recovery) {
+      await write(store, 'tenantRecovery', {
+        id: 'rec-1',
+        v: 1,
+        rev: 1,
+        apartmentId: 'apt',
+        amount: -5000,
+        shares: [{ tenantId: 't-a', amount: -5000 }],
+        status: 'da-recuperare',
+        periodLabel: '2026-27',
+        date: '2027-02-10',
+      } as never);
+    }
+    expect((await closePeriod(store, YEAR, 'p1', clock, ids('c'))).status).toBe('closed');
+    const [before] = await closings(store);
+    if (before === undefined) throw new Error('no closing');
+    return { store, before };
+  }
+
+  it('one leaving at the change: the closing becomes «fino a marzo», one undo takes it back', async () => {
+    const { store, before } = await closedYear();
+    const operations = (await readJournal(store)).operations.length;
+    const saved = await renew(store, [A.id]);
+    if (saved.status !== 'saved') throw new Error(saved.status);
+    expect((await readJournal(store)).operations).toHaveLength(operations + 1);
+    const after = await closings(store);
+    expect(after.find((c) => c.id === OLD_ID)).toMatchObject({ deleted: true });
+    const renamed = after.find((c) => c.id === NEW_ID);
+    const same = (c: typeof before) => ({ ...c, id: '', periodLabel: '', rev: 0 });
+    expect(renamed && same(renamed)).toEqual(same(before));
+    expect(renamed?.periodLabel).toBe(PART.periodLabel);
+    expect(await loadPeriodClosing(store, PART, isoDate('2027-05-01'))).toMatchObject({
+      status: 'closed',
+      changed: false,
+      dataChanged: false,
+    });
+    // One undo puts back the contract, the stays and the closing under its label.
+    expect(await undoByHand(store, saved.operationId, 'p1', later, ids('u'))).toMatchObject({
+      status: 'undone',
+    });
+    const back = await closings(store);
+    expect(back.find((c) => c.id === OLD_ID)?.deleted).toBeUndefined();
+    expect(back.find((c) => c.id === NEW_ID)).toMatchObject({ deleted: true });
+    expect(await loadPeriodClosing(store, YEAR, isoDate('2027-05-01'))).toMatchObject({
+      status: 'closed',
+      changed: false,
+    });
+    // Renewed again, the renamed record comes back over its deleted file.
+    const again = await renewContract(
+      store,
+      { apartmentId: 'apt', contract: NEXT, continuing: [A.id] },
+      'p1',
+      later,
+      ids('again'),
+    );
+    expect(again).toMatchObject({ status: 'saved' });
+    expect((await closings(store)).find((c) => c.id === NEW_ID)).toMatchObject({ rev: 3 });
+  });
+
+  it('the same with the closing reopened: it stays reopened, under the new label', async () => {
+    const { store } = await closedYear();
+    await reopenPeriod(
+      store,
+      { ...YEAR, on: isoDate('2027-05-01'), reason: 'Prova' },
+      'p1',
+      later,
+      ids('o'),
+    );
+    const [reopened] = await closings(store);
+    const saved = await renew(store, [A.id]);
+    if (saved.status !== 'saved') throw new Error(saved.status);
+    const renamed = (await closings(store)).find((c) => c.id === NEW_ID);
+    expect(renamed?.reopened).toEqual(reopened?.reopened);
+    expect(renamed?.snapshot).toEqual(reopened?.snapshot);
+    expect(await undoByHand(store, saved.operationId, 'p1', later, ids('u'))).toMatchObject({
+      status: 'undone',
+    });
+    const back = (await closings(store)).find((c) => c.id === OLD_ID);
+    expect(back?.deleted).toBeUndefined();
+    expect(back?.reopened).toEqual(reopened?.reopened);
+  });
+
+  it('a recovery of the closed lease year goes with it to the new label', async () => {
+    const { store } = await closedYear(true);
+    const saved = await renew(store, [A.id]);
+    if (saved.status !== 'saved') throw new Error(saved.status);
+    const [recovery] = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
+    expect(recovery?.periodLabel).toBe(PART.periodLabel);
+    expect(await loadPeriodClosing(store, PART, isoDate('2027-05-01'))).toMatchObject({
+      status: 'closed',
+      changed: false,
+      dataChanged: false,
+    });
+    expect(await undoByHand(store, saved.operationId, 'p1', later, ids('u'))).toMatchObject({
+      status: 'undone',
+    });
+    const [back] = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
+    expect(back?.periodLabel).toBe('2026-27');
+  });
+
+  it('undoing the closing after the rename waits for the renewal, then takes both files', async () => {
+    const { store } = await closedYear();
+    const close = (await readJournal(store)).operations.find((o) => o.kind === 'period.close');
+    const saved = await renew(store, [A.id]);
+    if (saved.status !== 'saved' || close === undefined) throw new Error('setup');
+    const files = async () =>
+      (await closings(store)).map((c) => [c.id, c.deleted === true] as const);
+    const renamed = await files();
+    // The renewal wrote the old closing file: it depends on the closing, which waits for it
+    // (no record of the closing is left half-undone, nothing is written).
+    expect(await undoByHand(store, close.id, 'p1', later, ids('u'))).toEqual({
+      status: 'refused',
+      reason: 'changed-since',
+    });
+    expect(await files()).toEqual(renamed);
+    expect((await loadAll(store, 'contract', ContractSchema)).records).toHaveLength(2);
+    // The renewal undone first, the closing goes: both files deleted, no closing left.
+    expect(await undoByHand(store, saved.operationId, 'p1', later, ids('v'))).toMatchObject({
+      status: 'undone',
+    });
+    expect(await undoByHand(store, close.id, 'p1', later, ids('w'))).toMatchObject({
+      status: 'undone',
+    });
+    expect(await files()).toEqual([
+      [OLD_ID, true],
+      [NEW_ID, true],
+    ]);
+  });
+
+  it('a live closing already under the new label: no rename offered, a refusal', async () => {
+    const { store, before } = await closedYear();
+    await write(store, 'periodClose', {
+      ...before,
+      id: NEW_ID,
+      periodLabel: PART.periodLabel,
+    } as never);
+    const input = { apartmentId: 'apt', contract: NEXT, continuing: [A.id] };
+    const impact = await renewalImpact(store, input, 'x');
+    expect(impact?.relabels).toEqual([]);
+    expect(impact?.closings.map((c) => c.id)).toContain(OLD_ID);
+    expect(await renew(store, [A.id])).toMatchObject({
+      status: 'refused',
+      reason: 'period-in-use',
+    });
+  });
+
+  it('an undo that would rename a closing is blocked: it does not rename', async () => {
+    const store = await ready();
+    await paid(store);
+    const saved = await renew(store, [A.id]);
+    if (saved.status !== 'saved') throw new Error(saved.status);
+    expect((await closePeriod(store, PART, 'p1', later, ids('c'))).status).toBe('closed');
+    expect(await undoBlockedBy(store, saved.operationId)).toEqual([`periodClose/${NEW_ID}`]);
   });
 });

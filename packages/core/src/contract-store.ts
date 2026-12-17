@@ -22,12 +22,13 @@ import { depositChecks } from './deposit';
 import type { DepositCheck } from './deposit';
 import type { Cents } from './money';
 import { parseOrThrow } from './parse';
-import { periodChangeImpact } from './period-change';
+import { periodChangeImpact, periodMoves } from './period-change';
 import { addMonths } from './period';
 import type { YearMonth } from './period';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
+import { compareText } from './text';
 
 export type ContractInput = Omit<Contract, 'v' | 'rev' | 'deleted' | 'rent' | 'takeovers'>;
 
@@ -85,6 +86,7 @@ async function write(
   meta: { kind: string; summary: string; profileId: string },
   clock: () => string,
   newId: () => string,
+  more: { path: string; before: unknown; after: unknown }[] = [],
 ): Promise<
   | { status: 'saved'; operationId: string; contractId: string }
   | { status: 'unchanged'; contractId: string }
@@ -104,7 +106,7 @@ async function write(
       kind: meta.kind,
       apartmentId: after.apartmentId,
       summary: meta.summary,
-      changes: [{ path: recordPath('contract', after.id), before, after }],
+      changes: [{ path: recordPath('contract', after.id), before, after }, ...more],
     },
     clock,
     newId,
@@ -133,6 +135,8 @@ export async function saveContract(
   profileId: string,
   clock: () => string,
   newId: () => string,
+  /** R554: recoveries moved to a period the change makes, as `changePeriods` takes them. */
+  moves?: readonly { recoveryId: string; periodLabel: string }[],
 ): Promise<SaveContractResult> {
   const refuse = (
     reason: Exclude<Extract<SaveContractResult, { status: 'refused' }>['reason'], 'period-in-use'>,
@@ -199,11 +203,27 @@ export async function saveContract(
     },
     'contract',
   );
-  const { periodLabels, recordIds } = await periodChangeImpact(store, after.apartmentId, {
-    contract: after,
-  });
-  if (recordIds.length > 0) {
-    return { status: 'refused', reason: 'period-in-use', periodLabels, recordIds };
+  const impact = await periodChangeImpact(store, after.apartmentId, { contract: after });
+  // R554: a closing of a label that goes, with a new period of its months, is renamed with it.
+  const moving = await periodMoves(
+    store,
+    after.apartmentId,
+    impact,
+    moves ?? [],
+    tenancies.filter((t) => t.apartmentId === after.apartmentId),
+  );
+  const moved = moving.status === 'ok' ? moving.moved : new Set<string>();
+  const recordIds = impact.recordIds.filter((id) => !moved.has(id));
+  if (moving.status === 'refused' || recordIds.length > 0) {
+    const periodLabels = [...impact.recoveries, ...impact.closings]
+      .filter((r) => recordIds.some((id) => id.endsWith(`/${r.id}`)))
+      .map((r) => r.periodLabel);
+    return {
+      status: 'refused',
+      reason: 'period-in-use',
+      periodLabels: [...new Set(periodLabels)].sort(compareText),
+      recordIds: moving.status === 'refused' ? impact.recordIds : recordIds,
+    };
   }
   return write(
     store,
@@ -212,6 +232,7 @@ export async function saveContract(
     { kind: 'contract.save', summary: 'Contratto salvato.', profileId },
     clock,
     newId,
+    moving.changes,
   );
 }
 

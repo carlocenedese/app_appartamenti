@@ -11,16 +11,20 @@ import type {
   EditChoices,
   NewApartment,
   NewApartmentChoices,
+  NewContract,
   NewRoom,
+  NewStay,
   PeriodChange,
   TenantCardFields,
   TenantEdit,
   TenantEditChoices,
 } from './apartment-new-data';
+import { PERIOD_OF_STAYS } from './apartment-new-data';
 import { amountField, fieldOf, formPanel, selectField, textInput } from './payables';
 import type { Field } from './payables';
 import { parseDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
+import { periodChangeGuard } from './period-change-box';
 import type { Toast } from './toast';
 import { button, day, el, monthName, monthOnly } from './view-util';
 
@@ -975,84 +979,6 @@ export interface ApartmentEditActions {
 }
 
 /**
- * R518 (answer 25 of user1): what depends on the old periods, each with what to do: a recovery
- * gets its new period here (written with the change), a reopened closing stops the change (it
- * keeps its period, R515), files stay where they are (a yes).
- */
-/** What stays as it is, without a choice here, asks a yes: files, recoveries keeping a label. */
-const askYes = (change: PeriodChange): boolean =>
-  !change.blocking && (change.files.length > 0 || change.recoveries.some((r) => !r.lost));
-
-function periodChangeBox(
-  change: PeriodChange,
-  moves: Map<string, HTMLSelectElement>,
-  yes: HTMLInputElement,
-): HTMLElement[] {
-  moves.clear();
-  const items: HTMLElement[] = [];
-  for (const r of change.recoveries) {
-    const choice = el('select');
-    choice.setAttribute('aria-label', `Nuovo periodo per: ${r.text}`);
-    const first = el(
-      'option',
-      '',
-      r.lost ? 'Scegli il periodo nuovo' : `Resta in «${r.periodLabel}»`,
-    );
-    first.value = '';
-    choice.append(first);
-    for (const label of r.choices) {
-      const option = el('option', '', `Sposta in «${label}»`);
-      option.value = label;
-      choice.append(option);
-    }
-    moves.set(r.id, choice);
-    const li = el(
-      'li',
-      '',
-      `${r.text} · ${
-        r.lost
-          ? 'il periodo non ci sarà più'
-          : `il periodo avrà altri mesi${r.months === undefined ? '' : `, ${r.months}`}`
-      }: `,
-    );
-    li.append(choice);
-    items.push(li);
-  }
-  for (const c of change.closings) {
-    const li = el(
-      'li',
-      '',
-      `Chiusura del periodo «${c.periodLabel}»: tiene il periodo con cui è stata fatta, quindi finché c’è il cambio non si può fare. Lascia i periodi come sono. `,
-    );
-    const a = el('a', '', `Apri il conguaglio ${c.periodLabel}`);
-    a.href = c.href;
-    li.append(a);
-    items.push(li);
-  }
-  if (change.files.length > 0) {
-    items.push(
-      el('li', '', `Restano dove sono, non vengono spostati: ${change.files.join(', ')}.`),
-    );
-  }
-  const list = el('ul', 'period-change-list');
-  list.append(...items);
-  const out: HTMLElement[] = [
-    el(
-      'p',
-      'field-help',
-      'Con i nuovi periodi cambia questo: sistemalo qui, si salva insieme alla modifica.',
-    ),
-    list,
-  ];
-  if (askYes(change)) {
-    const label = el('label', 'field-check');
-    label.append(yes, el('span', '', 'Confermo: quello che resta va bene così'));
-    out.push(label);
-  }
-  return out;
-}
-
-/**
  * «Modifica appartamento» (plan 69, R479): the form of «Aggiungi appartamento» with what is saved.
  * The name stays (it names the folder); a room with a tenant keeps its name; tenants are added
  * from «Inquilini».
@@ -1195,6 +1121,14 @@ export function apartmentEditPanel(
   });
   draw(a.rooms.length);
 
+  // R518: what depends on the old periods is said, and settled, before the change is saved.
+  const guard = periodChangeGuard({
+    yesId: 'modifica-periodi-conferma',
+    check: actions.check,
+    save: actions.save,
+    blocked:
+      'Una chiusura tiene il suo periodo: con questi periodi la modifica non si può salvare.',
+  });
   const panel = formPanel({
     title: 'Modifica appartamento',
     // That the name cannot change is said where it is edited (R542).
@@ -1233,7 +1167,7 @@ export function apartmentEditPanel(
         confirm.focus();
         return;
       }
-      return reconciled({
+      return guard.run({
         ...(v.address === undefined ? {} : { address: v.address }),
         ...(v.cadastre === undefined ? {} : { cadastre: v.cadastre }),
         locatore: v.locatore,
@@ -1249,66 +1183,16 @@ export function apartmentEditPanel(
     onClose,
   });
   panel.classList.add('new-apartment');
-  // R518: what depends on the old periods is said, and settled, before the change is saved.
-  const changeBox = el('div', 'field period-change');
-  changeBox.setAttribute('aria-live', 'polite');
-  panel.querySelector('.new-rooms')?.closest('fieldset, section, div')?.before(changeBox);
+  panel.querySelector('.new-rooms')?.closest('fieldset, section, div')?.before(guard.box);
   // Right over the rooms, after the box of R518.
   if (a.rooms.some((r) => busy.has(r))) list.before(note);
-  const yes = el('input');
-  yes.type = 'checkbox';
-  yes.id = 'modifica-periodi-conferma';
-  const moves = new Map<string, HTMLSelectElement>();
-  let shown = '';
-  const show = (change: PeriodChange | undefined): void => {
-    shown = change === undefined ? '' : JSON.stringify(change);
-    yes.checked = false;
-    changeBox.replaceChildren(...(change === undefined ? [] : periodChangeBox(change, moves, yes)));
-  };
-  async function reconciled(input: ApartmentEdit): Promise<ActionOutcome> {
-    const change = await actions.check(input);
-    const now = change === undefined ? '' : JSON.stringify(change);
-    if (change === undefined) {
-      show(undefined);
-      return actions.save(input);
-    }
-    if (now !== shown) {
-      show(change);
-      return { ok: false, text: 'Guarda cosa dipende dai periodi di prima, poi salva di nuovo.' };
-    }
-    if (change.blocking) {
-      return {
-        ok: false,
-        text: 'Una chiusura tiene il suo periodo: con questi periodi la modifica non si può salvare.',
-      };
-    }
-    const chosen = change.recoveries.flatMap((r) => {
-      const label = moves.get(r.id)?.value ?? '';
-      return label === '' ? [] : [{ recoveryId: r.id, periodLabel: label }];
-    });
-    const missing = change.recoveries.find(
-      (r) => r.lost && !chosen.some((m) => m.recoveryId === r.id),
-    );
-    if (missing !== undefined) {
-      moves.get(missing.id)?.focus();
-      return {
-        ok: false,
-        text: 'Scegli il periodo nuovo dei recuperi il cui periodo non ci sarà più.',
-      };
-    }
-    if (askYes(change) && !yes.checked) {
-      yes.focus();
-      return { ok: false, text: 'Guarda cosa dipende dai periodi di prima e spunta la conferma.' };
-    }
-    return actions.save(chosen.length === 0 ? input : { ...input, moves: chosen });
-  }
   return panel;
 }
 
 export interface ContractNewActions {
-  add: (
-    input: Pick<Contract, 'type' | 'start' | 'end'> & { continuing: string[] },
-  ) => Promise<ActionOutcome>;
+  add: (input: NewContract & { continuing: string[] }) => Promise<ActionOutcome>;
+  /** R554: what depends on the periods the new contract makes different, read before saving. */
+  check: (input: NewContract & { continuing: string[] }) => Promise<PeriodChange | undefined>;
   toast: (text: string) => void;
   reload: () => void;
 }
@@ -1362,6 +1246,12 @@ export function contractNewPanel(
     );
     return { box, label };
   });
+  const guard = periodChangeGuard({
+    yesId: 'nuovo-contratto-periodi-conferma',
+    check: actions.check,
+    save: actions.add,
+    blocked: PERIOD_OF_STAYS,
+  });
   const panel = formPanel({
     title: `Nuovo contratto · ${choices.apartment.name}`,
     about: [
@@ -1372,6 +1262,7 @@ export function contractNewPanel(
     fields: [
       section('Contratto', type.wrap, start.wrap, end.wrap),
       ...(stays.length === 0 ? [] : [section('Chi resta', ...stays.map((s) => s.label))]),
+      guard.box,
     ],
     submit: 'Aggiungi contratto',
     run: () => {
@@ -1382,7 +1273,7 @@ export function contractNewPanel(
         return;
       }
       const continuing = stays.filter((s) => s.box.checked).map((s) => s.box.value);
-      return actions.add({ type: kind, start: first, end: last, continuing });
+      return guard.run({ type: kind, start: first, end: last, continuing });
     },
     actions,
     onClose,
@@ -1392,7 +1283,9 @@ export function contractNewPanel(
 }
 
 export interface TenantAddActions {
-  add: (stay: { room: string } & NonNullable<NewRoom['tenant']>) => Promise<ActionOutcome>;
+  add: (stay: NewStay) => Promise<ActionOutcome>;
+  /** R554: what depends on the periods the new stay makes different, read before saving. */
+  check: (stay: NewStay) => Promise<PeriodChange | undefined>;
   toast: (text: string) => void;
   reload: () => void;
 }
@@ -1413,16 +1306,22 @@ export function tenantAddPanel(
     { error: 'Scegli la camera.', ...(choices.room === undefined ? {} : { value: choices.room }) },
   );
   const tenant = tenantFields((what) => `nuovo-inquilino-${what}`, choices.people, true);
+  const guard = periodChangeGuard({
+    yesId: 'nuovo-inquilino-periodi-conferma',
+    check: actions.check,
+    save: actions.add,
+    blocked: PERIOD_OF_STAYS,
+  });
   return formPanel({
     title: 'Aggiungi inquilino',
     about: ['Chi entra, in quale camera e da quale mese: il mese deve stare dentro un contratto.'],
-    fields: [room.wrap, tenant.who, tenant.more],
+    fields: [room.wrap, tenant.who, tenant.more, guard.box],
     submit: 'Aggiungi inquilino',
     run: () => {
       const where = room.read();
       const who = tenant.read();
       if (where == null || who == null) return;
-      return actions.add({ room: where, ...who });
+      return guard.run({ room: where, ...who });
     },
     actions,
     onClose,
@@ -1431,6 +1330,8 @@ export function tenantAddPanel(
 
 export interface TenantEditActions {
   save: (input: TenantEdit) => Promise<ActionOutcome>;
+  /** R554: what depends on the periods the new months make different, read before saving. */
+  check: (input: TenantEdit) => Promise<PeriodChange | undefined>;
   toast: (text: string) => void;
   reload: () => void;
 }
@@ -1482,6 +1383,12 @@ export function tenantEditPanel(
     label: 'Caparra attesa',
   });
   const personal = cardFields(id, value.card);
+  const guard = periodChangeGuard({
+    yesId: id('periodi-conferma'),
+    check: actions.check,
+    save: actions.save,
+    blocked: PERIOD_OF_STAYS,
+  });
   return formPanel({
     title: `Modifica ${value.name}`,
     intro: `La presenza da ${monthName(value.from)}: quello che cambi vale per tutta la presenza.`,
@@ -1489,6 +1396,7 @@ export function tenantEditPanel(
       section('Inquilino', name.wrap, room.wrap, from.wrap, to.wrap),
       section('Affitto', rent.wrap, forfait.wrap, deposit.wrap),
       personal.box,
+      guard.box,
     ],
     submit: 'Salva le modifiche',
     run: () => {
@@ -1504,7 +1412,7 @@ export function tenantEditPanel(
       };
       if (r.name == null || r.room == null || r.from == null || r.rent == null) return;
       if (r.forfait == null || r.to === null || r.deposit === null || r.card === null) return;
-      return actions.save({
+      return guard.run({
         name: r.name,
         room: r.room,
         from: r.from,

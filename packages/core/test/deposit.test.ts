@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ContractSchema,
   PaymentSchema,
   TenancySchema,
   commitChange,
@@ -336,6 +337,34 @@ describe('loadDepositReturn (plan 11, task 3; plan 17, R302)', () => {
     });
   });
 
+  it('R554: a tenant who stays across months without a contract does not exit at the old end', async () => {
+    const store = new MemoryStore();
+    const records: [RecordKind, Record<string, unknown> & { id: string }][] = [
+      ['apartment', apartmentRecord],
+      ['contract', contractRecord('ctr-1', '2025-10', '2026-09', ['t-anna'])],
+      ['contract', contractRecord('ctr-2', '2026-12', '2030-11', ['t-anna-2'])],
+      ['tenancy', tenancy('t-anna')],
+      ['tenancy', tenancy('t-anna-2', { from: '2026-12', to: undefined })],
+      ['payment', payment('p-anna')],
+      ['legalRate', rate('2026')],
+    ];
+    await seed(store, records);
+    const input = returnInput({ conguaglio: cents(0), today: isoDate('2027-01-15') });
+    // One stay, still running: no exit at the end of the old contract.
+    expect(await loadDepositReturn(store, input)).toEqual({ status: 'refused', reason: 'no-exit' });
+    // Another tenant's contract in the gap: two stays, as before.
+    const other = new MemoryStore();
+    await seed(other, [
+      ...records,
+      ['contract', contractRecord('ctr-3', '2026-10', '2026-11', ['t-bruno'])],
+      ['tenancy', tenancy('t-bruno', { tenantId: 'ten-bruno', from: '2026-10', to: '2026-11' })],
+    ]);
+    expect(await loadDepositReturn(other, input)).toEqual({
+      status: 'refused',
+      reason: 'several-stays',
+    });
+  });
+
   it('keeps from the deposit a recovery of a tenant gone from the period of the expense', async () => {
     const recovery = (id: string, extra: Record<string, unknown>) => ({
       ...base,
@@ -519,6 +548,33 @@ describe('continuousStays (plan 17, R302)', () => {
         tenancy('e', { from: '2024-01', to: '2024-02', deleted: true }),
       ]),
     ).toEqual([{ from: '2025-10', to: '2026-09' }, { from: '2026-11' }]);
+  });
+
+  it('R554: with the contracts, joins across months without any contract of the apartment', () => {
+    const contract = (id: string, start: string, end: string) =>
+      ContractSchema.parse(contractRecord(id, start, end, []));
+    const stays = [
+      tenancy('a', { from: '2025-10', to: '2026-09' }),
+      tenancy('b', { from: '2026-12', to: undefined }),
+    ];
+    const old = contract('c1', '2025-10', '2026-09');
+    const renewed = contract('c2', '2026-12', '2030-11');
+    // Two months without a contract: one stay.
+    expect(continuousStays(stays, [old, renewed])).toEqual([{ from: '2025-10' }]);
+    // Without the contracts, as before.
+    expect(continuousStays(stays)).toHaveLength(2);
+    // A contract on a month of the gap (another tenant was there): two stays.
+    const between = contract('c3', '2026-11', '2026-11');
+    expect(continuousStays(stays, [old, between, renewed])).toHaveLength(2);
+    // A deleted contract or one of another apartment does not count.
+    expect(
+      continuousStays(stays, [
+        old,
+        { ...between, deleted: true },
+        { ...between, id: 'c4', apartmentId: 'app-x' },
+        renewed,
+      ]),
+    ).toEqual([{ from: '2025-10' }]);
   });
 });
 

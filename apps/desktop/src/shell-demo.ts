@@ -139,11 +139,14 @@ import { tauriFileTextBackend } from './file-text-tauri';
 import {
   addContract,
   addTenant,
+  contractNewCheck,
+  addTenantCheck,
   createApartment,
   editChoices,
   newApartmentChoices,
   apartmentEditActions,
   saveTenantEdit,
+  tenantEditCheck,
   tenantEditChoices,
 } from './apartment-new-data';
 import {
@@ -152,7 +155,13 @@ import {
   tenantAddPanel,
   tenantEditPanel,
 } from './apartment-new';
-import { depositStatement, keepDepositOn, loadTakeover, registerTakeover } from './takeover-data';
+import {
+  depositStatement,
+  keepDepositOn,
+  loadTakeover,
+  registerTakeover,
+  takeoverCheck,
+} from './takeover-data';
 import { loadTenantPage } from './tenant-data';
 import { ensureNewFolders, ensureTenantFolder, markSigned, stayFolder } from './tenant-folder-data';
 import {
@@ -1911,6 +1920,7 @@ export async function showShellDemo(
                               registerTakeover(io, form).then((out) =>
                                 withFolders(io, out, apartmentId),
                               ),
+                            check: (form) => takeoverCheck(io, form),
                             statement: (extraCharges) =>
                               depositStatement(io.store, { ...query, extraCharges }),
                             keepDeposit: (on) => keepDepositOn(io, query, on),
@@ -2245,6 +2255,7 @@ export async function showShellDemo(
             // R552 review: who stays gets the folder of the new stay, as «Aggiungi inquilino».
             add: (input) =>
               addContract(io, apartmentId, input).then((out) => withFolders(io, out, apartmentId)),
+            check: (input) => contractNewCheck(io, apartmentId, input),
             toast,
             reload: () => load(),
           },
@@ -2261,6 +2272,7 @@ export async function showShellDemo(
           {
             add: (stay) =>
               addTenant(io, apartmentId, stay).then((out) => withFolders(io, out, apartmentId)),
+            check: (stay) => addTenantCheck(io, apartmentId, stay),
             toast,
             reload: () => load(),
           },
@@ -2276,6 +2288,7 @@ export async function showShellDemo(
           choices,
           {
             save: (input) => saveTenantEdit(io, apartmentId, tenantId, input),
+            check: (input) => tenantEditCheck(io, apartmentId, tenantId, input),
             toast,
             reload: () => load(),
           },

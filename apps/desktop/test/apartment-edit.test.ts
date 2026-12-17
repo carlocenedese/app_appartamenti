@@ -25,6 +25,7 @@ import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import {
   addContract,
   addTenant,
+  contractNewCheck,
   createApartment,
   apartmentEditActions,
   editChoices,
@@ -55,6 +56,7 @@ const io = (t: TrialFolder) => ({
   newId: t.newId,
 });
 const euro = (n: number) => n as Cents;
+const noChange = () => Promise.resolve(undefined);
 const month = (m: string) => m as YearMonth;
 const flat: NewApartment = {
   name: 'Casa da correggere',
@@ -643,7 +645,13 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
     const add = vi.fn((input: Parameters<typeof addContract>[2]) => addContract(io(t), id, input));
     const outlet = document.createElement('div');
     document.body.replaceChildren(outlet);
-    outlet.append(contractNewPanel(choices, { add, toast, reload: vi.fn() }, vi.fn()));
+    outlet.append(
+      contractNewPanel(
+        choices,
+        { add, check: (input) => contractNewCheck(io(t), id, input), toast, reload: vi.fn() },
+        vi.fn(),
+      ),
+    );
     expect(outlet.querySelector('h2')?.textContent).toBe('Nuovo contratto · Casa da correggere');
     const field = (sel: string) => outlet.querySelector<HTMLInputElement>(sel);
     expect(field('#altro-contratto-inizio')?.value).toBe('04/2027');
@@ -687,7 +695,9 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
     const add = vi.fn(() => Promise.resolve({ ok: true as const, text: 'Fatto.' }));
     const outlet = document.createElement('div');
     document.body.replaceChildren(outlet);
-    outlet.append(contractNewPanel(choices, { add, toast: vi.fn(), reload: vi.fn() }, vi.fn()));
+    outlet.append(
+      contractNewPanel(choices, { add, check: noChange, toast: vi.fn(), reload: vi.fn() }, vi.fn()),
+    );
     const type = outlet.querySelector<HTMLSelectElement>('#altro-contratto');
     const last = outlet.querySelector<HTMLInputElement>('#altro-contratto-fine');
     if (type === null || last === null) throw new Error('no fields');
@@ -703,7 +713,7 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
     outlet.replaceChildren(
       contractNewPanel(
         { ...choices, staying: [] },
-        { add, toast: vi.fn(), reload: vi.fn() },
+        { add, check: noChange, toast: vi.fn(), reload: vi.fn() },
         vi.fn(),
       ),
     );
@@ -714,7 +724,7 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
     outlet.replaceChildren(
       contractNewPanel(
         { ...choices, staying: [{ ...first, lastMonth: month('2027-03') }] },
-        { add, toast: vi.fn(), reload: vi.fn() },
+        { add, check: noChange, toast: vi.fn(), reload: vi.fn() },
         vi.fn(),
       ),
     );

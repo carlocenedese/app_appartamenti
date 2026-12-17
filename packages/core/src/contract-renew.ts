@@ -13,6 +13,8 @@ import { writesBlocked } from './journal';
 import { ContractSchema, TenancySchema } from './model';
 import type { Contract, Tenancy } from './model';
 import type { YearMonth } from './period';
+import { periodChangeImpact } from './period-change';
+import type { PeriodChangeImpact } from './period-change';
 import { loadAll } from './store/load';
 import type { Store } from './store/store';
 import { endTenancy, saveTenancy } from './tenancy-store';
@@ -37,6 +39,8 @@ export interface RenewContractInput {
   contract: Pick<Contract, 'type' | 'start' | 'end' | 'settlement'>;
   /** The stays that continue: each among `stayingTenancies` of the latest contract before it. */
   continuing: string[];
+  /** R554: recoveries moved to a period the renewal makes (`changePeriods` moves). */
+  moves?: { recoveryId: string; periodLabel: string }[];
 }
 
 export type RenewContractResult =
@@ -75,6 +79,71 @@ export async function renewContract(
 ): Promise<RenewContractResult> {
   if (await writesBlocked(store)) return { status: 'refused', reason: 'inconsistent-store' };
   const who = [profileId, clock, newId] as const;
+  const plan = await renewalPlan(store, input);
+  if ('status' in plan) return plan;
+  const draft = draftStore(store);
+  const newIds: string[] = [];
+  for (const step of plan.steps) {
+    if (step.end !== undefined) {
+      const ended = await endTenancy(
+        draft,
+        { tenancyId: step.stay.id, lastMonth: step.end },
+        ...who,
+      );
+      if (ended.status === 'refused') return stayRefusal(ended, step.stay.id);
+    }
+    const id = newId();
+    const saved = await saveTenancy(draft, { id, ...step.fresh }, ...who);
+    if (saved.status === 'refused') return stayRefusal(saved, step.stay.id);
+    newIds.push(id);
+  }
+  const contractId = newId();
+  const saved = await saveContract(
+    draft,
+    {
+      id: contractId,
+      apartmentId: input.apartmentId,
+      ...input.contract,
+      ...(newIds.length === 0 ? {} : { tenancyIds: newIds }),
+    },
+    ...who,
+    // R554: the recoveries of a period the renewal splits or joins move with it.
+    input.moves,
+  );
+  if (saved.status === 'refused') return saved;
+  const operation = await commitDraft(
+    store,
+    draft,
+    {
+      profileId,
+      kind: 'contract.save',
+      apartmentId: input.apartmentId,
+      summary: 'Contratto aggiunto.',
+    },
+    clock,
+    newId,
+  );
+  // The contract is always new, so the draft is never empty.
+  return {
+    status: 'saved',
+    operationId: operation?.id ?? '',
+    contractId,
+    tenancyIds: newIds,
+  };
+}
+
+/** For each stay that continues: its last month to write, if any, and the stay in the new one. */
+type RenewalStep = {
+  stay: Tenancy;
+  end?: YearMonth;
+  fresh: Omit<Tenancy, 'id' | 'v' | 'rev' | 'deleted'>;
+};
+
+/** What `renewContract` writes, before any write; `not-staying` as it refuses it. */
+async function renewalPlan(
+  store: Store,
+  input: RenewContractInput,
+): Promise<{ steps: RenewalStep[] } | Extract<RenewContractResult, { status: 'refused' }>> {
   const { apartmentId, contract } = input;
   const contracts = (await loadAll(store, 'contract', ContractSchema)).records.filter(
     (c) => c.apartmentId === apartmentId,
@@ -88,7 +157,7 @@ export async function renewContract(
     before === undefined || before.end >= contract.start
       ? []
       : stayingTenancies(before, contracts, tenancies);
-  const stays: Tenancy[] = [];
+  const steps: RenewalStep[] = [];
   for (const id of new Set(input.continuing)) {
     const stay = staying.find((t) => t.id === id);
     // R552 review: a planned exit in the months between the contracts is kept, not continued.
@@ -98,24 +167,13 @@ export async function renewContract(
     ) {
       return { status: 'refused', reason: 'not-staying', tenancyId: id };
     }
-    stays.push(stay);
-  }
-
-  const draft = draftStore(store);
-  const newIds: string[] = [];
-  for (const stay of stays) {
     // `before` is defined: `staying` is empty without it. The stay is there in its last month.
     const { end } = before as Contract;
     const planned = stay.to !== undefined && stay.to > end ? stay.to : undefined;
-    if (stay.to === undefined || planned !== undefined) {
-      const ended = await endTenancy(draft, { tenancyId: stay.id, lastMonth: end }, ...who);
-      if (ended.status === 'refused') return stayRefusal(ended, stay.id);
-    }
-    const id = newId();
-    const saved = await saveTenancy(
-      draft,
-      {
-        id,
+    steps.push({
+      stay,
+      ...(stay.to === undefined || planned !== undefined ? { end } : {}),
+      fresh: {
         apartmentId,
         tenantId: stay.tenantId,
         ...(stay.room === undefined ? {} : { room: stay.room }),
@@ -125,32 +183,38 @@ export async function renewContract(
         monthlyForfait: stay.monthlyForfait,
         ...(stay.expectedDeposit === undefined ? {} : { expectedDeposit: stay.expectedDeposit }),
       },
-      ...who,
-    );
-    if (saved.status === 'refused') return stayRefusal(saved, stay.id);
-    newIds.push(id);
+    });
   }
-  const contractId = newId();
-  const saved = await saveContract(
-    draft,
-    {
-      id: contractId,
-      apartmentId,
-      ...contract,
-      ...(newIds.length === 0 ? {} : { tenancyIds: newIds }),
+  return { steps };
+}
+
+/**
+ * R554: what `renewContract` would change in the periods (`periodChangeImpact` on the stays and
+ * the contract it writes), read before saving; `undefined` when it would refuse `not-staying`.
+ * `unwritten` names the records not written yet (never the id of a record).
+ */
+export async function renewalImpact(
+  store: Store,
+  input: RenewContractInput,
+  unwritten: string,
+): Promise<PeriodChangeImpact | undefined> {
+  const plan = await renewalPlan(store, input);
+  if ('status' in plan) return undefined;
+  const ids = plan.steps.map((_, i) => `${unwritten}-${String(i)}`);
+  return periodChangeImpact(store, input.apartmentId, {
+    tenancies: plan.steps.flatMap((step, i) => [
+      ...(step.end === undefined ? [] : [{ ...step.stay, to: step.end }]),
+      { id: ids[i] ?? unwritten, v: 1 as const, rev: 1, ...step.fresh },
+    ]),
+    contract: {
+      id: unwritten,
+      v: 1,
+      rev: 1,
+      apartmentId: input.apartmentId,
+      ...input.contract,
+      ...(ids.length === 0 ? {} : { tenancyIds: ids }),
     },
-    ...who,
-  );
-  if (saved.status === 'refused') return saved;
-  const operation = await commitDraft(
-    store,
-    draft,
-    { profileId, kind: 'contract.save', apartmentId, summary: 'Contratto aggiunto.' },
-    clock,
-    newId,
-  );
-  // The contract is always new, so the draft is never empty.
-  return { status: 'saved', operationId: operation?.id ?? '', contractId, tenancyIds: newIds };
+  });
 }
 
 function stayRefusal(

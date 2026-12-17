@@ -18,8 +18,9 @@ import {
   recordTakeover,
   writesBlocked,
 } from '@bollette/core';
-import type { Cents, ISODate, Store, YearMonth } from '@bollette/core';
-import { PERIOD_OF_STAYS } from './apartment-new-data';
+import type { Cents, ISODate, Store, Tenancy, YearMonth } from '@bollette/core';
+import { MOVE_TEXTS, PERIOD_OF_STAYS, stayPeriodChange } from './apartment-new-data';
+import type { PeriodChange } from './apartment-new-data';
 import { CATEGORIES } from './bills';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { settlementMessage } from './movements-data';
@@ -260,6 +261,56 @@ export interface TakeoverForm {
   deposit?: Cents;
   /** The last month of who comes in; none. */
   end?: YearMonth;
+  /** R554: recoveries to a period the takeover makes, written with it. */
+  moves?: { recoveryId: string; periodLabel: string }[];
+}
+
+// Never the id of a record: the stay or the person who comes in, not written yet, in a check.
+const UNWRITTEN = 'non-ancora-scritto';
+
+/**
+ * R554: what the takeover changes in the periods, read before saving: the stays and the contract
+ * as `recordTakeover` writes them. `undefined` when the form cannot be written (the save says why).
+ */
+export async function takeoverCheck(
+  io: Pick<SettlementIo, 'store'>,
+  form: TakeoverForm,
+): Promise<PeriodChange | undefined> {
+  const out = (await loadAll(io.store, 'tenancy', TenancySchema)).records.find(
+    (t) => t.id === form.outTenancyId,
+  );
+  const contracts = (await loadAll(io.store, 'contract', ContractSchema)).records.filter((c) =>
+    (c.tenancyIds ?? []).includes(form.outTenancyId),
+  );
+  const [contract] = contracts;
+  if (out === undefined || contract === undefined || contracts.length > 1) return undefined;
+  if (form.lastMonth < out.from || (form.end !== undefined && form.end <= form.lastMonth)) {
+    return undefined;
+  }
+  const month = addMonths(form.lastMonth, 1);
+  const incoming: Tenancy = {
+    id: UNWRITTEN,
+    v: 1,
+    rev: 1,
+    apartmentId: out.apartmentId,
+    tenantId: 'tenantId' in form.who ? form.who.tenantId : UNWRITTEN,
+    ...(out.room === undefined ? {} : { room: out.room }),
+    from: month,
+    ...(form.end === undefined ? {} : { to: form.end }),
+    monthlyRent: form.rent,
+    monthlyForfait: form.forfait,
+  };
+  return stayPeriodChange(io.store, out.apartmentId, {
+    tenancies: [{ ...out, to: form.lastMonth }, incoming],
+    contract: {
+      ...contract,
+      tenancyIds: [...(contract.tenancyIds ?? []), UNWRITTEN],
+      takeovers: [
+        ...(contract.takeovers ?? []),
+        { month, outTenancyId: out.id, inTenancyId: UNWRITTEN },
+      ].sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : 0)),
+    },
+  });
 }
 
 const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
@@ -303,6 +354,7 @@ export async function registerTakeover(
           ...(form.deposit === undefined ? {} : { expectedDeposit: form.deposit }),
           ...(form.end === undefined ? {} : { to: form.end }),
         },
+        ...(form.moves === undefined ? {} : { moves: form.moves }),
       },
       profileId,
       clock,
@@ -326,7 +378,11 @@ export async function registerTakeover(
           'Una spesa da recuperare è divisa anche con chi esce, in un periodo in cui non ci sarebbe più: va prima cambiata la spesa.',
         'period-in-use': PERIOD_OF_STAYS,
       };
-      return no(texts[result.reason] ?? 'Controlla i mesi e gli importi: Robin non può salvarli.');
+      return no(
+        texts[result.reason] ??
+          MOVE_TEXTS[result.reason] ??
+          'Controlla i mesi e gli importi: Robin non può salvarli.',
+      );
     }
     return {
       ok: true,
