@@ -365,6 +365,81 @@ describe('loadDepositReturn (plan 11, task 3; plan 17, R302)', () => {
     });
   });
 
+  describe('R555: interest only on the months of a running contract with the rent paid', () => {
+    const interestLine = (r: Awaited<ReturnType<typeof loadDepositReturn>>) =>
+      r.status === 'computed' ? r.statement.lines[1] : r;
+
+    it('earns nothing in the months without a contract that a renewal joins', async () => {
+      const store = new MemoryStore();
+      await seed(store, [
+        ['apartment', apartmentRecord],
+        ['contract', contractRecord('ctr-1', '2025-10', '2026-09', ['t-anna'])],
+        ['contract', contractRecord('ctr-2', '2026-12', '2027-02', ['t-anna-2'])],
+        ['tenancy', tenancy('t-anna')],
+        ['tenancy', tenancy('t-anna-2', { from: '2026-12', to: '2027-02' })],
+        ['payment', payment('p-anna')],
+        ['legalRate', rate('2025')],
+        ['legalRate', rate('2026')],
+        ['legalRate', rate('2027')],
+      ]);
+      const result = await loadDepositReturn(
+        store,
+        returnInput({ conguaglio: cents(0), today: isoDate('2027-06-15') }),
+      );
+      // 500,00 € at 2%: 15 months of contract (Oct 2025 - Sep 2026, Dec 2026 - Feb 2027), not 17.
+      expect(interestLine(result)).toEqual({ label: 'Interessi legali', amount: 1250 });
+    });
+
+    it('leaves out a month the statements cover with no rent paid, not one they do not cover', async () => {
+      const extra = (
+        rentFor: string[],
+      ): [RecordKind, Record<string, unknown> & { id: string }][] => [
+        [
+          'account',
+          { ...base, id: 'acc-1', apartmentId: 'app-c', label: 'Conto', bankProfileId: 'bp' },
+        ],
+        [
+          'statement',
+          {
+            ...base,
+            id: 'st-1',
+            accountId: 'acc-1',
+            bankProfileId: 'bp',
+            fileName: 'e.csv',
+            suggestedPath: 'e.csv',
+            from: '2025-10-01',
+            to: '2025-12-31',
+            periodSource: 'file',
+            rowCount: 0,
+            transactionIds: [],
+            held: [],
+          },
+        ],
+        ...rentFor.map((m): [RecordKind, Record<string, unknown> & { id: string }] => [
+          'payment',
+          payment(`rent-${m}`, { kind: 'canone', amount: 38000, date: `${m}-05`, forMonth: m }),
+        ]),
+      ];
+      const run = async (rentFor: string[]) =>
+        interestLine(
+          await loadDepositReturn(
+            await depositStore(extra(rentFor)),
+            returnInput({ conguaglio: cents(0) }),
+          ),
+        );
+      // Months: Oct, Nov, Dec 2025 (covered) and Jan, Feb 2026 (not covered: count).
+      // Oct paid only: Oct + Jan + Feb = 3 months (1 in 2025, 2 in 2026): 250,00 -> 2,50 EUR.
+      expect(await run(['2025-10'])).toEqual({ label: 'Interessi legali', amount: 250 });
+      // Nothing paid: Jan and Feb only: 500,00 x 2% x 2 / 12 = 1,67 EUR.
+      expect(await run([])).toEqual({ label: 'Interessi legali', amount: 167 });
+      // All three covered months paid: the five months of the stay: 4,17 EUR.
+      expect(await run(['2025-10', '2025-11', '2025-12'])).toEqual({
+        label: 'Interessi legali',
+        amount: 417,
+      });
+    });
+  });
+
   it('keeps from the deposit a recovery of a tenant gone from the period of the expense', async () => {
     const recovery = (id: string, extra: Record<string, unknown>) => ({
       ...base,

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { legalInterest } from '../src/interest';
+import { legalInterest, legalInterestOnMonths } from '../src/interest';
 import type { RatePeriod } from '../src/interest';
 import { cents } from '../src/money';
 import type { Cents } from '../src/money';
-import { isoDate } from '../src/period';
+import { isoDate, monthsInPeriod } from '../src/period';
+import type { YearMonth } from '../src/period';
 
 // Example rates (basis points), not checked against official sources: the real ones come from the
 // user's configuration.
@@ -170,5 +171,30 @@ describe('legalInterest', () => {
       const rates = [...RATES, { year: 2026.5, rateBp: 100 }];
       expect(() => interest(50000, rates, '2025-08-01', '2026-07-31')).toThrow(RangeError);
     });
+  });
+});
+
+describe('legalInterestOnMonths', () => {
+  const months = (...m: string[]) => m as YearMonth[];
+  const on = (rates: RatePeriod[], list: YearMonth[]) =>
+    legalInterestOnMonths(cents(50000), rates, list);
+
+  it('equals legalInterest on a full range', () => {
+    const all = monthsInPeriod(isoDate('2025-08-01'), isoDate('2026-07-01'));
+    expect(on(RATES, all)).toBe(883);
+  });
+
+  it('skips the months it is not given and counts a duplicate once', () => {
+    // 50000 * 200 * 2 / 120000 = 166.67 -> 167.
+    expect(on(RATES, months('2025-08', '2025-12'))).toBe(167);
+    expect(on(RATES, months('2025-08', '2025-12', '2025-08'))).toBe(167);
+    expect(on(RATES, [])).toBe(0);
+  });
+
+  it('needs a rate only for the years with a month', () => {
+    expect(on([{ year: 2025, rateBp: 200 }], months('2025-08'))).toBe(83);
+    expect(() => on([{ year: 2025, rateBp: 200 }], months('2025-08', '2026-01'))).toThrow(
+      'Missing legal interest rate for year 2026',
+    );
   });
 });

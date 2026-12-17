@@ -125,7 +125,7 @@ export function whoPaid(tx: BankTransaction, ctx: IncomeContext): WhoResult {
  * than zero (`forMonth`, else the month of the date): a month refunded in full (B5 c, a negative
  * `canone`) is unpaid again.
  */
-function paidKeys(payments: readonly Payment[], apartmentId: string): Set<string> {
+export function paidKeys(payments: readonly Payment[], apartmentId: string): Set<string> {
   const net = new Map<string, number>();
   for (const p of payments) {
     if (p.deleted === true || p.kind !== 'canone' || p.apartmentId !== apartmentId) continue;

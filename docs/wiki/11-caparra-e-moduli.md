@@ -20,7 +20,7 @@ Quando serve: un inquilino esce e vuoi sapere quanto restituirgli o quanto chied
 
 Esempio: caparra versata 300,00 €, «Pulizia finale» 60,00 €: il prospetto ricalcola il saldo. Una trattenuta aggiunta non viene salvata: serve solo a questo prospetto.
 
-Cosa succede dopo: il prospetto non scrive niente nei dati. Il messaggio dice «Prospetto aggiornato.». Gli interessi usano il tasso legale dell'anno: se manca, il prospetto lo dice e il collegamento «Scrivilo in Impostazioni» ti porta a scriverlo (vedi [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md)).
+Cosa succede dopo: il prospetto non scrive niente nei dati. Il messaggio dice «Prospetto aggiornato.». Gli interessi contano solo i mesi con un contratto in corso e l'affitto pagato: un mese che gli estratti conto mostrano non pagato resta fuori, i mesi senza estratti contano. Gli interessi usano il tasso legale dell'anno: se manca, il prospetto lo dice e il collegamento «Scrivilo in Impostazioni» ti porta a scriverlo (vedi [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md)).
 
 La restituzione vera, il bonifico, si registra come uscita verso l'inquilino (vedi [Uscite e giroconti](07-uscite-e-giroconti.md)).
 
