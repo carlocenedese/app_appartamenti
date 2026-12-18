@@ -397,7 +397,8 @@ function topbar(input: ShellInput): HTMLElement {
     input.onApartment(select.value === '' ? null : select.value),
   );
   pill.append(select, icon('chevron-down'));
-  bar.append(pill);
+  // R560: on Notifiche it would open an apartment; the history has its own filter.
+  if (route.page !== 'notifiche') bar.append(pill);
   const { onSearch } = input;
   if (onSearch !== undefined) {
     const search = el('button', 'search-open');
