@@ -1,6 +1,6 @@
 [package]
 name = "app-bollette"
-version = "0.1.5"
+version = "0.1.6"
 description = "Robin: gestione delle bollette degli appartamenti in affitto"
 edition = "2024"
 publish = false
