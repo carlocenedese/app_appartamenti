@@ -150,6 +150,8 @@ export interface PickerIo {
   toast: (text: string, undo?: readonly string[]) => void;
   /** The look saved, for the next drawing of the pages. */
   remember: (look: AvatarLook) => void;
+  /** The look of now, read when the panel opens: another panel of the target may have changed it. */
+  current?: () => AvatarLook;
   photo?: PhotoTools;
 }
 
@@ -270,6 +272,7 @@ export function avatarPicker(
       error.textContent = '';
       void photoDataUrl(file, io.photo).then((dataUrl) => {
         if (dataUrl === undefined) {
+          reveal();
           error.textContent = PHOTO_REFUSED;
           return;
         }
@@ -302,6 +305,7 @@ export function avatarPicker(
     document.addEventListener('mousedown', outside, true);
   };
   const show = (): void => {
+    look = io.current?.() ?? look;
     draw();
     reveal();
     (
@@ -356,5 +360,6 @@ export const makeAvatarOf =
       remove: () => w.remove(target),
       toast: w.toast,
       remember: (next) => looks()?.set(avatarKey(target), next),
+      current: () => lookOf(looks(), target),
     });
   };

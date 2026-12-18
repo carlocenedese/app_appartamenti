@@ -237,6 +237,16 @@ describe('saveAvatar, removeAvatar and loadAvatars (R566)', () => {
     });
   });
 
+  it('an avatar file that does not read is left out, the others stay (decorative)', async () => {
+    const store = await withTargets();
+    await save(store, apartment, { kind: 'robin', color: 'senape' });
+    store.putRaw(recordPath('avatar', 'avatar-user-u-1'), '{ broken');
+    expect((await loadAvatars(store)).get('apartment:apt-a')).toEqual({
+      kind: 'robin',
+      color: 'senape',
+    });
+  });
+
   it('writes nothing while the folder is inconsistent', async () => {
     const store = await withTargets();
     await save(store, apartment, { kind: 'robin', color: 'senape' });

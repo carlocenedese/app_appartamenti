@@ -62,8 +62,8 @@ export const OPEN_STAY_CALC_VERSIONS: readonly string[] = ['0.1.0', '0.2.0'];
 // 17: R565 (design approved by user1, 18 Dec 2026): trade of a contact. Additive: an app of
 // format 16 would refuse to write over a supplier with a trade; it reads the folder and goes
 // read-only.
-// 18: R566 (design approved by user1, 18 Dec 2026; the raise waits for the yes of user1): the
-// avatar record. Additive: an app of format 17 reads the folder and goes read-only.
+// 18: R566 (design and raise approved by user1, 18 Dec 2026): the avatar record. Additive: an app
+// of format 17 reads the folder and goes read-only.
 export const DATA_FORMAT = 18;
 
 /**

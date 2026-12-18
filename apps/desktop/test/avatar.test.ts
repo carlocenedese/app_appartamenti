@@ -14,7 +14,7 @@ import { removeAvatarLook, saveAvatarLook } from '../src/avatar-data';
 import { renderApartments } from '../src/apartments';
 import { renderCondo } from '../src/condo';
 import { demoCondo } from '../src/demo-data';
-import { recentOperations, renderNotifications } from '../src/notifications';
+import { recentOperations, renderNotifications, undoAutomatic } from '../src/notifications';
 import { renderSettings } from '../src/settings';
 import type { SettingsState } from '../src/settings';
 import { renderShell } from '../src/shell';
@@ -177,9 +177,12 @@ describe('avatarPicker (R566)', () => {
     const input = panel.querySelector<HTMLInputElement>('input[type="file"]') as HTMLInputElement;
     expect(input.accept).toBe('image/png,image/jpeg,image/webp');
     Object.defineProperty(input, 'files', { value: [new Blob(['x'])], configurable: true });
+    // The system dialog closed the panel meanwhile: the message opens it again.
+    panel.hidden = true;
     input.dispatchEvent(new Event('change'));
     await flush();
     expect(panel.querySelector('[role="alert"]')?.textContent).toBe(PHOTO_REFUSED);
+    expect(panel.hidden).toBe(false);
     expect(saves).toEqual([]);
 
     const good = picker(
@@ -203,7 +206,52 @@ describe('avatarPicker (R566)', () => {
   });
 });
 
+describe('two panels of one target (R566)', () => {
+  it('each reads the look of now when it opens', () => {
+    let now: AvatarLook = { kind: 'robin', color: 'laguna' };
+    const io = (): PickerIo => ({
+      save: (next) => {
+        now = next;
+        return Promise.resolve({ ok: true, text: 'Immagine cambiata.' });
+      },
+      remove: () => Promise.resolve({ ok: true, text: 'Foto tolta.' }),
+      toast: vi.fn(),
+      remember: vi.fn(),
+      current: () => now,
+    });
+    const target = { kind: 'contact', id: 'c-1' } as const;
+    const one = avatarPicker(target, now, 'Idraulico prova', '', io());
+    const two = avatarPicker(target, now, 'Idraulico prova', '', io());
+    document.body.replaceChildren(one, two);
+    now = { kind: 'robin', color: 'prugna' };
+    (two.querySelector('button') as HTMLButtonElement).click();
+    const pressed = two.querySelector('[aria-pressed="true"]');
+    expect(pressed?.getAttribute('aria-label')).toBe('Pettirosso prugna');
+  });
+});
+
 describe('saveAvatarLook and removeAvatarLook (R566)', () => {
+  it('a save is undone from Cronologia, newest first, back to the default', async () => {
+    const folder = await openTrialFolder();
+    const io = {
+      store: folder.store,
+      profileId: folder.userId,
+      clock: folder.clock,
+      newId: folder.newId,
+    };
+    const target = { kind: 'apartment', id: 'demo-1' } as const;
+    const first = await saveAvatarLook(io, target, { kind: 'robin', color: 'cielo' });
+    const second = await saveAvatarLook(io, target, { kind: 'photo', dataUrl: SMALL });
+    const ids = [first, second].map((o) => ('undo' in o ? (o.undo?.[0] ?? '') : ''));
+    expect(await undoAutomatic(folder.store, ids[1] ?? '', io)).toBe('undone-change');
+    expect((await loadAvatars(folder.store)).get('apartment:demo-1')).toEqual({
+      kind: 'robin',
+      color: 'cielo',
+    });
+    await undoAutomatic(folder.store, ids[0] ?? '', io);
+    expect((await loadAvatars(folder.store)).has('apartment:demo-1')).toBe(false);
+  });
+
   it('write one operation each, undone from Cronologia like the other writes', async () => {
     const folder = await openTrialFolder();
     const io = {

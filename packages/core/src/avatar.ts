@@ -40,9 +40,12 @@ export function defaultLook(target: AvatarTarget): AvatarLook {
   return { kind: 'robin', color: AVATAR_COLORS[hash % AVATAR_COLORS.length] ?? 'indaco' };
 }
 
-/** The live avatars, by `avatarKey` of their target. Writes nothing. */
+/**
+ * The live avatars, by `avatarKey` of their target. Writes nothing. Tolerant: an image is
+ * decorative, one that does not read gives its target the default and stops nothing.
+ */
 export async function loadAvatars(store: Store): Promise<Map<string, AvatarLook>> {
-  const { records } = await loadAll(store, 'avatar', AvatarSchema);
+  const { records } = await loadAll(store, 'avatar', AvatarSchema, { tolerant: true });
   return new Map(records.map((a) => [avatarKey(a.target), a.look]));
 }
 
