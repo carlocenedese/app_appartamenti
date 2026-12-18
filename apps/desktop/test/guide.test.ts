@@ -86,7 +86,7 @@ describe('the pages of docs/wiki, as the app shows them', () => {
     expect(slugs[0]).toBe('00-domande-frequenti');
     expect(slugs).toEqual([...slugs].sort());
     expect(all.length).toBeGreaterThan(10);
-    // The questions: no intro, 32 of them under 7 groups (R566: the image), in this order (16 Dec 2026).
+    // The questions: no intro, 33 of them under 7 groups (R566: the image; R568: trusted suppliers), in this order (16 Dec 2026).
     const faq = all[0]?.text ?? '';
     expect(faq).not.toContain('Le domande che di solito');
     expect([...faq.matchAll(/^## (.+)$/gm)].map((m) => m[1])).toEqual([
@@ -99,7 +99,7 @@ describe('the pages of docs/wiki, as the app shows them', () => {
       'Aggiornamenti',
       'Voci correlate',
     ]);
-    expect([...faq.matchAll(/^### /gm)]).toHaveLength(32);
+    expect([...faq.matchAll(/^### /gm)]).toHaveLength(33);
     expect(faq).toMatch(/^# Domande frequenti\n\n## Bollette\n/);
     for (const page of all) {
       expect(page.title, page.slug).not.toBe('');
