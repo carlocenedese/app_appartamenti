@@ -226,7 +226,9 @@ export function avatarPicker(
         hide(true);
       } else {
         for (const b of buttons()) b.disabled = false;
-        panel.focus();
+        // Back to the panel, unless the person has gone elsewhere meanwhile.
+        const now = document.activeElement;
+        if (now === null || now === document.body || panel.contains(now)) panel.focus();
       }
     };
     void run().then(done, () =>

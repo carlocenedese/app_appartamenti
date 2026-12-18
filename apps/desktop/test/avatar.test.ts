@@ -235,6 +235,8 @@ describe('the panel and the focus (R566)', () => {
   });
 
   it('a save refused keeps the panel open, its buttons usable again', async () => {
+    // The window has the focus: only the write keeps the panel open.
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
     let finish: (o: { ok: false; text: string }) => void = () => undefined;
     const toast = vi.fn();
     const host = avatarPicker(
@@ -264,6 +266,8 @@ describe('the panel and the focus (R566)', () => {
       undefined,
     );
     expect([...panel.querySelectorAll('button')].every((b) => !b.disabled)).toBe(true);
+    expect(document.activeElement).toBe(panel);
+    hasFocus.mockRestore();
   });
 });
 
