@@ -4,6 +4,7 @@
  */
 import {
   ClosedPeriodError,
+  ContractSchema,
   PaymentSchema,
   TenancySchema,
   TenantSchema,
@@ -12,6 +13,7 @@ import {
   detachPayment,
   loadAll,
   recordManualPayment,
+  withContractEnds,
 } from '@bollette/core';
 import { closedLocks, lockOf } from './closed-lock';
 import { closedPeriodText } from './view-util';
@@ -52,28 +54,39 @@ export async function loadPayments(
   store: Store,
   query: { apartmentId: string; today: ISODate },
 ): Promise<PaymentsData> {
-  const [tenants, tenancies, payments, locks] = await Promise.all([
+  const [tenants, tenancies, payments, locks, contracts] = await Promise.all([
     loadAll(store, 'tenant', TenantSchema),
     loadAll(store, 'tenancy', TenancySchema),
     loadAll(store, 'payment', PaymentSchema),
     closedLocks(store),
+    loadAll(store, 'contract', ContractSchema),
   ]);
   // A rent may be paid ahead: a year of months for a stay without an end.
   const far = addMonths(query.today.slice(0, 7) as YearMonth, 12);
+  // R558, as «Affitti» (`tenantReminder`): a month asks what the earliest stay present in it asks,
+  // each stay without an end ended with its contract; a room changed within a month is not paid
+  // twice. A month past every contract end (paid ahead) falls back to the stay as written.
+  const byStart = <T extends { from: YearMonth; id: string }>(a: T, b: T): number =>
+    a.from < b.from ? -1 : a.from > b.from ? 1 : a.id < b.id ? -1 : 1;
+  const stays = [...tenancies.records].sort(byStart);
+  const ended = withContractEnds(tenancies.records, contracts.records).sort(byStart);
+  const endOf = (s: { to?: YearMonth }): YearMonth =>
+    s.to !== undefined && s.to < far ? s.to : far;
   const payers = tenants.records.flatMap((t): Payer[] => {
     const months = new Set<YearMonth>();
     const due: Partial<Record<YearMonth, Cents>> = {};
     let deposit: { from: YearMonth; amount: Cents } | undefined;
-    for (const s of tenancies.records) {
+    for (const s of stays) {
       if (s.tenantId !== t.id || s.apartmentId !== query.apartmentId) continue;
       // As `depositChecks`: the latest stay that says it.
       if (s.expectedDeposit !== undefined && (deposit === undefined || s.from > deposit.from)) {
         deposit = { from: s.from, amount: s.expectedDeposit };
       }
-      const end = s.to !== undefined && s.to < far ? s.to : far;
-      for (let m = s.from; m <= end; m = addMonths(m, 1)) {
-        months.add(m);
-        // One stay per month: a room changed within a month is not paid twice.
+      for (let m = s.from; m <= endOf(s); m = addMonths(m, 1)) months.add(m);
+    }
+    for (const s of [...ended, ...stays]) {
+      if (s.tenantId !== t.id || s.apartmentId !== query.apartmentId) continue;
+      for (let m = s.from; m <= endOf(s); m = addMonths(m, 1)) {
         due[m] ??= (s.monthlyRent + s.monthlyForfait) as Cents;
       }
     }
