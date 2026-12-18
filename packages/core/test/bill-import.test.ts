@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cents,
   apartmentFolder,
   billFileMove,
   BillSchema,
@@ -154,6 +155,40 @@ describe('importBill', () => {
     );
     expect(confirmed).toMatchObject({ status: 'confermata', ids: ['c-1'] });
     expect(await pendingDocuments(store)).toEqual([]);
+  });
+
+  it('trusts the supplier once a person confirms its reading as read (R564)', async () => {
+    const { store, input, clock } = await setup({ status: 'bozza' });
+    const first = await importBill(store, input, 'user1', clock, ids('a'));
+    expect(first).toMatchObject({ status: 'da-rivedere' });
+    const confirmed = await importBill(
+      store,
+      { ...input, mode: 'manual' },
+      'user1',
+      clock,
+      ids('c'),
+    );
+    expect(confirmed).toMatchObject({ status: 'confermata' });
+    const profile = SupplierProfileSchema.parse(
+      await store.readJson(recordPath('supplierProfile', 'prof-luce')),
+    );
+    expect(profile).toMatchObject({ status: 'confermato', rev: 2 });
+  });
+
+  it('keeps the supplier a draft when the person corrected the reading (R564)', async () => {
+    const { store, input, clock } = await setup({ status: 'bozza' });
+    const confirmed = await importBill(
+      store,
+      { ...input, mode: 'manual', corrections: { amount: cents(1234) } },
+      'user1',
+      clock,
+      ids('c'),
+    );
+    expect(confirmed).toMatchObject({ status: 'confermata' });
+    const profile = SupplierProfileSchema.parse(
+      await store.readJson(recordPath('supplierProfile', 'prof-luce')),
+    );
+    expect(profile).toMatchObject({ status: 'bozza', rev: 1 });
   });
 
   it('never registers by itself without the codes of the apartment (R261)', async () => {

@@ -8,6 +8,7 @@
  * Pure: the clock and the ids come from the caller.
  */
 import {
+  confirmProfile,
   decideRegistration,
   fileDocumentOf,
   findProposalDuplicate,
@@ -447,7 +448,17 @@ export async function importBill(
       ...withAlarm,
     };
   };
-  if (mode === 'manual') return register('manual');
+  if (mode === 'manual') {
+    const confirmed = await register('manual');
+    // R564: a reading confirmed as read makes its supplier trusted; a corrected one does not.
+    if (confirmed.status === 'confermata' && corrected.length === 0) {
+      const profile = await readSupplierProfile(store, asRead);
+      if (profile !== undefined && profile.rev === asRead.profileRev) {
+        await confirmProfile(store, profile, profileId, clock);
+      }
+    }
+    return confirmed;
+  }
 
   const profile = await readSupplierProfile(store, result);
   const decision = decideRegistration({ proposal, result, profile });
