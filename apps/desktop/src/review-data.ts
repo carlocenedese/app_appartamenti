@@ -14,6 +14,7 @@ import {
   isArchived,
   loadAll,
   pendingDocuments,
+  undoneIndex,
 } from '@bollette/core';
 import type { BillCorrections, ExtractionResult, ProposalCheck } from '@bollette/core';
 import { samePeriodOf } from './bill-add-data';
@@ -37,6 +38,12 @@ export interface ReviewDoc {
   checks: ProposalCheck[];
   /** `not-found`: no PDF of it in Da_smistare; `unreadable`: the reader could not read it. */
   problem?: 'not-found' | 'unreadable';
+  /**
+   * R568: read again now, the core would register it by itself but for the hold of this page
+   * (trusted supplier, clean reading, known codes, no duplicate), and no registration of it was
+   * undone.
+   */
+  trusted?: true;
 }
 
 export interface ReviewIo {
@@ -83,6 +90,7 @@ export async function loadReviewDocs(io: ReviewIo, onlyRead = false): Promise<Re
   }
   const profiles = await store.absolutePath('_app/dati/supplierProfile');
   const known = io.readings === undefined ? '' : await profilesKey(store);
+  const undone = await undoneIndex(store);
   const docs: ReviewDoc[] = [];
   for (const doc of waiting) {
     const apartment = apartments.find((a) => a.id === doc.apartmentId);
@@ -153,6 +161,12 @@ export async function loadReviewDocs(io: ReviewIo, onlyRead = false): Promise<Re
           ? why.reasons.filter((r) => !r.startsWith('Una registrazione di questo file'))
           : [],
       checks: 'checks' in why ? why.checks : [],
+      // R568: the hold is the only reason, so the core would register it by itself.
+      ...(why.status === 'da-rivedere' &&
+      why.codes.every((c) => c === 'undone-registration') &&
+      !undone(doc.fileHash, doc.pages)
+        ? { trusted: true as const }
+        : {}),
     });
   }
   return onlyRead ? [] : docs;
@@ -209,26 +223,95 @@ export async function confirmDoc(
   if (!('ids' in result)) {
     return { status: result.status === 'possible-duplicate' ? 'possible-duplicate' : 'duplicate' };
   }
-  const bill = (await loadAll(store, 'bill', BillSchema)).records.find((b) =>
-    result.ids.includes(b.id),
-  );
+  const { bill, moved } = await fileRegistered(io, doc, apartment, result.ids);
   const apartmentName = apartment?.name ?? '';
-  const warnings = [bill === undefined ? '' : await samePeriodOf(store, bill)];
-  const said = () => {
-    const warning = warnings.filter((w) => w !== '').join(' ');
-    return warning === '' ? {} : { warning };
+  const warning = bill === undefined ? '' : await samePeriodOf(store, bill);
+  return {
+    status: 'saved',
+    apartmentName,
+    moved: moved === true,
+    ...(warning === '' ? {} : { warning }),
+    ...undoOf(result),
   };
+}
+
+/**
+ * After a registration: the PDF of a whole-file bill goes where the bill says (R315). `moved` is
+ * `undefined` when nothing was to move (a TARI notice, a part of a file).
+ */
+async function fileRegistered(
+  io: ReviewIo,
+  doc: ReviewDoc,
+  apartment: Parameters<typeof billPdf>[0] | undefined,
+  ids: readonly string[],
+) {
+  const bill = (await loadAll(io.store, 'bill', BillSchema)).records.find((b) =>
+    ids.includes(b.id),
+  );
   const pdf = apartment === undefined || bill === undefined ? undefined : billPdf(apartment, bill);
-  if (pdf === undefined || bill?.fileDocument !== undefined) {
-    return { status: 'saved', apartmentName, moved: false, ...said(), ...undoOf(result) };
+  if (pdf === undefined || bill?.fileDocument !== undefined || doc.path === undefined) {
+    return { bill };
   }
   let moved = false;
   try {
-    moved = (await store.moveFiled(doc.path, pdf.filed, pdf.fileHash)) === 'moved';
+    moved = (await io.store.moveFiled(doc.path, pdf.filed, pdf.fileHash)) === 'moved';
   } catch {
     // Registered all the same: the screen says the PDF stayed in Da_smistare.
   }
-  return { status: 'saved', apartmentName, moved, ...said(), ...undoOf(result) };
+  return { bill, moved };
+}
+
+export interface TrustedResult {
+  registered: number;
+  /** Still waiting: the core no longer registers them by itself, or the folder refused. */
+  stayed: number;
+  /** Registered, their PDF left in Da_smistare. */
+  notMoved: number;
+  /** Registered beside a bill of the same type and period (plan 87). */
+  samePeriod: number;
+  /** The registrations, oldest first, for «Annulla» in the message. */
+  undo: string[];
+}
+
+/**
+ * R568, «Registra quelle dei fornitori fidati»: each document marked `trusted` goes through the
+ * core as the reading of Da_smistare would, without the hold; one the core does not register by
+ * itself any more stays, and the others go on.
+ */
+export async function registerTrustedDocs(
+  io: ReviewIo,
+  docs: readonly ReviewDoc[],
+): Promise<TrustedResult> {
+  const out: TrustedResult = { registered: 0, stayed: 0, notMoved: 0, samePeriod: 0, undo: [] };
+  const apartments = (await loadAll(io.store, 'apartment', ApartmentSchema)).records;
+  for (const doc of docs) {
+    if (doc.trusted !== true) continue;
+    try {
+      if (doc.reading === undefined || doc.bytes === undefined) throw new Error('not read');
+      const result = await importBill(
+        io.store,
+        { result: doc.reading, bytes: doc.bytes, apartmentId: doc.apartmentId, mode: 'auto' },
+        io.profileId,
+        io.clock,
+        io.newId,
+      );
+      if (result.status !== 'registrata-automaticamente') throw new Error(result.status);
+      out.registered += 1;
+      out.undo.push(result.operationId);
+      const apartment = apartments.find((a) => a.id === doc.apartmentId);
+      // Registered: from here a failure leaves its PDF where it is, never the bill unsaid.
+      try {
+        const { bill, moved } = await fileRegistered(io, doc, apartment, result.ids);
+        if (moved === false) out.notMoved += 1;
+        if (bill !== undefined && (await samePeriodOf(io.store, bill)) !== '') out.samePeriod += 1;
+      } catch {
+        out.notMoved += 1;
+      }
+    } catch {
+      out.stayed += 1;
+    }
+  }
+  return out;
 }
 
 /** «Non è una bolletta». */

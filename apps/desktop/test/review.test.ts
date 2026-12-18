@@ -5,7 +5,7 @@ import type { PdfRenderer } from '../src/pdf-view';
 import { movementsHead, renderReview } from '../src/review';
 import reviewCss from '../src/review.css?raw';
 import type { ReviewInput } from '../src/review';
-import type { ConfirmResult, ReviewDoc } from '../src/review-data';
+import type { ConfirmResult, ReviewDoc, TrustedResult } from '../src/review-data';
 import { infoText } from './helpers/info';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -97,7 +97,9 @@ beforeEach(() => {
 });
 const draw = () => renderReview(outlet, input);
 const button = (name: string) =>
-  [...outlet.querySelectorAll('button')].find((b) => b.textContent === name) as HTMLButtonElement;
+  [...outlet.querySelectorAll('button')].find(
+    (b) => b.textContent === name || b.getAttribute('aria-label') === name,
+  ) as HTMLButtonElement;
 const field = (name: string) =>
   outlet.querySelector<HTMLInputElement>(`#campo-${name}`) as HTMLInputElement;
 
@@ -139,7 +141,7 @@ describe('renderReview', () => {
     expect(outlet.querySelector('.page-head .muted')?.textContent).toMatch(
       /^Due voci aspettano la tua conferma/,
     );
-    expect(outlet.querySelector('.review-position')?.textContent).toBe('Documento 1 di 2');
+    expect(outlet.querySelector('.review-position')?.textContent).toBe('1 di 2');
     expect(button('Precedente').disabled).toBe(true);
     button('Successivo').click();
     expect(input.onShow).toHaveBeenCalledWith(1);
@@ -304,12 +306,12 @@ describe('renderReview', () => {
     field('supplier').dispatchEvent(new Event('input'));
     draw();
     expect(field('supplier').value).toBe('Luce Nuova');
-    expect(button('Salta per ora').disabled).toBe(false);
+    expect(button('Salta').disabled).toBe(false);
     // The list read again gives new objects: what was typed follows the document, not the object.
     input.docs = [doc()];
     draw();
     expect(field('supplier').value).toBe('Luce Nuova');
-    expect(button('Salta per ora').disabled).toBe(true);
+    expect(button('Salta').disabled).toBe(true);
     // Gone from the list, it takes what was typed with it.
     input.docs = [doc({ pendingId: 'doc-2' })];
     draw();
@@ -372,7 +374,7 @@ describe('renderReview', () => {
 
   it('sets a document aside, or skips to the next', async () => {
     draw();
-    button('Salta per ora').click();
+    button('Salta').click();
     expect(input.onShow).toHaveBeenCalledWith(1);
     button('Non è una bolletta').click();
     await flush();
@@ -386,7 +388,7 @@ describe('renderReview', () => {
     draw();
     expect(outlet.textContent).toContain('Non trovo il PDF di questo documento');
     expect(button('Conferma la bolletta')).toBeUndefined();
-    expect(button('Salta per ora').disabled).toBe(true);
+    expect(button('Salta').disabled).toBe(true);
     button('Non è una bolletta').click();
     await flush();
     expect(input.toast).toHaveBeenCalledWith('Documento messo da parte: non è una bolletta.');
@@ -476,5 +478,211 @@ describe('renderReview', () => {
     late();
     await flush();
     expect(outlet.querySelector('.pdf-page')?.textContent).toBe('nuova');
+  });
+});
+
+describe('R568: «Registra quelle dei fornitori fidati»', () => {
+  const trusted = (id: string) => doc({ pendingId: id, trusted: true });
+  const register = (result: {
+    registered: number;
+    stayed: number;
+    notMoved: number;
+    samePeriod?: number;
+    undo: string[];
+  }) => vi.fn(() => Promise.resolve({ samePeriod: 0, ...result }));
+
+  it('shows only with something to register, its count in the label and an «i»', () => {
+    draw();
+    expect(outlet.querySelector('.review-trusted')).toBeNull();
+    input.docs = [trusted('doc-1'), trusted('doc-2'), doc({ pendingId: 'doc-3' })];
+    input.onRegisterTrusted = register({ registered: 2, stayed: 0, notMoved: 0, undo: [] });
+    draw();
+    const bar = outlet.querySelector('.review-trusted');
+    expect(bar?.textContent).toContain('2 bollette sono di fornitori fidati e lette senza dubbi');
+    // The green happy Robin, decorative.
+    expect(bar?.querySelector('.robin-ok')?.getAttribute('aria-hidden')).toBe('true');
+    expect(button('Registra le 2').disabled).toBe(false);
+    expect(button('Registra le 2').classList.contains('btn-primary')).toBe(true);
+    expect(infoText(outlet, 'Informazioni sulle bollette dei fornitori fidati')).toContain(
+      'Cronologia',
+    );
+    input.docs = [trusted('doc-1'), doc({ pendingId: 'doc-2' })];
+    draw();
+    expect(outlet.querySelector('.review-trusted')?.textContent).toContain(
+      '1 bolletta è di un fornitore fidato e letta senza dubbi',
+    );
+    expect(button('Registra')).toBeDefined();
+  });
+
+  it('is off while the folder is read-only', () => {
+    input.docs = [trusted('doc-1')];
+    input.onRegisterTrusted = register({ registered: 1, stayed: 0, notMoved: 0, undo: [] });
+    input.writable = false;
+    draw();
+    expect(button('Registra').disabled).toBe(true);
+  });
+
+  it('registers them, says how many with «Annulla» for all, and draws the list again', async () => {
+    input.docs = [trusted('doc-1'), trusted('doc-2'), trusted('doc-3')];
+    input.onRegisterTrusted = register({
+      registered: 3,
+      stayed: 0,
+      notMoved: 0,
+      undo: ['o1', 'o2', 'o3'],
+    });
+    draw();
+    button('Registra le 3').click();
+    await flush();
+    expect(input.onRegisterTrusted).toHaveBeenCalledWith(input.docs);
+    expect(input.toast).toHaveBeenCalledWith('Registrate 3 bollette.', ['o1', 'o2', 'o3']);
+    expect(input.onDone).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the batch and «Conferma» off across redraws until it ends: no second batch', async () => {
+    let end: (r: TrustedResult) => void = () => undefined;
+    const run = vi.fn(() => new Promise<TrustedResult>((resolve) => (end = resolve)));
+    input.docs = [trusted('doc-1'), trusted('doc-2')];
+    input.onRegisterTrusted = run;
+    draw();
+    button('Registra le 2').click();
+    // The page draws again meanwhile (an arrow, «Salta», a load).
+    draw();
+    expect(button('Registra le 2').disabled).toBe(true);
+    expect(button('Conferma la bolletta').disabled).toBe(true);
+    expect(button('Altre azioni').disabled).toBe(true);
+    button('Registra le 2').click();
+    expect(run).toHaveBeenCalledOnce();
+    end({ registered: 2, stayed: 0, notMoved: 0, samePeriod: 0, undo: [] });
+    await flush();
+    draw();
+    expect(button('Registra le 2').disabled).toBe(false);
+    expect(button('Conferma la bolletta').disabled).toBe(false);
+  });
+
+  it('gives the keyboard back to «Registra» when the batch fails', async () => {
+    input.docs = [trusted('doc-1'), trusted('doc-2')];
+    input.onRegisterTrusted = vi.fn(() => Promise.reject(new Error('x')));
+    draw();
+    button('Registra le 2').click();
+    await flush();
+    expect(input.toast).toHaveBeenCalledWith(
+      'Non è stato possibile registrarle. Riprova tra poco.',
+    );
+    expect(button('Registra le 2').disabled).toBe(false);
+    expect(document.activeElement).toBe(button('Registra le 2'));
+  });
+
+  it('warns when some have a bill of the same type and period already (plan 87)', async () => {
+    input.docs = [trusted('doc-1'), trusted('doc-2')];
+    input.onRegisterTrusted = register({
+      registered: 2,
+      stayed: 0,
+      notMoved: 0,
+      samePeriod: 1,
+      undo: ['o1', 'o2'],
+    });
+    draw();
+    button('Registra le 2').click();
+    await flush();
+    expect(input.toast).toHaveBeenCalledWith(
+      'Registrate 2 bollette. Attenzione: per una c’è già una bolletta dello stesso tipo e dello stesso periodo: controlla in Bollette.',
+      ['o1', 'o2'],
+    );
+  });
+
+  it('says how many stayed, and which PDFs did not move', async () => {
+    input.docs = [trusted('doc-1'), trusted('doc-2'), trusted('doc-3')];
+    input.onRegisterTrusted = register({ registered: 1, stayed: 2, notMoved: 1, undo: ['o1'] });
+    draw();
+    button('Registra le 3').click();
+    await flush();
+    expect(input.toast).toHaveBeenCalledWith(
+      'Registrata una bolletta; 2 sono rimaste da rivedere. Il PDF di una è rimasto in Da_smistare.',
+      ['o1'],
+    );
+  });
+});
+
+describe('R569: the document view in one bar', () => {
+  it('puts the round arrows on each side of where it is, then what it is', () => {
+    draw();
+    const nav = outlet.querySelector('.review-nav') as HTMLElement;
+    const parts = [...nav.children].map((c) => c.getAttribute('aria-label') ?? c.textContent ?? '');
+    expect(parts).toEqual([
+      'Precedente',
+      '1 di 2',
+      'Successivo',
+      'Bolletta gas · Appartamento Uno',
+    ]);
+    expect(button('Successivo').classList.contains('btn-step')).toBe(true);
+    expect(button('Successivo').textContent).toBe('›');
+  });
+
+  it('says why it waits in one line, with no title and no bird', () => {
+    draw();
+    const line = outlet.querySelector('.review-warning') as HTMLElement;
+    expect(line.textContent).toContain('Fornitore da confermare.');
+    expect(line.querySelector('.banner-title, .robin-attention')).toBeNull();
+    // Above the fields, inside the form card.
+    expect(line.parentElement?.classList.contains('card')).toBe(true);
+    expect(line.compareDocumentPosition(outlet.querySelector('form') as Node)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it('puts each field beside its pair; a field without its pair takes the whole row', () => {
+    draw();
+    const wide = (name: string) =>
+      field(name).closest('.field')?.classList.contains('field-wide') === true;
+    expect(wide('supplier')).toBe(true);
+    expect(wide('periodStart')).toBe(false);
+    expect(wide('periodEnd')).toBe(false);
+    // Its pair, the due date, is to check: each one alone in its group.
+    expect(wide('amount')).toBe(true);
+    expect(wide('dueDate')).toBe(true);
+    const order = [...outlet.querySelectorAll('.review-grid .field-input')].map((i) => i.id);
+    expect(order.indexOf('campo-periodEnd')).toBe(order.indexOf('campo-periodStart') + 1);
+  });
+
+  it('has one bar: «Conferma» the only primary, «Salta» quiet, «⋯» with «Non è una bolletta»', async () => {
+    draw();
+    const bar = outlet.querySelector('.review-bar') as HTMLElement;
+    expect(bar.parentElement?.classList.contains('card')).toBe(true);
+    expect(outlet.querySelectorAll('.btn-primary')).toHaveLength(1);
+    expect(button('Conferma la bolletta').textContent).toBe('Conferma');
+    expect(button('Salta').className).toBe('btn-link');
+    const more = button('Altre azioni');
+    expect(more.getAttribute('aria-haspopup')).toBe('menu');
+    // One name for the button and its menu.
+    expect(bar.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe('Altre azioni');
+    expect(
+      [...bar.querySelectorAll('[role="menuitem"], .row-menu-item')].map((b) => b.textContent),
+    ).toEqual(['Non è una bolletta']);
+    input.onDismiss.mockResolvedValueOnce(false);
+    button('Non è una bolletta').click();
+    await flush();
+    // Not set aside: the keyboard is back on «⋯», the reason under the bar.
+    expect(document.activeElement).toBe(more);
+    expect(outlet.querySelector('[role="alert"]')?.textContent).toContain(
+      'la cartella va controllata',
+    );
+  });
+
+  it('offers «Apri il PDF» in «⋯» only inside the app', () => {
+    draw();
+    expect(button('Apri il PDF')).toBeUndefined();
+    const onOpenPdf = vi.fn();
+    input.onOpenPdf = onOpenPdf;
+    draw();
+    button('Apri il PDF').click();
+    expect(onOpenPdf).toHaveBeenCalledWith('AppartamentoUno/Da_smistare/gas.pdf');
+  });
+
+  it('shows Robin asleep when there is nothing to review', () => {
+    input.docs = [];
+    draw();
+    const robin = outlet.querySelector('.empty-state .robin-sleep');
+    expect(robin?.getAttribute('aria-hidden')).toBe('true');
+    expect(outlet.querySelector('.empty-state')?.textContent).toContain('Niente da rivedere');
   });
 });
