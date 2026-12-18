@@ -50,6 +50,9 @@ describe('tokens.css', () => {
         const bird = theme.get(`--avatar-${c}-uccello`) ?? '';
         const ground = theme.get(`--avatar-${c}-fondo`) ?? '';
         expect(contrast(bird, ground), c).toBeGreaterThanOrEqual(3);
+        // The breast on the bird: white (dark in the dark theme), orange for indaco.
+        const breast = theme.get(c === 'indaco' ? '--avatar-indaco-petto' : '--avatar-petto') ?? '';
+        expect(contrast(breast, bird), `${c} breast`).toBeGreaterThanOrEqual(3);
       }
     }
     expect(light.get('--avatar-indaco-uccello')).toBe('#2e3a8c');

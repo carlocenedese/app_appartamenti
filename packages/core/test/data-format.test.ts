@@ -73,7 +73,7 @@ const FINGERPRINTS: Record<number, string> = {
   // R565 (design approved by user1, 18 Dec 2026): trade of a contact.
   17: '241685fc2bf998767fb4821179914e1e403669ae9f711021d2bde3fd4a4c047d',
   // R566 (design approved by user1, 18 Dec 2026): the avatar record.
-  18: '23ddb440568576a983559c444f46c61c14e0ab0e3dcae9cf6da8255e50cd0eb0',
+  18: 'dd9a778bfd1fb4136a521af22b116dc5310c6fef38cad51d414cb1f595dcb2b6',
 };
 
 const SCHEMAS_DIR = fileURLToPath(new URL('../../../docs/schemas', import.meta.url));

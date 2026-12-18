@@ -335,6 +335,13 @@ const ICON_OF_PREFIX: ReadonlyMap<string, string> = new Map([
   ['period', 'icon-check'],
 ]);
 
+/** R566: Robin's bird in Cronologia: no target, so the change of a person never repaints it. */
+function robinFace(): HTMLElement {
+  const face = avatarNode({ kind: 'user', id: 'auto' }, ROBIN_LOOK, 'Robin', 'log-avatar');
+  delete face.dataset.avatar;
+  return face;
+}
+
 /** The icon of an operation; a bill or an instalment has the one of its kind when it says it. */
 export function operationIcon(kind: string, changes: readonly { after?: unknown }[]): string {
   const icon = ICON_OF_KIND.get(kind) ?? ICON_OF_PREFIX.get(kind.split('.')[0] ?? '');
@@ -1852,7 +1859,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       if (avatarOf !== undefined) {
         detail.prepend(
           op.automatic
-            ? avatarNode({ kind: 'user', id: op.whoId }, ROBIN_LOOK, 'Robin', 'log-avatar')
+            ? robinFace()
             : avatarOf({ kind: 'user', id: op.whoId }, op.who, { className: 'log-avatar' }),
         );
       }

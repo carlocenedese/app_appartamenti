@@ -156,6 +156,11 @@ body:has(.shell) {
   font-weight: var(--peso-forte);
   line-height: 1.2;
 }
+/* R566: an initial on its circle wherever no page sets one (Cronologia); 0,1,0 so pages win. */
+.avatar:where(:not(.avatar-robin, .avatar-photo)) {
+  background: var(--secondario-tenue);
+  color: var(--testo-primario);
+}
 /* R566: the bird of the logo at 60% of its circle, in one of nine colours; or a photo. */
 .shell .avatar.avatar-robin,
 .avatar.avatar-robin {

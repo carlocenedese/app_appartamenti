@@ -116,13 +116,17 @@ const TRIES = [
   [256, 0.85],
   [256, 0.7],
   [192, 0.7],
+  [160, 0.6],
 ] as const;
+/** A file larger than this is refused before it is decoded (a photo of a phone is far smaller). */
+const LARGEST_FILE = 20 * 1024 * 1024;
 
 /** The photo of `file` as the folder keeps it, or `undefined` when it cannot be one. */
 export async function photoDataUrl(
   file: Blob,
   tools: PhotoTools = canvasTools,
 ): Promise<string | undefined> {
+  if (file.size > LARGEST_FILE) return undefined;
   let image: Decoded;
   try {
     image = await tools.decode(file);
@@ -154,6 +158,19 @@ export interface PickerIo {
   current?: () => AvatarLook;
   photo?: PhotoTools;
 }
+
+/** The colours as the panel says them. */
+const COLOR_NAMES: Record<(typeof AVATAR_COLORS)[number], string> = {
+  indaco: 'Indaco',
+  pettirosso: 'Pettirosso',
+  salvia: 'Salvia',
+  cielo: 'Cielo',
+  prugna: 'Prugna',
+  senape: 'Senape',
+  ciliegia: 'Ciliegia',
+  ardesia: 'Ardesia',
+  laguna: 'Laguna',
+};
 
 const same = (a: AvatarLook, b: AvatarLook): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -194,16 +211,23 @@ export function avatarPicker(
     if (focus) open.focus();
   };
   const buttons = (): HTMLButtonElement[] => [...panel.querySelectorAll('button')];
+  // While a write runs its buttons are off, and the focus falls out of the panel: it stays open.
+  let writing = false;
   const write = (run: () => Promise<ActionOutcome>, next: AvatarLook): void => {
+    writing = true;
     for (const b of buttons()) b.disabled = true;
     const done = (outcome: ActionOutcome): void => {
+      writing = false;
       io.toast(outcome.text, outcome.ok ? outcome.undo : undefined);
       if (outcome.ok) {
         look = next;
         io.remember(next);
         refreshAvatars(document, target, next);
         hide(true);
-      } else for (const b of buttons()) b.disabled = false;
+      } else {
+        for (const b of buttons()) b.disabled = false;
+        panel.focus();
+      }
     };
     void run().then(done, () =>
       done({ ok: false, text: 'Non è stato possibile salvare. Riprova tra poco.' }),
@@ -225,10 +249,12 @@ export function avatarPicker(
   const draw = (): void => {
     const title = el('p', 'avatar-title', `Immagine di ${name}`);
     const grid = el('div', 'avatar-grid');
+    grid.setAttribute('role', 'group');
+    grid.setAttribute('aria-label', 'Colore del pettirosso');
     for (const color of AVATAR_COLORS) {
       const next: AvatarLook = { kind: 'robin', color };
       const b = option(
-        `Pettirosso ${color}`,
+        COLOR_NAMES[color],
         same(next, look),
         avatarNode(target, next, name),
         'avatar-choice',
@@ -326,10 +352,17 @@ export function avatarPicker(
     }
   });
   host.addEventListener('focusout', (event) => {
-    // Not when the window itself loses the focus (the system dialog of «Carica foto»).
-    if (!panel.hidden && document.hasFocus() && !host.contains(event.relatedTarget as Node | null))
+    // Not when the window itself loses the focus (the system dialog of «Carica foto»), nor while
+    // a write has the buttons off.
+    if (
+      !panel.hidden &&
+      !writing &&
+      document.hasFocus() &&
+      !host.contains(event.relatedTarget as Node | null)
+    )
       hide(false);
   });
+
   host.append(open, panel);
   return host;
 }

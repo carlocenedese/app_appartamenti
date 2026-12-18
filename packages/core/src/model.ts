@@ -1841,8 +1841,11 @@ export const AVATAR_COLORS = [
   'laguna',
 ] as const;
 export type AvatarColor = (typeof AVATAR_COLORS)[number];
-/** R566: the longest photo, as a data URL (a 256×256 JPEG is well under it). */
-export const AVATAR_PHOTO_MAX = 120_000;
+/**
+ * R566: the longest photo, as a data URL (a 256×256 JPEG is well under it); small, since each
+ * change also goes into an operation of the journal.
+ */
+export const AVATAR_PHOTO_MAX = 60_000;
 
 export const AvatarTargetSchema = z.object({
   kind: z.enum(['user', 'apartment', 'contact']),

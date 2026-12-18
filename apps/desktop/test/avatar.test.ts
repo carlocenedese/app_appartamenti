@@ -18,6 +18,7 @@ import { recentOperations, renderNotifications, undoAutomatic } from '../src/not
 import { renderSettings } from '../src/settings';
 import type { SettingsState } from '../src/settings';
 import { renderShell } from '../src/shell';
+import shellCss from '../src/shell.css?raw';
 import { openTrialFolder } from '../src/trial-folder';
 
 // R566: a synthetic «photo»: letters of base64, not a picture.
@@ -42,9 +43,19 @@ describe('photoDataUrl (R566)', () => {
     const first = fake({ '256@0.85': SMALL });
     expect(await photoDataUrl(new Blob(['x']), first)).toBe(SMALL);
     expect(first.calls).toEqual(['256@0.85']);
-    const last = fake({ '192@0.7': SMALL });
+    const last = fake({ '160@0.6': SMALL });
     expect(await photoDataUrl(new Blob(['x']), last)).toBe(SMALL);
-    expect(last.calls).toEqual(['256@0.85', '256@0.7', '192@0.7']);
+    expect(last.calls).toEqual(['256@0.85', '256@0.7', '192@0.7', '160@0.6']);
+    expect(AVATAR_PHOTO_MAX).toBe(60_000);
+  });
+
+  it('refuses a file over 20 MB before decoding it', async () => {
+    const tools = fake({ '256@0.85': SMALL });
+    const decode = vi.spyOn(tools, 'decode');
+    const huge = { size: 20 * 1024 * 1024 + 1 } as Blob;
+    expect(await photoDataUrl(huge, tools)).toBeUndefined();
+    expect(decode).not.toHaveBeenCalled();
+    expect(await photoDataUrl({ size: 20 * 1024 * 1024 } as Blob, tools)).toBe(SMALL);
   });
 
   it('gives nothing when every try is too long, or the image does not decode', async () => {
@@ -112,16 +123,19 @@ describe('avatarPicker (R566)', () => {
     expect(panel.getAttribute('aria-label')).toBe('Immagine di Casa prova');
     const birds = [...panel.querySelectorAll<HTMLButtonElement>('.avatar-choice')];
     expect(birds.map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Pettirosso indaco',
-      'Pettirosso pettirosso',
-      'Pettirosso salvia',
-      'Pettirosso cielo',
-      'Pettirosso prugna',
-      'Pettirosso senape',
-      'Pettirosso ciliegia',
-      'Pettirosso ardesia',
-      'Pettirosso laguna',
+      'Indaco',
+      'Pettirosso',
+      'Salvia',
+      'Cielo',
+      'Prugna',
+      'Senape',
+      'Ciliegia',
+      'Ardesia',
+      'Laguna',
     ]);
+    const group = panel.querySelector('.avatar-grid');
+    expect(group?.getAttribute('role')).toBe('group');
+    expect(group?.getAttribute('aria-label')).toBe('Colore del pettirosso');
     expect(birds.filter((b) => b.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
     expect(birds[8]?.getAttribute('aria-pressed')).toBe('true');
     expect(document.activeElement).toBe(birds[8]);
@@ -133,7 +147,7 @@ describe('avatarPicker (R566)', () => {
 
   it('saves a colour at once, says it with «Annulla», and closes', async () => {
     const { panel, io, saves, open } = picker({ kind: 'robin', color: 'laguna' });
-    panel.querySelector<HTMLButtonElement>('[aria-label="Pettirosso prugna"]')?.click();
+    panel.querySelector<HTMLButtonElement>('[aria-label="Prugna"]')?.click();
     await flush();
     expect(saves).toEqual([{ kind: 'robin', color: 'prugna' }]);
     expect(io.toast).toHaveBeenCalledWith('Immagine cambiata.', ['op-1']);
@@ -145,7 +159,7 @@ describe('avatarPicker (R566)', () => {
 
   it('the current one saves nothing; Esc and a press outside close the panel', () => {
     const { panel, io, open, host } = picker({ kind: 'robin', color: 'laguna' });
-    panel.querySelector<HTMLButtonElement>('[aria-label="Pettirosso laguna"]')?.click();
+    panel.querySelector<HTMLButtonElement>('[aria-label="Laguna"]')?.click();
     expect(io.save).not.toHaveBeenCalled();
     expect(panel.hidden).toBe(true);
     open.click();
@@ -206,6 +220,53 @@ describe('avatarPicker (R566)', () => {
   });
 });
 
+describe('the panel and the focus (R566)', () => {
+  it('a focus leaving the panel closes it; the window losing it (file dialog) does not', () => {
+    const { panel, host } = picker({ kind: 'robin', color: 'laguna' });
+    const away = document.createElement('button');
+    document.body.append(away);
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    host.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }));
+    expect(panel.hidden).toBe(false);
+    hasFocus.mockReturnValue(true);
+    host.dispatchEvent(new FocusEvent('focusout', { relatedTarget: away }));
+    expect(panel.hidden).toBe(true);
+    hasFocus.mockRestore();
+  });
+
+  it('a save refused keeps the panel open, its buttons usable again', async () => {
+    let finish: (o: { ok: false; text: string }) => void = () => undefined;
+    const toast = vi.fn();
+    const host = avatarPicker(
+      { kind: 'apartment', id: 'x-1' },
+      { kind: 'robin', color: 'cielo' },
+      'Casa prova',
+      '',
+      {
+        save: () => new Promise((resolve) => (finish = resolve)),
+        remove: () => Promise.resolve({ ok: true, text: '' }),
+        toast,
+        remember: vi.fn(),
+      },
+    );
+    document.body.replaceChildren(host);
+    (host.querySelector('button') as HTMLButtonElement).click();
+    const panel = host.querySelector<HTMLElement>('[role="dialog"]') as HTMLElement;
+    panel.querySelector<HTMLButtonElement>('[aria-label="Salvia"]')?.click();
+    // The button pressed is turned off: the focus falls out of the panel, which stays.
+    host.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }));
+    expect(panel.hidden).toBe(false);
+    finish({ ok: false, text: 'La cartella va controllata: per ora non si può scrivere.' });
+    await flush();
+    expect(panel.hidden).toBe(false);
+    expect(toast).toHaveBeenCalledWith(
+      'La cartella va controllata: per ora non si può scrivere.',
+      undefined,
+    );
+    expect([...panel.querySelectorAll('button')].every((b) => !b.disabled)).toBe(true);
+  });
+});
+
 describe('two panels of one target (R566)', () => {
   it('each reads the look of now when it opens', () => {
     let now: AvatarLook = { kind: 'robin', color: 'laguna' };
@@ -226,7 +287,7 @@ describe('two panels of one target (R566)', () => {
     now = { kind: 'robin', color: 'prugna' };
     (two.querySelector('button') as HTMLButtonElement).click();
     const pressed = two.querySelector('[aria-pressed="true"]');
-    expect(pressed?.getAttribute('aria-label')).toBe('Pettirosso prugna');
+    expect(pressed?.getAttribute('aria-label')).toBe('Prugna');
   });
 });
 
@@ -439,8 +500,20 @@ describe('where the avatars show (R566)', () => {
       ],
     });
     const faces = [...outlet.querySelectorAll('.list-detail .log-avatar')];
+    // A person with the initial has a circle too (the base style of `.avatar`).
+    expect(shellCss).toMatch(
+      /\.avatar:where\(:not\(\.avatar-robin, \.avatar-photo\)\) \{[^}]*--secondario-tenue[^}]*--testo-primario/,
+    );
     const colours = ['avatar-senape', 'avatar-indaco'];
     expect(colours.map((c) => faces.some((f) => f.classList.contains(c)))).toEqual([true, true]);
     expect(faces.every((f) => f.getAttribute('aria-hidden') === 'true')).toBe(true);
+    // A change of a person never repaints Robin's bird.
+    refreshAvatars(document, { kind: 'user', id: 'auto' }, { kind: 'robin', color: 'cielo' });
+    refreshAvatars(document, { kind: 'user', id: 'u-1' }, { kind: 'initial' });
+    const robin = faces.find((f) => f.classList.contains('avatar-indaco'));
+    expect(robin?.classList.contains('avatar-indaco')).toBe(true);
+    const person = faces.find((f) => f !== robin);
+    expect(person?.textContent).toBe('E');
+    expect([...(person?.classList ?? [])].some((c) => c.startsWith('avatar-r'))).toBe(false);
   });
 });

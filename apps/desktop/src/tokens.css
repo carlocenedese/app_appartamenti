@@ -230,7 +230,8 @@
   --illustrazione-fondo: #ffffff;
   /* R566: light birds on dark circles; the breast dark, as the ground. */
   --avatar-petto: #0b1220;
-  --avatar-indaco-petto: #f2a25c;
+  /* Dark enough to stand out on the light indaco bird (3:1). */
+  --avatar-indaco-petto: #8c3f0c;
   --avatar-indaco-uccello: #a5b4fc;
   --avatar-indaco-fondo: #23264a;
   --avatar-pettirosso-uccello: #fdba8c;
