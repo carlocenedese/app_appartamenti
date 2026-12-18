@@ -181,7 +181,7 @@ describe('a new apartment on the folder (plan 57)', () => {
     ).toBe(true);
   });
 
-  it('is taken back whole by one «Annulla» of Notifiche, refused while a payment uses it', async () => {
+  it('is taken back whole by one «Annulla» of Cronologia, refused while a payment uses it', async () => {
     const t = await openTrialFolder();
     const before = await counts(t);
     const out = await createApartment(io(t), flat());

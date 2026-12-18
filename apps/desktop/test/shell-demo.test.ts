@@ -275,7 +275,7 @@ describe('showShellDemo: the top selector (#67)', () => {
   });
 });
 
-describe('showShellDemo: the filters of Notifiche (R560)', () => {
+describe('showShellDemo: the filters of Cronologia (R560)', () => {
   it('a filter on an apartment that is no longer there goes back to «Tutti»', async () => {
     await group();
     const store = new TauriStore(ROOT, fs);
@@ -302,6 +302,7 @@ describe('showShellDemo: the filters of Notifiche (R560)', () => {
     );
     hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
     hoisted.tauri = true;
+    // R562: the old address still opens the page.
     history.replaceState(null, '', '/#/notifiche');
     await showShellDemo(false, { store, folder: ROOT, userId: 'u-1' });
     const pill = (name: string) =>
@@ -311,10 +312,15 @@ describe('showShellDemo: the filters of Notifiche (R560)', () => {
     await vi.waitFor(() => {
       if (pill('Appartamento X') === undefined) throw new Error('no pill yet');
     });
+    // R562: the filters are behind «Filtra»; the panel stays open over the new drawing.
+    document.querySelector<HTMLButtonElement>('.log-filter-open')?.click();
     pill('Appartamento X')?.click();
     await vi.waitFor(() =>
       expect(pill('Appartamento X')?.getAttribute('aria-pressed')).toBe('true'),
     );
+    expect(document.querySelector<HTMLElement>('.log-filter-panel')?.hidden).toBe(false);
+    expect(document.querySelector('.log-chip')?.firstChild?.textContent).toBe('Appartamento X');
+    expect(document.querySelector('.log-filter-open')?.textContent).toBe('Filtra (1)');
     // Its creation undone from its row: the apartment goes, and its filter with it.
     const menu = document.querySelector<HTMLButtonElement>('.log-row .row-menu-button');
     menu?.click();
@@ -325,6 +331,8 @@ describe('showShellDemo: the filters of Notifiche (R560)', () => {
       expect(pill('Appartamento X')).toBeUndefined();
       expect(pill('Tutti')?.getAttribute('aria-pressed')).toBe('true');
     });
+    // Drawn again after the undo, not after a choice in it: the panel is closed.
+    expect(document.querySelector<HTMLElement>('.log-filter-panel')?.hidden).toBe(true);
   });
 });
 

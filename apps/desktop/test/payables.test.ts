@@ -776,7 +776,7 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
         outlet.querySelector('.payable-panel') ?? outlet,
         'Informazioni su Segna pagata · Imposta di registro',
       ),
-    ).toBe('Va nel registro delle modifiche: si annulla da Notifiche.');
+    ).toBe('Va nel registro delle modifiche: si annulla da Cronologia.');
     expect(input('voce-data').value).toBe('24/11/2026');
     type('voce-data', '25/11/2026');
     await submit();
@@ -926,7 +926,7 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     // What it changes and what cannot be undone stay in sight; the rest is in the «i» (R542).
     const imu = outlet.querySelector<HTMLElement>('.payable-panel') ?? outlet;
     expect(imu.querySelector(':scope > .field-help')?.textContent).toBe(
-      'Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Notifiche.',
+      'Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Cronologia.',
     );
     // R543: the limit of the undo is in the «i».
     expect(infoText(imu, 'Informazioni su IMU dell’anno')).toBe(
@@ -1182,7 +1182,7 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       /\. Se l’importo corrisponde all’atteso la rata risulta pagata; altrimenti resta da pagare e la riga dice perché\.$/,
     );
     expect(infoText(assign, 'Informazioni su Assegna F24 · IMU · rata 2/2 2026')).toBe(
-      'Va nel registro delle modifiche: si annulla da Notifiche.',
+      'Va nel registro delle modifiche: si annulla da Cronologia.',
     );
     expect(labels()).toEqual([
       'F24 *',

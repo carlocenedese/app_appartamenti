@@ -16,7 +16,7 @@ import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
 
-/** The kind of the operation, for Notifiche and for the undo of an import. */
+/** The kind of the operation, for Cronologia and for the undo of an import. */
 export const COUNTERPARTY_FILL = 'transaction.counterparty';
 
 /** The live movements of the accounts of `profile` that have no counterparty and would get one. */

@@ -349,7 +349,7 @@ export async function markPayablePaid(
   const result = await setPayablePaid(io.store, { payableId: id, date: on }, ...who(io));
   return result.status === 'refused'
     ? refused(result.reason)
-    : { ok: true, text: 'Voce segnata pagata. Si annulla da Notifiche.', ...undoOf(result) };
+    : { ok: true, text: 'Voce segnata pagata. Si annulla da Cronologia.', ...undoOf(result) };
 }
 
 /** «Ripeti»: the item of the year after, with the date (and amount, year) the person typed. */
@@ -431,7 +431,7 @@ export async function saveImuYear(io: PayablesIo, fields: ImuYearFields): Promis
     // of what it just moved (#56, D5): `changed` is only there then.
     return {
       ok: true,
-      text: `IMU del ${fields.year} salvata per ${fields.apartment}.${result.changed === undefined ? '' : ' Si annulla da Notifiche.'}`,
+      text: `IMU del ${fields.year} salvata per ${fields.apartment}.${result.changed === undefined ? '' : ' Si annulla da Cronologia.'}`,
       ...(result.changed === undefined ? {} : undoOf(result)),
     };
   }
@@ -480,7 +480,7 @@ export async function assignF24(
   if (result.status === 'assigned') {
     return {
       ok: true,
-      text: 'F24 assegnato alla rata. Si annulla da Notifiche.',
+      text: 'F24 assegnato alla rata. Si annulla da Cronologia.',
       ...undoOf(result),
     };
   }

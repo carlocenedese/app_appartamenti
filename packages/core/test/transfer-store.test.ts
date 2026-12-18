@@ -856,7 +856,7 @@ describe('a repayment recorded by hand takes its statement transfer (#43)', () =
     // As after any run undone whole, the next one links it again.
     expect(await run(store, 'r2')).toMatchObject({ completed: 1 });
 
-    // Cancelled from «Notifiche»: unlinked, never deleted; the movement is to confirm.
+    // Cancelled from «Cronologia»: unlinked, never deleted; the movement is to confirm.
     expect(await cancelAutomaticTransfer(store, 'tr-m-1', 'p1', clock, ids('k'))).toEqual({
       status: 'cancelled',
       operationId: 'k-1',
@@ -917,13 +917,13 @@ describe('a repayment recorded by hand takes its statement transfer (#43)', () =
       source: 'auto',
     });
     expect(all.find((t) => t.id === 'tr-o')).toMatchObject({ deleted: true });
-    // Gone: «Annulla» of the run in «Notifiche» skips it.
+    // Gone: «Annulla» of the run in «Cronologia» skips it.
     expect(await cancelAutomaticTransfer(store, 'tr-o', 'p1', clock, ids('k'))).toEqual({
       status: 'refused',
       reason: 'unknown-transfer',
     });
 
-    // M3: «Annulla» of the run from «Notifiche» unlinks the repayment and brings the double back.
+    // M3: «Annulla» of the run from «Cronologia» unlinks the repayment and brings the double back.
     expect(await cancelAutomaticTransfer(store, 'tr-m-1', 'p1', clock, ids('n'))).toMatchObject({
       status: 'cancelled',
     });
@@ -994,7 +994,7 @@ describe('a repayment by hand stays removable after Robin linked it (#43, I1)', 
     ]);
   });
 
-  it('unlinked from «Notifiche»: its undo deletes it too', async () => {
+  it('unlinked from «Cronologia»: its undo deletes it too', async () => {
     store = await storeWith();
     await repay();
     await put(store, 'transaction', [tx('o', 'acc-app-b', '2026-03-05', -30000, APT_A)]);

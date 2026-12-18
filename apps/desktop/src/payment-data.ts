@@ -173,7 +173,7 @@ async function outcome(
     const result = await write;
     return result.status === 'refused'
       ? { ok: false, text: REFUSED[result.reason ?? ''] ?? AGAIN }
-      : { ok: true, text: `${done} Si annulla da Notifiche.`, ...undoOf(result) };
+      : { ok: true, text: `${done} Si annulla da Cronologia.`, ...undoOf(result) };
   } catch (error) {
     if (error instanceof ClosedPeriodError) {
       return { ok: false, text: closedPeriodText(error.periodLabels) };

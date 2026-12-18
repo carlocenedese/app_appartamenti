@@ -185,7 +185,7 @@ export async function importStatementFile(
     if (result.status === 'already-imported') {
       // A new account for a file already imported: nothing is written.
       if (newAccount !== undefined) return no('Questo estratto era già stato importato.');
-      // Only a newer bank profile can be left to write: not an import, which Notifiche undoes.
+      // Only a newer bank profile can be left to write: not an import, which Cronologia undoes.
       Object.assign(meta, { kind: 'bank-profile.save', summary: 'Profilo della banca salvato' });
       return 'Questo estratto era già stato importato.';
     }
@@ -213,7 +213,7 @@ export async function importStatementFile(
       : copy === 'file-exists'
         ? ' In Riservato_proprietari c’è già un file con il suo nome: lì non è stato copiato.'
         : ' Il file non è stato copiato in Riservato_proprietari: salvalo tu.';
-  return { ...outcome, text: `${outcome.text}${kept} Si annulla da Notifiche.` };
+  return { ...outcome, text: `${outcome.text}${kept} Si annulla da Cronologia.` };
 }
 
 /** How many imported movements would get their payer or payee from the description (R492). */
@@ -221,7 +221,7 @@ export async function namesToFill(store: SettlementIo['store']): Promise<number>
   return (await counterpartiesToFill(store, BANK_PROFILE)).length;
 }
 
-/** Reads the payer or payee of those movements, in one operation that Notifiche can undo. */
+/** Reads the payer or payee of those movements, in one operation that Cronologia can undo. */
 export async function fillNames(io: SettlementIo): Promise<ActionOutcome> {
   return undoable(io, async (wrote, started) => {
     const { filled, skipped } = await fillCounterparties(
@@ -238,7 +238,7 @@ export async function fillNames(io: SettlementIo): Promise<ActionOutcome> {
     const done =
       filled === 0
         ? 'Nessun nome da leggere.'
-        : `Robin ha letto il nome in ${count(filled, 'movimento', 'movimenti')}: Annulla in Notifiche.`;
+        : `Robin ha letto il nome in ${count(filled, 'movimento', 'movimenti')}: Annulla in Cronologia.`;
     return skipped === 0
       ? done
       : `${done} ${count(skipped, 'movimento resta', 'movimenti restano')} senza nome: ${skipped === 1 ? 'è' : 'sono'} in un periodo di conguaglio chiuso.`;

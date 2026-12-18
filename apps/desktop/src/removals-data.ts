@@ -22,7 +22,7 @@ export async function removeItem(
 ): Promise<ActionOutcome> {
   const result = await removeRecord(io.store, { kind, id }, io.profileId, io.clock, io.newId);
   if (result.status === 'removed') {
-    return { ok: true, text: `${DONE[kind]} Si annulla da Notifiche.` };
+    return { ok: true, text: `${DONE[kind]} Si annulla da Cronologia.` };
   }
   switch (result.reason) {
     case 'inconsistent-store':

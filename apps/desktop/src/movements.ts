@@ -477,7 +477,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         input.onConfirmBill(row).then(
           (result) => {
             if (result.status === 'done') {
-              told(input.toast, `Abbinato a ${p.what}. Si annulla da Notifiche.`, result.undo);
+              told(input.toast, `Abbinato a ${p.what}. Si annulla da Cronologia.`, result.undo);
               input.onDone();
             } else {
               match.disabled = false;
@@ -751,7 +751,7 @@ function openExpense(
   const remember = p.canRemember
     ? checkRow(
         'spesa-ricorda',
-        `Ricorda questa controparte: le altre ${incoming ? 'entrate' : 'uscite'} uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Annullando da Notifiche questa classificazione, tornano da classificare anche quelle.${
+        `Ricorda questa controparte: le altre ${incoming ? 'entrate' : 'uscite'} uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Annullando da Cronologia questa classificazione, tornano da classificare anche quelle.${
           // A rule may already be there (one cancelled, or several in conflict): a different one
           // is closed by the new one, which then starts on this movement.
           p.reason === 'rule-conflict' || p.reason === 'undone'
@@ -865,8 +865,8 @@ function openExpense(
           told(
             input.toast,
             result.remembered === true
-              ? 'Movimento classificato e controparte ricordata. Si annulla da Notifiche.'
-              : 'Movimento classificato. Si annulla da Notifiche.',
+              ? 'Movimento classificato e controparte ricordata. Si annulla da Cronologia.'
+              : 'Movimento classificato. Si annulla da Cronologia.',
             result.undo,
           );
           input.onDone();
@@ -906,7 +906,7 @@ function openTenantPayment(
   const intro = el(
     'p',
     'list-detail',
-    'Registra tutto il movimento come pagamento a un inquilino di questo appartamento. Non si ricorda: si conferma ogni volta. Va nel registro delle modifiche: si annulla da Notifiche.',
+    'Registra tutto il movimento come pagamento a un inquilino di questo appartamento. Non si ricorda: si conferma ogni volta. Va nel registro delle modifiche: si annulla da Cronologia.',
   );
   const back = el('button', 'btn btn-small btn-secondary', 'È una spesa');
   back.type = 'button';
@@ -1055,8 +1055,8 @@ function openTenantPayment(
           told(
             input.toast,
             result.settlement === undefined
-              ? 'Pagamento all’inquilino registrato. Si annulla da Notifiche.'
-              : `Pagamento all’inquilino registrato. ${settlementMessage(result.settlement)} Si annulla da Notifiche.`,
+              ? 'Pagamento all’inquilino registrato. Si annulla da Cronologia.'
+              : `Pagamento all’inquilino registrato. ${settlementMessage(result.settlement)} Si annulla da Cronologia.`,
             result.undo,
           );
           input.onDone();
@@ -1200,7 +1200,7 @@ function openTransfer(
     const warning = el(
       'p',
       'giro-warning',
-      `Attenzione: tra questi due conti ${there} dello stesso importo (${days}). Se ${which} questo stesso giroconto, annullala da Notifiche prima di confermarlo come restituzione, oppure confermalo come «Altro» senza «Ricorda questi due conti»: altrimenti conterebbe due volte.`,
+      `Attenzione: tra questi due conti ${there} dello stesso importo (${days}). Se ${which} questo stesso giroconto, annullala da Cronologia prima di confermarlo come restituzione, oppure confermalo come «Altro» senza «Ricorda questi due conti»: altrimenti conterebbe due volte.`,
     );
     warning.id = 'giro-avviso';
     warning.setAttribute('role', 'note');
@@ -1215,7 +1215,7 @@ function openTransfer(
   const rememberLabel = el(
     'label',
     '',
-    'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello; se poi cambi lo scopo di uno di loro da Notifiche, i prossimi prendono quello nuovo.',
+    'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello; se poi cambi lo scopo di uno di loro da Cronologia, i prossimi prendono quello nuovo.',
   );
   rememberLabel.htmlFor = remember.id;
   const rememberRow = el('div', 'check-row');
@@ -1261,7 +1261,7 @@ function openTransfer(
       .then(
         (result) => {
           if (result.status === 'done') {
-            told(input.toast, 'Giroconto confermato. Si annulla da Notifiche.', result.undo);
+            told(input.toast, 'Giroconto confermato. Si annulla da Cronologia.', result.undo);
             input.onDone();
           } else again(refusal(result.reason));
         },
@@ -1488,7 +1488,7 @@ async function openMonths(
 
 /**
  * An excluded movement opened from Cerca (R518, answer 30, review I4): its day, amount, who or
- * what and the reason; «Riporta in Da rivedere» takes the exclusion back, as Notifiche does.
+ * what and the reason; «Riporta in Da rivedere» takes the exclusion back, as Cronologia does.
  */
 export function excludedCard(
   view: ExcludedMovement,

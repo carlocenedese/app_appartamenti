@@ -239,7 +239,7 @@ describe('movements data', () => {
     expect(after !== 'refused' && after.some((r) => r.transactionId === 'tx-in')).toBe(false);
   });
 
-  it('a confirmed income is taken back from «Notifiche»: the transfer is to confirm again', async () => {
+  it('a confirmed income is taken back from «Cronologia»: the transfer is to confirm again', async () => {
     const rows = await loadMovements(io());
     if (rows === 'refused') throw new Error('refused');
     const row = rows.find((r) => r.transactionId === 'tx-in');
@@ -402,13 +402,13 @@ describe('movements data', () => {
   it('says in one sentence what the reconciliation wrote alone', () => {
     expect(reconcileMessage({ matched: 0, paid: 0, other: 0 })).toBeUndefined();
     expect(reconcileMessage({ matched: 0, paid: 1, other: 0 })).toBe(
-      'Robin ha registrato un affitto da solo: lo trovi in Notifiche.',
+      'Robin ha registrato un affitto da solo: lo trovi in Cronologia.',
     );
     expect(reconcileMessage({ matched: 2, paid: 1, other: 3 })).toBe(
-      'Robin ha abbinato 2 addebiti, registrato un affitto e riconosciuto 3 altri movimenti da solo: li trovi in Notifiche.',
+      'Robin ha abbinato 2 addebiti, registrato un affitto e riconosciuto 3 altri movimenti da solo: li trovi in Cronologia.',
     );
     expect(reconcileMessage({ matched: 0, paid: 0, other: 2 })).toBe(
-      'Robin ha riconosciuto 2 movimenti da solo: li trovi in Notifiche.',
+      'Robin ha riconosciuto 2 movimenti da solo: li trovi in Cronologia.',
     );
     expect(reconcileMessage('refused')).toBe(
       'Robin non ha potuto riconciliare i movimenti: guarda lo stato della cartella.',
@@ -619,7 +619,7 @@ describe('a transfer between two accounts of the group (plan 47)', () => {
     });
   });
 
-  it('a confirmation is taken back from «Notifiche»: the transfer is to confirm again', async () => {
+  it('a confirmation is taken back from «Cronologia»: the transfer is to confirm again', async () => {
     await confirmGiro(io(), await giro(), { purpose: 'saldo', rememberPair: true });
     const [op] = (await recentOperations(store)).filter((o) => o.undoable);
     expect(op?.summary).toBe('Confermato un giroconto.');
@@ -866,7 +866,7 @@ describe('an outgoing to classify (plan 48)', () => {
     expect((await loadAll(store, 'movementRule', MovementRuleSchema)).records).toEqual([]);
   });
 
-  it('a counterparty remembered: the next one is classified alone, and that is undone from «Notifiche»', async () => {
+  it('a counterparty remembered: the next one is classified alone, and that is undone from «Cronologia»', async () => {
     await debit('tx-firm', '2026-11-13', -12000, FIRM);
     expect(
       await confirmExpense(io(), await expense('tx-firm'), {
@@ -893,7 +893,7 @@ describe('an outgoing to classify (plan 48)', () => {
     expect(await undoAutomatic(store, run.id, who())).toBe('refused-run');
   });
 
-  it('a confirmation is taken back from «Notifiche»: the row and no rule, as before', async () => {
+  it('a confirmation is taken back from «Cronologia»: the row and no rule, as before', async () => {
     await debit('tx-firm', '2026-11-13', -12000, FIRM);
     await confirmExpense(io(), await expense('tx-firm'), {
       kind: 'utenze',
@@ -1003,7 +1003,7 @@ describe('an outgoing to classify (plan 48)', () => {
     const said = await undoAutomatic(store, confirmed.id, who());
     expect(said).toBe('refused-class');
     expect(undoText(said)).toBe(
-      'Non si può annullare: un’uscita che Robin aveva classificato con la regola ricordata qui è stata cambiata dopo (per esempio con «Cambia appartamento»). Annulla prima quella modifica da Notifiche, poi riprova.',
+      'Non si può annullare: un’uscita che Robin aveva classificato con la regola ricordata qui è stata cambiata dopo (per esempio con «Cambia appartamento»). Annulla prima quella modifica da Cronologia, poi riprova.',
     );
   });
 
@@ -1088,7 +1088,7 @@ describe('an outgoing to classify (plan 48)', () => {
       ]);
     });
 
-    it('writes one negative payment, and Notifiche takes it back', async () => {
+    it('writes one negative payment, and Cronologia takes it back', async () => {
       await debit('tx-firm', '2026-11-13', -12000, FIRM);
       const row = await expense('tx-firm');
       expect(await confirmTenantPayment(io(), row, { tenantId: 't-9', kind: 'caparra' })).toEqual({

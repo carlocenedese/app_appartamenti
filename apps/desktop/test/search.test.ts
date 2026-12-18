@@ -225,7 +225,7 @@ describe('Movimenti and File (plan 85)', () => {
     expect(found[0]?.detail).toMatch(/ · escluso: Doppione$/);
     const id = tx?.transactionId ?? '';
     expect(found[0]?.href).toBe(`#/movimenti/${encodeURIComponent(id)}`);
-    // There: its day, amount, who and why, and «Riporta in Da rivedere», the undo of Notifiche.
+    // There: its day, amount, who and why, and «Riporta in Da rivedere», the undo of Cronologia.
     const view = await excludedMovement({ store }, id);
     const [op] = await recentOperations(store, 1);
     expect(view).toMatchObject({

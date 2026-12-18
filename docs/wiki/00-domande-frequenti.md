@@ -44,11 +44,11 @@ No. Se il bonifico è tra gli stessi conti, nello stesso verso, dello stesso imp
 
 ### Come annullo qualcosa che ho fatto per errore?
 
-Subito dopo l'azione premi «Annulla» nel messaggio in basso. Più tardi apri «Notifiche», premi «⋯» a destra della riga giusta e scegli «Annulla»: vale anche per ciò che Robin ha fatto da solo. Robin non cancella mai niente dal disco. Vedi [Annullare e riparare](13-annullare-e-riparare.md).
+Subito dopo l'azione premi «Annulla» nel messaggio in basso. Più tardi apri «Cronologia», premi «⋯» a destra della riga giusta e scegli «Annulla»: vale anche per ciò che Robin ha fatto da solo. Robin non cancella mai niente dal disco. Vedi [Annullare e riparare](13-annullare-e-riparare.md).
 
 ### Perché Robin rifiuta di annullare?
 
-Il motivo è scritto sotto il titolo «Registro delle modifiche». Di solito altri dati dipendono da quello che vuoi togliere (annulla prima quelli, dal più recente), oppure il periodo di conguaglio è chiuso e va prima riaperto. Vedi [Annullare e riparare](13-annullare-e-riparare.md).
+Il motivo è scritto sotto il titolo «Cronologia». Di solito altri dati dipendono da quello che vuoi togliere (annulla prima quelli, dal più recente), oppure il periodo di conguaglio è chiuso e va prima riaperto. Vedi [Annullare e riparare](13-annullare-e-riparare.md).
 
 ### Robin dice «Sola lettura»: cosa devo fare?
 
@@ -96,7 +96,7 @@ Metti i modelli Word nella cartella `Modelli` con «Importa modelli». Poi, nell
 
 ### Posso registrare la caparra a mano?
 
-Sì, se non passa dal conto: premi «Registra un pagamento», in «Cosa» scegli «Caparra», poi l'inquilino. Robin propone la data di oggi e la «Caparra attesa». Si registra una volta sola per inquilino e si annulla da Notifiche. Vedi [Riconciliazione](06-riconciliazione.md).
+Sì, se non passa dal conto: premi «Registra un pagamento», in «Cosa» scegli «Caparra», poi l'inquilino. Robin propone la data di oggi e la «Caparra attesa». Si registra una volta sola per inquilino e si annulla da Cronologia. Vedi [Riconciliazione](06-riconciliazione.md).
 
 ### Il contratto è scaduto: ne posso fare uno nuovo con un'altra durata?
 

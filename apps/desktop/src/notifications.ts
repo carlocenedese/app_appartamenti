@@ -1,5 +1,5 @@
 /**
- * «Notifiche» (plan 31, asked by user1 on 30 November 2026; not drawn in Figma yet): what Robin
+ * «Cronologia» (plan 31, asked by user1 on 30 November 2026; not drawn in Figma yet): what Robin
  * did by itself and the latest changes of the group, from the journal, by day, filtered by
  * apartment and by who (R560). The «⋯» of a row undoes it, or selects it to undo several together
  * after a check of what they need (R560): a bill registered by itself (its PDF goes back to
@@ -52,6 +52,7 @@ import type { Toast, ToastAction } from './toast';
 import { withInfo } from './info-tip';
 import { el } from './view-util';
 import { rowMenu } from './row-menu';
+import { CATEGORIES } from './bills';
 
 /** The kinds of the operations of what the core registered by itself. */
 const AUTO = new Set(['bill.register-auto', 'instalment.register-auto']);
@@ -281,13 +282,58 @@ export interface RecentOperation {
    * closing counted; the closing, for its line.
    */
   locked?: { apartmentId: string; apartmentName: string; label: string };
+  /** R562: the class of the icon of its row (`operationIcon`); the clock when absent. */
+  icon?: string;
+}
+
+/**
+ * R562: the icon of a row by the first word of its kind, only icons the app already has. The runs
+ * of the reconciliation go with the movements whatever they write; the settlement periods
+ * changed in «Modifica» with the apartment.
+ */
+const ICON_OF_KIND: ReadonlyMap<string, string> = new Map([
+  ['income.reconcile', 'icon-transfers'],
+  ['outgoing.reconcile', 'icon-transfers'],
+  ['period.change', 'icon-apartments'],
+]);
+const ICON_OF_PREFIX: ReadonlyMap<string, string> = new Map([
+  ...['bill', 'instalment'].map((p) => [p, 'bill-other'] as const),
+  ['condo', 'bill-condominium'],
+  ...['payment', 'rent', 'income', 'outgoing', 'deposit', 'payable', 'recovery'].map(
+    (p) => [p, 'icon-deadlines'] as const,
+  ),
+  ...['transfer', 'statement', 'match', 'movement', 'transaction'].map(
+    (p) => [p, 'icon-transfers'] as const,
+  ),
+  ...['tax', 'imu', 'f24'].map((p) => [p, 'icon-taxes'] as const),
+  ...['apartment', 'tenant', 'contract', 'tenancy', 'account', 'module', 'supply'].map(
+    (p) => [p, 'icon-apartments'] as const,
+  ),
+  ...['settings', 'profile', 'profiles', 'bank-profile', 'consumption', 'legal-rate', 'users'].map(
+    (p) => [p, 'icon-settings'] as const,
+  ),
+  ['period', 'icon-check'],
+]);
+
+/** The icon of an operation; a bill or an instalment has the one of its kind when it says it. */
+export function operationIcon(kind: string, changes: readonly { after?: unknown }[]): string {
+  const icon = ICON_OF_KIND.get(kind) ?? ICON_OF_PREFIX.get(kind.split('.')[0] ?? '');
+  if (icon !== 'bill-other') return icon ?? 'icon-history';
+  for (const change of changes) {
+    const after = change.after as { category?: unknown; kind?: unknown } | undefined;
+    const category = after?.category ?? after?.kind;
+    if (typeof category === 'string' && Object.hasOwn(CATEGORIES, category)) {
+      return `bill-${CATEGORIES[category as keyof typeof CATEGORIES][1]}`;
+    }
+  }
+  return icon;
 }
 
 /** The operations «Mostra altre» adds each time. */
 export const OPERATIONS_STEP = 100;
 
 /**
- * The filters of «Registro delle modifiche» (R560): `apartment` '' all, '-' none, else its id;
+ * The filters of «Cronologia» (R560): `apartment` '' all, '-' none, else its id;
  * `who` '' all, 'auto' what Robin did by itself, else a profile.
  */
 export interface LogFilter {
@@ -384,6 +430,7 @@ export async function recentOperations(
     const locked = lockFor(operation);
     return {
       ...(locked === undefined ? {} : { locked }),
+      icon: operationIcon(operation.kind, operation.changes),
       id: operation.id,
       at: operation.at,
       who: users.find((user) => user.id === operation.profileId)?.name ?? "Un'altra persona",
@@ -1040,6 +1087,8 @@ export async function changeTransferPurpose(
 
 export interface NotificationsInput {
   operations: readonly RecentOperation[];
+  /** R562: the day of the computer, `YYYY-MM-DD`, for «Oggi» and «Ieri». */
+  today: string;
   /** Resolves when done; the page is drawn again by the caller. */
   onUndo: (operationId: string) => Promise<UndoAutomaticResult>;
   /** «Cambia lo scopo» of a confirmed transfer; absent: not offered (no folder, no profile). */
@@ -1054,8 +1103,13 @@ export interface NotificationsInput {
   conguaglioHref?: (apartmentId: string, label: string) => string;
   /** R560: the filter the operations were read with; `NO_FILTER` when absent. */
   filter?: LogFilter;
-  /** Reads the page again with another filter; absent: no filters drawn. */
-  onFilter?: (filter: LogFilter) => void;
+  /**
+   * Reads the page again with another filter; absent: no filters drawn. `inPanel`: chosen in the
+   * panel of «Filtra» (R562), which the caller draws open again.
+   */
+  onFilter?: (filter: LogFilter, inPanel?: boolean) => void;
+  /** R562: the panel of «Filtra» drawn open, after a choice made in it. */
+  filtersOpen?: boolean;
   /** The apartments of the group and its people, for the filters. */
   choices?: {
     apartments: readonly { id: string; name: string }[];
@@ -1088,7 +1142,7 @@ const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number
     'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
   'undone-exclusion': 'Annullato: il movimento non è più escluso e torna in Da rivedere.',
   'refused-class':
-    'Non si può annullare: un’uscita che Robin aveva classificato con la regola ricordata qui è stata cambiata dopo (per esempio con «Cambia appartamento»). Annulla prima quella modifica da Notifiche, poi riprova.',
+    'Non si può annullare: un’uscita che Robin aveva classificato con la regola ricordata qui è stata cambiata dopo (per esempio con «Cambia appartamento»). Annulla prima quella modifica da Cronologia, poi riprova.',
   'refused-class-change':
     'Non si può annullare: è già stato annullato, o l’uscita o la regola ricordata qui sono cambiate dopo. Una regola tolta va prima rimessa da qui.',
   'refused-class-payable':
@@ -1132,7 +1186,7 @@ const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number
   'refused-tenant-payment':
     'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso (prima va riaperto), o la cartella va controllata.',
   'refused-deposit-marked':
-    'La caparra ha già segnato il conguaglio alla chiusura: annulla prima in Notifiche la chiusura e quello che è venuto dopo, poi la restituzione.',
+    'La caparra ha già segnato il conguaglio alla chiusura: annulla prima in Cronologia la chiusura e quello che è venuto dopo, poi la restituzione.',
   'undone-period-close': 'Annullato: il conguaglio è di nuovo provvisorio.',
   'undone-period-close-mark':
     'Annullato: il conguaglio è di nuovo provvisorio; il saldo segnato con la caparra è tolto.',
@@ -1143,9 +1197,9 @@ const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number
   'refused-period-later':
     'Non si può annullare: dopo è stata fatta un’altra operazione su questo conguaglio. Annulla prima quella, dalla più recente.',
   'refused-closing-changed':
-    'Non si può annullare: i dati del periodo sono cambiati dopo la chiusura. Annulla prima in Notifiche le modifiche fatte dopo, dalla più recente, oppure riapri il conguaglio con «Riapri il conguaglio».',
+    'Non si può annullare: i dati del periodo sono cambiati dopo la chiusura. Annulla prima in Cronologia le modifiche fatte dopo, dalla più recente, oppure riapri il conguaglio con «Riapri il conguaglio».',
   'refused-closing-changed-deposit':
-    'Non si può annullare: i dati del periodo sono cambiati dopo la chiusura. Annulla prima in Notifiche le modifiche fatte dopo, dalla più recente.',
+    'Non si può annullare: i dati del periodo sono cambiati dopo la chiusura. Annulla prima in Cronologia le modifiche fatte dopo, dalla più recente.',
   'refused-reopen-changed':
     'Non si può annullare: i dati del periodo sono cambiati dopo la riapertura, e per questo non si richiude da qui. Annulla prima le modifiche fatte dopo, oppure chiudi di nuovo il conguaglio con «Chiudi il conguaglio».',
   'refused-closing-unknown':
@@ -1167,7 +1221,7 @@ const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number
   'refused-payment':
     'Non si può annullare: è già stato annullato, i pagamenti o il loro movimento sono stati cambiati o rimborsati dopo (annulla prima quelle righe), l’inquilino non ha più una presenza, il periodo è chiuso, o la cartella va controllata.',
   'refused-giro':
-    'Non si può annullare: Robin gli ha collegato poi l’altro movimento, o è cambiato dopo. Lo scopo si cambia qui con «Cambia lo scopo»; se non hai cambiato lo scopo, l’altro movimento si scollega dalla riga «Riconciliati i giroconti».',
+    'Non si può annullare: Robin gli ha collegato poi l’altro movimento, o è cambiato dopo. Lo scopo si cambia qui con «Cambia lo scopo…» nel «⋯» della riga; se non hai cambiato lo scopo, l’altro movimento si scollega dalla riga «Riconciliati i giroconti».',
   'refused-already': 'Non si può annullare: è già stato annullato.',
   'refused-closed':
     'Non si può annullare: cambierebbe un periodo di conguaglio chiuso. Prima va riaperto in «Conguaglio».',
@@ -1196,7 +1250,7 @@ const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number
 
 /**
  * «Annulla» in the message of an action (R518, answer 26): its operations, newest first, with the
- * undo of Notifiche; it stops at the first refusal. What to say, and whether something changed.
+ * undo of Cronologia; it stops at the first refusal. What to say, and whether something changed.
  */
 export async function undoAll(
   undo: (id: string) => Promise<UndoAutomaticResult>,
@@ -1216,7 +1270,7 @@ export async function undoAll(
   return { text: undoText(said), wrote };
 }
 
-/** What an undo says, in Notifiche and wherever else it is asked (R518). */
+/** What an undo says, in Cronologia and wherever else it is asked (R518). */
 export function undoText(result: UndoAutomaticResult): string {
   const many = /^undone-class-rule-(\d+)$/.exec(result)?.[1];
   if (many === undefined) return UNDO_TEXT[result as keyof typeof UNDO_TEXT];
@@ -1227,7 +1281,7 @@ export function undoText(result: UndoAutomaticResult): string {
   }`;
 }
 
-/** Whether Notifiche can undo `ids` now: their newest, the first «Annulla» takes back (R518 I1). */
+/** Whether Cronologia can undo `ids` now: their newest, the first «Annulla» takes back (R518 I1). */
 export async function canUndo(store: Store, ids: readonly string[]): Promise<boolean> {
   const newest = ids.at(-1);
   if (newest === undefined) return false;
@@ -1237,7 +1291,7 @@ export async function canUndo(store: Store, ids: readonly string[]): Promise<boo
 
 /**
  * R518 (answer 26; review I1, M5, M11): the message of an operation just made. It offers
- * «Annulla» only when Notifiche can undo it now, and then always says «Si annulla da Notifiche»
+ * «Annulla» only when Cronologia can undo it now, and then always says «Si annulla da Cronologia»
  * too (five seconds are short for a keyboard). «Annulla» gives the focus to `focus` (the button
  * goes away), undoes newest first and says how it went.
  */
@@ -1267,7 +1321,7 @@ export function undoToast(input: {
     void canUndo(input.store, ids).then(
       (ok) =>
         ok
-          ? show(text.includes('Notifiche') ? text : `${text} Si annulla anche da Notifiche.`, {
+          ? show(text.includes('Cronologia') ? text : `${text} Si annulla anche da Cronologia.`, {
               label: 'Annulla',
               ariaLabel: 'Annulla l’operazione appena fatta',
               run: run(ids),
@@ -1285,11 +1339,6 @@ export const screenDates = (text: string): string =>
     (_m, y: string, mo: string, d: string) => `${d}/${mo}/${y}`,
   );
 
-/**
- * The days opened or closed by hand, while the app is open: the page is drawn again after a
- * «Carico il registro…» (an undo, «Mostra altre»), so its old drawing is gone by then.
- */
-const dayOpen = new Map<string, boolean>();
 /** An undo under way: the page is drawn again after it, its «⋯» off until it ends. */
 let undoing: Promise<unknown> | undefined;
 
@@ -1300,7 +1349,7 @@ const quoted = (texts: readonly string[]): string => {
 };
 
 /**
- * R560: the filters of the history, below its title. A group of more than three choices besides
+ * R560: the filters of the history, in the panel of «Filtra» since R562. A group of more than three choices besides
  * «Tutti» is a list to choose from, the others pills as the states of «Scadenze e pagamenti».
  */
 function logFilters(
@@ -1372,25 +1421,164 @@ function logFilters(
   return bar;
 }
 
+/** The name of each active part of `filter`, with the filter without it (R562). */
+function activeFilters(
+  filter: LogFilter,
+  choices: NonNullable<NotificationsInput['choices']>,
+): [string, LogFilter][] {
+  const active: [string, LogFilter][] = [];
+  if (filter.apartment !== '') {
+    active.push([
+      filter.apartment === '-'
+        ? 'Senza appartamento'
+        : (choices.apartments.find((a) => a.id === filter.apartment)?.name ?? 'Un appartamento'),
+      { ...filter, apartment: '' },
+    ]);
+  }
+  if (filter.who !== '') {
+    active.push([
+      filter.who === 'auto'
+        ? 'Robin'
+        : (choices.people.find((p) => p.id === filter.who)?.name ?? "Un'altra persona"),
+      { ...filter, who: '' },
+    ]);
+  }
+  if (filter.order === 'old') active.push(['Più vecchie prima', { ...filter, order: 'new' }]);
+  return active;
+}
+
+/**
+ * R562: «Filtra» beside the title and its panel under it, with the filters of R560. A choice
+ * applies at once; the panel closes on Esc, on a press outside it and on «Chiudi».
+ */
+function filterMenu(
+  filter: LogFilter,
+  onFilter: (filter: LogFilter, inPanel?: boolean) => void,
+  choices: NonNullable<NotificationsInput['choices']>,
+  open: boolean,
+): HTMLElement {
+  const host = el('span', 'log-filter-menu');
+  const count = activeFilters(filter, choices).length;
+  const button = el(
+    'button',
+    'btn btn-small btn-secondary log-filter-open',
+    count === 0 ? 'Filtra' : `Filtra (${String(count)})`,
+  );
+  button.type = 'button';
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.setAttribute('aria-expanded', 'false');
+  const panel = el('div', 'log-filter-panel');
+  panel.id = 'log-filter-panel';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', 'Filtri');
+  panel.hidden = true;
+  // A press on its empty part keeps the focus in it, for Esc and for the focus leaving it.
+  panel.tabIndex = -1;
+  button.setAttribute('aria-controls', panel.id);
+  const close = el('button', 'btn-link log-filter-close', 'Chiudi');
+  close.type = 'button';
+  panel.append(
+    logFilters(filter, (next) => onFilter(next, true), choices),
+    close,
+  );
+  const outside = (event: Event): void => {
+    // Drawn again meanwhile: this panel is gone.
+    if (!host.isConnected) document.removeEventListener('mousedown', outside, true);
+    else if (!host.contains(event.target as Node | null)) hide(false);
+  };
+  const hide = (focus: boolean): void => {
+    panel.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('mousedown', outside, true);
+    if (focus) button.focus();
+  };
+  const show = (focus: boolean): void => {
+    panel.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    document.addEventListener('mousedown', outside, true);
+    if (focus) panel.querySelector<HTMLElement>('button, select')?.focus();
+  };
+  // WebKit does not focus a pressed button: without this the control in the open panel loses
+  // the focus to nothing, the panel closes on that, and the click opens it again.
+  button.addEventListener('mousedown', (event) => event.preventDefault());
+  button.addEventListener('click', () => {
+    if (panel.hidden) show(true);
+    else hide(true);
+  });
+  close.addEventListener('click', () => hide(true));
+  host.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !panel.hidden) hide(true);
+  });
+  // Tab out of it closes it (review of R562).
+  host.addEventListener('focusout', (event) => {
+    if (!panel.hidden && !host.contains(event.relatedTarget as Node | null)) hide(false);
+  });
+  host.append(button, panel);
+  if (open) show(false);
+  return host;
+}
+
+/** R562: the active filters under the title, each with its «×». */
+function filterChips(
+  filter: LogFilter,
+  onFilter: (filter: LogFilter) => void,
+  choices: NonNullable<NotificationsInput['choices']>,
+): HTMLElement | undefined {
+  const active = activeFilters(filter, choices);
+  if (active.length === 0) return undefined;
+  const bar = el('div', 'log-chips');
+  for (const [name, without] of active) {
+    const chip = el('span', 'log-chip', name);
+    const remove = el('button', 'log-chip-remove', '×');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `Togli il filtro: ${name}`);
+    remove.addEventListener('click', () => onFilter(without));
+    chip.append(remove);
+    bar.append(chip);
+  }
+  return bar;
+}
+
+const DAY_MS = 86_400_000;
+/** «Oggi», «Ieri», else «martedì 16 dicembre», with the year when not the one of `today`. */
+export function dayName(day: string, today: string): string {
+  const utc = (iso: string): number => {
+    const [y = 0, m = 1, d = 1] = iso.split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  const at = utc(day);
+  const now = utc(today);
+  if (at === now) return 'Oggi';
+  if (now - at === DAY_MS) return 'Ieri';
+  return new Intl.DateTimeFormat('it-IT', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
+    timeZone: 'UTC',
+  }).format(at);
+}
+
 export function renderNotifications(outlet: HTMLElement, input: NotificationsInput): void {
   const head = el('header', 'page-head');
   const text = el('div', 'page-head-text');
   text.append(
-    withInfo(el('h1', '', 'Notifiche'), 'notifiche-info', [
+    withInfo(el('h1', '', 'Cronologia'), 'cronologia-info', [
       'Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, per giorno.',
     ]),
   );
   head.append(text);
 
   const section = el('section', 'home-todo log-history');
-  const title = el('h2', 'log-title');
-  const clock = el('span', 'icon icon-history');
-  clock.setAttribute('aria-hidden', 'true');
-  title.append(clock, 'Registro delle modifiche');
-  const top = el('div', 'log-head');
-  top.append(title);
-  section.append(top);
   const filter = input.filter ?? NO_FILTER;
+  const { onFilter } = input;
+  const choices = input.choices ?? { apartments: [], people: [] };
+  const filters =
+    onFilter === undefined
+      ? undefined
+      : filterMenu(filter, onFilter, choices, input.filtersOpen === true);
+  if (filters !== undefined) head.append(filters);
+  const chips = onFilter === undefined ? undefined : filterChips(filter, onFilter, choices);
   // R560: each row that can be undone has its «⋯» (Annulla, Seleziona); «Seleziona» shows a box
   // on each of them, and the chosen ones are undone together.
   const chosen = new Set<string>();
@@ -1519,6 +1707,9 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
     section.classList.toggle('is-selecting', on);
     undoChosen.hidden = !on;
     done.hidden = !on;
+    // R562: «Annulla» and «Fine» take the place of «Filtra».
+    if (filters !== undefined) filters.hidden = on;
+    if (chips !== undefined) chips.hidden = on;
     for (const menu of section.querySelectorAll<HTMLElement>('.row-menu')) menu.hidden = on;
     if (!on) {
       chosen.clear();
@@ -1528,12 +1719,9 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
     }
     count();
   };
-  // A «⋯» the keyboard can reach: not inside a closed day.
-  const shown = (menu: HTMLElement | undefined): boolean =>
-    menu !== undefined && menu.closest('details')?.open !== false;
   done.addEventListener('click', () => {
     selecting(false);
-    (shown(startedFrom) ? startedFrom : menus().find(shown))?.focus();
+    (startedFrom ?? menus()[0])?.focus();
   });
   const undo = (picked: readonly string[], back: () => HTMLElement | undefined): void => {
     // Newest first by time, then id, whatever the order shown; `undoAll` takes them oldest first.
@@ -1581,13 +1769,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       });
   };
   undoChosen.addEventListener('click', () => undo([...chosen], () => undoChosen));
-  const { onFilter } = input;
-  const filters =
-    onFilter === undefined
-      ? undefined
-      : logFilters(filter, onFilter, input.choices ?? { apartments: [], people: [] });
   if (input.operations.length === 0) {
-    if (filters !== undefined) section.append(filters);
     section.append(
       el(
         'p',
@@ -1598,7 +1780,6 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       ),
     );
   } else {
-    if (filters !== undefined) section.append(filters);
     // Review I3: the line of each closed period whose «Annulla» is off, once.
     const seen = new Set<string>();
     for (const op of input.operations) {
@@ -1616,32 +1797,17 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         ),
       );
     }
-    // By day of the computer, in the order of the operations (17 Dec 2026); the weekday in lower
-    // case, capitalised by the style sheet.
+    // By day of the computer, in the order of the operations (17 Dec 2026); a plain heading each
+    // (R562).
     const days = new Map<string, HTMLUListElement>();
     for (const op of input.operations) {
-      const day = localTime(op.at).slice(0, 10);
+      const [d, m, y] = localTime(op.at).slice(0, 10).split('/');
+      const day = `${String(y)}-${String(m)}-${String(d)}`;
       let list = days.get(day);
       if (list === undefined) {
         list = el('ul', 'list');
         days.set(day, list);
-        const box = el('details', 'log-day');
-        box.dataset.day = day;
-        box.open = dayOpen.get(day) ?? days.size === 1;
-        box.addEventListener('toggle', () => dayOpen.set(day, box.open));
-        const summary = el('summary');
-        const weekday = new Intl.DateTimeFormat('it-IT', { weekday: 'long' }).format(
-          new Date(op.at),
-        );
-        const mark = el('span', 'icon icon-chevron-down');
-        mark.setAttribute('aria-hidden', 'true');
-        summary.append(
-          el('h3', 'log-day-date', `${weekday} ${day}`),
-          el('span', 'log-day-count'),
-          mark,
-        );
-        box.append(summary, list);
-        section.append(box);
+        section.append(el('h2', 'log-day', dayName(day, input.today)), list);
       }
       const row = el('li', 'list-row log-row');
       const body = el('span', 'list-text');
@@ -1655,12 +1821,15 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
             .join(' · '),
         ),
       );
-      row.append(body);
-      let menu: HTMLElement | undefined;
+      const mark = el('span', `icon log-icon ${op.icon ?? 'icon-history'}`);
+      mark.setAttribute('aria-hidden', 'true');
+      row.append(mark, body);
+      const name = screenDates(op.summary);
+      const items: [string, (opener: HTMLElement) => void][] = [];
       if (op.undoable) {
         const box = el('input', 'log-check');
         box.type = 'checkbox';
-        box.setAttribute('aria-label', `Scegli: ${screenDates(op.summary)}`);
+        box.setAttribute('aria-label', `Scegli: ${name}`);
         if (op.locked === undefined) {
           box.addEventListener('click', () => {
             if (box.checked) chosen.add(op.id);
@@ -1669,7 +1838,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
           });
           boxes.set(op.id, box);
           row.prepend(box);
-          menu = rowMenu(screenDates(op.summary), [
+          items.push(
             ['Annulla', (button) => undo([op.id], () => button)],
             [
               'Seleziona',
@@ -1683,7 +1852,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
                 changed();
               },
             ],
-          ]);
+          );
         } else {
           // Held by a closed period: reachable and described by its line, never ticked.
           const off = lockedButton(box, op.locked.label, op.locked.apartmentId);
@@ -1694,9 +1863,11 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       const { onPurpose } = input;
       if (op.transfer !== undefined && onPurpose !== undefined) {
         const { id, purpose } = op.transfer;
+        // R562: under the row, shown from its «⋯».
         const box = el('span', 'log-purpose');
+        box.hidden = true;
         const choice = el('select', 'field-input select-small');
-        choice.setAttribute('aria-label', `Scopo: ${screenDates(op.summary)}`);
+        choice.setAttribute('aria-label', `Scopo: ${name}`);
         for (const [value, label] of PURPOSES) {
           const option = el('option', '', label);
           option.value = value;
@@ -1705,10 +1876,9 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         choice.value = purpose;
         const change = el('button', 'btn btn-small btn-secondary', 'Cambia lo scopo');
         change.type = 'button';
-        change.setAttribute('aria-label', `Cambia lo scopo: ${screenDates(op.summary)}`);
+        change.setAttribute('aria-label', `Cambia lo scopo: ${name}`);
         const problem = el('span', 'field-error');
         problem.setAttribute('role', 'alert');
-        body.append(problem);
         change.addEventListener('click', () => {
           change.disabled = true;
           problem.textContent = '';
@@ -1729,23 +1899,33 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
             },
           );
         });
-        box.append(choice, change);
-        row.append(box);
+        let opener: HTMLElement | undefined;
+        box.addEventListener('keydown', (event) => {
+          if (event.key !== 'Escape') return;
+          box.hidden = true;
+          opener?.focus();
+        });
+        box.append(choice, change, problem);
+        body.append(box);
+        items.push([
+          'Cambia lo scopo…',
+          (button) => {
+            opener = button;
+            box.hidden = !box.hidden;
+            if (!box.hidden) choice.focus();
+          },
+        ]);
       }
+      const menu = items.length === 0 ? undefined : rowMenu(name, items);
       // At the right end of the row.
       if (menu !== undefined) row.append(menu);
       list.append(row);
     }
-    for (const box of section.querySelectorAll('details.log-day')) {
-      const n = box.querySelectorAll('li').length;
-      const counter = box.querySelector('.log-day-count');
-      if (counter !== null) counter.textContent = n === 1 ? '1 modifica' : `${String(n)} modifiche`;
-    }
     if (input.operations.some((o) => o.undoable)) {
       const actions = el('span', 'log-actions');
       actions.append(undoChosen, done);
-      top.append(actions);
-      top.after(problem, warnings);
+      head.append(actions);
+      section.prepend(problem, warnings);
       selecting(false);
       // Drawn again while an undo is under way: not a second one at the same time.
       const pending = undoing;
@@ -1767,5 +1947,5 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
     }
   }
 
-  outlet.replaceChildren(head, section);
+  outlet.replaceChildren(head, ...(chips === undefined ? [] : [chips]), section);
 }

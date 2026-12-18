@@ -36,9 +36,9 @@ Cosa succede dopo: se la caparra copre tutto, il messaggio dice «Conguaglio 202
 
 Se chi esce ha un credito, Robin segna fino a quanto hai bonificato davvero. Quello che resta, per esempio una trattenuta che hai scritto solo nel prospetto, lo segni tu con «Segna un saldo»: dopo la restituzione l'inquilino torna nell'elenco con quello che resta.
 
-Se il periodo di uscita non è ancora chiuso, il messaggio dice «Il saldo del conguaglio si segna da solo quando chiudi il periodo.»: il saldo si scrive alla chiusura, e il messaggio della chiusura aggiunge «Il saldo di … è segnato con la caparra.». Dopo una chiusura così, per annullare la restituzione si annullano prima, in Notifiche, la chiusura e quello che è venuto dopo, dalla più recente: la chiusura toglie anche il saldo segnato con la caparra. Se dopo la chiusura sono cambiati i dati del periodo, l'annullo della chiusura è rifiutato finché non annulli prima quelle modifiche (con la caparra «Riapri il conguaglio» non libera la restituzione). Finché non lo fai, Robin dice «La caparra ha già segnato il conguaglio alla chiusura: annulla prima in Notifiche la chiusura e quello che è venuto dopo, poi la restituzione.»
+Se il periodo di uscita non è ancora chiuso, il messaggio dice «Il saldo del conguaglio si segna da solo quando chiudi il periodo.»: il saldo si scrive alla chiusura, e il messaggio della chiusura aggiunge «Il saldo di … è segnato con la caparra.». Dopo una chiusura così, per annullare la restituzione si annullano prima, in Cronologia, la chiusura e quello che è venuto dopo, dalla più recente: la chiusura toglie anche il saldo segnato con la caparra. Se dopo la chiusura sono cambiati i dati del periodo, l'annullo della chiusura è rifiutato finché non annulli prima quelle modifiche (con la caparra «Riapri il conguaglio» non libera la restituzione). Finché non lo fai, Robin dice «La caparra ha già segnato il conguaglio alla chiusura: annulla prima in Cronologia la chiusura e quello che è venuto dopo, poi la restituzione.»
 
-Un solo «Annulla» vale finché sul conguaglio chiuso non fai altro. Se dopo la restituzione hai premuto «Riapri il conguaglio», hai chiuso di nuovo, segnato «inviato» o controllato il forfait o l'affitto di quel periodo, la restituzione non si annulla subito da Notifiche (Robin dice che altri dati dipendono da quel pagamento): prima annulli, sempre in Notifiche, quelle operazioni, dalla più recente, e poi la restituzione.
+Un solo «Annulla» vale finché sul conguaglio chiuso non fai altro. Se dopo la restituzione hai premuto «Riapri il conguaglio», hai chiuso di nuovo, segnato «inviato» o controllato il forfait o l'affitto di quel periodo, la restituzione non si annulla subito da Cronologia (Robin dice che altri dati dipendono da quel pagamento): prima annulli, sempre in Cronologia, quelle operazioni, dalla più recente, e poi la restituzione.
 
 Se il periodo di uscita è stato riaperto quando registri la restituzione, il messaggio non dice nulla del saldo: si scrive da solo alla chiusura successiva, come sopra.
 
@@ -50,7 +50,7 @@ Quando serve: tieni tutta la caparra e non c'è nessun bonifico da fare.
 2. Controlla la «Data» (oggi, non dopo oggi).
 3. Premi «Registra».
 
-Cosa succede dopo: il messaggio dice «Caparra registrata come restituita a € 0,00.», con il conguaglio segnato per la parte che la caparra copre, come sopra. Si annulla da «Notifiche», e un solo «Annulla» toglie la restituzione e il saldo segnato. Nella pagina degli Inquilini la caparra risulta «trattenuta».
+Cosa succede dopo: il messaggio dice «Caparra registrata come restituita a € 0,00.», con il conguaglio segnato per la parte che la caparra copre, come sopra. Si annulla da «Cronologia», e un solo «Annulla» toglie la restituzione e il saldo segnato. Nella pagina degli Inquilini la caparra risulta «trattenuta».
 
 Il prospetto non si può calcolare in alcuni casi, e Robin dice perché:
 

@@ -450,7 +450,7 @@ describe('«Tasse e stime» (plan 49)', () => {
         'Informazioni su Stima di inizio anno: IMU, 2026',
       ),
     ).toBe(
-      'Quanto pensi di pagare nell’anno per questa voce, appartamento per appartamento: Robin lo confronta con quanto hai pagato e quanto è ancora previsto. Per confrontare la voce serve la stima di ogni appartamento; zero è una stima. Va nel registro delle modifiche: si annulla da Notifiche.',
+      'Quanto pensi di pagare nell’anno per questa voce, appartamento per appartamento: Robin lo confronta con quanto hai pagato e quanto è ancora previsto. Per confrontare la voce serve la stima di ogni appartamento; zero è una stima. Va nel registro delle modifiche: si annulla da Cronologia.',
     );
     expect(document.activeElement).toBe(outlet.querySelector('[role=dialog] h2'));
     // The estimate each apartment has.
@@ -541,7 +541,7 @@ describe('«Tasse e stime» (plan 49)', () => {
         'Informazioni su Conferma la differenza: Imposta di registro e proroghe, 2026',
       ),
     ).toBe(
-      'Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Notifiche.',
+      'Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Cronologia.',
     );
     submit();
     expect(act.confirm).not.toHaveBeenCalled();
@@ -568,7 +568,7 @@ describe('«Tasse e stime» (plan 49)', () => {
         'Informazioni su Cambia la nota: TARI, 2026',
       ),
     ).toBe(
-      'La nota resta con la conferma della differenza. Va nel registro delle modifiche: si annulla da Notifiche.',
+      'La nota resta con la conferma della differenza. Va nel registro delle modifiche: si annulla da Cronologia.',
     );
     expect(outlet.querySelector<HTMLInputElement>('#conferma-nota')?.value).toBe(
       'Arrotondamento della TARI',
@@ -826,7 +826,7 @@ describe('«Tasse e stime» (plan 49)', () => {
           'Informazioni su Cambia appartamento all’F24 del 16/06/2026, € 300,00',
         ),
       ).toBe(
-        'Robin lo dice qui sotto prima di scrivere. Va nel registro delle modifiche: si annulla da Notifiche.',
+        'Robin lo dice qui sotto prima di scrivere. Va nel registro delle modifiche: si annulla da Cronologia.',
       );
       const choice = outlet.querySelector<HTMLSelectElement>('#f24-appartamento');
       // The apartment it is of is no choice; the others of every taxpayer are.

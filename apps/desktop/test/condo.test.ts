@@ -101,7 +101,7 @@ describe('the writes', () => {
     const { io, view } = await trial();
     expect(await addCondoRate(io, rate())).toEqual({
       ok: true,
-      text: 'Rata aggiunta. Si annulla da Notifiche.',
+      text: 'Rata aggiunta. Si annulla da Cronologia.',
     });
     const v = await view('2027-28');
     expect(v.rates).toMatchObject([
@@ -351,6 +351,6 @@ describe('review I3: «Aggiungi rata» on a closed period (answer 7 of user1)', 
       io,
       rate({ esercizio: '2025-26', dueDate: '2025-10-10' as ISODate, extraordinary: true }),
     );
-    expect(added).toEqual({ ok: true, text: 'Rata aggiunta. Si annulla da Notifiche.' });
+    expect(added).toEqual({ ok: true, text: 'Rata aggiunta. Si annulla da Cronologia.' });
   });
 });

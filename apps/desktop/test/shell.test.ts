@@ -35,7 +35,7 @@ describe('routes', () => {
       { page: 'saldo-tra-conti' },
       { page: 'tasse' },
       { page: 'impostazioni' },
-      { page: 'notifiche' },
+      { page: 'cronologia' },
       { page: 'appartamento', apartmentId: 'a 2', tab: 'conguaglio' },
       // R518 (review I4): one excluded movement, opened from Cerca.
       { page: 'movimenti', movement: 'tx 1' },
@@ -49,6 +49,11 @@ describe('routes', () => {
     expect(routeHash({ page: 'appartamento', apartmentId: 'a 2', tab: 'storico' })).toBe(
       '#/appartamenti/a%202/storico',
     );
+  });
+
+  it('opens «Cronologia» also from its old address #/notifiche (R562)', () => {
+    expect(parseRoute('#/notifiche')).toEqual({ page: 'cronologia' });
+    expect(routeHash({ page: 'cronologia' })).toBe('#/cronologia');
   });
 
   it('opens an apartment on its first tab and anything unknown on the Home', () => {
@@ -107,7 +112,7 @@ describe('renderShell', () => {
       '#/home',
       '#/da-rivedere',
       '#/appartamenti',
-      '#/notifiche',
+      '#/cronologia',
       '#/scadenze',
       '#/saldo-tra-conti',
       '#/tasse',
@@ -125,6 +130,10 @@ describe('renderShell', () => {
     expect(note?.textContent).toBe('2');
     expect(note?.getAttribute('aria-label')).toBe('2 appartamenti');
     expect(note?.querySelector('.icon-home')).not.toBeNull();
+    // R562: «Cronologia», with the clock turning back.
+    const log = nav.querySelector('a[href="#/cronologia"]');
+    expect(log?.textContent).toBe('Cronologia');
+    expect(log?.querySelector('.icon')?.className).toBe('icon icon-history');
   });
 
   it('keeps «Guida» current on a page of the guide (R528)', () => {
@@ -189,8 +198,8 @@ describe('renderShell', () => {
     expect(chosen).toEqual(['a 2', null]);
   });
 
-  it('has no apartment to choose on Notifiche, the search stays (R560)', () => {
-    render({ page: 'notifiche' }, { onSearch: () => undefined });
+  it('has no apartment to choose on Cronologia, the search stays (R560)', () => {
+    render({ page: 'cronologia' }, { onSearch: () => undefined });
     expect(root.querySelector('.topbar select')).toBeNull();
     expect(root.querySelector('.topbar .select-pill')).toBeNull();
     expect(root.querySelector('.topbar .search-open')).not.toBeNull();

@@ -284,7 +284,7 @@ describe('«Segna pagata» on a bill (R547)', () => {
   const paid = vi.fn(() =>
     Promise.resolve({
       ok: true as const,
-      text: 'Bolletta segnata pagata a mano. Si annulla da Notifiche.',
+      text: 'Bolletta segnata pagata a mano. Si annulla da Cronologia.',
     }),
   );
 
@@ -332,7 +332,7 @@ describe('«Segna pagata» on a bill (R547)', () => {
     await flush();
     expect(paid).toHaveBeenCalledWith('b1', { date: '2026-11-18', note: 'In posta' });
     expect(actions.toast).toHaveBeenCalledWith(
-      'Bolletta segnata pagata a mano. Si annulla da Notifiche.',
+      'Bolletta segnata pagata a mano. Si annulla da Cronologia.',
     );
     expect(actions.reload).toHaveBeenCalled();
   });

@@ -128,13 +128,11 @@ body:has(.shell) {
   height: 20px;
   color: var(--testo-secondario);
 }
-.nav-item .icon-info {
-  width: 18px;
-  height: 18px;
-  color: inherit;
-}
 .icon-history {
   --icon: url('./assets/history.svg');
+}
+.icon-check {
+  --icon: url('./assets/check.svg');
 }
 .icon-chevron-down,
 .icon-chevron-right {
@@ -583,34 +581,92 @@ body:has(.shell) {
   outline: none;
 }
 
-/* «Cambia lo scopo» of a confirmed transfer in Notifiche: the choice beside its button. */
+/* «Cambia lo scopo» of a confirmed transfer in Cronologia: under its row, from its «⋯» (R562). */
 .log-purpose {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--spazio-8);
   align-items: center;
+  margin-top: var(--spazio-4);
+}
+.log-purpose[hidden] {
+  display: none;
 }
 
-/* The history of Notifiche (17 Dec 2026): its clock beside the title, one accordion a day. While
-   selecting (R560), «Annulla N modifiche» and «Fine» in words on the right, grey (user1: «Stile 2
-   grigio»), as in Foto of the Mac; otherwise each row has its «⋯». */
-.log-head {
-  display: flex;
-  align-items: center;
-  gap: var(--spazio-12);
-}
+/* Cronologia (R562): «Filtra» and its panel on the right of the title, the active filters as
+   chips under it, plain day headings, an icon by kind on each row. While selecting (R560),
+   «Annulla N modifiche» and «Fine» in words where «Filtra» was, grey (user1: «Stile 2 grigio»),
+   as in Foto of the Mac; otherwise each row has its «⋯». */
 .log-actions {
   display: flex;
   gap: var(--spazio-16);
-  margin-left: auto;
 }
-.shell .log-head .log-action {
+.shell .page-head .log-action {
   color: var(--testo-secondario);
   font-weight: normal;
   cursor: pointer;
 }
-.shell .log-head .log-action:disabled {
+.shell .page-head .log-action:disabled {
   opacity: 0.5;
   cursor: default;
+}
+.log-filter-menu {
+  position: relative;
+}
+.log-filter-menu[hidden] {
+  display: none;
+}
+.log-filter-panel {
+  position: absolute;
+  top: calc(100% + var(--spazio-4));
+  right: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+  width: max-content;
+  max-width: min(520px, 80vw);
+  padding: var(--spazio-16);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-medio);
+  background: var(--neutri-superficie);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+}
+.log-filter-panel[hidden] {
+  display: none;
+}
+.log-filter-close {
+  align-self: flex-end;
+}
+.log-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-8);
+}
+.log-chips[hidden] {
+  display: none;
+}
+.log-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spazio-4);
+  padding: 0 var(--spazio-4) 0 var(--spazio-12);
+  border: 1px solid var(--neutri-filo);
+  border-radius: 999px;
+  font-size: var(--tipo-piccolo);
+}
+.shell .log-chip-remove {
+  min-width: 28px;
+  min-height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--testo-secondario);
+  font: inherit;
+  cursor: pointer;
+}
+.shell .log-chip-remove:hover {
+  background: var(--neutri-incavo);
 }
 .log-problem:empty,
 .log-conflicts:empty {
@@ -621,12 +677,11 @@ body:has(.shell) {
   margin: 0;
   color: var(--testo-secondario);
 }
-/* R560: Appartamento, Chi and Ordine, below the title. */
+/* R560: Appartamento, Chi and Ordine, in the panel of «Filtra». */
 .log-filters {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--spazio-12) var(--spazio-24);
+  flex-direction: column;
+  gap: var(--spazio-12);
 }
 .log-filter {
   display: flex;
@@ -635,6 +690,7 @@ body:has(.shell) {
   gap: var(--spazio-8);
 }
 .log-filter > .muted {
+  min-width: 96px;
   font-size: var(--tipo-piccolo);
 }
 .log-check {
@@ -647,48 +703,17 @@ body:has(.shell) {
 .log-history:not(.is-selecting) .log-check {
   display: none;
 }
-.log-title {
-  display: flex;
-  align-items: center;
-  gap: var(--spazio-8);
-}
-.log-title .icon-history {
-  color: var(--testo-secondario);
-}
 .log-day {
-  border-bottom: 1px solid var(--neutri-filo);
-}
-.log-day summary {
-  display: flex;
-  align-items: center;
-  gap: var(--spazio-12);
-  list-style: none;
-  min-height: 44px;
-  padding: var(--spazio-8) 0;
+  margin: var(--spazio-12) 0 0;
+  font-size: var(--tipo-piccolo);
   font-weight: var(--peso-forte);
-  cursor: pointer;
-}
-.log-day summary::-webkit-details-marker {
-  display: none;
-}
-.log-day-date {
-  margin: 0;
-  font-size: inherit;
-  font-weight: inherit;
-}
-.log-day-date::first-letter {
-  text-transform: uppercase;
-}
-.log-day-count {
-  margin-left: auto;
-  font-weight: normal;
   color: var(--testo-secondario);
 }
-.log-day[open] .icon-chevron-down {
-  transform: rotate(180deg);
+.log-icon {
+  color: var(--testo-secondario);
 }
 
-/* «Mostra altre» of Notifiche. */
+/* «Mostra altre» of Cronologia. */
 .log-more {
   align-self: flex-start;
 }

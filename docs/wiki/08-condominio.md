@@ -53,7 +53,7 @@ Quando serve: l'amministratore ti ha mandato il piano delle rate dell'esercizio.
 
 Esempio: prima di tre rate dell'esercizio 2025-26, scadenza 10/10/2025, importo 150,00 €, quota della proprietà 18,00 €, conguaglio dell'anno prima 48,00 €. Robin calcola i mesi coperti dalla rata e si aspetta un addebito di 198,00 €.
 
-Cosa succede dopo: la rata compare nella tabella, e la scheda passa all'esercizio che hai scritto. Il messaggio dice «Rata aggiunta. Si annulla da Notifiche.» (vedi [Annullare e riparare](13-annullare-e-riparare.md)). Se la quota della proprietà o il numero di rate non sono uguali a quelli delle altre rate dell'esercizio, il messaggio lo dice: finché non lo sono, il conguaglio non si calcola.
+Cosa succede dopo: la rata compare nella tabella, e la scheda passa all'esercizio che hai scritto. Il messaggio dice «Rata aggiunta. Si annulla da Cronologia.» (vedi [Annullare e riparare](13-annullare-e-riparare.md)). Se la quota della proprietà o il numero di rate non sono uguali a quelli delle altre rate dell'esercizio, il messaggio lo dice: finché non lo sono, il conguaglio non si calcola.
 
 Se il pulsante «Aggiungi rata» non c'è, manca il mese in cui comincia l'esercizio del condominio: lo scrivi nei dati dell'appartamento, con «Modifica» (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)).
 

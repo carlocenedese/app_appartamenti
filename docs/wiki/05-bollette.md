@@ -34,7 +34,7 @@ Per aprire la cartella, nella scheda «Bollette» di un appartamento c'è il pul
 
 Cosa succede dopo, due casi:
 
-- La lettura passa tutti i controlli e i codici dell'appartamento tornano: Robin registra la bolletta da solo e sposta il PDF nella cartella `Bollette` dell'appartamento, in una sottocartella per tipo e anno di emissione, per esempio `Bollette/Gas/2026/`. Un messaggio dice «Robin ha registrato da solo una bolletta e spostato il PDF: le trovi in Notifiche.» Da lì si annulla (vedi sotto).
+- La lettura passa tutti i controlli e i codici dell'appartamento tornano: Robin registra la bolletta da solo e sposta il PDF nella cartella `Bollette` dell'appartamento, in una sottocartella per tipo e anno di emissione, per esempio `Bollette/Gas/2026/`. Un messaggio dice «Robin ha registrato da solo una bolletta e spostato il PDF: le trovi in Cronologia.» Da lì si annulla (vedi sotto).
 - Qualcosa non torna: la bolletta aspetta in «Da rivedere · Documenti» (vedi sotto).
 
 Lo stesso PDF messo due volte è riconosciuto e non si registra di nuovo. Un file il cui nome finisce con `_archivio` Robin non lo legge mai. Per far tornare i codici scrivi i codici POD e PDR dell'appartamento (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)).
@@ -52,7 +52,7 @@ Quando serve: Robin non è sicuro di quello che ha letto, e la voce aspetta la t
 Altre scelte:
 
 - «Salta per ora» passa al documento dopo, senza decidere. Quello che hai scritto resta lì.
-- «Non è una bolletta» mette da parte il documento («Documento messo da parte: non è una bolletta.»). Se ti sei sbagliato, lo riporti in «Da rivedere» con «Annulla» da Notifiche.
+- «Non è una bolletta» mette da parte il documento («Documento messo da parte: non è una bolletta.»). Se ti sei sbagliato, lo riporti in «Da rivedere» con «Annulla» da Cronologia.
 - Per un avviso TARI i dati non si cambiano: scegli solo l'appartamento e premi «Conferma l'avviso».
 
 Cosa succede dopo: un messaggio dice «Bolletta salvata in Appartamento A.» con «Annulla». Il PDF va nella cartella dell'archivio; se non si è potuto spostare, il messaggio dice «il PDF è rimasto in Da_smistare». Quando non resta niente, la pagina dice «Niente da rivedere». Se non trovi il PDF, Robin dice «Non trovo il PDF di questo documento in Da_smistare: forse è stato spostato o rinominato a mano.»
@@ -93,7 +93,7 @@ Quando serve: hai pagato una bolletta ma l'addebito non è nell'estratto conto (
 3. Se vuoi, scrivi una «Nota».
 4. Premi «Segna pagata».
 
-Cosa succede dopo: il messaggio è «Bolletta segnata pagata a mano. Si annulla da Notifiche.»; la riga è «Pagata», nella colonna dell'addebito c'è «Pagata a mano il» e la data, e la nota è sotto il nome. Una bolletta contata da un periodo chiuso non si segna.
+Cosa succede dopo: il messaggio è «Bolletta segnata pagata a mano. Si annulla da Cronologia.»; la riga è «Pagata», nella colonna dell'addebito c'è «Pagata a mano il» e la data, e la nota è sotto il nome. Una bolletta contata da un periodo chiuso non si segna.
 
 ## Aprire il PDF di una bolletta
 
@@ -130,7 +130,7 @@ Un avviso TARI per due appartamenti si mette nella `Da_smistare` di uno dei due.
 
 Quando serve: Robin ha registrato una bolletta sbagliata, o hai aggiunto per errore una bolletta a mano.
 
-1. Apri «Notifiche» nel menu a sinistra.
+1. Apri «Cronologia» nel menu a sinistra.
 2. Trova la riga della bolletta: premi «⋯» a destra della riga e scegli «Annulla». Subito dopo la registrazione puoi premere «Annulla» anche nel messaggio.
 
 Cosa succede dopo: per una bolletta letta da Robin il PDF torna in `Da_smistare` («Registrazione annullata: il PDF è tornato in Da_smistare.»). Se non torna da solo, il messaggio dice «spostalo tu». Per una bolletta scritta a mano le copie del PDF fatte da Robin restano nella cartella Bollette dell'appartamento: toglile tu se non servono. Se un pagamento è già collegato alla bolletta, Robin rifiuta. Se la bolletta conta in un periodo chiuso, prima riapri il periodo. Altri annulli sono in [Annullare e riparare](13-annullare-e-riparare.md).

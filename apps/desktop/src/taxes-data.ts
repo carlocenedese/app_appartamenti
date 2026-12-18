@@ -245,7 +245,7 @@ export interface EstimateChange {
 /**
  * «Salva» of the panel of a voce: the apartments given (the panel gives only the changed ones),
  * an emptied one taken away, in one operation of the core (`setTaxEstimates`, plan 84): all or
- * nothing, and one «Annulla» in Notifiche.
+ * nothing, and one «Annulla» in Cronologia.
  */
 export async function saveEstimates(
   io: SettlementIo,
@@ -286,8 +286,8 @@ export async function saveEstimates(
     ok: true,
     text:
       changed.length === 1
-        ? `Stima ${changed.every((c) => c.amount === undefined) ? 'tolta' : 'salvata'}. Si annulla da Notifiche.`
-        : `Stime cambiate: ${String(changed.length)}. Si annullano insieme da Notifiche.`,
+        ? `Stima ${changed.every((c) => c.amount === undefined) ? 'tolta' : 'salvata'}. Si annulla da Cronologia.`
+        : `Stime cambiate: ${String(changed.length)}. Si annullano insieme da Cronologia.`,
     ...undoOf(result),
   };
 }
@@ -366,7 +366,7 @@ export async function copyEstimates(
   const missing = input.apartments.filter((a) => !written.includes(a.id)).map((a) => a.name);
   return {
     ok: true,
-    text: `Copiate le stime del ${before} per ${list(copied)}: controllale. Si annullano da Notifiche.${
+    text: `Copiate le stime del ${before} per ${list(copied)}: controllale. Si annullano da Cronologia.${
       missing.length === 0 ? '' : ` Nel ${before} non c’erano stime per ${list(missing)}.`
     }`,
     ...undoOf(result),
@@ -394,12 +394,12 @@ export async function confirmDifference(
     if (change !== true)
       return {
         ok: true,
-        text: 'Differenza confermata. Si annulla da Notifiche.',
+        text: 'Differenza confermata. Si annulla da Cronologia.',
         ...undoOf(result),
       };
     return result.status === 'unchanged'
       ? { ok: true, text: 'La nota è già questa.' }
-      : { ok: true, text: 'Nota cambiata. Si annulla da Notifiche.', ...undoOf(result) };
+      : { ok: true, text: 'Nota cambiata. Si annulla da Cronologia.', ...undoOf(result) };
   }
   if (result.reason === 'not-confirmed') {
     return { ok: true, text: 'Questa differenza è cambiata: la pagina è aggiornata.' };
@@ -446,7 +446,7 @@ export async function assignTaxParts(
     io.newId,
   );
   if (result.status === 'assigned') {
-    return { ok: true, text: 'Uscita assegnata. Si annulla da Notifiche.', ...undoOf(result) };
+    return { ok: true, text: 'Uscita assegnata. Si annulla da Cronologia.', ...undoOf(result) };
   }
   if (result.status === 'unchanged') {
     return { ok: true, text: 'Questa uscita è già assegnata così.' };
@@ -485,7 +485,7 @@ const REASSIGN_REFUSALS: Record<F24Refusal, string> = {
   'inconsistent-store': BLOCKED,
   'unknown-f24': 'Questa uscita non è più un F24 confermato: la pagina è aggiornata.',
   'unknown-apartment': 'Questo appartamento non c’è più: la pagina è aggiornata.',
-  'imu-assigned': 'Questo F24 è su una rata dell’IMU: toglilo prima dalla rata (Notifiche).',
+  'imu-assigned': 'Questo F24 è su una rata dell’IMU: toglilo prima dalla rata (Cronologia).',
   'tax-assigned': 'Questo F24 è assegnato a una tassa: togli prima l’assegnazione in «Tasse».',
   'payable-linked': 'Questo F24 paga una voce di «Scadenze e pagamenti»: toglilo prima da lì.',
   'recovery-linked': 'Questo F24 è nel recupero dagli inquilini: annulla prima il recupero.',
@@ -532,7 +532,7 @@ export async function previewReassign(
   };
 }
 
-/** «Cambia» of the panel: the F24 goes to another apartment, in one operation Notifiche undoes. */
+/** «Cambia» of the panel: the F24 goes to another apartment, in one operation Cronologia undoes. */
 export async function reassignF24Debit(
   io: SettlementIo,
   input: { transactionId: string; apartmentId: string; names: Names },
@@ -549,7 +549,7 @@ export async function reassignF24Debit(
   if (result.status === 'unchanged') return { ok: true, text: `Questo F24 è già di ${name}.` };
   return {
     ok: true,
-    text: `F24 passato ${to(name)}. Si annulla da Notifiche.`,
+    text: `F24 passato ${to(name)}. Si annulla da Cronologia.`,
     ...undoOf(result),
   };
 }

@@ -151,7 +151,7 @@ function repayPanel(state: Ready, onClose: () => void): HTMLElement {
     intro:
       'Un giroconto letto da un estratto si conferma in Da rivedere: registrato anche qui conterebbe due volte.',
     about: [
-      'Per una restituzione che non passa da un estratto conto: dal conto di chi deve riduce subito il saldo. Va nel registro delle modifiche: si annulla da Notifiche.',
+      'Per una restituzione che non passa da un estratto conto: dal conto di chi deve riduce subito il saldo. Va nel registro delle modifiche: si annulla da Cronologia.',
     ],
     fields: [from.wrap, to.wrap, amount.wrap, on.wrap],
     submit: 'Registra restituzione',

@@ -420,7 +420,7 @@ describe('the balance of a folder and a repayment by hand (plan 46)', () => {
   it('a repayment from the account of who owes brings the pair to zero', async () => {
     expect(await recordRepayment(io, REPAY)).toEqual({
       ok: true,
-      text: 'Restituzione registrata. Si annulla da Notifiche.',
+      text: 'Restituzione registrata. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
     const [card] = (await loaded()).cards;
@@ -467,7 +467,7 @@ describe('the balance of a folder and a repayment by hand (plan 46)', () => {
     });
   });
 
-  it('a repayment written by mistake is taken back from «Notifiche»', async () => {
+  it('a repayment written by mistake is taken back from «Cronologia»', async () => {
     await recordRepayment(io, REPAY);
     const [op] = (await recentOperations(store)).filter((o) => o.undoable);
     expect(op?.summary).toBe(

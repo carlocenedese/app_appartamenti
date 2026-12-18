@@ -29,7 +29,7 @@ Quando serve: una scadenza che Robin non conosce, come il saldo della cedolare o
 
 Esempio: il saldo della cedolare di Appartamento A, 300,00 € entro il 30/06/2026, anno di riferimento 2026.
 
-Cosa succede dopo: la voce compare in «Da fare». La modifica va nel registro delle modifiche e si annulla da «Notifiche» (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
+Cosa succede dopo: la voce compare in «Da fare». La modifica va nel registro delle modifiche e si annulla da «Cronologia» (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
 
 ### Cosa fare su una riga
 
@@ -53,7 +53,7 @@ Quando serve: hai le rate dell'IMU di un appartamento per un anno, come le leggi
 5. Se conosci solo il totale, scrivi il «Totale dell’anno»: Robin non lo divide tra le rate (la «i» accanto al campo dice quando lo confronta con gli F24).
 6. Premi «Salva». Se un appartamento entra in un F24 la cui rata è già pagata, Robin lo dice prima, riga per riga: l'importo atteso passa da un valore a un altro, la rata può tornare «da riconciliare» e il saldo tra conti cambia. Per scrivere premi «Salva lo stesso»; se cambi un campo, Robin avvisa di nuovo.
 
-Cosa succede dopo: le rate compaiono tra le scadenze come «IMU · rata 1/2 2026». «Togli l’IMU dell’anno» la toglie. Si annulla da «Notifiche»; anche l'ingresso in un F24 con la rata già pagata, se l'F24 era sulla rata prima.
+Cosa succede dopo: le rate compaiono tra le scadenze come «IMU · rata 1/2 2026». «Togli l’IMU dell’anno» la toglie. Si annulla da «Cronologia»; anche l'ingresso in un F24 con la rata già pagata, se l'F24 era sulla rata prima.
 
 ### Assegnare l'F24 pagato a una rata
 
@@ -90,7 +90,7 @@ Quando serve: a inizio anno, per ogni voce.
 3. Per ogni appartamento scrivi quanto pensi di pagare nell'anno (anche 0,00: zero è una stima). Vuoto vuol dire nessuna stima. A volte i contratti propongono una cifra: la scrivi tu, se ti torna.
 4. Premi «Salva».
 
-Cosa succede dopo: la riga si ricalcola. Per confrontare una voce serve la stima di ogni appartamento. Si annulla da «Notifiche».
+Cosa succede dopo: la riga si ricalcola. Per confrontare una voce serve la stima di ogni appartamento. Si annulla da «Cronologia».
 
 ### Copiare le stime dell'anno prima
 
@@ -99,7 +99,7 @@ Quando serve: le stime sono simili a quelle dell'anno scorso.
 1. Sopra la tabella trovi il pulsante «Copia le stime del 2025» (l'anno prima di quello scelto). Compare solo se l'anno prima ha delle stime per gli appartamenti del contribuente. Se per l'anno in corso non c'è nessuna stima, il pulsante sta dentro un avviso che lo dice.
 2. Premilo. Se per qualche appartamento ci sono già delle stime, Robin lo dice e chiede conferma con «Copia e sostituisci».
 
-Cosa succede dopo: le stime dell'anno prima prendono il posto di quelle dell'anno. Una voce senza stima nell'anno prima resta com'è. Si annulla da «Notifiche».
+Cosa succede dopo: le stime dell'anno prima prendono il posto di quelle dell'anno. Una voce senza stima nell'anno prima resta com'è. Si annulla da «Cronologia».
 
 ### Una discrepanza
 
@@ -119,7 +119,7 @@ Quando serve: un addebito è stato riconosciuto come tassa, ma Robin non sa a qu
 4. Per ogni parte scegli la voce, l'anno della tassa e l'importo. Con «Aggiungi una parte» e «Togli l’ultima parte» cambi il numero delle parti: insieme devono fare l'importo dell'uscita.
 5. Premi «Salva».
 
-Cosa succede dopo: Robin conta ogni parte nel «Pagato finora» della sua voce e del suo anno. «Togli l’assegnazione» la toglie. Si annulla da «Notifiche».
+Cosa succede dopo: Robin conta ogni parte nel «Pagato finora» della sua voce e del suo anno. «Togli l’assegnazione» la toglie. Si annulla da «Cronologia».
 
 ### Un F24 confermato per l'appartamento sbagliato
 
@@ -130,7 +130,7 @@ Quando serve: hai confermato un F24 per Appartamento A, ma lo aveva pagato per A
 3. Leggi «Che cosa cambia»: Robin dice, prima di scrivere, come cambia il saldo tra conti tra i due appartamenti.
 4. Premi «Cambia».
 
-Cosa succede dopo: il messaggio è «F24 passato ad Appartamento B. Si annulla da Notifiche.» Se l'F24 è già su una rata IMU, è assegnato come tassa o paga una voce di «Scadenze e pagamenti», Robin non lo cambia e dice perché: prima togli quel collegamento.
+Cosa succede dopo: il messaggio è «F24 passato ad Appartamento B. Si annulla da Cronologia.» Se l'F24 è già su una rata IMU, è assegnato come tassa o paga una voce di «Scadenze e pagamenti», Robin non lo cambia e dice perché: prima togli quel collegamento.
 
 ### Un F24 pagato per sé
 

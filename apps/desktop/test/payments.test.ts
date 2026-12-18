@@ -34,7 +34,7 @@ const undoLatest = async (t: TrialFolder) => {
 };
 
 describe('the rents by hand on the folder (plan 66)', () => {
-  it('records one, says it, and takes it back from «Notifiche»', async () => {
+  it('records one, says it, and takes it back from «Cronologia»', async () => {
     const t = await openTrialFolder();
     const before = await count(t);
     const [payer] = (await read(t)).payers;
@@ -49,7 +49,7 @@ describe('the rents by hand on the folder (plan 66)', () => {
     };
     expect(await registerPayment(ioOf(t), FLAT, payment, today)).toEqual({
       ok: true,
-      text: 'Pagamento registrato. Si annulla da Notifiche.',
+      text: 'Pagamento registrato. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
     expect((await registerPayment(ioOf(t), FLAT, payment, today)).text).toContain('già registrato');
@@ -62,7 +62,7 @@ describe('the rents by hand on the folder (plan 66)', () => {
     expect(undoWrote('refused-payment')).toBe(false);
   });
 
-  it('R548: records a deposit by hand, once, read as paid in «Affitti» and «Inquilini»; undone from «Notifiche»', async () => {
+  it('R548: records a deposit by hand, once, read as paid in «Affitti» and «Inquilini»; undone from «Cronologia»', async () => {
     const t = await openTrialFolder();
     // Chiara M. comes in January: her deposit is expected, not paid.
     const chiara = (await read(t)).payers.find((p) => p.name === 'Chiara M.');
@@ -86,7 +86,7 @@ describe('the rents by hand on the folder (plan 66)', () => {
     };
     expect(await registerPayment(ioOf(t), FLAT, deposit, today)).toEqual({
       ok: true,
-      text: 'Caparra registrata. Si annulla da Notifiche.',
+      text: 'Caparra registrata. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
     expect(await status()).toEqual(['versata', 'versata']);
@@ -123,7 +123,7 @@ describe('the rents by hand on the folder (plan 66)', () => {
     expect([before, after?.due?.[m]]).toEqual([expect.any(Number), before]);
   });
 
-  it('corrects one with its reason in «Notifiche»; an older one waits for what came after', async () => {
+  it('corrects one with its reason in «Cronologia»; an older one waits for what came after', async () => {
     const t = await openTrialFolder();
     const { payers, payments } = await read(t);
     const [p] = payments;
@@ -143,7 +143,7 @@ describe('the rents by hand on the folder (plan 66)', () => {
     expect((await detachRent(ioOf(t), p, 'non suo')).text).toContain('cambiati');
     expect(await detachRent(ioOf(t), { ...p, month: other as YearMonth }, 'non suo')).toEqual({
       ok: true,
-      text: 'Pagamento tolto. Si annulla da Notifiche.',
+      text: 'Pagamento tolto. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
     const who = { profileId: t.userId, clock: t.clock, newId: t.newId };

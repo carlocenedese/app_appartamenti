@@ -168,7 +168,7 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
     expect(await recoveryLabel(t)).toBe('2026-27');
     s.move('2026-27, fino a marzo');
     s.click('Salva le modifiche');
-    await s.said('Persona uno: modifiche salvate. Si annullano da Notifiche.');
+    await s.said('Persona uno: modifiche salvate. Si annullano da Cronologia.');
     expect(await recoveryLabel(t)).toBe('2026-27, fino a marzo');
     expect(await operations(t)).toBe(before + 1);
   });
@@ -227,7 +227,7 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
     expect(await operations(t)).toBe(before);
     s.move('2026-27');
     s.click('Salva le modifiche');
-    await s.said('Persona due: modifiche salvate. Si annullano da Notifiche.');
+    await s.said('Persona due: modifiche salvate. Si annullano da Cronologia.');
     expect(await recoveryLabel(t)).toBe('2026-27');
     expect(await operations(t)).toBe(before + 1);
   });
@@ -275,7 +275,7 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
     expect(await operations(t)).toBe(before);
     s.move('2026-27');
     s.click('Aggiungi inquilino');
-    await s.said('Persona uno è in camera 1. Si annulla da Notifiche.');
+    await s.said('Persona uno è in camera 1. Si annulla da Cronologia.');
     expect(await recoveryLabel(t)).toBe('2026-27');
     expect(await operations(t)).toBe(before + 1);
   });
@@ -311,7 +311,7 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
     expect(await operations(t)).toBe(before);
     s.move('2026-27, fino a marzo');
     s.click('Aggiungi inquilino');
-    await s.said('Persona due è in camera 2. Si annulla da Notifiche.');
+    await s.said('Persona due è in camera 2. Si annulla da Cronologia.');
     expect(await recoveryLabel(t)).toBe('2026-27, fino a marzo');
     expect(await operations(t)).toBe(before + 1);
   });
@@ -364,7 +364,7 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
     expect(await operations(t)).toBe(before);
     s.move('2026-27');
     s.click('Registra il subentro');
-    await s.said('Subentro registrato. Si annulla da Notifiche.');
+    await s.said('Subentro registrato. Si annulla da Cronologia.');
     expect(await recoveryLabel(t)).toBe('2026-27');
     expect(await operations(t)).toBe(before + 1);
     // Review Minor 8: the months of a takeover stay do not change, so no box before the refusal.
@@ -402,7 +402,7 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
     s.type('nuovo-inquilino-affitto', '400');
     s.type('nuovo-inquilino-forfait', '0');
     s.click('Aggiungi inquilino');
-    await s.said('Persona due è in camera 2. Si annulla da Notifiche.');
+    await s.said('Persona due è in camera 2. Si annulla da Cronologia.');
     expect(s.outlet.querySelector('.period-change')?.childElementCount).toBe(0);
     expect(await recoveryLabel(t)).toBe('2026-27');
   });
@@ -468,7 +468,7 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
     expect(await operations(t)).toBe(before);
     s.move('2026-27, fino a marzo');
     s.click('Aggiungi contratto');
-    await s.said('Contratto aggiunto, con 1 inquilino che resta. Si annulla da Notifiche.');
+    await s.said('Contratto aggiunto, con 1 inquilino che resta. Si annulla da Cronologia.');
     expect(await recoveryLabel(t)).toBe('2026-27, fino a marzo');
     expect(await operations(t)).toBe(before + 1);
     const [last] = await recentOperations(t.store, 1);
@@ -518,7 +518,7 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
       'La chiusura di «2026-27» diventa «2026-27, fino a marzo»: stessi mesi.',
     );
     s.click('Aggiungi contratto');
-    await s.said('Contratto aggiunto, con 1 inquilino che resta. Si annulla da Notifiche.');
+    await s.said('Contratto aggiunto, con 1 inquilino che resta. Si annulla da Cronologia.');
   });
 
   it('a recovery of the renamed closing follows it, with no choice (review Important 1)', async () => {
@@ -534,7 +534,7 @@ describe('the stay panels settle what depends on the periods (R554)', () => {
     );
     expect(box?.querySelector('select')).toBeNull();
     s.click('Aggiungi contratto');
-    await s.said('Contratto aggiunto, con 1 inquilino che resta. Si annulla da Notifiche.');
+    await s.said('Contratto aggiunto, con 1 inquilino che resta. Si annulla da Cronologia.');
     expect(await recoveryLabel(t)).toBe('2026-27, fino a marzo');
   });
 });

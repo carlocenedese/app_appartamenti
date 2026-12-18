@@ -106,7 +106,7 @@ export function reconcileMessage(report: AutoReport | 'refused'): string | undef
   const total = report.matched + report.paid + report.other;
   const last = parts.pop() ?? '';
   const list = parts.length === 0 ? last : `${parts.join(', ')} e ${last}`;
-  return `Robin ha ${list} da solo: ${total === 1 ? 'lo trovi' : 'li trovi'} in Notifiche.`;
+  return `Robin ha ${list} da solo: ${total === 1 ? 'lo trovi' : 'li trovi'} in Cronologia.`;
 }
 
 /** A tenant an outgoing may have been paid to (plan 54). */
@@ -787,7 +787,7 @@ export interface ExcludedMovement {
   amount: Cents;
   apartment?: string;
   reason: ExcludeReason;
-  /** The exclusion in the journal: «Riporta in Da rivedere» is its undo, as in Notifiche. */
+  /** The exclusion in the journal: «Riporta in Da rivedere» is its undo, as in Cronologia. */
   operationId?: string;
 }
 

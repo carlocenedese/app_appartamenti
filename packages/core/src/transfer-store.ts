@@ -520,7 +520,7 @@ export async function recordManualTransfer(
     {
       profileId,
       kind: 'transfer.manual',
-      // Two repayments of «Notifiche» told apart (R-G18): never an IBAN, only names and labels.
+      // Two repayments of «Cronologia» told apart (R-G18): never an IBAN, only names and labels.
       summary: `Registrata una restituzione a mano di ${formatEuro(input.amount)} il ${input.date} da ${await accountName(store, from)} a ${await accountName(store, to)}.`,
       changes: [change],
     },

@@ -316,7 +316,7 @@ describe('loadTaxes', () => {
   };
   const A1 = { apartmentId: 'a1', apartment: 'Appartamento Uno' };
 
-  it('saves the estimate of each apartment given, zero too, and Notifiche takes it back', async () => {
+  it('saves the estimate of each apartment given, zero too, and Cronologia takes it back', async () => {
     expect(
       await saveEstimates(io(), {
         year: '2026',
@@ -325,7 +325,7 @@ describe('loadTaxes', () => {
       }),
     ).toEqual({
       ok: true,
-      text: 'Stima salvata. Si annulla da Notifiche.',
+      text: 'Stima salvata. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
     // Zero is an estimate: the voce is compared.
@@ -399,7 +399,7 @@ describe('loadTaxes', () => {
     expect(data.tables[0]?.rows.find((r) => r.voce === 'imu')?.source).toBeUndefined();
   });
 
-  it('takes an estimate away, once, and Notifiche brings it back (plan 63)', async () => {
+  it('takes an estimate away, once, and Cronologia brings it back (plan 63)', async () => {
     const write = (amount?: number) =>
       saveEstimates(io(), {
         year: '2026',
@@ -409,12 +409,12 @@ describe('loadTaxes', () => {
     await write(12000);
     expect(await write()).toEqual({
       ok: true,
-      text: 'Stima tolta. Si annulla da Notifiche.',
+      text: 'Stima tolta. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
     expect((await tari(0))?.estimates).toEqual({});
     expect(await write()).toEqual({ ok: false, text: 'Nessuna stima cambiata.' });
-    // One operation of the estimates (plan 84): its own words in Notifiche.
+    // One operation of the estimates (plan 84): its own words in Cronologia.
     const [last] = (await recentOperations(store)).filter((o) => o.undoable);
     expect(await undoAutomatic(store, last?.id ?? '', io())).toBe('undone-estimate');
     expect((await tari(0))?.estimates).toEqual({ a1: 12000 });
@@ -450,7 +450,7 @@ describe('loadTaxes', () => {
       }),
     ).toEqual({
       ok: true,
-      text: 'Stime cambiate: 2. Si annullano insieme da Notifiche.',
+      text: 'Stime cambiate: 2. Si annullano insieme da Cronologia.',
       undo: [expect.any(String)],
     });
     expect((await tari(0))?.estimates).toEqual({ a1: 7000, a3: 3000 });
@@ -482,7 +482,7 @@ describe('loadTaxes', () => {
     estimate('a2', '2025', 'tari', 4000);
     expect(await copyEstimates(io(), { year: '2026', apartments: flats })).toEqual({
       ok: true,
-      text: 'Copiate le stime del 2025 per Appartamento Uno: controllale. Si annullano da Notifiche. Nel 2025 non c’erano stime per Appartamento Tre.',
+      text: 'Copiate le stime del 2025 per Appartamento Uno: controllale. Si annullano da Cronologia. Nel 2025 non c’erano stime per Appartamento Tre.',
       undo: [expect.any(String)],
     });
     expect((await tari(0))?.estimates).toEqual({ a1: 9000 });
@@ -521,7 +521,7 @@ describe('loadTaxes', () => {
     });
     expect(await copyEstimates(io(), { year: '2026', apartments: flats, replace: true })).toEqual({
       ok: true,
-      text: 'Copiate le stime del 2025 per Appartamento Uno: controllale. Si annullano da Notifiche. Nel 2025 non c’erano stime per Appartamento Tre.',
+      text: 'Copiate le stime del 2025 per Appartamento Uno: controllale. Si annullano da Cronologia. Nel 2025 non c’erano stime per Appartamento Tre.',
       undo: [expect.any(String)],
     });
     expect((await tari(0))?.estimates).toEqual({ a1: 9000 });
@@ -591,7 +591,7 @@ describe('loadTaxes', () => {
       }),
     ).toEqual({
       ok: true,
-      text: 'Copiate le stime del 2025 per Appartamento Uno e Appartamento Tre: controllale. Si annullano da Notifiche.',
+      text: 'Copiate le stime del 2025 per Appartamento Uno e Appartamento Tre: controllale. Si annullano da Cronologia.',
       undo: [expect.any(String)],
     });
   });
@@ -607,7 +607,7 @@ describe('loadTaxes', () => {
     };
     expect(await confirmDifference(io(), input)).toEqual({
       ok: true,
-      text: 'Differenza confermata. Si annulla da Notifiche.',
+      text: 'Differenza confermata. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
     expect((await tari(0))?.state).toBe('confermata');
@@ -615,7 +615,7 @@ describe('loadTaxes', () => {
     const change = { ...input, note: 'Commissione della banca.', change: true };
     expect(await confirmDifference(io(), change)).toEqual({
       ok: true,
-      text: 'Nota cambiata. Si annulla da Notifiche.',
+      text: 'Nota cambiata. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
     expect(await tari(0)).toMatchObject({ state: 'confermata', note: 'Commissione della banca.' });
@@ -715,7 +715,7 @@ describe('loadTaxes', () => {
     });
     const ask = { transactionId: 't-f24', apartmentId: 'a2', names };
 
-    it('says what changes before, writes it once, and Notifiche takes it back', async () => {
+    it('says what changes before, writes it once, and Cronologia takes it back', async () => {
       expect(await previewReassign(io(), ask)).toEqual({
         ok: true,
         lines: [
@@ -727,7 +727,7 @@ describe('loadTaxes', () => {
       const done = await reassignF24Debit(io(), ask);
       expect(done).toEqual({
         ok: true,
-        text: 'F24 passato ad Appartamento Due. Si annulla da Notifiche.',
+        text: 'F24 passato ad Appartamento Due. Si annulla da Cronologia.',
         undo: [expect.any(String)],
       });
       // Back to the payer: the debt goes, and the rate may take it.
@@ -768,7 +768,7 @@ describe('loadTaxes', () => {
       });
       expect(await reassignF24Debit(io(), ask)).toEqual({
         ok: false,
-        text: 'Questo F24 è su una rata dell’IMU: toglilo prima dalla rata (Notifiche).',
+        text: 'Questo F24 è su una rata dell’IMU: toglilo prima dalla rata (Cronologia).',
       });
     });
 

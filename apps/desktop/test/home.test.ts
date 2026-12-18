@@ -163,7 +163,7 @@ describe('renderHome', () => {
     expect(text('.page-error h2')).toBe('Qualcosa non ha funzionato');
   });
 
-  it('has no history of the operations: it is in Notifiche alone (17 Dec 2026)', () => {
+  it('has no history of the operations: it is in Cronologia alone (17 Dec 2026)', () => {
     render({ kind: 'ready', model: model() });
     expect(outlet.querySelector('.home-recent')).toBeNull();
     expect(outlet.textContent).not.toContain('Operazioni recenti');

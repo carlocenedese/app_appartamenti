@@ -1,4 +1,4 @@
-/** The «⋯» of a row, shared by «Scadenze e pagamenti» and «Notifiche» (R560). */
+/** The «⋯» of a row, shared by «Scadenze e pagamenti» and «Cronologia» (R560). */
 import { el } from './view-util';
 
 /**

@@ -326,5 +326,5 @@ export async function recordRepayment(
   if (result.status === 'refused') return { ok: false, text: REFUSALS[result.reason] };
   return result.status === 'unchanged'
     ? { ok: false, text: 'Questa restituzione c’è già.' }
-    : { ok: true, text: 'Restituzione registrata. Si annulla da Notifiche.', ...undoOf(result) };
+    : { ok: true, text: 'Restituzione registrata. Si annulla da Cronologia.', ...undoOf(result) };
 }

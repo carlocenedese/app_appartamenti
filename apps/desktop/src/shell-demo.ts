@@ -548,7 +548,7 @@ function clockOf(onDisk: boolean): { today: string; hour: number } {
 }
 
 /**
- * The updates panel inside the app, in `box` (Impostazioni, 01d; not in Notifiche since 16 Dec
+ * The updates panel inside the app, in `box` (Impostazioni, 01d; not in Cronologia since 16 Dec
  * 2026). It shows the answer of the check at start, so an offer is there to install (R524), and
  * asks again after a failed check.
  */
@@ -622,7 +622,7 @@ export async function showShellDemo(
   let updateVersion: string | undefined;
   const showToast = createToaster(toastHost);
   // R518 (answer 26): the message of an operation just made offers «Annulla» for it, with the
-  // undo of Notifiche (`undoToast`); only with a folder and a user, where Notifiche can undo.
+  // undo of Cronologia (`undoToast`); only with a folder and a user, where Cronologia can undo.
   let undoInToast: Toast | undefined;
   const toast: Toast = (text, ids) => {
     if (undoInToast === undefined) showToast(text);
@@ -676,12 +676,13 @@ export async function showShellDemo(
           summary: 'Registrata bolletta Elettra Energia 2026-10-01–2026-10-31',
           automatic: true,
           undoable: true,
+          icon: 'bill-electricity',
         },
       ].filter((o) => passes(filter, o)),
     );
-  // The people of the group, for the filter of Notifiche (R560): a folder only.
+  // The people of the group, for the filter of Cronologia (R560): a folder only.
   let people = (): Promise<{ id: string; name: string }[]> => Promise.resolve([]);
-  // What an undo of the chosen rows of Notifiche would run into (R560): a folder only.
+  // What an undo of the chosen rows of Cronologia would run into (R560): a folder only.
   let checkSelection: NotificationsInput['onCheck'];
   let undo: (id: string) => Promise<UndoAutomaticResult> = () => Promise.resolve('refused');
   // «Cambia lo scopo» of a confirmed transfer (R-G9): a folder and a profile only.
@@ -793,7 +794,7 @@ export async function showShellDemo(
     if (userId !== undefined) {
       const who = { profileId: userId, clock, newId };
       undo = (id) => notes.undoAutomatic(store, id, who);
-      // Newest first, as Notifiche asks; it stops at the first refusal and says it.
+      // Newest first, as Cronologia asks; it stops at the first refusal and says it.
       undoInToast = notes.undoToast({
         show: showToast,
         store,
@@ -1106,7 +1107,7 @@ export async function showShellDemo(
     }
     if (route.page === 'guida') {
       showGuide(outlet, 'slug' in route ? route.slug : undefined);
-    } else if (route.page === 'notifiche') {
+    } else if (route.page === 'cronologia') {
       showNotifications(outlet);
     } else if (route.page === 'impostazioni') {
       showSettings(outlet);
@@ -2848,7 +2849,6 @@ export async function showShellDemo(
   let logShown = OPERATIONS_STEP;
   // The filter of the history (R560): kept for the session.
   let logFilter: LogFilter = NO_FILTER;
-  // «Notifiche»: the journal, read each time the page is shown.
   // «Guida» (R528): the pages of docs/wiki, loaded the first time the guide is opened.
   const showGuide = (outlet: HTMLElement, slug: string | undefined): void => {
     outlet.replaceChildren(el('h1', '', 'Guida'), el('p', 'muted', 'Carico la guida…'));
@@ -2868,8 +2868,9 @@ export async function showShellDemo(
       },
     );
   };
+  // «Cronologia»: the journal, read each time the page is shown.
   const showNotifications = (outlet: HTMLElement): void => {
-    outlet.replaceChildren(el('h1', '', 'Notifiche'), el('p', 'muted', 'Carico il registro…'));
+    outlet.replaceChildren(el('h1', '', 'Cronologia'), el('p', 'muted', 'Carico il registro…'));
     const filterControls = (): Element[] => [
       ...outlet.querySelectorAll('.log-filters button, .log-filters select'),
     ];
@@ -2877,6 +2878,8 @@ export async function showShellDemo(
     let turn = 0;
     // The people last read: the «Chi» control keeps its choices when a reading fails.
     let knownPeople: { id: string; name: string }[] = [];
+    // R562: the next drawing follows a choice made in the panel of «Filtra»: drawn open again.
+    let filtersOpen = false;
     /** `from`: the first row added by «Mostra altre»; `control`: the filter just changed. */
     const show = (from?: number, control?: number): void => {
       const mine = (turn += 1);
@@ -2903,10 +2906,15 @@ export async function showShellDemo(
         .then(
           ({ list, users }) => {
             if (mine !== turn) return;
+            const open = filtersOpen;
+            filtersOpen = false;
             renderNotifications(outlet, {
               operations: list.slice(0, logShown),
+              today: now().today,
               filter: logFilter,
-              onFilter: (next) => {
+              filtersOpen: open,
+              onFilter: (next, inPanel) => {
+                filtersOpen = inPanel === true;
                 logFilter = next;
                 logShown = OPERATIONS_STEP;
                 show(undefined, filterControls().indexOf(document.activeElement as Element));
@@ -2939,9 +2947,13 @@ export async function showShellDemo(
               conguaglioHref: (apartmentId, label) =>
                 routeHash({ page: 'appartamento', apartmentId, tab: 'conguaglio', period: label }),
             });
-            // The page is drawn again: the keyboard stays on the filter it changed.
+            // The page is drawn again: the keyboard stays on the filter it changed; after the «×»
+            // of a chip, that is gone, on «Filtra» (R562).
             if (control !== undefined)
-              (filterControls()[control] as HTMLElement | undefined)?.focus();
+              (
+                (filterControls()[control] as HTMLElement | undefined) ??
+                outlet.querySelector<HTMLElement>('.log-filter-open')
+              )?.focus();
             if (from === undefined) return;
             // The keyboard goes on from the first row added.
             const row = outlet.querySelectorAll<HTMLElement>('.log-row')[from];
@@ -2951,6 +2963,7 @@ export async function showShellDemo(
           },
           () => {
             if (mine !== turn) return;
+            filtersOpen = false;
             const more = outlet.querySelector<HTMLButtonElement>('.log-more');
             if (from !== undefined && more !== null) {
               // The list stays as it was.
@@ -2961,7 +2974,7 @@ export async function showShellDemo(
               return;
             }
             outlet.replaceChildren(
-              el('h1', '', 'Notifiche'),
+              el('h1', '', 'Cronologia'),
               el('p', 'banner-error', 'Non è stato possibile leggere il registro delle modifiche.'),
             );
           },

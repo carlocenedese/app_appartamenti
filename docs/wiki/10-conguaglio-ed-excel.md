@@ -40,7 +40,7 @@ Robin guarda chi c'è nell'ultimo mese del vecchio contratto e nel primo del nuo
 
 Se tra i due contratti restano mesi senza contratto, stanno nel periodo unico; se l'annualità si divide, stanno nella parte prima (per esempio «fino a maggio» se il nuovo contratto comincia a giugno). Una parte di un solo mese si chiama, per esempio, «solo aprile».
 
-Una presenza, un contratto o un annullamento da Notifiche che cambierebbe i mesi di un periodo già chiuso, o con un recupero di spese, non si salva («Con questi mesi cambierebbe un periodo chiuso o con un recupero»). Da **Modifica** dell'appartamento, **Aggiungi inquilino**, **Modifica** di un inquilino, **Registra un subentro** e **Nuovo contratto**, però, il pannello ti fa scegliere il periodo nuovo del recupero, che si salva insieme alla modifica (vedi [Inquilini e contratti](03-inquilini-e-contratti.md)). Un periodo chiuso che si allunga si può cambiare dopo averlo riaperto. Se il periodo chiuso, anche riaperto, si divide e una delle parti ha proprio i suoi mesi (per esempio l'annualità chiusa da ottobre a marzo che diventa «2026-27, fino a marzo»), la chiusura passa alla parte nella stessa modifica: stessi mesi, stessi importi, cambia solo il nome; i recuperi del periodo la seguono, e «Annulla» rimette tutto com'era. Il file Excel già fatto tiene il nome di prima. Una divisione che taglia i mesi chiusi, o una parte chiusa che si unirebbe all'altra, non si salva, nemmeno riaperto.
+Una presenza, un contratto o un annullamento da Cronologia che cambierebbe i mesi di un periodo già chiuso, o con un recupero di spese, non si salva («Con questi mesi cambierebbe un periodo chiuso o con un recupero»). Da **Modifica** dell'appartamento, **Aggiungi inquilino**, **Modifica** di un inquilino, **Registra un subentro** e **Nuovo contratto**, però, il pannello ti fa scegliere il periodo nuovo del recupero, che si salva insieme alla modifica (vedi [Inquilini e contratti](03-inquilini-e-contratti.md)). Un periodo chiuso che si allunga si può cambiare dopo averlo riaperto. Se il periodo chiuso, anche riaperto, si divide e una delle parti ha proprio i suoi mesi (per esempio l'annualità chiusa da ottobre a marzo che diventa «2026-27, fino a marzo»), la chiusura passa alla parte nella stessa modifica: stessi mesi, stessi importi, cambia solo il nome; i recuperi del periodo la seguono, e «Annulla» rimette tutto com'era. Il file Excel già fatto tiene il nome di prima. Una divisione che taglia i mesi chiusi, o una parte chiusa che si unirebbe all'altra, non si salva, nemmeno riaperto.
 
 ## Chiudere il conguaglio
 
@@ -81,7 +81,7 @@ Quando serve: un inquilino ha pagato quello che doveva (tutto o una parte), o ha
 
 Esempio: Inquilino Uno deve 550,00 € e ne ha dati 300,00. Scrivi 300,00 in «Importo».
 
-Cosa succede dopo: con l'importo intero il messaggio dice «Saldo di … segnato.», lo stato dell'inquilino diventa «Saldato» e il passo «Saldato» conta uno in più. Con una parte il messaggio dice «Saldo parziale di … segnato: restano € 250,00.» e l'inquilino resta nell'elenco con quello che resta. Puoi segnare altri saldi, uno dopo l'altro: si sommano fino al totale, e il periodo è saldato solo quando il totale è raggiunto. Se, dopo la chiusura, è arrivato un conguaglio supplementare, l'importo paga prima il conguaglio e poi il supplementare. Si annulla da «Notifiche» o con «Annulla» nel messaggio (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
+Cosa succede dopo: con l'importo intero il messaggio dice «Saldo di … segnato.», lo stato dell'inquilino diventa «Saldato» e il passo «Saldato» conta uno in più. Con una parte il messaggio dice «Saldo parziale di … segnato: restano € 250,00.» e l'inquilino resta nell'elenco con quello che resta. Puoi segnare altri saldi, uno dopo l'altro: si sommano fino al totale, e il periodo è saldato solo quando il totale è raggiunto. Se, dopo la chiusura, è arrivato un conguaglio supplementare, l'importo paga prima il conguaglio e poi il supplementare. Si annulla da «Cronologia» o con «Annulla» nel messaggio (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
 
 Cose da sapere:
 
@@ -102,7 +102,7 @@ Quando serve: un dato è sbagliato, o una bolletta è cambiata, e il periodo è 
 
 Cosa succede dopo: il messaggio dice «Conguaglio riaperto: il calcolo è di nuovo provvisorio.». I dati si possono cambiare di nuovo. La chiusura di prima resta nello storico, con i segni di invio e di saldo. Quando chiudi di nuovo, Robin fissa un calcolo nuovo. Un periodo riaperto compare nello Storico come «Riaperto, da chiudere di nuovo».
 
-Una chiusura si toglie anche con «Annulla» in Notifiche, se dopo non è cambiato niente: il conguaglio torna provvisorio. Prima si annullano le operazioni venute dopo (per esempio «Segna inviato»), dalla più recente.
+Una chiusura si toglie anche con «Annulla» in Cronologia, se dopo non è cambiato niente: il conguaglio torna provvisorio. Prima si annullano le operazioni venute dopo (per esempio «Segna inviato»), dalla più recente.
 
 ## Il conguaglio supplementare
 

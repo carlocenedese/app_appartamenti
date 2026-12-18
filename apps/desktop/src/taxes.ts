@@ -252,7 +252,7 @@ function estimatePanel(
     allOptional: true,
     title: `Stima di inizio anno: ${VOCI[row.voce]}, ${state.year}`,
     about: [
-      'Quanto pensi di pagare nell’anno per questa voce, appartamento per appartamento: Robin lo confronta con quanto hai pagato e quanto è ancora previsto. Per confrontare la voce serve la stima di ogni appartamento; zero è una stima. Va nel registro delle modifiche: si annulla da Notifiche.',
+      'Quanto pensi di pagare nell’anno per questa voce, appartamento per appartamento: Robin lo confronta con quanto hai pagato e quanto è ancora previsto. Per confrontare la voce serve la stima di ogni appartamento; zero è una stima. Va nel registro delle modifiche: si annulla da Cronologia.',
     ],
     fields: fields.map((f) => f.field.wrap),
     submit: 'Salva',
@@ -309,8 +309,8 @@ function confirmPanel(
         }),
     about: [
       change
-        ? 'La nota resta con la conferma della differenza. Va nel registro delle modifiche: si annulla da Notifiche.'
-        : 'Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Notifiche.',
+        ? 'La nota resta con la conferma della differenza. Va nel registro delle modifiche: si annulla da Cronologia.'
+        : 'Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Cronologia.',
     ],
     fields: [note.wrap],
     submit: change ? 'Salva la nota' : 'Conferma la differenza',
@@ -473,7 +473,7 @@ function assignPanel(
       debit.parts.length === 0 && debit.other === undefined
         ? ''
         : '«Salva» mette la scelta al posto di quella di prima.',
-      'Robin conta ogni parte nel «Pagato finora» della sua voce e del suo anno. Va nel registro delle modifiche: si annulla da Notifiche.',
+      'Robin conta ogni parte nel «Pagato finora» della sua voce e del suo anno. Va nel registro delle modifiche: si annulla da Cronologia.',
     ]
       .filter((text) => text !== '')
       .join(' '),
@@ -565,7 +565,7 @@ function reassignPanel(
     // Where the F24 goes stays in sight (R542).
     intro: 'L’F24 passa nelle tasse dell’altro appartamento e il saldo tra conti si ricalcola.',
     about: [
-      'Robin lo dice qui sotto prima di scrivere. Va nel registro delle modifiche: si annulla da Notifiche.',
+      'Robin lo dice qui sotto prima di scrivere. Va nel registro delle modifiche: si annulla da Cronologia.',
     ],
     fields: [choice.wrap, heading, changes],
     submit: 'Cambia',
@@ -944,7 +944,7 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
               (onClose) =>
                 formPanel({
                   title: `Copia le stime del ${before}`,
-                  intro: `${list(replaces)} ${replaces.length === 1 ? 'ha' : 'hanno'} già delle stime nel ${state.year}: le stime del ${before} prendono il loro posto. Una voce senza stima nel ${before} resta com’è. Si annulla da Notifiche.`,
+                  intro: `${list(replaces)} ${replaces.length === 1 ? 'ha' : 'hanno'} già delle stime nel ${state.year}: le stime del ${before} prendono il loro posto. Una voce senza stima nel ${before} resta com’è. Si annulla da Cronologia.`,
                   fields: [],
                   allOptional: true,
                   submit: 'Copia e sostituisci',
