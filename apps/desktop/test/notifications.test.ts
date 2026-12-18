@@ -247,17 +247,19 @@ describe('renderNotifications', () => {
     expect([...outlet.querySelectorAll<HTMLElement>('.row-menu')].every((m) => m.hidden)).toBe(
       true,
     );
-    expect(undoChosen().textContent).toBe('Annulla 1 modifica');
+    expect(undoChosen().textContent).toBe('Annulla 1');
     expect(undoChosen().disabled).toBe(false);
     checks()[0]?.click();
-    expect(undoChosen().textContent).toBe('Annulla 2 modifiche');
+    expect(undoChosen().textContent).toBe('Annulla 2');
+    expect(undoChosen().getAttribute('aria-label')).toBe('Annulla 2 modifiche');
     checks()[0]?.click();
     checks()[1]?.click();
-    expect(undoChosen().textContent).toBe('Annulla le modifiche');
+    expect(undoChosen().textContent).toBe('Annulla');
     expect(undoChosen().disabled).toBe(true);
     // «Fine» leaves the choice, the boxes emptied, the «⋯» back.
     const done = outlet.querySelector('.log-done') as HTMLButtonElement;
-    expect(done.textContent).toBe('Fine');
+    expect(done.textContent).toBe('×');
+    expect(done.getAttribute('aria-label')).toBe('Fine');
     checks()[0]?.click();
     done.click();
     expect(outlet.querySelector('.log-history')?.classList.contains('is-selecting')).toBe(false);
@@ -361,7 +363,7 @@ describe('renderNotifications', () => {
     add.click();
     expect(checks().map((c) => c.checked)).toEqual([true, true]);
     expect(onCheck).toHaveBeenLastCalledWith(['a', 'b']);
-    expect(undoChosen().textContent).toBe('Annulla 2 modifiche');
+    expect(undoChosen().textContent).toBe('Annulla 2');
     expect(undoChosen().disabled).toBe(true);
     answer([]);
     await flush();
@@ -407,20 +409,20 @@ describe('renderNotifications', () => {
     expect([...outlet.querySelectorAll('.log-conflicts p')].map((p) => p.textContent)).toEqual([
       'Scelta anche: «Altro».',
     ]);
-    expect(undoChosen().textContent).toBe('Annulla 2 modifiche');
+    expect(undoChosen().textContent).toBe('Annulla 2');
     // Another one ticked: the hidden one stays, as «a» still needs it.
     checks()[0]?.click();
     expect(onCheck).toHaveBeenLastCalledWith(['a', 'x', 'b']);
     answers.at(-1)?.([]);
     await flush();
-    expect(undoChosen().textContent).toBe('Annulla 3 modifiche');
+    expect(undoChosen().textContent).toBe('Annulla 3');
     // «a» unticked: nothing needs «x» any more, it goes too.
     checks()[1]?.click();
     expect(onCheck).toHaveBeenLastCalledWith(['b']);
     answers.at(-1)?.([]);
     await flush();
     expect(outlet.querySelector('.log-conflicts')?.textContent).toBe('');
-    expect(undoChosen().textContent).toBe('Annulla 1 modifica');
+    expect(undoChosen().textContent).toBe('Annulla 1');
   });
 
   it('«Fine» goes back to the «⋯» of the row that started (R560)', () => {
@@ -543,7 +545,7 @@ describe('renderNotifications', () => {
     box?.click();
     expect(box?.checked).toBe(false);
     // Only the row chosen from its «⋯».
-    expect(undoChosen().textContent).toBe('Annulla 1 modifica');
+    expect(undoChosen().textContent).toBe('Annulla 1');
   });
 
   it('filters by apartment, by who and orders, pills up to three, a choice above (R560)', () => {

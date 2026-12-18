@@ -595,16 +595,42 @@ body:has(.shell) {
 
 /* Cronologia (R562): «Filtra» and its panel on the right of the title, the active filters as
    chips under it, plain day headings, an icon by kind on each row. While selecting (R560),
-   «Annulla N modifiche» and «Fine» in words where «Filtra» was, grey (user1: «Stile 2 grigio»),
+   «Annulla N» (red tone on tone, R563) and an «×» for «Fine» where «Filtra» was,
    as in Foto of the Mac; otherwise each row has its «⋯». */
 .log-actions {
   display: flex;
   gap: var(--spazio-16);
 }
 .shell .page-head .log-action {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
   color: var(--testo-secondario);
   font-weight: normal;
   cursor: pointer;
+}
+/* R563: «Annulla N» red on a light red, tone on tone. */
+.shell .page-head .log-undo {
+  padding: var(--spazio-4) var(--spazio-12);
+  border-radius: var(--raggio-pulsante);
+  background: color-mix(in srgb, var(--pericolo-base) 14%, transparent);
+  color: var(--pericolo-base);
+  font-weight: var(--peso-medio);
+}
+.shell .page-head .log-done {
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 999px;
+  font-size: 20px;
+  line-height: 1;
+}
+.shell .page-head .log-done:hover {
+  background: var(--neutri-incavo);
+}
+.shell .page-head .log-undo:not(:disabled):hover {
+  background: color-mix(in srgb, var(--pericolo-base) 22%, transparent);
 }
 .shell .page-head .log-action:disabled {
   opacity: 0.5;
