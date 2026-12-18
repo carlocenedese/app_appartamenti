@@ -3,6 +3,7 @@ import {
   apartmentFolder,
   billFileMove,
   BillSchema,
+  cents,
   ExtractionResultSchema,
   PendingDocumentSchema,
   SupplierProfileSchema,
@@ -156,6 +157,124 @@ describe('importBill', () => {
     expect(await pendingDocuments(store)).toEqual([]);
   });
 
+  it('trusts the supplier once a person confirms its reading as read (R564)', async () => {
+    const { store, input, clock } = await setup({ status: 'bozza' });
+    const first = await importBill(store, input, 'user1', clock, ids('a'));
+    expect(first).toMatchObject({ status: 'da-rivedere' });
+    const confirmed = await importBill(
+      store,
+      { ...input, mode: 'manual' },
+      'user1',
+      clock,
+      ids('c'),
+    );
+    expect(confirmed).toMatchObject({ status: 'confermata' });
+    const profile = SupplierProfileSchema.parse(
+      await store.readJson(recordPath('supplierProfile', 'prof-luce')),
+    );
+    expect(profile).toMatchObject({ status: 'confermato', rev: 2 });
+    const kinds = (await readJournal(store)).operations.map((o) => o.kind);
+    expect(kinds).toContain('profile.confirm');
+  });
+
+  it('then registers the next bill of that supplier by itself (R564 review)', async () => {
+    const { store, input, clock } = await setup({ status: 'bozza' });
+    await importBill(store, { ...input, mode: 'manual' }, 'user1', clock, ids('c'));
+    const bytes = new TextEncoder().encode('%PDF-1.7 bolletta sintetica seguente');
+    const next = reading(await hashBytes(bytes), {
+      profileRev: 2,
+      fields: {
+        ...input.result.fields,
+        number: field('2026/0099'),
+        issueDate: field('2026-04-05'),
+        dueDate: field('2026-04-25'),
+        periodStart: field('2026-02-01'),
+        periodEnd: field('2026-03-31'),
+      },
+    });
+    const auto = await importBill(
+      store,
+      { ...input, result: next, bytes },
+      'user1',
+      clock,
+      ids('n'),
+    );
+    expect(auto).toMatchObject({ status: 'registrata-automaticamente' });
+  });
+
+  it('does not trust a profile edited after the reading (R564 review)', async () => {
+    const { store, input, clock } = await setup({ status: 'bozza' });
+    const path = recordPath('supplierProfile', 'prof-luce');
+    const edited = { ...SupplierProfileSchema.parse(await store.readJson(path)), rev: 2 };
+    await store.writeJsonAtomic(path, edited);
+    const confirmed = await importBill(
+      store,
+      { ...input, mode: 'manual' },
+      'user1',
+      clock,
+      ids('c'),
+    );
+    expect(confirmed).toMatchObject({ status: 'confermata' });
+    expect(await store.readJson(path)).toEqual(edited);
+    const kinds = (await readJournal(store)).operations.map((o) => o.kind);
+    expect(kinds).not.toContain('profile.confirm');
+  });
+
+  it('keeps the bill when the trust step fails (R564 review)', async () => {
+    for (const failure of ['stale', 'io'] as const) {
+      const { store: inner, input, clock } = await setup({ status: 'bozza' });
+      const path = recordPath('supplierProfile', 'prof-luce');
+      const original = await inner.readJson(path);
+      // The bill is written, then the profile changes under the confirmation, or cannot be read.
+      let armed = false;
+      const store = Object.assign(Object.create(inner) as MemoryStore, {
+        writeJsonAtomic: async (at: string, value: unknown) => {
+          await inner.writeJsonAtomic(at, value);
+          if (at.startsWith(recordPath('bill', 'x').slice(0, -'x.json'.length))) armed = true;
+        },
+        readJson: async (at: string) => {
+          if (!armed || at !== path) return inner.readJson(at);
+          armed = false;
+          if (failure === 'io') throw new Error('file in uso');
+          const read = await inner.readJson(at);
+          await inner.writeJsonAtomic(at, { ...(read as object), rev: 2 });
+          return read;
+        },
+      });
+      const confirmed = await importBill(
+        store,
+        { ...input, mode: 'manual' },
+        'user1',
+        clock,
+        ids('c'),
+      );
+      expect(confirmed, failure).toMatchObject({ status: 'confermata' });
+      expect(await inner.readJson(path), failure).toMatchObject({
+        status: 'bozza',
+        rev: failure === 'stale' ? 2 : 1,
+      });
+      if (failure === 'io') expect(await inner.readJson(path)).toEqual(original);
+      const kinds = (await readJournal(inner)).operations.map((o) => o.kind);
+      expect(kinds, failure).not.toContain('profile.confirm');
+    }
+  });
+
+  it('keeps the supplier a draft when the person corrected the reading (R564)', async () => {
+    const { store, input, clock } = await setup({ status: 'bozza' });
+    const confirmed = await importBill(
+      store,
+      { ...input, mode: 'manual', corrections: { amount: cents(1234) } },
+      'user1',
+      clock,
+      ids('c'),
+    );
+    expect(confirmed).toMatchObject({ status: 'confermata' });
+    const profile = SupplierProfileSchema.parse(
+      await store.readJson(recordPath('supplierProfile', 'prof-luce')),
+    );
+    expect(profile).toMatchObject({ status: 'bozza', rev: 1 });
+  });
+
   it('never registers by itself without the codes of the apartment (R261)', async () => {
     const { store, input, clock } = await setup();
     const result = await importBill(store, { ...input, knownCodes: [] }, 'user1', clock, ids('a'));
@@ -304,8 +423,29 @@ describe('importBill of a TARI notice', () => {
       thresholds: { consumptionAnomalyPercent: 30 },
       mode: 'manual',
     };
+    // R564 review: a TARI confirmation trusts its profile too.
+    await store.writeJsonAtomic(
+      recordPath('supplierProfile', 'prof-tari'),
+      SupplierProfileSchema.parse({
+        id: 'prof-tari',
+        v: 1,
+        rev: 1,
+        supplier: 'Comune di Esempio',
+        kind: 'tari',
+        status: 'bozza',
+        autoRegister: true,
+        validFrom: '2025-01-01',
+        recognise: { allOf: ['Comune di Esempio'], noneOf: [] },
+        fields: {},
+        identifiers: [],
+      }),
+    );
     const result = await importBill(store, input, 'u', clock, ids('t'));
     expect(result.status === 'confermata' && result.ids).toHaveLength(2);
+    expect(await store.readJson(recordPath('supplierProfile', 'prof-tari'))).toMatchObject({
+      status: 'confermato',
+      rev: 2,
+    });
     const undone = await undoBillImport(store, tari.fileHash, 'u', clock, ids('u'));
     expect(undone).toMatchObject({ status: 'undone', records: 2 });
   });

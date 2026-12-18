@@ -8,6 +8,7 @@
  * Pure: the clock and the ids come from the caller.
  */
 import {
+  confirmProfile,
   decideRegistration,
   fileDocumentOf,
   findProposalDuplicate,
@@ -263,7 +264,11 @@ async function registeredFrom(store: Store, fileHash: string) {
  *   `holdForReview`, `undone-registration`): a `pendingDocument` is created with one
  *   operation `document.review`, or, when a live one of the same file, pages and apartment is
  *   there, nothing is written (idempotent);
- * - with `manual`, `registerProposal` in mode `manual` (`confermata`).
+ * - with `manual`, `registerProposal` in mode `manual` (`confermata`); when nothing was
+ *   corrected, the profile of the reading, still at the `rev` it was read with, then becomes
+ *   `confermato` with a second operation `profile.confirm` (R564). That step never turns the
+ *   registered bill into a failure: if it throws (the profile changed meanwhile, a file in use),
+ *   the supplier is simply not trusted this time.
  *
  * A whole-file bill never names a path another file holds (`freeFilePath`, R502).
  *
@@ -447,7 +452,21 @@ export async function importBill(
       ...withAlarm,
     };
   };
-  if (mode === 'manual') return register('manual');
+  if (mode === 'manual') {
+    const confirmed = await register('manual');
+    // R564: a reading confirmed as read makes its supplier trusted; a corrected one does not.
+    if (confirmed.status === 'confermata' && corrected.length === 0) {
+      try {
+        const profile = await readSupplierProfile(store, asRead);
+        if (profile !== undefined && profile.rev === asRead.profileRev) {
+          await confirmProfile(store, profile, profileId, clock);
+        }
+      } catch {
+        // The bill is written: a trust not given now comes with the next confirmation (R564 review).
+      }
+    }
+    return confirmed;
+  }
 
   const profile = await readSupplierProfile(store, result);
   const decision = decideRegistration({ proposal, result, profile });
