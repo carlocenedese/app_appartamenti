@@ -16,6 +16,7 @@ import {
   isFileAccessError,
 } from './store';
 import type { Problem, Store } from './store';
+import { compareText } from '../text';
 
 /**
  * How one sync service names the copy it makes when two people save the same file at once. A name
@@ -122,15 +123,6 @@ export class UnreadableRecordsError extends Error {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/**
- * Orders by UTF-16 code unit: the same on every machine, unlike a locale-aware comparison.
- * Shared with the journal; not part of the public API.
- */
-export function compareText(a: string, b: string): number {
-  if (a < b) return -1;
-  return a > b ? 1 : 0;
 }
 
 /** Whether `path` passes `assertSafeRelPath`. Shared with the journal; not part of the public API. */

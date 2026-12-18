@@ -1,4 +1,4 @@
-import { ClosedPeriodError, ClosingUndoError } from '@bollette/core';
+import { ClosedPeriodError, ClosingUndoError, MONTH_NAMES } from '@bollette/core';
 
 /** Basis points from what the user typed («33,33»): at most two decimals, empty means 0. */
 export function parsePercent(text: string): number | undefined {
@@ -86,22 +86,8 @@ export function button(label: string, onClick: () => void, primary = false): HTM
   return b;
 }
 
-const MONTHS = [
-  'gennaio',
-  'febbraio',
-  'marzo',
-  'aprile',
-  'maggio',
-  'giugno',
-  'luglio',
-  'agosto',
-  'settembre',
-  'ottobre',
-  'novembre',
-  'dicembre',
-];
 /** «novembre» for `2026-11`. */
-export const monthOnly = (m: string): string => MONTHS[Number(m.slice(5, 7)) - 1] ?? m;
+export const monthOnly = (m: string): string => MONTH_NAMES[Number(m.slice(5, 7)) - 1] ?? m;
 /** «novembre 2026» for `2026-11`. */
 export const monthName = (m: string): string => `${monthOnly(m)} ${m.slice(0, 4)}`;
 
