@@ -355,6 +355,12 @@ const validRecords: Record<RecordKind, Record<string, unknown>> = {
     date: '2024-03-31',
     year: '2024',
   },
+  avatar: {
+    ...base,
+    id: 'avatar-apartment-apt-1',
+    target: { kind: 'apartment', id: 'apt-1' },
+    look: { kind: 'robin', color: 'salvia' },
+  },
   pastAnnualita: {
     ...base,
     id: 'pa-1',
@@ -506,6 +512,7 @@ describe('recordSchemas', () => {
         'handConfirmation',
         'pastAnnualita',
         'contact',
+        'avatar',
         'legalRate',
         'taxConfirmation',
         'consumptionSettings',

@@ -1826,6 +1826,67 @@ export const ContactSchema = RecordBaseSchema.extend({
   });
 export type Contact = z.infer<typeof ContactSchema>;
 
+// --- Avatars (R566) ----------------------------------------------------------------------------
+
+/** R566: the nine colours of the Robin bird, by their Italian name (tokens in the desktop app). */
+export const AVATAR_COLORS = [
+  'indaco',
+  'pettirosso',
+  'salvia',
+  'cielo',
+  'prugna',
+  'senape',
+  'ciliegia',
+  'ardesia',
+  'laguna',
+] as const;
+export type AvatarColor = (typeof AVATAR_COLORS)[number];
+/** R566: the longest photo, as a data URL (a 256×256 JPEG is well under it). */
+export const AVATAR_PHOTO_MAX = 120_000;
+
+export const AvatarTargetSchema = z.object({
+  kind: z.enum(['user', 'apartment', 'contact']),
+  id: NonEmptyString,
+});
+export type AvatarTarget = z.infer<typeof AvatarTargetSchema>;
+
+export const AvatarLookSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('robin'), color: z.enum(AVATAR_COLORS) }),
+  z.object({ kind: z.literal('initial') }),
+  z.object({
+    kind: z.literal('photo'),
+    dataUrl: z
+      .string()
+      .max(AVATAR_PHOTO_MAX)
+      .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/),
+  }),
+]);
+export type AvatarLook = z.infer<typeof AvatarLookSchema>;
+
+/** The id of the one avatar of a target. */
+export const avatarId = (target: AvatarTarget): string => `avatar-${target.kind}-${target.id}`;
+
+/**
+ * R566: the image of a person, an apartment or a supplier (a contact): the bird in one colour,
+ * the initial (a person only) or a small JPEG photo. One per target, its id from the target.
+ */
+export const AvatarSchema = RecordBaseSchema.extend({
+  target: AvatarTargetSchema,
+  look: AvatarLookSchema,
+})
+  .refine((a) => a.id === avatarId(a.target), {
+    message: 'The id must be avatar-<kind>-<target id>',
+    path: ['id'],
+  })
+  .refine((a) => a.look.kind !== 'initial' || a.target.kind === 'user', {
+    message: 'Only a person has an initial',
+    path: ['look'],
+  })
+  .meta({
+    description: 'id is avatar-<target kind>-<target id>; the initial only for a user.',
+  });
+export type Avatar = z.infer<typeof AvatarSchema>;
+
 // --- Taxes and estimates (plan 10) -------------------------------------------------------------
 
 /** The voci of «Tasse e stime» (section 34). */
@@ -2122,6 +2183,7 @@ export const recordSchemas = {
   taxEstimate: TaxEstimateSchema,
   taxPayment: TaxPaymentSchema,
   contact: ContactSchema,
+  avatar: AvatarSchema,
   legalRate: LegalRateSchema,
   taxConfirmation: TaxConfirmationSchema,
   consumptionSettings: ConsumptionSettingsSchema,

@@ -22,6 +22,7 @@ describe('writeJsonSchemas', () => {
     const expected = [
       'account',
       'apartment',
+      'avatar',
       'bankProfile',
       'bill',
       'condoDocument',
