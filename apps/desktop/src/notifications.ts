@@ -1592,8 +1592,11 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
   const neededBy = new Map<string, Set<string>>();
   // The «⋯» the selection started from, for «Fine».
   let startedFrom: HTMLElement | undefined;
-  const undoChosen = el('button', 'btn-link log-action log-undo', 'Annulla le modifiche');
-  const done = el('button', 'btn-link log-action log-done', 'Fine');
+  const undoChosen = el('button', 'log-action log-undo', 'Annulla');
+  // R563: an «×» in place of the word «Fine»; the name stays «Fine».
+  const done = el('button', 'log-action log-done', '×');
+  done.setAttribute('aria-label', 'Fine');
+  done.title = 'Fine';
   for (const b of [undoChosen, done]) b.type = 'button';
   const problem = el('p', 'field-error log-problem');
   problem.setAttribute('role', 'alert');
@@ -1606,12 +1609,16 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
   let asked = 0;
   const count = (): void => {
     const n = chosen.size;
-    undoChosen.textContent =
+    // R563: the button says only «Annulla N»; its name keeps the whole words.
+    undoChosen.textContent = n === 0 ? 'Annulla' : `Annulla ${String(n)}`;
+    undoChosen.setAttribute(
+      'aria-label',
       n === 0
         ? 'Annulla le modifiche'
         : n === 1
           ? 'Annulla 1 modifica'
-          : `Annulla ${String(n)} modifiche`;
+          : `Annulla ${String(n)} modifiche`,
+    );
     undoChosen.disabled = n === 0 || checking || conflicts.length > 0 || running;
   };
   const menus = (): HTMLButtonElement[] => [
