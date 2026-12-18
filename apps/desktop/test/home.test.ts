@@ -82,6 +82,25 @@ describe('renderHome', () => {
     expect(review.getAttribute('href')).toBe('#/da-rivedere');
   });
 
+  it('shows «Da rivedere» only as the button, with its icon (R567)', () => {
+    const reviewRow = { ...row(1), icon: 'review' as const, href: '#/da-rivedere' };
+    render({ kind: 'ready', model: model({ reviewCount: 16, rows: [reviewRow, row(2)] }) });
+    const review = outlet.querySelector('.page-head a.btn-primary') as HTMLAnchorElement;
+    expect(review.querySelector('.icon-review')?.getAttribute('aria-hidden')).toBe('true');
+    expect(review.textContent).toBe('Rivedi (16)');
+    const rows = [...outlet.querySelectorAll('ul.list > li > a.list-row')];
+    expect(rows.map((r) => r.getAttribute('href'))).toEqual(['#/scadenze']);
+    expect(outlet.textContent).toContain('Due cose da fare.');
+  });
+
+  it('leaves out «Cose da fare» when only «Da rivedere» waits (R567)', () => {
+    const reviewRow = { ...row(1), icon: 'review' as const, href: '#/da-rivedere' };
+    render({ kind: 'ready', model: model({ reviewCount: 16, rows: [reviewRow] }) });
+    expect(outlet.querySelector('.home-todo')).toBeNull();
+    expect(outlet.textContent).not.toContain('Niente da fare per ora.');
+    expect(outlet.textContent).toContain('Una cosa da fare.');
+  });
+
   it('draws each thing to do as one link, with its level in words for screen readers', () => {
     render({ kind: 'ready', model: model({ rows: [row(1, 'late'), { ...row(2), detail: '' }] }) });
     const rows = [...outlet.querySelectorAll('ul.list > li > a.list-row')];

@@ -63,6 +63,10 @@
   opacity: 0.42;
   cursor: default;
 }
+/* R567: «Rivedi (N)» with the icon of «Da rivedere». */
+.shell .btn-with-icon {
+  gap: var(--spazio-8);
+}
 .shell .btn-primary {
   background: var(--accento-base);
   color: var(--accento-su);
