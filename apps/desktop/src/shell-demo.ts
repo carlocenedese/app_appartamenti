@@ -788,7 +788,8 @@ export async function showShellDemo(
     const notes = await import('./notifications');
     operations = (limit, filter) => notes.recentOperations(store, limit, filter);
     people = () => liveUsers(store).then((users) => users.map(({ id, name }) => ({ id, name })));
-    checkSelection = (ids) => notes.selectionConflicts(store, ids);
+    // Each check reads the folder once: the journal is read by every operation it looks at.
+    checkSelection = (ids) => notes.selectionConflicts(readOnce(store), ids);
     if (userId !== undefined) {
       const who = { profileId: userId, clock, newId };
       undo = (id) => notes.undoAutomatic(store, id, who);
@@ -2872,24 +2873,33 @@ export async function showShellDemo(
     const filterControls = (): Element[] => [
       ...outlet.querySelectorAll('.log-filters button, .log-filters select'),
     ];
+    // The reading asked last: an older one that answers later is not drawn (two quick filters).
+    let turn = 0;
     /** `from`: the first row added by «Mostra altre»; `control`: the filter just changed. */
     const show = (from?: number, control?: number): void => {
+      const mine = (turn += 1);
       const apartments = data?.apartments.map(({ id, name }) => ({ id, name })) ?? [];
       people()
-        .catch(() => [])
-        .then((users) => {
-          // A filter on an apartment or a person no longer there is dropped.
+        .catch(() => undefined)
+        .then((found) => {
+          // A filter on an apartment or a person no longer there is dropped; one on a person
+          // stays when the people could not be read.
           if (!['', '-', ...apartments.map((a) => a.id)].includes(logFilter.apartment)) {
             logFilter = { ...logFilter, apartment: '' };
           }
-          if (!['', 'auto', ...users.map((u) => u.id)].includes(logFilter.who)) {
+          if (
+            found !== undefined &&
+            !['', 'auto', ...found.map((u) => u.id)].includes(logFilter.who)
+          ) {
             logFilter = { ...logFilter, who: '' };
           }
+          const users = found ?? [];
           // One more than shown, to know whether there are others.
           return operations(logShown + 1, logFilter).then((list) => ({ list, users }));
         })
         .then(
           ({ list, users }) => {
+            if (mine !== turn) return;
             renderNotifications(outlet, {
               operations: list.slice(0, logShown),
               filter: logFilter,
@@ -2937,6 +2947,7 @@ export async function showShellDemo(
             row.focus();
           },
           () => {
+            if (mine !== turn) return;
             const more = outlet.querySelector<HTMLButtonElement>('.log-more');
             if (from !== undefined && more !== null) {
               // The list stays as it was.

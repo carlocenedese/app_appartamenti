@@ -84,9 +84,7 @@ describe('renderNotifications', () => {
     // What the page is goes in the «i» beside the title (R542).
     expect(
       infoText(outlet.querySelector('.title-info') ?? outlet, 'Informazioni su Notifiche'),
-    ).toBe(
-      'Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, dalla più recente.',
-    );
+    ).toBe('Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, per giorno.');
     expect(outlet.querySelector('.page-head p')).toBeNull();
     const details = [...outlet.querySelectorAll('.list-detail')].map((d) => d.textContent);
     // The day is the group's: a row says the hour alone.
@@ -309,6 +307,76 @@ describe('renderNotifications', () => {
     undoChosen().click();
     await flush();
     expect(onUndo.mock.calls.map(([id]) => id)).toEqual(['b', 'a']);
+  });
+
+  it('says which chosen ones are not shown, and drops them with the row that needed them (R560)', async () => {
+    const answers: ((found: SelectionConflict[]) => void)[] = [];
+    const onCheck = vi.fn<(ids: string[]) => Promise<SelectionConflict[]>>(
+      () =>
+        new Promise((resolve) => {
+          answers.push(resolve);
+        }),
+    );
+    renderNotifications(outlet, {
+      operations: [
+        op({ id: 'b', summary: 'Dopo', undoable: true }),
+        op({ id: 'a', summary: 'Prima', undoable: true }),
+      ],
+      onUndo: vi.fn(),
+      toast,
+      onCheck,
+    });
+    menuItem(1, 'Seleziona');
+    // Its need is not on the page (filtered out, or further down).
+    answers.at(-1)?.([
+      {
+        id: 'a',
+        needs: [{ id: 'x', at: '2026-12-01T10:00:00.000Z', summary: 'Altro', offer: true }],
+      },
+    ]);
+    await flush();
+    outlet.querySelector<HTMLButtonElement>('.log-add')?.click();
+    expect(onCheck).toHaveBeenLastCalledWith(['a', 'x']);
+    answers.at(-1)?.([]);
+    await flush();
+    // What will be undone, also what is not shown.
+    expect([...outlet.querySelectorAll('.log-conflicts p')].map((p) => p.textContent)).toEqual([
+      'Scelta anche: «Altro».',
+    ]);
+    expect(undoChosen().textContent).toBe('Annulla 2 modifiche');
+    // Another one ticked: the hidden one stays, as «a» still needs it.
+    checks()[0]?.click();
+    expect(onCheck).toHaveBeenLastCalledWith(['a', 'x', 'b']);
+    answers.at(-1)?.([]);
+    await flush();
+    expect(undoChosen().textContent).toBe('Annulla 3 modifiche');
+    // «a» unticked: nothing needs «x» any more, it goes too.
+    checks()[1]?.click();
+    expect(onCheck).toHaveBeenLastCalledWith(['b']);
+    answers.at(-1)?.([]);
+    await flush();
+    expect(outlet.querySelector('.log-conflicts')?.textContent).toBe('');
+    expect(undoChosen().textContent).toBe('Annulla 1 modifica');
+  });
+
+  it('«Fine» goes back to the «⋯» of the row that started, or the first one shown (R560)', () => {
+    document.body.append(outlet);
+    render([
+      op({ id: 'a', at: '2026-11-30T10:00:00.000Z', undoable: true }),
+      op({ id: 'b', at: '2026-11-30T09:00:00.000Z', undoable: true }),
+      op({ id: 'c', at: '2026-11-27T10:00:00.000Z', undoable: true }),
+    ]);
+    const done = () => outlet.querySelector('.log-done') as HTMLButtonElement;
+    for (const day of outlet.querySelectorAll('details')) day.open = true;
+    menuItem(1, 'Seleziona');
+    done().click();
+    expect(document.activeElement).toBe(menus()[1]);
+    // The row that started is in a closed day: the first «⋯» of an open day.
+    menus()[0]?.closest('details')?.removeAttribute('open');
+    menuItem(0, 'Seleziona');
+    done().click();
+    expect(document.activeElement).toBe(menus()[2]);
+    outlet.remove();
   });
 
   it('says a refused one, offers nothing it cannot add, and ignores a stale answer (R560)', async () => {

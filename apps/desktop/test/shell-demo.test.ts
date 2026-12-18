@@ -275,6 +275,59 @@ describe('showShellDemo: the top selector (#67)', () => {
   });
 });
 
+describe('showShellDemo: the filters of Notifiche (R560)', () => {
+  it('a filter on an apartment that is no longer there goes back to «Tutti»', async () => {
+    await group();
+    const store = new TauriStore(ROOT, fs);
+    let n = 0;
+    const apartment = {
+      id: 'ap-x',
+      v: 1,
+      name: 'Appartamento X',
+      locatore: 'Locatore',
+      posti: 2,
+      annualitaStart: { month: 10, day: 1 },
+    };
+    await commitChange(
+      store,
+      {
+        profileId: 'u-1',
+        kind: 'apartment.create',
+        apartmentId: 'ap-x',
+        summary: 'Aggiunto un appartamento.',
+        changes: [{ path: recordPath('apartment', 'ap-x'), before: undefined, after: apartment }],
+      },
+      () => '2026-11-14T10:00:00.000Z',
+      () => `x-${String(n++)}`,
+    );
+    hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
+    hoisted.tauri = true;
+    history.replaceState(null, '', '/#/notifiche');
+    await showShellDemo(false, { store, folder: ROOT, userId: 'u-1' });
+    const pill = (name: string) =>
+      [...document.querySelectorAll<HTMLButtonElement>('.log-filters .chip-toggle')].find(
+        (b) => b.textContent === name,
+      );
+    await vi.waitFor(() => {
+      if (pill('Appartamento X') === undefined) throw new Error('no pill yet');
+    });
+    pill('Appartamento X')?.click();
+    await vi.waitFor(() =>
+      expect(pill('Appartamento X')?.getAttribute('aria-pressed')).toBe('true'),
+    );
+    // Its creation undone from its row: the apartment goes, and its filter with it.
+    const menu = document.querySelector<HTMLButtonElement>('.log-row .row-menu-button');
+    menu?.click();
+    [...(menu?.parentElement?.querySelectorAll<HTMLButtonElement>('.row-menu-item') ?? [])]
+      .find((b) => b.textContent === 'Annulla')
+      ?.click();
+    await vi.waitFor(() => {
+      expect(pill('Appartamento X')).toBeUndefined();
+      expect(pill('Tutti')?.getAttribute('aria-pressed')).toBe('true');
+    });
+  });
+});
+
 // Plan 97 Task 4: the steps 2–5 of «Inizia da zero», a strip over the pages of the frame.
 describe('showShellDemo: the steps of «Inizia da zero»', () => {
   const label = () => document.querySelector('.setup-strip-label')?.textContent;

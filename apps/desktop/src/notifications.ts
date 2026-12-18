@@ -443,7 +443,10 @@ export async function selectionConflicts(
     if (operation === undefined || !BY_HAND.has(operation.kind)) continue;
     const why = await undoRefusal(store, id);
     if (why === undefined) continue;
-    const needed =
+    // Later than the operation, by the same order as the journal: time, then id.
+    const later = (o: Operation): boolean =>
+      o.at > operation.at || (o.at === operation.at && o.id > operation.id);
+    const blockers =
       why.reason === 'blocked'
         ? (why.blockers ?? []).map(({ id: record, type }) =>
             newest.find((o) =>
@@ -454,15 +457,18 @@ export async function selectionConflicts(
               ),
             ),
           )
-        : why.reason === 'changed-since'
-          ? await dependentsOf(store, id)
-          : [undefined];
-    // Another refusal, a blocker no operation wrote, or one the operation itself wrote.
-    if (needed.some((o) => o === undefined || o.id === id)) {
+        : [];
+    // Another refusal, or a blocker no operation wrote after it (none, itself, or an older one).
+    if (
+      (why.reason !== 'blocked' && why.reason !== 'changed-since') ||
+      blockers.some((o) => o === undefined || !later(o))
+    ) {
       conflicts.push({ id, needs: [], refused: true });
       continue;
     }
-    const needs = [...new Set(needed as Operation[])]
+    // What was changed after it goes first too, also when something blocks it.
+    const needed = [...(blockers as Operation[]), ...(await dependentsOf(store, id))];
+    const needs = [...new Map(needed.map((o) => [o.id, o])).values()]
       .filter((o) => !chosen.has(o.id))
       .map((o) => ({
         id: o.id,
@@ -1371,7 +1377,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
   const text = el('div', 'page-head-text');
   text.append(
     withInfo(el('h1', '', 'Notifiche'), 'notifiche-info', [
-      'Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, dalla più recente.',
+      'Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, per giorno.',
     ]),
   );
   head.append(text);
@@ -1394,6 +1400,10 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
     input.operations.map((o) => [o.id, o]),
   );
   const boxes = new Map<string, HTMLInputElement>();
+  // Chosen ones with no box on the page (added from a conflict), each with the rows that needed it.
+  const neededBy = new Map<string, Set<string>>();
+  // The «⋯» the selection started from, for «Fine».
+  let startedFrom: HTMLElement | undefined;
   const undoChosen = el('button', 'btn-link log-action log-undo', 'Annulla le modifiche');
   const done = el('button', 'btn-link log-action log-done', 'Fine');
   for (const b of [undoChosen, done]) b.type = 'button';
@@ -1424,6 +1434,18 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
     for (const menu of menus()) menu.disabled = on;
     count();
   };
+  /** A chosen one with no box goes when no chosen row needs it any more, and so on. */
+  const prune = (): void => {
+    for (let again = true; again;) {
+      again = false;
+      for (const [id, by] of neededBy) {
+        if (chosen.has(id) && [...by].some((row) => chosen.has(row))) continue;
+        chosen.delete(id);
+        neededBy.delete(id);
+        again = true;
+      }
+    }
+  };
   const drawConflicts = (): void => {
     warnings.replaceChildren(
       ...conflicts.map((conflict) => {
@@ -1448,6 +1470,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
               if (!known.has(need.id)) known.set(need.id, need);
               const box = boxes.get(need.id);
               if (box !== undefined) box.checked = true;
+              else neededBy.set(need.id, new Set([...(neededBy.get(need.id) ?? []), conflict.id]));
             }
             // The button goes with its line: the keyboard goes on from «Fine».
             done.focus();
@@ -1457,10 +1480,17 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         }
         return line;
       }),
+      // What will be undone and is not shown, so nothing goes unseen.
+      ...[...chosen]
+        .filter((id) => !boxes.has(id))
+        .map((id) =>
+          el('p', 'log-conflict', `Scelta anche: ${quoted([known.get(id)?.summary ?? ''])}.`),
+        ),
     );
   };
   const changed = (): void => {
     problem.textContent = '';
+    prune();
     const { onCheck } = input;
     asked += 1;
     if (onCheck === undefined || chosen.size === 0) {
@@ -1472,11 +1502,13 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
     }
     const mine = asked;
     checking = true;
+    drawConflicts();
     count();
     const answer = (found: readonly SelectionConflict[]): void => {
       if (mine !== asked) return;
       checking = false;
       conflicts = found;
+      prune();
       drawConflicts();
       count();
     };
@@ -1490,14 +1522,18 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
     for (const menu of section.querySelectorAll<HTMLElement>('.row-menu')) menu.hidden = on;
     if (!on) {
       chosen.clear();
+      neededBy.clear();
       for (const box of boxes.values()) box.checked = false;
       changed();
     }
     count();
   };
+  // A «⋯» the keyboard can reach: not inside a closed day.
+  const shown = (menu: HTMLElement | undefined): boolean =>
+    menu !== undefined && menu.closest('details')?.open !== false;
   done.addEventListener('click', () => {
     selecting(false);
-    menus()[0]?.focus();
+    (shown(startedFrom) ? startedFrom : menus().find(shown))?.focus();
   });
   const undo = (picked: readonly string[], back: () => HTMLElement | undefined): void => {
     // Newest first by time, then id, whatever the order shown; `undoAll` takes them oldest first.
@@ -1637,7 +1673,8 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
             ['Annulla', (button) => undo([op.id], () => button)],
             [
               'Seleziona',
-              () => {
+              (button) => {
+                startedFrom = button;
                 selecting(true);
                 chosen.add(op.id);
                 box.checked = true;

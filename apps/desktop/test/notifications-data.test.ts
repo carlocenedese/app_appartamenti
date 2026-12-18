@@ -130,6 +130,39 @@ describe('recentOperations: filters and order on the whole journal (R560)', () =
   });
 });
 
+describe('recentOperations: the purpose of a transfer under a filter (R560)', () => {
+  it('stays on the newest row of the whole journal, also oldest first', async () => {
+    const transfer = {
+      id: 'tr-1',
+      fromAccountId: 'acc-1',
+      toAccountId: 'acc-2',
+      amount: 10000,
+      date: '2026-11-02',
+      outTransactionId: 'tx-1',
+      purpose: 'saldo',
+      source: 'confirmed',
+    };
+    const confirmed = await write('transfer.confirm', 'transfer', transfer, {
+      apartmentId: 'a1',
+    });
+    const changed = await write(
+      'transfer.purpose',
+      'transfer',
+      { ...transfer, purpose: 'altro' },
+      { apartmentId: 'a1' },
+    );
+    const old = { apartment: 'a1', who: '', order: 'old' } as const;
+    const [first] = await recentOperations(store, 1, old);
+    expect(first?.id).toBe(confirmed.id);
+    expect(first?.transfer).toBeUndefined();
+    const both = await recentOperations(store, 2, old);
+    expect(both.map((o) => [o.id, o.transfer])).toEqual([
+      [confirmed.id, undefined],
+      [changed.id, { id: 'tr-1', purpose: 'altro' }],
+    ]);
+  });
+});
+
 describe('selectionConflicts (R560)', () => {
   it('names the later changes an undo needs, and nothing once they are chosen too', async () => {
     const first = await write('tenant.save', 'tenant', { id: 't1', name: 'Uno' });
@@ -224,6 +257,48 @@ describe('selectionConflicts (R560)', () => {
     await undoOperation(store, gone.id, 'u-1', clock, newId);
     expect(await selectionConflicts(store, [gone.id])).toEqual([
       { id: gone.id, needs: [], refused: true },
+    ]);
+  });
+
+  it('adds the later changes of what is blocked, and refuses a blocker older than it', async () => {
+    put('tenant', { id: 't1', name: 'Uno' });
+    const tenancy = {
+      id: 'st-1',
+      apartmentId: 'a1',
+      tenantId: 't1',
+      from: '2026-10',
+      monthlyRent: 40000,
+      monthlyForfait: 8000,
+    };
+    const payment = {
+      id: 'pay-1',
+      apartmentId: 'a1',
+      tenantId: 't1',
+      date: '2026-10-05',
+      amount: 48000,
+      confirmed: true,
+      kind: 'canone',
+      source: 'manual',
+    };
+    const stay = await write('tenancy.save', 'tenancy', tenancy);
+    const paid = await write('payment.manual', 'payment', payment);
+    const rent = await write('tenancy.save', 'tenancy', { ...tenancy, monthlyRent: 41000 });
+    expect(await selectionConflicts(store, [stay.id])).toEqual([
+      {
+        id: stay.id,
+        needs: [
+          { id: paid.id, at: paid.at, summary: paid.summary, offer: true },
+          { id: rent.id, at: rent.at, summary: rent.summary, offer: true },
+        ],
+      },
+    ]);
+    expect(await selectionConflicts(store, [stay.id, paid.id, rent.id])).toEqual([]);
+    // The payment came first: undoing what came after does not free the stay.
+    put('tenant', { id: 't2', name: 'Due' });
+    await write('payment.manual', 'payment', { ...payment, id: 'pay-2', tenantId: 't2' });
+    const late = await write('tenancy.save', 'tenancy', { ...tenancy, id: 'st-2', tenantId: 't2' });
+    expect(await selectionConflicts(store, [late.id])).toEqual([
+      { id: late.id, needs: [], refused: true },
     ]);
   });
 });
