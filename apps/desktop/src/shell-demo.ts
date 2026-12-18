@@ -702,6 +702,8 @@ export async function showShellDemo(
   let confirm: ReviewInput['onConfirm'] = () =>
     Promise.resolve<ConfirmResult>({ status: 'rejected', reason: DEV_ONLY });
   let dismiss: ReviewInput['onDismiss'] = () => Promise.resolve(false);
+  // R568: only with a folder (the demo marks no document `trusted`).
+  let registerTrusted: ReviewInput['onRegisterTrusted'];
   // «Da rivedere · Movimenti» and the automatic reconciliation (inside the app with a user).
   let movementsIo: MovementsIo | undefined;
   // «Importa estratto conto» (plan 71): inside the app only, where the dialog and Python are.
@@ -831,6 +833,7 @@ export async function showShellDemo(
       confirm = (doc: ReviewDoc, choice: Parameters<typeof review.confirmDoc>[2]) =>
         review.confirmDoc(io, doc, choice);
       dismiss = (doc: ReviewDoc) => review.dismissDoc(io, doc);
+      registerTrusted = (docs) => review.registerTrustedDocs(io, docs);
       // The invented PDFs are not PDFs: no preview of them.
       if (trial === undefined) pdf = (await import('./pdf-view')).pdfJsRenderer;
       movementsIo = { store, ...who };
@@ -2858,6 +2861,9 @@ export async function showShellDemo(
             onShow: (index) => draw(index),
             onConfirm: confirm,
             onDismiss: dismiss,
+            ...(registerTrusted === undefined ? {} : { onRegisterTrusted: registerTrusted }),
+            // R565: as «Impostazioni», no write offered while the folder is read-only.
+            writable: reasons.length === 0 && !assessFailed,
             toast,
             onDone: () => {
               // The data again (counter, Home), and with them this page: its drawings move the

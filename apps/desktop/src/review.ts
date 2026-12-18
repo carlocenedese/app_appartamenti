@@ -6,7 +6,7 @@
  */
 import type { BillCorrections } from '@bollette/core';
 import type { PdfRenderer } from './pdf-view';
-import type { ConfirmResult, ReviewDoc } from './review-data';
+import type { ConfirmResult, ReviewDoc, TrustedResult } from './review-data';
 import {
   bannerLines,
   CATEGORY_LABELS,
@@ -19,7 +19,7 @@ import type { FieldName, ReviewField } from './review-model';
 import { told } from './toast';
 import type { Toast } from './toast';
 import { el } from './view-util';
-import { withInfo } from './info-tip';
+import { infoTip, withInfo } from './info-tip';
 
 export interface ReviewInput {
   docs: readonly ReviewDoc[];
@@ -40,6 +40,10 @@ export interface ReviewInput {
     input: { apartmentId: string; corrections: BillCorrections },
   ) => Promise<ConfirmResult>;
   onDismiss: (doc: ReviewDoc) => Promise<boolean>;
+  /** R568: registers the documents marked `trusted`; absent, no button. */
+  onRegisterTrusted?: (docs: readonly ReviewDoc[]) => Promise<TrustedResult>;
+  /** R565: `false` while the folder is read-only (no button that writes). */
+  writable?: boolean;
   toast: Toast;
   /** Called after a document was confirmed or set aside: the list changes. */
   onDone: () => void;
@@ -148,6 +152,75 @@ function markInvalid(control: HTMLElement, invalid: boolean): void {
     'aria-describedby',
     hidden ? `${control.id}-errore` : `${control.id}-segno ${control.id}-errore`,
   );
+}
+
+/** R568: the message after «Registra quelle dei fornitori fidati». */
+function trustedText(r: TrustedResult): string {
+  const done =
+    r.registered === 0
+      ? 'Nessuna bolletta registrata'
+      : r.registered === 1
+        ? 'Registrata una bolletta'
+        : `Registrate ${String(r.registered)} bollette`;
+  const stayed =
+    r.stayed === 0
+      ? ''
+      : r.stayed === 1
+        ? '; una è rimasta da rivedere'
+        : `; ${String(r.stayed)} sono rimaste da rivedere`;
+  const left =
+    r.notMoved === 0
+      ? ''
+      : r.notMoved === 1
+        ? ' Il PDF di una è rimasto in Da_smistare.'
+        : ` I PDF di ${String(r.notMoved)} sono rimasti in Da_smistare.`;
+  return `${done}${stayed}.${left}`;
+}
+
+/** R568: the button over the list, when some document would be registered by Robin itself. */
+function trustedBar(input: ReviewInput): HTMLElement | undefined {
+  const { onRegisterTrusted } = input;
+  const n = input.docs.filter((d) => d.trusted === true).length;
+  if (onRegisterTrusted === undefined || n === 0) return undefined;
+  const text =
+    n === 1
+      ? '1 bolletta è di un fornitore fidato e letta senza dubbi'
+      : `${String(n)} bollette sono di fornitori fidati e lette senza dubbi`;
+  // A white card row at the top of the list, with the happy Robin (user1, 18 December 2026).
+  const bar = el('div', 'card review-trusted');
+  const robin = el('span', 'robin-ok');
+  robin.setAttribute('aria-hidden', 'true');
+  const run = el('button', 'btn btn-primary', n === 1 ? 'Registra' : `Registra le ${String(n)}`);
+  run.type = 'button';
+  run.disabled = input.writable === false;
+  run.addEventListener('click', () => {
+    run.disabled = true;
+    onRegisterTrusted(input.docs).then(
+      (result) => {
+        told(input.toast, trustedText(result), result.undo);
+        input.onDone();
+      },
+      () => {
+        run.disabled = false;
+        input.toast('Non è stato possibile registrarle. Riprova tra poco.');
+      },
+    );
+  });
+  const said = el('p', '', text);
+  said.id = 'fidati-testo';
+  // The button reads with its sentence: «Registra le 3» alone says not what.
+  run.setAttribute('aria-describedby', said.id);
+  bar.append(
+    robin,
+    said,
+    infoTip('Informazioni sulle bollette dei fornitori fidati', 'fidati-info', [
+      'Robin le avrebbe registrate da solo, ma erano già qui prima che il fornitore diventasse fidato. Le altre restano qui con il loro motivo.',
+      'Ognuna si annulla da Cronologia.',
+    ]),
+    el('span', 'spacer'),
+    run,
+  );
+  return bar;
 }
 
 /** What was typed in a document not yet confirmed: it is there again when the document comes back. */
@@ -614,7 +687,8 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   body.append(left, right);
   // After a confirmation, a «Salta» or a «Non è una bolletta» the old buttons are gone: the
   // keyboard continues from the position of the document now shown.
-  outlet.replaceChildren(heading(docs.length), nav, body);
+  const bar = trustedBar(input);
+  outlet.replaceChildren(heading(docs.length), ...(bar === undefined ? [] : [bar]), nav, body);
   position.tabIndex = -1;
   if (input.focusOnDraw === true && outlet.isConnected) position.focus();
 }

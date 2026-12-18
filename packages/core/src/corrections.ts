@@ -187,3 +187,24 @@ export async function inboxFileState(
 ): Promise<InboxFileState> {
   return (await inboxIndex(store))(fileHash, pages);
 }
+
+/**
+ * R568: whether a registration of the pages `pages` of the file `fileHash` was undone (a deleted
+ * bill or instalment of the same part), also while the file waits for a person, where
+ * `inboxIndex` says `waiting`. Read once for a whole list.
+ */
+export async function undoneIndex(
+  store: Store,
+): Promise<(fileHash: string, pages?: [number, number]) => boolean> {
+  const all = { includeDeleted: true };
+  const deleted = [
+    ...(await loadAll(store, 'bill', BillSchema, all)).records,
+    ...(await loadAll(store, 'instalment', InstalmentSchema, all)).records,
+  ].filter((r) => r.deleted === true);
+  return (fileHash, pages) => {
+    const part = pages === undefined ? undefined : { pages, documentKind: 'unknown' as const };
+    return deleted.some(
+      (r) => r.fileHash === fileHash && samePages(r.fileDocument, part) === 'same',
+    );
+  };
+}

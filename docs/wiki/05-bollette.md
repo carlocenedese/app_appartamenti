@@ -59,6 +59,8 @@ Cosa succede dopo: un messaggio dice «Bolletta salvata in Appartamento A.» con
 
 Se hai confermato la bolletta senza cambiare nessun campo, da quel momento Robin si fida del suo fornitore: la prossima bolletta dello stesso fornitore, se la lettura è pulita, la registra da solo. Una conferma in cui hai corretto un campo non rende il fornitore fidato: finché non lo è, Robin chiede ancora. La fiducia vale per il fornitore, quindi per tutti gli appartamenti che ricevono le sue bollette. Per farti chiedere sempre conferma, togli la spunta «Registra da solo» sulla sua riga, nella scheda «Condominio», in «Fornitori» (vedi [Condominio](08-condominio.md)).
 
+Le bollette arrivate prima che il fornitore diventasse fidato restano in «Da rivedere»: Robin non le registra da solo. Se alcune hanno una lettura pulita, in cima alla lista compare una riga con il Robin verde: «3 bollette sono di fornitori fidati e lette senza dubbi» e il pulsante «Registra le 3» (con una sola, «Registra»). Premilo: Robin le registra tutte insieme e sposta i loro PDF, come se le avesse lette adesso. Il messaggio dice «Registrate 3 bollette.» con «Annulla», che le riporta tutte indietro; ognuna si annulla anche da Cronologia. Le altre restano in «Da rivedere» con il loro motivo. Una bolletta di cui hai già annullato la registrazione non conta: decidi tu, una per una. Se la cartella è in sola lettura, il pulsante è spento.
+
 Se la bolletta c'è già, Robin lo dice sotto i pulsanti: «Questa bolletta è già registrata.» oppure «Forse questa bolletta è già registrata: controlla le bollette di questo appartamento.»
 
 ## Aggiungere una bolletta a mano, con o senza PDF

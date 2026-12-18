@@ -7,6 +7,11 @@
   align-items: center;
   gap: var(--spazio-12);
 }
+.review-trusted {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-12);
+}
 .shell .review-position {
   font-weight: var(--peso-forte);
 }

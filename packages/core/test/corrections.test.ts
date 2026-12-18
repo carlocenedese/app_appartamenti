@@ -13,6 +13,7 @@ import {
   importBill,
   inboxFileState,
   inboxIndex,
+  undoneIndex,
   loadAll,
   pendingDocuments,
   readJournal,
@@ -364,6 +365,21 @@ describe('dismissPendingDocument and inboxFileState', () => {
     expect(await inboxFileState(store, fileHash)).toBe('waiting');
     await dismissPendingDocument(store, held.pendingId, 'u', clock, ids('d'));
     expect(await inboxFileState(store, fileHash)).toBe('dismissed');
+  });
+
+  it('still knows an undone registration while its file waits for a person (R568)', async () => {
+    const { store, input, fileHash, clock } = await setup();
+    await importBill(store, input, 'user1', clock, ids('w'));
+    expect((await undoneIndex(store))(fileHash)).toBe(false);
+    await importBill(store, { ...input, mode: 'manual' }, 'user1', clock, ids('a'));
+    await undoBillImport(store, fileHash, 'user1', clock, ids('u'));
+    await importBill(store, { ...input, holdForReview: true }, 'u', clock, ids('b'));
+    // `inboxFileState` says `waiting` here: the undone part is still told apart.
+    expect(await inboxFileState(store, fileHash)).toBe('waiting');
+    const undone = await undoneIndex(store);
+    expect(undone(fileHash)).toBe(true);
+    expect(undone(fileHash, [1, 1])).toBe(false);
+    expect(undone('0'.repeat(64))).toBe(false);
   });
 
   it('answers for many files from one reading of the folder', async () => {

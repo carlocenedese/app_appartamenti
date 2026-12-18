@@ -478,3 +478,72 @@ describe('renderReview', () => {
     expect(outlet.querySelector('.pdf-page')?.textContent).toBe('nuova');
   });
 });
+
+describe('R568: «Registra quelle dei fornitori fidati»', () => {
+  const trusted = (id: string) => doc({ pendingId: id, trusted: true });
+  const register = (result: {
+    registered: number;
+    stayed: number;
+    notMoved: number;
+    undo: string[];
+  }) => vi.fn(() => Promise.resolve(result));
+
+  it('shows only with something to register, its count in the label and an «i»', () => {
+    draw();
+    expect(outlet.querySelector('.review-trusted')).toBeNull();
+    input.docs = [trusted('doc-1'), trusted('doc-2'), doc({ pendingId: 'doc-3' })];
+    input.onRegisterTrusted = register({ registered: 2, stayed: 0, notMoved: 0, undo: [] });
+    draw();
+    const bar = outlet.querySelector('.review-trusted');
+    expect(bar?.textContent).toContain('2 bollette sono di fornitori fidati e lette senza dubbi');
+    // The green happy Robin, decorative.
+    expect(bar?.querySelector('.robin-ok')?.getAttribute('aria-hidden')).toBe('true');
+    expect(button('Registra le 2').disabled).toBe(false);
+    expect(button('Registra le 2').classList.contains('btn-primary')).toBe(true);
+    expect(infoText(outlet, 'Informazioni sulle bollette dei fornitori fidati')).toContain(
+      'Cronologia',
+    );
+    input.docs = [trusted('doc-1'), doc({ pendingId: 'doc-2' })];
+    draw();
+    expect(outlet.querySelector('.review-trusted')?.textContent).toContain(
+      '1 bolletta è di un fornitore fidato e letta senza dubbi',
+    );
+    expect(button('Registra')).toBeDefined();
+  });
+
+  it('is off while the folder is read-only', () => {
+    input.docs = [trusted('doc-1')];
+    input.onRegisterTrusted = register({ registered: 1, stayed: 0, notMoved: 0, undo: [] });
+    input.writable = false;
+    draw();
+    expect(button('Registra').disabled).toBe(true);
+  });
+
+  it('registers them, says how many with «Annulla» for all, and draws the list again', async () => {
+    input.docs = [trusted('doc-1'), trusted('doc-2'), trusted('doc-3')];
+    input.onRegisterTrusted = register({
+      registered: 3,
+      stayed: 0,
+      notMoved: 0,
+      undo: ['o1', 'o2', 'o3'],
+    });
+    draw();
+    button('Registra le 3').click();
+    await flush();
+    expect(input.onRegisterTrusted).toHaveBeenCalledWith(input.docs);
+    expect(input.toast).toHaveBeenCalledWith('Registrate 3 bollette.', ['o1', 'o2', 'o3']);
+    expect(input.onDone).toHaveBeenCalledOnce();
+  });
+
+  it('says how many stayed, and which PDFs did not move', async () => {
+    input.docs = [trusted('doc-1'), trusted('doc-2'), trusted('doc-3')];
+    input.onRegisterTrusted = register({ registered: 1, stayed: 2, notMoved: 1, undo: ['o1'] });
+    draw();
+    button('Registra le 3').click();
+    await flush();
+    expect(input.toast).toHaveBeenCalledWith(
+      'Registrata una bolletta; 2 sono rimaste da rivedere. Il PDF di una è rimasto in Da_smistare.',
+      ['o1'],
+    );
+  });
+});
