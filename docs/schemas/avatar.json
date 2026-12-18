@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "rev": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "deleted": {
+      "type": "boolean"
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "user",
+            "apartment",
+            "contact"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ]
+    },
+    "look": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "robin"
+            },
+            "color": {
+              "type": "string",
+              "enum": [
+                "indaco",
+                "pettirosso",
+                "salvia",
+                "cielo",
+                "prugna",
+                "senape",
+                "ciliegia",
+                "ardesia",
+                "laguna"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "color"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "initial"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "photo"
+            },
+            "dataUrl": {
+              "type": "string",
+              "maxLength": 60000,
+              "pattern": "^data:image\\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$"
+            }
+          },
+          "required": [
+            "kind",
+            "dataUrl"
+          ]
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "v",
+    "rev",
+    "target",
+    "look"
+  ],
+  "description": "id is avatar-<target kind>-<target id>; the initial only for a user."
+}

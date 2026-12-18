@@ -49,6 +49,8 @@ describe('loadHomeData', () => {
       facts: [],
       rents: { n: 0, of: 0 },
       cash: {},
+      // R566: no image saved yet.
+      avatars: new Map(),
     });
     const other = await loadHomeData(store, { today: '2026-11-24', userId: 'u-9' });
     expect(other.status === 'loaded' && 'userName' in other).toBe(false);

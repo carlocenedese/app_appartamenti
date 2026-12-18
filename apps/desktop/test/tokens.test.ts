@@ -32,6 +32,32 @@ describe('tokens.css', () => {
     expect(dark.get('--categoria-imposte-segno')).toBe('#e8c08a');
   });
 
+  it('keeps every bird of an avatar at 3:1 on its circle, in both themes (R566)', () => {
+    const luminance = (hex: string): number => {
+      const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
+        const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: string, b: string): number => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+    };
+    const colours = ['indaco', 'pettirosso', 'salvia', 'cielo', 'prugna', 'senape', 'ciliegia'];
+    for (const theme of [light, dark]) {
+      for (const c of [...colours, 'ardesia', 'laguna']) {
+        const bird = theme.get(`--avatar-${c}-uccello`) ?? '';
+        const ground = theme.get(`--avatar-${c}-fondo`) ?? '';
+        expect(contrast(bird, ground), c).toBeGreaterThanOrEqual(3);
+        // The breast on the bird: white (dark in the dark theme), orange for indaco.
+        const breast = theme.get(c === 'indaco' ? '--avatar-indaco-petto' : '--avatar-petto') ?? '';
+        expect(contrast(breast, bird), `${c} breast`).toBeGreaterThanOrEqual(3);
+      }
+    }
+    expect(light.get('--avatar-indaco-uccello')).toBe('#2e3a8c');
+  });
+
   it('uses only the allowed distances', () => {
     const allowed = [0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64];
     for (const [name, value] of light) {

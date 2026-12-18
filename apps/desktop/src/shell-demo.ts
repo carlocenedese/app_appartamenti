@@ -28,6 +28,8 @@ import { renderFolderStatus } from './folder-status';
 import type { FolderActions } from './folder-status';
 import type { TauriStore as TauriStoreType } from './tauri-store';
 import { renderApartments } from './apartments';
+import { makeAvatarOf } from './avatar';
+import { removeAvatarLook, saveAvatarLook } from './avatar-data';
 import type { ApartmentsView } from './apartments';
 import { renderCondo } from './condo';
 import type { CondoState } from './condo';
@@ -913,6 +915,20 @@ export async function showShellDemo(
   document.body.replaceChildren(root, toastHost);
   let data: Loaded | undefined;
   let home: HomeState = { kind: 'loading' };
+  // R566: the images from the data read last; changed only with a folder, a user, and writable.
+  const avatarOf = makeAvatarOf(
+    () => data?.avatars,
+    () => {
+      const io = settlementIo;
+      return io === undefined || reasons.length > 0 || assessFailed
+        ? undefined
+        : {
+            save: (target, look) => saveAvatarLook(io, target, look),
+            remove: (target) => removeAvatarLook(io, target),
+            toast,
+          };
+    },
+  );
   // «Card | Tabella» of «Appartamenti»: kept while Robin is open, over every redraw.
   let apartmentsView: ApartmentsView = 'card';
 
@@ -998,6 +1014,8 @@ export async function showShellDemo(
       apartments: data?.apartments ?? [],
       ...(home.kind === 'ready' ? { reviewCount: home.model.reviewCount } : {}),
       ...(data?.userName === undefined ? {} : { userName: data.userName }),
+      ...(userId === undefined ? {} : { userId }),
+      avatarOf,
       onSearch: search,
       ...(settlementIo === undefined
         ? {}
@@ -1159,6 +1177,7 @@ export async function showShellDemo(
               },
             }),
         facts: data?.facts ?? [],
+        avatarOf,
         view: apartmentsView,
         onView: (view) => {
           apartmentsView = view;
@@ -1433,6 +1452,7 @@ export async function showShellDemo(
           ...(onDisk ? { folder } : {}),
           ...(groups === undefined ? {} : { groups }),
           writable: reasons.length === 0 && !assessFailed,
+          avatarOf,
           actions: {
             ...(groups === undefined ? {} : { groups: groupActions }),
             tolerance: io === undefined ? none : (bp) => saveImuTolerance(io, bp),
@@ -2002,6 +2022,7 @@ export async function showShellDemo(
             ...(focus === undefined ? {} : { focus }),
             // R565: as «Impostazioni», no write offered while the folder is read-only.
             writable: reasons.length === 0 && !assessFailed,
+            avatarOf,
             actions: {
               addDocument: io === undefined ? none : (input) => addCondoDocument(io, input),
               addRate: io === undefined ? none : (input) => addCondoRate(io, input),
@@ -2938,6 +2959,7 @@ export async function showShellDemo(
                 show(undefined, filterControls().indexOf(document.activeElement as Element));
               },
               choices: { apartments, people: users },
+              avatarOf,
               ...(checkSelection === undefined ? {} : { onCheck: checkSelection }),
               onUndo: (id) =>
                 undo(id).then((result) => {

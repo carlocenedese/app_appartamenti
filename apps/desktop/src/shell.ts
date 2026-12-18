@@ -4,6 +4,7 @@
  * are `#/…` addresses, so every entry is a plain link. The shell shows only what it is given:
  * a count, a name or a search the caller does not have are left out, never invented.
  */
+import type { AvatarOf } from './avatar';
 import { button, el } from './view-util';
 import { GUIDE_SLUG } from './guide-markdown';
 
@@ -143,6 +144,10 @@ export interface ShellInput {
   reviewCount?: number;
   /** Who is using the app on this computer. */
   userName?: string;
+  /** R566: their profile, for their image. */
+  userId?: string;
+  /** R566: draws the image of a person or an apartment; absent: the initial. */
+  avatarOf?: AvatarOf;
   /** The top-bar selector: an apartment, or `null` for «Tutti gli appartamenti». */
   onApartment: (apartmentId: string | null) => void;
   /** «Cerca» (plan 59); absent: no field. */
@@ -282,7 +287,11 @@ function sidebar(input: ShellInput): HTMLElement {
   if (userName === '') {
     account.append(el('span', 'account-name', 'Impostazioni'));
   } else {
-    account.append(avatar(userName), el('span', 'account-name', userName));
+    const face =
+      input.avatarOf !== undefined && input.userId !== undefined
+        ? input.avatarOf({ kind: 'user', id: input.userId }, userName)
+        : avatar(userName);
+    account.append(face, el('span', 'account-name', userName));
     account.setAttribute('aria-label', `Impostazioni, ${userName}`);
     account.title = 'Impostazioni';
   }
@@ -421,6 +430,7 @@ function apartmentHead(
   tab: ApartmentTab,
   onEdit?: (apartmentId: string) => void,
   onNewContract?: (apartmentId: string) => void,
+  avatarOf?: AvatarOf,
 ): HTMLElement[] {
   const crumbs = el('nav', 'breadcrumbs');
   crumbs.setAttribute('aria-label', 'Percorso');
@@ -431,7 +441,11 @@ function apartmentHead(
   crumbs.append(up, icon('chevron-right'), here);
 
   const head = el('div', 'apartment-head');
-  head.append(avatar(apartment.name), el('h1', '', apartment.name));
+  // R566: the image of the apartment, changed by pressing it where the folder can be written.
+  const face =
+    avatarOf?.({ kind: 'apartment', id: apartment.id }, apartment.name, { editable: true }) ??
+    avatar(apartment.name);
+  head.append(face, el('h1', '', apartment.name));
   if (onNewContract !== undefined) {
     const add = button('Nuovo contratto', () => onNewContract(apartment.id));
     add.className = 'btn btn-secondary btn-small apartment-edit';
@@ -476,7 +490,9 @@ export function renderShell(
   if (apartment !== undefined && route.page === 'appartamento') {
     // The page of a tenant has its own breadcrumbs and head (Figma 10).
     if (route.tenant === undefined)
-      main.append(...apartmentHead(apartment, route.tab, input.onEdit, input.onNewContract));
+      main.append(
+        ...apartmentHead(apartment, route.tab, input.onEdit, input.onNewContract, input.avatarOf),
+      );
   } else if (route.page === 'appartamento' && input.apartments.length > 0) {
     // An address of an apartment the group does not have (removed, or typed by hand).
     const back = link('', { page: 'appartamenti' }, false);

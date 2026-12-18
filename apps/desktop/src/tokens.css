@@ -84,6 +84,27 @@
   --grafico-straordinarie: #cbd5e1;
   /* The illustrations of the welcome keep their colours in both themes (REGOLE §2): light ground. */
   --illustrazione-fondo: #ffffff;
+  /* R566: the Robin bird of an avatar on its circle, nine colours; the breast white (orange for indaco). */
+  --avatar-petto: #ffffff;
+  --avatar-indaco-petto: #f2a25c;
+  --avatar-indaco-uccello: #2e3a8c;
+  --avatar-indaco-fondo: #e6e9f7;
+  --avatar-pettirosso-uccello: #c2571b;
+  --avatar-pettirosso-fondo: #fdebdd;
+  --avatar-salvia-uccello: #1f8a54;
+  --avatar-salvia-fondo: #e3f2ea;
+  --avatar-cielo-uccello: #1b6fb0;
+  --avatar-cielo-fondo: #e1effa;
+  --avatar-prugna-uccello: #7a3e9d;
+  --avatar-prugna-fondo: #f1e6f6;
+  --avatar-senape-uccello: #9a6b00;
+  --avatar-senape-fondo: #faf0d4;
+  --avatar-ciliegia-uccello: #b3343a;
+  --avatar-ciliegia-fondo: #fce4e4;
+  --avatar-ardesia-uccello: #45525e;
+  --avatar-ardesia-fondo: #e8ecef;
+  --avatar-laguna-uccello: #0e7c7b;
+  --avatar-laguna-fondo: #e0f3f3;
 
   --spazio-2: 2px;
   --spazio-4: 4px;
@@ -207,6 +228,28 @@
   --grafico-imposte: #475569;
   --grafico-straordinarie: #334155;
   --illustrazione-fondo: #ffffff;
+  /* R566: light birds on dark circles; the breast dark, as the ground. */
+  --avatar-petto: #0b1220;
+  /* Dark enough to stand out on the light indaco bird (3:1). */
+  --avatar-indaco-petto: #8c3f0c;
+  --avatar-indaco-uccello: #a5b4fc;
+  --avatar-indaco-fondo: #23264a;
+  --avatar-pettirosso-uccello: #fdba8c;
+  --avatar-pettirosso-fondo: #3a2216;
+  --avatar-salvia-uccello: #7bd3a2;
+  --avatar-salvia-fondo: #12301f;
+  --avatar-cielo-uccello: #93c5fd;
+  --avatar-cielo-fondo: #16254a;
+  --avatar-prugna-uccello: #d8b4fe;
+  --avatar-prugna-fondo: #2e1f3d;
+  --avatar-senape-uccello: #f2c66d;
+  --avatar-senape-fondo: #332811;
+  --avatar-ciliegia-uccello: #ff9b94;
+  --avatar-ciliegia-fondo: #3a1917;
+  --avatar-ardesia-uccello: #cbd5e1;
+  --avatar-ardesia-fondo: #262b33;
+  --avatar-laguna-uccello: #5eead4;
+  --avatar-laguna-fondo: #12302d;
 }
 
 :root[data-theme='light'] {

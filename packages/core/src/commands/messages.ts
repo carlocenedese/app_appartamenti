@@ -389,6 +389,9 @@ export const RECONCILE_KINDS: readonly string[] = [
   'tax.copy',
   'tax.assign',
   'contact.save',
+  // R566: the image of a person, an apartment or a supplier.
+  'avatar.save',
+  'avatar.remove',
   'legal-rate.save',
   'tax.confirm',
   'tenant.card',

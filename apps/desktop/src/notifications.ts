@@ -46,6 +46,8 @@ import { closedLocks, findLock } from './closed-lock';
 import { closedNote, lockId, lockedButton } from './closed-note';
 import type { Operation, TransferPurpose, UndoRefusal } from '@bollette/core';
 import type { Store } from '@bollette/core';
+import { ROBIN_LOOK, avatarNode } from './avatar';
+import type { AvatarOf } from './avatar';
 import { localTime } from './folder-status';
 import type { TauriStore } from './tauri-store';
 import type { Toast, ToastAction } from './toast';
@@ -130,6 +132,8 @@ const TAKEOVER = 'tenancy.takeover';
 const CONDO = ['condo.document', 'condo.instalment'];
 /** R565: a supplier of «Condominio · Fornitori» saved, and «Registra da solo». */
 const SUPPLIERS = ['contact.save', 'profile.auto-register'];
+/** R566: the image of a person, an apartment or a supplier changed, or its photo taken away. */
+const AVATARS = ['avatar.save', 'avatar.remove'];
 /** What a person took away (plan 63). */
 const REMOVED = [
   'payable.remove',
@@ -210,6 +214,7 @@ const BY_HAND = new Set([
   ...REMOVED,
   ...PAYMENTS,
   ...SUPPLIERS,
+  ...AVATARS,
 ]);
 
 /**
@@ -316,11 +321,26 @@ const ICON_OF_PREFIX: ReadonlyMap<string, string> = new Map([
   ...['apartment', 'tenant', 'contract', 'tenancy', 'account', 'module', 'supply'].map(
     (p) => [p, 'icon-apartments'] as const,
   ),
-  ...['settings', 'profile', 'profiles', 'bank-profile', 'consumption', 'legal-rate', 'users'].map(
-    (p) => [p, 'icon-settings'] as const,
-  ),
+  ...[
+    'settings',
+    'profile',
+    'profiles',
+    'bank-profile',
+    'consumption',
+    'legal-rate',
+    'users',
+    // R566.
+    'avatar',
+  ].map((p) => [p, 'icon-settings'] as const),
   ['period', 'icon-check'],
 ]);
+
+/** R566: Robin's bird in Cronologia: no target, so the change of a person never repaints it. */
+function robinFace(): HTMLElement {
+  const face = avatarNode({ kind: 'user', id: 'auto' }, ROBIN_LOOK, 'Robin', 'log-avatar');
+  delete face.dataset.avatar;
+  return face;
+}
 
 /** The icon of an operation; a bill or an instalment has the one of its kind when it says it. */
 export function operationIcon(kind: string, changes: readonly { after?: unknown }[]): string {
@@ -1124,6 +1144,8 @@ export interface NotificationsInput {
   };
   /** What an undo of the chosen ones would run into (`selectionConflicts`); absent: no check. */
   onCheck?: (ids: string[]) => Promise<SelectionConflict[]>;
+  /** R566: the image of who made each operation, before their name; absent: none. */
+  avatarOf?: AvatarOf;
 }
 
 const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number}`>, string> = {
@@ -1825,16 +1847,23 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       }
       const row = el('li', 'list-row log-row');
       const body = el('span', 'list-text');
-      body.append(
-        el('span', 'list-title', screenDates(op.summary)),
-        el(
-          'span',
-          'list-detail',
-          [op.automatic ? 'Robin' : op.who, localTime(op.at).slice(11), op.apartmentName]
-            .filter((part) => part !== undefined)
-            .join(' · '),
-        ),
+      const detail = el(
+        'span',
+        'list-detail',
+        [op.automatic ? 'Robin' : op.who, localTime(op.at).slice(11), op.apartmentName]
+          .filter((part) => part !== undefined)
+          .join(' · '),
       );
+      // R566: Robin's own rows have the bird of the logo.
+      const { avatarOf } = input;
+      if (avatarOf !== undefined) {
+        detail.prepend(
+          op.automatic
+            ? robinFace()
+            : avatarOf({ kind: 'user', id: op.whoId }, op.who, { className: 'log-avatar' }),
+        );
+      }
+      body.append(el('span', 'list-title', screenDates(op.summary)), detail);
       const mark = el('span', `icon log-icon ${op.icon ?? 'icon-history'}`);
       mark.setAttribute('aria-hidden', 'true');
       row.append(mark, body);

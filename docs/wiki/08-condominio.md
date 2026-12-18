@@ -91,7 +91,7 @@ Questa operazione oggi non ha una schermata dedicata nella scheda «Condominio»
 In fondo alla scheda «Condominio» la parte «Fornitori» raccoglie chi serve l'appartamento, in due gruppi.
 
 - «Utenze (dalle bollette)»: si riempie da sola. C'è una riga per ogni fornitore e tipo di bolletta dell'appartamento, per esempio «Gasnova · Gas», con sotto la data dell'ultima bolletta e lo stato del fornitore: «fidato» se Robin ne ha già una bolletta confermata così come l'aveva letta, «da confermare una volta» se non ancora. Se l'appartamento non ha bollette, il gruppo dice «Ancora nessuna bolletta per questo appartamento.».
-- «Manutenzione e altri contatti»: i contatti che scrivi tu, come l'idraulico o l'elettricista di fiducia, con telefono, e-mail e gli altri appartamenti che servono («anche …»).
+- «Manutenzione e altri contatti»: i contatti che scrivi tu, come l'idraulico o l'elettricista di fiducia, con telefono, e-mail e gli altri appartamenti che servono («anche …»). Ognuno ha la sua immagine, il pettirosso in un colore o una foto: premila nella riga, o in «Modifica», per cambiarla (vedi «Cambiare l'immagine» in [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md)). Il mestiere resta scritto nella riga.
 
 ### Aggiungere un fornitore
 

@@ -5,6 +5,7 @@
 import { TRADES, formatEuro } from '@bollette/core';
 import type { Cents } from '@bollette/core';
 import { legendHeader } from './apartments';
+import type { AvatarOf } from './avatar';
 import { CATEGORIES, categoryTile, figure, select, voci } from './bills';
 import { GONE_SUPPLIER, TRADE_ORDER } from './condo-data';
 import type {
@@ -53,6 +54,8 @@ export type CondoState =
       actions: CondoActions;
       /** R565: false while the folder is read-only: «Fornitori» offers no write. */
       writable?: boolean;
+      /** R566: the image of each supplier typed by hand; absent: the icon of its trade. */
+      avatarOf?: AvatarOf;
       /**
        * `year`: the year was just chosen, the keyboard goes back to its selector; `suppliers`
        * (R565): a write of «Fornitori», the keyboard goes back to its title.
@@ -463,13 +466,13 @@ function decorative(name: string): HTMLElement {
   return tile;
 }
 
-function supplierRow(title: string, detail: string, icon: string): HTMLElement {
+function supplierRow(title: string, detail: string, icon: string | HTMLElement): HTMLElement {
   const row = el('li', 'list-row');
   const cell = el('span', 'bill-cell');
   const text = el('span', 'bill-text');
   text.append(el('span', 'list-title-plain', title));
   if (detail !== '') text.append(el('span', 'list-detail', detail));
-  cell.append(decorative(icon), text);
+  cell.append(typeof icon === 'string' ? decorative(icon) : icon, text);
   row.append(cell);
   return row;
 }
@@ -557,6 +560,7 @@ function supplierPanel(
   actions: CondoActions,
   row: CondoSupplier | undefined,
   onClose: () => void,
+  avatarOf?: AvatarOf,
 ): HTMLElement {
   const trade = choice(
     'forn-mestiere',
@@ -612,9 +616,22 @@ function supplierPanel(
   const notes = fieldOf('forn-note', 'Note', notesInput, {
     help: 'Riservate ai proprietari: interventi, costi, orari.',
   });
+  // R566: the image of a supplier already saved, changed at once as in its row.
+  const image: HTMLElement[] = [];
+  if (row !== undefined && avatarOf !== undefined) {
+    const wrap = el('div', 'field');
+    wrap.append(
+      el('span', 'field-label', 'Immagine'),
+      avatarOf({ kind: 'contact', id: row.id }, row.name, {
+        className: 'condo-avatar',
+        editable: true,
+      }),
+    );
+    image.push(wrap);
+  }
   return formPanel({
     title: row === undefined ? 'Aggiungi fornitore' : `Modifica · ${row.name}`,
-    fields: [trade.wrap, name.wrap, phone.wrap, email.wrap, served, notes.wrap],
+    fields: [...image, trade.wrap, name.wrap, phone.wrap, email.wrap, served, notes.wrap],
     submit: 'Salva',
     run: () => {
       const v = { trade: trade.read(), name: readName(), apartmentIds: readServed() };
@@ -645,15 +662,22 @@ function suppliersSection(
   writable: boolean,
   /** Closes the panel open above, so one form is open at a time. */
   closeOther: () => void,
+  avatarOf?: AvatarOf,
 ): { section: HTMLElement; close: () => void } {
   const section = el('section', 'condo-suppliers');
   const slot = el('div', 'payables-slot');
   const open = (row: CondoSupplier | undefined, opener: HTMLElement): void => {
     closeOther();
-    const panel = supplierPanel(view, actions, row, () => {
-      slot.replaceChildren();
-      opener.focus();
-    });
+    const panel = supplierPanel(
+      view,
+      actions,
+      row,
+      () => {
+        slot.replaceChildren();
+        opener.focus();
+      },
+      avatarOf,
+    );
     slot.replaceChildren(panel);
     panel.querySelector<HTMLElement>('h2')?.focus();
   };
@@ -686,7 +710,13 @@ function suppliersSection(
       ]
         .filter((t) => t !== undefined)
         .join(' · ');
-      const row = supplierRow(title, detail, TRADE_ICONS[s.trade]);
+      // R566: the image of the supplier; its trade stays in the words.
+      const face =
+        avatarOf?.({ kind: 'contact', id: s.id }, s.name, {
+          className: 'condo-avatar',
+          editable: true,
+        }) ?? TRADE_ICONS[s.trade];
+      const row = supplierRow(title, detail, face);
       if (writable) {
         row.append(
           rowMenu(title, [
@@ -729,8 +759,12 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
   }
   const { view, actions } = state;
   const slot = el('div', 'payables-slot');
-  const suppliers = suppliersSection(view, actions, state.writable !== false, () =>
-    slot.replaceChildren(),
+  const suppliers = suppliersSection(
+    view,
+    actions,
+    state.writable !== false,
+    () => slot.replaceChildren(),
+    state.avatarOf,
   );
   const opener = (label: string, primary: boolean, panelOf: Panel): HTMLButtonElement => {
     const open = el('button', primary ? 'btn btn-primary' : 'btn btn-secondary', label);
