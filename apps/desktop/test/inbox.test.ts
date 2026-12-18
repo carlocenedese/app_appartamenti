@@ -18,7 +18,7 @@ import {
 import type { ExtractionResult } from '@bollette/core';
 import { inboxMessage, readInbox } from '../src/inbox';
 import type { InboxResult } from '../src/inbox';
-import { recentOperations, undoAutomatic } from '../src/notifications';
+import { canUndo, recentOperations, undoAll, undoAutomatic } from '../src/notifications';
 import { renderReview } from '../src/review';
 import { confirmDoc, dismissDoc, loadReviewDocs, registerTrustedDocs } from '../src/review-data';
 import { TauriStore } from '../src/tauri-store';
@@ -821,6 +821,22 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
     expect(again).toHaveLength(3);
     // user1 undid them on purpose: a person decides now.
     expect(again.filter((d) => d.trusted === true)).toEqual([]);
+  });
+
+  it('offers one «Annulla» for all, as the message does, and it takes every one back', async () => {
+    await waitThenTrust();
+    const { undo } = await registerTrustedDocs(io(), await loadReviewDocs(io()));
+    expect(undo).toHaveLength(2);
+    expect(await canUndo(store, undo)).toBe(true);
+    const said = await undoAll(
+      (id) => undoAutomatic(store, id, { profileId: 'u-1', clock, newId }),
+      undo,
+    );
+    expect(said.wrote).toBe(true);
+    expect(said.text.startsWith('Annullato in parte')).toBe(false);
+    expect((await loadAll(store, 'bill', BillSchema)).records).toEqual([]);
+    expect(fs.files.has(`${INBOX}/luce-1.pdf`)).toBe(true);
+    expect(fs.files.has(`${INBOX}/luce-2.pdf`)).toBe(true);
   });
 
   it('keeps going when one is no longer clean, and says how many stayed', async () => {

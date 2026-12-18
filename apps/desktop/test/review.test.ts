@@ -613,6 +613,20 @@ describe('R569: the document view in one bar', () => {
     );
   });
 
+  it('offers «Apri il PDF» in «⋯» only inside the app', () => {
+    draw();
+    expect(button('Apri il PDF')).toBeUndefined();
+    const onOpenPdf = vi.fn();
+    input.onOpenPdf = onOpenPdf;
+    draw();
+    button('Apri il PDF').click();
+    expect(onOpenPdf).toHaveBeenCalledWith('AppartamentoUno/Da_smistare/gas.pdf');
+  });
+
+  it('lays the row of the trusted suppliers out in a row, not as a card column', () => {
+    expect(reviewCss).toMatch(/\.review-trusted \{[^}]*flex-direction: row;/);
+  });
+
   it('shows Robin asleep when there is nothing to review', () => {
     input.docs = [];
     draw();

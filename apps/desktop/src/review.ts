@@ -43,6 +43,8 @@ export interface ReviewInput {
   onDismiss: (doc: ReviewDoc) => Promise<boolean>;
   /** R568: registers the documents marked `trusted`; absent, no button. */
   onRegisterTrusted?: (docs: readonly ReviewDoc[]) => Promise<TrustedResult>;
+  /** R569: opens a PDF of the group with the system app (plan 79); absent, no «Apri il PDF». */
+  onOpenPdf?: (path: string) => void;
   /** R565: `false` while the folder is read-only (no button that writes). */
   writable?: boolean;
   toast: Toast;
@@ -247,7 +249,8 @@ const PAIRS: Partial<Record<FieldName, FieldName>> = {
 
 /**
  * R569: the actions of a document in one bar: `confirm` (the only primary button), «Salta», and
- * «⋯» with «Non è una bolletta». `busy` switches them off while one works.
+ * «⋯» with «Non è una bolletta» and, inside the app, «Apri il PDF». `busy` switches them off
+ * while one works.
  */
 function actionBar(
   input: ReviewInput,
@@ -261,7 +264,14 @@ function actionBar(
   const skip = el('button', 'btn-link', 'Salta');
   skip.type = 'button';
   skip.addEventListener('click', () => input.onShow((index + 1) % docs.length));
-  const menu = rowMenu('documento', [['Non è una bolletta', () => dismiss()]]);
+  const { onOpenPdf } = input;
+  const { path } = doc;
+  const menu = rowMenu('documento', [
+    ['Non è una bolletta', () => dismiss()],
+    ...(onOpenPdf === undefined || path === undefined
+      ? []
+      : [['Apri il PDF', () => onOpenPdf(path)] as const]),
+  ]);
   const more = menu.querySelector('button') as HTMLButtonElement;
   more.setAttribute('aria-label', 'Altre azioni');
   more.title = 'Altre azioni';

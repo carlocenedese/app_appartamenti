@@ -55,7 +55,7 @@
   transform: scale(0.98);
 }
 .shell .btn:disabled,
-.shell .btn-link:disabled {
+.shell .review-bar .btn-link:disabled {
   opacity: 0.42;
   cursor: default;
 }

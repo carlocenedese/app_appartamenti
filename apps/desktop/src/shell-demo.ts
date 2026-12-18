@@ -2862,6 +2862,8 @@ export async function showShellDemo(
             onConfirm: confirm,
             onDismiss: dismiss,
             ...(registerTrusted === undefined ? {} : { onRegisterTrusted: registerTrusted }),
+            // «Apri il PDF» (R569): inside the app only, as «Apri» elsewhere (plan 79).
+            ...(opener === undefined ? {} : { onOpenPdf: (path: string) => openAt(path)?.() }),
             // R565: as «Impostazioni», no write offered while the folder is read-only.
             writable: reasons.length === 0 && !assessFailed,
             toast,
