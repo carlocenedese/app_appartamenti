@@ -9,6 +9,7 @@ const op = (over: Partial<RecentOperation> = {}): RecentOperation => ({
   id: 'op-1',
   at: '2026-11-30T10:00:00.000Z',
   who: 'Elena',
+  whoId: 'u-1',
   summary: 'Registrata bolletta Fornitore Luce 2026-10-01–2026-10-31',
   automatic: false,
   undoable: false,

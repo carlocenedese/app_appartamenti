@@ -38,6 +38,7 @@ import {
   undoByHand,
   undoImport,
   undoRefusal,
+  dependentsOf,
   undoTargetOf,
   writesBlocked,
 } from '@bollette/core';
@@ -255,7 +256,10 @@ export interface RecentOperation {
   id: string;
   at: string;
   who: string;
+  /** R560: 'auto' for what Robin did by itself, else the profile that did it. */
+  whoId: string;
   /** The apartment of the operation, when it has one. */
+  apartmentId?: string;
   apartmentName?: string;
   summary: string;
   /** Done by Robin when the folder was read, not by a person. */
@@ -282,11 +286,35 @@ export interface RecentOperation {
 export const OPERATIONS_STEP = 100;
 
 /**
- * The latest `limit` operations, newest first, with who made them.
+ * The filters of «Registro delle modifiche» (R560): `apartment` '' all, '-' none, else its id;
+ * `who` '' all, 'auto' what Robin did by itself, else a profile.
+ */
+export interface LogFilter {
+  apartment: string;
+  who: string;
+  order: 'new' | 'old';
+}
+export const NO_FILTER: LogFilter = { apartment: '', who: '', order: 'new' };
+
+/** Whether a row passes `filter` (its order aside). */
+export const passes = (
+  filter: LogFilter,
+  row: { apartmentId?: string | undefined; whoId: string },
+): boolean =>
+  (filter.apartment === '' ||
+    (filter.apartment === '-'
+      ? row.apartmentId === undefined
+      : row.apartmentId === filter.apartment)) &&
+  (filter.who === '' || row.whoId === filter.who);
+
+/**
+ * The latest `limit` operations, newest first, with who made them; with `filter`, of the whole
+ * journal before the limit, and oldest first when it says so.
  */
 export async function recentOperations(
   store: Store,
   limit = OPERATIONS_STEP,
+  filter: LogFilter = NO_FILTER,
 ): Promise<RecentOperation[]> {
   const users = await liveUsers(store);
   const apartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
@@ -319,60 +347,131 @@ export async function recentOperations(
     }
     return undefined;
   };
-  // Newest first: the first row of a transfer is the one that offers its purpose.
+  const newest = [...operations].sort((a, b) =>
+    a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : -1,
+  );
+  // Newest first over the whole journal, whatever the filter: the first row of a transfer is the
+  // one that offers its purpose.
   const purposeShown = new Set<string>();
-  return [...operations]
-    .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : -1))
-    .slice(0, limit)
-    .map((operation) => {
-      const transfer =
-        (operation.kind === CONFIRMED_TRANSFER || operation.kind === TRANSFER_PURPOSE) &&
-        undoTargetOf(operations, operation)?.id === operation.id
-          ? transfers.find(
-              (t) =>
-                t.source === 'confirmed' &&
-                !purposeShown.has(t.id) &&
-                operation.changes.some((c) => c.path === recordPath('transfer', t.id)),
-            )
-          : undefined;
-      if (transfer !== undefined) purposeShown.add(transfer.id);
-      const automatic = AUTO.has(operation.kind) || RECONCILE_RUNS.has(operation.kind);
-      const written = RECONCILE_AUTO.get(operation.kind);
-      const ids = operation.changes.map((c) => (c.after as { id?: string } | undefined)?.id);
-      const locked = lockFor(operation);
-      return {
-        ...(locked === undefined ? {} : { locked }),
-        id: operation.id,
-        at: operation.at,
-        who: users.find((user) => user.id === operation.profileId)?.name ?? "Un'altra persona",
-        ...(() => {
-          const name = apartments.find((a) => a.id === operation.apartmentId)?.name;
-          return name === undefined ? {} : { apartmentName: name };
-        })(),
-        // The reason of a correction is for who reads the journal (plan 66).
-        summary:
-          PAYMENTS.includes(operation.kind) && operation.reason !== undefined
-            ? `${operation.summary} Motivo: ${operation.reason}`
-            : operation.summary,
-        automatic,
-        ...(transfer === undefined
-          ? {}
-          : { transfer: { id: transfer.id, purpose: transfer.purpose } }),
-        // Something it wrote is still there (a run: a payment or a class of its own).
-        undoable:
-          BY_HAND.has(operation.kind) || operation.kind === STATEMENT_IMPORT
-            ? // In force and never undone. A later change of the same item is refused by the core
-              // when asked, and said in the row.
-              undoTargetOf(operations, operation)?.id === operation.id &&
-              !correctsInstalment(operation)
-            : written !== undefined
-              ? runRecords(operation, written).some(
-                  (id) => live.has(id) && latest.get(recordPath(written, id))?.id === operation.id,
-                )
-              : REGISTERED.has(operation.kind) &&
-                ids.some((id) => id !== undefined && live.has(id)),
-      };
-    });
+  const purposeOf = new Map<string, (typeof transfers)[number]>();
+  for (const operation of newest) {
+    if (operation.kind !== CONFIRMED_TRANSFER && operation.kind !== TRANSFER_PURPOSE) continue;
+    if (undoTargetOf(operations, operation)?.id !== operation.id) continue;
+    const transfer = transfers.find(
+      (t) =>
+        t.source === 'confirmed' &&
+        !purposeShown.has(t.id) &&
+        operation.changes.some((c) => c.path === recordPath('transfer', t.id)),
+    );
+    if (transfer === undefined) continue;
+    purposeShown.add(transfer.id);
+    purposeOf.set(operation.id, transfer);
+  }
+  const automaticOf = (operation: Operation): boolean =>
+    AUTO.has(operation.kind) || RECONCILE_RUNS.has(operation.kind);
+  const chosen = newest.filter((operation) =>
+    passes(filter, {
+      apartmentId: operation.apartmentId,
+      whoId: automaticOf(operation) ? 'auto' : operation.profileId,
+    }),
+  );
+  return (filter.order === 'old' ? chosen.reverse() : chosen).slice(0, limit).map((operation) => {
+    const transfer = purposeOf.get(operation.id);
+    const automatic = automaticOf(operation);
+    const written = RECONCILE_AUTO.get(operation.kind);
+    const ids = operation.changes.map((c) => (c.after as { id?: string } | undefined)?.id);
+    const locked = lockFor(operation);
+    return {
+      ...(locked === undefined ? {} : { locked }),
+      id: operation.id,
+      at: operation.at,
+      who: users.find((user) => user.id === operation.profileId)?.name ?? "Un'altra persona",
+      whoId: automatic ? 'auto' : operation.profileId,
+      ...(operation.apartmentId === undefined ? {} : { apartmentId: operation.apartmentId }),
+      ...(() => {
+        const name = apartments.find((a) => a.id === operation.apartmentId)?.name;
+        return name === undefined ? {} : { apartmentName: name };
+      })(),
+      // The reason of a correction is for who reads the journal (plan 66).
+      summary:
+        PAYMENTS.includes(operation.kind) && operation.reason !== undefined
+          ? `${operation.summary} Motivo: ${operation.reason}`
+          : operation.summary,
+      automatic,
+      ...(transfer === undefined
+        ? {}
+        : { transfer: { id: transfer.id, purpose: transfer.purpose } }),
+      // Something it wrote is still there (a run: a payment or a class of its own).
+      undoable:
+        BY_HAND.has(operation.kind) || operation.kind === STATEMENT_IMPORT
+          ? // In force and never undone. A later change of the same item is refused by the core
+            // when asked, and said in the row.
+            undoTargetOf(operations, operation)?.id === operation.id &&
+            !correctsInstalment(operation)
+          : written !== undefined
+            ? runRecords(operation, written).some(
+                (id) => live.has(id) && latest.get(recordPath(written, id))?.id === operation.id,
+              )
+            : REGISTERED.has(operation.kind) && ids.some((id) => id !== undefined && live.has(id)),
+    };
+  });
+}
+
+/**
+ * R560: what an undo of the chosen `ids` would run into, known before writing. Only for the writes
+ * by hand (`BY_HAND`); the undo itself still checks everything. A conflict names the operations,
+ * not chosen, that must be undone with it (`offer`: they can be undone from here), or is
+ * `refused`.
+ */
+export interface SelectionConflict {
+  id: string;
+  needs: { id: string; at: string; summary: string; offer: boolean }[];
+  refused?: true;
+}
+
+export async function selectionConflicts(
+  store: Store,
+  ids: readonly string[],
+): Promise<SelectionConflict[]> {
+  const { operations } = await readJournal(store);
+  const newest = [...operations].reverse();
+  const chosen = new Set(ids);
+  const conflicts: SelectionConflict[] = [];
+  for (const id of ids) {
+    const operation = operations.find((o) => o.id === id);
+    if (operation === undefined || !BY_HAND.has(operation.kind)) continue;
+    const why = await undoRefusal(store, id);
+    if (why === undefined) continue;
+    const needed =
+      why.reason === 'blocked'
+        ? (why.blockers ?? []).map(({ id: record, type }) =>
+            newest.find((o) =>
+              o.changes.some((c) =>
+                type === undefined
+                  ? c.path.endsWith(`/${record}.json`)
+                  : c.path === recordPath(type, record),
+              ),
+            ),
+          )
+        : why.reason === 'changed-since'
+          ? await dependentsOf(store, id)
+          : [undefined];
+    // Another refusal, a blocker no operation wrote, or one the operation itself wrote.
+    if (needed.some((o) => o === undefined || o.id === id)) {
+      conflicts.push({ id, needs: [], refused: true });
+      continue;
+    }
+    const needs = [...new Set(needed as Operation[])]
+      .filter((o) => !chosen.has(o.id))
+      .map((o) => ({
+        id: o.id,
+        at: o.at,
+        summary: o.summary,
+        offer: BY_HAND.has(o.kind) && undoTargetOf(operations, o)?.id === o.id,
+      }));
+    if (needs.length > 0) conflicts.push({ id, needs });
+  }
+  return conflicts;
 }
 
 /** Nothing was written: the page stays as it is, with the reason under the button. */

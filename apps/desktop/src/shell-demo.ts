@@ -656,6 +656,7 @@ export async function showShellDemo(
         id: 'demo-op',
         at: '2026-11-20T08:00:00Z',
         who: 'Elena',
+        whoId: 'auto',
         summary: 'Registrata bolletta Elettra Energia 2026-10-01–2026-10-31',
         automatic: true,
         undoable: true,
