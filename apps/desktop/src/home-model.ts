@@ -26,6 +26,8 @@ export interface HomeCard {
   name: string;
   level: Level;
   label: string;
+  /** R570: what there is to do, one line each, shown on hover over the label; absent when nothing. */
+  todo?: string[];
   href: string;
   /** #35: the cash balance of the apartment's account; absent without an account. */
   cash?: Cents;
@@ -240,6 +242,8 @@ export function homeModel(input: {
       dashboard.apartments.find((a) => a.apartmentId === apartment.id)?.counts ?? {},
     ).filter(([code, n]) => n > 0 && codeLevel(code) !== undefined);
     const own: HomeRow[] = [];
+    // R570: the lines of the hover hint, each family's title without the apartment's name.
+    const lines: string[] = [];
     for (const family of [...FAMILIES, OTHER]) {
       const codes = counts.filter(([code]) =>
         family === OTHER
@@ -251,14 +255,10 @@ export function homeModel(input: {
       if (codes.length === 0) continue;
       const periods = dashboard.settlements.filter((s) => s.apartmentId === apartment.id);
       const [only] = periods;
-      own.push(
-        familyRow(
-          family,
-          apartment,
-          codes,
-          periods.length === 1 && only !== undefined ? ` ${only.periodLabel}` : '',
-        ),
-      );
+      const period = periods.length === 1 && only !== undefined ? ` ${only.periodLabel}` : '';
+      const row = familyRow(family, apartment, codes, period);
+      own.push(row);
+      lines.push(`${family.title('', period).replace(/ (di|in) $/, '')}: ${row.detail}`);
     }
     const ownDocuments = counts.find(([code]) => code === DOCUMENT)?.[1] ?? 0;
     const ownMovements = counts.find(([code]) => code === MOVEMENT)?.[1] ?? 0;
@@ -269,11 +269,19 @@ export function homeModel(input: {
     const things = own.length + (ownDocuments + ownMovements > 0 ? 1 : 0);
     const late = own.some((row) => row.level === 'late');
     const todo = count(things, 'cosa da fare', 'cose da fare');
+    if (ownDocuments + ownMovements > 0) {
+      const parts = [
+        ...(ownDocuments > 0 ? [count(ownDocuments, 'documento', 'documenti')] : []),
+        ...(ownMovements > 0 ? [count(ownMovements, 'movimento', 'movimenti')] : []),
+      ];
+      lines.push(`Da rivedere: ${parts.join(' e ')}`);
+    }
     cards.push({
       apartmentId: apartment.id,
       name: apartment.name,
       level: things === 0 ? 'ok' : late ? 'late' : 'todo',
       label: things === 0 ? 'Tutto a posto' : late ? `In ritardo · ${todo}` : todo,
+      ...(lines.length === 0 ? {} : { todo: lines }),
       href: routeHash({ page: 'appartamento', apartmentId: apartment.id, tab: 'affitti' }),
       ...(input.cash?.[apartment.id] === undefined ? {} : { cash: input.cash[apartment.id] }),
     });

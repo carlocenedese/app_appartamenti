@@ -75,6 +75,23 @@ describe('renderHome', () => {
     );
   });
 
+  it('tells on hover over a card what there is to do (R570)', () => {
+    const card = {
+      apartmentId: 'a1',
+      name: 'appartamento Uno',
+      level: 'todo' as const,
+      label: '2 cose da fare',
+      todo: ['Scadenze: 1 da pagare', 'Da rivedere: 1 documento'],
+      href: '#/appartamenti/a1/affitti',
+    };
+    render({ kind: 'ready', model: model({ cards: [card] }) });
+    const label = outlet.querySelector('.cards .status') as HTMLElement;
+    expect(label.title).toBe('Scadenze: 1 da pagare\nDa rivedere: 1 documento');
+    expect(label.querySelector('.visually-hidden')?.textContent).toBe(
+      ': Scadenze: 1 da pagare; Da rivedere: 1 documento.',
+    );
+  });
+
   it('links «Rivedi» with the count to «Da rivedere»', () => {
     render({ kind: 'ready', model: model({ reviewCount: 5 }) });
     const review = outlet.querySelector('.page-head a.btn-primary') as HTMLAnchorElement;

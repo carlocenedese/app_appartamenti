@@ -7,7 +7,7 @@
 import { formatEuro } from '@bollette/core';
 import type { Cents } from '@bollette/core';
 import { localTime } from './folder-status';
-import type { HomeModel, Level } from './home-model';
+import type { HomeCard, HomeModel, Level } from './home-model';
 import type { SignKind } from './signs';
 import { routeHash } from './shell';
 import { button, el } from './view-util';
@@ -256,6 +256,7 @@ function ready(model: HomeModel): HTMLElement[] {
       // The label says the level in words already.
       mark.setAttribute('aria-hidden', 'true');
       label.append(mark, card.label);
+      todoHint(label, card);
       const cash = el('span', 'card-cash', 'Saldo di cassa ');
       cash.title = CASH_HINT;
       cash.append(cashAmount(card.cash));
@@ -269,6 +270,16 @@ function ready(model: HomeModel): HTMLElement[] {
 }
 
 export const CASH_HINT = 'Entrate meno uscite riconciliate del conto, da sempre';
+
+/**
+ * R570: what there is to do on hover over the label of a card, one line each; for screen
+ * readers the same lines follow the label as hidden text.
+ */
+export function todoHint(label: HTMLElement, card: HomeCard): void {
+  if (card.todo === undefined || card.todo.length === 0) return;
+  label.title = card.todo.join('\n');
+  label.append(el('span', 'visually-hidden', `: ${card.todo.join('; ')}.`));
+}
 
 /** The cash balance (#35): the amount, red when negative; «—» when the apartment has no account. */
 export function cashAmount(cash: Cents | undefined): Node {
