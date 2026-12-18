@@ -278,7 +278,7 @@ export const CASH_HINT = 'Entrate meno uscite riconciliate del conto, da sempre'
 export function todoHint(label: HTMLElement, card: HomeCard): void {
   if (card.todo === undefined || card.todo.length === 0) return;
   label.title = card.todo.join('\n');
-  label.append(el('span', 'visually-hidden', `: ${card.todo.join('; ')}`));
+  label.append(el('span', 'visually-hidden', `: ${card.todo.join('; ')}.`));
 }
 
 /** The cash balance (#35): the amount, red when negative; «—» when the apartment has no account. */

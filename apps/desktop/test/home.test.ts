@@ -88,7 +88,7 @@ describe('renderHome', () => {
     const label = outlet.querySelector('.cards .status') as HTMLElement;
     expect(label.title).toBe('Scadenze: 1 da pagare\nDa rivedere: 1 documento');
     expect(label.querySelector('.visually-hidden')?.textContent).toBe(
-      ': Scadenze: 1 da pagare; Da rivedere: 1 documento',
+      ': Scadenze: 1 da pagare; Da rivedere: 1 documento.',
     );
   });
 
