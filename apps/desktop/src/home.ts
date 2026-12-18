@@ -182,13 +182,15 @@ export function failure(state: Extract<HomeState, { kind: 'error' }>): HTMLEleme
 }
 
 function ready(model: HomeModel): HTMLElement[] {
+  // R567: «Da rivedere» is the button at the top only, not a row too.
+  const rows = model.rows.filter((row) => row.icon !== 'review');
   const todo = el('section', 'home-todo');
   todo.append(el('h2', '', 'Cose da fare'));
-  if (model.rows.length === 0) {
+  if (rows.length === 0) {
     todo.append(el('p', 'muted', 'Niente da fare per ora.'));
   } else {
     const list = el('ul', 'list');
-    for (const row of model.rows.slice(0, MAX_ROWS)) {
+    for (const row of rows.slice(0, MAX_ROWS)) {
       const a = el('a', 'list-row');
       a.href = row.href;
       const round = el('span', 'round');
@@ -206,7 +208,7 @@ function ready(model: HomeModel): HTMLElement[] {
       list.append(item);
     }
     todo.append(list);
-    const more = model.rows.length - MAX_ROWS;
+    const more = rows.length - MAX_ROWS;
     if (more > 0) {
       // The rows left out are in the cards of their apartments, or in «Da rivedere».
       todo.append(
@@ -262,7 +264,8 @@ function ready(model: HomeModel): HTMLElement[] {
     }
     apartments.append(cards);
   }
-  return [todo, apartments];
+  // Only «Da rivedere» waits: the button says it, no empty «Cose da fare».
+  return rows.length === 0 && model.reviewCount > 0 ? [apartments] : [todo, apartments];
 }
 
 export const CASH_HINT = 'Entrate meno uscite riconciliate del conto, da sempre';
@@ -291,7 +294,10 @@ export function renderHome(outlet: HTMLElement, input: HomeInput): void {
   if (state.kind === 'ready') {
     text.append(el('p', 'muted', summary(state.model)));
     if (state.model.reviewCount > 0) {
-      const review = el('a', 'btn btn-primary', `Rivedi (${String(state.model.reviewCount)})`);
+      const review = el('a', 'btn btn-primary btn-with-icon');
+      const glyph = el('span', 'icon icon-review');
+      glyph.setAttribute('aria-hidden', 'true');
+      review.append(glyph, `Rivedi (${String(state.model.reviewCount)})`);
       review.href = routeHash({ page: 'da-rivedere' });
       head.append(review);
     }

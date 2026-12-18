@@ -8,21 +8,20 @@ Queste sono le pagine che usi ogni giorno per orientarti: la Home dice cosa c'è
 
 È la prima pagina quando apri Robin. Si apre anche con «Home» nella barra laterale.
 
-In alto trovi la data, un saluto con il tuo nome («Buongiorno, user1.»; nel pomeriggio «Buon pomeriggio», la sera «Buonasera») e una frase che riassume la giornata: «Niente da fare: è tutto a posto.» oppure, per esempio, «Tre cose da fare. Una è in ritardo.». Se ci sono documenti o movimenti da guardare, compare il pulsante «Rivedi (3)»: porta a «Da rivedere» (vedi [Riconciliazione](06-riconciliazione.md)).
+In alto trovi la data, un saluto con il tuo nome («Buongiorno, user1.»; nel pomeriggio «Buon pomeriggio», la sera «Buonasera») e una frase che riassume la giornata: «Niente da fare: è tutto a posto.» oppure, per esempio, «Tre cose da fare. Una è in ritardo.». Se ci sono documenti o movimenti da guardare, in alto a destra compare il pulsante «Rivedi (3)», con l'icona di «Da rivedere»: porta lì (vedi [Riconciliazione](06-riconciliazione.md)). Quando non c'è niente da rivedere il pulsante non c'è. Le voci da rivedere stanno solo nel pulsante, non anche nella lista sotto, e contano nella frase che riassume la giornata.
 
 ### Cose da fare
 
-La lista «Cose da fare» mostra al massimo quattro righe, prima quelle in ritardo. Ogni riga ha un segno («in ritardo» o «da fare»), un titolo, un dettaglio e un pulsante che ti porta dove si sistema:
+La lista «Cose da fare» non c'è quando resta solo qualcosa da rivedere. Mostra al massimo quattro righe, prima quelle in ritardo. Ogni riga ha un segno («in ritardo» o «da fare»), un titolo, un dettaglio e un pulsante che ti porta dove si sistema:
 
-| Riga                                          | Pulsante             |
-| --------------------------------------------- | -------------------- |
-| Scadenze di Appartamento A                    | «Apri le scadenze»   |
-| Conguaglio 2025-26 di Appartamento A          | «Apri il conguaglio» |
-| Inquilini e contratti di Appartamento A       | «Apri gli inquilini» |
-| Condominio di Appartamento A                  | «Apri il condominio» |
-| Tasse e stime di Appartamento A               | «Apri le tasse»      |
-| Consumi di Appartamento A                     | «Apri le bollette»   |
-| 3 voci da rivedere: 2 documenti e 1 movimento | «Rivedi»             |
+| Riga                                    | Pulsante             |
+| --------------------------------------- | -------------------- |
+| Scadenze di Appartamento A              | «Apri le scadenze»   |
+| Conguaglio 2025-26 di Appartamento A    | «Apri il conguaglio» |
+| Inquilini e contratti di Appartamento A | «Apri gli inquilini» |
+| Condominio di Appartamento A            | «Apri il condominio» |
+| Tasse e stime di Appartamento A         | «Apri le tasse»      |
+| Consumi di Appartamento A               | «Apri le bollette»   |
 
 Una cosa è «in ritardo» solo quando ha la data passata; il resto è «da fare». Se le righe sono più di quattro, sotto trovi «Ci sono altre 2 cose da fare» e dove cercarle: in «Da rivedere», in «Scadenze e pagamenti» e nelle schede degli appartamenti.
 
