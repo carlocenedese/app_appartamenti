@@ -935,4 +935,24 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
     expect(await codes()).toBeUndefined();
     expect(fs.files.has(`${INBOX}/luce-1.pdf`)).toBe(true);
   });
+
+  it('R571: the code a confirmation added is undone alone from Cronologia too', async () => {
+    const path = recordPath('apartment', 'apt-1');
+    const stored = (await store.readJson(path)) as Record<string, unknown>;
+    delete stored.supplyCodes;
+    await store.writeJsonAtomic(path, { ...stored, rev: 2 });
+    await putPdf('luce-1.pdf', '%PDF luce uno', 'da-confermare');
+    await run();
+    const [doc] = await loadReviewDocs(io());
+    if (doc === undefined) throw new Error('no doc');
+    await confirmDoc(io(), doc, { apartmentId: 'apt-1', corrections: {} });
+    const learned = (await readJournal(store)).operations.find((o) => o.kind === 'apartment.codes');
+    expect(await undoAutomatic(store, learned?.id ?? '', { profileId: 'u-1', clock, newId })).toBe(
+      'undone-record',
+    );
+    expect(
+      ((await store.readJson(path)) as { supplyCodes?: string[] }).supplyCodes,
+    ).toBeUndefined();
+    expect((await loadAll(store, 'bill', BillSchema)).records).toHaveLength(1);
+  });
 });

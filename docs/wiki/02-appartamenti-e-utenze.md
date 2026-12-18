@@ -46,7 +46,7 @@ Quando serve: hai sbagliato qualcosa, oppure è cambiato il contratto o una rego
 
 1. Apri l'appartamento da **Appartamenti**.
 2. In alto, accanto al nome, premi **Modifica**. Si apre il pannello **Modifica appartamento**.
-3. Cambia quello che serve. Il pannello ha cinque parti. **Appartamento**: **Indirizzo**, **Foglio**, **Particella**, **Subalterno** e **Posti letto**. **Locatore**. **Contratto**: **Tipo di contratto**, **Primo mese del contratto** e **Ultimo mese del contratto**. **Regole**: **Periodo di conguaglio**, **L'annualità comincia a**, **L'esercizio del condominio comincia a** e **Differenza del condominio a carico di**. **Camere**: il nome di ogni camera.
+3. Cambia quello che serve. Il pannello ha sei parti. **Appartamento**: **Indirizzo**, **Foglio**, **Particella**, **Subalterno** e **Posti letto**. **Locatore**. **Contratto**: **Tipo di contratto**, **Primo mese del contratto** e **Ultimo mese del contratto**. **Regole**: **Periodo di conguaglio**, **L'annualità comincia a**, **L'esercizio del condominio comincia a** e **Differenza del condominio a carico di**. **Camere**: il nome di ogni camera. **Codici delle utenze**: i codici POD e PDR che Robin ha imparato (vedi sotto).
 4. Premi **Salva le modifiche**.
 
 Il nome dell'appartamento non si cambia: dà il nome alla sua cartella. Il nome di una camera con un inquilino resta quello. Per svuotare un campo facoltativo (indirizzo, dati catastali, inizio dell'esercizio del condominio) basta cancellarlo.
@@ -93,7 +93,7 @@ Per vederli o toglierli:
 2. In fondo al pannello, sotto **Codici delle utenze**, c'è un codice per riga. Se non ce n'è nessuno, Robin lo dice.
 3. Premi **Togli** accanto al codice che non vale più (per esempio dopo un cambio di contatore), poi **Salva le modifiche**.
 
-Cosa succede dopo: compare «Modifiche salvate. Si annullano da Cronologia.», con **Annulla**. Un codice di un'utenza collegata all'appartamento (come una TARI condivisa) non si toglie: Robin dice «Un codice è di un’utenza collegata all’appartamento: resta finché l’utenza lo usa.». In una cartella in sola lettura il pulsante **Modifica** non c'è.
+Cosa succede dopo: compare «Modifiche salvate. Si annullano da Cronologia.», con **Annulla**. Un codice di un'utenza collegata all'appartamento (come una TARI condivisa) non si toglie: Robin dice «Un codice è di un’utenza collegata all’appartamento: resta finché l’utenza lo usa.». Se la cartella è in sola lettura, la modifica non si salva.
 
 Le utenze condivise, come la TARI di più appartamenti, oggi non hanno una schermata: chiedi a chi gestisce Robin. Le bollette che Robin non riconosce arrivano tra le cose da rivedere (vedi [Bollette](05-bollette.md)).
 
