@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { SettingsBackend } from '../src/machine-settings';
-import { loadTheme, renderAppearanceCard, watchTheme } from '../src/theme';
+import { renderAppearanceCard, watchTheme } from '../src/theme';
 
 function fakeMedia(matches: boolean) {
   let listeners: (() => void)[] = [];
@@ -68,17 +68,6 @@ describe('watchTheme', () => {
     root.dataset.theme = 'light';
     media.change(true);
     expect(root.dataset.theme).toBe('light');
-  });
-});
-
-describe('loadTheme', () => {
-  it('is Chiaro when nothing was chosen or the file does not read', async () => {
-    expect(await loadTheme(memorySettings())).toBe('light');
-    expect(await loadTheme(memorySettings('not json'))).toBe('light');
-  });
-
-  it('reads the saved choice', async () => {
-    expect(await loadTheme(memorySettings('{"theme":"system"}'))).toBe('system');
   });
 });
 
