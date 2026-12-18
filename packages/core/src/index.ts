@@ -92,6 +92,7 @@ export * from './period-change';
 export * from './condominio';
 export * from './condo-store';
 export * from './contact-store';
+export * from './apartment-suppliers';
 export * from './taxes';
 export * from './tax-store';
 export { removeRecord } from './removals';

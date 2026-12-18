@@ -31,7 +31,14 @@ import { renderApartments } from './apartments';
 import type { ApartmentsView } from './apartments';
 import { renderCondo } from './condo';
 import type { CondoState } from './condo';
-import { addCondoDocument, addCondoRate, loadCondoPage } from './condo-data';
+import {
+  addCondoDocument,
+  addCondoRate,
+  loadCondoPage,
+  removeSupplier,
+  saveSupplier,
+  setAutoRegister,
+} from './condo-data';
 import type { CondoData } from './condo-data';
 import { renderExcel } from './excel';
 import type { ExcelState } from './excel';
@@ -1969,12 +1976,17 @@ export async function showShellDemo(
   // «Condominio»: the fiscal year chosen stays while Robin is open.
   const condoYear = new Map<string, string>();
   let condoTurn = 0;
-  const showCondo = (outlet: HTMLElement, apartmentId: string, focusYear = false): void => {
+  /** `focus`: where the keyboard goes once drawn; «Fornitori» (R565) redraws in place. */
+  const showCondo = (
+    outlet: HTMLElement,
+    apartmentId: string,
+    focus?: 'year' | 'suppliers',
+  ): void => {
     const mine = (condoTurn += 1);
     const draw = (state: CondoState): void => {
       if (mine === condoTurn && outlet.isConnected) renderCondo(outlet, state);
     };
-    renderCondo(outlet, { kind: 'loading' });
+    if (focus !== 'suppliers') renderCondo(outlet, { kind: 'loading' });
     const retry = (): void => showCondo(outlet, apartmentId);
     const io = settlementIo;
     const none = (): Promise<ActionOutcome> => Promise.resolve({ ok: false, text: DEV_ONLY });
@@ -1987,15 +1999,21 @@ export async function showShellDemo(
           draw({
             kind: 'ready',
             view: result.view,
-            focusYear,
+            ...(focus === undefined ? {} : { focus }),
+            // R565: as «Impostazioni», no write offered while the folder is read-only.
+            writable: reasons.length === 0 && !assessFailed,
             actions: {
               addDocument: io === undefined ? none : (input) => addCondoDocument(io, input),
               addRate: io === undefined ? none : (input) => addCondoRate(io, input),
+              autoRegister: io === undefined ? none : (id, on) => setAutoRegister(io, id, on),
+              saveSupplier: io === undefined ? none : (input) => saveSupplier(io, input),
+              removeSupplier: io === undefined ? none : (id) => removeSupplier(io, id),
               toast,
               reload: (esercizio) => {
                 if (esercizio !== undefined) condoYear.set(apartmentId, esercizio);
-                showCondo(outlet, apartmentId, true);
+                showCondo(outlet, apartmentId, 'year');
               },
+              refresh: () => showCondo(outlet, apartmentId, 'suppliers'),
             },
           });
         }

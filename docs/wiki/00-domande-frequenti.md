@@ -12,7 +12,11 @@ Nella scheda «Bollette» dell'appartamento premi «Aggiungi bolletta» e scrivi
 
 ### Posso cambiare i codici delle utenze o la rubrica dall'app?
 
-No, oggi queste operazioni non hanno una schermata: chiedi a chi gestisce Robin. La rubrica si vede solo nella scheda «Condominio». Vedi [Rubrica e allarme consumi](12-rubrica-e-consumi.md).
+I fornitori di fiducia sì: nella scheda «Condominio», in «Fornitori», li aggiungi con «+ Aggiungi fornitore» e li cambi o togli con «⋯». I codici delle utenze e gli amministratori di condominio no, oggi non hanno una schermata: chiedi a chi gestisce Robin. Vedi [Rubrica e allarme consumi](12-rubrica-e-consumi.md).
+
+### Perché Robin mi chiede sempre di confermare le bollette?
+
+Una bolletta si registra da sola solo se il suo fornitore è «fidato» e ha «Registra da solo» acceso. Il fornitore diventa fidato la prima volta che confermi una sua bolletta così come Robin l'ha letta, senza correggere nessun campo. Controlla nella scheda «Condominio», in «Fornitori · Utenze (dalle bollette)»: la riga del fornitore dice «fidato» o «da confermare una volta», e accanto c'è «Registra da solo». Vedi [Condominio](08-condominio.md) e [Bollette](05-bollette.md).
 
 ## Banca e movimenti
 

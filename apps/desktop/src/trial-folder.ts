@@ -259,6 +259,16 @@ export async function openTrialFolder(empty = false): Promise<TrialFolder> {
     name: 'Studio Ferri',
     apartmentIds: [FLAT],
   });
+  // R565: a supplier typed by hand («Condominio · Fornitori»), invented.
+  await put('contact', {
+    id: 'forn-1',
+    role: 'fornitore',
+    trade: 'idraulico',
+    name: 'Idraulico Prova',
+    phone: '333 000 0000',
+    email: 'idraulico@example.com',
+    apartmentIds: [FLAT],
+  });
 
   // A supplier Robin already knows, whose bills register themselves, and one it is still learning.
   const profile = (id: string, supplier: string, category: string, known: boolean): Promise<void> =>

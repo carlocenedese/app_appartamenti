@@ -67,6 +67,16 @@
           "altro"
         ]
       }
+    },
+    "trade": {
+      "type": "string",
+      "enum": [
+        "idraulico",
+        "elettricista",
+        "fabbro",
+        "pulizie",
+        "altro"
+      ]
     }
   },
   "required": [
@@ -77,5 +87,5 @@
     "name",
     "apartmentIds"
   ],
-  "description": "Each apartment, supply and category appears once."
+  "description": "Each apartment, supply and category appears once; only a supplier has a trade."
 }

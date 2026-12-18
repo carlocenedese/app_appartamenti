@@ -4,7 +4,12 @@
  */
 import {
   ApartmentSchema,
+  BillSchema,
   CondoDocumentSchema,
+  ContactSchema,
+  StaleWriteError,
+  SupplierProfileSchema,
+  TRADES,
   InstalmentSchema,
   MalformedJsonError,
   NewerDataError,
@@ -19,21 +24,29 @@ import {
   loadCondo,
   loadContacts,
   ownerShareOf,
+  removeContact,
   saveCondoDocument,
   saveCondoInstalment,
+  saveContact,
+  setProfileAutoRegister,
+  suppliersOfApartment,
+  writesBlocked,
 } from '@bollette/core';
 import type {
   Apartment,
+  Bill,
   Cents,
   Instalment,
   CondoCheckRow,
   CondoDifference,
   CondoDocument,
+  Contact,
   ISODate,
   Store,
   YearMonth,
 } from '@bollette/core';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
+import { undoOf } from './settlement-data';
 
 export interface CondoRate {
   index: number;
@@ -73,6 +86,40 @@ export interface CondoView {
   /** The apartment says when its fiscal year starts: without it an instalment has no months. */
   canAddRate: boolean;
   differenceTo: NonNullable<Apartment['condoDifferenceTo']>;
+  /** R565: «Fornitori» at the bottom of the tab. */
+  utilities: CondoUtility[];
+  /** Some bill or supplier profile could not be read: «Utenze» may miss a row. */
+  utilitiesIncomplete?: true;
+  suppliers: CondoSupplier[];
+  /** The live apartments, for «Appartamenti serviti». */
+  apartments: { id: string; name: string }[];
+}
+
+/** R565: a utility of the apartment, from its bills, and how Robin reads its PDFs. */
+export interface CondoUtility {
+  supplier: string;
+  category: Bill['category'];
+  lastBill?: ISODate;
+  /** The matching supplier profile: `confermato` is «fidato». */
+  profile?: { id: string; status: 'bozza' | 'confermato'; autoRegister: boolean };
+}
+
+export type Trade = NonNullable<Contact['trade']>;
+/** The order of the form and of the rows: «Altro» last. */
+export const TRADE_ORDER = Object.keys(TRADES) as Trade[];
+
+/** R565: a supplier typed by hand for this apartment (maintenance and other contacts). */
+export interface CondoSupplier {
+  id: string;
+  /** A supplier saved without one (before R565) is «Altro». */
+  trade: Trade;
+  name: string;
+  phone?: string;
+  email?: string;
+  notes?: string;
+  apartmentIds: string[];
+  /** The names of the other live apartments it serves. */
+  others: string[];
 }
 
 export type CondoData =
@@ -101,13 +148,13 @@ export async function loadCondoPage(
   const { apartmentId, today } = query;
   if (!(await store.list('_app')).includes('workspace.json')) return { status: 'unreachable' };
   try {
-    const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
-      (a) => a.id === apartmentId,
-    );
+    const allApartments = (await loadAll(store, 'apartment', ApartmentSchema)).records;
+    const apartment = allApartments.find((a) => a.id === apartmentId);
     if (apartment === undefined) return { status: 'missing' };
     const read = await loadCondo(store, { asOf: today, apartmentId });
     const contacts = await loadContacts(store, { apartmentId, role: 'amministratore' });
-    if (read.status === 'refused' || contacts.status === 'refused') {
+    const hired = await loadContacts(store, { apartmentId, role: 'fornitore' });
+    if (read.status === 'refused' || contacts.status === 'refused' || hired.status === 'refused') {
       return { status: 'inconsistent' };
     }
     const documents = (await loadAll(store, 'condoDocument', CondoDocumentSchema)).records.filter(
@@ -152,6 +199,10 @@ export async function loadCondoPage(
         ];
       });
     const range = esercizio === undefined ? undefined : rangeOf(apartment, esercizio);
+    const bills = await loadAll(store, 'bill', BillSchema, { tolerant: true });
+    const profiles = await loadAll(store, 'supplierProfile', SupplierProfileSchema, {
+      tolerant: true,
+    });
     const difference = read.differences.find((d) => d.esercizio === esercizio);
     const ids = new Set(instalments.filter((i) => i.esercizio === esercizio).map((i) => i.id));
     return {
@@ -188,6 +239,45 @@ export async function loadCondoPage(
         recoveryAbove: read.warnings.some((w) => ids.has(w.instalmentId)),
         canAddRate: apartment.condominioStart?.day === 1,
         differenceTo: apartment.condoDifferenceTo ?? 'tenants',
+        // A file of these that cannot be read leaves only «Utenze» short, and it says so.
+        ...(bills.missing.length + profiles.missing.length > 0
+          ? { utilitiesIncomplete: true }
+          : {}),
+        utilities: suppliersOfApartment(bills.records, profiles.records, apartmentId).map(
+          ({ supplier, category, lastBill, profile }) => ({
+            supplier,
+            category,
+            ...(lastBill === undefined ? {} : { lastBill: lastBill as ISODate }),
+            ...(profile === undefined
+              ? {}
+              : {
+                  profile: {
+                    id: profile.id,
+                    status: profile.status,
+                    autoRegister: profile.autoRegister,
+                  },
+                }),
+          }),
+        ),
+        suppliers: hired.contacts
+          .map((c) => ({
+            id: c.id,
+            trade: c.trade ?? 'altro',
+            name: c.name,
+            ...(c.phone === undefined ? {} : { phone: c.phone }),
+            ...(c.email === undefined ? {} : { email: c.email }),
+            ...(c.notes === undefined ? {} : { notes: c.notes }),
+            apartmentIds: c.apartmentIds,
+            others: allApartments
+              .filter((a) => a.id !== apartmentId && c.apartmentIds.includes(a.id))
+              .map((a) => a.name),
+          }))
+          .sort(
+            (a, b) =>
+              TRADE_ORDER.indexOf(a.trade) - TRADE_ORDER.indexOf(b.trade) ||
+              a.name.localeCompare(b.name, 'it'),
+          ),
+        apartments: allApartments.map((a) => ({ id: a.id, name: a.name })),
       },
     };
   } catch (error) {
@@ -352,4 +442,98 @@ export const addCondoRate = (io: SettlementIo, input: NewCondoRate): Promise<Act
                 ? 'Manca il mese in cui comincia l’esercizio del condominio di questo appartamento.'
                 : 'Controlla i valori: Robin non può salvarli.',
     };
+  });
+
+/** R565: «Registra da solo» of a supplier: on, its bills that pass every check register alone. */
+export const setAutoRegister = (
+  io: SettlementIo,
+  profileId: string,
+  on: boolean,
+): Promise<ActionOutcome> =>
+  orNewer(async () => {
+    // The profile write has no gate of its own (as the rest of the tab, R113).
+    if (await writesBlocked(io.store)) return { ok: false, text: CHECK };
+    const profile = (
+      await loadAll(io.store, 'supplierProfile', SupplierProfileSchema)
+    ).records.find((p) => p.id === profileId);
+    if (profile === undefined) return { ok: false, text: GONE_SUPPLIER };
+    const text = on
+      ? `Le bollette di ${profile.supplier} si registrano da sole.`
+      : `Per ${profile.supplier} Robin chiede sempre conferma.`;
+    if (profile.autoRegister === on) return { ok: true, text };
+    try {
+      const set = await setProfileAutoRegister(io.store, profile, on, io.profileId, io.clock);
+      return { ok: true, text, ...undoOf(set) };
+    } catch (error) {
+      if (error instanceof StaleWriteError) return { ok: false, text: CHANGED };
+      throw error;
+    }
+  });
+
+/** R565: the view reads the tab again on this one (`refresh`), so it asks nothing more. */
+export const GONE_SUPPLIER = 'Questo fornitore non c’è più.';
+const CHANGED = 'Nel frattempo è cambiato: ricarica la pagina e riprova.';
+
+export interface SupplierInput {
+  /** Absent: a new one. */
+  id?: string;
+  trade: Trade;
+  name: string;
+  phone?: string;
+  email?: string;
+  notes?: string;
+  apartmentIds: string[];
+}
+
+/** R565: «+ Aggiungi fornitore» and «Modifica»; what the form does not show stays as it was. */
+export const saveSupplier = (io: SettlementIo, input: SupplierInput): Promise<ActionOutcome> =>
+  orNewer(async () => {
+    const before =
+      input.id === undefined
+        ? undefined
+        : (await loadAll(io.store, 'contact', ContactSchema)).records.find(
+            (c) => c.id === input.id,
+          );
+    if (input.id !== undefined && before === undefined) return { ok: false, text: GONE_SUPPLIER };
+    const { id, ...fields } = input;
+    const result = await saveContact(
+      io.store,
+      {
+        ...(before?.supplyIds === undefined ? {} : { supplyIds: before.supplyIds }),
+        ...(before?.categories === undefined ? {} : { categories: before.categories }),
+        ...fields,
+        id: id ?? io.newId(),
+        role: 'fornitore',
+      },
+      io.profileId,
+      io.clock,
+      io.newId,
+    );
+    if (result.status === 'unchanged') return { ok: true, text: 'Nessuna modifica da salvare.' };
+    if (result.status === 'saved') {
+      return {
+        ok: true,
+        text: before === undefined ? 'Fornitore aggiunto.' : 'Fornitore salvato.',
+        ...undoOf(result),
+      };
+    }
+    const { reason } = result;
+    return {
+      ok: false,
+      text:
+        reason === 'inconsistent-store'
+          ? CHECK
+          : reason === 'unknown-apartment'
+            ? 'Uno degli appartamenti non è più nel gruppo: ricarica la pagina.'
+            : 'Controlla i valori: Robin non può salvarli.',
+    };
+  });
+
+/** R565: «Togli», without asking (R82): undone from the message and from Cronologia. */
+export const removeSupplier = (io: SettlementIo, id: string): Promise<ActionOutcome> =>
+  orNewer(async () => {
+    const result = await removeContact(io.store, id, io.profileId, io.clock, io.newId);
+    if (result.status === 'removed')
+      return { ok: true, text: 'Fornitore tolto.', ...undoOf(result) };
+    return { ok: false, text: result.reason === 'inconsistent-store' ? CHECK : GONE_SUPPLIER };
   });

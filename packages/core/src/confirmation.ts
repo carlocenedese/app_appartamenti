@@ -386,7 +386,7 @@ async function updateProfile(
   op: { kind: string; idPrefix: string; summary: string },
   profileId: string,
   clock: () => string,
-): Promise<SupplierProfile> {
+): Promise<{ profile: SupplierProfile; operationId: string }> {
   const after = parseOrThrow(SupplierProfileSchema, { ...profile, ...patch }, 'supplier profile');
   const at = clock();
   const operation = await commitChange(
@@ -400,7 +400,10 @@ async function updateProfile(
     () => at,
     () => operationId(`${op.idPrefix}-${profile.id}-r${String(profile.rev + 1)}`, at),
   );
-  return parseOrThrow(SupplierProfileSchema, operation.changes[0]?.after, 'supplier profile');
+  return {
+    profile: parseOrThrow(SupplierProfileSchema, operation.changes[0]?.after, 'supplier profile'),
+    operationId: operation.id,
+  };
 }
 
 /**
@@ -415,7 +418,7 @@ export async function confirmProfile(
   clock: () => string,
 ): Promise<SupplierProfile> {
   if (profile.status === 'confermato') return profile;
-  return updateProfile(
+  const { profile: confirmed } = await updateProfile(
     store,
     profile,
     { status: 'confermato' },
@@ -427,11 +430,13 @@ export async function confirmProfile(
     profileId,
     clock,
   );
+  return confirmed;
 }
 
 /**
  * Turns the automatic registration of a supplier on or off («conferma sempre» is off), with one
- * operation `profile.auto-register`. Nothing is written when the setting is already that.
+ * operation `profile.auto-register`, whose id it returns (for «Annulla», R565). Nothing is written,
+ * and no id, when the setting is already that.
  */
 export async function setProfileAutoRegister(
   store: Store,
@@ -439,8 +444,8 @@ export async function setProfileAutoRegister(
   autoRegister: boolean,
   profileId: string,
   clock: () => string,
-): Promise<SupplierProfile> {
-  if (profile.autoRegister === autoRegister) return profile;
+): Promise<{ profile: SupplierProfile; operationId?: string }> {
+  if (profile.autoRegister === autoRegister) return { profile };
   return updateProfile(
     store,
     profile,

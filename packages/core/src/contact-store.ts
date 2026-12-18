@@ -12,6 +12,15 @@ import { assertSafeSegment } from './store/store';
 import type { Store } from './store/store';
 import { compareText } from './text';
 
+/** R565: the trade as the screen and the summaries say it. */
+export const TRADES: Record<NonNullable<Contact['trade']>, string> = {
+  idraulico: 'Idraulico',
+  elettricista: 'Elettricista',
+  fabbro: 'Fabbro',
+  pulizie: 'Pulizie',
+  altro: 'Altro',
+};
+
 export type SaveContactInput = Omit<Contact, 'v' | 'rev' | 'deleted'>;
 
 export type SaveContactResult =
@@ -67,7 +76,10 @@ export async function saveContact(
       profileId,
       kind: 'contact.save',
       ...(input.apartmentIds.length === 1 ? { apartmentId: input.apartmentIds[0] } : {}),
-      summary: 'Contatto della rubrica salvato.',
+      summary:
+        parsed.data.trade === undefined
+          ? 'Contatto della rubrica salvato.'
+          : `Salvato il fornitore ${TRADES[parsed.data.trade]}.`,
       changes: [{ path: recordPath('contact', input.id), before, after: parsed.data }],
     },
     clock,
@@ -107,4 +119,42 @@ export async function loadContacts(
     )
     .sort((a, b) => compareText(a.id, b.id));
   return { status: 'ok', contacts };
+}
+
+export type RemoveContactResult =
+  | { status: 'removed'; operationId: string }
+  | { status: 'refused'; reason: 'inconsistent-store' | 'unknown-contact' };
+
+/**
+ * R565: takes the live contact `id` away with one operation `contact.remove` (marked `deleted`,
+ * never off the disk; taken back with `undoOperation`). Refused without writing:
+ * `inconsistent-store`, `unknown-contact` (absent or already removed). The summary says the trade,
+ * never the name.
+ */
+export async function removeContact(
+  store: Store,
+  id: string,
+  profileId: string,
+  clock: () => string,
+  newId: () => string,
+): Promise<RemoveContactResult> {
+  if (await writesBlocked(store)) return { status: 'refused', reason: 'inconsistent-store' };
+  const before = (await loadAll(store, 'contact', ContactSchema)).records.find((c) => c.id === id);
+  if (before === undefined) return { status: 'refused', reason: 'unknown-contact' };
+  const operation = await commitChange(
+    store,
+    {
+      profileId,
+      kind: 'contact.remove',
+      ...(before.apartmentIds.length === 1 ? { apartmentId: before.apartmentIds[0] } : {}),
+      summary:
+        before.trade === undefined
+          ? 'Tolto un contatto della rubrica.'
+          : `Tolto il fornitore ${TRADES[before.trade]}.`,
+      changes: [{ path: recordPath('contact', id), before, after: undefined }],
+    },
+    clock,
+    newId,
+  );
+  return { status: 'removed', operationId: operation.id };
 }
