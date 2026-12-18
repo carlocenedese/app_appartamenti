@@ -615,8 +615,9 @@ body:has(.shell) {
 .shell .page-head .log-undo {
   padding: var(--spazio-4) var(--spazio-12);
   border-radius: var(--raggio-pulsante);
-  background: color-mix(in srgb, var(--pericolo-base) 14%, transparent);
-  color: var(--pericolo-base);
+  background: color-mix(in srgb, var(--pericolo-base) 12%, transparent);
+  /* --pericolo-sopra keeps the words at 4.5:1 or more on the tint, in both themes. */
+  color: var(--pericolo-sopra);
   font-weight: var(--peso-medio);
 }
 .shell .page-head .log-done {
@@ -630,7 +631,7 @@ body:has(.shell) {
   background: var(--neutri-incavo);
 }
 .shell .page-head .log-undo:not(:disabled):hover {
-  background: color-mix(in srgb, var(--pericolo-base) 22%, transparent);
+  background: color-mix(in srgb, var(--pericolo-base) 18%, transparent);
 }
 .shell .page-head .log-action:disabled {
   opacity: 0.5;
