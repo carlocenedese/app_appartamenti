@@ -48,7 +48,7 @@ I **Dati personali** (facoltativi, servono ai moduli) qui non si chiedono: si sc
 
 I campi con l'asterisco sono obbligatori. Robin controlla prima di salvare: i mesi devono stare nel contratto, una persona non può stare in due camere insieme, e non puoi scrivere due persone con lo stesso nome.
 
-Cosa succede dopo: la persona compare nell'elenco, e un messaggio dice per esempio «Inquilino Uno è in Camera 1. Si annulla da Notifiche.». Il messaggio ha un pulsante **Annulla**, e l'operazione si può annullare anche da Notifiche (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
+Cosa succede dopo: la persona compare nell'elenco, e un messaggio dice per esempio «Inquilino Uno è in Camera 1. Si annulla da Cronologia.». Il messaggio ha un pulsante **Annulla**, e l'operazione si può annullare anche da Cronologia (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
 
 ## Correggere un inquilino
 
@@ -61,7 +61,7 @@ Quando serve: hai sbagliato un nome o un importo, oppure vuoi dire quando finisc
 
 Quello che cambi vale per tutta la presenza, anche per i mesi passati. Per far finire una presenza scrivi l'**Ultimo mese**.
 
-Cosa succede dopo: Robin dice per esempio «Inquilino Uno: modifiche salvate. Si annullano da Notifiche.». Se non hai cambiato niente, dice «Niente da salvare: i dati sono già questi.». Il messaggio ha **Annulla**, e Notifiche ha una riga sola per l'operazione. Quando una persona esce, in alto compare «In uscita il …» (con il tondo vuoto), e poi «Uscito il …». Chi entra al posto di un altro, prima del subentro, ha «In arrivo».
+Cosa succede dopo: Robin dice per esempio «Inquilino Uno: modifiche salvate. Si annullano da Cronologia.». Se non hai cambiato niente, dice «Niente da salvare: i dati sono già questi.». Il messaggio ha **Annulla**, e Cronologia ha una riga sola per l'operazione. Quando una persona esce, in alto compare «In uscita il …» (con il tondo vuoto), e poi «Uscito il …». Chi entra al posto di un altro, prima del subentro, ha «In arrivo».
 
 ## Registrare un subentro
 
@@ -75,7 +75,7 @@ Quando serve: un'altra persona prende il posto di un inquilino prima della fine 
 6. Scrivi **Affitto al mese**, **Forfait spese al mese** e, se vuoi, **Caparra attesa**. Sotto i campi Robin ti ricorda quanto pagava chi esce.
 7. Premi **Registra il subentro**.
 
-Cosa succede dopo: Robin chiude la presenza di chi esce e apre quella di chi entra, nello stesso contratto, in una sola operazione. Compare «Subentro registrato. Si annulla da Notifiche.». Se annulli, chi esce è di nuovo presente come prima, e anche la persona nuova scritta insieme al subentro viene tolta (una persona scelta dall'elenco resta). L'annullamento non si può fare se la persona nuova ha già dei pagamenti. Robin rifiuta il subentro se chi entra ha già un posto nello stesso periodo o se una spesa da recuperare è divisa anche con chi esce.
+Cosa succede dopo: Robin chiude la presenza di chi esce e apre quella di chi entra, nello stesso contratto, in una sola operazione. Compare «Subentro registrato. Si annulla da Cronologia.». Se annulli, chi esce è di nuovo presente come prima, e anche la persona nuova scritta insieme al subentro viene tolta (una persona scelta dall'elenco resta). L'annullamento non si può fare se la persona nuova ha già dei pagamenti. Robin rifiuta il subentro se chi entra ha già un posto nello stesso periodo o se una spesa da recuperare è divisa anche con chi esce.
 
 Nell'elenco, la colonna **Caparra** di chi ha lasciato tutta la caparra a te dice **trattenuta**, con il segno «—» al posto dell'importo (vedi [Caparra e moduli Word](11-caparra-e-moduli.md)).
 

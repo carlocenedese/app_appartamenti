@@ -128,11 +128,6 @@ body:has(.shell) {
   height: 20px;
   color: var(--testo-secondario);
 }
-.nav-item .icon-info {
-  width: 18px;
-  height: 18px;
-  color: inherit;
-}
 .icon-history {
   --icon: url('./assets/history.svg');
 }
@@ -583,14 +578,14 @@ body:has(.shell) {
   outline: none;
 }
 
-/* «Cambia lo scopo» of a confirmed transfer in Notifiche: the choice beside its button. */
+/* «Cambia lo scopo» of a confirmed transfer in Cronologia: the choice beside its button. */
 .log-purpose {
   display: flex;
   gap: var(--spazio-8);
   align-items: center;
 }
 
-/* The history of Notifiche (17 Dec 2026): its clock beside the title, one accordion a day. While
+/* The history of Cronologia (17 Dec 2026): its clock beside the title, one accordion a day. While
    selecting (R560), «Annulla N modifiche» and «Fine» in words on the right, grey (user1: «Stile 2
    grigio»), as in Foto of the Mac; otherwise each row has its «⋯». */
 .log-head {
@@ -688,7 +683,7 @@ body:has(.shell) {
   transform: rotate(180deg);
 }
 
-/* «Mostra altre» of Notifiche. */
+/* «Mostra altre» of Cronologia. */
 .log-more {
   align-self: flex-start;
 }

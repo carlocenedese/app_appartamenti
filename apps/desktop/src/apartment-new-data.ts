@@ -203,7 +203,7 @@ export async function undoable(
       for (const id of written.reverse()) await undoOperation(store, id, profileId, clock, newId);
       return { ok: false, text };
     } catch {
-      return { ok: false, text: `${text} Una parte è rimasta scritta: annullala da Notifiche.` };
+      return { ok: false, text: `${text} Una parte è rimasta scritta: annullala da Cronologia.` };
     }
   };
   try {
@@ -236,7 +236,7 @@ export async function undoable(
     // A write stopped halfway: what it left is for the person to look at.
     return {
       ok: false,
-      text: 'La scrittura si è interrotta: ricarica la pagina e, prima di riprovare, annulla da Notifiche quello che è rimasto, dal più recente.',
+      text: 'La scrittura si è interrotta: ricarica la pagina e, prima di riprovare, annulla da Cronologia quello che è rimasto, dal più recente.',
     };
   }
 }
@@ -655,7 +655,7 @@ export async function saveApartmentEdit(
               : 'Controlla i mesi del contratto: Robin non può salvarlo.',
       );
     }
-    return 'Modifiche salvate. Si annullano da Notifiche.';
+    return 'Modifiche salvate. Si annullano da Cronologia.';
   });
   return out.ok && out.undo === undefined ? { ok: true, text: NOTHING } : out;
 }
@@ -764,7 +764,7 @@ export async function addContract(
         : `, con ${String(n)} inquilini che restano`;
   return {
     ok: true,
-    text: `Contratto aggiunto${staying}. Si annulla da Notifiche.`,
+    text: `Contratto aggiunto${staying}. Si annulla da Cronologia.`,
     undo: [saved.operationId],
   };
 }
@@ -860,7 +860,7 @@ export async function addTenant(
                   : `${stay.room}: controlla l’inquilino, Robin non può salvarlo.`),
       );
     }
-    return `${name} è in ${stay.room}. Si annulla da Notifiche.`;
+    return `${name} è in ${stay.room}. Si annulla da Cronologia.`;
   });
 }
 
@@ -1090,7 +1090,7 @@ export async function saveTenantEdit(
         );
       }
     }
-    return `${name}: modifiche salvate. Si annullano da Notifiche.`;
+    return `${name}: modifiche salvate. Si annullano da Cronologia.`;
   });
   return out.ok && out.undo === undefined ? { ok: true, text: NOTHING } : out;
 }

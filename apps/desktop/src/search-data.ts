@@ -124,7 +124,7 @@ const names = async (store: Store): Promise<Map<string, string>> =>
  * is not listed. Each opens where it is seen: one nobody used waits in «Da rivedere · Movimenti»; a
  * rent its apartment's «Affitti e pagamenti», a debit matched to a bill or an instalment the
  * «Bollette» of the apartment of that item, a transfer «Saldo tra conti»; a class the apartment.
- * An excluded one (R518, answer 30) says so with its reason and opens «Notifiche», where its
+ * An excluded one (R518, answer 30) says so with its reason and opens «Cronologia», where its
  * exclusion is taken back.
  */
 export async function movementEntries(store: Store): Promise<SearchEntry[]> {

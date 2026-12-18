@@ -204,7 +204,7 @@ export function reconcileTransfers(input: {
   };
 
   // D2 B: a double recorded before, written by Robin, gives its legs to the repayment; never one
-  // whose legs a person took back (the merge undone from «Notifiche», M3).
+  // whose legs a person took back (the merge undone from «Cronologia», M3).
   const doubles = input.transfers
     .filter(
       (t) =>

@@ -213,7 +213,7 @@ export async function keepDepositOn(
     const said = 'Caparra registrata come restituita a € 0,00.';
     return {
       ok: true,
-      text: `${said}${result.settlement === undefined ? '' : ` ${settlementMessage(result.settlement)}`} Si annulla da Notifiche.`,
+      text: `${said}${result.settlement === undefined ? '' : ` ${settlementMessage(result.settlement)}`} Si annulla da Cronologia.`,
       undo: [result.operationId],
     };
   } catch (error) {
@@ -388,7 +388,7 @@ export async function registerTakeover(
       ok: true,
       text:
         result.status === 'saved'
-          ? 'Subentro registrato. Si annulla da Notifiche.'
+          ? 'Subentro registrato. Si annulla da Cronologia.'
           : 'Nessun cambiamento da salvare.',
     };
   } catch (error) {

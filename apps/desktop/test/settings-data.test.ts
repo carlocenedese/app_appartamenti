@@ -123,7 +123,7 @@ describe('settings data (plan 55)', () => {
     ]);
     expect(await removeItem(io, 'movementRule', 'rule-1')).toEqual({
       ok: true,
-      text: 'Regola tolta. Si annulla da Notifiche.',
+      text: 'Regola tolta. Si annulla da Cronologia.',
     });
     expect((await view()).rules.map((r) => r.id)).toEqual(['imur-1']);
     expect((await removeItem(io, 'movementRule', 'rule-1')).text).toContain('ricarica');
@@ -158,10 +158,10 @@ describe('settings data (plan 55)', () => {
     expect(await loadSettingsPage(new TauriStore('/Vuota', fs))).toEqual({ status: 'unreachable' });
   });
 
-  it('saves the tolerance, gives it back to the value of the start, and Notifiche undoes it', async () => {
+  it('saves the tolerance, gives it back to the value of the start, and Cronologia undoes it', async () => {
     expect(await saveImuTolerance(io, 250)).toEqual({
       ok: true,
-      text: 'Tolleranza salvata. Si annulla da Notifiche.',
+      text: 'Tolleranza salvata. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
     expect((await view()).imuTolerance).toEqual({ bp: 250, isDefault: false });
@@ -219,13 +219,13 @@ describe('settings data (plan 55)', () => {
     );
   });
 
-  it('takes away own thresholds and a rate; Notifiche undoes both (plan 85)', async () => {
+  it('takes away own thresholds and a rate; Cronologia undoes both (plan 85)', async () => {
     await saveThresholds(io, { giallo: { amount: 2000 }, rosso: {} });
     await saveThresholds(io, { apartmentId: 'a-1', giallo: {}, rosso: {} });
     await saveRate(io, { year: '2026', bp: 160 });
     expect(await removeItem(io, 'consumptionSettings', 'soglie-consumi-a-1')).toEqual({
       ok: true,
-      text: 'Soglie proprie tolte: l’appartamento usa quelle comuni. Si annulla da Notifiche.',
+      text: 'Soglie proprie tolte: l’appartamento usa quelle comuni. Si annulla da Cronologia.',
     });
     expect((await view()).thresholds.find((r) => r.apartmentId === 'a-1')).toEqual({
       apartmentId: 'a-1',
@@ -233,7 +233,7 @@ describe('settings data (plan 55)', () => {
     });
     expect(await removeItem(io, 'legalRate', 'tasso-2026')).toEqual({
       ok: true,
-      text: 'Tasso tolto. Si annulla da Notifiche.',
+      text: 'Tasso tolto. Si annulla da Cronologia.',
     });
     expect((await view()).rates).toEqual([]);
     const [rate, thresholds] = await recentOperations(store, 2);

@@ -6,7 +6,7 @@ La riconciliazione mette insieme i movimenti dei conti con ciò che Robin sa: af
 
 ## Che cosa fa Robin da solo
 
-Ogni volta che si apre, Robin abbina da solo gli addebiti delle bollette e delle rate, registra gli affitti che riconosce, classifica le uscite di cui ricorda la regola e riconosce i giroconti già confermati altre volte. Poi lo dice con un messaggio, per esempio «Robin ha abbinato un addebito e registrato un affitto da solo: li trovi in Notifiche.»
+Ogni volta che si apre, Robin abbina da solo gli addebiti delle bollette e delle rate, registra gli affitti che riconosce, classifica le uscite di cui ricorda la regola e riconosce i giroconti già confermati altre volte. Poi lo dice con un messaggio, per esempio «Robin ha abbinato un addebito e registrato un affitto da solo: li trovi in Cronologia.»
 
 Se non ci riesce, il messaggio è «Robin non ha potuto riconciliare i movimenti: guarda lo stato della cartella.» Vedi [Annullare e riparare](13-annullare-e-riparare.md).
 
@@ -56,9 +56,9 @@ Quando serve: Robin ha trovato nell'estratto l'addebito di una bolletta, ma non 
 1. Nella riga leggi la proposta: il nome della bolletta o della rata, l'importo atteso e la differenza, se c'è (per esempio «(+ € 0,80)»), e il motivo.
 2. Se è giusta, premi «Abbina».
 
-Se la bolletta proposta non è quella giusta, premi «Non è questa bolletta» (c'è su ogni riga con una proposta, anche quando «Abbina» non c'è). Il messaggio dice che quella bolletta non sarà più proposta per questo movimento; se il movimento non era ancora classificato, la riga torna in «Da classificare» come un'uscita. «Annulla» nel messaggio, o in Notifiche, la rimette come proposta.
+Se la bolletta proposta non è quella giusta, premi «Non è questa bolletta» (c'è su ogni riga con una proposta, anche quando «Abbina» non c'è). Il messaggio dice che quella bolletta non sarà più proposta per questo movimento; se il movimento non era ancora classificato, la riga torna in «Da classificare» come un'uscita. «Annulla» nel messaggio, o in Cronologia, la rimette come proposta.
 
-Cosa succede dopo: il messaggio è «Abbinato a» seguito dal nome della bolletta e da «Si annulla da Notifiche.» e l'addebito si vede nella scheda «Bollette» dell'appartamento. Se Robin dice «abbinando, la classificazione data a mano viene tolta», l'uscita era già stata classificata e ora diventa un abbinamento. Una rata di importo diverso non si abbina: la riga non ha il pulsante «Abbina».
+Cosa succede dopo: il messaggio è «Abbinato a» seguito dal nome della bolletta e da «Si annulla da Cronologia.» e l'addebito si vede nella scheda «Bollette» dell'appartamento. Se Robin dice «abbinando, la classificazione data a mano viene tolta», l'uscita era già stata classificata e ora diventa un abbinamento. Una rata di importo diverso non si abbina: la riga non ha il pulsante «Abbina».
 
 Se Robin non propone un abbinamento, oggi non puoi scegliere tu a mano un movimento per una bolletta da questa schermata. Questa operazione non ha una schermata: chiedi a chi gestisce Robin.
 
@@ -70,13 +70,13 @@ Quando serve: un movimento non va contato, per esempio un prelievo privato o un 
 2. In alto, sopra l'elenco, il testo dice quanti movimenti hai scelto. Scegli il «Motivo»: «Doppione», «Non contabilizzato», «Non reale» o «Privato». Se la riga ha lo stato «Da escludere», il motivo proposto è già scelto.
 3. Premi «Escludi con motivo».
 
-Cosa succede dopo: il messaggio è «Movimento escluso.» (o «3 movimenti esclusi.») con «Annulla». Se qualche movimento non si può escludere (forse è già usato altrove), resta nell'elenco e il messaggio lo dice. Un movimento escluso non conta nei dati. Per riportarlo indietro: «Annulla» nel messaggio, oppure da Notifiche, oppure apri il movimento con Cerca (⌘K su Mac, Ctrl K su Windows), dove c'è il pulsante «Riporta in Da rivedere».
+Cosa succede dopo: il messaggio è «Movimento escluso.» (o «3 movimenti esclusi.») con «Annulla». Se qualche movimento non si può escludere (forse è già usato altrove), resta nell'elenco e il messaggio lo dice. Un movimento escluso non conta nei dati. Per riportarlo indietro: «Annulla» nel messaggio, oppure da Cronologia, oppure apri il movimento con Cerca (⌘K su Mac, Ctrl K su Windows), dove c'è il pulsante «Riporta in Da rivedere».
 
 ## Annullare un incasso o un abbinamento
 
 Quando serve: Robin ha abbinato da solo un pagamento sbagliato, o hai confermato un incasso per errore.
 
-1. Apri «Notifiche» nel menu a sinistra.
+1. Apri «Cronologia» nel menu a sinistra.
 2. Trova la riga («Riconciliati gli incassi…», «Abbinate le voci…», «Classificate le uscite…», «Riconciliati i giroconti…», oppure quella che hai scritto tu): premi «⋯» a destra della riga e scegli «Annulla».
 
 Cosa succede dopo: i movimenti tornano in «Da rivedere · Movimenti». Per i pagamenti l'annullo dice «Annullato: i movimenti tornano in Da rivedere.» Se alcune cose sono cambiate dopo, dice «Annullato in parte» e quelle restano come sono. Robin può rifiutare: per esempio altri dati dipendono dal movimento (annulla prima quelle righe), il periodo è chiuso (riaprilo prima) o la cartella va controllata. Il pagante che avevi fatto ricordare con la conferma è tolto.
@@ -90,9 +90,9 @@ Quando serve: un affitto o una caparra che non passano dal conto (per esempio co
 3. Per un affitto scegli l'«Inquilino» e il «Mese»: Robin propone come data il 5 del mese (oggi, se il 5 non è ancora arrivato) e come importo l'affitto più il forfait di quel mese. Per una caparra il mese non c'è: scegli l'«Inquilino» e Robin propone la data di oggi e la «Caparra attesa» dell'inquilino. Cambiali se il pagamento è diverso. La «Nota» è facoltativa.
 4. Premi «Registra il pagamento».
 
-Cosa succede dopo: il messaggio è «Pagamento registrato. Si annulla da Notifiche.» oppure «Caparra registrata. Si annulla da Notifiche.». La caparra conta come quella arrivata con un bonifico: nella tabella degli affitti, nell'elenco degli inquilini e nel prospetto. Una seconda caparra per lo stesso inquilino non si registra: Robin dice «La caparra di … è già registrata.»
+Cosa succede dopo: il messaggio è «Pagamento registrato. Si annulla da Cronologia.» oppure «Caparra registrata. Si annulla da Cronologia.». La caparra conta come quella arrivata con un bonifico: nella tabella degli affitti, nell'elenco degli inquilini e nel prospetto. Una seconda caparra per lo stesso inquilino non si registra: Robin dice «La caparra di … è già registrata.»
 
-Più in fretta, per un affitto: nella pagina dell'inquilino clicca un mese **Non incassato** o **Da verificare**. Si apre «Pagamento di» con il mese, già compilato con la data del 5 e l'affitto più il forfait di quel mese; cambiali se serve e premi «Conferma il pagamento». È la stessa registrazione, con lo stesso messaggio, e si annulla da Notifiche. I mesi con «—», e quelli di cui Robin non conosce l'affitto, non si aprono; in un mese di un conguaglio chiuso il pagamento conta nel supplementare.
+Più in fretta, per un affitto: nella pagina dell'inquilino clicca un mese **Non incassato** o **Da verificare**. Si apre «Pagamento di» con il mese, già compilato con la data del 5 e l'affitto più il forfait di quel mese; cambiali se serve e premi «Conferma il pagamento». È la stessa registrazione, con lo stesso messaggio, e si annulla da Cronologia. I mesi con «—», e quelli di cui Robin non conosce l'affitto, non si aprono; in un mese di un conguaglio chiuso il pagamento conta nel supplementare.
 
 Per cambiare mese o togliere un pagamento, nella pagina dell'inquilino apri il mese del pagamento: si apre «Correggi un pagamento». Scrivi il «Motivo» (resta nel registro), cambia il mese ed eventualmente un «Secondo mese», e premi «Salva la correzione». Per un pagamento nato da un bonifico il pulsante è «Stacca dal movimento»: toglie tutti i pagamenti dello stesso bonifico e il bonifico torna in «Da rivedere». Più dettagli in [Inquilini e contratti](03-inquilini-e-contratti.md).
 

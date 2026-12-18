@@ -80,10 +80,10 @@ describe('renderNotifications', () => {
 
   it('lists the changes with who and when, and Robin for what it did by itself', () => {
     render([op(), op({ id: 'op-2', automatic: true, who: 'Elena', apartmentName: 'Via Uno' })]);
-    expect(outlet.querySelector('h1')?.textContent).toBe('Notifiche');
+    expect(outlet.querySelector('h1')?.textContent).toBe('Cronologia');
     // What the page is goes in the «i» beside the title (R542).
     expect(
-      infoText(outlet.querySelector('.title-info') ?? outlet, 'Informazioni su Notifiche'),
+      infoText(outlet.querySelector('.title-info') ?? outlet, 'Informazioni su Cronologia'),
     ).toBe('Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, per giorno.');
     expect(outlet.querySelector('.page-head p')).toBeNull();
     const details = [...outlet.querySelectorAll('.list-detail')].map((d) => d.textContent);
@@ -629,7 +629,7 @@ describe('renderNotifications', () => {
     await undoFirst();
     // The way out, and what it costs.
     expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
-      'Non si può annullare: un’uscita che Robin aveva classificato con la regola ricordata qui è stata cambiata dopo (per esempio con «Cambia appartamento»). Annulla prima quella modifica da Notifiche, poi riprova.',
+      'Non si può annullare: un’uscita che Robin aveva classificato con la regola ricordata qui è stata cambiata dopo (per esempio con «Cambia appartamento»). Annulla prima quella modifica da Cronologia, poi riprova.',
     );
     outlet.remove();
   });
@@ -711,7 +711,7 @@ describe('renderNotifications', () => {
       ],
       [
         'refused-deposit-marked',
-        'La caparra ha già segnato il conguaglio alla chiusura: annulla prima in Notifiche la chiusura e quello che è venuto dopo, poi la restituzione.',
+        'La caparra ha già segnato il conguaglio alla chiusura: annulla prima in Cronologia la chiusura e quello che è venuto dopo, poi la restituzione.',
       ],
     ] as const) {
       render([op({ undoable: true })], Promise.resolve(result));

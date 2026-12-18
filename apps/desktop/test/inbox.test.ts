@@ -403,19 +403,19 @@ describe('inboxMessage', () => {
 
   it('says how many and where the PDFs are, in the singular and the plural', () => {
     expect(inboxMessage(result([entry({ filedTo: 'A/x.pdf' })]))).toBe(
-      'Robin ha registrato da solo una bolletta e spostato il PDF: le trovi in Notifiche.',
+      'Robin ha registrato da solo una bolletta e spostato il PDF: le trovi in Cronologia.',
     );
     expect(inboxMessage(result([entry()]))).toBe(
-      'Robin ha registrato da solo una bolletta; il PDF è rimasto in Da_smistare: le trovi in Notifiche.',
+      'Robin ha registrato da solo una bolletta; il PDF è rimasto in Da_smistare: le trovi in Cronologia.',
     );
     expect(inboxMessage(result([entry({ filedTo: 'a' }), entry({ filedTo: 'b' })]))).toBe(
-      'Robin ha registrato da solo 2 bollette e spostato i PDF: le trovi in Notifiche.',
+      'Robin ha registrato da solo 2 bollette e spostato i PDF: le trovi in Cronologia.',
     );
     expect(inboxMessage(result([entry(), entry()]))).toBe(
-      'Robin ha registrato da solo 2 bollette; i PDF sono rimasti in Da_smistare: le trovi in Notifiche.',
+      'Robin ha registrato da solo 2 bollette; i PDF sono rimasti in Da_smistare: le trovi in Cronologia.',
     );
     expect(inboxMessage(result([entry({ filedTo: 'a' }), entry(), entry()]))).toBe(
-      'Robin ha registrato da solo 3 bollette; 2 PDF sono rimasti in Da_smistare: le trovi in Notifiche.',
+      'Robin ha registrato da solo 3 bollette; 2 PDF sono rimasti in Da_smistare: le trovi in Cronologia.',
     );
   });
 
@@ -425,7 +425,7 @@ describe('inboxMessage', () => {
         result([entry({ emptyFileAt: 'A/x.pdf' }), entry({ emptyFileAt: 'A/y.pdf' })], 'refused'),
       ),
     ).toBe(
-      'Robin ha registrato da solo 2 bollette; i PDF sono rimasti in Da_smistare: le trovi in Notifiche. ' +
+      'Robin ha registrato da solo 2 bollette; i PDF sono rimasti in Da_smistare: le trovi in Cronologia. ' +
         'Togli a mano i file vuoti in A/x.pdf, A/y.pdf. ' +
         'La lettura delle cartelle Da_smistare si è fermata: la cartella del gruppo va controllata.',
     );
@@ -627,7 +627,7 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     expect(await pendingDocuments(store)).toEqual([]);
     const op = (await readJournal(store)).operations.find((o) => o.kind === 'bill.register');
     expect(op?.reason).toBe('Scritti a mano: importo.');
-    // R518 (answer 26): «Annulla» in its message takes it back as Notifiche does, PDF and all.
+    // R518 (answer 26): «Annulla» in its message takes it back as Cronologia does, PDF and all.
     expect(result.status === 'saved' && result.undo).toEqual([op?.id]);
     const [row] = await recentOperations(store, 1);
     expect(row).toMatchObject({ id: op?.id, undoable: true, automatic: false });
@@ -665,7 +665,7 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     expect(readPdf).not.toHaveBeenCalled();
   });
 
-  it('undoes «Non è una bolletta» from Notifiche: the document waits again (prova app)', async () => {
+  it('undoes «Non è una bolletta» from Cronologia: the document waits again (prova app)', async () => {
     await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');
     await run();
     const [doc] = await loadReviewDocs(io());

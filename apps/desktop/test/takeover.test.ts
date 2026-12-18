@@ -68,14 +68,14 @@ describe('the takeover on the folder (plan 56)', () => {
     expect(await optionsOf(t, 'nobody')).toBeUndefined();
   });
 
-  it('records it with a new person, shows it and Notifiche takes it back', async () => {
+  it('records it with a new person, shows it and Cronologia takes it back', async () => {
     const t = await openTrialFolder();
     const options = await optionsOf(t, 't2');
     if (options === undefined) throw new Error('no options');
     const before = await people(t);
     expect(await registerTakeover(io(t), formOf(options))).toEqual({
       ok: true,
-      text: 'Subentro registrato. Si annulla da Notifiche.',
+      text: 'Subentro registrato. Si annulla da Cronologia.',
     });
     expect(await people(t)).toEqual(expect.arrayContaining([...before, 'Persona nuova']));
     const stays = async () => (await loadAll(t.store, 'tenancy', TenancySchema)).records;
@@ -272,7 +272,7 @@ describe('«Caparra trattenuta» on the folder (#31, E6)', () => {
     expect(first.text).toContain(
       'Il saldo del conguaglio si segna da solo quando chiudi il periodo.',
     );
-    expect(first.text).toContain('Si annulla da Notifiche.');
+    expect(first.text).toContain('Si annulla da Cronologia.');
     expect(first.undo).toHaveLength(1);
     const kept = (await loadAll(t.store, 'payment', PaymentSchema)).records.find(
       (p) => p.id === 'pay-trattenuta-demo-1-t4',
@@ -289,7 +289,7 @@ describe('«Caparra trattenuta» on the folder (#31, E6)', () => {
     expect(await keepDepositOn(io(t), { ...query, tenantId: 'nobody' }, today)).toMatchObject({
       ok: false,
     });
-    // Notifiche takes it back, like a payment to a tenant.
+    // Cronologia takes it back, like a payment to a tenant.
     const op = (await recentOperations(t.store)).find((o) => o.id === first.undo?.[0]);
     expect(op?.undoable).toBe(true);
     expect(await undoAutomatic(t.store, op?.id ?? '', io(t))).toBe('undone-keep');

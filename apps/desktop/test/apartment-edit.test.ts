@@ -139,7 +139,7 @@ describe('changing an apartment after it was made (plan 69)', () => {
     );
     expect(out).toEqual({
       ok: true,
-      text: 'Modifiche salvate. Si annullano da Notifiche.',
+      text: 'Modifiche salvate. Si annullano da Cronologia.',
       // Plan 93 (answer 20 of user1): the periods, the apartment and the contract, one operation.
       undo: [expect.any(String)],
     });
@@ -151,7 +151,7 @@ describe('changing an apartment after it was made (plan 69)', () => {
     expect(apartment?.address).toBe('Indirizzo nuovo');
     // R518 (answer 26): the write goes with the message; its «Annulla» takes it all back. Plan 93:
     // the months of the contract with the moves (R518 I1), the apartment and the rest, one
-    // operation, one row of Notifiche.
+    // operation, one row of Cronologia.
     expect(out.ok && out.undo?.length).toBe(1);
     expect((await recentOperations(t.store, 1))[0]).toMatchObject({
       summary: 'Appartamento modificato.',
@@ -243,7 +243,7 @@ describe('changing an apartment after it was made (plan 69)', () => {
     delete emptied.address;
     expect(await saveApartmentEdit(io(t), id, emptied)).toEqual({
       ok: true,
-      text: 'Modifiche salvate. Si annullano da Notifiche.',
+      text: 'Modifiche salvate. Si annullano da Cronologia.',
       undo: [expect.any(String)],
     });
     const after = (await editChoices(t.store, id))?.apartment;
@@ -410,13 +410,13 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
   };
   const fourFour = { type: '4+4' as const, start: month('2027-04'), end: month('2035-03') };
 
-  it('adds it with the settlement of the latest, the old one as it was, undone from Notifiche', async () => {
+  it('adds it with the settlement of the latest, the old one as it was, undone from Cronologia', async () => {
     const { t, id } = await threeTwo();
     const [old] = await contractOf(t, id);
     const out = await addContract(io(t), id, fourFour);
     expect(out).toEqual({
       ok: true,
-      text: 'Contratto aggiunto. Si annulla da Notifiche.',
+      text: 'Contratto aggiunto. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
     const both = await contractOf(t, id);
@@ -681,7 +681,7 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
     save();
     await vi.waitFor(() =>
       expect(toast).toHaveBeenLastCalledWith(
-        'Contratto aggiunto, con 1 inquilino che resta. Si annulla da Notifiche.',
+        'Contratto aggiunto, con 1 inquilino che resta. Si annulla da Cronologia.',
         [expect.any(String)],
       ),
     );
@@ -744,7 +744,7 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
       end: month('2021-12'),
       continuing: [stay?.tenancyId ?? ''],
     });
-    expect(out).toMatchObject({ ok: true, text: 'Contratto aggiunto. Si annulla da Notifiche.' });
+    expect(out).toMatchObject({ ok: true, text: 'Contratto aggiunto. Si annulla da Cronologia.' });
   });
 
   it('who stays goes into the new contract: one lease year, one «Annulla» (R552)', async () => {
@@ -771,7 +771,7 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
     const out = await addContract(io(t), id, { ...fourFour, continuing: all });
     expect(out).toEqual({
       ok: true,
-      text: 'Contratto aggiunto, con 2 inquilini che restano. Si annulla da Notifiche.',
+      text: 'Contratto aggiunto, con 2 inquilini che restano. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
     const tenancies = (await loadAll(t.store, 'tenancy', TenancySchema)).records;
@@ -817,7 +817,7 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
     const out = await addContract(io(t), id, { ...fourFour, continuing: [first?.tenancyId ?? ''] });
     expect(out).toMatchObject({
       ok: true,
-      text: 'Contratto aggiunto, con 1 inquilino che resta. Si annulla da Notifiche.',
+      text: 'Contratto aggiunto, con 1 inquilino che resta. Si annulla da Cronologia.',
     });
     const periods = periodsOf(
       await contractOf(t, id),
@@ -884,7 +884,7 @@ describe('a tenant added to a room (plan 69)', () => {
     const { t, id } = await withFlat();
     expect(await addTenant(io(t), id, stay)).toEqual({
       ok: true,
-      text: 'Persona due è in camera 2. Si annulla da Notifiche.',
+      text: 'Persona due è in camera 2. Si annulla da Cronologia.',
       // Plan 93: the person and the stay, one operation.
       undo: [expect.any(String)],
     });
@@ -988,7 +988,7 @@ describe('«Modifica» on the page of a tenant (plan 72)', () => {
     });
     expect(out).toEqual({
       ok: true,
-      text: 'Persona uno bis: modifiche salvate. Si annullano da Notifiche.',
+      text: 'Persona uno bis: modifiche salvate. Si annullano da Cronologia.',
       undo: [expect.any(String)],
     });
     expect(await stayOf(t, tenantId)).toMatchObject({
@@ -1014,7 +1014,7 @@ describe('«Modifica» on the page of a tenant (plan 72)', () => {
     });
   });
 
-  it('is taken back from Notifiche by one «Annulla» (plan 93)', async () => {
+  it('is taken back from Cronologia by one «Annulla» (plan 93)', async () => {
     const { t, id, tenantId, choices } = await withTenant();
     await saveTenantEdit(io(t), id, tenantId, {
       ...choices.value,
@@ -1186,7 +1186,7 @@ describe('a change of the settlement periods says what depends on them (R518, an
     });
     expect(out).toEqual({
       ok: true,
-      text: 'Modifiche salvate. Si annullano da Notifiche.',
+      text: 'Modifiche salvate. Si annullano da Cronologia.',
       undo: [expect.any(String)],
     });
     expect(await recoveryLabel(t)).toBe('2026-27, 1° semestre');
@@ -1328,7 +1328,7 @@ describe('a change of the settlement periods says what depends on them (R518, an
     move.value = '2026-27, 2° semestre';
     save();
     await vi.waitFor(() =>
-      expect(toast).toHaveBeenLastCalledWith('Modifiche salvate. Si annullano da Notifiche.', [
+      expect(toast).toHaveBeenLastCalledWith('Modifiche salvate. Si annullano da Cronologia.', [
         expect.any(String),
       ]),
     );
@@ -1337,7 +1337,7 @@ describe('a change of the settlement periods says what depends on them (R518, an
 });
 
 describe('«Annulla» in the message, as the app wires it (R518, review I1, M4, M5, M11)', () => {
-  it('is offered only when Notifiche can undo, gives the focus back and takes all back', async () => {
+  it('is offered only when Cronologia can undo, gives the focus back and takes all back', async () => {
     const { t, id } = await withFlat();
     const out = await saveApartmentEdit(io(t), id, edit({ address: 'Altrove' }));
     if (!out.ok || out.undo === undefined) throw new Error('nothing to undo');
@@ -1357,7 +1357,7 @@ describe('«Annulla» in the message, as the app wires it (R518, review I1, M4, 
     await vi.waitFor(() => expect(show).toHaveBeenLastCalledWith('Non si annulla.'));
     toast('Salvato.', out.undo);
     await vi.waitFor(() =>
-      expect(show).toHaveBeenLastCalledWith('Salvato. Si annulla anche da Notifiche.', {
+      expect(show).toHaveBeenLastCalledWith('Salvato. Si annulla anche da Cronologia.', {
         label: 'Annulla',
         ariaLabel: 'Annulla l’operazione appena fatta',
         run: expect.any(Function),

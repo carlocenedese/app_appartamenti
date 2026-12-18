@@ -41,7 +41,7 @@ export const COMMAND_MESSAGES: Readonly<Record<string, string>> = {
   'later-changes': 'Rifiutato: dopo l’importazione ci sono state altre modifiche.',
   'journal-not-aligned': 'Rifiutato: il registro non è riallineato con i dati.',
   'linked-by-hand':
-    'Rifiutato: questo PDF è stato collegato a mano a una bolletta; si annulla da Notifiche nell’app.',
+    'Rifiutato: questo PDF è stato collegato a mano a una bolletta; si annulla da Cronologia nell’app.',
   'inconsistent-store':
     'Rifiutato: i dati non sono come li lascia il registro: eseguire «pnpm estratti ripara».',
   'unknown-proposal': 'Rifiutato: proposta sconosciuta o già confermata.',

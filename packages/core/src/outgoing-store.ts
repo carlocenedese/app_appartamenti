@@ -355,7 +355,7 @@ export async function confirmOutgoing(
       profileId,
       kind: 'outgoing.confirm',
       ...apartmentOf(state, [tx.id]),
-      // Two classifications of «Notifiche» told apart (R-G19): never the bank's words or a name.
+      // Two classifications of «Cronologia» told apart (R-G19): never the bank's words or a name.
       summary: `Classificata ${tx.amount < 0 ? "un'uscita" : "un'entrata"} di ${formatEuro(cents(Math.abs(tx.amount)))} del ${tx.date} come ${KIND_WORDS[kind]}${f24 ? ' (F24)' : ''} per ${apartments.find((a) => a.id === input.apartmentId)?.name ?? ''}.`,
       changes,
     },

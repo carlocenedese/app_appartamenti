@@ -206,7 +206,7 @@ const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
 const GONE = 'Questo appartamento non è più nel gruppo: ricarica la pagina.';
 const FORM =
   'Scrivi l’esercizio nello stesso modo degli altri di questo appartamento, come 2026-27 o 2026.';
-const DONE = 'Si annulla da Notifiche.';
+const DONE = 'Si annulla da Cronologia.';
 
 const orNewer = async (write: () => Promise<ActionOutcome>): Promise<ActionOutcome> => {
   try {
@@ -241,7 +241,7 @@ export const addCondoDocument = (
     if (there) {
       return {
         ok: false,
-        text: `Il ${kind} ${esercizio} c’è già. Da qui non si riscrive; se è tra le ultime operazioni, in Notifiche si può annullare.`,
+        text: `Il ${kind} ${esercizio} c’è già. Da qui non si riscrive; se è tra le ultime operazioni, in Cronologia si può annullare.`,
       };
     }
     const result = await saveCondoDocument(

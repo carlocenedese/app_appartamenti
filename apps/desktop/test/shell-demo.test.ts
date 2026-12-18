@@ -275,7 +275,7 @@ describe('showShellDemo: the top selector (#67)', () => {
   });
 });
 
-describe('showShellDemo: the filters of Notifiche (R560)', () => {
+describe('showShellDemo: the filters of Cronologia (R560)', () => {
   it('a filter on an apartment that is no longer there goes back to «Tutti»', async () => {
     await group();
     const store = new TauriStore(ROOT, fs);

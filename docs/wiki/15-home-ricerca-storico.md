@@ -42,9 +42,9 @@ Se la cartella non si raggiunge, la Home dice «Non trovo la cartella di Robin»
 
 ## La barra laterale
 
-A sinistra la barra ha, in ordine: «Home», «Da rivedere» (con il numero delle voci), «Appartamenti», «Notifiche», e nel gruppo «Banca e fisco» «Scadenze e pagamenti», «Saldo tra conti» e «Tasse e stime». In basso c'è «Guida», e sotto la riga con il tuo nome, che apre «Impostazioni».
+A sinistra la barra ha, in ordine: «Home», «Da rivedere» (con il numero delle voci), «Appartamenti», «Cronologia», e nel gruppo «Banca e fisco» «Scadenze e pagamenti», «Saldo tra conti» e «Tasse e stime». In basso c'è «Guida», e sotto la riga con il tuo nome, che apre «Impostazioni».
 
-In alto, il selettore «Appartamento» ti fa passare a un appartamento o a «Tutti gli appartamenti». Se sei già dentro un appartamento, resti nella stessa sezione (per esempio «Conguaglio»). Se sei in un'altra pagina (Home, «Scadenze e pagamenti», «Tasse e stime» e così via), scegliere un appartamento apre i suoi «Affitti e pagamenti». In «Notifiche» il selettore non c'è: lì il registro ha il suo filtro «Appartamento». L'annualità si sceglie invece nel selettore «Periodo» di ogni sezione; in «Affitti e pagamenti» nel selettore «Annualità».
+In alto, il selettore «Appartamento» ti fa passare a un appartamento o a «Tutti gli appartamenti». Se sei già dentro un appartamento, resti nella stessa sezione (per esempio «Conguaglio»). Se sei in un'altra pagina (Home, «Scadenze e pagamenti», «Tasse e stime» e così via), scegliere un appartamento apre i suoi «Affitti e pagamenti». In «Cronologia» il selettore non c'è: lì il registro ha il suo filtro «Appartamento». L'annualità si sceglie invece nel selettore «Periodo» di ogni sezione; in «Affitti e pagamenti» nel selettore «Annualità».
 
 Se questo computer conosce due o più gruppi (vedi «Cartelle dei gruppi» in Impostazioni), sotto il marchio c'è il selettore «Gruppo» con il nome del gruppo aperto. Sceglierne un altro è come premere «Apri»: Robin controlla la cartella e, se va bene, si riapre su quel gruppo. Se non va, un messaggio dice perché e il gruppo aperto resta lo stesso. Con la barra a sole icone o nascosta il selettore non si vede: usa Impostazioni.
 
@@ -90,7 +90,7 @@ Quando serve: hai un vecchio file Excel di un anno già concluso e vuoi tenerne 
 4. Nelle tabelle «Bollette» e «Conguagli» spunta «Lascia fuori» per le righe che non vuoi. Le righe senza tipo né codice, o senza inquilino, sono spesso dei totali: sono già lasciate fuori.
 5. Premi «Importa».
 
-Cosa succede dopo: l'annualità compare in «Annualità importate», chiusa e in sola lettura: non entra in nessun conguaglio né calcolo. Le somme sono quelle delle colonne del file. Si annulla da «Notifiche».
+Cosa succede dopo: l'annualità compare in «Annualità importate», chiusa e in sola lettura: non entra in nessun conguaglio né calcolo. Le somme sono quelle delle colonne del file. Si annulla da «Cronologia».
 
 ## Impostazioni
 
@@ -167,7 +167,7 @@ Quando in «Da rivedere · Movimenti» classifichi un'uscita e chiedi di ricorda
 
 Sotto «Tema» scegli «Chiaro», «Scuro» o «Come il computer» (segue il tema di macOS o Windows). Il cambio è immediato e vale solo per questo computer.
 
-Le operazioni di «Impostazioni» (soglie, tasso, regole) si annullano da «Notifiche».
+Le operazioni di «Impostazioni» (soglie, tasso, regole) si annullano da «Cronologia».
 
 ## Voci correlate
 

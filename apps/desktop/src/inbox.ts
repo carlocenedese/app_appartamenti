@@ -265,7 +265,7 @@ export function inboxMessage(result: InboxResult): string | undefined {
             ? '; il PDF è rimasto in Da_smistare'
             : '; i PDF sono rimasti in Da_smistare'
           : `; ${String(stayed)} PDF ${stayed === 1 ? 'è rimasto' : 'sono rimasti'} in Da_smistare`;
-    sentences.push(`Robin ha registrato da solo ${what}${where}: le trovi in Notifiche.`);
+    sentences.push(`Robin ha registrato da solo ${what}${where}: le trovi in Cronologia.`);
     const empty = result.registered.flatMap((r) =>
       r.emptyFileAt === undefined ? [] : [r.emptyFileAt],
     );

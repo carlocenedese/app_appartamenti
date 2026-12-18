@@ -622,7 +622,7 @@ const f24Panel: PanelOf = (state, row, onClose) => {
     title: `Assegna F24 · ${row === undefined ? '' : payableTitle(row)}`,
     // The outcome of the write stays in sight (R542).
     intro: `${row === undefined ? '' : `${where(row)}. `}Se l’importo corrisponde all’atteso la rata risulta pagata; altrimenti resta da pagare e la riga dice perché.`,
-    about: ['Va nel registro delle modifiche: si annulla da Notifiche.'],
+    about: ['Va nel registro delle modifiche: si annulla da Cronologia.'],
     fields: [choice.wrap, rememberRow],
     submit: 'Assegna',
     run: () =>
@@ -813,7 +813,7 @@ const imuPanel: PanelOf = (state, row, onClose) => {
     title: 'IMU dell’anno',
     // What it overwrites and what cannot be undone stay in sight (R542).
     intro:
-      'Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Notifiche.',
+      'Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Cronologia.',
     about: [
       'Gli importi dell’IMU di un appartamento per un anno, come li leggi sull’F24 o dal commercialista: Robin non li calcola.',
       // The limit of the undo (R543).
@@ -919,7 +919,7 @@ const paidPanel: PanelOf = (state, row, onClose) => {
   return formPanel({
     title: `Segna pagata · ${payableTitle(row)}`,
     intro: `${where(row)}.`,
-    about: ['Va nel registro delle modifiche: si annulla da Notifiche.'],
+    about: ['Va nel registro delle modifiche: si annulla da Cronologia.'],
     fields: [on.wrap],
     submit: 'Segna pagata',
     run: () => {

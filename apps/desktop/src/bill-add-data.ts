@@ -55,9 +55,9 @@ const TAKEN = 'Questo PDF è già di un’altra bolletta.';
 const NOT_COPIED =
   'Robin non ha potuto copiare il PDF nella cartella Bollette dell’appartamento: niente è stato salvato.';
 const LINK_NOT_THERE =
-  'Robin non ha potuto copiare il PDF: la bolletta risulta collegata a un PDF che non è nella cartella Bollette dell’appartamento. Annulla il collegamento da Notifiche e riprova.';
+  'Robin non ha potuto copiare il PDF: la bolletta risulta collegata a un PDF che non è nella cartella Bollette dell’appartamento. Annulla il collegamento da Cronologia e riprova.';
 const NOT_THERE =
-  'Robin non ha potuto copiare il PDF né togliere la bolletta: la bolletta è salvata ma il suo PDF non è nella cartella Bollette dell’appartamento. Annullala da Notifiche e riprova.';
+  'Robin non ha potuto copiare il PDF né togliere la bolletta: la bolletta è salvata ma il suo PDF non è nella cartella Bollette dell’appartamento. Annullala da Cronologia e riprova.';
 
 const month = (date: ISODate) => date.slice(0, 7) as YearMonth;
 
@@ -270,7 +270,7 @@ export async function markBillPaid(
     if (result.status === 'saved') {
       return {
         ok: true,
-        text: 'Bolletta segnata pagata a mano. Si annulla da Notifiche.',
+        text: 'Bolletta segnata pagata a mano. Si annulla da Cronologia.',
         undo: [result.operationId],
       };
     }

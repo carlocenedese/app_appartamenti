@@ -91,7 +91,7 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
     });
     expect(out).toEqual({
       ok: true,
-      text: 'Estratto importato: 3 movimenti nuovi. Il file è in Riservato_proprietari. Si annulla da Notifiche.',
+      text: 'Estratto importato: 3 movimenti nuovi. Il file è in Riservato_proprietari. Si annulla da Cronologia.',
       // Plan 93: the bank profile, the account and the statement in one operation.
       undo: [expect.any(String)],
     });
@@ -119,7 +119,7 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
     const again = await importStatementFile(io(t), november);
     expect(again).toEqual({
       ok: true,
-      text: 'Estratto importato: 0 movimenti nuovi, 2 già importati. In Riservato_proprietari c’è già un file con il suo nome: lì non è stato copiato. Si annulla da Notifiche.',
+      text: 'Estratto importato: 0 movimenti nuovi, 2 già importati. In Riservato_proprietari c’è già un file con il suo nome: lì non è stato copiato. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
   });
@@ -161,7 +161,7 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
     expect(accounts[0]?.iban).toBeDefined();
   });
 
-  it('is undone from Notifiche with its movements, once', async () => {
+  it('is undone from Cronologia with its movements, once', async () => {
     const t = await openTrialFolder();
     const flat = await flatOf(t);
     expect(
@@ -275,7 +275,7 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
 });
 
 describe('reading the names of movements imported before (R492)', () => {
-  it('reads them once, from Notifiche Annulla takes them back', async () => {
+  it('reads them once, from Cronologia Annulla takes them back', async () => {
     const t = await openTrialFolder();
     const flat = await flatOf(t);
     const named = statement('000000123456');
@@ -314,7 +314,7 @@ describe('reading the names of movements imported before (R492)', () => {
     expect(await namesToFill(t.store)).toBe(2);
     expect(await fillNames(io(t))).toEqual({
       ok: true,
-      text: 'Robin ha letto il nome in 2 movimenti: Annulla in Notifiche.',
+      text: 'Robin ha letto il nome in 2 movimenti: Annulla in Cronologia.',
       undo: [expect.any(String)],
     });
     expect(await namesToFill(t.store)).toBe(0);
@@ -355,7 +355,7 @@ describe('the panel «Importa estratto conto» (plan 71)', () => {
     };
     outlet.append(statementImportPanel([{ id: 'a-1', name: 'Casa' }], actions, vi.fn()));
     expect(infoText(outlet, 'Informazioni su Importa estratto conto')).toBe(
-      'I movimenti del file compaiono qui sotto, da confermare. Si annulla da Notifiche.',
+      'I movimenti del file compaiono qui sotto, da confermare. Si annulla da Cronologia.',
     );
     const account = outlet
       .querySelector<HTMLElement>('#estratto-iban')

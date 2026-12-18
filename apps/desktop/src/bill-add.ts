@@ -240,7 +240,7 @@ function paidPanel(
   const note = lineField('bolletta-pagata-nota', 'Nota');
   return formPanel({
     title: `Segna pagata · ${billTitle(row)}`,
-    about: ['Conta nel conguaglio finché non si abbina un addebito. Si annulla da Notifiche.'],
+    about: ['Conta nel conguaglio finché non si abbina un addebito. Si annulla da Cronologia.'],
     fields: [on.wrap, note.wrap],
     submit: 'Segna pagata',
     run: () => {

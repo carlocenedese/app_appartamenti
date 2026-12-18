@@ -234,7 +234,7 @@ describe('loadSettlementData', () => {
     expect((await load()).view.cedolare).toBe(72000);
   });
 
-  it('a payment to a tenant of a closed period is not taken back from Notifiche (plan 54)', async () => {
+  it('a payment to a tenant of a closed period is not taken back from Cronologia (plan 54)', async () => {
     const payment = {
       id: 'pay-tx-9-1',
       v: 1,
@@ -322,7 +322,7 @@ describe('loadSettlementData', () => {
     expect(await undoAutomatic(store, op.id, io)).toBe('refused-deposit-marked');
   });
 
-  it('Q1 A: the closing, the sending and the reopening are undone from Notifiche, newest first', async () => {
+  it('Q1 A: the closing, the sending and the reopening are undone from Cronologia, newest first', async () => {
     const query = { apartmentId: 'a1', periodLabel: '2025-26' };
     let second = 0;
     const tickIo = {
@@ -537,7 +537,7 @@ describe('loadSettlementData', () => {
     });
   });
 
-  it('review I3: «Annulla» is off in Notifiche for what a closing counted, with its line', async () => {
+  it('review I3: «Annulla» is off in Cronologia for what a closing counted, with its line', async () => {
     const payment = (id: string) => ({
       id,
       v: 1,
@@ -938,7 +938,7 @@ describe('loadSettlementData', () => {
       toast(out.text, out.undo);
       await vi.waitFor(() =>
         expect(show).toHaveBeenLastCalledWith(
-          expect.stringContaining('Si annulla anche da Notifiche'),
+          expect.stringContaining('Si annulla anche da Cronologia'),
           {
             label: 'Annulla',
             ariaLabel: 'Annulla l’operazione appena fatta',

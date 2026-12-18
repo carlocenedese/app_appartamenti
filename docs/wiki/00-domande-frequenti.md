@@ -44,7 +44,7 @@ No. Se il bonifico è tra gli stessi conti, nello stesso verso, dello stesso imp
 
 ### Come annullo qualcosa che ho fatto per errore?
 
-Subito dopo l'azione premi «Annulla» nel messaggio in basso. Più tardi apri «Notifiche», premi «⋯» a destra della riga giusta e scegli «Annulla»: vale anche per ciò che Robin ha fatto da solo. Robin non cancella mai niente dal disco. Vedi [Annullare e riparare](13-annullare-e-riparare.md).
+Subito dopo l'azione premi «Annulla» nel messaggio in basso. Più tardi apri «Cronologia», premi «⋯» a destra della riga giusta e scegli «Annulla»: vale anche per ciò che Robin ha fatto da solo. Robin non cancella mai niente dal disco. Vedi [Annullare e riparare](13-annullare-e-riparare.md).
 
 ### Perché Robin rifiuta di annullare?
 
@@ -96,7 +96,7 @@ Metti i modelli Word nella cartella `Modelli` con «Importa modelli». Poi, nell
 
 ### Posso registrare la caparra a mano?
 
-Sì, se non passa dal conto: premi «Registra un pagamento», in «Cosa» scegli «Caparra», poi l'inquilino. Robin propone la data di oggi e la «Caparra attesa». Si registra una volta sola per inquilino e si annulla da Notifiche. Vedi [Riconciliazione](06-riconciliazione.md).
+Sì, se non passa dal conto: premi «Registra un pagamento», in «Cosa» scegli «Caparra», poi l'inquilino. Robin propone la data di oggi e la «Caparra attesa». Si registra una volta sola per inquilino e si annulla da Cronologia. Vedi [Riconciliazione](06-riconciliazione.md).
 
 ### Il contratto è scaduto: ne posso fare uno nuovo con un'altra durata?
 

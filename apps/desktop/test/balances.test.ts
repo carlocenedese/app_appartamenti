@@ -54,7 +54,7 @@ const ACCOUNTS: BalanceAccount[] = [
   { id: 'acc-1b', apartmentId: 'a1', name: 'Via dei Tigli 4 · Deposito' },
   { id: 'acc-3', apartmentId: 'a3', name: 'Vicolo del Pozzo 7 · Conto' },
 ];
-const actionsOf = (text = 'Restituzione registrata. Si annulla da Notifiche.') => ({
+const actionsOf = (text = 'Restituzione registrata. Si annulla da Cronologia.') => ({
   repay: vi.fn<BalanceActions['repay']>().mockResolvedValue({ ok: true, text }),
   toast: vi.fn<BalanceActions['toast']>(),
   reload: vi.fn<BalanceActions['reload']>(),
@@ -308,7 +308,7 @@ describe('«Registra restituzione» (plan 46)', () => {
       'Un giroconto letto da un estratto si conferma in Da rivedere: registrato anche qui conterebbe due volte.',
     );
     expect(infoText(panel, 'Informazioni su Registra restituzione')).toBe(
-      'Per una restituzione che non passa da un estratto conto: dal conto di chi deve riduce subito il saldo. Va nel registro delle modifiche: si annulla da Notifiche.',
+      'Per una restituzione che non passa da un estratto conto: dal conto di chi deve riduce subito il saldo. Va nel registro delle modifiche: si annulla da Cronologia.',
     );
   });
 
@@ -395,7 +395,7 @@ describe('«Registra restituzione» (plan 46)', () => {
       date: '2026-11-20',
     });
     expect(actions.toast).toHaveBeenCalledExactlyOnceWith(
-      'Restituzione registrata. Si annulla da Notifiche.',
+      'Restituzione registrata. Si annulla da Cronologia.',
     );
     expect(actions.reload).toHaveBeenCalledOnce();
   });

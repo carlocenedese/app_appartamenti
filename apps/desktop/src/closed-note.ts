@@ -7,7 +7,7 @@ import { el } from './view-util';
 
 /**
  * The id of the line of the closed period `label`, for `aria-describedby`; `apartmentId` on a
- * page of several apartments (Notifiche), where two may share a label.
+ * page of several apartments (Cronologia), where two may share a label.
  */
 export const lockId = (label: string, apartmentId?: string): string =>
   `periodo-chiuso-${apartmentId === undefined ? '' : `${apartmentId}-`}${label}`;

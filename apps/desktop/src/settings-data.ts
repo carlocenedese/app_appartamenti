@@ -202,7 +202,7 @@ const said = (
   done: string,
 ): ActionOutcome => {
   if (result.status === 'saved') {
-    return { ok: true, text: `${done} Si annulla da Notifiche.`, ...undoOf(result) };
+    return { ok: true, text: `${done} Si annulla da Cronologia.`, ...undoOf(result) };
   }
   if (result.status === 'unchanged') return NOTHING;
   return {

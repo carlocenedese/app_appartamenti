@@ -210,7 +210,7 @@ describe('linkPdf', () => {
   });
 });
 
-describe('«Annulla» in Notifiche', () => {
+describe('«Annulla» in Cronologia', () => {
   it('takes back a bill added and a PDF linked, leaving the copy of the PDF', async () => {
     await addBill(io(), 'apt-1', fields);
     const [bill] = await bills();
@@ -233,7 +233,7 @@ describe('«Annulla» in Notifiche', () => {
 });
 
 describe('«Segna pagata» by hand (R547)', () => {
-  it('marks the bill, says how to undo it, and Notifiche takes it back', async () => {
+  it('marks the bill, says how to undo it, and Cronologia takes it back', async () => {
     await addBill(io(), 'apt-1', fields);
     const [bill] = await bills();
     const id = bill?.id ?? '';
@@ -245,7 +245,7 @@ describe('«Segna pagata» by hand (R547)', () => {
     const done = await markBillPaid(io(), id, { date: today, note: 'In posta' }, today);
     expect(done).toEqual({
       ok: true,
-      text: 'Bolletta segnata pagata a mano. Si annulla da Notifiche.',
+      text: 'Bolletta segnata pagata a mano. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
     expect((await bills())[0]?.paidByHand).toEqual({ date: today, note: 'In posta' });

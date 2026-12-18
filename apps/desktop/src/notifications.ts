@@ -1,5 +1,5 @@
 /**
- * «Notifiche» (plan 31, asked by user1 on 30 November 2026; not drawn in Figma yet): what Robin
+ * «Cronologia» (plan 31, asked by user1 on 30 November 2026; not drawn in Figma yet): what Robin
  * did by itself and the latest changes of the group, from the journal, by day, filtered by
  * apartment and by who (R560). The «⋯» of a row undoes it, or selects it to undo several together
  * after a check of what they need (R560): a bill registered by itself (its PDF goes back to
@@ -1088,7 +1088,7 @@ const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number
     'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
   'undone-exclusion': 'Annullato: il movimento non è più escluso e torna in Da rivedere.',
   'refused-class':
-    'Non si può annullare: un’uscita che Robin aveva classificato con la regola ricordata qui è stata cambiata dopo (per esempio con «Cambia appartamento»). Annulla prima quella modifica da Notifiche, poi riprova.',
+    'Non si può annullare: un’uscita che Robin aveva classificato con la regola ricordata qui è stata cambiata dopo (per esempio con «Cambia appartamento»). Annulla prima quella modifica da Cronologia, poi riprova.',
   'refused-class-change':
     'Non si può annullare: è già stato annullato, o l’uscita o la regola ricordata qui sono cambiate dopo. Una regola tolta va prima rimessa da qui.',
   'refused-class-payable':
@@ -1132,7 +1132,7 @@ const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number
   'refused-tenant-payment':
     'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso (prima va riaperto), o la cartella va controllata.',
   'refused-deposit-marked':
-    'La caparra ha già segnato il conguaglio alla chiusura: annulla prima in Notifiche la chiusura e quello che è venuto dopo, poi la restituzione.',
+    'La caparra ha già segnato il conguaglio alla chiusura: annulla prima in Cronologia la chiusura e quello che è venuto dopo, poi la restituzione.',
   'undone-period-close': 'Annullato: il conguaglio è di nuovo provvisorio.',
   'undone-period-close-mark':
     'Annullato: il conguaglio è di nuovo provvisorio; il saldo segnato con la caparra è tolto.',
@@ -1143,9 +1143,9 @@ const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number
   'refused-period-later':
     'Non si può annullare: dopo è stata fatta un’altra operazione su questo conguaglio. Annulla prima quella, dalla più recente.',
   'refused-closing-changed':
-    'Non si può annullare: i dati del periodo sono cambiati dopo la chiusura. Annulla prima in Notifiche le modifiche fatte dopo, dalla più recente, oppure riapri il conguaglio con «Riapri il conguaglio».',
+    'Non si può annullare: i dati del periodo sono cambiati dopo la chiusura. Annulla prima in Cronologia le modifiche fatte dopo, dalla più recente, oppure riapri il conguaglio con «Riapri il conguaglio».',
   'refused-closing-changed-deposit':
-    'Non si può annullare: i dati del periodo sono cambiati dopo la chiusura. Annulla prima in Notifiche le modifiche fatte dopo, dalla più recente.',
+    'Non si può annullare: i dati del periodo sono cambiati dopo la chiusura. Annulla prima in Cronologia le modifiche fatte dopo, dalla più recente.',
   'refused-reopen-changed':
     'Non si può annullare: i dati del periodo sono cambiati dopo la riapertura, e per questo non si richiude da qui. Annulla prima le modifiche fatte dopo, oppure chiudi di nuovo il conguaglio con «Chiudi il conguaglio».',
   'refused-closing-unknown':
@@ -1196,7 +1196,7 @@ const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number
 
 /**
  * «Annulla» in the message of an action (R518, answer 26): its operations, newest first, with the
- * undo of Notifiche; it stops at the first refusal. What to say, and whether something changed.
+ * undo of Cronologia; it stops at the first refusal. What to say, and whether something changed.
  */
 export async function undoAll(
   undo: (id: string) => Promise<UndoAutomaticResult>,
@@ -1216,7 +1216,7 @@ export async function undoAll(
   return { text: undoText(said), wrote };
 }
 
-/** What an undo says, in Notifiche and wherever else it is asked (R518). */
+/** What an undo says, in Cronologia and wherever else it is asked (R518). */
 export function undoText(result: UndoAutomaticResult): string {
   const many = /^undone-class-rule-(\d+)$/.exec(result)?.[1];
   if (many === undefined) return UNDO_TEXT[result as keyof typeof UNDO_TEXT];
@@ -1227,7 +1227,7 @@ export function undoText(result: UndoAutomaticResult): string {
   }`;
 }
 
-/** Whether Notifiche can undo `ids` now: their newest, the first «Annulla» takes back (R518 I1). */
+/** Whether Cronologia can undo `ids` now: their newest, the first «Annulla» takes back (R518 I1). */
 export async function canUndo(store: Store, ids: readonly string[]): Promise<boolean> {
   const newest = ids.at(-1);
   if (newest === undefined) return false;
@@ -1237,7 +1237,7 @@ export async function canUndo(store: Store, ids: readonly string[]): Promise<boo
 
 /**
  * R518 (answer 26; review I1, M5, M11): the message of an operation just made. It offers
- * «Annulla» only when Notifiche can undo it now, and then always says «Si annulla da Notifiche»
+ * «Annulla» only when Cronologia can undo it now, and then always says «Si annulla da Cronologia»
  * too (five seconds are short for a keyboard). «Annulla» gives the focus to `focus` (the button
  * goes away), undoes newest first and says how it went.
  */
@@ -1267,7 +1267,7 @@ export function undoToast(input: {
     void canUndo(input.store, ids).then(
       (ok) =>
         ok
-          ? show(text.includes('Notifiche') ? text : `${text} Si annulla anche da Notifiche.`, {
+          ? show(text.includes('Cronologia') ? text : `${text} Si annulla anche da Cronologia.`, {
               label: 'Annulla',
               ariaLabel: 'Annulla l’operazione appena fatta',
               run: run(ids),
@@ -1376,7 +1376,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
   const head = el('header', 'page-head');
   const text = el('div', 'page-head-text');
   text.append(
-    withInfo(el('h1', '', 'Notifiche'), 'notifiche-info', [
+    withInfo(el('h1', '', 'Cronologia'), 'cronologia-info', [
       'Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, per giorno.',
     ]),
   );

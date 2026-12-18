@@ -548,7 +548,7 @@ function clockOf(onDisk: boolean): { today: string; hour: number } {
 }
 
 /**
- * The updates panel inside the app, in `box` (Impostazioni, 01d; not in Notifiche since 16 Dec
+ * The updates panel inside the app, in `box` (Impostazioni, 01d; not in Cronologia since 16 Dec
  * 2026). It shows the answer of the check at start, so an offer is there to install (R524), and
  * asks again after a failed check.
  */
@@ -622,7 +622,7 @@ export async function showShellDemo(
   let updateVersion: string | undefined;
   const showToast = createToaster(toastHost);
   // R518 (answer 26): the message of an operation just made offers «Annulla» for it, with the
-  // undo of Notifiche (`undoToast`); only with a folder and a user, where Notifiche can undo.
+  // undo of Cronologia (`undoToast`); only with a folder and a user, where Cronologia can undo.
   let undoInToast: Toast | undefined;
   const toast: Toast = (text, ids) => {
     if (undoInToast === undefined) showToast(text);
@@ -679,9 +679,9 @@ export async function showShellDemo(
         },
       ].filter((o) => passes(filter, o)),
     );
-  // The people of the group, for the filter of Notifiche (R560): a folder only.
+  // The people of the group, for the filter of Cronologia (R560): a folder only.
   let people = (): Promise<{ id: string; name: string }[]> => Promise.resolve([]);
-  // What an undo of the chosen rows of Notifiche would run into (R560): a folder only.
+  // What an undo of the chosen rows of Cronologia would run into (R560): a folder only.
   let checkSelection: NotificationsInput['onCheck'];
   let undo: (id: string) => Promise<UndoAutomaticResult> = () => Promise.resolve('refused');
   // «Cambia lo scopo» of a confirmed transfer (R-G9): a folder and a profile only.
@@ -793,7 +793,7 @@ export async function showShellDemo(
     if (userId !== undefined) {
       const who = { profileId: userId, clock, newId };
       undo = (id) => notes.undoAutomatic(store, id, who);
-      // Newest first, as Notifiche asks; it stops at the first refusal and says it.
+      // Newest first, as Cronologia asks; it stops at the first refusal and says it.
       undoInToast = notes.undoToast({
         show: showToast,
         store,
@@ -1106,7 +1106,7 @@ export async function showShellDemo(
     }
     if (route.page === 'guida') {
       showGuide(outlet, 'slug' in route ? route.slug : undefined);
-    } else if (route.page === 'notifiche') {
+    } else if (route.page === 'cronologia') {
       showNotifications(outlet);
     } else if (route.page === 'impostazioni') {
       showSettings(outlet);
@@ -2848,7 +2848,7 @@ export async function showShellDemo(
   let logShown = OPERATIONS_STEP;
   // The filter of the history (R560): kept for the session.
   let logFilter: LogFilter = NO_FILTER;
-  // «Notifiche»: the journal, read each time the page is shown.
+  // «Cronologia»: the journal, read each time the page is shown.
   // «Guida» (R528): the pages of docs/wiki, loaded the first time the guide is opened.
   const showGuide = (outlet: HTMLElement, slug: string | undefined): void => {
     outlet.replaceChildren(el('h1', '', 'Guida'), el('p', 'muted', 'Carico la guida…'));
@@ -2869,7 +2869,7 @@ export async function showShellDemo(
     );
   };
   const showNotifications = (outlet: HTMLElement): void => {
-    outlet.replaceChildren(el('h1', '', 'Notifiche'), el('p', 'muted', 'Carico il registro…'));
+    outlet.replaceChildren(el('h1', '', 'Cronologia'), el('p', 'muted', 'Carico il registro…'));
     const filterControls = (): Element[] => [
       ...outlet.querySelectorAll('.log-filters button, .log-filters select'),
     ];
@@ -2961,7 +2961,7 @@ export async function showShellDemo(
               return;
             }
             outlet.replaceChildren(
-              el('h1', '', 'Notifiche'),
+              el('h1', '', 'Cronologia'),
               el('p', 'banner-error', 'Non è stato possibile leggere il registro delle modifiche.'),
             );
           },

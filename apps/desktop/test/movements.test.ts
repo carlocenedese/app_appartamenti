@@ -252,7 +252,7 @@ describe('renderMovements', () => {
     await flush();
     expect(input.onConfirmBill).toHaveBeenCalledWith(debit);
     expect(input.toast).toHaveBeenCalledWith(
-      'Abbinato a Bolletta Fibra · ottobre 2026. Si annulla da Notifiche.',
+      'Abbinato a Bolletta Fibra · ottobre 2026. Si annulla da Cronologia.',
     );
     expect(input.onDone).toHaveBeenCalledOnce();
   });
@@ -608,7 +608,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     // Remembered unless the person says «only this once», as on the command line.
     expect((field('giro-ricorda') as HTMLInputElement).checked).toBe(true);
     expect(effect().querySelector('label[for=giro-ricorda]')?.textContent).toBe(
-      'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello; se poi cambi lo scopo di uno di loro da Notifiche, i prossimi prendono quello nuovo.',
+      'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello; se poi cambi lo scopo di uno di loro da Cronologia, i prossimi prendono quello nuovo.',
     );
     button('Conferma il giroconto').click();
     await flush();
@@ -617,7 +617,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
       rememberPair: true,
     });
     expect(input.toast).toHaveBeenCalledExactlyOnceWith(
-      'Giroconto confermato. Si annulla da Notifiche.',
+      'Giroconto confermato. Si annulla da Cronologia.',
     );
     expect(input.onDone).toHaveBeenCalledOnce();
   });
@@ -686,7 +686,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
       'Robin non trova l’altro movimento negli estratti. Se l’altro estratto lo riporta come giroconto da questo conto, con lo stesso importo e una data entro 5 giorni da questo movimento, si collega da solo.',
     );
     expect(effect().querySelector('.giro-warning')?.textContent).toBe(
-      'Attenzione: tra questi due conti ci sono già 2 restituzioni registrate a mano dello stesso importo (17/11/2026, 20/11/2026). Se una è questo stesso giroconto, annullala da Notifiche prima di confermarlo come restituzione, oppure confermalo come «Altro» senza «Ricorda questi due conti»: altrimenti conterebbe due volte.',
+      'Attenzione: tra questi due conti ci sono già 2 restituzioni registrate a mano dello stesso importo (17/11/2026, 20/11/2026). Se una è questo stesso giroconto, annullala da Cronologia prima di confermarlo come restituzione, oppure confermalo come «Altro» senza «Ricorda questi due conti»: altrimenti conterebbe due volte.',
     );
     // Heard on the way to the button too.
     expect(button('Conferma il giroconto').getAttribute('aria-describedby')).toBe('giro-avviso');
@@ -743,7 +743,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     answer({ status: 'done' });
     await flush();
     expect(input.toast).toHaveBeenCalledExactlyOnceWith(
-      'Giroconto confermato. Si annulla da Notifiche.',
+      'Giroconto confermato. Si annulla da Cronologia.',
     );
   });
 
@@ -844,7 +844,7 @@ describe('an outgoing to classify (plan 48)', () => {
     choose('spesa-tipo', 'altro');
     expect((field('spesa-ricorda') as HTMLInputElement).checked).toBe(true);
     expect(effect().querySelector('label[for=spesa-ricorda]')?.textContent).toBe(
-      'Ricorda questa controparte: le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Annullando da Notifiche questa classificazione, tornano da classificare anche quelle.',
+      'Ricorda questa controparte: le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Annullando da Cronologia questa classificazione, tornano da classificare anche quelle.',
     );
     button('Classifica il movimento').click();
     await flush();
@@ -855,7 +855,7 @@ describe('an outgoing to classify (plan 48)', () => {
       f24: false,
     });
     expect(input.toast).toHaveBeenCalledExactlyOnceWith(
-      'Movimento classificato. Si annulla da Notifiche.',
+      'Movimento classificato. Si annulla da Cronologia.',
     );
     expect(input.onDone).toHaveBeenCalledOnce();
   });
@@ -867,7 +867,7 @@ describe('an outgoing to classify (plan 48)', () => {
     button('Classifica il movimento').click();
     await flush();
     expect(input.toast).toHaveBeenCalledExactlyOnceWith(
-      'Movimento classificato e controparte ricordata. Si annulla da Notifiche.',
+      'Movimento classificato e controparte ricordata. Si annulla da Cronologia.',
     );
   });
 
@@ -1192,7 +1192,7 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(input.toast).toHaveBeenCalledWith(
-      'Pagamento all’inquilino registrato. Si annulla da Notifiche.',
+      'Pagamento all’inquilino registrato. Si annulla da Cronologia.',
     );
     expect(input.onDone).toHaveBeenCalledOnce();
   });
@@ -1236,7 +1236,7 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     confirm().click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(input.toast).toHaveBeenCalledExactlyOnceWith(
-      'Pagamento all’inquilino registrato. Conguaglio 2025-26 segnato in parte con la caparra: restano € 49,00 da segnare in «Conguaglio». Si annulla da Notifiche.',
+      'Pagamento all’inquilino registrato. Conguaglio 2025-26 segnato in parte con la caparra: restano € 49,00 da segnare in «Conguaglio». Si annulla da Cronologia.',
       ['op-caparra'],
     );
   });

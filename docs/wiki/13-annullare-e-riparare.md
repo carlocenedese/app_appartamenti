@@ -8,13 +8,13 @@ Robin non cancella mai nulla dal disco. Ogni cosa che scrive resta nel registro 
 
 Quando serve: hai appena fatto qualcosa e ti sei accorto di un errore.
 
-Dopo la maggior parte delle azioni compare un messaggio in basso, con il pulsante «Annulla». Il messaggio resta pochi secondi; si ferma se ci passi sopra con il mouse o se ci sei con la tastiera. Se premi «Annulla» la cosa si toglie e un nuovo messaggio dice com'è andata. Se il messaggio dice «Si annulla da Notifiche» o «Si annulla anche da Notifiche», puoi annullare dopo, dalla pagina «Notifiche».
+Dopo la maggior parte delle azioni compare un messaggio in basso, con il pulsante «Annulla». Il messaggio resta pochi secondi; si ferma se ci passi sopra con il mouse o se ci sei con la tastiera. Se premi «Annulla» la cosa si toglie e un nuovo messaggio dice com'è andata. Se il messaggio dice «Si annulla da Cronologia» o «Si annulla anche da Cronologia», puoi annullare dopo, dalla pagina «Cronologia».
 
-## Annullare dopo, da Notifiche
+## Annullare dopo, da Cronologia
 
 Quando serve: vuoi annullare qualcosa fatto prima, da te, da user2 o da Robin da solo.
 
-1. Nel menu a sinistra apri «Notifiche». La «i» accanto al titolo dice «Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, per giorno.»
+1. Nel menu a sinistra apri «Cronologia». La «i» accanto al titolo dice «Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, per giorno.»
 2. Sotto «Registro delle modifiche» (con l'orologio che gira all'indietro) le operazioni sono divise per giorno, nell'ordine scelto in «Ordine» (all'inizio dalle più recenti): ogni giorno si apre e si chiude premendo la sua riga, che dice anche quante modifiche ci sono. Il primo giorno è già aperto. Ogni riga dice che cos'è stato fatto (con le date come `gg/mm/aaaa`), da chi («Robin» per quello che ha fatto da solo, oppure il nome di chi l'ha fatto), a che ora e per quale appartamento. Lo storico è solo qui: la Home non lo mostra.
 3. Sotto il titolo puoi filtrare: «Appartamento» («Tutti», uno degli appartamenti, «Senza appartamento»), «Chi» («Tutti», «Robin» per quello che ha fatto da solo, o una persona del gruppo) e «Ordine» («Più recenti prima» o «Più vecchie prima»). Con più di tre scelte un filtro diventa un menu a tendina. I filtri valgono per tutto il registro, non solo per le righe già caricate, e restano finché l'app è aperta. In questa pagina in alto non c'è la scelta dell'appartamento.
 4. Per annullare una sola riga premi «⋯» a destra della riga e scegli «Annulla».
@@ -32,9 +32,9 @@ Cosa succede dopo: un messaggio dice che cosa è tornato com'era. Per esempio:
 
 Robin non toglie mai i file. Dopo un annullo i file creati (copie di PDF, un estratto copiato in `Riservato_proprietari`, le cartelle di un appartamento) restano dove sono: toglili tu se non servono.
 
-Un solo «Annulla» basta per una classificazione con «Ricorda»: toglie la classificazione e anche le uscite che Robin aveva classificato da solo con quella regola, che tornano da classificare (vedi [Uscite e giroconti](07-uscite-e-giroconti.md)). Se una di quelle uscite paga già una voce di «Scadenze e pagamenti», è la spesa di un recupero o è assegnata a una tassa, Robin rifiuta: togli prima quel collegamento. Se una di quelle uscite l'hai cambiata dopo (per esempio con «Cambia appartamento»), Robin rifiuta e lo dice: annulla prima quella modifica da Notifiche, poi riprova.
+Un solo «Annulla» basta per una classificazione con «Ricorda»: toglie la classificazione e anche le uscite che Robin aveva classificato da solo con quella regola, che tornano da classificare (vedi [Uscite e giroconti](07-uscite-e-giroconti.md)). Se una di quelle uscite paga già una voce di «Scadenze e pagamenti», è la spesa di un recupero o è assegnata a una tassa, Robin rifiuta: togli prima quel collegamento. Se una di quelle uscite l'hai cambiata dopo (per esempio con «Cambia appartamento»), Robin rifiuta e lo dice: annulla prima quella modifica da Cronologia, poi riprova.
 
-Se una riga non ha «⋯», quella cosa non si annulla da qui, oppure la tiene un periodo chiuso (la riga in alto dice quale): durante la selezione la sua casella c'è ma non si spunta. La chiusura, la riapertura, «Segna inviato» e i segni del periodo si annullano da Notifiche, dalla più recente. Se dopo è stata fatta un'altra operazione sul conguaglio, Robin dice di annullare prima quella; se sono cambiati i dati del periodo (per esempio è arrivata una bolletta), l'annullo della chiusura è rifiutato finché non annulli quelle modifiche. Il conguaglio si può anche riaprire con «Riapri il conguaglio»: la chiusura di prima resta nello storico (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md)).
+Se una riga non ha «⋯», quella cosa non si annulla da qui, oppure la tiene un periodo chiuso (la riga in alto dice quale): durante la selezione la sua casella c'è ma non si spunta. La chiusura, la riapertura, «Segna inviato» e i segni del periodo si annullano da Cronologia, dalla più recente. Se dopo è stata fatta un'altra operazione sul conguaglio, Robin dice di annullare prima quella; se sono cambiati i dati del periodo (per esempio è arrivata una bolletta), l'annullo della chiusura è rifiutato finché non annulli quelle modifiche. Il conguaglio si può anche riaprire con «Riapri il conguaglio»: la chiusura di prima resta nello storico (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md)).
 
 ## Quando Robin rifiuta di annullare
 
@@ -48,20 +48,20 @@ Robin rifiuta con una frase che dice perché, sotto il titolo e senza cambiare n
 
 Se un'operazione ha toccato più cose, l'annullo può riuscire in parte: «Annullato in parte: quello che è cambiato dopo, da cui dipendono altri dati o che è in un periodo chiuso resta com’è.»
 
-**Esempio.** Hai collegato `UTENZA-A` all'appartamento sbagliato. In «Notifiche» premi «⋯» sulla riga e scegli «Annulla»; poi la ricolleghi all'appartamento giusto (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)).
+**Esempio.** Hai collegato `UTENZA-A` all'appartamento sbagliato. In «Cronologia» premi «⋯» sulla riga e scegli «Annulla»; poi la ricolleghi all'appartamento giusto (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)).
 
 ## Dove si annulla ogni cosa
 
-| Che cosa                                                                          | Dove                                                                                                       |
-| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Un estratto conto importato                                                       | «Notifiche», riga «Importato un estratto conto…» (vedi [Conti ed estratti conto](04-conti-ed-estratti.md)) |
-| Una bolletta registrata o aggiunta a mano, un PDF collegato                       | «Notifiche», o «Annulla» nel messaggio (vedi [Bollette](05-bollette.md))                                   |
-| Un incasso, un abbinamento, un pagamento automatico                               | «Notifiche» (vedi [Riconciliazione](06-riconciliazione.md))                                                |
-| La classificazione di un'uscita, un giroconto confermato, una restituzione a mano | «Notifiche» (vedi [Uscite e giroconti](07-uscite-e-giroconti.md))                                          |
-| Lo scopo di un giroconto                                                          | «Cambia lo scopo» in «Notifiche»                                                                           |
-| Una bolletta scartata con «Non è questa bolletta»                                 | «Notifiche»: la bolletta torna proposta per quel movimento                                                 |
-| Un movimento escluso                                                              | «Notifiche», oppure «Riporta in Da rivedere» aprendolo da Cerca                                            |
-| Un conguaglio chiuso                                                              | «Riapri il conguaglio» nella scheda Conguaglio (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md))     |
+| Che cosa                                                                          | Dove                                                                                                        |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Un estratto conto importato                                                       | «Cronologia», riga «Importato un estratto conto…» (vedi [Conti ed estratti conto](04-conti-ed-estratti.md)) |
+| Una bolletta registrata o aggiunta a mano, un PDF collegato                       | «Cronologia», o «Annulla» nel messaggio (vedi [Bollette](05-bollette.md))                                   |
+| Un incasso, un abbinamento, un pagamento automatico                               | «Cronologia» (vedi [Riconciliazione](06-riconciliazione.md))                                                |
+| La classificazione di un'uscita, un giroconto confermato, una restituzione a mano | «Cronologia» (vedi [Uscite e giroconti](07-uscite-e-giroconti.md))                                          |
+| Lo scopo di un giroconto                                                          | «Cambia lo scopo» in «Cronologia»                                                                           |
+| Una bolletta scartata con «Non è questa bolletta»                                 | «Cronologia»: la bolletta torna proposta per quel movimento                                                 |
+| Un movimento escluso                                                              | «Cronologia», oppure «Riporta in Da rivedere» aprendolo da Cerca                                            |
+| Un conguaglio chiuso                                                              | «Riapri il conguaglio» nella scheda Conguaglio (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md))      |
 
 ## Un avviso in cima alla schermata
 

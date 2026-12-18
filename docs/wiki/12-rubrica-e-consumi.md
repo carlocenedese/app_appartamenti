@@ -34,7 +34,7 @@ Quando serve: vuoi più o meno avvisi.
 
 Esempio: con giallo a 30,00% sul consumo e rosso a 50,00%, una bolletta che supera il 50,00% è rossa.
 
-Cosa succede dopo: le soglie di «Tutti gli appartamenti» valgono per gli appartamenti che non ne hanno di proprie. Se salvi le soglie di un appartamento, quell'appartamento non usa più quelle comuni, anche se lasci tutto vuoto. Con «Togli le soglie proprie» l'appartamento torna a usare quelle comuni. Si annulla da «Notifiche» (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
+Cosa succede dopo: le soglie di «Tutti gli appartamenti» valgono per gli appartamenti che non ne hanno di proprie. Se salvi le soglie di un appartamento, quell'appartamento non usa più quelle comuni, anche se lasci tutto vuoto. Con «Togli le soglie proprie» l'appartamento torna a usare quelle comuni. Si annulla da «Cronologia» (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
 
 ### Dove si vede l'allarme
 

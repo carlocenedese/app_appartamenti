@@ -122,7 +122,7 @@ describe('the old Excel read for the review (plan 95)', () => {
     const panel = pastImportPanel(file(), { run, toast: vi.fn(), reload: vi.fn() }, vi.fn());
     document.body.append(panel);
     expect(infoText(panel, 'Informazioni su Importa annualità conclusa')).toBe(
-      'Robin la tiene chiusa e in sola lettura: non entra in nessun conguaglio né calcolo, solo nello Storico e nel confronto dei consumi. Si annulla da Notifiche.',
+      'Robin la tiene chiusa e in sola lettura: non entra in nessun conguaglio né calcolo, solo nello Storico e nel confronto dei consumi. Si annulla da Cronologia.',
     );
     const sheets = [...panel.querySelectorAll('.past-sheets li')].map((li) => li.textContent);
     expect(sheets).toEqual([
@@ -234,7 +234,7 @@ describe('the import and Storico (plan 95)', () => {
     const cells = [...(section?.querySelectorAll('tbody td') ?? [])].map((c) => c.textContent);
     expect(cells).toEqual(['3', '€ 115,00', '€ 90,80', '€ 300,00', '€ 0,00', '- € 12,50']);
     expect(section?.querySelector('tbody th')?.textContent).toContain('importata');
-    // Notifiche offers «Annulla», and it takes the annualità away.
+    // Cronologia offers «Annulla», and it takes the annualità away.
     const [operation] = await recentOperations(store, 5);
     expect(operation?.undoable).toBe(true);
     const who = { profileId: 'u-1', clock: io().clock, newId: io().newId };

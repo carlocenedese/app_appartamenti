@@ -363,7 +363,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     expect(row.state).toBe('in-ritardo');
     expect(await markPayablePaid(io, row.id, isoDate('2026-11-20'))).toEqual({
       ok: true,
-      text: 'Voce segnata pagata. Si annulla da Notifiche.',
+      text: 'Voce segnata pagata. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
     const [paid] = (await rowsOf()).rows;
@@ -407,7 +407,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     });
   });
 
-  it('what was written is taken back from «Notifiche», the latest change first', async () => {
+  it('what was written is taken back from «Cronologia», the latest change first', async () => {
     await addPayable(io, { ...FIELDS, dueDate: isoDate('2026-10-30'), expected: 6700 as Cents });
     const [row] = (await rowsOf()).rows;
     if (row === undefined) throw new Error('no row');
@@ -537,7 +537,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     });
   });
 
-  it('«IMU dell’anno» is taken back from «Notifiche», unless an F24 holds its rates (plan 51)', async () => {
+  it('«IMU dell’anno» is taken back from «Cronologia», unless an F24 holds its rates (plan 51)', async () => {
     await saveImuYear(io, IMU);
     await saveImuYear(io, { ...IMU, rates: [...IMU.rates, {}] });
     const [changed, made] = (await recentOperations(store)).filter((o) => o.undoable);
@@ -630,7 +630,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     const saved = await saveImuYear(io, rate('a3', 'Gamma', 20000));
     expect(saved).toEqual({
       ok: true,
-      text: 'IMU del 2027 salvata per Gamma. Si annulla da Notifiche.',
+      text: 'IMU del 2027 salvata per Gamma. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
     const [entry] = (await recentOperations(store)).filter((o) => o.undoable);
@@ -693,7 +693,7 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
     });
     expect(await assignF24(io, { ...rate, transactionId: 'tx-1', index: 1 })).toEqual({
       ok: true,
-      text: 'F24 assegnato alla rata. Si annulla da Notifiche.',
+      text: 'F24 assegnato alla rata. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
     expect(await waiting()).toEqual(['tx-2']);

@@ -26,7 +26,7 @@ const PAGES = {
   'saldo-tra-conti': 'Saldo tra conti',
   tasse: 'Tasse e stime',
   impostazioni: 'Impostazioni',
-  notifiche: 'Notifiche',
+  cronologia: 'Cronologia',
   movimenti: 'Da rivedere',
   guida: 'Guida',
 } as const;
@@ -69,6 +69,8 @@ export function parseRoute(hash: string): Route {
     return GUIDE_SLUG.test(slug) ? { page: 'guida', slug } : { page: 'guida' };
   }
   const [first, id, tab = 'affitti', more, ...rest] = hash.slice(2).replace(/\/$/, '').split('/');
+  // R562: the old address of «Cronologia», in links and bookmarks made before.
+  if (first === 'notifiche' && id === undefined) return { page: 'cronologia' };
   if (id === undefined)
     return first !== undefined && Object.hasOwn(PAGES, first) ? { page: first as Page } : home;
   if (first !== 'appartamenti' || id === '' || rest.length > 0) return home;
@@ -266,8 +268,8 @@ function sidebar(input: ShellInput): HTMLElement {
     item('home', 'home'),
     review,
     item('appartamenti', 'apartments'),
-    // Plan 31: not drawn in Figma yet (R419), asked by user1.
-    item('notifiche', 'info'),
+    // Plan 31: not drawn in Figma yet (R419), asked by user1; «Cronologia» since R562.
+    item('cronologia', 'history'),
     el('p', 'nav-group', 'Banca e fisco'),
     item('scadenze', 'deadlines'),
     item('saldo-tra-conti', 'transfers'),
@@ -397,8 +399,8 @@ function topbar(input: ShellInput): HTMLElement {
     input.onApartment(select.value === '' ? null : select.value),
   );
   pill.append(select, icon('chevron-down'));
-  // R560: on Notifiche it would open an apartment; the history has its own filter.
-  if (route.page !== 'notifiche') bar.append(pill);
+  // R560: on Cronologia it would open an apartment; the history has its own filter.
+  if (route.page !== 'cronologia') bar.append(pill);
   const { onSearch } = input;
   if (onSearch !== undefined) {
     const search = el('button', 'search-open');
