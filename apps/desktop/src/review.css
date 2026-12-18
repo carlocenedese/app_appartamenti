@@ -7,6 +7,31 @@
   align-items: center;
   gap: var(--spazio-12);
 }
+.review-nav .btn-step {
+  flex: none;
+}
+.review-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spazio-16);
+}
+.review-grid .field {
+  min-width: 0;
+}
+.review-grid .field-wide {
+  grid-column: 1 / -1;
+}
+/* R569: the reasons in one compact line in the tone of a warning. */
+.banner.review-warning {
+  padding: var(--spazio-8) var(--spazio-12);
+  border-radius: var(--raggio-medio);
+}
+/* R569: the actions along the bottom of the form card, under a hairline. */
+.review-actions.review-bar {
+  flex-wrap: nowrap;
+  padding-top: var(--spazio-16);
+  border-top: 1px solid var(--neutri-filo);
+}
 .review-trusted {
   display: flex;
   align-items: center;
@@ -178,9 +203,10 @@
   padding: var(--spazio-40);
   text-align: center;
 }
-.symbol-large {
-  width: 96px;
-  height: 96px;
+.robin-sleep {
+  width: 64px;
+  height: 64px;
+  background: var(--robin-dorme) center / contain no-repeat;
 }
 
 /* A field in error is not «letto con sicurezza» any more: the check gives way to the error. */

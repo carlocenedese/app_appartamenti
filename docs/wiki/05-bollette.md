@@ -44,18 +44,18 @@ Lo stesso PDF messo due volte è riconosciuto e non si registra di nuovo. Un fil
 Quando serve: Robin non è sicuro di quello che ha letto, e la voce aspetta la tua conferma. Finché non la confermi, non entra nei dati.
 
 1. Nel menu a sinistra apri «Da rivedere». La scheda «Documenti» è la prima. In cima c'è una frase come «Una voce aspetta la tua conferma: finché non la confermi, non entra nei dati.»
-2. A sinistra vedi il PDF. Sopra ci sono «Precedente», «Successivo» e «Documento 1 di 3». Con i pulsanti «Pagina precedente», «Pagina successiva», «Riduci» e «Ingrandisci» guardi tutta la bolletta; quando scegli un campo, il PDF evidenzia dove Robin l'ha letto. Il riquadro del PDF è alto quanto la finestra: anche ingrandito, i pulsanti restano in alto e scorre solo la pagina, che si sposta da sola sul punto evidenziato.
-3. A destra, sotto «Da controllare prima di confermare», ci sono i motivi per cui il documento aspetta; i campi non letti sono in una riga sola («2 campi non letti: numero e scadenza»). Se i motivi sono più di tre ne vedi uno: «Perché va confermata» apre gli altri. Poi i campi: prima quelli sotto «Da controllare», poi quelli sotto «Letti con sicurezza». I campi sono «Tipo», «Fornitore», «Numero fattura», «Data di emissione», «Scadenza», «Inizio del periodo», «Fine del periodo», «Importo». Le date si scrivono `gg/mm/aaaa`, gli importi come `€ 46,20`.
+2. A sinistra vedi il PDF. Sopra c'è «1 di 3», tra le frecce tonde ‹ (precedente) e › (successivo), e accanto il tipo di documento e l'appartamento. Con i pulsanti «Pagina precedente», «Pagina successiva», «Riduci» e «Ingrandisci» guardi tutta la bolletta; quando scegli un campo, il PDF evidenzia dove Robin l'ha letto. Il riquadro del PDF è alto quanto la finestra: anche ingrandito, i pulsanti restano in alto e scorre solo la pagina, che si sposta da sola sul punto evidenziato.
+3. A destra, in cima al riquadro, una riga gialla dice perché il documento aspetta; i campi non letti sono in una riga sola («2 campi non letti: numero e scadenza»). Se i motivi sono più di tre ne vedi uno: «Perché va confermata» apre gli altri. Poi i campi: prima quelli sotto «Da controllare», poi quelli sotto «Letti con sicurezza». I campi sono «Tipo», «Fornitore», «Numero fattura», «Data di emissione», «Scadenza», «Inizio del periodo», «Fine del periodo», «Importo». Sono a due a due: «Numero fattura» con «Data di emissione», «Inizio del periodo» con «Fine del periodo», «Importo» con «Scadenza»; «Tipo» e «Fornitore», e un campo che resta da solo nel suo gruppo, prendono tutta la riga. Le date si scrivono `gg/mm/aaaa`, gli importi come `€ 46,20`.
 4. Correggi quello che non va. Scegli l'«Appartamento» (di solito è quello della cartella `Da_smistare` in cui era il PDF).
-5. Premi «Conferma la bolletta».
+5. Premi «Conferma», in basso nel riquadro.
 
 Altre scelte:
 
-- «Salta per ora» passa al documento dopo, senza decidere. Quello che hai scritto resta lì.
-- «Non è una bolletta» mette da parte il documento («Documento messo da parte: non è una bolletta.»). Se ti sei sbagliato, lo riporti in «Da rivedere» con «Annulla» da Cronologia.
-- Per un avviso TARI i dati non si cambiano: scegli solo l'appartamento e premi «Conferma l'avviso».
+- «Salta», accanto a «Conferma», passa al documento dopo, senza decidere. Quello che hai scritto resta lì.
+- «⋯» (Altre azioni), in fondo a destra, ha «Non è una bolletta», che mette da parte il documento («Documento messo da parte: non è una bolletta.»). Se ti sei sbagliato, lo riporti in «Da rivedere» con «Annulla» da Cronologia.
+- Per un avviso TARI i dati non si cambiano: scegli solo l'appartamento e premi «Conferma».
 
-Cosa succede dopo: un messaggio dice «Bolletta salvata in Appartamento A.» con «Annulla». Il PDF va nella cartella dell'archivio; se non si è potuto spostare, il messaggio dice «il PDF è rimasto in Da_smistare». Quando non resta niente, la pagina dice «Niente da rivedere». Se non trovi il PDF, Robin dice «Non trovo il PDF di questo documento in Da_smistare: forse è stato spostato o rinominato a mano.»
+Cosa succede dopo: un messaggio dice «Bolletta salvata in Appartamento A.» con «Annulla». Il PDF va nella cartella dell'archivio; se non si è potuto spostare, il messaggio dice «il PDF è rimasto in Da_smistare». Quando non resta niente, la pagina dice «Niente da rivedere», con Robin che dorme. Se non trovi il PDF, Robin dice «Non trovo il PDF di questo documento in Da_smistare: forse è stato spostato o rinominato a mano.»
 
 Se hai confermato la bolletta senza cambiare nessun campo, da quel momento Robin si fida del suo fornitore: la prossima bolletta dello stesso fornitore, se la lettura è pulita, la registra da solo. Una conferma in cui hai corretto un campo non rende il fornitore fidato: finché non lo è, Robin chiede ancora. La fiducia vale per il fornitore, quindi per tutti gli appartamenti che ricevono le sue bollette. Per farti chiedere sempre conferma, togli la spunta «Registra da solo» sulla sua riga, nella scheda «Condominio», in «Fornitori» (vedi [Condominio](08-condominio.md)).
 
@@ -122,11 +122,11 @@ Se la bolletta tocca un periodo già chiuso, la bolletta si salva lo stesso e co
 
 ## Avviso di doppione
 
-Quando una bolletta ha lo stesso tipo e gli stessi mesi di inizio e fine di un'altra, Robin lo dice, ma salva lo stesso. Il messaggio è «Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo: …». Compare dopo «Aggiungi bolletta», dopo «Conferma la bolletta» e nel messaggio dell'apertura («controlla in Bollette»). Una bolletta di conguaglio su un periodo più lungo non dà l'avviso. Se è davvero un doppione, annullala (vedi sotto).
+Quando una bolletta ha lo stesso tipo e gli stessi mesi di inizio e fine di un'altra, Robin lo dice, ma salva lo stesso. Il messaggio è «Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo: …». Compare dopo «Aggiungi bolletta», dopo «Conferma» in «Da rivedere» e nel messaggio dell'apertura («controlla in Bollette»). Una bolletta di conguaglio su un periodo più lungo non dà l'avviso. Se è davvero un doppione, annullala (vedi sotto).
 
 ## Avviso TARI condiviso
 
-Un avviso TARI per due appartamenti si mette nella `Da_smistare` di uno dei due. Le utenze sull'avviso devono essere collegate agli appartamenti (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)). Robin crea una rata per ogni appartamento, con la sua parte (più rate se l'avviso è diviso in tratti di mesi). Se l'avviso aspetta in «Da rivedere», scegli l'appartamento e premi «Conferma l'avviso». Il PDF di un avviso TARI resta in `Da_smistare`.
+Un avviso TARI per due appartamenti si mette nella `Da_smistare` di uno dei due. Le utenze sull'avviso devono essere collegate agli appartamenti (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)). Robin crea una rata per ogni appartamento, con la sua parte (più rate se l'avviso è diviso in tratti di mesi). Se l'avviso aspetta in «Da rivedere», scegli l'appartamento e premi «Conferma». Il PDF di un avviso TARI resta in `Da_smistare`.
 
 **Esempio.** Avviso di gennaio–aprile 2026 da 186,00 €, con `UTENZA-A` a 100,75 € e `UTENZA-B` a 85,25 €. Dà una rata per Appartamento A e una per Appartamento B.
 

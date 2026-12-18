@@ -97,7 +97,9 @@ beforeEach(() => {
 });
 const draw = () => renderReview(outlet, input);
 const button = (name: string) =>
-  [...outlet.querySelectorAll('button')].find((b) => b.textContent === name) as HTMLButtonElement;
+  [...outlet.querySelectorAll('button')].find(
+    (b) => b.textContent === name || b.getAttribute('aria-label') === name,
+  ) as HTMLButtonElement;
 const field = (name: string) =>
   outlet.querySelector<HTMLInputElement>(`#campo-${name}`) as HTMLInputElement;
 
@@ -139,7 +141,7 @@ describe('renderReview', () => {
     expect(outlet.querySelector('.page-head .muted')?.textContent).toMatch(
       /^Due voci aspettano la tua conferma/,
     );
-    expect(outlet.querySelector('.review-position')?.textContent).toBe('Documento 1 di 2');
+    expect(outlet.querySelector('.review-position')?.textContent).toBe('1 di 2');
     expect(button('Precedente').disabled).toBe(true);
     button('Successivo').click();
     expect(input.onShow).toHaveBeenCalledWith(1);
@@ -304,12 +306,12 @@ describe('renderReview', () => {
     field('supplier').dispatchEvent(new Event('input'));
     draw();
     expect(field('supplier').value).toBe('Luce Nuova');
-    expect(button('Salta per ora').disabled).toBe(false);
+    expect(button('Salta').disabled).toBe(false);
     // The list read again gives new objects: what was typed follows the document, not the object.
     input.docs = [doc()];
     draw();
     expect(field('supplier').value).toBe('Luce Nuova');
-    expect(button('Salta per ora').disabled).toBe(true);
+    expect(button('Salta').disabled).toBe(true);
     // Gone from the list, it takes what was typed with it.
     input.docs = [doc({ pendingId: 'doc-2' })];
     draw();
@@ -372,7 +374,7 @@ describe('renderReview', () => {
 
   it('sets a document aside, or skips to the next', async () => {
     draw();
-    button('Salta per ora').click();
+    button('Salta').click();
     expect(input.onShow).toHaveBeenCalledWith(1);
     button('Non è una bolletta').click();
     await flush();
@@ -386,7 +388,7 @@ describe('renderReview', () => {
     draw();
     expect(outlet.textContent).toContain('Non trovo il PDF di questo documento');
     expect(button('Conferma la bolletta')).toBeUndefined();
-    expect(button('Salta per ora').disabled).toBe(true);
+    expect(button('Salta').disabled).toBe(true);
     button('Non è una bolletta').click();
     await flush();
     expect(input.toast).toHaveBeenCalledWith('Documento messo da parte: non è una bolletta.');
@@ -545,5 +547,77 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
       'Registrata una bolletta; 2 sono rimaste da rivedere. Il PDF di una è rimasto in Da_smistare.',
       ['o1'],
     );
+  });
+});
+
+describe('R569: the document view in one bar', () => {
+  it('puts the round arrows on each side of where it is, then what it is', () => {
+    draw();
+    const nav = outlet.querySelector('.review-nav') as HTMLElement;
+    const parts = [...nav.children].map((c) => c.getAttribute('aria-label') ?? c.textContent ?? '');
+    expect(parts).toEqual([
+      'Precedente',
+      '1 di 2',
+      'Successivo',
+      'Bolletta gas · Appartamento Uno',
+    ]);
+    expect(button('Successivo').classList.contains('btn-step')).toBe(true);
+    expect(button('Successivo').textContent).toBe('›');
+  });
+
+  it('says why it waits in one line, with no title and no bird', () => {
+    draw();
+    const line = outlet.querySelector('.review-warning') as HTMLElement;
+    expect(line.textContent).toContain('Fornitore da confermare.');
+    expect(line.querySelector('.banner-title, .robin-attention')).toBeNull();
+    // Above the fields, inside the form card.
+    expect(line.parentElement?.classList.contains('card')).toBe(true);
+    expect(line.compareDocumentPosition(outlet.querySelector('form') as Node)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it('puts each field beside its pair; a field without its pair takes the whole row', () => {
+    draw();
+    const wide = (name: string) =>
+      field(name).closest('.field')?.classList.contains('field-wide') === true;
+    expect(wide('supplier')).toBe(true);
+    expect(wide('periodStart')).toBe(false);
+    expect(wide('periodEnd')).toBe(false);
+    // Its pair, the due date, is to check: each one alone in its group.
+    expect(wide('amount')).toBe(true);
+    expect(wide('dueDate')).toBe(true);
+    const order = [...outlet.querySelectorAll('.review-grid .field-input')].map((i) => i.id);
+    expect(order.indexOf('campo-periodEnd')).toBe(order.indexOf('campo-periodStart') + 1);
+  });
+
+  it('has one bar: «Conferma» the only primary, «Salta» quiet, «⋯» with «Non è una bolletta»', async () => {
+    draw();
+    const bar = outlet.querySelector('.review-bar') as HTMLElement;
+    expect(bar.parentElement?.classList.contains('card')).toBe(true);
+    expect(outlet.querySelectorAll('.btn-primary')).toHaveLength(1);
+    expect(button('Conferma la bolletta').textContent).toBe('Conferma');
+    expect(button('Salta').className).toBe('btn-link');
+    const more = button('Altre azioni');
+    expect(more.getAttribute('aria-haspopup')).toBe('menu');
+    expect(
+      [...bar.querySelectorAll('[role="menuitem"], .row-menu-item')].map((b) => b.textContent),
+    ).toEqual(['Non è una bolletta']);
+    input.onDismiss.mockResolvedValueOnce(false);
+    button('Non è una bolletta').click();
+    await flush();
+    // Not set aside: the keyboard is back on «⋯», the reason under the bar.
+    expect(document.activeElement).toBe(more);
+    expect(outlet.querySelector('[role="alert"]')?.textContent).toContain(
+      'la cartella va controllata',
+    );
+  });
+
+  it('shows Robin asleep when there is nothing to review', () => {
+    input.docs = [];
+    draw();
+    const robin = outlet.querySelector('.empty-state .robin-sleep');
+    expect(robin?.getAttribute('aria-hidden')).toBe('true');
+    expect(outlet.querySelector('.empty-state')?.textContent).toContain('Niente da rivedere');
   });
 });

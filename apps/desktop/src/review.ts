@@ -1,7 +1,7 @@
 /**
  * «Da rivedere · Documenti» (Figma 03): one document at a time, the PDF on the left with the field
  * in focus highlighted, on the right what was read (to check first, then what was read with
- * certainty), why it waits, and «Non è una bolletta», «Salta per ora», «Conferma la bolletta».
+ * certainty), why it waits in one line, and one bar with «Conferma», «Salta» and «⋯» (R569).
  * The view formats and collects; reading, saving and moving are in review-data.ts.
  */
 import type { BillCorrections } from '@bollette/core';
@@ -20,6 +20,7 @@ import { told } from './toast';
 import type { Toast } from './toast';
 import { el } from './view-util';
 import { infoTip, withInfo } from './info-tip';
+import { rowMenu } from './row-menu';
 
 export interface ReviewInput {
   docs: readonly ReviewDoc[];
@@ -101,7 +102,8 @@ export function movementsHead(title: HTMLElement): HTMLElement {
 
 function empty(): HTMLElement {
   const box = el('section', 'card empty-state');
-  const robin = el('span', 'symbol symbol-large');
+  // Nothing to do: Robin sleeps (user1, 18 December 2026).
+  const robin = el('span', 'robin-sleep');
   robin.setAttribute('aria-hidden', 'true');
   box.append(
     robin,
@@ -223,6 +225,77 @@ function trustedBar(input: ReviewInput): HTMLElement | undefined {
   return bar;
 }
 
+/** R569: the order the fields are shown in, each pair together. */
+const SHOWN: readonly FieldName[] = [
+  'category',
+  'supplier',
+  'number',
+  'issueDate',
+  'periodStart',
+  'periodEnd',
+  'amount',
+  'dueDate',
+];
+const PAIRS: Partial<Record<FieldName, FieldName>> = {
+  number: 'issueDate',
+  issueDate: 'number',
+  periodStart: 'periodEnd',
+  periodEnd: 'periodStart',
+  amount: 'dueDate',
+  dueDate: 'amount',
+};
+
+/**
+ * R569: the actions of a document in one bar: `confirm` (the only primary button), «Salta», and
+ * «⋯» with «Non è una bolletta». `busy` switches them off while one works.
+ */
+function actionBar(
+  input: ReviewInput,
+  doc: ReviewDoc,
+  index: number,
+  problem: HTMLElement,
+  confirm?: HTMLButtonElement,
+): { bar: HTMLElement; busy: (on: boolean) => void } {
+  const { docs } = input;
+  const bar = el('div', 'review-actions review-bar');
+  const skip = el('button', 'btn-link', 'Salta');
+  skip.type = 'button';
+  skip.addEventListener('click', () => input.onShow((index + 1) % docs.length));
+  const menu = rowMenu('documento', [['Non è una bolletta', () => dismiss()]]);
+  const more = menu.querySelector('button') as HTMLButtonElement;
+  more.setAttribute('aria-label', 'Altre azioni');
+  more.title = 'Altre azioni';
+  const busy = (on: boolean): void => {
+    if (confirm !== undefined) confirm.disabled = on;
+    more.disabled = on;
+    // Alone in the list there is nothing to skip to.
+    skip.disabled = on || docs.length === 1;
+  };
+  const failed = (text: string): void => {
+    busy(false);
+    more.focus();
+    problem.textContent = text;
+  };
+  function dismiss(): void {
+    busy(true);
+    problem.textContent = '';
+    input.onDismiss(doc).then(
+      (done) => {
+        if (!done) {
+          failed('Non è stato possibile metterlo da parte: la cartella va controllata.');
+          return;
+        }
+        input.toast('Documento messo da parte: non è una bolletta.');
+        input.onDone();
+      },
+      () => failed('Non è stato possibile metterlo da parte. Riprova tra poco.'),
+    );
+  }
+  busy(false);
+  bar.append(...(confirm === undefined ? [] : [confirm]), skip, el('span', 'spacer'), menu);
+  return { bar, busy };
+}
+
 /** What was typed in a document not yet confirmed: it is there again when the document comes back. */
 const drafts = new Map<string, Map<string, string>>();
 
@@ -246,13 +319,9 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   const index = Math.min(Math.max(input.index, 0), docs.length - 1);
   const doc = docs[index] as ReviewDoc;
 
-  // «Documento 1 di 3» with «Precedente» and «Successivo».
+  // «‹ 1 di 3 ›» (R569): round arrows on each side of where it is, then what it is.
   const nav = el('div', 'review-nav');
-  const position = el(
-    'p',
-    'review-position',
-    `Documento ${String(index + 1)} di ${String(docs.length)}`,
-  );
+  const position = el('p', 'review-position', `${String(index + 1)} di ${String(docs.length)}`);
   const what = el(
     'p',
     'muted',
@@ -267,25 +336,28 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       .filter((p) => p !== '')
       .join(' · '),
   );
-  const step = (label: string, to: number): HTMLButtonElement => {
-    const b = el('button', 'btn btn-small btn-outline', label);
+  const step = (glyph: string, label: string, to: number): HTMLButtonElement => {
+    // The round arrows of «Nuovo appartamento» (apartment-new.ts).
+    const b = el('button', 'btn btn-outline btn-step', glyph);
     b.type = 'button';
+    b.setAttribute('aria-label', label);
+    b.title = label;
     b.disabled = to < 0 || to >= docs.length;
     b.addEventListener('click', () => input.onShow(to));
     return b;
   };
   nav.append(
+    step('‹', 'Precedente', index - 1),
     position,
+    step('›', 'Successivo', index + 1),
     what,
-    el('span', 'spacer'),
-    step('Precedente', index - 1),
-    step('Successivo', index + 1),
   );
 
   const body = el('div', 'review-body');
   const left = el('section', 'review-pdf');
   left.setAttribute('aria-label', 'Il documento');
-  const right = el('section', 'review-fields');
+  // The form card (R569): its actions in one bar along its bottom.
+  const right = el('section', 'card review-fields');
 
   if (doc.problem !== undefined || doc.reading === undefined) {
     left.append(el('p', 'muted', doc.fileName ?? ''));
@@ -400,11 +472,10 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     ];
     const { shown: said, more: unsaid } = bannerLines([...new Set(warnings)]);
     if (said.length > 0) {
-      const box = el('section', 'banner banner-attention');
-      const robin = el('span', 'robin-attention');
-      robin.setAttribute('aria-hidden', 'true');
+      // R569: a compact line in the tone of a warning, no title and no bird.
+      const box = el('section', 'banner banner-attention review-warning');
+      box.setAttribute('aria-label', 'Da controllare prima di confermare');
       const text = el('div', 'banner-text');
-      text.append(el('p', 'banner-title', 'Da controllare prima di confermare'));
       for (const line of said) text.append(el('p', 'banner-detail', line));
       // Past three reasons, the others behind a disclosure (R543).
       if (unsaid.length > 0) {
@@ -422,7 +493,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         });
         text.append(open, others);
       }
-      box.append(robin, text);
+      box.append(text);
       right.append(box);
     }
 
@@ -450,9 +521,19 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     const group = (title: string, list: ReviewField[]): void => {
       if (list.length === 0) return;
       form.append(el('p', 'overline', title));
-      for (const field of list) {
+      // R569: two columns, each field beside its pair; one without its pair in the group, and
+      // the type and the supplier, take the whole row.
+      const grid = el('div', 'review-grid');
+      form.append(grid);
+      const names = list.map((f) => f.name);
+      const sorted = [...list].sort((a, b) => SHOWN.indexOf(a.name) - SHOWN.indexOf(b.name));
+      for (const field of sorted) {
         const id = `campo-${field.name}`;
-        const wrap = el('div', 'field');
+        const pair = PAIRS[field.name];
+        const wrap = el(
+          'div',
+          pair === undefined || !names.includes(pair) ? 'field field-wide' : 'field',
+        );
         // Shown, not filled in: no mark of a required field on a TARI notice.
         const label = el(
           'label',
@@ -506,7 +587,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         // Not on a TARI notice: its fields cannot be filled in.
         if (field.help !== undefined && !tari) wrap.append(el('p', 'field-help', field.help));
         wrap.append(error);
-        form.append(wrap);
+        grid.append(wrap);
         inputs.set(field.name, control);
         errors.set(field.name, error);
       }
@@ -539,48 +620,13 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
 
     const problem = el('p', 'banner-error');
     problem.setAttribute('role', 'alert');
-    const actions = el('div', 'review-actions');
-    const dismiss = el('button', 'btn btn-outline', 'Non è una bolletta');
-    dismiss.type = 'button';
-    const skip = el('button', 'btn btn-outline', 'Salta per ora');
-    skip.type = 'button';
-    const confirm = el(
-      'button',
-      'btn btn-primary',
-      tari ? "Conferma l'avviso" : 'Conferma la bolletta',
-    );
+    const confirm = el('button', 'btn btn-primary', 'Conferma');
+    // The whole name for who does not see the document beside it.
+    confirm.setAttribute('aria-label', tari ? "Conferma l'avviso" : 'Conferma la bolletta');
     confirm.type = 'submit';
     confirm.setAttribute('form', 'review-form');
     form.id = 'review-form';
-    // Alone in the list there is nothing to skip to.
-    const busy = (on: boolean): void => {
-      for (const b of [dismiss, confirm]) b.disabled = on;
-      skip.disabled = on || docs.length === 1;
-    };
-    busy(false);
-    skip.addEventListener('click', () => input.onShow((index + 1) % docs.length));
-    dismiss.addEventListener('click', () => {
-      busy(true);
-      problem.textContent = '';
-      input.onDismiss(doc).then(
-        (done) => {
-          if (done) {
-            input.toast('Documento messo da parte: non è una bolletta.');
-            input.onDone();
-          } else {
-            busy(false);
-            dismiss.focus();
-            problem.textContent =
-              'Non è stato possibile metterlo da parte: la cartella va controllata.';
-          }
-        },
-        () => {
-          busy(false);
-          dismiss.focus();
-          problem.textContent = 'Non è stato possibile metterlo da parte. Riprova tra poco.';
-        },
-      );
-    });
+    const actions = actionBar(input, doc, index, problem, confirm);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const typed: Partial<Record<FieldName, string>> = {};
@@ -602,7 +648,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         [...inputs].find(([name]) => found.some((e) => e.name === name))?.[1].focus();
         return;
       }
-      busy(true);
+      actions.busy(true);
       problem.textContent = '';
       input.onConfirm(doc, { apartmentId: apartmentSelect.value, corrections }).then(
         (result) => {
@@ -623,7 +669,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
             input.onDone();
             return;
           }
-          busy(false);
+          actions.busy(false);
           confirm.focus();
           problem.textContent =
             result.status === 'rejected'
@@ -637,52 +683,18 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
                   : 'Non è stato possibile salvare: la cartella va controllata.';
         },
         () => {
-          busy(false);
+          actions.busy(false);
           confirm.focus();
           problem.textContent = 'Non è stato possibile salvare. Riprova tra poco.';
         },
       );
     });
-    actions.append(dismiss, skip, el('span', 'spacer'), confirm);
-    right.append(problem, actions);
+    right.append(problem, actions.bar);
   }
   if (doc.problem !== undefined || doc.reading === undefined) {
     const problem = el('p', 'banner-error');
     problem.setAttribute('role', 'alert');
-    const actions = el('div', 'review-actions');
-    const dismiss = el('button', 'btn btn-outline', 'Non è una bolletta');
-    dismiss.type = 'button';
-    const skip = el('button', 'btn btn-outline', 'Salta per ora');
-    skip.type = 'button';
-    const busy = (on: boolean): void => {
-      dismiss.disabled = on;
-      skip.disabled = on || docs.length === 1;
-    };
-    busy(false);
-    dismiss.addEventListener('click', () => {
-      busy(true);
-      input.onDismiss(doc).then(
-        (done) => {
-          if (done) {
-            input.toast('Documento messo da parte: non è una bolletta.');
-            input.onDone();
-          } else {
-            busy(false);
-            dismiss.focus();
-            problem.textContent =
-              'Non è stato possibile metterlo da parte: la cartella va controllata.';
-          }
-        },
-        () => {
-          busy(false);
-          dismiss.focus();
-          problem.textContent = 'Non è stato possibile metterlo da parte. Riprova tra poco.';
-        },
-      );
-    });
-    skip.addEventListener('click', () => input.onShow((index + 1) % docs.length));
-    actions.append(dismiss, skip);
-    right.append(problem, actions);
+    right.append(problem, actionBar(input, doc, index, problem).bar);
   }
   body.append(left, right);
   // After a confirmation, a «Salta» or a «Non è una bolletta» the old buttons are gone: the
