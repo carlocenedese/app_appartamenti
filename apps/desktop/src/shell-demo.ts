@@ -18,7 +18,7 @@ import './settings.css';
 import './guide.css';
 // «Robin è pronto» (01d) after the steps of «Inizia da zero» is drawn from here.
 import './first-run.css';
-import { ExtractionResultSchema, rentParts, setupCounts } from '@bollette/core';
+import { ExtractionResultSchema, liveUsers, rentParts, setupCounts } from '@bollette/core';
 import type { Cents, ExtractionResult } from '@bollette/core';
 import type { ISODate, ModuleKind, Store, TransferPurpose, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
@@ -50,7 +50,14 @@ import type { HomeData } from './home-data';
 import { homeModel } from './home-model';
 import { inboxMessage } from './inbox';
 import type { InboxResult } from './inbox';
-import { OPERATIONS_STEP, renderNotifications, undoText, undoWrote } from './notifications';
+import {
+  NO_FILTER,
+  OPERATIONS_STEP,
+  passes,
+  renderNotifications,
+  undoText,
+  undoWrote,
+} from './notifications';
 import { renderGuide } from './guide';
 import { guidePages } from './guide-data';
 import type { PdfRenderer } from './pdf-view';
@@ -182,7 +189,12 @@ import type { RentData } from './rent-data';
 import { movementsHead, renderReview } from './review';
 import type { ReviewInput } from './review';
 import type { ConfirmResult, ReviewDoc, ReviewIo } from './review-data';
-import type { NotificationsInput, RecentOperation, UndoAutomaticResult } from './notifications';
+import type {
+  LogFilter,
+  NotificationsInput,
+  RecentOperation,
+  UndoAutomaticResult,
+} from './notifications';
 import {
   loadMachineSettings,
   sameFolder,
@@ -650,17 +662,27 @@ export async function showShellDemo(
   let scan = (): Promise<InboxResult | undefined> => Promise.resolve(undefined);
   // The reading of Da_smistare under way: an import waits for it, never two at once (review M1).
   let scanning: Promise<unknown> = Promise.resolve();
-  let operations: (limit: number, read?: Store) => Promise<RecentOperation[]> = () =>
-    Promise.resolve([
-      {
-        id: 'demo-op',
-        at: '2026-11-20T08:00:00Z',
-        who: 'Elena',
-        summary: 'Registrata bolletta Elettra Energia 2026-10-01–2026-10-31',
-        automatic: true,
-        undoable: true,
-      },
-    ]);
+  let operations: (limit: number, filter: LogFilter) => Promise<RecentOperation[]> = (
+    _limit,
+    filter,
+  ) =>
+    Promise.resolve(
+      [
+        {
+          id: 'demo-op',
+          at: '2026-11-20T08:00:00Z',
+          who: 'Elena',
+          whoId: 'auto',
+          summary: 'Registrata bolletta Elettra Energia 2026-10-01–2026-10-31',
+          automatic: true,
+          undoable: true,
+        },
+      ].filter((o) => passes(filter, o)),
+    );
+  // The people of the group, for the filter of Notifiche (R560): a folder only.
+  let people = (): Promise<{ id: string; name: string }[]> => Promise.resolve([]);
+  // What an undo of the chosen rows of Notifiche would run into (R560): a folder only.
+  let checkSelection: NotificationsInput['onCheck'];
   let undo: (id: string) => Promise<UndoAutomaticResult> = () => Promise.resolve('refused');
   // «Cambia lo scopo» of a confirmed transfer (R-G9): a folder and a profile only.
   let purpose: NotificationsInput['onPurpose'];
@@ -764,7 +786,10 @@ export async function showShellDemo(
       window.addEventListener('pagehide', stop, { once: true });
     }
     const notes = await import('./notifications');
-    operations = (limit, read = store) => notes.recentOperations(read, limit);
+    operations = (limit, filter) => notes.recentOperations(store, limit, filter);
+    people = () => liveUsers(store).then((users) => users.map(({ id, name }) => ({ id, name })));
+    // Each check reads the folder once: the journal is read by every operation it looks at.
+    checkSelection = (ids) => notes.selectionConflicts(readOnce(store), ids);
     if (userId !== undefined) {
       const who = { profileId: userId, clock, newId };
       undo = (id) => notes.undoAutomatic(store, id, who);
@@ -2821,6 +2846,8 @@ export async function showShellDemo(
 
   // Kept over the redraws of an undo, until another page.
   let logShown = OPERATIONS_STEP;
+  // The filter of the history (R560): kept for the session.
+  let logFilter: LogFilter = NO_FILTER;
   // «Notifiche»: the journal, read each time the page is shown.
   // «Guida» (R528): the pages of docs/wiki, loaded the first time the guide is opened.
   const showGuide = (outlet: HTMLElement, slug: string | undefined): void => {
@@ -2843,61 +2870,102 @@ export async function showShellDemo(
   };
   const showNotifications = (outlet: HTMLElement): void => {
     outlet.replaceChildren(el('h1', '', 'Notifiche'), el('p', 'muted', 'Carico il registro…'));
-    const show = (from?: number): void => {
-      // One more than shown, to know whether there are others.
-      operations(logShown + 1).then(
-        (list) => {
-          renderNotifications(outlet, {
-            operations: list.slice(0, logShown),
-            onUndo: (id) =>
-              undo(id).then((result) => {
-                if (undoWrote(result)) load();
-                return result;
-              }),
-            toast,
-            ...(purpose === undefined
-              ? {}
-              : {
-                  onPurpose: (id: string, to: TransferPurpose) =>
-                    purpose(id, to).then((result) => {
-                      if (result.ok) load();
-                      return result;
-                    }),
-                }),
-            ...(list.length <= logShown
-              ? {}
-              : {
-                  onMore: () => {
-                    logShown += OPERATIONS_STEP;
-                    show(logShown - OPERATIONS_STEP);
-                  },
-                }),
-            conguaglioHref: (apartmentId, label) =>
-              routeHash({ page: 'appartamento', apartmentId, tab: 'conguaglio', period: label }),
-          });
-          if (from === undefined) return;
-          // The keyboard goes on from the first row added.
-          const row = outlet.querySelectorAll<HTMLElement>('.log-row')[from];
-          if (row === undefined) return;
-          row.tabIndex = -1;
-          row.focus();
-        },
-        () => {
-          const more = outlet.querySelector<HTMLButtonElement>('.log-more');
-          if (from !== undefined && more !== null) {
-            // The list stays as it was.
-            logShown = from;
-            more.disabled = false;
-            more.focus();
-            toast('Non è stato possibile leggere altre modifiche. Riprova tra poco.');
-            return;
+    const filterControls = (): Element[] => [
+      ...outlet.querySelectorAll('.log-filters button, .log-filters select'),
+    ];
+    // The reading asked last: an older one that answers later is not drawn (two quick filters).
+    let turn = 0;
+    // The people last read: the «Chi» control keeps its choices when a reading fails.
+    let knownPeople: { id: string; name: string }[] = [];
+    /** `from`: the first row added by «Mostra altre»; `control`: the filter just changed. */
+    const show = (from?: number, control?: number): void => {
+      const mine = (turn += 1);
+      const apartments = data?.apartments.map(({ id, name }) => ({ id, name })) ?? [];
+      people()
+        .catch(() => undefined)
+        .then((found) => {
+          // A filter on an apartment or a person no longer there is dropped; one on a person
+          // stays when the people could not be read.
+          if (!['', '-', ...apartments.map((a) => a.id)].includes(logFilter.apartment)) {
+            logFilter = { ...logFilter, apartment: '' };
           }
-          outlet.replaceChildren(
-            el('h1', '', 'Notifiche'),
-            el('p', 'banner-error', 'Non è stato possibile leggere il registro delle modifiche.'),
-          );
-        },
-      );
+          if (
+            found !== undefined &&
+            !['', 'auto', ...found.map((u) => u.id)].includes(logFilter.who)
+          ) {
+            logFilter = { ...logFilter, who: '' };
+          }
+          if (found !== undefined) knownPeople = found;
+          const users = knownPeople;
+          // One more than shown, to know whether there are others.
+          return operations(logShown + 1, logFilter).then((list) => ({ list, users }));
+        })
+        .then(
+          ({ list, users }) => {
+            if (mine !== turn) return;
+            renderNotifications(outlet, {
+              operations: list.slice(0, logShown),
+              filter: logFilter,
+              onFilter: (next) => {
+                logFilter = next;
+                logShown = OPERATIONS_STEP;
+                show(undefined, filterControls().indexOf(document.activeElement as Element));
+              },
+              choices: { apartments, people: users },
+              ...(checkSelection === undefined ? {} : { onCheck: checkSelection }),
+              onUndo: (id) =>
+                undo(id).then((result) => {
+                  if (undoWrote(result)) load();
+                  return result;
+                }),
+              toast,
+              ...(purpose === undefined
+                ? {}
+                : {
+                    onPurpose: (id: string, to: TransferPurpose) =>
+                      purpose(id, to).then((result) => {
+                        if (result.ok) load();
+                        return result;
+                      }),
+                  }),
+              ...(list.length <= logShown
+                ? {}
+                : {
+                    onMore: () => {
+                      logShown += OPERATIONS_STEP;
+                      show(logShown - OPERATIONS_STEP);
+                    },
+                  }),
+              conguaglioHref: (apartmentId, label) =>
+                routeHash({ page: 'appartamento', apartmentId, tab: 'conguaglio', period: label }),
+            });
+            // The page is drawn again: the keyboard stays on the filter it changed.
+            if (control !== undefined)
+              (filterControls()[control] as HTMLElement | undefined)?.focus();
+            if (from === undefined) return;
+            // The keyboard goes on from the first row added.
+            const row = outlet.querySelectorAll<HTMLElement>('.log-row')[from];
+            if (row === undefined) return;
+            row.tabIndex = -1;
+            row.focus();
+          },
+          () => {
+            if (mine !== turn) return;
+            const more = outlet.querySelector<HTMLButtonElement>('.log-more');
+            if (from !== undefined && more !== null) {
+              // The list stays as it was.
+              logShown = from;
+              more.disabled = false;
+              more.focus();
+              toast('Non è stato possibile leggere altre modifiche. Riprova tra poco.');
+              return;
+            }
+            outlet.replaceChildren(
+              el('h1', '', 'Notifiche'),
+              el('p', 'banner-error', 'Non è stato possibile leggere il registro delle modifiche.'),
+            );
+          },
+        );
     };
     show();
   };

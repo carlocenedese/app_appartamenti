@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderNotifications } from '../src/notifications';
-import type { RecentOperation, UndoAutomaticResult } from '../src/notifications';
+import { NO_FILTER, renderNotifications } from '../src/notifications';
+import type {
+  LogFilter,
+  NotificationsInput,
+  RecentOperation,
+  SelectionConflict,
+  UndoAutomaticResult,
+} from '../src/notifications';
 import { localTime } from '../src/folder-status';
 import { infoText } from './helpers/info';
 
@@ -9,6 +15,7 @@ const op = (over: Partial<RecentOperation> = {}): RecentOperation => ({
   id: 'op-1',
   at: '2026-11-30T10:00:00.000Z',
   who: 'Elena',
+  whoId: 'u-1',
   summary: 'Registrata bolletta Fornitore Luce 2026-10-01–2026-10-31',
   automatic: false,
   undoable: false,
@@ -31,13 +38,24 @@ function render(
 }
 const undoButton = () =>
   outlet.querySelector('button:not(.info-button)') as HTMLButtonElement | null;
-const selectButton = () => outlet.querySelector<HTMLButtonElement>('.log-select');
+const menus = () => [...outlet.querySelectorAll<HTMLButtonElement>('.row-menu-button')];
+/** An item of the «⋯» of the `n`th row that has one. */
+function menuItem(n: number, label: string) {
+  const button = menus()[n];
+  button?.click();
+  const item = [
+    ...(button?.parentElement?.querySelectorAll<HTMLButtonElement>('.row-menu-item') ?? []),
+  ].find((b) => b.textContent === label);
+  item?.click();
+  return item;
+}
+/** «⋯», «Seleziona» on the first row that can be undone: it is ticked. */
+const selectFirst = () => menuItem(0, 'Seleziona');
 const checks = () => [...outlet.querySelectorAll<HTMLInputElement>('.log-check')];
 const undoChosen = () => outlet.querySelector('.log-undo') as HTMLButtonElement;
-/** «Seleziona», the first row that can be undone, «Annulla 1 modifica». */
+/** «Seleziona» from the first row, then «Annulla 1 modifica». */
 async function undoFirst() {
-  selectButton()?.click();
-  checks()[0]?.click();
+  selectFirst();
   undoChosen().click();
   await flush();
 }
@@ -66,9 +84,7 @@ describe('renderNotifications', () => {
     // What the page is goes in the «i» beside the title (R542).
     expect(
       infoText(outlet.querySelector('.title-info') ?? outlet, 'Informazioni su Notifiche'),
-    ).toBe(
-      'Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, dalla più recente.',
-    );
+    ).toBe('Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, per giorno.');
     expect(outlet.querySelector('.page-head p')).toBeNull();
     const details = [...outlet.querySelectorAll('.list-detail')].map((d) => d.textContent);
     // The day is the group's: a row says the hour alone.
@@ -128,32 +144,277 @@ describe('renderNotifications', () => {
     expect(days().map((d) => d.open)).toEqual([false, true, false, false]);
   });
 
-  it('has one «Seleziona» beside the title, no «Annulla» on each row (17 Dec 2026)', () => {
-    render([op({ id: 'a', undoable: true }), op({ id: 'b' }), op({ id: 'c', undoable: true })]);
-    const select = selectButton();
-    expect(select?.textContent).toBe('Seleziona');
-    expect(select?.closest('.log-head')?.querySelector('h2')).not.toBeNull();
-    expect([...outlet.querySelectorAll('li button')]).toEqual([]);
-    // The boxes are there only once «Seleziona» is pressed, on the rows that can be undone.
+  it('has a «⋯» with «Annulla» and «Seleziona» on each row that can be undone (R560)', () => {
+    render([
+      op({ id: 'a', undoable: true }),
+      op({ id: 'b' }),
+      op({ id: 'c', undoable: true }),
+      op({
+        id: 'd',
+        undoable: true,
+        locked: { apartmentId: 'ap-1', apartmentName: 'Uno', label: '2025-2026' },
+      }),
+    ]);
+    // No «Seleziona» beside the title any more.
+    expect(outlet.querySelector('.log-head')?.textContent).not.toContain('Seleziona');
+    const rows = [...outlet.querySelectorAll('li')];
+    expect(rows.map((row) => row.querySelector('.row-menu-button') !== null)).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ]);
+    // The locked row keeps its lock, no «⋯».
+    expect(rows[3]?.querySelector('.is-locked')).not.toBeNull();
+    const button = menus()[0];
+    expect(button?.getAttribute('aria-label')).toBe(
+      'Azioni: Registrata bolletta Fornitore Luce 01/10/2026–31/10/2026',
+    );
+    expect(
+      [...(button?.parentElement?.querySelectorAll('.row-menu-item') ?? [])].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(['Annulla', 'Seleziona']);
+    // Not selecting yet.
     expect(outlet.querySelector('.log-history')?.classList.contains('is-selecting')).toBe(false);
-    select?.click();
+    expect(undoChosen().hidden).toBe(true);
+    // «Seleziona» from the third row: the boxes appear, that row ticked, the «⋯» hidden.
+    menuItem(1, 'Seleziona');
     expect(outlet.querySelector('.log-history')?.classList.contains('is-selecting')).toBe(true);
-    expect(checks()).toHaveLength(2);
-    expect(undoChosen().textContent).toBe('Annulla le modifiche');
-    expect(undoChosen().disabled).toBe(true);
-    checks()[1]?.click();
+    expect(checks().filter((c) => !c.classList.contains('is-locked'))).toHaveLength(2);
+    expect(checks().map((c) => c.checked)).toEqual([false, true, false]);
+    expect([...outlet.querySelectorAll<HTMLElement>('.row-menu')].every((m) => m.hidden)).toBe(
+      true,
+    );
     expect(undoChosen().textContent).toBe('Annulla 1 modifica');
+    expect(undoChosen().disabled).toBe(false);
     checks()[0]?.click();
     expect(undoChosen().textContent).toBe('Annulla 2 modifiche');
-    // «Fine» leaves the choice, the boxes emptied.
+    checks()[0]?.click();
+    checks()[1]?.click();
+    expect(undoChosen().textContent).toBe('Annulla le modifiche');
+    expect(undoChosen().disabled).toBe(true);
+    // «Fine» leaves the choice, the boxes emptied, the «⋯» back.
     const done = outlet.querySelector('.log-done') as HTMLButtonElement;
     expect(done.textContent).toBe('Fine');
+    checks()[0]?.click();
     done.click();
     expect(outlet.querySelector('.log-history')?.classList.contains('is-selecting')).toBe(false);
     expect(checks().every((c) => !c.checked)).toBe(true);
-    // Nothing to undo: no «Seleziona».
-    render([op()]);
-    expect(selectButton()).toBeNull();
+    expect([...outlet.querySelectorAll<HTMLElement>('.row-menu')].every((m) => !m.hidden)).toBe(
+      true,
+    );
+  });
+
+  it('«Annulla» of the «⋯» undoes that row alone (R560)', async () => {
+    document.body.append(outlet);
+    const onUndo = render(
+      [op({ id: 'a', undoable: true }), op({ id: 'b', undoable: true })],
+      Promise.resolve('undone-change'),
+    );
+    menuItem(1, 'Annulla');
+    await flush();
+    expect(onUndo.mock.calls).toEqual([['b']]);
+    expect(toast).toHaveBeenCalledWith('Annullato: la voce è tornata com’era prima.');
+    // Refused: said under the title, the focus back on its «⋯».
+    render([op({ id: 'a', undoable: true })], Promise.resolve('refused-change'));
+    menuItem(0, 'Annulla');
+    await flush();
+    expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
+      'Non si può annullare: prima vanno annullate le modifiche fatte dopo su questa voce, o la cartella va controllata.',
+    );
+    expect(document.activeElement).toBe(menus()[0]);
+    outlet.remove();
+  });
+
+  it('undoes newest first also when the oldest are shown first (R560)', async () => {
+    const onUndo = vi.fn<(id: string) => Promise<UndoAutomaticResult>>(() =>
+      Promise.resolve('undone-change'),
+    );
+    renderNotifications(outlet, {
+      operations: [
+        op({ id: 'old', at: '2026-11-30T09:00:00.000Z', undoable: true }),
+        op({ id: 'mid', at: '2026-11-30T10:00:00.000Z', undoable: true }),
+        op({ id: 'new', at: '2026-11-30T11:00:00.000Z', undoable: true }),
+      ],
+      onUndo,
+      toast,
+      filter: { ...NO_FILTER, order: 'old' },
+    });
+    selectFirst();
+    checks()[2]?.click();
+    checks()[1]?.click();
+    undoChosen().click();
+    await flush();
+    expect(onUndo.mock.calls.map(([id]) => id)).toEqual(['new', 'mid', 'old']);
+    expect(toast).toHaveBeenLastCalledWith('Annullate 3 modifiche.');
+  });
+
+  it('checks the chosen ones, warns of a conflict and offers to add what it needs (R560)', async () => {
+    let answer: (found: SelectionConflict[]) => void = () => undefined;
+    const onCheck = vi.fn(
+      (ids: string[]) =>
+        new Promise<SelectionConflict[]>((resolve) => {
+          answer = resolve;
+          void ids;
+        }),
+    );
+    const onUndo = vi.fn<(id: string) => Promise<UndoAutomaticResult>>(() =>
+      Promise.resolve('undone-change'),
+    );
+    renderNotifications(outlet, {
+      operations: [
+        op({ id: 'b', at: '2026-11-30T11:00:00.000Z', summary: 'Dopo', undoable: true }),
+        op({
+          id: 'a',
+          at: '2026-11-30T10:00:00.000Z',
+          summary: 'Prima 2026-10-01',
+          undoable: true,
+        }),
+      ],
+      onUndo,
+      toast,
+      onCheck,
+    });
+    menuItem(1, 'Seleziona');
+    expect(onCheck).toHaveBeenLastCalledWith(['a']);
+    // While checking: not yet.
+    expect(undoChosen().disabled).toBe(true);
+    answer([
+      {
+        id: 'a',
+        needs: [{ id: 'b', at: '2026-11-30T11:00:00.000Z', summary: 'Dopo', offer: true }],
+      },
+    ]);
+    await flush();
+    const warning = outlet.querySelector('.log-conflicts');
+    expect(warning?.getAttribute('role')).toBe('status');
+    expect(warning?.querySelector('p')?.textContent).toBe(
+      '«Prima 01/10/2026» si annulla solo insieme a «Dopo», fatta dopo. Aggiungi alla selezione',
+    );
+    expect(undoChosen().disabled).toBe(true);
+    const add = warning?.querySelector('button') as HTMLButtonElement;
+    expect(add.textContent).toBe('Aggiungi alla selezione');
+    add.click();
+    expect(checks().map((c) => c.checked)).toEqual([true, true]);
+    expect(onCheck).toHaveBeenLastCalledWith(['a', 'b']);
+    expect(undoChosen().textContent).toBe('Annulla 2 modifiche');
+    expect(undoChosen().disabled).toBe(true);
+    answer([]);
+    await flush();
+    expect(outlet.querySelector('.log-conflicts')?.textContent).toBe('');
+    expect(undoChosen().disabled).toBe(false);
+    undoChosen().click();
+    await flush();
+    expect(onUndo.mock.calls.map(([id]) => id)).toEqual(['b', 'a']);
+  });
+
+  it('says which chosen ones are not shown, and drops them with the row that needed them (R560)', async () => {
+    const answers: ((found: SelectionConflict[]) => void)[] = [];
+    const onCheck = vi.fn<(ids: string[]) => Promise<SelectionConflict[]>>(
+      () =>
+        new Promise((resolve) => {
+          answers.push(resolve);
+        }),
+    );
+    renderNotifications(outlet, {
+      operations: [
+        op({ id: 'b', summary: 'Dopo', undoable: true }),
+        op({ id: 'a', summary: 'Prima', undoable: true }),
+      ],
+      onUndo: vi.fn(),
+      toast,
+      onCheck,
+    });
+    menuItem(1, 'Seleziona');
+    // Its need is not on the page (filtered out, or further down).
+    answers.at(-1)?.([
+      {
+        id: 'a',
+        needs: [{ id: 'x', at: '2026-12-01T10:00:00.000Z', summary: 'Altro', offer: true }],
+      },
+    ]);
+    await flush();
+    outlet.querySelector<HTMLButtonElement>('.log-add')?.click();
+    expect(onCheck).toHaveBeenLastCalledWith(['a', 'x']);
+    answers.at(-1)?.([]);
+    await flush();
+    // What will be undone, also what is not shown.
+    expect([...outlet.querySelectorAll('.log-conflicts p')].map((p) => p.textContent)).toEqual([
+      'Scelta anche: «Altro».',
+    ]);
+    expect(undoChosen().textContent).toBe('Annulla 2 modifiche');
+    // Another one ticked: the hidden one stays, as «a» still needs it.
+    checks()[0]?.click();
+    expect(onCheck).toHaveBeenLastCalledWith(['a', 'x', 'b']);
+    answers.at(-1)?.([]);
+    await flush();
+    expect(undoChosen().textContent).toBe('Annulla 3 modifiche');
+    // «a» unticked: nothing needs «x» any more, it goes too.
+    checks()[1]?.click();
+    expect(onCheck).toHaveBeenLastCalledWith(['b']);
+    answers.at(-1)?.([]);
+    await flush();
+    expect(outlet.querySelector('.log-conflicts')?.textContent).toBe('');
+    expect(undoChosen().textContent).toBe('Annulla 1 modifica');
+  });
+
+  it('«Fine» goes back to the «⋯» of the row that started, or the first one shown (R560)', () => {
+    document.body.append(outlet);
+    render([
+      op({ id: 'a', at: '2026-11-30T10:00:00.000Z', undoable: true }),
+      op({ id: 'b', at: '2026-11-30T09:00:00.000Z', undoable: true }),
+      op({ id: 'c', at: '2026-11-27T10:00:00.000Z', undoable: true }),
+    ]);
+    const done = () => outlet.querySelector('.log-done') as HTMLButtonElement;
+    for (const day of outlet.querySelectorAll('details')) day.open = true;
+    menuItem(1, 'Seleziona');
+    done().click();
+    expect(document.activeElement).toBe(menus()[1]);
+    // The row that started is in a closed day: the first «⋯» of an open day.
+    menus()[0]?.closest('details')?.removeAttribute('open');
+    menuItem(0, 'Seleziona');
+    done().click();
+    expect(document.activeElement).toBe(menus()[2]);
+    outlet.remove();
+  });
+
+  it('says a refused one, offers nothing it cannot add, and ignores a stale answer (R560)', async () => {
+    const answers: ((found: SelectionConflict[]) => void)[] = [];
+    const onCheck = vi.fn(
+      () =>
+        new Promise<SelectionConflict[]>((resolve) => {
+          answers.push(resolve);
+        }),
+    );
+    renderNotifications(outlet, {
+      operations: [
+        op({ id: 'b', summary: 'Dopo', undoable: true }),
+        op({ id: 'a', summary: 'Prima', undoable: true }),
+      ],
+      onUndo: vi.fn(),
+      toast,
+      onCheck,
+    });
+    menuItem(0, 'Seleziona');
+    checks()[1]?.click();
+    // The first answer comes after the second: it is not shown.
+    answers[1]?.([
+      { id: 'a', needs: [], refused: true },
+      {
+        id: 'b',
+        needs: [{ id: 'x', at: '2026-12-01T10:00:00.000Z', summary: 'Altro', offer: false }],
+      },
+    ]);
+    answers[0]?.([]);
+    await flush();
+    const lines = [...outlet.querySelectorAll('.log-conflicts p')].map((p) => p.textContent);
+    expect(lines).toEqual([
+      '«Prima» non si può annullare ora.',
+      '«Dopo» si annulla solo insieme a «Altro», fatta dopo.',
+    ]);
+    expect(outlet.querySelector('.log-conflicts button')).toBeNull();
+    expect(undoChosen().disabled).toBe(true);
   });
 
   it('undoes the chosen ones together, newest first, and stops at the first refusal', async () => {
@@ -162,13 +423,12 @@ describe('renderNotifications', () => {
       Promise.resolve(results.shift() ?? 'refused'),
     );
     const ops = [
-      op({ id: 'new', undoable: true }),
-      op({ id: 'mid', undoable: true }),
-      op({ id: 'old', undoable: true }),
+      op({ id: 'new', at: '2026-11-30T11:00:00.000Z', undoable: true }),
+      op({ id: 'mid', at: '2026-11-30T10:00:00.000Z', undoable: true }),
+      op({ id: 'old', at: '2026-11-30T09:00:00.000Z', undoable: true }),
     ];
     renderNotifications(outlet, { operations: ops, onUndo, toast });
-    selectButton()?.click();
-    checks()[2]?.click();
+    menuItem(2, 'Seleziona');
     checks()[0]?.click();
     undoChosen().click();
     await flush();
@@ -180,8 +440,7 @@ describe('renderNotifications', () => {
     onUndo.mockClear();
     results.push('undone-change', 'undone-change');
     renderNotifications(outlet, { operations: ops, onUndo, toast });
-    selectButton()?.click();
-    checks()[0]?.click();
+    selectFirst();
     checks()[1]?.click();
     undoChosen().click();
     await flush();
@@ -193,21 +452,22 @@ describe('renderNotifications', () => {
       .fn<(id: string) => Promise<UndoAutomaticResult>>()
       .mockResolvedValueOnce('undone-change')
       .mockRejectedValueOnce(new Error('disk'));
+    document.body.append(outlet);
     renderNotifications(outlet, { operations: ops, onUndo: failing, toast });
-    selectButton()?.click();
-    // The keyboard goes on from the first box.
-    expect(document.activeElement === checks()[0] || !outlet.isConnected).toBe(true);
-    checks()[0]?.click();
+    selectFirst();
+    // The keyboard goes on from the box of that row.
+    expect(document.activeElement).toBe(checks()[0]);
     checks()[1]?.click();
     undoChosen().click();
     // Drawn again meanwhile: no second undo at the same time.
     renderNotifications(outlet, { operations: ops, onUndo: failing, toast });
-    expect(selectButton()?.disabled).toBe(true);
+    expect(menus().every((m) => m.disabled)).toBe(true);
     await flush();
     expect(toast).toHaveBeenLastCalledWith(
       'Annullato in parte. Non è stato possibile annullare. Riprova tra poco.',
     );
-    expect(selectButton()?.disabled).toBe(false);
+    expect(menus().every((m) => !m.disabled)).toBe(true);
+    outlet.remove();
   });
 
   it('keeps the box of a row held by a closed period from being ticked', () => {
@@ -216,13 +476,112 @@ describe('renderNotifications', () => {
         undoable: true,
         locked: { apartmentId: 'ap-1', apartmentName: 'Uno', label: '2025-2026' },
       }),
+      op({ id: 'free', undoable: true }),
     ]);
-    selectButton()?.click();
+    selectFirst();
     const [box] = checks();
+    expect(box?.classList.contains('is-locked')).toBe(true);
     expect(box?.getAttribute('aria-disabled')).toBe('true');
     box?.click();
     expect(box?.checked).toBe(false);
-    expect(undoChosen().disabled).toBe(true);
+    // Only the row chosen from its «⋯».
+    expect(undoChosen().textContent).toBe('Annulla 1 modifica');
+  });
+
+  it('filters by apartment, by who and orders, pills up to three, a choice above (R560)', () => {
+    const onFilter = vi.fn<(filter: LogFilter) => void>();
+    const draw = (
+      apartments: number,
+      people: number,
+      over: Partial<NotificationsInput> = {},
+    ): void => {
+      renderNotifications(outlet, {
+        operations: [op()],
+        onUndo: vi.fn(),
+        toast,
+        filter: NO_FILTER,
+        onFilter,
+        choices: {
+          apartments: Array.from({ length: apartments }, (_, i) => ({
+            id: `a${String(i)}`,
+            name: `Casa ${String(i)}`,
+          })),
+          people: Array.from({ length: people }, (_, i) => ({
+            id: `u${String(i)}`,
+            name: `Persona ${String(i)}`,
+          })),
+        },
+        ...over,
+      });
+    };
+    // A group named by its label.
+    const group = (name: string) =>
+      [...outlet.querySelectorAll<HTMLElement>('.log-filters [role="group"]')].find(
+        (g) =>
+          g.querySelector(`#${g.getAttribute('aria-labelledby') ?? 'none'}`)?.textContent === name,
+      );
+    const pills = (name: string) =>
+      [...(group(name)?.querySelectorAll<HTMLButtonElement>('.chip-toggle') ?? [])].map(
+        (b) => `${b.textContent ?? ''}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''}`,
+      );
+    draw(3, 2);
+    // Below the title, before the days.
+    const filters = outlet.querySelector('.log-filters');
+    expect(filters?.compareDocumentPosition(outlet.querySelector('.log-day') as Node)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(pills('Appartamento')).toEqual([
+      'Tutti*',
+      'Casa 0',
+      'Casa 1',
+      'Casa 2',
+      'Senza appartamento',
+    ]);
+    expect(pills('Chi')).toEqual(['Tutti*', 'Automatico', 'Persona 0', 'Persona 1']);
+    expect(outlet.querySelector('.log-filters select')).toBeNull();
+    [...(group('Chi')?.querySelectorAll('button') ?? [])][1]?.click();
+    expect(onFilter).toHaveBeenLastCalledWith({ ...NO_FILTER, who: 'auto' });
+    [...(group('Appartamento')?.querySelectorAll('button') ?? [])][4]?.click();
+    expect(onFilter).toHaveBeenLastCalledWith({ ...NO_FILTER, apartment: '-' });
+    // The order: one button, the other order on a press.
+    const order = outlet.querySelector('.log-order') as HTMLButtonElement;
+    expect(order.textContent).toBe('Più recenti prima');
+    order.click();
+    expect(onFilter).toHaveBeenLastCalledWith({ ...NO_FILTER, order: 'old' });
+    draw(3, 2, { filter: { apartment: 'a1', who: 'u0', order: 'old' } });
+    expect(pills('Appartamento')[2]).toBe('Casa 1*');
+    expect(pills('Chi')[2]).toBe('Persona 0*');
+    expect((outlet.querySelector('.log-order') as HTMLElement).textContent).toBe(
+      'Più vecchie prima',
+    );
+    // Four apartments, four among Robin and people: a choice each.
+    draw(4, 3, { filter: { apartment: '-', who: 'u2', order: 'new' } });
+    expect(outlet.querySelectorAll('.log-filters .chip-toggle')).toHaveLength(0);
+    const [where, who] = [...outlet.querySelectorAll<HTMLSelectElement>('.log-filters select')];
+    expect(where?.className).toBe('field-input select-small');
+    expect(where?.getAttribute('aria-label')).toBe('Appartamento');
+    expect([...(where?.options ?? [])].map((o) => o.textContent)).toEqual([
+      'Tutti',
+      'Casa 0',
+      'Casa 1',
+      'Casa 2',
+      'Casa 3',
+      'Senza appartamento',
+    ]);
+    expect(where?.value).toBe('-');
+    expect(who?.getAttribute('aria-label')).toBe('Chi');
+    expect(who?.value).toBe('u2');
+    if (where === undefined) throw new Error('no choice');
+    where.value = 'a3';
+    where.dispatchEvent(new Event('change'));
+    expect(onFilter).toHaveBeenLastCalledWith({ apartment: 'a3', who: 'u2', order: 'new' });
+    // With a filter and nothing in it: said so, the filters still there.
+    draw(1, 1, { operations: [], filter: { ...NO_FILTER, who: 'auto' } });
+    expect(outlet.textContent).toContain('Nessuna modifica con questi filtri.');
+    expect(outlet.querySelector('.log-filters')).not.toBeNull();
+    // Without `onFilter`, no filters.
+    render([op()]);
+    expect(outlet.querySelector('.log-filters')).toBeNull();
   });
 
   it('says when there is nothing yet', () => {
@@ -232,9 +591,8 @@ describe('renderNotifications', () => {
 
   it('undoes a bill registered by itself and confirms with a message', async () => {
     const onUndo = render([op({ automatic: true, undoable: true })]);
-    selectButton()?.click();
+    selectFirst();
     expect(checks()[0]?.getAttribute('aria-label')).toMatch(/^Scegli: Registrata bolletta/);
-    checks()[0]?.click();
     undoChosen().click();
     expect(undoChosen().disabled).toBe(true);
     await flush();
@@ -340,8 +698,9 @@ describe('renderNotifications', () => {
       ['undone-period-rent-mark', 'Annullato: il canone non incassato non è più segnato.'],
     ] as const) {
       render([op({ undoable: true, summary: 'Chiusura' })], Promise.resolve(result));
-      selectButton()?.click();
-      expect(checks()[0]?.getAttribute('aria-label')).toBe('Scegli: Chiusura');
+      expect(outlet.querySelector('.log-check')?.getAttribute('aria-label')).toBe(
+        'Scegli: Chiusura',
+      );
       await undoFirst();
       expect(toast).toHaveBeenCalledWith(text);
     }

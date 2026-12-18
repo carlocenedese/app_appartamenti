@@ -189,6 +189,13 @@ describe('renderShell', () => {
     expect(chosen).toEqual(['a 2', null]);
   });
 
+  it('has no apartment to choose on Notifiche, the search stays (R560)', () => {
+    render({ page: 'notifiche' }, { onSearch: () => undefined });
+    expect(root.querySelector('.topbar select')).toBeNull();
+    expect(root.querySelector('.topbar .select-pill')).toBeNull();
+    expect(root.querySelector('.topbar .search-open')).not.toBeNull();
+  });
+
   it('shows «Tutti gli appartamenti» for an apartment that is not there', () => {
     render({ page: 'appartamento', apartmentId: 'boh', tab: 'affitti' });
     const select = root.querySelector('.topbar select') as HTMLSelectElement;

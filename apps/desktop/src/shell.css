@@ -590,8 +590,9 @@ body:has(.shell) {
   align-items: center;
 }
 
-/* The history of Notifiche (17 Dec 2026): its clock beside the title, one accordion a day;
-   «Seleziona» in words on the right, grey (user1: «Stile 2 grigio»), as in Foto of the Mac. */
+/* The history of Notifiche (17 Dec 2026): its clock beside the title, one accordion a day. While
+   selecting (R560), «Annulla N modifiche» and «Fine» in words on the right, grey (user1: «Stile 2
+   grigio»), as in Foto of the Mac; otherwise each row has its «⋯». */
 .log-head {
   display: flex;
   align-items: center;
@@ -611,8 +612,30 @@ body:has(.shell) {
   opacity: 0.5;
   cursor: default;
 }
-.log-problem:empty {
+.log-problem:empty,
+.log-conflicts:empty {
   display: none;
+}
+/* R560: what the chosen ones need first, under the title. */
+.log-conflicts p {
+  margin: 0;
+  color: var(--testo-secondario);
+}
+/* R560: Appartamento, Chi and Ordine, below the title. */
+.log-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-12) var(--spazio-24);
+}
+.log-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-8);
+}
+.log-filter > .muted {
+  font-size: var(--tipo-piccolo);
 }
 .log-check {
   flex: none;
@@ -732,4 +755,37 @@ body:has(.shell) {
 }
 .shell .setup-strip-actions [hidden] {
   display: none;
+}
+/* The list of «⋯»: placed by `rowMenu` when it opens; fixed, so the box of the table does not
+   cut it. */
+.row-menu-list {
+  position: fixed;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: var(--spazio-4);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-medio);
+  background: var(--neutri-superficie);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+}
+.row-menu-list[hidden] {
+  display: none;
+}
+.shell .row-menu-item {
+  min-height: var(--bersaglio-riga);
+  padding: 0 var(--spazio-12);
+  border: 0;
+  border-radius: var(--raggio-piccolo, 6px);
+  background: none;
+  color: var(--testo-primario);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.shell .row-menu-item:hover,
+.shell .row-menu-item:focus-visible {
+  background: var(--neutri-incavo);
 }
