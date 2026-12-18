@@ -7,6 +7,7 @@
 import { lastDayOfMonth } from '@bollette/core';
 import { apartmentPanel } from './apartment-new';
 import type { ApartmentNewActions } from './apartment-new';
+import type { AvatarOf } from './avatar';
 import { CASH_HINT, LEVEL_WORDS, cashAmount, failure, placeholder, sign } from './home';
 import type { HomeState } from './home';
 import { infoTip, withInfo } from './info-tip';
@@ -27,6 +28,8 @@ export interface ApartmentsInput {
   onView: (view: ApartmentsView) => void;
   /** «Aggiungi appartamento» (plan 57); absent: not offered. */
   add?: ApartmentNewActions;
+  /** R566: the image of each apartment; absent: its initial. */
+  avatarOf?: AvatarOf;
 }
 
 type Periods = readonly ApartmentFacts['periods'][number][];
@@ -84,7 +87,14 @@ export function periodCell(periods: Periods): [string, string][] {
   });
 }
 
-function initial(name: string): HTMLElement {
+function initial(card: HomeCard, avatarOf?: AvatarOf): HTMLElement {
+  const { name } = card;
+  // R566: inside a link, never a button: it is changed in the head of the apartment.
+  if (avatarOf !== undefined) {
+    return avatarOf({ kind: 'apartment', id: card.apartmentId }, name, {
+      className: 'apartment-initial',
+    });
+  }
   const node = el('span', 'apartment-initial', ([...name.trim()][0] ?? '').toLocaleUpperCase('it'));
   node.setAttribute('aria-hidden', 'true');
   return node;
@@ -97,12 +107,16 @@ function nameBlock(card: HomeCard, facts: ApartmentFacts | undefined): HTMLEleme
   return text;
 }
 
-function cardOf(card: HomeCard, facts: ApartmentFacts | undefined): HTMLElement {
+function cardOf(
+  card: HomeCard,
+  facts: ApartmentFacts | undefined,
+  avatarOf?: AvatarOf,
+): HTMLElement {
   // The whole card is the link (decision of 27 November 2026): no «Apri».
   const a = el('a', 'apartment-card');
   a.href = card.href;
   const head = el('span', 'card-head');
-  head.append(initial(card.name), nameBlock(card, facts));
+  head.append(initial(card, avatarOf), nameBlock(card, facts));
   const label = el('span', `status status-${card.level}`);
   const mark = sign(card.level);
   // The label says the level in words already.
@@ -173,7 +187,11 @@ const stateHeader = (): HTMLElement =>
     ),
   );
 
-function tableOf(cards: readonly HomeCard[], facts: readonly ApartmentFacts[]): HTMLElement {
+function tableOf(
+  cards: readonly HomeCard[],
+  facts: readonly ApartmentFacts[],
+  avatarOf?: AvatarOf,
+): HTMLElement {
   const table = el('table', 'table apartments-table');
   const head = el('thead');
   const headRow = el('tr');
@@ -203,7 +221,7 @@ function tableOf(cards: readonly HomeCard[], facts: readonly ApartmentFacts[]): 
     if (own !== undefined) name.append(el('span', 'card-note', subtitle(own)));
     const who = el('td');
     const cell = el('span', 'apartment-cell');
-    cell.append(initial(card.name), name);
+    cell.append(initial(card, avatarOf), name);
     who.append(cell);
 
     const period = el('td');
@@ -329,7 +347,7 @@ export function renderApartments(outlet: HTMLElement, input: ApartmentsInput): v
   const list = el('div', 'apartments-list');
   const drawList = (view: ApartmentsView): void => {
     if (view === 'tabella') {
-      list.replaceChildren(tableOf(cards, input.facts));
+      list.replaceChildren(tableOf(cards, input.facts, input.avatarOf));
       return;
     }
     const grid = el('div', 'cards');
@@ -338,6 +356,7 @@ export function renderApartments(outlet: HTMLElement, input: ApartmentsInput): v
         cardOf(
           card,
           input.facts.find((f) => f.id === card.apartmentId),
+          input.avatarOf,
         ),
       );
     }

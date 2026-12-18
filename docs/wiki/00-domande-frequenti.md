@@ -80,6 +80,10 @@ La cartella non è raggiungibile: il disco è staccato, la cartella è stata spo
 
 Robin apre un gruppo alla volta, ma ne ricorda quanti vuoi. In Impostazioni, scheda «Cartelle dei gruppi», premi «Aggiungi cartella» e segui i passi di «Apri una cartella di Robin». Poi passi da un gruppo all'altro con il selettore «Gruppo» sotto il marchio nella barra laterale (c'è con due o più gruppi e non con la barra a icone), oppure con «Apri» in Impostazioni. Ogni gruppo ha i suoi dati: Home, Tasse e stime e Saldo tra conti non si sommano tra gruppi. Vedi [Primo avvio](01-primo-avvio.md) e [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md).
 
+### Come cambio l'immagine di una persona, un appartamento o un fornitore?
+
+Premi l'immagine: per una persona in Impostazioni, in «Persone del gruppo»; per un appartamento accanto al suo nome, in alto nella sua pagina; per un fornitore nella sua riga in «Condominio · Fornitori». Scegli il pettirosso in uno dei nove colori, «Iniziale» (solo per le persone) o «Carica foto». La scelta si salva subito e si annulla con «Annulla» nel messaggio. Con la cartella in sola lettura l'immagine non si cambia. Vedi [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md).
+
 ## Conguaglio e inquilini
 
 ### Come chiudo il conguaglio?

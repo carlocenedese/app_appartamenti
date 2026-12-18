@@ -12,6 +12,8 @@ Quando serve: vuoi vedere tutti gli appartamenti del gruppo e il loro stato.
 2. Scegli come vederli con la Vista: **Card** o **Tabella**.
 3. Premi un appartamento per aprirlo.
 
+Ogni appartamento ha la sua immagine: il pettirosso in un colore o una foto. Si cambia premendola accanto al nome, in alto nella pagina dell'appartamento (vedi «Cambiare l'immagine» in [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md)).
+
 Per ogni appartamento vedi il periodo in corso, quanti inquilini ci sono sui posti disponibili (per esempio «2/3»), il locatore e un segno di stato. Nella tabella la colonna **Stato** ha il pulsante con la legenda dei segni.
 
 Ogni appartamento mostra anche il **Saldo di cassa**, nella card e nella tabella (e nella sua scheda in Home). È quello che è entrato meno quello che è uscito sul conto dell'appartamento, da sempre, contando solo i movimenti dell'estratto che hai confermato: affitti, caparre, bollette, tasse, condominio e giroconti. Non contano i movimenti esclusi (anche «Privato»), quelli ancora in attesa e i pagamenti che hai segnato a mano senza movimento. Non è il saldo della banca: manca quello che c'era prima del primo estratto. Se è negativo è in rosso. Senza un conto collegato c'è «—». Passando il mouse sopra la cifra nella card, o sopra il titolo della colonna «Saldo di cassa» nella tabella, Robin lo ricorda.

@@ -41,7 +41,7 @@ Se la cartella non si raggiunge, la Home dice «Non trovo la cartella di Robin»
 
 ## La barra laterale
 
-A sinistra la barra ha, in ordine: «Home», «Da rivedere» (con il numero delle voci), «Appartamenti», «Cronologia», e nel gruppo «Banca e fisco» «Scadenze e pagamenti», «Saldo tra conti» e «Tasse e stime». In basso c'è «Guida», e sotto la riga con il tuo nome, che apre «Impostazioni».
+A sinistra la barra ha, in ordine: «Home», «Da rivedere» (con il numero delle voci), «Appartamenti», «Cronologia», e nel gruppo «Banca e fisco» «Scadenze e pagamenti», «Saldo tra conti» e «Tasse e stime». In basso c'è «Guida», e sotto la riga con la tua immagine e il tuo nome, che apre «Impostazioni».
 
 In alto, il selettore «Appartamento» ti fa passare a un appartamento o a «Tutti gli appartamenti». Se sei già dentro un appartamento, resti nella stessa sezione (per esempio «Conguaglio»). Se sei in un'altra pagina (Home, «Scadenze e pagamenti», «Tasse e stime» e così via), scegliere un appartamento apre i suoi «Affitti e pagamenti». In «Cronologia» il selettore non c'è: lì il registro ha il suo filtro «Appartamento». L'annualità si sceglie invece nel selettore «Periodo» di ogni sezione; in «Affitti e pagamenti» nel selettore «Annualità».
 
@@ -137,6 +137,17 @@ L'elenco si aggiorna solo con le azioni di Robin: se cambi a mano la cartella o 
 ### Persone del gruppo
 
 L'elenco dice chi c'è e quando ha fatto l'ultima modifica; «Sei tu» segna questo computer. Per aggiungere una persona, condividi la cartella del gruppo: aprendo Robin sceglierà «Apri una cartella di Robin». Non servono password.
+
+### Cambiare l'immagine
+
+Quando serve: vuoi riconoscere a colpo d'occhio una persona, un appartamento o un fornitore.
+
+1. Premi l'immagine: in «Persone del gruppo» quella della persona; per un appartamento quella accanto al suo nome, in alto nella sua pagina; per un fornitore quella della sua riga in «Condominio · Fornitori», o nel suo pannello «Modifica».
+2. Nel riquadro «Immagine di …» scegli il pettirosso in uno dei nove colori (indaco, pettirosso, salvia, cielo, prugna, senape, ciliegia, ardesia, laguna). Il colore di adesso ha il bordo. Per una persona c'è anche «Iniziale», la prima lettera del nome.
+3. Per una foto premi «Carica foto» e scegli un'immagine PNG, JPEG o WebP. Robin ne prende il quadrato centrale, la mostra nel cerchio e aspetta «Usa questa foto» (o «Annulla»). Se l'immagine non va, dice «Questa immagine non si può usare: prova con un’altra.». Robin tiene solo la piccola copia, non il file.
+4. Con una foto c'è anche «Togli la foto»: torna il pettirosso del suo colore, o l'iniziale per una persona.
+
+Cosa succede dopo: la scelta si salva subito, il riquadro si chiude e il messaggio ha «Annulla»; si annulla anche da «Cronologia». Esc, un clic fuori o Tab chiudono il riquadro senza cambiare niente. Senza una scelta, un appartamento o un fornitore ha il pettirosso in un colore fisso e una persona la sua iniziale. L'immagine compare anche nella riga con il tuo nome in basso nella barra, nelle card di «Appartamenti» e, piccola, prima del nome in ogni riga di «Cronologia» (il pettirosso indaco per quello che Robin ha fatto da solo). Con la cartella in sola lettura le immagini si vedono ma non si cambiano.
 
 ### Tolleranza dell'F24 dell'IMU
 

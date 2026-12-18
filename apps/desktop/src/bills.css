@@ -163,6 +163,14 @@
 .condo-suppliers .title-info .check-row {
   white-space: nowrap;
 }
+/* R566: the image of a supplier typed by hand, the size of the tiles of «Utenze». */
+.condo-avatar {
+  width: 28px;
+  height: 28px;
+}
+.condo-suppliers .field > .avatar-menu {
+  align-self: flex-start;
+}
 /* «Excel» (Figma 13, plan 62). */
 .excel-card {
   display: flex;

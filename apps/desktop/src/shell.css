@@ -156,6 +156,157 @@ body:has(.shell) {
   font-weight: var(--peso-forte);
   line-height: 1.2;
 }
+/* R566: the bird of the logo at 60% of its circle, in one of nine colours; or a photo. */
+.shell .avatar.avatar-robin,
+.avatar.avatar-robin {
+  --avatar-petto-colore: var(--avatar-petto);
+  background: var(--avatar-fondo-colore);
+  color: var(--avatar-uccello-colore);
+}
+.avatar-robin svg {
+  width: 60%;
+  height: 60%;
+}
+.avatar-robin .petto {
+  fill: var(--avatar-petto-colore);
+}
+.avatar-robin .occhio {
+  stroke: var(--avatar-petto);
+}
+.avatar.avatar-indaco {
+  --avatar-uccello-colore: var(--avatar-indaco-uccello);
+  --avatar-fondo-colore: var(--avatar-indaco-fondo);
+  --avatar-petto-colore: var(--avatar-indaco-petto);
+}
+.avatar.avatar-pettirosso {
+  --avatar-uccello-colore: var(--avatar-pettirosso-uccello);
+  --avatar-fondo-colore: var(--avatar-pettirosso-fondo);
+}
+.avatar.avatar-salvia {
+  --avatar-uccello-colore: var(--avatar-salvia-uccello);
+  --avatar-fondo-colore: var(--avatar-salvia-fondo);
+}
+.avatar.avatar-cielo {
+  --avatar-uccello-colore: var(--avatar-cielo-uccello);
+  --avatar-fondo-colore: var(--avatar-cielo-fondo);
+}
+.avatar.avatar-prugna {
+  --avatar-uccello-colore: var(--avatar-prugna-uccello);
+  --avatar-fondo-colore: var(--avatar-prugna-fondo);
+}
+.avatar.avatar-senape {
+  --avatar-uccello-colore: var(--avatar-senape-uccello);
+  --avatar-fondo-colore: var(--avatar-senape-fondo);
+}
+.avatar.avatar-ciliegia {
+  --avatar-uccello-colore: var(--avatar-ciliegia-uccello);
+  --avatar-fondo-colore: var(--avatar-ciliegia-fondo);
+}
+.avatar.avatar-ardesia {
+  --avatar-uccello-colore: var(--avatar-ardesia-uccello);
+  --avatar-fondo-colore: var(--avatar-ardesia-fondo);
+}
+.avatar.avatar-laguna {
+  --avatar-uccello-colore: var(--avatar-laguna-uccello);
+  --avatar-fondo-colore: var(--avatar-laguna-fondo);
+}
+.shell .avatar.avatar-photo,
+.avatar.avatar-photo {
+  overflow: hidden;
+  background: var(--neutri-incavo);
+}
+.avatar-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.avatar-menu {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.shell .avatar-button {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raggio-tondo);
+  background: none;
+  cursor: pointer;
+}
+.shell .avatar-button:hover .avatar {
+  box-shadow: 0 0 0 2px var(--neutri-filo-forte);
+}
+.avatar-panel {
+  position: absolute;
+  top: calc(100% + var(--spazio-4));
+  left: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+  width: max-content;
+  padding: var(--spazio-16);
+  border: 1px solid var(--neutri-filo);
+  border-radius: var(--raggio-medio);
+  background: var(--neutri-superficie);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+  color: var(--testo-primario);
+  font-size: var(--tipo-corpo);
+  font-weight: var(--peso-normale);
+}
+/* A list clips its corners: not the open panel of one of its rows. */
+.shell .list:has(.avatar-panel:not([hidden])) {
+  overflow: visible;
+}
+.avatar-panel[hidden],
+.avatar-preview[hidden] {
+  display: none;
+}
+.avatar-title {
+  margin: 0;
+  font-weight: var(--peso-forte);
+}
+.avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  gap: var(--spazio-8);
+}
+.shell .avatar-choice {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--raggio-tondo);
+  background: none;
+  cursor: pointer;
+}
+.avatar-grid .avatar-choice .avatar {
+  width: 36px;
+  height: 36px;
+}
+.shell .avatar-choice[aria-pressed='true'] {
+  border-color: var(--accento-base);
+}
+.avatar-more,
+.avatar-preview,
+.avatar-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-8);
+}
+.avatar-more .btn[aria-pressed='true'] {
+  border-color: var(--accento-base);
+}
+.avatar-panel .field-error:empty {
+  display: none;
+}
+.avatar-preview .avatar.photo-preview {
+  width: 64px;
+  height: 64px;
+}
 
 /* Side bar */
 .sidebar {
@@ -738,6 +889,17 @@ body:has(.shell) {
 }
 .log-icon {
   color: var(--testo-secondario);
+}
+/* R566: who made it, before their name. */
+.log-row .list-detail:has(.log-avatar) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spazio-4);
+}
+.avatar.log-avatar {
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
 }
 
 /* «Mostra altre» of Cronologia. */

@@ -12,6 +12,7 @@ import {
   isoDate,
   liveUsers,
   loadAll,
+  loadAvatars,
   loadCashBalances,
   loadDashboard,
   contractPeriods,
@@ -19,6 +20,7 @@ import {
 import type {
   Apartment,
   ApartmentDashboard,
+  AvatarLook,
   Cents,
   Contract,
   SettlementStatusRow,
@@ -67,6 +69,8 @@ export type HomeData =
       rents: { n: number; of: number };
       /** #35: the cash balance of each apartment with an account, by id; none for the others. */
       cash?: Record<string, Cents>;
+      /** R566: the images saved, by `avatarKey`; the others have `defaultLook`. */
+      avatars?: Map<string, AvatarLook>;
     }
   /**
    * `unreachable`: no group in the folder (not synchronised, moved); `inconsistent`: an operation
@@ -125,6 +129,7 @@ export async function loadHomeData(
       facts,
       rents,
       cash: Object.fromEntries(balances.balances),
+      avatars: await loadAvatars(store),
     };
   } catch (error) {
     if (error instanceof UnreadableRecordsError) return { status: 'unreadable' };

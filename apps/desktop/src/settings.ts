@@ -8,6 +8,7 @@ import { OUTGOING_KINDS } from './movements';
 import type { HomeState } from './home';
 import { fieldOf, formPanel, textInput, yearField } from './payables';
 import type { Field } from './payables';
+import type { AvatarOf } from './avatar';
 import type { ActionOutcome } from './settlement-data';
 import type { MetricLimits, RuleRow, SettingsView, ThresholdRow } from './settings-data';
 import { signOf } from './signs';
@@ -65,6 +66,8 @@ interface Ready {
   actions: SettingsActions;
   /** Drawn after a save: the section it was of, where the person goes on. */
   focus?: string;
+  /** R566: the image of each person, changed by pressing it; absent: the initial. */
+  avatarOf?: AvatarOf;
 }
 export type SettingsState = { kind: 'loading' } | Extract<HomeState, { kind: 'error' }> | Ready;
 
@@ -322,8 +325,11 @@ function peopleCard(state: Ready): HTMLElement {
   const card = el('section', 'card');
   card.append(el('h2', '', 'Persone del gruppo'));
   for (const person of state.view.people) {
-    const avatar = el('span', 'avatar', ([...person.name][0] ?? '').toLocaleUpperCase('it'));
-    avatar.setAttribute('aria-hidden', 'true');
+    // R566: a button that changes it where the folder can be written; else beside the name, hidden.
+    const avatar =
+      state.avatarOf?.({ kind: 'user', id: person.id }, person.name, { editable: true }) ??
+      el('span', 'avatar', ([...person.name][0] ?? '').toLocaleUpperCase('it'));
+    if (avatar.classList.contains('avatar')) avatar.setAttribute('aria-hidden', 'true');
     const last =
       person.lastAt === undefined
         ? 'nessuna modifica'
