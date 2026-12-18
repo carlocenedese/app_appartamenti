@@ -453,6 +453,8 @@ export interface ApartmentEdit {
   startMonth: number;
   condoStartMonth?: number;
   condoDifferenceTo: NonNullable<Apartment['condoDifferenceTo']>;
+  /** R571: the codes of the utilities left, given only when some were taken away. */
+  supplyCodes?: string[];
   contract: Pick<Contract, 'type' | 'start' | 'end' | 'settlement'>;
   /** New beds or a new start of the lease year change every settlement: said yes to. */
   confirmed: boolean;
@@ -512,6 +514,7 @@ export async function editChoices(
       startMonth: a.annualitaStart.month,
       ...(a.condominioStart === undefined ? {} : { condoStartMonth: a.condominioStart.month }),
       condoDifferenceTo: a.condoDifferenceTo ?? 'owner',
+      ...(a.supplyCodes === undefined ? {} : { supplyCodes: a.supplyCodes }),
     },
     ...(contract === undefined
       ? {}
@@ -612,6 +615,9 @@ export async function saveApartmentEdit(
         condominioStart:
           input.condoStartMonth === undefined ? null : { month: input.condoStartMonth, day: 1 },
         condoDifferenceTo: input.condoDifferenceTo,
+        ...(input.supplyCodes === undefined
+          ? {}
+          : { supplyCodes: input.supplyCodes.length === 0 ? null : input.supplyCodes }),
       },
       ...who,
       { confirmed: input.confirmed },
@@ -630,7 +636,9 @@ export async function saveApartmentEdit(
                   ? 'L’esercizio del condominio non si cambia e non si toglie: le rate del condominio lo usano.'
                   : flat.reason === 'period-in-use'
                     ? periodInUseText(flat.periodLabels, flat.recordIds)
-                    : 'Controlla i dati dell’appartamento: Robin non può salvarli.',
+                    : flat.reason === 'codes-in-use'
+                      ? 'Un codice è di un’utenza collegata all’appartamento: resta finché l’utenza lo usa.'
+                      : 'Controlla i dati dell’appartamento: Robin non può salvarli.',
       );
     }
     // The fields the form does not show stay; the rent history and the takeovers have their own writes.

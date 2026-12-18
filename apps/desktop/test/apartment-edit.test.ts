@@ -388,6 +388,107 @@ describe('the cadastral data in «Modifica» (plan 93, answer of user1 of 10 Dec
   });
 });
 
+describe('the codes of the utilities in «Modifica» (R571)', () => {
+  // Fake codes only.
+  const POD = 'IT001E00000000';
+  const PDR = '00000000000000';
+  const codesOf = async (t: TrialFolder, id: string) =>
+    (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find((a) => a.id === id)
+      ?.supplyCodes;
+
+  it('lists them; «Togli» and «Salva» take one away, and «Annulla» brings it back', async () => {
+    const { t, id } = await withFlat();
+    expect((await editChoices(t.store, id))?.apartment.supplyCodes).toBeUndefined();
+    await saveApartment(t.store, { id, supplyCodes: [POD, PDR] }, t.userId, t.clock, t.newId);
+    const choices = await editChoices(t.store, id);
+    if (choices === undefined) throw new Error('no choices');
+    expect(choices.apartment.supplyCodes).toEqual([POD, PDR]);
+    const toast = vi.fn();
+    const outlet = document.createElement('div');
+    document.body.replaceChildren(outlet);
+    outlet.append(
+      apartmentEditPanel(
+        choices,
+        { ...apartmentEditActions(io(t), id), toast, reload: vi.fn() },
+        vi.fn(),
+      ),
+    );
+    const list = outlet.querySelector('ul[aria-label="Codici delle utenze"]');
+    expect(
+      [...(list?.querySelectorAll('li') ?? [])].map((li) => li.firstChild?.textContent),
+    ).toEqual([POD, PDR]);
+    outlet.querySelector<HTMLButtonElement>(`button[aria-label="Togli il codice ${PDR}"]`)?.click();
+    expect(list?.querySelectorAll('li')).toHaveLength(1);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(`Togli il codice ${POD}`);
+    [...outlet.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Salva le modifiche')
+      ?.click();
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenLastCalledWith(
+        'Modifiche salvate. Si annullano da Cronologia.',
+        expect.any(Array),
+      ),
+    );
+    expect(await codesOf(t, id)).toEqual([POD]);
+    const undo = toast.mock.lastCall?.[1] as string[];
+    const said = await undoAll((op) => undoAutomatic(t.store, op, io(t)), undo);
+    expect(said.wrote).toBe(true);
+    expect(await codesOf(t, id)).toEqual([POD, PDR]);
+  });
+
+  it('says when none is known, and saves nothing when none was taken away', async () => {
+    const { t, id } = await withFlat();
+    const choices = await editChoices(t.store, id);
+    if (choices === undefined) throw new Error('no choices');
+    const panel = apartmentEditPanel(
+      choices,
+      { ...apartmentEditActions(io(t), id), toast: vi.fn(), reload: vi.fn() },
+      vi.fn(),
+    );
+    expect(panel.textContent).toContain('Nessun codice: Robin impara il POD o il PDR');
+    expect((await saveApartmentEdit(io(t), id, edit())).text).toBe(
+      'Niente da salvare: i dati sono già questi.',
+    );
+  });
+
+  it('takes the last one away, and keeps one a shared utility uses', async () => {
+    const { t, id } = await withFlat();
+    await saveApartment(t.store, { id, supplyCodes: [POD] }, t.userId, t.clock, t.newId);
+    expect((await saveApartmentEdit(io(t), id, edit({ supplyCodes: [] }))).ok).toBe(true);
+    expect(await codesOf(t, id)).toBeUndefined();
+    await saveApartment(t.store, { id, supplyCodes: [POD] }, t.userId, t.clock, t.newId);
+    await commitChange(
+      t.store,
+      {
+        profileId: t.userId,
+        kind: 'supply.link',
+        summary: 'Utenza di prova',
+        changes: [
+          {
+            path: recordPath('supply', 'sup-r571'),
+            before: undefined,
+            after: {
+              id: 'sup-r571',
+              v: 1,
+              rev: 1,
+              label: 'Luce',
+              apartments: [{ apartmentId: id, weight: 10000 }],
+              supplyCodes: [POD],
+            },
+          },
+        ],
+      },
+      t.clock,
+      t.newId,
+    );
+    expect(await saveApartmentEdit(io(t), id, edit({ supplyCodes: [] }))).toEqual({
+      ok: false,
+      text: 'Un codice è di un’utenza collegata all’appartamento: resta finché l’utenza lo usa.',
+    });
+    expect(await codesOf(t, id)).toEqual([POD]);
+  });
+});
+
 describe('«Nuovo contratto» after the end of the latest (R549)', () => {
   // A 3+2 from April: its end cuts the lease year 2026-27, from October.
   const threeTwo = async () => {

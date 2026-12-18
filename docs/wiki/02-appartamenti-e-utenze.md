@@ -85,9 +85,17 @@ Gli inquilini si aggiungono dalla sezione **Inquilini** dell'appartamento, con *
 
 Quando serve: avvisi che valgono per più appartamenti, come la TARI condivisa, oppure i codici delle utenze luce e gas (POD e PDR) con cui Robin riconosce le bollette di un appartamento.
 
-Questa operazione oggi non ha una schermata: chiedi a chi gestisce Robin.
+I codici non si scrivono: Robin li impara. Quando confermi una bolletta in «Da rivedere», il suo POD o il suo PDR diventano codici dell'appartamento (vedi [Bollette](05-bollette.md)). Da lì in poi, la bolletta dopo di un fornitore fidato, letta senza dubbi, si registra da sola.
 
-Nell'app, quindi, non c'è una pagina **Utenze** né un campo per scrivere i codici. Le bollette che Robin non riconosce arrivano tra le cose da rivedere (vedi [Bollette](05-bollette.md)).
+Per vederli o toglierli:
+
+1. Apri l'appartamento da **Appartamenti** e premi **Modifica**.
+2. In fondo al pannello, sotto **Codici delle utenze**, c'è un codice per riga. Se non ce n'è nessuno, Robin lo dice.
+3. Premi **Togli** accanto al codice che non vale più (per esempio dopo un cambio di contatore), poi **Salva le modifiche**.
+
+Cosa succede dopo: compare «Modifiche salvate. Si annullano da Cronologia.», con **Annulla**. Un codice di un'utenza collegata all'appartamento (come una TARI condivisa) non si toglie: Robin dice «Un codice è di un’utenza collegata all’appartamento: resta finché l’utenza lo usa.». In una cartella in sola lettura il pulsante **Modifica** non c'è.
+
+Le utenze condivise, come la TARI di più appartamenti, oggi non hanno una schermata: chiedi a chi gestisce Robin. Le bollette che Robin non riconosce arrivano tra le cose da rivedere (vedi [Bollette](05-bollette.md)).
 
 ## Voci correlate
 

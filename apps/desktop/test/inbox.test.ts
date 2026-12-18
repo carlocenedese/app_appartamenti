@@ -897,4 +897,42 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
     });
     expect((await pendingDocuments(store)).length).toBe(2);
   });
+
+  it('R571: a confirmation teaches the apartment its code; the next bill is then trusted, and «Annulla» takes the code back', async () => {
+    // user1's folder: no codes on the apartment, a supplier not yet trusted.
+    const path = recordPath('apartment', 'apt-1');
+    const stored = (await store.readJson(path)) as Record<string, unknown>;
+    delete stored.supplyCodes;
+    await store.writeJsonAtomic(path, { ...stored, rev: 2 });
+    await profile('bozza');
+    await putPdf('luce-1.pdf', '%PDF luce uno');
+    await putPdf('luce-2.pdf', '%PDF luce due');
+    await run();
+    const codes = async () =>
+      ((await store.readJson(path)) as { supplyCodes?: string[] }).supplyCodes;
+    const first = (await loadReviewDocs(io())).find((d) => d.fileName === 'luce-1.pdf');
+    if (first === undefined) throw new Error('no doc');
+    const saved = await confirmDoc(io(), first, { apartmentId: 'apt-1', corrections: {} });
+    expect(saved).toMatchObject({ status: 'saved' });
+    expect(await codes()).toEqual([POD]);
+    const learned = (await readJournal(store)).operations.find((o) => o.kind === 'apartment.codes');
+    expect(learned?.summary).toBe('Aggiunto un codice di utenza a un appartamento.');
+
+    // Read again with the profile as the confirmation left it (rev 2): now «Registra le 1».
+    const second = `${INBOX}/luce-2.pdf`;
+    const read = readings.get(second);
+    if (read !== undefined) readings.set(second, { ...read, profileRev: 2 });
+    const waiting = await loadReviewDocs(io());
+    expect(waiting.map((d) => [d.fileName, d.trusted])).toEqual([['luce-2.pdf', true]]);
+
+    // «Annulla» of the confirmation: the bill, its PDF and the code it taught go back.
+    const undo = saved.status === 'saved' ? (saved.undo ?? []) : [];
+    const said = await undoAll(
+      (id) => undoAutomatic(store, id, { profileId: 'u-1', clock, newId }),
+      undo,
+    );
+    expect(said.wrote).toBe(true);
+    expect(await codes()).toBeUndefined();
+    expect(fs.files.has(`${INBOX}/luce-1.pdf`)).toBe(true);
+  });
 });

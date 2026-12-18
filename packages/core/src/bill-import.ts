@@ -46,6 +46,7 @@ import { recordPath } from './store/records';
 import { assertSafeRelPath } from './store/store';
 import type { Store } from './store/store';
 import { undoFile } from './undo-file';
+import { forgetLearnedCodes, learnSupplyCodes } from './learned-codes';
 import { storedPastComparables } from './past-annualita';
 import { BillCorrectionsSchema, correctedFieldNames, correctedReading } from './corrections';
 import type { BillCorrections } from './corrections';
@@ -268,7 +269,8 @@ async function registeredFrom(store: Store, fileHash: string) {
  *   corrected, the profile of the reading, still at the `rev` it was read with, then becomes
  *   `confermato` with a second operation `profile.confirm` (R564). That step never turns the
  *   registered bill into a failure: if it throws (the profile changed meanwhile, a file in use),
- *   the supplier is simply not trusted this time.
+ *   the supplier is simply not trusted this time. For a bill, a third operation `apartment.codes`
+ *   adds the codes read to the apartment (`learnSupplyCodes`, R571), in the same way.
  *
  * A whole-file bill never names a path another file holds (`freeFilePath`, R502).
  *
@@ -465,6 +467,15 @@ export async function importBill(
         // The bill is written: a trust not given now comes with the next confirmation (R564 review).
       }
     }
+    // R571: the codes of a confirmed bill become the apartment's, corrected or not (no code field
+    // is corrected); the bill stays confirmed if this write fails, as the trust above.
+    if (confirmed.status === 'confermata' && placed.kind === 'bill') {
+      try {
+        await learnSupplyCodes(store, apartmentId, asRead, confirmed.operationId, profileId, clock);
+      } catch {
+        // The codes come with the next confirmation.
+      }
+    }
     return confirmed;
   }
 
@@ -619,6 +630,18 @@ export async function undoBillImport(
             pagesKey(after.fileDocument?.pages ?? after.pages) === wanted,
         }),
   });
+  // R571: the codes the confirmation taught go too; the bills are undone whatever happens here.
+  try {
+    await forgetLearnedCodes(
+      store,
+      operations.flatMap((op) => (op.undoes === undefined ? [] : [op.undoes])),
+      profileId,
+      clock,
+      newId,
+    );
+  } catch {
+    // Left on the apartment: they are taken away in «Modifica appartamento».
+  }
   return {
     status: 'undone',
     operations,

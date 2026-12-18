@@ -1121,6 +1121,40 @@ export function apartmentEditPanel(
   });
   draw(a.rooms.length);
 
+  // R571: the codes Robin learned from confirmed bills; one taken away goes with «Salva».
+  const saved = a.supplyCodes ?? [];
+  let kept = [...saved];
+  const codes = el('ul', 'new-codes');
+  codes.setAttribute('aria-label', 'Codici delle utenze');
+  const codesHelp = el(
+    'p',
+    'field-help',
+    saved.length === 0
+      ? 'Nessun codice: Robin impara il POD o il PDR quando confermi una bolletta in «Da rivedere».'
+      : 'Robin li ha imparati dalle bollette confermate. Un codice tolto va via con «Salva le modifiche».',
+  );
+  const drawCodes = (): void =>
+    codes.replaceChildren(
+      ...kept.map((code) => {
+        const row = el('li', '', code);
+        const off = button('Togli', () => {
+          const at = kept.indexOf(code);
+          kept = kept.filter((c) => c !== code);
+          drawCodes();
+          // The focus stays in the list, or goes to its help when the list is empty.
+          const next = codes.querySelectorAll('button')[Math.min(at, kept.length - 1)];
+          if (next instanceof HTMLButtonElement) next.focus();
+          else codesHelp.focus();
+        });
+        off.className = 'btn btn-secondary btn-small';
+        off.setAttribute('aria-label', `Togli il codice ${code}`);
+        row.append(off);
+        return row;
+      }),
+    );
+  codesHelp.tabIndex = -1;
+  drawCodes();
+
   // R518: what depends on the old periods is said, and settled, before the change is saved.
   const guard = periodChangeGuard({
     yesId: 'modifica-periodi-conferma',
@@ -1140,6 +1174,7 @@ export function apartmentEditPanel(
       section('Contratto', type.wrap, start.wrap, end.wrap),
       section('Regole', settlement.wrap, startMonth.wrap, condo.wrap, difference.wrap, confirmBox),
       section('Camere', list),
+      section('Codici delle utenze', codesHelp, codes),
     ],
     submit: 'Salva le modifiche',
     run: () => {
@@ -1175,6 +1210,7 @@ export function apartmentEditPanel(
         startMonth: Number(v.startMonth),
         ...(v.condo === undefined ? {} : { condoStartMonth: Number(v.condo) }),
         condoDifferenceTo: v.difference,
+        ...(kept.length === saved.length ? {} : { supplyCodes: kept }),
         contract: { type: v.type, start: v.start, end: v.end, settlement: v.settlement },
         confirmed: confirm.checked,
       });
