@@ -91,6 +91,17 @@ describe('homeModel', () => {
     ]);
   });
 
+  it('lists what there is to do on each card, for the hover hint (R570)', () => {
+    const home = model([
+      board('a1', { 'documento-da-rivedere': 2, 'movimento-senza-uso': 1 }),
+      board('a2', {}),
+    ]);
+    expect(home.cards[0]?.todo).toEqual(['Da rivedere: 2 documenti e 1 movimento']);
+    expect(home.cards[1]?.todo).toBeUndefined();
+    const deadlines = model([board('a1', { 'scadenza:in-ritardo': 2 })]);
+    expect(deadlines.cards[0]?.todo).toEqual([`Scadenze: ${deadlines.rows[0]?.detail ?? ''}`]);
+  });
+
   it('writes singulars', () => {
     const home = model([board('a1', { 'documento-da-rivedere': 1 })]);
     expect(home.rows[0]?.title).toBe('1 voce da rivedere: 1 documento');

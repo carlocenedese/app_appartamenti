@@ -26,6 +26,8 @@ export interface HomeCard {
   name: string;
   level: Level;
   label: string;
+  /** R570: what there is to do, one line each, shown on hover over the label; absent when nothing. */
+  todo?: string[];
   href: string;
   /** #35: the cash balance of the apartment's account; absent without an account. */
   cash?: Cents;
@@ -269,11 +271,23 @@ export function homeModel(input: {
     const things = own.length + (ownDocuments + ownMovements > 0 ? 1 : 0);
     const late = own.some((row) => row.level === 'late');
     const todo = count(things, 'cosa da fare', 'cose da fare');
+    // R570: the lines of the hover hint, without the apartment's name the card already shows.
+    const lines = own.map(
+      (row) => `${row.title.replace(` di ${apartment.name}`, '')}: ${row.detail}`,
+    );
+    if (ownDocuments + ownMovements > 0) {
+      const parts = [
+        ...(ownDocuments > 0 ? [count(ownDocuments, 'documento', 'documenti')] : []),
+        ...(ownMovements > 0 ? [count(ownMovements, 'movimento', 'movimenti')] : []),
+      ];
+      lines.push(`Da rivedere: ${parts.join(' e ')}`);
+    }
     cards.push({
       apartmentId: apartment.id,
       name: apartment.name,
       level: things === 0 ? 'ok' : late ? 'late' : 'todo',
       label: things === 0 ? 'Tutto a posto' : late ? `In ritardo · ${todo}` : todo,
+      ...(lines.length === 0 ? {} : { todo: lines }),
       href: routeHash({ page: 'appartamento', apartmentId: apartment.id, tab: 'affitti' }),
       ...(input.cash?.[apartment.id] === undefined ? {} : { cash: input.cash[apartment.id] }),
     });
