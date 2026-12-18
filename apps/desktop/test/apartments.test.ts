@@ -257,3 +257,27 @@ describe('the cash balance (#35)', () => {
     );
   });
 });
+
+describe('what there is to do, on hover (R570)', () => {
+  const withTodo = (): HomeModel => {
+    const base = model();
+    const [first, ...rest] = base.cards;
+    if (first === undefined) throw new Error('no card');
+    return { ...base, cards: [{ ...first, todo: ['Scadenze: 1 da pagare'] }, ...rest] };
+  };
+
+  it('puts the lines on the label of the card, and as hidden text for screen readers', () => {
+    render({ state: { kind: 'ready', model: withTodo() } });
+    const label = outlet.querySelector('a.apartment-card .status') as HTMLElement;
+    expect(label.title).toBe('Scadenze: 1 da pagare');
+    expect(label.querySelector('.visually-hidden')?.textContent).toBe(': Scadenze: 1 da pagare.');
+    const other = outlet.querySelectorAll('a.apartment-card .status')[1] as HTMLElement;
+    expect(other.title).toBe('');
+  });
+
+  it('adds them to the sign of the table', () => {
+    render({ state: { kind: 'ready', model: withTodo() }, view: 'tabella' });
+    const sign = outlet.querySelector('td.state [title]') as HTMLElement;
+    expect(sign.title).toBe('2 cose da fare: Scadenze: 1 da pagare');
+  });
+});

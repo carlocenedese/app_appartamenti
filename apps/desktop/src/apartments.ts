@@ -8,7 +8,7 @@ import { lastDayOfMonth } from '@bollette/core';
 import { apartmentPanel } from './apartment-new';
 import type { ApartmentNewActions } from './apartment-new';
 import type { AvatarOf } from './avatar';
-import { CASH_HINT, LEVEL_WORDS, cashAmount, failure, placeholder, sign } from './home';
+import { CASH_HINT, LEVEL_WORDS, cashAmount, failure, placeholder, sign, todoHint } from './home';
 import type { HomeState } from './home';
 import { infoTip, withInfo } from './info-tip';
 import { legendOf, signOf } from './signs';
@@ -122,6 +122,7 @@ function cardOf(
   // The label says the level in words already.
   mark.setAttribute('aria-hidden', 'true');
   label.append(mark, card.label);
+  todoHint(label, card);
   a.append(head, label);
   if (facts !== undefined) {
     const list = el('dl', 'apartment-facts');
@@ -235,7 +236,12 @@ function tableOf(
     money.append(cashAmount(card.cash));
     const state = el('td', 'state');
     // The reason on the sign, on hover too.
-    state.append(signOf([card.level, card.label]));
+    state.append(
+      signOf([
+        card.level,
+        card.todo === undefined ? card.label : `${card.label}: ${card.todo.join('; ')}`,
+      ]),
+    );
     const chevron = el('td', 'action');
     const glyph = el('span', 'icon icon-chevron-right');
     glyph.setAttribute('aria-hidden', 'true');
