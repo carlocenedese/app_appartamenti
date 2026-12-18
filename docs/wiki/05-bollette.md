@@ -57,7 +57,7 @@ Altre scelte:
 
 Cosa succede dopo: un messaggio dice «Bolletta salvata in Appartamento A.» con «Annulla». Il PDF va nella cartella dell'archivio; se non si è potuto spostare, il messaggio dice «il PDF è rimasto in Da_smistare». Quando non resta niente, la pagina dice «Niente da rivedere». Se non trovi il PDF, Robin dice «Non trovo il PDF di questo documento in Da_smistare: forse è stato spostato o rinominato a mano.»
 
-Se hai confermato la bolletta senza cambiare nessun campo, da quel momento Robin si fida del suo fornitore: la prossima bolletta dello stesso fornitore, se la lettura è pulita, la registra da solo. Se hai dovuto correggere un campo, la prossima la chiede ancora.
+Se hai confermato la bolletta senza cambiare nessun campo, da quel momento Robin si fida del suo fornitore: la prossima bolletta dello stesso fornitore, se la lettura è pulita, la registra da solo. Una conferma in cui hai corretto un campo non rende il fornitore fidato: finché non lo è, Robin chiede ancora. La fiducia vale per il fornitore, quindi per tutti gli appartamenti che ricevono le sue bollette. Per farti chiedere sempre conferma, togli la spunta «Registra da solo» sulla sua riga, nella scheda «Condominio», in «Fornitori» (vedi [Condominio](08-condominio.md)).
 
 Se la bolletta c'è già, Robin lo dice sotto i pulsanti: «Questa bolletta è già registrata.» oppure «Forse questa bolletta è già registrata: controlla le bollette di questo appartamento.»
 
