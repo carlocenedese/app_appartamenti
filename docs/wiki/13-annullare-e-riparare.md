@@ -16,7 +16,11 @@ Quando serve: vuoi annullare qualcosa fatto prima, da te, da user2 o da Robin da
 
 1. Nel menu a sinistra apri «Notifiche». La «i» accanto al titolo dice «Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, dalla più recente.»
 2. Sotto «Registro delle modifiche» (con l'orologio che gira all'indietro) le operazioni sono divise per giorno, dal più recente: ogni giorno si apre e si chiude premendo la sua riga, che dice anche quante modifiche ci sono. Il giorno più recente è già aperto. Ogni riga dice che cos'è stato fatto (con le date come `gg/mm/aaaa`), da chi («Automatico» oppure il nome di chi l'ha fatto), a che ora e per quale appartamento. Lo storico è solo qui: la Home non lo mostra.
-3. Premi «Seleziona», a destra del titolo: sulle righe che si possono annullare compare una casella. Spunta quelle da togliere e premi «Annulla 2 modifiche» (il numero è quello delle righe spuntate). Robin le annulla dalla più recente e si ferma alla prima che non si può annullare. «Fine» esce senza annullare. Se non vedi tutto, premi «Mostra altre».
+3. Sotto il titolo puoi filtrare: «Appartamento» («Tutti», uno degli appartamenti, «Senza appartamento»), «Chi» («Tutti», «Automatico» per quello che Robin ha fatto da solo, o una persona del gruppo) e «Ordine» («Più recenti prima» o «Più vecchie prima»). Con più di tre scelte un filtro diventa un menu a tendina. I filtri valgono per tutto il registro, non solo per le righe già caricate, e restano finché l'app è aperta. In questa pagina in alto non c'è la scelta dell'appartamento.
+4. Per annullare una sola riga premi «⋯» a destra della riga e scegli «Annulla».
+5. Per annullarne più insieme premi «⋯» su una di loro e scegli «Seleziona»: quella riga è spuntata e sulle altre righe che si possono annullare compare una casella. Spunta le altre e premi «Annulla 2 modifiche» (il numero è quello delle righe spuntate). Robin le annulla dalla più recente, qualunque sia l'ordine scelto, e si ferma alla prima che non si può annullare. «Fine» esce senza annullare. Se non vedi tutto, premi «Mostra altre».
+
+Mentre spunti, Robin controlla subito se le modifiche scelte si possono annullare insieme. Se una si annulla solo insieme a un'altra fatta dopo, un avviso sotto il titolo dice quale («… si annulla solo insieme a …, fatta dopo.»), con il pulsante «Aggiungi alla selezione», che spunta anche quella. Se una non si può annullare ora, l'avviso lo dice («… non si può annullare ora.»). Finché c'è un avviso, «Annulla N modifiche» è spento. Il controllo vale per quello che hai scritto a mano; per il resto lo fa l'annullo stesso.
 
 Cosa succede dopo: un messaggio dice che cosa è tornato com'era. Per esempio:
 
@@ -30,7 +34,7 @@ Robin non toglie mai i file. Dopo un annullo i file creati (copie di PDF, un est
 
 Un solo «Annulla» basta per una classificazione con «Ricorda»: toglie la classificazione e anche le uscite che Robin aveva classificato da solo con quella regola, che tornano da classificare (vedi [Uscite e giroconti](07-uscite-e-giroconti.md)). Se una di quelle uscite paga già una voce di «Scadenze e pagamenti», è la spesa di un recupero o è assegnata a una tassa, Robin rifiuta: togli prima quel collegamento. Se una di quelle uscite l'hai cambiata dopo (per esempio con «Cambia appartamento»), Robin rifiuta e lo dice: annulla prima quella modifica da Notifiche, poi riprova.
 
-Se una riga non ha la casella, quella cosa non si annulla da qui; se la casella c'è ma non si spunta, la tiene un periodo chiuso (la riga in alto dice quale). La chiusura, la riapertura, «Segna inviato» e i segni del periodo si annullano da Notifiche, dalla più recente. Se dopo è stata fatta un'altra operazione sul conguaglio, Robin dice di annullare prima quella; se sono cambiati i dati del periodo (per esempio è arrivata una bolletta), l'annullo della chiusura è rifiutato finché non annulli quelle modifiche. Il conguaglio si può anche riaprire con «Riapri il conguaglio»: la chiusura di prima resta nello storico (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md)).
+Se una riga non ha «⋯», quella cosa non si annulla da qui, oppure la tiene un periodo chiuso (la riga in alto dice quale): durante la selezione la sua casella c'è ma non si spunta. La chiusura, la riapertura, «Segna inviato» e i segni del periodo si annullano da Notifiche, dalla più recente. Se dopo è stata fatta un'altra operazione sul conguaglio, Robin dice di annullare prima quella; se sono cambiati i dati del periodo (per esempio è arrivata una bolletta), l'annullo della chiusura è rifiutato finché non annulli quelle modifiche. Il conguaglio si può anche riaprire con «Riapri il conguaglio»: la chiusura di prima resta nello storico (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md)).
 
 ## Quando Robin rifiuta di annullare
 
@@ -39,12 +43,12 @@ Robin rifiuta con una frase che dice perché, sotto il titolo e senza cambiare n
 - «Non si può annullare: è già stato annullato.»
 - Altri dati dipendono da quello che vuoi togliere (per esempio un pagamento collegato a una bolletta, o movimenti già confermati di un estratto). Annulla prima quelli, dal più recente: «prima vanno annullate le modifiche fatte dopo su questa voce».
 - La cosa è cambiata dopo (qualcuno ha modificato lo stesso dato).
-- Il periodo di conguaglio è chiuso: «Non si può annullare: cambierebbe un periodo di conguaglio chiuso. Prima va riaperto in «Conguaglio».» Sotto il Registro compare anche «Il conguaglio 2025-26 di Appartamento A è chiuso: per cambiare quello che contava riaprilo dal Conguaglio 2025-26.», con il collegamento alla scheda Conguaglio, dove c'è «Riapri il conguaglio». Il pulsante «Annulla» di quelle righe è spento.
+- Il periodo di conguaglio è chiuso: «Non si può annullare: cambierebbe un periodo di conguaglio chiuso. Prima va riaperto in «Conguaglio».» Sotto il Registro compare anche «Il conguaglio 2025-26 di Appartamento A è chiuso: per cambiare quello che contava riaprilo dal Conguaglio 2025-26.», con il collegamento alla scheda Conguaglio, dove c'è «Riapri il conguaglio». Quelle righe non hanno «⋯».
 - La cartella ha un problema: «Non si può annullare: la cartella va controllata. Guarda lo stato della cartella, poi riprova.»
 
 Se un'operazione ha toccato più cose, l'annullo può riuscire in parte: «Annullato in parte: quello che è cambiato dopo, da cui dipendono altri dati o che è in un periodo chiuso resta com’è.»
 
-**Esempio.** Hai collegato `UTENZA-A` all'appartamento sbagliato. In «Notifiche» premi «Seleziona», spunta la riga e premi «Annulla 1 modifica»; poi la ricolleghi all'appartamento giusto (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)).
+**Esempio.** Hai collegato `UTENZA-A` all'appartamento sbagliato. In «Notifiche» premi «⋯» sulla riga e scegli «Annulla»; poi la ricolleghi all'appartamento giusto (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)).
 
 ## Dove si annulla ogni cosa
 
