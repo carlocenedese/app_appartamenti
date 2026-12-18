@@ -443,9 +443,9 @@ export async function selectionConflicts(
     if (operation === undefined || !BY_HAND.has(operation.kind)) continue;
     const why = await undoRefusal(store, id);
     if (why === undefined) continue;
-    // Later than the operation, by the same order as the journal: time, then id.
-    const later = (o: Operation): boolean =>
-      o.at > operation.at || (o.at === operation.at && o.id > operation.id);
+    // Later than the operation: the journal comes sorted by `compareByTime` (padded fractions).
+    const at = operations.indexOf(operation);
+    const later = (o: Operation): boolean => operations.indexOf(o) > at;
     const blockers =
       why.reason === 'blocked'
         ? (why.blockers ?? []).map(({ id: record, type }) =>

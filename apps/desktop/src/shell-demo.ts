@@ -2875,6 +2875,8 @@ export async function showShellDemo(
     ];
     // The reading asked last: an older one that answers later is not drawn (two quick filters).
     let turn = 0;
+    // The people last read: the «Chi» control keeps its choices when a reading fails.
+    let knownPeople: { id: string; name: string }[] = [];
     /** `from`: the first row added by «Mostra altre»; `control`: the filter just changed. */
     const show = (from?: number, control?: number): void => {
       const mine = (turn += 1);
@@ -2893,7 +2895,8 @@ export async function showShellDemo(
           ) {
             logFilter = { ...logFilter, who: '' };
           }
-          const users = found ?? [];
+          if (found !== undefined) knownPeople = found;
+          const users = knownPeople;
           // One more than shown, to know whether there are others.
           return operations(logShown + 1, logFilter).then((list) => ({ list, users }));
         })
