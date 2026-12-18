@@ -174,7 +174,13 @@ describe.skipIf(!availability.available)('core and the Python reader', () => {
 
       // The owner confirms the profile and turns automatic registration on.
       const confirmed = await confirmProfile(store, draft, 'user1', clock);
-      const automatic = await setProfileAutoRegister(store, confirmed, true, 'user1', clock);
+      const { profile: automatic } = await setProfileAutoRegister(
+        store,
+        confirmed,
+        true,
+        'user1',
+        clock,
+      );
       expect(automatic).toMatchObject({ status: 'confermato', autoRegister: true });
       expect(automatic.rev).toBeGreaterThan(draft.rev);
       // A reading made with the old revision is not enough any more.

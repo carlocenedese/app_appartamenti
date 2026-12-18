@@ -155,6 +155,14 @@
 .condo-suppliers legend.field-label {
   padding: 0;
 }
+/* «Registra da solo» and its «i» on one line, at the end of the row. */
+.condo-suppliers .list-row > .title-info {
+  flex: none;
+  margin-left: auto;
+}
+.condo-suppliers .title-info .check-row {
+  white-space: nowrap;
+}
 /* «Excel» (Figma 13, plan 62). */
 .excel-card {
   display: flex;

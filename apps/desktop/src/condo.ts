@@ -6,7 +6,7 @@ import { TRADES, formatEuro } from '@bollette/core';
 import type { Cents } from '@bollette/core';
 import { legendHeader } from './apartments';
 import { CATEGORIES, categoryTile, figure, select, voci } from './bills';
-import { TRADE_ORDER } from './condo-data';
+import { GONE_SUPPLIER, TRADE_ORDER } from './condo-data';
 import type {
   CondoSupplier,
   CondoView,
@@ -474,6 +474,13 @@ function supplierRow(title: string, detail: string, icon: string): HTMLElement {
   return row;
 }
 
+/** A supplier no longer there: the tab is read again, so its row goes too. */
+const gone = (actions: CondoActions, write: Promise<ActionOutcome>): Promise<ActionOutcome> =>
+  write.then((outcome) => {
+    if (!outcome.ok && outcome.text === GONE_SUPPLIER) actions.refresh();
+    return outcome;
+  });
+
 /** A write of a row: its message (with «Annulla»), then the tab again; `undo` on a refusal. */
 function carry(write: Promise<ActionOutcome>, actions: CondoActions, undo?: () => void): void {
   void write.then(
@@ -491,11 +498,21 @@ function carry(write: Promise<ActionOutcome>, actions: CondoActions, undo?: () =
 
 function utilitiesGroup(view: CondoView, actions: CondoActions, writable: boolean): HTMLElement[] {
   const head = el('h3', '', 'Utenze (dalle bollette)');
+  const short =
+    view.utilitiesIncomplete === true
+      ? [
+          el(
+            'p',
+            'page-note',
+            'Alcuni dati dei fornitori non si leggono: qui può mancare un fornitore.',
+          ),
+        ]
+      : [];
   if (view.utilities.length === 0) {
-    return [head, el('p', 'muted', 'Ancora nessuna bolletta per questo appartamento.')];
+    return [head, ...short, el('p', 'muted', 'Ancora nessuna bolletta per questo appartamento.')];
   }
   const list = el('ul', 'list');
-  for (const u of view.utilities) {
+  for (const [index, u] of view.utilities.entries()) {
     const [word, icon] = CATEGORIES[u.category];
     const state =
       u.profile === undefined
@@ -517,10 +534,8 @@ function utilitiesGroup(view: CondoView, actions: CondoActions, writable: boolea
       box.checked = profile.autoRegister;
       box.disabled = !writable;
       const label = el('label', 'check-row');
-      label.title = AUTO_INFO;
       label.append(box, 'Registra da solo');
       box.setAttribute('aria-label', `Registra da solo: ${u.supplier} · ${word}`);
-      box.setAttribute('aria-description', AUTO_INFO);
       box.addEventListener('change', () => {
         box.disabled = true;
         const on = box.checked;
@@ -529,11 +544,12 @@ function utilitiesGroup(view: CondoView, actions: CondoActions, writable: boolea
           box.disabled = false;
         });
       });
-      row.append(label);
+      // R543: what it means in the «i» beside it.
+      row.append(withInfo(label, `forn-auto-info-${String(index)}`, [AUTO_INFO]));
     }
     list.append(row);
   }
-  return [head, list];
+  return [head, ...short, list];
 }
 
 function supplierPanel(
@@ -577,14 +593,17 @@ function supplierPanel(
     return [a.id, box] as const;
   });
   const servedError = el('p', 'field-error');
+  servedError.id = 'forn-appartamenti-errore';
   servedError.setAttribute('role', 'alert');
   served.append(servedError);
+  served.setAttribute('aria-describedby', servedError.id);
+  // The group takes the focus when it stops the save (`formPanel` goes to the first invalid).
+  served.tabIndex = -1;
   const readServed = (): string[] | null => {
     const ids = ticks.filter(([, box]) => box.checked).map(([id]) => id);
     servedError.textContent = ids.length === 0 ? 'Scegli almeno un appartamento.' : '';
-    const first = ticks[0]?.[1];
-    if (ids.length === 0) first?.setAttribute('aria-invalid', 'true');
-    else first?.removeAttribute('aria-invalid');
+    if (ids.length === 0) served.setAttribute('aria-invalid', 'true');
+    else served.removeAttribute('aria-invalid');
     return ids.length === 0 ? null : ids;
   };
   const notesInput = el('textarea');
@@ -601,15 +620,18 @@ function supplierPanel(
       const v = { trade: trade.read(), name: readName(), apartmentIds: readServed() };
       if (v.trade === null || v.name === null || v.apartmentIds === null) return;
       const more = { phone: phone.read(), email: email.read(), notes: notesInput.value.trim() };
-      return actions.saveSupplier({
-        ...(row === undefined ? {} : { id: row.id }),
-        trade: v.trade,
-        name: v.name,
-        ...(more.phone === undefined ? {} : { phone: more.phone }),
-        ...(more.email === undefined ? {} : { email: more.email }),
-        ...(more.notes === '' ? {} : { notes: more.notes }),
-        apartmentIds: v.apartmentIds,
-      });
+      return gone(
+        actions,
+        actions.saveSupplier({
+          ...(row === undefined ? {} : { id: row.id }),
+          trade: v.trade,
+          name: v.name,
+          ...(more.phone === undefined ? {} : { phone: more.phone }),
+          ...(more.email === undefined ? {} : { email: more.email }),
+          ...(more.notes === '' ? {} : { notes: more.notes }),
+          apartmentIds: v.apartmentIds,
+        }),
+      );
     },
     actions: { toast: actions.toast, reload: actions.refresh },
     onClose,
@@ -670,7 +692,7 @@ function suppliersSection(
           rowMenu(title, [
             ['Modifica', (opener) => open(s, opener)],
             // R82: a logical removal asks nothing; «Annulla» in its message and in Cronologia.
-            ['Togli', () => carry(actions.removeSupplier(s.id), actions)],
+            ['Togli', () => carry(gone(actions, actions.removeSupplier(s.id)), actions)],
           ]),
         );
       }

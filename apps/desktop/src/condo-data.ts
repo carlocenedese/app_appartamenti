@@ -24,8 +24,6 @@ import {
   loadCondo,
   loadContacts,
   ownerShareOf,
-  readJournal,
-  recordPath,
   removeContact,
   saveCondoDocument,
   saveCondoInstalment,
@@ -90,6 +88,8 @@ export interface CondoView {
   differenceTo: NonNullable<Apartment['condoDifferenceTo']>;
   /** R565: «Fornitori» at the bottom of the tab. */
   utilities: CondoUtility[];
+  /** Some bill or supplier profile could not be read: «Utenze» may miss a row. */
+  utilitiesIncomplete?: true;
   suppliers: CondoSupplier[];
   /** The live apartments, for «Appartamenti serviti». */
   apartments: { id: string; name: string }[];
@@ -199,6 +199,10 @@ export async function loadCondoPage(
         ];
       });
     const range = esercizio === undefined ? undefined : rangeOf(apartment, esercizio);
+    const bills = await loadAll(store, 'bill', BillSchema, { tolerant: true });
+    const profiles = await loadAll(store, 'supplierProfile', SupplierProfileSchema, {
+      tolerant: true,
+    });
     const difference = read.differences.find((d) => d.esercizio === esercizio);
     const ids = new Set(instalments.filter((i) => i.esercizio === esercizio).map((i) => i.id));
     return {
@@ -235,24 +239,26 @@ export async function loadCondoPage(
         recoveryAbove: read.warnings.some((w) => ids.has(w.instalmentId)),
         canAddRate: apartment.condominioStart?.day === 1,
         differenceTo: apartment.condoDifferenceTo ?? 'tenants',
-        utilities: suppliersOfApartment(
-          (await loadAll(store, 'bill', BillSchema)).records,
-          (await loadAll(store, 'supplierProfile', SupplierProfileSchema)).records,
-          apartmentId,
-        ).map(({ supplier, category, lastBill, profile }) => ({
-          supplier,
-          category,
-          ...(lastBill === undefined ? {} : { lastBill: lastBill as ISODate }),
-          ...(profile === undefined
-            ? {}
-            : {
-                profile: {
-                  id: profile.id,
-                  status: profile.status,
-                  autoRegister: profile.autoRegister,
-                },
-              }),
-        })),
+        // A file of these that cannot be read leaves only «Utenze» short, and it says so.
+        ...(bills.missing.length + profiles.missing.length > 0
+          ? { utilitiesIncomplete: true }
+          : {}),
+        utilities: suppliersOfApartment(bills.records, profiles.records, apartmentId).map(
+          ({ supplier, category, lastBill, profile }) => ({
+            supplier,
+            category,
+            ...(lastBill === undefined ? {} : { lastBill: lastBill as ISODate }),
+            ...(profile === undefined
+              ? {}
+              : {
+                  profile: {
+                    id: profile.id,
+                    status: profile.status,
+                    autoRegister: profile.autoRegister,
+                  },
+                }),
+          }),
+        ),
         suppliers: hired.contacts
           .map((c) => ({
             id: c.id,
@@ -456,21 +462,16 @@ export const setAutoRegister = (
       : `Per ${profile.supplier} Robin chiede sempre conferma.`;
     if (profile.autoRegister === on) return { ok: true, text };
     try {
-      const after = await setProfileAutoRegister(io.store, profile, on, io.profileId, io.clock);
-      const path = recordPath('supplierProfile', profileId);
-      const operation = (await readJournal(io.store)).operations.find(
-        (o) =>
-          o.kind === 'profile.auto-register' &&
-          o.changes.some((c) => c.path === path && (c.after as { rev?: number }).rev === after.rev),
-      );
-      return { ok: true, text, ...(operation === undefined ? {} : { undo: [operation.id] }) };
+      const set = await setProfileAutoRegister(io.store, profile, on, io.profileId, io.clock);
+      return { ok: true, text, ...undoOf(set) };
     } catch (error) {
       if (error instanceof StaleWriteError) return { ok: false, text: CHANGED };
       throw error;
     }
   });
 
-const GONE_SUPPLIER = 'Questo fornitore non c’è più: ricarica la pagina.';
+/** R565: the view reads the tab again on this one (`refresh`), so it asks nothing more. */
+export const GONE_SUPPLIER = 'Questo fornitore non c’è più.';
 const CHANGED = 'Nel frattempo è cambiato: ricarica la pagina e riprova.';
 
 export interface SupplierInput {

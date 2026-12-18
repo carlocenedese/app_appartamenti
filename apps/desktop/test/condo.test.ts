@@ -14,6 +14,7 @@ import type { CondoActions } from '../src/condo';
 import {
   addCondoDocument,
   addCondoRate,
+  GONE_SUPPLIER,
   loadCondoPage,
   removeSupplier,
   saveSupplier,
@@ -426,6 +427,16 @@ describe('the suppliers of the tab (R565)', () => {
     expect(v.apartments.map((a) => a.id)).toEqual(['demo-1', 'demo-2', 'demo-3']);
   });
 
+  it('a supplier profile that cannot be read leaves only «Utenze» short', async () => {
+    const { io, view } = await trial();
+    await io.store.writeJsonAtomic(recordPath('supplierProfile', 'rotto'), { id: 'rotto' });
+    const v = await view();
+    expect(v.utilitiesIncomplete).toBe(true);
+    expect(v.rates).toHaveLength(3);
+    expect(v.administrators.map((a) => a.name)).toEqual(['Studio Ferri']);
+    expect(v.document).toBeDefined();
+  });
+
   it('«Registra da solo» writes one operation, undone from the message', async () => {
     const { io, view } = await trial();
     const on = await setAutoRegister(io, 'prof-gas', true);
@@ -440,6 +451,27 @@ describe('the suppliers of the tab (R565)', () => {
     expect(await undoAutomatic(io.store, op?.id ?? '', io)).toBe('undone-change');
     await view();
     expect((await setAutoRegister(io, 'no', true)).text).toContain('non c’è più');
+  });
+
+  it('undoes from Cronologia a supplier added, and one edited', async () => {
+    const { io, view } = await trial();
+    await saveSupplier(io, { trade: 'pulizie', name: 'Pulizie Prova', apartmentIds: [FLAT] });
+    const [added] = await recentOperations(io.store);
+    expect(await undoAutomatic(io.store, added?.id ?? '', io)).toBe('undone-new');
+    expect((await view()).suppliers.map((s) => s.id)).toEqual(['forn-1']);
+    await saveSupplier(io, {
+      id: 'forn-1',
+      trade: 'idraulico',
+      name: 'Idraulico Nuovo',
+      phone: '333 000 0009',
+      apartmentIds: [FLAT],
+    });
+    const [edited] = await recentOperations(io.store);
+    expect(edited?.undoable).toBe(true);
+    expect(await undoAutomatic(io.store, edited?.id ?? '', io)).toBe('undone-change');
+    expect((await view()).suppliers).toMatchObject([
+      { id: 'forn-1', name: 'Idraulico Prova', phone: '333 000 0000' },
+    ]);
   });
 
   it('adds, edits (keeping what the form does not show), removes and undoes a supplier', async () => {
@@ -578,8 +610,15 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     expect(boxes.map((b) => b.checked)).toEqual([true, false]);
     expect(boxes[0]?.closest('label')?.textContent).toContain('Registra da solo');
     expect(boxes[1]?.getAttribute('aria-label')).toBe('Registra da solo: Gasnova · Gas');
-    expect(boxes[0]?.closest('label')?.title).toBe(
+    // R543: what it means is in the «i» beside it.
+    expect(infoText(section(), 'Informazioni su Registra da solo')).toBe(
       'Vale per questo fornitore in tutti gli appartamenti. Spento: Robin chiede sempre conferma.',
+    );
+    expect(boxes[0]?.closest('label')?.title).toBe('');
+    expect(section().textContent).not.toContain('Alcuni dati dei fornitori non si leggono');
+    show({ ...demo(), utilitiesIncomplete: true });
+    expect(section().textContent).toContain(
+      'Alcuni dati dei fornitori non si leggono: qui può mancare un fornitore.',
     );
   });
 
@@ -639,6 +678,11 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     submit();
     expect(a.saveSupplier).not.toHaveBeenCalled();
     expect(form?.textContent).toContain('Scegli almeno un appartamento.');
+    const group = section().querySelector('fieldset');
+    expect(group?.getAttribute('aria-invalid')).toBe('true');
+    const said = document.getElementById(group?.getAttribute('aria-describedby') ?? '');
+    expect(said?.textContent).toBe('Scegli almeno un appartamento.');
+    expect(document.activeElement).toBe(group);
     ticks[1]?.click();
     type('forn-note', 'Chiamare la mattina.');
     submit();
@@ -682,6 +726,27 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     item('Togli')?.click();
     expect(b.removeSupplier).toHaveBeenCalledWith('forn-1');
     await vi.waitFor(() => expect(b.toast).toHaveBeenCalledWith('tolto', ['op-2']));
+    expect(b.refresh).toHaveBeenCalled();
+  });
+
+  it('a supplier gone meanwhile: the tab is read again, for «Togli» and «Modifica»', async () => {
+    const a = show(demo());
+    const gone = { ok: false, text: GONE_SUPPLIER } as const;
+    a.removeSupplier.mockResolvedValue(gone);
+    a.saveSupplier.mockResolvedValue(gone);
+    const item = (label: string) =>
+      [...section().querySelectorAll<HTMLButtonElement>('.row-menu-item')].find(
+        (b) => b.textContent === label,
+      );
+    section().querySelector<HTMLButtonElement>('.row-menu-button')?.click();
+    item('Togli')?.click();
+    await vi.waitFor(() => expect(a.toast).toHaveBeenCalledWith(GONE_SUPPLIER, undefined));
+    expect(a.refresh).toHaveBeenCalledTimes(1);
+    expect(GONE_SUPPLIER).not.toContain('ricarica');
+    section().querySelector<HTMLButtonElement>('.row-menu-button')?.click();
+    item('Modifica')?.click();
+    submit();
+    await vi.waitFor(() => expect(a.refresh).toHaveBeenCalledTimes(2));
   });
 
   it('after a write of its own the keyboard goes back to its title', () => {

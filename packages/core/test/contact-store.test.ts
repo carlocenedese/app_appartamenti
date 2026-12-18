@@ -262,9 +262,12 @@ describe('trade and removeContact (R565)', () => {
     await save(store, plumber, 'd');
     const path = recordPath('contact', 'ctc-9');
     store.putRaw(path, (store.getRaw(path) ?? '').replace('Prova', 'Altro'));
+    const before = await snapshot(store);
     expect(await removeContact(store, 'ctc-9', 'p1', clock, ids('s'))).toEqual({
       status: 'refused',
       reason: 'inconsistent-store',
     });
+    // Nothing written: the contact stays, and no operation.
+    expect(await snapshot(store)).toEqual(before);
   });
 });

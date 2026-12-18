@@ -785,12 +785,17 @@ describe('confirmProfile and setProfileAutoRegister', () => {
     const store = new MemoryStore();
     const clock = tickingClock();
     const p = await storedProfile(store, { status: 'confermato' });
-    const always = await setProfileAutoRegister(store, p, false, 'user1', clock);
+    const set = await setProfileAutoRegister(store, p, false, 'user1', clock);
+    const always = set.profile;
     expect(always).toMatchObject({ autoRegister: false, rev: 2 });
-    expect(await setProfileAutoRegister(store, always, false, 'user1', clock)).toBe(always);
+    expect(await setProfileAutoRegister(store, always, false, 'user1', clock)).toEqual({
+      profile: always,
+    });
     const back = await setProfileAutoRegister(store, always, true, 'user1', clock);
-    expect(back).toMatchObject({ autoRegister: true, rev: 3 });
+    expect(back.profile).toMatchObject({ autoRegister: true, rev: 3 });
     const { operations, problems } = await readJournal(store);
+    // R565: the id of the operation, for «Annulla».
+    expect([set.operationId, back.operationId]).toEqual(operations.map((o) => o.id));
     expect(problems).toEqual([]);
     expect(operations.map((o) => o.kind)).toEqual([
       'profile.auto-register',
