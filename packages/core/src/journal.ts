@@ -17,7 +17,6 @@ import { isoDate } from './period';
 import { TimestampSchema, WorkspaceSchema, recordSchemas } from './model';
 import {
   DEFAULT_CONFLICT_RULES,
-  compareText,
   conflictProblem,
   isSafePath,
   dropsKeys,
@@ -25,6 +24,7 @@ import {
   noteForkedPaths,
 } from './store/load';
 import type { ConflictNameRule } from './store/load';
+import { compareText } from './text';
 import { StaleWriteError, currentRev, recordPath, writeRecord } from './store/records';
 import {
   DATA_DIR,

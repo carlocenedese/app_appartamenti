@@ -3,7 +3,7 @@
  * missing choice is «Chiaro», «Come il computer» follows `prefers-color-scheme`. The themes differ
  * only in the values of the tokens, selected by `data-theme` on the root element.
  */
-import { loadMachineSettings, updateMachineSettings } from './machine-settings';
+import { updateMachineSettings } from './machine-settings';
 import type { MachineSettings, SettingsBackend } from './machine-settings';
 import { el } from './view-util';
 
@@ -43,11 +43,6 @@ export function watchTheme(root: HTMLElement, media: DarkSchemeQuery): ThemeWatc
       media.removeEventListener('change', apply);
     },
   };
-}
-
-/** The saved choice; «Chiaro» when there is none or the settings do not read. */
-export async function loadTheme(settings: SettingsBackend): Promise<ThemeChoice> {
-  return (await loadMachineSettings(settings)).theme ?? 'light';
 }
 
 const CHOICES: readonly (readonly [ThemeChoice, string])[] = [

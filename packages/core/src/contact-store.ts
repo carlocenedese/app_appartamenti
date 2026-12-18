@@ -108,12 +108,3 @@ export async function loadContacts(
     .sort((a, b) => compareText(a.id, b.id));
   return { status: 'ok', contacts };
 }
-
-/** The live contacts linked to any of `apartmentIds` (plan 14, R252: they block an undo), sorted. */
-export async function contactsUsing(store: Store, apartmentIds: string[]): Promise<string[]> {
-  if (apartmentIds.length === 0) return [];
-  return (await loadAll(store, 'contact', ContactSchema)).records
-    .filter((c) => c.apartmentIds.some((id) => apartmentIds.includes(id)))
-    .map((c) => c.id)
-    .sort(compareText);
-}

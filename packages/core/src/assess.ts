@@ -5,7 +5,8 @@
 import type { ZodType } from 'zod';
 import { JOURNAL_DIR, checkConsistency, readJournal } from './journal';
 import { WorkspaceSchema, recordSchemas } from './model';
-import { DEFAULT_CONFLICT_RULES, compareText, loadAll } from './store/load';
+import { DEFAULT_CONFLICT_RULES, loadAll } from './store/load';
+import { compareText } from './text';
 import type { ConflictNameRule } from './store/load';
 import { MalformedJsonError, WORKSPACE_PATH, isFileAccessError } from './store/store';
 import type { Problem, Store } from './store/store';

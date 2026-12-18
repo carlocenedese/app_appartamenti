@@ -3,7 +3,7 @@
  * caller gives (`2026-11-10T20:15:30.123Z`, see `TimestampSchema`). Plain string work, no dates.
  * Internal, not exported from `index.ts`.
  */
-import { compareText } from './store/load';
+import { compareText } from './text';
 
 /** The timestamp without its closing `Z`, split into the part up to the seconds and the fraction. */
 function splitTimestamp(at: string): [whole: string, fraction: string] {
