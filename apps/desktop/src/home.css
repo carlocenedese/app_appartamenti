@@ -257,6 +257,11 @@
   font-size: 14px;
   font-weight: var(--peso-forte);
 }
+/* R572: the image of the apartment, the size of the initial it replaces. */
+.card-avatar {
+  width: 32px;
+  height: 32px;
+}
 .card-name {
   flex: 1;
   min-width: 0;
