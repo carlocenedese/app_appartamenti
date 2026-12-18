@@ -1,9 +1,9 @@
 /**
  * «Notifiche» (plan 31, asked by user1 on 30 November 2026; not drawn in Figma yet): what Robin
- * did by itself and the latest changes of the group, from the journal, by day; «Seleziona» undoes
- * the chosen rows together (17 Dec 2026): a bill
- * registered by itself (its PDF goes back to Da_smistare) and on what a person wrote in
- * «Scadenze e pagamenti» (plan 44), «Saldo tra conti» (plan 46) or confirmed in «Da rivedere»
+ * did by itself and the latest changes of the group, from the journal, by day, filtered by
+ * apartment and by who (R560). The «⋯» of a row undoes it, or selects it to undo several together
+ * after a check of what they need (R560): a bill registered by itself (its PDF goes back to
+ * Da_smistare) and what a person wrote in «Scadenze e pagamenti» (plan 44), «Saldo tra conti» (plan 46) or confirmed in «Da rivedere»
  * (a transfer, plan 47; an outgoing, plan 48). The updates of the app are in Impostazioni alone
  * (16 Dec 2026).
  * A view and its data: the journal lines are the core's Italian summaries, never command-line
@@ -51,6 +51,7 @@ import type { TauriStore } from './tauri-store';
 import type { Toast, ToastAction } from './toast';
 import { withInfo } from './info-tip';
 import { el } from './view-util';
+import { rowMenu } from './row-menu';
 
 /** The kinds of the operations of what the core registered by itself. */
 const AUTO = new Set(['bill.register-auto', 'instalment.register-auto']);
@@ -1045,6 +1046,17 @@ export interface NotificationsInput {
   onMore?: () => void;
   /** Review I3: the address of «Conguaglio» of an apartment on a period, for a closed one. */
   conguaglioHref?: (apartmentId: string, label: string) => string;
+  /** R560: the filter the operations were read with; `NO_FILTER` when absent. */
+  filter?: LogFilter;
+  /** Reads the page again with another filter; absent: no filters drawn. */
+  onFilter?: (filter: LogFilter) => void;
+  /** The apartments of the group and its people, for the filters. */
+  choices?: {
+    apartments: readonly { id: string; name: string }[];
+    people: readonly { id: string; name: string }[];
+  };
+  /** What an undo of the chosen ones would run into (`selectionConflicts`); absent: no check. */
+  onCheck?: (ids: string[]) => Promise<SelectionConflict[]>;
 }
 
 const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number}`>, string> = {
@@ -1272,8 +1284,87 @@ export const screenDates = (text: string): string =>
  * «Carico il registro…» (an undo, «Mostra altre»), so its old drawing is gone by then.
  */
 const dayOpen = new Map<string, boolean>();
-/** The undo of the chosen rows under way: the page is drawn again after each, its «Seleziona» off. */
+/** An undo under way: the page is drawn again after it, its «⋯» off until it ends. */
 let undoing: Promise<unknown> | undefined;
+
+/** «X», «Y» e «Z». */
+const quoted = (texts: readonly string[]): string => {
+  const all = texts.map((t) => `«${screenDates(t)}»`);
+  return all.length < 2 ? (all[0] ?? '') : `${all.slice(0, -1).join(', ')} e ${String(all.at(-1))}`;
+};
+
+/**
+ * R560: the filters of the history, below its title. A group of more than three choices besides
+ * «Tutti» is a list to choose from, the others pills as the states of «Scadenze e pagamenti».
+ */
+function logFilters(
+  filter: LogFilter,
+  onFilter: (filter: LogFilter) => void,
+  choices: NonNullable<NotificationsInput['choices']>,
+): HTMLElement {
+  const bar = el('div', 'log-filters');
+  const group = (
+    key: 'apartment' | 'who',
+    name: string,
+    options: readonly (readonly [string, string])[],
+    many: boolean,
+  ): void => {
+    const box = el('div', 'log-filter');
+    const label = el('span', 'muted', name);
+    box.append(label);
+    if (many) {
+      const choice = el('select', 'field-input select-small');
+      choice.setAttribute('aria-label', name);
+      for (const [value, text] of options) {
+        const option = el('option', '', text);
+        option.value = value;
+        choice.append(option);
+      }
+      choice.value = filter[key];
+      choice.addEventListener('change', () => onFilter({ ...filter, [key]: choice.value }));
+      box.append(choice);
+    } else {
+      box.setAttribute('role', 'group');
+      label.id = `log-filter-${key}`;
+      box.setAttribute('aria-labelledby', label.id);
+      for (const [value, text] of options) {
+        const chip = el('button', 'chip-toggle', text);
+        chip.type = 'button';
+        chip.setAttribute('aria-pressed', String(filter[key] === value));
+        chip.addEventListener('click', () => onFilter({ ...filter, [key]: value }));
+        box.append(chip);
+      }
+    }
+    bar.append(box);
+  };
+  const named = (list: readonly { id: string; name: string }[]) =>
+    list.map((item) => [item.id, item.name] as const);
+  group(
+    'apartment',
+    'Appartamento',
+    [['', 'Tutti'], ...named(choices.apartments), ['-', 'Senza appartamento']],
+    choices.apartments.length > 3,
+  );
+  group(
+    'who',
+    'Chi',
+    [['', 'Tutti'], ['auto', 'Automatico'], ...named(choices.people)],
+    1 + choices.people.length > 3,
+  );
+  const box = el('div', 'log-filter');
+  const order = el(
+    'button',
+    'btn btn-small btn-secondary log-order',
+    filter.order === 'new' ? 'Più recenti prima' : 'Più vecchie prima',
+  );
+  order.type = 'button';
+  order.addEventListener('click', () =>
+    onFilter({ ...filter, order: filter.order === 'new' ? 'old' : 'new' }),
+  );
+  box.append(el('span', 'muted', 'Ordine'), order);
+  bar.append(box);
+  return bar;
+}
 
 export function renderNotifications(outlet: HTMLElement, input: NotificationsInput): void {
   const head = el('header', 'page-head');
@@ -1293,15 +1384,28 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
   const top = el('div', 'log-head');
   top.append(title);
   section.append(top);
-  // One «Seleziona» for the whole history, as in Foto and Mail of the Mac (17 Dec 2026): the
-  // rows that can be undone get a box, and the chosen ones are undone together.
+  const filter = input.filter ?? NO_FILTER;
+  // R560: each row that can be undone has its «⋯» (Annulla, Seleziona); «Seleziona» shows a box
+  // on each of them, and the chosen ones are undone together.
   const chosen = new Set<string>();
-  const select = el('button', 'btn-link log-action log-select', 'Seleziona');
+  // The time and the words of each one that can be chosen, also of those added from a conflict
+  // that are not shown (filtered out, or further down).
+  const known = new Map<string, { at: string; summary: string }>(
+    input.operations.map((o) => [o.id, o]),
+  );
+  const boxes = new Map<string, HTMLInputElement>();
   const undoChosen = el('button', 'btn-link log-action log-undo', 'Annulla le modifiche');
   const done = el('button', 'btn-link log-action log-done', 'Fine');
-  for (const b of [select, undoChosen, done]) b.type = 'button';
+  for (const b of [undoChosen, done]) b.type = 'button';
   const problem = el('p', 'field-error log-problem');
   problem.setAttribute('role', 'alert');
+  const warnings = el('div', 'log-conflicts');
+  warnings.setAttribute('role', 'status');
+  let conflicts: readonly SelectionConflict[] = [];
+  let checking = false;
+  let running = false;
+  // The check asked last: an older answer is not shown.
+  let asked = 0;
   const count = (): void => {
     const n = chosen.size;
     undoChosen.textContent =
@@ -1310,42 +1414,110 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         : n === 1
           ? 'Annulla 1 modifica'
           : `Annulla ${String(n)} modifiche`;
-    undoChosen.disabled = n === 0;
+    undoChosen.disabled = n === 0 || checking || conflicts.length > 0 || running;
+  };
+  const menus = (): HTMLButtonElement[] => [
+    ...section.querySelectorAll<HTMLButtonElement>('.row-menu-button'),
+  ];
+  const busy = (on: boolean): void => {
+    running = on;
+    for (const menu of menus()) menu.disabled = on;
+    count();
+  };
+  const drawConflicts = (): void => {
+    warnings.replaceChildren(
+      ...conflicts.map((conflict) => {
+        const line = el('p', 'log-conflict');
+        const name = quoted([known.get(conflict.id)?.summary ?? '']);
+        if (conflict.refused === true) {
+          line.append(`${name} non si può annullare ora.`);
+          return line;
+        }
+        const { needs } = conflict;
+        line.append(
+          `${name} si annulla solo insieme a ${quoted(needs.map((need) => need.summary))}, ${
+            needs.length === 1 ? 'fatta' : 'fatte'
+          } dopo.`,
+        );
+        if (needs.every((need) => need.offer)) {
+          const add = el('button', 'btn-link log-add', 'Aggiungi alla selezione');
+          add.type = 'button';
+          add.addEventListener('click', () => {
+            for (const need of needs) {
+              chosen.add(need.id);
+              if (!known.has(need.id)) known.set(need.id, need);
+              const box = boxes.get(need.id);
+              if (box !== undefined) box.checked = true;
+            }
+            // The button goes with its line: the keyboard goes on from «Fine».
+            done.focus();
+            changed();
+          });
+          line.append(' ', add);
+        }
+        return line;
+      }),
+    );
+  };
+  const changed = (): void => {
+    problem.textContent = '';
+    const { onCheck } = input;
+    asked += 1;
+    if (onCheck === undefined || chosen.size === 0) {
+      checking = false;
+      conflicts = [];
+      drawConflicts();
+      count();
+      return;
+    }
+    const mine = asked;
+    checking = true;
+    count();
+    const answer = (found: readonly SelectionConflict[]): void => {
+      if (mine !== asked) return;
+      checking = false;
+      conflicts = found;
+      drawConflicts();
+      count();
+    };
+    // A check that fails stops nothing: the undo itself still refuses.
+    onCheck([...chosen]).then(answer, () => answer([]));
   };
   const selecting = (on: boolean): void => {
     section.classList.toggle('is-selecting', on);
-    select.hidden = on;
     undoChosen.hidden = !on;
     done.hidden = !on;
+    for (const menu of section.querySelectorAll<HTMLElement>('.row-menu')) menu.hidden = on;
     if (!on) {
       chosen.clear();
-      for (const box of section.querySelectorAll<HTMLInputElement>('.log-check')) {
-        box.checked = false;
-      }
-      problem.textContent = '';
+      for (const box of boxes.values()) box.checked = false;
+      changed();
     }
     count();
   };
-  select.addEventListener('click', () => {
-    selecting(true);
-    // «Seleziona» is gone: the keyboard goes on from the first box.
-    (section.querySelector<HTMLElement>('.log-check:not(.is-locked)') ?? done).focus();
-  });
   done.addEventListener('click', () => {
     selecting(false);
-    select.focus();
+    menus()[0]?.focus();
   });
-  undoChosen.addEventListener('click', () => {
-    // As they are shown, newest first; `undoAll` takes them oldest first.
-    const ids = input.operations.filter((o) => chosen.has(o.id)).map((o) => o.id);
-    undoChosen.disabled = true;
+  const undo = (picked: readonly string[], back: () => HTMLElement | undefined): void => {
+    // Newest first by time, then id, whatever the order shown; `undoAll` takes them oldest first.
+    const at = (id: string): string => known.get(id)?.at ?? '';
+    const ids = [...picked].sort((a, b) =>
+      at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : a < b ? -1 : a > b ? 1 : 0,
+    );
+    busy(true);
     problem.textContent = '';
     let undone = 0;
     const run = undoAll(
       (id) => input.onUndo(id).then((r) => ((undone += undoWrote(r) ? 1 : 0), r)),
-      [...ids].reverse(),
+      ids,
     );
     undoing = run;
+    const refused = (text: string): void => {
+      busy(false);
+      back()?.focus();
+      problem.textContent = text;
+    };
     run
       .then(
         ({ text, wrote }) => {
@@ -1356,9 +1528,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
             );
             return;
           }
-          undoChosen.disabled = false;
-          undoChosen.focus();
-          problem.textContent = text;
+          refused(text);
         },
         () => {
           const again = 'Non è stato possibile annullare. Riprova tra poco.';
@@ -1367,18 +1537,32 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
             input.toast(`Annullato in parte. ${again}`);
             return;
           }
-          undoChosen.disabled = false;
-          undoChosen.focus();
-          problem.textContent = again;
+          refused(again);
         },
       )
       .finally(() => {
         if (undoing === run) undoing = undefined;
       });
-  });
+  };
+  undoChosen.addEventListener('click', () => undo([...chosen], () => undoChosen));
+  const { onFilter } = input;
+  const filters =
+    onFilter === undefined
+      ? undefined
+      : logFilters(filter, onFilter, input.choices ?? { apartments: [], people: [] });
   if (input.operations.length === 0) {
-    section.append(el('p', 'muted', 'Ancora nessuna modifica.'));
+    if (filters !== undefined) section.append(filters);
+    section.append(
+      el(
+        'p',
+        'muted',
+        filter.apartment === '' && filter.who === ''
+          ? 'Ancora nessuna modifica.'
+          : 'Nessuna modifica con questi filtri.',
+      ),
+    );
   } else {
+    if (filters !== undefined) section.append(filters);
     // Review I3: the line of each closed period whose «Annulla» is off, once.
     const seen = new Set<string>();
     for (const op of input.operations) {
@@ -1396,8 +1580,8 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         ),
       );
     }
-    // By day of the computer, in the order of the operations, which come newest first (17 Dec
-    // 2026); the weekday in lower case, capitalised by the style sheet.
+    // By day of the computer, in the order of the operations (17 Dec 2026); the weekday in lower
+    // case, capitalised by the style sheet.
     const days = new Map<string, HTMLUListElement>();
     for (const op of input.operations) {
       const day = localTime(op.at).slice(0, 10);
@@ -1436,6 +1620,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         ),
       );
       row.append(body);
+      let menu: HTMLElement | undefined;
       if (op.undoable) {
         const box = el('input', 'log-check');
         box.type = 'checkbox';
@@ -1444,9 +1629,24 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
           box.addEventListener('click', () => {
             if (box.checked) chosen.add(op.id);
             else chosen.delete(op.id);
-            count();
+            changed();
           });
+          boxes.set(op.id, box);
           row.prepend(box);
+          menu = rowMenu(screenDates(op.summary), [
+            ['Annulla', (button) => undo([op.id], () => button)],
+            [
+              'Seleziona',
+              () => {
+                selecting(true);
+                chosen.add(op.id);
+                box.checked = true;
+                // The «⋯» is hidden now: the keyboard goes on from the box of its row.
+                box.focus();
+                changed();
+              },
+            ],
+          ]);
         } else {
           // Held by a closed period: reachable and described by its line, never ticked.
           const off = lockedButton(box, op.locked.label, op.locked.apartmentId);
@@ -1495,6 +1695,8 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         box.append(choice, change);
         row.append(box);
       }
+      // At the right end of the row.
+      if (menu !== undefined) row.append(menu);
       list.append(row);
     }
     for (const box of section.querySelectorAll('details.log-day')) {
@@ -1504,18 +1706,16 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
     }
     if (input.operations.some((o) => o.undoable)) {
       const actions = el('span', 'log-actions');
-      actions.append(select, undoChosen, done);
+      actions.append(undoChosen, done);
       top.append(actions);
-      top.after(problem);
+      top.after(problem, warnings);
       selecting(false);
-      // Drawn again while the chosen ones are being undone: not a second undo at the same time.
-      const running = undoing;
-      if (running !== undefined) {
-        select.disabled = true;
-        const again = (): void => {
-          select.disabled = false;
-        };
-        running.then(again, again);
+      // Drawn again while an undo is under way: not a second one at the same time.
+      const pending = undoing;
+      if (pending !== undefined) {
+        busy(true);
+        const again = (): void => busy(false);
+        pending.then(again, again);
       }
     }
     const { onMore } = input;

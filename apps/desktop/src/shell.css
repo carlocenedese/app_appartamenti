@@ -611,8 +611,30 @@ body:has(.shell) {
   opacity: 0.5;
   cursor: default;
 }
-.log-problem:empty {
+.log-problem:empty,
+.log-conflicts:empty {
   display: none;
+}
+/* R560: what the chosen ones need first, under the title. */
+.log-conflicts p {
+  margin: 0;
+  color: var(--testo-secondario);
+}
+/* R560: Appartamento, Chi and Ordine, below the title. */
+.log-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-12) var(--spazio-24);
+}
+.log-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-8);
+}
+.log-filter > .muted {
+  font-size: var(--tipo-piccolo);
 }
 .log-check {
   flex: none;
