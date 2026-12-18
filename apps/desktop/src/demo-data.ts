@@ -1178,6 +1178,37 @@ export function demoCondo(apartmentId: string): CondoData {
       recoveryAbove: false,
       canAddRate: true,
       differenceTo: 'tenants',
+      // R565: invented suppliers.
+      utilities: [
+        {
+          supplier: 'Elettra Energia',
+          category: 'elettricita',
+          lastBill: '2026-11-12',
+          profile: { id: 'prof-luce', status: 'confermato', autoRegister: true },
+        },
+        {
+          supplier: 'Gasnova',
+          category: 'gas',
+          lastBill: '2026-10-20',
+          profile: { id: 'prof-gas', status: 'bozza', autoRegister: false },
+        },
+        { supplier: 'Acque Chiare', category: 'acqua' },
+      ],
+      suppliers: [
+        {
+          id: 'forn-1',
+          trade: 'idraulico',
+          name: 'Idraulico Prova',
+          phone: '333 000 0000',
+          email: 'idraulico@example.com',
+          apartmentIds: [apartmentId, 'demo-2'],
+          others: ['Appartamento due'],
+        },
+      ],
+      apartments: [
+        { id: apartmentId, name: 'Appartamento uno' },
+        { id: 'demo-2', name: 'Appartamento due' },
+      ],
     } as unknown as CondoView,
   };
 }

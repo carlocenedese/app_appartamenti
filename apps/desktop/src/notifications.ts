@@ -128,6 +128,8 @@ const STATEMENT_DIR = recordPath('statement', 'x').slice(0, -'x.json'.length);
 const TAKEOVER = 'tenancy.takeover';
 /** Documents and instalments of the condominium typed in its tab (plan 60). */
 const CONDO = ['condo.document', 'condo.instalment'];
+/** R565: the suppliers of «Condominio · Fornitori» and their «Registra da solo». */
+const SUPPLIERS = ['contact.save', 'contact.remove', 'profile.auto-register'];
 /** What a person took away (plan 63). */
 const REMOVED = [
   'payable.remove',
@@ -205,6 +207,7 @@ const BY_HAND = new Set([
   PAST_IMPORT,
   ...REMOVED,
   ...PAYMENTS,
+  ...SUPPLIERS,
 ]);
 
 /**
@@ -295,10 +298,12 @@ const ICON_OF_KIND: ReadonlyMap<string, string> = new Map([
   ['income.reconcile', 'icon-transfers'],
   ['outgoing.reconcile', 'icon-transfers'],
   ['period.change', 'icon-apartments'],
+  // R565: the icon of the kind of bill of the supplier.
+  ['profile.auto-register', 'bill-other'],
 ]);
 const ICON_OF_PREFIX: ReadonlyMap<string, string> = new Map([
   ...['bill', 'instalment'].map((p) => [p, 'bill-other'] as const),
-  ['condo', 'bill-condominium'],
+  ...['condo', 'contact'].map((p) => [p, 'bill-condominium'] as const),
   ...['payment', 'rent', 'income', 'outgoing', 'deposit', 'payable', 'recovery'].map(
     (p) => [p, 'icon-deadlines'] as const,
   ),

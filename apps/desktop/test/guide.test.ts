@@ -99,7 +99,7 @@ describe('the pages of docs/wiki, as the app shows them', () => {
       'Aggiornamenti',
       'Voci correlate',
     ]);
-    expect([...faq.matchAll(/^### /gm)]).toHaveLength(30);
+    expect([...faq.matchAll(/^### /gm)]).toHaveLength(31);
     expect(faq).toMatch(/^# Domande frequenti\n\n## Bollette\n/);
     for (const page of all) {
       expect(page.title, page.slug).not.toBe('');

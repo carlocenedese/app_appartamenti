@@ -2,11 +2,19 @@
  * «Condominio» of an apartment (Figma 11, plan 60). A view: the figures are the core's, the last
  * row of the table adds up the rows above it.
  */
-import { formatEuro } from '@bollette/core';
+import { TRADES, formatEuro } from '@bollette/core';
 import type { Cents } from '@bollette/core';
 import { legendHeader } from './apartments';
-import { categoryTile, figure, select, voci } from './bills';
-import type { CondoView, NewCondoDocument, NewCondoRate } from './condo-data';
+import { CATEGORIES, categoryTile, figure, select, voci } from './bills';
+import { TRADE_ORDER } from './condo-data';
+import type {
+  CondoSupplier,
+  CondoView,
+  NewCondoDocument,
+  NewCondoRate,
+  SupplierInput,
+  Trade,
+} from './condo-data';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { amountField, dateField, fieldOf, formPanel, selectField, textInput } from './payables';
@@ -16,14 +24,21 @@ import type { ActionOutcome } from './settlement-data';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import { withInfo } from './info-tip';
+import { AGAIN } from './payables-data';
+import { rowMenu } from './row-menu';
 import { day, el, monthName } from './view-util';
 
 export interface CondoActions {
   addDocument: (input: NewCondoDocument) => Promise<ActionOutcome>;
   addRate: (input: NewCondoRate) => Promise<ActionOutcome>;
-  toast: (text: string) => void;
+  /** `undo`: the operations «Annulla» in the message takes back (R518). */
+  toast: (text: string, undo?: readonly string[]) => void;
   /** Reads the tab again, on `esercizio` when given. */
   reload: (esercizio?: string) => void;
+  /** R565: «Registra da solo» of a supplier profile. */
+  autoRegister: (profileId: string, on: boolean) => Promise<ActionOutcome>;
+  saveSupplier: (input: SupplierInput) => Promise<ActionOutcome>;
+  removeSupplier: (id: string) => Promise<ActionOutcome>;
 }
 
 export type CondoState =
@@ -34,6 +49,8 @@ export type CondoState =
       kind: 'ready';
       view: CondoView;
       actions: CondoActions;
+      /** R565: false while the folder is read-only: «Fornitori» offers no write. */
+      writable?: boolean;
       /** The year was just chosen: the keyboard goes back to its selector. */
       focusYear?: boolean;
     };
@@ -419,6 +436,244 @@ const ratePanel: Panel = (view, actions, onClose) => {
   });
 };
 
+// --- «Fornitori» (R565) ------------------------------------------------------------------------
+
+const AUTO_INFO =
+  'Vale per questo fornitore in tutti gli appartamenti. Spento: Robin chiede sempre conferma.';
+/** The icon of a trade, among those the app has. */
+const TRADE_ICONS: Record<Trade, string> = {
+  idraulico: 'water',
+  elettricista: 'electricity',
+  fabbro: 'other',
+  pulizie: 'other',
+  altro: 'other',
+};
+
+/** An icon beside words that already say it: hidden from a screen reader. */
+function decorative(name: string): HTMLElement {
+  const tile = categoryTile('', name);
+  tile.removeAttribute('role');
+  tile.removeAttribute('aria-label');
+  tile.setAttribute('aria-hidden', 'true');
+  return tile;
+}
+
+function supplierRow(title: string, detail: string, icon: string): HTMLElement {
+  const row = el('li', 'list-row');
+  const cell = el('span', 'bill-cell');
+  const text = el('span', 'bill-text');
+  text.append(el('span', 'list-title-plain', title));
+  if (detail !== '') text.append(el('span', 'list-detail', detail));
+  cell.append(decorative(icon), text);
+  row.append(cell);
+  return row;
+}
+
+/** A write of a row: its message (with «Annulla»), then the tab again; `undo` on a refusal. */
+function carry(write: Promise<ActionOutcome>, actions: CondoActions, undo?: () => void): void {
+  void write.then(
+    (outcome) => {
+      actions.toast(outcome.text, outcome.ok ? outcome.undo : undefined);
+      if (outcome.ok) actions.reload();
+      else undo?.();
+    },
+    () => {
+      undo?.();
+      actions.toast(AGAIN);
+    },
+  );
+}
+
+function utilitiesGroup(view: CondoView, actions: CondoActions, writable: boolean): HTMLElement[] {
+  const head = el('h3', '', 'Utenze (dalle bollette)');
+  if (view.utilities.length === 0) {
+    return [head, el('p', 'muted', 'Ancora nessuna bolletta per questo appartamento.')];
+  }
+  const list = el('ul', 'list');
+  for (const u of view.utilities) {
+    const [word, icon] = CATEGORIES[u.category];
+    const state =
+      u.profile === undefined
+        ? undefined
+        : u.profile.status === 'confermato'
+          ? 'fidato'
+          : 'da confermare una volta';
+    const detail = [
+      u.lastBill === undefined ? undefined : `Ultima bolletta ${day(u.lastBill)}`,
+      state,
+    ]
+      .filter((t) => t !== undefined)
+      .join(' · ');
+    const row = supplierRow(`${u.supplier} · ${word}`, detail, icon);
+    const { profile } = u;
+    if (profile !== undefined) {
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = profile.autoRegister;
+      box.disabled = !writable;
+      const label = el('label', 'check-row');
+      label.title = AUTO_INFO;
+      label.append(box, 'Registra da solo');
+      box.setAttribute('aria-description', AUTO_INFO);
+      box.addEventListener('change', () => {
+        box.disabled = true;
+        const on = box.checked;
+        carry(actions.autoRegister(profile.id, on), actions, () => {
+          box.checked = !on;
+          box.disabled = false;
+        });
+      });
+      row.append(label);
+    }
+    list.append(row);
+  }
+  return [head, list];
+}
+
+function supplierPanel(
+  view: CondoView,
+  actions: CondoActions,
+  row: CondoSupplier | undefined,
+  onClose: () => void,
+): HTMLElement {
+  const trade = choice(
+    'forn-mestiere',
+    'Mestiere',
+    TRADE_ORDER.map((t): [Trade, string] => [t, TRADES[t]]),
+    'Scegli il mestiere.',
+  );
+  if (row !== undefined) trade.node.value = row.trade;
+  const optional = (id: string, label: string, value?: string) => {
+    const input = textInput(value ?? '', () => undefined);
+    const { wrap } = fieldOf(id, label, input);
+    return { wrap, read: () => input.value.trim() || undefined, input };
+  };
+  const nameInput = textInput(row?.name ?? '', () => readName());
+  const name = fieldOf('forn-nome', 'Nome', nameInput, { required: true });
+  const readName = (): string | null => {
+    const text = nameInput.value.trim();
+    return name.say(text === '' ? 'Scrivi il nome.' : '') ? text : null;
+  };
+  const phone = optional('forn-telefono', 'Telefono', row?.phone);
+  phone.input.type = 'tel';
+  const email = optional('forn-email', 'Email', row?.email);
+  email.input.type = 'email';
+  const served = el('fieldset', 'field');
+  served.append(el('legend', 'field-label', 'Appartamenti serviti *'));
+  const ticks = view.apartments.map((a) => {
+    const box = el('input');
+    box.type = 'checkbox';
+    box.id = `forn-app-${a.id}`;
+    box.checked = row === undefined ? a.id === view.apartmentId : row.apartmentIds.includes(a.id);
+    const label = el('label', 'check-row');
+    label.append(box, a.name);
+    served.append(label);
+    return [a.id, box] as const;
+  });
+  const servedError = el('p', 'field-error');
+  servedError.setAttribute('role', 'alert');
+  served.append(servedError);
+  const readServed = (): string[] | null => {
+    const ids = ticks.filter(([, box]) => box.checked).map(([id]) => id);
+    servedError.textContent = ids.length === 0 ? 'Scegli almeno un appartamento.' : '';
+    const first = ticks[0]?.[1];
+    if (ids.length === 0) first?.setAttribute('aria-invalid', 'true');
+    else first?.removeAttribute('aria-invalid');
+    return ids.length === 0 ? null : ids;
+  };
+  const notesInput = el('textarea');
+  notesInput.value = row?.notes ?? '';
+  notesInput.rows = 3;
+  const notes = fieldOf('forn-note', 'Note', notesInput, {
+    help: 'Riservate ai proprietari: interventi, costi, orari.',
+  });
+  return formPanel({
+    title: row === undefined ? 'Aggiungi fornitore' : `Modifica · ${row.name}`,
+    fields: [trade.wrap, name.wrap, phone.wrap, email.wrap, served, notes.wrap],
+    submit: 'Salva',
+    run: () => {
+      const v = { trade: trade.read(), name: readName(), apartmentIds: readServed() };
+      if (v.trade === null || v.name === null || v.apartmentIds === null) return;
+      const more = { phone: phone.read(), email: email.read(), notes: notesInput.value.trim() };
+      return actions.saveSupplier({
+        ...(row === undefined ? {} : { id: row.id }),
+        trade: v.trade,
+        name: v.name,
+        ...(more.phone === undefined ? {} : { phone: more.phone }),
+        ...(more.email === undefined ? {} : { email: more.email }),
+        ...(more.notes === '' ? {} : { notes: more.notes }),
+        apartmentIds: v.apartmentIds,
+      });
+    },
+    actions: { toast: actions.toast, reload: () => actions.reload() },
+    onClose,
+  });
+}
+
+/** «Fornitori»: the utilities from the bills, then the contacts typed by hand. */
+function suppliersSection(
+  view: CondoView,
+  actions: CondoActions,
+  writable: boolean,
+  /** Closes the panel open above, so one form is open at a time. */
+  closeOther: () => void,
+): { section: HTMLElement; close: () => void } {
+  const section = el('section', 'condo-suppliers');
+  const slot = el('div', 'payables-slot');
+  const open = (row: CondoSupplier | undefined, opener: HTMLElement): void => {
+    closeOther();
+    const panel = supplierPanel(view, actions, row, () => {
+      slot.replaceChildren();
+      opener.focus();
+    });
+    slot.replaceChildren(panel);
+    panel.querySelector<HTMLElement>('h2')?.focus();
+  };
+  const add = el('button', 'btn btn-secondary', '+ Aggiungi fornitore');
+  add.type = 'button';
+  add.disabled = !writable;
+  add.addEventListener('click', () => open(undefined, add));
+  const heading = el('div', 'condo-heading');
+  heading.append(el('h2', '', 'Fornitori'), add);
+  const hired = el('h3', '', 'Manutenzione e altri contatti');
+  const rows: HTMLElement[] = [];
+  if (view.suppliers.length === 0) {
+    rows.push(
+      el(
+        'p',
+        'muted',
+        'Nessun contatto. Aggiungi l’idraulico o l’elettricista di fiducia con «+ Aggiungi fornitore».',
+      ),
+    );
+  } else {
+    const list = el('ul', 'list');
+    for (const s of view.suppliers) {
+      const title = `${TRADES[s.trade]} · ${s.name}`;
+      const detail = [
+        s.phone,
+        s.email,
+        s.others.length === 0 ? undefined : `anche ${s.others.join(', ')}`,
+      ]
+        .filter((t) => t !== undefined)
+        .join(' · ');
+      const row = supplierRow(title, detail, TRADE_ICONS[s.trade]);
+      if (writable) {
+        row.append(
+          rowMenu(title, [
+            ['Modifica', (opener) => open(s, opener)],
+            // R82: a logical removal asks nothing; «Annulla» in its message and in Cronologia.
+            ['Togli', () => carry(actions.removeSupplier(s.id), actions)],
+          ]),
+        );
+      }
+      list.append(row);
+    }
+    rows.push(list);
+  }
+  section.append(heading, slot, ...utilitiesGroup(view, actions, writable), hired, ...rows);
+  return { section, close: () => slot.replaceChildren() };
+}
+
 /** Draws the tab into `outlet`, replacing what was there. */
 export function renderCondo(outlet: HTMLElement, state: CondoState): void {
   outlet.classList.add('condo');
@@ -444,10 +699,14 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
   }
   const { view, actions } = state;
   const slot = el('div', 'payables-slot');
+  const suppliers = suppliersSection(view, actions, state.writable !== false, () =>
+    slot.replaceChildren(),
+  );
   const opener = (label: string, primary: boolean, panelOf: Panel): HTMLButtonElement => {
     const open = el('button', primary ? 'btn btn-primary' : 'btn btn-secondary', label);
     open.type = 'button';
     open.addEventListener('click', () => {
+      suppliers.close();
       const panel = panelOf(view, actions, () => {
         slot.replaceChildren();
         open.focus();
@@ -511,7 +770,7 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
       ),
     );
   }
-  body.push(cards(view));
+  body.push(cards(view), suppliers.section);
   outlet.replaceChildren(...body);
   if (state.focusYear === true) bar.querySelector('select')?.focus();
 }

@@ -36,6 +36,8 @@ Gli stati di una rata sono: «Pagata», «Importo diverso», «Da verificare», 
 
 Sotto la tabella, «Dettagli voce per voce» elenca le voci del documento, ciascuna con la sua quota conduttore. In fondo ci sono due riquadri: «Amministratore» (nome e recapiti, se sono nella rubrica) e «Consuntivo» dell'esercizio.
 
+In fondo alla scheda c'è la parte «Fornitori» (vedi sotto).
+
 ## Aggiungere una rata
 
 Quando serve: l'amministratore ti ha mandato il piano delle rate dell'esercizio.
@@ -84,6 +86,36 @@ Una spesa pagata dalla proprietà che gli inquilini devono rimborsare. Il recupe
 
 Questa operazione oggi non ha una schermata dedicata nella scheda «Condominio»: chiedi a chi gestisce Robin. La Home e la chiusura del conguaglio ti dicono quando un recupero aspetta il pagamento.
 
+## Fornitori
+
+In fondo alla scheda «Condominio» la parte «Fornitori» raccoglie chi serve l'appartamento, in due gruppi.
+
+- «Utenze (dalle bollette)»: si riempie da sola. C'è una riga per ogni fornitore e tipo di bolletta dell'appartamento, per esempio «Gasnova · Gas», con sotto la data dell'ultima bolletta e lo stato del fornitore: «fidato» se Robin ne ha già una bolletta confermata così come l'aveva letta, «da confermare una volta» se non ancora. Se l'appartamento non ha bollette, il gruppo dice «Ancora nessuna bolletta per questo appartamento.».
+- «Manutenzione e altri contatti»: i contatti che scrivi tu, come l'idraulico o l'elettricista di fiducia, con telefono, e-mail e gli altri appartamenti che servono («anche …»).
+
+### Aggiungere un fornitore
+
+Quando serve: vuoi avere a portata di mano l'idraulico, l'elettricista o un'altra persona di fiducia dell'appartamento.
+
+1. Apri la scheda «Condominio» dell'appartamento e scorri fino a «Fornitori».
+2. Premi «+ Aggiungi fornitore».
+3. Scegli il «Mestiere»: «Idraulico», «Elettricista», «Fabbro», «Pulizie» o «Altro».
+4. Scrivi il «Nome» e, se li hai, «Telefono» ed «Email».
+5. In «Appartamenti serviti» lascia spuntato questo appartamento e spunta gli altri che il fornitore serve: ne serve almeno uno.
+6. Se vuoi, scrivi le «Note»: sono riservate ai proprietari (interventi, costi, orari).
+7. Premi «Salva».
+
+Cosa succede dopo: il fornitore compare in «Manutenzione e altri contatti» di ogni appartamento spuntato. Con «⋯» sulla sua riga scegli «Modifica» per cambiarlo o «Togli» per toglierlo: «Togli» non chiede conferma, e si annulla con «Annulla» nel messaggio o da «Cronologia» (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
+
+### Registra da solo
+
+Quando serve: vuoi che le bollette di un fornitore fidato si registrino senza passare da «Da rivedere», oppure, al contrario, vuoi controllarle sempre.
+
+1. In «Utenze (dalle bollette)» trova la riga del fornitore.
+2. Spunta «Registra da solo» per lasciare che Robin registri da sola una bolletta che passa tutti i controlli; togli la spunta perché Robin chieda sempre conferma.
+
+Cosa succede dopo: la scelta vale per quel fornitore in tutti gli appartamenti, non solo per questo. Una bolletta si registra da sola solo se il fornitore è anche «fidato»: finché è «da confermare una volta», la prima bolletta va confermata in «Da rivedere · Documenti» (vedi [Bollette](05-bollette.md)). La scelta si annulla con «Annulla» nel messaggio o da «Cronologia». Se la cartella è in sola lettura, la spunta e i pulsanti della parte «Fornitori» sono spenti.
+
 <!-- IMMAGINE: 08-condominio/01-rata.png | La scheda Condominio con la tabella delle rate -->
 
 ## Voci correlate
@@ -91,3 +123,4 @@ Questa operazione oggi non ha una schermata dedicata nella scheda «Condominio»
 - [Appartamenti e utenze](02-appartamenti-e-utenze.md)
 - [Scadenze e tasse](09-tasse-e-scadenze.md)
 - [Conguaglio ed Excel](10-conguaglio-ed-excel.md)
+- [Rubrica e allarme consumi](12-rubrica-e-consumi.md)

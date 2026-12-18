@@ -4,6 +4,7 @@ import {
   readJournal,
   recordPath,
   recordSchemas,
+  removeContact,
   saveApartment,
   saveContact,
   undoBlockedBy,
@@ -194,5 +195,76 @@ describe('undoBlockedBy and contacts (plan 14, R252)', () => {
     expect(await undoBlockedBy(store, saved.operationId)).toEqual([]);
     await undoOperation(store, saved.operationId, 'p1', clock, ids('u'));
     expect(await undoBlockedBy(store, created.operationId)).toEqual([]);
+  });
+});
+
+// R565: the suppliers of the «Condominio» tab, with their trade, and taken away logically.
+describe('trade and removeContact (R565)', () => {
+  const plumber: SaveContactInput = {
+    id: 'ctc-9',
+    role: 'fornitore',
+    trade: 'idraulico',
+    name: 'Idraulico Prova',
+    phone: '333 000 0000',
+    apartmentIds: ['apt-a', 'apt-b'],
+  };
+
+  it('a trade only on a supplier; the summary says the trade, never the name', async () => {
+    const store = await withApartments();
+    expect(await save(store, { ...admin, trade: 'fabbro' })).toEqual({
+      status: 'refused',
+      reason: 'invalid-contact',
+    });
+    expect(await save(store, plumber)).toMatchObject({ status: 'saved' });
+    const [op] = (await readJournal(store)).operations;
+    expect(op?.summary).toBe('Salvato il fornitore Idraulico.');
+    expect(await loadContacts(store, { role: 'fornitore' })).toMatchObject({
+      contacts: [{ id: 'ctc-9', trade: 'idraulico' }],
+    });
+  });
+
+  it('removes with one operation, refuses unknown or removed, and is undone', async () => {
+    const store = await withApartments();
+    await save(store, plumber);
+    const before = await snapshot(store);
+    expect(await removeContact(store, 'ctc-x', 'p1', clock, ids('r'))).toEqual({
+      status: 'refused',
+      reason: 'unknown-contact',
+    });
+    expect(await snapshot(store)).toEqual(before);
+    const removed = await removeContact(store, 'ctc-9', 'p1', clock, ids('r'));
+    expect(removed).toEqual({ status: 'removed', operationId: 'r-1' });
+    const op = (await readJournal(store)).operations.find((o) => o.id === 'r-1');
+    expect(op).toMatchObject({ kind: 'contact.remove', summary: 'Tolto il fornitore Idraulico.' });
+    expect(JSON.stringify(op?.summary)).not.toContain('Prova');
+    expect(await loadContacts(store, {})).toEqual({ status: 'ok', contacts: [] });
+    expect(JSON.parse(store.getRaw(recordPath('contact', 'ctc-9')) ?? '{}')).toMatchObject({
+      deleted: true,
+    });
+    expect(await removeContact(store, 'ctc-9', 'p1', clock, ids('s'))).toEqual({
+      status: 'refused',
+      reason: 'unknown-contact',
+    });
+    await undoOperation(store, 'r-1', 'p1', clock, ids('u'));
+    expect(await loadContacts(store, {})).toMatchObject({
+      contacts: [{ id: 'ctc-9', name: 'Idraulico Prova' }],
+    });
+  });
+
+  it('an administrator removed says so; an inconsistent store writes nothing', async () => {
+    const store = await withApartments();
+    await save(store, admin);
+    expect(await removeContact(store, 'ctc-1', 'p1', clock, ids('r'))).toMatchObject({
+      status: 'removed',
+    });
+    const op = (await readJournal(store)).operations.find((o) => o.id === 'r-1');
+    expect(op?.summary).toBe('Tolto un contatto della rubrica.');
+    await save(store, plumber, 'd');
+    const path = recordPath('contact', 'ctc-9');
+    store.putRaw(path, (store.getRaw(path) ?? '').replace('Prova', 'Altro'));
+    expect(await removeContact(store, 'ctc-9', 'p1', clock, ids('s'))).toEqual({
+      status: 'refused',
+      reason: 'inconsistent-store',
+    });
   });
 });

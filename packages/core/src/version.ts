@@ -59,7 +59,10 @@ export const OPEN_STAY_CALC_VERSIONS: readonly string[] = ['0.1.0', '0.2.0'];
 // partial mark as a full one; it reads the folder and goes read-only.
 // 16: R547 (user1, 16 Dec 2026): paidByHand of a bill. Additive, not in meaning: an app of format
 // 15 would leave such a bill waiting; it reads the folder and goes read-only.
-export const DATA_FORMAT = 16;
+// 17: R565 (design approved by user1, 18 Dec 2026): trade of a contact. Additive: an app of
+// format 16 would refuse to write over a supplier with a trade; it reads the folder and goes
+// read-only.
+export const DATA_FORMAT = 17;
 
 /**
  * A plain `MAJOR.MINOR.PATCH` version: three numbers without leading zeros, digits `0-9` only

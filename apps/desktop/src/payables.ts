@@ -162,7 +162,7 @@ export interface Field<T> {
 export function fieldOf(
   id: string,
   label: string,
-  control: HTMLInputElement | HTMLSelectElement,
+  control: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement,
   /** `info`: what the field means beyond its hint, in an «i» beside the label (R543). */
   options: { required?: boolean; help?: string; info?: string } = {},
 ): { wrap: HTMLElement; say: (error: string) => boolean } {

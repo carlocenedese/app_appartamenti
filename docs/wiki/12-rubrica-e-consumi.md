@@ -6,9 +6,12 @@ Questa pagina dice dove si vedono gli amministratori di condominio e come si reg
 
 ## Rubrica
 
-La rubrica tiene amministratori di condominio e fornitori, con i loro recapiti. Oggi Robin la mostra in un solo punto: nella scheda «Condominio» di un appartamento, nel riquadro «Amministratore», con nome, telefono ed e-mail (vedi [Condominio](08-condominio.md)). Se il contatto non c'è, il riquadro dice «Non è ancora nella rubrica.».
+La rubrica tiene amministratori di condominio e fornitori, con i loro recapiti. Robin la mostra nella scheda «Condominio» di un appartamento (vedi [Condominio](08-condominio.md)):
 
-Aggiungere o cambiare un contatto della rubrica oggi non ha una schermata: chiedi a chi gestisce Robin.
+- nel riquadro «Amministratore», con nome, telefono ed e-mail; se il contatto non c'è, il riquadro dice «Non è ancora nella rubrica.»;
+- in «Fornitori · Manutenzione e altri contatti», con i fornitori che scrivi tu: li aggiungi con «+ Aggiungi fornitore» e li cambi o togli con «⋯» sulla loro riga.
+
+Gli amministratori di condominio, invece, non hanno ancora una schermata per aggiungerli o cambiarli: chiedi a chi gestisce Robin.
 
 <!-- IMMAGINE: 12-rubrica/01-contatti.png | Il riquadro Amministratore nella scheda Condominio -->
 

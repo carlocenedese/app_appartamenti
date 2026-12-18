@@ -1810,12 +1810,20 @@ export const ContactSchema = RecordBaseSchema.extend({
   supplyIds: z.array(NonEmptyString).optional(),
   /** The kinds of bill (spese) the contact is for: bills carry no supply id. */
   categories: z.array(BillCategorySchema).optional(),
+  /** R565: the trade of a supplier typed in «Condominio · Fornitori»; never of an administrator. */
+  trade: z.enum(['idraulico', 'elettricista', 'fabbro', 'pulizie', 'altro']).optional(),
 })
   .refine((c) => unique(c.apartmentIds) && unique(c.supplyIds) && unique(c.categories), {
     message: 'An apartment or a supply appears once',
     path: ['apartmentIds'],
   })
-  .meta({ description: 'Each apartment, supply and category appears once.' });
+  .refine((c) => c.role === 'fornitore' || c.trade === undefined, {
+    message: 'Only a supplier has a trade',
+    path: ['trade'],
+  })
+  .meta({
+    description: 'Each apartment, supply and category appears once; only a supplier has a trade.',
+  });
 export type Contact = z.infer<typeof ContactSchema>;
 
 // --- Taxes and estimates (plan 10) -------------------------------------------------------------

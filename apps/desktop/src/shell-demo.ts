@@ -31,7 +31,14 @@ import { renderApartments } from './apartments';
 import type { ApartmentsView } from './apartments';
 import { renderCondo } from './condo';
 import type { CondoState } from './condo';
-import { addCondoDocument, addCondoRate, loadCondoPage } from './condo-data';
+import {
+  addCondoDocument,
+  addCondoRate,
+  loadCondoPage,
+  removeSupplier,
+  saveSupplier,
+  setAutoRegister,
+} from './condo-data';
 import type { CondoData } from './condo-data';
 import { renderExcel } from './excel';
 import type { ExcelState } from './excel';
@@ -1988,9 +1995,14 @@ export async function showShellDemo(
             kind: 'ready',
             view: result.view,
             focusYear,
+            // R565: as «Impostazioni», no write offered while the folder is read-only.
+            writable: reasons.length === 0 && !assessFailed,
             actions: {
               addDocument: io === undefined ? none : (input) => addCondoDocument(io, input),
               addRate: io === undefined ? none : (input) => addCondoRate(io, input),
+              autoRegister: io === undefined ? none : (id, on) => setAutoRegister(io, id, on),
+              saveSupplier: io === undefined ? none : (input) => saveSupplier(io, input),
+              removeSupplier: io === undefined ? none : (id) => removeSupplier(io, id),
               toast,
               reload: (esercizio) => {
                 if (esercizio !== undefined) condoYear.set(apartmentId, esercizio);

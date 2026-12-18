@@ -146,6 +146,15 @@
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: var(--spazio-24);
 }
+/* «Fornitori» (R565): «Appartamenti serviti» reads as the other fields. */
+.condo-suppliers fieldset.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.condo-suppliers legend.field-label {
+  padding: 0;
+}
 /* «Excel» (Figma 13, plan 62). */
 .excel-card {
   display: flex;

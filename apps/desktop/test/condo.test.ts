@@ -1,9 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cents, closePeriod, saveCondoInstalment } from '@bollette/core';
+import {
+  ContactSchema,
+  cents,
+  closePeriod,
+  recordPath,
+  recordSchemas,
+  saveCondoInstalment,
+  saveContact,
+} from '@bollette/core';
 import type { ISODate } from '@bollette/core';
 import { renderCondo } from '../src/condo';
 import type { CondoActions } from '../src/condo';
-import { addCondoDocument, addCondoRate, loadCondoPage } from '../src/condo-data';
+import {
+  addCondoDocument,
+  addCondoRate,
+  loadCondoPage,
+  removeSupplier,
+  saveSupplier,
+  setAutoRegister,
+} from '../src/condo-data';
 import type { CondoView, NewCondoRate } from '../src/condo-data';
 import { DEMO_TODAY, demoCondo } from '../src/demo-data';
 import { recentOperations, undoAutomatic } from '../src/notifications';
@@ -30,7 +45,7 @@ async function trial() {
     if (data.status !== 'loaded') throw new Error(data.status);
     return data.view;
   };
-  return { io, view };
+  return { io, view, folder };
 }
 const rate = (over: Partial<NewCondoRate> = {}): NewCondoRate => ({
   apartmentId: FLAT,
@@ -197,10 +212,24 @@ describe('renderCondo', () => {
     addRate: vi.fn<CondoActions['addRate']>(() => Promise.resolve({ ok: true, text: 'fatto' })),
     toast: vi.fn(),
     reload: vi.fn(),
+    autoRegister: vi.fn<CondoActions['autoRegister']>(() =>
+      Promise.resolve({ ok: true, text: 'fatto', undo: ['op-1'] }),
+    ),
+    saveSupplier: vi.fn<CondoActions['saveSupplier']>(() =>
+      Promise.resolve({ ok: true, text: 'fatto' }),
+    ),
+    removeSupplier: vi.fn<CondoActions['removeSupplier']>(() =>
+      Promise.resolve({ ok: true, text: 'tolto', undo: ['op-2'] }),
+    ),
   });
-  const show = (view: CondoView) => {
+  const show = (view: CondoView, writable?: boolean) => {
     const a = actions();
-    renderCondo(outlet, { kind: 'ready', view, actions: a });
+    renderCondo(outlet, {
+      kind: 'ready',
+      view,
+      actions: a,
+      ...(writable === undefined ? {} : { writable }),
+    });
     return a;
   };
   const press = (label: string): void => {
@@ -352,5 +381,313 @@ describe('review I3: «Aggiungi rata» on a closed period (answer 7 of user1)', 
       rate({ esercizio: '2025-26', dueDate: '2025-10-10' as ISODate, extraordinary: true }),
     );
     expect(added).toEqual({ ok: true, text: 'Rata aggiunta. Si annulla da Cronologia.' });
+  });
+});
+
+// R565: «Fornitori» at the bottom of the tab.
+describe('the suppliers of the tab (R565)', () => {
+  it('reads the utilities from the bills and the suppliers typed by hand', async () => {
+    const { io, view } = await trial();
+    const put = (id: string, over: object) =>
+      io.store.writeJsonAtomic(
+        recordPath('bill', id),
+        recordSchemas.bill.parse({
+          id,
+          v: 1,
+          rev: 1,
+          apartmentId: FLAT,
+          category: 'gas',
+          supplier: 'Gasnova',
+          periodStart: '2026-09-01',
+          periodEnd: '2026-10-31',
+          amount: 5000,
+          includedInConguaglio: true,
+          sharedWithTenants: true,
+          ...over,
+        }),
+      );
+    await put('b-1', { issueDate: '2026-11-12' });
+    await put('b-2', { supplier: 'GASNOVA', issueDate: '2026-09-01' });
+    await put('b-3', { category: 'acqua', supplier: 'Acque Chiare' });
+    const v = await view();
+    expect(v.utilities).toEqual([
+      {
+        supplier: 'Gasnova',
+        category: 'gas',
+        lastBill: '2026-11-12',
+        profile: { id: 'prof-gas', status: 'bozza', autoRegister: false },
+      },
+      { supplier: 'Acque Chiare', category: 'acqua' },
+    ]);
+    expect(v.suppliers).toMatchObject([
+      { id: 'forn-1', trade: 'idraulico', name: 'Idraulico Prova', others: [] },
+    ]);
+    expect(v.apartments.map((a) => a.id)).toEqual(['demo-1', 'demo-2', 'demo-3']);
+  });
+
+  it('«Registra da solo» writes one operation, undone from the message', async () => {
+    const { io, view } = await trial();
+    const on = await setAutoRegister(io, 'prof-gas', true);
+    expect(on).toMatchObject({ ok: true, text: 'Le bollette di Gasnova si registrano da sole.' });
+    const [op] = await recentOperations(io.store);
+    expect(on.ok && on.undo).toEqual([op?.id]);
+    expect(op?.undoable).toBe(true);
+    expect(op?.icon).toBe('bill-gas');
+    // Already so: nothing written.
+    expect((await setAutoRegister(io, 'prof-gas', true)).ok).toBe(true);
+    expect((await recentOperations(io.store))[0]?.id).toBe(op?.id);
+    expect(await undoAutomatic(io.store, op?.id ?? '', io)).toBe('undone-change');
+    await view();
+    expect((await setAutoRegister(io, 'no', true)).text).toContain('non c’è più');
+  });
+
+  it('adds, edits (keeping what the form does not show), removes and undoes a supplier', async () => {
+    const { io, view } = await trial();
+    const added = await saveSupplier(io, {
+      trade: 'elettricista',
+      name: 'Elettricista Prova',
+      phone: '333 000 0001',
+      apartmentIds: [FLAT, 'demo-2'],
+    });
+    expect(added).toMatchObject({ ok: true, text: 'Fornitore aggiunto.' });
+    const v = await view();
+    const made = v.suppliers.find((s) => s.trade === 'elettricista');
+    expect(made?.others).toEqual(['Corte degli Olmi 2']);
+    expect(made?.id).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+    const id = made?.id ?? '';
+    const [saved] = await recentOperations(io.store);
+    expect(saved?.summary).toBe('Salvato il fornitore Elettricista.');
+    expect(saved?.icon).toBe('bill-condominium');
+    expect(saved?.undoable).toBe(true);
+    // A supply linked elsewhere (the rubrica) stays through «Modifica».
+    const path = recordPath('contact', id);
+    const raw = ContactSchema.parse(await io.store.readJson(path));
+    await saveContact(io.store, { ...raw, categories: ['gas'] }, io.profileId, io.clock, io.newId);
+    const edited = await saveSupplier(io, {
+      id,
+      trade: 'elettricista',
+      name: 'Elettricista Nuovo',
+      apartmentIds: [FLAT],
+    });
+    expect(edited).toMatchObject({ ok: true, text: 'Fornitore salvato.' });
+    expect(await io.store.readJson(path)).toMatchObject({
+      name: 'Elettricista Nuovo',
+      categories: ['gas'],
+    });
+    expect((await io.store.readJson(path)) as object).not.toHaveProperty('phone');
+    const removed = await removeSupplier(io, id);
+    expect(removed).toMatchObject({ ok: true, text: 'Fornitore tolto.' });
+    const [gone] = await recentOperations(io.store);
+    expect([gone?.summary, gone?.undoable]).toEqual(['Tolto il fornitore Elettricista.', true]);
+    expect((await view()).suppliers.map((s) => s.id)).toEqual(['forn-1']);
+    expect((await removeSupplier(io, id)).text).toContain('non c’è più');
+    expect(await undoAutomatic(io.store, gone?.id ?? '', io)).toBe('undone-change');
+    expect((await view()).suppliers.map((s) => s.name)).toEqual([
+      'Idraulico Prova',
+      'Elettricista Nuovo',
+    ]);
+    expect(
+      (await saveSupplier(io, { id: 'no', trade: 'altro', name: 'x', apartmentIds: [FLAT] })).ok,
+    ).toBe(false);
+    expect(
+      (await saveSupplier(io, { trade: 'altro', name: 'x', apartmentIds: ['demo-x'] })).text,
+    ).toContain('non è più nel gruppo');
+  });
+});
+
+describe('renderCondo: «Fornitori» (R565)', () => {
+  let outlet: HTMLElement;
+  beforeEach(() => {
+    outlet = document.createElement('div');
+    document.body.replaceChildren(outlet);
+  });
+  const demo = (): CondoView => {
+    const data = demoCondo(FLAT);
+    if (data.status !== 'loaded') throw new Error(data.status);
+    return data.view;
+  };
+  const actions = () => ({
+    addDocument: vi.fn<CondoActions['addDocument']>(),
+    addRate: vi.fn<CondoActions['addRate']>(),
+    toast: vi.fn(),
+    reload: vi.fn(),
+    autoRegister: vi.fn<CondoActions['autoRegister']>(() =>
+      Promise.resolve({ ok: true, text: 'fatto', undo: ['op-1'] }),
+    ),
+    saveSupplier: vi.fn<CondoActions['saveSupplier']>(() =>
+      Promise.resolve({ ok: true, text: 'salvato', undo: ['op-3'] }),
+    ),
+    removeSupplier: vi.fn<CondoActions['removeSupplier']>(() =>
+      Promise.resolve({ ok: true, text: 'tolto', undo: ['op-2'] }),
+    ),
+  });
+  const show = (view: CondoView, writable?: boolean) => {
+    const a = actions();
+    renderCondo(outlet, {
+      kind: 'ready',
+      view,
+      actions: a,
+      ...(writable === undefined ? {} : { writable }),
+    });
+    return a;
+  };
+  const section = (): HTMLElement => {
+    const node = outlet.querySelector<HTMLElement>('.condo-suppliers');
+    if (node === null) throw new Error('section');
+    return node;
+  };
+  const submit = () =>
+    section()
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
+  const type = (id: string, value: string): void => {
+    const node = outlet.querySelector<HTMLInputElement>(`#${id}`);
+    if (node === null) throw new Error(id);
+    node.value = value;
+  };
+
+  it('is the last part of the tab, with its two groups and their rows', () => {
+    show(demo());
+    expect(outlet.lastElementChild).toBe(section());
+    expect(section().querySelector('h2')?.textContent).toBe('Fornitori');
+    expect(
+      [...section().querySelectorAll('button')].some(
+        (b) => b.textContent === '+ Aggiungi fornitore',
+      ),
+    ).toBe(true);
+    const text = section().textContent ?? '';
+    for (const t of [
+      'Utenze (dalle bollette)',
+      'Elettra Energia · Luce',
+      'Ultima bolletta 12/11/2026 · fidato',
+      'Gasnova · Gas',
+      'Ultima bolletta 20/10/2026 · da confermare una volta',
+      'Acque Chiare · Acqua',
+      'Manutenzione e altri contatti',
+      'Idraulico · Idraulico Prova',
+      '333 000 0000 · idraulico@example.com · anche Appartamento due',
+    ]) {
+      expect(text).toContain(t);
+    }
+    // The icons say nothing more than the words beside them.
+    expect(section().querySelector('.bill-gas')?.getAttribute('aria-hidden')).toBe('true');
+    const boxes = [...section().querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
+    // No profile, no «Registra da solo».
+    expect(boxes.map((b) => b.checked)).toEqual([true, false]);
+    expect(boxes[0]?.closest('label')?.textContent).toContain('Registra da solo');
+    expect(boxes[0]?.closest('label')?.title).toBe(
+      'Vale per questo fornitore in tutti gli appartamenti. Spento: Robin chiede sempre conferma.',
+    );
+  });
+
+  it('«Registra da solo» calls its action and says the outcome with «Annulla»', async () => {
+    const a = show(demo());
+    const box = section().querySelectorAll<HTMLInputElement>('input[type=checkbox]')[1];
+    if (box === undefined) throw new Error('box');
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    expect(a.autoRegister).toHaveBeenCalledWith('prof-gas', true);
+    await vi.waitFor(() => expect(a.toast).toHaveBeenCalledWith('fatto', ['op-1']));
+    expect(a.reload).toHaveBeenCalled();
+  });
+
+  it('a refused «Registra da solo» goes back as it was', async () => {
+    const a = show(demo());
+    a.autoRegister.mockResolvedValue({ ok: false, text: 'no' });
+    const box = section().querySelector<HTMLInputElement>('input[type=checkbox]');
+    if (box === null) throw new Error('box');
+    box.checked = false;
+    box.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(a.toast).toHaveBeenCalledWith('no', undefined));
+    expect(box.checked).toBe(true);
+    expect(box.disabled).toBe(false);
+  });
+
+  it('says when a group is empty', () => {
+    show({ ...demo(), utilities: [], suppliers: [] });
+    const text = section().textContent ?? '';
+    expect(text).toContain('Ancora nessuna bolletta per questo appartamento.');
+    expect(text).toContain(
+      'Nessun contatto. Aggiungi l’idraulico o l’elettricista di fiducia con «+ Aggiungi fornitore».',
+    );
+  });
+
+  it('adds a supplier: required fields, at least one apartment, this one ticked', async () => {
+    const a = show(demo());
+    const add = [...section().querySelectorAll('button')].find(
+      (b) => b.textContent === '+ Aggiungi fornitore',
+    );
+    add?.click();
+    const form = section().querySelector('form');
+    expect(form?.textContent).toContain('Mestiere *');
+    expect(form?.textContent).toContain('Appartamenti serviti *');
+    expect(form?.textContent).toContain('Riservate ai proprietari: interventi, costi, orari.');
+    const ticks = [...section().querySelectorAll<HTMLInputElement>('fieldset input')];
+    expect(ticks.map((t) => t.checked)).toEqual([true, false]);
+    submit();
+    expect(a.saveSupplier).not.toHaveBeenCalled();
+    expect(form?.textContent).toContain('Scegli il mestiere.');
+    expect(form?.textContent).toContain('Scrivi il nome.');
+    type('forn-mestiere', 'fabbro');
+    type('forn-nome', ' Fabbro Prova ');
+    type('forn-telefono', '333 000 0002');
+    for (const t of ticks) t.checked = false;
+    submit();
+    expect(a.saveSupplier).not.toHaveBeenCalled();
+    expect(form?.textContent).toContain('Scegli almeno un appartamento.');
+    ticks[1]?.click();
+    type('forn-note', 'Chiamare la mattina.');
+    submit();
+    await vi.waitFor(() => expect(a.reload).toHaveBeenCalled());
+    expect(a.saveSupplier).toHaveBeenCalledWith({
+      trade: 'fabbro',
+      name: 'Fabbro Prova',
+      phone: '333 000 0002',
+      notes: 'Chiamare la mattina.',
+      apartmentIds: ['demo-2'],
+    });
+    expect(a.toast).toHaveBeenCalledWith('salvato', ['op-3']);
+  });
+
+  it('«⋯»: «Modifica» opens the form filled, «Togli» takes it away at once', async () => {
+    const a = show(demo());
+    const menu = section().querySelector<HTMLButtonElement>('.row-menu-button');
+    expect(menu?.getAttribute('aria-label')).toBe('Azioni: Idraulico · Idraulico Prova');
+    const item = (label: string) =>
+      [...section().querySelectorAll<HTMLButtonElement>('.row-menu-item')].find(
+        (b) => b.textContent === label,
+      );
+    menu?.click();
+    item('Modifica')?.click();
+    expect(outlet.querySelector<HTMLInputElement>('#forn-nome')?.value).toBe('Idraulico Prova');
+    expect(outlet.querySelector<HTMLSelectElement>('#forn-mestiere')?.value).toBe('idraulico');
+    const ticks = [...section().querySelectorAll<HTMLInputElement>('fieldset input')];
+    expect(ticks.map((t) => t.checked)).toEqual([true, true]);
+    type('forn-email', '');
+    submit();
+    await vi.waitFor(() => expect(a.saveSupplier).toHaveBeenCalled());
+    expect(a.saveSupplier.mock.calls[0]?.[0]).toEqual({
+      id: 'forn-1',
+      trade: 'idraulico',
+      name: 'Idraulico Prova',
+      phone: '333 000 0000',
+      apartmentIds: [FLAT, 'demo-2'],
+    });
+    const b = show(demo());
+    section().querySelector<HTMLButtonElement>('.row-menu-button')?.click();
+    item('Togli')?.click();
+    expect(b.removeSupplier).toHaveBeenCalledWith('forn-1');
+    await vi.waitFor(() => expect(b.toast).toHaveBeenCalledWith('tolto', ['op-2']));
+  });
+
+  it('read-only: nothing to press, the boxes off', () => {
+    show(demo(), false);
+    const boxes = [...section().querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
+    expect(boxes.every((b) => b.disabled)).toBe(true);
+    expect(section().querySelector('.row-menu')).toBeNull();
+    const add = [...section().querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent === '+ Aggiungi fornitore',
+    );
+    expect(add?.disabled).toBe(true);
   });
 });
