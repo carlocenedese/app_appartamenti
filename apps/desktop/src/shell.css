@@ -643,6 +643,9 @@ body:has(.shell) {
   flex-wrap: wrap;
   gap: var(--spazio-8);
 }
+.log-chips[hidden] {
+  display: none;
+}
 .log-chip {
   display: inline-flex;
   align-items: center;

@@ -331,6 +331,8 @@ describe('showShellDemo: the filters of Cronologia (R560)', () => {
       expect(pill('Appartamento X')).toBeUndefined();
       expect(pill('Tutti')?.getAttribute('aria-pressed')).toBe('true');
     });
+    // Drawn again after the undo, not after a choice in it: the panel is closed.
+    expect(document.querySelector<HTMLElement>('.log-filter-panel')?.hidden).toBe(true);
   });
 });
 

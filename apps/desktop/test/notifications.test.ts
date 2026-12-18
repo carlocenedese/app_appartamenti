@@ -197,6 +197,10 @@ describe('renderNotifications', () => {
     expect(operationIcon('period.close', [])).toBe('icon-check');
     expect(operationIcon('period.rent-mark', [])).toBe('icon-check');
     expect(operationIcon('annualita.import', [])).toBe('icon-history');
+    // Ours beyond the list of the brief.
+    expect(operationIcon('condo.document', [])).toBe('bill-condominium');
+    expect(operationIcon('payable.save', [])).toBe('icon-deadlines');
+    expect(operationIcon('match.reconcile', [])).toBe('icon-transfers');
   });
 
   it('has a «⋯» with «Annulla» and «Seleziona» on each row that can be undone (R560)', () => {
@@ -592,14 +596,14 @@ describe('renderNotifications', () => {
     expect(pills('Chi')).toEqual(['Tutti*', 'Robin', 'Persona 0', 'Persona 1']);
     expect(outlet.querySelector('.log-filters select')).toBeNull();
     [...(group('Chi')?.querySelectorAll('button') ?? [])][1]?.click();
-    expect(onFilter).toHaveBeenLastCalledWith({ ...NO_FILTER, who: 'auto' });
+    expect(onFilter).toHaveBeenLastCalledWith({ ...NO_FILTER, who: 'auto' }, true);
     [...(group('Appartamento')?.querySelectorAll('button') ?? [])][4]?.click();
-    expect(onFilter).toHaveBeenLastCalledWith({ ...NO_FILTER, apartment: '-' });
+    expect(onFilter).toHaveBeenLastCalledWith({ ...NO_FILTER, apartment: '-' }, true);
     // The order: one button, the other order on a press.
     const order = outlet.querySelector('.log-order') as HTMLButtonElement;
     expect(order.textContent).toBe('Più recenti prima');
     order.click();
-    expect(onFilter).toHaveBeenLastCalledWith({ ...NO_FILTER, order: 'old' });
+    expect(onFilter).toHaveBeenLastCalledWith({ ...NO_FILTER, order: 'old' }, true);
     draw(3, 2, { filter: { apartment: 'a1', who: 'u0', order: 'old' } });
     expect(pills('Appartamento')[2]).toBe('Casa 1*');
     expect(pills('Chi')[2]).toBe('Persona 0*');
@@ -626,7 +630,7 @@ describe('renderNotifications', () => {
     if (where === undefined) throw new Error('no choice');
     where.value = 'a3';
     where.dispatchEvent(new Event('change'));
-    expect(onFilter).toHaveBeenLastCalledWith({ apartment: 'a3', who: 'u2', order: 'new' });
+    expect(onFilter).toHaveBeenLastCalledWith({ apartment: 'a3', who: 'u2', order: 'new' }, true);
     // With a filter and nothing in it: said so, the filters and its chip still there.
     draw(1, 1, { operations: [], filter: { ...NO_FILTER, who: 'auto' } });
     expect(outlet.textContent).toContain('Nessuna modifica con questi filtri.');
@@ -640,8 +644,13 @@ describe('renderNotifications', () => {
 
   describe('«Filtra» (R562)', () => {
     const onFilter = vi.fn<(filter: LogFilter) => void>();
-    const draw = (filter: LogFilter = NO_FILTER, operations = [op()]): void => {
+    const draw = (
+      filter: LogFilter = NO_FILTER,
+      operations = [op()],
+      over: Partial<NotificationsInput> = {},
+    ): void => {
       renderNotifications(outlet, {
+        ...over,
         today: TODAY,
         operations,
         onUndo: vi.fn(),
@@ -699,18 +708,31 @@ describe('renderNotifications', () => {
       open().click();
       open().click();
       expect(panel().hidden).toBe(true);
+      // Tab out of it closes it; moving inside it does not (review of R562).
+      open().click();
+      const [first, second] = [...panel().querySelectorAll('button')];
+      first?.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: second }));
+      expect(panel().hidden).toBe(false);
+      first?.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: panel() }));
+      expect(panel().hidden).toBe(false);
+      const away = document.createElement('button');
+      document.body.append(away);
+      first?.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: away }));
+      expect(panel().hidden).toBe(true);
+      expect(open().getAttribute('aria-expanded')).toBe('false');
+      away.remove();
     });
 
-    it('applies a choice at once and stays open when the page is drawn again', () => {
+    it('says a choice comes from the panel, and opens it when the caller asks', () => {
       draw();
       open().click();
       const robin = [...panel().querySelectorAll('button')].find((b) => b.textContent === 'Robin');
       robin?.click();
-      expect(onFilter).toHaveBeenLastCalledWith({ ...NO_FILTER, who: 'auto' });
-      draw({ ...NO_FILTER, who: 'auto' });
+      expect(onFilter).toHaveBeenLastCalledWith({ ...NO_FILTER, who: 'auto' }, true);
+      // The caller draws it again open after that choice, closed otherwise.
+      draw({ ...NO_FILTER, who: 'auto' }, [op()], { filtersOpen: true });
       expect(panel().hidden).toBe(false);
       expect(open().getAttribute('aria-expanded')).toBe('true');
-      // Drawn again for anything else: closed.
       draw({ ...NO_FILTER, who: 'auto' });
       expect(panel().hidden).toBe(true);
     });
@@ -741,13 +763,16 @@ describe('renderNotifications', () => {
       expect(chips()).toEqual(['Senza appartamento', 'Elena']);
     });
 
-    it('gives way to «Annulla» and «Fine» while selecting', () => {
-      draw(NO_FILTER, [op({ undoable: true })]);
+    it('gives way to «Annulla» and «Fine» while selecting, with its chips', () => {
+      draw({ ...NO_FILTER, who: 'auto' }, [op({ undoable: true })]);
       const menu = open().parentElement as HTMLElement;
+      const bar = outlet.querySelector('.log-chips') as HTMLElement;
       selectFirst();
       expect(menu.hidden).toBe(true);
+      expect(bar.hidden).toBe(true);
       (outlet.querySelector('.log-done') as HTMLButtonElement).click();
       expect(menu.hidden).toBe(false);
+      expect(bar.hidden).toBe(false);
     });
   });
 

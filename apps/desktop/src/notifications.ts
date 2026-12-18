@@ -1103,8 +1103,13 @@ export interface NotificationsInput {
   conguaglioHref?: (apartmentId: string, label: string) => string;
   /** R560: the filter the operations were read with; `NO_FILTER` when absent. */
   filter?: LogFilter;
-  /** Reads the page again with another filter; absent: no filters drawn. */
-  onFilter?: (filter: LogFilter) => void;
+  /**
+   * Reads the page again with another filter; absent: no filters drawn. `inPanel`: chosen in the
+   * panel of «Filtra» (R562), which the caller draws open again.
+   */
+  onFilter?: (filter: LogFilter, inPanel?: boolean) => void;
+  /** R562: the panel of «Filtra» drawn open, after a choice made in it. */
+  filtersOpen?: boolean;
   /** The apartments of the group and its people, for the filters. */
   choices?: {
     apartments: readonly { id: string; name: string }[];
@@ -1334,11 +1339,6 @@ export const screenDates = (text: string): string =>
     (_m, y: string, mo: string, d: string) => `${d}/${mo}/${y}`,
   );
 
-/**
- * R562: a filter chosen in the panel of «Filtra» draws the page again: the panel opens again on
- * that drawing, not on any later one.
- */
-let reopenFilters = false;
 /** An undo under way: the page is drawn again after it, its «⋯» off until it ends. */
 let undoing: Promise<unknown> | undefined;
 
@@ -1453,8 +1453,9 @@ function activeFilters(
  */
 function filterMenu(
   filter: LogFilter,
-  onFilter: (filter: LogFilter) => void,
+  onFilter: (filter: LogFilter, inPanel?: boolean) => void,
   choices: NonNullable<NotificationsInput['choices']>,
+  open: boolean,
 ): HTMLElement {
   const host = el('span', 'log-filter-menu');
   const count = activeFilters(filter, choices).length;
@@ -1471,18 +1472,13 @@ function filterMenu(
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', 'Filtri');
   panel.hidden = true;
+  // A press on its empty part keeps the focus in it, for Esc and for the focus leaving it.
+  panel.tabIndex = -1;
   button.setAttribute('aria-controls', panel.id);
   const close = el('button', 'btn-link log-filter-close', 'Chiudi');
   close.type = 'button';
   panel.append(
-    logFilters(
-      filter,
-      (next) => {
-        reopenFilters = true;
-        onFilter(next);
-      },
-      choices,
-    ),
+    logFilters(filter, (next) => onFilter(next, true), choices),
     close,
   );
   const outside = (event: Event): void => {
@@ -1510,11 +1506,12 @@ function filterMenu(
   host.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !panel.hidden) hide(true);
   });
+  // Tab out of it closes it (review of R562).
+  host.addEventListener('focusout', (event) => {
+    if (!panel.hidden && !host.contains(event.relatedTarget as Node | null)) hide(false);
+  });
   host.append(button, panel);
-  if (reopenFilters) {
-    reopenFilters = false;
-    show(false);
-  }
+  if (open) show(false);
   return host;
 }
 
@@ -1573,7 +1570,10 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
   const filter = input.filter ?? NO_FILTER;
   const { onFilter } = input;
   const choices = input.choices ?? { apartments: [], people: [] };
-  const filters = onFilter === undefined ? undefined : filterMenu(filter, onFilter, choices);
+  const filters =
+    onFilter === undefined
+      ? undefined
+      : filterMenu(filter, onFilter, choices, input.filtersOpen === true);
   if (filters !== undefined) head.append(filters);
   const chips = onFilter === undefined ? undefined : filterChips(filter, onFilter, choices);
   // R560: each row that can be undone has its «⋯» (Annulla, Seleziona); «Seleziona» shows a box
@@ -1706,6 +1706,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
     done.hidden = !on;
     // R562: «Annulla» and «Fine» take the place of «Filtra».
     if (filters !== undefined) filters.hidden = on;
+    if (chips !== undefined) chips.hidden = on;
     for (const menu of section.querySelectorAll<HTMLElement>('.row-menu')) menu.hidden = on;
     if (!on) {
       chosen.clear();

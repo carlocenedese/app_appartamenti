@@ -676,6 +676,7 @@ export async function showShellDemo(
           summary: 'Registrata bolletta Elettra Energia 2026-10-01–2026-10-31',
           automatic: true,
           undoable: true,
+          icon: 'bill-electricity',
         },
       ].filter((o) => passes(filter, o)),
     );
@@ -2877,6 +2878,8 @@ export async function showShellDemo(
     let turn = 0;
     // The people last read: the «Chi» control keeps its choices when a reading fails.
     let knownPeople: { id: string; name: string }[] = [];
+    // R562: the next drawing follows a choice made in the panel of «Filtra»: drawn open again.
+    let filtersOpen = false;
     /** `from`: the first row added by «Mostra altre»; `control`: the filter just changed. */
     const show = (from?: number, control?: number): void => {
       const mine = (turn += 1);
@@ -2903,11 +2906,15 @@ export async function showShellDemo(
         .then(
           ({ list, users }) => {
             if (mine !== turn) return;
+            const open = filtersOpen;
+            filtersOpen = false;
             renderNotifications(outlet, {
               operations: list.slice(0, logShown),
               today: now().today,
               filter: logFilter,
-              onFilter: (next) => {
+              filtersOpen: open,
+              onFilter: (next, inPanel) => {
+                filtersOpen = inPanel === true;
                 logFilter = next;
                 logShown = OPERATIONS_STEP;
                 show(undefined, filterControls().indexOf(document.activeElement as Element));
@@ -2956,6 +2963,7 @@ export async function showShellDemo(
           },
           () => {
             if (mine !== turn) return;
+            filtersOpen = false;
             const more = outlet.querySelector<HTMLButtonElement>('.log-more');
             if (from !== undefined && more !== null) {
               // The list stays as it was.
