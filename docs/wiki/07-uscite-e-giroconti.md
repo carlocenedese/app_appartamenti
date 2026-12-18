@@ -62,7 +62,7 @@ Se il movimento è una falsa proposta (non è un giroconto), toglila con «Esclu
 Quando serve: hai confermato uno scopo sbagliato.
 
 1. Apri «Cronologia».
-2. Sulla riga più recente del giroconto confermato scegli lo scopo nel menu e premi «Cambia lo scopo».
+2. Sulla riga più recente del giroconto confermato premi «⋯» e scegli «Cambia lo scopo…»: sotto la riga compare il menu dello scopo. Scegli lo scopo e premi «Cambia lo scopo» (Esc lo nasconde).
 
 Cosa succede dopo: «Scopo cambiato.» e «Si annulla da qui.» Cambia solo quel giroconto. Se avevi ricordato i due conti, anche i prossimi giroconti prendono lo scopo nuovo; quelli già registrati da Robin restano con lo scopo di prima. Se il giroconto ha già l'altra parte collegata, «Annulla» è rifiutato: usa «Cambia lo scopo».
 

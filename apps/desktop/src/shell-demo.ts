@@ -2848,7 +2848,6 @@ export async function showShellDemo(
   let logShown = OPERATIONS_STEP;
   // The filter of the history (R560): kept for the session.
   let logFilter: LogFilter = NO_FILTER;
-  // «Cronologia»: the journal, read each time the page is shown.
   // «Guida» (R528): the pages of docs/wiki, loaded the first time the guide is opened.
   const showGuide = (outlet: HTMLElement, slug: string | undefined): void => {
     outlet.replaceChildren(el('h1', '', 'Guida'), el('p', 'muted', 'Carico la guida…'));
@@ -2868,6 +2867,7 @@ export async function showShellDemo(
       },
     );
   };
+  // «Cronologia»: the journal, read each time the page is shown.
   const showNotifications = (outlet: HTMLElement): void => {
     outlet.replaceChildren(el('h1', '', 'Cronologia'), el('p', 'muted', 'Carico il registro…'));
     const filterControls = (): Element[] => [
@@ -2905,6 +2905,7 @@ export async function showShellDemo(
             if (mine !== turn) return;
             renderNotifications(outlet, {
               operations: list.slice(0, logShown),
+              today: now().today,
               filter: logFilter,
               onFilter: (next) => {
                 logFilter = next;
@@ -2939,9 +2940,13 @@ export async function showShellDemo(
               conguaglioHref: (apartmentId, label) =>
                 routeHash({ page: 'appartamento', apartmentId, tab: 'conguaglio', period: label }),
             });
-            // The page is drawn again: the keyboard stays on the filter it changed.
+            // The page is drawn again: the keyboard stays on the filter it changed; after the «×»
+            // of a chip, that is gone, on «Filtra» (R562).
             if (control !== undefined)
-              (filterControls()[control] as HTMLElement | undefined)?.focus();
+              (
+                (filterControls()[control] as HTMLElement | undefined) ??
+                outlet.querySelector<HTMLElement>('.log-filter-open')
+              )?.focus();
             if (from === undefined) return;
             // The keyboard goes on from the first row added.
             const row = outlet.querySelectorAll<HTMLElement>('.log-row')[from];

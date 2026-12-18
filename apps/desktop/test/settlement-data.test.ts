@@ -605,6 +605,7 @@ describe('loadSettlementData', () => {
     renderNotifications(outlet, {
       operations,
       onUndo,
+      today: '2026-12-18',
       toast: vi.fn(),
       conguaglioHref: (apartmentId, label) => `#/${apartmentId}/conguaglio/${label}`,
     });

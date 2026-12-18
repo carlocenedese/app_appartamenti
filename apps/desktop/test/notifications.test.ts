@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { NO_FILTER, renderNotifications } from '../src/notifications';
+import { NO_FILTER, operationIcon, renderNotifications } from '../src/notifications';
 import type {
   LogFilter,
   NotificationsInput,
@@ -11,6 +11,13 @@ import { localTime } from '../src/folder-status';
 import { infoText } from './helpers/info';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** A day far from those of the operations below: no «Oggi», no «Ieri». */
+const TODAY = '2026-12-18';
+/** The day of the computer of `at`, as `YYYY-MM-DD`. */
+const dayOf = (at: string): string => {
+  const [d, m, y] = localTime(at).slice(0, 10).split('/');
+  return `${String(y)}-${String(m)}-${String(d)}`;
+};
 const op = (over: Partial<RecentOperation> = {}): RecentOperation => ({
   id: 'op-1',
   at: '2026-11-30T10:00:00.000Z',
@@ -33,7 +40,7 @@ function render(
   result: Promise<UndoAutomaticResult> = Promise.resolve('undone'),
 ) {
   const onUndo = vi.fn(() => result);
-  renderNotifications(outlet, { operations, onUndo, toast });
+  renderNotifications(outlet, { operations, onUndo, toast, today: TODAY });
   return onUndo;
 }
 const undoButton = () =>
@@ -64,6 +71,7 @@ describe('renderNotifications', () => {
   it('«Mostra altre» asks for more, and is there only when there are (R453, 21)', () => {
     const onMore = vi.fn();
     renderNotifications(outlet, {
+      today: TODAY,
       operations: [op()],
       onUndo: () => Promise.resolve('undone'),
       toast,
@@ -86,6 +94,9 @@ describe('renderNotifications', () => {
       infoText(outlet.querySelector('.title-info') ?? outlet, 'Informazioni su Cronologia'),
     ).toBe('Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, per giorno.');
     expect(outlet.querySelector('.page-head p')).toBeNull();
+    // R562: the title says it; no «Registro delle modifiche», no accordions.
+    expect(outlet.textContent).not.toContain('Registro delle modifiche');
+    expect(outlet.querySelector('details')).toBeNull();
     const details = [...outlet.querySelectorAll('.list-detail')].map((d) => d.textContent);
     // The day is the group's: a row says the hour alone.
     expect(details[0]).toMatch(/^Elena · \d\d:\d\d$/);
@@ -96,52 +107,96 @@ describe('renderNotifications', () => {
     );
   });
 
-  it('groups the changes by day, newest first, each day an accordion (17 Dec 2026)', () => {
+  it('groups the changes by day under plain headings: Oggi, Ieri, then the date (R562)', () => {
     // 10:00 and 10:30 UTC fall on the same day from Auckland to Los Angeles.
-    render([
-      op({ id: 'a', at: '2026-11-30T10:30:00.000Z' }),
-      op({ id: 'b', at: '2026-11-30T10:00:00.000Z' }),
-      op({ id: 'c', at: '2026-11-28T10:00:00.000Z' }),
+    renderNotifications(outlet, {
+      today: dayOf('2026-11-30T10:00:00.000Z'),
+      operations: [
+        op({ id: 'a', at: '2026-11-30T10:30:00.000Z' }),
+        op({ id: 'b', at: '2026-11-30T10:00:00.000Z' }),
+        op({ id: 'c', at: '2026-11-29T10:00:00.000Z' }),
+        op({ id: 'd', at: '2026-11-28T10:00:00.000Z' }),
+        op({ id: 'e', at: '2025-12-16T10:00:00.000Z' }),
+      ],
+      onUndo: vi.fn(),
+      toast,
+    });
+    const days = [...outlet.querySelectorAll('h2.log-day')];
+    expect(days.map((d) => d.textContent)).toEqual([
+      'Oggi',
+      'Ieri',
+      'sabato 28 novembre',
+      'martedì 16 dicembre 2025',
     ]);
-    const days = [...outlet.querySelectorAll<HTMLDetailsElement>('details.log-day')];
-    expect(days.map((d) => d.querySelector('.log-day-date')?.textContent)).toEqual([
-      'lunedì 30/11/2026',
-      'sabato 28/11/2026',
+    // Each heading with its list, no count.
+    expect(days.map((d) => d.nextElementSibling?.querySelectorAll('li').length)).toEqual([
+      2, 1, 1, 1,
     ]);
-    expect(days.map((d) => d.querySelector('.log-day-count')?.textContent)).toEqual([
-      '2 modifiche',
-      '1 modifica',
-    ]);
-    expect(days.map((d) => d.querySelectorAll('li').length)).toEqual([2, 1]);
-    // The newest day open, the others closed.
-    expect(days.map((d) => d.open)).toEqual([true, false]);
-    // A day heading for each, to jump from day to day.
-    expect(outlet.querySelectorAll('details.log-day summary h3')).toHaveLength(2);
+    expect(outlet.textContent).not.toMatch(/\d modific/);
+  });
+
+  it('says «Ieri» across a new year', () => {
+    // 08:00 UTC on 31 December: the 31st from Auckland to Los Angeles.
+    renderNotifications(outlet, {
+      today: '2027-01-01',
+      operations: [op({ at: '2026-12-31T08:00:00.000Z' })],
+      onUndo: vi.fn(),
+      toast,
+    });
+    expect(outlet.querySelector('h2.log-day')?.textContent).toBe('Ieri');
   });
 
   it('takes the day of the computer, not of UTC', () => {
     // 23:30 UTC: the 30th in Auckland, the 29th in Los Angeles.
     const at = '2026-11-29T23:30:00.000Z';
     render([op({ at })]);
-    expect(outlet.querySelector('.log-day-date')?.textContent).toMatch(
-      new RegExp(`^\\S+ ${localTime(at).slice(0, 10)}$`),
+    expect(outlet.querySelector('h2.log-day')?.textContent).toBe(
+      dayOf(at) === '2026-11-30' ? 'lunedì 30 novembre' : 'domenica 29 novembre',
     );
+    renderNotifications(outlet, {
+      today: dayOf(at),
+      operations: [op({ at })],
+      onUndo: vi.fn(),
+      toast,
+    });
+    expect(outlet.querySelector('h2.log-day')?.textContent).toBe('Oggi');
   });
 
-  it('keeps the days opened or closed by hand when the page is drawn again', () => {
-    const ops = [
-      op({ id: 'a', at: '2026-11-30T10:00:00.000Z' }),
-      op({ id: 'c', at: '2026-11-28T10:00:00.000Z' }),
-      op({ id: 'd', at: '2026-11-27T10:00:00.000Z' }),
-    ];
-    render(ops);
-    const days = () => [...outlet.querySelectorAll<HTMLDetailsElement>('details.log-day')];
-    const [first, second] = days();
-    if (first === undefined || second === undefined) throw new Error('no days');
-    first.open = false;
-    second.open = true;
-    render([...ops, op({ id: 'e', at: '2026-11-20T10:00:00.000Z' })]);
-    expect(days().map((d) => d.open)).toEqual([false, true, false, false]);
+  it('puts an icon by kind before each row, hidden from screen readers (R562)', () => {
+    render([op({ icon: 'icon-transfers' }), op({ id: 'b' })]);
+    const icons = [...outlet.querySelectorAll('li > .log-icon')];
+    expect(icons.map((i) => i.className)).toEqual([
+      'icon log-icon icon-transfers',
+      'icon log-icon icon-history',
+    ]);
+    expect(icons.every((i) => i.getAttribute('aria-hidden') === 'true')).toBe(true);
+  });
+
+  it('picks the icon of an operation from its kind (R562)', () => {
+    const bill = (category: string) => [{ after: { id: 'b1', category } }];
+    expect(operationIcon('bill.register-auto', bill('gas'))).toBe('bill-gas');
+    expect(operationIcon('bill.paid', bill('elettricita'))).toBe('bill-electricity');
+    expect(operationIcon('instalment.register', [{ after: { kind: 'tari' } }])).toBe('bill-tari');
+    expect(operationIcon('bill.manual', [])).toBe('bill-other');
+    expect(operationIcon('payment.manual', [])).toBe('icon-deadlines');
+    expect(operationIcon('deposit.keep', [])).toBe('icon-deadlines');
+    expect(operationIcon('outgoing.tenant', [])).toBe('icon-deadlines');
+    // The runs of the reconciliation go with the movements, whatever they write.
+    expect(operationIcon('income.reconcile', [])).toBe('icon-transfers');
+    expect(operationIcon('outgoing.reconcile', [])).toBe('icon-transfers');
+    expect(operationIcon('transfer.confirm', [])).toBe('icon-transfers');
+    expect(operationIcon('statement.import', [])).toBe('icon-transfers');
+    expect(operationIcon('imu.assign', [])).toBe('icon-taxes');
+    expect(operationIcon('tax.estimate', [])).toBe('icon-taxes');
+    expect(operationIcon('tenancy.takeover', [])).toBe('icon-apartments');
+    expect(operationIcon('apartment.create', [])).toBe('icon-apartments');
+    // The settlement periods of an apartment, changed in «Modifica».
+    expect(operationIcon('period.change', [])).toBe('icon-apartments');
+    expect(operationIcon('settings.save', [])).toBe('icon-settings');
+    expect(operationIcon('bank-profile.save', [])).toBe('icon-settings');
+    expect(operationIcon('period.close', [])).toBe('icon-check');
+    expect(operationIcon('period.rent-mark', [])).toBe('icon-check');
+    expect(operationIcon('annualita.import', [])).toBe('icon-history');
   });
 
   it('has a «⋯» with «Annulla» and «Seleziona» on each row that can be undone (R560)', () => {
@@ -156,7 +211,7 @@ describe('renderNotifications', () => {
       }),
     ]);
     // No «Seleziona» beside the title any more.
-    expect(outlet.querySelector('.log-head')?.textContent).not.toContain('Seleziona');
+    expect(outlet.querySelector('.page-head')?.textContent).not.toContain('Seleziona');
     const rows = [...outlet.querySelectorAll('li')];
     expect(rows.map((row) => row.querySelector('.row-menu-button') !== null)).toEqual([
       true,
@@ -180,6 +235,8 @@ describe('renderNotifications', () => {
     expect(undoChosen().hidden).toBe(true);
     // «Seleziona» from the third row: the boxes appear, that row ticked, the «⋯» hidden.
     menuItem(1, 'Seleziona');
+    // R562: «Annulla» and «Fine» on the right of the page head, where «Filtra» was.
+    expect(undoChosen().closest('.page-head')).not.toBeNull();
     expect(outlet.querySelector('.log-history')?.classList.contains('is-selecting')).toBe(true);
     expect(checks().filter((c) => !c.classList.contains('is-locked'))).toHaveLength(2);
     expect(checks().map((c) => c.checked)).toEqual([false, true, false]);
@@ -232,6 +289,7 @@ describe('renderNotifications', () => {
       Promise.resolve('undone-change'),
     );
     renderNotifications(outlet, {
+      today: TODAY,
       operations: [
         op({ id: 'old', at: '2026-11-30T09:00:00.000Z', undoable: true }),
         op({ id: 'mid', at: '2026-11-30T10:00:00.000Z', undoable: true }),
@@ -263,6 +321,7 @@ describe('renderNotifications', () => {
       Promise.resolve('undone-change'),
     );
     renderNotifications(outlet, {
+      today: TODAY,
       operations: [
         op({ id: 'b', at: '2026-11-30T11:00:00.000Z', summary: 'Dopo', undoable: true }),
         op({
@@ -318,6 +377,7 @@ describe('renderNotifications', () => {
         }),
     );
     renderNotifications(outlet, {
+      today: TODAY,
       operations: [
         op({ id: 'b', summary: 'Dopo', undoable: true }),
         op({ id: 'a', summary: 'Prima', undoable: true }),
@@ -359,23 +419,16 @@ describe('renderNotifications', () => {
     expect(undoChosen().textContent).toBe('Annulla 1 modifica');
   });
 
-  it('«Fine» goes back to the «⋯» of the row that started, or the first one shown (R560)', () => {
+  it('«Fine» goes back to the «⋯» of the row that started (R560)', () => {
     document.body.append(outlet);
     render([
       op({ id: 'a', at: '2026-11-30T10:00:00.000Z', undoable: true }),
       op({ id: 'b', at: '2026-11-30T09:00:00.000Z', undoable: true }),
       op({ id: 'c', at: '2026-11-27T10:00:00.000Z', undoable: true }),
     ]);
-    const done = () => outlet.querySelector('.log-done') as HTMLButtonElement;
-    for (const day of outlet.querySelectorAll('details')) day.open = true;
     menuItem(1, 'Seleziona');
-    done().click();
+    (outlet.querySelector('.log-done') as HTMLButtonElement).click();
     expect(document.activeElement).toBe(menus()[1]);
-    // The row that started is in a closed day: the first «⋯» of an open day.
-    menus()[0]?.closest('details')?.removeAttribute('open');
-    menuItem(0, 'Seleziona');
-    done().click();
-    expect(document.activeElement).toBe(menus()[2]);
     outlet.remove();
   });
 
@@ -388,6 +441,7 @@ describe('renderNotifications', () => {
         }),
     );
     renderNotifications(outlet, {
+      today: TODAY,
       operations: [
         op({ id: 'b', summary: 'Dopo', undoable: true }),
         op({ id: 'a', summary: 'Prima', undoable: true }),
@@ -427,7 +481,7 @@ describe('renderNotifications', () => {
       op({ id: 'mid', at: '2026-11-30T10:00:00.000Z', undoable: true }),
       op({ id: 'old', at: '2026-11-30T09:00:00.000Z', undoable: true }),
     ];
-    renderNotifications(outlet, { operations: ops, onUndo, toast });
+    renderNotifications(outlet, { operations: ops, onUndo, toast, today: TODAY });
     menuItem(2, 'Seleziona');
     checks()[0]?.click();
     undoChosen().click();
@@ -439,7 +493,7 @@ describe('renderNotifications', () => {
     );
     onUndo.mockClear();
     results.push('undone-change', 'undone-change');
-    renderNotifications(outlet, { operations: ops, onUndo, toast });
+    renderNotifications(outlet, { operations: ops, onUndo, toast, today: TODAY });
     selectFirst();
     checks()[1]?.click();
     undoChosen().click();
@@ -453,14 +507,14 @@ describe('renderNotifications', () => {
       .mockResolvedValueOnce('undone-change')
       .mockRejectedValueOnce(new Error('disk'));
     document.body.append(outlet);
-    renderNotifications(outlet, { operations: ops, onUndo: failing, toast });
+    renderNotifications(outlet, { operations: ops, onUndo: failing, toast, today: TODAY });
     selectFirst();
     // The keyboard goes on from the box of that row.
     expect(document.activeElement).toBe(checks()[0]);
     checks()[1]?.click();
     undoChosen().click();
     // Drawn again meanwhile: no second undo at the same time.
-    renderNotifications(outlet, { operations: ops, onUndo: failing, toast });
+    renderNotifications(outlet, { operations: ops, onUndo: failing, toast, today: TODAY });
     expect(menus().every((m) => m.disabled)).toBe(true);
     await flush();
     expect(toast).toHaveBeenLastCalledWith(
@@ -496,6 +550,7 @@ describe('renderNotifications', () => {
       over: Partial<NotificationsInput> = {},
     ): void => {
       renderNotifications(outlet, {
+        today: TODAY,
         operations: [op()],
         onUndo: vi.fn(),
         toast,
@@ -525,11 +580,8 @@ describe('renderNotifications', () => {
         (b) => `${b.textContent ?? ''}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''}`,
       );
     draw(3, 2);
-    // Below the title, before the days.
-    const filters = outlet.querySelector('.log-filters');
-    expect(filters?.compareDocumentPosition(outlet.querySelector('.log-day') as Node)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+    // R562: in the panel of «Filtra».
+    expect(outlet.querySelector('.log-filter-panel .log-filters')).not.toBeNull();
     expect(pills('Appartamento')).toEqual([
       'Tutti*',
       'Casa 0',
@@ -575,13 +627,128 @@ describe('renderNotifications', () => {
     where.value = 'a3';
     where.dispatchEvent(new Event('change'));
     expect(onFilter).toHaveBeenLastCalledWith({ apartment: 'a3', who: 'u2', order: 'new' });
-    // With a filter and nothing in it: said so, the filters still there.
+    // With a filter and nothing in it: said so, the filters and its chip still there.
     draw(1, 1, { operations: [], filter: { ...NO_FILTER, who: 'auto' } });
     expect(outlet.textContent).toContain('Nessuna modifica con questi filtri.');
     expect(outlet.querySelector('.log-filters')).not.toBeNull();
+    expect(outlet.querySelector('.log-chip')?.textContent).toContain('Robin');
     // Without `onFilter`, no filters.
     render([op()]);
     expect(outlet.querySelector('.log-filters')).toBeNull();
+    expect(outlet.querySelector('.log-filter-open')).toBeNull();
+  });
+
+  describe('«Filtra» (R562)', () => {
+    const onFilter = vi.fn<(filter: LogFilter) => void>();
+    const draw = (filter: LogFilter = NO_FILTER, operations = [op()]): void => {
+      renderNotifications(outlet, {
+        today: TODAY,
+        operations,
+        onUndo: vi.fn(),
+        toast,
+        filter,
+        onFilter,
+        choices: {
+          apartments: [
+            { id: 'a1', name: 'Lago' },
+            { id: 'a2', name: 'Monte' },
+          ],
+          people: [{ id: 'u1', name: 'Elena' }],
+        },
+      });
+    };
+    const open = () => outlet.querySelector('.log-filter-open') as HTMLButtonElement;
+    const panel = () => outlet.querySelector('.log-filter-panel') as HTMLElement;
+    const chips = () =>
+      [...outlet.querySelectorAll('.log-chip')].map((c) => c.firstChild?.textContent);
+    beforeEach(() => {
+      document.body.append(outlet);
+      onFilter.mockClear();
+      return () => outlet.remove();
+    });
+
+    it('opens a panel beside the title, closed by Esc, a click outside and «Chiudi»', () => {
+      draw();
+      expect(open().closest('.page-head')).not.toBeNull();
+      expect(open().textContent).toBe('Filtra');
+      expect(open().getAttribute('aria-haspopup')).toBe('dialog');
+      expect(open().getAttribute('aria-expanded')).toBe('false');
+      expect(panel().hidden).toBe(true);
+      expect(panel().getAttribute('role')).toBe('dialog');
+      open().click();
+      expect(panel().hidden).toBe(false);
+      expect(open().getAttribute('aria-expanded')).toBe('true');
+      // The keyboard goes into it.
+      expect(panel().contains(document.activeElement)).toBe(true);
+      panel().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(panel().hidden).toBe(true);
+      expect(open().getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(open());
+      open().click();
+      // A press inside stays open; one outside closes it.
+      panel().dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      expect(panel().hidden).toBe(false);
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      expect(panel().hidden).toBe(true);
+      open().click();
+      const close = [...panel().querySelectorAll('button')].find((b) => b.textContent === 'Chiudi');
+      close?.click();
+      expect(panel().hidden).toBe(true);
+      expect(document.activeElement).toBe(open());
+      // A second press on «Filtra» closes it too.
+      open().click();
+      open().click();
+      expect(panel().hidden).toBe(true);
+    });
+
+    it('applies a choice at once and stays open when the page is drawn again', () => {
+      draw();
+      open().click();
+      const robin = [...panel().querySelectorAll('button')].find((b) => b.textContent === 'Robin');
+      robin?.click();
+      expect(onFilter).toHaveBeenLastCalledWith({ ...NO_FILTER, who: 'auto' });
+      draw({ ...NO_FILTER, who: 'auto' });
+      expect(panel().hidden).toBe(false);
+      expect(open().getAttribute('aria-expanded')).toBe('true');
+      // Drawn again for anything else: closed.
+      draw({ ...NO_FILTER, who: 'auto' });
+      expect(panel().hidden).toBe(true);
+    });
+
+    it('shows the active filters as chips, each removed by its ×, and counts them', () => {
+      draw();
+      expect(outlet.querySelectorAll('.log-chip')).toHaveLength(0);
+      draw({ apartment: 'a1', who: 'auto', order: 'old' });
+      expect(open().textContent).toBe('Filtra (3)');
+      expect(chips()).toEqual(['Lago', 'Robin', 'Più vecchie prima']);
+      const remove = [...outlet.querySelectorAll<HTMLButtonElement>('.log-chip button')];
+      expect(remove.map((b) => [b.textContent, b.getAttribute('aria-label')])).toEqual([
+        ['×', 'Togli il filtro: Lago'],
+        ['×', 'Togli il filtro: Robin'],
+        ['×', 'Togli il filtro: Più vecchie prima'],
+      ]);
+      remove[1]?.click();
+      expect(onFilter).toHaveBeenLastCalledWith({ apartment: 'a1', who: '', order: 'old' });
+      remove[0]?.click();
+      expect(onFilter).toHaveBeenLastCalledWith({ apartment: '', who: 'auto', order: 'old' });
+      remove[2]?.click();
+      expect(onFilter).toHaveBeenLastCalledWith({ apartment: 'a1', who: 'auto', order: 'new' });
+      // Removing a chip leaves the panel closed.
+      draw({ apartment: 'a1', who: '', order: 'old' });
+      expect(panel().hidden).toBe(true);
+      draw({ apartment: '-', who: 'u1', order: 'new' });
+      expect(open().textContent).toBe('Filtra (2)');
+      expect(chips()).toEqual(['Senza appartamento', 'Elena']);
+    });
+
+    it('gives way to «Annulla» and «Fine» while selecting', () => {
+      draw(NO_FILTER, [op({ undoable: true })]);
+      const menu = open().parentElement as HTMLElement;
+      selectFirst();
+      expect(menu.hidden).toBe(true);
+      (outlet.querySelector('.log-done') as HTMLButtonElement).click();
+      expect(menu.hidden).toBe(false);
+    });
   });
 
   it('says when there is nothing yet', () => {
@@ -747,11 +914,13 @@ describe('renderNotifications', () => {
     );
   });
 
-  it('changes the purpose of a confirmed transfer from its row (R-G9)', async () => {
+  it('changes the purpose of a confirmed transfer from the «⋯» of its row (R-G9, R562)', async () => {
+    document.body.append(outlet);
     const onPurpose = vi.fn(() =>
       Promise.resolve({ ok: false, text: 'Il giroconto ha già questo scopo.' }),
     );
     renderNotifications(outlet, {
+      today: TODAY,
       operations: [
         op({ summary: 'Confermato un giroconto.', transfer: { id: 'tr-1', purpose: 'saldo' } }),
       ],
@@ -759,10 +928,30 @@ describe('renderNotifications', () => {
       onPurpose,
       toast,
     });
-    const choice = outlet.querySelector('select') as HTMLSelectElement;
+    const box = outlet.querySelector('.log-purpose') as HTMLElement;
+    expect(box.hidden).toBe(true);
+    // A row with no undo still has its «⋯», with this alone.
+    const button = menus()[0];
+    expect(
+      [...(button?.parentElement?.querySelectorAll('.row-menu-item') ?? [])].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(['Cambia lo scopo…']);
+    menuItem(0, 'Cambia lo scopo…');
+    expect(box.hidden).toBe(false);
+    const choice = box.querySelector('select') as HTMLSelectElement;
+    expect(document.activeElement).toBe(choice);
+    // Esc hides it, the keyboard back on «⋯»; a second choice too.
+    choice.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(box.hidden).toBe(true);
+    expect(document.activeElement).toBe(button);
+    menuItem(0, 'Cambia lo scopo…');
+    menuItem(0, 'Cambia lo scopo…');
+    expect(box.hidden).toBe(true);
+    menuItem(0, 'Cambia lo scopo…');
     expect(choice.value).toBe('saldo');
     choice.value = 'altro';
-    const change = outlet.querySelector('.log-purpose button') as HTMLButtonElement;
+    const change = box.querySelector('button') as HTMLButtonElement;
     expect(change.textContent).toBe('Cambia lo scopo');
     change.click();
     expect(change.disabled).toBe(true);
@@ -781,22 +970,34 @@ describe('renderNotifications', () => {
     change.disabled = false;
     change.click();
     await flush();
-    expect(outlet.querySelector('.log-purpose')?.previousElementSibling?.textContent).toBeDefined();
     expect([...outlet.querySelectorAll('[role="alert"]')].map((a) => a.textContent)).toContain(
       'Non è stato possibile cambiare lo scopo. Riprova tra poco.',
     );
     expect(change.disabled).toBe(false);
+    // An undoable one has it after «Annulla» and «Seleziona».
+    renderNotifications(outlet, {
+      today: TODAY,
+      operations: [op({ undoable: true, transfer: { id: 'tr-1', purpose: 'saldo' } })],
+      onUndo: vi.fn(),
+      onPurpose,
+      toast,
+    });
+    expect([...outlet.querySelectorAll('.row-menu-item')].map((b) => b.textContent)).toEqual([
+      'Annulla',
+      'Seleziona',
+      'Cambia lo scopo…',
+    ]);
     // Without a folder and a profile it is not offered.
     render([op({ transfer: { id: 'tr-1', purpose: 'saldo' } })]);
     expect(outlet.querySelector('.log-purpose')).toBeNull();
+    expect(menus()).toHaveLength(0);
+    outlet.remove();
   });
 
   it('has no updates of the app: they are in Impostazioni alone (16 Dec 2026)', () => {
-    renderNotifications(outlet, { operations: [], onUndo: vi.fn(), toast });
-    expect([...outlet.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
-      'Registro delle modifiche',
-    ]);
-    // The clock turning back, beside the title of the history (17 Dec 2026).
-    expect(outlet.querySelector('h2 .icon-history')?.getAttribute('aria-hidden')).toBe('true');
+    renderNotifications(outlet, { operations: [], onUndo: vi.fn(), toast, today: TODAY });
+    // R562: no title of the history either, nor its clock (the side bar has it).
+    expect(outlet.querySelectorAll('h2')).toHaveLength(0);
+    expect(outlet.querySelector('.icon-history')).toBeNull();
   });
 });

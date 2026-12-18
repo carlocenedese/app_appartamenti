@@ -48,7 +48,7 @@ Subito dopo l'azione premi «Annulla» nel messaggio in basso. Più tardi apri �
 
 ### Perché Robin rifiuta di annullare?
 
-Il motivo è scritto sotto il titolo «Registro delle modifiche». Di solito altri dati dipendono da quello che vuoi togliere (annulla prima quelli, dal più recente), oppure il periodo di conguaglio è chiuso e va prima riaperto. Vedi [Annullare e riparare](13-annullare-e-riparare.md).
+Il motivo è scritto sotto il titolo «Cronologia». Di solito altri dati dipendono da quello che vuoi togliere (annulla prima quelli, dal più recente), oppure il periodo di conguaglio è chiuso e va prima riaperto. Vedi [Annullare e riparare](13-annullare-e-riparare.md).
 
 ### Robin dice «Sola lettura»: cosa devo fare?
 
