@@ -806,7 +806,14 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
     const ops = (await readJournal(store)).operations.filter(
       (o) => o.kind === 'bill.register-auto',
     );
-    expect(result).toEqual({ registered: 2, stayed: 0, notMoved: 0, undo: ops.map((o) => o.id) });
+    expect(result).toEqual({
+      registered: 2,
+      stayed: 0,
+      notMoved: 0,
+      // The second has the type and period of the first (plan 87).
+      samePeriod: 1,
+      undo: ops.map((o) => o.id),
+    });
     // No personal data in the journal: the summary of an automatic registration only.
     expect(ops.every((o) => !o.summary.includes('luce-'))).toBe(true);
     expect(fs.files.has(`${INBOX}/luce-1.pdf`)).toBe(false);
@@ -815,7 +822,9 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
     for (const id of [...result.undo].reverse()) {
       expect(await undoAutomatic(store, id, { profileId: 'u-1', clock, newId })).toBe('undone');
     }
-    // Their PDFs are back in Da_smistare: read again, they wait held (R420).
+    // The undo takes back the whole file, its waiting document too (`undoBillImport`): it comes
+    // back only when Da_smistare is read again, at the next opening of Robin (review of R568).
+    expect(await loadReviewDocs(io())).toHaveLength(1);
     await run();
     const again = await loadReviewDocs(io());
     expect(again).toHaveLength(3);
@@ -837,6 +846,43 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
     expect((await loadAll(store, 'bill', BillSchema)).records).toEqual([]);
     expect(fs.files.has(`${INBOX}/luce-1.pdf`)).toBe(true);
     expect(fs.files.has(`${INBOX}/luce-2.pdf`)).toBe(true);
+  });
+
+  it('counts a registered one whose filing fails as not moved, never as stayed too', async () => {
+    await waitThenTrust();
+    const docs = (await loadReviewDocs(io())).filter((d) => d.trusted === true);
+    // After the registration, the folder stops answering on the bills: the filing throws.
+    let armed = false;
+    const shaky = new Proxy(store, {
+      get(target, key, receiver) {
+        const value = Reflect.get(target, key, receiver) as unknown;
+        if (typeof value !== 'function') return value;
+        return (...args: unknown[]) => {
+          if (key === 'list' && armed && String(args[0]).endsWith('/bill')) {
+            return Promise.reject(new Error('folder gone'));
+          }
+          const out = (value as (...a: unknown[]) => unknown).apply(target, args);
+          if (key === 'appendJournal' || String(key).startsWith('write')) {
+            if (String(args[0]).includes('/bill/')) armed = true;
+          }
+          return out;
+        };
+      },
+    });
+    const result = await registerTrustedDocs({ ...io(), store: shaky }, docs.slice(0, 1));
+    expect(result).toMatchObject({ registered: 1, stayed: 0, notMoved: 1 });
+  });
+
+  it('says how many have a bill of the same type and period already (plan 87)', async () => {
+    // Registered by itself while trusted, then another of the same period waits.
+    await putPdf('luce-0.pdf', '%PDF luce zero');
+    await run();
+    await profile('bozza');
+    await putPdf('luce-1.pdf', '%PDF luce uno');
+    await run();
+    await profile('confermato');
+    const result = await registerTrustedDocs(io(), await loadReviewDocs(io()));
+    expect(result).toMatchObject({ registered: 1, samePeriod: 1 });
   });
 
   it('keeps going when one is no longer clean, and says how many stayed', async () => {

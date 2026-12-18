@@ -267,6 +267,8 @@ export interface TrustedResult {
   stayed: number;
   /** Registered, their PDF left in Da_smistare. */
   notMoved: number;
+  /** Registered beside a bill of the same type and period (plan 87). */
+  samePeriod: number;
   /** The registrations, oldest first, for «Annulla» in the message. */
   undo: string[];
 }
@@ -280,7 +282,7 @@ export async function registerTrustedDocs(
   io: ReviewIo,
   docs: readonly ReviewDoc[],
 ): Promise<TrustedResult> {
-  const out: TrustedResult = { registered: 0, stayed: 0, notMoved: 0, undo: [] };
+  const out: TrustedResult = { registered: 0, stayed: 0, notMoved: 0, samePeriod: 0, undo: [] };
   const apartments = (await loadAll(io.store, 'apartment', ApartmentSchema)).records;
   for (const doc of docs) {
     if (doc.trusted !== true) continue;
@@ -297,8 +299,14 @@ export async function registerTrustedDocs(
       out.registered += 1;
       out.undo.push(result.operationId);
       const apartment = apartments.find((a) => a.id === doc.apartmentId);
-      const { moved } = await fileRegistered(io, doc, apartment, result.ids);
-      if (moved === false) out.notMoved += 1;
+      // Registered: from here a failure leaves its PDF where it is, never the bill unsaid.
+      try {
+        const { bill, moved } = await fileRegistered(io, doc, apartment, result.ids);
+        if (moved === false) out.notMoved += 1;
+        if (bill !== undefined && (await samePeriodOf(io.store, bill)) !== '') out.samePeriod += 1;
+      } catch {
+        out.notMoved += 1;
+      }
     } catch {
       out.stayed += 1;
     }

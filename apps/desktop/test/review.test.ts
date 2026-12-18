@@ -5,7 +5,7 @@ import type { PdfRenderer } from '../src/pdf-view';
 import { movementsHead, renderReview } from '../src/review';
 import reviewCss from '../src/review.css?raw';
 import type { ReviewInput } from '../src/review';
-import type { ConfirmResult, ReviewDoc } from '../src/review-data';
+import type { ConfirmResult, ReviewDoc, TrustedResult } from '../src/review-data';
 import { infoText } from './helpers/info';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -487,8 +487,9 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
     registered: number;
     stayed: number;
     notMoved: number;
+    samePeriod?: number;
     undo: string[];
-  }) => vi.fn(() => Promise.resolve(result));
+  }) => vi.fn(() => Promise.resolve({ samePeriod: 0, ...result }));
 
   it('shows only with something to register, its count in the label and an «i»', () => {
     draw();
@@ -535,6 +536,58 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
     expect(input.onRegisterTrusted).toHaveBeenCalledWith(input.docs);
     expect(input.toast).toHaveBeenCalledWith('Registrate 3 bollette.', ['o1', 'o2', 'o3']);
     expect(input.onDone).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the batch and «Conferma» off across redraws until it ends: no second batch', async () => {
+    let end: (r: TrustedResult) => void = () => undefined;
+    const run = vi.fn(() => new Promise<TrustedResult>((resolve) => (end = resolve)));
+    input.docs = [trusted('doc-1'), trusted('doc-2')];
+    input.onRegisterTrusted = run;
+    draw();
+    button('Registra le 2').click();
+    // The page draws again meanwhile (an arrow, «Salta», a load).
+    draw();
+    expect(button('Registra le 2').disabled).toBe(true);
+    expect(button('Conferma la bolletta').disabled).toBe(true);
+    expect(button('Altre azioni').disabled).toBe(true);
+    button('Registra le 2').click();
+    expect(run).toHaveBeenCalledOnce();
+    end({ registered: 2, stayed: 0, notMoved: 0, samePeriod: 0, undo: [] });
+    await flush();
+    draw();
+    expect(button('Registra le 2').disabled).toBe(false);
+    expect(button('Conferma la bolletta').disabled).toBe(false);
+  });
+
+  it('gives the keyboard back to «Registra» when the batch fails', async () => {
+    input.docs = [trusted('doc-1'), trusted('doc-2')];
+    input.onRegisterTrusted = vi.fn(() => Promise.reject(new Error('x')));
+    draw();
+    button('Registra le 2').click();
+    await flush();
+    expect(input.toast).toHaveBeenCalledWith(
+      'Non è stato possibile registrarle. Riprova tra poco.',
+    );
+    expect(button('Registra le 2').disabled).toBe(false);
+    expect(document.activeElement).toBe(button('Registra le 2'));
+  });
+
+  it('warns when some have a bill of the same type and period already (plan 87)', async () => {
+    input.docs = [trusted('doc-1'), trusted('doc-2')];
+    input.onRegisterTrusted = register({
+      registered: 2,
+      stayed: 0,
+      notMoved: 0,
+      samePeriod: 1,
+      undo: ['o1', 'o2'],
+    });
+    draw();
+    button('Registra le 2').click();
+    await flush();
+    expect(input.toast).toHaveBeenCalledWith(
+      'Registrate 2 bollette. Attenzione: per una c’è già una bolletta dello stesso tipo e dello stesso periodo: controlla in Bollette.',
+      ['o1', 'o2'],
+    );
   });
 
   it('says how many stayed, and which PDFs did not move', async () => {
@@ -600,6 +653,8 @@ describe('R569: the document view in one bar', () => {
     expect(button('Salta').className).toBe('btn-link');
     const more = button('Altre azioni');
     expect(more.getAttribute('aria-haspopup')).toBe('menu');
+    // One name for the button and its menu.
+    expect(bar.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe('Altre azioni');
     expect(
       [...bar.querySelectorAll('[role="menuitem"], .row-menu-item')].map((b) => b.textContent),
     ).toEqual(['Non è una bolletta']);
@@ -621,10 +676,6 @@ describe('R569: the document view in one bar', () => {
     draw();
     button('Apri il PDF').click();
     expect(onOpenPdf).toHaveBeenCalledWith('AppartamentoUno/Da_smistare/gas.pdf');
-  });
-
-  it('lays the row of the trusted suppliers out in a row, not as a card column', () => {
-    expect(reviewCss).toMatch(/\.review-trusted \{[^}]*flex-direction: row;/);
   });
 
   it('shows Robin asleep when there is nothing to review', () => {

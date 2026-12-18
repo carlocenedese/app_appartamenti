@@ -172,14 +172,26 @@ function trustedText(r: TrustedResult): string {
       : r.stayed === 1
         ? '; una è rimasta da rivedere'
         : `; ${String(r.stayed)} sono rimaste da rivedere`;
+  const same =
+    r.samePeriod === 0
+      ? ''
+      : ` Attenzione: per ${r.samePeriod === 1 ? 'una' : String(r.samePeriod)} c’è già una bolletta dello stesso tipo e dello stesso periodo: controlla in Bollette.`;
   const left =
     r.notMoved === 0
       ? ''
       : r.notMoved === 1
         ? ' Il PDF di una è rimasto in Da_smistare.'
         : ` I PDF di ${String(r.notMoved)} sono rimasti in Da_smistare.`;
-  return `${done}${stayed}.${left}`;
+  return `${done}${stayed}.${left}${same}`;
 }
+
+/**
+ * R568 review: a batch of «Registra le N» is running. Kept for the page, not on a button: a redraw
+ * meanwhile (an arrow, «Salta», a load) must not offer it, or «Conferma», again.
+ */
+let batch = false;
+/** The latest drawing, to give «Registra» back when a batch fails. */
+let drawn: { outlet: HTMLElement; input: ReviewInput } | undefined;
 
 /** R568: the button over the list, when some document would be registered by Robin itself. */
 function trustedBar(input: ReviewInput): HTMLElement | undefined {
@@ -196,17 +208,29 @@ function trustedBar(input: ReviewInput): HTMLElement | undefined {
   robin.setAttribute('aria-hidden', 'true');
   const run = el('button', 'btn btn-primary', n === 1 ? 'Registra' : `Registra le ${String(n)}`);
   run.type = 'button';
-  run.disabled = input.writable === false;
+  run.disabled = batch || input.writable === false;
   run.addEventListener('click', () => {
+    if (batch) return;
+    batch = true;
     run.disabled = true;
+    // The bar drawn now goes off too; a redraw keeps it off (`busy(batch)`).
+    for (const b of drawn?.outlet.querySelectorAll('.review-bar button') ?? []) {
+      (b as HTMLButtonElement).disabled = true;
+    }
     onRegisterTrusted(input.docs).then(
       (result) => {
+        batch = false;
         told(input.toast, trustedText(result), result.undo);
         input.onDone();
       },
       () => {
-        run.disabled = false;
+        batch = false;
         input.toast('Non è stato possibile registrarle. Riprova tra poco.');
+        // The page as it is now, its buttons on again, and the keyboard back on «Registra».
+        if (drawn !== undefined) {
+          renderReview(drawn.outlet, { ...drawn.input, focusOnDraw: false });
+          drawn.outlet.querySelector<HTMLButtonElement>('.review-trusted .btn-primary')?.focus();
+        }
       },
     );
   });
@@ -266,14 +290,17 @@ function actionBar(
   skip.addEventListener('click', () => input.onShow((index + 1) % docs.length));
   const { onOpenPdf } = input;
   const { path } = doc;
-  const menu = rowMenu('documento', [
+  const menu = rowMenu('Altre azioni', [
     ['Non è una bolletta', () => dismiss()],
     ...(onOpenPdf === undefined || path === undefined
       ? []
       : [['Apri il PDF', () => onOpenPdf(path)] as const]),
   ]);
   const more = menu.querySelector('button') as HTMLButtonElement;
-  more.setAttribute('aria-label', 'Altre azioni');
+  // One name for the button and its menu.
+  for (const node of [more, menu.querySelector('[role="menu"]')]) {
+    node?.setAttribute('aria-label', 'Altre azioni');
+  }
   more.title = 'Altre azioni';
   const busy = (on: boolean): void => {
     if (confirm !== undefined) confirm.disabled = on;
@@ -301,7 +328,8 @@ function actionBar(
       () => failed('Non è stato possibile metterlo da parte. Riprova tra poco.'),
     );
   }
-  busy(false);
+  // R568 review: off while a batch of «Registra le N» runs.
+  busy(batch);
   bar.append(...(confirm === undefined ? [] : [confirm]), skip, el('span', 'spacer'), menu);
   return { bar, busy };
 }
@@ -310,6 +338,7 @@ function actionBar(
 const drafts = new Map<string, Map<string, string>>();
 
 export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
+  drawn = { outlet, input };
   const { docs } = input;
   // What was typed in a document that is gone goes with it.
   for (const id of drafts.keys()) {
