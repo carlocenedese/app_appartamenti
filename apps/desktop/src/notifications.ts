@@ -1354,7 +1354,7 @@ function logFilters(
   group(
     'who',
     'Chi',
-    [['', 'Tutti'], ['auto', 'Automatico'], ...named(choices.people)],
+    [['', 'Tutti'], ['auto', 'Robin'], ...named(choices.people)],
     1 + choices.people.length > 3,
   );
   const box = el('div', 'log-filter');
@@ -1650,7 +1650,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         el(
           'span',
           'list-detail',
-          [op.automatic ? 'Automatico' : op.who, localTime(op.at).slice(11), op.apartmentName]
+          [op.automatic ? 'Robin' : op.who, localTime(op.at).slice(11), op.apartmentName]
             .filter((part) => part !== undefined)
             .join(' · '),
         ),

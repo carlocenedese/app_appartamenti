@@ -89,7 +89,7 @@ describe('renderNotifications', () => {
     const details = [...outlet.querySelectorAll('.list-detail')].map((d) => d.textContent);
     // The day is the group's: a row says the hour alone.
     expect(details[0]).toMatch(/^Elena · \d\d:\d\d$/);
-    expect(details[1]).toMatch(/^Automatico · .+ · Via Uno$/);
+    expect(details[1]).toMatch(/^Robin · .+ · Via Uno$/);
     expect(undoButton()).toBeNull();
     expect(outlet.querySelector('.list-title')?.textContent).toBe(
       'Registrata bolletta Fornitore Luce 01/10/2026–31/10/2026',
@@ -537,7 +537,7 @@ describe('renderNotifications', () => {
       'Casa 2',
       'Senza appartamento',
     ]);
-    expect(pills('Chi')).toEqual(['Tutti*', 'Automatico', 'Persona 0', 'Persona 1']);
+    expect(pills('Chi')).toEqual(['Tutti*', 'Robin', 'Persona 0', 'Persona 1']);
     expect(outlet.querySelector('.log-filters select')).toBeNull();
     [...(group('Chi')?.querySelectorAll('button') ?? [])][1]?.click();
     expect(onFilter).toHaveBeenLastCalledWith({ ...NO_FILTER, who: 'auto' });
