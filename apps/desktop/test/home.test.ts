@@ -93,6 +93,21 @@ describe('renderHome', () => {
     expect(outlet.textContent).toContain('Due cose da fare.');
   });
 
+  it('counts the rows left out without «Da rivedere» (R567)', () => {
+    const reviewRow = { ...row(9), icon: 'review' as const, href: '#/da-rivedere' };
+    render({
+      kind: 'ready',
+      model: model({ reviewCount: 2, rows: [reviewRow, row(1), row(2), row(3), row(4)] }),
+    });
+    expect(outlet.querySelectorAll('ul.list > li')).toHaveLength(4);
+    expect(outlet.textContent).not.toContain("C'è un'altra cosa da fare");
+    render({
+      kind: 'ready',
+      model: model({ reviewCount: 2, rows: [reviewRow, row(1), row(2), row(3), row(4), row(5)] }),
+    });
+    expect(outlet.textContent).toContain("C'è un'altra cosa da fare");
+  });
+
   it('leaves out «Cose da fare» when only «Da rivedere» waits (R567)', () => {
     const reviewRow = { ...row(1), icon: 'review' as const, href: '#/da-rivedere' };
     render({ kind: 'ready', model: model({ reviewCount: 16, rows: [reviewRow] }) });
