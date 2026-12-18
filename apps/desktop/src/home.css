@@ -257,6 +257,11 @@
   font-size: 14px;
   font-weight: var(--peso-forte);
 }
+/* R572: the image of the apartment, the size it has on the «Appartamenti» cards (user1). */
+.card-avatar {
+  width: 40px;
+  height: 40px;
+}
 .card-name {
   flex: 1;
   min-width: 0;

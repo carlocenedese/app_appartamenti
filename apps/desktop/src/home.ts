@@ -7,6 +7,7 @@
 import { formatEuro } from '@bollette/core';
 import type { Cents } from '@bollette/core';
 import { localTime } from './folder-status';
+import type { AvatarOf } from './avatar';
 import type { HomeCard, HomeModel, Level } from './home-model';
 import type { SignKind } from './signs';
 import { routeHash } from './shell';
@@ -39,6 +40,8 @@ export interface HomeInput {
   state: HomeState;
   /** Plan 94: «Importa da un’altra cartella» for each apartment, at the first start only. */
   firstBills?: readonly FirstBills[];
+  /** R572: the image of each apartment, as in «Appartamenti»; absent: its initial. */
+  avatarOf?: AvatarOf;
 }
 
 /** An apartment and the import of its bills (plan 94). */
@@ -181,7 +184,7 @@ export function failure(state: Extract<HomeState, { kind: 'error' }>): HTMLEleme
   return box;
 }
 
-function ready(model: HomeModel): HTMLElement[] {
+function ready(model: HomeModel, avatarOf?: AvatarOf): HTMLElement[] {
   // R567: «Da rivedere» is the button at the top only, not a row too.
   const rows = model.rows.filter((row) => row.icon !== 'review');
   const todo = el('section', 'home-todo');
@@ -248,8 +251,16 @@ function ready(model: HomeModel): HTMLElement[] {
       const a = el('a', 'card-link');
       a.href = card.href;
       const head = el('span', 'card-head');
-      const initial = el('span', 'tile', ([...card.name.trim()][0] ?? '').toLocaleUpperCase('it'));
-      initial.setAttribute('aria-hidden', 'true');
+      // R572: inside the link, never a button: the image is changed in the head of the apartment.
+      let initial: HTMLElement;
+      if (avatarOf === undefined) {
+        initial = el('span', 'tile', ([...card.name.trim()][0] ?? '').toLocaleUpperCase('it'));
+        initial.setAttribute('aria-hidden', 'true');
+      } else {
+        initial = avatarOf({ kind: 'apartment', id: card.apartmentId }, card.name, {
+          className: 'card-avatar',
+        });
+      }
       head.append(initial, el('span', 'card-name', card.name));
       const label = el('span', `status status-${card.level}`);
       const mark = sign(card.level);
@@ -324,7 +335,7 @@ export function renderHome(outlet: HTMLElement, input: HomeInput): void {
             ...(input.firstBills === undefined || input.firstBills.length === 0
               ? []
               : [firstBillsBlock(input.firstBills)]),
-            ...ready(state.model),
+            ...ready(state.model, input.avatarOf),
           ]),
   );
 }

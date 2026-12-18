@@ -75,6 +75,27 @@ describe('renderHome', () => {
     );
   });
 
+  it('shows the image of each apartment on its card, as «Appartamenti» does (R572)', () => {
+    const avatarOf = vi.fn((_target: unknown, name: string, options?: { className?: string }) => {
+      const node = document.createElement('span');
+      node.className = `avatar avatar-robin ${options?.className ?? ''}`;
+      node.dataset.name = name;
+      return node;
+    });
+    render({ kind: 'ready', model: model() }, { avatarOf });
+    expect(avatarOf).toHaveBeenCalledWith({ kind: 'apartment', id: 'a1' }, 'appartamento Uno', {
+      className: 'card-avatar',
+    });
+    const head = outlet.querySelector('.cards .card-head') as HTMLElement;
+    expect(head.querySelector('.avatar.card-avatar')).not.toBeNull();
+    expect(head.querySelector('.tile')).toBeNull();
+  });
+
+  it('keeps the initial when no image is given', () => {
+    render({ kind: 'ready', model: model() });
+    expect(outlet.querySelector('.cards .card-head .tile')?.textContent).toBe('A');
+  });
+
   it('tells on hover over a card what there is to do (R570)', () => {
     const card = {
       apartmentId: 'a1',

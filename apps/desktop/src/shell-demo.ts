@@ -1154,6 +1154,7 @@ export async function showShellDemo(
         ...now(),
         ...(data?.userName === undefined ? {} : { userName: data.userName }),
         state: home,
+        avatarOf,
         ...(firstStart.size > 0
           ? {
               firstBills: (data?.apartments ?? []).flatMap((a) => {
