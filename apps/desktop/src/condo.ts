@@ -35,6 +35,8 @@ export interface CondoActions {
   toast: (text: string, undo?: readonly string[]) => void;
   /** Reads the tab again, on `esercizio` when given. */
   reload: (esercizio?: string) => void;
+  /** R565: reads the tab again in place, after a write of «Fornitori». */
+  refresh: () => void;
   /** R565: «Registra da solo» of a supplier profile. */
   autoRegister: (profileId: string, on: boolean) => Promise<ActionOutcome>;
   saveSupplier: (input: SupplierInput) => Promise<ActionOutcome>;
@@ -51,8 +53,11 @@ export type CondoState =
       actions: CondoActions;
       /** R565: false while the folder is read-only: «Fornitori» offers no write. */
       writable?: boolean;
-      /** The year was just chosen: the keyboard goes back to its selector. */
-      focusYear?: boolean;
+      /**
+       * `year`: the year was just chosen, the keyboard goes back to its selector; `suppliers`
+       * (R565): a write of «Fornitori», the keyboard goes back to its title.
+       */
+      focus?: 'year' | 'suppliers';
     };
 
 const STATES: Record<CondoView['rates'][number]['status'], Signed> = {
@@ -474,7 +479,7 @@ function carry(write: Promise<ActionOutcome>, actions: CondoActions, undo?: () =
   void write.then(
     (outcome) => {
       actions.toast(outcome.text, outcome.ok ? outcome.undo : undefined);
-      if (outcome.ok) actions.reload();
+      if (outcome.ok) actions.refresh();
       else undo?.();
     },
     () => {
@@ -514,6 +519,7 @@ function utilitiesGroup(view: CondoView, actions: CondoActions, writable: boolea
       const label = el('label', 'check-row');
       label.title = AUTO_INFO;
       label.append(box, 'Registra da solo');
+      box.setAttribute('aria-label', `Registra da solo: ${u.supplier} · ${word}`);
       box.setAttribute('aria-description', AUTO_INFO);
       box.addEventListener('change', () => {
         box.disabled = true;
@@ -605,7 +611,7 @@ function supplierPanel(
         apartmentIds: v.apartmentIds,
       });
     },
-    actions: { toast: actions.toast, reload: () => actions.reload() },
+    actions: { toast: actions.toast, reload: actions.refresh },
     onClose,
   });
 }
@@ -634,7 +640,9 @@ function suppliersSection(
   add.disabled = !writable;
   add.addEventListener('click', () => open(undefined, add));
   const heading = el('div', 'condo-heading');
-  heading.append(el('h2', '', 'Fornitori'), add);
+  const title = el('h2', '', 'Fornitori');
+  title.tabIndex = -1;
+  heading.append(title, add);
   const hired = el('h3', '', 'Manutenzione e altri contatti');
   const rows: HTMLElement[] = [];
   if (view.suppliers.length === 0) {
@@ -772,5 +780,6 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
   }
   body.push(cards(view), suppliers.section);
   outlet.replaceChildren(...body);
-  if (state.focusYear === true) bar.querySelector('select')?.focus();
+  if (state.focus === 'year') bar.querySelector('select')?.focus();
+  if (state.focus === 'suppliers') suppliers.section.querySelector<HTMLElement>('h2')?.focus();
 }

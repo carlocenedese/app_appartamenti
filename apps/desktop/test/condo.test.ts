@@ -212,6 +212,7 @@ describe('renderCondo', () => {
     addRate: vi.fn<CondoActions['addRate']>(() => Promise.resolve({ ok: true, text: 'fatto' })),
     toast: vi.fn(),
     reload: vi.fn(),
+    refresh: vi.fn(),
     autoRegister: vi.fn<CondoActions['autoRegister']>(() =>
       Promise.resolve({ ok: true, text: 'fatto', undo: ['op-1'] }),
     ),
@@ -481,7 +482,7 @@ describe('the suppliers of the tab (R565)', () => {
     expect([gone?.summary, gone?.undoable]).toEqual(['Tolto il fornitore Elettricista.', true]);
     expect((await view()).suppliers.map((s) => s.id)).toEqual(['forn-1']);
     expect((await removeSupplier(io, id)).text).toContain('non c’è più');
-    expect(await undoAutomatic(io.store, gone?.id ?? '', io)).toBe('undone-change');
+    expect(await undoAutomatic(io.store, gone?.id ?? '', io)).toBe('undone-removal');
     expect((await view()).suppliers.map((s) => s.name)).toEqual([
       'Idraulico Prova',
       'Elettricista Nuovo',
@@ -511,6 +512,7 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     addRate: vi.fn<CondoActions['addRate']>(),
     toast: vi.fn(),
     reload: vi.fn(),
+    refresh: vi.fn(),
     autoRegister: vi.fn<CondoActions['autoRegister']>(() =>
       Promise.resolve({ ok: true, text: 'fatto', undo: ['op-1'] }),
     ),
@@ -575,6 +577,7 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     // No profile, no «Registra da solo».
     expect(boxes.map((b) => b.checked)).toEqual([true, false]);
     expect(boxes[0]?.closest('label')?.textContent).toContain('Registra da solo');
+    expect(boxes[1]?.getAttribute('aria-label')).toBe('Registra da solo: Gasnova · Gas');
     expect(boxes[0]?.closest('label')?.title).toBe(
       'Vale per questo fornitore in tutti gli appartamenti. Spento: Robin chiede sempre conferma.',
     );
@@ -588,7 +591,8 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     box.dispatchEvent(new Event('change'));
     expect(a.autoRegister).toHaveBeenCalledWith('prof-gas', true);
     await vi.waitFor(() => expect(a.toast).toHaveBeenCalledWith('fatto', ['op-1']));
-    expect(a.reload).toHaveBeenCalled();
+    expect(a.refresh).toHaveBeenCalled();
+    expect(a.reload).not.toHaveBeenCalled();
   });
 
   it('a refused «Registra da solo» goes back as it was', async () => {
@@ -638,7 +642,7 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     ticks[1]?.click();
     type('forn-note', 'Chiamare la mattina.');
     submit();
-    await vi.waitFor(() => expect(a.reload).toHaveBeenCalled());
+    await vi.waitFor(() => expect(a.refresh).toHaveBeenCalled());
     expect(a.saveSupplier).toHaveBeenCalledWith({
       trade: 'fabbro',
       name: 'Fabbro Prova',
@@ -678,6 +682,11 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     item('Togli')?.click();
     expect(b.removeSupplier).toHaveBeenCalledWith('forn-1');
     await vi.waitFor(() => expect(b.toast).toHaveBeenCalledWith('tolto', ['op-2']));
+  });
+
+  it('after a write of its own the keyboard goes back to its title', () => {
+    renderCondo(outlet, { kind: 'ready', view: demo(), actions: actions(), focus: 'suppliers' });
+    expect(document.activeElement).toBe(section().querySelector('h2'));
   });
 
   it('read-only: nothing to press, the boxes off', () => {

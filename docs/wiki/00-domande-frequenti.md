@@ -16,7 +16,7 @@ I fornitori di fiducia sì: nella scheda «Condominio», in «Fornitori», li ag
 
 ### Perché Robin mi chiede sempre di confermare le bollette?
 
-Una bolletta si registra da sola solo se il suo fornitore è «fidato» e ha «Registra da solo» acceso. Il fornitore diventa fidato la prima volta che confermi una sua bolletta così come Robin l'ha letta, senza correggere nessun campo (R564). Controlla nella scheda «Condominio», in «Fornitori · Utenze (dalle bollette)»: la riga del fornitore dice «fidato» o «da confermare una volta», e accanto c'è «Registra da solo». Vedi [Condominio](08-condominio.md) e [Bollette](05-bollette.md).
+Una bolletta si registra da sola solo se il suo fornitore è «fidato» e ha «Registra da solo» acceso. Il fornitore diventa fidato la prima volta che confermi una sua bolletta così come Robin l'ha letta, senza correggere nessun campo. Controlla nella scheda «Condominio», in «Fornitori · Utenze (dalle bollette)»: la riga del fornitore dice «fidato» o «da confermare una volta», e accanto c'è «Registra da solo». Vedi [Condominio](08-condominio.md) e [Bollette](05-bollette.md).
 
 ## Banca e movimenti
 

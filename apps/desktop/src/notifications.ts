@@ -128,8 +128,8 @@ const STATEMENT_DIR = recordPath('statement', 'x').slice(0, -'x.json'.length);
 const TAKEOVER = 'tenancy.takeover';
 /** Documents and instalments of the condominium typed in its tab (plan 60). */
 const CONDO = ['condo.document', 'condo.instalment'];
-/** R565: the suppliers of «Condominio · Fornitori» and their «Registra da solo». */
-const SUPPLIERS = ['contact.save', 'contact.remove', 'profile.auto-register'];
+/** R565: a supplier of «Condominio · Fornitori» saved, and «Registra da solo». */
+const SUPPLIERS = ['contact.save', 'profile.auto-register'];
 /** What a person took away (plan 63). */
 const REMOVED = [
   'payable.remove',
@@ -141,6 +141,8 @@ const REMOVED = [
   // Plan 85.
   'consumption.settings-remove',
   'legal-rate.remove',
+  // R565: a supplier of «Condominio · Fornitori».
+  'contact.remove',
 ];
 /**
  * The closing of a settlement period and what came after it (Q1 A, R538): undone newest first, each
