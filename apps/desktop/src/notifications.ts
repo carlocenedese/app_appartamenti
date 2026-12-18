@@ -1498,6 +1498,9 @@ function filterMenu(
     document.addEventListener('mousedown', outside, true);
     if (focus) panel.querySelector<HTMLElement>('button, select')?.focus();
   };
+  // WebKit does not focus a pressed button: without this the control in the open panel loses
+  // the focus to nothing, the panel closes on that, and the click opens it again.
+  button.addEventListener('mousedown', (event) => event.preventDefault());
   button.addEventListener('click', () => {
     if (panel.hidden) show(true);
     else hide(true);

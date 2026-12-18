@@ -708,6 +708,11 @@ describe('renderNotifications', () => {
       open().click();
       open().click();
       expect(panel().hidden).toBe(true);
+      // WebKit: a press on «Filtra» keeps the focus where it is, so the open panel does not
+      // close on its blur and open again on the click (review of R562).
+      const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      open().dispatchEvent(press);
+      expect(press.defaultPrevented).toBe(true);
       // Tab out of it closes it; moving inside it does not (review of R562).
       open().click();
       const [first, second] = [...panel().querySelectorAll('button')];
