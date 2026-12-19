@@ -140,6 +140,10 @@ describe('renderMovements', () => {
     input.rows = [];
     draw();
     expect(outlet.textContent).toContain('Nessun movimento da rivedere');
+    // Robin sleeps, as in «Documenti» (R573).
+    const box = outlet.querySelector('.card.empty-state');
+    expect(box?.querySelector('.robin-sleep')?.getAttribute('aria-hidden')).toBe('true');
+    expect(box?.querySelector('p')?.textContent).toBe('Nessun movimento da rivedere qui.');
   });
 
   it('lists the outgoings without their document, with no action, rows or not (plan 80)', () => {

@@ -197,7 +197,7 @@ import type { TenantsData } from './tenants-data';
 import type { RentState } from './rent';
 import { loadRentData } from './rent-data';
 import type { RentData } from './rent-data';
-import { movementsHead, renderReview } from './review';
+import { movementsHead, renderReview, setMovementsCount } from './review';
 import type { ReviewInput } from './review';
 import type { ConfirmResult, ReviewDoc, ReviewIo } from './review-data';
 import type {
@@ -2647,6 +2647,7 @@ export async function showShellDemo(
   // again) keeps the list on screen and the view where it was, until the new list is read.
   let movementsShown: HTMLElement | undefined;
   let movementsScroll = 0;
+  let movementsCount = 0;
   const showMovements = (outlet: HTMLElement, movement?: string): void => {
     const mine = (movementsTurn += 1);
     const kept = movementsShown !== undefined;
@@ -2656,6 +2657,12 @@ export async function showShellDemo(
     heading.tabIndex = -1;
     // The same height as the head of «Documenti»: the tabs do not jump from one to the other.
     const head = movementsHead(heading);
+    // R573: the chip of what waits; while the list is read again, the count of before.
+    setMovementsCount(head, kept ? movementsCount : 0);
+    const counted = (rows: readonly unknown[]): void => {
+      movementsCount = rows.length;
+      setMovementsCount(head, movementsCount);
+    };
     const slot = el('div', 'payables-slot');
     const names = el('div', 'names-fill');
     const statements = statementIo;
@@ -2793,7 +2800,9 @@ export async function showShellDemo(
     const io = movementsIo;
     if (io === undefined) {
       // The answers of the page are said in the browser too, as inside the app.
-      renderMovements(content, { ...demoMovements(), toast, onDone: () => load() });
+      const demo = demoMovements();
+      counted(demo.rows);
+      renderMovements(content, { ...demo, toast, onDone: () => load() });
       return;
     }
     void import('./movements-data').then(async (m) => {
@@ -2806,6 +2815,7 @@ export async function showShellDemo(
         heading.focus({ preventScroll: kept });
       }
       if (page === 'refused' || page === 'failed') {
+        counted([]);
         content.replaceChildren(
           el(
             'p',
@@ -2818,6 +2828,7 @@ export async function showShellDemo(
         return;
       }
       const core = await import('@bollette/core');
+      counted(page.rows);
       renderMovements(content, {
         ...page,
         monthsFor: (row, tenantId) => m.monthsFor(io, row, tenantId),

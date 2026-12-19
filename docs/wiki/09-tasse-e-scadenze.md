@@ -12,14 +12,14 @@ In alto scegli cosa vedere: «Da fare», «Pagate» o «Tutte», e il «Tipo» (
 
 Gli stati sono: «Pagata», «In ritardo», «Importo diverso», «Da riconciliare», «In scadenza», «Importo da inserire» e «Programmata». Un «—» al posto dell'importo significa che l'importo non c'è ancora. Una voce in ritardo compare anche nella Home.
 
-Le rate del condominio e gli avvisi della TARI arrivano dai loro documenti: non si scrivono qui. L'IMU si scrive con «IMU dell’anno». Tutto il resto si scrive a mano con «Aggiungi voce».
+Le rate del condominio e gli avvisi della TARI arrivano dai loro documenti: non si scrivono qui. Tutto il resto si scrive a mano con «Aggiungi voce»: anche l'IMU, scegliendo il «Tipo» «IMU».
 
 ### Aggiungere una voce a mano
 
 Quando serve: una scadenza che Robin non conosce, come il saldo della cedolare o l'imposta di registro.
 
 1. Apri «Scadenze e pagamenti» e premi «Aggiungi voce».
-2. Scegli l'«Appartamento» e il «Tipo»: registro, bollo, cedolare, F24 o altro.
+2. Scegli il «Tipo»: registro, bollo, cedolare, F24 o altro (con «IMU» i campi cambiano: vedi «IMU dell’anno» più sotto). Poi scegli l'«Appartamento».
 3. Scrivi la «Scadenza» (gg/mm/aaaa).
 4. Scrivi l'«Importo», se lo sai: è facoltativo e lo puoi inserire dopo.
 5. Se vuoi, scrivi l'«Anno di riferimento».
@@ -46,7 +46,7 @@ Le rate del condominio e gli avvisi della TARI non hanno «Modifica»: arrivano 
 
 Quando serve: hai le rate dell'IMU di un appartamento per un anno, come le leggi sull'F24 o dal commercialista. Robin non le calcola.
 
-1. Premi «IMU dell’anno».
+1. Premi «Aggiungi voce» e scegli il «Tipo» «IMU»: compaiono i campi dell'IMU.
 2. Scegli l'«Appartamento» e scrivi l'«Anno».
 3. Se un F24 paga l'IMU di più appartamenti, scegli «Pagato con» lo stesso F24 dell'altro appartamento: avranno le stesse rate.
 4. Per ogni rata scrivi «importo atteso» e «scadenza». Con «Aggiungi una rata» e «Togli l’ultima rata» cambi il numero di rate.

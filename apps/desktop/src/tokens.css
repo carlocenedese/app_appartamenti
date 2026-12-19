@@ -57,6 +57,7 @@
   --robin-attenzione: url('./assets/robin-attention-light.svg');
   --robin-contento: url('./assets/robin-ok-light.svg');
   --robin-dorme: url('./assets/robin-sleep-main-light.svg');
+  --robin-confuso: url('./assets/robin-confused-main-light.svg');
 
   --categoria-luce-fondo: #ede9fe;
   --categoria-luce-segno: #6d28d9;
@@ -203,6 +204,7 @@
   --robin-attenzione: url('./assets/robin-attention-dark.svg');
   --robin-contento: url('./assets/robin-ok-dark.svg');
   --robin-dorme: url('./assets/robin-sleep-main-dark.svg');
+  --robin-confuso: url('./assets/robin-confused-main-dark.svg');
 
   --categoria-luce-fondo: #2a2346;
   --categoria-luce-segno: #c4b5fd;
