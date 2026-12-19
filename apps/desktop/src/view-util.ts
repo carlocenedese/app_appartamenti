@@ -86,6 +86,18 @@ export function button(label: string, onClick: () => void, primary = false): HTM
   return b;
 }
 
+/**
+ * Robin above the words of an empty page, decorative: asleep when there is nothing to do (user1,
+ * 18 December 2026), confused when the page has nothing to work on (R573).
+ */
+export function robinBox(mood: 'sleep' | 'confused', ...words: HTMLElement[]): HTMLElement {
+  const box = el('section', 'card empty-state');
+  const robin = el('span', `robin-${mood}`);
+  robin.setAttribute('aria-hidden', 'true');
+  box.append(robin, ...words);
+  return box;
+}
+
 /** «novembre» for `2026-11`. */
 export const monthOnly = (m: string): string => MONTH_NAMES[Number(m.slice(5, 7)) - 1] ?? m;
 /** «novembre 2026» for `2026-11`. */

@@ -396,7 +396,10 @@ body:has(.shell) {
   color: var(--barra-attiva-testo);
   font-weight: var(--peso-forte);
 }
-.counter {
+/* The chip of «Da rivedere» (R573) has the same look, under its own name: the dot of the narrow
+   sidebar below is of the sidebar only. */
+.counter,
+.review-count {
   display: grid;
   place-items: center;
   min-width: 20px;

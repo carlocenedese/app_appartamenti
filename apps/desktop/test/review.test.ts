@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExtractionResultSchema } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
 import type { PdfRenderer } from '../src/pdf-view';
-import { movementsHead, renderReview } from '../src/review';
+import { movementsHead, renderReview, setMovementsCount } from '../src/review';
 import reviewCss from '../src/review.css?raw';
 import type { ReviewInput } from '../src/review';
 import type { ConfirmResult, ReviewDoc, TrustedResult } from '../src/review-data';
@@ -112,21 +112,37 @@ describe('renderReview', () => {
     expect(movements.classList.contains('review-head')).toBe(true);
     const heading = document.createElement('h1');
     heading.textContent = 'Da rivedere';
-    // Like Documenti, the line on what waits is in sight; only the fixed note is in the «i».
+    // R573: no line under the title; what waits is a chip beside it, its sentence on hover.
     const head = movementsHead(heading);
-    expect(head.querySelector('.page-head-text > p.muted')?.textContent).toBe(
-      'I movimenti che aspettano la tua conferma: finché non li confermi, non entrano nei dati.',
+    expect(head.querySelector('.page-head-text p')).toBeNull();
+    expect(head.querySelector('.review-count')).toBeNull();
+    setMovementsCount(head, 3);
+    const chip = head.querySelector<HTMLElement>('.title-info > .review-count');
+    expect(chip?.title).toBe(
+      '3 movimenti aspettano la tua conferma: finché non li confermi, non entrano nei dati.',
     );
+    expect(chip?.querySelector('[aria-hidden=true]')?.textContent).toBe('3');
+    expect(chip?.querySelector('.visually-hidden')?.textContent).toBe(chip?.title);
+    // The «i» stays beside the title, and the title keeps its own words.
+    expect(head.querySelector('h1 + .legend-host')).not.toBeNull();
+    expect(heading.textContent).toBe('Da rivedere');
+    setMovementsCount(head, 1);
+    expect(head.querySelectorAll('.review-count')).toHaveLength(1);
+    expect(head.querySelector<HTMLElement>('.review-count')?.title).toBe(
+      'Un movimento aspetta la tua conferma: finché non lo confermi, non entra nei dati.',
+    );
+    setMovementsCount(head, 0);
+    expect(head.querySelector('.review-count')).toBeNull();
     expect(infoText(head, 'Informazioni su Da rivedere')).toBe(
       'Robin ignora le categorie della banca («Affitti incassati», «Bonifici ricevuti») e usa solo la classificazione che confermi.',
     );
-    expect(documents?.querySelector('.page-head-text > p.muted')).not.toBeNull();
+    expect(documents?.querySelector('.page-head-text p')).toBeNull();
     // An example in a field reads as an example, not as a value (R543).
     expect(reviewCss).toMatch(
       /\.field-input::placeholder \{[^}]*color: var\(--testo-secondario\);[^}]*opacity: 1;/,
     );
-    // Its height is the one of the head of Documenti, a title and a line (review.css).
-    expect(reviewCss).toMatch(/\.review-head \.page-head-text \{[^}]*min-height/);
+    // Both are as high as the button of Movimenti, there or not (review.css).
+    expect(reviewCss).toMatch(/\.review-head \{[^}]*min-height: var\(--pulsante-altezza\)/);
   });
 
   it('says there is nothing to review', () => {
@@ -134,13 +150,22 @@ describe('renderReview', () => {
     draw();
     expect(outlet.querySelector('h1')?.textContent).toBe('Da rivedere');
     expect(outlet.querySelector('.empty-state h2')?.textContent).toBe('Niente da rivedere');
+    // Nothing waits: no chip, and no line under the title (R573).
+    expect(outlet.querySelector('.page-head .review-count')).toBeNull();
+    expect(outlet.querySelector('.page-head p')).toBeNull();
   });
 
   it('shows one document at a time, with where it is in the list', () => {
     draw();
-    expect(outlet.querySelector('.page-head .muted')?.textContent).toMatch(
-      /^Due voci aspettano la tua conferma/,
+    // R573: the count is a chip beside the title; its sentence on hover, and read aloud.
+    const chip = outlet.querySelector<HTMLElement>('.page-head .title-info > h1 + .review-count');
+    expect(chip?.querySelector('[aria-hidden=true]')?.textContent).toBe('2');
+    expect(chip?.title).toBe(
+      'Due voci aspettano la tua conferma: finché non confermi, non entrano nei dati.',
     );
+    expect(chip?.querySelector('.visually-hidden')?.textContent).toBe(chip?.title);
+    expect(outlet.querySelector('.page-head p')).toBeNull();
+    expect(outlet.querySelector('h1')?.textContent).toBe('Da rivedere');
     expect(outlet.querySelector('.review-position')?.textContent).toBe('1 di 2');
     expect(button('Precedente').disabled).toBe(true);
     button('Successivo').click();
