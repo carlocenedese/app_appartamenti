@@ -23,7 +23,11 @@ describe('loadingRobin', () => {
 
   it('waits before it appears and stands still with reduced motion', () => {
     expect(css).toMatch(/\.loading-robin \{[^}]*animation: [^;]* 0\.3s both/);
-    const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
-    expect(reduced).toMatch(/\.loading-robin svg \*[^}]*animation: none/);
+    const cut = css.indexOf('@media (prefers-reduced-motion: reduce)');
+    const reduced = /\{([^{}]*)\{\s*animation: none/.exec(css.slice(cut))?.[1] ?? '';
+    // Every part that moves is named there: a weaker selector would lose to the rule that moves it.
+    const moving = [...css.slice(0, cut).matchAll(/(\.loading-robin \.[\w-]+) \{[^}]*animation:/g)];
+    expect(moving.length).toBeGreaterThan(4);
+    for (const [, selector] of moving) expect(reduced).toContain(selector);
   });
 });
