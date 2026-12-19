@@ -746,6 +746,8 @@ class GenericIdentifiersTest(ExtractTestCase):
             self.assertEqual(self.identifiers(line), [{"kind": "pod", "value": "IT001E00000000"}],
                              line)
         self.assertEqual(self.identifiers("POD IT001E000000003"), [])
+        self.assertEqual(self.identifiers("POD IT001E 0000 0000 3 kW"),
+                         [{"kind": "pod", "value": "IT001E00000000"}])
 
     def test_pdr_followed_by_numbers(self) -> None:
         for line in ("PDR 00000000000000 1.234 Smc", "PDR 0000 0000 0000 00 1.234 Smc"):
@@ -760,6 +762,11 @@ class GenericIdentifiersTest(ExtractTestCase):
         # Only at the start of the next line, and only right under the label.
         self.assertEqual(self.identifiers("Codice PDR", "Fattura 00000000000000"), [])
         self.assertEqual(self.identifiers("PDR", "Riga", "00000000000000"), [])
+        # Only under a bare label: a table heading or a label with a value of its own is not one.
+        self.assertEqual(self.identifiers("Consumi PDR", "12345678901234 Smc"), [])
+        self.assertEqual(self.identifiers("PDR: n.d.", "00000000000000"), [])
+        self.assertEqual(self.identifiers("PDR:", "00000000000000"),
+                         [{"kind": "pdr", "value": "00000000000000"}])
 
     def test_pdr_after_remi(self) -> None:
         self.assertEqual(

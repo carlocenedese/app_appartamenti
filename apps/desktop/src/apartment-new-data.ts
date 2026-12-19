@@ -698,6 +698,7 @@ async function codesInUseText(
     .filter((s) => supplyIds.includes(s.id))
     .flatMap((s) => s.supplyCodes ?? []);
   const named = removed.filter((r) => used.some((u) => sameCode(u, r)));
+  if (named.length === 0) return `Un codice è ${CODES_IN_USE}: resta finché l’utenza lo usa.`;
   return named.length === 1
     ? `Il codice ${named[0] ?? ''} è ${CODES_IN_USE}: resta finché l’utenza lo usa.`
     : `I codici ${named.join(', ')} sono ${CODES_IN_USE}: restano finché l’utenza li usa.`;

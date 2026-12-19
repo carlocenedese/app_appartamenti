@@ -247,21 +247,26 @@ def _identity(profile: dict[str, Any]) -> tuple[Any, ...]:
 
 # R571 (user1, 19 Dec 2026, «A: read POD/PDR always»): POD and PDR are read on every bill, not
 # only where the profile has a pattern. A POD has its own shape (IT, 3 digits, E, 8 digits), a
-# space allowed between the parts; a PDR is 14 digits (or four groups 4-4-4-2) only after its label
-# on the same line, at the start of the line under it, or after the REMI of «PDR/REMI»; never a
-# bare number (an IBAN piece, an invoice number). Neither may touch another digit: a number after
-# a space («3 kW», «1.234 Smc») is another column.
+# space allowed between the parts (or the 8 digits as 4 4); a PDR is 14 digits (or groups 4-4-4-2)
+# only after its label on the same line, at the start of the line under a label alone on its line,
+# or after the REMI of «PDR/REMI»; never a bare number (an IBAN piece, an invoice number). Neither
+# may touch another digit: a number after a space («3 kW», «1.234 Smc») is another column.
 # shortcut: only the 14-character Italian POD is read; widen if a supplier prints another form.
 _PDR_VALUE = r"(?<![0-9])([0-9]{14}|(?:[0-9]{4} ){3}[0-9]{2})(?![0-9])"
 _GENERIC_IDENTIFIERS = (
-    ("pod", re.compile(r"(?<![A-Za-z0-9])(IT ?[0-9]{3} ?E ?[0-9]{8})(?![0-9])")),
+    (
+        "pod",
+        re.compile(r"(?<![A-Za-z0-9])(IT ?[0-9]{3} ?E ?(?:[0-9]{8}|[0-9]{4} [0-9]{4}))(?![0-9])"),
+    ),
     (
         "pdr",
         re.compile(
             r"(?:\bPDR\s*/\s*REMI\b[^0-9\n]{0,10}[0-9]{8} +"
-            r"|(?:\bPDR\b|\bpunto di riconsegna\b)[^0-9\n]{0,30}?(?:\n[ \t]*)?)"
+            r"|(?:\bPDR\b|\bpunto di riconsegna\b)[^0-9\n]{0,30}?"
+            # The line under the label only when the label stands alone on its line.
+            r"|^[ \t]*(?:codice )?(?:PDR|punto di riconsegna(?: \(PDR\))?)[ \t:]*\n[ \t]*)"
             + _PDR_VALUE,
-            re.IGNORECASE,
+            re.IGNORECASE | re.MULTILINE,
         ),
     ),
 )

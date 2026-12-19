@@ -509,6 +509,24 @@ describe('the codes of the utilities in «Modifica» (R571)', () => {
     );
   });
 
+  it('says the refusal without a code when none can be named', async () => {
+    const { t, id } = await withFlat();
+    await saveApartment(t.store, { id, supplyCodes: [POD] }, t.userId, t.clock, t.newId);
+    // A utility whose code the apartment does not have (written by hand, outside Robin).
+    await t.store.writeJsonAtomic(recordPath('supply', 'sup-altro'), {
+      id: 'sup-altro',
+      v: 1,
+      rev: 1,
+      label: 'Gas',
+      apartments: [{ apartmentId: id, weight: 10000 }],
+      supplyCodes: [PDR],
+    });
+    expect(await saveApartmentEdit(io(t), id, edit({ removedCodes: [POD] }))).toEqual({
+      ok: false,
+      text: 'Un codice è di un’utenza collegata all’appartamento: resta finché l’utenza lo usa.',
+    });
+  });
+
   it('keeps a code learned while the panel was open (another computer)', async () => {
     const { t, id } = await withFlat();
     await saveApartment(t.store, { id, supplyCodes: [POD] }, t.userId, t.clock, t.newId);
