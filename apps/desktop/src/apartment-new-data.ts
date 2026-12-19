@@ -27,6 +27,8 @@ import {
   changePeriods,
   periodChangeImpact,
   saveApartment,
+  liveSupplies,
+  sameCode,
   saveContract,
   saveTenancy,
   saveTenant,
@@ -453,6 +455,11 @@ export interface ApartmentEdit {
   startMonth: number;
   condoStartMonth?: number;
   condoDifferenceTo: NonNullable<Apartment['condoDifferenceTo']>;
+  /**
+   * R571: the codes of the utilities taken away with «Togli»; the others stay as they are on
+   * disk now, also one learned while the panel was open.
+   */
+  removedCodes?: string[];
   contract: Pick<Contract, 'type' | 'start' | 'end' | 'settlement'>;
   /** New beds or a new start of the lease year change every settlement: said yes to. */
   confirmed: boolean;
@@ -461,7 +468,12 @@ export interface ApartmentEdit {
 }
 
 export interface EditChoices extends NewApartmentChoices {
-  apartment: Omit<ApartmentEdit, 'contract' | 'confirmed'> & { id: string; name: string };
+  apartment: Omit<ApartmentEdit, 'contract' | 'confirmed' | 'removedCodes'> & {
+    id: string;
+    name: string;
+    /** R571: the codes of the utilities, as saved. */
+    supplyCodes?: string[];
+  };
   /** The latest contract (by first month), the one «Modifica» corrects. */
   contract?: Pick<Contract, 'id' | 'type' | 'start' | 'end' | 'settlement'>;
   /** Rooms with a stay: they stay, with their name. */
@@ -512,6 +524,7 @@ export async function editChoices(
       startMonth: a.annualitaStart.month,
       ...(a.condominioStart === undefined ? {} : { condoStartMonth: a.condominioStart.month }),
       condoDifferenceTo: a.condoDifferenceTo ?? 'owner',
+      ...(a.supplyCodes === undefined ? {} : { supplyCodes: a.supplyCodes }),
     },
     ...(contract === undefined
       ? {}
@@ -599,6 +612,14 @@ export async function saveApartmentEdit(
       );
     }
     const cadastre = input.cadastre ?? [];
+    const removed = input.removedCodes ?? [];
+    const current = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+      (a) => a.id === apartmentId,
+    )?.supplyCodes;
+    const left =
+      removed.length === 0
+        ? undefined
+        : (current ?? []).filter((c) => !removed.some((r) => sameCode(r, c)));
     const flat = await saveApartment(
       store,
       {
@@ -612,6 +633,7 @@ export async function saveApartmentEdit(
         condominioStart:
           input.condoStartMonth === undefined ? null : { month: input.condoStartMonth, day: 1 },
         condoDifferenceTo: input.condoDifferenceTo,
+        ...(left === undefined ? {} : { supplyCodes: left.length === 0 ? null : left }),
       },
       ...who,
       { confirmed: input.confirmed },
@@ -630,7 +652,9 @@ export async function saveApartmentEdit(
                   ? 'L’esercizio del condominio non si cambia e non si toglie: le rate del condominio lo usano.'
                   : flat.reason === 'period-in-use'
                     ? periodInUseText(flat.periodLabels, flat.recordIds)
-                    : 'Controlla i dati dell’appartamento: Robin non può salvarli.',
+                    : flat.reason === 'codes-in-use'
+                      ? await codesInUseText(store, flat.supplyIds, removed)
+                      : 'Controlla i dati dell’appartamento: Robin non può salvarli.',
       );
     }
     // The fields the form does not show stay; the rent history and the takeovers have their own writes.
@@ -661,6 +685,24 @@ export async function saveApartmentEdit(
 }
 
 const NOTHING = 'Niente da salvare: i dati sono già questi.';
+
+/** R571: what the refusal of a code «Togli» could not take away says, whatever the codes. */
+export const CODES_IN_USE = 'di un’utenza collegata all’appartamento';
+/** The refusal, with the codes a linked utility uses named. */
+async function codesInUseText(
+  store: Store,
+  supplyIds: readonly string[],
+  removed: readonly string[],
+): Promise<string> {
+  const used = (await liveSupplies(store))
+    .filter((s) => supplyIds.includes(s.id))
+    .flatMap((s) => s.supplyCodes ?? []);
+  const named = removed.filter((r) => used.some((u) => sameCode(u, r)));
+  if (named.length === 0) return `Un codice è ${CODES_IN_USE}: resta finché l’utenza lo usa.`;
+  return named.length === 1
+    ? `Il codice ${named[0] ?? ''} è ${CODES_IN_USE}: resta finché l’utenza lo usa.`
+    : `I codici ${named.join(', ')} sono ${CODES_IN_USE}: restano finché l’utenza li usa.`;
+}
 
 /**
  * «Nuovo contratto» (R549): a contract beside the others, which stay as they are, with the

@@ -18,6 +18,7 @@ import {
   confirmProfile,
   decideRegistration,
   hashBytes,
+  importBill,
   loadAll,
   proposalFromExtraction,
   readJournal,
@@ -298,6 +299,54 @@ describe.skipIf(!availability.available)('core and the Python reader', () => {
         expect(outcome.status).toBe('rejected');
       }
       expect(await store.list('_app/journal')).toEqual([]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    'R571: reads the POD with a profile that has no pattern for it, and a confirmation learns it',
+    async () => {
+      // A profile like the seed ones: no `identifiers` (user1, 19 Dec 2026: «read POD/PDR always»).
+      const bare = join(root, 'profili-senza-codici');
+      mkdirSync(bare, { recursive: true });
+      const raw = JSON.parse(readFileSync(join(profiles, `${PROFILE_ID}.json`), 'utf8')) as object;
+      const profile = SupplierProfileSchema.parse({ ...raw, identifiers: [] });
+      writeFileSync(join(bare, `${PROFILE_ID}.json`), JSON.stringify(profile), 'utf8');
+      const result = await runExtract(
+        { pdf: pdf('bolletta-marzo.pdf'), profiles: bare, at: AT },
+        { cwd: root },
+      );
+      expect(result.identifiers).toEqual([{ kind: 'pod', value: POD }]);
+      expect(result.profileRev).toBe(profile.rev);
+
+      const store = new MemoryStore();
+      await store.writeJsonAtomic(recordPath('apartment', 'apt-1'), {
+        id: 'apt-1',
+        v: 1,
+        rev: 1,
+        name: 'Appartamento Uno',
+        locatore: 'user1',
+        posti: 2,
+        annualitaStart: { month: 10, day: 1 },
+      });
+      await store.writeJsonAtomic(recordPath('tenancy', tenancy.id), tenancy);
+      await store.writeJsonAtomic(recordPath('supplierProfile', profile.id), profile);
+      const bytes = readFileSync(pdf('bolletta-marzo.pdf'));
+      const input = { result, bytes, apartmentId: 'apt-1' };
+      const clock = tickingClock();
+      expect(
+        await importBill(store, { ...input, mode: 'auto' }, 'u', clock, ids('a')),
+      ).toMatchObject({
+        status: 'da-rivedere',
+        codes: expect.arrayContaining(['apartment-codes-unknown']),
+      });
+      expect(
+        await importBill(store, { ...input, mode: 'manual' }, 'u', clock, ids('c')),
+      ).toMatchObject({ status: 'confermata' });
+      expect(
+        ((await store.readJson(recordPath('apartment', 'apt-1'))) as { supplyCodes?: string[] })
+          .supplyCodes,
+      ).toEqual([POD]);
     },
     TIMEOUT,
   );
